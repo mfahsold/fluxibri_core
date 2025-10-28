@@ -212,6 +212,100 @@ func TestCompletionsHTTPError(t *testing.T) {
 	}
 }
 
+func TestEmbeddings(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Fatalf("expected POST, got %s", r.Method)
+		}
+		if r.URL.Path != "/v1/embeddings" {
+			t.Fatalf("expected /v1/embeddings, got %s", r.URL.Path)
+		}
+
+		var req EmbeddingRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		if req.Model != "embedding-model" {
+			t.Fatalf("expected model embedding-model, got %s", req.Model)
+		}
+		if len(req.Input) != 1 || req.Input[0] != "hello world" {
+			t.Fatalf("unexpected input payload: %v", req.Input)
+		}
+
+		resp := EmbeddingResponse{
+			Object: "list",
+			Model:  req.Model,
+			Data: []EmbeddingVector{
+				{Object: "embedding", Index: 0, Embedding: []float64{0.1, 0.2, 0.3}},
+			},
+			Usage: &EmbeddingUsage{PromptTokens: 5, TotalTokens: 5},
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL)
+	ctx := context.Background()
+
+	resp, err := client.Embeddings(ctx, &EmbeddingRequest{
+		Model: "embedding-model",
+		Input: []string{"hello world"},
+	})
+	if err != nil {
+		t.Fatalf("Embeddings() error: %v", err)
+	}
+
+	if resp.Model != "embedding-model" {
+		t.Fatalf("expected model embedding-model, got %s", resp.Model)
+	}
+	if len(resp.Data) != 1 {
+		t.Fatalf("expected 1 embedding vector, got %d", len(resp.Data))
+	}
+	if got := resp.Data[0].Embedding; len(got) != 3 || got[0] != 0.1 || got[1] != 0.2 || got[2] != 0.3 {
+		t.Fatalf("unexpected embedding vector: %v", got)
+	}
+}
+
+func TestEmbeddingsValidation(t *testing.T) {
+	client := NewClient("http://localhost:8000")
+	ctx := context.Background()
+
+	_, err := client.Embeddings(ctx, &EmbeddingRequest{
+		Input: []string{"test"},
+	})
+	if err == nil || !strings.Contains(err.Error(), ErrEmptyModel.Error()) {
+		t.Fatalf("expected ErrEmptyModel, got %v", err)
+	}
+
+	_, err = client.Embeddings(ctx, &EmbeddingRequest{
+		Model: "test",
+	})
+	if err == nil || !strings.Contains(err.Error(), ErrEmptyEmbeddingInput.Error()) {
+		t.Fatalf("expected ErrEmptyEmbeddingInput, got %v", err)
+	}
+}
+
+func TestEmbeddingsHTTPError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		w.Write([]byte("upstream error"))
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL)
+	ctx := context.Background()
+
+	_, err := client.Embeddings(ctx, &EmbeddingRequest{
+		Model: "test",
+		Input: []string{"hello"},
+	})
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+}
+
 func TestModels(t *testing.T) {
 	// Create mock server
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -264,6 +358,19 @@ func TestModels(t *testing.T) {
 	}
 }
 
+func TestNewClientDefaults(t *testing.T) {
+	client := NewClient("http://localhost:8000")
+	if client.httpClient == nil {
+		t.Fatal("expected default blocking client")
+	}
+	if client.streamClient == nil {
+		t.Fatal("expected default streaming client")
+	}
+	if client.streamClient.Timeout != 0 {
+		t.Errorf("expected streaming timeout=0, got %v", client.streamClient.Timeout)
+	}
+}
+
 func TestClientOptions(t *testing.T) {
 	// Test WithAPIKey
 	client := NewClient("http://localhost:8000", WithAPIKey("test-key"))
@@ -272,10 +379,40 @@ func TestClientOptions(t *testing.T) {
 	}
 
 	// Test WithHTTPClient
-	customClient := &http.Client{Timeout: 5 * time.Second}
+	customTransport := &http.Transport{}
+	customClient := &http.Client{
+		Timeout:   5 * time.Second,
+		Transport: customTransport,
+	}
 	client = NewClient("http://localhost:8000", WithHTTPClient(customClient))
 	if client.httpClient != customClient {
 		t.Error("expected custom HTTP client")
+	}
+	if client.streamClient == nil {
+		t.Fatal("expected streaming client to be initialized")
+	}
+	if client.streamClient.Transport != customTransport {
+		t.Error("expected streaming client to reuse provided transport")
+	}
+	if client.streamClient.Timeout != 0 {
+		t.Errorf("expected streaming client timeout=0, got %v", client.streamClient.Timeout)
+	}
+
+	// Test WithStreamingHTTPClient override
+	customStreamTransport := &http.Transport{}
+	streamClient := &http.Client{
+		Timeout:   0,
+		Transport: customStreamTransport,
+	}
+	client = NewClient("http://localhost:8000",
+		WithHTTPClient(customClient),
+		WithStreamingHTTPClient(streamClient),
+	)
+	if client.streamClient != streamClient {
+		t.Error("expected streaming client override to be applied")
+	}
+	if client.streamClient.Transport != customStreamTransport {
+		t.Error("expected streaming client to use custom transport override")
 	}
 }
 

@@ -1,62 +1,47 @@
----
-title: "Confidence Scoring Fix - Implementation Summary"
-summary: Quick reference for what was implemented and how to test
-updated: 2025-10-20
----
-
 # Confidence Scoring Fix - Implementation Summary
 
-## What Was Done ✅
+# # What Was Done ✅
 
-### Option B: Heuristic Quality Assessment (IMPLEMENTED)
+# ## Option B: Heuristic Quality Assessment (IMPLEMENTED)
 
-**NEW FILE**: `pkg/orchestrator/answer_quality.go` (476 lines)
-- `AssessAnswerQuality()`: Main function returning quality metrics
-- 5 research-backed heuristics:
-  1. Length appropriateness (query-type aware)
-  2. Structure detection (paragraphs, lists, examples)
-  3. Query responsiveness (term matching)
-  4. Uncertainty detection (hedge words, multi-lingual)
-  5. Coherence heuristics (logical flow, variation)
+**NEW FILE**: `pkg/orchestrator/answer_quality.go` (476 lines) -
+`AssessAnswerQuality()`: Main function returning quality metrics - 5
+research-backed heuristics: 1. Length appropriateness (query-type aware)
+2. Structure detection (paragraphs, lists, examples) 3. Query
+responsiveness (term matching) 4. Uncertainty detection (hedge words,
+multi-lingual) 5. Coherence heuristics (logical flow, variation)
 
-**MODIFIED**: `pkg/orchestrator/worker_cascade.go`
-- `estimateConfidence()` now takes query parameter
-- Replaced static multipliers with quality assessment
-- Enhanced logging with all quality metrics
+**MODIFIED**: `pkg/orchestrator/worker_cascade.go` -
+`estimateConfidence()` now takes query parameter - Replaced static
+multipliers with quality assessment - Enhanced logging with all quality
+metrics
 
-### Option C: LLM-as-Judge (CONCEPT PAPER)
+# ## Option C: LLM-as-Judge (CONCEPT PAPER)
 
-**NEW FILE**: `docs/technical/design/LLM_as_Judge_Concept_Paper.md` (650+ lines)
-- Complete research-backed design
-- Multi-dimensional scoring (accuracy/completeness/relevance/clarity)
-- Few-shot calibration examples
-- Latency analysis (+6.5s P95)
-- A/B testing plan
-- Implementation timeline (Week 4-7)
+**NEW FILE**: `docs/technical/design/LLM_as_Judge_Concept_Paper.md`
+(650+ lines) - Complete research-backed design - Multi-dimensional
+scoring (accuracy/completeness/relevance/clarity) - Few-shot calibration
+examples - Latency analysis (+6.5s P95) - A/B testing plan -
+Implementation timeline (Week 4-7)
 
-### Documentation
+# ## Documentation
 
-**NEW FILE**: `CHANGELOG_confidence_quality_heuristics_2025-10-20.md`
-- Detailed implementation notes
-- Test cases and validation
-- Research references
-- Commit message template
+**NEW FILE**: `CHANGELOG_confidence_quality_heuristics_2025-10-20.md` -
+Detailed implementation notes - Test cases and validation - Research
+references - Commit message template
 
-**MODIFIED**: `CHANGELOG.md`
-- Added entry to [Unreleased] section
-- Reference to detailed changelog
+**MODIFIED**: `CHANGELOG.md` - Added entry to \[Unreleased\] section -
+Reference to detailed changelog
 
-**NEW FILE**: `INVESTIGATION_confidence_scoring_2025-10-20.md`
-- Root cause analysis of bug
-- Log output examination
-- Three solution options comparison
-- Verification commands
+**NEW FILE**: `INVESTIGATION_confidence_scoring_2025-10-20.md` - Root
+cause analysis of bug - Log output examination - Three solution options
+comparison - Verification commands
 
-## How to Test 🧪
+# # How to Test 🧪
 
-### Build
+# ## Build
 
-```bash
+``` bash
 # Rebuild orchestrator with new quality assessment code
 ./scripts/quickstart.sh
 
@@ -65,9 +50,9 @@ cd /home/matthias/fluxibri_core
 go build -tags llama -o ./bin/orchestrator ./cmd/orchestrator
 ```
 
-### Start Stack
+# ## Start Stack
 
-```bash
+``` bash
 # Launch full stack
 ./fluxibri up
 
@@ -75,10 +60,11 @@ go build -tags llama -o ./bin/orchestrator ./cmd/orchestrator
 # Check health: ./fluxibri self-check
 ```
 
-### Test Cases
+# ## Test Cases
 
 **Test 1: Original Regression (Definition Query)**
-```bash
+
+``` bash
 ./fluxibri ask "what is a poem?"
 
 # Expected:
@@ -90,7 +76,8 @@ go build -tags llama -o ./bin/orchestrator ./cmd/orchestrator
 ```
 
 **Test 2: Short Bad Answer Detection**
-```bash
+
+``` bash
 # Simulate short non-answer (would need to test with mock)
 # OR wait for natural short answer
 
@@ -103,7 +90,8 @@ go build -tags llama -o ./bin/orchestrator ./cmd/orchestrator
 ```
 
 **Test 3: Math Query (Baseline - No Regression)**
-```bash
+
+``` bash
 ./fluxibri ask "what is 15 * 7?"
 
 # Expected:
@@ -115,7 +103,8 @@ go build -tags llama -o ./bin/orchestrator ./cmd/orchestrator
 ```
 
 **Test 4: Creative Query**
-```bash
+
+``` bash
 ./fluxibri ask "write a haiku about AI"
 
 # Expected:
@@ -125,15 +114,17 @@ go build -tags llama -o ./bin/orchestrator ./cmd/orchestrator
 # - Decision: Based on actual quality, not length alone
 ```
 
-### Verify Logs
+# ## Verify Logs
 
 **Check quality metrics in logs**:
-```bash
+
+``` bash
 docker logs compose-orchestrator-1 --tail 100 | grep -E "QUALITY|CONFIDENCE" -i
 ```
 
 **Expected log fields** (new):
-```json
+
+``` json
 {
   "quality_length_score": 1.2,
   "quality_structure_score": 1.2,
@@ -152,75 +143,91 @@ docker logs compose-orchestrator-1 --tail 100 | grep -E "QUALITY|CONFIDENCE" -i
 ```
 
 **Check for false rejections** (bug fix verification):
-```bash
+
+``` bash
 # Should NOT see this anymore for good answers:
 docker logs compose-orchestrator-1 | grep -E "CASCADE_REJECTION.*definition" -i
 
 # If you see rejections, check if quality metrics indicate actual quality issues
 ```
 
-## Success Metrics 📊
+# # Success Metrics 📊
 
-### Immediate (Option B)
-- **Escalation rate**: Target <15% (from 30%+ baseline)
-- **False positives**: <5% (good answers rejected)
-- **False negatives**: <10% (bad answers accepted)  
-- **Latency overhead**: <1ms (pure compute)
-- **Quality correlation**: Confidence scores should correlate with human judgment
+# ## Immediate (Option B)
 
-### Future (Option C - LLM Judge)
-- **Escalation rate**: Target <5% (from 15% with Option B)
-- **Human agreement**: 70-75% (vs 60-65% for heuristics)
-- **Latency**: +6.5s P95 (acceptable for quality gains)
-- **Timeline**: Implement Week 4-7 after Option B stabilizes
+-   **Escalation rate**: Target \<15% (from 30%+ baseline)
+-   **False positives**: \<5% (good answers rejected)
+-   **False negatives**: \<10% (bad answers accepted)
+-   **Latency overhead**: \<1ms (pure compute)
+-   **Quality correlation**: Confidence scores should correlate with
+    human judgment
 
-## Files Changed 📁
+# ## Future (Option C - LLM Judge)
 
-### New Files (3)
-1. `pkg/orchestrator/answer_quality.go` - Quality assessment logic
-2. `docs/technical/design/LLM_as_Judge_Concept_Paper.md` - Option C design
-3. `CHANGELOG_confidence_quality_heuristics_2025-10-20.md` - Detailed notes
+-   **Escalation rate**: Target \<5% (from 15% with Option B)
+-   **Human agreement**: 70-75% (vs 60-65% for heuristics)
+-   **Latency**: +6.5s P95 (acceptable for quality gains)
+-   **Timeline**: Implement Week 4-7 after Option B stabilizes
 
-### Modified Files (2)
-1. `pkg/orchestrator/worker_cascade.go` - Integration of quality assessment
-2. `CHANGELOG.md` - Entry in [Unreleased] section
+# # Files Changed 📁
 
-### Investigation Documents (1)
-1. `INVESTIGATION_confidence_scoring_2025-10-20.md` - Root cause analysis
+# ## New Files (3)
 
-## Next Steps 🚀
+1.  `pkg/orchestrator/answer_quality.go` - Quality assessment logic
+2.  `docs/technical/design/LLM_as_Judge_Concept_Paper.md` - Option C
+    design
+3.  `CHANGELOG_confidence_quality_heuristics_2025-10-20.md` - Detailed
+    notes
 
-### Immediate (Today)
-1. ✅ Implementation complete
-2. ⏳ Build orchestrator with new code
-3. ⏳ Run Test Case 1-4 above
-4. ⏳ Verify logs show quality metrics
-5. ⏳ Check no false rejections of good answers
+# ## Modified Files (2)
 
-### Short-Term (Week 1-2)
-1. Deploy to staging environment
-2. Monitor escalation rate metrics
-3. Collect edge cases for tuning
-4. Fine-tune quality metric weights if needed
-5. Gather user feedback
+1.  `pkg/orchestrator/worker_cascade.go` - Integration of quality
+    assessment
+2.  `CHANGELOG.md` - Entry in \[Unreleased\] section
 
-### Medium-Term (Week 3-4)
-1. Deploy to production
-2. Run A/B test vs baseline (if possible)
-3. Measure success metrics
-4. Document lessons learned
-5. Plan Option C timeline
+# ## Investigation Documents (1)
 
-### Long-Term (Week 4-7)
-1. Implement Option C (LLM-as-judge)
-2. A/B test Option C vs Option B
-3. Decide based on latency vs quality trade-off
-4. Consider hybrid approach (heuristics + LLM for borderline cases)
+1.  `INVESTIGATION_confidence_scoring_2025-10-20.md` - Root cause
+    analysis
 
-## Troubleshooting 🔧
+# # Next Steps 🚀
 
-### Issue: Code doesn't compile
-```bash
+# ## Immediate (Today)
+
+1.  ✅ Implementation complete
+2.  ⏳ Build orchestrator with new code
+3.  ⏳ Run Test Case 1-4 above
+4.  ⏳ Verify logs show quality metrics
+5.  ⏳ Check no false rejections of good answers
+
+# ## Short-Term (Week 1-2)
+
+1.  Deploy to staging environment
+2.  Monitor escalation rate metrics
+3.  Collect edge cases for tuning
+4.  Fine-tune quality metric weights if needed
+5.  Gather user feedback
+
+# ## Medium-Term (Week 3-4)
+
+1.  Deploy to production
+2.  Run A/B test vs baseline (if possible)
+3.  Measure success metrics
+4.  Document lessons learned
+5.  Plan Option C timeline
+
+# ## Long-Term (Week 4-7)
+
+1.  Implement Option C (LLM-as-judge)
+2.  A/B test Option C vs Option B
+3.  Decide based on latency vs quality trade-off
+4.  Consider hybrid approach (heuristics + LLM for borderline cases)
+
+# # Troubleshooting 🔧
+
+# ## Issue: Code doesn't compile
+
+``` bash
 # Check for errors
 cd /home/matthias/fluxibri_core
 go build -tags llama ./pkg/orchestrator/...
@@ -231,8 +238,9 @@ go build -tags llama ./pkg/orchestrator/...
 # 3. Correct function signatures
 ```
 
-### Issue: Quality metrics not in logs
-```bash
+# ## Issue: Quality metrics not in logs
+
+``` bash
 # Check if new code is running
 docker logs compose-orchestrator-1 | grep "QUALITY" -i
 
@@ -244,8 +252,9 @@ docker logs compose-orchestrator-1 | grep "QUALITY" -i
 docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 ```
 
-### Issue: Still seeing false rejections
-```bash
+# ## Issue: Still seeing false rejections
+
+``` bash
 # Check actual quality scores
 docker logs compose-orchestrator-1 --tail 200 | grep -A 10 "CONFIDENCE_CALCULATION_COMPLETE"
 
@@ -255,8 +264,9 @@ docker logs compose-orchestrator-1 --tail 200 | grep -A 10 "CONFIDENCE_CALCULATI
 # - Consider tuning thresholds in answer_quality.go
 ```
 
-### Issue: Too many escalations
-```bash
+# ## Issue: Too many escalations
+
+``` bash
 # Check confidence threshold
 docker logs compose-orchestrator-1 | grep "confidence_threshold" -i
 
@@ -266,25 +276,36 @@ docker logs compose-orchestrator-1 | grep "confidence_threshold" -i
 # - Review if queries are correctly classified
 ```
 
-## References 📚
+# # References 📚
 
-### Research Papers
-1. Lin, C. (2004). "ROUGE: A Package for Automatic Evaluation of Summaries". ACL Workshop.
-2. Barzilay, R., & Lapata, M. (2008). "Modeling Local Coherence". Computational Linguistics, 34(1).
-3. Lakoff, G. (1973). "Hedges: A Study in Meaning Criteria". Journal of Philosophical Logic, 2(4).
-4. Manning, C. D., et al. (2008). "Introduction to Information Retrieval". Cambridge University Press.
-5. Zheng, L., et al. (2023). "Judging LLM-as-a-Judge". arXiv:2306.05685.
-6. Liu, Y., et al. (2023). "G-Eval: NLG Evaluation using GPT-4". arXiv:2303.16634.
+# ## Research Papers
 
-### Internal Documentation
-- `INVESTIGATION_confidence_scoring_2025-10-20.md` - Root cause analysis
-- `CHANGELOG_confidence_quality_heuristics_2025-10-20.md` - Implementation details
-- `docs/technical/design/LLM_as_Judge_Concept_Paper.md` - Future work design
-- `AGENTS.md` - Development guidelines
+1.  Lin, C. (2004). "ROUGE: A Package for Automatic Evaluation of
+    Summaries". ACL Workshop.
+2.  Barzilay, R., & Lapata, M. (2008). "Modeling Local Coherence".
+    Computational Linguistics, 34(1).
+3.  Lakoff, G. (1973). "Hedges: A Study in Meaning Criteria". Journal of
+    Philosophical Logic, 2(4).
+4.  Manning, C. D., et al. (2008). "Introduction to Information
+    Retrieval". Cambridge University Press.
+5.  Zheng, L., et al. (2023). "Judging LLM-as-a-Judge".
+    arXiv:2306.05685.
+6.  Liu, Y., et al. (2023). "G-Eval: NLG Evaluation using GPT-4".
+    arXiv:2303.16634.
 
-## Quick Commands Reference
+# ## Internal Documentation
 
-```bash
+-   `INVESTIGATION_confidence_scoring_2025-10-20.md` - Root cause
+    analysis
+-   `CHANGELOG_confidence_quality_heuristics_2025-10-20.md` -
+    Implementation details
+-   `docs/technical/design/LLM_as_Judge_Concept_Paper.md` - Future work
+    design
+-   `AGENTS.md` - Development guidelines
+
+# # Quick Commands Reference
+
+``` bash
 # Build
 ./scripts/quickstart.sh
 
@@ -310,8 +331,7 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 ./scripts/quickstart.sh --force-build --prebuild-all
 ```
 
----
+------------------------------------------------------------------------
 
-**Status**: ✅ IMPLEMENTATION COMPLETE  
-**Ready for**: Testing and validation  
-**Contact**: See commit log for implementation details
+**Status**: ✅ IMPLEMENTATION COMPLETE **Ready for**: Testing and
+validation **Contact**: See commit log for implementation details

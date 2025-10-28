@@ -1,14 +1,8 @@
----
-title: "Energy Headers Quick Reference"
-summary: Cheat sheet for using energy-aware HTTP headers in Fluxibri API
-updated: 2025-10-23
----
+# # Quick Start
 
-## Quick Start
+# ## Minimal Energy Budget (Client)
 
-### Minimal Energy Budget (Client)
-
-```bash
+``` bash
 **Diagnosis**:
 
 ```bash
@@ -42,13 +36,14 @@ updated: 2025-10-23
   -d '{"model":"mistral","prompt":"hello","max_tokens":256}'
 ```
 
-**What it does**: Route query to most energy-efficient backend, up to 50 kW·s.
+**What it does**: Route query to most energy-efficient backend, up to 50
+kW·s.
 
----
+------------------------------------------------------------------------
 
-### With Latency SLA (Client)
+# ## With Latency SLA (Client)
 
-```bash
+``` bash
 ./fluxibri ask "explain AI" \
   --energy-budget 50000 \
   --sla-ms 5000 \
@@ -57,11 +52,11 @@ updated: 2025-10-23
 
 **What it does**: Find backend ≤ 5000ms latency AND ≤ 50 kW·s energy.
 
----
+------------------------------------------------------------------------
 
-### Check Response Energy (Client)
+# ## Check Response Energy (Client)
 
-```bash
+``` bash
 # Response headers:
 X-Energy-Used: 12500; backend=llama-cpu; tokens=256; latency-ms=2450
 X-Energy-Status: within-budget
@@ -74,44 +69,63 @@ echo "Breakdown: gen=8.5kW·s(68%), embed=1.2kW·s(9%), other=1.2kW·s(9%)"
 echo "Next run: try llama-gpu-adreno for 3.5 tokens/mW"
 ```
 
----
+------------------------------------------------------------------------
 
-## Request Header Reference
+# # Request Header Reference
 
-| Header | Example | Purpose | Required |
-|--------|---------|---------|----------|
-| `X-Energy-Budget` | `50000; mode=dynamic; sla-ms=5000` | Set energy limit + mode + latency SLA | No (default: unlimited) |
-| `X-Energy-Priority` | `latency; weight=70` | Optimize for latency/throughput/efficiency | No (default: latency) |
-| `X-Energy-Telemetry-Opt` | `both` | Control response telemetry verbosity | No (default: both) |
+  -------------------------------------------------------------------------------------------------------------------
+  Header                     Example                              Purpose                         Required
+  -------------------------- ------------------------------------ ------------------------------- -------------------
+  `X-Energy-Budget`          `50000; mode=dynamic; sla-ms=5000`   Set energy limit + mode +       No (default:
+                                                                  latency SLA                     unlimited)
 
-### X-Energy-Budget Modes
+  `X-Energy-Priority`        `latency; weight=70`                 Optimize for                    No (default:
+                                                                  latency/throughput/efficiency   latency)
 
-| Mode | Behavior | Use Case |
-|------|----------|----------|
-| `strict` | Fail (503) if budget exceeded | Hard power limits (battery, SLA) |
-| `dynamic` | Fall back to lower-power backend | Prefer latency within budget |
-| `advisory` | Log warning, allow overrun | Best-effort + monitoring |
+  `X-Energy-Telemetry-Opt`   `both`                               Control response telemetry      No (default: both)
+                                                                  verbosity                       
+  -------------------------------------------------------------------------------------------------------------------
 
----
+# ## X-Energy-Budget Modes
 
-## Response Header Reference
+  ------------------------------------------------------------------------
+  Mode             Behavior                    Use Case
+  ---------------- --------------------------- ---------------------------
+  `strict`         Fail (503) if budget        Hard power limits (battery,
+                   exceeded                    SLA)
 
-| Header | Example | When Present |
-|--------|---------|-------------|
-| `X-Energy-Used` | `12500; backend=llama-cpu; tokens=256; latency-ms=2450` | Always |
-| `X-Energy-Status` | `within-budget` | Always |
-| `X-Energy-Breakdown` | `tokenize=50; embed=1200; gen=8500; postproc=150` | If `Telemetry-Opt: in/both` |
-| `X-Energy-Hint-Next` | `backend=llama-gpu-adreno; efficiency=3.5` | If ≥20% better efficiency found |
+  `dynamic`        Fall back to lower-power    Prefer latency within
+                   backend                     budget
 
----
+  `advisory`       Log warning, allow overrun  Best-effort + monitoring
+  ------------------------------------------------------------------------
 
-## Common Scenarios
+------------------------------------------------------------------------
 
-### Scenario 1: Mobile Client (Battery-Limited)
+# # Response Header Reference
+
+  ---------------------------------------------------------------------------------------------------------------
+  Header                 Example                                                   When Present
+  ---------------------- --------------------------------------------------------- ------------------------------
+  `X-Energy-Used`        `12500; backend=llama-cpu; tokens=256; latency-ms=2450`   Always
+
+  `X-Energy-Status`      `within-budget`                                           Always
+
+  `X-Energy-Breakdown`   `tokenize=50; embed=1200; gen=8500; postproc=150`         If `Telemetry-Opt: in/both`
+
+  `X-Energy-Hint-Next`   `backend=llama-gpu-adreno; efficiency=3.5`                If ≥20% better efficiency
+                                                                                   found
+  ---------------------------------------------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# # Common Scenarios
+
+# ## Scenario 1: Mobile Client (Battery-Limited)
 
 **Goal**: Minimize energy, accept slower response
 
-```bash
+``` bash
 curl -X POST http://api.fluxibri.local:8100/v1/completions \
   -H "X-Energy-Budget: 5000; mode=dynamic" \
   -H "X-Energy-Priority: efficiency; weight=100" \
@@ -124,17 +138,17 @@ curl -X POST http://api.fluxibri.local:8100/v1/completions \
 
 **Explanation**:
 
-- Budget: 5 kW·s (very tight for inference)
-- Priority: efficiency (minimize mW), not latency
-- Result: Routed to TinyLLM (0.5B params), ~1-2 sec response
+-   Budget: 5 kW·s (very tight for inference)
+-   Priority: efficiency (minimize mW), not latency
+-   Result: Routed to TinyLLM (0.5B params), \~1-2 sec response
 
----
+------------------------------------------------------------------------
 
-### Scenario 2: API Gateway (Throughput-Focused)
+# ## Scenario 2: API Gateway (Throughput-Focused)
 
 **Goal**: Process many queries with balanced energy/latency
 
-```bash
+``` bash
 curl -X POST http://api.fluxibri.local:8100/v1/completions \
   -H "X-Energy-Budget: 100000; mode=dynamic" \
   -H "X-Energy-Priority: balanced; weight=50" \
@@ -149,18 +163,18 @@ curl -X POST http://api.fluxibri.local:8100/v1/completions \
 
 **Explanation**:
 
-- Budget: 100 kW·s (moderate)
-- Priority: balanced + weight=50 (equal energy/latency importance)
-- Telemetry: `out` (skip breakdown, save ~5ms parsing)
-- Result: Routed to CPU baseline, good latency/energy ratio
+-   Budget: 100 kW·s (moderate)
+-   Priority: balanced + weight=50 (equal energy/latency importance)
+-   Telemetry: `out` (skip breakdown, save \~5ms parsing)
+-   Result: Routed to CPU baseline, good latency/energy ratio
 
----
+------------------------------------------------------------------------
 
-### Scenario 3: Research (Debug Mode)
+# ## Scenario 3: Research (Debug Mode)
 
 **Goal**: Understand energy breakdown for all queries
 
-```bash
+``` bash
 ./fluxibri ask "analyze this data" \
   --energy-budget 200000 \
   --energy-priority throughput \
@@ -169,7 +183,7 @@ curl -X POST http://api.fluxibri.local:8100/v1/completions \
 
 **Output**:
 
-```bash
+``` bash
 Prompt tokens: 8
 Completion tokens: 256
 ---
@@ -187,27 +201,32 @@ Efficiency: 256 tokens / 12.5 kW·s = 20.5 tokens/kW·s
 Hint for next query: try llama-gpu-adreno (3.5 tokens/mW, 40% better)
 ```
 
----
+------------------------------------------------------------------------
 
-## Energy Budget Estimation
+# # Energy Budget Estimation
 
-### Formula
+# ## Formula
 
-```
-Energy (mW·s) = Avg Power (mW) × Execution Time (s)
-```
+    Energy (mW·s) = Avg Power (mW) × Execution Time (s)
 
-### Typical Values
+# ## Typical Values
 
-| Scenario | Backend | Avg Power | TTFT | Budget |
-|----------|---------|-----------|------|--------|
-| Small query (50 tokens) | llama-cpu | 100 mW | 1 sec | 5,000 mW·s |
-| Medium query (256 tokens) | llama-cpu | 100 mW | 2.5 sec | 50,000 mW·s |
-| Large query (1024 tokens) | llama-gpu | 1000 mW | 5 sec | 250,000 mW·s |
+  ------------------------------------------------------------------------
+  Scenario         Backend        Avg Power         TTFT      Budget
+  ---------------- -------------- ----------------- --------- ------------
+  Small query (50  llama-cpu      100 mW            1 sec     5,000 mW·s
+  tokens)                                                     
 
-### Calculator
+  Medium query     llama-cpu      100 mW            2.5 sec   50,000 mW·s
+  (256 tokens)                                                
 
-```bash
+  Large query      llama-gpu      1000 mW           5 sec     250,000 mW·s
+  (1024 tokens)                                               
+  ------------------------------------------------------------------------
+
+# ## Calculator
+
+``` bash
 # Budget = power (mW) × time (s)
 # Example: 100 mW × 2.5 seconds = 250 mW·s
 
@@ -219,17 +238,17 @@ print(f'Budget: {budget:.0f} mW·s')
 "
 ```
 
----
+------------------------------------------------------------------------
 
-## Debugging
+# # Debugging
 
-### Issue: "Budget Exceeded" (Strict Mode)
+# ## Issue: "Budget Exceeded" (Strict Mode)
 
 **Problem**: `X-Energy-Status: insufficient-budget` returned 503
 
 **Diagnosis**:
 
-```bash
+``` bash
 # Check: What was the actual usage?
 # → Look for debug logs: "selected backend=... actual_power=... mW"
 # → Estimated time: query_complexity=0.6 → ~2 sec for CPU
@@ -244,37 +263,39 @@ print(f'Budget: {budget:.0f} mW·s')
 --max-tokens 100  # was 256
 ```
 
----
+------------------------------------------------------------------------
 
-### Issue: "Status: No Budget Specified"
+# ## Issue: "Status: No Budget Specified"
 
-**Problem**: `**Problem**: `X-Energy-Status: no-budget-specified`
-
-**Diagnosis**: Client didn't send `X-Energy-Budget` header
-
-**Solution**: Add header
-
-```bash
--H "X-Energy-Budget: 100000; mode=dynamic"
-````
+**Problem**: `**Problem**:`X-Energy-Status: no-budget-specified\`
 
 **Diagnosis**: Client didn't send `X-Energy-Budget` header
 
 **Solution**: Add header
-```bash
+
+``` bash
 -H "X-Energy-Budget: 100000; mode=dynamic"
 ```
 
----
+**Diagnosis**: Client didn't send `X-Energy-Budget` header
 
-### Issue: Latency SLA Missed
+**Solution**: Add header
+
+``` bash
+-H "X-Energy-Budget: 100000; mode=dynamic"
+```
+
+------------------------------------------------------------------------
+
+# ## Issue: Latency SLA Missed
 
 **Problem**: `X-Energy-Status: sla-missed`
 
 **Diagnosis**: Returned in 6000ms but SLA was 5000ms
 
 **Solution**:
-```bash
+
+``` bash
 # Option 1: Increase SLA
 --sla-ms 10000  # was 5000
 
@@ -285,28 +306,28 @@ print(f'Budget: {budget:.0f} mW·s')
 --energy-priority efficiency  # prefer speed over power
 ```
 
----
+------------------------------------------------------------------------
 
-## Monitoring Query
+# # Monitoring Query
 
-### View Energy Metrics (Prometheus)
+# ## View Energy Metrics (Prometheus)
 
-```bash
+``` bash
 curl http://orchestrator:9000/metrics | grep energy_
 ```
 
 **Key Metrics**:
 
-```bash
+``` bash
 energy_used_mw_s_bucket{backend="llama_cpu",le="10000"} 150
 energy_used_mw_s_bucket{backend="llama_cpu",le="50000"} 890
 energy_budget_honored{mode="dynamic"} 0.98  # 98% honored
 backend_efficiency_tokens_per_mw{backend="llama_gpu"} 3.5
 ```
 
-### Check Backend Selector Decision
+# ## Check Backend Selector Decision
 
-```bash
+``` bash
 # Enable debug logging
 export LOG_LEVEL=debug
 
@@ -318,23 +339,31 @@ export LOG_LEVEL=debug
 # INFO:  energy: selected backend=llama-cpu (score=0.8)
 ```
 
----
+------------------------------------------------------------------------
 
-## Header Limits (Validation)
+# # Header Limits (Validation)
 
-| Constraint | Limit | Behavior |
-|-----------|-------|----------|
-| Max budget | 999,999,999 mW·s | Reject if exceeded |
-| Min budget | 1 mW·s | Reject if zero/negative |
-| Invalid mode | (any) | Reject with 400 |
-| Missing backend field in `X-Energy-Used` | N/A | Treat as malformed response |
-| `sla-ms` < estimated TTFT | N/A | Reject with 400 |
+  -----------------------------------------------------------------------
+  Constraint                  Limit             Behavior
+  --------------------------- ----------------- -------------------------
+  Max budget                  999,999,999 mW·s  Reject if exceeded
 
----
+  Min budget                  1 mW·s            Reject if zero/negative
 
-## Reference Links
+  Invalid mode                (any)             Reject with 400
 
-- **Full Spec**: `docs/technical/guides/Energy_API_Headers.md`
-- **Architecture**: `docs/technical/architecture/Multi_Backend_Strategy.md`
-- **HTTP RFC**: [RFC 7231](https://httpwg.org/specs/rfc7231.html)
-- **Backend Selection**: `pkg/orchestrator/backend_selector.go`
+  Missing backend field in    N/A               Treat as malformed
+  `X-Energy-Used`                               response
+
+  `sla-ms` \< estimated TTFT  N/A               Reject with 400
+  -----------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# # Reference Links
+
+-   **Full Spec**: `docs/technical/guides/Energy_API_Headers.md`
+-   **Architecture**:
+    `docs/technical/architecture/Multi_Backend_Strategy.md`
+-   **HTTP RFC**: [RFC 7231](https://httpwg.org/specs/rfc7231.html)
+-   **Backend Selection**: `pkg/orchestrator/backend_selector.go`

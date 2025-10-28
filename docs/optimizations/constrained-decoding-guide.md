@@ -1,45 +1,58 @@
----
-title: "Constrained Decoding Guide (Grammar-Based Generation)"
-summary: "How to enforce output format using llama.cpp grammar constraints for reliable math/code query responses"
-updated: 2025-10-16
----
-
 # Constrained Decoding Guide (Grammar-Based Generation)
 
-## Overview
+# # Overview
 
-**Problem**: Small models generate verbose tutorial text instead of direct numeric answers for math queries.
+**Problem**: Small models generate verbose tutorial text instead of
+direct numeric answers for math queries.
 
-**Solution**: Use grammar-based constraints to enforce output format at the token level.
+**Solution**: Use grammar-based constraints to enforce output format at
+the token level.
 
-**Research Foundation**: Guidance framework (https://github.com/guidance-ai/guidance) - "Grammar constraints guarantee syntactic validity"
+**Research Foundation**: Guidance framework
+(https://github.com/guidance-ai/guidance) - "Grammar constraints
+guarantee syntactic validity"
 
----
+------------------------------------------------------------------------
 
-## Why Constrained Decoding?
+# # Why Constrained Decoding?
 
-### Comparison of Approaches
+# ## Comparison of Approaches
 
-| Method | Format Compliance | Latency Overhead | Implementation Effort |
-|--------|------------------|------------------|----------------------|
-| **Prompt Engineering** | 20-40% | 0ms | Low (1-2 hours) |
-| **Few-Shot Examples** | 40-60% | +10-20% tokens | Low (2-3 hours) |
-| **Zero-Shot CoT** | 25-35% | +30-50% tokens | Low (2-3 hours) |
-| **Constrained Decoding** | **90-100%** ✅ | -10-30% (fast-forward) | Medium (4-6 hours) |
-| **LoRA Fine-Tuning** | 50-70% | 0ms | High (8-12 hours) |
-| **Model Upgrade** | 70-90% | +2-3× latency | Medium (2-4 hours) |
+  -------------------------------------------------------------------------------
+  Method          Format Compliance   Latency Overhead    Implementation Effort
+  --------------- ------------------- ------------------- -----------------------
+  **Prompt        20-40%              0ms                 Low (1-2 hours)
+  Engineering**                                           
 
-**Recommendation**: Constrained decoding provides highest reliability with lowest latency.
+  **Few-Shot      40-60%              +10-20% tokens      Low (2-3 hours)
+  Examples**                                              
 
----
+  **Zero-Shot     25-35%              +30-50% tokens      Low (2-3 hours)
+  CoT**                                                   
 
-## How It Works
+  **Constrained   **90-100%** ✅      -10-30%             Medium (4-6 hours)
+  Decoding**                          (fast-forward)      
 
-### Token-Level Grammar Enforcement
+  **LoRA          50-70%              0ms                 High (8-12 hours)
+  Fine-Tuning**                                           
 
-llama.cpp supports **GBNF (GGML BNF)** grammars that constrain token generation:
+  **Model         70-90%              +2-3× latency       Medium (2-4 hours)
+  Upgrade**                                               
+  -------------------------------------------------------------------------------
 
-```gbnf
+**Recommendation**: Constrained decoding provides highest reliability
+with lowest latency.
+
+------------------------------------------------------------------------
+
+# # How It Works
+
+# ## Token-Level Grammar Enforcement
+
+llama.cpp supports **GBNF (GGML BNF)** grammars that constrain token
+generation:
+
+``` gbnf
 # Grammar for numeric answers
 root ::= number
 
@@ -50,23 +63,23 @@ integer ::= [0-9]+
 decimal ::= [0-9]+ "." [0-9]+
 ```
 
-**At each generation step**:
-1. Model produces logit distribution over vocabulary
-2. Grammar masks out tokens that would violate syntax
-3. Only valid tokens are sampled
-4. Fast-forward known tokens (e.g., if last token is `"."`, next must be digit)
+**At each generation step**: 1. Model produces logit distribution over
+vocabulary 2. Grammar masks out tokens that would violate syntax 3. Only
+valid tokens are sampled 4. Fast-forward known tokens (e.g., if last
+token is `"."`, next must be digit)
 
-**Result**: Output is **guaranteed** to match grammar (no post-processing needed).
+**Result**: Output is **guaranteed** to match grammar (no
+post-processing needed).
 
----
+------------------------------------------------------------------------
 
-## Implementation
+# # Implementation
 
-### Step 1: Define Grammar Files
+# ## Step 1: Define Grammar Files
 
 Create `grammars/math_answer.gbnf`:
 
-```gbnf
+``` gbnf
 # Grammar for simple numeric answers
 root ::= ws? number ws?
 
@@ -85,7 +98,7 @@ decimal ::= [0-9]+ "." [0-9]+
 
 Create `grammars/code_snippet.gbnf` (for code queries):
 
-```gbnf
+``` gbnf
 # Grammar for code snippets (simplified Python/JS/SQL)
 root ::= code_block
 
@@ -114,11 +127,11 @@ newline ::= "\n"
 ws ::= [ \t]+
 ```
 
-### Step 2: Integrate with llama.cpp
+# ## Step 2: Integrate with llama.cpp
 
 Modify `pkg/llm_service/llama_native.go` to pass grammar to inference:
 
-```go
+``` go
 import (
     "os"
     "path/filepath"
@@ -163,11 +176,11 @@ func (s *LlamaService) GenerateWithGrammar(
 }
 ```
 
-### Step 3: Modify Orchestrator to Use Grammars
+# ## Step 3: Modify Orchestrator to Use Grammars
 
 Update `pkg/orchestrator/server.go` retrieval bypass logic:
 
-```go
+``` go
 // OPTIMIZATION: Adaptive Retrieval (Self-RAG Pattern)
 if queryType == QueryTypeMath || queryType == QueryTypeCode {
     logging.Logger.Sugar().Infow("🚀 [RETRIEVAL_BYPASS] Context-free query detected",
@@ -203,11 +216,11 @@ if queryType == QueryTypeMath || queryType == QueryTypeCode {
 }
 ```
 
-### Step 4: Update Worker to Apply Grammar
+# ## Step 4: Update Worker to Apply Grammar
 
 Modify `pkg/worker/worker.go` to check for grammar hints:
 
-```go
+``` go
 func (w *Worker) executeInference(
     ctx context.Context,
     prompt string,
@@ -218,7 +231,7 @@ func (w *Worker) executeInference(
         logging.Logger.Sugar().Infow("🎯 [GRAMMAR_CONSTRAINT] Applying grammar",
             "grammar", hints.GrammarConstraint,
         )
-        
+
         // Use grammar-constrained generation
         return w.llmService.GenerateWithGrammar(
             ctx,
@@ -233,11 +246,11 @@ func (w *Worker) executeInference(
 }
 ```
 
-### Step 5: Add CascadeHints Field
+# ## Step 5: Add CascadeHints Field
 
 Update `pkg/orchestrator/worker_cascade.go`:
 
-```go
+``` go
 type CascadeHints struct {
     InitialTierOverride string  `json:"initial_tier_override,omitempty"`
     ConfidenceDelta     float64 `json:"confidence_delta,omitempty"`
@@ -247,18 +260,18 @@ type CascadeHints struct {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Testing
+# # Testing
 
-### Unit Tests
+# ## Unit Tests
 
 Create `pkg/llm_service/grammar_test.go`:
 
-```go
+``` go
 func TestGrammarConstraint_Numeric(t *testing.T) {
     service := setupLlamaService(t)
-    
+
     tests := []struct {
         name     string
         prompt   string
@@ -294,7 +307,7 @@ func TestGrammarConstraint_Numeric(t *testing.T) {
                 50,
             )
             require.NoError(t, err)
-            
+
             // Trim whitespace and verify
             result = strings.TrimSpace(result)
             assert.Equal(t, tt.expected, result)
@@ -303,12 +316,12 @@ func TestGrammarConstraint_Numeric(t *testing.T) {
 }
 ```
 
-### Integration Tests
+# ## Integration Tests
 
 Create `tests/integration/test_constrained_retrieval.sh`:
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 set -e
 
 echo "Testing constrained decoding for math queries..."
@@ -350,58 +363,62 @@ fi
 echo "All tests passed! Constrained decoding working correctly."
 ```
 
----
+------------------------------------------------------------------------
 
-## Performance Impact
+# # Performance Impact
 
-### Token Fast-Forwarding
+# ## Token Fast-Forwarding
 
-Grammar constraints enable **token fast-forwarding** - inserting known tokens without model inference.
+Grammar constraints enable **token fast-forwarding** - inserting known
+tokens without model inference.
 
 **Example**: Query "What is 12 + 8?"
 
-```
-Without Grammar:
-├─ Token 1: "\n" (model inference)
-├─ Token 2: "\n" (model inference)
-├─ Token 3: "1" (model inference)
-├─ Token 4: "." (model inference)
-├─ Token 5: " Ident" (model inference)
-...
-Total: 10 tokens, 10 forward passes, 3,100ms
+    Without Grammar:
+    ├─ Token 1: "\n" (model inference)
+    ├─ Token 2: "\n" (model inference)
+    ├─ Token 3: "1" (model inference)
+    ├─ Token 4: "." (model inference)
+    ├─ Token 5: " Ident" (model inference)
+    ...
+    Total: 10 tokens, 10 forward passes, 3,100ms
 
-With Grammar:
-├─ Token 1: "2" (model inference)
-├─ Token 2: "0" (model inference)
-Total: 2 tokens, 2 forward passes, 620ms ⚡ (80% faster)
-```
+    With Grammar:
+    ├─ Token 1: "2" (model inference)
+    ├─ Token 2: "0" (model inference)
+    Total: 2 tokens, 2 forward passes, 620ms ⚡ (80% faster)
 
-**Expected Speedup**: 10-30% reduction in inference time (more constrained = more fast-forward).
+**Expected Speedup**: 10-30% reduction in inference time (more
+constrained = more fast-forward).
 
----
+------------------------------------------------------------------------
 
-## Limitations & Considerations
+# # Limitations & Considerations
 
-### Grammar Complexity
+# ## Grammar Complexity
 
 **Simple grammars**: Fast, reliable (numbers, booleans, enums)
 
-**Complex grammars**: Can slow down inference (deep recursion, many alternatives)
+**Complex grammars**: Can slow down inference (deep recursion, many
+alternatives)
 
 **Recommendation**: Keep grammars simple and specific to task.
 
-### Model Compatibility
+# ## Model Compatibility
 
-**Requirement**: llama.cpp with grammar support (commit `f30f0992` or later, Jan 2025+)
+**Requirement**: llama.cpp with grammar support (commit `f30f0992` or
+later, Jan 2025+)
 
 **Check version**:
-```bash
+
+``` bash
 ./third_party/llama.cpp/bin/llama-cli --version
 # Should show: version >= b6700 or commit >= f30f0992
 ```
 
 **Upgrade if needed**:
-```bash
+
+``` bash
 cd third_party/llama.cpp
 git fetch --tags
 git checkout $(git tag --sort=-v:refname | grep -E '^b[0-9]+' | head -1)
@@ -409,24 +426,26 @@ cd ../..
 ./scripts/quickstart.sh --force-build --prebuild-all
 ```
 
-### Error Handling
+# ## Error Handling
 
 **Invalid grammar syntax**: llama.cpp will reject with parse error
 
 **Test grammars**:
-```bash
+
+``` bash
 echo "12 + 8 = 20" | ./third_party/llama.cpp/bin/llama-grammar-test \
   --grammar grammars/math_answer.gbnf
 # Should output: ✅ Valid
 ```
 
----
+------------------------------------------------------------------------
 
-## Alternative: JSON Schema Constraints
+# # Alternative: JSON Schema Constraints
 
-For structured output (API calls, JSON responses), use JSON schema constraints:
+For structured output (API calls, JSON responses), use JSON schema
+constraints:
 
-```go
+``` go
 import "encoding/json"
 
 // Define schema
@@ -449,49 +468,49 @@ fmt.Printf("Answer: %.2f %s\n", answer.Result, answer.Unit)
 
 **Disadvantage**: More verbose output (JSON overhead)
 
----
+------------------------------------------------------------------------
 
-## Rollout Plan
+# # Rollout Plan
 
-### Phase 1: Math Queries (Week 1)
+# ## Phase 1: Math Queries (Week 1)
 
-1. Implement `math_answer.gbnf` grammar
-2. Add grammar support to llama.cpp integration
-3. Update retrieval bypass to use grammar for Math queries
-4. Test with 20-30 math queries
-5. Deploy to staging environment
+1.  Implement `math_answer.gbnf` grammar
+2.  Add grammar support to llama.cpp integration
+3.  Update retrieval bypass to use grammar for Math queries
+4.  Test with 20-30 math queries
+5.  Deploy to staging environment
 
-### Phase 2: Code Queries (Week 2)
+# ## Phase 2: Code Queries (Week 2)
 
-1. Implement `code_snippet.gbnf` grammar
-2. Extend to Code query type
-3. Test with code syntax questions
-4. Refine grammar based on failure cases
+1.  Implement `code_snippet.gbnf` grammar
+2.  Extend to Code query type
+3.  Test with code syntax questions
+4.  Refine grammar based on failure cases
 
-### Phase 3: Monitoring & Optimization (Week 3-4)
+# ## Phase 3: Monitoring & Optimization (Week 3-4)
 
-1. Add Prometheus metrics:
-   - `grammar_constraint_enabled` (counter)
-   - `grammar_generation_duration_ms` (histogram)
-   - `grammar_fast_forward_tokens` (counter)
-2. A/B test: Grammar vs. Few-Shot prompting
-3. Optimize grammars for speed (simplify where possible)
+1.  Add Prometheus metrics:
+    - `grammar_constraint_enabled` (counter)
+    - `grammar_generation_duration_ms` (histogram)
+    - `grammar_fast_forward_tokens` (counter)
+2.  A/B test: Grammar vs. Few-Shot prompting
+3.  Optimize grammars for speed (simplify where possible)
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Issue: Grammar parse errors
+# ## Issue: Grammar parse errors
 
 **Symptom**: llama.cpp rejects grammar with syntax error
 
 **Fix**: Validate grammar syntax
 
-```bash
+``` bash
 ./third_party/llama.cpp/bin/llama-grammar-test --grammar grammars/math_answer.gbnf --input "42"
 ```
 
-### Issue: No tokens generated
+# ## Issue: No tokens generated
 
 **Symptom**: Model produces empty output with grammar
 
@@ -499,7 +518,7 @@ fmt.Printf("Answer: %.2f %s\n", answer.Result, answer.Unit)
 
 **Fix**: Relax grammar (e.g., allow whitespace, optional fields)
 
-### Issue: Performance regression
+# ## Issue: Performance regression
 
 **Symptom**: Grammar generation slower than unconstrained
 
@@ -507,32 +526,35 @@ fmt.Printf("Answer: %.2f %s\n", answer.Result, answer.Unit)
 
 **Fix**: Simplify grammar, remove unnecessary alternatives
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-1. **Guidance Framework**: https://github.com/guidance-ai/guidance
-2. **llama.cpp Grammar Guide**: https://github.com/ggerganov/llama.cpp/blob/master/grammars/README.md
-3. **GBNF Specification**: https://github.com/ggerganov/llama.cpp/blob/master/grammars/README.md
-4. **JSON Schema for LLMs**: https://json-schema.org/
+1.  **Guidance Framework**: https://github.com/guidance-ai/guidance
+2.  **llama.cpp Grammar Guide**:
+    https://github.com/ggerganov/llama.cpp/blob/master/grammars/README.md
+3.  **GBNF Specification**:
+    https://github.com/ggerganov/llama.cpp/blob/master/grammars/README.md
+4.  **JSON Schema for LLMs**: https://json-schema.org/
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
 After implementing constrained decoding:
 
-1. **Measure impact**: Compare format compliance before/after
-2. **Collect data**: Log grammar usage, fast-forward counts
-3. **Iterate**: Refine grammars based on failure patterns
-4. **Expand**: Add grammars for other query types (definitions, translations)
-5. **Document**: Update this guide with real-world examples
+1.  **Measure impact**: Compare format compliance before/after
+2.  **Collect data**: Log grammar usage, fast-forward counts
+3.  **Iterate**: Refine grammars based on failure patterns
+4.  **Expand**: Add grammars for other query types (definitions,
+    translations)
+5.  **Document**: Update this guide with real-world examples
 
----
+------------------------------------------------------------------------
 
-## Contact
+# # Contact
 
-Questions or issues with constrained decoding?
-- **GitHub Issues**: Tag with `enhancement:constrained-decoding`
-- **Documentation**: This guide (`docs/optimizations/constrained-decoding-guide.md`)
-- **Implementation**: See `pkg/llm_service/llama_native.go`
+Questions or issues with constrained decoding? - **GitHub Issues**: Tag
+with `enhancement:constrained-decoding` - **Documentation**: This guide
+(`docs/optimizations/constrained-decoding-guide.md`) -
+**Implementation**: See `pkg/llm_service/llama_native.go`

@@ -1,41 +1,41 @@
----
-title: Configuration System
-summary: Comprehensive guide to Fluxibri's enhanced configuration system with type safety and validation.
-updated: 2025-10-09
-author: Cline
-tags: [configuration, viper, type-safety, validation, best-practices]
----
-
 # Configuration System
 
 *A well-configured hummingbird finds the best currents.*
 
-Fluxibri's configuration system provides a robust, type-safe way to manage application settings with comprehensive validation and excellent developer experience.
+Fluxibri's configuration system provides a robust, type-safe way to
+manage application settings with comprehensive validation and excellent
+developer experience.
 
-## Overview
+# # Overview
 
-The enhanced configuration system builds upon Viper with structured types, validation, and backward compatibility. It provides:
+The enhanced configuration system builds upon Viper with structured
+types, validation, and backward compatibility. It provides:
 
-- **Type Safety**: Structured configuration with compile-time validation
-- **Comprehensive Validation**: Detailed error messages with actionable suggestions
-- **Backward Compatibility**: Existing string-based access patterns still work
-- **Environment Integration**: Proper precedence handling for multiple sources
-- **Developer Experience**: Auto-generated documentation and excellent error reporting
+-   **Type Safety**: Structured configuration with compile-time
+    validation
+-   **Comprehensive Validation**: Detailed error messages with
+    actionable suggestions
+-   **Backward Compatibility**: Existing string-based access patterns
+    still work
+-   **Environment Integration**: Proper precedence handling for multiple
+    sources
+-   **Developer Experience**: Auto-generated documentation and excellent
+    error reporting
 
-## Architecture
+# # Architecture
 
-### Configuration Sources (Priority Order)
+# ## Configuration Sources (Priority Order)
 
-1. **Defaults** (lowest priority) - Hardcoded sensible defaults
-2. **`.env` files** - Local environment variables
-3. **`config.toml`** - Repository-specific configuration
-4. **Environment variables** (highest priority) - Runtime overrides
+1.  **Defaults** (lowest priority) - Hardcoded sensible defaults
+2.  **`.env` files** - Local environment variables
+3.  **`config.toml`** - Repository-specific configuration
+4.  **Environment variables** (highest priority) - Runtime overrides
 
-### Structured Configuration Types
+# ## Structured Configuration Types
 
 The system uses strongly-typed structs with validation tags:
 
-```go
+``` go
 type FluxibriConfig struct {
     Core        CoreConfig        `mapstructure:"core"`
     Redis       RedisConfig       `mapstructure:"redis"`
@@ -47,11 +47,11 @@ type FluxibriConfig struct {
 }
 ```
 
-## Usage Examples
+# # Usage Examples
 
-### Basic Configuration Loading
+# ## Basic Configuration Loading
 
-```go
+``` go
 package main
 
 import (
@@ -73,9 +73,9 @@ func main() {
 }
 ```
 
-### Configuration Validation
+# ## Configuration Validation
 
-```go
+``` go
 // Validate current configuration
 result := config.ValidateConfiguration(cfg)
 if !result.Valid {
@@ -88,9 +88,9 @@ if !result.Valid {
 }
 ```
 
-### Backward Compatibility
+# ## Backward Compatibility
 
-```go
+``` go
 // Old string-based access still works
 redisHost := config.RedisHost() // Returns string
 redisPort := config.RedisPort() // Returns int
@@ -100,11 +100,11 @@ cfg := config.GetConfig()
 redisHost := cfg.Redis.Host     // Type-safe access
 ```
 
-## Configuration Sections
+# # Configuration Sections
 
-### Core Configuration
+# ## Core Configuration
 
-```go
+``` go
 type CoreConfig struct {
     Environment  string `mapstructure:"environment" validate:"required,oneof=development staging production"`
     LogLevel     string `mapstructure:"log_level" validate:"required,oneof=debug info warn error"`
@@ -114,16 +114,15 @@ type CoreConfig struct {
 }
 ```
 
-**Environment Variables:**
-- `FLUXIBRI_ENV` - Environment (development/staging/production)
-- `LOG_LEVEL` - Logging level (debug/info/warn/error)
-- `FLUXIBRI_DEBUG` - Debug mode flag
-- `DOCS_ROOT` - Documentation root path
-- `CTX_STORE` - Context store backend (warp/redis/memvid)
+**Environment Variables:** - `FLUXIBRI_ENV` - Environment
+(development/staging/production) - `LOG_LEVEL` - Logging level
+(debug/info/warn/error) - `FLUXIBRI_DEBUG` - Debug mode flag -
+`DOCS_ROOT` - Documentation root path - `CTX_STORE` - Context store
+backend (warp/redis/memvid)
 
-### Redis Configuration
+# ## Redis Configuration
 
-```go
+``` go
 type RedisConfig struct {
     Host          string        `mapstructure:"host" validate:"required"`
     Port          int           `mapstructure:"port" validate:"min=1,max=65535"`
@@ -136,19 +135,16 @@ type RedisConfig struct {
 }
 ```
 
-**Environment Variables:**
-- `REDIS_HOST` - Redis server hostname
-- `REDIS_PORT` - Redis server port
-- `REDIS_PASSWORD` - Redis authentication password
-- `REDIS_DB` - Redis database number
-- `REDIS_POOL_SIZE` - Connection pool size
-- `REDIS_POOL_TIMEOUT_MS` - Pool timeout in milliseconds
-- `REDIS_URL` - Full Redis connection URL
-- `REDIS_CONTAINER_NAME` - Docker container name
+**Environment Variables:** - `REDIS_HOST` - Redis server hostname -
+`REDIS_PORT` - Redis server port - `REDIS_PASSWORD` - Redis
+authentication password - `REDIS_DB` - Redis database number -
+`REDIS_POOL_SIZE` - Connection pool size - `REDIS_POOL_TIMEOUT_MS` -
+Pool timeout in milliseconds - `REDIS_URL` - Full Redis connection URL -
+`REDIS_CONTAINER_NAME` - Docker container name
 
-### Worker Configuration
+# ## Worker Configuration
 
-```go
+``` go
 type WorkerConfig struct {
     Threads   int              `mapstructure:"threads" validate:"min=1"`
     Micro     WorkerTierConfig `mapstructure:"micro"`
@@ -160,20 +156,17 @@ type WorkerConfig struct {
 }
 ```
 
-**Environment Variables:**
-- `WORKER_THREADS` - Number of worker threads
-- `JOB_QUEUE_MICRO` - Micro worker job queue name
-- `JOB_QUEUE_SMALL` - Small worker job queue name
-- `JOB_QUEUE_BIG` - Big worker job queue name
-- `JOB_QUEUE_VOICE` - Voice worker job queue name
-- `JOB_TIMEOUT_SEC` - Default job timeout in seconds
-- `JOB_TIMEOUT_MICRO` - Micro worker timeout
-- `JOB_TIMEOUT_SMALL` - Small worker timeout
-- `JOB_TIMEOUT_BIG` - Big worker timeout
+**Environment Variables:** - `WORKER_THREADS` - Number of worker
+threads - `JOB_QUEUE_MICRO` - Micro worker job queue name -
+`JOB_QUEUE_SMALL` - Small worker job queue name - `JOB_QUEUE_BIG` - Big
+worker job queue name - `JOB_QUEUE_VOICE` - Voice worker job queue
+name - `JOB_TIMEOUT_SEC` - Default job timeout in seconds -
+`JOB_TIMEOUT_MICRO` - Micro worker timeout - `JOB_TIMEOUT_SMALL` - Small
+worker timeout - `JOB_TIMEOUT_BIG` - Big worker timeout
 
-### Model Configuration
+# ## Model Configuration
 
-```go
+``` go
 type ModelConfig struct {
     Cache        ModelCacheConfig      `mapstructure:"cache" validate:"required"`
     Paths        ModelPathConfig       `mapstructure:"paths"`
@@ -184,18 +177,15 @@ type ModelConfig struct {
 }
 ```
 
-**Environment Variables:**
-- `MODEL_CACHE` - Model cache directory
-- `MODEL_CACHE_SERVER` - Model cache server URL
-- `MICRO_MODEL_PATH` - Micro model file path
-- `SMALL_MODEL_PATH` - Small model file path
-- `BIG_MODEL_PATH` - Big model file path
-- `LLAMA_SERVER_ENDPOINT` - LLM server endpoint
-- `VLLM_ENDPOINT` - VLLM server endpoint
+**Environment Variables:** - `MODEL_CACHE` - Model cache directory -
+`MODEL_CACHE_SERVER` - Model cache server URL - `MICRO_MODEL_PATH` -
+Micro model file path - `SMALL_MODEL_PATH` - Small model file path -
+`BIG_MODEL_PATH` - Big model file path - `LLAMA_SERVER_ENDPOINT` - LLM
+server endpoint - `VLLM_ENDPOINT` - VLLM server endpoint
 
-### Web Research Configuration
+# ## Web Research Configuration
 
-```go
+``` go
 type WebResearchConfig struct {
     Enabled            bool              `mapstructure:"enabled"`
     ProviderPriority   []string          `mapstructure:"provider_priority"`
@@ -209,28 +199,27 @@ type WebResearchConfig struct {
 }
 ```
 
-**Environment Variables:**
-- `WEB_RESEARCH_ENABLED` - Enable web research feature
-- `WEB_RESEARCH_PROVIDER_PRIORITY` - Search provider priority (comma-separated)
-- `WEB_RESEARCH_CACHE_TTL` - Cache TTL for search results
-- `WEB_RESEARCH_MAX_PARALLEL_FETCHES` - Maximum parallel search requests
-- `WEB_RESEARCH_MAX_SNIPPETS` - Maximum snippets per search
-- `WEB_RESEARCH_USER_AGENT` - User agent for search requests
-- `BRAVE_API_KEY` - Brave Search API key
-- `SEARXNG_ENDPOINT` - SearxNG server endpoint
+**Environment Variables:** - `WEB_RESEARCH_ENABLED` - Enable web
+research feature - `WEB_RESEARCH_PROVIDER_PRIORITY` - Search provider
+priority (comma-separated) - `WEB_RESEARCH_CACHE_TTL` - Cache TTL for
+search results - `WEB_RESEARCH_MAX_PARALLEL_FETCHES` - Maximum parallel
+search requests - `WEB_RESEARCH_MAX_SNIPPETS` - Maximum snippets per
+search - `WEB_RESEARCH_USER_AGENT` - User agent for search requests -
+`BRAVE_API_KEY` - Brave Search API key - `SEARXNG_ENDPOINT` - SearxNG
+server endpoint
 
-## Validation and Error Handling
+# # Validation and Error Handling
 
-### Validation Features
+# ## Validation Features
 
-- **Field-level validation** with struct tags
-- **Cross-field consistency checks**
-- **Detailed error messages** with actionable suggestions
-- **Warning system** for non-critical issues
+-   **Field-level validation** with struct tags
+-   **Cross-field consistency checks**
+-   **Detailed error messages** with actionable suggestions
+-   **Warning system** for non-critical issues
 
-### Example Validation Output
+# ## Example Validation Output
 
-```bash
+``` bash
 ❌ Configuration has errors:
   • workers.timeouts.default: must be at least 1 second
     Suggestion: Set JOB_TIMEOUT_SEC to at least 1
@@ -244,58 +233,61 @@ type WebResearchConfig struct {
     Suggestion: Set WEB_RESEARCH_PROVIDER_PRIORITY to configure search providers
 ```
 
-## Migration Guide
+# # Migration Guide
 
-### From String-based to Structured Access
+# ## From String-based to Structured Access
 
 **Old approach:**
-```go
+
+``` go
 redisHost := config.RedisHost()
 timeout := config.JobTimeout()
 ```
 
 **New approach:**
-```go
+
+``` go
 cfg := config.GetConfig()
 redisHost := cfg.Redis.Host
 timeout := cfg.Workers.Timeouts.Default
 ```
 
-### Gradual Migration Strategy
+# ## Gradual Migration Strategy
 
-1. **Phase 1**: Use new structured access for new code
-2. **Phase 2**: Gradually migrate existing code sections
-3. **Phase 3**: Remove deprecated string-based functions
+1.  **Phase 1**: Use new structured access for new code
+2.  **Phase 2**: Gradually migrate existing code sections
+3.  **Phase 3**: Remove deprecated string-based functions
 
-## Best Practices
+# # Best Practices
 
-### Configuration Organization
+# ## Configuration Organization
 
-1. **Use structured configuration** for new features
-2. **Validate early** during application startup
-3. **Provide helpful error messages** with suggestions
-4. **Document configuration options** thoroughly
-5. **Use environment variables** for sensitive or environment-specific settings
+1.  **Use structured configuration** for new features
+2.  **Validate early** during application startup
+3.  **Provide helpful error messages** with suggestions
+4.  **Document configuration options** thoroughly
+5.  **Use environment variables** for sensitive or environment-specific
+    settings
 
-### Development Workflow
+# ## Development Workflow
 
-1. **Run configuration validation** during development
-2. **Use partial validation** for incremental testing
-3. **Test with various configuration scenarios**
-4. **Document configuration requirements** clearly
+1.  **Run configuration validation** during development
+2.  **Use partial validation** for incremental testing
+3.  **Test with various configuration scenarios**
+4.  **Document configuration requirements** clearly
 
-### Production Deployment
+# ## Production Deployment
 
-1. **Validate configuration** before starting services
-2. **Use configuration encryption** for sensitive values
-3. **Monitor configuration changes** in production
-4. **Provide configuration rollback** capabilities
+1.  **Validate configuration** before starting services
+2.  **Use configuration encryption** for sensitive values
+3.  **Monitor configuration changes** in production
+4.  **Provide configuration rollback** capabilities
 
-## Testing
+# # Testing
 
-### Unit Testing Configuration
+# ## Unit Testing Configuration
 
-```go
+``` go
 func TestConfigurationValidation(t *testing.T) {
     config := FluxibriConfig{
         Core: CoreConfig{
@@ -314,9 +306,9 @@ func TestConfigurationValidation(t *testing.T) {
 }
 ```
 
-### Integration Testing
+# ## Integration Testing
 
-```go
+``` go
 func TestConfigurationIntegration(t *testing.T) {
     // Test full configuration loading pipeline
     cfg, err := config.LoadStructured()
@@ -325,46 +317,52 @@ func TestConfigurationIntegration(t *testing.T) {
 }
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Common Issues
+# ## Common Issues
 
-1. **Validation Errors**: Check that all required fields are provided and have valid values
-2. **Type Mismatches**: Ensure environment variables match expected types
-3. **Missing Configuration**: Verify configuration file paths and environment setup
+1.  **Validation Errors**: Check that all required fields are provided
+    and have valid values
+2.  **Type Mismatches**: Ensure environment variables match expected
+    types
+3.  **Missing Configuration**: Verify configuration file paths and
+    environment setup
 
-### Debug Mode
+# ## Debug Mode
 
 Enable debug logging to see detailed configuration loading information:
 
-```bash
+``` bash
 export LOG_LEVEL=debug
 export FLUXIBRI_DEBUG=true
 ```
 
-## Future Enhancements
+# # Future Enhancements
 
-### Planned Features
+# ## Planned Features
 
-1. **Configuration Hot Reloading** - Watch configuration files for changes
-2. **Configuration Encryption** - Encrypt sensitive values
-3. **Configuration Versioning** - Support configuration migrations
-4. **CLI Tools** - Command-line utilities for configuration management
-5. **IDE Integration** - Auto-completion and validation in development environments
+1.  **Configuration Hot Reloading** - Watch configuration files for
+    changes
+2.  **Configuration Encryption** - Encrypt sensitive values
+3.  **Configuration Versioning** - Support configuration migrations
+4.  **CLI Tools** - Command-line utilities for configuration management
+5.  **IDE Integration** - Auto-completion and validation in development
+    environments
 
-### Contributing
+# ## Contributing
 
 When adding new configuration options:
 
-1. Add fields to the appropriate configuration struct
-2. Include validation tags and documentation comments
-3. Add environment variable mappings
-4. Update tests and examples
-5. Document the new options in this guide
+1.  Add fields to the appropriate configuration struct
+2.  Include validation tags and documentation comments
+3.  Add environment variable mappings
+4.  Update tests and examples
+5.  Document the new options in this guide
 
-## References
+# # References
 
-- [Viper Configuration Enhancement Plan](Viper_Configuration_Enhancement_Plan.md)
-- [Environment Variables Guide](Environment.md)
-- [Configuration Examples](../../pkg/config/example_usage.go)
-- [Configuration Tests](../../pkg/config/types_test.go)
+-   [Viper Configuration Enhancement
+    Plan](Viper_Configuration_Enhancement_Plan.md)
+-   [Environment Variables Guide](Environment.md)
+-   [Configuration Examples](../../pkg/config/example_usage.go)
+-   [Configuration Tests](../../pkg/config/types_test.go)

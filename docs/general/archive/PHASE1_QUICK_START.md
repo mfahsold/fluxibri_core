@@ -1,75 +1,74 @@
----
-title: "Phase 1 Quick Start: Hardware Monitor"
-summary: "5-minute setup guide for multi-node hardware monitoring"
-updated: 2025-10-23
----
-
-> **Relevance assessment (2025-10-23):** Hardware monitor workflow remains applicable post LocalAI/Ollama migration; keep in main docs.
+> **Relevance assessment (2025-10-23):** Hardware monitor workflow
+> remains applicable post LocalAI/Ollama migration; keep in main docs.
 
 # Phase 1 Quick Start Guide
 
-## 🚀 In 5 Minutes
+# # 🚀 In 5 Minutes
 
-### 1. Create the Package Directory
+# ## 1. Create the Package Directory
 
-```bash
+``` bash
 mkdir -p pkg/multinode/monitor
 mkdir -p cmd/hardware-monitor-cli
 ```
 
-### 2. Copy the Type Definitions
+# ## 2. Copy the Type Definitions
 
 **File**: `pkg/multinode/types.go` (from implementation guide, Step 2)
 
-Copy the complete `HardwareStatus`, `NetworkInterface`, and `ProcessInfo` structs.
+Copy the complete `HardwareStatus`, `NetworkInterface`, and
+`ProcessInfo` structs.
 
-### 3. Implement the Monitor Core
+# ## 3. Implement the Monitor Core
 
-**File**: `pkg/multinode/monitor/monitor.go` (from implementation guide, Step 3)
+**File**: `pkg/multinode/monitor/monitor.go` (from implementation guide,
+Step 3)
 
 Core struct + Start/GetLatestStatus methods. This is platform-agnostic.
 
-### 4. Add Platform-Specific Code
+# ## 4. Add Platform-Specific Code
 
-**Linux/Mac**: `pkg/multinode/monitor/hardware_unix.go` (from implementation guide, Step 4)
+**Linux/Mac**: `pkg/multinode/monitor/hardware_unix.go` (from
+implementation guide, Step 4)
 
-**Windows**: `pkg/multinode/monitor/hardware_windows.go` (already provided above)
+**Windows**: `pkg/multinode/monitor/hardware_windows.go` (already
+provided above)
 
-### 5. Add GPU Detection
+# ## 5. Add GPU Detection
 
-**File**: `pkg/multinode/monitor/gpu.go` (from implementation guide, Step 5)
+**File**: `pkg/multinode/monitor/gpu.go` (from implementation guide,
+Step 5)
 
-Supports NVIDIA (nvidia-smi), AMD (rocm-smi), Intel (clinfo), Metal (macOS).
+Supports NVIDIA (nvidia-smi), AMD (rocm-smi), Intel (clinfo), Metal
+(macOS).
 
-### 6. Add Health Evaluation
+# ## 6. Add Health Evaluation
 
 **File**: `pkg/multinode/health.go` (from above)
 
 Logic to determine tier recommendations (big/small/micro).
 
-### 7. Run Unit Tests
+# ## 7. Run Unit Tests
 
-```bash
+``` bash
 cd pkg/multinode/monitor
 go test -v
 ```
 
 Expected output:
 
-```
-=== RUN TestMonitorStart
-    CPU: 8 cores, usage=12.5%
-    Memory: 16384 MB total, 8192 MB used
---- PASS: TestMonitorStart (0.12s)
+    === RUN TestMonitorStart
+        CPU: 8 cores, usage=12.5%
+        Memory: 16384 MB total, 8192 MB used
+    --- PASS: TestMonitorStart (0.12s)
 
-=== RUN TestHardwareMetrics
-    CPU: 8 cores, usage=0%
---- PASS: TestHardwareMetrics (0.05s)
-```
+    === RUN TestHardwareMetrics
+        CPU: 8 cores, usage=0%
+    --- PASS: TestHardwareMetrics (0.05s)
 
-### 8. Test the CLI Tool
+# ## 8. Test the CLI Tool
 
-```bash
+``` bash
 # Build CLI
 go build -o hardware-monitor ./cmd/hardware-monitor-cli
 
@@ -85,11 +84,11 @@ go build -o hardware-monitor ./cmd/hardware-monitor-cli
 # ...
 ```
 
-### 9. Integrate with Orchestrator
+# ## 9. Integrate with Orchestrator
 
 Add to `cmd/orchestrator/main.go`:
 
-```go
+``` go
 import (
     "github.com/mfahsold/fluxibri_core/pkg/multinode/monitor"
 )
@@ -112,11 +111,11 @@ func init() {
 }
 ```
 
-### 10. Add REST Endpoint
+# ## 10. Add REST Endpoint
 
 In your status API server (or create one):
 
-```go
+``` go
 import "github.com/gin-gonic/gin"
 
 func setupMultinodeRoutes(router *gin.Engine) {
@@ -132,17 +131,17 @@ func setupMultinodeRoutes(router *gin.Engine) {
 }
 ```
 
-### 11. Enable in .env
+# ## 11. Enable in .env
 
-```bash
+``` bash
 FLUXIBRI_MULTINODE_ENABLED=1
 FLUXIBRI_NODE_ID=laptop-1
 FLUXIBRI_HW_MONITOR_INTERVAL=5s
 ```
 
-### 12. Test the Full Integration
+# ## 12. Test the Full Integration
 
-```bash
+``` bash
 # Build everything
 ./scripts/quickstart.sh
 
@@ -154,36 +153,37 @@ curl http://localhost:9000/api/multinode/hardware | jq
 
 # Expected response:
 # {
-#   "node_id": "laptop-1",
-#   "timestamp": "2025-10-22T14:32:45Z",
-#   "cpu_count": 8,
-#   "cpu_usage": 12.5,
-#   "memory_total": 17179869184,
-#   "memory_used": 8589934592,
-#   "memory_percent": 50.0,
-#   "gpu_available": false
+# "node_id": "laptop-1",
+# "timestamp": "2025-10-22T14:32:45Z",
+# "cpu_count": 8,
+# "cpu_usage": 12.5,
+# "memory_total": 17179869184,
+# "memory_used": 8589934592,
+# "memory_percent": 50.0,
+# "gpu_available": false
 # }
 ```
 
----
+------------------------------------------------------------------------
 
-## ✅ Success Criteria
+# # ✅ Success Criteria
 
-- [x] Types defined (`HardwareStatus`, `NetworkInterface`, `ProcessInfo`)
-- [x] Monitor core implemented (Unix + Windows)
-- [x] GPU detection working (NVIDIA/AMD/Intel/Metal)
-- [x] Health evaluation logic added
-- [x] Unit tests passing
-- [x] CLI tool working
-- [x] REST endpoint returning data
-- [x] Orchestrator integration complete
-- [x] All tests green
+-   [x] Types defined (`HardwareStatus`, `NetworkInterface`,
+    `ProcessInfo`)
+-   [x] Monitor core implemented (Unix + Windows)
+-   [x] GPU detection working (NVIDIA/AMD/Intel/Metal)
+-   [x] Health evaluation logic added
+-   [x] Unit tests passing
+-   [x] CLI tool working
+-   [x] REST endpoint returning data
+-   [x] Orchestrator integration complete
+-   [x] All tests green
 
----
+------------------------------------------------------------------------
 
-## 📊 Testing Locally
+# # 📊 Testing Locally
 
-```bash
+``` bash
 # 1. Just types and monitor
 go test ./pkg/multinode/... -v
 
@@ -197,21 +197,24 @@ go run cmd/hardware-monitor-cli/main.go
 curl -s http://localhost:9000/api/multinode/hardware | jq '.cpu_usage'
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔗 Next: Phase 2 (Energy Signals)
+# # 🔗 Next: Phase 2 (Energy Signals)
 
 Once Phase 1 passes:
 
-1. Extend `HardwareStatus` with `PowerMode` (turbo/performance/balanced/eco/thermal)
-2. Detect power mode from `/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver`
-3. Detect thermal throttling from `/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq`
-4. Update tier recommendation based on power mode
+1.  Extend `HardwareStatus` with `PowerMode`
+    (turbo/performance/balanced/eco/thermal)
+2.  Detect power mode from
+    `/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver`
+3.  Detect thermal throttling from
+    `/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq`
+4.  Update tier recommendation based on power mode
 
----
+------------------------------------------------------------------------
 
-## 📚 Documentation References
+# # 📚 Documentation References
 
-- **Full Implementation**: `PHASE1_HARDWARE_MONITOR_IMPLEMENTATION.md`
-- **Multi-Node Architecture**: `MULTINODE_ARCHITECTURE_PLAN.md`
-- **LocalAI Integration**: `LOCALAI_INTEGRATION_DEEP_DIVE.md`
+-   **Full Implementation**: `PHASE1_HARDWARE_MONITOR_IMPLEMENTATION.md`
+-   **Multi-Node Architecture**: `MULTINODE_ARCHITECTURE_PLAN.md`
+-   **LocalAI Integration**: `LOCALAI_INTEGRATION_DEEP_DIVE.md`

@@ -1,62 +1,60 @@
----
-title: "ONNX Runtime Installation - DRY Fix"
-summary: "Unified, intelligent ONNX Runtime installation with fallback strategy using existing patterns"
-updated: 2025-10-20
----
-
-## Problem
+# # Problem
 
 **Error on `./fluxibri up --quick`**:
 
-```text
+``` text
 E: Unable to locate package libonnxruntime1
 ERROR: process "/bin/sh -c apt-get install -y ... libonnxruntime1 ..." did not complete successfully: exit code: 100
 ```
 
-**Root Cause**: `libonnxruntime1` package **doesn't exist in Debian 13 (trixie)** repositories.
+**Root Cause**: `libonnxruntime1` package **doesn't exist in Debian 13
+(trixie)** repositories.
 
-**Status quo**: Base Dockerfile had 25 lines of duplicated platform-specific logic with hardcoded ONNX Runtime version and no fallback strategy.
+**Status quo**: Base Dockerfile had 25 lines of duplicated
+platform-specific logic with hardcoded ONNX Runtime version and no
+fallback strategy.
 
-## Solution: DRY Unified Approach
+# # Solution: DRY Unified Approach
 
 **Single source of truth**: `scripts/install_onnxruntime.sh` (120 lines)
 
-### Key Improvements
+# ## Key Improvements
 
-#### Intelligent Fallback Strategy
+# ### Intelligent Fallback Strategy
 
-```bash
+``` bash
 # Tries FAST method first (package install)
 ✅ Package available? → Use it (2 seconds)
 ❌ Package missing?   → Fall back to source (download + extract, 30 seconds)
 ```
 
-#### Cross-Platform Support
+# ### Cross-Platform Support
 
-| Platform | Strategy | Speed | Reliability |
-|----------|----------|-------|-------------|
-| `linux/amd64` | Package → Source | Fast | Excellent |
-| `linux/arm64` | Source only | Slower | Excellent |
+  Platform        Strategy           Speed    Reliability
+  --------------- ------------------ -------- -------------
+  `linux/amd64`   Package → Source   Fast     Excellent
+  `linux/arm64`   Source only        Slower   Excellent
 
-#### DRY Implementation
+# ### DRY Implementation
 
-- **Before**: Duplicate platform logic in base Dockerfile (25 lines per image)
-- **After**: Single script, one COPY, one RUN command
+-   **Before**: Duplicate platform logic in base Dockerfile (25 lines
+    per image)
+-   **After**: Single script, one COPY, one RUN command
 
-### How It Works
+# ## How It Works
 
-#### Step 1: Package Check (amd64 only)
+# ### Step 1: Package Check (amd64 only)
 
-```bash
+``` bash
 TARGETPLATFORM=linux/amd64 bash install_onnxruntime.sh
 → apt-cache search libonnxruntime1
   ✅ Found? → Install via apt-get (2-5 seconds)
   ❌ Missing? → Fall back to source build
 ```
 
-#### Step 2: Source Fallback (Both platforms)
+# ### Step 2: Source Fallback (Both platforms)
 
-```bash
+``` bash
 → Download from GitHub: github.com/microsoft/onnxruntime/releases
 → Extract to /tmp
 → Copy libraries to /usr/local/lib
@@ -64,30 +62,34 @@ TARGETPLATFORM=linux/amd64 bash install_onnxruntime.sh
 → Update ldconfig, cleanup
 ```
 
-#### Step 3: Auto-Detection
+# ### Step 3: Auto-Detection
 
-```bash
+``` bash
 # Docker buildx automatically sets $TARGETPLATFORM
 # Script handles both container builds and local builds
 TARGETPLATFORM=$TARGETPLATFORM bash install_onnxruntime.sh
 ```
 
-## Implementation Details
+# # Implementation Details
 
-### File: `scripts/install_onnxruntime.sh`
+# ## File: `scripts/install_onnxruntime.sh`
 
 **Key Features**:
 
-- **Platform detection**: Auto-detect from uname if TARGETPLATFORM not set
-- **Package checking**: Use apt-cache before attempting install
-- **Version control**: Configurable via `ONNX_VERSION` env var (default: 1.22.0)
-- **Installation directory**: Configurable via `INSTALL_DIR` (default: /usr/local)
-- **Error handling**: Clear error messages with troubleshooting hints
-- **Architecture mapping**: Proper URL routing for x64 vs aarch64 binaries
+-   **Platform detection**: Auto-detect from uname if TARGETPLATFORM not
+    set
+-   **Package checking**: Use apt-cache before attempting install
+-   **Version control**: Configurable via `ONNX_VERSION` env var
+    (default: 1.22.0)
+-   **Installation directory**: Configurable via `INSTALL_DIR` (default:
+    /usr/local)
+-   **Error handling**: Clear error messages with troubleshooting hints
+-   **Architecture mapping**: Proper URL routing for x64 vs aarch64
+    binaries
 
 **Usage**:
 
-```bash
+``` bash
 # In Dockerfile
 COPY scripts/install_onnxruntime.sh /tmp/
 RUN TARGETPLATFORM=$TARGETPLATFORM bash /tmp/install_onnxruntime.sh
@@ -99,18 +101,18 @@ RUN ONNX_VERSION=1.21.0 bash /tmp/install_onnxruntime.sh
 RUN INSTALL_DIR=/opt/onnx bash /tmp/install_onnxruntime.sh
 ```
 
-### File: `infra/docker/base/Dockerfile`
+# ## File: `infra/docker/base/Dockerfile`
 
 **Changes**:
 
-- Removed 25 lines of duplicated if-elif platform logic
-- Added single COPY for helper script
-- Added single RUN command calling helper
-- Cleaner, more maintainable code
+-   Removed 25 lines of duplicated if-elif platform logic
+-   Added single COPY for helper script
+-   Added single RUN command calling helper
+-   Cleaner, more maintainable code
 
 **Before** (25 lines):
 
-```dockerfile
+``` dockerfile
 if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
   apt-get install -y --no-install-recommends libonnxruntime1 libonnxruntime-dev; \
 elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
@@ -120,35 +122,36 @@ fi && \
 
 **After** (1 line):
 
-```dockerfile
+``` dockerfile
 TARGETPLATFORM="$TARGETPLATFORM" bash /tmp/install_onnxruntime.sh && \
 ```
 
-## DRY Principles Applied
+# # DRY Principles Applied
 
-### Single Source of Truth
+# ## Single Source of Truth
 
-- Install logic in one place: `scripts/install_onnxruntime.sh`
-- Used by all Dockerfiles (base, workers, services)
-- Changes propagate everywhere automatically
+-   Install logic in one place: `scripts/install_onnxruntime.sh`
+-   Used by all Dockerfiles (base, workers, services)
+-   Changes propagate everywhere automatically
 
-### Reusable Components
+# ## Reusable Components
 
-- Patterns from `generate_llama_pkgconfig.sh` applied:
-  - COPY helper script before RUN
-  - Use environment variables for configuration
-  - Fail fast with clear error messages
-  - Support both auto-detection and explicit overrides
+-   Patterns from `generate_llama_pkgconfig.sh` applied:
+    - COPY helper script before RUN
+    - Use environment variables for configuration
+    - Fail fast with clear error messages
+    - Support both auto-detection and explicit overrides
 
-### Separation of Concerns
+# ## Separation of Concerns
 
-- Script handles ONNX Runtime complexity
-- Dockerfile focuses on what (install ONNX), not how (package vs source)
-- Easier to maintain, test, and extend
+-   Script handles ONNX Runtime complexity
+-   Dockerfile focuses on what (install ONNX), not how (package vs
+    source)
+-   Easier to maintain, test, and extend
 
-### Configuration Hierarchy
+# ## Configuration Hierarchy
 
-```text
+``` text
 Environment variables (highest priority)
   ↓ TARGETPLATFORM, ONNX_VERSION, INSTALL_DIR
   ↓
@@ -156,11 +159,11 @@ Script defaults (lowest priority)
   ↓ Auto-detect, 1.22.0, /usr/local
 ```
 
-## Testing
+# # Testing
 
-### Local Testing
+# ## Local Testing
 
-```bash
+``` bash
 # Test on current platform
 bash scripts/install_onnxruntime.sh
 
@@ -172,9 +175,9 @@ ls -la /usr/local/include/onnxruntime/
 ldd /usr/local/lib/libonnxruntime.so.1 | head
 ```
 
-### Docker Build Testing
+# ## Docker Build Testing
 
-```bash
+``` bash
 # Test amd64 (package fallback path)
 docker buildx build --platform linux/amd64 \
   -t fluxibri-base:amd64-test \
@@ -190,60 +193,79 @@ docker run --rm fluxibri-base:amd64-test \
   test -f /usr/local/lib/libonnxruntime.so.1 && echo "✅ OK" || echo "❌ FAILED"
 ```
 
-### Full Stack Test
+# ## Full Stack Test
 
-```bash
+``` bash
 ./scripts/bootstrap/quickstart.sh --build-only
 ./fluxibri up --quick
 ./fluxibri ask "test query"
 ```
 
-## Benefits
+# # Benefits
 
-| Aspect | Before | After |
-|--------|--------|-------|
-| **Code duplication** | 25 lines per Dockerfile | 0 (in helper) |
-| **Maintenance** | Update all Dockerfiles | Update 1 script |
-| **Fallback strategy** | Hardcoded package only | Intelligent (package → source) |
-| **Version control** | Hardcoded 1.22.0 | Configurable via env var |
-| **Error messages** | Generic apt errors | Helpful troubleshooting hints |
-| **Platform support** | amd64, arm64 (separate logic) | Both in one script |
-| **Reliability** | Fails if package missing | Always succeeds (falls back) |
+  ---------------------------------------------------------------------
+  Aspect                  Before                  After
+  ----------------------- ----------------------- ---------------------
+  **Code duplication**    25 lines per Dockerfile 0 (in helper)
 
-## Architecture Alignment
+  **Maintenance**         Update all Dockerfiles  Update 1 script
 
-- **DRY Principle**: ✅ Single source of truth for install logic
-- **KISS Principle**: ✅ Simple, focused script (120 lines, clear intent)
-- **Reusability**: ✅ Used by base, workers, all services
-- **Extensibility**: ✅ Easy to add new platforms or strategies
+  **Fallback strategy**   Hardcoded package only  Intelligent (package
+                                                  → source)
 
-### Similar Pattern in Codebase
+  **Version control**     Hardcoded 1.22.0        Configurable via env
+                                                  var
+
+  **Error messages**      Generic apt errors      Helpful
+                                                  troubleshooting hints
+
+  **Platform support**    amd64, arm64 (separate  Both in one script
+                          logic)                  
+
+  **Reliability**         Fails if package        Always succeeds
+                          missing                 (falls back)
+  ---------------------------------------------------------------------
+
+# # Architecture Alignment
+
+-   **DRY Principle**: ✅ Single source of truth for install logic
+-   **KISS Principle**: ✅ Simple, focused script (120 lines, clear
+    intent)
+-   **Reusability**: ✅ Used by base, workers, all services
+-   **Extensibility**: ✅ Easy to add new platforms or strategies
+
+# ## Similar Pattern in Codebase
 
 This follows the same approach as `scripts/generate_llama_pkgconfig.sh`:
 
-1. **Helper script** solves complex problem once
-2. **COPY before RUN** in Dockerfile
-3. **Environment variables** for configuration
-4. **Clear error messages** for debugging
+1.  **Helper script** solves complex problem once
+2.  **COPY before RUN** in Dockerfile
+3.  **Environment variables** for configuration
+4.  **Clear error messages** for debugging
 
-## References
+# # References
 
-- **AGENTS.md**: DRY/KISS principles, configuration hierarchy
-- **generate_llama_pkgconfig.sh**: Inspiration for helper script pattern
-- **Debian 13 (trixie)**: Does not package libonnxruntime1
-- **ONNX Runtime Releases**: [github.com/microsoft/onnxruntime/releases](https://github.com/microsoft/onnxruntime/releases)
+-   **AGENTS.md**: DRY/KISS principles, configuration hierarchy
+-   **generate_llama_pkgconfig.sh**: Inspiration for helper script
+    pattern
+-   **Debian 13 (trixie)**: Does not package libonnxruntime1
+-   **ONNX Runtime Releases**:
+    [github.com/microsoft/onnxruntime/releases](https://github.com/microsoft/onnxruntime/releases)
 
-## Future Enhancements
+# # Future Enhancements
 
-1. **Metrics collection**: Track install success rates by platform
-2. **Version management**: Pin ONNX version in `.env` or config
-3. **Cache strategy**: Cache downloaded tarballs in buildx cache
-4. **Library validation**: Verify symbols/functions after install
-5. **Multi-arch**: Support additional platforms (ppc64le, s390x, etc.)
+1.  **Metrics collection**: Track install success rates by platform
+2.  **Version management**: Pin ONNX version in `.env` or config
+3.  **Cache strategy**: Cache downloaded tarballs in buildx cache
+4.  **Library validation**: Verify symbols/functions after install
+5.  **Multi-arch**: Support additional platforms (ppc64le, s390x, etc.)
 
-## Conclusion
+# # Conclusion
 
-This DRY fix eliminates 50+ lines of duplicated platform-specific logic, introduces intelligent fallback strategy, and provides a maintainable solution that works across all Docker builds. The pattern aligns with existing Fluxibri conventions (llama_pkgconfig generation) and can serve as a template for other platform-specific tooling challenges.
+This DRY fix eliminates 50+ lines of duplicated platform-specific logic,
+introduces intelligent fallback strategy, and provides a maintainable
+solution that works across all Docker builds. The pattern aligns with
+existing Fluxibri conventions (llama_pkgconfig generation) and can serve
+as a template for other platform-specific tooling challenges.
 
 **Status**: ✅ Ready for testing and deployment
-

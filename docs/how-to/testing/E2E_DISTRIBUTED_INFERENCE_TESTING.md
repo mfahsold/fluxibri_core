@@ -1,32 +1,24 @@
----
-title: "End-to-End Testing - Distributed Inference (llm-d)"
-summary: "Real-world testing guide for llm-d cascade routing via OpenWebUI and CLI"
-updated: 2025-10-28
----
-
 # End-to-End Testing: Distributed Inference
 
-## 🎯 Ziel
+# # 🎯 Ziel
 
-**Reale Tests** der llm-d Integration mit **echten Prompts** über:
-1. 🖥️ **Terminal CLI** (`./fluxibri ask`)
-2. 🌐 **OpenWebUI** (Browser-Interface)
-3. 📊 **Metrics Validation** (Prometheus/Logs)
+**Reale Tests** der llm-d Integration mit **echten Prompts** über: 1. 🖥️
+**Terminal CLI** (`./fluxibri ask`) 2. 🌐 **OpenWebUI**
+(Browser-Interface) 3. 📊 **Metrics Validation** (Prometheus/Logs)
 
-**Was wir testen**:
-- ✅ Cascade Routing (micro → small → big bei Fehlern)
-- ✅ Tier Selection (Query Complexity Classifier)
-- ✅ Streaming Performance (SSE Token-by-Token)
-- ✅ Error Handling (429/502/503 Fallbacks)
-- ✅ Metrics Recording (Latency, Throughput, Cascade Rate)
+**Was wir testen**: - ✅ Cascade Routing (micro → small → big bei
+Fehlern) - ✅ Tier Selection (Query Complexity Classifier) - ✅
+Streaming Performance (SSE Token-by-Token) - ✅ Error Handling
+(429/502/503 Fallbacks) - ✅ Metrics Recording (Latency, Throughput,
+Cascade Rate)
 
----
+------------------------------------------------------------------------
 
-## 📋 Vorbereitung (Pre-Flight Checklist)
+# # 📋 Vorbereitung (Pre-Flight Checklist)
 
-### 1. Stack Status Prüfen
+# ## 1. Stack Status Prüfen
 
-```bash
+``` bash
 # Check if stack is running
 docker compose -f deploy/compose/docker-compose.yml ps
 
@@ -38,26 +30,26 @@ docker compose -f deploy/compose/docker-compose.yml ps
 # - (optional) vllm containers for small/big tiers
 ```
 
-### 2. llm-d Status Prüfen
+# ## 2. llm-d Status Prüfen
 
-```bash
+``` bash
 # Check llm-d is reachable
 curl -s http://localhost:8080/v1/models | jq '.data[] | {id, object}'
 
 # Expected output:
 # {
-#   "id": "tinyllama-1.1b",
-#   "object": "model"
+# "id": "tinyllama-1.1b",
+# "object": "model"
 # }
 # {
-#   "id": "mistral-7b",
-#   "object": "model"
+# "id": "mistral-7b",
+# "object": "model"
 # }
 ```
 
-### 3. Orchestrator Konfiguration Verifizieren
+# ## 3. Orchestrator Konfiguration Verifizieren
 
-```bash
+``` bash
 # Check environment variables
 docker exec compose-orchestrator-1 env | grep -E "LLMD|TIER"
 
@@ -70,9 +62,9 @@ docker exec compose-orchestrator-1 env | grep -E "LLMD|TIER"
 # LLMD_TIER_BIG_ENDPOINT=/v1/completions
 ```
 
-### 4. Baseline Metrics Snapshot
+# ## 4. Baseline Metrics Snapshot
 
-```bash
+``` bash
 # Capture baseline metrics before testing
 curl -s http://localhost:9000/metrics | grep -E "llmd_|cascade_" > /tmp/baseline_metrics.txt
 
@@ -81,15 +73,15 @@ curl -s http://localhost:9000/metrics | grep -E "llmd_|cascade_" > /tmp/baseline
 # Query: llmd_stream_latency_seconds
 ```
 
----
+------------------------------------------------------------------------
 
-## 🧪 Test Suite 1: Terminal CLI Tests
+# # 🧪 Test Suite 1: Terminal CLI Tests
 
-### Test 1.1: Einfacher Prompt (Micro Tier)
+# ## Test 1.1: Einfacher Prompt (Micro Tier)
 
 **Erwartung**: Sollte auf **TinyLlama 1.1B** (micro tier) routen
 
-```bash
+``` bash
 # Simple query (low complexity)
 ./fluxibri ask "Was ist 2+2?"
 
@@ -101,7 +93,8 @@ curl -s http://localhost:9000/metrics | grep -E "llmd_|cascade_" > /tmp/baseline
 ```
 
 **Verify Tier Selection**:
-```bash
+
+``` bash
 # Check logs for tier decision
 docker logs compose-orchestrator-1 2>&1 | grep -A5 "tier decision" | tail -20
 
@@ -109,13 +102,13 @@ docker logs compose-orchestrator-1 2>&1 | grep -A5 "tier decision" | tail -20
 # [INFO] Tier decision: MICRO (score=0.15, reasons=[short_query, simple_keywords])
 ```
 
----
+------------------------------------------------------------------------
 
-### Test 1.2: Mittlerer Prompt (Small Tier)
+# ## Test 1.2: Mittlerer Prompt (Small Tier)
 
 **Erwartung**: Sollte auf **Mistral 7B** (small tier) routen
 
-```bash
+``` bash
 # Medium complexity query
 ./fluxibri ask "Erkläre mir die Unterschiede zwischen funktionaler und objektorientierter Programmierung. Gib Beispiele in Python."
 
@@ -126,20 +119,21 @@ docker logs compose-orchestrator-1 2>&1 | grep -A5 "tier decision" | tail -20
 ```
 
 **Verify Tier Selection**:
-```bash
+
+``` bash
 docker logs compose-orchestrator-1 2>&1 | grep -A5 "tier decision" | tail -20
 
 # Expected log:
 # [INFO] Tier decision: SMALL (score=0.58, reasons=[medium_length, technical_terms])
 ```
 
----
+------------------------------------------------------------------------
 
-### Test 1.3: Komplexer Prompt (Big Tier)
+# ## Test 1.3: Komplexer Prompt (Big Tier)
 
 **Erwartung**: Sollte auf **größtes Modell** (big tier) routen
 
-```bash
+``` bash
 # Complex query (reasoning, multi-step)
 ./fluxibri ask "Analysiere die Vor- und Nachteile von Mikroservice-Architekturen im Vergleich zu Monolithen. Berücksichtige dabei Skalierbarkeit, Wartbarkeit, Deployment-Komplexität und Team-Organisation. Gib konkrete Empfehlungen für verschiedene Unternehmensgrößen."
 
@@ -150,21 +144,23 @@ docker logs compose-orchestrator-1 2>&1 | grep -A5 "tier decision" | tail -20
 ```
 
 **Verify Tier Selection**:
-```bash
+
+``` bash
 docker logs compose-orchestrator-1 2>&1 | grep -A5 "tier decision" | tail -20
 
 # Expected log:
 # [INFO] Tier decision: BIG (score=0.89, reasons=[complex_reasoning, multi_step, long_query])
 ```
 
----
+------------------------------------------------------------------------
 
-### Test 1.4: Cascade Fallback Simulation
+# ## Test 1.4: Cascade Fallback Simulation
 
 **Erwartung**: Micro tier fails → Cascade to small → Cascade to big
 
 **Setup**: Temporarily disable micro tier
-```bash
+
+``` bash
 # Option A: Stop Ollama container
 docker compose -f deploy/compose/docker-compose.yml stop ollama
 
@@ -173,7 +169,8 @@ docker compose -f deploy/compose/docker-compose.yml stop ollama
 ```
 
 **Test**:
-```bash
+
+``` bash
 ./fluxibri ask "Test cascade fallback"
 
 # Expected behavior:
@@ -184,7 +181,8 @@ docker compose -f deploy/compose/docker-compose.yml stop ollama
 ```
 
 **Verify Cascade Metrics**:
-```bash
+
+``` bash
 curl -s http://localhost:9000/metrics | grep cascade_escalations_total
 
 # Expected:
@@ -192,18 +190,19 @@ curl -s http://localhost:9000/metrics | grep cascade_escalations_total
 ```
 
 **Cleanup**:
-```bash
+
+``` bash
 # Restart Ollama
 docker compose -f deploy/compose/docker-compose.yml start ollama
 ```
 
----
+------------------------------------------------------------------------
 
-## 🌐 Test Suite 2: OpenWebUI Tests
+# # 🌐 Test Suite 2: OpenWebUI Tests
 
-### Setup OpenWebUI (wenn nicht bereits laufend)
+# ## Setup OpenWebUI (wenn nicht bereits laufend)
 
-```bash
+``` bash
 # Check if OpenWebUI is running
 docker compose -f deploy/compose/docker-compose.yml ps open-webui
 
@@ -214,63 +213,62 @@ docker compose -f deploy/compose/docker-compose.yml up -d open-webui
 # Login: Create account on first visit
 ```
 
-### Test 2.1: Interactive Chat Session
+# ## Test 2.1: Interactive Chat Session
 
 **Ziel**: Multi-turn conversation mit Tier-Switching
 
-**Steps**:
-1. Open http://localhost:3000
-2. Start new chat
-3. Send messages in sequence:
+**Steps**: 1. Open http://localhost:3000 2. Start new chat 3. Send
+messages in sequence:
 
 **Message 1** (Simple - Micro Tier):
-```
-Hallo! Was kannst du für mich tun?
-```
+
+    Hallo! Was kannst du für mich tun?
+
 *Expected: Fast response from micro tier*
 
 **Message 2** (Medium - Small Tier):
-```
-Kannst du mir helfen, einen Python-Decorator zu schreiben, der die Ausführungszeit einer Funktion misst?
-```
+
+    Kannst du mir helfen, einen Python-Decorator zu schreiben, der die Ausführungszeit einer Funktion misst?
+
 *Expected: Tier escalation to small, code example*
 
 **Message 3** (Complex - Big Tier):
-```
-Jetzt erweitere das zu einem vollständigen Performance-Monitoring-System mit folgenden Features:
-- Automatische Profiling-Daten Sammlung
-- Histogram-basierte Latency-Verteilung
-- Integration mit Prometheus
-- Decorator sollte asynchrone Funktionen unterstützen
-- Explain the implementation step by step
-```
+
+    Jetzt erweitere das zu einem vollständigen Performance-Monitoring-System mit folgenden Features:
+    - Automatische Profiling-Daten Sammlung
+    - Histogram-basierte Latency-Verteilung
+    - Integration mit Prometheus
+    - Decorator sollte asynchrone Funktionen unterstützen
+    - Explain the implementation step by step
+
 *Expected: Tier escalation to big, detailed explanation*
 
 **Verify in Logs**:
-```bash
+
+``` bash
 # Watch tier decisions in real-time
 docker logs -f compose-orchestrator-1 2>&1 | grep -E "tier decision|cascade"
 ```
 
----
+------------------------------------------------------------------------
 
-### Test 2.2: Streaming Visualization
+# ## Test 2.2: Streaming Visualization
 
 **Ziel**: Sichtbare Token-by-Token Streaming
 
-**Steps**:
-1. In OpenWebUI, send a long-form request:
-```
-Schreibe eine detaillierte Schritt-für-Schritt-Anleitung für die Einrichtung eines Kubernetes-Clusters auf Raspberry Pi. Beginne mit den Hardware-Anforderungen und gehe bis zur Deployment-Phase.
-```
+**Steps**: 1. In OpenWebUI, send a long-form request:
 
-2. **Observe**:
-   - ✅ Tokens appear **progressively** (not all at once)
-   - ✅ Response starts within 1-3 seconds (TTFT - Time To First Token)
-   - ✅ Smooth streaming (no long pauses mid-response)
+    Schreibe eine detaillierte Schritt-für-Schritt-Anleitung für die Einrichtung eines Kubernetes-Clusters auf Raspberry Pi. Beginne mit den Hardware-Anforderungen und gehe bis zur Deployment-Phase.
+
+2.  **Observe**:
+    - ✅ Tokens appear **progressively** (not all at once)
+    - ✅ Response starts within 1-3 seconds (TTFT - Time To First
+        Token)
+    - ✅ Smooth streaming (no long pauses mid-response)
 
 **Measure Streaming Performance**:
-```bash
+
+``` bash
 # Check streaming latency metrics
 curl -s http://localhost:9000/metrics | grep llmd_stream_latency_seconds
 
@@ -282,43 +280,44 @@ curl -s http://localhost:9000/metrics | grep llmd_stream_latency_seconds
 # llmd_stream_latency_seconds_count{tier="small"} 45
 ```
 
----
+------------------------------------------------------------------------
 
-### Test 2.3: Error Recovery in UI
+# ## Test 2.3: Error Recovery in UI
 
 **Ziel**: UI zeigt saubere Fehler statt Crashes
 
 **Setup**: Introduce temporary error
-```bash
+
+``` bash
 # Stop llm-d gateway temporarily
 docker compose -f deploy/compose/docker-compose.yml stop ollama
 ```
 
-**Test**:
-1. In OpenWebUI, send message:
-```
-Test error handling
-```
+**Test**: 1. In OpenWebUI, send message:
 
-2. **Expected Behavior**:
-   - ✅ UI shows error message (not crash/blank screen)
-   - ✅ Error message is user-friendly (e.g., "Service temporarily unavailable")
-   - ✅ Can retry after service restart
+    Test error handling
+
+2.  **Expected Behavior**:
+    - ✅ UI shows error message (not crash/blank screen)
+    - ✅ Error message is user-friendly (e.g., "Service temporarily
+        unavailable")
+    - ✅ Can retry after service restart
 
 **Cleanup**:
-```bash
+
+``` bash
 docker compose -f deploy/compose/docker-compose.yml start ollama
 ```
 
----
+------------------------------------------------------------------------
 
-## 📊 Test Suite 3: Metrics Validation
+# # 📊 Test Suite 3: Metrics Validation
 
-### Test 3.1: Cascade Metrics
+# ## Test 3.1: Cascade Metrics
 
 **Ziel**: Verify cascade events are recorded
 
-```bash
+``` bash
 # Query cascade metrics
 curl -s http://localhost:9000/metrics | grep -E "cascade_attempts|cascade_escalations|cascade_completions"
 
@@ -328,23 +327,23 @@ curl -s http://localhost:9000/metrics | grep -E "cascade_attempts|cascade_escala
 # cascade_completions_total{final_tier="small"} 45
 ```
 
-**Interpretation**:
-- `cascade_attempts_total`: Total queries that entered cascade logic
-- `cascade_escalations_total`: How many times we had to escalate tiers
-- `cascade_completions_total`: Successful completions per tier
+**Interpretation**: - `cascade_attempts_total`: Total queries that
+entered cascade logic - `cascade_escalations_total`: How many times we
+had to escalate tiers - `cascade_completions_total`: Successful
+completions per tier
 
-**Health Check**:
-- ✅ **Escalation rate < 20%** → Tier selection working well
-- ⚠️ **Escalation rate 20-50%** → Tier classifier needs tuning
-- ❌ **Escalation rate > 50%** → Major issue, investigate query complexity scoring
+**Health Check**: - ✅ **Escalation rate \< 20%** → Tier selection
+working well - ⚠️ **Escalation rate 20-50%** → Tier classifier needs
+tuning - ❌ **Escalation rate \> 50%** → Major issue, investigate query
+complexity scoring
 
----
+------------------------------------------------------------------------
 
-### Test 3.2: Streaming Performance Metrics
+# ## Test 3.2: Streaming Performance Metrics
 
 **Ziel**: Latency distribution analysis
 
-```bash
+``` bash
 # Query streaming latency histogram
 curl -s http://localhost:9000/metrics | grep llmd_stream_latency_seconds_bucket
 
@@ -352,7 +351,8 @@ curl -s http://localhost:9000/metrics | grep llmd_stream_latency_seconds_bucket
 ```
 
 **Manual P95 Calculation**:
-```python
+
+``` python
 # Copy bucket data to Python
 import json
 
@@ -369,19 +369,18 @@ p95_index = int(0.95 * total_requests)  # 90
 # P95 = 15s (90th request fell in <15s bucket)
 ```
 
-**Health Targets**:
-- ✅ **P50 < 5s** → Good user experience
-- ✅ **P95 < 15s** → Acceptable for most queries
-- ⚠️ **P95 > 15s but < 69s** → Warm requests OK, cold starts need work
-- ❌ **P95 > 69s** → ARM64 cold start issue or timeout problem
+**Health Targets**: - ✅ **P50 \< 5s** → Good user experience - ✅ **P95
+\< 15s** → Acceptable for most queries - ⚠️ **P95 \> 15s but \< 69s** →
+Warm requests OK, cold starts need work - ❌ **P95 \> 69s** → ARM64 cold
+start issue or timeout problem
 
----
+------------------------------------------------------------------------
 
-### Test 3.3: Throughput Metrics
+# ## Test 3.3: Throughput Metrics
 
 **Ziel**: Tokens per second validation
 
-```bash
+``` bash
 # Query token throughput
 curl -s http://localhost:9000/metrics | grep llmd_stream_tokens_total
 
@@ -392,7 +391,8 @@ curl -s http://localhost:9000/metrics | grep llmd_stream_tokens_total
 ```
 
 **Calculate Average Tokens/Request**:
-```bash
+
+``` bash
 # Get total requests
 REQUESTS=$(curl -s http://localhost:9000/metrics | grep 'cascade_attempts_total{initial_tier="micro"}' | awk '{print $2}')
 
@@ -403,24 +403,24 @@ TOKENS=$(curl -s http://localhost:9000/metrics | grep 'llmd_stream_tokens_total{
 echo "Average tokens/request: $(($TOKENS / $REQUESTS))"
 ```
 
-**Health Targets**:
-- ✅ **50-200 tokens/request** → Typical chat responses
-- ⚠️ **200-500 tokens/request** → Long-form content (expected for big tier)
-- ❌ **> 1000 tokens/request** → Potential infinite loop or runaway generation
+**Health Targets**: - ✅ **50-200 tokens/request** → Typical chat
+responses - ⚠️ **200-500 tokens/request** → Long-form content (expected
+for big tier) - ❌ **\> 1000 tokens/request** → Potential infinite loop
+or runaway generation
 
----
+------------------------------------------------------------------------
 
-## 🐛 Troubleshooting Guide
+# # 🐛 Troubleshooting Guide
 
-### Problem 1: "Connection refused" to llm-d
+# ## Problem 1: "Connection refused" to llm-d
 
 **Symptom**:
-```
-Error: dial tcp 127.0.0.1:8080: connect: connection refused
-```
+
+    Error: dial tcp 127.0.0.1:8080: connect: connection refused
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check llm-d gateway is running
 curl -s http://localhost:8080/v1/models
 
@@ -429,7 +429,8 @@ docker logs compose-ollama-1 --tail 50
 ```
 
 **Fix**:
-```bash
+
+``` bash
 # Restart Ollama
 docker compose -f deploy/compose/docker-compose.yml restart ollama
 
@@ -438,14 +439,15 @@ docker compose -f deploy/compose/docker-compose.yml build ollama
 docker compose -f deploy/compose/docker-compose.yml up -d ollama
 ```
 
----
+------------------------------------------------------------------------
 
-### Problem 2: Cascade Always Escalates (Tier Selection Issue)
+# ## Problem 2: Cascade Always Escalates (Tier Selection Issue)
 
 **Symptom**: Even simple queries go to big tier
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check query complexity classifier logs
 docker logs compose-orchestrator-1 2>&1 | grep "query complexity" | tail -20
 
@@ -454,7 +456,8 @@ docker logs compose-orchestrator-1 2>&1 | grep "query complexity" | tail -20
 ```
 
 **Fix**:
-```bash
+
+``` bash
 # Review classifier logic
 cat pkg/orchestrator/query_complexity.go
 
@@ -467,14 +470,15 @@ echo "TIER_COMPLEXITY_THRESHOLD_MEDIUM=0.6" >> .env.local
 docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 ```
 
----
+------------------------------------------------------------------------
 
-### Problem 3: Streaming Stalls Mid-Response
+# ## Problem 3: Streaming Stalls Mid-Response
 
 **Symptom**: Response starts, then hangs for 30+ seconds
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check for timeout issues
 docker logs compose-orchestrator-1 2>&1 | grep -E "timeout|deadline exceeded"
 
@@ -483,7 +487,8 @@ curl -s http://localhost:8080/health
 ```
 
 **Fix**:
-```bash
+
+``` bash
 # Increase streaming timeout (in .env.local)
 echo "LLMD_STREAM_TIMEOUT=120s" >> .env.local
 
@@ -491,14 +496,15 @@ echo "LLMD_STREAM_TIMEOUT=120s" >> .env.local
 docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 ```
 
----
+------------------------------------------------------------------------
 
-### Problem 4: No Metrics Visible
+# ## Problem 4: No Metrics Visible
 
 **Symptom**: `curl http://localhost:9000/metrics` returns 404
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check metrics endpoint is exposed
 docker exec compose-orchestrator-1 netstat -tlnp | grep 9000
 
@@ -507,7 +513,8 @@ docker logs compose-orchestrator-1 2>&1 | grep -i metric
 ```
 
 **Fix**:
-```bash
+
+``` bash
 # Verify METRICS_ENABLED in .env
 grep METRICS_ENABLED .env .env.local
 
@@ -518,21 +525,21 @@ grep METRICS_ENABLED .env .env.local
 docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 ```
 
----
+------------------------------------------------------------------------
 
-## 📝 Test Results Template
+# # 📝 Test Results Template
 
 **Kopiere dieses Template** und fülle es während des Testens aus:
 
-```markdown
+``` markdown
 # E2E Test Results - [DATE]
 
-## Environment
+# # Environment
 - Fluxibri Version: [git rev-parse --short HEAD]
 - llm-d Backend: Ollama / vLLM / SGLang
 - Models Available: TinyLlama 1.1B (micro), Mistral 7B (small), [big tier if available]
 
-## Test Suite 1: CLI Tests
+# # Test Suite 1: CLI Tests
 - [ ] Test 1.1: Simple prompt (micro tier) - PASS/FAIL
   - Response time: [X seconds]
   - Tier used: [micro/small/big]
@@ -553,7 +560,7 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
   - Final tier: [micro/small/big]
   - Notes: [observations]
 
-## Test Suite 2: OpenWebUI Tests
+# # Test Suite 2: OpenWebUI Tests
 - [ ] Test 2.1: Multi-turn conversation - PASS/FAIL
   - Tier switches observed: [X]
   - User experience: [Good/OK/Poor]
@@ -569,7 +576,7 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
   - Recovery possible: [Yes/No]
   - Notes: [observations]
 
-## Test Suite 3: Metrics Validation
+# # Test Suite 3: Metrics Validation
 - [ ] Test 3.1: Cascade metrics - PASS/FAIL
   - Escalation rate: [X%]
   - Health status: [Good/Warning/Critical]
@@ -586,7 +593,7 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
   - Health status: [Good/Warning/Critical]
   - Notes: [observations]
 
-## Issues Found
+# # Issues Found
 1. [Issue description]
    - Severity: [Low/Medium/High/Critical]
    - Reproduction steps: [steps]
@@ -595,39 +602,37 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 2. [Issue description]
    ...
 
-## Recommendations
+# # Recommendations
 - [What worked well]
 - [What needs improvement]
 - [Next steps]
 ```
 
----
+------------------------------------------------------------------------
 
-## 🚀 Nächste Schritte nach E2E Tests
+# # 🚀 Nächste Schritte nach E2E Tests
 
-**Wenn Tests PASS**:
-1. ✅ Document baseline metrics (für Performance Regression Tests)
-2. ✅ Create Performance SLA document (P95 < 15s, Escalation < 20%)
-3. ✅ Move to Phase 3 Task #2 (ProgressTracker timeouts)
+**Wenn Tests PASS**: 1. ✅ Document baseline metrics (für Performance
+Regression Tests) 2. ✅ Create Performance SLA document (P95 \< 15s,
+Escalation \< 20%) 3. ✅ Move to Phase 3 Task #2 (ProgressTracker
+timeouts)
 
-**Wenn Tests FAIL**:
-1. 🐛 Triage failures (Critical vs Nice-to-Have)
-2. 🔧 Fix critical issues first
-3. 📋 Document known issues for later
-4. 🔄 Re-test after fixes
+**Wenn Tests FAIL**: 1. 🐛 Triage failures (Critical vs Nice-to-Have) 2.
+🔧 Fix critical issues first 3. 📋 Document known issues for later 4. 🔄
+Re-test after fixes
 
-**Wenn Tests teilweise PASS**:
-1. 📊 Analyze which scenarios work vs fail
-2. 🎯 Prioritize fixes based on user impact
-3. 🚀 Ship working features, iterate on rest
+**Wenn Tests teilweise PASS**: 1. 📊 Analyze which scenarios work vs
+fail 2. 🎯 Prioritize fixes based on user impact 3. 🚀 Ship working
+features, iterate on rest
 
----
+------------------------------------------------------------------------
 
 **Bereit für die Tests?** 🎯
 
-1. Stack starten: `./fluxibri up`
-2. Dieses Guide öffnen: `docs/how-to/testing/E2E_DISTRIBUTED_INFERENCE_TESTING.md`
-3. Test für Test durchgehen
-4. Ergebnisse dokumentieren
+1.  Stack starten: `./fluxibri up`
+2.  Dieses Guide öffnen:
+    `docs/how-to/testing/E2E_DISTRIBUTED_INFERENCE_TESTING.md`
+3.  Test für Test durchgehen
+4.  Ergebnisse dokumentieren
 
 **Viel Erfolg!** 🚀

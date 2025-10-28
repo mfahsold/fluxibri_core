@@ -1,22 +1,19 @@
----
-title: "Warp-Core Analysis MCP Tool User Guide"
-summary: "Guide for using the Warp-Core Analysis MCP server with LocalAI+Ollama for implementation planning and energy validation"
-updated: 2025-10-21
----
-
 # Warp-Core Analysis MCP Tool User Guide
 
-**Warp-Core Analysis MCP** is a gRPC-based service that exposes three powerful tools for analyzing Fluxibri's implementation roadmap, validating energy models, and understanding competitive positioning. It integrates seamlessly with LocalAI+Ollama for LLM-driven analysis.
+**Warp-Core Analysis MCP** is a gRPC-based service that exposes three
+powerful tools for analyzing Fluxibri's implementation roadmap,
+validating energy models, and understanding competitive positioning. It
+integrates seamlessly with LocalAI+Ollama for LLM-driven analysis.
 
----
+------------------------------------------------------------------------
 
-## Quick Start (5 minutes)
+# # Quick Start (5 minutes)
 
-### 1. Start the Service
+# ## 1. Start the Service
 
 Using docker-compose:
 
-```bash
+``` bash
 # Include the Warp-Analysis service in your compose stack
 docker-compose -f docker-compose.yml -f deploy/compose.warp-analysis.yml up -d warp-analysis-mcp
 
@@ -27,18 +24,18 @@ docker-compose logs warp-analysis-mcp
 
 Or build and run directly:
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 go build -o warp-analysis-mcp ./cmd/warp-analysis-mcp
 ./warp-analysis-mcp
 # Service listens on :9095 (gRPC), :9096 (metrics)
 ```
 
-### 2. Query a Tool
+# ## 2. Query a Tool
 
 Using `grpcurl`:
 
-```bash
+``` bash
 # Install grpcurl (if needed)
 go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
 
@@ -53,16 +50,17 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/AnalyzeImplementationRoadmap
 ```
 
----
+------------------------------------------------------------------------
 
-## Tools Overview
+# # Tools Overview
 
-### Tool 1: AnalyzeImplementationRoadmap
+# ## Tool 1: AnalyzeImplementationRoadmap
 
 **Purpose**: Track implementation progress and estimate remaining effort
 
 **Input**:
-```json
+
+``` json
 {
   "filter": ["pending", "in_progress", "completed"],  // Optional
   "include_metrics": true,                             // Include aggregate metrics
@@ -72,7 +70,8 @@ grpcurl -plaintext -d '{
 ```
 
 **Output**:
-```json
+
+``` json
 {
   "tasks": [
     {
@@ -102,14 +101,13 @@ grpcurl -plaintext -d '{
 }
 ```
 
-**Use Cases**:
-- Status reports for stakeholders
-- Resource planning (estimate timeline for pending work)
-- Risk assessment (identify high-risk tasks)
-- Dependency analysis (see what blocks what)
+**Use Cases**: - Status reports for stakeholders - Resource planning
+(estimate timeline for pending work) - Risk assessment (identify
+high-risk tasks) - Dependency analysis (see what blocks what)
 
 **Example**: View pending critical-path items:
-```bash
+
+``` bash
 grpcurl -plaintext -d '{
   "filter": ["pending"],
   "include_metrics": true,
@@ -117,14 +115,15 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/AnalyzeImplementationRoadmap
 ```
 
----
+------------------------------------------------------------------------
 
-### Tool 2: ValidateEnergyModel
+# ## Tool 2: ValidateEnergyModel
 
 **Purpose**: Validate energy cost assumptions against real telemetry
 
 **Input**:
-```json
+
+``` json
 {
   "hardware_profile": "arm64",           // "arm64", "x86", "gpu"
   "test_vectors": 10000,                 // Number of test vectors
@@ -139,7 +138,8 @@ grpcurl -plaintext -d '{
 ```
 
 **Output**:
-```json
+
+``` json
 {
   "measurements": [
     {
@@ -175,14 +175,14 @@ grpcurl -plaintext -d '{
 }
 ```
 
-**Use Cases**:
-- Pre-deployment energy model validation
-- Hardware-specific tuning (ARM64 vs x86 vs GPU)
-- Calibrating energy budgets for embedded systems
-- Validating "4,760× energy reduction" claims
+**Use Cases**: - Pre-deployment energy model validation -
+Hardware-specific tuning (ARM64 vs x86 vs GPU) - Calibrating energy
+budgets for embedded systems - Validating "4,760× energy reduction"
+claims
 
 **Example**: Validate energy on ARM64 hardware:
-```bash
+
+``` bash
 grpcurl -plaintext -d '{
   "hardware_profile": "arm64",
   "test_vectors": 50000,
@@ -191,14 +191,15 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/ValidateEnergyModel
 ```
 
----
+------------------------------------------------------------------------
 
-### Tool 3: CompetitiveAnalysis
+# ## Tool 3: CompetitiveAnalysis
 
 **Purpose**: Analyze market positioning vs competitors
 
 **Input**:
-```json
+
+``` json
 {
   "analysis_type": "full",                    // "compare_qps", "compare_memory", "compare_market_fit", "full"
   "competitors": ["faiss", "scann", "hnsw"],  // Leave empty for all
@@ -207,7 +208,8 @@ grpcurl -plaintext -d '{
 ```
 
 **Output**:
-```json
+
+``` json
 {
   "comparison": {
     "specs": [
@@ -255,14 +257,14 @@ grpcurl -plaintext -d '{
 }
 ```
 
-**Use Cases**:
-- Marketing material generation (positioning statements)
-- Sales enablement (competitive talking points)
-- Strategic decisions (where to focus development)
-- Market fit analysis (which segments to target)
+**Use Cases**: - Marketing material generation (positioning
+statements) - Sales enablement (competitive talking points) - Strategic
+decisions (where to focus development) - Market fit analysis (which
+segments to target)
 
 **Example**: Compare QPS and memory efficiency:
-```bash
+
+``` bash
 grpcurl -plaintext -d '{
   "analysis_type": "full",
   "competitors": ["faiss", "scann", "hnsw", "diskann"],
@@ -270,24 +272,24 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/CompetitiveAnalysis
 ```
 
----
+------------------------------------------------------------------------
 
-## Integration with LocalAI+Ollama
+# # Integration with LocalAI+Ollama
 
-### MCP Protocol Bridge
+# ## MCP Protocol Bridge
 
 The service exposes a **MCP-compatible interface** for local LLMs:
 
-```bash
+``` bash
 # Run with MCP client (e.g., Claude Code via MCP bridge)
 mcp install warp-analysis \
   --transport=grpc \
   --address=localhost:9095
 ```
 
-### Example: Ollama + Claude Integration
+# ## Example: Ollama + Claude Integration
 
-```python
+``` python
 from ollama import Client
 import grpc
 from warpanalysis import analysis_pb2_grpc
@@ -298,19 +300,19 @@ response = client.generate(
     model="mistral",
     prompt="""
     Using the Warp-Core Analysis MCP tool, analyze:
-    1. What's the current roadmap completion status?
-    2. Which tasks have high risk?
-    3. How does Warp-Core compare to FAISS in edge scenarios?
+        1. What's the current roadmap completion status?
+        2. Which tasks have high risk?
+        3. How does Warp-Core compare to FAISS in edge scenarios?
 
     Call tools as needed to answer these questions.
     """
 )
 ```
 
-### Example: Interactive Analysis Script
+# ## Example: Interactive Analysis Script
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Warp-Core Analysis Report ==="
 echo ""
@@ -338,13 +340,13 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/CompetitiveAnalysis | jq '.market_fit[] | select(.use_case=="edge")'
 ```
 
----
+------------------------------------------------------------------------
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-```bash
+``` bash
 # Server Configuration
 LOG_LEVEL=info                           # Log level (debug, info, warn, error)
 WARP_ANALYSIS_GRPC_PORT=9095            # gRPC server port
@@ -360,22 +362,22 @@ OLLAMA_BASE_URL=http://ollama:11434
 LOCALAI_BASE_URL=http://localai:8080
 ```
 
-### Docker Compose Override
+# ## Docker Compose Override
 
-```yaml
+``` yaml
 environment:
   LOG_LEVEL: debug
   PROMETHEUS_URL: http://prometheus:9090
   WARP_ANALYSIS_GRPC_PORT: 9095
 ```
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Service Won't Start
+# ## Service Won't Start
 
-```bash
+``` bash
 # Check logs
 docker-compose logs warp-analysis-mcp
 
@@ -388,9 +390,9 @@ cd /home/codeai/fluxibri_core
 go build -v ./cmd/warp-analysis-mcp
 ```
 
-### gRPC Connection Refused
+# ## gRPC Connection Refused
 
-```bash
+``` bash
 # Ensure service is healthy
 grpcurl -plaintext localhost:9095 grpc.health.v1.Health/Check
 
@@ -399,9 +401,9 @@ sudo ufw allow 9095/tcp
 sudo ufw allow 9096/tcp
 ```
 
-### Prometheus Metrics Not Fetching
+# ## Prometheus Metrics Not Fetching
 
-```bash
+``` bash
 # Verify Prometheus is accessible
 curl http://prometheus:9090/api/v1/query?query=warp_gpu_scratch_in_use_bytes
 
@@ -409,52 +411,55 @@ curl http://prometheus:9090/api/v1/query?query=warp_gpu_scratch_in_use_bytes
 docker-compose logs warp-analysis-mcp | grep prometheus
 ```
 
-### Analysis Results Outdated
+# ## Analysis Results Outdated
 
-The service analyzes the **local codebase** at query time:
-- Git history scanned for completion rates
-- Tests counted for coverage estimates
-- Docs parsed for task descriptions
+The service analyzes the **local codebase** at query time: - Git history
+scanned for completion rates - Tests counted for coverage estimates -
+Docs parsed for task descriptions
 
 To refresh:
-```bash
+
+``` bash
 # Restart service (re-scans codebase)
 docker-compose restart warp-analysis-mcp
 
 # Or re-clone latest code (if in container)
 ```
 
----
+------------------------------------------------------------------------
 
-## Advanced: Custom Analysis
+# # Advanced: Custom Analysis
 
-### Extending with New Tools
+# ## Extending with New Tools
 
 To add a new analysis tool:
 
-1. Add to `pkg/warpanalysis/analysis.proto`:
-```protobuf
+1.  Add to `pkg/warpanalysis/analysis.proto`:
+
+``` protobuf
 service Analysis {
   rpc MyCustomAnalysis(CustomRequest) returns (CustomResponse);
 }
 ```
 
-2. Implement in Go:
-```go
+2.  Implement in Go:
+
+``` go
 func (s *AnalysisService) MyCustomAnalysis(ctx context.Context, req *CustomRequest) (*CustomResponse, error) {
   // Implementation
 }
 ```
 
-3. Rebuild and test:
-```bash
+3.  Rebuild and test:
+
+``` bash
 protoc --go_out=. --go-grpc_out=. pkg/warpanalysis/analysis.proto
 go build ./cmd/warp-analysis-mcp
 ```
 
-### Calling from Python
+# ## Calling from Python
 
-```python
+``` python
 import grpc
 from warpanalysis import analysis_pb2, analysis_pb2_grpc
 
@@ -469,31 +474,31 @@ response = await stub.AnalyzeImplementationRoadmap(request)
 print(f"Completion: {response.metrics.overall_completion_percent}%")
 ```
 
----
+------------------------------------------------------------------------
 
-## Performance & Limits
+# # Performance & Limits
 
-| Metric | Target | Notes |
-|--------|--------|-------|
-| Roadmap analysis | <500ms | Fast git/file scanning |
-| Energy validation | <1s | May block on Prometheus query |
-| Competitive analysis | <200ms | Static data loaded in memory |
-| gRPC latency | <100ms | Network + processing |
-| Concurrent requests | 10+ | Resource-constrained by CPU |
+  Metric                 Target    Notes
+  ---------------------- --------- -------------------------------
+  Roadmap analysis       \<500ms   Fast git/file scanning
+  Energy validation      \<1s      May block on Prometheus query
+  Competitive analysis   \<200ms   Static data loaded in memory
+  gRPC latency           \<100ms   Network + processing
+  Concurrent requests    10+       Resource-constrained by CPU
 
----
+------------------------------------------------------------------------
 
-## Support & Feedback
+# # Support & Feedback
 
-- **Issues**: Report bugs in GitHub
-- **Questions**: Check `docs/technical/warp_core/`
-- **Contributions**: PRs welcome (follow AGENTS.md)
+-   **Issues**: Report bugs in GitHub
+-   **Questions**: Check `docs/technical/warp_core/`
+-   **Contributions**: PRs welcome (follow AGENTS.md)
 
----
+------------------------------------------------------------------------
 
-## See Also
+# # See Also
 
-- `docs/technical/concepts/Warp_Core_Foundations_and_Implementation.md`
-- `docs/technical/performance/Warp_Core_Vector_Index_Analysis_2025-10-04.md`
-- `docs/technical/benchmarks/Warp_Core_Benchmark_Results_2025-10-02.md`
-- `docs/technical/benchmarks/Warp_Core_Competitive_Landscape.md`
+-   `docs/technical/concepts/Warp_Core_Foundations_and_Implementation.md`
+-   `docs/technical/performance/Warp_Core_Vector_Index_Analysis_2025-10-04.md`
+-   `docs/technical/benchmarks/Warp_Core_Benchmark_Results_2025-10-02.md`
+-   `docs/technical/benchmarks/Warp_Core_Competitive_Landscape.md`

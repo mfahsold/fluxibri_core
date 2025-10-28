@@ -29,6 +29,7 @@ type modelSpec struct {
 
 func syncModels(specs []modelSpec, registry string, digests map[string]string) {
 	for _, m := range specs {
+		_ = os.Remove(m.path) // force re-fetch to detect remote updates
 		digest, err := modelpull.Pull(m.repo, m.path, registry, "", false, nil)
 		if err != nil {
 			continue

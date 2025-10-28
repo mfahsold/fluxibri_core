@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
@@ -170,6 +171,14 @@ func (s *Server) askInteractive(ctx context.Context, req *pb.QueryRequest, sessi
 
 			genResp, err := s.Generate(ctx, genReq)
 			if err != nil {
+				if shouldFallbackPreview(err) {
+					fallback := buildFallbackPreviewAnswer(rawQuery, docs)
+					logging.Logger.Sugar().Infow("[INTERACTIVE_STAGE1] Using fallback preview response",
+						"reason", "no-worker-available",
+						"doc_count", len(docs),
+					)
+					return fallback, nil
+				}
 				return "", fmt.Errorf("preview generation failed: %w", err)
 			}
 
@@ -370,4 +379,61 @@ func (s *Server) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResea
 	)
 
 	return finalResp, nil
+}
+
+func shouldFallbackPreview(err error) bool {
+	if err == nil {
+		return false
+	}
+	st, ok := status.FromError(err)
+	if !ok {
+		return false
+	}
+	if st.Code() != codes.Internal {
+		return false
+	}
+	msg := strings.ToLower(st.Message())
+	fallbackIndicators := []string{
+		"no worker node selected",
+		"no suitable node",
+		"no candidates",
+		"no workers available",
+	}
+	for _, indicator := range fallbackIndicators {
+		if strings.Contains(msg, indicator) {
+			return true
+		}
+	}
+	return false
+}
+
+func buildFallbackPreviewAnswer(query string, docs []*pb.Document) string {
+	if len(docs) == 0 {
+		return fmt.Sprintf("Local preview unavailable (limited local knowledge for \"%s\"). No worker nodes are currently available to summarize the query.", query)
+	}
+
+	var builder strings.Builder
+	builder.WriteString("Local preview (fallback):\n")
+
+	limit := len(docs)
+	if limit > 2 {
+		limit = 2
+	}
+
+	for i := 0; i < limit; i++ {
+		doc := docs[i]
+		title := doc.GetDocId()
+		if title == "" {
+			title = fmt.Sprintf("Document %d", i+1)
+		}
+
+		snippet := strings.TrimSpace(doc.GetContent())
+		if len(snippet) > 200 {
+			snippet = snippet[:200] + "..."
+		}
+
+		builder.WriteString(fmt.Sprintf("- %s: %s\n", title, snippet))
+	}
+
+	return builder.String()
 }

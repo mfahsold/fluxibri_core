@@ -1,14 +1,10 @@
----
-title: "Hybrid NPU Environment Samples"
-summary: Reference environment snippets for Axera hybrid workers and llama.cpp fallbacks
-updated: 2025-10-28
----
+Fluxibri keeps the canonical configuration in `.env`, `.env.local`, and
+`.env.example`. Historical variants that previously lived alongside
+those files have been moved here so the repository root stays DRY.
 
-Fluxibri keeps the canonical configuration in `.env`, `.env.local`, and `.env.example`. Historical variants that previously lived alongside those files have been moved here so the repository root stays DRY.
+# # Axera Hybrid Worker Backup (.env.local.backup.20251027_121102)
 
-## Axera Hybrid Worker Backup (.env.local.backup.20251027\_121102)
-
-```env
+``` env
 # ========== Hybrid Worker Configuration (Axera NPU + llama.cpp) ==========
 # Phase: Scenario C - Hybrid Backend Architecture
 # Updated: 2025-10-27
@@ -44,9 +40,9 @@ WORKER_LOG_LEVEL=info
 WORKER_HEALTH_CHECK_TIMEOUT=10s
 ```
 
-## NPU Quickstart Template (.env.npu.example)
+# # NPU Quickstart Template (.env.npu.example)
 
-```env
+``` env
 # Fluxibri NPU Hybrid Worker Configuration Example
 # Copy this to .env.local and customize for your environment
 
@@ -154,19 +150,19 @@ LOG_BACKEND_SELECTION=true
 # ============================================================================
 
 # When properly configured, expect:
-#
+# 
 # NPU Backend (ax-llm on AX8850):
-#   - TTFT: ~539ms (time to first token)
-#   - Speed: ~10.6 tok/s (tokens per second)
-#   - Power: 2-4W
-#   - Model: Qwen2.5-1.5B
-#
+# - TTFT: ~539ms (time to first token)
+# - Speed: ~10.6 tok/s (tokens per second)
+# - Power: 2-4W
+# - Model: Qwen2.5-1.5B
+# 
 # CPU Fallback (llama.cpp):
-#   - TTFT: ~1200ms
-#   - Speed: ~4.2 tok/s
-#   - Power: 5-7W
-#   - Model: Mistral-7B-Q4
-#
+# - TTFT: ~1200ms
+# - Speed: ~4.2 tok/s
+# - Power: 5-7W
+# - Model: Mistral-7B-Q4
+# 
 # Expected speedup: 2.5x with NPU
 
 # ============================================================================
@@ -174,27 +170,27 @@ LOG_BACKEND_SELECTION=true
 # ============================================================================
 
 # 1. Verify configuration is valid:
-#    go run cmd/config_validator/main.go --validate-npu-config
+# go run cmd/config_validator/main.go --validate-npu-config
 
 # 2. Test direct API (requires ax-llm running on port 8000):
-#    python3 scripts/test/demo_npu_direct.py
+# python3 scripts/test/demo_npu_direct.py
 
 # 3. Run integration tests:
-#    python3 scripts/test/demo_npu_integration.py
+# python3 scripts/test/demo_npu_integration.py
 
 # 4. Start full hybrid worker:
-#    ./fluxibri up --quick
+# ./fluxibri up --quick
 
 # 5. Send test prompt:
-#    ./fluxibri ask "What is machine learning?"
+# ./fluxibri ask "What is machine learning?"
 
 # 6. Monitor performance:
-#    ./fluxibri status
-#    ./fluxibri metrics
+# ./fluxibri status
+# ./fluxibri metrics
 
 # 7. Test failover (stop ax-llm server):
-#    docker stop ax-llm-server
-#    ./fluxibri ask "Still works?"  # Should use CPU fallback
+# docker stop ax-llm-server
+# ./fluxibri ask "Still works?"  # Should use CPU fallback
 
 # ============================================================================
 # Quick Setup Checklist
@@ -213,26 +209,29 @@ LOG_BACKEND_SELECTION=true
 # ============================================================================
 
 # models/
-#   ax_llm/
-#     qwen2.5-1.5b.onnx          ← NPU model (ONNX format)
-#     minicpm-1.2b.onnx          ← Alternative NPU model
-#   mistral-7b-instruct-q4.gguf  ← CPU fallback model (GGUF format)
+# ax_llm/
+# qwen2.5-1.5b.onnx          ← NPU model (ONNX format)
+# minicpm-1.2b.onnx          ← Alternative NPU model
+# mistral-7b-instruct-q4.gguf  ← CPU fallback model (GGUF format)
 
 # pkg/worker/backends/
-#   axera_llm_wrapper.go         ← NPU backend implementation
-#   selector.go                  ← Circuit breaker & routing
-#   detector.go                  ← Device detection
-#   llamacpp_fallback.go         ← CPU backend
+# axera_llm_wrapper.go         ← NPU backend implementation
+# selector.go                  ← Circuit breaker & routing
+# detector.go                  ← Device detection
+# llamacpp_fallback.go         ← CPU backend
 
 # scripts/
-#   quickstart_npu_practical.sh  ← Quick setup guide
-#   deploy/
-#     setup_ax_llm_integration.sh  ← Automated setup (uses Docker or CMake)
-#     start_ax_llm_server.sh      ← Server launcher
-#   test/
-#     demo_npu_direct.py         ← Direct API testing
-#     demo_npu_integration.py    ← Full integration tests
-#     test_ax_llm_integration.py ← Unit tests
+# quickstart_npu_practical.sh  ← Quick setup guide
+# deploy/
+# setup_ax_llm_integration.sh  ← Automated setup (uses Docker or CMake)
+# start_ax_llm_server.sh      ← Server launcher
+# test/
+# demo_npu_direct.py         ← Direct API testing
+# demo_npu_integration.py    ← Full integration tests
+# test_ax_llm_integration.py ← Unit tests
 ```
 
-For current configuration requirements, refer to `docs/technical/guides/Config_Pattern_Comparison.md`. Keep secrets and developer-specific overrides in `.env.local`, and avoid reintroducing auxiliary `.env*` files at the repository root.
+For current configuration requirements, refer to
+`docs/technical/guides/Config_Pattern_Comparison.md`. Keep secrets and
+developer-specific overrides in `.env.local`, and avoid reintroducing
+auxiliary `.env*` files at the repository root.

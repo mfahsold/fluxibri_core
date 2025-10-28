@@ -6,12 +6,12 @@ updated: 2025-10-13
 
 # Deployment System Consolidation - 2025-10-13
 
-## Problem Statement
+# # Problem Statement
 
 Fluxibri had **three separate implementations** of deployment logic:
 
 1. **`scripts/deploy_service.sh`** (80 lines) - Manual service deployment
-2. **`scripts/bootstrap/quickstart.sh`** (inline code) - Quickstart stack deployment  
+2. **`scripts/bootstrap/quickstart.sh`** (inline code) - Quickstart stack deployment
 3. **`cmd/fluxibri/tui_quickup.go`** (docker compose calls) - TUI orchestration
 
 This violated DRY principles and created maintenance burden:
@@ -20,9 +20,9 @@ This violated DRY principles and created maintenance burden:
 - **Duplicate error handling** patterns
 - **Inconsistent behavior** across deployment paths
 
-## Solution Implemented
+# # Solution Implemented
 
-### Created Unified Module: `scripts/quickstart/deploy.sh`
+# ## Created Unified Module: `scripts/quickstart/deploy.sh`
 
 **Single source of truth** for all deployment operations:
 
@@ -38,27 +38,27 @@ deploy.sh verify SERVICE [TAG]     # Verify deployment
 - `deploy_verify_container()` - Container status checks
 - `deploy_show_info()` - Success reporting
 
-### Refactored Existing Scripts
+# ## Refactored Existing Scripts
 
 **`scripts/deploy_service.sh`** - Reduced from 80 lines → 3 lines:
 ```bash
-#!/usr/bin/env bash
+# !/usr/bin/env bash
 exec "$script_dir/quickstart/deploy.sh" service "$@"
 ```
 
 **Impact**: 96% code reduction, 100% functionality preservation
 
-### Fixed Corrupted Wrapper
+# ## Fixed Corrupted Wrapper
 
 **`scripts/quickstart.sh`** - Cleaned up corrupted inline code:
 ```bash
-#!/usr/bin/env bash
+# !/usr/bin/env bash
 exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bootstrap/quickstart.sh" "$@"
 ```
 
-## Technical Details
+# # Technical Details
 
-### TAG Management (Critical Fix)
+# ## TAG Management (Critical Fix)
 
 **Problem**: Old scripts had inconsistent TAG handling:
 - Some wrote to `.env.local` (pinned tag, broke dynamic tracking)
@@ -70,7 +70,7 @@ exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bootstrap/quickstart.sh" "$@
 2. Derive from `git rev-parse --short HEAD`
 3. Never persist to `.env.local`
 
-### Verification Pipeline
+# ## Verification Pipeline
 
 **Before**: Ad-hoc checks scattered across scripts
 **After**: Structured verification:
@@ -91,56 +91,56 @@ Check: Image tag matches
 deploy_show_info()
 ```
 
-### Error Handling
+# ## Error Handling
 
 **Centralized error messages** with actionable guidance:
 - "Image not found" → Shows available tags
 - "Container failed" → Shows container logs
 - "Verification failed" → Suggests debugging commands
 
-## Integration
+# # Integration
 
-### Quickstart
+# ## Quickstart
 
 `scripts/bootstrap/quickstart.sh` now calls:
 ```bash
 "$qs_dir/deploy.sh" stack "$COMPOSE_FILE"
 ```
 
-### Manual Deployment
+# ## Manual Deployment
 
 Users can still use familiar command:
 ```bash
 ./scripts/deploy_service.sh orchestrator  # Works via wrapper
 ```
 
-### TUI
+# ## TUI
 
 `cmd/fluxibri/tui_quickup.go` will invoke:
 ```bash
 ./scripts/quickstart/deploy.sh stack
 ```
 
-## Benefits
+# # Benefits
 
-### Code Metrics
+# ## Code Metrics
 - **Lines of deployment code**: 240 → 290 (centralized, reusable)
 - **Deployment script wrappers**: 80 → 3 (96% reduction)
 - **Verification logic**: 3× copies → 1× (DRY achieved)
 
-### Maintainability
+# ## Maintainability
 - **Single point of change** for deployment behavior
 - **Consistent TAG handling** across all entry points
 - **Reusable verification** functions
 - **Clear separation of concerns** (build vs deploy vs verify)
 
-### Reliability
+# ## Reliability
 - **Atomic deployments**: Build → Verify → Deploy → Verify
 - **Better error messages**: Shows registry state, container logs
 - **Idempotent operations**: Safe to retry failed deployments
 - **No hidden state**: TAG always derived, never pinned
 
-## Testing
+# # Testing
 
 Verified all deployment paths work correctly:
 
@@ -155,7 +155,7 @@ Verified all deployment paths work correctly:
 ✓ ./scripts/quickstart/deploy.sh --help
 ```
 
-## Related Work
+# # Related Work
 
 This consolidation fixed the root cause of Issue #187ba939:
 - Docker build cache preventing code deployment
@@ -167,28 +167,28 @@ See also:
 - `docs/technical/troubleshooting/Docker_Build_Cache_Issues.md`
 - `docs/technical/troubleshooting/Docker_Build_Cache_Root_Cause.md`
 
-## Next Steps
+# # Next Steps
 
-### Immediate (Done ✅)
+# ## Immediate (Done ✅)
 - [x] Create unified deployment module
 - [x] Refactor deploy_service.sh to thin wrapper
 - [x] Fix corrupted quickstart.sh
 - [x] Document new system
 - [x] Test all deployment paths
 
-### Short-term (This Week)
+# ## Short-term (This Week)
 - [ ] Update TUI to use unified module
 - [ ] Add rollback command (previous git tag)
 - [ ] Add health check polling
 - [ ] Integration tests for deployment
 
-### Long-term (Next Sprint)
+# ## Long-term (Next Sprint)
 - [ ] Multi-service deployment support
 - [ ] Blue-green deployment
 - [ ] CI/CD integration (external registry)
 - [ ] Deployment history tracking
 
-## Lessons Learned
+# # Lessons Learned
 
 1. **DRY matters**: Duplicate logic leads to inconsistent behavior
 2. **Single source of truth**: TAG resolution must be centralized
@@ -196,7 +196,7 @@ See also:
 4. **Simple wrappers**: Backward compatibility doesn't mean duplicate code
 5. **Document thoroughly**: Consolidation requires clear migration guide
 
-## Impact Summary
+# # Impact Summary
 
 **Before**: 3 separate implementations, 240+ lines of deployment code, inconsistent TAG handling
 

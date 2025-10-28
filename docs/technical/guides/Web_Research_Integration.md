@@ -1,51 +1,50 @@
----
-title: "Web Research Integration Guide"
-summary: Guide for using SearxNG-based web research and content extraction features
-updated: 2025-10-01
----
-
 # Web Research Integration Guide
 
-Fluxibri includes integrated web research capabilities via SearxNG and intelligent content extraction. This guide covers setup, configuration, and usage patterns.
+Fluxibri includes integrated web research capabilities via SearxNG and
+intelligent content extraction. This guide covers setup, configuration,
+and usage patterns.
 
-## Overview
+# # Overview
 
 The web research system consists of three main components:
 
-- **SearxNG Client** (`pkg/web/searxng`): Privacy-respecting metasearch integration
-- **Content Extractor** (`pkg/web/extract`): HTML parsing with readability algorithms
-- **Web Research Service** (`pkg/webresearch`): Orchestration layer with caching and metadata
+-   **SearxNG Client** (`pkg/web/searxng`): Privacy-respecting
+    metasearch integration
+-   **Content Extractor** (`pkg/web/extract`): HTML parsing with
+    readability algorithms
+-   **Web Research Service** (`pkg/webresearch`): Orchestration layer
+    with caching and metadata
 
-## Architecture
+# # Architecture
 
-### Web Research Pipeline
+# ## Web Research Pipeline
 
-```mermaid
+``` mermaid
 graph LR
     Query[📝 User Query] --> Analyzer{🔍 Query<br/>Analyzer}
     Analyzer -->|needs web data| Trigger[✅ Trigger<br/>Web Research]
     Analyzer -->|local only| Skip[⏭️ Skip]
-    
+
     Trigger --> SearxNG[🌐 SearxNG<br/>Client]
     SearxNG --> Results[📋 Search<br/>Results]
     Results --> Fetch[📥 Fetch<br/>HTML]
     Fetch --> Extract[🔧 Content<br/>Extractor]
-    
+
     Extract --> Security[🛡️ Security<br/>Filters]
     Security --> Clean[✨ Clean &<br/>Normalize]
     Clean --> Cache[(💾 Web<br/>Archive)]
     Cache --> Docs[📚 Document<br/>List]
     Docs --> Merge[🔀 Merge with<br/>Local Results]
-    
+
     style SearxNG fill:#9f9,stroke:#333,stroke-width:2px
     style Extract fill:#f96,stroke:#333,stroke-width:2px
     style Security fill:#f66,stroke:#333,stroke-width:2px
     style Cache fill:#99f,stroke:#333,stroke-width:2px
 ```
 
-### Content Extraction Flow
+# ## Content Extraction Flow
 
-```mermaid
+``` mermaid
 flowchart TD
     HTML[📄 Raw HTML] --> Parse[🔍 Parse<br/>HTML Tree]
     Parse --> Title[📌 Extract Title]
@@ -53,35 +52,35 @@ flowchart TD
     Parse --> Links[🔗 Extract Links]
     Parse --> Images[🖼️ Extract Images]
     Parse --> Meta[📋 Extract Metadata]
-    
+
     Text --> StripScripts[❌ Strip Scripts]
     StripScripts --> StripStyles[❌ Strip Styles]
     StripStyles --> Sanitize[🧹 Sanitize]
     Sanitize --> Normalize[📏 Normalize]
-    
+
     Links --> ValidateURL[✔️ Validate URLs]
     Images --> ValidateURL
-    
+
     Title --> Combine[🔧 Combine]
     Normalize --> Combine
     ValidateURL --> Combine
     Meta --> Combine
-    
+
     Combine --> Validate{✅ Validate<br/>Quality}
     Validate -->|pass| Output[✨ Extracted<br/>Content]
     Validate -->|fail| Error[❌ Validation<br/>Error]
-    
+
     style StripScripts fill:#f99,stroke:#333
     style StripStyles fill:#f99,stroke:#333
     style Sanitize fill:#ff9,stroke:#333
     style Validate fill:#9f9,stroke:#333
 ```
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-```bash
+``` bash
 # SearxNG Configuration
 SEARXNG_BASE_URL=https://searx.work  # Public SearxNG instance
 SEARXNG_API_KEY=                      # Optional API key
@@ -108,11 +107,11 @@ SEARXNG_DISCOVER=1                    # append a few public instances from searx
 WEB_RESEARCH_DEBUG=0                  # set 1 to print attempted endpoints during startup
 ```
 
-### SearxNG Instance Setup
+# ## SearxNG Instance Setup
 
 You can use public instances or self-host:
 
-```bash
+``` bash
 # Docker Compose example
 docker run -d \
   --name searxng \
@@ -123,11 +122,11 @@ docker run -d \
 
 Set `SEARXNG_BASE_URL=http://localhost:8080` to use your local instance.
 
-## Usage Patterns
+# # Usage Patterns
 
-### Basic Web Search
+# ## Basic Web Search
 
-```go
+``` go
 import (
     "github.com/mfahsold/fluxibri_core/pkg/web/searxng"
 )
@@ -146,9 +145,9 @@ results, err := client.Search(ctx, "quantum computing", searxng.SearchOptions{
 })
 ```
 
-### Content Extraction
+# ## Content Extraction
 
-```go
+``` go
 import (
     "github.com/mfahsold/fluxibri_core/pkg/web/extract"
 )
@@ -167,11 +166,12 @@ fmt.Println("Word Count:", content.WordCount)
 fmt.Println("Links:", content.Links)
 ```
 
-### Orchestrator Integration
+# ## Orchestrator Integration
 
-The orchestrator automatically triggers web research based on query analysis:
+The orchestrator automatically triggers web research based on query
+analysis:
 
-```go
+``` go
 // Web research is triggered when:
 // 1. Query contains web indicators ("latest", "current", "news")
 // 2. No sufficient context in local retrieval
@@ -183,70 +183,70 @@ resp, err := orchestratorClient.Ask(ctx, &pb.QueryRequest{
 })
 ```
 
-## Security Features
+# # Security Features
 
-### Content Extraction Security
+# ## Content Extraction Security
 
 The content extractor includes multiple security layers:
 
-1. **Script Filtering**: Removes JavaScript, VBScript, data URLs
-2. **Injection Protection**: Filters eval(), setTimeout(), event handlers
-3. **URL Validation**: Whitelist-based scheme validation (http, https, ftp)
-4. **Content Limits**: Configurable maximum content length
-5. **HTML Sanitization**: Removes control characters, normalizes whitespace
+1.  **Script Filtering**: Removes JavaScript, VBScript, data URLs
+2.  **Injection Protection**: Filters eval(), setTimeout(), event
+    handlers
+3.  **URL Validation**: Whitelist-based scheme validation (http, https,
+    ftp)
+4.  **Content Limits**: Configurable maximum content length
+5.  **HTML Sanitization**: Removes control characters, normalizes
+    whitespace
 
-### Rate Limiting
+# ## Rate Limiting
 
 Automatic rate limiting prevents abuse:
 
-```go
+``` go
 config := searxng.DefaultClientConfig()
 config.RateLimit = 100 * time.Millisecond  // Min delay between requests
 config.RetryAttempts = 3                   // Retry on failure
 config.RetryDelay = time.Second            // Delay between retries
 ```
 
-## Caching & Performance
+# # Caching & Performance
 
-### Web Archive
+# ## Web Archive
 
 Results are cached to reduce latency and external requests:
 
-```bash
+``` bash
 # Enable caching
 WEB_ARCHIVE_ENABLED=true
 WEB_ARCHIVE_TTL=3600  # Cache TTL in seconds
 ```
 
-The archive stores:
-- Search results with metadata
-- Extracted content
-- URL-to-document mappings
+The archive stores: - Search results with metadata - Extracted content -
+URL-to-document mappings
 
-### Performance Tips
+# ## Performance Tips
 
-1. **Use appropriate timeouts**: Balance between reliability and latency
-2. **Configure max results**: Lower values = faster responses
-3. **Enable caching**: Reduces redundant fetches
-4. **Choose worker tier**: Match computational needs to tier
+1.  **Use appropriate timeouts**: Balance between reliability and
+    latency
+2.  **Configure max results**: Lower values = faster responses
+3.  **Enable caching**: Reduces redundant fetches
+4.  **Choose worker tier**: Match computational needs to tier
 
-## Monitoring
+# # Monitoring
 
-### Metrics
+# ## Metrics
 
 Web research exposes Prometheus metrics:
 
-```
-fluxibri_web_search_total          # Total search requests
-fluxibri_web_search_duration       # Search latency
-fluxibri_web_extraction_total      # Extraction attempts
-fluxibri_web_extraction_errors     # Extraction failures
-fluxibri_web_cache_hits            # Cache hit rate
-```
+    fluxibri_web_search_total          # Total search requests
+    fluxibri_web_search_duration       # Search latency
+    fluxibri_web_extraction_total      # Extraction attempts
+    fluxibri_web_extraction_errors     # Extraction failures
+    fluxibri_web_cache_hits            # Cache hit rate
 
-### Health Checks
+# ## Health Checks
 
-```bash
+``` bash
 # Check SearxNG connectivity
 curl "${SEARXNG_BASE_URL}/search?q=test&format=json"
 
@@ -254,13 +254,13 @@ curl "${SEARXNG_BASE_URL}/search?q=test&format=json"
 fluxibri self-check --web-research
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Common Issues
+# ## Common Issues
 
 **Problem**: `connection refused` errors
 
-```bash
+``` bash
 # Solution: Verify SearxNG is reachable
 curl $SEARXNG_BASE_URL/search?q=test&format=json
 
@@ -270,14 +270,14 @@ sudo ufw status
 
 **Problem**: Empty search results
 
-```bash
+``` bash
 # Solution: Check SearxNG instance configuration
 # Ensure engines are enabled in searxng/settings.yml
 ```
 
 **Problem**: Content extraction timeouts
 
-```bash
+``` bash
 # Solution: Increase timeout
 EXTRACTION_TIMEOUT=10s
 MAX_CONTENT_LENGTH=100000
@@ -285,30 +285,32 @@ MAX_CONTENT_LENGTH=100000
 
 **Problem**: Rate limiting errors
 
-```bash
+``` bash
 # Solution: Adjust rate limit settings
 SEARXNG_RATE_LIMIT=200ms  # Increase delay
 SEARXNG_TIMEOUT=15s       # Allow more time
 ```
 
-### Debug Logging
+# ## Debug Logging
 
 Enable detailed logging:
 
-```bash
+``` bash
 FLUXIBRI_LOG_LEVEL=debug
 WEB_RESEARCH_DEBUG=true
 ```
 
-> **Full Configuration**: See [Environment Variables Reference](../../reference/Environment_Variables.md) for complete FLUXIBRI_LOG_LEVEL options and other logging settings.
+> **Full Configuration**: See [Environment Variables
+> Reference](../../reference/Environment_Variables.md) for complete
+> FLUXIBRI_LOG_LEVEL options and other logging settings.
 
-## Advanced Topics
+# # Advanced Topics
 
-### Custom Search Engines
+# ## Custom Search Engines
 
 Configure SearxNG to use specific engines:
 
-```yaml
+``` yaml
 # searxng/settings.yml
 search:
   engines:
@@ -320,9 +322,9 @@ search:
       disabled: false  # Enable for academic papers
 ```
 
-### Content Extraction Customization
+# ## Content Extraction Customization
 
-```go
+``` go
 config := extract.ReadabilityConfig{
     MaxContentLength: 100000,
     Timeout:          10 * time.Second,
@@ -335,9 +337,9 @@ config := extract.ReadabilityConfig{
 }
 ```
 
-### Multi-Language Support
+# ## Multi-Language Support
 
-```go
+``` go
 // Search in specific language
 results, err := client.Search(ctx, query, searxng.SearchOptions{
     Language: "de",  // German results
@@ -345,25 +347,23 @@ results, err := client.Search(ctx, query, searxng.SearchOptions{
 })
 ```
 
-## Integration with Retrieval
+# # Integration with Retrieval
 
 Web research results are merged with local retrieval:
 
-```
-Local Documents (Warp-Core/Redis)
-         +
-Web Research Results (SearxNG)
-         ↓
-    Reranking (RRF/ONNX)
-         ↓
-   Top-K Documents
-         ↓
-    LLM Prompt
-```
+    Local Documents (Warp-Core/Redis)
+             +
+    Web Research Results (SearxNG)
+             ↓
+        Reranking (RRF/ONNX)
+             ↓
+       Top-K Documents
+             ↓
+        LLM Prompt
 
 Configure merging behavior:
 
-```bash
+``` bash
 # Retrieval weights
 LOCAL_RETRIEVAL_WEIGHT=0.7
 WEB_RESEARCH_WEIGHT=0.3
@@ -372,16 +372,16 @@ WEB_RESEARCH_WEIGHT=0.3
 RERANK_PROVIDER=rrf  # Use Reciprocal Rank Fusion
 ```
 
-## References
+# # References
 
-- [SearxNG Documentation](https://docs.searxng.org/)
-- [Reranking Guide](Reranking_Integration.md)
-- [Latent Reasoning Guide](Latent_Reasoning_Integration.md)
-- [API Documentation](../reference/API_Documentation.md)
+-   [SearxNG Documentation](https://docs.searxng.org/)
+-   [Reranking Guide](Reranking_Integration.md)
+-   [Latent Reasoning Guide](Latent_Reasoning_Integration.md)
+-   [API Documentation](../reference/API_Documentation.md)
 
-## Next Steps
+# # Next Steps
 
-- Set up a local SearxNG instance for development
-- Experiment with different search categories and time ranges
-- Integrate with custom content extraction pipelines
-- Monitor performance and tune rate limits
+-   Set up a local SearxNG instance for development
+-   Experiment with different search categories and time ranges
+-   Integrate with custom content extraction pipelines
+-   Monitor performance and tune rate limits

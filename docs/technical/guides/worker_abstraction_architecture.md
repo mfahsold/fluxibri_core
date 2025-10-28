@@ -1,16 +1,22 @@
 # Worker Abstraction Architecture
 
-## Overview
+# # Overview
 
-FluxiBri workers now use a composition-based architecture that eliminates code duplication while preserving the `simpleworker` framework's core functionality. This document explains how workers "inherit" common behavior through Go's composition pattern.
+FluxiBri workers now use a composition-based architecture that
+eliminates code duplication while preserving the `simpleworker`
+framework's core functionality. This document explains how workers
+"inherit" common behavior through Go's composition pattern.
 
-## Inheritance Through Composition
+# # Inheritance Through Composition
 
-Unlike class-based inheritance, Go uses **composition** where types embed other types to reuse functionality. The `BaseWorker` provides common behavior that worker implementations compose into their structure.
+Unlike class-based inheritance, Go uses **composition** where types
+embed other types to reuse functionality. The `BaseWorker` provides
+common behavior that worker implementations compose into their
+structure.
 
-### The BaseWorker Pattern
+# ## The BaseWorker Pattern
 
-```go
+``` go
 // BaseWorker handles all shared worker lifecycle concerns
 type BaseWorker struct {
     tier    string
@@ -35,37 +41,35 @@ func main() {
 }
 ```
 
-## Architecture Layers
+# # Architecture Layers
 
-```
-┌─────────────────────────────────────────┐
-│            Worker Main Functions        │  ← cmd/worker_big/main.go, cmd/worker_small/main.go
-│                                         │  ← Configure BaseWorker with worker-specific options
-├─────────────────────────────────────────┤
-│             BaseWorker API              │  ← pkg/workerbase/base.go
-│ • Builder methods: WithModelEnv(), etc │  ← Fluent interface for configuration
-│ • Run() method: orchestrates lifecycle  │  ← Main execution entry point
-├─────────────────────────────────────────┤
-│        BaseWorker Implementation        │  ← pkg/workerbase/base.go
-│ • TLS setup and credential management   │  ← Handles certificates, auth
-│ • Configuration loading and logging     │  ← Environment, structured logging
-│ • Signal handling and graceful shutdown │  ← SIGINT/SIGTERM handling
-│ • Command-line flag parsing             │  ← --tls-cert, --insecure, etc.
-│ • Error handling patterns               │  ← Context cancellation logic
-└─────────────────────────────────────────┘
-│          Simpleworker Framework         │  ← pkg/simpleworker/
-│ • Job queue processing and Redis        │  ← Unchanged core functionality
-│ • gRPC communication with orchestrator  │  ← Unchanged
-│ • Node registration and heartbeats      │  ← Unchanged
-│ • Token streaming and telemetry         │  ← Unchanged
-└─────────────────────────────────────────┘
-```
+    ┌─────────────────────────────────────────┐
+    │            Worker Main Functions        │  ← cmd/worker_big/main.go, cmd/worker_small/main.go
+    │                                         │  ← Configure BaseWorker with worker-specific options
+    ├─────────────────────────────────────────┤
+    │             BaseWorker API              │  ← pkg/workerbase/base.go
+    │ • Builder methods: WithModelEnv(), etc │  ← Fluent interface for configuration
+    │ • Run() method: orchestrates lifecycle  │  ← Main execution entry point
+    ├─────────────────────────────────────────┤
+    │        BaseWorker Implementation        │  ← pkg/workerbase/base.go
+    │ • TLS setup and credential management   │  ← Handles certificates, auth
+    │ • Configuration loading and logging     │  ← Environment, structured logging
+    │ • Signal handling and graceful shutdown │  ← SIGINT/SIGTERM handling
+    │ • Command-line flag parsing             │  ← --tls-cert, --insecure, etc.
+    │ • Error handling patterns               │  ← Context cancellation logic
+    └─────────────────────────────────────────┘
+    │          Simpleworker Framework         │  ← pkg/simpleworker/
+    │ • Job queue processing and Redis        │  ← Unchanged core functionality
+    │ • gRPC communication with orchestrator  │  ← Unchanged
+    │ • Node registration and heartbeats      │  ← Unchanged
+    │ • Token streaming and telemetry         │  ← Unchanged
+    └─────────────────────────────────────────┘
 
-## Inheritance Analogy
+# # Inheritance Analogy
 
 In terms of behavior, workers "inherit" like this:
 
-```go
+``` go
 // Traditional OOP inheritance would be:
 // class WorkerBig extends BaseWorker
 
@@ -84,29 +88,33 @@ func NewWorkerBig() *WorkerBig {
 }
 ```
 
-## Key Design Decisions
+# # Key Design Decisions
 
-### 1. Composition over Inheritance
-- **Why**: Go favors composition for better decoupling and testability
-- **Benefit**: Workers aren't tightly coupled to base implementation changes
-- **Pattern**: Builder pattern for configuration, composition for behavior reuse
+# ## 1. Composition over Inheritance
 
-### 2. Builder Pattern Configuration
-```go
+-   **Why**: Go favors composition for better decoupling and testability
+-   **Benefit**: Workers aren't tightly coupled to base implementation
+    changes
+-   **Pattern**: Builder pattern for configuration, composition for
+    behavior reuse
+
+# ## 2. Builder Pattern Configuration
+
+``` go
 worker := workerbase.New("tier").
     WithModelEnv("ENV_VAR").
     WithQueueEnv("QUEUE_VAR").
     WithCustomSetup(setupFunc)
 ```
-**Benefits**:
-- Fluent, readable API
-- Method chaining
-- Optional configuration
-- Type safety
 
-### 3. Custom Setup Hooks
+**Benefits**: - Fluent, readable API - Method chaining - Optional
+configuration - Type safety
+
+# ## 3. Custom Setup Hooks
+
 Workers can inject custom initialization logic:
-```go
+
+``` go
 func smallWorkerSetup(ctx context.Context, creds credentials.TransportCredentials) error {
     // Worker-specific setup (environment variables, file paths, etc.)
     backend := flag.String("backend", "", "override FLUXIBRI_BACKEND")
@@ -117,52 +125,53 @@ func smallWorkerSetup(ctx context.Context, creds credentials.TransportCredential
     return nil
 }
 ```
-**Use cases**:
-- Backend selection (--backend flag for small/big)
-- Additional gRPC connections (future pico/micro enhancement)
-- Worker-specific environment validation
 
-### 4. Preserved Simpleworker Separation
+**Use cases**: - Backend selection (--backend flag for small/big) -
+Additional gRPC connections (future pico/micro enhancement) -
+Worker-specific environment validation
+
+# ## 4. Preserved Simpleworker Separation
+
 The `simpleworker` package remains completely untouched:
-```go
+
+``` go
 // BaseWorker calls simpleworker.Run() with configured options
 if err := simpleworker.Run(ctx, convertedOpts, nil); err != nil && !errors.Is(err, context.Canceled) {
     return err
 }
 ```
-**Why important**:
-- Zero disruption to existing functionality
-- Gradual migration path for complex workers
-- Maintains `simpleworker` as reusable component
 
-## Worker Lifecycle Flow
+**Why important**: - Zero disruption to existing functionality - Gradual
+migration path for complex workers - Maintains `simpleworker` as
+reusable component
 
-```
-Start worker process
-    ↓
-Parse common flags (--tls-cert, --tls-key, --ca-cert, --insecure, --enable-streaming)
-    ↓
-Configure TLS credentials
-    ↓
-Load configuration and initialize logging
-    ↓
-Execute custom setup hook (optional)
-    ↓
-Setup signal handling (SIGINT/SIGTERM)
-    ↓
-Convert BaseWorker options to simpleworker.Options
-    ↓
-Run simpleworker main loop
-    ↓
-Wait for shutdown signals
-    ↓
-Clean shutdown (logging, connections)
-```
+# # Worker Lifecycle Flow
 
-## Migration Examples
+    Start worker process
+        ↓
+    Parse common flags (--tls-cert, --tls-key, --ca-cert, --insecure, --enable-streaming)
+        ↓
+    Configure TLS credentials
+        ↓
+    Load configuration and initialize logging
+        ↓
+    Execute custom setup hook (optional)
+        ↓
+    Setup signal handling (SIGINT/SIGTERM)
+        ↓
+    Convert BaseWorker options to simpleworker.Options
+        ↓
+    Run simpleworker main loop
+        ↓
+    Wait for shutdown signals
+        ↓
+    Clean shutdown (logging, connections)
 
-### Small Worker (Simple Wrapper)
-```go
+# # Migration Examples
+
+# ## Small Worker (Simple Wrapper)
+
+``` go
 func main() {
     // 35 lines total - mostly configuration
     worker := workerbase.New("small").
@@ -179,8 +188,9 @@ func main() {
 }
 ```
 
-### Big Worker (Simple Wrapper)
-```go
+# ## Big Worker (Simple Wrapper)
+
+``` go
 func main() {
     // 35 lines total - identical pattern
     worker := workerbase.New("big").
@@ -196,8 +206,9 @@ func main() {
 }
 ```
 
-### Pico Worker (Completed - October 2025)
-```go
+# ## Pico Worker (Completed - October 2025)
+
+``` go
 func main() {
     // PicoWorker migrated to BaseWorker pattern with latent operations preserved
     worker := workerbase.New("pico").
@@ -221,10 +232,13 @@ func picoSetup(ctx context.Context, creds credentials.TransportCredentials) erro
     return nil
 }
 ```
-**Migration Result**: Reduced from 500+ lines to ~35 lines main function + picoSetup hook (unchanged)
 
-### Pico Worker (Completed - October 2025)
-```go
+**Migration Result**: Reduced from 500+ lines to \~35 lines main
+function + picoSetup hook (unchanged)
+
+# ## Pico Worker (Completed - October 2025)
+
+``` go
 func main() {
     // PicoWorker migrated to BaseWorker pattern with full picoSetup integration
     worker := workerbase.New("pico").
@@ -253,10 +267,13 @@ func picoSetup(ctx context.Context, creds credentials.TransportCredentials) erro
     return nil
 }
 ```
-**Migration Result**: 500+ lines → ~35 lines main + picoSetup hook (preserves all domain logic)
 
-### Micro Worker (Completed)
-```go
+**Migration Result**: 500+ lines → \~35 lines main + picoSetup hook
+(preserves all domain logic)
+
+# ## Micro Worker (Completed)
+
+``` go
 func main() {
     // MicroWorker migrated to BaseWorker with Perceiver-lite operations
     worker := workerbase.New("micro").
@@ -273,24 +290,34 @@ func main() {
 }
 ```
 
-## Benefits of This Architecture
+# # Benefits of This Architecture
 
-1. **DRY Principle**: Common code centralized in one place
-2. **Maintainability**: Change TLS logic once, update all workers
-3. **Testability**: BaseWorker can be unit tested independently
-4. **Flexibility**: Custom setup hooks for worker-specific needs
-5. **Evolution-Ready**: Easy to extend for new worker types
-6. **Zero Breaking Changes**: Existing simpleworker functionality preserved
+1.  **DRY Principle**: Common code centralized in one place
+2.  **Maintainability**: Change TLS logic once, update all workers
+3.  **Testability**: BaseWorker can be unit tested independently
+4.  **Flexibility**: Custom setup hooks for worker-specific needs
+5.  **Evolution-Ready**: Easy to extend for new worker types
+6.  **Zero Breaking Changes**: Existing simpleworker functionality
+    preserved
 
-## Pattern Comparison
+# # Pattern Comparison
 
-| Traditional Inheritance | This Composition Pattern |
-|-------------------------|---------------------------|
-| `class WorkerBig : BaseWorker` | `worker := baseWorker.WithModelEnv("BIG_MODEL_PATH")` |
-| Methods inherited automatically | Behavior composed explicitly |
-| Tight coupling to base class | Loose coupling through interfaces |
-| Fragile base class problem | No inheritance hierarchies |
-| All-or-nothing inheritance | Pick-and-choose composition |
-| Hard to test base functionality | BaseWorker testable in isolation |
+  ------------------------------------------------------------------------------------------
+  Traditional Inheritance            This Composition Pattern
+  ---------------------------------- -------------------------------------------------------
+  `class WorkerBig : BaseWorker`     `worker := baseWorker.WithModelEnv("BIG_MODEL_PATH")`
 
-This architecture demonstrates how to achieve "inheritance-like" behavior in Go through composition, resulting in more maintainable and flexible worker implementations.
+  Methods inherited automatically    Behavior composed explicitly
+
+  Tight coupling to base class       Loose coupling through interfaces
+
+  Fragile base class problem         No inheritance hierarchies
+
+  All-or-nothing inheritance         Pick-and-choose composition
+
+  Hard to test base functionality    BaseWorker testable in isolation
+  ------------------------------------------------------------------------------------------
+
+This architecture demonstrates how to achieve "inheritance-like"
+behavior in Go through composition, resulting in more maintainable and
+flexible worker implementations.

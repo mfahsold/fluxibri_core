@@ -1,83 +1,96 @@
----
-title: "Latent Space Computing (LSC)"
-summary: Implementation guide for continuous latent reasoning across pico→micro→big workers and the latent reasoner.
-updated: 2025-10-14
----
-
 # Latent Space Computing (LSC) - Complete Implementation Guide
 
-## Overview
+# # Overview
 
-**Latent Space Computing (LSC)** is a revolutionary approach to AI reasoning that performs computation in continuous latent vector spaces rather than discrete token sequences. This implementation is based on Meta's Coconut paper (arXiv:2412.06769) and provides **50-80% token reduction** while maintaining or improving accuracy.
+**Latent Space Computing (LSC)** is a revolutionary approach to AI
+reasoning that performs computation in continuous latent vector spaces
+rather than discrete token sequences. This implementation is based on
+Meta's Coconut paper (arXiv:2412.06769) and provides **50-80% token
+reduction** while maintaining or improving accuracy.
 
-## Architecture
+# # Architecture
 
-### Core Components
+# ## Core Components
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Fluxibri LSC Stack                          │
-├─────────────────────────────────────────────────────────────────┤
-│  Orchestrator (LatentOrchestrator)                              │
-│  ┌─────────────────────────────────────────────────────────┐  │
-│  │  Latent Reasoner Service (cmd/latentreasoner)           │  │
-│  │  • Panel Operations (gRPC)                             │  │
-│  │  • Session Management                                   │  │
-│  │  • Vector Compression (JL/RVQ)                         │  │
-│  └─────────────────────────────────────────────────────────┘  │
-├─────────────────────────────────────────────────────────────────┤
-│  Workers (Pico → Micro → Small → Big)                          │
-│  ┌─────────────────────────────────────────────────────────┐  │
-│  │  worker_pico: Panel building, k-NN, clustering         │  │
-│  │  worker_micro: Perceiver-lite, latent dynamics         │  │
-│  │  worker_small: Refinement, short decode                │  │
-│  │  worker_big: Final polish, complex reasoning           │  │
-│  └─────────────────────────────────────────────────────────┘  │
-├─────────────────────────────────────────────────────────────────┤
-│  Storage & Memory                                              │
-│  ┌─────────────────────────────────────────────────────────┐  │
-│  │  Warp-Core: Compressed vector storage                  │  │
-│  │  Latent Panels: Session-keyed vector memory            │  │
-│  │  Redis: Panel persistence and caching                  │  │
-│  └─────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-```
+    ┌─────────────────────────────────────────────────────────────────┐
+    │                    Fluxibri LSC Stack                          │
+    ├─────────────────────────────────────────────────────────────────┤
+    │  Orchestrator (LatentOrchestrator)                              │
+    │  ┌─────────────────────────────────────────────────────────┐  │
+    │  │  Latent Reasoner Service (cmd/latentreasoner)           │  │
+    │  │  • Panel Operations (gRPC)                             │  │
+    │  │  • Session Management                                   │  │
+    │  │  • Vector Compression (JL/RVQ)                         │  │
+    │  └─────────────────────────────────────────────────────────┘  │
+    ├─────────────────────────────────────────────────────────────────┤
+    │  Workers (Pico → Micro → Small → Big)                          │
+    │  ┌─────────────────────────────────────────────────────────┐  │
+    │  │  worker_pico: Panel building, k-NN, clustering         │  │
+    │  │  worker_micro: Perceiver-lite, latent dynamics         │  │
+    │  │  worker_small: Refinement, short decode                │  │
+    │  │  worker_big: Final polish, complex reasoning           │  │
+    │  └─────────────────────────────────────────────────────────┘  │
+    ├─────────────────────────────────────────────────────────────────┤
+    │  Storage & Memory                                              │
+    │  ┌─────────────────────────────────────────────────────────┐  │
+    │  │  Warp-Core: Compressed vector storage                  │  │
+    │  │  Latent Panels: Session-keyed vector memory            │  │
+    │  │  Redis: Panel persistence and caching                  │  │
+    │  └─────────────────────────────────────────────────────────┘  │
+    └─────────────────────────────────────────────────────────────────┘
 
-### Warp-Core Alignment
+# ## Warp-Core Alignment
 
-- **Knowledge first stop** – The retriever honours the Warp-Core → memvid → redissearch chain. Prometheus counters `retriever_backend_success_total` and `retriever_backend_fallback_total` make alignment visible during roll-outs.
-- **Panel seeding** – `BuildPanel` requests start with Top-K Warp-Core hits so latent panels inherit the same compressed embeddings powering the Y-channel search before any Redis caching kicks in.
-- **Budget-aware refinement** – Honey Badger only unlocks chroma refinement (Cb/Cr decode) when the session’s energy budget allows it, keeping the √N memory budget intact while still granting high-fidelity vectors when needed.
-- **Health signals** – Zero-hit or fallback spikes trigger ingest audits instead of masking the issue as a reasoning failure, keeping the Warp-Core corpus healthy for LSC workers.
+-   **Knowledge first stop** -- The retriever honours the Warp-Core →
+    memvid → redissearch chain. Prometheus counters
+    `retriever_backend_success_total` and
+    `retriever_backend_fallback_total` make alignment visible during
+    roll-outs.
+-   **Panel seeding** -- `BuildPanel` requests start with Top-K
+    Warp-Core hits so latent panels inherit the same compressed
+    embeddings powering the Y-channel search before any Redis caching
+    kicks in.
+-   **Budget-aware refinement** -- Honey Badger only unlocks chroma
+    refinement (Cb/Cr decode) when the session's energy budget allows
+    it, keeping the √N memory budget intact while still granting
+    high-fidelity vectors when needed.
+-   **Health signals** -- Zero-hit or fallback spikes trigger ingest
+    audits instead of masking the issue as a reasoning failure, keeping
+    the Warp-Core corpus healthy for LSC workers.
 
-## Key Features
+# # Key Features
 
-### 🚀 Performance Benefits
-- **50-80% fewer tokens** compared to traditional CoT
-- **Bounded computation** via fixed-size latent arrays
-- **Memory efficient** (32KB per session vs. potentially GB-sized KV caches)
-- **Hardware acceleration ready** (ONNX/TensorRT compatible)
+# ## 🚀 Performance Benefits
 
-### 🧠 Reasoning Capabilities
-- **Continuous reasoning** in latent space (Coconut-style)
-- **Perceiver-lite** for bounded attention computation
-- **Latent dynamics** for planning rollouts (Dreamer/MuZero inspired)
-- **Adaptive strategies** based on query complexity
+-   **50-80% fewer tokens** compared to traditional CoT
+-   **Bounded computation** via fixed-size latent arrays
+-   **Memory efficient** (32KB per session vs. potentially GB-sized KV
+    caches)
+-   **Hardware acceleration ready** (ONNX/TensorRT compatible)
 
-### 🔧 Integration Points
-- **Seamless fallback** to traditional CoT when needed
-- **Session management** with automatic cleanup
-- **Multi-service coordination** across the Fluxibri stack
-- **Real-time metrics** and performance monitoring
+# ## 🧠 Reasoning Capabilities
 
-## Implementation Details
+-   **Continuous reasoning** in latent space (Coconut-style)
+-   **Perceiver-lite** for bounded attention computation
+-   **Latent dynamics** for planning rollouts (Dreamer/MuZero inspired)
+-   **Adaptive strategies** based on query complexity
 
-### 1. Latent Reasoner Service (`cmd/latentreasoner/`)
+# ## 🔧 Integration Points
+
+-   **Seamless fallback** to traditional CoT when needed
+-   **Session management** with automatic cleanup
+-   **Multi-service coordination** across the Fluxibri stack
+-   **Real-time metrics** and performance monitoring
+
+# # Implementation Details
+
+# ## 1. Latent Reasoner Service (`cmd/latentreasoner/`)
 
 **Purpose**: Core service providing latent panel operations via gRPC.
 
 **Key Operations**:
-```go
+
+``` go
 // Build and manage latent panels
 BuildPanel(ctx, request) // Create/update session panel
 Summarize(ctx, request)  // Compress via clustering
@@ -88,24 +101,25 @@ Export(ctx, request)     // Retrieve panel state
 ```
 
 **Configuration**:
-```bash
+
+``` bash
 export LATENT_REASONER_HOST=localhost
 export LATENT_REASONER_PORT=9105
 export LATENT_STORE_MAX_SESSIONS=1000
 ```
 
-### 2. Perceiver-lite Worker (`cmd/worker_micro/`)
+# ## 2. Perceiver-lite Worker (`cmd/worker_micro/`)
 
 **Purpose**: Implements fixed-size latent array for bounded computation.
 
-**Architecture**:
-- **Fixed latent array**: 32 vectors × 256 dimensions = 32KB
-- **Cross-attention**: Between input vectors and latent array
-- **Bounded computation**: O(1) attention cost regardless of input size
-- **Hardware ready**: Designed for ONNX/TensorRT acceleration
+**Architecture**: - **Fixed latent array**: 32 vectors × 256 dimensions
+= 32KB - **Cross-attention**: Between input vectors and latent array -
+**Bounded computation**: O(1) attention cost regardless of input size -
+**Hardware ready**: Designed for ONNX/TensorRT acceleration
 
 **Key Components**:
-```go
+
+``` go
 type PerceiverLite struct {
     latentSize  int         // Fixed array size (32)
     vectorDim   int         // Vector dimension (256)
@@ -114,12 +128,13 @@ type PerceiverLite struct {
 }
 ```
 
-### 3. Latent Orchestrator (`pkg/orchestrator/latent_orchestrator.go`)
+# ## 3. Latent Orchestrator (`pkg/orchestrator/latent_orchestrator.go`)
 
 **Purpose**: Coordinates latent reasoning across all services.
 
 **Reasoning Modes**:
-```go
+
+``` go
 type ReasonMode int
 const (
     ReasonModeClassic ReasonMode = iota // Traditional CoT
@@ -128,17 +143,16 @@ const (
 )
 ```
 
-**Query Processing Pipeline**:
-1. **Panel Building** (worker_pico equivalent)
-2. **Perceiver Refinement** (worker_micro equivalent)
-3. **Latent Planning** (strategy selection)
-4. **Plan Execution** (adaptive processing)
-5. **Result Generation** (short answer decode)
+**Query Processing Pipeline**: 1. **Panel Building** (worker_pico
+equivalent) 2. **Perceiver Refinement** (worker_micro equivalent) 3.
+**Latent Planning** (strategy selection) 4. **Plan Execution** (adaptive
+processing) 5. **Result Generation** (short answer decode)
 
-### 4. Session Management
+# ## 4. Session Management
 
 **LatentSession** tracks per-session state:
-```go
+
+``` go
 type LatentSession struct {
     SessionID   string    // Unique session identifier
     Created     time.Time // Session creation time
@@ -150,11 +164,11 @@ type LatentSession struct {
 }
 ```
 
-## Usage Examples
+# # Usage Examples
 
-### Basic Latent Query Processing
+# ## Basic Latent Query Processing
 
-```go
+``` go
 // Initialize latent orchestrator
 orchestrator, err := orchestrator.NewLatentOrchestrator(
     "localhost", "5001", credentials)
@@ -173,9 +187,9 @@ fmt.Printf("Answer: %s (confidence: %.2f, tokens: %d)\n",
     result.Answer, result.Confidence, result.TokenCount)
 ```
 
-### Advanced Configuration
+# ## Advanced Configuration
 
-```go
+``` go
 // Switch to hybrid mode for complex queries
 orchestrator.SetMode(orchestrator.ReasonModeHybrid)
 
@@ -188,14 +202,17 @@ stats := orchestrator.sessionManager.GetSessionStats()
 fmt.Printf("Active sessions: %d\n", stats["total_sessions"])
 ```
 
-### Pico Worker Notes
+# ## Pico Worker Notes
 
-- BuildPanel embeds retrieved document content in a single batch and adds those vectors to the session panel for better k‑NN and downstream refinement.
-- KNNHop uses the question embedding when provided (dimension‑checked), falling back to the most recent panel vector.
+-   BuildPanel embeds retrieved document content in a single batch and
+    adds those vectors to the session panel for better k‑NN and
+    downstream refinement.
+-   KNNHop uses the question embedding when provided
+    (dimension‑checked), falling back to the most recent panel vector.
 
-### Service Integration
+# ## Service Integration
 
-```bash
+``` bash
 # Start all LSC services
 ./latentreasoner --port=5001
 ./worker_micro --latent-reasoner-host=localhost:9105
@@ -210,31 +227,30 @@ export LATENT_REASONER_PORT=5001
 ./orchestrator
 ```
 
-## Performance Benchmarks
+# # Performance Benchmarks
 
-### Expected Improvements
+# ## Expected Improvements
 
-| Metric | Traditional CoT | Latent LSC | Improvement |
-|--------|----------------|------------|-------------|
-| Tokens Generated | 500-2000 | 100-400 | **50-80% reduction** |
-| Latency (p50) | 2-5s | 0.5-2s | **60-75% faster** |
-| Memory Usage | 1-5MB | 32-128KB | **96% reduction** |
-| Energy Usage | High | Low | **40-60% reduction** |
+  Metric             Traditional CoT   Latent LSC   Improvement
+  ------------------ ----------------- ------------ ----------------------
+  Tokens Generated   500-2000          100-400      **50-80% reduction**
+  Latency (p50)      2-5s              0.5-2s       **60-75% faster**
+  Memory Usage       1-5MB             32-128KB     **96% reduction**
+  Energy Usage       High              Low          **40-60% reduction**
 
-### Monitoring Metrics
+# ## Monitoring Metrics
 
-**Prometheus Exports**:
-- `latent_reasoning_total` - Total latent operations
-- `latent_panel_size` - Average panel size per session
-- `latent_confidence_score` - Average confidence scores
-- `latent_token_reduction` - Token reduction percentage
-- `latent_session_count` - Active latent sessions
+**Prometheus Exports**: - `latent_reasoning_total` - Total latent
+operations - `latent_panel_size` - Average panel size per session -
+`latent_confidence_score` - Average confidence scores -
+`latent_token_reduction` - Token reduction percentage -
+`latent_session_count` - Active latent sessions
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-```bash
+``` bash
 # Latent Reasoner Service
 export LATENT_REASONER_HOST=localhost
 export LATENT_REASONER_PORT=5001
@@ -252,9 +268,9 @@ export LATENT_PANEL_CAPACITY=64
 export LATENT_REASONING_MODE=latent  # classic|latent|hybrid
 ```
 
-### Docker Compose Integration
+# ## Docker Compose Integration
 
-```yaml
+``` yaml
 version: '3.8'
 services:
   latent-reasoner:
@@ -280,32 +296,30 @@ services:
       - latent-reasoner
 ```
 
-## Research Foundation
+# # Research Foundation
 
-### Key Papers
+# ## Key Papers
 
-1. **Coconut: Latent Reasoning for LLMs** (Hao et al., 2024)
-   - Continuous latent space reasoning
-   - 50-80% token reduction
-   - Meta AI research
+1.  **Coconut: Latent Reasoning for LLMs** (Hao et al., 2024)
+    - Continuous latent space reasoning
+    - 50-80% token reduction
+    - Meta AI research
+2.  **Perceiver IO** (Jaegle et al., 2021)
+    - Fixed-size latent bottleneck
+    - Bounded computation cost
+    - DeepMind research
+3.  **Johnson-Lindenstrauss Lemma** (1984)
+    - Random projection preserves distances
+    - Theoretical foundation for dimensionality reduction
+4.  **Dreamer/MuZero** (DeepMind)
+    - Latent dynamics for planning
+    - Model-based RL in latent space
 
-2. **Perceiver IO** (Jaegle et al., 2021)
-   - Fixed-size latent bottleneck
-   - Bounded computation cost
-   - DeepMind research
+# ## Algorithm Details
 
-3. **Johnson-Lindenstrauss Lemma** (1984)
-   - Random projection preserves distances
-   - Theoretical foundation for dimensionality reduction
+# ### Johnson-Lindenstrauss Projection
 
-4. **Dreamer/MuZero** (DeepMind)
-   - Latent dynamics for planning
-   - Model-based RL in latent space
-
-### Algorithm Details
-
-#### Johnson-Lindenstrauss Projection
-```go
+``` go
 // Random projection matrix for dimensionality reduction
 func jlProjectionMatrix(sourceDim, targetDim int) [][]float32 {
     // Generate Gaussian random matrix
@@ -314,8 +328,9 @@ func jlProjectionMatrix(sourceDim, targetDim int) [][]float32 {
 }
 ```
 
-#### Perceiver-lite Cross-Attention
-```go
+# ### Perceiver-lite Cross-Attention
+
+``` go
 // Fixed-size latent array prevents attention explosion
 func (p *PerceiverLite) Refine(inputVectors [][]float32) {
     // input_size × input_dim → latent_size × latent_dim
@@ -324,28 +339,23 @@ func (p *PerceiverLite) Refine(inputVectors [][]float32) {
 }
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Common Issues
+# ## Common Issues
 
-**High Latency**:
-- Check latent reasoner service connectivity
-- Verify panel sizes aren't too large (>64 vectors)
-- Monitor gRPC connection pooling
+**High Latency**: - Check latent reasoner service connectivity - Verify
+panel sizes aren't too large (\>64 vectors) - Monitor gRPC connection
+pooling
 
-**Low Confidence Scores**:
-- Increase latent array size (default: 32)
-- Check vector dimensionality (default: 256)
-- Verify embedding quality
+**Low Confidence Scores**: - Increase latent array size (default: 32) -
+Check vector dimensionality (default: 256) - Verify embedding quality
 
-**Memory Issues**:
-- Reduce `LATENT_STORE_MAX_SESSIONS` (default: 1000)
-- Enable panel compression
-- Monitor Redis memory usage
+**Memory Issues**: - Reduce `LATENT_STORE_MAX_SESSIONS` (default:
+1000) - Enable panel compression - Monitor Redis memory usage
 
-### Debug Mode
+# ## Debug Mode
 
-```bash
+``` bash
 # Enable debug logging
 export LOG_LEVEL=debug
 
@@ -356,66 +366,112 @@ curl http://localhost:9090/metrics | grep latent
 # Access via orchestrator debug endpoints
 ```
 
-## Implementation Plan
+# # Implementation Plan
 
-### Phase 1 – Model Selection
-- Standardise on the public Perceiver IO checkpoint (`deepmind/language-perceiver`) as the interim latent reasoning model; prefer ONNX exports for portability and optional GGUF conversion if llama.cpp integration becomes desirable.
-- Track alternative options (Meta Coconut, in-house mini-perceiver, autoencoder) and document evaluation criteria so replacements can be swapped in without refactoring the pipeline.
+# ## Phase 1 -- Model Selection
 
-### Phase 2 – Model Distribution and Configuration
-- Add `scripts/download_latent_models.sh` that pulls the selected checkpoint into `models/latent/perceiver/` via `hf download`, validate checksums, and ensure the folder is ignored by Git.
-- Extend Quickstart (`./scripts/quickstart.sh`) and container images to invoke the download script when latent reasoning is enabled, and surface `WORKER_MICRO_LATENT_MODEL=models/latent/perceiver/model.onnx` (plus GPU flags) in `.env`, `.env.local`, and Dev Container defaults.
-- Update documentation (`README.md`, environment guides) with the new setup steps so contributors understand how to hydrate the weights.
-- Provide optional include/exclude filters (`LATENT_MODEL_INCLUDE`, `LATENT_MODEL_EXCLUDE`) so teams can skip massive weight files when only ONNX artefacts are required for local prototyping.
+-   Standardise on the public Perceiver IO checkpoint
+    (`deepmind/language-perceiver`) as the interim latent reasoning
+    model; prefer ONNX exports for portability and optional GGUF
+    conversion if llama.cpp integration becomes desirable.
+-   Track alternative options (Meta Coconut, in-house mini-perceiver,
+    autoencoder) and document evaluation criteria so replacements can be
+    swapped in without refactoring the pipeline.
 
-### Phase 3 – Runtime Integration
-- Introduce `pkg/latent/modelrunner.go` to encapsulate ONNX Runtime session creation, execution options, and GPU provider toggles; expose helpers such as `RunRefine` (panel vectors → latent plan) and `RunDecode` (latent plan → short answer text).
-- Replace the placeholder logic in `cmd/worker_micro` with calls into the model runner, projecting panel vectors to the required dimensionality (e.g., Johnson–Lindenstrauss) before inference and capturing both CPU and CUDA execution paths via env flags.
-- Keep `cmd/latentreasoner` largely unchanged but ensure its configuration surfaces the model path so the orchestrator can coordinate the latent flow end to end.
-- Ensure worker micro honours `LATENT_MODEL_LATENT_SIZE` / `LATENT_MODEL_VECTOR_DIM` for both the ONNX runner and the Perceiver-lite fallback, projecting exported panels on-the-fly when dimensions diverge.
+# ## Phase 2 -- Model Distribution and Configuration
 
-### Phase 4 – Optional Training Pipeline
-- If no satisfactory checkpoint exists, record latent traces (panel vectors, prompts, expected short answers) and train a compact model (mini-perceiver or MLP) with teacher forcing, exporting to ONNX/INT8 once accuracy targets are met.
-- Calibrate any confidence scores post-training so the orchestrator can decide when to fallback to classical CoT without manual thresholds.
+-   Add `scripts/download_latent_models.sh` that pulls the selected
+    checkpoint into `models/latent/perceiver/` via `hf download`,
+    validate checksums, and ensure the folder is ignored by Git.
+-   Extend Quickstart (`./scripts/quickstart.sh`) and container images
+    to invoke the download script when latent reasoning is enabled, and
+    surface
+    `WORKER_MICRO_LATENT_MODEL=models/latent/perceiver/model.onnx` (plus
+    GPU flags) in `.env`, `.env.local`, and Dev Container defaults.
+-   Update documentation (`README.md`, environment guides) with the new
+    setup steps so contributors understand how to hydrate the weights.
+-   Provide optional include/exclude filters (`LATENT_MODEL_INCLUDE`,
+    `LATENT_MODEL_EXCLUDE`) so teams can skip massive weight files when
+    only ONNX artefacts are required for local prototyping.
 
-### Phase 5 – Testing and Observability
-- Add `tests/latent_integration_test.go` to spin up an embedded latentreasoner plus micro worker, assert that `PerceiverRefine` and `LatentDecode` return non-empty answers, and cover error paths such as missing panels or dimension mismatches.
-- Extend Prometheus instrumentation in `pkg/latent/metrics.go` for latency histograms, invocation counters, and confidence tracking; wire measurements into the worker and orchestrator code paths.
-- Benchmark representative workloads (e.g., GSM8k) to confirm the 100–500 ms latency target and document regression thresholds for CI alerts.
+# ## Phase 3 -- Runtime Integration
 
-### Phase 6 – Documentation and Rollout
-- Refresh `docs/technical/concepts/Latent_Space_Computing.md` (this page) and related guides with model specs (latent size, embed dim, expected output tokens) and environment knobs so Ops can audit deployments quickly.
-- Note the interim model strategy and swap procedure, plan the handover to future Coconut-style checkpoints, and log changes in `CHANGELOG.md` (mentioning `AGENTS.md`) to keep the release notes aligned with the canonical guidelines.
+-   Introduce `pkg/latent/modelrunner.go` to encapsulate ONNX Runtime
+    session creation, execution options, and GPU provider toggles;
+    expose helpers such as `RunRefine` (panel vectors → latent plan) and
+    `RunDecode` (latent plan → short answer text).
+-   Replace the placeholder logic in `cmd/worker_micro` with calls into
+    the model runner, projecting panel vectors to the required
+    dimensionality (e.g., Johnson--Lindenstrauss) before inference and
+    capturing both CPU and CUDA execution paths via env flags.
+-   Keep `cmd/latentreasoner` largely unchanged but ensure its
+    configuration surfaces the model path so the orchestrator can
+    coordinate the latent flow end to end.
+-   Ensure worker micro honours `LATENT_MODEL_LATENT_SIZE` /
+    `LATENT_MODEL_VECTOR_DIM` for both the ONNX runner and the
+    Perceiver-lite fallback, projecting exported panels on-the-fly when
+    dimensions diverge.
 
-## Future Enhancements
+# ## Phase 4 -- Optional Training Pipeline
 
-### Planned Features
+-   If no satisfactory checkpoint exists, record latent traces (panel
+    vectors, prompts, expected short answers) and train a compact model
+    (mini-perceiver or MLP) with teacher forcing, exporting to ONNX/INT8
+    once accuracy targets are met.
+-   Calibrate any confidence scores post-training so the orchestrator
+    can decide when to fallback to classical CoT without manual
+    thresholds.
 
-1. **Hardware Acceleration**
-   - ONNX Runtime integration
-   - QNN/DirectML EP support
-   - CUDA/TensorRT optimization
+# ## Phase 5 -- Testing and Observability
 
-2. **Advanced Planning**
-   - Monte Carlo Tree Search in latent space
-   - Learned dynamics models
-   - Multi-step rollouts
+-   Add `tests/latent_integration_test.go` to spin up an embedded
+    latentreasoner plus micro worker, assert that `PerceiverRefine` and
+    `LatentDecode` return non-empty answers, and cover error paths such
+    as missing panels or dimension mismatches.
+-   Extend Prometheus instrumentation in `pkg/latent/metrics.go` for
+    latency histograms, invocation counters, and confidence tracking;
+    wire measurements into the worker and orchestrator code paths.
+-   Benchmark representative workloads (e.g., GSM8k) to confirm the
+    100--500 ms latency target and document regression thresholds for CI
+    alerts.
 
-3. **Enhanced Decoding**
-   - Small language models for latent-to-text
-   - Confidence calibration
-   - Uncertainty quantification
+# ## Phase 6 -- Documentation and Rollout
 
-4. **Scaling Optimizations**
-   - Distributed latent panels
-   - Vector quantization (RVQ)
-   - Hierarchical latent structures
+-   Refresh `docs/technical/concepts/Latent_Space_Computing.md` (this
+    page) and related guides with model specs (latent size, embed dim,
+    expected output tokens) and environment knobs so Ops can audit
+    deployments quickly.
+-   Note the interim model strategy and swap procedure, plan the
+    handover to future Coconut-style checkpoints, and log changes in
+    `CHANGELOG.md` (mentioning `AGENTS.md`) to keep the release notes
+    aligned with the canonical guidelines.
 
-## API Reference
+# # Future Enhancements
 
-### LatentPanelOps gRPC Service
+# ## Planned Features
 
-```protobuf
+1.  **Hardware Acceleration**
+    - ONNX Runtime integration
+    - QNN/DirectML EP support
+    - CUDA/TensorRT optimization
+2.  **Advanced Planning**
+    - Monte Carlo Tree Search in latent space
+    - Learned dynamics models
+    - Multi-step rollouts
+3.  **Enhanced Decoding**
+    - Small language models for latent-to-text
+    - Confidence calibration
+    - Uncertainty quantification
+4.  **Scaling Optimizations**
+    - Distributed latent panels
+    - Vector quantization (RVQ)
+    - Hierarchical latent structures
+
+# # API Reference
+
+# ## LatentPanelOps gRPC Service
+
+``` protobuf
 service LatentPanelOps {
     rpc BuildPanel(BuildPanelRequest) returns (BuildPanelReply) {}
     rpc Summarize(SummarizeRequest) returns (SummarizeReply) {}
@@ -426,9 +482,9 @@ service LatentPanelOps {
 }
 ```
 
-### Key Data Structures
+# ## Key Data Structures
 
-```go
+``` go
 // Core latent panel
 type LatentPanel struct {
     SessionID string      // Unique session identifier
@@ -456,16 +512,18 @@ type LatentResult struct {
 }
 ```
 
-## Conclusion
+# # Conclusion
 
-This Latent Space Computing implementation provides a **production-ready, research-grounded** approach to efficient AI reasoning. The system achieves significant performance improvements while maintaining compatibility with existing Fluxibri infrastructure.
+This Latent Space Computing implementation provides a
+**production-ready, research-grounded** approach to efficient AI
+reasoning. The system achieves significant performance improvements
+while maintaining compatibility with existing Fluxibri infrastructure.
 
-**Key Benefits**:
-- ✅ **50-80% token reduction** vs. traditional CoT
-- ✅ **Bounded computation** via Perceiver-lite
-- ✅ **Memory efficient** (32KB vs. GB-sized caches)
-- ✅ **Research-backed** algorithms (Coconut, Perceiver IO)
-- ✅ **Production ready** with comprehensive monitoring
-- ✅ **Seamless integration** with existing Fluxibri stack
+**Key Benefits**: - ✅ **50-80% token reduction** vs. traditional CoT -
+✅ **Bounded computation** via Perceiver-lite - ✅ **Memory efficient**
+(32KB vs. GB-sized caches) - ✅ **Research-backed** algorithms (Coconut,
+Perceiver IO) - ✅ **Production ready** with comprehensive monitoring -
+✅ **Seamless integration** with existing Fluxibri stack
 
-The implementation successfully bridges cutting-edge research with practical, deployable systems for high-performance AI reasoning.
+The implementation successfully bridges cutting-edge research with
+practical, deployable systems for high-performance AI reasoning.

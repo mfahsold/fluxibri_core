@@ -1,20 +1,16 @@
----
-title: "Open WebUI Local Setup Guide"
-summary: Complete setup guide for Open WebUI with Fluxibri llm-d gateway (local installation)
-updated: 2025-10-28
----
-
 # Open WebUI Local Setup Guide
 
-**Audience:** Developers and power users running Fluxibri locally (no TLS, no reverse proxy)
+**Audience:** Developers and power users running Fluxibri locally (no
+TLS, no reverse proxy)
 
-**Goal:** Get Open WebUI running with Fluxibri's llm-d gateway in 5 minutes with secure defaults.
+**Goal:** Get Open WebUI running with Fluxibri's llm-d gateway in 5
+minutes with secure defaults.
 
----
+------------------------------------------------------------------------
 
-## Quick Start (TL;DR)
+# # Quick Start (TL;DR)
 
-```bash
+``` bash
 # 1. Generate secure key
 openssl rand -base64 32 > .webui_secret
 
@@ -33,31 +29,29 @@ EOF
 # 6. Configure via admin panel: http://localhost:3000/admin
 ```
 
----
+------------------------------------------------------------------------
 
-## Understanding PersistentConfig (CRITICAL)
+# # Understanding PersistentConfig (CRITICAL)
 
-Open WebUI uses a **PersistentConfig** system where certain environment variables are:
+Open WebUI uses a **PersistentConfig** system where certain environment
+variables are:
 
-- ✅ **Loaded on first launch** from `.env` / `.env.local`
-- ❌ **Ignored on subsequent launches** (values stored in database)
+-   ✅ **Loaded on first launch** from `.env` / `.env.local`
+-   ❌ **Ignored on subsequent launches** (values stored in database)
 
-**PersistentConfig Variables** (incomplete list):
-- `ENABLE_SIGNUP`
-- `DEFAULT_USER_ROLE`
-- `WEBUI_URL`
-- `ENABLE_LOGIN_FORM`
-- Most UI and feature toggles
+**PersistentConfig Variables** (incomplete list): - `ENABLE_SIGNUP` -
+`DEFAULT_USER_ROLE` - `WEBUI_URL` - `ENABLE_LOGIN_FORM` - Most UI and
+feature toggles
 
-### How to Update After First Launch
+# ## How to Update After First Launch
 
-**Option 1: Admin Panel** (Recommended):
-- Navigate to http://localhost:3000/admin
-- Change settings via UI
-- Changes persist immediately (no restart needed)
+**Option 1: Admin Panel** (Recommended): - Navigate to
+http://localhost:3000/admin - Change settings via UI - Changes persist
+immediately (no restart needed)
 
 **Option 2: Force ENV Reload**:
-```bash
+
+``` bash
 # Add to .env.local
 ENABLE_PERSISTENT_CONFIG=false
 
@@ -66,27 +60,28 @@ ENABLE_PERSISTENT_CONFIG=false
 ```
 
 **Option 3: Fresh Install** (Nuclear):
-```bash
+
+``` bash
 # ⚠️ WARNING: Deletes all users, chats, and settings!
 docker volume rm compose_open_webui_data
 ./fluxibri up --quick
 ```
 
-### Best Practice
+# ## Best Practice
 
 **Set all environment variables BEFORE first `docker compose up`**
 
 This ensures your desired configuration is locked in on first launch.
 
----
+------------------------------------------------------------------------
 
-## Initial Setup Workflow
+# # Initial Setup Workflow
 
-### Step 1: Configure Environment
+# ## Step 1: Configure Environment
 
 **Minimum Required (in `.env.local`):**
 
-```bash
+``` bash
 # Security (REQUIRED - generate with: openssl rand -base64 32)
 WEBUI_SECRET_KEY=<your-secure-key-here>
 
@@ -97,7 +92,7 @@ ENABLE_ADMIN_CHAT_ACCESS=false      # Privacy-first (admins don't see other chat
 
 **Optional Security Hardening:**
 
-```bash
+``` bash
 # Disable external sharing
 ENABLE_COMMUNITY_SHARING=false
 
@@ -105,35 +100,35 @@ ENABLE_COMMUNITY_SHARING=false
 BYPASS_MODEL_ACCESS_CONTROL=false
 ```
 
-### Step 2: Start Stack
+# ## Step 2: Start Stack
 
-```bash
+``` bash
 ./fluxibri up --quick
 ```
 
 **Expected output:**
-```
-✓ Redis ready
-✓ Orchestrator ready
-✓ Retriever ready
-✓ Workers registered (3/3)
-✓ Open WebUI ready (http://localhost:3000)
-```
 
-### Step 3: Create First Admin Account
+    ✓ Redis ready
+    ✓ Orchestrator ready
+    ✓ Retriever ready
+    ✓ Workers registered (3/3)
+    ✓ Open WebUI ready (http://localhost:3000)
 
-1. **Open browser:** http://localhost:3000
-2. **You'll see:** Welcome/signup page
-3. **Click:** "Sign up"
-4. **Enter:**
-   - Name: Your name
-   - Email: your@email.com
-   - Password: (strong password)
-5. **Submit:** Account created
+# ## Step 3: Create First Admin Account
 
-**IMPORTANT:** This first account automatically becomes **admin** (regardless of `DEFAULT_USER_ROLE` setting)
+1.  **Open browser:** http://localhost:3000
+2.  **You'll see:** Welcome/signup page
+3.  **Click:** "Sign up"
+4.  **Enter:**
+    - Name: Your name
+    - Email: your@email.com
+    - Password: (strong password)
+5.  **Submit:** Account created
 
-### Step 4: Signup Auto-Disables (Security Feature)
+**IMPORTANT:** This first account automatically becomes **admin**
+(regardless of `DEFAULT_USER_ROLE` setting)
+
+# ## Step 4: Signup Auto-Disables (Security Feature)
 
 After first registration, `ENABLE_SIGNUP` automatically becomes `false`.
 
@@ -142,48 +137,47 @@ After first registration, `ENABLE_SIGNUP` automatically becomes `false`.
 **To add more users:**
 
 **Option 1: Admin Panel** (Recommended):
-```
-http://localhost:3000/admin/users → "Add User"
-```
+
+    http://localhost:3000/admin/users → "Add User"
 
 **Option 2: Re-enable Signup** (Temporary):
-```
-http://localhost:3000/admin → Toggle "Enable New Sign Ups" → ON
-```
+
+    http://localhost:3000/admin → Toggle "Enable New Sign Ups" → ON
+
 (Friends can now self-register, then disable again)
 
-### Step 5: Configure Admin Panel
+# ## Step 5: Configure Admin Panel
 
 Navigate to http://localhost:3000/admin
 
 **Available Settings (No Restart Required):**
 
-- ✅ Enable/disable signup
-- ✅ Change default user role
-- ✅ Configure API keys
-- ✅ Set user permissions
-- ✅ Manage OAuth/LDAP
-- ✅ RAG settings
-- ✅ Model defaults
+-   ✅ Enable/disable signup
+-   ✅ Change default user role
+-   ✅ Configure API keys
+-   ✅ Set user permissions
+-   ✅ Manage OAuth/LDAP
+-   ✅ RAG settings
+-   ✅ Model defaults
 
 **Settings Requiring Restart:**
 
-- ❌ `WEBUI_SECRET_KEY` (not PersistentConfig)
-- ❌ `DATABASE_URL` (structural)
-- ❌ Resource limits
-- ❌ Port mappings
+-   ❌ `WEBUI_SECRET_KEY` (not PersistentConfig)
+-   ❌ `DATABASE_URL` (structural)
+-   ❌ Resource limits
+-   ❌ Port mappings
 
----
+------------------------------------------------------------------------
 
-## User Permissions Configuration (Advanced)
+# # User Permissions Configuration (Advanced)
 
 Open WebUI provides granular control over user capabilities.
 
-### Permission Categories
+# ## Permission Categories
 
 **Workspace Permissions** (shared resources):
 
-```bash
+``` bash
 # In .env.local (BEFORE first launch)
 USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS=false      # Users can't add models
 USER_PERMISSIONS_WORKSPACE_KNOWLEDGE_ACCESS=false   # Users can't add knowledge bases
@@ -193,7 +187,7 @@ USER_PERMISSIONS_WORKSPACE_TOOLS_ACCESS=false       # Users can't add tools
 
 **Chat Permissions** (interface features):
 
-```bash
+``` bash
 USER_PERMISSIONS_CHAT_FILE_UPLOAD=true              # Allow file uploads
 USER_PERMISSIONS_CHAT_DELETE=true                   # Allow chat deletion
 USER_PERMISSIONS_CHAT_EDIT=true                     # Allow message editing
@@ -202,92 +196,93 @@ USER_PERMISSIONS_CHAT_TEMPORARY=true                # Allow temporary chats
 
 **Feature Permissions** (external integrations):
 
-```bash
+``` bash
 USER_PERMISSIONS_FEATURES_WEB_SEARCH=true           # Allow web search
 USER_PERMISSIONS_FEATURES_IMAGE_GENERATION=true     # Allow image generation
 USER_PERMISSIONS_FEATURES_CODE_INTERPRETER=true     # Allow code execution
 ```
 
-### Managing via Admin Panel
+# ## Managing via Admin Panel
 
 **Per-User Permissions:**
-```
-http://localhost:3000/admin/users → Select user → Edit permissions
-```
+
+    http://localhost:3000/admin/users → Select user → Edit permissions
 
 **Group-Based Permissions:**
-```
-http://localhost:3000/admin/groups → Create group → Set permissions
-```
 
-### Example: Restrict File Uploads
+    http://localhost:3000/admin/groups → Create group → Set permissions
+
+# ## Example: Restrict File Uploads
 
 **Before First Launch:**
-```bash
+
+``` bash
 # .env.local
 USER_PERMISSIONS_CHAT_FILE_UPLOAD=false
 ```
 
 **After First Launch:**
-```
-Admin Panel → Settings → User Permissions → Chat → File Upload → OFF
-```
 
----
+    Admin Panel → Settings → User Permissions → Chat → File Upload → OFF
 
-## Security Best Practices
+------------------------------------------------------------------------
 
-### ✅ DO
+# # Security Best Practices
 
-1. **Generate secure `WEBUI_SECRET_KEY`**
-   ```bash
-   openssl rand -base64 32
-   ```
+# ## ✅ DO
 
-2. **Set `DEFAULT_USER_ROLE=user`** (for local convenience)
-   - Auto-activates users without manual approval
-   - Still secure (first user gets admin)
+1.  **Generate secure `WEBUI_SECRET_KEY`**
 
-3. **Disable admin chat access** (`ENABLE_ADMIN_CHAT_ACCESS=false`)
-   - Privacy-first approach
-   - Admins only see their own chats
+    ``` bash
+    openssl rand -base64 32
+    ```
 
-4. **Disable community sharing** (`ENABLE_COMMUNITY_SHARING=false`)
-   - Prevents external data leaks
+2.  **Set `DEFAULT_USER_ROLE=user`** (for local convenience)
 
-5. **Keep signup disabled after first user** (default behavior)
-   - Add users via admin panel
+    - Auto-activates users without manual approval
+    - Still secure (first user gets admin)
 
-### ❌ DON'T
+3.  **Disable admin chat access** (`ENABLE_ADMIN_CHAT_ACCESS=false`)
 
-1. **Don't use default secret key** (`change-this-secret-key-in-production`)
-   - Insecure sessions, predictable tokens
+    - Privacy-first approach
+    - Admins only see their own chats
 
-2. **Don't set `ENABLE_LOGIN_FORM=false` without OAuth**
-   - Results in inability to login!
-   - Only disable if `ENABLE_OAUTH_SIGNUP=true`
+4.  **Disable community sharing** (`ENABLE_COMMUNITY_SHARING=false`)
 
-3. **Don't change PersistentConfig ENV after first launch**
-   - Values ignored (use admin panel instead)
+    - Prevents external data leaks
 
-4. **Don't bypass model access control** (unless intentional)
-   - `BYPASS_MODEL_ACCESS_CONTROL=false` maintains security
+5.  **Keep signup disabled after first user** (default behavior)
 
----
+    - Add users via admin panel
 
-## Troubleshooting
+# ## ❌ DON'T
 
-### Issue: "Cannot log in after first setup"
+1.  **Don't use default secret key**
+    (`change-this-secret-key-in-production`)
+    - Insecure sessions, predictable tokens
+2.  **Don't set `ENABLE_LOGIN_FORM=false` without OAuth**
+    - Results in inability to login!
+    - Only disable if `ENABLE_OAUTH_SIGNUP=true`
+3.  **Don't change PersistentConfig ENV after first launch**
+    - Values ignored (use admin panel instead)
+4.  **Don't bypass model access control** (unless intentional)
+    - `BYPASS_MODEL_ACCESS_CONTROL=false` maintains security
+
+------------------------------------------------------------------------
+
+# # Troubleshooting
+
+# ## Issue: "Cannot log in after first setup"
 
 **Symptom:** Login form missing or credentials rejected
 
-**Causes:**
-1. `ENABLE_LOGIN_FORM=false` without OAuth
-2. Wrong `WEBUI_SECRET_KEY` (changed after sessions created)
-3. Database corruption
+**Causes:** 1. `ENABLE_LOGIN_FORM=false` without OAuth 2. Wrong
+`WEBUI_SECRET_KEY` (changed after sessions created) 3. Database
+corruption
 
 **Fix:**
-```bash
+
+``` bash
 # Check login form enabled
 docker exec compose-open-webui-1 env | grep ENABLE_LOGIN_FORM
 # Should output: ENABLE_LOGIN_FORM=true
@@ -297,20 +292,20 @@ docker volume rm compose_open_webui_data  # ⚠️ Loses all data!
 ./fluxibri up --quick
 ```
 
-### Issue: "Signup disabled, can't create second account"
+# ## Issue: "Signup disabled, can't create second account"
 
 **Symptom:** Signup button grayed out or missing
 
 **Cause:** Auto-disable after first user (security feature)
 
 **Fix (Temporary):**
-```
-Admin Panel → Settings → Enable New Sign Ups → ON
-(Register users, then disable again)
-```
+
+    Admin Panel → Settings → Enable New Sign Ups → ON
+    (Register users, then disable again)
 
 **Fix (Permanent):**
-```bash
+
+``` bash
 # .env.local
 ENABLE_PERSISTENT_CONFIG=false
 ENABLE_SIGNUP=true
@@ -319,44 +314,44 @@ ENABLE_SIGNUP=true
 ./fluxibri down && ./fluxibri up --quick
 ```
 
-### Issue: "New users stuck in 'pending' status"
+# ## Issue: "New users stuck in 'pending' status"
 
 **Symptom:** Users register but can't access UI
 
 **Cause:** `DEFAULT_USER_ROLE=pending` (requires manual admin approval)
 
 **Fix (Before First Launch):**
-```bash
+
+``` bash
 # .env.local
 DEFAULT_USER_ROLE=user  # Auto-activate
 ```
 
 **Fix (After First Launch):**
-```
-Admin Panel → Users → Select user → Change role to "user" → Save
-```
 
-### Issue: "Environment variable changes not applied"
+    Admin Panel → Users → Select user → Change role to "user" → Save
+
+# ## Issue: "Environment variable changes not applied"
 
 **Symptom:** Changed ENV but UI still shows old values
 
 **Cause:** PersistentConfig system (ENV only loads on first launch)
 
 **Fix:**
-```
-Admin Panel → Change settings via UI (recommended)
-OR
-.env.local → ENABLE_PERSISTENT_CONFIG=false → Restart
-```
 
-### Issue: "Admin can't see user chats (Privacy concern)"
+    Admin Panel → Change settings via UI (recommended)
+    OR
+    .env.local → ENABLE_PERSISTENT_CONFIG=false → Restart
+
+# ## Issue: "Admin can't see user chats (Privacy concern)"
 
 **Symptom:** Want to disable admin chat access
 
 **Cause:** Default `ENABLE_ADMIN_CHAT_ACCESS=true`
 
 **Fix:**
-```bash
+
+``` bash
 # .env.local (BEFORE first launch)
 ENABLE_ADMIN_CHAT_ACCESS=false
 
@@ -364,14 +359,15 @@ ENABLE_ADMIN_CHAT_ACCESS=false
 Admin Panel → Settings → Privacy → Admin Chat Access → OFF
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 2/3 Preview: OAuth/SSO
+# # Phase 2/3 Preview: OAuth/SSO
 
 **Not included in Phase 1** (local setup without TLS).
 
 **Required for OAuth:**
-```bash
+
+``` bash
 # Phase 2+ configuration
 WEBUI_URL=https://your-domain.com  # Public URL
 ENABLE_OAUTH_SIGNUP=true
@@ -380,59 +376,61 @@ OAUTH_CLIENT_SECRET=<your-secret>
 OAUTH_PROVIDER_NAME=google  # google|github|oidc|etc.
 ```
 
-**Reference:** Open WebUI OAuth documentation (https://docs.openwebui.com/tutorials/integrations/oauth)
+**Reference:** Open WebUI OAuth documentation
+(https://docs.openwebui.com/tutorials/integrations/oauth)
 
----
+------------------------------------------------------------------------
 
-## Summary: Phase 1 Configuration Checklist
+# # Summary: Phase 1 Configuration Checklist
 
-### Before First Launch
+# ## Before First Launch
 
-- [ ] Generate secure `WEBUI_SECRET_KEY` (`openssl rand -base64 32`)
-- [ ] Set `DEFAULT_USER_ROLE=user` (auto-activate users)
-- [ ] Set `ENABLE_ADMIN_CHAT_ACCESS=false` (privacy-first)
-- [ ] Optional: `ENABLE_COMMUNITY_SHARING=false` (no external sharing)
-- [ ] Start stack: `./fluxibri up --quick`
+-   [ ] Generate secure `WEBUI_SECRET_KEY` (`openssl rand -base64 32`)
+-   [ ] Set `DEFAULT_USER_ROLE=user` (auto-activate users)
+-   [ ] Set `ENABLE_ADMIN_CHAT_ACCESS=false` (privacy-first)
+-   [ ] Optional: `ENABLE_COMMUNITY_SHARING=false` (no external sharing)
+-   [ ] Start stack: `./fluxibri up --quick`
 
-### During First Launch
+# ## During First Launch
 
-- [ ] Access http://localhost:3000
-- [ ] Create first admin account (auto-admin)
-- [ ] Verify signup auto-disabled
+-   [ ] Access http://localhost:3000
+-   [ ] Create first admin account (auto-admin)
+-   [ ] Verify signup auto-disabled
 
-### After First Launch
+# ## After First Launch
 
-- [ ] Configure admin panel (http://localhost:3000/admin)
-- [ ] Add additional users (if needed)
-- [ ] Set user permissions
-- [ ] Test llm-d integration (`llmd-micro`, `llmd-small`, `llmd-big` models)
+-   [ ] Configure admin panel (http://localhost:3000/admin)
+-   [ ] Add additional users (if needed)
+-   [ ] Set user permissions
+-   [ ] Test llm-d integration (`llmd-micro`, `llmd-small`, `llmd-big`
+    models)
 
-### Validation
+# ## Validation
 
-- [ ] All users can log in
-- [ ] Chat interface works
-- [ ] Models respond (llm-d tiers)
-- [ ] Admin panel accessible
-- [ ] No security warnings
+-   [ ] All users can log in
+-   [ ] Chat interface works
+-   [ ] Models respond (llm-d tiers)
+-   [ ] Admin panel accessible
+-   [ ] No security warnings
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-- **Open WebUI Documentation:** https://docs.openwebui.com
-- **Environment Variables:** https://docs.openwebui.com/getting-started/env-configuration/
-- **Fluxibri Configuration:** `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md`
-- **Docker Compose:** `deploy/compose/docker-compose.yml`
-- **Phase 1 Implementation:** `PHASE1_IMPLEMENTATION_ROADMAP.md`
+-   **Open WebUI Documentation:** https://docs.openwebui.com
+-   **Environment Variables:**
+    https://docs.openwebui.com/getting-started/env-configuration/
+-   **Fluxibri Configuration:**
+    `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md`
+-   **Docker Compose:** `deploy/compose/docker-compose.yml`
+-   **Phase 1 Implementation:** `PHASE1_IMPLEMENTATION_ROADMAP.md`
 
----
+------------------------------------------------------------------------
 
-## Support
+# # Support
 
 **Issues?** Check troubleshooting section first.
 
-**Still stuck?** File an issue with:
-- Environment: `.env.local` (redact secrets)
-- Logs: `docker logs compose-open-webui-1 --tail=50`
-- Browser console errors (F12 → Console)
-- Expected vs actual behavior
+**Still stuck?** File an issue with: - Environment: `.env.local` (redact
+secrets) - Logs: `docker logs compose-open-webui-1 --tail=50` - Browser
+console errors (F12 → Console) - Expected vs actual behavior

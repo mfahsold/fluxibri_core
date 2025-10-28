@@ -1,23 +1,25 @@
----
-title: Redis Streams with go-redis
-summary: This guide has been consolidated into the Redis Configuration Guide.
-updated: 2025-10-01
----
-
 # Redis Streams → Redis Configuration Guide
 
-**This document has been merged into the comprehensive [Redis Configuration Guide](../guides/Redis_Configuration.md).**
+**This document has been merged into the comprehensive [Redis
+Configuration Guide](../guides/Redis_Configuration.md).**
 
-## Quick Links
+# # Quick Links
 
-- **Full Redis Guide**: [Redis_Configuration.md](../guides/Redis_Configuration.md)
-- **Redis Streams Section**: [Redis_Configuration.md#redis-streams](../guides/Redis_Configuration.md#redis-streams)
-- **Auto-Reclaim Pattern**: [Redis_Configuration.md#auto-reclaim-pattern](../guides/Redis_Configuration.md#auto-reclaim-pattern)
-- **Stream Configuration**: [Redis_Configuration.md#stream-configuration](../guides/Redis_Configuration.md#stream-configuration)
+-   **Full Redis Guide**:
+    [Redis_Configuration.md](../guides/Redis_Configuration.md)
+-   **Redis Streams Section**:
+    [Redis_Configuration.md#redis-streams](../guides/Redis_Configuration.md#redis-streams)
+-   **Auto-Reclaim Pattern**:
+    [Redis_Configuration.md#auto-reclaim-pattern](../guides/Redis_Configuration.md#auto-reclaim-pattern)
+-   **Stream Configuration**:
+    [Redis_Configuration.md#stream-configuration](../guides/Redis_Configuration.md#stream-configuration)
 
-Redis Streams let workers claim tasks with consumer groups. When a worker crashes before acknowledging an entry, the message remains pending. We use `XAutoClaim` to automatically fetch entries idle longer than a threshold so another consumer can retry them.
+Redis Streams let workers claim tasks with consumer groups. When a
+worker crashes before acknowledging an entry, the message remains
+pending. We use `XAutoClaim` to automatically fetch entries idle longer
+than a threshold so another consumer can retry them.
 
-```go
+``` go
 res, next, err := rdb.XAutoClaim(ctx, &redis.XAutoClaimArgs{
     Stream:   "jobs",
     Group:    "workers",
@@ -36,6 +38,9 @@ for _, msg := range res {
 _ = next
 ```
 
-`MinIdle` defines how long a message must sit unacknowledged before it can be claimed. This retry logic keeps the stream moving even when consumers drop offline.
+`MinIdle` defines how long a message must sit unacknowledged before it
+can be claimed. This retry logic keeps the stream moving even when
+consumers drop offline.
 
-Takeaway: XAutoClaim simplifies reprocessing by grabbing idle entries without listing all pendings manually.
+Takeaway: XAutoClaim simplifies reprocessing by grabbing idle entries
+without listing all pendings manually.

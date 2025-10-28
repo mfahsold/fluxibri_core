@@ -1,21 +1,13 @@
----
-title: "Phase 1: Hardware Monitor Implementation"
-summary: "First steps to implement multi-node hardware status collection"
-updated: 2025-10-22
----
-
 # Phase 1: Hardware Monitor - Implementation Guide
 
-**Duration**: 1-2 days
-**Complexity**: Medium
-**Dependencies**: None (uses only stdlib + sirupsen/logrus)
-**Status**: Ready to implement NOW
+**Duration**: 1-2 days **Complexity**: Medium **Dependencies**: None
+(uses only stdlib + sirupsen/logrus) **Status**: Ready to implement NOW
 
----
+------------------------------------------------------------------------
 
-## Step 1: Create Package Structure
+# # Step 1: Create Package Structure
 
-```bash
+``` bash
 # Create directories
 mkdir -p pkg/multinode/monitor
 mkdir -p pkg/multinode/types
@@ -30,13 +22,13 @@ touch pkg/multinode/monitor/hardware_windows.go
 touch pkg/multinode/monitor/gpu.go
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 2: Define Core Types
+# # Step 2: Define Core Types
 
 **File**: `pkg/multinode/types.go`
 
-```go
+``` go
 package multinode
 
 import "time"
@@ -108,13 +100,13 @@ type HealthStatus struct {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 3: Monitor Interface (Cross-Platform)
+# # Step 3: Monitor Interface (Cross-Platform)
 
 **File**: `pkg/multinode/monitor/monitor.go`
 
-```go
+``` go
 package monitor
 
 import (
@@ -260,13 +252,13 @@ func getRuntimeMemory() uint64 {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 4: Unix/Linux Implementation
+# # Step 4: Unix/Linux Implementation
 
 **File**: `pkg/multinode/monitor/hardware_unix.go`
 
-```go
+``` go
 //go:build linux || darwin
 
 package monitor
@@ -409,13 +401,13 @@ func getCPUUsage() (float64, error) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 5: GPU Detection
+# # Step 5: GPU Detection
 
 **File**: `pkg/multinode/monitor/gpu.go`
 
-```go
+``` go
 package monitor
 
 import (
@@ -521,13 +513,13 @@ func tryMetalGPU() (gpuType string, ok bool) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 6: Unit Tests
+# # Step 6: Unit Tests
 
 **File**: `pkg/multinode/monitor/monitor_test.go`
 
-```go
+``` go
 package monitor
 
 import (
@@ -622,13 +614,13 @@ func TestGPUDetection(t *testing.T) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 7: Integration with Orchestrator
+# # Step 7: Integration with Orchestrator
 
 **File**: `cmd/orchestrator/main.go` (add to init):
 
-```go
+``` go
 import (
     "github.com/mfahsold/fluxibri_core/pkg/multinode/monitor"
 )
@@ -657,13 +649,13 @@ func init() {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 8: REST Endpoint
+# # Step 8: REST Endpoint
 
 **File**: `cmd/orchestrator-status-api/main.go` (add endpoint):
 
-```go
+``` go
 // GET /api/multinode/hardware
 func getHardwareStatus(c *gin.Context) {
     if globalHardwareMonitor == nil {
@@ -679,13 +671,13 @@ func getHardwareStatus(c *gin.Context) {
 router.GET("/api/multinode/hardware", getHardwareStatus)
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 9: Configuration
+# # Step 9: Configuration
 
 **Add to .env**:
 
-```bash
+``` bash
 # Multi-node hardware monitoring
 FLUXIBRI_MULTINODE_ENABLED=1
 FLUXIBRI_NODE_ID=my-laptop-1
@@ -694,32 +686,31 @@ FLUXIBRI_HW_MONITOR_GPU=1
 FLUXIBRI_HW_MONITOR_THERMAL=1
 ```
 
----
+------------------------------------------------------------------------
 
-## Testing Checklist
+# # Testing Checklist
 
-- [ ] Monitor starts without errors
-- [ ] CPU metrics collected (CPU count > 0)
-- [ ] Memory metrics collected (total > 0)
-- [ ] Temperature detected (if available)
-- [ ] GPU detected (if available, NVIDIA/AMD)
-- [ ] REST endpoint returns data
-- [ ] All unit tests pass
-- [ ] No memory leaks (run for 10 minutes)
+-   [ ] Monitor starts without errors
+-   [ ] CPU metrics collected (CPU count \> 0)
+-   [ ] Memory metrics collected (total \> 0)
+-   [ ] Temperature detected (if available)
+-   [ ] GPU detected (if available, NVIDIA/AMD)
+-   [ ] REST endpoint returns data
+-   [ ] All unit tests pass
+-   [ ] No memory leaks (run for 10 minutes)
 
----
+------------------------------------------------------------------------
 
-## Next Phase
+# # Next Phase
 
-Once Phase 1 is complete:
-1. Move to Phase 2 (Energy Signal Detection)
-2. Use HardwareStatus to detect energy modes
-3. Add thermal throttling detection
-4. Recommend tiers based on power state
+Once Phase 1 is complete: 1. Move to Phase 2 (Energy Signal Detection)
+2. Use HardwareStatus to detect energy modes 3. Add thermal throttling
+detection 4. Recommend tiers based on power state
 
----
+------------------------------------------------------------------------
 
 **Ready to code?** 🚀
 
-Start with Step 1-3 (types and structure), then implement the platform-specific code (Step 4-5). Test with Step 6-8, then integrate with Step 9.
-
+Start with Step 1-3 (types and structure), then implement the
+platform-specific code (Step 4-5). Test with Step 6-8, then integrate
+with Step 9.

@@ -1,18 +1,12 @@
----
-title: "Wiring Real Models to Fluxibri NPU"
-summary: "Guide to replace mock inference with actual LLM models on Raspberry Pi 5"
-updated: 2025-10-27
----
-
-## From Mock to Real: Three Paths
+# # From Mock to Real: Three Paths
 
 Your current setup uses a mock server. Here's how to wire real models:
 
-### Path 1: Download a GGUF Model (5 minutes) ⚡ FASTEST
+# ## Path 1: Download a GGUF Model (5 minutes) ⚡ FASTEST
 
 GGUF files are pre-quantized models optimized for local inference.
 
-```bash
+``` bash
 # 1. Create models directory
 mkdir -p ~/fluxibri_models
 
@@ -31,9 +25,9 @@ wget https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5
 ls -lh ~/fluxibri_models/*.gguf
 ```
 
-### Path 2: Install llama-cpp-python (Load GGUF in Python)
+# ## Path 2: Install llama-cpp-python (Load GGUF in Python)
 
-```bash
+``` bash
 # Install llama-cpp-python (compiles with CMake, takes ~10 minutes on ARM64)
 pip3 install llama-cpp-python
 
@@ -41,11 +35,11 @@ pip3 install llama-cpp-python
 python3 -c "from llama_cpp import Llama; print('✓ Ready!')"
 ```
 
-### Path 3: Start Real Inference Server
+# ## Path 3: Start Real Inference Server
 
 Replace the mock server with a real one:
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 
 # Option A: Run with GGUF model
@@ -65,9 +59,9 @@ python3 cmd/real_inference_server/server.py \
 python3 cmd/real_inference_server/server.py --port 8888 --type mock
 ```
 
-### Step 4: Test with ./ask.sh
+# ## Step 4: Test with ./ask.sh
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 
 # Make sure the server is running in another terminal
@@ -77,11 +71,11 @@ cd /home/codeai/fluxibri_core
 ./ask.sh --health
 ```
 
----
+------------------------------------------------------------------------
 
-## Quick Setup (Copy-Paste)
+# # Quick Setup (Copy-Paste)
 
-```bash
+``` bash
 # Terminal 1: Start real inference server
 cd /home/codeai/fluxibri_core
 mkdir -p ~/fluxibri_models
@@ -104,56 +98,61 @@ cd /home/codeai/fluxibri_core
 ./ask.sh --health
 ```
 
----
+------------------------------------------------------------------------
 
-## Recommended Models (by size)
+# # Recommended Models (by size)
 
-| Model | Size | Speed | Tokens | Link |
-|-------|------|-------|--------|------|
-| SmolLM2-360M-Instruct | 150MB | 8-12 tok/s | Fast | [HF Hub](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF) |
-| MiniCPM-1.2B | 400MB | 5-8 tok/s | Good | [HF Hub](https://huggingface.co/openbmb/MiniCPM-1.2B-GGUF) |
-| Qwen2.5-1.5B-GGUF ⭐ | 600MB | 3-6 tok/s | Best | [HF Hub](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) |
-| Mistral-7B-Q4 | 4GB | 1-3 tok/s | Most capable | [HF Hub](https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.1-GGUF) |
+  --------------------------------------------------------------------------------------------------------------------------------------------
+  Model                   Size         Speed          Tokens           Link
+  ----------------------- ------------ -------------- ---------------- -----------------------------------------------------------------------
+  SmolLM2-360M-Instruct   150MB        8-12 tok/s     Fast             [HF
+                                                                       Hub](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF)
+
+  MiniCPM-1.2B            400MB        5-8 tok/s      Good             [HF Hub](https://huggingface.co/openbmb/MiniCPM-1.2B-GGUF)
+
+  Qwen2.5-1.5B-GGUF ⭐    600MB        3-6 tok/s      Best             [HF Hub](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF)
+
+  Mistral-7B-Q4           4GB          1-3 tok/s      Most capable     [HF Hub](https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.1-GGUF)
+  --------------------------------------------------------------------------------------------------------------------------------------------
 
 Speed estimates on ARM64 (Raspberry Pi 5, 4 threads)
 
----
+------------------------------------------------------------------------
 
-## Why These Models?
+# # Why These Models?
 
-- **Quantized (Q4)**: 75% smaller, fast enough for Raspberry Pi
-- **Small (1.5B)**: Fit in RAM without swapping
-- **Instruction-tuned**: Can follow commands naturally
-- **GGUF Format**: Optimized for local CPU/GPU inference
+-   **Quantized (Q4)**: 75% smaller, fast enough for Raspberry Pi
+-   **Small (1.5B)**: Fit in RAM without swapping
+-   **Instruction-tuned**: Can follow commands naturally
+-   **GGUF Format**: Optimized for local CPU/GPU inference
 
----
+------------------------------------------------------------------------
 
-## Architecture After Wiring
+# # Architecture After Wiring
 
-```
-User Query via ./ask.sh
-    ↓
-cmd/npu_prompt/main.py (sends HTTP request)
-    ↓
-cmd/real_inference_server/server.py (listening on 8888)
-    ├─ Scenario A: With GGUF model
-    │  └─ llama-cpp-python (actual inference!)
-    │     └─ Real response from Qwen2.5-1.5B
-    │
-    ├─ Scenario B: With HF Transformers  
-    │  └─ torch + transformers (slow but works)
-    │     └─ Real response from MiniCPM
-    │
-    └─ Scenario C: Mock mode
-       └─ Simulated response (no dependencies)
-```
+    User Query via ./ask.sh
+        ↓
+    cmd/npu_prompt/main.py (sends HTTP request)
+        ↓
+    cmd/real_inference_server/server.py (listening on 8888)
+        ├─ Scenario A: With GGUF model
+        │  └─ llama-cpp-python (actual inference!)
+        │     └─ Real response from Qwen2.5-1.5B
+        │
+        ├─ Scenario B: With HF Transformers
+        │  └─ torch + transformers (slow but works)
+        │     └─ Real response from MiniCPM
+        │
+        └─ Scenario C: Mock mode
+           └─ Simulated response (no dependencies)
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Model download stalled
-```bash
+# ## Model download stalled
+
+``` bash
 # Use huggingface-cli for better control
 pip3 install huggingface-hub
 huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct-GGUF \
@@ -161,8 +160,9 @@ huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct-GGUF \
   --local-dir ~/fluxibri_models
 ```
 
-### llama-cpp-python compilation failed
-```bash
+# ## llama-cpp-python compilation failed
+
+``` bash
 # Install build dependencies
 sudo apt-get install -y cmake build-essential
 
@@ -170,8 +170,9 @@ sudo apt-get install -y cmake build-essential
 pip3 install llama-cpp-python --no-cache-dir
 ```
 
-### Server won't start
-```bash
+# ## Server won't start
+
+``` bash
 # Check port 8888 is free
 netstat -tln | grep 8888
 
@@ -179,29 +180,31 @@ netstat -tln | grep 8888
 python3 cmd/real_inference_server/server.py --port 9000
 ```
 
-### Slow inference (1-2 tok/s)
-- Normal on ARM64 without GPU
-- Quicker models available (SmolLM2-360M)
-- Next: Enable AX8850 NPU acceleration (2-5x speedup)
+# ## Slow inference (1-2 tok/s)
 
----
+-   Normal on ARM64 without GPU
+-   Quicker models available (SmolLM2-360M)
+-   Next: Enable AX8850 NPU acceleration (2-5x speedup)
 
-## Next: NPU Acceleration
+------------------------------------------------------------------------
 
-Once you have a real model working, the next step is to offload to the AX8850 NPU:
+# # Next: NPU Acceleration
 
-1. Convert model to ONNX format
-2. Install ONNX Runtime with AXera backend
-3. Load ONNX model instead of GGUF
-4. Get 2-5x speedup on NPU
+Once you have a real model working, the next step is to offload to the
+AX8850 NPU:
+
+1.  Convert model to ONNX format
+2.  Install ONNX Runtime with AXera backend
+3.  Load ONNX model instead of GGUF
+4.  Get 2-5x speedup on NPU
 
 See: `/docs/technical/NPU_Acceleration_Setup.md` (coming soon)
 
----
+------------------------------------------------------------------------
 
-## Files Reference
+# # Files Reference
 
-- `cmd/real_inference_server/server.py` - HTTP inference server
-- `cmd/npu_prompt/main.py` - Client that sends requests
-- `ask.sh` - User-friendly wrapper
-- `.env.local` - Configuration (AXERA_API_ADDR points to server)
+-   `cmd/real_inference_server/server.py` - HTTP inference server
+-   `cmd/npu_prompt/main.py` - Client that sends requests
+-   `ask.sh` - User-friendly wrapper
+-   `.env.local` - Configuration (AXERA_API_ADDR points to server)

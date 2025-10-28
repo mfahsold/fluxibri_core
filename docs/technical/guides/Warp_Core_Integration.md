@@ -1,71 +1,84 @@
----
-title: "Warp-Core Integration Guide"
-summary: "Complete guide for integrating and using Fluxibri's Warp-Core retrieval engine"
-updated: 2025-10-01
----
-
 # Warp-Core Integration Guide
 
-This guide provides comprehensive instructions for integrating and using Fluxibri's Warp-Core retrieval engine, which combines MemVid video compression with advanced embedding techniques for highly efficient semantic search.
+This guide provides comprehensive instructions for integrating and using
+Fluxibri's Warp-Core retrieval engine, which combines MemVid video
+compression with advanced embedding techniques for highly efficient
+semantic search.
 
-## Overview
+# # Overview
 
-Warp-Core is Fluxibri's next-generation retrieval engine that achieves breakthrough efficiency through:
+Warp-Core is Fluxibri's next-generation retrieval engine that achieves
+breakthrough efficiency through:
 
-- **60× storage compression** using YCbCr color space encoding
-- **Sub-linear O(√N) retrieval complexity** via hierarchical context trees
-- **GPU-accelerated refinement** for hardware decode when needed
-- **Energy-aware operation** with intelligent power management
+-   **60× storage compression** using YCbCr color space encoding
+-   **Sub-linear O(√N) retrieval complexity** via hierarchical context
+    trees
+-   **GPU-accelerated refinement** for hardware decode when needed
+-   **Energy-aware operation** with intelligent power management
 
-## Architecture
+# # Architecture
 
-### Core Components
+# ## Core Components
 
-1. **YCbCr Compression**: Embeds high-dimensional vectors into Y (luminance) + Cb/Cr (chrominance) components
-2. **√N Context Tree**: Hierarchical structure reducing search space from O(N) to O(√N)
-3. **MemVid Storage**: GPU-decodable MP4 format for compressed residuals
-4. **Adaptive Thresholding**: Dynamic tau adjustment based on query characteristics
+1.  **YCbCr Compression**: Embeds high-dimensional vectors into Y
+    (luminance) + Cb/Cr (chrominance) components
+2.  **√N Context Tree**: Hierarchical structure reducing search space
+    from O(N) to O(√N)
+3.  **MemVid Storage**: GPU-decodable MP4 format for compressed
+    residuals
+4.  **Adaptive Thresholding**: Dynamic tau adjustment based on query
+    characteristics
 
-### Data Flow
+# ## Data Flow
 
-```
-Text Documents → Embeddings → PCA Split → Y Index + Cb/Cr MP4 → Query → Y Search → Optional GPU Refine → Results
-```
+    Text Documents → Embeddings → PCA Split → Y Index + Cb/Cr MP4 → Query → Y Search → Optional GPU Refine → Results
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `CTX_STORE` | `warp` | Backend selection (`warp`, `memvid`, `redis`) |
-| `WARP_STORE_PATH` | `context_builder/warp.gob` | Path to Warp-Core store |
-| `WARP_MP4_ENABLED` | `true` | Enable MemVid MP4 storage for residuals |
-| `WARP_TAU_ADAPTIVE` | `true` | Enable dynamic threshold adjustment |
-| `WARP_TAU_ALPHA` | `0.3` | Smoothing factor for tau updates |
-| `CUDA_ENABLED` | `false` | Enable GPU acceleration |
-| `ENERGY_MODE` | `balanced` | Power management mode |
+  --------------------------------------------------------------------------------
+  Variable               Default                      Description
+  ---------------------- ---------------------------- ----------------------------
+  `CTX_STORE`            `warp`                       Backend selection (`warp`,
+                                                      `memvid`, `redis`)
 
-### Build Tags
+  `WARP_STORE_PATH`      `context_builder/warp.gob`   Path to Warp-Core store
 
-- `warp_core`: Enable Warp-Core backend in retriever service
-- `memvid_cuda`: Enable CUDA-accelerated video decode
-- `memvid_bindings`: Use Rust MemVid binary instead of FFmpeg
+  `WARP_MP4_ENABLED`     `true`                       Enable MemVid MP4 storage
+                                                      for residuals
 
-## Integration Steps
+  `WARP_TAU_ADAPTIVE`    `true`                       Enable dynamic threshold
+                                                      adjustment
 
-### 1. Enable Warp-Core Backend
+  `WARP_TAU_ALPHA`       `0.3`                        Smoothing factor for tau
+                                                      updates
+
+  `CUDA_ENABLED`         `false`                      Enable GPU acceleration
+
+  `ENERGY_MODE`          `balanced`                   Power management mode
+  --------------------------------------------------------------------------------
+
+# ## Build Tags
+
+-   `warp_core`: Enable Warp-Core backend in retriever service
+-   `memvid_cuda`: Enable CUDA-accelerated video decode
+-   `memvid_bindings`: Use Rust MemVid binary instead of FFmpeg
+
+# # Integration Steps
+
+# ## 1. Enable Warp-Core Backend
 
 Set the context store preference:
 
-```bash
+``` bash
 export CTX_STORE=warp
 export WARP_STORE_PATH="context_builder/warp.gob"
 ```
 
-### 2. Build with Warp-Core Support
+# ## 2. Build with Warp-Core Support
 
-```bash
+``` bash
 # Enable Warp-Core backend
 go build -tags warp_core ./cmd/fluxibri
 
@@ -73,19 +86,20 @@ go build -tags warp_core ./cmd/fluxibri
 go build -tags "warp_core,memvid_cuda" ./cmd/fluxibri
 ```
 
-### 3. Initialize the Store
+# ## 3. Initialize the Store
 
-The Warp-Core store is automatically initialized when the retriever service starts. It will:
+The Warp-Core store is automatically initialized when the retriever
+service starts. It will:
 
-- Load existing store from `WARP_STORE_PATH` if available
-- Fall back gracefully to MemVid or Redis if Warp-Core unavailable
-- Build new store from context documents if none exists
+-   Load existing store from `WARP_STORE_PATH` if available
+-   Fall back gracefully to MemVid or Redis if Warp-Core unavailable
+-   Build new store from context documents if none exists
 
-## Usage Examples
+# # Usage Examples
 
-### Basic Retrieval
+# ## Basic Retrieval
 
-```go
+``` go
 // Using the retriever service
 service := retriever.NewService()
 results, err := service.Retrieve(ctx, &pb.RetrievalRequest{
@@ -94,9 +108,9 @@ results, err := service.Retrieve(ctx, &pb.RetrievalRequest{
 })
 ```
 
-### Direct Store Access
+# ## Direct Store Access
 
-```go
+``` go
 // Load Warp-Core store directly
 store, err := warpstore.Load("path/to/warp.gob")
 if err != nil {
@@ -111,9 +125,9 @@ tokenIDs, err := store.RetrieveTokens(embVec, 10)
 documents := store.Segments(tokenIDs)
 ```
 
-### GPU-Accelerated Search
+# ## GPU-Accelerated Search
 
-```go
+``` go
 // Enable GPU mode
 store.SetEnergyMode("performance")
 
@@ -121,11 +135,11 @@ store.SetEnergyMode("performance")
 results, err := store.RetrieveTokens(queryEmbedding, k)
 ```
 
-## Performance Tuning
+# # Performance Tuning
 
-### Memory Optimization
+# ## Memory Optimization
 
-```bash
+``` bash
 # Reduce cache size for memory-constrained environments
 export WARP_CACHE_TTL=5m
 
@@ -133,9 +147,9 @@ export WARP_CACHE_TTL=5m
 export WARP_MP4_ENABLED=false
 ```
 
-### Energy Efficiency
+# ## Energy Efficiency
 
-```bash
+``` bash
 # Eco mode - disable GPU, use CPU-only refinement
 export ENERGY_MODE=eco
 
@@ -144,9 +158,9 @@ export ENERGY_MODE=performance
 export CUDA_ENABLED=true
 ```
 
-### Threshold Tuning
+# ## Threshold Tuning
 
-```bash
+``` bash
 # More aggressive refinement (higher precision, slower)
 export WARP_TAU_FLOOR=0.2
 
@@ -157,53 +171,50 @@ export WARP_TAU_FLOOR=0.1
 export WARP_TAU_ALPHA=0.5
 ```
 
-## Monitoring
+# # Monitoring
 
-### Metrics
+# ## Metrics
 
 Warp-Core exposes Prometheus metrics:
 
-- `warp_tau_adjust_total`: Threshold adaptation events
-- `warp_gpu_refine_seconds`: GPU refinement latency
-- `warp_gpu_refine_fallback_total`: Fallback to CPU count
-- `warp_context_tree_depth`: Tree traversal depth
+-   `warp_tau_adjust_total`: Threshold adaptation events
+-   `warp_gpu_refine_seconds`: GPU refinement latency
+-   `warp_gpu_refine_fallback_total`: Fallback to CPU count
+-   `warp_context_tree_depth`: Tree traversal depth
 
-### Logging
+# ## Logging
 
 Enable debug logging for troubleshooting:
 
-```bash
+``` bash
 export LOG_LEVEL=debug
 # Watch for "warpstore" log entries
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Common Issues
+# ## Common Issues
 
-1. **"Warp-Core store not loaded"**
-   - Check file permissions on `WARP_STORE_PATH`
-   - Ensure context documents exist in `CTX_DOC_DIR`
-   - Verify embedding service is available
+1.  **"Warp-Core store not loaded"**
+    - Check file permissions on `WARP_STORE_PATH`
+    - Ensure context documents exist in `CTX_DOC_DIR`
+    - Verify embedding service is available
+2.  **GPU acceleration not working**
+    - Confirm CUDA installation and drivers
+    - Check `nvidia-smi` shows available GPUs
+    - Verify build includes `memvid_cuda` tag
+3.  **High memory usage**
+    - Enable `WARP_MP4_ENABLED=true` for disk-based residuals
+    - Reduce `WARP_CACHE_TTL` or disable caching
+    - Use energy mode `eco` to limit GPU memory
+4.  **Slow queries**
+    - Increase `WARP_TAU_FLOOR` for less refinement
+    - Enable GPU acceleration with `CUDA_ENABLED=true`
+    - Check if context tree cache is populated
 
-2. **GPU acceleration not working**
-   - Confirm CUDA installation and drivers
-   - Check `nvidia-smi` shows available GPUs
-   - Verify build includes `memvid_cuda` tag
+# ## Health Checks
 
-3. **High memory usage**
-   - Enable `WARP_MP4_ENABLED=true` for disk-based residuals
-   - Reduce `WARP_CACHE_TTL` or disable caching
-   - Use energy mode `eco` to limit GPU memory
-
-4. **Slow queries**
-   - Increase `WARP_TAU_FLOOR` for less refinement
-   - Enable GPU acceleration with `CUDA_ENABLED=true`
-   - Check if context tree cache is populated
-
-### Health Checks
-
-```bash
+``` bash
 # Verify Warp-Core is active
 curl http://localhost:8080/health
 
@@ -211,68 +222,72 @@ curl http://localhost:8080/health
 curl http://localhost:9090/metrics | grep warp
 ```
 
-## Migration from MemVid
+# # Migration from MemVid
 
 Warp-Core is designed as a drop-in replacement for MemVid:
 
-1. **Automatic Fallback**: System gracefully falls back to MemVid if Warp-Core unavailable
-2. **Same API**: Retriever service interface unchanged
-3. **Configuration Compatibility**: Existing `CTX_STORE=memvid` continues working
+1.  **Automatic Fallback**: System gracefully falls back to MemVid if
+    Warp-Core unavailable
+2.  **Same API**: Retriever service interface unchanged
+3.  **Configuration Compatibility**: Existing `CTX_STORE=memvid`
+    continues working
 
-### Migration Steps
+# ## Migration Steps
 
-1. Set `CTX_STORE=warp` to try Warp-Core
-2. Monitor performance and fallback rates
-3. Gradually enable GPU acceleration if beneficial
-4. Update documentation once stable
+1.  Set `CTX_STORE=warp` to try Warp-Core
+2.  Monitor performance and fallback rates
+3.  Gradually enable GPU acceleration if beneficial
+4.  Update documentation once stable
 
-## Best Practices
+# # Best Practices
 
-### Production Deployment
+# ## Production Deployment
 
-1. **Start Conservative**: Use `ENERGY_MODE=eco` initially
-2. **Monitor Thoroughly**: Track all Warp-Core metrics
-3. **Backup Strategy**: Keep MemVid store as fallback
-4. **Gradual Rollout**: Enable per service instance
+1.  **Start Conservative**: Use `ENERGY_MODE=eco` initially
+2.  **Monitor Thoroughly**: Track all Warp-Core metrics
+3.  **Backup Strategy**: Keep MemVid store as fallback
+4.  **Gradual Rollout**: Enable per service instance
 
-### Development
+# ## Development
 
-1. **Use Build Tags**: Enable only needed features
-2. **Test Fallbacks**: Verify graceful degradation
-3. **Benchmark Locally**: Use realistic data sizes
-4. **Profile Memory**: Monitor RAM and GPU usage
+1.  **Use Build Tags**: Enable only needed features
+2.  **Test Fallbacks**: Verify graceful degradation
+3.  **Benchmark Locally**: Use realistic data sizes
+4.  **Profile Memory**: Monitor RAM and GPU usage
 
-### GPU Environments
+# ## GPU Environments
 
-1. **Driver Updates**: Keep NVIDIA drivers current
-2. **Resource Limits**: Set appropriate CUDA memory limits
-3. **Error Handling**: Implement proper GPU error recovery
-4. **Monitoring**: Track GPU utilization and temperature
+1.  **Driver Updates**: Keep NVIDIA drivers current
+2.  **Resource Limits**: Set appropriate CUDA memory limits
+3.  **Error Handling**: Implement proper GPU error recovery
+4.  **Monitoring**: Track GPU utilization and temperature
 
-## Advanced Configuration
+# # Advanced Configuration
 
-### Custom Threshold Logic
+# ## Custom Threshold Logic
 
-```go
+``` go
 // Implement custom tau adjustment
 store.SetRefineThreshold(0.25)
 store.SetEnergyMode("custom")
 ```
 
-### Context Tree Customization
+# ## Context Tree Customization
 
-```go
+``` go
 // Access tree for advanced operations
 tree := store.ContextTree()
 customCandidates := tree.CandidatesWithFilter(query, filterFunc)
 ```
 
-### GPU Memory Management
+# ## GPU Memory Management
 
-```go
+``` go
 // Monitor GPU memory usage
 runtime.GC() // Trigger cleanup
 store.SetEnergyMode("eco") // Reduce GPU usage
 ```
 
-This integration guide provides everything needed to successfully deploy and operate Warp-Core in production environments while maintaining backward compatibility and graceful fallback mechanisms.
+This integration guide provides everything needed to successfully deploy
+and operate Warp-Core in production environments while maintaining
+backward compatibility and graceful fallback mechanisms.

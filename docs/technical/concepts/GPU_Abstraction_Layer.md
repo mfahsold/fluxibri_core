@@ -1,57 +1,53 @@
----
-title: "GPU Abstraction Layer for Warp-Core"
-summary: "Cross-platform GPU offloading architecture supporting CUDA, Vulkan, and future GPU technologies"
-updated: 2025-10-01
----
-
 # GPU Abstraction Layer for Warp-Core
 
-This document outlines the implementation plan for a GPU abstraction layer that enables Warp-Core to utilize different GPU offloading technologies across various hardware platforms, including NVIDIA (CUDA), Qualcomm Adreno (Vulkan), Intel (oneVPL/Quick Sync), and AMD (AMF).
+This document outlines the implementation plan for a GPU abstraction
+layer that enables Warp-Core to utilize different GPU offloading
+technologies across various hardware platforms, including NVIDIA (CUDA),
+Qualcomm Adreno (Vulkan), Intel (oneVPL/Quick Sync), and AMD (AMF).
 
-## Problem Statement
+# # Problem Statement
 
-Current Warp-Core GPU implementation is tightly coupled to CUDA/NVIDIA hardware. However, Fluxibri users have diverse GPU ecosystems:
+Current Warp-Core GPU implementation is tightly coupled to CUDA/NVIDIA
+hardware. However, Fluxibri users have diverse GPU ecosystems:
 
-- **NVIDIA GPUs**: CUDA + NVDEC/NVENC
-- **Qualcomm Adreno**: Vulkan Compute (Turnip driver)
-- **Intel GPUs**: oneVPL/Quick Sync Video
-- **AMD GPUs**: AMF (Advanced Media Framework)
-- **Mobile/Embedded**: Various GPU compute APIs
+-   **NVIDIA GPUs**: CUDA + NVDEC/NVENC
+-   **Qualcomm Adreno**: Vulkan Compute (Turnip driver)
+-   **Intel GPUs**: oneVPL/Quick Sync Video
+-   **AMD GPUs**: AMF (Advanced Media Framework)
+-   **Mobile/Embedded**: Various GPU compute APIs
 
-The solution requires a **GPU abstraction layer** that:
-1. Auto-detects available GPU technologies
-2. Provides unified API for GPU operations
-3. Falls back gracefully across different backends
-4. Maintains performance optimizations per platform
+The solution requires a **GPU abstraction layer** that: 1. Auto-detects
+available GPU technologies 2. Provides unified API for GPU operations 3.
+Falls back gracefully across different backends 4. Maintains performance
+optimizations per platform
 
-## Architecture Overview
+# # Architecture Overview
 
-### Core Components
+# ## Core Components
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Warp-Core GPU Layer                  │
-├─────────────────────────────────────────────────────────┤
-│  ┌─────────────────────────────────────────────────┐    │
-│  │           GPU Abstraction Layer                 │    │
-│  │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐  │    │
-│  │  │  CUDA   │ │ Vulkan  │ │ oneVPL  │ │   AMF   │  │    │
-│  │  │ Backend │ │ Backend │ │ Backend │ │ Backend │  │    │
-│  │  └─────────┘ └─────────┘ └─────────┘ └─────────┘  │    │
-│  └─────────────────────────────────────────────────┘    │
-├─────────────────────────────────────────────────────────┤
-│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐        │
-│  │  NVDEC  │ │ NVJPEG  │ │ cuFFT   │ │ NPP     │        │
-│  │  HW     │ │ Decode  │ │ (IDCT)  │ │ Image   │        │
-│  │  Decode │ │         │ │         │ │ Proc    │        │
-│  └─────────┘ └─────────┘ └─────────┘ └─────────┘        │
-└─────────────────────────────────────────────────────────┘
-```
+    ┌─────────────────────────────────────────────────────────┐
+    │                    Warp-Core GPU Layer                  │
+    ├─────────────────────────────────────────────────────────┤
+    │  ┌─────────────────────────────────────────────────┐    │
+    │  │           GPU Abstraction Layer                 │    │
+    │  │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐  │    │
+    │  │  │  CUDA   │ │ Vulkan  │ │ oneVPL  │ │   AMF   │  │    │
+    │  │  │ Backend │ │ Backend │ │ Backend │ │ Backend │  │    │
+    │  │  └─────────┘ └─────────┘ └─────────┘ └─────────┘  │    │
+    │  └─────────────────────────────────────────────────┘    │
+    ├─────────────────────────────────────────────────────────┤
+    │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐        │
+    │  │  NVDEC  │ │ NVJPEG  │ │ cuFFT   │ │ NPP     │        │
+    │  │  HW     │ │ Decode  │ │ (IDCT)  │ │ Image   │        │
+    │  │  Decode │ │         │ │         │ │ Proc    │        │
+    │  └─────────┘ └─────────┘ └─────────┘ └─────────┘        │
+    └─────────────────────────────────────────────────────────┘
 
-### Abstraction Interfaces
+# ## Abstraction Interfaces
 
-#### GPUDevice Interface
-```go
+# ### GPUDevice Interface
+
+``` go
 type GPUDevice interface {
     // Device information
     Name() string
@@ -79,8 +75,9 @@ type GPUDevice interface {
 }
 ```
 
-#### GPUBuffer Interface
-```go
+# ### GPUBuffer Interface
+
+``` go
 type GPUBuffer interface {
     Size() int64
     DevicePointer() unsafe.Pointer
@@ -91,87 +88,101 @@ type GPUBuffer interface {
 }
 ```
 
-## Implementation Plan
+# # Implementation Plan
 
-### Phase 1: Core Abstraction Layer
+# ## Phase 1: Core Abstraction Layer
 
-#### 1.1 Define Common Interfaces
-- Create `pkg/gpu/interface.go` with GPUDevice, GPUBuffer, and operation interfaces
-- Define common data types (VideoFormat, FFTDirection, etc.)
-- Establish error types and fallback behaviors
+# ### 1.1 Define Common Interfaces
 
-#### 1.2 GPU Detection and Selection
-- Implement `pkg/gpu/detector.go` for auto-detection of available GPUs
-- Priority-based selection: CUDA → Vulkan → Software fallback
-- Environment variable overrides for manual selection
+-   Create `pkg/gpu/interface.go` with GPUDevice, GPUBuffer, and
+    operation interfaces
+-   Define common data types (VideoFormat, FFTDirection, etc.)
+-   Establish error types and fallback behaviors
 
-#### 1.3 Factory Pattern Implementation
-- Create `pkg/gpu/factory.go` with GPU backend factory
-- Unified initialization with capability reporting
-- Graceful fallback when preferred backend unavailable
+# ### 1.2 GPU Detection and Selection
 
-### Phase 2: Backend Implementations
+-   Implement `pkg/gpu/detector.go` for auto-detection of available GPUs
+-   Priority-based selection: CUDA → Vulkan → Software fallback
+-   Environment variable overrides for manual selection
 
-#### 2.1 CUDA Backend (Existing)
-- Refactor existing `pkg/warpstore/refine_gpu_cuda.go`
-- Implement GPUDevice interface for NVIDIA GPUs
-- Maintain compatibility with existing NVDEC/NVJPEG/cuFFT code
+# ### 1.3 Factory Pattern Implementation
 
-#### 2.2 Vulkan Backend (New)
-- Create `pkg/gpu/vulkan/` package for Vulkan Compute
-- Implement GPUDevice interface using Vulkan APIs
-- Integrate with llama.cpp Vulkan backend for testing
-- Support for Adreno GPUs via Turnip driver
+-   Create `pkg/gpu/factory.go` with GPU backend factory
+-   Unified initialization with capability reporting
+-   Graceful fallback when preferred backend unavailable
 
-#### 2.3 Software Fallback Backend
-- Create `pkg/gpu/software/` for CPU-based operations
-- Implement all interfaces using optimized CPU routines
-- Ensure compatibility when GPU hardware unavailable
+# ## Phase 2: Backend Implementations
 
-### Phase 3: Warp-Core Integration
+# ### 2.1 CUDA Backend (Existing)
 
-#### 3.1 Update Warp-Core GPU Interface
-- Modify `pkg/warpstore/refine_gpu_*.go` to use abstraction layer
-- Replace direct CUDA calls with abstracted GPU operations
-- Maintain performance while adding flexibility
+-   Refactor existing `pkg/warpstore/refine_gpu_cuda.go`
+-   Implement GPUDevice interface for NVIDIA GPUs
+-   Maintain compatibility with existing NVDEC/NVJPEG/cuFFT code
 
-#### 3.2 Dynamic Backend Selection
-- Auto-detect available GPU technologies at startup
-- Select optimal backend based on hardware capabilities
-- Log selection rationale for troubleshooting
+# ### 2.2 Vulkan Backend (New)
 
-#### 3.3 Configuration Management
-- Add GPU backend selection to environment variables
-- Support per-operation backend overrides
-- Enable/disable specific GPU technologies
+-   Create `pkg/gpu/vulkan/` package for Vulkan Compute
+-   Implement GPUDevice interface using Vulkan APIs
+-   Integrate with llama.cpp Vulkan backend for testing
+-   Support for Adreno GPUs via Turnip driver
 
-### Phase 4: Platform-Specific Optimizations
+# ### 2.3 Software Fallback Backend
 
-#### 4.1 NVIDIA Optimizations
-- Maintain existing CUDA optimizations
-- Add support for newer GPU architectures (Ada, Blackwell)
-- Optimize memory layouts for NVIDIA Tensor Cores
+-   Create `pkg/gpu/software/` for CPU-based operations
+-   Implement all interfaces using optimized CPU routines
+-   Ensure compatibility when GPU hardware unavailable
 
-#### 4.2 Qualcomm Adreno Optimizations
-- Vulkan Compute shader optimization for Adreno architecture
-- Memory access pattern optimization for KGSL
-- Integration with Qualcomm QNN for NPU operations
+# ## Phase 3: Warp-Core Integration
 
-#### 4.3 Intel GPU Optimizations
-- oneVPL/Quick Sync Video integration
-- Intel GPU compute optimizations
-- Power management integration
+# ### 3.1 Update Warp-Core GPU Interface
 
-#### 4.4 AMD GPU Optimizations
-- AMF (Advanced Media Framework) integration
-- ROCm compute optimizations for AMD GPUs
-- Cross-platform compatibility
+-   Modify `pkg/warpstore/refine_gpu_*.go` to use abstraction layer
+-   Replace direct CUDA calls with abstracted GPU operations
+-   Maintain performance while adding flexibility
 
-## Configuration
+# ### 3.2 Dynamic Backend Selection
 
-### Environment Variables
+-   Auto-detect available GPU technologies at startup
+-   Select optimal backend based on hardware capabilities
+-   Log selection rationale for troubleshooting
 
-```bash
+# ### 3.3 Configuration Management
+
+-   Add GPU backend selection to environment variables
+-   Support per-operation backend overrides
+-   Enable/disable specific GPU technologies
+
+# ## Phase 4: Platform-Specific Optimizations
+
+# ### 4.1 NVIDIA Optimizations
+
+-   Maintain existing CUDA optimizations
+-   Add support for newer GPU architectures (Ada, Blackwell)
+-   Optimize memory layouts for NVIDIA Tensor Cores
+
+# ### 4.2 Qualcomm Adreno Optimizations
+
+-   Vulkan Compute shader optimization for Adreno architecture
+-   Memory access pattern optimization for KGSL
+-   Integration with Qualcomm QNN for NPU operations
+
+# ### 4.3 Intel GPU Optimizations
+
+-   oneVPL/Quick Sync Video integration
+-   Intel GPU compute optimizations
+-   Power management integration
+
+# ### 4.4 AMD GPU Optimizations
+
+-   AMF (Advanced Media Framework) integration
+-   ROCm compute optimizations for AMD GPUs
+-   Cross-platform compatibility
+
+# # Configuration
+
+# ## Environment Variables
+
+``` bash
 # GPU Backend Selection
 GPU_BACKEND=auto                   # auto, cuda, vulkan, software
 GPU_VENDOR=nvidia                  # nvidia, qualcomm, intel, amd
@@ -196,9 +207,9 @@ GPU_FALLBACK_ENABLED=true          # Enable fallback to software
 GPU_FALLBACK_THRESHOLD_MS=100      # Fallback if GPU slower than threshold
 ```
 
-### Build Tags
+# ## Build Tags
 
-```bash
+``` bash
 # Enable specific GPU backends
 go build -tags "warp_core,gpu_cuda" ./cmd/fluxibri      # CUDA only
 go build -tags "warp_core,gpu_vulkan" ./cmd/fluxibri    # Vulkan only
@@ -208,11 +219,11 @@ go build -tags "warp_core,gpu_all" ./cmd/fluxibri       # All backends
 go build -tags "warp_core" ./cmd/fluxibri               # Software only
 ```
 
-## Detection and Selection Logic
+# # Detection and Selection Logic
 
-### Auto-Detection Algorithm
+# ## Auto-Detection Algorithm
 
-```go
+``` go
 func DetectOptimalGPUBackend() GPUBackend {
     // 1. Check for CUDA availability (NVIDIA GPUs)
     if cuda := detectCUDA(); cuda.Available() {
@@ -234,10 +245,11 @@ func DetectOptimalGPUBackend() GPUBackend {
 }
 ```
 
-### Platform-Specific Detection
+# ## Platform-Specific Detection
 
-#### NVIDIA Detection
-```go
+# ### NVIDIA Detection
+
+``` go
 func detectCUDA() *CUDABackend {
     if !cuda.RuntimeAvailable() {
         return nil
@@ -252,8 +264,9 @@ func detectCUDA() *CUDABackend {
 }
 ```
 
-#### Vulkan Detection
-```go
+# ### Vulkan Detection
+
+``` go
 func detectVulkan() *VulkanBackend {
     instance := vk.CreateInstance()
     defer instance.Destroy()
@@ -274,58 +287,69 @@ func detectVulkan() *VulkanBackend {
 }
 ```
 
-## Performance Considerations
+# # Performance Considerations
 
-### Memory Management
-- **Unified Memory Pools**: Abstract memory allocation across GPU types
-- **Zero-Copy Operations**: Minimize host-device data transfers
-- **Memory Layout Optimization**: Platform-specific memory layouts
+# ## Memory Management
 
-### Compute Optimization
-- **Kernel Fusion**: Combine operations to reduce kernel launches
-- **Stream Management**: Concurrent execution across GPU types
-- **Work Group Sizing**: Optimal work group sizes per architecture
+-   **Unified Memory Pools**: Abstract memory allocation across GPU
+    types
+-   **Zero-Copy Operations**: Minimize host-device data transfers
+-   **Memory Layout Optimization**: Platform-specific memory layouts
 
-### Video Decode Optimization
-- **Hardware Decoder Priority**: NVDEC → Vulkan Video → Software
-- **Format Conversion**: Efficient YCbCr → RGB conversion
-- **Batch Processing**: Amortize decode overhead across multiple frames
+# ## Compute Optimization
 
-## Testing Strategy
+-   **Kernel Fusion**: Combine operations to reduce kernel launches
+-   **Stream Management**: Concurrent execution across GPU types
+-   **Work Group Sizing**: Optimal work group sizes per architecture
 
-### Unit Tests
-- Test each GPU backend independently
-- Mock GPU unavailability scenarios
-- Verify fallback behavior
+# ## Video Decode Optimization
 
-### Integration Tests
-- End-to-end Warp-Core with different GPU backends
-- Performance regression testing
-- Memory leak detection
+-   **Hardware Decoder Priority**: NVDEC → Vulkan Video → Software
+-   **Format Conversion**: Efficient YCbCr → RGB conversion
+-   **Batch Processing**: Amortize decode overhead across multiple
+    frames
 
-### Platform Tests
-- NVIDIA GPU test suite (various architectures)
-- Qualcomm Adreno test suite (different SoCs)
-- Intel GPU test suite (integrated and discrete)
-- AMD GPU test suite (RDNA architectures)
+# # Testing Strategy
 
-## Migration Strategy
+# ## Unit Tests
 
-### Backward Compatibility
-- Existing CUDA-only deployments continue working
-- New GPU abstraction layer is opt-in via build tags
-- Graceful fallback prevents breaking changes
+-   Test each GPU backend independently
+-   Mock GPU unavailability scenarios
+-   Verify fallback behavior
 
-### Rollout Plan
-1. **Phase 1**: Implement abstraction layer with CUDA backend
-2. **Phase 2**: Add Vulkan backend for Adreno support
-3. **Phase 3**: Add oneVPL and AMF backends
-4. **Phase 4**: Performance optimization and tuning
+# ## Integration Tests
 
-## Monitoring and Debugging
+-   End-to-end Warp-Core with different GPU backends
+-   Performance regression testing
+-   Memory leak detection
 
-### Metrics Collection
-```prometheus
+# ## Platform Tests
+
+-   NVIDIA GPU test suite (various architectures)
+-   Qualcomm Adreno test suite (different SoCs)
+-   Intel GPU test suite (integrated and discrete)
+-   AMD GPU test suite (RDNA architectures)
+
+# # Migration Strategy
+
+# ## Backward Compatibility
+
+-   Existing CUDA-only deployments continue working
+-   New GPU abstraction layer is opt-in via build tags
+-   Graceful fallback prevents breaking changes
+
+# ## Rollout Plan
+
+1.  **Phase 1**: Implement abstraction layer with CUDA backend
+2.  **Phase 2**: Add Vulkan backend for Adreno support
+3.  **Phase 3**: Add oneVPL and AMF backends
+4.  **Phase 4**: Performance optimization and tuning
+
+# # Monitoring and Debugging
+
+# ## Metrics Collection
+
+``` prometheus
 # GPU backend metrics
 gpu_backend_selected{type="cuda|vulkan|software"}
 gpu_memory_used_bytes{device="0",type="cuda|vulkan"}
@@ -333,8 +357,9 @@ gpu_operation_duration_seconds{operation="decode|fft|refine",backend="cuda|vulka
 gpu_fallback_total{reason="unavailable|slower|error"}
 ```
 
-### Debug Logging
-```go
+# ## Debug Logging
+
+``` go
 // Enable GPU debug logging
 export GPU_DEBUG=true
 export GPU_LOG_LEVEL=debug
@@ -346,17 +371,22 @@ export GPU_LOG_SELECTION=true
 export GPU_PROFILE_OPERATIONS=true
 ```
 
-## Future Extensions
+# # Future Extensions
 
-### Additional GPU Technologies
-- **WebGPU**: Browser-based GPU compute
-- **Metal**: Apple GPU compute API
-- **DirectX 12**: Windows GPU compute
-- **OpenCL**: Legacy GPU compute support
+# ## Additional GPU Technologies
 
-### Advanced Features
-- **Multi-GPU Support**: Utilize multiple GPUs simultaneously
-- **GPU Memory Pools**: Efficient memory management across operations
-- **Dynamic Backend Switching**: Runtime backend selection based on workload
+-   **WebGPU**: Browser-based GPU compute
+-   **Metal**: Apple GPU compute API
+-   **DirectX 12**: Windows GPU compute
+-   **OpenCL**: Legacy GPU compute support
 
-This GPU abstraction layer will enable Warp-Core to deliver optimal performance across the diverse GPU ecosystem while maintaining the simplicity and reliability that Fluxibri users expect.
+# ## Advanced Features
+
+-   **Multi-GPU Support**: Utilize multiple GPUs simultaneously
+-   **GPU Memory Pools**: Efficient memory management across operations
+-   **Dynamic Backend Switching**: Runtime backend selection based on
+    workload
+
+This GPU abstraction layer will enable Warp-Core to deliver optimal
+performance across the diverse GPU ecosystem while maintaining the
+simplicity and reliability that Fluxibri users expect.

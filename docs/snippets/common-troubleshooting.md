@@ -2,13 +2,13 @@
 
 *Reusable troubleshooting procedures and diagnostic patterns*
 
-## Service Health Issues
+# # Service Health Issues
 
-### Services Not Starting
+# ## Services Not Starting
 
 **Pattern**: Check service logs and dependencies
 
-```bash
+``` bash
 # 1. Check if service containers are running
 docker ps | grep <service_name>
 
@@ -22,16 +22,16 @@ fluxibri self-check
 docker stats <service_name>
 ```
 
-**Common Solutions**:
-- Restart the service: `docker compose restart <service_name>`
-- Check environment variables: `fluxibri doctor`
-- Verify network connectivity: `docker network inspect fluxibri_net`
+**Common Solutions**: - Restart the service:
+`docker compose restart <service_name>` - Check environment variables:
+`fluxibri doctor` - Verify network connectivity:
+`docker network inspect fluxibri_net`
 
-### gRPC Connection Failures
+# ## gRPC Connection Failures
 
 **Pattern**: Test gRPC health endpoints
 
-```bash
+``` bash
 # Test orchestrator connectivity
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 
@@ -42,18 +42,17 @@ grpcurl -plaintext localhost:9001 grpc.health.v1.Health/Check
 netstat -tln | grep :900
 ```
 
-**Common Issues**:
-- Port conflicts: Change ports in `.env` file
-- TLS configuration: Set `*_INSECURE=1` for development
-- Network issues: Check Docker network configuration
+**Common Issues**: - Port conflicts: Change ports in `.env` file - TLS
+configuration: Set `*_INSECURE=1` for development - Network issues:
+Check Docker network configuration
 
-## Performance Issues
+# # Performance Issues
 
-### High Latency
+# ## High Latency
 
 **Pattern**: Monitor queue depths and worker utilization
 
-```bash
+``` bash
 # Check Redis queue lengths
 redis-cli LLEN job_queue:micro
 redis-cli LLEN job_queue:pico
@@ -67,16 +66,16 @@ htop
 docker stats
 ```
 
-**Common Solutions**:
-- Scale worker instances: Add more workers of appropriate tiers
-- Optimize worker configuration: Adjust thread counts and memory limits
-- Check for resource contention: Monitor CPU/memory usage
+**Common Solutions**: - Scale worker instances: Add more workers of
+appropriate tiers - Optimize worker configuration: Adjust thread counts
+and memory limits - Check for resource contention: Monitor CPU/memory
+usage
 
-### Memory Issues
+# ## Memory Issues
 
 **Pattern**: Monitor memory usage and garbage collection
 
-```bash
+``` bash
 # Check container memory usage
 docker stats --no-stream | grep MB
 
@@ -87,16 +86,15 @@ curl http://localhost:9090/metrics | grep gc_duration
 fluxibri monitor  # Look for memory panel
 ```
 
-**Common Solutions**:
-- Increase memory limits: Adjust `*_MEMORY_GB` settings
-- Optimize model parameters: Reduce context size if possible
-- Restart services: Clear accumulated memory usage
+**Common Solutions**: - Increase memory limits: Adjust `*_MEMORY_GB`
+settings - Optimize model parameters: Reduce context size if possible -
+Restart services: Clear accumulated memory usage
 
-### Queue Backlogs
+# ## Queue Backlogs
 
 **Pattern**: Monitor job queue depths and processing rates
 
-```bash
+``` bash
 # Monitor queue lengths in real-time
 watch 'redis-cli LLEN job_queue:micro; redis-cli LLEN job_queue:pico'
 
@@ -107,16 +105,15 @@ docker logs worker_micro 2>&1 | grep -c "job completed"
 docker logs orchestrator 2>&1 | grep "selected worker"
 ```
 
-**Common Solutions**:
-- Add more workers: Scale horizontally
-- Optimize worker performance: Increase thread counts
-- Check for stuck jobs: Monitor for failed job patterns
+**Common Solutions**: - Add more workers: Scale horizontally - Optimize
+worker performance: Increase thread counts - Check for stuck jobs:
+Monitor for failed job patterns
 
-## Log Analysis Patterns
+# # Log Analysis Patterns
 
-### Error Pattern Detection
+# ## Error Pattern Detection
 
-```bash
+``` bash
 # Find recent errors across all services
 docker ps -q | xargs -I {} docker logs {} 2>&1 | grep -E "(ERROR|WARN|FATAL)" | tail -20
 
@@ -126,9 +123,9 @@ docker logs <service> 2>&1 | grep -i "timeout"
 docker logs <service> 2>&1 | grep -i "out of memory"
 ```
 
-### Performance Log Analysis
+# ## Performance Log Analysis
 
-```bash
+``` bash
 # Extract latency metrics from logs
 docker logs <service> | grep -o '"latency_ms":[0-9]*' | sort -n
 
@@ -139,22 +136,25 @@ docker logs worker_micro | grep "job completed" | wc -l
 docker logs <service> 2>&1 | grep ERROR | cut -d' ' -f1-3
 ```
 
-## Network and Connectivity Issues
+# # Network and Connectivity Issues
 
-### Host-to-Docker Connectivity Issues
+# ## Host-to-Docker Connectivity Issues
 
 **Pattern**: Host tools fail to connect to services running in Docker
 
-**Symptom**: `./fluxibri up` hangs at "Waiting for Warp-Core index" or logs show:
-```
-dial tcp 127.0.0.1:8125: connect: connection refused
-warp build skipped (embedding service unavailable)
-```
+**Symptom**: `./fluxibri up` hangs at "Waiting for Warp-Core index" or
+logs show:
 
-**Root Cause**: Host tools (like context_builder, CLI) tried to connect using Docker service names (e.g., `embed_server:8125`) instead of `localhost` with port mappings.
+    dial tcp 127.0.0.1:8125: connect: connection refused
+    warp build skipped (embedding service unavailable)
+
+**Root Cause**: Host tools (like context_builder, CLI) tried to connect
+using Docker service names (e.g., `embed_server:8125`) instead of
+`localhost` with port mappings.
 
 **Solution**:
-```bash
+
+``` bash
 # 1. Identify which tool is failing (check logs)
 ls -lt logs/context_ingest_*.log | head -1
 
@@ -177,23 +177,25 @@ nc -zv localhost 8125
 ```
 
 **Verification**: Check `logs/context_ingest_*.log` for:
-```json
+
+``` json
 {"msg":"✅ gRPC connection established to localhost:8125"}
 {"msg":"warp index written to context_builder/llama_index.warp.gob"}
 ```
 
-**Key Pattern**:
-- **Host tools** (.env.local): Use `localhost:<port>` (e.g., `localhost:8125`, `localhost:6379`)
-- **Docker containers** (docker-compose.yml): Use `<service>:<port>` (e.g., `embed_server:8125`, `redis:6379`)
+**Key Pattern**: - **Host tools** (.env.local): Use `localhost:<port>`
+(e.g., `localhost:8125`, `localhost:6379`) - **Docker containers**
+(docker-compose.yml): Use `<service>:<port>` (e.g., `embed_server:8125`,
+`redis:6379`)
 
-**See Also**: 
-- `.env.example` EMBED_GRPC_ADDR section
-- `AGENTS.md` → Docker Service Networking (CRITICAL)
-- Similar pattern for Redis: `REDIS_URL=redis://localhost:6379/0` (host) vs `redis://redis:6379/0` (container)
+**See Also**: - `.env.example` EMBED_GRPC_ADDR section - `AGENTS.md` →
+Docker Service Networking (CRITICAL) - Similar pattern for Redis:
+`REDIS_URL=redis://localhost:6379/0` (host) vs `redis://redis:6379/0`
+(container)
 
-### DNS Resolution Problems
+# ## DNS Resolution Problems
 
-```bash
+``` bash
 # Test DNS resolution
 nslookup orchestrator
 nslookup retriever
@@ -206,9 +208,9 @@ docker exec <container> nslookup orchestrator
 docker exec <container> cat /etc/hosts
 ```
 
-### Port Conflicts
+# ## Port Conflicts
 
-```bash
+``` bash
 # Check port usage
 netstat -tln | grep :900
 ss -tln | grep :900
@@ -223,11 +225,11 @@ lsof -i :9001
 # - Use different ports for different environments
 ```
 
-## Configuration Issues
+# # Configuration Issues
 
-### Environment Variable Problems
+# ## Environment Variable Problems
 
-```bash
+``` bash
 # Validate environment configuration
 fluxibri doctor
 
@@ -239,9 +241,9 @@ env | grep FLUXIBRI
 env | grep REDIS
 ```
 
-### File Permission Issues
+# ## File Permission Issues
 
-```bash
+``` bash
 # Check file permissions
 ls -la .env*
 ls -la models/
@@ -253,11 +255,11 @@ chmod 755 scripts/
 mkdir -p logs/ models/
 ```
 
-## Database and Storage Issues
+# # Database and Storage Issues
 
-### Redis Connection Problems
+# ## Redis Connection Problems
 
-```bash
+``` bash
 # Test Redis connectivity
 redis-cli ping
 
@@ -268,9 +270,9 @@ docker logs redis
 redis-cli INFO server
 ```
 
-### Storage Space Issues
+# ## Storage Space Issues
 
-```bash
+``` bash
 # Check disk usage
 df -h
 
@@ -282,11 +284,11 @@ docker system prune
 docker volume prune
 ```
 
-## Development and Testing Issues
+# # Development and Testing Issues
 
-### Build Failures
+# ## Build Failures
 
-```bash
+``` bash
 # Check build logs
 tail -f logs/fluxi.log | grep -i error
 
@@ -298,9 +300,9 @@ go version
 go env GOPATH GOROOT
 ```
 
-### Test Failures
+# ## Test Failures
 
-```bash
+``` bash
 # Run specific test categories
 make test-unit
 make test-integration
@@ -312,54 +314,48 @@ go test -v ./pkg/<package> -run TestSpecific
 fluxibri env info
 ```
 
-## Common Error Messages and Solutions
+# # Common Error Messages and Solutions
 
-### "Connection refused"
+# ## "Connection refused"
 
-**Causes**:
-- Service not running: `docker ps | grep <service>`
-- Wrong port: Check `.env` file settings
-- Network issues: `docker network inspect fluxibri_net`
-- **Host-to-Docker mismatch**: Host tool using Docker service name instead of `localhost` (COMMON)
+**Causes**: - Service not running: `docker ps | grep <service>` - Wrong
+port: Check `.env` file settings - Network issues:
+`docker network inspect fluxibri_net` - **Host-to-Docker mismatch**:
+Host tool using Docker service name instead of `localhost` (COMMON)
 
-**Solutions**:
-- Start required services: `docker compose up -d <service>`
-- Check port configuration: Verify `*_PORT` variables
-- Test connectivity: `telnet localhost <port>`
-- **For host tools**: Add to `.env.local`:
-  - `EMBED_GRPC_ADDR=localhost:8125` (not `embed_server:8125`)
-  - `REDIS_URL=redis://localhost:6379/0` (not `redis://redis:6379/0`)
-  - See "Host-to-Docker Connectivity Issues" section above for complete guide
+**Solutions**: - Start required services:
+`docker compose up -d <service>` - Check port configuration: Verify
+`*_PORT` variables - Test connectivity: `telnet localhost <port>` -
+**For host tools**: Add to `.env.local`: -
+`EMBED_GRPC_ADDR=localhost:8125` (not `embed_server:8125`) -
+`REDIS_URL=redis://localhost:6379/0` (not `redis://redis:6379/0`) - See
+"Host-to-Docker Connectivity Issues" section above for complete guide
 
-### "Out of memory"
+# ## "Out of memory"
 
-**Causes**:
-- Insufficient memory limits: Check `*_MEMORY_GB` settings
-- Memory leaks: Monitor garbage collection
-- Resource contention: Check `docker stats`
+**Causes**: - Insufficient memory limits: Check `*_MEMORY_GB` settings -
+Memory leaks: Monitor garbage collection - Resource contention: Check
+`docker stats`
 
-**Solutions**:
-- Increase memory limits: Adjust `*_MEMORY_GB` in `.env`
-- Restart services: Clear accumulated memory
-- Optimize configuration: Reduce thread counts if needed
+**Solutions**: - Increase memory limits: Adjust `*_MEMORY_GB` in
+`.env` - Restart services: Clear accumulated memory - Optimize
+configuration: Reduce thread counts if needed
 
-### "Model loading failed"
+# ## "Model loading failed"
 
-**Causes**:
-- Missing model files: Check `models/` directory
-- Wrong model path: Verify `*_MODEL_PATH` settings
-- Insufficient disk space: Check `df -h`
+**Causes**: - Missing model files: Check `models/` directory - Wrong
+model path: Verify `*_MODEL_PATH` settings - Insufficient disk space:
+Check `df -h`
 
-**Solutions**:
-- Download required models: `fluxibri download-models`
-- Check model paths: Verify `*_MODEL_PATH` in `.env`
-- Free up disk space: Clean unused Docker resources
+**Solutions**: - Download required models: `fluxibri download-models` -
+Check model paths: Verify `*_MODEL_PATH` in `.env` - Free up disk space:
+Clean unused Docker resources
 
-## Emergency Procedures
+# # Emergency Procedures
 
-### Service Recovery
+# ## Service Recovery
 
-```bash
+``` bash
 # 1. Stop all services
 docker compose down
 
@@ -376,9 +372,9 @@ fluxibri self-check
 docker compose up -d
 ```
 
-### Data Recovery
+# ## Data Recovery
 
-```bash
+``` bash
 # 1. Backup current state
 cp -r redis_data redis_data_backup_$(date +%Y%m%d_%H%M%S)
 
@@ -394,11 +390,11 @@ cp -r redis_data_backup_<timestamp> redis_data
 docker compose up -d
 ```
 
-## Prevention Best Practices
+# # Prevention Best Practices
 
-### Regular Health Checks
+# ## Regular Health Checks
 
-```bash
+``` bash
 # Daily health monitoring
 */15 * * * * /path/to/fluxibri self-check
 
@@ -409,9 +405,9 @@ docker compose up -d
 0 3 1 * * docker system prune -f
 ```
 
-### Log Rotation and Monitoring
+# ## Log Rotation and Monitoring
 
-```bash
+``` bash
 # Configure log rotation
 docker logs <service> --tail 1000 > logs/<service>_recent.log
 
@@ -419,9 +415,9 @@ docker logs <service> --tail 1000 > logs/<service>_recent.log
 tail -f logs/fluxi.log | grep -E "(ERROR|WARN)"
 ```
 
-### Resource Monitoring
+# ## Resource Monitoring
 
-```bash
+``` bash
 # Monitor resource usage
 docker stats --no-stream > resource_usage_$(date +%Y%m%d_%H%M).txt
 
@@ -429,6 +425,7 @@ docker stats --no-stream > resource_usage_$(date +%Y%m%d_%H%M).txt
 curl http://localhost:9090/metrics | grep -q "cpu_usage_percent.*[8-9][0-9]" && echo "High CPU usage detected"
 ```
 
----
+------------------------------------------------------------------------
 
-*For service-specific troubleshooting, see individual service documentation*
+*For service-specific troubleshooting, see individual service
+documentation*

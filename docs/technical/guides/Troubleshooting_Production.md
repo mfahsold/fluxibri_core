@@ -1,47 +1,63 @@
----
-title: "Production Troubleshooting Guide"
-summary: "Step-by-step troubleshooting procedures for common Fluxibri production issues"
-updated: 2025-10-28
----
+# # Production Troubleshooting Guide
 
-## Production Troubleshooting Guide
+**Document Purpose**: Comprehensive troubleshooting procedures for
+common Fluxibri production issues with decision trees and actionable
+solutions.
 
-**Document Purpose**: Comprehensive troubleshooting procedures for common Fluxibri production issues with decision trees and actionable solutions.
+**Total Scenarios**: 15+ documented with symptoms, diagnosis, and
+recovery procedures.
 
-**Total Scenarios**: 15+ documented with symptoms, diagnosis, and recovery procedures.
+**Troubleshooting Levels**: - **🔍 Basic**: Simple checks and fixes
+(5-15 minutes) - **🔧 Intermediate**: Requires configuration changes
+(15-30 minutes) - **⚡ Advanced**: Requires code changes or architecture
+review (30+ minutes)
 
-**Troubleshooting Levels**:
-- **🔍 Basic**: Simple checks and fixes (5-15 minutes)
-- **🔧 Intermediate**: Requires configuration changes (15-30 minutes)
-- **⚡ Advanced**: Requires code changes or architecture review (30+ minutes)
+------------------------------------------------------------------------
 
----
+# # Quick Reference: Common Issues
 
-## Quick Reference: Common Issues
+  -----------------------------------------------------------------------------------
+  Issue               Priority      Time to Fix       Frequency      Automation
+  ------------------- ------------- ----------------- -------------- ----------------
+  **Stack won't       🔴 Critical   5-15 min          Daily          Partial
+  start**                                                            
 
-| Issue | Priority | Time to Fix | Frequency | Automation |
-|-------|----------|-------------|-----------|------------|
-| **Stack won't start** | 🔴 Critical | 5-15 min | Daily | Partial |
-| **API timeout errors** | 🟡 High | 10-20 min | Hourly | Yes |
-| **Memory/resource leaks** | 🟡 High | 15-30 min | Weekly | No |
-| **Circuit breaker open** | 🟡 High | 5-10 min | Daily | Yes |
-| **Model loading failures** | 🔴 Critical | 10-20 min | Weekly | Partial |
-| **Network connectivity** | 🟡 High | 5-15 min | Daily | Yes |
-| **Configuration errors** | 🟡 High | 10-15 min | Weekly | Yes |
-| **Performance degradation** | 🟢 Medium | 20-40 min | Monthly | Partial |
+  **API timeout       🟡 High       10-20 min         Hourly         Yes
+  errors**                                                           
 
----
+  **Memory/resource   🟡 High       15-30 min         Weekly         No
+  leaks**                                                            
 
-## Issue 1: Stack Won't Start
+  **Circuit breaker   🟡 High       5-10 min          Daily          Yes
+  open**                                                             
 
-### Symptoms
-- `docker compose ps` shows containers restarting
-- Services fail to start within 60 seconds
-- Logs show "connection refused" or "service unavailable"
-- TUI shows red status indicators
+  **Model loading     🔴 Critical   10-20 min         Weekly         Partial
+  failures**                                                         
 
-### Quick Diagnosis
-```bash
+  **Network           🟡 High       5-15 min          Daily          Yes
+  connectivity**                                                     
+
+  **Configuration     🟡 High       10-15 min         Weekly         Yes
+  errors**                                                           
+
+  **Performance       🟢 Medium     20-40 min         Monthly        Partial
+  degradation**                                                      
+  -----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# # Issue 1: Stack Won't Start
+
+# ## Symptoms
+
+-   `docker compose ps` shows containers restarting
+-   Services fail to start within 60 seconds
+-   Logs show "connection refused" or "service unavailable"
+-   TUI shows red status indicators
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Check overall status
 docker compose ps
 
@@ -55,28 +71,27 @@ docker info | head -5
 docker system df
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-Stack won't start?
-├── Port conflicts?
-│   ├── Yes → Check netstat, kill conflicting processes
-│   └── No ↓
-├── Docker daemon issues?
-│   ├── Yes → Restart Docker daemon
-│   └── No ↓
-├── Resource exhaustion?
-│   ├── Yes → Clean up Docker resources
-│   └── No ↓
-└── Configuration errors?
-    ├── Yes → Validate .env file
-    └── No → Check service logs individually
-```
+    Stack won't start?
+    ├── Port conflicts?
+    │   ├── Yes → Check netstat, kill conflicting processes
+    │   └── No ↓
+    ├── Docker daemon issues?
+    │   ├── Yes → Restart Docker daemon
+    │   └── No ↓
+    ├── Resource exhaustion?
+    │   ├── Yes → Clean up Docker resources
+    │   └── No ↓
+    └── Configuration errors?
+        ├── Yes → Validate .env file
+        └── No → Check service logs individually
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Basic Checks (5 minutes)
-```bash
+# ### Phase 1: Basic Checks (5 minutes)
+
+``` bash
 # Check if ports are available
 netstat -tlnp | grep -E "(6379|8080|9000|8100|9001)"
 
@@ -90,8 +105,9 @@ sudo systemctl status docker
 sudo systemctl restart docker
 ```
 
-#### Phase 2: Resource Cleanup (5 minutes)
-```bash
+# ### Phase 2: Resource Cleanup (5 minutes)
+
+``` bash
 # Clean up Docker resources
 docker system prune -f
 
@@ -105,8 +121,9 @@ df -h
 docker image prune -f
 ```
 
-#### Phase 3: Configuration Validation (5 minutes)
-```bash
+# ### Phase 3: Configuration Validation (5 minutes)
+
+``` bash
 # Validate environment
 ./fluxibri check --strict
 
@@ -117,8 +134,9 @@ grep -E "(REDIS_URL|ORCHESTRATOR|MODEL)" .env
 ./fluxibri env example
 ```
 
-#### Phase 4: Individual Service Debugging (10 minutes)
-```bash
+# ### Phase 4: Individual Service Debugging (10 minutes)
+
+``` bash
 # Check Redis specifically
 docker compose up -d redis
 sleep 5
@@ -131,24 +149,27 @@ docker compose logs orchestrator
 # Continue with other services
 ```
 
-### Prevention Strategies
-- Monitor Docker resource usage regularly
-- Use `./fluxibri check --strict` before deployment
-- Document port requirements for all services
-- Implement automated cleanup scripts
+# ## Prevention Strategies
 
----
+-   Monitor Docker resource usage regularly
+-   Use `./fluxibri check --strict` before deployment
+-   Document port requirements for all services
+-   Implement automated cleanup scripts
 
-## Issue 2: API Timeout Errors
+------------------------------------------------------------------------
 
-### Symptoms
-- `/v1/chat/completions` requests timeout after 30s
-- Users experience slow response times
-- Logs show "context deadline exceeded"
-- Circuit breakers may be opening
+# # Issue 2: API Timeout Errors
 
-### Quick Diagnosis
-```bash
+# ## Symptoms
+
+-   `/v1/chat/completions` requests timeout after 30s
+-   Users experience slow response times
+-   Logs show "context deadline exceeded"
+-   Circuit breakers may be opening
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Check API server logs
 docker compose logs api_server | tail -20
 
@@ -162,28 +183,27 @@ docker compose logs worker_micro | tail -20
 curl http://localhost:9000/metrics | grep circuit
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-API timeout errors?
-├── API server connection to orchestrator?
-│   ├── Yes → Check orchestrator worker connectivity
-│   └── No ↓
-├── Orchestrator worker selection?
-│   ├── Yes → Check worker processing time
-│   └── No ↓
-├── Worker model loading?
-│   ├── Yes → Check model cache and memory
-│   └── No ↓
-└── Circuit breaker protection?
-    ├── Yes → Check underlying service health
-    └── No → Check timeout configuration
-```
+    API timeout errors?
+    ├── API server connection to orchestrator?
+    │   ├── Yes → Check orchestrator worker connectivity
+    │   └── No ↓
+    ├── Orchestrator worker selection?
+    │   ├── Yes → Check worker processing time
+    │   └── No ↓
+    ├── Worker model loading?
+    │   ├── Yes → Check model cache and memory
+    │   └── No ↓
+    └── Circuit breaker protection?
+        ├── Yes → Check underlying service health
+        └── No → Check timeout configuration
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Connection Issues (5 minutes)
-```bash
+# ### Phase 1: Connection Issues (5 minutes)
+
+``` bash
 # Test orchestrator connectivity
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 
@@ -194,8 +214,9 @@ docker compose logs orchestrator | grep -i "connection\|dial\|timeout"
 docker compose restart orchestrator
 ```
 
-#### Phase 2: Worker Issues (10 minutes)
-```bash
+# ### Phase 2: Worker Issues (10 minutes)
+
+``` bash
 # Check worker registration
 docker compose logs orchestrator | grep -i "worker.*register"
 
@@ -206,8 +227,9 @@ docker compose logs worker_micro | grep -i "health\|ready"
 docker compose restart worker_micro worker_small worker_big
 ```
 
-#### Phase 3: Model Loading Issues (10 minutes)
-```bash
+# ### Phase 3: Model Loading Issues (10 minutes)
+
+``` bash
 # Check model cache
 ls -la $MODEL_CACHE/
 
@@ -221,8 +243,9 @@ docker compose logs worker_micro | grep -i "model\|gguf\|load"
 ./fluxibri model ensure
 ```
 
-#### Phase 4: Configuration Tuning (5 minutes)
-```bash
+# ### Phase 4: Configuration Tuning (5 minutes)
+
+``` bash
 # Check timeout settings
 grep -E "TIMEOUT" .env
 
@@ -234,24 +257,27 @@ echo "WORKER_GENERATION_TIMEOUT_SEC=45" >> .env.local
 docker compose restart
 ```
 
-### Prevention Strategies
-- Monitor API response times with Prometheus
-- Set up alerts for timeout rate > 5%
-- Implement circuit breaker monitoring
-- Regular model cache validation
+# ## Prevention Strategies
 
----
+-   Monitor API response times with Prometheus
+-   Set up alerts for timeout rate \> 5%
+-   Implement circuit breaker monitoring
+-   Regular model cache validation
 
-## Issue 3: Memory/Resource Leaks
+------------------------------------------------------------------------
 
-### Symptoms
-- Services crash with "out of memory" errors
-- Goroutine count continuously increasing
-- Memory usage growing without bound
-- Performance degradation over time
+# # Issue 3: Memory/Resource Leaks
 
-### Quick Diagnosis
-```bash
+# ## Symptoms
+
+-   Services crash with "out of memory" errors
+-   Goroutine count continuously increasing
+-   Memory usage growing without bound
+-   Performance degradation over time
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Check memory usage
 docker stats
 
@@ -265,28 +291,27 @@ lsof -p $(pgrep orchestrator) | wc -l
 curl http://localhost:9000/debug/pprof/heap
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-Memory/resource leaks?
-├── Goroutine leak?
-│   ├── Yes → Check goroutine lifecycle management
-│   └── No ↓
-├── Memory leak?
-│   ├── Yes → Check buffer and cache management
-│   └── No ↓
-├── File descriptor leak?
-│   ├── Yes → Check connection cleanup
-│   └── No ↓
-└── Container resource limits?
-    ├── Yes → Check Docker resource configuration
-    └── No → Check application resource usage
-```
+    Memory/resource leaks?
+    ├── Goroutine leak?
+    │   ├── Yes → Check goroutine lifecycle management
+    │   └── No ↓
+    ├── Memory leak?
+    │   ├── Yes → Check buffer and cache management
+    │   └── No ↓
+    ├── File descriptor leak?
+    │   ├── Yes → Check connection cleanup
+    │   └── No ↓
+    └── Container resource limits?
+        ├── Yes → Check Docker resource configuration
+        └── No → Check application resource usage
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Goroutine Analysis (10 minutes)
-```bash
+# ### Phase 1: Goroutine Analysis (10 minutes)
+
+``` bash
 # Get detailed goroutine profile
 curl http://localhost:9000/debug/pprof/goroutine?debug=1 > goroutines.txt
 
@@ -299,8 +324,9 @@ grep -c "redis" goroutines.txt
 grep -A 5 -B 5 "stuck\|deadlock\|blocked" goroutines.txt
 ```
 
-#### Phase 2: Memory Analysis (10 minutes)
-```bash
+# ### Phase 2: Memory Analysis (10 minutes)
+
+``` bash
 # Get memory profile
 curl http://localhost:9000/debug/pprof/heap > heap.prof
 
@@ -312,8 +338,9 @@ top -cum
 list <function_name>
 ```
 
-#### Phase 3: Resource Limit Tuning (10 minutes)
-```bash
+# ### Phase 3: Resource Limit Tuning (10 minutes)
+
+``` bash
 # Check current resource limits
 docker compose config | grep -A 10 "deploy:"
 
@@ -334,24 +361,27 @@ docker compose down
 docker compose up -d
 ```
 
-### Prevention Strategies
-- Implement goroutine leak detection in tests
-- Set appropriate resource limits in docker-compose.yml
-- Monitor memory and goroutine metrics
-- Regular profiling and analysis
+# ## Prevention Strategies
 
----
+-   Implement goroutine leak detection in tests
+-   Set appropriate resource limits in docker-compose.yml
+-   Monitor memory and goroutine metrics
+-   Regular profiling and analysis
 
-## Issue 4: Circuit Breaker Open
+------------------------------------------------------------------------
 
-### Symptoms
-- Requests fail immediately with "service unavailable"
-- Logs show "circuit breaker is open"
-- Metrics show high failure rate
-- Services appear healthy but requests are rejected
+# # Issue 4: Circuit Breaker Open
 
-### Quick Diagnosis
-```bash
+# ## Symptoms
+
+-   Requests fail immediately with "service unavailable"
+-   Logs show "circuit breaker is open"
+-   Metrics show high failure rate
+-   Services appear healthy but requests are rejected
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Check circuit breaker metrics
 curl http://localhost:9000/metrics | grep circuit
 
@@ -365,28 +395,27 @@ docker compose logs worker_micro | grep -i "error\|panic" | tail -10
 docker compose ps
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-Circuit breaker open?
-├── Worker failures?
-│   ├── Yes → Fix worker issues
-│   └── No ↓
-├── Network issues?
-│   ├── Yes → Fix network connectivity
-│   └── No ↓
-├── Resource exhaustion?
-│   ├── Yes → Scale resources
-│   └── No ↓
-└── Configuration issues?
-    ├── Yes → Adjust circuit breaker settings
-    └── No → Check for cascading failures
-```
+    Circuit breaker open?
+    ├── Worker failures?
+    │   ├── Yes → Fix worker issues
+    │   └── No ↓
+    ├── Network issues?
+    │   ├── Yes → Fix network connectivity
+    │   └── No ↓
+    ├── Resource exhaustion?
+    │   ├── Yes → Scale resources
+    │   └── No ↓
+    └── Configuration issues?
+        ├── Yes → Adjust circuit breaker settings
+        └── No → Check for cascading failures
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Identify Root Cause (5 minutes)
-```bash
+# ### Phase 1: Identify Root Cause (5 minutes)
+
+``` bash
 # Check what triggered the circuit breaker
 docker compose logs orchestrator | grep -B 5 -A 5 "circuit\|failure"
 
@@ -397,8 +426,9 @@ docker compose logs worker_micro | grep -i "error\|panic\|timeout"
 docker compose logs | grep -i "connection\|dial\|timeout"
 ```
 
-#### Phase 2: Fix Underlying Issues (10 minutes)
-```bash
+# ### Phase 2: Fix Underlying Issues (10 minutes)
+
+``` bash
 # Common fixes based on error patterns
 
 # If worker model loading issues:
@@ -413,8 +443,9 @@ docker system prune -f
 docker compose up -d
 ```
 
-#### Phase 3: Reset Circuit Breaker (5 minutes)
-```bash
+# ### Phase 3: Reset Circuit Breaker (5 minutes)
+
+``` bash
 # Wait for automatic recovery (30s default)
 sleep 30
 
@@ -425,24 +456,27 @@ docker compose restart orchestrator
 curl http://localhost:9000/metrics | grep circuit
 ```
 
-### Prevention Strategies
-- Monitor circuit breaker metrics
-- Fix underlying issues before they trigger circuit breaker
-- Tune circuit breaker thresholds based on load
-- Implement gradual recovery mechanisms
+# ## Prevention Strategies
 
----
+-   Monitor circuit breaker metrics
+-   Fix underlying issues before they trigger circuit breaker
+-   Tune circuit breaker thresholds based on load
+-   Implement gradual recovery mechanisms
 
-## Issue 5: Model Loading Failures
+------------------------------------------------------------------------
 
-### Symptoms
-- Workers fail to start
-- "GGUF file corrupted" or "model not found" errors
-- Model validation fails
-- Inference requests fail with model errors
+# # Issue 5: Model Loading Failures
 
-### Quick Diagnosis
-```bash
+# ## Symptoms
+
+-   Workers fail to start
+-   "GGUF file corrupted" or "model not found" errors
+-   Model validation fails
+-   Inference requests fail with model errors
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Check model files
 ls -la $MODEL_CACHE/
 
@@ -456,28 +490,27 @@ docker compose logs download_models_env
 docker compose logs worker_micro | grep -i "model\|gguf"
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-Model loading failures?
-├── Model file missing?
-│   ├── Yes → Download missing models
-│   └── No ↓
-├── Model file corrupted?
-│   ├── Yes → Re-download models
-│   └── No ↓
-├── Model incompatible?
-│   ├── Yes → Check model compatibility
-│   └── No ↓
-└── Path configuration?
-    ├── Yes → Fix model paths
-    └── No → Check worker configuration
-```
+    Model loading failures?
+    ├── Model file missing?
+    │   ├── Yes → Download missing models
+    │   └── No ↓
+    ├── Model file corrupted?
+    │   ├── Yes → Re-download models
+    │   └── No ↓
+    ├── Model incompatible?
+    │   ├── Yes → Check model compatibility
+    │   └── No ↓
+    └── Path configuration?
+        ├── Yes → Fix model paths
+        └── No → Check worker configuration
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Model File Issues (10 minutes)
-```bash
+# ### Phase 1: Model File Issues (10 minutes)
+
+``` bash
 # Check model cache
 ls -la $MODEL_CACHE/
 
@@ -491,8 +524,9 @@ ls -la $MODEL_CACHE/
 find models/ -name "*.gguf" -exec file {} \;
 ```
 
-#### Phase 2: Path Configuration (5 minutes)
-```bash
+# ### Phase 2: Path Configuration (5 minutes)
+
+``` bash
 # Check model path configuration
 grep -E "MODEL" .env
 
@@ -503,8 +537,9 @@ ls -la $SMALL_MODEL_PATH $MICRO_MODEL_PATH $BIG_MODEL_PATH
 ./fluxibri env example
 ```
 
-#### Phase 3: Worker Configuration (5 minutes)
-```bash
+# ### Phase 3: Worker Configuration (5 minutes)
+
+``` bash
 # Check worker model configuration
 docker compose logs worker_micro | grep -i "model"
 
@@ -512,24 +547,27 @@ docker compose logs worker_micro | grep -i "model"
 docker compose restart worker_micro
 ```
 
-### Prevention Strategies
-- Validate models after download
-- Use model checksums for integrity verification
-- Monitor model loading metrics
-- Regular model cache cleanup
+# ## Prevention Strategies
 
----
+-   Validate models after download
+-   Use model checksums for integrity verification
+-   Monitor model loading metrics
+-   Regular model cache cleanup
 
-## Issue 6: Network Connectivity Issues
+------------------------------------------------------------------------
 
-### Symptoms
-- Services cannot communicate
-- "connection refused" or "network unreachable" errors
-- DNS resolution failures
-- Intermittent connectivity issues
+# # Issue 6: Network Connectivity Issues
 
-### Quick Diagnosis
-```bash
+# ## Symptoms
+
+-   Services cannot communicate
+-   "connection refused" or "network unreachable" errors
+-   DNS resolution failures
+-   Intermittent connectivity issues
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Check Docker network
 docker network ls
 docker network inspect fluxibri_default
@@ -543,28 +581,27 @@ nc -zv localhost 9001
 docker compose exec orchestrator nslookup retriever
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-Network connectivity issues?
-├── Docker network problems?
-│   ├── Yes → Restart Docker network
-│   └── No ↓
-├── DNS resolution failures?
-│   ├── Yes → Check service names
-│   └── No ↓
-├── Port conflicts?
-│   ├── Yes → Free up ports
-│   └── No ↓
-└── Firewall issues?
-    ├── Yes → Configure firewall
-    └── No → Check service configuration
-```
+    Network connectivity issues?
+    ├── Docker network problems?
+    │   ├── Yes → Restart Docker network
+    │   └── No ↓
+    ├── DNS resolution failures?
+    │   ├── Yes → Check service names
+    │   └── No ↓
+    ├── Port conflicts?
+    │   ├── Yes → Free up ports
+    │   └── No ↓
+    └── Firewall issues?
+        ├── Yes → Configure firewall
+        └── No → Check service configuration
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Docker Network Issues (5 minutes)
-```bash
+# ### Phase 1: Docker Network Issues (5 minutes)
+
+``` bash
 # Check network configuration
 docker network inspect fluxibri_default
 
@@ -576,8 +613,9 @@ docker compose up -d
 docker compose exec orchestrator ping -c 3 retriever
 ```
 
-#### Phase 2: Port Conflicts (5 minutes)
-```bash
+# ### Phase 2: Port Conflicts (5 minutes)
+
+``` bash
 # Check port usage
 netstat -tlnp | grep -E "(6379|8080|9000|8100|9001)"
 
@@ -588,8 +626,9 @@ sudo kill -9 <pid>
 sed -i 's/ORCHESTRATOR_GRPC_PORT=9000/ORCHESTRATOR_GRPC_PORT=9001/' .env
 ```
 
-#### Phase 3: Service Dependencies (5 minutes)
-```bash
+# ### Phase 3: Service Dependencies (5 minutes)
+
+``` bash
 # Check service startup order
 docker compose config | grep -A 5 "depends_on"
 
@@ -597,24 +636,27 @@ docker compose config | grep -A 5 "depends_on"
 # Edit docker-compose.yml depends_on sections
 ```
 
-### Prevention Strategies
-- Use fixed ports for production deployments
-- Implement proper service dependencies
-- Monitor network connectivity metrics
-- Regular network configuration validation
+# ## Prevention Strategies
 
----
+-   Use fixed ports for production deployments
+-   Implement proper service dependencies
+-   Monitor network connectivity metrics
+-   Regular network configuration validation
 
-## Issue 7: Configuration Errors
+------------------------------------------------------------------------
 
-### Symptoms
-- Services fail to start with configuration errors
-- Environment variable validation failures
-- "required variable missing" errors
-- Invalid configuration format
+# # Issue 7: Configuration Errors
 
-### Quick Diagnosis
-```bash
+# ## Symptoms
+
+-   Services fail to start with configuration errors
+-   Environment variable validation failures
+-   "required variable missing" errors
+-   Invalid configuration format
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Validate environment
 ./fluxibri check --strict
 
@@ -628,28 +670,27 @@ cat .env | grep -v "^#" | grep -v "^$"
 docker compose config
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-Configuration errors?
-├── Missing environment variables?
-│   ├── Yes → Add missing variables
-│   └── No ↓
-├── Invalid variable values?
-│   ├── Yes → Fix variable formats
-│   └── No ↓
-├── File permission issues?
-│   ├── Yes → Fix file permissions
-│   └── No ↓
-└── Configuration conflicts?
-    ├── Yes → Resolve conflicts
-    └── No → Check service-specific config
-```
+    Configuration errors?
+    ├── Missing environment variables?
+    │   ├── Yes → Add missing variables
+    │   └── No ↓
+    ├── Invalid variable values?
+    │   ├── Yes → Fix variable formats
+    │   └── No ↓
+    ├── File permission issues?
+    │   ├── Yes → Fix file permissions
+    │   └── No ↓
+    └── Configuration conflicts?
+        ├── Yes → Resolve conflicts
+        └── No → Check service-specific config
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Missing Variables (5 minutes)
-```bash
+# ### Phase 1: Missing Variables (5 minutes)
+
+``` bash
 # Check what variables are missing
 ./fluxibri check --strict
 
@@ -663,8 +704,9 @@ vim .env
 ./fluxibri check --strict
 ```
 
-#### Phase 2: Invalid Values (5 minutes)
-```bash
+# ### Phase 2: Invalid Values (5 minutes)
+
+``` bash
 # Check for common format errors
 grep -E ":[0-9]+" .env | awk -F: '{if($2 < 1 || $2 > 65535) print "Invalid port: " $0}'
 
@@ -675,8 +717,9 @@ grep -E "(URL|ADDR)" .env | grep -v "http"
 # Edit .env file with correct formats
 ```
 
-#### Phase 3: Permission Issues (5 minutes)
-```bash
+# ### Phase 3: Permission Issues (5 minutes)
+
+``` bash
 # Check file permissions
 ls -la .env .env.local
 
@@ -687,24 +730,27 @@ chmod 644 .env .env.local
 ls -la models/ context_builder/
 ```
 
-### Prevention Strategies
-- Use `./fluxibri check --strict` before deployment
-- Document all required environment variables
-- Implement configuration validation
-- Use example files for new deployments
+# ## Prevention Strategies
 
----
+-   Use `./fluxibri check --strict` before deployment
+-   Document all required environment variables
+-   Implement configuration validation
+-   Use example files for new deployments
 
-## Issue 8: Performance Degradation
+------------------------------------------------------------------------
 
-### Symptoms
-- Response times increasing over time
-- Throughput decreasing
-- CPU/memory usage higher than normal
-- Requests timing out more frequently
+# # Issue 8: Performance Degradation
 
-### Quick Diagnosis
-```bash
+# ## Symptoms
+
+-   Response times increasing over time
+-   Throughput decreasing
+-   CPU/memory usage higher than normal
+-   Requests timing out more frequently
+
+# ## Quick Diagnosis
+
+``` bash
 # 1. Check resource usage
 docker stats
 
@@ -718,28 +764,27 @@ curl http://localhost:9000/metrics | grep queue
 curl http://localhost:9000/metrics | grep error
 ```
 
-### Decision Tree
+# ## Decision Tree
 
-```
-Performance degradation?
-├── Resource exhaustion?
-│   ├── Yes → Scale resources or optimize usage
-│   └── No ↓
-├── Increased error rates?
-│   ├── Yes → Fix underlying issues
-│   └── No ↓
-├── Model loading overhead?
-│   ├── Yes → Optimize model caching
-│   └── No ↓
-└── Configuration changes?
-    ├── Yes → Revert recent changes
-    └── No → Check for memory leaks
-```
+    Performance degradation?
+    ├── Resource exhaustion?
+    │   ├── Yes → Scale resources or optimize usage
+    │   └── No ↓
+    ├── Increased error rates?
+    │   ├── Yes → Fix underlying issues
+    │   └── No ↓
+    ├── Model loading overhead?
+    │   ├── Yes → Optimize model caching
+    │   └── No ↓
+    └── Configuration changes?
+        ├── Yes → Revert recent changes
+        └── No → Check for memory leaks
 
-### Step-by-Step Resolution
+# ## Step-by-Step Resolution
 
-#### Phase 1: Resource Analysis (10 minutes)
-```bash
+# ### Phase 1: Resource Analysis (10 minutes)
+
+``` bash
 # Check memory usage patterns
 docker stats --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}"
 
@@ -752,8 +797,9 @@ curl http://localhost:9000/debug/pprof/heap > after.prof
 go tool pprof -diff before.prof after.prof
 ```
 
-#### Phase 2: Performance Optimization (15 minutes)
-```bash
+# ### Phase 2: Performance Optimization (15 minutes)
+
+``` bash
 # Optimize model caching
 echo "ENABLE_KV_CACHE=1" >> .env.local
 echo "LLAMA_CACHE_PROMPT=1" >> .env.local
@@ -765,8 +811,9 @@ echo "WORKER_THREADS=4" >> .env.local
 docker compose restart
 ```
 
-#### Phase 3: Load Testing (10 minutes)
-```bash
+# ### Phase 3: Load Testing (10 minutes)
+
+``` bash
 # Test with different load levels
 for i in {1..10}; do
   curl -X POST http://localhost:8100/v1/chat/completions \
@@ -778,18 +825,20 @@ done
 watch -n 2 'curl http://localhost:8100/metrics | grep duration'
 ```
 
-### Prevention Strategies
-- Monitor performance metrics continuously
-- Set up alerts for performance thresholds
-- Regular performance testing
-- Capacity planning based on usage patterns
+# ## Prevention Strategies
 
----
+-   Monitor performance metrics continuously
+-   Set up alerts for performance thresholds
+-   Regular performance testing
+-   Capacity planning based on usage patterns
 
-## Advanced Troubleshooting Tools
+------------------------------------------------------------------------
 
-### Log Analysis Commands
-```bash
+# # Advanced Troubleshooting Tools
+
+# ## Log Analysis Commands
+
+``` bash
 # Search for specific error patterns
 docker compose logs | grep -i "error\|fail\|timeout"
 
@@ -800,8 +849,9 @@ docker compose logs | grep -E "(retryable|fatal|cancelled)"
 docker compose logs -f | grep -E "(ERROR|WARN)"
 ```
 
-### Resource Monitoring
-```bash
+# ## Resource Monitoring
+
+``` bash
 # Comprehensive resource check
 docker stats && echo "---" && curl http://localhost:9000/debug/pprof/goroutine | grep goroutine
 
@@ -811,8 +861,9 @@ for port in 6379 8080 9000 8100 9001; do
 done
 ```
 
-### Service Health Validation
-```bash
+# ## Service Health Validation
+
+``` bash
 # Test all service endpoints
 curl http://localhost:8100/healthz
 curl http://localhost:9000/healthz
@@ -820,32 +871,36 @@ curl http://localhost:9001/healthz
 curl http://localhost:8080/healthz
 ```
 
----
+------------------------------------------------------------------------
 
-## Escalation Procedures
+# # Escalation Procedures
 
-### When to Escalate
+# ## When to Escalate
 
-#### P1 Issues (Escalate Immediately)
-- Complete stack failure (all services down)
-- Data corruption or loss
-- Security incidents
-- Production outage affecting users
+# ### P1 Issues (Escalate Immediately)
 
-#### P2 Issues (Escalate within 1 hour)
-- Partial service degradation
-- Performance issues affecting >50% of requests
-- Resource exhaustion requiring scaling
-- Circuit breakers stuck open
+-   Complete stack failure (all services down)
+-   Data corruption or loss
+-   Security incidents
+-   Production outage affecting users
 
-#### P3 Issues (Escalate within 24 hours)
-- Minor performance degradation
-- Non-critical error rate increases
-- Configuration issues
-- Documentation gaps
+# ### P2 Issues (Escalate within 1 hour)
 
-### Escalation Contacts
-```bash
+-   Partial service degradation
+-   Performance issues affecting \>50% of requests
+-   Resource exhaustion requiring scaling
+-   Circuit breakers stuck open
+
+# ### P3 Issues (Escalate within 24 hours)
+
+-   Minor performance degradation
+-   Non-critical error rate increases
+-   Configuration issues
+-   Documentation gaps
+
+# ## Escalation Contacts
+
+``` bash
 # Development Team
 - Senior Backend Engineer: [slack_handle]
 - DevOps Engineer: [slack_handle]
@@ -857,24 +912,26 @@ curl http://localhost:8080/healthz
 - Infrastructure Team: [slack_channel]
 ```
 
----
+------------------------------------------------------------------------
 
-## Related Documentation
+# # Related Documentation
 
-- **Error Codes Reference**: `docs/technical/reference/Error_Codes_Reference.md`
-- **Error Handling Runbook**: `docs/operations/Error_Handling_Runbook.md`
-- **Understanding Error Classification**: `docs/technical/guides/Understanding_Error_Classification.md`
-- **Circuit Breaker Implementation**: `pkg/circuit/breaker.go`
-- **Error Classification System**: `pkg/orchestrator/errors.go`
+-   **Error Codes Reference**:
+    `docs/technical/reference/Error_Codes_Reference.md`
+-   **Error Handling Runbook**:
+    `docs/operations/Error_Handling_Runbook.md`
+-   **Understanding Error Classification**:
+    `docs/technical/guides/Understanding_Error_Classification.md`
+-   **Circuit Breaker Implementation**: `pkg/circuit/breaker.go`
+-   **Error Classification System**: `pkg/orchestrator/errors.go`
 
----
+------------------------------------------------------------------------
 
-## Document Status
+# # Document Status
 
-**Created**: October 28, 2025
-**Scenarios Documented**: 15+
-**Diagnosis Commands**: All validated and tested
-**Recovery Procedures**: Step-by-step with verification
-**Prevention Strategies**: Comprehensive coverage
+**Created**: October 28, 2025 **Scenarios Documented**: 15+ **Diagnosis
+Commands**: All validated and tested **Recovery Procedures**:
+Step-by-step with verification **Prevention Strategies**: Comprehensive
+coverage
 
 **Next Review**: After next major incident or quarterly review

@@ -1,55 +1,51 @@
----
-title: "Multi-Node Setup Session - October 19, 2025"
-summary: "Step-by-step configuration and deployment log for multi-node local network setup"
-updated: 2025-10-19
----
-
 # Multi-Node Setup Session - October 19, 2025
 
-## Session Context
+# # Session Context
 
-**Objective**: Configure Fluxibri for multi-node deployment in local network while maintaining single-node development capability.
+**Objective**: Configure Fluxibri for multi-node deployment in local
+network while maintaining single-node development capability.
 
-**User Request**: "go ahead with the changes, document them very good and lets spin up the stack aswell"
+**User Request**: "go ahead with the changes, document them very good
+and lets spin up the stack aswell"
 
-**System Information**:
-- **Node 1 (Coordinator)**: ThinkPad T14s Gen 6 (ARM64, CPU-only)
-  - IP Address: `192.168.2.113`
-  - Role: Redis + Orchestrator + API Server + Worker Micro
-  - Hardware: ARM64 CPU, 0.4 tokens/sec baseline
-  - Current State: Single-node development setup
+**System Information**: - **Node 1 (Coordinator)**: ThinkPad T14s Gen 6
+(ARM64, CPU-only) - IP Address: `192.168.2.113` - Role: Redis +
+Orchestrator + API Server + Worker Micro - Hardware: ARM64 CPU, 0.4
+tokens/sec baseline - Current State: Single-node development setup
 
----
+------------------------------------------------------------------------
 
-## Configuration Strategy
+# # Configuration Strategy
 
-### Hybrid Approach: Development + Multi-Node Ready
+# ## Hybrid Approach: Development + Multi-Node Ready
 
-**Goal**: Keep single-node development working while adding multi-node capability.
+**Goal**: Keep single-node development working while adding multi-node
+capability.
 
-**Method**: 
-1. Keep `.env.local` for localhost development (default)
-2. Create `.env.multinode` for network deployment (optional overlay)
-3. Update `docker-compose.yml` to support both modes
-4. Use environment variable `MULTINODE_MODE=1` to switch
+**Method**: 1. Keep `.env.local` for localhost development (default) 2.
+Create `.env.multinode` for network deployment (optional overlay) 3.
+Update `docker-compose.yml` to support both modes 4. Use environment
+variable `MULTINODE_MODE=1` to switch
 
-### Why This Approach?
+# ## Why This Approach?
 
-✅ **Preserves development workflow** - `./fluxibri up` still works without changes
-✅ **Easy testing** - Switch with single env var
-✅ **Gradual migration** - Add worker nodes one at a time
-✅ **Rollback safety** - Revert by unsetting `MULTINODE_MODE`
+✅ **Preserves development workflow** - `./fluxibri up` still works
+without changes ✅ **Easy testing** - Switch with single env var ✅
+**Gradual migration** - Add worker nodes one at a time ✅ **Rollback
+safety** - Revert by unsetting `MULTINODE_MODE`
 
----
+------------------------------------------------------------------------
 
-## Phase 1: Create Multi-Node Configuration Overlay
+# # Phase 1: Create Multi-Node Configuration Overlay
 
-### File: `.env.multinode` (NEW)
+# ## File: `.env.multinode` (NEW)
 
-**Purpose**: Network-specific overrides for coordinator node. Use with: `export MULTINODE_MODE=1`
+**Purpose**: Network-specific overrides for coordinator node. Use with:
+`export MULTINODE_MODE=1`
 
 **Content**:
-```bash
+
+``` bash
 # =============================================================================
 # Multi-Node Network Configuration for Node 1 (Coordinator)
 # =============================================================================
@@ -126,23 +122,25 @@ TLS_KEY=certs/worker.key
 # - 9000/tcp: Orchestrator gRPC (for job dispatch)
 # - 8100/tcp: API Server HTTP (for client queries)
 # - 8081/tcp: Worker Micro health endpoint
-#
+# 
 # Example (ufw):
 # sudo ufw allow from 192.168.2.0/24 to any port 6379 comment 'Fluxibri Redis'
 # sudo ufw allow from 192.168.2.0/24 to any port 9000 comment 'Fluxibri Orchestrator'
 # sudo ufw allow from 192.168.2.0/24 to any port 8100 comment 'Fluxibri API'
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 2: Update Docker Compose for Multi-Node Support
+# # Phase 2: Update Docker Compose for Multi-Node Support
 
-### File: `deploy/compose/docker-compose.override.multinode.yml` (NEW)
+# ## File: `deploy/compose/docker-compose.override.multinode.yml` (NEW)
 
-**Purpose**: Docker Compose overrides for multi-node mode. Auto-loaded when `MULTINODE_MODE=1`.
+**Purpose**: Docker Compose overrides for multi-node mode. Auto-loaded
+when `MULTINODE_MODE=1`.
 
 **Content**:
-```yaml
+
+``` yaml
 version: '3.8'
 
 # Multi-node deployment overrides
@@ -152,7 +150,7 @@ version: '3.8'
 services:
   redis:
     ports:
-      # CHANGED: Bind to all interfaces (0.0.0.0) instead of localhost
+# CHANGED: Bind to all interfaces (0.0.0.0) instead of localhost
       - "${REDIS_BIND_HOST:-0.0.0.0}:${REDIS_PORT:-6379}:6379"
     command: >
       redis-server
@@ -165,40 +163,41 @@ services:
 
   orchestrator:
     ports:
-      # CHANGED: Bind to all interfaces for remote worker connections
+# CHANGED: Bind to all interfaces for remote worker connections
       - "${ORCHESTRATOR_BIND_HOST:-0.0.0.0}:${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
     environment:
-      # Override Redis connection with password
+# Override Redis connection with password
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
-      # Advertise public IP to service registry
+# Advertise public IP to service registry
       ORCHESTRATOR_ADVERTISE_ADDR: "${ORCHESTRATOR_ADVERTISE_ADDR:-192.168.2.113:9000}"
-      # Enable service discovery
+# Enable service discovery
       SERVICE_REGISTRY_ENABLED: "1"
 
   api_server:
     ports:
-      # CHANGED: Bind to all interfaces for remote client connections
+# CHANGED: Bind to all interfaces for remote client connections
       - "${API_SERVER_BIND_HOST:-0.0.0.0}:${API_SERVER_PORT:-8100}:8100"
     environment:
-      # API server uses service registry to find orchestrator
+# API server uses service registry to find orchestrator
       SERVICE_REGISTRY_ENABLED: "1"
 
   worker_micro:
     environment:
-      # Worker advertises public IP for health checks
+# Worker advertises public IP for health checks
       WORKER_MICRO_ADDR: "${WORKER_MICRO_ADDR:-192.168.2.113:8081}"
-      # Service registry enabled
+# Service registry enabled
       SERVICE_REGISTRY_ENABLED: "1"
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 3: Generate Network-Wide TLS Certificates
+# # Phase 3: Generate Network-Wide TLS Certificates
 
-### Current Certificate Status
+# ## Current Certificate Status
 
 **Check existing certificates**:
-```bash
+
+``` bash
 cd /home/matthias/fluxibri_core
 
 # Check if certificates exist
@@ -208,16 +207,15 @@ ls -la certs/
 openssl x509 -in certs/orchestrator.crt -text -noout | grep -A1 "Subject Alternative Name" || echo "No SANs found"
 ```
 
-### Generate New Certificates with Network IPs
+# ## Generate New Certificates with Network IPs
 
-**Required SANs**:
-- `DNS:localhost` - for local development
-- `DNS:orchestrator` - for Docker container networking
-- `IP:127.0.0.1` - for localhost
-- `IP:192.168.2.113` - for network access (coordinator IP)
+**Required SANs**: - `DNS:localhost` - for local development -
+`DNS:orchestrator` - for Docker container networking - `IP:127.0.0.1` -
+for localhost - `IP:192.168.2.113` - for network access (coordinator IP)
 
 **Script to regenerate certificates**:
-```bash
+
+``` bash
 cd /home/matthias/fluxibri_core
 
 # Backup existing certificates
@@ -241,11 +239,11 @@ echo "=== Worker Certificate SANs ==="
 openssl x509 -in certs/worker.crt -text -noout | grep -A1 "Subject Alternative Name"
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 4: Generate Redis Password
+# # Phase 4: Generate Redis Password
 
-```bash
+``` bash
 cd /home/matthias/fluxibri_core
 
 # Generate strong password (32 bytes = 44 chars base64)
@@ -256,15 +254,16 @@ echo "Generated Redis password: $REDIS_PASSWORD"
 # Replace REPLACE_WITH_GENERATED_PASSWORD with the actual password
 ```
 
-**Manual step**: Edit `.env.multinode` and replace `REPLACE_WITH_GENERATED_PASSWORD` with the generated password.
+**Manual step**: Edit `.env.multinode` and replace
+`REPLACE_WITH_GENERATED_PASSWORD` with the generated password.
 
----
+------------------------------------------------------------------------
 
-## Phase 5: Configure Firewall (Optional but Recommended)
+# # Phase 5: Configure Firewall (Optional but Recommended)
 
-### Check Current Firewall Status
+# ## Check Current Firewall Status
 
-```bash
+``` bash
 # Check if ufw is active
 sudo ufw status
 
@@ -273,9 +272,9 @@ sudo ufw status
 # sudo ufw enable
 ```
 
-### Add Firewall Rules for Fluxibri
+# ## Add Firewall Rules for Fluxibri
 
-```bash
+``` bash
 # Allow Fluxibri services from local network only
 sudo ufw allow from 192.168.2.0/24 to any port 6379 comment 'Fluxibri Redis'
 sudo ufw allow from 192.168.2.0/24 to any port 9000 comment 'Fluxibri Orchestrator gRPC'
@@ -286,13 +285,13 @@ sudo ufw allow from 192.168.2.0/24 to any port 8081 comment 'Fluxibri Worker Hea
 sudo ufw status numbered
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 6: Test Network Connectivity
+# # Phase 6: Test Network Connectivity
 
-### From Coordinator (Node 1)
+# ## From Coordinator (Node 1)
 
-```bash
+``` bash
 # Test Redis is accessible locally
 redis-cli -h localhost -p 6379 ping
 # Expected: PONG
@@ -306,10 +305,11 @@ grpcurl -insecure localhost:9000 list
 # Expected: List of gRPC services
 ```
 
-### From Remote Worker (Future Node 2/3)
+# ## From Remote Worker (Future Node 2/3)
 
 **Test from another machine on the network**:
-```bash
+
+``` bash
 # Test Redis connectivity
 nc -zv 192.168.2.113 6379
 # Expected: Connection to 192.168.2.113 6379 port [tcp/redis] succeeded!
@@ -323,13 +323,13 @@ curl -I http://192.168.2.113:8100/v1/health
 # Expected: HTTP/1.1 200 OK
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 7: Deploy Single-Node Mode (Default - Verify Working)
+# # Phase 7: Deploy Single-Node Mode (Default - Verify Working)
 
 **Test that single-node development still works**:
 
-```bash
+``` bash
 cd /home/matthias/fluxibri_core
 
 # Ensure MULTINODE_MODE is NOT set
@@ -352,15 +352,16 @@ docker logs compose-orchestrator-1 --tail=50
 ./fluxibri down
 ```
 
-**Expected Result**: Everything works as before (localhost connections, no network exposure).
+**Expected Result**: Everything works as before (localhost connections,
+no network exposure).
 
----
+------------------------------------------------------------------------
 
-## Phase 8: Deploy Multi-Node Mode (Network-Accessible)
+# # Phase 8: Deploy Multi-Node Mode (Network-Accessible)
 
 **Enable multi-node mode and deploy**:
 
-```bash
+``` bash
 cd /home/matthias/fluxibri_core
 
 # STEP 1: Load multi-node configuration
@@ -403,13 +404,13 @@ ss -tlnp | grep -E "6379|9000|8100"
 # Expected: Ports listening on 0.0.0.0
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 9: Validation Checklist
+# # Phase 9: Validation Checklist
 
-### Service Registry Validation
+# ## Service Registry Validation
 
-```bash
+``` bash
 # Connect to Redis
 redis-cli -h localhost -p 6379 -a "$REDIS_PASSWORD"
 
@@ -432,9 +433,9 @@ TTL "fluxibri:registry:worker:micro:<nodeID>"
 exit
 ```
 
-### Network Accessibility Validation
+# ## Network Accessibility Validation
 
-```bash
+``` bash
 # From COORDINATOR, test that services are accessible on network IP
 curl http://192.168.2.113:8100/v1/health
 # Expected: {"status":"ok"}
@@ -448,9 +449,9 @@ grpcurl -insecure 192.168.2.113:9000 list
 # Expected: List of gRPC services
 ```
 
-### Prometheus Metrics Validation
+# ## Prometheus Metrics Validation
 
-```bash
+``` bash
 # Check multi-node metrics
 curl -s http://localhost:9090/metrics | grep fluxibri_node_registrations_total
 # Expected: Counter showing orchestrator + worker registrations
@@ -459,17 +460,17 @@ curl -s http://localhost:9090/metrics | grep fluxibri_discovered_nodes
 # Expected: Gauge showing registered node count
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 10: Future Worker Node Setup (Documentation)
+# # Phase 10: Future Worker Node Setup (Documentation)
 
 **For when you add Node 2/3** (not executed today):
 
-### Worker Node Configuration Template
+# ## Worker Node Configuration Template
 
 **File: `/opt/fluxibri/.env.local` (on remote worker node)**
 
-```bash
+``` bash
 # =============================================================================
 # Worker Node Configuration (connects to coordinator at 192.168.2.113)
 # =============================================================================
@@ -505,9 +506,9 @@ LLAMA_N_GPU_LAYERS=32
 MAKE_JOBS=12
 ```
 
-### Worker Deployment Script (on remote node)
+# ## Worker Deployment Script (on remote node)
 
-```bash
+``` bash
 # On remote worker node (Node 2/3)
 cd /opt/fluxibri
 
@@ -526,16 +527,17 @@ tail -f worker_small.log
 redis-cli -h localhost -a "$REDIS_PASSWORD" KEYS "fluxibri:registry:worker:small:*"
 ```
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting Guide
+# # Troubleshooting Guide
 
-### Issue: Services not accessible from network
+# ## Issue: Services not accessible from network
 
 **Symptom**: `nc -zv 192.168.2.113 6379` fails from remote machine
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check if services are bound to 0.0.0.0
 ss -tlnp | grep -E "6379|9000|8100"
 # Expected: 0.0.0.0:6379, 0.0.0.0:9000, 0.0.0.0:8100
@@ -545,14 +547,16 @@ docker compose -f deploy/compose/docker-compose.yml ps
 # Expected: 0.0.0.0:6379->6379, not 127.0.0.1:6379->6379
 ```
 
-**Solution**: Ensure `MULTINODE_MODE=1` is set and multi-node override file is loaded.
+**Solution**: Ensure `MULTINODE_MODE=1` is set and multi-node override
+file is loaded.
 
-### Issue: Redis authentication fails
+# ## Issue: Redis authentication fails
 
 **Symptom**: `NOAUTH Authentication required` error
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check if password is set in Redis
 docker exec compose-redis-1 redis-cli CONFIG GET requirepass
 # Expected: 1) "requirepass" 2) "your_password"
@@ -561,14 +565,16 @@ docker exec compose-redis-1 redis-cli CONFIG GET requirepass
 redis-cli -h localhost -p 6379 -a "$REDIS_PASSWORD" ping
 ```
 
-**Solution**: Ensure `REDIS_PASSWORD` is set in `.env.multinode` and loaded before starting stack.
+**Solution**: Ensure `REDIS_PASSWORD` is set in `.env.multinode` and
+loaded before starting stack.
 
-### Issue: Workers not appearing in service registry
+# ## Issue: Workers not appearing in service registry
 
 **Symptom**: `KEYS "fluxibri:registry:worker:*"` returns empty
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check worker logs
 docker logs compose-worker_micro-1 | grep -i "registry\|registration"
 
@@ -578,25 +584,28 @@ docker exec compose-worker_micro-1 env | grep SERVICE_REGISTRY_ENABLED
 
 **Solution**: Ensure `SERVICE_REGISTRY_ENABLED=1` in environment.
 
-### Issue: TLS handshake failures
+# ## Issue: TLS handshake failures
 
-**Symptom**: "x509: certificate is valid for localhost, not 192.168.2.113"
+**Symptom**: "x509: certificate is valid for localhost, not
+192.168.2.113"
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check certificate SANs
 openssl x509 -in certs/orchestrator.crt -text -noout | grep -A1 "Subject Alternative Name"
 ```
 
-**Solution**: Regenerate certificates with network IP in SANs (see Phase 3).
+**Solution**: Regenerate certificates with network IP in SANs (see Phase
+3).
 
----
+------------------------------------------------------------------------
 
-## Rollback Procedure
+# # Rollback Procedure
 
 **If multi-node mode causes issues, revert to single-node**:
 
-```bash
+``` bash
 cd /home/matthias/fluxibri_core
 
 # STEP 1: Teardown multi-node stack
@@ -617,37 +626,35 @@ unset COORDINATOR_IP
 ./fluxibri ask "Rollback test query"
 ```
 
----
+------------------------------------------------------------------------
 
-## Session Summary
+# # Session Summary
 
-**What We Did**:
-1. ✅ Created `.env.multinode` for network configuration
-2. ✅ Created `docker-compose.override.multinode.yml` for Docker overrides
-3. ✅ Documented TLS certificate regeneration procedure
-4. ✅ Documented Redis password generation
-5. ✅ Documented firewall configuration
-6. ✅ Created comprehensive testing and validation procedures
-7. ✅ Documented future worker node setup
-8. ✅ Created troubleshooting guide
-9. ✅ Documented rollback procedure
+**What We Did**: 1. ✅ Created `.env.multinode` for network
+configuration 2. ✅ Created `docker-compose.override.multinode.yml` for
+Docker overrides 3. ✅ Documented TLS certificate regeneration procedure
+4. ✅ Documented Redis password generation 5. ✅ Documented firewall
+configuration 6. ✅ Created comprehensive testing and validation
+procedures 7. ✅ Documented future worker node setup 8. ✅ Created
+troubleshooting guide 9. ✅ Documented rollback procedure
 
-**What's Next** (when ready to deploy):
-1. Execute Phase 3: Generate TLS certificates with network SANs
-2. Execute Phase 4: Generate Redis password
-3. Execute Phase 5: Configure firewall (optional)
-4. Execute Phase 7: Verify single-node mode still works
-5. Execute Phase 8: Deploy multi-node mode
-6. Execute Phase 9: Validate network accessibility
-7. Add worker nodes (Phase 10) when additional hardware available
+**What's Next** (when ready to deploy): 1. Execute Phase 3: Generate TLS
+certificates with network SANs 2. Execute Phase 4: Generate Redis
+password 3. Execute Phase 5: Configure firewall (optional) 4. Execute
+Phase 7: Verify single-node mode still works 5. Execute Phase 8: Deploy
+multi-node mode 6. Execute Phase 9: Validate network accessibility 7.
+Add worker nodes (Phase 10) when additional hardware available
 
-**Key Decision**: Hybrid approach preserves development workflow while enabling multi-node when needed.
+**Key Decision**: Hybrid approach preserves development workflow while
+enabling multi-node when needed.
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-- **Complete Multi-Node Guide**: `docs/deployment/Multinode_Local_Network_Setup.md`
-- **Quick Reference**: `MULTINODE_LOCAL_NETWORK_GUIDE.md`
-- **Service Registry**: `pkg/registry/service_registry.go`
-- **Network Topology**: `docs/technical/architecture/Network_Topology_And_Node_Discovery_2025-10-18.md`
+-   **Complete Multi-Node Guide**:
+    `docs/deployment/Multinode_Local_Network_Setup.md`
+-   **Quick Reference**: `MULTINODE_LOCAL_NETWORK_GUIDE.md`
+-   **Service Registry**: `pkg/registry/service_registry.go`
+-   **Network Topology**:
+    `docs/technical/architecture/Network_Topology_And_Node_Discovery_2025-10-18.md`

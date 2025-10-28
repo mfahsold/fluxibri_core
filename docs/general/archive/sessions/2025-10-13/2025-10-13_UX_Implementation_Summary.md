@@ -6,14 +6,14 @@ updated: 2025-10-13
 
 # Quickstart UX Implementation Summary
 
-## What Was Implemented
+# # What Was Implemented
 
 ✅ **Phase Timing Breakdown** - Track time spent in each phase
-✅ **Enhanced Preflight Checks** - Fail fast on missing prerequisites  
+✅ **Enhanced Preflight Checks** - Fail fast on missing prerequisites
 ✅ **Viper Prefetch** - Pre-load config values for speed
 ✅ **Progress Indicators** - Show spinners during long operations
 
-## Files Modified
+# # Files Modified
 
 1. **scripts/quickstart/common.sh** (+40 lines)
    - Added timing arrays and functions
@@ -36,9 +36,9 @@ updated: 2025-10-13
 5. **scripts/bootstrap/quickstart.sh** (+2 lines)
    - Calls `qs_print_timing_summary()` at end
 
-## Testing Results
+# # Testing Results
 
-### Phase Timing
+# ## Phase Timing
 ```bash
 $ source scripts/quickstart/common.sh
 $ qs_phase_start "test" "Test phase"
@@ -58,7 +58,7 @@ $ qs_print_timing_summary
 ```
 ✅ **Status**: Working correctly
 
-### Preflight Checks
+# ## Preflight Checks
 ```bash
 $ source scripts/quickstart/prepare.sh
 $ quickstart_preflight
@@ -70,7 +70,7 @@ $ quickstart_preflight
 ```
 ✅ **Status**: Working correctly, detects missing commands
 
-### Viper Prefetch
+# ## Viper Prefetch
 ```bash
 $ source scripts/quickstart/viper_bridge.sh
 $ time qs_viper_prefetch
@@ -78,14 +78,14 @@ real    0m0.211s  # Prefetch (parallel)
 $ time for i in {1..5}; do qs_viper_registry >/dev/null; done
 real    0m0.018s  # 5 cached calls
 ```
-**Performance**: 
+**Performance**:
 - Prefetch: 0.2s (6 parallel queries)
 - Cached access: 0.018s for 5 calls (0.0036s per call)
 - **Speedup**: ~140× faster (0.5s → 0.0036s per call)
 
 ✅ **Status**: Working correctly, massive speedup
 
-### Progress Spinner
+# ## Progress Spinner
 ```bash
 $ . scripts/lib/common.sh
 $ sleep 2 & flux_spinner $! "Testing spinner"
@@ -93,9 +93,9 @@ Testing spinner✅
 ```
 ✅ **Status**: Working correctly, shows animation
 
-## Usage Examples
+# # Usage Examples
 
-### For Users
+# ## For Users
 ```bash
 # Run quickstart - automatically uses all features
 ./scripts/quickstart.sh --force-build --prebuild-all
@@ -109,12 +109,12 @@ Testing spinner✅
 # ✅ Build artefacts (12s)
 # ...
 # 📊 Phase Timings:
-#    Prepare environment:3s
-#    Build artefacts:12s
-#    Total: 15s
+# Prepare environment:3s
+# Build artefacts:12s
+# Total: 15s
 ```
 
-### For Developers
+# ## For Developers
 
 **Using timing in scripts**:
 ```bash
@@ -162,15 +162,15 @@ build_pid=$!
 flux_spinner $build_pid "Building Docker image"
 ```
 
-## Performance Metrics
+# # Performance Metrics
 
-### Before Optimization
+# ## Before Optimization
 - Config access: ~0.5s × 18 calls = ~9s overhead
 - No preflight: Fail late (after 5+ min of work)
 - No timing: Can't identify bottlenecks
 - No progress: "Is it frozen?" confusion
 
-### After Optimization
+# ## After Optimization
 - Config access: 0.2s prefetch + 0.018s × 18 calls = ~0.22s overhead
   - **Savings: ~8.78s per run**
 - Preflight: Fail in <1s (before any work)
@@ -180,9 +180,9 @@ flux_spinner $build_pid "Building Docker image"
 - Spinners: Visual progress feedback
   - **Value: Better perceived performance**
 
-## Next Steps
+# # Next Steps
 
-### Immediate (Done ✅)
+# ## Immediate (Done ✅)
 - [x] Implement timing infrastructure
 - [x] Add preflight checks
 - [x] Add viper prefetch
@@ -191,23 +191,23 @@ flux_spinner $build_pid "Building Docker image"
 - [x] Update CHANGELOG.md
 - [x] Create documentation
 
-### Short-term (Next)
+# ## Short-term (Next)
 - [ ] Test full quickstart run end-to-end
 - [ ] Use spinners in build.sh for Docker builds
 - [ ] Add preflight auto-fix (offer to install missing packages)
 - [ ] Update AGENTS.md with new patterns
 
-### Medium-term (Future)
+# ## Medium-term (Future)
 - [ ] Historical timing database (track trends)
 - [ ] Adaptive prefetch (learn frequently-used values)
 - [ ] Phase dependencies (parallel execution)
 - [ ] Progress estimation (based on historical data)
 
-## Known Issues
+# # Known Issues
 
 None currently. All features tested and working.
 
-## Rollback Instructions
+# # Rollback Instructions
 
 If any feature causes problems:
 
@@ -227,7 +227,7 @@ git checkout HEAD~1 -- \
 - **Prefetch**: Comment out `qs_viper_prefetch` call
 - **Spinner**: Don't use `flux_spinner` in new code
 
-## Success Criteria
+# # Success Criteria
 
 ✅ **Phase Timing**:
 - [x] All phases tracked with start/end times
@@ -251,7 +251,7 @@ git checkout HEAD~1 -- \
 - [x] Success/failure clearly indicated
 - [x] No impact on CI/automation
 
-## Conclusion
+# # Conclusion
 
 All 4 optimization features successfully implemented and tested:
 - **Phase Timing**: Provides observability into quickstart performance

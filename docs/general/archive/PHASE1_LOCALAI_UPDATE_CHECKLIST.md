@@ -1,20 +1,13 @@
----
-title: "Phase 1 Quick Start: LocalAI v3.1.0 Update"
-summary: "1-hour checklist to safely update LocalAI with zero downtime"
-updated: 2025-10-22
----
-
 # Phase 1: LocalAI v3.1.0 Update - Quick Start
 
-**Duration**: ~1 hour (mostly waiting for Docker operations)
-**Risk Level**: LOW ✅ (backward compatible)
-**Rollback Time**: 2 minutes
+**Duration**: \~1 hour (mostly waiting for Docker operations) **Risk
+Level**: LOW ✅ (backward compatible) **Rollback Time**: 2 minutes
 
----
+------------------------------------------------------------------------
 
-## Pre-Flight Check (5 min)
+# # Pre-Flight Check (5 min)
 
-```bash
+``` bash
 # 1. Verify current LocalAI version
 docker inspect localai/localai:v3.0.0 --format='{{.Config.Image}}'
 # Expected: localai/localai:v3.0.0
@@ -26,11 +19,11 @@ docker compose -f deploy/compose/docker-compose.yml ps | grep -E "localai|orches
 curl -s http://localhost:8080/v1/models | jq '.data | length'
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 1: Pull New Version (5 min)
+# # Step 1: Pull New Version (5 min)
 
-```bash
+``` bash
 # Pull latest LocalAI image
 docker pull localai/localai:latest
 
@@ -43,17 +36,18 @@ docker pull localai/localai:v3.1.0
 ```
 
 **⚠️ If you want a SPECIFIC version:**
-```bash
+
+``` bash
 # Check available versions
 curl -s 'https://registry.hub.docker.com/v2/repositories/localai/localai/tags/?page_size=50' | jq '.results[] | .name' | head -20
 # Or visit: https://hub.docker.com/r/localai/localai/tags
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 2: Create Test Branch (2 min)
+# # Step 2: Create Test Branch (2 min)
 
-```bash
+``` bash
 # Create isolated test branch
 git checkout -b feature/localai-v3.1.0-upgrade
 
@@ -62,30 +56,31 @@ git branch --show-current
 # Expected: feature/localai-v3.1.0-upgrade
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 3: Update docker-compose.yml (1 min)
+# # Step 3: Update docker-compose.yml (1 min)
 
-**File**: `deploy/compose/docker-compose.yml`
-**Line**: 251
+**File**: `deploy/compose/docker-compose.yml` **Line**: 251
 
-### Before
-```yaml
+# ## Before
+
+``` yaml
 localai:
   <<: *fluxibri-service
   image: "${LOCALAI_IMAGE:-localai/localai:v3.0.0}"
 ```
 
-### After
-```yaml
+# ## After
+
+``` yaml
 localai:
   <<: *fluxibri-service
   image: "${LOCALAI_IMAGE:-localai/localai:v3.1.0}"
 ```
 
-### Using Command Line
+# ## Using Command Line
 
-```bash
+``` bash
 # Update the file
 sed -i 's|localai:v3\.0\.0|localai:v3.1.0|g' deploy/compose/docker-compose.yml
 
@@ -94,11 +89,11 @@ grep "LOCALAI_IMAGE" deploy/compose/docker-compose.yml
 # Expected: image: "${LOCALAI_IMAGE:-localai/localai:v3.1.0}"
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 4: Stop Current Stack (2 min)
+# # Step 4: Stop Current Stack (2 min)
 
-```bash
+``` bash
 # Stop all services
 docker compose -f deploy/compose/docker-compose.yml down
 
@@ -110,11 +105,11 @@ docker ps | grep localai
 # Expected: (empty - no results)
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 5: Start Stack with New Version (5 min)
+# # Step 5: Start Stack with New Version (5 min)
 
-```bash
+``` bash
 # Start stack
 docker compose -f deploy/compose/docker-compose.yml up -d
 
@@ -127,13 +122,13 @@ docker compose -f deploy/compose/docker-compose.yml ps
 # Expected: All 8 services running (api_server, orchestrator, localai, ollama, redis, etc.)
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 6: Smoke Tests (10 min)
+# # Step 6: Smoke Tests (10 min)
 
-### Test 1: LocalAI Direct Endpoint
+# ## Test 1: LocalAI Direct Endpoint
 
-```bash
+``` bash
 # Get available models
 curl -s http://localhost:8080/v1/models | jq '.data[0]'
 # Expected: Model info like gpt-3.5-turbo
@@ -150,9 +145,9 @@ curl -s -X POST http://localhost:8080/v1/chat/completions \
 # Expected: "4" or similar
 ```
 
-### Test 2: Via Fluxibri API Server
+# ## Test 2: Via Fluxibri API Server
 
-```bash
+``` bash
 # Test through the API wrapper
 curl -s -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -165,18 +160,18 @@ curl -s -X POST http://localhost:8100/v1/chat/completions \
 # Expected: Some response from LocalAI
 ```
 
-### Test 3: Orchestrator HTTP Backend Registration
+# ## Test 3: Orchestrator HTTP Backend Registration
 
-```bash
+``` bash
 # Check logs for successful registration
 docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i "registered\|http-localai"
 
 # Expected: "Registered LocalAI as virtual worker: name=http-localai-big, tier=big"
 ```
 
-### Test 4: Streaming (Optional)
+# ## Test 4: Streaming (Optional)
 
-```bash
+``` bash
 # Test streaming endpoint
 curl -s -X POST http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -189,11 +184,11 @@ curl -s -X POST http://localhost:8080/v1/chat/completions \
 # Expected: Streaming output (data: {...}, data: {...}, etc.)
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 7: Error Check (5 min)
+# # Step 7: Error Check (5 min)
 
-```bash
+``` bash
 # Check for any errors in LocalAI logs
 docker compose -f deploy/compose/docker-compose.yml logs localai | grep -i error
 
@@ -210,11 +205,11 @@ docker compose -f deploy/compose/docker-compose.yml logs api_server | tail -20
 # Expected: Healthy service logs, no connection errors
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 8: Performance Check (5 min) - Optional
+# # Step 8: Performance Check (5 min) - Optional
 
-```bash
+``` bash
 # Measure latency (time this command)
 time curl -s -X POST http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -233,11 +228,11 @@ docker stats localai --no-stream | tail -1
 # If > 6GB, might need context size adjustment
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 9: Commit Changes (5 min)
+# # Step 9: Commit Changes (5 min)
 
-```bash
+``` bash
 # Check what changed
 git diff deploy/compose/docker-compose.yml
 
@@ -256,11 +251,11 @@ git commit -m "chore(localai): upgrade from v3.0.0 to v3.1.0
 git log --oneline | head -1
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 10: Create Pull Request (5 min)
+# # Step 10: Create Pull Request (5 min)
 
-```bash
+``` bash
 # Push branch
 git push origin feature/localai-v3.1.0-upgrade
 
@@ -268,24 +263,24 @@ git push origin feature/localai-v3.1.0-upgrade
 echo "Push this URL to GitHub: https://github.com/mfahsold/fluxibri_core/pull/new/feature/localai-v3.1.0-upgrade"
 ```
 
-### PR Description Template
+# ## PR Description Template
 
-```markdown
-## LocalAI Update: v3.0.0 → v3.1.0
+``` markdown
+# # LocalAI Update: v3.0.0 → v3.1.0
 
-### Changes
+# ## Changes
 - Updated LocalAI image version in docker-compose.yml
 - Verified all endpoints work correctly
 - No API breaking changes detected
 
-### Testing
+# ## Testing
 - ✅ Direct API endpoints tested (`/v1/models`, `/v1/chat/completions`)
 - ✅ Fluxibri cascade routing works with new version
 - ✅ HTTP backend adapter registration verified
 - ✅ Streaming responses working
 - ✅ Memory/performance acceptable
 
-### Checklist
+# ## Checklist
 - [x] docker-compose.yml updated
 - [x] Tests pass
 - [x] No breaking API changes
@@ -293,18 +288,17 @@ echo "Push this URL to GitHub: https://github.com/mfahsold/fluxibri_core/pull/ne
 - [x] Performance verified
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 11: Code Review & Merge (Variable)
+# # Step 11: Code Review & Merge (Variable)
 
-**Things Reviewers Should Check:**
-- ✅ Version correctly updated (v3.0.0 → v3.1.0)
-- ✅ No other files modified
-- ✅ Smoke test results in PR comments
-- ✅ No breaking API changes mentioned
+**Things Reviewers Should Check:** - ✅ Version correctly updated
+(v3.0.0 → v3.1.0) - ✅ No other files modified - ✅ Smoke test results
+in PR comments - ✅ No breaking API changes mentioned
 
 **After Approval:**
-```bash
+
+``` bash
 # Merge PR (via GitHub or CLI)
 git checkout main
 git pull origin main
@@ -312,13 +306,13 @@ git merge feature/localai-v3.1.0-upgrade
 git push origin main
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 12: Verify Production (5 min)
+# # Step 12: Verify Production (5 min)
 
 **After merged to main:**
 
-```bash
+``` bash
 # Pull latest main
 git checkout main
 git pull origin main
@@ -336,11 +330,11 @@ curl -s http://localhost:8080/v1/models | jq '.data | length'
 # Expected: Chat response, all services healthy
 ```
 
----
+------------------------------------------------------------------------
 
-## Rollback Procedure (If Issues - 2 min)
+# # Rollback Procedure (If Issues - 2 min)
 
-```bash
+``` bash
 # If something goes wrong, rollback is simple:
 
 # Option 1: Undo the commit
@@ -356,33 +350,34 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 curl -s http://localhost:8080/v1/models
 ```
 
----
+------------------------------------------------------------------------
 
-## Checklist ✅
+# # Checklist ✅
 
-- [ ] Pre-flight checks passed (current version verified)
-- [ ] New version pulled (`docker pull localai/localai:v3.1.0`)
-- [ ] Test branch created (`feature/localai-v3.1.0-upgrade`)
-- [ ] docker-compose.yml updated (line 251)
-- [ ] Stack stopped cleanly
-- [ ] Stack started with new version
-- [ ] Smoke test 1 passed (direct `/v1/models`)
-- [ ] Smoke test 2 passed (via API server)
-- [ ] Smoke test 3 passed (orchestrator registration)
-- [ ] Error logs reviewed (no issues)
-- [ ] Performance acceptable (latency reasonable)
-- [ ] Changes committed
-- [ ] PR created
-- [ ] PR reviewed and approved
-- [ ] Changes merged to main
-- [ ] Production verification passed
+-   [ ] Pre-flight checks passed (current version verified)
+-   [ ] New version pulled (`docker pull localai/localai:v3.1.0`)
+-   [ ] Test branch created (`feature/localai-v3.1.0-upgrade`)
+-   [ ] docker-compose.yml updated (line 251)
+-   [ ] Stack stopped cleanly
+-   [ ] Stack started with new version
+-   [ ] Smoke test 1 passed (direct `/v1/models`)
+-   [ ] Smoke test 2 passed (via API server)
+-   [ ] Smoke test 3 passed (orchestrator registration)
+-   [ ] Error logs reviewed (no issues)
+-   [ ] Performance acceptable (latency reasonable)
+-   [ ] Changes committed
+-   [ ] PR created
+-   [ ] PR reviewed and approved
+-   [ ] Changes merged to main
+-   [ ] Production verification passed
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### LocalAI Container Won't Start
-```bash
+# ## LocalAI Container Won't Start
+
+``` bash
 # Check logs
 docker compose logs localai | tail -50
 
@@ -397,8 +392,9 @@ lsof -i :8080  # Kill any process on 8080
 docker pull localai/localai:v3.1.0 --no-cache
 ```
 
-### Models Not Loading
-```bash
+# ## Models Not Loading
+
+``` bash
 # Check model directory
 ls -la ~/fluxibri-models/
 
@@ -411,8 +407,9 @@ sleep 20
 curl http://localhost:8080/v1/models
 ```
 
-### API Endpoint Not Responding
-```bash
+# ## API Endpoint Not Responding
+
+``` bash
 # Check if container running
 docker ps | grep localai
 
@@ -427,8 +424,9 @@ curl http://localhost:8080/liveness
 docker compose exec orchestrator curl -v http://localai:8080/v1/models
 ```
 
-### Performance Degradation
-```bash
+# ## Performance Degradation
+
+``` bash
 # Check resource usage
 docker stats localai
 
@@ -439,38 +437,36 @@ docker compose logs localai | grep -i context
 LOCALAI_CONTEXT_SIZE: 2048  # Reduce from 4096
 ```
 
----
+------------------------------------------------------------------------
 
-## Success Criteria
+# # Success Criteria
 
-| Criterion | Expected | Status |
-|-----------|----------|--------|
-| LocalAI version updated | v3.1.0 | ✅ |
-| Stack starts cleanly | All 8 services | ✅ |
-| Models load | `GET /v1/models` returns list | ✅ |
-| Direct API works | Chat completions respond | ✅ |
-| Fluxibri integration works | HTTP adapter registers | ✅ |
-| No errors | No errors in logs | ✅ |
-| Performance acceptable | < 5s latency | ✅ |
-| Backward compatible | All tests pass | ✅ |
+  Criterion                    Expected                        Status
+  ---------------------------- ------------------------------- --------
+  LocalAI version updated      v3.1.0                          ✅
+  Stack starts cleanly         All 8 services                  ✅
+  Models load                  `GET /v1/models` returns list   ✅
+  Direct API works             Chat completions respond        ✅
+  Fluxibri integration works   HTTP adapter registers          ✅
+  No errors                    No errors in logs               ✅
+  Performance acceptable       \< 5s latency                   ✅
+  Backward compatible          All tests pass                  ✅
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
-**After Phase 1 Complete:**
-1. Create Orchestrator Status API (Phase 2)
+**After Phase 1 Complete:** 1. Create Orchestrator Status API (Phase 2)
 2. Build Fluxibri Web UI (Phase 3)
 
-**Documentation**:
-- Full procedure: `docs/technical/guides/LOCALAI_VERSION_UPDATE_PROCEDURE.md`
-- Next phase: `NEXT_STEPS_LOCALAI_WEB_UI.md`
-- Executive summary: `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md`
+**Documentation**: - Full procedure:
+`docs/technical/guides/LOCALAI_VERSION_UPDATE_PROCEDURE.md` - Next
+phase: `NEXT_STEPS_LOCALAI_WEB_UI.md` - Executive summary:
+`EXECUTIVE_SUMMARY_HTTP_WEB_UI.md`
 
----
+------------------------------------------------------------------------
 
-**Estimated Total Time**: 45 minutes to 1 hour
-**Risk Level**: LOW ✅
+**Estimated Total Time**: 45 minutes to 1 hour **Risk Level**: LOW ✅
 **Go-No-Go Decision**: **GO** ✅
 
 Start Phase 1 immediately. All prerequisites met.

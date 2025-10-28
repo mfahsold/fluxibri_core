@@ -1,31 +1,26 @@
----
-title: "Fluxibri v2.0: Quick Fixes & Elegance Improvements"
-summary: "Konkrete Code-Beispiele für sofort umsetzbare Verbesserungen ohne Refactoring"
-updated: 2025-10-28
----
+# # Quick Fixes: Elegantere v2.0-Implementierung
 
-## Quick Fixes: Elegantere v2.0-Implementierung
+> Dieses Dokument enthält **konkrete Code-Snippets** für die häufigsten
+> Eleganz- und Verständlichkeits-Verbesserungen.
 
-> Dieses Dokument enthält **konkrete Code-Snippets** für die häufigsten Eleganz- und Verständlichkeits-Verbesserungen.
+------------------------------------------------------------------------
 
----
+# # Fix #1: Fluxibri-Metadaten in jedem Response (Always-Present)
 
-## Fix #1: Fluxibri-Metadaten in jedem Response (Always-Present)
-
-### Status: 🟡 Bereits teilweise implementiert, aber optimierbar
+# ## Status: 🟡 Bereits teilweise implementiert, aber optimierbar
 
 **Problem:**
 
-```go
+``` go
 // Aktuell: Optional
 FluxibriMetadata *FluxibriMetadata `json:"fluxibri_metadata,omitempty"`
 ```
 
-### Lösung: Kompakt + Always Present
+# ## Lösung: Kompakt + Always Present
 
-**Datei:** `pkg/localaimiddleware/middleware.go` (Zeile ~200)
+**Datei:** `pkg/localaimiddleware/middleware.go` (Zeile \~200)
 
-```go
+``` go
 // BEFORE:
 type ChatCompletionResponse struct {
     ID      string   `json:"id"`
@@ -45,7 +40,7 @@ type ChatCompletionResponse struct {
     Model   string   `json:"model"`
     Choices []Choice `json:"choices"`
     Usage   Usage    `json:"usage"`
-    
+
     // NEW: Always present, compact namespace
     XFluxibri FluxibriMeta `json:"x_fluxibri"`
 }
@@ -62,27 +57,25 @@ type FluxibriMeta struct {
 }
 ```
 
-**Benefit:**
-- ✅ Immer vorhanden → Open Web UI kann zuverlässig darauf zählen
-- ✅ Kompakt → Bandwidth optimiert
-- ✅ `x_` Prefix ist HTTP-Standard für Custom Header (auch in JSON)
+**Benefit:** - ✅ Immer vorhanden → Open Web UI kann zuverlässig darauf
+zählen - ✅ Kompakt → Bandwidth optimiert - ✅ `x_` Prefix ist
+HTTP-Standard für Custom Header (auch in JSON)
 
----
+------------------------------------------------------------------------
 
-## Fix #2: Strukturierte Error-Responses
+# # Fix #2: Strukturierte Error-Responses
 
-### Status: 🔴 Nicht implementiert
+# ## Status: 🔴 Nicht implementiert
 
-**Problem:**
-- User sieht nur "503 Service Unavailable"
-- Keine Debugging-Information
-- Open Web UI kann nicht intelligent auf Error reagieren
+**Problem:** - User sieht nur "503 Service Unavailable" - Keine
+Debugging-Information - Open Web UI kann nicht intelligent auf Error
+reagieren
 
 **Lösung: Structured JSON Errors**
 
 **Datei:** `pkg/localaimiddleware/middleware.go` (neue Error-Handler)
 
-```go
+``` go
 // NEW: pkg/api/errors.go
 package api
 
@@ -108,7 +101,7 @@ func WriteError(w http.ResponseWriter, statusCode int, code string, message stri
         Details:   details,
         Timestamp: time.Now().Unix(),
     }
-    
+
     w.Header().Set("Content-Type", "application/json")
     w.WriteHeader(statusCode)
     json.NewEncoder(w).Encode(err)
@@ -117,10 +110,10 @@ func WriteError(w http.ResponseWriter, statusCode int, code string, message stri
 // Usage in /v1/chat/completions handler:
 func (h *ChatHandler) HandleChatCompletion(w http.ResponseWriter, r *http.Request) {
     // ... validation ...
-    
+
     // Case: No workers available
     if len(workers) == 0 {
-        api.WriteError(w, http.StatusServiceUnavailable, 
+        api.WriteError(w, http.StatusServiceUnavailable,
             "no_suitable_workers",
             "No workers available for model llama2-7b given energy constraints",
             map[string]interface{}{
@@ -138,16 +131,17 @@ func (h *ChatHandler) HandleChatCompletion(w http.ResponseWriter, r *http.Reques
 ```
 
 **Open Web UI kann dann:**
-```javascript
+
+``` javascript
 // Intelligente Error-Behandlung
 if (response.ok) {
     // Success
 } else {
     const error = await response.json();
-    
+
     if (error.code === "no_suitable_workers") {
         if (error.details.reason === "insufficient_battery") {
-            showMessage("⚠️ Batterie zu niedrig (" + 
+            showMessage("⚠️ Batterie zu niedrig (" +
                         error.details.current_battery_percent + "%). " +
                         "Warte auf Solar-Produktion oder Laden.", "warning");
         }
@@ -155,15 +149,15 @@ if (response.ok) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Fix #3: Admin Dashboard: Basis-Struktur
+# # Fix #3: Admin Dashboard: Basis-Struktur
 
-### Status: 🔴 Nicht implementiert (TUI existiert, aber kein HTTP)
+# ## Status: 🔴 Nicht implementiert (TUI existiert, aber kein HTTP)
 
 **Datei:** `cmd/admin/main.go` (NEU)
 
-```go
+``` go
 package main
 
 import (
@@ -171,7 +165,7 @@ import (
     "log/slog"
     "net/http"
     "os"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 )
 
@@ -183,44 +177,44 @@ type AdminServer struct {
 
 func main() {
     logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-    
+
     // Connect to Orchestrator (gRPC or local)
     orch, err := orchestrator.NewClient("localhost:9000")
     if err != nil {
         logger.Error("failed to connect orchestrator", "error", err)
         os.Exit(1)
     }
-    
+
     // Load templates
     tmpl, err := template.ParseGlob("web/admin/templates/*.html")
     if err != nil {
         logger.Error("failed to parse templates", "error", err)
         os.Exit(1)
     }
-    
+
     server := &AdminServer{
         orch:      orch,
         logger:    logger,
         templates: tmpl,
     }
-    
+
     // Routes
     mux := http.NewServeMux()
-    
+
     // Pages
     mux.HandleFunc("GET /admin", server.handleDashboard)
     mux.HandleFunc("GET /admin/workers", server.handleWorkers)
     mux.HandleFunc("GET /admin/health", server.handleHealth)
-    
+
     // APIs
     mux.HandleFunc("GET /api/admin/energy", server.handleEnergyAPI)
     mux.HandleFunc("GET /api/admin/workers", server.handleWorkersAPI)
-    
+
     // Static
-    mux.Handle("GET /admin/static/", 
-        http.StripPrefix("/admin/static/", 
+    mux.Handle("GET /admin/static/",
+        http.StripPrefix("/admin/static/",
         http.FileServer(http.Dir("web/admin/static"))))
-    
+
     logger.Info("starting admin dashboard", "port", 8081)
     if err := http.ListenAndServe(":8081", mux); err != nil {
         logger.Error("server failed", "error", err)
@@ -251,7 +245,7 @@ func (s *AdminServer) handleWorkersAPI(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "failed to list workers", http.StatusInternalServerError)
         return
     }
-    
+
     w.Header().Set("Content-Type", "application/json")
     json.NewEncoder(w).Encode(workers)
 }
@@ -259,7 +253,7 @@ func (s *AdminServer) handleWorkersAPI(w http.ResponseWriter, r *http.Request) {
 // API: Energy Status
 func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
     status := s.orch.GetEnergyStatus(r.Context())
-    
+
     w.Header().Set("Content-Type", "application/json")
     json.NewEncoder(w).Encode(status)
 }
@@ -267,7 +261,7 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
 
 **Datei:** `web/admin/templates/base.html` (NEW)
 
-```html
+``` html
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -286,7 +280,7 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
                 <a href="/admin/health" class="nav-link">Health</a>
             </nav>
         </aside>
-        
+
         <main class="content">
             {{template "content" .}}
         </main>
@@ -297,7 +291,7 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
 
 **Datei:** `web/admin/templates/dashboard.html` (NEW)
 
-```html
+``` html
 {{define "content"}}
 <h1>Dashboard</h1>
 
@@ -306,12 +300,12 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
         <h2>⚡ Energy Status</h2>
         <div id="energy-status">Loading...</div>
     </div>
-    
+
     <div class="card">
         <h2>🖥️ Workers</h2>
         <div id="worker-count">Loading...</div>
     </div>
-    
+
     <div class="card">
         <h2>❤️ Health</h2>
         <div id="health-status">Loading...</div>
@@ -323,13 +317,13 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
 setInterval(async () => {
     const energy = await fetch('/api/admin/energy').then(r => r.json());
     const workers = await fetch('/api/admin/workers').then(r => r.json());
-    
+
     document.getElementById('energy-status').innerHTML = `
         <p>Battery: <strong>${energy.battery_percent}%</strong></p>
         <p>Solar: <strong>${(energy.solar_w / 1000).toFixed(1)} kW</strong></p>
         <p>Mode: <strong>${energy.mode}</strong></p>
     `;
-    
+
     const online = workers.filter(w => w.status === 'online').length;
     document.getElementById('worker-count').innerHTML = `
         <p>Online: <strong>${online}/${workers.length}</strong></p>
@@ -341,7 +335,7 @@ setInterval(async () => {
 
 **Datei:** `web/admin/static/style.css` (NEW - Minimal!)
 
-```css
+``` css
 * {
     margin: 0;
     padding: 0;
@@ -424,15 +418,15 @@ nav {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Fix #4: Energy Context in Orchestrator Proto
+# # Fix #4: Energy Context in Orchestrator Proto
 
-### Status: 🟡 Partially - Energy Manager existiert, aber nicht im Scheduler genutzt
+# ## Status: 🟡 Partially - Energy Manager existiert, aber nicht im Scheduler genutzt
 
 **Datei:** `proto/fluxibri/orchestrator/v1/api.proto` (UPDATE)
 
-```protobuf
+``` protobuf
 // Neue Nachricht für Energy-Kontext
 message EnergyContext {
     float battery_percent = 1;           // Current battery level (0-100)
@@ -449,7 +443,7 @@ message InferenceRequest {
     float temperature = 3;
     int32 max_tokens = 4;
     bool stream = 5;
-    
+
     // NEW: Energy-aware scheduling
     EnergyContext energy = 6;
 }
@@ -458,36 +452,37 @@ message InferenceResponse {
     string id = 1;
     repeated Choice choices = 2;
     Usage usage = 3;
-    
+
     // NEW: Include worker info + energy usage
     string worker_id = 4;
     float energy_wh = 5;
 }
 ```
 
-**Datei:** `pkg/orchestrator/scheduler.go` (UPDATE - Energy-aware Selection)
+**Datei:** `pkg/orchestrator/scheduler.go` (UPDATE - Energy-aware
+Selection)
 
-```go
+``` go
 // NEW: SelectWorkerWithEnergy
 func (s *Scheduler) SelectWorkerWithEnergy(
     candidates []*WorkerNode,
     energy *EnergyContext,
 ) (*WorkerNode, error) {
-    
+
     if energy == nil || len(candidates) == 0 {
         return s.SelectWorker(candidates)
     }
-    
+
     // Filter by energy constraints
     filtered := make([]*WorkerNode, 0)
-    
+
     for _, w := range candidates {
         // Skip if battery too low AND not solar-peak
         if energy.BatteryPercent < 20 && energy.SolarProductionW < 500 {
             s.logger.Debug("skipping worker (low battery, no solar)", "worker", w.ID)
             continue
         }
-        
+
         // Prefer small workers during peak solar
         if energy.SolarProductionW > 2000 {
             if w.Tier == "micro" || w.Tier == "small" {
@@ -497,15 +492,15 @@ func (s *Scheduler) SelectWorkerWithEnergy(
             filtered = append(filtered, w)
         }
     }
-    
+
     if len(filtered) == 0 {
         return nil, fmt.Errorf("no workers match energy constraints")
     }
-    
+
     // Score based on energy profile
     best := filtered[0]
     bestScore := s.scoreWorker(best, energy)
-    
+
     for _, w := range filtered[1:] {
         score := s.scoreWorker(w, energy)
         if score > bestScore {
@@ -513,33 +508,33 @@ func (s *Scheduler) SelectWorkerWithEnergy(
             bestScore = score
         }
     }
-    
+
     return best, nil
 }
 
 // scoreWorker: Energy-aware scoring
 func (s *Scheduler) scoreWorker(w *WorkerNode, energy *EnergyContext) float64 {
     score := 100.0
-    
+
     // Prefer workers with lower power consumption during low-solar
     if energy.SolarProductionW < 500 {
         score *= float64(w.PowerRating) / 100.0 // Lower power = higher score
     }
-    
+
     // Prefer faster workers during high-solar (use excess energy)
     if energy.SolarProductionW > 2000 {
         score *= float64(w.Speed) / 100.0
     }
-    
+
     return score
 }
 ```
 
 **API-Server: Energy-Context Passing**
 
-Datei: `cmd/api_server/main.go` (UPDATE Line ~700)
+Datei: `cmd/api_server/main.go` (UPDATE Line \~700)
 
-```go
+``` go
 // In /v1/chat/completions handler:
 
 // 1. Parse incoming request
@@ -565,15 +560,15 @@ infraReq := &pb.InferenceRequest{
 response, err := orch.Infer(ctx, infraReq)
 ```
 
----
+------------------------------------------------------------------------
 
-## Fix #5: Worker Discovery: Robust Fallback
+# # Fix #5: Worker Discovery: Robust Fallback
 
-### Status: 🟡 Exists but Fallback nicht dokumentiert
+# ## Status: 🟡 Exists but Fallback nicht dokumentiert
 
 **Datei:** `pkg/workerutil/orchestrator_discovery.go` (UPDATE)
 
-```go
+``` go
 // DetermineOrchestratorEndpoint mit verbessertem Fallback
 func DetermineOrchestratorEndpoint(ctx context.Context) (string, error) {
     // 1. Explicit config
@@ -584,42 +579,42 @@ func DetermineOrchestratorEndpoint(ctx context.Context) (string, error) {
         }
         return fmt.Sprintf("%s:%s", host, port), nil
     }
-    
+
     // 2. mDNS Discovery
     if viper.GetBool("MDNS_ENABLED") {
         ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
         defer cancel()
-        
+
         instances, err := mdns.Discover(ctx, "_fluxibri-orchestrator._tcp", mdns.DiscoverOptions{
             Domain:  viper.GetString("MDNS_DOMAIN"),
             Timeout: 3 * time.Second,
             Limit:   1,
         })
-        
+
         if err == nil && len(instances) > 0 {
             inst := instances[0]
             if len(inst.IPv4) > 0 {
                 return fmt.Sprintf("%s:%d", inst.IPv4[0], inst.Port), nil
             }
         }
-        
+
         // Log but continue to next fallback
         if err != mdns.ErrNoEntries {
             logging.Logger.Debug("mDNS discovery failed", "error", err)
         }
     }
-    
+
     // 3. Redis Service Registry (Multi-Node)
     if rdb := getRedisClient(); rdb != nil {
         ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
         defer cancel()
-        
+
         instances, err := registry.Discover(ctx, rdb, "orchestrator")
         if err == nil && len(instances) > 0 {
             return instances[0].Address, nil
         }
     }
-    
+
     // 4. Localhost Fallback (Single-Node Dev)
     port := viper.GetString("ORCHESTRATOR_GRPC_PORT")
     if port == "" {
@@ -630,49 +625,43 @@ func DetermineOrchestratorEndpoint(ctx context.Context) (string, error) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Fix #6: Configuration Clarity Dokument
+# # Fix #6: Configuration Clarity Dokument
 
-### Status: 🔴 Not documented properly
+# ## Status: 🔴 Not documented properly
 
 **Neues Dokument:** `docs/technical/guides/Configuration_Hierarchy.md`
 
-```markdown
+``` markdown
 # Configuration Hierarchy (v2.0)
 
-## Priority Levels (Lowest → Highest)
-
-```
-Level 1: Code Defaults
-  ↓ (if not set)
-Level 2: .env file
-  ↓ (if not set)
-Level 3: .env.local file
-  ↓ (if not set)
-Level 4: Environment Variables
-  ↓ (if not set)
-Level 5: CLI Flags
+# # Priority Levels (Lowest → Highest)
 ```
 
-## Examples
+Level 1: Code Defaults ↓ (if not set) Level 2: .env file ↓ (if not set)
+Level 3: .env.local file ↓ (if not set) Level 4: Environment Variables ↓
+(if not set) Level 5: CLI Flags
 
-### Development Setup
-```bash
+
+# # Examples
+
+# ## Development Setup
+    ```bash
 # Get template
-cp .env.example .env.local
+    cp .env.example .env.local
 
 # Edit for your setup
-echo "ENERGY_MODE=performance" >> .env.local
-echo "ORCHESTRATOR_HOST=orchestrator.local" >> .env.local
+    echo "ENERGY_MODE=performance" >> .env.local
+    echo "ORCHESTRATOR_HOST=orchestrator.local" >> .env.local
 
 # Start
-./fluxibri up
+    ./fluxibri up
 # → Loads: Code Defaults → .env → .env.local → CLI flags
-```
 
-### Production Setup
-```bash
+# ## Production Setup
+
+``` bash
 # No .env.local (container is stateless)
 # Instead: Environment variables or secrets
 
@@ -684,37 +673,38 @@ export LOG_LEVEL=warn
 docker run -e ORCHESTRATOR_GRPC_PORT=9000 ...
 ```
 
-## Which Level to Use?
+# # Which Level to Use?
 
-| Use Case | Level | Example |
-|----------|-------|---------|
-| Default for all devs | `.env` | `LOG_LEVEL=info` |
-| Personal override | `.env.local` | `ENERGY_MODE=performance` |
-| Runtime (CI/Docker) | Env Var | `export LOG_LEVEL=debug` |
-| One-time override | CLI Flag | `./fluxibri up --log-level debug` |
-```
+  Use Case               Level          Example
+  ---------------------- -------------- -----------------------------------
+  Default for all devs   `.env`         `LOG_LEVEL=info`
+  Personal override      `.env.local`   `ENERGY_MODE=performance`
+  Runtime (CI/Docker)    Env Var        `export LOG_LEVEL=debug`
+  One-time override      CLI Flag       `./fluxibri up --log-level debug`
 
----
+\`\`\`
 
-## Zusammenfassung: Quick-Wins
+------------------------------------------------------------------------
+
+# # Zusammenfassung: Quick-Wins
 
 Diese **6 Fixes** machen Fluxibri sofort eleganter:
 
-| # | Fix | Aufwand | Impact |
-|---|-----|---------|--------|
-| 1 | Fluxibri-Metadaten Always-Present | 30min | High |
-| 2 | Structured Errors | 1h | High |
-| 3 | Admin Dashboard MVP | 2h | Very High |
-| 4 | Energy Context in Scheduler | 1.5h | Very High |
-| 5 | Discovery Robustness | 1h | Medium |
-| 6 | Config Hierarchy Doc | 30min | Medium |
+  \#   Fix                                 Aufwand   Impact
+  ---- ----------------------------------- --------- -----------
+  1    Fluxibri-Metadaten Always-Present   30min     High
+  2    Structured Errors                   1h        High
+  3    Admin Dashboard MVP                 2h        Very High
+  4    Energy Context in Scheduler         1.5h      Very High
+  5    Discovery Robustness                1h        Medium
+  6    Config Hierarchy Doc                30min     Medium
 
-**Total:** ~6h (1 Developer, 1 day)
+**Total:** \~6h (1 Developer, 1 day)
 
-**Result:** 50% bessere Code-Lesbarkeit, PRD-aligned, Production-Ready ✨
+**Result:** 50% bessere Code-Lesbarkeit, PRD-aligned, Production-Ready
+✨
 
----
+------------------------------------------------------------------------
 
-**Version:** 1.0  
-**Status:** Ready to Implement  
-**Next Step:** Start with Fix #1 (lowest effort, highest clarity)
+**Version:** 1.0 **Status:** Ready to Implement **Next Step:** Start
+with Fix #1 (lowest effort, highest clarity)

@@ -1,51 +1,57 @@
----
-title: "Warp-Core Performance Guide"
-summary: "Performance characteristics, benchmarking, and optimization strategies for Warp-Core"
-updated: 2025-10-01
----
-
 # Warp-Core Performance Guide
 
-This guide covers the performance characteristics of Fluxibri's Warp-Core retrieval engine, including benchmarking methodologies, optimization strategies, and expected performance improvements over traditional vector stores.
+This guide covers the performance characteristics of Fluxibri's
+Warp-Core retrieval engine, including benchmarking methodologies,
+optimization strategies, and expected performance improvements over
+traditional vector stores.
 
-## Performance Characteristics
+# # Performance Characteristics
 
-### Complexity Analysis
+# ## Complexity Analysis
 
-| Operation | Traditional Vector Store | Warp-Core | Improvement |
-|-----------|-------------------------|-----------|-------------|
-| Storage | O(N×D) | O(N) + O(√N) cache | **60× reduction** |
-| Top-K Search | O(D log N) | O(log N) on 1D | **D× speedup** |
-| Fine Reranking | O(K×D) | O(K×3) + optional GPU | **D/3× speedup** |
-| Memory Usage | Θ(N×D) | Θ(√N) volatile | **N/√N reduction** |
-| Energy Usage | Baseline | ~50-60% improvement | **1.5-2× efficiency** |
+  -------------------------------------------------------------------------
+  Operation     Traditional Vector Store      Warp-Core     Improvement
+  ------------- ----------------------------- ------------- ---------------
+  Storage       O(N×D)                        O(N) + O(√N)  **60×
+                                              cache         reduction**
 
-### Latency Breakdown
+  Top-K Search  O(D log N)                    O(log N) on   **D× speedup**
+                                              1D            
+
+  Fine          O(K×D)                        O(K×3) +      **D/3×
+  Reranking                                   optional GPU  speedup**
+
+  Memory Usage  Θ(N×D)                        Θ(√N)         **N/√N
+                                              volatile      reduction**
+
+  Energy Usage  Baseline                      \~50-60%      **1.5-2×
+                                              improvement   efficiency**
+  -------------------------------------------------------------------------
+
+# ## Latency Breakdown
 
 Typical query latency (10M embeddings, 1536D):
 
-```
-Total: ~150ms
-├── Y-channel search: ~20ms (1D ANN)
-├── Context tree traversal: ~30ms (√N nodes)
-├── GPU refinement (optional): ~80ms (NVDEC + cuFFT)
-└── Result assembly: ~20ms
-```
+    Total: ~150ms
+    ├── Y-channel search: ~20ms (1D ANN)
+    ├── Context tree traversal: ~30ms (√N nodes)
+    ├── GPU refinement (optional): ~80ms (NVDEC + cuFFT)
+    └── Result assembly: ~20ms
 
-## Benchmarking
+# # Benchmarking
 
-### Test Datasets
+# ## Test Datasets
 
 Warp-Core benchmarks use standardized datasets:
 
-- **HotpotQA**: 100k question-answer pairs for realistic queries
-- **NaturalQuestions**: 300k Wikipedia-based Q&A for diversity
-- **MS MARCO**: 8.8M passages for large-scale testing
-- **Custom embeddings**: 1536D vectors from local LLM
+-   **HotpotQA**: 100k question-answer pairs for realistic queries
+-   **NaturalQuestions**: 300k Wikipedia-based Q&A for diversity
+-   **MS MARCO**: 8.8M passages for large-scale testing
+-   **Custom embeddings**: 1536D vectors from local LLM
 
-### Running Benchmarks
+# ## Running Benchmarks
 
-```bash
+``` bash
 # Basic performance benchmark
 go test -bench=BenchmarkWarpCore -benchmem ./pkg/warpstore
 
@@ -56,27 +62,29 @@ go test -bench=BenchmarkWarpCoreLarge -benchmem ./tests/warp_bench_test.go
 go test -bench=BenchmarkWarpEnergy -benchmem ./pkg/warpstore
 ```
 
-### Key Metrics
+# ## Key Metrics
 
-#### Retrieval Quality
-- **Recall@K**: Percentage of relevant documents in top-K results
-- **NDCG@K**: Normalized discounted cumulative gain
-- **Latency**: End-to-end query response time
-- **Throughput**: Queries per second
+# ### Retrieval Quality
 
-#### Resource Usage
-- **Memory**: Peak RAM usage during queries
-- **Storage**: Disk space for embeddings and indices
-- **GPU Memory**: VRAM usage (when applicable)
-- **Energy**: Power consumption per query
+-   **Recall@K**: Percentage of relevant documents in top-K results
+-   **NDCG@K**: Normalized discounted cumulative gain
+-   **Latency**: End-to-end query response time
+-   **Throughput**: Queries per second
 
-## Optimization Strategies
+# ### Resource Usage
 
-### 1. Index Configuration
+-   **Memory**: Peak RAM usage during queries
+-   **Storage**: Disk space for embeddings and indices
+-   **GPU Memory**: VRAM usage (when applicable)
+-   **Energy**: Power consumption per query
 
-#### Y-Channel Index Type
+# # Optimization Strategies
 
-```bash
+# ## 1. Index Configuration
+
+# ### Y-Channel Index Type
+
+``` bash
 # Linear scan (fastest build, slower queries)
 export WARP_Y_INDEX_MODE=linear
 
@@ -86,9 +94,9 @@ export WARP_Y_INDEX_NLIST=3162  # √10M
 export WARP_Y_INDEX_NPROBE=32   # Search scope
 ```
 
-#### Context Tree Parameters
+# ### Context Tree Parameters
 
-```bash
+``` bash
 # Tree fan-out (affects traversal depth)
 export CTX_TREE_FANOUT=100
 
@@ -96,11 +104,11 @@ export CTX_TREE_FANOUT=100
 export CTX_CACHE_TTL=10m
 ```
 
-### 2. Threshold Optimization
+# ## 2. Threshold Optimization
 
-#### Adaptive Thresholding
+# ### Adaptive Thresholding
 
-```bash
+``` bash
 # Enable dynamic tau adjustment
 export WARP_TAU_ADAPTIVE=true
 
@@ -114,9 +122,9 @@ export WARP_TAU_FLOOR=0.12
 export WARP_TAU_CEILING=0.8
 ```
 
-#### Manual Threshold Tuning
+# ### Manual Threshold Tuning
 
-```bash
+``` bash
 # Conservative (faster, lower quality)
 export WARP_REFINE_THRESHOLD=0.2
 
@@ -124,11 +132,11 @@ export WARP_REFINE_THRESHOLD=0.2
 export WARP_REFINE_THRESHOLD=0.4
 ```
 
-### 3. GPU Acceleration
+# ## 3. GPU Acceleration
 
-#### CUDA Configuration
+# ### CUDA Configuration
 
-```bash
+``` bash
 # Enable GPU acceleration
 export CUDA_ENABLED=true
 export CUDA_VISIBLE_DEVICES=0
@@ -140,9 +148,9 @@ export CUDA_MEM_POOL_SIZE=1G
 export CUDA_STREAMS=4
 ```
 
-#### Hardware Decoder Selection
+# ### Hardware Decoder Selection
 
-```bash
+``` bash
 # NVIDIA (default)
 export MEMVID_HWACCEL=cuda
 
@@ -156,11 +164,11 @@ export MEMVID_HWACCEL=amf
 export MEMVID_HWACCEL=none
 ```
 
-### 4. Memory Management
+# ## 4. Memory Management
 
-#### Caching Strategy
+# ### Caching Strategy
 
-```bash
+``` bash
 # Disable caching for minimal memory
 export WARP_CACHE_TTL=0
 
@@ -171,19 +179,19 @@ export WARP_CACHE_TTL=1m
 export WARP_CACHE_TTL=1h
 ```
 
-#### Memory Limits
+# ### Memory Limits
 
-```bash
+``` bash
 # Set ulimits for the process
 ulimit -v 16777216  # 16GB virtual memory
 ulimit -m 8388608   # 8GB physical memory
 ```
 
-### 5. Energy Optimization
+# ## 5. Energy Optimization
 
-#### Power Modes
+# ### Power Modes
 
-```bash
+``` bash
 # Maximum performance (GPU enabled)
 export ENERGY_MODE=performance
 
@@ -198,9 +206,9 @@ export ENERGY_MODE=custom
 export MAX_POWER_WATTS=150
 ```
 
-#### GPU Power Management
+# ### GPU Power Management
 
-```bash
+``` bash
 # Set GPU power limits
 nvidia-smi -pl 150  # 150W limit
 
@@ -211,13 +219,13 @@ nvidia-smi -pm 1
 nvidia-smi -cm 3  # Exclusive mode
 ```
 
-## Performance Monitoring
+# # Performance Monitoring
 
-### Prometheus Metrics
+# ## Prometheus Metrics
 
 Warp-Core exposes comprehensive metrics:
 
-```prometheus
+``` prometheus
 # Query performance
 warp_query_total{backend="warp-core",result="success"}
 warp_query_duration_seconds{backend="warp-core",quantile="0.95"}
@@ -233,9 +241,9 @@ warp_recall_at_k{k="10"}
 warp_ndcg_at_k{k="10"}
 ```
 
-### Custom Monitoring
+# ## Custom Monitoring
 
-```go
+``` go
 // Access internal metrics
 store := warpstore.Load("store.gob")
 tau := store.LastTau()
@@ -250,20 +258,20 @@ log.WithFields(logrus.Fields{
 }).Info("Warp-Core query completed")
 ```
 
-## Scaling Guidelines
+# # Scaling Guidelines
 
-### Small Scale (<100k embeddings)
+# ## Small Scale (\<100k embeddings)
 
-```bash
+``` bash
 export WARP_Y_INDEX_MODE=linear
 export WARP_MP4_ENABLED=false
 export ENERGY_MODE=eco
 export WARP_CACHE_TTL=0
 ```
 
-### Medium Scale (100k-1M embeddings)
+# ## Medium Scale (100k-1M embeddings)
 
-```bash
+``` bash
 export WARP_Y_INDEX_MODE=quantised
 export WARP_Y_INDEX_NLIST=1000
 export WARP_MP4_ENABLED=true
@@ -271,9 +279,9 @@ export ENERGY_MODE=balanced
 export WARP_CACHE_TTL=10m
 ```
 
-### Large Scale (1M+ embeddings)
+# ## Large Scale (1M+ embeddings)
 
-```bash
+``` bash
 export WARP_Y_INDEX_MODE=quantised
 export WARP_Y_INDEX_NLIST=3162
 export WARP_MP4_ENABLED=true
@@ -282,91 +290,108 @@ export CUDA_ENABLED=true
 export WARP_CACHE_TTL=1h
 ```
 
-## Troubleshooting Performance Issues
+# # Troubleshooting Performance Issues
 
-### High Latency
+# ## High Latency
 
-1. **Check GPU availability**
-   ```bash
-   nvidia-smi  # Verify GPU is accessible
-   export CUDA_VISIBLE_DEVICES=0  # Specify GPU
-   ```
+1.  **Check GPU availability**
 
-2. **Optimize thresholds**
-   ```bash
-   export WARP_TAU_FLOOR=0.15  # Reduce refinement
-   export WARP_TAU_ALPHA=0.5   # Faster adaptation
-   ```
+    ``` bash
+    nvidia-smi  # Verify GPU is accessible
+    export CUDA_VISIBLE_DEVICES=0  # Specify GPU
+    ```
 
-3. **Enable caching**
-   ```bash
-   export CTX_CACHE_TTL=30m
-   export WARP_CACHE_TTL=1h
-   ```
+2.  **Optimize thresholds**
 
-### High Memory Usage
+    ``` bash
+    export WARP_TAU_FLOOR=0.15  # Reduce refinement
+    export WARP_TAU_ALPHA=0.5   # Faster adaptation
+    ```
 
-1. **Enable MemVid storage**
-   ```bash
-   export WARP_MP4_ENABLED=true
-   export CTX_DOC_DIR="/ssd/documents"  # Fast storage
-   ```
+3.  **Enable caching**
 
-2. **Reduce cache sizes**
-   ```bash
-   export WARP_CACHE_TTL=5m
-   export CTX_CACHE_TTL=10m
-   ```
+    ``` bash
+    export CTX_CACHE_TTL=30m
+    export WARP_CACHE_TTL=1h
+    ```
 
-3. **Use energy-efficient modes**
-   ```bash
-   export ENERGY_MODE=eco
-   ```
+# ## High Memory Usage
 
-### Poor Recall Quality
+1.  **Enable MemVid storage**
 
-1. **Increase refinement**
-   ```bash
-   export WARP_REFINE_THRESHOLD=0.3
-   export WARP_TAU_FLOOR=0.1
-   ```
+    ``` bash
+    export WARP_MP4_ENABLED=true
+    export CTX_DOC_DIR="/ssd/documents"  # Fast storage
+    ```
 
-2. **Enable GPU acceleration**
-   ```bash
-   export CUDA_ENABLED=true
-   export ENERGY_MODE=performance
-   ```
+2.  **Reduce cache sizes**
 
-3. **Tune context tree**
-   ```bash
-   export CTX_TREE_FANOUT=50  # Smaller blocks
-   ```
+    ``` bash
+    export WARP_CACHE_TTL=5m
+    export CTX_CACHE_TTL=10m
+    ```
 
-## Comparative Analysis
+3.  **Use energy-efficient modes**
 
-### vs Traditional Vector Stores
+    ``` bash
+    export ENERGY_MODE=eco
+    ```
 
-| Metric | FAISS (IVF) | Warp-Core | Improvement |
-|--------|-------------|-----------|-------------|
-| Storage | 15GB | 250MB | **60× smaller** |
-| Query Latency | 200ms | 150ms | **25% faster** |
-| Memory Usage | 8GB | 500MB | **16× less RAM** |
-| Energy/Query | 1.0J | 0.45J | **55% more efficient** |
+# ## Poor Recall Quality
 
-### vs MemVid (Previous)
+1.  **Increase refinement**
 
-| Metric | MemVid | Warp-Core | Improvement |
-|--------|--------|-----------|-------------|
-| Search Complexity | O(log N) | O(log N) on 1D | **1536× faster indexing** |
-| Memory Scaling | O(N) | O(√N) | **√N× less memory** |
-| GPU Utilization | FFmpeg only | NVDEC + cuFFT | **Full GPU acceleration** |
-| Energy Efficiency | Baseline | +60% | **2× more tokens/joule** |
+    ``` bash
+    export WARP_REFINE_THRESHOLD=0.3
+    export WARP_TAU_FLOOR=0.1
+    ```
 
-## Production Deployment
+2.  **Enable GPU acceleration**
 
-### Recommended Configuration
+    ``` bash
+    export CUDA_ENABLED=true
+    export ENERGY_MODE=performance
+    ```
 
-```bash
+3.  **Tune context tree**
+
+    ``` bash
+    export CTX_TREE_FANOUT=50  # Smaller blocks
+    ```
+
+# # Comparative Analysis
+
+# ## vs Traditional Vector Stores
+
+  Metric          FAISS (IVF)   Warp-Core   Improvement
+  --------------- ------------- ----------- ------------------------
+  Storage         15GB          250MB       **60× smaller**
+  Query Latency   200ms         150ms       **25% faster**
+  Memory Usage    8GB           500MB       **16× less RAM**
+  Energy/Query    1.0J          0.45J       **55% more efficient**
+
+# ## vs MemVid (Previous)
+
+  -------------------------------------------------------------------------
+  Metric         MemVid         Warp-Core           Improvement
+  -------------- -------------- ------------------- -----------------------
+  Search         O(log N)       O(log N) on 1D      **1536× faster
+  Complexity                                        indexing**
+
+  Memory Scaling O(N)           O(√N)               **√N× less memory**
+
+  GPU            FFmpeg only    NVDEC + cuFFT       **Full GPU
+  Utilization                                       acceleration**
+
+  Energy         Baseline       +60%                **2× more
+  Efficiency                                        tokens/joule**
+  -------------------------------------------------------------------------
+
+# # Production Deployment
+
+# ## Recommended Configuration
+
+``` bash
 # Production-optimized settings
 export CTX_STORE=warp
 export WARP_STORE_PATH="/data/warp.gob"
@@ -379,9 +404,9 @@ export WARP_CACHE_TTL=30m
 export CTX_CACHE_TTL=1h
 ```
 
-### Monitoring Setup
+# ## Monitoring Setup
 
-```yaml
+``` yaml
 # prometheus.yml
 scrape_configs:
   - job_name: 'warp-core'
@@ -390,9 +415,9 @@ scrape_configs:
     metrics_path: '/metrics'
 ```
 
-### Alerting Rules
+# ## Alerting Rules
 
-```yaml
+``` yaml
 # alert-rules.yml
 groups:
   - name: warp-core
@@ -404,4 +429,6 @@ groups:
         expr: rate(warp_gpu_refine_fallback_total[5m]) > 0.1
 ```
 
-This performance guide provides the foundation for achieving optimal Warp-Core performance across different deployment scenarios, from development to large-scale production systems.
+This performance guide provides the foundation for achieving optimal
+Warp-Core performance across different deployment scenarios, from
+development to large-scale production systems.

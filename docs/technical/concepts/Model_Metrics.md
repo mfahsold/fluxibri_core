@@ -1,16 +1,12 @@
----
-title: Model Metrics
-summary: Measure response time, power usage and answer quality per model.
-updated: 2026-07-11
----
-
 *A swift flutter reveals the strength of each feather.*
 
-Tracking how long a model takes to answer, how much energy it consumes and how accurate the response is helps the orchestrator pick the best tool. The plan below sketches a small collector service.
+Tracking how long a model takes to answer, how much energy it consumes
+and how accurate the response is helps the orchestrator pick the best
+tool. The plan below sketches a small collector service.
 
-## Pseudocode
+# # Pseudocode
 
-```go
+``` go
 // MetricRecord represents one completed prompt.
 type MetricRecord struct {
     Model     string
@@ -40,9 +36,9 @@ func measureAnswer(m WorkerModel, prompt string) (MetricRecord, error) {
 }
 ```
 
-## FluxMetrics integration
+# # FluxMetrics integration
 
-```go
+``` go
 // Interceptor wraps the Generate RPC so every request records energy usage.
 func FluxInterceptor(next pb.LLMServiceClient) pb.LLMServiceClient {
     return client{next: next}
@@ -65,6 +61,11 @@ func (c client) Generate(ctx context.Context, in *pb.GenerateRequest, opts ...gr
 }
 ```
 
-Existing projects like [RAPL Measurement Workflows](https://github.com/CRC-FONDA/RAPL_measurement_workflows) and the [Minimal RAPL Tool](https://github.com/TheElectronWill/cpu-energy-consumption-comparative-analysis) demonstrate reliable CPU power readings via Intel RAPL.
+Existing projects like [RAPL Measurement
+Workflows](https://github.com/CRC-FONDA/RAPL_measurement_workflows) and
+the [Minimal RAPL
+Tool](https://github.com/TheElectronWill/cpu-energy-consumption-comparative-analysis)
+demonstrate reliable CPU power readings via Intel RAPL.
 
-**Takeaway:** consistent metrics let us compare models and schedule the most efficient worker for each job.
+**Takeaway:** consistent metrics let us compare models and schedule the
+most efficient worker for each job.

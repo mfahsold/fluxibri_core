@@ -43,8 +43,9 @@ type MathDetector struct {
 	mathKeywords []string
 
 	// Compiled regexes
-	numberPattern   *regexp.Regexp
-	variablePattern *regexp.Regexp
+	numberPattern      *regexp.Regexp
+	variablePattern    *regexp.Regexp
+	impliedMultPattern *regexp.Regexp
 }
 
 // NewMathDetector creates a new math detector with default patterns
@@ -68,8 +69,9 @@ func NewMathDetector() *MathDetector {
 			"proof", "verify", "show that", "find x", "find y", "find the value",
 			"what is", "how much", "how many",
 		},
-		numberPattern:   regexp.MustCompile(`\d+`),
-		variablePattern: regexp.MustCompile(`\b[a-z]\b|\b[xyz]\s*[²³⁴]?`),
+		numberPattern:      regexp.MustCompile(`\d+`),
+		variablePattern:    regexp.MustCompile(`\b[a-z]\b|(?:\d+\s*[xyz])|(?:[xyz]\s*\d+)|(?:[xyz][²³⁴])`),
+		impliedMultPattern: regexp.MustCompile(`\d+\s*[xyz]`),
 	}
 }
 
@@ -122,7 +124,11 @@ func (d *MathDetector) Analyze(query string) MathAnalysis {
 		strings.Count(query, "=") +
 		strings.Count(query, "²") +
 		strings.Count(query, "³") +
-		strings.Count(query, "√")
+		strings.Count(query, "√") +
+		strings.Count(query, "∫")
+	if d.impliedMultPattern != nil {
+		analysis.OperationCount += len(d.impliedMultPattern.FindAllString(queryLower, -1))
+	}
 
 	// 6. Logical Operation Counting
 	analysis.LogicalOpCount = strings.Count(queryLower, " and ") +
@@ -149,12 +155,16 @@ func (d *MathDetector) Analyze(query string) MathAnalysis {
 		structureScore = 0.15
 	}
 
-	analysis.OverallScore = min(
-		analysis.SymbolScore*0.6+
-			analysis.KeywordScore*0.3+
-			structureScore*0.1,
-		1.0,
-	)
+	overall := analysis.SymbolScore*0.6 +
+		analysis.KeywordScore*0.3 +
+		structureScore*0.1
+
+	// Heuristic boost: keyword + variable queries without numeric symbols are still math
+	if analysis.HasKeywords && analysis.HasVariables && !analysis.HasNumbers && !analysis.HasSymbols {
+		overall += 0.15
+	}
+
+	analysis.OverallScore = min(overall, 1.0)
 
 	return analysis
 }

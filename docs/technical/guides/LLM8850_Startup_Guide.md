@@ -1,37 +1,52 @@
----
-title: "LLM8850 Axera NPU - Startup & Troubleshooting Guide"
-summary: Complete guide to start the Axera main_api and tokenizer services on Raspberry Pi 5
-updated: 2025-10-27
----
-
 # LLM8850 Axera NPU - Startup & Troubleshooting Guide
 
-## ✅ Current Status Summary
+# # ✅ Current Status Summary
 
 Your diagnostic run shows:
 
-| Component | Status | Details |
-|-----------|--------|---------|
-| **Hardware Detected** | ✅ YES | PCIe interface present, kernel modules loaded |
-| **Kernel Modules** | ✅ LOADED | ax_pcie_host_dev, axcl_host, ax_pcie_mmb, ax_pcie_msg, ax_pcie_p2p_rc |
-| **M.2 HAT** | ✅ PRESENT | PCIe device (not USB) |
-| **API Service** | ❌ NOT RUNNING | Port 8000 not responding |
-| **Tokenizer** | ❌ NOT RUNNING | Port 12345 not accessible |
-| **Network** | ✅ OK | IP 192.168.2.118 via wlan0 |
-| **System RAM** | ✅ OK | 15GB total, 9.5GB available |
-| **GPU Memory** | ⚠️ MINIMAL | Only 8M (BCM V3D, not used for Axera) |
+  -----------------------------------------------------------------------
+  Component                   Status               Details
+  --------------------------- -------------------- ----------------------
+  **Hardware Detected**       ✅ YES               PCIe interface
+                                                   present, kernel
+                                                   modules loaded
 
-**Diagnosis:** The hardware is installed and recognized, but **the Axera inference services need to be started**.
+  **Kernel Modules**          ✅ LOADED            ax_pcie_host_dev,
+                                                   axcl_host,
+                                                   ax_pcie_mmb,
+                                                   ax_pcie_msg,
+                                                   ax_pcie_p2p_rc
 
----
+  **M.2 HAT**                 ✅ PRESENT           PCIe device (not USB)
 
-## 🚀 Startup Procedure
+  **API Service**             ❌ NOT RUNNING       Port 8000 not
+                                                   responding
 
-### Step 1: Locate Axera Installation
+  **Tokenizer**               ❌ NOT RUNNING       Port 12345 not
+                                                   accessible
+
+  **Network**                 ✅ OK                IP 192.168.2.118 via
+                                                   wlan0
+
+  **System RAM**              ✅ OK                15GB total, 9.5GB
+                                                   available
+
+  **GPU Memory**              ⚠️ MINIMAL           Only 8M (BCM V3D, not
+                                                   used for Axera)
+  -----------------------------------------------------------------------
+
+**Diagnosis:** The hardware is installed and recognized, but **the Axera
+inference services need to be started**.
+
+------------------------------------------------------------------------
+
+# # 🚀 Startup Procedure
+
+# ## Step 1: Locate Axera Installation
 
 First, find where Axera tools are installed:
 
-```bash
+``` bash
 # Search for Axera SDK
 find / -name "*ax_llm*" -o -name "*qwen*tokenizer*" -o -name "*main_api*" 2>/dev/null | head -20
 
@@ -46,11 +61,11 @@ find /home -type d -name "*axera*" -o -name "*AXERA*" 2>/dev/null
 find /opt -type d -name "*axera*" -o -name "*AXERA*" 2>/dev/null
 ```
 
-### Step 2: Check for Startup Scripts
+# ## Step 2: Check for Startup Scripts
 
 Look for shell scripts that launch the services:
 
-```bash
+``` bash
 # Find startup scripts
 find / -name "*.sh" -type f -exec grep -l "main_api\|ax_llm\|qwen.*tokenizer" {} \; 2>/dev/null | head -20
 
@@ -64,13 +79,13 @@ sudo crontab -l
 cat /etc/cron.d/* | grep -i axera
 ```
 
-### Step 3: Manual Service Startup
+# ## Step 3: Manual Service Startup
 
 Once you locate the Axera installation, start the services:
 
-#### **Option A: Python-based (if installed)**
+# ### **Option A: Python-based (if installed)**
 
-```bash
+``` bash
 # Start the main API server (Qwen2.5 inference)
 cd /path/to/axera
 python3 main_api.py &
@@ -79,26 +94,26 @@ python3 main_api.py &
 python3 qwen2.5_tokenizer_uid.py &
 ```
 
-#### **Option B: Shell Script-based (common pattern)**
+# ### **Option B: Shell Script-based (common pattern)**
 
-```bash
+``` bash
 # Look for these scripts and run them
 cd /path/to/axera
 bash run_qwen2.5_1.5b_ctx_ax650_api.sh &
 bash run_tokenizer.sh &
 ```
 
-#### **Option C: Direct Binary Execution (if precompiled)**
+# ### **Option C: Direct Binary Execution (if precompiled)**
 
-```bash
+``` bash
 # Start services with full paths
 /path/to/axera/bin/main_api --port 8000 &
 /path/to/axera/bin/tokenizer_server --port 12345 &
 ```
 
-### Step 4: Verify Services Started
+# ## Step 4: Verify Services Started
 
-```bash
+``` bash
 # Check if processes are running
 ps aux | grep -E "main_api|qwen.*tokenizer|python"
 
@@ -113,16 +128,17 @@ curl -X POST http://127.0.0.1:8000/health
 curl http://127.0.0.1:12345/get_uid
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔧 Troubleshooting
+# # 🔧 Troubleshooting
 
-### Problem 1: Cannot Find Axera Installation
+# ## Problem 1: Cannot Find Axera Installation
 
 **Symptom:** `find` command returns no results
 
 **Solution:**
-```bash
+
+``` bash
 # Check if it was installed at all
 dpkg -l | grep -i axera
 rpm -qa | grep -i axera
@@ -136,12 +152,13 @@ ls -la /soc/
 find /home -type f -name "*.so" -o -name "*.a" 2>/dev/null | head -20
 ```
 
-### Problem 2: "Permission Denied" when Running Services
+# ## Problem 2: "Permission Denied" when Running Services
 
 **Symptom:** `bash: ./main_api.sh: Permission denied`
 
 **Solution:**
-```bash
+
+``` bash
 # Make scripts executable
 chmod +x /path/to/axera/*.sh
 chmod +x /path/to/axera/*.py
@@ -151,12 +168,13 @@ python3 /path/to/axera/main_api.py
 bash /path/to/axera/run_qwen2.5.sh
 ```
 
-### Problem 3: Services Crash or Won't Start
+# ## Problem 3: Services Crash or Won't Start
 
 **Symptom:** Process starts but exits immediately
 
 **Debug Steps:**
-```bash
+
+``` bash
 # Run service in foreground to see errors
 python3 main_api.py
 # or
@@ -172,20 +190,32 @@ dmesg | tail -50
 
 **Common Causes & Solutions:**
 
-| Error | Cause | Solution |
-|-------|-------|----------|
-| `ModuleNotFoundError: No module named 'xxx'` | Missing Python dependencies | `pip install -r requirements.txt` or `pip install xxx` |
-| `Port already in use` | Another process on port 8000/12345 | `lsof -i :8000` and kill the process, or use different port |
-| `Cannot access device /dev/axe*` | Permission issue | `sudo` needed or check device permissions |
-| `CUDA/GPU error` | Using GPU backend without setup | Check model configuration, may need CPU fallback |
-| `Memory allocation failed` | Insufficient CMM or system RAM | Close other processes, reduce model size |
+  -------------------------------------------------------------------------------------------------------
+  Error                                          Cause                Solution
+  ---------------------------------------------- -------------------- -----------------------------------
+  `ModuleNotFoundError: No module named 'xxx'`   Missing Python       `pip install -r requirements.txt`
+                                                 dependencies         or `pip install xxx`
 
-### Problem 4: Services Start but API Unresponsive
+  `Port already in use`                          Another process on   `lsof -i :8000` and kill the
+                                                 port 8000/12345      process, or use different port
+
+  `Cannot access device /dev/axe*`               Permission issue     `sudo` needed or check device
+                                                                      permissions
+
+  `CUDA/GPU error`                               Using GPU backend    Check model configuration, may need
+                                                 without setup        CPU fallback
+
+  `Memory allocation failed`                     Insufficient CMM or  Close other processes, reduce model
+                                                 system RAM           size
+  -------------------------------------------------------------------------------------------------------
+
+# ## Problem 4: Services Start but API Unresponsive
 
 **Symptom:** Process running but `curl` to port 8000 fails
 
 **Debug Steps:**
-```bash
+
+``` bash
 # Check if port is actually listening
 netstat -tlnp | grep 8000
 # or
@@ -205,12 +235,13 @@ nc -zv 127.0.0.1 8000
 telnet 127.0.0.1 8000
 ```
 
-### Problem 5: Tokenizer Missing or Unavailable
+# ## Problem 5: Tokenizer Missing or Unavailable
 
 **Symptom:** API works but tokenizer not found
 
 **Solutions:**
-```bash
+
+``` bash
 # Check if separate tokenizer is needed
 curl -X POST http://127.0.0.1:8000/api/generate \
   -H "Content-Type: application/json" \
@@ -225,15 +256,15 @@ curl http://127.0.0.1:12345/get_uid
 curl http://127.0.0.1:12345/bos_id?uid=test
 ```
 
----
+------------------------------------------------------------------------
 
-## 📦 Installation Check
+# # 📦 Installation Check
 
 If services are missing, you may need to install Axera tools:
 
-### Check Current Installation Status
+# ## Check Current Installation Status
 
-```bash
+``` bash
 # Check what's installed
 ls -la /opt/
 ls -la /home/
@@ -247,9 +278,9 @@ find / -executable -type f -name "*tokenizer*" 2>/dev/null
 find / -name ".git" -type d -path "*/axera*" 2>/dev/null
 ```
 
-### Download & Build from GitHub (if needed)
+# ## Download & Build from GitHub (if needed)
 
-```bash
+``` bash
 # Clone the official repository
 cd /tmp
 git clone https://github.com/AXERA-TECH/ax-llm.git
@@ -269,22 +300,22 @@ cmake ..
 make -j$(nproc)
 ```
 
----
+------------------------------------------------------------------------
 
-## 🧪 Testing After Startup
+# # 🧪 Testing After Startup
 
 Once services are running, validate with comprehensive tests:
 
-### Test 1: Health Check
+# ## Test 1: Health Check
 
-```bash
+``` bash
 curl -X POST http://127.0.0.1:8000/health
 # Expected: {"status": "ok"} or similar
 ```
 
-### Test 2: Simple Inference
+# ## Test 2: Simple Inference
 
-```bash
+``` bash
 curl -X POST http://127.0.0.1:8000/api/generate \
   -H "Content-Type: application/json" \
   -d '{
@@ -295,9 +326,9 @@ curl -X POST http://127.0.0.1:8000/api/generate \
 # Expected: JSON response with generated text
 ```
 
-### Test 3: Tokenizer
+# ## Test 3: Tokenizer
 
-```bash
+``` bash
 # Get session UID
 UID=$(curl -s http://127.0.0.1:12345/get_uid | jq -r '.uid')
 
@@ -308,10 +339,11 @@ curl "http://127.0.0.1:12345/encode?uid=${UID}&text=Hello"
 curl "http://127.0.0.1:12345/decode?uid=${UID}&tokens=9,339,11"
 ```
 
-### Test 4: Performance Benchmark
+# ## Test 4: Performance Benchmark
 
 Once working:
-```bash
+
+``` bash
 # Re-run diagnostics
 python3 cmd/llm8850_diagnostics.py
 
@@ -321,16 +353,17 @@ python3 cmd/llm8850_diagnostics.py
 # ✓ Performance: ~10.57 tok/s
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔄 Making Services Persistent
+# # 🔄 Making Services Persistent
 
 To run services automatically on boot:
 
-### Option 1: Systemd Service (Recommended)
+# ## Option 1: Systemd Service (Recommended)
 
 Create `/etc/systemd/system/axera-main-api.service`:
-```ini
+
+``` ini
 [Unit]
 Description=Axera LLM8850 Main API Server
 After=network.target
@@ -349,7 +382,8 @@ WantedBy=multi-user.target
 ```
 
 Create `/etc/systemd/system/axera-tokenizer.service`:
-```ini
+
+``` ini
 [Unit]
 Description=Axera Tokenizer Service
 After=network.target
@@ -367,7 +401,8 @@ WantedBy=multi-user.target
 ```
 
 Then:
-```bash
+
+``` bash
 sudo systemctl daemon-reload
 sudo systemctl enable axera-main-api.service
 sudo systemctl enable axera-tokenizer.service
@@ -375,58 +410,61 @@ sudo systemctl start axera-main-api.service
 sudo systemctl start axera-tokenizer.service
 ```
 
-### Option 2: Shell Script Startup
+# ## Option 2: Shell Script Startup
 
 Create `~/.config/autostart/axera-startup.sh`:
-```bash
-#!/bin/bash
+
+``` bash
+# !/bin/bash
 cd /path/to/axera
 python3 main_api.py > /tmp/main_api.log 2>&1 &
 python3 qwen2.5_tokenizer_uid.py > /tmp/tokenizer.log 2>&1 &
 ```
 
-### Option 3: Screen/Tmux Session
+# ## Option 3: Screen/Tmux Session
 
 Create startup script:
-```bash
-#!/bin/bash
+
+``` bash
+# !/bin/bash
 screen -S axera-services -d
 screen -S axera-services -X send-keys "cd /path/to/axera && python3 main_api.py" C-m
 screen -S axera-services -X new-window
 screen -S axera-services -X send-keys "cd /path/to/axera && python3 qwen2.5_tokenizer_uid.py" C-m
 ```
 
----
+------------------------------------------------------------------------
 
-## 📋 Quick Reference Checklist
+# # 📋 Quick Reference Checklist
 
-- [ ] Locate Axera installation directory
-- [ ] Find startup scripts or binaries
-- [ ] Start main_api service
-- [ ] Start tokenizer service
-- [ ] Verify ports 8000 and 12345 are listening
-- [ ] Test API with curl /health endpoint
-- [ ] Test inference with sample prompt
-- [ ] Run full diagnostics: `python3 cmd/llm8850_diagnostics.py`
-- [ ] Configure for persistent startup (systemd/cron)
-- [ ] Integrate with Fluxibri ask.sh
+-   [ ] Locate Axera installation directory
+-   [ ] Find startup scripts or binaries
+-   [ ] Start main_api service
+-   [ ] Start tokenizer service
+-   [ ] Verify ports 8000 and 12345 are listening
+-   [ ] Test API with curl /health endpoint
+-   [ ] Test inference with sample prompt
+-   [ ] Run full diagnostics: `python3 cmd/llm8850_diagnostics.py`
+-   [ ] Configure for persistent startup (systemd/cron)
+-   [ ] Integrate with Fluxibri ask.sh
 
----
+------------------------------------------------------------------------
 
-## 📞 Next Steps
+# # 📞 Next Steps
 
-1. **Locate Installation**: Run the `find` commands above to locate Axera files
-2. **Start Services**: Use the appropriate startup command for your setup
-3. **Verify Working**: Test with curl commands
-4. **Report Results**: Run diagnostics again and share the JSON report
-5. **Integrate**: Once working, we'll integrate with Fluxibri's ask.sh
+1.  **Locate Installation**: Run the `find` commands above to locate
+    Axera files
+2.  **Start Services**: Use the appropriate startup command for your
+    setup
+3.  **Verify Working**: Test with curl commands
+4.  **Report Results**: Run diagnostics again and share the JSON report
+5.  **Integrate**: Once working, we'll integrate with Fluxibri's ask.sh
 
----
+------------------------------------------------------------------------
 
-## 🔗 Resources
+# # 🔗 Resources
 
-- **Official Axera GitHub**: https://github.com/AXERA-TECH/ax-llm
-- **Models Available**: https://huggingface.co/AXERA-TECH
-- **Previous Diagnostics**: `axera_diagnostics_report.json`
-- **Quick Commands**: `bash scripts/llm8850_quick_commands.sh`
-
+-   **Official Axera GitHub**: https://github.com/AXERA-TECH/ax-llm
+-   **Models Available**: https://huggingface.co/AXERA-TECH
+-   **Previous Diagnostics**: `axera_diagnostics_report.json`
+-   **Quick Commands**: `bash scripts/llm8850_quick_commands.sh`

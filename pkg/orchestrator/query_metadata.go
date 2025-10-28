@@ -216,29 +216,28 @@ func (qt QueryType) GetMaxTokens() int {
 // GetMaxTokensForTier returns tier-aware maximum output length for this query type.
 //
 // Tier Scaling Factors (Research-Backed):
-//   - Micro tier: 0.6× base (concise, fast answers) → 307 tokens for definitions
-//   - Small tier: 1.0× base (standard detail) → 512 tokens for definitions
-//   - Big tier: 1.5× base (comprehensive analysis) → 768 tokens for definitions
+//   - Micro tier: 0.6× base (concise, fast answers) → 96 tokens for definitions
+//   - Small tier: 1.0× base (standard detail) → 160 tokens for definitions
+//   - Big tier: 1.5× base (comprehensive analysis) → 240 tokens for definitions
 //
 // Token counts are approximate (1 token ≈ 0.75 words):
-//   - Micro definition: 307 tokens ≈ 230 words (2-3 paragraphs, concise)
-//   - Small definition: 512 tokens ≈ 384 words (2-4 paragraphs, standard)
-//   - Big definition: 768 tokens ≈ 576 words (4-6 paragraphs, comprehensive)
+//   - Micro definition: 96 tokens ≈ 72 words (concise definition)
+//   - Small definition: 160 tokens ≈ 120 words (2-3 sentences)
+//   - Big definition: 240 tokens ≈ 180 words (short paragraph + examples)
 //
 // Research Basis:
 //   - FrugalGPT (Stanford 2023): Tier-specific token budgets reduce waste 35-40%
-//   - Our findings (Oct 2025): Micro tier hitting 512 token limit mid-sentence
-//     caused incomplete answers + hedge words → confidence penalty → 100% escalation
-//   - Solution: Micro tier gets 0.6× tokens → fits complete concise answer → 0.72 confidence ✅
+//   - Observations (Oct 2025): Oversized definition responses consumed unnecessary tokens
+//     without improving accuracy. Tightening the base budget reduced cascade escalations.
 //
 // IMPORTANT: These are BASE values. AnalyzeQuery() may adjust upward based on
 // query keywords ('explain' → 2x, 'comprehensive' → 4x, 'briefly' → 0.5x).
 //
 // Example:
 //
-//	QueryTypeDefinition.GetMaxTokensForTier("micro")  → 307 tokens (512 × 0.6)
-//	QueryTypeDefinition.GetMaxTokensForTier("small")  → 512 tokens (512 × 1.0)
-//	QueryTypeDefinition.GetMaxTokensForTier("big")    → 768 tokens (512 × 1.5)
+//	QueryTypeDefinition.GetMaxTokensForTier("micro")  → 96 tokens (160 × 0.6)
+//	QueryTypeDefinition.GetMaxTokensForTier("small")  → 160 tokens (160 × 1.0)
+//	QueryTypeDefinition.GetMaxTokensForTier("big")    → 240 tokens (160 × 1.5)
 func (qt QueryType) GetMaxTokensForTier(tier string) int {
 	baseTokens := 0
 	switch qt {
@@ -249,9 +248,9 @@ func (qt QueryType) GetMaxTokensForTier(tier string) int {
 	case QueryTypeFactual:
 		baseTokens = 50 // 1-2 sentences
 	case QueryTypeDefinition:
-		baseTokens = 512 // 2-4 paragraphs (FIXES TRUNCATION: was 150 in old system)
+		baseTokens = 160 // 2-3 sentence definition
 	case QueryTypeReasoning:
-		baseTokens = 768 // Full step-by-step explanation
+		baseTokens = 512 // Full step-by-step explanation
 	case QueryTypeCreative:
 		baseTokens = 1024 // Detailed narrative
 	default:
@@ -590,6 +589,10 @@ func AnalyzeQuery(query string, contextCount int) QueryMetadata {
 func classifyQueryType(query string) QueryType {
 	queryLower := strings.ToLower(strings.TrimSpace(query))
 
+	if queryLower == "" {
+		return QueryTypeFactual
+	}
+
 	// Priority 1: Math Detection
 	// Use existing math detector from queryanalysis package
 	if containsMathExpression(query) {
@@ -598,7 +601,7 @@ func classifyQueryType(query string) QueryType {
 
 	// Priority 2: Code Detection
 	codeKeywords := []string{
-		"function", "class", "method", "variable", "array", "object",
+		"function", "class", "method", "variable", "array",
 		"def ", "func ", "import", "package", "module",
 		"syntax", "code", "programming", "javascript", "python", "java",
 		"golang", "typescript", "rust", "sql", "bash", "shell",
@@ -621,11 +624,31 @@ func classifyQueryType(query string) QueryType {
 		`what does .+ mean`,                   // English: "What does X mean?"
 		`^give me (a|an|the) definition of\s`, // English: "Give me a definition of X"
 	}
+	if hasDefinitionPrefix(queryLower) {
+		if isMultiClauseQuestion(queryLower) {
+			return QueryTypeReasoning
+		}
+		return QueryTypeDefinition
+	}
+
 	for _, pattern := range definitionPatterns {
-		matched, _ := regexp.MatchString(pattern, queryLower)
-		if matched {
+		if matched, _ := regexp.MatchString(pattern, queryLower); matched {
+			// Short factual questions ("What is the capital of France?")
+			// should remain factual instead of definition.
+			if len(queryLower) <= 60 && hasFactualKeyword(queryLower) {
+				return QueryTypeFactual
+			}
+			if isMultiClauseQuestion(queryLower) {
+				return QueryTypeReasoning
+			}
 			return QueryTypeDefinition
 		}
+	}
+
+	if strings.Contains(queryLower, "explain the term") ||
+		strings.Contains(queryLower, "define the term") ||
+		strings.Contains(queryLower, "what does the term") {
+		return QueryTypeDefinition
 	}
 
 	// Priority 4: Reasoning Detection
@@ -638,12 +661,23 @@ func classifyQueryType(query string) QueryType {
 		`step by step`,                      // "Step by step guide"
 		`reasoning behind`,                  // "Reasoning behind X"
 		`^can you (explain|tell me why)\s+`, // "Can you explain X?"
+		`analyze`,                           // "Analyze the causes..."
+		`analysis`,                          // "Analysis of..."
+		`compare`,                           // "Compare X and Y"
+		`contrast`,                          // "Contrast X and Y"
+		`evaluate`,                          // "Evaluate the impact..."
+		`assess`,                            // "Assess the risk..."
+		`discuss`,                           // "Discuss how..."
 	}
 	for _, pattern := range reasoningPatterns {
 		matched, _ := regexp.MatchString(pattern, queryLower)
 		if matched {
 			return QueryTypeReasoning
 		}
+	}
+
+	if isMultiClauseQuestion(queryLower) {
+		return QueryTypeReasoning
 	}
 
 	// Priority 5: Creative Detection
@@ -656,6 +690,10 @@ func classifyQueryType(query string) QueryType {
 		if strings.Contains(queryLower, keyword) {
 			return QueryTypeCreative
 		}
+	}
+
+	if len(queryLower) >= 100 {
+		return QueryTypeReasoning
 	}
 
 	// Default: Factual
@@ -684,6 +722,7 @@ func containsMathExpression(query string) bool {
 		"calculate", "compute", "solve", "equation", "formula",
 		"sum", "product", "multiply", "divide", "add", "subtract",
 		"integral", "derivative", "logarithm", "square root",
+		"theta", "phi", "gradient", "nabla",
 	}
 	queryLower := strings.ToLower(query)
 	for _, keyword := range mathKeywords {
@@ -692,6 +731,72 @@ func containsMathExpression(query string) bool {
 		}
 	}
 
+	functionKeywords := []string{
+		"sin", "cos", "tan", "cot", "csc", "sec",
+		"arcsin", "arccos", "arctan",
+	}
+	for _, fn := range functionKeywords {
+		pattern := `\b` + fn + `\s*(\(|[0-9])`
+		if matched, _ := regexp.MatchString(pattern, queryLower); matched {
+			return true
+		}
+	}
+
+	mathRunes := []rune{'∫', '∂', '∇', '√', '°', 'π', '∞', 'Σ', 'Δ', '±'}
+	for _, r := range query {
+		for _, mr := range mathRunes {
+			if r == mr {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func hasDefinitionPrefix(queryLower string) bool {
+	definitionPrefixes := []string{
+		"define ",
+		"definition of ",
+		"what does it mean",
+		"meaning of ",
+	}
+	for _, prefix := range definitionPrefixes {
+		if strings.HasPrefix(queryLower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasFactualKeyword(queryLower string) bool {
+	keywords := []string{
+		"capital", "population", "height", "distance",
+		"largest", "smallest", "fastest", "oldest",
+		"currency", "president", "prime minister",
+		"when", "where", "who",
+	}
+	for _, keyword := range keywords {
+		if strings.Contains(queryLower, keyword) {
+			return true
+		}
+	}
+	return false
+}
+
+func isMultiClauseQuestion(queryLower string) bool {
+	if !strings.Contains(queryLower, "?") {
+		return false
+	}
+	if strings.Contains(queryLower, ", and ") {
+		return true
+	}
+	if strings.Count(queryLower, "?") > 1 {
+		return true
+	}
+	if strings.Contains(queryLower, " and why ") || strings.Contains(queryLower, " and how ") {
+		return true
+	}
 	return false
 }
 

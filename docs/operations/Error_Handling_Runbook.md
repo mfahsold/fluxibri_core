@@ -1,43 +1,38 @@
----
-title: "Error Handling Runbook"
-summary: "On-call incident response procedures for Fluxibri production issues"
-updated: 2025-10-28
----
+# # Error Handling Runbook
 
-## Error Handling Runbook
-
-**Document Purpose**: On-call incident response procedures for Fluxibri production systems with clear escalation paths and resolution steps.
+**Document Purpose**: On-call incident response procedures for Fluxibri
+production systems with clear escalation paths and resolution steps.
 
 **Target Audience**: On-call engineers, SRE team, operations staff.
 
-**Severity Levels**:
-- **🔴 P1**: Critical - Immediate escalation required
-- **🟡 P2**: High - Resolve within 1 hour
-- **🟢 P3**: Medium - Resolve within 24 hours
-- **🔵 P4**: Low - Resolve within 1 week
+**Severity Levels**: - **🔴 P1**: Critical - Immediate escalation
+required - **🟡 P2**: High - Resolve within 1 hour - **🟢 P3**: Medium -
+Resolve within 24 hours - **🔵 P4**: Low - Resolve within 1 week
 
----
+------------------------------------------------------------------------
 
-## Quick Reference: Incident Response
+# # Quick Reference: Incident Response
 
-| Incident Type | Severity | Response Time | Escalation |
-|---------------|----------|---------------|------------|
-| **Complete stack failure** | 🔴 P1 | < 5 min | Immediate |
-| **API unavailable** | 🔴 P1 | < 10 min | 15 min |
-| **High error rate (>50%)** | 🟡 P2 | < 15 min | 30 min |
-| **Performance degradation** | 🟡 P2 | < 30 min | 1 hour |
-| **Single service failure** | 🟢 P3 | < 1 hour | 4 hours |
-| **Configuration issues** | 🟢 P3 | < 2 hours | 24 hours |
+  Incident Type                 Severity   Response Time   Escalation
+  ----------------------------- ---------- --------------- ------------
+  **Complete stack failure**    🔴 P1      \< 5 min        Immediate
+  **API unavailable**           🔴 P1      \< 10 min       15 min
+  **High error rate (\>50%)**   🟡 P2      \< 15 min       30 min
+  **Performance degradation**   🟡 P2      \< 30 min       1 hour
+  **Single service failure**    🟢 P3      \< 1 hour       4 hours
+  **Configuration issues**      🟢 P3      \< 2 hours      24 hours
 
----
+------------------------------------------------------------------------
 
-## P1 Incidents: Critical Issues
+# # P1 Incidents: Critical Issues
 
-### 1.1 Complete Stack Failure
+# ## 1.1 Complete Stack Failure
+
 **All services down, no API responses**
 
-#### Immediate Actions (0-5 minutes)
-```bash
+# ### Immediate Actions (0-5 minutes)
+
+``` bash
 # 1. Verify incident scope
 docker compose ps
 
@@ -51,8 +46,9 @@ sudo systemctl status docker
 docker compose restart
 ```
 
-#### Assessment (5-10 minutes)
-```bash
+# ### Assessment (5-10 minutes)
+
+``` bash
 # Check logs for common patterns
 docker compose logs | grep -i "error\|panic\|fail"
 
@@ -63,8 +59,9 @@ docker stats
 docker network inspect fluxibri_default
 ```
 
-#### Resolution (10-30 minutes)
-```bash
+# ### Resolution (10-30 minutes)
+
+``` bash
 # If Docker issues:
 sudo systemctl restart docker
 sleep 10
@@ -79,16 +76,19 @@ docker compose up -d
 # Fix any issues found, then restart
 ```
 
-#### Escalation Criteria
-- **Immediate**: If not resolved within 15 minutes
-- **Escalate to**: Senior Backend Engineer + DevOps Lead
-- **Communication**: Alert all stakeholders
+# ### Escalation Criteria
 
-### 1.2 API Server Unavailable
+-   **Immediate**: If not resolved within 15 minutes
+-   **Escalate to**: Senior Backend Engineer + DevOps Lead
+-   **Communication**: Alert all stakeholders
+
+# ## 1.2 API Server Unavailable
+
 **API returns 5xx errors or timeouts**
 
-#### Immediate Actions (0-5 minutes)
-```bash
+# ### Immediate Actions (0-5 minutes)
+
+``` bash
 # 1. Check API server status
 curl -f http://localhost:8100/healthz || echo "API unhealthy"
 
@@ -99,8 +99,9 @@ docker compose logs api_server | tail -10
 docker compose logs api_server | grep -i "orchestrator\|connection"
 ```
 
-#### Assessment (5-10 minutes)
-```bash
+# ### Assessment (5-10 minutes)
+
+``` bash
 # Test orchestrator health
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 
@@ -111,8 +112,9 @@ curl http://localhost:8100/metrics 2>/dev/null | grep -E "(error|fail)"
 docker compose logs api_server | grep -i "POST\|error" | tail -5
 ```
 
-#### Resolution (10-30 minutes)
-```bash
+# ### Resolution (10-30 minutes)
+
+``` bash
 # If orchestrator connection issue:
 docker compose restart orchestrator
 sleep 5
@@ -126,20 +128,23 @@ docker compose logs orchestrator | grep -i "worker"
 docker compose restart worker_micro worker_small worker_big
 ```
 
-#### Escalation Criteria
-- **15 minutes**: If API not responding
-- **Escalate to**: Backend Engineer on-call
-- **Communication**: Notify service owners
+# ### Escalation Criteria
 
----
+-   **15 minutes**: If API not responding
+-   **Escalate to**: Backend Engineer on-call
+-   **Communication**: Notify service owners
 
-## P2 Incidents: High Priority Issues
+------------------------------------------------------------------------
 
-### 2.1 High Error Rate (>50%)
+# # P2 Incidents: High Priority Issues
+
+# ## 2.1 High Error Rate (\>50%)
+
 **API returning frequent 5xx errors**
 
-#### Immediate Actions (0-5 minutes)
-```bash
+# ### Immediate Actions (0-5 minutes)
+
+``` bash
 # 1. Check error metrics
 curl http://localhost:8100/metrics | grep error
 
@@ -150,8 +155,9 @@ docker compose logs --tail=50 | grep -i "error\|fail"
 curl http://localhost:9000/metrics | grep circuit
 ```
 
-#### Assessment (5-15 minutes)
-```bash
+# ### Assessment (5-15 minutes)
+
+``` bash
 # Identify error patterns
 docker compose logs | grep -o '"error":[^,]*' | sort | uniq -c
 
@@ -162,8 +168,9 @@ docker compose logs worker_micro | grep -i "error\|panic" | tail -10
 docker stats | grep -v "CONTAINER ID"
 ```
 
-#### Resolution (15-45 minutes)
-```bash
+# ### Resolution (15-45 minutes)
+
+``` bash
 # If circuit breaker open:
 # Wait for automatic recovery (30s) or restart affected service
 docker compose restart worker_micro
@@ -182,16 +189,19 @@ docker stats
 # Restart services if resources exhausted
 ```
 
-#### Escalation Criteria
-- **30 minutes**: If error rate still >25%
-- **Escalate to**: Senior Engineer + Team Lead
-- **Communication**: Update incident channel
+# ### Escalation Criteria
 
-### 2.2 Performance Degradation
-**Response times >30s or throughput <50%**
+-   **30 minutes**: If error rate still \>25%
+-   **Escalate to**: Senior Engineer + Team Lead
+-   **Communication**: Update incident channel
 
-#### Immediate Actions (0-10 minutes)
-```bash
+# ## 2.2 Performance Degradation
+
+**Response times \>30s or throughput \<50%**
+
+# ### Immediate Actions (0-10 minutes)
+
+``` bash
 # 1. Check current performance
 curl http://localhost:8100/metrics | grep duration
 
@@ -202,8 +212,9 @@ docker stats
 curl http://localhost:9000/metrics | grep queue
 ```
 
-#### Assessment (10-20 minutes)
-```bash
+# ### Assessment (10-20 minutes)
+
+``` bash
 # Identify bottlenecks
 # Check worker processing
 docker compose logs worker_micro | grep -i "generate\|token"
@@ -215,8 +226,9 @@ docker compose logs worker_micro | grep -i "load\|cache"
 curl http://localhost:9000/debug/pprof/heap | head -20
 ```
 
-#### Resolution (20-50 minutes)
-```bash
+# ### Resolution (20-50 minutes)
+
+``` bash
 # If model loading slow:
 # Enable model caching
 echo "ENABLE_KV_CACHE=1" >> .env.local
@@ -233,20 +245,23 @@ docker compose up -d
 docker compose up -d --scale worker_micro=2
 ```
 
-#### Escalation Criteria
-- **1 hour**: If performance not restored
-- **Escalate to**: Performance Engineer + Team Lead
-- **Communication**: Performance impact assessment
+# ### Escalation Criteria
 
----
+-   **1 hour**: If performance not restored
+-   **Escalate to**: Performance Engineer + Team Lead
+-   **Communication**: Performance impact assessment
 
-## P3 Incidents: Standard Issues
+------------------------------------------------------------------------
 
-### 3.1 Single Service Failure
+# # P3 Incidents: Standard Issues
+
+# ## 3.1 Single Service Failure
+
 **One service down, others healthy**
 
-#### Immediate Actions (0-10 minutes)
-```bash
+# ### Immediate Actions (0-10 minutes)
+
+``` bash
 # 1. Identify failed service
 docker compose ps | grep -v "Up"
 
@@ -257,8 +272,9 @@ docker compose logs <failed_service> | tail -20
 docker compose logs <failed_service> | grep -i "connection\|redis\|orchestrator"
 ```
 
-#### Assessment (10-30 minutes)
-```bash
+# ### Assessment (10-30 minutes)
+
+``` bash
 # Service-specific diagnostics
 case $SERVICE in
   "worker_micro")
@@ -273,8 +289,9 @@ case $SERVICE in
 esac
 ```
 
-#### Resolution (30-60 minutes)
-```bash
+# ### Resolution (30-60 minutes)
+
+``` bash
 # Restart failed service
 docker compose restart <failed_service>
 
@@ -286,16 +303,19 @@ docker compose logs <failed_service> | tail -10
 # Restart dependent services
 ```
 
-#### Escalation Criteria
-- **4 hours**: If service not restored
-- **Escalate to**: Service owner + Team Lead
-- **Communication**: Service impact analysis
+# ### Escalation Criteria
 
-### 3.2 Configuration Issues
+-   **4 hours**: If service not restored
+-   **Escalate to**: Service owner + Team Lead
+-   **Communication**: Service impact analysis
+
+# ## 3.2 Configuration Issues
+
 **Environment or configuration problems**
 
-#### Immediate Actions (0-5 minutes)
-```bash
+# ### Immediate Actions (0-5 minutes)
+
+``` bash
 # 1. Validate configuration
 ./fluxibri check --strict
 
@@ -306,8 +326,9 @@ cat .env | grep -v "^#" | head -10
 ./scripts/validate_env.sh check
 ```
 
-#### Assessment (5-15 minutes)
-```bash
+# ### Assessment (5-15 minutes)
+
+``` bash
 # Identify configuration issues
 ./fluxibri check --strict --verbose
 
@@ -318,8 +339,9 @@ docker compose config | grep -A 5 "environment:"
 grep -r "REDIS_URL\|ORCHESTRATOR" .env*
 ```
 
-#### Resolution (15-45 minutes)
-```bash
+# ### Resolution (15-45 minutes)
+
+``` bash
 # Fix identified issues
 ./fluxibri env example
 
@@ -333,20 +355,23 @@ vim .env
 docker compose restart
 ```
 
-#### Escalation Criteria
-- **24 hours**: If configuration not resolved
-- **Escalate to**: Configuration owner + Team Lead
-- **Communication**: Configuration impact assessment
+# ### Escalation Criteria
 
----
+-   **24 hours**: If configuration not resolved
+-   **Escalate to**: Configuration owner + Team Lead
+-   **Communication**: Configuration impact assessment
 
-## P4 Incidents: Low Priority Issues
+------------------------------------------------------------------------
 
-### 4.1 Documentation Gaps
+# # P4 Incidents: Low Priority Issues
+
+# ## 4.1 Documentation Gaps
+
 **Missing or incorrect documentation**
 
-#### Immediate Actions (0-15 minutes)
-```bash
+# ### Immediate Actions (0-15 minutes)
+
+``` bash
 # 1. Identify documentation gap
 # Document the issue found
 
@@ -357,31 +382,36 @@ grep -r "workaround\|temporary" docs/
 # Add comment in code or issue in docs
 ```
 
-#### Assessment (15-30 minutes)
-```bash
+# ### Assessment (15-30 minutes)
+
+``` bash
 # Determine documentation scope
 # Check if issue affects multiple areas
 # Identify related documentation
 ```
 
-#### Resolution (30-60 minutes)
-```bash
+# ### Resolution (30-60 minutes)
+
+``` bash
 # Update relevant documentation
 # Add missing information
 # Update cross-references
 # Validate links work
 ```
 
-#### Escalation Criteria
-- **1 week**: If documentation not updated
-- **Escalate to**: Technical Writer + Team Lead
-- **Communication**: Documentation improvement plan
+# ### Escalation Criteria
 
-### 4.2 Minor Performance Issues
+-   **1 week**: If documentation not updated
+-   **Escalate to**: Technical Writer + Team Lead
+-   **Communication**: Documentation improvement plan
+
+# ## 4.2 Minor Performance Issues
+
 **Slight degradation, not user-impacting**
 
-#### Immediate Actions (0-30 minutes)
-```bash
+# ### Immediate Actions (0-30 minutes)
+
+``` bash
 # 1. Monitor current performance
 curl http://localhost:8100/metrics | grep duration
 
@@ -392,33 +422,37 @@ docker stats
 # Record current performance levels
 ```
 
-#### Assessment (30-60 minutes)
-```bash
+# ### Assessment (30-60 minutes)
+
+``` bash
 # Identify root cause
 # Check for gradual degradation
 # Compare with historical metrics
 ```
 
-#### Resolution (1-4 hours)
-```bash
+# ### Resolution (1-4 hours)
+
+``` bash
 # Implement optimization
 # Update configuration
 # Monitor improvement
 ```
 
-#### Escalation Criteria
-- **1 week**: If performance not improved
-- **Escalate to**: Performance Engineer
-- **Communication**: Performance optimization plan
+# ### Escalation Criteria
 
----
+-   **1 week**: If performance not improved
+-   **Escalate to**: Performance Engineer
+-   **Communication**: Performance optimization plan
 
-## Incident Response Workflow
+------------------------------------------------------------------------
 
-### 1. Detection & Initial Assessment (0-5 minutes)
+# # Incident Response Workflow
 
-#### Automated Detection
-```bash
+# ## 1. Detection & Initial Assessment (0-5 minutes)
+
+# ### Automated Detection
+
+``` bash
 # Monitor critical metrics
 curl http://localhost:8100/metrics | grep -E "(error|duration|queue)"
 
@@ -428,34 +462,36 @@ for endpoint in 8100 9000 9001; do
 done
 ```
 
-#### Manual Detection
-- User reports
-- Monitoring alerts
-- Log monitoring
-- Health check failures
+# ### Manual Detection
 
-### 2. Incident Classification (5-10 minutes)
+-   User reports
+-   Monitoring alerts
+-   Log monitoring
+-   Health check failures
 
-#### Ask These Questions:
-1. **Scope**: How many services affected?
-2. **Impact**: How many users affected?
-3. **Duration**: How long has this been happening?
-4. **Pattern**: Is this recurring or new?
+# ## 2. Incident Classification (5-10 minutes)
 
-#### Classification Matrix:
-```
-Single Service Down → P3
-Multiple Services Down → P2
-All Services Down → P1
-API Unavailable → P1
-High Error Rate → P2
-Performance Issues → P2/P3
-```
+# ### Ask These Questions:
 
-### 3. Initial Response (10-30 minutes)
+1.  **Scope**: How many services affected?
+2.  **Impact**: How many users affected?
+3.  **Duration**: How long has this been happening?
+4.  **Pattern**: Is this recurring or new?
 
-#### For P1/P2 Incidents:
-```bash
+# ### Classification Matrix:
+
+    Single Service Down → P3
+    Multiple Services Down → P2
+    All Services Down → P1
+    API Unavailable → P1
+    High Error Rate → P2
+    Performance Issues → P2/P3
+
+# ## 3. Initial Response (10-30 minutes)
+
+# ### For P1/P2 Incidents:
+
+``` bash
 # 1. Acknowledge incident
 echo "Incident acknowledged - investigating"
 
@@ -469,8 +505,9 @@ echo "Incident acknowledged - investigating"
 watch -n 10 'docker compose ps && curl http://localhost:8100/metrics | grep error'
 ```
 
-#### For P3/P4 Incidents:
-```bash
+# ### For P3/P4 Incidents:
+
+``` bash
 # 1. Document issue
 # Create incident record
 
@@ -484,10 +521,11 @@ watch -n 10 'docker compose ps && curl http://localhost:8100/metrics | grep erro
 # Test fix thoroughly
 ```
 
-### 4. Resolution & Verification (30-60 minutes)
+# ## 4. Resolution & Verification (30-60 minutes)
 
-#### Verification Steps:
-```bash
+# ### Verification Steps:
+
+``` bash
 # 1. Confirm services healthy
 docker compose ps | grep -v "CONTAINER ID"
 
@@ -503,10 +541,11 @@ curl http://localhost:8100/metrics | grep -E "(error|duration)"
 docker compose logs --tail=10 | grep -v "INFO"
 ```
 
-### 5. Post-Incident Activities (60+ minutes)
+# ## 5. Post-Incident Activities (60+ minutes)
 
-#### Documentation:
-```bash
+# ### Documentation:
+
+``` bash
 # 1. Update incident log
 # Document what happened, why, how fixed
 
@@ -517,8 +556,9 @@ docker compose logs --tail=10 | grep -v "INFO"
 # Improve procedures based on learnings
 ```
 
-#### Prevention:
-```bash
+# ### Prevention:
+
+``` bash
 # 1. Implement monitoring improvements
 # Add alerts for early detection
 
@@ -529,62 +569,60 @@ docker compose logs --tail=10 | grep -v "INFO"
 # Update guides with new knowledge
 ```
 
----
+------------------------------------------------------------------------
 
-## Communication Templates
+# # Communication Templates
 
-### Initial Incident Report
-```
-🚨 INCIDENT: [Brief description]
+# ## Initial Incident Report
 
-Severity: [P1/P2/P3/P4]
-Time: [timestamp]
-Affected: [services/users/features]
+    🚨 INCIDENT: [Brief description]
 
-Current Status: Investigating
-ETA: [time estimate]
+    Severity: [P1/P2/P3/P4]
+    Time: [timestamp]
+    Affected: [services/users/features]
 
-Initial Assessment:
-- [What we know]
-- [What we're checking]
-- [Immediate actions taken]
-```
+    Current Status: Investigating
+    ETA: [time estimate]
 
-### Status Updates
-```
-📊 STATUS UPDATE: [Incident description]
+    Initial Assessment:
+    - [What we know]
+    - [What we're checking]
+    - [Immediate actions taken]
 
-Progress:
-✅ [Completed actions]
-🔄 [In progress actions]
-⏳ [Pending actions]
+# ## Status Updates
 
-Current Impact: [user/business impact]
-Next Steps: [immediate next actions]
-```
+    📊 STATUS UPDATE: [Incident description]
 
-### Resolution Report
-```
-✅ RESOLVED: [Incident description]
+    Progress:
+    ✅ [Completed actions]
+    🔄 [In progress actions]
+    ⏳ [Pending actions]
 
-Root Cause: [what caused the issue]
-Resolution: [how it was fixed]
-Duration: [total time to resolve]
+    Current Impact: [user/business impact]
+    Next Steps: [immediate next actions]
 
-Prevention:
-- [steps to prevent recurrence]
-- [monitoring improvements]
-- [documentation updates]
+# ## Resolution Report
 
-Impact: [user/business impact assessment]
-```
+    ✅ RESOLVED: [Incident description]
 
----
+    Root Cause: [what caused the issue]
+    Resolution: [how it was fixed]
+    Duration: [total time to resolve]
 
-## Escalation Contacts
+    Prevention:
+    - [steps to prevent recurrence]
+    - [monitoring improvements]
+    - [documentation updates]
 
-### P1/P2 Escalation (Immediate)
-```bash
+    Impact: [user/business impact assessment]
+
+------------------------------------------------------------------------
+
+# # Escalation Contacts
+
+# ## P1/P2 Escalation (Immediate)
+
+``` bash
 # Primary On-call
 - Name: [Senior Engineer]
 - Slack: @username
@@ -602,8 +640,9 @@ Impact: [user/business impact assessment]
 - Security: [contact]
 ```
 
-### P3/P4 Escalation (Business Hours)
-```bash
+# ## P3/P4 Escalation (Business Hours)
+
+``` bash
 # Service Owners
 - API Server: [team/contact]
 - Orchestrator: [team/contact]
@@ -615,12 +654,13 @@ Impact: [user/business impact assessment]
 - Product Managers: [team/contact]
 ```
 
----
+------------------------------------------------------------------------
 
-## Monitoring & Alerting
+# # Monitoring & Alerting
 
-### Critical Metrics to Monitor
-```bash
+# ## Critical Metrics to Monitor
+
+``` bash
 # Error rates
 curl http://localhost:8100/metrics | grep error_total
 
@@ -634,8 +674,9 @@ curl http://localhost:9000/metrics | grep circuit
 docker stats --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
 ```
 
-### Alert Thresholds
-```bash
+# ## Alert Thresholds
+
+``` bash
 # P1 Alerts (Immediate)
 - Error rate > 50% for > 5 minutes
 - All services down
@@ -652,12 +693,13 @@ docker stats --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
 - Single service down > 30 minutes
 ```
 
----
+------------------------------------------------------------------------
 
-## Tools & Commands Reference
+# # Tools & Commands Reference
 
-### Service Management
-```bash
+# ## Service Management
+
+``` bash
 # Quick service check
 docker compose ps
 
@@ -671,8 +713,9 @@ docker compose restart api_server
 docker compose logs -f orchestrator
 ```
 
-### Diagnostics
-```bash
+# ## Diagnostics
+
+``` bash
 # Network connectivity
 docker compose exec orchestrator ping retriever
 
@@ -686,8 +729,9 @@ curl http://localhost:9000/debug/pprof/goroutine
 curl http://localhost:9000/debug/pprof/heap
 ```
 
-### Log Analysis
-```bash
+# ## Log Analysis
+
+``` bash
 # Search for errors
 docker compose logs | grep -i "error\|fail\|panic"
 
@@ -698,24 +742,26 @@ docker compose logs -f api_server | grep -E "(ERROR|WARN)"
 docker compose logs --tail=50 | grep -v "INFO"
 ```
 
----
+------------------------------------------------------------------------
 
-## Related Documentation
+# # Related Documentation
 
-- **Error Codes Reference**: `docs/technical/reference/Error_Codes_Reference.md`
-- **Troubleshooting Guide**: `docs/technical/guides/Troubleshooting_Production.md`
-- **Understanding Error Classification**: `docs/technical/guides/Understanding_Error_Classification.md`
-- **Circuit Breaker Implementation**: `pkg/circuit/breaker.go`
-- **Error Classification System**: `pkg/orchestrator/errors.go`
+-   **Error Codes Reference**:
+    `docs/technical/reference/Error_Codes_Reference.md`
+-   **Troubleshooting Guide**:
+    `docs/technical/guides/Troubleshooting_Production.md`
+-   **Understanding Error Classification**:
+    `docs/technical/guides/Understanding_Error_Classification.md`
+-   **Circuit Breaker Implementation**: `pkg/circuit/breaker.go`
+-   **Error Classification System**: `pkg/orchestrator/errors.go`
 
----
+------------------------------------------------------------------------
 
-## Document Status
+# # Document Status
 
-**Created**: October 28, 2025
-**Severity Levels**: 4 levels (P1-P4) with clear criteria
-**Response Procedures**: Complete workflow from detection to resolution
-**Escalation Paths**: Clear contacts and procedures
+**Created**: October 28, 2025 **Severity Levels**: 4 levels (P1-P4) with
+clear criteria **Response Procedures**: Complete workflow from detection
+to resolution **Escalation Paths**: Clear contacts and procedures
 **Tools Reference**: All commands documented and validated
 
 **Next Review**: After next major incident or quarterly review

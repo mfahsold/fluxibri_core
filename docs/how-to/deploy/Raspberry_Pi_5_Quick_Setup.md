@@ -1,19 +1,14 @@
----
-title: "Raspberry Pi 5 Quick Setup (Cheat Sheet)"
-summary: "30-minute quick reference for Raspberry Pi 5 system optimization"
-updated: 2025-10-26
----
+# # Raspberry Pi 5 Quick Setup Cheat Sheet
 
-## Raspberry Pi 5 Quick Setup Cheat Sheet
+**One-liner deployment script for fresh Raspberry Pi 5 OS
+installations.**
 
-**One-liner deployment script for fresh Raspberry Pi 5 OS installations.**
+------------------------------------------------------------------------
 
----
+# # ⚡ Ultra-Fast Setup (Copy & Paste)
 
-## ⚡ Ultra-Fast Setup (Copy & Paste)
-
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 set -e
 
 echo "=== Raspberry Pi 5 System Optimization ==="
@@ -29,7 +24,7 @@ swap-priority=100
 EOFZRAM
 
 sudo tee /etc/rc.local > /dev/null << 'EOFRC'
-#!/bin/bash
+# !/bin/bash
 swapoff /dev/zram0 2>/dev/null
 echo 0 > /sys/block/zram0/reset
 echo 4G > /sys/block/zram0/disksize
@@ -83,26 +78,26 @@ echo "  mount | grep mmcblk0 # Verify mount options"
 
 Save as `~/raspi-setup.sh`:
 
-```bash
+``` bash
 curl -fsSL https://your-repo/scripts/raspi5-setup.sh -o ~/raspi-setup.sh
 chmod +x ~/raspi-setup.sh
 ~/raspi-setup.sh
 sudo reboot
 ```
 
----
+------------------------------------------------------------------------
 
-## 📋 Manual Setup (Command by Command)
+# # 📋 Manual Setup (Command by Command)
 
-### Step 1: Update System
+# ## Step 1: Update System
 
-```bash
+``` bash
 sudo apt update && sudo apt upgrade -y && sudo apt full-upgrade -y
 ```
 
-### Step 2: Configure zram Swap
+# ## Step 2: Configure zram Swap
 
-```bash
+``` bash
 sudo tee /etc/systemd/zram-generator.conf > /dev/null << 'EOF'
 [zram0]
 compression-algorithm=zstd
@@ -111,7 +106,7 @@ swap-priority=100
 EOF
 
 sudo tee /etc/rc.local > /dev/null << 'EOF'
-#!/bin/bash
+# !/bin/bash
 swapoff /dev/zram0 2>/dev/null
 echo 0 > /sys/block/zram0/reset
 echo 4G > /sys/block/zram0/disksize
@@ -122,9 +117,9 @@ EOF
 sudo chmod +x /etc/rc.local
 ```
 
-### Step 3: Optimize Filesystem
+# ## Step 3: Optimize Filesystem
 
-```bash
+``` bash
 # Reduce reserved blocks (5% → 1%)
 sudo tune2fs -m 1 /dev/mmcblk0p2
 
@@ -135,9 +130,9 @@ sudo tune2fs -O has_journal /dev/mmcblk0p2
 sudo sed -i 's|defaults,noatime|defaults,noatime,nodiratime,nofail,discard,errors=remount-ro|' /etc/fstab
 ```
 
-### Step 4: Tune Kernel
+# ## Step 4: Tune Kernel
 
-```bash
+``` bash
 # Apply immediately
 sudo sysctl -w vm.dirty_ratio=15
 sudo sysctl -w vm.dirty_background_ratio=5
@@ -152,22 +147,22 @@ vm.swappiness=10
 EOF
 ```
 
-### Step 5: Enable TRIM
+# ## Step 5: Enable TRIM
 
-```bash
+``` bash
 sudo systemctl enable fstrim.timer
 sudo systemctl start fstrim.timer
 ```
 
-### Step 6: Reboot
+# ## Step 6: Reboot
 
-```bash
+``` bash
 sudo reboot
 ```
 
-### Step 7: Verify
+# ## Step 7: Verify
 
-```bash
+``` bash
 # After reboot
 free -h              # Should show 4GB Swap
 swapon --show        # Verify zram0 size
@@ -175,13 +170,13 @@ mount | grep root    # Verify mount options
 cat /proc/sys/vm/dirty_ratio  # Should be 15
 ```
 
----
+------------------------------------------------------------------------
 
-## ✅ Verification Checklist
+# # ✅ Verification Checklist
 
 After setup is complete:
 
-```bash
+``` bash
 # Swap: Should show 4GB
 free -h
 Swap: 4.0Gi 0B 4.0Gi  ✅
@@ -203,76 +198,83 @@ cat /proc/sys/vm/dirty_ratio
 15  ✅
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔧 Adjustments for Different Scenarios
+# # 🔧 Adjustments for Different Scenarios
 
-### Scenario: 4GB Raspberry Pi 5
+# ## Scenario: 4GB Raspberry Pi 5
 
-```bash
+``` bash
 # Reduce swap to 2GB (50% of RAM)
 # Edit /etc/rc.local, change:
 echo 2G > /sys/block/zram0/disksize
 ```
 
-### Scenario: Network-Only Device (No Display)
+# ## Scenario: Network-Only Device (No Display)
 
-```bash
+``` bash
 # Disable unnecessary services
 sudo systemctl disable bluetooth.service
 sudo systemctl disable avahi-daemon.service
 ```
 
-### Scenario: Heatsink Not Available
+# ## Scenario: Heatsink Not Available
 
-```bash
+``` bash
 # More conservative settings
 sudo sysctl -w vm.dirty_ratio=10
 sudo sysctl -w vm.dirty_background_ratio=3
 ```
 
-### Scenario: Using NVMe Instead of SD-Card
+# ## Scenario: Using NVMe Instead of SD-Card
 
-```bash
+``` bash
 # Adjust /etc/fstab for /dev/nvme0n1p2:
 PARTUUID=xxxx  /  ext4  defaults,noatime,nodiratime,discard  0  1
 # (remove errors=remount-ro for NVMe, add it only for SD-card)
 ```
 
----
+------------------------------------------------------------------------
 
-## 🆘 Troubleshooting Quick Fixes
+# # 🆘 Troubleshooting Quick Fixes
 
-| Issue | Solution |
-|-------|----------|
-| Swap still 2GB | `sudo reboot` (rc.local runs on boot) |
-| fstab syntax error | `sudo cp /etc/fstab.backup /etc/fstab` |
-| Can't boot after changes | Recovery: Mount rootfs on another device, edit `/etc/fstab` |
-| High I/O wait | Reduce `vm.dirty_ratio` to 10 |
-| Temperature throttling | Add heatsink or fan, reduce `MAKE_JOBS` |
+  -----------------------------------------------------------------------
+  Issue                         Solution
+  ----------------------------- -----------------------------------------
+  Swap still 2GB                `sudo reboot` (rc.local runs on boot)
 
----
+  fstab syntax error            `sudo cp /etc/fstab.backup /etc/fstab`
 
-## 📊 Expected Results
+  Can't boot after changes      Recovery: Mount rootfs on another device,
+                                edit `/etc/fstab`
 
-| Parameter | Before | After |
-|-----------|--------|-------|
-| Swap | 2GB | 4GB |
-| Free Disk | 58GB - 3.1GB (reserved) | 58GB - 0.6GB (reserved) |
-| Write I/O | Higher amplification | 30-40% reduction |
-| Temperature (load) | Can throttle | 65-75°C normal |
-| Boot Time | ~20s | ~22s (minimal impact) |
+  High I/O wait                 Reduce `vm.dirty_ratio` to 10
 
----
+  Temperature throttling        Add heatsink or fan, reduce `MAKE_JOBS`
+  -----------------------------------------------------------------------
 
-## 📚 More Information
+------------------------------------------------------------------------
 
-- Full guide: See `Raspberry_Pi_5_Setup.md`
-- Fluxibri docs: See `docs/how-to/deploy/`
-- Linux kernel tuning: `man sysctl`
-- ext4 tuning: `man tune2fs`
+# # 📊 Expected Results
 
----
+  Parameter            Before                    After
+  -------------------- ------------------------- -------------------------
+  Swap                 2GB                       4GB
+  Free Disk            58GB - 3.1GB (reserved)   58GB - 0.6GB (reserved)
+  Write I/O            Higher amplification      30-40% reduction
+  Temperature (load)   Can throttle              65-75°C normal
+  Boot Time            \~20s                     \~22s (minimal impact)
 
-**Last Updated:** 2025-10-26  
-**Tested On:** Raspberry Pi 5 (8GB) with Raspberry Pi OS (latest)
+------------------------------------------------------------------------
+
+# # 📚 More Information
+
+-   Full guide: See `Raspberry_Pi_5_Setup.md`
+-   Fluxibri docs: See `docs/how-to/deploy/`
+-   Linux kernel tuning: `man sysctl`
+-   ext4 tuning: `man tune2fs`
+
+------------------------------------------------------------------------
+
+**Last Updated:** 2025-10-26 **Tested On:** Raspberry Pi 5 (8GB) with
+Raspberry Pi OS (latest)

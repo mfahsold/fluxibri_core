@@ -1,30 +1,25 @@
----
-title: "SearxNG Self-Hosting Guide"
-summary: Complete guide to deploy your own SearxNG instance for Fluxibri
-updated: 2025-10-04
----
-
 # SearxNG Self-Hosting for Fluxibri
 
-## Quick Start (Docker Compose)
+# # Quick Start (Docker Compose)
 
-### Prerequisites
-- Docker & Docker Compose installed
-- At least 512MB RAM available
-- Port 8888 free (or change in config)
+# ## Prerequisites
 
-### 1. Create Directory Structure
+-   Docker & Docker Compose installed
+-   At least 512MB RAM available
+-   Port 8888 free (or change in config)
 
-```bash
+# ## 1. Create Directory Structure
+
+``` bash
 mkdir -p ~/fluxibri-searxng
 cd ~/fluxibri-searxng
 ```
 
-### 2. Create Docker Compose File
+# ## 2. Create Docker Compose File
 
 Save as `docker-compose.yml`:
 
-```yaml
+``` yaml
 version: '3.8'
 
 services:
@@ -79,20 +74,20 @@ volumes:
     driver: local
 ```
 
-### 3. Generate Secret Key
+# ## 3. Generate Secret Key
 
-```bash
+``` bash
 # Generate random secret for session security
 SEARXNG_SECRET=$(openssl rand -hex 32)
 echo "SEARXNG_SECRET=$SEARXNG_SECRET" > .env
 echo "Generated secret key in .env file"
 ```
 
-### 4. Create Settings File
+# ## 4. Create Settings File
 
 Create `searxng/settings.yml`:
 
-```yaml
+``` yaml
 # SearxNG settings for Fluxibri
 use_default_settings: true
 
@@ -123,7 +118,7 @@ server:
   limiter: false  # Disable rate limiting for local use
   image_proxy: true
   method: "POST"
-  
+
 ui:
   static_use_hash: true
   default_locale: "en"
@@ -138,35 +133,35 @@ engines:
   - name: duckduckgo
     engine: duckduckgo
     shortcut: ddg
-    
+
   - name: google
     engine: google
     shortcut: go
     use_mobile_ui: false
-    
+
   - name: brave
     engine: brave
     shortcut: br
     time_range_support: true
-    
+
   - name: qwant
     engine: qwant
     shortcut: qw
     categories: [general, news]
-    
+
   - name: wikipedia
     engine: wikipedia
     shortcut: wp
     base_url: 'https://en.wikipedia.org/'
-    
+
   - name: wikidata
     engine: wikidata
     shortcut: wd
-    
+
   - name: stackoverflow
     engine: stackoverflow
     shortcut: st
-    
+
   - name: github
     engine: github
     shortcut: gh
@@ -185,9 +180,9 @@ redis:
   url: redis://redis:6379/0
 ```
 
-### 5. Launch SearxNG
+# ## 5. Launch SearxNG
 
-```bash
+``` bash
 # Start services
 docker compose up -d
 
@@ -197,9 +192,9 @@ docker compose logs -f searxng
 # Wait for "Application startup complete"
 ```
 
-### 6. Test Instance
+# ## 6. Test Instance
 
-```bash
+``` bash
 # Test in browser
 xdg-open http://localhost:8888
 
@@ -207,9 +202,9 @@ xdg-open http://localhost:8888
 curl "http://localhost:8888/search?q=test&format=json" | jq .
 ```
 
-### 6a. Automated Health Check (Optional but Recommended)
+# ## 6a. Automated Health Check (Optional but Recommended)
 
-```bash
+``` bash
 # Confirm both containers are healthy
 docker compose ps --format "table {{.Name}}\t{{.Status}}" | grep -E "searxng|redis"
 
@@ -220,13 +215,14 @@ curl -fsS "http://localhost:8888/search?q=ping&format=json" >/dev/null
 docker exec fluxibri-searxng redis-cli -h redis PING
 ```
 
-Add this block to your post-up script or CI probe so regressions surface before Fluxibri starts sending live traffic.
+Add this block to your post-up script or CI probe so regressions surface
+before Fluxibri starts sending live traffic.
 
-### 7. Configure Fluxibri
+# ## 7. Configure Fluxibri
 
 Add to `fluxibri_core/.env.local`:
 
-```bash
+``` bash
 # Self-hosted SearxNG (no rate limits!)
 WEB_RESEARCH_ENABLED=1
 WEB_RESEARCH_PROVIDER_PRIORITY=searxng
@@ -234,21 +230,21 @@ SEARXNG_ENDPOINT=http://localhost:8888/search
 SEARXNG_DISCOVER=0  # Don't discover public instances
 ```
 
-### 8. Restart Fluxibri
+# ## 8. Restart Fluxibri
 
-```bash
+``` bash
 cd ~/fluxibri_core
 ./fluxibri down
 ./fluxibri up
 ```
 
-## Advanced Configuration
+# # Advanced Configuration
 
-### HTTPS with Traefik
+# ## HTTPS with Traefik
 
 Add to `docker-compose.yml`:
 
-```yaml
+``` yaml
 services:
   traefik:
     image: traefik:v2.10
@@ -270,7 +266,7 @@ services:
       - searxng-net
 
   searxng:
-    # ... existing config ...
+# ... existing config ...
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.searxng.rule=Host(`search.yourdomain.com`)"
@@ -280,15 +276,16 @@ services:
 ```
 
 Update Fluxibri config:
-```bash
+
+``` bash
 SEARXNG_ENDPOINT=https://search.yourdomain.com/search
 ```
 
-### Performance Tuning
+# ## Performance Tuning
 
 Edit `searxng/settings.yml`:
 
-```yaml
+``` yaml
 # More aggressive caching
 outgoing:
   request_timeout: 5.0  # Faster timeouts
@@ -303,9 +300,9 @@ redis:
   cache_expire: 3600  # 1 hour cache
 ```
 
-### Monitoring
+# ## Monitoring
 
-```bash
+``` bash
 # View metrics
 docker stats fluxibri-searxng fluxibri-searxng-redis
 
@@ -316,11 +313,11 @@ docker compose logs searxng | grep "search time"
 docker exec fluxibri-searxng-redis redis-cli INFO
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### SearxNG won't start
+# ## SearxNG won't start
 
-```bash
+``` bash
 # Check logs
 docker compose logs searxng
 
@@ -330,9 +327,9 @@ docker compose logs searxng
 # 3. Secret key not set: Check .env file exists
 ```
 
-### Slow search results
+# ## Slow search results
 
-```yaml
+``` yaml
 # In searxng/settings.yml, disable slow engines:
 disabled_engines:
   - bing
@@ -340,9 +337,9 @@ disabled_engines:
   - startpage  # Often slow
 ```
 
-### Connection refused from Fluxibri
+# ## Connection refused from Fluxibri
 
-```bash
+``` bash
 # If Fluxibri is in Docker, use host.docker.internal:
 SEARXNG_ENDPOINT=http://host.docker.internal:8888/search
 
@@ -350,27 +347,27 @@ SEARXNG_ENDPOINT=http://host.docker.internal:8888/search
 docker network connect searxng-net <fluxibri-container>
 ```
 
-## Security Considerations
+# # Security Considerations
 
-### Production Checklist
+# ## Production Checklist
 
-- ✅ Generate strong secret key (32+ random bytes)
-- ✅ Enable HTTPS (Traefik/Nginx)
-- ✅ Firewall: Only expose to Fluxibri
-- ✅ Regular updates: `docker compose pull && docker compose up -d`
-- ✅ Monitor logs for abuse
-- ⚠️ Don't expose publicly without authentication
+-   ✅ Generate strong secret key (32+ random bytes)
+-   ✅ Enable HTTPS (Traefik/Nginx)
+-   ✅ Firewall: Only expose to Fluxibri
+-   ✅ Regular updates: `docker compose pull && docker compose up -d`
+-   ✅ Monitor logs for abuse
+-   ⚠️ Don't expose publicly without authentication
 
-### Firewall Rules (UFW)
+# ## Firewall Rules (UFW)
 
-```bash
+``` bash
 # Only allow from Fluxibri host
 sudo ufw allow from 192.168.1.10 to any port 8888
 ```
 
-### Authentication (Nginx)
+# ## Authentication (Nginx)
 
-```nginx
+``` nginx
 location / {
     auth_basic "Restricted";
     auth_basic_user_file /etc/nginx/.htpasswd;
@@ -378,22 +375,19 @@ location / {
 }
 ```
 
-## Resource Usage
+# # Resource Usage
 
-**Expected Usage**:
-- CPU: ~5-10% idle, 20-50% during search
-- RAM: ~100-200MB for SearxNG, ~50MB for Redis
-- Disk: ~100MB for images, ~50MB for Redis cache
-- Network: ~10KB per search query
+**Expected Usage**: - CPU: \~5-10% idle, 20-50% during search - RAM:
+\~100-200MB for SearxNG, \~50MB for Redis - Disk: \~100MB for images,
+\~50MB for Redis cache - Network: \~10KB per search query
 
-**Scaling**:
-- Small (1-10 users): 1 CPU core, 512MB RAM
-- Medium (10-50 users): 2 CPU cores, 1GB RAM
-- Large (50+ users): 4 CPU cores, 2GB RAM, multiple instances
+**Scaling**: - Small (1-10 users): 1 CPU core, 512MB RAM - Medium (10-50
+users): 2 CPU cores, 1GB RAM - Large (50+ users): 4 CPU cores, 2GB RAM,
+multiple instances
 
-## Alternative: Podman
+# # Alternative: Podman
 
-```bash
+``` bash
 # Convert to Podman
 podman-compose up -d
 
@@ -401,9 +395,9 @@ podman-compose up -d
 podman play kube docker-compose.yml
 ```
 
-## Backup & Restore
+# # Backup & Restore
 
-```bash
+``` bash
 # Backup Redis cache
 docker exec fluxibri-searxng-redis redis-cli SAVE
 docker cp fluxibri-searxng-redis:/data/dump.rdb ./backup/
@@ -417,9 +411,9 @@ tar -xzf searxng-backup.tar.gz
 docker compose up -d
 ```
 
-## Updating
+# # Updating
 
-```bash
+``` bash
 # Pull latest images
 docker compose pull
 
@@ -430,16 +424,17 @@ docker compose up -d
 docker exec fluxibri-searxng searxng --version
 ```
 
-## Next Steps
+# # Next Steps
 
-1. Test search: `curl "http://localhost:8888/search?q=test&format=json"`
-2. Configure Fluxibri with your endpoint
-3. Monitor performance for first week
-4. Consider HTTPS if exposing beyond localhost
-5. Set up automated backups
+1.  Test search:
+    `curl "http://localhost:8888/search?q=test&format=json"`
+2.  Configure Fluxibri with your endpoint
+3.  Monitor performance for first week
+4.  Consider HTTPS if exposing beyond localhost
+5.  Set up automated backups
 
-## Resources
+# # Resources
 
-- SearxNG Docs: https://docs.searxng.org/
-- Docker Hub: https://hub.docker.com/r/searxng/searxng
-- GitHub: https://github.com/searxng/searxng
+-   SearxNG Docs: https://docs.searxng.org/
+-   Docker Hub: https://hub.docker.com/r/searxng/searxng
+-   GitHub: https://github.com/searxng/searxng

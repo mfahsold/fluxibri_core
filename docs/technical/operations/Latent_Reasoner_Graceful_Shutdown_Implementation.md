@@ -1,30 +1,28 @@
----
-title: "Latent Reasoner Graceful Shutdown Implementation"
-summary: Add signal handling and graceful shutdown to latent reasoner service
-updated: 2025-10-05
----
-
 # Latent Reasoner Graceful Shutdown - Implementation Guide
 
 **Priority**: 🔴 **CRITICAL** - Must fix before production
 
 **Estimated Effort**: 2-4 hours
 
-**Related**: `docs/technical/operations/Process_Management_and_Graceful_Shutdown.md`
+**Related**:
+`docs/technical/operations/Process_Management_and_Graceful_Shutdown.md`
 
----
+------------------------------------------------------------------------
 
-## Problem
+# # Problem
 
-The latent reasoner service (`cmd/latentreasoner/latentreasoner.go`) **does not handle SIGTERM/SIGINT**, causing:
+The latent reasoner service (`cmd/latentreasoner/latentreasoner.go`)
+**does not handle SIGTERM/SIGINT**, causing:
 
-1. **Forced kills required** - Users must use `kill -9` or `pkill -9`
-2. **In-flight RPC aborts** - Active `Reason()` calls interrupted mid-processing
-3. **Resource leaks** - Retriever gRPC connection not closed properly
-4. **No graceful degradation** - Panel store not persisted
+1.  **Forced kills required** - Users must use `kill -9` or `pkill -9`
+2.  **In-flight RPC aborts** - Active `Reason()` calls interrupted
+    mid-processing
+3.  **Resource leaks** - Retriever gRPC connection not closed properly
+4.  **No graceful degradation** - Panel store not persisted
 
 **Current Code** (lines 490-503):
-```go
+
+``` go
 server := grpc.NewServer()
 // ... register services ...
 
@@ -34,35 +32,36 @@ if err := server.Serve(listener); err != nil {
 // ⚠️  Blocks here forever - no signal handling!
 ```
 
----
+------------------------------------------------------------------------
 
-## Solution
+# # Solution
 
 Add signal context and graceful shutdown with timeout.
 
-### Implementation
+# ## Implementation
 
 **File**: `cmd/latentreasoner/latentreasoner.go`
 
 **Changes**:
 
-1. Import `os/signal` and `syscall`:
-   ```go
-   import (
-       // ... existing imports ...
-       "os/signal"
-       "syscall"
-   )
-   ```
+1.  Import `os/signal` and `syscall`:
 
-2. Replace `main()` server startup (after line 500):
+    ``` go
+    import (
+        // ... existing imports ...
+        "os/signal"
+        "syscall"
+    )
+    ```
 
-```go
+2.  Replace `main()` server startup (after line 500):
+
+``` go
 func main() {
     // ... existing initialization code ...
-    
+
     server := grpc.NewServer()
-    
+
     // Register services
     pb.RegisterLatentPanelOpsServer(server, serverInstance)
     reasonerService, err := newLatentReasonerService(panelStore, retrieverClient)
@@ -76,20 +75,20 @@ func main() {
             logging.Logger.Sugar().Info("LatentReasoner service registered: Reason() RPC with template-based answers (no retriever)")
         }
     }
-    
+
     logging.Logger.Sugar().Infof("Latent Reasoner server starting on %s (gRPC)", port)
     logging.Logger.Sugar().Infof("Panel store initialized with max_sessions=%d", maxSessions)
     logging.Logger.Sugar().Info("LatentPanelOps service ready: BuildPanel, Summarize, Project, KNN, Cluster, Export")
-    
+
     // Register reflection for grpcurl/debugging
     reflection.Register(server)
-    
+
     // === NEW: Signal handling and graceful shutdown ===
-    
+
     // Create signal context
     ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
     defer stop()
-    
+
     // Start server in goroutine
     errCh := make(chan error, 1)
     go func() {
@@ -97,12 +96,12 @@ func main() {
             errCh <- err
         }
     }()
-    
+
     // Wait for signal or server error
     select {
     case <-ctx.Done():
         logging.Logger.Sugar().Info("🛑 Shutdown signal received, stopping gracefully...")
-        
+
         // Get graceful stop timeout from env (default 10s)
         grace := 10 * time.Second
         if v := os.Getenv("LATENT_REASONER_GRACEFUL_STOP_SEC"); v != "" {
@@ -110,7 +109,7 @@ func main() {
                 grace = time.Duration(sec) * time.Second
             }
         }
-        
+
         // Graceful stop with timeout
         done := make(chan struct{})
         go func() {
@@ -118,7 +117,7 @@ func main() {
             server.GracefulStop() // Waits for in-flight RPCs to complete
             close(done)
         }()
-        
+
         select {
         case <-done:
             logging.Logger.Sugar().Info("✅ Graceful shutdown complete")
@@ -126,7 +125,7 @@ func main() {
             logging.Logger.Sugar().Warnf("⚠️  Graceful shutdown timeout (%v), forcing stop", grace)
             server.Stop() // Force stop
         }
-        
+
         // Cleanup resources
         if retrieverClient != nil {
             // Close retriever gRPC connection
@@ -138,33 +137,33 @@ func main() {
                 }
             }
         }
-        
+
         logging.Logger.Sugar().Info("Latent Reasoner shutdown complete")
-        
+
     case err := <-errCh:
         logging.Logger.Sugar().Fatalf("Server error: %v", err)
     }
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Configuration
+# # Configuration
 
 Add to `.env` and `.env.example`:
 
-```bash
+``` bash
 # Latent Reasoner Graceful Shutdown
 LATENT_REASONER_GRACEFUL_STOP_SEC=10  # Grace period before force stop (default: 10)
 ```
 
----
+------------------------------------------------------------------------
 
-## Testing
+# # Testing
 
-### Test 1: Graceful Shutdown with In-Flight RPCs
+# ## Test 1: Graceful Shutdown with In-Flight RPCs
 
-```bash
+``` bash
 # Terminal 1: Start latent reasoner
 ./latentreasoner
 
@@ -189,9 +188,9 @@ kill -TERM $(pgrep -f latentreasoner)
 # - Process exits cleanly
 ```
 
-### Test 2: Force Stop Timeout
+# ## Test 2: Force Stop Timeout
 
-```bash
+``` bash
 # Terminal 1: Start with short timeout
 LATENT_REASONER_GRACEFUL_STOP_SEC=2 ./latentreasoner
 
@@ -209,9 +208,9 @@ kill -TERM $(pgrep -f latentreasoner)
 # - Process exits within 2s
 ```
 
-### Test 3: Integration with `fluxibri down`
+# ## Test 3: Integration with `fluxibri down`
 
-```bash
+``` bash
 # Start full stack
 ./fluxibri up
 
@@ -227,9 +226,9 @@ cat /tmp/fluxibri_state.json | jq '.PIDs.latentreasoner'
 # - No stray latentreasoner processes
 ```
 
-### Test 4: Retriever Connection Cleanup
+# ## Test 4: Retriever Connection Cleanup
 
-```bash
+``` bash
 # Start retriever + latent reasoner
 ./retriever &
 RETRIEVER_ENDPOINT=localhost:9001 ./latentreasoner &
@@ -248,56 +247,61 @@ tail -f logs/retriever.log | grep -i "disconnect\|close"
 # - No "connection reset" or error logs
 ```
 
----
+------------------------------------------------------------------------
 
-## Validation Checklist
+# # Validation Checklist
 
-- [ ] Code compiles successfully
-- [ ] Service starts normally
-- [ ] SIGTERM triggers graceful shutdown (logs show "🛑 Shutdown signal received")
-- [ ] In-flight RPCs complete before shutdown
-- [ ] Timeout forces stop after grace period
-- [ ] Retriever connection closed cleanly
-- [ ] `fluxibri down` stops latent reasoner gracefully
-- [ ] No stray processes after shutdown
-- [ ] Logs show clean shutdown sequence
+-   [ ] Code compiles successfully
+-   [ ] Service starts normally
+-   [ ] SIGTERM triggers graceful shutdown (logs show "🛑 Shutdown
+    signal received")
+-   [ ] In-flight RPCs complete before shutdown
+-   [ ] Timeout forces stop after grace period
+-   [ ] Retriever connection closed cleanly
+-   [ ] `fluxibri down` stops latent reasoner gracefully
+-   [ ] No stray processes after shutdown
+-   [ ] Logs show clean shutdown sequence
 
----
+------------------------------------------------------------------------
 
-## CHANGELOG Entry
+# # CHANGELOG Entry
 
 Add to `CHANGELOG.md` under `[Unreleased]`:
 
-```markdown
+``` markdown
 - **Fix: Latent Reasoner Graceful Shutdown (CRITICAL) 🔴** - Added signal handling (SIGTERM/SIGINT) to latent reasoner service to enable graceful shutdowns instead of forced kills. Implemented `signal.NotifyContext` with configurable grace period (default 10s via `LATENT_REASONER_GRACEFUL_STOP_SEC`), `server.GracefulStop()` to allow in-flight `Reason()` RPCs to complete, timeout with force-stop fallback after grace period, and retriever gRPC connection cleanup on exit. Impact: Users can now stop latent reasoner with `Ctrl+C` or `kill -TERM`, active reasoning requests complete successfully before shutdown (up to grace timeout), no resource leaks, clean integration with `fluxibri down`. Previously service ignored SIGTERM requiring `kill -9`, causing aborted RPCs and connection leaks. (cmd/latentreasoner/latentreasoner.go lines 495-550, .env LATENT_REASONER_GRACEFUL_STOP_SEC) (Refs AGENTS.md)
 ```
 
----
+------------------------------------------------------------------------
 
-## Related Issues
+# # Related Issues
 
-- **Orchestrator**: Already has graceful shutdown (lines 240-265)
-- **Workers**: Already have graceful shutdown (`signal.NotifyContext`)
-- **Scripts**: Need separate improvement (see `Process_Management_and_Graceful_Shutdown.md` Priority 3)
+-   **Orchestrator**: Already has graceful shutdown (lines 240-265)
+-   **Workers**: Already have graceful shutdown (`signal.NotifyContext`)
+-   **Scripts**: Need separate improvement (see
+    `Process_Management_and_Graceful_Shutdown.md` Priority 3)
 
----
+------------------------------------------------------------------------
 
-## Follow-up Tasks
+# # Follow-up Tasks
 
 After implementing latent reasoner fix:
 
-1. **Add graceful shutdown to Retriever** (`cmd/retriever/main.go`)
-2. **Add graceful shutdown to API Server** (`cmd/api_server/main.go`)
-3. **Implement PID file mechanism** for cross-script process discovery
-4. **Audit tooling/scripts** to ensure they invoke `fluxibri up --non-interactive`
-   (legacy `start_local_stack.sh` now delegates to this path)
-5. **Create shutdown test suite** in `tests/`
+1.  **Add graceful shutdown to Retriever** (`cmd/retriever/main.go`)
+2.  **Add graceful shutdown to API Server** (`cmd/api_server/main.go`)
+3.  **Implement PID file mechanism** for cross-script process discovery
+4.  **Audit tooling/scripts** to ensure they invoke
+    `fluxibri up --non-interactive` (legacy `start_local_stack.sh` now
+    delegates to this path)
+5.  **Create shutdown test suite** in `tests/`
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-- Full Analysis: `docs/technical/operations/Process_Management_and_Graceful_Shutdown.md`
-- Go Signal Handling: https://pkg.go.dev/os/signal
-- gRPC Graceful Stop: https://pkg.go.dev/google.golang.org/grpc#Server.GracefulStop
-- Orchestrator Example: `cmd/orchestrator/main.go` lines 97, 240-265
+-   Full Analysis:
+    `docs/technical/operations/Process_Management_and_Graceful_Shutdown.md`
+-   Go Signal Handling: https://pkg.go.dev/os/signal
+-   gRPC Graceful Stop:
+    https://pkg.go.dev/google.golang.org/grpc#Server.GracefulStop
+-   Orchestrator Example: `cmd/orchestrator/main.go` lines 97, 240-265

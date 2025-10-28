@@ -1,79 +1,74 @@
----
-title: "Fluxibri User Guide"
-summary: "Complete guide for end users - how to use Fluxibri for AI queries"
-date: 2025-10-22
-audience: End Users
----
-
 # Fluxibri User Guide 🚀
 
-**Welcome to Fluxibri!** This guide explains how to use Fluxibri for AI-powered questions and tasks.
+**Welcome to Fluxibri!** This guide explains how to use Fluxibri for
+AI-powered questions and tasks.
 
----
+------------------------------------------------------------------------
 
-## What is Fluxibri?
+# # What is Fluxibri?
 
-Fluxibri is a **local AI system** that runs on your computer or server. It provides:
+Fluxibri is a **local AI system** that runs on your computer or server.
+It provides:
 
-- ✅ **Private AI** - Your data never leaves your machine
-- ✅ **Multiple models** - Automatically picks the best model for your question
-- ✅ **Energy-aware** - Uses small models for simple questions, big models for complex ones
-- ✅ **Fast streaming** - See answers appear word-by-word
-- ✅ **OpenAI-compatible** - Works with any OpenAI client
+-   ✅ **Private AI** - Your data never leaves your machine
+-   ✅ **Multiple models** - Automatically picks the best model for your
+    question
+-   ✅ **Energy-aware** - Uses small models for simple questions, big
+    models for complex ones
+-   ✅ **Fast streaming** - See answers appear word-by-word
+-   ✅ **OpenAI-compatible** - Works with any OpenAI client
 
 Think of it as "ChatGPT running on your own computer."
 
----
+------------------------------------------------------------------------
 
-## Quick Start (5 Minutes)
+# # Quick Start (5 Minutes)
 
-### Step 1: Start Fluxibri
+# ## Step 1: Start Fluxibri
 
-```bash
+``` bash
 # Start all services
 ./fluxibri up
 ```
 
 Wait until you see:
-```
-✅ All services ready
-```
 
-### Step 2: Ask Your First Question
+    ✅ All services ready
 
-```bash
+# ## Step 2: Ask Your First Question
+
+``` bash
 # Ask a question
 ./fluxibri ask "What is the capital of France?"
 ```
 
 **Output:**
-```
-🤖 Fluxibri: The capital of France is Paris. Paris is located in the
-north-central part of the country and is the most populous city in
-France, known for landmarks like the Eiffel Tower and the Louvre Museum.
 
-[Response time: 2.3s | Model: micro | Tokens: 45]
-```
+    🤖 Fluxibri: The capital of France is Paris. Paris is located in the
+    north-central part of the country and is the most populous city in
+    France, known for landmarks like the Eiffel Tower and the Louvre Museum.
+
+    [Response time: 2.3s | Model: micro | Tokens: 45]
 
 **That's it!** You're now using Fluxibri.
 
----
+------------------------------------------------------------------------
 
-## How to Use Fluxibri
+# # How to Use Fluxibri
 
 There are **3 ways** to use Fluxibri:
 
-1. **Command Line (CLI)** - Simple, fast, perfect for quick questions
-2. **OpenAI-Compatible API** - Use with any app that supports OpenAI
-3. **Web Interface** - Visual interface (coming soon)
+1.  **Command Line (CLI)** - Simple, fast, perfect for quick questions
+2.  **OpenAI-Compatible API** - Use with any app that supports OpenAI
+3.  **Web Interface** - Visual interface (coming soon)
 
----
+------------------------------------------------------------------------
 
-## Method 1: Command Line (CLI) 💻
+# # Method 1: Command Line (CLI) 💻
 
-### Basic Usage
+# ## Basic Usage
 
-```bash
+``` bash
 # Ask a question
 ./fluxibri ask "Your question here"
 
@@ -87,11 +82,11 @@ There are **3 ways** to use Fluxibri:
 ./fluxibri ask "Write a Python function to reverse a string"
 ```
 
-### Multi-line Questions
+# ## Multi-line Questions
 
 For longer questions, use quotes:
 
-```bash
+``` bash
 ./fluxibri ask "
 I'm planning a trip to Japan.
 Can you suggest:
@@ -101,28 +96,28 @@ Can you suggest:
 "
 ```
 
-### System Prompts
+# ## System Prompts
 
 Tell the AI how to behave:
 
-```bash
+``` bash
 ./fluxibri ask --system "You are a helpful Python tutor" \
   "How do I use list comprehensions?"
 ```
 
-### Streaming (Live Responses)
+# ## Streaming (Live Responses)
 
 See the answer appear word-by-word:
 
-```bash
+``` bash
 ./fluxibri ask --stream "Write a short story about a robot"
 ```
 
-### Temperature Control
+# ## Temperature Control
 
 Control creativity:
 
-```bash
+``` bash
 # Creative (temperature 1.0)
 ./fluxibri ask --temperature 1.0 "Write a creative poem"
 
@@ -130,15 +125,15 @@ Control creativity:
 ./fluxibri ask --temperature 0.1 "What is the speed of light?"
 ```
 
----
+------------------------------------------------------------------------
 
-## Method 2: OpenAI-Compatible API 🔌
+# # Method 2: OpenAI-Compatible API 🔌
 
 Fluxibri works with **any application that supports OpenAI's API**.
 
-### Step 1: Start the Middleware
+# ## Step 1: Start the Middleware
 
-```bash
+``` bash
 # Start Fluxibri services
 ./fluxibri up
 
@@ -151,17 +146,18 @@ go run ./cmd/localai-middleware \
 ```
 
 Or use the binary (after building):
-```bash
+
+``` bash
 ./localai-middleware --port 8081 --backend localai --metrics
 ```
 
-### Step 2: Use with Your Favorite App
+# ## Step 2: Use with Your Favorite App
 
 **Endpoint**: `http://localhost:8081/v1/chat/completions`
 
-#### Python (OpenAI Library)
+# ### Python (OpenAI Library)
 
-```python
+``` python
 import openai
 
 # Point to Fluxibri instead of OpenAI
@@ -180,9 +176,9 @@ response = openai.ChatCompletion.create(
 print(response.choices[0].message.content)
 ```
 
-#### Python (Streaming)
+# ### Python (Streaming)
 
-```python
+``` python
 import openai
 
 openai.api_base = "http://localhost:8081/v1"
@@ -198,9 +194,9 @@ for chunk in openai.ChatCompletion.create(
     print(content, end="", flush=True)
 ```
 
-#### cURL (Command Line)
+# ### cURL (Command Line)
 
-```bash
+``` bash
 curl http://localhost:8081/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -211,9 +207,9 @@ curl http://localhost:8081/v1/chat/completions \
   }'
 ```
 
-#### Node.js (JavaScript)
+# ### Node.js (JavaScript)
 
-```javascript
+``` javascript
 const OpenAI = require('openai');
 
 const openai = new OpenAI({
@@ -235,13 +231,13 @@ async function chat() {
 chat();
 ```
 
----
+------------------------------------------------------------------------
 
-## Common Use Cases 📋
+# # Common Use Cases 📋
 
-### 1. Answering Questions
+# ## 1. Answering Questions
 
-```bash
+``` bash
 # General knowledge
 ./fluxibri ask "What causes seasons on Earth?"
 
@@ -252,9 +248,9 @@ chat();
 ./fluxibri ask "Who built the Great Wall of China?"
 ```
 
-### 2. Writing Code
+# ## 2. Writing Code
 
-```bash
+``` bash
 # Python
 ./fluxibri ask "Write a Python function to check if a number is prime"
 
@@ -265,9 +261,9 @@ chat();
 ./fluxibri ask "Why is this code failing? [paste your code]"
 ```
 
-### 3. Text Processing
+# ## 3. Text Processing
 
-```bash
+``` bash
 # Summarization
 ./fluxibri ask "Summarize this article: [paste article]"
 
@@ -278,9 +274,9 @@ chat();
 ./fluxibri ask "Fix grammar: Me go store yesterday"
 ```
 
-### 4. Creative Writing
+# ## 4. Creative Writing
 
-```bash
+``` bash
 # Story writing
 ./fluxibri ask --temperature 0.9 "Write a sci-fi story about time travel"
 
@@ -291,9 +287,9 @@ chat();
 ./fluxibri ask "Give me 10 creative names for a coffee shop"
 ```
 
-### 5. Learning & Education
+# ## 5. Learning & Education
 
-```bash
+``` bash
 # Explanations
 ./fluxibri ask "Explain photosynthesis like I'm 10 years old"
 
@@ -304,45 +300,51 @@ chat();
 ./fluxibri ask "Give me 5 math problems about percentages"
 ```
 
----
+------------------------------------------------------------------------
 
-## Understanding Responses 📊
+# # Understanding Responses 📊
 
-### Response Format
+# ## Response Format
 
 When you ask a question, you'll see:
 
-```
-🤖 Fluxibri: [Answer text here]
+    🤖 Fluxibri: [Answer text here]
 
-[Response time: 2.3s | Model: micro | Tokens: 45]
-```
+    [Response time: 2.3s | Model: micro | Tokens: 45]
 
 **What does this mean?**
 
-- **Response time**: How long it took to generate the answer
-- **Model**: Which AI model was used (micro/small/big)
-- **Tokens**: How many words/pieces were generated
+-   **Response time**: How long it took to generate the answer
+-   **Model**: Which AI model was used (micro/small/big)
+-   **Tokens**: How many words/pieces were generated
 
-### Model Selection
+# ## Model Selection
 
 Fluxibri automatically picks the best model:
 
-| Model | Size | Use Case | Speed | Quality |
-|-------|------|----------|-------|---------|
-| **Micro** | 0.5B | Simple questions | ⚡ Very Fast (1-2s) | ⭐⭐⭐ Good |
-| **Small** | 7B | General questions | 🚀 Fast (2-5s) | ⭐⭐⭐⭐ Very Good |
-| **Big** | 70B | Complex reasoning | 🐢 Slower (5-15s) | ⭐⭐⭐⭐⭐ Excellent |
+  -----------------------------------------------------------------------
+  Model        Size       Use Case          Speed        Quality
+  ------------ ---------- ----------------- ------------ ----------------
+  **Micro**    0.5B       Simple questions  ⚡ Very Fast ⭐⭐⭐ Good
+                                            (1-2s)       
 
-**You don't need to choose** - Fluxibri picks automatically based on your question.
+  **Small**    7B         General questions 🚀 Fast      ⭐⭐⭐⭐ Very
+                                            (2-5s)       Good
 
----
+  **Big**      70B        Complex reasoning 🐢 Slower    ⭐⭐⭐⭐⭐
+                                            (5-15s)      Excellent
+  -----------------------------------------------------------------------
 
-## Advanced Features 🔧
+**You don't need to choose** - Fluxibri picks automatically based on
+your question.
 
-### 1. Check System Status
+------------------------------------------------------------------------
 
-```bash
+# # Advanced Features 🔧
+
+# ## 1. Check System Status
+
+``` bash
 # Check if Fluxibri is running
 ./fluxibri self-check
 
@@ -352,52 +354,50 @@ Fluxibri automatically picks the best model:
 # ✅ Workers: 3 active
 ```
 
-### 2. View Metrics
+# ## 2. View Metrics
 
 If the middleware is running:
 
-```bash
+``` bash
 curl http://localhost:8081/metrics
 ```
 
-**Output includes:**
-- Total requests processed
-- Average response time
-- Tokens generated
-- Estimated energy consumption
+**Output includes:** - Total requests processed - Average response
+time - Tokens generated - Estimated energy consumption
 
-### 3. Check Health
+# ## 3. Check Health
 
-```bash
+``` bash
 curl http://localhost:8081/health
 ```
 
 **Output:**
-```json
+
+``` json
 {
   "status": "healthy",
   "uptime": "2h 34m"
 }
 ```
 
-### 4. List Available Models
+# ## 4. List Available Models
 
-```bash
+``` bash
 curl http://localhost:8081/v1/models
 ```
 
----
+------------------------------------------------------------------------
 
-## Tips & Best Practices 💡
+# # Tips & Best Practices 💡
 
-### 1. Be Specific
+# ## 1. Be Specific
 
-❌ **Vague**: "Tell me about computers"
-✅ **Specific**: "What are the main components of a computer and what do they do?"
+❌ **Vague**: "Tell me about computers" ✅ **Specific**: "What are the
+main components of a computer and what do they do?"
 
-### 2. Use System Prompts
+# ## 2. Use System Prompts
 
-```bash
+``` bash
 # For technical help
 ./fluxibri ask --system "You are an expert Linux administrator" \
   "How do I set up a firewall?"
@@ -407,26 +407,28 @@ curl http://localhost:8081/v1/models
   "Write a mystery story"
 ```
 
-### 3. Break Down Complex Questions
+# ## 3. Break Down Complex Questions
 
 Instead of:
-```bash
+
+``` bash
 ./fluxibri ask "Plan my entire vacation to Europe"
 ```
 
 Try:
-```bash
+
+``` bash
 ./fluxibri ask "What are the must-visit cities in Europe for first-time travelers?"
 ./fluxibri ask "What's a realistic budget for 2 weeks in Europe?"
 ./fluxibri ask "Best time of year to visit Paris and Rome?"
 ```
 
-### 4. Use Temperature Wisely
+# ## 4. Use Temperature Wisely
 
-- **Factual answers**: Use low temperature (0.1-0.3)
-- **Creative content**: Use high temperature (0.7-1.0)
+-   **Factual answers**: Use low temperature (0.1-0.3)
+-   **Creative content**: Use high temperature (0.7-1.0)
 
-```bash
+``` bash
 # Factual
 ./fluxibri ask --temperature 0.2 "What is the boiling point of water?"
 
@@ -434,14 +436,15 @@ Try:
 ./fluxibri ask --temperature 0.9 "Write a creative product description"
 ```
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting 🔧
+# # Troubleshooting 🔧
 
-### Problem: "Connection refused" or "Service unavailable"
+# ## Problem: "Connection refused" or "Service unavailable"
 
 **Solution:**
-```bash
+
+``` bash
 # Check if services are running
 ./fluxibri status
 
@@ -451,17 +454,17 @@ Try:
 # Wait 30 seconds for startup
 ```
 
-### Problem: "Request timeout"
+# ## Problem: "Request timeout"
+
+**Solution:** - Your question might be too complex for the current
+model - Try simplifying the question - Or wait longer (complex answers
+take 10-15 seconds)
+
+# ## Problem: "Model not found"
 
 **Solution:**
-- Your question might be too complex for the current model
-- Try simplifying the question
-- Or wait longer (complex answers take 10-15 seconds)
 
-### Problem: "Model not found"
-
-**Solution:**
-```bash
+``` bash
 # Check environment setup
 ./fluxibri check
 
@@ -469,34 +472,26 @@ Try:
 ./scripts/quickstart.sh
 ```
 
-### Problem: Slow responses
+# ## Problem: Slow responses
 
-**Solution:**
-- Simple questions should take 1-3 seconds
-- Complex questions can take 5-15 seconds
-- If slower, check system resources:
-  ```bash
-  # Check CPU usage
-  top
+**Solution:** - Simple questions should take 1-3 seconds - Complex
+questions can take 5-15 seconds - If slower, check system resources:
+\`\`\`bash \# Check CPU usage top
 
-  # Check if models are loaded
-  docker ps
-  ```
+\# Check if models are loaded docker ps \`\`\`
 
-### Problem: Quality is poor
+# ## Problem: Quality is poor
 
-**Solution:**
-- Try asking again with more context
-- Use a system prompt to guide the AI
-- Break complex questions into smaller parts
+**Solution:** - Try asking again with more context - Use a system prompt
+to guide the AI - Break complex questions into smaller parts
 
----
+------------------------------------------------------------------------
 
-## Examples for Different Users 👥
+# # Examples for Different Users 👥
 
-### For Developers
+# ## For Developers
 
-```bash
+``` bash
 # Debug code
 ./fluxibri ask "What's wrong with this Python code? [paste code]"
 
@@ -510,9 +505,9 @@ Try:
 ./fluxibri ask "Write unit tests for this function: [paste code]"
 ```
 
-### For Students
+# ## For Students
 
-```bash
+``` bash
 # Study help
 ./fluxibri ask "Explain the water cycle with examples"
 
@@ -526,9 +521,9 @@ Try:
 ./fluxibri ask "Create 5 practice questions about World War 2"
 ```
 
-### For Writers
+# ## For Writers
 
-```bash
+``` bash
 # Brainstorming
 ./fluxibri ask "Give me 10 plot ideas for a mystery novel"
 
@@ -542,9 +537,9 @@ Try:
 ./fluxibri ask "What were common jobs in Victorian England?"
 ```
 
-### For Business Users
+# ## For Business Users
 
-```bash
+``` bash
 # Email drafting
 ./fluxibri ask "Write a professional email declining a meeting request"
 
@@ -558,52 +553,43 @@ Try:
 ./fluxibri ask "Explain these sales figures: [paste data]"
 ```
 
----
+------------------------------------------------------------------------
 
-## Privacy & Data 🔒
+# # Privacy & Data 🔒
 
-### Your Data Stays Local
+# ## Your Data Stays Local
 
-✅ **Everything runs on your machine**
-- No data sent to external servers
-- No cloud API calls
-- No internet required (after initial setup)
+✅ **Everything runs on your machine** - No data sent to external
+servers - No cloud API calls - No internet required (after initial
+setup)
 
-✅ **No tracking or logging** (by default)
-- Your conversations are not stored
-- No analytics sent to external services
+✅ **No tracking or logging** (by default) - Your conversations are not
+stored - No analytics sent to external services
 
-✅ **Complete control**
-- You can inspect all code
-- You control the models
-- You control the data
+✅ **Complete control** - You can inspect all code - You control the
+models - You control the data
 
-### What Data is Collected?
+# ## What Data is Collected?
 
-**If metrics are enabled**, the middleware collects:
-- Number of requests
-- Response times
-- Token counts
-- Estimated compute time
+**If metrics are enabled**, the middleware collects: - Number of
+requests - Response times - Token counts - Estimated compute time
 
-**This data:**
-- ❌ Never sent to external services
-- ✅ Stays on your machine
-- ✅ Can be disabled with `--metrics=false`
+**This data:** - ❌ Never sent to external services - ✅ Stays on your
+machine - ✅ Can be disabled with `--metrics=false`
 
----
+------------------------------------------------------------------------
 
-## Getting Help 🆘
+# # Getting Help 🆘
 
-### Documentation
+# ## Documentation
 
-- **Quick Start**: `QUICK_START.md`
-- **Setup Guide**: `SETUP.md`
-- **Technical Docs**: `docs/technical/`
+-   **Quick Start**: `QUICK_START.md`
+-   **Setup Guide**: `SETUP.md`
+-   **Technical Docs**: `docs/technical/`
 
-### Check Status
+# ## Check Status
 
-```bash
+``` bash
 # System health
 ./fluxibri self-check
 
@@ -614,9 +600,9 @@ Try:
 docker ps
 ```
 
-### Common Commands
+# ## Common Commands
 
-```bash
+``` bash
 # Start services
 ./fluxibri up
 
@@ -631,31 +617,31 @@ docker ps
 ./fluxibri ask --help
 ```
 
-### Need More Help?
+# ## Need More Help?
 
-1. Check the **QUICK_START.md** for setup issues
-2. Run `./fluxibri check` for environment validation
-3. View logs: `./fluxibri logs`
-4. Check GitHub issues: https://github.com/mfahsold/fluxibri_core/issues
+1.  Check the **QUICK_START.md** for setup issues
+2.  Run `./fluxibri check` for environment validation
+3.  View logs: `./fluxibri logs`
+4.  Check GitHub issues:
+    https://github.com/mfahsold/fluxibri_core/issues
 
----
+------------------------------------------------------------------------
 
-## What's Next? 🎯
+# # What's Next? 🎯
 
-### Learn More
+# ## Learn More
 
-- **Architecture**: Learn how Fluxibri works under the hood
-  - See: `CLAUDE.md` and `docs/technical/architecture/`
+-   **Architecture**: Learn how Fluxibri works under the hood
+    - See: `CLAUDE.md` and `docs/technical/architecture/`
+-   **Advanced Configuration**: Customize models, timeouts, energy
+    settings
+    - See: `docs/technical/guides/Environment.md`
+-   **Integration**: Use Fluxibri in your apps
+    - See: `LOCALAI_MIDDLEWARE_COMPLETE.md`
 
-- **Advanced Configuration**: Customize models, timeouts, energy settings
-  - See: `docs/technical/guides/Environment.md`
+# ## Try Advanced Features
 
-- **Integration**: Use Fluxibri in your apps
-  - See: `LOCALAI_MIDDLEWARE_COMPLETE.md`
-
-### Try Advanced Features
-
-```bash
+``` bash
 # Voice transcription (if enabled)
 ./fluxibri voice transcribe audio.wav
 
@@ -666,13 +652,13 @@ docker ps
 ./fluxibri energy mode --mode eco
 ```
 
----
+------------------------------------------------------------------------
 
-## Quick Reference Card 📇
+# # Quick Reference Card 📇
 
-### Essential Commands
+# ## Essential Commands
 
-```bash
+``` bash
 # Start
 ./fluxibri up
 
@@ -689,9 +675,9 @@ docker ps
 ./fluxibri down
 ```
 
-### Common Options
+# ## Common Options
 
-```bash
+``` bash
 # Control creativity
 --temperature 0.7
 
@@ -705,35 +691,27 @@ docker ps
 --stream
 ```
 
-### OpenAI API Endpoint
+# ## OpenAI API Endpoint
 
-```
-http://localhost:8081/v1/chat/completions
-```
+    http://localhost:8081/v1/chat/completions
 
----
+------------------------------------------------------------------------
 
-## Summary
+# # Summary
 
 **Fluxibri is your private AI assistant that:**
 
-✅ Runs locally on your computer
-✅ Answers questions in 1-15 seconds
-✅ Automatically picks the best model
-✅ Works with any OpenAI-compatible app
-✅ Keeps your data private
-✅ Tracks energy usage
+✅ Runs locally on your computer ✅ Answers questions in 1-15 seconds ✅
+Automatically picks the best model ✅ Works with any OpenAI-compatible
+app ✅ Keeps your data private ✅ Tracks energy usage
 
-**Get started in 3 steps:**
-1. `./fluxibri up`
-2. `./fluxibri ask "Hello!"`
-3. Start exploring!
+**Get started in 3 steps:** 1. `./fluxibri up` 2.
+`./fluxibri ask "Hello!"` 3. Start exploring!
 
----
+------------------------------------------------------------------------
 
 **Welcome to Fluxibri!** 🚀
 
-For technical details, see:
-- `QUICK_START.md` - Setup guide
-- `LOCALAI_MIDDLEWARE_COMPLETE.md` - API details
-- `INTEGRATION_PROGRESS_2025-10-22.md` - Recent updates
+For technical details, see: - `QUICK_START.md` - Setup guide -
+`LOCALAI_MIDDLEWARE_COMPLETE.md` - API details -
+`INTEGRATION_PROGRESS_2025-10-22.md` - Recent updates

@@ -4,7 +4,7 @@ summary: Analysis and recommendations for improving quickstart.sh based on shell
 updated: 2025-10-13
 ---
 
-## Current Issue
+# # Current Issue
 
 **User Feedback**: Confusing messages at end of quickstart:
 ```
@@ -16,9 +16,9 @@ updated: 2025-10-13
 
 **Location**: `scripts/bootstrap/quickstart.sh:1036-1037`
 
-## Shell Script Best Practices (Research)
+# # Shell Script Best Practices (Research)
 
-### 1. Google Shell Style Guide
+# ## 1. Google Shell Style Guide
 
 **Key Points**:
 - ✅ Use `set -euo pipefail` (we do this)
@@ -29,7 +29,7 @@ updated: 2025-10-13
 
 **Source**: https://google.github.io/styleguide/shellguide.html
 
-### 2. Bash Pitfalls (Greg's Wiki)
+# ## 2. Bash Pitfalls (Greg's Wiki)
 
 **Common Issues**:
 - ⚠️ Parsing ls output (we use `find` correctly)
@@ -39,7 +39,7 @@ updated: 2025-10-13
 
 **Source**: https://mywiki.wooledge.org/BashPitfalls
 
-### 3. ShellCheck Best Practices
+# ## 3. ShellCheck Best Practices
 
 **Patterns to Avoid**:
 - SC2086: Quote variables to prevent splitting
@@ -49,12 +49,12 @@ updated: 2025-10-13
 
 **Source**: https://github.com/koalaman/shellcheck/wiki
 
-## Low-Hanging Fruits (Prioritized)
+# # Low-Hanging Fruits (Prioritized)
 
-### 🍎 Fruit #1: Remove Obsolete Messages (CRITICAL)
+# ## 🍎 Fruit #1: Remove Obsolete Messages (CRITICAL)
 
-**Impact**: High (user confusion)  
-**Effort**: 5 minutes  
+**Impact**: High (user confusion)
+**Effort**: 5 minutes
 **Risk**: None
 
 **Problem**:
@@ -77,10 +77,10 @@ fi
 
 ---
 
-### 🍎 Fruit #2: Consolidate Repeated Log Patterns (MEDIUM)
+# ## 🍎 Fruit #2: Consolidate Repeated Log Patterns (MEDIUM)
 
-**Impact**: Medium (code clarity)  
-**Effort**: 20 minutes  
+**Impact**: Medium (code clarity)
+**Effort**: 20 minutes
 **Risk**: Low
 
 **Problem**: Repeated patterns like:
@@ -96,7 +96,7 @@ flux_log_success "✅ X complete"
 flux_run_phase() {
   local phase_name="$1"; shift
   local phase_cmd="$@"
-  
+
   flux_log_info "▶ ${phase_name}"
   if eval "$phase_cmd"; then
     flux_log_success "✅ ${phase_name}"
@@ -123,10 +123,10 @@ flux_run_phase "Build artefacts" "$qs_dir/build.sh ${args[*]}"
 
 ---
 
-### 🍎 Fruit #3: Simplify TAG Tagging/Pushing Loop (MEDIUM)
+# ## 🍎 Fruit #3: Simplify TAG Tagging/Pushing Loop (MEDIUM)
 
-**Impact**: Medium (code clarity, performance)  
-**Effort**: 15 minutes  
+**Impact**: Medium (code clarity, performance)
+**Effort**: 15 minutes
 **Risk**: Low
 
 **Problem**: The TUI output shows repetitive pull/tag/push for each service:
@@ -170,10 +170,10 @@ fi
 
 ---
 
-### 🍎 Fruit #4: Cache Viper Queries More Aggressively (LOW)
+# ## 🍎 Fruit #4: Cache Viper Queries More Aggressively (LOW)
 
-**Impact**: Low (performance)  
-**Effort**: 10 minutes  
+**Impact**: Low (performance)
+**Effort**: 10 minutes
 **Risk**: Very Low
 
 **Problem**: Viper bridge caches for 60s, but quickstart runs <<60s usually.
@@ -193,11 +193,11 @@ QS_VIPER_CACHE_TTL="${QS_VIPER_CACHE_TTL:-60}"
 ```bash
 # Add to viper_bridge.sh
 qs_viper_prefetch() {
-  # Pre-fetch common values at start
+# Pre-fetch common values at start
   qs_viper_get "REGISTRY" >/dev/null
   qs_viper_get "REDIS_HOST" >/dev/null
   qs_viper_get "REDIS_PORT" >/dev/null
-  # Cache now warm for rest of run
+# Cache now warm for rest of run
 }
 
 # Call in bootstrap/quickstart.sh early
@@ -208,10 +208,10 @@ qs_viper_prefetch
 
 ---
 
-### 🍎 Fruit #5: Add Progress Indicators for Long Operations (LOW)
+# ## 🍎 Fruit #5: Add Progress Indicators for Long Operations (LOW)
 
-**Impact**: Low (UX)  
-**Effort**: 30 minutes  
+**Impact**: Low (UX)
+**Effort**: 30 minutes
 **Risk**: Low
 
 **Problem**: Some operations are silent for 10+ seconds:
@@ -227,7 +227,7 @@ flux_spinner() {
   local message="$2"
   local spin='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
   local i=0
-  
+
   while kill -0 $pid 2>/dev/null; do
     i=$(( (i+1) %10 ))
     printf '\r%s %s' "${message}" "${spin:$i:1}"
@@ -246,10 +246,10 @@ wait
 
 ---
 
-### 🍎 Fruit #6: Validate Prerequisites Early (LOW)
+# ## 🍎 Fruit #6: Validate Prerequisites Early (LOW)
 
-**Impact**: Low (fail-fast)  
-**Effort**: 15 minutes  
+**Impact**: Low (fail-fast)
+**Effort**: 15 minutes
 **Risk**: Very Low
 
 **Problem**: Some failures happen late in the process
@@ -258,27 +258,27 @@ wait
 ```bash
 quickstart_preflight() {
   local missing=()
-  
-  # Required commands
+
+# Required commands
   for cmd in go docker docker-compose git curl jq; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
       missing+=("$cmd")
     fi
   done
-  
-  # Docker daemon
+
+# Docker daemon
   if ! docker info >/dev/null 2>&1; then
     flux_log_error "Docker daemon not running"
     return 1
   fi
-  
-  # Registry reachable
+
+# Registry reachable
   local registry
   registry=$(qs_viper_registry)
   if ! curl -sf "http://${registry}/v2/_catalog" >/dev/null; then
     flux_log_warn "Registry ${registry} not reachable (will try to start)"
   fi
-  
+
   if (( ${#missing[@]} > 0 )); then
     flux_log_error "Missing required commands: ${missing[*]}"
     flux_log_info "Run: make check-prereqs"
@@ -291,10 +291,10 @@ quickstart_preflight() {
 
 ---
 
-### 🍎 Fruit #7: Optimize Duplicate File Reads (VERY LOW)
+# ## 🍎 Fruit #7: Optimize Duplicate File Reads (VERY LOW)
 
-**Impact**: Very Low (negligible performance)  
-**Effort**: 30 minutes  
+**Impact**: Very Low (negligible performance)
+**Effort**: 30 minutes
 **Risk**: Low
 
 **Problem**: Some files read multiple times in loop
@@ -309,7 +309,7 @@ done
 # Good
 version=$(grep VERSION config.toml)  # Read once
 for service in "${services[@]}"; do
-  # Use $version
+# Use $version
 done
 ```
 
@@ -322,10 +322,10 @@ strace -e open,openat ./scripts/quickstart.sh 2>&1 | grep -c "config.toml"
 
 ---
 
-### 🍎 Fruit #8: Add Timing Breakdown (LOW)
+# ## 🍎 Fruit #8: Add Timing Breakdown (LOW)
 
-**Impact**: Low (observability)  
-**Effort**: 20 minutes  
+**Impact**: Low (observability)
+**Effort**: 20 minutes
 **Risk**: Very Low
 
 **Problem**: Don't know where time is spent
@@ -339,9 +339,9 @@ qs_phase_timed() {
   local phase_name="$1"; shift
   local start_time
   start_time=$(date +%s)
-  
+
   "$@"
-  
+
   local end_time duration
   end_time=$(date +%s)
   duration=$((end_time - start_time))
@@ -359,16 +359,16 @@ done
 
 ---
 
-## Implementation Priority
+# # Implementation Priority
 
-### Phase 1: Immediate (This Session) 🔥
+# ## Phase 1: Immediate (This Session) 🔥
 
 1. **Remove obsolete messages** (Fruit #1)
    - Impact: High
    - Effort: 5 min
    - Fix user confusion
 
-### Phase 2: Short-term (Next 1-2 Days) 📅
+# ## Phase 2: Short-term (Next 1-2 Days) 📅
 
 2. **Check TUI tagging parallelization** (Fruit #3)
    - Impact: Medium
@@ -380,7 +380,7 @@ done
    - Effort: 15 min
    - Better error messages
 
-### Phase 3: Medium-term (Next Week) 🎯
+# ## Phase 3: Medium-term (Next Week) 🎯
 
 4. **Viper prefetch** (Fruit #4)
    - Impact: Low
@@ -392,7 +392,7 @@ done
    - Effort: 20 min
    - Useful for future optimization
 
-### Phase 4: Long-term (When Needed) 🔮
+# ## Phase 4: Long-term (When Needed) 🔮
 
 6. **Progress indicators** (Fruit #5)
    - Impact: Low (UX)
@@ -411,9 +411,9 @@ done
 
 ---
 
-## Recommended Immediate Changes
+# # Recommended Immediate Changes
 
-### Change 1: Remove Obsolete Messages ✂️
+# ## Change 1: Remove Obsolete Messages ✂️
 
 **File**: `scripts/bootstrap/quickstart.sh:1036-1037`
 
@@ -434,7 +434,7 @@ flux_log_info "Quickstart finished provisioning. Run './fluxibri up' to launch t
 
 ---
 
-### Change 2: Check Existing Parallelization 🔍
+# ## Change 2: Check Existing Parallelization 🔍
 
 **Files to check**:
 - `cmd/fluxibri/tui/up.go` - TUI up command
@@ -450,7 +450,7 @@ flux_log_info "Quickstart finished provisioning. Run './fluxibri up' to launch t
 
 ---
 
-### Change 3: Add Quickstart Timing (Optional) 📊
+# ## Change 3: Add Quickstart Timing (Optional) 📊
 
 **Value**: Know where time is spent
 
@@ -469,9 +469,9 @@ flux_log_info "Quickstart finished provisioning. Run './fluxibri up' to launch t
 
 ---
 
-## Additional Research Notes
+# # Additional Research Notes
 
-### Shell Performance Best Practices
+# ## Shell Performance Best Practices
 
 **Fast patterns**:
 - ✅ Use bash built-ins over external commands
@@ -494,12 +494,12 @@ for file in $(ls); do ...
 for file in *; do ...
 ```
 
-### Error Handling Patterns
+# ## Error Handling Patterns
 
 **Robust trap handling** (we already do this):
 ```bash
 cleanup() {
-  # Cleanup resources
+# Cleanup resources
 }
 trap cleanup EXIT ERR INT TERM
 ```
@@ -509,7 +509,7 @@ trap cleanup EXIT ERR INT TERM
 [[ $# -eq 0 ]] && { usage; exit 1; }
 ```
 
-### Logging Best Practices
+# ## Logging Best Practices
 
 **Structured logs** (already done):
 - ✅ Consistent prefixes (ℹ️, ✅, ❌, ⚠️)
@@ -522,20 +522,20 @@ trap cleanup EXIT ERR INT TERM
 
 ---
 
-## Summary of Recommendations
+# # Summary of Recommendations
 
-### Implement Now (5 minutes):
+# ## Implement Now (5 minutes):
 1. ✅ Remove obsolete "Stack resilience" messages
 
-### Investigate (15 minutes):
+# ## Investigate (15 minutes):
 2. 🔍 Check TUI Docker operations for parallelization opportunities
 
-### Consider (30 minutes total):
+# ## Consider (30 minutes total):
 3. 📊 Add phase timing breakdown
 4. ⚡ Viper prefetch optimization
 5. 🚦 Enhanced prerequisite validation
 
-### Future:
+# ## Future:
 6. 🎨 Progress indicators for long operations
 7. 🔧 Consolidate repeated patterns
 8. 📈 Profile and optimize file I/O

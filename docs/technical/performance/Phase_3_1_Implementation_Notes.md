@@ -1,46 +1,44 @@
----
-title: "Warp-Core WARP-3.1 Implementation Notes"
-summary: Core interfaces and types for modular architecture
-updated: 2025-10-03
----
-
 # Warp-Core Phase 3.1 Implementation Notes
 
-## Overview
+# # Overview
 
-Phase 3.1 establishes the foundation for Warp-Core's modular architecture by defining clean interfaces and types. This enables dependency injection, testability, and prepares for extracting store.go (2187 lines) into focused subpackages.
+Phase 3.1 establishes the foundation for Warp-Core's modular
+architecture by defining clean interfaces and types. This enables
+dependency injection, testability, and prepares for extracting store.go
+(2187 lines) into focused subpackages.
 
 **Status:** ✅ COMPLETE (2025-10-03)
 
-**Timeline:** 2 hours (faster than estimated 1-2 weeks due to pre-existing interface stubs)
+**Timeline:** 2 hours (faster than estimated 1-2 weeks due to
+pre-existing interface stubs)
 
 **Risk:** LOW (no functional changes, additive only)
 
----
+------------------------------------------------------------------------
 
-## Implementation Summary
+# # Implementation Summary
 
-### Files Created/Modified
+# ## Files Created/Modified
 
-**Created:**
-- `pkg/warpstore/core/options.go` (94 lines)
-- `pkg/warpstore/core/errors.go` (54 lines)
-- `pkg/warpstore/core/core_test.go` (134 lines)
+**Created:** - `pkg/warpstore/core/options.go` (94 lines) -
+`pkg/warpstore/core/errors.go` (54 lines) -
+`pkg/warpstore/core/core_test.go` (134 lines)
 
-**Pre-existing (documented):**
-- `pkg/warpstore/core/interfaces.go` (350 lines) - Already existed as stub
+**Pre-existing (documented):** - `pkg/warpstore/core/interfaces.go` (350
+lines) - Already existed as stub
 
 **Total:** 632 lines of new/documented code
 
----
+------------------------------------------------------------------------
 
-## Core Abstractions
+# # Core Abstractions
 
-### 1. BuildOptions
+# ## 1. BuildOptions
 
-Replaces current `BuildOptions` in store.go with cleaner, more focused structure:
+Replaces current `BuildOptions` in store.go with cleaner, more focused
+structure:
 
-```go
+``` go
 type BuildOptions struct {
     // Paths
     MetaPath   string
@@ -65,19 +63,18 @@ type BuildOptions struct {
 }
 ```
 
-**Key Features:**
-- Single source of truth for build configuration
-- Sensible defaults via `DefaultBuildOptions()`
-- Environment variable support (future integration)
-- Clear separation: paths vs. compression vs. indexing
+**Key Features:** - Single source of truth for build configuration -
+Sensible defaults via `DefaultBuildOptions()` - Environment variable
+support (future integration) - Clear separation: paths vs. compression
+vs. indexing
 
----
+------------------------------------------------------------------------
 
-### 2. QueryOptions
+# ## 2. QueryOptions
 
 Configures k-NN search behavior:
 
-```go
+``` go
 type QueryOptions struct {
     // Candidate selection
     CandidateInflate int     // Default: 3
@@ -96,19 +93,17 @@ type QueryOptions struct {
 }
 ```
 
-**Key Features:**
-- Adaptive threshold configuration
-- Multiple refinement strategies
-- Energy-aware tuning (GPU on/off)
-- Defaults optimized for balanced performance
+**Key Features:** - Adaptive threshold configuration - Multiple
+refinement strategies - Energy-aware tuning (GPU on/off) - Defaults
+optimized for balanced performance
 
----
+------------------------------------------------------------------------
 
-### 3. Error Hierarchy
+# ## 3. Error Hierarchy
 
 Standardized errors for consistent handling:
 
-```go
+``` go
 var (
     ErrNotLoaded         error  // Store not ready
     ErrEmptyQuery        error  // Empty query vector
@@ -125,75 +120,59 @@ var (
 )
 ```
 
-**Helper Functions:**
-- `WrapError(err, context)` - Adds context while preserving error chain
-- `IsNotLoaded(err)`, `IsDimensionMismatch(err)`, `IsCorruptedData(err)` - Type checks
+**Helper Functions:** - `WrapError(err, context)` - Adds context while
+preserving error chain - `IsNotLoaded(err)`, `IsDimensionMismatch(err)`,
+`IsCorruptedData(err)` - Type checks
 
-**Benefits:**
-- Enables `errors.Is()` and `errors.As()` patterns
-- Clear error semantics across modules
-- Easy to test error conditions
+**Benefits:** - Enables `errors.Is()` and `errors.As()` patterns - Clear
+error semantics across modules - Easy to test error conditions
 
----
+------------------------------------------------------------------------
 
-### 4. Interfaces (Pre-existing, now documented)
+# ## 4. Interfaces (Pre-existing, now documented)
 
-**Compressor:**
-- Handles Y/Cb/Cr decomposition
-- Residual quantization + video encoding
-- PQ/AVQ integration
+**Compressor:** - Handles Y/Cb/Cr decomposition - Residual
+quantization + video encoding - PQ/AVQ integration
 
-**Index:**
-- Y-axis indexing (IVF, linear, HNSW)
-- Fast 1D search for candidate selection
-- Statistics for debugging
+**Index:** - Y-axis indexing (IVF, linear, HNSW) - Fast 1D search for
+candidate selection - Statistics for debugging
 
-**Refiner:**
-- Multi-stage refinement (YCbCr, PQ, AVQ, hybrid)
-- Adaptive threshold computation
-- GPU-aware refinement
+**Refiner:** - Multi-stage refinement (YCbCr, PQ, AVQ, hybrid) -
+Adaptive threshold computation - GPU-aware refinement
 
-**VectorStore:**
-- Top-level orchestration
-- Query, Save, Load, Stats
-- Delegates to Compressor, Index, Refiner
+**VectorStore:** - Top-level orchestration - Query, Save, Load, Stats -
+Delegates to Compressor, Index, Refiner
 
----
+------------------------------------------------------------------------
 
-## Test Coverage
+# # Test Coverage
 
-### Unit Tests (7 tests, all passing)
+# ## Unit Tests (7 tests, all passing)
 
-**TestDefaultBuildOptions:**
-- Validates default path, compression, indexing settings
-- Checks NumWorkers=0 (auto-detect), EnableIVF=true
+**TestDefaultBuildOptions:** - Validates default path, compression,
+indexing settings - Checks NumWorkers=0 (auto-detect), EnableIVF=true
 
-**TestDefaultQueryOptions:**
-- Validates candidate inflate, adaptive tau, refinement strategy
-- Checks EnergyMode="balanced"
+**TestDefaultQueryOptions:** - Validates candidate inflate, adaptive
+tau, refinement strategy - Checks EnergyMode="balanced"
 
-**TestWrapError:**
-- Validates error wrapping preserves chain
-- Checks nil error returns nil
+**TestWrapError:** - Validates error wrapping preserves chain - Checks
+nil error returns nil
 
-**TestErrorCheckers (6 sub-tests):**
-- IsNotLoaded, IsDimensionMismatch, IsCorruptedData
-- Tests both direct and wrapped errors
+**TestErrorCheckers (6 sub-tests):** - IsNotLoaded, IsDimensionMismatch,
+IsCorruptedData - Tests both direct and wrapped errors
 
-**TestRefinementModeString:**
-- Validates enum string representation
-- Tests unknown mode handling
+**TestRefinementModeString:** - Validates enum string representation -
+Tests unknown mode handling
 
-**TestBuildOptionsFieldTypes:**
-- Validates all field types are accessible
-- Checks DocMetadata slice
+**TestBuildOptionsFieldTypes:** - Validates all field types are
+accessible - Checks DocMetadata slice
 
-**TestQueryOptionsFieldTypes:**
-- Validates all field types are accessible
-- Checks RefineStrategy, EnergyMode strings
+**TestQueryOptionsFieldTypes:** - Validates all field types are
+accessible - Checks RefineStrategy, EnergyMode strings
 
 **Test Execution:**
-```bash
+
+``` bash
 $ go test -v ./pkg/warpstore/core/
 === RUN   TestDefaultBuildOptions
 --- PASS: TestDefaultBuildOptions (0.00s)
@@ -213,22 +192,20 @@ PASS
 ok      github.com/mfahsold/fluxibri_core/pkg/warpstore/core    0.002s
 ```
 
----
+------------------------------------------------------------------------
 
-## Integration Strategy
+# # Integration Strategy
 
-### Phase 3.2: Compression Layer
+# ## Phase 3.2: Compression Layer
 
-**Next Steps:**
-1. Create `pkg/warpstore/compress/` package
-2. Move PCA code from store.go (lines 405-475)
-3. Implement `Compressor` interface with:
-   - `PCACompressor` struct
-   - `Compress(vectors, opts)` method
-   - `Decompress(data, idx)` method
+**Next Steps:** 1. Create `pkg/warpstore/compress/` package 2. Move PCA
+code from store.go (lines 405-475) 3. Implement `Compressor` interface
+with: - `PCACompressor` struct - `Compress(vectors, opts)` method -
+`Decompress(data, idx)` method
 
 **Migration Pattern:**
-```go
+
+``` go
 // Before (store.go)
 func (s *Store) buildIndex(vectors [][]float32) error {
     // Inline PCA code (70 lines)
@@ -248,21 +225,21 @@ func (s *Store) buildIndex(vectors [][]float32) error {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Benefits Achieved
+# # Benefits Achieved
 
-### 1. Clear Contracts
+# ## 1. Clear Contracts
 
-Interfaces define expected behavior without implementation details. Enables:
-- Mock implementations for testing
-- Alternative backends (GPU PCA, different index types)
-- Independent module development
+Interfaces define expected behavior without implementation details.
+Enables: - Mock implementations for testing - Alternative backends (GPU
+PCA, different index types) - Independent module development
 
-### 2. Type Safety
+# ## 2. Type Safety
 
 Strongly typed options replace string-based configuration:
-```go
+
+``` go
 // Before
 opts := map[string]interface{}{
     "pq_sub": 8,
@@ -277,10 +254,11 @@ opts.PQCentroids = 256
 opts.EnableIVF = true
 ```
 
-### 3. Consistent Errors
+# ## 3. Consistent Errors
 
 Standardized error types enable:
-```go
+
+``` go
 // Before
 if err != nil {
     return fmt.Errorf("query failed: %w", err)
@@ -297,97 +275,103 @@ if err != nil {
 }
 ```
 
-### 4. Documentation
+# ## 4. Documentation
 
-Interfaces serve as living documentation:
-- Clear method signatures
-- Expected inputs/outputs
-- Contract guarantees
+Interfaces serve as living documentation: - Clear method signatures -
+Expected inputs/outputs - Contract guarantees
 
----
+------------------------------------------------------------------------
 
-## Known Limitations
+# # Known Limitations
 
-### 1. No Backward Compatibility (Yet)
+# ## 1. No Backward Compatibility (Yet)
 
-Current `BuildOptions` in store.go remains unchanged. Migration happens in Phase 3.2+.
+Current `BuildOptions` in store.go remains unchanged. Migration happens
+in Phase 3.2+.
 
-**Mitigation:** Parallel development. Old code continues working while new interfaces are tested.
+**Mitigation:** Parallel development. Old code continues working while
+new interfaces are tested.
 
----
+------------------------------------------------------------------------
 
-### 2. Interface Coverage
+# ## 2. Interface Coverage
 
 Some interfaces (ContextTreeNavigator) are placeholders for future work.
 
-**Mitigation:** Incremental interface definition as modules are extracted.
+**Mitigation:** Incremental interface definition as modules are
+extracted.
 
----
+------------------------------------------------------------------------
 
-### 3. Performance Overhead
+# ## 3. Performance Overhead
 
-Dependency injection adds virtual function call overhead (~1ns per call).
+Dependency injection adds virtual function call overhead (\~1ns per
+call).
 
-**Mitigation:** Negligible compared to distance computation (100-400ns). Compiler may inline small methods.
+**Mitigation:** Negligible compared to distance computation (100-400ns).
+Compiler may inline small methods.
 
----
+------------------------------------------------------------------------
 
-## Validation
+# # Validation
 
-### Compile Check ✅
+# ## Compile Check ✅
 
 All code compiles without errors:
-```bash
+
+``` bash
 $ go build ./pkg/warpstore/core/
 # No output = success
 ```
 
-### Test Suite ✅
+# ## Test Suite ✅
 
 All 7 tests passing in 0.002s:
-```bash
+
+``` bash
 $ go test ./pkg/warpstore/core/
 PASS
 ok      github.com/mfahsold/fluxibri_core/pkg/warpstore/core    0.002s
 ```
 
-### Integration ✅
+# ## Integration ✅
 
 No changes to existing warpstore code. Interfaces are additive only.
 
----
+------------------------------------------------------------------------
 
-## Next Steps (Phase 3.2)
+# # Next Steps (Phase 3.2)
 
-### Week 1: Create compress/ package
+# ## Week 1: Create compress/ package
 
-**Tasks:**
-1. Create `pkg/warpstore/compress/pca.go`
-2. Move PCA projection code (store.go lines 405-475)
-3. Implement `PCACompressor` struct
-4. Add unit tests for PCA only
+**Tasks:** 1. Create `pkg/warpstore/compress/pca.go` 2. Move PCA
+projection code (store.go lines 405-475) 3. Implement `PCACompressor`
+struct 4. Add unit tests for PCA only
 
-**Files to Create:**
-- `pkg/warpstore/compress/pca.go` (~150 lines)
-- `pkg/warpstore/compress/pca_test.go` (~100 lines)
-- `pkg/warpstore/compress/residual.go` (~100 lines)
-- `pkg/warpstore/compress/video.go` (~100 lines)
+**Files to Create:** - `pkg/warpstore/compress/pca.go` (\~150 lines) -
+`pkg/warpstore/compress/pca_test.go` (\~100 lines) -
+`pkg/warpstore/compress/residual.go` (\~100 lines) -
+`pkg/warpstore/compress/video.go` (\~100 lines)
 
 **Expected Effort:** 2 weeks (200-300 lines/week + tests)
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-- **Phase 3 Strategy:** `docs/technical/performance/Phase_3_Modularization_Strategy.md`
-- **Interfaces:** `pkg/warpstore/core/interfaces.go` (350 lines)
-- **Current store.go:** `pkg/warpstore/store.go` (2187 lines, 61 functions)
-- **Phase 2 Completion:** `docs/technical/performance/Phase_2_Implementation_Notes.md`
+-   **Phase 3 Strategy:**
+    `docs/technical/performance/Phase_3_Modularization_Strategy.md`
+-   **Interfaces:** `pkg/warpstore/core/interfaces.go` (350 lines)
+-   **Current store.go:** `pkg/warpstore/store.go` (2187 lines, 61
+    functions)
+-   **Phase 2 Completion:**
+    `docs/technical/performance/Phase_2_Implementation_Notes.md`
 
----
+------------------------------------------------------------------------
 
-## Changelog
+# # Changelog
 
-- **2025-10-03:** Phase 3.1 completed. Created options.go, errors.go, core_test.go. All 7 tests passing.
-- **2025-10-03:** Documented pre-existing interfaces.go (350 lines).
-- **2025-10-03:** Updated CHANGELOG.md with Phase 3.1 entry.
+-   **2025-10-03:** Phase 3.1 completed. Created options.go, errors.go,
+    core_test.go. All 7 tests passing.
+-   **2025-10-03:** Documented pre-existing interfaces.go (350 lines).
+-   **2025-10-03:** Updated CHANGELOG.md with Phase 3.1 entry.

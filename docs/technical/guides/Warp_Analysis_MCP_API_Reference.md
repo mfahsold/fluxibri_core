@@ -1,24 +1,21 @@
----
-title: "Warp-Core Analysis MCP - API Reference"
-summary: "Complete gRPC API specification for all 8 analysis tools"
-updated: 2025-10-21
----
-
 # Warp-Core Analysis MCP - API Reference
 
-## Overview
+# # Overview
 
-The Warp-Core Analysis MCP provides a comprehensive gRPC-based API for analyzing Warp-Core vector store implementations. The service exposes **8 tools** across three categories:
+The Warp-Core Analysis MCP provides a comprehensive gRPC-based API for
+analyzing Warp-Core vector store implementations. The service exposes
+**8 tools** across three categories:
 
-1. **Static Tools (1-3)**: Offline analysis of roadmap, energy, and competition
-2. **Live Tools (4-6)**: Query live Warp-Core instances for metrics
-3. **Hybrid Tools (7-8)**: Combine static patterns with live metrics
+1.  **Static Tools (1-3)**: Offline analysis of roadmap, energy, and
+    competition
+2.  **Live Tools (4-6)**: Query live Warp-Core instances for metrics
+3.  **Hybrid Tools (7-8)**: Combine static patterns with live metrics
 
----
+------------------------------------------------------------------------
 
-## Service Definition
+# # Service Definition
 
-```protobuf
+``` protobuf
 service Analysis {
   // Static tools (1-3): Offline analysis
   rpc AnalyzeImplementationRoadmap(RoadmapRequest) returns (RoadmapResponse);
@@ -36,17 +33,17 @@ service Analysis {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 1: AnalyzeImplementationRoadmap
+# # Tool 1: AnalyzeImplementationRoadmap
 
-**Category**: Static Analysis
-**Purpose**: Analyze Warp-Core implementation tasks, status, and effort estimates
-**Latency**: <500ms (local analysis)
+**Category**: Static Analysis **Purpose**: Analyze Warp-Core
+implementation tasks, status, and effort estimates **Latency**: \<500ms
+(local analysis)
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message RoadmapRequest {
   repeated string filter = 1;           // ["pending", "in_progress", "completed"]
   bool include_metrics = 2;             // Compute aggregate metrics
@@ -55,9 +52,9 @@ message RoadmapRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message RoadmapResponse {
   repeated RoadmapTask tasks = 1;
   RoadmapMetrics metrics = 2;
@@ -88,26 +85,26 @@ message RoadmapMetrics {
 }
 ```
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "filter": ["pending"],
   "include_metrics": true
 }' localhost:9095 warpanalysis.Analysis/AnalyzeImplementationRoadmap
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 2: ValidateEnergyModel
+# # Tool 2: ValidateEnergyModel
 
-**Category**: Static Analysis
-**Purpose**: Validate energy cost assumptions per hardware profile
-**Latency**: <1s (with Prometheus), <500ms (without)
+**Category**: Static Analysis **Purpose**: Validate energy cost
+assumptions per hardware profile **Latency**: \<1s (with Prometheus),
+\<500ms (without)
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message EnergyValidationRequest {
   string hardware_profile = 1;          // "arm64", "x86", "gpu"
   int32 test_vectors = 2;               // Default: 10000
@@ -117,9 +114,9 @@ message EnergyValidationRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message EnergyValidationResponse {
   repeated EnergyMeasurement measurements = 1;
   EnergyBreakdown breakdown = 2;
@@ -138,16 +135,16 @@ message EnergyBreakdown {
 }
 ```
 
-### Key Claims
+# ## Key Claims
 
-- **GPU Decode Elimination**: 100% via Product Quantization (PQ)
-- **Memory Compression**: 128× (10MB → 79KB)
-- **Total Energy Reduction**: 4,760× (30.7 mJ → 0.006 mJ)
-- **Confidence**: ±10% with telemetry, ±30% without
+-   **GPU Decode Elimination**: 100% via Product Quantization (PQ)
+-   **Memory Compression**: 128× (10MB → 79KB)
+-   **Total Energy Reduction**: 4,760× (30.7 mJ → 0.006 mJ)
+-   **Confidence**: ±10% with telemetry, ±30% without
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "hardware_profile": "arm64",
   "test_vectors": 10000,
@@ -155,17 +152,16 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/ValidateEnergyModel
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 3: CompetitiveAnalysis
+# # Tool 3: CompetitiveAnalysis
 
-**Category**: Static Analysis
-**Purpose**: Analyze Warp-Core positioning vs competitors
-**Latency**: <200ms (static data)
+**Category**: Static Analysis **Purpose**: Analyze Warp-Core positioning
+vs competitors **Latency**: \<200ms (static data)
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message CompetitiveAnalysisRequest {
   string analysis_type = 1;             // "compare_qps" | "compare_memory" | "compare_market_fit" | "full"
   repeated string competitors = 2;      // ["faiss", "scann", "hnsw", "diskann"]
@@ -173,9 +169,9 @@ message CompetitiveAnalysisRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message CompetitiveAnalysisResponse {
   ComparisonMatrix comparison = 1;
   repeated MarketFitAnalysis market_fit = 2;
@@ -197,21 +193,21 @@ message MarketFitAnalysis {
 }
 ```
 
-### Competitors (7 Total)
+# ## Competitors (7 Total)
 
-| Name | QPS | Memory | Compression | Energy Focus | Best For |
-|------|-----|--------|-------------|--------------|----------|
-| Warp-Core | 8.4k | 500MB | 50× | YES | Edge AI, Mobile |
-| FAISS | 50k | 7500MB | 1× | No | General search |
-| ScaNN | 100k | 6000MB | 8× | No | High-performance |
-| HNSW | 10k | 12000MB | 1× | No | Dynamic updates |
-| DiskANN | 5k | 2000MB | 5× | No | Hybrid storage |
-| Milvus | 30k | 8000MB | 4× | No | Enterprise |
-| Weaviate | 20k | 6000MB | 2× | No | Semantic search |
+  Name        QPS    Memory    Compression   Energy Focus   Best For
+  ----------- ------ --------- ------------- -------------- ------------------
+  Warp-Core   8.4k   500MB     50×           YES            Edge AI, Mobile
+  FAISS       50k    7500MB    1×            No             General search
+  ScaNN       100k   6000MB    8×            No             High-performance
+  HNSW        10k    12000MB   1×            No             Dynamic updates
+  DiskANN     5k     2000MB    5×            No             Hybrid storage
+  Milvus      30k    8000MB    4×            No             Enterprise
+  Weaviate    20k    6000MB    2×            No             Semantic search
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "analysis_type": "full",
   "competitors": ["faiss", "scann"],
@@ -219,17 +215,16 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/CompetitiveAnalysis
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 4: QueryVectorStore
+# # Tool 4: QueryVectorStore
 
-**Category**: Live Query
-**Purpose**: Query a live Warp-Core vector store instance
-**Latency**: 5-50ms (network + query)
+**Category**: Live Query **Purpose**: Query a live Warp-Core vector
+store instance **Latency**: 5-50ms (network + query)
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message QueryVectorStoreRequest {
   string instance_addr = 1;             // "/path/to/store" or "host:port"
   repeated float query_vector = 2;      // Query embedding (float32)
@@ -239,9 +234,9 @@ message QueryVectorStoreRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message QueryVectorStoreResponse {
   repeated VectorResult results = 1;
   int32 total_candidates_examined = 2;
@@ -258,16 +253,16 @@ message VectorResult {
 }
 ```
 
-### Error Handling
+# ## Error Handling
 
-- `instance_addr` not found: Returns error
-- Empty query_vector: Returns error
-- k <= 0: Returns error
-- Query timeout (default 5s): Returns error with timeout message
+-   `instance_addr` not found: Returns error
+-   Empty query_vector: Returns error
+-   k \<= 0: Returns error
+-   Query timeout (default 5s): Returns error with timeout message
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "instance_addr": "/data/warp.store",
   "query_vector": [0.1, 0.2, 0.3],
@@ -276,17 +271,17 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/QueryVectorStore
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 5: EmbedDocuments
+# # Tool 5: EmbedDocuments
 
-**Category**: Live Embedding
-**Purpose**: Vectorize text documents using embedding service
-**Latency**: <100ms per document (cached), <1s first embedding
+**Category**: Live Embedding **Purpose**: Vectorize text documents using
+embedding service **Latency**: \<100ms per document (cached), \<1s first
+embedding
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message EmbedDocumentsRequest {
   repeated string texts = 1;            // Documents to vectorize (max 10000)
   string model = 2;                     // "default", "minilm", etc
@@ -295,9 +290,9 @@ message EmbedDocumentsRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message EmbedDocumentsResponse {
   repeated EmbeddingVector embeddings = 1;
   int32 total_tokens_used = 2;
@@ -313,21 +308,21 @@ message EmbeddingVector {
 }
 ```
 
-### Caching
+# ## Caching
 
-- **Cache Key**: SHA256(text)
-- **TTL**: 15 minutes
-- **Max Size**: 10,000 entries with LRU eviction
-- **Hit Latency**: <1ms
+-   **Cache Key**: SHA256(text)
+-   **TTL**: 15 minutes
+-   **Max Size**: 10,000 entries with LRU eviction
+-   **Hit Latency**: \<1ms
 
-### Token Counting
+# ## Token Counting
 
-- **Heuristic**: words / 0.75 (standard English tokenizer ratio)
-- **Example**: 10 words ≈ 13 tokens
+-   **Heuristic**: words / 0.75 (standard English tokenizer ratio)
+-   **Example**: 10 words ≈ 13 tokens
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "texts": ["hello world", "test document"],
   "model": "default",
@@ -335,17 +330,16 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/EmbedDocuments
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 6: InspectStoreMetrics
+# # Tool 6: InspectStoreMetrics
 
-**Category**: Live Metrics
-**Purpose**: Fetch health metrics from live Warp-Core instance
-**Latency**: <100ms (lightweight inspection)
+**Category**: Live Metrics **Purpose**: Fetch health metrics from live
+Warp-Core instance **Latency**: \<100ms (lightweight inspection)
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message InspectStoreMetricsRequest {
   string instance_addr = 1;             // Path to store metadata
   bool include_breakdown = 2;           // Include cluster stats
@@ -353,9 +347,9 @@ message InspectStoreMetricsRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message InspectStoreMetricsResponse {
   StoreMetrics metrics = 1;
   double query_latency_ms = 2;
@@ -386,32 +380,32 @@ message ClusterInfo {
 }
 ```
 
-### Health Status
+# ## Health Status
 
-- **healthy**: Store operational, good metrics
-- **degraded**: Some warnings, degraded performance
-- **unhealthy**: Store empty or critical issues
+-   **healthy**: Store operational, good metrics
+-   **degraded**: Some warnings, degraded performance
+-   **unhealthy**: Store empty or critical issues
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "instance_addr": "/data/warp.store",
   "include_breakdown": true
 }' localhost:9095 warpanalysis.Analysis/InspectStoreMetrics
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 7: OptimizeRetrievalPipeline
+# # Tool 7: OptimizeRetrievalPipeline
 
-**Category**: Hybrid Analysis
-**Purpose**: Recommend parameters to optimize for latency, energy, or recall
-**Latency**: <2s (combines static + live)
+**Category**: Hybrid Analysis **Purpose**: Recommend parameters to
+optimize for latency, energy, or recall **Latency**: \<2s (combines
+static + live)
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message OptimizeRetrievalRequest {
   string instance_addr = 1;             // Live store for metrics
   string constraint = 2;                // "latency", "energy", "recall"
@@ -420,9 +414,9 @@ message OptimizeRetrievalRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message OptimizeRetrievalResponse {
   StoreMetrics current_performance = 1;
   repeated OptimizationRecommendation recommendations = 2;
@@ -448,24 +442,25 @@ message EstimatedImpact {
 }
 ```
 
-### Optimization Strategies
+# ## Optimization Strategies
 
-**Aggressive**: Large impact changes (>15ms latency improvement, >0.05µJ energy reduction)
-**Balanced**: Trade-off optimizations (<3% recall loss)
-**Conservative**: Minimal recalls loss, smaller improvements
+**Aggressive**: Large impact changes (\>15ms latency improvement,
+\>0.05µJ energy reduction) **Balanced**: Trade-off optimizations (\<3%
+recall loss) **Conservative**: Minimal recalls loss, smaller
+improvements
 
-### Recommendation Parameters
+# ## Recommendation Parameters
 
-| Parameter | Values | Impact |
-|-----------|--------|--------|
-| nprobe | 8, 16, 32, 64 | Latency/recall trade-off |
-| gpu_threshold | 0.5-1.0 | Energy vs latency |
-| compression_mode | pq, pq_avq, avq | Quality vs speed |
-| gpu_refine | enabled, disabled | Energy vs latency |
+  Parameter          Values              Impact
+  ------------------ ------------------- --------------------------
+  nprobe             8, 16, 32, 64       Latency/recall trade-off
+  gpu_threshold      0.5-1.0             Energy vs latency
+  compression_mode   pq, pq_avq, avq     Quality vs speed
+  gpu_refine         enabled, disabled   Energy vs latency
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "instance_addr": "/data/warp.store",
   "constraint": "latency",
@@ -473,17 +468,16 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/OptimizeRetrievalPipeline
 ```
 
----
+------------------------------------------------------------------------
 
-## Tool 8: ValidateContextQuality
+# # Tool 8: ValidateContextQuality
 
-**Category**: Hybrid Analysis
-**Purpose**: Validate search quality against gold-standard documents
-**Latency**: <5s (5-10 sample queries)
+**Category**: Hybrid Analysis **Purpose**: Validate search quality
+against gold-standard documents **Latency**: \<5s (5-10 sample queries)
 
-### Request
+# ## Request
 
-```protobuf
+``` protobuf
 message ValidateContextRequest {
   string instance_addr = 1;             // Live store
   repeated string sample_queries = 2;   // Test queries (5-10 recommended)
@@ -492,9 +486,9 @@ message ValidateContextRequest {
 }
 ```
 
-### Response
+# ## Response
 
-```protobuf
+``` protobuf
 message ValidateContextResponse {
   QueryQualityMetrics metrics = 1;
   float overall_quality_score = 2;      // [0, 1], 0.7+ is good
@@ -525,24 +519,24 @@ message QualityIssue {
 }
 ```
 
-### Quality Benchmarks
+# ## Quality Benchmarks
 
-| Metric | Good | Acceptable | Poor |
-|--------|------|-----------|------|
-| Recall@10 | >0.85 | 0.7-0.85 | <0.7 |
-| NDCG@10 | >0.9 | 0.7-0.9 | <0.7 |
-| MRR | >0.8 | 0.5-0.8 | <0.5 |
-| Overall Score | >0.8 | 0.7-0.8 | <0.7 |
+  Metric          Good     Acceptable   Poor
+  --------------- -------- ------------ -------
+  Recall@10       \>0.85   0.7-0.85     \<0.7
+  NDCG@10         \>0.9    0.7-0.9      \<0.7
+  MRR             \>0.8    0.5-0.8      \<0.5
+  Overall Score   \>0.8    0.7-0.8      \<0.7
 
-### Recommendations
+# ## Recommendations
 
-- **ready**: Quality > 0.8, no critical issues
-- **needs_refresh**: Quality 0.7-0.8, moderate issues
-- **needs_rebuild**: Quality < 0.7, critical issues detected
+-   **ready**: Quality \> 0.8, no critical issues
+-   **needs_refresh**: Quality 0.7-0.8, moderate issues
+-   **needs_rebuild**: Quality \< 0.7, critical issues detected
 
-### Example
+# ## Example
 
-```bash
+``` bash
 grpcurl -plaintext -d '{
   "instance_addr": "/data/warp.store",
   "sample_queries": ["query1", "query2", "query3"],
@@ -551,50 +545,59 @@ grpcurl -plaintext -d '{
 }' localhost:9095 warpanalysis.Analysis/ValidateContextQuality
 ```
 
----
+------------------------------------------------------------------------
 
-## Error Handling
+# # Error Handling
 
-### Common Errors
+# ## Common Errors
 
-| Error | Cause | Resolution |
-|-------|-------|-----------|
-| `cannot be nil` | Nil request | Provide valid request message |
-| `cannot be empty` | Empty list | Provide at least one item |
-| `must be positive` | k <= 0 or target <= 0 | Use positive values |
-| `cannot access store` | File not found | Verify store path |
-| `query timeout` | Query exceeded 5s | Increase timeout or check network |
-| `too many texts` | >10000 embeddings | Use batch processing |
+  ---------------------------------------------------------------------------
+  Error                   Cause               Resolution
+  ----------------------- ------------------- -------------------------------
+  `cannot be nil`         Nil request         Provide valid request message
 
-### Graceful Degradation
+  `cannot be empty`       Empty list          Provide at least one item
 
-- Live components fail gracefully when store unavailable
-- Returns reasonable defaults with `status: "degraded"`
-- Static tools continue even if live instance down
-- Logging provides diagnostic information
+  `must be positive`      k \<= 0 or target   Use positive values
+                          \<= 0               
 
----
+  `cannot access store`   File not found      Verify store path
 
-## Performance Targets
+  `query timeout`         Query exceeded 5s   Increase timeout or check
+                                              network
 
-| Operation | Target Latency |
-|-----------|-----------------|
-| AnalyzeRoadmap | <500ms |
-| ValidateEnergy | <1s (with metrics), <500ms (without) |
-| CompetitiveAnalysis | <200ms |
-| QueryVectorStore | 5-50ms |
-| EmbedDocuments | <100ms (cached), <1s (first) |
-| InspectMetrics | <100ms |
-| OptimizeRetrieval | <2s |
-| ValidateQuality | <5s (5 queries) |
+  `too many texts`        \>10000 embeddings  Use batch processing
+  ---------------------------------------------------------------------------
 
----
+# ## Graceful Degradation
 
-## Configuration
+-   Live components fail gracefully when store unavailable
+-   Returns reasonable defaults with `status: "degraded"`
+-   Static tools continue even if live instance down
+-   Logging provides diagnostic information
 
-### Environment Variables
+------------------------------------------------------------------------
 
-```bash
+# # Performance Targets
+
+  Operation             Target Latency
+  --------------------- ----------------------------------------
+  AnalyzeRoadmap        \<500ms
+  ValidateEnergy        \<1s (with metrics), \<500ms (without)
+  CompetitiveAnalysis   \<200ms
+  QueryVectorStore      5-50ms
+  EmbedDocuments        \<100ms (cached), \<1s (first)
+  InspectMetrics        \<100ms
+  OptimizeRetrieval     \<2s
+  ValidateQuality       \<5s (5 queries)
+
+------------------------------------------------------------------------
+
+# # Configuration
+
+# ## Environment Variables
+
+``` bash
 # Core
 LOG_LEVEL=info
 WARP_ANALYSIS_GRPC_PORT=9095
@@ -608,22 +611,22 @@ PROMETHEUS_URL=http://prometheus:9090
 EMBEDDING_MODEL=default
 ```
 
-### Timeout Configuration
+# ## Timeout Configuration
 
-```bash
+``` bash
 # In code or via env
 QUERY_TIMEOUT=5s
 CONNECTION_TIMEOUT=10s
 CACHE_TTL=15m
 ```
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
-1. **Explore Examples**: See `examples/warp-analysis/` for working scripts
-2. **Run Tests**: `go test ./pkg/warpanalysis/...`
-3. **Deploy**: Docker Compose integration available
-4. **Monitor**: Prometheus metrics exported
-5. **Integrate**: Use with Claude/Ollama for LLM analysis
-
+1.  **Explore Examples**: See `examples/warp-analysis/` for working
+    scripts
+2.  **Run Tests**: `go test ./pkg/warpanalysis/...`
+3.  **Deploy**: Docker Compose integration available
+4.  **Monitor**: Prometheus metrics exported
+5.  **Integrate**: Use with Claude/Ollama for LLM analysis

@@ -1,43 +1,35 @@
----
-title: "Complete Fluxibri Setup Guide"
-summary: "Step-by-step installation, deployment, testing, and teardown for the full Fluxibri stack with Open Web UI and LLM-D orchestration"
-updated: 2025-10-28
----
-
 # Complete Fluxibri Setup Guide
 
-**Version:** v0.0.1 | **Architecture:** HTTP Backend (LocalAI/Ollama + LLM-D + Open Web UI)
+**Version:** v0.0.1 \| **Architecture:** HTTP Backend (LocalAI/Ollama +
+LLM-D + Open Web UI)
 
-This guide covers the complete lifecycle of running Fluxibri:
-1. **Installation** - Prerequisites and initial setup
-2. **Spin-Up** - Starting the full stack
-3. **Manual Testing** - Verifying orchestration and LLM-D
-4. **Spin-Down** - Graceful shutdown and cleanup
+This guide covers the complete lifecycle of running Fluxibri: 1.
+**Installation** - Prerequisites and initial setup 2. **Spin-Up** -
+Starting the full stack 3. **Manual Testing** - Verifying orchestration
+and LLM-D 4. **Spin-Down** - Graceful shutdown and cleanup
 
----
+------------------------------------------------------------------------
 
-## Part 1: Installation
+# # Part 1: Installation
 
-### 1.1 System Prerequisites
+# ## 1.1 System Prerequisites
 
-**Minimum Requirements:**
-- Docker 20.10+ with Docker Compose V2
-- 8GB RAM (16GB recommended for comfortable testing)
-- 2+ CPU cores (4+ recommended)
-- 15GB disk space for models and container images
-- Linux, macOS 13+, or Windows 10+ (WSL2)
+**Minimum Requirements:** - Docker 20.10+ with Docker Compose V2 - 8GB
+RAM (16GB recommended for comfortable testing) - 2+ CPU cores (4+
+recommended) - 15GB disk space for models and container images - Linux,
+macOS 13+, or Windows 10+ (WSL2)
 
 **Verify Installation:**
 
-```bash
+``` bash
 docker --version        # Docker 20.10+
 docker compose version  # V2 format (not V1)
 git --version          # For cloning repo
 ```
 
-### 1.2 Clone Repository
+# ## 1.2 Clone Repository
 
-```bash
+``` bash
 # Clone Fluxibri
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
@@ -47,18 +39,16 @@ ls -la
 # Should show: Dockerfile, docker-compose.yml, scripts/, cmd/, pkg/, etc.
 ```
 
-### 1.3 Hugging Face Token Setup (CRITICAL)
+# ## 1.3 Hugging Face Token Setup (CRITICAL)
 
 Fluxibri downloads models from Hugging Face. You need a token:
 
-**Get Your Token:**
-1. Go to https://huggingface.co/settings/tokens
-2. Create new token (read-only is fine)
-3. Copy token to clipboard
+**Get Your Token:** 1. Go to https://huggingface.co/settings/tokens 2.
+Create new token (read-only is fine) 3. Copy token to clipboard
 
 **Configure Token:**
 
-```bash
+``` bash
 # Option A: Add to .env.local (recommended for development)
 echo "HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx" >> .env.local
 
@@ -71,7 +61,8 @@ timeout 5 hf auth whoami 2>/dev/null || echo "Token configured (network check sk
 ```
 
 **If HF CLI hangs:**
-```bash
+
+``` bash
 # Common issue: Network timeout or connectivity problem
 # Solution: Skip the verification and proceed with build
 
@@ -84,9 +75,9 @@ timeout 5 hf auth whoami 2>/dev/null || echo "Token configured (network check sk
 # Model download will validate token automatically
 ```
 
-### 1.4 Environment Configuration
+# ## 1.4 Environment Configuration
 
-```bash
+``` bash
 # Copy template
 cp .env.example .env.local
 
@@ -98,7 +89,7 @@ nano .env.local
 
 **Important Environment Variables:**
 
-```bash
+``` bash
 # Backend selection
 FLUXIBRI_BACKEND=localai    # or 'ollama'
 FLUXIBRI_BACKEND_TIMEOUT=300
@@ -130,7 +121,7 @@ CASCADE_ENABLE=true               # Automatic tier fallback
 
 **For GPU Support (Optional):**
 
-```bash
+``` bash
 # If you have NVIDIA GPU with CUDA support
 LOCALAI_GPU_LAYERS=20    # Number of layers to offload to GPU
 LOCALAI_GPU_MEMORY=0     # 0 = auto-detect, or specify MB
@@ -139,9 +130,9 @@ LOCALAI_GPU_MEMORY=0     # 0 = auto-detect, or specify MB
 # (See "GPU SUPPORT" section)
 ```
 
-### 1.5 Verify Setup
+# ## 1.5 Verify Setup
 
-```bash
+``` bash
 # Check all prerequisites installed
 ./scripts/quickstart.sh --prepare-only
 
@@ -155,7 +146,7 @@ LOCALAI_GPU_MEMORY=0     # 0 = auto-detect, or specify MB
 
 **If any checks fail:**
 
-```bash
+``` bash
 # Docker not found?
 # → Install from https://docs.docker.com/get-docker/
 
@@ -167,13 +158,13 @@ LOCALAI_GPU_MEMORY=0     # 0 = auto-detect, or specify MB
 # → Upgrade: docker compose version should show V2
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 2: Building the Stack
+# # Part 2: Building the Stack
 
-### 2.1 Intelligent Build (Recommended)
+# ## 2.1 Intelligent Build (Recommended)
 
-```bash
+``` bash
 # Smart incremental build - detects what changed, rebuilds only needed
 ./scripts/quickstart.sh
 
@@ -189,11 +180,12 @@ LOCALAI_GPU_MEMORY=0     # 0 = auto-detect, or specify MB
 # ✓ Smoke tests passed
 ```
 
-### 2.2 Force Complete Rebuild (When Needed)
+# ## 2.2 Force Complete Rebuild (When Needed)
 
-Use this **only if** the smart build fails or you want guaranteed fresh build:
+Use this **only if** the smart build fails or you want guaranteed fresh
+build:
 
-```bash
+``` bash
 # Force complete rebuild with precompiled llama.cpp
 ./scripts/quickstart.sh --force-build --prebuild-all
 
@@ -204,9 +196,9 @@ Use this **only if** the smart build fails or you want guaranteed fresh build:
 # - Cache corruption suspected
 ```
 
-### 2.3 Build Verification
+# ## 2.3 Build Verification
 
-```bash
+``` bash
 # Check Docker images built
 docker images | grep fluxibri
 
@@ -223,13 +215,13 @@ docker images | grep fluxibri
 # Should output: fluxibri v0.0.1
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 3: Spin Up the Stack
+# # Part 3: Spin Up the Stack
 
-### 3.1 Start Full Stack
+# ## 3.1 Start Full Stack
 
-```bash
+``` bash
 # RECOMMENDED: Non-interactive CLI mode (transparent, scriptable)
 ./fluxibri up --non-interactive --quick
 
@@ -243,11 +235,11 @@ docker images | grep fluxibri
 # ./fluxibri up  # Shows interactive menu
 ```
 
-### 3.2 Monitor Startup
+# ## 3.2 Monitor Startup
 
 **In separate terminal**, watch the logs:
 
-```bash
+``` bash
 # Watch all service logs
 ./fluxibri logs
 
@@ -262,34 +254,32 @@ docker images | grep fluxibri
 
 **Expected startup sequence (should complete in 30-60 seconds):**
 
-```
-1. [Redis] redis-6379 started
-   └─ Logs: "Ready to accept connections"
+        1. [Redis] redis-6379 started
+       └─ Logs: "Ready to accept connections"
 
-2. [LocalAI] LocalAI service starting
-   └─ Logs: "LocalAI server listening on port 8080"
+        2. [LocalAI] LocalAI service starting
+       └─ Logs: "LocalAI server listening on port 8080"
 
-3. [Ollama] Ollama service starting (if enabled)
-   └─ Logs: "Ollama server listening on port 11434"
+        3. [Ollama] Ollama service starting (if enabled)
+       └─ Logs: "Ollama server listening on port 11434"
 
-4. [Orchestrator] Service discovery and registry
-   └─ Logs: "Orchestrator gRPC server listening on port 9000"
-   └─ Logs: "Registered with service registry"
+        4. [Orchestrator] Service discovery and registry
+       └─ Logs: "Orchestrator gRPC server listening on port 9000"
+       └─ Logs: "Registered with service registry"
 
-5. [Retriever] Vector search service
-   └─ Logs: "Retriever service ready"
+        5. [Retriever] Vector search service
+       └─ Logs: "Retriever service ready"
 
-6. [API Server] Fluxibri OpenAI API
-   └─ Logs: "API server listening on port 8100"
-   └─ Logs: "LLM-D orchestrator initialized"
+        6. [API Server] Fluxibri OpenAI API
+       └─ Logs: "API server listening on port 8100"
+       └─ Logs: "LLM-D orchestrator initialized"
 
-7. [Open Web UI] Frontend ready
-   └─ Logs: "Server started, listening on 0.0.0.0:3000"
-```
+        7. [Open Web UI] Frontend ready
+       └─ Logs: "Server started, listening on 0.0.0.0:3000"
 
-### 3.3 Verify All Services Running
+# ## 3.3 Verify All Services Running
 
-```bash
+``` bash
 # Check container status
 docker compose ps
 
@@ -316,7 +306,7 @@ docker compose ps
 
 **If services don't start:**
 
-```bash
+``` bash
 # Check logs for specific service
 docker logs fluxibri-orchestrator-1 --tail=50 -f
 
@@ -327,75 +317,72 @@ docker logs fluxibri-orchestrator-1 --tail=50 -f
 # - GPU not available → Remove GPU config, use CPU
 ```
 
-### 3.4 Access Services
+# ## 3.4 Access Services
 
 Once all services are healthy:
 
-```
-┌─────────────────────────────────────────────┐
-│         🎉 FLUXIBRI STACK READY 🎉          │
-├─────────────────────────────────────────────┤
-│                                              │
-│  📱 Open Web UI (ChatGPT-like interface)    │
-│     → http://localhost:3000                │
-│     → Username: admin                      │
-│     → Password: admin (change immediately!)│
-│                                              │
-│  🔌 Fluxibri API (OpenAI-compatible)       │
-│     → http://localhost:8100                │
-│     → Endpoint: /v1/chat/completions       │
-│                                              │
-│  📊 Redis Admin (optional)                 │
-│     → redis-cli -p 6379                    │
-│     → View job queue: KEYS fluxibri:jobs:* │
-│                                              │
-│  🔍 LocalAI Admin (optional)               │
-│     → http://localhost:8080                │
-│                                              │
-└─────────────────────────────────────────────┘
-```
+    ┌─────────────────────────────────────────────┐
+    │         🎉 FLUXIBRI STACK READY 🎉          │
+    ├─────────────────────────────────────────────┤
+    │                                              │
+    │  📱 Open Web UI (ChatGPT-like interface)    │
+    │     → http://localhost:3000                │
+    │     → Username: admin                      │
+    │     → Password: admin (change immediately!)│
+    │                                              │
+    │  🔌 Fluxibri API (OpenAI-compatible)       │
+    │     → http://localhost:8100                │
+    │     → Endpoint: /v1/chat/completions       │
+    │                                              │
+    │  📊 Redis Admin (optional)                 │
+    │     → redis-cli -p 6379                    │
+    │     → View job queue: KEYS fluxibri:jobs:* │
+    │                                              │
+    │  🔍 LocalAI Admin (optional)               │
+    │     → http://localhost:8080                │
+    │                                              │
+    └─────────────────────────────────────────────┘
 
----
+------------------------------------------------------------------------
 
-## Part 4: Manual Testing
+# # Part 4: Manual Testing
 
-### 4.1 Test Open Web UI (Easiest)
+# ## 4.1 Test Open Web UI (Easiest)
 
-1. **Open browser:** http://localhost:3000
-2. **Login with defaults:**
-   - Username: `admin`
-   - Password: `admin`
-3. **Change password immediately:**
-   - Settings → Change Password
-4. **Configure Fluxibri API:**
-   - Settings → Connections → OpenAI
-   - Base URL: `http://localhost:8100`
-   - API Key: `local` (or leave empty - not validated locally)
-   - Model: `mistral-7b` or `qwen-7b`
-5. **Test a query:**
-   - Message box: "Hello, how are you?"
-   - Should respond within 5-30 seconds (first request loads model)
+1.  **Open browser:** http://localhost:3000
+2.  **Login with defaults:**
+    - Username: `admin`
+    - Password: `admin`
+3.  **Change password immediately:**
+    - Settings → Change Password
+4.  **Configure Fluxibri API:**
+    - Settings → Connections → OpenAI
+    - Base URL: `http://localhost:8100`
+    - API Key: `local` (or leave empty - not validated locally)
+    - Model: `mistral-7b` or `qwen-7b`
+5.  **Test a query:**
+    - Message box: "Hello, how are you?"
+    - Should respond within 5-30 seconds (first request loads model)
 
 **Expected Flow (LLM-D Orchestration Visible):**
-```
-1. You type message in Open Web UI
-2. Web UI sends HTTP POST to Fluxibri API (localhost:8100)
-3. API Server receives request
-4. Orchestrator evaluates query complexity
-5. Orchestrator selects backend:
-   - Simple query → LocalAI (faster)
-   - Complex query → LocalAI with context (RAG)
-   - Special request → Cascade (micro→small→big)
-6. Backend inference runs
-7. Response streams back via SSE (Server-Sent Events)
-8. Open Web UI displays response in real-time
-```
 
-### 4.2 Test Fluxibri API Directly (CLI)
+        1. You type message in Open Web UI
+        2. Web UI sends HTTP POST to Fluxibri API (localhost:8100)
+        3. API Server receives request
+        4. Orchestrator evaluates query complexity
+        5. Orchestrator selects backend:
+       - Simple query → LocalAI (faster)
+       - Complex query → LocalAI with context (RAG)
+       - Special request → Cascade (micro→small→big)
+        6. Backend inference runs
+        7. Response streams back via SSE (Server-Sent Events)
+        8. Open Web UI displays response in real-time
+
+# ## 4.2 Test Fluxibri API Directly (CLI)
 
 **Simple Test:**
 
-```bash
+``` bash
 # Test health
 curl -s http://localhost:8100/health | jq
 
@@ -405,7 +392,7 @@ curl -s http://localhost:8100/health | jq
 
 **Chat Completion with LLM-D Orchestration:**
 
-```bash
+``` bash
 # Make a request to Fluxibri API
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -429,31 +416,31 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 # Response format (OpenAI-compatible):
 # {
-#   "id": "chatcmpl-xyz",
-#   "object": "text_completion",
-#   "created": 1729088400,
-#   "model": "mistral-7b",
-#   "choices": [
-#     {
-#       "index": 0,
-#       "message": {
-#         "role": "assistant",
-#         "content": "Machine learning is..."
-#       },
-#       "finish_reason": "stop"
-#     }
-#   ],
-#   "usage": {
-#     "prompt_tokens": 42,
-#     "completion_tokens": 156,
-#     "total_tokens": 198
-#   }
+# "id": "chatcmpl-xyz",
+# "object": "text_completion",
+# "created": 1729088400,
+# "model": "mistral-7b",
+# "choices": [
+# {
+# "index": 0,
+# "message": {
+# "role": "assistant",
+# "content": "Machine learning is..."
+# },
+# "finish_reason": "stop"
+# }
+# ],
+# "usage": {
+# "prompt_tokens": 42,
+# "completion_tokens": 156,
+# "total_tokens": 198
+# }
 # }
 ```
 
 **Test Streaming (Real-time Response):**
 
-```bash
+``` bash
 # Streaming request - response comes in chunks
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -473,11 +460,11 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # data: [DONE]
 ```
 
-### 4.3 Verify LLM-D Orchestration (Advanced)
+# ## 4.3 Verify LLM-D Orchestration (Advanced)
 
 **Check Orchestrator Logs for Routing Decisions:**
 
-```bash
+``` bash
 # Watch orchestrator logs for LLM-D decisions
 docker logs fluxibri-orchestrator-1 -f | grep -i "orchestrat\|cascade\|complex\|backend"
 
@@ -490,7 +477,7 @@ docker logs fluxibri-orchestrator-1 -f | grep -i "orchestrat\|cascade\|complex\|
 
 **Check Redis Job Queue:**
 
-```bash
+``` bash
 # List active jobs in Redis
 redis-cli -p 6379
 
@@ -509,23 +496,23 @@ redis-cli -p 6379
 
 **Check Energy Telemetry (if enabled):**
 
-```bash
+``` bash
 # Watch energy signals
 curl -s http://localhost:8100/api/v1/energy/status | jq
 
 # Should show:
 # {
-#   "current_battery": 75,
-#   "current_energy_budget": "low",
-#   "hardware_tier": "mobile",
-#   "solar_available": false,
-#   "timestamp": "2025-10-28T15:42:30Z"
+# "current_battery": 75,
+# "current_energy_budget": "low",
+# "hardware_tier": "mobile",
+# "solar_available": false,
+# "timestamp": "2025-10-28T15:42:30Z"
 # }
 ```
 
-### 4.4 Test Error Handling (RFC 7807)
+# ## 4.4 Test Error Handling (RFC 7807)
 
-```bash
+``` bash
 # Test invalid JSON
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -533,11 +520,11 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 # Should return RFC 7807 Problem Details:
 # {
-#   "type": "validation-error",
-#   "title": "Invalid request body",
-#   "status": 400,
-#   "detail": "invalid character...",
-#   "instance": "/v1/chat/completions"
+# "type": "validation-error",
+# "title": "Invalid request body",
+# "status": 400,
+# "detail": "invalid character...",
+# "instance": "/v1/chat/completions"
 # }
 
 # Test missing required fields
@@ -548,11 +535,11 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # Should return error with clear message about missing "messages" field
 ```
 
-### 4.5 Performance Baseline (First Request)
+# ## 4.5 Performance Baseline (First Request)
 
 Track these metrics for your testing:
 
-```bash
+``` bash
 # Time first response (model loading) - typically 30-60 seconds
 time curl -s http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -578,13 +565,13 @@ time curl -s http://localhost:8100/v1/chat/completions \
 # Second: ~2 seconds (model already in memory)
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 5: Spin Down & Cleanup
+# # Part 5: Spin Down & Cleanup
 
-### 5.1 Graceful Shutdown
+# ## 5.1 Graceful Shutdown
 
-```bash
+``` bash
 # RECOMMENDED: Graceful shutdown (waits for in-flight requests)
 ./fluxibri down
 
@@ -600,9 +587,9 @@ time curl -s http://localhost:8100/v1/chat/completions \
 # - API Server → Orchestrator → Retriever → Workers → Redis
 ```
 
-### 5.2 Hard Shutdown (Emergency Only)
+# ## 5.2 Hard Shutdown (Emergency Only)
 
-```bash
+``` bash
 # Only use if graceful shutdown hangs
 ./fluxibri down --force
 
@@ -615,9 +602,9 @@ docker compose down --timeout 5 -v
 # - Clean shutdown (./fluxibri down) is preferred
 ```
 
-### 5.3 Full Cleanup
+# ## 5.3 Full Cleanup
 
-```bash
+``` bash
 # Stop stack and clean everything
 ./fluxibri down --remove-volumes
 
@@ -631,9 +618,9 @@ docker compose down --timeout 5 -v
 # Models will need to re-download next startup
 ```
 
-### 5.4 Verify Shutdown
+# ## 5.4 Verify Shutdown
 
-```bash
+``` bash
 # Check all containers stopped
 docker compose ps
 
@@ -652,32 +639,32 @@ docker system df
 docker system prune -a
 ```
 
-### 5.5 Graceful Shutdown Architecture (See GRACEFUL_SHUTDOWN_ANALYSIS.md)
+# ## 5.5 Graceful Shutdown Architecture (See GRACEFUL_SHUTDOWN_ANALYSIS.md)
 
 Fluxibri implements production-grade graceful shutdown:
 
-**Two-Stage Shutdown:**
-1. **Grace Period (10s):** Services deregister from registry, drain in-flight requests
-2. **Force Timeout (5s):** Hard-kill remaining processes
+**Two-Stage Shutdown:** 1. **Grace Period (10s):** Services deregister
+from registry, drain in-flight requests 2. **Force Timeout (5s):**
+Hard-kill remaining processes
 
-**Per-Service Guarantees:**
-- **Orchestrator:** gRPC GracefulStop, service registry deregistration
-- **API Server:** HTTP server graceful shutdown, active requests drained
-- **Retriever:** Vector DB connections closed cleanly
-- **Workers:** In-flight generations completed or aborted gracefully
-- **Redis:** Dirty write protection with AOF
+**Per-Service Guarantees:** - **Orchestrator:** gRPC GracefulStop,
+service registry deregistration - **API Server:** HTTP server graceful
+shutdown, active requests drained - **Retriever:** Vector DB connections
+closed cleanly - **Workers:** In-flight generations completed or aborted
+gracefully - **Redis:** Dirty write protection with AOF
 
-**See documentation:** `docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md`
+**See documentation:**
+`docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md`
 
----
+------------------------------------------------------------------------
 
-## Part 6: Troubleshooting
+# # Part 6: Troubleshooting
 
-### Common Issues
+# ## Common Issues
 
-#### Issue: "Port already in use"
+# ### Issue: "Port already in use"
 
-```bash
+``` bash
 # Find what's using the port
 lsof -i :8100  # For API Server
 lsof -i :3000  # For Open Web UI
@@ -690,9 +677,9 @@ echo "API_PORT=8101" >> .env.local
 ./fluxibri up
 ```
 
-#### Issue: "Cannot connect to Docker daemon"
+# ### Issue: "Cannot connect to Docker daemon"
 
-```bash
+``` bash
 # Check Docker is running
 docker ps
 
@@ -704,9 +691,9 @@ sudo usermod -aG docker $USER
 docker -H unix:///var/run/docker.sock ps
 ```
 
-#### Issue: "HF token invalid / 401 Unauthorized"
+# ### Issue: "HF token invalid / 401 Unauthorized"
 
-```bash
+``` bash
 # Verify token is set correctly
 echo "HF_TOKEN in .env.local:"
 grep HF_TOKEN .env.local
@@ -726,9 +713,9 @@ grep HF_TOKEN .env.local
 ./scripts/quickstart.sh
 ```
 
-#### Issue: "huggingface-cli whoami hangs / timeout"
+# ### Issue: "huggingface-cli whoami hangs / timeout"
 
-```bash
+``` bash
 # This is a NETWORK issue, not an auth issue
 # The CLI tries to connect to huggingface.co and times out
 
@@ -748,9 +735,9 @@ echo "HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx" >> .env.local
 timeout 10 hf auth whoami 2>&1 || echo "⚠️  HF CLI check skipped (network timeout). Token will be verified during build."
 ```
 
-#### Issue: "Out of memory / CUDA out of memory"
+# ### Issue: "Out of memory / CUDA out of memory"
 
-```bash
+``` bash
 # Reduce GPU layers
 echo "LOCALAI_GPU_LAYERS=10" >> .env.local
 
@@ -764,9 +751,9 @@ echo "FLUXIBRI_BACKEND=ollama" >> .env.local
 ./fluxibri down && ./fluxibri up --non-interactive --quick
 ```
 
-#### Issue: "API responds very slowly"
+# ### Issue: "API responds very slowly"
 
-```bash
+``` bash
 # First response? Normal (model loading)
 # - First: 30-60 seconds (includes model load)
 # - Second: <5 seconds (model cached)
@@ -777,7 +764,7 @@ echo "FLUXIBRI_BACKEND=ollama" >> .env.local
 
 2. Check system resources
    docker stats
-   # Look for CPU/Memory near limits
+# Look for CPU/Memory near limits
 
 3. Reduce load
    - Close other applications
@@ -788,9 +775,9 @@ echo "FLUXIBRI_BACKEND=ollama" >> .env.local
    curl -w "@curl-format.txt" -o /dev/null -s http://localhost:8100/health
 ```
 
-#### Issue: "Services start but don't communicate"
+# ### Issue: "Services start but don't communicate"
 
-```bash
+``` bash
 # Check Docker network
 docker network ls | grep fluxibri
 docker network inspect fluxibri_default
@@ -808,11 +795,11 @@ docker compose down -v
 ./fluxibri up --non-interactive --quick
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 7: Quick Reference Commands
+# # Part 7: Quick Reference Commands
 
-```bash
+``` bash
 # Start stack
 ./fluxibri up --non-interactive --quick
 
@@ -849,50 +836,57 @@ docker stats
 docker system prune -a
 ```
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
 ✅ **Installation Complete!**
 
-1. **Quick Test (5 minutes):**
-   - Open http://localhost:3000
-   - Try a simple query
-   - Verify response
+1.  **Quick Test (5 minutes):**
+    - Open http://localhost:3000
+    - Try a simple query
+    - Verify response
+2.  **Integration Test (30 minutes):**
+    - Test API with curl (see Part 4.2)
+    - Check LLM-D routing (see Part 4.3)
+    - Review orchestration logs
+3.  **Production Deployment (see AGENTS.md):**
+    - Implement Latent Reasoner signal handling fix
+    - Run full integration test suite
+    - Load test under realistic traffic
+    - Deploy to staging
 
-2. **Integration Test (30 minutes):**
-   - Test API with curl (see Part 4.2)
-   - Check LLM-D routing (see Part 4.3)
-   - Review orchestration logs
+------------------------------------------------------------------------
 
-3. **Production Deployment (see AGENTS.md):**
-   - Implement Latent Reasoner signal handling fix
-   - Run full integration test suite
-   - Load test under realistic traffic
-   - Deploy to staging
+# # Related Documentation
 
----
+-   **Architecture:** `docs/technical/architecture/` - System design and
+    components
+-   **Graceful Shutdown:**
+    `docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md` - Production
+    shutdown patterns
+-   **Configuration:**
+    `docs/technical/guides/Config_Pattern_Comparison.md` - Viper
+    configuration details
+-   **API Reference:** `API_REFERENCE.md` - Complete endpoint
+    documentation
+-   **Troubleshooting:** `docs/technical/troubleshooting/` - Common
+    issues and solutions
+-   **Development:** `AGENTS.md` → Deployment Mode section for CI/CD
+    integration
 
-## Related Documentation
+------------------------------------------------------------------------
 
-- **Architecture:** `docs/technical/architecture/` - System design and components
-- **Graceful Shutdown:** `docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md` - Production shutdown patterns
-- **Configuration:** `docs/technical/guides/Config_Pattern_Comparison.md` - Viper configuration details
-- **API Reference:** `API_REFERENCE.md` - Complete endpoint documentation
-- **Troubleshooting:** `docs/technical/troubleshooting/` - Common issues and solutions
-- **Development:** `AGENTS.md` → Deployment Mode section for CI/CD integration
+# # Part 8: Live System Validation Results
 
----
+# ## ✅ **Routing Logic Verification (From Production Logs)**
 
-## Part 8: Live System Validation Results
+The orchestrator logs show **correct tier selection** based on query
+complexity:
 
-### ✅ **Routing Logic Verification (From Production Logs)**
+# ### **Test 1: Simple Math Query**
 
-The orchestrator logs show **correct tier selection** based on query complexity:
-
-#### **Test 1: Simple Math Query**
-
-```bash
+``` bash
 Query: "What is 2+2?"
 Classification: query_type="math", complexity="simple"
 Tier Selection: initial_tier="micro" ✅
@@ -904,13 +898,13 @@ Performance: 2.4s, 0.83 tok/s ✅
 Result: Answer "1" (incorrect, should be "4") ❌
 ```
 
-**Routing: ✅ CORRECT** | **Accuracy: ❌ NEEDS IMPROVEMENT**
+**Routing: ✅ CORRECT** \| **Accuracy: ❌ NEEDS IMPROVEMENT**
 
----
+------------------------------------------------------------------------
 
-#### **Test 2: Complex Reasoning Query**
+# ### **Test 2: Complex Reasoning Query**
 
-```bash
+``` bash
 Query: "Explain the difference between supervised and unsupervised machine learning in detail"
 Classification: query_type="reasoning", complexity="medium"
 Tier Selection: initial_tier="small" ✅
@@ -922,38 +916,52 @@ Performance: 26.3s, 585 tokens, 22.23 tok/s ✅
 Result: Comprehensive 2978-character response ✅
 ```
 
-**Routing: ✅ PERFECT** | **Performance: ✅ EXCELLENT**
+**Routing: ✅ PERFECT** \| **Performance: ✅ EXCELLENT**
 
----
+------------------------------------------------------------------------
 
-### **📊 Performance Baseline (Measured)**
+# ## **📊 Performance Baseline (Measured)**
 
-| Metric | Micro Tier | Small Tier | Notes |
-|--------|------------|------------|-------|
-| **Cold Start** | 8.75s | 26.3s | First query (model loading) |
-| **Subsequent** | 2.4-3.6s | 15-26s | Model cached in memory |
-| **Tokens/sec** | 0.83-18.87 | 22.23 | CPU-only (qwen2.5:0.5b vs tinyllama) |
-| **Timeout** | 30s | 60s | Tier-specific limits |
-| **Max Tokens** | 28-920 | 1536 | Query type dependent |
+  ----------------------------------------------------------------------------
+  Metric           Micro Tier            Small Tier            Notes
+  ---------------- --------------------- --------------------- ---------------
+  **Cold Start**   8.75s                 26.3s                 First query
+                                                               (model loading)
 
-**P95 Latency Target**: <15s for micro tier, <30s for small tier (currently met ✅)
+  **Subsequent**   2.4-3.6s              15-26s                Model cached in
+                                                               memory
 
----
+  **Tokens/sec**   0.83-18.87            22.23                 CPU-only
+                                                               (qwen2.5:0.5b
+                                                               vs tinyllama)
 
-### **⚠️ Known Issues (Identified from Logs)**
+  **Timeout**      30s                   60s                   Tier-specific
+                                                               limits
 
-#### **Issue 1: Math Query Accuracy Problem**
+  **Max Tokens**   28-920                1536                  Query type
+                                                               dependent
+  ----------------------------------------------------------------------------
 
-- **Symptom**: "What is 2+2?" returns "1" (incorrect)
-- **Root Causes**:
-  1. `max_tokens=28` (micro tier) - Too restrictive for explanation
-  2. `temperature=0` - May be too deterministic
-  3. Grammar constraint `math_answer` - May confuse model
-  4. System prompt: "Answer with ONLY the final numeric result" - Unclear to model
+**P95 Latency Target**: \<15s for micro tier, \<30s for small tier
+(currently met ✅)
+
+------------------------------------------------------------------------
+
+# ## **⚠️ Known Issues (Identified from Logs)**
+
+# ### **Issue 1: Math Query Accuracy Problem**
+
+-   **Symptom**: "What is 2+2?" returns "1" (incorrect)
+-   **Root Causes**:
+        1.  `max_tokens=28` (micro tier) - Too restrictive for explanation
+        2.  `temperature=0` - May be too deterministic
+        3.  Grammar constraint `math_answer` - May confuse model
+        4.  System prompt: "Answer with ONLY the final numeric result" -
+        Unclear to model
 
 **Recommended Fix**:
 
-```bash
+``` bash
 # Test with relaxed constraints
 curl -X POST http://localhost:8100/v1/chat/completions \
   -d '{
@@ -967,110 +975,108 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Configuration Changes Needed**:
 
-- Increase micro tier `max_tokens` from 28 → 50-100
-- Adjust temperature from 0 → 0.1-0.3 for math queries
-- Simplify system prompt or remove grammar constraint
+-   Increase micro tier `max_tokens` from 28 → 50-100
+-   Adjust temperature from 0 → 0.1-0.3 for math queries
+-   Simplify system prompt or remove grammar constraint
 
----
+------------------------------------------------------------------------
 
-#### **Issue 2: gRPC "too_many_pings" Warnings**
+# ### **Issue 2: gRPC "too_many_pings" Warnings**
 
-```text
+``` text
 ERROR: [transport] Client received GoAway with error code ENHANCE_YOUR_CALM and debug data equal to ASCII "too_many_pings".
 ```
 
-**Impact**: None (warnings only, not affecting functionality)  
-**Root Cause**: gRPC keep-alive pings too frequent for HTTP/2 server  
-**Fix**: Adjust `GRPC_KEEPALIVE_TIME` in `.env.local` (increase from default 20s → 60s)
+**Impact**: None (warnings only, not affecting functionality) **Root
+Cause**: gRPC keep-alive pings too frequent for HTTP/2 server **Fix**:
+Adjust `GRPC_KEEPALIVE_TIME` in `.env.local` (increase from default 20s
+→ 60s)
 
----
+------------------------------------------------------------------------
 
-### **✅ Validated Behaviors**
+# ## **✅ Validated Behaviors**
 
-1. **Query Classification** ✅
-   - Math queries: `query_type="math"`, `temperature=0`
-   - Reasoning queries: `query_type="reasoning"`, `temperature=0.6`
-   - Automatic adjustment of max tokens based on type
+1.  **Query Classification** ✅
+    - Math queries: `query_type="math"`, `temperature=0`
+    - Reasoning queries: `query_type="reasoning"`, `temperature=0.6`
+    - Automatic adjustment of max tokens based on type
+2.  **Retrieval Decision** ✅
+    - Math queries: Bypass retrieval (parametric knowledge)
+    - ML queries: Retrieve 4 documents, rerank with RRF
+3.  **Tier Selection** ✅
+    - Simple (complexity=0.0): micro tier (qwen2.5:0.5b)
+    - Medium (complexity=1.0): small tier (tinyllama:latest)
+    - Complex (complexity\>1.5): big tier (not tested yet)
+4.  **Backend Routing** ✅
+    - All HTTP backend routes working (Ollama)
+    - No timeout errors (30s/60s limits respected)
+5.  **Embedding Service** ✅
+    - gRPC connection stable (embed_server:8125)
+    - Response times: 48-100ms per embedding
 
-2. **Retrieval Decision** ✅
-   - Math queries: Bypass retrieval (parametric knowledge)
-   - ML queries: Retrieve 4 documents, rerank with RRF
+------------------------------------------------------------------------
 
-3. **Tier Selection** ✅
-   - Simple (complexity=0.0): micro tier (qwen2.5:0.5b)
-   - Medium (complexity=1.0): small tier (tinyllama:latest)
-   - Complex (complexity>1.5): big tier (not tested yet)
+# ## **🎯 Next Testing Priorities**
 
-4. **Backend Routing** ✅
-   - All HTTP backend routes working (Ollama)
-   - No timeout errors (30s/60s limits respected)
+1.  **Fix Math Accuracy** (Option D) - **RECOMMENDED FIRST**
 
-5. **Embedding Service** ✅
-   - gRPC connection stable (embed_server:8125)
-   - Response times: 48-100ms per embedding
+    ``` bash
+# Increase max_tokens for micro tier
+    echo "MICRO_TIER_MAX_TOKENS=100" >> .env.local
 
----
+# Adjust temperature for math queries
+# Edit pkg/orchestrator/server.go line 847
+# Change: temperature=0 → temperature=0.1 for math queries
 
-### **🎯 Next Testing Priorities**
+# Rebuild and test
+    ./scripts/quickstart.sh
+    curl -X POST http://localhost:8100/v1/chat/completions \
+      -d '{"model":"qwen2.5:0.5b","messages":[{"role":"user","content":"What is 2+2?"}],"stream":false}'
+    ```
 
-1. **Fix Math Accuracy** (Option D) - **RECOMMENDED FIRST**
+2.  **Test BIG Tier Routing**
 
-   ```bash
-   # Increase max_tokens for micro tier
-   echo "MICRO_TIER_MAX_TOKENS=100" >> .env.local
-   
-   # Adjust temperature for math queries
-   # Edit pkg/orchestrator/server.go line 847
-   # Change: temperature=0 → temperature=0.1 for math queries
-   
-   # Rebuild and test
-   ./scripts/quickstart.sh
-   curl -X POST http://localhost:8100/v1/chat/completions \
-     -d '{"model":"qwen2.5:0.5b","messages":[{"role":"user","content":"What is 2+2?"}],"stream":false}'
-   ```
+    ``` bash
+# Trigger LocalAI backend (complex query)
+    curl -X POST http://localhost:8100/v1/chat/completions \
+      -d '{
+        "model":"auto",
+        "messages":[{
+          "role":"user",
+          "content":"Write a comprehensive 500-word essay analyzing the ethical implications of artificial general intelligence, considering multiple philosophical frameworks and real-world case studies."
+        }],
+        "stream":false
+      }'
 
-2. **Test BIG Tier Routing**
+# Watch logs for tier selection
+    ./fluxibri logs -f orchestrator | grep -i "CASCADE\|TIER\|COMPLEXITY"
+# Expected: complexity="complex" → initial_tier="big" → backend="localai"
+    ```
 
-   ```bash
-   # Trigger LocalAI backend (complex query)
-   curl -X POST http://localhost:8100/v1/chat/completions \
-     -d '{
-       "model":"auto",
-       "messages":[{
-         "role":"user",
-         "content":"Write a comprehensive 500-word essay analyzing the ethical implications of artificial general intelligence, considering multiple philosophical frameworks and real-world case studies."
-       }],
-       "stream":false
-     }'
-   
-   # Watch logs for tier selection
-   ./fluxibri logs -f orchestrator | grep -i "CASCADE\|TIER\|COMPLEXITY"
-   # Expected: complexity="complex" → initial_tier="big" → backend="localai"
-   ```
+3.  **Test Cascade Fallback Logic**
 
-3. **Test Cascade Fallback Logic**
+    ``` bash
+# Simulate micro tier failure (set very low timeout)
+# This should trigger cascade: micro → small → big
 
-   ```bash
-   # Simulate micro tier failure (set very low timeout)
-   # This should trigger cascade: micro → small → big
-   
-   # Monitor orchestrator for cascade behavior
-   ./fluxibri logs -f orchestrator | grep -i "CASCADE_ATTEMPT\|FALLBACK\|ESCALATE"
-   ```
+# Monitor orchestrator for cascade behavior
+    ./fluxibri logs -f orchestrator | grep -i "CASCADE_ATTEMPT\|FALLBACK\|ESCALATE"
+    ```
 
-4. **Open Web UI Interactive Testing** (Option A)
+4.  **Open Web UI Interactive Testing** (Option A)
 
-   ```bash
-   # Open browser
-   xdg-open http://localhost:3000
-   
-   # Login: admin / admin
-   # Configure API: http://localhost:8100/v1
-   # Test various query types with real-time streaming
-   ```
+    ``` bash
+# Open browser
+    xdg-open http://localhost:3000
 
----
+# Login: admin / admin
+# Configure API: http://localhost:8100/v1
+# Test various query types with real-time streaming
+    ```
+
+------------------------------------------------------------------------
 
 **Questions?** Check logs first, then open an issue on GitHub.
 
-**Ready to contribute?** See `CONTRIBUTING.md` and `.clinerules/go-code-quality-*.md`.
+**Ready to contribute?** See `CONTRIBUTING.md` and
+`.clinerules/go-code-quality-*.md`.

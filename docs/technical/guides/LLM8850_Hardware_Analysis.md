@@ -1,18 +1,13 @@
----
-title: "LLM8850 Axera NPU Hardware Analysis Guide"
-summary: Comprehensive commands and analysis for Axera llm8850 M.2 HAT on Raspberry Pi 5
-updated: 2025-10-27
----
+# # LLM8850 Axera NPU Hardware Analysis & Commands
 
-## LLM8850 Axera NPU Hardware Analysis & Commands
+# # Quick Reference
 
-## Quick Reference
+Your **llm8850** M.2 HAT contains an **Axera AI acceleration chip**
+(likely AX650A/N or AX8850) for ultra-fast LLM inference.
 
-Your **llm8850** M.2 HAT contains an **Axera AI acceleration chip** (likely AX650A/N or AX8850) for ultra-fast LLM inference.
+# ## Quick Commands to Know Your Hardware
 
-### Quick Commands to Know Your Hardware
-
-```bash
+``` bash
 # 1. BASIC HARDWARE DETECTION
 # Run our diagnostic tool
 cd /home/codeai/fluxibri_core
@@ -43,46 +38,54 @@ curl -X POST http://127.0.0.1:8000/api/chat \
   -d '{"messages":[{"role":"user","content":"Who are you?"}]}'
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔧 Essential Hardware Information
+# # 🔧 Essential Hardware Information
 
-### Supported Axera Chips
+# ## Supported Axera Chips
 
-| Chip | LLM Support | Max Context | Performance | SDK Requirement |
-|------|-------------|-------------|-------------|-----------------|
-| **AX650A** | Qwen, SmolLM2, MiniCPM, Llama3 | 2048-2559 | 10.57 tok/s | ≥ v3.6.2 |
-| **AX650N** | Qwen, SmolLM2, MiniCPM, Llama3 | 2048-2559 | 10.57 tok/s | ≥ v3.6.2 |
-| **AX8850** | Qwen, SmolLM2, MiniCPM, Llama3 | 2048-2559 | 10.57 tok/s | ≥ v3.6.2 |
-| AX630C | Qwen, Llama3 | 2048 | ~6-8 tok/s | ≥ v3.0.0 |
+  -----------------------------------------------------------------------------
+  Chip         LLM Support    Max Context    Performance    SDK Requirement
+  ------------ -------------- -------------- -------------- -------------------
+  **AX650A**   Qwen, SmolLM2, 2048-2559      10.57 tok/s    ≥ v3.6.2
+               MiniCPM,                                     
+               Llama3                                       
 
-### Key Performance Metrics (Qwen2.5-1.5B on AX650)
+  **AX650N**   Qwen, SmolLM2, 2048-2559      10.57 tok/s    ≥ v3.6.2
+               MiniCPM,                                     
+               Llama3                                       
 
-- **Throughput**: 10.57 tok/s (vs 2.0 tok/s CPU, 1.7 tok/s GPU)
-- **Time-First-Token (TTFT)**: 538-539 ms
-- **Token Latency**: ~95 ms/token
-- **Max Context Length**: 2559 tokens
-- **Available CMM Memory**: 1464 MB (Cached Memory Manager)
-- **Power**: ~10W typical
+  **AX8850**   Qwen, SmolLM2, 2048-2559      10.57 tok/s    ≥ v3.6.2
+               MiniCPM,                                     
+               Llama3                                       
 
-### Supported Models (Pre-Optimized on Axera)
+  AX630C       Qwen, Llama3   2048           \~6-8 tok/s    ≥ v3.0.0
+  -----------------------------------------------------------------------------
 
-**Primary Models**:
-- Qwen2.5 (1.5B, 7B) - **Recommended for balance**
-- Qwen3 (baseline)
-- MiniCPM (optimized embeddings)
-- SmolLM2 (ultralight, 360M)
-- Llama3 (general-purpose)
+# ## Key Performance Metrics (Qwen2.5-1.5B on AX650)
+
+-   **Throughput**: 10.57 tok/s (vs 2.0 tok/s CPU, 1.7 tok/s GPU)
+-   **Time-First-Token (TTFT)**: 538-539 ms
+-   **Token Latency**: \~95 ms/token
+-   **Max Context Length**: 2559 tokens
+-   **Available CMM Memory**: 1464 MB (Cached Memory Manager)
+-   **Power**: \~10W typical
+
+# ## Supported Models (Pre-Optimized on Axera)
+
+**Primary Models**: - Qwen2.5 (1.5B, 7B) - **Recommended for balance** -
+Qwen3 (baseline) - MiniCPM (optimized embeddings) - SmolLM2 (ultralight,
+360M) - Llama3 (general-purpose)
 
 All available at: https://huggingface.co/AXERA-TECH
 
----
+------------------------------------------------------------------------
 
-## 🔍 Detailed Diagnostic Commands
+# # 🔍 Detailed Diagnostic Commands
 
-### 1. Hardware Detection & Device Files
+# ## 1. Hardware Detection & Device Files
 
-```bash
+``` bash
 # Check M.2 HAT detection
 lsusb | grep -i axera
 lspci | grep -i axera
@@ -101,9 +104,9 @@ dmesg | grep -i axe | tail -20
 dmesg | grep -i "Axera\|AX650\|AX8850" | tail -20
 ```
 
-### 2. Axera Service Discovery
+# ## 2. Axera Service Discovery
 
-```bash
+``` bash
 # Find Axera processes
 ps aux | grep -E 'ax_llm|main_api|main_ax650|gradio_demo|qwen.*tokenizer'
 
@@ -125,9 +128,9 @@ netstat -tlnp 2>/dev/null | grep -E ':8000|:12345|:7860'
 ss -tlnp 2>/dev/null | grep -E ':8000|:12345|:7860'
 ```
 
-### 3. API Endpoint Testing
+# ## 3. API Endpoint Testing
 
-```bash
+``` bash
 # Test main LLM API port (8000)
 # Health check
 curl -X POST http://127.0.0.1:8000/health -v
@@ -169,9 +172,9 @@ curl -X POST http://127.0.0.1:8000/api/reset \
 curl -X POST http://127.0.0.1:8000/api/stop
 ```
 
-### 4. Tokenizer Service Testing (Port 12345)
+# ## 4. Tokenizer Service Testing (Port 12345)
 
-```bash
+``` bash
 # The tokenizer service runs separately on port 12345
 # It handles text encoding/decoding and token ID management
 
@@ -198,9 +201,9 @@ curl -X POST http://127.0.0.1:12345/decode \
   -d '{"tokens":[1,2,3,4,5],"uid":"YOUR_UID_HERE"}'
 ```
 
-### 5. Memory & CMM Status
+# ## 5. Memory & CMM Status
 
-```bash
+``` bash
 # System RAM
 free -h
 
@@ -222,9 +225,9 @@ cat /proc/version
 watch -n 1 'free -h && echo && cat /proc/ax_cmm_info 2>/dev/null || echo "CMM not available"'
 ```
 
-### 6. Process Monitoring During Inference
+# ## 6. Process Monitoring During Inference
 
-```bash
+``` bash
 # Watch CPU/memory usage during inference
 # Terminal 1 - Start monitoring
 watch -n 0.5 'top -bn1 | head -20'
@@ -241,9 +244,9 @@ curl -X POST http://127.0.0.1:8000/api/generate \
   -d '{"prompt":"Write a long poem about technology and the future. Make it detailed and creative.","max_tokens":500}'
 ```
 
-### 7. System Information Gathering
+# ## 7. System Information Gathering
 
-```bash
+``` bash
 # CPU Information
 lscpu
 cat /proc/cpuinfo | head -30
@@ -270,9 +273,9 @@ dtc -I fs /proc/device-tree/ 2>/dev/null | grep -i axera
 dmesg | head -50  # Look for Axera, AX650, or NPU initialization
 ```
 
-### 8. Network Configuration (For Remote Access)
+# ## 8. Network Configuration (For Remote Access)
 
-```bash
+``` bash
 # Get local IP
 hostname -I
 ip addr show | grep "inet "
@@ -291,14 +294,14 @@ ssh pi@YOUR_RASPBERRY_PI_IP "python3 ~/llm8850_diagnostics.py > ~/diag_report.tx
 scp pi@YOUR_RASPBERRY_PI_IP:~/diag_report.txt .
 ```
 
----
+------------------------------------------------------------------------
 
-## 🚀 Performance Benchmarking
+# # 🚀 Performance Benchmarking
 
-### Quick Benchmark Script
+# ## Quick Benchmark Script
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 # benchmark_axera.sh
 
 echo "=== Axera LLM8850 Benchmark ==="
@@ -314,14 +317,14 @@ for prompt in \
 do
   echo ">>> Testing with prompt: ${prompt:0:50}..."
   start=$(date +%s.%N)
-  
+
   response=$(curl -s -X POST http://127.0.0.1:8000/api/generate \
     -H "Content-Type: application/json" \
     -d "{\"prompt\":\"$prompt\",\"max_tokens\":100}")
-  
+
   end=$(date +%s.%N)
   duration=$(echo "$end - $start" | bc)
-  
+
   echo "    Response time: ${duration}s"
   echo "    First 100 chars: ${response:0:100}"
   echo
@@ -330,10 +333,10 @@ done
 echo "Completed at: $(date)"
 ```
 
-### Measure Throughput
+# ## Measure Throughput
 
-```python
-#!/usr/bin/env python3
+``` python
+# !/usr/bin/env python3
 import requests
 import time
 import json
@@ -343,10 +346,10 @@ API_URL = "http://127.0.0.1:8000"
 def benchmark_throughput():
     """Measure tokens per second"""
     prompt = "Explain the future of artificial intelligence."
-    
+
     print("Starting throughput benchmark...")
     print(f"Prompt: {prompt}\n")
-    
+
     start = time.time()
     response = requests.post(
         f"{API_URL}/api/generate",
@@ -359,14 +362,14 @@ def benchmark_throughput():
         timeout=60
     )
     elapsed = time.time() - start
-    
+
     if response.status_code == 200:
         data = response.json()
-        # Estimate tokens generated (roughly 4 chars per token)
+# Estimate tokens generated (roughly 4 chars per token)
         output = str(data.get("message", ""))
         estimated_tokens = len(output) // 4
         throughput = estimated_tokens / elapsed
-        
+
         print(f"Total time: {elapsed:.2f}s")
         print(f"Estimated tokens: {estimated_tokens}")
         print(f"Throughput: {throughput:.2f} tok/s")
@@ -379,15 +382,15 @@ if __name__ == "__main__":
     benchmark_throughput()
 ```
 
----
+------------------------------------------------------------------------
 
-## 📋 Configuration Files Reference
+# # 📋 Configuration Files Reference
 
-### Model Configuration (post_config.json)
+# ## Model Configuration (post_config.json)
 
 Typical configuration loaded by ax-llm:
 
-```json
+``` json
 {
     "enable_repetition_penalty": false,
     "enable_temperature": true,
@@ -401,11 +404,11 @@ Typical configuration loaded by ax-llm:
 }
 ```
 
-### Initialization Parameters
+# ## Initialization Parameters
 
 When starting ax-llm server, look for these arguments:
 
-```bash
+``` bash
 # Main API server
 ./main_api \
   --system_prompt "You are a helpful assistant" \
@@ -418,34 +421,32 @@ When starting ax-llm server, look for these arguments:
   --tokens_embed_size 1536
 ```
 
-### Model Path Conventions
+# ## Model Path Conventions
 
-```
-/models/
-├── qwen2.5-1.5b-int8/
-│   ├── qwen_l0.axmodel
-│   ├── qwen_l1.axmodel
-│   ├── ... (up to layer count)
-│   ├── qwen_post.axmodel
-│   ├── embeddings.bin
-│   └── post_config.json
-├── qwen3-7b-int8/
-│   └── ...
-└── llama3-8b-int8/
-    └── ...
-```
+    /models/
+    ├── qwen2.5-1.5b-int8/
+    │   ├── qwen_l0.axmodel
+    │   ├── qwen_l1.axmodel
+    │   ├── ... (up to layer count)
+    │   ├── qwen_post.axmodel
+    │   ├── embeddings.bin
+    │   └── post_config.json
+    ├── qwen3-7b-int8/
+    │   └── ...
+    └── llama3-8b-int8/
+        └── ...
 
----
+------------------------------------------------------------------------
 
-## 🔗 Important API Endpoints
+# # 🔗 Important API Endpoints
 
-### `/api/generate` - Text Generation
+# ## `/api/generate` - Text Generation
 
-**Method**: POST  
-**Content-Type**: application/json
+**Method**: POST **Content-Type**: application/json
 
 **Request**:
-```json
+
+``` json
 {
     "prompt": "Your prompt here",
     "max_tokens": 100,
@@ -457,19 +458,21 @@ When starting ax-llm server, look for these arguments:
 ```
 
 **Response**:
-```json
+
+``` json
 {
     "message": "Generated text...",
     "done": true
 }
 ```
 
-### `/api/chat` - Conversation
+# ## `/api/chat` - Conversation
 
 **Method**: POST
 
 **Request**:
-```json
+
+``` json
 {
     "messages": [
         {"role": "system", "content": "You are helpful"},
@@ -480,63 +483,64 @@ When starting ax-llm server, look for these arguments:
 }
 ```
 
-### `/api/reset` - Clear Context
+# ## `/api/reset` - Clear Context
 
 **Method**: POST
 
 **Request**:
-```json
+
+``` json
 {
     "system_prompt": "You are a helpful assistant"
 }
 ```
 
-### `/api/stop` - Stop Inference
+# ## `/api/stop` - Stop Inference
 
 **Method**: POST
 
 Immediately stops current generation.
 
-### `/health` - Health Check
+# ## `/health` - Health Check
 
 **Method**: POST
 
 Returns service status and model information.
 
----
+------------------------------------------------------------------------
 
-## 🐛 Troubleshooting
+# # 🐛 Troubleshooting
 
-### Problem: "Connection refused" on port 8000
+# ## Problem: "Connection refused" on port 8000
 
 **Diagnosis**:
-```bash
+
+``` bash
 netstat -tlnp | grep 8000
 ss -tlnp | grep 8000  # Alternative
 ps aux | grep main_api
 ```
 
-**Solutions**:
-- Ensure `main_api` process is running
-- Check firewall: `sudo ufw allow 8000/tcp`
-- Verify correct IP if remote: `hostname -I`
+**Solutions**: - Ensure `main_api` process is running - Check firewall:
+`sudo ufw allow 8000/tcp` - Verify correct IP if remote: `hostname -I`
 
-### Problem: "Tokenizer not available" (port 12345)
+# ## Problem: "Tokenizer not available" (port 12345)
 
 **Diagnosis**:
-```bash
+
+``` bash
 curl http://127.0.0.1:12345/get_uid
 ps aux | grep tokenizer
 ```
 
-**Solutions**:
-- Start tokenizer service: `./run_qwen2.5_1.5b_ctx_ax650.sh`
-- Check tokenizer logs
+**Solutions**: - Start tokenizer service:
+`./run_qwen2.5_1.5b_ctx_ax650.sh` - Check tokenizer logs
 
-### Problem: Slow inference (< 5 tok/s)
+# ## Problem: Slow inference (\< 5 tok/s)
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check if running on CPU instead of NPU
 ps aux | grep ax_llm
 # Monitor resource usage
@@ -545,41 +549,40 @@ top -p $(pgrep main_api)
 cat /proc/ax_cmm_info
 ```
 
-**Solutions**:
-- Verify model is loaded on NPU (check logs for "CMM" messages)
-- Check available memory: `free -h`
-- Try smaller model (SmolLM2 vs full Qwen7B)
+**Solutions**: - Verify model is loaded on NPU (check logs for "CMM"
+messages) - Check available memory: `free -h` - Try smaller model
+(SmolLM2 vs full Qwen7B)
 
-### Problem: OOM (Out of Memory)
+# ## Problem: OOM (Out of Memory)
 
 **Diagnosis**:
-```bash
+
+``` bash
 free -h
 cat /proc/ax_cmm_info
 dmesg | grep -i "out of memory"
 ```
 
-**Solutions**:
-- Reduce context length: use smaller `max_tokens`
-- Use smaller model (Qwen1.5B instead of Qwen7B)
-- Increase system swap (temporary workaround)
+**Solutions**: - Reduce context length: use smaller `max_tokens` - Use
+smaller model (Qwen1.5B instead of Qwen7B) - Increase system swap
+(temporary workaround)
 
----
+------------------------------------------------------------------------
 
-## 📚 Official Resources
+# # 📚 Official Resources
 
-- **GitHub**: https://github.com/AXERA-TECH/ax-llm
-- **HuggingFace Models**: https://huggingface.co/AXERA-TECH
-- **QAT Toolkit**: https://github.com/AXERA-TECH/QAT.axera
-- **Pulsar2 SDK Docs**: https://pulsar2-docs.readthedocs.io/
+-   **GitHub**: https://github.com/AXERA-TECH/ax-llm
+-   **HuggingFace Models**: https://huggingface.co/AXERA-TECH
+-   **QAT Toolkit**: https://github.com/AXERA-TECH/QAT.axera
+-   **Pulsar2 SDK Docs**: https://pulsar2-docs.readthedocs.io/
 
----
+------------------------------------------------------------------------
 
-## 🎯 Next Steps with Integration
+# # 🎯 Next Steps with Integration
 
-### 1. Local Testing (On llm8850 device)
+# ## 1. Local Testing (On llm8850 device)
 
-```bash
+``` bash
 # SSH into llm8850
 ssh user@llm8850_ip
 
@@ -592,9 +595,9 @@ curl -X POST http://127.0.0.1:8000/api/generate \
   -d '{"prompt":"Hello","max_tokens":20}'
 ```
 
-### 2. Remote Access (From Raspberry Pi with Fluxibri)
+# ## 2. Remote Access (From Raspberry Pi with Fluxibri)
 
-```bash
+``` bash
 # On Raspberry Pi with our codebase
 cd /home/codeai/fluxibri_core
 source .venv/bin/activate
@@ -606,9 +609,9 @@ python3 cmd/llm8850_diagnostics.py --remote 192.168.1.100 --port 8000
 python3 cmd/axera_inference.py --host 192.168.1.100 --mode test
 ```
 
-### 3. Integration into ask.sh
+# ## 3. Integration into ask.sh
 
-```bash
+``` bash
 # Detect and use Axera NPU automatically
 ./ask.sh "What is quantum computing?"
 
@@ -618,17 +621,21 @@ python3 cmd/axera_inference.py --host 192.168.1.100 --mode test
 # 3. Return response with ~10.57 tok/s performance
 ```
 
----
+------------------------------------------------------------------------
 
-## 📊 Quick Performance Comparison
+# # 📊 Quick Performance Comparison
 
 **Expected Performance on Qwen2.5-1.5B**:
 
-| Backend | Speed | Latency | Power | Notes |
-|---------|-------|---------|-------|-------|
-| Axera NPU (llm8850) | **10.57 tok/s** | 95 ms/token | ~10W | **Optimal** |
-| CPU (Vulkan GPU) | 1.72 tok/s | 580 ms/token | ~8W | Current setup |
-| Pure CPU | 2.0 tok/s | 500 ms/token | ~5W | Baseline |
+  -------------------------------------------------------------------------
+  Backend          Speed        Latency          Power        Notes
+  ---------------- ------------ ---------------- ------------ -------------
+  Axera NPU        **10.57      95 ms/token      \~10W        **Optimal**
+  (llm8850)        tok/s**                                    
+
+  CPU (Vulkan GPU) 1.72 tok/s   580 ms/token     \~8W         Current setup
+
+  Pure CPU         2.0 tok/s    500 ms/token     \~5W         Baseline
+  -------------------------------------------------------------------------
 
 **6x FASTER with Axera! That's the power of specialized NPU hardware!**
-

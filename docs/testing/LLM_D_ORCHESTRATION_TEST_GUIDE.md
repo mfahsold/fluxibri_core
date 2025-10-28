@@ -1,20 +1,16 @@
----
-title: "LLM-D Orchestration Testing Guide"
-summary: "Verify LLM-D orchestration, energy-aware backend selection, and API integration with Open Web UI"
-updated: 2025-10-28
----
-
 # LLM-D Orchestration Testing Guide
 
-**Target:** Verify that Open Web UI correctly communicates with Fluxibri's LLM-D orchestration, energy-aware backend selection, and RFC 7807 error handling.
+**Target:** Verify that Open Web UI correctly communicates with
+Fluxibri's LLM-D orchestration, energy-aware backend selection, and RFC
+7807 error handling.
 
----
+------------------------------------------------------------------------
 
-## Test Environment Verification
+# # Test Environment Verification
 
 Before running tests, verify the stack is healthy:
 
-```bash
+``` bash
 # 1. Check all services running
 docker compose ps
 # All should show "Up" status
@@ -32,18 +28,19 @@ curl -s http://localhost:8100/health | jq .
 # Should return: {"status":"ok","version":"v0.0.1"}
 ```
 
----
+------------------------------------------------------------------------
 
-## Test Suite 1: OpenAI API Compatibility
+# # Test Suite 1: OpenAI API Compatibility
 
-### Test 1.1: Chat Completion (Basic)
+# ## Test 1.1: Chat Completion (Basic)
 
-**Objective:** Verify `/v1/chat/completions` endpoint works with OpenAI client format
+**Objective:** Verify `/v1/chat/completions` endpoint works with OpenAI
+client format
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 1.1: Basic Chat Completion ==="
 
@@ -81,12 +78,12 @@ echo "$response" | jq '
 
 # Expected output:
 # {
-#   "has_id": true,
-#   "has_choices": true,
-#   "has_usage": true,
-#   "finish_reason": "stop",
-#   "prompt_tokens": 42,
-#   "completion_tokens": 15
+# "has_id": true,
+# "has_choices": true,
+# "has_usage": true,
+# "finish_reason": "stop",
+# "prompt_tokens": 42,
+# "completion_tokens": 15
 # }
 
 # PASS/FAIL criteria
@@ -99,22 +96,20 @@ else
 fi
 ```
 
-**Expected Outcome:**
-- Response time: 2-5 seconds (model cached)
-- Content includes answer about "2+2"
-- Usage stats show token counts
-- `finish_reason`: "stop" or "length"
+**Expected Outcome:** - Response time: 2-5 seconds (model cached) -
+Content includes answer about "2+2" - Usage stats show token counts -
+`finish_reason`: "stop" or "length"
 
----
+------------------------------------------------------------------------
 
-### Test 1.2: Streaming Response
+# ## Test 1.2: Streaming Response
 
 **Objective:** Verify Server-Sent Events (SSE) streaming works
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 1.2: Streaming Response ==="
 
@@ -145,24 +140,22 @@ else
 fi
 ```
 
-**Expected Outcome:**
-- Stream returns in chunks (delta format)
-- Each line is valid SSE `data:` format
-- Stream ends with `[DONE]`
-- Total latency: 5-15 seconds
+**Expected Outcome:** - Stream returns in chunks (delta format) - Each
+line is valid SSE `data:` format - Stream ends with `[DONE]` - Total
+latency: 5-15 seconds
 
----
+------------------------------------------------------------------------
 
-## Test Suite 2: LLM-D Orchestration Verification
+# # Test Suite 2: LLM-D Orchestration Verification
 
-### Test 2.1: Query Complexity Classification
+# ## Test 2.1: Query Complexity Classification
 
 **Objective:** Verify orchestrator correctly classifies query complexity
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 2.1: Query Complexity Classification ==="
 
@@ -175,17 +168,17 @@ declare -A test_cases=(
 
 for query_type in "${!test_cases[@]}"; do
   query="${test_cases[$query_type]}"
-  
+
   echo ""
   echo "Testing query type: $query_type"
   echo "Query: $query"
-  
-  # Monitor orchestrator logs during request
+
+# Monitor orchestrator logs during request
   docker logs fluxibri-orchestrator-1 --tail=0 &
   LOG_PID=$!
   sleep 0.5
-  
-  # Send request
+
+# Send request
   curl -s -X POST http://localhost:8100/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d "{
@@ -194,11 +187,11 @@ for query_type in "${!test_cases[@]}"; do
       \"stream\": false,
       \"max_tokens\": 50
     }" > /dev/null
-  
+
   sleep 1
   kill $LOG_PID 2>/dev/null
-  
-  # Check logs for complexity classification
+
+# Check logs for complexity classification
   echo "Orchestrator decision:"
   docker logs fluxibri-orchestrator-1 --tail=50 | grep -i "complexity\|backend\|cascade"
 done
@@ -209,22 +202,20 @@ done
 # "Query complexity: 0.9 (complex)" → Cascade: micro→small→big
 ```
 
-**Expected Outcome:**
-- Simple queries: complexity < 0.4
-- Moderate queries: 0.4-0.7
-- Complex queries: > 0.7
-- Backend selection logged for each query
+**Expected Outcome:** - Simple queries: complexity \< 0.4 - Moderate
+queries: 0.4-0.7 - Complex queries: \> 0.7 - Backend selection logged
+for each query
 
----
+------------------------------------------------------------------------
 
-### Test 2.2: Cascade Fallback (Manual Simulation)
+# ## Test 2.2: Cascade Fallback (Manual Simulation)
 
 **Objective:** Verify fallback chain works when primary backend fails
 
 **Procedure:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 2.2: Cascade Fallback Chain ==="
 
@@ -278,21 +269,20 @@ sleep 3
 echo "✅ LocalAI restored"
 ```
 
-**Expected Outcome:**
-- When LocalAI unavailable: Either cascade to Ollama (if available) or return 503
-- Response includes RFC 7807 error details
-- Service recovers when LocalAI restarted
+**Expected Outcome:** - When LocalAI unavailable: Either cascade to
+Ollama (if available) or return 503 - Response includes RFC 7807 error
+details - Service recovers when LocalAI restarted
 
----
+------------------------------------------------------------------------
 
-### Test 2.3: Energy-Aware Backend Selection
+# ## Test 2.3: Energy-Aware Backend Selection
 
 **Objective:** Verify orchestrator respects energy signals
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 2.3: Energy-Aware Backend Selection ==="
 
@@ -305,12 +295,12 @@ declare -A energy_tests=(
 
 for scenario in "${!energy_tests[@]}"; do
   header_value="${energy_tests[$scenario]}"
-  
+
   echo ""
   echo "Scenario: $scenario"
   echo "Header: $header_value"
-  
-  # Send request with energy signal
+
+# Send request with energy signal
   curl -s -X POST http://localhost:8100/v1/chat/completions \
     -H "Content-Type: application/json" \
     -H "$header_value" \
@@ -320,8 +310,8 @@ for scenario in "${!energy_tests[@]}"; do
       "stream": false,
       "max_tokens": 50
     }' | jq '.usage'
-  
-  # Check orchestrator logs
+
+# Check orchestrator logs
   echo "Backend selection:"
   docker logs fluxibri-orchestrator-1 --tail=20 | grep -i "energy\|budget\|backend"
 done
@@ -332,83 +322,83 @@ done
 # - budget_mode: Smallest/fastest model
 ```
 
-**Expected Outcome:**
-- Energy signals received and logged
-- Backend selection respects energy constraints
-- Response time varies by energy scenario
+**Expected Outcome:** - Energy signals received and logged - Backend
+selection respects energy constraints - Response time varies by energy
+scenario
 
----
+------------------------------------------------------------------------
 
-## Test Suite 3: Open Web UI Integration
+# # Test Suite 3: Open Web UI Integration
 
-### Test 3.1: Web UI to API Communication
+# ## Test 3.1: Web UI to API Communication
 
-**Objective:** Verify Open Web UI correctly routes requests to Fluxibri API
+**Objective:** Verify Open Web UI correctly routes requests to Fluxibri
+API
 
 **Manual Test:**
 
-1. **Access Open Web UI**
-   ```
-   http://localhost:3000
-   Login: admin / admin
-   ```
+1.  **Access Open Web UI**
 
-2. **Configure API Connection**
-   - Go to Settings → Connections
-   - Select "New connection" or "OpenAI"
-   - Settings:
-     - Base URL: `http://localhost:8100`
-     - API Key: `local` (or leave empty)
-     - Model: `mistral-7b`
+        http://localhost:3000
+        Login: admin / admin
 
-3. **Send Test Message**
-   - Message: "Hello, what is 2+2?"
-   - Expected response: ~4 seconds
-   - Contains answer about "2+2"
+2.  **Configure API Connection**
 
-4. **Verify in Logs**
+    - Go to Settings → Connections
+    - Select "New connection" or "OpenAI"
+    - Settings:
+        - Base URL: `http://localhost:8100`
+        - API Key: `local` (or leave empty)
+        - Model: `mistral-7b`
 
-   ```bash
-   # Watch API server logs
-   docker logs fluxibri-api_server-1 -f
-   
-   # Expected patterns:
-   # "POST /v1/chat/completions"
-   # "model: mistral-7b"
-   # "messages: [...]"
-   # "response: 200 OK"
-   ```
+3.  **Send Test Message**
 
-### Test 3.2: Web UI Streaming
+    - Message: "Hello, what is 2+2?"
+    - Expected response: \~4 seconds
+    - Contains answer about "2+2"
+
+4.  **Verify in Logs**
+
+    ``` bash
+# Watch API server logs
+    docker logs fluxibri-api_server-1 -f
+
+# Expected patterns:
+# "POST /v1/chat/completions"
+# "model: mistral-7b"
+# "messages: [...]"
+# "response: 200 OK"
+    ```
+
+# ## Test 3.2: Web UI Streaming
 
 **Objective:** Verify real-time streaming display
 
 **Manual Test:**
 
-1. **In Web UI, send long query**
-   - Message: "Write a poem about artificial intelligence in 20 lines"
+1.  **In Web UI, send long query**
+    - Message: "Write a poem about artificial intelligence in 20
+        lines"
+2.  **Observe:**
+    - Response appears gradually (word-by-word)
+    - Not waiting for complete response before display
+    - Can see thinking in real-time
+3.  **Expected Timing:**
+    - Start streaming: 1-2 seconds
+    - Completion: 10-20 seconds total
+    - No "loading spinner" after first data arrives
 
-2. **Observe:**
-   - Response appears gradually (word-by-word)
-   - Not waiting for complete response before display
-   - Can see thinking in real-time
+------------------------------------------------------------------------
 
-3. **Expected Timing:**
-   - Start streaming: 1-2 seconds
-   - Completion: 10-20 seconds total
-   - No "loading spinner" after first data arrives
+# # Test Suite 4: Error Handling (RFC 7807)
 
----
-
-## Test Suite 4: Error Handling (RFC 7807)
-
-### Test 4.1: Invalid JSON
+# ## Test 4.1: Invalid JSON
 
 **Objective:** Verify RFC 7807 error for malformed requests
 
 **Test Script:**
 
-```bash
+``` bash
 echo "=== Test 4.1: Invalid JSON Error Handling ==="
 
 curl -s -X POST http://localhost:8100/v1/chat/completions \
@@ -425,21 +415,21 @@ curl -s -X POST http://localhost:8100/v1/chat/completions \
 
 # Expected response:
 # {
-#   "type": "validation-error",
-#   "title": "Invalid request format",
-#   "status": 400,
-#   "detail": "invalid character...",
-#   "instance": "/v1/chat/completions"
+# "type": "validation-error",
+# "title": "Invalid request format",
+# "status": 400,
+# "detail": "invalid character...",
+# "instance": "/v1/chat/completions"
 # }
 ```
 
-### Test 4.2: Missing Required Fields
+# ## Test 4.2: Missing Required Fields
 
 **Objective:** Verify validation error for missing "messages" field
 
 **Test Script:**
 
-```bash
+``` bash
 echo "=== Test 4.2: Missing Required Fields ==="
 
 curl -s -X POST http://localhost:8100/v1/chat/completions \
@@ -457,14 +447,14 @@ curl -s -X POST http://localhost:8100/v1/chat/completions \
 # Expected: status 400, explains missing "messages" field
 ```
 
-### Test 4.3: Service Unavailable
+# ## Test 4.3: Service Unavailable
 
 **Objective:** Verify 503 error when backends unavailable
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 4.3: Service Unavailable ==="
 
@@ -499,18 +489,18 @@ docker compose start localai ollama
 # - detail: "No backend available"
 ```
 
----
+------------------------------------------------------------------------
 
-## Performance Baseline Tests
+# # Performance Baseline Tests
 
-### Test 5.1: First Request (Cold Start)
+# ## Test 5.1: First Request (Cold Start)
 
 **Objective:** Establish baseline for model loading time
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 5.1: Cold Start Performance ==="
 
@@ -537,14 +527,14 @@ time curl -s -X POST http://localhost:8100/v1/chat/completions \
 # sys     0m0.045s
 ```
 
-### Test 5.2: Warm Request (Model Cached)
+# ## Test 5.2: Warm Request (Model Cached)
 
 **Objective:** Measure steady-state response time
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 5.2: Warm Request Performance ==="
 
@@ -567,14 +557,14 @@ done
 # Times should stabilize after request 2-3
 ```
 
-### Test 5.3: Throughput (Parallel Requests)
+# ## Test 5.3: Throughput (Parallel Requests)
 
 **Objective:** Verify parallel request handling
 
 **Test Script:**
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 echo "=== Test 5.3: Parallel Request Throughput ==="
 
@@ -605,20 +595,20 @@ done
 # All responses valid and complete
 ```
 
----
+------------------------------------------------------------------------
 
-## Test Results Template
+# # Test Results Template
 
 Create `ORCHESTRATION_TEST_RESULTS.md` with:
 
-```markdown
+``` markdown
 # LLM-D Orchestration Test Results
 
 **Date:** [date]
 **Stack Version:** v0.0.1
 **Test Duration:** [X hours]
 
-## Test Execution Summary
+# # Test Execution Summary
 
 | Test Suite | Tests | Passed | Failed | Status |
 |-----------|-------|--------|--------|--------|
@@ -629,11 +619,11 @@ Create `ORCHESTRATION_TEST_RESULTS.md` with:
 | Performance | 3 | 3 | 0 | ✅ PASS |
 | **TOTAL** | **13** | **13** | **0** | **✅ ALL PASS** |
 
-## Detailed Results
+# # Detailed Results
 
 [Include output from each test...]
 
-## Performance Metrics
+# # Performance Metrics
 
 - **Cold start:** 45s (model loading)
 - **Warm request:** 2-5s (cached)
@@ -641,19 +631,19 @@ Create `ORCHESTRATION_TEST_RESULTS.md` with:
 - **Throughput:** 5 concurrent requests in 8s
 - **Error rate:** 0%
 
-## Recommendations
+# # Recommendations
 
 [Any issues, improvements, or deployment notes]
 ```
 
----
+------------------------------------------------------------------------
 
-## Quick Test Automation
+# # Quick Test Automation
 
 Save as `test_orchestration.sh`:
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 
 set -e
 
@@ -675,17 +665,19 @@ echo "✅ All tests completed!"
 ```
 
 Make executable:
-```bash
+
+``` bash
 chmod +x test_orchestration.sh
 ./test_orchestration.sh
 ```
 
----
+------------------------------------------------------------------------
 
-## Reference Documents
+# # Reference Documents
 
-- **Complete Setup Guide:** `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`
-- **Graceful Shutdown:** `docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md`
-- **API Reference:** `API_REFERENCE.md`
-- **Architecture:** `DELTA_ANALYSIS.md`
-
+-   **Complete Setup Guide:**
+    `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`
+-   **Graceful Shutdown:**
+    `docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md`
+-   **API Reference:** `API_REFERENCE.md`
+-   **Architecture:** `DELTA_ANALYSIS.md`

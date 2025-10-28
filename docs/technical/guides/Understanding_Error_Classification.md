@@ -1,30 +1,29 @@
----
-title: "Understanding Error Classification"
-summary: "Deep dive into Fluxibri's error classification system and implementation patterns"
-updated: 2025-10-28
----
+# # Understanding Error Classification
 
-## Understanding Error Classification
+**Document Purpose**: Comprehensive explanation of Fluxibri's error
+classification system, implementation patterns, and best practices for
+error handling.
 
-**Document Purpose**: Comprehensive explanation of Fluxibri's error classification system, implementation patterns, and best practices for error handling.
+**Target Audience**: Developers, architects, and technical leads who
+need to understand and extend the error handling system.
 
-**Target Audience**: Developers, architects, and technical leads who need to understand and extend the error handling system.
+**Key Concepts**: - **Error Classification**: 5 error types with
+specific retry and circuit breaker behavior - **Error Wrapping**: Proper
+context preservation with `fmt.Errorf("context: %w", err)` - **Circuit
+Breaker Integration**: How errors affect service availability - **HTTP
+Status Mapping**: RFC 7807 compliant error responses
 
-**Key Concepts**:
-- **Error Classification**: 5 error types with specific retry and circuit breaker behavior
-- **Error Wrapping**: Proper context preservation with `fmt.Errorf("context: %w", err)`
-- **Circuit Breaker Integration**: How errors affect service availability
-- **HTTP Status Mapping**: RFC 7807 compliant error responses
+------------------------------------------------------------------------
 
----
+# # Core Error Classification System
 
-## Core Error Classification System
+# ## Error Types Overview
 
-### Error Types Overview
+Fluxibri uses a sophisticated error classification system that
+determines how errors are handled by retry logic, circuit breakers, and
+user interfaces.
 
-Fluxibri uses a sophisticated error classification system that determines how errors are handled by retry logic, circuit breakers, and user interfaces.
-
-```go
+``` go
 // From pkg/orchestrator/errors.go
 type ErrorType int
 
@@ -37,24 +36,37 @@ const (
 )
 ```
 
-### Error Classification Matrix
+# ## Error Classification Matrix
 
-| Error Type | Should Retry | Circuit Breaker | User Message | Example |
-|------------|--------------|-----------------|--------------|---------|
-| **🔄 Retryable** | ✅ Yes | Opens after failures | "Service temporarily unavailable" | Network timeout, 503 errors |
-| **❌ Fatal** | ❌ No | Opens immediately | "Invalid request" | 400 Bad Request, 404 Not Found |
-| **⏹️ Cancelled** | ❌ No | No effect | "Operation cancelled" | context.Canceled |
-| **⏱️ Rate Limited** | ✅ Yes (30s backoff) | Opens after failures | "Too many requests" | 429 Too Many Requests |
-| **❓ Unknown** | ✅ Yes (safe default) | Opens after failures | "Unexpected error" | Unclassified errors |
+  -----------------------------------------------------------------------------------
+  Error Type    Should Retry    Circuit Breaker    User Message    Example
+  ------------- --------------- ------------------ --------------- ------------------
+  **🔄          ✅ Yes          Opens after        "Service        Network timeout,
+  Retryable**                   failures           temporarily     503 errors
+                                                   unavailable"    
 
----
+  **❌ Fatal**  ❌ No           Opens immediately  "Invalid        400 Bad Request,
+                                                   request"        404 Not Found
 
-## Implementation Details
+  **⏹️          ❌ No           No effect          "Operation      context.Canceled
+  Cancelled**                                      cancelled"      
 
-### Error Wrapping Best Practices
+  **⏱️ Rate     ✅ Yes (30s     Opens after        "Too many       429 Too Many
+  Limited**     backoff)        failures           requests"       Requests
 
-#### ✅ Correct Error Wrapping
-```go
+  **❓          ✅ Yes (safe    Opens after        "Unexpected     Unclassified
+  Unknown**     default)        failures           error"          errors
+  -----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# # Implementation Details
+
+# ## Error Wrapping Best Practices
+
+# ### ✅ Correct Error Wrapping
+
+``` go
 // Good: Context + wrapped error
 return fmt.Errorf("failed to connect to worker %q: %w", workerID, err)
 
@@ -63,8 +75,9 @@ return fmt.Errorf("orchestrator worker cascade failed: %w", err)
 return fmt.Errorf("failed to load model %q from %q: %w", modelName, modelPath, err)
 ```
 
-#### ❌ Incorrect Error Wrapping
-```go
+# ### ❌ Incorrect Error Wrapping
+
+``` go
 // Bad: No context
 return err
 
@@ -75,10 +88,11 @@ return fmt.Errorf("failed to connect: %s", err.Error())
 return fmt.Errorf("failed to connect: %v", err)
 ```
 
-### Error Classification Functions
+# ## Error Classification Functions
 
-#### ClassifyHTTPError
-```go
+# ### ClassifyHTTPError
+
+``` go
 // From pkg/orchestrator/errors.go
 func ClassifyHTTPError(statusCode int, err error) *ClassifiedError {
     switch {
@@ -116,8 +130,9 @@ func ClassifyHTTPError(statusCode int, err error) *ClassifiedError {
 }
 ```
 
-#### ClassifyNetworkError
-```go
+# ### ClassifyNetworkError
+
+``` go
 // Network errors are mostly retryable
 func ClassifyNetworkError(err error) *ClassifiedError {
     if errors.Is(err, context.Canceled) {
@@ -150,10 +165,11 @@ func ClassifyNetworkError(err error) *ClassifiedError {
 }
 ```
 
-### Circuit Breaker Integration
+# ## Circuit Breaker Integration
 
-#### How Errors Affect Circuit Breakers
-```go
+# ### How Errors Affect Circuit Breakers
+
+``` go
 // From pkg/circuit/breaker.go
 func (b *Breaker) RecordFailure(node string) {
     b.mu.Lock()
@@ -169,21 +185,23 @@ func (b *Breaker) RecordFailure(node string) {
 // Fatal and cancelled errors do NOT open the circuit breaker
 ```
 
-#### Circuit Breaker States
-```go
+# ### Circuit Breaker States
+
+``` go
 // Closed: Normal operation, requests pass through
 // Open: Requests rejected, circuit protecting the service
 // Half-Open: Testing if service recovered (single request allowed)
 ```
 
----
+------------------------------------------------------------------------
 
-## Error Handling Patterns by Service
+# # Error Handling Patterns by Service
 
-### 1. Orchestrator Error Handling
+# ## 1. Orchestrator Error Handling
 
-#### Worker Connection Errors
-```go
+# ### Worker Connection Errors
+
+``` go
 // In pkg/orchestrator/worker_cascade.go
 if err != nil {
     if IsRetryable(err) {
@@ -198,8 +216,9 @@ if err != nil {
 }
 ```
 
-#### Redis Connection Errors
-```go
+# ### Redis Connection Errors
+
+``` go
 // Redis errors are classified as retryable
 redisErr := rdb.Ping(ctx).Err()
 if redisErr != nil {
@@ -211,10 +230,11 @@ if redisErr != nil {
 }
 ```
 
-### 2. API Server Error Handling
+# ## 2. API Server Error Handling
 
-#### Request Validation Errors
-```go
+# ### Request Validation Errors
+
+``` go
 // Invalid JSON is fatal (client error)
 if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
     prob := BadRequest().
@@ -225,8 +245,9 @@ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 }
 ```
 
-#### Backend Connection Errors
-```go
+# ### Backend Connection Errors
+
+``` go
 // Orchestrator connection errors are retryable
 if err := orchestrator.Ask(ctx, askReq); err != nil {
     classified := ClassifyNetworkError(err)
@@ -240,10 +261,11 @@ if err := orchestrator.Ask(ctx, askReq); err != nil {
 }
 ```
 
-### 3. Worker Error Handling
+# ## 3. Worker Error Handling
 
-#### Model Loading Errors
-```go
+# ### Model Loading Errors
+
+``` go
 // Model loading failures are fatal
 if err := llama.LoadModel(modelPath); err != nil {
     return fmt.Errorf("failed to load model %q: %w", modelPath, err)
@@ -251,8 +273,9 @@ if err := llama.LoadModel(modelPath); err != nil {
 }
 ```
 
-#### Generation Errors
-```go
+# ### Generation Errors
+
+``` go
 // Generation errors are retryable
 if err := llama.Generate(ctx, tokens); err != nil {
     classified := ClassifyNetworkError(err)
@@ -263,12 +286,13 @@ if err := llama.Generate(ctx, tokens); err != nil {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Adding New Error Types
+# # Adding New Error Types
 
-### Step 1: Define Error Classification
-```go
+# ## Step 1: Define Error Classification
+
+``` go
 // In your service code
 func ClassifyMyServiceError(err error) *ClassifiedError {
     switch {
@@ -293,8 +317,9 @@ func ClassifyMyServiceError(err error) *ClassifiedError {
 }
 ```
 
-### Step 2: Use in Error Wrapping
-```go
+# ## Step 2: Use in Error Wrapping
+
+``` go
 // Wrap errors with classification
 if err := doSomething(); err != nil {
     classified := ClassifyMyServiceError(err)
@@ -302,12 +327,13 @@ if err := doSomething(); err != nil {
 }
 ```
 
-### Step 3: Add to Error Catalog
-```go
-// Document in Error_Codes_Reference.md
-### MyService Errors
+# ## Step 3: Add to Error Catalog
 
-#### Service Overload
+``` go
+// Document in Error_Codes_Reference.md
+# ## MyService Errors
+
+# ### Service Overload
 - **Error**: "service temporarily overloaded"
 - **Type**: 🔄 Retryable
 - **Classification**: Temporary overload condition
@@ -315,12 +341,13 @@ if err := doSomething(); err != nil {
 - **Recovery**: Retry with 5s backoff
 ```
 
----
+------------------------------------------------------------------------
 
-## Error Metrics and Monitoring
+# # Error Metrics and Monitoring
 
-### Prometheus Metrics
-```go
+# ## Prometheus Metrics
+
+``` go
 // Error counters by type
 error_total{type="retryable", service="orchestrator"}
 error_total{type="fatal", service="api_server"}
@@ -331,8 +358,9 @@ circuit_breaker_open{service="worker_micro"}
 circuit_breaker_failures_total{service="worker_small"}
 ```
 
-### Structured Logging
-```go
+# ## Structured Logging
+
+``` go
 // All errors logged with classification
 logging.Logger.Sugar().Errorw("operation failed",
     "error_type", errType.String(),
@@ -343,8 +371,9 @@ logging.Logger.Sugar().Errorw("operation failed",
 )
 ```
 
-### Health Check Integration
-```go
+# ## Health Check Integration
+
+``` go
 // Circuit breaker affects health status
 func (s *Service) HealthCheck() HealthStatus {
     if circuitBreaker.IsOpen() {
@@ -357,12 +386,13 @@ func (s *Service) HealthCheck() HealthStatus {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Best Practices for Error Handling
+# # Best Practices for Error Handling
 
-### 1. Always Wrap with Context
-```go
+# ## 1. Always Wrap with Context
+
+``` go
 // ✅ Good: Context + wrapped error
 return fmt.Errorf("failed to process request %q: %w", reqID, err)
 
@@ -373,8 +403,9 @@ return err
 return fmt.Errorf("failed: %s", err.Error())
 ```
 
-### 2. Classify Errors Appropriately
-```go
+# ## 2. Classify Errors Appropriately
+
+``` go
 // ✅ Good: Proper classification
 if errors.Is(err, context.Canceled) {
     return NewCancelledError(err)
@@ -388,8 +419,9 @@ if errors.Is(err, context.DeadlineExceeded) {
 return NewFatalError(err)
 ```
 
-### 3. Use Circuit Breaker for External Dependencies
-```go
+# ## 3. Use Circuit Breaker for External Dependencies
+
+``` go
 // ✅ Good: Circuit breaker protection
 if !circuitBreaker.Allow("external_service") {
     return NewRetryableError(err, 30*time.Second)
@@ -399,8 +431,9 @@ if !circuitBreaker.Allow("external_service") {
 return externalService.Call()
 ```
 
-### 4. Log Errors with Classification
-```go
+# ## 4. Log Errors with Classification
+
+``` go
 // ✅ Good: Structured logging
 logging.Logger.Sugar().Errorw("database operation failed",
     "error_type", GetErrorType(err).String(),
@@ -413,12 +446,13 @@ logging.Logger.Sugar().Errorw("database operation failed",
 log.Printf("Error: %v", err)
 ```
 
----
+------------------------------------------------------------------------
 
-## Testing Error Scenarios
+# # Testing Error Scenarios
 
-### Unit Testing Error Classification
-```go
+# ## Unit Testing Error Classification
+
+``` go
 func TestErrorClassification(t *testing.T) {
     tests := []struct {
         name     string
@@ -451,8 +485,9 @@ func TestErrorClassification(t *testing.T) {
 }
 ```
 
-### Integration Testing Error Recovery
-```go
+# ## Integration Testing Error Recovery
+
+``` go
 func TestErrorRecovery(t *testing.T) {
     // Start service with failing dependency
     svc := NewService(failingDependency)
@@ -471,12 +506,13 @@ func TestErrorRecovery(t *testing.T) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Error Classification in Practice
+# # Error Classification in Practice
 
-### Real-World Example: Worker Cascade
-```go
+# ## Real-World Example: Worker Cascade
+
+``` go
 // From pkg/orchestrator/worker_cascade.go
 func (c *Cascade) executeWorkerCascade(ctx context.Context, req *pb.AskRequest) (*pb.AskResponse, error) {
     for _, tier := range c.tiers {
@@ -527,23 +563,23 @@ func (c *Cascade) executeWorkerCascade(ctx context.Context, req *pb.AskRequest) 
 }
 ```
 
-### Error Flow Analysis
-```
-1. Worker connection fails (network error)
-2. ClassifyNetworkError() → ErrorTypeRetryable
-3. IsRetryable() → true
-4. Circuit breaker records failure
-5. Retry on different worker in same tier
-6. If all workers fail → try next tier
-7. If all tiers fail → return error to user
-```
+# ## Error Flow Analysis
 
----
+        1. Worker connection fails (network error)
+        2. ClassifyNetworkError() → ErrorTypeRetryable
+        3. IsRetryable() → true
+        4. Circuit breaker records failure
+        5. Retry on different worker in same tier
+        6. If all workers fail → try next tier
+        7. If all tiers fail → return error to user
 
-## Extending the Error System
+------------------------------------------------------------------------
 
-### Adding New Error Types
-```go
+# # Extending the Error System
+
+# ## Adding New Error Types
+
+``` go
 // 1. Define new error type
 type ErrorTypeDegraded ErrorType = 6 // Service degraded but functional
 
@@ -568,8 +604,9 @@ func ClassifyDegradedError(err error) *ClassifiedError {
 }
 ```
 
-### Custom Error Classification
-```go
+# ## Custom Error Classification
+
+``` go
 // For service-specific errors
 func ClassifyMyServiceError(err error) *ClassifiedError {
     switch {
@@ -594,12 +631,13 @@ func ClassifyMyServiceError(err error) *ClassifiedError {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Error Classification Validation
+# # Error Classification Validation
 
-### Testing Error Classification
-```go
+# ## Testing Error Classification
+
+``` go
 func TestErrorClassification(t *testing.T) {
     testCases := []struct {
         name           string
@@ -642,8 +680,9 @@ func TestErrorClassification(t *testing.T) {
 }
 ```
 
-### Circuit Breaker Testing
-```go
+# ## Circuit Breaker Testing
+
+``` go
 func TestCircuitBreakerIntegration(t *testing.T) {
     // Test that fatal errors don't open circuit breaker
     fatalErr := NewFatalError(errors.New("invalid input"))
@@ -663,24 +702,26 @@ func TestCircuitBreakerIntegration(t *testing.T) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Related Documentation
+# # Related Documentation
 
-- **Error Codes Reference**: `docs/technical/reference/Error_Codes_Reference.md`
-- **Troubleshooting Guide**: `docs/technical/guides/Troubleshooting_Production.md`
-- **Error Handling Runbook**: `docs/operations/Error_Handling_Runbook.md`
-- **Circuit Breaker Implementation**: `pkg/circuit/breaker.go`
-- **Error Classification System**: `pkg/orchestrator/errors.go`
+-   **Error Codes Reference**:
+    `docs/technical/reference/Error_Codes_Reference.md`
+-   **Troubleshooting Guide**:
+    `docs/technical/guides/Troubleshooting_Production.md`
+-   **Error Handling Runbook**:
+    `docs/operations/Error_Handling_Runbook.md`
+-   **Circuit Breaker Implementation**: `pkg/circuit/breaker.go`
+-   **Error Classification System**: `pkg/orchestrator/errors.go`
 
----
+------------------------------------------------------------------------
 
-## Document Status
+# # Document Status
 
-**Created**: October 28, 2025
-**Error Types Documented**: 5 core types with examples
-**Implementation Patterns**: Complete with code examples
-**Best Practices**: Comprehensive coverage
-**Testing Examples**: Unit and integration test patterns
+**Created**: October 28, 2025 **Error Types Documented**: 5 core types
+with examples **Implementation Patterns**: Complete with code examples
+**Best Practices**: Comprehensive coverage **Testing Examples**: Unit
+and integration test patterns
 
 **Next Review**: After next major error handling feature

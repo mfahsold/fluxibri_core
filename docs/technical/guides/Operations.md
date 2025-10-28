@@ -10,7 +10,7 @@ updated: 2026-12-18
 
 Swift wings keep our toolkit in shape. This page collects routine tasks that prevent the log folder from ballooning and ensures backups stay fresh.
 
-## Log rotation
+# # Log rotation
 
 `logs/fluxi.log` captures all script output. Run `scripts/rotate_logs.sh` daily or via a systemd timer. The helper calls `logrotate` using `infra/logrotate.conf` when available and falls back to simple compression.
 
@@ -23,7 +23,7 @@ The sample configuration keeps five compressed copies and truncates the active f
 ---
 Takeaway: schedule the script to keep logs tidy and disk usage predictable.
 
-## Structured JSON logs
+# # Structured JSON logs
 
 To forward entries to Loki or another log collector, enable JSON output for zap:
 
@@ -36,7 +36,7 @@ All services honour this variable. When set to `json`, logs include structured f
 ---
 Takeaway: flip `LOG_FORMAT` when machines need to chatter in structured prose.
 
-## Multi-stage Docker builds
+# # Multi-stage Docker builds
 
 Hummingbirds dart between branches, and our containers follow a similar dance. Each Dockerfile starts with a builder stage that compiles the Go binaries and the `libllama.a` archive from `llama.cpp`. The final stage only copies these artifacts so the images stay lightweight.
 
@@ -56,7 +56,7 @@ lean and removes the Python runtime.
 
 Takeaway: build once, copy often—this keeps our wings uncluttered and speeds up every deployment.
 
-## TLS certificates
+# # TLS certificates
 
 New connections deserve a secure perch. Generate quick test certificates with `scripts/ops/setup_tls.sh` and pass them to each binary:
 
@@ -73,7 +73,7 @@ You can also set `TLS_CERT`, `TLS_KEY` and `CA_CERT` environment variables inste
 
 Takeaway: even self-signed wings shield our chatter from prying eyes.
 
-## Rebuilding the document index
+# # Rebuilding the document index
 
 A tidy nest keeps our answers quick. Copy `infra/context-builder.service` to
 `/etc/systemd/system/` and kick off the indexer whenever anything under

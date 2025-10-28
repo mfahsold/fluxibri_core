@@ -1,87 +1,91 @@
----
-title: "Latent Panel Architecture"
-summary: Session-scoped vector memory for continuous latent reasoning (Coconut LSC)
-updated: 2025-10-09
----
-
 # Latent Panel Architecture
 
-## Quick Start
+# # Quick Start
 
-**What it does:** Stores conversation context as vectors instead of text, enabling 50-80% faster reasoning.
+**What it does:** Stores conversation context as vectors instead of
+text, enabling 50-80% faster reasoning.
 
-**For users:** Just works - no configuration needed.
-**For developers:** Enable with `LATENT_REASONER_MODE=latent` in `.env`.
-**For experts:** See [Advanced Architecture](#advanced-architecture) below.
+**For users:** Just works - no configuration needed. **For developers:**
+Enable with `LATENT_REASONER_MODE=latent` in `.env`. **For experts:**
+See [Advanced Architecture](#advanced-architecture) below.
 
-## What is Latent Panel?
+# # What is Latent Panel?
 
-The Latent Panel stores conversation context as **vectors** (numbers) instead of text, making AI reasoning much faster and more efficient.
+The Latent Panel stores conversation context as **vectors** (numbers)
+instead of text, making AI reasoning much faster and more efficient.
 
-### Simple Explanation
+# ## Simple Explanation
 
-**Traditional Approach:**
-- Stores conversation as text: "User: What is X? AI: X is..."
-- Each new message: Add more text, search through all text
-- Problem: Gets slow with long conversations
+**Traditional Approach:** - Stores conversation as text: "User: What is
+X? AI: X is..." - Each new message: Add more text, search through all
+text - Problem: Gets slow with long conversations
 
-**Latent Panel Approach:**
-- Converts messages to vectors: [0.2, -0.1, 0.8, ...] (256 numbers)
-- Stores conversation as math: Easy to search and combine
-- Result: 50-80% less processing, same quality
+**Latent Panel Approach:** - Converts messages to vectors: \[0.2, -0.1,
+0.8, ...\] (256 numbers) - Stores conversation as math: Easy to search
+and combine - Result: 50-80% less processing, same quality
 
-### How It Works (Simple Version)
+# ## How It Works (Simple Version)
 
-1. **Convert to Vectors** - Turn messages into numbers (embeddings)
-2. **Store Efficiently** - Keep vectors in memory for fast access
-3. **Smart Summarization** - Combine multiple vectors into one when needed
-4. **Quick Search** - Find relevant context using math instead of text search
+1.  **Convert to Vectors** - Turn messages into numbers (embeddings)
+2.  **Store Efficiently** - Keep vectors in memory for fast access
+3.  **Smart Summarization** - Combine multiple vectors into one when
+    needed
+4.  **Quick Search** - Find relevant context using math instead of text
+    search
 
-## Performance Results
+# # Performance Results
 
-| Metric | Before | After | Improvement |
-|--------|--------|-------|-------------|
-| Token Usage | 100% | 20-50% | 50-80% reduction |
-| Reasoning Speed | Baseline | 2-3× faster | Significant speedup |
-| Memory Usage | High | Low | More efficient |
-| Context Quality | Same | Same or better | Maintained accuracy |
+  Metric            Before     After            Improvement
+  ----------------- ---------- ---------------- ---------------------
+  Token Usage       100%       20-50%           50-80% reduction
+  Reasoning Speed   Baseline   2-3× faster      Significant speedup
+  Memory Usage      High       Low              More efficient
+  Context Quality   Same       Same or better   Maintained accuracy
 
-## Research Foundation
+# # Research Foundation
 
-### Coconut: Chain of Continuous Thought
+# ## Coconut: Chain of Continuous Thought
 
-**Paper**: "Training Large Language Models to Reason in a Continuous Latent Space" (Hao et al., Dec 2024)
+**Paper**: "Training Large Language Models to Reason in a Continuous
+Latent Space" (Hao et al., Dec 2024)
 
-**Core Innovation**: Models reason in continuous latent space using hidden states (`h_t`) instead of tokens, bypassing tokenization/detokenization during reasoning steps.
+**Core Innovation**: Models reason in continuous latent space using
+hidden states (`h_t`) instead of tokens, bypassing
+tokenization/detokenization during reasoning steps.
 
-**Key Mechanisms**:
-- **Special Tokens**: `<bot>` (begin latent mode), `<eot>` (end latent mode)
-- **Latent Mode**: Feed `h_t` directly as next input embedding (skip token embedding lookup)
-- **Training**: Multi-stage curriculum - Stage k replaces first k reasoning steps with k×c continuous thoughts
+**Key Mechanisms**: - **Special Tokens**: `<bot>` (begin latent mode),
+`<eot>` (end latent mode) - **Latent Mode**: Feed `h_t` directly as next
+input embedding (skip token embedding lookup) - **Training**:
+Multi-stage curriculum - Stage k replaces first k reasoning steps with
+k×c continuous thoughts
 
-**Performance** (GPT-2 base model):
-| Dataset | Coconut Accuracy | Coconut Tokens | CoT Accuracy | CoT Tokens | Token Reduction |
-|---------|------------------|----------------|--------------|------------|-----------------|
-| GSM8k | 34.1% | 8.2 | 42.9% | 25.0 | **67%** |
-| ProntoQA | 99.8% | 9.0 | 98.8% | 92.5 | **90%** |
-| ProsQA | 97.0% | 14.2 | 77.5% | 49.4 | **71% + 25% accuracy boost** |
+**Performance** (GPT-2 base model): \| Dataset \| Coconut Accuracy \|
+Coconut Tokens \| CoT Accuracy \| CoT Tokens \| Token Reduction \|
+\|---------\|------------------\|----------------\|--------------\|------------\|-----------------\|
+\| GSM8k \| 34.1% \| 8.2 \| 42.9% \| 25.0 \| **67%** \| \| ProntoQA \|
+99.8% \| 9.0 \| 98.8% \| 92.5 \| **90%** \| \| ProsQA \| 97.0% \| 14.2
+\| 77.5% \| 49.4 \| **71% + 25% accuracy boost** \|
 
-**Emergent Behavior**:
-- BFS-like exploration: Continuous thoughts encode multiple paths simultaneously
-- Progressive pruning: Model maintains possibilities, eliminates incorrect paths gradually
-- Implicit value function: Scoring nodes by "height" (distance to terminal states)
+**Emergent Behavior**: - BFS-like exploration: Continuous thoughts
+encode multiple paths simultaneously - Progressive pruning: Model
+maintains possibilities, eliminates incorrect paths gradually - Implicit
+value function: Scoring nodes by "height" (distance to terminal states)
 
-### Johnson-Lindenstrauss (JL) Random Projection
+# ## Johnson-Lindenstrauss (JL) Random Projection
 
-**Theorem**: For n points in R^d, random projection to k dimensions with k >= O((log n) / ε²) preserves pairwise distances within (1±ε) with probability >1-δ.
+**Theorem**: For n points in R\^d, random projection to k dimensions
+with k \>= O((log n) / ε²) preserves pairwise distances within (1±ε)
+with probability \>1-δ.
 
-**Application in Fluxibri**: Compress 512-dim embeddings → 256 dims before Perceiver-lite to reduce memory and computation (attention is O(n²d)).
+**Application in Fluxibri**: Compress 512-dim embeddings → 256 dims
+before Perceiver-lite to reduce memory and computation (attention is
+O(n²d)).
 
-## Architecture
+# # Architecture
 
-### LatentPanel Structure
+# ## LatentPanel Structure
 
-```go
+``` go
 type LatentPanel struct {
     SessionID  string          // User session identifier
     Vectors    [][]float32     // Latent vectors (capacity × vectorDim)
@@ -102,13 +106,13 @@ type PanelMeta struct {
 }
 ```
 
-**Memory Layout**:
-- Example: 32 vectors × 256 dims = 32 KB vectors + 3.2 KB metadata = **~35 KB per panel**
-- Store capacity: 1000 sessions = **~35 MB RAM**
+**Memory Layout**: - Example: 32 vectors × 256 dims = 32 KB vectors +
+3.2 KB metadata = **\~35 KB per panel** - Store capacity: 1000 sessions
+= **\~35 MB RAM**
 
-### PanelStore (LRU Cache)
+# ## PanelStore (LRU Cache)
 
-```go
+``` go
 type PanelStore struct {
     panels   map[string]*list.Element  // session_id → LRU element
     lru      *list.List                // Doubly-linked list (MRU at front)
@@ -119,111 +123,119 @@ type PanelStore struct {
 }
 ```
 
-**LRU Eviction Policy**:
-1. On cache miss: Create new panel, push to front
-2. If at capacity: Evict oldest panel from back (persist to Redis before removal)
-3. On cache hit: Move panel to front (MRU)
+**LRU Eviction Policy**: 1. On cache miss: Create new panel, push to
+front 2. If at capacity: Evict oldest panel from back (persist to Redis
+before removal) 3. On cache hit: Move panel to front (MRU)
 
-## Operations
+# # Operations
 
-### 1. Panel.Add(vector, metadata)
+# ## 1. Panel.Add(vector, metadata)
 
 **Purpose**: Append a new latent vector to the panel.
 
-**Mapping to Coconut §3.1**: Populating the latent array during reasoning.
+**Mapping to Coconut §3.1**: Populating the latent array during
+reasoning.
 
 **Algorithm**:
-```
-1. Check capacity (return ErrPanelFull if full)
-2. Validate vector dimension (return ErrDimensionMatch if wrong)
-3. Copy vector (avoid aliasing with caller's slice)
-4. Append to Vectors[] and Metadata[]
-5. Update timestamp, increment Version
-6. Record Prometheus metric: fluxibri_latent_panel_size
-```
+
+        1. Check capacity (return ErrPanelFull if full)
+        2. Validate vector dimension (return ErrDimensionMatch if wrong)
+        3. Copy vector (avoid aliasing with caller's slice)
+        4. Append to Vectors[] and Metadata[]
+        5. Update timestamp, increment Version
+        6. Record Prometheus metric: fluxibri_latent_panel_size
 
 **Example**:
-```go
+
+``` go
 panel := store.GetOrCreate(sessionID, 64, 256)
 embedding := warpCore.RetrieveChunk(chunkID) // 256-dim vector
 meta := PanelMeta{Source: "warp_chunk", Score: 0.95, ChunkID: chunkID}
 panel.Add(embedding, meta)
 ```
 
-**Thread-safety**: Caller must hold panel lock (panel operations assume single-threaded within session).
+**Thread-safety**: Caller must hold panel lock (panel operations assume
+single-threaded within session).
 
----
+------------------------------------------------------------------------
 
-### 2. Panel.Summarize(k)
+# ## 2. Panel.Summarize(k)
 
-**Purpose**: Compute compact representation of the panel (k vectors or less).
+**Purpose**: Compute compact representation of the panel (k vectors or
+less).
 
-**Mapping to Coconut §3.2**: Mean pooling of latent array (Perceiver-lite uses 32 → 1 vector).
+**Mapping to Coconut §3.2**: Mean pooling of latent array
+(Perceiver-lite uses 32 → 1 vector).
 
 **Algorithm**:
-```
-If k == 1:
-    Return centroid (element-wise mean of all vectors)
-Else if k >= len(Vectors):
-    Return copy of all vectors
-Else:
-    Use k-means++ to select k representative vectors
-```
+
+    If k == 1:
+        Return centroid (element-wise mean of all vectors)
+    Else if k >= len(Vectors):
+        Return copy of all vectors
+    Else:
+        Use k-means++ to select k representative vectors
 
 **Example**:
-```go
+
+``` go
 // Before Perceiver-lite: Compress 32 vectors → 1 centroid
 summary := panel.Summarize(1)
 latentReasoner.Plan(question, summary[0])
 ```
 
-**Performance**: O(n×d) for centroid, O(k×n×d) for k-means++ (n=panel size, d=vectorDim).
+**Performance**: O(n×d) for centroid, O(k×n×d) for k-means++ (n=panel
+size, d=vectorDim).
 
----
+------------------------------------------------------------------------
 
-### 3. Panel.Project(targetDim)
+# ## 3. Panel.Project(targetDim)
 
-**Purpose**: Reduce dimensionality using Johnson-Lindenstrauss random projection.
+**Purpose**: Reduce dimensionality using Johnson-Lindenstrauss random
+projection.
 
-**Mapping to Coconut §3.3**: Compress embeddings before Perceiver-lite (512 → 256 dims).
+**Mapping to Coconut §3.3**: Compress embeddings before Perceiver-lite
+(512 → 256 dims).
 
 **Algorithm**:
-```
-1. Generate projection matrix P: [vectorDim × targetDim]
-   - Sample from N(0, 1/sqrt(targetDim))
-   - TODO: Cache matrices for common (vectorDim, targetDim) pairs
-2. For each vector v:
-   - Compute v' = v × P  (matrix multiplication)
-3. Create new panel with projected vectors
-4. Copy metadata
-```
+
+        1. Generate projection matrix P: [vectorDim × targetDim]
+       - Sample from N(0, 1/sqrt(targetDim))
+       - TODO: Cache matrices for common (vectorDim, targetDim) pairs
+        2. For each vector v:
+       - Compute v' = v × P  (matrix multiplication)
+        3. Create new panel with projected vectors
+        4. Copy metadata
 
 **Example**:
-```go
+
+``` go
 // Compress 512-dim embeddings → 256 dims before Perceiver
 projected := panel.Project(256)
 perceiverLite.Attend(projected.Vectors)
 ```
 
-**JL Guarantee**: For n points, projection to k >= O((log n) / ε²) dims preserves distances within (1±ε).
+**JL Guarantee**: For n points, projection to k \>= O((log n) / ε²) dims
+preserves distances within (1±ε).
 
-**Performance**: O(n×d×t) where n=panel size, d=vectorDim, t=targetDim. ~100μs for 32×512→256.
+**Performance**: O(n×d×t) where n=panel size, d=vectorDim, t=targetDim.
+\~100μs for 32×512→256.
 
----
+------------------------------------------------------------------------
 
-### 4. Panel.Export()
+# ## 4. Panel.Export()
 
 **Purpose**: Serialize panel to flat array for Redis persistence.
 
 **Mapping to Coconut §3.4**: Session continuity across requests.
 
 **Format**:
-```
-[num_vectors, vector_dim, v1[0], v1[1], ..., v1[d-1], v2[0], ..., vN[d-1]]
-```
+
+    [num_vectors, vector_dim, v1[0], v1[1], ..., v1[d-1], v2[0], ..., vN[d-1]]
 
 **Example**:
-```go
+
+``` go
 // Persist panel to Redis before eviction
 data := panel.Export()
 redis.Set(fmt.Sprintf("panel:%s", sessionID), data, 24*time.Hour)
@@ -233,34 +245,37 @@ data := redis.Get(fmt.Sprintf("panel:%s", sessionID))
 panel := LatentPanel.Import(data)
 ```
 
-**Memory**: `2 + n×d` float32s = `8 + 4×n×d` bytes (32 vectors × 256 dims = 32.8 KB).
+**Memory**: `2 + n×d` float32s = `8 + 4×n×d` bytes (32 vectors × 256
+dims = 32.8 KB).
 
----
+------------------------------------------------------------------------
 
-### 5. PanelStore.GetOrCreate(sessionID, capacity, vectorDim)
+# ## 5. PanelStore.GetOrCreate(sessionID, capacity, vectorDim)
 
-**Purpose**: Retrieve existing panel or create new one (with LRU eviction).
+**Purpose**: Retrieve existing panel or create new one (with LRU
+eviction).
 
 **Algorithm**:
-```
-1. Acquire lock
-2. Check map: if found, move to front (MRU), increment hitCount
-3. If not found:
-   a. Increment missCount
-   b. Attempt to hydrate from Redis; create new panel when no snapshot exists
-   c. If at maxSize: Evict oldest (back of LRU list, persisting snapshot first)
-   d. Insert hydrated/new panel at front
-4. Release lock
-5. Return panel
-```
 
-**LRU Eviction**:
-- Evicts least recently used panel when cache full
-- Persists the evicted panel to Redis (MessagePack) before removal so future cache misses can hydrate it back
-- Records metrics: `fluxibri_latent_cache_evictions_total`, `latent_panel_evicted_persist_total`
+        1. Acquire lock
+        2. Check map: if found, move to front (MRU), increment hitCount
+        3. If not found:
+       a. Increment missCount
+       b. Attempt to hydrate from Redis; create new panel when no snapshot exists
+       c. If at maxSize: Evict oldest (back of LRU list, persisting snapshot first)
+       d. Insert hydrated/new panel at front
+        4. Release lock
+        5. Return panel
+
+**LRU Eviction**: - Evicts least recently used panel when cache full -
+Persists the evicted panel to Redis (MessagePack) before removal so
+future cache misses can hydrate it back - Records metrics:
+`fluxibri_latent_cache_evictions_total`,
+`latent_panel_evicted_persist_total`
 
 **Example**:
-```go
+
+``` go
 store := NewPanelStore(1000) // Capacity: 1000 sessions
 panel := store.GetOrCreate(sessionID, 64, 256)
 // panel is guaranteed valid, either retrieved or newly created
@@ -268,14 +283,16 @@ panel := store.GetOrCreate(sessionID, 64, 256)
 
 **Thread-safety**: Fully thread-safe (uses RWMutex internally).
 
----
+------------------------------------------------------------------------
 
-### 6. LatentPanelOps.Analogize(a, b, c)
+# ## 6. LatentPanelOps.Analogize(a, b, c)
 
-**Purpose**: Compute Word2Vec-style Analogien (`b - a + c`) direkt im Panel und optional die nächsten gespeicherten Gedanken zurückgeben.
+**Purpose**: Compute Word2Vec-style Analogien (`b - a + c`) direkt im
+Panel und optional die nächsten gespeicherten Gedanken zurückgeben.
 
 **Usage**:
-```go
+
+``` go
 resp, _ := latentOps.Analogize(ctx, &latentpanelpb.AnalogizeRequest{
     SessionId: sessionID,
     BaseA:     &latentpanelpb.Vector{Values: embed("draft")},
@@ -288,99 +305,120 @@ latentPlan := resp.GetResult().GetValues()
 related := resp.GetNeighbors()
 ```
 
-**Details**:
-- Unterstützt Kosinus (Standard), L2 und Dot-Product als Distanzmetrik für das Ranking.
-- Läuft komplett auf CPU (~100 µs für ≤64 Vektoren) und nutzt die bestehende Brute-Force-KNN-Pipeline.
-- Praktisch für Fragen wie „X verhält sich zu Y wie A zu ?“ oder um latente Transformationen (z.B. „Entwurf → finale Antwort“) auf neue Inhalte zu übertragen.
+**Details**: - Unterstützt Kosinus (Standard), L2 und Dot-Product als
+Distanzmetrik für das Ranking. - Läuft komplett auf CPU (\~100 µs für
+≤64 Vektoren) und nutzt die bestehende Brute-Force-KNN-Pipeline. -
+Praktisch für Fragen wie „X verhält sich zu Y wie A zu ?" oder um
+latente Transformationen (z.B. „Entwurf → finale Antwort") auf neue
+Inhalte zu übertragen.
 
-### 7. Automatische Antwort-Persistenz
+# ## 7. Automatische Antwort-Persistenz
 
-- Nach erfolgreicher Generierung fügt der Orchestrator die finale Antwort als Vektor (`source=answer`) ins Panel ein. So stehen Folgefragen sofort auf latenter Ebene zur Verfügung.
-- Vektorquelle: priorisiert das konfigurierte Embedding-Backend; fällt bei Ausfall auf `SimpleTextEmbedding()` zurück (deterministischer 256-D-Vektor).
-- Metadaten: speichert u.a. `confidence`, `tier` und ob eine Eskalation zum größeren Modell stattfand, damit Analyse-Tools den latentem Verlauf nachvollziehen können.
-- Akzeptanzschwelle: `LATENT_CONFIDENCE_ACCEPT` (Standard 0.78) entscheidet, ob die latente Antwort direkt ausgeliefert oder ein Worker-Cascade für weitere Verfeinerung gestartet wird.
+-   Nach erfolgreicher Generierung fügt der Orchestrator die finale
+    Antwort als Vektor (`source=answer`) ins Panel ein. So stehen
+    Folgefragen sofort auf latenter Ebene zur Verfügung.
+-   Vektorquelle: priorisiert das konfigurierte Embedding-Backend; fällt
+    bei Ausfall auf `SimpleTextEmbedding()` zurück (deterministischer
+    256-D-Vektor).
+-   Metadaten: speichert u.a. `confidence`, `tier` und ob eine
+    Eskalation zum größeren Modell stattfand, damit Analyse-Tools den
+    latentem Verlauf nachvollziehen können.
+-   Akzeptanzschwelle: `LATENT_CONFIDENCE_ACCEPT` (Standard 0.78)
+    entscheidet, ob die latente Antwort direkt ausgeliefert oder ein
+    Worker-Cascade für weitere Verfeinerung gestartet wird.
 
----
+------------------------------------------------------------------------
 
-## Data Flow
+# # Data Flow
 
-### Request Flow with Latent Reasoning
+# ## Request Flow with Latent Reasoning
 
-```
-1. User Query Arrives
-   ↓
-2. Orchestrator: Check session → GetOrCreate panel
-   ↓
-3. Warp-Core: Retrieve top-k chunks (256-dim embeddings)
-   ↓
-4. Panel.Add(chunk_embeddings[0..k])  # Populate panel
-   ↓
-5. Panel.Summarize(1) → centroid      # Compress to 1 vector
-   ↓
-6. Latent Reasoner (worker_pico):
-   - Project centroid to 256 dims (if 512-dim)
-   - Perceiver-lite: Attend to centroid + question
-   - Generate latent plan (hidden state h_t)
-   ↓
-7. Panel.Add(latent_plan, meta{Source: "latent_plan"})
-   ↓
-8. Worker_micro: Short decode (use latent plan as seed)
-   ↓
-9. If confidence < threshold:
-      Escalate to worker_small for refinement
-   Else:
-      Return short answer
-   ↓
-10. Panel persisted on session end (Export to Redis)
-```
+        1. User Query Arrives
+       ↓
+        2. Orchestrator: Check session → GetOrCreate panel
+       ↓
+        3. Warp-Core: Retrieve top-k chunks (256-dim embeddings)
+       ↓
+        4. Panel.Add(chunk_embeddings[0..k])  # Populate panel
+       ↓
+        5. Panel.Summarize(1) → centroid      # Compress to 1 vector
+       ↓
+        6. Latent Reasoner (worker_pico):
+       - Project centroid to 256 dims (if 512-dim)
+       - Perceiver-lite: Attend to centroid + question
+       - Generate latent plan (hidden state h_t)
+       ↓
+        7. Panel.Add(latent_plan, meta{Source: "latent_plan"})
+       ↓
+        8. Worker_micro: Short decode (use latent plan as seed)
+       ↓
+        9. If confidence < threshold:
+          Escalate to worker_small for refinement
+       Else:
+          Return short answer
+       ↓
+        10. Panel persisted on session end (Export to Redis)
 
-### Multi-turn Conversation
+# ## Multi-turn Conversation
 
-```
-Turn 1: User asks "What is X?"
-  - Panel: [warp_chunk_1, warp_chunk_2, ..., latent_plan_1]
-  
-Turn 2: User asks "How does it relate to Y?"
-  - Panel: [warp_chunk_1, ..., latent_plan_1, prior_turn_answer_1, warp_chunk_N, latent_plan_2]
-  - Latent Reasoner sees **all prior context** in panel (not just text)
-  
-Turn 3: User asks "Summarize"
-  - Panel.Summarize(4) → 4 representative vectors
-  - Latent Reasoner: Use summary for efficient reasoning
-```
+    Turn 1: User asks "What is X?"
+      - Panel: [warp_chunk_1, warp_chunk_2, ..., latent_plan_1]
 
----
+    Turn 2: User asks "How does it relate to Y?"
+      - Panel: [warp_chunk_1, ..., latent_plan_1, prior_turn_answer_1, warp_chunk_N, latent_plan_2]
+      - Latent Reasoner sees **all prior context** in panel (not just text)
 
-## Thread-Safety Guarantees
+    Turn 3: User asks "Summarize"
+      - Panel.Summarize(4) → 4 representative vectors
+      - Latent Reasoner: Use summary for efficient reasoning
 
-### LatentPanel
-- **Not thread-safe**: Operations assume caller holds lock
-- Rationale: Single session = single goroutine (no concurrency within session)
-- Caller responsibility: Acquire lock before calling Add/Summarize/Project/Export
+------------------------------------------------------------------------
 
-### PanelStore
-- **Fully thread-safe**: All operations use RWMutex
-- GetOrCreate: Write lock (modifies LRU + map)
-- Get: Read lock (read-only access)
-- Update: Write lock (replaces panel in map)
-- Stats: Read lock (computes metrics)
+# # Thread-Safety Guarantees
 
----
+# ## LatentPanel
 
-## Prometheus Metrics
+-   **Not thread-safe**: Operations assume caller holds lock
+-   Rationale: Single session = single goroutine (no concurrency within
+    session)
+-   Caller responsibility: Acquire lock before calling
+    Add/Summarize/Project/Export
 
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `fluxibri_latent_panel_size` | Gauge | `session_id` | Number of vectors in panel |
-| `fluxibri_latent_panel_ops_total` | Counter | `operation` | Total operations (add/summarize/project/export) |
-| `fluxibri_latent_cache_hit_rate` | Gauge | - | Cache hit rate (0.0-1.0) |
-| `fluxibri_latent_cache_size` | Gauge | - | Current number of panels in store |
-| `fluxibri_latent_cache_evictions_total` | Counter | - | Total LRU evictions |
-| `fluxibri_latent_projection_duration_seconds` | Histogram | - | JL projection latency |
-| `fluxibri_latent_summarize_duration_seconds` | Histogram | - | Summarization latency |
+# ## PanelStore
+
+-   **Fully thread-safe**: All operations use RWMutex
+-   GetOrCreate: Write lock (modifies LRU + map)
+-   Get: Read lock (read-only access)
+-   Update: Write lock (replaces panel in map)
+-   Stats: Read lock (computes metrics)
+
+------------------------------------------------------------------------
+
+# # Prometheus Metrics
+
+  --------------------------------------------------------------------------------------------------------------
+  Metric                                          Type         Labels           Description
+  ----------------------------------------------- ------------ ---------------- --------------------------------
+  `fluxibri_latent_panel_size`                    Gauge        `session_id`     Number of vectors in panel
+
+  `fluxibri_latent_panel_ops_total`               Counter      `operation`      Total operations
+                                                                                (add/summarize/project/export)
+
+  `fluxibri_latent_cache_hit_rate`                Gauge        \-               Cache hit rate (0.0-1.0)
+
+  `fluxibri_latent_cache_size`                    Gauge        \-               Current number of panels in
+                                                                                store
+
+  `fluxibri_latent_cache_evictions_total`         Counter      \-               Total LRU evictions
+
+  `fluxibri_latent_projection_duration_seconds`   Histogram    \-               JL projection latency
+
+  `fluxibri_latent_summarize_duration_seconds`    Histogram    \-               Summarization latency
+  --------------------------------------------------------------------------------------------------------------
 
 **Grafana Dashboard Queries**:
-```promql
+
+``` promql
 # Cache hit rate over time
 fluxibri_latent_cache_hit_rate
 
@@ -396,13 +434,13 @@ histogram_quantile(0.99, rate(fluxibri_latent_projection_duration_seconds_bucket
 rate(fluxibri_latent_cache_evictions_total[5m])
 ```
 
----
+------------------------------------------------------------------------
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-```bash
+``` bash
 # Panel Store Configuration
 LATENT_PANEL_CAPACITY=64               # Max vectors per panel (16-256)
 LATENT_PANEL_VECTOR_DIM=256            # Embedding dimension (128-512)
@@ -416,63 +454,70 @@ LATENT_PERCEIVER_LAYERS=4              # Perceiver-lite depth (2-8)
 LATENT_PERCEIVER_HEADS=8               # Attention heads (4-16)
 ```
 
-### Tuning Guidelines
+# ## Tuning Guidelines
 
-**Panel Capacity**:
-- **16**: Short sessions, low memory (~8 KB/panel)
-- **32**: Standard sessions (GSM8k sweet spot, ~16 KB/panel)
-- **64**: Long conversations, high context (~32 KB/panel)
+**Panel Capacity**: - **16**: Short sessions, low memory (\~8
+KB/panel) - **32**: Standard sessions (GSM8k sweet spot, \~16
+KB/panel) - **64**: Long conversations, high context (\~32 KB/panel)
 
-**Vector Dim**:
-- **128**: Fast, low memory, lower accuracy
-- **256**: Balanced (Coconut default)
-- **512**: High accuracy, 2× memory + compute
+**Vector Dim**: - **128**: Fast, low memory, lower accuracy - **256**:
+Balanced (Coconut default) - **512**: High accuracy, 2× memory + compute
 
-**Store Max Sessions**:
-- **100**: Single-user development (~3.5 MB RAM)
-- **1000**: Small deployment (~35 MB RAM)
-- **10000**: Production (~350 MB RAM)
+**Store Max Sessions**: - **100**: Single-user development (\~3.5 MB
+RAM) - **1000**: Small deployment (\~35 MB RAM) - **10000**: Production
+(\~350 MB RAM)
 
----
+------------------------------------------------------------------------
 
-## Future Enhancements
+# # Future Enhancements
 
-### 1. Dynamics Models (Dreamer/MuZero)
+# ## 1. Dynamics Models (Dreamer/MuZero)
+
 Extend Perceiver-lite with dynamics head for trajectory rollouts:
-```
-h_{t+1} = f_dynamics(h_t, a_t)  # Predict next latent state given action
-```
 
-### 2. Cache Augmentation
-Integrate offline coprocessor that asynchronously augments KV cache with latent embeddings (Liu et al., 2024).
+    h_{t+1} = f_dynamics(h_t, a_t)  # Predict next latent state given action
 
-### 3. Latent Memory Consolidation
+# ## 2. Cache Augmentation
+
+Integrate offline coprocessor that asynchronously augments KV cache with
+latent embeddings (Liu et al., 2024).
+
+# ## 3. Latent Memory Consolidation
+
 Store successful latent plans in Warp-Core for reuse:
-```
-If latent_plan achieves high score:
-    warpCore.Store(latent_plan, metadata{Type: "latent_plan", Score: 0.95})
-```
 
-### 4. Continuous Thought Pretraining
-Train from scratch with latent-first curriculum (100B tokens, multi-stage).
+    If latent_plan achieves high score:
+        warpCore.Store(latent_plan, metadata{Type: "latent_plan", Score: 0.95})
 
----
+# ## 4. Continuous Thought Pretraining
 
-## References
+Train from scratch with latent-first curriculum (100B tokens,
+multi-stage).
 
-1. **Coconut**: Hao et al. (2024). "Training Large Language Models to Reason in a Continuous Latent Space". arXiv:2412.06769. [Link](https://arxiv.org/abs/2412.06769)
-2. **Johnson-Lindenstrauss**: Johnson & Lindenstrauss (1984). "Extensions of Lipschitz mappings into a Hilbert space". Contemporary Mathematics.
-3. **Perceiver/Perceiver IO**: Jaegle et al. (2021). "Perceiver: General Perception with Iterative Attention". ICML.
-4. **Cache Augmentation**: Liu et al. (2024). "Inference Scaling vs. Continuous Thought". HuggingFace 2412.17747.
-5. **World Models**: Ha & Schmidhuber (2018). "World Models". arXiv:1803.10122.
+------------------------------------------------------------------------
 
----
+# # References
 
-## Code Examples
+1.  **Coconut**: Hao et al. (2024). "Training Large Language Models to
+    Reason in a Continuous Latent Space". arXiv:2412.06769.
+    [Link](https://arxiv.org/abs/2412.06769)
+2.  **Johnson-Lindenstrauss**: Johnson & Lindenstrauss (1984).
+    "Extensions of Lipschitz mappings into a Hilbert space".
+    Contemporary Mathematics.
+3.  **Perceiver/Perceiver IO**: Jaegle et al. (2021). "Perceiver:
+    General Perception with Iterative Attention". ICML.
+4.  **Cache Augmentation**: Liu et al. (2024). "Inference Scaling
+    vs. Continuous Thought". HuggingFace 2412.17747.
+5.  **World Models**: Ha & Schmidhuber (2018). "World Models".
+    arXiv:1803.10122.
 
-### Basic Usage
+------------------------------------------------------------------------
 
-```go
+# # Code Examples
+
+# ## Basic Usage
+
+``` go
 package main
 
 import (
@@ -513,9 +558,9 @@ func main() {
 }
 ```
 
-### Integration with Orchestrator
+# ## Integration with Orchestrator
 
-```go
+``` go
 func (o *Orchestrator) HandleQuery(ctx context.Context, req *QueryRequest) (*QueryResponse, error) {
     // 1. Get or create latent panel
     panel := o.latentStore.GetOrCreate(req.SessionID, 64, 256)
@@ -559,20 +604,36 @@ func (o *Orchestrator) HandleQuery(ctx context.Context, req *QueryRequest) (*Que
 }
 ```
 
-### Cascade Confidence Bridge
+# ## Cascade Confidence Bridge
 
-- **Latent → Cascade hints**: The orchestrator distills each `LatentReply` into a `CascadeHints` payload (confidence deltas, tier override, floors/ceilings). High-confidence traces (-10% threshold, floor 0.65) stay on the smaller tier; low-confidence replies (+15% threshold) escalate immediately to `worker_small`/`worker_big`.
-- **Metrics**: `orchestrator_latent_confidence_ratio{tier}` exposes per-tier histograms so we can tune heuristics without spelunking through logs.
-- **Fallback discipline**: When latent confidence <0.45, the cascade starts at the safer tier and applies a tighter acceptance ceiling (≤0.98) before handing control to classic CoT.
+-   **Latent → Cascade hints**: The orchestrator distills each
+    `LatentReply` into a `CascadeHints` payload (confidence deltas, tier
+    override, floors/ceilings). High-confidence traces (-10% threshold,
+    floor 0.65) stay on the smaller tier; low-confidence replies (+15%
+    threshold) escalate immediately to `worker_small`/`worker_big`.
+-   **Metrics**: `orchestrator_latent_confidence_ratio{tier}` exposes
+    per-tier histograms so we can tune heuristics without spelunking
+    through logs.
+-   **Fallback discipline**: When latent confidence \<0.45, the cascade
+    starts at the safer tier and applies a tighter acceptance ceiling
+    (≤0.98) before handing control to classic CoT.
 
-### Warp-Core Search Hinting
+# ## Warp-Core Search Hinting
 
-- **Per-query probe scaling**: `computeWarpProbeScale` derives a scale factor from query complexity, keyword detection, and requested `TopK`. The value is shipped via gRPC metadata and applied inside Warp-Core’s `RetrieveTokensWithHints`.
-- **Candidate fan-out**: The same metadata carries a multiplier for IVF candidate expansion so only hard questions widen ANN search windows.
-- **Instrumentation**: `retriever_warp_probe_scale{complexity}` and `retriever_warp_candidate_multiplier{complexity}` record how often ANN knobs move, keeping Prometheus dashboards in sync with latent routing.
+-   **Per-query probe scaling**: `computeWarpProbeScale` derives a scale
+    factor from query complexity, keyword detection, and requested
+    `TopK`. The value is shipped via gRPC metadata and applied inside
+    Warp-Core's `RetrieveTokensWithHints`.
+-   **Candidate fan-out**: The same metadata carries a multiplier for
+    IVF candidate expansion so only hard questions widen ANN search
+    windows.
+-   **Instrumentation**: `retriever_warp_probe_scale{complexity}` and
+    `retriever_warp_candidate_multiplier{complexity}` record how often
+    ANN knobs move, keeping Prometheus dashboards in sync with latent
+    routing.
 
----
+------------------------------------------------------------------------
 
-**Status**: ✅ Implemented (LSC-01 complete)  
-**Next Steps**: LSC-02 (Special Tokens & Mode Switching), LSC-03 (Training Curriculum)  
+**Status**: ✅ Implemented (LSC-01 complete) **Next Steps**: LSC-02
+(Special Tokens & Mode Switching), LSC-03 (Training Curriculum)
 **Documentation Updated**: 2025-10-02

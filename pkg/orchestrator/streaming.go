@@ -16,19 +16,19 @@ import (
 // StreamChunk represents a single token/chunk in a streaming response.
 // This follows the OpenAI SSE format used by LocalAI, Ollama, and vLLM.
 type StreamChunk struct {
-	ID      string                 `json:"id"`
-	Object  string                 `json:"object"` // "chat.completion.chunk"
-	Created int64                  `json:"created"`
-	Model   string                 `json:"model"`
-	Choices []StreamChoiceChunk    `json:"choices"`
-	Usage   *TokenUsage            `json:"usage,omitempty"` // Only in final chunk
+	ID      string              `json:"id"`
+	Object  string              `json:"object"` // "chat.completion.chunk"
+	Created int64               `json:"created"`
+	Model   string              `json:"model"`
+	Choices []StreamChoiceChunk `json:"choices"`
+	Usage   *TokenUsage         `json:"usage,omitempty"` // Only in final chunk
 }
 
 // StreamChoiceChunk represents a single choice in a streaming chunk.
 type StreamChoiceChunk struct {
-	Index        int          `json:"index"`
-	Delta        StreamDelta  `json:"delta"`
-	FinishReason *string      `json:"finish_reason,omitempty"` // null except final chunk
+	Index        int         `json:"index"`
+	Delta        StreamDelta `json:"delta"`
+	FinishReason *string     `json:"finish_reason,omitempty"` // null except final chunk
 }
 
 // StreamDelta contains the incremental content.
@@ -47,9 +47,10 @@ type TokenUsage struct {
 // ParseSSEStream reads an SSE (Server-Sent Events) stream and calls the callback for each token.
 //
 // This parser handles the OpenAI-compatible streaming format:
-//   data: {"id":"123","object":"chat.completion.chunk","choices":[{"delta":{"content":"Hello"}}]}
-//   data: {"id":"123","object":"chat.completion.chunk","choices":[{"delta":{"content":" world"}}]}
-//   data: [DONE]
+//
+//	data: {"id":"123","object":"chat.completion.chunk","choices":[{"delta":{"content":"Hello"}}]}
+//	data: {"id":"123","object":"chat.completion.chunk","choices":[{"delta":{"content":" world"}}]}
+//	data: [DONE]
 //
 // Parameters:
 //   - ctx: Context for cancellation
@@ -60,12 +61,13 @@ type TokenUsage struct {
 //   - error: Parse errors, I/O errors, or callback abort
 //
 // Example:
-//   resp, _ := http.Post(url, "application/json", body)
-//   defer resp.Body.Close()
-//   err := ParseSSEStream(ctx, resp.Body, func(token string) bool {
-//       fmt.Print(token)
-//       return true // continue
-//   })
+//
+//	resp, _ := http.Post(url, "application/json", body)
+//	defer resp.Body.Close()
+//	err := ParseSSEStream(ctx, resp.Body, func(token string) bool {
+//	    fmt.Print(token)
+//	    return true // continue
+//	})
 func ParseSSEStream(ctx context.Context, reader io.Reader, callback func(token string) bool) error {
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024) // 64KB buffer, 1MB max line
@@ -133,9 +135,10 @@ func ParseSSEStream(ctx context.Context, reader io.Reader, callback func(token s
 // ParseNDJSONStream reads an NDJSON (Newline-Delimited JSON) stream.
 //
 // This parser handles the simpler NDJSON format used by some backends:
-//   {"content":"Hello"}
-//   {"content":" world"}
-//   {"done":true}
+//
+//	{"content":"Hello"}
+//	{"content":" world"}
+//	{"done":true}
 //
 // Parameters:
 //   - ctx: Context for cancellation
@@ -196,33 +199,29 @@ func ParseNDJSONStream(ctx context.Context, reader io.Reader, callback func(toke
 // StreamBufferedCallback creates a callback that buffers tokens and flushes on newlines.
 //
 // This is useful for line-by-line output instead of character-by-character:
-//   callback := StreamBufferedCallback(func(line string) bool {
-//       fmt.Println(line)
-//       return true
-//   })
-//   ParseSSEStream(ctx, reader, callback)
+//
+//	callback := StreamBufferedCallback(func(line string) bool {
+//	    fmt.Println(line)
+//	    return true
+//	})
+//	ParseSSEStream(ctx, reader, callback)
 func StreamBufferedCallback(lineCallback func(line string) bool) func(token string) bool {
-	var buffer strings.Builder
+	var buffer string
 
 	return func(token string) bool {
-		buffer.WriteString(token)
+		buffer += token
 
-		// Flush on newlines
-		if strings.Contains(token, "\n") {
-			lines := strings.Split(buffer.String(), "\n")
-			buffer.Reset()
-
-			// Keep last incomplete line in buffer
-			if !strings.HasSuffix(token, "\n") {
-				buffer.WriteString(lines[len(lines)-1])
-				lines = lines[:len(lines)-1]
+		for {
+			idx := strings.Index(buffer, "\n")
+			if idx == -1 {
+				break
 			}
 
-			// Call line callback for each complete line
-			for _, line := range lines {
-				if !lineCallback(line) {
-					return false
-				}
+			line := buffer[:idx]
+			buffer = buffer[idx+1:]
+
+			if !lineCallback(line) {
+				return false
 			}
 		}
 
@@ -233,9 +232,10 @@ func StreamBufferedCallback(lineCallback func(line string) bool) func(token stri
 // StreamCollector collects all tokens into a single string.
 //
 // Useful for testing or when you need the complete response:
-//   collector := &StreamCollector{}
-//   ParseSSEStream(ctx, reader, collector.Callback())
-//   fullText := collector.Text()
+//
+//	collector := &StreamCollector{}
+//	ParseSSEStream(ctx, reader, collector.Callback())
+//	fullText := collector.Text()
 type StreamCollector struct {
 	builder strings.Builder
 }

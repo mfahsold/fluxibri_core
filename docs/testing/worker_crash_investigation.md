@@ -7,35 +7,29 @@ updated: 2025-10-16updated: 2025-10-16
 
 ------
 
-
-
 # Phase 2 Investigation Summary# Worker Crash Investigation: Zero Operations Bug
 
+# # Overview## Executive Summary
 
+**User Request**: "it is stuck a 0 * 99 still, lets investigate this and improve real time streaming logging"**Issue**: Worker_micro crashes with SIGABRT when processing math queries involving zero (e.g., "0 * 99", "0 + 0")
 
-## Overview## Executive Summary
+**Severity**: **CRITICAL** - Blocks comprehensive testing and affects production reliability
 
+**Outcomes**:**Status**: ✅ **RESOLVED** - Root cause identified: llama.cpp grammar engine bug
 
-
-**User Request**: "it is stuck a 0 * 99 still, lets investigate this and improve real time streaming logging"**Issue**: Worker_micro crashes with SIGABRT when processing math queries involving zero (e.g., "0 * 99", "0 + 0")  
-
-**Severity**: **CRITICAL** - Blocks comprehensive testing and affects production reliability  
-
-**Outcomes**:**Status**: ✅ **RESOLVED** - Root cause identified: llama.cpp grammar engine bug  
-
-1. ✅ **Root Cause Identified**: llama.cpp grammar engine bug**Impact**: Worker enters restart loop, all tiers timeout, user sees "unable to answer"  
+1. ✅ **Root Cause Identified**: llama.cpp grammar engine bug**Impact**: Worker enters restart loop, all tiers timeout, user sees "unable to answer"
 
 2. ✅ **Streaming Logs**: Already implemented via Redis pubsub + HUD**Resolution**: See `docs/testing/CRITICAL_zero_operation_crash_RESOLVED.md` for detailed fix and workaround
 
 3. ✅ **Crash Resolution**: Documented workaround and upstream issue plan
 
-## Reproduction Steps
+# # Reproduction Steps
 
-## Investigation Timeline
+# # Investigation Timeline
 
 1. Start worker_micro with Gemma-3n-E2B-it model
 
-### 1. Initial Observation (T+0)2. Send query: `./fluxibri ask -q "What is 0 * 99?"`
+# ## 1. Initial Observation (T+0)2. Send query: `./fluxibri ask -q "What is 0 * 99?"`
 
 - Worker stuck processing "0 * 99" query3. Observe: Worker crashes with segfault after ~10 seconds
 
@@ -43,9 +37,7 @@ updated: 2025-10-16updated: 2025-10-16
 
 - Redis contained poisoned job from previous session**Reproducible**: ✅ 100% (tested 3 times)
 
-
-
-### 2. Root Cause Discovery (T+15min)## Symptoms
+# ## 2. Root Cause Discovery (T+15min)## Symptoms
 
 **Key Evidence**:
 
@@ -73,7 +65,7 @@ SIGABRT: abort[ask] job:9244f60c-155e-4d2f-81dc-26a9d38f69a4 node:worker_micro q
 
 // ... 10 seconds later ...
 
-### 3. Redis Amplification (T+20min){"level":"error","msg":"❌ [AWAIT_RESULT_TIMEOUT] Context cancelled/deadline exceeded","attempts":11}
+# ## 3. Redis Amplification (T+20min){"level":"error","msg":"❌ [AWAIT_RESULT_TIMEOUT] Context cancelled/deadline exceeded","attempts":11}
 
 **Discovery**: Poisoned jobs persisted in Redis caused restart loop{"level":"warn","msg":"⚠️ [CASCADE_ESCALATION] Worker tier failed, escalating","next_tier":"small"}
 
@@ -97,13 +89,11 @@ OKgithub.com/mfahsold/fluxibri_core/pkg/simpleworker.Run.func4()
 
 ```    simpleworker.go:1062 +0xfc
 
-
-
 **Impact**: Worker would restart, pull same job, crash again → infinite loopfault   0x0
 
 ```
 
-### 4. Crash Validation (T+30min)
+# ## 4. Crash Validation (T+30min)
 
 **Testing**:### Container Status
 
@@ -115,8 +105,6 @@ OKgithub.com/mfahsold/fluxibri_core/pkg/simpleworker.Run.func4()
 
 - ❌ "zero times ninety-nine" → CRASH (semantic)```
 
-
-
 **Critical Insight**: ## Analysis
 
 - Crash only when **input prompt** contains "0" as standalone token
@@ -127,13 +115,13 @@ OKgithub.com/mfahsold/fluxibri_core/pkg/simpleworker.Run.func4()
 
 - **Function**: `Run.func4()` (goroutine 236)
 
-## Streaming Logs Analysis- **Line**: `simpleworker.go:1062`
+# # Streaming Logs Analysis- **Line**: `simpleworker.go:1062`
 
 - **Error**: Segmentation fault (signal 11)
 
-### Current Implementation (Already Built-In! 🎉)
+# ## Current Implementation (Already Built-In! 🎉)
 
-### Timeline
+# ## Timeline
 
 **File**: `cmd/fluxibri/commands/ask.go`1. **T+0s**: Orchestrator enqueues job to Redis queue `jobs.micro`
 
@@ -165,8 +153,6 @@ OKgithub.com/mfahsold/fluxibri_core/pkg/simpleworker.Run.func4()
 
    - Fallback: prints final answer if stream unavailable## Hypothesis
 
-
-
 3. **Cascade Events** (Lines 400-500):### Primary Suspect: llama.cpp / Model Issue
 
    - `CASCADE_START`: Shows complexity + initial tier
@@ -175,11 +161,9 @@ OKgithub.com/mfahsold/fluxibri_core/pkg/simpleworker.Run.func4()
 
    - `CASCADE_CONFIDENCE`: Shows score + threshold + decision1. ✅ Simple math works: "7 * 8" = "56" (4s latency)
 
-   - `CASCADE_ESCALATE`: Shows from→to tier + reason2. ✅ Negative numbers work: "-5 + 10" = "5"  
+   - `CASCADE_ESCALATE`: Shows from→to tier + reason2. ✅ Negative numbers work: "-5 + 10" = "5"
 
    - `CASCADE_COMPLETE`: Shows final metrics3. ❌ Zero operations crash: "0 * 99", "0 + 0"
-
-
 
 **Example Output** (when Redis available):**Possible Causes**:
 
@@ -203,7 +187,7 @@ tokens:8 | elapsed:04.2 | rate:1.9 tps | workers:worker_micro=8 tok@1.9 tps [job
 
 Likely in job processing goroutine:
 
-### Why HUD Was Disabled```go
+# ## Why HUD Was Disabled```go
 
 // Hypothesis based on line number
 
@@ -235,7 +219,7 @@ if err := rdb.Ping(pingCtx).Err(); err != nil {        }
 
 ```
 
-### Phase 1: Isolate Root Cause (15 minutes)
+# ## Phase 1: Isolate Root Cause (15 minutes)
 
 **Possible Reasons**:
 
@@ -277,13 +261,9 @@ redis-cli -h localhost -p 6379 PING3. **Test with different quantization**:
 
    ./fluxibri ask -q "What is 0 + 0?" --tier small
 
-## Resolution Plan   ```
+# # Resolution Plan   ```
 
-
-
-### Immediate: Grammar Workaround (30 min)### Phase 2: Add Debug Logging (30 minutes)
-
-
+# ## Immediate: Grammar Workaround (30 min)### Phase 2: Add Debug Logging (30 minutes)
 
 **Strategy**: Disable grammar constraints for zero-containing queries1. **Worker-side logging**:
 
@@ -291,15 +271,13 @@ redis-cli -h localhost -p 6379 PING3. **Test with different quantization**:
 
 **Implementation** (pseudocode):   - Log job receipt, preprocessing, llama call, result
 
-```go   
+```go
 
 // pkg/orchestrator/worker_cascade.go2. **llama.cpp verbose mode**:
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {   - Enable llama debug logging
 
     query := req.GetQueryText()   - Check for errors before crash
-
-    
 
     // Workaround for llama.cpp grammar bug with token "0"3. **Orchestrator timeout logging**:
 
@@ -311,23 +289,19 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 
     }### Phase 3: Workarounds (10 minutes)
 
-    
-
     // ... existing cascade logic1. **Input sanitization**:
 
 }   - Detect zero-only queries
 
    - Return hardcoded "0" answer
 
-func containsStandaloneZero(s string) bool {   
+func containsStandaloneZero(s string) bool {
 
     return regexp.MustCompile(`\b0\b|zero`).MatchString(strings.ToLower(s))2. **Grammar fallback**:
 
 }   - Disable grammar for edge cases
 
 ```   - Use free-form generation
-
-
 
 **Trade-offs**:### Phase 4: Upstream Investigation (if needed)
 
@@ -341,9 +315,7 @@ func containsStandaloneZero(s string) bool {
 
 - ❌ Needs per-query confidence adjustment   - File bug report with repro case
 
-
-
-### Short-term: Upstream Issue (1 week)2. **Model issue**:
+# ## Short-term: Upstream Issue (1 week)2. **Model issue**:
 
    - Test with different model (Phi-3, Mistral)
 
@@ -365,11 +337,11 @@ func containsStandaloneZero(s string) bool {
 
 # - "0 * 99"
 
-3. Test with newer versions weekly# - "0 + 0"  
+3. Test with newer versions weekly# - "0 + 0"
 
 # - "1000 - 1000"
 
-### Long-term: Alternative Approaches (2-4 weeks)
+# ## Long-term: Alternative Approaches (2-4 weeks)
 
 # SAFE TO TEST:
 
@@ -380,8 +352,6 @@ func containsStandaloneZero(s string) bool {
 # Current (crashes):# - "123 * 456"
 
 number ::= "-"? ([0-9] | [1-9][0-9]{1,3}) ("." [0-9]{1,2})?```
-
-
 
 # Alternative (may avoid bug):## Impact Assessment
 
@@ -411,13 +381,11 @@ number ::= "0" | ([1-9][0-9]*) ("." [0-9]+)?
 
 - User asks: "What is 0 * 99?"
 
-## Testing Validation- System: Waits 10s → Escalates → Waits 10s → Escalates → Waits 10s
+# # Testing Validation- System: Waits 10s → Escalates → Waits 10s → Escalates → Waits 10s
 
 - Result: "I'm sorry, I was unable to answer this query" (after 30s)
 
-### Regression Suite- Expected: "0" (in 4s)
-
-
+# ## Regression Suite- Expected: "0" (in 4s)
 
 ```bash## Next Actions
 
@@ -437,8 +405,6 @@ number ::= "0" | ([1-9][0-9]*) ("." [0-9]+)?
 
 ./fluxibri ask "What is 1 + 0?"   # Expected: 1## Related Files
 
-
-
 # Edge cases- **Crash location**: `pkg/simpleworker/simpleworker.go:1062`
 
 ./fluxibri ask "What is -0 + 5?"  # Expected: 5- **Grammar definition**: `pkg/grammars/math_answer.gbnf`
@@ -447,11 +413,7 @@ number ::= "0" | ([1-9][0-9]*) ("." [0-9]+)?
 
 ```- **Results**: `docs/testing/phase2_model_upgrade_results.md`
 
-
-
-### Comprehensive Benchmark## References
-
-
+# ## Comprehensive Benchmark## References
 
 ```bash- Worker restart policy: `deploy/compose/docker-compose.yml`
 
@@ -463,15 +425,11 @@ number ::= "0" | ([1-9][0-9]*) ("." [0-9]+)?
 
 ```---
 
+# # Metrics & Monitoring**Last Updated**: 2025-10-16
 
+**Priority**: **P0** (Critical production bug)
 
-## Metrics & Monitoring**Last Updated**: 2025-10-16  
-
-**Priority**: **P0** (Critical production bug)  
-
-### New Metrics (Proposed)**Assigned**: Under investigation
-
-
+# ## New Metrics (Proposed)**Assigned**: Under investigation
 ```prometheus
 # Counter: Queries using grammar workaround
 grammar_disabled_workaround_total{reason="zero_token"}
@@ -483,7 +441,7 @@ grammar_disabled_accuracy{category="math"}
 query_latency_seconds{grammar_disabled="true"}
 ```
 
-### Success Criteria
+# ## Success Criteria
 
 - ✅ Zero operations complete successfully (no crash)
 - ✅ Benchmark: 10/10 tests pass (100% accuracy)
@@ -491,9 +449,9 @@ query_latency_seconds{grammar_disabled="true"}
 - ✅ Latency < 10s for simple math
 - ✅ Upstream issue filed and tracked
 
-## Lessons Learned
+# # Lessons Learned
 
-### Technical Insights
+# ## Technical Insights
 
 1. **Grammar constraints are powerful but fragile**
    - Edge cases in grammar engines can cause crashes
@@ -510,7 +468,7 @@ query_latency_seconds{grammar_disabled="true"}
    - Issue was Redis connectivity, not missing logs
    - Document Redis as **required** for HUD (not optional)
 
-### Process Improvements
+# ## Process Improvements
 
 1. **Edge case testing upfront**
    - Include zero in initial test matrix
@@ -527,7 +485,7 @@ query_latency_seconds{grammar_disabled="true"}
    - Subscribe to release notifications
    - Test new versions in staging before production
 
-## Next Steps
+# # Next Steps
 
 - [ ] Implement grammar workaround (`containsStandaloneZero()`)
 - [ ] Add unit tests for zero detection
@@ -538,7 +496,7 @@ query_latency_seconds{grammar_disabled="true"}
 - [ ] Monitor upstream for fix
 - [ ] Document Redis requirement for HUD in user guide
 
-## Related Documents
+# # Related Documents
 
 - `docs/testing/CRITICAL_zero_operation_crash_RESOLVED.md` - Detailed fix documentation
 - `docs/testing/worker_crash_investigation.md` - Initial investigation
@@ -547,8 +505,8 @@ query_latency_seconds{grammar_disabled="true"}
 
 ---
 
-**Investigation Status**: ✅ COMPLETE  
-**Root Cause**: llama.cpp grammar engine bug  
-**Workaround**: Disable grammar for zero-containing queries  
-**Upstream Action**: File GitHub issue + monitor releases  
+**Investigation Status**: ✅ COMPLETE
+**Root Cause**: llama.cpp grammar engine bug
+**Workaround**: Disable grammar for zero-containing queries
+**Upstream Action**: File GitHub issue + monitor releases
 **Timeline**: 30min implementation + 2h testing + 1-2w upstream tracking

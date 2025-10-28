@@ -1,38 +1,30 @@
----
-title: "Energy-Aware Orchestration: Implementation Roadmap"
-summary: "Concrete implementation steps to enable single energy-aware endpoint with llm-d worker control"
-updated: 2025-10-28
----
+# # Quick Start: 3 Phases (6-8 Weeks)
 
-## Quick Start: 3 Phases (6-8 Weeks)
+    Phase 1: Foundation (Week 1-2)
+    ├─ Parse Energy Headers
+    ├─ Create EnergyOptimizer heuristics
+    └─ Store energy budget in gRPC request
 
-```
-Phase 1: Foundation (Week 1-2)
-├─ Parse Energy Headers
-├─ Create EnergyOptimizer heuristics  
-└─ Store energy budget in gRPC request
+    Phase 2: Integration (Week 3-4)
+    ├─ Modify tier selection with energy awareness
+    ├─ Adjust cascade execution for energy constraints
+    └─ Add backend routing for hardware
 
-Phase 2: Integration (Week 3-4)
-├─ Modify tier selection with energy awareness
-├─ Adjust cascade execution for energy constraints
-└─ Add backend routing for hardware
+    Phase 3: Observability (Week 5-8)
+    ├─ Prometheus metrics
+    ├─ OpenWeb UI integration
+    ├─ Monitoring dashboard
+    └─ Performance tuning
 
-Phase 3: Observability (Week 5-8)
-├─ Prometheus metrics
-├─ OpenWeb UI integration
-├─ Monitoring dashboard
-└─ Performance tuning
-```
+------------------------------------------------------------------------
 
----
+# # Phase 1: Foundation (2 Weeks)
 
-## Phase 1: Foundation (2 Weeks)
-
-### Task 1.1: Proto Extension (Day 1)
+# ## Task 1.1: Proto Extension (Day 1)
 
 **File**: `proto/fluxibri/orchestrator/grpc_api.proto`
 
-```protobuf
+``` protobuf
 // Add to QueryRequest message:
 message QueryRequest {
   string session_id = 1;
@@ -41,7 +33,7 @@ message QueryRequest {
   int32 max_tokens = 4;
   string mode = 5;
   bool interactive_web_research = 6;
-  
+
   // NEW: Energy Fields (days 1-2)
   EnergySignals energy_signals = 7;
   EnergyBudget energy_budget = 8;
@@ -89,13 +81,12 @@ message EnergyBudget {
 }
 ```
 
-**Steps**:
-1. Add messages to proto file
-2. Run `protoc` to regenerate Go code
-3. Update orchestrator package imports
+**Steps**: 1. Add messages to proto file 2. Run `protoc` to regenerate
+Go code 3. Update orchestrator package imports
 
 **Verification**:
-```bash
+
+``` bash
 cd proto
 protoc --go_out=. --go-grpc_out=. fluxibri/orchestrator/grpc_api.proto
 grep -r "EnergySignals" ../pkg/  # Should find generated code
@@ -103,30 +94,30 @@ grep -r "EnergySignals" ../pkg/  # Should find generated code
 
 **Time Estimate**: 2 hours
 
----
+------------------------------------------------------------------------
 
-### Task 1.2: HTTP Header Parsing (Day 1-2)
+# ## Task 1.2: HTTP Header Parsing (Day 1-2)
 
 **File**: `cmd/api_server/main.go`
 
-```go
+``` go
 // Add new function around line 450:
 func parseEnergySignals(ctx *fasthttp.RequestCtx) *pb.EnergySignals {
     signals := &pb.EnergySignals{
         TimestampUnixMs: time.Now().UnixMilli(),
     }
-    
+
     // Parse X-Energy-Solar header
     if solarJSON := string(ctx.Request.Header.Peek("X-Energy-Solar")); solarJSON != "" {
         var solar pb.SolarSignal
         if err := json.Unmarshal([]byte(solarJSON), &solar); err == nil {
             signals.Solar = &solar
-            logging.Logger.Debug("Parsed X-Energy-Solar", 
+            logging.Logger.Debug("Parsed X-Energy-Solar",
                 zap.Float32("generation_w", solar.CurrentPowerGenerationW),
                 zap.Float32("battery_pct", solar.BatteryStatePercent))
         }
     }
-    
+
     // Parse X-Energy-Price header
     if priceJSON := string(ctx.Request.Header.Peek("X-Energy-Price")); priceJSON != "" {
         var price pb.PriceSignal
@@ -134,7 +125,7 @@ func parseEnergySignals(ctx *fasthttp.RequestCtx) *pb.EnergySignals {
             signals.Price = &price
         }
     }
-    
+
     // Parse X-Energy-Hardware header
     if hwJSON := string(ctx.Request.Header.Peek("X-Energy-Hardware")); hwJSON != "" {
         var hw pb.HardwareSignal
@@ -142,7 +133,7 @@ func parseEnergySignals(ctx *fasthttp.RequestCtx) *pb.EnergySignals {
             signals.Hardware = &hw
         }
     }
-    
+
     // Fallback: Environment variables if headers not provided
     if signals.Solar == nil {
         signals.Solar = getDefaultSolarSignal()
@@ -153,7 +144,7 @@ func parseEnergySignals(ctx *fasthttp.RequestCtx) *pb.EnergySignals {
     if signals.Hardware == nil {
         signals.Hardware = getDefaultHardwareSignal()
     }
-    
+
     return signals
 }
 
@@ -176,14 +167,13 @@ askReq := &pb.QueryRequest{
 }
 ```
 
-**Steps**:
-1. Add parseEnergySignals() function
-2. Add default signal functions
-3. Call in HTTP handler before creating QueryRequest
-4. Add logging for debugging
+**Steps**: 1. Add parseEnergySignals() function 2. Add default signal
+functions 3. Call in HTTP handler before creating QueryRequest 4. Add
+logging for debugging
 
 **Verification**:
-```bash
+
+``` bash
 # Test with curl
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "X-Energy-Solar: {\"battery_state_percent\": 85}" \
@@ -195,13 +185,13 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Time Estimate**: 3 hours
 
----
+------------------------------------------------------------------------
 
-### Task 1.3: EnergyOptimizer Heuristics (Day 3-4)
+# ## Task 1.3: EnergyOptimizer Heuristics (Day 3-4)
 
 **File**: `pkg/orchestrator/energy_optimizer.go` (NEW)
 
-```go
+``` go
 // Create new file with EnergyOptimizer struct and methods
 package orchestrator
 
@@ -226,19 +216,19 @@ func (opt *EnergyOptimizer) CalculateEnergyBudget(
 ) *pb.EnergyBudget {
     // 1. Calculate available energy
     available := opt.calculateAvailableEnergy(signals)
-    
+
     // 2. Determine priority
     priority := opt.determinePriority(signals)
-    
+
     // 3. Determine mode
     mode := opt.determineBudgetMode(signals, available)
-    
+
     // 4. Calculate latency SLA
     latencySLA := opt.calculateLatencySLA(signals, mode)
-    
+
     // 5. Select preferred workers
     preferred := opt.selectPreferredWorkers(signals)
-    
+
     return &pb.EnergyBudget{
         AvailableMws: available,
         Priority:     priority,
@@ -253,19 +243,19 @@ func (opt *EnergyOptimizer) calculateAvailableEnergy(signals *pb.EnergySignals) 
     if signals.Solar == nil {
         return 0
     }
-    
+
     // Battery available (mW·s)
     batteryMWs := signals.Solar.BatteryAvailableMwh * 1_000 * 3_600
-    
+
     // Solar forecast (mW·s)
     solarMWs := signals.Solar.ForecastedPowerNext1hW * 1_000 * 3_600
-    
+
     // Total available
     total := batteryMWs + solarMWs
-    
+
     // Reserve 10% for system
     reserve := total * 0.1
-    
+
     return total - reserve
 }
 
@@ -274,20 +264,20 @@ func (opt *EnergyOptimizer) determinePriority(signals *pb.EnergySignals) string 
     if signals.Solar == nil || signals.Price == nil {
         return "balanced"
     }
-    
+
     battery := signals.Solar.BatteryStatePercent
     pricePercentile := signals.Price.PricePercentile
-    
+
     // High battery + cheap price → go for quality
     if battery > 0.8 || pricePercentile < 0.2 {
         return "quality"
     }
-    
+
     // Low battery + expensive price → efficiency
     if battery < 0.3 || pricePercentile > 0.8 {
         return "efficiency"
     }
-    
+
     return "balanced"
 }
 
@@ -296,20 +286,20 @@ func (opt *EnergyOptimizer) determineBudgetMode(signals *pb.EnergySignals, avail
     if signals.Solar == nil {
         return "advisory"
     }
-    
+
     battery := signals.Solar.BatteryStatePercent
     gridActive := signals.Solar.GridConnectionActive
-    
+
     // Strict: Battery very low + no grid
     if battery < opt.config.StrictThreshold && !gridActive {
         return "strict"
     }
-    
+
     // Dynamic: Normal ops
     if battery > 0.2 {
         return "dynamic"
     }
-    
+
     // Advisory: Plenty available
     return "advisory"
 }
@@ -333,31 +323,30 @@ func (opt *EnergyOptimizer) selectPreferredWorkers(signals *pb.EnergySignals) []
     if signals.Hardware == nil || len(signals.Hardware.AvailableWorkers) == 0 {
         return []string{"localai", "ollama"}  // defaults
     }
-    
+
     priority := opt.determinePriority(signals)
-    
+
     // In efficiency mode: prefer CPU
     if priority == "efficiency" {
         return []string{"ollama-micro", "localai-cpu"}
     }
-    
+
     // In quality mode: prefer GPU if available
     if priority == "quality" && signals.Hardware.GpuUtilization < 0.8 {
         return []string{"localai-gpu", "localai-cpu"}
     }
-    
+
     return signals.Hardware.AvailableWorkers
 }
 ```
 
-**Steps**:
-1. Create new file `pkg/orchestrator/energy_optimizer.go`
-2. Implement EnergyOptimizer struct
-3. Implement all heuristic methods
-4. Add unit tests in `energy_optimizer_test.go`
+**Steps**: 1. Create new file `pkg/orchestrator/energy_optimizer.go` 2.
+Implement EnergyOptimizer struct 3. Implement all heuristic methods 4.
+Add unit tests in `energy_optimizer_test.go`
 
 **Unit Tests**:
-```go
+
+``` go
 func TestCalculateEnergyBudget_HighBattery(t *testing.T) {
     opt := &EnergyOptimizer{config: EnergyOptimizerConfig{StrictThreshold: 0.3}}
     signals := &pb.EnergySignals{
@@ -369,9 +358,9 @@ func TestCalculateEnergyBudget_HighBattery(t *testing.T) {
         },
         Price: &pb.PriceSignal{PricePercentile: 0.1},
     }
-    
+
     budget := opt.CalculateEnergyBudget(signals)
-    
+
     assert.Equal(t, "quality", budget.Priority)
     assert.Equal(t, "advisory", budget.Mode)
     assert.Greater(t, budget.AvailableMws, float32(10_000_000))
@@ -388,9 +377,9 @@ func TestCalculateEnergyBudget_LowBattery(t *testing.T) {
         },
         Price: &pb.PriceSignal{PricePercentile: 0.9},
     }
-    
+
     budget := opt.CalculateEnergyBudget(signals)
-    
+
     assert.Equal(t, "efficiency", budget.Priority)
     assert.Equal(t, "strict", budget.Mode)
     assert.Equal(t, int32(5000), budget.MaxLatencyMs)
@@ -399,15 +388,15 @@ func TestCalculateEnergyBudget_LowBattery(t *testing.T) {
 
 **Time Estimate**: 4 hours
 
----
+------------------------------------------------------------------------
 
-## Phase 2: Integration (2 Weeks)
+# # Phase 2: Integration (2 Weeks)
 
-### Task 2.1: Orchestrator Energy Awareness (Day 1-3)
+# ## Task 2.1: Orchestrator Energy Awareness (Day 1-3)
 
 **File**: `pkg/orchestrator/server.go` - ERWEITERN
 
-```go
+``` go
 // In Ask() method, after existing code (around line 750):
 
 // NEW: Extract energy signals from request
@@ -435,7 +424,8 @@ logging.Logger.Info("Worker tier selected",
 ```
 
 **New function**:
-```go
+
+``` go
 func (s *Server) selectWorkerTierWithEnergy(
     query string,
     complexity *QueryComplexity,
@@ -443,38 +433,36 @@ func (s *Server) selectWorkerTierWithEnergy(
 ) string {
     // Step 1: Base tier from complexity
     baseTier := s.mapComplexityToTier(complexity)
-    
+
     // Step 2: Adjust by energy budget
     adjusted := s.adjustTierByEnergyBudget(baseTier, budget)
-    
+
     // Step 3: Select available worker
     final := s.selectAvailableWorker(adjusted, budget.PreferredWorkers)
-    
+
     return final
 }
 ```
 
-**Steps**:
-1. Create selectWorkerTierWithEnergy()
-2. Modify existing selectWorkerTier() call
-3. Update cascade hints with energy info
-4. Add logging
+**Steps**: 1. Create selectWorkerTierWithEnergy() 2. Modify existing
+selectWorkerTier() call 3. Update cascade hints with energy info 4. Add
+logging
 
 **Time Estimate**: 3 hours
 
----
+------------------------------------------------------------------------
 
-### Task 2.2: Cascade Energy Control (Day 4-5)
+# ## Task 2.2: Cascade Energy Control (Day 4-5)
 
 **File**: `pkg/orchestrator/worker_cascade.go` - ERWEITERN
 
-```go
+``` go
 // In executeWorkerCascade(), modify escalation logic:
 
 // After measuring confidence:
 shouldEscalate := s.shouldEscalateWithEnergy(
-    confidence, 
-    workerTier, 
+    confidence,
+    workerTier,
     budget,  // NEW parameter
     isComplex,
 )
@@ -488,7 +476,7 @@ if shouldEscalate {
         )
         return result  // Return best attempt
     }
-    
+
     if workerTier != "big" {
         // Escalate to next tier
         return s.escalateToHigherTier(ctx, query, workerTier, budget, isComplex)
@@ -497,7 +485,8 @@ if shouldEscalate {
 ```
 
 **New function**:
-```go
+
+``` go
 func (s *Server) shouldEscalateWithEnergy(
     confidence float32,
     tier string,
@@ -506,36 +495,36 @@ func (s *Server) shouldEscalateWithEnergy(
 ) bool {
     // Get threshold
     threshold := s.getConfidenceThreshold(tier, isComplex)
-    
+
     // Check if confidence below threshold
     if confidence >= threshold {
         return false  // Good enough
     }
-    
+
     // Don't escalate if at max tier
     if tier == "big" {
         return false
     }
-    
+
     // Check energy availability for escalation
     nextTierCost := s.estimateEnergyForTier(s.getNextTier(tier))
     if budget.Mode == "strict" && nextTierCost > budget.AvailableMws/2 {
         return false  // Not enough energy for escalation
     }
-    
+
     return true  // Escalate
 }
 ```
 
 **Time Estimate**: 3 hours
 
----
+------------------------------------------------------------------------
 
-### Task 2.3: Backend Selection with Hardware (Day 6-7)
+# ## Task 2.3: Backend Selection with Hardware (Day 6-7)
 
 **File**: `pkg/orchestrator/backend_selector.go` - ERWEITERN
 
-```go
+``` go
 // Modify SelectBackend() to use energy budget + hardware:
 
 func SelectBackend(
@@ -544,52 +533,52 @@ func SelectBackend(
     energyBudget *pb.EnergyBudget,
 ) *Backend {
     candidates := s.getCandidatesForTier(tier)
-    
+
     // Filter by energy
     candidates = s.filterByEnergyBudget(candidates, energyBudget)
-    
+
     // Filter by hardware availability
     candidates = s.filterByHardwareAvailable(candidates, hardwareSignal)
-    
+
     // Score by efficiency
     best := s.scoreByEfficiency(candidates, energyBudget.Priority)
-    
+
     return best
 }
 ```
 
 **Time Estimate**: 3 hours
 
----
+------------------------------------------------------------------------
 
-## Phase 3: Observability (4 Weeks)
+# # Phase 3: Observability (4 Weeks)
 
-### Task 3.1: Prometheus Metrics (Week 5)
+# ## Task 3.1: Prometheus Metrics (Week 5)
 
 **File**: `pkg/metrics/metrics.go` - ADD
 
-```go
+``` go
 var (
     energySolarGenerationW = prometheus.NewGaugeVec(
         prometheus.GaugeOpts{Name: "energy_solar_generation_w"},
         []string{"node"},
     )
-    
+
     energyBatteryPercent = prometheus.NewGaugeVec(
         prometheus.GaugeOpts{Name: "energy_battery_percent"},
         []string{"node"},
     )
-    
+
     orchestratorPriority = prometheus.NewCounterVec(
         prometheus.CounterOpts{Name: "orchestrator_priority_total"},
         []string{"priority"},  // efficiency, quality, balanced
     )
-    
+
     orchestratorBudgetMode = prometheus.NewCounterVec(
         prometheus.CounterOpts{Name: "orchestrator_budget_mode_total"},
         []string{"mode"},  // strict, dynamic, advisory
     )
-    
+
     cascadeEscalationsBlocked = prometheus.NewCounter(
         prometheus.CounterOpts{Name: "cascade_escalations_blocked_by_energy_total"},
     )
@@ -603,13 +592,13 @@ orchestratorBudgetMode.WithLabelValues(energyBudget.Mode).Inc()
 
 **Time Estimate**: 2 hours
 
----
+------------------------------------------------------------------------
 
-### Task 3.2: OpenWeb UI Integration (Week 6)
+# ## Task 3.2: OpenWeb UI Integration (Week 6)
 
 **File**: New UI component
 
-```typescript
+``` typescript
 // openwebui/src/lib/components/EnergyIndicator.svelte
 <script>
     import { energyStore } from '../stores/energyStore';
@@ -644,13 +633,13 @@ orchestratorBudgetMode.WithLabelValues(energyBudget.Mode).Inc()
 
 **Time Estimate**: 4 hours
 
----
+------------------------------------------------------------------------
 
-### Task 3.3: Monitoring Dashboard (Week 7-8)
+# ## Task 3.3: Monitoring Dashboard (Week 7-8)
 
 **File**: Grafana dashboard JSON
 
-```json
+``` json
 {
     "dashboard": {
         "title": "Fluxibri Energy-Aware Orchestration",
@@ -682,44 +671,47 @@ orchestratorBudgetMode.WithLabelValues(energyBudget.Mode).Inc()
 
 **Time Estimate**: 4 hours
 
----
+------------------------------------------------------------------------
 
-## Implementation Checklist
+# # Implementation Checklist
 
-### Phase 1: Foundation
-- [ ] Proto messages added
-- [ ] `protoc` regeneration successful
-- [ ] parseEnergySignals() implemented
-- [ ] Energy headers parsed in HTTP handler
-- [ ] EnergyOptimizer created with heuristics
-- [ ] Unit tests for EnergyOptimizer passing
-- [ ] Deployment tested with energy headers
+# ## Phase 1: Foundation
 
-### Phase 2: Integration
-- [ ] selectWorkerTierWithEnergy() implemented
-- [ ] selectWorkerTierWithEnergy() integrated in Ask()
-- [ ] Energy-aware tier selection tests passing
-- [ ] Cascade modified for energy-aware escalation
-- [ ] Escalation tests passing
-- [ ] Backend selection respects energy budget
-- [ ] Integration tests passing
+-   [ ] Proto messages added
+-   [ ] `protoc` regeneration successful
+-   [ ] parseEnergySignals() implemented
+-   [ ] Energy headers parsed in HTTP handler
+-   [ ] EnergyOptimizer created with heuristics
+-   [ ] Unit tests for EnergyOptimizer passing
+-   [ ] Deployment tested with energy headers
 
-### Phase 3: Observability
-- [ ] Prometheus metrics added
-- [ ] Metrics tested and recording data
-- [ ] OpenWeb UI energy indicator added
-- [ ] Grafana dashboard created
-- [ ] End-to-end test with energy signals
-- [ ] Performance benchmarks collected
-- [ ] Documentation updated
+# ## Phase 2: Integration
 
----
+-   [ ] selectWorkerTierWithEnergy() implemented
+-   [ ] selectWorkerTierWithEnergy() integrated in Ask()
+-   [ ] Energy-aware tier selection tests passing
+-   [ ] Cascade modified for energy-aware escalation
+-   [ ] Escalation tests passing
+-   [ ] Backend selection respects energy budget
+-   [ ] Integration tests passing
 
-## Quick Testing Guide
+# ## Phase 3: Observability
 
-### Manual Test 1: Energy-Aware Tier Selection
+-   [ ] Prometheus metrics added
+-   [ ] Metrics tested and recording data
+-   [ ] OpenWeb UI energy indicator added
+-   [ ] Grafana dashboard created
+-   [ ] End-to-end test with energy signals
+-   [ ] Performance benchmarks collected
+-   [ ] Documentation updated
 
-```bash
+------------------------------------------------------------------------
+
+# # Quick Testing Guide
+
+# ## Manual Test 1: Energy-Aware Tier Selection
+
+``` bash
 # Test with energy headers
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "X-Energy-Solar: {\"battery_state_percent\": 85, \"battery_available_mwh\": 8.5}" \
@@ -732,9 +724,9 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # Should see in response headers: x-tier: big (because energy abundant)
 ```
 
-### Automated Test: Energy Budgets
+# ## Automated Test: Energy Budgets
 
-```bash
+``` bash
 # Run integration tests
 cd pkg/orchestrator
 go test -v -run TestEnergyAwareOrchestration ./...
@@ -742,37 +734,40 @@ go test -v -run TestEnergyAwareOrchestration ./...
 # Expected: All energy awareness tests passing
 ```
 
----
+------------------------------------------------------------------------
 
-## Risk Mitigation
+# # Risk Mitigation
 
-| Risk | Mitigation |
-|------|-----------|
-| Energy signals unavailable | Graceful fallback to environment defaults |
-| Parsing errors in headers | Log warnings, continue with defaults |
-| Strict mode too restrictive | User can override via env var |
-| Cascade blocking escalation | Return best attempt, log reason |
-| Backend unavailable | Fallback to next preferred worker |
+  -----------------------------------------------------------------------
+  Risk                      Mitigation
+  ------------------------- ---------------------------------------------
+  Energy signals            Graceful fallback to environment defaults
+  unavailable               
 
----
+  Parsing errors in headers Log warnings, continue with defaults
 
-## Success Metrics
+  Strict mode too           User can override via env var
+  restrictive               
 
-✅ **After Phase 1**:
-- Energy signals can be parsed from HTTP headers
-- EnergyOptimizer correctly calculates budget
-- Unit tests achieve 80% coverage
+  Cascade blocking          Return best attempt, log reason
+  escalation                
 
-✅ **After Phase 2**:
-- Tier selection respects energy budget (strict mode tested)
-- Cascade respects energy constraints
-- Integration tests passing
-- Single endpoint works with energy-aware queries
+  Backend unavailable       Fallback to next preferred worker
+  -----------------------------------------------------------------------
 
-✅ **After Phase 3**:
-- Prometheus metrics show energy distribution
-- OpenWeb UI displays energy status
-- Grafana dashboard shows real-time monitoring
-- Performance benchmarks collected
-- End-to-end energy optimization working
+------------------------------------------------------------------------
 
+# # Success Metrics
+
+✅ **After Phase 1**: - Energy signals can be parsed from HTTP headers -
+EnergyOptimizer correctly calculates budget - Unit tests achieve 80%
+coverage
+
+✅ **After Phase 2**: - Tier selection respects energy budget (strict
+mode tested) - Cascade respects energy constraints - Integration tests
+passing - Single endpoint works with energy-aware queries
+
+✅ **After Phase 3**: - Prometheus metrics show energy distribution -
+OpenWeb UI displays energy status - Grafana dashboard shows real-time
+monitoring - Performance benchmarks collected - End-to-end energy
+optimization working

@@ -4,7 +4,7 @@ summary: Fixing quickstart to detect uncommitted changes and rebuild Docker imag
 updated: 2025-10-13
 ---
 
-## Problem Statement
+# # Problem Statement
 
 **Current Issue**: Docker images are not rebuilt when Go source code changes, leading to stale code running in containers even after `quickstart.sh` completes successfully.
 
@@ -20,9 +20,9 @@ updated: 2025-10-13
 - **CLI Build** (`scripts/quickstart/build.sh`): Detects `.go` file changes via `qs_up_to_date()` ✅
 - **Docker Image Build** (implicit via `./fluxibri install stack`): Uses Docker layer cache, doesn't know about code changes ❌
 
-## Current State Analysis
+# # Current State Analysis
 
-### What Works ✅
+# ## What Works ✅
 
 **1. CLI Build Detection** (`scripts/quickstart/build.sh` lines 177-182):
 ```bash
@@ -44,7 +44,7 @@ current_tag=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 
 This derives TAG from git commit hash, but doesn't check for uncommitted changes.
 
-### What's Broken ❌
+# ## What's Broken ❌
 
 **1. Docker Image Build** (no change detection):
 - `./fluxibri install stack` calls `pkg/builder/build.go`
@@ -64,9 +64,9 @@ This derives TAG from git commit hash, but doesn't check for uncommitted changes
 - No validation that TAG matches actual code in images
 - No preflight test to catch obvious errors
 
-## Solution Design
+# # Solution Design
 
-### Phase 1: Detect Uncommitted Changes ⚡ HIGH PRIORITY
+# ## Phase 1: Detect Uncommitted Changes ⚡ HIGH PRIORITY
 
 **Goal**: Make quickstart fail fast when uncommitted changes exist
 
@@ -77,7 +77,7 @@ This derives TAG from git commit hash, but doesn't check for uncommitted changes
 if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
   flux_log_warn "⚠️  Uncommitted changes detected in working directory"
   flux_log_warn "    Code changes won't be reflected in Docker images with TAG=${current_tag}"
-  
+
   if [[ "${QUICKSTART_ALLOW_DIRTY:-0}" != "1" ]]; then
     flux_log_error "❌ Cannot proceed with uncommitted changes in development mode"
     flux_log_info "Solutions:"
@@ -87,7 +87,7 @@ if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
     exit 1
   else
     flux_log_warn "    Proceeding anyway (QUICKSTART_ALLOW_DIRTY=1)"
-    # Append -dirty to TAG for visibility
+# Append -dirty to TAG for visibility
     current_tag="${current_tag}-dirty"
   fi
 fi
@@ -99,7 +99,7 @@ fi
 - ✅ Escape hatch for intentional dirty builds
 - ✅ TAG suffix shows dirty state in logs/containers
 
-### Phase 2: Smart Docker Image Rebuild 🎯 CRITICAL
+# ## Phase 2: Smart Docker Image Rebuild 🎯 CRITICAL
 
 **Goal**: Rebuild Docker images when Go source changes
 
@@ -111,27 +111,27 @@ Add change detection before bake:
 // CheckSourceChanges returns true if source code is newer than images
 func (b *Builder) CheckSourceChanges(ctx context.Context, services []string) (bool, error) {
     repoRoot := b.getRepoRoot()
-    
+
     // Get last build time from registry
     lastBuildTime, err := b.getLastImageBuildTime(ctx, services[0])
     if err != nil {
         // Can't determine, force rebuild
         return true, nil
     }
-    
+
     // Check if any .go files are newer
-    cmd := exec.CommandContext(ctx, "find", 
+    cmd := exec.CommandContext(ctx, "find",
         filepath.Join(repoRoot, "cmd"),
         filepath.Join(repoRoot, "pkg"),
         "-name", "*.go",
         "-newer", lastBuildTime.Format(time.RFC3339),
     )
-    
+
     output, err := cmd.Output()
     if err != nil {
         return true, nil // Force rebuild on error
     }
-    
+
     return len(output) > 0, nil
 }
 
@@ -141,7 +141,7 @@ if b.shouldCheckChanges() {
     if err != nil {
         return fmt.Errorf("change detection failed: %w", err)
     }
-    
+
     if changed {
         log.Info("Source changes detected, forcing rebuild")
         bakeArgs = append(bakeArgs, "--no-cache")
@@ -157,18 +157,18 @@ In `scripts/quickstart/build.sh`, add:
 
 ```bash
 if (( build_stack )); then
-  # Check if Docker images need rebuild
+# Check if Docker images need rebuild
   stack_rebuild=$force
-  
+
   if (( stack_rebuild == 0 )); then
-    # Get newest .go file mtime
+# Get newest .go file mtime
     newest_go=$(find cmd pkg -name '*.go' -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
-    
-    # Get orchestrator image build time
+
+# Get orchestrator image build time
     if img_time=$(docker inspect "localhost:5000/fluxibri-orchestrator:${TAG}" \
                     --format '{{.Created}}' 2>/dev/null); then
       img_epoch=$(date -d "$img_time" +%s)
-      
+
       if (( $(echo "$newest_go > $img_epoch" | bc -l) )); then
         flux_log_warn "Source code newer than images, forcing stack rebuild"
         stack_rebuild=1
@@ -178,7 +178,7 @@ if (( build_stack )); then
       stack_rebuild=1
     fi
   fi
-  
+
   if (( stack_rebuild )); then
     flux_run_step "Building stack images (--no-cache)" \
       ./fluxibri install stack --no-cache
@@ -195,7 +195,7 @@ fi
 - ✅ Works with uncommitted changes
 - ✅ Preserves `--force` override
 
-### Phase 3: TUI Preflight Tests 🧪 IMPORTANT
+# ## Phase 3: TUI Preflight Tests 🧪 IMPORTANT
 
 **Goal**: Add health checks to `./fluxibri up` before starting stack
 
@@ -212,14 +212,14 @@ func (m *Model) RunPreflight() []PreflightCheck {
         {Name: "Certificate validity", Fn: checkTLSCerts},
         {Name: "Model files present", Fn: checkModels},
     }
-    
+
     results := make([]PreflightCheck, 0, len(checks))
     for _, check := range checks {
         result := check
         result.Status, result.Error = check.Fn(m.config)
         results = append(results, result)
     }
-    
+
     return results
 }
 ```
@@ -246,7 +246,7 @@ Continue anyway? [Y/n]
 - ✅ Optional (can skip with flag)
 - ✅ Better UX than cryptic container failures
 
-### Phase 4: Post-Deploy Smoke Test 🔬 NICE-TO-HAVE
+# ## Phase 4: Post-Deploy Smoke Test 🔬 NICE-TO-HAVE
 
 **Goal**: Validate stack is actually working after `up`
 
@@ -262,13 +262,13 @@ func RunSmokeTests(cfg *config.Config) error {
         {Name: "API server HTTP", Fn: testAPIHealth},
         {Name: "Simple query", Fn: testSimpleQuery},
     }
-    
+
     for _, test := range tests {
         if err := test.Fn(cfg); err != nil {
             return fmt.Errorf("%s failed: %w", test.Name, err)
         }
     }
-    
+
     return nil
 }
 ```
@@ -287,9 +287,9 @@ Usage:
 - ✅ Part of development workflow
 - ✅ Can be automated in CI
 
-## Implementation Priority
+# # Implementation Priority
 
-### 🔥 Immediate (This Session)
+# ## 🔥 Immediate (This Session)
 
 1. **Phase 1**: Add uncommitted changes detection
    - Edit: `scripts/quickstart/prepare.sh`
@@ -301,7 +301,7 @@ Usage:
    - Add: mtime comparison logic
    - Test: Modify `pkg/orchestrator/server.go`, run quickstart
 
-### 📅 Short-term (Next 1-2 Days)
+# ## 📅 Short-term (Next 1-2 Days)
 
 3. **Phase 3**: TUI preflight checks
    - Create: `cmd/fluxibri/tui/preflight.go`
@@ -313,7 +313,7 @@ Usage:
    - Add: `CheckSourceChanges()` method
    - Test: Integration with bake
 
-### 🎯 Medium-term (Next Week)
+# ## 🎯 Medium-term (Next Week)
 
 5. **Phase 4**: Smoke tests
    - Create: `cmd/fluxibri/smoke_test.go`
@@ -325,9 +325,9 @@ Usage:
    - `AGENTS.md` (add new patterns)
    - `README.md` (update quickstart section)
 
-## Expected Workflow After Fix
+# # Expected Workflow After Fix
 
-### Developer Workflow (Happy Path)
+# ## Developer Workflow (Happy Path)
 
 ```bash
 # 1. Make changes
@@ -367,7 +367,7 @@ git commit -m "fix: latent reasoning math detection"
 # Output: Correct answer (new code running)
 ```
 
-### Developer Workflow (Quick Iteration)
+# ## Developer Workflow (Quick Iteration)
 
 ```bash
 # Allow dirty builds for rapid iteration
@@ -379,9 +379,9 @@ docker compose restart orchestrator
 ./fluxibri ask "test query"
 ```
 
-## Testing Plan
+# # Testing Plan
 
-### Test 1: Uncommitted Changes Detection
+# ## Test 1: Uncommitted Changes Detection
 
 ```bash
 # Setup
@@ -398,7 +398,7 @@ echo "// test" >> pkg/orchestrator/server.go
 git checkout pkg/orchestrator/server.go
 ```
 
-### Test 2: Docker Image Rebuild
+# ## Test 2: Docker Image Rebuild
 
 ```bash
 # Setup
@@ -421,7 +421,7 @@ docker inspect localhost:5000/fluxibri-orchestrator:${NEW_TAG} --format '{{.Crea
 git reset --hard HEAD~2
 ```
 
-### Test 3: TUI Preflight
+# ## Test 3: TUI Preflight
 
 ```bash
 # Stop Redis
@@ -438,7 +438,7 @@ docker stop fluxibri-redis-1
 docker start fluxibri-redis-1
 ```
 
-## Rollback Plan
+# # Rollback Plan
 
 If changes cause issues:
 
@@ -454,7 +454,7 @@ docker compose down
 ./scripts/quickstart.sh --force-build --prebuild-all
 ```
 
-## Success Metrics
+# # Success Metrics
 
 **After Implementation**:
 - ✅ No more "stale code in containers" issues
@@ -469,14 +469,14 @@ docker compose down
 - Skip rebuilds when not needed
 - Fast feedback loop
 
-## Related Documents
+# # Related Documents
 
 - `AGENTS.md` - Canonical workflow rules
 - `CHANGELOG_docker_tagging_fix.md` - TAG system design
 - `docs/technical/guides/Build_Configuration.md` - Build system
 - `docs/technical/sessions/2025-10-13_Stack_Integration_Plan.md` - Current work
 
-## Notes
+# # Notes
 
 - This fix addresses the root cause of today's debugging session
 - TLS certificate issue was a symptom of stale images

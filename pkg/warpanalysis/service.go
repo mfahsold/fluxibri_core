@@ -330,6 +330,10 @@ func (s *AnalysisService) AnalyzeImplementationRoadmap(
 	ctx context.Context,
 	req *RoadmapRequest,
 ) (*RoadmapResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("roadmap request cannot be nil")
+	}
+
 	s.logger.Info("AnalyzeImplementationRoadmap called",
 		zap.Strings("filters", req.Filter),
 		zap.Bool("include_metrics", req.IncludeMetrics),
@@ -359,6 +363,10 @@ func (s *AnalysisService) ValidateEnergyModel(
 	ctx context.Context,
 	req *EnergyValidationRequest,
 ) (*EnergyValidationResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("energy validation request cannot be nil")
+	}
+
 	s.logger.Info("ValidateEnergyModel called",
 		zap.String("hardware_profile", req.HardwareProfile),
 		zap.Int32("test_vectors", req.TestVectors),
@@ -379,6 +387,10 @@ func (s *AnalysisService) CompetitiveAnalysis(
 	ctx context.Context,
 	req *CompetitiveAnalysisRequest,
 ) (*CompetitiveAnalysisResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("competitive analysis request cannot be nil")
+	}
+
 	s.logger.Info("CompetitiveAnalysis called",
 		zap.String("analysis_type", req.AnalysisType),
 		zap.Strings("competitors", req.Competitors),
@@ -403,6 +415,10 @@ func (s *AnalysisService) QueryVectorStore(
 	ctx context.Context,
 	req *QueryVectorStoreRequest,
 ) (*QueryVectorStoreResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("query vector store request cannot be nil")
+	}
+
 	s.logger.Info("QueryVectorStore called",
 		zap.String("instance_addr", req.InstanceAddr),
 		zap.Int32("k", req.K),
@@ -422,6 +438,10 @@ func (s *AnalysisService) EmbedDocuments(
 	ctx context.Context,
 	req *EmbedDocumentsRequest,
 ) (*EmbedDocumentsResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("embed documents request cannot be nil")
+	}
+
 	s.logger.Info("EmbedDocuments called",
 		zap.Int("text_count", len(req.Texts)),
 		zap.String("model", req.Model),
@@ -441,6 +461,10 @@ func (s *AnalysisService) InspectStoreMetrics(
 	ctx context.Context,
 	req *InspectStoreMetricsRequest,
 ) (*InspectStoreMetricsResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("inspect store metrics request cannot be nil")
+	}
+
 	s.logger.Info("InspectStoreMetrics called",
 		zap.String("instance_addr", req.InstanceAddr),
 		zap.Bool("include_breakdown", req.IncludeBreakdown),
@@ -464,6 +488,10 @@ func (s *AnalysisService) OptimizeRetrievalPipeline(
 	ctx context.Context,
 	req *OptimizeRetrievalRequest,
 ) (*OptimizeRetrievalResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("optimize retrieval request cannot be nil")
+	}
+
 	s.logger.Info("OptimizeRetrievalPipeline called",
 		zap.String("instance_addr", req.InstanceAddr),
 		zap.String("constraint", req.Constraint),
@@ -485,6 +513,10 @@ func (s *AnalysisService) ValidateContextQuality(
 	ctx context.Context,
 	req *ValidateContextRequest,
 ) (*ValidateContextResponse, error) {
+	if req == nil {
+		return nil, fmt.Errorf("validate context request cannot be nil")
+	}
+
 	s.logger.Info("ValidateContextQuality called",
 		zap.String("instance_addr", req.InstanceAddr),
 		zap.Int("sample_queries", len(req.SampleQueries)),

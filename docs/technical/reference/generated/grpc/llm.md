@@ -1,30 +1,24 @@
 # Protocol Documentation
 <a name="top"></a>
 
-## Table of Contents
+# # Table of Contents
 
 - [fluxibri/llm/llm.proto](#fluxibri_llm_llm-proto)
     - [LLMRequest](#fluxibri-llm-LLMRequest)
     - [LLMResponse](#fluxibri-llm-LLMResponse)
-  
+
     - [LLMService](#fluxibri-llm-LLMService)
-  
+
 - [Scalar Value Types](#scalar-value-types)
-
-
 
 <a name="fluxibri_llm_llm-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## fluxibri/llm/llm.proto
-
-
+# # fluxibri/llm/llm.proto
 
 <a name="fluxibri-llm-LLMRequest"></a>
 
-### LLMRequest
-
-
+# ## LLMRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -32,48 +26,22 @@
 | prompt | [string](#string) |  |  |
 | model_id | [uint32](#uint32) |  |  |
 | max_tokens | [uint32](#uint32) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-llm-LLMResponse"></a>
 
-### LLMResponse
-
-
+# ## LLMResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | job_id | [string](#string) |  |  |
 | content | [string](#string) |  |  |
-
-
-
-
-
- 
-
- 
-
- 
-
-
 <a name="fluxibri-llm-LLMService"></a>
 
-### LLMService
-
-
+# ## LLMService
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | Generate | [LLMRequest](#fluxibri-llm-LLMRequest) | [LLMResponse](#fluxibri-llm-LLMResponse) stream |  |
 
- 
-
-
-
-## Scalar Value Types
+# # Scalar Value Types
 
 | .proto Type | Notes | C++ | Java | Python | Go | C# | PHP | Ruby |
 | ----------- | ----- | --- | ---- | ------ | -- | -- | --- | ---- |

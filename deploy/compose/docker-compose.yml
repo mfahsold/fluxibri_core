@@ -343,8 +343,9 @@ services:
       SCARF_NO_ANALYTICS: "${SCARF_NO_ANALYTICS:-true}"
       DO_NOT_TRACK: "${DO_NOT_TRACK:-true}"
       ANONYMIZED_TELEMETRY: "${ANONYMIZED_TELEMETRY:-false}"
-      # Disable Ollama direct connection (use Fluxibri llm-d orchestration)
-      ENABLE_OLLAMA_API: "false"
+      # Enable Ollama direct connection (for Phase 1 testing)
+      ENABLE_OLLAMA_API: "true"
+      OLLAMA_BASE_URL: "http://ollama:11434"
       # Optional: Enable RAG features
       ENABLE_RAG_WEB_SEARCH: "${ENABLE_RAG_WEB_SEARCH:-true}"
       RAG_WEB_SEARCH_ENGINE: "${RAG_WEB_SEARCH_ENGINE:-searxng}"

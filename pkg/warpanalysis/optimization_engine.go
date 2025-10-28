@@ -82,7 +82,15 @@ func (e *OptimizationEngine) Optimize(ctx context.Context, req *OptimizeRetrieva
 		IncludeBreakdown: true,
 	}
 
-	metricsResp, err := e.warpstoreClient.InspectMetrics(ctx, metricsReq)
+	var (
+		metricsResp *InspectStoreMetricsResponse
+		err         error
+	)
+	if e.warpstoreClient != nil {
+		metricsResp, err = e.warpstoreClient.InspectMetrics(ctx, metricsReq)
+	} else {
+		err = fmt.Errorf("warpstore client not configured")
+	}
 	if err != nil {
 		e.logger.Warn("Could not load live metrics, using defaults",
 			zap.String("instance_addr", req.InstanceAddr),

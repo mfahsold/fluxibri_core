@@ -1,28 +1,22 @@
----
-title: "llm-d Client API Contract"
-summary: API design for pkg/llmd/ HTTP client with SSE streaming support
-updated: 2025-10-27
----
-
 # llm-d Client API Contract
 
 **Package**: `pkg/llmd/`
 
-**Purpose**: HTTP client for llm-d Gateway API with SSE streaming support
+**Purpose**: HTTP client for llm-d Gateway API with SSE streaming
+support
 
-**Design Principles**:
-- Type-safe interface (no `interface{}` in public API)
-- Context-aware (cancellation, timeouts)
-- Generic streaming (reusable `StreamReader[T]`)
-- Error propagation (wrap errors with context)
+**Design Principles**: - Type-safe interface (no `interface{}` in public
+API) - Context-aware (cancellation, timeouts) - Generic streaming
+(reusable `StreamReader[T]`) - Error propagation (wrap errors with
+context)
 
----
+------------------------------------------------------------------------
 
-## 1. Public API Surface
+# # 1. Public API Surface
 
-### Client Struct
+# ## Client Struct
 
-```go
+``` go
 package llmd
 
 import (
@@ -62,9 +56,9 @@ func WithHTTPClient(httpClient *http.Client) ClientOption
 func WithAPIKey(apiKey string) ClientOption
 ```
 
-### Blocking Completion
+# ## Blocking Completion
 
-```go
+``` go
 // Completions sends a completion request and waits for the full response
 //
 // This is a blocking call. For streaming, use CompletionsStream.
@@ -91,9 +85,9 @@ func (c *Client) Completions(
 ) (*CompletionResponse, error)
 ```
 
-### Streaming Completion
+# ## Streaming Completion
 
-```go
+``` go
 // CompletionsStream sends a completion request and returns a stream reader
 //
 // The caller must call stream.Close() when done to release resources.
@@ -132,9 +126,9 @@ func (c *Client) CompletionsStream(
 ) (*StreamReader[*CompletionStreamChunk], error)
 ```
 
-### Model Listing
+# ## Model Listing
 
-```go
+``` go
 // Models lists available models
 //
 // Example:
@@ -148,40 +142,40 @@ func (c *Client) CompletionsStream(
 func (c *Client) Models(ctx context.Context) (*ModelsResponse, error)
 ```
 
----
+------------------------------------------------------------------------
 
-## 2. Request Types
+# # 2. Request Types
 
-### CompletionRequest
+# ## CompletionRequest
 
-```go
+``` go
 // CompletionRequest is a request for text completion
 type CompletionRequest struct {
     // Model is the model ID (e.g., "meta-llama/Llama-3.2-1B-Instruct")
     Model string `json:"model"`
-    
+
     // Prompt is the input text
     Prompt string `json:"prompt"`
-    
+
     // MaxTokens is the maximum number of tokens to generate
     // Default: 100
     MaxTokens int `json:"max_tokens,omitempty"`
-    
+
     // Temperature controls randomness (0.0 = deterministic, 2.0 = creative)
     // Default: 1.0
     Temperature float64 `json:"temperature,omitempty"`
-    
+
     // TopP controls nucleus sampling (0.0-1.0)
     // Default: 1.0
     TopP float64 `json:"top_p,omitempty"`
-    
+
     // Stop sequences (up to 4)
     Stop []string `json:"stop,omitempty"`
-    
+
     // Stream enables server-sent events
     // Default: false
     Stream bool `json:"stream,omitempty"`
-    
+
     // User identifier for abuse monitoring
     User string `json:"user,omitempty"`
 }
@@ -196,30 +190,30 @@ type CompletionRequest struct {
 func (r *CompletionRequest) Validate() error
 ```
 
----
+------------------------------------------------------------------------
 
-## 3. Response Types
+# # 3. Response Types
 
-### CompletionResponse (Blocking)
+# ## CompletionResponse (Blocking)
 
-```go
+``` go
 // CompletionResponse is a response from /v1/completions
 type CompletionResponse struct {
     // ID is a unique identifier for this completion
     ID string `json:"id"`
-    
+
     // Object is always "text_completion"
     Object string `json:"object"`
-    
+
     // Created is the Unix timestamp
     Created int64 `json:"created"`
-    
+
     // Model is the model that generated the response
     Model string `json:"model"`
-    
+
     // Choices contains the generated text
     Choices []CompletionChoice `json:"choices"`
-    
+
     // Usage contains token counts
     Usage *CompletionUsage `json:"usage,omitempty"`
 }
@@ -228,14 +222,14 @@ type CompletionResponse struct {
 type CompletionChoice struct {
     // Text is the generated text
     Text string `json:"text"`
-    
+
     // Index is the choice index (0-based)
     Index int `json:"index"`
-    
+
     // FinishReason is why generation stopped
     // Values: "stop", "length", "content_filter", "null"
     FinishReason string `json:"finish_reason"`
-    
+
     // LogProbs contains token probabilities (if requested)
     LogProbs *CompletionLogProbs `json:"logprobs,omitempty"`
 }
@@ -256,23 +250,23 @@ type CompletionLogProbs struct {
 }
 ```
 
-### CompletionStreamChunk (Streaming)
+# ## CompletionStreamChunk (Streaming)
 
-```go
+``` go
 // CompletionStreamChunk is a single SSE chunk from streaming completion
 type CompletionStreamChunk struct {
     // ID is a unique identifier for this completion
     ID string `json:"id"`
-    
+
     // Object is always "text_completion"
     Object string `json:"object"`
-    
+
     // Created is the Unix timestamp
     Created int64 `json:"created"`
-    
+
     // Model is the model that generated the response
     Model string `json:"model"`
-    
+
     // Choices contains the delta text
     Choices []CompletionStreamChoice `json:"choices"`
 }
@@ -281,24 +275,24 @@ type CompletionStreamChunk struct {
 type CompletionStreamChoice struct {
     // Text is the delta text (new tokens since last chunk)
     Text string `json:"text"`
-    
+
     // Index is the choice index (0-based)
     Index int `json:"index"`
-    
+
     // FinishReason is why generation stopped (only in last chunk)
     // Values: "stop", "length", "content_filter", null
     FinishReason *string `json:"finish_reason"`
 }
 ```
 
-### ModelsResponse
+# ## ModelsResponse
 
-```go
+``` go
 // ModelsResponse is a response from /v1/models
 type ModelsResponse struct {
     // Object is always "list"
     Object string `json:"object"`
-    
+
     // Data contains the model list
     Data []Model `json:"data"`
 }
@@ -307,25 +301,25 @@ type ModelsResponse struct {
 type Model struct {
     // ID is the model identifier
     ID string `json:"id"`
-    
+
     // Object is always "model"
     Object string `json:"object"`
-    
+
     // Created is the Unix timestamp
     Created int64 `json:"created"`
-    
+
     // OwnedBy is the organization that owns the model
     OwnedBy string `json:"owned_by"`
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## 4. Stream Reader
+# # 4. Stream Reader
 
-### StreamReader Type
+# ## StreamReader Type
 
-```go
+``` go
 // StreamReader reads SSE chunks from a streaming response
 //
 // Generic type parameter T must be a pointer to a streamable type
@@ -380,37 +374,37 @@ func (s *StreamReader[T]) Recv() (T, error)
 func (s *StreamReader[T]) Close() error
 ```
 
----
+------------------------------------------------------------------------
 
-## 5. Error Types
+# # 5. Error Types
 
-### Error Constants
+# ## Error Constants
 
-```go
+``` go
 var (
     // ErrEmptyModel is returned when Model is empty
     ErrEmptyModel = errors.New("llmd: model is required")
-    
+
     // ErrEmptyPrompt is returned when Prompt is empty
     ErrEmptyPrompt = errors.New("llmd: prompt is required")
-    
+
     // ErrInvalidTemperature is returned when Temperature is out of range
     ErrInvalidTemperature = errors.New("llmd: temperature must be 0.0-2.0")
-    
+
     // ErrInvalidTopP is returned when TopP is out of range
     ErrInvalidTopP = errors.New("llmd: top_p must be 0.0-1.0")
-    
+
     // ErrTooManyEmptyStreamMessages is returned when stream has >300 empty lines
     ErrTooManyEmptyStreamMessages = errors.New("llmd: stream had too many empty messages")
-    
+
     // ErrStreamAlreadyClosed is returned when Recv() is called on closed stream
     ErrStreamAlreadyClosed = errors.New("llmd: stream already closed")
 )
 ```
 
-### HTTPError
+# ## HTTPError
 
-```go
+``` go
 // HTTPError represents an HTTP error response
 type HTTPError struct {
     StatusCode int
@@ -430,27 +424,27 @@ func (e *HTTPError) Error() string {
 func IsHTTPError(err error, statusCode int) bool
 ```
 
----
+------------------------------------------------------------------------
 
-## 6. Usage Examples
+# # 6. Usage Examples
 
-### Example 1: Blocking Completion
+# ## Example 1: Blocking Completion
 
-```go
+``` go
 package main
 
 import (
     "context"
     "fmt"
     "time"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
 
 func main() {
     // Create client
     client := llmd.NewClient("http://llm-d-gateway.llm-d-system.svc:80")
-    
+
     // Create request
     req := &llmd.CompletionRequest{
         Model:       "meta-llama/Llama-3.2-1B-Instruct",
@@ -458,29 +452,29 @@ func main() {
         MaxTokens:   100,
         Temperature: 0.7,
     }
-    
+
     // Validate request
     if err := req.Validate(); err != nil {
         panic(err)
     }
-    
+
     // Send request with timeout
     ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
     defer cancel()
-    
+
     resp, err := client.Completions(ctx, req)
     if err != nil {
         panic(err)
     }
-    
+
     // Print response
     fmt.Println(resp.Choices[0].Text)
 }
 ```
 
-### Example 2: Streaming Completion
+# ## Example 2: Streaming Completion
 
-```go
+``` go
 package main
 
 import (
@@ -488,14 +482,14 @@ import (
     "fmt"
     "io"
     "time"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
 
 func main() {
     // Create client
     client := llmd.NewClient("http://llm-d-gateway.llm-d-system.svc:80")
-    
+
     // Create request
     req := &llmd.CompletionRequest{
         Model:       "meta-llama/Llama-3.2-1B-Instruct",
@@ -504,17 +498,17 @@ func main() {
         Temperature: 0.8,
         Stream:      true, // Enable streaming
     }
-    
+
     // Send request with timeout
     ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
     defer cancel()
-    
+
     stream, err := client.CompletionsStream(ctx, req)
     if err != nil {
         panic(err)
     }
     defer stream.Close()
-    
+
     // Read stream
     for {
         chunk, err := stream.Recv()
@@ -525,7 +519,7 @@ func main() {
         if err != nil {
             panic(err)
         }
-        
+
         // Print delta text
         if len(chunk.Choices) > 0 {
             fmt.Print(chunk.Choices[0].Text)
@@ -534,9 +528,9 @@ func main() {
 }
 ```
 
-### Example 3: Error Handling
+# ## Example 3: Error Handling
 
-```go
+``` go
 package main
 
 import (
@@ -544,21 +538,21 @@ import (
     "errors"
     "fmt"
     "time"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
 
 func completeWithRetry(client *llmd.Client, req *llmd.CompletionRequest) error {
     ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
     defer cancel()
-    
+
     resp, err := client.Completions(ctx, req)
     if err != nil {
         // Check for timeout
         if errors.Is(err, context.DeadlineExceeded) {
             return fmt.Errorf("request timed out after 30s: %w", err)
         }
-        
+
         // Check for HTTP errors
         if llmd.IsHTTPError(err, 401) {
             return fmt.Errorf("authentication failed: %w", err)
@@ -566,25 +560,25 @@ func completeWithRetry(client *llmd.Client, req *llmd.CompletionRequest) error {
         if llmd.IsHTTPError(err, 500) {
             return fmt.Errorf("server error (retryable): %w", err)
         }
-        
+
         // Unknown error
         return fmt.Errorf("completion failed: %w", err)
     }
-    
+
     fmt.Println(resp.Choices[0].Text)
     return nil
 }
 ```
 
-### Example 4: Tier Routing (Orchestrator Integration)
+# ## Example 4: Tier Routing (Orchestrator Integration)
 
-```go
+``` go
 package orchestrator
 
 import (
     "context"
     "fmt"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
 
@@ -616,25 +610,25 @@ func (o *Orchestrator) GenerateWithTier(ctx context.Context, prompt string, tier
         MaxTokens:   500,
         Temperature: 0.7,
     }
-    
+
     resp, err := o.llmdClient.Completions(ctx, req)
     if err != nil {
         return "", fmt.Errorf("generate tier=%v: %w", tier, err)
     }
-    
+
     return resp.Choices[0].Text, nil
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## 7. Testing Strategy
+# # 7. Testing Strategy
 
-### Unit Tests (pkg/llmd/)
+# ## Unit Tests (pkg/llmd/)
 
 **File**: `pkg/llmd/client_test.go`
 
-```go
+``` go
 package llmd_test
 
 import (
@@ -642,7 +636,7 @@ import (
     "net/http"
     "net/http/httptest"
     "testing"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
 
@@ -664,20 +658,20 @@ func TestCompletions_Success(t *testing.T) {
         }`))
     }))
     defer server.Close()
-    
+
     // Create client
     client := llmd.NewClient(server.URL)
-    
+
     // Send request
     resp, err := client.Completions(context.Background(), &llmd.CompletionRequest{
         Model:  "meta-llama/Llama-3.2-1B-Instruct",
         Prompt: "Hi",
     })
-    
+
     if err != nil {
         t.Fatalf("unexpected error: %v", err)
     }
-    
+
     if resp.Choices[0].Text != "Hello world" {
         t.Errorf("got %q, want %q", resp.Choices[0].Text, "Hello world")
     }
@@ -686,7 +680,7 @@ func TestCompletions_Success(t *testing.T) {
 
 **File**: `pkg/llmd/stream_test.go`
 
-```go
+``` go
 package llmd_test
 
 import (
@@ -695,7 +689,7 @@ import (
     "net/http"
     "net/http/httptest"
     "testing"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
 
@@ -704,17 +698,17 @@ func TestCompletionsStream_Success(t *testing.T) {
     server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         w.Header().Set("Content-Type", "text/event-stream")
         w.WriteHeader(200)
-        
+
         // Write SSE chunks
         w.Write([]byte(`data: {"id":"cmpl-1","object":"text_completion","created":1698765432,"model":"meta-llama/Llama-3.2-1B-Instruct","choices":[{"text":"Hello","index":0,"finish_reason":null}]}` + "\n\n"))
         w.Write([]byte(`data: {"id":"cmpl-1","object":"text_completion","created":1698765432,"model":"meta-llama/Llama-3.2-1B-Instruct","choices":[{"text":" world","index":0,"finish_reason":"stop"}]}` + "\n\n"))
         w.Write([]byte(`data: [DONE]` + "\n\n"))
     }))
     defer server.Close()
-    
+
     // Create client
     client := llmd.NewClient(server.URL)
-    
+
     // Send streaming request
     stream, err := client.CompletionsStream(context.Background(), &llmd.CompletionRequest{
         Model:  "meta-llama/Llama-3.2-1B-Instruct",
@@ -725,7 +719,7 @@ func TestCompletionsStream_Success(t *testing.T) {
         t.Fatalf("unexpected error: %v", err)
     }
     defer stream.Close()
-    
+
     // Read chunks
     var chunks []string
     for {
@@ -738,7 +732,7 @@ func TestCompletionsStream_Success(t *testing.T) {
         }
         chunks = append(chunks, chunk.Choices[0].Text)
     }
-    
+
     // Verify
     if len(chunks) != 2 {
         t.Errorf("got %d chunks, want 2", len(chunks))
@@ -752,16 +746,16 @@ func TestCompletionsStream_Success(t *testing.T) {
 }
 ```
 
-### Integration Tests (tests/llmd_integration_test.go)
+# ## Integration Tests (tests/llmd_integration_test.go)
 
-```go
+``` go
 package tests
 
 import (
     "context"
     "testing"
     "time"
-    
+
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
     "github.com/spf13/viper"
 )
@@ -770,16 +764,16 @@ func TestLLMD_RealGateway(t *testing.T) {
     if testing.Short() {
         t.Skip("skipping integration test")
     }
-    
+
     // Get Gateway URL from config
     gatewayURL := viper.GetString("LLMD_GATEWAY_URL")
     if gatewayURL == "" {
         t.Skip("LLMD_GATEWAY_URL not set")
     }
-    
+
     // Create client
     client := llmd.NewClient(gatewayURL)
-    
+
     // Test models endpoint
     models, err := client.Models(context.Background())
     if err != nil {
@@ -788,11 +782,11 @@ func TestLLMD_RealGateway(t *testing.T) {
     if len(models.Data) == 0 {
         t.Errorf("no models returned")
     }
-    
+
     // Test completion
     ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
     defer cancel()
-    
+
     resp, err := client.Completions(ctx, &llmd.CompletionRequest{
         Model:       models.Data[0].ID,
         Prompt:      "Say hello",
@@ -808,69 +802,68 @@ func TestLLMD_RealGateway(t *testing.T) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## 8. Implementation Checklist
+# # 8. Implementation Checklist
 
-### Phase 1: Core Types (30 min)
+# ## Phase 1: Core Types (30 min)
 
-- [ ] Create `pkg/llmd/types.go`
-  - [ ] `CompletionRequest` struct
-  - [ ] `CompletionResponse` struct
-  - [ ] `CompletionStreamChunk` struct
-  - [ ] `ModelsResponse` struct
-  - [ ] Error constants
-  - [ ] Validation methods
+-   [ ] Create `pkg/llmd/types.go`
+    - [ ] `CompletionRequest` struct
+    - [ ] `CompletionResponse` struct
+    - [ ] `CompletionStreamChunk` struct
+    - [ ] `ModelsResponse` struct
+    - [ ] Error constants
+    - [ ] Validation methods
 
-### Phase 2: HTTP Client (45 min)
+# ## Phase 2: HTTP Client (45 min)
 
-- [ ] Create `pkg/llmd/client.go`
-  - [ ] `Client` struct
-  - [ ] `NewClient()` constructor
-  - [ ] `ClientOption` pattern
-  - [ ] `Completions()` method
-  - [ ] `Models()` method
-  - [ ] Error handling helpers
+-   [ ] Create `pkg/llmd/client.go`
+    - [ ] `Client` struct
+    - [ ] `NewClient()` constructor
+    - [ ] `ClientOption` pattern
+    - [ ] `Completions()` method
+    - [ ] `Models()` method
+    - [ ] Error handling helpers
 
-### Phase 3: SSE Streaming (1 hour)
+# ## Phase 3: SSE Streaming (1 hour)
 
-- [ ] Create `pkg/llmd/stream.go`
-  - [ ] `StreamReader[T]` generic struct
-  - [ ] `Recv()` method (bufio.Reader pattern)
-  - [ ] `Close()` method
-  - [ ] Empty line tracking (limit 300)
-  - [ ] `[DONE]` marker detection
-  - [ ] `CompletionsStream()` method in client.go
+-   [ ] Create `pkg/llmd/stream.go`
+    - [ ] `StreamReader[T]` generic struct
+    - [ ] `Recv()` method (bufio.Reader pattern)
+    - [ ] `Close()` method
+    - [ ] Empty line tracking (limit 300)
+    - [ ] `[DONE]` marker detection
+    - [ ] `CompletionsStream()` method in client.go
 
-### Phase 4: Unit Tests (45 min)
+# ## Phase 4: Unit Tests (45 min)
 
-- [ ] Create `pkg/llmd/client_test.go`
-  - [ ] Test `Completions()` success
-  - [ ] Test `Completions()` HTTP errors
-  - [ ] Test `Completions()` timeout
-  - [ ] Test `Models()` success
+-   [ ] Create `pkg/llmd/client_test.go`
+    - [ ] Test `Completions()` success
+    - [ ] Test `Completions()` HTTP errors
+    - [ ] Test `Completions()` timeout
+    - [ ] Test `Models()` success
+-   [ ] Create `pkg/llmd/stream_test.go`
+    - [ ] Test `CompletionsStream()` success
+    - [ ] Test `CompletionsStream()` \[DONE\] marker
+    - [ ] Test `CompletionsStream()` empty lines
+    - [ ] Test `CompletionsStream()` malformed JSON
 
-- [ ] Create `pkg/llmd/stream_test.go`
-  - [ ] Test `CompletionsStream()` success
-  - [ ] Test `CompletionsStream()` [DONE] marker
-  - [ ] Test `CompletionsStream()` empty lines
-  - [ ] Test `CompletionsStream()` malformed JSON
+# ## Phase 5: Integration Tests (30 min)
 
-### Phase 5: Integration Tests (30 min)
+-   [ ] Create `tests/llmd_integration_test.go`
+    - [ ] Test real Gateway API connection
+    - [ ] Test model listing
+    - [ ] Test streaming completion
+    - [ ] Test timeout handling
 
-- [ ] Create `tests/llmd_integration_test.go`
-  - [ ] Test real Gateway API connection
-  - [ ] Test model listing
-  - [ ] Test streaming completion
-  - [ ] Test timeout handling
+------------------------------------------------------------------------
 
----
+# # 9. Configuration
 
-## 9. Configuration
+# ## Environment Variables
 
-### Environment Variables
-
-```bash
+``` bash
 # Gateway URL (required for llm-d mode)
 LLMD_GATEWAY_URL="http://llm-d-gateway.llm-d-system.svc:80"
 
@@ -889,39 +882,41 @@ LLMD_SMALL_ENDPOINT="http://llm-d-gateway.llm-d-system.svc:80"
 LLMD_BIG_ENDPOINT="http://llm-d-gateway.llm-d-system.svc:80"
 ```
 
-### Viper Integration
+# ## Viper Integration
 
-```go
+``` go
 // pkg/config/config.go
 func LoadAll() error {
     // ... existing config ...
-    
+
     // llm-d client config
     viper.SetDefault("LLMD_TIMEOUT", "30s")
     viper.SetDefault("LLMD_EMPTY_LINE_LIMIT", 300)
-    
+
     viper.BindEnv("LLMD_GATEWAY_URL")
     viper.BindEnv("LLMD_TIMEOUT")
     viper.BindEnv("LLMD_EMPTY_LINE_LIMIT")
     viper.BindEnv("LLMD_API_KEY")
-    
+
     return nil
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## 10. Migration Path
+# # 10. Migration Path
 
-### From HTTP Backends to llm-d
+# ## From HTTP Backends to llm-d
 
 **Old Code** (Ollama/vLLM direct):
-```go
+
+``` go
 resp, err := http.Post(ollamaURL+"/api/generate", "application/json", body)
 ```
 
 **New Code** (llm-d client):
-```go
+
+``` go
 resp, err := llmdClient.Completions(ctx, &llmd.CompletionRequest{
     Model:  "meta-llama/Llama-3.2-1B-Instruct",
     Prompt: prompt,
@@ -929,7 +924,8 @@ resp, err := llmdClient.Completions(ctx, &llmd.CompletionRequest{
 ```
 
 **Dual-Mode Support**:
-```go
+
+``` go
 if viper.GetBool("LLMD_ENABLED") {
     return o.generateWithLLMD(ctx, req)
 } else {
@@ -937,9 +933,9 @@ if viper.GetBool("LLMD_ENABLED") {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Status
+# # Status
 
 **Deliverable 2**: API Contract Complete ✅
 

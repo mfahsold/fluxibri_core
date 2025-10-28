@@ -422,31 +422,37 @@ func abs(x int) int {
 }
 
 func computeNDCG(scores []float32, goldPos int) float32 {
-	if len(scores) == 0 {
+	if len(scores) == 0 || goldPos < 0 || goldPos >= len(scores) {
 		return 0
 	}
 
-	// Compute DCG
-	var dcg float32
-	for i, score := range scores {
-		if score > 0 {
-			dcg += score / float32(math.Log2(float64(i+2))) // i+2 because ranking is 1-indexed
+	rankDiscount := float32(math.Log2(float64(goldPos + 2)))
+	if rankDiscount == 0 {
+		return 0
+	}
+
+	dcg := scores[goldPos] / rankDiscount
+
+	maxScore := float32(0)
+	for _, score := range scores {
+		if score > maxScore {
+			maxScore = score
 		}
 	}
-
-	// Compute ideal DCG (assume relevance of 1.0 at gold position)
-	var idcg float32
-	if goldPos >= 0 && goldPos < len(scores) {
-		idcg = 1.0 / float32(math.Log2(float64(goldPos+2)))
-	} else {
-		idcg = 1.0
+	if maxScore == 0 {
+		return 0
 	}
 
+	idcg := maxScore / float32(math.Log2(2)) // ideal position is the top rank
 	if idcg == 0 {
 		return 0
 	}
 
-	return dcg / idcg
+	ndcg := dcg / idcg
+	if ndcg > 1 {
+		return 1
+	}
+	return ndcg
 }
 
 func computeAveragePrecision(retrieved []string) float32 {

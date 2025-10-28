@@ -1,32 +1,26 @@
 # Protocol Documentation
 <a name="top"></a>
 
-## Table of Contents
+# # Table of Contents
 
 - [fluxibri/honeybadger/honey.proto](#fluxibri_honeybadger_honey-proto)
     - [Bid](#fluxibri-honeybadger-Bid)
     - [Decision](#fluxibri-honeybadger-Decision)
     - [UpdateBudgetReply](#fluxibri-honeybadger-UpdateBudgetReply)
     - [UpdateBudgetRequest](#fluxibri-honeybadger-UpdateBudgetRequest)
-  
+
     - [HoneyNegotiator](#fluxibri-honeybadger-HoneyNegotiator)
-  
+
 - [Scalar Value Types](#scalar-value-types)
-
-
 
 <a name="fluxibri_honeybadger_honey-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## fluxibri/honeybadger/honey.proto
-
-
+# # fluxibri/honeybadger/honey.proto
 
 <a name="fluxibri-honeybadger-Bid"></a>
 
-### Bid
-
-
+# ## Bid
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -34,78 +28,36 @@
 | energy_j | [double](#double) |  |  |
 | latency_ms | [double](#double) |  |  |
 | quality | [double](#double) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-honeybadger-Decision"></a>
 
-### Decision
-
-
+# ## Decision
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | granted | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-honeybadger-UpdateBudgetReply"></a>
 
-### UpdateBudgetReply
-
-
+# ## UpdateBudgetReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | ok | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-honeybadger-UpdateBudgetRequest"></a>
 
-### UpdateBudgetRequest
-
-
+# ## UpdateBudgetRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | budget | [double](#double) |  |  |
-
-
-
-
-
- 
-
- 
-
- 
-
-
 <a name="fluxibri-honeybadger-HoneyNegotiator"></a>
 
-### HoneyNegotiator
-
-
+# ## HoneyNegotiator
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | SubmitBid | [Bid](#fluxibri-honeybadger-Bid) | [Decision](#fluxibri-honeybadger-Decision) |  |
 | UpdateBudget | [UpdateBudgetRequest](#fluxibri-honeybadger-UpdateBudgetRequest) | [UpdateBudgetReply](#fluxibri-honeybadger-UpdateBudgetReply) |  |
 
- 
-
-
-
-## Scalar Value Types
+# # Scalar Value Types
 
 | .proto Type | Notes | C++ | Java | Python | Go | C# | PHP | Ruby |
 | ----------- | ----- | --- | ---- | ------ | -- | -- | --- | ---- |

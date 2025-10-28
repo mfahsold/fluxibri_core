@@ -1,246 +1,244 @@
----
-title: "LLM Output Quality Best Practices"
-summary: Research-backed techniques for improving LLM response quality and structured logging
-updated: 2025-10-12
----
-
 # LLM Output Quality Best Practices
 
-**Research Date**: 2025-10-12  
-**Status**: Research complete, implementation planned  
-**Ticket**: LLM-24
+**Research Date**: 2025-10-12 **Status**: Research complete,
+implementation planned **Ticket**: LLM-24
 
-## Executive Summary
+# # Executive Summary
 
-Based on research from OpenAI, Anthropic, HuggingFace, and llama.cpp community best practices, this document outlines proven techniques for improving LLM output quality and implementing structured logging for better observability.
+Based on research from OpenAI, Anthropic, HuggingFace, and llama.cpp
+community best practices, this document outlines proven techniques for
+improving LLM output quality and implementing structured logging for
+better observability.
 
-**Key Findings**:
-1. **Inference parameters** significantly impact output quality (temperature, top-p, repetition penalty)
-2. **Structured outputs** with JSON schemas improve reliability from 93% to 100%
-3. **Chain-of-thought** prompting with scratchpad improves accuracy by 36% (error reduction)
-4. **Sampling strategies** must match use case (creative vs factual)
-5. **Structured logging** with telemetry enables data-driven optimization
+**Key Findings**: 1. **Inference parameters** significantly impact
+output quality (temperature, top-p, repetition penalty) 2. **Structured
+outputs** with JSON schemas improve reliability from 93% to 100% 3.
+**Chain-of-thought** prompting with scratchpad improves accuracy by 36%
+(error reduction) 4. **Sampling strategies** must match use case
+(creative vs factual) 5. **Structured logging** with telemetry enables
+data-driven optimization
 
----
+------------------------------------------------------------------------
 
-## Part 1: Inference Parameters for Quality
+# # Part 1: Inference Parameters for Quality
 
-### Temperature (Critical Impact)
+# ## Temperature (Critical Impact)
 
-**What it controls**: Randomness/creativity of outputs
-- `temperature=0.0` → Deterministic, repeatable (best for factual tasks)
-- `temperature=0.7` → Balanced creativity (default for chat)
-- `temperature=1.0` → High creativity (for brainstorming, fiction)
+**What it controls**: Randomness/creativity of outputs -
+`temperature=0.0` → Deterministic, repeatable (best for factual tasks) -
+`temperature=0.7` → Balanced creativity (default for chat) -
+`temperature=1.0` → High creativity (for brainstorming, fiction)
 
-**Current Fluxibri**: Not explicitly set (uses llama.cpp defaults ~0.8)
+**Current Fluxibri**: Not explicitly set (uses llama.cpp defaults \~0.8)
 
 **Recommendation**:
-```bash
+
+``` bash
 # Per-tier temperature settings
 TEMP_MICRO=0.7   # Chat/general purpose
 TEMP_SMALL=0.5   # Factual/RAG tasks
 TEMP_BIG=0.3     # High-precision analysis
 ```
 
-**Research Sources**:
-- Llama 2 paper: "temperature=0.7 optimal for chat" (HuggingFace)
-- OpenAI GPT-4 tech report: "temperature=0 for deterministic code generation"
+**Research Sources**: - Llama 2 paper: "temperature=0.7 optimal for
+chat" (HuggingFace) - OpenAI GPT-4 tech report: "temperature=0 for
+deterministic code generation"
 
----
+------------------------------------------------------------------------
 
-### Top-P (Nucleus Sampling)
+# ## Top-P (Nucleus Sampling)
 
-**What it controls**: Probability mass cutoff for token selection
-- `top_p=1.0` → Consider all tokens (full distribution)
-- `top_p=0.9` → Consider top 90% probability mass (recommended)
-- `top_p=0.1` → Very conservative, repetitive
+**What it controls**: Probability mass cutoff for token selection -
+`top_p=1.0` → Consider all tokens (full distribution) - `top_p=0.9` →
+Consider top 90% probability mass (recommended) - `top_p=0.1` → Very
+conservative, repetitive
 
 **Current Fluxibri**: Not explicitly set
 
 **Recommendation**:
-```bash
+
+``` bash
 TOP_P=0.9  # Industry standard for balanced quality
 ```
 
-**Why it matters**: Prevents low-probability "hallucination" tokens while maintaining diversity.
+**Why it matters**: Prevents low-probability "hallucination" tokens
+while maintaining diversity.
 
-**Research Sources**:
-- "The Curious Case of Neural Text Degeneration" (Holtzman et al., 2019)
-- Anthropic Claude docs: "top_p=0.9 reduces tail divergence"
+**Research Sources**: - "The Curious Case of Neural Text Degeneration"
+(Holtzman et al., 2019) - Anthropic Claude docs: "top_p=0.9 reduces tail
+divergence"
 
----
+------------------------------------------------------------------------
 
-### Top-K Sampling
+# ## Top-K Sampling
 
-**What it controls**: Maximum number of top tokens to consider
-- `top_k=40` → Consider top 40 tokens (llama.cpp default)
-- `top_k=10` → More focused (less creative)
-- `top_k=0` → Disabled (rely on top-p)
+**What it controls**: Maximum number of top tokens to consider -
+`top_k=40` → Consider top 40 tokens (llama.cpp default) - `top_k=10` →
+More focused (less creative) - `top_k=0` → Disabled (rely on top-p)
 
 **Current Fluxibri**: Uses llama.cpp default (40)
 
 **Recommendation**: Keep at 40, use top-p as primary control
 
-**Research Sources**: llama.cpp examples show top_k=40 + top_p=0.9 combination
+**Research Sources**: llama.cpp examples show top_k=40 + top_p=0.9
+combination
 
----
+------------------------------------------------------------------------
 
-### Repetition Penalty (CRITICAL for TinyLlama)
+# ## Repetition Penalty (CRITICAL for TinyLlama)
 
-**What it controls**: Penalizes recently used tokens to prevent loops
-- `repeat_penalty=1.0` → No penalty (default, causes loops)
-- `repeat_penalty=1.1` → Mild penalty (recommended)
-- `repeat_penalty=1.3` → Strong penalty (can harm coherence)
+**What it controls**: Penalizes recently used tokens to prevent loops -
+`repeat_penalty=1.0` → No penalty (default, causes loops) -
+`repeat_penalty=1.1` → Mild penalty (recommended) - `repeat_penalty=1.3`
+→ Strong penalty (can harm coherence)
 
 **Current Fluxibri**: Not set → causing repetition in Test 3!
 
 **Recommendation**:
-```bash
+
+``` bash
 REPEAT_PENALTY=1.1      # Default for all tiers
 REPEAT_LAST_N=64        # Context window for penalty (tokens)
 ```
 
-**Evidence**: Our Test 3 ("Count from 1 to 5") showed signature block repetition:
-```
-[Your Department]
-[Your Department]
-[Your Department]
-... (repeated 50+ times)
-```
+**Evidence**: Our Test 3 ("Count from 1 to 5") showed signature block
+repetition:
+
+    [Your Department]
+    [Your Department]
+    [Your Department]
+    ... (repeated 50+ times)
 
 **Fix**: Add repetition penalty to llama.cpp generation params
 
-**Research Sources**:
-- llama.cpp simple-chat.cpp: Uses `repeat_penalty=1.1, repeat_last_n=64`
-- HuggingFace Transformers: Default `repetition_penalty=1.0` often insufficient
+**Research Sources**: - llama.cpp simple-chat.cpp: Uses
+`repeat_penalty=1.1, repeat_last_n=64` - HuggingFace Transformers:
+Default `repetition_penalty=1.0` often insufficient
 
----
+------------------------------------------------------------------------
 
-### Frequency/Presence Penalties (Advanced)
+# ## Frequency/Presence Penalties (Advanced)
 
-**What they control**: Similar to repetition penalty but different algorithms
-- `frequency_penalty` → Penalize based on token frequency in output
-- `presence_penalty` → Penalize ANY previously used token
+**What they control**: Similar to repetition penalty but different
+algorithms - `frequency_penalty` → Penalize based on token frequency in
+output - `presence_penalty` → Penalize ANY previously used token
 
-**Current Fluxibri**: Not available in llama.cpp C API (OpenAI API feature)
+**Current Fluxibri**: Not available in llama.cpp C API (OpenAI API
+feature)
 
-**Recommendation**: Use repetition_penalty instead (llama.cpp equivalent)
+**Recommendation**: Use repetition_penalty instead (llama.cpp
+equivalent)
 
----
+------------------------------------------------------------------------
 
-## Part 2: Sampling Strategy Matrix
+# # Part 2: Sampling Strategy Matrix
 
-| Use Case | Temperature | Top-P | Top-K | Repeat Penalty |
-|----------|-------------|-------|-------|----------------|
-| **Chat (micro)** | 0.7 | 0.9 | 40 | 1.1 |
-| **RAG/Factual (small)** | 0.3 | 0.9 | 40 | 1.05 |
-| **Analysis (big)** | 0.2 | 0.9 | 10 | 1.0 |
-| **Creative writing** | 0.9 | 0.95 | 50 | 1.2 |
-| **Code generation** | 0.0 | 1.0 | 0 | 1.0 |
+  Use Case                  Temperature   Top-P   Top-K   Repeat Penalty
+  ------------------------- ------------- ------- ------- ----------------
+  **Chat (micro)**          0.7           0.9     40      1.1
+  **RAG/Factual (small)**   0.3           0.9     40      1.05
+  **Analysis (big)**        0.2           0.9     10      1.0
+  **Creative writing**      0.9           0.95    50      1.2
+  **Code generation**       0.0           1.0     0       1.0
 
-**Recommendation**: Start with Chat defaults, A/B test with telemetry data
+**Recommendation**: Start with Chat defaults, A/B test with telemetry
+data
 
----
+------------------------------------------------------------------------
 
-## Part 3: Structured Outputs (JSON Mode)
+# # Part 3: Structured Outputs (JSON Mode)
 
-### OpenAI Best Practices
+# ## OpenAI Best Practices
 
-**Key Finding**: Structured outputs with JSON schemas achieve **100% reliability** vs 93% for base models
+**Key Finding**: Structured outputs with JSON schemas achieve **100%
+reliability** vs 93% for base models
 
-**Technique**: Constrained decoding with context-free grammars (CFG)
-- Pre-process JSON schema → CFG
-- During sampling, mask invalid tokens (probability → 0)
-- Guarantees output matches schema structure
+**Technique**: Constrained decoding with context-free grammars (CFG) -
+Pre-process JSON schema → CFG - During sampling, mask invalid tokens
+(probability → 0) - Guarantees output matches schema structure
 
 **Current Fluxibri**: Chat template only (no JSON schema)
 
-**Recommendation - Phase 3**:
-1. Add JSON schema support via llama.cpp grammars
-2. Use for structured tasks (e.g., code analysis, data extraction)
-3. Example grammar: `examples/json_schema_to_grammar.py` in llama.cpp
+**Recommendation - Phase 3**: 1. Add JSON schema support via llama.cpp
+grammars 2. Use for structured tasks (e.g., code analysis, data
+extraction) 3. Example grammar: `examples/json_schema_to_grammar.py` in
+llama.cpp
 
-**Use Cases**:
-- Extracting action items from meeting notes
-- Generating structured code analysis
-- Multi-step reasoning with explicit steps field
+**Use Cases**: - Extracting action items from meeting notes - Generating
+structured code analysis - Multi-step reasoning with explicit steps
+field
 
-**Research Sources**:
-- OpenAI Structured Outputs blog (August 2024)
-- llama.cpp grammar examples directory
+**Research Sources**: - OpenAI Structured Outputs blog (August 2024) -
+llama.cpp grammar examples directory
 
----
+------------------------------------------------------------------------
 
-## Part 4: Chain-of-Thought (CoT) with Scratchpad
+# # Part 4: Chain-of-Thought (CoT) with Scratchpad
 
-### Anthropic Research Findings
+# ## Anthropic Research Findings
 
-**Key Result**: Adding scratchpad for extracting relevant quotes **improved accuracy by 36%** (error reduction from 0.061 to 0.039)
+**Key Result**: Adding scratchpad for extracting relevant quotes
+**improved accuracy by 36%** (error reduction from 0.061 to 0.039)
 
-**Technique**:
-1. Add `<scratchpad>` section before answer
-2. Instruct model to extract relevant quotes first
-3. Then generate final answer based on quotes
+**Technique**: 1. Add `<scratchpad>` section before answer 2. Instruct
+model to extract relevant quotes first 3. Then generate final answer
+based on quotes
 
 **Example Prompt Template**:
-```
-<s>[INST] <<SYS>>
-You are a helpful assistant. When answering questions, first extract relevant quotes in a <scratchpad> section, then provide your answer.
-<</SYS>>
 
-{user_question} [/INST]
+    <s>[INST] <<SYS>>
+    You are a helpful assistant. When answering questions, first extract relevant quotes in a <scratchpad> section, then provide your answer.
+    <</SYS>>
 
-<scratchpad>
-Relevant quotes:
--
-</scratchpad>
+    {user_question} [/INST]
 
-Answer:
-```
+    <scratchpad>
+    Relevant quotes:
+    -
+    </scratchpad>
 
-**Benefits**:
-- Forces model to ground answers in context
-- Improves long-context recall (100K+ tokens)
-- Enables verification of reasoning chain
+    Answer:
+
+**Benefits**: - Forces model to ground answers in context - Improves
+long-context recall (100K+ tokens) - Enables verification of reasoning
+chain
 
 **Current Fluxibri**: Basic chat template only
 
-**Recommendation - Phase 2**:
-1. Add optional CoT mode for RAG queries
-2. Configure via `COT_ENABLED=1` environment variable
-3. Parse scratchpad section for telemetry/debugging
+**Recommendation - Phase 2**: 1. Add optional CoT mode for RAG queries
+2. Configure via `COT_ENABLED=1` environment variable 3. Parse
+scratchpad section for telemetry/debugging
 
-**Research Sources**:
-- Anthropic "Prompting Long Context" blog (Sept 2023)
-- Experiment on 70K/95K token documents
+**Research Sources**: - Anthropic "Prompting Long Context" blog (Sept
+2023) - Experiment on 70K/95K token documents
 
----
+------------------------------------------------------------------------
 
-## Part 5: Structured Logging & Telemetry
+# # Part 5: Structured Logging & Telemetry
 
-### Current State Analysis
+# ## Current State Analysis
 
 **Problems with current logging**:
-```
-2025-10-12T23:43:46+02:00  INFO  Generate finished in 1.631582786s
-```
-- No structured fields (just text)
-- No inference parameters logged
-- No quality metrics (perplexity, token probabilities)
-- Hard to query/aggregate
+
+    2025-10-12T23:43:46+02:00  INFO  Generate finished in 1.631582786s
+
+-   No structured fields (just text)
+-   No inference parameters logged
+-   No quality metrics (perplexity, token probabilities)
+-   Hard to query/aggregate
 
 **Industry Best Practices** (OpenAI, Anthropic, HuggingFace):
 
-1. **Structured JSON logging**
-2. **Per-token telemetry** (optional, debug mode)
-3. **Request tracing** (request_id, session_id)
-4. **Quality metrics** (latency, throughput, confidence)
+1.  **Structured JSON logging**
+2.  **Per-token telemetry** (optional, debug mode)
+3.  **Request tracing** (request_id, session_id)
+4.  **Quality metrics** (latency, throughput, confidence)
 
----
+------------------------------------------------------------------------
 
-### Recommended Logging Schema
+# ## Recommended Logging Schema
 
-```json
+``` json
 {
   "timestamp": "2025-10-12T23:43:46Z",
   "level": "INFO",
@@ -294,14 +292,15 @@ Answer:
 }
 ```
 
----
+------------------------------------------------------------------------
 
-### Token-Level Telemetry (Debug Mode)
+# ## Token-Level Telemetry (Debug Mode)
 
 **Enable with**: `LOG_TOKEN_STREAM=1` (already implemented!)
 
 **Enhanced token logging**:
-```json
+
+``` json
 {
   "event": "token_generated",
   "request_id": "...",
@@ -319,53 +318,46 @@ Answer:
 }
 ```
 
-**Use Cases**:
-- Debugging hallucinations (low-probability tokens)
-- Identifying uncertainty (high entropy in top-k)
-- A/B testing sampling parameters
+**Use Cases**: - Debugging hallucinations (low-probability tokens) -
+Identifying uncertainty (high entropy in top-k) - A/B testing sampling
+parameters
 
----
+------------------------------------------------------------------------
 
-### Implementation Recommendations
+# ## Implementation Recommendations
 
-**Phase 1: Core Structured Logging** (Low-hanging fruit)
-1. Add structured logger to `pkg/llm_service/llama_native.go`
-2. Log inference parameters at generation start
-3. Log performance metrics at completion
+**Phase 1: Core Structured Logging** (Low-hanging fruit) 1. Add
+structured logger to `pkg/llm_service/llama_native.go` 2. Log inference
+parameters at generation start 3. Log performance metrics at completion
 4. Use existing `pkg/logging` infrastructure (zap already structured!)
 
-**Phase 2: Quality Metrics**
-1. Extract log probabilities from llama.cpp
-2. Calculate perplexity, entropy
-3. Add confidence scoring
+**Phase 2: Quality Metrics** 1. Extract log probabilities from llama.cpp
+2. Calculate perplexity, entropy 3. Add confidence scoring
 
-**Phase 3: Token Telemetry**
-1. Enhance `LOG_TOKEN_STREAM=1` mode with probabilities
-2. Add top-k alternatives logging
-3. Stream to Redis for real-time monitoring
+**Phase 3: Token Telemetry** 1. Enhance `LOG_TOKEN_STREAM=1` mode with
+probabilities 2. Add top-k alternatives logging 3. Stream to Redis for
+real-time monitoring
 
-**Phase 4: Analytics Dashboard**
-1. Aggregate logs in PostgreSQL/ClickHouse
-2. Build Grafana dashboard:
-   - Latency percentiles (p50, p95, p99)
-   - Tokens/sec throughput
-   - Error rates by tier
-   - Parameter impact analysis
+**Phase 4: Analytics Dashboard** 1. Aggregate logs in
+PostgreSQL/ClickHouse 2. Build Grafana dashboard: - Latency percentiles
+(p50, p95, p99) - Tokens/sec throughput - Error rates by tier -
+Parameter impact analysis
 
----
+------------------------------------------------------------------------
 
-## Part 6: Implementation Plan
+# # Part 6: Implementation Plan
 
-### Priority 1: Fix Repetition (IMMEDIATE)
+# ## Priority 1: Fix Repetition (IMMEDIATE)
 
 **Problem**: Test 3 showed severe repetition in TinyLlama output
 
 **Fix**:
-```c
+
+``` c
 // In pkg/llm_service/llama_native.go Generate() function
 llama_sampling_params sparams = llama_sampling_default_params();
 sparams.temp = 0.7;              // From env: TEMPERATURE
-sparams.top_p = 0.9;             // From env: TOP_P  
+sparams.top_p = 0.9;             // From env: TOP_P
 sparams.top_k = 40;              // From env: TOP_K
 sparams.penalty_repeat = 1.1;    // NEW: From env: REPEAT_PENALTY
 sparams.penalty_last_n = 64;     // NEW: From env: REPEAT_LAST_N
@@ -374,7 +366,8 @@ llama_sampler *sampler = llama_sampler_init_chain(sparams);
 ```
 
 **Configuration** (add to `.env.runtime`):
-```bash
+
+``` bash
 # Sampling parameters (per-tier)
 TEMPERATURE=0.7
 TOP_P=0.9
@@ -384,24 +377,24 @@ REPEAT_LAST_N=64
 ```
 
 **Testing**:
-```bash
+
+``` bash
 ./fluxibri ask "Count from 1 to 5"
 # Expected: Clean count, no repetition
 # Before: [Your Department] repeated 50+ times
 # After: "1, 2, 3, 4, 5" (clean output)
 ```
 
----
+------------------------------------------------------------------------
 
-### Priority 2: Structured Logging (HIGH VALUE)
+# ## Priority 2: Structured Logging (HIGH VALUE)
 
-**Changes**:
-1. Modify `Generate()` to log structured JSON at start/end
-2. Add performance timer wrapper
-3. Log inference parameters from config
+**Changes**: 1. Modify `Generate()` to log structured JSON at start/end
+2. Add performance timer wrapper 3. Log inference parameters from config
 
 **Example Implementation**:
-```go
+
+``` go
 // Start of Generate()
 startTime := time.Now()
 log.WithFields(zap.Object("inference_params", map[string]interface{}{
@@ -421,14 +414,15 @@ log.WithFields(zap.Object("metrics", map[string]interface{}{
 })).Info("generation_complete")
 ```
 
----
+------------------------------------------------------------------------
 
-### Priority 3: Per-Tier Parameter Tuning (OPTIMIZATION)
+# ## Priority 3: Per-Tier Parameter Tuning (OPTIMIZATION)
 
 **Rationale**: Different worker tiers optimize for different use cases
 
 **Configuration**:
-```bash
+
+``` bash
 # Micro tier - Chat/general (speed priority)
 MICRO_TEMPERATURE=0.7
 MICRO_REPEAT_PENALTY=1.1
@@ -444,14 +438,15 @@ BIG_REPEAT_PENALTY=1.0
 
 **Implementation**: Read tier-specific env vars in worker startup
 
----
+------------------------------------------------------------------------
 
-### Priority 4: CoT with Scratchpad (ADVANCED)
+# ## Priority 4: CoT with Scratchpad (ADVANCED)
 
 **Trigger**: Enable for RAG queries with `COT_ENABLED=1`
 
 **Modified System Prompt**:
-```go
+
+``` go
 systemPrompt := viper.GetString("SYSTEM_PROMPT")
 if viper.GetBool("COT_ENABLED") {
     systemPrompt += "\n\nWhen answering, first extract relevant quotes in a <scratchpad> section, then provide your final answer."
@@ -460,22 +455,24 @@ if viper.GetBool("COT_ENABLED") {
 
 **Parsing**: Extract scratchpad content for logging/debugging
 
----
+------------------------------------------------------------------------
 
-## Part 7: Testing & Validation
+# # Part 7: Testing & Validation
 
-### Test Suite for Quality Improvements
+# ## Test Suite for Quality Improvements
 
 **Test 1: Repetition Fix Validation**
-```bash
+
+``` bash
 ./fluxibri ask "Write a list of 10 items"
 # Expect: No repeated phrases/paragraphs
 ```
 
 **Test 2: Temperature Impact**
-```bash
+
+``` bash
 # Deterministic (temp=0)
-TEMPERATURE=0.0 ./fluxibri ask "What is 2+2?" 
+TEMPERATURE=0.0 ./fluxibri ask "What is 2+2?"
 # Run 5 times, expect identical answers
 
 # Creative (temp=0.9)
@@ -484,26 +481,28 @@ TEMPERATURE=0.9 ./fluxibri ask "Write a haiku"
 ```
 
 **Test 3: Structured Logging Validation**
-```bash
+
+``` bash
 # Check logs contain JSON with inference params
 docker logs compose-worker_micro-1 2>&1 | grep "generation_complete" | jq .
 # Expect: JSON with temperature, top_p, duration_ms, tokens_per_second
 ```
 
 **Test 4: CoT Accuracy**
-```bash
+
+``` bash
 # Enable CoT mode
 COT_ENABLED=1 ./fluxibri ask "Based on the context, what is the deadline for Project X?"
 # Expect: <scratchpad> with quotes, then answer
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 8: Monitoring & Observability
+# # Part 8: Monitoring & Observability
 
-### Prometheus Metrics (New)
+# ## Prometheus Metrics (New)
 
-```go
+``` go
 // Add to pkg/llm_service/metrics.go
 var (
     inferenceLatency = promauto.NewHistogramVec(
@@ -514,7 +513,7 @@ var (
         },
         []string{"model", "tier", "backend"},
     )
-    
+
     tokensPerSecond = promauto.NewGaugeVec(
         prometheus.GaugeOpts{
             Name: "llm_tokens_per_second",
@@ -522,7 +521,7 @@ var (
         },
         []string{"model", "tier"},
     )
-    
+
     qualityScore = promauto.NewGaugeVec(
         prometheus.GaugeOpts{
             Name: "llm_quality_score",
@@ -533,65 +532,63 @@ var (
 )
 ```
 
-### Grafana Dashboard Panels
+# ## Grafana Dashboard Panels
 
-1. **Latency Distribution** - Histogram (p50, p95, p99)
-2. **Throughput** - Time series (tokens/sec by tier)
-3. **Parameter Impact** - Correlation matrix (temp vs quality)
-4. **Error Rates** - Counter (repetition loops, timeouts)
+1.  **Latency Distribution** - Histogram (p50, p95, p99)
+2.  **Throughput** - Time series (tokens/sec by tier)
+3.  **Parameter Impact** - Correlation matrix (temp vs quality)
+4.  **Error Rates** - Counter (repetition loops, timeouts)
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-### Research Papers
+# ## Research Papers
 
-1. **"The Curious Case of Neural Text Degeneration"** (Holtzman et al., 2019)
-   - Introduces nucleus sampling (top-p)
-   - Shows beam search causes repetition
-   - Recommends top_p=0.9 + temperature=0.7
+1.  **"The Curious Case of Neural Text Degeneration"** (Holtzman et al.,
+    2019)
+    - Introduces nucleus sampling (top-p)
+    - Shows beam search causes repetition
+    - Recommends top_p=0.9 + temperature=0.7
+2.  **"Llama 2: Open Foundation and Fine-Tuned Chat Models"** (Meta,
+    2023)
+    - Chat template best practices
+    - RLHF training methodology
+    - Optimal temperature for dialogue: 0.7
+3.  **"Prompting Long Context"** (Anthropic, 2023)
+    - Chain-of-thought with scratchpad: 36% error reduction
+    - Multi-turn conversation techniques
+    - Position-in-context impact analysis
 
-2. **"Llama 2: Open Foundation and Fine-Tuned Chat Models"** (Meta, 2023)
-   - Chat template best practices
-   - RLHF training methodology
-   - Optimal temperature for dialogue: 0.7
+# ## Industry Blogs
 
-3. **"Prompting Long Context"** (Anthropic, 2023)
-   - Chain-of-thought with scratchpad: 36% error reduction
-   - Multi-turn conversation techniques
-   - Position-in-context impact analysis
+1.  **OpenAI Structured Outputs** (Aug 2024)
+    - JSON schema reliability: 93% → 100%
+    - Constrained decoding with CFG
+    - Pydantic/Zod integration patterns
+2.  **HuggingFace Llama 2 Guide** (Jul 2023)
+    - Inference parameters for transformers
+    - Quantization best practices
+    - Fine-tuning with PEFT/LoRA
+3.  **llama.cpp Examples**
+    - simple-chat.cpp: Canonical chat loop
+    - Sampling parameters defaults
+    - Grammar-based constrained generation
 
-### Industry Blogs
+# ## Documentation
 
-1. **OpenAI Structured Outputs** (Aug 2024)
-   - JSON schema reliability: 93% → 100%
-   - Constrained decoding with CFG
-   - Pydantic/Zod integration patterns
+-   llama.cpp: `examples/` directory
+-   OpenAI API: Structured Outputs docs
+-   Anthropic Claude: Prompt engineering cookbook
+-   HuggingFace: Text generation inference guide
 
-2. **HuggingFace Llama 2 Guide** (Jul 2023)
-   - Inference parameters for transformers
-   - Quantization best practices
-   - Fine-tuning with PEFT/LoRA
+------------------------------------------------------------------------
 
-3. **llama.cpp Examples**
-   - simple-chat.cpp: Canonical chat loop
-   - Sampling parameters defaults
-   - Grammar-based constrained generation
+# # Appendices
 
-### Documentation
+# ## Appendix A: llama.cpp Sampling Parameters Reference
 
-- llama.cpp: `examples/` directory
-- OpenAI API: Structured Outputs docs
-- Anthropic Claude: Prompt engineering cookbook
-- HuggingFace: Text generation inference guide
-
----
-
-## Appendices
-
-### Appendix A: llama.cpp Sampling Parameters Reference
-
-```c
+``` c
 typedef struct llama_sampling_params {
     int32_t n_prev;              // Tokens to consider for penalties
     int32_t n_probs;             // Top-K for probability output
@@ -616,14 +613,14 @@ typedef struct llama_sampling_params {
 } llama_sampling_params;
 ```
 
-### Appendix B: Viper Configuration Pattern
+# ## Appendix B: Viper Configuration Pattern
 
-```go
+``` go
 // In pkg/llm_service/llama_native.go
 func (l *llamaService) getInferenceParams() InferenceParams {
     tier := viper.GetString("WORKER_TIER") // micro/small/big
     prefix := strings.ToUpper(tier) + "_"
-    
+
     return InferenceParams{
         Temperature:    viper.GetFloat64(prefix + "TEMPERATURE"),
         TopP:           viper.GetFloat64(prefix + "TOP_P"),
@@ -634,9 +631,10 @@ func (l *llamaService) getInferenceParams() InferenceParams {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-**Next Steps**: Implement Priority 1 (repetition fix) and test against current garbage output baseline.
+**Next Steps**: Implement Priority 1 (repetition fix) and test against
+current garbage output baseline.
 
-**Owner**: AI Agent (following AGENTS.md guidelines)  
-**Tickets**: LLM-24 (quality improvements), LLM-25 (structured logging)
+**Owner**: AI Agent (following AGENTS.md guidelines) **Tickets**: LLM-24
+(quality improvements), LLM-25 (structured logging)

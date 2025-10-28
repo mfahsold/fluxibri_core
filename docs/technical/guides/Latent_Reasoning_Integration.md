@@ -1,33 +1,40 @@
 # Latent Space Computing Integration
 
-## Overview
+# # Overview
 
-Fluxibri now integrates latent space computing capabilities through gRPC-based communication with the Latent Reasoner service. This allows for intelligent routing and processing of mathematical/reasoning queries using advanced latent reasoning techniques.
+Fluxibri now integrates latent space computing capabilities through
+gRPC-based communication with the Latent Reasoner service. This allows
+for intelligent routing and processing of mathematical/reasoning queries
+using advanced latent reasoning techniques.
 
-## Architecture
+# # Architecture
 
-### Core Components
+# ## Core Components
 
-- **Latent Reasoner gRPC Service**: Standalone service (`cmd/latentreasoner`) implementing latent reasoning algorithms
-- **Orchestrator Integration**: Built-in gRPC client for routing queries based on content analysis
-- **Warp-Core Integration**: Latent space enhanced document retrieval with mathematical keyword filtering
-- **Configuration**: Environment-based enable/disable with fallback mechanisms
+-   **Latent Reasoner gRPC Service**: Standalone service
+    (`cmd/latentreasoner`) implementing latent reasoning algorithms
+-   **Orchestrator Integration**: Built-in gRPC client for routing
+    queries based on content analysis
+-   **Warp-Core Integration**: Latent space enhanced document retrieval
+    with mathematical keyword filtering
+-   **Configuration**: Environment-based enable/disable with fallback
+    mechanisms
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-```bash
+``` bash
 LATENT_REASONER_ENABLED=1          # Enable latent reasoning (default: 0)
 LATENT_REASONER_ADDR=localhost:9105  # Service endpoint
 LATENT_REASONER_PORT=9105             # Service port for standalone server
 ```
 
-### Build Requirements
+# ## Build Requirements
 
 Latent reasoning requires building with the `latentpb` tag:
 
-```bash
+``` bash
 # Build orchestrator with latent reasoning support
 go build -tags latentpb ./cmd/orchestrator
 
@@ -35,53 +42,65 @@ go build -tags latentpb ./cmd/orchestrator
 go build -tags latentpb ./cmd/latentreasoner
 ```
 
-## Reasoning Modes
+# # Reasoning Modes
 
 The latent reasoner supports multiple reasoning modes:
 
-### 1. Default Mode
-- General-purpose latent reasoning
-- Analyzes problem complexity and provides condensed mathematical interpretations
-- Includes stability analysis and evidence tracking
+# ## 1. Default Mode
 
-### 2. Activation Steering (`steer`)
-- Injection of chain-of-thought behavior without model retraining
-- Uses CoT vector steering in embedded reasoning space
-- Suitable for structured mathematical problems
+-   General-purpose latent reasoning
+-   Analyzes problem complexity and provides condensed mathematical
+    interpretations
+-   Includes stability analysis and evidence tracking
 
-### 3. Compressed Chain-of-Thought (`ccot`)
-- Dense latent reasoning with trajectory compression
-- Optimizes O(n²) → O(n log n) complexity reductions
-- Maintains reasoning consistency in compressed manifolds
+# ## 2. Activation Steering (`steer`)
 
-### 4. Continuous Chain-of-Thought (`coconut`)
-- Meta-style continuous reasoning process
-- Implements continuous thought sequences in embedding space
-- Provides stability radius analysis for solution convergence
+-   Injection of chain-of-thought behavior without model retraining
+-   Uses CoT vector steering in embedded reasoning space
+-   Suitable for structured mathematical problems
 
-## Intelligent Routing Logic
+# ## 3. Compressed Chain-of-Thought (`ccot`)
+
+-   Dense latent reasoning with trajectory compression
+-   Optimizes O(n²) → O(n log n) complexity reductions
+-   Maintains reasoning consistency in compressed manifolds
+
+# ## 4. Continuous Chain-of-Thought (`coconut`)
+
+-   Meta-style continuous reasoning process
+-   Implements continuous thought sequences in embedding space
+-   Provides stability radius analysis for solution convergence
+
+# # Intelligent Routing Logic
 
 Queries are automatically analyzed for latent reasoning suitability:
 
-### Heuristic Analysis
-- **Positive Indicators**: equations, matrices, optimization, algorithms, theorems, integrals, derivatives
-- **Negative Indicators**: vague questions, open-ended queries, feelings, opinions
+# ## Heuristic Analysis
 
-### Confidence Scoring
-- Base confidence (0.1-0.9 range) calculated from keyword analysis
-- Mode-specific confidence adjustments:
-  - Activation Steering: +0.2 bonus
-  - Compressed CoT: +0.1 bonus
-  - Continuous CoT: +0.15 bonus
+-   **Positive Indicators**: equations, matrices, optimization,
+    algorithms, theorems, integrals, derivatives
+-   **Negative Indicators**: vague questions, open-ended queries,
+    feelings, opinions
 
-### Routing Decision
-- If `shouldUseLatentReasoning()` returns true and service is available → route to latent reasoning
-- Otherwise → fallback to classical RAG pipeline
+# ## Confidence Scoring
 
-## Protocol Buffer API
+-   Base confidence (0.1-0.9 range) calculated from keyword analysis
+-   Mode-specific confidence adjustments:
+    - Activation Steering: +0.2 bonus
+    - Compressed CoT: +0.1 bonus
+    - Continuous CoT: +0.15 bonus
 
-### Request Format
-```proto
+# ## Routing Decision
+
+-   If `shouldUseLatentReasoning()` returns true and service is
+    available → route to latent reasoning
+-   Otherwise → fallback to classical RAG pipeline
+
+# # Protocol Buffer API
+
+# ## Request Format
+
+``` proto
 message LatentRequest {
   string text = 1;        // Query text
   repeated float embeds = 2;  // Associated embeddings
@@ -90,8 +109,9 @@ message LatentRequest {
 }
 ```
 
-### Response Format
-```proto
+# ## Response Format
+
+``` proto
 message LatentReply {
   string final_answer = 1;     // Reasoning result
   float confidence = 2;        // Confidence score (0.1-0.9)
@@ -100,25 +120,30 @@ message LatentReply {
 }
 ```
 
-## gRPC Connection Management
+# # gRPC Connection Management
 
-### Connection Features
-- **Keepalive**: Configurable ping intervals (300s/20s timeout)
-- **Large Message Support**: Unlimited message sizes for complex reasoning
-- **Error Handling**: Graceful fallback to classical RAG on latent reasoner failure
-- **Metrics**: Comprehensive logging and status publishing
+# ## Connection Features
 
-### Connection Pooling
-```go
+-   **Keepalive**: Configurable ping intervals (300s/20s timeout)
+-   **Large Message Support**: Unlimited message sizes for complex
+    reasoning
+-   **Error Handling**: Graceful fallback to classical RAG on latent
+    reasoner failure
+-   **Metrics**: Comprehensive logging and status publishing
+
+# ## Connection Pooling
+
+``` go
 // Orchestrator maintains persistent gRPC client connection
 LatentConn      *grpc.ClientConn
 LatentReasoner  latentpb.LatentReasonerClient
 ```
 
-## Integration Examples
+# # Integration Examples
 
-### Manual Testing
-```bash
+# ## Manual Testing
+
+``` bash
 # Start latent reasoner service
 LATENT_REASONER_PORT=5001 ./latentreasoner
 
@@ -127,8 +152,9 @@ curl -X POST http://localhost:9000/ask \
   -d '{"messages":[{"role":"user","content":"Solve x² + 3x + 2 = 0"}]}'
 ```
 
-### Programmatic Usage
-```go
+# ## Programmatic Usage
+
+``` go
 // Create latent reasoning client
 client := latent.NewLatentReasonerClient(conn)
 
@@ -143,42 +169,50 @@ resp, err := client.Reason(context.Background(), req)
 // resp.Confidence >= 0.7 for high-confidence mathematical reasoning
 ```
 
-## Metrics and Monitoring
+# # Metrics and Monitoring
 
-### Status Publishing
-- **Connection Health**: `latent_reasoner_connected` metric
-- **Request Latency**: Individual reasoning operation timing
-- **Confidence Distribution**: Histogram of confidence scores
-- **Fallback Rate**: Percentage of queries falling back to classical RAG
+# ## Status Publishing
 
-### Logging
-```
-INFO - LatentReasoner: mode=ccot confidence=0.87 latency=12ms
-INFO - Successfully connected to latent reasoner service at localhost:5001
-ERROR - Latent reasoner unavailable, falling back to classical RAG
-```
+-   **Connection Health**: `latent_reasoner_connected` metric
+-   **Request Latency**: Individual reasoning operation timing
+-   **Confidence Distribution**: Histogram of confidence scores
+-   **Fallback Rate**: Percentage of queries falling back to classical
+    RAG
 
-## Warp-Core Integration
+# ## Logging
 
-### Enhanced Retrieval Pipeline
-1. **Latent Evidence Gating**: Document retrieval filtered by mathematical keywords
-2. **Embedding Support**: Retrieval enhanced with latent space embeddings
-3. **Similarity Scoring**: Combined semantic + latent reasoning similarity
+    INFO - LatentReasoner: mode=ccot confidence=0.87 latency=12ms
+    INFO - Successfully connected to latent reasoner service at localhost:5001
+    ERROR - Latent reasoner unavailable, falling back to classical RAG
 
-### Keywords for Latent Gating
-- Mathematical: equation, matrix, vector, optimize, algorithm, theorem
-- Reasoning: solve, compute, calculate, formula, prove, derive
-- Integration: integrate, derivative, convergence, stability
+# # Warp-Core Integration
 
-## Error Handling & Fallback
+# ## Enhanced Retrieval Pipeline
 
-### Graceful Degradation
-- Network failures → Automatic fallback to classical RAG
-- Service timeouts → Continue processing with standard pipeline
-- Low confidence → Flag results for human review
+1.  **Latent Evidence Gating**: Document retrieval filtered by
+    mathematical keywords
+2.  **Embedding Support**: Retrieval enhanced with latent space
+    embeddings
+3.  **Similarity Scoring**: Combined semantic + latent reasoning
+    similarity
 
-### Error Recovery
-```go
+# ## Keywords for Latent Gating
+
+-   Mathematical: equation, matrix, vector, optimize, algorithm, theorem
+-   Reasoning: solve, compute, calculate, formula, prove, derive
+-   Integration: integrate, derivative, convergence, stability
+
+# # Error Handling & Fallback
+
+# ## Graceful Degradation
+
+-   Network failures → Automatic fallback to classical RAG
+-   Service timeouts → Continue processing with standard pipeline
+-   Low confidence → Flag results for human review
+
+# ## Error Recovery
+
+``` go
 if latentResult == nil || err != nil {
     // Fallback to classical RAG
     result = performClassicalRAG(query)
@@ -188,59 +222,64 @@ if latentResult == nil || err != nil {
 }
 ```
 
-## Performance Characteristics
+# # Performance Characteristics
 
-### Latency Benchmarks
-- Default mode: ~10-50ms per query
-- Compressed CoT: ~20-100ms per query
-- Continuous CoT: ~15-80ms per query
-- Activation Steering: ~5-25ms per query
+# ## Latency Benchmarks
 
-### Throughput
-- Asynchronous processing via gRPC streaming
-- Connection pooling for high concurrency
-- Optimized for mathematical/reasoning workloads
+-   Default mode: \~10-50ms per query
+-   Compressed CoT: \~20-100ms per query
+-   Continuous CoT: \~15-80ms per query
+-   Activation Steering: \~5-25ms per query
 
-## Future Extensions
+# ## Throughput
 
-### Planned Enhancements
-- **Multi-modal Reasoning**: Support for code/mathematical diagrams
-- **Distributed Processing**: Multi-node latent reasoning clusters
-- **Advanced Metrics**: Reasoning quality and accuracy tracking
-- **Adaptive Routing**: ML-driven routing decisions based on historical performance
+-   Asynchronous processing via gRPC streaming
+-   Connection pooling for high concurrency
+-   Optimized for mathematical/reasoning workloads
 
-### Integration Points
-- **Web Research**: Latent reasoning for complex query decomposition
-- **Self-Verification**: Cross-validation of reasoning results
-- **Planner/Critic**: Enhanced planning with latent reasoning integration
+# # Future Extensions
 
-## Troubleshooting
+# ## Planned Enhancements
 
-### Common Issues
+-   **Multi-modal Reasoning**: Support for code/mathematical diagrams
+-   **Distributed Processing**: Multi-node latent reasoning clusters
+-   **Advanced Metrics**: Reasoning quality and accuracy tracking
+-   **Adaptive Routing**: ML-driven routing decisions based on
+    historical performance
 
-1. **Build Failures**
-   - Ensure using `latentpb` build tag for compilation
-   - Verify protoc-generated Go code is available
+# ## Integration Points
 
-2. **Connection Issues**
-   - Verify `LATENT_REASONER_ADDR` environment variable
-   - Check firewall settings for port 5001 (default)
+-   **Web Research**: Latent reasoning for complex query decomposition
+-   **Self-Verification**: Cross-validation of reasoning results
+-   **Planner/Critic**: Enhanced planning with latent reasoning
+    integration
 
-3. **Low Confidence Scores**
-   - Queries lacking mathematical keywords route to classical RAG
-   - Increase keywords or provide more structured queries
+# # Troubleshooting
 
-4. **Service Unavailable**
-   - Confirm latent reasoner service is running
-   - Check logs for connection timeouts or failures
+# ## Common Issues
 
-### Debug Commands
-```bash
-# Test gRPC connectivity directly
-grpcurl -plaintext localhost:5001 latent.LatentReasoner/Reason
+1.  **Build Failures**
+    - Ensure using `latentpb` build tag for compilation
+    - Verify protoc-generated Go code is available
+2.  **Connection Issues**
+    - Verify `LATENT_REASONER_ADDR` environment variable
+    - Check firewall settings for port 5001 (default)
+3.  **Low Confidence Scores**
+    - Queries lacking mathematical keywords route to classical RAG
+    - Increase keywords or provide more structured queries
+4.  **Service Unavailable**
+    - Confirm latent reasoner service is running
+    - Check logs for connection timeouts or failures
+
+# ## Debug Commands
+
+\`\`\`bash \# Test gRPC connectivity directly grpcurl -plaintext
+localhost:5001 latent.LatentReasoner/Reason
 
 # Monitor orchestrator metrics
-curl http://localhost:9000/metrics | grep latent
+
+curl http://localhost:9000/metrics \| grep latent
 
 # Check service logs
+
 tail -f logs/latentreasoner.log

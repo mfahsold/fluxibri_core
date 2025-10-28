@@ -1,32 +1,30 @@
----
-title: "Warp-Core Optimization – Implementation Quick Reference"
-summary: Cheat sheet for developers implementing optimization phases
-updated: 2025-10-13
----
+# Warp-Core Optimization -- Implementation Quick Reference
 
-# Warp-Core Optimization – Implementation Quick Reference
+> **Vollständiger Plan:**
+> [Warp_Core_Optimization_Plan.md](./Warp_Core_Optimization_Plan.md)
+> **Executive Summary:**
+> [Optimization_Roadmap_Summary.md](./Optimization_Roadmap_Summary.md)
 
-> **Vollständiger Plan:** [Warp_Core_Optimization_Plan.md](./Warp_Core_Optimization_Plan.md)  
-> **Executive Summary:** [Optimization_Roadmap_Summary.md](./Optimization_Roadmap_Summary.md)
+# # 📋 Quick Links
 
-## 📋 Quick Links
+-   **Roadmap:** 5 Phasen, Timeline, erwartete Verbesserungen
+-   **Code-Analyse:** Hotspots, aktuelle Probleme,
+    Verbesserungspotenzial
+-   **Validation:** Test-Strategie, CI/CD Integration, Metriken
 
-- **Roadmap:** 5 Phasen, Timeline, erwartete Verbesserungen
-- **Code-Analyse:** Hotspots, aktuelle Probleme, Verbesserungspotenzial
-- **Validation:** Test-Strategie, CI/CD Integration, Metriken
+------------------------------------------------------------------------
 
----
+# # 🔥 Top Priorities (Start Now)
 
-## 🔥 Top Priorities (Start Now)
-
-### 1. AVQ Buffer-Pooling (2-3 Tage)
+# ## 1. AVQ Buffer-Pooling (2-3 Tage)
 
 **Problem:** `delta`/`delta2` bei jedem Update alloziert → GC-Druck
 
 **File:** `pkg/warp/avq.go`
 
 **Current Code:**
-```go
+
+``` go
 func (avq *AnisotropicVQ) Update(x []float32) error {
     delta := make([]float32, avq.dims)   // ❌ Allocation
     delta2 := make([]float32, avq.dims)  // ❌ Allocation
@@ -35,7 +33,8 @@ func (avq *AnisotropicVQ) Update(x []float32) error {
 ```
 
 **Fixed Code:**
-```go
+
+``` go
 func (avq *AnisotropicVQ) Update(x []float32) error {
     delta := getVectorBuffer(avq.dims)   // ✅ From pool
     delta2 := getVectorBuffer(avq.dims)  // ✅ From pool
@@ -45,18 +44,20 @@ func (avq *AnisotropicVQ) Update(x []float32) error {
 }
 ```
 
-**Existing Pool:** `pkg/warpstore/pools.go` bereits vorhanden, `MaxDims=4096`
+**Existing Pool:** `pkg/warpstore/pools.go` bereits vorhanden,
+`MaxDims=4096`
 
 **Expected:** 20-30% weniger GC-Druck während Build
 
----
+------------------------------------------------------------------------
 
-### 2. PQ Distance Table Pooling (Implementiert)
+# ## 2. PQ Distance Table Pooling (Implementiert)
 
 **Status:** In Phase 5 abgeschlossen (`pkg/warpstore/pools.go`)
 
 **Aktuelle Implementierung:**
-```go
+
+``` go
 var pqTablePool = sync.Pool{
     New: func() interface{} {
         table := make([][]float32, 32)
@@ -94,7 +95,8 @@ func putPQTable(table [][]float32) {
 ```
 
 **Verwendung:**
-```go
+
+``` go
 func (pq *OnlinePQ) AsymmetricDistance(query []float32, code []uint8) float32 {
     tables := getPQTable(pq.M, pq.K)
     defer putPQTable(tables)
@@ -102,16 +104,18 @@ func (pq *OnlinePQ) AsymmetricDistance(query []float32, code []uint8) float32 {
 }
 ```
 
-**Auswirkung:** 10-15 % schnelleres PQ-Refinement, wenn die Distanztabellen aus dem Pool wiederverwendet werden.
+**Auswirkung:** 10-15 % schnelleres PQ-Refinement, wenn die
+Distanztabellen aus dem Pool wiederverwendet werden.
 
----
+------------------------------------------------------------------------
 
-### 3. Env-Variablen hinzufügen (1 Tag)
+# ## 3. Env-Variablen hinzufügen (1 Tag)
 
 **File:** Neu erstellen `pkg/warp/config.go`
 
 **Template:**
-```go
+
+``` go
 package warp
 
 import (
@@ -168,7 +172,8 @@ func getEnvString(key, def string) string {
 ```
 
 **Update store.go:**
-```go
+
+``` go
 // In NewStore() or Build():
 cfg := LoadConfig()
 store.candidateInflate = cfg.CandidateMultiplier
@@ -177,18 +182,21 @@ store.tauScale = cfg.TauScale
 store.cbcrCache = cache.NewCbCrCache(cfg.CbCrCacheSize)
 ```
 
-**Documentation:** Update `docs/technical/reference/Environment_Variables.md`
+**Documentation:** Update
+`docs/technical/reference/Environment_Variables.md`
 
----
+------------------------------------------------------------------------
 
-### 4. IVF-Parameter zentralisieren (2-3 Tage)
+# ## 4. IVF-Parameter zentralisieren (2-3 Tage)
 
-**Problem:** `selectYIndexConfig()` berechnet Parameter, dann in `Build()` überschrieben
+**Problem:** `selectYIndexConfig()` berechnet Parameter, dann in
+`Build()` überschrieben
 
 **File:** Neu erstellen `pkg/warp/ivf_config.go`
 
 **Template:**
-```go
+
+``` go
 package warp
 
 import (
@@ -245,22 +253,23 @@ func computeNProbe(nlist int) int {
 ```
 
 **Usage in Build():**
-```go
+
+``` go
 // Replace hardcoded logic:
 params := ComputeIVFParams(len(embeds))
 yindex.Train(embeds, params.NList)
 store.nProbe = params.NProbe
 ```
 
----
+------------------------------------------------------------------------
 
-## 🚀 SIMD Implementation (WARP-2)
+# # 🚀 SIMD Implementation (WARP-2)
 
-### Distance Dispatcher Pattern
+# ## Distance Dispatcher Pattern
 
 **File:** `pkg/warp/distance/dispatcher.go`
 
-```go
+``` go
 package distance
 
 import (
@@ -301,17 +310,17 @@ func euclideanAVX2(a, b []float32) float32
 func euclideanSSE4(a, b []float32) float32
 ```
 
-### AVX2 Implementation
+# ## AVX2 Implementation
 
 **File:** `pkg/warp/distance/dist_avx2.c`
 
-```c
-#include <immintrin.h>
+``` c
+# include <immintrin.h>
 
 float euclidean_avx2(const float* a, const float* b, int n) {
     __m256 sum = _mm256_setzero_ps();
     int i = 0;
-    
+
     // Process 8 floats at a time
     for (; i <= n - 8; i += 8) {
         __m256 va = _mm256_loadu_ps(a + i);
@@ -319,7 +328,7 @@ float euclidean_avx2(const float* a, const float* b, int n) {
         __m256 diff = _mm256_sub_ps(va, vb);
         sum = _mm256_fmadd_ps(diff, diff, sum); // FMA: sum += diff*diff
     }
-    
+
     // Horizontal sum of 8 lanes
     __m128 low = _mm256_castps256_ps128(sum);
     __m128 high = _mm256_extractf128_ps(sum, 1);
@@ -327,27 +336,27 @@ float euclidean_avx2(const float* a, const float* b, int n) {
     sum128 = _mm_hadd_ps(sum128, sum128);
     sum128 = _mm_hadd_ps(sum128, sum128);
     float result = _mm_cvtss_f32(sum128);
-    
+
     // Process remainder
     for (; i < n; i++) {
         float diff = a[i] - b[i];
         result += diff * diff;
     }
-    
+
     return result;
 }
 ```
 
 **Go Binding:** `pkg/warp/distance/simd_amd64.go`
 
-```go
+``` go
 //go:build amd64
 
 package distance
 
 /*
-#cgo CFLAGS: -mavx2 -mfma
-#include "dist_avx2.c"
+# cgo CFLAGS: -mavx2 -mfma
+# include "dist_avx2.c"
 */
 import "C"
 import "unsafe"
@@ -363,13 +372,13 @@ func euclideanAVX2(a, b []float32) float32 {
 
 **Expected:** 4× speedup on AVX2, 8× on AVX-512
 
----
+------------------------------------------------------------------------
 
-## ✅ Testing Checklist
+# # ✅ Testing Checklist
 
-### Unit Tests
+# ## Unit Tests
 
-```bash
+``` bash
 # Test specific optimization
 go test -v -run=TestAVQPooling ./pkg/warp/
 
@@ -381,9 +390,9 @@ go test -run=TestAVQUpdate -memprofile=mem.prof ./pkg/warp/
 go tool pprof -alloc_space mem.prof
 ```
 
-### Benchmarks
+# ## Benchmarks
 
-```bash
+``` bash
 # Baseline (before change)
 go test -bench=BenchmarkWarpSIFT1M_Baseline -benchtime=100x ./tests/ > baseline.txt
 
@@ -394,9 +403,9 @@ go test -bench=BenchmarkWarpSIFT1M_Baseline -benchtime=100x ./tests/ > optimized
 benchstat baseline.txt optimized.txt
 ```
 
-### Recall Validation
+# ## Recall Validation
 
-```bash
+``` bash
 # Ensure Recall doesn't degrade
 go test -v -run=TestWarpRecallImprovement ./tests/
 
@@ -404,71 +413,74 @@ go test -v -run=TestWarpRecallImprovement ./tests/
 go test -bench=BenchmarkWarpSIFT1M_Baseline -benchtime=100x -timeout=2h ./tests/
 ```
 
----
+------------------------------------------------------------------------
 
-## 📊 Metrics to Track
+# # 📊 Metrics to Track
 
-### Per Optimization
+# ## Per Optimization
 
-| Metric | Tool | Threshold |
-|--------|------|-----------|
-| **QPS Change** | `benchstat` | ≥-5% (no regression) |
-| **Recall@10** | SIFT1M ground truth | ≥-1% (max degradation) |
-| **Memory** | `-memprofile` | Track allocations |
-| **Build Time** | CI logs | Track duration |
+  Metric           Tool                  Threshold
+  ---------------- --------------------- ------------------------
+  **QPS Change**   `benchstat`           ≥-5% (no regression)
+  **Recall@10**    SIFT1M ground truth   ≥-1% (max degradation)
+  **Memory**       `-memprofile`         Track allocations
+  **Build Time**   CI logs               Track duration
 
-### Example Output
+# ## Example Output
 
-```
-name                           old time/op    new time/op    delta
-WarpSIFT1M_Baseline-12         134µs ± 2%     39µs ± 1%    -70.90%
+    name                           old time/op    new time/op    delta
+    WarpSIFT1M_Baseline-12         134µs ± 2%     39µs ± 1%    -70.90%
 
-name                           old alloc/op   new alloc/op   delta
-WarpSIFT1M_Baseline-12         2.45kB ± 0%    0.12kB ± 0%   -95.10%
+    name                           old alloc/op   new alloc/op   delta
+    WarpSIFT1M_Baseline-12         2.45kB ± 0%    0.12kB ± 0%   -95.10%
 
-name                           old allocs/op  new allocs/op  delta
-WarpSIFT1M_Baseline-12          24.0 ± 0%       1.0 ± 0%    -95.83%
-```
+    name                           old allocs/op  new allocs/op  delta
+    WarpSIFT1M_Baseline-12          24.0 ± 0%       1.0 ± 0%    -95.83%
 
----
+------------------------------------------------------------------------
 
-## 🐛 Common Pitfalls
+# # 🐛 Common Pitfalls
 
-### 1. Pool Lifecycle
+# ## 1. Pool Lifecycle
 
 ❌ **Wrong:**
-```go
+
+``` go
 buf := getVectorBuffer(dims)
 // Forget defer → leak
 doWork(buf)
 ```
 
 ✅ **Correct:**
-```go
+
+``` go
 buf := getVectorBuffer(dims)
 defer putVectorBuffer(buf)
 doWork(buf)
 ```
 
-### 2. SIMD Alignment
+# ## 2. SIMD Alignment
 
 ❌ **Wrong:**
-```go
+
+``` go
 // Unaligned data → segfault
 var a [127]float32
 euclideanAVX2(a[:], b)
 ```
 
 ✅ **Correct:**
-```go
+
+``` go
 // Ensure 32-byte alignment or handle remainder
 // AVX2 handles unaligned with _mm256_loadu_ps
 ```
 
-### 3. Race Conditions
+# ## 3. Race Conditions
 
 ❌ **Wrong:**
-```go
+
+``` go
 // Shared state without lock
 func (s *Store) Query(q []float32) {
     s.lastCandidates = len(candidates) // ❌ Data race
@@ -476,7 +488,8 @@ func (s *Store) Query(q []float32) {
 ```
 
 ✅ **Correct:**
-```go
+
+``` go
 func (s *Store) Query(q []float32) {
     s.candMu.Lock()
     s.lastCandidates = len(candidates)
@@ -484,28 +497,28 @@ func (s *Store) Query(q []float32) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## 📝 PR Template
+# # 📝 PR Template
 
-```markdown
-## Optimization: [Short Description]
+``` markdown
+# # Optimization: [Short Description]
 
-**Phase:** [1/2/3/4/5]  
-**Estimated Impact:** [e.g., +4× QPS, -30% memory]  
+**Phase:** [1/2/3/4/5]
+**Estimated Impact:** [e.g., +4× QPS, -30% memory]
 **Files Changed:** [list]
 
-### Changes
+# ## Changes
 
 - [Bullet list of specific changes]
 
-### Benchmarks
+# ## Benchmarks
 
 \`\`\`
 [Output of benchstat]
 \`\`\`
 
-### Validation
+# ## Validation
 
 - [ ] Unit tests pass
 - [ ] Recall@10 ≥ baseline
@@ -513,23 +526,25 @@ func (s *Store) Query(q []float32) {
 - [ ] Memory profile checked
 - [ ] Documentation updated
 
-### References
+# ## References
 
 - Optimization Plan: [link to section]
 - AGENTS.md: Followed guidelines ✅
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔗 Quick Navigation
+# # 🔗 Quick Navigation
 
-- **Full Plan:** [Warp_Core_Optimization_Plan.md](./Warp_Core_Optimization_Plan.md)
-- **Summary:** [Optimization_Roadmap_Summary.md](./Optimization_Roadmap_Summary.md)
-- **AGENTS.md:** [../../AGENTS.md](../../../AGENTS.md)
-- **Benchmark Plan:** [Official_Benchmark_Implementation_Plan.md](./Official_Benchmark_Implementation_Plan.md)
+-   **Full Plan:**
+    [Warp_Core_Optimization_Plan.md](./Warp_Core_Optimization_Plan.md)
+-   **Summary:**
+    [Optimization_Roadmap_Summary.md](./Optimization_Roadmap_Summary.md)
+-   **AGENTS.md:** [../../AGENTS.md](../../../AGENTS.md)
+-   **Benchmark Plan:**
+    [Official_Benchmark_Implementation_Plan.md](./Official_Benchmark_Implementation_Plan.md)
 
----
+------------------------------------------------------------------------
 
-**Last Updated:** 2025-10-03  
-**Maintainer:** Core Team  
-**Questions?** Check full plan or create GitHub issue
+**Last Updated:** 2025-10-03 **Maintainer:** Core Team **Questions?**
+Check full plan or create GitHub issue

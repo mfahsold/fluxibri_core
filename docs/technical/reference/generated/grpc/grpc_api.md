@@ -1,7 +1,7 @@
 # Protocol Documentation
 <a name="top"></a>
 
-## Table of Contents
+# # Table of Contents
 
 - [fluxibri/orchestrator/grpc_api.proto](#fluxibri_orchestrator_grpc_api-proto)
     - [APICallRequest](#fluxibri-orchestrator-APICallRequest)
@@ -41,176 +41,98 @@
     - [UpdateHardwareInfoRequest](#fluxibri-orchestrator-UpdateHardwareInfoRequest)
     - [WakeWorkerReply](#fluxibri-orchestrator-WakeWorkerReply)
     - [WakeWorkerRequest](#fluxibri-orchestrator-WakeWorkerRequest)
-  
+
     - [File-level Extensions](#fluxibri_orchestrator_grpc_api-proto-extensions)
-  
+
     - [APIFetcher](#fluxibri-orchestrator-APIFetcher)
     - [BackchannelService](#fluxibri-orchestrator-BackchannelService)
     - [LLMService](#fluxibri-orchestrator-LLMService)
     - [NodeRegistry](#fluxibri-orchestrator-NodeRegistry)
     - [Orchestrator](#fluxibri-orchestrator-Orchestrator)
     - [Retriever](#fluxibri-orchestrator-Retriever)
-  
+
 - [Scalar Value Types](#scalar-value-types)
-
-
 
 <a name="fluxibri_orchestrator_grpc_api-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## fluxibri/orchestrator/grpc_api.proto
-
-
+# # fluxibri/orchestrator/grpc_api.proto
 
 <a name="fluxibri-orchestrator-APICallRequest"></a>
 
-### APICallRequest
-
-
+# ## APICallRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | url | [string](#string) |  | full URL to request |
 | method | [string](#string) |  | HTTP method, default GET |
 | headers | [APICallRequest.HeadersEntry](#fluxibri-orchestrator-APICallRequest-HeadersEntry) | repeated | optional headers |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-APICallRequest-HeadersEntry"></a>
 
-### APICallRequest.HeadersEntry
-
-
+# ## APICallRequest.HeadersEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-APICallResponse"></a>
 
-### APICallResponse
-
-
+# ## APICallResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | status | [int32](#int32) |  | HTTP status code |
 | body | [bytes](#bytes) |  | response body |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-ActiveSinceRequest"></a>
 
-### ActiveSinceRequest
-
-
+# ## ActiveSinceRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | seconds | [int64](#int64) |  | return nodes with a heartbeat not older than this many seconds |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-BackchannelRequest"></a>
 
-### BackchannelRequest
-
-
+# ## BackchannelRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | job_id | [string](#string) |  | reference to the running job |
 | query_text | [string](#string) |  | text for another retrieval step |
 | top_k | [int32](#int32) |  | number of requested documents |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-BackchannelResponse"></a>
 
-### BackchannelResponse
-
-
+# ## BackchannelResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | job_id | [string](#string) |  | mirrors the request |
 | results | [Document](#fluxibri-orchestrator-Document) | repeated | fresh context snippets |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-DeleteNodeReply"></a>
 
-### DeleteNodeReply
-
-
+# ## DeleteNodeReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | ok | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-DeleteNodeRequest"></a>
 
-### DeleteNodeRequest
-
-
+# ## DeleteNodeRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | name | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-Document"></a>
 
-### Document
+# ## Document
 Structure of a document (context)
-
-
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | doc_id | [string](#string) |  | document ID or source |
 | content | [string](#string) |  | text snippet |
 | metadata | [string](#string) |  | metadata (e.g. title, score, optional) |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-GenerateRequest"></a>
 
-### GenerateRequest
-
-
+# ## GenerateRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -219,161 +141,77 @@ Structure of a document (context)
 | temperature | [float](#float) |  |  |
 | translate | [bool](#bool) |  | whether the orchestrator should translate the prompt before retrying retrieval |
 | role | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-GenerateResponse"></a>
 
-### GenerateResponse
-
-
+# ## GenerateResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | output_text | [string](#string) |  |  |
 | eos | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-GetHardwareInfoRequest"></a>
 
-### GetHardwareInfoRequest
-
-
+# ## GetHardwareInfoRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | name | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-HardwareInfo"></a>
 
-### HardwareInfo
-
-
+# ## HardwareInfo
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | cores | [int32](#int32) |  |  |
 | memory_gb | [int32](#int32) |  |  |
 | has_gpu | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-ListHardwareInfoReply"></a>
 
-### ListHardwareInfoReply
-
-
+# ## ListHardwareInfoReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | info | [ListHardwareInfoReply.InfoEntry](#fluxibri-orchestrator-ListHardwareInfoReply-InfoEntry) | repeated |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-ListHardwareInfoReply-InfoEntry"></a>
 
-### ListHardwareInfoReply.InfoEntry
-
-
+# ## ListHardwareInfoReply.InfoEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [HardwareInfo](#fluxibri-orchestrator-HardwareInfo) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-ListHardwareInfoRequest"></a>
 
-### ListHardwareInfoRequest
-
-
-
-
-
-
+# ## ListHardwareInfoRequest
 
 <a name="fluxibri-orchestrator-ListNodesReply"></a>
 
-### ListNodesReply
-
-
+# ## ListNodesReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | nodes | [NodeInfo](#fluxibri-orchestrator-NodeInfo) | repeated |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-ListNodesRequest"></a>
 
-### ListNodesRequest
-
-
-
-
-
-
+# ## ListNodesRequest
 
 <a name="fluxibri-orchestrator-NodeHeartbeatReply"></a>
 
-### NodeHeartbeatReply
-
-
+# ## NodeHeartbeatReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | ok | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-NodeHeartbeatRequest"></a>
 
-### NodeHeartbeatRequest
-
-
+# ## NodeHeartbeatRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | name | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-NodeInfo"></a>
 
-### NodeInfo
-
-
+# ## NodeInfo
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -384,90 +222,44 @@ Structure of a document (context)
 | models | [string](#string) | repeated |  |
 | warm_cache | [bool](#bool) |  |  |
 | backends | [string](#string) | repeated |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-PingReply"></a>
 
-### PingReply
-
-
+# ## PingReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | msg | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-PingRequest"></a>
 
-### PingRequest
-
-
-
-
-
-
+# ## PingRequest
 
 <a name="fluxibri-orchestrator-QueryRequest"></a>
 
-### QueryRequest
+# ## QueryRequest
 Request from the client to the orchestrator
-
-
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | session_id | [string](#string) |  | user session ID for memory purposes |
 | query_text | [string](#string) |  | user question |
 | top_k | [int32](#int32) |  | number of context documents requested |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-QueryResponse"></a>
 
-### QueryResponse
+# ## QueryResponse
 Response from the orchestrator to the client
-
-
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | answer_text | [string](#string) |  | final LLM answer |
 | retrieved_docs | [Document](#fluxibri-orchestrator-Document) | repeated | optional return of document context |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-RegisterNodeReply"></a>
 
-### RegisterNodeReply
-
-
+# ## RegisterNodeReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | ok | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-RegisterNodeRequest"></a>
 
-### RegisterNodeRequest
-
-
+# ## RegisterNodeRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -478,78 +270,38 @@ Response from the orchestrator to the client
 | models | [string](#string) | repeated |  |
 | warm_cache | [bool](#bool) |  |  |
 | backends | [string](#string) | repeated |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-RetrievalRequest"></a>
 
-### RetrievalRequest
-
-
+# ## RetrievalRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | query_text | [string](#string) |  |  |
 | top_k | [int32](#int32) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-RetrievalResponse"></a>
 
-### RetrievalResponse
-
-
+# ## RetrievalResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | results | [Document](#fluxibri-orchestrator-Document) | repeated |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-SetEnergyModeReply"></a>
 
-### SetEnergyModeReply
-
-
+# ## SetEnergyModeReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | ok | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-SetEnergyModeRequest"></a>
 
-### SetEnergyModeRequest
-
-
+# ## SetEnergyModeRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | mode | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-TranscribeRequest"></a>
 
-### TranscribeRequest
-
-
+# ## TranscribeRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -558,131 +310,67 @@ Response from the orchestrator to the client
 | sample_rate | [int32](#int32) |  |  |
 | channels | [int32](#int32) |  |  |
 | prompt | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-TranscribeResponse"></a>
 
-### TranscribeResponse
-
-
+# ## TranscribeResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | transcript | [string](#string) |  |  |
 | segments | [TranscriptSegment](#fluxibri-orchestrator-TranscriptSegment) | repeated |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-TranscriptSegment"></a>
 
-### TranscriptSegment
-
-
+# ## TranscriptSegment
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | start | [float](#float) |  |  |
 | end | [float](#float) |  |  |
 | text | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-UpdateHardwareInfoRequest"></a>
 
-### UpdateHardwareInfoRequest
-
-
+# ## UpdateHardwareInfoRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | name | [string](#string) |  |  |
 | info | [HardwareInfo](#fluxibri-orchestrator-HardwareInfo) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-WakeWorkerReply"></a>
 
-### WakeWorkerReply
-
-
+# ## WakeWorkerReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | awake | [bool](#bool) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-orchestrator-WakeWorkerRequest"></a>
 
-### WakeWorkerRequest
-
-
+# ## WakeWorkerRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | ip | [string](#string) |  |  |
 | mac | [string](#string) |  |  |
-
-
-
-
-
- 
-
- 
-
-
 <a name="fluxibri_orchestrator_grpc_api-proto-extensions"></a>
 
-### File-level Extensions
+# ## File-level Extensions
 | Extension | Type | Base | Number | Description |
 | --------- | ---- | ---- | ------ | ----------- |
 | pact_contract | string | .google.protobuf.ServiceOptions | 50001 |  |
-
- 
-
-
 <a name="fluxibri-orchestrator-APIFetcher"></a>
 
-### APIFetcher
-
-
+# ## APIFetcher
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | Fetch | [APICallRequest](#fluxibri-orchestrator-APICallRequest) | [APICallResponse](#fluxibri-orchestrator-APICallResponse) |  |
-
-
 <a name="fluxibri-orchestrator-BackchannelService"></a>
 
-### BackchannelService
-
-
+# ## BackchannelService
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | Backchannel | [BackchannelRequest](#fluxibri-orchestrator-BackchannelRequest) stream | [BackchannelResponse](#fluxibri-orchestrator-BackchannelResponse) stream |  |
-
-
 <a name="fluxibri-orchestrator-LLMService"></a>
 
-### LLMService
-
-
+# ## LLMService
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | Generate | [GenerateRequest](#fluxibri-orchestrator-GenerateRequest) | [GenerateResponse](#fluxibri-orchestrator-GenerateResponse) |  |
@@ -691,13 +379,9 @@ Response from the orchestrator to the client
 | Ping | [PingRequest](#fluxibri-orchestrator-PingRequest) | [PingReply](#fluxibri-orchestrator-PingReply) |  |
 | WakeWorker | [WakeWorkerRequest](#fluxibri-orchestrator-WakeWorkerRequest) | [WakeWorkerReply](#fluxibri-orchestrator-WakeWorkerReply) |  |
 | SetEnergyMode | [SetEnergyModeRequest](#fluxibri-orchestrator-SetEnergyModeRequest) | [SetEnergyModeReply](#fluxibri-orchestrator-SetEnergyModeReply) |  |
-
-
 <a name="fluxibri-orchestrator-NodeRegistry"></a>
 
-### NodeRegistry
-
-
+# ## NodeRegistry
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | RegisterNode | [RegisterNodeRequest](#fluxibri-orchestrator-RegisterNodeRequest) | [RegisterNodeReply](#fluxibri-orchestrator-RegisterNodeReply) |  |
@@ -708,32 +392,24 @@ Response from the orchestrator to the client
 | GetHardwareInfo | [GetHardwareInfoRequest](#fluxibri-orchestrator-GetHardwareInfoRequest) | [HardwareInfo](#fluxibri-orchestrator-HardwareInfo) |  |
 | ListHardwareInfo | [ListHardwareInfoRequest](#fluxibri-orchestrator-ListHardwareInfoRequest) | [ListHardwareInfoReply](#fluxibri-orchestrator-ListHardwareInfoReply) |  |
 | DeleteNode | [DeleteNodeRequest](#fluxibri-orchestrator-DeleteNodeRequest) | [DeleteNodeReply](#fluxibri-orchestrator-DeleteNodeReply) |  |
-
-
 <a name="fluxibri-orchestrator-Orchestrator"></a>
 
-### Orchestrator
+# ## Orchestrator
 Orchestrator service definition
 
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | Ask | [QueryRequest](#fluxibri-orchestrator-QueryRequest) | [QueryResponse](#fluxibri-orchestrator-QueryResponse) |  |
-
-
 <a name="fluxibri-orchestrator-Retriever"></a>
 
-### Retriever
+# ## Retriever
 Retriever service definition for internal use
 
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | Retrieve | [RetrievalRequest](#fluxibri-orchestrator-RetrievalRequest) | [RetrievalResponse](#fluxibri-orchestrator-RetrievalResponse) |  |
 
- 
-
-
-
-## Scalar Value Types
+# # Scalar Value Types
 
 | .proto Type | Notes | C++ | Java | Python | Go | C# | PHP | Ruby |
 | ----------- | ----- | --- | ---- | ------ | -- | -- | --- | ---- |

@@ -1,27 +1,23 @@
----
-title: "Environment Validation & Auto-Setup"
-summary: "Automated configuration validation and initialization system"
-updated: 2025-10-20
----
+# # Overview
 
-## Overview
+Fluxibri includes an automated environment validation system
+(`scripts/validate_env.sh`) that:
 
-Fluxibri includes an automated environment validation system (`scripts/validate_env.sh`) that:
+-   ✅ **Auto-detects** missing `.env` file and creates it from
+    `.env.example`
+-   ✅ **Validates** all required configuration variables
+-   ✅ **Detects** placeholder values and provides guidance
+-   ✅ **Creates** missing directories (model cache, etc.)
+-   ✅ **Suggests** fixes with actionable hints
+-   ✅ **Integrates** seamlessly with `./scripts/quickstart.sh`
 
-- ✅ **Auto-detects** missing `.env` file and creates it from `.env.example`
-- ✅ **Validates** all required configuration variables
-- ✅ **Detects** placeholder values and provides guidance
-- ✅ **Creates** missing directories (model cache, etc.)
-- ✅ **Suggests** fixes with actionable hints
-- ✅ **Integrates** seamlessly with `./scripts/quickstart.sh`
+------------------------------------------------------------------------
 
----
+# # Quick Usage
 
-## Quick Usage
+# ## Automatic (First Time Setup)
 
-### Automatic (First Time Setup)
-
-```bash
+``` bash
 # Initialize .env if missing, then validate
 ./scripts/validate_env.sh --init
 
@@ -30,9 +26,9 @@ Fluxibri includes an automated environment validation system (`scripts/validate_
 # (except HF_TOKEN which requires manual setup)
 ```
 
-### Manual Checks
+# ## Manual Checks
 
-```bash
+``` bash
 # Check current environment
 ./scripts/validate_env.sh
 
@@ -43,11 +39,11 @@ Fluxibri includes an automated environment validation system (`scripts/validate_
 ./scripts/validate_env.sh --help
 ```
 
-### Integrated with Quickstart
+# ## Integrated with Quickstart
 
 The validation automatically runs as part of `quickstart.sh`:
 
-```bash
+``` bash
 # Validation runs automatically on first prepare phase
 ./scripts/quickstart.sh
 
@@ -56,60 +52,73 @@ The validation automatically runs as part of `quickstart.sh`:
 ./scripts/quickstart.sh
 ```
 
----
+------------------------------------------------------------------------
 
-## What Gets Validated
+# # What Gets Validated
 
-### Required Variables (13 total)
+# ## Required Variables (13 total)
 
-| Variable | Purpose | Example |
-|----------|---------|---------|
-| `REDIS_URL` | Redis connection string | `redis://localhost:6379/0` |
-| `REDIS_HOST` | Redis hostname | `localhost` |
-| `ORCHESTRATOR_HOST` | Job router host | `localhost` |
-| `ORCHESTRATOR_GRPC_PORT` | Job router port | `9000` |
-| `ORCHESTRATOR_ADDR` | Combined address | `localhost:9000` |
-| `STREAM_STOP_SEQUENCES` | Model stop tokens | `"<end_of_turn>"` |
-| `NODE_REGISTRY_BACKEND` | Multi-node config | `file` |
-| `MODEL_CACHE` | Model storage path | `$HOME/fluxibri-models` |
-| `SMALL_MODEL_PATH` | Small model file | `${PHI3_PATH}/Phi-3.5-mini...` |
-| `MICRO_MODEL_PATH` | Micro model file | `${MICRO_PATH}/tinyllama...` |
-| `BIG_MODEL_PATH` | Big model file | `${MISTRAL_PATH}/mistral...` |
-| `FLUXIBRI_BACKEND` | Inference backend | `llama.cpp` |
-| `HF_TOKEN` | Hugging Face token | `hf_...` (requires manual setup) |
+  -------------------------------------------------------------------------------
+  Variable                   Purpose             Example
+  -------------------------- ------------------- --------------------------------
+  `REDIS_URL`                Redis connection    `redis://localhost:6379/0`
+                             string              
 
-### Validation Checks
+  `REDIS_HOST`               Redis hostname      `localhost`
 
-1. **File Existence**
-   - ✓ `.env` file exists
-   - ✓ `.env.example` exists (fallback)
-   - ✓ All required project directories exist
+  `ORCHESTRATOR_HOST`        Job router host     `localhost`
 
-2. **Variable Validation**
-   - ✓ All required variables defined
-   - ✓ No placeholder values (e.g., `hf_your_token_here`, `REPLACE_ME`)
-   - ✓ Port numbers valid (1-65535)
-   - ✓ URLs properly formatted (start with scheme)
-   - ✓ Paths valid (start with `/`, `~`, `.`, or `$VAR`)
+  `ORCHESTRATOR_GRPC_PORT`   Job router port     `9000`
 
-3. **Directory & Permissions**
-   - ✓ Model cache directory exists
-   - ✓ Model cache directory is writable
-   - ✓ Project directories readable
+  `ORCHESTRATOR_ADDR`        Combined address    `localhost:9000`
 
-4. **Tools & Dependencies** (warnings, not errors)
-   - ℹ️ Docker available
-   - ℹ️ Docker Compose available
-   - ℹ️ Go available
-   - ℹ️ Git available
+  `STREAM_STOP_SEQUENCES`    Model stop tokens   `"<end_of_turn>"`
 
----
+  `NODE_REGISTRY_BACKEND`    Multi-node config   `file`
 
-## Initialization Workflow
+  `MODEL_CACHE`              Model storage path  `$HOME/fluxibri-models`
 
-### First-Time Setup
+  `SMALL_MODEL_PATH`         Small model file    `${PHI3_PATH}/Phi-3.5-mini...`
 
-```bash
+  `MICRO_MODEL_PATH`         Micro model file    `${MICRO_PATH}/tinyllama...`
+
+  `BIG_MODEL_PATH`           Big model file      `${MISTRAL_PATH}/mistral...`
+
+  `FLUXIBRI_BACKEND`         Inference backend   `llama.cpp`
+
+  `HF_TOKEN`                 Hugging Face token  `hf_...` (requires manual setup)
+  -------------------------------------------------------------------------------
+
+# ## Validation Checks
+
+1.  **File Existence**
+    - [x] `.env` file exists
+    - [x] `.env.example` exists (fallback)
+    - [x] All required project directories exist
+2.  **Variable Validation**
+    - [x] All required variables defined
+    - [x] No placeholder values (e.g., `hf_your_token_here`,
+        `REPLACE_ME`)
+    - [x] Port numbers valid (1-65535)
+    - [x] URLs properly formatted (start with scheme)
+    - [x] Paths valid (start with `/`, `~`, `.`, or `$VAR`)
+3.  **Directory & Permissions**
+    - [x] Model cache directory exists
+    - [x] Model cache directory is writable
+    - [x] Project directories readable
+4.  **Tools & Dependencies** (warnings, not errors)
+    - ℹ️ Docker available
+    - ℹ️ Docker Compose available
+    - ℹ️ Go available
+    - ℹ️ Git available
+
+------------------------------------------------------------------------
+
+# # Initialization Workflow
+
+# ## First-Time Setup
+
+``` bash
 # 1. Clone the repo
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
@@ -131,9 +140,9 @@ echo 'HF_TOKEN=hf_your_actual_token' >> .env.local
 # ✅ Complete!
 ```
 
-### Existing Setup Validation
+# ## Existing Setup Validation
 
-```bash
+``` bash
 # Check if environment is ready
 ./scripts/validate_env.sh
 
@@ -145,13 +154,13 @@ nano .env.local
 ./scripts/validate_env.sh
 ```
 
----
+------------------------------------------------------------------------
 
-## Common Scenarios
+# # Common Scenarios
 
-### Scenario 1: Fresh Clone
+# ## Scenario 1: Fresh Clone
 
-```bash
+``` bash
 # User clones repo for first time
 git clone ...
 cd fluxibri_core
@@ -172,9 +181,9 @@ echo 'HF_TOKEN=hf_xyz' >> .env.local
 # ✅ Complete!
 ```
 
-### Scenario 2: Major Code Changes
+# ## Scenario 2: Major Code Changes
 
-```bash
+``` bash
 # After pulling significant changes
 git pull origin main
 
@@ -192,9 +201,9 @@ git pull origin main
 ./scripts/quickstart.sh
 ```
 
-### Scenario 3: Troubleshooting
+# ## Scenario 3: Troubleshooting
 
-```bash
+``` bash
 # Stack won't start - check configuration
 ./scripts/validate_env.sh
 
@@ -206,9 +215,9 @@ git pull origin main
 ./scripts/validate_env.sh --fix
 ```
 
-### Scenario 4: Custom Hardware
+# ## Scenario 4: Custom Hardware
 
-```bash
+``` bash
 # User with special setup (GPU, custom paths)
 ./scripts/validate_env.sh
 
@@ -224,41 +233,44 @@ echo 'LLAMA_N_GPU_LAYERS=-1' >> .env.local
 # ✅ All checks pass!
 ```
 
----
+------------------------------------------------------------------------
 
-## Exit Codes
+# # Exit Codes
 
-| Code | Meaning | Action |
-|------|---------|--------|
-| `0` | All checks passed ✅ | Ready to run quickstart |
-| `1` | Validation failed ⚠️ | Review errors, fix, re-run |
-| `2` | Fatal error ❌ | Repo corrupted or permissions issue |
+  Code   Meaning                  Action
+  ------ ------------------------ -------------------------------------
+  `0`    All checks passed ✅     Ready to run quickstart
+  `1`    Validation failed ⚠️ R   eview errors, fix, re-run
+  `2`    Fatal error ❌           Repo corrupted or permissions issue
 
----
+------------------------------------------------------------------------
 
-## Integration Points
+# # Integration Points
 
-### Automatic Integration
+# ## Automatic Integration
 
-1. **Quickstart Phase** (prepare.sh calls validation automatically)
-   ```bash
-   ./scripts/quickstart.sh  # Runs validate_env.sh automatically
-   ```
+1.  **Quickstart Phase** (prepare.sh calls validation automatically)
 
-2. **CI/CD Pipeline** (would be added to workflows)
-   ```yaml
-   - name: Validate Environment
-     run: ./scripts/validate_env.sh
-   ```
+    ``` bash
+    ./scripts/quickstart.sh  # Runs validate_env.sh automatically
+    ```
 
-3. **Pre-commit Hook** (optional, can be configured)
-   ```bash
-   ./scripts/validate_env.sh --quick  # Fast validation for commits
-   ```
+2.  **CI/CD Pipeline** (would be added to workflows)
 
-### Manual Invocation
+    ``` yaml
+    - name: Validate Environment
+      run: ./scripts/validate_env.sh
+    ```
 
-```bash
+3.  **Pre-commit Hook** (optional, can be configured)
+
+    ``` bash
+    ./scripts/validate_env.sh --quick  # Fast validation for commits
+    ```
+
+# ## Manual Invocation
+
+``` bash
 # Development workflow
 ./scripts/validate_env.sh --init
 ./scripts/validate_env.sh --fix
@@ -273,13 +285,13 @@ else
 fi
 ```
 
----
+------------------------------------------------------------------------
 
-## Environment Variable Expansion
+# # Environment Variable Expansion
 
 The validator automatically expands environment variables in paths:
 
-```bash
+``` bash
 # These are all valid and equivalent:
 MODEL_CACHE=$HOME/fluxibri-models
 MODEL_CACHE=~/fluxibri-models
@@ -291,13 +303,13 @@ SMALL_MODEL_PATH=${PHI3_PATH}/Phi-3.5-mini-Instruct-Q4_K_M.gguf
 # /home/user/fluxibri-models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
 ```
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### "401 Unauthorized" on HF_TOKEN
+# ## "401 Unauthorized" on HF_TOKEN
 
-```bash
+``` bash
 # Token is invalid or expired
 ./scripts/validate_env.sh
 
@@ -309,9 +321,9 @@ echo 'HF_TOKEN=hf_new_token' > .env.local  # Overwrite old token
 ./scripts/validate_env.sh
 ```
 
-### "Connection refused" on Model Cache
+# ## "Connection refused" on Model Cache
 
-```bash
+``` bash
 ./scripts/validate_env.sh
 
 # ❌ Model cache directory not writable
@@ -322,9 +334,9 @@ chmod u+w ~/fluxibri-models
 ./scripts/validate_env.sh --fix
 ```
 
-### "Too many open files"
+# ## "Too many open files"
 
-```bash
+``` bash
 # System ulimit is too low
 ./scripts/validate_env.sh
 
@@ -335,9 +347,9 @@ ulimit -n 4096  # Increase file descriptor limit
 ./scripts/validate_env.sh
 ```
 
-### Missing Docker
+# ## Missing Docker
 
-```bash
+``` bash
 ./scripts/validate_env.sh
 
 # ⚠️  Docker not found
@@ -350,88 +362,96 @@ ulimit -n 4096  # Increase file descriptor limit
 ./scripts/validate_env.sh
 ```
 
----
+------------------------------------------------------------------------
 
-## Configuration Files Reference
+# # Configuration Files Reference
 
-| File | Purpose | Tracked | Editable |
-|------|---------|---------|----------|
-| `.env` | Primary config (all developers) | ✅ Git | ✅ Yes |
-| `.env.local` | Machine overrides (gitignored) | ❌ No | ✅ Yes |
-| `.env.example` | Template/reference | ✅ Git | ⚠️ Rarely |
+  File             Purpose                           Tracked   Editable
+  ---------------- --------------------------------- --------- -----------
+  `.env`           Primary config (all developers)   ✅ Git    ✅ Yes
+  `.env.local`     Machine overrides (gitignored)    ❌ No     ✅ Yes
+  `.env.example`   Template/reference                ✅ Git    ⚠️ Rarely
 
-**Hierarchy** (highest precedence first):
-1. Process environment variables
-2. `.env.local` (your machine)
-3. `.env` (team defaults)
-4. Code defaults
+**Hierarchy** (highest precedence first): 1. Process environment
+variables 2. `.env.local` (your machine) 3. `.env` (team defaults) 4.
+Code defaults
 
----
+------------------------------------------------------------------------
 
-## FAQ
+# # FAQ
 
-### Q: Do I need to run this manually?
-**A:** No, it runs automatically as part of `./scripts/quickstart.sh`. Run manually only to troubleshoot or inspect your configuration.
+# ## Q: Do I need to run this manually?
 
-### Q: Can I skip validation?
-**A:** Not recommended, but you can with: `QUICKSTART_SKIP_CHECKS=1 ./scripts/quickstart.sh`
+**A:** No, it runs automatically as part of `./scripts/quickstart.sh`.
+Run manually only to troubleshoot or inspect your configuration.
 
-### Q: How often should I run it?
-**A:** Automatically on first run, then only after significant config changes or when troubleshooting.
+# ## Q: Can I skip validation?
 
-### Q: Will it modify .env?
-**A:** Only with `--init` or `--fix`. Normal `./scripts/validate_env.sh` only checks.
+**A:** Not recommended, but you can with:
+`QUICKSTART_SKIP_CHECKS=1 ./scripts/quickstart.sh`
 
-### Q: Can I use it in CI/CD?
-**A:** Yes, add `./scripts/validate_env.sh` to your CI workflow to catch config issues early.
+# ## Q: How often should I run it?
 
----
+**A:** Automatically on first run, then only after significant config
+changes or when troubleshooting.
 
-## Advanced Usage
+# ## Q: Will it modify .env?
 
-### Custom Validation Rules
+**A:** Only with `--init` or `--fix`. Normal `./scripts/validate_env.sh`
+only checks.
 
-The script can be extended to add custom validation for project-specific needs:
+# ## Q: Can I use it in CI/CD?
 
-```bash
+**A:** Yes, add `./scripts/validate_env.sh` to your CI workflow to catch
+config issues early.
+
+------------------------------------------------------------------------
+
+# # Advanced Usage
+
+# ## Custom Validation Rules
+
+The script can be extended to add custom validation for project-specific
+needs:
+
+``` bash
 # Example: Add to validate_env.sh for your fork
 check_custom_requirements() {
     log_info "Checking custom requirements..."
-    
+
     if [ -z "${CUSTOM_VAR:-}" ]; then
         log_error "CUSTOM_VAR not set"
         add_hint "Set in .env: CUSTOM_VAR=value"
         return 1
     fi
-    
+
     return 0
 }
 
 # Call from main validation
 ```
 
-### Integration with Other Tools
+# ## Integration with Other Tools
 
-```bash
+``` bash
 # Use in shell scripts
 if ./scripts/validate_env.sh >/dev/null 2>&1; then
-    # Configuration is valid
+# Configuration is valid
     ./scripts/quickstart.sh
 fi
 
 # Use in Makefiles
 .PHONY: validate-env
 validate-env:
-	@./scripts/validate_env.sh
+    @./scripts/validate_env.sh
 
 .PHONY: build
 build: validate-env
-	./scripts/quickstart.sh
+    ./scripts/quickstart.sh
 ```
 
----
+------------------------------------------------------------------------
 
-**For more information:**
-- Quick Start: `SETUP.md`
-- Configuration Guide: `docs/technical/guides/Environment.md`
-- Troubleshooting: `docs/technical/guides/Troubleshooting.md`
+**For more information:** - Quick Start: `SETUP.md` - Configuration
+Guide: `docs/technical/guides/Environment.md` - Troubleshooting:
+`docs/technical/guides/Troubleshooting.md`

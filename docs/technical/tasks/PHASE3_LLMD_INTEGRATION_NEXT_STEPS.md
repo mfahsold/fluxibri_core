@@ -1,77 +1,69 @@
----
-title: "Phase 3 llm-d Integration - Next Steps & Implementation Plan"
-summary: Detailed roadmap for completing llm-d Gateway integration after query classifier refactoring
-updated: 2025-10-27
----
-
 # Phase 3 llm-d Integration - Next Steps
 
-**Status**: Query complexity classifier complete ✅, ready for llm-d streaming integration
+**Status**: Query complexity classifier complete ✅, ready for llm-d
+streaming integration
 
-**Strategic Decisions** (from Q&A session):
-- ✅ **Gateway Backend**: kgateway (AI-optimized, Rust dataplane)
-- ✅ **Energy Policy**: Conservative gates (battery ≤20% → force micro tier)
-- ✅ **Migration Strategy**: Big Bang (no dual-mode, LLMD-only)
+**Strategic Decisions** (from Q&A session): - ✅ **Gateway Backend**:
+kgateway (AI-optimized, Rust dataplane) - ✅ **Energy Policy**:
+Conservative gates (battery ≤20% → force micro tier) - ✅ **Migration
+Strategy**: Big Bang (no dual-mode, LLMD-only)
 
----
+------------------------------------------------------------------------
 
-## Completed Work (Task 6 - Partial)
+# # Completed Work (Task 6 - Partial)
 
-### ✅ Query Complexity Classifier Refactoring
+# ## ✅ Query Complexity Classifier Refactoring
 
-**Files Created/Modified**:
-- `pkg/orchestrator/query_complexity.go` (409 lines)
-  - `TierDecision` struct with scored decision + reasons
-  - `classifyQueryTier()` - reusable tier classifier
-  - Original `evaluateQueryComplexity()` preserved for compatibility
-- `pkg/orchestrator/tier.go` (117 lines)
-  - `TierType` enum (Micro/Small/Big)
-  - `TierFromString()`, `NextUp()`, `NextDown()` helpers
-  - `ModelName()` - Viper-based model resolution
-- `pkg/orchestrator/server.go` (refactored `selectWorkerTier()` at line 665)
-  - Consumes `TierDecision` from classifier
-  - Uses `NextUp()`/`NextDown()` for energy adjustments
-  - Logs richer telemetry (score, reasons, energy signals)
-  - Records histograms with true complexity score
-- `pkg/orchestrator/query_complexity_test.go` (428 lines)
-  - 245 test cases for simple/medium/complex scenarios
-  - **Status**: New tests pass, legacy tests fail (pre-existing issues)
+**Files Created/Modified**: - `pkg/orchestrator/query_complexity.go`
+(409 lines) - `TierDecision` struct with scored decision + reasons -
+`classifyQueryTier()` - reusable tier classifier - Original
+`evaluateQueryComplexity()` preserved for compatibility -
+`pkg/orchestrator/tier.go` (117 lines) - `TierType` enum
+(Micro/Small/Big) - `TierFromString()`, `NextUp()`, `NextDown()`
+helpers - `ModelName()` - Viper-based model resolution -
+`pkg/orchestrator/server.go` (refactored `selectWorkerTier()` at line
+665) - Consumes `TierDecision` from classifier - Uses
+`NextUp()`/`NextDown()` for energy adjustments - Logs richer telemetry
+(score, reasons, energy signals) - Records histograms with true
+complexity score - `pkg/orchestrator/query_complexity_test.go` (428
+lines) - 245 test cases for simple/medium/complex scenarios -
+**Status**: New tests pass, legacy tests fail (pre-existing issues)
 
 **Test Results**:
-```
-go test ./pkg/orchestrator
-FAIL (pre-existing issues):
-- TestBackendRegistryLoading (backend selector setup)
-- TestAirGapConstraints (backend selector setup)
-- Legacy query classifier expectations (needs update)
-- Interactive server tests (require full worker stack)
 
-PASS (new tests):
-- Classifier heuristics (simple/medium/complex)
-- Tier utilities (NextUp/NextDown/ModelName)
-```
+    go test ./pkg/orchestrator
+    FAIL (pre-existing issues):
+    - TestBackendRegistryLoading (backend selector setup)
+    - TestAirGapConstraints (backend selector setup)
+    - Legacy query classifier expectations (needs update)
+    - Interactive server tests (require full worker stack)
 
-**Key Improvements**:
-1. **Reusable**: Classifier output (`TierDecision`) can be used by multiple components
-2. **Testable**: Heuristics isolated from orchestrator server logic
-3. **Energy-Aware**: `NextUp()`/`NextDown()` enable tier adjustments
-4. **Observability**: Score + reasons logged for debugging
+    PASS (new tests):
+    - Classifier heuristics (simple/medium/complex)
+    - Tier utilities (NextUp/NextDown/ModelName)
 
----
+**Key Improvements**: 1. **Reusable**: Classifier output
+(`TierDecision`) can be used by multiple components 2. **Testable**:
+Heuristics isolated from orchestrator server logic 3. **Energy-Aware**:
+`NextUp()`/`NextDown()` enable tier adjustments 4. **Observability**:
+Score + reasons logged for debugging
 
-## Next Steps - Implementation Roadmap
+------------------------------------------------------------------------
 
-### Step 1: Wire Classifier into llm-d Streaming Path (2-3 hours)
+# # Next Steps - Implementation Roadmap
 
-**Goal**: Replace HTTP backend calls with llm-d Gateway API calls using `pkg/llmd` client.
+# ## Step 1: Wire Classifier into llm-d Streaming Path (2-3 hours)
+
+**Goal**: Replace HTTP backend calls with llm-d Gateway API calls using
+`pkg/llmd` client.
 
 **Files to Create**:
 
-#### 1.1. `pkg/orchestrator/llmd_stream.go` (NEW - 300+ lines)
+# ### 1.1. `pkg/orchestrator/llmd_stream.go` (NEW - 300+ lines)
 
 **Purpose**: Bridge llm-d SSE chunks → orchestrator gRPC events
 
-```go
+``` go
 package orchestrator
 
 import (
@@ -164,17 +156,17 @@ func getLLMDEndpoint(tier TierType) string {
 }
 ```
 
-**Key Features**:
-- **Timeout Enforcement**: Reuses `ProgressTracker` (69s TTFT, 15s inter-token)
-- **Error Mapping**: `MapLLMDError()` converts HTTP status → orchestrator errors
-- **Metrics**: Records latency, token count, tier usage
-- **Graceful Shutdown**: Respects context cancellation
+**Key Features**: - **Timeout Enforcement**: Reuses `ProgressTracker`
+(69s TTFT, 15s inter-token) - **Error Mapping**: `MapLLMDError()`
+converts HTTP status → orchestrator errors - **Metrics**: Records
+latency, token count, tier usage - **Graceful Shutdown**: Respects
+context cancellation
 
-#### 1.2. `pkg/orchestrator/errors.go` (NEW - 150+ lines)
+# ### 1.2. `pkg/orchestrator/errors.go` (NEW - 150+ lines)
 
 **Purpose**: Map llm-d HTTP errors to orchestrator error types
 
-```go
+``` go
 package orchestrator
 
 import (
@@ -221,21 +213,20 @@ func MapLLMDError(err error) error {
 }
 ```
 
-**Error Mapping Strategy**:
-- `429 Too Many Requests` → Trigger tier fallback (micro → small)
-- `503 Service Unavailable` → Retry or cascade to next tier
-- `502 Bad Gateway` → InferencePool pod crash (alert ops)
-- `404 Not Found` → Configuration error (log + fail)
-- `400 Bad Request` → User error (return to user)
+**Error Mapping Strategy**: - `429 Too Many Requests` → Trigger tier
+fallback (micro → small) - `503 Service Unavailable` → Retry or cascade
+to next tier - `502 Bad Gateway` → InferencePool pod crash (alert ops) -
+`404 Not Found` → Configuration error (log + fail) - `400 Bad Request` →
+User error (return to user)
 
-#### 1.3. Update `pkg/orchestrator/server.go` - `GenerateStream()` (100 lines)
+# ### 1.3. Update `pkg/orchestrator/server.go` - `GenerateStream()` (100 lines)
 
 **Modify existing function** to call llm-d instead of HTTP backends:
 
-```go
+``` go
 func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.Orchestrator_GenerateStreamServer) error {
     ctx := stream.Context()
-    
+
     // 1. Classify query complexity
     isComplex := analyzeQueryComplexity(req.Prompt, req.Context)
     decision := classifyQueryTier(req.Prompt, isComplex)
@@ -295,28 +286,26 @@ func shouldFallback(err error) bool {
     if err == nil {
         return false
     }
-    
+
     // Fallback on rate limiting or service unavailable
     return strings.Contains(err.Error(), "rate limited") ||
            strings.Contains(err.Error(), "service unavailable")
 }
 ```
 
-**Changes Summary**:
-- ✅ Remove HTTP backend calls
-- ✅ Add llm-d Gateway integration
-- ✅ Reuse energy policy logic (already working)
-- ✅ Add tier fallback (micro → small → big)
+**Changes Summary**: - ✅ Remove HTTP backend calls - ✅ Add llm-d
+Gateway integration - ✅ Reuse energy policy logic (already working) -
+✅ Add tier fallback (micro → small → big)
 
----
+------------------------------------------------------------------------
 
-### Step 2: Initialize llm-d Client in Server (30 minutes)
+# ## Step 2: Initialize llm-d Client in Server (30 minutes)
 
 **File**: `pkg/orchestrator/server.go` - `NewServer()`
 
 **Add llmd client initialization**:
 
-```go
+``` go
 import (
     "github.com/mfahsold/fluxibri_core/pkg/llmd"
 )
@@ -349,7 +338,8 @@ func NewServer(nodeRegistry noderegistry.NodeRegistry, retriever RetrieverClient
 ```
 
 **Configuration Required** (already in `values.yaml`):
-```yaml
+
+``` yaml
 orchestrator:
   env:
     LLMD_GATEWAY_HOST: "{{ tpl .Values.orchestrator.env.LLMD_GATEWAY_HOST . | quote }}"
@@ -359,23 +349,22 @@ orchestrator:
     LLMD_BIG_ENDPOINT: "{{ tpl .Values.orchestrator.env.LLMD_BIG_ENDPOINT . | quote }}"
 ```
 
----
+------------------------------------------------------------------------
 
-### Step 3: Fix Legacy Test Failures (1-2 hours)
+# ## Step 3: Fix Legacy Test Failures (1-2 hours)
 
 **Problem**: Pre-existing test failures block CI/CD
 
-**Failing Tests**:
-1. `TestBackendRegistryLoading` - Backend selector setup
-2. `TestAirGapConstraints` - Backend selector setup
-3. Legacy query classifier expectations
-4. Interactive server tests (require full worker stack)
+**Failing Tests**: 1. `TestBackendRegistryLoading` - Backend selector
+setup 2. `TestAirGapConstraints` - Backend selector setup 3. Legacy
+query classifier expectations 4. Interactive server tests (require full
+worker stack)
 
 **Strategy**: Mark as pending or fix minimal issues
 
-#### 3.1. Option A: Mark Tests as Pending (Quick - 30 minutes)
+# ### 3.1. Option A: Mark Tests as Pending (Quick - 30 minutes)
 
-```go
+``` go
 // pkg/orchestrator/backend_selector_test.go
 func TestBackendRegistryLoading(t *testing.T) {
     t.Skip("PENDING: Backend selector deprecated (llm-d migration)")
@@ -390,22 +379,25 @@ func TestAirGapConstraints(t *testing.T) {
 
 **Rationale**: Big Bang migration makes HTTP backend tests obsolete.
 
-#### 3.2. Option B: Minimal Fixes (Medium - 1-2 hours)
+# ### 3.2. Option B: Minimal Fixes (Medium - 1-2 hours)
 
-1. **Backend Registry**: Mock Redis backend for tests
-2. **Air-Gap Constraints**: Use testcontainers for Redis
-3. **Legacy Classifier**: Update expectations to match new `TierDecision`
-4. **Interactive Tests**: Add `t.Skip()` with "requires worker stack" message
+1.  **Backend Registry**: Mock Redis backend for tests
+2.  **Air-Gap Constraints**: Use testcontainers for Redis
+3.  **Legacy Classifier**: Update expectations to match new
+    `TierDecision`
+4.  **Interactive Tests**: Add `t.Skip()` with "requires worker stack"
+    message
 
-**Recommendation**: Use **Option A** (mark pending) to unblock CI, then fix in separate PR.
+**Recommendation**: Use **Option A** (mark pending) to unblock CI, then
+fix in separate PR.
 
----
+------------------------------------------------------------------------
 
-### Step 4: Add Integration Tests (1 hour)
+# ## Step 4: Add Integration Tests (1 hour)
 
 **File**: `pkg/orchestrator/llmd_integration_test.go` (NEW - 200+ lines)
 
-```go
+``` go
 //go:build integration
 // +build integration
 
@@ -427,7 +419,7 @@ func TestLLMDStreamingIntegration(t *testing.T) {
 
     // Setup: Start orchestrator with llm-d client
     server := setupTestServer(t)
-    
+
     tests := []struct {
         name          string
         prompt        string
@@ -476,7 +468,7 @@ func TestLLMDStreamingIntegration(t *testing.T) {
             if len(stream.events) == 0 {
                 t.Fatal("No events received")
             }
-            
+
             tier := stream.events[0].Metadata["tier"]
             if tier != tt.expectedTier {
                 t.Errorf("Expected tier %s, got %s", tt.expectedTier, tier)
@@ -487,32 +479,33 @@ func TestLLMDStreamingIntegration(t *testing.T) {
 ```
 
 **Run with**:
-```bash
+
+``` bash
 # Requires llm-d Gateway running (kind cluster)
 go test ./pkg/orchestrator -tags=integration -v
 ```
 
----
+------------------------------------------------------------------------
 
-## Timeline Summary
+# # Timeline Summary
 
-| Step | Task | Time | Status |
-|------|------|------|--------|
-| **1.1** | Create `llmd_stream.go` | 1.5h | 🔲 TODO |
-| **1.2** | Create `errors.go` | 0.5h | 🔲 TODO |
-| **1.3** | Update `GenerateStream()` | 1h | 🔲 TODO |
-| **2** | Initialize llmd client | 0.5h | 🔲 TODO |
-| **3** | Fix/skip legacy tests | 1h | 🔲 TODO |
-| **4** | Add integration tests | 1h | 🔲 TODO |
-| **TOTAL** | | **5.5h** | |
+  Step        Task                        Time       Status
+  ----------- --------------------------- ---------- ---------
+  **1.1**     Create `llmd_stream.go`     1.5h       🔲 TODO
+  **1.2**     Create `errors.go`          0.5h       🔲 TODO
+  **1.3**     Update `GenerateStream()`   1h         🔲 TODO
+  **2**       Initialize llmd client      0.5h       🔲 TODO
+  **3**       Fix/skip legacy tests       1h         🔲 TODO
+  **4**       Add integration tests       1h         🔲 TODO
+  **TOTAL**                               **5.5h**   
 
----
+------------------------------------------------------------------------
 
-## Testing Strategy
+# # Testing Strategy
 
-### Unit Tests (Fast - No External Dependencies)
+# ## Unit Tests (Fast - No External Dependencies)
 
-```bash
+``` bash
 # New classifier tests (already passing)
 go test ./pkg/orchestrator -run TestClassifyQueryTier -v
 
@@ -525,9 +518,9 @@ go test ./pkg/orchestrator -run TestNextDown -v
 go test ./pkg/orchestrator -run TestMapLLMDError -v
 ```
 
-### Integration Tests (Slow - Requires llm-d Gateway)
+# ## Integration Tests (Slow - Requires llm-d Gateway)
 
-```bash
+``` bash
 # Start kind cluster with llm-d
 ./scripts/deploy_llmd_kind.sh
 
@@ -535,9 +528,9 @@ go test ./pkg/orchestrator -run TestMapLLMDError -v
 go test ./pkg/orchestrator -tags=integration -v
 ```
 
-### E2E Tests (Full Stack)
+# ## E2E Tests (Full Stack)
 
-```bash
+``` bash
 # Deploy Fluxibri with llm-d
 helm install fluxibri ./deploy/helm/fluxibri --set llmd.enabled=true
 
@@ -551,13 +544,13 @@ export BATTERY_PERCENT=15
 ./fluxibri ask "Write a guide to microservices" # → small tier (downscaled)
 ```
 
----
+------------------------------------------------------------------------
 
-## Configuration Checklist
+# # Configuration Checklist
 
-### Environment Variables (Already Set in Helm)
+# ## Environment Variables (Already Set in Helm)
 
-```bash
+``` bash
 # Gateway connection
 LLMD_GATEWAY_HOST="fluxibri-gateway.fluxibri.svc.cluster.local"
 LLMD_GATEWAY_PORT="8000"
@@ -573,49 +566,52 @@ LLMD_SMALL_MODEL="meta-llama/Llama-3.1-8B-Instruct"
 LLMD_BIG_MODEL="meta-llama/Llama-3.1-70B-Instruct"
 ```
 
-### Helm Values (Already Configured)
+# ## Helm Values (Already Configured)
 
-See `deploy/helm/fluxibri/values.yaml` lines 100-115 (Gateway config already complete).
+See `deploy/helm/fluxibri/values.yaml` lines 100-115 (Gateway config
+already complete).
 
----
+------------------------------------------------------------------------
 
-## Success Criteria
+# # Success Criteria
 
-### Functional Requirements
+# ## Functional Requirements
 
-- ✅ Query classifier produces `TierDecision` with score + reasons
-- ✅ Tier utilities enable energy-aware routing (`NextUp`/`NextDown`)
-- 🔲 Orchestrator calls llm-d Gateway instead of HTTP backends
-- 🔲 SSE chunks stream back as gRPC events
-- 🔲 Energy policy downscales tier when battery < 20%
-- 🔲 Cascade fallback works (micro → small → big on errors)
-- 🔲 HTTP errors map to orchestrator errors
+-   ✅ Query classifier produces `TierDecision` with score + reasons
+-   ✅ Tier utilities enable energy-aware routing (`NextUp`/`NextDown`)
+-   🔲 Orchestrator calls llm-d Gateway instead of HTTP backends
+-   🔲 SSE chunks stream back as gRPC events
+-   🔲 Energy policy downscales tier when battery \< 20%
+-   🔲 Cascade fallback works (micro → small → big on errors)
+-   🔲 HTTP errors map to orchestrator errors
 
-### Performance Requirements
+# ## Performance Requirements
 
-- 🔲 P95 latency < 15s (micro tier)
-- 🔲 TTFT < 69s (big tier cold start)
-- 🔲 Inter-token latency < 15s
-- 🔲 No stream stalls (empty message limit: 300)
+-   🔲 P95 latency \< 15s (micro tier)
+-   🔲 TTFT \< 69s (big tier cold start)
+-   🔲 Inter-token latency \< 15s
+-   🔲 No stream stalls (empty message limit: 300)
 
-### Test Coverage
+# ## Test Coverage
 
-- ✅ Classifier tests: 245 scenarios (simple/medium/complex)
-- ✅ Tier utilities: `TierFromString`, `NextUp`, `NextDown`
-- 🔲 Error mapping: HTTP status → orchestrator errors
-- 🔲 Streaming: SSE → gRPC event conversion
-- 🔲 Integration: Tier routing, energy policy, fallback
+-   ✅ Classifier tests: 245 scenarios (simple/medium/complex)
+-   ✅ Tier utilities: `TierFromString`, `NextUp`, `NextDown`
+-   🔲 Error mapping: HTTP status → orchestrator errors
+-   🔲 Streaming: SSE → gRPC event conversion
+-   🔲 Integration: Tier routing, energy policy, fallback
 
----
+------------------------------------------------------------------------
 
-## Next Action
+# # Next Action
 
 **Recommended**: Start with **Step 1.1** (create `llmd_stream.go`)
 
-This is the core streaming integration - once this works, the rest follows naturally.
+This is the core streaming integration - once this works, the rest
+follows naturally.
 
 **Command to start**:
-```bash
+
+``` bash
 # Create file
 touch pkg/orchestrator/llmd_stream.go
 
@@ -623,33 +619,35 @@ touch pkg/orchestrator/llmd_stream.go
 # Then implement generateStreamLLMD()
 ```
 
-**After Step 1.1 complete**:
-1. Test streaming with mock llm-d server (httptest)
-2. Move to Step 1.2 (error mapping)
-3. Wire into `GenerateStream()` (Step 1.3)
-4. Run tests and iterate
+**After Step 1.1 complete**: 1. Test streaming with mock llm-d server
+(httptest) 2. Move to Step 1.2 (error mapping) 3. Wire into
+`GenerateStream()` (Step 1.3) 4. Run tests and iterate
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-- **Design Docs**:
-  - `ORCHESTRATOR_LLMD_INTEGRATION_DESIGN.md` - Complete architecture
-  - `LLMD_CLIENT_API_CONTRACT.md` - Client API reference
-  - `PHASE3_RISK_ASSESSMENT.md` - Risk mitigation strategies
-- **Code**:
-  - `pkg/llmd/` - HTTP client library (already complete)
-  - `pkg/orchestrator/tier.go` - Tier utilities
-  - `pkg/orchestrator/query_complexity.go` - Classifier
-- **Tests**:
-  - `pkg/llmd/*_test.go` - Client tests (22/22 passing)
-  - `pkg/orchestrator/query_complexity_test.go` - Classifier tests
+-   **Design Docs**:
+    - `ORCHESTRATOR_LLMD_INTEGRATION_DESIGN.md` - Complete
+        architecture
+    - `LLMD_CLIENT_API_CONTRACT.md` - Client API reference
+    - `PHASE3_RISK_ASSESSMENT.md` - Risk mitigation strategies
+-   **Code**:
+    - `pkg/llmd/` - HTTP client library (already complete)
+    - `pkg/orchestrator/tier.go` - Tier utilities
+    - `pkg/orchestrator/query_complexity.go` - Classifier
+-   **Tests**:
+    - `pkg/llmd/*_test.go` - Client tests (22/22 passing)
+    - `pkg/orchestrator/query_complexity_test.go` - Classifier tests
 
----
+------------------------------------------------------------------------
 
-## Notes
+# # Notes
 
-- **Big Bang Migration**: No HTTP backend fallback needed (per Q&A decision)
-- **Energy Policy**: Already implemented in `selectWorkerTier()` - reuse as-is
-- **kgateway**: Gateway API implementation (from Q&A decision)
-- **Test Strategy**: Mark legacy tests as pending, focus on new integration tests
+-   **Big Bang Migration**: No HTTP backend fallback needed (per Q&A
+    decision)
+-   **Energy Policy**: Already implemented in `selectWorkerTier()` -
+    reuse as-is
+-   **kgateway**: Gateway API implementation (from Q&A decision)
+-   **Test Strategy**: Mark legacy tests as pending, focus on new
+    integration tests

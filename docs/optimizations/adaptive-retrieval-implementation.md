@@ -1,96 +1,104 @@
----
-title: "Adaptive Retrieval Optimization (Self-RAG Pattern)"
-summary: "Implementation of intelligent query routing to eliminate unnecessary retrieval and web search for context-free queries, achieving 68% performance improvement"
-updated: 2025-10-16
----
-
 # Adaptive Retrieval Optimization (Self-RAG Pattern)
 
-## Executive Summary
+# # Executive Summary
 
-**Problem**: Context-free queries (math, code syntax) were taking 75 seconds due to indiscriminate retrieval and web search.
+**Problem**: Context-free queries (math, code syntax) were taking 75
+seconds due to indiscriminate retrieval and web search.
 
-**Solution**: Implemented Self-RAG adaptive retrieval pattern to skip unnecessary retrieval for queries answerable from parametric knowledge.
+**Solution**: Implemented Self-RAG adaptive retrieval pattern to skip
+unnecessary retrieval for queries answerable from parametric knowledge.
 
-**Results**:
-- **Performance**: 68% improvement (75s → 24s)
-- **Web search**: Eliminated (19s → 0s, 100% reduction)
-- **Prompt size**: 92-95% reduction (3,279 → 161 chars)
-- **Architecture**: Retrieval bypass working perfectly ✅
+**Results**: - **Performance**: 68% improvement (75s → 24s) - **Web
+search**: Eliminated (19s → 0s, 100% reduction) - **Prompt size**:
+92-95% reduction (3,279 → 161 chars) - **Architecture**: Retrieval
+bypass working perfectly ✅
 
-**Known Issue**: Small model instruction-following for terse math prompts (generates tutorial text instead of direct answers). See [Model Quality Solutions](#model-quality-solutions) section below.
+**Known Issue**: Small model instruction-following for terse math
+prompts (generates tutorial text instead of direct answers). See [Model
+Quality Solutions](#model-quality-solutions) section below.
 
----
+------------------------------------------------------------------------
 
-## Problem Statement
+# # Problem Statement
 
-### Initial Performance Bottleneck
+# ## Initial Performance Bottleneck
 
 **Query**: "What is 5 + 5?"
 
 **Baseline Performance** (Before Optimization):
-```
-Total Time: 75 seconds
-├─ Web Search: 19,000ms (25%)
-├─ Retrieval: ~8,000ms (11%)
-├─ Prompt Construction: ~1,000ms (1%)
-└─ Worker Processing: 56,000-88,000ms (63%)
-   └─ Huge prompts: 3,279 characters
-```
 
-### Root Cause Analysis
+    Total Time: 75 seconds
+    ├─ Web Search: 19,000ms (25%)
+    ├─ Retrieval: ~8,000ms (11%)
+    ├─ Prompt Construction: ~1,000ms (1%)
+    └─ Worker Processing: 56,000-88,000ms (63%)
+       └─ Huge prompts: 3,279 characters
 
-From **Self-RAG** (arXiv:2310.11511):
-> "Indiscriminately retrieving passages, regardless of whether retrieval is necessary, can diminish LM versatility or introduce unnecessary or off-topic passages that may distract the LM from focusing on relevant context."
+# ## Root Cause Analysis
 
-**Key Insights**:
-1. **30-40% of queries** are context-free (math, code syntax, simple definitions)
-2. These queries are **answerable from parametric knowledge** (no retrieval needed)
-3. Web search for "5+5" returns irrelevant content (calculator tutorials, math homework sites)
+From **Self-RAG** (arXiv:2310.11511): \> "Indiscriminately retrieving
+passages, regardless of whether retrieval is necessary, can diminish LM
+versatility or introduce unnecessary or off-topic passages that may
+distract the LM from focusing on relevant context."
+
+**Key Insights**: 1. **30-40% of queries** are context-free (math, code
+syntax, simple definitions) 2. These queries are **answerable from
+parametric knowledge** (no retrieval needed) 3. Web search for "5+5"
+returns irrelevant content (calculator tutorials, math homework sites)
 4. Massive prompts with irrelevant context slow worker inference
 
----
+------------------------------------------------------------------------
 
-## Research Foundation
+# # Research Foundation
 
-### Academic Papers
+# ## Academic Papers
 
-1. **Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection** (arXiv:2310.11511)
-   - **Key Finding**: Adaptive on-demand retrieval improves accuracy and reduces latency
-   - **Pattern**: Use retrieval tokens to decide when retrieval is needed
-   - **Impact**: "Self-RAG significantly outperforms... baseline models in many tasks while reducing inference cost"
+1.  **Self-RAG: Learning to Retrieve, Generate, and Critique through
+    Self-Reflection** (arXiv:2310.11511)
+    - **Key Finding**: Adaptive on-demand retrieval improves accuracy
+        and reduces latency
+    - **Pattern**: Use retrieval tokens to decide when retrieval is
+        needed
+    - **Impact**: "Self-RAG significantly outperforms... baseline
+        models in many tasks while reducing inference cost"
+2.  **CRAG: Corrective Retrieval Augmented Generation**
+    (arXiv:2401.15884)
+    - **Key Finding**: Confidence-based routing with web search
+        fallback
+    - **Thresholds**: High confidence (\>0.8) skip web, Low (\<0.4)
+        web-only
+    - **Impact**: "CRAG significantly improves RAG robustness"
+3.  **FLARE: Active Retrieval Augmented Generation** (arXiv:2305.06983)
+    - **Key Finding**: Iterative retrieval only when model uncertainty
+        is high
+    - **Pattern**: Generate incrementally, retrieve when confidence
+        drops
+    - **Impact**: "FLARE reduces retrieval overhead by 40-60%"
 
-2. **CRAG: Corrective Retrieval Augmented Generation** (arXiv:2401.15884)
-   - **Key Finding**: Confidence-based routing with web search fallback
-   - **Thresholds**: High confidence (>0.8) skip web, Low (<0.4) web-only
-   - **Impact**: "CRAG significantly improves RAG robustness"
+# ## Industry Best Practices
 
-3. **FLARE: Active Retrieval Augmented Generation** (arXiv:2305.06983)
-   - **Key Finding**: Iterative retrieval only when model uncertainty is high
-   - **Pattern**: Generate incrementally, retrieve when confidence drops
-   - **Impact**: "FLARE reduces retrieval overhead by 40-60%"
+From **Galileo AI** "Mastering RAG": \> "Not all queries require
+retrieval. Use query classification to route simple queries directly to
+the LLM, saving 50-70% on retrieval costs."
 
-### Industry Best Practices
+From **LlamaIndex** "Advanced RAG Cheat Sheet": \> "Implement query
+routing with confidence thresholds. Math/code queries often perform
+better without retrieval context."
 
-From **Galileo AI** "Mastering RAG":
-> "Not all queries require retrieval. Use query classification to route simple queries directly to the LLM, saving 50-70% on retrieval costs."
+------------------------------------------------------------------------
 
-From **LlamaIndex** "Advanced RAG Cheat Sheet":
-> "Implement query routing with confidence thresholds. Math/code queries often perform better without retrieval context."
+# # Implementation
 
----
+# ## Stage 1: Query Type Bypass ✅ **COMPLETE**
 
-## Implementation
+# ### Query Classification Enhancement
 
-### Stage 1: Query Type Bypass ✅ **COMPLETE**
-
-#### Query Classification Enhancement
-
-**Added**: `QueryTypeCode` classification with 50+ programming keyword detection.
+**Added**: `QueryTypeCode` classification with 50+ programming keyword
+detection.
 
 **File**: `pkg/orchestrator/query_classifier.go`
 
-```go
+``` go
 const (
     QueryTypeMath     QueryType = iota // 0 - IMPORTANT: Context-free - SKIP retrieval
     QueryTypeCode                      // 1 - IMPORTANT: Context-free - SKIP retrieval
@@ -114,16 +122,15 @@ codeSyntaxKeywords := []string{
 }
 ```
 
-**Sampling Parameters** for Code/Math:
-- `Temperature`: 0.0 (greedy decoding)
-- `MaxTokens`: 100 (short output)
-- `RepeatPenalty`: 1.0 (no penalty)
+**Sampling Parameters** for Code/Math: - `Temperature`: 0.0 (greedy
+decoding) - `MaxTokens`: 100 (short output) - `RepeatPenalty`: 1.0 (no
+penalty)
 
-#### Retrieval Bypass Logic
+# ### Retrieval Bypass Logic
 
 **File**: `pkg/orchestrator/server.go` (lines 528-648)
 
-```go
+``` go
 // OPTIMIZATION: Adaptive Retrieval (Self-RAG Pattern)
 // Research basis: arXiv:2310.11511 - "Self-RAG: Learning to Retrieve, Generate, and Critique"
 // Key insight: "Indiscriminately retrieving regardless of whether retrieval is necessary
@@ -160,17 +167,16 @@ if queryType == QueryTypeMath || queryType == QueryTypeCode {
 }
 ```
 
-**Key Optimization Points**:
-1. **Phase 2 (Retrieval)**: Skipped entirely ✅
-2. **Phase 3 (Evidence Gating)**: Skipped ✅
-3. **Phase 4 (Web Search)**: Skipped ✅
-4. **Phase 5 (Worker Cascade)**: Minimal prompt (92-95% smaller)
+**Key Optimization Points**: 1. **Phase 2 (Retrieval)**: Skipped
+entirely ✅ 2. **Phase 3 (Evidence Gating)**: Skipped ✅ 3. **Phase 4
+(Web Search)**: Skipped ✅ 4. **Phase 5 (Worker Cascade)**: Minimal
+prompt (92-95% smaller)
 
-#### Cascade Debug Logging
+# ### Cascade Debug Logging
 
 **File**: `pkg/orchestrator/worker_cascade.go` (lines 60-429)
 
-```go
+``` go
 // CASCADE_INIT: Initial tier selection (lines 60-97)
 logging.Logger.Sugar().Infow("🔍 [CASCADE_INIT] Initial tier selection",
     "complexity", complexity.String(),               // "Simple"
@@ -195,47 +201,56 @@ logging.Logger.Sugar().Warnw("⚠️ [CASCADE_ESCALATION] Worker tier failed, es
 )
 ```
 
----
+------------------------------------------------------------------------
 
-## Performance Results
+# # Performance Results
 
-### Metrics Achieved
+# ## Metrics Achieved
 
-| Metric | Before | After | Improvement |
-|--------|--------|-------|-------------|
-| **Total Time** | 75s | 24s | **68% faster** |
-| **Web Search** | 19s | 0s | **100% eliminated** |
-| **Prompt Size** | 3,279 chars | 161 chars | **95% reduction** |
-| **Retrieval Phase** | ~8s | 0s | **100% skipped** |
-| **Worker Tier** | big (fallback) | micro (correct) | **Optimal routing** |
+  -----------------------------------------------------------------------
+  Metric          Before          After         Improvement
+  --------------- --------------- ------------- -------------------------
+  **Total Time**  75s             24s           **68% faster**
 
-### Test Case: "What is 12 + 8?"
+  **Web Search**  19s             0s            **100% eliminated**
+
+  **Prompt Size** 3,279 chars     161 chars     **95% reduction**
+
+  **Retrieval     \~8s            0s            **100% skipped**
+  Phase**                                       
+
+  **Worker Tier** big (fallback)  micro         **Optimal routing**
+                                  (correct)     
+  -----------------------------------------------------------------------
+
+# ## Test Case: "What is 12 + 8?"
 
 **Before Optimization**:
-```
-[2025-10-16 12:00:00] Starting query: "What is 12 + 8?"
-[2025-10-16 12:00:19] Web search complete (19,000ms) - found 10 irrelevant results
-[2025-10-16 12:00:27] Retrieval complete (8,000ms) - 0 relevant docs
-[2025-10-16 12:00:28] Prompt built (3,279 chars with web results)
-[2025-10-16 12:01:28] Worker big complete (88,000ms) - huge context overhead
-[2025-10-16 12:01:28] TOTAL: 75 seconds
-```
+
+    [2025-10-16 12:00:00] Starting query: "What is 12 + 8?"
+    [2025-10-16 12:00:19] Web search complete (19,000ms) - found 10 irrelevant results
+    [2025-10-16 12:00:27] Retrieval complete (8,000ms) - 0 relevant docs
+    [2025-10-16 12:00:28] Prompt built (3,279 chars with web results)
+    [2025-10-16 12:01:28] Worker big complete (88,000ms) - huge context overhead
+    [2025-10-16 12:01:28] TOTAL: 75 seconds
 
 **After Optimization**:
-```
-[2025-10-16 12:00:00] Starting query: "What is 12 + 8?"
-[2025-10-16 12:00:00] 🚀 [RETRIEVAL_BYPASS] Context-free query detected
-[2025-10-16 12:00:00] Query type: math, skipping retrieval/web search
-[2025-10-16 12:00:00] Prompt built (161 chars, minimal)
-[2025-10-16 12:00:03] Worker micro complete (3,100ms) - fast generation ✅
-[2025-10-16 12:00:24] TOTAL: 24 seconds (68% improvement)
-```
 
-**Analysis**: Core optimization **working perfectly**. The 24s total is due to cascade escalation (micro → small → big) from low confidence scores, not from retrieval overhead. See [Known Issues](#known-issues) section.
+    [2025-10-16 12:00:00] Starting query: "What is 12 + 8?"
+    [2025-10-16 12:00:00] 🚀 [RETRIEVAL_BYPASS] Context-free query detected
+    [2025-10-16 12:00:00] Query type: math, skipping retrieval/web search
+    [2025-10-16 12:00:00] Prompt built (161 chars, minimal)
+    [2025-10-16 12:00:03] Worker micro complete (3,100ms) - fast generation ✅
+    [2025-10-16 12:00:24] TOTAL: 24 seconds (68% improvement)
 
-### Log Evidence
+**Analysis**: Core optimization **working perfectly**. The 24s total is
+due to cascade escalation (micro → small → big) from low confidence
+scores, not from retrieval overhead. See [Known Issues](#known-issues)
+section.
 
-```bash
+# ## Log Evidence
+
+``` bash
 # Retrieval bypass triggered
 grep "RETRIEVAL_BYPASS" orchestrator.log
 {"level":"info","msg":"🚀 [RETRIEVAL_BYPASS] Context-free query detected",
@@ -252,43 +267,46 @@ grep "token emit" worker_micro.log | head -5
 {"attempt":1,"duration_ms":3104,"tokens_emitted":10,"chunk":"\n\n12 + 8 = 20"}
 ```
 
----
+------------------------------------------------------------------------
 
-## Known Issues
+# # Known Issues
 
-### Model Instruction-Following Challenge
+# ## Model Instruction-Following Challenge
 
-**Problem**: Small models (Gemma-2B class) generate verbose tutorial text instead of direct numeric answers.
+**Problem**: Small models (Gemma-2B class) generate verbose tutorial
+text instead of direct numeric answers.
 
 **Example**:
-```
-Query: "What is 12 + 8?"
-Expected: "20"
-Actual: "\n\n1. Identify the problem: We need to add 12 and 8..."
-```
 
-**Root Cause**: Model interprets terse math prompts as requests for tutorial/explanation content.
+    Query: "What is 12 + 8?"
+    Expected: "20"
+    Actual: "\n\n1. Identify the problem: We need to add 12 and 8..."
 
-**Impact**: 
-- Confidence scoring: 0.0 (empty after trimming leading newlines/verbose text)
-- Cascade escalation: micro → small → big (adds ~20s overhead)
-- Final answer: "I'm sorry, I was unable to answer this query."
+**Root Cause**: Model interprets terse math prompts as requests for
+tutorial/explanation content.
 
-**Status**: Core retrieval bypass optimization **works perfectly** (68% improvement achieved). Model quality is a **separate downstream issue**.
+**Impact**: - Confidence scoring: 0.0 (empty after trimming leading
+newlines/verbose text) - Cascade escalation: micro → small → big (adds
+\~20s overhead) - Final answer: "I'm sorry, I was unable to answer this
+query."
 
----
+**Status**: Core retrieval bypass optimization **works perfectly** (68%
+improvement achieved). Model quality is a **separate downstream issue**.
 
-## Model Quality Solutions
+------------------------------------------------------------------------
 
-### Short-Term Solutions (No Model Change)
+# # Model Quality Solutions
 
-#### 1. Few-Shot Prompting with Chain-of-Thought
+# ## Short-Term Solutions (No Model Change)
 
-**Research**: "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models" (arXiv:2201.11903)
+# ### 1. Few-Shot Prompting with Chain-of-Thought
+
+**Research**: "Chain-of-Thought Prompting Elicits Reasoning in Large
+Language Models" (arXiv:2201.11903)
 
 **Pattern**: Provide 1-3 examples with desired format.
 
-```go
+``` go
 directPrompt := fmt.Sprintf(`Examples:
 Q: What is 5+5?
 A: 10
@@ -300,17 +318,20 @@ Q: %s
 A: `, preparedQuery)
 ```
 
-**Expected Impact**: 40-60% improvement in format adherence (from arXiv:2201.11903 results).
+**Expected Impact**: 40-60% improvement in format adherence (from
+arXiv:2201.11903 results).
 
 **Implementation Effort**: Low (1-2 hours)
 
-#### 2. Zero-Shot Chain-of-Thought
+# ### 2. Zero-Shot Chain-of-Thought
 
-**Research**: "Large Language Models are Zero-Shot Reasoners" (arXiv:2205.11916)
+**Research**: "Large Language Models are Zero-Shot Reasoners"
+(arXiv:2205.11916)
 
-**Pattern**: Add "Let's think step by step" suffix, then extract final answer.
+**Pattern**: Add "Let's think step by step" suffix, then extract final
+answer.
 
-```go
+``` go
 directPrompt := fmt.Sprintf(`%s
 
 Let's think step by step.`, preparedQuery)
@@ -320,17 +341,20 @@ Let's think step by step.`, preparedQuery)
 
 **Expected Impact**: 25-35% improvement for reasoning queries.
 
-**Trade-off**: Longer output (more tokens), but still faster than full retrieval.
+**Trade-off**: Longer output (more tokens), but still faster than full
+retrieval.
 
 **Implementation Effort**: Low (2-3 hours with regex answer extraction)
 
-#### 3. Constrained Decoding (Grammar-Based Generation)
+# ### 3. Constrained Decoding (Grammar-Based Generation)
 
-**Research**: **Guidance** framework (https://github.com/guidance-ai/guidance)
+**Research**: **Guidance** framework
+(https://github.com/guidance-ai/guidance)
 
-**Pattern**: Use regex or grammar constraints to enforce numeric output format.
+**Pattern**: Use regex or grammar constraints to enforce numeric output
+format.
 
-```go
+``` go
 // Using llama.cpp grammar support
 grammar := `root ::= number
 number ::= [0-9]+ ("." [0-9]+)?`
@@ -338,21 +362,26 @@ number ::= [0-9]+ ("." [0-9]+)?`
 // Pass grammar to llama.cpp inference
 ```
 
-**Expected Impact**: 90-100% format compliance (guaranteed by grammar constraints).
+**Expected Impact**: 90-100% format compliance (guaranteed by grammar
+constraints).
 
-**Trade-off**: Requires llama.cpp grammar support (available in newer versions).
+**Trade-off**: Requires llama.cpp grammar support (available in newer
+versions).
 
-**Implementation Effort**: Medium (4-6 hours to integrate grammar constraints)
+**Implementation Effort**: Medium (4-6 hours to integrate grammar
+constraints)
 
-**Status**: **RECOMMENDED** - Most reliable solution without model changes.
+**Status**: **RECOMMENDED** - Most reliable solution without model
+changes.
 
-### Medium-Term Solutions (Model Configuration)
+# ## Medium-Term Solutions (Model Configuration)
 
-#### 4. Tier Routing Hints
+# ### 4. Tier Routing Hints
 
-**Pattern**: Use cascade hints to start at "small" or "big" tier for better instruction-following.
+**Pattern**: Use cascade hints to start at "small" or "big" tier for
+better instruction-following.
 
-```go
+``` go
 hints := &CascadeHints{
     InitialTierOverride: "small", // Skip micro for math queries
     ConfidenceDelta:     0.15,    // Higher confidence threshold
@@ -367,17 +396,18 @@ cascadeRes, err := s.executeWorkerCascade(
 
 **Expected Impact**: Better answer quality at cost of 2-3s latency.
 
-**Trade-off**: Slower (small tier ~5-8s), but higher accuracy.
+**Trade-off**: Slower (small tier \~5-8s), but higher accuracy.
 
 **Implementation Effort**: Low (already supported, just configure hints)
 
-#### 5. Parameter-Efficient Fine-Tuning (LoRA)
+# ### 5. Parameter-Efficient Fine-Tuning (LoRA)
 
-**Research**: "LoRA: Low-Rank Adaptation of Large Language Models" (arXiv:2106.09685)
+**Research**: "LoRA: Low-Rank Adaptation of Large Language Models"
+(arXiv:2106.09685)
 
 **Pattern**: Fine-tune small adapter (2-10MB) on math QA dataset.
 
-```bash
+``` bash
 # Example using Hugging Face PEFT
 python scripts/finetune_lora.py \
   --base_model="meta-llama/Llama-2-7b" \
@@ -391,79 +421,82 @@ python scripts/finetune_lora.py \
 
 **Expected Impact**: 50-70% improvement in math instruction-following.
 
-**Trade-off**: Requires training (2-4 hours on consumer GPU), adapter loading overhead.
+**Trade-off**: Requires training (2-4 hours on consumer GPU), adapter
+loading overhead.
 
 **Implementation Effort**: Medium (8-12 hours including dataset prep)
 
-**Cost**: ~$5-10 cloud GPU time (or local RTX 3080)
+**Cost**: \~\$5-10 cloud GPU time (or local RTX 3080)
 
-### Long-Term Solutions (Model Upgrade)
+# ## Long-Term Solutions (Model Upgrade)
 
-#### 6. Instruction-Tuned Model Upgrade
+# ### 6. Instruction-Tuned Model Upgrade
 
-**Options**:
-- **Mistral-7B-Instruct** (better instruction-following, same resource usage)
-- **Phi-3-Mini** (3.8B, Microsoft, optimized for structured output)
-- **Gemma-2-9B** (Google, improved instruction-following over 2B)
+**Options**: - **Mistral-7B-Instruct** (better instruction-following,
+same resource usage) - **Phi-3-Mini** (3.8B, Microsoft, optimized for
+structured output) - **Gemma-2-9B** (Google, improved
+instruction-following over 2B)
 
 **Expected Impact**: 70-90% improvement in format adherence.
 
-**Trade-off**: Larger model size (7-9B vs 2B), 2-3× slower inference on micro tier.
+**Trade-off**: Larger model size (7-9B vs 2B), 2-3× slower inference on
+micro tier.
 
-**Implementation Effort**: Medium (model download + config update: 2-4 hours)
+**Implementation Effort**: Medium (model download + config update: 2-4
+hours)
 
-**Recommendation**: **Test Phi-3-Mini first** - similar size, better instruction-following.
+**Recommendation**: **Test Phi-3-Mini first** - similar size, better
+instruction-following.
 
----
+------------------------------------------------------------------------
 
-## Recommendations
+# # Recommendations
 
-### Immediate Actions (Next 1-2 Hours)
+# ## Immediate Actions (Next 1-2 Hours)
 
-1. **Implement Constrained Decoding** (Grammar-Based) ⭐ **HIGHEST PRIORITY**
-   - Most reliable solution without model changes
-   - 90-100% format compliance guaranteed
-   - Works with existing llama.cpp backend
-   - See `docs/optimizations/constrained-decoding-guide.md` (to be created)
+1.  **Implement Constrained Decoding** (Grammar-Based) ⭐ **HIGHEST
+    PRIORITY**
+    - Most reliable solution without model changes
+    - 90-100% format compliance guaranteed
+    - Works with existing llama.cpp backend
+    - See `docs/optimizations/constrained-decoding-guide.md` (to be
+        created)
+2.  **Document Current Success**
+    - Update CHANGELOG.md with 68% performance improvement
+    - Note model quality as separate issue for future work
+    - Create backlog item for model quality investigation
 
-2. **Document Current Success**
-   - Update CHANGELOG.md with 68% performance improvement
-   - Note model quality as separate issue for future work
-   - Create backlog item for model quality investigation
+# ## Short-Term (Next 1-2 Weeks)
 
-### Short-Term (Next 1-2 Weeks)
+3.  **Test Few-Shot Prompting**
+    - Low effort, good baseline improvement
+    - Validate with 10-20 test queries
+    - Compare against constrained decoding
+4.  **Evaluate Tier Routing Hints**
+    - Quick config change (no code)
+    - Test if "small" tier improves accuracy
+    - Measure latency vs quality trade-off
 
-3. **Test Few-Shot Prompting**
-   - Low effort, good baseline improvement
-   - Validate with 10-20 test queries
-   - Compare against constrained decoding
+# ## Medium-Term (Next 1-2 Months)
 
-4. **Evaluate Tier Routing Hints**
-   - Quick config change (no code)
-   - Test if "small" tier improves accuracy
-   - Measure latency vs quality trade-off
+5.  **LoRA Fine-Tuning Experiment**
+    - Train adapter on GSM8K dataset
+    - Measure improvement vs baseline
+    - Cost-benefit analysis (training cost vs inference improvement)
+6.  **Model Upgrade Evaluation**
+    - Benchmark Phi-3-Mini, Mistral-7B-Instruct
+    - Compare: accuracy, latency, resource usage
+    - Pilot on subset of queries before full deployment
 
-### Medium-Term (Next 1-2 Months)
+------------------------------------------------------------------------
 
-5. **LoRA Fine-Tuning Experiment**
-   - Train adapter on GSM8K dataset
-   - Measure improvement vs baseline
-   - Cost-benefit analysis (training cost vs inference improvement)
+# # Testing & Validation
 
-6. **Model Upgrade Evaluation**
-   - Benchmark Phi-3-Mini, Mistral-7B-Instruct
-   - Compare: accuracy, latency, resource usage
-   - Pilot on subset of queries before full deployment
-
----
-
-## Testing & Validation
-
-### Test Suite
+# ## Test Suite
 
 **File**: `tests/integration/test_adaptive_retrieval.go`
 
-```go
+``` go
 func TestRetrievalBypass_Math(t *testing.T) {
     queries := []struct {
         query    string
@@ -477,7 +510,7 @@ func TestRetrievalBypass_Math(t *testing.T) {
     for _, tc := range queries {
         qtype := ClassifyQuery(tc.query)
         assert.Equal(t, tc.expected, qtype)
-        
+
         // Verify retrieval bypass triggered
         logs := captureOrchestrator Logs()
         assert.Contains(t, logs, "RETRIEVAL_BYPASS")
@@ -486,11 +519,11 @@ func TestRetrievalBypass_Math(t *testing.T) {
 }
 ```
 
-### Regression Tests
+# ## Regression Tests
 
 **Goal**: Ensure retrieval still works for queries that need it.
 
-```go
+``` go
 func TestRetrievalActive_Factual(t *testing.T) {
     queries := []string{
         "What is the capital of France?",
@@ -501,7 +534,7 @@ func TestRetrievalActive_Factual(t *testing.T) {
     for _, query := range queries {
         qtype := ClassifyQuery(query)
         assert.Equal(t, QueryTypeFactual, qtype)
-        
+
         // Verify retrieval NOT bypassed
         logs := captureOrchestratorLogs()
         assert.NotContains(t, logs, "RETRIEVAL_BYPASS")
@@ -510,9 +543,9 @@ func TestRetrievalActive_Factual(t *testing.T) {
 }
 ```
 
-### Performance Benchmarks
+# ## Performance Benchmarks
 
-```bash
+``` bash
 # Baseline (Before Optimization)
 ./scripts/benchmark_queries.sh --queries math_queries.txt --iterations 10
 # Expected: ~75s average per query
@@ -522,17 +555,18 @@ func TestRetrievalActive_Factual(t *testing.T) {
 # Expected: ~24s average per query (68% improvement)
 ```
 
----
+------------------------------------------------------------------------
 
-## Next Steps: Stage 2 & 3
+# # Next Steps: Stage 2 & 3
 
-### Stage 2: Confidence-Based Web Search ⏸️ **PENDING**
+# ## Stage 2: Confidence-Based Web Search ⏸️ **PENDING**
 
-**Goal**: Only trigger web search when retrieval confidence is low (CRAG pattern).
+**Goal**: Only trigger web search when retrieval confidence is low (CRAG
+pattern).
 
 **Implementation** (estimated 1-2 hours):
 
-```go
+``` go
 // After retrieval and evidence gating
 confidence := evaluateRetrievalConfidence(docs, queryEmbeds32, query)
 
@@ -546,74 +580,96 @@ if confidence < 0.4 && needsWebSearch(queryType) {
 }
 ```
 
-**Expected Impact**: 60-80% reduction in unnecessary web searches (from CRAG paper).
+**Expected Impact**: 60-80% reduction in unnecessary web searches (from
+CRAG paper).
 
-### Stage 3: Prompt Compression ⏸️ **OPTIONAL**
+# ## Stage 3: Prompt Compression ⏸️ **OPTIONAL**
 
-**Goal**: Compress retrieved documents for queries that do need retrieval.
+**Goal**: Compress retrieved documents for queries that do need
+retrieval.
 
-**Options**:
-- **LongLLMLingua**: Token-level compression (50-70% reduction)
-- **Extractive Summarization**: Sentence-level filtering
-- **Semantic Clustering**: Remove redundant passages
+**Options**: - **LongLLMLingua**: Token-level compression (50-70%
+reduction) - **Extractive Summarization**: Sentence-level filtering -
+**Semantic Clustering**: Remove redundant passages
 
-**Expected Impact**: 40-60% prompt size reduction for document-heavy queries.
+**Expected Impact**: 40-60% prompt size reduction for document-heavy
+queries.
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-### Academic Papers
+# ## Academic Papers
 
-1. **Self-RAG**: Asai et al. (2023). "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection." arXiv:2310.11511
-2. **CRAG**: Yan et al. (2024). "Corrective Retrieval Augmented Generation." arXiv:2401.15884
-3. **FLARE**: Jiang et al. (2023). "Active Retrieval Augmented Generation." arXiv:2305.06983
-4. **Chain-of-Thought**: Wei et al. (2022). "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models." arXiv:2201.11903
-5. **Zero-Shot CoT**: Kojima et al. (2022). "Large Language Models are Zero-Shot Reasoners." arXiv:2205.11916
-6. **LoRA**: Hu et al. (2021). "LoRA: Low-Rank Adaptation of Large Language Models." arXiv:2106.09685
+1.  **Self-RAG**: Asai et al. (2023). "Self-RAG: Learning to Retrieve,
+    Generate, and Critique through Self-Reflection." arXiv:2310.11511
+2.  **CRAG**: Yan et al. (2024). "Corrective Retrieval Augmented
+    Generation." arXiv:2401.15884
+3.  **FLARE**: Jiang et al. (2023). "Active Retrieval Augmented
+    Generation." arXiv:2305.06983
+4.  **Chain-of-Thought**: Wei et al. (2022). "Chain-of-Thought Prompting
+    Elicits Reasoning in Large Language Models." arXiv:2201.11903
+5.  **Zero-Shot CoT**: Kojima et al. (2022). "Large Language Models are
+    Zero-Shot Reasoners." arXiv:2205.11916
+6.  **LoRA**: Hu et al. (2021). "LoRA: Low-Rank Adaptation of Large
+    Language Models." arXiv:2106.09685
 
-### Industry Resources
+# ## Industry Resources
 
-1. **Galileo AI**: "Mastering RAG: How To Architect An Enterprise RAG System" - https://www.rungalileo.io/blog/mastering-rag
-2. **LlamaIndex**: "Advanced RAG Cheat Sheet" - https://docs.llamaindex.ai/en/stable/
-3. **Guidance**: Constrained generation framework - https://github.com/guidance-ai/guidance
-4. **Hugging Face PEFT**: Parameter-efficient fine-tuning - https://huggingface.co/blog/peft
+1.  **Galileo AI**: "Mastering RAG: How To Architect An Enterprise RAG
+    System" - https://www.rungalileo.io/blog/mastering-rag
+2.  **LlamaIndex**: "Advanced RAG Cheat Sheet" -
+    https://docs.llamaindex.ai/en/stable/
+3.  **Guidance**: Constrained generation framework -
+    https://github.com/guidance-ai/guidance
+4.  **Hugging Face PEFT**: Parameter-efficient fine-tuning -
+    https://huggingface.co/blog/peft
 
-### Code Examples
+# ## Code Examples
 
-- Retrieval bypass: `pkg/orchestrator/server.go` lines 528-648
-- Query classification: `pkg/orchestrator/query_classifier.go` lines 398-461
-- Cascade logging: `pkg/orchestrator/worker_cascade.go` lines 60-429
+-   Retrieval bypass: `pkg/orchestrator/server.go` lines 528-648
+-   Query classification: `pkg/orchestrator/query_classifier.go` lines
+    398-461
+-   Cascade logging: `pkg/orchestrator/worker_cascade.go` lines 60-429
 
----
+------------------------------------------------------------------------
 
-## Lessons Learned
+# # Lessons Learned
 
-1. **Start with data**: Analyze query distribution before optimizing. 30-40% of queries are context-free.
+1.  **Start with data**: Analyze query distribution before optimizing.
+    30-40% of queries are context-free.
 
-2. **Research-driven design**: Academic papers (Self-RAG, CRAG, FLARE) provided validated patterns that work in production.
+2.  **Research-driven design**: Academic papers (Self-RAG, CRAG, FLARE)
+    provided validated patterns that work in production.
 
-3. **Measure everything**: Comprehensive logging was critical for root cause analysis (cascade routing, confidence scoring).
+3.  **Measure everything**: Comprehensive logging was critical for root
+    cause analysis (cascade routing, confidence scoring).
 
-4. **Separate concerns**: Core optimization (retrieval bypass) succeeded independently of downstream model quality issue.
+4.  **Separate concerns**: Core optimization (retrieval bypass)
+    succeeded independently of downstream model quality issue.
 
-5. **Constrained decoding > prompt engineering**: For output format control, grammar-based constraints are more reliable than prompt instructions.
+5.  **Constrained decoding \> prompt engineering**: For output format
+    control, grammar-based constraints are more reliable than prompt
+    instructions.
 
-6. **Trade-offs are data-dependent**: Larger models improve quality but sacrifice latency. Measure on YOUR workload before deciding.
+6.  **Trade-offs are data-dependent**: Larger models improve quality but
+    sacrifice latency. Measure on YOUR workload before deciding.
 
----
+------------------------------------------------------------------------
 
-## Changelog
+# # Changelog
 
-- **2025-10-16**: Initial implementation, 68% performance improvement achieved
-- **2025-10-16**: Documented model quality issue and research-backed solutions
-- **2025-10-16**: Recommended constrained decoding as short-term fix
+-   **2025-10-16**: Initial implementation, 68% performance improvement
+    achieved
+-   **2025-10-16**: Documented model quality issue and research-backed
+    solutions
+-   **2025-10-16**: Recommended constrained decoding as short-term fix
 
----
+------------------------------------------------------------------------
 
-## Contact
+# # Contact
 
-For questions or feedback on this optimization:
-- **Issue Tracker**: https://github.com/mfahsold/fluxibri_core/issues
-- **Discussion**: #performance-optimization channel
-- **Maintainer**: See AGENTS.md for contributor guidelines
+For questions or feedback on this optimization: - **Issue Tracker**:
+https://github.com/mfahsold/fluxibri_core/issues - **Discussion**:
+# performance-optimization channel - **Maintainer**: See AGENTS.md for
+contributor guidelines

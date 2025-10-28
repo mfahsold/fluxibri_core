@@ -1,41 +1,43 @@
----
-title: "API Citations HTTP Implementation"
-summary: "HTTP API now returns web research citations in /v1/chat/completions responses"
-updated: 2025-10-15
----
-
 # API Citations HTTP Implementation (2025-10-15)
 
-## Problem Statement
+# # Problem Statement
 
-The web research module (`pkg/webresearch`) successfully collected source URLs, titles, and citation metadata, but this information was **not exposed in API responses**. Users had no way to verify which sources informed an answer, creating transparency and trust issues.
+The web research module (`pkg/webresearch`) successfully collected
+source URLs, titles, and citation metadata, but this information was
+**not exposed in API responses**. Users had no way to verify which
+sources informed an answer, creating transparency and trust issues.
 
-**Root Cause**: 
-- API server used `Generate()` endpoint which lacks context retrieval
-- `GenerateResponse` proto has no citation fields
-- Citations existed in orchestrator but were discarded before HTTP response
+**Root Cause**: - API server used `Generate()` endpoint which lacks
+context retrieval - `GenerateResponse` proto has no citation fields -
+Citations existed in orchestrator but were discarded before HTTP
+response
 
-## Solution Overview
+# # Solution Overview
 
-**Phase 1**: Quick HTTP implementation for immediate testability (this fix)
-**Phase 2**: gRPC proto extension for production (planned)
+**Phase 1**: Quick HTTP implementation for immediate testability (this
+fix) **Phase 2**: gRPC proto extension for production (planned)
 
-### Implementation Strategy
+# ## Implementation Strategy
 
-Instead of extending `GenerateResponse` proto (which requires schema migration), we:
+Instead of extending `GenerateResponse` proto (which requires schema
+migration), we:
 
-1. **Switched endpoint**: `/v1/chat/completions` now uses `Ask()` instead of `Generate()`
-2. **Leveraged existing data**: `Ask()` already returns `QueryResponse.RetrievedDocs` with citation metadata
-3. **Extracted citations**: Created `extractCitations()` to parse Document metadata JSON
-4. **Extended HTTP response**: Added `sources` array to response (backward compatible)
+1.  **Switched endpoint**: `/v1/chat/completions` now uses `Ask()`
+    instead of `Generate()`
+2.  **Leveraged existing data**: `Ask()` already returns
+    `QueryResponse.RetrievedDocs` with citation metadata
+3.  **Extracted citations**: Created `extractCitations()` to parse
+    Document metadata JSON
+4.  **Extended HTTP response**: Added `sources` array to response
+    (backward compatible)
 
-## Technical Changes
+# # Technical Changes
 
-### File: `cmd/api_server/main.go`
+# ## File: `cmd/api_server/main.go`
 
-#### 1. Created Orchestrator Client
+# ### 1. Created Orchestrator Client
 
-```go
+``` go
 // Before: Only LLMServiceClient (for Generate)
 client := pb.NewLLMServiceClient(conn)
 
@@ -46,9 +48,9 @@ orchClient := pb.NewOrchestratorClient(conn) // For Ask endpoint with citations
 
 **Purpose**: Separate client for Ask endpoint to access RetrievedDocs.
 
-#### 2. Switched /v1/chat/completions to Ask()
+# ### 2. Switched /v1/chat/completions to Ask()
 
-```go
+``` go
 // Before: Used Generate (no context)
 gReq := &pb.GenerateRequest{
     Prompt:      prompt,
@@ -66,14 +68,15 @@ askReq := &pb.QueryRequest{
 res, err := orchClient.Ask(c, askReq)
 ```
 
-**Impact**: 
-- Enables full orchestrator pipeline (preprocessing, retrieval, latent reasoning, web research)
-- **Note**: Ask() does MORE than Generate() - includes context retrieval, planner/critic, latent reasoning
-- Streaming still uses Generate() (no citation support yet - future work)
+**Impact**: - Enables full orchestrator pipeline (preprocessing,
+retrieval, latent reasoning, web research) - **Note**: Ask() does MORE
+than Generate() - includes context retrieval, planner/critic, latent
+reasoning - Streaming still uses Generate() (no citation support yet -
+future work)
 
-#### 3. Created extractCitations() Function
+# ### 3. Created extractCitations() Function
 
-```go
+``` go
 func extractCitations(docs []*pb.Document) []map[string]any {
     // Parse Document.Metadata JSON
     // Extract: url, title, provider, score
@@ -81,8 +84,10 @@ func extractCitations(docs []*pb.Document) []map[string]any {
 }
 ```
 
-**Metadata Structure** (from `pkg/orchestrator/server.go:convertWebPackToDocs()`):
-```json
+**Metadata Structure** (from
+`pkg/orchestrator/server.go:convertWebPackToDocs()`):
+
+``` json
 {
   "title": "Machine Learning - Wikipedia",
   "url": "https://en.wikipedia.org/wiki/Machine_learning",
@@ -93,7 +98,8 @@ func extractCitations(docs []*pb.Document) []map[string]any {
 ```
 
 **Extracted Source Object**:
-```json
+
+``` json
 {
   "doc_id": "web:0",
   "type": "web",
@@ -104,9 +110,9 @@ func extractCitations(docs []*pb.Document) []map[string]any {
 }
 ```
 
-#### 4. Extended HTTP Response
+# ### 4. Extended HTTP Response
 
-```go
+``` go
 // Before
 reply := map[string]any{
     "choices": []map[string]any{{
@@ -130,13 +136,14 @@ if len(sources) > 0 {
 }
 ```
 
-**Backward Compatibility**: `sources` field only added when citations present.
+**Backward Compatibility**: `sources` field only added when citations
+present.
 
-## Response Examples
+# # Response Examples
 
-### Before (No Citations)
+# ## Before (No Citations)
 
-```json
+``` json
 {
   "choices": [{
     "message": {"role": "assistant", "content": "Machine learning is..."},
@@ -146,9 +153,9 @@ if len(sources) > 0 {
 }
 ```
 
-### After (With Web Research Citations)
+# ## After (With Web Research Citations)
 
-```json
+``` json
 {
   "choices": [{
     "message": {"role": "assistant", "content": "Machine learning is..."},
@@ -176,11 +183,11 @@ if len(sources) > 0 {
 }
 ```
 
-## Testing Strategy
+# # Testing Strategy
 
-### 1. Basic Query (No Web Research)
+# ## 1. Basic Query (No Web Research)
 
-```bash
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -190,9 +197,9 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Expected**: Response WITHOUT `sources` field (backward compatible).
 
-### 2. Web Research Query
+# ## 2. Web Research Query
 
-```bash
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -200,14 +207,13 @@ curl -X POST http://localhost:8100/v1/chat/completions \
   }'
 ```
 
-**Expected** (if `WEB_RESEARCH_ENABLED=1`):
-- Response WITH `sources` array
-- Sources contain URLs, titles from web search
-- Provider field matches configured web research provider
+**Expected** (if `WEB_RESEARCH_ENABLED=1`): - Response WITH `sources`
+array - Sources contain URLs, titles from web search - Provider field
+matches configured web research provider
 
-### 3. Local Context Only
+# ## 3. Local Context Only
 
-```bash
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -215,137 +221,148 @@ curl -X POST http://localhost:8100/v1/chat/completions \
   }'
 ```
 
-**Expected**:
-- Response WITH `sources` array
-- Sources have `type: "context"` (local documents, no provider)
-- doc_id format varies based on retriever
+**Expected**: - Response WITH `sources` array - Sources have
+`type: "context"` (local documents, no provider) - doc_id format varies
+based on retriever
 
-## Known Limitations (Future Work)
+# # Known Limitations (Future Work)
 
-### 1. Streaming Not Supported
+# ## 1. Streaming Not Supported
 
-**Current**: Streaming (`"stream": true`) still uses `Generate()` - **no citations**
+**Current**: Streaming (`"stream": true`) still uses `Generate()` - **no
+citations**
 
 **Reason**: `GenerateStream` proto lacks citation fields
 
 **Future**: Extend streaming proto or implement SSE citation events
 
-### 2. No Citation Deduplication
+# ## 2. No Citation Deduplication
 
 **Issue**: Multiple documents from same URL create duplicate sources
 
 **Future**: Deduplicate by URL, merge scores
 
-### 3. No Inline Citation Markers
+# ## 3. No Inline Citation Markers
 
-**Current**: Sources listed at top level, not linked to specific text spans
+**Current**: Sources listed at top level, not linked to specific text
+spans
 
 **Future**: Add citation markers like `[1]`, `[2]` in response text
 
-### 4. Generate() Endpoint Unchanged
+# ## 4. Generate() Endpoint Unchanged
 
-**Impact**: Direct calls to `client.Generate()` (e.g., from CLI `fluxibri prompt`) don't get citations
+**Impact**: Direct calls to `client.Generate()` (e.g., from CLI
+`fluxibri prompt`) don't get citations
 
-**Future**: Extend `GenerateResponse` proto or deprecate Generate in favor of Ask
+**Future**: Extend `GenerateResponse` proto or deprecate Generate in
+favor of Ask
 
-## Migration Impact
+# # Migration Impact
 
-### Breaking Changes
+# ## Breaking Changes
 
-**None** - Backward compatible:
-- Existing clients ignore `sources` field
-- Response structure unchanged (added optional field)
+**None** - Backward compatible: - Existing clients ignore `sources`
+field - Response structure unchanged (added optional field)
 
-### Behavioral Changes
+# ## Behavioral Changes
 
-**Important**: `/v1/chat/completions` now uses full orchestrator pipeline:
-- **Before**: Direct inference (Generate)
-- **After**: Preprocessing → Retrieval → Latent Reasoning → Web Research → Inference (Ask)
+**Important**: `/v1/chat/completions` now uses full orchestrator
+pipeline: - **Before**: Direct inference (Generate) - **After**:
+Preprocessing → Retrieval → Latent Reasoning → Web Research → Inference
+(Ask)
 
-**Performance Impact**:
-- Additional latency from retrieval (~100-500ms)
-- Web research adds 2-5s when triggered
-- **Trade-off**: Better answers with source attribution vs raw speed
+**Performance Impact**: - Additional latency from retrieval
+(\~100-500ms) - Web research adds 2-5s when triggered - **Trade-off**:
+Better answers with source attribution vs raw speed
 
-**Opt-out**: Not currently supported - consider adding `?skip_retrieval=1` query param if needed
+**Opt-out**: Not currently supported - consider adding
+`?skip_retrieval=1` query param if needed
 
-## Observability
+# # Observability
 
-### Logs to Monitor
+# ## Logs to Monitor
 
-1. **Orchestrator logs** (web research triggered):
-   ```
-   INFO webresearch augmentation successful
-        query="machine learning"
-        provider="searxng"
-        snippet_count=5
-        source_urls=["https://...", ...]
-        source_titles=["Title 1", ...]
-   ```
+1.  **Orchestrator logs** (web research triggered):
 
-2. **API server logs** (citations extracted):
-   ```
-   INFO /v1/chat/completions sources_extracted=3 type=web
-   ```
+        INFO webresearch augmentation successful
+             query="machine learning"
+             provider="searxng"
+             snippet_count=5
+             source_urls=["https://...", ...]
+             source_titles=["Title 1", ...]
 
-### Metrics
+2.  **API server logs** (citations extracted):
 
-**Existing**:
-- `planner_critic_revisions` - Increments when web research triggered
+        INFO /v1/chat/completions sources_extracted=3 type=web
 
-**Future** (recommended):
-- `api_citations_returned_total{type}` - Counter by citation type (web/local)
-- `api_citations_per_request` - Histogram of citation count
+# ## Metrics
 
-## References
+**Existing**: - `planner_critic_revisions` - Increments when web
+research triggered
 
-- **Analysis**: `docs/technical/analysis/Web_Research_Citation_Analysis.md`
-- **Web Research Setup**: `docs/technical/guides/Web_Research_Setup.md`
-- **Orchestrator Implementation**: `pkg/orchestrator/server.go:1447-1580` (augmentWithWebResearch, convertWebPackToDocs)
-- **Proto Definitions**: `proto/fluxibri/orchestrator/grpc_api.proto`
+**Future** (recommended): - `api_citations_returned_total{type}` -
+Counter by citation type (web/local) - `api_citations_per_request` -
+Histogram of citation count
 
-## Next Steps (Roadmap)
+# # References
 
-### Phase 2: gRPC Citation Extension (Production)
+-   **Analysis**:
+    `docs/technical/analysis/Web_Research_Citation_Analysis.md`
+-   **Web Research Setup**:
+    `docs/technical/guides/Web_Research_Setup.md`
+-   **Orchestrator Implementation**:
+    `pkg/orchestrator/server.go:1447-1580` (augmentWithWebResearch,
+    convertWebPackToDocs)
+-   **Proto Definitions**: `proto/fluxibri/orchestrator/grpc_api.proto`
 
-- [ ] Extend `GenerateResponse` proto with `repeated CitationMetadata sources`
-- [ ] Add `CitationMetadata` message (url, title, provider, score, doc_id)
-- [ ] Implement citation extraction in orchestrator `Generate()` method
-- [ ] Update streaming proto for citation events
-- [ ] Migrate API server to use extended Generate (keep Ask as alternative)
+# # Next Steps (Roadmap)
 
-### Phase 3: Citation Enhancements
+# ## Phase 2: gRPC Citation Extension (Production)
 
-- [ ] Inline citation markers (`[1]`, `[2]`) in response text
-- [ ] Citation deduplication by URL
-- [ ] Citation confidence scoring
-- [ ] Citation type detection (Wikipedia, arXiv, news, docs)
-- [ ] Citation snippet preview
-- [ ] Citation freshness indicator (timestamp)
+-   [ ] Extend `GenerateResponse` proto with
+    `repeated CitationMetadata sources`
+-   [ ] Add `CitationMetadata` message (url, title, provider, score,
+    doc_id)
+-   [ ] Implement citation extraction in orchestrator `Generate()`
+    method
+-   [ ] Update streaming proto for citation events
+-   [ ] Migrate API server to use extended Generate (keep Ask as
+    alternative)
 
-## Validation Checklist
+# ## Phase 3: Citation Enhancements
 
-- [x] Code compiles without errors
-- [x] `extractCitations()` handles empty docs array
-- [x] `extractCitations()` handles missing metadata
-- [x] `extractCitations()` handles malformed JSON gracefully
-- [x] Response backward compatible (sources optional)
-- [ ] Test with web research query (requires WEB_RESEARCH_ENABLED=1)
-- [ ] Test without web research (local context only)
-- [ ] Test with no context (sources array absent)
-- [ ] Verify streaming still works (no citations expected)
-- [ ] Update docs/technical/reference/API_Documentation.md with sources field
+-   [ ] Inline citation markers (`[1]`, `[2]`) in response text
+-   [ ] Citation deduplication by URL
+-   [ ] Citation confidence scoring
+-   [ ] Citation type detection (Wikipedia, arXiv, news, docs)
+-   [ ] Citation snippet preview
+-   [ ] Citation freshness indicator (timestamp)
 
-## Author Notes
+# # Validation Checklist
 
-**Implementation Date**: 2025-10-15  
-**Reason**: User requested web research citation visibility for transparency  
-**Approach**: Quick HTTP fix using Ask() to unblock testing; gRPC extension planned for production
+-   [x] Code compiles without errors
+-   [x] `extractCitations()` handles empty docs array
+-   [x] `extractCitations()` handles missing metadata
+-   [x] `extractCitations()` handles malformed JSON gracefully
+-   [x] Response backward compatible (sources optional)
+-   [ ] Test with web research query (requires WEB_RESEARCH_ENABLED=1)
+-   [ ] Test without web research (local context only)
+-   [ ] Test with no context (sources array absent)
+-   [ ] Verify streaming still works (no citations expected)
+-   [ ] Update docs/technical/reference/API_Documentation.md with
+    sources field
 
-**Trade-offs**:
-- ✅ **Fast**: Leverages existing Ask() endpoint, no proto changes
-- ✅ **Safe**: Backward compatible, optional field
-- ⚠️ **Behavioral**: Ask() does more than Generate() (retrieval, reasoning)
-- ⚠️ **Streaming**: Not supported yet (requires proto extension)
+# # Author Notes
 
-**Recommendation**: Use this for testing, plan gRPC extension for production deployment.
+**Implementation Date**: 2025-10-15 **Reason**: User requested web
+research citation visibility for transparency **Approach**: Quick HTTP
+fix using Ask() to unblock testing; gRPC extension planned for
+production
+
+**Trade-offs**: - ✅ **Fast**: Leverages existing Ask() endpoint, no
+proto changes - ✅ **Safe**: Backward compatible, optional field - ⚠️
+**Behavioral**: Ask() does more than Generate() (retrieval, reasoning) -
+⚠️ **Streaming**: Not supported yet (requires proto extension)
+
+**Recommendation**: Use this for testing, plan gRPC extension for
+production deployment.

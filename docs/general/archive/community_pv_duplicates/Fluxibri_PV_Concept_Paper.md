@@ -6,7 +6,7 @@ lang: de
 ---
 
 # Fluxibri: Intelligente Stromerzeugung mit KI-Integration
-## Executive Summary
+# # Executive Summary
 Wie ein Kolibri ueber bunten Blueten schwebt, vereint Fluxibri Photovoltaik und KI zu einem effizienten Energiefluss.
 
 Energieautarkie meets digitale Souveränität: Fluxibri verbindet lokale erneuerbare Stromerzeugung
@@ -38,7 +38,7 @@ nutzen. Das macht unabhängig von volatilen Energiepreisen und Big-Tech-Plattfor
 bietet intelligente, KI-integrierte Stromerzeugung somit wirtschaftliche Ersparnis, ökologische
 Nachhaltigkeit und strategische Autonomie. Die folgenden vier Use Cases illustrieren diese Vorteile
 in unterschiedlichen Kontexten.
-### Variante 1: Non-Profit (Technisch versierte NGO-Leiterin)
+# ## Variante 1: Non-Profit (Technisch versierte NGO-Leiterin)
 Persona & Schmerzpunkt
 Sabine, Mitte 40, ist die technisch versierte Leiterin einer gemeinnützigen Umwelt-NGO in Berlin. Ihr
 Verein betreibt ein kleines Bildungszentrum mit Büro und Serverraum. Schmerzpunkt: Hohe
@@ -118,7 +118,7 @@ kommunizieren und treffen Entscheidungen nach vorgegebenen Optimierungszielen (M
 Eigenverbrauch, halte Akkureserve für Notfälle, etc.). Durch die offene Architektur ließen sich
 problemlos weitere Quellen integrieren – Sabine denkt z.B. über ein kleines Windrad oder eine
 Wärmepumpe nach, die Fluxibri ebenso steuern könnte.
-#### Integration von Fluxibri
+# ### Integration von Fluxibri
 Fluxibri wurde nahtlos in den NGO-Alltag integriert. Die NGO-Leiterin und ihr Team bedienen das
 System über ein Web-Dashboard. Dort sehen sie auf einen Blick Energieflüsse (PV-Erzeugung,
 Speicher-Ladung, Verbrauch im Haus, Netzbezug/-einspeisung) in Echtzeit. Die KI-Komponente von
@@ -133,7 +133,7 @@ Lernen beschleunigt Verbesserungen. Schließlich profitiert die NGO durch Integr
 Energie-Community: Überschüssiger Solarstrom könnte künftig direkt an Nachbarprojekte geliefert
 oder in einer „Community Cloud“ mit anderen geteilt werden, sobald regulatorisch möglich – Fluxibri ist
 technisch schon dafür bereit.
-### Variante 2: KMU (Nachhaltigkeitsgetriebener
+# ## Variante 2: KMU (Nachhaltigkeitsgetriebener
 Werkstattbetreiber)
 Persona & Schmerzpunkt
 Thomas, Anfang   50, betreibt eine metallverarbeitende Werkstatt (KMU) mit 15   Mitarbeitern im
@@ -245,7 +245,7 @@ vergangenen Verbrauchsmustern von Thomas’ Betrieb gelernt hat, um Prognosen zu
 prädiktiven Modelle sind Kern der technischen Umsetzung – sie machen Fluxibri zu mehr als nur einer
 if-then Steuerung. Stattdessen handelt das System vorausschauend (z.B. „Basierend auf Wochentag
 und Wetter wird ab 11 Uhr weniger PV kommen, also jetzt Akku schonen“).
-#### Integration von Fluxibri
+# ### Integration von Fluxibri
 Für Thomas und seine Mitarbeiter wurde Fluxibri so integriert, dass es den Betriebsablauf kaum
 verändert, aber überall spürbar unterstützt. Ein Display in der Werkhalle zeigt in Echtzeit an, wieviel
 Solarstrom gerade fließt, wie voll der Speicher ist und ob gerade Netzstrom gezogen wird. Diese
@@ -264,7 +264,7 @@ zusätzlicher „Mitarbeiter“, der 24/7 die Energie optimiert und Daten verarb
 Team manifestiert sich z.B. auch darin, dass Thomas jeden Montag im Teammeeting kurz den
 „Energiebericht“ vorstellt – dank Fluxibri kann er zeigen, wieviel CO₂ und Kosten die letzte Woche
 eingespart wurden. Das schafft Bewusstsein und Stolz bei allen Beteiligten.
-### Variante 3: Homeoffice/Balkon (Remote-Arbeiter mit
+# ## Variante 3: Homeoffice/Balkon (Remote-Arbeiter mit
 Balkonkraftwerk)
 Persona & Schmerzpunkt
 Anna, 35, arbeitet als Softwareentwicklerin von ihrer Mietwohnung in Hamburg aus (Homeoffice). Sie
@@ -382,7 +382,7 @@ minimal-invasiv: Kein Eingriff in die Hausinstallation (der Balkoninverter hat e
 nur ein paar smarte Plugs. Somit bleibt alles im Mietrahmen legal, was Fluxibri bewusst unterstützt (alle
 Komponenten sind VDE-konform und zulässig, die Software berücksichtigt die 800 W Einspeisegrenze
 strikt).
-#### Integration von Fluxibri
+# ### Integration von Fluxibri
 Fluxibri-Home integriert sich in Annas Alltag fast spielerisch. Über eine Mobile App kann sie jederzeit
 den Status einsehen: morgens beim Kaffee schaut sie aufs Handy und freut sich, wenn die App meldet
 „Batterie 100% geladen, nutze jetzt Solarstrom – vielleicht Waschmaschine starten?“. Tatsächlich nutzt
@@ -406,7 +406,7 @@ Solarenergie in eine Cloud-Compute-Aufgabe – es gibt wohl bereits Projekte, ü
 zum Rechnen von Folding@home etc. zu nutzen). Diese Integration in eine Community von
 Gleichgesinnten ist für Anna ein Bonus: Energie und KI werden hier zur gemeinsamen Spielwiese, was
 weit über das bloße Geldsparen hinausgeht.
-### Variante 4: Nachrüstung (Bestandsanlage mit Fluxibri
+# ## Variante 4: Nachrüstung (Bestandsanlage mit Fluxibri
 optimieren)
 Persona & Schmerzpunkt
 Karl, 60, ist der Besitzer eines ländlichen Gästehauses in Bayern, das er 2004 gebaut hat. Damals
@@ -530,7 +530,7 @@ Reserve für Notstrom zu halten). All dies wurde im Vorfeld getestet. Nach ein p
 (Parameteroptimierungen durch die Community: ein Fluxibri-Forenmitglied gab den Tipp, den
 Batterieladealgorithmus auf „wetterabhängig“ umzuschalten statt fix, was Karl gemacht hat) läuft die
 Technik robust.
-#### Integration von Fluxibri
+# ### Integration von Fluxibri
 Karl’s Alltag im Gästehaus hat sich durch Fluxibri angenehmer gestaltet. Zunächst merkte er: Der
 Komfort der Gäste blieb voll gewährleistet – Warmwasser, Strom, alles da, nur jetzt mit dem guten
 Gefühl, dass es Solarstrom ist. Er kommuniziert dies auch offensiv: Ein Info-Bildschirm im
@@ -921,7 +921,7 @@ Maßstab realisiert, während Labore auf der ganzen Welt die Tools dafür verfei
 Tools auf – und liefert wiederum Erfahrungen zurück, die Forschern helfen können, ihre Modelle zu
 verbessern.
 
-## Quellen, Studien, Referenzen {#quellen}
+# # Quellen, Studien, Referenzen {#quellen}
 [^1]: BDEW – [K\u00fcnstliche Intelligenz f\u00fcr die Energiewirtschaft](https://www.bdew.de/energie/digitalisierung/kuenstliche-intelligenz-fuer-die-energiewirtschaft/)
 [^2]: MPK – [Digitale Souver\u00e4nit\u00e4t durch KI (13.03.2025)](https://www.egovernment.de/mpk-digitale-souveraenitaet-durch-ki-a-b0b795a494c9994c4e90ae412495c180/)
 [^3]: ADAC – [Lohnt sich ein Balkonkraftwerk?](https://www.adac.de/rund-ums-haus/energie/versorgung/balkonkraftwerk/)

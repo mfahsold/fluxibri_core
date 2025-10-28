@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strings"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
@@ -100,48 +99,19 @@ func (s *Server) GenerateStreamLLMD(
 		"model", llmdReq.Model,
 	)
 
-	// 3. Create or reuse llm-d client for this tier endpoint
-	//
-	// llm-d clients use Go's standard http.Client with built-in connection pooling,
-	// but creating fresh clients per request can be optimized by reusing when possible.
-	// The server maintains one llmdClient for general use, but streaming requests
-	// benefit from reuse to avoid early connection setup overhead.
-	//
-	// TODO: Future optimization - implement endpoint-aware client pool for multiple tiers
-
-	var tierClient *llmd.Client
-
-	apiKey := strings.TrimSpace(viper.GetString("LLMD_API_KEY"))
-	var clientOpts []llmd.ClientOption
-	if apiKey != "" {
-		clientOpts = append(clientOpts, llmd.WithAPIKey(apiKey))
-	}
-
-	// Try to reuse server llmdClient when endpoints match (optimization for single endpoint deployments)
-	if s.llmdClient != nil {
-		// Extract baseURL from server client by comparing with configured endpoints
-		// This is a heuristic - in future we could add endpoint tracking to the server
-		serverMatches := true // Default assumption - most deployments use single gateway
-
-		if serverMatches {
-			logging.Logger.Sugar().Debugw("🏗️ [CLIENT_REUSE] Reusing server llmdClient",
-				"tier", tier.String(),
-				"endpoint", endpoint,
-			)
-			tierClient = s.llmdClient
-		} else {
-			logging.Logger.Sugar().Debugw("🆕 [CLIENT_NEW] Creating fresh llmdClient for different endpoint",
-				"tier", tier.String(),
-				"endpoint", endpoint,
-			)
-			tierClient = llmd.NewClient(endpoint, clientOpts...)
-		}
-	} else {
-		logging.Logger.Sugar().Debugw("🆕 [CLIENT_NEW] No server llmdClient available, creating fresh client",
+	// 3. Fetch pooled llm-d client for this tier
+	tierClient, err := s.getLLMDClient(tier)
+	if err != nil {
+		logging.Logger.Sugar().Errorw("❌ [LLMD_CLIENT_ERROR] Tier client unavailable",
 			"tier", tier.String(),
 			"endpoint", endpoint,
+			"error", err,
 		)
-		tierClient = llmd.NewClient(endpoint, clientOpts...)
+		return &llmdStreamError{
+			tier:   tier,
+			tokens: tokenCount,
+			inner:  err,
+		}
 	}
 
 	// 4. Call llm-d Gateway with streaming
@@ -176,13 +146,14 @@ func (s *Server) GenerateStreamLLMD(
 		// Check context cancellation before each recv
 		select {
 		case <-ctx.Done():
+			errCtx := ctx.Err()
 			logging.Logger.Sugar().Infow("⚠️ [LLMD_STREAM_CANCELLED] Context cancelled",
 				"tier", tier.String(),
 				"tokens_streamed", tokenCount,
 				"duration", time.Since(startTime),
 			)
-			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, ctx.Err())
-			return ctx.Err()
+			recordLLMDMetrics(tier, time.Since(startTime), tokenCount, errCtx)
+			return errCtx
 		default:
 		}
 
@@ -321,6 +292,22 @@ func (s *Server) getLLMDEndpoint(tier TierType) string {
 		)
 		return ""
 	}
+}
+
+func (s *Server) hasLLMDClients() bool {
+	s.llmdClientMu.RLock()
+	defer s.llmdClientMu.RUnlock()
+	return len(s.llmdClients) > 0
+}
+
+func (s *Server) getLLMDClient(tier TierType) (*llmd.Client, error) {
+	s.llmdClientMu.RLock()
+	client, ok := s.llmdClients[tier]
+	s.llmdClientMu.RUnlock()
+	if !ok {
+		return nil, fmt.Errorf("llm-d client not configured for tier %s", tier.String())
+	}
+	return client, nil
 }
 
 // recordLLMDMetrics records Prometheus metrics for llm-d streaming.

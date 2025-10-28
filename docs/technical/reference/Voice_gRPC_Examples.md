@@ -1,18 +1,17 @@
----
-title: "Voice gRPC Examples"
-summary: Minimal Go client for TranscribeStream and a browser WebRTC handshake snippet
-updated: 2025-09-24
----
+This page complements the generated gRPC reference with working snippets
+you can adapt quickly.
 
-This page complements the generated gRPC reference with working snippets you can adapt quickly.
+Takeaway: Use `TranscribeStream` for low‑latency STT over gRPC; use the
+orchestrator's `/api/v1/voice/webrtc/offer` for browser WebRTC
+negotiation.
 
-Takeaway: Use `TranscribeStream` for low‑latency STT over gRPC; use the orchestrator’s `/api/v1/voice/webrtc/offer` for browser WebRTC negotiation.
+# # Go: TranscribeStream (duplex STT)
 
-## Go: TranscribeStream (duplex STT)
+Sends 16 kHz mono PCM chunks and prints partial/final transcripts. For a
+quick start, use a WAV (LINEAR16) file and skip the 44‑byte header to
+get PCM.
 
-Sends 16 kHz mono PCM chunks and prints partial/final transcripts. For a quick start, use a WAV (LINEAR16) file and skip the 44‑byte header to get PCM.
-
-```go
+``` go
 package main
 
 import (
@@ -94,15 +93,18 @@ func main() {
 func getenv(k, d string) string { if v := os.Getenv(k); v != "" { return v }; return d }
 ```
 
-Notes
-- Payload: LINEAR16 PCM in `AudioChunk.data`; set `sample_rate_hz` and `channels` per source.
-- Backpressure: keep chunks small (~20–100 ms) for low latency.
+Notes - Payload: LINEAR16 PCM in `AudioChunk.data`; set `sample_rate_hz`
+and `channels` per source. - Backpressure: keep chunks small (\~20--100
+ms) for low latency.
 
-## Browser: WebRTC offer/answer via orchestrator
+# # Browser: WebRTC offer/answer via orchestrator
 
-Negotiate the browser mic track with the backend through the orchestrator’s bridge. Requires `VOICE_WEBRTC_ENABLED=1` and a reachable voice signaling target (`VOICE_SIGNAL_URL` or `VOICE_SIGNAL_ADDR`) on the backend.
+Negotiate the browser mic track with the backend through the
+orchestrator's bridge. Requires `VOICE_WEBRTC_ENABLED=1` and a reachable
+voice signaling target (`VOICE_SIGNAL_URL` or `VOICE_SIGNAL_ADDR`) on
+the backend.
 
-```html
+``` html
 <button id="go">Connect</button>
 <script>
 const ORCH = 'http://localhost:9000';
@@ -127,12 +129,13 @@ document.getElementById('go').onclick = async () => {
 </script>
 ```
 
-Notes
-- CORS: the orchestrator currently serves same‑origin UIs; for browser apps on a different origin, enable CORS accordingly.
-- Tokens: when `VOICE_SIGNAL_TOKEN` is set, include `Authorization: Bearer <token>`.
-- Direct signaling: you can post to the voice service at `http://$VOICE_SIGNAL_ADDR/webrtc/offer` for local tests (see the demo at `/demo`).
+Notes - CORS: the orchestrator currently serves same‑origin UIs; for
+browser apps on a different origin, enable CORS accordingly. - Tokens:
+when `VOICE_SIGNAL_TOKEN` is set, include
+`Authorization: Bearer <token>`. - Direct signaling: you can post to the
+voice service at `http://$VOICE_SIGNAL_ADDR/webrtc/offer` for local
+tests (see the demo at `/demo`).
 
-See also
-- Generated gRPC reference: `docs/technical/reference/generated/grpc/voice.md`
-- Design and build notes: `docs/technical/guides/WebRTC_Audio_Ingest.md`
-
+See also - Generated gRPC reference:
+`docs/technical/reference/generated/grpc/voice.md` - Design and build
+notes: `docs/technical/guides/WebRTC_Audio_Ingest.md`

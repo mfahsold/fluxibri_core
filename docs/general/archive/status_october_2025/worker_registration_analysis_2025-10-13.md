@@ -1,36 +1,31 @@
----
-title: "Worker Registration Analysis"
-summary: "Investigation into 'missing' worker registration - resolved, no issue"
-updated: 2025-10-13
----
-
 # Worker Registration Analysis - October 13, 2025
 
-## Problem Statement
+# # Problem Statement
 
 During end-to-end latent steering testing, discovered error:
-```
-no active workers available for tier big
-```
 
-Workers appeared to be sending heartbeats but not visible in Redis registry.
+    no active workers available for tier big
 
-## Investigation
+Workers appeared to be sending heartbeats but not visible in Redis
+registry.
 
-### Initial Hypothesis ❌
+# # Investigation
+
+# ## Initial Hypothesis ❌
 
 Searched Redis for `fluxibri:nodes:*` pattern - found no results.
 Suspected worker registration was broken.
 
-### Actual Finding ✅
+# ## Actual Finding ✅
 
 **Workers ARE registered correctly!**
 
-The workerregistry package uses the key pattern `nodes:*` (NOT `fluxibri:nodes:*`).
+The workerregistry package uses the key pattern `nodes:*` (NOT
+`fluxibri:nodes:*`).
 
-### Evidence
+# ## Evidence
 
-```bash
+``` bash
 # Correct pattern search
 docker exec fluxibri-redis-1 redis-cli --scan --pattern "nodes:*"
 # Result:
@@ -50,32 +45,35 @@ docker exec fluxibri-redis-1 redis-cli HGETALL nodes:worker_small
 # activeJobs: 1
 ```
 
-## Architecture Understanding
+# # Architecture Understanding
 
-### Dual Registration System
+# ## Dual Registration System
 
 Workers use TWO registration mechanisms:
 
-1. **NodeRegistry gRPC Service** (`pkg/noderegistry`)
-   - File-based: `nodes.yaml` (default)
-   - Redis-backed: When `NODE_REGISTRY_BACKEND=redis`
-   - Purpose: Service discovery, hardware info
-   - Key pattern: `fluxibri:nodes:*` (Redis mode) or YAML file
+1.  **NodeRegistry gRPC Service** (`pkg/noderegistry`)
+    - File-based: `nodes.yaml` (default)
+    - Redis-backed: When `NODE_REGISTRY_BACKEND=redis`
+    - Purpose: Service discovery, hardware info
+    - Key pattern: `fluxibri:nodes:*` (Redis mode) or YAML file
+2.  **WorkerRegistry Redis Direct** (`pkg/workerregistry`)
+    - Always Redis-based
 
-2. **WorkerRegistry Redis Direct** (`pkg/workerregistry`)
-   - Always Redis-based
-   - Purpose: Job routing, active job tracking
-   - Key pattern: `nodes:*` (simple prefix)
-   - Code: `pkg/workerregistry/workerregistry.go:54`
-     ```go
-     func key(id string) string { return fmt.Sprintf("nodes:%s", id) }
-     ```
+    - Purpose: Job routing, active job tracking
 
-### Registration Flow
+    - Key pattern: `nodes:*` (simple prefix)
+
+    - Code: `pkg/workerregistry/workerregistry.go:54`
+
+        ``` go
+        func key(id string) string { return fmt.Sprintf("nodes:%s", id) }
+        ```
+
+# ## Registration Flow
 
 From `pkg/simpleworker/simpleworker.go:790-820`:
 
-```go
+``` go
 // 1. Register with NodeRegistry gRPC service
 meta := registerNode(ctx, nrClient, opt)
 
@@ -103,15 +101,17 @@ go func() {
 }()
 ```
 
-## Root Cause of "No Workers" Error
+# # Root Cause of "No Workers" Error
 
-**The actual issue**: worker_big crashed and restarted, but during the test window, only worker_small and worker_micro were running.
+**The actual issue**: worker_big crashed and restarted, but during the
+test window, only worker_small and worker_micro were running.
 
-The orchestrator was trying to route to tier "big" based on query complexity, but worker_big was not available at that moment.
+The orchestrator was trying to route to tier "big" based on query
+complexity, but worker_big was not available at that moment.
 
-### Evidence
+# ## Evidence
 
-```bash
+``` bash
 docker ps --format "table {{.Names}}\t{{.Status}}" | grep worker
 # fluxibri-worker_micro-1       Restarting (2) 37 seconds ago
 # fluxibri-worker_big-1         Up 3 minutes (healthy)
@@ -120,29 +120,34 @@ docker ps --format "table {{.Names}}\t{{.Status}}" | grep worker
 
 Worker micro and small were crash-looping, only worker_big was stable.
 
-## Resolution
+# # Resolution
 
 ✅ **No code changes needed** - workers are registering correctly.
 
-The "no workers" error was a transient issue due to worker instability during development/testing, not a registration bug.
+The "no workers" error was a transient issue due to worker instability
+during development/testing, not a registration bug.
 
-## Takeaways
+# # Takeaways
 
-1. **Redis Key Patterns**: Be aware of multiple key patterns in use:
-   - `fluxibri:*` - Orchestrator, jobs, streams
-   - `nodes:*` - Worker registry
-   - Check `pkg/workerregistry/workerregistry.go` for exact patterns
+1.  **Redis Key Patterns**: Be aware of multiple key patterns in use:
 
-2. **Dual Registration**: NodeRegistry (gRPC) and WorkerRegistry (Redis) serve different purposes
+    - `fluxibri:*` - Orchestrator, jobs, streams
+    - `nodes:*` - Worker registry
+    - Check `pkg/workerregistry/workerregistry.go` for exact patterns
 
-3. **Debugging Workers**: Check both:
-   - Docker status: `docker ps | grep worker`
-   - Redis keys: `redis-cli --scan --pattern "nodes:*"`
-   - Registration data: `redis-cli HGETALL nodes:worker_small`
+2.  **Dual Registration**: NodeRegistry (gRPC) and WorkerRegistry
+    (Redis) serve different purposes
 
-4. **Worker Stability**: During development, workers may crash-loop due to model loading, memory issues, or configuration errors
+3.  **Debugging Workers**: Check both:
 
----
+    - Docker status: `docker ps | grep worker`
+    - Redis keys: `redis-cli --scan --pattern "nodes:*"`
+    - Registration data: `redis-cli HGETALL nodes:worker_small`
 
-**Status**: ✅ No issue found, workers registering correctly
-**Date**: October 13, 2025, 11:45 CEST
+4.  **Worker Stability**: During development, workers may crash-loop due
+    to model loading, memory issues, or configuration errors
+
+------------------------------------------------------------------------
+
+**Status**: ✅ No issue found, workers registering correctly **Date**:
+October 13, 2025, 11:45 CEST

@@ -6,7 +6,7 @@ lang: en
 ---
 
 # Fluxibri: Intelligent power generation with AI integration
-## Executive Summary
+# # Executive Summary
 Like a hummingbird gliding above bright blossoms, Fluxibri blends photovoltaics with AI for a seamless flow of energy.
 
 Energy self‑sufficiency meets digital sovereignty: Fluxibri combines local renewable power with artificial intelligence. The idea is to produce electricity on site and use it intelligently to reduce costs and gain independence from big utilities. Numerous studies show that AI can optimize the energy system and accelerate the growth of renewables[^1]. Policies highlight that digital sovereignty—for example through open, locally run AI—is essential for competitiveness and security; reliance on non‑European cloud providers threatens the autonomy of business and government[^2]. Fluxibri tackles both issues: local AI nodes powered by solar energy help communities and companies cut costs while keeping control.
@@ -29,7 +29,7 @@ to use. This makes it independent of volatile energy prices and big-tech platfor
 offers intelligent, AI-integrated electricity generation economic savings, ecological savings
 Sustainability and strategic autonomy. The following four use cases illustrate these advantages
 in different contexts.
-### Variant 1: non-profit (technically experienced NGO director)
+# ## Variant 1: non-profit (technically experienced NGO director)
 Persona & pain point
 Sabine, mid-40, is the technically experienced director of a non-profit environmental NGO in Berlin. Her
 Association operates a small educational center with an office and server room. Pain point: high
@@ -109,7 +109,7 @@ Communicate and make decisions based on given optimization goals (maximize
 Self -consumption, keep an empty reserve for emergencies, etc.). The open architecture let themselves be
 Integrating other sources without any problems - Sabine thinks e.g. about a small wind turbine or a
 Heat pump, which Fluxibri could also control.
-#### Integration of Fluxibri
+# ### Integration of Fluxibri
 Fluxibri was seamlessly integrated into everyday NGO life. The NGO director and her team serve that
 System via a web dashboard. There you can see energy flows at a glance (PV generation,
 Storage charge, consumption in the house, network cover/feed) in real time. The AI component of
@@ -124,7 +124,7 @@ Learning accelerates improvements. Finally, the NGO benefits through integration
 Energy community: Excess solar power could be delivered directly to neighboring projects in the future
 Or are shared with others in a “community cloud” as soon as it is possible - Fluxibri is
 Technically ready for this.
-### Variant 2: SME (sustainability-driven
+# ## Variant 2: SME (sustainability-driven
 Workshop operator)
 Persona & pain point
 Thomas, in his early 50s, operates a metal processing workshop (SME) with 15 employees in
@@ -236,7 +236,7 @@ Last consumer patterns from Thomas ’company learned to create forecasts. Such
 Predictive models are the core of the technical implementation - they make Fluxibri more than just one
 if-thhen control. Instead, the system acts forward (e.g. “based on weekdays
 And weather will come less PV from 11 a.m., so now protect battery ”).
-#### Integration of Fluxibri
+# ### Integration of Fluxibri
 Fluxibri was integrated so much for Thomas and his employees that the operating sequence hardly
 changed, but noticeably supported everywhere. A display in the workshop shows in real time how much
 Solar power is currently flowing how full the memory is and whether network current is being pulled. This
@@ -255,7 +255,7 @@ Additional "employee", which optimizes 24/7 the energy and processes data. The i
 Team also manifests itself in the fact that Thomas briefly in the team meeting every Monday
 "Energy report" introduces - thanks to Fluxibri, it can show how much CO₂ and costs the last week
 were saved. This creates awareness and pride for everyone involved.
-### Variant 3: Home Office/Balcony (remote worker with
+# ## Variant 3: Home Office/Balcony (remote worker with
 Balcon power plant)
 Persona & pain point
 Anna, 35, works as a software developer from her rental apartment in Hamburg (home office). She
@@ -373,7 +373,7 @@ Minimally-invasive: No interference with the house installation (the balcony ver
 Just a few smart plugs. So everything remains legal in the rental frame, which consciously supports Fluxibri (all
 Components are VDE-compliant and permissible, the software takes into account the 800 W feed-in boundaries
 strictly).
-#### Integration of Fluxibri
+# ### Integration of Fluxibri
 Fluxibri-Home integrates almost playfully in Anna's everyday life. You can use a mobile app at any time
 See the status: In the morning with coffee, she looks at the cell phone and is happy when the app reports
 "Battery loaded 100%, use solar power now - maybe start the washing machine?" Actually uses
@@ -397,7 +397,7 @@ Solar energy in a cloud compute task-there are already projects, excess electric
 to use folding@home etc. to calculate). This integration into a community of
 Like -minders are a bonus for Anna: Energy and AI are becoming a joint playground, what
 goes far beyond mere saving money.
-### Variant 4: Retrofitting (existing system with Fluxibri
+# ## Variant 4: Retrofitting (existing system with Fluxibri
 optimize)
 Persona & pain point
 Karl, 60, is the owner of a rural guest house in Bavaria, which he built in 2004. At that time
@@ -521,7 +521,7 @@ To keep reserve for emergency power). All of this was tested in advance. After a
 (Parameter optimizations by the community: A Fluxibri forum member gave the tip that
 Battery loading algorithm switch to "weather -dependent" instead of fixed what Karl did) runs
 Technology robust.
-#### Integration of Fluxibri
+# ### Integration of Fluxibri
 Karl’s everyday life in the guest house was more pleasant with Fluxibri. First he noticed: the
 Comfort of the guests remained fully guaranteed - hot water, electricity, everything there, only now with the good
 Feeling that it is solar power. He also communicates this aggressively: an information screen in
@@ -907,39 +907,39 @@ Realized the scale while laboratories all over the world refine the tools. Fluxi
 Tools on - and in turn provides experience that researchers can help their models too
 improve.
 
-## Technophilosophical perspectives on Fluxibri
+# # Technophilosophical perspectives on Fluxibri
 
 Fluxibri’s engineering choices echo contemporary debates in philosophy of technology. The platform couples local solar microgrids with community-owned AI and therefore touches questions of sovereignty, energy ethics, convivial tools, and post-growth imaginaries. The following perspectives summarise how Fluxibri aligns with, and occasionally challenges, leading theorists.
 
-### Resilience and local sovereignty
+# ## Resilience and local sovereignty
 
 Fluxibri roots autonomy in local infrastructure: federated nodes, cooperative ownership models, and on-site energy generation turn “energy self-sufficiency to digital sovereignty” into practice.[^6] This approach resonates with Yuk Hui’s call for technodiversity—technologies should be shaped by local cosmologies rather than imposed as a universal stack[^7]—and contrasts with Benjamin Bratton’s description of vertically integrated cloud platforms that erode classical sovereignty.[^8] By shrinking the scale of control to municipalities or associations, Fluxibri sketches an alternative to the planetary cloud stack. Latour reminds us that “technology is society made durable”;[^9] Fluxibri therefore relies on community governance and knowledge transfer so that responsibility for the resilient microgrid is distributed rather than outsourced.
 
-### Energy ethics and sufficiency
+# ## Energy ethics and sufficiency
 
 Kate Crawford frames AI as an energy-intensive industry layered on extraction of power, data, and minerals; she estimates that state-of-the-art assistants already approach the daily demand of tens of thousands of households.[^10] The Australian Senate likewise warns that unchecked generative AI could rival national grids.[^11] Fluxibri answers by wiring the orchestrator to an energy budget: power-hungry jobs are postponed until surplus PV is available, and the scheduler halts workloads once the budget is exhausted.[^12] Edge deployment trims backhaul traffic and reduces the embodied emissions of central data centres,[^13][^14] yet decentralisation must confront the hardware multiplication highlighted by Limits researchers.[^15] Sufficiency therefore depends on pairing Fluxibri’s automation with social norms that prioritise purposeful workloads.
 
-### Human–machine relations and digital autonomy
+# ## Human–machine relations and digital autonomy
 
 Running language models and retrieval locally lets NGOs and citizen labs keep sensitive data inside their own walls while still benefiting from AI tooling.[^6] Ivan Illich would describe such a system as a convivial tool—technology that users can understand, repair, and adapt without surrendering agency.[^16] Fluxibri’s roadmap emphasises human oversight (e.g., manual overrides, cooperative governance) so that automation augments rather than replaces local judgement.[^17] Latour’s insistence that technical artefacts are woven into networks of relations[^9] appears here as temporal pacing: if the sun is absent, the assistant slows down, reminding operators that natural rhythms constrain machine usage. The result is an intentional, context-aware partnership between people and AI.
 
-### Technological justice and post-growth strategies
+# ## Technological justice and post-growth strategies
 
 Crawford’s critique of AI as planetary extraction underscores how current value chains centralise profits while exporting ecological and social costs.[^10] Fluxibri flips that pattern by lowering entry barriers (commodity hardware, open-source stack) and keeping savings within the community that generated the energy.[^6] Cooperative financing, shared ownership, and local data custody align with policy questions on how municipalities can retain the surplus created by digitalisation.[^17] Post-growth theorists like Illich argue that beyond certain thresholds, energy abundance undermines equity rather than enhancing it;[^18] Fluxibri bakes “enoughness” into its scheduling and does not chase limitless throughput. Growth is measured in resilience and community benefit, not in ever-larger clusters.
 
-### Technology in the Anthropocene and post-digital cultures
+# ## Technology in the Anthropocene and post-digital cultures
 
 Bruno Latour’s invitation to “land on Earth” in the Anthropocene poses the challenge of integrating technological systems with ecological cycles instead of abstracting them away.[^19] Fluxibri materialises this by binding AI orchestration to weather telemetry, PV production, and household demand, making the material cost of computation visible.[^12] Hui’s cosmotechnics further suggests that technological practice should mirror local moral orders;[^7] Fluxibri nodes can be tuned with community-specific prompts, dialects, and decision rules rather than shipping a one-size-fits-all assistant. In post-digital cultures—where digital tech is mundane—the platform encourages contextual reuse of AI for education, cultural memory, or civic services chosen by the community itself.[^17]
 
-### Critical counterpoints and ambivalences
+# ## Critical counterpoints and ambivalences
 
 Distributed edge systems risk fragmentation, duplicated hardware, and higher lifecycle footprints if devices are not maintained for the long haul.[^15] Efficiency gains can backfire when cheap solar surplus tempts users to spin up frivolous workloads—a rebound effect documented in edge-computing studies.[^15] Moreover, local autonomy still depends on global supply chains for PV modules, batteries, and semiconductors; equitable access requires training, funding, and right-to-repair policies. Fluxibri should therefore be paired with social programmes that ensure skills transfer, transparent automation, and democratic oversight.
 
-### Synthesis
+# ## Synthesis
 
 Taken together, the technophilosophical lens shows Fluxibri as more than an engineering stack. It operationalises notions of technodiversity, energy sufficiency, convivial tools, and post-growth governance while acknowledging the limits raised by critical scholarship. The project offers a concrete test-bed for ideas from Hui, Crawford, Bratton, Latour, Illich, and others—and invites communities to co-design technology that is resilient, just, and ecologically situated.
 
-## sources, studies, references {#sources}
+# # sources, studies, references {#sources}
 [^1]: BDEW – [Artificial Intelligence for the Energy Industry](https://www.bdew.de/energie/digitalisierung/kuenstliche-intelligenz-fuer-die-energiewirtschaft/)
 [^2]: MPK – [Digital sovereignty through AI (13.03.2025)](https://www.egovernment.de/mpk-digitale-souveraenitaet-durch-ki-a-b0b795a494c9994c4e90ae412495c180/)
 [^3]: ADAC – [Is a balcony power plant worthwhile?](https://www.adac.de/rund-ums-haus/energie/versorgung/balkonkraftwerk/)

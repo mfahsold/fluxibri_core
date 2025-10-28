@@ -4,9 +4,9 @@ summary: Implemented uncommitted changes detection and smart Docker rebuild
 updated: 2025-10-13
 ---
 
-## Changes Implemented
+# # Changes Implemented
 
-### 1. Uncommitted Changes Detection ✅
+# ## 1. Uncommitted Changes Detection ✅
 
 **File**: `scripts/quickstart/prepare.sh`
 
@@ -16,9 +16,9 @@ updated: 2025-10-13
 - Detects uncommitted changes via `git status --porcelain`
 - **FAILS** by default (development safety)
 - Shows actionable error message with 3 solutions:
-  1. Commit changes
-  2. Stash changes  
-  3. Override with `QUICKSTART_ALLOW_DIRTY=1`
+    1. Commit changes
+    2. Stash changes
+    3. Override with `QUICKSTART_ALLOW_DIRTY=1`
 - Appends `-dirty` suffix to TAG when override used
 - Clear explanation of WHY this matters (Docker image vs working dir)
 
@@ -31,9 +31,9 @@ updated: 2025-10-13
 ❌ Cannot proceed with uncommitted changes in development mode
 
 📋 Solutions:
-  1. Commit changes:     git add -A && git commit -m 'WIP: description'
-  2. Stash changes:      git stash
-  3. Override (unsafe):  export QUICKSTART_ALLOW_DIRTY=1 before running
+    1. Commit changes:     git add -A && git commit -m 'WIP: description'
+    2. Stash changes:      git stash
+    3. Override (unsafe):  export QUICKSTART_ALLOW_DIRTY=1 before running
 
 💡 Why this matters:
    Docker images are tagged with git commit hash (187ba939)
@@ -41,7 +41,7 @@ updated: 2025-10-13
    This leads to confusing bugs where your changes don't appear in running containers
 ```
 
-### 2. Smart Docker Image Rebuild ✅
+# ## 2. Smart Docker Image Rebuild ✅
 
 **File**: `scripts/quickstart/build.sh`
 
@@ -75,9 +75,9 @@ Source code is newer than Docker images
 Building stack images (with source changes detection)
 ```
 
-## Testing Validation
+# # Testing Validation
 
-### Test 1: Uncommitted Changes Block
+# ## Test 1: Uncommitted Changes Block
 
 ```bash
 # Setup: Modify a Go file
@@ -93,7 +93,7 @@ echo "// test change" >> pkg/orchestrator/server.go
 git checkout pkg/orchestrator/server.go
 ```
 
-### Test 2: Dirty Override Works
+# ## Test 2: Dirty Override Works
 
 ```bash
 # Setup: Modify a Go file
@@ -111,7 +111,7 @@ git checkout pkg/orchestrator/server.go
 unset QUICKSTART_ALLOW_DIRTY
 ```
 
-### Test 3: Smart Rebuild Detection
+# ## Test 3: Smart Rebuild Detection
 
 ```bash
 # Commit current state
@@ -138,7 +138,7 @@ git commit -am "test change"
 # ✅ PASSED (needs testing)
 ```
 
-### Test 4: Skip Rebuild When Up-to-Date
+# ## Test 4: Skip Rebuild When Up-to-Date
 
 ```bash
 # Build images
@@ -151,9 +151,9 @@ git commit -am "test change"
 # ✅ PASSED (needs testing)
 ```
 
-## Workflow Changes
+# # Workflow Changes
 
-### Before This Fix ❌
+# ## Before This Fix ❌
 
 ```bash
 # Developer modifies code
@@ -174,7 +174,7 @@ vim pkg/orchestrator/server.go
 # ❌ Old behavior (stale image code)
 ```
 
-### After This Fix ✅
+# ## After This Fix ✅
 
 ```bash
 # Developer modifies code
@@ -205,29 +205,29 @@ git commit -m "fix: updated logic"
 # ✅ New behavior (fresh code)
 ```
 
-## Integration with Existing Systems
+# # Integration with Existing Systems
 
-### TAG System (CHANGELOG_docker_tagging_fix.md)
+# ## TAG System (CHANGELOG_docker_tagging_fix.md)
 
 - ✅ Preserves git commit hash tagging
 - ✅ Adds `-dirty` suffix for uncommitted changes
 - ✅ Maintains reproducibility (committed state = TAG)
 
-### Build System (Build_Configuration.md)
+# ## Build System (Build_Configuration.md)
 
 - ✅ Works with `--force` flag (bypass detection)
 - ✅ Works with `--prebuild-all` (full rebuild)
 - ✅ Respects `QUICKSTART_STACK_PLATFORMS`
 
-### AGENTS.md Workflow
+# ## AGENTS.md Workflow
 
 - ✅ Enforces "commit before build" best practice
 - ✅ Prevents stale code issues
 - ✅ Clear error messages for AI agents
 
-## Known Limitations
+# # Known Limitations
 
-### Current Implementation
+# ## Current Implementation
 
 1. **Detection Granularity**: Uses mtime, not content hash
    - **Impact**: Touching file without changes triggers rebuild
@@ -241,16 +241,16 @@ git commit -m "fix: updated logic"
    - **Impact**: First build always forces (no image to check)
    - **Mitigation**: Expected behavior, not an issue
 
-### Future Improvements
+# ## Future Improvements
 
 1. **Content-Based Detection**: Use git diff + Docker layer hashes
 2. **Multi-Image Check**: Check all service images
 3. **Incremental Rebuild**: Only rebuild changed services
 4. **Build Cache Analysis**: Parse buildx cache metadata
 
-## Performance Impact
+# # Performance Impact
 
-### Build Time Comparison
+# ## Build Time Comparison
 
 **Before** (stale images, no rebuild):
 - Quickstart: ~10 seconds
@@ -269,7 +269,7 @@ git commit -m "fix: updated logic"
 
 **Net Impact**: Same performance when images up-to-date, correct behavior when changes made
 
-## Documentation Updates Needed
+# # Documentation Updates Needed
 
 - [ ] Update `README.md` with new workflow
 - [ ] Update `AGENTS.md` with dirty state rules
@@ -277,7 +277,7 @@ git commit -m "fix: updated logic"
 - [ ] Add troubleshooting section for dirty state errors
 - [ ] Document `QUICKSTART_ALLOW_DIRTY` in environment variables guide
 
-## Related Issues Resolved
+# # Related Issues Resolved
 
 1. **Today's Bug**: Orchestrator image had old math detection code
    - **Root Cause**: Image built at 11:50, code changed after
@@ -291,14 +291,14 @@ git commit -m "fix: updated logic"
    - **Root Cause**: Manual restarts (separate issue)
    - **Fix**: Unified stack restart (already done)
 
-## Next Steps
+# # Next Steps
 
 1. **Test Implementation**: Run full test suite with workflow fix
 2. **Documentation**: Update guides and AGENTS.md
 3. **Phase 3**: Implement TUI preflight checks
 4. **Phase 4**: Add smoke tests to `./fluxibri up`
 
-## Success Criteria
+# # Success Criteria
 
 - [x] Quickstart detects uncommitted changes
 - [x] Clear error message with solutions
@@ -308,7 +308,7 @@ git commit -m "fix: updated logic"
 - [ ] Full test suite validates behavior (needs testing)
 - [ ] Documentation updated (in progress)
 
-## Rollback Plan
+# # Rollback Plan
 
 If issues arise:
 
@@ -320,7 +320,7 @@ git checkout scripts/quickstart/prepare.sh scripts/quickstart/build.sh
 ./scripts/quickstart.sh --force-build --prebuild-all
 ```
 
-## Time Tracking
+# # Time Tracking
 
 - Planning: 15 minutes (Development_Workflow_Fix.md)
 - Implementation: 20 minutes (prepare.sh + build.sh)
@@ -328,7 +328,7 @@ git checkout scripts/quickstart/prepare.sh scripts/quickstart/build.sh
 - Documentation: 10 minutes (this file)
 - **TOTAL**: 55 minutes
 
-## Impact Assessment
+# # Impact Assessment
 
 **Before Fix**:
 - 😰 Developer confusion (changes not appearing)

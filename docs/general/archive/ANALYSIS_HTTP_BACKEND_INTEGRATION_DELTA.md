@@ -1,39 +1,33 @@
----
-title: "HTTP Backend Integration - Code Delta Analysis"
-summary: "Comprehensive comparison of existing code vs. planned HTTP backend worker adapter implementation"
-updated: 2025-10-22
----
+# # Executive Summary
 
-## Executive Summary
+**Status**: 🟡 **70% READY** - Most infrastructure exists, critical gap
+is HTTP backend → worker registry bridge
 
-**Status**: 🟡 **70% READY** - Most infrastructure exists, critical gap is HTTP backend → worker registry bridge
+**Current State**: - ✅ OllamaClient + LocalAIClient HTTP clients
+implemented - ✅ Server initialization of HTTP clients - ✅ Worker
+registry with tier support (noderegistry) - ✅ Cascade routing logic
+with tier selection - ⚠️ **GAP**: No virtual worker registration for
+HTTP backends - ⚠️ **GAP**: No hasActiveWorkerTier check for HTTP
+backends - ⚠️ **GAP**: No HTTP backend execution path in cascade
 
-**Current State**:
-- ✅ OllamaClient + LocalAIClient HTTP clients implemented
-- ✅ Server initialization of HTTP clients  
-- ✅ Worker registry with tier support (noderegistry)
-- ✅ Cascade routing logic with tier selection
-- ⚠️ **GAP**: No virtual worker registration for HTTP backends
-- ⚠️ **GAP**: No hasActiveWorkerTier check for HTTP backends
-- ⚠️ **GAP**: No HTTP backend execution path in cascade
+**Problem**: When `./fluxibri ask "test"` runs: 1. Query enters cascade
+with complexity → tier selection (e.g., "big") 2. Cascade calls
+`hasActiveWorkerTier("big")` → checks Redis registry only 3. Redis has
+NO workers because HTTP backends never registered 4. Returns: "no active
+workers available for tier big" 5. **Missing step**: Virtual worker
+adapter to register HTTP clients in Redis
 
-**Problem**: When `./fluxibri ask "test"` runs:
-1. Query enters cascade with complexity → tier selection (e.g., "big")
-2. Cascade calls `hasActiveWorkerTier("big")` → checks Redis registry only
-3. Redis has NO workers because HTTP backends never registered
-4. Returns: "no active workers available for tier big"
-5. **Missing step**: Virtual worker adapter to register HTTP clients in Redis
+------------------------------------------------------------------------
 
----
+# # Part 1: Current Implementation Inventory
 
-## Part 1: Current Implementation Inventory
-
-### 1.1 HTTP Backend Clients (EXISTING ✅)
+# ## 1.1 HTTP Backend Clients (EXISTING ✅)
 
 **File**: `pkg/orchestrator/inference_client.go` (256 lines)
 
 **What exists**:
-```go
+
+``` go
 // OllamaClient struct with methods:
 - NewOllamaClient(baseURL, model, timeout) → *OllamaClient
 - Generate(ctx, req) → GenerateResponse + error
@@ -47,19 +41,21 @@ updated: 2025-10-22
 
 **Status**: ✅ Production-ready, tested in e2e_localai_test.go
 
-**Code location examples**:
-- Line 30: `type OllamaClient struct` with fields: baseURL, modelName, timeout, httpClient
-- Line 67: `func NewOllamaClient()` with validation and connection pooling
-- Line 115: `func (c *OllamaClient) Generate()` with full request/response handling
+**Code location examples**: - Line 30: `type OllamaClient struct` with
+fields: baseURL, modelName, timeout, httpClient - Line 67:
+`func NewOllamaClient()` with validation and connection pooling - Line
+115: `func (c *OllamaClient) Generate()` with full request/response
+handling
 
----
+------------------------------------------------------------------------
 
-### 1.2 Server Integration (PARTIAL ⚠️)
+# ## 1.2 Server Integration (PARTIAL ⚠️)
 
 **File**: `pkg/orchestrator/server.go` (lines 265-266, 579-600)
 
 **What exists**:
-```go
+
+``` go
 type Server struct {
     // ... other fields ...
     localaiClient InferenceBackend  // Line 265
@@ -74,7 +70,7 @@ func NewServer() {
             logging.Logger.Sugar().Infof("✅ LocalAI client initialized: ...")
         }
     }
-    
+
     // Lines 591-600: Ollama initialization
     if config.OllamaEnabled() {
         if ollamaClient, err := NewOllamaClient(...) {
@@ -89,17 +85,17 @@ func NewServer() {
 
 **Gap**: 🔴 No heartbeat monitoring, no registration as virtual workers
 
----
+------------------------------------------------------------------------
 
-### 1.3 Worker Registry (EXISTING ✅)
+# ## 1.3 Worker Registry (EXISTING ✅)
 
-**Files**: 
-- `pkg/noderegistry/registry_iface.go` (interface definition)
-- `pkg/noderegistry/redis_registry.go` (Redis implementation)
-- `pkg/noderegistry/registry.go` (in-memory fallback)
+**Files**: - `pkg/noderegistry/registry_iface.go` (interface
+definition) - `pkg/noderegistry/redis_registry.go` (Redis
+implementation) - `pkg/noderegistry/registry.go` (in-memory fallback)
 
 **What exists**:
-```go
+
+``` go
 // NodeEntry structure (line ~34 in registry.go)
 type NodeEntry struct {
     Name          string    // Worker name
@@ -125,14 +121,15 @@ for entry := range entries {
 
 **Used by**: `hasActiveWorkerTier()` in worker_cascade.go (line 1172)
 
----
+------------------------------------------------------------------------
 
-### 1.4 Cascade Logic (EXISTING ✅)
+# ## 1.4 Cascade Logic (EXISTING ✅)
 
 **File**: `pkg/orchestrator/worker_cascade.go` (1229 lines)
 
 **What exists** (lines 241, 408, 1172):
-```go
+
+``` go
 // Line 1172: Check if tier has active workers
 func (s *Server) hasActiveWorkerTier(tier string) bool {
     if s.Registry == nil {
@@ -153,27 +150,28 @@ if currentTier == "big" && !s.hasActiveWorkerTier("big") {
     return finalizeWithBest("big_tier_unavailable")
 }
 
-// Line 408: Another escalation check  
+// Line 408: Another escalation check
 if nodeTier == "" && !s.hasActiveWorkerTier("big") {
     return finalizeWithBest("big_tier_unavailable")
 }
 ```
 
-**Status**: ✅ Cascade logic complete, but fails because HTTP backends not in registry
+**Status**: ✅ Cascade logic complete, but fails because HTTP backends
+not in registry
 
-**Critical flow**:
-1. Query complexity → tier (e.g., "big") ✅
-2. Check if tier active: `hasActiveWorkerTier("big")` → **FAILS** 🔴
-3. Execute on worker → skipped because no workers found
+**Critical flow**: 1. Query complexity → tier (e.g., "big") ✅ 2. Check
+if tier active: `hasActiveWorkerTier("big")` → **FAILS** 🔴 3. Execute
+on worker → skipped because no workers found
 
----
+------------------------------------------------------------------------
 
-### 1.5 Configuration (EXISTING ✅)
+# ## 1.5 Configuration (EXISTING ✅)
 
 **Files**: `.env`, `.env.example`, `pkg/config/config.go`
 
 **What exists**:
-```bash
+
+``` bash
 # .env (lines 115-152)
 LOCALAI_URL=http://localhost:8080
 LOCALAI_MODEL=gpt-3.5-turbo
@@ -192,18 +190,19 @@ viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
 
 **Status**: ✅ Full configuration infrastructure in place
 
----
+------------------------------------------------------------------------
 
-### 1.6 Testing Infrastructure (EXISTING ✅)
+# ## 1.6 Testing Infrastructure (EXISTING ✅)
 
 **File**: `pkg/orchestrator/e2e_localai_test.go` (350+ lines)
 
 **What exists**:
-```go
+
+``` go
 // Test 1: Direct LocalAI generation
 func TestE2E_LocalAI_DirectGeneration(t *testing.T) { ... }
 
-// Test 2: Direct Ollama generation  
+// Test 2: Direct Ollama generation
 func TestE2E_Ollama_DirectGeneration(t *testing.T) { ... }
 
 // Test 3: Backend comparison
@@ -218,15 +217,15 @@ func TestE2E_BackendComparison(t *testing.T) { ... }
 
 **Status**: ✅ E2E tests validate HTTP clients work independently
 
----
+------------------------------------------------------------------------
 
-## Part 2: Missing Pieces (The Delta)
+# # Part 2: Missing Pieces (The Delta)
 
-### 2.1 Virtual Worker Adapter (MISSING 🔴)
+# ## 2.1 Virtual Worker Adapter (MISSING 🔴)
 
 **What's needed**: Bridge between HTTP clients and worker registry
 
-```go
+``` go
 // FILE: pkg/orchestrator/http_worker_adapter.go (NEW)
 
 type HttpBackendWorker struct {
@@ -254,26 +253,29 @@ func (w *HttpBackendWorker) CheckHealth(ctx context.Context) bool {
 }
 ```
 
-**Why it's needed**: 
-- Cascade logic checks Redis registry via `hasActiveWorkerTier()`
-- HTTP backends are services, not registered workers
-- Solution: Create virtual worker entries that mimic gRPC workers
+**Why it's needed**: - Cascade logic checks Redis registry via
+`hasActiveWorkerTier()` - HTTP backends are services, not registered
+workers - Solution: Create virtual worker entries that mimic gRPC
+workers
 
----
+------------------------------------------------------------------------
 
-### 2.2 HTTP Backend Execution Path (MISSING 🔴)
+# ## 2.2 HTTP Backend Execution Path (MISSING 🔴)
 
-**What's needed**: Execute queries on HTTP backends when cascade selects them
+**What's needed**: Execute queries on HTTP backends when cascade selects
+them
 
-**Current flow** (line ~370 in worker_cascade.go):
-```go
+**Current flow** (line \~370 in worker_cascade.go):
+
+``` go
 // Current: Only works for gRPC workers
 j := job{ JobID, Prompt, Role: "big", ... }
 _, err := s.enqueueJob(ctx, j, node)  // node is gRPC worker address
 ```
 
 **Needed addition**:
-```go
+
+``` go
 // New: Detect HTTP backend and execute directly
 if isHttpBackendWorker(node) {
     // Execute directly via HTTP client
@@ -285,7 +287,8 @@ if isHttpBackendWorker(node) {
 ```
 
 **New function needed**:
-```go
+
+``` go
 // FILE: pkg/orchestrator/worker_cascade.go (EXTEND)
 
 func (s *Server) executeHttpBackendInference(
@@ -302,19 +305,19 @@ func (s *Server) executeHttpBackendInference(
     } else {
         return nil, fmt.Errorf("unknown HTTP backend: %s", backendName)
     }
-    
+
     // Convert job to GenerateRequest
     req := GenerateRequest{
         Prompt:      job.Prompt,
         MaxTokens:   job.MaxTokens,
         Temperature: float64(job.Temperature),
     }
-    
+
     // Execute inference
     startTime := time.Now()
     resp, err := client.Generate(ctx, req)
     duration := time.Since(startTime)
-    
+
     // Parse response and return CascadeResult
     return &CascadeResult{
         AnswerText:      resp.Response,
@@ -326,28 +329,29 @@ func (s *Server) executeHttpBackendInference(
 }
 ```
 
----
+------------------------------------------------------------------------
 
-### 2.3 Virtual Worker Registration (MISSING 🔴)
+# ## 2.3 Virtual Worker Registration (MISSING 🔴)
 
 **What's needed**: Register HTTP backends as workers in Redis
 
-**Location**: `pkg/orchestrator/server.go` (NewServer function, after line 600)
+**Location**: `pkg/orchestrator/server.go` (NewServer function, after
+line 600)
 
-```go
+``` go
 // NEW CODE (after HTTP client initialization)
 
 func NewServer(...) (*Server, error) {
     // ... existing code ...
-    
+
     // Lines 579-600: Initialize HTTP clients ✅
-    
+
     // NEW: Register HTTP backends as virtual workers
     if err := s.registerHttpBackendWorkers(ctx); err != nil {
         logging.Logger.Sugar().Warnf("Failed to register HTTP backend workers: %v", err)
         // Don't fail startup, just continue without HTTP workers
     }
-    
+
     return s, nil
 }
 
@@ -366,7 +370,7 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
             logging.Logger.Sugar().Infof("✅ Registered LocalAI as virtual worker tier=big")
         }
     }
-    
+
     // Register Ollama as "small" + "micro" tiers if enabled and healthy
     if s.ollamaClient != nil {
         if err := s.ollamaClient.Health(ctx); err == nil {
@@ -378,28 +382,29 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
                 WarmCache: true,
             }
             s.Registry.Register("http-ollama-small", "127.0.0.1", "", nodeOpts)
-            
+
             // Register micro tier (same backend, different tier)
             nodeOpts.Tier = "micro"
             s.Registry.Register("http-ollama-micro", "127.0.0.1", "", nodeOpts)
-            
+
             logging.Logger.Sugar().Infof("✅ Registered Ollama as virtual workers tier=small,micro")
         }
     }
-    
+
     return nil
 }
 ```
 
----
+------------------------------------------------------------------------
 
-### 2.4 Heartbeat Monitoring (MISSING 🔴)
+# ## 2.4 Heartbeat Monitoring (MISSING 🔴)
 
-**What's needed**: Periodic health checks to keep virtual workers alive in registry
+**What's needed**: Periodic health checks to keep virtual workers alive
+in registry
 
 **Location**: New function in `pkg/orchestrator/server.go`
 
-```go
+``` go
 // NEW FUNCTION
 func (s *Server) startHttpBackendHeartbeats(ctx context.Context) {
     // Start goroutines for health checks
@@ -420,7 +425,7 @@ func (s *Server) heartbeatHttpBackend(
 ) {
     ticker := time.NewTicker(interval)
     defer ticker.Stop()
-    
+
     for {
         select {
         case <-ctx.Done():
@@ -442,22 +447,26 @@ func (s *Server) heartbeatHttpBackend(
 ```
 
 **Call location**: `NewServer()` function
-```go
+
+``` go
 // In NewServer, after registerHttpBackendWorkers()
 ctx, _ = context.WithCancel(context.Background())  // Use app context
 go s.startHttpBackendHeartbeats(ctx)
 ```
 
----
+------------------------------------------------------------------------
 
-### 2.5 Cascade Routing Update (MISSING 🔴)
+# ## 2.5 Cascade Routing Update (MISSING 🔴)
 
-**What's needed**: Update `executeWorkerCascade()` to handle HTTP backend execution
+**What's needed**: Update `executeWorkerCascade()` to handle HTTP
+backend execution
 
-**Location**: `pkg/orchestrator/worker_cascade.go` (line ~370, after job enqueueing)
+**Location**: `pkg/orchestrator/worker_cascade.go` (line \~370, after
+job enqueueing)
 
-**Current code** (lines ~370-380):
-```go
+**Current code** (lines \~370-380):
+
+``` go
 // Enqueue job
 _, err := s.enqueueJob(ctx, j, node)
 if err != nil {
@@ -467,7 +476,8 @@ if err != nil {
 ```
 
 **Needed modification**:
-```go
+
+``` go
 // Check if node is HTTP backend or gRPC worker
 if isHttpBackendNode(node) {
     // Execute directly via HTTP backend
@@ -491,143 +501,155 @@ if isHttpBackendNode(node) {
 ```
 
 **Helper function needed**:
-```go
+
+``` go
 func isHttpBackendNode(nodeName string) bool {
-    return strings.HasPrefix(nodeName, "http-localai-") || 
+    return strings.HasPrefix(nodeName, "http-localai-") ||
            strings.HasPrefix(nodeName, "http-ollama-")
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 3: Implementation Roadmap
+# # Part 3: Implementation Roadmap
 
-### Phase 1: Virtual Worker Adapter (Critical Path)
+# ## Phase 1: Virtual Worker Adapter (Critical Path)
 
-**Files to create**:
-1. ✍️ `pkg/orchestrator/http_worker_adapter.go` (~150 LOC)
-   - HttpBackendWorker struct
-   - Factory functions for LocalAI/Ollama
+**Files to create**: 1. ✍️ `pkg/orchestrator/http_worker_adapter.go`
+(\~150 LOC) - HttpBackendWorker struct - Factory functions for
+LocalAI/Ollama
 
-**Files to modify**:
-1. ✍️ `pkg/orchestrator/server.go` (~30-40 LOC added)
-   - Add registerHttpBackendWorkers() call
-   - Add startHttpBackendHeartbeats() call
-   - Implement both functions
+**Files to modify**: 1. ✍️ `pkg/orchestrator/server.go` (\~30-40 LOC
+added) - Add registerHttpBackendWorkers() call - Add
+startHttpBackendHeartbeats() call - Implement both functions
 
 **Behavior after Phase 1**:
-```
-Query → Cascade → hasActiveWorkerTier("big") → Finds virtual LocalAI worker ✅
-        ↓
-        Execute on HTTP backend → Response ✅
-```
 
----
+    Query → Cascade → hasActiveWorkerTier("big") → Finds virtual LocalAI worker ✅
+            ↓
+            Execute on HTTP backend → Response ✅
 
-### Phase 2: Execution Path Integration
+------------------------------------------------------------------------
 
-**Files to modify**:
-1. ✍️ `pkg/orchestrator/worker_cascade.go` (~50-60 LOC added)
-   - Add isHttpBackendNode() helper
-   - Add executeHttpBackendInference() method
-   - Update cascade loop to route to HTTP backends
+# ## Phase 2: Execution Path Integration
+
+**Files to modify**: 1. ✍️ `pkg/orchestrator/worker_cascade.go` (\~50-60
+LOC added) - Add isHttpBackendNode() helper - Add
+executeHttpBackendInference() method - Update cascade loop to route to
+HTTP backends
 
 **Behavior after Phase 2**:
-```
-Query → Cascade → Select HTTP backend → Direct execution → Response ✅
-                                      vs gRPC worker → enqueue → Response ✅
-```
 
----
+    Query → Cascade → Select HTTP backend → Direct execution → Response ✅
+                                          vs gRPC worker → enqueue → Response ✅
 
-### Phase 3: Advanced Heuristics (Optional)
+------------------------------------------------------------------------
 
-**Files to create**:
-1. ✍️ `pkg/orchestrator/http_backend_heuristics.go` (~300 LOC)
-   - Operating mode selection (Eco/Power/Performance/Turbo)
-   - Power budget tracking
-   - Confidence-based escalation
+# ## Phase 3: Advanced Heuristics (Optional)
 
-**Files to modify**:
-1. ✍️ `pkg/orchestrator/worker_cascade.go` (~30 LOC)
-   - Integrate heuristics into tier selection
+**Files to create**: 1. ✍️ `pkg/orchestrator/http_backend_heuristics.go`
+(\~300 LOC) - Operating mode selection (Eco/Power/Performance/Turbo) -
+Power budget tracking - Confidence-based escalation
 
----
+**Files to modify**: 1. ✍️ `pkg/orchestrator/worker_cascade.go` (\~30
+LOC) - Integrate heuristics into tier selection
 
-## Part 4: Current vs. Planned Comparison Table
+------------------------------------------------------------------------
 
-| Component | Current Status | Planned Enhancement | LOC Change | File(s) |
-|-----------|-----------------|---------------------|-----------|---------|
-| HTTP Clients (Ollama/LocalAI) | ✅ Complete | No change needed | +0 | inference_client.go |
-| Server initialization | ✅ Partial | Add worker registration | +40 | server.go |
-| Worker registry | ✅ Complete | No change needed | +0 | noderegistry/* |
-| Cascade logic | ✅ Partial | Add HTTP execution path | +60 | worker_cascade.go |
-| Virtual worker adapter | 🔴 Missing | **Create from scratch** | +150 | http_worker_adapter.go |
-| Heartbeat monitoring | 🔴 Missing | **Create from scratch** | +50 | server.go |
-| HTTP backend execution | 🔴 Missing | **Add to cascade** | +60 | worker_cascade.go |
-| Operating modes | 🔴 Missing | **Create from scratch** | +300 | http_backend_heuristics.go |
-| **TOTAL** | | | **+660** LOC | 5 files |
+# # Part 4: Current vs. Planned Comparison Table
 
----
+  ---------------------------------------------------------------------------------------
+  Component          Current      Planned         LOC Change File(s)
+                     Status       Enhancement                
+  ------------------ ------------ --------------- ---------- ----------------------------
+  HTTP Clients       ✅ Complete  No change       +0         inference_client.go
+  (Ollama/LocalAI)                needed                     
 
-## Part 5: Code Reuse Strategy (DRY)
+  Server             ✅ Partial   Add worker      +40        server.go
+  initialization                  registration               
 
-### What NOT to duplicate
+  Worker registry    ✅ Complete  No change       +0         noderegistry/\*
+                                  needed                     
 
-1. ✅ **HTTP client initialization** → Already in server.go (NewLocalAIClient, NewOllamaClient)
-2. ✅ **Registry interface** → Already generic (Register, List, UpdateHeartbeat)
-3. ✅ **Configuration access** → Use existing Viper pattern (config.LocalAIURL(), etc.)
-4. ✅ **Tier mapping logic** → Reuse complexity.WorkerTier() function
-5. ✅ **Logging** → Use existing logging.Logger.Sugar() infrastructure
-6. ✅ **Error handling** → Follow EH-001 pattern (fmt.Errorf with %w)
+  Cascade logic      ✅ Partial   Add HTTP        +60        worker_cascade.go
+                                  execution path             
 
-### What to refactor (improve existing)
+  Virtual worker     🔴 Missing   **Create from   +150       http_worker_adapter.go
+  adapter                         scratch**                  
 
-1. ⚠️ **hasActiveWorkerTier()** → Extend to check HTTP backends
-   - Current: Only checks Registry
-   - Enhanced: Also check if HTTP client is available
-   - Location: worker_cascade.go line 1172
+  Heartbeat          🔴 Missing   **Create from   +50        server.go
+  monitoring                      scratch**                  
 
-2. ⚠️ **SelectWorker()** → Update to return HTTP backend node names
-   - Current: Returns gRPC worker addresses
-   - Enhanced: Return "http-localai-big" or "http-ollama-small"
-   - Location: worker_cascade.go
+  HTTP backend       🔴 Missing   **Add to        +60        worker_cascade.go
+  execution                       cascade**                  
 
----
+  Operating modes    🔴 Missing   **Create from   +300       http_backend_heuristics.go
+                                  scratch**                  
 
-## Part 6: Critical Integration Points
+  **TOTAL**                                       **+660**   5 files
+                                                  LOC        
+  ---------------------------------------------------------------------------------------
 
-### How it fits into existing flow
+------------------------------------------------------------------------
 
-```
-User: ./fluxibri ask "test"
-  ↓
-Server.Ask() [server.go]
-  ↓
-executeWorkerCascade() [worker_cascade.go]
-  ├─ complexity.WorkerTier() → "big" ✅ (existing)
-  ├─ hasActiveWorkerTier("big") → Now checks HTTP workers! ⭐ (CHANGE)
-  ├─ SelectWorker("big") → Returns "http-localai-big" ⭐ (CHANGE)
-  ├─ isHttpBackendNode("http-localai-big") → true ⭐ (NEW)
-  ├─ executeHttpBackendInference(ctx, job) ⭐ (NEW)
-  │  ├─ s.localaiClient.Generate(ctx, req)
-  │  └─ Return CascadeResult
-  └─ Return response to user ✅
-```
+# # Part 5: Code Reuse Strategy (DRY)
 
-### Backward compatibility
+# ## What NOT to duplicate
 
-- ✅ gRPC workers still work (SelectWorker returns gRPC addresses)
-- ✅ If HTTP client fails, cascade escalates to next tier
-- ✅ Health check integration optional (non-blocking)
+1.  ✅ **HTTP client initialization** → Already in server.go
+    (NewLocalAIClient, NewOllamaClient)
+2.  ✅ **Registry interface** → Already generic (Register, List,
+    UpdateHeartbeat)
+3.  ✅ **Configuration access** → Use existing Viper pattern
+    (config.LocalAIURL(), etc.)
+4.  ✅ **Tier mapping logic** → Reuse complexity.WorkerTier() function
+5.  ✅ **Logging** → Use existing logging.Logger.Sugar() infrastructure
+6.  ✅ **Error handling** → Follow EH-001 pattern (fmt.Errorf with %w)
 
----
+# ## What to refactor (improve existing)
 
-## Part 7: Quick Reference - What's Already Working
+1.  ⚠️ **hasActiveWorkerTier()** → Extend to check HTTP backends
+    - Current: Only checks Registry
+    - Enhanced: Also check if HTTP client is available
+    - Location: worker_cascade.go line 1172
+2.  ⚠️ **SelectWorker()** → Update to return HTTP backend node names
+    - Current: Returns gRPC worker addresses
+    - Enhanced: Return "http-localai-big" or "http-ollama-small"
+    - Location: worker_cascade.go
 
-### Green lights (no changes needed)
+------------------------------------------------------------------------
 
-```go
+# # Part 6: Critical Integration Points
+
+# ## How it fits into existing flow
+
+    User: ./fluxibri ask "test"
+      ↓
+    Server.Ask() [server.go]
+      ↓
+    executeWorkerCascade() [worker_cascade.go]
+      ├─ complexity.WorkerTier() → "big" ✅ (existing)
+      ├─ hasActiveWorkerTier("big") → Now checks HTTP workers! ⭐ (CHANGE)
+      ├─ SelectWorker("big") → Returns "http-localai-big" ⭐ (CHANGE)
+      ├─ isHttpBackendNode("http-localai-big") → true ⭐ (NEW)
+      ├─ executeHttpBackendInference(ctx, job) ⭐ (NEW)
+      │  ├─ s.localaiClient.Generate(ctx, req)
+      │  └─ Return CascadeResult
+      └─ Return response to user ✅
+
+# ## Backward compatibility
+
+-   ✅ gRPC workers still work (SelectWorker returns gRPC addresses)
+-   ✅ If HTTP client fails, cascade escalates to next tier
+-   ✅ Health check integration optional (non-blocking)
+
+------------------------------------------------------------------------
+
+# # Part 7: Quick Reference - What's Already Working
+
+# ## Green lights (no changes needed)
+
+``` go
 // ✅ Configuration loading
 config.LoadAll()
 config.LocalAIEnabled() → bool
@@ -654,9 +676,9 @@ complexity.ConfidenceThreshold() → float64
 fmt.Errorf("context: %w", err) // EH-001 pattern
 ```
 
-### Red lights (needs changes)
+# ## Red lights (needs changes)
 
-```go
+``` go
 // 🔴 No HTTP backend in registry
 Registry.ActiveSince(time.Minute) // Doesn't find HTTP backends
 hasActiveWorkerTier("big") // Fails because no workers registered
@@ -670,19 +692,21 @@ enqueueJob() // Only for gRPC workers
 // No automatic deregistration if backend dies
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 8: Success Criteria
+# # Part 8: Success Criteria
 
-### Before Implementation
-```bash
+# ## Before Implementation
+
+``` bash
 $ ./fluxibri ask "what is 2+2?"
 Error: cascade failed: no active workers available for tier big
 Exit code: 1
 ```
 
-### After Phase 1 Implementation
-```bash
+# ## After Phase 1 Implementation
+
+``` bash
 $ ./fluxibri ask "what is 2+2?"
 ✅ [CASCADE_INIT] Initial tier selection: big
 ✅ [WORKER_SELECT] Worker node selected: http-localai-big
@@ -691,8 +715,9 @@ Response: "2 + 2 = 4"
 Exit code: 0
 ```
 
-### After Phase 2 Implementation
-```bash
+# ## After Phase 2 Implementation
+
+``` bash
 $ ./fluxibri ask "explain quantum computing"
 ✅ [CASCADE_INIT] Initial tier selection: big
 ✅ [WORKER_SELECT] Worker node selected: http-localai-big
@@ -701,18 +726,19 @@ Response: "Quantum computing uses quantum bits..."
 Exit code: 0
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 9: Refactoring Opportunities
+# # Part 9: Refactoring Opportunities
 
-### 1. Consolidate tier mapping logic
-**Current**: Scattered across multiple files
-- `complexity.WorkerTier()` → complexity.go
-- Worker tier checks → worker_cascade.go
-- HTTP backend tier assignment → NEW (scattered)
+# ## 1. Consolidate tier mapping logic
+
+**Current**: Scattered across multiple files - `complexity.WorkerTier()`
+→ complexity.go - Worker tier checks → worker_cascade.go - HTTP backend
+tier assignment → NEW (scattered)
 
 **Proposed**: Create `tier_strategy.go` with:
-```go
+
+``` go
 type TierStrategy interface {
     GetTierFor(backend string, model string) string
     IsCapable(tier string, backend string) bool
@@ -723,11 +749,12 @@ strategy := NewHttpBackendTierStrategy()
 tier := strategy.GetTierFor("localai", "gpt-3.5-turbo") // → "big"
 ```
 
-### 2. Consolidate health checking
-**Current**: Each client implements Health() separately
-**Proposed**: Common interface + shared retry logic
+# ## 2. Consolidate health checking
 
-```go
+**Current**: Each client implements Health() separately **Proposed**:
+Common interface + shared retry logic
+
+``` go
 type HealthChecker interface {
     Health(ctx context.Context) error
 }
@@ -737,11 +764,12 @@ func (s *Server) checkWorkerHealth(w HealthChecker, retries int) bool {
 }
 ```
 
-### 3. Consolidate response parsing
-**Current**: Each client returns different response types
-**Proposed**: Normalize to common GenerateResponse
+# ## 3. Consolidate response parsing
 
-```go
+**Current**: Each client returns different response types **Proposed**:
+Normalize to common GenerateResponse
+
+``` go
 type GenerateResponse struct {
     Response string
     TokensGenerated int
@@ -752,15 +780,24 @@ type GenerateResponse struct {
 // All clients (HTTP + gRPC) return this
 ```
 
----
+------------------------------------------------------------------------
 
-## Summary: Implementation Delta
+# # Summary: Implementation Delta
 
-| Phase | What | Complexity | Reuses | New |
-|-------|------|-----------|--------|-----|
-| **1 (Critical)** | Virtual worker adapter | Medium | Registry, Client, Config | Adapter, Heartbeat |
-| **2 (Important)** | HTTP execution path | Medium | Cascade, Client | Executor, Router |
-| **3 (Optional)** | Advanced heuristics | High | Cascade, Config | Heuristics, Budget |
+  ---------------------------------------------------------------------------
+  Phase           What         Complexity         Reuses        New
+  --------------- ------------ ------------------ ------------- -------------
+  **1             Virtual      Medium             Registry,     Adapter,
+  (Critical)**    worker                          Client,       Heartbeat
+                  adapter                         Config        
 
-**Start with Phase 1** → Get functional, then add Phase 2 → Then optimize with Phase 3
+  **2             HTTP         Medium             Cascade,      Executor,
+  (Important)**   execution                       Client        Router
+                  path                                          
 
+  **3             Advanced     High               Cascade,      Heuristics,
+  (Optional)**    heuristics                      Config        Budget
+  ---------------------------------------------------------------------------
+
+**Start with Phase 1** → Get functional, then add Phase 2 → Then
+optimize with Phase 3

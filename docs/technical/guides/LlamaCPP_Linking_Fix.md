@@ -1,51 +1,51 @@
----
-title: "llama.cpp Linking Fix Documentation"
-summary: Robust solution for C++ standard library linking issues with CGO
-updated: 2025-10-03
----
-
 # llama.cpp Linking Fix Documentation
 
-## Problem Statement
+# # Problem Statement
 
-When building Go tests with `go test -c -tags llama`, the linker failed with numerous "undefined reference" errors:
+When building Go tests with `go test -c -tags llama`, the linker failed
+with numerous "undefined reference" errors:
 
-```
-/usr/bin/ld: llama.cpp.o: undefined reference to `operator delete(void*, unsigned long)'
-/usr/bin/ld: llama.cpp.o: undefined reference to `operator new(unsigned long)'
-/usr/bin/ld: llama.cpp.o: undefined reference to `std::__throw_length_error(char const*)'
-/usr/bin/ld: llama.cpp.o: undefined reference to `std::__cxx11::basic_string<...>::_M_create(...)'
-... (hundreds more)
-```
+    /usr/bin/ld: llama.cpp.o: undefined reference to `operator delete(void*, unsigned long)'
+    /usr/bin/ld: llama.cpp.o: undefined reference to `operator new(unsigned long)'
+    /usr/bin/ld: llama.cpp.o: undefined reference to `std::__throw_length_error(char const*)'
+    /usr/bin/ld: llama.cpp.o: undefined reference to `std::__cxx11::basic_string<...>::_M_create(...)'
+    ... (hundreds more)
 
-## Root Cause
+# # Root Cause
 
-The C++ standard library (`libstdc++`) must be linked in the **correct order** relative to static libraries:
+The C++ standard library (`libstdc++`) must be linked in the **correct
+order** relative to static libraries:
 
-1. **Wrong Order** (previous configuration):
-   ```bash
-   -l:libllama.a -l:libggml.a ... -lstdc++
-   ```
-   - Static libraries come first
-   - C++ stdlib at the end
-   - Result: Undefined references because symbols in static libs reference stdlib
+1.  **Wrong Order** (previous configuration):
 
-2. **Correct Order**:
-   ```bash
-   -lstdc++ -Wl,--start-group -l:libllama.a ... -Wl,--end-group
-   ```
-   - C++ stdlib comes **first**
-   - Static libraries grouped (resolves circular dependencies)
-   - System libraries last
+    ``` bash
+    -l:libllama.a -l:libggml.a ... -lstdc++
+    ```
 
-## Solution Implemented
+    - Static libraries come first
+    - C++ stdlib at the end
+    - Result: Undefined references because symbols in static libs
+        reference stdlib
 
-### 1. Updated `scripts/bootstrap/setup_llama_cpp.sh`
+2.  **Correct Order**:
+
+    ``` bash
+    -lstdc++ -Wl,--start-group -l:libllama.a ... -Wl,--end-group
+    ```
+
+    - C++ stdlib comes **first**
+    - Static libraries grouped (resolves circular dependencies)
+    - System libraries last
+
+# # Solution Implemented
+
+# ## 1. Updated `scripts/bootstrap/setup_llama_cpp.sh`
 
 **File**: `scripts/bootstrap/setup_llama_cpp.sh` (lines 543-556)
 
 **Before**:
-```bash
+
+``` bash
 if (( SHARED )); then
   ld_flags="-L${BUILD_ROOT}/${a} -lllama -lggml -lggml-cpu -lggml-base -lcurl -lm -pthread -lstdc++"
 else
@@ -54,64 +54,65 @@ fi
 ```
 
 **After**:
-```bash
+
+``` bash
 if (( SHARED )); then
-  # C++ standard library MUST come first for proper symbol resolution
+# C++ standard library MUST come first for proper symbol resolution
   ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -lllama -lggml -lggml-cpu -lggml-base -lcurl -lm -lpthread"
 else
-  # Static linking: C++ stdlib first, then our libs, then system libs
-  # Use -Wl,--start-group/-Wl,--end-group to resolve circular dependencies
+# Static linking: C++ stdlib first, then our libs, then system libs
+# Use -Wl,--start-group/-Wl,--end-group to resolve circular dependencies
   ld_flags="-L${BUILD_ROOT}/${a} -lstdc++ -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -Wl,--end-group -lcurl -lm -lpthread"
 fi
 ```
 
-### 2. Updated `local_env/llama_env.sh`
+# ## 2. Updated `local_env/llama_env.sh`
 
 **File**: `local_env/llama_env.sh`
 
 **Before**:
-```bash
+
+``` bash
 export CGO_LDFLAGS="-L.../lib -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++ -fopenmp -lgomp"
 export CGO_LDFLAGS_ALLOW="-fopenmp|-flto(=.+)?"
 ```
 
 **After**:
-```bash
+
+``` bash
 # C++ stdlib first, then grouped static libs, then system libs (proper linking order)
 export CGO_LDFLAGS="-L.../lib -lstdc++ -Wl,--start-group -l:libllama.a -l:libggml.a -l:libggml-cpu.a -l:libggml-base.a -Wl,--end-group -lcurl -lm -lpthread -fopenmp -lgomp"
 export CGO_LDFLAGS_ALLOW="-fopenmp|-flto(=.+)?|-Wl,--start-group|-Wl,--end-group"
 ```
 
-**Key Changes**:
-1. `-lstdc++` moved to the **beginning**
-2. Static libraries wrapped in `-Wl,--start-group ... -Wl,--end-group`
-3. `CGO_LDFLAGS_ALLOW` updated to permit `--start-group` and `--end-group`
+**Key Changes**: 1. `-lstdc++` moved to the **beginning** 2. Static
+libraries wrapped in `-Wl,--start-group ... -Wl,--end-group` 3.
+`CGO_LDFLAGS_ALLOW` updated to permit `--start-group` and `--end-group`
 
-### 3. Why `-Wl,--start-group` and `-Wl,--end-group`?
+# ## 3. Why `-Wl,--start-group` and `-Wl,--end-group`?
 
-These linker flags tell the GNU linker to:
-- Search the grouped libraries **multiple times** until all references are resolved
-- Resolve **circular dependencies** between static libraries
-- Ensure symbols in `libllama.a` that reference `libggml.a` (and vice versa) are properly resolved
+These linker flags tell the GNU linker to: - Search the grouped
+libraries **multiple times** until all references are resolved - Resolve
+**circular dependencies** between static libraries - Ensure symbols in
+`libllama.a` that reference `libggml.a` (and vice versa) are properly
+resolved
 
 **Without grouping**:
-```
-libllama.a → references ggml_backend_cpu_repack_buffer_type
-libggml-cpu.a → defines ggml_backend_cpu_repack_buffer_type
-Linker: ERROR - symbol not found (already passed libggml-cpu.a)
-```
+
+    libllama.a → references ggml_backend_cpu_repack_buffer_type
+    libggml-cpu.a → defines ggml_backend_cpu_repack_buffer_type
+    Linker: ERROR - symbol not found (already passed libggml-cpu.a)
 
 **With grouping**:
-```
-Linker scans ALL grouped libraries multiple times
-→ All cross-references resolved ✅
-```
 
-## Verification
+    Linker scans ALL grouped libraries multiple times
+    → All cross-references resolved ✅
 
-### Test Compilation
+# # Verification
 
-```bash
+# ## Test Compilation
+
+``` bash
 # Source updated environment
 source local_env/llama_env.sh
 
@@ -131,9 +132,9 @@ ls -lh /tmp/warp_tests.test
 # Output: TestWarpRecallImprovement ✅
 ```
 
-### Symbol Verification
+# ## Symbol Verification
 
-```bash
+``` bash
 # Check that C++ symbols are resolved
 nm -D /tmp/warp_tests.test | grep "operator new"
 # Output: Should show resolved symbols (from libstdc++)
@@ -143,130 +144,151 @@ nm /tmp/warp_tests.test | grep ggml_backend_cpu_reg
 # Output: Should show symbol (from libggml-cpu.a)
 ```
 
-## Platform Considerations
+# # Platform Considerations
 
-### Linux (tested: Ubuntu, Debian)
-- Uses `libstdc++` (GNU C++ standard library)
-- Linker: GNU ld
-- ✅ Solution works on ARM64 and AMD64
+# ## Linux (tested: Ubuntu, Debian)
 
-### macOS (untested but should work)
-- Uses `libc++` (LLVM C++ standard library)
-- Linker: ld64 or lld
-- May need `-lc++` instead of `-lstdc++`
-- Grouping flags may differ: `-Wl,-all_load` or similar
+-   Uses `libstdc++` (GNU C++ standard library)
+-   Linker: GNU ld
+-   ✅ Solution works on ARM64 and AMD64
 
-### Windows (untested)
-- Uses MSVC C++ runtime
-- Linker: link.exe (MSVC) or ld.exe (MinGW)
-- Different linking syntax entirely
+# ## macOS (untested but should work)
 
-**Note**: Current implementation is Linux-specific. For cross-platform support, detect OS in `setup_llama_cpp.sh` and adjust flags accordingly.
+-   Uses `libc++` (LLVM C++ standard library)
+-   Linker: ld64 or lld
+-   May need `-lc++` instead of `-lstdc++`
+-   Grouping flags may differ: `-Wl,-all_load` or similar
 
-## Best Practices for CGO Linking
+# ## Windows (untested)
 
-### General Principles
+-   Uses MSVC C++ runtime
+-   Linker: link.exe (MSVC) or ld.exe (MinGW)
+-   Different linking syntax entirely
 
-1. **Library Order Matters**:
-   ```
-   -lstdc++           # C++ stdlib first
-   -l:mylib.a         # Your static libs
-   -lsystem           # System libs last
-   ```
+**Note**: Current implementation is Linux-specific. For cross-platform
+support, detect OS in `setup_llama_cpp.sh` and adjust flags accordingly.
 
-2. **Group Static Libraries**:
-   ```bash
-   -Wl,--start-group -l:liba.a -l:libb.a -Wl,--end-group
-   ```
+# # Best Practices for CGO Linking
 
-3. **Allow Non-Standard Flags**:
-   ```bash
-   export CGO_LDFLAGS_ALLOW="-Wl,--start-group|-Wl,--end-group|..."
-   ```
+# ## General Principles
 
-4. **Use Explicit Paths**:
-   ```bash
-   -L/absolute/path/to/libs -l:libexact.a
-   ```
-   (Prefer `-l:libexact.a` over `-lexact` for static libs)
+1.  **Library Order Matters**:
 
-### Common Pitfalls
+        -lstdc++           # C++ stdlib first
+        -l:mylib.a         # Your static libs
+        -lsystem           # System libs last
 
-❌ **Wrong**: `-lmylib -lstdc++`
-- Static lib first → undefined refs
+2.  **Group Static Libraries**:
 
-✅ **Correct**: `-lstdc++ -lmylib`
-- Stdlib first → all symbols resolved
+    ``` bash
+    -Wl,--start-group -l:liba.a -l:libb.a -Wl,--end-group
+    ```
 
-❌ **Wrong**: `-l:liba.a -l:libb.a` (if they cross-reference)
-- Linker makes single pass → missing symbols
+3.  **Allow Non-Standard Flags**:
 
-✅ **Correct**: `-Wl,--start-group -l:liba.a -l:libb.a -Wl,--end-group`
-- Linker makes multiple passes → all resolved
+    ``` bash
+    export CGO_LDFLAGS_ALLOW="-Wl,--start-group|-Wl,--end-group|..."
+    ```
 
-## Troubleshooting
+4.  **Use Explicit Paths**:
 
-### Still Getting "undefined reference" Errors?
+    ``` bash
+    -L/absolute/path/to/libs -l:libexact.a
+    ```
 
-1. **Check link order**:
-   ```bash
-   echo "$CGO_LDFLAGS"
-   # Verify -lstdc++ comes FIRST
-   ```
+    (Prefer `-l:libexact.a` over `-lexact` for static libs)
 
-2. **Check for missing symbols**:
-   ```bash
-   nm -u /path/to/libllama.a | grep std::
-   # Shows undefined C++ symbols needing libstdc++
-   ```
+# ## Common Pitfalls
 
-3. **Verify libstdc++ is available**:
-   ```bash
-   ldconfig -p | grep libstdc++
-   # Should show libstdc++.so.6 or similar
-   ```
+❌ **Wrong**: `-lmylib -lstdc++` - Static lib first → undefined refs
 
-4. **Try alternative C++ stdlib** (macOS):
-   ```bash
-   export CGO_LDFLAGS="... -lc++ ..."  # Instead of -lstdc++
-   ```
+✅ **Correct**: `-lstdc++ -lmylib` - Stdlib first → all symbols resolved
 
-### Linking Succeeds but Binary Crashes?
+❌ **Wrong**: `-l:liba.a -l:libb.a` (if they cross-reference) - Linker
+makes single pass → missing symbols
 
-1. **Check for version mismatches**:
-   ```bash
-   ldd /tmp/warp_tests.test | grep libstdc++
-   # Verify correct version loaded at runtime
-   ```
+✅ **Correct**:
+`-Wl,--start-group -l:liba.a -l:libb.a -Wl,--end-group` - Linker makes
+multiple passes → all resolved
 
-2. **Set LD_LIBRARY_PATH** (if using shared libs):
-   ```bash
-   export LD_LIBRARY_PATH="/path/to/llama/libs:$LD_LIBRARY_PATH"
-   ```
+# # Troubleshooting
 
-## References
+# ## Still Getting "undefined reference" Errors?
 
-### Documentation
-- [CGO Documentation](https://pkg.go.dev/cmd/cgo)
-- [GNU ld Manual: Link Groups](https://sourceware.org/binutils/docs/ld/Options.html#index-_002d_002dstart_002dgroup)
-- [C++ ABI Compatibility](https://gcc.gnu.org/onlinedocs/libstdc++/manual/abi.html)
+1.  **Check link order**:
 
-### Related Commits
-- `setup_llama_cpp.sh`: Improved linking order for C++ stdlib
-- `llama_env.sh`: Updated CGO_LDFLAGS with grouped static libs
+    ``` bash
+    echo "$CGO_LDFLAGS"
+# Verify -lstdc++ comes FIRST
+    ```
 
-### Future Work
-- [ ] Auto-detect OS and adjust linking flags accordingly
-- [ ] Test on macOS (use `-lc++` instead of `-lstdc++`)
-- [ ] Test on Windows (use MSVC or MinGW linker syntax)
-- [ ] Add CI check to verify symbol resolution
-- [ ] Document shared library (.so) linking separately
+2.  **Check for missing symbols**:
 
-## Summary
+    ``` bash
+    nm -u /path/to/libllama.a | grep std::
+# Shows undefined C++ symbols needing libstdc++
+    ```
 
-✅ **Problem Solved**: C++ linking now works correctly with proper flag order
-✅ **Verified**: Test binaries compile and run successfully
-✅ **Sustainable**: Setup script generates correct flags automatically
-✅ **Documented**: This guide explains the why and how for future maintenance
+3.  **Verify libstdc++ is available**:
 
-**Key Takeaway**: When mixing C++ libraries with Go via CGO, always put `-lstdc++` (or `-lc++`) **first** in `CGO_LDFLAGS`, and group static libraries with `-Wl,--start-group ... -Wl,--end-group` to resolve circular dependencies.
+    ``` bash
+    ldconfig -p | grep libstdc++
+# Should show libstdc++.so.6 or similar
+    ```
+
+4.  **Try alternative C++ stdlib** (macOS):
+
+    ``` bash
+    export CGO_LDFLAGS="... -lc++ ..."  # Instead of -lstdc++
+    ```
+
+# ## Linking Succeeds but Binary Crashes?
+
+1.  **Check for version mismatches**:
+
+    ``` bash
+    ldd /tmp/warp_tests.test | grep libstdc++
+# Verify correct version loaded at runtime
+    ```
+
+2.  **Set LD_LIBRARY_PATH** (if using shared libs):
+
+    ``` bash
+    export LD_LIBRARY_PATH="/path/to/llama/libs:$LD_LIBRARY_PATH"
+    ```
+
+# # References
+
+# ## Documentation
+
+-   [CGO Documentation](https://pkg.go.dev/cmd/cgo)
+-   [GNU ld Manual: Link
+    Groups](https://sourceware.org/binutils/docs/ld/Options.html#index-_002d_002dstart_002dgroup)
+-   [C++ ABI
+    Compatibility](https://gcc.gnu.org/onlinedocs/libstdc++/manual/abi.html)
+
+# ## Related Commits
+
+-   `setup_llama_cpp.sh`: Improved linking order for C++ stdlib
+-   `llama_env.sh`: Updated CGO_LDFLAGS with grouped static libs
+
+# ## Future Work
+
+-   [ ] Auto-detect OS and adjust linking flags accordingly
+-   [ ] Test on macOS (use `-lc++` instead of `-lstdc++`)
+-   [ ] Test on Windows (use MSVC or MinGW linker syntax)
+-   [ ] Add CI check to verify symbol resolution
+-   [ ] Document shared library (.so) linking separately
+
+# # Summary
+
+✅ **Problem Solved**: C++ linking now works correctly with proper flag
+order ✅ **Verified**: Test binaries compile and run successfully ✅
+**Sustainable**: Setup script generates correct flags automatically ✅
+**Documented**: This guide explains the why and how for future
+maintenance
+
+**Key Takeaway**: When mixing C++ libraries with Go via CGO, always put
+`-lstdc++` (or `-lc++`) **first** in `CGO_LDFLAGS`, and group static
+libraries with `-Wl,--start-group ... -Wl,--end-group` to resolve
+circular dependencies.

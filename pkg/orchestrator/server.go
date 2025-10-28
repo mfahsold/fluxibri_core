@@ -81,6 +81,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"os"
 	"regexp"
 	"sort"
@@ -265,13 +266,15 @@ type Server struct {
 	localReasoner   *Reasoner
 	backendSelector *backendselector.Selector
 	previewBuilder  *PreviewBuilder // Interactive web research preview generation
+	embeddingRouter *EmbeddingRouter
 
 	// Direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
 	localaiClient InferenceBackend // LocalAI client for direct inference (optional)
 	ollamaClient  InferenceBackend // Ollama client for direct inference (optional)
 
-	// llm-d Gateway client (added 2025-10-28, Phase 3 distributed inference)
-	llmdClient *llmd.Client // llm-d Gateway client for distributed inference (optional)
+	// llm-d Gateway clients keyed by tier (Phase 3 distributed inference)
+	llmdClients  map[TierType]*llmd.Client
+	llmdClientMu sync.RWMutex
 }
 
 func (s *Server) currentMode() string {
@@ -484,6 +487,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		},
 		Preprocessor:    newPromptPreprocessorFromEnv(),
 		backendSelector: backendSelector,
+		llmdClients:     make(map[TierType]*llmd.Client),
 	}
 	s.sessionMem = newSessionMemoryStore(rdb)
 	s.verifyState = newVerificationState()
@@ -541,6 +545,15 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 				"path", vecPath,
 				"error", err,
 			)
+		}
+	}
+
+	if config.LLMDEnabled() {
+		if router, err := NewEmbeddingRouter(); err != nil {
+			logging.Logger.Sugar().Warnw("distributed embedding router init failed", "error", err)
+		} else {
+			s.embeddingRouter = router
+			logging.Logger.Sugar().Info("distributed embedding router initialized")
 		}
 	}
 
@@ -609,27 +622,74 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		logging.Logger.Sugar().Info("ℹ️ Ollama backend disabled (OLLAMA_ENABLED=false)")
 	}
 
-	// Initialize llm-d Gateway client (added 2025-10-28, Phase 3 distributed inference)
-	// This enables distributed inference routing to llm-d InferencePools
-	if viper.GetBool("LLMD_ENABLED") {
-		llmdGatewayHost := viper.GetString("LLMD_GATEWAY_HOST")
-		llmdGatewayPort := viper.GetString("LLMD_GATEWAY_PORT")
-
-		// Default values if not configured
+	// Initialize llm-d Gateway clients (Phase 3 distributed inference).
+	// We create one pooled HTTP client per tier to reuse HTTP/2 connections,
+	// following gRPC performance best practices (reuse stubs/channels).
+	if config.LLMDEnabled() {
+		llmdGatewayHost := strings.TrimSpace(viper.GetString("LLMD_GATEWAY_HOST"))
+		llmdGatewayPort := strings.TrimSpace(viper.GetString("LLMD_GATEWAY_PORT"))
 		if llmdGatewayHost == "" {
 			llmdGatewayHost = "fluxibri-gateway.fluxibri.svc.cluster.local"
 		}
 		if llmdGatewayPort == "" {
 			llmdGatewayPort = "8000"
 		}
-
 		llmdGatewayURL := fmt.Sprintf("http://%s:%s", llmdGatewayHost, llmdGatewayPort)
-		s.llmdClient = llmd.NewClient(llmdGatewayURL)
+		logging.Logger.Sugar().Infof("✅ llm-d Gateway enabled: base_url=%s", llmdGatewayURL)
 
-		logging.Logger.Sugar().Infof("✅ llm-d Gateway client initialized: url=%s", llmdGatewayURL)
-		logging.Logger.Sugar().Infof("   - Micro tier endpoint: %s", viper.GetString("LLMD_MICRO_ENDPOINT"))
-		logging.Logger.Sugar().Infof("   - Small tier endpoint: %s", viper.GetString("LLMD_SMALL_ENDPOINT"))
-		logging.Logger.Sugar().Infof("   - Big tier endpoint: %s", viper.GetString("LLMD_BIG_ENDPOINT"))
+		apiKey := strings.TrimSpace(viper.GetString("LLMD_API_KEY"))
+		if apiKey == "" {
+			logging.Logger.Sugar().Info("ℹ️ llm-d API key not configured; proceeding without authentication header")
+		}
+
+		for _, tier := range []TierType{TierMicro, TierSmall, TierBig} {
+			endpoint := strings.TrimSpace(s.getLLMDEndpoint(tier))
+			if endpoint == "" {
+				logging.Logger.Sugar().Warnw("llm-d endpoint missing for tier; skipping client initialization",
+					"tier", tier.String(),
+				)
+				continue
+			}
+
+			transport := &http.Transport{
+				MaxConnsPerHost:       64,
+				MaxIdleConns:          128,
+				MaxIdleConnsPerHost:   32,
+				IdleConnTimeout:       120 * time.Second,
+				TLSHandshakeTimeout:   10 * time.Second,
+				ExpectContinueTimeout: 1 * time.Second,
+			}
+
+			blockingClient := &http.Client{
+				Timeout:   90 * time.Second,
+				Transport: transport,
+			}
+			streamingClient := &http.Client{
+				Timeout:   0,
+				Transport: transport,
+			}
+
+			opts := []llmd.ClientOption{
+				llmd.WithHTTPClient(blockingClient),
+				llmd.WithStreamingHTTPClient(streamingClient),
+			}
+			if apiKey != "" {
+				opts = append(opts, llmd.WithAPIKey(apiKey))
+			}
+
+			tierClient := llmd.NewClient(endpoint, opts...)
+			s.llmdClients[tier] = tierClient
+
+			logging.Logger.Sugar().Infow("llm-d tier client initialized with pooled transport",
+				"tier", tier.String(),
+				"endpoint", endpoint,
+				"max_idle_conns", transport.MaxIdleConnsPerHost,
+			)
+		}
+
+		if len(s.llmdClients) == 0 {
+			logging.Logger.Sugar().Warn("⚠️ llm-d enabled but no tier endpoints configured; falling back to worker queue")
+		}
 	} else {
 		logging.Logger.Sugar().Info("ℹ️ llm-d Gateway disabled (LLMD_ENABLED=false, using worker-based inference)")
 	}
@@ -1157,24 +1217,33 @@ Code:`, preparedQuery)
 			"embedder_source", emb.Source,
 		)
 		embStart := time.Now()
-		if vec64, eerr := emb.Embed(preparedQuery); eerr == nil && len(vec64) > 0 {
-			queryEmbeds32 = make([]float32, len(vec64))
-			for i, v := range vec64 {
-				queryEmbeds32[i] = float32(v)
-			}
+		distributedConfigured := config.LLMDEnabled() && s.embeddingRouter != nil
+		var (
+			embedErr        error
+			usedDistributed bool
+		)
+		if distributedConfigured {
+			queryEmbeds32, usedDistributed, embedErr = s.embedDistributed(ctx, preparedQuery, emb)
+		} else {
+			queryEmbeds32, embedErr = s.embedLocal(emb, preparedQuery)
+			usedDistributed = false
+		}
+		if embedErr == nil && len(queryEmbeds32) > 0 {
 			logging.Logger.Sugar().Infow("✅ [QUERY_EMBEDDING] Query embedding computed successfully",
 				"session_id", sessionID,
 				"embedding_dims", len(queryEmbeds32),
+				"distributed", distributedConfigured && usedDistributed,
 				"query_preview", truncateString(preparedQuery, 50),
 				"elapsed_ms", time.Since(embStart).Milliseconds(),
 			)
 		} else {
 			logging.Logger.Sugar().Errorw("❌ [QUERY_EMBEDDING] Failed to compute query embedding",
 				"session_id", sessionID,
-				"embed_error", eerr,
-				"embed_error_type", fmt.Sprintf("%T", eerr),
+				"embed_error", embedErr,
+				"embed_error_type", fmt.Sprintf("%T", embedErr),
 				"embedder_endpoint", emb.Endpoint,
 				"embedder_source", emb.Source,
+				"distributed", distributedConfigured,
 				"query_preview", truncateString(preparedQuery, 50),
 			)
 			logging.Logger.Sugar().Warn("💡 This will disable evidence gating and latent steering")
@@ -1301,10 +1370,10 @@ Code:`, preparedQuery)
 	)
 
 	var (
-		latentReply  *latentpb.LatentReply
-		latentAdvice *workerutil.LatentAdvice
-		guidance     string
-		// steeringMetrics  metrics.LatentSteeringBatch  // TODO: Re-enable when metrics package updated
+		latentReply     *latentpb.LatentReply
+		latentAdvice    *workerutil.LatentAdvice
+		guidance        string
+		steeringMetrics metrics.LatentSteeringBatch
 	)
 
 	clientID := ""
@@ -1320,13 +1389,19 @@ Code:`, preparedQuery)
 			"query_preview", truncateString(preparedQuery, 100),
 		)
 
+		latentMode := s.selectLatentReasoningMode(queryType)
+		steeringMetrics = metrics.PrepareLatentSteeringBatch("latent",
+			"latent-steering-confidence",
+			"latent-steering-efficiency",
+		)
+
 		// Publish status event for latent COT start
 		s.publishStatus(ctx, sessionID, "LATENT_COT_START", map[string]any{
 			"query_preview": truncateString(preparedQuery, 100),
-			"mode":          "auto",
+			"mode":          latentMode,
 		})
 
-		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, "auto", nil, queryType, systemPromptSuffix, samplingParams)
+		latentReply, err = s.executeLatentReasoning(ctx, preparedQuery, sessionID, latentMode, nil, queryType, systemPromptSuffix, samplingParams)
 		if err != nil {
 			logging.Logger.Sugar().Warnw("[PROMPT_LATENT_FAILED] Latent reasoning failed",
 				"session_id", sessionID,
@@ -1357,11 +1432,6 @@ Code:`, preparedQuery)
 				guidance = "Latent reasoning summary:\n" + summary + "\nUse this scaffold to organise the final answer clearly."
 			}
 			if s.localReasoner != nil {
-				// TODO: Re-enable when metrics package updated
-				// steeringMetrics = metrics.PrepareLatentSteeringBatch("latent",
-				// 	"latent-steering-confidence",
-				// 	"latent-steering-efficiency",
-				// )
 				if advice, err := s.localReasoner.Advise(preparedQuery, len(docs), queryType); err == nil {
 					logging.Logger.Sugar().Infow("[PROMPT_STEERING] Steering advice generated",
 						"session_id", sessionID,
@@ -1395,11 +1465,10 @@ Code:`, preparedQuery)
 					if features := s.localReasoner.LastFeatures(); len(features) > 0 {
 						s.localReasoner.TrackFeatureStability(sessionID, features)
 					}
-					// TODO: Re-enable when metrics package updated
-					// steeringMetrics.IncApplied()
-					// steeringMetrics.ObserveGain(float64(advice.Gain))
+					steeringMetrics.IncApplied()
+					steeringMetrics.ObserveGain(float64(advice.Gain))
 					if advice.Confidence > 0 {
-						// steeringMetrics.ObserveConfidence("latent-steering-confidence", float64(advice.Confidence))
+						steeringMetrics.ObserveConfidence("latent-steering-confidence", float64(advice.Confidence))
 					}
 				}
 			}
@@ -1417,8 +1486,7 @@ Code:`, preparedQuery)
 	allowLatentAnswer := true
 	if latentAdvice != nil && s.localReasoner != nil && len(latentAdvice.Vector) > 0 {
 		if efficiency, effMetrics := s.localReasoner.ComputeSteeringEfficiency(latentAdvice.Vector); !math.IsNaN(efficiency) {
-			// TODO: Re-enable when metrics package updated
-			// steeringMetrics.ObserveConfidence("latent-steering-efficiency", efficiency)
+			steeringMetrics.ObserveConfidence("latent-steering-efficiency", efficiency)
 			logging.Logger.Sugar().Infow("[PROMPT_STEERING_EFFICIENCY]",
 				"session_id", sessionID,
 				"efficiency", efficiency,
@@ -1634,7 +1702,7 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 }
 
 func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-	if config.LLMDEnabled() && s.llmdClient != nil {
+	if config.LLMDEnabled() && s.hasLLMDClients() {
 		ctx := stream.Context()
 		initialTier := s.determineLLMDTier(req)
 
@@ -1687,6 +1755,75 @@ func (s *Server) determineLLMDTier(req *pb.GenerateRequest) TierType {
 
 	decision := classifyQueryTier(req.GetPrompt(), false)
 	return decision.Tier
+}
+
+// selectLatentReasoningMode determines the latent reasoning mode to request based on configuration and query type.
+func (s *Server) selectLatentReasoningMode(qt QueryType) string {
+	mode := config.LatentReasoningMode()
+	switch mode {
+	case "", "auto":
+		return "auto"
+	case "steer", "ccot", "coconut":
+		return mode
+	case "latent":
+		return "coconut"
+	case "classic":
+		return "ccot"
+	case "hybrid":
+		switch qt {
+		case QueryTypeMath, QueryTypeCode:
+			return "steer"
+		case QueryTypeReasoning:
+			return "ccot"
+		default:
+			return "coconut"
+		}
+	default:
+		logging.Logger.Sugar().Warnw("unknown latent reasoning mode, falling back to auto",
+			"mode", mode,
+		)
+		return "auto"
+	}
+}
+
+// embedLocal computes embeddings via the locally configured embedder.
+func (s *Server) embedLocal(emb *embedding.EnvEmbedder, text string) ([]float32, error) {
+	if emb == nil || emb.Embed == nil {
+		return nil, errors.New("local embedder unavailable")
+	}
+
+	vec64, err := emb.Embed(text)
+	if err != nil {
+		return nil, err
+	}
+
+	vec32 := make([]float32, len(vec64))
+	for i, v := range vec64 {
+		vec32[i] = float32(v)
+	}
+	return vec32, nil
+}
+
+// embedDistributed routes embedding requests through the distributed router and falls back to the local embedder if needed.
+// The boolean return value indicates whether the distributed worker produced the embedding (true) or the local fallback was used (false).
+func (s *Server) embedDistributed(ctx context.Context, text string, fallback *embedding.EnvEmbedder) ([]float32, bool, error) {
+	if s.embeddingRouter == nil {
+		return nil, false, ErrNoEmbeddingWorkers
+	}
+
+	vec, _, err := s.embeddingRouter.Embed(ctx, text)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("❌ [DISTRIBUTED_EMBEDDING] Worker failed, falling back to local",
+			"error", err,
+		)
+		if fallback == nil || fallback.Embed == nil {
+			return nil, false, err
+		}
+		vecLocal, fallbackErr := s.embedLocal(fallback, text)
+		return vecLocal, false, fallbackErr
+	}
+
+	return vec, true, nil
 }
 
 func (s *Server) generateStreamViaWorkers(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
@@ -1893,9 +2030,61 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 func (s *Server) SelectWorker(role, backend string) string {
 	selectionStart := time.Now()
 
+	if s.Registry == nil {
+		logging.Logger.Sugar().Warnw("worker selection skipped: registry unavailable",
+			"role", role,
+			"backend", backend,
+		)
+		return ""
+	}
+
+	hw := s.hardwareInfo()
+
+	profile := energy.NewProfile(energy.Balanced)
+	if loaded, ok := s.Mode.Load().(energy.Profile); ok {
+		profile = loaded
+	}
+
+	node, err := SelectWorker(s.Registry, s.RDB, hw, profile, role, backend)
+	if err != nil || node == "" {
+		if err != nil {
+			logging.Logger.Sugar().Warnw("worker selection failed, falling back to simple selection",
+				"role", role,
+				"backend", backend,
+				"error", err,
+			)
+		}
+		node = s.fallbackSelectWorker(role, backend)
+		if node == "" {
+			return ""
+		}
+		logging.Logger.Sugar().Infow("✅ [WORKER_SELECT] Worker selected via fallback",
+			"role", role,
+			"backend", backend,
+			"selected_node", node,
+			"elapsed_ms", time.Since(selectionStart).Milliseconds(),
+		)
+		return node
+	}
+
+	logging.Logger.Sugar().Infow("✅ [WORKER_SELECT] Worker selected",
+		"role", role,
+		"backend", backend,
+		"selected_node", node,
+		"elapsed_ms", time.Since(selectionStart).Milliseconds(),
+	)
+
+	return node
+}
+
+func (s *Server) fallbackSelectWorker(role, backend string) string {
+	if s.Registry == nil {
+		return ""
+	}
+
 	nodes := s.Registry.List()
 	if len(nodes) == 0 {
-		logging.Logger.Sugar().Warnw("no workers available for selection", "role", role, "backend", backend)
+		logging.Logger.Sugar().Warnw("no workers available for selection (fallback)", "role", role, "backend", backend)
 		return ""
 	}
 
@@ -1945,17 +2134,15 @@ func (s *Server) SelectWorker(role, backend string) string {
 		}
 	}
 
-	selectedNode := candidates[0]
+	if len(candidates) == 0 {
+		logging.Logger.Sugar().Warnw("worker selection fallback found no candidates",
+			"role", requestedRole,
+			"backend", requestedBackend,
+		)
+		return ""
+	}
 
-	logging.Logger.Sugar().Infow("✅ [WORKER_SELECT] Worker selected",
-		"role", requestedRole,
-		"backend", requestedBackend,
-		"selected_node", selectedNode.Name,
-		"candidates", len(candidates),
-		"elapsed_ms", time.Since(selectionStart).Milliseconds(),
-	)
-
-	return selectedNode.Name
+	return candidates[0].Name
 }
 
 func (s *Server) shouldUseLatentReasoning(query string, docCount int, queryType QueryType) (bool, string) {

@@ -1,59 +1,65 @@
----
-title: "CHANGELOG: DRY/KISS pkgconfig Generation (CPU-only Build Fix)"
-summary: Centralized dynamic pkgconfig generation to fix Go linker failures with CPU-only llama.cpp builds
-updated: 2025-10-17
----
+# # Problem Statement
 
-## Problem Statement
+# ## Symptom
 
-### Symptom
-Go build failed with linker errors when llama.cpp was built without Vulkan/OpenCL:
-```
-/usr/bin/ld: cannot find -lggml-vulkan: No such file or directory
-/usr/bin/ld: cannot find -lggml-opencl: No such file or directory
-collect2: error: ld returned 1 exit status
-```
+Go build failed with linker errors when llama.cpp was built without
+Vulkan/OpenCL:
 
-### Root Cause
-Multiple Dockerfiles had **hardcoded** pkgconfig `Libs:` lines that referenced `-lggml-vulkan -lggml-opencl` regardless of which libraries were actually built by CMake. This violated DRY (Don't Repeat Yourself) and KISS (Keep It Simple, Stupid) principles:
+    /usr/bin/ld: cannot find -lggml-vulkan: No such file or directory
+    /usr/bin/ld: cannot find -lggml-opencl: No such file or directory
+    collect2: error: ld returned 1 exit status
 
-**Locations with hardcoded pkgconfig** (before fix):
-1. `infra/docker/worker-base.dockerfile` (line 50)
-2. `infra/docker/worker_big/Dockerfile` (line 43)
+# ## Root Cause
+
+Multiple Dockerfiles had **hardcoded** pkgconfig `Libs:` lines that
+referenced `-lggml-vulkan -lggml-opencl` regardless of which libraries
+were actually built by CMake. This violated DRY (Don't Repeat Yourself)
+and KISS (Keep It Simple, Stupid) principles:
+
+**Locations with hardcoded pkgconfig** (before fix): 1.
+`infra/docker/worker-base.dockerfile` (line 50) 2.
+`infra/docker/worker_big/Dockerfile` (line 43)
 
 **The hardcoded line**:
-```dockerfile
+
+``` dockerfile
 'Libs: -L${libdir} -Wl,--start-group -lllama -lggml -lggml-base -lggml-cpu -lggml-vulkan -lggml-opencl -Wl,--end-group -lcurl -lgomp -lstdc++ -lvulkan -lOpenCL -lm -lpthread -ldl'
 ```
 
-### Why This Broke
-When building with `-DGGML_VULKAN=OFF -DGGML_OPENCL=OFF`:
-- ✅ CMake correctly excluded Vulkan/OpenCL from build
-- ✅ Libraries `libggml-vulkan.a` and `libggml-opencl.a` were NOT created
-- ❌ Pkgconfig still referenced these libraries (hardcoded)
-- ❌ Go build used pkgconfig → linker tried to find non-existent libraries → build failed
+# ## Why This Broke
 
-### Impact
-- **ARM64 CPU-only builds**: Completely blocked (linker failure)
-- **Code duplication**: Pkgconfig logic duplicated across 2+ Dockerfiles
-- **Maintenance burden**: Every new worker type needed identical hardcoded pkgconfig
-- **Fragility**: Changing library list required updates in multiple files
+When building with `-DGGML_VULKAN=OFF -DGGML_OPENCL=OFF`: - ✅ CMake
+correctly excluded Vulkan/OpenCL from build - ✅ Libraries
+`libggml-vulkan.a` and `libggml-opencl.a` were NOT created - ❌
+Pkgconfig still referenced these libraries (hardcoded) - ❌ Go build
+used pkgconfig → linker tried to find non-existent libraries → build
+failed
 
-## Solution: Centralized Dynamic Generation
+# ## Impact
 
-### New Architecture (DRY + KISS)
+-   **ARM64 CPU-only builds**: Completely blocked (linker failure)
+-   **Code duplication**: Pkgconfig logic duplicated across 2+
+    Dockerfiles
+-   **Maintenance burden**: Every new worker type needed identical
+    hardcoded pkgconfig
+-   **Fragility**: Changing library list required updates in multiple
+    files
 
-**Single Source of Truth**: `scripts/generate_llama_pkgconfig.sh`
-- Detects which libraries actually exist in `LIBDIR`
-- Dynamically builds `Libs:` line based on file presence
-- Reusable across all Dockerfiles
-- Self-validating (checks pkgconfig syntax)
+# # Solution: Centralized Dynamic Generation
 
-### Implementation
+# ## New Architecture (DRY + KISS)
+
+**Single Source of Truth**: `scripts/generate_llama_pkgconfig.sh` -
+Detects which libraries actually exist in `LIBDIR` - Dynamically builds
+`Libs:` line based on file presence - Reusable across all Dockerfiles -
+Self-validating (checks pkgconfig syntax)
+
+# ## Implementation
 
 **1. Created Central Script** (`scripts/generate_llama_pkgconfig.sh`):
-```bash
-#!/usr/bin/env bash
+
+``` bash
+# !/usr/bin/env bash
 set -euo pipefail
 
 # Configuration via environment variables (overridable)
@@ -112,7 +118,8 @@ EOF
 ```
 
 **2. Updated worker-base.dockerfile**:
-```dockerfile
+
+``` dockerfile
 # Setup pkg-config for llama (dynamic generation based on built libraries)
 COPY scripts/generate_llama_pkgconfig.sh /tmp/
 RUN --mount=type=bind,from=llama-build,src=/src/third_party/llama.cpp/build,target=/mnt/llama,ro \
@@ -130,13 +137,13 @@ ENV CGO_ENABLED=1 \
     PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
 ```
 
-**REMOVED**:
-- ❌ Hardcoded `CGO_LDFLAGS` in ENV (now automatic via pkgconfig)
-- ❌ Manual pkgconfig generation with hardcoded Libs line
-- ❌ `/etc/profile.d/cgo.sh` wrapper script (unnecessary)
+**REMOVED**: - ❌ Hardcoded `CGO_LDFLAGS` in ENV (now automatic via
+pkgconfig) - ❌ Manual pkgconfig generation with hardcoded Libs line -
+❌ `/etc/profile.d/cgo.sh` wrapper script (unnecessary)
 
 **3. Updated worker_big/Dockerfile**:
-```dockerfile
+
+``` dockerfile
 # Generate pkgconfig dynamically based on built libraries
 COPY scripts/generate_llama_pkgconfig.sh /tmp/
 RUN LLAMA_PREFIX=/src \
@@ -150,39 +157,35 @@ ENV CGO_ENABLED=1 \
     PKG_CONFIG_PATH=/usr/lib/pkgconfig
 ```
 
-**REMOVED**:
-- ❌ Hardcoded `CGO_LDFLAGS` in ENV
-- ❌ Heredoc `cat <<'EOF' >/usr/lib/pkgconfig/llama.pc` with hardcoded Libs
+**REMOVED**: - ❌ Hardcoded `CGO_LDFLAGS` in ENV - ❌ Heredoc
+`cat <<'EOF' >/usr/lib/pkgconfig/llama.pc` with hardcoded Libs
 
-### Benefits
+# ## Benefits
 
-**DRY (Don't Repeat Yourself)**:
-- ✅ Single script (`generate_llama_pkgconfig.sh`) used by all Dockerfiles
-- ✅ Library detection logic in ONE place
-- ✅ Adding new worker types: just call the script (2 lines)
-- ✅ Changing library list: update ONE file
+**DRY (Don't Repeat Yourself)**: - ✅ Single script
+(`generate_llama_pkgconfig.sh`) used by all Dockerfiles - ✅ Library
+detection logic in ONE place - ✅ Adding new worker types: just call the
+script (2 lines) - ✅ Changing library list: update ONE file
 
-**KISS (Keep It Simple, Stupid)**:
-- ✅ Simple file existence checks (`[ -f "${LIBDIR}/lib${lib}.a" ]`)
-- ✅ Clear separation: script generates, Docker consumes
-- ✅ No complex CMake introspection or parsing
-- ✅ Self-documenting via script comments
+**KISS (Keep It Simple, Stupid)**: - ✅ Simple file existence checks
+(`[ -f "${LIBDIR}/lib${lib}.a" ]`) - ✅ Clear separation: script
+generates, Docker consumes - ✅ No complex CMake introspection or
+parsing - ✅ Self-documenting via script comments
 
-**Robustness**:
-- ✅ CPU-only builds: Only includes CPU libraries
-- ✅ GPU-enabled builds: Automatically includes Vulkan/OpenCL
-- ✅ Validation: Script tests pkgconfig syntax if `pkg-config` available
-- ✅ Error handling: Exits with clear message if core libraries missing
+**Robustness**: - ✅ CPU-only builds: Only includes CPU libraries - ✅
+GPU-enabled builds: Automatically includes Vulkan/OpenCL - ✅
+Validation: Script tests pkgconfig syntax if `pkg-config` available - ✅
+Error handling: Exits with clear message if core libraries missing
 
-**Maintainability**:
-- ✅ New library? Add one line to script
-- ✅ Change library order? Edit script once
-- ✅ Debug linking issues? Check script output (prints included libs)
+**Maintainability**: - ✅ New library? Add one line to script - ✅
+Change library order? Edit script once - ✅ Debug linking issues? Check
+script output (prints included libs)
 
-## Testing
+# # Testing
 
-### CPU-only Build (ARM64)
-```bash
+# ## CPU-only Build (ARM64)
+
+``` bash
 # llama.cpp built with -DGGML_VULKAN=OFF -DGGML_OPENCL=OFF
 ./scripts/quickstart.sh --force-build --prebuild-all
 
@@ -196,8 +199,9 @@ INFO: pkgconfig validation successful
 # Go build should succeed (no linker errors)
 ```
 
-### GPU-enabled Build (future)
-```bash
+# ## GPU-enabled Build (future)
+
+``` bash
 # llama.cpp built with -DGGML_VULKAN=ON -DGGML_OPENCL=ON
 ./scripts/quickstart.sh --force-build --prebuild-all
 
@@ -207,8 +211,9 @@ INFO: Including GPU library libggml-opencl.a
 Libraries: ... -lggml-vulkan -lggml-opencl -Wl,--end-group -lcurl -lgomp -lstdc++ -lvulkan -lOpenCL -lm ...
 ```
 
-### Validation Commands
-```bash
+# ## Validation Commands
+
+``` bash
 # Check generated pkgconfig
 docker run --rm localhost:5000/fluxibri-worker-base:latest cat /usr/local/lib/pkgconfig/llama.pc
 
@@ -225,11 +230,13 @@ docker run --rm localhost:5000/fluxibri-worker-base:latest sh -c '
 '
 ```
 
-## Migration Guide
+# # Migration Guide
 
-### For New Worker Types
+# ## For New Worker Types
+
 **Before** (duplicated hardcoded pkgconfig):
-```dockerfile
+
+``` dockerfile
 RUN mkdir -p /usr/lib/pkgconfig && cat <<'EOF' >/usr/lib/pkgconfig/llama.pc
 [... 50+ lines of hardcoded config ...]
 EOF
@@ -237,7 +244,8 @@ ENV CGO_LDFLAGS="-L/src/build -Wl,--start-group -lllama -lggml -lggml-base -lggm
 ```
 
 **After** (centralized, automatic):
-```dockerfile
+
+``` dockerfile
 COPY scripts/generate_llama_pkgconfig.sh /tmp/
 RUN LLAMA_LIBDIR=/src/build \
     LLAMA_PKGCONFIG_OUTPUT=/usr/lib/pkgconfig/llama.pc \
@@ -245,74 +253,79 @@ RUN LLAMA_LIBDIR=/src/build \
 ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig
 ```
 
-### For Existing Dockerfiles
-1. Remove hardcoded `CGO_LDFLAGS` from ENV
-2. Remove manual pkgconfig generation
-3. Add `COPY scripts/generate_llama_pkgconfig.sh /tmp/`
-4. Add `RUN ... bash /tmp/generate_llama_pkgconfig.sh`
-5. Ensure `PKG_CONFIG_PATH` includes pkgconfig directory
+# ## For Existing Dockerfiles
 
-## Performance Impact
+1.  Remove hardcoded `CGO_LDFLAGS` from ENV
+2.  Remove manual pkgconfig generation
+3.  Add `COPY scripts/generate_llama_pkgconfig.sh /tmp/`
+4.  Add `RUN ... bash /tmp/generate_llama_pkgconfig.sh`
+5.  Ensure `PKG_CONFIG_PATH` includes pkgconfig directory
 
-- **Build time**: +0.1s (script execution negligible)
-- **Image size**: No change (script not included in runtime stage)
-- **Runtime performance**: No change (pkgconfig only used during build)
+# # Performance Impact
 
-## References
+-   **Build time**: +0.1s (script execution negligible)
+-   **Image size**: No change (script not included in runtime stage)
+-   **Runtime performance**: No change (pkgconfig only used during
+    build)
 
-- **Related Fix**: `CHANGELOG_arm64_timeout_config.md` (ARM64 CPU-only configuration)
-- **Original Issue**: `FIX_SUMMARY_stack_startup_and_api.md` (Vulkan corruption bug)
-- **Agent Guidelines**: `AGENTS.md` section "Integration Specifics → Configuration Management (DRY/KISS)"
-- **DRY Principle**: https://en.wikipedia.org/wiki/Don%27t_repeat_yourself
-- **KISS Principle**: https://en.wikipedia.org/wiki/KISS_principle
+# # References
 
-## Commit Message
-```
-fix(CRITICAL): centralize pkgconfig generation (DRY/KISS) - fixes CPU-only linker errors
+-   **Related Fix**: `CHANGELOG_arm64_timeout_config.md` (ARM64 CPU-only
+    configuration)
+-   **Original Issue**: `FIX_SUMMARY_stack_startup_and_api.md` (Vulkan
+    corruption bug)
+-   **Agent Guidelines**: `AGENTS.md` section "Integration Specifics →
+    Configuration Management (DRY/KISS)"
+-   **DRY Principle**:
+    https://en.wikipedia.org/wiki/Don%27t_repeat_yourself
+-   **KISS Principle**: https://en.wikipedia.org/wiki/KISS_principle
 
-**Problem**:
-- Go linker failed: "cannot find -lggml-vulkan" when llama.cpp built without Vulkan/OpenCL
-- Pkgconfig Libs line hardcoded in 2+ Dockerfiles (violated DRY)
-- Every new worker type duplicated 50+ lines of pkgconfig logic
+# # Commit Message
 
-**Solution**:
-- Created scripts/generate_llama_pkgconfig.sh (single source of truth)
-- Dynamically builds Libs line based on which libraries exist
-- Removed hardcoded CGO_LDFLAGS (now automatic via pkgconfig)
+    fix(CRITICAL): centralize pkgconfig generation (DRY/KISS) - fixes CPU-only linker errors
 
-**Benefits**:
-- ✅ CPU-only builds work (only links CPU libraries)
-- ✅ GPU builds work (automatically includes Vulkan/OpenCL when present)
-- ✅ DRY: Library detection logic in ONE place
-- ✅ KISS: Simple file existence checks
-- ✅ Maintainable: New libraries = edit one script
+    **Problem**:
+    - Go linker failed: "cannot find -lggml-vulkan" when llama.cpp built without Vulkan/OpenCL
+    - Pkgconfig Libs line hardcoded in 2+ Dockerfiles (violated DRY)
+    - Every new worker type duplicated 50+ lines of pkgconfig logic
 
-**Files Changed**:
-- NEW: scripts/generate_llama_pkgconfig.sh (centralized logic)
-- UPDATED: infra/docker/worker-base.dockerfile (use script, remove hardcoded)
-- UPDATED: infra/docker/worker_big/Dockerfile (use script, remove hardcoded)
+    **Solution**:
+    - Created scripts/generate_llama_pkgconfig.sh (single source of truth)
+    - Dynamically builds Libs line based on which libraries exist
+    - Removed hardcoded CGO_LDFLAGS (now automatic via pkgconfig)
 
-**Testing**:
-- CPU-only ARM64 build succeeds (no linker errors)
-- Script validates pkgconfig syntax
-- Libraries in Libs line match files in build directory
+    **Benefits**:
+    - ✅ CPU-only builds work (only links CPU libraries)
+    - ✅ GPU builds work (automatically includes Vulkan/OpenCL when present)
+    - ✅ DRY: Library detection logic in ONE place
+    - ✅ KISS: Simple file existence checks
+    - ✅ Maintainable: New libraries = edit one script
 
-Refs: AGENTS.md (DRY/KISS), CHANGELOG_arm64_timeout_config.md
-```
+    **Files Changed**:
+    - NEW: scripts/generate_llama_pkgconfig.sh (centralized logic)
+    - UPDATED: infra/docker/worker-base.dockerfile (use script, remove hardcoded)
+    - UPDATED: infra/docker/worker_big/Dockerfile (use script, remove hardcoded)
 
-## Next Steps
+    **Testing**:
+    - CPU-only ARM64 build succeeds (no linker errors)
+    - Script validates pkgconfig syntax
+    - Libraries in Libs line match files in build directory
 
-1. ✅ Commit changes
-2. ✅ Rebuild Docker images with clean cache
-3. ✅ Validate CPU-only worker builds succeed
-4. ✅ Test query inference with CPU-only llama.cpp
-5. 🔄 Document in `.env.example` (no new ENV vars needed)
-6. 🔄 Update AGENTS.md with pkgconfig generation pattern
+    Refs: AGENTS.md (DRY/KISS), CHANGELOG_arm64_timeout_config.md
 
-## Success Metrics
+# # Next Steps
 
-- ✅ Go linker succeeds (no "cannot find -lggml-vulkan" error)
-- ✅ Pkgconfig Libs line matches built libraries exactly
-- ✅ Script reusable across all worker Dockerfiles
-- ✅ New worker types need only 2 lines to generate pkgconfig
-- ✅ Single point of maintenance for library detection logic
+1.  ✅ Commit changes
+2.  ✅ Rebuild Docker images with clean cache
+3.  ✅ Validate CPU-only worker builds succeed
+4.  ✅ Test query inference with CPU-only llama.cpp
+5.  🔄 Document in `.env.example` (no new ENV vars needed)
+6.  🔄 Update AGENTS.md with pkgconfig generation pattern
+
+# # Success Metrics
+
+-   ✅ Go linker succeeds (no "cannot find -lggml-vulkan" error)
+-   ✅ Pkgconfig Libs line matches built libraries exactly
+-   ✅ Script reusable across all worker Dockerfiles
+-   ✅ New worker types need only 2 lines to generate pkgconfig
+-   ✅ Single point of maintenance for library detection logic

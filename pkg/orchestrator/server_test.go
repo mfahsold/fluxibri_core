@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -136,11 +137,22 @@ func TestDeriveCascadeHintsFromEnergy(t *testing.T) {
 	testutil.AssertEqual(t, perfHints.ConfidenceDelta, -0.05, "performance mode should lower confidence requirements slightly")
 }
 
+var redisCleanupMu sync.Mutex
+var redisCleanupOwners sync.Map
+
 // cleanRedisForTest flushes test-specific Redis keys to ensure test isolation.
 // Call this in tests that use the shared Redis client.
 // Supports both exact keys and glob patterns (e.g., "prompt:*").
 func cleanRedisForTest(t *testing.T, keys ...string) {
 	t.Helper()
+	if _, loaded := redisCleanupOwners.Load(t); !loaded {
+		redisCleanupMu.Lock()
+		redisCleanupOwners.Store(t, struct{}{})
+		t.Cleanup(func() {
+			redisCleanupOwners.Delete(t)
+			redisCleanupMu.Unlock()
+		})
+	}
 	ctx := context.Background()
 	for _, key := range keys {
 		// Check if it's a pattern (contains * or ?)
@@ -854,7 +866,9 @@ func TestNewServerPoolOptions(t *testing.T) {
 
 	logger.SectionStart("Setup Phase")
 	t.Setenv("NO_DOTENV", "1")
-	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
+	t.Setenv("REDIS_URL", "")         // Override any global REDIS_URL from .env loaded by test script
+	t.Setenv("LLMD_ENABLED", "false") // Use direct worker path for unit tests (llm-d tested in integration)
+	t.Setenv("GRPC_INSECURE", "1")    // No TLS for test retriever (grpcutil checks GRPC_INSECURE)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	testutils.SetupRedisEnvWithAddr(t, mr.Addr())
@@ -871,6 +885,7 @@ func TestNewServerPoolOptions(t *testing.T) {
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	t.Setenv("REDIS_POOL_SIZE", "7")
 	t.Setenv("REDIS_POOL_TIMEOUT_MS", "200")
+	viper.Reset() // Reset Viper to pick up t.Setenv() values
 	config.Load()
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	logger.SectionEnd("Setup Phase")
@@ -895,6 +910,8 @@ func TestNewServerRedisURL(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup Phase")
+	t.Setenv("LLMD_ENABLED", "false") // Use direct worker path for unit tests
+	t.Setenv("GRPC_INSECURE", "1")    // No TLS for test retriever
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	mr.RequireAuth("pw")
@@ -910,6 +927,7 @@ func TestNewServerRedisURL(t *testing.T) {
 	}()
 	defer rSrv.Stop()
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	viper.Reset() // Reset Viper to pick up t.Setenv() values
 	config.Load()
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	logger.SectionEnd("Setup Phase")
@@ -934,7 +952,8 @@ func TestNewServerCredsEnv(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup Phase")
-	t.Setenv("REDIS_URL", "") // Override any global REDIS_URL from .env loaded by test script
+	t.Setenv("REDIS_URL", "")         // Override any global REDIS_URL from .env loaded by test script
+	t.Setenv("LLMD_ENABLED", "false") // Use direct worker path for unit tests (TLS tested here)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	t.Setenv("REDIS_HOST", mr.Host())
@@ -956,7 +975,13 @@ func TestNewServerCredsEnv(t *testing.T) {
 
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	t.Setenv("RETRIEVER_CA", certFile)
+	t.Setenv("GRPC_CA_FILE", certFile) // grpcutil.ClientTransportCredentials checks GRPC_CA_FILE first
+	t.Setenv("TLS_CERT", "")           // No client cert for this test (server-only TLS)
+	t.Setenv("TLS_KEY", "")            // No client key for this test
+	t.Setenv("GRPC_CERT_FILE", "")     // Override any defaults
+	t.Setenv("GRPC_KEY_FILE", "")      // Override any defaults
 
+	viper.Reset() // Reset Viper to pick up t.Setenv() values
 	config.Load()
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	logger.SectionEnd("Setup Phase")

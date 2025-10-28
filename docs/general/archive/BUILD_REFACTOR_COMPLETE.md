@@ -1,68 +1,60 @@
----
-title: "Build Refactor Complete - DRY Framework Implementation"
-summary: "Unified build retry logic, Docker health checks, and recovery into reusable framework"
-updated: 2025-10-20
----
+# # Summary
 
-## Summary
+The build system has been refactored to follow DRY (Don't Repeat
+Yourself) principles. All retry logic, health checks, and recovery
+strategies are now centralized in a single, reusable framework.
 
-The build system has been refactored to follow DRY (Don't Repeat Yourself) principles. All retry logic, health checks, and recovery strategies are now centralized in a single, reusable framework.
+# # What Was Done
 
-## What Was Done
-
-### 1. Created `scripts/lib/build_helpers.sh` (350+ lines)
+# ## 1. Created `scripts/lib/build_helpers.sh` (350+ lines)
 
 A comprehensive, modular framework containing:
 
-**Logging Functions** (4 functions):
-- `build_log_info` - ℹ️ info messages
-- `build_log_success` - ✅ success messages  
-- `build_log_warn` - ⚠️ warning messages
-- `build_log_error` - ❌ error messages
-- `build_log_debug` - 🐛 debug messages (BUILD_DEBUG=1 only)
+**Logging Functions** (4 functions): - `build_log_info` - ℹ️ info
+messages - `build_log_success` - ✅ success messages -
+`build_log_warn` - ⚠️ warning messages - `build_log_error` - ❌ error
+messages - `build_log_debug` - 🐛 debug messages (BUILD_DEBUG=1 only)
 
-**Health Check Functions** (5 functions):
-- `check_docker_daemon()` - Verify Docker is running
-- `check_buildx_builder()` - Verify BuildX is configured
-- `check_registry_health()` - Verify registry is reachable
-- `check_buildx_cache_health()` - Verify build cache accessible
-- `check_docker_health()` - Run all checks, report score (e.g., 4/4)
+**Health Check Functions** (5 functions): - `check_docker_daemon()` -
+Verify Docker is running - `check_buildx_builder()` - Verify BuildX is
+configured - `check_registry_health()` - Verify registry is reachable -
+`check_buildx_cache_health()` - Verify build cache accessible -
+`check_docker_health()` - Run all checks, report score (e.g., 4/4)
 
-**Recovery Functions** (4 functions):
-- `clean_buildx_cache()` - Prune all BuildX cache
-- `clean_docker_system()` - Prune unused Docker resources
-- `wait_for_registry_ready()` - Poll registry up to 30 attempts
-- `print_recovery_instructions()` - Print manual recovery steps
+**Recovery Functions** (4 functions): - `clean_buildx_cache()` - Prune
+all BuildX cache - `clean_docker_system()` - Prune unused Docker
+resources - `wait_for_registry_ready()` - Poll registry up to 30
+attempts - `print_recovery_instructions()` - Print manual recovery steps
 
-**Main Retry Orchestrator** (1 function):
-- `build_retry()` - Execute command with automatic retry, health checks, recovery
-  - Configurable max attempts (default: 2)
-  - Configurable initial delay (default: 5s)
-  - Configurable backoff multiplier (default: 2x)
-  - Optional pre-flight health check (default: enabled)
-  - Optional automatic recovery (default: enabled)
-  - Exponential backoff: 5s → 10s → 20s → ...
-  - Clear error messages at each step
-  - Automatic recovery instructions on final failure
+**Main Retry Orchestrator** (1 function): - `build_retry()` - Execute
+command with automatic retry, health checks, recovery - Configurable max
+attempts (default: 2) - Configurable initial delay (default: 5s) -
+Configurable backoff multiplier (default: 2x) - Optional pre-flight
+health check (default: enabled) - Optional automatic recovery (default:
+enabled) - Exponential backoff: 5s → 10s → 20s → ... - Clear error
+messages at each step - Automatic recovery instructions on final failure
 
-### 2. Updated `scripts/quickstart/build.sh`
+# ## 2. Updated `scripts/quickstart/build.sh`
 
 **Added import**:
-```bash
+
+``` bash
 source "$script_dir/../lib/build_helpers.sh"
 ```
 
-**Replaced 47 lines of inline retry logic** with clean, declarative code:
+**Replaced 47 lines of inline retry logic** with clean, declarative
+code:
 
 **Before** (47 lines):
-```bash
+
+``` bash
 local build_success=false
 local attempt=1
 local max_attempts=2
 
 while (( attempt <= max_attempts )); do
   flux_log_info "Building stack images (attempt $attempt/$max_attempts)"
-  # 30+ lines of retry loop boilerplate
+# 30+ lines of retry loop boilerplate
 done
 
 if ! $build_success; then
@@ -72,7 +64,8 @@ fi
 ```
 
 **After** (15 lines):
-```bash
+
+``` bash
 local build_command
 
 if cli_bin=$(flux_cli_path) && [[ -n "$cli_bin" ]]; then
@@ -89,57 +82,70 @@ build_retry "$build_command" \
   --auto-recover true || return 1
 ```
 
-### 3. Removed `scripts/mitigate_docker_build.sh`
+# ## 3. Removed `scripts/mitigate_docker_build.sh`
 
-The standalone 266-line mitigation script has been removed. All its functionality is now integrated into `build_helpers.sh`:
+The standalone 266-line mitigation script has been removed. All its
+functionality is now integrated into `build_helpers.sh`:
 
-| Old File | New Location | Benefit |
-|----------|--------------|---------|
-| `mitigate_docker_build.sh` (266 lines) | `build_helpers.sh` (part of framework) | Single source of truth |
-| Inline retry in `build.sh` (47 lines) | `build_retry()` function | Reusable across scripts |
-| Scattered logging | `build_log_*()` functions | Consistent formatting |
-| Custom health checks | `check_*()` functions | Composable, testable |
-| Custom recovery | `clean_*()` and `recover_*()` | Extensible |
+  -------------------------------------------------------------------------
+  Old File                     New Location               Benefit
+  ---------------------------- -------------------------- -----------------
+  `mitigate_docker_build.sh`   `build_helpers.sh` (part   Single source of
+  (266 lines)                  of framework)              truth
 
-### 4. Documentation
+  Inline retry in `build.sh`   `build_retry()` function   Reusable across
+  (47 lines)                                              scripts
 
-Created `REFACTOR_BUILD_HELPERS_DRY.md` with:
-- Architecture overview (before/after)
-- Framework components explanation
-- Usage examples
-- Configuration reference
-- Extension guide
-- Testing instructions
-- Maintenance guide
+  Scattered logging            `build_log_*()` functions  Consistent
+                                                          formatting
 
-## Key Principles Achieved
+  Custom health checks         `check_*()` functions      Composable,
+                                                          testable
 
-### DRY (Don't Repeat Yourself)
-- **Single source of truth**: All retry logic in one place
-- **Reusable functions**: Any build operation can use `build_retry`
-- **No code duplication**: Health checks, recovery, logging unified
+  Custom recovery              `clean_*()` and            Extensible
+                               `recover_*()`              
+  -------------------------------------------------------------------------
 
-### KISS (Keep It Simple, Stupid)
-- **Declarative**: `build_retry "cmd" --options` vs inline loops
-- **Self-documenting**: Function names clearly describe intent
-- **Composable**: Use individual checks or combined `check_docker_health`
+# ## 4. Documentation
 
-### Maintainability
-- **Centralized**: One file to update for all build operations
-- **Extensible**: Adding new check = 5 lines of code
-- **Testable**: Each function works independently
+Created `REFACTOR_BUILD_HELPERS_DRY.md` with: - Architecture overview
+(before/after) - Framework components explanation - Usage examples -
+Configuration reference - Extension guide - Testing instructions -
+Maintenance guide
 
-### Reliability
-- **Automatic retry**: Configurable exponential backoff
-- **Pre-flight checks**: Detect issues before build starts
-- **Auto-recovery**: Clean cache, check registry, retry automatically
-- **Clear errors**: Every failure includes recovery instructions
+# # Key Principles Achieved
 
-## Usage
+# ## DRY (Don't Repeat Yourself)
 
-### For Stack Image Builds
+-   **Single source of truth**: All retry logic in one place
+-   **Reusable functions**: Any build operation can use `build_retry`
+-   **No code duplication**: Health checks, recovery, logging unified
 
-```bash
+# ## KISS (Keep It Simple, Stupid)
+
+-   **Declarative**: `build_retry "cmd" --options` vs inline loops
+-   **Self-documenting**: Function names clearly describe intent
+-   **Composable**: Use individual checks or combined
+    `check_docker_health`
+
+# ## Maintainability
+
+-   **Centralized**: One file to update for all build operations
+-   **Extensible**: Adding new check = 5 lines of code
+-   **Testable**: Each function works independently
+
+# ## Reliability
+
+-   **Automatic retry**: Configurable exponential backoff
+-   **Pre-flight checks**: Detect issues before build starts
+-   **Auto-recovery**: Clean cache, check registry, retry automatically
+-   **Clear errors**: Every failure includes recovery instructions
+
+# # Usage
+
+# ## For Stack Image Builds
+
+``` bash
 source scripts/lib/build_helpers.sh
 
 build_retry "docker buildx bake --file docker-bake.hcl" \
@@ -148,18 +154,18 @@ build_retry "docker buildx bake --file docker-bake.hcl" \
   --auto-recover true || return 1
 ```
 
-### For CLI Rebuilds
+# ## For CLI Rebuilds
 
-```bash
+``` bash
 build_retry "go build -v -o ./fluxibri ./cmd/fluxibri" \
   --max-attempts 3 \
   --initial-delay 2 \
   --pre-check false
 ```
 
-### For Custom Scripts
+# ## For Custom Scripts
 
-```bash
+``` bash
 source scripts/lib/build_helpers.sh
 
 # Check health before proceeding
@@ -174,11 +180,11 @@ build_retry "your-build-command" \
   --auto-recover true
 ```
 
-## Testing
+# # Testing
 
 All functionality has been verified:
 
-```bash
+``` bash
 ✅ Framework loads: source scripts/lib/build_helpers.sh
 ✅ Docker check: check_docker_daemon returns success
 ✅ Build retry: build_retry "echo test" succeeds on attempt 1
@@ -186,66 +192,87 @@ All functionality has been verified:
 ✅ Integration: build_retry called correctly in build.sh
 ```
 
-## Benefits
+# # Benefits
 
-| Metric | Before | After |
-|--------|--------|-------|
-| Retry logic files | 2 (build.sh + mitigate script) | 1 (build_helpers.sh) |
-| Code duplication | High (47 lines + 266 lines) | None (shared functions) |
-| Stack build implementation | 47 lines of loops | 15 lines, declarative |
-| Adding new check | Requires modifying 2+ files | Add 5 lines to one function |
-| Health check reuse | Not possible (scattered) | Available everywhere |
-| Recovery reuse | Not possible (scattered) | Available everywhere |
-| Debugging failed builds | Manual recovery steps | Automatic + instructions |
+  ---------------------------------------------------------------------
+  Metric                  Before                  After
+  ----------------------- ----------------------- ---------------------
+  Retry logic files       2 (build.sh + mitigate  1 (build_helpers.sh)
+                          script)                 
 
-## Next Steps
+  Code duplication        High (47 lines + 266    None (shared
+                          lines)                  functions)
 
-1. **Commit changes**:
-   ```bash
-   git add scripts/lib/build_helpers.sh scripts/quickstart/build.sh REFACTOR_BUILD_HELPERS_DRY.md
-   git commit -m "refactor: Implement DRY build framework with unified retry/health/recovery
+  Stack build             47 lines of loops       15 lines, declarative
+  implementation                                  
 
-   - Centralize retry logic, health checks, recovery into scripts/lib/build_helpers.sh
-   - Replace 47-line inline retry loop in build.sh with build_retry() call (15 lines)
-   - Remove redundant scripts/mitigate_docker_build.sh
-   - Composable health checks (check_docker_health, check_registry_health, etc)
-   - Automatic exponential backoff (5s -> 10s -> 20s)
-   - Recovery instructions printed on final failure
-   - Consistent logging with colored emoji prefixes
-   
-   Follows AGENTS.md DRY principle: single source of truth for build operations"
-   ```
+  Adding new check        Requires modifying 2+   Add 5 lines to one
+                          files                   function
 
-2. **Test full quickstart**:
-   ```bash
-   ./scripts/bootstrap/quickstart.sh
-   ```
+  Health check reuse      Not possible            Available everywhere
+                          (scattered)             
 
-3. **Monitor for issues**:
-   - Watch for any build failures
-   - Verify retry/recovery kicks in automatically
-   - Check that recovery instructions are clear
+  Recovery reuse          Not possible            Available everywhere
+                          (scattered)             
 
-4. **Future enhancements**:
-   - Add more health checks as needed
-   - Extend with new recovery strategies
-   - Monitor metrics (retry success rate, avg attempts, etc)
+  Debugging failed builds Manual recovery steps   Automatic +
+                                                  instructions
+  ---------------------------------------------------------------------
 
-## Files Changed
+# # Next Steps
 
-| File | Change | Lines |
-|------|--------|-------|
-| `scripts/lib/build_helpers.sh` | Created | +350 |
-| `scripts/quickstart/build.sh` | Updated | -47, +15 |
-| `scripts/mitigate_docker_build.sh` | Deleted | -266 |
-| `REFACTOR_BUILD_HELPERS_DRY.md` | Created | +200 |
+1.  **Commit changes**:
 
-**Net Result**: -63 lines of code, +350 lines of reusable framework (+287 net), 0 code duplication, 100% reuse for new build operations.
+    ``` bash
+    git add scripts/lib/build_helpers.sh scripts/quickstart/build.sh REFACTOR_BUILD_HELPERS_DRY.md
+    git commit -m "refactor: Implement DRY build framework with unified retry/health/recovery
 
-## References
+    - Centralize retry logic, health checks, recovery into scripts/lib/build_helpers.sh
+    - Replace 47-line inline retry loop in build.sh with build_retry() call (15 lines)
+    - Remove redundant scripts/mitigate_docker_build.sh
+    - Composable health checks (check_docker_health, check_registry_health, etc)
+    - Automatic exponential backoff (5s -> 10s -> 20s)
+    - Recovery instructions printed on final failure
+    - Consistent logging with colored emoji prefixes
 
-- Implementation: `scripts/lib/build_helpers.sh`
-- Consumer: `scripts/quickstart/build.sh`
-- Documentation: `REFACTOR_BUILD_HELPERS_DRY.md`
-- AGENTS.md: DRY principle requirements
-- Code Quality Standards: Rule CF-001 (Viper-only config), Rule EH-001 (error wrapping)
+    Follows AGENTS.md DRY principle: single source of truth for build operations"
+    ```
+
+2.  **Test full quickstart**:
+
+    ``` bash
+    ./scripts/bootstrap/quickstart.sh
+    ```
+
+3.  **Monitor for issues**:
+
+    - Watch for any build failures
+    - Verify retry/recovery kicks in automatically
+    - Check that recovery instructions are clear
+
+4.  **Future enhancements**:
+
+    - Add more health checks as needed
+    - Extend with new recovery strategies
+    - Monitor metrics (retry success rate, avg attempts, etc)
+
+# # Files Changed
+
+  File                                 Change    Lines
+  ------------------------------------ --------- ----------
+  `scripts/lib/build_helpers.sh`       Created   +350
+  `scripts/quickstart/build.sh`        Updated   -47, +15
+  `scripts/mitigate_docker_build.sh`   Deleted   -266
+  `REFACTOR_BUILD_HELPERS_DRY.md`      Created   +200
+
+**Net Result**: -63 lines of code, +350 lines of reusable framework
+(+287 net), 0 code duplication, 100% reuse for new build operations.
+
+# # References
+
+-   Implementation: `scripts/lib/build_helpers.sh`
+-   Consumer: `scripts/quickstart/build.sh`
+-   Documentation: `REFACTOR_BUILD_HELPERS_DRY.md`
+-   AGENTS.md: DRY principle requirements
+-   Code Quality Standards: Rule CF-001 (Viper-only config), Rule EH-001
+    (error wrapping)

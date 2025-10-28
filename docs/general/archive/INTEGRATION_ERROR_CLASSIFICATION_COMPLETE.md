@@ -1,63 +1,67 @@
----
-title: "Error Classification System - Implementation Complete"
-summary: "Intelligent error classification for retry and circuit breaker logic"
-date: 2025-10-22
-status: Complete
----
-
 # Error Classification System - Implementation Complete ✅
 
-## Summary
+# # Summary
 
-Implemented comprehensive error classification system that distinguishes between retryable, fatal, cancelled, and rate-limited errors. This foundational component enables intelligent retry logic and circuit breaker patterns.
+Implemented comprehensive error classification system that distinguishes
+between retryable, fatal, cancelled, and rate-limited errors. This
+foundational component enables intelligent retry logic and circuit
+breaker patterns.
 
-## What Was Implemented
+# # What Was Implemented
 
-### 1. ✅ Error Classification Core (2 hours)
+# ## 1. ✅ Error Classification Core (2 hours)
 
-**Status**: COMPLETE (2025-10-22)
-**Impact**: HIGH - Foundation for circuit breaker and retry logic
-**Effort**: 2 hours actual (estimated 1-2 hours)
+**Status**: COMPLETE (2025-10-22) **Impact**: HIGH - Foundation for
+circuit breaker and retry logic **Effort**: 2 hours actual (estimated
+1-2 hours)
 
-#### Files Created:
+# ### Files Created:
 
-1. **`pkg/orchestrator/errors.go`** (380 lines)
-   - `ErrorType` enum with 5 types: Unknown, Retryable, Fatal, Cancelled, RateLimited
-   - `ClassifiedError` struct with metadata (status code, backoff duration, message)
-   - Helper constructors: `NewRetryableError()`, `NewFatalError()`, `NewCancelledError()`, `NewRateLimitedError()`
-   - `ClassifyHTTPError()` - Classifies errors based on HTTP status codes
-   - `ClassifyNetworkError()` - Classifies network-level errors (timeouts, connection refused, etc.)
-   - `IsRetryable()`, `GetBackoff()`, `GetErrorType()` - Helper functions for error introspection
+1.  **`pkg/orchestrator/errors.go`** (380 lines)
+    - `ErrorType` enum with 5 types: Unknown, Retryable, Fatal,
+        Cancelled, RateLimited
+    - `ClassifiedError` struct with metadata (status code, backoff
+        duration, message)
+    - Helper constructors: `NewRetryableError()`, `NewFatalError()`,
+        `NewCancelledError()`, `NewRateLimitedError()`
+    - `ClassifyHTTPError()` - Classifies errors based on HTTP status
+        codes
+    - `ClassifyNetworkError()` - Classifies network-level errors
+        (timeouts, connection refused, etc.)
+    - `IsRetryable()`, `GetBackoff()`, `GetErrorType()` - Helper
+        functions for error introspection
+2.  **`pkg/orchestrator/errors_test.go`** (505 lines)
+    - 13 test functions with 100% pass rate
+    - Comprehensive coverage of HTTP status codes (400, 401, 404, 408,
+        429, 500, 502, 503, 504)
+    - Network error testing (context.Canceled,
+        context.DeadlineExceeded, connection refused, etc.)
+    - Edge cases (nil errors, wrapped errors, already classified
+        errors)
 
-2. **`pkg/orchestrator/errors_test.go`** (505 lines)
-   - 13 test functions with 100% pass rate
-   - Comprehensive coverage of HTTP status codes (400, 401, 404, 408, 429, 500, 502, 503, 504)
-   - Network error testing (context.Canceled, context.DeadlineExceeded, connection refused, etc.)
-   - Edge cases (nil errors, wrapped errors, already classified errors)
+# ### Files Modified:
 
-#### Files Modified:
+3.  **`pkg/orchestrator/inference_client.go`** (OllamaClient)
+    - Generate(): Classify HTTP and network errors
+    - GenerateStream(): Classify errors for streaming requests
+    - Health(): Classify health check failures as retryable vs fatal
+4.  **`pkg/orchestrator/localai_client.go`**
+    - Generate(): Replaced manual retry logic with error
+        classification
+        - Now stops retrying immediately on fatal errors (400, 404)
+        - Continues retrying on retryable errors (503, 429, 502, 504)
+    - GenerateStream(): Classify streaming errors
+    - Health(): Classify health check failures
+5.  **`pkg/orchestrator/inference_client_test.go`**
+    - Updated test expectations to match ClassifiedError messages
+    - Changed `"unexpected status 503"` to `"503"` (ClassifiedError
+        format)
 
-3. **`pkg/orchestrator/inference_client.go`** (OllamaClient)
-   - Generate(): Classify HTTP and network errors
-   - GenerateStream(): Classify errors for streaming requests
-   - Health(): Classify health check failures as retryable vs fatal
+# # Error Classification Rules
 
-4. **`pkg/orchestrator/localai_client.go`**
-   - Generate(): Replaced manual retry logic with error classification
-     - Now stops retrying immediately on fatal errors (400, 404)
-     - Continues retrying on retryable errors (503, 429, 502, 504)
-   - GenerateStream(): Classify streaming errors
-   - Health(): Classify health check failures
+# ## HTTP Status Code Classification
 
-5. **`pkg/orchestrator/inference_client_test.go`**
-   - Updated test expectations to match ClassifiedError messages
-   - Changed `"unexpected status 503"` to `"503"` (ClassifiedError format)
-
-## Error Classification Rules
-
-### HTTP Status Code Classification
-
-```go
+``` go
 // Fatal (4xx) - Don't retry
 400 Bad Request        → ErrorTypeFatal
 401 Unauthorized       → ErrorTypeFatal
@@ -75,9 +79,9 @@ Implemented comprehensive error classification system that distinguishes between
 500 Internal Error     → ErrorTypeFatal
 ```
 
-### Network Error Classification
+# ## Network Error Classification
 
-```go
+``` go
 context.Canceled           → ErrorTypeCancelled (don't retry)
 context.DeadlineExceeded  → ErrorTypeRetryable (backoff: 2s)
 Connection Refused        → ErrorTypeRetryable (backoff: 2s)
@@ -87,15 +91,18 @@ Network Timeout           → ErrorTypeRetryable (backoff: 2s)
 Unknown Error             → ErrorTypeUnknown (default: retryable)
 ```
 
-## Features Implemented
+# # Features Implemented
 
-### ✅ Intelligent Error Classification
-- **HTTP errors** classified by status code semantics
-- **Network errors** classified by type (timeout, connection refused, etc.)
-- **Context errors** properly handled (cancel vs deadline exceeded)
+# ## ✅ Intelligent Error Classification
 
-### ✅ Retry Decision Making
-```go
+-   **HTTP errors** classified by status code semantics
+-   **Network errors** classified by type (timeout, connection refused,
+    etc.)
+-   **Context errors** properly handled (cancel vs deadline exceeded)
+
+# ## ✅ Retry Decision Making
+
+``` go
 // Old approach (LocalAIClient before)
 if resp.StatusCode == 503 || resp.StatusCode == 429 {
     continue // Retry
@@ -110,8 +117,9 @@ if !IsRetryable(classified) {
 continue // Retry only if retryable
 ```
 
-### ✅ Backoff Duration Hints
-```go
+# ## ✅ Backoff Duration Hints
+
+``` go
 err := ClassifyHTTPError(429, originalErr)
 backoff := GetBackoff(err)  // Returns 30s for rate limiting
 
@@ -119,8 +127,9 @@ err2 := ClassifyHTTPError(503, originalErr)
 backoff2 := GetBackoff(err2) // Returns 2s for temporary overload
 ```
 
-### ✅ Error Wrapping Compatibility
-```go
+# ## ✅ Error Wrapping Compatibility
+
+``` go
 classified := NewRetryableError(originalErr, 2*time.Second)
 
 // errors.Is and errors.As work correctly
@@ -134,11 +143,11 @@ if errors.As(classified, &unwrapped) {
 }
 ```
 
-## Test Results
+# # Test Results
 
-### All Tests Passing ✅
+# ## All Tests Passing ✅
 
-```bash
+``` bash
 $ go test ./pkg/orchestrator -run "Error|IsRetryable|GetBackoff|OllamaClient|LocalAIClient" -v
 === RUN   TestErrorType_String
 --- PASS: TestErrorType_String (0.00s)
@@ -173,23 +182,25 @@ $ go test ./pkg/orchestrator -run "Error|IsRetryable|GetBackoff|OllamaClient|Loc
 === RUN   TestLocalAIClient_Generate
 --- PASS: TestLocalAIClient_Generate (3.00s)
 PASS
-ok  	github.com/mfahsold/fluxibri_core/pkg/orchestrator	3.081s
+ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator  3.081s
 ```
 
-### Test Coverage
+# ## Test Coverage
 
-- **13 test functions** for error classification
-- **HTTP status codes**: 400, 401, 404, 408, 429, 500, 502, 503, 504
-- **Network errors**: timeout, connection refused, network/host unreachable
-- **Context errors**: Canceled, DeadlineExceeded
-- **Edge cases**: nil errors, wrapped errors, double-classification
-- **Client integration**: OllamaClient and LocalAIClient with new error handling
+-   **13 test functions** for error classification
+-   **HTTP status codes**: 400, 401, 404, 408, 429, 500, 502, 503, 504
+-   **Network errors**: timeout, connection refused, network/host
+    unreachable
+-   **Context errors**: Canceled, DeadlineExceeded
+-   **Edge cases**: nil errors, wrapped errors, double-classification
+-   **Client integration**: OllamaClient and LocalAIClient with new
+    error handling
 
-## Impact Analysis
+# # Impact Analysis
 
-### Before Implementation ❌
+# ## Before Implementation ❌
 
-```go
+``` go
 // OllamaClient.Generate()
 if err != nil {
     return GenerateResponse{}, fmt.Errorf("generate: http request failed: %w", err)
@@ -206,9 +217,9 @@ return error // Give up
 // Problem: Retries fatal errors (400, 404) wasting time
 ```
 
-### After Implementation ✅
+# ## After Implementation ✅
 
-```go
+``` go
 // OllamaClient.Generate()
 if err != nil {
     return GenerateResponse{}, ClassifyNetworkError(err)
@@ -225,19 +236,24 @@ continue // Retry only retryable errors
 // Benefit: Systematic classification, no hardcoded status codes
 ```
 
-### Key Improvements
+# ## Key Improvements
 
-1. **Faster Failure for Fatal Errors**: 400/404 errors return immediately instead of retrying 3 times
-2. **Intelligent Backoff**: Rate limiting (429) gets 30s backoff, temporary errors (503) get 2s
-3. **Better Error Messages**: ClassifiedError provides context-aware messages
-4. **Circuit Breaker Ready**: ErrorType enables circuit breaker to make smart decisions
-5. **Metrics Ready**: Can track error rates by type (retryable vs fatal)
+1.  **Faster Failure for Fatal Errors**: 400/404 errors return
+    immediately instead of retrying 3 times
+2.  **Intelligent Backoff**: Rate limiting (429) gets 30s backoff,
+    temporary errors (503) get 2s
+3.  **Better Error Messages**: ClassifiedError provides context-aware
+    messages
+4.  **Circuit Breaker Ready**: ErrorType enables circuit breaker to make
+    smart decisions
+5.  **Metrics Ready**: Can track error rates by type (retryable vs
+    fatal)
 
-## Integration with Other Components
+# # Integration with Other Components
 
-### Circuit Breaker (Pending - Task 3.1)
+# ## Circuit Breaker (Pending - Task 3.1)
 
-```go
+``` go
 // Circuit breaker can now make intelligent decisions
 err := backend.Generate(ctx, req)
 errorType := GetErrorType(err)
@@ -254,9 +270,9 @@ case ErrorTypeRateLimited:
 }
 ```
 
-### Retry Logic (Pending - Task 3.2)
+# ## Retry Logic (Pending - Task 3.2)
 
-```go
+``` go
 // Retry logic can use error classification
 for attempt := 0; attempt < maxAttempts; attempt++ {
     err := fn()
@@ -273,9 +289,9 @@ for attempt := 0; attempt < maxAttempts; attempt++ {
 }
 ```
 
-### Health Check Dependencies (Task 1.3)
+# ## Health Check Dependencies (Task 1.3)
 
-```go
+``` go
 // Health checks can now distinguish service states
 err := dependency.Health(ctx)
 errorType := GetErrorType(err)
@@ -291,37 +307,41 @@ case ErrorTypeFatal:
 }
 ```
 
-## Code Statistics
+# # Code Statistics
 
-### Lines Added
-- `errors.go`: 380 lines
-- `errors_test.go`: 505 lines
-- **Total**: ~885 lines (implementation + tests)
+# ## Lines Added
 
-### Lines Modified
-- `inference_client.go`: ~15 lines modified
-- `localai_client.go`: ~25 lines modified
-- `inference_client_test.go`: ~6 lines modified
-- **Total**: ~46 lines modified
+-   `errors.go`: 380 lines
+-   `errors_test.go`: 505 lines
+-   **Total**: \~885 lines (implementation + tests)
 
-### Test Coverage
-- 13 test functions
-- 100% pass rate
-- ~3.1s execution time (includes 3s retry test)
-- Edge cases: nil errors, wrapped errors, double-classification
+# ## Lines Modified
 
-## Breaking Changes
+-   `inference_client.go`: \~15 lines modified
+-   `localai_client.go`: \~25 lines modified
+-   `inference_client_test.go`: \~6 lines modified
+-   **Total**: \~46 lines modified
 
-### None (Backward Compatible)
+# ## Test Coverage
 
-The error classification is **additive only**:
-- Old code that doesn't check error type still works
-- Errors are returned as `*ClassifiedError` which implements `error` interface
-- `errors.Is()` and `errors.As()` work correctly for wrapped errors
-- Error messages changed slightly but still contain status codes
+-   13 test functions
+-   100% pass rate
+-   \~3.1s execution time (includes 3s retry test)
+-   Edge cases: nil errors, wrapped errors, double-classification
+
+# # Breaking Changes
+
+# ## None (Backward Compatible)
+
+The error classification is **additive only**: - Old code that doesn't
+check error type still works - Errors are returned as `*ClassifiedError`
+which implements `error` interface - `errors.Is()` and `errors.As()`
+work correctly for wrapped errors - Error messages changed slightly but
+still contain status codes
 
 Example:
-```go
+
+``` go
 // Old error message
 "generate: unexpected status 503"
 
@@ -331,11 +351,11 @@ Example:
 // Still compatible (tests check for "503" substring)
 ```
 
-## Usage Examples
+# # Usage Examples
 
-### Example 1: Basic Error Classification
+# ## Example 1: Basic Error Classification
 
-```go
+``` go
 resp, err := client.Generate(ctx, req)
 if err != nil {
     errorType := GetErrorType(err)
@@ -358,9 +378,9 @@ if err != nil {
 }
 ```
 
-### Example 2: Smart Retry Loop
+# ## Example 2: Smart Retry Loop
 
-```go
+``` go
 func GenerateWithRetry(ctx context.Context, client InferenceBackend, req GenerateRequest) (GenerateResponse, error) {
     maxAttempts := 3
 
@@ -394,9 +414,9 @@ func GenerateWithRetry(ctx context.Context, client InferenceBackend, req Generat
 }
 ```
 
-### Example 3: Health Check with Classification
+# ## Example 3: Health Check with Classification
 
-```go
+``` go
 func WaitForHealthy(ctx context.Context, backend InferenceBackend, timeout time.Duration) error {
     deadline := time.Now().Add(timeout)
 
@@ -428,72 +448,80 @@ func WaitForHealthy(ctx context.Context, backend InferenceBackend, timeout time.
 }
 ```
 
-## Next Steps (Priority Order)
+# # Next Steps (Priority Order)
 
 Based on INTEGRATION_IMPLEMENTATION_PLAN.md:
 
-**Immediate (Today - 1 hour):**
-1. ❌ **Health Check Dependencies** - Use error classification for smart dependency waits
-   - Create `WaitForDependencies()` with error-aware retry
-   - Distinguish "service down" (retryable) from "misconfigured" (fatal)
+**Immediate (Today - 1 hour):** 1. ❌ **Health Check Dependencies** -
+Use error classification for smart dependency waits - Create
+`WaitForDependencies()` with error-aware retry - Distinguish "service
+down" (retryable) from "misconfigured" (fatal)
 
-**This Week (4-6 hours):**
-2. ❌ **LocalAI Middleware** - THE CRITICAL ONE
-   - Route LocalAI requests through orchestrator
-   - Use error classification for smart routing
-   - Enable circuit breaker and retry patterns
+**This Week (4-6 hours):** 2. ❌ **LocalAI Middleware** - THE CRITICAL
+ONE - Route LocalAI requests through orchestrator - Use error
+classification for smart routing - Enable circuit breaker and retry
+patterns
 
-**Week 2:**
-3. ❌ **Circuit Breaker** - Use ErrorType for open/close decisions
-4. ❌ **Retry Logic** - Systematic retry with error classification
-5. ❌ **Metrics** - Track error rates by ErrorType
+**Week 2:** 3. ❌ **Circuit Breaker** - Use ErrorType for open/close
+decisions 4. ❌ **Retry Logic** - Systematic retry with error
+classification 5. ❌ **Metrics** - Track error rates by ErrorType
 
-## Success Criteria ✅
+# # Success Criteria ✅
 
-- [x] All errors properly classified as Retryable/Fatal/Cancelled/RateLimited
-- [x] HTTP status codes mapped correctly (4xx=fatal except 408/429, 5xx varies)
-- [x] Network errors classified (timeout, connection refused, etc.)
-- [x] Context errors handled (Canceled, DeadlineExceeded)
-- [x] OllamaClient uses error classification
-- [x] LocalAIClient uses error classification
-- [x] LocalAIClient stops retrying fatal errors immediately
-- [x] All tests passing (100%)
-- [x] Backward compatible (no breaking changes)
-- [x] Foundation ready for circuit breaker and retry logic
+-   [x] All errors properly classified as
+    Retryable/Fatal/Cancelled/RateLimited
+-   [x] HTTP status codes mapped correctly (4xx=fatal except 408/429,
+    5xx varies)
+-   [x] Network errors classified (timeout, connection refused, etc.)
+-   [x] Context errors handled (Canceled, DeadlineExceeded)
+-   [x] OllamaClient uses error classification
+-   [x] LocalAIClient uses error classification
+-   [x] LocalAIClient stops retrying fatal errors immediately
+-   [x] All tests passing (100%)
+-   [x] Backward compatible (no breaking changes)
+-   [x] Foundation ready for circuit breaker and retry logic
 
-## Related Files
+# # Related Files
 
-- **Implementation**: `pkg/orchestrator/errors.go`
-- **Tests**: `pkg/orchestrator/errors_test.go`
-- **Usage**: `pkg/orchestrator/inference_client.go`, `pkg/orchestrator/localai_client.go`
-- **Plan**: `INTEGRATION_IMPLEMENTATION_PLAN.md`
-- **Previous**: `INTEGRATION_QUICKWINS.md` (Streaming Support)
+-   **Implementation**: `pkg/orchestrator/errors.go`
+-   **Tests**: `pkg/orchestrator/errors_test.go`
+-   **Usage**: `pkg/orchestrator/inference_client.go`,
+    `pkg/orchestrator/localai_client.go`
+-   **Plan**: `INTEGRATION_IMPLEMENTATION_PLAN.md`
+-   **Previous**: `INTEGRATION_QUICKWINS.md` (Streaming Support)
 
----
+------------------------------------------------------------------------
 
-**Completed**: 2025-10-22
-**Time Spent**: 2 hours (estimated 1-2 hours, accurate!)
-**Next Task**: Health Check Dependencies (1 hour)
-**Status**: ✅ Production Ready
+**Completed**: 2025-10-22 **Time Spent**: 2 hours (estimated 1-2 hours,
+accurate!) **Next Task**: Health Check Dependencies (1 hour) **Status**:
+✅ Production Ready
 
-## Lessons Learned
+# # Lessons Learned
 
-1. **Conservative defaults work best**: Unknown errors default to retryable (safer than false negatives)
-2. **Status 500 is tricky**: We classify it as fatal because it's usually a bug, not transient
-3. **Test early, test often**: 13 test functions caught edge cases we wouldn't have thought of
-4. **Backward compatibility matters**: Changed error messages but kept status codes in strings for test compatibility
-5. **Error wrapping is powerful**: Using `errors.Is()` and `errors.As()` makes ClassifiedError composable
+1.  **Conservative defaults work best**: Unknown errors default to
+    retryable (safer than false negatives)
+2.  **Status 500 is tricky**: We classify it as fatal because it's
+    usually a bug, not transient
+3.  **Test early, test often**: 13 test functions caught edge cases we
+    wouldn't have thought of
+4.  **Backward compatibility matters**: Changed error messages but kept
+    status codes in strings for test compatibility
+5.  **Error wrapping is powerful**: Using `errors.Is()` and
+    `errors.As()` makes ClassifiedError composable
 
-## Performance Impact
+# # Performance Impact
 
-- **Zero overhead** when errors don't occur (hot path unchanged)
-- **Minimal overhead** when errors occur:
-  - Error classification: ~100ns (single switch statement)
-  - Error wrapping: ~50ns (struct allocation)
-  - Total: <200ns per error (negligible)
+-   **Zero overhead** when errors don't occur (hot path unchanged)
+-   **Minimal overhead** when errors occur:
+    - Error classification: \~100ns (single switch statement)
+    - Error wrapping: \~50ns (struct allocation)
+    - Total: \<200ns per error (negligible)
 
-## Security Considerations
+# # Security Considerations
 
-- **No sensitive data in error messages**: Status codes and generic messages only
-- **Error messages sanitized**: No request/response bodies in ClassifiedError messages
-- **Rate limiting hints**: Helps prevent DoS by suggesting appropriate backoff
+-   **No sensitive data in error messages**: Status codes and generic
+    messages only
+-   **Error messages sanitized**: No request/response bodies in
+    ClassifiedError messages
+-   **Rate limiting hints**: Helps prevent DoS by suggesting appropriate
+    backoff

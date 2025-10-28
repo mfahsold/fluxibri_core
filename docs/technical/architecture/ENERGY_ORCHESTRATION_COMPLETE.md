@@ -1,70 +1,68 @@
----
-title: "Energy-Driven Orchestration Architecture"
-summary: "Complete end-to-end architecture showing how Fluxibri receives energy signals, orchestrates efficiently, and controls the llm-d worker stack with single OpenAI API endpoint"
-updated: 2025-10-28
----
-
-## Executive Summary: Single Energy-Aware Endpoint
+# # Executive Summary: Single Energy-Aware Endpoint
 
 **Ziel**: Ein einzelner OpenAI-kompatible Endpunkt, der:
 
-1. **Energiesignale empfängt** (Photovoltaik-Batterie, Strompreis, Hardware-Status)
-2. **Diese verarbeitet** (Heuristiken, Optimierungsmodelle, Verfügbarkeit)
-3. **Orchestriert optimal** (Komplexität + Energie + Hardware → Tier-Auswahl)
-4. **Steuert llm-d Stack** (Ollama, LocalAI, llama.cpp Workers)
-5. **Mit OpenWeb UI verbunden** (Chat-Interface für Endnutzer)
+1.  **Energiesignale empfängt** (Photovoltaik-Batterie, Strompreis,
+    Hardware-Status)
+2.  **Diese verarbeitet** (Heuristiken, Optimierungsmodelle,
+    Verfügbarkeit)
+3.  **Orchestriert optimal** (Komplexität + Energie + Hardware →
+    Tier-Auswahl)
+4.  **Steuert llm-d Stack** (Ollama, LocalAI, llama.cpp Workers)
+5.  **Mit OpenWeb UI verbunden** (Chat-Interface für Endnutzer)
 
+```{=html}
+<!-- -->
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                                                             │
-│  ENERGY SIGNALS                OpenWeb UI                   │
-│  (Solar, Battery, Price)       (Chat Interface)            │
-│         ↓                              ↓                    │
-│    ┌─────────────────────────────────────────┐             │
-│    │   Single OpenAI-Compatible Endpoint     │             │
-│    │   (api_server on Port 8100)              │             │
-│    │                                         │             │
-│    │  ┌──────────────────────────────────┐  │             │
-│    │  │  Energy Signal Receiver          │  │             │
-│    │  │ (HTTP Headers + Environment)     │  │             │
-│    │  └─────────────┬──────────────────┘  │             │
-│    │                │                      │             │
-│    │  ┌─────────────▼──────────────────┐  │             │
-│    │  │  Optimization Engine           │  │             │
-│    │  │ (Heuristics + Forecasting)     │  │             │
-│    │  └─────────────┬──────────────────┘  │             │
-│    │                │                      │             │
-│    │  ┌─────────────▼──────────────────┐  │             │
-│    │  │  Intelligent Orchestrator      │  │             │
-│    │  │ (Query + Energy + Hardware)    │  │             │
-│    │  └─────────────┬──────────────────┘  │             │
-│    │                │                      │             │
-│    └────────────────┼──────────────────────┘             │
-│                     │                                    │
-│         ┌───────────┼───────────┐                        │
-│         │           │           │                        │
-│         ↓           ↓           ↓                        │
-│    ┌─────────┐ ┌─────────┐ ┌─────────┐                 │
-│    │ Ollama  │ │LocalAI  │ │llama.cpp│                 │
-│    │ (Micro) │ │(Small)  │ │ (Big)   │                 │
-│    └─────────┘ └─────────┘ └─────────┘                 │
-│       (Port 11434)  (Port 8080)  (Port xxxx)           │
-│                                                        │
-│    Hardware Worker Nodes                              │
-│    (CPU + GPU, energy-aware scheduling)              │
-│                                                        │
-└─────────────────────────────────────────────────────────┘
-```
+    ┌─────────────────────────────────────────────────────────────┐
+    │                                                             │
+    │  ENERGY SIGNALS                OpenWeb UI                   │
+    │  (Solar, Battery, Price)       (Chat Interface)            │
+    │         ↓                              ↓                    │
+    │    ┌─────────────────────────────────────────┐             │
+    │    │   Single OpenAI-Compatible Endpoint     │             │
+    │    │   (api_server on Port 8100)              │             │
+    │    │                                         │             │
+    │    │  ┌──────────────────────────────────┐  │             │
+    │    │  │  Energy Signal Receiver          │  │             │
+    │    │  │ (HTTP Headers + Environment)     │  │             │
+    │    │  └─────────────┬──────────────────┘  │             │
+    │    │                │                      │             │
+    │    │  ┌─────────────▼──────────────────┐  │             │
+    │    │  │  Optimization Engine           │  │             │
+    │    │  │ (Heuristics + Forecasting)     │  │             │
+    │    │  └─────────────┬──────────────────┘  │             │
+    │    │                │                      │             │
+    │    │  ┌─────────────▼──────────────────┐  │             │
+    │    │  │  Intelligent Orchestrator      │  │             │
+    │    │  │ (Query + Energy + Hardware)    │  │             │
+    │    │  └─────────────┬──────────────────┘  │             │
+    │    │                │                      │             │
+    │    └────────────────┼──────────────────────┘             │
+    │                     │                                    │
+    │         ┌───────────┼───────────┐                        │
+    │         │           │           │                        │
+    │         ↓           ↓           ↓                        │
+    │    ┌─────────┐ ┌─────────┐ ┌─────────┐                 │
+    │    │ Ollama  │ │LocalAI  │ │llama.cpp│                 │
+    │    │ (Micro) │ │(Small)  │ │ (Big)   │                 │
+    │    └─────────┘ └─────────┘ └─────────┘                 │
+    │       (Port 11434)  (Port 8080)  (Port xxxx)           │
+    │                                                        │
+    │    Hardware Worker Nodes                              │
+    │    (CPU + GPU, energy-aware scheduling)              │
+    │                                                        │
+    └─────────────────────────────────────────────────────────┘
 
----
+------------------------------------------------------------------------
 
-## Part 1: Energy Signals → Orchestrator
+# # Part 1: Energy Signals → Orchestrator
 
-### Layer 1: Energy Signal Sources
+# ## Layer 1: Energy Signal Sources
 
 **A. Photovoltaik-Anlage mit Batterie**
 
-```go
+``` go
 // Source: Smart Meter / Energy Management System (EMS)
 Energy Signal {
     CurrentPowerGeneration:  float64 // Watt jetzt produziert
@@ -88,7 +86,7 @@ X-Energy-Solar: {
 
 **B. Flexible Strompreise**
 
-```go
+``` go
 Energy Signal {
     CurrentPrice:            float64 // €/kWh jetzt
     PricePercentile:         float64 // 0.0-1.0 (billig-teuer)
@@ -110,7 +108,7 @@ X-Energy-Price: {
 
 **C. Hardware-Verfügbarkeit**
 
-```go
+``` go
 Energy Signal {
     AvailableWorkers:        []WorkerInfo // Welche Nodes verfügbar?
     GPUStatus:               GPUStatus    // GPU-Auslastung, Temperatur
@@ -130,15 +128,15 @@ X-Energy-Hardware: {
 }
 ```
 
-### Layer 2: Signal Ingestion (API Server)
+# ## Layer 2: Signal Ingestion (API Server)
 
 **Dateiort**: `cmd/api_server/main.go`
 
-```go
+``` go
 // Neue Funktion: parseEnergySignals()
 func parseEnergySignals(ctx *fasthttp.RequestCtx) (*EnergySignals, error) {
     signals := &EnergySignals{}
-    
+
     // Parse X-Energy-Solar header
     solarHeader := string(ctx.Request.Header.Peek("X-Energy-Solar"))
     if solarHeader != "" {
@@ -146,7 +144,7 @@ func parseEnergySignals(ctx *fasthttp.RequestCtx) (*EnergySignals, error) {
             logging.Logger.Warn("Invalid X-Energy-Solar header", zap.Error(err))
         }
     }
-    
+
     // Parse X-Energy-Price header
     priceHeader := string(ctx.Request.Header.Peek("X-Energy-Price"))
     if priceHeader != "" {
@@ -154,7 +152,7 @@ func parseEnergySignals(ctx *fasthttp.RequestCtx) (*EnergySignals, error) {
             logging.Logger.Warn("Invalid X-Energy-Price header", zap.Error(err))
         }
     }
-    
+
     // Parse X-Energy-Hardware header
     hwHeader := string(ctx.Request.Header.Peek("X-Energy-Hardware"))
     if hwHeader != "" {
@@ -162,10 +160,10 @@ func parseEnergySignals(ctx *fasthttp.RequestCtx) (*EnergySignals, error) {
             logging.Logger.Warn("Invalid X-Energy-Hardware header", zap.Error(err))
         }
     }
-    
+
     // Fallback: Environment variables (wenn Header nicht gesetzt)
     signals.MergeWithEnvironment()
-    
+
     return signals, nil
 }
 
@@ -182,21 +180,21 @@ askReq := &pb.QueryRequest{
 client.Ask(ctx, askReq)
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 2: Energie-Optimierung & Orchestrierung
+# # Part 2: Energie-Optimierung & Orchestrierung
 
-### Layer 3: Optimization Engine
+# ## Layer 3: Optimization Engine
 
 **Dateiort**: `pkg/orchestrator/energy_optimizer.go` (NEU)
 
-```go
+``` go
 type EnergyOptimizer struct {
     // Heuristik-Modelle
     batteryModel    *BatteryDynamicsModel  // Batterie-Entladekurve
     solarForecast   *SolarForecastModel    // PV-Prognose
     priceModel      *ElectricityPriceModel // Strompreis-Heuristik
-    
+
     // Konfiguration
     config          EnergyOptimizerConfig
 }
@@ -207,17 +205,17 @@ func (opt *EnergyOptimizer) CalculateEnergyBudget(
     query *pb.QueryRequest,
     signals *EnergySignals,
 ) (*EnergyBudget, error) {
-    
+
     // SCHRITT 1: Bestimme verfügbare Energie
     availableEnergy := opt.calculateAvailableEnergy(signals)
     // Beispiel: Battery 60% + Solar 2500W = ~1.5 kWh verfügbar nächste Stunde
-    
+
     // SCHRITT 2: Bestimme Priorität basierend auf Strompreis + Batterie
     priority := opt.determinePriority(signals)
     // Wenn Batterie niedrig + Preis hoch: EFFICIENCY
     // Wenn Batterie hoch + Preis niedrig: QUALITY
     // Wenn Batterie OK + Preis mittel: BALANCED
-    
+
     // SCHRITT 3: Berechne Energiebudget für diese Query
     budget := &EnergyBudget{
         AvailableMWs:     availableEnergy,
@@ -226,13 +224,13 @@ func (opt *EnergyOptimizer) CalculateEnergyBudget(
         MaxLatencyMs:     opt.calculateLatencySLA(signals),
         HardwareNodeList: opt.selectOptimalNodes(signals),
     }
-    
+
     logging.Logger.Info("Energy budget calculated",
         zap.Float64("available_mws", budget.AvailableMWs),
         zap.String("priority", string(budget.Priority)),
         zap.Int32("latency_sla_ms", budget.MaxLatencyMs),
     )
-    
+
     return budget, nil
 }
 
@@ -240,16 +238,16 @@ func (opt *EnergyOptimizer) CalculateEnergyBudget(
 func (opt *EnergyOptimizer) calculateAvailableEnergy(signals *EnergySignals) float64 {
     // Batterie verfügbar (in mW·s)
     batteryAvailable := signals.Solar.BatteryAvailableMWh * 1_000 * 3_600
-    
+
     // Solar-Input nächste Stunde (mW·s)
     solarAvailable := signals.Solar.ForecastedPowerNext1h * 1_000 * 3_600
-    
+
     // Reserve (10%) für System-Overhead
     reservePool := batteryAvailable * 0.1
-    
+
     // Verfügbar für Inferenz
     available := batteryAvailable + solarAvailable - reservePool
-    
+
     return available
 }
 
@@ -257,13 +255,13 @@ func (opt *EnergyOptimizer) calculateAvailableEnergy(signals *EnergySignals) flo
 func (opt *EnergyOptimizer) determinePriority(signals *EnergySignals) EnergyPriority {
     batteryPct := signals.Solar.BatteryState * 100
     pricePercentile := signals.Price.PricePercentile
-    
+
     // Matrix:
     // Battery < 30% → EFFICIENCY (spare Energie)
     // Battery > 80% → QUALITY (nutze verfügbare Kapazität)
     // Price > 80th percentile → EFFICIENCY (teuer)
     // Price < 20th percentile → QUALITY (billig)
-    
+
     case batteryPct < 30 || pricePercentile > 0.8:
         return EnergyPriority_EFFICIENCY
     case batteryPct > 80 || pricePercentile < 0.2:
@@ -278,12 +276,12 @@ func (opt *EnergyOptimizer) determineBudgetMode(signals *EnergySignals) BudgetMo
     if signals.Solar.BatteryState < 0.3 && !signals.Solar.GridConnectionActive {
         return BudgetMode_STRICT
     }
-    
+
     // DYNAMIC: Normal operations (fallback erlaubt)
     if signals.Solar.BatteryState > 0.2 {
         return BudgetMode_DYNAMIC
     }
-    
+
     // ADVISORY: Plenty of energy available
     return BudgetMode_ADVISORY
 }
@@ -293,16 +291,16 @@ func (opt *EnergyOptimizer) selectOptimalNodes(signals *EnergySignals) []string 
     // Filter nach verfügbarem Strombudget
     // Sortiere nach Energie-Effizienz (tokens/Watt)
     // Priorisiere GPU wenn Preis billig + Batterie hoch
-    
+
     // Beispiel Rückgabe: ["localai-gpu-1", "ollama-pi4"] wenn effizient
 }
 ```
 
-### Layer 4: Intelligent Tier Selection
+# ## Layer 4: Intelligent Tier Selection
 
 **Dateiort**: `pkg/orchestrator/server.go` - ERWEITERT
 
-```go
+``` go
 // Aktuell (Komplexität-basiert):
 func (s *Server) selectWorkerTier(query string, isComplex bool) string {
     // ... existing complexity scoring ...
@@ -316,22 +314,22 @@ func (s *Server) selectWorkerTierWithEnergy(
     energyBudget *EnergyBudget,
     signals *EnergySignals,
 ) string {
-    
+
     // PHASE 1: Query-Komplexität → Basis-Tier
     baseTier := s.mapComplexityToTier(complexity)
     // Simple → micro, Medium → small, Complex → big
-    
+
     // PHASE 2: Energy-Budget → Tier-Anpassung
     adjustedTier := s.adjustTierByEnergyBudget(baseTier, energyBudget)
     // Wenn Budget STRICT + baseTier=big: Fallback zu small
-    
+
     // PHASE 3: Hardware-Verfügbarkeit → Finale Tier
     finalTier := s.selectAvailableWorker(adjustedTier, signals.Hardware.AvailableWorkers)
     // Wenn GPU nicht verfügbar: Use CPU-fallback
-    
+
     // PHASE 4: Verifikation & Logging
     s.logTierSelection(query, complexity, energyBudget, finalTier)
-    
+
     return finalTier
 }
 
@@ -343,13 +341,13 @@ func (s *Server) adjustTierByEnergyBudget(baseTier string, budget *EnergyBudget)
         "small": 500,  // 500 mW
         "big":   1000, // 1000 mW
     }
-    
+
     estimatedLatency := map[string]float64{
         "micro": 4500,   // ms
         "small": 8000,   // ms
         "big":   15000,  // ms
     }
-    
+
     // In STRICT mode: Kann nicht escalieren
     if budget.Mode == BudgetMode_STRICT {
         allowedCost := budget.AvailableMWs / (float64(budget.MaxLatencyMs) / 1000)
@@ -358,20 +356,20 @@ func (s *Server) adjustTierByEnergyBudget(baseTier string, budget *EnergyBudget)
             return s.downgradeTier(baseTier)
         }
     }
-    
+
     return baseTier
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 3: Worker Control via llm-d Stack
+# # Part 3: Worker Control via llm-d Stack
 
-### Layer 5: Orchestrator → Backend Router
+# ## Layer 5: Orchestrator → Backend Router
 
 **Dateiort**: `pkg/orchestrator/worker_cascade.go` - ERWEITERT
 
-```go
+``` go
 // Cascade mit Energie-Awareness
 func (s *Server) executeWorkerCascade(
     ctx context.Context,
@@ -380,39 +378,39 @@ func (s *Server) executeWorkerCascade(
     energyBudget *EnergyBudget,
     signals *EnergySignals,
 ) (*CascadeResult, error) {
-    
+
     // Schritt 1: Bestimme Worker-Backend für Tier
     backend := s.selectBackendForTier(initialTier, signals.Hardware)
     // micro → Ollama (port 11434)
     // small → LocalAI CPU (port 8080)
     // big → LocalAI GPU (port 8080, GPU-enabled)
-    
+
     // Schritt 2: System Prompt mit Energiehinweis injizieren
     systemPrompt := s.buildSystemPromptWithEnergyContext(initialTier, energyBudget)
     // Beispiel: "Beantworte prägnant. (Energiesparmodus)" wenn STRICT
-    
+
     // Schritt 3: Token-Limits basierend auf Energie
     maxTokens := s.calculateMaxTokensForBudget(initialTier, energyBudget)
     // micro + STRICT → 128 tokens
     // big + QUALITY → 512 tokens
-    
+
     // Schritt 4: Ausführen mit Timeout basierend auf SLA
     result, err := s.executeInference(ctx, backend, systemPrompt, maxTokens, energyBudget.MaxLatencyMs)
-    
+
     // Schritt 5: Vertrauens-Messung (wie aktuell)
     confidence := s.measureResponseQuality(result.AnswerText)
-    
+
     // Schritt 6: Energiebasierte Escalation-Logik
     if shouldEscalate := s.shouldEscalateWithEnergy(confidence, initialTier, energyBudget); shouldEscalate {
         // In STRICT mode: Nicht escalieren (Energie-Restriktion)
         if energyBudget.Mode == BudgetMode_STRICT {
             return result, nil // Beste Anstrengung zurückgeben
         }
-        
+
         // In DYNAMIC/ADVISORY: Escalieren wenn möglich
         return s.escaladeToHigherTier(ctx, query, initialTier, energyBudget, signals)
     }
-    
+
     // Erfolg: Energieverbrauch messen
     result.EnergyUsedMWs = s.measureActualEnergyUsage(result)
     return result, nil
@@ -435,7 +433,7 @@ func (s *Server) selectBackendForTier(tier string, hardware *HardwareInfo) *Back
                 MaxPowerW:       100,
             },
         }
-    
+
     case "small":
         // LocalAI CPU variant
         if hardware.CPUCores >= 4 {
@@ -452,7 +450,7 @@ func (s *Server) selectBackendForTier(tier string, hardware *HardwareInfo) *Back
                 },
             }
         }
-    
+
     case "big":
         // LocalAI GPU variant (wenn verfügbar)
         if hardware.GPUAvailable && hardware.ThermalHeadroom > 0.3 {
@@ -470,7 +468,7 @@ func (s *Server) selectBackendForTier(tier string, hardware *HardwareInfo) *Back
                 },
             }
         }
-        
+
         // Fallback: CPU variant
         return &Backend{
             Name:     "localai-big-cpu",
@@ -485,44 +483,45 @@ func (s *Server) selectBackendForTier(tier string, hardware *HardwareInfo) *Back
             },
         }
     }
-    
+
     return nil
 }
 
 // System Prompt Injekt mit Energiekontext
 func (s *Server) buildSystemPromptWithEnergyContext(tier string, budget *EnergyBudget) string {
     base := "Du bist ein hilfsbereiter KI-Assistent."
-    
+
     switch budget.Priority {
     case EnergyPriority_EFFICIENCY:
-        return base + "\n" + 
+        return base + "\n" +
             "Batterie niedrig: Antworte prägnant und effizient. " +
             "Verwende nur notwendige Details. " +
             "Ziel: Kurze, aussagekräftige Antwort."
-    
+
     case EnergyPriority_QUALITY:
         return base + "\n" +
             "Energie reichlich verfügbar: Gib detaillierte, umfassende Antworten. " +
             "Nutze Beispiele und Erklärungen. " +
             "Ziel: Höchste Qualität."
-    
+
     case EnergyPriority_BALANCED:
         return base + "\n" +
             "Balanciert: Antwort sollte informativ aber effizient sein."
     }
-    
+
     return base
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 4: Praktischer Flow mit Beispiel
+# # Part 4: Praktischer Flow mit Beispiel
 
-### Szenario: Nutzer fragt während Solar-Peak
+# ## Szenario: Nutzer fragt während Solar-Peak
 
 **Input**:
-```http
+
+``` http
 POST /v1/chat/completions HTTP/1.1
 Content-Type: application/json
 X-Energy-Solar: {
@@ -556,92 +555,91 @@ X-Energy-Hardware: {
 **VERARBEITUNG IM DETAIL**:
 
 **1. API Server empfängt Request**
-```
-cmd/api_server/main.go
-├─ parseRequest() → messages = ["Erkläre Quantencomputer ausführlich"]
-├─ parseEnergySignals()
-│  ├─ X-Energy-Solar → SolarSignal {generation: 3500W, battery: 85%, ...}
-│  ├─ X-Energy-Price → PriceSignal {price: €0.18/kWh, percentile: 0.15, ...}
-│  └─ X-Energy-Hardware → HardwareSignal {workers: 3, gpu_util: 20%, ...}
-└─ Create gRPC QueryRequest with all signals
-```
+
+    cmd/api_server/main.go
+    ├─ parseRequest() → messages = ["Erkläre Quantencomputer ausführlich"]
+    ├─ parseEnergySignals()
+    │  ├─ X-Energy-Solar → SolarSignal {generation: 3500W, battery: 85%, ...}
+    │  ├─ X-Energy-Price → PriceSignal {price: €0.18/kWh, percentile: 0.15, ...}
+    │  └─ X-Energy-Hardware → HardwareSignal {workers: 3, gpu_util: 20%, ...}
+    └─ Create gRPC QueryRequest with all signals
 
 **2. Orchestrator.Ask() empfängt die gRPC Request**
-```
-pkg/orchestrator/server.go:Ask()
-├─ analyzeQueryComplexity("Erkläre Quantencomputer...")
-│  ├─ Pattern: "Erkläre" + technisches Thema
-│  ├─ Complexity Score: 0.75 (COMPLEX)
-│  └─ isComplex = true
-│
-├─ energyOptimizer.CalculateEnergyBudget()
-│  ├─ Battery: 85% + Solar 3500W → Available: 12+ kWh nächste Stunde
-│  ├─ Price: 0.15 percentile (SEHR billig!)
-│  ├─ Priority: QUALITY (Batterie hoch + billig Strom)
-│  ├─ Mode: ADVISORY (Energie reichlich)
-│  └─ return EnergyBudget {
-│       AvailableMWs: 12_000_000,
-│       Priority: QUALITY,
-│       Mode: ADVISORY,
-│       MaxLatencyMs: 60000,  // Viel Zeit verfügbar
-│       HardwareNodeList: ["localai-gpu-1", "llama-tower"]
-│     }
-│
-├─ selectWorkerTierWithEnergy(query, 0.75, energyBudget, signals)
-│  ├─ mapComplexityToTier(0.75) → "big" (Qualität gefordert)
-│  ├─ adjustTierByEnergyBudget("big", budget)
-│  │  └─ Mode = ADVISORY → Kein downgrade nötig
-│  ├─ selectAvailableWorker("big", ["localai-gpu-1", "llama-tower"])
-│  │  └─ GPU verfügbar + cool (42°C) → Nutze GPU
-│  └─ return "big"  (mit GPU Acceleration)
-│
-└─ executeWorkerCascade("Erkläre Quantencomputer...", "big", energyBudget)
-   ├─ selectBackendForTier("big", hardware)
-   │  └─ return Backend {
-   │       Name: "localai-big-gpu",
-   │       Address: "http://localhost:8080",
-   │       Model: "mistral:13b",
-   │       GPU: true,
-   │       MaxTokens: 512
-   │     }
-   │
-   ├─ buildSystemPromptWithEnergyContext("big", QUALITY)
-   │  └─ "Du bist hilfreich. Gib detaillierte Antworten. Nutze Beispiele..."
-   │     (kein "Energiesparen" - Energie ist reichlich!)
-   │
-   ├─ executeInference on LocalAI GPU
-   │  ├─ POST http://localhost:8080/v1/completions
-   │  ├─ max_tokens: 512
-   │  ├─ temperature: 0.7
-   │  ├─ system_prompt: "...Nutze Beispiele..."
-   │  └─ prompt: "Erkläre Quantencomputer ausführlich"
-   │
-   ├─ Response: "Quantencomputer sind revolutionäre Geräte, die...
-   │  [500+ tokens, ausführliche Erklärung mit Beispielen]"
-   │
-   ├─ measureResponseQuality() → confidence: 0.92 (sehr gut!)
-   ├─ shouldEscalate(0.92, "big", budget)?
-   │  └─ confidence (0.92) ≥ threshold (0.8)? YES → Kein Escalation nötig
-   │
-   ├─ measureActualEnergyUsage()
-   │  └─ Tokens: 512, Duration: 18s, Power: 950W avg
-   │  └─ Energy: 512 tokens * 2.0 mW/token = 1024 mW·s = 0.28 kWh
-   │
-   └─ return CascadeResult {
-        AnswerText: "Quantencomputer sind...",
-        Confidence: 0.92,
-        WorkerTier: "big",
-        Escalated: false,
-        EnergyUsedMWs: 1024,
-        GenerationTimeMs: 18000,
-        TokensPerSecond: 28.4,
-        TotalTokens: 512,
-        BackendUsed: "localai-big-gpu"
-      }
-```
+
+    pkg/orchestrator/server.go:Ask()
+    ├─ analyzeQueryComplexity("Erkläre Quantencomputer...")
+    │  ├─ Pattern: "Erkläre" + technisches Thema
+    │  ├─ Complexity Score: 0.75 (COMPLEX)
+    │  └─ isComplex = true
+    │
+    ├─ energyOptimizer.CalculateEnergyBudget()
+    │  ├─ Battery: 85% + Solar 3500W → Available: 12+ kWh nächste Stunde
+    │  ├─ Price: 0.15 percentile (SEHR billig!)
+    │  ├─ Priority: QUALITY (Batterie hoch + billig Strom)
+    │  ├─ Mode: ADVISORY (Energie reichlich)
+    │  └─ return EnergyBudget {
+    │       AvailableMWs: 12_000_000,
+    │       Priority: QUALITY,
+    │       Mode: ADVISORY,
+    │       MaxLatencyMs: 60000,  // Viel Zeit verfügbar
+    │       HardwareNodeList: ["localai-gpu-1", "llama-tower"]
+    │     }
+    │
+    ├─ selectWorkerTierWithEnergy(query, 0.75, energyBudget, signals)
+    │  ├─ mapComplexityToTier(0.75) → "big" (Qualität gefordert)
+    │  ├─ adjustTierByEnergyBudget("big", budget)
+    │  │  └─ Mode = ADVISORY → Kein downgrade nötig
+    │  ├─ selectAvailableWorker("big", ["localai-gpu-1", "llama-tower"])
+    │  │  └─ GPU verfügbar + cool (42°C) → Nutze GPU
+    │  └─ return "big"  (mit GPU Acceleration)
+    │
+    └─ executeWorkerCascade("Erkläre Quantencomputer...", "big", energyBudget)
+       ├─ selectBackendForTier("big", hardware)
+       │  └─ return Backend {
+       │       Name: "localai-big-gpu",
+       │       Address: "http://localhost:8080",
+       │       Model: "mistral:13b",
+       │       GPU: true,
+       │       MaxTokens: 512
+       │     }
+       │
+       ├─ buildSystemPromptWithEnergyContext("big", QUALITY)
+       │  └─ "Du bist hilfreich. Gib detaillierte Antworten. Nutze Beispiele..."
+       │     (kein "Energiesparen" - Energie ist reichlich!)
+       │
+       ├─ executeInference on LocalAI GPU
+       │  ├─ POST http://localhost:8080/v1/completions
+       │  ├─ max_tokens: 512
+       │  ├─ temperature: 0.7
+       │  ├─ system_prompt: "...Nutze Beispiele..."
+       │  └─ prompt: "Erkläre Quantencomputer ausführlich"
+       │
+       ├─ Response: "Quantencomputer sind revolutionäre Geräte, die...
+       │  [500+ tokens, ausführliche Erklärung mit Beispielen]"
+       │
+       ├─ measureResponseQuality() → confidence: 0.92 (sehr gut!)
+       ├─ shouldEscalate(0.92, "big", budget)?
+       │  └─ confidence (0.92) ≥ threshold (0.8)? YES → Kein Escalation nötig
+       │
+       ├─ measureActualEnergyUsage()
+       │  └─ Tokens: 512, Duration: 18s, Power: 950W avg
+       │  └─ Energy: 512 tokens * 2.0 mW/token = 1024 mW·s = 0.28 kWh
+       │
+       └─ return CascadeResult {
+            AnswerText: "Quantencomputer sind...",
+            Confidence: 0.92,
+            WorkerTier: "big",
+            Escalated: false,
+            EnergyUsedMWs: 1024,
+            GenerationTimeMs: 18000,
+            TokensPerSecond: 28.4,
+            TotalTokens: 512,
+            BackendUsed: "localai-big-gpu"
+          }
 
 **3. Rückgabe an OpenWeb UI**
-```json
+
+``` json
 {
     "choices": [{
         "message": {
@@ -662,14 +660,15 @@ pkg/orchestrator/server.go:Ask()
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 5: Alternative Szenarios
+# # Part 5: Alternative Szenarios
 
-### Szenario 2: Batterie niedrig, Strom teuer
+# ## Szenario 2: Batterie niedrig, Strom teuer
 
 **Input**:
-```http
+
+``` http
 X-Energy-Solar: {
     "generation_w": 500,      // Wolken
     "battery_pct": 22,         // NIEDRIG!
@@ -686,40 +685,40 @@ X-Energy-Price: {
 ```
 
 **VERARBEITUNG**:
-```
-1. energyOptimizer.CalculateEnergyBudget()
-   ├─ Available: ~2.5 kWh (sehr knapp!)
-   ├─ Priority: EFFICIENCY (batterie < 30% + preis > 0.8)
-   ├─ Mode: STRICT (batterie < 30% + kein Netz)
-   └─ EnergyBudget: {
-        AvailableMWs: 2_500_000,
-        Priority: EFFICIENCY,
-        Mode: STRICT,
-        MaxLatencyMs: 5000  // Kurz, um Energie zu sparen
-      }
 
-2. selectWorkerTierWithEnergy(query, 0.75, strict_budget)
-   ├─ Basis-Tier würde "big" sein (komplexe Query)
-   ├─ adjustTierByEnergyBudget() prüft:
-   │  └─ big kostet 1000mW, aber nur 2.5kWh = 2.5s max
-   │  └─ Zu kurz für gutes Ergebnis!
-   ├─ Downgrade zu "small" (500mW → 5s möglich)
-   └─ return "small"
+        1. energyOptimizer.CalculateEnergyBudget()
+       ├─ Available: ~2.5 kWh (sehr knapp!)
+       ├─ Priority: EFFICIENCY (batterie < 30% + preis > 0.8)
+       ├─ Mode: STRICT (batterie < 30% + kein Netz)
+       └─ EnergyBudget: {
+            AvailableMWs: 2_500_000,
+            Priority: EFFICIENCY,
+            Mode: STRICT,
+            MaxLatencyMs: 5000  // Kurz, um Energie zu sparen
+          }
 
-3. executeWorkerCascade("Erkläre Quantencomputer", "small", STRICT)
-   ├─ selectBackendForTier("small")
-   │  └─ CPU variant (GPU spart Energie)
-   ├─ buildSystemPromptWithEnergyContext("small", EFFICIENCY)
-   │  └─ "Batterie knapp. Antworte prägnant und effizient. Nur wesentliche Details."
-   ├─ maxTokens: 128 (statt 512)
-   ├─ executeInference() → kürzere Antwort
-   ├─ confidence: 0.62 < threshold (0.6)? JA, escalate?
-   │  └─ Mode = STRICT → NO ESCALATE! (Energie nicht verfügbar)
-   └─ return result mit Energy-Warning
-```
+        2. selectWorkerTierWithEnergy(query, 0.75, strict_budget)
+       ├─ Basis-Tier würde "big" sein (komplexe Query)
+       ├─ adjustTierByEnergyBudget() prüft:
+       │  └─ big kostet 1000mW, aber nur 2.5kWh = 2.5s max
+       │  └─ Zu kurz für gutes Ergebnis!
+       ├─ Downgrade zu "small" (500mW → 5s möglich)
+       └─ return "small"
+
+        3. executeWorkerCascade("Erkläre Quantencomputer", "small", STRICT)
+       ├─ selectBackendForTier("small")
+       │  └─ CPU variant (GPU spart Energie)
+       ├─ buildSystemPromptWithEnergyContext("small", EFFICIENCY)
+       │  └─ "Batterie knapp. Antworte prägnant und effizient. Nur wesentliche Details."
+       ├─ maxTokens: 128 (statt 512)
+       ├─ executeInference() → kürzere Antwort
+       ├─ confidence: 0.62 < threshold (0.6)? JA, escalate?
+       │  └─ Mode = STRICT → NO ESCALATE! (Energie nicht verfügbar)
+       └─ return result mit Energy-Warning
 
 **OUTPUT**:
-```json
+
+``` json
 {
     "choices": [{
         "message": {
@@ -738,13 +737,13 @@ X-Energy-Price: {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 6: Konfiguration für Single Endpoint
+# # Part 6: Konfiguration für Single Endpoint
 
-### .env Konfiguration
+# ## .env Konfiguration
 
-```bash
+``` bash
 # ============================================
 # ENERGY-AWARE ORCHESTRATION CONFIG
 # ============================================
@@ -803,13 +802,13 @@ REDIS_DB=0
 OPENWEBUI_COMPATIBLE_API=true
 ```
 
-### docker-compose.yml für Single Endpoint
+# ## docker-compose.yml für Single Endpoint
 
-```yaml
+``` yaml
 version: '3.8'
 
 services:
-  # ============ Single Entry Point ============
+# ============ Single Entry Point ============
   api-server:
     image: fluxibri/api-server:latest
     container_name: fluxibri-api-server
@@ -828,7 +827,7 @@ services:
     networks:
       - fluxibri-net
 
-  # ============ Orchestrator ============
+# ============ Orchestrator ============
   orchestrator:
     image: fluxibri/orchestrator:latest
     container_name: fluxibri-orchestrator
@@ -843,9 +842,9 @@ services:
     networks:
       - fluxibri-net
 
-  # ============ Backend Worker Nodes ============
-  
-  # Micro: Ollama TinyLLM (schnell, energieeffizient)
+# ============ Backend Worker Nodes ============
+
+# Micro: Ollama TinyLLM (schnell, energieeffizient)
   ollama-micro:
     image: ollama/ollama:latest
     container_name: fluxibri-ollama-micro
@@ -859,7 +858,7 @@ services:
     networks:
       - fluxibri-net
 
-  # Small: LocalAI (CPU)
+# Small: LocalAI (CPU)
   localai-small:
     image: localai/localai:latest
     container_name: fluxibri-localai-small
@@ -875,15 +874,15 @@ services:
     networks:
       - fluxibri-net
 
-  # Big: LocalAI mit GPU (wenn verfügbar)
-  # (Falls GPU vorhanden: Kommentar entfernen)
-  # localai-big-gpu:
-  #   image: localai/localai:latest-gpu
-  #   runtime: nvidia
-  #   ...
+# Big: LocalAI mit GPU (wenn verfügbar)
+# (Falls GPU vorhanden: Kommentar entfernen)
+# localai-big-gpu:
+# image: localai/localai:latest-gpu
+# runtime: nvidia
+# ...
 
-  # ============ Supporting Services ============
-  
+# ============ Supporting Services ============
+
   redis:
     image: redis:7-alpine
     container_name: fluxibri-redis
@@ -892,7 +891,7 @@ services:
     networks:
       - fluxibri-net
 
-  # Energy Signal Receiver (optional externe EMS)
+# Energy Signal Receiver (optional externe EMS)
   energy-meter-bridge:
     image: fluxibri/energy-bridge:latest
     container_name: fluxibri-energy-bridge
@@ -912,13 +911,13 @@ volumes:
   localai-models:
 ```
 
----
+------------------------------------------------------------------------
 
-## Part 7: Integration mit OpenWeb UI
+# # Part 7: Integration mit OpenWeb UI
 
-### OpenWeb UI Konfiguration
+# ## OpenWeb UI Konfiguration
 
-```javascript
+``` javascript
 // openwebui/.env.local
 VITE_API_BASE_URL=http://localhost:8100/api
 VITE_API_VERSION=v1
@@ -929,9 +928,9 @@ VITE_API_VERSION=v1
 // - Energy Budget: "📊 Energy: 10.5 kWh available"
 ```
 
-### Custom OpenWeb UI Extension
+# ## Custom OpenWeb UI Extension
 
-```typescript
+``` typescript
 // openwebui/src/lib/stores/energyStore.ts
 import { writable } from 'svelte/store';
 
@@ -958,97 +957,107 @@ response.json().then(data => {
 });
 ```
 
-### UI Display
+# ## UI Display
 
-```
-┌─────────────────────────────────────────────┐
-│  OpenWeb UI Chat Interface                   │
-├─────────────────────────────────────────────┤
-│                                             │
-│  [Energy Indicator]                         │
-│  🔋 85% Battery  ☀️ 2500W Solar            │
-│  💶 €0.18/kWh (15th percentile - cheap!)   │
-│  🟢 Using: Big GPU (18s, localai-big-gpu)  │
-│  📊 Energy Budget: 10.5 kWh available       │
-│                                             │
-│  [Chat History]                             │
-│  You: Erkläre Quantencomputer...           │
-│  Bot: Quantencomputer sind revolutionäre    │
-│        Geräte die...                        │
-│        [500+ token response]                │
-│                                             │
-│  [Metrics Below Message]                    │
-│  ⏱️ 18s  📊 512 tokens  ⚡ 256 mW·s used   │
-│                                             │
-└─────────────────────────────────────────────┘
-```
+    ┌─────────────────────────────────────────────┐
+    │  OpenWeb UI Chat Interface                   │
+    ├─────────────────────────────────────────────┤
+    │                                             │
+    │  [Energy Indicator]                         │
+    │  🔋 85% Battery  ☀️ 2500W Solar            │
+    │  💶 €0.18/kWh (15th percentile - cheap!)   │
+    │  🟢 Using: Big GPU (18s, localai-big-gpu)  │
+    │  📊 Energy Budget: 10.5 kWh available       │
+    │                                             │
+    │  [Chat History]                             │
+    │  You: Erkläre Quantencomputer...           │
+    │  Bot: Quantencomputer sind revolutionäre    │
+    │        Geräte die...                        │
+    │        [500+ token response]                │
+    │                                             │
+    │  [Metrics Below Message]                    │
+    │  ⏱️ 18s  📊 512 tokens  ⚡ 256 mW·s used   │
+    │                                             │
+    └─────────────────────────────────────────────┘
 
----
+------------------------------------------------------------------------
 
-## Part 8: Monitoring & Observability
+# # Part 8: Monitoring & Observability
 
-### Prometheus Metrics
+# ## Prometheus Metrics
 
-```
 # Energy Signals
-energy_solar_generation_w{node="local"} 2500
-energy_battery_percentage{node="local"} 85
-energy_price_eur_kwh 0.18
-energy_price_percentile 0.15
+    energy_solar_generation_w{node="local"} 2500
+    energy_battery_percentage{node="local"} 85
+    energy_price_eur_kwh 0.18
+    energy_price_percentile 0.15
 
 # Orchestration
-orchestrator_requests_total{tier="micro"} 1250
-orchestrator_requests_total{tier="small"} 890
-orchestrator_requests_total{tier="big"} 120
+    orchestrator_requests_total{tier="micro"} 1250
+    orchestrator_requests_total{tier="small"} 890
+    orchestrator_requests_total{tier="big"} 120
 
-orchestrator_tier_distribution{tier="micro"} 0.55
-orchestrator_tier_distribution{tier="small"} 0.39
-orchestrator_tier_distribution{tier="big"} 0.06
+    orchestrator_tier_distribution{tier="micro"} 0.55
+    orchestrator_tier_distribution{tier="small"} 0.39
+    orchestrator_tier_distribution{tier="big"} 0.06
 
 # Energy-Aware Decisions
-orchestrator_priority_efficiency_total 45
-orchestrator_priority_quality_total 12
-orchestrator_priority_balanced_total 38
+    orchestrator_priority_efficiency_total 45
+    orchestrator_priority_quality_total 12
+    orchestrator_priority_balanced_total 38
 
-orchestrator_budget_mode_strict_total 8
-orchestrator_budget_mode_dynamic_total 55
-orchestrator_budget_mode_advisory_total 32
+    orchestrator_budget_mode_strict_total 8
+    orchestrator_budget_mode_dynamic_total 55
+    orchestrator_budget_mode_advisory_total 32
 
 # Cascade Performance
-cascade_escalations_total{reason="low_confidence"} 15
-cascade_escalations_blocked_by_energy 3
-cascade_avg_confidence{tier="micro"} 0.68
-cascade_avg_confidence{tier="small"} 0.82
-cascade_avg_confidence{tier="big"} 0.91
+    cascade_escalations_total{reason="low_confidence"} 15
+    cascade_escalations_blocked_by_energy 3
+    cascade_avg_confidence{tier="micro"} 0.68
+    cascade_avg_confidence{tier="small"} 0.82
+    cascade_avg_confidence{tier="big"} 0.91
 
 # Backend Performance
-backend_inference_duration_ms{backend="ollama"} 4500
-backend_inference_duration_ms{backend="localai-cpu"} 8200
-backend_inference_duration_ms{backend="localai-gpu"} 18000
+    backend_inference_duration_ms{backend="ollama"} 4500
+    backend_inference_duration_ms{backend="localai-cpu"} 8200
+    backend_inference_duration_ms{backend="localai-gpu"} 18000
 
-backend_tokens_per_second{backend="ollama"} 11.2
-backend_tokens_per_second{backend="localai-cpu"} 22.4
-backend_tokens_per_second{backend="localai-gpu"} 84.3
+    backend_tokens_per_second{backend="ollama"} 11.2
+    backend_tokens_per_second{backend="localai-cpu"} 22.4
+    backend_tokens_per_second{backend="localai-gpu"} 84.3
 
 # Energy Efficiency
-backend_energy_per_token_mw{backend="ollama"} 0.8
-backend_energy_per_token_mw{backend="localai-cpu"} 2.2
-backend_energy_per_token_mw{backend="localai-gpu"} 1.8
-```
+    backend_energy_per_token_mw{backend="ollama"} 0.8
+    backend_energy_per_token_mw{backend="localai-cpu"} 2.2
+    backend_energy_per_token_mw{backend="localai-gpu"} 1.8
 
----
+------------------------------------------------------------------------
 
-## Summary: Architecture Components
+# # Summary: Architecture Components
 
-| Component | Funktion | Input | Output |
-|-----------|----------|-------|--------|
-| **API Server** | Single Endpoint | HTTP Requests + Energy Headers | gRPC to Orchestrator |
-| **Energy Signals** | Sammelt Energiedaten | Solar/Preis/Hardware APIs | EnergyBudget |
-| **Optimizer** | Berechnet Energiebudget | Signals + Heuristiken | Priority + Mode |
-| **Tier Selection** | Wählt Worker-Größe | Komplexität + Budget + Hardware | Tier (micro/small/big) |
-| **Cascade Executor** | Führt Inferenz aus | Tier + Backend + Energy | Ergebnis + Energie |
-| **Backend Router** | Wählt Hardware | Tier + Verfügbarkeit | HTTP/gRPC Backend |
-| **OpenWeb UI** | Chat Interface | Orchestrator Response | Chat Display |
+  ------------------------------------------------------------------------------------
+  Component             Funktion            Input                  Output
+  --------------------- ------------------- ---------------------- -------------------
+  **API Server**        Single Endpoint     HTTP Requests + Energy gRPC to
+                                            Headers                Orchestrator
 
-**Gesamtziel**: Ein Endpunkt, der alle Energiesignale nutzt, um optimale Inferenz-Entscheidungen zu treffen und verfügbare Hardware effizienzbasiert zu nutzen. ✅
+  **Energy Signals**    Sammelt             Solar/Preis/Hardware   EnergyBudget
+                        Energiedaten        APIs                   
 
+  **Optimizer**         Berechnet           Signals + Heuristiken  Priority + Mode
+                        Energiebudget                              
+
+  **Tier Selection**    Wählt Worker-Größe  Komplexität + Budget + Tier
+                                            Hardware               (micro/small/big)
+
+  **Cascade Executor**  Führt Inferenz aus  Tier + Backend +       Ergebnis + Energie
+                                            Energy                 
+
+  **Backend Router**    Wählt Hardware      Tier + Verfügbarkeit   HTTP/gRPC Backend
+
+  **OpenWeb UI**        Chat Interface      Orchestrator Response  Chat Display
+  ------------------------------------------------------------------------------------
+
+**Gesamtziel**: Ein Endpunkt, der alle Energiesignale nutzt, um optimale
+Inferenz-Entscheidungen zu treffen und verfügbare Hardware
+effizienzbasiert zu nutzen. ✅

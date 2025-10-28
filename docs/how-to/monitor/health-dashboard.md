@@ -1,21 +1,18 @@
----
-title: "Health Monitoring Dashboard"
-summary: "Monitor Fluxibri system health, performance metrics, and service status"
-importance: 8
-updated: 2025-10-09
----
-
 # Health Monitoring Dashboard
 
-*Monitor Fluxibri system health, performance metrics, and service status in real-time*
+*Monitor Fluxibri system health, performance metrics, and service status
+in real-time*
 
-The Fluxibri health monitoring system provides comprehensive observability for all services, workers, and system resources. This guide covers the main monitoring interfaces and how to interpret the metrics.
+The Fluxibri health monitoring system provides comprehensive
+observability for all services, workers, and system resources. This
+guide covers the main monitoring interfaces and how to interpret the
+metrics.
 
-## Quick Start
+# # Quick Start
 
-### 1. Launch Health Dashboard
+# ## 1. Launch Health Dashboard
 
-```bash
+``` bash
 # Launch the interactive TUI dashboard
 fluxibri monitor
 
@@ -23,9 +20,9 @@ fluxibri monitor
 open http://localhost:9090
 ```
 
-### 2. Check Service Health
+# ## 2. Check Service Health
 
-```bash
+``` bash
 # Quick health check for all services
 fluxibri self-check
 
@@ -33,29 +30,27 @@ fluxibri self-check
 fluxibri status
 ```
 
-## Monitoring Interfaces
+# # Monitoring Interfaces
 
-### TUI Dashboard (`fluxibri monitor`)
+# ## TUI Dashboard (`fluxibri monitor`)
 
 **Most Common Interface** - Interactive terminal dashboard showing:
 
-- **Service Status**: Real-time health of all gRPC services
-- **Worker Metrics**: Active workers, queue depths, processing rates
-- **Resource Usage**: CPU, memory, GPU utilization
-- **Performance Counters**: Request rates, error counts, latency percentiles
-- **Energy Metrics**: Power consumption, efficiency scores
+-   **Service Status**: Real-time health of all gRPC services
+-   **Worker Metrics**: Active workers, queue depths, processing rates
+-   **Resource Usage**: CPU, memory, GPU utilization
+-   **Performance Counters**: Request rates, error counts, latency
+    percentiles
+-   **Energy Metrics**: Power consumption, efficiency scores
 
-**Navigation**:
-- `Tab` / `Shift+Tab`: Switch between panels
-- `↑` / `↓`: Navigate within panels
-- `q`: Quit dashboard
-- `r`: Refresh data
+**Navigation**: - `Tab` / `Shift+Tab`: Switch between panels - `↑` /
+`↓`: Navigate within panels - `q`: Quit dashboard - `r`: Refresh data
 
-### Prometheus Metrics
+# ## Prometheus Metrics
 
 **Production Monitoring** - Standard metrics endpoint:
 
-```bash
+``` bash
 # View raw metrics
 curl http://localhost:9090/metrics
 
@@ -66,60 +61,64 @@ curl http://localhost:9090/metrics
 # - fluxibri_warp_core_index_size
 ```
 
-### Grafana Dashboards
+# ## Grafana Dashboards
 
 **Advanced Visualization** - Pre-built dashboards for:
 
-- **Service Overview**: All service health in one view
-- **Performance Trends**: Historical performance data
-- **Resource Utilization**: CPU, memory, disk, network
-- **Error Tracking**: Error rates and patterns
-- **Business Metrics**: Query volumes, response times
+-   **Service Overview**: All service health in one view
+-   **Performance Trends**: Historical performance data
+-   **Resource Utilization**: CPU, memory, disk, network
+-   **Error Tracking**: Error rates and patterns
+-   **Business Metrics**: Query volumes, response times
 
-## Key Metrics to Monitor
+# # Key Metrics to Monitor
 
-### Service Health
+# ## Service Health
 
-| Metric | Description | Healthy Range |
-|--------|-------------|---------------|
-| `uptime_seconds` | Service uptime | > 300s |
-| `grpc_server_requests_total` | Total gRPC requests | Increasing |
-| `grpc_server_request_duration_seconds` | Request latency | < 100ms (p95) |
+  ------------------------------------------------------------------------------------------------
+  Metric                                   Description               Healthy Range
+  ---------------------------------------- ------------------------- -----------------------------
+  `uptime_seconds`                         Service uptime            \> 300s
 
-### Worker Performance
+  `grpc_server_requests_total`             Total gRPC requests       Increasing
 
-| Metric | Description | Target |
-|--------|-------------|---------|
-| `worker_jobs_active` | Currently processing jobs | < 10 per worker |
-| `worker_queue_depth` | Jobs waiting in queue | < 50 |
-| `worker_tokens_per_second` | Processing speed | > 10 tok/s |
-| `worker_memory_usage_mb` | Memory consumption | < 80% of limit |
+  `grpc_server_request_duration_seconds`   Request latency           \< 100ms (p95)
+  ------------------------------------------------------------------------------------------------
 
-### System Resources
+# ## Worker Performance
 
-| Metric | Description | Warning Threshold |
-|--------|-------------|-------------------|
-| `system_cpu_usage_percent` | CPU utilization | > 80% |
-| `system_memory_usage_percent` | Memory utilization | > 85% |
-| `system_disk_usage_percent` | Disk utilization | > 90% |
-| `system_network_bytes_total` | Network traffic | Monitor trends |
+  Metric                       Description                 Target
+  ---------------------------- --------------------------- ------------------
+  `worker_jobs_active`         Currently processing jobs   \< 10 per worker
+  `worker_queue_depth`         Jobs waiting in queue       \< 50
+  `worker_tokens_per_second`   Processing speed            \> 10 tok/s
+  `worker_memory_usage_mb`     Memory consumption          \< 80% of limit
 
-### Warp-Core Metrics
+# ## System Resources
 
-| Metric | Description | Performance Indicator |
-|--------|-------------|----------------------|
-| `warp_core_index_size` | Vector index size | Growing with data |
-| `warp_core_query_duration_seconds` | Query latency | < 50ms (p95) |
-| `warp_core_recall_rate` | Retrieval accuracy | > 0.95 |
-| `warp_core_index_memory_mb` | Index memory usage | < 4GB |
+  Metric                          Description          Warning Threshold
+  ------------------------------- -------------------- -------------------
+  `system_cpu_usage_percent`      CPU utilization      \> 80%
+  `system_memory_usage_percent`   Memory utilization   \> 85%
+  `system_disk_usage_percent`     Disk utilization     \> 90%
+  `system_network_bytes_total`    Network traffic      Monitor trends
 
-## Alert Configuration
+# ## Warp-Core Metrics
 
-### Critical Alerts
+  Metric                               Description          Performance Indicator
+  ------------------------------------ -------------------- -----------------------
+  `warp_core_index_size`               Vector index size    Growing with data
+  `warp_core_query_duration_seconds`   Query latency        \< 50ms (p95)
+  `warp_core_recall_rate`              Retrieval accuracy   \> 0.95
+  `warp_core_index_memory_mb`          Index memory usage   \< 4GB
+
+# # Alert Configuration
+
+# ## Critical Alerts
 
 **Immediate Action Required**:
 
-```yaml
+``` yaml
 # Service Down
 ALERT ServiceDown
 IF up == 0
@@ -133,11 +132,11 @@ FOR 2m
 LABELS { severity = "critical" }
 ```
 
-### Warning Alerts
+# ## Warning Alerts
 
 **Monitor Closely**:
 
-```yaml
+``` yaml
 # High Resource Usage
 ALERT HighResourceUsage
 IF system_cpu_usage_percent > 80
@@ -151,66 +150,75 @@ FOR 10m
 LABELS { severity = "warning" }
 ```
 
-## Troubleshooting Common Issues
+# # Troubleshooting Common Issues
 
-### Service Not Responding
+# ## Service Not Responding
 
-1. **Check service logs**:
-   ```bash
-   docker logs orchestrator
-   docker logs worker_micro
-   ```
+1.  **Check service logs**:
 
-2. **Verify network connectivity**:
-   ```bash
-   grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
-   ```
+    ``` bash
+    docker logs orchestrator
+    docker logs worker_micro
+    ```
 
-3. **Check resource constraints**:
-   ```bash
-   docker stats
-   ```
+2.  **Verify network connectivity**:
 
-### High Latency
+    ``` bash
+    grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
+    ```
 
-1. **Check worker utilization**:
-   ```bash
-   fluxibri status
-   ```
+3.  **Check resource constraints**:
 
-2. **Monitor queue depths**:
-   ```bash
-   # Check Redis queue lengths
-   redis-cli LLEN job_queue:micro
-   ```
+    ``` bash
+    docker stats
+    ```
 
-3. **Review system resources**:
-   ```bash
-   htop
-   ```
+# ## High Latency
 
-### Memory Issues
+1.  **Check worker utilization**:
 
-1. **Check memory usage**:
-   ```bash
-   fluxibri monitor  # Look for memory panel
-   ```
+    ``` bash
+    fluxibri status
+    ```
 
-2. **Identify memory leaks**:
-   ```bash
-   docker stats --no-stream | grep MB
-   ```
+2.  **Monitor queue depths**:
 
-3. **Review garbage collection**:
-   ```bash
-   curl http://localhost:9090/metrics | grep gc_duration
-   ```
+    ``` bash
+# Check Redis queue lengths
+    redis-cli LLEN job_queue:micro
+    ```
 
-## Performance Tuning
+3.  **Review system resources**:
 
-### Memory Optimization
+    ``` bash
+    htop
+    ```
 
-```bash
+# ## Memory Issues
+
+1.  **Check memory usage**:
+
+    ``` bash
+    fluxibri monitor  # Look for memory panel
+    ```
+
+2.  **Identify memory leaks**:
+
+    ``` bash
+    docker stats --no-stream | grep MB
+    ```
+
+3.  **Review garbage collection**:
+
+    ``` bash
+    curl http://localhost:9090/metrics | grep gc_duration
+    ```
+
+# # Performance Tuning
+
+# ## Memory Optimization
+
+``` bash
 # Reduce worker memory if system is constrained
 WORKER_MEMORY_GB=4
 WORKER_THREADS=2
@@ -220,9 +228,9 @@ WARP_CACHE_SIZE_MB=512
 WARP_MAX_VECTORS=1000000
 ```
 
-### CPU Optimization
+# ## CPU Optimization
 
-```bash
+``` bash
 # Limit concurrent jobs if CPU bound
 MAX_CONCURRENT_JOBS=3
 
@@ -231,9 +239,9 @@ WORKER_THREADS=4
 ORCHESTRATOR_THREADS=2
 ```
 
-### Storage Optimization
+# ## Storage Optimization
 
-```bash
+``` bash
 # Configure Redis memory limits
 REDIS_MAX_MEMORY=1gb
 REDIS_MAX_MEMORY_POLICY=allkeys-lru
@@ -242,11 +250,11 @@ REDIS_MAX_MEMORY_POLICY=allkeys-lru
 WARP_PERSIST_INTERVAL=300
 ```
 
-## Integration with External Monitoring
+# # Integration with External Monitoring
 
-### Prometheus Setup
+# ## Prometheus Setup
 
-```yaml
+``` yaml
 # prometheus.yml
 scrape_configs:
   - job_name: 'fluxibri'
@@ -255,15 +263,16 @@ scrape_configs:
     scrape_interval: 15s
 ```
 
-### Grafana Setup
+# ## Grafana Setup
 
-1. **Add Prometheus data source**
-2. **Import dashboard** from `deploy/monitoring/fluxibri-dashboard.json`
-3. **Configure alerts** using the provided alerting rules
+1.  **Add Prometheus data source**
+2.  **Import dashboard** from
+    `deploy/monitoring/fluxibri-dashboard.json`
+3.  **Configure alerts** using the provided alerting rules
 
-### Log Aggregation
+# ## Log Aggregation
 
-```yaml
+``` yaml
 # filebeat.yml
 filebeat.inputs:
   - type: log
@@ -273,40 +282,37 @@ filebeat.inputs:
     json.overwrite_keys: true
 ```
 
-## Best Practices
+# # Best Practices
 
-### Regular Monitoring Tasks
+# ## Regular Monitoring Tasks
 
-**Daily**:
-- Review error rates and latencies
-- Check resource utilization trends
-- Verify all services are healthy
+**Daily**: - Review error rates and latencies - Check resource
+utilization trends - Verify all services are healthy
 
-**Weekly**:
-- Review performance trends
-- Check for resource leaks
-- Update monitoring configurations
+**Weekly**: - Review performance trends - Check for resource leaks -
+Update monitoring configurations
 
-**Monthly**:
-- Review and update alert thresholds
-- Archive old metrics data
-- Update Grafana dashboards
+**Monthly**: - Review and update alert thresholds - Archive old metrics
+data - Update Grafana dashboards
 
-### Alert Response Procedures
+# ## Alert Response Procedures
 
-1. **Acknowledge alert** in monitoring system
-2. **Investigate cause** using troubleshooting guides
-3. **Apply fix** following relevant how-to guide
-4. **Verify resolution** with health checks
-5. **Document incident** for future reference
+1.  **Acknowledge alert** in monitoring system
+2.  **Investigate cause** using troubleshooting guides
+3.  **Apply fix** following relevant how-to guide
+4.  **Verify resolution** with health checks
+5.  **Document incident** for future reference
 
-## Related Documentation
+# # Related Documentation
 
-- [Problem Diagnosis](../troubleshoot/problem-diagnosis.md)
-- [Performance Tuning](../scale/workload-balancing.md)
-- [System Architecture](../../../technical/concepts/highlevelarchitecture.md)
-- [Configuration Reference](../../../technical/reference/Environment_Variables.md)
+-   [Problem Diagnosis](../troubleshoot/problem-diagnosis.md)
+-   [Performance Tuning](../scale/workload-balancing.md)
+-   [System
+    Architecture](../../../technical/concepts/highlevelarchitecture.md)
+-   [Configuration
+    Reference](../../../technical/reference/Environment_Variables.md)
 
----
+------------------------------------------------------------------------
 
-*For service-specific troubleshooting, see the [Troubleshooting Guide](../troubleshoot/problem-diagnosis.md)*
+*For service-specific troubleshooting, see the [Troubleshooting
+Guide](../troubleshoot/problem-diagnosis.md)*

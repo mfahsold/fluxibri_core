@@ -1,22 +1,18 @@
----
-title: "Quick Fix - Missing .env Configuration"
-summary: "Step-by-step fix for missing Redis/Orchestrator configuration variables"
-updated: 2025-10-20
----
+# # The Problem
 
-## The Problem
+Running `./scripts/bootstrap/quickstart.sh` fails at the build phase
+with:
 
-Running `./scripts/bootstrap/quickstart.sh` fails at the build phase with:
-
-```bash
+``` bash
 ❌ Quickstart failed in build phase (log: logs/quickstart_20251020-150108.log)
 ```
 
-The root cause: **6 critical configuration variables are missing from `.env` file**.
+The root cause: **6 critical configuration variables are missing from
+`.env` file**.
 
-## The 6 Missing Variables
+# # The 6 Missing Variables
 
-```bash
+``` bash
 1. REDIS_URL           ← Redis connection string
 2. REDIS_HOST          ← Redis hostname for containers
 3. ORCHESTRATOR_HOST   ← Orchestrator gRPC host
@@ -26,11 +22,11 @@ The root cause: **6 critical configuration variables are missing from `.env` fil
 7. NODE_REGISTRY_BACKEND ← Multi-node configuration
 ```
 
-## Quick Fix
+# # Quick Fix
 
 Add these lines to your `.env` file (after the MODEL_CACHE section):
 
-```bash
+``` bash
 # =============================================================================
 # Redis Configuration
 # =============================================================================
@@ -59,11 +55,11 @@ STREAM_STOP_SEQUENCES="<end_of_turn>"
 NODE_REGISTRY_BACKEND=file
 ```
 
-## Verification
+# # Verification
 
 After adding these variables:
 
-```bash
+``` bash
 # 1. Clear previous build artifacts
 rm -rf .env.runtime
 
@@ -73,29 +69,49 @@ rm -rf .env.runtime
 # 3. Should succeed now!
 ```
 
-## What Each Variable Does
+# # What Each Variable Does
 
-| Variable | Purpose | Development Value |
-|----------|---------|-------------------|
-| `REDIS_URL` | Full Redis connection string | `redis://localhost:6379/0` |
-| `REDIS_HOST` | Redis hostname (for containers in Docker) | `localhost` |
-| `ORCHESTRATOR_HOST` | Where the job router listens | `localhost` |
-| `ORCHESTRATOR_ADDR` | Combined host:port | `localhost:9000` |
-| `STREAM_STOP_SEQUENCES` | Stop tokens for streaming LLM output | `"<end_of_turn>"` |
-| `NODE_REGISTRY_BACKEND` | Single-host vs multi-node | `file` (single-host) |
+  ------------------------------------------------------------------------
+  Variable                  Purpose        Development Value
+  ------------------------- -------------- -------------------------------
+  `REDIS_URL`               Full Redis     `redis://localhost:6379/0`
+                            connection     
+                            string         
 
-## Why This Happened
+  `REDIS_HOST`              Redis hostname `localhost`
+                            (for           
+                            containers in  
+                            Docker)        
 
-- ✅ Code was updated to validate these new service variables
-- ✅ Model configuration variables are in `.env`
-- ❌ Service configuration variables were never added to `.env`
-- ❌ `.env` file appears to be from an older version
+  `ORCHESTRATOR_HOST`       Where the job  `localhost`
+                            router listens 
 
-## Related Issues
+  `ORCHESTRATOR_ADDR`       Combined       `localhost:9000`
+                            host:port      
 
-- The warnings about `ONNX_MODEL_REPO` and `ONNX_MODEL_PATH` are separate (already shown in logs) but don't block the build
-- HF_TOKEN placeholder `hf_your_token_here` should also be replaced with your actual token from https://huggingface.co/settings/tokens
+  `STREAM_STOP_SEQUENCES`   Stop tokens    `"<end_of_turn>"`
+                            for streaming  
+                            LLM output     
 
----
+  `NODE_REGISTRY_BACKEND`   Single-host vs `file` (single-host)
+                            multi-node     
+  ------------------------------------------------------------------------
 
-**For complete technical analysis, see**: `RESEARCH_CONFIGURATION_MISSING_2025-10-20.md`
+# # Why This Happened
+
+-   ✅ Code was updated to validate these new service variables
+-   ✅ Model configuration variables are in `.env`
+-   ❌ Service configuration variables were never added to `.env`
+-   ❌ `.env` file appears to be from an older version
+
+# # Related Issues
+
+-   The warnings about `ONNX_MODEL_REPO` and `ONNX_MODEL_PATH` are
+    separate (already shown in logs) but don't block the build
+-   HF_TOKEN placeholder `hf_your_token_here` should also be replaced
+    with your actual token from https://huggingface.co/settings/tokens
+
+------------------------------------------------------------------------
+
+**For complete technical analysis, see**:
+`RESEARCH_CONFIGURATION_MISSING_2025-10-20.md`

@@ -250,6 +250,97 @@ backends:
     priority: 10  # Highest for structured tasks
 
   # ============================================================================
+  # Embedding & Reranking Backends (Distributed RAG)
+  # ============================================================================
+
+  - name: embedding_micro
+    type: sentence-transformers
+    description: "Lightweight embedding model for distributed RAG (384-dim)"
+    models:
+      - sentence-transformers/all-MiniLM-L6-v2
+    hardware:
+      cpu_cores: 2
+      memory_gb: 2
+      gpu: none
+    exec:
+      kind: http
+      endpoint: http://embed_server:8125/v1/embeddings
+      health: http://embed_server:8125/health
+      request_timeout_ms: 5000
+    metrics:
+      avg_tokens_per_sec: 200.0
+      avg_latency_ms: 15.0
+      energy_per_token_mw: 25.0
+      embedding_dims: 384
+    features:
+      - batch_embeddings
+      - sentence_pooling
+    constraints:
+      air_gap: true
+      offline: true
+      license: Apache-2.0
+    priority: 10  # Highest for embedding tasks
+    notes: "Ideal for small workers. Can handle 100+ docs/sec. Used by Open WebUI RAG pipeline."
+
+  - name: embedding_small
+    type: sentence-transformers
+    description: "Higher-quality embedding model for semantic search (768-dim)"
+    models:
+      - nomic-ai/nomic-embed-text-v1.5
+    hardware:
+      cpu_cores: 4
+      memory_gb: 4
+      gpu: optional
+    exec:
+      kind: http
+      endpoint: http://ollama:11434/api/embeddings
+      health: http://ollama:11434/api/tags
+      request_timeout_ms: 8000
+    metrics:
+      avg_tokens_per_sec: 120.0
+      avg_latency_ms: 25.0
+      energy_per_token_mw: 80.0
+      embedding_dims: 768
+    features:
+      - matryoshka_embeddings
+      - long_context
+    constraints:
+      air_gap: false
+      offline: true
+      license: Apache-2.0
+    priority: 8
+    notes: "Better quality than all-MiniLM-L6-v2. Use for high-precision RAG retrieval."
+
+  - name: reranking_small
+    type: cross-encoder
+    description: "Cross-encoder for reranking top-k retrieval results"
+    models:
+      - cross-encoder/ms-marco-MiniLM-L-6-v2
+    hardware:
+      cpu_cores: 2
+      memory_gb: 2
+      gpu: none
+    exec:
+      kind: http
+      endpoint: http://rerank_server:8126/v1/rerank
+      health: http://rerank_server:8126/health
+      request_timeout_ms: 10000
+    metrics:
+      avg_pairs_per_sec: 80.0
+      avg_latency_ms: 30.0
+      energy_per_token_mw: 35.0
+    features:
+      - cross_attention
+      - pairwise_scoring
+      - top_k_filtering
+    constraints:
+      air_gap: true
+      offline: true
+      license: Apache-2.0
+    priority: 9
+    notes: "Reranks Open WebUI RAG results for quality. Lightweight enough for small workers."
+
+  # ============================================================================
   # Hybrid & Specialized Backends
   # ============================================================================
 
@@ -334,6 +425,26 @@ backends:
 # Selection Heuristics (embedded in BackendSelector logic)
 # ============================================================================
 selection_rules:
+  # Embedding tasks: distribute across small workers
+  embedding_micro:
+    task_type: embedding
+    max_embedding_dims: 512
+    preferred_backends:
+      - embedding_micro
+    
+  embedding_high_quality:
+    task_type: embedding
+    min_embedding_dims: 512
+    preferred_backends:
+      - embedding_small
+    
+  # Reranking tasks: dedicated cross-encoder
+  reranking:
+    task_type: rerank
+    max_latency_ms: 50
+    preferred_backends:
+      - reranking_small
+    
   # Voice mode: minimize latency
   voice_mode:
     max_latency_ms: 80

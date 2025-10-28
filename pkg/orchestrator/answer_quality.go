@@ -180,13 +180,10 @@ func assessLengthAppropriateness(answerLength int, queryType string) float64 {
 		tooShort = 1  // Even single digit is valid ("4", "7")
 		tooLong = 500 // Long explanations are suspicious (asked for number, got essay)
 	case "definition":
-		// Definitions should be comprehensive but focused
-		// UPDATED 2025-10-20: Raised optimal from 500→1500 to reward thorough explanations
-		// Real-world testing showed 2154-char excellent answer scored only 0.95, then 1.05 (still too low!)
-		// Target: 2000-2500 char answers should score 1.15-1.2 (reward comprehensive definitions)
-		optimal = 1500
-		tooShort = 100
-		tooLong = 4000
+		// Definitions should be comprehensive but focused (aligned with 160-token budget)
+		optimal = 450
+		tooShort = 120
+		tooLong = 1200
 	case "factual":
 		// Factual answers: moderate length
 		optimal = 300
@@ -286,15 +283,29 @@ func assessQueryResponsiveness(answer string, query string) (float64, int, int) 
 		"be": true, "been": true, "being": true, "have": true, "has": true,
 		"had": true, "to": true, "of": true, "in": true, "on": true, "at": true,
 		"by": true, "for": true, "from": true, "with": true, "about": true,
+		"explain": true, "describe": true, "define": true, "give": true,
+		"provide": true, "list": true, "outline": true, "summarize": true,
+		"tell": true, "show": true, "detail": true,
+	}
+
+	synonyms := map[string][]string{
+		"mechanism": {"mechanisms", "method", "methods", "process", "processes", "approach", "approaches", "technique", "techniques", "characteristic", "characteristics"},
+		"example":   {"examples", "case study", "case studies", "illustration", "illustrations"},
 	}
 
 	// Tokenize query and filter stopwords
 	queryLower := strings.ToLower(query)
 	words := regexp.MustCompile(`\w+`).FindAllString(queryLower, -1)
 	keyTerms := []string{}
+	seenTerms := make(map[string]struct{})
 	for _, word := range words {
-		if len(word) > 2 && !stopwords[word] {
-			keyTerms = append(keyTerms, word)
+		term := normalizeQueryTerm(word)
+		if len(term) > 2 && !stopwords[term] {
+			if _, ok := seenTerms[term]; ok {
+				continue
+			}
+			seenTerms[term] = struct{}{}
+			keyTerms = append(keyTerms, term)
 		}
 	}
 
@@ -307,7 +318,7 @@ func assessQueryResponsiveness(answer string, query string) (float64, int, int) 
 	answerLower := strings.ToLower(answer)
 	matchCount := 0
 	for _, term := range keyTerms {
-		if strings.Contains(answerLower, term) {
+		if termMatched(answerLower, term, synonyms) {
 			matchCount++
 		}
 	}
@@ -320,6 +331,61 @@ func assessQueryResponsiveness(answer string, query string) (float64, int, int) 
 	score := 0.6 + (matchRatio * 0.4) // Linear ramp: 0.6 → 1.0
 
 	return score, matchCount, len(keyTerms)
+}
+
+func normalizeQueryTerm(term string) string {
+	term = strings.TrimSpace(term)
+	if term == "" {
+		return term
+	}
+	return stemTerm(term)
+}
+
+func stemTerm(term string) string {
+	switch {
+	case strings.HasSuffix(term, "ies") && len(term) > 3:
+		return strings.TrimSuffix(term, "ies") + "y"
+	case strings.HasSuffix(term, "ing") && len(term) > 4:
+		return strings.TrimSuffix(term, "ing")
+	case strings.HasSuffix(term, "ed") && len(term) > 3:
+		return strings.TrimSuffix(term, "ed")
+	case strings.HasSuffix(term, "s") && len(term) > 3:
+		return strings.TrimSuffix(term, "s")
+	default:
+		return term
+	}
+}
+
+func termMatched(answerLower, term string, synonyms map[string][]string) bool {
+	variants := []string{term}
+	base := stemTerm(term)
+	if base != term {
+		variants = append(variants, base)
+	}
+
+	if extra, ok := synonyms[term]; ok {
+		variants = append(variants, extra...)
+	}
+	if extra, ok := synonyms[base]; ok {
+		variants = append(variants, extra...)
+	}
+
+	seen := make(map[string]struct{}, len(variants))
+	for _, variant := range variants {
+		variant = strings.TrimSpace(variant)
+		if variant == "" {
+			continue
+		}
+		if _, ok := seen[variant]; ok {
+			continue
+		}
+		seen[variant] = struct{}{}
+		if strings.Contains(answerLower, variant) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // assessUncertainty detects hedge words and uncertainty markers.

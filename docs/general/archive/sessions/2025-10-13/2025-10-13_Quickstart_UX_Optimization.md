@@ -6,7 +6,7 @@ updated: 2025-10-13
 
 # Quickstart UX Optimization
 
-## Overview
+# # Overview
 
 Implemented 4 developer experience enhancements to make the quickstart pipeline more observable, faster, and more user-friendly:
 
@@ -15,9 +15,9 @@ Implemented 4 developer experience enhancements to make the quickstart pipeline 
 3. **Viper Prefetch** - Pre-load config values for speed
 4. **Progress Indicators** - Show spinners during long operations
 
-## Implementation Details
+# # Implementation Details
 
-### 1. Phase Timing Breakdown
+# ## 1. Phase Timing Breakdown
 
 **File**: `scripts/quickstart/common.sh`
 
@@ -50,7 +50,7 @@ Implemented 4 developer experience enhancements to make the quickstart pipeline 
 - **Performance tracking**: Identify slow phases for optimization
 - **User feedback**: Clear indication of progress
 
-### 2. Enhanced Preflight Checks
+# ## 2. Enhanced Preflight Checks
 
 **File**: `scripts/quickstart/prepare.sh`
 
@@ -90,7 +90,7 @@ Implemented 4 developer experience enhancements to make the quickstart pipeline 
 - Before any `.env` loading or configuration
 - Blocks pipeline if critical issues found
 
-### 3. Viper Prefetch
+# ## 3. Viper Prefetch
 
 **File**: `scripts/quickstart/viper_bridge.sh`
 
@@ -99,15 +99,15 @@ Implemented 4 developer experience enhancements to make the quickstart pipeline 
 **Mechanism**:
 ```bash
 qs_viper_prefetch() {
-  # Run all common config queries in parallel (6 processes)
+# Run all common config queries in parallel (6 processes)
   qs_viper_get "REGISTRY" "localhost:5000" >/dev/null 2>&1 &
   qs_viper_get "REDIS_HOST" "localhost" >/dev/null 2>&1 &
   qs_viper_get "REDIS_PORT" "6379" >/dev/null 2>&1 &
   qs_viper_get "ORCHESTRATOR_GRPC_PORT" "9000" >/dev/null 2>&1 &
   qs_viper_get "RETRIEVER_GRPC_PORT" "9001" >/dev/null 2>&1 &
   qs_viper_get "API_SERVER_PORT" "8100" >/dev/null 2>&1 &
-  
-  # Wait for all to complete
+
+# Wait for all to complete
   wait
 }
 ```
@@ -132,7 +132,7 @@ qs_viper_prefetch() {
 - TTL: 60 seconds (mtime-based)
 - Cleanup: Automatic on shell exit (trap)
 
-### 4. Progress Indicators
+# ## 4. Progress Indicators
 
 **File**: `scripts/lib/common.sh`
 
@@ -189,9 +189,9 @@ Building Docker image ⠹
 
 **Why Braille?**: Single-width Unicode characters that animate smoothly
 
-## Integration Points
+# # Integration Points
 
-### Modified Files
+# ## Modified Files
 
 1. **scripts/quickstart/common.sh** (+40 lines)
    - Added timing infrastructure
@@ -215,7 +215,7 @@ Building Docker image ⠹
 5. **scripts/bootstrap/quickstart.sh** (+2 lines)
    - Calls `qs_print_timing_summary()` at end
 
-### Usage Examples
+# ## Usage Examples
 
 **Run quickstart with new features**:
 ```bash
@@ -254,7 +254,7 @@ Building orchestrator ⠹
 
 **Using spinner in custom scripts**:
 ```bash
-#!/usr/bin/env bash
+# !/usr/bin/env bash
 source scripts/lib/common.sh
 
 # Long operation
@@ -269,9 +269,9 @@ flux_spinner $! "Computing results"
 echo "Done!"
 ```
 
-## Testing
+# # Testing
 
-### Unit Tests (Manual)
+# ## Unit Tests (Manual)
 
 **Test 1: Preflight failures**
 ```bash
@@ -321,7 +321,7 @@ sleep 5 2>&1 | cat & flux_spinner $! "Testing spinner"
 # Expected: Static message, no animation
 ```
 
-### Integration Tests
+# ## Integration Tests
 
 **Full quickstart run**:
 ```bash
@@ -343,16 +343,16 @@ tail -20 quickstart_output.log | grep "Phase Timings"
 - ✅ No functional regressions
 - ✅ All services start successfully
 
-## Performance Metrics
+# # Performance Metrics
 
-### Before Optimization
+# ## Before Optimization
 
 - **Config access**: ~0.5s per `go run` × ~18 calls = ~9s overhead
 - **Error feedback**: Failures discovered late (after builds)
 - **Observability**: No visibility into phase durations
 - **User experience**: "Is it frozen?" confusion during long operations
 
-### After Optimization
+# ## After Optimization
 
 - **Config access**: ~0.5s prefetch + ~0.001s × 18 calls = ~0.5s overhead
   - **Savings: ~8.5s per quickstart run**
@@ -363,7 +363,7 @@ tail -20 quickstart_output.log | grep "Phase Timings"
 - **User experience**: Spinners show progress during long operations
   - **Value: Less confusion, better perceived performance**
 
-### Benchmarks
+# ## Benchmarks
 
 **Viper Prefetch** (10 iterations):
 ```
@@ -385,9 +385,9 @@ Per phase: <1ms (negligible)
 Summary:   <10ms (negligible)
 ```
 
-## Future Enhancements
+# # Future Enhancements
 
-### Short-term (Next Week)
+# ## Short-term (Next Week)
 
 1. **Spinner integration in build.sh**:
    ```bash
@@ -404,7 +404,7 @@ Summary:   <10ms (negligible)
    - Offer to install: `sudo apt install -y jq curl`
    - Proceed after user confirms
 
-### Medium-term (Next Month)
+# ## Medium-term (Next Month)
 
 1. **Historical timing database**:
    - Store timing data in `logs/quickstart_timings.json`
@@ -421,7 +421,7 @@ Summary:   <10ms (negligible)
    - Show dependency graph: `prepare → build → deploy`
    - Optimize critical path
 
-### Long-term (Future)
+# ## Long-term (Future)
 
 1. **Smart caching**:
    - Hash config files (`.env`, `config.toml`)
@@ -438,20 +438,20 @@ Summary:   <10ms (negligible)
    - "Docker daemon not running. Start it? [y/N]"
    - `sudo systemctl start docker` on user consent
 
-## Documentation Updates
+# # Documentation Updates
 
-### Files to Update
+# ## Files to Update
 
 1. **README.md**: Mention timing output
 2. **AGENTS.md**: Document new patterns
 3. **Build_Configuration.md**: Add prefetch section
 4. **Development_Workflow.md**: Update preflight info
 
-### Example Additions
+# ## Example Additions
 
 **AGENTS.md**:
 ```markdown
-## Developer Workflows
+# # Developer Workflows
 
 **Quickstart with timing**:
 ```bash
@@ -468,7 +468,7 @@ long_command & flux_spinner $! "Working"
 
 **Development_Workflow.md**:
 ```markdown
-## Preflight Checks
+# # Preflight Checks
 
 The quickstart pipeline runs automatic preflight checks:
 - Required commands: go, docker, git, curl, jq
@@ -484,7 +484,7 @@ QUICKSTART_SKIP_PREFLIGHT=1 ./scripts/quickstart.sh
 ```
 ```
 
-## Rollback Plan
+# # Rollback Plan
 
 If any feature causes issues:
 
@@ -497,7 +497,7 @@ git checkout scripts/quickstart/common.sh scripts/bootstrap/quickstart.sh
 ```bash
 # Edit prepare.sh, comment out:
 # if ! quickstart_preflight; then
-#   flux_die "Preflight checks failed"
+# flux_die "Preflight checks failed"
 # fi
 ```
 
@@ -513,10 +513,10 @@ git checkout scripts/lib/common.sh
 # Don't use flux_spinner in new code
 ```
 
-## Changelog Entry
+# # Changelog Entry
 
 ```markdown
-### Changed
+# ## Changed
 - **Quickstart UX**: Added phase timing breakdown, preflight checks, viper prefetch, and progress indicators
   - Phase timing: Track and display time spent in each quickstart phase
   - Preflight checks: Fail fast on missing prerequisites (go, docker, git, curl, jq)
@@ -528,7 +528,7 @@ git checkout scripts/lib/common.sh
   - User experience: Better feedback, less "is it frozen?" confusion
 ```
 
-## Summary
+# # Summary
 
 Implemented 4 UX enhancements to quickstart pipeline:
 - **Phase Timing**: Track and display duration of each phase

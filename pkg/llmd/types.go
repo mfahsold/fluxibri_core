@@ -34,6 +34,7 @@ package llmd
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Request validation errors
@@ -44,6 +45,7 @@ var (
 	ErrInvalidTopP          = errors.New("top_p must be 0.0-1.0")
 	ErrInvalidMaxTokens     = errors.New("max_tokens must be positive")
 	ErrTooManyStopSequences = errors.New("stop sequences limited to 4")
+	ErrEmptyEmbeddingInput  = errors.New("embedding input is required")
 )
 
 // Stream errors
@@ -194,6 +196,45 @@ type CompletionStreamChoice struct {
 
 	// LogProbs contains token probabilities (if requested)
 	LogProbs *CompletionLogProbs `json:"logprobs,omitempty"`
+}
+
+// EmbeddingRequest represents a request to /v1/embeddings.
+type EmbeddingRequest struct {
+	Model string   `json:"model"`
+	Input []string `json:"input"`
+	User  string   `json:"user,omitempty"`
+}
+
+// Validate checks if the embedding request is valid.
+func (r *EmbeddingRequest) Validate() error {
+	if strings.TrimSpace(r.Model) == "" {
+		return ErrEmptyModel
+	}
+	if len(r.Input) == 0 {
+		return ErrEmptyEmbeddingInput
+	}
+	return nil
+}
+
+// EmbeddingResponse is a response from /v1/embeddings.
+type EmbeddingResponse struct {
+	Object string            `json:"object"`
+	Data   []EmbeddingVector `json:"data"`
+	Model  string            `json:"model"`
+	Usage  *EmbeddingUsage   `json:"usage,omitempty"`
+}
+
+// EmbeddingVector represents a single embedding result entry.
+type EmbeddingVector struct {
+	Object    string    `json:"object"`
+	Index     int       `json:"index"`
+	Embedding []float64 `json:"embedding"`
+}
+
+// EmbeddingUsage records token usage for embedding operations.
+type EmbeddingUsage struct {
+	PromptTokens int `json:"prompt_tokens"`
+	TotalTokens  int `json:"total_tokens"`
 }
 
 // ModelsResponse is a response from /v1/models

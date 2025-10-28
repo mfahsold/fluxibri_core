@@ -1,13 +1,8 @@
----
-title: "ARM64 Quick Start Card"
-summary: One-page reference for running Fluxibri on ARM64 systems
-updated: 2025-10-08
----
-
 # 🚀 Fluxibri ARM64 Quick Start
 
-## Prerequisites Verified ✅
-```bash
+# # Prerequisites Verified ✅
+
+``` bash
 # Check architecture
 uname -m  # Should show: aarch64
 
@@ -16,10 +11,11 @@ ls -lh third_party/llama.cpp/build/arm64/bin/llama-server
 # Should exist: 3.9MB binary
 ```
 
-## Start Services (3 Steps)
+# # Start Services (3 Steps)
 
-### 1. Start llama-server
-```bash
+# ## 1. Start llama-server
+
+``` bash
 cd third_party/llama.cpp/build/arm64
 
 # Start in background
@@ -35,29 +31,36 @@ curl http://localhost:8081/health
 # Expected: {"status":"ok"}
 ```
 
-### 2. Launch the Fluxibri stack (TUI-first)
-```bash
+# ## 2. Launch the Fluxibri stack (TUI-first)
+
+``` bash
 cd ~/fluxibri_core
 ./fluxibri up
 ```
 
-- Default start: pick **Quick Up** in the TUI menu.
-- Headless automation: `./fluxibri up --non-interactive` (same flow, no TUI).
-- Smoke-check before reporting issues: `./fluxibri up --preflight`.
+-   Default start: pick **Quick Up** in the TUI menu.
+-   Headless automation: `./fluxibri up --non-interactive` (same flow,
+    no TUI).
+-   Smoke-check before reporting issues: `./fluxibri up --preflight`.
 
-> ⚠️ Only fall back to direct `docker compose` commands when the TUI cannot run (for example, no TTY available during emergency triage). In that case, mirror the profile the TUI would select:
-> ```bash
+> ⚠️ Only fall back to direct `docker compose` commands when the TUI
+> cannot run (for example, no TTY available during emergency triage). In
+> that case, mirror the profile the TUI would select:
+>
+> ``` bash
 > cd ~/fluxibri_core
 > docker compose -f deploy/compose/docker-compose.yml --profile single up -d
 > ```
 
-### 3. Run a quick inference check
-```bash
+# ## 3. Run a quick inference check
+
+``` bash
 ./fluxibri ask "hello arm64"
 ```
 
-## Stop Services
-```bash
+# # Stop Services
+
+``` bash
 # Stop stack via CLI (preferred)
 ./fluxibri down
 
@@ -66,12 +69,14 @@ pkill llama-server
 ```
 
 Fallback (no CLI available):
-```bash
+
+``` bash
 docker compose -f deploy/compose/docker-compose.yml --profile single down
 ```
 
-## Health Checks
-```bash
+# # Health Checks
+
+``` bash
 # llama-server
 curl http://localhost:8081/health
 
@@ -85,25 +90,37 @@ docker ps
 REDIS_PORT=6379 ./fluxibri self-check
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-| Problem | Solution |
-|---------|----------|
-| "exec format error" | Use local llama-server (not Docker) |
-| Port 8081 busy | Change port in .env: `LLAMA_SERVER_ENDPOINT=http://localhost:8082` |
-| Redis connection refused | Set: `REDIS_PORT=6379` in .env |
-| Build fails with C++ linker errors | Verify: `echo $CGO_LDFLAGS` ends with `-lstdc++` |
+  ---------------------------------------------------------------------------------
+  Problem                           Solution
+  --------------------------------- -----------------------------------------------
+  "exec format error"               Use local llama-server (not Docker)
 
-## Documentation
-- Full guide: `docs/technical/guides/ARM64_LlamaServer_Setup.md`
-- Test results: `docs/technical/testing/ARM64_Setup_Test_Results_2025-10-04.md`
-- TUI fixes: `docs/technical/fixes/TUI_and_Linker_Fixes_2025-10-04.md`
+  Port 8081 busy                    Change port in .env:
+                                    `LLAMA_SERVER_ENDPOINT=http://localhost:8082`
 
-## Performance
-- llama-server CPU: ~26% idle, 60-80% during inference
-- llama-server Memory: ~3GB for Q4_K_M model
-- Stack startup: ~19 seconds
-- All services running on native ARM64 (no emulation)
+  Redis connection refused          Set: `REDIS_PORT=6379` in .env
 
----
-✅ **Validated on:** ThinkPad T14s Gen 6 (ARM64), Ubuntu 24.04, 2025-10-04
+  Build fails with C++ linker       Verify: `echo $CGO_LDFLAGS` ends with
+  errors                            `-lstdc++`
+  ---------------------------------------------------------------------------------
+
+# # Documentation
+
+-   Full guide: `docs/technical/guides/ARM64_LlamaServer_Setup.md`
+-   Test results:
+    `docs/technical/testing/ARM64_Setup_Test_Results_2025-10-04.md`
+-   TUI fixes: `docs/technical/fixes/TUI_and_Linker_Fixes_2025-10-04.md`
+
+# # Performance
+
+-   llama-server CPU: \~26% idle, 60-80% during inference
+-   llama-server Memory: \~3GB for Q4_K_M model
+-   Stack startup: \~19 seconds
+-   All services running on native ARM64 (no emulation)
+
+------------------------------------------------------------------------
+
+✅ **Validated on:** ThinkPad T14s Gen 6 (ARM64), Ubuntu 24.04,
+2025-10-04

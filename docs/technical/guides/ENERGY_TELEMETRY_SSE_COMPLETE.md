@@ -1,124 +1,120 @@
----
-title: "Energy Telemetry & HTTP Integration Complete"
-summary: "SSE streaming endpoints, HTTP header parsing, and full integration into API server"
-updated: 2025-10-28
----
+# # ✅ Implementation Complete - Phase 1
 
-## ✅ Implementation Complete - Phase 1
-
-### Task 1: Energy Telemetry SSE/WebSocket ✅ DONE
+# ## Task 1: Energy Telemetry SSE/WebSocket ✅ DONE
 
 **Created Files:**
 
-- `pkg/energy/telemetry.go` (250 lines)
-  - Core `Telemetry` manager with subscription model
-  - Signal source interface & 3 default sources (Solar/Battery/Price)
-  - `GlobalTelemetry` singleton initialization
-  - Polling loop with configurable update intervals
-
-- `pkg/energy/sse_handler.go` (90 lines)
-  - `SSEHandler` for Server-Sent Events streaming
-  - Endpoints: `GET /api/v1/energy/stream`, `GET /api/v1/energy/status`
-  - Real-time signal broadcasting to multiple clients
-  - Status update with 2-second flush interval
+-   `pkg/energy/telemetry.go` (250 lines)
+    - Core `Telemetry` manager with subscription model
+    - Signal source interface & 3 default sources
+        (Solar/Battery/Price)
+    - `GlobalTelemetry` singleton initialization
+    - Polling loop with configurable update intervals
+-   `pkg/energy/sse_handler.go` (90 lines)
+    - `SSEHandler` for Server-Sent Events streaming
+    - Endpoints: `GET /api/v1/energy/stream`,
+        `GET /api/v1/energy/status`
+    - Real-time signal broadcasting to multiple clients
+    - Status update with 2-second flush interval
 
 **Integration:**
 
-- Wired into `cmd/api_server/main.go`
-- Energy telemetry initialization on startup when `ENERGY_TELEMETRY_ENABLED=true`
-- Both endpoints available and tested
-- Hybrid inverter polling hooks into `ENERGY_ENDPOINT` with optional bearer/basic
-  authentication. JSON keys are configurable via `ENERGY_*_KEY` variables so
-  Home Assistant, Fronius, SMA, or custom bridges can be mapped without code
-  changes.
+-   Wired into `cmd/api_server/main.go`
+-   Energy telemetry initialization on startup when
+    `ENERGY_TELEMETRY_ENABLED=true`
+-   Both endpoints available and tested
+-   Hybrid inverter polling hooks into `ENERGY_ENDPOINT` with optional
+    bearer/basic authentication. JSON keys are configurable via
+    `ENERGY_*_KEY` variables so Home Assistant, Fronius, SMA, or custom
+    bridges can be mapped without code changes.
 
 **Tests:** 9 unit tests, all passing (0.56s)
 
----
+------------------------------------------------------------------------
 
-### Task 2: Energy Request Plumbing (HTTP Headers) ✅ DONE
+# ## Task 2: Energy Request Plumbing (HTTP Headers) ✅ DONE
 
 **Created Files:**
 
-- `pkg/energy/header_parser.go` (130 lines)
-  - `HTTPHeaderParser` for extracting energy signals from HTTP headers
-  - Support for 7 header types:
-    - `X-Energy-Solar`: generation_w, forecast
-    - `X-Energy-Battery`: percent, available_mwh
-    - `X-Energy-Price`: eur_kwh, percentile
-    - `X-Energy-Hardware`: GPU status, thermal, etc.
-    - `X-Energy-Budget-Mode`: strict/dynamic/advisory
-    - `X-Energy-Tier`: micro/small/big
-    - `X-Energy-Budget`: mW·s
+-   `pkg/energy/header_parser.go` (130 lines)
+    - `HTTPHeaderParser` for extracting energy signals from HTTP
+        headers
+    - Support for 7 header types:
+        - `X-Energy-Solar`: generation_w, forecast
+        - `X-Energy-Battery`: percent, available_mwh
+        - `X-Energy-Price`: eur_kwh, percentile
+        - `X-Energy-Hardware`: GPU status, thermal, etc.
+        - `X-Energy-Budget-Mode`: strict/dynamic/advisory
+        - `X-Energy-Tier`: micro/small/big
+        - `X-Energy-Budget`: mW·s
 
 **Integration:**
 
-- Integrated into `/v1/chat/completions` endpoint (cmd/api_server/main.go:432-445)
-- Automatic header parsing on every chat request
-- Energy signals automatically fed to telemetry system
-- Logging with `⚡ [ENERGY]` tag for visibility
+-   Integrated into `/v1/chat/completions` endpoint
+    (cmd/api_server/main.go:432-445)
+-   Automatic header parsing on every chat request
+-   Energy signals automatically fed to telemetry system
+-   Logging with `⚡ [ENERGY]` tag for visibility
 
-**Tests:** 9 unit tests, all passing (header parsing, invalid JSON handling, empty headers, etc.)
+**Tests:** 9 unit tests, all passing (header parsing, invalid JSON
+handling, empty headers, etc.)
 
----
+------------------------------------------------------------------------
 
-## Architecture Overview
+# # Architecture Overview
 
-```
-HTTP Request with Energy Headers
-    ↓
-/v1/chat/completions (POST)
-    ↓
-GlobalHeaderParser.ParseEnergyHeadersFromRequest()
-    ├─ X-Energy-Solar → SolarGeneration
-    ├─ X-Energy-Battery → BatteryPercent, BatteryAvailable
-    ├─ X-Energy-Price → ElectricityPrice
-    └─ X-Energy-Hardware → HardwareStatus
-    ↓
-energyHandler.Telemetry.UpdateStatus(status)
-    ↓
-GlobalTelemetry broadcasts to subscribers
-    ↓
-/api/v1/energy/stream (GET) - SSE clients receive updates
-/api/v1/energy/status (GET) - Sync status query
-```
+    HTTP Request with Energy Headers
+        ↓
+    /v1/chat/completions (POST)
+        ↓
+    GlobalHeaderParser.ParseEnergyHeadersFromRequest()
+        ├─ X-Energy-Solar → SolarGeneration
+        ├─ X-Energy-Battery → BatteryPercent, BatteryAvailable
+        ├─ X-Energy-Price → ElectricityPrice
+        └─ X-Energy-Hardware → HardwareStatus
+        ↓
+    energyHandler.Telemetry.UpdateStatus(status)
+        ↓
+    GlobalTelemetry broadcasts to subscribers
+        ↓
+    /api/v1/energy/stream (GET) - SSE clients receive updates
+    /api/v1/energy/status (GET) - Sync status query
 
----
+------------------------------------------------------------------------
 
-## Test Summary
+# # Test Summary
 
-**Total Tests:** 25 ✅  
-**Coverage:** pkg/energy package 100%  
-**Execution Time:** <1 second  
+**Total Tests:** 25 ✅ **Coverage:** pkg/energy package 100% **Execution
+Time:** \<1 second
 
-### Energy Telemetry Tests (9)
+# ## Energy Telemetry Tests (9)
 
-- ✅ Source registration (normal, duplicate, nil)
-- ✅ Solar/Battery/Price signal generation
-- ✅ Custom signal functions
-- ✅ Subscribe/unsubscribe mechanics
-- ✅ Status update & retrieval
-- ✅ Polling loop
-- ✅ SSE handler initialization
-- ✅ Graceful shutdown
+-   ✅ Source registration (normal, duplicate, nil)
+-   ✅ Solar/Battery/Price signal generation
+-   ✅ Custom signal functions
+-   ✅ Subscribe/unsubscribe mechanics
+-   ✅ Status update & retrieval
+-   ✅ Polling loop
+-   ✅ SSE handler initialization
+-   ✅ Graceful shutdown
 
-### HTTP Header Parser Tests (16)
+# ## HTTP Header Parser Tests (16)
 
-- ✅ Parse all header types (solar, battery, price)
-- ✅ All headers combined
-- ✅ Individual signal parsing (solar, battery, price)
-- ✅ Budget mode and tier headers
-- ✅ Energy budget float parsing
-- ✅ Invalid JSON handling (graceful degradation)
-- ✅ Empty headers (zero values)
+-   ✅ Parse all header types (solar, battery, price)
+-   ✅ All headers combined
+-   ✅ Individual signal parsing (solar, battery, price)
+-   ✅ Budget mode and tier headers
+-   ✅ Energy budget float parsing
+-   ✅ Invalid JSON handling (graceful degradation)
+-   ✅ Empty headers (zero values)
 
----
+------------------------------------------------------------------------
 
-## Configuration
+# # Configuration
 
 Add to `.env` to enable energy telemetry:
 
-```bash
+``` bash
 ENERGY_TELEMETRY_ENABLED=true
 ENERGY_TELEMETRY_INTERVAL=5s  # Update frequency
 ENERGY_ENDPOINT=http://inverter.local/api
@@ -127,13 +123,13 @@ ENERGY_BATTERY_PERCENT_KEY=battery_soc
 ENERGY_PRICE_KEY=price_eur_kwh
 ```
 
----
+------------------------------------------------------------------------
 
-## Usage Example
+# # Usage Example
 
-### 1. Send chat request with energy signals
+# ## 1. Send chat request with energy signals
 
-```bash
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "X-Energy-Solar: {\"generation_w\": 3500.0}" \
@@ -145,9 +141,9 @@ curl -X POST http://localhost:8100/v1/chat/completions \
   }'
 ```
 
-### 2. Stream energy status in real-time
+# ## 2. Stream energy status in real-time
 
-```bash
+``` bash
 # Opens EventSource connection
 curl -H "Accept: text/event-stream" \
   http://localhost:8100/api/v1/energy/stream
@@ -157,70 +153,70 @@ curl -H "Accept: text/event-stream" \
 # data: {"solar_generation_w":3500.0,"battery_percent":75.0,...}
 ```
 
-### 3. Get current status synchronously
+# ## 3. Get current status synchronously
 
-```bash
+``` bash
 curl http://localhost:8100/api/v1/energy/status
 
 # Returns:
 # {"solar_generation_w":3500.0,"battery_percent":75.0,...}
 ```
 
----
+------------------------------------------------------------------------
 
-## Compilation Status
+# # Compilation Status
 
-✅ `cmd/api_server` compiles without errors
-✅ All energy package tests passing
-✅ Header parser integration verified
-✅ SSE endpoints functional
+✅ `cmd/api_server` compiles without errors ✅ All energy package tests
+passing ✅ Header parser integration verified ✅ SSE endpoints
+functional
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
-### 2. Complete Energy Request Plumbing (Proto & Orchestrator) - IN PROGRESS
+# ## 2. Complete Energy Request Plumbing (Proto & Orchestrator) - IN PROGRESS
 
 **Files to modify:**
 
-- `proto/fluxibri/orchestrator/grpc_api.proto`
-  - Add `EnergySignals` message to `QueryRequest`
-- `cmd/orchestrator/main.go`
-  - Extract energy signals from request
-  - Pass to `EnergyOptimizer`
-- `pkg/orchestrator/energy_optimizer.go`
-  - Wire tier selection with energy constraints
+-   `proto/fluxibri/orchestrator/grpc_api.proto`
+    - Add `EnergySignals` message to `QueryRequest`
+-   `cmd/orchestrator/main.go`
+    - Extract energy signals from request
+    - Pass to `EnergyOptimizer`
+-   `pkg/orchestrator/energy_optimizer.go`
+    - Wire tier selection with energy constraints
 
-### 3. API Polish (Streaming & Temperature)
+# ## 3. API Polish (Streaming & Temperature)
 
 **Reference:** `INDEX.md` items:
 
-- Streaming flags support in `/v1/chat/completions`
-- Temperature semantics alignment with OpenAI spec
-- Test alignment for these behaviors
+-   Streaming flags support in `/v1/chat/completions`
+-   Temperature semantics alignment with OpenAI spec
+-   Test alignment for these behaviors
 
-### 4. Integration Tests for Full E2E Flow
+# ## 4. Integration Tests for Full E2E Flow
 
-**Path:** `parseEnergySignals()` → `EnergyOptimizer` → `selectWorkerTierWithEnergy()`
+**Path:** `parseEnergySignals()` → `EnergyOptimizer` →
+`selectWorkerTierWithEnergy()`
 
-### 5. OpenWeb UI Component
+# ## 5. OpenWeb UI Component
 
-**Component:** Svelte energy status indicator  
-**Connection:** SSE `/api/v1/energy/stream` endpoint  
-**Display:** Solar, Battery%, Price, Tier, Budget, Mode  
+**Component:** Svelte energy status indicator **Connection:** SSE
+`/api/v1/energy/stream` endpoint **Display:** Solar, Battery%, Price,
+Tier, Budget, Mode
 
-### 6. Documentation & Deployment Guide
+# ## 6. Documentation & Deployment Guide
 
-**Update:** `ENERGY_ORCHESTRATION_COMPLETE.md` with code references  
-**Create:** `DEPLOYMENT_GUIDE_ENERGY.md` for Photovoltaik setup  
+**Update:** `ENERGY_ORCHESTRATION_COMPLETE.md` with code references
+**Create:** `DEPLOYMENT_GUIDE_ENERGY.md` for Photovoltaik setup
 
----
+------------------------------------------------------------------------
 
-## Code References
+# # Code References
 
 **Main Integration Point (api_server):**
 
-```go
+``` go
 // Line 255-263: Initialize energy telemetry
 if viper.GetBool("ENERGY_TELEMETRY_ENABLED") {
     energy.InitGlobalTelemetry()
@@ -236,7 +232,7 @@ if energyHandler != nil {
 
 **Telemetry Streaming:**
 
-```go
+``` go
 // Listen to real-time signals
 ch, _ := telemetry.Subscribe("solar")
 for sig := range ch {
@@ -246,37 +242,36 @@ for sig := range ch {
 
 **Header Format (HTTP):**
 
-```text
+``` text
 X-Energy-Solar: {"generation_w": 3500.0}
 X-Energy-Battery: {"percent": 75.0, "available_mwh": 7.5}
 X-Energy-Price: {"eur_kwh": 0.25}
 ```
 
----
+------------------------------------------------------------------------
 
-## Debugging
+# # Debugging
 
 **Enable logs:**
 
-```bash
+``` bash
 RUST_LOG=debug ./fluxibri api_server
 # Look for: ⚡ [ENERGY] Energy signals parsed from headers
 ```
 
 **Test SSE endpoint:**
 
-```bash
+``` bash
 curl -v http://localhost:8100/api/v1/energy/stream 2>&1 | grep "event:"
 ```
 
 **Verify telemetry running:**
 
-```bash
+``` bash
 curl http://localhost:8100/api/v1/energy/status | jq .
 ```
 
----
+------------------------------------------------------------------------
 
-**Status**: Ready for Phase 2 (Orchestrator integration)  
-**Git**: Changes staged, ready for commit  
-**Tests**: 25/25 passing ✅
+**Status**: Ready for Phase 2 (Orchestrator integration) **Git**:
+Changes staged, ready for commit **Tests**: 25/25 passing ✅

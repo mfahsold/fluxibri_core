@@ -1,18 +1,13 @@
----
-title: ONNX Pipeline Plan
-summary: Steps to turn the ONNX backend into a full prompt-to-answer implementation.
-updated: 2026-07-30
----
-
 # ONNX Pipeline Plan
 
 A hummingbird chirps with meaning when every token flows in tune.
 
-This concept sketches the work required to run Phi-3 or similar models through ONNX Runtime and generate real answers.
+This concept sketches the work required to run Phi-3 or similar models
+through ONNX Runtime and generate real answers.
 
-## Pseudocode outline
+# # Pseudocode outline
 
-```go
+``` go
 func initSession(path string, threads int) (*ort.DynamicAdvancedSession, error) {
     if err := ort.InitializeEnvironment(); err != nil { return nil, err }
     opts, _ := ort.NewSessionOptions()
@@ -43,19 +38,25 @@ func generate(sess *ort.DynamicAdvancedSession, prompt string, max int) (string,
 }
 ```
 
-## Installation notes
+# # Installation notes
 
-Follow the [official ONNX Runtime installation guide](https://onnxruntime.ai/docs/install/#cccwinml-installs)
-to install the native library. The helper script `scripts/setup_onnxruntime.sh`
-uses these instructions as a baseline and falls back to a Python wheel when no
-system package is available. Run `go run ./cmd/loadenv` and source
-`local_env/onnx_env.sh` after installation so `LD_LIBRARY_PATH` points at the runtime.
+Follow the [official ONNX Runtime installation
+guide](https://onnxruntime.ai/docs/install/#cccwinml-installs) to
+install the native library. The helper script
+`scripts/setup_onnxruntime.sh` uses these instructions as a baseline and
+falls back to a Python wheel when no system package is available. Run
+`go run ./cmd/loadenv` and source `local_env/onnx_env.sh` after
+installation so `LD_LIBRARY_PATH` points at the runtime.
 
-## Next steps
+# # Next steps
 
-1. **Sampling strategy** – start with greedy decoding, then add nucleus or top‑k sampling.
-2. **Update docs** – adjust Quickstart and Troubleshooting once the ONNX backend returns real text.
+1.  **Sampling strategy** -- start with greedy decoding, then add
+    nucleus or top‑k sampling.
+2.  **Update docs** -- adjust Quickstart and Troubleshooting once the
+    ONNX backend returns real text.
 
-## Takeaway
+# # Takeaway
 
-With a proper tokenizer and decoding loop, the ONNX backend lets Fluxibri answer questions on lightweight hardware without echoing the prompt back.
+With a proper tokenizer and decoding loop, the ONNX backend lets
+Fluxibri answer questions on lightweight hardware without echoing the
+prompt back.

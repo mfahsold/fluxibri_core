@@ -1,146 +1,158 @@
----
-title: "Worker Backend Empty Output Investigation"
-summary: Root cause analysis for worker_big returning empty responses with zero confidence
-updated: 2025-10-14
----
-
 # Worker Backend Empty Output Investigation
 
-## Problem Statement
+# # Problem Statement
 
-Queries routed through the worker cascade return "unable to derive an answer" with confidence=0.00. Investigation shows that **worker_small generates tokens correctly** but **worker_big returns empty output** after ~39 seconds of processing.
+Queries routed through the worker cascade return "unable to derive an
+answer" with confidence=0.00. Investigation shows that **worker_small
+generates tokens correctly** but **worker_big returns empty output**
+after \~39 seconds of processing.
 
-## Symptoms
+# # Symptoms
 
-1. **User-facing symptom**:
-   ```bash
-   $ ./fluxibri ask "What is 2+2?"
-   I'm sorry, I was unable to derive an answer from the available context.
-   ```
+1.  **User-facing symptom**:
 
-2. **Orchestrator logs** (critical evidence):
-   ```json
-   {
-     "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt2",
-     "tier": "big",
-     "attempt": 2,
-     "output_length": 0,
-     "output_preview": "",
-     "prompt_tokens": 0,
-     "completion_tokens": 0,
-     "total_tokens": 0,
-     "tokens_per_second": 0,
-     "generation_ms": 0,
-     "confidence": 0,
-     "threshold": 0.85,
-     "confidence_delta": -0.85
-   }
-   ```
+    ``` bash
+    $ ./fluxibri ask "What is 2+2?"
+    I'm sorry, I was unable to derive an answer from the available context.
+    ```
 
-3. **Worker_big logs** (shows generation completes without tokens):
-   ```json
-   {
-     "msg": "generation started",
-     "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt2",
-     "max_tokens": 512,
-     "temperature": 0,
-     "role": "big"
-   }
-   ...
-   {
-     "msg": "generation finished",
-     "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt2",
-     "status": "ok",
-     "duration_ms": 38903,
-     "tokens": 0  // ← ZERO TOKENS GENERATED
-   }
-   ```
+2.  **Orchestrator logs** (critical evidence):
 
-4. **Worker_small (for comparison)** - works correctly:
-   ```json
-   {
-     "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt1",
-     "tier": "small",
-     "output_length": 848,
-     "output_preview": "1. Clarification: The question asks for the result of a basic arithmetic...",
-     "confidence": 0.75,
-     "threshold": 0.85  // ← Escalates to big due to threshold
-   }
-   ```
+    ``` json
+    {
+      "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt2",
+      "tier": "big",
+      "attempt": 2,
+      "output_length": 0,
+      "output_preview": "",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "tokens_per_second": 0,
+      "generation_ms": 0,
+      "confidence": 0,
+      "threshold": 0.85,
+      "confidence_delta": -0.85
+    }
+    ```
 
-## Root Cause Analysis
+3.  **Worker_big logs** (shows generation completes without tokens):
 
-### Investigation Path
+    ``` json
+    {
+      "msg": "generation started",
+      "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt2",
+      "max_tokens": 512,
+      "temperature": 0,
+      "role": "big"
+    }
+    ...
+    {
+      "msg": "generation finished",
+      "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt2",
+      "status": "ok",
+      "duration_ms": 38903,
+      "tokens": 0  // ← ZERO TOKENS GENERATED
+    }
+    ```
 
-1. **Initial Hypothesis** ❌: Backend configuration issue
-   - **Evidence**: Worker logs show `✅ CGO_LLAMA_INITIALIZED` for both workers
-   - **Conclusion**: Both workers successfully initialized with llama.cpp backend
+4.  **Worker_small (for comparison)** - works correctly:
 
-2. **Second Hypothesis** ❌: Model file missing/corrupt
-   - **Evidence**: Worker_big loads Mistral-7B (4166 MB) successfully
-   - **Conclusion**: Model is accessible and valid
+    ``` json
+    {
+      "job_id": "22e0085a-237d-4bf7-859a-25bce81a9266-attempt1",
+      "tier": "small",
+      "output_length": 848,
+      "output_preview": "1. Clarification: The question asks for the result of a basic arithmetic...",
+      "confidence": 0.75,
+      "threshold": 0.85  // ← Escalates to big due to threshold
+    }
+    ```
 
-3. **Third Hypothesis** ✅: **Stop sequence triggering immediately**
-   - **Evidence**:
-     * Environment: `STREAM_STOP_SEQUENCES=<end_of_turn>`
-     * Worker code: Checks stop sequences BEFORE emitting tokens (`pkg/llm_service/llama_native.go:526`)
-     * Generation runs for 38.9 seconds (model is processing!)
-     * Zero tokens emitted (callback never called)
-   - **Conclusion**: Model generates `<end_of_turn>` as **first token**, triggering immediate stop
+# # Root Cause Analysis
 
-### Why This Affects Only worker_big
+# ## Investigation Path
+
+1.  **Initial Hypothesis** ❌: Backend configuration issue
+    - **Evidence**: Worker logs show `✅ CGO_LLAMA_INITIALIZED` for
+        both workers
+    - **Conclusion**: Both workers successfully initialized with
+        llama.cpp backend
+2.  **Second Hypothesis** ❌: Model file missing/corrupt
+    - **Evidence**: Worker_big loads Mistral-7B (4166 MB) successfully
+    - **Conclusion**: Model is accessible and valid
+3.  **Third Hypothesis** ✅: **Stop sequence triggering immediately**
+    - **Evidence**:
+        - Environment: `STREAM_STOP_SEQUENCES=<end_of_turn>`
+        - Worker code: Checks stop sequences BEFORE emitting tokens
+            (`pkg/llm_service/llama_native.go:526`)
+        - Generation runs for 38.9 seconds (model is processing!)
+        - Zero tokens emitted (callback never called)
+    - **Conclusion**: Model generates `<end_of_turn>` as **first
+        token**, triggering immediate stop
+
+# ## Why This Affects Only worker_big
 
 **Critical Difference**: Chat template behavior varies by model.
 
-**worker_small** (Phi-3.5-mini):
-- Template format: `<|user|>` → `<|assistant|>`
-- First token: Likely starts with actual content
-- Result: Tokens generated normally
+**worker_small** (Phi-3.5-mini): - Template format: `<|user|>` →
+`<|assistant|>` - First token: Likely starts with actual content -
+Result: Tokens generated normally
 
-**worker_big** (Mistral-7B-Instruct-v0.2):
-- Template format: `[INST]` → `[/INST]`
-- **Known issue**: Mistral-Instruct models sometimes emit `<end_of_turn>` immediately after `[/INST]`
-- First token: `<end_of_turn>` (matches stop sequence)
-- Result: Generation stops immediately with zero tokens
+**worker_big** (Mistral-7B-Instruct-v0.2): - Template format: `[INST]` →
+`[/INST]` - **Known issue**: Mistral-Instruct models sometimes emit
+`<end_of_turn>` immediately after `[/INST]` - First token:
+`<end_of_turn>` (matches stop sequence) - Result: Generation stops
+immediately with zero tokens
 
-### Code Flow
+# ## Code Flow
 
-```
-pkg/llm_service/llama_native.go (Generate function):
-1. Apply chat template: formattedPrompt = applyChatTemplate(mdl, prompt, ...)
-2. Tokenize prompt
-3. Decode prompt tokens (KV cache filled)
-4. Generation loop:
-   a. Sample next token: id = llama_sampler_sample(...)
-   b. Convert to text: piece = llama_token_to_piece(...)
-   c. Check stop sequences BEFORE callback:
-      for _, stopSeq := range opts.StopSequences {
-          if strings.HasSuffix(tailToCheck, stopSeq) {
-              shouldStop = true  // ← TRIGGERED ON FIRST TOKEN!
-              break
+    pkg/llm_service/llama_native.go (Generate function):
+        1. Apply chat template: formattedPrompt = applyChatTemplate(mdl, prompt, ...)
+        2. Tokenize prompt
+        3. Decode prompt tokens (KV cache filled)
+        4. Generation loop:
+       a. Sample next token: id = llama_sampler_sample(...)
+       b. Convert to text: piece = llama_token_to_piece(...)
+       c. Check stop sequences BEFORE callback:
+          for _, stopSeq := range opts.StopSequences {
+              if strings.HasSuffix(tailToCheck, stopSeq) {
+                  shouldStop = true  // ← TRIGGERED ON FIRST TOKEN!
+                  break
+              }
           }
-      }
-   d. if shouldStop { break }  // ← Never reaches callback!
-   e. if !cb(piece) { break }  // ← Never executed
-```
+       d. if shouldStop { break }  // ← Never reaches callback!
+       e. if !cb(piece) { break }  // ← Never executed
 
-## Evidence Timeline
+# # Evidence Timeline
 
-| Time | Event | Worker | Tokens | Duration | Status |
-|------|-------|--------|--------|----------|--------|
-| 19:35:00 | Cascade START | orchestrator | - | - | tier=small, threshold=0.85 |
-| 19:35:23 | Small COMPLETE | worker_small | 848 | 23.5s | confidence=0.75 → ESCALATE |
-| 19:35:23 | Big START | worker_big | - | - | max_tokens=512 |
-| 19:36:02 | Big COMPLETE | worker_big | **0** | 38.9s | status=ok (!), tokens=0 |
-| 19:36:02 | Cascade COMPLETE | orchestrator | - | 62.4s | confidence=0.00, answer="" |
+  ------------------------------------------------------------------------------------
+  Time       Event      Worker         Tokens       Duration        Status
+  ---------- ---------- -------------- ------------ --------------- ------------------
+  19:35:00   Cascade    orchestrator   \-           \-              tier=small,
+             START                                                  threshold=0.85
 
-**Key Observation**: Worker_big runs for 38.9 seconds (model is actively processing), but emits zero tokens. No errors logged. This is consistent with stop sequence matching on the first token.
+  19:35:23   Small      worker_small   848          23.5s           confidence=0.75 →
+             COMPLETE                                               ESCALATE
 
-## Configuration Details
+  19:35:23   Big START  worker_big     \-           \-              max_tokens=512
 
-### Environment (worker_big)
+  19:36:02   Big        worker_big     **0**        38.9s           status=ok (!),
+             COMPLETE                                               tokens=0
 
-```bash
+  19:36:02   Cascade    orchestrator   \-           62.4s           confidence=0.00,
+             COMPLETE                                               answer=""
+  ------------------------------------------------------------------------------------
+
+**Key Observation**: Worker_big runs for 38.9 seconds (model is actively
+processing), but emits zero tokens. No errors logged. This is consistent
+with stop sequence matching on the first token.
+
+# # Configuration Details
+
+# ## Environment (worker_big)
+
+``` bash
 STREAM_STOP_SEQUENCES=<end_of_turn>  # ← Root cause
 BIG_MODEL_PATH=/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
 BIG_MODEL_NAME=mistral7b
@@ -148,9 +160,9 @@ FLUXIBRI_BACKEND=llama.cpp
 LLM_DEFAULT_MAX_TOKENS=512
 ```
 
-### Stop Sequence Configuration
+# ## Stop Sequence Configuration
 
-```go
+``` go
 // pkg/simpleworker/simpleworker.go:224
 cfg := &workerConfig{
     stopSeqs: cfgpkg.StreamStopSequences(),  // ← Loads from STREAM_STOP_SEQUENCES
@@ -164,46 +176,45 @@ opts := llmservice.GenerateOptions{
 }
 ```
 
-## Why worker_small Works
+# # Why worker_small Works
 
 **Phi-3.5-mini** chat template (working):
-```
-<|system|>
-You are a helpful AI assistant.
-<|end|>
-<|user|>
-What is 2+2?
-<|end|>
-<|assistant|>
-[GENERATION STARTS HERE - no immediate <end_of_turn>]
-The result of 2 and 2 is 4, according to standard arithmetic rules.
-```
+
+    <|system|>
+    You are a helpful AI assistant.
+    <|end|>
+    <|user|>
+    What is 2+2?
+    <|end|>
+    <|assistant|>
+    [GENERATION STARTS HERE - no immediate <end_of_turn>]
+    The result of 2 and 2 is 4, according to standard arithmetic rules.
 
 **Mistral-7B-Instruct-v0.2** chat template (broken):
-```
-[INST]
-<<SYS>>
-You are a helpful AI assistant.
-<</SYS>>
 
-What is 2+2?
-[/INST]
-<end_of_turn>[GENERATION WOULD START HERE - but stops immediately]
-```
+    [INST]
+    <<SYS>>
+    You are a helpful AI assistant.
+    <</SYS>>
 
-## Solution Options
+    What is 2+2?
+    [/INST]
+    <end_of_turn>[GENERATION WOULD START HERE - but stops immediately]
 
-### Option 1: Remove Global Stop Sequence (RECOMMENDED)
+# # Solution Options
 
-**Change**: Remove or adjust `STREAM_STOP_SEQUENCES` to be model-specific.
+# ## Option 1: Remove Global Stop Sequence (RECOMMENDED)
 
-**Rationale**:
-- `<end_of_turn>` is specific to certain chat templates (Gemma, Llama 3.x)
-- Mistral uses different tokens (`</s>`, `[/INST]`)
-- llama.cpp already handles EOS tokens via `llama_vocab_is_eog()`
+**Change**: Remove or adjust `STREAM_STOP_SEQUENCES` to be
+model-specific.
+
+**Rationale**: - `<end_of_turn>` is specific to certain chat templates
+(Gemma, Llama 3.x) - Mistral uses different tokens (`</s>`, `[/INST]`) -
+llama.cpp already handles EOS tokens via `llama_vocab_is_eog()`
 
 **Implementation**:
-```bash
+
+``` bash
 # Option A: Disable global stop sequences
 STREAM_STOP_SEQUENCES=""
 
@@ -213,26 +224,28 @@ BIG_MODEL_STOP_SEQ="</s>"              # Mistral
 ```
 
 **Code change** (`pkg/simpleworker/simpleworker.go`):
-```go
+
+``` go
 // Instead of global cfgpkg.StreamStopSequences()
 stopSeqs := getModelSpecificStopSequences(cfg.tier)
 ```
 
-### Option 2: Filter Stop Sequences After Template Application
+# ## Option 2: Filter Stop Sequences After Template Application
 
 **Change**: Detect model type and exclude incompatible stop sequences.
 
 **Implementation** (`pkg/llm_service/llama_native.go`):
-```go
+
+``` go
 func (l *llamaService) Generate(goctx context.Context, prompt string, opts GenerateOptions, cb func(string) bool) error {
     // Detect model type from metadata
     mdl := C.llama_get_model(ctx)
     modelName := l.getModelName(mdl)  // Extract from model metadata
-    
+
     // Filter incompatible stop sequences
     filteredStopSeqs := filterStopSequences(modelName, opts.StopSequences)
     opts.StopSequences = filteredStopSeqs
-    
+
     // Continue with generation...
 }
 
@@ -251,21 +264,23 @@ func filterStopSequences(modelName string, stopSeqs []string) []string {
 }
 ```
 
-### Option 3: Move Stop Sequence Check After Minimum Tokens
+# ## Option 3: Move Stop Sequence Check After Minimum Tokens
 
-**Change**: Don't check stop sequences until at least N tokens generated.
+**Change**: Don't check stop sequences until at least N tokens
+generated.
 
 **Rationale**: Prevents false positives from template artifacts.
 
 **Implementation**:
-```go
+
+``` go
 // pkg/llm_service/llama_native.go (in Generate loop)
 const minTokensBeforeStop = 5  // Don't stop until at least 5 tokens
 
 for i := 0; maxTok <= 0 || i < maxTok; i++ {
     id := C.llama_sampler_sample(sampler, ctx, -1)
     ...
-    
+
     // Only check stop sequences after minimum tokens
     if i >= minTokensBeforeStop {
         for _, stopSeq := range opts.StopSequences {
@@ -279,105 +294,109 @@ for i := 0; maxTok <= 0 || i < maxTok; i++ {
 }
 ```
 
-## Testing Plan
+# # Testing Plan
 
-### Verification Steps
+# ## Verification Steps
 
-1. **Identify affected models**:
-   ```bash
-   for model in worker_micro worker_small worker_big; do
-       docker exec compose-${model}-1 env | grep MODEL_PATH
-   done
-   ```
+1.  **Identify affected models**:
 
-2. **Test with fix**:
-   ```bash
-   # Apply Option 1: Remove stop sequence
-   sed -i 's/STREAM_STOP_SEQUENCES=.*/STREAM_STOP_SEQUENCES=""/' deploy/compose/.env
-   
-   # Restart workers
-   docker compose -f deploy/compose/docker-compose.yml restart worker_big
-   
-   # Test query
-   ./fluxibri ask "What is 2+2?"
-   # Expected: "The result of 2+2 is 4."
-   ```
+    ``` bash
+    for model in worker_micro worker_small worker_big; do
+        docker exec compose-${model}-1 env | grep MODEL_PATH
+    done
+    ```
 
-3. **Verify logs**:
-   ```bash
-   docker logs compose-worker_big-1 2>&1 | grep -E "generation finished|tokens:"
-   # Expected: tokens > 0
-   ```
+2.  **Test with fix**:
 
-### Regression Testing
+    ``` bash
+# Apply Option 1: Remove stop sequence
+    sed -i 's/STREAM_STOP_SEQUENCES=.*/STREAM_STOP_SEQUENCES=""/' deploy/compose/.env
 
-Test with models that DO use `<end_of_turn>`:
-- Gemma 2
-- Llama 3.x
-- Phi-3.x (verify still works)
+# Restart workers
+    docker compose -f deploy/compose/docker-compose.yml restart worker_big
 
-Ensure these models still stop correctly at `<end_of_turn>` when appropriate.
+# Test query
+    ./fluxibri ask "What is 2+2?"
+# Expected: "The result of 2+2 is 4."
+    ```
 
-## Impact Assessment
+3.  **Verify logs**:
 
-### Affected Components
+    ``` bash
+    docker logs compose-worker_big-1 2>&1 | grep -E "generation finished|tokens:"
+# Expected: tokens > 0
+    ```
 
-- ✅ **worker_big**: Primary impact (Mistral-7B)
-- ⚠️ **worker_small**: May be affected if using Mistral variant
-- ⚠️ **worker_micro**: May be affected depending on model
-- ✅ **Orchestrator**: No changes needed (receives correct output once fixed)
+# ## Regression Testing
 
-### User Impact
+Test with models that DO use `<end_of_turn>`: - Gemma 2 - Llama 3.x -
+Phi-3.x (verify still works)
 
-**Current State**:
-- All queries that escalate to worker_big return "unable to derive answer"
-- Confidence threshold of 0.85 means ~50% of medium complexity queries escalate
-- Effective system degradation: Worker cascade fails at final tier
+Ensure these models still stop correctly at `<end_of_turn>` when
+appropriate.
 
-**After Fix**:
-- Worker_big generates tokens normally
-- Queries complete successfully at appropriate tier
-- System operates as designed
+# # Impact Assessment
 
-## Recommendations
+# ## Affected Components
 
-1. **Immediate Action** (Option 1):
-   - Set `STREAM_STOP_SEQUENCES=""` in `.env`
-   - Restart worker_big
-   - Verify with test query
+-   ✅ **worker_big**: Primary impact (Mistral-7B)
+-   ⚠️ **worker_small**: May be affected if using Mistral variant
+-   ⚠️ **worker_micro**: May be affected depending on model
+-   ✅ **Orchestrator**: No changes needed (receives correct output once
+    fixed)
 
-2. **Short-term** (Option 2):
-   - Implement model-specific stop sequence filtering
-   - Add unit tests for each model type
-   - Document expected stop tokens per model
+# ## User Impact
 
-3. **Long-term**:
-   - Add telemetry: `metrics.WorkerZeroTokenGenerations.WithLabelValues(tier).Inc()`
-   - Create alert: "Worker generates zero tokens" (indicates configuration issue)
-   - Add integration test: Verify each worker tier generates >0 tokens for simple query
+**Current State**: - All queries that escalate to worker_big return
+"unable to derive answer" - Confidence threshold of 0.85 means \~50% of
+medium complexity queries escalate - Effective system degradation:
+Worker cascade fails at final tier
 
-## Related Files
+**After Fix**: - Worker_big generates tokens normally - Queries complete
+successfully at appropriate tier - System operates as designed
 
-- **Worker implementation**: `pkg/simpleworker/simpleworker.go`
-- **LLM backend**: `pkg/llm_service/llama_native.go`
-- **Configuration**: `pkg/config/env.go` (`StreamStopSequences()`)
-- **Deployment**: `deploy/compose/.env` (`STREAM_STOP_SEQUENCES`)
+# # Recommendations
 
-## References
+1.  **Immediate Action** (Option 1):
+    - Set `STREAM_STOP_SEQUENCES=""` in `.env`
+    - Restart worker_big
+    - Verify with test query
+2.  **Short-term** (Option 2):
+    - Implement model-specific stop sequence filtering
+    - Add unit tests for each model type
+    - Document expected stop tokens per model
+3.  **Long-term**:
+    - Add telemetry:
+        `metrics.WorkerZeroTokenGenerations.WithLabelValues(tier).Inc()`
+    - Create alert: "Worker generates zero tokens" (indicates
+        configuration issue)
+    - Add integration test: Verify each worker tier generates \>0
+        tokens for simple query
 
-- **Mistral model card**: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-  - Documents chat template format: `[INST]...[/INST]`
-  - EOS token: `</s>` (not `<end_of_turn>`)
-- **llama.cpp chat templates**: https://github.com/ggerganov/llama.cpp/wiki/Templates
-  - Each model defines its own template and special tokens
-- **Stop sequences best practices**: Vary by model family
-  - Gemma: `<end_of_turn>`, `<start_of_turn>`
-  - Mistral: `</s>`, `[/INST]`
-  - Llama 3: `<|eot_id|>`, `<|end_of_text|>`
+# # Related Files
 
-## Appendix: Debug Commands
+-   **Worker implementation**: `pkg/simpleworker/simpleworker.go`
+-   **LLM backend**: `pkg/llm_service/llama_native.go`
+-   **Configuration**: `pkg/config/env.go` (`StreamStopSequences()`)
+-   **Deployment**: `deploy/compose/.env` (`STREAM_STOP_SEQUENCES`)
 
-```bash
+# # References
+
+-   **Mistral model card**:
+    https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
+    - Documents chat template format: `[INST]...[/INST]`
+    - EOS token: `</s>` (not `<end_of_turn>`)
+-   **llama.cpp chat templates**:
+    https://github.com/ggerganov/llama.cpp/wiki/Templates
+    - Each model defines its own template and special tokens
+-   **Stop sequences best practices**: Vary by model family
+    - Gemma: `<end_of_turn>`, `<start_of_turn>`
+    - Mistral: `</s>`, `[/INST]`
+    - Llama 3: `<|eot_id|>`, `<|end_of_text|>`
+
+# # Appendix: Debug Commands
+
+``` bash
 # Check worker_big environment
 docker exec compose-worker_big-1 env | grep -E "STOP|MODEL|BACKEND"
 
@@ -394,14 +413,16 @@ docker logs compose-orchestrator-1 | grep -E "CASCADE|UNMARSHALED_RESULT" | tail
 docker logs compose-worker_big-1 | grep -E "🔧|✅|🔴" | head -10
 ```
 
-## Status
+# # Status
 
-- **Investigation**: ✅ COMPLETE
-- **Root Cause**: ✅ IDENTIFIED (`<end_of_turn>` stop sequence triggers immediately on Mistral-7B)
-- **Solution**: ⏳ PENDING (Option 1 recommended)
-- **Testing**: ⏳ PENDING
-- **Documentation**: ✅ COMPLETE (this file)
+-   **Investigation**: ✅ COMPLETE
+-   **Root Cause**: ✅ IDENTIFIED (`<end_of_turn>` stop sequence
+    triggers immediately on Mistral-7B)
+-   **Solution**: ⏳ PENDING (Option 1 recommended)
+-   **Testing**: ⏳ PENDING
+-   **Documentation**: ✅ COMPLETE (this file)
 
----
+------------------------------------------------------------------------
 
-**Next Steps**: Proceed with Option 1 (remove global stop sequence), test with worker_big, verify all workers generate tokens correctly.
+**Next Steps**: Proceed with Option 1 (remove global stop sequence),
+test with worker_big, verify all workers generate tokens correctly.

@@ -1,38 +1,47 @@
----
-title: "Use Case: Data Science Notebook"
-summary: Analyse datasets locally and draft reports with Fluxibri.
-updated: 2025-07-11
----
+A data scientist wants to explore proprietary datasets without relying
+on cloud services. Fluxibri can index the exported data and provide a
+local assistant that helps summarise trends or generate starter code.
 
-A data scientist wants to explore proprietary datasets without relying on cloud services. Fluxibri can index the exported data and provide a local assistant that helps summarise trends or generate starter code.
+# # Workflow
 
-## Workflow
+1.  Export tables or logs to text or CSV.
 
-1. Export tables or logs to text or CSV.
-2. Import the files:
-   ```bash
-   go run ./cmd/context_ingest /path/to/dataset
-   ```
-3. Start the stack:
-   ```bash
-   fluxibri devstack
-   ```
-Use `fluxibri` as the main command.
-4. Query the assistant via `fluxibri workshop` or your own gRPC client to suggest analysis steps or summarise key findings.
-5. The energy manager enables GPU mode only when solar panels provide enough power.
+2.  Import the files:
 
-## Key Variables
+    ``` bash
+    go run ./cmd/context_ingest /path/to/dataset
+    ```
 
-| Variable | Purpose |
-| --- | --- |
-| `CTX_DOC_DIR` | Directory with dataset exports |
-| `EMBEDDING_MODEL_NAME` | Embedding model for retrieval |
+3.  Start the stack:
 
-This scenario fits the **Data Scientist** persona. Heavy imports or model runs can be scheduled during peak solar output to keep energy costs low.
+    ``` bash
+    fluxibri devstack
+    ```
 
-## Success Metrics
-- Queries per analysis session
-- GPU utilisation during sunshine
-- Feedback from data team
+    Use `fluxibri` as the main command.
 
-For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).
+4.  Query the assistant via `fluxibri workshop` or your own gRPC client
+    to suggest analysis steps or summarise key findings.
+
+5.  The energy manager enables GPU mode only when solar panels provide
+    enough power.
+
+# # Key Variables
+
+  Variable                 Purpose
+  ------------------------ --------------------------------
+  `CTX_DOC_DIR`            Directory with dataset exports
+  `EMBEDDING_MODEL_NAME`   Embedding model for retrieval
+
+This scenario fits the **Data Scientist** persona. Heavy imports or
+model runs can be scheduled during peak solar output to keep energy
+costs low.
+
+# # Success Metrics
+
+-   Queries per analysis session
+-   GPU utilisation during sunshine
+-   Feedback from data team
+
+For build commands and container setup, see the [Quickstart
+section](../../README.md#quickstart).

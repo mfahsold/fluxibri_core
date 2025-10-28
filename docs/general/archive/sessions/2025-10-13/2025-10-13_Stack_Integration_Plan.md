@@ -6,18 +6,18 @@ updated: 2025-10-13
 
 # Stack Integration Plan - October 13, 2025
 
-## Current State
+# # Current State
 
-### ✅ Working Components
+# ## ✅ Working Components
 - Math detection: Consolidated and functional (0.720 score)
 - Deployment system: Unified and tested
 - Orchestrator: Running with git hash 187ba939
 - Worker: Generating 512 tokens successfully
 - Redis: Connected and operational
 
-### ❌ Identified Issues
+# ## ❌ Identified Issues
 
-#### Issue 1: TLS Certificate Mismatch (HIGH PRIORITY)
+# ### Issue 1: TLS Certificate Mismatch (HIGH PRIORITY)
 ```
 Error: x509: certificate is valid for localhost, orchestrator, not latentreasoner
 Status: PROMPT_LATENT_FAILED
@@ -34,7 +34,7 @@ Impact: Latent reasoning fails despite math_score=0.720
 }
 ```
 
-#### Issue 2: Steering Vector Size Mismatch (MEDIUM PRIORITY)
+# ### Issue 2: Steering Vector Size Mismatch (MEDIUM PRIORITY)
 ```
 Error: file size mismatch: got 8192 bytes, expected 16384 bytes (4096 floats)
 Impact: Steering vector not loaded, latent advice has confidence: NaN
@@ -51,7 +51,7 @@ Impact: Steering vector not loaded, latent advice has confidence: NaN
 }
 ```
 
-#### Issue 3: Answer Validation Discarding Worker Output (HIGH PRIORITY)
+# ### Issue 3: Answer Validation Discarding Worker Output (HIGH PRIORITY)
 ```
 Worker: Generates 512 tokens (visible in logs)
 Orchestrator: confidence: 0, answer_length: 0
@@ -73,9 +73,9 @@ User: "I'm sorry, I was unable to derive an answer"
 }
 ```
 
-## Solution Strategy
+# # Solution Strategy
 
-### Phase 1: TLS Certificate Fix (30 minutes)
+# ## Phase 1: TLS Certificate Fix (30 minutes)
 **Priority**: HIGH - Blocks latent reasoning entirely
 
 **Approach**:
@@ -96,7 +96,7 @@ User: "I'm sorry, I was unable to derive an answer"
 - No TLS errors in orchestrator logs
 - Latent reasoning generates advice successfully
 
-### Phase 2: Steering Vector Size Fix (15 minutes)
+# ## Phase 2: Steering Vector Size Fix (15 minutes)
 **Priority**: MEDIUM - Prevents steering application
 
 **Option A**: Regenerate steering vector (PREFERRED)
@@ -114,7 +114,7 @@ User: "I'm sorry, I was unable to derive an answer"
 - Steering vector loaded successfully
 - `latent_confidence` is valid float (not NaN)
 
-### Phase 3: Answer Validation Fix (45 minutes)
+# ## Phase 3: Answer Validation Fix (45 minutes)
 **Priority**: HIGH - Blocks end-to-end functionality
 
 **Investigation Steps**:
@@ -137,7 +137,7 @@ User: "I'm sorry, I was unable to derive an answer"
 - `answer_length > 0` when worker generates text
 - Token counts populated (prompt_tokens, completion_tokens)
 
-### Phase 4: End-to-End Testing (30 minutes)
+# ## Phase 4: End-to-End Testing (30 minutes)
 **Priority**: CRITICAL - Validate full integration
 
 **Test Scenarios**:
@@ -180,58 +180,58 @@ User: "I'm sorry, I was unable to derive an answer"
    - Detailed explanation
    - Uses retrieved context
 
-## Implementation Order
+# # Implementation Order
 
-### Immediate (Now)
+# ## Immediate (Now)
 1. ✅ **Plan documented** (this file)
 2. 🔄 **Phase 1**: Fix TLS certificates
 3. 🔄 **Phase 2**: Fix steering vector size
 4. 🔄 **Phase 3**: Fix answer validation
 5. 🔄 **Phase 4**: End-to-end testing
 
-### Follow-up (This Session)
+# ## Follow-up (This Session)
 6. Update documentation with findings
 7. Add integration test suite
 8. Update CHANGELOG.md
 9. Create session summary
 
-## Risk Assessment
+# # Risk Assessment
 
-### Low Risk
+# ## Low Risk
 - TLS certificate regeneration (standard procedure, well-documented)
 - Steering vector size update (simple dimension change)
 
-### Medium Risk
+# ## Medium Risk
 - Answer validation fix (might require logic changes)
 - Unknown parsing issues (need investigation)
 
-### Mitigation
+# ## Mitigation
 - Test each fix individually before moving to next
 - Keep backup of original files
 - Document all changes in real-time
 - Verify with multiple test queries
 
-## Success Metrics
+# # Success Metrics
 
-### Technical Metrics
+# ## Technical Metrics
 - [ ] TLS handshake success rate: 100%
 - [ ] Steering vector load success: 100%
 - [ ] Answer validation pass rate: > 90%
 - [ ] End-to-end test pass rate: 4/4
 
-### User Experience Metrics
+# ## User Experience Metrics
 - [ ] Math query returns correct answer
 - [ ] RAG query returns relevant information
 - [ ] Response time: < 10 seconds
 - [ ] No user-visible errors
 
-### System Metrics
+# ## System Metrics
 - [ ] No ERROR-level logs during normal operation
 - [ ] Latent reasoning activation rate: > 80% for math queries
 - [ ] Worker utilization: efficient tier selection
 - [ ] Memory usage: stable under load
 
-## Rollback Plan
+# # Rollback Plan
 
 If any phase fails:
 1. Document the failure (logs, error messages)
@@ -239,7 +239,7 @@ If any phase fails:
 3. Restart services with original configuration
 4. Analyze failure before retry
 
-## Timeline
+# # Timeline
 
 | Phase | Estimated Time | Priority |
 |-------|---------------|----------|
@@ -249,27 +249,27 @@ If any phase fails:
 | Phase 4: Testing | 30 min | CRITICAL |
 | **Total** | **2 hours** | - |
 
-## Expected Outcomes
+# # Expected Outcomes
 
-### Short-term (This Session)
+# ## Short-term (This Session)
 - Full stack operational
 - All test queries succeed
 - Math detection → latent reasoning → worker → user (complete flow)
 - Comprehensive documentation of fixes
 
-### Medium-term (This Week)
+# ## Medium-term (This Week)
 - Integration test suite automated
 - Performance benchmarks established
 - Monitoring dashboards updated
 - User documentation complete
 
-### Long-term (Next Sprint)
+# ## Long-term (Next Sprint)
 - Production readiness validation
 - Load testing completed
 - Error recovery tested
 - Scalability verified
 
-## Notes
+# # Notes
 
 - Keep orchestrator logs open in separate terminal for real-time monitoring
 - Use `docker logs -f compose-orchestrator-1` during testing

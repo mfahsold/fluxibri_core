@@ -18,15 +18,15 @@ updated: 2025-09-29
 
 **Vision & Scope**
 - Vision: What concrete promise does Fluxibri make (local, private, energy‑efficient) and how will we verify it?
-- Answer: these are the 3 core promises yes, we want to verify it with energy usage measurement mechanisms and local llm model installations and usage and optimizing the llm models and RAG for local installation on various machine sizes and plattforms. 
+- Answer: these are the 3 core promises yes, we want to verify it with energy usage measurement mechanisms and local llm model installations and usage and optimizing the llm models and RAG for local installation on various machine sizes and plattforms.
 - Target state: Which tasks must Fluxibri reliably support in 12–18 months (not just experimental)?
-- Answer: reliable energy management, bare-metal resource optimization of GPU and CPU interference, lokal RAG, multiple LLM use-cases and MoE LLM concept. 
+- Answer: reliable energy management, bare-metal resource optimization of GPU and CPU interference, lokal RAG, multiple LLM use-cases and MoE LLM concept.
 - Out‑of‑scope: Which use cases are explicitly excluded from early releases?
-- Answer: out of scope is a comprehensive UI. Fluxibri is the plattform for AI services, it can be accessed via Cline in VS Code or CLI. 
+- Answer: out of scope is a comprehensive UI. Fluxibri is the plattform for AI services, it can be accessed via Cline in VS Code or CLI.
 
 **Users & Use Cases**
 - Primary users: Who are the core users (makers, SMB IT, research, edge/IoT) and their jobs‑to‑be‑done?
-- Answer:makers, SMB, edge AI, these are very valuable primary users, but prosumers are a good fit as well, as well as creative people who like to have the peace of mind on not wasintgenergy for cloud AI and losing the privacy of their ideas. 
+- Answer:makers, SMB, edge AI, these are very valuable primary users, but prosumers are a good fit as well, as well as creative people who like to have the peace of mind on not wasintgenergy for cloud AI and losing the privacy of their ideas.
 - Priority flows: Which 3–5 end‑to‑end workflows (local RAG, batch answers, chat assistant, evaluation) are highest priority?
 - Answer: Priority from 1 (high) to low (3): 2. local RAG, 1. llm MoE distributed interference orchestration (GPU/CPU on various hardware in the network), 3. Fluxibri CLI, 3. Cline Integration
 - Offline modes: Which operations must work fully offline and with what degradation rules?
@@ -82,7 +82,7 @@ updated: 2025-09-29
 - Secrets/TLS: What are the minimum defaults for TLS and secrets (Redis password, gRPC certificates) in dev and prod?
 - Answer: i do not yet have anaswers for this question, make suggestions
 - PII/GDPR: What deletion, logging, and consent requirements must be met, and where are they enforced?
-- Answer: a lokal installation does not need this, but make suggestions for handling this. 
+- Answer: a lokal installation does not need this, but make suggestions for handling this.
 
 **UX & Configuration**
 - Interfaces: Which UIs are primary (CLI, WebUI demo server, API) and which remain developer‑only?
@@ -104,15 +104,15 @@ updated: 2025-09-29
 - Licensing: What license applies to code/models/weights and which third‑party licenses are sensitive?
 - Answer: make usefull suggestions, atm i consider open source
 - Branding/docs: Which Brand Vision and Writing Style Guide rules are mandatory for user‑facing content?
-- answer there are some branding topics available. 
+- answer there are some branding topics available.
 
 **Risks & Roadmap**
 - Key risks: What technical risks (GPU decode path, √N tree scaling, Redis bottlenecks) and their mitigations?
 - Answer: Risks include registry churn under flaky networks (mitigate with health probes and gossip fallback), overlay bootstrap complexity (ship scripted enrolment plus rollback to LAN-only nodes.yaml), scheduler misrouting when telemetry is stale (guard with expiry timestamps and conservative fallbacks), and build coordinator overload (rate-limit concurrent jobs and enforce cancel watchdogs). Redis saturation is offset by optional Consul/etcd backends and Prometheus capacity alerts.
 - Milestones: What phases lead to GA (MVP → Beta → 1.0) with clear exit criteria?
 - Answer:
-  1. Registry hardening MVP: keepalive/backoff defaults, heartbeat metadata expansion, CLI `nodes list`, dashboard coverage; soak tests show <0.5% false evictions.
-  2. Overlay discovery Beta: WireGuard/Tailscale bootstrap, Consul/etcd TTL heartbeats, documented fallback to `infra/nodes.yaml`, scheduler profiles exercised on a three-node canary.
-  3. Scheduler & build coordinator release: role-aware scheduling with energy feedback, gRPC streaming build coordinator (cancel + platform labels), multi-node operations guide published, CI integration tests for disconnects/build cancels green.
+    1. Registry hardening MVP: keepalive/backoff defaults, heartbeat metadata expansion, CLI `nodes list`, dashboard coverage; soak tests show <0.5% false evictions.
+    2. Overlay discovery Beta: WireGuard/Tailscale bootstrap, Consul/etcd TTL heartbeats, documented fallback to `infra/nodes.yaml`, scheduler profiles exercised on a three-node canary.
+    3. Scheduler & build coordinator release: role-aware scheduling with energy feedback, gRPC streaming build coordinator (cancel + platform labels), multi-node operations guide published, CI integration tests for disconnects/build cancels green.
 
 *Takeaway: Answering these items yields a crisp PRD with measurable goals, explicit scope, and a testable delivery plan.*

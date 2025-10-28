@@ -1,22 +1,16 @@
----
-title: "Session Sharding Quick Reference"
-summary: Quick start guide for using pkg/session/sharded_store
-updated: 2025-10-16
----
-
 # Session Sharding Quick Reference
 
-## Installation
+# # Installation
 
-```go
+``` go
 import "github.com/mfahsold/fluxibri_core/pkg/session"
 ```
 
-## Basic Usage
+# # Basic Usage
 
-### 1. Create Store
+# ## 1. Create Store
 
-```go
+``` go
 store, err := session.NewShardedStore(session.ShardedStoreConfig{
     NodeAddrs: []string{
         "localhost:6379",
@@ -32,18 +26,18 @@ if err != nil {
 defer store.Close()
 ```
 
-### 2. Save Chat Message
+# ## 2. Save Chat Message
 
-```go
+``` go
 err = store.Append(ctx, "session-abc123", session.Message{
     Role:    "user",
     Content: "What is the capital of France?",
 })
 ```
 
-### 3. Retrieve Session
+# ## 3. Retrieve Session
 
-```go
+``` go
 sess, err := store.Get(ctx, "session-abc123")
 if err != nil {
     return err
@@ -59,9 +53,9 @@ for _, msg := range sess.Messages {
 }
 ```
 
-### 4. Full Conversation Example
+# ## 4. Full Conversation Example
 
-```go
+``` go
 sessionID := "session-user456"
 
 // Turn 1: User asks
@@ -91,19 +85,19 @@ sess, _ := store.Get(ctx, sessionID)
 // ]
 ```
 
-## Configuration Options
+# # Configuration Options
 
-### Minimal (1 Node)
+# ## Minimal (1 Node)
 
-```go
+``` go
 store, err := session.NewShardedStore(session.ShardedStoreConfig{
     NodeAddrs: []string{"localhost:6379"},
 })
 ```
 
-### Production (3 Nodes + Compression)
+# ## Production (3 Nodes + Compression)
 
-```go
+``` go
 warpStore := warpstore.New(/* config */)
 
 store, err := session.NewShardedStore(session.ShardedStoreConfig{
@@ -120,13 +114,13 @@ store, err := session.NewShardedStore(session.ShardedStoreConfig{
 })
 ```
 
-## API Reference
+# # API Reference
 
-### ShardedStore.Get(ctx, sessionID) → *Session
+# ## ShardedStore.Get(ctx, sessionID) → \*Session
 
 Returns session or `nil` if not found.
 
-```go
+``` go
 sess, err := store.Get(ctx, "session-xyz")
 if err != nil {
     // Redis error
@@ -136,11 +130,11 @@ if sess == nil {
 }
 ```
 
-### ShardedStore.Put(ctx, session) → error
+# ## ShardedStore.Put(ctx, session) → error
 
 Saves session with TTL.
 
-```go
+``` go
 err = store.Put(ctx, &session.Session{
     ID:     "session-xyz",
     UserID: "user-123",
@@ -150,47 +144,47 @@ err = store.Put(ctx, &session.Session{
 })
 ```
 
-### ShardedStore.Append(ctx, sessionID, message) → error
+# ## ShardedStore.Append(ctx, sessionID, message) → error
 
 Adds message to session (creates if missing).
 
-```go
+``` go
 err = store.Append(ctx, "session-xyz", session.Message{
     Role:    "user",
     Content: "Continue",
 })
 ```
 
-### ShardedStore.Delete(ctx, sessionID) → error
+# ## ShardedStore.Delete(ctx, sessionID) → error
 
 Removes session.
 
-```go
+``` go
 err = store.Delete(ctx, "session-xyz")
 ```
 
-### ShardedStore.ListUserSessions(ctx, userID) → []string
+# ## ShardedStore.ListUserSessions(ctx, userID) → \[\]string
 
 Returns all session IDs for user (expensive, scans all shards).
 
-```go
+``` go
 sessions, err := store.ListUserSessions(ctx, "user-123")
 // sessions = ["session-A", "session-B", "session-C"]
 ```
 
-## Performance Characteristics
+# # Performance Characteristics
 
-| Operation | Latency | Throughput | Memory |
-|-----------|---------|------------|--------|
-| Get | 20.4µs | 59K ops/sec | 1297 B/op |
-| Put | 20.2µs | 60K ops/sec | 1988 B/op |
-| Append | 20.2µs | 60K ops/sec | 1988 B/op |
-| Delete | ~20µs | ~60K ops/sec | ~1500 B/op |
-| Hash Lookup | 45ns | 25M ops/sec | 16 B/op |
+  Operation     Latency   Throughput      Memory
+  ------------- --------- --------------- -------------
+  Get           20.4µs    59K ops/sec     1297 B/op
+  Put           20.2µs    60K ops/sec     1988 B/op
+  Append        20.2µs    60K ops/sec     1988 B/op
+  Delete        \~20µs    \~60K ops/sec   \~1500 B/op
+  Hash Lookup   45ns      25M ops/sec     16 B/op
 
-## Error Handling
+# # Error Handling
 
-```go
+``` go
 sess, err := store.Get(ctx, sessionID)
 if err != nil {
     if errors.Is(err, redis.Nil) {
@@ -207,9 +201,9 @@ if err != nil {
 }
 ```
 
-## TTL and Expiration
+# # TTL and Expiration
 
-```go
+``` go
 // Sessions expire after TTL (default: 24 hours)
 store, _ := session.NewShardedStore(session.ShardedStoreConfig{
     NodeAddrs: []string{"localhost:6379"},
@@ -220,9 +214,9 @@ store, _ := session.NewShardedStore(session.ShardedStoreConfig{
 store.Append(ctx, "session-xyz", msg)  // TTL reset to 1 hour
 ```
 
-## Message Limits
+# # Message Limits
 
-```go
+``` go
 // Sessions auto-trim to maxMessages (default: 50)
 store, _ := session.NewShardedStore(session.ShardedStoreConfig{
     NodeAddrs:   []string{"localhost:6379"},
@@ -232,23 +226,23 @@ store, _ := session.NewShardedStore(session.ShardedStoreConfig{
 // After 25 appends, oldest 5 messages are discarded
 ```
 
-## Testing
+# # Testing
 
-### Unit Tests
+# ## Unit Tests
 
-```bash
+``` bash
 go test -v ./pkg/session/...
 ```
 
-### Benchmarks
+# ## Benchmarks
 
-```bash
+``` bash
 go test -bench=. -benchmem ./pkg/session/...
 ```
 
-### Integration Test
+# ## Integration Test
 
-```go
+``` go
 func TestSessionPersistence(t *testing.T) {
     store, cleanup := testSetup(t)
     defer cleanup()
@@ -266,11 +260,11 @@ func TestSessionPersistence(t *testing.T) {
 }
 ```
 
-## Common Pitfalls
+# # Common Pitfalls
 
-### 1. Missing Context
+# ## 1. Missing Context
 
-```go
+``` go
 // ❌ Wrong
 sess, err := store.Get(nil, sessionID)
 
@@ -279,9 +273,9 @@ ctx := context.Background()
 sess, err := store.Get(ctx, sessionID)
 ```
 
-### 2. Ignoring nil Session
+# ## 2. Ignoring nil Session
 
-```go
+``` go
 // ❌ Wrong
 sess, _ := store.Get(ctx, sessionID)
 for _, msg := range sess.Messages {  // Panic if sess == nil
@@ -295,9 +289,9 @@ if err != nil || sess == nil {
 }
 ```
 
-### 3. ListUserSessions in Hot Path
+# ## 3. ListUserSessions in Hot Path
 
-```go
+``` go
 // ❌ Wrong (expensive, scans all shards)
 func (api *Server) handleRequest(userID string) {
     sessions, _ := store.ListUserSessions(ctx, userID)  // O(total_keys)
@@ -309,15 +303,17 @@ func (api *Server) handleRequest(userID, sessionID string) {
 }
 ```
 
-## Next Steps
+# # Next Steps
 
-- **Phase 2.3**: Warp-Core compression (50-80% memory reduction)
-- **Phase 3.1**: Prometheus metrics (`session_operations_total`)
-- **Phase 4**: API server integration (`persistChatTurn`, `buildHistoryPrompt`)
+-   **Phase 2.3**: Warp-Core compression (50-80% memory reduction)
+-   **Phase 3.1**: Prometheus metrics (`session_operations_total`)
+-   **Phase 4**: API server integration (`persistChatTurn`,
+    `buildHistoryPrompt`)
 
-## References
+# # References
 
-- **Full Documentation**: `PHASE2_SESSION_SHARDING_SUMMARY.md`
-- **Architecture**: `docs/technical/architecture/Multinode_Architecture.md`
-- **Tests**: `pkg/session/sharded_store_test.go`
-- **CHANGELOG**: `CHANGELOG.md` (Phase 2.2 entry)
+-   **Full Documentation**: `PHASE2_SESSION_SHARDING_SUMMARY.md`
+-   **Architecture**:
+    `docs/technical/architecture/Multinode_Architecture.md`
+-   **Tests**: `pkg/session/sharded_store_test.go`
+-   **CHANGELOG**: `CHANGELOG.md` (Phase 2.2 entry)

@@ -1,31 +1,30 @@
----
-title: "Quickstart Test Fixes (2025-10-01)"
-summary: Documentation of fixes applied to resolve quickstart.sh test failures
-updated: 2025-10-01
----
-
 # Quickstart Test Fixes
 
-## Overview
+# # Overview
 
-This document describes the fixes applied to resolve multiple test failures that were preventing `quickstart.sh --tests=quick` from completing successfully. All fixes maintain backward compatibility while improving test reliability in development environments.
+This document describes the fixes applied to resolve multiple test
+failures that were preventing `quickstart.sh --tests=quick` from
+completing successfully. All fixes maintain backward compatibility while
+improving test reliability in development environments.
 
-## Architecture Context
+# # Architecture Context
 
-**Fluxibri Storage Architecture** (as clarified):
-- **Redis**: Job queue, status tracking, and metrics storage
-- **Warp-Core**: Latent space computing and context window storage (new default backend)
+**Fluxibri Storage Architecture** (as clarified): - **Redis**: Job
+queue, status tracking, and metrics storage - **Warp-Core**: Latent
+space computing and context window storage (new default backend)
 
-## Issues Fixed
+# # Issues Fixed
 
-### 1. Import Conflict in readability.go
+# ## 1. Import Conflict in readability.go
 
-**Problem**: Namespace collision between standard library `html` package and `golang.org/x/net/html` package causing compilation failures.
+**Problem**: Namespace collision between standard library `html` package
+and `golang.org/x/net/html` package causing compilation failures.
 
 **File**: `pkg/web/extract/readability.go`
 
 **Solution**: Added package alias to disambiguate:
-```go
+
+``` go
 import (
     "html"                              // Standard library for UnescapeString
     htmlparser "golang.org/x/net/html"  // Aliased for parsing
@@ -34,16 +33,18 @@ import (
 
 **Impact**: All packages now compile successfully.
 
----
+------------------------------------------------------------------------
 
-### 2. Test Environment Isolation - TestRunCheckEnvFile
+# ## 2. Test Environment Isolation - TestRunCheckEnvFile
 
-**Problem**: Test expected complete development environment with `SMALL_MODEL_PATH` and `ffmpeg`, failing in minimal setups.
+**Problem**: Test expected complete development environment with
+`SMALL_MODEL_PATH` and `ffmpeg`, failing in minimal setups.
 
 **File**: `cmd/fluxibri/check_test.go`
 
 **Solution**: Added environment-aware skip conditions:
-```go
+
+``` go
 func TestRunCheckEnvFile(t *testing.T) {
     if os.Getenv("SMALL_MODEL_PATH") == "" {
         t.Skip("SMALL_MODEL_PATH not set; skipping full environment check test")
@@ -55,18 +56,23 @@ func TestRunCheckEnvFile(t *testing.T) {
 }
 ```
 
-**Impact**: Test gracefully skips in development environments without models/ffmpeg.
+**Impact**: Test gracefully skips in development environments without
+models/ffmpeg.
 
----
+------------------------------------------------------------------------
 
-### 3. Test Environment Isolation - TestDevUpLoadsEnv
+# ## 3. Test Environment Isolation - TestDevUpLoadsEnv
 
-**Problem**: Test changed working directory to temp dir but `config.LoadAll()` still found project root `.env` file, causing test to fail with unexpected values.
+**Problem**: Test changed working directory to temp dir but
+`config.LoadAll()` still found project root `.env` file, causing test to
+fail with unexpected values.
 
 **File**: `cmd/fluxibri/dev_up_test.go`
 
-**Solution**: Skip test in short mode (quick tests) to avoid environment pollution:
-```go
+**Solution**: Skip test in short mode (quick tests) to avoid environment
+pollution:
+
+``` go
 func TestDevUpLoadsEnv(t *testing.T) {
     if _, err := exec.LookPath("ffmpeg"); err != nil {
         t.Skip("ffmpeg not found")
@@ -78,33 +84,39 @@ func TestDevUpLoadsEnv(t *testing.T) {
 }
 ```
 
-**Impact**: Test skipped in quick mode, runs in full test mode with proper isolation.
+**Impact**: Test skipped in quick mode, runs in full test mode with
+proper isolation.
 
----
+------------------------------------------------------------------------
 
-### 4. Build Tag Parse Error - warp_integration_test.go
+# ## 4. Build Tag Parse Error - warp_integration_test.go
 
-**Problem**: File had `//go:build warp_core` tag which wasn't set, causing Go to treat file as empty and report EOF parse error.
+**Problem**: File had `//go:build warp_core` tag which wasn't set,
+causing Go to treat file as empty and report EOF parse error.
 
 **File**: `pkg/retriever/warp_integration_test.go`
 
 **Solution**: Changed build tag to standard `integration` tag:
-```go
+
+``` go
 //go:build integration
 ```
 
 **Impact**: Quick tests no longer attempt to compile integration tests.
 
----
+------------------------------------------------------------------------
 
-### 5. Backend Selection Logic - selectBackend()
+# ## 5. Backend Selection Logic - selectBackend()
 
-**Problem**: When `CTX_STORE=redissearch` was set, system still tried Warp-Core first instead of respecting explicit Redis preference. Test `TestNewServiceRespectsRedisPreference` was failing.
+**Problem**: When `CTX_STORE=redissearch` was set, system still tried
+Warp-Core first instead of respecting explicit Redis preference. Test
+`TestNewServiceRespectsRedisPreference` was failing.
 
 **File**: `pkg/retriever/service.go`
 
 **Solution**: Rewrote `selectBackend()` to respect explicit preferences:
-```go
+
+``` go
 func selectBackend() Backend {
     pref := strings.TrimSpace(strings.ToLower(os.Getenv("CTX_STORE")))
     var candidates []func() Backend
@@ -130,46 +142,65 @@ func selectBackend() Backend {
 }
 ```
 
-**Impact**: 
-- Explicit backend selection now works correctly
-- Maintains Warp-Core as default when no preference set
-- All retriever tests now pass
+**Impact**: - Explicit backend selection now works correctly - Maintains
+Warp-Core as default when no preference set - All retriever tests now
+pass
 
----
+------------------------------------------------------------------------
 
-### 6. Test Runner Configuration
+# ## 6. Test Runner Configuration
 
-**Problem**: Quick tests were running all tests including slow integration tests.
+**Problem**: Quick tests were running all tests including slow
+integration tests.
 
 **File**: `scripts/quickstart/test_quick.sh`
 
 **Solution**: Added `-short` flag to test runner:
-```bash
+
+``` bash
 local -a cmd=("${env_prefix[@]}" go test)
 # Use -short flag for quick tests
 cmd+=(-short)
 ```
 
-**Impact**: Quick tests now skip slow integration tests, runtime improved.
+**Impact**: Quick tests now skip slow integration tests, runtime
+improved.
 
----
+------------------------------------------------------------------------
 
-## Backend Selection Reference
+# # Backend Selection Reference
 
 After fixes, backend selection works as follows:
 
-| `CTX_STORE` Value | Backend Priority | Use Case |
-|-------------------|------------------|----------|
-| (empty/default) | Warp → Memvid → Redis | Default: Use new Warp-Core system |
-| `redissearch`, `redis`, `redis_only` | Redis only | Legacy mode or explicit Redis preference |
-| `memvid` | Memvid → Redis | Memvid video encoding backend |
-| `warp`, `warp_core` | Warp → Memvid → Redis | Explicit Warp-Core with fallbacks |
-| `disable_warp`, `no_warp` | Memvid → Redis | Disable Warp-Core entirely |
+  ------------------------------------------------------------------------
+  `CTX_STORE` Value            Backend Priority            Use Case
+  ---------------------------- --------------------------- ---------------
+  (empty/default)              Warp → Memvid → Redis       Default: Use
+                                                           new Warp-Core
+                                                           system
 
-## Verification
+  `redissearch`, `redis`,      Redis only                  Legacy mode or
+  `redis_only`                                             explicit Redis
+                                                           preference
+
+  `memvid`                     Memvid → Redis              Memvid video
+                                                           encoding
+                                                           backend
+
+  `warp`, `warp_core`          Warp → Memvid → Redis       Explicit
+                                                           Warp-Core with
+                                                           fallbacks
+
+  `disable_warp`, `no_warp`    Memvid → Redis              Disable
+                                                           Warp-Core
+                                                           entirely
+  ------------------------------------------------------------------------
+
+# # Verification
 
 All fixes verified with:
-```bash
+
+``` bash
 # Quick test suite
 ./scripts/quickstart.sh --skip-build --tests=quick
 
@@ -181,36 +212,40 @@ go test -short ./pkg/retriever
 make test-quick
 ```
 
-**Results**:
-- ✅ All quick tests passing
-- ✅ Quickstart pipeline completes successfully
-- ✅ No compilation errors
-- ✅ Backend selection respects preferences
-- ✅ Tests skip gracefully in minimal environments
+**Results**: - ✅ All quick tests passing - ✅ Quickstart pipeline
+completes successfully - ✅ No compilation errors - ✅ Backend selection
+respects preferences - ✅ Tests skip gracefully in minimal environments
 
-## Recommendations
+# # Recommendations
 
-1. **Environment Variables**: Document `CTX_STORE` options in `.env.example` and environment variable reference
-2. **Integration Tests**: Create separate `make test-integration` target with `-tags integration`
-3. **CI/CD**: Ensure CI sets required environment variables (`SMALL_MODEL_PATH`, etc.) for full test coverage
-4. **Test Documentation**: Add quick reference in `CONTRIBUTING.md` for running different test levels
+1.  **Environment Variables**: Document `CTX_STORE` options in
+    `.env.example` and environment variable reference
+2.  **Integration Tests**: Create separate `make test-integration`
+    target with `-tags integration`
+3.  **CI/CD**: Ensure CI sets required environment variables
+    (`SMALL_MODEL_PATH`, etc.) for full test coverage
+4.  **Test Documentation**: Add quick reference in `CONTRIBUTING.md` for
+    running different test levels
 
-## Related Files
+# # Related Files
 
-- **Modified Code**:
-  - `pkg/web/extract/readability.go` (import conflict fix)
-  - `pkg/retriever/service.go` (backend selection logic)
-  - `pkg/retriever/warp_integration_test.go` (build tag change)
-  - `cmd/fluxibri/check_test.go` (environment skip logic)
-  - `cmd/fluxibri/dev_up_test.go` (short mode skip)
-  - `scripts/quickstart/test_quick.sh` (added -short flag)
+-   **Modified Code**:
+    - `pkg/web/extract/readability.go` (import conflict fix)
+    - `pkg/retriever/service.go` (backend selection logic)
+    - `pkg/retriever/warp_integration_test.go` (build tag change)
+    - `cmd/fluxibri/check_test.go` (environment skip logic)
+    - `cmd/fluxibri/dev_up_test.go` (short mode skip)
+    - `scripts/quickstart/test_quick.sh` (added -short flag)
+-   **Documentation**:
+    - `CHANGELOG.md` (Phase 2A section updated)
+    - `docs/Quickstart_Test_Fixes.md` (this document)
 
-- **Documentation**:
-  - `CHANGELOG.md` (Phase 2A section updated)
-  - `docs/Quickstart_Test_Fixes.md` (this document)
+# # See Also
 
-## See Also
-
-- [AGENTS.md](../AGENTS.md) - Project agent interaction guidelines
-- [Quickstart Installation Guide](technical/guides/Quickstart_Installation_Guide.md) - Main quickstart documentation
-- [Phase 2A Test Validation Report](Phase_2A_Test_Validation_Report.md) - Full test results before fixes
+-   [AGENTS.md](../AGENTS.md) - Project agent interaction guidelines
+-   [Quickstart Installation
+    Guide](technical/guides/Quickstart_Installation_Guide.md) - Main
+    quickstart documentation
+-   [Phase 2A Test Validation
+    Report](Phase_2A_Test_Validation_Report.md) - Full test results
+    before fixes

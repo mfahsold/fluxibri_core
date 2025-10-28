@@ -1,32 +1,26 @@
 # Protocol Documentation
 <a name="top"></a>
 
-## Table of Contents
+# # Table of Contents
 
 - [fluxibri/buildcoordinator/build.proto](#fluxibri_buildcoordinator_build-proto)
     - [GetStatusReply](#fluxibri-buildcoordinator-GetStatusReply)
     - [GetStatusRequest](#fluxibri-buildcoordinator-GetStatusRequest)
     - [SubmitBuildReply](#fluxibri-buildcoordinator-SubmitBuildReply)
     - [SubmitBuildRequest](#fluxibri-buildcoordinator-SubmitBuildRequest)
-  
+
     - [BuildCoordinator](#fluxibri-buildcoordinator-BuildCoordinator)
-  
+
 - [Scalar Value Types](#scalar-value-types)
-
-
 
 <a name="fluxibri_buildcoordinator_build-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## fluxibri/buildcoordinator/build.proto
-
-
+# # fluxibri/buildcoordinator/build.proto
 
 <a name="fluxibri-buildcoordinator-GetStatusReply"></a>
 
-### GetStatusReply
-
-
+# ## GetStatusReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -35,47 +29,23 @@
 | error | [string](#string) |  |  |
 | started | [int64](#int64) |  |  |
 | ended | [int64](#int64) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-buildcoordinator-GetStatusRequest"></a>
 
-### GetStatusRequest
-
-
+# ## GetStatusRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | id | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-buildcoordinator-SubmitBuildReply"></a>
 
-### SubmitBuildReply
-
-
+# ## SubmitBuildReply
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | id | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-buildcoordinator-SubmitBuildRequest"></a>
 
-### SubmitBuildRequest
-
-
+# ## SubmitBuildRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -83,33 +53,15 @@
 | platform | [string](#string) |  | e.g., &#34;linux/amd64,linux/arm64&#34; |
 | registry | [bool](#bool) |  |  |
 | verbose | [bool](#bool) |  |  |
-
-
-
-
-
- 
-
- 
-
- 
-
-
 <a name="fluxibri-buildcoordinator-BuildCoordinator"></a>
 
-### BuildCoordinator
-
-
+# ## BuildCoordinator
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | SubmitBuild | [SubmitBuildRequest](#fluxibri-buildcoordinator-SubmitBuildRequest) | [SubmitBuildReply](#fluxibri-buildcoordinator-SubmitBuildReply) |  |
 | GetStatus | [GetStatusRequest](#fluxibri-buildcoordinator-GetStatusRequest) | [GetStatusReply](#fluxibri-buildcoordinator-GetStatusReply) |  |
 
- 
-
-
-
-## Scalar Value Types
+# # Scalar Value Types
 
 | .proto Type | Notes | C++ | Java | Python | Go | C# | PHP | Ruby |
 | ----------- | ----- | --- | ---- | ------ | -- | -- | --- | ---- |

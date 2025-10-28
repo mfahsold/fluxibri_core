@@ -1,7 +1,7 @@
 # Protocol Documentation
 <a name="top"></a>
 
-## Table of Contents
+# # Table of Contents
 
 - [fluxibri/voice/voice.proto](#fluxibri_voice_voice-proto)
     - [AudioBlob](#fluxibri-voice-AudioBlob)
@@ -30,27 +30,21 @@
     - [WebRTCAnswer.MetadataEntry](#fluxibri-voice-WebRTCAnswer-MetadataEntry)
     - [WebRTCOffer](#fluxibri-voice-WebRTCOffer)
     - [WebRTCOffer.MetadataEntry](#fluxibri-voice-WebRTCOffer-MetadataEntry)
-  
+
     - [AudioEncoding](#fluxibri-voice-AudioEncoding)
-  
+
     - [VoiceService](#fluxibri-voice-VoiceService)
-  
+
 - [Scalar Value Types](#scalar-value-types)
-
-
 
 <a name="fluxibri_voice_voice-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## fluxibri/voice/voice.proto
-
-
+# # fluxibri/voice/voice.proto
 
 <a name="fluxibri-voice-AudioBlob"></a>
 
-### AudioBlob
-
-
+# ## AudioBlob
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -58,18 +52,10 @@
 | encoding | [AudioEncoding](#fluxibri-voice-AudioEncoding) |  |  |
 | sample_rate_hz | [int32](#int32) |  | e.g., 16000 |
 | channels | [int32](#int32) |  | e.g., 1 (mono) |
-
-
-
-
-
-
 <a name="fluxibri-voice-AudioChunk"></a>
 
-### AudioChunk
+# ## AudioChunk
 Streaming audio payload and transcript events
-
-
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | data | [bytes](#bytes) |  | raw audio bytes (WAV if LINEAR16) |
@@ -84,59 +70,29 @@ Streaming audio payload and transcript events
 | mime_type | [string](#string) |  | optional: declared audio content type |
 | metadata | [AudioChunk.MetadataEntry](#fluxibri-voice-AudioChunk-MetadataEntry) | repeated | optional: free-form key/value pairs |
 | session_id | [string](#string) |  | optional: server-assigned session identifier |
-
-
-
-
-
-
 <a name="fluxibri-voice-AudioChunk-MetadataEntry"></a>
 
-### AudioChunk.MetadataEntry
-
-
+# ## AudioChunk.MetadataEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-FollowUp"></a>
 
-### FollowUp
-
-
+# ## FollowUp
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | prompt_id | [string](#string) |  |  |
 | prompt_text | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-HealthRequest"></a>
 
-### HealthRequest
-
-
-
-
-
-
+# ## HealthRequest
 
 <a name="fluxibri-voice-HealthResponse"></a>
 
-### HealthResponse
-
-
+# ## HealthResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -146,51 +102,27 @@ Streaming audio payload and transcript events
 | tts_ready | [bool](#bool) |  | piper voice available |
 | translate_ready | [bool](#bool) |  | argos models available (optional) |
 | message | [string](#string) |  | diagnostic summary |
-
-
-
-
-
-
 <a name="fluxibri-voice-IceServer"></a>
 
-### IceServer
-
-
+# ## IceServer
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | urls | [string](#string) | repeated | e.g., stun:stun.l.google.com:19302 |
 | username | [string](#string) |  |  |
 | credential | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-LowStockNotice"></a>
 
-### LowStockNotice
-
-
+# ## LowStockNotice
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | item_id | [string](#string) |  |  |
 | item_name | [string](#string) |  |  |
 | remaining_quantity | [int32](#int32) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-OrderItem"></a>
 
-### OrderItem
-
-
+# ## OrderItem
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -198,17 +130,9 @@ Streaming audio payload and transcript events
 | name | [string](#string) |  |  |
 | quantity | [int32](#int32) |  |  |
 | confidence | [float](#float) |  | 0..1 |
-
-
-
-
-
-
 <a name="fluxibri-voice-ProcessVoiceOrderRequest"></a>
 
-### ProcessVoiceOrderRequest
-
-
+# ## ProcessVoiceOrderRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -222,33 +146,17 @@ Streaming audio payload and transcript events
 | metadata | [ProcessVoiceOrderRequest.MetadataEntry](#fluxibri-voice-ProcessVoiceOrderRequest-MetadataEntry) | repeated | optional: free-form key/value pairs |
 | language_hint | [string](#string) |  | optional BCP-47 code for STT biasing |
 | session_id | [string](#string) |  | optional: reuse streaming session identifier |
-
-
-
-
-
-
 <a name="fluxibri-voice-ProcessVoiceOrderRequest-MetadataEntry"></a>
 
-### ProcessVoiceOrderRequest.MetadataEntry
-
-
+# ## ProcessVoiceOrderRequest.MetadataEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-ProcessVoiceOrderResponse"></a>
 
-### ProcessVoiceOrderResponse
-
-
+# ## ProcessVoiceOrderResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -264,33 +172,17 @@ Streaming audio payload and transcript events
 | low_stock_notices | [LowStockNotice](#fluxibri-voice-LowStockNotice) | repeated |  |
 | metadata | [ProcessVoiceOrderResponse.MetadataEntry](#fluxibri-voice-ProcessVoiceOrderResponse-MetadataEntry) | repeated | optional: pipeline diagnostics |
 | session_id | [string](#string) |  | echoes streaming session identifier |
-
-
-
-
-
-
 <a name="fluxibri-voice-ProcessVoiceOrderResponse-MetadataEntry"></a>
 
-### ProcessVoiceOrderResponse.MetadataEntry
-
-
+# ## ProcessVoiceOrderResponse.MetadataEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-SynthesizeSpeechRequest"></a>
 
-### SynthesizeSpeechRequest
-
-
+# ## SynthesizeSpeechRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -298,33 +190,17 @@ Streaming audio payload and transcript events
 | language | [string](#string) |  | BCP-47 code, e.g., &#34;de_DE&#34; |
 | voice | [string](#string) |  | engine-specific voice name |
 | sample_rate_hz | [int32](#int32) |  | desired output rate |
-
-
-
-
-
-
 <a name="fluxibri-voice-SynthesizeSpeechResponse"></a>
 
-### SynthesizeSpeechResponse
-
-
+# ## SynthesizeSpeechResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | audio | [AudioBlob](#fluxibri-voice-AudioBlob) |  | WAV audio returned |
 | latency_ms | [int64](#int64) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-TranscribeAudioRequest"></a>
 
-### TranscribeAudioRequest
-
-
+# ## TranscribeAudioRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -337,33 +213,17 @@ Streaming audio payload and transcript events
 | mime_type | [string](#string) |  | optional: declared audio content type |
 | metadata | [TranscribeAudioRequest.MetadataEntry](#fluxibri-voice-TranscribeAudioRequest-MetadataEntry) | repeated | optional: free-form key/value pairs |
 | language_hint | [string](#string) |  | optional BCP-47 code; preferred over hint_language |
-
-
-
-
-
-
 <a name="fluxibri-voice-TranscribeAudioRequest-MetadataEntry"></a>
 
-### TranscribeAudioRequest.MetadataEntry
-
-
+# ## TranscribeAudioRequest.MetadataEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-TranscribeAudioResponse"></a>
 
-### TranscribeAudioResponse
-
-
+# ## TranscribeAudioResponse
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -371,17 +231,9 @@ Streaming audio payload and transcript events
 | detected_language | [string](#string) |  | BCP-47 code |
 | confidence | [float](#float) |  | 0..1 |
 | latency_ms | [int64](#int64) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-TranscriptEvent"></a>
 
-### TranscriptEvent
-
-
+# ## TranscriptEvent
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -394,65 +246,33 @@ Streaming audio payload and transcript events
 | session_id | [string](#string) |  | optional: server-assigned session identifier |
 | metadata | [TranscriptEvent.MetadataEntry](#fluxibri-voice-TranscriptEvent-MetadataEntry) | repeated | optional: arbitrary event metadata |
 | agent_id | [string](#string) |  | optional: emitting agent identifier |
-
-
-
-
-
-
 <a name="fluxibri-voice-TranscriptEvent-MetadataEntry"></a>
 
-### TranscriptEvent.MetadataEntry
-
-
+# ## TranscriptEvent.MetadataEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-WakeEvent"></a>
 
-### WakeEvent
-
-
+# ## WakeEvent
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | unix_ms | [int64](#int64) |  | event timestamp in ms |
 | source | [string](#string) |  | source path or identifier |
 | kind | [string](#string) |  | implementation kind (e.g., &#34;file&#34;) |
-
-
-
-
-
-
 <a name="fluxibri-voice-WakeEventsRequest"></a>
 
-### WakeEventsRequest
-
-
+# ## WakeEventsRequest
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | since_last | [bool](#bool) |  | if true, only emit when a new event occurs |
-
-
-
-
-
-
 <a name="fluxibri-voice-WebRTCAnswer"></a>
 
-### WebRTCAnswer
-
-
+# ## WebRTCAnswer
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
@@ -462,34 +282,18 @@ Streaming audio payload and transcript events
 | metadata | [WebRTCAnswer.MetadataEntry](#fluxibri-voice-WebRTCAnswer-MetadataEntry) | repeated |  |
 | use_legacy_pipeline | [bool](#bool) |  | true if the server fell back to the legacy WAV pipeline |
 | conversation_id | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-WebRTCAnswer-MetadataEntry"></a>
 
-### WebRTCAnswer.MetadataEntry
-
-
+# ## WebRTCAnswer.MetadataEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-WebRTCOffer"></a>
 
-### WebRTCOffer
+# ## WebRTCOffer
 WebRTC signaling payloads (SDP text).
-
-
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | sdp | [string](#string) |  |  |
@@ -499,49 +303,25 @@ WebRTC signaling payloads (SDP text).
 | metadata | [WebRTCOffer.MetadataEntry](#fluxibri-voice-WebRTCOffer-MetadataEntry) | repeated |  |
 | conversation_id | [string](#string) |  |  |
 | session_id | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="fluxibri-voice-WebRTCOffer-MetadataEntry"></a>
 
-### WebRTCOffer.MetadataEntry
-
-
+# ## WebRTCOffer.MetadataEntry
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | key | [string](#string) |  |  |
 | value | [string](#string) |  |  |
-
-
-
-
-
- 
-
-
 <a name="fluxibri-voice-AudioEncoding"></a>
 
-### AudioEncoding
-
-
+# ## AudioEncoding
 | Name | Number | Description |
 | ---- | ------ | ----------- |
 | AUDIO_ENCODING_UNSPECIFIED | 0 |  |
 | AUDIO_ENCODING_LINEAR16 | 1 | 16-bit PCM WAV |
 
-
- 
-
- 
-
-
 <a name="fluxibri-voice-VoiceService"></a>
 
-### VoiceService
+# ## VoiceService
 VoiceService exposes offline-first STT, TTS and a higher-level
 voice-order pipeline for kiosk-like domains.
 
@@ -556,11 +336,7 @@ voice-order pipeline for kiosk-like domains.
 | WakeEvents | [WakeEventsRequest](#fluxibri-voice-WakeEventsRequest) | [WakeEvent](#fluxibri-voice-WakeEvent) stream | Wake events stream: emits wake timestamps and sources for dashboards/UIs. |
 | NegotiateWebRTC | [WebRTCOffer](#fluxibri-voice-WebRTCOffer) | [WebRTCAnswer](#fluxibri-voice-WebRTCAnswer) | WebRTC SDP negotiation via gRPC (optional; alternative to HTTP signaling). Clients send a browser SDP offer and receive an SDP answer. Implementations may keep the underlying PeerConnection alive internally. The returned session_id can be used for diagnostics or optional teardown in future RPCs. |
 
- 
-
-
-
-## Scalar Value Types
+# # Scalar Value Types
 
 | .proto Type | Notes | C++ | Java | Python | Go | C# | PHP | Ruby |
 | ----------- | ----- | --- | ---- | ------ | -- | -- | --- | ---- |

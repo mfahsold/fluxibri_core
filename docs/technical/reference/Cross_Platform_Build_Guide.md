@@ -1,22 +1,19 @@
----
-title: "Cross-Platform Build Guide"
-summary: Ensuring reliable builds across AMD64 and ARM64 architectures
-updated: 2025-10-04
----
-
 # Cross-Platform Build Guide
 
-## Overview
+# # Overview
 
-Fluxibri supports AMD64 (x86_64) and ARM64 (aarch64) architectures. This guide documents the canonical approach to architecture detection and explains common pitfalls.
+Fluxibri supports AMD64 (x86_64) and ARM64 (aarch64) architectures. This
+guide documents the canonical approach to architecture detection and
+explains common pitfalls.
 
-## Architecture Detection: The Right Way™
+# # Architecture Detection: The Right Way™
 
-### Use `flux_detect_arch()` Function
+# ## Use `flux_detect_arch()` Function
 
-**Always** use the centralized `flux_detect_arch()` function from `scripts/lib/common.sh`:
+**Always** use the centralized `flux_detect_arch()` function from
+`scripts/lib/common.sh`:
 
-```bash
+``` bash
 # ✅ CORRECT - Canonical detection
 arch="$(flux_detect_arch)"
 libdir="third_party/llama.cpp/build/$arch"
@@ -26,33 +23,34 @@ arch="$(go env GOARCH)"           # Works only when Go is installed
 arch="$(uname -m)"                # Returns aarch64 instead of arm64
 ```
 
-### Why This Matters
+# ## Why This Matters
 
 Different tools report different architecture names:
 
-| Tool          | AMD64 Value | ARM64 Value | ARM32 Value |
-|---------------|-------------|-------------|-------------|
-| `go env GOARCH` | `amd64`   | `arm64`     | `arm`       |
-| `uname -m`    | `x86_64`    | `aarch64`   | `armv7l`    |
-| Docker        | `amd64`     | `arm64`     | `arm/v7`    |
+  Tool              AMD64 Value   ARM64 Value   ARM32 Value
+  ----------------- ------------- ------------- -------------
+  `go env GOARCH`   `amd64`       `arm64`       `arm`
+  `uname -m`        `x86_64`      `aarch64`     `armv7l`
+  Docker            `amd64`       `arm64`       `arm/v7`
 
-**Fluxibri uses Go's `GOARCH` values** for all paths (`build/arm64`, `build/amd64`) because:
-1. Go build tags match `GOARCH` (`//go:build arm64`)
-2. Consistent with Go's internal architecture naming
-3. Docker BuildKit uses same values (`linux/arm64`, `linux/amd64`)
+**Fluxibri uses Go's `GOARCH` values** for all paths (`build/arm64`,
+`build/amd64`) because: 1. Go build tags match `GOARCH`
+(`//go:build arm64`) 2. Consistent with Go's internal architecture
+naming 3. Docker BuildKit uses same values (`linux/arm64`,
+`linux/amd64`)
 
-### Function Implementation
+# ## Function Implementation
 
-```bash
+``` bash
 flux_detect_arch() {
   local arch=""
-  
-  # Prefer Go's GOARCH (matches build tags)
+
+# Prefer Go's GOARCH (matches build tags)
   if command -v go >/dev/null 2>&1; then
     arch="$(go env GOARCH 2>/dev/null || true)"
   fi
-  
-  # Fallback to uname -m and normalize
+
+# Fallback to uname -m and normalize
   if [[ -z "$arch" ]]; then
     case "$(uname -m)" in
       x86_64|amd64)     arch="amd64" ;;
@@ -62,22 +60,23 @@ flux_detect_arch() {
                         flux_log_warn "Unknown arch: $arch" ;;
     esac
   fi
-  
+
   printf '%s' "$arch"
 }
 ```
 
-## Common Pitfalls & Solutions
+# # Common Pitfalls & Solutions
 
-### 1. Symlink Checks Fail on ARM64
+# ## 1. Symlink Checks Fail on ARM64
 
 **Problem**: `[[ ! -f "libllama.a" ]]` fails when library is a symlink
 
-**Why**: Older Bash versions and some filesystems don't follow symlinks with `-f`
+**Why**: Older Bash versions and some filesystems don't follow symlinks
+with `-f`
 
 **Solution**: Use `-e` (checks existence, follows symlinks):
 
-```bash
+``` bash
 # ✅ CORRECT - Works with symlinks
 if [[ ! -e "$libdir/libllama.a" ]]; then
   flux_die "Library missing"
@@ -89,13 +88,14 @@ if [[ ! -e "$lib" ]] || ! readlink -f "$lib" >/dev/null 2>&1; then
 fi
 ```
 
-### 2. Using `local` Outside Functions
+# ## 2. Using `local` Outside Functions
 
-**Problem**: `local ncpu` in script body causes "can only be used in a function" error
+**Problem**: `local ncpu` in script body causes "can only be used in a
+function" error
 
 **Solution**: Use regular variables or wrap in function:
 
-```bash
+``` bash
 # ❌ WRONG - Bash syntax error
 if (( rebuild )); then
   local ncpu=$(nproc)  # ERROR: not in function
@@ -115,19 +115,19 @@ build_cli() {
 }
 ```
 
-### 3. Git Submodule Corruption
+# ## 3. Git Submodule Corruption
 
-**Problem**: Empty git objects cause `fatal: cannot read existing object` errors
+**Problem**: Empty git objects cause
+`fatal: cannot read existing object` errors
 
 **Symptoms**:
-```
-error: object file .git/modules/third_party/llama.cpp/objects/72/ee736... is empty
-fatal: fetch-pack: invalid index-pack output
-```
+
+    error: object file .git/modules/third_party/llama.cpp/objects/72/ee736... is empty
+    fatal: fetch-pack: invalid index-pack output
 
 **Solution**: Delete corrupt object and re-fetch:
 
-```bash
+``` bash
 # Find corrupt object from error message (e.g., 72/ee736c447...)
 rm -f .git/modules/third_party/llama.cpp/objects/72/ee736c447be4ededb51ab97904b4d33c90c261
 
@@ -135,13 +135,13 @@ rm -f .git/modules/third_party/llama.cpp/objects/72/ee736c447be4ededb51ab97904b4
 git submodule update --init --recursive third_party/llama.cpp
 ```
 
-### 4. Hardcoded Architecture Paths
+# ## 4. Hardcoded Architecture Paths
 
 **Problem**: Scripts check `/build/amd64` even on ARM64 systems
 
 **Solution**: Always derive paths from `flux_detect_arch()`:
 
-```bash
+``` bash
 # ❌ WRONG - Hardcoded
 libdir="third_party/llama.cpp/build/amd64"
 
@@ -150,11 +150,11 @@ arch="$(flux_detect_arch)"
 libdir="third_party/llama.cpp/build/$arch"
 ```
 
-## Testing Cross-Platform Builds
+# # Testing Cross-Platform Builds
 
-### Quick Smoke Test
+# ## Quick Smoke Test
 
-```bash
+``` bash
 # Test architecture detection
 source scripts/lib/common.sh
 flux_detect_arch  # Should print: arm64 or amd64
@@ -170,11 +170,11 @@ ls -lh "third_party/llama.cpp/build/$arch"/lib*.a
 ./fluxibri up --preflight-only
 ```
 
-### Cross-Compilation Test (Advanced)
+# ## Cross-Compilation Test (Advanced)
 
 Build for opposite architecture:
 
-```bash
+``` bash
 # On AMD64, build for ARM64
 scripts/setup_llama_cpp.sh --arch arm64
 GOARCH=arm64 go build ./cmd/fluxibri
@@ -184,41 +184,46 @@ scripts/setup_llama_cpp.sh --arch amd64
 GOARCH=amd64 go build ./cmd/fluxibri
 ```
 
-## Migration Checklist for New Scripts
+# # Migration Checklist for New Scripts
 
 When creating new scripts that need architecture detection:
 
-- [ ] Source `scripts/lib/common.sh` at top of script
-- [ ] Use `arch="$(flux_detect_arch)"` instead of `uname -m` or `go env GOARCH`
-- [ ] Test paths: `third_party/llama.cpp/build/$arch/libllama.a`
-- [ ] Use `-e` for symlink checks, not `-f`
-- [ ] Avoid `local` keyword in script body (only in functions)
-- [ ] Document architecture assumptions in script header
+-   [ ] Source `scripts/lib/common.sh` at top of script
+-   [ ] Use `arch="$(flux_detect_arch)"` instead of `uname -m` or
+    `go env GOARCH`
+-   [ ] Test paths: `third_party/llama.cpp/build/$arch/libllama.a`
+-   [ ] Use `-e` for symlink checks, not `-f`
+-   [ ] Avoid `local` keyword in script body (only in functions)
+-   [ ] Document architecture assumptions in script header
 
-## Platform-Specific Notes
+# # Platform-Specific Notes
 
-### AMD64 (x86_64)
-- Most common platform, well-tested
-- Docker images available upstream
-- Full SIMD support (AVX2, AVX-512)
+# ## AMD64 (x86_64)
 
-### ARM64 (aarch64)
-- ThinkPad T14s Gen 6, Raspberry Pi 5, Apple Silicon
-- Official llama.cpp Docker images **not available** for ARM64
-- Must build llama-server locally (see `docs/technical/guides/ARM64_LlamaServer_Setup.md`)
-- SIMD support: NEON (4× speedup vs scalar)
-- LTO disabled by default due to upstream crashes
+-   Most common platform, well-tested
+-   Docker images available upstream
+-   Full SIMD support (AVX2, AVX-512)
 
-### ARM32 (armv7l)
-- Raspberry Pi 3/4 (32-bit OS)
-- Limited testing, may require additional flags
-- Slower than ARM64 due to 32-bit addressing
+# ## ARM64 (aarch64)
 
-## Debugging Architecture Issues
+-   ThinkPad T14s Gen 6, Raspberry Pi 5, Apple Silicon
+-   Official llama.cpp Docker images **not available** for ARM64
+-   Must build llama-server locally (see
+    `docs/technical/guides/ARM64_LlamaServer_Setup.md`)
+-   SIMD support: NEON (4× speedup vs scalar)
+-   LTO disabled by default due to upstream crashes
 
-### Check Current Detection
+# ## ARM32 (armv7l)
 
-```bash
+-   Raspberry Pi 3/4 (32-bit OS)
+-   Limited testing, may require additional flags
+-   Slower than ARM64 due to 32-bit addressing
+
+# # Debugging Architecture Issues
+
+# ## Check Current Detection
+
+``` bash
 # What does the system report?
 uname -m            # e.g., aarch64, x86_64
 
@@ -230,9 +235,9 @@ source scripts/lib/common.sh
 flux_detect_arch    # Canonical answer
 ```
 
-### Verify Library Paths
+# ## Verify Library Paths
 
-```bash
+``` bash
 # Check where libraries actually are
 find third_party/llama.cpp/build -name "libllama.a" -ls
 
@@ -248,9 +253,9 @@ for lib in libllama.a libggml*.a; do
 done
 ```
 
-### Enable Verbose Output
+# ## Enable Verbose Output
 
-```bash
+``` bash
 # Quickstart with full logging
 VERBOSE=1 ./scripts/quickstart.sh
 
@@ -258,20 +263,25 @@ VERBOSE=1 ./scripts/quickstart.sh
 ./scripts/checks/check_prereqs.sh --arch arm64 --verbose
 ```
 
-## References
+# # References
 
-- Main implementation: `scripts/lib/common.sh` (`flux_detect_arch()`)
-- Used by: `tui_preflight.sh`, `check_prereqs.sh`, `test_quick.sh`, `setup_llama_cpp.sh`
-- Related docs: `ARM64_LlamaServer_Setup.md`, `Troubleshooting.md`
-- Changelog: "Robust Cross-Platform Architecture Detection" (2025-10-04)
+-   Main implementation: `scripts/lib/common.sh` (`flux_detect_arch()`)
+-   Used by: `tui_preflight.sh`, `check_prereqs.sh`, `test_quick.sh`,
+    `setup_llama_cpp.sh`
+-   Related docs: `ARM64_LlamaServer_Setup.md`, `Troubleshooting.md`
+-   Changelog: "Robust Cross-Platform Architecture Detection"
+    (2025-10-04)
 
-## Future Work
+# # Future Work
 
-- Add RISC-V detection (`riscv64` → `riscv64`)
-- Add PowerPC detection (`ppc64le` → `ppc64le`)
-- Investigate Windows cross-compilation (GOOS=windows GOARCH=amd64)
-- Add CI matrix testing both AMD64 and ARM64 builds
+-   Add RISC-V detection (`riscv64` → `riscv64`)
+-   Add PowerPC detection (`ppc64le` → `ppc64le`)
+-   Investigate Windows cross-compilation (GOOS=windows GOARCH=amd64)
+-   Add CI matrix testing both AMD64 and ARM64 builds
 
----
+------------------------------------------------------------------------
 
-**Takeaway**: Always use `flux_detect_arch()` for architecture detection. Never hardcode architecture names or mix `uname -m` with Go build paths. When in doubt, check what `flux_detect_arch()` returns on your system.
+**Takeaway**: Always use `flux_detect_arch()` for architecture
+detection. Never hardcode architecture names or mix `uname -m` with Go
+build paths. When in doubt, check what `flux_detect_arch()` returns on
+your system.

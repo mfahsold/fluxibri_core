@@ -1,36 +1,31 @@
----
-title: "RAG Fix Quickstart Guide"
-summary: "3-hour critical path to restore RAG functionality"
-updated: 2025-10-13
----
-
 # RAG Fix Quickstart Guide 🚀
 
-## Problem Statement
+# # Problem Statement
 
-`./fluxibri ask "..."` returns **"I was unable to derive an answer"** despite worker generating complete response.
+`./fluxibri ask "..."` returns **"I was unable to derive an answer"**
+despite worker generating complete response.
 
-**Status**: 
-- ✅ Stack operational
-- ✅ Worker generates 512 tokens
-- ❌ Orchestrator discards answer with `confidence: 0`
+**Status**: - ✅ Stack operational - ✅ Worker generates 512 tokens - ❌
+Orchestrator discards answer with `confidence: 0`
 
----
+------------------------------------------------------------------------
 
-## Critical Path (3 Hours)
+# # Critical Path (3 Hours)
 
-### Step 1: Add Logging (30 min) 🔍
+# ## Step 1: Add Logging (30 min) 🔍
 
 **File**: `pkg/orchestrator/worker_cascade.go`
 
-**Find** the answer validation section (~line 368):
-```bash
+**Find** the answer validation section (\~line 368):
+
+``` bash
 cd /home/matthias/fluxibri_core
 grep -n "confidence.*0" pkg/orchestrator/worker_cascade.go | head -5
 ```
 
 **Add** comprehensive logging:
-```go
+
+``` go
 // After receiving worker response
 logging.Logger.Sugar().Infow("WORKER_RESPONSE_RAW",
     "job_id", jobID,
@@ -60,16 +55,18 @@ logging.Logger.Sugar().Infow("ANSWER_CONFIDENCE_CALC",
 ```
 
 **Rebuild**:
-```bash
+
+``` bash
 go build -o fluxibri ./cmd/fluxibri
 ```
 
----
+------------------------------------------------------------------------
 
-### Step 2: Test & Diagnose (1 hour) 🧪
+# ## Step 2: Test & Diagnose (1 hour) 🧪
 
 **Test simple query**:
-```bash
+
+``` bash
 # Terminal 1: Watch logs
 docker logs -f compose-orchestrator-1 2>&1 | grep -E "WORKER_RESPONSE|ANSWER_"
 
@@ -77,41 +74,47 @@ docker logs -f compose-orchestrator-1 2>&1 | grep -E "WORKER_RESPONSE|ANSWER_"
 ./fluxibri ask "What is 2 + 2?"
 ```
 
-**Check logs for**:
-- `WORKER_RESPONSE_RAW`: Does worker return text?
-- `ANSWER_VALIDATION_FAILED`: Why does validation fail?
-- `ANSWER_CONFIDENCE_CALC`: What's the confidence score?
+**Check logs for**: - `WORKER_RESPONSE_RAW`: Does worker return text? -
+`ANSWER_VALIDATION_FAILED`: Why does validation fail? -
+`ANSWER_CONFIDENCE_CALC`: What's the confidence score?
 
 **Common Failure Modes**:
 
 **A. Worker returns empty text**
-```json
+
+``` json
 {"response_length": 0, "finish_reason": "stop"}
 ```
+
 → Check worker logs: `docker logs compose-worker_small-1 | tail -50`
 
 **B. Answer requires citations but query has no context**
-```json
+
+``` json
 {"has_citations": false, "validation_passed": false}
 ```
+
 → Fix: Relax citation requirement for non-RAG queries
 
 **C. Token limit cutoff**
-```json
+
+``` json
 {"finish_reason": "max_tokens", "token_count": 512}
 ```
+
 → Fix: Increase `WORKER_SMALL_MAX_TOKENS` to 1024
 
----
+------------------------------------------------------------------------
 
-### Step 3: Implement Fix (1.5 hours) 🔧
+# ## Step 3: Implement Fix (1.5 hours) 🔧
 
-#### Fix A: Relax Citation Requirement
+# ### Fix A: Relax Citation Requirement
 
 **File**: `pkg/orchestrator/worker_cascade.go`
 
 **Find** validation logic:
-```go
+
+``` go
 // Current (too strict)
 if !hasCitations(response.Text) {
     confidence = 0
@@ -119,12 +122,13 @@ if !hasCitations(response.Text) {
 ```
 
 **Replace** with:
-```go
+
+``` go
 // Relax for non-RAG queries
 if contextProvided && !hasCitations(response.Text) {
     // Only require citations when we gave context
     confidence = 0
-    logging.Logger.Sugar().Warnw("MISSING_CITATIONS", 
+    logging.Logger.Sugar().Warnw("MISSING_CITATIONS",
         "job_id", jobID,
         "context_docs", len(contextDocs),
     )
@@ -138,11 +142,11 @@ if contextProvided && !hasCitations(response.Text) {
 }
 ```
 
-#### Fix B: Increase Token Limits
+# ### Fix B: Increase Token Limits
 
 **File**: `.env` or `deploy/compose/.env`
 
-```bash
+``` bash
 # Before
 WORKER_SMALL_MAX_TOKENS=512
 
@@ -153,16 +157,17 @@ WORKER_MAX_TOKENS_MATH=2048  # Special limit for math
 ```
 
 **Restart stack**:
-```bash
+
+``` bash
 cd deploy/compose
 docker compose restart worker_small worker_big
 ```
 
-#### Fix C: Handle Incomplete Answers
+# ### Fix C: Handle Incomplete Answers
 
 **File**: `pkg/orchestrator/worker_cascade.go`
 
-```go
+``` go
 // Before: Reject incomplete answers
 if response.FinishReason == "max_tokens" {
     confidence = 0
@@ -184,18 +189,19 @@ if response.FinishReason == "max_tokens" {
 func isCoherent(text string) bool {
     // Simple heuristic: ends with punctuation, no mid-sentence cutoff
     trimmed := strings.TrimSpace(text)
-    return strings.HasSuffix(trimmed, ".") || 
-           strings.HasSuffix(trimmed, "!") || 
+    return strings.HasSuffix(trimmed, ".") ||
+           strings.HasSuffix(trimmed, "!") ||
            strings.HasSuffix(trimmed, "?")
 }
 ```
 
----
+------------------------------------------------------------------------
 
-### Step 4: Validate Fix (30 min) ✅
+# ## Step 4: Validate Fix (30 min) ✅
 
 **Test suite**:
-```bash
+
+``` bash
 # Simple query
 ./fluxibri ask "What is 2 + 2?"
 # Expected: "4" or "The answer is 4"
@@ -210,22 +216,22 @@ func isCoherent(text string) bool {
 ```
 
 **Check logs**:
-```bash
+
+``` bash
 docker logs compose-orchestrator-1 2>&1 | grep -E "ANSWER_CONFIDENCE_CALC|NON_RAG_ANSWER" | tail -10
 ```
 
-**Success criteria**:
-- ✅ Queries return actual answers (not "unable to derive")
-- ✅ Logs show `validation_passed: true`
-- ✅ Confidence > 0 for non-RAG queries
+**Success criteria**: - ✅ Queries return actual answers (not "unable to
+derive") - ✅ Logs show `validation_passed: true` - ✅ Confidence \> 0
+for non-RAG queries
 
----
+------------------------------------------------------------------------
 
-## Quick Debugging Reference
+# # Quick Debugging Reference
 
-### Log Patterns
+# ## Log Patterns
 
-```bash
+``` bash
 # Worker generated response but orchestrator discarded it
 docker logs compose-orchestrator-1 2>&1 | grep -A 5 "WORKER_RESPONSE_RAW"
 
@@ -239,35 +245,45 @@ docker logs compose-orchestrator-1 2>&1 | grep "ANSWER_CONFIDENCE_CALC"
 docker logs compose-worker_small-1 2>&1 | grep -E "finish_reason|tokens_generated"
 ```
 
-### Common Issues
+# ## Common Issues
 
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| `confidence: 0` | Missing citations | Relax requirement for non-RAG |
-| `response_length: 0` | Worker error | Check worker logs |
-| `finish_reason: max_tokens` | Token cutoff | Increase limits |
-| `has_citations: false` | No context provided | Accept without citations |
+  ----------------------------------------------------------------------
+  Symptom                       Cause                   Fix
+  ----------------------------- ----------------------- ----------------
+  `confidence: 0`               Missing citations       Relax
+                                                        requirement for
+                                                        non-RAG
 
----
+  `response_length: 0`          Worker error            Check worker
+                                                        logs
 
-## Next Steps After Fix
+  `finish_reason: max_tokens`   Token cutoff            Increase limits
+
+  `has_citations: false`        No context provided     Accept without
+                                                        citations
+  ----------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# # Next Steps After Fix
 
 Once basic RAG is working (queries return actual answers):
 
-1. **Math Detection** (2h): Sync latent reasoner patterns
-2. **Shared Module** (4h): Extract `pkg/queryanalysis/math.go`
-3. **Prompt Engineering** (3d): Implement 5 specialized prompts
-4. **Advanced Sampling** (2d): Min-P + Mirostat
+1.  **Math Detection** (2h): Sync latent reasoner patterns
+2.  **Shared Module** (4h): Extract `pkg/queryanalysis/math.go`
+3.  **Prompt Engineering** (3d): Implement 5 specialized prompts
+4.  **Advanced Sampling** (2d): Min-P + Mirostat
 
-See full roadmap: `docs/technical/analysis/RAG_Problem_Analysis_2025-10-13.md`
+See full roadmap:
+`docs/technical/analysis/RAG_Problem_Analysis_2025-10-13.md`
 
----
+------------------------------------------------------------------------
 
-## Emergency Rollback
+# # Emergency Rollback
 
 If fix breaks something:
 
-```bash
+``` bash
 # Revert code changes
 cd /home/matthias/fluxibri_core
 git diff pkg/orchestrator/worker_cascade.go  # Review changes
@@ -281,34 +297,32 @@ cd deploy/compose
 docker compose restart orchestrator worker_small
 ```
 
----
+------------------------------------------------------------------------
 
-## Success Metrics
+# # Success Metrics
 
-**Before Fix**:
-- Query success rate: 0%
-- All answers: "I was unable to derive"
+**Before Fix**: - Query success rate: 0% - All answers: "I was unable to
+derive"
 
-**After Fix**:
-- Query success rate: >70%
-- Actual answers returned
-- Clear error messages when validation fails
+**After Fix**: - Query success rate: \>70% - Actual answers returned -
+Clear error messages when validation fails
 
----
+------------------------------------------------------------------------
 
-## Contact / Help
+# # Contact / Help
 
-**Documentation**:
-- Full analysis: `docs/technical/analysis/System_Flow_Analysis_Math_Query.md`
-- Implementation roadmap: `docs/technical/analysis/RAG_Problem_Analysis_2025-10-13.md`
+**Documentation**: - Full analysis:
+`docs/technical/analysis/System_Flow_Analysis_Math_Query.md` -
+Implementation roadmap:
+`docs/technical/analysis/RAG_Problem_Analysis_2025-10-13.md`
 
-**Key Files**:
-- Answer validation: `pkg/orchestrator/worker_cascade.go` (~line 368)
-- Worker config: `.env` or `deploy/compose/.env`
-- Worker logs: `docker logs compose-worker_small-1`
+**Key Files**: - Answer validation: `pkg/orchestrator/worker_cascade.go`
+(\~line 368) - Worker config: `.env` or `deploy/compose/.env` - Worker
+logs: `docker logs compose-worker_small-1`
 
 **Test Commands**:
-```bash
+
+``` bash
 # Simple test
 ./fluxibri ask "What is 2 + 2?"
 

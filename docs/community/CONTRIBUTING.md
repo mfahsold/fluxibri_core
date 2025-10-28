@@ -1,25 +1,27 @@
----
-title: Contributing to Fluxibri Core
-summary: How to contribute to the open-source core of Fluxibri.
-updated: 2025-10-01
----
-
 # Contributing to Fluxibri Core
 
-Thank you for your interest in contributing to Fluxibri Core! We welcome contributions from the community. To ensure a smooth and collaborative process, please follow these guidelines.
+Thank you for your interest in contributing to Fluxibri Core! We welcome
+contributions from the community. To ensure a smooth and collaborative
+process, please follow these guidelines.
 
-## 🚀 Quick Start for Contributors
+# # 🚀 Quick Start for Contributors
 
 New to the project? Start here:
 
-1. **[Documentation Map](docs/general/Documentation_Map.md)** - Complete navigation guide
-2. **[Quickstart Installation Guide](docs/technical/guides/Quickstart_Installation_Guide.md)** - Get up and running
-3. **[Common Commands](docs/technical/guides/CommonCommands.md)** - Frequently used development commands
-4. **[Architecture Overview](docs/technical/concepts/DeploymentSetup.md)** - Understand the system design
+1.  **[Documentation Map](docs/general/Documentation_Map.md)** -
+    Complete navigation guide
+2.  **[Quickstart Installation
+    Guide](docs/technical/guides/Quickstart_Installation_Guide.md)** -
+    Get up and running
+3.  **[Common Commands](docs/technical/guides/CommonCommands.md)** -
+    Frequently used development commands
+4.  **[Architecture
+    Overview](docs/technical/concepts/DeploymentSetup.md)** - Understand
+    the system design
 
-### Essential Workflows
+# ## Essential Workflows
 
-```bash
+``` bash
 # 1. Clone and setup
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
@@ -42,45 +44,51 @@ git commit -s -m "feat: add new feature"
 git push origin feature/my-feature
 ```
 
-## Developer Certificate of Origin (DCO)
+# # Developer Certificate of Origin (DCO)
 
-This project uses the Developer Certificate of Origin (DCO) to manage contributions. It's a lightweight way for contributors to certify that they have the right to submit their work.
+This project uses the Developer Certificate of Origin (DCO) to manage
+contributions. It's a lightweight way for contributors to certify that
+they have the right to submit their work.
 
-To sign your work, simply add a `Signed-off-by` line to your commit messages:
+To sign your work, simply add a `Signed-off-by` line to your commit
+messages:
 
-```
-git commit -s -m "Your commit message"
-```
+    git commit -s -m "Your commit message"
 
 This will add a line to your commit message that looks like this:
 
 `Signed-off-by: Your Name <your.email@example.com>`
 
-Please use your real name and a valid email address. We cannot accept contributions without a DCO sign-off.
+Please use your real name and a valid email address. We cannot accept
+contributions without a DCO sign-off.
 
-## Commit Message Conventions
+# # Commit Message Conventions
 
-We follow the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification. This helps us automate changelog generation and versioning. Please format your commit messages as follows:
+We follow the [Conventional
+Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification.
+This helps us automate changelog generation and versioning. Please
+format your commit messages as follows:
 
 `<type>[optional scope]: <description>`
 
 Example: `feat(orchestrator): add support for new model type`
 
-## Pre-commit Hooks
+# # Pre-commit Hooks
 
-Before pushing your changes, please run the pre-commit hooks to ensure your code meets our quality standards:
+Before pushing your changes, please run the pre-commit hooks to ensure
+your code meets our quality standards:
 
-```bash
+``` bash
 make precommit
 ```
 
 This will run linters, formatters, and other checks.
 
-## 🧪 Testing Your Changes
+# # 🧪 Testing Your Changes
 
 All contributions must pass the test suite:
 
-```bash
+``` bash
 # Quick tests (fastest, no CGO)
 make test-quick
 
@@ -97,15 +105,15 @@ make test
 make smoke
 ```
 
-**Test Tips:**
-- Run `make test-quick` before committing for fast feedback
-- Use `make test` before creating a PR to catch integration issues
-- Check `make check-prereqs` if tests fail due to missing dependencies
-- See [Testing Documentation](docs/technical/tests/README.md) for details
+**Test Tips:** - Run `make test-quick` before committing for fast
+feedback - Use `make test` before creating a PR to catch integration
+issues - Check `make check-prereqs` if tests fail due to missing
+dependencies - See [Testing
+Documentation](docs/technical/tests/README.md) for details
 
-## 🏗️ Building the Project
+# # 🏗️ Building the Project
 
-```bash
+``` bash
 # Build all binaries
 make build
 
@@ -123,13 +131,16 @@ go build ./cmd/worker_small
 make devstack          # Alternative (with build)
 ```
 
-See [Build Performance Guide](docs/technical/guides/Build_Performance_Guide.md) for optimization tips.
+See [Build Performance
+Guide](docs/technical/guides/Build_Performance_Guide.md) for
+optimization tips.
 
-## 📋 Pre-commit Hooks
+# # 📋 Pre-commit Hooks
 
-We use pre-commit hooks to maintain code quality. **Always run before committing:**
+We use pre-commit hooks to maintain code quality. **Always run before
+committing:**
 
-```bash
+``` bash
 # Run on staged files
 make precommit
 
@@ -140,24 +151,25 @@ pre-commit run --all-files
 pre-commit install
 ```
 
-**What gets checked:**
-- Go formatting (`goimports`, `gofmt`)
-- Markdown front matter validation
-- YAML/JSON syntax
-- Line endings and trailing whitespace
-- Large file detection
+**What gets checked:** - Go formatting (`goimports`, `gofmt`) - Markdown
+front matter validation - YAML/JSON syntax - Line endings and trailing
+whitespace - Large file detection
 
-## 🎯 Development Guidelines
+# # 🎯 Development Guidelines
 
-### Documentation Requirements
+# ## Documentation Requirements
 
-- **Keep docs synchronized:** Update relevant documentation for any feature changes
-- **Front matter mandatory:** All Markdown files require YAML front matter (`title`, `summary`, `updated`)
-- **English only:** All documentation must be in English
-- **Reference AGENTS.md:** Mention `AGENTS.md` compliance in PR descriptions
+-   **Keep docs synchronized:** Update relevant documentation for any
+    feature changes
+-   **Front matter mandatory:** All Markdown files require YAML front
+    matter (`title`, `summary`, `updated`)
+-   **English only:** All documentation must be in English
+-   **Reference AGENTS.md:** Mention `AGENTS.md` compliance in PR
+    descriptions
 
 Example front matter:
-```yaml
+
+``` yaml
 ---
 title: "Page Title"
 summary: One-sentence description of the page
@@ -165,161 +177,196 @@ updated: 2025-10-01
 ---
 ```
 
-See [Writing Style Guide](docs/technical/guides/Writing_Style_Guide.md) for detailed guidelines.
+See [Writing Style Guide](docs/technical/guides/Writing_Style_Guide.md)
+for detailed guidelines.
 
-### Code Quality Standards
+# ## Code Quality Standards
 
-- **Formatting:** Use `make fmt` before committing
-- **Static analysis:** Run `make static` (vet + staticcheck)
-- **Error handling:** Always check and handle errors appropriately
-- **CGO boundaries:** Use build tags for CGO-dependent code
-- **Test coverage:** Add tests for new features and bug fixes
+-   **Formatting:** Use `make fmt` before committing
+-   **Static analysis:** Run `make static` (vet + staticcheck)
+-   **Error handling:** Always check and handle errors appropriately
+-   **CGO boundaries:** Use build tags for CGO-dependent code
+-   **Test coverage:** Add tests for new features and bug fixes
 
-### Architectural Changes
+# ## Architectural Changes
 
-For significant architectural changes:
-1. **Open an issue first** to discuss the approach
-2. **Document design decisions** in `docs/technical/concepts/`
-3. **Update relevant guides** in `docs/technical/guides/`
-4. **Add examples** if introducing new patterns
+For significant architectural changes: 1. **Open an issue first** to
+discuss the approach 2. **Document design decisions** in
+`docs/technical/concepts/` 3. **Update relevant guides** in
+`docs/technical/guides/` 4. **Add examples** if introducing new patterns
 5. **Reference related backlog items** when applicable
 
-See [Deployment Setup](docs/technical/concepts/DeploymentSetup.md) for architecture overview.
+See [Deployment Setup](docs/technical/concepts/DeploymentSetup.md) for
+architecture overview.
 
-### Dependency Management
+# ## Dependency Management
 
-- **Go modules:** Use `go mod tidy` after adding dependencies
-- **Minimize dependencies:** Prefer standard library when possible
-- **Pin versions:** Use specific versions in `go.mod`, not `latest`
-- **Security:** Run `make precommit` to check for known vulnerabilities
-- **License compatibility:** Ensure new dependencies are AGPL-3.0 compatible
+-   **Go modules:** Use `go mod tidy` after adding dependencies
+-   **Minimize dependencies:** Prefer standard library when possible
+-   **Pin versions:** Use specific versions in `go.mod`, not `latest`
+-   **Security:** Run `make precommit` to check for known
+    vulnerabilities
+-   **License compatibility:** Ensure new dependencies are AGPL-3.0
+    compatible
 
-### Third-Party Code
+# ## Third-Party Code
 
-**Never modify `third_party/` directly.** Propose changes upstream instead:
-- For `llama.cpp`: Submit patches to [ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp)
-- Document required patches in `docs/technical/guides/`
-- Link to upstream issues/PRs in commit messages
+**Never modify `third_party/` directly.** Propose changes upstream
+instead: - For `llama.cpp`: Submit patches to
+[ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp) - Document
+required patches in `docs/technical/guides/` - Link to upstream
+issues/PRs in commit messages
 
-## 📝 Commit Guidelines
+# # 📝 Commit Guidelines
 
-### Commit Message Format
+# ## Commit Message Format
 
-We follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) with **mandatory DCO sign-off**:
+We follow [Conventional
+Commits](https://www.conventionalcommits.org/en/v1.0.0/) with
+**mandatory DCO sign-off**:
 
-```
-<type>[optional scope]: <description>
+    <type>[optional scope]: <description>
 
-[optional body]
+    [optional body]
 
-[optional footer(s)]
+    [optional footer(s)]
 
-Signed-off-by: Your Name <your.email@example.com>
-```
+    Signed-off-by: Your Name <your.email@example.com>
 
 **Always use `-s` flag:**
-```bash
+
+``` bash
 git commit -s -m "feat(orchestrator): add new model support"
 ```
 
-### Commit Types
+# ## Commit Types
 
-| Type | Description | Example |
-|------|-------------|---------|
-| `feat` | New feature | `feat(retriever): add Warp-Core backend` |
-| `fix` | Bug fix | `fix(worker): handle nil pointer in job queue` |
-| `docs` | Documentation only | `docs: update quickstart guide` |
-| `refactor` | Code refactoring | `refactor(orchestrator): simplify job routing` |
-| `test` | Adding/fixing tests | `test(retriever): add integration tests` |
-| `chore` | Maintenance tasks | `chore: update dependencies` |
-| `perf` | Performance improvements | `perf(warp): optimize embedding computation` |
-| `ci` | CI/CD changes | `ci: add ARM64 build pipeline` |
+  -------------------------------------------------------------------------------------------------
+  Type            Description                      Example
+  --------------- -------------------------------- ------------------------------------------------
+  `feat`          New feature                      `feat(retriever): add Warp-Core backend`
 
-### Common Scopes
+  `fix`           Bug fix                          `fix(worker): handle nil pointer in job queue`
 
-`orchestrator`, `retriever`, `worker`, `api`, `cli`, `warp`, `voice`, `docs`, `tests`
+  `docs`          Documentation only               `docs: update quickstart guide`
 
-### Best Practices
+  `refactor`      Code refactoring                 `refactor(orchestrator): simplify job routing`
 
-- **Imperative mood:** "add feature" not "added feature"
-- **Concise titles:** ≤50 characters
-- **Body for context:** Explain *why*, not *what* (code shows what)
-- **Reference issues:** `Fixes #123` or `Refs #456`
-- **One logical change:** Split unrelated changes into separate commits
-- **AGENTS.md mention:** Add `(Refs AGENTS.md)` for substantial changes
+  `test`          Adding/fixing tests              `test(retriever): add integration tests`
 
-See [Commit Guidelines](docs/contributing/Commit_Guidelines.md) for detailed examples.
+  `chore`         Maintenance tasks                `chore: update dependencies`
 
-## 🔧 Platform-Specific Notes
+  `perf`          Performance improvements         `perf(warp): optimize embedding computation`
 
-### Linux (Primary Platform)
-- **Recommended:** Ubuntu 22.04 LTS or later
-- **Full support:** All features tested and supported
-- **GPU support:** NVIDIA (CUDA), AMD (ROCm), Intel (Level Zero), Qualcomm Adreno (Vulkan)
+  `ci`            CI/CD changes                    `ci: add ARM64 build pipeline`
+  -------------------------------------------------------------------------------------------------
 
-### macOS
-- **Supported:** macOS 12+ (Apple Silicon recommended)
-- **GPU support:** Metal (Apple Silicon only)
-- **Notes:** Some scripts may require `brew install coreutils`
+# ## Common Scopes
 
-### Windows
-- **Partial support:** `fluxibri up` works, some scripts may need adaptation
-- **Recommended:** Use WSL2 for full compatibility
-- **Contributions welcome:** Windows-specific improvements encouraged
+`orchestrator`, `retriever`, `worker`, `api`, `cli`, `warp`, `voice`,
+`docs`, `tests`
 
-See [Environment Setup](docs/technical/guides/Environment.md) for platform-specific instructions.
+# ## Best Practices
 
-## 🐛 Reporting Issues
+-   **Imperative mood:** "add feature" not "added feature"
+-   **Concise titles:** ≤50 characters
+-   **Body for context:** Explain *why*, not *what* (code shows what)
+-   **Reference issues:** `Fixes #123` or `Refs #456`
+-   **One logical change:** Split unrelated changes into separate
+    commits
+-   **AGENTS.md mention:** Add `(Refs AGENTS.md)` for substantial
+    changes
 
-Before creating an issue:
-1. **Search existing issues** to avoid duplicates
-2. **Check troubleshooting guide:** [Troubleshooting](docs/technical/guides/Troubleshooting.md)
-3. **Run diagnostics:** `make check-prereqs` and `./fluxibri doctor`
+See [Commit Guidelines](docs/contributing/Commit_Guidelines.md) for
+detailed examples.
 
-**Good issue includes:**
-- Clear title and description
-- Steps to reproduce
-- Expected vs actual behavior
-- Environment details (OS, Go version, GPU)
-- Relevant logs (use code blocks)
-- Screenshots/error messages when applicable
+# # 🔧 Platform-Specific Notes
 
-## 📚 Additional Resources
+# ## Linux (Primary Platform)
 
-### Documentation
+-   **Recommended:** Ubuntu 22.04 LTS or later
+-   **Full support:** All features tested and supported
+-   **GPU support:** NVIDIA (CUDA), AMD (ROCm), Intel (Level Zero),
+    Qualcomm Adreno (Vulkan)
 
-- **[Documentation Map](docs/general/Documentation_Map.md)** - Complete navigation guide
-- **[Backlog](docs/general/backlog.md)** - Planned features and improvements
-- **[Changelog](CHANGELOG.md)** - Release history and notable changes
-- **[AGENTS.md](AGENTS.md)** - Guidelines for AI/LLM contributors
+# ## macOS
 
-### Technical Guides
+-   **Supported:** macOS 12+ (Apple Silicon recommended)
+-   **GPU support:** Metal (Apple Silicon only)
+-   **Notes:** Some scripts may require `brew install coreutils`
 
-- **[CLI Quickstart](docs/technical/guides/CLI_Quickstart.md)** - Command-line usage
-- **[Docker Compose Migration](docs/technical/guides/Docker_Compose_Migration.md)** - Profile-based deployment
-- **[GPU Auto-Detection](docs/technical/guides/GPU_Auto_Detection.md)** - GPU setup automation
-- **[Warp-Core Performance](docs/technical/guides/Warp_Core_Performance.md)** - Optimization tips
-- **[Local Container Registry](docs/technical/guides/LocalContainerRegistry.md)** - Multi-arch builds
+# ## Windows
 
-### Development Tools
+-   **Partial support:** `fluxibri up` works, some scripts may need
+    adaptation
+-   **Recommended:** Use WSL2 for full compatibility
+-   **Contributions welcome:** Windows-specific improvements encouraged
 
-- **Make targets:** Run `make help` or see [Makefile](Makefile) header
-- **CLI commands:** Run `./fluxibri --help`
-- **Pre-commit hooks:** Configured in `.pre-commit-config.yaml`
-- **CI/CD:** GitHub Actions workflows in `.github/workflows/`
+See [Environment Setup](docs/technical/guides/Environment.md) for
+platform-specific instructions.
 
-## 🤝 Community
+# # 🐛 Reporting Issues
 
-- **Discussions:** Use GitHub Discussions for questions and ideas
-- **Issues:** Use GitHub Issues for bug reports and feature requests
-- **PRs:** Pull requests welcome! Follow the guidelines above
+Before creating an issue: 1. **Search existing issues** to avoid
+duplicates 2. **Check troubleshooting guide:**
+[Troubleshooting](docs/technical/guides/Troubleshooting.md) 3. **Run
+diagnostics:** `make check-prereqs` and `./fluxibri doctor`
 
-## 📄 License
+**Good issue includes:** - Clear title and description - Steps to
+reproduce - Expected vs actual behavior - Environment details (OS, Go
+version, GPU) - Relevant logs (use code blocks) - Screenshots/error
+messages when applicable
 
-By contributing to Fluxibri Core, you agree that your contributions will be licensed under the **AGPL-3.0-or-later** license. See [LICENSE](LICENSE) for details.
+# # 📚 Additional Resources
 
----
+# ## Documentation
+
+-   **[Documentation Map](docs/general/Documentation_Map.md)** -
+    Complete navigation guide
+-   **[Backlog](docs/general/backlog.md)** - Planned features and
+    improvements
+-   **[Changelog](CHANGELOG.md)** - Release history and notable changes
+-   **[AGENTS.md](AGENTS.md)** - Guidelines for AI/LLM contributors
+
+# ## Technical Guides
+
+-   **[CLI Quickstart](docs/technical/guides/CLI_Quickstart.md)** -
+    Command-line usage
+-   **[Docker Compose
+    Migration](docs/technical/guides/Docker_Compose_Migration.md)** -
+    Profile-based deployment
+-   **[GPU
+    Auto-Detection](docs/technical/guides/GPU_Auto_Detection.md)** - GPU
+    setup automation
+-   **[Warp-Core
+    Performance](docs/technical/guides/Warp_Core_Performance.md)** -
+    Optimization tips
+-   **[Local Container
+    Registry](docs/technical/guides/LocalContainerRegistry.md)** -
+    Multi-arch builds
+
+# ## Development Tools
+
+-   **Make targets:** Run `make help` or see [Makefile](Makefile) header
+-   **CLI commands:** Run `./fluxibri --help`
+-   **Pre-commit hooks:** Configured in `.pre-commit-config.yaml`
+-   **CI/CD:** GitHub Actions workflows in `.github/workflows/`
+
+# # 🤝 Community
+
+-   **Discussions:** Use GitHub Discussions for questions and ideas
+-   **Issues:** Use GitHub Issues for bug reports and feature requests
+-   **PRs:** Pull requests welcome! Follow the guidelines above
+
+# # 📄 License
+
+By contributing to Fluxibri Core, you agree that your contributions will
+be licensed under the **AGPL-3.0-or-later** license. See
+[LICENSE](LICENSE) for details.
+
+------------------------------------------------------------------------
 
 **Thank you for helping build Fluxibri Core! 🎉**
 
-For questions or discussions, open an issue or reach out via GitHub Discussions.
+For questions or discussions, open an issue or reach out via GitHub
+Discussions.

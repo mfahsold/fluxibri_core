@@ -1,18 +1,12 @@
----
-title: "Quick Fixes for v2.0 Elegance"
-summary: "6 konkrete Code-Verbesserungen für PRD-Alignment ohne Refactoring"
-updated: 2025-10-28
----
-
 # 6 Quick Fixes für Elegantere v2.0-Implementierung
 
-## Fix 1: Always-Present Fluxibri-Metadaten
+# # Fix 1: Always-Present Fluxibri-Metadaten
 
 **Datei:** `pkg/localaimiddleware/middleware.go`
 
 **Change:** Response-Typ mit kompakten Metadaten
 
-```go
+``` go
 // BEFORE: Optional
 type ChatCompletionResponse struct {
     FluxibriMetadata *FluxibriMetadata `json:"fluxibri_metadata,omitempty"`
@@ -37,15 +31,16 @@ type FluxibriMeta struct {
 }
 ```
 
-**Benefit:** Open Web UI kann immer auf Metadaten zählen (kein omitempty)
+**Benefit:** Open Web UI kann immer auf Metadaten zählen (kein
+omitempty)
 
----
+------------------------------------------------------------------------
 
-## Fix 2: Structured Error Responses
+# # Fix 2: Structured Error Responses
 
 **Datei:** `pkg/api/errors.go` (NEW)
 
-```go
+``` go
 package api
 
 type ErrorResponse struct {
@@ -55,16 +50,16 @@ type ErrorResponse struct {
     Timestamp int64                  `json:"timestamp"`
 }
 
-func WriteError(w http.ResponseWriter, statusCode int, 
+func WriteError(w http.ResponseWriter, statusCode int,
     code string, message string, details map[string]interface{}) {
-    
+
     err := ErrorResponse{
         Code:      code,
         Message:   message,
         Details:   details,
         Timestamp: time.Now().Unix(),
     }
-    
+
     w.Header().Set("Content-Type", "application/json")
     w.WriteHeader(statusCode)
     json.NewEncoder(w).Encode(err)
@@ -73,7 +68,7 @@ func WriteError(w http.ResponseWriter, statusCode int,
 
 **Usage in handlers:**
 
-```go
+``` go
 if len(workers) == 0 {
     api.WriteError(w, http.StatusServiceUnavailable,
         "no_suitable_workers",
@@ -88,13 +83,13 @@ if len(workers) == 0 {
 
 **Benefit:** Machine-readable errors + debugging info
 
----
+------------------------------------------------------------------------
 
-## Fix 3: Admin Dashboard MVP
+# # Fix 3: Admin Dashboard MVP
 
 **Datei:** `cmd/admin/main.go` (NEW)
 
-```go
+``` go
 package main
 
 import (
@@ -109,19 +104,19 @@ type AdminServer struct {
 
 func main() {
     tmpl, _ := template.ParseGlob("web/admin/templates/*.html")
-    
+
     srv := &AdminServer{
         orch:      getOrchestrator(),
         templates: tmpl,
     }
-    
+
     mux := http.NewServeMux()
     mux.HandleFunc("GET /admin", srv.handleDashboard)
     mux.HandleFunc("GET /api/admin/energy", srv.handleEnergyAPI)
-    mux.Handle("GET /admin/static/", 
-        http.StripPrefix("/admin/static/", 
+    mux.Handle("GET /admin/static/",
+        http.StripPrefix("/admin/static/",
         http.FileServer(http.Dir("web/admin/static"))))
-    
+
     http.ListenAndServe(":8081", mux)
 }
 
@@ -138,7 +133,7 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
 
 **Datei:** `web/admin/templates/dashboard.html` (NEW)
 
-```html
+``` html
 <!DOCTYPE html>
 <html>
 <head>
@@ -148,16 +143,16 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
 </head>
 <body>
     <h1>⚡ Fluxibri Dashboard</h1>
-    
+
     <div id="energy">Loading...</div>
-    
+
     <script>
     setInterval(async () => {
         const res = await fetch('/api/admin/energy');
         const data = await res.json();
         document.getElementById('energy').innerHTML = `
-            Battery: ${data.battery}% | 
-            Solar: ${data.solar}W | 
+            Battery: ${data.battery}% |
+            Solar: ${data.solar}W |
             Mode: ${data.mode}
         `;
     }, 5000);
@@ -168,13 +163,13 @@ func (s *AdminServer) handleEnergyAPI(w http.ResponseWriter, r *http.Request) {
 
 **Benefit:** Browsable HTTP dashboard (not CLI-only)
 
----
+------------------------------------------------------------------------
 
-## Fix 4: Energy Context in Scheduler
+# # Fix 4: Energy Context in Scheduler
 
 **Datei:** `proto/fluxibri/orchestrator/v1/api.proto` (UPDATE)
 
-```protobuf
+``` protobuf
 message EnergyContext {
     float battery_percent = 1;
     float solar_production_w = 2;
@@ -191,23 +186,23 @@ message InferenceRequest {
 
 **Datei:** `pkg/orchestrator/scheduler.go` (UPDATE)
 
-```go
+``` go
 func (s *Scheduler) SelectWorkerWithEnergy(
     candidates []*WorkerNode,
     energy *EnergyContext,
 ) (*WorkerNode, error) {
-    
+
     if energy == nil || len(candidates) == 0 {
         return s.SelectWorker(candidates)
     }
-    
+
     // Filter: Skip low-battery workers if solar < 500W
     if energy.BatteryPercent < 20 && energy.SolarProductionW < 500 {
         candidates = s.Filter(candidates, func(w *WorkerNode) bool {
             return w.PowerRating < 50  // Prefer low-power
         })
     }
-    
+
     // Score workers based on energy profile
     best := candidates[0]
     for _, w := range candidates[1:] {
@@ -228,32 +223,32 @@ func (s *Scheduler) scoreWorker(w *WorkerNode, e *EnergyContext) float64 {
 
 **Benefit:** Energy signals actually influence scheduling
 
----
+------------------------------------------------------------------------
 
-## Fix 5: Worker Discovery with Fallback
+# # Fix 5: Worker Discovery with Fallback
 
 **Datei:** `pkg/workerutil/orchestrator_discovery.go` (UPDATE)
 
-```go
+``` go
 func DetermineOrchestratorEndpoint(ctx context.Context) (string, error) {
     // 1. Explicit config
-    if host := viper.GetString("ORCHESTRATOR_HOST"); 
+    if host := viper.GetString("ORCHESTRATOR_HOST");
         host != "" && host != "auto" {
         return host, nil
     }
-    
+
     // 2. mDNS (fast, local)
     if viper.GetBool("MDNS_ENABLED") {
         if addr, err := discoverViaMDNS(ctx); err == nil {
             return addr, nil
         }
     }
-    
+
     // 3. Redis Registry (multi-node)
     if addr, err := discoverViaRedis(ctx); err == nil {
         return addr, nil
     }
-    
+
     // 4. Localhost fallback (single-node dev)
     return "localhost:9000", nil
 }
@@ -261,16 +256,16 @@ func DetermineOrchestratorEndpoint(ctx context.Context) (string, error) {
 
 **Benefit:** Robust discovery chain (mDNS → Redis → localhost)
 
----
+------------------------------------------------------------------------
 
-## Fix 6: Config Hierarchy Documentation
+# # Fix 6: Config Hierarchy Documentation
 
 **Datei:** `docs/technical/guides/Config_Hierarchy.md` (NEW)
 
-```markdown
+``` markdown
 # Configuration Hierarchy (v2.0)
 
-## Precedence (Lowest to Highest)
+# # Precedence (Lowest to Highest)
 
 1. Code Defaults (`viper.SetDefault()`)
 2. `.env` file (tracked, shared)
@@ -278,61 +273,60 @@ func DetermineOrchestratorEndpoint(ctx context.Context) (string, error) {
 4. Environment Variables
 5. CLI Flags
 
-## Usage
+# # Usage
 
 **Development:**
 ```
-cp .env.example .env.local
-echo "ENERGY_MODE=performance" >> .env.local
-./fluxibri up
-```
 
-**Production:**
-```
-export ORCHESTRATOR_GRPC_PORT=9000
-docker run -e ... fluxibri:latest
-```
+cp .env.example .env.local echo "ENERGY_MODE=performance" \>\>
+.env.local ./fluxibri up
 
-## Which Level to Use?
 
-- `.env`: Defaults for all developers
-- `.env.local`: Personal machine overrides
-- Env Vars: Runtime/CI/Secrets
-- CLI: One-time overrides
-```
+    **Production:**
+
+export ORCHESTRATOR_GRPC_PORT=9000 docker run -e ... fluxibri:latest
+
+
+# # Which Level to Use?
+
+    - `.env`: Defaults for all developers
+    - `.env.local`: Personal machine overrides
+    - Env Vars: Runtime/CI/Secrets
+    - CLI: One-time overrides
 
 **Benefit:** Clear configuration behavior for all users
 
----
+------------------------------------------------------------------------
 
-## Implementation Roadmap
+# # Implementation Roadmap
 
-| Fix | Time | Impact | Priority |
-|-----|------|--------|----------|
-| 1 - Metadata Always-Present | 30min | High | 1 |
-| 2 - Structured Errors | 1h | High | 2 |
-| 3 - Admin Dashboard | 2h | Very High | 3 |
-| 4 - Energy Scheduler | 1.5h | Very High | 4 |
-| 5 - Discovery Fallback | 1h | Medium | 5 |
-| 6 - Config Docs | 30min | Medium | 6 |
+  Fix                           Time    Impact      Priority
+  ----------------------------- ------- ----------- ----------
+  1 - Metadata Always-Present   30min   High        1
+  2 - Structured Errors         1h      High        2
+  3 - Admin Dashboard           2h      Very High   3
+  4 - Energy Scheduler          1.5h    Very High   4
+  5 - Discovery Fallback        1h      Medium      5
+  6 - Config Docs               30min   Medium      6
 
-**Total Effort:** ~6 hours (1 developer, 1 day)
+**Total Effort:** \~6 hours (1 developer, 1 day)
 
 **Result:** 50% better code clarity, PRD-aligned, production-ready
 
----
+------------------------------------------------------------------------
 
-## Alignment with PRD
+# # Alignment with PRD
 
-- ✅ OpenAI API Completeness (Fix 1-2)
-- ✅ Admin Dashboard (Fix 3)
-- ✅ Energy-aware Scheduling (Fix 4)
-- ✅ Worker Discovery (Fix 5)
-- ✅ Configuration Clarity (Fix 6)
+-   ✅ OpenAI API Completeness (Fix 1-2)
+-   ✅ Admin Dashboard (Fix 3)
+-   ✅ Energy-aware Scheduling (Fix 4)
+-   ✅ Worker Discovery (Fix 5)
+-   ✅ Configuration Clarity (Fix 6)
 
-All fixes follow PRD § "Simplified API Surface" and "Core Orchestrator Components"
+All fixes follow PRD § "Simplified API Surface" and "Core Orchestrator
+Components"
 
----
+------------------------------------------------------------------------
 
-**Status:** Ready to implement  
-**Next:** Start with Fix 1 (lowest effort, highest clarity)
+**Status:** Ready to implement **Next:** Start with Fix 1 (lowest
+effort, highest clarity)

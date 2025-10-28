@@ -1,80 +1,79 @@
----
-title: "Multi-Backend Implementation Guide"
-summary: How to use and configure different inference backends in Fluxibri
-updated: 2025-10-09
----
-
 # Multi-Backend Inference Implementation
 
-Fluxibri now supports multiple inference backends that can be selected automatically based on workload requirements or manually configured per worker.
+Fluxibri now supports multiple inference backends that can be selected
+automatically based on workload requirements or manually configured per
+worker.
 
-## Architecture Overview
+# # Architecture Overview
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│                      User Request                             │
-└───────────────────────┬──────────────────────────────────────┘
-                        │
-                        ▼
-┌──────────────────────────────────────────────────────────────┐
-│                    Orchestrator                               │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │           Backend Selector                             │  │
-│  │  • Analyzes query complexity                           │  │
-│  │  • Checks hardware availability                        │  │
-│  │  • Evaluates energy/latency constraints                │  │
-│  │  • Selects optimal backend                             │  │
-│  └────────────────────────────────────────────────────────┘  │
-└───────────────────────┬──────────────────────────────────────┘
-                        │
-        ┌───────────────┼───────────────┬──────────────┐
-        ▼               ▼               ▼              ▼
-  ┌──────────┐    ┌──────────┐   ┌──────────┐  ┌──────────┐
-  │Worker    │    │Worker    │   │Worker    │  │Worker    │
-  │llama.cpp │    │vLLM      │   │SGLang    │  │PowerInfer│
-  │(Vulkan)  │    │(CUDA)    │   │(CUDA)    │  │(Hybrid)  │
-  └──────────┘    └──────────┘   └──────────┘  └──────────┘
-```
+    ┌──────────────────────────────────────────────────────────────┐
+    │                      User Request                             │
+    └───────────────────────┬──────────────────────────────────────┘
+                            │
+                            ▼
+    ┌──────────────────────────────────────────────────────────────┐
+    │                    Orchestrator                               │
+    │  ┌────────────────────────────────────────────────────────┐  │
+    │  │           Backend Selector                             │  │
+    │  │  • Analyzes query complexity                           │  │
+    │  │  • Checks hardware availability                        │  │
+    │  │  • Evaluates energy/latency constraints                │  │
+    │  │  • Selects optimal backend                             │  │
+    │  └────────────────────────────────────────────────────────┘  │
+    └───────────────────────┬──────────────────────────────────────┘
+                            │
+            ┌───────────────┼───────────────┬──────────────┐
+            ▼               ▼               ▼              ▼
+      ┌──────────┐    ┌──────────┐   ┌──────────┐  ┌──────────┐
+      │Worker    │    │Worker    │   │Worker    │  │Worker    │
+      │llama.cpp │    │vLLM      │   │SGLang    │  │PowerInfer│
+      │(Vulkan)  │    │(CUDA)    │   │(CUDA)    │  │(Hybrid)  │
+      └──────────┘    └──────────┘   └──────────┘  └──────────┘
 
-## Supported Backends
+# # Supported Backends
 
-### 1. llama.cpp (Baseline)
-- **Best for**: Cross-platform, edge devices, AMD/Intel GPUs
-- **Performance**: ~35 tokens/s (RTX 4090 baseline)
-- **Devices**: CPU, CUDA, Vulkan, OpenCL, Metal
-- **Use cases**: Air-gap deployments, multi-platform support
+# ## 1. llama.cpp (Baseline)
 
-### 2. vLLM (High Performance)
-- **Best for**: NVIDIA GPUs, production deployments
-- **Performance**: ~60 tokens/s (71% faster than llama.cpp)
-- **Devices**: CUDA only
-- **Use cases**: Maximum throughput, low latency on NVIDIA hardware
+-   **Best for**: Cross-platform, edge devices, AMD/Intel GPUs
+-   **Performance**: \~35 tokens/s (RTX 4090 baseline)
+-   **Devices**: CPU, CUDA, Vulkan, OpenCL, Metal
+-   **Use cases**: Air-gap deployments, multi-platform support
 
-### 3. SGLang (Structured Outputs)
-- **Best for**: JSON schemas, function calling, batch processing
-- **Performance**: 6.4× throughput, 3.7× latency reduction
-- **Devices**: CUDA (primarily)
-- **Use cases**: API responses, data extraction, structured generation
+# ## 2. vLLM (High Performance)
 
-### 4. PowerInfer (Hybrid CPU-GPU)
-- **Best for**: Consumer GPUs (RTX 4090, RTX 3080)
-- **Performance**: 11.69× speedup vs llama.cpp baseline
-- **Devices**: CUDA, Vulkan
-- **Use cases**: Memory-constrained GPUs, hybrid workloads
+-   **Best for**: NVIDIA GPUs, production deployments
+-   **Performance**: \~60 tokens/s (71% faster than llama.cpp)
+-   **Devices**: CUDA only
+-   **Use cases**: Maximum throughput, low latency on NVIDIA hardware
 
-### 5. Bitnet.cpp (Ultra Low Power)
-- **Best for**: Edge inference, battery-powered devices
-- **Performance**: 6.25× speedup vs FP16 (CPU-only)
-- **Devices**: CPU only
-- **Use cases**: IoT, mobile, extreme power constraints
+# ## 3. SGLang (Structured Outputs)
 
-## Quick Start
+-   **Best for**: JSON schemas, function calling, batch processing
+-   **Performance**: 6.4× throughput, 3.7× latency reduction
+-   **Devices**: CUDA (primarily)
+-   **Use cases**: API responses, data extraction, structured generation
 
-### Automatic Backend Selection (Recommended)
+# ## 4. PowerInfer (Hybrid CPU-GPU)
+
+-   **Best for**: Consumer GPUs (RTX 4090, RTX 3080)
+-   **Performance**: 11.69× speedup vs llama.cpp baseline
+-   **Devices**: CUDA, Vulkan
+-   **Use cases**: Memory-constrained GPUs, hybrid workloads
+
+# ## 5. Bitnet.cpp (Ultra Low Power)
+
+-   **Best for**: Edge inference, battery-powered devices
+-   **Performance**: 6.25× speedup vs FP16 (CPU-only)
+-   **Devices**: CPU only
+-   **Use cases**: IoT, mobile, extreme power constraints
+
+# # Quick Start
+
+# ## Automatic Backend Selection (Recommended)
 
 The orchestrator automatically selects the best backend:
 
-```bash
+``` bash
 # Set selection mode in .env
 echo "BACKEND_SELECTION_MODE=auto" >> .env.local
 
@@ -82,18 +81,15 @@ echo "BACKEND_SELECTION_MODE=auto" >> .env.local
 ./fluxibri up
 ```
 
-The selector considers:
-- Available hardware (CPU, CUDA, Vulkan)
-- Query complexity
-- Energy budget
-- Feature requirements (streaming, structured output)
-- Latency/throughput constraints
+The selector considers: - Available hardware (CPU, CUDA, Vulkan) - Query
+complexity - Energy budget - Feature requirements (streaming, structured
+output) - Latency/throughput constraints
 
-### Manual Backend Selection
+# ## Manual Backend Selection
 
 Specify backend per worker:
 
-```bash
+``` bash
 # Use vLLM for worker_big
 docker compose up -d worker_big
 docker compose exec worker_big /app/worker_big --backend vllm
@@ -104,20 +100,20 @@ docker compose exec worker_small /app/worker_small --backend llama.cpp --device 
 
 Or via environment variables:
 
-```bash
+``` bash
 # In .env.local
 WORKER_BIG_BACKEND=vllm
 WORKER_SMALL_BACKEND=llama.cpp
 WORKER_MICRO_BACKEND=bitnet
 ```
 
-## Configuration
+# # Configuration
 
-### Backend Profiles
+# ## Backend Profiles
 
 Edit `deploy/config/backends.yaml` to configure available backends:
 
-```yaml
+``` yaml
 backends:
   - name: llama_cpp_vulkan
     type: llama.cpp
@@ -134,15 +130,15 @@ backends:
       device_type: vulkan
 ```
 
-### Selection Criteria
+# ## Selection Criteria
 
 Control how backends are chosen:
 
-```yaml
+``` yaml
 selection:
   default: llama_cpp_small
   mode: balanced  # or: performance, energy, manual
-  
+
   routes:
     - name: voice_mode
       conditions:
@@ -152,11 +148,11 @@ selection:
         - llama_cpp_vulkan
 ```
 
-## Environment Variables
+# # Environment Variables
 
 Key configuration options:
 
-```bash
+``` bash
 # Backend Selection
 BACKEND_SELECTION_MODE=auto          # auto, manual, performance, energy
 DEFAULT_BACKEND=llama.cpp            # Fallback if selection fails
@@ -181,15 +177,15 @@ MIN_THROUGHPUT_TPS=30                # Minimum acceptable throughput
 ENERGY_BUDGET_MJ=5000                # For battery-powered devices
 ```
 
-## Docker Compose Services
+# # Docker Compose Services
 
 Start backend servers:
 
-```yaml
+``` yaml
 # In deploy/compose/docker-compose.yml
 
 services:
-  # vLLM GPU server
+# vLLM GPU server
   vllm-server:
     image: vllm/vllm-openai:latest
     command: --model mistralai/Mistral-7B-Instruct-v0.2
@@ -201,7 +197,7 @@ services:
               count: 1
               capabilities: [gpu]
 
-  # SGLang server
+# SGLang server
   sglang-server:
     image: lmsysorg/sglang:latest
     command: --model-path meta-llama/Llama-3.1-8B-Instruct
@@ -216,7 +212,7 @@ services:
 
 Start specific services:
 
-```bash
+``` bash
 # Start vLLM server
 docker compose up -d vllm-server
 
@@ -227,26 +223,38 @@ docker compose up -d sglang-server
 docker compose logs -f vllm-server
 ```
 
-## Performance Benchmarks
+# # Performance Benchmarks
 
 From research and internal testing:
 
-| Backend | Latency (ms) | Throughput (TPS) | Energy Efficiency | GPU Required |
-|---------|-------------|------------------|-------------------|--------------|
-| llama.cpp (CPU) | 120 | 15 | ⭐⭐⭐⭐ | No |
-| llama.cpp (Vulkan) | 50 | 35 | ⭐⭐⭐⭐ | Optional |
-| vLLM (CUDA) | 35 | 60 | ⭐⭐⭐ | Yes |
-| SGLang (CUDA) | 30 | 224 | ⭐⭐⭐ | Yes |
-| PowerInfer (Hybrid) | 45 | 75 | ⭐⭐⭐⭐ | Partial |
-| Bitnet.cpp (CPU) | 80 | 25 | ⭐⭐⭐⭐⭐ | No |
+  ----------------------------------------------------------------------------
+  Backend      Latency (ms) Throughput (TPS)  Energy Efficiency  GPU Required
+  ------------ ------------ ----------------- ------------------ -------------
+  llama.cpp    120          15                ⭐⭐⭐⭐           No
+  (CPU)                                                          
+
+  llama.cpp    50           35                ⭐⭐⭐⭐           Optional
+  (Vulkan)                                                       
+
+  vLLM (CUDA)  35           60                ⭐⭐⭐             Yes
+
+  SGLang       30           224               ⭐⭐⭐             Yes
+  (CUDA)                                                         
+
+  PowerInfer   45           75                ⭐⭐⭐⭐           Partial
+  (Hybrid)                                                       
+
+  Bitnet.cpp   80           25                ⭐⭐⭐⭐⭐         No
+  (CPU)                                                          
+  ----------------------------------------------------------------------------
 
 *Benchmarked on RTX 4090 (GPU) and Ryzen 9 7950X (CPU)*
 
-## Use Case Examples
+# # Use Case Examples
 
-### Voice Chat (Low Latency)
+# ## Voice Chat (Low Latency)
 
-```bash
+``` bash
 # Optimizes for minimal time-to-first-token
 BACKEND_SELECTION_MODE=auto
 VOICE_MODE=true
@@ -255,9 +263,9 @@ MAX_LATENCY_MS=50
 # Will prefer: vLLM > llama.cpp (Vulkan) > llama.cpp (CPU)
 ```
 
-### Structured Data Extraction
+# ## Structured Data Extraction
 
-```bash
+``` bash
 # Route to SGLang for JSON schema support
 BACKEND_SELECTION_MODE=auto
 REQUIRED_FEATURES=structured_output
@@ -265,9 +273,9 @@ REQUIRED_FEATURES=structured_output
 # Will prefer: SGLang > vLLM
 ```
 
-### Air-Gapped Deployment
+# ## Air-Gapped Deployment
 
-```bash
+``` bash
 # Only local backends
 BACKEND_SELECTION_MODE=manual
 DEFAULT_BACKEND=llama.cpp
@@ -277,9 +285,9 @@ LLAMA_DEVICE_TYPE=vulkan
 # Will use: llama.cpp (Vulkan/CPU) or Bitnet.cpp only
 ```
 
-### Batch Processing
+# ## Batch Processing
 
-```bash
+``` bash
 # Maximize throughput for many requests
 BACKEND_SELECTION_MODE=performance
 MIN_THROUGHPUT_TPS=100
@@ -287,9 +295,9 @@ MIN_THROUGHPUT_TPS=100
 # Will prefer: SGLang > vLLM > PowerInfer
 ```
 
-### Mobile/Edge Device
+# ## Mobile/Edge Device
 
-```bash
+``` bash
 # Minimize power consumption
 BACKEND_SELECTION_MODE=energy
 ENERGY_BUDGET_MJ=3000
@@ -298,11 +306,11 @@ MAX_LATENCY_MS=200
 # Will prefer: Bitnet.cpp > llama.cpp (CPU)
 ```
 
-## Programmatic API
+# # Programmatic API
 
 Use backends directly in Go code:
 
-```go
+``` go
 import (
     "context"
     "github.com/mfahsold/fluxibri_core/pkg/backends"
@@ -316,7 +324,7 @@ func main() {
         backends.DefaultProfiles(),
         backends.BackendLlamaCpp,
     )
-    
+
     // Define selection criteria
     criteria := backends.SelectionCriteria{
         QueryComplexity: 0.5,
@@ -324,19 +332,19 @@ func main() {
         MaxLatencyMS: 50,
         RequiredFeatures: []string{"streaming"},
     }
-    
+
     // Select optimal backend
     backendType, err := selector.SelectBackend(context.Background(), criteria)
-    
+
     // Create and initialize backend
     backend, err := backends.Create(backendType, backends.BackendConfig{
         ModelPath: "/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
         DeviceType: "vulkan",
         ContextSize: 8192,
     })
-    
+
     err = backend.Initialize(context.Background(), config)
-    
+
     // Generate text
     resp, err := backend.Generate(context.Background(), backends.GenerateRequest{
         Prompt: "Explain quantum computing",
@@ -351,11 +359,11 @@ func main() {
 }
 ```
 
-## Testing
+# # Testing
 
 Run backend integration tests:
 
-```bash
+``` bash
 # Test all backends
 make test-backends
 
@@ -366,11 +374,11 @@ go test -v ./pkg/backends/vllm/...
 INTEGRATION_TESTS=1 go test -v ./pkg/backends/...
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### vLLM Server Not Starting
+# ## vLLM Server Not Starting
 
-```bash
+``` bash
 # Check GPU availability
 nvidia-smi
 
@@ -381,9 +389,9 @@ docker run --rm --gpus all nvidia/cuda:12.1.0-base-ubuntu22.04 nvidia-smi
 docker compose logs vllm-server
 ```
 
-### llama.cpp Vulkan Issues
+# ## llama.cpp Vulkan Issues
 
-```bash
+``` bash
 # List Vulkan devices
 vulkaninfo --summary
 
@@ -394,9 +402,9 @@ echo $VK_ICD_FILENAMES
 llama-server --model /models/test.gguf --n-gpu-layers 1 --device vulkan
 ```
 
-### Backend Selection Failing
+# ## Backend Selection Failing
 
-```bash
+``` bash
 # Enable debug logging
 export BACKEND_SELECTOR_DEBUG=1
 
@@ -407,20 +415,21 @@ export BACKEND_SELECTOR_DEBUG=1
 ./fluxibri backends validate deploy/config/backends.yaml
 ```
 
-## Future Backends
+# # Future Backends
 
 Planned additions:
 
-- **TensorRT-LLM**: NVIDIA-optimized inference
-- **OpenVINO**: Intel CPU/GPU optimization
-- **AMD ROCm**: Direct AMD GPU support
-- **ONNX Runtime**: Cross-platform optimization
-- **Tokasaurus**: Multi-GPU prefix sharing
+-   **TensorRT-LLM**: NVIDIA-optimized inference
+-   **OpenVINO**: Intel CPU/GPU optimization
+-   **AMD ROCm**: Direct AMD GPU support
+-   **ONNX Runtime**: Cross-platform optimization
+-   **Tokasaurus**: Multi-GPU prefix sharing
 
-## References
+# # References
 
-- [Multi-Backend Strategy Doc](../technical/architecture/Multi_Backend_Strategy.md)
-- [vLLM Documentation](https://docs.vllm.ai/)
-- [SGLang Documentation](https://docs.sglang.ai/)
-- [llama.cpp Repository](https://github.com/ggerganov/llama.cpp)
-- [Performance Benchmarks](../benchmarks/vllm_vs_llamacpp.md)
+-   [Multi-Backend Strategy
+    Doc](../technical/architecture/Multi_Backend_Strategy.md)
+-   [vLLM Documentation](https://docs.vllm.ai/)
+-   [SGLang Documentation](https://docs.sglang.ai/)
+-   [llama.cpp Repository](https://github.com/ggerganov/llama.cpp)
+-   [Performance Benchmarks](../benchmarks/vllm_vs_llamacpp.md)

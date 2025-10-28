@@ -1,21 +1,16 @@
----
-title: "Multi-Node Quick Reference"
-summary: Fast deployment cheat sheet for 1 coordinator + N workers
-updated: 2025-10-19
----
-
 # Multi-Node Quick Reference Card
 
-**For**: Deploying Fluxibri on 1 coordinator + N remote workers  
-**Time**: 2-3 hours for 3-node setup  
-**Prerequisites**: Docker, SSH access, 192.168.2.0/24 network
+**For**: Deploying Fluxibri on 1 coordinator + N remote workers
+**Time**: 2-3 hours for 3-node setup **Prerequisites**: Docker, SSH
+access, 192.168.2.0/24 network
 
----
+------------------------------------------------------------------------
 
-## 🚀 Fast Track Deployment (3 Steps)
+# # 🚀 Fast Track Deployment (3 Steps)
 
-### **Step 1: Coordinator** (15-30 min)
-```bash
+# ## **Step 1: Coordinator** (15-30 min)
+
+``` bash
 # On coordinator (192.168.2.113):
 cd ~/fluxibri_core
 bash scripts/setup_coordinator_multinode.sh
@@ -23,16 +18,18 @@ bash scripts/setup_coordinator_multinode.sh
 ```
 
 **Verify**:
-```bash
+
+``` bash
 ./fluxibri status  # All services running
 redis-cli -h 192.168.2.113 -a "$(grep REDIS_PASSWORD .env.multinode | cut -d'=' -f2)" PING  # PONG
 curl http://192.168.2.113:5000/v2/_catalog  # Registry responding
 ```
 
----
+------------------------------------------------------------------------
 
-### **Step 2: Workers** (30-45 min per node)
-```bash
+# ## **Step 2: Workers** (30-45 min per node)
+
+``` bash
 # Copy script from coordinator:
 scp scripts/setup_worker_node.sh user@worker1:~/
 
@@ -42,22 +39,24 @@ export COORDINATOR_IP=192.168.2.113
 export COORDINATOR_USER=matthias  # Your coordinator username
 bash ~/setup_worker_node.sh
 # Answer prompts:
-#   - Redis password: (fetch from coordinator .env.multinode)
-#   - Model download: [1] HuggingFace (if good internet) or [2] Sync from coordinator
+# - Redis password: (fetch from coordinator .env.multinode)
+# - Model download: [1] HuggingFace (if good internet) or [2] Sync from coordinator
 ```
 
 **Verify**:
-```bash
+
+``` bash
 docker ps  # fluxibri-worker_small running
 curl http://localhost:8080/health  # {"status":"ok"}
 ```
 
 **Repeat for Worker 2, 3, ... N**
 
----
+------------------------------------------------------------------------
 
-### **Step 3: Integration Test** (15-30 min)
-```bash
+# ## **Step 3: Integration Test** (15-30 min)
+
+``` bash
 # On coordinator:
 # Check workers registered (should see 2+ keys)
 docker exec compose-redis-1 redis-cli -a "$(grep REDIS_PASSWORD .env.multinode | cut -d'=' -f2)" KEYS 'services:worker_small:*'
@@ -69,31 +68,34 @@ for i in {1..10}; do ./fluxibri ask "What is $i squared?" --tier small; done
 docker logs compose-orchestrator-1 | grep -i "selected worker"
 ```
 
-**Expected**: Queries distributed across workers, <15s P95 latency
+**Expected**: Queries distributed across workers, \<15s P95 latency
 
----
+------------------------------------------------------------------------
 
-## 📋 Pre-Flight Checklist
+# # 📋 Pre-Flight Checklist
 
-### **Coordinator**
-- [ ] Fluxibri stack running (`./fluxibri status`)
-- [ ] `.env.multinode` exists with correct COORDINATOR_IP
-- [ ] Docker registry running (`docker ps | grep flux-registry`)
-- [ ] Firewall allows 6379, 9000, 9001, 5000 from 192.168.2.0/24
-- [ ] Redis binds to 0.0.0.0 (`REDIS_BIND_HOST=0.0.0.0` in .env.local)
+# ## **Coordinator**
 
-### **Each Worker**
-- [ ] Docker installed (`docker --version`)
-- [ ] SSH access from coordinator (`ssh-copy-id user@worker`)
-- [ ] 5-10 GB disk space for models
-- [ ] Network reachable from coordinator (`ping 192.168.2.XXX`)
+-   [ ] Fluxibri stack running (`./fluxibri status`)
+-   [ ] `.env.multinode` exists with correct COORDINATOR_IP
+-   [ ] Docker registry running (`docker ps | grep flux-registry`)
+-   [ ] Firewall allows 6379, 9000, 9001, 5000 from 192.168.2.0/24
+-   [ ] Redis binds to 0.0.0.0 (`REDIS_BIND_HOST=0.0.0.0` in .env.local)
 
----
+# ## **Each Worker**
 
-## 🛠️ Manual Deployment (If Scripts Fail)
+-   [ ] Docker installed (`docker --version`)
+-   [ ] SSH access from coordinator (`ssh-copy-id user@worker`)
+-   [ ] 5-10 GB disk space for models
+-   [ ] Network reachable from coordinator (`ping 192.168.2.XXX`)
 
-### **Coordinator Setup**
-```bash
+------------------------------------------------------------------------
+
+# # 🛠️ Manual Deployment (If Scripts Fail)
+
+# ## **Coordinator Setup**
+
+``` bash
 # 1. Merge multinode config
 cat .env.multinode >> .env.local
 
@@ -111,8 +113,9 @@ echo "REDIS_BIND_HOST=0.0.0.0" >> .env.local
 ./fluxibri up --quick
 ```
 
-### **Worker Setup**
-```bash
+# ## **Worker Setup**
+
+``` bash
 # 1. Create directories
 mkdir -p ~/fluxibri_worker/{certs,models,logs}
 
@@ -142,12 +145,13 @@ cd ~/fluxibri_worker
 docker compose up -d
 ```
 
----
+------------------------------------------------------------------------
 
-## 🚨 Troubleshooting Quick Fixes
+# # 🚨 Troubleshooting Quick Fixes
 
-### **Redis Connection Refused**
-```bash
+# ## **Redis Connection Refused**
+
+``` bash
 # On coordinator:
 grep REDIS_BIND_HOST .env.local  # Must be 0.0.0.0
 sudo ufw status | grep 6379  # Must allow from worker subnet
@@ -157,8 +161,9 @@ docker logs compose-redis-1 | grep -i error
 redis-cli -h 192.168.2.113 -a "$REDIS_PASSWORD" PING
 ```
 
-### **Registry Pull Failed**
-```bash
+# ## **Registry Pull Failed**
+
+``` bash
 # On coordinator:
 docker logs flux-registry
 curl http://localhost:5000/v2/_catalog
@@ -168,8 +173,9 @@ curl http://192.168.2.113:5000/v2/_catalog
 docker pull 192.168.2.113:5000/fluxibri-worker_small:latest
 ```
 
-### **Worker Not Registering**
-```bash
+# ## **Worker Not Registering**
+
+``` bash
 # Check worker logs:
 docker logs fluxibri-worker_small | grep -i "registry\|redis"
 
@@ -180,8 +186,9 @@ docker exec fluxibri-worker_small env | grep SERVICE_REGISTRY_ENABLED
 docker exec compose-redis-1 redis-cli -a "$REDIS_PASSWORD" KEYS 'services:*'
 ```
 
-### **Health Check 404**
-```bash
+# ## **Health Check 404**
+
+``` bash
 # Verify health endpoint enabled:
 docker exec fluxibri-worker_small env | grep WORKER_HEALTH_PORT
 
@@ -195,12 +202,13 @@ curl http://localhost:8080/health
 curl http://192.168.2.114:8080/health
 ```
 
----
+------------------------------------------------------------------------
 
-## 📊 Verification Commands
+# # 📊 Verification Commands
 
-### **Coordinator**
-```bash
+# ## **Coordinator**
+
+``` bash
 # Services running
 ./fluxibri status
 
@@ -214,8 +222,9 @@ curl http://192.168.2.113:5000/v2/_catalog | jq '.repositories[]'
 docker exec compose-redis-1 redis-cli -a "$(grep REDIS_PASSWORD .env.multinode | cut -d'=' -f2)" KEYS 'services:worker_small:*'
 ```
 
-### **Worker**
-```bash
+# ## **Worker**
+
+``` bash
 # Container running
 docker ps | grep fluxibri-worker_small
 
@@ -229,8 +238,9 @@ docker logs fluxibri-worker_small --tail=50
 docker logs fluxibri-worker_small | grep -i "connected to redis"
 ```
 
-### **Integration**
-```bash
+# ## **Integration**
+
+``` bash
 # Test query
 ./fluxibri ask "What is 2+2?" --tier small
 
@@ -243,56 +253,68 @@ docker exec compose-redis-1 redis-cli -a "$(grep REDIS_PASSWORD .env.multinode |
   xargs -I {} sh -c 'echo "Worker: {}" && redis-cli -a "$(grep REDIS_PASSWORD .env.multinode | cut -d='"'"'='"'"' -f2)" HGET {} last_seen'
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔥 Firewall Rules Reference
+# # 🔥 Firewall Rules Reference
 
-### **Coordinator** (Allow Inbound from Workers)
-```bash
+# ## **Coordinator** (Allow Inbound from Workers)
+
+``` bash
 sudo ufw allow from 192.168.2.0/24 to any port 6379 comment 'Redis'
 sudo ufw allow from 192.168.2.0/24 to any port 9000 comment 'Orchestrator gRPC'
 sudo ufw allow from 192.168.2.0/24 to any port 9001 comment 'Retriever gRPC'
 sudo ufw allow from 192.168.2.0/24 to any port 5000 comment 'Docker Registry'
 ```
 
-### **Workers** (Allow Inbound from Coordinator)
-```bash
+# ## **Workers** (Allow Inbound from Coordinator)
+
+``` bash
 sudo ufw allow from 192.168.2.113 to any port 8080 comment 'Worker Health'
 ```
 
----
+------------------------------------------------------------------------
 
-## 📁 Key Files Reference
+# # 📁 Key Files Reference
 
-| File | Purpose | Location |
-|------|---------|----------|
-| `.env.multinode` | Coordinator network config | `/fluxibri_core/` |
-| `docker-compose.worker.yml` | Worker compose | `/fluxibri_core/deploy/compose/` |
-| `.env.worker.example` | Worker env template | `/fluxibri_core/` |
-| `setup_coordinator_multinode.sh` | Coordinator automation | `/fluxibri_core/scripts/` |
-| `setup_worker_node.sh` | Worker automation | `/fluxibri_core/scripts/` |
-| `MULTINODE_SETUP_PLAN.md` | Detailed deployment guide | `/fluxibri_core/` |
-| `MULTINODE_COMPLETION_STATUS.md` | Session summary | `/fluxibri_core/` |
+  -----------------------------------------------------------------------------------------------
+  File                               Purpose                   Location
+  ---------------------------------- ------------------------- ----------------------------------
+  `.env.multinode`                   Coordinator network       `/fluxibri_core/`
+                                     config                    
 
----
+  `docker-compose.worker.yml`        Worker compose            `/fluxibri_core/deploy/compose/`
 
-## 🎯 Success Criteria
+  `.env.worker.example`              Worker env template       `/fluxibri_core/`
 
-✅ **Coordinator**: All services healthy, Redis/registry accessible from network  
-✅ **Workers**: Containers running, health endpoints responding  
-✅ **Registry**: Workers show up in `KEYS 'services:worker_small:*'` (2+ keys)  
-✅ **Inference**: Queries complete in <15s, distributed across workers  
+  `setup_coordinator_multinode.sh`   Coordinator automation    `/fluxibri_core/scripts/`
 
----
+  `setup_worker_node.sh`             Worker automation         `/fluxibri_core/scripts/`
 
-## 📞 Help
+  `MULTINODE_SETUP_PLAN.md`          Detailed deployment guide `/fluxibri_core/`
 
-- **Comprehensive Guide**: `MULTINODE_SETUP_PLAN.md`
-- **Session Summary**: `MULTINODE_COMPLETION_STATUS.md`
-- **Agent Rules**: `AGENTS.md` (Multi-Node Integration section)
-- **Existing Tests**: `tests/multinode_integration_test.go`
+  `MULTINODE_COMPLETION_STATUS.md`   Session summary           `/fluxibri_core/`
+  -----------------------------------------------------------------------------------------------
 
----
+------------------------------------------------------------------------
 
-**Deployment Time**: 2-3 hours (3 nodes) | **Scripts**: Automated | **Status**: Production-Ready ✅
+# # 🎯 Success Criteria
 
+✅ **Coordinator**: All services healthy, Redis/registry accessible from
+network ✅ **Workers**: Containers running, health endpoints responding
+✅ **Registry**: Workers show up in `KEYS 'services:worker_small:*'` (2+
+keys) ✅ **Inference**: Queries complete in \<15s, distributed across
+workers
+
+------------------------------------------------------------------------
+
+# # 📞 Help
+
+-   **Comprehensive Guide**: `MULTINODE_SETUP_PLAN.md`
+-   **Session Summary**: `MULTINODE_COMPLETION_STATUS.md`
+-   **Agent Rules**: `AGENTS.md` (Multi-Node Integration section)
+-   **Existing Tests**: `tests/multinode_integration_test.go`
+
+------------------------------------------------------------------------
+
+**Deployment Time**: 2-3 hours (3 nodes) \| **Scripts**: Automated \|
+**Status**: Production-Ready ✅

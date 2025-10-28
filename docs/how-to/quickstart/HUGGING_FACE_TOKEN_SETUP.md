@@ -1,20 +1,15 @@
----
-title: "Hugging Face Token Setup & Troubleshooting"
-summary: "How to get, configure, and debug Hugging Face tokens for Fluxibri model downloads"
-updated: 2025-10-28
----
-
 # Hugging Face Token Setup & Troubleshooting
 
-**Problem:** Fluxibri downloads LLM models from Hugging Face, which requires authentication via token.
+**Problem:** Fluxibri downloads LLM models from Hugging Face, which
+requires authentication via token.
 
----
+------------------------------------------------------------------------
 
-## Quick Fix (2 minutes)
+# # Quick Fix (2 minutes)
 
 If you're seeing errors or hangs:
 
-```bash
+``` bash
 # 1. Get your token (if you don't have one)
 # Go to: https://huggingface.co/settings/tokens
 # Create new token → Copy to clipboard
@@ -28,49 +23,50 @@ echo "HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx" >> .env.local
 # Done! Token will be validated during model download
 ```
 
-**That's it.** Don't spend time verifying via CLI - the build will validate the token automatically.
+**That's it.** Don't spend time verifying via CLI - the build will
+validate the token automatically.
 
----
+------------------------------------------------------------------------
 
-## Step 1: Get Your Hugging Face Token
+# # Step 1: Get Your Hugging Face Token
 
-### Option A: Create New Token (Recommended)
+# ## Option A: Create New Token (Recommended)
 
-1. **Go to:** https://huggingface.co/settings/tokens
-2. **Click:** "New token" button
-3. **Settings:**
-   - Name: `Fluxibri` (or your project name)
-   - Type: **Read** (for downloading models)
-   - Expiration: Never (or set to 1 year)
-4. **Create token** → Copy to clipboard
-5. **Keep it safe** - treat like a password
+1.  **Go to:** https://huggingface.co/settings/tokens
+2.  **Click:** "New token" button
+3.  **Settings:**
+    - Name: `Fluxibri` (or your project name)
+    - Type: **Read** (for downloading models)
+    - Expiration: Never (or set to 1 year)
+4.  **Create token** → Copy to clipboard
+5.  **Keep it safe** - treat like a password
 
-### Option B: Find Existing Token
+# ## Option B: Find Existing Token
 
 If you already created a token:
 
-1. Go to: https://huggingface.co/settings/tokens
-2. Look for existing `Read` token (or `Read/Write`)
-3. Copy the token value
+1.  Go to: https://huggingface.co/settings/tokens
+2.  Look for existing `Read` token (or `Read/Write`)
+3.  Copy the token value
 
-### Option C: Programmatic Token (From Cache)
+# ## Option C: Programmatic Token (From Cache)
 
 If you've logged in before:
 
-```bash
+``` bash
 # Check if HF has cached your token
 cat ~/.cache/huggingface/token
 
 # If empty, use Option A to create new token
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 2: Configure Token in Fluxibri
+# # Step 2: Configure Token in Fluxibri
 
-### Method 1: .env.local (Recommended)
+# ## Method 1: .env.local (Recommended)
 
-```bash
+``` bash
 # Add to .env.local
 echo "HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx" >> .env.local
 
@@ -79,9 +75,9 @@ grep HF_TOKEN .env.local
 # Should show: HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx
 ```
 
-### Method 2: Environment Variable (Temporary)
+# ## Method 2: Environment Variable (Temporary)
 
-```bash
+``` bash
 # Export in current terminal session (temporary)
 export HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx
 
@@ -93,9 +89,9 @@ echo $HF_TOKEN
 # To persist, add to .env.local instead.
 ```
 
-### Method 3: Hugging Face CLI (If CLI works)
+# ## Method 3: Hugging Face CLI (If CLI works)
 
-```bash
+``` bash
 # Login to HF locally
 hf auth login
 
@@ -105,13 +101,13 @@ hf auth whoami
 # Should show your username
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 3: Verify Token Works (Optional)
+# # Step 3: Verify Token Works (Optional)
 
-### Quick Verification (30 seconds)
+# ## Quick Verification (30 seconds)
 
-```bash
+``` bash
 # If HF CLI responds quickly:
 timeout 10 hf auth whoami
 
@@ -121,9 +117,9 @@ timeout 10 hf auth whoami
 # If it times out, that's OK - skip to build step
 ```
 
-### During Build Verification (Recommended)
+# ## During Build Verification (Recommended)
 
-```bash
+``` bash
 # The build will automatically validate token:
 ./scripts/quickstart.sh
 
@@ -132,16 +128,17 @@ timeout 10 hf auth whoami
 # - If token invalid: Clear error like "401 Unauthorized"
 ```
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Issue 1: "huggingface-cli whoami hangs / times out"
+# ## Issue 1: "huggingface-cli whoami hangs / times out"
 
 **Cause:** Network connectivity issue with huggingface.co servers
 
 **Solution:**
-```bash
+
+``` bash
 # Skip CLI verification entirely
 # Your token will be validated during docker build
 
@@ -155,15 +152,16 @@ echo "HF_TOKEN=hf_xxxxx" >> .env.local
 # "ERROR: 401 Unauthorized: Invalid token"
 ```
 
-### Issue 2: "401 Unauthorized during model download"
+# ## Issue 2: "401 Unauthorized during model download"
 
 **Cause:** Token is invalid or expired
 
 **Solution:**
-```bash
+
+``` bash
 # 1. Create new token
-#    Go to: https://huggingface.co/settings/tokens
-#    Click "New token" → Copy
+# Go to: https://huggingface.co/settings/tokens
+# Click "New token" → Copy
 
 # 2. Update .env.local
 echo "HF_TOKEN=hf_new_token" >> .env.local
@@ -176,12 +174,13 @@ echo "HF_TOKEN=hf_new_token" >> .env.local
 # - Try logging in manually: hf auth login
 ```
 
-### Issue 3: "Model not found / 404 error"
+# ## Issue 3: "Model not found / 404 error"
 
 **Cause:** Model name incorrect or model is private
 
 **Solution:**
-```bash
+
+``` bash
 # Verify model exists and is public:
 # 1. Go to: https://huggingface.co/models
 # 2. Search for model name (e.g., "mistralai/Mistral-7B-v0.1")
@@ -194,12 +193,13 @@ echo "LOCALAI_MODEL=mistralai/Mistral-7B-v0.1" >> .env.local
 ./scripts/quickstart.sh --force-build
 ```
 
-### Issue 4: "Rate limited / too many requests"
+# ## Issue 4: "Rate limited / too many requests"
 
 **Cause:** Making too many download requests from same IP
 
 **Solution:**
-```bash
+
+``` bash
 # Wait 1-2 hours, then retry
 sleep 3600  # Wait 1 hour
 
@@ -210,12 +210,13 @@ sleep 3600  # Wait 1 hour
 # - Is token shared across multiple machines? (create separate tokens)
 ```
 
-### Issue 5: "No space left on device during download"
+# ## Issue 5: "No space left on device during download"
 
 **Cause:** Disk full
 
 **Solution:**
-```bash
+
+``` bash
 # Check disk space
 df -h ~
 
@@ -236,13 +237,13 @@ du -sh ~/.cache/huggingface/
 ./scripts/quickstart.sh
 ```
 
----
+------------------------------------------------------------------------
 
-## Advanced: Manual Token Verification
+# # Advanced: Manual Token Verification
 
 If you want to verify token without `hf` CLI:
 
-```bash
+``` bash
 # Check token directly via curl
 HF_TOKEN="hf_xxxxxxxxxxxxx"
 
@@ -251,75 +252,76 @@ curl -s -H "Authorization: Bearer $HF_TOKEN" \
 
 # Expected response (if token valid):
 # {
-#   "username": "your_username",
-#   "email": "your@email.com",
-#   ...
+# "username": "your_username",
+# "email": "your@email.com",
+# ...
 # }
 
 # If 401:
 # {
-#   "error": "Invalid token"
+# "error": "Invalid token"
 # }
 ```
 
----
+------------------------------------------------------------------------
 
-## Tokens Best Practices
+# # Tokens Best Practices
 
-✅ **Do:**
-- Create separate tokens for each project/machine
-- Use Read-only tokens for downloading models
-- Store in `.env.local` (gitignored)
-- Rotate tokens periodically
-- Keep expiration in mind
+✅ **Do:** - Create separate tokens for each project/machine - Use
+Read-only tokens for downloading models - Store in `.env.local`
+(gitignored) - Rotate tokens periodically - Keep expiration in mind
 
-❌ **Don't:**
-- Commit tokens to git (security risk!)
-- Share tokens across machines
-- Use Write tokens for just downloading
-- Keep tokens in plaintext in code
-- Check token into version control
+❌ **Don't:** - Commit tokens to git (security risk!) - Share tokens
+across machines - Use Write tokens for just downloading - Keep tokens in
+plaintext in code - Check token into version control
 
----
+------------------------------------------------------------------------
 
-## Reference: Model Availability
+# # Reference: Model Availability
 
 Popular models available on Hugging Face:
 
-```
-Open Models (No Login Required):
-  - meta-llama/Llama-2-7b
-  - mistralai/Mistral-7B-v0.1
-  - TheBloke/Mistral-7B-v0.1-GGUF
-  
-Gated Models (Requires Agreement):
-  - meta-llama/Llama-2-70b (requires form approval)
-  - bigcode/starcoder (requires form agreement)
-  
-Models in Fluxibri (.env):
-  - LOCALAI_MODEL (default: mistralai/Mistral-7B-v0.1)
-  - OLLAMA_MODEL (default: tinyllama)
-```
+    Open Models (No Login Required):
+      - meta-llama/Llama-2-7b
+      - mistralai/Mistral-7B-v0.1
+      - TheBloke/Mistral-7B-v0.1-GGUF
 
----
+    Gated Models (Requires Agreement):
+      - meta-llama/Llama-2-70b (requires form approval)
+      - bigcode/starcoder (requires form agreement)
 
-## Timeline
+    Models in Fluxibri (.env):
+      - LOCALAI_MODEL (default: mistralai/Mistral-7B-v0.1)
+      - OLLAMA_MODEL (default: tinyllama)
 
-| Step | Duration | Action |
-|------|----------|--------|
-| 1. Create token | 2 min | Get from huggingface.co/settings/tokens |
-| 2. Add to .env | 1 min | `echo "HF_TOKEN=..." >> .env.local` |
-| 3. Build (first) | 10-15 min | `./scripts/quickstart.sh` + model download |
-| 4. Build (warm) | <2 min | Uses cache |
-| **Total first time** | **~20 min** | Includes token creation + build |
+------------------------------------------------------------------------
 
----
+# # Timeline
 
-## Next Steps
+  -------------------------------------------------------------------------------------
+  Step              Duration                      Action
+  ----------------- ----------------------------- -------------------------------------
+  1\. Create token  2 min                         Get from
+                                                  huggingface.co/settings/tokens
+
+  2\. Add to .env   1 min                         `echo "HF_TOKEN=..." >> .env.local`
+
+  3\. Build (first) 10-15 min                     `./scripts/quickstart.sh` + model
+                                                  download
+
+  4\. Build (warm)  \<2 min                       Uses cache
+
+  **Total first     **\~20 min**                  Includes token creation + build
+  time**                                          
+  -------------------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# # Next Steps
 
 Once token is configured:
 
-```bash
+``` bash
 # Start building
 ./scripts/quickstart.sh
 
@@ -330,25 +332,24 @@ Once token is configured:
 ./fluxibri up --non-interactive --quick
 ```
 
----
+------------------------------------------------------------------------
 
-## FAQ
+# # FAQ
 
-**Q: Do I need a token?**
-A: Yes, to download models from Hugging Face. Create at https://huggingface.co/settings/tokens
+**Q: Do I need a token?** A: Yes, to download models from Hugging Face.
+Create at https://huggingface.co/settings/tokens
 
-**Q: Can I use a shared token across machines?**
-A: Not recommended. Create separate tokens for each machine/environment.
+**Q: Can I use a shared token across machines?** A: Not recommended.
+Create separate tokens for each machine/environment.
 
-**Q: Is my token secure in .env.local?**
-A: Yes, `.env.local` is gitignored. Never commit it to git.
+**Q: Is my token secure in .env.local?** A: Yes, `.env.local` is
+gitignored. Never commit it to git.
 
-**Q: What if I lose my token?**
-A: Create a new one. Old tokens become invalid immediately.
+**Q: What if I lose my token?** A: Create a new one. Old tokens become
+invalid immediately.
 
-**Q: Can I use SSH key instead of token?**
-A: Not for this use case. Fluxibri requires bearer token format.
+**Q: Can I use SSH key instead of token?** A: Not for this use case.
+Fluxibri requires bearer token format.
 
-**Q: How often should I rotate tokens?**
-A: Recommended every 90 days. Set expiration when creating.
-
+**Q: How often should I rotate tokens?** A: Recommended every 90 days.
+Set expiration when creating.

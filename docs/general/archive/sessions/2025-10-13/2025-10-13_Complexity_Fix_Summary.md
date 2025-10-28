@@ -6,7 +6,7 @@ updated: 2025-10-13
 
 # Complexity Algorithm Fix - Session Summary
 
-## 🎯 Problem Statement
+# # 🎯 Problem Statement
 
 **Original Issue** (from `PHASE_3_TESTING_BLOCKED_BY_COMPLEXITY.md`):
 - Math queries like `"If x² = 16, what is x?"` were misclassified
@@ -14,9 +14,9 @@ updated: 2025-10-13
 - Expected: Medium (worker_small) for CoT-eligible multi-step math
 - **Blocker**: "No workers available" errors prevented latent steering testing
 
-## ✅ Solution Implemented
+# # ✅ Solution Implemented
 
-### 1. Problem-Solving Keyword Detection
+# ## 1. Problem-Solving Keyword Detection
 
 **Added** (lines 143-156 in `query_complexity.go`):
 ```go
@@ -38,7 +38,7 @@ for _, kw := range problemKeywords {
 - `"sqrt(16)"` → Simple (bare calculation, no keywords)
 - `"What is sqrt(16)?"` → Medium (problem-solving task)
 
-### 2. Complex-First Routing
+# ## 2. Complex-First Routing
 
 **Reordered checks** (lines 159-168):
 ```go
@@ -56,7 +56,7 @@ if mathOps > 5 || logicalOps > 2 ||
 - `"Integrate x²..."` → Complex (was Simple!)
 - `"Solve system: 2x+3y=7..."` → Complex (was Medium)
 
-### 3. Refined Simple Threshold
+# ## 3. Refined Simple Threshold
 
 **Changed** (line 177):
 ```go
@@ -72,9 +72,9 @@ if mathOps <= 1 && logicalOps == 0 && len(strings.Fields(query)) < 8 && !isProbl
 - `"If x² = 16, what is x?"` no longer incorrectly matches Simple
 - Now correctly falls through to Medium tier
 
-## 📊 Test Coverage
+# # 📊 Test Coverage
 
-### New Math Test Cases (10 added)
+# ## New Math Test Cases (10 added)
 
 **Simple Tier** (worker_micro):
 ```go
@@ -98,7 +98,7 @@ if mathOps <= 1 && logicalOps == 0 && len(strings.Fields(query)) < 8 && !isProbl
 "Prove that the sum of angles in a triangle is 180°"     → ComplexityMedium (geometry, no operators)
 ```
 
-### Test Results
+# ## Test Results
 
 ```bash
 $ go test ./pkg/orchestrator -run TestEvaluateQueryComplexity
@@ -107,9 +107,9 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
 
 **✅ All 28 tests pass** (18 original + 10 new math tests)
 
-## 📈 Impact
+# # 📈 Impact
 
-### Immediate Benefits
+# ## Immediate Benefits
 
 1. **Latent Steering Testing Unblocked** 🚀
    - Math queries now route to worker_small (available)
@@ -126,7 +126,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
    - Problem-solving detection avoids false Simple tier
    - Conservative thresholds reduce errors
 
-### Performance Characteristics
+# ## Performance Characteristics
 
 **Classification Speed**: <1ms (no performance regression)
 - Added keyword checks: O(n) string search (fast)
@@ -138,9 +138,9 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
 - Regex compiled once, reused
 - No heap allocations in hot path
 
-## 🔍 Next Steps (From TODO List)
+# # 🔍 Next Steps (From TODO List)
 
-### Immediate (Next 30 min)
+# ## Immediate (Next 30 min)
 
 1. **Run Full Orchestrator Tests** ✅ Done
    ```bash
@@ -163,7 +163,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
    - Verify: math_score present in response
    - Validate: Correct answer (x = 4 or x = ±4)
 
-### Short-term (Next 2 hours)
+# ## Short-term (Next 2 hours)
 
 4. **Document Baseline Metrics** (Task #6)
    - Query classification accuracy
@@ -175,7 +175,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
    - Already implemented in `cmd/fluxibri/install_stack.go`
    - Test 4× speedup claim (~6s vs ~24s)
 
-### Medium-term (Next Week)
+# ## Medium-term (Next Week)
 
 6. **Task-Specific Prompting** (Task #7)
    - Extend `detectTaskType()` in prompt_preprocessor
@@ -190,28 +190,28 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
    - Real-time events in TUI
    - Live CoT steering visibility
 
-## 📝 Files Modified
+# # 📝 Files Modified
 
-### Core Logic
+# ## Core Logic
 - `pkg/orchestrator/query_complexity.go` (+30 lines)
   - Added problem-solving keyword detection (lines 143-156)
   - Reordered complex-first routing (lines 159-168)
   - Refined simple threshold (line 177)
 
-### Tests
+# ## Tests
 - `pkg/orchestrator/query_complexity_test.go` (+60 lines)
   - Added 10 math test cases (lines 151-221)
   - Adjusted edge case expectations (sqrt, prove, multi-sentence)
 
-### Documentation
+# ## Documentation
 - `CHANGELOG.md` (+45 lines)
   - Added "Complexity Algorithm Fix" section
   - Detailed problem, solution, impact
   - Test coverage summary
 
-## 🎓 Lessons Learned
+# # 🎓 Lessons Learned
 
-### What Worked Well
+# ## What Worked Well
 
 1. **Archived Pattern Reuse** 📚
    - Problem already identified in `PHASE_3_TESTING_BLOCKED_BY_COMPLEXITY.md`
@@ -228,7 +228,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
    - Latent reasoner can decompose if needed
    - Avoids both over-escalation and under-provisioning
 
-### What Could Be Improved
+# ## What Could Be Improved
 
 1. **Math Detection Limitations** ⚠️
    - `sqrt(16)` has mathOps=0 (function, not operator)
@@ -245,7 +245,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
    - No tests for logarithms, exponentials
    - No tests for word problems with implicit math
 
-### Recommendations
+# ## Recommendations
 
 1. **Enhance MathDetector** (Future Work)
    - Detect math functions: sqrt, sin, cos, log, exp
@@ -262,7 +262,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator      0.011s
    - Word problem test cases
    - Edge cases: negative numbers, fractions, decimals
 
-## ✨ Conclusion
+# # ✨ Conclusion
 
 **Success**: Math query classification fix is **complete and validated**:
 - ✅ Core issue resolved (medium math routes to worker_small)

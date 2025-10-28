@@ -1,30 +1,27 @@
----
-title: Documentation Build Guide
-summary: How to build the MkDocs site locally.
-updated: 2025-07-12
----
-
 # Documentation Build Guide
 
-Fluxibri's documentation uses **MkDocs Material**. The source files live in the `docs/` directory.
+Fluxibri's documentation uses **MkDocs Material**. The source files live
+in the `docs/` directory.
 
-Other guides are listed in the [README](README.md) file in this folder. Before running the build, skim the [Quickstart section](../../README.md#quickstart) so your environment is ready.
+Other guides are listed in the [README](README.md) file in this folder.
+Before running the build, skim the [Quickstart
+section](../../README.md#quickstart) so your environment is ready.
 
-## Prerequisites
-
+# # Prerequisites
 
 Run `./fluxibri install --yes` to install MkDocs and the Material theme.
-For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
+For hints on tweaking the sidebar, see [MkDocs Navigation
+Options](Doc_Server_Navigation.md). To preview the site locally, run:
 
-
-To preview the site locally, run:
-
-```bash
+``` bash
 mkdocs serve
 ```
 
-The desktop app uses the same theme. Edit `docs/assets/css/custom.css` and refresh to see your tweaks.
+The desktop app uses the same theme. Edit `docs/assets/css/custom.css`
+and refresh to see your tweaks.
 
-After the first run, MkDocs is available system-wide so the preview works offline.
+After the first run, MkDocs is available system-wide so the preview
+works offline.
 
-At the moment the documentation is **only** built locally. Future releases may deploy a static site once the project goes public.
+At the moment the documentation is **only** built locally. Future
+releases may deploy a static site once the project goes public.

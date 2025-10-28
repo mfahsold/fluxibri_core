@@ -4,9 +4,9 @@ summary: Migrated quickstart scripts from hardcoded defaults to Viper configurat
 updated: 2025-10-13
 ---
 
-## Changes Implemented
+# # Changes Implemented
 
-### 1. Extended config_helper ✅
+# ## 1. Extended config_helper ✅
 
 **File**: `cmd/config_helper/main.go`
 
@@ -38,7 +38,7 @@ case "registry":
 // ... redis_host, redis_port
 ```
 
-### 2. Created Viper Bridge for Bash ✅
+# ## 2. Created Viper Bridge for Bash ✅
 
 **File**: `scripts/quickstart/viper_bridge.sh` (NEW)
 
@@ -68,7 +68,7 @@ qs_viper_api_port               # Get API_SERVER_PORT
 - ✅ Fast (cached, avoids `go run` overhead)
 - ✅ Graceful degradation (falls back to defaults if Go unavailable)
 
-### 3. Migrated prepare.sh ✅
+# ## 3. Migrated prepare.sh ✅
 
 **Changes**:
 1. Source `viper_bridge.sh`
@@ -84,7 +84,7 @@ local registry="${REGISTRY:-localhost:5000}"  # ❌ Hardcoded
 registry="$(qs_viper_registry)"  # ✅ From Viper
 ```
 
-### 4. Migrated build.sh ✅
+# ## 4. Migrated build.sh ✅
 
 **Changes**:
 1. Source `viper_bridge.sh`
@@ -100,7 +100,7 @@ registry="${REGISTRY:-localhost:5000}"  # ❌ Hardcoded
 registry="$(qs_viper_registry)"  # ✅ From Viper
 ```
 
-### 5. Migrated deploy.sh ✅
+# ## 5. Migrated deploy.sh ✅
 
 **Changes**:
 1. Source `viper_bridge.sh`
@@ -119,15 +119,15 @@ registry="$(qs_viper_registry)"  # ✅ Single function call
 REGISTRY="$(qs_viper_registry)"
 ```
 
-## Configuration Hierarchy
+# # Configuration Hierarchy
 
-### Before (Hardcoded)
+# ## Before (Hardcoded)
 
 ```
 Shell Script → "localhost:5000" (always)
 ```
 
-### After (Viper)
+# ## After (Viper)
 
 ```
 1. ENV variable (REGISTRY=ghcr.io/user)
@@ -137,9 +137,9 @@ Shell Script → "localhost:5000" (always)
 5. Viper default (localhost:5000)
 ```
 
-## Example Usage
+# # Example Usage
 
-### Development (Default)
+# ## Development (Default)
 
 ```bash
 # No configuration needed
@@ -148,7 +148,7 @@ Shell Script → "localhost:5000" (always)
 # Uses: localhost:5000 (Viper default)
 ```
 
-### Production Registry
+# ## Production Registry
 
 ```bash
 # Option 1: .env.local
@@ -164,21 +164,21 @@ export REGISTRY=registry.company.com
 ./scripts/quickstart.sh
 ```
 
-### CI/CD
+# ## CI/CD
 
 ```bash
 # GitLab CI example
 variables:
   REGISTRY: $CI_REGISTRY
-  
+
 script:
   - ./scripts/quickstart.sh --build-stack
-  # Uses: $CI_REGISTRY from environment
+# Uses: $CI_REGISTRY from environment
 ```
 
-## Testing
+# # Testing
 
-### Test 1: Default Behavior
+# ## Test 1: Default Behavior
 
 ```bash
 # Clean environment
@@ -190,7 +190,7 @@ go run ./cmd/config_helper registry
 # Expected: localhost:5000
 ```
 
-### Test 2: .env.local Override
+# ## Test 2: .env.local Override
 
 ```bash
 # Set in .env.local
@@ -201,7 +201,7 @@ go run ./cmd/config_helper registry
 # Expected: test-registry:5555
 ```
 
-### Test 3: Environment Override
+# ## Test 3: Environment Override
 
 ```bash
 # Set environment variable
@@ -212,7 +212,7 @@ go run ./cmd/config_helper registry
 # Expected: env-registry:9999
 ```
 
-### Test 4: Cache Performance
+# ## Test 4: Cache Performance
 
 ```bash
 # First call (cold)
@@ -224,9 +224,9 @@ time sh -c 'source scripts/quickstart/viper_bridge.sh && qs_viper_registry'
 # ~0.001s (cache hit)
 ```
 
-## Remaining Hardcoded Values
+# # Remaining Hardcoded Values
 
-### In Scripts (Low Priority)
+# ## In Scripts (Low Priority)
 
 **test_quick.sh**:
 ```bash
@@ -237,7 +237,7 @@ time sh -c 'source scripts/quickstart/viper_bridge.sh && qs_viper_registry'
 
 **Fixed in this PR**: None (test script hardcoded values are acceptable)
 
-### In Code (Already Correct)
+# ## In Code (Already Correct)
 
 **Go Services**:
 - ✅ All Go services use Viper configuration
@@ -249,29 +249,29 @@ time sh -c 'source scripts/quickstart/viper_bridge.sh && qs_viper_registry'
 - ✅ No hardcoded values in compose files
 - ✅ Service ports configurable
 
-## Impact Assessment
+# # Impact Assessment
 
-### Code Quality
+# ## Code Quality
 
 - ✅ **DRY**: Single source of truth (Viper config)
 - ✅ **Maintainability**: Change in one place applies everywhere
 - ✅ **Flexibility**: Easy to override for different environments
 
-### Performance
+# ## Performance
 
 - ✅ **Cached Access**: 60s cache avoids repeated `go run` calls
 - ✅ **Graceful Degradation**: Falls back to defaults if Go unavailable
 - ✅ **Minimal Overhead**: ~0.5s first access, ~0.001s cached
 
-### Developer Experience
+# ## Developer Experience
 
 - ✅ **Clear Defaults**: Works out-of-box with sensible defaults
 - ✅ **Easy Override**: Multiple ways to configure (ENV, .env.local, config.toml)
 - ✅ **Consistent**: Same configuration system across all components
 
-## Documentation Updates
+# # Documentation Updates
 
-### Files Modified
+# ## Files Modified
 
 1. `cmd/config_helper/main.go` - Extended with new commands
 2. `scripts/quickstart/viper_bridge.sh` - NEW caching bridge
@@ -279,7 +279,7 @@ time sh -c 'source scripts/quickstart/viper_bridge.sh && qs_viper_registry'
 4. `scripts/quickstart/build.sh` - Uses Viper bridge
 5. `scripts/quickstart/deploy.sh` - Uses Viper bridge
 
-### Documentation Needed
+# ## Documentation Needed
 
 - [ ] Update `docs/technical/guides/Build_Configuration.md`
   - Add Viper bridge section
@@ -294,30 +294,30 @@ time sh -c 'source scripts/quickstart/viper_bridge.sh && qs_viper_registry'
   - Add pattern: "Never hardcode config values"
   - Reference: "Use qs_viper_* functions in bash scripts"
 
-## Migration Guide (For Future Scripts)
+# # Migration Guide (For Future Scripts)
 
-### Bad (Hardcoded)
+# ## Bad (Hardcoded)
 
 ```bash
-#!/usr/bin/env bash
+# !/usr/bin/env bash
 registry="localhost:5000"  # ❌ Hardcoded
 redis_port="6379"          # ❌ Hardcoded
 ```
 
-### Good (Viper)
+# ## Good (Viper)
 
 ```bash
-#!/usr/bin/env bash
+# !/usr/bin/env bash
 source scripts/quickstart/viper_bridge.sh
 
 registry=$(qs_viper_registry)  # ✅ From Viper
 redis_port=$(qs_viper_redis_port)  # ✅ From Viper
 ```
 
-### Best (With Fallback)
+# ## Best (With Fallback)
 
 ```bash
-#!/usr/bin/env bash
+# !/usr/bin/env bash
 source scripts/quickstart/viper_bridge.sh
 
 # Use Viper, but allow direct env override
@@ -325,7 +325,7 @@ registry="${REGISTRY:-$(qs_viper_registry)}"
 redis_port="${REDIS_PORT:-$(qs_viper_redis_port)}"
 ```
 
-## Success Criteria
+# # Success Criteria
 
 - [x] No hardcoded `localhost:5000` in core quickstart scripts
 - [x] config_helper extended with generic `get` command
@@ -336,13 +336,13 @@ redis_port="${REDIS_PORT:-$(qs_viper_redis_port)}"
 - [ ] Documentation updated (pending)
 - [ ] Full test suite validates overrides (pending)
 
-## Related Work
+# # Related Work
 
 - **AGENTS.md**: "Always use Viper for config access"
 - **Build_Configuration.md**: Build system configuration guide
 - **Config_Pattern_Comparison.md**: Viper vs os.Getenv patterns
 
-## Next Steps
+# # Next Steps
 
 1. **Test**: Full quickstart run with different REGISTRY values
 2. **Document**: Update guides with new patterns

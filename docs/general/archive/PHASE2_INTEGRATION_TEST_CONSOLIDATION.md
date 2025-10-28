@@ -1,24 +1,17 @@
----
-title: "Phase 2 Integration Test Consolidation (DRY Refactoring)"
-summary: "Consolidated duplicate integration tests from 430+ LOC to 279 LOC with table-driven pattern and 70% code reuse"
-updated: 2025-10-19
----
+# # Consolidation Summary
 
-## Consolidation Summary
+# ## Problem
 
-### Problem
+The initial Phase 2 integration tests had significant duplication: - 8
+separate ENV override test cases (exact same logic) - 11 separate
+default test cases (exact same logic) - Repeated type-checking code for
+string/int/float64 retrieval - Duplicate test function definitions
 
+# ## Solution: DRY-Compliant Table-Driven Tests
 
-The initial Phase 2 integration tests had significant duplication:
-- 8 separate ENV override test cases (exact same logic)
-- 11 separate default test cases (exact same logic)
-- Repeated type-checking code for string/int/float64 retrieval
-- Duplicate test function definitions
+# ### 1. Shared Test Data Structure (REUSABLE)
 
-### Solution: DRY-Compliant Table-Driven Tests
-
-#### 1. Shared Test Data Structure (REUSABLE)
-```go
+``` go
 type phase2TestVar struct {
     name        string
     viperKey    string
@@ -31,27 +24,33 @@ type phase2TestVar struct {
 // Single source of truth: 7 Phase 2 variables
 var phase2Variables = []phase2TestVar { ... }
 ```
+
 **Impact**: One data structure used by 5+ test functions
 
-#### 2. Helper Function (EXTRACTED)
-```go
+# ### 2. Helper Function (EXTRACTED)
+
+``` go
 func getConfigValue(viperKey, varType string) interface{} {
     // Type-specific value retrieval in one place
     // Used by 20+ test assertions instead of duplicated logic
 }
 ```
+
 **Impact**: Eliminated repetitive type-casting across tests
 
-#### 3. Loop-Based Test Cases
+# ### 3. Loop-Based Test Cases
+
 **Before**: 8 separate ENV override test cases
-```go
+
+``` go
 {name: "ENV override for LATENT_REASONER_HOST", ...},
 {name: "ENV override for LATENT_REASONER_PORT", ...},
 ... (repeated for each variable)
 ```
 
 **After**: Single loop over phase2Variables
-```go
+
+``` go
 func TestConfigHierarchyEnvOverride(t *testing.T) {
     for _, v := range phase2Variables {
         t.Run(fmt.Sprintf("ENV_override_%s", v.name), func(t *testing.T) {
@@ -60,48 +59,48 @@ func TestConfigHierarchyEnvOverride(t *testing.T) {
     }
 }
 ```
-**Impact**: 7 test cases from ~50 LOC instead of ~150 LOC
 
-### Metrics
+**Impact**: 7 test cases from \~50 LOC instead of \~150 LOC
 
-| Aspect | Before | After | Reduction |
-|--------|--------|-------|-----------|
-| Total LOC | 430+ | 279 | 35% |
-| Test data definitions | 8 separate cases | 1 slice | 87.5% |
-| Type checking logic | 4+ repetitions | 1 function | 75% |
-| Test functions | 6 (with duplication) | 6 (consolidated) | 0% |
-| Test cases generated | 40+ | 40+ | 0% |
-| Code reuse | ~30% | ~70% | +133% |
+# ## Metrics
 
-### Test Coverage (All Passing ✅)
+  Aspect                  Before                 After              Reduction
+  ----------------------- ---------------------- ------------------ -----------
+  Total LOC               430+                   279                35%
+  Test data definitions   8 separate cases       1 slice            87.5%
+  Type checking logic     4+ repetitions         1 function         75%
+  Test functions          6 (with duplication)   6 (consolidated)   0%
+  Test cases generated    40+                    40+                0%
+  Code reuse              \~30%                  \~70%              +133%
 
-**Phase 2 Variables (7 × 2 test sets = 14 tests)**:
-- ✅ ENV override tests (7 variables)
-- ✅ Default value tests (7 variables)
+# ## Test Coverage (All Passing ✅)
 
-**Phase 1 Compatibility (4 tests)**:
-- ✅ Phase 1 default tests (4 variables)
+**Phase 2 Variables (7 × 2 test sets = 14 tests)**: - ✅ ENV override
+tests (7 variables) - ✅ Default value tests (7 variables)
 
-**Integration Tests (4 tests)**:
-- ✅ ENV takes absolute precedence
-- ✅ Multiple override chain (ENV > default)
-- ✅ All tiers load defaults (4 tiers × 7 vars = 28 assertions)
-- ✅ Phase 1 + Phase 2 compatibility
+**Phase 1 Compatibility (4 tests)**: - ✅ Phase 1 default tests (4
+variables)
+
+**Integration Tests (4 tests)**: - ✅ ENV takes absolute precedence - ✅
+Multiple override chain (ENV \> default) - ✅ All tiers load defaults (4
+tiers × 7 vars = 28 assertions) - ✅ Phase 1 + Phase 2 compatibility
 
 **Total: 30+ test cases, all passing**
 
-### DRY Principles Applied
+# ## DRY Principles Applied
 
-✅ **Single Source of Truth**: `phase2Variables` slice (not 40+ duplicate test cases)
-✅ **Helper Function**: `getConfigValue()` abstracts type-specific retrieval
-✅ **Table-Driven Tests**: Loop-based generation instead of manual repetition
-✅ **No Copy-Paste**: Type checking, setup, and assertions in one place
-✅ **Easy Maintenance**: Add new Phase 2 variable → automatically generates tests
+✅ **Single Source of Truth**: `phase2Variables` slice (not 40+
+duplicate test cases) ✅ **Helper Function**: `getConfigValue()`
+abstracts type-specific retrieval ✅ **Table-Driven Tests**: Loop-based
+generation instead of manual repetition ✅ **No Copy-Paste**: Type
+checking, setup, and assertions in one place ✅ **Easy Maintenance**:
+Add new Phase 2 variable → automatically generates tests
 
-### Before vs After: Code Comparison
+# ## Before vs After: Code Comparison
 
 **Before (Fragmented)**:
-```go
+
+``` go
 tests := []struct {
     name:          string
     envVar:        string
@@ -130,7 +129,8 @@ func TestConfigHierarchyDefaults(t *testing.T) {
 ```
 
 **After (Consolidated)**:
-```go
+
+``` go
 // Shared data + helper
 var phase2Variables = []phase2TestVar { ... }  // One definition
 func getConfigValue(key, typ string) interface{} { ... }  // One implementation
@@ -145,9 +145,9 @@ func TestConfigHierarchyEnvOverride(t *testing.T) {
 }
 ```
 
-### Testing Confirmation
+# ## Testing Confirmation
 
-```bash
+``` bash
 go test ./pkg/worker/init/... -v
 === RUN   TestConfigHierarchyEnvOverride
     --- PASS: TestConfigHierarchyEnvOverride/ENV_override_LATENT_REASONER_HOST
@@ -162,14 +162,17 @@ go test ./pkg/worker/init/... -v
 PASS
 ```
 
-### Compliance & Standards
+# ## Compliance & Standards
 
-- ✅ **AGENTS.md TS-002**: Table-driven tests for all exported functions
-- ✅ **AGENTS.md Rule CF-001**: All Viper config variables properly tested
-- ✅ **AGENTS.md Rule CF-002**: Config hierarchy precedence verified
-- ✅ **Go Best Practices**: DRY principle, loop-based generation
-- ✅ **Maintainability**: Single change updates all related tests
+-   ✅ **AGENTS.md TS-002**: Table-driven tests for all exported
+    functions
+-   ✅ **AGENTS.md Rule CF-001**: All Viper config variables properly
+    tested
+-   ✅ **AGENTS.md Rule CF-002**: Config hierarchy precedence verified
+-   ✅ **Go Best Practices**: DRY principle, loop-based generation
+-   ✅ **Maintainability**: Single change updates all related tests
 
-### Next Steps
+# ## Next Steps
 
-Phase 2 integration test consolidation complete. Ready for Phase 2 documentation (Phase 2 Task 4).
+Phase 2 integration test consolidation complete. Ready for Phase 2
+documentation (Phase 2 Task 4).

@@ -1,36 +1,31 @@
----
-title: "Junior Task A: Archive Root Documentation Files"
-summary: Move legacy documentation files from repository root to docs/archive/
-updated: 2025-10-27
----
-
 # Junior Task A: Archive Root Documentation Files
 
-**Difficulty**: LOW  
-**Estimated Time**: 45 minutes  
-**Prerequisites**: Git, Markdown knowledge  
-**Related**: JUNIOR_SUBTASK_1_ARCHIVE_SESSION_DOCS.md (similar pattern)
+**Difficulty**: LOW **Estimated Time**: 45 minutes **Prerequisites**:
+Git, Markdown knowledge **Related**:
+JUNIOR_SUBTASK_1_ARCHIVE_SESSION_DOCS.md (similar pattern)
 
----
+------------------------------------------------------------------------
 
-## Context
+# # Context
 
-The repository root has accumulated many legacy documentation files that clutter the top-level directory. These should be moved to `docs/archive/` to maintain a clean workspace while preserving historical context.
+The repository root has accumulated many legacy documentation files that
+clutter the top-level directory. These should be moved to
+`docs/archive/` to maintain a clean workspace while preserving
+historical context.
 
-**Why this matters**:
-- Clean repository root → easier navigation
-- Historical docs preserved → traceable decisions
-- Archive structure → organized reference
+**Why this matters**: - Clean repository root → easier navigation -
+Historical docs preserved → traceable decisions - Archive structure →
+organized reference
 
----
+------------------------------------------------------------------------
 
-## Files to Archive
+# # Files to Archive
 
-### Category 1: Strategic Planning (Legacy)
+# ## Category 1: Strategic Planning (Legacy)
 
 Move to `docs/archive/strategic/`:
 
-```bash
+``` bash
 3_QUESTIONS_QUICK_REFERENCE.txt
 3_STRATEGIC_QUESTIONS_LOW_HANGING_FRUITS.md
 5_STRATEGIC_QUESTIONS_WITH_LLM_D_FOCUS.md
@@ -40,40 +35,40 @@ DELTA_ANALYSIS.md
 RESEARCH_FINDINGS_LOW_HANGING_FRUITS.md
 ```
 
-### Category 2: Documentation Index (Legacy)
+# ## Category 2: Documentation Index (Legacy)
 
 Move to `docs/archive/documentation_indexes/`:
 
-```bash
+``` bash
 DOCUMENTATION_INDEX_2025-10-26.md
 DOCUMENT_INDEX_OPTIMIZATION_2025-10-28.txt
 ```
 
-### Category 3: Quick Fixes (Historical)
+# ## Category 3: Quick Fixes (Historical)
 
 Move to `docs/archive/quick_fixes/`:
 
-```bash
+``` bash
 QUICK_FIXES_ELEGANCE_V2.0.md
 QUICK_FIXES_V2.0_CLEAN.md
 ```
 
-### Category 4: Implementation Summaries (Phase-Specific)
+# ## Category 4: Implementation Summaries (Phase-Specific)
 
 Move to `docs/archive/implementations/`:
 
-```bash
+``` bash
 IMPLEMENTATION_ENERGY_SIGNALS_COMPLETE.md
 IMPLEMENTATION_ROADMAP.md
 PHASE1_IMPLEMENTATION_ROADMAP.md
 PHASE2_EXECUTION_READY.txt
 ```
 
-### Category 5: LLM8850/AX Specific (Hardware-Specific)
+# ## Category 5: LLM8850/AX Specific (Hardware-Specific)
 
 Move to `docs/archive/hardware/`:
 
-```bash
+``` bash
 AX_LLM_READY_FOR_EXECUTION.md
 LLM8850_ACTION_PLAN.txt
 LLM8850_QUICK_COMMANDS.md
@@ -81,22 +76,22 @@ LLM8850_README.txt
 RASPBERRY_PI_NPU_QUICKSTART.md
 ```
 
-### Category 6: Status/Metrics (Point-in-Time)
+# ## Category 6: Status/Metrics (Point-in-Time)
 
 Move to `docs/archive/status/`:
 
-```bash
+``` bash
 ENERGY_ORCHESTRATION_STATUS.md
 METRICS_AND_COMPLEXITY_ANALYSIS.txt
 STATUS_OVERVIEW.md
 TEST_RESULTS_2025_10_27.txt
 ```
 
-### Files to KEEP in Root
+# ## Files to KEEP in Root
 
 **Do NOT move** these files (still actively used):
 
-```bash
+``` bash
 AGENTS.md                    # Canonical AI agent rules (referenced in PRs)
 CHANGELOG.md                 # Canonical changelog (standard location)
 README.md                    # Project entry point (GitHub default)
@@ -112,13 +107,13 @@ QUICKSTART_OPEN_WEBUI.md     # Active quickstart guide
 WARP_CORE_STEERING_VECTORS_INTEGRATION.md  # Active feature doc
 ```
 
----
+------------------------------------------------------------------------
 
-## Step-by-Step Instructions
+# # Step-by-Step Instructions
 
-### Step 1: Create Archive Directories (5 min)
+# ## Step 1: Create Archive Directories (5 min)
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 
 # Create archive subdirectories
@@ -134,22 +129,21 @@ tree docs/archive -L 1
 ```
 
 **Expected Output**:
-```
-docs/archive
-├── documentation_indexes
-├── hardware
-├── implementations
-├── optimization
-├── outdated_guides
-├── quick_fixes
-├── sessions
-├── status
-└── strategic
-```
 
-### Step 2: Move Strategic Planning Files (10 min)
+    docs/archive
+    ├── documentation_indexes
+    ├── hardware
+    ├── implementations
+    ├── optimization
+    ├── outdated_guides
+    ├── quick_fixes
+    ├── sessions
+    ├── status
+    └── strategic
 
-```bash
+# ## Step 2: Move Strategic Planning Files (10 min)
+
+``` bash
 # Move strategic files
 mv 3_QUESTIONS_QUICK_REFERENCE.txt docs/archive/strategic/
 mv 3_STRATEGIC_QUESTIONS_LOW_HANGING_FRUITS.md docs/archive/strategic/
@@ -164,9 +158,9 @@ ls docs/archive/strategic/
 # Expected: 7 files
 ```
 
-### Step 3: Move Documentation Index Files (5 min)
+# ## Step 3: Move Documentation Index Files (5 min)
 
-```bash
+``` bash
 # Move documentation index files
 mv DOCUMENTATION_INDEX_2025-10-26.md docs/archive/documentation_indexes/
 mv DOCUMENT_INDEX_OPTIMIZATION_2025-10-28.txt docs/archive/documentation_indexes/
@@ -176,9 +170,9 @@ ls docs/archive/documentation_indexes/
 # Expected: 2 files
 ```
 
-### Step 4: Move Quick Fixes Files (5 min)
+# ## Step 4: Move Quick Fixes Files (5 min)
 
-```bash
+``` bash
 # Move quick fixes files
 mv QUICK_FIXES_ELEGANCE_V2.0.md docs/archive/quick_fixes/
 mv QUICK_FIXES_V2.0_CLEAN.md docs/archive/quick_fixes/
@@ -188,9 +182,9 @@ ls docs/archive/quick_fixes/
 # Expected: 2 files
 ```
 
-### Step 5: Move Implementation Files (5 min)
+# ## Step 5: Move Implementation Files (5 min)
 
-```bash
+``` bash
 # Move implementation files
 mv IMPLEMENTATION_ENERGY_SIGNALS_COMPLETE.md docs/archive/implementations/
 mv IMPLEMENTATION_ROADMAP.md docs/archive/implementations/
@@ -202,9 +196,9 @@ ls docs/archive/implementations/
 # Expected: 4 files
 ```
 
-### Step 6: Move Hardware-Specific Files (5 min)
+# ## Step 6: Move Hardware-Specific Files (5 min)
 
-```bash
+``` bash
 # Move hardware files
 mv AX_LLM_READY_FOR_EXECUTION.md docs/archive/hardware/
 mv LLM8850_ACTION_PLAN.txt docs/archive/hardware/
@@ -217,9 +211,9 @@ ls docs/archive/hardware/
 # Expected: 5 files
 ```
 
-### Step 7: Move Status/Metrics Files (5 min)
+# ## Step 7: Move Status/Metrics Files (5 min)
 
-```bash
+``` bash
 # Move status files
 mv ENERGY_ORCHESTRATION_STATUS.md docs/archive/status/
 mv METRICS_AND_COMPLEXITY_ANALYSIS.txt docs/archive/status/
@@ -231,11 +225,11 @@ ls docs/archive/status/
 # Expected: 4 files
 ```
 
-### Step 8: Update References in Active Docs (5 min)
+# ## Step 8: Update References in Active Docs (5 min)
 
 Search for references to moved files and update paths:
 
-```bash
+``` bash
 # Find references to archived files
 grep -r "3_QUESTIONS_QUICK_REFERENCE\|DOCUMENTATION_INDEX_2025-10-26\|QUICK_FIXES_ELEGANCE\|PHASE2_EXECUTION_READY" \
   README.md AGENTS.md INDEX.md CHANGELOG.md docs/DOCUMENTATION_INDEX.md 2>/dev/null
@@ -245,16 +239,15 @@ grep -r "3_QUESTIONS_QUICK_REFERENCE\|DOCUMENTATION_INDEX_2025-10-26\|QUICK_FIXE
 # New: See `docs/archive/implementations/PHASE2_EXECUTION_READY.txt`
 ```
 
-**Common References to Update**:
-- `README.md`: Update any links to archived strategic docs
-- `INDEX.md`: Update documentation index paths
-- `CHANGELOG.md`: Update references to implementation summaries
+**Common References to Update**: - `README.md`: Update any links to
+archived strategic docs - `INDEX.md`: Update documentation index paths -
+`CHANGELOG.md`: Update references to implementation summaries
 
-### Step 9: Create Archive README Files (5 min)
+# ## Step 9: Create Archive README Files (5 min)
 
 Create index files for each archive category:
 
-```bash
+``` bash
 # Strategic archive README
 cat > docs/archive/strategic/README.md <<'EOF'
 ---
@@ -267,7 +260,7 @@ updated: 2025-10-27
 
 This directory contains historical strategic planning documents that guided early development phases.
 
-## Files
+# # Files
 
 - **3_QUESTIONS_QUICK_REFERENCE.txt**: Quick reference for strategic questions
 - **3_STRATEGIC_QUESTIONS_LOW_HANGING_FRUITS.md**: Low-hanging fruit analysis
@@ -277,7 +270,7 @@ This directory contains historical strategic planning documents that guided earl
 - **DELTA_ANALYSIS.md**: Delta analysis between phases
 - **RESEARCH_FINDINGS_LOW_HANGING_FRUITS.md**: Research findings
 
-## Archival Policy
+# # Archival Policy
 
 These documents represent point-in-time strategic thinking. Current strategy is documented in:
 - `docs/technical/architecture/` (architecture decisions)
@@ -297,12 +290,12 @@ updated: 2025-10-27
 
 This directory contains historical documentation indexes that tracked documentation evolution.
 
-## Files
+# # Files
 
 - **DOCUMENTATION_INDEX_2025-10-26.md**: Phase 2 documentation index
 - **DOCUMENT_INDEX_OPTIMIZATION_2025-10-28.txt**: Documentation optimization notes
 
-## Current Documentation Index
+# # Current Documentation Index
 
 See `docs/DOCUMENTATION_INDEX.md` for the current documentation structure.
 EOF
@@ -319,12 +312,12 @@ updated: 2025-10-27
 
 This directory contains historical quick fix documentation from the V2.0 era.
 
-## Files
+# # Files
 
 - **QUICK_FIXES_ELEGANCE_V2.0.md**: V2.0 elegance improvements
 - **QUICK_FIXES_V2.0_CLEAN.md**: V2.0 clean version
 
-## Current Fixes
+# # Current Fixes
 
 See `CHANGELOG.md` for current bug fixes and improvements.
 EOF
@@ -341,14 +334,14 @@ updated: 2025-10-27
 
 This directory contains historical implementation summaries and phase-specific roadmaps.
 
-## Files
+# # Files
 
 - **IMPLEMENTATION_ENERGY_SIGNALS_COMPLETE.md**: Energy signals implementation
 - **IMPLEMENTATION_ROADMAP.md**: General implementation roadmap
 - **PHASE1_IMPLEMENTATION_ROADMAP.md**: Phase 1 roadmap
 - **PHASE2_EXECUTION_READY.txt**: Phase 2 execution summary
 
-## Current Roadmap
+# # Current Roadmap
 
 See `docs/technical/tasks/` for current implementation tasks.
 EOF
@@ -365,7 +358,7 @@ updated: 2025-10-27
 
 This directory contains historical hardware-specific documentation for experimental NPU integrations.
 
-## Files
+# # Files
 
 - **AX_LLM_READY_FOR_EXECUTION.md**: Axera NPU execution guide
 - **LLM8850_ACTION_PLAN.txt**: LLM8850 action plan
@@ -373,7 +366,7 @@ This directory contains historical hardware-specific documentation for experimen
 - **LLM8850_README.txt**: LLM8850 README
 - **RASPBERRY_PI_NPU_QUICKSTART.md**: Raspberry Pi NPU quickstart
 
-## Current Hardware Support
+# # Current Hardware Support
 
 See `docs/technical/guides/` for current hardware support documentation.
 EOF
@@ -390,32 +383,34 @@ updated: 2025-10-27
 
 This directory contains historical status reports and point-in-time metrics.
 
-## Files
+# # Files
 
 - **ENERGY_ORCHESTRATION_STATUS.md**: Energy orchestration status
 - **METRICS_AND_COMPLEXITY_ANALYSIS.txt**: Metrics and complexity analysis
 - **STATUS_OVERVIEW.md**: General status overview
 - **TEST_RESULTS_2025_10_27.txt**: Test results (Oct 27, 2025)
 
-## Current Status
+# # Current Status
 
 See `CHANGELOG.md` for current project status and recent changes.
 EOF
 ```
 
-### Step 10: Validation (5 min)
+# ## Step 10: Validation (5 min)
 
 **Validation Checklist**:
 
-- [ ] All 24 files moved to correct archive subdirectories
-- [ ] Root directory only contains active files (see "Files to KEEP" list)
-- [ ] All archive directories have README.md files
-- [ ] No broken links in active documentation (README.md, INDEX.md, etc.)
-- [ ] `git status` shows all files as renamed (not deleted + added)
+-   [ ] All 24 files moved to correct archive subdirectories
+-   [ ] Root directory only contains active files (see "Files to KEEP"
+    list)
+-   [ ] All archive directories have README.md files
+-   [ ] No broken links in active documentation (README.md, INDEX.md,
+    etc.)
+-   [ ] `git status` shows all files as renamed (not deleted + added)
 
 **Verify with commands**:
 
-```bash
+``` bash
 # Count archived files
 find docs/archive/strategic -type f | wc -l        # Expect: 7
 find docs/archive/documentation_indexes -type f | wc -l  # Expect: 2
@@ -435,9 +430,9 @@ git status --short | grep -E "^R " | wc -l
 # Expect: 24 (all renames detected)
 ```
 
-### Step 11: Git Commit (5 min)
+# ## Step 11: Git Commit (5 min)
 
-```bash
+``` bash
 # Stage all changes
 git add -A
 
@@ -497,29 +492,31 @@ Related: JUNIOR_SUBTASK_1_ARCHIVE_SESSION_DOCS.md (same pattern)
 "
 ```
 
----
+------------------------------------------------------------------------
 
-## Acceptance Criteria
+# # Acceptance Criteria
 
-- ✅ All 24 legacy files moved to appropriate archive subdirectories
-- ✅ Repository root contains only active documentation
-- ✅ All archive categories have README.md files
-- ✅ No broken links in active documentation
-- ✅ Git commit shows renames (not deletes)
-- ✅ Archive structure matches specification
+-   ✅ All 24 legacy files moved to appropriate archive subdirectories
+-   ✅ Repository root contains only active documentation
+-   ✅ All archive categories have README.md files
+-   ✅ No broken links in active documentation
+-   ✅ Git commit shows renames (not deletes)
+-   ✅ Archive structure matches specification
 
----
+------------------------------------------------------------------------
 
-## Common Issues
+# # Common Issues
 
 **Issue**: Git shows files as deleted + added (not renamed)
 
-**Solution**: Git auto-detects renames if >50% similarity. Files should be detected as renames automatically.
+**Solution**: Git auto-detects renames if \>50% similarity. Files should
+be detected as renames automatically.
 
 **Issue**: Broken links after moving files
 
 **Solution**: Search for old paths and update references:
-```bash
+
+``` bash
 grep -r "PHASE2_EXECUTION_READY.txt" docs/ README.md CHANGELOG.md
 # Update paths to docs/archive/implementations/PHASE2_EXECUTION_READY.txt
 ```
@@ -527,34 +524,35 @@ grep -r "PHASE2_EXECUTION_READY.txt" docs/ README.md CHANGELOG.md
 **Issue**: Accidentally moved an active file
 
 **Solution**: Move it back immediately:
-```bash
+
+``` bash
 git mv docs/archive/strategic/AGENTS.md .
 ```
 
----
+------------------------------------------------------------------------
 
-## Time Breakdown
+# # Time Breakdown
 
-| Step | Task | Time |
-|------|------|------|
-| 1 | Create archive directories | 5 min |
-| 2 | Move strategic files | 10 min |
-| 3 | Move documentation indexes | 5 min |
-| 4 | Move quick fixes | 5 min |
-| 5 | Move implementations | 5 min |
-| 6 | Move hardware files | 5 min |
-| 7 | Move status files | 5 min |
-| 8 | Update references | 5 min |
-| 9 | Create README files | 5 min |
-| 10 | Validation | 5 min |
-| 11 | Git commit | 5 min |
-| **Total** | | **55 min** |
+  Step        Task                         Time
+  ----------- ---------------------------- ------------
+  1           Create archive directories   5 min
+  2           Move strategic files         10 min
+  3           Move documentation indexes   5 min
+  4           Move quick fixes             5 min
+  5           Move implementations         5 min
+  6           Move hardware files          5 min
+  7           Move status files            5 min
+  8           Update references            5 min
+  9           Create README files          5 min
+  10          Validation                   5 min
+  11          Git commit                   5 min
+  **Total**                                **55 min**
 
----
+------------------------------------------------------------------------
 
-## Status
+# # Status
 
-**Task**: Not started  
-**Assignee**: Junior Developer  
-**Priority**: Medium (non-blocking, but improves developer experience)  
-**Related**: JUNIOR_TASK_B_UPDATE_DOCUMENTATION_INDEX.md (must complete after this task)
+**Task**: Not started **Assignee**: Junior Developer **Priority**:
+Medium (non-blocking, but improves developer experience) **Related**:
+JUNIOR_TASK_B_UPDATE_DOCUMENTATION_INDEX.md (must complete after this
+task)

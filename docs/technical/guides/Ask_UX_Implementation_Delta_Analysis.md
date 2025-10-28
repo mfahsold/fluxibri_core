@@ -1,47 +1,48 @@
----
-title: "Ask Command UX - Implementation Delta Analysis"
-summary: Comprehensive analysis of current vs target state for unified QueryMetadata system
-updated: 2025-10-20
----
-
 # Ask Command UX - Implementation Delta Analysis
 
-**Status**: Research & Planning Phase
-**Decision**: Option A (Unified QueryMetadata System) - Approved 2025-10-20
-**Timeline**: 3-4 days implementation
-**Risk Level**: Low (well-defined scope, research-backed)
+**Status**: Research & Planning Phase **Decision**: Option A (Unified
+QueryMetadata System) - Approved 2025-10-20 **Timeline**: 3-4 days
+implementation **Risk Level**: Low (well-defined scope, research-backed)
 
-## Executive Summary
+# # Executive Summary
 
-Fluxibri currently has **two separate, non-integrated query analysis systems**:
+Fluxibri currently has **two separate, non-integrated query analysis
+systems**:
 
-1. **QueryComplexity** (ACTIVE): `pkg/orchestrator/query_complexity.go`
-   - Purpose: Worker tier routing (micro/small/big)
-   - Has: Simple/Medium/Complex classification, WorkerTier(), ConfidenceThreshold()
-   - Missing: MaxTokens logic, sampling parameters, query type classification
+1.  **QueryComplexity** (ACTIVE): `pkg/orchestrator/query_complexity.go`
+    - Purpose: Worker tier routing (micro/small/big)
+    - Has: Simple/Medium/Complex classification, WorkerTier(),
+        ConfidenceThreshold()
+    - Missing: MaxTokens logic, sampling parameters, query type
+        classification
+2.  **QueryType** (ARCHIVED): `docs/archive/query_classifier.go`
+    - Purpose: Task-specific optimization
+        (Math/Code/Factual/Definition/Reasoning/Creative)
+    - Has: MaxTokens (7/256/50/512/768/1024), GetOptimalSampling(),
+        AdjustMaxTokensForComplexity()
+    - Status: **Archived, but server.go still tries to call these
+        functions (broken references)**
 
-2. **QueryType** (ARCHIVED): `docs/archive/query_classifier.go`
-   - Purpose: Task-specific optimization (Math/Code/Factual/Definition/Reasoning/Creative)
-   - Has: MaxTokens (7/256/50/512/768/1024), GetOptimalSampling(), AdjustMaxTokensForComplexity()
-   - Status: **Archived, but server.go still tries to call these functions (broken references)**
+**Problem**: Code won't compile. `pkg/orchestrator/server.go` line 653
+calls `ClassifyQuery()` which doesn't exist in active codebase.
 
-**Problem**: Code won't compile. `pkg/orchestrator/server.go` line 653 calls `ClassifyQuery()` which doesn't exist in active codebase.
+**Solution**: Create unified `QueryMetadata` system that merges both
+approaches into single coherent architecture.
 
-**Solution**: Create unified `QueryMetadata` system that merges both approaches into single coherent architecture.
+------------------------------------------------------------------------
 
----
+# # Current State Analysis
 
-## Current State Analysis
-
-### 1. QueryComplexity (Active System)
+# ## 1. QueryComplexity (Active System)
 
 **File**: `pkg/orchestrator/query_complexity.go` (342 lines)
 
-**Purpose**: Determines worker tier for cascade routing based on FrugalGPT research.
+**Purpose**: Determines worker tier for cascade routing based on
+FrugalGPT research.
 
 **Core Components**:
 
-```go
+``` go
 type QueryComplexity int
 
 const (
@@ -58,24 +59,22 @@ func (c QueryComplexity) TimeoutSeconds() int             // Returns 15/30/60
 func evaluateQueryComplexity(query string, contextCount int) QueryComplexity
 ```
 
-**Strengths**:
-- ✅ Well-integrated into cascade routing
-- ✅ Used throughout `worker_cascade.go`
-- ✅ Confidence thresholds calibrated (0.7/0.75/0.85)
-- ✅ Pattern matching for simple queries (FAQ, single-fact)
-- ✅ Math detection (using `pkg/queryanalysis`)
-- ✅ Token count estimation
-- ✅ Multilingual support (English, German, French, Chinese)
+**Strengths**: - ✅ Well-integrated into cascade routing - ✅ Used
+throughout `worker_cascade.go` - ✅ Confidence thresholds calibrated
+(0.7/0.75/0.85) - ✅ Pattern matching for simple queries (FAQ,
+single-fact) - ✅ Math detection (using `pkg/queryanalysis`) - ✅ Token
+count estimation - ✅ Multilingual support (English, German, French,
+Chinese)
 
-**Weaknesses**:
-- ❌ No MaxTokens recommendations
-- ❌ No sampling parameter guidance
-- ❌ No query type classification (math vs factual vs creative)
-- ❌ No keyword intelligence ("explain" → 2x tokens)
-- ❌ Doesn't distinguish between "What is X?" (50 tokens) vs "Explain X" (1024 tokens)
+**Weaknesses**: - ❌ No MaxTokens recommendations - ❌ No sampling
+parameter guidance - ❌ No query type classification (math vs factual vs
+creative) - ❌ No keyword intelligence ("explain" → 2x tokens) - ❌
+Doesn't distinguish between "What is X?" (50 tokens) vs "Explain X"
+(1024 tokens)
 
 **Integration Points**:
-```go
+
+``` go
 // server.go line 750-755
 complexity := evaluateQueryComplexity(rawQuery, contextCount)
 logging.Logger.Sugar().Infow("[QUERY_COMPLEXITY]",
@@ -106,7 +105,8 @@ func (s *Server) executeWorkerCascade(
 ```
 
 **Current Call Site** (server.go):
-```go
+
+``` go
 cascadeRes, err := s.executeWorkerCascade(
     ctx,
     sessionID,
@@ -126,17 +126,18 @@ cascadeRes, err := s.executeWorkerCascade(
 )
 ```
 
----
+------------------------------------------------------------------------
 
-### 2. QueryType (Archived System)
+# ## 2. QueryType (Archived System)
 
 **File**: `docs/archive/query_classifier.go` (783 lines)
 
-**Purpose**: Task-specific optimization with MaxTokens and sampling parameters.
+**Purpose**: Task-specific optimization with MaxTokens and sampling
+parameters.
 
 **Core Components**:
 
-```go
+``` go
 type QueryType int
 
 const (
@@ -169,7 +170,8 @@ func AdjustMaxTokensForComplexity(query string, baseMaxTokens int) int
 ```
 
 **MaxTokens Recommendations** (Research-Backed):
-```go
+
+``` go
 QueryTypeMath:       7 tokens   (e.g., "42" or "Paris")
 QueryTypeCode:       256 tokens (code snippets)
 QueryTypeFactual:    50 tokens  (1-2 sentences)
@@ -179,14 +181,16 @@ QueryTypeCreative:   1024 tokens (narrative)
 ```
 
 **Keyword Intelligence** (AdjustMaxTokensForComplexity):
-```go
+
+``` go
 "comprehensive/detailed/thorough" → 4x multiplier (512 → 2048)
 "explain/describe/elaborate"      → 2x multiplier (512 → 1024)
 "brief/quick/summarize"           → 0.5x multiplier (512 → 256)
 ```
 
 **Sampling Parameter Guidance**:
-```go
+
+``` go
 Math:       temp=0.0, greedy (deterministic)
 Code:       temp=0.0, greedy
 Factual:    temp=0.2, MinP=0.1 (low randomness)
@@ -195,22 +199,19 @@ Reasoning:  temp=0.6, MinP=0.03 (exploration)
 Creative:   temp=0.9, MinP=0.01 (high diversity)
 ```
 
-**Strengths**:
-- ✅ Comprehensive MaxTokens logic (fixes truncation)
-- ✅ Research-backed sampling parameters (llama.cpp docs, Wei et al. NeurIPS 2022)
-- ✅ Keyword intelligence (explain, comprehensive, briefly)
-- ✅ Task-specific system prompts
-- ✅ MinP sampling (superior to TopP/TopK)
+**Strengths**: - ✅ Comprehensive MaxTokens logic (fixes truncation) -
+✅ Research-backed sampling parameters (llama.cpp docs, Wei et
+al. NeurIPS 2022) - ✅ Keyword intelligence (explain, comprehensive,
+briefly) - ✅ Task-specific system prompts - ✅ MinP sampling (superior
+to TopP/TopK)
 
-**Weaknesses**:
-- ❌ Archived (not in active codebase!)
-- ❌ No integration with worker cascade
-- ❌ No confidence threshold logic
-- ❌ Doesn't map to worker tiers
-- ❌ No timeout recommendations
+**Weaknesses**: - ❌ Archived (not in active codebase!) - ❌ No
+integration with worker cascade - ❌ No confidence threshold logic - ❌
+Doesn't map to worker tiers - ❌ No timeout recommendations
 
 **Broken References** (server.go line 653-664):
-```go
+
+``` go
 // Phase 1: Query Classification
 phase1Start := time.Now()
 queryType := ClassifyQuery(rawQuery)              // ❌ DOESN'T EXIST
@@ -226,14 +227,15 @@ baseMaxTokens := maxTokens
 maxTokens = AdjustMaxTokensForComplexity(rawQuery, maxTokens) // ❌ DOESN'T EXIST
 ```
 
----
+------------------------------------------------------------------------
 
-### 3. CLI Integration Status
+# ## 3. CLI Integration Status
 
 **File**: `cmd/fluxibri/commands/ask.go`
 
 **Current Implementation**:
-```go
+
+``` go
 // Lines 87-88: New variables
 var askMaxTokens int
 var askMode string
@@ -254,14 +256,15 @@ if askMode != "" && askMode != "auto" {
 
 **Status**: ✅ Flags defined and wired to protobuf (ready to use)
 
----
+------------------------------------------------------------------------
 
-### 4. Protobuf Updates
+# ## 4. Protobuf Updates
 
 **File**: `proto/fluxibri/orchestrator/grpc_api.proto`
 
 **Current State**:
-```protobuf
+
+``` protobuf
 message QueryRequest {
     string query_text = 1;
     string session_id = 2;
@@ -273,14 +276,15 @@ message QueryRequest {
 
 **Status**: ✅ Compiled and ready (generated `grpc_api.pb.go`)
 
----
+------------------------------------------------------------------------
 
-### 5. Mode Preset Logic
+# ## 5. Mode Preset Logic
 
 **File**: `pkg/orchestrator/server.go` (lines 667-708)
 
 **Current Implementation**:
-```go
+
+``` go
 clientMaxTokens := int(req.GetMaxTokens())
 clientMode := strings.ToLower(strings.TrimSpace(req.GetMode()))
 
@@ -306,32 +310,33 @@ if clientMaxTokens > 0 {
 }
 ```
 
-**Status**: ⚠️ Partially implemented (works when QueryType exists, but fails to compile)
+**Status**: ⚠️ Partially implemented (works when QueryType exists, but
+fails to compile)
 
----
+------------------------------------------------------------------------
 
-## Target State - Unified QueryMetadata
+# # Target State - Unified QueryMetadata
 
-### Proposed Architecture
+# ## Proposed Architecture
 
 **New File**: `pkg/orchestrator/query_metadata.go`
 
 **Core Components**:
 
-```go
+``` go
 // QueryMetadata contains COMPLETE query analysis metadata for routing AND generation
 type QueryMetadata struct {
     // Query Classification (from QueryType)
     Type QueryType  // Math/Code/Factual/Definition/Reasoning/Creative
-    
+
     // Complexity Analysis (from QueryComplexity)
     Complexity QueryComplexity  // Simple/Medium/Complex
-    
+
     // Routing Parameters
     WorkerTier           string   // "micro"/"small"/"big"
     ConfidenceThreshold  float64  // 0.7/0.75/0.85
     TimeoutSeconds       int      // 15/30/60
-    
+
     // Generation Parameters
     MaxTokens           int      // 7-4096 tokens (task-appropriate)
     Temperature         float32  // 0.0-0.9 (task-specific)
@@ -341,12 +346,12 @@ type QueryMetadata struct {
     RepeatPenalty       float32  // Repetition penalty
     FrequencyPenalty    float32  // Frequency penalty
     PresencePenalty     float32  // Presence penalty
-    
+
     // Task-Specific Configuration
     SystemPromptSuffix  string   // Task-specific instruction
     ShouldUseCoT        bool     // Enable Chain-of-Thought
     ShouldUseWebResearch bool    // Enable web research (future)
-    
+
     // Metadata
     KeywordMultiplier   float64  // Detected keyword multiplier (explain=2x, comprehensive=4x)
     DetectedKeywords    []string // Matched keywords
@@ -357,20 +362,20 @@ type QueryMetadata struct {
 func AnalyzeQuery(query string, contextCount int) QueryMetadata {
     // Step 1: Classify query type (Math/Code/Factual/Definition/Reasoning/Creative)
     queryType := classifyQueryType(query)
-    
+
     // Step 2: Evaluate complexity (Simple/Medium/Complex)
     complexity := evaluateQueryComplexityInternal(query, contextCount)
-    
+
     // Step 3: Get base sampling parameters
     samplingParams := queryType.GetOptimalSampling()
-    
+
     // Step 4: Adjust MaxTokens for keywords (explain/comprehensive/briefly)
     baseMaxTokens := samplingParams.MaxTokens
     adjustedMaxTokens, multiplier, keywords := adjustMaxTokensWithKeywords(query, baseMaxTokens)
-    
+
     // Step 5: Map to worker tier
     workerTier := complexity.WorkerTier()
-    
+
     // Step 6: Assemble complete metadata
     return QueryMetadata{
         Type:                 queryType,
@@ -430,14 +435,15 @@ func (m QueryMetadata) ToSamplingParams() SamplingParams {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Integration Changes Required
+# # Integration Changes Required
 
-### 1. server.go Ask() Method
+# ## 1. server.go Ask() Method
 
 **Before** (BROKEN):
-```go
+
+``` go
 // Phase 1: Query Classification
 queryType := ClassifyQuery(rawQuery)  // ❌ DOESN'T EXIST
 samplingParams := queryType.GetOptimalSampling()  // ❌ BREAKS
@@ -470,7 +476,8 @@ cascadeRes, err := s.executeWorkerCascade(
 ```
 
 **After** (UNIFIED):
-```go
+
+``` go
 // Phase 1: Single analysis call returns EVERYTHING
 metadata := AnalyzeQuery(rawQuery, contextCount)
 
@@ -511,19 +518,18 @@ cascadeRes, err := s.executeWorkerCascade(
 )
 ```
 
-**Benefits**:
-- ✅ Single function call replaces 5+ broken calls
-- ✅ Complete metadata in one place
-- ✅ Type-safe (no scattered strings/ints)
-- ✅ Easy to log and debug
-- ✅ Client overrides apply atomically
+**Benefits**: - ✅ Single function call replaces 5+ broken calls - ✅
+Complete metadata in one place - ✅ Type-safe (no scattered
+strings/ints) - ✅ Easy to log and debug - ✅ Client overrides apply
+atomically
 
----
+------------------------------------------------------------------------
 
-### 2. worker_cascade.go Signature Simplification
+# ## 2. worker_cascade.go Signature Simplification
 
 **Before** (14 parameters):
-```go
+
+``` go
 func (s *Server) executeWorkerCascade(
     ctx context.Context,
     sessionID string,
@@ -544,7 +550,8 @@ func (s *Server) executeWorkerCascade(
 ```
 
 **After** (8 parameters):
-```go
+
+``` go
 func (s *Server) executeWorkerCascade(
     ctx context.Context,
     sessionID string,
@@ -564,23 +571,22 @@ func (s *Server) executeWorkerCascade(
     maxTokens := metadata.MaxTokens
     samplingParams := metadata.ToSamplingParams()
     systemPromptSuffix := metadata.SystemPromptSuffix
-    
+
     // ... cascade logic unchanged
 }
 ```
 
-**Benefits**:
-- ✅ 14 params → 8 params (43% reduction)
-- ✅ Single source of truth
-- ✅ No parameter confusion
-- ✅ Easier to extend (add fields to QueryMetadata, not function signature)
+**Benefits**: - ✅ 14 params → 8 params (43% reduction) - ✅ Single
+source of truth - ✅ No parameter confusion - ✅ Easier to extend (add
+fields to QueryMetadata, not function signature)
 
----
+------------------------------------------------------------------------
 
-### 3. CLI Flag Wiring
+# ## 3. CLI Flag Wiring
 
 **Current** (ask.go line 264-267):
-```go
+
+``` go
 req := &pb.QueryRequest{QueryText: question}
 if askMaxTokens > 0 {
     req.MaxTokens = int32(askMaxTokens)
@@ -592,199 +598,172 @@ if askMode != "" && askMode != "auto" {
 
 **Status**: ✅ Already correct! No changes needed.
 
-Orchestrator receives these values via protobuf and applies them in Phase 2 (client overrides).
+Orchestrator receives these values via protobuf and applies them in
+Phase 2 (client overrides).
 
----
+------------------------------------------------------------------------
 
-## Migration Path
+# # Migration Path
 
-### Step 1: Create QueryMetadata Core (Day 1)
+# ## Step 1: Create QueryMetadata Core (Day 1)
 
-**Files to Create**:
-1. `pkg/orchestrator/query_metadata.go` (main implementation)
-   - QueryMetadata struct
-   - AnalyzeQuery() function
-   - classifyQueryType() (from archived ClassifyQuery)
-   - adjustMaxTokensWithKeywords() (from archived AdjustMaxTokensForComplexity)
-   - Client override methods (WithMaxTokens, WithFastPreset, etc.)
+**Files to Create**: 1. `pkg/orchestrator/query_metadata.go` (main
+implementation) - QueryMetadata struct - AnalyzeQuery() function -
+classifyQueryType() (from archived ClassifyQuery) -
+adjustMaxTokensWithKeywords() (from archived
+AdjustMaxTokensForComplexity) - Client override methods (WithMaxTokens,
+WithFastPreset, etc.)
 
-2. `pkg/orchestrator/query_metadata_test.go`
-   - TestAnalyzeQuery (all 6 types)
-   - TestKeywordAdjustments (explain/comprehensive/briefly)
-   - TestModePresets (fast/auto/comprehensive/expert)
-   - TestClientOverrides
+2.  `pkg/orchestrator/query_metadata_test.go`
+    - TestAnalyzeQuery (all 6 types)
+    - TestKeywordAdjustments (explain/comprehensive/briefly)
+    - TestModePresets (fast/auto/comprehensive/expert)
+    - TestClientOverrides
 
 **Estimated Time**: 4-6 hours
 
----
+------------------------------------------------------------------------
 
-### Step 2: Integrate into Orchestrator (Day 2)
+# ## Step 2: Integrate into Orchestrator (Day 2)
 
 **File**: `pkg/orchestrator/server.go`
 
-**Changes**:
-1. Replace lines 653-708 (broken Phase 1-1.6) with:
-   ```go
-   metadata := AnalyzeQuery(rawQuery, contextCount)
-   ```
+**Changes**: 1. Replace lines 653-708 (broken Phase 1-1.6) with:
+`go    metadata := AnalyzeQuery(rawQuery, contextCount)`
 
-2. Apply client overrides (lines 667-708 → simplified):
-   ```go
-   if clientMaxTokens > 0 {
-       metadata = metadata.WithMaxTokens(clientMaxTokens)
-   } else if clientMode == "fast" {
-       metadata = metadata.WithFastPreset()
-   } else if clientMode == "comprehensive" {
-       metadata = metadata.WithComprehensivePreset()
-   } else if clientMode == "expert" {
-       metadata = metadata.WithExpertPreset()
-   }
-   ```
+2.  Apply client overrides (lines 667-708 → simplified):
 
-3. Update executeWorkerCascade() call (line 828):
-   ```go
-   cascadeRes, err := s.executeWorkerCascade(
-       ctx, sessionID, jobID, preparedQuery, promptText,
-       metadata,  // ← Single parameter
-       backend, clientID, adapters,
-       latentAdvice, hints,
-   )
-   ```
+    ``` go
+    if clientMaxTokens > 0 {
+        metadata = metadata.WithMaxTokens(clientMaxTokens)
+    } else if clientMode == "fast" {
+        metadata = metadata.WithFastPreset()
+    } else if clientMode == "comprehensive" {
+        metadata = metadata.WithComprehensivePreset()
+    } else if clientMode == "expert" {
+        metadata = metadata.WithExpertPreset()
+    }
+    ```
+
+3.  Update executeWorkerCascade() call (line 828):
+
+    ``` go
+    cascadeRes, err := s.executeWorkerCascade(
+        ctx, sessionID, jobID, preparedQuery, promptText,
+        metadata,  // ← Single parameter
+        backend, clientID, adapters,
+        latentAdvice, hints,
+    )
+    ```
 
 **Estimated Time**: 2-3 hours
 
----
+------------------------------------------------------------------------
 
-### Step 3: Refactor Worker Cascade (Day 2-3)
+# ## Step 3: Refactor Worker Cascade (Day 2-3)
 
 **File**: `pkg/orchestrator/worker_cascade.go`
 
-**Changes**:
-1. Update function signature (line 60):
-   ```go
-   func (s *Server) executeWorkerCascade(
-       ctx context.Context,
-       sessionID string,
-       jobID string,
-       preparedQuery string,
-       promptText string,
-       metadata QueryMetadata,  // ← Replaces 6 params
-       backend string,
-       clientID string,
-       adapters []string,
-       advice *workerutil.LatentAdvice,
-       hints *CascadeHints,
-   ) (*CascadeResult, error)
-   ```
+**Changes**: 1. Update function signature (line 60):
+`go    func (s *Server) executeWorkerCascade(        ctx context.Context,        sessionID string,        jobID string,        preparedQuery string,        promptText string,        metadata QueryMetadata,  // ← Replaces 6 params        backend string,        clientID string,        adapters []string,        advice *workerutil.LatentAdvice,        hints *CascadeHints,    ) (*CascadeResult, error)`
 
-2. Extract values from metadata (line 75):
-   ```go
-   currentTier := metadata.WorkerTier
-   confidenceThreshold := metadata.ConfidenceThreshold
-   maxTokens := metadata.MaxTokens
-   samplingParams := metadata.ToSamplingParams()
-   systemPromptSuffix := metadata.SystemPromptSuffix
-   ```
+2.  Extract values from metadata (line 75):
 
-3. Update all call sites (2 locations in server.go)
+    ``` go
+    currentTier := metadata.WorkerTier
+    confidenceThreshold := metadata.ConfidenceThreshold
+    maxTokens := metadata.MaxTokens
+    samplingParams := metadata.ToSamplingParams()
+    systemPromptSuffix := metadata.SystemPromptSuffix
+    ```
+
+3.  Update all call sites (2 locations in server.go)
 
 **Estimated Time**: 3-4 hours
 
----
+------------------------------------------------------------------------
 
-### Step 4: Testing & Validation (Day 3-4)
+# ## Step 4: Testing & Validation (Day 3-4)
 
-**Unit Tests**:
-1. `pkg/orchestrator/query_metadata_test.go` (80%+ coverage)
-2. Update existing tests for new function signatures
+**Unit Tests**: 1. `pkg/orchestrator/query_metadata_test.go` (80%+
+coverage) 2. Update existing tests for new function signatures
 
-**Integration Tests**:
-1. Rebuild with `./scripts/quickstart.sh`
-2. Test queries:
-   - `./fluxibri ask "What is quantum physics?"` → 512 tokens (no truncation)
-   - `./fluxibri ask "Explain quantum physics"` → 1024 tokens (2x keyword)
-   - `./fluxibri ask "Comprehensive explanation of quantum physics"` → 2048 tokens (4x)
-   - `./fluxibri ask "Briefly explain quantum physics"` → 256 tokens (0.5x)
-   - `./fluxibri ask "2+2" --mode fast` → 150 tokens, temp=0.2
-   - `./fluxibri ask "What is AI?" --mode comprehensive` → 1024 tokens
-   - `./fluxibri ask "How does a car engine work?" --mode expert` → 2048 tokens
-   - `./fluxibri ask "Explain relativity" --max-tokens 3000` → 3000 tokens (override)
+**Integration Tests**: 1. Rebuild with `./scripts/quickstart.sh` 2. Test
+queries: - `./fluxibri ask "What is quantum physics?"` → 512 tokens (no
+truncation) - `./fluxibri ask "Explain quantum physics"` → 1024 tokens
+(2x keyword) -
+`./fluxibri ask "Comprehensive explanation of quantum physics"` → 2048
+tokens (4x) - `./fluxibri ask "Briefly explain quantum physics"` → 256
+tokens (0.5x) - `./fluxibri ask "2+2" --mode fast` → 150 tokens,
+temp=0.2 - `./fluxibri ask "What is AI?" --mode comprehensive` → 1024
+tokens - `./fluxibri ask "How does a car engine work?" --mode expert` →
+2048 tokens - `./fluxibri ask "Explain relativity" --max-tokens 3000` →
+3000 tokens (override)
 
 **Estimated Time**: 4-6 hours
 
----
+------------------------------------------------------------------------
 
-## Breaking Changes Analysis
+# # Breaking Changes Analysis
 
-**Potential Breaking Changes**:
-1. ❌ **NONE** - All changes are internal to orchestrator package
-2. ✅ CLI flags (`--max-tokens`, `--mode`) are additive (backward compatible)
-3. ✅ Protobuf changes are additive (existing clients still work)
-4. ✅ Redis pub/sub streaming unchanged
-5. ✅ Worker gRPC interface unchanged
+**Potential Breaking Changes**: 1. ❌ **NONE** - All changes are
+internal to orchestrator package 2. ✅ CLI flags (`--max-tokens`,
+`--mode`) are additive (backward compatible) 3. ✅ Protobuf changes are
+additive (existing clients still work) 4. ✅ Redis pub/sub streaming
+unchanged 5. ✅ Worker gRPC interface unchanged
 
-**Backward Compatibility**:
-- ✅ Existing queries without flags work exactly as before (auto mode)
-- ✅ Confidence thresholds unchanged (0.7/0.75/0.85)
-- ✅ Worker tiers unchanged (micro/small/big)
-- ✅ Cascade routing logic unchanged
-- ✅ Only improvement: Better MaxTokens (512 instead of 150 for definitions)
+**Backward Compatibility**: - ✅ Existing queries without flags work
+exactly as before (auto mode) - ✅ Confidence thresholds unchanged
+(0.7/0.75/0.85) - ✅ Worker tiers unchanged (micro/small/big) - ✅
+Cascade routing logic unchanged - ✅ Only improvement: Better MaxTokens
+(512 instead of 150 for definitions)
 
----
+------------------------------------------------------------------------
 
-## Risk Assessment
+# # Risk Assessment
 
-**Technical Risks**: 🟢 LOW
-- Well-defined scope (single package)
-- No external API changes
-- Backward compatible
-- Comprehensive test coverage
+**Technical Risks**: 🟢 LOW - Well-defined scope (single package) - No
+external API changes - Backward compatible - Comprehensive test coverage
 
-**Implementation Risks**: 🟢 LOW
-- Clear migration path
-- Incremental changes
-- Rollback strategy: Keep archived file as reference
+**Implementation Risks**: 🟢 LOW - Clear migration path - Incremental
+changes - Rollback strategy: Keep archived file as reference
 
-**Testing Risks**: 🟢 LOW
-- Easy to validate (end-to-end test queries)
-- Observable behavior (logs show metadata)
-- Performance unchanged (same cascade logic)
+**Testing Risks**: 🟢 LOW - Easy to validate (end-to-end test queries) -
+Observable behavior (logs show metadata) - Performance unchanged (same
+cascade logic)
 
----
+------------------------------------------------------------------------
 
-## Success Criteria
+# # Success Criteria
 
-**Functional**:
-- ✅ Code compiles (no undefined references)
-- ✅ Definition queries return 512 tokens (not 150)
-- ✅ Keyword intelligence works (explain → 2x, comprehensive → 4x)
-- ✅ Mode presets work (fast/comprehensive/expert)
-- ✅ Client overrides work (--max-tokens, --mode)
-- ✅ No truncation for "What is quantum physics?"
+**Functional**: - ✅ Code compiles (no undefined references) - ✅
+Definition queries return 512 tokens (not 150) - ✅ Keyword intelligence
+works (explain → 2x, comprehensive → 4x) - ✅ Mode presets work
+(fast/comprehensive/expert) - ✅ Client overrides work (--max-tokens,
+--mode) - ✅ No truncation for "What is quantum physics?"
 
-**Technical**:
-- ✅ 80%+ test coverage for query_metadata.go
-- ✅ All existing tests pass
-- ✅ Worker cascade accepts QueryMetadata parameter
-- ✅ Logs show complete metadata in one place
+**Technical**: - ✅ 80%+ test coverage for query_metadata.go - ✅ All
+existing tests pass - ✅ Worker cascade accepts QueryMetadata
+parameter - ✅ Logs show complete metadata in one place
 
-**Quality**:
-- ✅ DRY: Single AnalyzeQuery() function
-- ✅ Type-safe: No scattered strings/ints
-- ✅ Maintainable: Easy to add new query types
-- ✅ Documented: Comprehensive code comments
+**Quality**: - ✅ DRY: Single AnalyzeQuery() function - ✅ Type-safe: No
+scattered strings/ints - ✅ Maintainable: Easy to add new query types -
+✅ Documented: Comprehensive code comments
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
-1. ✅ **Decision Approved**: Option A (Unified QueryMetadata)
-2. 🔄 **Create UX Flow Documentation**: User-facing behavior specifications
-3. 🔄 **Create Implementation Plan**: Step-by-step code changes with examples
-4. ⏳ **Implement QueryMetadata Core**: Create pkg/orchestrator/query_metadata.go
-5. ⏳ **Integrate into Orchestrator**: Fix broken server.go references
-6. ⏳ **Refactor Worker Cascade**: Simplify function signature
-7. ⏳ **Test & Validate**: End-to-end testing, no truncation
+1.  ✅ **Decision Approved**: Option A (Unified QueryMetadata)
+2.  🔄 **Create UX Flow Documentation**: User-facing behavior
+    specifications
+3.  🔄 **Create Implementation Plan**: Step-by-step code changes with
+    examples
+4.  ⏳ **Implement QueryMetadata Core**: Create
+    pkg/orchestrator/query_metadata.go
+5.  ⏳ **Integrate into Orchestrator**: Fix broken server.go references
+6.  ⏳ **Refactor Worker Cascade**: Simplify function signature
+7.  ⏳ **Test & Validate**: End-to-end testing, no truncation
 
 **Estimated Timeline**: 3-4 days (6-8 hours per day)
 

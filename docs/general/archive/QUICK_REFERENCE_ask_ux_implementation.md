@@ -1,120 +1,149 @@
 # Ask Command UX - Quick Reference Guide
 
-**Status**: Research Phase Complete ✅ | Implementation Ready 🚀  
-**Date**: October 20, 2025  
-**Decision**: Option A (Unified QueryMetadata System) - **APPROVED**
+**Status**: Research Phase Complete ✅ \| Implementation Ready 🚀
+**Date**: October 20, 2025 **Decision**: Option A (Unified QueryMetadata
+System) - **APPROVED**
 
----
+------------------------------------------------------------------------
 
-## 📚 Documentation Map
+# # 📚 Documentation Map
 
-### For Understanding the Problem
-- **Read**: `RESEARCH_PHASE_COMPLETE.md` (this summary, ~300 lines)
-- **Details**: Problem is two broken systems (QueryComplexity + archived QueryType)
-- **Impact**: Definitions truncate at 150 tokens instead of 512
+# ## For Understanding the Problem
 
-### For Implementation Details
-- **Read**: `docs/technical/guides/Ask_UX_Implementation_Delta_Analysis.md` (600+ lines)
-- **Contents**: Current state, target state, migration path, integration points
-- **Use**: When implementing query_metadata.go, server.go, worker_cascade.go changes
+-   **Read**: `RESEARCH_PHASE_COMPLETE.md` (this summary, \~300 lines)
+-   **Details**: Problem is two broken systems (QueryComplexity +
+    archived QueryType)
+-   **Impact**: Definitions truncate at 150 tokens instead of 512
 
-### For User Experience
-- **Read**: `docs/technical/guides/Ask_UX_User_Experience_Flows.md` (900+ lines)
-- **Contents**: 10 user scenarios, edge cases, success metrics, before/after examples
-- **Use**: When testing, writing integration tests, validating UX
+# ## For Implementation Details
 
-### For Architecture Overview
-- **Read**: `docs/technical/diagrams/ask_ux_architecture_comparison.txt` (400+ lines)
-- **Contents**: Visual diagrams, data flow, research foundation, decision matrix
-- **Use**: When explaining design to stakeholders, code review prep
+-   **Read**:
+    `docs/technical/guides/Ask_UX_Implementation_Delta_Analysis.md`
+    (600+ lines)
+-   **Contents**: Current state, target state, migration path,
+    integration points
+-   **Use**: When implementing query_metadata.go, server.go,
+    worker_cascade.go changes
 
-### For Executive Summary
-- **Read**: `SUMMARY_ask_ux_dry_solution.md` (one-page)
-- **Contents**: Problem, solution, impact, research table, implementation checklist
-- **Use**: Quick overview, stakeholder briefing, decision justification
+# ## For User Experience
 
----
+-   **Read**: `docs/technical/guides/Ask_UX_User_Experience_Flows.md`
+    (900+ lines)
+-   **Contents**: 10 user scenarios, edge cases, success metrics,
+    before/after examples
+-   **Use**: When testing, writing integration tests, validating UX
 
-## 🎯 The Core Problem (Simple Explanation)
+# ## For Architecture Overview
+
+-   **Read**:
+    `docs/technical/diagrams/ask_ux_architecture_comparison.txt` (400+
+    lines)
+-   **Contents**: Visual diagrams, data flow, research foundation,
+    decision matrix
+-   **Use**: When explaining design to stakeholders, code review prep
+
+# ## For Executive Summary
+
+-   **Read**: `SUMMARY_ask_ux_dry_solution.md` (one-page)
+-   **Contents**: Problem, solution, impact, research table,
+    implementation checklist
+-   **Use**: Quick overview, stakeholder briefing, decision
+    justification
+
+------------------------------------------------------------------------
+
+# # 🎯 The Core Problem (Simple Explanation)
 
 **What users see**:
-```bash
+
+``` bash
 ./fluxibri ask "What is quantum physics?"
-# Answer: "Quantum physics is the branch of physics that deals with the 
+# Answer: "Quantum physics is the branch of physics that deals with the
 # behavior of matter and energy at the macroscop" [TRUNCATED] ❌
 ```
 
-**Why it happens**:
-1. System has TWO separate analysis systems (QueryComplexity + QueryType)
-2. QueryType is archived, but server.go still tries to call it
-3. Code defaults to 150 tokens when QueryType functions don't exist
-4. Definitions need 512 tokens for 2-4 paragraphs, but only get 150
+**Why it happens**: 1. System has TWO separate analysis systems
+(QueryComplexity + QueryType) 2. QueryType is archived, but server.go
+still tries to call it 3. Code defaults to 150 tokens when QueryType
+functions don't exist 4. Definitions need 512 tokens for 2-4 paragraphs,
+but only get 150
 
-**How we fix it**:
-1. Create unified QueryMetadata system
-2. Single AnalyzeQuery() function returns complete metadata
-3. Allocate 512 tokens for definitions (not 150)
-4. Add keyword intelligence (explain→1024, comprehensive→2048, briefly→256)
+**How we fix it**: 1. Create unified QueryMetadata system 2. Single
+AnalyzeQuery() function returns complete metadata 3. Allocate 512 tokens
+for definitions (not 150) 4. Add keyword intelligence (explain→1024,
+comprehensive→2048, briefly→256)
 
----
+------------------------------------------------------------------------
 
-## 🚀 Implementation Checklist
+# # 🚀 Implementation Checklist
 
-### Phase 1: QueryMetadata Core (Day 1, 6-8 hours)
-- [ ] Create `pkg/orchestrator/query_metadata.go`
-- [ ] Copy QueryType enum (Math/Code/Factual/Definition/Reasoning/Creative)
-- [ ] Copy SamplingParams struct (Temperature, MinP, TopK, etc.)
-- [ ] Define QueryMetadata struct (20 fields)
-- [ ] Implement AnalyzeQuery() function
-- [ ] Implement classifyQueryType() (pattern matching)
-- [ ] Implement adjustMaxTokensWithKeywords() (explain, comprehensive, briefly)
-- [ ] Implement client override methods (WithMaxTokens, WithFastPreset, etc.)
-- [ ] Implement ToSamplingParams() conversion
-- [ ] Verify compilation: `go build ./pkg/orchestrator/...`
+# ## Phase 1: QueryMetadata Core (Day 1, 6-8 hours)
 
-### Phase 2: Orchestrator Integration (Day 2, 2-3 hours)
-- [ ] Update `pkg/orchestrator/server.go` line 653-664 (replace broken Phase 1)
-- [ ] Replace with: `metadata := AnalyzeQuery(rawQuery, contextCount)`
-- [ ] Simplify lines 667-708 (client overrides with metadata methods)
-- [ ] Update executeWorkerCascade() call line 828 (pass metadata)
-- [ ] Update executeWorkerCascade() call line 1250 (pass metadata)
-- [ ] Update logging statements (use metadata fields)
-- [ ] Verify compilation: `go build ./pkg/orchestrator/...`
+-   [ ] Create `pkg/orchestrator/query_metadata.go`
+-   [ ] Copy QueryType enum
+    (Math/Code/Factual/Definition/Reasoning/Creative)
+-   [ ] Copy SamplingParams struct (Temperature, MinP, TopK, etc.)
+-   [ ] Define QueryMetadata struct (20 fields)
+-   [ ] Implement AnalyzeQuery() function
+-   [ ] Implement classifyQueryType() (pattern matching)
+-   [ ] Implement adjustMaxTokensWithKeywords() (explain, comprehensive,
+    briefly)
+-   [ ] Implement client override methods (WithMaxTokens,
+    WithFastPreset, etc.)
+-   [ ] Implement ToSamplingParams() conversion
+-   [ ] Verify compilation: `go build ./pkg/orchestrator/...`
 
-### Phase 3: Cascade Refactor (Day 2-3, 3-4 hours)
-- [ ] Update `pkg/orchestrator/worker_cascade.go` signature
-- [ ] Change: 14 parameters → 8 parameters (add metadata, remove 6 params)
-- [ ] Extract values from metadata at function start
-- [ ] Update all references to use metadata fields
-- [ ] Update metrics collection (log metadata)
-- [ ] Verify compilation: `go build ./pkg/orchestrator/...`
+# ## Phase 2: Orchestrator Integration (Day 2, 2-3 hours)
 
-### Phase 4: Testing & Validation (Day 3-4, 4-6 hours)
-- [ ] Create `pkg/orchestrator/query_metadata_test.go`
-- [ ] Write TestAnalyzeQuery (all 6 query types)
-- [ ] Write TestKeywordAdjustments (explain, comprehensive, briefly)
-- [ ] Write TestModePresets (fast, auto, comprehensive, expert)
-- [ ] Write TestClientOverrides (--max-tokens, --mode)
-- [ ] Update existing server_test.go tests
-- [ ] Run: `make test` (verify 80%+ coverage)
-- [ ] Rebuild: `./scripts/quickstart.sh`
-- [ ] Test: `./fluxibri ask "What is quantum physics?"` (no truncation)
-- [ ] Test: `./fluxibri ask "Explain quantum physics"` (1024 tokens)
-- [ ] Test: `./fluxibri ask "Comprehensive explanation"` (2048 tokens)
-- [ ] Test: `./fluxibri ask "Briefly explain"` (256 tokens)
-- [ ] Test: `./fluxibri ask "..." --mode fast` (150 tokens)
-- [ ] Test: `./fluxibri ask "..." --mode comprehensive` (1024 tokens)
-- [ ] Test: `./fluxibri ask "..." --mode expert` (2048 tokens)
-- [ ] Test: `./fluxibri ask "..." --max-tokens 3000` (3000 tokens)
-- [ ] Update CHANGELOG.md (unified QueryMetadata entry)
+-   [ ] Update `pkg/orchestrator/server.go` line 653-664 (replace broken
+    Phase 1)
+-   [ ] Replace with: `metadata := AnalyzeQuery(rawQuery, contextCount)`
+-   [ ] Simplify lines 667-708 (client overrides with metadata methods)
+-   [ ] Update executeWorkerCascade() call line 828 (pass metadata)
+-   [ ] Update executeWorkerCascade() call line 1250 (pass metadata)
+-   [ ] Update logging statements (use metadata fields)
+-   [ ] Verify compilation: `go build ./pkg/orchestrator/...`
 
----
+# ## Phase 3: Cascade Refactor (Day 2-3, 3-4 hours)
 
-## 📊 Before/After Comparison
+-   [ ] Update `pkg/orchestrator/worker_cascade.go` signature
+-   [ ] Change: 14 parameters → 8 parameters (add metadata, remove 6
+    params)
+-   [ ] Extract values from metadata at function start
+-   [ ] Update all references to use metadata fields
+-   [ ] Update metrics collection (log metadata)
+-   [ ] Verify compilation: `go build ./pkg/orchestrator/...`
 
-### Code Structure
+# ## Phase 4: Testing & Validation (Day 3-4, 4-6 hours)
+
+-   [ ] Create `pkg/orchestrator/query_metadata_test.go`
+-   [ ] Write TestAnalyzeQuery (all 6 query types)
+-   [ ] Write TestKeywordAdjustments (explain, comprehensive, briefly)
+-   [ ] Write TestModePresets (fast, auto, comprehensive, expert)
+-   [ ] Write TestClientOverrides (--max-tokens, --mode)
+-   [ ] Update existing server_test.go tests
+-   [ ] Run: `make test` (verify 80%+ coverage)
+-   [ ] Rebuild: `./scripts/quickstart.sh`
+-   [ ] Test: `./fluxibri ask "What is quantum physics?"` (no
+    truncation)
+-   [ ] Test: `./fluxibri ask "Explain quantum physics"` (1024 tokens)
+-   [ ] Test: `./fluxibri ask "Comprehensive explanation"` (2048 tokens)
+-   [ ] Test: `./fluxibri ask "Briefly explain"` (256 tokens)
+-   [ ] Test: `./fluxibri ask "..." --mode fast` (150 tokens)
+-   [ ] Test: `./fluxibri ask "..." --mode comprehensive` (1024 tokens)
+-   [ ] Test: `./fluxibri ask "..." --mode expert` (2048 tokens)
+-   [ ] Test: `./fluxibri ask "..." --max-tokens 3000` (3000 tokens)
+-   [ ] Update CHANGELOG.md (unified QueryMetadata entry)
+
+------------------------------------------------------------------------
+
+# # 📊 Before/After Comparison
+
+# ## Code Structure
+
 **Before** (BROKEN):
-```go
+
+``` go
 queryType := ClassifyQuery(rawQuery)  // ❌ DOESN'T EXIST
 complexity := evaluateQueryComplexity(rawQuery, contextCount)
 samplingParams := queryType.GetOptimalSampling()  // ❌ BREAKS
@@ -134,7 +163,8 @@ cascadeRes, err := s.executeWorkerCascade(
 ```
 
 **After** (UNIFIED):
-```go
+
+``` go
 metadata := AnalyzeQuery(rawQuery, contextCount)  // ✅ ONE CALL
 
 // Apply client overrides
@@ -152,15 +182,18 @@ cascadeRes, err := s.executeWorkerCascade(
 ) // 8 parameters total (43% reduction)
 ```
 
-### User Experience
+# ## User Experience
+
 **Before**:
-```bash
+
+``` bash
 ./fluxibri ask "What is quantum physics?"
 # Output: "...at the macroscop" [TRUNCATED at 150 tokens] ❌
 ```
 
 **After**:
-```bash
+
+``` bash
 ./fluxibri ask "What is quantum physics?"
 # Output: [Full 512-token explanation, 2-4 paragraphs] ✅
 
@@ -183,43 +216,42 @@ cascadeRes, err := s.executeWorkerCascade(
 # Output: [Exactly 3000 tokens] ✅
 ```
 
----
+------------------------------------------------------------------------
 
-## 🔬 Research Foundation
+# # 🔬 Research Foundation
 
-1. **FrugalGPT** (Chen et al. 2023, arXiv:2305.05176)
-   - Cascade routing, complexity tiers, confidence thresholds
+1.  **FrugalGPT** (Chen et al. 2023, arXiv:2305.05176)
+    - Cascade routing, complexity tiers, confidence thresholds
+2.  **Orca 2** (Microsoft 2023, arXiv:2311.11045)
+    - Task-specific prompts, MaxTokens recommendations
+3.  **RouteLLM** (Xia et al. 2024, arXiv:2406.18665)
+    - Hybrid approach (keywords + classifier)
+4.  **Self-Consistency** (Wang et al. 2022, arXiv:2203.11171)
+    - Format compliance, task-aware scoring
+5.  **Semantic Uncertainty** (Kuhn et al. 2023, arXiv:2302.09664)
+    - Future: cascade escalation decisions
 
-2. **Orca 2** (Microsoft 2023, arXiv:2311.11045)
-   - Task-specific prompts, MaxTokens recommendations
+------------------------------------------------------------------------
 
-3. **RouteLLM** (Xia et al. 2024, arXiv:2406.18665)
-   - Hybrid approach (keywords + classifier)
+# # ✅ Success Criteria (How to Verify)
 
-4. **Self-Consistency** (Wang et al. 2022, arXiv:2203.11171)
-   - Format compliance, task-aware scoring
+# ## Compilation Test
 
-5. **Semantic Uncertainty** (Kuhn et al. 2023, arXiv:2302.09664)
-   - Future: cascade escalation decisions
-
----
-
-## ✅ Success Criteria (How to Verify)
-
-### Compilation Test
-```bash
+``` bash
 go build ./pkg/orchestrator/...
 # Should succeed with NO errors
 ```
 
-### Unit Test Coverage
-```bash
+# ## Unit Test Coverage
+
+``` bash
 make test
 # Should show 80%+ coverage for query_metadata.go
 ```
 
-### Integration Tests (10 Queries)
-```bash
+# ## Integration Tests (10 Queries)
+
+``` bash
 # Test 1: Simple definition (512 tokens)
 ./fluxibri ask "What is quantum physics?"
 
@@ -251,48 +283,57 @@ make test
 ./fluxibri ask "Why is the sky blue?"
 ```
 
-### Expected Results
-- ✅ NO truncation mid-sentence
-- ✅ Appropriate token counts (512 for definitions, not 150)
-- ✅ Keyword multipliers work (2x, 4x, 0.5x)
-- ✅ Mode presets work (fast/comprehensive/expert)
-- ✅ Explicit overrides work (--max-tokens)
-- ✅ Streaming completes naturally
+# ## Expected Results
 
----
+-   ✅ NO truncation mid-sentence
+-   ✅ Appropriate token counts (512 for definitions, not 150)
+-   ✅ Keyword multipliers work (2x, 4x, 0.5x)
+-   ✅ Mode presets work (fast/comprehensive/expert)
+-   ✅ Explicit overrides work (--max-tokens)
+-   ✅ Streaming completes naturally
 
-## 🚨 Common Pitfalls to Avoid
+------------------------------------------------------------------------
 
-1. **Don't modify archived file**: Work only on NEW query_metadata.go
-2. **Don't break existing tests**: Update function signatures carefully
-3. **Don't skip edge cases**: Test empty query, invalid mode, invalid max-tokens
-4. **Don't forget backward compatibility**: Existing queries must still work
-5. **Don't hardcode values**: Use const for MaxTokens, Temperature values
-6. **Don't skip documentation**: Add comprehensive code comments
-7. **Don't skip CHANGELOG.md**: Document the unified QueryMetadata change
+# # 🚨 Common Pitfalls to Avoid
 
----
+1.  **Don't modify archived file**: Work only on NEW query_metadata.go
+2.  **Don't break existing tests**: Update function signatures carefully
+3.  **Don't skip edge cases**: Test empty query, invalid mode, invalid
+    max-tokens
+4.  **Don't forget backward compatibility**: Existing queries must still
+    work
+5.  **Don't hardcode values**: Use const for MaxTokens, Temperature
+    values
+6.  **Don't skip documentation**: Add comprehensive code comments
+7.  **Don't skip CHANGELOG.md**: Document the unified QueryMetadata
+    change
 
-## 📁 Files to Create/Modify
+------------------------------------------------------------------------
 
-### CREATE (New Files)
-- `pkg/orchestrator/query_metadata.go` (~500 lines)
-- `pkg/orchestrator/query_metadata_test.go` (~400 lines)
+# # 📁 Files to Create/Modify
 
-### MODIFY (Existing Files)
-- `pkg/orchestrator/server.go` (lines 653-708, line 828, line 1250)
-- `pkg/orchestrator/worker_cascade.go` (function signature, line 60)
-- `CHANGELOG.md` (add unified QueryMetadata entry)
+# ## CREATE (New Files)
 
-### READ (Reference)
-- `docs/archive/query_classifier.go` (copy QueryType, SamplingParams)
-- `pkg/orchestrator/query_complexity.go` (reuse evaluateQueryComplexity)
+-   `pkg/orchestrator/query_metadata.go` (\~500 lines)
+-   `pkg/orchestrator/query_metadata_test.go` (\~400 lines)
 
----
+# ## MODIFY (Existing Files)
 
-## 🎯 First Steps (Start Here)
+-   `pkg/orchestrator/server.go` (lines 653-708, line 828, line 1250)
+-   `pkg/orchestrator/worker_cascade.go` (function signature, line 60)
+-   `CHANGELOG.md` (add unified QueryMetadata entry)
 
-```bash
+# ## READ (Reference)
+
+-   `docs/archive/query_classifier.go` (copy QueryType, SamplingParams)
+-   `pkg/orchestrator/query_complexity.go` (reuse
+    evaluateQueryComplexity)
+
+------------------------------------------------------------------------
+
+# # 🎯 First Steps (Start Here)
+
+``` bash
 # 1. Create the new file
 touch pkg/orchestrator/query_metadata.go
 
@@ -314,22 +355,23 @@ go build ./pkg/orchestrator/...
 
 **First Checkpoint**: File compiles, enums/structs defined ✅
 
----
+------------------------------------------------------------------------
 
-## 💡 Key Implementation Notes
+# # 💡 Key Implementation Notes
 
-### QueryMetadata Struct (20 Fields)
-```go
+# ## QueryMetadata Struct (20 Fields)
+
+``` go
 type QueryMetadata struct {
     // Classification
     Type       QueryType       // Math/Code/Factual/Definition/Reasoning/Creative
     Complexity QueryComplexity // Simple/Medium/Complex
-    
+
     // Routing
     WorkerTier           string  // "micro"/"small"/"big"
     ConfidenceThreshold  float64 // 0.7/0.75/0.85
     TimeoutSeconds       int     // 15/30/60
-    
+
     // Generation
     MaxTokens           int     // 7-4096
     Temperature         float32 // 0.0-0.9
@@ -339,34 +381,35 @@ type QueryMetadata struct {
     RepeatPenalty       float32 // Repetition penalty
     FrequencyPenalty    float32 // Frequency penalty
     PresencePenalty     float32 // Presence penalty
-    
+
     // Task-Specific
     SystemPromptSuffix  string  // Task-specific instruction
     ShouldUseCoT        bool    // Enable Chain-of-Thought
     ShouldUseWebResearch bool   // Enable web research (future)
-    
+
     // Metadata
     KeywordMultiplier   float64  // 2x, 4x, 0.5x
     DetectedKeywords    []string // ["explain", "comprehensive"]
 }
 ```
 
-### AnalyzeQuery() Function Flow
-```go
+# ## AnalyzeQuery() Function Flow
+
+``` go
 func AnalyzeQuery(query string, contextCount int) QueryMetadata {
     // 1. Classify query type (Math/Code/Factual/etc.)
     queryType := classifyQueryType(query)
-    
+
     // 2. Evaluate complexity (Simple/Medium/Complex)
     complexity := evaluateQueryComplexityInternal(query, contextCount)
-    
+
     // 3. Get base sampling parameters
     samplingParams := queryType.GetOptimalSampling()
-    
+
     // 4. Adjust MaxTokens for keywords
     baseMaxTokens := samplingParams.MaxTokens
     adjustedMaxTokens, multiplier, keywords := adjustMaxTokensWithKeywords(query, baseMaxTokens)
-    
+
     // 5. Assemble metadata
     return QueryMetadata{
         Type:                 queryType,
@@ -379,34 +422,34 @@ func AnalyzeQuery(query string, contextCount int) QueryMetadata {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## 📞 Need Help?
+# # 📞 Need Help?
 
-**For technical questions**:
-- Read: `docs/technical/guides/Ask_UX_Implementation_Delta_Analysis.md`
-- Reference: Implementation delta, integration points, code examples
+**For technical questions**: - Read:
+`docs/technical/guides/Ask_UX_Implementation_Delta_Analysis.md` -
+Reference: Implementation delta, integration points, code examples
 
-**For UX validation**:
-- Read: `docs/technical/guides/Ask_UX_User_Experience_Flows.md`
-- Reference: 10 user scenarios, expected behavior, edge cases
+**For UX validation**: - Read:
+`docs/technical/guides/Ask_UX_User_Experience_Flows.md` - Reference: 10
+user scenarios, expected behavior, edge cases
 
-**For architecture overview**:
-- Read: `docs/technical/diagrams/ask_ux_architecture_comparison.txt`
-- Reference: Visual diagrams, data flow, research foundation
+**For architecture overview**: - Read:
+`docs/technical/diagrams/ask_ux_architecture_comparison.txt` -
+Reference: Visual diagrams, data flow, research foundation
 
-**For quick reference**:
-- Read: This file (`RESEARCH_PHASE_COMPLETE.md`)
-- Reference: Checklist, before/after, success criteria
+**For quick reference**: - Read: This file
+(`RESEARCH_PHASE_COMPLETE.md`) - Reference: Checklist, before/after,
+success criteria
 
----
+------------------------------------------------------------------------
 
-## 🎉 Ready to Code!
+# # 🎉 Ready to Code!
 
 You've completed the research phase. Time to implement! 🚀
 
 **Say "start implementation" when ready to create query_metadata.go**
 
----
+------------------------------------------------------------------------
 
 **End of Quick Reference Guide** - October 20, 2025

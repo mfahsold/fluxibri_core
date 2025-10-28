@@ -1,48 +1,42 @@
----
-title: "Output Quality & Structured Logging Implementation Plan"
-summary: Step-by-step plan for implementing inference parameter tuning and telemetry improvements
-updated: 2025-10-12
----
-
 # Output Quality & Structured Logging Implementation
 
-**Status**: Research complete, ready to implement  
-**Tickets**: LLM-24 (quality), LLM-25 (logging)  
-**Priority**: HIGH (fixes repetition bug, enables data-driven optimization)
+**Status**: Research complete, ready to implement **Tickets**: LLM-24
+(quality), LLM-25 (logging) **Priority**: HIGH (fixes repetition bug,
+enables data-driven optimization)
 
----
+------------------------------------------------------------------------
 
-## Phase 1: Inference Parameters (IMMEDIATE - Low Hanging Fruit)
+# # Phase 1: Inference Parameters (IMMEDIATE - Low Hanging Fruit)
 
-### Problem
+# ## Problem
 
 Test 3 showed severe repetition:
-```
-[Your Department]
-[Your Department]
-[Your Department]
-... (50+ repetitions)
-```
+
+    [Your Department]
+    [Your Department]
+    [Your Department]
+    ... (50+ repetitions)
 
 **Root Cause**: No repetition penalty configured
 
-### Solution
+# ## Solution
 
 Add llama.cpp sampling parameters to worker configuration.
 
-### Files to Modify
+# ## Files to Modify
 
-1. **`deploy/compose/.env.runtime`** - Add configuration
-2. **`pkg/llm_service/llama_native.go`** - Read params, apply to sampler
-3. **`pkg/config/env.go`** - Add defaults with `viper.SetDefault()`
+1.  **`deploy/compose/.env.runtime`** - Add configuration
+2.  **`pkg/llm_service/llama_native.go`** - Read params, apply to
+    sampler
+3.  **`pkg/config/env.go`** - Add defaults with `viper.SetDefault()`
 
-### Implementation Steps
+# ## Implementation Steps
 
-#### Step 1: Add Configuration (5 min)
+# ### Step 1: Add Configuration (5 min)
 
 **File**: `deploy/compose/.env.runtime`
 
-```bash
+``` bash
 # === Inference Quality Parameters ===
 # Sampling configuration for output quality
 # See docs/technical/guides/LLM_Output_Quality_Best_Practices.md
@@ -68,11 +62,11 @@ REPEAT_LAST_N=64
 # BIG_TEMPERATURE=0.2
 ```
 
-#### Step 2: Add Viper Defaults (10 min)
+# ### Step 2: Add Viper Defaults (10 min)
 
 **File**: `pkg/config/env.go`
 
-```go
+``` go
 func setLLMDefaults() {
     // Inference quality parameters
     viper.SetDefault("TEMPERATURE", 0.7)
@@ -80,7 +74,7 @@ func setLLMDefaults() {
     viper.SetDefault("TOP_K", 40)
     viper.SetDefault("REPEAT_PENALTY", 1.1)
     viper.SetDefault("REPEAT_LAST_N", 64)
-    
+
     // Per-tier overrides (fallback to global)
     viper.SetDefault("MICRO_TEMPERATURE", viper.GetFloat64("TEMPERATURE"))
     viper.SetDefault("SMALL_TEMPERATURE", viper.GetFloat64("TEMPERATURE"))
@@ -95,13 +89,14 @@ func LoadAll() error {
 }
 ```
 
-#### Step 3: Apply Parameters in Generate() (20 min)
+# ### Step 3: Apply Parameters in Generate() (20 min)
 
 **File**: `pkg/llm_service/llama_native.go`
 
-**Location**: In `Generate()` function, after context creation, before sampling loop
+**Location**: In `Generate()` function, after context creation, before
+sampling loop
 
-```go
+``` go
 // NEW: Configure sampling parameters from environment
 temperature := viper.GetFloat64("TEMPERATURE")
 topP := viper.GetFloat64("TOP_P")
@@ -128,7 +123,8 @@ defer C.llama_sampler_free(sampler)
 ```
 
 **Alternative (if llama_sampler_init_chain doesn't exist)**:
-```go
+
+``` go
 // Use llama_sampling_params struct
 var sparams C.struct_llama_sampling_params
 sparams.temp = C.float(temperature)
@@ -141,9 +137,9 @@ sparams.penalty_last_n = C.int32_t(repeatLastN)
 // (check llama.cpp examples for exact API)
 ```
 
-### Testing
+# ## Testing
 
-```bash
+``` bash
 # 1. Rebuild workers
 ./scripts/quickstart.sh --build-only --prebuild-workers
 
@@ -167,48 +163,45 @@ TEMPERATURE=0.9 ./fluxibri ask "Write a short poem"
 # Run 3 times, expect different poems (creative)
 ```
 
-### Success Criteria
+# ## Success Criteria
 
-- ✅ No phrase repetition in outputs
-- ✅ Temperature=0.0 produces identical results on repeat
-- ✅ Temperature=0.9 produces varied creative outputs
-- ✅ Configuration via `.env.runtime` works
+-   ✅ No phrase repetition in outputs
+-   ✅ Temperature=0.0 produces identical results on repeat
+-   ✅ Temperature=0.9 produces varied creative outputs
+-   ✅ Configuration via `.env.runtime` works
 
-### Time Estimate
+# ## Time Estimate
 
-- Configuration: 5 min
-- Code changes: 20 min
-- Build/test: 15 min
-- **Total: ~40 minutes**
+-   Configuration: 5 min
+-   Code changes: 20 min
+-   Build/test: 15 min
+-   **Total: \~40 minutes**
 
----
+------------------------------------------------------------------------
 
-## Phase 2: Structured Logging (HIGH VALUE)
+# # Phase 2: Structured Logging (HIGH VALUE)
 
-### Problem
+# ## Problem
 
 Current logs are unstructured text:
-```
-2025-10-12T23:43:46+02:00  INFO  Generate finished in 1.631582786s
-```
 
-**Issues**:
-- Can't query by inference parameters
-- No performance metrics (tokens/sec)
-- Hard to aggregate for analysis
-- No request correlation
+    2025-10-12T23:43:46+02:00  INFO  Generate finished in 1.631582786s
 
-### Solution
+**Issues**: - Can't query by inference parameters - No performance
+metrics (tokens/sec) - Hard to aggregate for analysis - No request
+correlation
+
+# ## Solution
 
 Migrate to structured JSON logging with zap (already in use!).
 
-### Implementation Steps
+# ## Implementation Steps
 
-#### Step 1: Add Structured Fields to Generation (15 min)
+# ### Step 1: Add Structured Fields to Generation (15 min)
 
 **File**: `pkg/llm_service/llama_native.go`
 
-```go
+``` go
 // At start of Generate()
 import (
     "go.uber.org/zap"
@@ -218,7 +211,7 @@ import (
 func (l *llamaService) Generate(ctx context.Context, prompt string, maxTokens int) (string, error) {
     startTime := time.Now()
     requestID := ctx.Value("request_id").(string) // From gRPC metadata
-    
+
     // Log generation start with inference params
     zap.L().Info("generation_started",
         zap.String("request_id", requestID),
@@ -230,13 +223,13 @@ func (l *llamaService) Generate(ctx context.Context, prompt string, maxTokens in
         zap.Int("top_k", viper.GetInt("TOP_K")),
         zap.Float64("repeat_penalty", viper.GetFloat64("REPEAT_PENALTY")),
     )
-    
+
     // ... generation logic ...
-    
+
     // At end of Generate()
     duration := time.Since(startTime)
     tokensPerSec := float64(tokenCount) / duration.Seconds()
-    
+
     zap.L().Info("generation_complete",
         zap.String("request_id", requestID),
         zap.Int64("duration_ms", duration.Milliseconds()),
@@ -246,14 +239,14 @@ func (l *llamaService) Generate(ctx context.Context, prompt string, maxTokens in
         zap.String("finish_reason", finishReason), // "eog_token", "max_tokens", etc.
         zap.Int("stop_token_id", eogTokenID),
     )
-    
+
     return result, nil
 }
 ```
 
-#### Step 2: Add Performance Timing Breakdown (10 min)
+# ### Step 2: Add Performance Timing Breakdown (10 min)
 
-```go
+``` go
 // Track phase timings
 promptEvalStart := time.Now()
 // ... tokenize prompt ...
@@ -276,12 +269,12 @@ zap.L().Info("generation_performance",
 )
 ```
 
-#### Step 3: Enhance Token Stream Logging (5 min)
+# ### Step 3: Enhance Token Stream Logging (5 min)
 
-**Current**: `LOG_TOKEN_STREAM=1` emits raw text  
-**Enhancement**: Add token metadata
+**Current**: `LOG_TOKEN_STREAM=1` emits raw text **Enhancement**: Add
+token metadata
 
-```go
+``` go
 if viper.GetBool("LOG_TOKEN_STREAM") {
     zap.L().Debug("token_generated",
         zap.String("request_id", requestID),
@@ -294,9 +287,9 @@ if viper.GetBool("LOG_TOKEN_STREAM") {
 }
 ```
 
-### Testing
+# ## Testing
 
-```bash
+``` bash
 # 1. Enable JSON logging (if not default)
 # In .env.runtime: LOG_FORMAT=json
 
@@ -323,27 +316,27 @@ docker logs compose-worker_micro-1 2>&1 | grep "generation_complete" | jq .
 }
 ```
 
-### Success Criteria
+# ## Success Criteria
 
-- ✅ All generation events logged as JSON
-- ✅ Inference parameters included in logs
-- ✅ Performance metrics (latency, tokens/sec) present
-- ✅ Request ID correlation across logs
-- ✅ Logs queryable with `jq`
+-   ✅ All generation events logged as JSON
+-   ✅ Inference parameters included in logs
+-   ✅ Performance metrics (latency, tokens/sec) present
+-   ✅ Request ID correlation across logs
+-   ✅ Logs queryable with `jq`
 
-### Time Estimate
+# ## Time Estimate
 
-- Code changes: 30 min
-- Testing: 10 min
-- **Total: ~40 minutes**
+-   Code changes: 30 min
+-   Testing: 10 min
+-   **Total: \~40 minutes**
 
----
+------------------------------------------------------------------------
 
-## Phase 3: Prometheus Metrics (MEDIUM PRIORITY)
+# # Phase 3: Prometheus Metrics (MEDIUM PRIORITY)
 
-### New Metrics
+# ## New Metrics
 
-```go
+``` go
 // In pkg/llm_service/metrics.go
 package llm_service
 
@@ -358,7 +351,7 @@ var (
         },
         []string{"model", "tier", "backend"},
     )
-    
+
     TokenThroughput = prometheus.NewGaugeVec(
         prometheus.GaugeOpts{
             Name: "llm_tokens_per_second",
@@ -366,7 +359,7 @@ var (
         },
         []string{"model", "tier"},
     )
-    
+
     GenerationCount = prometheus.NewCounterVec(
         prometheus.CounterOpts{
             Name: "llm_generations_total",
@@ -381,40 +374,40 @@ func init() {
 }
 ```
 
-### Usage in Generate()
+# ## Usage in Generate()
 
-```go
+``` go
 // At end of Generate()
 InferenceLatency.WithLabelValues(modelName, tier, "llama.cpp").Observe(duration.Seconds())
 TokenThroughput.WithLabelValues(modelName, tier).Set(tokensPerSec)
 GenerationCount.WithLabelValues(modelName, tier, finishReason).Inc()
 ```
 
-### Grafana Dashboard
+# ## Grafana Dashboard
 
-Create `deploy/monitoring/dashboards/llm_performance.json`:
-- Latency percentiles (p50, p95, p99) by tier
-- Tokens/sec time series
-- Generation count by finish_reason
-- Parameter impact correlation (temp vs latency)
+Create `deploy/monitoring/dashboards/llm_performance.json`: - Latency
+percentiles (p50, p95, p99) by tier - Tokens/sec time series -
+Generation count by finish_reason - Parameter impact correlation (temp
+vs latency)
 
-### Time Estimate
+# ## Time Estimate
 
-- Metrics code: 15 min
-- Dashboard JSON: 30 min
-- Testing: 15 min
-- **Total: ~1 hour**
+-   Metrics code: 15 min
+-   Dashboard JSON: 30 min
+-   Testing: 15 min
+-   **Total: \~1 hour**
 
----
+------------------------------------------------------------------------
 
-## Phase 4: Chain-of-Thought (ADVANCED)
+# # Phase 4: Chain-of-Thought (ADVANCED)
 
-### Implementation
+# ## Implementation
 
 **Trigger**: `COT_ENABLED=1` in environment
 
 **Modified System Prompt**:
-```go
+
+``` go
 systemPrompt := viper.GetString("SYSTEM_PROMPT")
 if viper.GetBool("COT_ENABLED") {
     systemPrompt += "\n\nWhen answering questions, first extract relevant quotes or reasoning steps in a <scratchpad> section, then provide your final answer."
@@ -422,7 +415,8 @@ if viper.GetBool("COT_ENABLED") {
 ```
 
 **Response Parsing**:
-```go
+
+``` go
 // Extract scratchpad for logging
 scratchpadRegex := regexp.MustCompile(`<scratchpad>(.*?)</scratchpad>`)
 if matches := scratchpadRegex.FindStringSubmatch(response); len(matches) > 1 {
@@ -433,9 +427,9 @@ if matches := scratchpadRegex.FindStringSubmatch(response); len(matches) > 1 {
 }
 ```
 
-### Testing
+# ## Testing
 
-```bash
+``` bash
 COT_ENABLED=1 ./fluxibri ask "Based on the Fluxibri documentation, what is the purpose of the Warp-Core index?"
 
 # Expected output format:
@@ -446,151 +440,142 @@ COT_ENABLED=1 ./fluxibri ask "Based on the Fluxibri documentation, what is the p
 # Answer: The Warp-Core index is designed to reduce token usage by 50-80%...
 ```
 
-### Time Estimate
+# ## Time Estimate
 
-- Implementation: 20 min
-- Testing: 10 min
-- **Total: ~30 minutes**
+-   Implementation: 20 min
+-   Testing: 10 min
+-   **Total: \~30 minutes**
 
----
+------------------------------------------------------------------------
 
-## Testing Matrix
+# # Testing Matrix
 
-| Test | Command | Expected Result | Success Metric |
-|------|---------|----------------|----------------|
-| **Repetition Fix** | `./fluxibri ask "Count to 10"` | `1, 2, 3, 4, 5, 6, 7, 8, 9, 10` | No repeated words |
-| **Temperature=0** | `TEMPERATURE=0.0 ./fluxibri ask "2+2"` | Identical on 3 runs | Deterministic |
-| **Temperature=0.9** | `TEMPERATURE=0.9 ./fluxibri ask "haiku"` | Different on 3 runs | Creative variety |
-| **Structured Logs** | `docker logs ... | jq .` | Valid JSON | All fields present |
-| **Metrics** | `curl localhost:9090/metrics | grep llm_` | Prometheus metrics | Values populated |
-| **CoT** | `COT_ENABLED=1 ./fluxibri ask "..."` | `<scratchpad>...</scratchpad>` | Reasoning visible |
+  -------------------------------------------------------------------------------------------------------------------
+  Test                  Command                                     Expected Result                   Success Metric
+  --------------------- ------------------------------------------- --------------------------------- ---------------
+  **Repetition Fix**    `./fluxibri ask "Count to 10"`              `1, 2, 3, 4, 5, 6, 7, 8, 9, 10`   No repeated
+                                                                                                      words
 
----
+  **Temperature=0**     `TEMPERATURE=0.0 ./fluxibri ask "2+2"`      Identical on 3 runs               Deterministic
 
-## Rollout Plan
+  **Temperature=0.9**   `TEMPERATURE=0.9 ./fluxibri ask "haiku"`    Different on 3 runs               Creative
+                                                                                                      variety
 
-### Week 1: Core Quality (Phase 1 + 2)
+  **Structured Logs**   `docker logs ... | jq .`                    Valid JSON                        All fields
+                                                                                                      present
 
-**Day 1-2**: Implement repetition penalty
-- Add configuration
-- Modify llama_native.go
-- Test repetition fix
+  **Metrics**           `curl localhost:9090/metrics | grep llm_`   Prometheus metrics                Values
+                                                                                                      populated
 
-**Day 3-4**: Structured logging
-- Add zap structured fields
-- Test log queryability
-- Document schema
+  **CoT**               `COT_ENABLED=1 ./fluxibri ask "..."`        `<scratchpad>...</scratchpad>`    Reasoning
+                                                                                                      visible
+  -------------------------------------------------------------------------------------------------------------------
 
-**Day 5**: Integration testing
-- Run full test matrix
-- Validate in production
-- Monitor for regressions
+------------------------------------------------------------------------
 
-### Week 2: Observability (Phase 3 + 4)
+# # Rollout Plan
 
-**Day 1-2**: Prometheus metrics
-- Implement metrics
-- Deploy to monitoring stack
-- Create Grafana dashboard
+# ## Week 1: Core Quality (Phase 1 + 2)
 
-**Day 3-4**: Chain-of-thought
-- Implement CoT prompt modification
-- Add scratchpad parsing
-- Test RAG accuracy improvement
+**Day 1-2**: Implement repetition penalty - Add configuration - Modify
+llama_native.go - Test repetition fix
 
-**Day 5**: Documentation & training
-- Update guides
-- Create runbooks
-- Team demo
+**Day 3-4**: Structured logging - Add zap structured fields - Test log
+queryability - Document schema
 
----
+**Day 5**: Integration testing - Run full test matrix - Validate in
+production - Monitor for regressions
 
-## Success Metrics
+# ## Week 2: Observability (Phase 3 + 4)
 
-### Quantitative
+**Day 1-2**: Prometheus metrics - Implement metrics - Deploy to
+monitoring stack - Create Grafana dashboard
 
-- **Repetition incidents**: 0 (currently: 100% on certain prompts)
-- **Log query time**: <1s with `jq` (currently: impossible)
-- **Monitoring latency**: <5s (Grafana refresh)
-- **Parameter tuning time**: <10 min (restart containers)
+**Day 3-4**: Chain-of-thought - Implement CoT prompt modification - Add
+scratchpad parsing - Test RAG accuracy improvement
 
-### Qualitative
+**Day 5**: Documentation & training - Update guides - Create runbooks -
+Team demo
 
-- **Output quality**: No repetition loops
-- **Observability**: Can diagnose issues from logs alone
-- **Optimization**: Data-driven parameter tuning
-- **Developer experience**: Easy to experiment with configs
+------------------------------------------------------------------------
 
----
+# # Success Metrics
 
-## Risk Mitigation
+# ## Quantitative
 
-### Risk 1: Breaking Changes
+-   **Repetition incidents**: 0 (currently: 100% on certain prompts)
+-   **Log query time**: \<1s with `jq` (currently: impossible)
+-   **Monitoring latency**: \<5s (Grafana refresh)
+-   **Parameter tuning time**: \<10 min (restart containers)
 
-**Mitigation**:
-- Test in dev environment first
-- Use feature flags (e.g., `COT_ENABLED`)
-- Maintain backward compatibility (defaults)
-- Document rollback procedure
+# ## Qualitative
 
-### Risk 2: Performance Regression
+-   **Output quality**: No repetition loops
+-   **Observability**: Can diagnose issues from logs alone
+-   **Optimization**: Data-driven parameter tuning
+-   **Developer experience**: Easy to experiment with configs
 
-**Mitigation**:
-- Benchmark before/after
-- Monitor tokens/sec metrics
-- A/B test sampling parameters
-- Quick rollback via env vars
+------------------------------------------------------------------------
 
-### Risk 3: llama.cpp API Changes
+# # Risk Mitigation
 
-**Mitigation**:
-- Check llama.cpp version compatibility
-- Review examples for API updates
-- Test with current llama.cpp version (b6743)
-- Document API assumptions
+# ## Risk 1: Breaking Changes
 
----
+**Mitigation**: - Test in dev environment first - Use feature flags
+(e.g., `COT_ENABLED`) - Maintain backward compatibility (defaults) -
+Document rollback procedure
 
-## Documentation Updates
+# ## Risk 2: Performance Regression
 
-### Files to Update
+**Mitigation**: - Benchmark before/after - Monitor tokens/sec metrics -
+A/B test sampling parameters - Quick rollback via env vars
 
-1. **`docs/technical/guides/LLM_Output_Quality_Best_Practices.md`** ✅ (created)
-2. **`docs/technical/guides/Environment.md`** - Add new env vars
-3. **`CHANGELOG.md`** - Document LLM-24, LLM-25
-4. **`README.md`** - Mention quality improvements
-5. **`deploy/compose/.env.runtime`** ✅ (pending)
+# ## Risk 3: llama.cpp API Changes
 
-### New Documentation
+**Mitigation**: - Check llama.cpp version compatibility - Review
+examples for API updates - Test with current llama.cpp version (b6743) -
+Document API assumptions
 
-- **Monitoring Guide**: How to use Grafana dashboards
-- **Parameter Tuning Guide**: When to adjust temperature, top-p, etc.
-- **Troubleshooting Guide**: Common quality issues and fixes
+------------------------------------------------------------------------
 
----
+# # Documentation Updates
 
-## Next Actions
+# ## Files to Update
 
-1. **IMMEDIATE**: Implement Phase 1 (repetition penalty)
-   - Estimate: 40 minutes
-   - Owner: AI Agent
-   - Blocker: None
+1.  **`docs/technical/guides/LLM_Output_Quality_Best_Practices.md`** ✅
+    (created)
+2.  **`docs/technical/guides/Environment.md`** - Add new env vars
+3.  **`CHANGELOG.md`** - Document LLM-24, LLM-25
+4.  **`README.md`** - Mention quality improvements
+5.  **`deploy/compose/.env.runtime`** ✅ (pending)
 
-2. **HIGH PRIORITY**: Implement Phase 2 (structured logging)
-   - Estimate: 40 minutes
-   - Owner: AI Agent
-   - Blocker: None (can run in parallel)
+# ## New Documentation
 
-3. **MEDIUM PRIORITY**: Implement Phase 3 (Prometheus)
-   - Estimate: 1 hour
-   - Owner: AI Agent
-   - Blocker: Phase 2 (needs structured logs)
+-   **Monitoring Guide**: How to use Grafana dashboards
+-   **Parameter Tuning Guide**: When to adjust temperature, top-p, etc.
+-   **Troubleshooting Guide**: Common quality issues and fixes
 
-4. **FUTURE**: Implement Phase 4 (CoT)
-   - Estimate: 30 minutes
-   - Owner: AI Agent
-   - Blocker: Phase 1 (needs quality baseline)
+------------------------------------------------------------------------
 
----
+# # Next Actions
+
+1.  **IMMEDIATE**: Implement Phase 1 (repetition penalty)
+    - Estimate: 40 minutes
+    - Owner: AI Agent
+    - Blocker: None
+2.  **HIGH PRIORITY**: Implement Phase 2 (structured logging)
+    - Estimate: 40 minutes
+    - Owner: AI Agent
+    - Blocker: None (can run in parallel)
+3.  **MEDIUM PRIORITY**: Implement Phase 3 (Prometheus)
+    - Estimate: 1 hour
+    - Owner: AI Agent
+    - Blocker: Phase 2 (needs structured logs)
+4.  **FUTURE**: Implement Phase 4 (CoT)
+    - Estimate: 30 minutes
+    - Owner: AI Agent
+    - Blocker: Phase 1 (needs quality baseline)
+
+------------------------------------------------------------------------
 
 **Ready to proceed with Phase 1 implementation!**

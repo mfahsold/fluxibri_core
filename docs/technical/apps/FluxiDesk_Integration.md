@@ -1,60 +1,58 @@
-title: "FluxiDesk Integration"
-summary: Integration guide for FluxiDesk desktop application with Fluxibri Core.
-updated: 2025-10-12
+title: "FluxiDesk Integration" summary: Integration guide for FluxiDesk
+desktop application with Fluxibri Core. updated: 2025-10-12
 
 # FluxiDesk Integration
 
 *A hummingbird brings the desktop experience to life.*
 
-FluxiDesk is the desktop companion application for Fluxibri Core, providing an offline-capable interface for documentation, chat, and system management.
+FluxiDesk is the desktop companion application for Fluxibri Core,
+providing an offline-capable interface for documentation, chat, and
+system management.
 
-## Overview
+# # Overview
 
-FluxiDesk is a cross-platform desktop application built with Go that integrates with Fluxibri Core services. It provides:
+FluxiDesk is a cross-platform desktop application built with Go that
+integrates with Fluxibri Core services. It provides:
 
-- **Offline Documentation Browser** - Access to Fluxibri documentation without internet
-- **Local Chat Interface** - Chat with local language models
-- **System Monitor** - Real-time monitoring of Fluxibri services
-- **Configuration Manager** - GUI for managing Fluxibri settings
+-   **Offline Documentation Browser** - Access to Fluxibri documentation
+    without internet
+-   **Local Chat Interface** - Chat with local language models
+-   **System Monitor** - Real-time monitoring of Fluxibri services
+-   **Configuration Manager** - GUI for managing Fluxibri settings
 
-## Architecture
+# # Architecture
 
-### Components
+# ## Components
 
-**FluxiDesk Application** (`FluxiDesk/`)
-- Main desktop application written in Go
-- Uses system webview for cross-platform compatibility
-- Integrates with local Fluxibri services via gRPC and HTTP
+**FluxiDesk Application** (`FluxiDesk/`) - Main desktop application
+written in Go - Uses system webview for cross-platform compatibility -
+Integrates with local Fluxibri services via gRPC and HTTP
 
-**Service Integration**
-- Connects to local orchestrator (port 9000)
-- Accesses retriever service (port 9001)
-- Integrates with voice services (port 9002)
-- Uses Redis for caching and state management
+**Service Integration** - Connects to local orchestrator (port 9000) -
+Accesses retriever service (port 9001) - Integrates with voice services
+(port 9002) - Uses Redis for caching and state management
 
-### Directory Structure
+# ## Directory Structure
 
-```
-FluxiDesk/
-├── main.go              # Application entry point
-├── docservice.go        # Documentation service
-├── greetservice.go      # Welcome/onboarding service
-├── frontend/            # Web assets
-├── go.mod              # Go module definition
-└── README.md           # Integration documentation
-```
+    FluxiDesk/
+    ├── main.go              # Application entry point
+    ├── docservice.go        # Documentation service
+    ├── greetservice.go      # Welcome/onboarding service
+    ├── frontend/            # Web assets
+    ├── go.mod              # Go module definition
+    └── README.md           # Integration documentation
 
-## Installation
+# # Installation
 
-### Prerequisites
+# ## Prerequisites
 
-- **Go 1.25.0+** - For building FluxiDesk
-- **Fluxibri Core** - Running locally or accessible via network
-- **System Dependencies** - WebView2 (Windows), WebKit (macOS/Linux)
+-   **Go 1.25.0+** - For building FluxiDesk
+-   **Fluxibri Core** - Running locally or accessible via network
+-   **System Dependencies** - WebView2 (Windows), WebKit (macOS/Linux)
 
-### Building from Source
+# ## Building from Source
 
-```bash
+``` bash
 # Clone and build FluxiDesk
 cd FluxiDesk/
 go mod tidy
@@ -64,11 +62,11 @@ go build -o fluxidesk .
 ./fluxidesk
 ```
 
-### Integration with Fluxibri Core
+# ## Integration with Fluxibri Core
 
 FluxiDesk automatically detects and connects to local Fluxibri services:
 
-```bash
+``` bash
 # Start Fluxibri Core services first
 ./fluxibri up
 
@@ -76,11 +74,11 @@ FluxiDesk automatically detects and connects to local Fluxibri services:
 ./fluxidesk
 ```
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-```bash
+``` bash
 # FluxiDesk Configuration
 FLUXIDESK_GRPC_PORT=9003
 FLUXIDESK_HTTP_PORT=8081
@@ -97,77 +95,60 @@ DOCS_OFFLINE=true
 DOCS_CACHE_TTL=24h
 ```
 
-### Service Discovery
+# ## Service Discovery
 
 FluxiDesk uses multiple discovery methods:
 
-1. **Environment Variables** - Explicit endpoint configuration
-2. **Service Discovery** - Automatic detection on localhost
-3. **Configuration Files** - User-defined service endpoints
+1.  **Environment Variables** - Explicit endpoint configuration
+2.  **Service Discovery** - Automatic detection on localhost
+3.  **Configuration Files** - User-defined service endpoints
 
-## Features
+# # Features
 
-### Offline Documentation Browser
+# ## Offline Documentation Browser
 
-**Document Access**
-- Browse all Fluxibri documentation offline
-- Full-text search across all documents
-- Bookmark frequently accessed pages
-- Cross-reference linking between documents
+**Document Access** - Browse all Fluxibri documentation offline -
+Full-text search across all documents - Bookmark frequently accessed
+pages - Cross-reference linking between documents
 
-**Content Management**
-- Automatic documentation updates from repository
-- Local caching for offline access
-- Incremental updates to save bandwidth
+**Content Management** - Automatic documentation updates from
+repository - Local caching for offline access - Incremental updates to
+save bandwidth
 
-### Local Chat Interface
+# ## Local Chat Interface
 
-**Chat Features**
-- Connect to local language models
-- Streaming responses
-- Conversation history
-- Context-aware responses using local retriever
+**Chat Features** - Connect to local language models - Streaming
+responses - Conversation history - Context-aware responses using local
+retriever
 
-**Model Integration**
-- Automatic model detection
-- Model switching on-the-fly
-- Performance monitoring
-- Error handling and recovery
+**Model Integration** - Automatic model detection - Model switching
+on-the-fly - Performance monitoring - Error handling and recovery
 
-### System Monitor
+# ## System Monitor
 
-**Service Monitoring**
-- Real-time status of all Fluxibri services
-- Resource usage tracking (CPU, memory, disk)
-- Performance metrics visualization
-- Alert notifications for service issues
+**Service Monitoring** - Real-time status of all Fluxibri services -
+Resource usage tracking (CPU, memory, disk) - Performance metrics
+visualization - Alert notifications for service issues
 
-**Health Checks**
-- Automated health checks
-- Service dependency mapping
-- Failure detection and reporting
-- Recovery suggestions
+**Health Checks** - Automated health checks - Service dependency
+mapping - Failure detection and reporting - Recovery suggestions
 
-### Configuration Manager
+# ## Configuration Manager
 
-**Settings Management**
-- GUI for environment variable management
-- Model configuration interface
-- Service endpoint configuration
-- Performance tuning options
+**Settings Management** - GUI for environment variable management -
+Model configuration interface - Service endpoint configuration -
+Performance tuning options
 
-**Profiles**
-- Multiple configuration profiles
-- Easy switching between environments
-- Profile import/export functionality
+**Profiles** - Multiple configuration profiles - Easy switching between
+environments - Profile import/export functionality
 
-## API Integration
+# # API Integration
 
-### gRPC Integration
+# ## gRPC Integration
 
 FluxiDesk communicates with Fluxibri services using gRPC:
 
-```go
+``` go
 // Example: Connect to orchestrator
 conn, err := grpc.Dial("localhost:9000", grpc.WithTransportCredentials(insecure.NewCredentials()))
 if err != nil {
@@ -178,11 +159,11 @@ defer conn.Close()
 client := proto.NewLLMServiceClient(conn)
 ```
 
-### REST API Usage
+# ## REST API Usage
 
 For HTTP-based communication:
 
-```go
+``` go
 // Example: Health check via REST
 resp, err := http.Get("http://localhost:8100/health")
 if err != nil {
@@ -191,11 +172,11 @@ if err != nil {
 defer resp.Body.Close()
 ```
 
-### WebSocket Connections
+# ## WebSocket Connections
 
 For real-time features:
 
-```javascript
+``` javascript
 // Example: Real-time chat via WebSocket
 const ws = new WebSocket('ws://localhost:8100/ws/chat');
 ws.onmessage = (event) => {
@@ -203,11 +184,11 @@ ws.onmessage = (event) => {
 };
 ```
 
-## Development
+# # Development
 
-### Building
+# ## Building
 
-```bash
+``` bash
 # Development build
 go build -tags dev .
 
@@ -219,9 +200,9 @@ GOOS=windows GOARCH=amd64 go build -o fluxidesk.exe .
 GOOS=darwin GOARCH=amd64 go build -o fluxidesk-macos .
 ```
 
-### Testing
+# ## Testing
 
-```bash
+``` bash
 # Run tests
 go test ./...
 
@@ -232,9 +213,9 @@ go test -tags integration ./...
 go test -tags ui ./...
 ```
 
-### Debugging
+# ## Debugging
 
-```bash
+``` bash
 # Enable debug logging
 DEBUG_FLUXIDESK=1 ./fluxidesk
 
@@ -245,12 +226,13 @@ GRPC_TRACE=all ./fluxidesk
 dlv debug .
 ```
 
-## Deployment
+# # Deployment
 
-### Desktop Installation
+# ## Desktop Installation
 
 **Windows**
-```powershell
+
+``` powershell
 # Using Scoop
 scoop install fluxidesk
 
@@ -259,7 +241,8 @@ winget install fluxidesk
 ```
 
 **macOS**
-```bash
+
+``` bash
 # Using Homebrew
 brew install fluxibri/tap/fluxidesk
 
@@ -268,7 +251,8 @@ curl -L https://github.com/mfahsold/fluxibri_core/releases/download/v1.0.0/Fluxi
 ```
 
 **Linux**
-```bash
+
+``` bash
 # Using package manager
 sudo apt install fluxidesk  # Ubuntu/Debian
 sudo dnf install fluxidesk  # Fedora/RHEL
@@ -277,11 +261,11 @@ sudo dnf install fluxidesk  # Fedora/RHEL
 curl -L https://github.com/mfahsold/fluxibri_core/releases/download/v1.0.0/fluxidesk-linux-amd64.tar.gz | tar xz
 ```
 
-### Service Registration
+# ## Service Registration
 
 FluxiDesk registers itself as a system service for automatic startup:
 
-```bash
+``` bash
 # Install as system service
 sudo ./fluxidesk --install-service
 
@@ -292,20 +276,19 @@ sudo systemctl start fluxidesk
 sudo systemctl enable fluxidesk
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Connection Issues
+# ## Connection Issues
 
 **Problem:** FluxiDesk cannot connect to Fluxibri services
 
-**Solutions:**
-1. Verify Fluxibri services are running: `./fluxibri up`
-2. Check service ports and firewall settings
-3. Verify TLS certificates if using secure connections
-4. Check service discovery configuration
+**Solutions:** 1. Verify Fluxibri services are running: `./fluxibri up`
+2. Check service ports and firewall settings 3. Verify TLS certificates
+if using secure connections 4. Check service discovery configuration
 
 **Debug Commands:**
-```bash
+
+``` bash
 # Test service connectivity
 ./fluxibri self-check
 
@@ -316,138 +299,133 @@ sudo systemctl enable fluxidesk
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 ```
 
-### Documentation Issues
+# ## Documentation Issues
 
 **Problem:** Documentation not loading or outdated
 
-**Solutions:**
-1. Check documentation cache: `rm -rf ~/.fluxibri/fluxidesk/docs`
-2. Update documentation: `./fluxidesk --update-docs`
-3. Verify repository access for online updates
-4. Check disk space for caching
+**Solutions:** 1. Check documentation cache:
+`rm -rf ~/.fluxibri/fluxidesk/docs` 2. Update documentation:
+`./fluxidesk --update-docs` 3. Verify repository access for online
+updates 4. Check disk space for caching
 
-### Performance Issues
+# ## Performance Issues
 
 **Problem:** FluxiDesk running slowly or consuming high resources
 
-**Solutions:**
-1. Check system resources: `htop` or Task Manager
-2. Clear caches: `./fluxidesk --clear-cache`
-3. Reduce concurrent operations
-4. Check for memory leaks in debug mode
+**Solutions:** 1. Check system resources: `htop` or Task Manager 2.
+Clear caches: `./fluxidesk --clear-cache` 3. Reduce concurrent
+operations 4. Check for memory leaks in debug mode
 
-## Security Considerations
+# # Security Considerations
 
-### Local Service Communication
+# ## Local Service Communication
 
-- **gRPC Security** - Use TLS for production deployments
-- **API Authentication** - Implement API key authentication
-- **Certificate Management** - Regular certificate rotation
-- **Network Security** - Firewall rules for service ports
+-   **gRPC Security** - Use TLS for production deployments
+-   **API Authentication** - Implement API key authentication
+-   **Certificate Management** - Regular certificate rotation
+-   **Network Security** - Firewall rules for service ports
 
-### Data Protection
+# ## Data Protection
 
-- **Local Storage** - Encrypt sensitive configuration data
-- **Cache Security** - Secure temporary file handling
-- **Session Management** - Proper cleanup of sensitive data
-- **Update Security** - Verify documentation updates from trusted sources
+-   **Local Storage** - Encrypt sensitive configuration data
+-   **Cache Security** - Secure temporary file handling
+-   **Session Management** - Proper cleanup of sensitive data
+-   **Update Security** - Verify documentation updates from trusted
+    sources
 
-## Monitoring and Analytics
+# # Monitoring and Analytics
 
-### Metrics Collection
+# ## Metrics Collection
 
 FluxiDesk collects usage metrics:
 
-- **Performance Metrics** - Response times, resource usage
-- **Feature Usage** - Most used features, user interactions
-- **Error Tracking** - Application errors and crashes
-- **System Health** - Service connectivity, resource availability
+-   **Performance Metrics** - Response times, resource usage
+-   **Feature Usage** - Most used features, user interactions
+-   **Error Tracking** - Application errors and crashes
+-   **System Health** - Service connectivity, resource availability
 
-### Privacy
+# ## Privacy
 
-- **Local Processing** - All data processed locally by default
-- **Optional Analytics** - User-configurable metrics collection
-- **Data Minimization** - Only necessary data collection
-- **User Control** - Easy opt-out of analytics
+-   **Local Processing** - All data processed locally by default
+-   **Optional Analytics** - User-configurable metrics collection
+-   **Data Minimization** - Only necessary data collection
+-   **User Control** - Easy opt-out of analytics
 
-## Contributing
+# # Contributing
 
-### Development Setup
+# ## Development Setup
 
-1. **Clone Repository**
-   ```bash
-   git clone https://github.com/mfahsold/fluxibri_core.git
-   cd fluxibri_core/FluxiDesk
-   ```
+1.  **Clone Repository**
 
-2. **Install Dependencies**
-   ```bash
-   go mod download
-   npm install  # for frontend assets
-   ```
+    ``` bash
+    git clone https://github.com/mfahsold/fluxibri_core.git
+    cd fluxibri_core/FluxiDesk
+    ```
 
-3. **Run Development Version**
-   ```bash
-   go run . --dev
-   ```
+2.  **Install Dependencies**
 
-### Code Structure
+    ``` bash
+    go mod download
+    npm install  # for frontend assets
+    ```
 
-**Main Components:**
-- `main.go` - Application entry point and lifecycle management
-- `docservice.go` - Documentation browsing and caching
-- `greetservice.go` - Onboarding and welcome experience
-- `frontend/` - Web-based user interface assets
+3.  **Run Development Version**
 
-**Key Interfaces:**
-- `ServiceManager` - Manages connections to Fluxibri services
-- `DocumentCache` - Handles documentation storage and retrieval
-- `ChatInterface` - Manages chat functionality
-- `SystemMonitor` - Monitors system and service health
+    ``` bash
+    go run . --dev
+    ```
 
-## Support
+# ## Code Structure
 
-### Getting Help
+**Main Components:** - `main.go` - Application entry point and lifecycle
+management - `docservice.go` - Documentation browsing and caching -
+`greetservice.go` - Onboarding and welcome experience - `frontend/` -
+Web-based user interface assets
 
-1. **Documentation** - Check this integration guide
-2. **Logs** - Review FluxiDesk logs: `~/.fluxibri/fluxidesk/logs/`
-3. **Service Status** - Use `./fluxibri self-check` to verify services
-4. **Community** - [GitHub Issues](https://github.com/mfahsold/fluxibri_core/issues)
+**Key Interfaces:** - `ServiceManager` - Manages connections to Fluxibri
+services - `DocumentCache` - Handles documentation storage and
+retrieval - `ChatInterface` - Manages chat functionality -
+`SystemMonitor` - Monitors system and service health
 
-### Common Issues
+# # Support
 
-**High Memory Usage**
-- Clear documentation cache
-- Reduce concurrent chat sessions
-- Check for memory leaks
+# ## Getting Help
 
-**Slow Startup**
-- Verify service dependencies
-- Check network connectivity
-- Clear corrupted cache files
+1.  **Documentation** - Check this integration guide
+2.  **Logs** - Review FluxiDesk logs: `~/.fluxibri/fluxidesk/logs/`
+3.  **Service Status** - Use `./fluxibri self-check` to verify services
+4.  **Community** - [GitHub
+    Issues](https://github.com/mfahsold/fluxibri_core/issues)
 
-**UI Not Loading**
-- Check webview dependencies
-- Verify frontend assets
-- Check browser console for errors
+# ## Common Issues
 
-## Roadmap
+**High Memory Usage** - Clear documentation cache - Reduce concurrent
+chat sessions - Check for memory leaks
 
-### Planned Features
+**Slow Startup** - Verify service dependencies - Check network
+connectivity - Clear corrupted cache files
 
-- **Mobile App** - iOS and Android companion apps
-- **Plugin System** - Extensible architecture for custom integrations
-- **Advanced Analytics** - Detailed usage analytics and insights
-- **Collaboration Features** - Multi-user documentation editing
-- **Custom Themes** - User-customizable interface themes
+**UI Not Loading** - Check webview dependencies - Verify frontend
+assets - Check browser console for errors
 
-### Integration Improvements
+# # Roadmap
 
-- **Kubernetes Support** - Better integration with K8s deployments
-- **Docker Integration** - Improved containerized deployments
-- **CI/CD Integration** - Automated testing and deployment
-- **Multi-Cloud Support** - AWS, Azure, GCP service discovery
+# ## Planned Features
 
----
+-   **Mobile App** - iOS and Android companion apps
+-   **Plugin System** - Extensible architecture for custom integrations
+-   **Advanced Analytics** - Detailed usage analytics and insights
+-   **Collaboration Features** - Multi-user documentation editing
+-   **Custom Themes** - User-customizable interface themes
 
-*This documentation is automatically generated and kept in sync with the codebase. Last updated: 2025-09-28*
+# ## Integration Improvements
+
+-   **Kubernetes Support** - Better integration with K8s deployments
+-   **Docker Integration** - Improved containerized deployments
+-   **CI/CD Integration** - Automated testing and deployment
+-   **Multi-Cloud Support** - AWS, Azure, GCP service discovery
+
+------------------------------------------------------------------------
+
+*This documentation is automatically generated and kept in sync with the
+codebase. Last updated: 2025-09-28*

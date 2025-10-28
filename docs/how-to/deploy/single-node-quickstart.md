@@ -1,43 +1,31 @@
----
-title: "Single Node Quick Setup"
-summary: "Get Fluxibri running on a single machine - step-by-step setup"
-importance: 9
-updated: 2025-10-15
-review:
-  needed: true
-  tags:
-    - quickstart_ref
-    - docker_compose
-  summary: "Prefer TUI for stack control; move docker-compose examples to Advanced Ops and link from here."
----
-
 # Single Node Quick Setup
 
 *Get a working Fluxibri instance on one machine in under 30 minutes*
 
-This guide gets you from zero to a functioning Fluxibri system. Perfect for evaluation, development, or small-scale deployment.
+This guide gets you from zero to a functioning Fluxibri system. Perfect
+for evaluation, development, or small-scale deployment.
 
-## Prerequisites
+# # Prerequisites
 
-- **Hardware**: Linux machine with 16GB+ RAM, modern x86-64 or ARM64 CPU
-- **OS**: Ubuntu 22.04+ (recommended), CentOS/RHEL 8+, or Debian 11+
-- **Network**: Internet connection for downloading models and dependencies
-- **Storage**: 20GB+ free disk space for models and data
+-   **Hardware**: Linux machine with 16GB+ RAM, modern x86-64 or ARM64
+    CPU
+-   **OS**: Ubuntu 22.04+ (recommended), CentOS/RHEL 8+, or Debian 11+
+-   **Network**: Internet connection for downloading models and
+    dependencies
+-   **Storage**: 20GB+ free disk space for models and data
 
-## What You'll Have
+# # What You'll Have
 
-By the end, you'll have:
-- ✅ Orchestrator running with web interface
-- ✅ LLM workers (micro/pico tiers) loaded and ready
-- ✅ Warp-Core vector search operational
-- ✅ Voice services (optional) configured
-- ✅ Monitoring dashboard with health metrics
+By the end, you'll have: - ✅ Orchestrator running with web interface -
+✅ LLM workers (micro/pico tiers) loaded and ready - ✅ Warp-Core vector
+search operational - ✅ Voice services (optional) configured - ✅
+Monitoring dashboard with health metrics
 
-## Step 1: Preparation
+# # Step 1: Preparation
 
-### 1.1 Install Dependencies
+# ## 1.1 Install Dependencies
 
-```bash:terminal
+``` bash:terminal
 # Ubuntu/Debian
 sudo apt update
 sudo apt install -y git curl wget htop tmux python3 python3-pip
@@ -50,16 +38,16 @@ git --version
 python3 --version
 ```
 
-### 1.2 Clone Repository
+# ## 1.2 Clone Repository
 
-```bash:terminal
+``` bash:terminal
 git clone https://github.com/mfahsold/fluxibri_core.git ~/fluxibri
 cd ~/fluxibri
 ```
 
-### 1.3 Download Models and Data
+# ## 1.3 Download Models and Data
 
-```bash:terminal
+``` bash:terminal
 # Download required models (this takes time on slow connections)
 fluxibri download-models
 
@@ -67,22 +55,22 @@ fluxibri download-models
 ./scripts/quickstart.sh
 ```
 
-## Step 2: Environment Configuration
+# # Step 2: Environment Configuration
 
-### 2.1 Copy Example Environment
+# ## 2.1 Copy Example Environment
 
-```bash:terminal
+``` bash:terminal
 cp .env.example .env.local
 
 # Edit for your hardware
 nano .env.local
 ```
 
-### 2.2 Essential Settings
+# ## 2.2 Essential Settings
 
 **Key variables to verify**:
 
-```bash
+``` bash
 # Model settings (adjust based on your machine)
 MICRO_MODEL_REPO=user/gemma-repo
 MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n.gguf
@@ -96,17 +84,17 @@ ORCHESTRATOR_HOST=localhost
 ORCHESTRATOR_PORT=50051
 ```
 
-### 2.3 Load Environment
+# ## 2.3 Load Environment
 
-```bash:terminal
+``` bash:terminal
 source .env.local
 ```
 
-## Step 3: Build System
+# # Step 3: Build System
 
-### 3.1 Quick Build
+# ## 3.1 Quick Build
 
-```bash:terminal
+``` bash:terminal
 # Build all components
 make build
 
@@ -115,16 +103,15 @@ fluxibri devstack --build
 ```
 
 **Expected Output:**
-```
-Building orchestrator...
-Building micro worker...
-Building pico worker...
-✅ All binaries ready in ./build/
-```
 
-### 3.2 Verify Build
+    Building orchestrator...
+    Building micro worker...
+    Building pico worker...
+    ✅ All binaries ready in ./build/
 
-```bash:terminal
+# ## 3.2 Verify Build
+
+``` bash:terminal
 # Check binaries exist
 ls -la build/
   -rwxr-xr-x 1 user user 45M Oct  9 22:15 fluxibri
@@ -132,11 +119,11 @@ ls -la build/
   -rwxr-xr-x 1 user user 18M Oct  9 22:14 worker_pico
 ```
 
-## Step 4: Launch Services
+# # Step 4: Launch Services
 
-### 4.1 Start Services
+# ## 4.1 Start Services
 
-```bash:terminal
+``` bash:terminal
 # Start in interactive TUI mode
 fluxibri up
 
@@ -146,20 +133,18 @@ fluxibri up --non-interactive
 
 **Wait for startup - this takes 2-5 minutes on first run.**
 
-### 4.2 Monitor Startup
+# ## 4.2 Monitor Startup
 
-You'll see services starting:
-- 🔄 Orchestrator starting on port 50051
-- 🔄 Redis launching for session/cache storage
-- 🔄 Micro worker loading Gemma model (~5GB)
-- 🔄 Pico worker loading Phi model (~2GB)
-- 🔄 Warp-Core indexing documents
+You'll see services starting: - 🔄 Orchestrator starting on port 50051 -
+🔄 Redis launching for session/cache storage - 🔄 Micro worker loading
+Gemma model (\~5GB) - 🔄 Pico worker loading Phi model (\~2GB) - 🔄
+Warp-Core indexing documents
 
-## Step 5: Verify Installation
+# # Step 5: Verify Installation
 
-### 5.1 Health Check
+# ## 5.1 Health Check
 
-```bash:terminal
+``` bash:terminal
 fluxibri self-check
 
 # Expected output:
@@ -170,17 +155,17 @@ fluxibri self-check
 ✅ Warp-Core: Index ready, 1.2K vectors
 ```
 
-### 5.2 Test Query
+# ## 5.2 Test Query
 
-```bash:terminal
+``` bash:terminal
 fluxibri ask "What is Fluxibri?"
 
 # You should get a thoughtful response about the system
 ```
 
-### 5.3 Check Monitoring
+# ## 5.3 Check Monitoring
 
-```bash:terminal
+``` bash:terminal
 # Open the health dashboard
 fluxibri monitor
 
@@ -188,11 +173,11 @@ fluxibri monitor
 curl http://localhost:9090/metrics
 ```
 
-## Step 6: Optional Enhancements
+# # Step 6: Optional Enhancements
 
-### 6.1 Voice Services
+# ## 6.1 Voice Services
 
-```bash:terminal
+``` bash:terminal
 # Enable voice transcription
 VOICE_ENABLED=true
 VOICE_WEBRTC_ENABLED=true
@@ -201,71 +186,77 @@ fluxibri restart
 
 Test voice: `fluxibri voice transcribe audio.wav`
 
-### 6.2 Web Research
+# ## 6.2 Web Research
 
-```bash:terminal
+``` bash:terminal
 # Enable web search
 WEB_RESEARCH_ENABLED=true
 fluxibri ask "What's the latest on AI safety?"
 ```
 
-### 6.3 GPU Acceleration
+# ## 6.3 GPU Acceleration
 
 If you have a GPU:
-```bash
+
+``` bash
 # Enable GPU workers
 GPU_ENABLED=true
 WORKER_BIG_GPU=true
 fluxibri devstack --build
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Common Issues
+# ## Common Issues
 
 **Docker not found:**
-```bash
+
+``` bash
 # Install Docker
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker $USER
 ```
 
 **Models taking too long to download:**
-```bash
+
+``` bash
 # Use a mirror or faster connection
 export MODEL_MIRROR=https://hf-mirror.com
 ```
 
 **Port conflicts:**
-```bash
+
+``` bash
 # Change ports if needed
 ORCHESTRATOR_PORT=50052
 REDIS_PORT=6380
 ```
 
 **Out of memory during model loading:**
-```bash
+
+``` bash
 # Use smaller models
 WORKER_SMALL_THREADS=2
 WORKER_MEMORY_GB=4
 ```
 
-## Next Steps
+# # Next Steps
 
 🎉 **Your Fluxibri instance is ready!**
 
-**Common next tasks:**
-- [Configure Multi-Zone Cluster](multi-zone-cluster.md) - Scale across machines
-- [Set up Monitoring](./monitor/health-dashboard.md) - Production observability
-- [Tune Performance](./scale/memory-tuning.md) - Optimize for your workload
+**Common next tasks:** - [Configure Multi-Zone
+Cluster](multi-zone-cluster.md) - Scale across machines - [Set up
+Monitoring](./monitor/health-dashboard.md) - Production observability -
+[Tune Performance](./scale/memory-tuning.md) - Optimize for your
+workload
 
-## Support
+# # Support
 
-If you encounter issues:
-1. Check the logs: `tail -f logs/fluxi.log`
-2. Run diagnostics: `fluxibri doctor`
-3. See troubleshooting docs: [Common Issues](./troubleshoot/startup-problems.md)
+If you encounter issues: 1. Check the logs: `tail -f logs/fluxi.log` 2.
+Run diagnostics: `fluxibri doctor` 3. See troubleshooting docs: [Common
+Issues](./troubleshoot/startup-problems.md)
 
----
+------------------------------------------------------------------------
 
-*For containerized deployment, see [Docker Compose Setup](docker-compose-guide.md)*</content>
+*For containerized deployment, see [Docker Compose
+Setup](docker-compose-guide.md)*`</content>`{=html}

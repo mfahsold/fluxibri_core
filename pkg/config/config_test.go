@@ -249,6 +249,65 @@ func TestLatentReasoningMinDocsClamp(t *testing.T) {
 	}
 }
 
+func TestLatentReasoningMode(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if got := LatentReasoningMode(); got != "auto" {
+		t.Fatalf("expected default mode auto, got %s", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_REASONING_MODE", "Steer")
+	Load()
+	if got := LatentReasoningMode(); got != "steer" {
+		t.Fatalf("expected lowercase mode steer, got %s", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LATENT_REASONING_MODE", "")
+	Load()
+	if got := LatentReasoningMode(); got != "auto" {
+		t.Fatalf("expected empty env to fall back to auto, got %s", got)
+	}
+}
+
+func TestLLMDEmbeddingBatchSizeClamp(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if got := LLMDEmbeddingBatchSize(); got != 16 {
+		t.Fatalf("expected default batch size 16, got %d", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LLMD_EMBEDDING_BATCH_SIZE", "-4")
+	Load()
+	if got := LLMDEmbeddingBatchSize(); got != 1 {
+		t.Fatalf("expected clamp to 1 for negative batch size, got %d", got)
+	}
+}
+
+func TestLLMDEmbeddingBatchTimeout(t *testing.T) {
+	envLoaded = false
+	viper.Reset()
+	Load()
+	if got := LLMDEmbeddingBatchTimeout(); got != 50*time.Millisecond {
+		t.Fatalf("expected default timeout 50ms, got %v", got)
+	}
+
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("LLMD_EMBEDDING_BATCH_TIMEOUT_MS", "200")
+	Load()
+	if got := LLMDEmbeddingBatchTimeout(); got != 200*time.Millisecond {
+		t.Fatalf("expected override to 200ms, got %v", got)
+	}
+}
+
 func TestNodeRegistryTTLDefaultAndOverride(t *testing.T) {
 	envLoaded = false
 	viper.Reset()

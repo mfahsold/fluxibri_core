@@ -1,135 +1,158 @@
----
-title: "Multi-Node Deployment in Local Network"
-summary: "Configuration guide for deploying Fluxibri across multiple machines in a local network"
-updated: 2025-10-20
----
-
 # Multi-Node Deployment in Local Network
 
-## Executive Summary
+# # Executive Summary
 
-This guide explains how to configure Fluxibri for **multi-node deployment** across multiple physical machines in your local network. The current architecture already supports distributed workers through **Redis-based service discovery** - you just need the right network configuration.
+This guide explains how to configure Fluxibri for **multi-node
+deployment** across multiple physical machines in your local network.
+The current architecture already supports distributed workers through
+**Redis-based service discovery** - you just need the right network
+configuration.
 
-**Current Capability**: ✅ Workers can run on separate machines and auto-register with the orchestrator  
-**What's Missing**: Network addresses, Redis accessibility, TLS certificate distribution  
-**Timeline**: ~1-2 hours for a 3-machine setup
+**Current Capability**: ✅ Workers can run on separate machines and
+auto-register with the orchestrator **What's Missing**: Network
+addresses, Redis accessibility, TLS certificate distribution
+**Timeline**: \~1-2 hours for a 3-machine setup
 
----
+------------------------------------------------------------------------
 
-## Architecture Overview
+# # Architecture Overview
 
-### Single-Node vs Multi-Node
+# ## Single-Node vs Multi-Node
 
 **Current (Single Node)**:
-```
-┌─────────────────────────────────────┐
-│      ThinkPad T14s (192.168.1.100) │
-│  ┌──────────┐  ┌────────────────┐  │
-│  │ Redis    │  │ Orchestrator   │  │
-│  │ :6379    │  │ :9000          │  │
-│  └────▲─────┘  └────────┬───────┘  │
-│       │                 │           │
-│  ┌────┴─────────────────▼───────┐  │
-│  │  Workers (pico/micro/small)  │  │
-│  └──────────────────────────────┘  │
-└─────────────────────────────────────┘
-```
+
+    ┌─────────────────────────────────────┐
+    │      ThinkPad T14s (192.168.1.100) │
+    │  ┌──────────┐  ┌────────────────┐  │
+    │  │ Redis    │  │ Orchestrator   │  │
+    │  │ :6379    │  │ :9000          │  │
+    │  └────▲─────┘  └────────┬───────┘  │
+    │       │                 │           │
+    │  ┌────┴─────────────────▼───────┐  │
+    │  │  Workers (pico/micro/small)  │  │
+    │  └──────────────────────────────┘  │
+    └─────────────────────────────────────┘
 
 **Target (Multi-Node Local Network)**:
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                   Local Network (192.168.1.0/24)                │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ┌────────────────────────────────────────────────────────┐    │
-│  │  Node 1: ThinkPad T14s (192.168.1.100) - COORDINATOR  │    │
-│  ├────────────────────────────────────────────────────────┤    │
-│  │  • Redis (exposed on 192.168.1.100:6379)              │    │
-│  │  • Orchestrator (exposed on 192.168.1.100:9000)       │    │
-│  │  • API Server (exposed on 192.168.1.100:8100)         │    │
-│  │  • Worker Micro (local, registers to Redis)           │    │
-│  └────────────────────────────────────────────────────────┘    │
-│                           ▲                                      │
-│                           │ Service Discovery via Redis          │
-│          ┌────────────────┴────────────────┐                    │
-│          │                                  │                    │
-│  ┌───────▼──────────────────┐  ┌───────────▼────────────────┐  │
-│  │  Node 2: Desktop AMD GPU │  │  Node 3: Laptop Intel      │  │
-│  │  (192.168.1.101)         │  │  (192.168.1.102)           │  │
-│  ├──────────────────────────┤  ├────────────────────────────┤  │
-│  │  • Worker Small (GPU)    │  │  • Worker Pico (CPU-only)  │  │
-│  │  • REDIS_URL=            │  │  • REDIS_URL=              │  │
-│  │    192.168.1.100:6379    │  │    192.168.1.100:6379      │  │
-│  │  • ORCHESTRATOR_ADDR=    │  │  • ORCHESTRATOR_ADDR=      │  │
-│  │    192.168.1.100:9000    │  │    192.168.1.100:9000      │  │
-│  └──────────────────────────┘  └────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-```
 
----
+    ┌─────────────────────────────────────────────────────────────────┐
+    │                   Local Network (192.168.1.0/24)                │
+    ├─────────────────────────────────────────────────────────────────┤
+    │                                                                  │
+    │  ┌────────────────────────────────────────────────────────┐    │
+    │  │  Node 1: ThinkPad T14s (192.168.1.100) - COORDINATOR  │    │
+    │  ├────────────────────────────────────────────────────────┤    │
+    │  │  • Redis (exposed on 192.168.1.100:6379)              │    │
+    │  │  • Orchestrator (exposed on 192.168.1.100:9000)       │    │
+    │  │  • API Server (exposed on 192.168.1.100:8100)         │    │
+    │  │  • Worker Micro (local, registers to Redis)           │    │
+    │  └────────────────────────────────────────────────────────┘    │
+    │                           ▲                                      │
+    │                           │ Service Discovery via Redis          │
+    │          ┌────────────────┴────────────────┐                    │
+    │          │                                  │                    │
+    │  ┌───────▼──────────────────┐  ┌───────────▼────────────────┐  │
+    │  │  Node 2: Desktop AMD GPU │  │  Node 3: Laptop Intel      │  │
+    │  │  (192.168.1.101)         │  │  (192.168.1.102)           │  │
+    │  ├──────────────────────────┤  ├────────────────────────────┤  │
+    │  │  • Worker Small (GPU)    │  │  • Worker Pico (CPU-only)  │  │
+    │  │  • REDIS_URL=            │  │  • REDIS_URL=              │  │
+    │  │    192.168.1.100:6379    │  │    192.168.1.100:6379      │  │
+    │  │  • ORCHESTRATOR_ADDR=    │  │  • ORCHESTRATOR_ADDR=      │  │
+    │  │    192.168.1.100:9000    │  │    192.168.1.100:9000      │  │
+    │  └──────────────────────────┘  └────────────────────────────┘  │
+    └─────────────────────────────────────────────────────────────────┘
 
-## Configuration Strategy
+------------------------------------------------------------------------
 
-### Key Principle: Host vs Container Addresses
+# # Configuration Strategy
 
-**CRITICAL**: You need **different addresses** for host-to-host communication vs Docker container networking.
+# ## Key Principle: Host vs Container Addresses
 
-| Context | Redis Address | Orchestrator Address |
-|---------|---------------|---------------------|
-| **Container → Container (same host)** | `redis:6379` | `orchestrator:9000` |
-| **Host tool → Container (same host)** | `localhost:6379` | `localhost:9000` |
-| **Host → Host (cross-network)** | `192.168.1.100:6379` | `192.168.1.100:9000` |
-| **Container → Host (cross-network)** | `192.168.1.100:6379` | `192.168.1.100:9000` |
+**CRITICAL**: You need **different addresses** for host-to-host
+communication vs Docker container networking.
 
-### Configuration Files by Node
+  -----------------------------------------------------------------------------
+  Context             Redis Address           Orchestrator Address
+  ------------------- ----------------------- ---------------------------------
+  **Container →       `redis:6379`            `orchestrator:9000`
+  Container (same                             
+  host)**                                     
 
-#### Quickstart Checklist (Coordinator + 2 Workers)
+  **Host tool →       `localhost:6379`        `localhost:9000`
+  Container (same                             
+  host)**                                     
 
-1. **Reserve LAN IPs**
-   - Coordinator (orchestrator + Redis + API): `192.168.2.10`
-   - Worker #1 (Raspberry Pi): `192.168.2.11`
-   - Worker #2 (Laptop): `192.168.2.12`
+  **Host → Host       `192.168.1.100:6379`    `192.168.1.100:9000`
+  (cross-network)**                           
 
-2. **Coordinator `.env.local`** (create if absent)
-   ```bash
-   echo "REDIS_HOST=192.168.2.10" >> .env.local
-   echo "REDIS_URL=redis://:change_me_now@192.168.2.10:6379/0" >> .env.local
-   echo "REDIS_PASSWORD=change_me_now" >> .env.local
-   echo "ORCHESTRATOR_ADVERTISE_ADDR=192.168.2.10:9000" >> .env.local
-   echo "API_SERVER_HOST=192.168.2.10" >> .env.local
-   echo "API_SERVER_PORT=8100" >> .env.local
-   echo "SERVICE_REGISTRY_ENABLED=1" >> .env.local
-   ```
-   Use the same strong password in every worker’s `REDIS_URL`.
+  **Container → Host  `192.168.1.100:6379`    `192.168.1.100:9000`
+  (cross-network)**                           
+  -----------------------------------------------------------------------------
 
-3. **Generate TLS bundle with LAN SANs**
-   ```bash
-   ./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.2.10"
-   ```
-   Copies appear in `certs/` (CA + orchestrator + worker certificates). Distribute
-   `ca.crt` plus each worker’s signed cert/key to the remote machines.
+# ## Configuration Files by Node
 
-4. **Worker `.env.local` template** (run on each worker)
-   ```bash
-   cat <<'EOF' > .env.local
-   REDIS_URL=redis://:change_me_now@192.168.2.10:6379/0
-   REDIS_PASSWORD=change_me_now
-   ORCHESTRATOR_ADDR=192.168.2.10:9000
-   SERVICE_REGISTRY_ENABLED=1
-   GRPC_CA_FILE=/opt/fluxibri/certs/ca.crt
-   GRPC_CERT_FILE=/opt/fluxibri/certs/worker.crt
-   GRPC_KEY_FILE=/opt/fluxibri/certs/worker.key
-   EOF
-   ```
-   Adjust cert paths if you place them elsewhere.
+# ### Quickstart Checklist (Coordinator + 2 Workers)
 
-5. **Start services**
-   - Coordinator: `./scripts/quickstart.sh --skip-tests && ./fluxibri devstack --non-interactive`
-   - Workers: `./scripts/quickstart.sh --prepare-only && ./worker --tier=micro` (or `small`)
-   - Validate registry: `./fluxibri nodes list` (should show both workers with LAN IPs)
+1.  **Reserve LAN IPs**
 
-#### Node 1 (Coordinator): `.env.local`
-```bash
+    - Coordinator (orchestrator + Redis + API): `192.168.2.10`
+    - Worker #1 (Raspberry Pi): `192.168.2.11`
+    - Worker #2 (Laptop): `192.168.2.12`
+
+2.  **Coordinator `.env.local`** (create if absent)
+
+    ``` bash
+    echo "REDIS_HOST=192.168.2.10" >> .env.local
+    echo "REDIS_URL=redis://:change_me_now@192.168.2.10:6379/0" >> .env.local
+    echo "REDIS_PASSWORD=change_me_now" >> .env.local
+    echo "ORCHESTRATOR_ADVERTISE_ADDR=192.168.2.10:9000" >> .env.local
+    echo "API_SERVER_HOST=192.168.2.10" >> .env.local
+    echo "API_SERVER_PORT=8100" >> .env.local
+    echo "SERVICE_REGISTRY_ENABLED=1" >> .env.local
+    ```
+
+    Use the same strong password in every worker's `REDIS_URL`.
+
+3.  **Generate TLS bundle with LAN SANs**
+
+    ``` bash
+    ./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.2.10"
+    ```
+
+    Copies appear in `certs/` (CA + orchestrator + worker certificates).
+    Distribute `ca.crt` plus each worker's signed cert/key to the remote
+    machines.
+
+4.  **Worker `.env.local` template** (run on each worker)
+
+    ``` bash
+    cat <<'EOF' > .env.local
+    REDIS_URL=redis://:change_me_now@192.168.2.10:6379/0
+    REDIS_PASSWORD=change_me_now
+    ORCHESTRATOR_ADDR=192.168.2.10:9000
+    SERVICE_REGISTRY_ENABLED=1
+    GRPC_CA_FILE=/opt/fluxibri/certs/ca.crt
+    GRPC_CERT_FILE=/opt/fluxibri/certs/worker.crt
+    GRPC_KEY_FILE=/opt/fluxibri/certs/worker.key
+    EOF
+    ```
+
+    Adjust cert paths if you place them elsewhere.
+
+5.  **Start services**
+
+    - Coordinator:
+        `./scripts/quickstart.sh --skip-tests && ./fluxibri devstack --non-interactive`
+    - Workers:
+        `./scripts/quickstart.sh --prepare-only && ./worker --tier=micro`
+        (or `small`)
+    - Validate registry: `./fluxibri nodes list` (should show both
+        workers with LAN IPs)
+
+# ### Node 1 (Coordinator): `.env.local`
+
+``` bash
 # =============================================================================
 # Node 1: Coordinator (192.168.1.100)
 # =============================================================================
@@ -172,8 +195,9 @@ LLAMA_N_GPU_LAYERS=0  # CPU-only
 MAKE_JOBS=8
 ```
 
-#### Node 2 (GPU Worker): `.env.local`
-```bash
+# ### Node 2 (GPU Worker): `.env.local`
+
+``` bash
 # =============================================================================
 # Node 2: GPU Worker (192.168.1.101)
 # =============================================================================
@@ -212,8 +236,9 @@ LLAMA_N_GPU_LAYERS=32  # Offload to GPU
 MAKE_JOBS=12
 ```
 
-#### Node 3 (CPU Worker): `.env.local`
-```bash
+# ### Node 3 (CPU Worker): `.env.local`
+
+``` bash
 # =============================================================================
 # Node 3: CPU Worker (192.168.1.102)
 # =============================================================================
@@ -251,19 +276,19 @@ LLAMA_N_GPU_LAYERS=0  # CPU-only
 MAKE_JOBS=4
 ```
 
----
+------------------------------------------------------------------------
 
-## Step-by-Step Setup
+# # Step-by-Step Setup
 
-### 1. Prepare Coordinator (Node 1)
+# ## 1. Prepare Coordinator (Node 1)
 
 **Goal**: Set up Redis and Orchestrator to accept remote connections.
 
-#### 1.1 Update Docker Compose for Network Exposure
+# ### 1.1 Update Docker Compose for Network Exposure
 
 Edit `deploy/compose/docker-compose.yml` on Node 1:
 
-```yaml
+``` yaml
 services:
   redis:
     image: redis/redis-stack-server:7.2.0-v9
@@ -300,9 +325,9 @@ services:
       - fluxibri
 ```
 
-#### 1.2 Generate Network-Wide TLS Certificates
+# ### 1.2 Generate Network-Wide TLS Certificates
 
-```bash
+``` bash
 # On Node 1 (Coordinator)
 cd /home/matthias/fluxibri_core
 
@@ -327,18 +352,18 @@ cd /home/matthias/fluxibri_core
 openssl x509 -in certs/coordinator.crt -text -noout | grep -A1 "Subject Alternative Name"
 ```
 
-#### 1.3 Configure Firewall
+# ### 1.3 Configure Firewall
 
-```bash
+``` bash
 # On Node 1 (if using ufw/firewalld)
 sudo ufw allow from 192.168.1.0/24 to any port 6379 comment 'Redis for Fluxibri workers'
 sudo ufw allow from 192.168.1.0/24 to any port 9000 comment 'Orchestrator gRPC'
 sudo ufw allow from 192.168.1.0/24 to any port 8100 comment 'API Server HTTP'
 ```
 
-#### 1.4 Start Coordinator Stack
+# ### 1.4 Start Coordinator Stack
 
-```bash
+``` bash
 # Set Redis password in .env.local
 echo "REDIS_PASSWORD=$(openssl rand -base64 32)" >> .env.local
 
@@ -350,13 +375,13 @@ echo "REDIS_PASSWORD=$(openssl rand -base64 32)" >> .env.local
 ./fluxibri status
 ```
 
-### 2. Prepare Worker Nodes (Node 2 & 3)
+# ## 2. Prepare Worker Nodes (Node 2 & 3)
 
 **Goal**: Install workers that auto-register with the coordinator.
 
-#### 2.1 Copy Fluxibri Binaries
+# ### 2.1 Copy Fluxibri Binaries
 
-```bash
+``` bash
 # On Node 1: Build worker binaries
 ./scripts/quickstart.sh --build-only
 
@@ -375,9 +400,9 @@ scp fluxibri-worker.tar.gz user@192.168.1.101:/opt/fluxibri/
 scp fluxibri-worker.tar.gz user@192.168.1.102:/opt/fluxibri/
 ```
 
-#### 2.2 Extract and Configure on Worker Nodes
+# ### 2.2 Extract and Configure on Worker Nodes
 
-```bash
+``` bash
 # On Node 2 (192.168.1.101)
 ssh user@192.168.1.101
 cd /opt/fluxibri
@@ -401,9 +426,9 @@ EOF
 # Repeat similar steps for Node 3 (worker_pico)
 ```
 
-#### 2.3 Start Workers
+# ### 2.3 Start Workers
 
-```bash
+``` bash
 # On Node 2 (GPU Worker)
 ./bin/worker_small \
   --tier small \
@@ -418,7 +443,8 @@ EOF
 ```
 
 **Systemd Service Example** (Node 2):
-```ini
+
+``` ini
 [Unit]
 Description=Fluxibri Worker Small (GPU)
 After=network-online.target
@@ -440,11 +466,11 @@ RestartSec=10s
 WantedBy=multi-user.target
 ```
 
-### 3. Verify Multi-Node Deployment
+# ## 3. Verify Multi-Node Deployment
 
-#### 3.1 Check Service Registry
+# ### 3.1 Check Service Registry
 
-```bash
+``` bash
 # On Node 1 (Coordinator)
 redis-cli -h localhost -p 6379 -a your_password KEYS "fluxibri:registry:*"
 
@@ -455,9 +481,9 @@ redis-cli -h localhost -p 6379 -a your_password KEYS "fluxibri:registry:*"
 # fluxibri:registry:orchestrator::orchestrator--1729267890456789012
 ```
 
-#### 3.2 Check Worker Health Endpoints
+# ### 3.2 Check Worker Health Endpoints
 
-```bash
+``` bash
 # From Node 1, check remote workers
 curl http://192.168.1.101:8082/health  # Node 2 (GPU)
 curl http://192.168.1.102:8080/health  # Node 3 (CPU)
@@ -465,9 +491,9 @@ curl http://192.168.1.102:8080/health  # Node 3 (CPU)
 # Expected: {"status":"healthy","tier":"small","uptime":"120s"}
 ```
 
-#### 3.3 Run Test Query
+# ### 3.3 Run Test Query
 
-```bash
+``` bash
 # On Node 1 (Coordinator)
 ./fluxibri ask "What is the capital of France?"
 
@@ -476,15 +502,16 @@ docker logs compose-orchestrator-1 | grep "Dispatched job"
 # Expected: Job dispatched to worker at 192.168.1.101:8082 (small tier)
 ```
 
----
+------------------------------------------------------------------------
 
-## Docker Compose Override Pattern
+# # Docker Compose Override Pattern
 
-**Alternative**: Use Docker Compose override files for cleaner separation.
+**Alternative**: Use Docker Compose override files for cleaner
+separation.
 
-### `deploy/compose/docker-compose.override.yml` (Node 1)
+# ## `deploy/compose/docker-compose.override.yml` (Node 1)
 
-```yaml
+``` yaml
 version: '3.8'
 
 services:
@@ -509,22 +536,23 @@ services:
 ```
 
 **Usage**:
-```bash
+
+``` bash
 # Automatically merges with docker-compose.yml
 docker compose -f deploy/compose/docker-compose.yml \
                -f deploy/compose/docker-compose.override.yml \
                up -d
 ```
 
----
+------------------------------------------------------------------------
 
-## Security Considerations
+# # Security Considerations
 
-### 1. Redis Password (MANDATORY)
+# ## 1. Redis Password (MANDATORY)
 
 **Never expose Redis without authentication in a network deployment.**
 
-```bash
+``` bash
 # Generate strong password
 openssl rand -base64 32
 
@@ -532,45 +560,46 @@ openssl rand -base64 32
 REDIS_PASSWORD=your_generated_password_here
 ```
 
-### 2. TLS Certificate Validation
+# ## 2. TLS Certificate Validation
 
 **Ensure all worker certificates are signed by the same CA:**
 
-```bash
+``` bash
 # Verify certificate chain
 openssl verify -CAfile certs/ca.crt certs/worker_gpu.crt
 # Expected: certs/worker_gpu.crt: OK
 ```
 
-### 3. Firewall Rules
+# ## 3. Firewall Rules
 
 **Restrict access to trusted IPs only:**
 
-```bash
+``` bash
 # Node 1: Only allow specific worker IPs
 sudo ufw allow from 192.168.1.101 to any port 6379
 sudo ufw allow from 192.168.1.102 to any port 6379
 sudo ufw deny from any to any port 6379  # Deny others
 ```
 
-### 4. Network Isolation
+# ## 4. Network Isolation
 
 **Use VLANs or VPNs for production:**
 
-- Option 1: Dedicated VLAN (192.168.100.0/24)
-- Option 2: WireGuard mesh network
-- Option 3: Kubernetes with NetworkPolicies
+-   Option 1: Dedicated VLAN (192.168.100.0/24)
+-   Option 2: WireGuard mesh network
+-   Option 3: Kubernetes with NetworkPolicies
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Issue: Workers can't connect to Redis
+# ## Issue: Workers can't connect to Redis
 
 **Symptoms**: Worker logs show "dial tcp: connection refused"
 
 **Diagnosis**:
-```bash
+
+``` bash
 # On worker node, test Redis connectivity
 telnet 192.168.1.100 6379
 # Or:
@@ -580,14 +609,16 @@ nc -zv 192.168.1.100 6379
 sudo ufw status | grep 6379
 ```
 
-**Solution**: Ensure Redis is bound to 0.0.0.0 (not 127.0.0.1) and firewall allows traffic.
+**Solution**: Ensure Redis is bound to 0.0.0.0 (not 127.0.0.1) and
+firewall allows traffic.
 
-### Issue: Workers register but orchestrator can't connect
+# ## Issue: Workers register but orchestrator can't connect
 
 **Symptoms**: Worker appears in registry but gRPC calls fail
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check registered address
 redis-cli -h 192.168.1.100 -a password GET "fluxibri:registry:worker:small:*"
 
@@ -595,30 +626,35 @@ redis-cli -h 192.168.1.100 -a password GET "fluxibri:registry:worker:small:*"
 grpcurl -insecure 192.168.1.101:8082 list
 ```
 
-**Solution**: Ensure `WORKER_SMALL_ADDR` uses public IP (192.168.1.101:8082), not localhost.
+**Solution**: Ensure `WORKER_SMALL_ADDR` uses public IP
+(192.168.1.101:8082), not localhost.
 
-### Issue: TLS handshake failures
+# ## Issue: TLS handshake failures
 
-**Symptoms**: "x509: certificate is valid for localhost, not 192.168.1.100"
+**Symptoms**: "x509: certificate is valid for localhost, not
+192.168.1.100"
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check certificate SANs
 openssl x509 -in certs/coordinator.crt -text -noout | grep -A1 "Subject Alternative Name"
 ```
 
 **Solution**: Regenerate certificates with all node IPs in SANs:
-```bash
+
+``` bash
 ./scripts/setup_tls.sh --cert-name coordinator \
   --san "DNS:orchestrator,DNS:localhost,IP:192.168.1.100,IP:192.168.1.101,IP:192.168.1.102"
 ```
 
-### Issue: Service registry shows stale nodes
+# ## Issue: Service registry shows stale nodes
 
 **Symptoms**: Worker node is offline but still appears in discovery
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check TTL on registry keys
 redis-cli -h localhost -a password TTL "fluxibri:registry:worker:small:worker-small-123"
 # If returns -1: key has no expiration (bug)
@@ -626,38 +662,40 @@ redis-cli -h localhost -a password TTL "fluxibri:registry:worker:small:worker-sm
 ```
 
 **Solution**: Wait for TTL expiration (30s default) or manually delete:
-```bash
+
+``` bash
 redis-cli -h localhost -a password DEL "fluxibri:registry:worker:small:worker-small-123"
 ```
 
----
+------------------------------------------------------------------------
 
-## Performance Optimization
+# # Performance Optimization
 
-### 1. Redis Connection Pooling
+# ## 1. Redis Connection Pooling
 
 **For high-throughput deployments, increase pool size:**
 
-```bash
+``` bash
 # Node 1 .env.local
 REDIS_POOL_SIZE=200  # Default: 100
 ```
 
-### 2. Service Discovery Caching
+# ## 2. Service Discovery Caching
 
 **Workers cache discovery results for 1s to reduce Redis load.**
 
 Monitor cache hit rate:
-```bash
+
+``` bash
 # Check Prometheus metrics
 curl http://192.168.1.100:9090/metrics | grep discovery_cache_hits
 ```
 
-### 3. Heartbeat Interval Tuning
+# ## 3. Heartbeat Interval Tuning
 
 **Trade-off: Faster failover detection vs Redis load**
 
-```bash
+``` bash
 # Aggressive (faster failover, higher Redis load)
 SERVICE_REGISTRY_TTL_SEC=15
 SERVICE_REGISTRY_HEARTBEAT_INTERVAL_SEC=5
@@ -667,71 +705,91 @@ SERVICE_REGISTRY_TTL_SEC=60
 SERVICE_REGISTRY_HEARTBEAT_INTERVAL_SEC=20
 ```
 
----
+------------------------------------------------------------------------
 
-## Migration Path to Production
+# # Migration Path to Production
 
-### Phase 1: Local Network (Current Guide)
-- ✅ Manual worker deployment
-- ✅ Single Redis instance
-- ✅ Static IP addresses
-- ✅ Self-signed TLS certificates
+# ## Phase 1: Local Network (Current Guide)
 
-### Phase 2: Kubernetes (Future)
-- ⏳ Redis Cluster (HA)
-- ⏳ Orchestrator StatefulSet (HA)
-- ⏳ Worker DaemonSet (auto-scaling)
-- ⏳ Service mesh (Istio/Linkerd)
+-   ✅ Manual worker deployment
+-   ✅ Single Redis instance
+-   ✅ Static IP addresses
+-   ✅ Self-signed TLS certificates
 
-See `docs/architecture/Multinode_Implementation_Plan.md` for full roadmap.
+# ## Phase 2: Kubernetes (Future)
 
----
+-   ⏳ Redis Cluster (HA)
+-   ⏳ Orchestrator StatefulSet (HA)
+-   ⏳ Worker DaemonSet (auto-scaling)
+-   ⏳ Service mesh (Istio/Linkerd)
 
-## Configuration Reference
+See `docs/architecture/Multinode_Implementation_Plan.md` for full
+roadmap.
 
-### Environment Variables for Multi-Node
+------------------------------------------------------------------------
 
-| Variable | Node 1 (Coordinator) | Node 2/3 (Workers) | Description |
-|----------|---------------------|--------------------|-------------|
-| `REDIS_HOST` | `0.0.0.0` | `192.168.1.100` | Redis bind address |
-| `REDIS_PASSWORD` | `<password>` | `<same>` | Redis authentication |
-| `ORCHESTRATOR_ADVERTISE_ADDR` | `192.168.1.100:9000` | N/A | Orchestrator public address |
-| `ORCHESTRATOR_ADDR` | `localhost:9000` | `192.168.1.100:9000` | Orchestrator client address |
-| `SERVICE_REGISTRY_ENABLED` | `1` | `1` | Enable auto-discovery |
-| `WORKER_*_ADDR` | `192.168.1.100:808X` | `192.168.1.10X:808X` | Worker advertise address |
+# # Configuration Reference
 
-### Port Assignments
+# ## Environment Variables for Multi-Node
 
-| Service | Port | Protocol | Exposed to Network? |
-|---------|------|----------|---------------------|
-| Redis | 6379 | TCP | ✅ Yes (coordinator) |
-| Orchestrator gRPC | 9000 | gRPC/TLS | ✅ Yes (coordinator) |
-| API Server HTTP | 8100 | HTTP/TLS | ✅ Yes (coordinator) |
-| Worker Health | 8080-8082 | HTTP | ✅ Yes (all workers) |
-| Retriever gRPC | 9001 | gRPC/TLS | ❌ Local only |
-| Prometheus | 9090 | HTTP | ❌ Local only (optional) |
+  -----------------------------------------------------------------------------------------------
+  Variable                        Node 1 (Coordinator)    Node 2/3 (Workers)     Description
+  ------------------------------- ----------------------- ---------------------- ----------------
+  `REDIS_HOST`                    `0.0.0.0`               `192.168.1.100`        Redis bind
+                                                                                 address
 
----
+  `REDIS_PASSWORD`                `<password>`            `<same>`               Redis
+                                                                                 authentication
 
-## References
+  `ORCHESTRATOR_ADVERTISE_ADDR`   `192.168.1.100:9000`    N/A                    Orchestrator
+                                                                                 public address
 
-- **Service Discovery Architecture**: `docs/technical/architecture/Network_Topology_And_Node_Discovery_2025-10-18.md`
-- **Service Registry Implementation**: `pkg/registry/service_registry.go`
-- **Multi-Node Roadmap**: `docs/architecture/Multinode_Implementation_Plan.md`
-- **TLS Setup Script**: `scripts/setup_tls.sh`
-- **Configuration Hierarchy**: `AGENTS.md` (Environment Configuration section)
+  `ORCHESTRATOR_ADDR`             `localhost:9000`        `192.168.1.100:9000`   Orchestrator
+                                                                                 client address
 
----
+  `SERVICE_REGISTRY_ENABLED`      `1`                     `1`                    Enable
+                                                                                 auto-discovery
 
-## Quick Start Checklist
+  `WORKER_*_ADDR`                 `192.168.1.100:808X`    `192.168.1.10X:808X`   Worker advertise
+                                                                                 address
+  -----------------------------------------------------------------------------------------------
 
-- [ ] **Node 1**: Generate Redis password, update `.env.local`
-- [ ] **Node 1**: Generate TLS certificates with network SANs
-- [ ] **Node 1**: Update `docker-compose.yml` to bind 0.0.0.0
-- [ ] **Node 1**: Configure firewall rules
-- [ ] **Node 1**: Start stack, verify Redis/Orchestrator accessible
-- [ ] **Node 2/3**: Copy worker binaries and certificates
-- [ ] **Node 2/3**: Create `.env.local` with coordinator IPs
-- [ ] **Node 2/3**: Start worker services
-- [ ] **All Nodes**: Verify service registry shows all workers
-- [ ] **Node 1**: Run test query, confirm distributed execution
+# ## Port Assignments
+
+  Service             Port        Protocol   Exposed to Network?
+  ------------------- ----------- ---------- --------------------------
+  Redis               6379        TCP        ✅ Yes (coordinator)
+  Orchestrator gRPC   9000        gRPC/TLS   ✅ Yes (coordinator)
+  API Server HTTP     8100        HTTP/TLS   ✅ Yes (coordinator)
+  Worker Health       8080-8082   HTTP       ✅ Yes (all workers)
+  Retriever gRPC      9001        gRPC/TLS   ❌ Local only
+  Prometheus          9090        HTTP       ❌ Local only (optional)
+
+------------------------------------------------------------------------
+
+# # References
+
+-   **Service Discovery Architecture**:
+    `docs/technical/architecture/Network_Topology_And_Node_Discovery_2025-10-18.md`
+-   **Service Registry Implementation**:
+    `pkg/registry/service_registry.go`
+-   **Multi-Node Roadmap**:
+    `docs/architecture/Multinode_Implementation_Plan.md`
+-   **TLS Setup Script**: `scripts/setup_tls.sh`
+-   **Configuration Hierarchy**: `AGENTS.md` (Environment Configuration
+    section)
+
+------------------------------------------------------------------------
+
+# # Quick Start Checklist
+
+-   [ ] **Node 1**: Generate Redis password, update `.env.local`
+-   [ ] **Node 1**: Generate TLS certificates with network SANs
+-   [ ] **Node 1**: Update `docker-compose.yml` to bind 0.0.0.0
+-   [ ] **Node 1**: Configure firewall rules
+-   [ ] **Node 1**: Start stack, verify Redis/Orchestrator accessible
+-   [ ] **Node 2/3**: Copy worker binaries and certificates
+-   [ ] **Node 2/3**: Create `.env.local` with coordinator IPs
+-   [ ] **Node 2/3**: Start worker services
+-   [ ] **All Nodes**: Verify service registry shows all workers
+-   [ ] **Node 1**: Run test query, confirm distributed execution

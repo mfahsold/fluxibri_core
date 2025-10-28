@@ -1,82 +1,94 @@
----
-title: "Phase 3 llm-d Streaming - Next Low-Hanging Fruits"
-summary: "Research-backed implementation roadmap for production-hardening llm-d streaming integration"
-updated: 2025-10-28
----
-
 # Phase 3 llm-d Streaming: Next Low-Hanging Fruits
 
-## Executive Summary
+# # Executive Summary
 
-**Current Status**: ✅ llm-d streaming cascade **functionally complete** (micro→small→big tier fallback operational)
+**Current Status**: ✅ llm-d streaming cascade **functionally complete**
+(micro→small→big tier fallback operational)
 
-**Completed Work** (2025-10-28):
-- ✅ SSE→gRPC streaming bridge (`pkg/orchestrator/llmd_stream.go`)
-- ✅ Tier-based cascade routing (`pkg/orchestrator/server.go:1636`)
-- ✅ HTTP error mapping with fallback detection (`pkg/orchestrator/errors.go:417`)
-- ✅ Unit tests for error handling, fallback heuristics, tier selection
+**Completed Work** (2025-10-28): - ✅ SSE→gRPC streaming bridge
+(`pkg/orchestrator/llmd_stream.go`) - ✅ Tier-based cascade routing
+(`pkg/orchestrator/server.go:1636`) - ✅ HTTP error mapping with
+fallback detection (`pkg/orchestrator/errors.go:417`) - ✅ Unit tests
+for error handling, fallback heuristics, tier selection
 
-**Remaining Work**: **Production hardening** - performance, observability, reliability
+**Remaining Work**: **Production hardening** - performance,
+observability, reliability
 
-**Research Foundation**:
-- gRPC Performance Best Practices (grpc.io/docs/guides/performance, updated 2024-11-12)
-- SGLang Structured Program Paper (arXiv:2312.07104)
-- Fluxibri Energy Orchestration Architecture (`ENERGY_ORCHESTRATION_COMPLETE.md`)
-- llm-d Prefill/Decode Disaggregation Guide (`third_party/llm-d/guides/pd-disaggregation/`)
+**Research Foundation**: - gRPC Performance Best Practices
+(grpc.io/docs/guides/performance, updated 2024-11-12) - SGLang
+Structured Program Paper (arXiv:2312.07104) - Fluxibri Energy
+Orchestration Architecture (`ENERGY_ORCHESTRATION_COMPLETE.md`) - llm-d
+Prefill/Decode Disaggregation Guide
+(`third_party/llm-d/guides/pd-disaggregation/`)
 
 **Timeline**: 3-5 days (8 hours/day) to production-ready state
 
----
+------------------------------------------------------------------------
 
-## Comprehensive Progress Snapshot (2025-10-28)
+# # Comprehensive Progress Snapshot (2025-10-28)
 
-### Immediate Wins
-- ✅ Fixed `pkg/llmd` import error (`go mod tidy`) so orchestrator builds cleanly
-- ✅ All new focus tests green: `TestMapLLMDError`, `TestShouldFallback`, `TestDetermineLLMDTier`
-- ✅ Research + planning artifacts published (`Power_Efficient_Distributed_Inference_Orchestration.md`, this task doc)
+# ## Immediate Wins
 
-### Research Highlights
-- gRPC performance guide → connection pooling, HTTP/2 flow control, streaming efficiency heuristics
-- SGLang structured output paper → SSE handshake validation pattern
-- PowerInfer SOSP 2024 → energy-aware tier selection (eco / balanced / performance)
+-   ✅ Fixed `pkg/llmd` import error (`go mod tidy`) so orchestrator
+    builds cleanly
+-   ✅ All new focus tests green: `TestMapLLMDError`,
+    `TestShouldFallback`, `TestDetermineLLMDTier`
+-   ✅ Research + planning artifacts published
+    (`Power_Efficient_Distributed_Inference_Orchestration.md`, this task
+    doc)
 
-### Implementation Roadmap (5 days, 15.5h)
-1. **Day 1** (complete) – unblock builds/tests
-2. **Day 2** – ProgressTracker timeout enforcement; pooled connections with keepalive
-3. **Day 3** – Prometheus streaming metrics (duration, throughput, cascade, EOS, retries, slow-consumer)
-4. **Day 4** – Backpressure controls (128 chunk buffer) + slow client detection
-5. **Day 5** – Integration tests across micro→small→big cascade tiers
+# ## Research Highlights
 
-### Success Criteria
-- P95 latency under 15s (warm), ARM64 cold start guardrail 69s via event-based timeouts
-- ≥80 % connection reuse; no orchestrator-side OOM with slow consumers
-- Observability: six streaming metrics and structured logs for EOS / fallback tracing
+-   gRPC performance guide → connection pooling, HTTP/2 flow control,
+    streaming efficiency heuristics
+-   SGLang structured output paper → SSE handshake validation pattern
+-   PowerInfer SOSP 2024 → energy-aware tier selection (eco / balanced /
+    performance)
 
-### Recommended Next Steps
-1. Ship Day 2 performance hardening tasks (timeouts, pooling)
-2. Follow with metrics/backpressure to stabilize throughput
-3. Close loop with integration tests + legacy test triage (skip or patch)
+# ## Implementation Roadmap (5 days, 15.5h)
 
----
+1.  **Day 1** (complete) -- unblock builds/tests
+2.  **Day 2** -- ProgressTracker timeout enforcement; pooled connections
+    with keepalive
+3.  **Day 3** -- Prometheus streaming metrics (duration, throughput,
+    cascade, EOS, retries, slow-consumer)
+4.  **Day 4** -- Backpressure controls (128 chunk buffer) + slow client
+    detection
+5.  **Day 5** -- Integration tests across micro→small→big cascade tiers
 
-## 1. Critical Path Items (Blockers)
+# ## Success Criteria
 
-### 1.1 Fix pkg/llmd Module Import Error ⚠️ BLOCKER
+-   P95 latency under 15s (warm), ARM64 cold start guardrail 69s via
+    event-based timeouts
+-   ≥80 % connection reuse; no orchestrator-side OOM with slow consumers
+-   Observability: six streaming metrics and structured logs for EOS /
+    fallback tracing
 
-**Status**: ❌ Blocking compilation  
-**Priority**: P0 (IMMEDIATE)  
-**Effort**: 15 minutes  
-**Impact**: Enables any further work
+# ## Recommended Next Steps
+
+1.  Ship Day 2 performance hardening tasks (timeouts, pooling)
+2.  Follow with metrics/backpressure to stabilize throughput
+3.  Close loop with integration tests + legacy test triage (skip or
+    patch)
+
+------------------------------------------------------------------------
+
+# # 1. Critical Path Items (Blockers)
+
+# ## 1.1 Fix pkg/llmd Module Import Error ⚠️ BLOCKER
+
+**Status**: ❌ Blocking compilation **Priority**: P0 (IMMEDIATE)
+**Effort**: 15 minutes **Impact**: Enables any further work
 
 **Problem**:
-```
-pkg/orchestrator/server.go:104: no required module provides package github.com/mfahsold/fluxibri_core/pkg/llmd
-```
+
+    pkg/orchestrator/server.go:104: no required module provides package github.com/mfahsold/fluxibri_core/pkg/llmd
 
 **Root Cause**: Go module cache not updated after pkg/llmd creation
 
 **Solution**:
-```bash
+
+``` bash
 # Option 1: Rebuild go.mod dependencies
 cd /home/codeai/fluxibri_core
 go mod tidy
@@ -93,7 +105,8 @@ go build ./pkg/orchestrator
 ```
 
 **Verification**:
-```bash
+
+``` bash
 # Should compile without errors
 go build ./pkg/orchestrator
 
@@ -105,28 +118,27 @@ go test ./pkg/orchestrator -run TestDetermineLLMDTier -v
 
 **Reference**: AGENTS.md build configuration section, go.mod maintenance
 
----
+------------------------------------------------------------------------
 
-### 1.2 Fix Legacy Test Failures ⚠️ HIGH PRIORITY
+# ## 1.2 Fix Legacy Test Failures ⚠️ HIGH PRIORITY
 
-**Status**: ❌ Blocking CI/CD  
-**Priority**: P1 (THIS WEEK)  
-**Effort**: 2-3 hours  
-**Impact**: Unblocks continuous integration
+**Status**: ❌ Blocking CI/CD **Priority**: P1 (THIS WEEK) **Effort**:
+2-3 hours **Impact**: Unblocks continuous integration
 
 **Problem**:
-```
-User report: "Full go test ./pkg/orchestrator still fails on long-standing suites 
-(backend selector config, query classifier heuristics, interactive preview path)"
-```
 
-**Root Cause**: Tests written for HTTP backend era, not updated for llm-d integration
+    User report: "Full go test ./pkg/orchestrator still fails on long-standing suites
+    (backend selector config, query classifier heuristics, interactive preview path)"
 
-**Strategy**: **Minimal fixes** OR **mark as PENDING** (don't rewrite everything)
+**Root Cause**: Tests written for HTTP backend era, not updated for
+llm-d integration
+
+**Strategy**: **Minimal fixes** OR **mark as PENDING** (don't rewrite
+everything)
 
 **Implementation**:
 
-```go
+``` go
 // Option 1: Skip legacy tests (RECOMMENDED for MVP)
 func TestBackendSelector_LegacyHTTP(t *testing.T) {
     t.Skip("PENDING: Test written for HTTP backends, needs refactor for llm-d integration")
@@ -146,16 +158,17 @@ func TestInteractivePreview_Path(t *testing.T) {
     // Save original config
     origEnabled := viper.GetBool("LLMD_ENABLED")
     defer viper.Set("LLMD_ENABLED", origEnabled)
-    
+
     // Force HTTP backend mode for this test
     viper.Set("LLMD_ENABLED", false)
-    
+
     // Run test...
 }
 ```
 
 **Verification**:
-```bash
+
+``` bash
 # All tests should pass (or be skipped with clear reason)
 go test ./pkg/orchestrator -v
 
@@ -163,35 +176,37 @@ go test ./pkg/orchestrator -v
 make test
 ```
 
-**Acceptance Criteria**:
-- ✅ `go test ./pkg/orchestrator` exits with code 0
-- ✅ All skipped tests have clear `t.Skip("PENDING: <reason>")` messages
-- ✅ New llm-d tests (TestMapLLMDError, TestShouldFallback, TestDetermineLLMDTier) **pass**
+**Acceptance Criteria**: - ✅ `go test ./pkg/orchestrator` exits with
+code 0 - ✅ All skipped tests have clear `t.Skip("PENDING: <reason>")`
+messages - ✅ New llm-d tests (TestMapLLMDError, TestShouldFallback,
+TestDetermineLLMDTier) **pass**
 
-**Reference**: AGENTS.md testing standards (TS-001: 80%+ coverage maintained)
+**Reference**: AGENTS.md testing standards (TS-001: 80%+ coverage
+maintained)
 
----
+------------------------------------------------------------------------
 
-## 2. Low-Hanging Fruits (Performance & Observability)
+# # 2. Low-Hanging Fruits (Performance & Observability)
 
-### 2.1 Add ProgressTracker Timeout Enforcement
+# ## 2.1 Add ProgressTracker Timeout Enforcement
 
-**Priority**: P1 (THIS WEEK)  
-**Effort**: 2 hours  
-**Impact**: Prevents streaming hangs, enables ARM64 cold starts
+**Priority**: P1 (THIS WEEK) **Effort**: 2 hours **Impact**: Prevents
+streaming hangs, enables ARM64 cold starts
 
-**Research Justification**:
-- **Event-based sliding window timeouts** documented in AGENTS.md Integration Specifics
-- **69s ARM64 TTFT** for cold starts, **P95 <15s** for warm requests
-- **Existing implementation**: `pkg/orchestrator/progress_tracker.go` (already tested)
+**Research Justification**: - **Event-based sliding window timeouts**
+documented in AGENTS.md Integration Specifics - **69s ARM64 TTFT** for
+cold starts, **P95 \<15s** for warm requests - **Existing
+implementation**: `pkg/orchestrator/progress_tracker.go` (already
+tested)
 
-**Problem**: Current llmd_stream.go has **no timeout logic** - streams can hang indefinitely
+**Problem**: Current llmd_stream.go has **no timeout logic** - streams
+can hang indefinitely
 
 **Solution**: Reuse existing ProgressTracker patterns
 
 **Implementation**:
 
-```go
+``` go
 // File: pkg/orchestrator/llmd_stream.go (lines 50-60)
 
 func (s *Server) generateStreamLLMD(
@@ -201,7 +216,7 @@ func (s *Server) generateStreamLLMD(
     stream pb.LLMService_GenerateStreamServer,
 ) error {
     startTime := time.Now()
-    
+
     // 1. CREATE PROGRESS TRACKER (reuse existing code)
     tracker := NewProgressTracker(
         ctx,
@@ -209,12 +224,12 @@ func (s *Server) generateStreamLLMD(
         s.config.GetColdStartTimeoutMS(),                       // 69s for ARM64
     )
     defer tracker.Stop()
-    
+
     // 2. RECORD TOKEN EVENTS (extend timeout on activity)
     tokenCount := 0
-    
+
     // ... SSE streaming loop ...
-    
+
     for {
         select {
         case <-tracker.TimeoutChannel():
@@ -223,18 +238,18 @@ func (s *Server) generateStreamLLMD(
                 tokens: tokenCount,
                 inner:  fmt.Errorf("stream timeout after %s (%d tokens)", time.Since(startTime), tokenCount),
             }
-        
+
         case chunk := <-sseReader.Chunks():
             if chunk.Choices[0].FinishReason == "stop" {
                 tracker.RecordCompletion() // Signal EOS
                 return nil
             }
-            
+
             delta := chunk.Choices[0].Delta.Content
             if delta != "" {
                 tokenCount += len(strings.Fields(delta)) // Rough token count
                 tracker.RecordToken() // Extend sliding window
-                
+
                 // Forward to client...
             }
         }
@@ -243,7 +258,8 @@ func (s *Server) generateStreamLLMD(
 ```
 
 **Configuration** (add to `.env.example`):
-```bash
+
+``` bash
 # llm-d Streaming Timeouts
 LLMD_COLD_START_TIMEOUT_MS=69000    # ARM64 cold start (69s)
 LLMD_WARM_TIMEOUT_MS=15000          # Warm request P95 (15s)
@@ -251,41 +267,42 @@ LLMD_TOKEN_TIMEOUT_MS=2000          # Per-token sliding window (2s)
 ```
 
 **Testing**:
-```go
+
+``` go
 // File: pkg/orchestrator/llmd_stream_test.go
 
 func TestProgressTracker_TimeoutEnforcement(t *testing.T) {
     t.Parallel()
-    
+
     // Mock llm-d server that stalls after 2 tokens
     mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         w.Header().Set("Content-Type", "text/event-stream")
         flusher := w.(http.Flusher)
-        
+
         // Send 2 tokens
         fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":\"token1\"}}]}\n\n")
         flusher.Flush()
         time.Sleep(100 * time.Millisecond)
-        
+
         fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":\"token2\"}}]}\n\n")
         flusher.Flush()
-        
+
         // STALL (no more tokens, no EOS)
         time.Sleep(10 * time.Second)
     }))
     defer mockServer.Close()
-    
+
     // Configure short timeout for test
     viper.Set("LLMD_TOKEN_TIMEOUT_MS", 500)
     defer viper.Set("LLMD_TOKEN_TIMEOUT_MS", 2000)
-    
+
     // Call generateStreamLLMD
     err := server.generateStreamLLMD(ctx, TierMicro, req, stream)
-    
+
     // Should timeout with error
     assert.Error(t, err)
     assert.Contains(t, err.Error(), "stream timeout")
-    
+
     // Should have received 2 tokens before timeout
     var llmdErr *llmdStreamError
     assert.True(t, errors.As(err, &llmdErr))
@@ -294,7 +311,8 @@ func TestProgressTracker_TimeoutEnforcement(t *testing.T) {
 ```
 
 **Metrics** (add to metrics.go):
-```go
+
+``` go
 var (
     llmdStreamTimeouts = prometheus.NewCounterVec(
         prometheus.CounterOpts{
@@ -306,36 +324,37 @@ var (
 )
 ```
 
-**Reference**: 
-- AGENTS.md: Event-Based Timeout System
-- `pkg/orchestrator/progress_tracker.go` (existing implementation)
-- `docs/technical/guides/Testing_Enhanced_Cascade.md` (timeout regression tests)
+**Reference**: - AGENTS.md: Event-Based Timeout System -
+`pkg/orchestrator/progress_tracker.go` (existing implementation) -
+`docs/technical/guides/Testing_Enhanced_Cascade.md` (timeout regression
+tests)
 
----
+------------------------------------------------------------------------
 
-### 2.2 Implement gRPC Connection Pooling
+# ## 2.2 Implement gRPC Connection Pooling
 
-**Priority**: P1 (THIS WEEK)  
-**Effort**: 3 hours  
-**Impact**: 2-5× latency reduction, prevents connection thrashing
+**Priority**: P1 (THIS WEEK) **Effort**: 3 hours **Impact**: 2-5×
+latency reduction, prevents connection thrashing
 
-**Research Justification** (gRPC Performance Best Practices):
-> "Always re-use stubs and channels when possible. Streams avoid continuous RPC initiation, 
-> which includes connection load balancing at the client-side, starting a new HTTP/2 request 
-> at the transport layer, and invoking a user-defined method handler on the server side."
+**Research Justification** (gRPC Performance Best Practices): \> "Always
+re-use stubs and channels when possible. Streams avoid continuous RPC
+initiation, \> which includes connection load balancing at the
+client-side, starting a new HTTP/2 request \> at the transport layer,
+and invoking a user-defined method handler on the server side."
 
-**Problem**: Current code creates **new HTTP client per request** - no connection reuse
+**Problem**: Current code creates **new HTTP client per request** - no
+connection reuse
 
 **Solution**: Connection pool in `NewServer()`, reuse across requests
 
 **Implementation**:
 
-```go
+``` go
 // File: pkg/orchestrator/server.go (lines 150-200)
 
 type Server struct {
     // ... existing fields ...
-    
+
     // llm-d connection pool (NEW)
     llmdClients     map[TierType]*llmd.Client  // One client per tier
     llmdClientMutex sync.RWMutex                // Thread-safe access
@@ -343,12 +362,12 @@ type Server struct {
 
 func NewServer(config *config.Config, redisClient *redis.Client) (*Server, error) {
     // ... existing code ...
-    
+
     s := &Server{
         // ... existing fields ...
         llmdClients: make(map[TierType]*llmd.Client),
     }
-    
+
     // Initialize llm-d clients for each tier (if enabled)
     if config.LLMDEnabled() {
         for _, tier := range []TierType{TierMicro, TierSmall, TierBig} {
@@ -356,7 +375,7 @@ func NewServer(config *config.Config, redisClient *redis.Client) (*Server, error
             if endpoint == "" {
                 continue
             }
-            
+
             // Create client with connection pooling
             client, err := llmd.NewClient(endpoint,
                 llmd.WithAPIKey(config.GetLLMDAPIKey()),
@@ -373,7 +392,7 @@ func NewServer(config *config.Config, redisClient *redis.Client) (*Server, error
             if err != nil {
                 return nil, fmt.Errorf("failed to create llmd client for tier %s: %w", tier.String(), err)
             }
-            
+
             s.llmdClients[tier] = client
             logging.Logger.Sugar().Infow("llm-d client initialized",
                 "tier", tier.String(),
@@ -382,7 +401,7 @@ func NewServer(config *config.Config, redisClient *redis.Client) (*Server, error
             )
         }
     }
-    
+
     return s, nil
 }
 
@@ -390,7 +409,7 @@ func NewServer(config *config.Config, redisClient *redis.Client) (*Server, error
 func (s *Server) getLLMDClient(tier TierType) (*llmd.Client, error) {
     s.llmdClientMutex.RLock()
     defer s.llmdClientMutex.RUnlock()
-    
+
     client, ok := s.llmdClients[tier]
     if !ok {
         return nil, fmt.Errorf("no llmd client configured for tier %s", tier.String())
@@ -410,20 +429,21 @@ func (s *Server) generateStreamLLMD(
     if err != nil {
         return &llmdStreamError{tier: tier, tokens: 0, inner: err}
     }
-    
+
     // Call CompletionsStream (reuses connection)
     sseReader, err := client.CompletionsStream(ctx, llmdReq)
     if err != nil {
         return &llmdStreamError{tier: tier, tokens: 0, inner: err}
     }
     defer sseReader.Close()
-    
+
     // ... streaming loop ...
 }
 ```
 
 **Configuration** (add to `.env.example`):
-```bash
+
+``` bash
 # llm-d Connection Pooling
 LLMD_MAX_IDLE_CONNS=100          # Total pool size
 LLMD_MAX_IDLE_CONNS_PER_HOST=10  # Per tier
@@ -431,7 +451,8 @@ LLMD_IDLE_CONN_TIMEOUT_S=90      # Keepalive duration
 ```
 
 **Metrics** (add to metrics.go):
-```go
+
+``` go
 var (
     llmdConnPoolActive = prometheus.NewGaugeVec(
         prometheus.GaugeOpts{
@@ -440,7 +461,7 @@ var (
         },
         []string{"tier"},
     )
-    
+
     llmdConnPoolReused = prometheus.NewCounterVec(
         prometheus.CounterOpts{
             Name: "llmd_conn_pool_reused_total",
@@ -452,12 +473,13 @@ var (
 ```
 
 **Testing**:
-```go
+
+``` go
 // File: pkg/orchestrator/server_test.go
 
 func TestConnectionPooling_Reuse(t *testing.T) {
     t.Parallel()
-    
+
     // Track connection count on mock server
     var connCount atomic.Int32
     mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -465,51 +487,52 @@ func TestConnectionPooling_Reuse(t *testing.T) {
         // ... send SSE response ...
     }))
     defer mockServer.Close()
-    
+
     // Configure llm-d client with pooling
     viper.Set("LLMD_ENABLED", true)
     viper.Set("LLMD_TIER_MICRO_ENDPOINT", mockServer.URL)
-    
+
     server := NewServer(config, redisClient)
-    
+
     // Make 10 requests
     for i := 0; i < 10; i++ {
         err := server.generateStreamLLMD(ctx, TierMicro, req, stream)
         assert.NoError(t, err)
     }
-    
+
     // Should reuse connection (connCount << 10)
     assert.LessOrEqual(t, connCount.Load(), int32(3), "connections should be reused")
 }
 ```
 
-**Expected Impact**:
-- ✅ **2-5× latency reduction** (eliminate TLS handshake on each request)
-- ✅ **10× throughput improvement** (100 concurrent streams on 10 pooled connections)
-- ✅ **Reduced memory usage** (reuse buffers)
+**Expected Impact**: - ✅ **2-5× latency reduction** (eliminate TLS
+handshake on each request) - ✅ **10× throughput improvement** (100
+concurrent streams on 10 pooled connections) - ✅ **Reduced memory
+usage** (reuse buffers)
 
-**Reference**: 
-- gRPC Performance Best Practices (grpc.io/docs/guides/performance)
-- Go net/http Transport docs (MaxIdleConns, IdleConnTimeout)
+**Reference**: - gRPC Performance Best Practices
+(grpc.io/docs/guides/performance) - Go net/http Transport docs
+(MaxIdleConns, IdleConnTimeout)
 
----
+------------------------------------------------------------------------
 
-### 2.3 Add Prometheus Streaming Metrics
+# ## 2.3 Add Prometheus Streaming Metrics
 
-**Priority**: P2 (THIS SPRINT)  
-**Effort**: 2 hours  
-**Impact**: Enables performance debugging, SLA monitoring
+**Priority**: P2 (THIS SPRINT) **Effort**: 2 hours **Impact**: Enables
+performance debugging, SLA monitoring
 
-**Research Justification** (Phase 3.1.1: Prometheus Metrics Helper):
-> "<1ms metric collection overhead, <10K time series cardinality, drop-in Prometheus scraping"
+**Research Justification** (Phase 3.1.1: Prometheus Metrics Helper): \>
+"\<1ms metric collection overhead, \<10K time series cardinality,
+drop-in Prometheus scraping"
 
 **Problem**: No visibility into llm-d streaming performance
 
-**Solution**: Add 6 key metrics using existing `pkg/orchestrator/metrics.go` patterns
+**Solution**: Add 6 key metrics using existing
+`pkg/orchestrator/metrics.go` patterns
 
 **Implementation**:
 
-```go
+``` go
 // File: pkg/orchestrator/metrics.go (add after existing metrics)
 
 var (
@@ -522,7 +545,7 @@ var (
         },
         []string{"tier", "status"}, // status: success, timeout, error
     )
-    
+
     // Throughput (tokens/second)
     llmdTokensPerSecond = prometheus.NewHistogramVec(
         prometheus.HistogramOpts{
@@ -532,7 +555,7 @@ var (
         },
         []string{"tier"},
     )
-    
+
     // Cascade rate (how often we escalate)
     llmdCascadeRate = prometheus.NewCounterVec(
         prometheus.CounterOpts{
@@ -541,7 +564,7 @@ var (
         },
         []string{"from_tier", "to_tier", "reason"}, // reason: rate_limit, network, quality
     )
-    
+
     // EOS signal tracking
     llmdEOSSignalTotal = prometheus.NewCounterVec(
         prometheus.CounterOpts{
@@ -550,7 +573,7 @@ var (
         },
         []string{"tier", "finish_reason"}, // finish_reason: stop, length, error
     )
-    
+
     // Token count distribution
     llmdTokenCount = prometheus.NewHistogramVec(
         prometheus.HistogramOpts{
@@ -560,7 +583,7 @@ var (
         },
         []string{"tier"},
     )
-    
+
     // Error rate by type
     llmdErrors = prometheus.NewCounterVec(
         prometheus.CounterOpts{
@@ -586,7 +609,7 @@ func init() {
 
 **Instrumentation** (add to llmd_stream.go):
 
-```go
+``` go
 // File: pkg/orchestrator/llmd_stream.go (lines 60-150)
 
 func (s *Server) generateStreamLLMD(
@@ -597,53 +620,53 @@ func (s *Server) generateStreamLLMD(
 ) error {
     startTime := time.Now()
     tokenCount := 0
-    
+
     // DEFER metric recording (always runs)
     defer func() {
         duration := time.Since(startTime).Seconds()
-        
+
         // Record duration
         status := "success"
         if err != nil {
             status = "error"
         }
         llmdStreamDuration.WithLabelValues(tier.String(), status).Observe(duration)
-        
+
         // Record throughput
         if duration > 0 && tokenCount > 0 {
             throughput := float64(tokenCount) / duration
             llmdTokensPerSecond.WithLabelValues(tier.String()).Observe(throughput)
         }
-        
+
         // Record token count
         llmdTokenCount.WithLabelValues(tier.String()).Observe(float64(tokenCount))
     }()
-    
+
     // ... streaming loop ...
-    
+
     for {
         chunk, err := sseReader.Read()
         if err != nil {
             if err == io.EOF {
                 break
             }
-            
+
             // Record error type
             errorType := "network"
             if errors.Is(err, context.DeadlineExceeded) {
                 errorType = "timeout"
             }
             llmdErrors.WithLabelValues(tier.String(), errorType).Inc()
-            
+
             return &llmdStreamError{tier: tier, tokens: tokenCount, inner: err}
         }
-        
+
         // Check for EOS
         if chunk.Choices[0].FinishReason != "" {
             llmdEOSSignalTotal.WithLabelValues(tier.String(), chunk.Choices[0].FinishReason).Inc()
             break
         }
-        
+
         // Count tokens
         delta := chunk.Choices[0].Delta.Content
         if delta != "" {
@@ -651,7 +674,7 @@ func (s *Server) generateStreamLLMD(
             // ... forward to client ...
         }
     }
-    
+
     return nil
 }
 
@@ -663,7 +686,7 @@ if idx < len(tiers)-1 {
         tiers[idx+1].String(),
         "fallback",
     ).Inc()
-    
+
     logging.Logger.Sugar().Warnw("llm-d tier fallback triggered",
         "failed_tier", currentTier.String(),
         "next_tier", tiers[idx+1].String(),
@@ -673,9 +696,10 @@ if idx < len(tiers)-1 {
 }
 ```
 
-**Grafana Dashboard** (add to deploy/monitoring/grafana/llmd_streaming.json):
+**Grafana Dashboard** (add to
+deploy/monitoring/grafana/llmd_streaming.json):
 
-```json
+``` json
 {
   "title": "llm-d Streaming Performance",
   "panels": [
@@ -715,7 +739,8 @@ if idx < len(tiers)-1 {
 ```
 
 **Testing**:
-```bash
+
+``` bash
 # Verify metrics exposed
 curl -s http://localhost:9000/metrics | grep llmd_
 
@@ -725,30 +750,30 @@ curl -s http://localhost:9000/metrics | grep llmd_
 # llmd_cascade_total{from_tier="micro",to_tier="small",reason="fallback"} 3
 ```
 
-**Reference**:
-- Phase 3.1.1 Metrics Helper (KISS approach, <1ms overhead)
-- Existing `pkg/orchestrator/metrics.go` patterns
-- Prometheus best practices (cardinality <10K time series)
+**Reference**: - Phase 3.1.1 Metrics Helper (KISS approach, \<1ms
+overhead) - Existing `pkg/orchestrator/metrics.go` patterns - Prometheus
+best practices (cardinality \<10K time series)
 
----
+------------------------------------------------------------------------
 
-### 2.4 Implement Backpressure Flow Control
+# ## 2.4 Implement Backpressure Flow Control
 
-**Priority**: P2 (NEXT SPRINT)  
-**Effort**: 3 hours  
-**Impact**: Prevents OOM on slow clients, improves stability
+**Priority**: P2 (NEXT SPRINT) **Effort**: 3 hours **Impact**: Prevents
+OOM on slow clients, improves stability
 
-**Research Justification** (gRPC Performance Best Practices):
-> "Streams can reduce scalability due to load balancing and complexity. 
-> Use streams to optimize the application, not gRPC."
+**Research Justification** (gRPC Performance Best Practices): \>
+"Streams can reduce scalability due to load balancing and complexity. \>
+Use streams to optimize the application, not gRPC."
 
-**Problem**: No protection against **slow consumers** - fast llm-d producer can overwhelm gRPC client
+**Problem**: No protection against **slow consumers** - fast llm-d
+producer can overwhelm gRPC client
 
-**Solution**: Client-side buffering limits, slow consumer detection, context cancellation
+**Solution**: Client-side buffering limits, slow consumer detection,
+context cancellation
 
 **Implementation**:
 
-```go
+``` go
 // File: pkg/orchestrator/llmd_stream.go (lines 100-200)
 
 const (
@@ -763,15 +788,15 @@ func (s *Server) generateStreamLLMD(
     stream pb.LLMService_GenerateStreamServer,
 ) error {
     // ... existing code ...
-    
+
     // BUFFERED CHANNEL (backpressure control)
     chunkQueue := make(chan *llmd.CompletionStreamChunk, maxBufferedChunks)
     errChan := make(chan error, 1)
-    
+
     // SSE READER GOROUTINE (producer)
     go func() {
         defer close(chunkQueue)
-        
+
         for {
             chunk, err := sseReader.Read()
             if err != nil {
@@ -780,7 +805,7 @@ func (s *Server) generateStreamLLMD(
                 }
                 return
             }
-            
+
             // TRY SEND (non-blocking with timeout)
             select {
             case chunkQueue <- chunk:
@@ -793,29 +818,29 @@ func (s *Server) generateStreamLLMD(
                 // Client disconnected
                 return
             }
-            
+
             // Check for EOS
             if chunk.Choices[0].FinishReason != "" {
                 return
             }
         }
     }()
-    
+
     // gRPC CLIENT WRITER (consumer)
     for {
         select {
         case <-ctx.Done():
             return ctx.Err()
-        
+
         case err := <-errChan:
             return &llmdStreamError{tier: tier, tokens: tokenCount, inner: err}
-        
+
         case chunk, ok := <-chunkQueue:
             if !ok {
                 // Producer finished
                 return nil
             }
-            
+
             // Forward to client
             delta := chunk.Choices[0].Delta.Content
             if delta != "" {
@@ -827,7 +852,7 @@ func (s *Server) generateStreamLLMD(
                 }
                 tokenCount += len(strings.Fields(delta))
             }
-            
+
             // Check for EOS
             if chunk.Choices[0].FinishReason != "" {
                 llmdEOSSignalTotal.WithLabelValues(tier.String(), chunk.Choices[0].FinishReason).Inc()
@@ -839,7 +864,8 @@ func (s *Server) generateStreamLLMD(
 ```
 
 **Metrics** (add to metrics.go):
-```go
+
+``` go
 var (
     llmdSlowConsumers = prometheus.NewCounterVec(
         prometheus.CounterOpts{
@@ -848,7 +874,7 @@ var (
         },
         []string{"tier"},
     )
-    
+
     llmdBufferUtilization = prometheus.NewHistogramVec(
         prometheus.HistogramOpts{
             Name:    "llmd_buffer_utilization_ratio",
@@ -861,56 +887,56 @@ var (
 ```
 
 **Testing**:
-```go
+
+``` go
 // File: pkg/orchestrator/llmd_stream_test.go
 
 func TestBackpressure_SlowConsumer(t *testing.T) {
     t.Parallel()
-    
+
     // Mock llm-d server that sends 200 chunks rapidly
     mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         w.Header().Set("Content-Type", "text/event-stream")
         flusher := w.(http.Flusher)
-        
+
         for i := 0; i < 200; i++ {
             fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":\"token%d\"}}]}\n\n", i)
             flusher.Flush()
             time.Sleep(10 * time.Millisecond) // 100 tokens/sec
         }
-        
+
         fmt.Fprintf(w, "data: {\"choices\":[{\"finish_reason\":\"stop\"}]}\n\n")
     }))
     defer mockServer.Close()
-    
+
     // Mock SLOW client (reads 1 token/sec)
     slowStream := &mockSlowStream{delay: 1 * time.Second}
-    
+
     // Call generateStreamLLMD
     err := server.generateStreamLLMD(ctx, TierMicro, req, slowStream)
-    
+
     // Should fail with slow consumer error
     assert.Error(t, err)
     assert.Contains(t, err.Error(), "slow consumer detected")
 }
 ```
 
-**Reference**:
-- gRPC Flow Control Guide (grpc.io/docs/guides/flow-control)
-- Go channel patterns (buffered channels, select with timeout)
+**Reference**: - gRPC Flow Control Guide
+(grpc.io/docs/guides/flow-control) - Go channel patterns (buffered
+channels, select with timeout)
 
----
+------------------------------------------------------------------------
 
-## 3. Nice-to-Have Enhancements
+# # 3. Nice-to-Have Enhancements
 
-### 3.1 Add Structured Logging for Streaming Lifecycle
+# ## 3.1 Add Structured Logging for Streaming Lifecycle
 
-**Priority**: P3 (BACKLOG)  
-**Effort**: 1 hour  
-**Impact**: Easier debugging, better observability
+**Priority**: P3 (BACKLOG) **Effort**: 1 hour **Impact**: Easier
+debugging, better observability
 
 **Implementation**:
 
-```go
+``` go
 // File: pkg/orchestrator/llmd_stream.go
 
 func (s *Server) generateStreamLLMD(
@@ -921,13 +947,13 @@ func (s *Server) generateStreamLLMD(
 ) error {
     // Generate correlation ID
     correlationID := uuid.New().String()
-    
+
     logger := logging.Logger.Sugar().With(
         "correlation_id", correlationID,
         "tier", tier.String(),
         "prompt_length", len(req.GetPrompt()),
     )
-    
+
     logger.Infow("🚀 llm-d stream started")
     defer func() {
         logger.Infow("🏁 llm-d stream finished",
@@ -935,10 +961,10 @@ func (s *Server) generateStreamLLMD(
             "tokens", tokenCount,
         )
     }()
-    
+
     // Log connection established
     logger.Debugw("🔗 HTTP connection established", "endpoint", endpoint)
-    
+
     // Log TTFT (Time To First Token)
     firstToken := true
     for chunk := range chunkQueue {
@@ -948,7 +974,7 @@ func (s *Server) generateStreamLLMD(
             )
             firstToken = false
         }
-        
+
         // Log throughput every 10s
         if time.Since(lastLog) > 10*time.Second {
             logger.Debugw("📊 Throughput update",
@@ -958,7 +984,7 @@ func (s *Server) generateStreamLLMD(
             lastLog = time.Now()
         }
     }
-    
+
     // Log errors with context
     if err != nil {
         logger.Errorw("❌ Stream error",
@@ -970,16 +996,16 @@ func (s *Server) generateStreamLLMD(
 }
 ```
 
----
+------------------------------------------------------------------------
 
-### 3.2 Add Tier-Specific Timeout Configuration
+# ## 3.2 Add Tier-Specific Timeout Configuration
 
-**Priority**: P3 (BACKLOG)  
-**Effort**: 30 minutes  
-**Impact**: Energy-aware latency SLA enforcement
+**Priority**: P3 (BACKLOG) **Effort**: 30 minutes **Impact**:
+Energy-aware latency SLA enforcement
 
 **Configuration** (add to `.env.example`):
-```bash
+
+``` bash
 # Tier-Specific Timeouts (aligned with energy modes)
 LLMD_TIER_MICRO_TIMEOUT_MS=5000   # Eco mode: relaxed (3-5s acceptable)
 LLMD_TIER_SMALL_TIMEOUT_MS=2000   # Balanced mode: moderate (1-2s target)
@@ -987,7 +1013,8 @@ LLMD_TIER_BIG_TIMEOUT_MS=1000     # Performance mode: strict (<1s target)
 ```
 
 **Implementation**:
-```go
+
+``` go
 // File: pkg/orchestrator/tier.go (add method)
 
 func (t TierType) TimeoutMS() int {
@@ -1008,34 +1035,33 @@ func (s *Server) generateStreamLLMD(...) error {
     // Apply tier-specific timeout
     ctx, cancel := context.WithTimeout(ctx, time.Duration(tier.TimeoutMS())*time.Millisecond)
     defer cancel()
-    
+
     // ... streaming logic ...
 }
 ```
 
-**Reference**: Power-Efficient Distributed Inference Orchestration (Operating Modes)
+**Reference**: Power-Efficient Distributed Inference Orchestration
+(Operating Modes)
 
----
+------------------------------------------------------------------------
 
-### 3.3 Add Integration Test for Streaming Cascade
+# ## 3.3 Add Integration Test for Streaming Cascade
 
-**Priority**: P2 (THIS SPRINT)  
-**Effort**: 2 hours  
-**Impact**: Confidence in cascade logic, regression detection
+**Priority**: P2 (THIS SPRINT) **Effort**: 2 hours **Impact**:
+Confidence in cascade logic, regression detection
 
-**Test Scenarios**:
-1. **Micro tier success** (no cascade)
-2. **Micro 429 → Small fallback** (rate limit)
-3. **All tiers fail → worker queue fallback** (ultimate fallback)
+**Test Scenarios**: 1. **Micro tier success** (no cascade) 2. **Micro
+429 → Small fallback** (rate limit) 3. **All tiers fail → worker queue
+fallback** (ultimate fallback)
 
 **Implementation**:
 
-```go
+``` go
 // File: pkg/orchestrator/llmd_stream_integration_test.go (NEW FILE)
 
 func TestStreamingCascade_MicroSuccess(t *testing.T) {
     t.Parallel()
-    
+
     // Mock llm-d micro tier (success)
     microServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         w.Header().Set("Content-Type", "text/event-stream")
@@ -1043,29 +1069,29 @@ func TestStreamingCascade_MicroSuccess(t *testing.T) {
         fmt.Fprintf(w, "data: {\"choices\":[{\"finish_reason\":\"stop\"}]}\n\n")
     }))
     defer microServer.Close()
-    
+
     // Configure
     viper.Set("LLMD_ENABLED", true)
     viper.Set("LLMD_TIER_MICRO_ENDPOINT", microServer.URL)
-    
+
     // Call GenerateStream
     err := server.GenerateStream(req, stream)
     assert.NoError(t, err)
-    
+
     // Verify no cascade (only micro tier called)
     assert.Equal(t, 1, microServer.RequestCount())
 }
 
 func TestStreamingCascade_RateLimitFallback(t *testing.T) {
     t.Parallel()
-    
+
     // Mock llm-d micro tier (429 rate limit)
     microServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         w.WriteHeader(429)
         w.Write([]byte(`{"error":"rate limit exceeded"}`))
     }))
     defer microServer.Close()
-    
+
     // Mock llm-d small tier (success)
     smallServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         w.Header().Set("Content-Type", "text/event-stream")
@@ -1073,20 +1099,20 @@ func TestStreamingCascade_RateLimitFallback(t *testing.T) {
         fmt.Fprintf(w, "data: {\"choices\":[{\"finish_reason\":\"stop\"}]}\n\n")
     }))
     defer smallServer.Close()
-    
+
     // Configure
     viper.Set("LLMD_ENABLED", true)
     viper.Set("LLMD_TIER_MICRO_ENDPOINT", microServer.URL)
     viper.Set("LLMD_TIER_SMALL_ENDPOINT", smallServer.URL)
-    
+
     // Call GenerateStream
     err := server.GenerateStream(req, stream)
     assert.NoError(t, err)
-    
+
     // Verify cascade (micro failed, small succeeded)
     assert.Equal(t, 1, microServer.RequestCount())
     assert.Equal(t, 1, smallServer.RequestCount())
-    
+
     // Verify cascade metric
     metric, err := llmdCascadeRate.GetMetricWithLabelValues("micro", "small", "fallback")
     assert.NoError(t, err)
@@ -1094,91 +1120,113 @@ func TestStreamingCascade_RateLimitFallback(t *testing.T) {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## 4. Timeline & Roadmap
+# # 4. Timeline & Roadmap
 
-### Day 1 (Monday): Critical Blockers
-- [x] ~~1.1 Fix pkg/llmd import~~ (15 min) ✅ COMPLETE
-- [ ] 1.2 Fix legacy test failures (2-3 hours)
-- [ ] 2.1 Add ProgressTracker timeout (2 hours)
+# ## Day 1 (Monday): Critical Blockers
 
-### Day 2 (Tuesday): Performance
-- [ ] 2.2 Implement connection pooling (3 hours)
-- [ ] 2.3 Add Prometheus metrics (2 hours)
+-   [x] ~~1.1 Fix pkg/llmd import~~ (15 min) ✅ COMPLETE
+-   [ ] 1.2 Fix legacy test failures (2-3 hours)
+-   [ ] 2.1 Add ProgressTracker timeout (2 hours)
 
-### Day 3 (Wednesday): Reliability
-- [ ] 2.4 Implement backpressure (3 hours)
-- [ ] 3.3 Add integration test (2 hours)
+# ## Day 2 (Tuesday): Performance
 
-### Day 4-5 (Thursday-Friday): Nice-to-Have
-- [ ] 3.1 Add structured logging (1 hour)
-- [ ] 3.2 Add tier-specific timeouts (30 min)
-- [ ] Documentation updates (CHANGELOG.md, README.md)
+-   [ ] 2.2 Implement connection pooling (3 hours)
+-   [ ] 2.3 Add Prometheus metrics (2 hours)
+
+# ## Day 3 (Wednesday): Reliability
+
+-   [ ] 2.4 Implement backpressure (3 hours)
+-   [ ] 3.3 Add integration test (2 hours)
+
+# ## Day 4-5 (Thursday-Friday): Nice-to-Have
+
+-   [ ] 3.1 Add structured logging (1 hour)
+-   [ ] 3.2 Add tier-specific timeouts (30 min)
+-   [ ] Documentation updates (CHANGELOG.md, README.md)
 
 **Total Effort**: 15.5 hours (2 days at 8 hours/day)
 
----
+------------------------------------------------------------------------
 
-## 5. Success Criteria
+# # 5. Success Criteria
 
-### Functional
-- ✅ `go test ./pkg/orchestrator` exits with code 0
-- ✅ All llm-d streaming tests pass (TestMapLLMDError, TestShouldFallback, TestDetermineLLMDTier)
-- ✅ Integration test covers 3 cascade scenarios
+# ## Functional
 
-### Performance
-- ✅ P95 latency <15s (warm requests)
-- ✅ P99 latency <69s (ARM64 cold starts)
-- ✅ Throughput ≥30 tokens/second (micro tier)
-- ✅ Connection reuse ≥80% (pool metrics)
+-   ✅ `go test ./pkg/orchestrator` exits with code 0
+-   ✅ All llm-d streaming tests pass (TestMapLLMDError,
+    TestShouldFallback, TestDetermineLLMDTier)
+-   ✅ Integration test covers 3 cascade scenarios
 
-### Observability
-- ✅ Prometheus metrics expose 6 key indicators
-- ✅ Grafana dashboard visualizes streaming performance
-- ✅ Logs include correlation IDs, TTFT, throughput updates
+# ## Performance
 
-### Reliability
-- ✅ No OOM crashes on slow clients (backpressure working)
-- ✅ Timeout enforcement prevents indefinite hangs
-- ✅ Cascade fallback recovers from rate limits/network errors
+-   ✅ P95 latency \<15s (warm requests)
+-   ✅ P99 latency \<69s (ARM64 cold starts)
+-   ✅ Throughput ≥30 tokens/second (micro tier)
+-   ✅ Connection reuse ≥80% (pool metrics)
 
----
+# ## Observability
 
-## 6. References
+-   ✅ Prometheus metrics expose 6 key indicators
+-   ✅ Grafana dashboard visualizes streaming performance
+-   ✅ Logs include correlation IDs, TTFT, throughput updates
 
-### Research Papers
-- **gRPC Performance Best Practices**: grpc.io/docs/guides/performance (updated 2024-11-12)
-- **SGLang Structured Program**: arXiv:2312.07104
-- **PowerInfer Energy-Aware Inference**: arXiv:2312.12456, SOSP 2024
-- **FrugalGPT Cascade Routing**: arXiv:2305.05176, ICML 2023
+# ## Reliability
 
-### Fluxibri Docs
-- `AGENTS.md`: Event-Based Timeout System, Integration Specifics
-- `docs/technical/architecture/ENERGY_ORCHESTRATION_COMPLETE.md`: Operating modes
-- `docs/technical/research/Power_Efficient_Distributed_Inference_Orchestration.md`: Tier selection
-- `docs/technical/planning/Phase_3_Research_And_Plan.md`: Metrics helper (KISS approach)
+-   ✅ No OOM crashes on slow clients (backpressure working)
+-   ✅ Timeout enforcement prevents indefinite hangs
+-   ✅ Cascade fallback recovers from rate limits/network errors
 
-### Code References
-- `pkg/orchestrator/progress_tracker.go`: Existing timeout implementation
-- `pkg/orchestrator/metrics.go`: Prometheus patterns
-- `pkg/llmd/client.go`: HTTP client with connection pooling
-- `third_party/llm-d/guides/pd-disaggregation/`: Prefill/decode architecture
+------------------------------------------------------------------------
 
----
+# # 6. References
 
-## 7. Open Questions
+# ## Research Papers
 
-1. **HTTP/2 Stream Limits**: Should we monitor `MaxConcurrentStreams` setting? (gRPC docs suggest yes)
-2. **Slow Consumer Threshold**: Is 10s appropriate or should it be tier-specific?
-3. **Buffer Size**: Is 128 chunks (maxBufferedChunks) enough for bursty traffic?
-4. **Metrics Cardinality**: With 3 tiers × 5 status codes × 10 error types = 150 time series. Still <10K target. OK?
+-   **gRPC Performance Best Practices**: grpc.io/docs/guides/performance
+    (updated 2024-11-12)
+-   **SGLang Structured Program**: arXiv:2312.07104
+-   **PowerInfer Energy-Aware Inference**: arXiv:2312.12456, SOSP 2024
+-   **FrugalGPT Cascade Routing**: arXiv:2305.05176, ICML 2023
 
-**Resolution Path**: Test with production-like load, adjust thresholds based on P95/P99 latency measurements.
+# ## Fluxibri Docs
 
----
+-   `AGENTS.md`: Event-Based Timeout System, Integration Specifics
+-   `docs/technical/architecture/ENERGY_ORCHESTRATION_COMPLETE.md`:
+    Operating modes
+-   `docs/technical/research/Power_Efficient_Distributed_Inference_Orchestration.md`:
+    Tier selection
+-   `docs/technical/planning/Phase_3_Research_And_Plan.md`: Metrics
+    helper (KISS approach)
 
-**Document Status**: Planning Complete  
-**Next Review**: After Day 1 blockers resolved  
-**Owner**: Phase 3 llm-d Integration Team  
-**Last Updated**: 2025-10-28
+# ## Code References
+
+-   `pkg/orchestrator/progress_tracker.go`: Existing timeout
+    implementation
+-   `pkg/orchestrator/metrics.go`: Prometheus patterns
+-   `pkg/llmd/client.go`: HTTP client with connection pooling
+-   `third_party/llm-d/guides/pd-disaggregation/`: Prefill/decode
+    architecture
+
+------------------------------------------------------------------------
+
+# # 7. Open Questions
+
+1.  **HTTP/2 Stream Limits**: Should we monitor `MaxConcurrentStreams`
+    setting? (gRPC docs suggest yes)
+2.  **Slow Consumer Threshold**: Is 10s appropriate or should it be
+    tier-specific?
+3.  **Buffer Size**: Is 128 chunks (maxBufferedChunks) enough for bursty
+    traffic?
+4.  **Metrics Cardinality**: With 3 tiers × 5 status codes × 10 error
+    types = 150 time series. Still \<10K target. OK?
+
+**Resolution Path**: Test with production-like load, adjust thresholds
+based on P95/P99 latency measurements.
+
+------------------------------------------------------------------------
+
+**Document Status**: Planning Complete **Next Review**: After Day 1
+blockers resolved **Owner**: Phase 3 llm-d Integration Team **Last
+Updated**: 2025-10-28

@@ -6,13 +6,13 @@ updated: 2025-10-13
 
 # Docker Build Cache Fix - Session Summary
 
-## Problem Statement
+# # Problem Statement
 
 **Original Issue**: Code changes to `pkg/orchestrator/query_complexity.go` were not appearing in running containers despite rebuilding and restarting services.
 
 **User Request**: "Focus on exactly this problem now and fix it in a robust plan ahead, research for best practices and document your approach."
 
-## Root Cause
+# # Root Cause
 
 **The core issue was pinning `TAG` in `.env.local`**, which broke the dynamic git hash tracking system:
 
@@ -23,15 +23,15 @@ updated: 2025-10-13
    - Docker Compose read `.env.local` → `TAG=7f4584e2` → pulled OLD image
    - New code never loaded into containers
 
-## Solution Implemented
+# # Solution Implemented
 
-### 1. Removed TAG from .env.local ✅
+# ## 1. Removed TAG from .env.local ✅
 ```bash
 sed -i '/^TAG=/d' .env.local
 # TAG now dynamically set by build system via git hash
 ```
 
-### 2. Fixed deploy_service.sh ✅
+# ## 2. Fixed deploy_service.sh ✅
 ```bash
 # BEFORE (WRONG):
 echo "TAG=${TAG}" >> .env.local  # This breaks subsequent builds!
@@ -40,7 +40,7 @@ echo "TAG=${TAG}" >> .env.local  # This breaks subsequent builds!
 env TAG="$TAG" docker compose up -d  # Pass TAG via environment
 ```
 
-### 3. Created Comprehensive Documentation ✅
+# ## 3. Created Comprehensive Documentation ✅
 
 **Created Files**:
 - `docs/technical/troubleshooting/Docker_Build_Cache_Issues.md` (1000+ lines)
@@ -55,7 +55,7 @@ env TAG="$TAG" docker compose up -d  # Pass TAG via environment
 - Production deployment strategies
 - Debugging checklist and diagnostic commands
 
-### 4. Verified Fix ✅
+# ## 4. Verified Fix ✅
 
 **Test Results**:
 ```bash
@@ -70,9 +70,9 @@ $ /home/matthias/fluxibri_core/scripts/deploy_service.sh orchestrator
 
 **Proof**: Container now uses `187ba939` (current git hash), not stale `7f4584e2`
 
-## Key Learnings
+# # Key Learnings
 
-### 1. Docker Compose ENV Precedence
+# ## 1. Docker Compose ENV Precedence
 
 **Order of precedence** (highest to lowest):
 1. Command-line: `TAG=xxx docker compose up`
@@ -83,7 +83,7 @@ $ /home/matthias/fluxibri_core/scripts/deploy_service.sh orchestrator
 
 **Critical Insight**: Shell exports from `prepare.sh` don't persist to `docker compose` commands run later!
 
-### 2. TAG Management Philosophy
+# ## 2. TAG Management Philosophy
 
 **NEVER** pin TAG in development:
 ```bash
@@ -102,7 +102,7 @@ TAG=$(git rev-parse --short HEAD) docker compose up -d
 - CI/CD pipelines: `TAG=$CI_COMMIT_SHA`
 - Rollback scenarios: `TAG=known-good-hash`
 
-### 3. Build Cache Invalidation
+# ## 3. Build Cache Invalidation
 
 **Docker's layer cache is aggressive** - use `--no-cache` when:
 - Core logic changes (routing, complexity, steering)
@@ -114,7 +114,7 @@ TAG=$(git rev-parse --short HEAD) docker compose up -d
 - Documentation updates
 - Iterative development (fast rebuilds)
 
-### 4. Deployment Best Practices
+# ## 4. Deployment Best Practices
 
 **Development Workflow**:
 ```bash
@@ -135,9 +135,9 @@ TAG=v1.2.3 docker buildx bake orchestrator --push
 TAG=v1.2.3 docker compose -f production.yml up -d
 ```
 
-## System Flow Analysis Insights
+# # System Flow Analysis Insights
 
-### Math Query Processing Flow
+# ## Math Query Processing Flow
 
 **Query**: "If x² = 16 and x > 0, what is x + 5?"
 
@@ -167,9 +167,9 @@ TAG=v1.2.3 docker compose -f production.yml up -d
    - Math explanations need 1024-2048 tokens
    - Cutoff creates incomplete answers
 
-## Next Steps (Prioritized)
+# # Next Steps (Prioritized)
 
-### Immediate (This Week)
+# ## Immediate (This Week)
 
 **1. Fix Answer Validation** ⚡ CRITICAL
 ```bash
@@ -197,7 +197,7 @@ WORKER_SMALL_MAX_TOKENS: 1024  # Was 512
 WORKER_SMALL_MAX_TOKENS_MATH: 2048  # For math queries
 ```
 
-### Short-Term (Next Sprint)
+# ## Short-Term (Next Sprint)
 
 4. **Improve Answer Validation** (2 days)
    - Relax citation requirements for non-RAG queries
@@ -214,7 +214,7 @@ WORKER_SMALL_MAX_TOKENS_MATH: 2048  # For math queries
    - Template: "Solve step-by-step, show work, use LaTeX"
    - No citation requirement for pure math
 
-### Long-Term (Future Sprints)
+# ## Long-Term (Future Sprints)
 
 7. **Atomic Task Decomposition** (1 week)
    - Implement actual task splitting for multi-step math
@@ -226,9 +226,9 @@ WORKER_SMALL_MAX_TOKENS_MATH: 2048  # For math queries
    - Train confidence estimator on math query dataset
    - Adjust thresholds per query type
 
-## Documentation Created
+# # Documentation Created
 
-### Troubleshooting Guides
+# ## Troubleshooting Guides
 - **Docker_Build_Cache_Issues.md**: Comprehensive debugging guide
   - Diagnostic commands
   - Resolution strategies (3 options)
@@ -240,23 +240,23 @@ WORKER_SMALL_MAX_TOKENS_MATH: 2048  # For math queries
   - Testing procedures
   - Three correct workflows (dev/prod/rollback)
 
-### Analysis Documents
+# ## Analysis Documents
 - **System_Flow_Analysis_Math_Query.md**: End-to-end trace
   - 9-step flow from client to response
   - Worker logs showing 512-token generation
   - Confidence calculation failure analysis
   - Actionable recommendations (7 immediate, 6 long-term)
 
-### Scripts Enhanced
+# ## Scripts Enhanced
 - **scripts/deploy_service.sh**: Fixed to NOT pin TAG
   - Passes TAG via environment, not `.env.local`
   - Proper cache invalidation with `--no-cache`
   - Registry verification before deployment
   - Health checks after deployment
 
-## Testing Validation
+# # Testing Validation
 
-### Pre-Fix State
+# ## Pre-Fix State
 ```bash
 $ ./fluxibri ask "If x² = 16 and x > 0, what is x + 5?"
 # Complexity: complex (WRONG)
@@ -264,7 +264,7 @@ $ ./fluxibri ask "If x² = 16 and x > 0, what is x + 5?"
 # Error: "no active workers available for tier big"
 ```
 
-### Post-Fix State
+# ## Post-Fix State
 ```bash
 $ ./fluxibri ask "If x² = 16 and x > 0, what is x + 5?"
 # Complexity: medium (CORRECT!)
@@ -281,9 +281,9 @@ $ ./fluxibri ask "If x² = 16 and x > 0, what is x + 5?"
 - ⚠️ Answer validation needs fixing (confidence: 0)
 - ⚠️ Latent reasoner needs syncing (math_score: 0)
 
-## Impact Assessment
+# # Impact Assessment
 
-### Technical Wins 🎉
+# ## Technical Wins 🎉
 
 1. **Build System Robustness**
    - TAG tracking now works reliably
@@ -300,13 +300,13 @@ $ ./fluxibri ask "If x² = 16 and x > 0, what is x + 5?"
    - Complete flow analysis with logs
    - Actionable next steps prioritized
 
-### Remaining Challenges 🔧
+# ## Remaining Challenges 🔧
 
 1. **Answer Validation** (blocking user-facing success)
 2. **Latent Reasoner Activation** (blocking atomic decomposition)
 3. **Token Limits** (blocking complete math explanations)
 
-### Strategic Position 🚀
+# ## Strategic Position 🚀
 
 **The foundation is solid.** We're now **one fix away** from unlocking:
 - Atomic task decomposition
@@ -317,7 +317,7 @@ $ ./fluxibri ask "If x² = 16 and x > 0, what is x + 5?"
 **Recommended Next Session**:
 Focus on answer validation in `worker_cascade.go`. This is the critical blocker preventing users from seeing the correct answers that workers are already generating.
 
-## References
+# # References
 
 **Code Modified**:
 - `pkg/orchestrator/query_complexity.go` (150 lines - complexity algorithm)
@@ -336,9 +336,9 @@ Focus on answer validation in `worker_cascade.go`. This is the critical blocker 
 
 ---
 
-**Session Duration**: ~2 hours  
-**Lines of Code Changed**: ~200  
-**Lines of Documentation**: ~2700  
-**Critical Issues Resolved**: 1 (Docker cache)  
-**Critical Issues Identified**: 2 (answer validation, latent reasoner)  
+**Session Duration**: ~2 hours
+**Lines of Code Changed**: ~200
+**Lines of Documentation**: ~2700
+**Critical Issues Resolved**: 1 (Docker cache)
+**Critical Issues Identified**: 2 (answer validation, latent reasoner)
 **Next Critical Path**: Fix answer validation in `worker_cascade.go`

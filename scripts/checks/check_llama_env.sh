@@ -31,6 +31,9 @@ if (( missing )); then
   exit 1
 fi
 
+mkdir -p "$(dirname "$env_file")"
+"$GO_BIN" run ./cmd/llama_flags > "$env_file"
+
 if [[ -f $env_file ]]; then
   for b in "${bases[@]}"; do
     for ext in a so; do

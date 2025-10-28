@@ -1,28 +1,20 @@
----
-title: "Dev Environment Test Plan - llm-d + Open Web UI"
-summary: "Comprehensive testing strategy for the full Fluxibri stack with vLLM, LocalAI, Ollama, and Open Web UI"
-updated: 2025-10-27
----
-
 # Dev Environment Test Plan
 
-**Objective**: Validate complete Fluxibri development environment with all components:
-- ✅ Fluxibri Orchestrator (query routing, cascade logic)
-- ✅ LocalAI backend (CPU/GPU inference)
-- ✅ Ollama backend (lightweight models)
-- ✅ vLLM backend (GPU-accelerated, optional)
-- ✅ Open Web UI (ChatGPT-like interface)
-- ✅ Redis (state backbone, job queue)
-- ✅ Retriever (Warp-Core vector search)
-- ✅ API Server (OpenAI-compatible endpoints)
+**Objective**: Validate complete Fluxibri development environment with
+all components: - ✅ Fluxibri Orchestrator (query routing, cascade
+logic) - ✅ LocalAI backend (CPU/GPU inference) - ✅ Ollama backend
+(lightweight models) - ✅ vLLM backend (GPU-accelerated, optional) - ✅
+Open Web UI (ChatGPT-like interface) - ✅ Redis (state backbone, job
+queue) - ✅ Retriever (Warp-Core vector search) - ✅ API Server
+(OpenAI-compatible endpoints)
 
----
+------------------------------------------------------------------------
 
-## Phase 1: Stack Startup Validation (5-10 minutes)
+# # Phase 1: Stack Startup Validation (5-10 minutes)
 
-### 1.1 Check All Services Running
+# ## 1.1 Check All Services Running
 
-```bash
+``` bash
 # Verify all containers started
 docker compose ps
 
@@ -38,9 +30,9 @@ docker compose ps
 # fluxibri-vllm-1             Up 2 minutes (healthy) [OPTIONAL - if GPU]
 ```
 
-### 1.2 Check Service Logs for Errors
+# ## 1.2 Check Service Logs for Errors
 
-```bash
+``` bash
 # Check orchestrator started correctly
 docker logs fluxibri-orchestrator-1 --tail=20 | grep -i "error\|fatal\|panic"
 # Should show NO errors
@@ -54,9 +46,9 @@ docker logs fluxibri-open-webui-1 --tail=20
 # Should show: "Server started, listening on 0.0.0.0:3000"
 ```
 
-### 1.3 Verify Service Connectivity
+# ## 1.3 Verify Service Connectivity
 
-```bash
+``` bash
 # Test Redis
 redis-cli -p 6379 ping
 # Expected: PONG
@@ -78,13 +70,13 @@ curl -s http://localhost:8000/v1/models | jq '.data[].id'
 # Expected: meta-llama/Llama-3.1-8B-Instruct
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 2: Open Web UI Testing (10-15 minutes)
+# # Phase 2: Open Web UI Testing (10-15 minutes)
 
-### 2.1 Access Web Interface
+# ## 2.1 Access Web Interface
 
-```bash
+``` bash
 # Open browser
 xdg-open http://localhost:3000  # Linux
 # open http://localhost:3000    # macOS
@@ -95,54 +87,55 @@ xdg-open http://localhost:3000  # Linux
 # Password: admin
 ```
 
-### 2.2 Configure Fluxibri Connection
+# ## 2.2 Configure Fluxibri Connection
 
-1. **Settings** → **Connections** → **OpenAI Compatible**
-2. **Base URL**: `http://api_server:8100/v1` (for container) or `http://localhost:8100/v1` (if external)
-3. **API Key**: `local` (or leave empty)
-4. **Save Connection**
+1.  **Settings** → **Connections** → **OpenAI Compatible**
+2.  **Base URL**: `http://api_server:8100/v1` (for container) or
+    `http://localhost:8100/v1` (if external)
+3.  **API Key**: `local` (or leave empty)
+4.  **Save Connection**
 
-### 2.3 Test Simple Query
+# ## 2.3 Test Simple Query
 
 **Query**: "Hello, how are you?"
 
-**Expected Behavior**:
-- Response within 5-30 seconds (first request loads model)
-- Streaming response (tokens appear one by one)
-- No errors in browser console
-- Orchestrator selects backend based on complexity
+**Expected Behavior**: - Response within 5-30 seconds (first request
+loads model) - Streaming response (tokens appear one by one) - No errors
+in browser console - Orchestrator selects backend based on complexity
 
 **Check orchestrator logs**:
-```bash
+
+``` bash
 docker logs fluxibri-orchestrator-1 -f | grep -i "complexity\|backend\|route"
 # Should show: "Query complexity: 0.25 (simple) → ollama"
 ```
 
-### 2.4 Test Complex Query (Cascade)
+# ## 2.4 Test Complex Query (Cascade)
 
-**Query**: "Explain the difference between supervised learning, unsupervised learning, and reinforcement learning in machine learning. Provide examples for each."
+**Query**: "Explain the difference between supervised learning,
+unsupervised learning, and reinforcement learning in machine learning.
+Provide examples for each."
 
-**Expected Behavior**:
-- Higher complexity score (0.6-0.8)
-- May trigger cascade: micro → small → big
-- Response uses context from Warp-Core (if available)
-- Longer response time (30-90 seconds)
+**Expected Behavior**: - Higher complexity score (0.6-0.8) - May trigger
+cascade: micro → small → big - Response uses context from Warp-Core (if
+available) - Longer response time (30-90 seconds)
 
 **Check logs**:
-```bash
+
+``` bash
 docker logs fluxibri-orchestrator-1 -f | grep -i "cascade\|fallback"
 # May show: "Cascade: micro → small (confidence boost)"
 ```
 
-### 2.5 Test Streaming vs Non-Streaming
+# ## 2.5 Test Streaming vs Non-Streaming
 
-**Streaming Test** (default in Open Web UI):
-- Watch tokens appear in real-time
-- Check browser Network tab for Server-Sent Events (SSE)
-- Should see `text/event-stream` content type
+**Streaming Test** (default in Open Web UI): - Watch tokens appear in
+real-time - Check browser Network tab for Server-Sent Events (SSE) -
+Should see `text/event-stream` content type
 
 **Non-Streaming Test** (via API):
-```bash
+
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -152,20 +145,22 @@ curl -X POST http://localhost:8100/v1/chat/completions \
   }' | jq '.choices[0].message.content'
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 3: API Direct Testing (10-15 minutes)
+# # Phase 3: API Direct Testing (10-15 minutes)
 
-### 3.1 Test OpenAI-Compatible Endpoints
+# ## 3.1 Test OpenAI-Compatible Endpoints
 
 **List Models**:
-```bash
+
+``` bash
 curl -s http://localhost:8100/v1/models | jq '.data[] | {id, object}'
 # Expected: mistral-7b, qwen2.5, etc.
 ```
 
 **Chat Completion**:
-```bash
+
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -181,7 +176,8 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 ```
 
 **Streaming Chat**:
-```bash
+
+``` bash
 curl -N -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -191,31 +187,33 @@ curl -N -X POST http://localhost:8100/v1/chat/completions \
   }'
 
 # Expected: data: {"choices":[{"delta":{"content":"1"}}]}
-#           data: {"choices":[{"delta":{"content":","}}]}
-#           ... (streaming tokens)
-#           data: [DONE]
+# data: {"choices":[{"delta":{"content":","}}]}
+# ... (streaming tokens)
+# data: [DONE]
 ```
 
-### 3.2 Test Error Handling (RFC 7807)
+# ## 3.2 Test Error Handling (RFC 7807)
 
 **Invalid JSON**:
-```bash
+
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{ invalid json' | jq
 
 # Expected RFC 7807 Problem Details:
 # {
-#   "type": "validation-error",
-#   "title": "Invalid request body",
-#   "status": 400,
-#   "detail": "invalid character...",
-#   "instance": "/v1/chat/completions"
+# "type": "validation-error",
+# "title": "Invalid request body",
+# "status": 400,
+# "detail": "invalid character...",
+# "instance": "/v1/chat/completions"
 # }
 ```
 
 **Missing Required Fields**:
-```bash
+
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"test"}' | jq
@@ -223,14 +221,15 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # Expected: Error about missing "messages" field
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 4: Backend Routing Validation (15-20 minutes)
+# # Phase 4: Backend Routing Validation (15-20 minutes)
 
-### 4.1 Test Worker Tier Mappings
+# ## 4.1 Test Worker Tier Mappings
 
 **Configuration** (from `.env.local`):
-```bash
+
+``` bash
 WORKER_PICO_BACKEND=ollama
 WORKER_MICRO_BACKEND=ollama
 WORKER_SMALL_BACKEND=localai
@@ -239,7 +238,7 @@ WORKER_BIG_BACKEND=vllm  # or localai if no GPU
 
 **Test Queries** (check orchestrator logs for backend selection):
 
-```bash
+``` bash
 # Simple query → Ollama (micro tier)
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -267,11 +266,11 @@ docker logs fluxibri-orchestrator-1 --tail=10 | grep -i "backend\|localai"
 # Expected: "Backend: localai (mistral-7b)" or "Cascade: micro→small"
 ```
 
-### 4.2 Verify Cascade Behavior
+# ## 4.2 Verify Cascade Behavior
 
 **Trigger Cascade** (complex query that exceeds micro tier confidence):
 
-```bash
+``` bash
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -294,13 +293,13 @@ docker logs fluxibri-orchestrator-1 -f | grep -i "cascade\|fallback\|confidence"
 # "Small response confidence: 0.88 (accepted)"
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 5: vLLM Backend Testing (Optional - GPU Required)
+# # Phase 5: vLLM Backend Testing (Optional - GPU Required)
 
-### 5.1 Verify vLLM Service Running
+# ## 5.1 Verify vLLM Service Running
 
-```bash
+``` bash
 # Check vLLM container
 docker logs fluxibri-vllm-1 --tail=30
 
@@ -310,9 +309,9 @@ docker logs fluxibri-vllm-1 --tail=30
 # "Serving on http://0.0.0.0:8000"
 ```
 
-### 5.2 Test vLLM Directly
+# ## 5.2 Test vLLM Directly
 
-```bash
+``` bash
 # Test health
 curl -s http://localhost:8000/v1/models | jq
 
@@ -326,9 +325,9 @@ curl -X POST http://localhost:8000/v1/chat/completions \
   }' | jq '.choices[0].message.content'
 ```
 
-### 5.3 Test vLLM via Orchestrator
+# ## 5.3 Test vLLM via Orchestrator
 
-```bash
+``` bash
 # Force vLLM backend
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -344,9 +343,9 @@ docker logs fluxibri-orchestrator-1 --tail=10 | grep -i "vllm"
 # Expected: "Backend: vllm (Llama-3.1-8B-Instruct)"
 ```
 
-### 5.4 Benchmark vLLM vs LocalAI
+# ## 5.4 Benchmark vLLM vs LocalAI
 
-```bash
+``` bash
 # LocalAI baseline (CPU)
 time curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -364,13 +363,13 @@ time curl -X POST http://localhost:8100/v1/chat/completions \
 # Expected: vLLM 3-10× faster than LocalAI CPU
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 6: Integration Validation (10-15 minutes)
+# # Phase 6: Integration Validation (10-15 minutes)
 
-### 6.1 Test Redis Job Queue
+# ## 6.1 Test Redis Job Queue
 
-```bash
+``` bash
 # List active jobs
 redis-cli -p 6379 KEYS "fluxibri:jobs:*"
 
@@ -380,9 +379,9 @@ redis-cli -p 6379
 # (Shows all Redis commands - useful for debugging)
 ```
 
-### 6.2 Test Service Registry
+# ## 6.2 Test Service Registry
 
-```bash
+``` bash
 # List registered nodes
 redis-cli -p 6379 KEYS "fluxibri:nodes:*"
 
@@ -391,9 +390,9 @@ redis-cli -p 6379 HGETALL "fluxibri:nodes:orchestrator"
 # Expected: host, port, status, last_heartbeat
 ```
 
-### 6.3 Test Warp-Core Retrieval
+# ## 6.3 Test Warp-Core Retrieval
 
-```bash
+``` bash
 # Check if Warp-Core index exists
 ls -lh context_builder/*.warp.gob
 
@@ -401,13 +400,13 @@ ls -lh context_builder/*.warp.gob
 # (This is tested automatically when using Open Web UI with context)
 ```
 
----
+------------------------------------------------------------------------
 
-## Phase 7: Performance Baseline (Optional)
+# # Phase 7: Performance Baseline (Optional)
 
-### 7.1 First Request (Model Loading)
+# ## 7.1 First Request (Model Loading)
 
-```bash
+``` bash
 # Restart LocalAI to clear cache
 docker restart fluxibri-localai-1
 
@@ -420,9 +419,9 @@ time curl -X POST http://localhost:8100/v1/chat/completions \
 # Expected: 30-60 seconds (model loading)
 ```
 
-### 7.2 Cached Request
+# ## 7.2 Cached Request
 
-```bash
+``` bash
 # Second request (model already loaded)
 time curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -432,26 +431,27 @@ time curl -X POST http://localhost:8100/v1/chat/completions \
 # Expected: <5 seconds
 ```
 
----
+------------------------------------------------------------------------
 
-## Success Criteria
+# # Success Criteria
 
 ✅ **All services running** (docker compose ps shows "Up" + "healthy")
-✅ **Open Web UI accessible** (http://localhost:3000)
-✅ **API responds** (http://localhost:8100/health returns OK)
-✅ **Backend routing works** (orchestrator selects correct backend based on complexity)
-✅ **Streaming works** (SSE in browser, tokens appear in real-time)
-✅ **Error handling works** (RFC 7807 Problem Details for invalid requests)
-✅ **Cascade logic works** (complex queries trigger micro→small→big fallback)
-✅ **vLLM integration works** (if GPU available, faster than LocalAI)
+✅ **Open Web UI accessible** (http://localhost:3000) ✅ **API
+responds** (http://localhost:8100/health returns OK) ✅ **Backend
+routing works** (orchestrator selects correct backend based on
+complexity) ✅ **Streaming works** (SSE in browser, tokens appear in
+real-time) ✅ **Error handling works** (RFC 7807 Problem Details for
+invalid requests) ✅ **Cascade logic works** (complex queries trigger
+micro→small→big fallback) ✅ **vLLM integration works** (if GPU
+available, faster than LocalAI)
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Issue: Services don't start
+# ## Issue: Services don't start
 
-```bash
+``` bash
 # Check logs
 docker logs fluxibri-orchestrator-1 --tail=50
 
@@ -461,9 +461,9 @@ docker logs fluxibri-orchestrator-1 --tail=50
 # - Model download failed (check HF_TOKEN)
 ```
 
-### Issue: Open Web UI can't connect to Fluxibri
+# ## Issue: Open Web UI can't connect to Fluxibri
 
-```bash
+``` bash
 # Check API server logs
 docker logs fluxibri-api_server-1 --tail=50
 
@@ -474,9 +474,9 @@ docker exec fluxibri-open-webui-1 curl -s http://api_server:8100/health
 docker restart fluxibri-open-webui-1
 ```
 
-### Issue: vLLM fails to start
+# ## Issue: vLLM fails to start
 
-```bash
+``` bash
 # Check GPU available
 nvidia-smi
 
@@ -489,20 +489,23 @@ docker logs fluxibri-vllm-1 --tail=100
 # - GPU driver version mismatch (update NVIDIA drivers)
 ```
 
----
+------------------------------------------------------------------------
 
-## Next Steps After Testing
+# # Next Steps After Testing
 
-1. **Document findings** - Note any performance issues, errors
-2. **Run integration tests** - `make test` for automated validation
-3. **Benchmark performance** - Compare LocalAI vs Ollama vs vLLM
-4. **Production deployment** - Move to Kubernetes with llm-d Helm charts
+1.  **Document findings** - Note any performance issues, errors
+2.  **Run integration tests** - `make test` for automated validation
+3.  **Benchmark performance** - Compare LocalAI vs Ollama vs vLLM
+4.  **Production deployment** - Move to Kubernetes with llm-d Helm
+    charts
 
----
+------------------------------------------------------------------------
 
-## Related Documentation
+# # Related Documentation
 
-- **Complete Setup Guide**: `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`
-- **Kubernetes Architecture**: `docs/technical/architecture/Kubernetes_Architecture.md`
-- **vLLM Adapter**: `pkg/backend/vllm/README.md`
-- **AGENTS.md**: `AGENTS.md` → Backend configuration patterns
+-   **Complete Setup Guide**:
+    `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`
+-   **Kubernetes Architecture**:
+    `docs/technical/architecture/Kubernetes_Architecture.md`
+-   **vLLM Adapter**: `pkg/backend/vllm/README.md`
+-   **AGENTS.md**: `AGENTS.md` → Backend configuration patterns

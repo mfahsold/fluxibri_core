@@ -1,194 +1,189 @@
----
-title: "CLI Integration Guide - Wiring Ask Command to Cascade"
-summary: "Step-by-step guide to wire the ask CLI to the cascade orchestrator"
-updated: "2025-10-23"
----
-
-> **Relevance assessment (2025-10-23):** Still valid for gRPC CLI wiring; update once HTTP backend adapters expose equivalent CLI helpers.
+> **Relevance assessment (2025-10-23):** Still valid for gRPC CLI
+> wiring; update once HTTP backend adapters expose equivalent CLI
+> helpers.
 
 # CLI Integration Guide: Ask Command to Cascade
 
-**Date:** October 23, 2025  
-**Purpose:** Wire the `ask` CLI command to your cascade implementation  
-**Status:** Implementation ready  
+**Date:** October 23, 2025 **Purpose:** Wire the `ask` CLI command to
+your cascade implementation **Status:** Implementation ready
 
-## Overview
+# # Overview
 
-You now have:
-1. ✅ **Cascade orchestration** (`pkg/orchestrator/worker_cascade.go`)
-2. ✅ **Inference clients** (`pkg/orchestrator/inference_client.go`, `localai_client.go`)
-3. ✅ **CLI skeleton** (`cmd/ask/main.go`)
-4. ✅ **Test framework** (`test_cascade.py`)
+You now have: 1. ✅ **Cascade orchestration**
+(`pkg/orchestrator/worker_cascade.go`) 2. ✅ **Inference clients**
+(`pkg/orchestrator/inference_client.go`, `localai_client.go`) 3. ✅
+**CLI skeleton** (`cmd/ask/main.go`) 4. ✅ **Test framework**
+(`test_cascade.py`)
 
 **Next step:** Wire them together in 3 steps.
 
----
+------------------------------------------------------------------------
 
-## Step 1: Wire CLI to Orchestrator (30 minutes)
+# # Step 1: Wire CLI to Orchestrator (30 minutes)
 
-### 1a. Create gRPC Client Wrapper
+# ## 1a. Create gRPC Client Wrapper
 
 Create `pkg/cli/client.go`:
 
-```go
+``` go
 package cli
 
 import (
-	"context"
-	"time"
-	"google.golang.org/grpc"
-	pb "github.com/mfahsold/fluxibri_core/pkg/proto/orchestrator"
+    "context"
+    "time"
+    "google.golang.org/grpc"
+    pb "github.com/mfahsold/fluxibri_core/pkg/proto/orchestrator"
 )
 
 // OrchestratorClient wraps the gRPC connection
 type OrchestratorClient struct {
-	conn   *grpc.ClientConn
-	client pb.OrchestratorClient
+    conn   *grpc.ClientConn
+    client pb.OrchestratorClient
 }
 
 // NewClient creates a new orchestrator client
 func NewClient(addr string, timeout time.Duration) (*OrchestratorClient, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
+    ctx, cancel := context.WithTimeout(context.Background(), timeout)
+    defer cancel()
 
-	conn, err := grpc.DialContext(ctx, addr, grpc.WithInsecure())
-	if err != nil {
-		return nil, err
-	}
+    conn, err := grpc.DialContext(ctx, addr, grpc.WithInsecure())
+    if err != nil {
+        return nil, err
+    }
 
-	return &OrchestratorClient{
-		conn:   conn,
-		client: pb.NewOrchestratorClient(conn),
-	}, nil
+    return &OrchestratorClient{
+        conn:   conn,
+        client: pb.NewOrchestratorClient(conn),
+    }, nil
 }
 
 // Query sends a query to the orchestrator
 func (c *OrchestratorClient) Query(ctx context.Context, query string, backend string) (string, error) {
-	req := &pb.QueryRequest{
-		Query:        query,
-		Backend:      backend,
-		QueryOptions: &pb.QueryOptions{Timeout: 30},
-	}
+    req := &pb.QueryRequest{
+        Query:        query,
+        Backend:      backend,
+        QueryOptions: &pb.QueryOptions{Timeout: 30},
+    }
 
-	resp, err := c.client.Query(ctx, req)
-	if err != nil {
-		return "", err
-	}
+    resp, err := c.client.Query(ctx, req)
+    if err != nil {
+        return "", err
+    }
 
-	return resp.Answer, nil
+    return resp.Answer, nil
 }
 
 // Close closes the connection
 func (c *OrchestratorClient) Close() error {
-	return c.conn.Close()
+    return c.conn.Close()
 }
 ```
 
-### 1b. Update `cmd/ask/main.go` with Real Implementation
+# ## 1b. Update `cmd/ask/main.go` with Real Implementation
 
 Replace the placeholder in the existing file with:
 
-```go
+``` go
 // queryOrchestrator sends the query to the orchestrator via gRPC
 func queryOrchestrator(ctx context.Context, query string, backend string, verbose bool) (string, error) {
-	client, err := cli.NewClient("localhost:9000", 30*time.Second)
-	if err != nil {
-		return "", fmt.Errorf("failed to connect to orchestrator: %w", err)
-	}
-	defer client.Close()
+    client, err := cli.NewClient("localhost:9000", 30*time.Second)
+    if err != nil {
+        return "", fmt.Errorf("failed to connect to orchestrator: %w", err)
+    }
+    defer client.Close()
 
-	start := time.Now()
-	response, err := client.Query(ctx, query, backend)
-	if err != nil {
-		return "", fmt.Errorf("query failed: %w", err)
-	}
+    start := time.Now()
+    response, err := client.Query(ctx, query, backend)
+    if err != nil {
+        return "", fmt.Errorf("query failed: %w", err)
+    }
 
-	duration := time.Since(start)
+    duration := time.Since(start)
 
-	var result string
-	if verbose {
-		result = fmt.Sprintf("[DEBUG] Duration: %dms\n", duration.Milliseconds())
-	}
-	result += response
+    var result string
+    if verbose {
+        result = fmt.Sprintf("[DEBUG] Duration: %dms\n", duration.Milliseconds())
+    }
+    result += response
 
-	return result, nil
+    return result, nil
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 2: Update Cascade to Expose gRPC Service
+# # Step 2: Update Cascade to Expose gRPC Service
 
-### 2a. Modify `pkg/orchestrator/worker_cascade.go`
+# ## 2a. Modify `pkg/orchestrator/worker_cascade.go`
 
 Add a gRPC handler method:
 
-```go
+``` go
 // QueryWithCascade is the gRPC entry point for queries
 func (o *Orchestrator) QueryWithCascade(ctx context.Context, query string, backend string) (string, error) {
-	// Step 1: Analyze query complexity
-	metadata := analyzeQuery(query)
+    // Step 1: Analyze query complexity
+    metadata := analyzeQuery(query)
 
-	// Step 2: Select initial tier
-	tier := selectWorkerTier(metadata)
+    // Step 2: Select initial tier
+    tier := selectWorkerTier(metadata)
 
-	// Step 3: Execute cascade if needed
-	result, err := executeWorkerCascade(ctx, query, tier, metadata, backend)
-	if err != nil {
-		return "", err
-	}
+    // Step 3: Execute cascade if needed
+    result, err := executeWorkerCascade(ctx, query, tier, metadata, backend)
+    if err != nil {
+        return "", err
+    }
 
-	return result.Answer, nil
+    return result.Answer, nil
 }
 ```
 
-### 2b. Create gRPC Service Handler
+# ## 2b. Create gRPC Service Handler
 
 Create `pkg/grpc/orchestrator_service.go`:
 
-```go
+``` go
 package grpc
 
 import (
-	"context"
-	"github.com/mfahsold/fluxibri_core/pkg/orchestrator"
-	pb "github.com/mfahsold/fluxibri_core/pkg/proto/orchestrator"
+    "context"
+    "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
+    pb "github.com/mfahsold/fluxibri_core/pkg/proto/orchestrator"
 )
 
 // OrchestratorService implements the orchestrator gRPC service
 type OrchestratorService struct {
-	orchestrator *orchestrator.Orchestrator
-	pb.UnimplementedOrchestratorServer
+    orchestrator *orchestrator.Orchestrator
+    pb.UnimplementedOrchestratorServer
 }
 
 // Query handles incoming queries
 func (s *OrchestratorService) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
-	answer, err := s.orchestrator.QueryWithCascade(ctx, req.Query, req.Backend)
-	if err != nil {
-		return nil, err
-	}
+    answer, err := s.orchestrator.QueryWithCascade(ctx, req.Query, req.Backend)
+    if err != nil {
+        return nil, err
+    }
 
-	return &pb.QueryResponse{
-		Answer:  answer,
-		Success: true,
-	}, nil
+    return &pb.QueryResponse{
+        Answer:  answer,
+        Success: true,
+    }, nil
 }
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 3: Update Build System
+# # Step 3: Update Build System
 
-### 3a. Build the `ask` CLI
+# ## 3a. Build the `ask` CLI
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 go build -o ask_bin ./cmd/ask
 ```
 
-### 3b. Test the Integration
+# ## 3b. Test the Integration
 
-```bash
+``` bash
 # Start services
 docker compose -f deploy/compose/docker-compose.yml up -d redis localai
 
@@ -202,48 +197,48 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 ./ask_bin -i  # Interactive mode
 ```
 
----
+------------------------------------------------------------------------
 
-## Integration Workflow
+# # Integration Workflow
 
-```
-User Input (CLI)
-    ↓
-cmd/ask/main.go (CLI parsing)
-    ↓
-pkg/cli/client.go (gRPC connection)
-    ↓
-localhost:9000 (orchestrator service)
-    ↓
-pkg/orchestrator/worker_cascade.go (cascade logic)
-    ↓
-selectWorkerTier() → micro/small/big
-    ↓
-executeWorkerCascade() → escalate if needed
-    ↓
-pkg/orchestrator/inference_client.go (LocalAI/Ollama)
-    ↓
-Model response
-    ↓
-Back to CLI
-    ↓
-Display to user
-```
+    User Input (CLI)
+        ↓
+    cmd/ask/main.go (CLI parsing)
+        ↓
+    pkg/cli/client.go (gRPC connection)
+        ↓
+    localhost:9000 (orchestrator service)
+        ↓
+    pkg/orchestrator/worker_cascade.go (cascade logic)
+        ↓
+    selectWorkerTier() → micro/small/big
+        ↓
+    executeWorkerCascade() → escalate if needed
+        ↓
+    pkg/orchestrator/inference_client.go (LocalAI/Ollama)
+        ↓
+    Model response
+        ↓
+    Back to CLI
+        ↓
+    Display to user
 
----
+------------------------------------------------------------------------
 
-## Wiring to Cline
+# # Wiring to Cline
 
-### Option 1: Direct Terminal Testing
+# ## Option 1: Direct Terminal Testing
 
 **Terminal 1 - Start Orchestrator:**
-```bash
+
+``` bash
 export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 ./orchestrator_bin
 ```
 
 **Terminal 2 - Use Ask CLI (Cline can monitor this):**
-```bash
+
+``` bash
 # Simple query
 ./ask_bin "What is 2+2?"
 
@@ -257,11 +252,11 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 > exit
 ```
 
-### Option 2: Cline Extension Integration
+# ## Option 2: Cline Extension Integration
 
 Create `.vscode/tasks.json` entry for running queries:
 
-```json
+``` json
 {
   "label": "Ask Query",
   "type": "shell",
@@ -278,43 +273,39 @@ Create `.vscode/tasks.json` entry for running queries:
 }
 ```
 
-**Usage in Cline:**
-1. Open command palette
-2. Select "Tasks: Run Task"
-3. Choose "Ask Query"
-4. Enter your question
-5. View response in Cline terminal
+**Usage in Cline:** 1. Open command palette 2. Select "Tasks: Run Task"
+3. Choose "Ask Query" 4. Enter your question 5. View response in Cline
+terminal
 
----
+------------------------------------------------------------------------
 
-## File Structure After Integration
+# # File Structure After Integration
 
-```
-/home/codeai/fluxibri_core/
-├── cmd/
-│   ├── ask/
-│   │   └── main.go           ← New CLI entry point
-│   └── orchestrator/
-│       └── main.go           ← Updated to include gRPC service
-├── pkg/
-│   ├── orchestrator/
-│   │   ├── worker_cascade.go ← Add QueryWithCascade method
-│   │   ├── inference_client.go
-│   │   ├── localai_client.go
-│   │   └── answer_quality.go
-│   ├── cli/
-│   │   └── client.go         ← New gRPC wrapper
-│   └── grpc/
-│       └── orchestrator_service.go ← New gRPC service
-└── ask_bin                   ← Compiled CLI (39M)
-```
+    /home/codeai/fluxibri_core/
+    ├── cmd/
+    │   ├── ask/
+    │   │   └── main.go           ← New CLI entry point
+    │   └── orchestrator/
+    │       └── main.go           ← Updated to include gRPC service
+    ├── pkg/
+    │   ├── orchestrator/
+    │   │   ├── worker_cascade.go ← Add QueryWithCascade method
+    │   │   ├── inference_client.go
+    │   │   ├── localai_client.go
+    │   │   └── answer_quality.go
+    │   ├── cli/
+    │   │   └── client.go         ← New gRPC wrapper
+    │   └── grpc/
+    │       └── orchestrator_service.go ← New gRPC service
+    └── ask_bin                   ← Compiled CLI (39M)
 
----
+------------------------------------------------------------------------
 
-## Testing After Integration
+# # Testing After Integration
 
-### Manual Test
-```bash
+# ## Manual Test
+
+``` bash
 # Query with automatic tier selection
 ./ask_bin "hello world"
 
@@ -331,8 +322,9 @@ Create `.vscode/tasks.json` entry for running queries:
 > exit
 ```
 
-### Integration Test
-```bash
+# ## Integration Test
+
+``` bash
 # Run full test suite with CLI
 python3 test_cascade.py --scenario all
 
@@ -340,12 +332,13 @@ python3 test_cascade.py --scenario all
 curl http://localhost:9000/metrics | grep fluxibri_
 ```
 
----
+------------------------------------------------------------------------
 
-## Configuration
+# # Configuration
 
-### Environment Variables for CLI
-```bash
+# ## Environment Variables for CLI
+
+``` bash
 # Backend selection
 export FLUXIBRI_BACKEND=localai  # or ollama
 
@@ -359,8 +352,9 @@ export ORCHESTRATOR_ADDR=localhost:9000
 export REQUEST_TIMEOUT=30s
 ```
 
-### `.env` Integration
-```bash
+# ## `.env` Integration
+
+``` bash
 # .env
 FLUXIBRI_BACKEND=localai
 LOG_LEVEL=info
@@ -368,13 +362,15 @@ ORCHESTRATOR_ADDR=localhost:9000
 REQUEST_TIMEOUT=30s
 ```
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Problem: "connection refused" on port 9000
+# ## Problem: "connection refused" on port 9000
+
 **Solution:**
-```bash
+
+``` bash
 # Check if orchestrator is running
 ps aux | grep orchestrator_bin
 
@@ -385,9 +381,11 @@ lsof -i :9000
 ./orchestrator_bin
 ```
 
-### Problem: "gRPC error" in ask_bin
+# ## Problem: "gRPC error" in ask_bin
+
 **Solution:**
-```bash
+
+``` bash
 # Check orchestrator logs
 tail -50 orchestrator.log
 
@@ -398,9 +396,11 @@ python3 test_cascade.py --check-services
 go build -o ask_bin ./cmd/ask
 ```
 
-### Problem: Timeout on complex queries
+# ## Problem: Timeout on complex queries
+
 **Solution:**
-```bash
+
+``` bash
 # Increase timeout
 ./ask_bin -timeout 60s "complex query"
 
@@ -409,42 +409,43 @@ export REQUEST_TIMEOUT=60s
 ./ask_bin "complex query"
 ```
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
-### Immediate (After Integration)
-1. ✅ Create gRPC client wrapper (`pkg/cli/client.go`)
-2. ✅ Add `QueryWithCascade` to orchestrator
-3. ✅ Build `ask_bin` CLI
-4. ✅ Test basic queries
-5. ✅ Test cascade escalation
+# ## Immediate (After Integration)
 
-### Short-term (This week)
-1. Add metrics tracking to CLI
-2. Implement streaming responses
-3. Add query history
-4. Wire Cline tasks for quick testing
+1.  ✅ Create gRPC client wrapper (`pkg/cli/client.go`)
+2.  ✅ Add `QueryWithCascade` to orchestrator
+3.  ✅ Build `ask_bin` CLI
+4.  ✅ Test basic queries
+5.  ✅ Test cascade escalation
 
-### Medium-term (This sprint)
-1. Web UI for query interface
-2. Query result caching
-3. Advanced filtering options
-4. Analytics dashboard
+# ## Short-term (This week)
 
----
+1.  Add metrics tracking to CLI
+2.  Implement streaming responses
+3.  Add query history
+4.  Wire Cline tasks for quick testing
 
-## Summary
+# ## Medium-term (This sprint)
 
-**You now have a clear path to:**
-1. Accept user queries from terminal
-2. Route them through cascade logic
-3. Return results with tier information
-4. Integrate with Cline for workflow
+1.  Web UI for query interface
+2.  Query result caching
+3.  Advanced filtering options
+4.  Analytics dashboard
+
+------------------------------------------------------------------------
+
+# # Summary
+
+**You now have a clear path to:** 1. Accept user queries from terminal
+2. Route them through cascade logic 3. Return results with tier
+information 4. Integrate with Cline for workflow
 
 **Quick commands to get started:**
 
-```bash
+``` bash
 # Build the CLI
 go build -o ask_bin ./cmd/ask
 
@@ -460,9 +461,8 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 ./ask_bin -i  # Interactive mode
 ```
 
----
+------------------------------------------------------------------------
 
-**Status:** Ready to implement  
-**Files needed:** 2 new Go files (`cmd/ask/main.go` already created)  
-**Estimated time:** 30 minutes to full integration  
-**Next action:** Create `pkg/cli/client.go` wrapper
+**Status:** Ready to implement **Files needed:** 2 new Go files
+(`cmd/ask/main.go` already created) **Estimated time:** 30 minutes to
+full integration **Next action:** Create `pkg/cli/client.go` wrapper

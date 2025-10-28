@@ -1,86 +1,94 @@
----
-title: "RAG Pipeline Complete Fix Analysis"
-summary: Comprehensive analysis of RAG debugging, fixes implemented, and current system status (October 13, 2025)
-updated: 2025-10-13
----
-
 # RAG Pipeline Complete Fix Analysis
 
-**Date**: October 13, 2025  
-**Status**: Partial Success - Core issues resolved, output truncation discovered  
-**Priority**: P0 (Production Blocking)
+**Date**: October 13, 2025 **Status**: Partial Success - Core issues
+resolved, output truncation discovered **Priority**: P0 (Production
+Blocking)
 
-## Executive Summary
+# # Executive Summary
 
-This document chronicles the complete debugging journey of Fluxibri's RAG pipeline instability, from initial "unable to derive" errors through successful fix implementation to discovery of a new output truncation issue.
+This document chronicles the complete debugging journey of Fluxibri's
+RAG pipeline instability, from initial "unable to derive" errors through
+successful fix implementation to discovery of a new output truncation
+issue.
 
-### Key Achievements ✅
+# ## Key Achievements ✅
 
-1. **Backend Misconfiguration Fixed**: Workers now use llama.cpp CGO (in-process) instead of attempting HTTP connections
-2. **Timeout Mismatch Resolved**: Orchestrator timeout increased from 5s to 68s to accommodate CGO cold-start
-3. **Diagnostic Logging Implemented**: Full visibility into backend selection and initialization
-4. **Simple Queries Working**: Basic arithmetic and factual queries generate complete answers
+1.  **Backend Misconfiguration Fixed**: Workers now use llama.cpp CGO
+    (in-process) instead of attempting HTTP connections
+2.  **Timeout Mismatch Resolved**: Orchestrator timeout increased from
+    5s to 68s to accommodate CGO cold-start
+3.  **Diagnostic Logging Implemented**: Full visibility into backend
+    selection and initialization
+4.  **Simple Queries Working**: Basic arithmetic and factual queries
+    generate complete answers
 
-### Outstanding Issues 🔴
+# ## Outstanding Issues 🔴
 
-1. **Output Truncation**: Complex queries generate only 21-90 tokens before stopping prematurely
-2. **Stop Sequence Hypothesis**: Early termination may be caused by overly aggressive stop sequences
-3. **Retrieval Testing Incomplete**: Full RAG pipeline with context retrieval not yet validated
+1.  **Output Truncation**: Complex queries generate only 21-90 tokens
+    before stopping prematurely
+2.  **Stop Sequence Hypothesis**: Early termination may be caused by
+    overly aggressive stop sequences
+3.  **Retrieval Testing Incomplete**: Full RAG pipeline with context
+    retrieval not yet validated
 
----
+------------------------------------------------------------------------
 
-## Timeline of Discovery
+# # Timeline of Discovery
 
-### Phase 1: Initial Problem Report (17:25)
+# ## Phase 1: Initial Problem Report (17:25)
 
-**Symptom**: User query "die answer pipeline läuft leider noch nicht stabil für so eine simple frage"
+**Symptom**: User query "die answer pipeline läuft leider noch nicht
+stabil für so eine simple frage"
 
-**Observed Behavior**:
-- Query: "What is 2+2?"
-- Response: "I'm sorry, I was unable to derive an answer from the available context."
-- Latency: 5 seconds (suspiciously short)
-- Stack: Running via `./fluxibri up --quick`
+**Observed Behavior**: - Query: "What is 2+2?" - Response: "I'm sorry, I
+was unable to derive an answer from the available context." - Latency: 5
+seconds (suspiciously short) - Stack: Running via
+`./fluxibri up --quick`
 
 **Initial Hypothesis**: Orchestrator validation too strict (❌ WRONG)
 
-### Phase 2: Backend Configuration Discovery (17:45)
+# ## Phase 2: Backend Configuration Discovery (17:45)
 
 **Investigation**: Examined worker logs for backend initialization
 
 **Finding**: Workers attempting HTTP connection to `localhost:8081`
-```json
+
+``` json
 {
   "error": "Post \"http://localhost:8081/v1/completions\": dial tcp 127.0.0.1:8081: connect: connection refused",
   "output": ""
 }
 ```
 
-**Root Cause #1**: `.env.runtime` had `FLUXIBRI_BACKEND=vllm` (non-existent service)
+**Root Cause #1**: `.env.runtime` had `FLUXIBRI_BACKEND=vllm`
+(non-existent service)
 
-**Action Taken**:
-1. Changed `.env.runtime`: `FLUXIBRI_BACKEND=llama.cpp`
-2. Restarted workers
-3. Verified CGO initialization logs: ✅ `CGO_LLAMA_INITIALIZED`
+**Action Taken**: 1. Changed `.env.runtime`:
+`FLUXIBRI_BACKEND=llama.cpp` 2. Restarted workers 3. Verified CGO
+initialization logs: ✅ `CGO_LLAMA_INITIALIZED`
 
-**Result**: Workers now properly initialize CGO backend, but queries still failed
+**Result**: Workers now properly initialize CGO backend, but queries
+still failed
 
-### Phase 3: Timeout Mismatch Discovery (18:10)
+# ## Phase 3: Timeout Mismatch Discovery (18:10)
 
-**Deep Log Analysis**: Cross-referenced orchestrator and worker timestamps
+**Deep Log Analysis**: Cross-referenced orchestrator and worker
+timestamps
 
-**Critical Finding**: Timeline mismatch revealed orchestrator giving up too early
+**Critical Finding**: Timeline mismatch revealed orchestrator giving up
+too early
 
-```
-17:25:44  Worker claims job from Redis queue
-17:25:45  llama.cpp CGO starts loading model (cold-start)
-17:25:49  ❌ ORCHESTRATOR TIMEOUT (5 seconds)
-          Returns "unable to derive" to user
-17:25:57  ✅ Worker generates first token (12s after start)
-17:26:40  ✅ Worker writes complete answer to Redis (too late)
-```
+    17:25:44  Worker claims job from Redis queue
+    17:25:45  llama.cpp CGO starts loading model (cold-start)
+    17:25:49  ❌ ORCHESTRATOR TIMEOUT (5 seconds)
+              Returns "unable to derive" to user
+    17:25:57  ✅ Worker generates first token (12s after start)
+    17:26:40  ✅ Worker writes complete answer to Redis (too late)
 
-**Evidence from Redis**: Complete correct answer found in Redis AFTER orchestrator timeout
-```json
+**Evidence from Redis**: Complete correct answer found in Redis AFTER
+orchestrator timeout
+
+``` json
 {
   "output": "1. Clarify: The user is asking for the result of a basic arithmetic operation, 1+1...The result of adding one (1) with another one (1) is 2...",
   "prompt_tokens": 259,
@@ -89,24 +97,28 @@ This document chronicles the complete debugging journey of Fluxibri's RAG pipeli
 }
 ```
 
-**Root Cause #2**: Orchestrator timeout (5s) insufficient for CGO cold-start (12-15s)
+**Root Cause #2**: Orchestrator timeout (5s) insufficient for CGO
+cold-start (12-15s)
 
-### Phase 4: Timeout Fix Implementation (19:30)
+# ## Phase 4: Timeout Fix Implementation (19:30)
 
 **Solution**: Add configurable cold-start buffer to orchestrator timeout
 
 **Changes Made**:
 
-1. **Viper Configuration** (`pkg/config/config.go` line ~401):
-```go
+1.  **Viper Configuration** (`pkg/config/config.go` line \~401):
+
+``` go
 // Worker cold-start buffer for CGO llama.cpp initialization
 // Added: 2025-10-13 to fix orchestrator timeout issue (RAG-FIX-01)
 // Context: llama.cpp CGO model loading takes 10-15s on first query
 viper.SetDefault("WORKER_COLD_START_BUFFER_SEC", 30)
 ```
 
-2. **Timeout Calculation** (`pkg/orchestrator/worker_cascade.go` line ~311):
-```go
+2.  **Timeout Calculation** (`pkg/orchestrator/worker_cascade.go` line
+    \~311):
+
+``` go
 baseTimeoutSec := complexity.TimeoutSeconds()
 coldStartBufferSec := viper.GetInt("WORKER_COLD_START_BUFFER_SEC")
 if coldStartBufferSec == 0 {
@@ -125,10 +137,12 @@ logging.Logger.Sugar().Infow("⏱️ TIMEOUT_CALCULATION",
 )
 ```
 
-3. **Diagnostic Logging**: Added ⏱️ emoji-tagged logs for timeout visibility
+3.  **Diagnostic Logging**: Added ⏱️ emoji-tagged logs for timeout
+    visibility
 
 **Deployment**:
-```bash
+
+``` bash
 # Rebuild orchestrator with timeout fix
 TAG=$(git rev-parse --short HEAD) docker buildx bake orchestrator --no-cache --load
 
@@ -140,7 +154,8 @@ docker compose -p compose restart worker_small
 ```
 
 **Verification**:
-```bash
+
+``` bash
 # Test query
 ./fluxibri ask "What is 2+2?"
 
@@ -150,12 +165,13 @@ docker compose -p compose restart worker_small
 # Confidence: 0.75
 ```
 
-### Phase 5: Output Truncation Discovery (20:00)
+# ## Phase 5: Output Truncation Discovery (20:00)
 
 **New Problem**: Complex queries generate incomplete answers
 
 **Test Case 1**: Quantum entanglement
-```bash
+
+``` bash
 ./fluxibri ask "Explain quantum entanglement in one sentence"
 
 # Output (truncated):
@@ -167,7 +183,8 @@ docker compose -p compose restart worker_small
 ```
 
 **Test Case 2**: Capital of France
-```bash
+
+``` bash
 ./fluxibri ask "What is the capital of France?"
 
 # Output (truncated):
@@ -175,69 +192,66 @@ docker compose -p compose restart worker_small
 # Expected: "Paris" with explanation
 ```
 
-**Pattern Analysis**:
-- Simple arithmetic query ("2+2"): ✅ Complete answer (1615 chars)
-- Complex queries: ❌ Truncated (21-90 tokens)
-- All queries use same worker (worker_small, CGO backend)
-- No errors in logs - generation just stops
+**Pattern Analysis**: - Simple arithmetic query ("2+2"): ✅ Complete
+answer (1615 chars) - Complex queries: ❌ Truncated (21-90 tokens) - All
+queries use same worker (worker_small, CGO backend) - No errors in
+logs - generation just stops
 
-**Hypotheses**:
-1. Stop sequences triggered prematurely
-2. max_tokens configuration too low for complex queries
-3. Prompt template causing early termination
-4. Model-specific behavior (Phi-3.5-mini)
+**Hypotheses**: 1. Stop sequences triggered prematurely 2. max_tokens
+configuration too low for complex queries 3. Prompt template causing
+early termination 4. Model-specific behavior (Phi-3.5-mini)
 
----
+------------------------------------------------------------------------
 
-## Solutions Implemented
+# # Solutions Implemented
 
-### 1. Backend Configuration Fix
+# ## 1. Backend Configuration Fix
 
 **Problem**: Workers configured for non-existent vLLM HTTP service
 
-**Solution**:
-- Updated `.env.runtime`: `FLUXIBRI_BACKEND=llama.cpp`
-- Added diagnostic logging in `pkg/llm_service/service.go`:
-  - 🔧 `LLM_BACKEND_SELECTION` - logs backend choice
-  - ✅ `INITIALIZING_CGO_LLAMA` - logs model path and size
-  - ✅ `CGO_LLAMA_INITIALIZED` - confirms successful init
+**Solution**: - Updated `.env.runtime`: `FLUXIBRI_BACKEND=llama.cpp` -
+Added diagnostic logging in `pkg/llm_service/service.go`: - 🔧
+`LLM_BACKEND_SELECTION` - logs backend choice - ✅
+`INITIALIZING_CGO_LLAMA` - logs model path and size - ✅
+`CGO_LLAMA_INITIALIZED` - confirms successful init
 
 **Verification**:
-```bash
+
+``` bash
 docker logs compose-worker_small-1 2>&1 | grep "LLM_BACKEND"
 # Shows: backend="llama.cpp", model_path="/models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf"
 ```
 
-**Impact**:
-- ✅ Workers no longer attempt HTTP connections
-- ✅ CGO initialization succeeds on first call
-- ✅ Model loads into process memory (2282 MB)
-- ✅ 5-10× faster inference (in-process vs HTTP)
+**Impact**: - ✅ Workers no longer attempt HTTP connections - ✅ CGO
+initialization succeeds on first call - ✅ Model loads into process
+memory (2282 MB) - ✅ 5-10× faster inference (in-process vs HTTP)
 
-### 2. Orchestrator Timeout Fix (RAG-FIX-01)
+# ## 2. Orchestrator Timeout Fix (RAG-FIX-01)
 
-**Problem**: 5-second orchestrator timeout insufficient for 12-15s CGO cold-start
+**Problem**: 5-second orchestrator timeout insufficient for 12-15s CGO
+cold-start
 
-**Solution**:
-- Added `WORKER_COLD_START_BUFFER_SEC` Viper configuration (default: 30)
-- Implemented timeout calculation: `totalTimeout = baseTimeout + coldStartBuffer`
-- Added diagnostic logging with ⏱️ emoji for visibility
+**Solution**: - Added `WORKER_COLD_START_BUFFER_SEC` Viper configuration
+(default: 30) - Implemented timeout calculation:
+`totalTimeout = baseTimeout + coldStartBuffer` - Added diagnostic
+logging with ⏱️ emoji for visibility
 
 **Configuration**:
-```bash
+
+``` bash
 # In .env or .env.local:
 WORKER_COLD_START_BUFFER_SEC=30  # default, adjust if needed
 ```
 
-**Timeout Calculation Examples**:
-| Query Complexity | Base Timeout | Buffer | Total Timeout |
-|------------------|-------------|--------|---------------|
-| Simple (pico) | 5s | 30s | 35s |
-| Medium (small) | 38s | 30s | 68s |
-| Complex (big) | 120s | 30s | 150s |
+**Timeout Calculation Examples**: \| Query Complexity \| Base Timeout \|
+Buffer \| Total Timeout \|
+\|------------------\|-------------\|--------\|---------------\| \|
+Simple (pico) \| 5s \| 30s \| 35s \| \| Medium (small) \| 38s \| 30s \|
+68s \| \| Complex (big) \| 120s \| 30s \| 150s \|
 
 **Verification**:
-```bash
+
+``` bash
 # Check orchestrator logs
 docker logs compose-orchestrator-1 2>&1 | grep "TIMEOUT_CALCULATION"
 
@@ -251,26 +265,26 @@ docker logs compose-orchestrator-1 2>&1 | grep "TIMEOUT_CALCULATION"
 }
 ```
 
-**Impact**:
-- ✅ Orchestrator waits long enough for CGO cold-start
-- ✅ Simple queries succeed (38.9s < 68s timeout)
-- ✅ No more premature "unable to derive" errors
-- ✅ Configurable via environment variables
+**Impact**: - ✅ Orchestrator waits long enough for CGO cold-start - ✅
+Simple queries succeed (38.9s \< 68s timeout) - ✅ No more premature
+"unable to derive" errors - ✅ Configurable via environment variables
 
-### 3. Diagnostic Logging Infrastructure
+# ## 3. Diagnostic Logging Infrastructure
 
 **Added Logging Points**:
 
-1. **Backend Selection** (`pkg/llm_service/service.go:351`):
-```go
+1.  **Backend Selection** (`pkg/llm_service/service.go:351`):
+
+``` go
 logging.Logger.Sugar().Infow("🔧 LLM_BACKEND_SELECTION",
     "backend", backend,
     "model_path", modelPath,
 )
 ```
 
-2. **CGO Initialization** (`pkg/llm_service/service.go:381,395`):
-```go
+2.  **CGO Initialization** (`pkg/llm_service/service.go:381,395`):
+
+``` go
 logging.Logger.Sugar().Infow("✅ INITIALIZING_CGO_LLAMA",
     "model_path", modelPath,
     "file_size_mb", fileSize,
@@ -280,8 +294,9 @@ logging.Logger.Sugar().Infow("✅ CGO_LLAMA_INITIALIZED",
 )
 ```
 
-3. **Timeout Calculation** (`pkg/orchestrator/worker_cascade.go:325`):
-```go
+3.  **Timeout Calculation** (`pkg/orchestrator/worker_cascade.go:325`):
+
+``` go
 logging.Logger.Sugar().Infow("⏱️ TIMEOUT_CALCULATION",
     "job_id", j.JobID,
     "tier", currentTier,
@@ -292,8 +307,10 @@ logging.Logger.Sugar().Infow("⏱️ TIMEOUT_CALCULATION",
 )
 ```
 
-4. **Result Inspection** (`pkg/orchestrator/worker_cascade.go:370,398`):
-```go
+4.  **Result Inspection**
+    (`pkg/orchestrator/worker_cascade.go:370,398`):
+
+``` go
 logging.Logger.Sugar().Infow("🔍 RAW_RESULT_JSON",
     "job_id", jobID,
     "json_length", len(resultStr),
@@ -305,32 +322,30 @@ logging.Logger.Sugar().Infow("🔍 UNMARSHALED_RESULT",
 )
 ```
 
-**Benefits**:
-- ✅ Fast root cause identification
-- ✅ Real-time visibility into system behavior
-- ✅ Emoji tags for quick visual filtering
-- ✅ Structured JSON logs for programmatic analysis
+**Benefits**: - ✅ Fast root cause identification - ✅ Real-time
+visibility into system behavior - ✅ Emoji tags for quick visual
+filtering - ✅ Structured JSON logs for programmatic analysis
 
----
+------------------------------------------------------------------------
 
-## Performance Metrics
+# # Performance Metrics
 
-### Cold-Start Performance
+# ## Cold-Start Performance
 
-**Measured Values** (worker_small, Phi-3.5-mini Q4_K_M, 2.2GB):
-- Model load time: 12-14 seconds (CGO GGUF → RAM)
-- First token latency: 13.7 seconds (from job claim)
-- Subsequent warm queries: ~5-10 seconds (model cached)
+**Measured Values** (worker_small, Phi-3.5-mini Q4_K_M, 2.2GB): - Model
+load time: 12-14 seconds (CGO GGUF → RAM) - First token latency: 13.7
+seconds (from job claim) - Subsequent warm queries: \~5-10 seconds
+(model cached)
 
-**Optimization Opportunities**:
-1. Model warm-up on worker startup (eliminate cold-start)
-2. Shared model memory across workers (reduce RAM)
-3. Smaller quantization (Q3_K_M: 1.5GB, 20% faster load)
+**Optimization Opportunities**: 1. Model warm-up on worker startup
+(eliminate cold-start) 2. Shared model memory across workers (reduce
+RAM) 3. Smaller quantization (Q3_K_M: 1.5GB, 20% faster load)
 
-### Generation Performance
+# ## Generation Performance
 
 **Query: "What is 2+2?"**
-```json
+
+``` json
 {
   "total_time": 38.9,
   "cold_start": 14s,
@@ -343,7 +358,8 @@ logging.Logger.Sugar().Infow("🔍 UNMARSHALED_RESULT",
 ```
 
 **Query: "Explain quantum entanglement"** (TRUNCATED ❌)
-```json
+
+``` json
 {
   "total_time": 54.3s,
   "cold_start": 14s,
@@ -355,55 +371,56 @@ logging.Logger.Sugar().Infow("🔍 UNMARSHALED_RESULT",
 }
 ```
 
-### Worker Tier Routing
+# ## Worker Tier Routing
 
-**Query Complexity Classification**:
-| Query | Length | Complexity | Tier | Timeout | Result |
-|-------|--------|-----------|------|---------|--------|
-| "What is 2+2?" | 12 chars | medium | small | 68s | ✅ Complete |
-| "Quantum entanglement" | 44 chars | simple | micro | 42s | ❌ Truncated |
-| "Capital of France?" | 28 chars | simple | micro | 42s | ❌ Truncated |
+**Query Complexity Classification**: \| Query \| Length \| Complexity \|
+Tier \| Timeout \| Result \|
+\|-------\|--------\|-----------\|------\|---------\|--------\| \| "What
+is 2+2?" \| 12 chars \| medium \| small \| 68s \| ✅ Complete \| \|
+"Quantum entanglement" \| 44 chars \| simple \| micro \| 42s \| ❌
+Truncated \| \| "Capital of France?" \| 28 chars \| simple \| micro \|
+42s \| ❌ Truncated \|
 
-**Observation**: Complexity classification may be inverted (simple queries routed to micro, medium to small)
+**Observation**: Complexity classification may be inverted (simple
+queries routed to micro, medium to small)
 
----
+------------------------------------------------------------------------
 
-## Outstanding Issues
+# # Outstanding Issues
 
-### 1. Output Truncation (Priority: P0)
+# ## 1. Output Truncation (Priority: P0)
 
 **Symptom**: Complex queries generate 21-90 tokens then stop
 
-**Evidence**:
-- Worker logs show "generation finished" with low token count
-- No errors or timeouts
-- CGO backend working correctly
-- Happens consistently for complex queries
+**Evidence**: - Worker logs show "generation finished" with low token
+count - No errors or timeouts - CGO backend working correctly - Happens
+consistently for complex queries
 
 **Hypotheses** (ranked by likelihood):
 
-1. **Stop Sequences Too Aggressive**
-   - Hypothesis: Stop sequences triggering on common patterns like "1.", "Clarify:", etc.
-   - Test: Examine `STOP_SEQUENCES` configuration
-   - Evidence: Output always stops mid-sentence, not at natural completion
-
-2. **Max Tokens Too Low**
-   - Hypothesis: `max_tokens` parameter set too low for complex queries
-   - Test: Check complexity → max_tokens mapping
-   - Evidence: Simple query got 512 tokens, complex only 21
-
-3. **Prompt Template Issue**
-   - Hypothesis: System prompt or template causing early EOS
-   - Test: Compare prompts for working vs broken queries
-   - Evidence: All queries use same CoT template
-
-4. **Model Behavior**
-   - Hypothesis: Phi-3.5-mini model-specific quirk
-   - Test: Try different model or sampling parameters
-   - Evidence: Model works fine for simple queries
+1.  **Stop Sequences Too Aggressive**
+    - Hypothesis: Stop sequences triggering on common patterns like
+        "1.", "Clarify:", etc.
+    - Test: Examine `STOP_SEQUENCES` configuration
+    - Evidence: Output always stops mid-sentence, not at natural
+        completion
+2.  **Max Tokens Too Low**
+    - Hypothesis: `max_tokens` parameter set too low for complex
+        queries
+    - Test: Check complexity → max_tokens mapping
+    - Evidence: Simple query got 512 tokens, complex only 21
+3.  **Prompt Template Issue**
+    - Hypothesis: System prompt or template causing early EOS
+    - Test: Compare prompts for working vs broken queries
+    - Evidence: All queries use same CoT template
+4.  **Model Behavior**
+    - Hypothesis: Phi-3.5-mini model-specific quirk
+    - Test: Try different model or sampling parameters
+    - Evidence: Model works fine for simple queries
 
 **Investigation Steps**:
-```bash
+
+``` bash
 # 1. Check stop sequences configuration
 grep -r "STOP_SEQUENCES" deploy/compose/.env*
 
@@ -417,213 +434,196 @@ docker logs compose-worker_small-1 2>&1 | grep -B5 "generation started"
 # Temporarily set temperature=0.7, top_p=0.9
 ```
 
-**Impact**:
-- ❌ Complex queries unusable
-- ❌ RAG pipeline incomplete (can't generate full answers)
-- ❌ User experience degraded
-- ✅ Simple queries still work (partial success)
+**Impact**: - ❌ Complex queries unusable - ❌ RAG pipeline incomplete
+(can't generate full answers) - ❌ User experience degraded - ✅ Simple
+queries still work (partial success)
 
-### 2. Retrieval Pipeline Untested
+# ## 2. Retrieval Pipeline Untested
 
 **Status**: Retrieval service running but not validated end-to-end
 
-**Missing Tests**:
-1. Query with retrieval: "Based on the documentation, what is Warp-Core?"
-2. Verify context provided to worker
-3. Confirm answer references retrieved context
-4. Measure retrieval impact on accuracy
+**Missing Tests**: 1. Query with retrieval: "Based on the documentation,
+what is Warp-Core?" 2. Verify context provided to worker 3. Confirm
+answer references retrieved context 4. Measure retrieval impact on
+accuracy
 
 **Blocked By**: Output truncation issue must be fixed first
 
----
+------------------------------------------------------------------------
 
-## System Status Overview
+# # System Status Overview
 
-### ✅ Working Components
+# ## ✅ Working Components
 
-1. **Backend Infrastructure**
-   - ✅ llama.cpp CGO bindings working
-   - ✅ Model loading (2.2GB Phi-3.5-mini)
-   - ✅ Worker initialization
-   - ✅ Redis job queue
-   - ✅ Orchestrator routing
+1.  **Backend Infrastructure**
+    - ✅ llama.cpp CGO bindings working
+    - ✅ Model loading (2.2GB Phi-3.5-mini)
+    - ✅ Worker initialization
+    - ✅ Redis job queue
+    - ✅ Orchestrator routing
+2.  **Timeout Management**
+    - ✅ Configurable cold-start buffer
+    - ✅ Diagnostic logging
+    - ✅ Sufficient timeout for cold-start (68s)
+3.  **Simple Queries**
+    - ✅ Arithmetic: "What is 2+2?" → "4"
+    - ✅ Full CoT reasoning (1615 chars)
+    - ✅ Confidence scoring (0.75)
+    - ✅ Sub-40s latency
 
-2. **Timeout Management**
-   - ✅ Configurable cold-start buffer
-   - ✅ Diagnostic logging
-   - ✅ Sufficient timeout for cold-start (68s)
+# ## 🔴 Broken Components
 
-3. **Simple Queries**
-   - ✅ Arithmetic: "What is 2+2?" → "4"
-   - ✅ Full CoT reasoning (1615 chars)
-   - ✅ Confidence scoring (0.75)
-   - ✅ Sub-40s latency
+1.  **Output Generation**
+    - ❌ Complex queries truncated (21-90 tokens)
+    - ❌ Premature stopping mid-sentence
+    - ❌ No error messages (silent failure)
+2.  **RAG Pipeline**
+    - ❓ Retrieval service running but untested
+    - ❓ Context integration unknown
+    - ❓ End-to-end flow not validated
+3.  **Worker Big**
+    - ❌ Not running ("Big tier unavailable")
+    - ❌ Escalation fallback to small
+    - ❌ High-confidence queries can't escalate
 
-### 🔴 Broken Components
+# ## 🟡 Partially Working
 
-1. **Output Generation**
-   - ❌ Complex queries truncated (21-90 tokens)
-   - ❌ Premature stopping mid-sentence
-   - ❌ No error messages (silent failure)
+1.  **Worker Cascade**
+    - ✅ Routing logic works
+    - ✅ Escalation triggers
+    - ❌ Escalation fails (big tier unavailable)
+    - ✅ Fallback to small tier
+2.  **Confidence Scoring**
+    - ✅ Scores calculated
+    - ❌ Often below threshold (0.75 \< 0.85)
+    - 🟡 May be affected by truncation
 
-2. **RAG Pipeline**
-   - ❓ Retrieval service running but untested
-   - ❓ Context integration unknown
-   - ❓ End-to-end flow not validated
+------------------------------------------------------------------------
 
-3. **Worker Big**
-   - ❌ Not running ("Big tier unavailable")
-   - ❌ Escalation fallback to small
-   - ❌ High-confidence queries can't escalate
+# # Next Steps
 
-### 🟡 Partially Working
+# ## Immediate (P0)
 
-1. **Worker Cascade**
-   - ✅ Routing logic works
-   - ✅ Escalation triggers
-   - ❌ Escalation fails (big tier unavailable)
-   - ✅ Fallback to small tier
+1.  **Fix Output Truncation**
+    - Investigate stop sequences configuration
+    - Check max_tokens per complexity tier
+    - Test with modified sampling parameters
+    - Validate fix with 10 diverse queries
+2.  **Start worker_big**
+    - Add to docker-compose stack
+    - Verify escalation works
+    - Measure confidence improvement
+3.  **Document Truncation Fix**
+    - Update CHANGELOG.md
+    - Add troubleshooting guide
+    - Create test cases for regression
 
-2. **Confidence Scoring**
-   - ✅ Scores calculated
-   - ❌ Often below threshold (0.75 < 0.85)
-   - 🟡 May be affected by truncation
+# ## Short-Term (P1)
 
----
+1.  **Validate Retrieval Pipeline**
+    - Test query with documentation context
+    - Verify context provided to worker
+    - Measure retrieval accuracy impact
+2.  **Performance Optimization**
+    - Model warm-up on worker start
+    - Profile cold-start bottlenecks
+    - Consider smaller quantization (Q3_K_M)
+3.  **Monitoring & Metrics**
+    - Add Prometheus metrics for truncation
+    - Dashboard for timeout calculations
+    - Alert on low token generation
 
-## Next Steps
+# ## Medium-Term (P2)
 
-### Immediate (P0)
+1.  **Query Complexity Tuning**
+    - Review classification logic (simple vs medium)
+    - Adjust thresholds for tier routing
+    - A/B test different mappings
+2.  **Multi-Model Support**
+    - Test with different models (Llama-3, Mistral)
+    - Compare truncation behavior
+    - Document model-specific quirks
+3.  **Documentation**
+    - Complete RAG debugging guide
+    - Add architecture diagrams
+    - Create runbook for common issues
 
-1. **Fix Output Truncation**
-   - Investigate stop sequences configuration
-   - Check max_tokens per complexity tier
-   - Test with modified sampling parameters
-   - Validate fix with 10 diverse queries
+------------------------------------------------------------------------
 
-2. **Start worker_big**
-   - Add to docker-compose stack
-   - Verify escalation works
-   - Measure confidence improvement
+# # Lessons Learned
 
-3. **Document Truncation Fix**
-   - Update CHANGELOG.md
-   - Add troubleshooting guide
-   - Create test cases for regression
+# ## Debugging Methodology
 
-### Short-Term (P1)
+1.  **Log Everything**: Diagnostic logging was critical for root cause
+    discovery
+    - ✅ Backend selection logs revealed HTTP misconfiguration
+    - ✅ Timeout logs revealed orchestrator giving up too early
+    - ✅ Redis inspection showed complete answers arriving late
+2.  **Cross-Reference Timestamps**: Multiple data sources needed
+    - ✅ Orchestrator logs (timeout trigger)
+    - ✅ Worker logs (generation timing)
+    - ✅ Redis data (final output)
+3.  **Question Assumptions**: Initial hypothesis was wrong
+    - ❌ Assumed orchestrator validation too strict
+    - ✅ Actual problem was backend misconfiguration + timeout
+4.  **Test Incrementally**: Fix one issue at a time
+    - ✅ Fixed backend first (verify CGO init)
+    - ✅ Then fixed timeout (verify answer received)
+    - ✅ Now tackling truncation (next issue)
 
-1. **Validate Retrieval Pipeline**
-   - Test query with documentation context
-   - Verify context provided to worker
-   - Measure retrieval accuracy impact
+# ## Configuration Management
 
-2. **Performance Optimization**
-   - Model warm-up on worker start
-   - Profile cold-start bottlenecks
-   - Consider smaller quantization (Q3_K_M)
+1.  **Environment Variable Complexity**: Multiple config sources
+    - `.env` (default)
+    - `.env.runtime` (generated, can be stale)
+    - `.env.local` (user overrides)
+    - Viper defaults (code)
+2.  **Image Tag Synchronization**: Git hash changed during debugging
+    - Old image: `4810912d`
+    - New image: `170d978d` (after code changes)
+    - Required explicit `TAG=` when restarting containers
+3.  **Worker Restart Gotcha**: Config changes require full restart
+    - ❌ `docker compose restart` keeps old environment
+    - ✅ `TAG=newHash docker compose up -d` picks up changes
 
-3. **Monitoring & Metrics**
-   - Add Prometheus metrics for truncation
-   - Dashboard for timeout calculations
-   - Alert on low token generation
+# ## Performance Insights
 
-### Medium-Term (P2)
+1.  **CGO vs HTTP**: In-process 5-10× faster
+    - HTTP: Network overhead + JSON serialization
+    - CGO: Direct memory access + pointer passing
+2.  **Cold-Start Impact**: 12-15s model load dominates latency
+    - First query: 38.9s total (14s load + 24.9s generation)
+    - Subsequent: \~5-10s (model cached)
+    - Opportunity: Warm-up on worker start
+3.  **Timeout Tuning**: One size doesn't fit all
+    - Cold-start: Need 30s+ buffer
+    - Warm queries: 5-10s sufficient
+    - Could optimize with warm/cold detection
 
-1. **Query Complexity Tuning**
-   - Review classification logic (simple vs medium)
-   - Adjust thresholds for tier routing
-   - A/B test different mappings
+------------------------------------------------------------------------
 
-2. **Multi-Model Support**
-   - Test with different models (Llama-3, Mistral)
-   - Compare truncation behavior
-   - Document model-specific quirks
+# # References
 
-3. **Documentation**
-   - Complete RAG debugging guide
-   - Add architecture diagrams
-   - Create runbook for common issues
+# ## Related Documents
 
----
+-   `ACTIONSPLAN_RAG_FIX.md` - Original action plan (3 phases)
+-   `CHANGELOG.md` - Timeout fix entry (RAG-FIX-01)
+-   `.github/copilot-instructions.md` - Backend architecture reality
+    check
+-   `RAG_FIX_COMPLETE_SUMMARY.md` - Backend fix journey
 
-## Lessons Learned
+# ## Configuration Files
 
-### Debugging Methodology
+-   `deploy/compose/.env.runtime` - Runtime environment
+    (backend=llama.cpp)
+-   `pkg/config/config.go` - Viper defaults
+    (WORKER_COLD_START_BUFFER_SEC)
+-   `pkg/orchestrator/worker_cascade.go` - Timeout calculation logic
+-   `pkg/llm_service/service.go` - Backend selection + diagnostic logs
 
-1. **Log Everything**: Diagnostic logging was critical for root cause discovery
-   - ✅ Backend selection logs revealed HTTP misconfiguration
-   - ✅ Timeout logs revealed orchestrator giving up too early
-   - ✅ Redis inspection showed complete answers arriving late
+# ## Key Commands
 
-2. **Cross-Reference Timestamps**: Multiple data sources needed
-   - ✅ Orchestrator logs (timeout trigger)
-   - ✅ Worker logs (generation timing)
-   - ✅ Redis data (final output)
-
-3. **Question Assumptions**: Initial hypothesis was wrong
-   - ❌ Assumed orchestrator validation too strict
-   - ✅ Actual problem was backend misconfiguration + timeout
-
-4. **Test Incrementally**: Fix one issue at a time
-   - ✅ Fixed backend first (verify CGO init)
-   - ✅ Then fixed timeout (verify answer received)
-   - ✅ Now tackling truncation (next issue)
-
-### Configuration Management
-
-1. **Environment Variable Complexity**: Multiple config sources
-   - `.env` (default)
-   - `.env.runtime` (generated, can be stale)
-   - `.env.local` (user overrides)
-   - Viper defaults (code)
-
-2. **Image Tag Synchronization**: Git hash changed during debugging
-   - Old image: `4810912d`
-   - New image: `170d978d` (after code changes)
-   - Required explicit `TAG=` when restarting containers
-
-3. **Worker Restart Gotcha**: Config changes require full restart
-   - ❌ `docker compose restart` keeps old environment
-   - ✅ `TAG=newHash docker compose up -d` picks up changes
-
-### Performance Insights
-
-1. **CGO vs HTTP**: In-process 5-10× faster
-   - HTTP: Network overhead + JSON serialization
-   - CGO: Direct memory access + pointer passing
-
-2. **Cold-Start Impact**: 12-15s model load dominates latency
-   - First query: 38.9s total (14s load + 24.9s generation)
-   - Subsequent: ~5-10s (model cached)
-   - Opportunity: Warm-up on worker start
-
-3. **Timeout Tuning**: One size doesn't fit all
-   - Cold-start: Need 30s+ buffer
-   - Warm queries: 5-10s sufficient
-   - Could optimize with warm/cold detection
-
----
-
-## References
-
-### Related Documents
-
-- `ACTIONSPLAN_RAG_FIX.md` - Original action plan (3 phases)
-- `CHANGELOG.md` - Timeout fix entry (RAG-FIX-01)
-- `.github/copilot-instructions.md` - Backend architecture reality check
-- `RAG_FIX_COMPLETE_SUMMARY.md` - Backend fix journey
-
-### Configuration Files
-
-- `deploy/compose/.env.runtime` - Runtime environment (backend=llama.cpp)
-- `pkg/config/config.go` - Viper defaults (WORKER_COLD_START_BUFFER_SEC)
-- `pkg/orchestrator/worker_cascade.go` - Timeout calculation logic
-- `pkg/llm_service/service.go` - Backend selection + diagnostic logs
-
-### Key Commands
-
-```bash
+``` bash
 # Check backend initialization
 docker logs compose-worker_small-1 2>&1 | grep "LLM_BACKEND\|CGO_LLAMA"
 
@@ -643,29 +643,28 @@ TAG=<newhash> docker compose -f deploy/compose/docker-compose.yml -p compose up 
 docker compose -p compose restart worker_small
 ```
 
----
+------------------------------------------------------------------------
 
-## Conclusion
+# # Conclusion
 
-**Summary**: Significant progress made on RAG stability, but one critical issue remains.
+**Summary**: Significant progress made on RAG stability, but one
+critical issue remains.
 
-**Wins**:
-- ✅ Backend misconfiguration resolved (vLLM → llama.cpp CGO)
-- ✅ Timeout mismatch fixed (5s → 68s with cold-start buffer)
-- ✅ Diagnostic logging infrastructure in place
-- ✅ Simple queries working end-to-end
+**Wins**: - ✅ Backend misconfiguration resolved (vLLM → llama.cpp
+CGO) - ✅ Timeout mismatch fixed (5s → 68s with cold-start buffer) - ✅
+Diagnostic logging infrastructure in place - ✅ Simple queries working
+end-to-end
 
-**Outstanding**:
-- 🔴 Output truncation (P0 blocker)
-- 🟡 Retrieval pipeline untested
-- 🟡 Worker big tier missing
+**Outstanding**: - 🔴 Output truncation (P0 blocker) - 🟡 Retrieval
+pipeline untested - 🟡 Worker big tier missing
 
-**Confidence**: 75% - Core infrastructure fixed, one critical bug remaining
+**Confidence**: 75% - Core infrastructure fixed, one critical bug
+remaining
 
-**Recommendation**: Fix output truncation immediately (P0), then validate full RAG pipeline with retrieval.
+**Recommendation**: Fix output truncation immediately (P0), then
+validate full RAG pipeline with retrieval.
 
----
+------------------------------------------------------------------------
 
-**Document Version**: 1.0  
-**Last Updated**: 2025-10-13 20:00 UTC  
-**Next Review**: After truncation fix deployed
+**Document Version**: 1.0 **Last Updated**: 2025-10-13 20:00 UTC **Next
+Review**: After truncation fix deployed

@@ -4,7 +4,7 @@ summary: Identifying and fixing hardcoded configuration values in quickstart scr
 updated: 2025-10-13
 ---
 
-## Problem Statement
+# # Problem Statement
 
 **User Request**: "möglichst keine hardcoded values benutzen, sondern alles durch das global Konfigurationsmanagement in viper geregelt ist"
 
@@ -17,9 +17,9 @@ updated: 2025-10-13
 
 **Issue**: These values should come from Viper configuration system, not shell script fallbacks.
 
-## Current Hardcoded Values
+# # Current Hardcoded Values
 
-### Registry (localhost:5000)
+# ## Registry (localhost:5000)
 
 **Locations**:
 ```bash
@@ -35,7 +35,7 @@ registry="${REGISTRY:-localhost:5000}"
 
 **Impact**: 5 occurrences across 3 files
 
-### Redis (127.0.0.1:6379)
+# ## Redis (127.0.0.1:6379)
 
 **Locations**:
 ```bash
@@ -45,15 +45,15 @@ registry="${REGISTRY:-localhost:5000}"
 
 **Impact**: 3 occurrences in test script
 
-### gRPC Ports (9000, 9001, etc.)
+# ## gRPC Ports (9000, 9001, etc.)
 
 **Current State**: Not found in quickstart scripts (good!)
 
 **Reason**: These are in `.env` / `config.toml` already ✅
 
-## Solution Design
+# # Solution Design
 
-### Architecture
+# ## Architecture
 
 **Problem**: Bash scripts can't directly call Go/Viper functions
 
@@ -66,7 +66,7 @@ REDIS_HOST=$(go run ./cmd/config_helper get REDIS_HOST)
 REDIS_PORT=$(go run ./cmd/config_helper get REDIS_PORT)
 ```
 
-### Existing Config Helper
+# ## Existing Config Helper
 
 Let me check if `cmd/config_helper` exists:
 

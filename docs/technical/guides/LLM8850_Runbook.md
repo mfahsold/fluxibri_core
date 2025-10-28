@@ -1,24 +1,20 @@
----
-title: "LLM8850 Runbook: Start, Verify, Recover"
-summary: Quick runbook to start Axera ax-llm services and troubleshoot common failures
-updated: 2025-10-27
----
-
 # LLM8850 Runbook
 
-This runbook shows the minimal steps to bring the Axera ax-llm API and tokenizer online, verify they are healthy, and recover common failures. It's designed for Raspberry Pi 5 M.2 HAT setups used by Fluxibri.
+This runbook shows the minimal steps to bring the Axera ax-llm API and
+tokenizer online, verify they are healthy, and recover common failures.
+It's designed for Raspberry Pi 5 M.2 HAT setups used by Fluxibri.
 
-## Quick start (developer)
+# # Quick start (developer)
 
-1. Make sure you are in the repo root:
+1.  Make sure you are in the repo root:
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 ```
 
-2. Start services (preferred: docker) — development friendly:
+2.  Start services (preferred: docker) --- development friendly:
 
-```bash
+``` bash
 # Preferred (if docker image available):
 sudo scripts/start_axera_services.sh docker
 
@@ -26,19 +22,19 @@ sudo scripts/start_axera_services.sh docker
 scripts/start_axera_services.sh start local
 ```
 
-3. Check status:
+3.  Check status:
 
-```bash
+``` bash
 scripts/start_axera_services.sh status
 curl -X POST http://127.0.0.1:8000/health
 curl http://127.0.0.1:12345/get_uid
 ```
 
-## Systemd (production)
+# # Systemd (production)
 
 Install unit files (example):
 
-```bash
+``` bash
 sudo mkdir -p /etc/systemd/system
 sudo cp deploy/systemd/axera-main_api.service /etc/systemd/system/
 sudo cp deploy/systemd/axera-tokenizer.service /etc/systemd/system/
@@ -47,42 +43,52 @@ sudo systemctl enable --now axera-main_api.service axera-tokenizer.service
 sudo journalctl -u axera-main_api.service -f
 ```
 
-Notes: Adjust WorkingDirectory/ExecStart in service files if Fluxibri is installed elsewhere or you use a virtualenv.
+Notes: Adjust WorkingDirectory/ExecStart in service files if Fluxibri is
+installed elsewhere or you use a virtualenv.
 
-## Logs & quick triage
+# # Logs & quick triage
 
-- Logs written to: `/var/log/axera/main_api.log` and `/var/log/axera/tokenizer.log`
-- Check kernel messages: `dmesg | tail -n 50`
-- If ports closed: `ss -ltnp | egrep ':8000|:12345'`
+-   Logs written to: `/var/log/axera/main_api.log` and
+    `/var/log/axera/tokenizer.log`
+-   Check kernel messages: `dmesg | tail -n 50`
+-   If ports closed: `ss -ltnp | egrep ':8000|:12345'`
 
-## Common failures and fixes
+# # Common failures and fixes
 
-- Failure: Port 8000 closed
-  - Check `ps aux | grep ax-llm` or `docker ps`.
-  - If docker image missing, run `scripts/start_axera_services.sh start local`.
-  - Check `/var/log/axera/main_api.log` for Python tracebacks or model-load failures.
+-   Failure: Port 8000 closed
+    - Check `ps aux | grep ax-llm` or `docker ps`.
+    - If docker image missing, run
+        `scripts/start_axera_services.sh start local`.
+    - Check `/var/log/axera/main_api.log` for Python tracebacks or
+        model-load failures.
+-   Failure: Tokenizer not reachable
+    - Ensure tokenizer process started (PID file
+        `/var/run/axera/axera_tokenizer.pid`).
+    - Check tokenizer log at `/var/log/axera/tokenizer.log`.
+-   Failure: Model load fails (OOM)
+    - Ensure `/models/ax_llm` contains the correct ONNX model and
+        there's enough memory/CMM.
+    - Use smaller model (e.g., qwen2.5-1.5b) for initial test.
 
-- Failure: Tokenizer not reachable
-  - Ensure tokenizer process started (PID file `/var/run/axera/axera_tokenizer.pid`).
-  - Check tokenizer log at `/var/log/axera/tokenizer.log`.
+# # Integration checklist (llm-d stack)
 
-- Failure: Model load fails (OOM)
-  - Ensure `/models/ax_llm` contains the correct ONNX model and there's enough memory/CMM.
-  - Use smaller model (e.g., qwen2.5-1.5b) for initial test.
+1.  Start axera services and confirm health endpoints respond.
+2.  Ensure `AXERA_ENABLE=1` in `.env.local` for hybrid worker.
+3.  Run `./ask.sh --health` to verify Fluxibri can see Axera backend.
+4.  Update `pkg/worker/backends/axera_llm_wrapper.go` model paths if
+    necessary.
+5.  Run integration smoke tests `make test-quick` or
+    `tests/test_axera_smoke.py` (TBD).
 
-## Integration checklist (llm-d stack)
+# # Next steps (after services are healthy)
 
-1. Start axera services and confirm health endpoints respond.
-2. Ensure `AXERA_ENABLE=1` in `.env.local` for hybrid worker.
-3. Run `./ask.sh --health` to verify Fluxibri can see Axera backend.
-4. Update `pkg/worker/backends/axera_llm_wrapper.go` model paths if necessary.
-5. Run integration smoke tests `make test-quick` or `tests/test_axera_smoke.py` (TBD).
+-   Run benchmark: `python3 cmd/llm8850_diagnostics.py --full` to
+    measure tok/s.
+-   Deploy quantized ONNX models to `/models/ax_llm/` and check model
+    manifest.
+-   Tune inference parameters (batch size, context size) and measure
+    throughput.
 
-## Next steps (after services are healthy)
+------------------------------------------------------------------------
 
-- Run benchmark: `python3 cmd/llm8850_diagnostics.py --full` to measure tok/s.
-- Deploy quantized ONNX models to `/models/ax_llm/` and check model manifest.
-- Tune inference parameters (batch size, context size) and measure throughput.
-
----
 Generated by Fluxibri integration tooling on 2025-10-27

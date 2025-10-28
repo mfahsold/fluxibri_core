@@ -1,141 +1,145 @@
----
-title: "Cascade Execution Architecture Analysis and Documentation"
-summary: "Complete analysis of where Fluxibri injects orchestration logic into LocalAI/Ollama inference pipeline with exact code citations"
-updated: 2025-10-22
----
-
 # Cascade Execution Architecture - Complete Analysis
 
-## Problem Statement
+# # Problem Statement
 
-User reported error: `cascade execution failed: rpc error: code = Internal desc = cascade execution failed`
+User reported error:
+`cascade execution failed: rpc error: code = Internal desc = cascade execution failed`
 
-User requirement (German): 
-> "Am Ende soll immer das localai frontend angesprochen werden. Wir solten jetzt festlegen wo Fluxibri genau in localai eingreift und die augabenverteilung ausführt."
+User requirement (German): \> "Am Ende soll immer das localai frontend
+angesprochen werden. Wir solten jetzt festlegen wo Fluxibri genau in
+localai eingreift und die augabenverteilung ausführt."
 
-Translation:
-> "In the end, LocalAI frontend should always be called. We should now define where exactly Fluxibri intervenes in LocalAI and performs task distribution."
+Translation: \> "In the end, LocalAI frontend should always be called.
+We should now define where exactly Fluxibri intervenes in LocalAI and
+performs task distribution."
 
-## Solution: HTTP Backend Architecture Already Implemented
+# # Solution: HTTP Backend Architecture Already Implemented
 
-### What We Found ✅
+# ## What We Found ✅
 
-Fluxibri **already has a complete HTTP backend integration** for LocalAI and Ollama. The cascade routing system is fully implemented with 5 injection points:
+Fluxibri **already has a complete HTTP backend integration** for LocalAI
+and Ollama. The cascade routing system is fully implemented with 5
+injection points:
 
-#### 1. Backend Initialization (server.go:580-607)
-- Creates `s.localaiClient` (LocalAI OpenAI-compatible API)
-- Creates `s.ollamaClient` (Ollama REST API)
-- Both implement `InferenceBackend` interface
+# ### 1. Backend Initialization (server.go:580-607)
 
-#### 2. Virtual Worker Registration (server.go:2544-2608)
-- Registers LocalAI as `"http-localai-big"` (tier: big)
-- Registers Ollama as `"http-ollama-small"` and `"http-ollama-micro"` (tiers: small, micro)
-- Makes backends discoverable in worker registry
+-   Creates `s.localaiClient` (LocalAI OpenAI-compatible API)
+-   Creates `s.ollamaClient` (Ollama REST API)
+-   Both implement `InferenceBackend` interface
 
-#### 3. Heartbeat Monitoring (server.go:2614-2665)
-- Runs continuous health checks every 30 seconds
-- Updates registry to keep virtual workers "alive"
-- Enables cascade routing to find them
+# ### 2. Virtual Worker Registration (server.go:2544-2608)
 
-#### 4. Query Complexity Analysis (query_complexity.go:64+)
-- Analyzes user query to determine starting tier
-- Simple queries → micro (Ollama TinyLlama)
-- Complex queries → big (LocalAI Mistral 7B)
+-   Registers LocalAI as `"http-localai-big"` (tier: big)
+-   Registers Ollama as `"http-ollama-small"` and `"http-ollama-micro"`
+    (tiers: small, micro)
+-   Makes backends discoverable in worker registry
 
-#### 5. Cascade Routing Decision (worker_cascade.go:450-490)
-- **THE KEY DECISION**: Is node an HTTP backend?
-- If yes: `executeHttpBackendInference()` (direct HTTP call)
-- If no: `enqueueJob()` (traditional gRPC worker)
+# ### 3. Heartbeat Monitoring (server.go:2614-2665)
 
-#### 6. HTTP Backend Execution (worker_cascade.go:1318-1380)
-- Converts Fluxibri job to backend-specific request
-- Calls `client.Generate(ctx, req)` directly
-- Receives response and calculates confidence
+-   Runs continuous health checks every 30 seconds
+-   Updates registry to keep virtual workers "alive"
+-   Enables cascade routing to find them
 
-#### 7. Confidence-Based Escalation (worker_cascade.go:700+)
-- Evaluates response confidence score
-- If score < threshold: escalate to next tier
-- If score ≥ threshold OR max tier: return result
+# ### 4. Query Complexity Analysis (query_complexity.go:64+)
 
----
+-   Analyzes user query to determine starting tier
+-   Simple queries → micro (Ollama TinyLlama)
+-   Complex queries → big (LocalAI Mistral 7B)
 
-## 🎯 Data Flow: Where Orchestration Injects
+# ### 5. Cascade Routing Decision (worker_cascade.go:450-490)
 
-```
-User Query: "./fluxibri ask 'what is fluxibri?'"
-    ↓ (step 1)
-API Server (port 8100) receives OpenAI-compatible request
-    ↓ (gRPC Ask)
-Orchestrator (port 9000) processes request
-    ├─ Step 2: Query Complexity Analysis
-    │   └─ Determines: "micro" tier needed
-    ├─ Step 3: Look up nodes for tier
-    │   └─ Found: "http-ollama-micro" (from registry)
-    ├─ Step 4: Routing Decision
-    │   └─ isHttpBackendNode("http-ollama-micro") = TRUE
-    ├─ Step 5: Execute HTTP Backend
-    │   ├─ Client: s.ollamaClient
-    │   ├─ Create GenerateRequest
-    │   └─ HTTP POST /api/generate
-    │       ↓
-    │   Ollama HTTP API (port 11434)
-    │   └─ Model: qwen2.5:0.5b
-    │       └─ Response: "Fluxibri is..."
-    ├─ Step 6: Calculate Confidence
-    │   └─ Score: 0.92 (high)
-    └─ Step 7: Escalation Check
-        └─ 0.92 ≥ 0.4 threshold? YES
-            └─ RETURN RESULT
-                ↓
-Response back to user: "Fluxibri is..."
-```
+-   **THE KEY DECISION**: Is node an HTTP backend?
+-   If yes: `executeHttpBackendInference()` (direct HTTP call)
+-   If no: `enqueueJob()` (traditional gRPC worker)
 
----
+# ### 6. HTTP Backend Execution (worker_cascade.go:1318-1380)
 
-## 📋 Node Registration Details
+-   Converts Fluxibri job to backend-specific request
+-   Calls `client.Generate(ctx, req)` directly
+-   Receives response and calculates confidence
+
+# ### 7. Confidence-Based Escalation (worker_cascade.go:700+)
+
+-   Evaluates response confidence score
+-   If score \< threshold: escalate to next tier
+-   If score ≥ threshold OR max tier: return result
+
+------------------------------------------------------------------------
+
+# # 🎯 Data Flow: Where Orchestration Injects
+
+    User Query: "./fluxibri ask 'what is fluxibri?'"
+        ↓ (step 1)
+    API Server (port 8100) receives OpenAI-compatible request
+        ↓ (gRPC Ask)
+    Orchestrator (port 9000) processes request
+        ├─ Step 2: Query Complexity Analysis
+        │   └─ Determines: "micro" tier needed
+        ├─ Step 3: Look up nodes for tier
+        │   └─ Found: "http-ollama-micro" (from registry)
+        ├─ Step 4: Routing Decision
+        │   └─ isHttpBackendNode("http-ollama-micro") = TRUE
+        ├─ Step 5: Execute HTTP Backend
+        │   ├─ Client: s.ollamaClient
+        │   ├─ Create GenerateRequest
+        │   └─ HTTP POST /api/generate
+        │       ↓
+        │   Ollama HTTP API (port 11434)
+        │   └─ Model: qwen2.5:0.5b
+        │       └─ Response: "Fluxibri is..."
+        ├─ Step 6: Calculate Confidence
+        │   └─ Score: 0.92 (high)
+        └─ Step 7: Escalation Check
+            └─ 0.92 ≥ 0.4 threshold? YES
+                └─ RETURN RESULT
+                    ↓
+    Response back to user: "Fluxibri is..."
+
+------------------------------------------------------------------------
+
+# # 📋 Node Registration Details
 
 When orchestrator starts, it registers virtual worker nodes:
 
-```
-Registry after startup:
-├─ "http-localai-big"
-│  ├─ Tier: "big"
-│  ├─ Backend: "localai"
-│  ├─ Models: ["gpt-3.5-turbo"]
-│  ├─ Virtual MAC: 00:00:00:00:00:01
-│  └─ Status: Active (heartbeat every 30s)
-│
-├─ "http-ollama-small"
-│  ├─ Tier: "small"
-│  ├─ Backend: "ollama"
-│  ├─ Models: ["qwen2.5:0.5b"]
-│  ├─ Virtual MAC: 00:00:00:00:00:02
-│  └─ Status: Active (heartbeat every 30s)
-│
-└─ "http-ollama-micro"
-   ├─ Tier: "micro"
-   ├─ Backend: "ollama"
-   ├─ Models: ["qwen2.5:0.5b"]
-   ├─ Virtual MAC: 00:00:00:00:00:03
-   └─ Status: Active (heartbeat every 30s)
-```
+    Registry after startup:
+    ├─ "http-localai-big"
+    │  ├─ Tier: "big"
+    │  ├─ Backend: "localai"
+    │  ├─ Models: ["gpt-3.5-turbo"]
+    │  ├─ Virtual MAC: 00:00:00:00:00:01
+    │  └─ Status: Active (heartbeat every 30s)
+    │
+    ├─ "http-ollama-small"
+    │  ├─ Tier: "small"
+    │  ├─ Backend: "ollama"
+    │  ├─ Models: ["qwen2.5:0.5b"]
+    │  ├─ Virtual MAC: 00:00:00:00:00:02
+    │  └─ Status: Active (heartbeat every 30s)
+    │
+    └─ "http-ollama-micro"
+       ├─ Tier: "micro"
+       ├─ Backend: "ollama"
+       ├─ Models: ["qwen2.5:0.5b"]
+       ├─ Virtual MAC: 00:00:00:00:00:03
+       └─ Status: Active (heartbeat every 30s)
 
-These nodes are **discoverable by cascade routing** because they:
-1. Are in the registry (via `s.Registry.Register()`)
-2. Respond to tier lookups (via `s.getNodesForTier()`)
-3. Stay alive (via heartbeat updates)
-4. Have node names that identify them as HTTP backends
+These nodes are **discoverable by cascade routing** because they: 1. Are
+in the registry (via `s.Registry.Register()`) 2. Respond to tier lookups
+(via `s.getNodesForTier()`) 3. Stay alive (via heartbeat updates) 4.
+Have node names that identify them as HTTP backends
 
----
+------------------------------------------------------------------------
 
-## 🔍 Why Cascade Failed: Possible Causes
+# # 🔍 Why Cascade Failed: Possible Causes
 
-### Cause 1: HTTP Backends Not Running
+# ## Cause 1: HTTP Backends Not Running
 
-**Symptom**: Logs show `⚠️ Failed to initialize LocalAI client` or `⚠️ Failed to initialize Ollama client`
+**Symptom**: Logs show `⚠️ Failed to initialize LocalAI client` or
+`⚠️ Failed to initialize Ollama client`
 
 **Fix**:
-```bash
+
+``` bash
 # Start LocalAI
 docker run -d -p 8080:8080 localai/localai
 
@@ -143,12 +147,13 @@ docker run -d -p 8080:8080 localai/localai
 docker run -d -p 11434:11434 ollama/ollama
 ```
 
-### Cause 2: Models Not Loaded
+# ## Cause 2: Models Not Loaded
 
 **Symptom**: HTTP backend initialized but no models available
 
 **Fix**:
-```bash
+
+``` bash
 # Ollama
 ollama pull qwen2.5:0.5b
 
@@ -156,12 +161,13 @@ ollama pull qwen2.5:0.5b
 docker cp /path/to/mistral-7b localai:/models/
 ```
 
-### Cause 3: Environment Variables Not Set
+# ## Cause 3: Environment Variables Not Set
 
 **Symptom**: Backends not recognized at orchestrator startup
 
 **Fix**: Set environment variables before starting orchestrator
-```bash
+
+``` bash
 export LOCALAI_ENABLED=true
 export LOCALAI_ADDR=http://localhost:8080
 export LOCALAI_MODEL=gpt-3.5-turbo
@@ -171,25 +177,28 @@ export OLLAMA_ADDR=http://localhost:11434
 export OLLAMA_MODEL=qwen2.5:0.5b
 ```
 
-### Cause 4: Node Registration Failed
+# ## Cause 4: Node Registration Failed
 
 **Symptom**: Logs show `✅ Registered LocalAI` but cascade still fails
 
-**Possible**: Health check passed at startup but backend went down during execution
+**Possible**: Health check passed at startup but backend went down
+during execution
 
 **Fix**: Check backend health during query execution
-```bash
+
+``` bash
 # During cascade execution in separate terminal
 curl -v http://localhost:11434/api/tags
 curl -v http://localhost:8080/v1/models
 ```
 
-### Cause 5: Generic "Internal" Error
+# ## Cause 5: Generic "Internal" Error
 
 **Symptom**: Error doesn't specify which backend failed
 
 **Debug**: Check orchestrator logs with verbose logging
-```bash
+
+``` bash
 # If running in docker
 docker logs orchestrator -f | grep -A5 -B5 "cascade"
 
@@ -197,95 +206,110 @@ docker logs orchestrator -f | grep -A5 -B5 "cascade"
 RUST_LOG=debug ./cmd/orchestrator/orchestrator
 ```
 
----
+------------------------------------------------------------------------
 
-## ✅ Validation Steps
+# # ✅ Validation Steps
 
-### Step 1: Verify Backend Clients Initialized
+# ## Step 1: Verify Backend Clients Initialized
 
 Check logs for:
-```
-✅ LocalAI client initialized: url=http://localhost:8080, model=gpt-3.5-turbo, timeout=120s
-✅ Ollama client initialized: url=http://localhost:11434, model=qwen2.5:0.5b, timeout=60s
-```
+
+    ✅ LocalAI client initialized: url=http://localhost:8080, model=gpt-3.5-turbo, timeout=120s
+    ✅ Ollama client initialized: url=http://localhost:11434, model=qwen2.5:0.5b, timeout=60s
 
 If missing: Check environment variables and backend connectivity.
 
-### Step 2: Verify Virtual Worker Registration
+# ## Step 2: Verify Virtual Worker Registration
 
 Check logs for:
-```
-✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big
-✅ Registered Ollama as virtual worker: name=http-ollama-small, tier=small
-✅ Registered Ollama as virtual worker: name=http-ollama-micro, tier=micro
-```
+
+    ✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big
+    ✅ Registered Ollama as virtual worker: name=http-ollama-small, tier=small
+    ✅ Registered Ollama as virtual worker: name=http-ollama-micro, tier=micro
 
 If missing: Check backend health checks failed at startup.
 
-### Step 3: Verify Cascade Routing
+# ## Step 3: Verify Cascade Routing
 
 Send query and check logs for:
-```
-📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend, tier=micro, node=http-ollama-micro, backend=ollama
-🚀 [HTTP_BACKEND_EXECUTE] Calling Ollama, node=http-ollama-micro, model=qwen2.5:0.5b, max_tokens=60
-📊 [CONFIDENCE_SCORE] confidence=0.92, tier=micro, threshold=0.4
-✅ [CONFIDENCE_PASSED] Result accepted, tier=micro, confidence=0.92
-```
+
+    📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend, tier=micro, node=http-ollama-micro, backend=ollama
+    🚀 [HTTP_BACKEND_EXECUTE] Calling Ollama, node=http-ollama-micro, model=qwen2.5:0.5b, max_tokens=60
+    📊 [CONFIDENCE_SCORE] confidence=0.92, tier=micro, threshold=0.4
+    ✅ [CONFIDENCE_PASSED] Result accepted, tier=micro, confidence=0.92
 
 If any missing: Trace which step failed.
 
----
+------------------------------------------------------------------------
 
-## 🎯 Architecture Summary
+# # 🎯 Architecture Summary
 
 **Fluxibri's Orchestration Injection Points:**
 
-| Stage | Component | Injection | Result |
-|-------|-----------|-----------|--------|
-| 1 | Backend Init | Create HTTP clients | s.localaiClient, s.ollamaClient ready |
-| 2 | Registry | Register as virtual nodes | Nodes discoverable by tier |
-| 3 | Heartbeat | Health check loop | Nodes stay "alive" in registry |
-| 4 | Query Analysis | Determine tier | micro/small/big selected |
-| 5 | Cascade Router | Check if HTTP backend | Route decision made |
-| 6 | HTTP Execute | Call backend directly | Response received |
-| 7 | Confidence | Evaluate score | Escalate or return |
+  -----------------------------------------------------------------------
+  Stage        Component           Injection           Result
+  ------------ ------------------- ------------------- ------------------
+  1            Backend Init        Create HTTP clients s.localaiClient,
+                                                       s.ollamaClient
+                                                       ready
 
-**The Key Innovation**: HTTP backends (LocalAI, Ollama) are **seamlessly integrated** into the cascade system by:
-1. Creating HTTP client objects (interfaces)
-2. Registering them as pseudo-workers in the registry
-3. Keeping them alive with heartbeats
-4. Making cascade routing treat them same as gRPC workers
-5. Routing queries based on tier and confidence
+  2            Registry            Register as virtual Nodes discoverable
+                                   nodes               by tier
 
-**Result**: User writes `./fluxibri ask "question"` and gets intelligent routing across HTTP backends with automatic tier escalation and confidence-based selection—all transparently integrated.
+  3            Heartbeat           Health check loop   Nodes stay "alive"
+                                                       in registry
 
----
+  4            Query Analysis      Determine tier      micro/small/big
+                                                       selected
 
-## 📚 Reference Documents
+  5            Cascade Router      Check if HTTP       Route decision
+                                   backend             made
 
-- **Full Implementation Guide**: `docs/technical/architecture/FLUXIBRI_LOCALAI_INJECTION_GUIDE.md`
-- **Orchestration Architecture**: `docs/technical/architecture/ORCHESTRATION_INJECTION_POINTS.md`
-- **HTTP Backend Code**:
-  - LocalAI Client: `pkg/orchestrator/localai_client.go`
-  - Ollama Client: `pkg/orchestrator/inference_client.go`
-  - Cascade Routing: `pkg/orchestrator/worker_cascade.go`
-  - Server Integration: `pkg/orchestrator/server.go`
+  6            HTTP Execute        Call backend        Response received
+                                   directly            
 
----
+  7            Confidence          Evaluate score      Escalate or return
+  -----------------------------------------------------------------------
 
-## 🚀 Next Steps
+**The Key Innovation**: HTTP backends (LocalAI, Ollama) are **seamlessly
+integrated** into the cascade system by: 1. Creating HTTP client objects
+(interfaces) 2. Registering them as pseudo-workers in the registry 3.
+Keeping them alive with heartbeats 4. Making cascade routing treat them
+same as gRPC workers 5. Routing queries based on tier and confidence
 
-1. **Verify backends are running** (LocalAI port 8080, Ollama port 11434)
-2. **Set environment variables** for backend URLs and models
-3. **Check orchestrator logs** for successful initialization
-4. **Send test query** via `./fluxibri ask "test"`
-5. **Monitor logs** to verify cascade routing is working
-6. **Debug specific failures** using the troubleshooting guide above
+**Result**: User writes `./fluxibri ask "question"` and gets intelligent
+routing across HTTP backends with automatic tier escalation and
+confidence-based selection---all transparently integrated.
 
-The cascade execution failure is likely due to:
-- Backends not running
-- Models not loaded
-- Environment variables not set
-- Health check failing at startup
+------------------------------------------------------------------------
 
-Once you verify backends are healthy and environment variables are correct, the cascade should work automatically.
+# # 📚 Reference Documents
+
+-   **Full Implementation Guide**:
+    `docs/technical/architecture/FLUXIBRI_LOCALAI_INJECTION_GUIDE.md`
+-   **Orchestration Architecture**:
+    `docs/technical/architecture/ORCHESTRATION_INJECTION_POINTS.md`
+-   **HTTP Backend Code**:
+    - LocalAI Client: `pkg/orchestrator/localai_client.go`
+    - Ollama Client: `pkg/orchestrator/inference_client.go`
+    - Cascade Routing: `pkg/orchestrator/worker_cascade.go`
+    - Server Integration: `pkg/orchestrator/server.go`
+
+------------------------------------------------------------------------
+
+# # 🚀 Next Steps
+
+1.  **Verify backends are running** (LocalAI port 8080, Ollama port
+    11434) 
+2.  **Set environment variables** for backend URLs and models
+3.  **Check orchestrator logs** for successful initialization
+4.  **Send test query** via `./fluxibri ask "test"`
+5.  **Monitor logs** to verify cascade routing is working
+6.  **Debug specific failures** using the troubleshooting guide above
+
+The cascade execution failure is likely due to: - Backends not running -
+Models not loaded - Environment variables not set - Health check failing
+at startup
+
+Once you verify backends are healthy and environment variables are
+correct, the cascade should work automatically.

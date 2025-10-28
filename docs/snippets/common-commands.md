@@ -2,13 +2,13 @@
 
 *Reusable command patterns and usage examples*
 
-## Health and Status Commands
+# # Health and Status Commands
 
-### `fluxibri monitor` - Interactive Dashboard
+# ## `fluxibri monitor` - Interactive Dashboard
 
 **Purpose**: Launch real-time system monitoring dashboard
 
-```bash
+``` bash
 # Launch interactive TUI dashboard
 fluxibri monitor
 
@@ -19,18 +19,16 @@ fluxibri monitor
 # r: Refresh data
 ```
 
-**Shows**:
-- Service health status (orchestrator, retriever, workers)
-- Real-time performance metrics
-- Resource utilization (CPU, memory, GPU)
-- Queue depths and job processing rates
-- Error counts and system alerts
+**Shows**: - Service health status (orchestrator, retriever, workers) -
+Real-time performance metrics - Resource utilization (CPU, memory,
+GPU) - Queue depths and job processing rates - Error counts and system
+alerts
 
-### `fluxibri self-check` - Service Health Verification
+# ## `fluxibri self-check` - Service Health Verification
 
 **Purpose**: Verify all services are healthy and responsive
 
-```bash
+``` bash
 # Basic health check
 fluxibri self-check
 
@@ -41,29 +39,26 @@ fluxibri self-check --web-research
 fluxibri self-check --verbose
 ```
 
-**Checks**:
-- gRPC service connectivity (orchestrator:9000, retriever:9001)
-- Redis connectivity and responsiveness
-- Worker registration and heartbeat status
-- Model loading and inference readiness
-- Optional: Web research service availability
+**Checks**: - gRPC service connectivity (orchestrator:9000,
+retriever:9001) - Redis connectivity and responsiveness - Worker
+registration and heartbeat status - Model loading and inference
+readiness - Optional: Web research service availability
 
 **Expected Output**:
-```
-✅ Orchestrator: Responsive on :9000
-✅ Redis: Connected, ping 1ms
-✅ Micro Worker: Model loaded, 7B parameters
-✅ Pico Worker: Model loaded, 3B parameters
-✅ Warp-Core: Index ready, 1.2K vectors
-```
 
-## Log Inspection Commands
+    ✅ Orchestrator: Responsive on :9000
+    ✅ Redis: Connected, ping 1ms
+    ✅ Micro Worker: Model loaded, 7B parameters
+    ✅ Pico Worker: Model loaded, 3B parameters
+    ✅ Warp-Core: Index ready, 1.2K vectors
 
-### Docker Container Logs
+# # Log Inspection Commands
+
+# ## Docker Container Logs
 
 **Standard pattern for checking service logs**:
 
-```bash
+``` bash
 # Check specific service logs
 docker logs <service_name>
 
@@ -77,17 +72,15 @@ docker logs --tail 50 <service_name>
 docker logs -t <service_name>
 ```
 
-**Common Services**:
-- `orchestrator`: Main coordination service logs
-- `worker_micro`: Micro worker processing logs
-- `worker_pico`: Pico worker processing logs
-- `worker_small`: Small worker processing logs
-- `retriever`: Vector retrieval service logs
-- `latentreasoner`: Latent reasoning service logs
+**Common Services**: - `orchestrator`: Main coordination service logs -
+`worker_micro`: Micro worker processing logs - `worker_pico`: Pico
+worker processing logs - `worker_small`: Small worker processing logs -
+`retriever`: Vector retrieval service logs - `latentreasoner`: Latent
+reasoning service logs
 
-### Advanced Log Analysis
+# ## Advanced Log Analysis
 
-```bash
+``` bash
 # Filter logs for specific patterns
 docker logs <service> 2>&1 | grep -E "(ERROR|WARN|RegisterNode|Heartbeat)"
 
@@ -98,11 +91,11 @@ docker logs -f orchestrator & docker logs -f worker_micro
 docker logs <service> | grep -o '"latency_ms":[0-9]*' | sort -n
 ```
 
-## Queue Management Commands
+# # Queue Management Commands
 
-### Redis Queue Inspection
+# ## Redis Queue Inspection
 
-```bash
+``` bash
 # Check queue lengths
 redis-cli LLEN job_queue:micro
 redis-cli LLEN job_queue:pico
@@ -115,11 +108,11 @@ redis-cli LRANGE job_queue:micro 0 10
 watch 'redis-cli LLEN job_queue:micro; redis-cli LLEN job_queue:pico'
 ```
 
-## Performance Monitoring Commands
+# # Performance Monitoring Commands
 
-### System Resource Monitoring
+# ## System Resource Monitoring
 
-```bash
+``` bash
 # Real-time system monitoring
 htop
 
@@ -133,9 +126,9 @@ ss -tuln | grep :900
 df -h
 ```
 
-### Application Metrics
+# ## Application Metrics
 
-```bash
+``` bash
 # Prometheus metrics endpoint
 curl http://localhost:9090/metrics
 
@@ -146,11 +139,11 @@ curl http://localhost:9090/metrics | grep worker_jobs
 curl http://localhost:9090/metrics > metrics_$(date +%Y%m%d_%H%M%S).txt
 ```
 
-## Troubleshooting Commands
+# # Troubleshooting Commands
 
-### Network Connectivity
+# ## Network Connectivity
 
-```bash
+``` bash
 # Test gRPC health endpoints
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 grpcurl -plaintext localhost:9001 grpc.health.v1.Health/Check
@@ -160,9 +153,9 @@ netstat -tln | grep :900
 ss -tln | grep :900
 ```
 
-### Service Dependencies
+# ## Service Dependencies
 
-```bash
+``` bash
 # Verify Redis connectivity
 redis-cli ping
 
@@ -175,11 +168,11 @@ nslookup orchestrator
 nslookup retriever
 ```
 
-## Development and Testing Commands
+# # Development and Testing Commands
 
-### Build and Test
+# ## Build and Test
 
-```bash
+``` bash
 # Build all components
 make build
 
@@ -193,9 +186,9 @@ make build-race
 make clean
 ```
 
-### Environment Management
+# ## Environment Management
 
-```bash
+``` bash
 # Validate environment configuration
 fluxibri doctor
 
@@ -206,11 +199,11 @@ fluxibri doctor --fix
 fluxibri env info
 ```
 
-## Production Operations
+# # Production Operations
 
-### Service Management
+# ## Service Management
 
-```bash
+``` bash
 # Restart all services
 docker compose restart
 
@@ -224,9 +217,9 @@ docker compose ps
 docker compose down
 ```
 
-### Backup and Recovery
+# ## Backup and Recovery
 
-```bash
+``` bash
 # Create system backup
 fluxibri backup create --output backup_$(date +%Y%m%d).tar.gz
 
@@ -237,6 +230,6 @@ fluxibri backup verify backup_*.tar.gz
 fluxibri backup restore backup_20250101.tar.gz
 ```
 
----
+------------------------------------------------------------------------
 
 *For service-specific commands, see individual service documentation*

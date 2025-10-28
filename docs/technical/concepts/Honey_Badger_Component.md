@@ -1,44 +1,46 @@
----
-title: Honey Badger Negotiator
-summary: Energy-aware scheduler for Fluxibri's worker swarm with BFT-style coordination.
-updated: 2028-08-28
----
-*Our nimble hummingbird surveys the field, ready to barter watts for wisdom.*
+*Our nimble hummingbird surveys the field, ready to barter watts for
+wisdom.*
 
-## Overview
+# # Overview
 
-Honey Badger controls GPU workers like a thrifty referee. It tracks real-time watt usage via NVML, bargains for GPU time slices and KV-cache slots and still aims for quality. The component mixes energy budgeting with small auctions so heavy jobs do not crowd out lean ones.
+Honey Badger controls GPU workers like a thrifty referee. It tracks
+real-time watt usage via NVML, bargains for GPU time slices and KV-cache
+slots and still aims for quality. The component mixes energy budgeting
+with small auctions so heavy jobs do not crowd out lean ones.
 
-The badger relays bids through an asynchronous, BFT-inspired broadcast. Only
-`O(log W)` messages per request keep coordination light even when workers join
-or fail mid-auction. Decisions land quickly without assuming a perfectly
-synchronous network.
+The badger relays bids through an asynchronous, BFT-inspired broadcast.
+Only `O(log W)` messages per request keep coordination light even when
+workers join or fail mid-auction. Decisions land quickly without
+assuming a perfectly synchronous network.
 
-## Mathematical Foundation
+# # Mathematical Foundation
 
 A multi-objective utility guides each decision:
 
-```
-U(j) = α Q(j) - β E(j) - γ D(j)
-```
+    U(j) = α Q(j) - β E(j) - γ D(j)
 
-The weights adapt via multiplicative updates so the system reacts to daily load swings. Workers submit bids with expected energy, latency and quality. A greedy knapsack approximation grants slices until the power budget would be exceeded.
-The heuristic reaches a `1-Δ` approximation in `O(n log n)` time by ordering
-bids according to marginal utility density `(Q - γD)/E`.
+The weights adapt via multiplicative updates so the system reacts to
+daily load swings. Workers submit bids with expected energy, latency and
+quality. A greedy knapsack approximation grants slices until the power
+budget would be exceeded. The heuristic reaches a `1-Δ` approximation in
+`O(n log n)` time by ordering bids according to marginal utility density
+`(Q - γD)/E`.
 
-**Takeaway:** The scheduler balances accuracy against power caps while staying light enough for edge devices.
+**Takeaway:** The scheduler balances accuracy against power caps while
+staying light enough for edge devices.
 
-## System Architecture
+# # System Architecture
 
-1. **Power sensors** stream NVML watts into the core.
-2. **RL layer** tunes α, β, γ with a small DQN.
-3. **Knapsack auction** ranks bids by marginal utility.
-4. **Decision RPC** tells workers whether they may run.
-5. **Negotiation cost** stays `O(W log W)` so hundreds of workers settle within a millisecond.
+1.  **Power sensors** stream NVML watts into the core.
+2.  **RL layer** tunes α, β, γ with a small DQN.
+3.  **Knapsack auction** ranks bids by marginal utility.
+4.  **Decision RPC** tells workers whether they may run.
+5.  **Negotiation cost** stays `O(W log W)` so hundreds of workers
+    settle within a millisecond.
 
-### Mermaid Sketch
+# ## Mermaid Sketch
 
-```mermaid
+``` mermaid
 graph TD
    subgraph HB[Honey Badger]
        P[Power Sensor (NVML)]
@@ -63,15 +65,16 @@ graph TD
    classDef w fill:#fdf6e3,stroke:#657b83;
 ```
 
-### Telemetry Path
+# ## Telemetry Path
 
-1. **NVML** samples power every 100 ms.
-2. The Go binding `gonvml` streams readings into a channel.
-3. Honey Badger sums the wattage across GPUs and compares it with the budget.
+1.  **NVML** samples power every 100 ms.
+2.  The Go binding `gonvml` streams readings into a channel.
+3.  Honey Badger sums the wattage across GPUs and compares it with the
+    budget.
 
-### Worker API
+# ## Worker API
 
-```protobuf
+``` protobuf
 message Bid {
   string worker_id    = 1;
   float  exp_energy   = 2; // Joule
@@ -84,56 +87,92 @@ service HoneyNegotiator {
 }
 ```
 
-## Implementation Plan
+# # Implementation Plan
 
-1. **Create `pkg/honeybadger`** with three subpackages:
-   - `sensor` streams NVML and RAPL watts.
-   - `auction` holds `Bid` and the greedy knapsack logic.
-   - `policy` maintains `(α,β,γ)` weights and exposes `Decide(ctx, Bid)`.
-2. **Expose a gRPC API** `HoneyNegotiator` with two calls:
-   - `SubmitBid` returns a granted slice or a rejection.
-   - `UpdateBudget` lets the Energy Manager adjust the watt cap.
-3. **Persist weights** under `/var/lib/fluxibri/hb_weights.json` and update them via MWU and a lightweight DQN.
-4. **Integrate NodeRegistry** so each bid maps to a known worker and GPU index. The orchestrator calls `policy.Decide` before launching jobs.
-5. **Extend metrics** with `tokens_per_watt` and `budget_headroom` gauges.
-6. **Test suite** simulates 32 workers with random bids to verify budget enforcement.
-7. **Benchmark** 10 k HotpotQA queries at a 200 W limit against the current flat scheduler.
+1.  **Create `pkg/honeybadger`** with three subpackages:
+    - `sensor` streams NVML and RAPL watts.
+    - `auction` holds `Bid` and the greedy knapsack logic.
+    - `policy` maintains `(α,β,γ)` weights and exposes
+        `Decide(ctx, Bid)`.
+2.  **Expose a gRPC API** `HoneyNegotiator` with two calls:
+    - `SubmitBid` returns a granted slice or a rejection.
+    - `UpdateBudget` lets the Energy Manager adjust the watt cap.
+3.  **Persist weights** under `/var/lib/fluxibri/hb_weights.json` and
+    update them via MWU and a lightweight DQN.
+4.  **Integrate NodeRegistry** so each bid maps to a known worker and
+    GPU index. The orchestrator calls `policy.Decide` before launching
+    jobs.
+5.  **Extend metrics** with `tokens_per_watt` and `budget_headroom`
+    gauges.
+6.  **Test suite** simulates 32 workers with random bids to verify
+    budget enforcement.
+7.  **Benchmark** 10 k HotpotQA queries at a 200 W limit against the
+    current flat scheduler.
 
-**Takeaway:** A structured package layout keeps the component small yet ready for real-world budgets.
+**Takeaway:** A structured package layout keeps the component small yet
+ready for real-world budgets.
 
-## Competitive Landscape
+# # Competitive Landscape
 
-| Player / Paper | Approach | Limitation versus Honey Badger |
-| -------------- | -------- | ------------------------------- |
-| DeepMind Cooling | RL agent adjusts HVAC and clock speeds; reports 12–15 % savings | whole-datacenter focus, no per-job trade-offs |
-| NVIDIA Grace-Hopper MGX | Hardware power capping | local only, no worker negotiation |
-| Meta "Llama Serve" | LLC-aware routing with cache eviction | optimises QPS, not energy budget |
-| RARE Scheduler | DRL for green datacenters, aligns jobs with renewable peaks | HPC workflow, lacks QoS balance |
-| Anthropic "Immediate-Move" | Soft-kill overcommit pool | may drop answers when overloaded |
-| Edge Negotiation Framework | Distributed auction for IoT devices | lacks RL tuning and BFT resilience |
-| Honey Badger BFT | Asynchronous consensus model | provides the name, not the energy logic |
+  ---------------------------------------------------------------------------
+  Player / Paper     Approach       Limitation versus Honey Badger
+  ------------------ -------------- -----------------------------------------
+  DeepMind Cooling   RL agent       whole-datacenter focus, no per-job
+                     adjusts HVAC   trade-offs
+                     and clock      
+                     speeds;        
+                     reports        
+                     12--15 %       
+                     savings        
 
-**Takeaway:** No existing solution merges power budgeting, rapid heuristics and a distributed auction for LLM workers.
+  NVIDIA             Hardware power local only, no worker negotiation
+  Grace-Hopper MGX   capping        
 
-## Extended Mathematical Design
+  Meta "Llama Serve" LLC-aware      optimises QPS, not energy budget
+                     routing with   
+                     cache eviction 
+
+  RARE Scheduler     DRL for green  HPC workflow, lacks QoS balance
+                     datacenters,   
+                     aligns jobs    
+                     with renewable 
+                     peaks          
+
+  Anthropic          Soft-kill      may drop answers when overloaded
+  "Immediate-Move"   overcommit     
+                     pool           
+
+  Edge Negotiation   Distributed    lacks RL tuning and BFT resilience
+  Framework          auction for    
+                     IoT devices    
+
+  Honey Badger BFT   Asynchronous   provides the name, not the energy logic
+                     consensus      
+                     model          
+  ---------------------------------------------------------------------------
+
+**Takeaway:** No existing solution merges power budgeting, rapid
+heuristics and a distributed auction for LLM workers.
+
+# # Extended Mathematical Design
 
 Honey Badger computes a multi-objective utility for each job `j` using
 
-```math
+``` math
 U(j)=\alpha Q(j)-\beta E(j)-\gamma D(j)
 ```
 
 The parameters adapt via multiplicative weights, converging in
-`O(log T)` updates. Workers submit bids `(E, t, q)` and a greedy knapsack
-approximation chooses the highest marginal utility until the energy
-budget would be exceeded. Jobs rejected due to lack of headroom are the
-ones with the smallest utility drop.
+`O(log T)` updates. Workers submit bids `(E, t, q)` and a greedy
+knapsack approximation chooses the highest marginal utility until the
+energy budget would be exceeded. Jobs rejected due to lack of headroom
+are the ones with the smallest utility drop.
 
-### Weight tuning and RL hook
+# ## Weight tuning and RL hook
 
 At steady load, the multiplicative update is sufficient:
 
-```math
+``` math
 \theta_{k+1}=\theta_{k}\cdot\exp(-\eta \nabla U)
 ```
 
@@ -142,9 +181,9 @@ with respect to temperature and miss rate. The adjusted parameters keep
 quality high when the datacentre cools down or the ambient power limit
 changes.
 
-### Auction pseudocode extension
+# ## Auction pseudocode extension
 
-```go
+``` go
 func updateWeights(u float64, grad []float64) {
     for i := range theta {
         theta[i] *= math.Exp(-eta * grad[i])
@@ -157,9 +196,9 @@ func dqnStep(state S, reward float64) {
 }
 ```
 
-## Reference Pseudocode
+# # Reference Pseudocode
 
-```go
+``` go
 // NVML polling loop
 func powerLoop(out chan<- float64) {
     dev := gonvml.Device(0) // iterate for multiple GPUs
@@ -188,27 +227,37 @@ func pick(set []Bid, maxE float64) []Bid {
 }
 ```
 
-## Complexity & Overhead
+# # Complexity & Overhead
 
-* **Bidding:** `O(1)` per worker
-* **Auction:** `O(W log W)` for up to 256 bidders → below one millisecond on a modern desktop CPU
-* **DQN update:** negligible at ~0.7 ms every hundred jobs
+-   **Bidding:** `O(1)` per worker
+-   **Auction:** `O(W log W)` for up to 256 bidders → below one
+    millisecond on a modern desktop CPU
+-   **DQN update:** negligible at \~0.7 ms every hundred jobs
 
-## Next Steps
+# # Next Steps
 
-1. Implement the sensor and auction packages with unit tests.
-2. Wire the gRPC service to the Energy Manager’s `UpdateBudget` call.
-3. Integrate `policy.Decide` in the orchestrator’s worker selection.
-4. Record `tokens_per_watt` metrics in Prometheus.
-5. Benchmark under a 200 W limit and evaluate against the flat scheduler.
-6. Confirm trademark status for the Honey Badger name and finalise the licence.
+1.  Implement the sensor and auction packages with unit tests.
+2.  Wire the gRPC service to the Energy Manager's `UpdateBudget` call.
+3.  Integrate `policy.Decide` in the orchestrator's worker selection.
+4.  Record `tokens_per_watt` metrics in Prometheus.
+5.  Benchmark under a 200 W limit and evaluate against the flat
+    scheduler.
+6.  Confirm trademark status for the Honey Badger name and finalise the
+    licence.
 
-## Open Questions (Mathematical & Systems)
+# # Open Questions (Mathematical & Systems)
 
-- Sliding‑window budget proof: For sampling period Δt, bound overshoot when combining MWU parameter updates with greedy knapsack. Compare to PID with anti‑windup; formalise conditions for stability.
-- Approximation under distribution shift: Quantify δ in a `(1−δ)` ratio when bid distributions drift; characterise worst cases.
-- Fairness constraints: Add per‑class slowdown caps—prove feasibility or provide a counterexample under fixed budgets.
-- Queueing model: Derive P95 latency from λ, service tokens/s and the cap; validate with discrete‑event simulation.
-- Estimator quality: Provide CIs for Tokens/Joule given NVML sampling noise; propose an unbiased estimator.
+-   Sliding‑window budget proof: For sampling period Δt, bound overshoot
+    when combining MWU parameter updates with greedy knapsack. Compare
+    to PID with anti‑windup; formalise conditions for stability.
+-   Approximation under distribution shift: Quantify δ in a `(1−δ)`
+    ratio when bid distributions drift; characterise worst cases.
+-   Fairness constraints: Add per‑class slowdown caps---prove
+    feasibility or provide a counterexample under fixed budgets.
+-   Queueing model: Derive P95 latency from λ, service tokens/s and the
+    cap; validate with discrete‑event simulation.
+-   Estimator quality: Provide CIs for Tokens/Joule given NVML sampling
+    noise; propose an unbiased estimator.
 
-Takeaway: Resolving these questions turns Honey Badger from a practical heuristic into a provably budget‑safe, fair and predictable scheduler.
+Takeaway: Resolving these questions turns Honey Badger from a practical
+heuristic into a provably budget‑safe, fair and predictable scheduler.

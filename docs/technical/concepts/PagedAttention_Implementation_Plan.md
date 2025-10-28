@@ -1,18 +1,24 @@
 # PagedAttention Implementation Plan für Fluxibri
 
-## Übersicht
+# # Übersicht
 
-Dieses Dokument beschreibt den konkreten Implementierungsplan für die Integration von PagedAttention-Techniken in Fluxibri, basierend auf den Erkenntnissen aus dem vLLM-Paper. Der Plan ist in drei Phasen unterteilt und umfasst spezifische, actionable Schritte.
+Dieses Dokument beschreibt den konkreten Implementierungsplan für die
+Integration von PagedAttention-Techniken in Fluxibri, basierend auf den
+Erkenntnissen aus dem vLLM-Paper. Der Plan ist in drei Phasen unterteilt
+und umfasst spezifische, actionable Schritte.
 
-## Phase 1: Foundation (Wochen 1-4)
+# # Phase 1: Foundation (Wochen 1-4)
 
-### Woche 1: Analyse und Design
+# ## Woche 1: Analyse und Design
 
-#### Aufgabe 1.1: Memory Usage Analysis
-**Ziel:** Detaillierte Analyse der aktuellen Memory-Nutzung in allen Backends
+# ### Aufgabe 1.1: Memory Usage Analysis
+
+**Ziel:** Detaillierte Analyse der aktuellen Memory-Nutzung in allen
+Backends
 
 **Konkrete Schritte:**
-```bash
+
+``` bash
 # 1. Profiling der aktuellen Memory-Nutzung
 go run ./cmd/diagnose_performance --memory-profile
 # 2. Analyse der KV Cache-Nutzung in vLLM
@@ -25,50 +31,54 @@ go run ./cmd/hardware_inventory --gpu-memory-analysis
 curl -s http://localhost:8000/v1/models | jq '.data[0].max_model_len'
 ```
 
-**Erwartete Ergebnisse:**
-- Memory Usage Report für alle Backend-Typen
-- Identifikation der größten Fragmentation-Quellen
-- Baseline-Metriken für Performance-Vergleiche
-- GPU Memory Layout und Constraints
-- vLLM-spezifische Optimierungsmöglichkeiten
+**Erwartete Ergebnisse:** - Memory Usage Report für alle Backend-Typen -
+Identifikation der größten Fragmentation-Quellen - Baseline-Metriken für
+Performance-Vergleiche - GPU Memory Layout und Constraints -
+vLLM-spezifische Optimierungsmöglichkeiten
 
-#### Aufgabe 1.2: vLLM Configuration Analysis
+# ### Aufgabe 1.2: vLLM Configuration Analysis
+
 **Ziel:** Analyse der optimalen vLLM-Konfiguration für Fluxibri
 
-**Konkrete Schritte:**
-1. **Tensor Parallelism Analysis:**
-```bash
+**Konkrete Schritte:** 1. **Tensor Parallelism Analysis:**
+
+``` bash
 # Test verschiedener Tensor Parallel-Größen
 for tp in 1 2 4 8; do
     echo "Testing tensor_parallel_size=$tp"
-    # Benchmark throughput und latency
+# Benchmark throughput und latency
 done
 ```
 
-2. **GPU Memory Fraction Optimization:**
-```bash
+2.  **GPU Memory Fraction Optimization:**
+
+``` bash
 # Teste verschiedene GPU Memory-Fraktionen
 gpu_memory_fractions=(0.7 0.8 0.9 0.95)
 for frac in "${gpu_memory_fractions[@]}"; do
-    # Benchmark mit verschiedenen Memory-Fraktionen
+# Benchmark mit verschiedenen Memory-Fraktionen
 done
 ```
 
-3. **Block Size Optimization:**
-```bash
+3.  **Block Size Optimization:**
+
+``` bash
 # Empirische Bestimmung der optimalen Block-Größe
 block_sizes=(8 16 32 64 128)
 for bs in "${block_sizes[@]}"; do
-    # Test mit verschiedenen Block-Größen
+# Test mit verschiedenen Block-Größen
 done
 ```
 
-#### Aufgabe 1.2: Design des Unified Memory Manager Interface
-**Ziel:** Definition einer einheitlichen Schnittstelle für Block-basiertes Memory Management
+# ### Aufgabe 1.2: Design des Unified Memory Manager Interface
 
-**Konkrete Schritte:**
-1. **Interface-Definition** in `pkg/memory/interface.go`:
-```go
+**Ziel:** Definition einer einheitlichen Schnittstelle für
+Block-basiertes Memory Management
+
+**Konkrete Schritte:** 1. **Interface-Definition** in
+`pkg/memory/interface.go`:
+
+``` go
 type BlockManager interface {
     AllocateBlock(size int) (*Block, error)
     FreeBlock(blockID string) error
@@ -78,8 +88,9 @@ type BlockManager interface {
 }
 ```
 
-2. **Block Structure** Design:
-```go
+2.  **Block Structure** Design:
+
+``` go
 type Block struct {
     ID           string
     PhysicalAddr uintptr
@@ -91,8 +102,9 @@ type Block struct {
 }
 ```
 
-3. **Memory Mapping Table**:
-```go
+3.  **Memory Mapping Table**:
+
+``` go
 type BlockTable struct {
     LogicalToPhysical map[string]string
     PhysicalToLogical map[string]string
@@ -101,23 +113,23 @@ type BlockTable struct {
 }
 ```
 
-#### Aufgabe 1.3: Architektur-Entwurf für Paged Memory Management
+# ### Aufgabe 1.3: Architektur-Entwurf für Paged Memory Management
+
 **Ziel:** Architektur-Dokumentation und Design-Review
 
-**Konkrete Schritte:**
-1. **System Architecture Diagram** erstellen
-2. **Component Interaction Design**
-3. **Performance Requirements** definieren
-4. **Design Review** mit Team
+**Konkrete Schritte:** 1. **System Architecture Diagram** erstellen 2.
+**Component Interaction Design** 3. **Performance Requirements**
+definieren 4. **Design Review** mit Team
 
-### Woche 2-3: Core Infrastructure
+# ## Woche 2-3: Core Infrastructure
 
-#### Aufgabe 2.1: Block Management System
+# ### Aufgabe 2.1: Block Management System
+
 **Ziel:** Grundlegendes Block-Management-System implementieren
 
-**Konkrete Schritte:**
-1. **Block Allocator** implementieren:
-```go
+**Konkrete Schritte:** 1. **Block Allocator** implementieren:
+
+``` go
 type BlockAllocator struct {
     totalMemory  uint64
     freeBlocks   []Block
@@ -141,8 +153,9 @@ func (ba *BlockAllocator) Allocate() (*Block, error) {
 }
 ```
 
-2. **Block Table Manager**:
-```go
+2.  **Block Table Manager**:
+
+``` go
 type BlockTableManager struct {
     tables map[string]*BlockTable
     mutex  sync.RWMutex
@@ -159,8 +172,9 @@ func (btm *BlockTableManager) CreateTable(requestID string) *BlockTable {
 }
 ```
 
-3. **Reference Counting System**:
-```go
+3.  **Reference Counting System**:
+
+``` go
 func (btm *BlockTableManager) IncrementRefCount(blockID string) {
     btm.mutex.Lock()
     defer btm.mutex.Unlock()
@@ -177,12 +191,14 @@ func (btm *BlockTableManager) DecrementRefCount(blockID string) {
 }
 ```
 
-#### Aufgabe 2.2: Logical-to-Physical Block Mapping
-**Ziel:** Effiziente Mapping-Implementierung zwischen logischen und physischen Blöcken
+# ### Aufgabe 2.2: Logical-to-Physical Block Mapping
 
-**Konkrete Schritte:**
-1. **Mapping Algorithmus**:
-```go
+**Ziel:** Effiziente Mapping-Implementierung zwischen logischen und
+physischen Blöcken
+
+**Konkrete Schritte:** 1. **Mapping Algorithmus**:
+
+``` go
 func (bt *BlockTable) MapLogicalToPhysical(logicalID string, physicalID string) {
     bt.LogicalToPhysical[logicalID] = physicalID
     bt.PhysicalToLogical[physicalID] = logicalID
@@ -190,8 +206,9 @@ func (bt *BlockTable) MapLogicalToPhysical(logicalID string, physicalID string) 
 }
 ```
 
-2. **Lookup-Optimierung**:
-```go
+2.  **Lookup-Optimierung**:
+
+``` go
 func (bt *BlockTable) GetPhysicalBlock(logicalID string) (string, error) {
     if physicalID, exists := bt.LogicalToPhysical[logicalID]; exists {
         return physicalID, nil
@@ -200,12 +217,14 @@ func (bt *BlockTable) GetPhysicalBlock(logicalID string) (string, error) {
 }
 ```
 
-#### Aufgabe 2.3: Copy-on-Write-Mechanismus
-**Ziel:** Implementierung von effizientem Copy-on-Write für Memory Sharing
+# ### Aufgabe 2.3: Copy-on-Write-Mechanismus
 
-**Konkrete Schritte:**
-1. **Copy-on-Write Algorithmus**:
-```go
+**Ziel:** Implementierung von effizientem Copy-on-Write für Memory
+Sharing
+
+**Konkrete Schritte:** 1. **Copy-on-Write Algorithmus**:
+
+``` go
 func (btm *BlockTableManager) CopyOnWrite(blockID string, requestID string) (*Block, error) {
     // Check if block is shared
     if btm.getRefCount(blockID) > 1 {
@@ -235,8 +254,9 @@ func (btm *BlockTableManager) CopyOnWrite(blockID string, requestID string) (*Bl
 }
 ```
 
-2. **Reference Count Management**:
-```go
+2.  **Reference Count Management**:
+
+``` go
 func (btm *BlockTableManager) getRefCount(blockID string) int {
     if count, exists := btm.RefCounts[blockID]; exists {
         return count
@@ -245,12 +265,13 @@ func (btm *BlockTableManager) getRefCount(blockID string) int {
 }
 ```
 
-#### Aufgabe 2.4: Memory Monitoring und Metrics
+# ### Aufgabe 2.4: Memory Monitoring und Metrics
+
 **Ziel:** Umfassendes Monitoring-System für Memory-Metriken
 
-**Konkrete Schritte:**
-1. **Memory Metrics Collector**:
-```go
+**Konkrete Schritte:** 1. **Memory Metrics Collector**:
+
+``` go
 type MemoryMetrics struct {
     TotalMemory       uint64
     UsedMemory        uint64
@@ -270,8 +291,9 @@ func (mm *MemoryMetrics) Update() {
 }
 ```
 
-2. **Prometheus Metrics Integration**:
-```go
+2.  **Prometheus Metrics Integration**:
+
+``` go
 func RegisterMemoryMetrics() {
     prometheus.Register(memoryUsageGauge)
     prometheus.Register(fragmentationRatioGauge)
@@ -280,14 +302,15 @@ func RegisterMemoryMetrics() {
 }
 ```
 
-### Woche 4: Testing und Validation
+# ## Woche 4: Testing und Validation
 
-#### Aufgabe 4.1: Unit-Tests für Block-Management
+# ### Aufgabe 4.1: Unit-Tests für Block-Management
+
 **Ziel:** Umfassende Test-Coverage für alle Block-Management-Komponenten
 
-**Konkrete Schritte:**
-1. **Block Allocator Tests**:
-```go
+**Konkrete Schritte:** 1. **Block Allocator Tests**:
+
+``` go
 func TestBlockAllocator_Allocate(t *testing.T) {
     allocator := NewBlockAllocator(1024*1024*1024) // 1GB
 
@@ -306,8 +329,9 @@ func TestBlockAllocator_Free(t *testing.T) {
 }
 ```
 
-2. **Block Table Tests**:
-```go
+2.  **Block Table Tests**:
+
+``` go
 func TestBlockTable_MapLogicalToPhysical(t *testing.T) {
     table := NewBlockTable()
 
@@ -322,8 +346,9 @@ func TestBlockTable_MapLogicalToPhysical(t *testing.T) {
 }
 ```
 
-3. **Copy-on-Write Tests**:
-```go
+3.  **Copy-on-Write Tests**:
+
+``` go
 func TestCopyOnWrite_SharedBlock(t *testing.T) {
     manager := NewBlockTableManager()
     table1 := manager.CreateTable("request1")
@@ -340,12 +365,13 @@ func TestCopyOnWrite_SharedBlock(t *testing.T) {
 }
 ```
 
-#### Aufgabe 4.2: Integration-Tests mit bestehenden Backends
+# ### Aufgabe 4.2: Integration-Tests mit bestehenden Backends
+
 **Ziel:** Tests der Integration mit aktuellen Backend-Implementationen
 
-**Konkrete Schritte:**
-1. **vLLM Integration Test**:
-```go
+**Konkrete Schritte:** 1. **vLLM Integration Test**:
+
+``` go
 func TestVLLMIntegration(t *testing.T) {
     // Setup vLLM backend with paged memory
     backend := NewVLLMBackend()
@@ -359,8 +385,9 @@ func TestVLLMIntegration(t *testing.T) {
 }
 ```
 
-2. **Warp Core Integration Test**:
-```go
+2.  **Warp Core Integration Test**:
+
+``` go
 func TestWarpCoreIntegration(t *testing.T) {
     // Setup Warp Core with paged memory
     store := NewWarpStore()
@@ -374,12 +401,13 @@ func TestWarpCoreIntegration(t *testing.T) {
 }
 ```
 
-#### Aufgabe 4.3: Performance-Benchmarks
+# ### Aufgabe 4.3: Performance-Benchmarks
+
 **Ziel:** Performance-Validierung gegen Baseline-Metriken
 
-**Konkrete Schritte:**
-1. **Memory Efficiency Benchmark**:
-```go
+**Konkrete Schritte:** 1. **Memory Efficiency Benchmark**:
+
+``` go
 func BenchmarkMemoryEfficiency(b *testing.B) {
     // Setup traditional memory management
     traditional := NewTraditionalMemoryManager()
@@ -401,8 +429,9 @@ func BenchmarkMemoryEfficiency(b *testing.B) {
 }
 ```
 
-2. **Fragmentation Benchmark**:
-```go
+2.  **Fragmentation Benchmark**:
+
+``` go
 func BenchmarkFragmentation(b *testing.B) {
     b.Run("Traditional", func(b *testing.B) {
         traditional := NewTraditionalMemoryManager()
@@ -420,12 +449,13 @@ func BenchmarkFragmentation(b *testing.B) {
 }
 ```
 
-#### Aufgabe 4.4: Memory-Leak-Tests
+# ### Aufgabe 4.4: Memory-Leak-Tests
+
 **Ziel:** Sicherstellung der Memory-Stabilität
 
-**Konkrete Schritte:**
-1. **Long-running Test**:
-```go
+**Konkrete Schritte:** 1. **Long-running Test**:
+
+``` go
 func TestMemoryLeaks(t *testing.T) {
     manager := NewPagedMemoryManager()
 
@@ -446,25 +476,26 @@ func TestMemoryLeaks(t *testing.T) {
 }
 ```
 
-## Phase 2: Backend-Specific Integration (Wochen 5-8)
+# # Phase 2: Backend-Specific Integration (Wochen 5-8)
 
-### Woche 5: vLLM-Optimierung
+# ## Woche 5: vLLM-Optimierung
 
-#### Aufgabe 5.1: Analyse der aktuellen vLLM-Integration
+# ### Aufgabe 5.1: Analyse der aktuellen vLLM-Integration
+
 **Ziel:** Detaillierte Analyse der bestehenden vLLM-Integration
 
-**Konkrete Schritte:**
-1. **Code Review** von `pkg/worker/backend_adapter/vllm.go`
-2. **Performance Profiling** der aktuellen Implementation
-3. **Memory Usage Analysis** der KV Cache-Verwaltung
-4. **Bottleneck-Identifikation**
+**Konkrete Schritte:** 1. **Code Review** von
+`pkg/worker/backend_adapter/vllm.go` 2. **Performance Profiling** der
+aktuellen Implementation 3. **Memory Usage Analysis** der KV
+Cache-Verwaltung 4. **Bottleneck-Identifikation**
 
-#### Aufgabe 5.2: PagedAttention für KV Cache
+# ### Aufgabe 5.2: PagedAttention für KV Cache
+
 **Ziel:** Integration von PagedAttention in vLLM KV Cache-Management
 
-**Konkrete Schritte:**
-1. **KV Cache Block Manager**:
-```go
+**Konkrete Schritte:** 1. **KV Cache Block Manager**:
+
+``` go
 type KVCacheBlockManager struct {
     blockSize    int
     maxBlocks    int
@@ -489,8 +520,9 @@ func (kvm *KVCacheBlockManager) AllocateKVBlock(sequenceID string) (*Block, erro
 }
 ```
 
-2. **PagedAttention Kernel Integration**:
-```go
+2.  **PagedAttention Kernel Integration**:
+
+``` go
 func (kvm *KVCacheBlockManager) ComputePagedAttention(
     queries []Tensor,
     blockTables []BlockTable,
@@ -510,12 +542,13 @@ func (kvm *KVCacheBlockManager) ComputePagedAttention(
 }
 ```
 
-#### Aufgabe 5.3: Block-level Memory Management
+# ### Aufgabe 5.3: Block-level Memory Management
+
 **Ziel:** Implementierung von Block-basierter Memory-Verwaltung für vLLM
 
-**Konkrete Schritte:**
-1. **Dynamic Block Allocation**:
-```go
+**Konkrete Schritte:** 1. **Dynamic Block Allocation**:
+
+``` go
 func (kvm *KVCacheBlockManager) AllocateSequenceBlocks(sequenceID string, length int) error {
     numBlocks := (length + kvm.blockSize - 1) / kvm.blockSize
 
@@ -534,8 +567,9 @@ func (kvm *KVCacheBlockManager) AllocateSequenceBlocks(sequenceID string, length
 }
 ```
 
-2. **Block Table Management**:
-```go
+2.  **Block Table Management**:
+
+``` go
 func (kvm *KVCacheBlockManager) GetSequenceBlocks(sequenceID string) ([]*Block, error) {
     table, exists := kvm.blockTables[sequenceID]
     if !exists {
@@ -556,12 +590,13 @@ func (kvm *KVCacheBlockManager) GetSequenceBlocks(sequenceID string) ([]*Block, 
 }
 ```
 
-#### Aufgabe 5.4: Performance-Tests mit verschiedenen Block-Größen
+# ### Aufgabe 5.4: Performance-Tests mit verschiedenen Block-Größen
+
 **Ziel:** Empirische Optimierung der Block-Größe
 
-**Konkrete Schritte:**
-1. **Block Size Benchmark**:
-```go
+**Konkrete Schritte:** 1. **Block Size Benchmark**:
+
+``` go
 func BenchmarkBlockSizes(b *testing.B) {
     blockSizes := []int{16, 32, 64, 128, 256}
 
@@ -582,8 +617,9 @@ func BenchmarkBlockSizes(b *testing.B) {
 }
 ```
 
-2. **Memory Efficiency Analysis**:
-```go
+2.  **Memory Efficiency Analysis**:
+
+``` go
 func AnalyzeBlockSizeEfficiency(blockSize int, sequenceLengths []int) {
     manager := NewKVCacheBlockManager(blockSize)
 
@@ -599,14 +635,15 @@ func AnalyzeBlockSizeEfficiency(blockSize int, sequenceLengths []int) {
 }
 ```
 
-### Woche 6: Warp Core-Integration
+# ## Woche 6: Warp Core-Integration
 
-#### Aufgabe 6.1: Design von Paged Memory für Vector Storage
+# ### Aufgabe 6.1: Design von Paged Memory für Vector Storage
+
 **Ziel:** Design der Block-basierten Vector Storage-Architektur
 
-**Konkrete Schritte:**
-1. **Paged Vector Store Design**:
-```go
+**Konkrete Schritte:** 1. **Paged Vector Store Design**:
+
+``` go
 type PagedVectorStore struct {
     blockManager    *BlockManager
     vectorDimension int
@@ -627,8 +664,9 @@ func NewPagedVectorStore(dim int) *PagedVectorStore {
 }
 ```
 
-2. **Block-based Vector Storage**:
-```go
+2.  **Block-based Vector Storage**:
+
+``` go
 func (pvs *PagedVectorStore) StoreVectorsPaged(vectors []Vector) error {
     // Calculate number of blocks needed
     numBlocks := (len(vectors) + pvs.vectorsPerBlock - 1) / pvs.vectorsPerBlock
@@ -660,12 +698,13 @@ func (pvs *PagedVectorStore) StoreVectorsPaged(vectors []Vector) error {
 }
 ```
 
-#### Aufgabe 6.2: Implementierung von Block-basierter Embedding-Verwaltung
+# ### Aufgabe 6.2: Implementierung von Block-basierter Embedding-Verwaltung
+
 **Ziel:** Integration von Paged Memory in Warp Core Embedding-System
 
-**Konkrete Schritte:**
-1. **Embedding Block Manager**:
-```go
+**Konkrete Schritte:** 1. **Embedding Block Manager**:
+
+``` go
 type EmbeddingBlockManager struct {
     store           *PagedVectorStore
     embeddingDim    int
@@ -681,8 +720,9 @@ func (ebm *EmbeddingBlockManager) StoreEmbeddingBatch(embeddings []Embedding) er
 }
 ```
 
-2. **Block-based Retrieval**:
-```go
+2.  **Block-based Retrieval**:
+
+``` go
 func (ebm *EmbeddingBlockManager) RetrieveEmbeddings(query Embedding, k int) ([]Embedding, error) {
     // Search index to find relevant blocks
     relevantBlocks := ebm.store.index.SearchBlocks(query, k)
@@ -702,12 +742,13 @@ func (ebm *EmbeddingBlockManager) RetrieveEmbeddings(query Embedding, k int) ([]
 }
 ```
 
-#### Aufgabe 6.3: Integration in bestehende Warp Core-Komponenten
+# ### Aufgabe 6.3: Integration in bestehende Warp Core-Komponenten
+
 **Ziel:** Nahtlose Integration in aktuelle Warp Core-Architektur
 
-**Konkrete Schritte:**
-1. **Backward Compatibility Layer**:
-```go
+**Konkrete Schritte:** 1. **Backward Compatibility Layer**:
+
+``` go
 type PagedWarpStore struct {
     *PagedVectorStore
     legacyMode bool
@@ -721,8 +762,9 @@ func (pws *PagedWarpStore) StoreVectors(vectors []Vector) error {
 }
 ```
 
-2. **Migration Strategy**:
-```go
+2.  **Migration Strategy**:
+
+``` go
 func (pws *PagedWarpStore) MigrateToPaged() error {
     // Migrate existing vectors to paged storage
     existingVectors := pws.loadExistingVectors()
@@ -738,12 +780,13 @@ func (pws *PagedWarpStore) MigrateToPaged() error {
 }
 ```
 
-#### Aufgabe 6.4: Benchmarking gegen aktuelle contiguous Storage
+# ### Aufgabe 6.4: Benchmarking gegen aktuelle contiguous Storage
+
 **Ziel:** Performance-Validierung der Paged-Implementation
 
-**Konkrete Schritte:**
-1. **Comparative Benchmark**:
-```go
+**Konkrete Schritte:** 1. **Comparative Benchmark**:
+
+``` go
 func BenchmarkPagedVsContiguous(b *testing.B) {
     // Setup test data
     vectors := generateTestVectors(100000)
@@ -764,8 +807,9 @@ func BenchmarkPagedVsContiguous(b *testing.B) {
 }
 ```
 
-2. **Memory Efficiency Benchmark**:
-```go
+2.  **Memory Efficiency Benchmark**:
+
+``` go
 func BenchmarkMemoryEfficiency(b *testing.B) {
     b.Run("Contiguous", func(b *testing.B) {
         store := NewContiguousVectorStore()
@@ -783,14 +827,15 @@ func BenchmarkMemoryEfficiency(b *testing.B) {
 }
 ```
 
-### Woche 7-8: Cross-Backend Features
+# ## Woche 7-8: Cross-Backend Features
 
-#### Aufgabe 7.1: Unified Memory Manager für alle Backend-Typen
+# ### Aufgabe 7.1: Unified Memory Manager für alle Backend-Typen
+
 **Ziel:** Einheitlicher Memory Manager über alle Backends hinweg
 
-**Konkrete Schritte:**
-1. **Unified Memory Manager Architecture**:
-```go
+**Konkrete Schritte:** 1. **Unified Memory Manager Architecture**:
+
+``` go
 type UnifiedMemoryManager struct {
     blockManager    *BlockManager
     backendManagers map[BackendType]BackendMemoryManager
@@ -807,8 +852,9 @@ func (umm *UnifiedMemoryManager) AllocateForBackend(backendType BackendType, siz
 }
 ```
 
-2. **Backend-Specific Memory Managers**:
-```go
+2.  **Backend-Specific Memory Managers**:
+
+``` go
 type BackendMemoryManager interface {
     Allocate(size int) (*Allocation, error)
     Free(allocation *Allocation) error
@@ -817,12 +863,13 @@ type BackendMemoryManager interface {
 }
 ```
 
-#### Aufgabe 7.2: GPU Memory Pool-Implementation
+# ### Aufgabe 7.2: GPU Memory Pool-Implementation
+
 **Ziel:** Effiziente GPU Memory Pool-Verwaltung
 
-**Konkrete Schritte:**
-1. **GPU Memory Pool**:
-```go
+**Konkrete Schritte:** 1. **GPU Memory Pool**:
+
+``` go
 type GPUMemoryPool struct {
     totalMemory  uint64
     freeMemory   uint64
@@ -857,8 +904,9 @@ func (gmp *GPUMemoryPool) Allocate(size int, properties AllocationProperties) (*
 }
 ```
 
-2. **Memory Pool Optimization**:
-```go
+2.  **Memory Pool Optimization**:
+
+``` go
 func (gmp *GPUMemoryPool) Optimize() {
     // Defragment memory
     gmp.defragment()
@@ -871,12 +919,13 @@ func (gmp *GPUMemoryPool) Optimize() {
 }
 ```
 
-#### Aufgabe 7.3: Dynamic Memory Allocation-System
+# ### Aufgabe 7.3: Dynamic Memory Allocation-System
+
 **Ziel:** On-demand Memory-Zuweisung statt Pre-allokation
 
-**Konkrete Schritte:**
-1. **Dynamic Allocator**:
-```go
+**Konkrete Schritte:** 1. **Dynamic Allocator**:
+
+``` go
 type DynamicMemoryAllocator struct {
     pool         *GPUMemoryPool
     demandPredictor *DemandPredictor
@@ -895,8 +944,9 @@ func (dma *DynamicMemoryAllocator) AllocateDynamic(size int) (*Allocation, error
 }
 ```
 
-2. **Demand Prediction**:
-```go
+2.  **Demand Prediction**:
+
+``` go
 type DemandPredictor struct {
     history     []DemandSample
     model       *PredictionModel
@@ -913,12 +963,13 @@ func (dp *DemandPredictor) PredictDemand() DemandPrediction {
 }
 ```
 
-#### Aufgabe 7.4: Memory-Sharing zwischen verschiedenen Backends
+# ### Aufgabe 7.4: Memory-Sharing zwischen verschiedenen Backends
+
 **Ziel:** Memory-Sharing zwischen verschiedenen Backend-Instanzen
 
-**Konkrete Schritte:**
-1. **Cross-Backend Memory Sharing**:
-```go
+**Konkrete Schritte:** 1. **Cross-Backend Memory Sharing**:
+
+``` go
 type CrossBackendMemoryManager struct {
     *UnifiedMemoryManager
     sharingPolicies map[string]SharingPolicy
@@ -944,8 +995,9 @@ func (cbmm *CrossBackendMemoryManager) GetSharedMemory(backendType BackendType, 
 }
 ```
 
-2. **Sharing Policies**:
-```go
+2.  **Sharing Policies**:
+
+``` go
 type SharingPolicy struct {
     AllowCopyOnWrite bool
     AllowReadOnly    bool
@@ -954,16 +1006,17 @@ type SharingPolicy struct {
 }
 ```
 
-## Phase 3: Advanced Features (Wochen 9-12)
+# # Phase 3: Advanced Features (Wochen 9-12)
 
-### Woche 9-10: Erweiterte PagedAttention-Features
+# ## Woche 9-10: Erweiterte PagedAttention-Features
 
-#### Aufgabe 9.1: Multi-GPU PagedAttention-Unterstützung
+# ### Aufgabe 9.1: Multi-GPU PagedAttention-Unterstützung
+
 **Ziel:** Erweiterung auf Multi-GPU-Setups
 
-**Konkrete Schritte:**
-1. **Distributed Block Manager**:
-```go
+**Konkrete Schritte:** 1. **Distributed Block Manager**:
+
+``` go
 type DistributedBlockManager struct {
     localManager  *BlockManager
     remoteManagers map[string]*RemoteBlockManager
@@ -989,12 +1042,13 @@ func (dbm *DistributedBlockManager) AllocateDistributed(size int) (*DistributedA
 }
 ```
 
-#### Aufgabe 9.2: Advanced Copy-on-Write-Optimierungen
+# ### Aufgabe 9.2: Advanced Copy-on-Write-Optimierungen
+
 **Ziel:** Optimierung der Copy-on-Write-Mechanismen
 
-**Konkrete Schritte:**
-1. **Smart Copy-on-Write**:
-```go
+**Konkrete Schritte:** 1. **Smart Copy-on-Write**:
+
+``` go
 type SmartCopyOnWrite struct {
     blockManager *BlockManager
     changeTracker *ChangeTracker
@@ -1014,12 +1068,13 @@ func (scow *SmartCopyOnWrite) CopyOnWriteSmart(blockID string) (*Block, error) {
 }
 ```
 
-#### Aufgabe 9.3: Memory Compression für kalte Blöcke
+# ### Aufgabe 9.3: Memory Compression für kalte Blöcke
+
 **Ziel:** Kompression von selten genutzten Blöcken
 
-**Konkrete Schritte:**
-1. **Compression Manager**:
-```go
+**Konkrete Schritte:** 1. **Compression Manager**:
+
+``` go
 type CompressionManager struct {
     compressor   *BlockCompressor
     decompressor *BlockDecompressor
@@ -1043,12 +1098,13 @@ func (cm *CompressionManager) CompressColdBlocks() error {
 }
 ```
 
-#### Aufgabe 9.4: Predictive Memory Management
+# ### Aufgabe 9.4: Predictive Memory Management
+
 **Ziel:** Vorausschauende Memory-Verwaltung
 
-**Konkrete Schritte:**
-1. **Predictive Allocator**:
-```go
+**Konkrete Schritte:** 1. **Predictive Allocator**:
+
+``` go
 type PredictiveMemoryAllocator struct {
     predictor    *MemoryDemandPredictor
     preallocator *Preallocator
@@ -1069,14 +1125,15 @@ func (pma *PredictiveMemoryAllocator) AllocatePredictive(size int) (*Allocation,
 }
 ```
 
-### Woche 11-12: Monitoring und Optimization
+# ## Woche 11-12: Monitoring und Optimization
 
-#### Aufgabe 11.1: Erweiterte Memory-Metrics und Monitoring
+# ### Aufgabe 11.1: Erweiterte Memory-Metrics und Monitoring
+
 **Ziel:** Umfassendes Monitoring-System
 
-**Konkrete Schritte:**
-1. **Advanced Metrics Collection**:
-```go
+**Konkrete Schritte:** 1. **Advanced Metrics Collection**:
+
+``` go
 type AdvancedMemoryMetrics struct {
     *MemoryMetrics
     blockMetrics    *BlockMetrics
@@ -1092,12 +1149,13 @@ func (amm *AdvancedMemoryMetrics) CollectAllMetrics() {
 }
 ```
 
-#### Aufgabe 11.2: Automated Memory Optimization
+# ### Aufgabe 11.2: Automated Memory Optimization
+
 **Ziel:** Automatische Memory-Optimierung
 
-**Konkrete Schritte:**
-1. **Auto-Optimizer**:
-```go
+**Konkrete Schritte:** 1. **Auto-Optimizer**:
+
+``` go
 type MemoryAutoOptimizer struct {
     metrics     *AdvancedMemoryMetrics
     optimizers  []MemoryOptimizer
@@ -1119,12 +1177,13 @@ func (mao *MemoryAutoOptimizer) OptimizeAutomatically() {
 }
 ```
 
-#### Aufgabe 11.3: Performance-Profiling und Bottleneck-Analyse
+# ### Aufgabe 11.3: Performance-Profiling und Bottleneck-Analyse
+
 **Ziel:** Identifikation und Behebung von Performance-Engpässen
 
-**Konkrete Schritte:**
-1. **Performance Profiler**:
-```go
+**Konkrete Schritte:** 1. **Performance Profiler**:
+
+``` go
 type MemoryPerformanceProfiler struct {
     profiler    *pprof.Profiler
     tracer      *MemoryTracer
@@ -1146,63 +1205,74 @@ func (mpp *MemoryPerformanceProfiler) Profile() *PerformanceReport {
 }
 ```
 
-#### Aufgabe 11.4: Documentation und Best Practices
+# ### Aufgabe 11.4: Documentation und Best Practices
+
 **Ziel:** Umfassende Dokumentation und Guidelines
 
-**Konkrete Schritte:**
-1. **Architecture Documentation**:
-   - System Architecture Übersicht
-   - Component Interaction Diagrams
-   - API Documentation
-   - Performance Guidelines
+**Konkrete Schritte:** 1. **Architecture Documentation**: - System
+Architecture Übersicht - Component Interaction Diagrams - API
+Documentation - Performance Guidelines
 
-2. **Best Practices Guide**:
-   - Memory Usage Patterns
-   - Block Size Selection
-   - Optimization Strategies
-   - Troubleshooting Guide
+2.  **Best Practices Guide**:
+    - Memory Usage Patterns
+    - Block Size Selection
+    - Optimization Strategies
+    - Troubleshooting Guide
+3.  **Migration Guide**:
+    - Migration von bestehenden Systemen
+    - Backward Compatibility
+    - Rollback-Strategien
 
-3. **Migration Guide**:
-   - Migration von bestehenden Systemen
-   - Backward Compatibility
-   - Rollback-Strategien
+# # Erfolgsmetriken und KPIs
 
-## Erfolgsmetriken und KPIs
+# ## Performance-KPIs
 
-### Performance-KPIs
-1. **Memory Efficiency**: >75% Reduktion von Memory Waste
-2. **Throughput**: 2-4× Verbesserung bei gleichen Latency-Anforderungen
-3. **Batch Size**: 2-3× mehr concurrent Requests pro GPU
-4. **Latency**: <5% Degradation bei P99-Latenz
+1.  **Memory Efficiency**: \>75% Reduktion von Memory Waste
+2.  **Throughput**: 2-4× Verbesserung bei gleichen Latency-Anforderungen
+3.  **Batch Size**: 2-3× mehr concurrent Requests pro GPU
+4.  **Latency**: \<5% Degradation bei P99-Latenz
 
-### Implementierungs-KPIs
-1. **Code Coverage**: >90% Test-Coverage für neue Komponenten
-2. **Performance Regression**: <5% Performance-Regression in bestehenden Features
-3. **Memory Leaks**: <0.1% Memory Leaks in Long-running Tests
-4. **Integration Success**: Alle Backend-Typen erfolgreich integriert
+# ## Implementierungs-KPIs
 
-### Monitoring-KPIs
-1. **Metric Availability**: >99.9% Uptime für Memory-Metriken
-2. **Alert Accuracy**: <5% False Positives für Memory-Alerts
-3. **Dashboard Performance**: <1s Ladezeit für Memory-Dashboards
+1.  **Code Coverage**: \>90% Test-Coverage für neue Komponenten
+2.  **Performance Regression**: \<5% Performance-Regression in
+    bestehenden Features
+3.  **Memory Leaks**: \<0.1% Memory Leaks in Long-running Tests
+4.  **Integration Success**: Alle Backend-Typen erfolgreich integriert
 
-## Risiko-Management
+# ## Monitoring-KPIs
 
-### Technische Risiken
-1. **Performance-Overhead**: Monitoring und Mitigation durch kontinuierliche Performance-Tests
-2. **Memory Fragmentation**: Adaptive Block-Größen und Compaction-Algorithmen
-3. **GPU Memory Pressure**: Intelligente Eviction-Strategien und Memory-Aware Scheduling
+1.  **Metric Availability**: \>99.9% Uptime für Memory-Metriken
+2.  **Alert Accuracy**: \<5% False Positives für Memory-Alerts
+3.  **Dashboard Performance**: \<1s Ladezeit für Memory-Dashboards
 
-### Implementierungs-Risiken
-1. **Integration Complexity**: Schrittweise Integration mit Feature-Flags
-2. **Testing Coverage**: Umfassende Test-Suite vor Rollout
-3. **Backward Compatibility**: Vollständige Backward-Kompatibilität sicherstellen
+# # Risiko-Management
 
-## Nächste Schritte
+# ## Technische Risiken
 
-1. **Immediate (Woche 1)**: Start mit Memory Usage Analysis und Interface Design
-2. **Short-term (Wochen 2-4)**: Implementierung der Core Infrastructure
-3. **Medium-term (Wochen 5-8)**: Backend-spezifische Integration
-4. **Long-term (Wochen 9-12)**: Advanced Features und Optimization
+1.  **Performance-Overhead**: Monitoring und Mitigation durch
+    kontinuierliche Performance-Tests
+2.  **Memory Fragmentation**: Adaptive Block-Größen und
+    Compaction-Algorithmen
+3.  **GPU Memory Pressure**: Intelligente Eviction-Strategien und
+    Memory-Aware Scheduling
 
-Dieser Plan stellt eine solide Foundation für die erfolgreiche Integration von PagedAttention-Techniken in Fluxibri dar und wird signifikante Performance-Verbesserungen bringen.
+# ## Implementierungs-Risiken
+
+1.  **Integration Complexity**: Schrittweise Integration mit
+    Feature-Flags
+2.  **Testing Coverage**: Umfassende Test-Suite vor Rollout
+3.  **Backward Compatibility**: Vollständige Backward-Kompatibilität
+    sicherstellen
+
+# # Nächste Schritte
+
+1.  **Immediate (Woche 1)**: Start mit Memory Usage Analysis und
+    Interface Design
+2.  **Short-term (Wochen 2-4)**: Implementierung der Core Infrastructure
+3.  **Medium-term (Wochen 5-8)**: Backend-spezifische Integration
+4.  **Long-term (Wochen 9-12)**: Advanced Features und Optimization
+
+Dieser Plan stellt eine solide Foundation für die erfolgreiche
+Integration von PagedAttention-Techniken in Fluxibri dar und wird
+signifikante Performance-Verbesserungen bringen.

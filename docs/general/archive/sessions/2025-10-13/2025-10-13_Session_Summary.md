@@ -4,16 +4,16 @@ summary: Complete summary of stack integration debugging and workflow improvemen
 updated: 2025-10-13
 ---
 
-## Session Overview
+# # Session Overview
 
-**Date**: 2025-10-13  
-**Duration**: ~3 hours (13:30-16:30)  
-**Goal**: Fix remaining blockers to enable full end-to-end stack testing  
+**Date**: 2025-10-13
+**Duration**: ~3 hours (13:30-16:30)
+**Goal**: Fix remaining blockers to enable full end-to-end stack testing
 **Status**: ✅ Root causes identified and fixed
 
-## Problems Encountered & Solutions
+# # Problems Encountered & Solutions
 
-### Problem 1: TLS Certificate Mismatch ✅ FIXED
+# ## Problem 1: TLS Certificate Mismatch ✅ FIXED
 
 **Symptom**:
 ```
@@ -37,7 +37,7 @@ environment:
 
 **Verification**: ✅ Latentreasoner logs show correct certificate
 
-### Problem 2: Docker Network Isolation ✅ FIXED
+# ## Problem 2: Docker Network Isolation ✅ FIXED
 
 **Symptom**:
 ```
@@ -62,7 +62,7 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 
 **Verification**: ✅ All containers on `fluxibri_fluxibri_net`
 
-### Problem 3: Stale Docker Images ❌ DISCOVERED (ROOT CAUSE)
+# ## Problem 3: Stale Docker Images ❌ DISCOVERED (ROOT CAUSE)
 
 **Symptom**:
 ```json
@@ -87,7 +87,7 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 
 **Solution Implemented**: See Problem 4
 
-### Problem 4: Development Workflow Gaps ✅ FIXED
+# ## Problem 4: Development Workflow Gaps ✅ FIXED
 
 **Identified Issues**:
 
@@ -108,7 +108,7 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 
 **Solutions Implemented**:
 
-#### A. Uncommitted Changes Detection ✅
+# ### A. Uncommitted Changes Detection ✅
 
 **File**: `scripts/quickstart/prepare.sh`
 
@@ -116,9 +116,9 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 - Runs `git status --porcelain` before setting TAG
 - **FAILS** by default (development safety)
 - Shows clear error with 3 solutions:
-  1. Commit changes
-  2. Stash changes
-  3. Override with `QUICKSTART_ALLOW_DIRTY=1`
+    1. Commit changes
+    2. Stash changes
+    3. Override with `QUICKSTART_ALLOW_DIRTY=1`
 - Appends `-dirty` suffix to TAG when overridden
 
 **Test Result**:
@@ -128,14 +128,14 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 ❌ Cannot proceed with uncommitted changes in development mode
 
 📋 Solutions:
-  1. Commit changes:     git add -A && git commit -m 'WIP: description'
-  2. Stash changes:      git stash
-  3. Override (unsafe):  export QUICKSTART_ALLOW_DIRTY=1 before running
+    1. Commit changes:     git add -A && git commit -m 'WIP: description'
+    2. Stash changes:      git stash
+    3. Override (unsafe):  export QUICKSTART_ALLOW_DIRTY=1 before running
 ```
 
 ✅ Works as designed!
 
-#### B. Smart Docker Rebuild ✅
+# ### B. Smart Docker Rebuild ✅
 
 **File**: `scripts/quickstart/build.sh`
 
@@ -159,7 +159,7 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 
 **Test Status**: ⏳ Needs validation with actual rebuild
 
-#### C. TUI Preflight Checks ⏳ PLANNED
+# ### C. TUI Preflight Checks ⏳ PLANNED
 
 **Status**: Designed but not implemented (Phase 3)
 
@@ -183,9 +183,9 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 └─────────────────────────────────────────────┘
 ```
 
-## Current State
+# # Current State
 
-### What's Working ✅
+# ## What's Working ✅
 
 1. **TLS Configuration**: Service-specific certificates
 2. **Network Topology**: Unified stack on single network
@@ -193,14 +193,14 @@ TAG=latest docker compose -f deploy/compose/docker-compose.yml up -d
 4. **Uncommitted Changes Check**: Blocks dirty builds
 5. **Smart Rebuild Logic**: Detects source changes
 
-### What's Blocked ❌
+# ## What's Blocked ❌
 
 1. **Docker Images**: Stale code from 11:50 build
 2. **Stack Testing**: Can't test until images rebuilt
 3. **Math Detection**: Score=0 due to old orchestrator
 4. **Latent Reasoning**: Not activating due to old orchestrator
 
-### Next Immediate Steps 🚀
+# ## Next Immediate Steps 🚀
 
 **Option A: Quick Test (Override)**
 ```bash
@@ -245,9 +245,9 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 ./fluxibri ask "If x² = 16 and x > 0, what is x + 5?"
 ```
 
-## Files Modified
+# # Files Modified
 
-### Session Artifacts (Documentation)
+# ## Session Artifacts (Documentation)
 
 1. `docs/technical/sessions/2025-10-13_Stack_Integration_Plan.md`
    - Comprehensive 4-phase plan
@@ -272,7 +272,7 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 5. `docs/technical/sessions/2025-10-13_Session_Summary.md`
    - This file (comprehensive overview)
 
-### Code Changes (Production)
+# ## Code Changes (Production)
 
 1. `deploy/compose/docker-compose.yml`
    - Added latentreasoner environment overrides
@@ -288,9 +288,9 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
    - Source mtime vs image timestamp comparison
    - Auto `--no-cache` on changes
 
-## Lessons Learned
+# # Lessons Learned
 
-### 1. Docker Layer Cache Can Hide Bugs
+# ## 1. Docker Layer Cache Can Hide Bugs
 
 **Problem**: Docker reuses layers even when source files change
 
@@ -300,7 +300,7 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 
 **Solution**: Explicit `--no-cache` when source changes detected
 
-### 2. Global Environment Variables Cause Unexpected Inheritance
+# ## 2. Global Environment Variables Cause Unexpected Inheritance
 
 **Problem**: `.env.runtime` settings inherited by all services
 
@@ -310,7 +310,7 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 
 **Solution**: Service-specific environment overrides
 
-### 3. Mixed Docker Compose Projects Cause Network Isolation
+# ## 3. Mixed Docker Compose Projects Cause Network Isolation
 
 **Problem**: Two compose files create separate projects/networks
 
@@ -320,7 +320,7 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 
 **Solution**: Consistent compose file usage, unified stack
 
-### 4. TAG System Must Match Code State
+# ## 4. TAG System Must Match Code State
 
 **Problem**: TAG=<commit> but images contain old code
 
@@ -330,7 +330,7 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 
 **Solution**: Detect uncommitted changes, block or warn
 
-### 5. Development Workflow Needs Safety Checks
+# ## 5. Development Workflow Needs Safety Checks
 
 **Problem**: Easy to forget uncommitted changes
 
@@ -340,12 +340,12 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 
 **Solution**: Automated detection with clear error messages
 
-## Metrics
+# # Metrics
 
-### Time Spent
+# ## Time Spent
 
 - **TLS Investigation**: 20 minutes
-- **TLS Fix Implementation**: 15 minutes  
+- **TLS Fix Implementation**: 15 minutes
 - **Network Isolation Discovery**: 15 minutes
 - **Stack Restart**: 10 minutes
 - **Root Cause Analysis**: 30 minutes
@@ -354,7 +354,7 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 - **Documentation**: 45 minutes
 - **TOTAL**: ~3 hours
 
-### Issues Fixed
+# ## Issues Fixed
 
 - ✅ TLS certificate mismatch
 - ✅ Docker network isolation
@@ -364,27 +364,27 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 - ⏳ TUI preflight (Phase 3)
 - ⏳ Smoke tests (Phase 4)
 
-### Code Changes
+# ## Code Changes
 
 - **Lines Added**: ~150 (prepare.sh + build.sh)
 - **Files Modified**: 3 (docker-compose.yml + 2 scripts)
 - **Documentation Created**: 5 files (~2000 lines total)
 
-## Success Criteria
+# # Success Criteria
 
-### Phase 1 (TLS) - ✅ COMPLETE
+# ## Phase 1 (TLS) - ✅ COMPLETE
 
 - [x] Latentreasoner uses correct certificate
 - [x] TLS handshake errors resolved
 - [x] Service-specific env overrides working
 
-### Phase 2 (Network) - ✅ COMPLETE
+# ## Phase 2 (Network) - ✅ COMPLETE
 
 - [x] All containers on single network
 - [x] DNS resolution working
 - [x] Unified stack deployment
 
-### Phase 3 (Workflow) - 🔄 IN PROGRESS
+# ## Phase 3 (Workflow) - 🔄 IN PROGRESS
 
 - [x] Uncommitted changes detection implemented
 - [x] QUICKSTART_ALLOW_DIRTY override works
@@ -392,15 +392,15 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 - [ ] Full rebuild with new workflow tested
 - [ ] End-to-end query testing
 
-### Phase 4 (Polish) - ⏳ PENDING
+# ## Phase 4 (Polish) - ⏳ PENDING
 
 - [ ] TUI preflight checks
 - [ ] Smoke tests
 - [ ] Documentation updates
 
-## Recommended Next Actions
+# # Recommended Next Actions
 
-### 1. Commit Workflow Fixes (5 minutes)
+# ## 1. Commit Workflow Fixes (5 minutes)
 
 ```bash
 git add scripts/quickstart/{prepare,build}.sh
@@ -408,20 +408,20 @@ git add deploy/compose/docker-compose.yml
 git commit -m "feat: development workflow safety checks + TLS fix"
 ```
 
-### 2. Rebuild Stack (3-5 minutes)
+# ## 2. Rebuild Stack (3-5 minutes)
 
 ```bash
 ./scripts/quickstart.sh --force-build --prebuild-all --build-stack
 ```
 
-### 3. Restart Stack (2 minutes)
+# ## 3. Restart Stack (2 minutes)
 
 ```bash
 TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compose.yml down
 TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
-### 4. Test End-to-End (2 minutes)
+# ## 4. Test End-to-End (2 minutes)
 
 ```bash
 # Math query (should activate latent reasoning)
@@ -431,7 +431,7 @@ TAG=$(git rev-parse --short HEAD) docker compose -f deploy/compose/docker-compos
 docker logs fluxibri-orchestrator-1 | grep -E "(math_score|LATENT)"
 ```
 
-### 5. Validate Fix (1 minute)
+# ## 5. Validate Fix (1 minute)
 
 ```bash
 # Expected in logs:
@@ -441,37 +441,37 @@ docker logs fluxibri-orchestrator-1 | grep -E "(math_score|LATENT)"
 # "[PROMPT_LATENT_COMPLETE]"
 ```
 
-## Future Work
+# # Future Work
 
-### Short-term (This Week)
+# ## Short-term (This Week)
 
 - [ ] Implement TUI preflight checks
 - [ ] Add smoke tests to `./fluxibri up`
 - [ ] Update documentation (README, AGENTS.md)
 - [ ] Test workflow with multiple developers
 
-### Medium-term (Next Week)
+# ## Medium-term (Next Week)
 
 - [ ] Content-based change detection (git diff)
 - [ ] Per-service rebuild (incremental)
 - [ ] Build cache analysis
 - [ ] CI/CD integration
 
-### Long-term (Next Month)
+# ## Long-term (Next Month)
 
 - [ ] Automated integration tests
 - [ ] Performance benchmarking
 - [ ] Multi-arch testing
 - [ ] Production deployment guide
 
-## Related Documents
+# # Related Documents
 
 - `AGENTS.md` - Canonical workflow rules
 - `CHANGELOG_docker_tagging_fix.md` - TAG system design
 - `docs/technical/guides/Build_Configuration.md` - Build system
 - `docs/technical/guides/Development_Workflow.md` - Dev guide (needs update)
 
-## Conclusion
+# # Conclusion
 
 **Root Cause Identified**: Stale Docker images from cached layers + no change detection
 

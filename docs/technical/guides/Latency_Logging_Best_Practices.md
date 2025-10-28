@@ -1,33 +1,31 @@
----
-title: "Latency Logging Best Practices for Fluxibri"
-summary: Comprehensive guide for adding granular timing metrics to identify performance bottlenecks
-updated: 2025-10-17
----
-
 # Latency Logging Best Practices for Fluxibri
 
-## Overview
+# # Overview
 
-This guide documents best practices for adding latency logging to Fluxibri's distributed AI inference system, based on OpenTelemetry, Go context patterns, and distributed tracing research.
+This guide documents best practices for adding latency logging to
+Fluxibri's distributed AI inference system, based on OpenTelemetry, Go
+context patterns, and distributed tracing research.
 
-## Research Foundation
+# # Research Foundation
 
-**Sources:**
-- OpenTelemetry Go Instrumentation: https://opentelemetry.io/docs/languages/go/instrumentation/
-- Go Context Patterns: https://go.dev/blog/context
-- Distributed Tracing Overview: https://www.datadoghq.com/knowledge-center/distributed-tracing/
+**Sources:** - OpenTelemetry Go Instrumentation:
+https://opentelemetry.io/docs/languages/go/instrumentation/ - Go Context
+Patterns: https://go.dev/blog/context - Distributed Tracing Overview:
+https://www.datadoghq.com/knowledge-center/distributed-tracing/
 
-**Key Insights:**
-1. **Structured Logging**: Use structured logs with zap for machine-parseable timing data
-2. **Context Propagation**: Pass `context.Context` to track request lifetimes
-3. **Distributed Tracing**: OpenTelemetry spans provide cross-service latency analysis
-4. **Histograms > Gauges**: Use Prometheus histograms for latency percentiles (p50, p95, p99)
-5. **Decentralized Logging**: Each service logs locally, aggregate via OpenTelemetry Collector
+**Key Insights:** 1. **Structured Logging**: Use structured logs with
+zap for machine-parseable timing data 2. **Context Propagation**: Pass
+`context.Context` to track request lifetimes 3. **Distributed Tracing**:
+OpenTelemetry spans provide cross-service latency analysis 4.
+**Histograms \> Gauges**: Use Prometheus histograms for latency
+percentiles (p50, p95, p99) 5. **Decentralized Logging**: Each service
+logs locally, aggregate via OpenTelemetry Collector
 
-## Critical Timing Metrics
+# # Critical Timing Metrics
 
-### 1. Model Loading Phase
-```go
+# ## 1. Model Loading Phase
+
+``` go
 // BEFORE: Model load happens silently
 model, err := llmservice.NewFromEnv()
 
@@ -42,10 +40,13 @@ logging.Logger.Sugar().Infow("⏱️ TIMING_MODEL_LOAD",
 )
 ```
 
-**Why:** Model loading is often the longest initialization phase (2-10 seconds). Distinguishing cache hits vs cold loads helps identify infrastructure bottlenecks.
+**Why:** Model loading is often the longest initialization phase (2-10
+seconds). Distinguishing cache hits vs cold loads helps identify
+infrastructure bottlenecks.
 
-### 2. Time-to-First-Token (TTFT)
-```go
+# ## 2. Time-to-First-Token (TTFT)
+
+``` go
 // BEFORE: No visibility into prompt processing time
 err := l.Generate(ctx, prompt, opts, func(tok string) bool {
     builder.WriteString(tok)
@@ -71,14 +72,14 @@ err := l.Generate(ctx, prompt, opts, func(tok string) bool {
 })
 ```
 
-**Why:** TTFT (Time-to-First-Token) is the most critical latency metric for streaming inference. It includes:
-- Prompt tokenization (10-50ms)
-- KV-cache initialization (50-200ms)
-- Prompt evaluation/prefill (500-5000ms depending on length)
-- First token generation (50-200ms)
+**Why:** TTFT (Time-to-First-Token) is the most critical latency metric
+for streaming inference. It includes: - Prompt tokenization (10-50ms) -
+KV-cache initialization (50-200ms) - Prompt evaluation/prefill
+(500-5000ms depending on length) - First token generation (50-200ms)
 
-### 3. Token Generation Rate
-```go
+# ## 3. Token Generation Rate
+
+``` go
 // BEFORE: Only final rate logged
 logging.Logger.Sugar().Infof("Generated %d tokens at %.2f tok/s", count, rate)
 
@@ -87,7 +88,7 @@ var tokenTimes []time.Time
 err := l.Generate(ctx, prompt, opts, func(tok string) bool {
     tokenTimes = append(tokenTimes, time.Now())
     builder.WriteString(tok)
-    
+
     // Log windowed rate every 10 tokens
     if len(tokenTimes)%10 == 0 && len(tokenTimes) >= 2 {
         window := tokenTimes[len(tokenTimes)-10:]
@@ -103,13 +104,14 @@ err := l.Generate(ctx, prompt, opts, func(tok string) bool {
 })
 ```
 
-**Why:** Token generation rate varies throughout inference (warmup, steady-state, cooldown). Windowed measurements detect:
-- Cache pressure (rate drops after N tokens)
-- Thermal throttling (rate drops gradually)
-- Scheduler interference (sudden rate drops)
+**Why:** Token generation rate varies throughout inference (warmup,
+steady-state, cooldown). Windowed measurements detect: - Cache pressure
+(rate drops after N tokens) - Thermal throttling (rate drops
+gradually) - Scheduler interference (sudden rate drops)
 
-### 4. End-to-End Request Latency
-```go
+# ## 4. End-to-End Request Latency
+
+``` go
 // BEFORE: Only generation time tracked
 timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
 defer timer.ObserveDuration()
@@ -155,78 +157,74 @@ logging.Logger.Sugar().Infow("⏱️ TIMING_BREAKDOWN",
 )
 ```
 
-**Why:** Percentage breakdown shows which phase dominates latency. Example analysis:
-- 70% in TTFT → Optimize prompt batching or prefill parallelism
-- 50% in RedisDequeue → Add more workers or optimize queue
-- 30% in ModelLoad → Improve model caching or use smaller models
+**Why:** Percentage breakdown shows which phase dominates latency.
+Example analysis: - 70% in TTFT → Optimize prompt batching or prefill
+parallelism - 50% in RedisDequeue → Add more workers or optimize queue -
+30% in ModelLoad → Improve model caching or use smaller models
 
-## Implementation Phases
+# # Implementation Phases
 
-### Phase 1: Low Hanging Fruits (This PR) ✅
+# ## Phase 1: Low Hanging Fruits (This PR) ✅
+
 **Goal:** Add timing logs without changing architecture
 
-**Changes:**
-1. Add TTFT logging in `pkg/simpleworker/simpleworker.go:handleJob()`
-2. Add model load timing in `pkg/llm_service/llama_native.go:NewFromEnv()`
-3. Add latency breakdown to final job status log
-4. Add windowed token rate logging (every 10 tokens)
+**Changes:** 1. Add TTFT logging in
+`pkg/simpleworker/simpleworker.go:handleJob()` 2. Add model load timing
+in `pkg/llm_service/llama_native.go:NewFromEnv()` 3. Add latency
+breakdown to final job status log 4. Add windowed token rate logging
+(every 10 tokens)
 
-**Impact:**
-- Immediate visibility into bottlenecks
-- No code restructuring required
-- ~200 lines of code added
+**Impact:** - Immediate visibility into bottlenecks - No code
+restructuring required - \~200 lines of code added
 
 **Example Output:**
-```
-INFO ⏱️ TIMING_MODEL_LOAD duration_ms=2341 model_path=/models/phi-3.5-mini.gguf cache_hit=false
-INFO ⏱️ TIMING_TTFT job_id=abc123 ttft_ms=873 prompt_tokens=128
-INFO ⏱️ TIMING_TOKEN_RATE job_id=abc123 tokens_emitted=20 window_rate_tps=3.42
-INFO ⏱️ TIMING_BREAKDOWN job_id=abc123 ttft_ms=873 token_gen_ms=4521 total_ms=5394
-```
 
-### Phase 2: OpenTelemetry Integration (Future)
+    INFO ⏱️ TIMING_MODEL_LOAD duration_ms=2341 model_path=/models/phi-3.5-mini.gguf cache_hit=false
+    INFO ⏱️ TIMING_TTFT job_id=abc123 ttft_ms=873 prompt_tokens=128
+    INFO ⏱️ TIMING_TOKEN_RATE job_id=abc123 tokens_emitted=20 window_rate_tps=3.42
+    INFO ⏱️ TIMING_BREAKDOWN job_id=abc123 ttft_ms=873 token_gen_ms=4521 total_ms=5394
+
+# ## Phase 2: OpenTelemetry Integration (Future)
+
 **Goal:** Add distributed tracing for cross-service analysis
 
-**Changes:**
-1. Initialize OpenTelemetry tracer in each service
-2. Add spans for major operations (prompt, generation, postprocess)
-3. Propagate trace context via gRPC metadata
-4. Export traces to Jaeger/Zipkin
+**Changes:** 1. Initialize OpenTelemetry tracer in each service 2. Add
+spans for major operations (prompt, generation, postprocess) 3.
+Propagate trace context via gRPC metadata 4. Export traces to
+Jaeger/Zipkin
 
-**Impact:**
-- Cross-service latency waterfall views
-- Automatic parent-child span relationships
-- Trace sampling for high-volume production
+**Impact:** - Cross-service latency waterfall views - Automatic
+parent-child span relationships - Trace sampling for high-volume
+production
 
 **Example Span Structure:**
-```
-orchestrator.handleRequest (15s total)
-├─ orchestrator.validatePrompt (10ms)
-├─ orchestrator.selectWorker (50ms)
-└─ worker.generate (14.9s)
-   ├─ worker.tokenize (20ms)
-   ├─ worker.prefill (800ms)
-   └─ worker.decode (14.08s)
-      ├─ worker.token[0] (50ms)
-      ├─ worker.token[1] (48ms)
-      └─ ...
-```
 
-### Phase 3: Prometheus Histograms (Future)
+    orchestrator.handleRequest (15s total)
+    ├─ orchestrator.validatePrompt (10ms)
+    ├─ orchestrator.selectWorker (50ms)
+    └─ worker.generate (14.9s)
+       ├─ worker.tokenize (20ms)
+       ├─ worker.prefill (800ms)
+       └─ worker.decode (14.08s)
+          ├─ worker.token[0] (50ms)
+          ├─ worker.token[1] (48ms)
+          └─ ...
+
+# ## Phase 3: Prometheus Histograms (Future)
+
 **Goal:** Enable percentile-based latency monitoring
 
-**Changes:**
-1. Add histogram metrics for each timing phase
-2. Configure buckets for LLM inference patterns (e.g., 100ms, 500ms, 1s, 5s, 10s)
-3. Create Grafana dashboards for p50/p95/p99 latency
+**Changes:** 1. Add histogram metrics for each timing phase 2. Configure
+buckets for LLM inference patterns (e.g., 100ms, 500ms, 1s, 5s, 10s) 3.
+Create Grafana dashboards for p50/p95/p99 latency
 
-**Impact:**
-- SLA compliance monitoring (e.g., p95 < 10s)
-- Anomaly detection (sudden p99 spike)
-- Capacity planning (sustained p50 increase)
+**Impact:** - SLA compliance monitoring (e.g., p95 \< 10s) - Anomaly
+detection (sudden p99 spike) - Capacity planning (sustained p50
+increase)
 
 **Example Metrics:**
-```prometheus
+
+``` prometheus
 # HELP fluxibri_ttft_seconds Time-to-first-token latency
 # TYPE fluxibri_ttft_seconds histogram
 fluxibri_ttft_seconds_bucket{role="small",le="0.5"} 42
@@ -236,27 +234,33 @@ fluxibri_ttft_seconds_sum{role="small"} 243.5
 fluxibri_ttft_seconds_count{role="small"} 150
 ```
 
-## Best Practices Summary
+# # Best Practices Summary
 
-### DO ✅
-1. **Use structured logging** with consistent field names (e.g., `duration_ms`, `job_id`)
-2. **Log timing at critical boundaries** (start/end of major phases)
-3. **Include context** (job_id, role, model) for filtering
-4. **Use milliseconds** for timing precision (avoid float seconds)
-5. **Add percentage breakdowns** for quick bottleneck identification
-6. **Log windowed rates** for token generation (detect variance)
+# ## DO ✅
 
-### DON'T ❌
-1. **Don't log every token** (use sampling or windowing)
-2. **Don't compute metrics synchronously** (use defer or background goroutines)
-3. **Don't hardcode thresholds** (use config for "slow" thresholds)
-4. **Don't ignore context cancellation** (log why generation stopped)
-5. **Don't duplicate metrics** (choose logs OR metrics, not both for same data)
+1.  **Use structured logging** with consistent field names (e.g.,
+    `duration_ms`, `job_id`)
+2.  **Log timing at critical boundaries** (start/end of major phases)
+3.  **Include context** (job_id, role, model) for filtering
+4.  **Use milliseconds** for timing precision (avoid float seconds)
+5.  **Add percentage breakdowns** for quick bottleneck identification
+6.  **Log windowed rates** for token generation (detect variance)
 
-## Validation
+# ## DON'T ❌
+
+1.  **Don't log every token** (use sampling or windowing)
+2.  **Don't compute metrics synchronously** (use defer or background
+    goroutines)
+3.  **Don't hardcode thresholds** (use config for "slow" thresholds)
+4.  **Don't ignore context cancellation** (log why generation stopped)
+5.  **Don't duplicate metrics** (choose logs OR metrics, not both for
+    same data)
+
+# # Validation
 
 **After implementing Phase 1, verify:**
-```bash
+
+``` bash
 # 1. Check logs contain timing fields
 docker logs compose-worker_micro-1 | grep -E "TIMING_(MODEL_LOAD|TTFT|TOKEN_RATE|BREAKDOWN)"
 
@@ -273,18 +277,23 @@ docker logs compose-worker_micro-1 --tail 100 | jq 'select(.msg | contains("TIMI
 # - BREAKDOWN (at end)
 ```
 
-## References
+# # References
 
-- **OpenTelemetry Go Guide**: https://opentelemetry.io/docs/languages/go/instrumentation/
-- **Go Context Best Practices**: https://go.dev/blog/context
-- **Distributed Tracing Primer**: https://www.datadoghq.com/knowledge-center/distributed-tracing/
-- **Prometheus Histogram Guide**: https://prometheus.io/docs/practices/histograms/
-- **llama.cpp Performance Tips**: https://github.com/ggerganov/llama.cpp/discussions/4301
+-   **OpenTelemetry Go Guide**:
+    https://opentelemetry.io/docs/languages/go/instrumentation/
+-   **Go Context Best Practices**: https://go.dev/blog/context
+-   **Distributed Tracing Primer**:
+    https://www.datadoghq.com/knowledge-center/distributed-tracing/
+-   **Prometheus Histogram Guide**:
+    https://prometheus.io/docs/practices/histograms/
+-   **llama.cpp Performance Tips**:
+    https://github.com/ggerganov/llama.cpp/discussions/4301
 
-## Next Steps
+# # Next Steps
 
-1. ✅ Implement Phase 1 (Low Hanging Fruits) in this PR
-2. ⏳ Create Phase 2 tracking issue (OpenTelemetry integration)
-3. ⏳ Create Phase 3 tracking issue (Prometheus histograms)
-4. ⏳ Update `CHANGELOG.md` with timing improvements
-5. ⏳ Add timing metrics to `docs/technical/architecture/Performance_Profile.md`
+1.  ✅ Implement Phase 1 (Low Hanging Fruits) in this PR
+2.  ⏳ Create Phase 2 tracking issue (OpenTelemetry integration)
+3.  ⏳ Create Phase 3 tracking issue (Prometheus histograms)
+4.  ⏳ Update `CHANGELOG.md` with timing improvements
+5.  ⏳ Add timing metrics to
+    `docs/technical/architecture/Performance_Profile.md`

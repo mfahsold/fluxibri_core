@@ -1,36 +1,36 @@
----
-title: "Next Steps: LocalAI Update → Web UI Implementation"
-summary: "Immediate action plan for updating LocalAI and building Fluxibri Web UI (archived legacy plan)"
-updated: 2025-10-27
----
-
-> **Status (2025-10-27):** Archived. Superseded by the Open Web UI backend-provider roadmap in `docs/Product_Requirements_Document.md` and supporting integration guides.
+> **Status (2025-10-27):** Archived. Superseded by the Open Web UI
+> backend-provider roadmap in `docs/Product_Requirements_Document.md`
+> and supporting integration guides.
 
 # Next Steps: LocalAI + Fluxibri Web UI
 
-## Current State ✅
-- **HTTP Backend Adapter**: Fully implemented and tested (Phase 1 & 2)
-- **Virtual Workers**: 3 backends registered (LocalAI big, Ollama small, Ollama micro)
-- **Production Stack**: All services running and healthy
-- **LocalAI Version**: v3.0.0 (stable, working)
-- **Strategy Document**: Comprehensive plans created
+# # Current State ✅
 
-## What We Need to Do (3 Phases)
+-   **HTTP Backend Adapter**: Fully implemented and tested (Phase 1 & 2)
+-   **Virtual Workers**: 3 backends registered (LocalAI big, Ollama
+    small, Ollama micro)
+-   **Production Stack**: All services running and healthy
+-   **LocalAI Version**: v3.0.0 (stable, working)
+-   **Strategy Document**: Comprehensive plans created
 
----
+# # What We Need to Do (3 Phases)
 
-## PHASE 1: LocalAI Update (THIS WEEK - ~1 hour)
+------------------------------------------------------------------------
 
-### Why Update?
-- v3.1.0+ has vLLM support (optional 10-50× speedup)
-- Better streaming support
-- Improved token counting
-- Bug fixes from v3.0.0
+# # PHASE 1: LocalAI Update (THIS WEEK - \~1 hour)
 
-### How to Do It
+# ## Why Update?
 
-#### Step 1: Find Latest Version
-```bash
+-   v3.1.0+ has vLLM support (optional 10-50× speedup)
+-   Better streaming support
+-   Improved token counting
+-   Bug fixes from v3.0.0
+
+# ## How to Do It
+
+# ### Step 1: Find Latest Version
+
+``` bash
 # Check what's available
 curl -s https://api.github.com/repos/mudler/LocalAI/releases \
   | jq '.[0] | {tag_name, published_at}'
@@ -42,24 +42,27 @@ docker run --rm localai/localai:latest --version
 
 **Expected**: v3.1.0 or later (as of Oct 2025)
 
-#### Step 2: Create Test Branch
-```bash
+# ### Step 2: Create Test Branch
+
+``` bash
 git checkout -b feature/localai-v3.1.0-upgrade
 ```
 
-#### Step 3: Update Single Line in docker-compose.yml
-```bash
+# ### Step 3: Update Single Line in docker-compose.yml
+
+``` bash
 # File: deploy/compose/docker-compose.yml, line 251
 # Change:
-#   image: "${LOCALAI_IMAGE:-localai/localai:v3.0.0}"
+# image: "${LOCALAI_IMAGE:-localai/localai:v3.0.0}"
 # To:
-#   image: "${LOCALAI_IMAGE:-localai/localai:v3.1.0}"
+# image: "${LOCALAI_IMAGE:-localai/localai:v3.1.0}"
 
 sed -i 's|localai/localai:v3\.0\.0|localai/localai:v3.1.0|' deploy/compose/docker-compose.yml
 ```
 
-#### Step 4: Quick Test (5 min)
-```bash
+# ### Step 4: Quick Test (5 min)
+
+``` bash
 # Stop old stack
 docker compose -f deploy/compose/docker-compose.yml down
 
@@ -80,8 +83,9 @@ docker compose -f deploy/compose/docker-compose.yml logs localai | grep -i error
 docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i "registered\|http"
 ```
 
-#### Step 5: Commit & Merge
-```bash
+# ### Step 5: Commit & Merge
+
+``` bash
 git add deploy/compose/docker-compose.yml
 git commit -m "chore(localai): update to v3.1.0
 
@@ -93,22 +97,22 @@ git push origin feature/localai-v3.1.0-upgrade
 # Then create PR and merge
 ```
 
-**⏱️ Total Time**: ~1 hour (mostly waiting for pulls/startup)
+**⏱️ Total Time**: \~1 hour (mostly waiting for pulls/startup)
 
----
+------------------------------------------------------------------------
 
-## PHASE 2: Orchestrator Status API (Weeks 2-3)
+# # PHASE 2: Orchestrator Status API (Weeks 2-3)
 
-### What We're Building
+# ## What We're Building
+
 A simple REST API that exposes cascade/backend status to the web UI.
 
-**Service**: `cmd/orchestrator-status-api/` (new)
-**Port**: 9002
+**Service**: `cmd/orchestrator-status-api/` (new) **Port**: 9002
 **Purpose**: Web UI queries this to show "which backend is active?"
 
-### Step 1: Create Service Scaffold
+# ## Step 1: Create Service Scaffold
 
-```bash
+``` bash
 # Create directory structure
 mkdir -p cmd/orchestrator-status-api
 mkdir -p pkg/statusapi
@@ -118,104 +122,104 @@ cat > cmd/orchestrator-status-api/main.go << 'EOF'
 package main
 
 import (
-	"context"
-	"fmt"
-	"log"
-	"net/http"
-	"os"
+    "context"
+    "fmt"
+    "log"
+    "net/http"
+    "os"
 
-	"github.com/gin-gonic/gin"
-	"github.com/mfahsold/fluxibri_core/pkg/orchestrator"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
+    "github.com/gin-gonic/gin"
+    "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
+    "google.golang.org/grpc"
+    "google.golang.org/grpc/credentials/insecure"
 )
 
 var orchestratorClient orchestrator.OrchestratorClient
 
 func main() {
-	// Connect to orchestrator gRPC at 9000
-	conn, err := grpc.Dial(
-		"localhost:9000",
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	)
-	if err != nil {
-		log.Fatalf("Failed to connect to orchestrator: %v", err)
-	}
-	defer conn.Close()
+    // Connect to orchestrator gRPC at 9000
+    conn, err := grpc.Dial(
+        "localhost:9000",
+        grpc.WithTransportCredentials(insecure.NewCredentials()),
+    )
+    if err != nil {
+        log.Fatalf("Failed to connect to orchestrator: %v", err)
+    }
+    defer conn.Close()
 
-	orchestratorClient = orchestrator.NewOrchestratorClient(conn)
+    orchestratorClient = orchestrator.NewOrchestratorClient(conn)
 
-	// Create Gin router
-	router := gin.Default()
+    // Create Gin router
+    router := gin.Default()
 
-	// Status endpoints
-	router.GET("/api/cascade/status", getCascadeStatus)
-	router.GET("/api/workers/health", getWorkerHealth)
-	router.GET("/api/metrics", getMetrics)
-	router.GET("/health", getHealth)
+    // Status endpoints
+    router.GET("/api/cascade/status", getCascadeStatus)
+    router.GET("/api/workers/health", getWorkerHealth)
+    router.GET("/api/metrics", getMetrics)
+    router.GET("/health", getHealth)
 
-	// Start server
-	port := os.Getenv("STATUS_API_PORT")
-	if port == "" {
-		port = "9002"
-	}
+    // Start server
+    port := os.Getenv("STATUS_API_PORT")
+    if port == "" {
+        port = "9002"
+    }
 
-	log.Printf("Status API listening on :%s", port)
-	if err := router.Run(":" + port); err != nil {
-		log.Fatalf("Failed to start server: %v", err)
-	}
+    log.Printf("Status API listening on :%s", port)
+    if err := router.Run(":" + port); err != nil {
+        log.Fatalf("Failed to start server: %v", err)
+    }
 }
 
 // GET /api/cascade/status
 func getCascadeStatus(c *gin.Context) {
-	// TODO: Query orchestrator for active cascade state
-	c.JSON(200, gin.H{
-		"active_workers": []string{
-			"http-localai-big",
-			"http-ollama-small",
-		},
-		"selected_tier": "big",
-		"fallback_tier": "small",
-		"latency_ms": 1234,
-	})
+    // TODO: Query orchestrator for active cascade state
+    c.JSON(200, gin.H{
+        "active_workers": []string{
+            "http-localai-big",
+            "http-ollama-small",
+        },
+        "selected_tier": "big",
+        "fallback_tier": "small",
+        "latency_ms": 1234,
+    })
 }
 
 // GET /api/workers/health
 func getWorkerHealth(c *gin.Context) {
-	// TODO: Query orchestrator registry for worker health
-	c.JSON(200, gin.H{
-		"workers": []map[string]interface{}{
-			{
-				"name": "http-localai-big",
-				"tier": "big",
-				"health": "healthy",
-				"latency_ms": 500,
-			},
-		},
-	})
+    // TODO: Query orchestrator registry for worker health
+    c.JSON(200, gin.H{
+        "workers": []map[string]interface{}{
+            {
+                "name": "http-localai-big",
+                "tier": "big",
+                "health": "healthy",
+                "latency_ms": 500,
+            },
+        },
+    })
 }
 
 // GET /api/metrics
 func getMetrics(c *gin.Context) {
-	// TODO: Query orchestrator for performance metrics
-	c.JSON(200, gin.H{
-		"tokens_per_second": 45,
-		"avg_latency_ms": 1200,
-		"total_requests": 234,
-		"error_rate": 0.01,
-	})
+    // TODO: Query orchestrator for performance metrics
+    c.JSON(200, gin.H{
+        "tokens_per_second": 45,
+        "avg_latency_ms": 1200,
+        "total_requests": 234,
+        "error_rate": 0.01,
+    })
 }
 
 // GET /health
 func getHealth(c *gin.Context) {
-	c.JSON(200, gin.H{"status": "ok"})
+    c.JSON(200, gin.H{"status": "ok"})
 }
 EOF
 ```
 
-### Step 2: Add to docker-compose.yml
+# ## Step 2: Add to docker-compose.yml
 
-```yaml
+``` yaml
 orchestrator-status-api:
   <<: *fluxibri-service
   image: "${REGISTRY}/fluxibri-orchestrator-status-api:${TAG}"
@@ -229,9 +233,9 @@ orchestrator-status-api:
       condition: service_started
 ```
 
-### Step 3: Build & Test
+# ## Step 3: Build & Test
 
-```bash
+``` bash
 # Build the Docker image (docker-bake.hcl will need update)
 docker buildx bake orchestrator-status-api -f docker-bake.hcl --load
 
@@ -244,29 +248,29 @@ sleep 2
 curl http://localhost:9002/api/cascade/status | jq
 ```
 
-**Time**: ~2 hours (mostly scaffolding + testing)
+**Time**: \~2 hours (mostly scaffolding + testing)
 
----
+------------------------------------------------------------------------
 
-## PHASE 3: Fluxibri Web UI (Weeks 3-4)
+# # PHASE 3: Fluxibri Web UI (Weeks 3-4)
 
-### What We're Building
-A beautiful, responsive Next.js web UI at port 3000 that shows:
-- Chat interface
-- Active backend visualization
-- Performance metrics
-- Cascade status
+# ## What We're Building
 
-### Technology Stack
-- **Next.js 14** (App Router)
-- **TypeScript**
-- **Tailwind CSS**
-- **Shadcn/ui** (for components)
-- **SWR** or **React Query** (data fetching)
+A beautiful, responsive Next.js web UI at port 3000 that shows: - Chat
+interface - Active backend visualization - Performance metrics - Cascade
+status
 
-### Step 1: Create Next.js Project
+# ## Technology Stack
 
-```bash
+-   **Next.js 14** (App Router)
+-   **TypeScript**
+-   **Tailwind CSS**
+-   **Shadcn/ui** (for components)
+-   **SWR** or **React Query** (data fetching)
+
+# ## Step 1: Create Next.js Project
+
+``` bash
 # Scaffold
 cd apps  # (create if not exists)
 npx create-next-app@latest fluxibri-web \
@@ -281,9 +285,9 @@ yarn create next-app fluxibri-web --typescript --app --tailwind
 cd fluxibri-web
 ```
 
-### Step 2: Create API Integration
+# ## Step 2: Create API Integration
 
-```typescript
+``` typescript
 // apps/fluxibri-web/lib/api.ts
 export interface CascadeStatus {
   active_workers: string[]
@@ -316,9 +320,9 @@ export async function chat(message: string, model: string = 'gpt-3.5-turbo') {
 }
 ```
 
-### Step 3: Create Components
+# ## Step 3: Create Components
 
-```typescript
+``` typescript
 // apps/fluxibri-web/components/ChatInterface.tsx
 'use client'
 
@@ -359,9 +363,9 @@ export function ChatInterface() {
 }
 ```
 
-### Step 4: Create Dashboard
+# ## Step 4: Create Dashboard
 
-```typescript
+``` typescript
 // apps/fluxibri-web/components/Dashboard.tsx
 'use client'
 
@@ -402,9 +406,9 @@ export function Dashboard() {
 }
 ```
 
-### Step 5: Add Docker Support
+# ## Step 5: Add Docker Support
 
-```dockerfile
+``` dockerfile
 # apps/fluxibri-web/Dockerfile
 FROM node:20-alpine AS builder
 WORKDIR /app
@@ -423,9 +427,9 @@ EXPOSE 3000
 CMD ["npm", "start"]
 ```
 
-### Step 6: Add to docker-compose.yml
+# ## Step 6: Add to docker-compose.yml
 
-```yaml
+``` yaml
 fluxibri-web:
   <<: *fluxibri-service
   image: "${REGISTRY}/fluxibri-web:${TAG}"
@@ -439,102 +443,108 @@ fluxibri-web:
       condition: service_started
 ```
 
-**Time**: ~2 weeks (iterative development + testing)
+**Time**: \~2 weeks (iterative development + testing)
 
----
+------------------------------------------------------------------------
 
-## EXECUTION TIMELINE
+# # EXECUTION TIMELINE
 
-### Week 1: Foundation
-- [ ] Update LocalAI to v3.1.0 ✅ (Phase 1)
-- [ ] Start Orchestrator Status API scaffolding
-- [ ] Begin Next.js project setup
+# ## Week 1: Foundation
 
-### Week 2: Integration
-- [ ] Complete Status API implementation
-- [ ] Connect Web UI to Status API
-- [ ] Basic chat interface working
+-   [ ] Update LocalAI to v3.1.0 ✅ (Phase 1)
+-   [ ] Start Orchestrator Status API scaffolding
+-   [ ] Begin Next.js project setup
 
-### Week 3: Polish
-- [ ] Dashboard visualization
-- [ ] Performance metrics display
-- [ ] Cascade visualization
+# ## Week 2: Integration
 
-### Week 4: Deployment
-- [ ] Docker build chain working
-- [ ] Full stack tests passing
-- [ ] Merge to main
+-   [ ] Complete Status API implementation
+-   [ ] Connect Web UI to Status API
+-   [ ] Basic chat interface working
 
----
+# ## Week 3: Polish
 
-## Quick Reference: Key Files to Modify
+-   [ ] Dashboard visualization
+-   [ ] Performance metrics display
+-   [ ] Cascade visualization
 
-```
-fluxibri_core/
-├─ deploy/compose/docker-compose.yml
-│  └─ Update LocalAI version (line 251)
-│  └─ Add orchestrator-status-api service
-│  └─ Add fluxibri-web service
-├─ cmd/
-│  └─ orchestrator-status-api/
-│     └─ main.go (new)
-├─ apps/
-│  └─ fluxibri-web/
-│     ├─ app/
-│     │  ├─ layout.tsx
-│     │  ├─ chat/
-│     │  │  └─ page.tsx
-│     │  ├─ dashboard/
-│     │  │  └─ page.tsx
-│     │  └─ page.tsx
-│     ├─ components/
-│     │  ├─ ChatInterface.tsx
-│     │  └─ Dashboard.tsx
-│     ├─ lib/
-│     │  └─ api.ts
-│     ├─ package.json
-│     ├─ tsconfig.json
-│     ├─ tailwind.config.ts
-│     └─ Dockerfile
-└─ docker-bake.hcl
-   └─ Add orchestrator-status-api build
-   └─ Add fluxibri-web build
-```
+# ## Week 4: Deployment
 
----
+-   [ ] Docker build chain working
+-   [ ] Full stack tests passing
+-   [ ] Merge to main
 
-## Success Criteria ✅
+------------------------------------------------------------------------
 
-### Phase 1 (LocalAI Update)
-- [ ] LocalAI v3.1.0 running
-- [ ] All endpoints responding
-- [ ] HTTP backend adapter still working
-- [ ] No breaking changes detected
+# # Quick Reference: Key Files to Modify
 
-### Phase 2 (Status API)
-- [ ] Status API at port 9002
-- [ ] `/api/cascade/status` returns correct data
-- [ ] `/api/workers/health` shows all backends
-- [ ] `/api/metrics` provides performance data
+    fluxibri_core/
+    ├─ deploy/compose/docker-compose.yml
+    │  └─ Update LocalAI version (line 251)
+    │  └─ Add orchestrator-status-api service
+    │  └─ Add fluxibri-web service
+    ├─ cmd/
+    │  └─ orchestrator-status-api/
+    │     └─ main.go (new)
+    ├─ apps/
+    │  └─ fluxibri-web/
+    │     ├─ app/
+    │     │  ├─ layout.tsx
+    │     │  ├─ chat/
+    │     │  │  └─ page.tsx
+    │     │  ├─ dashboard/
+    │     │  │  └─ page.tsx
+    │     │  └─ page.tsx
+    │     ├─ components/
+    │     │  ├─ ChatInterface.tsx
+    │     │  └─ Dashboard.tsx
+    │     ├─ lib/
+    │     │  └─ api.ts
+    │     ├─ package.json
+    │     ├─ tsconfig.json
+    │     ├─ tailwind.config.ts
+    │     └─ Dockerfile
+    └─ docker-bake.hcl
+       └─ Add orchestrator-status-api build
+       └─ Add fluxibri-web build
 
-### Phase 3 (Web UI)
-- [ ] Web UI at port 3000 accessible
-- [ ] Chat interface working
-- [ ] Dashboard showing cascade status
-- [ ] Performance metrics live-updating
-- [ ] Beautiful, responsive design
+------------------------------------------------------------------------
 
-### Overall
-- [ ] All three layers working together
-- [ ] LocalAI unchanged (still at port 8080)
-- [ ] Zero maintenance burden (no fork)
-- [ ] Docker build chain clean
+# # Success Criteria ✅
 
----
+# ## Phase 1 (LocalAI Update)
 
-## Commands to Know
+-   [ ] LocalAI v3.1.0 running
+-   [ ] All endpoints responding
+-   [ ] HTTP backend adapter still working
+-   [ ] No breaking changes detected
 
-```bash
+# ## Phase 2 (Status API)
+
+-   [ ] Status API at port 9002
+-   [ ] `/api/cascade/status` returns correct data
+-   [ ] `/api/workers/health` shows all backends
+-   [ ] `/api/metrics` provides performance data
+
+# ## Phase 3 (Web UI)
+
+-   [ ] Web UI at port 3000 accessible
+-   [ ] Chat interface working
+-   [ ] Dashboard showing cascade status
+-   [ ] Performance metrics live-updating
+-   [ ] Beautiful, responsive design
+
+# ## Overall
+
+-   [ ] All three layers working together
+-   [ ] LocalAI unchanged (still at port 8080)
+-   [ ] Zero maintenance burden (no fork)
+-   [ ] Docker build chain clean
+
+------------------------------------------------------------------------
+
+# # Commands to Know
+
+``` bash
 # Start full stack with everything
 ./scripts/quickstart.sh
 ./fluxibri up --quick
@@ -554,27 +564,32 @@ curl http://localhost:9000/api/cascade     # Status API
 curl http://localhost:3000                 # Web UI
 ```
 
----
+------------------------------------------------------------------------
 
-## Next Action
+# # Next Action
+
 **Choose ONE to start immediately:**
 
-1. **Update LocalAI** (safest, quick win) → Run Phase 1 steps above
-2. **Start Status API** (next logical step) → Scaffold `cmd/orchestrator-status-api/`
-3. **Bootstrap Web UI** (most interesting) → Run `create-next-app` command
+1.  **Update LocalAI** (safest, quick win) → Run Phase 1 steps above
+2.  **Start Status API** (next logical step) → Scaffold
+    `cmd/orchestrator-status-api/`
+3.  **Bootstrap Web UI** (most interesting) → Run `create-next-app`
+    command
 
-**Recommendation**: Do them in order (1 → 2 → 3), but Phase 1 is low-risk enough to start TODAY.
+**Recommendation**: Do them in order (1 → 2 → 3), but Phase 1 is
+low-risk enough to start TODAY.
 
----
+------------------------------------------------------------------------
 
-## Resources
+# # Resources
 
-- LocalAI Docs: https://localai.io
-- LocalAI Releases: https://github.com/mudler/LocalAI/releases
-- Next.js 14 Docs: https://nextjs.org/docs
-- Shadcn/ui: https://ui.shadcn.com
-- Gin Framework: https://gin-gonic.com
+-   LocalAI Docs: https://localai.io
+-   LocalAI Releases: https://github.com/mudler/LocalAI/releases
+-   Next.js 14 Docs: https://nextjs.org/docs
+-   Shadcn/ui: https://ui.shadcn.com
+-   Gin Framework: https://gin-gonic.com
 
----
+------------------------------------------------------------------------
 
-**Status**: Ready to execute. All documentation and strategy in place. Awaiting user direction on which phase to start.
+**Status**: Ready to execute. All documentation and strategy in place.
+Awaiting user direction on which phase to start.

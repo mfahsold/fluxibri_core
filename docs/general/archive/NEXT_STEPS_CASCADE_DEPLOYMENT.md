@@ -1,21 +1,15 @@
----
-title: "NEXT STEPS - CASCADE EXECUTION DEPLOYMENT"
-summary: "Quick reference for immediate next steps to deploy cascade execution"
-updated: 2025-10-22
----
+# # ⏭️ Next Steps - Immediate Actions Required
 
-## ⏭️ Next Steps - Immediate Actions Required
+**Current Status**: All testing complete, documentation done, fixes
+applied ✅ **Next Action**: Restart orchestrator and validate cascade
+execution **Time Required**: \~30 minutes **Risk Level**: 🟢 LOW
+(configuration-only changes)
 
-**Current Status**: All testing complete, documentation done, fixes applied ✅
-**Next Action**: Restart orchestrator and validate cascade execution
-**Time Required**: ~30 minutes
-**Risk Level**: 🟢 LOW (configuration-only changes)
+------------------------------------------------------------------------
 
----
+# # Step 1: Restart Orchestrator (2 minutes)
 
-## Step 1: Restart Orchestrator (2 minutes)
-
-```bash
+``` bash
 # Navigate to project
 cd /home/codeai/fluxibri_core
 
@@ -30,16 +24,16 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 sleep 15
 ```
 
-**What this does**:
-- Loads new environment variables (LOCALAI_MODEL=qwen3-0.6b, OLLAMA_MODEL=qwen2.5:0.5b)
-- Restarts orchestrator with corrected model configuration
-- Takes effect immediately
+**What this does**: - Loads new environment variables
+(LOCALAI_MODEL=qwen3-0.6b, OLLAMA_MODEL=qwen2.5:0.5b) - Restarts
+orchestrator with corrected model configuration - Takes effect
+immediately
 
----
+------------------------------------------------------------------------
 
-## Step 2: Verify Initialization (2 minutes)
+# # Step 2: Verify Initialization (2 minutes)
 
-```bash
+``` bash
 # Get orchestrator container ID
 ORCH=$(docker ps | grep "orchestrator" | grep -v test | awk '{print $1}')
 
@@ -51,14 +45,15 @@ docker logs $ORCH | grep -E "qwen3-0.6b|qwen2.5:0.5b" | head -5
 # ✅ Ollama client initialized: ... model=qwen2.5:0.5b ...
 ```
 
-**If you see these messages**: ✅ Configuration loaded successfully
-**If you DON'T see these**: ❌ Check logs and troubleshoot (see Troubleshooting below)
+**If you see these messages**: ✅ Configuration loaded successfully **If
+you DON'T see these**: ❌ Check logs and troubleshoot (see
+Troubleshooting below)
 
----
+------------------------------------------------------------------------
 
-## Step 3: Test Cascade Query (5 minutes)
+# # Step 3: Test Cascade Query (5 minutes)
 
-```bash
+``` bash
 # Run a test query through cascade
 ./fluxibri ask "What is cascade execution?"
 
@@ -77,11 +72,11 @@ curl -X POST http://localhost:8100/api/query \
 # - HTTP backend routing in logs
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 4: Check Orchestrator Logs (5 minutes)
+# # Step 4: Check Orchestrator Logs (5 minutes)
 
-```bash
+``` bash
 # Get orchestrator container
 ORCH=$(docker ps | grep "orchestrator" | grep -v test | awk '{print $1}')
 
@@ -94,13 +89,13 @@ docker logs $ORCH | tail -50 | grep -E "WORKER_SELECT|HTTP_BACKEND|confidence|SU
 # ✅ [INFERENCE_SUCCESS] Inference succeeded
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 5: Run Full Validation (10 minutes)
+# # Step 5: Run Full Validation (10 minutes)
 
 Follow the comprehensive validation guide:
 
-```bash
+``` bash
 # See the detailed step-by-step validation
 cat CASCADE_EXECUTION_VALIDATION_STEPS.md
 
@@ -108,14 +103,15 @@ cat CASCADE_EXECUTION_VALIDATION_STEPS.md
 # (Takes about 15-20 minutes total)
 ```
 
----
+------------------------------------------------------------------------
 
-## If Something Goes Wrong
+# # If Something Goes Wrong
 
-### Issue: "model 'gpt-3.5-turbo' not found"
+# ## Issue: "model 'gpt-3.5-turbo' not found"
 
 **Solution**: Configuration not updated in container
-```bash
+
+``` bash
 # Verify .env has correct value
 grep LOCALAI_MODEL .env
 # Should show: LOCALAI_MODEL=qwen3-0.6b
@@ -130,10 +126,11 @@ sleep 15
 docker logs $(docker ps | grep orchestrator | grep -v test | awk '{print $1}') | grep "model="
 ```
 
-### Issue: "model 'qwen2.5:0.5b' not found"
+# ## Issue: "model 'qwen2.5:0.5b' not found"
 
 **Solution**: Ollama model needs to be pulled
-```bash
+
+``` bash
 # Pull the model
 docker exec compose-ollama-1 ollama pull qwen2.5:0.5b
 
@@ -146,10 +143,11 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 sleep 15
 ```
 
-### Issue: "connection refused" or timeout
+# ## Issue: "connection refused" or timeout
 
 **Solution**: Backends not accessible
-```bash
+
+``` bash
 # Check Ollama
 curl http://localhost:11434/api/tags
 # Should respond with model list
@@ -167,140 +165,137 @@ docker compose -f deploy/compose/docker-compose.yml restart
 sleep 20
 ```
 
----
+------------------------------------------------------------------------
 
-## Success Criteria
+# # Success Criteria
 
 ✅ You've succeeded when you see:
 
-1. **Logs show correct models**:
-   ```
-   ✅ LocalAI client initialized: model=qwen3-0.6b
-   ✅ Ollama client initialized: model=qwen2.5:0.5b
-   ```
+1.  **Logs show correct models**:
 
-2. **Query returns response**:
-   ```
-   ./fluxibri ask "test"
-   → Returns response within 30 seconds
-   ```
+        ✅ LocalAI client initialized: model=qwen3-0.6b
+        ✅ Ollama client initialized: model=qwen2.5:0.5b
 
-3. **Logs show HTTP routing**:
-   ```
-   🔍 [WORKER_SELECT] Worker selected
-   📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend
-   ✅ Inference succeeded
-   ```
+2.  **Query returns response**:
 
-4. **No model not found errors**:
-   ```
-   NOT seeing: "model 'gpt-3.5-turbo' not found"
-   NOT seeing: "model 'qwen2.5:0.5b' not found"
-   ```
+        ./fluxibri ask "test"
+        → Returns response within 30 seconds
 
----
+3.  **Logs show HTTP routing**:
 
-## Documentation Reference
+        🔍 [WORKER_SELECT] Worker selected
+        📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend
+        ✅ Inference succeeded
+
+4.  **No model not found errors**:
+
+        NOT seeing: "model 'gpt-3.5-turbo' not found"
+        NOT seeing: "model 'qwen2.5:0.5b' not found"
+
+------------------------------------------------------------------------
+
+# # Documentation Reference
 
 **For detailed information**, consult:
 
-| Document | Purpose | Time |
-|----------|---------|------|
-| CASCADE_EXECUTION_SESSION_SUMMARY.md | Overview | 10 min |
-| CASCADE_EXECUTION_FINDINGS_COMPLETE.md | Technical deep-dive | 30 min |
-| CASCADE_EXECUTION_VALIDATION_STEPS.md | Validation procedures | 20 min |
-| CASCADE_EXECUTION_DOCUMENTATION_INDEX.md | Navigation guide | 5 min |
+  ------------------------------------------------------------------------------
+  Document                                   Purpose              Time
+  ------------------------------------------ -------------------- --------------
+  CASCADE_EXECUTION_SESSION_SUMMARY.md       Overview             10 min
 
----
+  CASCADE_EXECUTION_FINDINGS_COMPLETE.md     Technical deep-dive  30 min
 
-## Quick Decision Tree
+  CASCADE_EXECUTION_VALIDATION_STEPS.md      Validation           20 min
+                                             procedures           
 
-```
-Do you want to...
+  CASCADE_EXECUTION_DOCUMENTATION_INDEX.md   Navigation guide     5 min
+  ------------------------------------------------------------------------------
 
-1. Deploy to production?
-   → Read SESSION_SUMMARY.md (10 min)
-   → Run validation (20 min)
-   → Proceed with deployment
+------------------------------------------------------------------------
 
-2. Understand what was tested?
-   → Read FINDINGS_COMPLETE.md (30 min)
-   → Review configuration changes
+# # Quick Decision Tree
 
-3. Run comprehensive validation?
-   → Follow VALIDATION_STEPS.md (15-20 min)
-   → Document all results
+    Do you want to...
 
-4. Find specific information?
-   → Use DOCUMENTATION_INDEX.md (5 min)
-   → Navigate to relevant section
+        1. Deploy to production?
+       → Read SESSION_SUMMARY.md (10 min)
+       → Run validation (20 min)
+       → Proceed with deployment
 
-5. Troubleshoot issues?
-   → See troubleshooting above
-   → Check orchestrator logs
-   → Consult VALIDATION_STEPS.md
-```
+        2. Understand what was tested?
+       → Read FINDINGS_COMPLETE.md (30 min)
+       → Review configuration changes
 
----
+        3. Run comprehensive validation?
+       → Follow VALIDATION_STEPS.md (15-20 min)
+       → Document all results
 
-## Time Estimates
+        4. Find specific information?
+       → Use DOCUMENTATION_INDEX.md (5 min)
+       → Navigate to relevant section
 
-| Task | Time | Status |
-|------|------|--------|
-| Restart orchestrator | 2 min | ⏳ NEXT |
-| Verify initialization | 2 min | ⏳ NEXT |
-| Test cascade query | 5 min | ⏳ NEXT |
-| Check logs | 5 min | ⏳ NEXT |
-| Run full validation | 15 min | ⏳ OPTIONAL |
-| **TOTAL** | **30 min** | 🟢 READY |
+        5. Troubleshoot issues?
+       → See troubleshooting above
+       → Check orchestrator logs
+       → Consult VALIDATION_STEPS.md
 
----
+------------------------------------------------------------------------
 
-## Deployment Readiness Checklist
+# # Time Estimates
 
-- [x] Architecture tested ✅
-- [x] Root causes identified ✅
-- [x] Fixes applied ✅
-- [x] Documentation complete ✅
-- [x] Git commits done ✅
-- [ ] Orchestrator restarted (NEXT)
-- [ ] Initialization verified (AFTER RESTART)
-- [ ] Cascade query tested (AFTER RESTART)
-- [ ] Validation passed (AFTER TESTS)
-- [ ] Approved for production (FINAL)
+  Task                    Time         Status
+  ----------------------- ------------ -------------
+  Restart orchestrator    2 min        ⏳ NEXT
+  Verify initialization   2 min        ⏳ NEXT
+  Test cascade query      5 min        ⏳ NEXT
+  Check logs              5 min        ⏳ NEXT
+  Run full validation     15 min       ⏳ OPTIONAL
+  **TOTAL**               **30 min**   🟢 READY
 
----
+------------------------------------------------------------------------
 
-## Go/No-Go Decision
+# # Deployment Readiness Checklist
+
+-   [x] Architecture tested ✅
+-   [x] Root causes identified ✅
+-   [x] Fixes applied ✅
+-   [x] Documentation complete ✅
+-   [x] Git commits done ✅
+-   [ ] Orchestrator restarted (NEXT)
+-   [ ] Initialization verified (AFTER RESTART)
+-   [ ] Cascade query tested (AFTER RESTART)
+-   [ ] Validation passed (AFTER TESTS)
+-   [ ] Approved for production (FINAL)
+
+------------------------------------------------------------------------
+
+# # Go/No-Go Decision
 
 **Status**: ✅ GO
 
-**Reasoning**:
-- Architecture fully verified
-- Configuration fixes applied
-- Risk level: LOW (config-only)
-- Documentation complete
-- All prerequisites met
+**Reasoning**: - Architecture fully verified - Configuration fixes
+applied - Risk level: LOW (config-only) - Documentation complete - All
+prerequisites met
 
 **Ready to proceed** with restart and validation.
 
----
+------------------------------------------------------------------------
 
-## Contact & Support
+# # Contact & Support
 
 If you encounter issues:
 
-1. **Check troubleshooting** section above
-2. **Review CASCADE_EXECUTION_FINDINGS_COMPLETE.md** for Q&A
-3. **Consult CASCADE_EXECUTION_VALIDATION_STEPS.md** for detailed procedures
-4. **Check docker logs**: `docker logs <container-id>`
+1.  **Check troubleshooting** section above
+2.  **Review CASCADE_EXECUTION_FINDINGS_COMPLETE.md** for Q&A
+3.  **Consult CASCADE_EXECUTION_VALIDATION_STEPS.md** for detailed
+    procedures
+4.  **Check docker logs**: `docker logs <container-id>`
 
----
+------------------------------------------------------------------------
 
-**Next Action**: Execute Step 1 (Restart Orchestrator)
-**Time to Complete**: ~30 minutes total
-**Difficulty**: 🟢 EASY (straightforward steps)
-**Risk**: 🟢 LOW (configuration-only changes)
-**Status**: ✅ READY FOR EXECUTION
+**Next Action**: Execute Step 1 (Restart Orchestrator) **Time to
+Complete**: \~30 minutes total **Difficulty**: 🟢 EASY (straightforward
+steps) **Risk**: 🟢 LOW (configuration-only changes) **Status**: ✅
+READY FOR EXECUTION
 
 🚀 You can proceed with confidence.

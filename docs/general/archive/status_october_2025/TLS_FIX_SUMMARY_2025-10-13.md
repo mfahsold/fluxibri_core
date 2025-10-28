@@ -1,31 +1,25 @@
----
-title: "Latent Reasoner TLS Fix - Quick Summary"
-summary: "45-minute debug/fix/test cycle for EOF connection error"
-updated: 2025-10-13
----
-
 # Latent Reasoner TLS Fix - October 13, 2025
 
-## Problem
+# # Problem
 
-```
-rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: EOF"
-```
+    rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: EOF"
 
-**Impact**: All prompts skipped latent reasoning, falling back to worker cascade
+**Impact**: All prompts skipped latent reasoning, falling back to worker
+cascade
 
-## Root Cause
+# # Root Cause
 
-**TLS Configuration Mismatch**:
-- **Orchestrator client**: Used `grpc.WithTransportCredentials(insecure.NewCredentials())` - NO TLS
-- **Latent reasoner server**: Required mTLS with certificates
+**TLS Configuration Mismatch**: - **Orchestrator client**: Used
+`grpc.WithTransportCredentials(insecure.NewCredentials())` - NO TLS -
+**Latent reasoner server**: Required mTLS with certificates
 
-## Solution
+# # Solution
 
 **File**: `pkg/orchestrator/server.go` (lines 386-428)
 
 **Implementation** (48 lines):
-```go
+
+``` go
 // Load TLS credentials for latent reasoner connection
 var latentDialOpts []grpc.DialOption
 
@@ -80,29 +74,30 @@ latentDialOpts = append(latentDialOpts,
 latentConn, err := grpc.DialContext(latentCtx, latentAddr, latentDialOpts...)
 ```
 
-**Key Features**:
-- Loads certificates from viper config (ENV vars or .env files)
-- Creates mTLS config with client cert + CA validation
-- Sets `ServerName: "latentreasoner"` for SNI
-- Graceful fallback to insecure if certificates unavailable
-- Informative logging at each step
+**Key Features**: - Loads certificates from viper config (ENV vars or
+.env files) - Creates mTLS config with client cert + CA validation -
+Sets `ServerName: "latentreasoner"` for SNI - Graceful fallback to
+insecure if certificates unavailable - Informative logging at each step
 
-## Verification
+# # Verification
 
 **Build**:
-```bash
+
+``` bash
 ./scripts/quickstart.sh --build-only
 # ✅ Build successful, tag: 5f40754d
 ```
 
 **Deploy**:
-```bash
+
+``` bash
 cd deploy/compose && docker compose up -d
 # ✅ All 10 services started
 ```
 
 **Logs** (orchestrator startup):
-```json
+
+``` json
 {"level":"info","timestamp":"2025-10-13T09:26:29Z",
  "msg":"Successfully connected to latent reasoner service at latentreasoner:9105"}
 
@@ -116,61 +111,60 @@ cd deploy/compose && docker compose up -d
  "msg":"Steering vector loaded","size":4096,"norm":0.9999991}
 ```
 
-## Results
+# # Results
 
-| Metric | Before | After |
-|--------|--------|-------|
-| Connection | ❌ EOF error | ✅ Success |
-| TLS Mode | None (insecure) | ✅ mTLS |
-| Service Init | ❌ Failed | ✅ Initialized |
-| Steering Vector | ❌ Not loaded | ✅ Loaded (4096 dims) |
-| Ready for Phase 2 | ❌ Blocked | ✅ Ready |
+  Metric              Before            After
+  ------------------- ----------------- -----------------------
+  Connection          ❌ EOF error      ✅ Success
+  TLS Mode            None (insecure)   ✅ mTLS
+  Service Init        ❌ Failed         ✅ Initialized
+  Steering Vector     ❌ Not loaded     ✅ Loaded (4096 dims)
+  Ready for Phase 2   ❌ Blocked        ✅ Ready
 
-## Timeline
+# # Timeline
 
-- **Debug**: 15 minutes
-  - Container check (running)
-  - Log analysis (TLS enabled on server)
-  - Code review (insecure on client)
-  - Root cause identified
-
-- **Implementation**: 20 minutes
-  - Code TLS credential loading
-  - Add fallback logic
-  - Add informative logging
-  - Rebuild stack
-
-- **Testing**: 10 minutes
-  - Stack startup
-  - Log verification
-  - Connection confirmation
-  - Steering vector load validation
+-   **Debug**: 15 minutes
+    - Container check (running)
+    - Log analysis (TLS enabled on server)
+    - Code review (insecure on client)
+    - Root cause identified
+-   **Implementation**: 20 minutes
+    - Code TLS credential loading
+    - Add fallback logic
+    - Add informative logging
+    - Rebuild stack
+-   **Testing**: 10 minutes
+    - Stack startup
+    - Log verification
+    - Connection confirmation
+    - Steering vector load validation
 
 **Total**: 45 minutes
 
-## Impact
+# # Impact
 
-- ✅ **Unblocks Phase 2**: Can now wire steering through gRPC
-- ✅ **Production-ready**: mTLS security with graceful degradation
-- ✅ **Well-logged**: Clear feedback on TLS status
-- ✅ **Maintainable**: Standard viper config pattern
+-   ✅ **Unblocks Phase 2**: Can now wire steering through gRPC
+-   ✅ **Production-ready**: mTLS security with graceful degradation
+-   ✅ **Well-logged**: Clear feedback on TLS status
+-   ✅ **Maintainable**: Standard viper config pattern
 
-## Next Steps
+# # Next Steps
 
-1. ✅ **TLS Fix**: COMPLETE
-2. 🔧 **Worker Registration**: Debug why workers not in Redis (separate issue)
-3. 📋 **Phase 2**: gRPC wiring (orchestrator → worker steering)
-4. 📋 **End-to-end test**: Once workers functional
+1.  ✅ **TLS Fix**: COMPLETE
+2.  🔧 **Worker Registration**: Debug why workers not in Redis (separate
+    issue)
+3.  📋 **Phase 2**: gRPC wiring (orchestrator → worker steering)
+4.  📋 **End-to-end test**: Once workers functional
 
-## References
+# # References
 
-- **Detailed debug session**: `latent_reasoner_debug_2025-10-13.md`
-- **Implementation plan**: `Latent_Steering_Implementation_Plan.md` (Phase 2)
-- **Session summary**: `SESSION_SUMMARY_2025-10-13.md`
-- **CHANGELOG**: See LLM-27 section
+-   **Detailed debug session**: `latent_reasoner_debug_2025-10-13.md`
+-   **Implementation plan**: `Latent_Steering_Implementation_Plan.md`
+    (Phase 2)
+-   **Session summary**: `SESSION_SUMMARY_2025-10-13.md`
+-   **CHANGELOG**: See LLM-27 section
 
----
+------------------------------------------------------------------------
 
-**Status**: ✅ **Fix verified and deployed**
-**Build**: `5f40754d`
+**Status**: ✅ **Fix verified and deployed** **Build**: `5f40754d`
 **Date**: October 13, 2025, 11:30 CEST

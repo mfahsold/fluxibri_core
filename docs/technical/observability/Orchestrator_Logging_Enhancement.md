@@ -1,32 +1,31 @@
----
-title: "Orchestrator Logging Enhancement"
-summary: Comprehensive observability improvements for debugging and performance analysis
-updated: 2025-10-04
----
-
 # Orchestrator Logging Enhancement
 
-## Overview
+# # Overview
 
-This document describes the comprehensive logging enhancements made to the orchestrator to improve observability, debuggability, and performance analysis.
+This document describes the comprehensive logging enhancements made to
+the orchestrator to improve observability, debuggability, and
+performance analysis.
 
-## Implementation Date
+# # Implementation Date
 
-**2025-10-04** - Implemented Priority 1 & 2 logging improvements based on production analysis of math query execution.
+**2025-10-04** - Implemented Priority 1 & 2 logging improvements based
+on production analysis of math query execution.
 
-## Changes Summary
+# # Changes Summary
 
-### Priority 1: Critical Visibility
+# ## Priority 1: Critical Visibility
 
-#### 1. Latent Reasoning Decision (Line 444)
+# ### 1. Latent Reasoning Decision (Line 444)
+
 **Changed:** `Debugw` → `Infow` (DEBUG → INFO level)
 
-**Added Fields:**
-- `math_indicators_matched`: Array of matched math keywords
-- `reasoning_indicators_matched`: Array of matched reasoning keywords
+**Added Fields:** - `math_indicators_matched`: Array of matched math
+keywords - `reasoning_indicators_matched`: Array of matched reasoning
+keywords
 
 **Example Output:**
-```json
+
+``` json
 {
   "query": "what are the most recent math problems which were solved...",
   "doc_count": 0,
@@ -40,20 +39,24 @@ This document describes the comprehensive logging enhancements made to the orche
 }
 ```
 
-**Why:** This is the MOST CRITICAL decision point for latent reasoning activation. Previously at DEBUG level, operators couldn't see why latent reasoning was/wasn't used.
+**Why:** This is the MOST CRITICAL decision point for latent reasoning
+activation. Previously at DEBUG level, operators couldn't see why latent
+reasoning was/wasn't used.
 
-**Insight from Real Data:**
-- Math query had `math_score=1` (needs ≥2) and `reasoning_score=1` (needs ≥3)
-- Latent reasoning NOT activated despite "solve" and "explain" keywords
-- This explains why we only saw classical RAG in logs
+**Insight from Real Data:** - Math query had `math_score=1` (needs ≥2)
+and `reasoning_score=1` (needs ≥3) - Latent reasoning NOT activated
+despite "solve" and "explain" keywords - This explains why we only saw
+classical RAG in logs
 
----
+------------------------------------------------------------------------
 
-#### 2. Warp Retrieval Timing (Lines 465-477)
+# ### 2. Warp Retrieval Timing (Lines 465-477)
+
 **Added:** Complete timing metrics for Warp-Core retrieval
 
 **New Logs:**
-```go
+
+``` go
 logging.Logger.Sugar().Infow("warp retrieval completed",
     "duration_ms", retrieveDuration.Milliseconds(),
     "docs_found", len(resp.GetResults()),
@@ -62,7 +65,8 @@ logging.Logger.Sugar().Infow("warp retrieval completed",
 ```
 
 **Example Output:**
-```json
+
+``` json
 {
   "duration_ms": 0,
   "docs_found": 4,
@@ -70,17 +74,21 @@ logging.Logger.Sugar().Infow("warp retrieval completed",
 }
 ```
 
-**Why:** Previously had NO visibility into Warp-Core performance. Critical for diagnosing slow retrieval.
+**Why:** Previously had NO visibility into Warp-Core performance.
+Critical for diagnosing slow retrieval.
 
-**Insight:** Retrieval is FAST (0-1ms), showing Memvid backend is highly optimized.
+**Insight:** Retrieval is FAST (0-1ms), showing Memvid backend is highly
+optimized.
 
----
+------------------------------------------------------------------------
 
-#### 3. Latent Embeddings Status (Lines 489-496)
+# ### 3. Latent Embeddings Status (Lines 489-496)
+
 **Added:** Embedding generation confirmation before evidence gating
 
 **New Logs:**
-```go
+
+``` go
 logging.Logger.Sugar().Infow("latent embeddings status",
     "embeddings_available", len(latentEmbeds) > 0,
     "embedding_dims", len(latentEmbeds),
@@ -90,7 +98,8 @@ logging.Logger.Sugar().Infow("latent embeddings status",
 ```
 
 **Example Output:**
-```json
+
+``` json
 {
   "embeddings_available": true,
   "embedding_dims": 512,
@@ -99,17 +108,21 @@ logging.Logger.Sugar().Infow("latent embeddings status",
 }
 ```
 
-**Why:** Confirms embeddings are being generated (wasn't logged before). Critical for debugging gating failures.
+**Why:** Confirms embeddings are being generated (wasn't logged before).
+Critical for debugging gating failures.
 
-**Insight:** Embeddings working (512-dim), evidence gating WILL be applied.
+**Insight:** Embeddings working (512-dim), evidence gating WILL be
+applied.
 
----
+------------------------------------------------------------------------
 
-#### 4. Query Preprocessing (Lines 2020-2029)
-**Added:** Original vs. prepared query transparency
+# ### 4. Query Preprocessing (Lines 2020-2029)
+
+**Added:** Original vs. prepared query transparency
 
 **New Logs:**
-```go
+
+``` go
 logging.Logger.Sugar().Infow("query preprocessing",
     "original", query,
     "prepared", preparedQuery,
@@ -119,7 +132,8 @@ logging.Logger.Sugar().Infow("query preprocessing",
 ```
 
 **Example Output:**
-```json
+
+``` json
 {
   "original": "what are the most recent math problems...",
   "prepared": "what are the most recent math problems...",
@@ -128,25 +142,26 @@ logging.Logger.Sugar().Infow("query preprocessing",
 }
 ```
 
-**Why:** Previously had NO visibility into query transformations. Important for debugging prompt engineering.
+**Why:** Previously had NO visibility into query transformations.
+Important for debugging prompt engineering.
 
 **Insight:** No preprocessing changes for this query (modified=false).
 
----
+------------------------------------------------------------------------
 
-### Priority 2: Enhanced Details
+# ## Priority 2: Enhanced Details
 
-#### 5. Evidence Gating Details (Lines 1137-1210)
+# ### 5. Evidence Gating Details (Lines 1137-1210)
+
 **Enhanced:** Start/completion logs with filtering stats
 
-**Changes:**
-- Start: Changed from `Debugw` → `Infow`
-- Added per-document scoring at DEBUG level
-- Enhanced completion with `filtered_out` count
-- Enhanced warning with `filtered_out` count
+**Changes:** - Start: Changed from `Debugw` → `Infow` - Added
+per-document scoring at DEBUG level - Enhanced completion with
+`filtered_out` count - Enhanced warning with `filtered_out` count
 
 **Example Output:**
-```json
+
+``` json
 // Start:
 {
   "input_docs": 4,
@@ -170,17 +185,21 @@ logging.Logger.Sugar().Infow("query preprocessing",
 }
 ```
 
-**Why:** Understand why documents are filtered and how often fallback is used.
+**Why:** Understand why documents are filtered and how often fallback is
+used.
 
-**Insight:** ALL documents filtered for math query (no math/reasoning keywords in Warp docs). Fallback to original set working as designed.
+**Insight:** ALL documents filtered for math query (no math/reasoning
+keywords in Warp docs). Fallback to original set working as designed.
 
----
+------------------------------------------------------------------------
 
-#### 6. Worker Role Selection (Lines 2014-2021)
+# ### 6. Worker Role Selection (Lines 2014-2021)
+
 **Added:** Role decision logic with reason
 
 **New Logs:**
-```go
+
+``` go
 logging.Logger.Sugar().Infow("worker role selected",
     "role", workerRole,
     "reason", roleSelectionReason,
@@ -190,7 +209,8 @@ logging.Logger.Sugar().Infow("worker role selected",
 ```
 
 **Example Output:**
-```json
+
+``` json
 {
   "role": "chat",
   "reason": "tuning-role-fallback",
@@ -199,17 +219,21 @@ logging.Logger.Sugar().Infow("worker role selected",
 }
 ```
 
-**Why:** Understand worker selection strategy and when variants are used.
+**Why:** Understand worker selection strategy and when variants are
+used.
 
-**Insight:** Using default variant with chat role (no specialized worker needed).
+**Insight:** Using default variant with chat role (no specialized worker
+needed).
 
----
+------------------------------------------------------------------------
 
-#### 7. Orchestrator Request Summary (Lines 2485-2502)
+# ### 7. Orchestrator Request Summary (Lines 2485-2502)
+
 **Added:** Comprehensive end-to-end metrics
 
 **New Logs:**
-```go
+
+``` go
 logging.Logger.Sugar().Infow("orchestrator request summary",
     "job_id", jobID,
     "session_id", sessionID,
@@ -226,7 +250,8 @@ logging.Logger.Sugar().Infow("orchestrator request summary",
 ```
 
 **Example Output:**
-```json
+
+``` json
 {
   "job_id": "d402d719-cd99-4b59-b538-a33cae0b6f85",
   "session_id": "244c7966-5912-4f8e-8a39-8361e549b8c0",
@@ -242,181 +267,179 @@ logging.Logger.Sugar().Infow("orchestrator request summary",
 }
 ```
 
-**Why:** Single log line with ALL key metrics for request analysis and performance tracking.
+**Why:** Single log line with ALL key metrics for request analysis and
+performance tracking.
 
-**Insight:** 42.3s total (most in generation), 50/50 Warp/Web docs, no verification retry.
+**Insight:** 42.3s total (most in generation), 50/50 Warp/Web docs, no
+verification retry.
 
----
+------------------------------------------------------------------------
 
-## Real-World Test Results
+# # Real-World Test Results
 
-### Test Query
-```
-what are the most recent math problems which were solved in the last years 
-and can you explain the topics in a short explanation?
-```
+# ## Test Query
 
-### Complete Flow (Chronological)
+    what are the most recent math problems which were solved in the last years
+    and can you explain the topics in a short explanation?
 
-1. **Worker Role Selection** (t=0ms)
-   - Role: `chat`
-   - Reason: `tuning-role-fallback`
-   - Variant: `default`
+# ## Complete Flow (Chronological)
 
-2. **Query Preprocessing** (t=0ms)
-   - Original = Prepared (no modifications)
-   - Length: 129 chars
+1.  **Worker Role Selection** (t=0ms)
+    - Role: `chat`
+    - Reason: `tuning-role-fallback`
+    - Variant: `default`
+2.  **Query Preprocessing** (t=0ms)
+    - Original = Prepared (no modifications)
+    - Length: 129 chars
+3.  **Warp Retrieval** (t=0ms)
+    - Duration: **0ms** ⚡
+    - Docs found: 4
+    - Backend: Memvid
+4.  **Latent Embeddings** (t=0ms)
+    - Generated: ✅ Yes
+    - Dimensions: 512
+    - Will apply gating: ✅ Yes
+5.  **Evidence Gating** (t=0ms)
+    - Input docs: 4
+    - Filtered: **ALL 4** ⚠️
+    - Reason: No math/reasoning keywords in Warp docs
+    - Action: **Fallback to original set**
+6.  **Web Research Trigger** (t=0ms)
+    - Triggered: ✅ Yes
+    - Reason: Low doc count (4 \< 10)
+    - Provider: Google
+    - Docs added: 4
+7.  **Latent Reasoning Decision** (t=21s)
+    - Math score: 1 (needs ≥2)
+    - Reasoning score: 1 (needs ≥3)
+    - **Decision: NOT USED** ❌
+    - Reason: Insufficient complexity scores
+    - Matched: `["solve"]`, `["explain"]`
+8.  **Generation** (t=21-42s)
+    - Duration: \~21s
+    - Worker: `worker_small`
+    - Role: `chat`
+9.  **Request Summary** (t=42.3s)
+    - Total: **42.3 seconds**
+    - Warp docs: 4
+    - Web docs: 4
+    - Answer: 20 chars (tool_code format)
+    - Verification: Not retried
 
-3. **Warp Retrieval** (t=0ms)
-   - Duration: **0ms** ⚡
-   - Docs found: 4
-   - Backend: Memvid
+------------------------------------------------------------------------
 
-4. **Latent Embeddings** (t=0ms)
-   - Generated: ✅ Yes
-   - Dimensions: 512
-   - Will apply gating: ✅ Yes
+# # Key Insights
 
-5. **Evidence Gating** (t=0ms)
-   - Input docs: 4
-   - Filtered: **ALL 4** ⚠️
-   - Reason: No math/reasoning keywords in Warp docs
-   - Action: **Fallback to original set**
+# ## Why Latent Reasoning Wasn't Used
 
-6. **Web Research Trigger** (t=0ms)
-   - Triggered: ✅ Yes
-   - Reason: Low doc count (4 < 10)
-   - Provider: Google
-   - Docs added: 4
+**Root Cause:** Insufficient keyword scores - `math_score=1` but
+threshold is `≥2` - `reasoning_score=1` but threshold is `≥3` (for
+reasoning-heavy queries)
 
-7. **Latent Reasoning Decision** (t=21s)
-   - Math score: 1 (needs ≥2)
-   - Reasoning score: 1 (needs ≥3)
-   - **Decision: NOT USED** ❌
-   - Reason: Insufficient complexity scores
-   - Matched: `["solve"]`, `["explain"]`
+**Keywords Matched:** - Math: `["solve"]` (1 match) - Reasoning:
+`["explain"]` (1 match)
 
-8. **Generation** (t=21-42s)
-   - Duration: ~21s
-   - Worker: `worker_small`
-   - Role: `chat`
+**To Activate Latent Reasoning for This Query:** - Lower
+`LATENT_REASONING_THRESHOLD` from 0.3 to 0.1, OR - Adjust keyword
+scoring logic, OR - Set `LATENT_REASONING_MODE=always`
 
-9. **Request Summary** (t=42.3s)
-   - Total: **42.3 seconds**
-   - Warp docs: 4
-   - Web docs: 4
-   - Answer: 20 chars (tool_code format)
-   - Verification: Not retried
+**Current Behavior:** Working as designed - query not complex enough for
+latent reasoning.
 
----
+------------------------------------------------------------------------
 
-## Key Insights
-
-### Why Latent Reasoning Wasn't Used
-
-**Root Cause:** Insufficient keyword scores
-- `math_score=1` but threshold is `≥2`
-- `reasoning_score=1` but threshold is `≥3` (for reasoning-heavy queries)
-
-**Keywords Matched:**
-- Math: `["solve"]` (1 match)
-- Reasoning: `["explain"]` (1 match)
-
-**To Activate Latent Reasoning for This Query:**
-- Lower `LATENT_REASONING_THRESHOLD` from 0.3 to 0.1, OR
-- Adjust keyword scoring logic, OR
-- Set `LATENT_REASONING_MODE=always`
-
-**Current Behavior:** Working as designed - query not complex enough for latent reasoning.
-
----
-
-### Evidence Gating Behavior
+# ## Evidence Gating Behavior
 
 **Observation:** Filtered ALL Warp documents (fallback used)
 
-**Why?** Heuristic checks for:
-- `mathScore >= 1` OR `reasoningScore >= 2`
-- Warp docs didn't contain keywords: "equation", "formula", "solve", "compute", "calculate", "matrix", "vector", "therefore", "consequently", "because", "reason", "explain", "analyze"
+**Why?** Heuristic checks for: - `mathScore >= 1` OR
+`reasoningScore >= 2` - Warp docs didn't contain keywords: "equation",
+"formula", "solve", "compute", "calculate", "matrix", "vector",
+"therefore", "consequently", "because", "reason", "explain", "analyze"
 
-**Result:** Safety mechanism worked - returned original docs instead of empty set.
+**Result:** Safety mechanism worked - returned original docs instead of
+empty set.
 
-**Note:** Evidence gating is CONSERVATIVE by design (prefers false negatives over false positives).
+**Note:** Evidence gating is CONSERVATIVE by design (prefers false
+negatives over false positives).
 
----
+------------------------------------------------------------------------
 
-### Performance Breakdown
+# ## Performance Breakdown
 
-```
-Total: 42.3 seconds
-├─ Warp Retrieval: 0ms (0.0%)
-├─ Embeddings: <1ms (0.0%)
-├─ Evidence Gating: <1ms (0.0%)
-├─ Web Research: ~21s (49.6%)
-└─ Generation: ~21s (49.6%)
-```
+    Total: 42.3 seconds
+    ├─ Warp Retrieval: 0ms (0.0%)
+    ├─ Embeddings: <1ms (0.0%)
+    ├─ Evidence Gating: <1ms (0.0%)
+    ├─ Web Research: ~21s (49.6%)
+    └─ Generation: ~21s (49.6%)
 
-**Bottleneck:** Web research + generation (expected for complex queries).
+**Bottleneck:** Web research + generation (expected for complex
+queries).
 
 **Warp Performance:** EXCELLENT (0ms for 4 docs from 533 segments).
 
----
+------------------------------------------------------------------------
 
-## Future Enhancements
+# # Future Enhancements
 
-### Potential Additions (Not Yet Implemented)
+# ## Potential Additions (Not Yet Implemented)
 
-1. **Retrieval Score Distribution**
-   ```go
-   scores := []float32{}
-   for _, doc := range resp.GetResults() {
-       scores = append(scores, doc.GetScore())
-   }
-   logging.Logger.Sugar().Debugw("retrieval scores",
-       "min", min(scores),
-       "max", max(scores),
-       "avg", avg(scores),
-   )
-   ```
+1.  **Retrieval Score Distribution**
 
-2. **Web Research Timing Breakdown**
-   ```go
-   logging.Logger.Sugar().Infow("web research completed",
-       "provider", pack.Provider,
-       "duration_ms", webDuration.Milliseconds(),
-       "snippets", len(pack.Snippets),
-       "queries_issued", queryCount,
-   )
-   ```
+    ``` go
+    scores := []float32{}
+    for _, doc := range resp.GetResults() {
+        scores = append(scores, doc.GetScore())
+    }
+    logging.Logger.Sugar().Debugw("retrieval scores",
+        "min", min(scores),
+        "max", max(scores),
+        "avg", avg(scores),
+    )
+    ```
 
-3. **Generation Token Metrics**
-   ```go
-   logging.Logger.Sugar().Infow("generation metrics",
-       "prompt_tokens", promptTokens,
-       "completion_tokens", completionTokens,
-       "tokens_per_second", tokensPerSec,
-       "time_to_first_token_ms", ttft,
-   )
-   ```
+2.  **Web Research Timing Breakdown**
 
-4. **Latent Reasoning Trace Details** (if activated)
-   ```go
-   if latentResult != nil {
-       logging.Logger.Sugar().Infow("latent trace",
-           "steps", len(latentResult.Trace),
-           "confidence", latentResult.Confidence,
-           "evidence_note", latentResult.EvidenceNote,
-       )
-   }
-   ```
+    ``` go
+    logging.Logger.Sugar().Infow("web research completed",
+        "provider", pack.Provider,
+        "duration_ms", webDuration.Milliseconds(),
+        "snippets", len(pack.Snippets),
+        "queries_issued", queryCount,
+    )
+    ```
 
----
+3.  **Generation Token Metrics**
 
-## Configuration
+    ``` go
+    logging.Logger.Sugar().Infow("generation metrics",
+        "prompt_tokens", promptTokens,
+        "completion_tokens", completionTokens,
+        "tokens_per_second", tokensPerSec,
+        "time_to_first_token_ms", ttft,
+    )
+    ```
 
-### Latent Reasoning Thresholds
+4.  **Latent Reasoning Trace Details** (if activated)
 
-```bash
+    ``` go
+    if latentResult != nil {
+        logging.Logger.Sugar().Infow("latent trace",
+            "steps", len(latentResult.Trace),
+            "confidence", latentResult.Confidence,
+            "evidence_note", latentResult.EvidenceNote,
+        )
+    }
+    ```
+
+------------------------------------------------------------------------
+
+# # Configuration
+
+# ## Latent Reasoning Thresholds
+
+``` bash
 # Enable/disable latent reasoning
 LATENT_REASONING_ENABLE=1  # default: 1 (enabled)
 
@@ -430,20 +453,20 @@ LATENT_REASONING_THRESHOLD=0.3  # default: 0.3
 LATENT_REASONING_MIN_DOCS=0  # default: 0 (no minimum)
 ```
 
-### Log Levels
+# ## Log Levels
 
-```bash
+``` bash
 # Set to DEBUG to see per-document evidence gating scores
 LOG_LEVEL=info  # default: info (use debug for verbose)
 ```
 
----
+------------------------------------------------------------------------
 
-## Testing
+# # Testing
 
-### Verify Enhanced Logging
+# ## Verify Enhanced Logging
 
-```bash
+``` bash
 # Start stack
 ./fluxibri dev-up > logs/dev-up_test.log 2>&1 &
 
@@ -458,80 +481,79 @@ grep -E "(latent reasoning decision|warp retrieval|evidence gating|orchestrator 
   logs/dev-up_test.log | tail -20
 ```
 
-### Expected Output Sections
+# ## Expected Output Sections
 
-1. ✅ Worker role selection
-2. ✅ Query preprocessing
-3. ✅ Warp retrieval timing
-4. ✅ Latent embeddings status
-5. ✅ Evidence gating details
-6. ✅ Latent reasoning decision (with matched keywords!)
-7. ✅ Orchestrator request summary
+1.  ✅ Worker role selection
+2.  ✅ Query preprocessing
+3.  ✅ Warp retrieval timing
+4.  ✅ Latent embeddings status
+5.  ✅ Evidence gating details
+6.  ✅ Latent reasoning decision (with matched keywords!)
+7.  ✅ Orchestrator request summary
 
----
+------------------------------------------------------------------------
 
-## Changelog
+# # Changelog
 
-### 2025-10-04
-- **Priority 1:** Implemented critical visibility improvements
-  - Latent reasoning decision: DEBUG → INFO + matched keywords
-  - Warp retrieval timing
-  - Latent embeddings status
-  - Query preprocessing transparency
-- **Priority 2:** Enhanced detail logging
-  - Evidence gating start/completion metrics
-  - Worker role selection with reason
-  - Orchestrator request summary
-- Validated with real math query (42.3s execution)
-- Confirmed latent reasoning decision logic working as designed
+# ## 2025-10-04
 
----
+-   **Priority 1:** Implemented critical visibility improvements
+    - Latent reasoning decision: DEBUG → INFO + matched keywords
+    - Warp retrieval timing
+    - Latent embeddings status
+    - Query preprocessing transparency
+-   **Priority 2:** Enhanced detail logging
+    - Evidence gating start/completion metrics
+    - Worker role selection with reason
+    - Orchestrator request summary
+-   Validated with real math query (42.3s execution)
+-   Confirmed latent reasoning decision logic working as designed
 
-## References
+------------------------------------------------------------------------
 
-- Orchestrator source: `pkg/orchestrator/server.go`
-- Latent reasoner logic: `pkg/orchestrator/latent_reasoner.go`
-- Evidence gating: Lines 1132-1210
-- Decision logic: Lines 341-461
-- Coconut paper: [arXiv:2412.06769](https://arxiv.org/abs/2412.06769)
+# # References
 
----
+-   Orchestrator source: `pkg/orchestrator/server.go`
+-   Latent reasoner logic: `pkg/orchestrator/latent_reasoner.go`
+-   Evidence gating: Lines 1132-1210
+-   Decision logic: Lines 341-461
+-   Coconut paper: [arXiv:2412.06769](https://arxiv.org/abs/2412.06769)
 
-## Metrics & Observability
+------------------------------------------------------------------------
 
-### Key Metrics to Monitor
+# # Metrics & Observability
 
-1. **Latent Activation Rate**
-   ```
-   grep "should_use.*true" logs/*.log | wc -l
-   ```
+# ## Key Metrics to Monitor
 
-2. **Evidence Gating Fallback Rate**
-   ```
-   grep "filtered all documents" logs/*.log | wc -l
-   ```
+1.  **Latent Activation Rate**
 
-3. **Average Warp Retrieval Time**
-   ```
-   grep "warp retrieval completed" logs/*.log | jq '.duration_ms' | awk '{sum+=$1} END {print sum/NR}'
-   ```
+        grep "should_use.*true" logs/*.log | wc -l
 
-4. **Web Research Trigger Rate**
-   ```
-   grep "web research triggered" logs/*.log | wc -l
-   ```
+2.  **Evidence Gating Fallback Rate**
 
----
+        grep "filtered all documents" logs/*.log | wc -l
 
-## Summary
+3.  **Average Warp Retrieval Time**
 
-This enhancement provides **COMPLETE VISIBILITY** into orchestrator decision-making:
+        grep "warp retrieval completed" logs/*.log | jq '.duration_ms' | awk '{sum+=$1} END {print sum/NR}'
 
-✅ **Why latent reasoning is/isn't used** (math_score, reasoning_score, matched keywords)  
-✅ **Warp retrieval performance** (timing, doc count)  
-✅ **Evidence gating behavior** (filtering stats, fallback usage)  
-✅ **Query transformations** (original vs. prepared)  
-✅ **Worker selection** (role, reason, variant)  
-✅ **End-to-end metrics** (duration, doc sources, verification)
+4.  **Web Research Trigger Rate**
 
-**Result:** Operators can now FULLY UNDERSTAND every decision in the RAG pipeline without diving into code or running debuggers.
+        grep "web research triggered" logs/*.log | wc -l
+
+------------------------------------------------------------------------
+
+# # Summary
+
+This enhancement provides **COMPLETE VISIBILITY** into orchestrator
+decision-making:
+
+✅ **Why latent reasoning is/isn't used** (math_score, reasoning_score,
+matched keywords) ✅ **Warp retrieval performance** (timing, doc count)
+✅ **Evidence gating behavior** (filtering stats, fallback usage) ✅
+**Query transformations** (original vs. prepared) ✅ **Worker
+selection** (role, reason, variant) ✅ **End-to-end metrics** (duration,
+doc sources, verification)
+
+**Result:** Operators can now FULLY UNDERSTAND every decision in the RAG
+pipeline without diving into code or running debuggers.

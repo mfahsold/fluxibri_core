@@ -1,19 +1,18 @@
----
-title: "API Plan — Escalation Metadata"
-summary: "Expose planner/critic escalation reason and target node to UI clients via gRPC and REST without breaking existing callers."
-updated: 2025-09-29
----
+# # Goals
 
-## Goals
-- Surface a clear escalation signal to UI clients: why the request escalated (e.g., low coverage, guardrail), and where it was routed (target node/tier).
-- Keep the change backward‑compatible and small (KISS): optional fields only; existing clients continue to work.
-- DRY: reuse existing status data where possible; keep proto/REST shapes consistent.
+-   Surface a clear escalation signal to UI clients: why the request
+    escalated (e.g., low coverage, guardrail), and where it was routed
+    (target node/tier).
+-   Keep the change backward‑compatible and small (KISS): optional
+    fields only; existing clients continue to work.
+-   DRY: reuse existing status data where possible; keep proto/REST
+    shapes consistent.
 
-## Proposed gRPC Shape (backward‑compatible)
+# # Proposed gRPC Shape (backward‑compatible)
 
 Proto additions (planned):
 
-```proto
+``` proto
 message EscalationMeta {
   // reason is a short machine‑readable code; UI can map to human text
   string reason = 1;          // e.g. "coverage_low", "guardrail_violation", "critic_feedback"
@@ -32,21 +31,24 @@ message QueryResponse {
 }
 ```
 
-Compatibility:
-- Field `escalation` is optional; older clients ignore it transparently.
-- No change to existing fields or wire semantics.
+Compatibility: - Field `escalation` is optional; older clients ignore it
+transparently. - No change to existing fields or wire semantics.
 
-Population:
-- When the planner sets `plan.Escalate == true` the orchestrator fills `escalation.reason` using the plan’s stop reason (e.g., "coverage_low", "guardrail_violation").
-- `target_node`/`target_tier` mirror the actual routed worker after escalation (warm big when available).
-- `coverage` and `confidence` are copied from the planner draft for UI telemetry.
+Population: - When the planner sets `plan.Escalate == true` the
+orchestrator fills `escalation.reason` using the plan's stop reason
+(e.g., "coverage_low", "guardrail_violation"). -
+`target_node`/`target_tier` mirror the actual routed worker after
+escalation (warm big when available). - `coverage` and `confidence` are
+copied from the planner draft for UI telemetry.
 
-## REST Shape (OpenAI‑compatible server)
+# # REST Shape (OpenAI‑compatible server)
 
-- Add a response header `X-Fluxibri-Escalation: reason=coverage_low;target=worker_big;tier=big` for light‑touch integrations.
-- For JSON responses that carry a Fluxibri body (Ask endpoint), embed:
+-   Add a response header
+    `X-Fluxibri-Escalation: reason=coverage_low;target=worker_big;tier=big`
+    for light‑touch integrations.
+-   For JSON responses that carry a Fluxibri body (Ask endpoint), embed:
 
-```json
+``` json
 {
   "answer_text": "…",
   "retrieved_docs": [ … ],
@@ -62,19 +64,29 @@ Population:
 }
 ```
 
-## UI Usage
-- Display a subtle banner or line in the HUD/UX when `escalation` is present: “Escalated to big (coverage low)”.
-- Record the fields in client analytics to correlate user‑perceived quality with planner metrics.
+# # UI Usage
 
-## Rollout Plan
-1) Proto update + server population (orchestrator Ask path). Keep gated behind `EXPOSE_ESCALATION_META=1` initially.
-2) REST header and JSON embedding in `api_server` for the Ask endpoint.
-3) CLI/TUI: show escalation short line (already present for HUD via status events); add optional verbose JSON dump `--debug-meta`.
-4) Docs update and examples; add one integration test that asserts presence/absence of `escalation` when gated on/off.
+-   Display a subtle banner or line in the HUD/UX when `escalation` is
+    present: "Escalated to big (coverage low)".
+-   Record the fields in client analytics to correlate user‑perceived
+    quality with planner metrics.
 
-## Open Questions
-- Should we include an `escalated_at` timestamp? (Header already conveys timing implicitly.)
-- Do we also surface energy‑mode at escalation time (eco/balanced/performance)?
+# # Rollout Plan
 
-Takeaway: a single optional `escalation` block + REST header gives UIs a clean signal with minimal surface area and no breaking changes.
+1)  Proto update + server population (orchestrator Ask path). Keep gated
+    behind `EXPOSE_ESCALATION_META=1` initially.
+2)  REST header and JSON embedding in `api_server` for the Ask endpoint.
+3)  CLI/TUI: show escalation short line (already present for HUD via
+    status events); add optional verbose JSON dump `--debug-meta`.
+4)  Docs update and examples; add one integration test that asserts
+    presence/absence of `escalation` when gated on/off.
 
+# # Open Questions
+
+-   Should we include an `escalated_at` timestamp? (Header already
+    conveys timing implicitly.)
+-   Do we also surface energy‑mode at escalation time
+    (eco/balanced/performance)?
+
+Takeaway: a single optional `escalation` block + REST header gives UIs a
+clean signal with minimal surface area and no breaking changes.

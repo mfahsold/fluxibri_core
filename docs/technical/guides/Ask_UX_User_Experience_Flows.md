@@ -7,13 +7,9 @@ updated: 2025-10-20updated: 2025-10-20
 
 ------
 
-
-
 # Interactive Web Research UX - Executive Summary# Ask Command UX - User Experience Flows
 
-
-
-## What Changed?**Focus**: End-user experience, not implementation details
+# # What Changed?**Focus**: End-user experience, not implementation details
 
 **Audience**: Product owners, UX reviewers, testers
 
@@ -27,7 +23,7 @@ User Query → Warp-Core → Auto Web Research (if coverage <75%) → Answer---
 
 ❌ User has no visibility into local vs web sources  ## Core UX Principles
 
-❌ Web requests happen automatically (privacy concern)  
+❌ Web requests happen automatically (privacy concern)
 
 ❌ Can't work offline if web research fails1. **Intelligent by Default**: Users don't need to configure anything for good results
 
@@ -53,7 +49,7 @@ User Query → Warp-Core → Preview Answer + Coverage Report5. **Progressive En
 
 ✅ User sees local knowledge first  ### Scenario: New user asks a definition question
 
-✅ Explicit consent for web requests (privacy-first)  
+✅ Explicit consent for web requests (privacy-first)
 
 ✅ Works offline (local-only mode)  **User Action**:
 
@@ -63,13 +59,11 @@ User Query → Warp-Core → Preview Answer + Coverage Report5. **Progressive En
 
 ---```
 
-
-
-## User Experience**Expected Behavior**:
+# # User Experience**Expected Behavior**:
 
 1. System analyzes query:
 
-### Example 1: High Local Coverage (user declines web)   - Detects: QueryTypeDefinition (concept explanation)
+# ## Example 1: High Local Coverage (user declines web)   - Detects: QueryTypeDefinition (concept explanation)
 
    - Complexity: Medium (multi-sentence explanation needed)
 
@@ -85,37 +79,35 @@ $ ./fluxibri ask "What is a poem?"   - MaxTokens: **512** (not 150!) - enough fo
 
 Found 3 documents:   - Starts with "small" tier worker
 
-  1. poetry_basics.pdf (confidence: 0.82)   - Confidence threshold: 0.75
+    1. poetry_basics.pdf (confidence: 0.82)   - Confidence threshold: 0.75
 
-  2. literary_forms.txt (confidence: 0.67)   - If confidence < 0.75 → escalates to "big" tier
+    2. literary_forms.txt (confidence: 0.67)   - If confidence < 0.75 → escalates to "big" tier
 
-  3. creative_writing_guide.md (confidence: 0.54)
+    3. creative_writing_guide.md (confidence: 0.54)
 
 3. User sees:
 
 Coverage: 72% (moderate)   ```
 
-   Quantum physics is the branch of physics that deals with the behavior 
+   Quantum physics is the branch of physics that deals with the behavior
 
-🤖 Quick Answer (from local docs):   of matter and energy at the atomic and subatomic scale. Unlike classical 
+🤖 Quick Answer (from local docs):   of matter and energy at the atomic and subatomic scale. Unlike classical
 
-A poem is a piece of writing that uses language in creative ways to express    physics, which describes the macroscopic world, quantum physics reveals 
+A poem is a piece of writing that uses language in creative ways to express    physics, which describes the macroscopic world, quantum physics reveals
 
-ideas, emotions, or experiences. It often employs figurative language like    that particles can exist in superposition (multiple states simultaneously) 
+ideas, emotions, or experiences. It often employs figurative language like    that particles can exist in superposition (multiple states simultaneously)
 
 metaphors and similes. Our local documents cover basic definitions, but lack    and exhibit wave-particle duality.
 
-examples of modern poetry forms.   
+examples of modern poetry forms.
 
-   Key principles include Heisenberg's uncertainty principle, wave function 
+   Key principles include Heisenberg's uncertainty principle, wave function
 
-🌐 Web research could enhance this answer with:   collapse, and quantum entanglement. These phenomena have led to 
+🌐 Web research could enhance this answer with:   collapse, and quantum entanglement. These phenomena have led to
 
-  • Modern poetry examples (2020-2025)   revolutionary technologies like semiconductors, lasers, and quantum 
+  • Modern poetry examples (2020-2025)   revolutionary technologies like semiconductors, lasers, and quantum
 
   • Academic definitions from authoritative sources   computing.
-
-   
 
 Perform web research? (y/n): n   [Streaming completes naturally - NO TRUNCATION]
 
@@ -141,7 +133,7 @@ Perform web research? (y/n): n   [Streaming completes naturally - NO TRUNCATION]
 
 - ❌ Answer truncates at 150 tokens: "...deals with the behavior of matter and energy at the macroscop" [END]
 
-### Example 2: Low Local Coverage (user approves web)- ❌ User frustrated: "Why did it stop?"
+# ## Example 2: Low Local Coverage (user approves web)- ❌ User frustrated: "Why did it stop?"
 
 - ❌ User must manually retry with `--max-tokens 2000` flag
 
@@ -149,15 +141,13 @@ Perform web research? (y/n): n   [Streaming completes naturally - NO TRUNCATION]
 
 $ ./fluxibri ask "What happened in AI research this week?"---
 
-
-
 📚 Local Knowledge Base## User Flow 2: Keyword Intelligence (Automatic Scaling)
 
 =======================
 
 Found 1 document:### Scenario 2a: User asks for BRIEF answer
 
-  1. ai_trends_2023.pdf (confidence: 0.38)
+    1. ai_trends_2023.pdf (confidence: 0.38)
 
 **User Action**:
 
@@ -187,11 +177,11 @@ week's developments are not available locally.1. System detects keyword "briefly
 
 ⚡ Recommendation: Web research is highly recommended   ```
 
-   Quantum physics studies atomic/subatomic behavior where particles 
+   Quantum physics studies atomic/subatomic behavior where particles
 
-Perform web research? (y/n): y   exhibit wave-particle duality and superposition. Key concepts: 
+Perform web research? (y/n): y   exhibit wave-particle duality and superposition. Key concepts:
 
-   uncertainty principle, entanglement, wave function collapse. 
+   uncertainty principle, entanglement, wave function collapse.
 
 🔍 Searching web sources...   Applications: semiconductors, lasers, quantum computing.
 
@@ -213,7 +203,7 @@ This week in AI research:- ✅ Answer is **complete** (covers key points)
 
 [... detailed synthesis ...]
 
-### Scenario 2b: User asks for EXPLANATION
+# ## Scenario 2b: User asks for EXPLANATION
 
 📚 Sources:
 
@@ -225,8 +215,6 @@ This week in AI research:- ✅ Answer is **complete** (covers key points)
 
 [... 8 more web sources ...]```
 
-
-
 ⏱️  Response time: 14.2s (web research included)**Expected Behavior**:
 
 ```1. System detects keyword "explain":
@@ -237,53 +225,51 @@ This week in AI research:- ✅ Answer is **complete** (covers key points)
 
    - **Final MaxTokens: 1024** (detailed explanation)
 
-## Configuration   - Temperature: 0.4
+# # Configuration   - Temperature: 0.4
 
-
-
-### Enable Interactive Mode2. User sees:
+# ## Enable Interactive Mode2. User sees:
 
    ```
 
-**In `.env.local` (recommended for local dev):**   Quantum physics is the fundamental theory describing nature at the 
+**In `.env.local` (recommended for local dev):**   Quantum physics is the fundamental theory describing nature at the
 
 ```bash   smallest scales. Let me break this down:
 
-WEB_RESEARCH_INTERACTIVE=1          # Enable two-stage consent flow   
+WEB_RESEARCH_INTERACTIVE=1          # Enable two-stage consent flow
 
-WEB_RESEARCH_PREVIEW_TIMEOUT=10s    # How long to wait for user input   **Wave-Particle Duality**: Particles like electrons behave as both 
+WEB_RESEARCH_PREVIEW_TIMEOUT=10s    # How long to wait for user input   **Wave-Particle Duality**: Particles like electrons behave as both
 
-```   waves and particles depending on how we observe them. The famous 
+```   waves and particles depending on how we observe them. The famous
 
    double-slit experiment demonstrates this paradox...
 
-### CLI Flags   
+# ## CLI Flags
 
-   **Superposition**: Particles can exist in multiple states simultaneously 
+   **Superposition**: Particles can exist in multiple states simultaneously
 
 ```bash   until measured. Schrödinger's cat thought experiment illustrates...
 
-# Interactive mode (default after v1.1 config change)   
+# Interactive mode (default after v1.1 config change)
 
-./fluxibri ask "query"   **Entanglement**: Particles can be correlated such that measuring one 
+./fluxibri ask "query"   **Entanglement**: Particles can be correlated such that measuring one
 
    instantly affects the other, regardless of distance...
 
-# Skip prompt - automatic web research (backward compatible)   
+# Skip prompt - automatic web research (backward compatible)
 
-./fluxibri ask "query" --auto-web   **Uncertainty Principle**: Heisenberg showed we cannot simultaneously 
+./fluxibri ask "query" --auto-web   **Uncertainty Principle**: Heisenberg showed we cannot simultaneously
 
    know a particle's exact position and momentum...
 
-# Disable web research entirely   
+# Disable web research entirely
 
-./fluxibri ask "query" --no-web   **Applications**: These principles enable modern technologies including 
+./fluxibri ask "query" --no-web   **Applications**: These principles enable modern technologies including
 
-```   semiconductors (computers), lasers, MRI machines, and emerging quantum 
+```   semiconductors (computers), lasers, MRI machines, and emerging quantum
 
    computers that promise revolutionary computational power...
 
-### Non-Interactive Environments (CI/CD)   
+# ## Non-Interactive Environments (CI/CD)
 
    [~768 words, comprehensive but not exhaustive]
 
@@ -307,13 +293,13 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 ---
 
-### Scenario 2c: User asks for COMPREHENSIVE answer
+# ## Scenario 2c: User asks for COMPREHENSIVE answer
 
-## Implementation Status
+# # Implementation Status
 
 **User Action**:
 
-### ✅ Completed (v1.0)```bash
+# ## ✅ Completed (v1.0)```bash
 
 - Warp-Core retrieval (533 segments, 4-7ms latency)./fluxibri ask "Comprehensive explanation of quantum physics"
 
@@ -325,7 +311,7 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 1. System detects keyword "comprehensive":
 
-### 🚧 In Progress (v1.1)   - Base MaxTokens: 512 (QueryTypeDefinition)
+# ## 🚧 In Progress (v1.1)   - Base MaxTokens: 512 (QueryTypeDefinition)
 
 - **Preview Builder** (`pkg/orchestrator/preview.go` - NEW)   - Keyword multiplier: 4x (maximum depth requested)
 
@@ -341,11 +327,11 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
   - Stage 1: Return preview + coverage   [1536-word comprehensive explanation covering:]
 
-  - Wait for user decision   
+  - Wait for user decision
 
   - Stage 2: Optional web research + final answer   1. Historical Development (Planck, Einstein, Bohr, Heisenberg)
 
-   2. Core Principles (wave-particle duality, superposition, entanglement)
+      2. Core Principles (wave-particle duality, superposition, entanglement)
 
 - **Interactive CLI Prompts** (`cmd/fluxibri/commands/ask.go` - MODIFIED)   3. Mathematical Framework (wave functions, Schrödinger equation)
 
@@ -355,17 +341,17 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
   - Handle two-stage response flow   6. Applications (semiconductors, lasers, MRI, atomic clocks)
 
-   7. Quantum Computing (qubits, gates, algorithms)
+      7. Quantum Computing (qubits, gates, algorithms)
 
 - **gRPC Protocol Extension** (`proto/fluxibri/orchestrator/grpc_api.proto` - EXTENDED)   8. Open Questions (measurement problem, quantum gravity)
 
-  - New messages: `PreviewResponse`, `UserDecision`   
+  - New messages: `PreviewResponse`, `UserDecision`
 
   - New RPC: `ConfirmWebResearch`   [Full comprehensive answer, NOT truncated]
 
    ```
 
-### ⏳ Pending (v1.1)
+# ## ⏳ Pending (v1.1)
 
 - Testing (4 test cases: high coverage, low coverage, timeout, non-interactive)**Success Criteria**:
 
@@ -379,11 +365,7 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 ---- ✅ No truncation (uses full 2048 token budget)
 
-
-
-## Timeline---
-
-
+# # Timeline---
 
 - **Week 1 (Oct 21-25)**: Development (core architecture + CLI integration)## User Flow 3: Mode Presets (Power User Control)
 
@@ -401,13 +383,11 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 ---```
 
-
-
-## Success Metrics**Expected Behavior**:
+# # Success Metrics**Expected Behavior**:
 
 1. System applies "fast" preset:
 
-### User Experience (Target)   - MaxTokens: 150 (brief answer)
+# ## User Experience (Target)   - MaxTokens: 150 (brief answer)
 
 - **Preview Quality**: >80% users rate preview as "helpful"   - Temperature: 0.2 (low randomness, faster generation)
 
@@ -421,11 +401,11 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
    ```
 
-### System Performance   Quantum physics is the study of atomic and subatomic particles. 
+# ## System Performance   Quantum physics is the study of atomic and subatomic particles.
 
-- **Preview Latency**: <2 seconds to display preview   It reveals phenomena like superposition, wave-particle duality, 
+- **Preview Latency**: <2 seconds to display preview   It reveals phenomena like superposition, wave-particle duality,
 
-- **Total Latency**: <15 seconds (preview + web + answer)   and entanglement. Applications include semiconductors and quantum 
+- **Total Latency**: <15 seconds (preview + web + answer)   and entanglement. Applications include semiconductors and quantum
 
 - **Error Rate**: <1% preview generation failures   computing.
 
@@ -435,7 +415,7 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 **Success Criteria**:
 
-### Privacy & Trust- ✅ Answer is **concise** (1-2 sentences, ~112 words)
+# ## Privacy & Trust- ✅ Answer is **concise** (1-2 sentences, ~112 words)
 
 - **Zero Leaks**: No web requests without explicit consent- ✅ Response time **< 10 seconds** (fast tier)
 
@@ -453,11 +433,11 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 - Rapid prototyping/brainstorming
 
-## Design Principles (DRY Approach)
+# # Design Principles (DRY Approach)
 
 ---
 
-### Reuse Existing Components ✅
+# ## Reuse Existing Components ✅
 
 1. **Warp-Core Retrieval**: No changes, use existing `retriever.Retrieve()`### Scenario 3b: Comprehensive Mode (Detail Over Speed)
 
@@ -471,7 +451,7 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 ```
 
-### New Components (Minimal)
+# ## New Components (Minimal)
 
 1. **Preview Builder**: `pkg/orchestrator/preview.go` (~300 lines)**Expected Behavior**:
 
@@ -485,29 +465,27 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 **DRY Ratio**: 88% reuse, 12% new   - Confidence threshold: 0.85 (high bar, more escalations)
 
-
-
 ---2. User sees:
 
    ```
 
-## FAQ   [Detailed 5-7 paragraph explanation as in Flow 2b]
+# # FAQ   [Detailed 5-7 paragraph explanation as in Flow 2b]
 
    [~768 words, comprehensive coverage]
 
-### Q: Will this break existing workflows?   ```
+# ## Q: Will this break existing workflows?   ```
 
 **A:** No. Interactive mode is opt-in (requires `WEB_RESEARCH_INTERACTIVE=1`). Default behavior is unchanged. Use `--auto-web` flag for scripts/automation.
 
 **Success Criteria**:
 
-### Q: What if I don't respond to the prompt?- ✅ Answer is **detailed** (5-7 paragraphs)
+# ## Q: What if I don't respond to the prompt?- ✅ Answer is **detailed** (5-7 paragraphs)
 
 **A:** After 10 seconds (configurable via `WEB_RESEARCH_PREVIEW_TIMEOUT`), system defaults to privacy-first (uses local answer only, no web research).- ✅ Answer includes **examples** and **applications**
 
 - ✅ Response time < 45 seconds (willing to wait for quality)
 
-### Q: Can I still use automatic web research?- ✅ User explicitly chose detail over speed
+# ## Q: Can I still use automatic web research?- ✅ User explicitly chose detail over speed
 
 **A:** Yes. Either:
 
@@ -519,7 +497,7 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 - In-depth explanations needed
 
-### Q: How do I know if web research would help?
+# ## Q: How do I know if web research would help?
 
 **A:** The preview shows:---
 
@@ -533,13 +511,11 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 ```bash
 
-### Q: What happens if web research fails?./fluxibri ask "What is quantum physics?" --mode expert
+# ## Q: What happens if web research fails?./fluxibri ask "What is quantum physics?" --mode expert
 
 **A:** You already have the local answer from the preview. Web research failure just means no enhancement (graceful degradation).```
 
-
-
-### Q: Does this work offline?**Expected Behavior**:
+# ## Q: Does this work offline?**Expected Behavior**:
 
 **A:** Yes! Just decline web research (or let timeout default to "no"). You'll get the full local answer without any network requests.1. System applies "expert" preset:
 
@@ -549,7 +525,7 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
    - Worker tier: "big" (most powerful model)
 
-## Related Documents   - Chain-of-Thought: Enabled (step-by-step reasoning)
+# # Related Documents   - Chain-of-Thought: Enabled (step-by-step reasoning)
 
    - Web Research: Enabled (future feature)
 
@@ -563,19 +539,17 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 - **CHANGELOG**: Entry in `CHANGELOG.md` under `[Unreleased]` section   [Chain-of-Thought reasoning visible:]
 
-   
-
 ---   <thinking>
 
-   This is a broad physics question requiring historical context, 
+   This is a broad physics question requiring historical context,
 
-## Quick Start (for Developers)   mathematical foundations, experimental evidence, and modern 
+# # Quick Start (for Developers)   mathematical foundations, experimental evidence, and modern
 
    applications. I should structure this comprehensively...
 
-### 1. Enable Interactive Mode   </thinking>
+# ## 1. Enable Interactive Mode   </thinking>
 
-```bash   
+```bash
 
 # Add to .env.local   [Comprehensive 1536-word explanation as in Flow 2c]
 
@@ -585,7 +559,7 @@ echo "WEB_RESEARCH_INTERACTIVE=1" >> .env.local   [Includes citations from web r
 
    ```
 
-### 2. Test with Query
+# ## 2. Test with Query
 
 ```bash**Success Criteria**:
 
@@ -597,7 +571,7 @@ echo "WEB_RESEARCH_INTERACTIVE=1" >> .env.local   [Includes citations from web r
 
 - ✅ Response time < 90 seconds (willing to wait for max quality)
 
-### 3. Development Build- ✅ User explicitly chose maximum resources
+# ## 3. Development Build- ✅ User explicitly chose maximum resources
 
 ```bash
 
@@ -611,7 +585,7 @@ echo "WEB_RESEARCH_INTERACTIVE=1" >> .env.local   [Includes citations from web r
 
 - Learning complex topics
 
-### 4. Run Tests
+# ## 4. Run Tests
 
 ```bash---
 
@@ -633,7 +607,7 @@ go test -v ./pkg/orchestrator -run TestInteractiveWebResearch### Scenario: User 
 
 **Status**: ✅ Planning complete, ready for implementation  ```
 
-**Next Step**: Begin Phase 1 development (core architecture)  
+**Next Step**: Begin Phase 1 development (core architecture)
 
 **Blockers**: None - aligned with PRD v1.1 scope  **Expected Behavior**:
 
@@ -664,9 +638,9 @@ go test -v ./pkg/orchestrator -run TestInteractiveWebResearch### Scenario: User 
 
 ---
 
-## User Flow 5: Math Queries (Edge Case)
+# # User Flow 5: Math Queries (Edge Case)
 
-### Scenario: User asks simple arithmetic
+# ## Scenario: User asks simple arithmetic
 
 **User Action**:
 ```bash
@@ -696,9 +670,9 @@ go test -v ./pkg/orchestrator -run TestInteractiveWebResearch### Scenario: User 
 
 ---
 
-## User Flow 6: Verbose Mode (Transparency)
+# # User Flow 6: Verbose Mode (Transparency)
 
-### Scenario: User wants to understand WHY system made choices
+# ## Scenario: User wants to understand WHY system made choices
 
 **User Action**:
 ```bash
@@ -735,9 +709,9 @@ go test -v ./pkg/orchestrator -run TestInteractiveWebResearch### Scenario: User 
 
 ---
 
-## User Flow 7: Streaming Progress (Real-Time Feedback)
+# # User Flow 7: Streaming Progress (Real-Time Feedback)
 
-### Scenario: User sees tokens appear in real-time
+# ## Scenario: User sees tokens appear in real-time
 
 **User Action**:
 ```bash
@@ -770,9 +744,9 @@ Quantum physics is the branch of physics that deals with the behavior of matter�
 
 ---
 
-## User Flow 8: Escalation (Cascade Behavior)
+# # User Flow 8: Escalation (Cascade Behavior)
 
-### Scenario: Initial answer doesn't meet confidence threshold
+# ## Scenario: Initial answer doesn't meet confidence threshold
 
 **User Action**:
 ```bash
@@ -798,7 +772,7 @@ Quantum physics is the branch of physics that deals with the behavior of matter�
    [1152-word comprehensive explanation of quantum measurement problem,
     observer effect, Copenhagen vs Many-Worlds interpretation, philosophical
     debates about determinism, realism, and consciousness...]
-   
+
    [Answer is COMPLETE - no truncation]
    ```
 
@@ -818,9 +792,9 @@ Quantum physics is the branch of physics that deals with the behavior of matter�
 
 ---
 
-## User Flow 9: Error Handling (Graceful Failures)
+# # User Flow 9: Error Handling (Graceful Failures)
 
-### Scenario 9a: User provides invalid mode
+# ## Scenario 9a: User provides invalid mode
 
 **User Action**:
 ```bash
@@ -843,7 +817,7 @@ Available modes: fast, auto, comprehensive, expert
 
 ---
 
-### Scenario 9b: User provides invalid max-tokens
+# ## Scenario 9b: User provides invalid max-tokens
 
 **User Action**:
 ```bash
@@ -864,9 +838,9 @@ Available modes: fast, auto, comprehensive, expert
 
 ---
 
-## User Flow 10: Session Memory (Future Enhancement)
+# # User Flow 10: Session Memory (Future Enhancement)
 
-### Scenario: User continues conversation
+# ## Scenario: User continues conversation
 
 **User Action**:
 ```bash
@@ -897,9 +871,9 @@ Available modes: fast, auto, comprehensive, expert
 
 ---
 
-## Edge Cases & Corner Cases
+# # Edge Cases & Corner Cases
 
-### Edge Case 1: Empty Query
+# ## Edge Case 1: Empty Query
 
 **User Action**:
 ```bash
@@ -914,7 +888,7 @@ Usage: fluxibri ask [OPTIONS] <query>
 
 ---
 
-### Edge Case 2: Very Long Query (>2048 chars)
+# ## Edge Case 2: Very Long Query (>2048 chars)
 
 **User Action**:
 ```bash
@@ -929,7 +903,7 @@ Usage: fluxibri ask [OPTIONS] <query>
 
 ---
 
-### Edge Case 3: Special Characters / Code Blocks
+# ## Edge Case 3: Special Characters / Code Blocks
 
 **User Action**:
 ```bash
@@ -944,7 +918,7 @@ Usage: fluxibri ask [OPTIONS] <query>
 
 ---
 
-## Success Metrics (Observable UX)
+# # Success Metrics (Observable UX)
 
 **Before Implementation** (Current Bug State):
 - ❌ Definition queries truncate at 150 tokens (~112 words)
@@ -971,9 +945,9 @@ Usage: fluxibri ask [OPTIONS] <query>
 
 ---
 
-## User Flow 8: Interactive Web Research (v1.1+)
+# # User Flow 8: Interactive Web Research (v1.1+)
 
-### Scenario 8a: High Local Coverage (Web Research Optional)
+# ## Scenario 8a: High Local Coverage (Web Research Optional)
 
 **User Action**:
 ```bash
@@ -989,18 +963,18 @@ Usage: fluxibri ask [OPTIONS] <query>
 =======================
 
 Found 3 documents:
-  1. poetry_basics.pdf (confidence: 0.82)
-  2. literary_forms.txt (confidence: 0.67)
-  3. creative_writing_guide.md (confidence: 0.54)
+    1. poetry_basics.pdf (confidence: 0.82)
+    2. literary_forms.txt (confidence: 0.67)
+    3. creative_writing_guide.md (confidence: 0.54)
 
 Coverage: 72% (moderate)
   ⚠️ Good local coverage, but some gaps in modern poetry forms
 
 🤖 Quick Answer (from local docs):
-A poem is a piece of writing that uses language in creative ways to express 
-ideas, emotions, or experiences. It often employs figurative language like 
-metaphors and similes. Poems can follow structured forms (sonnets, haikus) 
-or be free verse. Our local documents cover basic definitions and classical 
+A poem is a piece of writing that uses language in creative ways to express
+ideas, emotions, or experiences. It often employs figurative language like
+metaphors and similes. Poems can follow structured forms (sonnets, haikus)
+or be free verse. Our local documents cover basic definitions and classical
 forms, but lack recent examples of contemporary poetry movements.
 
 🌐 Web research could enhance this answer with:
@@ -1008,14 +982,14 @@ forms, but lack recent examples of contemporary poetry movements.
   • Academic definitions from authoritative sources
   • Cultural variations in poetry traditions
 
-Perform web research? (y/n): 
+Perform web research? (y/n):
 ```
 
 **User chooses: n** (declines web research):
 ```
 ✓ Final Answer (local sources only)
 
-A poem is a piece of writing that uses language in creative ways to express 
+A poem is a piece of writing that uses language in creative ways to express
 ideas, emotions, or experiences. [... full 512 tokens from local docs ...]
 
 📚 Sources:
@@ -1035,12 +1009,12 @@ ideas, emotions, or experiences. [... full 512 tokens from local docs ...]
 Merging local + web sources...
 
 🤖 Enhanced Answer (local + web):
-A poem is a piece of writing that uses language in creative ways to express 
-ideas, emotions, or experiences. It employs figurative language, rhythm, and 
-often follows specific structural forms. [... combined answer using both 
+A poem is a piece of writing that uses language in creative ways to express
+ideas, emotions, or experiences. It employs figurative language, rhythm, and
+often follows specific structural forms. [... combined answer using both
 local docs and web sources ...]
 
-Recent developments in poetry include "Instagram poetry" and digital forms 
+Recent developments in poetry include "Instagram poetry" and digital forms
 that blend visual art with text (sources: Poetry Foundation, 2024).
 
 📚 Sources:
@@ -1062,7 +1036,7 @@ that blend visual art with text (sources: Poetry Foundation, 2024).
 
 ---
 
-### Scenario 8b: Low Local Coverage (Web Research Recommended)
+# ## Scenario 8b: Low Local Coverage (Web Research Recommended)
 
 **User Action**:
 ```bash
@@ -1077,14 +1051,14 @@ that blend visual art with text (sources: Poetry Foundation, 2024).
 =======================
 
 Found 1 document:
-  1. ai_trends_2023.pdf (confidence: 0.38)
+    1. ai_trends_2023.pdf (confidence: 0.38)
 
 Coverage: 18% (minimal)
   ⚠️ Limited local coverage - knowledge base may be outdated
 
 🤖 Quick Answer (from local docs):
-Based on our archived research summaries from 2023, AI trends have focused 
-on large language models and multimodal systems. However, our local knowledge 
+Based on our archived research summaries from 2023, AI trends have focused
+on large language models and multimodal systems. However, our local knowledge
 base doesn't have information about this week's developments.
 
 🌐 Web research could enhance this answer with:
@@ -1104,14 +1078,14 @@ Perform web research? (y/n): y
 🤖 Enhanced Answer (local + web):
 This week in AI research, several major developments occurred:
 
-1. **OpenAI GPT-5 Preview** (Oct 18): Announced with 10 trillion parameter 
+1. **OpenAI GPT-5 Preview** (Oct 18): Announced with 10 trillion parameter
    model and improved reasoning capabilities (source: TechCrunch)
 
-2. **Google DeepMind AlphaFold 3** (Oct 17): Published breakthrough results 
-   in protein structure prediction, achieving 95% accuracy on complex folds 
+2. **Google DeepMind AlphaFold 3** (Oct 17): Published breakthrough results
+   in protein structure prediction, achieving 95% accuracy on complex folds
    (source: Nature, arXiv:2025.12345)
 
-3. **Meta Llama 3.3** (Oct 19): Released open-source model with 405B parameters, 
+3. **Meta Llama 3.3** (Oct 19): Released open-source model with 405B parameters,
    matching GPT-4 on several benchmarks (source: Meta AI Blog)
 
 [... detailed synthesis of 10 web sources ...]
@@ -1136,7 +1110,7 @@ This week in AI research, several major developments occurred:
 
 ---
 
-### Scenario 8c: Timeout Default (Privacy-First)
+# ## Scenario 8c: Timeout Default (Privacy-First)
 
 **User Action**:
 ```bash
@@ -1152,22 +1126,22 @@ This week in AI research, several major developments occurred:
 =======================
 
 Found 4 documents:
-  1. quantum_physics_intro.pdf (confidence: 0.88)
-  2. quantum_mechanics_textbook.pdf (confidence: 0.79)
+    1. quantum_physics_intro.pdf (confidence: 0.88)
+    2. quantum_mechanics_textbook.pdf (confidence: 0.79)
   [...]
 
 Coverage: 84% (high)
 
 🤖 Quick Answer (from local docs):
-Quantum entanglement is a phenomenon where two or more particles become 
-correlated in such a way that the state of one particle instantaneously 
+Quantum entanglement is a phenomenon where two or more particles become
+correlated in such a way that the state of one particle instantaneously
 affects the state of another, regardless of distance. [...]
 
 🌐 Web research could enhance this answer with:
   • Recent experimental validations (2024-2025)
   • Practical applications in quantum computing
 
-Perform web research? (y/n): 
+Perform web research? (y/n):
 [10 seconds pass with no user input]
 
 ⏱️  No response - using local answer only
@@ -1192,7 +1166,7 @@ Perform web research? (y/n):
 
 ---
 
-### Scenario 8d: Non-Interactive Mode (Automation/CI)
+# ## Scenario 8d: Non-Interactive Mode (Automation/CI)
 
 **User Action**:
 ```bash
@@ -1205,8 +1179,8 @@ Perform web research? (y/n):
 
 ✓ Final Answer (local + web)
 
-Docker is a containerization platform that packages applications and their 
-dependencies into isolated containers. [... combined answer using both 
+Docker is a containerization platform that packages applications and their
+dependencies into isolated containers. [... combined answer using both
 local docs and web research automatically ...]
 
 📚 Sources:
@@ -1226,7 +1200,7 @@ local docs and web research automatically ...]
 
 ---
 
-### UX Comparison: Automatic vs Interactive
+# ## UX Comparison: Automatic vs Interactive
 
 | Aspect | v1.0 Automatic | v1.1 Interactive | v1.1 Auto-Web Flag |
 |--------|----------------|------------------|---------------------|
@@ -1244,12 +1218,12 @@ local docs and web research automatically ...]
 
 ---
 
-## Future Enhancements (Out of Scope for v1.1)
+# # Future Enhancements (Out of Scope for v1.1)
 
 1. **Interactive Follow-Up Prompts**:
    ```
    Answer: [512 tokens]
-   
+
    💡 This answer was brief. Would you like a more comprehensive explanation?
    [Y/n]:
    ```
@@ -1272,7 +1246,7 @@ local docs and web research automatically ...]
 
 ---
 
-## Conclusion
+# # Conclusion
 
 This UX specification defines the **user-facing behavior** of Fluxibri's ask command, including the new interactive web research workflow (v1.1+).
 

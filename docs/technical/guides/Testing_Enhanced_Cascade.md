@@ -1,22 +1,17 @@
----
-title: "Testing the Enhanced Worker Cascade"
-summary: Step-by-step guide to test timeout fixes and new logging
-updated: 2025-10-07
----
-
 # Testing the Enhanced Worker Cascade
 
-## 🎯 What Changed
+# # 🎯 What Changed
 
-1. **Client Timeout**: Increased from 180s → 600s (10 minutes)
-2. **Comprehensive Logging**: Every cascade stage now logs detailed metrics
-3. **Real-time Monitoring**: New script for live cascade observation
+1.  **Client Timeout**: Increased from 180s → 600s (10 minutes)
+2.  **Comprehensive Logging**: Every cascade stage now logs detailed
+    metrics
+3.  **Real-time Monitoring**: New script for live cascade observation
 
-## 📋 Quick Start
+# # 📋 Quick Start
 
-### 1. Rebuild Services (REQUIRED)
+# ## 1. Rebuild Services (REQUIRED)
 
-```bash
+``` bash
 # Rebuild with new timeout configuration and logging
 ./scripts/quickstart.sh --force-build --prebuild-all --skip-tests
 
@@ -26,9 +21,9 @@ updated: 2025-10-07
 # - All services will use enhanced cascade logging
 ```
 
-### 2. Start Stack
+# ## 2. Start Stack
 
-```bash
+``` bash
 # Start with Quick Up (recommended)
 ./fluxibri up --quick
 
@@ -41,9 +36,9 @@ updated: 2025-10-07
 # ✅ Orchestrator ready on port 9000
 ```
 
-### 3. Monitor Cascade (Terminal 1)
+# ## 3. Monitor Cascade (Terminal 1)
 
-```bash
+``` bash
 # Start real-time cascade monitor
 ./scripts/monitor_cascade.sh
 
@@ -56,10 +51,11 @@ updated: 2025-10-07
 # 🏁 GREEN  = CASCADE COMPLETE
 ```
 
-### 4. Test Queries (Terminal 2)
+# ## 4. Test Queries (Terminal 2)
 
-#### Test 1: Simple Query (Should use micro tier)
-```bash
+# ### Test 1: Simple Query (Should use micro tier)
+
+``` bash
 ./fluxibri ask "What is Redis?"
 
 # Expected cascade:
@@ -69,8 +65,9 @@ updated: 2025-10-07
 # - Likely result: micro tier success (no escalation)
 ```
 
-#### Test 2: Medium Query (Should use small tier)
-```bash
+# ### Test 2: Medium Query (Should use small tier)
+
+``` bash
 ./fluxibri ask "Summarize the benefits of using vector databases for RAG applications"
 
 # Expected cascade:
@@ -80,8 +77,9 @@ updated: 2025-10-07
 # - Possible escalation if confidence < 0.85
 ```
 
-#### Test 3: Complex Query (Should use big tier)
-```bash
+# ### Test 3: Complex Query (Should use big tier)
+
+``` bash
 ./fluxibri ask "Write a detailed comparison between FAISS and Warp-Core vector indexing approaches, including performance characteristics and use cases"
 
 # Expected cascade:
@@ -91,8 +89,9 @@ updated: 2025-10-07
 # - No escalation (big is terminal tier)
 ```
 
-#### Test 4: Trigger Escalation (Low confidence)
-```bash
+# ### Test 4: Trigger Escalation (Low confidence)
+
+``` bash
 ./fluxibri ask "Maybe explain something, I'm not sure what exactly"
 
 # Expected cascade:
@@ -101,124 +100,122 @@ updated: 2025-10-07
 # - Likely escalation: micro → small → big
 ```
 
-## 📊 What to Look For
+# # 📊 What to Look For
 
-### In Monitor Output (Terminal 1)
+# ## In Monitor Output (Terminal 1)
 
 **Successful Cascade (No Escalation)**:
-```
-🔀 WORKER CASCADE INITIATED {
-    "job_id": "abc123",
-    "initial_tier": "small",
-    "confidence_threshold": 0.85,
-    "max_cascade_duration_estimate": 210,
-    "query_length": 42
-}
 
-📤 Enqueuing to worker tier {
-    "tier": "small",
-    "timeout_sec": 30,
-    "elapsed_ms": 5
-}
+    🔀 WORKER CASCADE INITIATED {
+        "job_id": "abc123",
+        "initial_tier": "small",
+        "confidence_threshold": 0.85,
+        "max_cascade_duration_estimate": 210,
+        "query_length": 42
+    }
 
-🧮 Confidence estimation {
-    "tier": "small",
-    "base_confidence": 0.75,
-    "length_penalty": 1.0,
-    "uncertainty_detected": false,
-    "final_confidence": 0.75
-}
+    📤 Enqueuing to worker tier {
+        "tier": "small",
+        "timeout_sec": 30,
+        "elapsed_ms": 5
+    }
 
-✅ Worker tier completed {
-    "tier": "small",
-    "confidence": 0.90,
-    "confidence_delta": 0.05,  # ABOVE threshold
-    "tier_latency_ms": 3200
-}
+    🧮 Confidence estimation {
+        "tier": "small",
+        "base_confidence": 0.75,
+        "length_penalty": 1.0,
+        "uncertainty_detected": false,
+        "final_confidence": 0.75
+    }
 
-🏁 CASCADE_COMPLETE {
-    "final_tier": "small",
-    "attempts": 1,
-    "total_latency_ms": 3215,
-    "confidence_surplus": 0.05
-}
-```
+    ✅ Worker tier completed {
+        "tier": "small",
+        "confidence": 0.90,
+        "confidence_delta": 0.05,  # ABOVE threshold
+        "tier_latency_ms": 3200
+    }
+
+    🏁 CASCADE_COMPLETE {
+        "final_tier": "small",
+        "attempts": 1,
+        "total_latency_ms": 3215,
+        "confidence_surplus": 0.05
+    }
 
 **Escalated Cascade (Low Confidence)**:
-```
-🔀 WORKER CASCADE INITIATED {
-    "initial_tier": "small",
-    "confidence_threshold": 0.85
-}
 
-📤 Enqueuing to worker tier {"tier": "small"}
+    🔀 WORKER CASCADE INITIATED {
+        "initial_tier": "small",
+        "confidence_threshold": 0.85
+    }
 
-🧮 Confidence estimation {
-    "tier": "small",
-    "base_confidence": 0.75,
-    "uncertainty_detected": true,  # "maybe" in query
-    "uncertainty_penalty": 0.6,
-    "final_confidence": 0.45
-}
+    📤 Enqueuing to worker tier {"tier": "small"}
 
-⚠️  Low confidence, escalating to next tier {
-    "current_tier": "small",
-    "next_tier": "big",
-    "confidence": 0.45,
-    "confidence_gap": 0.40,  # 0.85 - 0.45
-    "will_preserve_context": true
-}
+    🧮 Confidence estimation {
+        "tier": "small",
+        "base_confidence": 0.75,
+        "uncertainty_detected": true,  # "maybe" in query
+        "uncertainty_penalty": 0.6,
+        "final_confidence": 0.45
+    }
 
-📤 Enqueuing to worker tier {
-    "tier": "big",
-    "partial_context_length": 87,  # Preserved from small
-    "elapsed_ms": 3500
-}
+    ⚠️  Low confidence, escalating to next tier {
+        "current_tier": "small",
+        "next_tier": "big",
+        "confidence": 0.45,
+        "confidence_gap": 0.40,  # 0.85 - 0.45
+        "will_preserve_context": true
+    }
 
-✅ Worker tier completed {
-    "tier": "big",
-    "confidence": 0.92,
-    "confidence_delta": 0.07,  # ABOVE threshold
-    "answer_preview": "Based on the context, I can explain that...",
-    "tier_latency_ms": 8200
-}
+    📤 Enqueuing to worker tier {
+        "tier": "big",
+        "partial_context_length": 87,  # Preserved from small
+        "elapsed_ms": 3500
+    }
 
-🏁 CASCADE_COMPLETE {
-    "final_tier": "big",
-    "attempts": 2,
-    "escalated": true,
-    "total_latency_ms": 11750
-}
-```
+    ✅ Worker tier completed {
+        "tier": "big",
+        "confidence": 0.92,
+        "confidence_delta": 0.07,  # ABOVE threshold
+        "answer_preview": "Based on the context, I can explain that...",
+        "tier_latency_ms": 8200
+    }
 
-### In Query Output (Terminal 2)
+    🏁 CASCADE_COMPLETE {
+        "final_tier": "big",
+        "attempts": 2,
+        "escalated": true,
+        "total_latency_ms": 11750
+    }
+
+# ## In Query Output (Terminal 2)
 
 **Before (Old Behavior)**:
-```
-ERROR: Ask finished in 4m47s (code=Internal)
-Error: rpc error: code = Internal desc = context canceled
-```
+
+    ERROR: Ask finished in 4m47s (code=Internal)
+    Error: rpc error: code = Internal desc = context canceled
 
 **After (Fixed)**:
-```
-Answer: Redis is an in-memory data structure store...
-<end_of_turn>
 
-[Query completed in 3.5s]
-```
+    Answer: Redis is an in-memory data structure store...
+    <end_of_turn>
 
-## 🔍 Debugging Cascade Issues
+    [Query completed in 3.5s]
 
-### Check Timeout Configuration
-```bash
+# # 🔍 Debugging Cascade Issues
+
+# ## Check Timeout Configuration
+
+``` bash
 # Verify ASK_TIMEOUT is set
 grep ASK_TIMEOUT .env
 
 # Expected: ASK_TIMEOUT=600
 ```
 
-### Check Worker Tier Timeouts
-```bash
+# ## Check Worker Tier Timeouts
+
+``` bash
 # Verify tier-specific timeouts
 grep JOB_TIMEOUT .env
 
@@ -228,8 +225,9 @@ grep JOB_TIMEOUT .env
 # JOB_TIMEOUT_BIG=180
 ```
 
-### View Confidence Calculation Details
-```bash
+# ## View Confidence Calculation Details
+
+``` bash
 # Enable DEBUG logging
 docker logs orchestrator | grep "Confidence estimation"
 
@@ -240,8 +238,9 @@ docker logs orchestrator | grep "Confidence estimation"
 # - final_confidence (capped at 0.95)
 ```
 
-### Extract Cascade Metrics
-```bash
+# ## Extract Cascade Metrics
+
+``` bash
 # Get all cascade completions with metrics
 docker logs orchestrator | grep CASCADE_COMPLETE | jq '{
     tier: .final_tier,
@@ -253,78 +252,91 @@ docker logs orchestrator | grep CASCADE_COMPLETE | jq '{
 
 # Example output:
 # {
-#   "tier": "small",
-#   "attempts": 1,
-#   "latency_ms": 3215,
-#   "confidence": 0.90,
-#   "escalated": false
+# "tier": "small",
+# "attempts": 1,
+# "latency_ms": 3215,
+# "confidence": 0.90,
+# "escalated": false
 # }
 ```
 
-## 📈 Performance Expectations
+# # 📈 Performance Expectations
 
-**Optimal Cascade Profile** (after tuning):
-- Simple queries: 90% micro, 10% small, 0% big
-- Medium queries: 20% micro, 70% small, 10% big
-- Complex queries: 0% micro, 10% small, 90% big
+**Optimal Cascade Profile** (after tuning): - Simple queries: 90% micro,
+10% small, 0% big - Medium queries: 20% micro, 70% small, 10% big -
+Complex queries: 0% micro, 10% small, 90% big
 
-**Latency Targets**:
-- Micro tier: <1s (FAQ lookups)
-- Small tier: 2-5s (RAG tasks)
-- Big tier: 8-15s (complex generation)
+**Latency Targets**: - Micro tier: \<1s (FAQ lookups) - Small tier: 2-5s
+(RAG tasks) - Big tier: 8-15s (complex generation)
 
-**Cost Efficiency** (relative):
-- Micro: 1x cost per query
-- Small: 3x cost per query
-- Big: 10x cost per query
+**Cost Efficiency** (relative): - Micro: 1x cost per query - Small: 3x
+cost per query - Big: 10x cost per query
 
-## 📡 Prometheus Metrics
+# # 📡 Prometheus Metrics
 
 Exported counters/histograms for the cascade and latent steering paths:
 
-- `latent_steering_applied_total{tier="micro|small|big|unknown"}` – count of sessions where steering advice was successfully applied.
-- `latent_steering_gain{tier=...}` – observed gain distribution per tier (check for spikes >0.4 as they often correlate with aggressive steering).
-- `cascade_attempts_total{tier=...}` – every tier attempt counted, useful for spotting workload mix shifts.
-- `cascade_escalations_total{from_tier=...,to_tier=...,reason="enqueue_failed|worker_error|result_unmarshal_failed|low_confidence"}` – track why escalations fire.
-- `cascade_completions_total{tier=...}` / `cascade_failures_total{tier=...}` – success vs failure tally by tier.
+-   `latent_steering_applied_total{tier="micro|small|big|unknown"}` --
+    count of sessions where steering advice was successfully applied.
+-   `latent_steering_gain{tier=...}` -- observed gain distribution per
+    tier (check for spikes \>0.4 as they often correlate with aggressive
+    steering).
+-   `cascade_attempts_total{tier=...}` -- every tier attempt counted,
+    useful for spotting workload mix shifts.
+-   `cascade_escalations_total{from_tier=...,to_tier=...,reason="enqueue_failed|worker_error|result_unmarshal_failed|low_confidence"}`
+    -- track why escalations fire.
+-   `cascade_completions_total{tier=...}` /
+    `cascade_failures_total{tier=...}` -- success vs failure tally by
+    tier.
 
 Query example:
 
-```bash
+``` bash
 # Escalation breakdown for the last hour
 promtool query instant http://localhost:9090 \
   'increase(cascade_escalations_total[1h])'
 ```
 
-## ✅ Regression Checklist
+# # ✅ Regression Checklist
 
-1. **Unit tests**  
-   ```bash
-   go test ./pkg/orchestrator ./pkg/simpleworker
-   ```
-   - Verifies cascade metrics wiring and steering hooks compile with stubs.
+1.  **Unit tests**
 
-2. **End-to-end smoke**  
-   ```bash
-   ./fluxibri ask "Explain Redis in one sentence"
-   ./fluxibri ask "Summarize the benefits of vector databases for RAG"
-   ./fluxibri ask "Design a distributed caching hierarchy for ML inference"
-   ```
-   - Watch `monitor_cascade.sh` for tier transitions and ensure Prometheus counters advance.
+    ``` bash
+    go test ./pkg/orchestrator ./pkg/simpleworker
+    ```
 
-3. **Metrics spot-check**  
-   ```bash
-   curl -s localhost:9090/metrics | grep -E 'latent_steering|cascade_'
-   ```
-   - Confirm the new series exist and increments match the smoke queries.
+    - Verifies cascade metrics wiring and steering hooks compile with
+        stubs.
 
-## 🐛 Common Issues & Fixes
+2.  **End-to-end smoke**
 
-### Issue 1: Still getting "context canceled"
+    ``` bash
+    ./fluxibri ask "Explain Redis in one sentence"
+    ./fluxibri ask "Summarize the benefits of vector databases for RAG"
+    ./fluxibri ask "Design a distributed caching hierarchy for ML inference"
+    ```
+
+    - Watch `monitor_cascade.sh` for tier transitions and ensure
+        Prometheus counters advance.
+
+3.  **Metrics spot-check**
+
+    ``` bash
+    curl -s localhost:9090/metrics | grep -E 'latent_steering|cascade_'
+    ```
+
+    - Confirm the new series exist and increments match the smoke
+        queries.
+
+# # 🐛 Common Issues & Fixes
+
+# ## Issue 1: Still getting "context canceled"
+
 **Cause**: Old containers with 180s timeout
 
 **Fix**:
-```bash
+
+``` bash
 # Rebuild with new timeout
 ./scripts/quickstart.sh --force-build --prebuild-all --skip-tests
 
@@ -333,11 +345,14 @@ docker exec orchestrator env | grep ASK_TIMEOUT
 # Expected: ASK_TIMEOUT=600
 ```
 
-### Issue 2: Cascade always escalates to big
-**Cause**: Confidence thresholds too strict OR heuristics too pessimistic
+# ## Issue 2: Cascade always escalates to big
+
+**Cause**: Confidence thresholds too strict OR heuristics too
+pessimistic
 
 **Fix**:
-```bash
+
+``` bash
 # Check confidence calculations in logs
 docker logs orchestrator | grep "Confidence estimation" | tail -5
 
@@ -349,11 +364,14 @@ docker logs orchestrator | grep "Confidence estimation" | tail -5
 # Adjust thresholds in pkg/orchestrator/query_complexity.go if needed
 ```
 
-### Issue 3: No cascade logs appearing
-**Cause**: Log level too high (INFO instead of DEBUG for confidence details)
+# ## Issue 3: No cascade logs appearing
+
+**Cause**: Log level too high (INFO instead of DEBUG for confidence
+details)
 
 **Fix**:
-```bash
+
+``` bash
 # Set DEBUG log level
 echo "LOG_LEVEL=DEBUG" >> .env
 
@@ -364,16 +382,22 @@ docker compose restart orchestrator
 docker logs orchestrator | grep "Confidence estimation"
 ```
 
-## 📚 Next Steps
+# # 📚 Next Steps
 
-1. **Monitor Production**: Watch cascade metrics over time to tune thresholds
-2. **Optimize Confidence**: Replace heuristics with model-based confidence (llama.cpp logprobs)
-3. **Adaptive Thresholds**: Auto-tune based on historical accuracy
-4. **Speculative Execution**: Start big tier in parallel for zero-latency escalation
+1.  **Monitor Production**: Watch cascade metrics over time to tune
+    thresholds
+2.  **Optimize Confidence**: Replace heuristics with model-based
+    confidence (llama.cpp logprobs)
+3.  **Adaptive Thresholds**: Auto-tune based on historical accuracy
+4.  **Speculative Execution**: Start big tier in parallel for
+    zero-latency escalation
 
-## 🔗 References
+# # 🔗 References
 
-- [Worker_Cascade_Mechanics.md](../technical/architecture/Worker_Cascade_Mechanics.md) - Deep dive
-- [cascade_metrics_quick_ref.md](../technical/architecture/cascade_metrics_quick_ref.md) - Cheatsheet
-- [FrugalGPT Paper](https://arxiv.org/abs/2305.05176) - Research foundation
-- [AGENTS.md](../../AGENTS.md) - Development guidelines
+-   [Worker_Cascade_Mechanics.md](../technical/architecture/Worker_Cascade_Mechanics.md) -
+    Deep dive
+-   [cascade_metrics_quick_ref.md](../technical/architecture/cascade_metrics_quick_ref.md) -
+    Cheatsheet
+-   [FrugalGPT Paper](https://arxiv.org/abs/2305.05176) - Research
+    foundation
+-   [AGENTS.md](../../AGENTS.md) - Development guidelines

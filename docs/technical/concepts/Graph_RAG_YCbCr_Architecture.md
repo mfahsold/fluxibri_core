@@ -1,15 +1,12 @@
----
-title: "Graph-RAG YCbCr MVP"
-summary: MVP architecture for YCbCr-compressed embeddings with Memvid storage
-updated: 2027-08-30
----
 *A nimble hummingbird hovers over a vibrant mosaic of video frames.*
 
-The MVP prototype combines PCA-driven YCbCr compression, MP4-based storage and GPU accelerated retrieval. This page outlines the architecture, key pseudocode and proposed benchmarks.
+The MVP prototype combines PCA-driven YCbCr compression, MP4-based
+storage and GPU accelerated retrieval. This page outlines the
+architecture, key pseudocode and proposed benchmarks.
 
-## Architecture
+# # Architecture
 
-```mermaid
+``` mermaid
 flowchart LR
     subgraph Encoding-Pipeline
         A[Source Chunks] --> B[Embeddings \u2192 PCA]
@@ -38,9 +35,9 @@ flowchart LR
     end
 ```
 
-## Pseudocode
+# # Pseudocode
 
-```python
+``` python
 # Encode embeddings with PCA
 PC1, PC2, PC3 = train_pca(E)         # principal axes
 Y  = E @ PC1                         # luminance
@@ -57,9 +54,16 @@ Cr_res = cufft_idct(Cr_hat)
 embedding = Y_hat[:,None]*PC1 + Cb_res[:,None]*PC2 + Cr_res[:,None]*PC3
 ```
 
-## Test Benchmarks
-- Use open-domain QA datasets such as **NaturalQuestions** and **HotpotQA**.
-- Measure **Recall@K**, **latency (P90)** and **tokens per joule** during retrieval.
-- Record raw GPU power draw via NVML while decoding with nvJPEG and cuFFT.
+# # Test Benchmarks
 
-**Takeaway:** This MVP stores compressed embeddings in a video container and rebuilds them on the GPU for rapid RAG queries. Early benchmarks will confirm how much space and energy the approach saves compared with a classic vector DB.
+-   Use open-domain QA datasets such as **NaturalQuestions** and
+    **HotpotQA**.
+-   Measure **Recall@K**, **latency (P90)** and **tokens per joule**
+    during retrieval.
+-   Record raw GPU power draw via NVML while decoding with nvJPEG and
+    cuFFT.
+
+**Takeaway:** This MVP stores compressed embeddings in a video container
+and rebuilds them on the GPU for rapid RAG queries. Early benchmarks
+will confirm how much space and energy the approach saves compared with
+a classic vector DB.

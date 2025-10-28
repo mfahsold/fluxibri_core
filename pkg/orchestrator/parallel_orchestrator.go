@@ -221,7 +221,7 @@ func (s *Server) executeParallelOrchestration(ctx context.Context, query string,
 			ID:           fmt.Sprintf("latent_sub_%d", i),
 			Type:         "latent_reasoning",
 			Query:        subQ,
-			Mode:         "auto",
+			Mode:         s.selectLatentReasoningMode(subQT),
 			QueryType:    subQT,
 			Sampling:     subSampling,
 			SystemSuffix: subQT.GetSystemPromptSuffix(),
@@ -409,6 +409,22 @@ func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskI
 		return nil, ErrLatentReasonerNA
 	}
 
+	switch normalized := strings.ToLower(strings.TrimSpace(mode)); normalized {
+	case "", "auto":
+		mode = "auto"
+	case "steer", "ccot", "coconut":
+		mode = normalized
+	case "latent":
+		mode = "coconut"
+	case "classic":
+		mode = "ccot"
+	default:
+		logging.Logger.Sugar().Warnw("invalid latent reasoning mode provided, falling back to auto",
+			"mode", mode,
+		)
+		mode = "auto"
+	}
+
 	// MaxTokens is derived from QueryType
 	maxTokens := qt.GetMaxTokens()
 
@@ -426,6 +442,13 @@ func (s *Server) executeLatentReasoning(ctx context.Context, query string, taskI
 
 	latentCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+
+	logging.Logger.Sugar().Infow("[PROMPT_LATENT_DISPATCH]",
+		"session_id", taskID,
+		"mode", mode,
+		"query_type", qt.String(),
+		"system_suffix_applied", systemSuffix != "",
+	)
 
 	return s.LatentReasoner.Reason(latentCtx, latentReq)
 }

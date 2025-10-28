@@ -1,25 +1,23 @@
----
-title: Business Docs
-summary: Overview of Fluxibri planning, from finance to marketing.
-updated: 2026-09-01
----
-
 # Business Docs
 
-Fluxibri keeps all cooperative plans and outreach ideas here.
-Folders below mirror the main focus areas:
+Fluxibri keeps all cooperative plans and outreach ideas here. Folders
+below mirror the main focus areas:
 
-- `marketing/` – brand vision, competitor research and investor pitches.
-- `strategy/` – roadmaps, legal groundwork and community plans.
-  - See: `strategy/Open_Source_Business_Model.md` for a conservative, services‑first OSS plan.
-  - See: `strategy/Energy_Aware_Platform_Brief.md` for PV/battery forecasting and energy‑adaptive AI value.
-- `finance/` – quarterly budgets and review templates.
-- `community_pv/` – early German notes on community solar.
-- `projects/` – partner collaborations.
-- `nerdtime/` – drafts for tech blog posts.
+-   `marketing/` -- brand vision, competitor research and investor
+    pitches.
+-   `strategy/` -- roadmaps, legal groundwork and community plans.
+    - See: `strategy/Open_Source_Business_Model.md` for a
+        conservative, services‑first OSS plan.
+    - See: `strategy/Energy_Aware_Platform_Brief.md` for PV/battery
+        forecasting and energy‑adaptive AI value.
+-   `finance/` -- quarterly budgets and review templates.
+-   `community_pv/` -- early German notes on community solar.
+-   `projects/` -- partner collaborations.
+-   `nerdtime/` -- drafts for tech blog posts.
 
 See `marketing/README.md` for the full playbook.
 
-Recent updates add an energy budget CLI, clearer Eco/Balanced/Performance modes,
-and an offline voice path for Fluxi Kiosk. See the Energy‑Aware brief in
-`strategy/` and the kiosk business case in `marketing/`.
+Recent updates add an energy budget CLI, clearer
+Eco/Balanced/Performance modes, and an offline voice path for Fluxi
+Kiosk. See the Energy‑Aware brief in `strategy/` and the kiosk business
+case in `marketing/`.

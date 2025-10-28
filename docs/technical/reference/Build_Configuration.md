@@ -1,30 +1,24 @@
----
-title: "Build Configuration"
-summary: Configure parallel build settings for optimal compilation performance
-updated: 2025-10-07
----
-
 # Build Configuration
 
-Fluxibri supports configurable parallel build settings to optimize compilation performance across different hardware configurations.
+Fluxibri supports configurable parallel build settings to optimize
+compilation performance across different hardware configurations.
 
-## Parallel Build Settings
+# # Parallel Build Settings
 
-### MAKE_JOBS
+# ## MAKE_JOBS
 
 Controls the number of parallel jobs used during compilation.
 
 **Default**: `0` (auto-detect via `nproc` or `sysctl -n hw.ncpu`)
 
-**Configuration hierarchy** (highest to lowest precedence):
-1. Environment variable: `export MAKE_JOBS=8`
-2. `.env.local` file: `MAKE_JOBS=8`
-3. `config.toml` file: `MAKE_JOBS = 8`
-4. `.env` file: `MAKE_JOBS=8`
-5. Auto-detection (default)
+**Configuration hierarchy** (highest to lowest precedence): 1.
+Environment variable: `export MAKE_JOBS=8` 2. `.env.local` file:
+`MAKE_JOBS=8` 3. `config.toml` file: `MAKE_JOBS = 8` 4. `.env` file:
+`MAKE_JOBS=8` 5. Auto-detection (default)
 
 **Example**:
-```bash
+
+``` bash
 # Use all available cores (auto-detect)
 MAKE_JOBS=0
 
@@ -35,16 +29,18 @@ MAKE_JOBS=4
 MAKE_JOBS=$(($(nproc) - 2))
 ```
 
-### CMAKE_BUILD_PARALLEL_LEVEL
+# ## CMAKE_BUILD_PARALLEL_LEVEL
 
-Controls the parallel level specifically for CMake builds (llama.cpp compilation).
+Controls the parallel level specifically for CMake builds (llama.cpp
+compilation).
 
 **Default**: `0` (uses `MAKE_JOBS` value)
 
 **Configuration hierarchy**: Same as `MAKE_JOBS`
 
 **Example**:
-```bash
+
+``` bash
 # Use MAKE_JOBS value (recommended)
 CMAKE_BUILD_PARALLEL_LEVEL=0
 
@@ -52,76 +48,85 @@ CMAKE_BUILD_PARALLEL_LEVEL=0
 CMAKE_BUILD_PARALLEL_LEVEL=6
 ```
 
-## Configuration Methods
+# # Configuration Methods
 
-### Method 1: Environment Variable (Temporary)
+# ## Method 1: Environment Variable (Temporary)
 
-```bash
+``` bash
 export MAKE_JOBS=8
 ./scripts/quickstart.sh --build-only
 ```
 
-### Method 2: .env.local (Per-Machine Persistent)
+# ## Method 2: .env.local (Per-Machine Persistent)
 
 Create or edit `.env.local`:
-```bash
+
+``` bash
 # Optimize for 12-core CPU, but leave 2 cores free
 MAKE_JOBS=10
 CMAKE_BUILD_PARALLEL_LEVEL=10
 ```
 
-### Method 3: config.toml (Repository-Wide)
+# ## Method 3: config.toml (Repository-Wide)
 
 Edit `config.toml`:
-```toml
+
+``` toml
 # Build configuration
 MAKE_JOBS = 8
 CMAKE_BUILD_PARALLEL_LEVEL = 8
 ```
 
-## Performance Tips
+# # Performance Tips
 
-### Optimal Settings by Hardware
+# ## Optimal Settings by Hardware
 
 **High-end workstation** (16+ cores, 32+ GB RAM):
-```bash
+
+``` bash
 MAKE_JOBS=0  # Use all cores
 ```
 
 **Mid-range desktop** (8-12 cores, 16 GB RAM):
-```bash
+
+``` bash
 MAKE_JOBS=$(($(nproc) - 2))  # Leave 2 cores for system
 ```
 
 **Laptop/thermal-constrained** (4-8 cores):
-```bash
+
+``` bash
 MAKE_JOBS=4  # Limit to prevent thermal throttling
 ```
 
 **Raspberry Pi / embedded** (4 cores, limited RAM):
-```bash
+
+``` bash
 MAKE_JOBS=2  # Conservative to avoid OOM
 ```
 
-### Memory Considerations
+# ## Memory Considerations
 
-Each parallel compilation job requires approximately **1-2 GB RAM** for C++ builds.
+Each parallel compilation job requires approximately **1-2 GB RAM** for
+C++ builds.
 
 **Formula**:
-```bash
+
+``` bash
 MAKE_JOBS = min(CPU_CORES, RAM_GB / 2)
 ```
 
 **Example** (8 cores, 8 GB RAM):
-```bash
+
+``` bash
 MAKE_JOBS=4  # 8 GB / 2 = 4 max jobs
 ```
 
-### Thermal Management
+# ## Thermal Management
 
 For laptops or passively-cooled systems:
 
-```bash
+``` bash
 # Monitor CPU temperature during build
 watch -n 1 sensors
 
@@ -129,22 +134,24 @@ watch -n 1 sensors
 MAKE_JOBS=2
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Build crashes with "out of memory"
+# ## Build crashes with "out of memory"
 
 **Symptom**: Build process killed by OOM killer
 
 **Solution**: Reduce `MAKE_JOBS`:
-```bash
+
+``` bash
 MAKE_JOBS=$(($(nproc) / 2))
 ./scripts/quickstart.sh --force-build --prebuild-all
 ```
 
-### Build not using all cores
+# ## Build not using all cores
 
 **Diagnostic**:
-```bash
+
+``` bash
 # Check current setting
 go run ./cmd/config_helper make_jobs
 
@@ -153,14 +160,16 @@ htop  # or top
 ```
 
 **Solution**: Ensure `MAKE_JOBS=0` (auto-detect) or set explicitly:
-```bash
+
+``` bash
 MAKE_JOBS=$(nproc)
 ```
 
-### Slow incremental builds
+# ## Slow incremental builds
 
 **Solution**: Ensure `ccache` is installed and enabled:
-```bash
+
+``` bash
 # Install ccache (Debian/Ubuntu)
 sudo apt install ccache
 
@@ -168,21 +177,24 @@ sudo apt install ccache
 ./scripts/quickstart.sh --build-only 2>&1 | grep ccache
 ```
 
-## Implementation Details
+# # Implementation Details
 
 Build parallelism is managed via:
 
-1. **Viper configuration**: `pkg/config/config.go` provides `MakeJobs()` and `CMakeBuildParallelLevel()` helpers
-2. **Shell integration**: `scripts/bootstrap/setup_llama_cpp.sh` queries config via `cmd/config_helper`
-3. **Environment propagation**: Sets `CMAKE_BUILD_PARALLEL_LEVEL` and `MAKEFLAGS` for subprocesses
+1.  **Viper configuration**: `pkg/config/config.go` provides
+    `MakeJobs()` and `CMakeBuildParallelLevel()` helpers
+2.  **Shell integration**: `scripts/bootstrap/setup_llama_cpp.sh`
+    queries config via `cmd/config_helper`
+3.  **Environment propagation**: Sets `CMAKE_BUILD_PARALLEL_LEVEL` and
+    `MAKEFLAGS` for subprocesses
 
 **Config hierarchy** (as per AGENTS.md):
-```
-ENV vars > .env.local > config.toml > .env > viper.SetDefault() (code defaults)
-```
 
-## See Also
+    ENV vars > .env.local > config.toml > .env > viper.SetDefault() (code defaults)
 
-- [AGENTS.md](../../../AGENTS.md) - Environment configuration patterns
-- [LlamaCPP_Setup.md](LlamaCPP_Setup.md) - llama.cpp build details
-- [Config_Pattern_Comparison.md](Config_Pattern_Comparison.md) - Viper usage patterns
+# # See Also
+
+-   [AGENTS.md](../../../AGENTS.md) - Environment configuration patterns
+-   [LlamaCPP_Setup.md](LlamaCPP_Setup.md) - llama.cpp build details
+-   [Config_Pattern_Comparison.md](Config_Pattern_Comparison.md) - Viper
+    usage patterns

@@ -480,6 +480,15 @@ func Load() {
 	viper.SetDefault("LLMD_SMALL_MODEL", "meta-llama/Llama-3.1-8B-Instruct")
 	viper.SetDefault("LLMD_BIG_MODEL", "meta-llama/Llama-3.1-70B-Instruct")
 	viper.SetDefault("LLMD_API_KEY", "")
+	viper.SetDefault("LLMD_EMBEDDING_MICRO_ENDPOINT", "http://embed_server:8125/v1/embeddings")
+	viper.SetDefault("LLMD_EMBEDDING_MICRO_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+	viper.SetDefault("LLMD_EMBEDDING_SMALL_ENDPOINT", "http://ollama:11434/api/embeddings")
+	viper.SetDefault("LLMD_EMBEDDING_SMALL_MODEL", "nomic-ai/nomic-embed-text-v1.5")
+	viper.SetDefault("LLMD_EMBEDDING_LB_STRATEGY", "round-robin")
+	viper.SetDefault("LLMD_EMBEDDING_BATCH_SIZE", 16)
+	viper.SetDefault("LLMD_EMBEDDING_BATCH_TIMEOUT_MS", 50)
+	viper.SetDefault("LLMD_RERANKING_ENDPOINT", "http://rerank_server:8126/v1/rerank")
+	viper.SetDefault("LLMD_RERANKING_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 
 	// LocalAI Backend Configuration (added 2025-10-21, LocalAI integration)
 	viper.SetDefault("LOCALAI_URL", "http://localhost:8080")
@@ -815,6 +824,7 @@ func Load() {
 	viper.SetDefault("LATENT_REASONING_ENABLE", "1")
 	viper.SetDefault("LATENT_REASONER_ADDR", "localhost:9105")
 	viper.SetDefault("LATENT_REASONER_ENDPOINT", "http://localhost:5001/reason")
+	viper.SetDefault("LATENT_REASONING_MODE", "auto")
 	viper.SetDefault("LATENT_CONFIDENCE_ACCEPT", 0.78)
 	viper.SetDefault("LATENT_REASONING_THRESHOLD", 0.3)
 	viper.SetDefault("LATENT_REASONING_MIN_DOCS", 0)
@@ -1352,6 +1362,16 @@ func LatentReasonerEnabled() bool { return viper.GetBool("LATENT_REASONER_ENABLE
 func LatentReasoningPipelineEnabled() bool {
 	value := strings.TrimSpace(viper.GetString("LATENT_REASONING_ENABLE"))
 	return value == "" || value == "1"
+}
+
+// LatentReasoningMode returns the configured latent reasoning mode.
+// Supported values: auto, steer, ccot, coconut, hybrid (case-insensitive).
+func LatentReasoningMode() string {
+	mode := strings.TrimSpace(viper.GetString("LATENT_REASONING_MODE"))
+	if mode == "" {
+		return "auto"
+	}
+	return strings.ToLower(mode)
 }
 
 // LatentReasonerEndpoint returns the HTTP endpoint for the latent reasoner service.
@@ -2035,6 +2055,68 @@ func LocalAIEnabled() bool {
 // Default: false
 func LLMDEnabled() bool {
 	return viper.GetBool("LLMD_ENABLED")
+}
+
+// LLMDAPIKey returns the API key used for llm-d Gateway authentication.
+func LLMDAPIKey() string {
+	return strings.TrimSpace(viper.GetString("LLMD_API_KEY"))
+}
+
+// LLMDEmbeddingMicroEndpoint returns the configured micro-tier embedding endpoint.
+func LLMDEmbeddingMicroEndpoint() string {
+	return strings.TrimSpace(viper.GetString("LLMD_EMBEDDING_MICRO_ENDPOINT"))
+}
+
+// LLMDEmbeddingMicroModel returns the micro-tier embedding model identifier.
+func LLMDEmbeddingMicroModel() string {
+	return strings.TrimSpace(viper.GetString("LLMD_EMBEDDING_MICRO_MODEL"))
+}
+
+// LLMDEmbeddingSmallEndpoint returns the configured small-tier embedding endpoint.
+func LLMDEmbeddingSmallEndpoint() string {
+	return strings.TrimSpace(viper.GetString("LLMD_EMBEDDING_SMALL_ENDPOINT"))
+}
+
+// LLMDEmbeddingSmallModel returns the small-tier embedding model identifier.
+func LLMDEmbeddingSmallModel() string {
+	return strings.TrimSpace(viper.GetString("LLMD_EMBEDDING_SMALL_MODEL"))
+}
+
+// LLMDRerankingEndpoint returns the configured reranking endpoint.
+func LLMDRerankingEndpoint() string {
+	return strings.TrimSpace(viper.GetString("LLMD_RERANKING_ENDPOINT"))
+}
+
+// LLMDRerankingModel returns the reranking model identifier.
+func LLMDRerankingModel() string {
+	return strings.TrimSpace(viper.GetString("LLMD_RERANKING_MODEL"))
+}
+
+// LLMDEmbeddingStrategy returns the distributed embedding load balancing strategy.
+func LLMDEmbeddingStrategy() string {
+	strategy := strings.TrimSpace(strings.ToLower(viper.GetString("LLMD_EMBEDDING_LB_STRATEGY")))
+	if strategy == "" {
+		return "round-robin"
+	}
+	return strategy
+}
+
+// LLMDEmbeddingBatchSize returns the batch size used for distributed embedding workers.
+func LLMDEmbeddingBatchSize() int {
+	size := viper.GetInt("LLMD_EMBEDDING_BATCH_SIZE")
+	if size <= 0 {
+		return 1
+	}
+	return size
+}
+
+// LLMDEmbeddingBatchTimeout returns the batch timeout for distributed embedding workers.
+func LLMDEmbeddingBatchTimeout() time.Duration {
+	timeoutMS := viper.GetInt("LLMD_EMBEDDING_BATCH_TIMEOUT_MS")
+	if timeoutMS <= 0 {
+		timeoutMS = 50
+	}
+	return time.Duration(timeoutMS) * time.Millisecond
 }
 
 // Ollama Backend Configuration Getters (added 2025-10-21, backend abstraction)

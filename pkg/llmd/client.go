@@ -16,9 +16,10 @@ import (
 
 // Client is an HTTP client for llm-d Gateway API
 type Client struct {
-	baseURL    string
-	httpClient *http.Client
-	apiKey     string
+	baseURL      string
+	httpClient   *http.Client
+	streamClient *http.Client
+	apiKey       string
 }
 
 // ClientOption configures a Client
@@ -28,6 +29,16 @@ type ClientOption func(*Client)
 func WithHTTPClient(client *http.Client) ClientOption {
 	return func(c *Client) {
 		c.httpClient = client
+		if c.streamClient == nil {
+			c.streamClient = cloneHTTPClient(client, 0)
+		}
+	}
+}
+
+// WithStreamingHTTPClient sets the streaming HTTP client (used for SSE).
+func WithStreamingHTTPClient(client *http.Client) ClientOption {
+	return func(c *Client) {
+		c.streamClient = client
 	}
 }
 
@@ -56,7 +67,21 @@ func NewClient(baseURL string, opts ...ClientOption) *Client {
 		opt(c)
 	}
 
+	if c.streamClient == nil {
+		c.streamClient = cloneHTTPClient(c.httpClient, 0)
+	}
+
 	return c
+}
+
+func cloneHTTPClient(src *http.Client, timeout time.Duration) *http.Client {
+	if src == nil {
+		return &http.Client{Timeout: timeout}
+	}
+
+	clone := *src
+	clone.Timeout = timeout
+	return &clone
 }
 
 // Completions performs a blocking completion request
@@ -175,12 +200,7 @@ func (c *Client) CompletionsStream(ctx context.Context, req *CompletionRequest) 
 		httpReq.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
 
-	// Use a client with no timeout for streaming (rely on context cancellation)
-	streamClient := &http.Client{
-		Timeout: 0,
-	}
-
-	httpResp, err := streamClient.Do(httpReq)
+	httpResp, err := c.streamClient.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("do request: %w", err)
 	}
@@ -239,6 +259,61 @@ func (c *Client) Models(ctx context.Context) (*ModelsResponse, error) {
 	}
 
 	var resp ModelsResponse
+	if err := json.NewDecoder(httpResp.Body).Decode(&resp); err != nil {
+		return nil, fmt.Errorf("decode response: %w", err)
+	}
+
+	return &resp, nil
+}
+
+// Embeddings computes vector embeddings for the provided input using /v1/embeddings.
+//
+// Example:
+//
+//	resp, err := client.Embeddings(ctx, &llmd.EmbeddingRequest{
+//	    Model: "sentence-transformers/all-MiniLM-L6-v2",
+//	    Input: []string{"hello world"},
+//	})
+//
+// Returns:
+//   - *EmbeddingResponse: Embedding vectors and metadata
+//   - error: HTTP error, validation error, or context error
+func (c *Client) Embeddings(ctx context.Context, req *EmbeddingRequest) (*EmbeddingResponse, error) {
+	if err := req.Validate(); err != nil {
+		return nil, fmt.Errorf("validate request: %w", err)
+	}
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/v1/embeddings", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+	if c.apiKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.apiKey)
+	}
+
+	httpResp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("do request: %w", err)
+	}
+	defer httpResp.Body.Close()
+
+	if httpResp.StatusCode < 200 || httpResp.StatusCode >= 300 {
+		bodyBytes, _ := io.ReadAll(httpResp.Body)
+		return nil, &HTTPError{
+			StatusCode: httpResp.StatusCode,
+			Status:     httpResp.Status,
+			Body:       string(bodyBytes),
+		}
+	}
+
+	var resp EmbeddingResponse
 	if err := json.NewDecoder(httpResp.Body).Decode(&resp); err != nil {
 		return nil, fmt.Errorf("decode response: %w", err)
 	}

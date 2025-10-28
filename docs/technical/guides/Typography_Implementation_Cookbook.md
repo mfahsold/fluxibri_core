@@ -1,25 +1,26 @@
----
-title: Typography Implementation Cookbook
-summary: Practical steps to adopt the Noto‑based global type system in apps and docs.
-updated: 2025-09-24
----
-
 # Typography Implementation Cookbook
 
-This cookbook turns the Global Typography Guidelines into concrete steps for product UIs and docs. It standardizes on Noto Sans (UI/body), Noto Serif Display (headings), and a mono face (Noto Sans Mono or Roboto Mono). Keep families few and weights limited (400/500/700) and use CSS variables to stay consistent.
+This cookbook turns the Global Typography Guidelines into concrete steps
+for product UIs and docs. It standardizes on Noto Sans (UI/body), Noto
+Serif Display (headings), and a mono face (Noto Sans Mono or Roboto
+Mono). Keep families few and weights limited (400/500/700) and use CSS
+variables to stay consistent.
 
-## 1) Choose and load fonts
+# # 1) Choose and load fonts
 
-- Self‑host for control and privacy:
-  - Download variable fonts (WOFF2) for: Noto Sans, Noto Serif Display, Noto Sans Mono.
-  - Subset per script (Latin, CJK, Arabic, Devanagari, …) and define `unicode-range` to ship only needed glyphs.
-  - Use `font-display: swap` and cache aggressively.
-  - Production policy: self‑host only — do not rely on external CDNs in production.
-  - Docs pipeline: run `scripts/bootstrap/get_fonts.sh` to fetch WOFF2 locally and generate `docs/assets/css/fonts.css`.
+-   Self‑host for control and privacy:
+    - Download variable fonts (WOFF2) for: Noto Sans, Noto Serif
+        Display, Noto Sans Mono.
+    - Subset per script (Latin, CJK, Arabic, Devanagari, ...) and
+        define `unicode-range` to ship only needed glyphs.
+    - Use `font-display: swap` and cache aggressively.
+    - Production policy: self‑host only --- do not rely on external
+        CDNs in production.
+    - Docs pipeline: run `scripts/bootstrap/get_fonts.sh` to fetch
+        WOFF2 locally and generate `docs/assets/css/fonts.css`.
+-   CDN for quick starts (can be swapped for self‑hosting later):
 
-- CDN for quick starts (can be swapped for self‑hosting later):
-
-```html
+``` html
 <!-- Variable Noto families (weights and axes can be trimmed) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,9 +31,9 @@ This cookbook turns the Global Typography Guidelines into concrete steps for pro
   &display=swap" rel="stylesheet">
 ```
 
-## 2) Define tokens (CSS variables)
+# # 2) Define tokens (CSS variables)
 
-```css
+``` css
 :root {
   --font-sans: "Noto Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Noto Serif Display", "Noto Serif", Georgia, serif;
@@ -86,13 +87,14 @@ pre { background: #F5F5F5; padding: .5rem .75rem; border-radius: 4px; overflow: 
 .num { font-variant-numeric: tabular-nums; }
 ```
 
-Tip: Keep the token names stable. Apps can remap families or sizes at one place without touching component CSS.
+Tip: Keep the token names stable. Apps can remap families or sizes at
+one place without touching component CSS.
 
-## 3) Per‑script loading with unicode‑range
+# # 3) Per‑script loading with unicode‑range
 
 Self‑hosted example (Latin + Arabic + CJK, illustrative ranges):
 
-```css
+``` css
 @font-face {
   font-family: "Noto Sans Var";
   src: url("/fonts/NotoSans-VariableLatin.woff2") format("woff2-variations");
@@ -115,39 +117,48 @@ Self‑hosted example (Latin + Arabic + CJK, illustrative ranges):
 
 Optical size (opsz) tuning when needed:
 
-```css
+``` css
 /* Example: slightly increase optical size for small text in dense UIs */
 small { font-variation-settings: "opsz" 14; }
 ```
 
-## 4) MkDocs integration (docs site)
+# # 4) MkDocs integration (docs site)
 
-- Add tokens to `docs/assets/css/custom.css` or a new CSS file via `mkdocs.yml` → `extra_css`.
-- Keep headings and body families aligned with the guidelines; Material for MkDocs variables can be overridden safely via additional CSS.
-- Use `.prose` wrappers and `max-width: 70ch` for long‑form pages.
+-   Add tokens to `docs/assets/css/custom.css` or a new CSS file via
+    `mkdocs.yml` → `extra_css`.
+-   Keep headings and body families aligned with the guidelines;
+    Material for MkDocs variables can be overridden safely via
+    additional CSS.
+-   Use `.prose` wrappers and `max-width: 70ch` for long‑form pages.
 
-## 5) App integration (web frontends)
+# # 5) App integration (web frontends)
 
-- Global CSS: define tokens once (e.g., in `:root`) and apply to `body`, headings and code.
-- Component libraries: prefer consuming tokens via CSS vars; avoid hard‑coding font families or absolute pixel sizes.
-- Accessibility:
-  - Respect WCAG AA contrast (≥ 4.5:1 body, ≥ 3:1 large text).
-  - Keep link underlines; ensure focus outlines are visible against backgrounds.
+-   Global CSS: define tokens once (e.g., in `:root`) and apply to
+    `body`, headings and code.
+-   Component libraries: prefer consuming tokens via CSS vars; avoid
+    hard‑coding font families or absolute pixel sizes.
+-   Accessibility:
+    - Respect WCAG AA contrast (≥ 4.5:1 body, ≥ 3:1 large text).
+    - Keep link underlines; ensure focus outlines are visible against
+        backgrounds.
 
-## 6) Performance recommendations
+# # 6) Performance recommendations
 
-- Subset and compress: WOFF2 only; split by script and weight range needed.
-- Lazy‑load rarely used scripts; preconnect to font CDNs if used.
-- Use `font-display: swap` for fast first paint; measure CLS and FOUT.
+-   Subset and compress: WOFF2 only; split by script and weight range
+    needed.
+-   Lazy‑load rarely used scripts; preconnect to font CDNs if used.
+-   Use `font-display: swap` for fast first paint; measure CLS and FOUT.
 
-## 7) Sanity checklist
+# # 7) Sanity checklist
 
-- [ ] Head/body/mono families wired via CSS variables
-- [ ] 400/500/700 weights only (unless display)
-- [ ] Text containers capped at ~70ch; `line-height` 1.5–1.6
-- [ ] Per‑script subsets with `unicode-range`
-- [ ] WCAG contrast and link underlines verified
-- [ ] Numbers in tables use `tabular-nums`
-- [ ] Optical sizing enabled where supported (`font-optical-sizing: auto`)
+-   [ ] Head/body/mono families wired via CSS variables
+-   [ ] 400/500/700 weights only (unless display)
+-   [ ] Text containers capped at \~70ch; `line-height` 1.5--1.6
+-   [ ] Per‑script subsets with `unicode-range`
+-   [ ] WCAG contrast and link underlines verified
+-   [ ] Numbers in tables use `tabular-nums`
+-   [ ] Optical sizing enabled where supported
+    (`font-optical-sizing: auto`)
 
-Takeaway: Define tokens once, subset thoughtfully, and keep the weight palette small. Everything else becomes maintainable by design.
+Takeaway: Define tokens once, subset thoughtfully, and keep the weight
+palette small. Everything else becomes maintainable by design.

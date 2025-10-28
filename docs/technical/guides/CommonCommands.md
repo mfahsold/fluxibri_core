@@ -1,25 +1,12 @@
----
-title: "Common Commands"
-summary: "Frequently used Fluxibri CLI commands and development workflows"
-importance: 8
-updated: 2025-10-15
-review:
-  needed: true
-  tags:
-    - health_cmds
-    - stack_control
-    - docker_compose
-  summary: "Canonical command reference; other guides should link here; move docker-compose specifics into advanced ops."
----
-
 # Common Commands
 
 *Frequently used Fluxibri CLI commands and development workflows*
 
-## 🚀 Quick Command Reference
+# # 🚀 Quick Command Reference
 
-### Project Setup
-```bash
+# ## Project Setup
+
+``` bash
 # One-shot complete setup (recommended)
 ./scripts/quickstart.sh
 
@@ -29,8 +16,9 @@ make deps                    # Install all dependencies
 make build                   # Build all components
 ```
 
-### Development Workflow
-```bash
+# ## Development Workflow
+
+``` bash
 # Start development environment
 ./fluxibri dev-up
 
@@ -45,8 +33,9 @@ make fmt               # Format code only
 make static            # Linting and static analysis
 ```
 
-### Container Operations
-```bash
+# ## Container Operations
+
+``` bash
 # Start production stack
 ./fluxibri up --preflight
 
@@ -59,8 +48,9 @@ docker ps | grep fluxibri
 docker-compose logs orchestrator
 ```
 
-### Diagnostics & Troubleshooting
-```bash
+# ## Diagnostics & Troubleshooting
+
+``` bash
 # System health check
 ./fluxibri doctor        # Environment validation
 ./fluxibri self-check    # Service health
@@ -74,10 +64,11 @@ docker-compose logs -f orchestrator
 tail -f logs/fluxibri.log
 ```
 
-## 📋 Development Workflow Commands
+# # 📋 Development Workflow Commands
 
-### Daily Development Cycle
-```bash
+# ## Daily Development Cycle
+
+``` bash
 # 1. Pull latest changes
 git pull origin main
 
@@ -101,8 +92,9 @@ make test
 git push origin feature/your-branch
 ```
 
-### Contributing Workflow
-```bash
+# ## Contributing Workflow
+
+``` bash
 # Fork and clone repository
 git clone https://github.com/yourusername/fluxibri_core.git
 cd fluxibri_core
@@ -131,10 +123,11 @@ git commit -s -m "feat: add your feature description"
 git push origin feature/your-feature-name
 ```
 
-## 🏗️ Build System Commands
+# # 🏗️ Build System Commands
 
-### Standard Build
-```bash
+# ## Standard Build
+
+``` bash
 # Build all components
 make build
 
@@ -148,8 +141,9 @@ make clean
 make build
 ```
 
-### Optimized Builds
-```bash
+# ## Optimized Builds
+
+``` bash
 # Release build (with optimizations)
 CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" ./cmd/fluxibri
 
@@ -161,8 +155,9 @@ GOOS=linux GOARCH=arm64 go build ./cmd/fluxibri
 GOOS=darwin GOARCH=arm64 go build ./cmd/fluxibri
 ```
 
-### Build Troubleshooting
-```bash
+# ## Build Troubleshooting
+
+``` bash
 # Check build dependencies
 make check-build-deps
 
@@ -173,10 +168,11 @@ go build -x -v ./cmd/fluxibri 2>&1 | head -50
 pkg-config --list-all | grep llama
 ```
 
-## 🧪 Testing Commands
+# # 🧪 Testing Commands
 
-### Test Categories
-```bash
+# ## Test Categories
+
+``` bash
 # Unit tests only (fast)
 go test ./pkg/... -short
 
@@ -193,8 +189,9 @@ make bench
 make test-cgo
 ```
 
-### Test Debugging
-```bash
+# ## Test Debugging
+
+``` bash
 # Run test with verbose output
 go test -v ./pkg/config/
 
@@ -209,8 +206,9 @@ go test -count=5 ./pkg/orchestrator/  # Run multiple times
 make test-verbose                    # Detailed test output
 ```
 
-### Coverage & Quality
-```bash
+# ## Coverage & Quality
+
+``` bash
 # Generate coverage report
 go test -coverprofile=coverage.out ./...
 go tool cover -html=coverage.out -o coverage.html
@@ -223,10 +221,11 @@ make staticcheck    # Static analysis
 make govet         # Standard vet checks
 ```
 
-## 🔧 Configuration & Environment
+# # 🔧 Configuration & Environment
 
-### Environment Setup
-```bash
+# ## Environment Setup
+
+``` bash
 # Load development environment
 set -a && source .env.local && set +a
 
@@ -240,8 +239,9 @@ set -a && source .env.local && set +a
 FLU_XIBRI_LOG_LEVEL=debug ./fluxibri up
 ```
 
-### Configuration Management
-```bash
+# ## Configuration Management
+
+``` bash
 # Validate configuration
 ./fluxibri config validate
 
@@ -255,10 +255,11 @@ FLU_XIBRI_LOG_LEVEL=debug ./fluxibri up
 ./fluxibri config reset
 ```
 
-## 📊 Monitoring & Observability
+# # 📊 Monitoring & Observability
 
-### Service Monitoring
-```bash
+# ## Service Monitoring
+
+``` bash
 # Health status
 curl http://localhost:8080/health
 
@@ -269,8 +270,9 @@ curl http://localhost:9090/metrics
 curl http://localhost:8080/debug/service-registry
 ```
 
-### Log Analysis
-```bash
+# ## Log Analysis
+
+``` bash
 # Follow logs
 docker-compose logs -f orchestrator
 
@@ -282,8 +284,9 @@ docker stats
 htop
 ```
 
-### Benchmarking
-```bash
+# ## Benchmarking
+
+``` bash
 # Quick benchmark
 make bench-quick
 
@@ -294,10 +297,11 @@ make bench
 go test -bench=. -benchmem ./pkg/warpstore/
 ```
 
-## 🚀 Operational Commands
+# # 🚀 Operational Commands
 
-### Production Deployment
-```bash
+# ## Production Deployment
+
+``` bash
 # Preflight checks
 ./fluxibri doctor
 
@@ -310,8 +314,9 @@ docker-compose up -d worker
 ./fluxibri up --check-only
 ```
 
-### Backup & Recovery
-```bash
+# ## Backup & Recovery
+
+``` bash
 # Backup data
 ./scripts/backup.sh
 
@@ -323,8 +328,9 @@ docker-compose down
 ./scripts/restore.sh /path/to/backup
 ```
 
-### Maintenance Operations
-```bash
+# ## Maintenance Operations
+
+``` bash
 # Graceful shutdown
 docker-compose down --timeout 30
 
@@ -335,10 +341,11 @@ docker-compose restart orchestrator
 ./scripts/rolling-update.sh
 ```
 
-## 🐛 Emergency Commands
+# # 🐛 Emergency Commands
 
-### Service Recovery
-```bash
+# ## Service Recovery
+
+``` bash
 # Quick system restart
 docker-compose down && docker-compose up -d
 
@@ -350,8 +357,9 @@ docker-compose up --build --force-recreate
 docker-compose logs --tail=1000 > emergency_logs.txt
 ```
 
-### Debug Mode
-```bash
+# ## Debug Mode
+
+``` bash
 # Maximum logging
 export FLUXIBRI_LOG_LEVEL=trace
 export RUST_LOG=debug
@@ -363,10 +371,11 @@ export RUST_LOG=debug
 PRESERVE_LOGS=1 make test
 ```
 
-## 📚 Development Helper Commands
+# # 📚 Development Helper Commands
 
-### Documentation
-```bash
+# ## Documentation
+
+``` bash
 # Build documentation
 make docs
 
@@ -380,8 +389,9 @@ mkdocs serve
 make docs-api
 ```
 
-### Code Quality
-```bash
+# ## Code Quality
+
+``` bash
 # Format code
 make fmt
 
@@ -396,10 +406,11 @@ go mod tidy
 go mod why ./pkg/worker
 ```
 
-## 🎯 Command Patterns
+# # 🎯 Command Patterns
 
-### Common Flag Patterns
-```bash
+# ## Common Flag Patterns
+
+``` bash
 # Quiet execution (no interactive prompts)
 ./fluxibri up --yes --quiet
 
@@ -413,8 +424,9 @@ go mod why ./pkg/worker
 FLU_XIBRI_WORKER_COUNT=4 ./fluxibri up
 ```
 
-### Command Chaining
-```bash
+# ## Command Chaining
+
+``` bash
 # Setup → Test → Build → Deploy
 make deps && make test-quick && make build && ./fluxibri up
 
@@ -425,15 +437,18 @@ make clean && make build && make test && ./fluxibri dev-up
 ./fluxibri doctor && docker-compose pull && docker-compose up -d && ./fluxibri self-check
 ```
 
----
+------------------------------------------------------------------------
 
-Note: Prefer the Fluxibri TUI/CLI to manage the stack; avoid manual docker compose.
+Note: Prefer the Fluxibri TUI/CLI to manage the stack; avoid manual
+docker compose.
 
-*This command reference is automatically maintained. Last updated: 2025-10-15*
+*This command reference is automatically maintained. Last updated:
+2025-10-15*
 
-## Quick Reference
-- **Setup**: `./scripts/quickstart.sh`
-- **Develop**: `./fluxibri dev-up`
-- **Test**: `make test-quick`
-- **Deploy**: `./fluxibri up --preflight`
-- **Debug**: `./fluxibri doctor`
+# # Quick Reference
+
+-   **Setup**: `./scripts/quickstart.sh`
+-   **Develop**: `./fluxibri dev-up`
+-   **Test**: `make test-quick`
+-   **Deploy**: `./fluxibri up --preflight`
+-   **Debug**: `./fluxibri doctor`

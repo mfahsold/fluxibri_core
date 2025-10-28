@@ -1,24 +1,29 @@
 # Changelog: Docker Image Tagging & Registry Push Robustness
 
-**Date**: 2025-10-07  
-**Type**: Bugfix + Robustness Improvement  
+**Date**: 2025-10-07 **Type**: Bugfix + Robustness Improvement
 **Component**: Build System (`pkg/builder/build.go`, `.env`, quickstart)
 
-## Problem
+# # Problem
 
-Docker builds completed successfully but images were **not available** for `docker-compose` or `./fluxibri up`:
+Docker builds completed successfully but images were **not available**
+for `docker-compose` or `./fluxibri up`:
 
-1. **Root Cause**: `.env` had `TAG=latest` hardcoded, overriding git-hash derivation
-2. **Symptom**: Images pushed to registry with `:latest` tag only, not with commit hash
-3. **Impact**: `docker images` showed old images, `tagImagesAsLatest()` failed silently
-4. **Silent Failure**: No validation that images reached registry with correct tags
+1.  **Root Cause**: `.env` had `TAG=latest` hardcoded, overriding
+    git-hash derivation
+2.  **Symptom**: Images pushed to registry with `:latest` tag only, not
+    with commit hash
+3.  **Impact**: `docker images` showed old images, `tagImagesAsLatest()`
+    failed silently
+4.  **Silent Failure**: No validation that images reached registry with
+    correct tags
 
-## Solution
+# # Solution
 
-### 1. Fixed TAG Derivation Logic (`pkg/builder/build.go`)
+# ## 1. Fixed TAG Derivation Logic (`pkg/builder/build.go`)
 
 **Before**:
-```go
+
+``` go
 if strings.TrimSpace(viper.GetString("TAG")) == "" {
     envBase = append(envBase, fmt.Sprintf("TAG=%s", gitShort()))
 }
@@ -27,7 +32,8 @@ if strings.TrimSpace(viper.GetString("TAG")) == "" {
 **Problem**: If `TAG=latest` in `.env`, git-hash was never used.
 
 **After**:
-```go
+
+``` go
 tagValue := strings.TrimSpace(viper.GetString("TAG"))
 if tagValue == "" || tagValue == "auto" || tagValue == "latest" {
     tagValue = gitShort()
@@ -38,48 +44,51 @@ if tagValue == "" || tagValue == "auto" || tagValue == "latest" {
 envBase = append(envBase, fmt.Sprintf("TAG=%s", tagValue))
 ```
 
-**Improvement**: Treats "auto" and "latest" as "derive from git", only respects explicit tags.
+**Improvement**: Treats "auto" and "latest" as "derive from git", only
+respects explicit tags.
 
-### 2. Updated .env Default (`/.env`)
+# ## 2. Updated .env Default (`/.env`)
 
 **Before**:
-```bash
+
+``` bash
 TAG=latest  # Hardcoded, caused the bug
 ```
 
 **After**:
-```bash
-#TAG=auto   # Commented out, derives from git automatically
+
+``` bash
+# TAG=auto   # Commented out, derives from git automatically
 ```
 
-**Rationale**: Dev builds should **always** be versioned with commit hash for reproducibility.
+**Rationale**: Dev builds should **always** be versioned with commit
+hash for reproducibility.
 
-### 3. Added Post-Build Validation (`pkg/builder/build.go`)
+# ## 3. Added Post-Build Validation (`pkg/builder/build.go`)
 
-New `validateRegistryImages(tag, verbose)` function:
-- Queries registry HTTP API (`/v2/<service>/tags/list`)
-- Verifies core services (worker_big, worker_small, orchestrator) have correct tag
-- **Non-fatal** but warns if images missing (BuildKit cache vs registry mismatch)
-- Provides clear error messages for debugging
+New `validateRegistryImages(tag, verbose)` function: - Queries registry
+HTTP API (`/v2/<service>/tags/list`) - Verifies core services
+(worker_big, worker_small, orchestrator) have correct tag -
+**Non-fatal** but warns if images missing (BuildKit cache vs registry
+mismatch) - Provides clear error messages for debugging
 
 **Example output**:
-```
-ℹ️  Using git-hash tag: 2f96fc96
-[... build output ...]
-✅ Registry validation passed - all images tagged correctly
-```
+
+    ℹ️  Using git-hash tag: 2f96fc96
+    [... build output ...]
+    ✅ Registry validation passed - all images tagged correctly
 
 Or on failure:
-```
-⚠️  Build succeeded but image validation failed: images not in registry: fluxibri-worker_big:2f96fc96
-    Images may be in BuildKit cache but not in registry.
-    This is non-fatal but may cause issues with docker-compose.
-```
 
-## Testing
+    ⚠️  Build succeeded but image validation failed: images not in registry: fluxibri-worker_big:2f96fc96
+        Images may be in BuildKit cache but not in registry.
+        This is non-fatal but may cause issues with docker-compose.
 
-### Before Fix
-```bash
+# # Testing
+
+# ## Before Fix
+
+``` bash
 $ grep TAG= .env
 TAG=latest
 
@@ -94,10 +103,11 @@ localhost:5000/fluxibri-worker_big   latest   7a79f2f49f08   3 hours ago   224MB
 # ^^^ Old image! New build didn't update :latest
 ```
 
-### After Fix
-```bash
+# ## After Fix
+
+``` bash
 $ grep TAG= .env
-#TAG=auto
+# TAG=auto
 
 $ ./scripts/quickstart.sh --build-only
 ℹ️  Using git-hash tag: 2f96fc96
@@ -113,41 +123,46 @@ $ docker pull localhost:5000/fluxibri-worker_big:2f96fc96
 Status: Downloaded newer image for localhost:5000/fluxibri-worker_big:2f96fc96
 ```
 
-## Impact
+# # Impact
 
-- ✅ **Dev builds now properly versioned** with git commit hash
-- ✅ **Silent failures caught** with post-build validation
-- ✅ **Clear error messages** when registry push fails
-- ✅ **Reproducible builds** - can always trace image → commit
-- ✅ **Backward compatible** - explicit TAG overrides still work
+-   ✅ **Dev builds now properly versioned** with git commit hash
+-   ✅ **Silent failures caught** with post-build validation
+-   ✅ **Clear error messages** when registry push fails
+-   ✅ **Reproducible builds** - can always trace image → commit
+-   ✅ **Backward compatible** - explicit TAG overrides still work
 
-## Follow-Up Work
+# # Follow-Up Work
 
-- [ ] Add `make validate-images` target for manual checks
-- [ ] Extend validation to all services (not just core 3)
-- [ ] Add pre-build registry health check (fail-fast if registry down)
-- [ ] Document TAG override for production releases in AGENTS.md
+-   [ ] Add `make validate-images` target for manual checks
+-   [ ] Extend validation to all services (not just core 3)
+-   [ ] Add pre-build registry health check (fail-fast if registry down)
+-   [ ] Document TAG override for production releases in AGENTS.md
 
-## Related Issues
+# # Related Issues
 
-This fix resolves the "Docker build succeeds but images not found" issue during Vulkan/OpenCL Docker build iterations (7 failed attempts before discovering root cause).
+This fix resolves the "Docker build succeeds but images not found" issue
+during Vulkan/OpenCL Docker build iterations (7 failed attempts before
+discovering root cause).
 
-## Migration Guide
+# # Migration Guide
 
 **For local development** (recommended):
-```bash
+
+``` bash
 # .env or .env.local
-#TAG=auto  # Or just remove the TAG line entirely
+# TAG=auto  # Or just remove the TAG line entirely
 ```
 
 **For production releases**:
-```bash
+
+``` bash
 # Explicit tag for release
 TAG=v1.2.3
 ```
 
 **For CI/CD**:
-```bash
+
+``` bash
 # Let CI set TAG from branch/PR
 export TAG=${GITHUB_SHA:0:8}
 ```

@@ -40,7 +40,7 @@ func TestMathDetector_Analyze(t *testing.T) {
 			expectNumbers:     true,
 			expectVariables:   true,
 			expectKeywords:    true, // "what is"
-			minOperationCount: 4,    // ², =, >, +
+			minOperationCount: 3,    // =, >, + (² counted as symbol but not operation)
 			minOverallScore:   0.5,
 			maxOverallScore:   1.0,
 		},

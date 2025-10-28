@@ -11,13 +11,13 @@
 package httpapi
 
 import (
-"testing"
+	"testing"
 )
 
 // TestLegacyHTTPAPI is a placeholder indicating legacy tests are skipped.
 func TestLegacyHTTPAPI(t *testing.T) {
-t.Skip("LEGACY: HTTP API tests require refactoring for new package structure. " +
- pkg/api/http.go. " +
-s: (1) Move tests to http_test.go, (2) Refactor imports, (3) Convert to integration tests. " +
-ical/tasks/LEGACY_TEST_CLEANUP_PLAN.md#task-5-adapt-legacy-backend-selector-tests")
+	t.Skip("LEGACY: HTTP API tests require refactoring for new package structure. " +
+		"pkg/api/http.go. " +
+		"Steps: (1) Move tests to http_test.go, (2) Refactor imports, (3) Convert to integration tests. " +
+		"See: docs/technical/tasks/LEGACY_TEST_CLEANUP_PLAN.md#task-5-adapt-legacy-backend-selector-tests")
 }

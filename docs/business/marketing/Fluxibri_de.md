@@ -11,7 +11,7 @@ Fluxibri – Energiebewusste KI. Lokal. Privat. Erneuerbar.
 Dieses Dokument sammelt die urspruenglichen deutschen Abschnitte aus `Fluxibri.md`.
 <!-- German translation of the branding research -->
 
-## Energiebewusste Serviceplattform
+# # Energiebewusste Serviceplattform
 *Ein Flux-Kolibri spürt die Sonne im Gefieder und zählt jedes Watt.*
 
 Fluxibri koppelt lokale Photovoltaik-Anlagen – vom Balkonkraftwerk bis zum Nachbarschaftsspeicher – direkt an den KI-Stack. Sensoren und Smart-Meter liefern kontinuierlich `pv_w`, `battery_soc` und Inverterdaten. Ein Forecast-Layer mischt Wetterprognosen, Verbrauchsmuster und Standortinformationen, sodass Honey Badger das verfügbare Strombudget für die nächsten Minuten und Stunden abschätzen kann.
@@ -22,7 +22,7 @@ Der Fluxi Kiosk verdeutlicht die Idee: Ein Raspberry Pi 5 bedient offline-first 
 
 Takeaway: Fluxibri verbindet Solardaten und KI-Orchestrierung zu einer Plattform, die Leistung nur dann hochfährt, wenn das lokale Netz es erlaubt – und damit Kosten wie CO₂ spart.
 
-## 5. Logo-Ideen im retro-modernen Stil
+# # 5. Logo-Ideen im retro-modernen Stil
 
 Für _Fluxibri_ lässt sich ein markantes Logo entwickeln, das die oben genannten Assoziationen einfängt. Gewünscht ist ein **retro-modern inspiriertes Design**, also eine Verbindung aus minimalistischer Moderne und verspielten Retro-Anklängen. Einige Konzeptvorschläge:
 
@@ -36,7 +36,7 @@ Für _Fluxibri_ lässt sich ein markantes Logo entwickeln, das die oben genannte
 
 Bei allen Vorschlägen gilt: **Weniger ist mehr.** Das Logo sollte als **einfaches, wiedererkennbares Emblem** funktionieren, das auch in einfarbigem Druck oder als Icon gut aussieht. Retro-modern bedeutet, nostalgische Details (z.B. ein Hauch 8-Bit-Stil, Vintage-Farben oder Anspielungen wie der Fluxkompensator) sparsam und geschickt einzusetzen, ohne dass das Design altmodisch wirkt. _Fluxibri_ bietet hier viel kreativen Spielraum: Von einem kleinen **Retro-Kolibri-Maskottchen** bis zu einer abstrakten Symbolmarke ist vieles denkbar, solange es die Kernideen – **Flux (Fluss, Energie) und Kolibri (Agilität, Lokales)** – vereint. Ein gelungenes Logo wird die DIY-Philosophie und die technische Raffinesse gleichermaßen spiegeln und damit dem Namen _Fluxibri_ ein einprägsames Gesicht geben.
 
-## Fazit
+# # Fazit
 
 Die Untersuchung zeigt, dass _Fluxibri_ ein **freier und vielversprechender Name** für das beschriebene Open-Source-Projekt ist. Er ist einzigartig und derzeit ungenutzt, birgt keine sprachlichen Fallstricke und transportiert passende Assoziationen von **Dynamik, Leichtigkeit und Innovationskraft**. Auch markenrechtlich spricht vieles dafür, dass _Fluxibri_ ohne Konflikte schützbar ist – sowohl in der EU als auch in Deutschland. Der Name klingt freundlich und technisch zugleich, was dem **Community-getriebenen und ambitionierten** Charakter des Projekts entgegenkommt. Mit einem durchdachten Logo im retro-modernen Stil kann _Fluxibri_ zu einer **starken Marke** aufgebaut werden, die DIY-Charme und High-Tech-Anspruch unter einem Dach vereint. Insgesamt scheint _Fluxibri_ sehr gut geeignet, um die Kombination aus KI, Energieoptimierung, verteilten Systemen und lokaler Intelligenz attraktiv nach außen zu repräsentieren.
 
@@ -49,7 +49,7 @@ Die Untersuchung zeigt, dass _Fluxibri_ ein **freier und vielversprechender Name
 - Beispiel für _Flux_-Name in KI/Energie (Fluxio)
 - Kolibri als bestehender Projektname (Lernplattform)
 
-## 1 Projekt-Essenz
+# # 1 Projekt-Essenz
 
 Stichwort
 
@@ -67,7 +67,7 @@ Persönlichkeit
 
 Clever · Zuverlässig · Künstlerisch-verspielt · Nachhaltig
 
-## 2 Namens-Rationale »Fluxibri«
+# # 2 Namens-Rationale »Fluxibri«
 
 Aspekt
 
@@ -89,11 +89,11 @@ Abgrenzung
 
 Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro-Vibe; verwechselt sich nicht mit IBM-Projekt Solibri.
 
-## 3 Visuelle Leitidee
+# # 3 Visuelle Leitidee
 
 "Ein energiegeladener Daten-Kolibri gleitet im stetigen Fluss digitaler Leiterbahnen."
 
-### 3.1 Logo-Varianten
+# ## 3.1 Logo-Varianten
 
 | Variante | Key‑Element | Einsatz |
 |----------|-------------|---------|
@@ -101,7 +101,7 @@ Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro-Vibe; v
 | Data‑Kolibri Emblem | Kreis‑Badge, abstrakte Flügel‑Streams | App‑Icon, Sticker |
 | Retro‑Modern Hummingbird | Körniger Flat‑Kolibri + Serif‑Font | Print‑Poster, Slides |
 
-### 3.2 Farbschema
+# ## 3.2 Farbschema
 
 Unser Kolibri glänzt in denselben Neonfarben wie im
 [Design Strategy](Flux_Design_Strategy.md#colour-palette).  Die folgenden
@@ -111,13 +111,13 @@ Beispiel-Badges zeigen, wie die Palette auf dunklem Grund wirkt.
 ![Data-Kolibri Emblem Beispiel](../../assets/brand_examples/data_kolibri_emblem.svg)
 ![Retro-Modern Hummingbird Beispiel](../../assets/brand_examples/retro_modern_hummingbird.svg)
 
-### 3.3 Typografie
+# ## 3.3 Typografie
 
 Headline – Space Grotesk (variable, techy)
 
 Body Text – IBM Plex Sans / Inter (Open-Source, gut lesbar)
 
-## 4 Tonfall & Storytelling-Hook
+# # 4 Tonfall & Storytelling-Hook
 
 Leicht retro-angehaucht ("Heim-Labor der Zukunft").
 
@@ -125,9 +125,9 @@ Optimistisch-gemeinschaftlich ("Baue deine eigene KI-Energie-Oase").
 
 Verantwortung & Lokalität herausstellen (Datenschutz, CO₂-Freiheit, DIY-Charme).
 
-## 5 Risiko-/Schutz-Checkliste
+# # 5 Risiko-/Schutz-Checkliste
 
-## 6 Nächste Schritte
+# # 6 Nächste Schritte
 
 Logo-Feinschliff (gewählte Variante vektorisieren, Farbalternativen, responsive Sizes).
 

@@ -1,81 +1,73 @@
----
-title: "Senior Task: DRY Refactoring of llm-d Helm Templates"
-summary: "Refactor InferencePool templates using Helm loops and helpers (2.5 hours)"
-updated: 2025-10-27
----
-
 # Senior Task: DRY Refactoring of llm-d Helm Templates
 
-**Assignee**: Senior Developer (AI Agent)  
-**Priority**: HIGH  
-**Estimated Time**: 2.5 hours  
-**Skills**: Helm templating, Go templates, Kubernetes CRDs  
-**Difficulty**: ⭐⭐⭐⭐⭐
+**Assignee**: Senior Developer (AI Agent) **Priority**: HIGH **Estimated
+Time**: 2.5 hours **Skills**: Helm templating, Go templates, Kubernetes
+CRDs **Difficulty**: ⭐⭐⭐⭐⭐
 
----
+------------------------------------------------------------------------
 
-## 🎯 **Objective**
+# # 🎯 **Objective**
 
-Refactor llm-d Helm templates to eliminate 90% code duplication by:
-1. Creating reusable Helm helpers in `_helpers.tpl`
-2. Converting 3 separate InferencePool CRDs into a single loop-based template
-3. Fixing hardcoded values and environment variable construction
-4. Reducing codebase from 416 lines → ~200 lines (-52%)
+Refactor llm-d Helm templates to eliminate 90% code duplication by: 1.
+Creating reusable Helm helpers in `_helpers.tpl` 2. Converting 3
+separate InferencePool CRDs into a single loop-based template 3. Fixing
+hardcoded values and environment variable construction 4. Reducing
+codebase from 416 lines → \~200 lines (-52%)
 
-**Goals**:
-- ✅ **DRY**: 90% reduction in duplicated blocks
-- ✅ **KISS**: Simple loop over tier configs
-- ✅ **Maintainable**: Update probe config once, applies to all tiers
-- ✅ **Correct**: Functionally identical output to current templates
+**Goals**: - ✅ **DRY**: 90% reduction in duplicated blocks - ✅
+**KISS**: Simple loop over tier configs - ✅ **Maintainable**: Update
+probe config once, applies to all tiers - ✅ **Correct**: Functionally
+identical output to current templates
 
----
+------------------------------------------------------------------------
 
-## 📋 **Prerequisites**
+# # 📋 **Prerequisites**
 
-- Helm 3.12+ installed
-- Deep understanding of Go template syntax (`range`, `printf`, `dict`)
-- Kubernetes Gateway API v1 knowledge
-- llm-d InferencePool CRD familiarity
+-   Helm 3.12+ installed
+-   Deep understanding of Go template syntax (`range`, `printf`, `dict`)
+-   Kubernetes Gateway API v1 knowledge
+-   llm-d InferencePool CRD familiarity
 
----
+------------------------------------------------------------------------
 
-## 🔍 **Phase 1: Analysis** (30 min)
+# # 🔍 **Phase 1: Analysis** (30 min)
 
-### **Current Problems Identified**
+# ## **Current Problems Identified**
 
-**Issue 1: Massive Code Duplication** (Critical)
-- **Location**: `llmd-inferencepools.yaml` (416 lines)
-- **Problem**: 90% identical code across micro/small/big tiers
-- **Duplicated blocks**: routing, monitoring, env, ports, probes, volumes (12 blocks × 3 tiers = 36 blocks)
-- **Impact**: Update health probe → must edit 9 places (3 probes × 3 tiers)
+**Issue 1: Massive Code Duplication** (Critical) - **Location**:
+`llmd-inferencepools.yaml` (416 lines) - **Problem**: 90% identical code
+across micro/small/big tiers - **Duplicated blocks**: routing,
+monitoring, env, ports, probes, volumes (12 blocks × 3 tiers = 36
+blocks) - **Impact**: Update health probe → must edit 9 places (3 probes
+× 3 tiers)
 
-**Issue 2: Hardcoded Values** (High)
-- **Location**: `llmd-httproute.yaml` line 33, 49, 65
-- **Problem**: `replacePrefixMatch: /` repeated 3 times
-- **Solution**: Extract to `values.yaml` as `llmd.httpRoute.urlRewritePrefix`
+**Issue 2: Hardcoded Values** (High) - **Location**:
+`llmd-httproute.yaml` line 33, 49, 65 - **Problem**:
+`replacePrefixMatch: /` repeated 3 times - **Solution**: Extract to
+`values.yaml` as `llmd.httpRoute.urlRewritePrefix`
 
-**Issue 3: Environment Variable Construction** (High)
-- **Location**: `values.yaml` lines 60-64
-- **Problem**: Helm template syntax in values.yaml is NOT evaluated
-- **Example**: `LLMD_MICRO_ENDPOINT: "http://{{ .Values.llmd.gateway.name }}..."` → evaluates to literal string!
-- **Solution**: Move to `orchestrator.yaml` template with proper `printf`
+**Issue 3: Environment Variable Construction** (High) - **Location**:
+`values.yaml` lines 60-64 - **Problem**: Helm template syntax in
+values.yaml is NOT evaluated - **Example**:
+`LLMD_MICRO_ENDPOINT: "http://{{ .Values.llmd.gateway.name }}..."` →
+evaluates to literal string! - **Solution**: Move to `orchestrator.yaml`
+template with proper `printf`
 
-**Issue 4: Port Confusion** (Medium)
-- **Location**: InferencePool containers
-- **Problem**: `servicePort: 8000` but container `port: 8200`
-- **Solution**: Add clarifying comments
+**Issue 4: Port Confusion** (Medium) - **Location**: InferencePool
+containers - **Problem**: `servicePort: 8000` but container
+`port: 8200` - **Solution**: Add clarifying comments
 
----
+------------------------------------------------------------------------
 
-## 🛠️ **Phase 2: Implementation** (2 hours)
+# # 🛠️ **Phase 2: Implementation** (2 hours)
 
-### **Task 2.1: Create Helm Helpers** (30 min)
+# ## **Task 2.1: Create Helm Helpers** (30 min)
 
 **Create**: `deploy/helm/fluxibri/templates/_helpers.tpl`
 
 **Helpers to implement**:
 
-```go
+``` go
 {{/*
 Generate full name for llm-d InferencePool
 Usage: {{ include "llmd.fullname" (dict "tier" "micro" "root" .) }}
@@ -191,15 +183,15 @@ readinessProbe:
 {{- end }}
 ```
 
----
+------------------------------------------------------------------------
 
-### **Task 2.2: Refactor llmd-inferencepools.yaml** (45 min)
+# ## **Task 2.2: Refactor llmd-inferencepools.yaml** (45 min)
 
-**Goal**: Convert 416 lines → ~180 lines using `range` loop
+**Goal**: Convert 416 lines → \~180 lines using `range` loop
 
 **New Structure**:
 
-```yaml
+``` yaml
 {{- if .Values.llmd.enabled }}
 {{- $tiers := dict "micro" .Values.llmd.microTier "small" .Values.llmd.smallTier "big" .Values.llmd.bigTier }}
 {{- range $tierName, $tierConfig := $tiers }}
@@ -214,13 +206,13 @@ metadata:
     {{- include "llmd.labels" (dict "tier" $tierName "root" $) | nindent 4 }}
 spec:
   multinode: false
-  
+
   modelArtifacts:
     uri: {{ $tierConfig.modelUri | quote }}
     name: {{ $tierConfig.modelName | quote }}
     size: {{ $tierConfig.modelSize }}
     authSecretName: {{ $.Values.llmd.authSecretName | quote }}
-  
+
   routing:
     servicePort: {{ $tierConfig.servicePort }}
     proxy:
@@ -233,21 +225,21 @@ spec:
       create: false
     epp:
       create: false
-  
+
   decode:
     create: true
     replicas: {{ $tierConfig.replicas }}
-    
+
     monitoring:
       podmonitor:
         enabled: {{ $.Values.llmd.monitoring.enabled }}
         portName: "metrics"
         path: "/metrics"
         interval: {{ $.Values.llmd.monitoring.interval | quote }}
-    
+
     containers:
       {{- include "llmd.vllmContainer" (dict "tier" $tierConfig "root" $) | nindent 6 }}
-    
+
     volumes:
       - name: cache-volume
         emptyDir: {}
@@ -259,50 +251,53 @@ spec:
       - name: model-cache
         emptyDir: {}
       {{- end }}
-  
+
   prefill:
     create: false
 {{- end }}
 {{- end }}
 ```
 
-**Key Changes**:
-- ✅ Single loop over tiers (`range $tiers`)
-- ✅ Common structure defined once
-- ✅ Tier-specific values from `$tierConfig`
-- ✅ Helpers reduce boilerplate (`llmd.labels`, `llmd.vllmContainer`)
+**Key Changes**: - ✅ Single loop over tiers (`range $tiers`) - ✅
+Common structure defined once - ✅ Tier-specific values from
+`$tierConfig` - ✅ Helpers reduce boilerplate (`llmd.labels`,
+`llmd.vllmContainer`)
 
----
+------------------------------------------------------------------------
 
-### **Task 2.3: Fix llmd-httproute.yaml** (15 min)
+# ## **Task 2.3: Fix llmd-httproute.yaml** (15 min)
 
 **Changes needed**:
 
-1. **Extract hardcoded value**:
-   ```yaml
-   # Add to values.yaml (llmd section)
-   httpRoute:
-     name: "fluxibri-llmd-route"
-     urlRewritePrefix: "/"  # NEW: extracted from template
-   ```
+1.  **Extract hardcoded value**:
 
-2. **Update template**:
-   ```yaml
-   # Replace 3 instances of hardcoded "/"
-   filters:
-     - type: URLRewrite
-       urlRewrite:
-         path:
-           type: ReplacePrefixMatch
-           replacePrefixMatch: {{ .Values.llmd.httpRoute.urlRewritePrefix }}
-   ```
+    ``` yaml
+# Add to values.yaml (llmd section)
+    httpRoute:
+      name: "fluxibri-llmd-route"
+      urlRewritePrefix: "/"  # NEW: extracted from template
+    ```
 
----
+2.  **Update template**:
 
-### **Task 2.4: Fix Orchestrator Environment Variables** (30 min)
+    ``` yaml
+# Replace 3 instances of hardcoded "/"
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: {{ .Values.llmd.httpRoute.urlRewritePrefix }}
+    ```
 
-**Problem**: Current `values.yaml` has template syntax that doesn't evaluate:
-```yaml
+------------------------------------------------------------------------
+
+# ## **Task 2.4: Fix Orchestrator Environment Variables** (30 min)
+
+**Problem**: Current `values.yaml` has template syntax that doesn't
+evaluate:
+
+``` yaml
 # values.yaml (WRONG - literal string!)
 LLMD_MICRO_ENDPOINT: "http://{{ .Values.llmd.gateway.name }}..."
 ```
@@ -311,7 +306,7 @@ LLMD_MICRO_ENDPOINT: "http://{{ .Values.llmd.gateway.name }}..."
 
 **Update `templates/orchestrator.yaml`**:
 
-```yaml
+``` yaml
 # Around line 31 (env section)
 env:
 {{- range $key, $value := .Values.orchestrator.env }}
@@ -337,7 +332,7 @@ env:
 
 **Update `values.yaml`**:
 
-```yaml
+``` yaml
 # Remove these lines (60-64):
 # LLMD_GATEWAY_HOST: "{{ .Values.llmd.gateway.name }}..."
 # LLMD_GATEWAY_PORT: "{{ .Values.llmd.gateway.port }}"
@@ -355,13 +350,13 @@ env:
   RETRIEVER_ADDR: "retriever:9001"
 ```
 
----
+------------------------------------------------------------------------
 
-## ✅ **Phase 3: Validation** (30 min)
+# # ✅ **Phase 3: Validation** (30 min)
 
-### **Test 3.1: Helm Template Dry-Run**
+# ## **Test 3.1: Helm Template Dry-Run**
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 
 # Generate templates (should NOT error)
@@ -382,9 +377,9 @@ grep -c "kind: Gateway" /tmp/helm-output.yaml
 # Expected: 1
 ```
 
-### **Test 3.2: Verify Orchestrator Env Vars**
+# ## **Test 3.2: Verify Orchestrator Env Vars**
 
-```bash
+``` bash
 # Extract orchestrator deployment
 helm template fluxibri deploy/helm/fluxibri \
   --set llmd.enabled=true \
@@ -404,9 +399,9 @@ grep "value:.*http://fluxibri-gateway" /tmp/orchestrator.yaml
 # Expected: 3 lines with http://fluxibri-gateway.fluxibri.svc.cluster.local:8000/llmd/{tier}
 ```
 
-### **Test 3.3: Compare Before/After Output**
+# ## **Test 3.3: Compare Before/After Output**
 
-```bash
+``` bash
 # Generate BEFORE refactoring (from current templates)
 git stash  # Stash refactored changes temporarily
 helm template fluxibri deploy/helm/fluxibri --set llmd.enabled=true > /tmp/before.yaml
@@ -420,9 +415,9 @@ diff -u /tmp/before.yaml /tmp/after.yaml
 # Expected: Minor differences in comments/formatting only, NO functional changes
 ```
 
-### **Test 3.4: YAML Validation**
+# ## **Test 3.4: YAML Validation**
 
-```bash
+``` bash
 # Validate generated YAML syntax
 yamllint /tmp/helm-output.yaml
 
@@ -431,25 +426,25 @@ kubectl --dry-run=client apply -f /tmp/helm-output.yaml
 # Expected: "created (dry run)" for all resources
 ```
 
----
+------------------------------------------------------------------------
 
-## 📊 **Success Metrics**
+# # 📊 **Success Metrics**
 
-| Metric | Before | After | Target |
-|--------|--------|-------|--------|
-| **Lines of code** | 416 | ~180 | <200 |
-| **Duplicated blocks** | 36 | 1 | <3 |
-| **Hardcoded values** | 8 | 2 | <3 |
-| **Template files** | 3 | 4 (+helpers) | +1 |
-| **Maintainability** | ⚠️ Low | ✅ High | High |
+  Metric                  Before   After          Target
+  ----------------------- -------- -------------- --------
+  **Lines of code**       416      \~180          \<200
+  **Duplicated blocks**   36       1              \<3
+  **Hardcoded values**    8        2              \<3
+  **Template files**      3        4 (+helpers)   +1
+  **Maintainability**     ⚠️ Low   ✅ High        High
 
----
+------------------------------------------------------------------------
 
-## 🚀 **Git Commit Strategy**
+# # 🚀 **Git Commit Strategy**
 
 **Separate commits for each phase**:
 
-```bash
+``` bash
 # Commit 1: Create Helm helpers
 git add deploy/helm/fluxibri/templates/_helpers.tpl
 git commit -m "feat(helm): Add llm-d Helm template helpers
@@ -503,61 +498,69 @@ After: Dynamic generation in template (correct K8s service URLs)
 Related: Phase 2 senior task - Issue #4, #7"
 ```
 
----
+------------------------------------------------------------------------
 
-## ❓ **Common Issues & Solutions**
+# # ❓ **Common Issues & Solutions**
 
-### Issue: "Template fails with 'nil pointer' error"
+# ## Issue: "Template fails with 'nil pointer' error"
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check which tier is nil
 helm template --debug fluxibri deploy/helm/fluxibri 2>&1 | grep -A 5 "nil pointer"
 ```
 
-**Solution**: Ensure all tier configs exist in values.yaml (microTier, smallTier, bigTier)
+**Solution**: Ensure all tier configs exist in values.yaml (microTier,
+smallTier, bigTier)
 
-### Issue: "Orchestrator env vars not generated"
+# ## Issue: "Orchestrator env vars not generated"
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check if llmd.enabled is true
 helm template fluxibri deploy/helm/fluxibri --show-only templates/orchestrator.yaml | grep -A 20 "env:"
 ```
 
-**Solution**: Verify conditional `{{- if .Values.llmd.enabled }}` is correct
+**Solution**: Verify conditional `{{- if .Values.llmd.enabled }}` is
+correct
 
-### Issue: "Diff shows unexpected changes"
+# ## Issue: "Diff shows unexpected changes"
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Focus on meaningful differences (ignore whitespace)
 diff -uwB /tmp/before.yaml /tmp/after.yaml
 ```
 
-**Solution**: Ensure `toYaml` preserves exact formatting, check quote escaping
+**Solution**: Ensure `toYaml` preserves exact formatting, check quote
+escaping
 
----
+------------------------------------------------------------------------
 
-## 🎓 **Learning Outcomes**
+# # 🎓 **Learning Outcomes**
 
-1. **Helm Template Mastery**: Using `range`, `dict`, `printf`, `include`
-2. **DRY Principles**: Identifying and eliminating duplication
-3. **Template Helpers**: Creating reusable named templates
-4. **Go Template Syntax**: Deep dive into conditionals, loops, functions
-5. **Kubernetes Patterns**: Gateway API, InferencePool CRDs
+1.  **Helm Template Mastery**: Using `range`, `dict`, `printf`,
+    `include`
+2.  **DRY Principles**: Identifying and eliminating duplication
+3.  **Template Helpers**: Creating reusable named templates
+4.  **Go Template Syntax**: Deep dive into conditionals, loops,
+    functions
+5.  **Kubernetes Patterns**: Gateway API, InferencePool CRDs
 
----
+------------------------------------------------------------------------
 
-## 📚 **References**
+# # 📚 **References**
 
-- **Helm Template Guide**: https://helm.sh/docs/chart_template_guide/
-- **Go Template Docs**: https://pkg.go.dev/text/template
-- **Gateway API Spec**: https://gateway-api.sigs.k8s.io/
-- **llm-d CRD Spec**: `third_party/llm-d/guides/inference-scheduling/`
+-   **Helm Template Guide**: https://helm.sh/docs/chart_template_guide/
+-   **Go Template Docs**: https://pkg.go.dev/text/template
+-   **Gateway API Spec**: https://gateway-api.sigs.k8s.io/
+-   **llm-d CRD Spec**: `third_party/llm-d/guides/inference-scheduling/`
 
----
+------------------------------------------------------------------------
 
-**Estimated Time**: 2.5 hours  
-**Complexity**: High (requires deep Helm knowledge)  
-**Blockers**: Depends on junior task completion (values.yaml cleanup)
+**Estimated Time**: 2.5 hours **Complexity**: High (requires deep Helm
+knowledge) **Blockers**: Depends on junior task completion (values.yaml
+cleanup)

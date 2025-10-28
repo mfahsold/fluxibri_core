@@ -1,36 +1,32 @@
----
-title: "Redis Configuration Guide"
-summary: Complete guide for Redis setup, configuration, and optimization in Fluxibri
-updated: 2025-10-01
----
-
 # Redis Configuration Guide
 
-This comprehensive guide covers Redis installation, configuration, connection management, and best practices for Fluxibri's data backbone.
+This comprehensive guide covers Redis installation, configuration,
+connection management, and best practices for Fluxibri's data backbone.
 
-## Table of Contents
+# # Table of Contents
 
-- [Overview](#overview)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Connection Management](#connection-management)
-- [Redis Streams](#redis-streams)
-- [Performance Tuning](#performance-tuning)
-- [Monitoring](#monitoring)
-- [Troubleshooting](#troubleshooting)
+-   [Overview](#overview)
+-   [Installation](#installation)
+-   [Configuration](#configuration)
+-   [Connection Management](#connection-management)
+-   [Redis Streams](#redis-streams)
+-   [Performance Tuning](#performance-tuning)
+-   [Monitoring](#monitoring)
+-   [Troubleshooting](#troubleshooting)
 
-## Overview
+# # Overview
 
 Fluxibri uses Redis as its primary data backbone for:
 
-- **Job queuing**: Redis Streams for worker task distribution
-- **Caching**: Model metadata, session data, retrieval results
-- **Pub/Sub**: Real-time job status updates and token streaming
-- **Vector search**: RediSearch module for semantic retrieval (when enabled)
+-   **Job queuing**: Redis Streams for worker task distribution
+-   **Caching**: Model metadata, session data, retrieval results
+-   **Pub/Sub**: Real-time job status updates and token streaming
+-   **Vector search**: RediSearch module for semantic retrieval (when
+    enabled)
 
-### Architecture Diagram
+# ## Architecture Diagram
 
-```mermaid
+``` mermaid
 flowchart TB
     Orchestrator[🎯 Orchestrator] --> Streams[Redis Streams<br/>jobs.small/jobs.big]
     Orchestrator --> PubSub[Redis Pub/Sub<br/>status:* / stream:*]
@@ -39,7 +35,7 @@ flowchart TB
     Retriever[📚 Retriever] --> Cache[Redis Cache<br/>Context & Metadata]
     Retriever --> Search[RediSearch<br/>Vector Indexes]
     API[🌐 API Server] --> Chat[Redis Hashes<br/>Chat History]
-    
+
     style Streams fill:#e1f5fe
     style PubSub fill:#fff3e0
     style Cache fill:#e8f5e9
@@ -47,13 +43,14 @@ flowchart TB
     style Chat fill:#fce4ec
 ```
 
-## Installation
+# # Installation
 
-### Docker (Recommended for Development)
+# ## Docker (Recommended for Development)
 
-The easiest method is using Docker Compose, which Fluxibri uses by default:
+The easiest method is using Docker Compose, which Fluxibri uses by
+default:
 
-```bash
+``` bash
 # Redis is included in the standard stack
 docker compose -f deploy/compose/docker-compose.yml up -d
 
@@ -63,12 +60,13 @@ docker run -d --name flux-redis \
   redis/redis-stack-server:latest
 ```
 
-### System Package (Production)
+# ## System Package (Production)
 
 For production deployments with persistent host service:
 
 **Ubuntu/Debian:**
-```bash
+
+``` bash
 # Add Redis repository
 curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/redis.list
@@ -83,7 +81,8 @@ sudo systemctl start redis-stack-server
 ```
 
 **Fedora/RHEL/CentOS:**
-```bash
+
+``` bash
 # Add Redis repository
 curl -fsSL https://packages.redis.io/gpg | sudo rpm --import -
 sudo yum install epel-release
@@ -95,7 +94,8 @@ sudo systemctl start redis-stack-server
 ```
 
 **Manual Installation:**
-```bash
+
+``` bash
 # Download and extract
 wget https://download.redis.io/redis-stack/redis-stack-server-7.2.0-v10.linux-x64.tar.gz
 tar xzf redis-stack-server-7.2.0-v10.linux-x64.tar.gz
@@ -108,11 +108,11 @@ export PATH=$PATH:/opt/redis-stack/bin
 echo "REDIS_SERVER_BIN=/opt/redis-stack/bin/redis-stack-server" >> .env.local
 ```
 
-### Quickstart Automatic Installation
+# ## Quickstart Automatic Installation
 
 The Fluxibri quickstart handles Redis automatically:
 
-```bash
+``` bash
 # Quickstart installs Redis if missing
 ./scripts/quickstart.sh
 
@@ -120,15 +120,18 @@ The Fluxibri quickstart handles Redis automatically:
 ./scripts/bootstrap/install_system_prereqs.sh
 ```
 
-Quickstart detects if Redis is already running on the configured port (default: 6379). If not, it starts a Docker container and persists the port to `.env.local`.
+Quickstart detects if Redis is already running on the configured port
+(default: 6379). If not, it starts a Docker container and persists the
+port to `.env.local`.
 
-## Configuration
+# # Configuration
 
-### Basic Configuration
+# ## Basic Configuration
 
-Configure Redis connection via environment variables in `.env` or `.env.local`:
+Configure Redis connection via environment variables in `.env` or
+`.env.local`:
 
-```bash
+``` bash
 # Connection settings
 REDIS_HOST=localhost
 REDIS_PORT=6379
@@ -142,11 +145,11 @@ REDIS_SERVER_BIN=/opt/redis-stack/bin/redis-stack-server
 REDIS_SKIP_START=1       # Set to skip starting Redis container
 ```
 
-### Configuration File
+# ## Configuration File
 
 Use a custom Redis configuration file:
 
-```bash
+``` bash
 # Default: uses redis.conf in project root
 REDIS_CONF=./redis.conf
 
@@ -154,15 +157,15 @@ REDIS_CONF=./redis.conf
 REDIS_CONF=/path/to/custom/redis.conf
 ```
 
-**Important**: When overriding `REDIS_CONF`, ensure the path is:
-- Absolute (e.g., `/etc/redis/redis.conf`), OR
-- Prefixed with `./` (e.g., `./config/redis.conf`)
+**Important**: When overriding `REDIS_CONF`, ensure the path is: -
+Absolute (e.g., `/etc/redis/redis.conf`), OR - Prefixed with `./` (e.g.,
+`./config/redis.conf`)
 
 This ensures Docker mounts the file instead of creating a named volume.
 
-### Example redis.conf
+# ## Example redis.conf
 
-```conf
+``` conf
 # Persistence
 save 900 1
 save 300 10
@@ -188,13 +191,14 @@ loadmodule /opt/redis-stack/lib/redistimeseries.so
 loadmodule /opt/redis-stack/lib/rejson.so
 ```
 
-## Connection Management
+# # Connection Management
 
-### Client Creation Pattern
+# ## Client Creation Pattern
 
-All Fluxibri services use [go-redis](https://github.com/redis/go-redis) with a consistent pattern:
+All Fluxibri services use [go-redis](https://github.com/redis/go-redis)
+with a consistent pattern:
 
-```go
+``` go
 import "github.com/redis/go-redis/v9"
 
 // Create Redis client
@@ -213,11 +217,11 @@ if err := rdb.Ping(ctx).Err(); err != nil {
 }
 ```
 
-### Connection Pooling
+# ## Connection Pooling
 
 Configure connection pool settings for high-concurrency scenarios:
 
-```bash
+``` bash
 # Connection pool settings
 REDIS_POOL_SIZE=50              # Max connections per client (default: 20)
 REDIS_POOL_TIMEOUT_MS=2000      # Wait time for idle connection (default: 1000)
@@ -225,7 +229,7 @@ REDIS_POOL_TIMEOUT_MS=2000      # Wait time for idle connection (default: 1000)
 
 These map directly to `redis.Options`:
 
-```go
+``` go
 rdb := redis.NewClient(&redis.Options{
     Addr:        addr,
     PoolSize:    poolSize,        // REDIS_POOL_SIZE
@@ -233,72 +237,74 @@ rdb := redis.NewClient(&redis.Options{
 })
 ```
 
-**Tuning Guidelines:**
-- **Low concurrency** (1-5 workers): Default `PoolSize=10` is sufficient
-- **Medium concurrency** (5-20 workers): Increase to `PoolSize=20-30`
-- **High concurrency** (20+ workers): Use `PoolSize=50` or higher
-- **Timeout**: Keep `PoolTimeout` short (1-3 seconds) for fast failure
+**Tuning Guidelines:** - **Low concurrency** (1-5 workers): Default
+`PoolSize=10` is sufficient - **Medium concurrency** (5-20 workers):
+Increase to `PoolSize=20-30` - **High concurrency** (20+ workers): Use
+`PoolSize=50` or higher - **Timeout**: Keep `PoolTimeout` short (1-3
+seconds) for fast failure
 
-### Service-Specific Clients
+# ## Service-Specific Clients
 
 Each Fluxibri service creates its own Redis client:
 
-| Service | Usage | Typical Pool Size |
-|---------|-------|-------------------|
-| Orchestrator | Job queuing, status pub/sub | 20-30 |
-| Workers | Job claims, result publishing | 10-20 per worker |
-| Retriever | Context caching, RediSearch | 15-25 |
-| API Server | Chat history, session management | 10-20 |
+  Service        Usage                              Typical Pool Size
+  -------------- ---------------------------------- -------------------
+  Orchestrator   Job queuing, status pub/sub        20-30
+  Workers        Job claims, result publishing      10-20 per worker
+  Retriever      Context caching, RediSearch        15-25
+  API Server     Chat history, session management   10-20
 
-Environment variables like `REDIS_HOST` and `REDIS_PORT` provide the address for all services.
+Environment variables like `REDIS_HOST` and `REDIS_PORT` provide the
+address for all services.
 
-## Redis Streams
+# # Redis Streams
 
-### Overview
+# ## Overview
 
-Redis Streams provide reliable job queuing with consumer groups. Workers claim tasks from streams and acknowledge them upon completion.
+Redis Streams provide reliable job queuing with consumer groups. Workers
+claim tasks from streams and acknowledge them upon completion.
 
-```mermaid
+``` mermaid
 sequenceDiagram
     participant O as Orchestrator
     participant S as Redis Stream<br/>jobs.small
     participant W1 as Worker 1
     participant W2 as Worker 2
-    
+
     O->>S: XADD job_123 (prompt, model, etc)
     W1->>S: XREADGROUP GROUP workers CONSUMER w1
     S-->>W1: job_123
     Note over W1: Processing...
     W1->>S: XACK jobs.small workers job_123
-    
+
     O->>S: XADD job_456
     W2->>S: XREADGROUP (crash before ACK)
     Note over W2: ❌ Crash!
-    
+
     Note over S: job_456 remains<br/>in pending list
-    
+
     W1->>S: XAUTOCLAIM (MinIdle: 5min)
     S-->>W1: job_456 (reclaimed)
     Note over W1: Retry processing
     W1->>S: XACK jobs.small workers job_456
 ```
 
-### Stream Configuration
+# ## Stream Configuration
 
 Fluxibri uses separate streams for different worker tiers:
 
-```bash
+``` bash
 # Stream names (configured in code)
 jobs.small      # For small/micro workers
 jobs.big        # For big workers
 jobs.dead       # Dead letter queue for failed jobs
 ```
 
-### Consumer Groups
+# ## Consumer Groups
 
 Workers join consumer groups to claim jobs:
 
-```bash
+``` bash
 # Create consumer group (done automatically on first run)
 redis-cli XGROUP CREATE jobs.small workers 0 MKSTREAM
 
@@ -306,11 +312,12 @@ redis-cli XGROUP CREATE jobs.small workers 0 MKSTREAM
 redis-cli XINFO GROUPS jobs.small
 ```
 
-### Auto-Reclaim Pattern
+# ## Auto-Reclaim Pattern
 
-When a worker crashes before acknowledging a job, `XAutoClaim` automatically reassigns pending entries:
+When a worker crashes before acknowledging a job, `XAutoClaim`
+automatically reassigns pending entries:
 
-```go
+``` go
 // Reclaim jobs idle for more than 5 minutes
 res, next, err := rdb.XAutoClaim(ctx, &redis.XAutoClaimArgs{
     Stream:   "jobs.small",
@@ -332,14 +339,15 @@ for _, msg := range res {
         log.Printf("Job %s failed: %v", msg.ID, err)
         continue
     }
-    
+
     // Acknowledge after successful processing
     rdb.XAck(ctx, "jobs.small", "workers", msg.ID)
 }
 ```
 
 **Configuration:**
-```bash
+
+``` bash
 # Minimum idle time before reclaim (milliseconds)
 WORKER_CLAIM_MIN_IDLE_MS=500    # Default: 500ms
 
@@ -347,11 +355,11 @@ WORKER_CLAIM_MIN_IDLE_MS=500    # Default: 500ms
 # Lower values enable faster recovery after crashes
 ```
 
-### Dead Letter Queue
+# ## Dead Letter Queue
 
 Failed jobs move to the dead letter queue after exhausting retries:
 
-```bash
+``` bash
 # Configure retries and DLQ
 WORKER_MAX_RETRIES=2         # Number of automatic retries (default: 0)
 JOB_DEAD_STREAM=jobs.dead    # Dead letter stream name
@@ -359,7 +367,7 @@ JOB_DEAD_STREAM=jobs.dead    # Dead letter stream name
 
 Inspect failed jobs:
 
-```bash
+``` bash
 # View dead letter queue
 redis-cli XRANGE jobs.dead - +
 
@@ -367,13 +375,13 @@ redis-cli XRANGE jobs.dead - +
 redis-cli HGETALL job_status:<job_id>
 ```
 
-## Performance Tuning
+# # Performance Tuning
 
-### High Concurrency Tuning
+# ## High Concurrency Tuning
 
 For workloads with dozens of concurrent workers:
 
-```bash
+``` bash
 # Increase pool size for all services
 REDIS_POOL_SIZE=50
 REDIS_POOL_TIMEOUT_MS=2000
@@ -385,17 +393,17 @@ GOMAXPROCS=$(nproc)               # Match Go scheduler
 
 Add to `.env.local` and restart services:
 
-```bash
+``` bash
 echo "REDIS_POOL_SIZE=50" >> .env.local
 echo "REDIS_POOL_TIMEOUT_MS=2000" >> .env.local
 ./fluxibri up
 ```
 
-### Memory Management
+# ## Memory Management
 
 Configure Redis memory limits and eviction policy:
 
-```conf
+``` conf
 # In redis.conf
 maxmemory 4gb
 maxmemory-policy allkeys-lru    # Evict least recently used keys
@@ -406,19 +414,21 @@ maxmemory-policy allkeys-lru    # Evict least recently used keys
 # volatile-ttl   - Evict keys with shortest TTL
 ```
 
-### Persistence Options
+# ## Persistence Options
 
-Balance durability vs. performance:
+Balance durability vs. performance:
 
 **Option 1: RDB Snapshots (Better Performance)**
-```conf
+
+``` conf
 save 900 1       # Save if 1 key changed in 15 min
 save 300 10      # Save if 10 keys changed in 5 min
 save 60 10000    # Save if 10k keys changed in 1 min
 ```
 
 **Option 2: AOF (Better Durability)**
-```conf
+
+``` conf
 appendonly yes
 appendfsync everysec    # Fsync every second (balanced)
 # appendfsync always    # Fsync every write (safest, slower)
@@ -426,42 +436,41 @@ appendfsync everysec    # Fsync every second (balanced)
 ```
 
 **Option 3: Both (Maximum Durability)**
-```conf
+
+``` conf
 save 900 1
 appendonly yes
 appendfsync everysec
 ```
 
-## Monitoring
+# # Monitoring
 
-### Prometheus Metrics
+# ## Prometheus Metrics
 
 Fluxibri services export Redis connection metrics:
 
 **Pool Metrics:**
-```
-redis_pool_size{service="orchestrator"}      # Total connections in pool
-redis_pool_in_use{service="orchestrator"}    # Connections currently busy
-```
+
+    redis_pool_size{service="orchestrator"}      # Total connections in pool
+    redis_pool_in_use{service="orchestrator"}    # Connections currently busy
 
 **Custom Metrics:**
-```
-worker_claim_pending_idle_seconds    # Histogram of pending entry idle times
-worker_claim_retries_total           # Counter of reclaim attempts
-```
+
+    worker_claim_pending_idle_seconds    # Histogram of pending entry idle times
+    worker_claim_retries_total           # Counter of reclaim attempts
 
 Scrape from service endpoints:
 
-```bash
+``` bash
 # View metrics
 curl http://localhost:8000/metrics | grep redis
 ```
 
-### Redis INFO Command
+# ## Redis INFO Command
 
 Monitor Redis health directly:
 
-```bash
+``` bash
 # General stats
 redis-cli INFO stats
 
@@ -476,11 +485,11 @@ redis-cli INFO | grep connected_clients
 redis-cli INFO | grep used_memory_human
 ```
 
-### Stream Monitoring
+# ## Stream Monitoring
 
 Monitor job queue status:
 
-```bash
+``` bash
 # List pending jobs
 redis-cli XPENDING jobs.small workers
 
@@ -494,14 +503,15 @@ redis-cli XLEN jobs.small
 redis-cli XRANGE jobs.small - + COUNT 10
 ```
 
-## Troubleshooting
+# # Troubleshooting
 
-### Problem: Redis Connection Failed
+# ## Problem: Redis Connection Failed
 
 **Symptoms**: Services fail to start with connection timeout errors
 
 **Solution:**
-```bash
+
+``` bash
 # Check if Redis is running
 redis-cli ping
 # Expected: PONG
@@ -521,12 +531,13 @@ sudo systemctl restart redis-stack-server
 docker restart flux-redis
 ```
 
-### Problem: Container Unhealthy
+# ## Problem: Container Unhealthy
 
 **Symptoms**: `docker ps` shows Redis container as "unhealthy"
 
 **Solution:**
-```bash
+
+``` bash
 # Check container logs
 docker logs redis-stack
 
@@ -540,12 +551,13 @@ docker exec redis-stack redis-cli ping
 scripts/wait_for_redis.sh
 ```
 
-### Problem: Pool Exhaustion
+# ## Problem: Pool Exhaustion
 
 **Symptoms**: "connection pool timeout" errors, high latency
 
 **Solution:**
-```bash
+
+``` bash
 # Check current pool usage (Prometheus metrics)
 curl http://localhost:8000/metrics | grep redis_pool
 
@@ -558,20 +570,21 @@ echo "REDIS_POOL_TIMEOUT_MS=3000" >> .env.local
 ./fluxibri up
 ```
 
-### Problem: RediSearch Module Not Loaded
+# ## Problem: RediSearch Module Not Loaded
 
 **Symptoms**: Workers warn "RediSearch module not loaded"
 
 **Solution:**
-```bash
+
+``` bash
 # Check loaded modules
 redis-cli MODULE LIST
 
 # Expected output should include:
 # 1) 1) "name"
-#    2) "search"
-#    3) "ver"
-#    4) <version>
+# 2) "search"
+# 3) "ver"
+# 4) <version>
 
 # If missing, ensure you're using redis-stack-server
 docker pull redis/redis-stack-server:latest
@@ -583,12 +596,13 @@ docker run -d --name flux-redis \
 sudo apt-get install redis-stack-server  # Not redis-server
 ```
 
-### Problem: Pending Jobs Stuck
+# ## Problem: Pending Jobs Stuck
 
 **Symptoms**: Jobs remain in pending list, no workers processing
 
 **Solution:**
-```bash
+
+``` bash
 # Check pending entries
 redis-cli XPENDING jobs.small workers
 
@@ -603,12 +617,13 @@ echo "WORKER_CLAIM_MIN_IDLE_MS=1000" >> .env.local
 ./fluxibri up
 ```
 
-### Problem: Memory Usage High
+# ## Problem: Memory Usage High
 
 **Symptoms**: Redis using excessive memory, OOM errors
 
 **Solution:**
-```bash
+
+``` bash
 # Check memory usage
 redis-cli INFO memory | grep used_memory_human
 
@@ -627,12 +642,13 @@ redis-cli FLUSHALL # Clear all DBs (dangerous!)
 rdb.Set(ctx, key, value, 1*time.Hour)  # Auto-expire after 1 hour
 ```
 
-### Problem: Can't Write to Data Directory
+# ## Problem: Can't Write to Data Directory
 
 **Symptoms**: "Can't save in background" errors in logs
 
 **Solution:**
-```bash
+
+``` bash
 # Check permissions
 ls -ld /var/lib/redis-stack
 # Should be owned by redis user
@@ -648,14 +664,15 @@ sudo chmod 755 /var/lib/redis-stack
 df -h /var/lib/redis-stack
 ```
 
-## Production Considerations
+# # Production Considerations
 
-### High Availability
+# ## High Availability
 
 For production deployments, consider:
 
 **Redis Sentinel** (automatic failover):
-```bash
+
+``` bash
 # Monitor master with Sentinel
 redis-sentinel /etc/redis/sentinel.conf
 
@@ -666,7 +683,8 @@ sentinel failover-timeout mymaster 10000
 ```
 
 **Redis Cluster** (horizontal scaling):
-```bash
+
+``` bash
 # Create 6-node cluster (3 masters + 3 replicas)
 redis-cli --cluster create \
   127.0.0.1:7000 127.0.0.1:7001 127.0.0.1:7002 \
@@ -674,12 +692,13 @@ redis-cli --cluster create \
   --cluster-replicas 1
 ```
 
-### Backup Strategy
+# ## Backup Strategy
 
 **Automated backups:**
-```bash
+
+``` bash
 # RDB backup script
-#!/bin/bash
+# !/bin/bash
 BACKUP_DIR="/backup/redis"
 DATE=$(date +%Y%m%d-%H%M%S)
 
@@ -698,14 +717,18 @@ cp /var/lib/redis-stack/dump.rdb "$BACKUP_DIR/dump-$DATE.rdb"
 find "$BACKUP_DIR" -name "dump-*.rdb" -mtime +7 -delete
 ```
 
-## See Also
+# # See Also
 
-- [Environment Variables Reference](../reference/Environment_Variables.md#redis-configuration) - Complete Redis variable list
-- [Quickstart Installation Guide](Quickstart_Installation_Guide.md) - Initial Redis setup
-- [System Requirements](System_Requirements.md) - Redis installation prerequisites
-- [Troubleshooting Guide](Troubleshooting.md) - General troubleshooting tips
+-   [Environment Variables
+    Reference](../reference/Environment_Variables.md#redis-configuration) -
+    Complete Redis variable list
+-   [Quickstart Installation Guide](Quickstart_Installation_Guide.md) -
+    Initial Redis setup
+-   [System Requirements](System_Requirements.md) - Redis installation
+    prerequisites
+-   [Troubleshooting Guide](Troubleshooting.md) - General
+    troubleshooting tips
 
----
+------------------------------------------------------------------------
 
-**Last Updated**: 2025-10-01  
-**Maintainer**: Fluxibri Core Team
+**Last Updated**: 2025-10-01 **Maintainer**: Fluxibri Core Team

@@ -1,104 +1,116 @@
----
-title: "Multi-Backend Inference Strategy"
-summary: Flexible, energy-aware orchestration across LocalAI, Ollama, llama.cpp, vLLM, SGLang, PowerInfer, Tokasaurus, and Bitnet.cpp
-updated: 2025-10-21
----
-
 # Multi-Backend Inference Strategy for Fluxibri
 
-## Executive Summary
+# # Executive Summary
 
-This document defines Fluxibri's strategy for integrating multiple inference backends to optimize latency, throughput, energy consumption, and hardware utilization. No single backend is optimal for all scenarios—research shows that vLLM, TensorRT-LLM, DeepSpeed, SGLang, PowerInfer, Tokasaurus, and Bitnet.cpp each excel in different workloads.
+This document defines Fluxibri's strategy for integrating multiple
+inference backends to optimize latency, throughput, energy consumption,
+and hardware utilization. No single backend is optimal for all
+scenarios---research shows that vLLM, TensorRT-LLM, DeepSpeed, SGLang,
+PowerInfer, Tokasaurus, and Bitnet.cpp each excel in different
+workloads.
 
-**Key Principle**: The orchestrator selects the optimal backend dynamically based on query complexity, hardware availability, energy budget, and task requirements (structured output, voice latency, air-gap constraints).
+**Key Principle**: The orchestrator selects the optimal backend
+dynamically based on query complexity, hardware availability, energy
+budget, and task requirements (structured output, voice latency, air-gap
+constraints).
 
-## Phase 1 Update (October 2025): LocalAI and Ollama Adapters
+# # Phase 1 Update (October 2025): LocalAI and Ollama Adapters
 
-- LocalAI and Ollama join the supported backend roster as part of the sustainability pivot described in `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md`.
-- LocalAI now ships as the default backend (`FLUXIBRI_BACKEND=localai`) for base deployments, with Ollama available via explicit overrides. The legacy llama.cpp adapters are deprecated and removed from the active registry.
-- Both adapters reuse the shared capability descriptor format so the backend selector can compare latency, energy cost, and feature flags without bespoke logic.
-- Energy-aware routing now considers Victron-derived GREEN/NEUTRAL/BROWN modes; LocalAI can run in CPU-only environments while Ollama provides macOS-friendly developer operations.
-- Backend registry examples are updated to include `localai_cpu`, `localai_gpu_vulkan`, and `ollama_macos` entries, each with explicit energy-per-token metrics that inform scheduling decisions.
-- Integration tests spin up real containers via Docker Compose profiles (`localai`, `ollama`) and validate streaming compatibility, respecting the table-driven testing mandate in `.clinerules`.
+-   LocalAI and Ollama join the supported backend roster as part of the
+    sustainability pivot described in
+    `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md`.
+-   LocalAI now ships as the default backend
+    (`FLUXIBRI_BACKEND=localai`) for base deployments, with Ollama
+    available via explicit overrides. The legacy llama.cpp adapters are
+    deprecated and removed from the active registry.
+-   Both adapters reuse the shared capability descriptor format so the
+    backend selector can compare latency, energy cost, and feature flags
+    without bespoke logic.
+-   Energy-aware routing now considers Victron-derived
+    GREEN/NEUTRAL/BROWN modes; LocalAI can run in CPU-only environments
+    while Ollama provides macOS-friendly developer operations.
+-   Backend registry examples are updated to include `localai_cpu`,
+    `localai_gpu_vulkan`, and `ollama_macos` entries, each with explicit
+    energy-per-token metrics that inform scheduling decisions.
+-   Integration tests spin up real containers via Docker Compose
+    profiles (`localai`, `ollama`) and validate streaming compatibility,
+    respecting the table-driven testing mandate in `.clinerules`.
 
-## Research Foundation
+# # Research Foundation
 
-### Performance Benchmarks
+# ## Performance Benchmarks
 
-1. **Energy Efficiency Study** ([HotCarbon 2024](https://hotcarbon.org))
-   - No single engine dominates in all phases (prefill vs decode)
-   - Energy efficiency increases with higher throughput but decreases with multi-GPU parallelism
-   - Smaller models or MoE architectures reduce power consumption at comparable quality
+1.  **Energy Efficiency Study** ([HotCarbon
+    2024](https://hotcarbon.org))
+    - No single engine dominates in all phases (prefill vs decode)
+    - Energy efficiency increases with higher throughput but decreases
+        with multi-GPU parallelism
+    - Smaller models or MoE architectures reduce power consumption at
+        comparable quality
+2.  **FlashInfer** ([arXiv](https://arxiv.org))
+    - Block-sparse attention formats with JIT compilation
+    - Reduces inter-token latency by 29-69%
+    - Increases parallel generation throughput by 13-17%
+    - Integrated into vLLM and SGLang
+3.  **SGLang** ([arXiv](https://arxiv.org), [Blog](https://wentao.site))
+    - RadixAttention: KV-cache reuse via radix tree
+    - Compressed FSM for structured decoding
+    - 6.4× throughput improvement, 3.7× latency reduction
+    - Hierarchical LRU cache for KV entries
+4.  **PowerInfer** ([arXiv](https://arxiv.org))
+    - Hybrid CPU-GPU strategy: "hot" neurons on GPU, "cold" on CPU
+    - 11.69× speedup vs llama.cpp on consumer hardware
+    - RTX 4090 achieves \~82% of A100 performance
+5.  **Tokasaurus**
+    ([Stanford](https://scalingintelligence.stanford.edu))
+    - Dynamic prefix detection and sharing
+    - Asynchronous tensor parallelism across GPUs
+    - 2-3× throughput vs vLLM/SGLang
+    - Minimal CPU overhead for small models
+6.  **Bitnet.cpp** ([ACL Anthology](https://aclanthology.org))
+    - Ternary 1-bit model engine (mpGEMM with Ternary LUT)
+    - 6.25× speedup vs full-precision baseline
+    - CPU-only, limited to Microsoft Bitnet models
 
-2. **FlashInfer** ([arXiv](https://arxiv.org))
-   - Block-sparse attention formats with JIT compilation
-   - Reduces inter-token latency by 29-69%
-   - Increases parallel generation throughput by 13-17%
-   - Integrated into vLLM and SGLang
+# # Architecture Overview
 
-3. **SGLang** ([arXiv](https://arxiv.org), [Blog](https://wentao.site))
-   - RadixAttention: KV-cache reuse via radix tree
-   - Compressed FSM for structured decoding
-   - 6.4× throughput improvement, 3.7× latency reduction
-   - Hierarchical LRU cache for KV entries
+    ┌─────────────────────────────────────────────────────────────┐
+    │                      Orchestrator                           │
+    │  ┌─────────────────────────────────────────────────────┐   │
+    │  │           BackendSelector                           │   │
+    │  │  • Complexity estimation                            │   │
+    │  │  • Hardware availability check                      │   │
+    │  │  • Energy budget evaluation                         │   │
+    │  │  • Constraint filtering (air-gap, latency)          │   │
+    │  └─────────────────────────────────────────────────────┘   │
+    │                          │                                  │
+    │                          ▼                                  │
+    │  ┌─────────────────────────────────────────────────────┐   │
+    │  │         Backend Registry (backends.yaml)            │   │
+    │  │  llama.cpp | vLLM | SGLang | PowerInfer | ...       │   │
+    │  └─────────────────────────────────────────────────────┘   │
+    └─────────────────────────────────────────────────────────────┘
+                              │
+            ┌─────────────────┼─────────────────┬────────────┐
+            ▼                 ▼                 ▼            ▼
+      ┌──────────┐      ┌──────────┐     ┌──────────┐  ┌──────────┐
+      │Worker    │      │Worker    │     │Worker    │  │Worker    │
+      │llama.cpp │      │vLLM      │     │SGLang    │  │PowerInfer│
+      │(CPU/GPU) │      │(GPU)     │     │(GPU)     │  │(Hybrid)  │
+      └──────────┘      └──────────┘     └──────────┘  └──────────┘
+           │                  │                │             │
+           └──────────────────┴────────────────┴─────────────┘
+                              │
+                         Redis Streams
+                  jobs.llama_cpp | jobs.vllm_gpu | ...
 
-4. **PowerInfer** ([arXiv](https://arxiv.org))
-   - Hybrid CPU-GPU strategy: "hot" neurons on GPU, "cold" on CPU
-   - 11.69× speedup vs llama.cpp on consumer hardware
-   - RTX 4090 achieves ~82% of A100 performance
+# # Implementation Strategy
 
-5. **Tokasaurus** ([Stanford](https://scalingintelligence.stanford.edu))
-   - Dynamic prefix detection and sharing
-   - Asynchronous tensor parallelism across GPUs
-   - 2-3× throughput vs vLLM/SGLang
-   - Minimal CPU overhead for small models
-
-6. **Bitnet.cpp** ([ACL Anthology](https://aclanthology.org))
-   - Ternary 1-bit model engine (mpGEMM with Ternary LUT)
-   - 6.25× speedup vs full-precision baseline
-   - CPU-only, limited to Microsoft Bitnet models
-
-## Architecture Overview
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      Orchestrator                           │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │           BackendSelector                           │   │
-│  │  • Complexity estimation                            │   │
-│  │  • Hardware availability check                      │   │
-│  │  • Energy budget evaluation                         │   │
-│  │  • Constraint filtering (air-gap, latency)          │   │
-│  └─────────────────────────────────────────────────────┘   │
-│                          │                                  │
-│                          ▼                                  │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │         Backend Registry (backends.yaml)            │   │
-│  │  llama.cpp | vLLM | SGLang | PowerInfer | ...       │   │
-│  └─────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
-                          │
-        ┌─────────────────┼─────────────────┬────────────┐
-        ▼                 ▼                 ▼            ▼
-  ┌──────────┐      ┌──────────┐     ┌──────────┐  ┌──────────┐
-  │Worker    │      │Worker    │     │Worker    │  │Worker    │
-  │llama.cpp │      │vLLM      │     │SGLang    │  │PowerInfer│
-  │(CPU/GPU) │      │(GPU)     │     │(GPU)     │  │(Hybrid)  │
-  └──────────┘      └──────────┘     └──────────┘  └──────────┘
-       │                  │                │             │
-       └──────────────────┴────────────────┴─────────────┘
-                          │
-                     Redis Streams
-              jobs.llama_cpp | jobs.vllm_gpu | ...
-```
-
-## Implementation Strategy
-
-### 1. Backend Registry Schema
+# ## 1. Backend Registry Schema
 
 **File**: `deploy/config/backends.yaml`
 
-```yaml
+``` yaml
 backends:
   - name: llama_cpp_small
     type: llama.cpp
@@ -234,18 +246,18 @@ backends:
       model_format: bitnet_ternary
 ```
 
-### 2. BackendSelector Implementation
+# ## 2. BackendSelector Implementation
 
 **File**: `pkg/orchestrator/backend_selector.go`
 
-```go
+``` go
 package orchestrator
 
 import (
     "context"
     "fmt"
     "math"
-    
+
     "github.com/mfahsold/fluxibri/pkg/config"
 )
 
@@ -328,40 +340,40 @@ func (bs *BackendSelector) SelectBackend(
     queryInfo QueryInfo,
     options SelectionOptions,
 ) (BackendDefinition, error) {
-    
+
     // Phase 1: Filter by hard constraints
     candidates := bs.filterByConstraints(options)
     if len(candidates) == 0 {
         return BackendDefinition{}, fmt.Errorf("no backends match constraints")
     }
-    
+
     // Phase 2: Complexity-based routing
     complexityScore := bs.evaluateComplexity(queryInfo)
-    
+
     // Phase 3: Feature matching
     requiredFeatures := bs.extractRequiredFeatures(queryInfo)
     candidates = bs.filterByFeatures(candidates, requiredFeatures)
-    
+
     // Phase 4: Energy-aware selection
     if options.EnergyBudget > 0 {
         candidates = bs.filterByEnergyBudget(candidates, queryInfo, options.EnergyBudget)
     }
-    
+
     // Phase 5: Latency SLA enforcement
     if options.MaxLatencyMS > 0 {
         candidates = bs.filterByLatency(candidates, options.MaxLatencyMS)
     }
-    
+
     // Phase 6: Score remaining candidates
     best := bs.scoreAndRank(candidates, queryInfo, options)
-    
+
     return best, nil
 }
 
 // evaluateComplexity estimates query complexity (0.0 = trivial, 1.0 = expert)
 func (bs *BackendSelector) evaluateComplexity(qi QueryInfo) float64 {
     score := 0.0
-    
+
     // Token length scaling
     if qi.TextTokens < 100 {
         score += 0.1
@@ -372,7 +384,7 @@ func (bs *BackendSelector) evaluateComplexity(qi QueryInfo) float64 {
     } else {
         score += 0.9
     }
-    
+
     // Complexity level override
     switch qi.Complexity {
     case ComplexitySimple:
@@ -382,53 +394,53 @@ func (bs *BackendSelector) evaluateComplexity(qi QueryInfo) float64 {
     case ComplexityComplex:
         score = math.Max(score, 0.7)
     }
-    
+
     // RAG adds reasoning overhead
     if qi.RequiresRAG {
         score += 0.2
     }
-    
+
     // Voice mode requires low latency (often simpler models)
     if qi.VoiceMode {
         score = math.Min(score, 0.4)
     }
-    
+
     return math.Min(score, 1.0)
 }
 
 // filterByConstraints removes backends that don't meet hard requirements
 func (bs *BackendSelector) filterByConstraints(opts SelectionOptions) []BackendDefinition {
     var result []BackendDefinition
-    
+
     for _, backend := range bs.registry {
         // Air-gap check
         if opts.AirGapRequired && !backend.Constraints.AirGap {
             continue
         }
-        
+
         // Hardware availability check
         if !bs.hardwareMatches(backend.Hardware, opts.HardwareAvailable) {
             continue
         }
-        
+
         result = append(result, backend)
     }
-    
+
     return result
 }
 
 // extractRequiredFeatures maps QueryInfo to backend feature requirements
 func (bs *BackendSelector) extractRequiredFeatures(qi QueryInfo) []string {
     features := []string{}
-    
+
     if qi.StructuredOutput {
         features = append(features, "structured_output")
     }
-    
+
     if qi.RequiresRAG {
         features = append(features, "radix_attention") // prefer KV-cache reuse
     }
-    
+
     return features
 }
 
@@ -438,37 +450,37 @@ func (bs *BackendSelector) scoreAndRank(
     qi QueryInfo,
     opts SelectionOptions,
 ) BackendDefinition {
-    
+
     type scoredBackend struct {
         backend BackendDefinition
         score   float64
     }
-    
+
     scores := make([]scoredBackend, 0, len(candidates))
-    
+
     for _, backend := range candidates {
         score := 0.0
-        
+
         // Throughput preference
         if opts.HighThroughput {
             score += backend.Metrics.AvgTokensPerSec / 500.0 // normalize to 0-1
         }
-        
+
         // Latency preference (voice mode, interactive)
         if qi.VoiceMode || opts.MaxLatencyMS > 0 {
             latencyScore := 1.0 - (backend.Metrics.AvgLatencyMS / 200.0)
             score += math.Max(latencyScore, 0.0) * 2.0 // double weight
         }
-        
+
         // Energy efficiency (edge devices, solar kiosks)
         if opts.EdgeDevice || opts.EnergyBudget > 0 {
             energyScore := 1.0 - (backend.Metrics.EnergyPerTokenMW / 3000.0)
             score += math.Max(energyScore, 0.0) * 1.5
         }
-        
+
         scores = append(scores, scoredBackend{backend: backend, score: score})
     }
-    
+
     // Sort by score descending
     best := scores[0]
     for _, sb := range scores {
@@ -476,7 +488,7 @@ func (bs *BackendSelector) scoreAndRank(
             best = sb
         }
     }
-    
+
     return best.backend
 }
 
@@ -512,21 +524,21 @@ func loadBackendRegistry(path string) []BackendDefinition {
 }
 ```
 
-### 3. Job Format Extension
+# ## 3. Job Format Extension
 
 **File**: `proto/orchestrator.proto` (additions)
 
-```protobuf
+``` protobuf
 message Job {
     string job_id = 1;
     string session_id = 2;
     string query = 3;
-    
+
     // Multi-backend fields
     string backend = 10;        // e.g., "vllm_gpu", "sglang_gpu"
     string model = 11;          // e.g., "meta-llama/Llama-3-8B-Instruct"
     string fallback_backend = 12; // optional secondary backend for cascade
-    
+
     // Existing fields...
     ComplexityLevel complexity = 4;
     int32 max_tokens = 5;
@@ -542,41 +554,40 @@ message BackendStatus {
 }
 ```
 
-### 4. Worker Architecture
+# ## 4. Worker Architecture
 
 Each backend runs in a dedicated worker pool:
 
-```
-deploy/compose/docker-compose.yml:
-  worker-llama-cpp-small:
-    build: ./workers/llama_cpp
-    environment:
-      - BACKEND_TYPE=llama.cpp
-      - BACKEND_NAME=llama_cpp_small
-      - REDIS_STREAM=jobs.llama_cpp_small
-  
-  worker-vllm-gpu:
-    build: ./workers/vllm
-    environment:
-      - BACKEND_TYPE=vllm
-      - BACKEND_NAME=vllm_gpu
-      - REDIS_STREAM=jobs.vllm_gpu
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-```
+    deploy/compose/docker-compose.yml:
+      worker-llama-cpp-small:
+        build: ./workers/llama_cpp
+        environment:
+          - BACKEND_TYPE=llama.cpp
+          - BACKEND_NAME=llama_cpp_small
+          - REDIS_STREAM=jobs.llama_cpp_small
 
-Workers listen to backend-specific Redis streams. Orchestrator publishes jobs to the stream matching the selected backend.
+      worker-vllm-gpu:
+        build: ./workers/vllm
+        environment:
+          - BACKEND_TYPE=vllm
+          - BACKEND_NAME=vllm_gpu
+          - REDIS_STREAM=jobs.vllm_gpu
+        deploy:
+          resources:
+            reservations:
+              devices:
+                - driver: nvidia
+                  count: 1
+                  capabilities: [gpu]
 
-### 5. Backend Adapter Interface
+Workers listen to backend-specific Redis streams. Orchestrator publishes
+jobs to the stream matching the selected backend.
+
+# ## 5. Backend Adapter Interface
 
 **File**: `pkg/worker/backend_adapter/adapter.go`
 
-```go
+``` go
 package backend_adapter
 
 import (
@@ -588,16 +599,16 @@ import (
 type InferenceAdapter interface {
     // Initialize loads model and prepares for inference
     Initialize(ctx context.Context, config BackendConfig) error
-    
+
     // Generate performs streaming inference
     Generate(ctx context.Context, req GenerateRequest) (<-chan TokenChunk, error)
-    
+
     // Health checks backend availability
     Health(ctx context.Context) error
-    
+
     // Shutdown gracefully stops backend
     Shutdown(ctx context.Context) error
-    
+
     // Metrics returns current performance stats
     Metrics(ctx context.Context) (*BackendMetrics, error)
 }
@@ -644,49 +655,49 @@ type SGLangAdapter struct { /* ... */ }
 type PowerInferAdapter struct { /* ... */ }
 ```
 
-### 6. Cascade with Backend Fallback
+# ## 6. Cascade with Backend Fallback
 
 **File**: `pkg/orchestrator/cascade.go` (modifications)
 
-```go
+``` go
 // executeWorkerCascade now supports backend fallback
 func (o *Orchestrator) executeWorkerCascade(
     ctx context.Context,
     query string,
     complexity ComplexityLevel,
 ) (*Answer, error) {
-    
+
     queryInfo := QueryInfo{
         Text:       query,
         TextTokens: estimateTokens(query),
         Complexity: complexity,
         RequiresRAG: o.shouldUseRAG(query),
     }
-    
+
     options := SelectionOptions{
         HardwareAvailable: o.getAvailableHardware(),
         EnergyBudget:      o.getEnergyBudget(),
         MaxLatencyMS:      o.getLatencySLA(),
     }
-    
+
     // Primary backend selection
     backend, err := o.backendSelector.SelectBackend(ctx, queryInfo, options)
     if err != nil {
         return nil, err
     }
-    
+
     log.Info("Selected backend", "name", backend.Name, "type", backend.Type)
-    
+
     // Attempt inference
     answer, confidence, err := o.runInferenceOnBackend(ctx, backend, query, queryInfo)
-    
+
     // Fallback logic
     if err != nil || confidence < o.config.MinConfidence {
         log.Warn("Primary backend failed or low confidence",
             "backend", backend.Name,
             "confidence", confidence,
             "error", err)
-        
+
         // Try fallback backend (different type or higher tier)
         fallback := o.selectFallbackBackend(backend, queryInfo, options)
         if fallback != nil {
@@ -694,117 +705,137 @@ func (o *Orchestrator) executeWorkerCascade(
             answer, confidence, err = o.runInferenceOnBackend(ctx, *fallback, query, queryInfo)
         }
     }
-    
+
     return answer, err
 }
 ```
 
-## Integration Roadmap
+# # Integration Roadmap
 
-### Phase 1: Foundation (Weeks 1-6)
-- [x] Create `backends.yaml` schema and example configuration
-- [ ] Implement `BackendSelector` service in `pkg/orchestrator/backend_selector.go`
-- [ ] Extend `proto/orchestrator.proto` with backend fields
-- [ ] Update job publishing to use backend-specific Redis streams
-- [ ] Integrate vLLM as first GPU backend
-- [ ] Extend TUI monitor to show per-backend metrics
+# ## Phase 1: Foundation (Weeks 1-6)
 
-### Phase 2: Structured Output (Weeks 7-10)
-- [ ] Integrate SGLang backend
-- [ ] Implement structured output routing (JSON schema tasks → SGLang)
-- [ ] Add RadixAttention cache monitoring
-- [ ] Extend cascade logic for backend fallback
-- [ ] Test RAG pipelines with SGLang's speculative execution
+-   [x] Create `backends.yaml` schema and example configuration
+-   [ ] Implement `BackendSelector` service in
+    `pkg/orchestrator/backend_selector.go`
+-   [ ] Extend `proto/orchestrator.proto` with backend fields
+-   [ ] Update job publishing to use backend-specific Redis streams
+-   [ ] Integrate vLLM as first GPU backend
+-   [ ] Extend TUI monitor to show per-backend metrics
 
-### Phase 3: Edge & Hybrid (Weeks 11-16)
-- [ ] Integrate PowerInfer for edge devices
-- [ ] Add Tokasaurus for high-throughput batch workloads
-- [ ] Implement energy-aware backend selection
-- [ ] Test solar kiosk scenario (low power budget)
-- [ ] Optional: Evaluate Bitnet.cpp for ultra-low-power use cases
+# ## Phase 2: Structured Output (Weeks 7-10)
 
-### Phase 4: Optimization (Ongoing)
-- [ ] Benchmark all backends with standardized dataset
-- [ ] Calibrate confidence thresholds per backend
-- [ ] Implement adaptive backend selection (learn from metrics)
-- [ ] Air-gap deployment testing
-- [ ] Document backend selection heuristics in operations guide
+-   [ ] Integrate SGLang backend
+-   [ ] Implement structured output routing (JSON schema tasks → SGLang)
+-   [ ] Add RadixAttention cache monitoring
+-   [ ] Extend cascade logic for backend fallback
+-   [ ] Test RAG pipelines with SGLang's speculative execution
 
-## Monitoring & Metrics
+# ## Phase 3: Edge & Hybrid (Weeks 11-16)
 
-### Key Metrics Per Backend
-- **Throughput**: tokens/second (prefill + decode)
-- **Latency**: P50, P95, P99 response time
-- **Energy**: milliwatts per token (estimated or measured)
-- **Reliability**: success rate, timeout rate, error types
-- **Resource Usage**: GPU memory, CPU load, queue depth
+-   [ ] Integrate PowerInfer for edge devices
+-   [ ] Add Tokasaurus for high-throughput batch workloads
+-   [ ] Implement energy-aware backend selection
+-   [ ] Test solar kiosk scenario (low power budget)
+-   [ ] Optional: Evaluate Bitnet.cpp for ultra-low-power use cases
 
-### Dashboard Extensions
+# ## Phase 4: Optimization (Ongoing)
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│ Backend Performance (Last 1h)                               │
-├──────────────┬──────────┬──────────┬──────────┬────────────┤
-│ Backend      │ Tokens/s │ Latency  │ Energy   │ Success %  │
-├──────────────┼──────────┼──────────┼──────────┼────────────┤
-│ llama.cpp    │   45.2   │  120ms   │  150mW   │   98.5%    │
-│ vllm_gpu     │  182.7   │   45ms   │  800mW   │   99.2%    │
-│ sglang_gpu   │  215.3   │   38ms   │  950mW   │   97.8%    │
-│ powerinfer   │   88.1   │   85ms   │  320mW   │   96.4%    │
-└──────────────┴──────────┴──────────┴──────────┴────────────┘
-```
+-   [ ] Benchmark all backends with standardized dataset
+-   [ ] Calibrate confidence thresholds per backend
+-   [ ] Implement adaptive backend selection (learn from metrics)
+-   [ ] Air-gap deployment testing
+-   [ ] Document backend selection heuristics in operations guide
 
-## Risk Mitigation
+# # Monitoring & Metrics
 
-### 1. Complexity Management
-- **Start simple**: Implement basic rules (token count, complexity level)
-- **Iterate**: Add energy awareness, feature matching after foundation is stable
-- **Telemetry**: Log all selection decisions with reasoning
+# ## Key Metrics Per Backend
 
-### 2. Backend Failures
-- **Health checks**: Periodic ping to each backend worker
-- **Automatic fallback**: Define primary → secondary → tertiary chains
-- **Circuit breaker**: Temporarily disable failing backends (exponential backoff)
+-   **Throughput**: tokens/second (prefill + decode)
+-   **Latency**: P50, P95, P99 response time
+-   **Energy**: milliwatts per token (estimated or measured)
+-   **Reliability**: success rate, timeout rate, error types
+-   **Resource Usage**: GPU memory, CPU load, queue depth
 
-### 3. License Compliance
-- Document license for each backend in `backends.yaml`
-- Verify model licenses (e.g., Llama 3 community license)
-- Ensure vLLM, SGLang, PowerInfer usage aligns with Apache-2.0
+# ## Dashboard Extensions
 
-### 4. Model Availability
-- Implement lazy loading: download models on first use
-- Cache models in shared volume across workers
-- Support Hugging Face Hub and local model paths
+    ┌─────────────────────────────────────────────────────────────┐
+    │ Backend Performance (Last 1h)                               │
+    ├──────────────┬──────────┬──────────┬──────────┬────────────┤
+    │ Backend      │ Tokens/s │ Latency  │ Energy   │ Success %  │
+    ├──────────────┼──────────┼──────────┼──────────┼────────────┤
+    │ llama.cpp    │   45.2   │  120ms   │  150mW   │   98.5%    │
+    │ vllm_gpu     │  182.7   │   45ms   │  800mW   │   99.2%    │
+    │ sglang_gpu   │  215.3   │   38ms   │  950mW   │   97.8%    │
+    │ powerinfer   │   88.1   │   85ms   │  320mW   │   96.4%    │
+    └──────────────┴──────────┴──────────┴──────────┴────────────┘
 
-## Testing Strategy
+# # Risk Mitigation
 
-### Unit Tests
-- Backend selector logic (mock registry, known inputs → expected outputs)
-- Hardware constraint filtering
-- Energy budget calculations
+# ## 1. Complexity Management
 
-### Integration Tests
-- End-to-end inference on each backend
-- Cascade fallback scenarios (primary timeout → secondary success)
-- Structured output validation (JSON schema compliance)
+-   **Start simple**: Implement basic rules (token count, complexity
+    level)
+-   **Iterate**: Add energy awareness, feature matching after foundation
+    is stable
+-   **Telemetry**: Log all selection decisions with reasoning
 
-### Benchmark Suite
-- Standard prompts (simple/medium/complex)
-- Measure latency, throughput, energy (via nvidia-smi, CPU counters)
-- Generate performance profiles for `backends.yaml` tuning
+# ## 2. Backend Failures
 
-### Deployment Tests
-- Air-gap mode (no internet, only local models)
-- Solar kiosk simulation (energy budget enforcement)
-- Multi-GPU scaling (Tokasaurus with tensor parallelism)
+-   **Health checks**: Periodic ping to each backend worker
+-   **Automatic fallback**: Define primary → secondary → tertiary chains
+-   **Circuit breaker**: Temporarily disable failing backends
+    (exponential backoff)
 
-## Implementation Roadmap (October 2025)
+# ## 3. License Compliance
 
-### 1. Activate the Advanced Backend Selector
-- **Goal**: replace the heuristic selector in `pkg/backendselector/selector.go` with the multi-criteria engine in `pkg/orchestrator/backend_selector.go`.
-- **Outcome**: orchestrator reads full backend metadata (latency, energy, features) and routes queries according to constraints.
+-   Document license for each backend in `backends.yaml`
+-   Verify model licenses (e.g., Llama 3 community license)
+-   Ensure vLLM, SGLang, PowerInfer usage aligns with Apache-2.0
 
-```pseudo
+# ## 4. Model Availability
+
+-   Implement lazy loading: download models on first use
+-   Cache models in shared volume across workers
+-   Support Hugging Face Hub and local model paths
+
+# # Testing Strategy
+
+# ## Unit Tests
+
+-   Backend selector logic (mock registry, known inputs → expected
+    outputs)
+-   Hardware constraint filtering
+-   Energy budget calculations
+
+# ## Integration Tests
+
+-   End-to-end inference on each backend
+-   Cascade fallback scenarios (primary timeout → secondary success)
+-   Structured output validation (JSON schema compliance)
+
+# ## Benchmark Suite
+
+-   Standard prompts (simple/medium/complex)
+-   Measure latency, throughput, energy (via nvidia-smi, CPU counters)
+-   Generate performance profiles for `backends.yaml` tuning
+
+# ## Deployment Tests
+
+-   Air-gap mode (no internet, only local models)
+-   Solar kiosk simulation (energy budget enforcement)
+-   Multi-GPU scaling (Tokasaurus with tensor parallelism)
+
+# # Implementation Roadmap (October 2025)
+
+# ## 1. Activate the Advanced Backend Selector
+
+-   **Goal**: replace the heuristic selector in
+    `pkg/backendselector/selector.go` with the multi-criteria engine in
+    `pkg/orchestrator/backend_selector.go`.
+-   **Outcome**: orchestrator reads full backend metadata (latency,
+    energy, features) and routes queries according to constraints.
+
+``` pseudo
 on orchestrator.Start():
     registry := config.LoadBackendRegistry()
     selector := orchestrator.NewBackendSelector(registry)
@@ -832,11 +863,14 @@ on dispatcher.Route(query):
     publishToStream(backend.Queue, query)
 ```
 
-### 2. Introduce an OpenAI-Compatible Gateway (LiteLLM Proxy)
-- **Goal**: expose a single HTTP surface for external clients while delegating to Fluxibri’s orchestrated workers.
-- **Outcome**: drop-in compatibility with existing OpenAI SDKs and alignment with market-standard gateways.
+# ## 2. Introduce an OpenAI-Compatible Gateway (LiteLLM Proxy)
 
-```pseudo
+-   **Goal**: expose a single HTTP surface for external clients while
+    delegating to Fluxibri's orchestrated workers.
+-   **Outcome**: drop-in compatibility with existing OpenAI SDKs and
+    alignment with market-standard gateways.
+
+``` pseudo
 process gateway.Start():
     config := litellm.Load("/etc/fluxibri/gateway.yaml")
     for backend in config.backends:
@@ -857,11 +891,14 @@ gateway.yaml:
     api_base: http://orchestrator.internal/api/backends/vllm
 ```
 
-### 3. Export Deployment Recipes for Each Backend Class
-- **Goal**: deliver ready-to-run Compose/KServe manifests that mirror `backends.yaml`.
-- **Outcome**: operators can bring up GPU/CPU worker pools without reverse-engineering build scripts.
+# ## 3. Export Deployment Recipes for Each Backend Class
 
-```pseudo
+-   **Goal**: deliver ready-to-run Compose/KServe manifests that mirror
+    `backends.yaml`.
+-   **Outcome**: operators can bring up GPU/CPU worker pools without
+    reverse-engineering build scripts.
+
+``` pseudo
 # scripts/generate_backend_manifests.sh
 for backend in backends.yaml.backends:
     case backend.type:
@@ -886,11 +923,14 @@ service:
             capabilities: [gpu]
 ```
 
-### 4. Extend Telemetry and Load Awareness
-- **Goal**: expose per-backend metrics (queue depth, latency, throughput) to inform routing and external monitoring.
-- **Outcome**: Prometheus dashboards and auto-scaling hooks receive up-to-date backend health.
+# ## 4. Extend Telemetry and Load Awareness
 
-```pseudo
+-   **Goal**: expose per-backend metrics (queue depth, latency,
+    throughput) to inform routing and external monitoring.
+-   **Outcome**: Prometheus dashboards and auto-scaling hooks receive
+    up-to-date backend health.
+
+``` pseudo
 metrics.RegisterHistogram("backend_queue_depth", labels=["backend"])
 metrics.RegisterGauge("backend_tokens_per_second", labels=["backend"])
 
@@ -907,11 +947,14 @@ func (s *Server) selectBackend(...):
     opts.WithLoad(stats.ForBackend(name))
 ```
 
-### 5. CLI Insights and Validation Workflow
-- **Goal**: surface backend registry status and validation results through `./fluxibri backends`.
-- **Outcome**: operators gain pre-flight checks before enabling new hardware.
+# ## 5. CLI Insights and Validation Workflow
 
-```pseudo
+-   **Goal**: surface backend registry status and validation results
+    through `./fluxibri backends`.
+-   **Outcome**: operators gain pre-flight checks before enabling new
+    hardware.
+
+``` pseudo
 command fluxibri backends list:
     registry := config.LoadBackendRegistry(pathFlag)
     for backend in registry.backends:
@@ -932,48 +975,49 @@ command fluxibri backends validate:
     print("✅ backend registry validated")
 ```
 
-## References
+# # References
 
-1. HotCarbon 2024: "Energy Efficient or Exhaustive? Benchmarking LLM Inference Engines"
-2. FlashInfer (arXiv): Block-sparse attention with JIT compilation
-3. SGLang (arXiv): RadixAttention and structured decoding
-4. PowerInfer (arXiv): Hybrid CPU-GPU inference for consumer hardware
-5. Tokasaurus (Stanford): Prefix sharing and async tensor parallelism
-6. Bitnet.cpp (ACL): Ternary 1-bit models with mpGEMM kernels
+1.  HotCarbon 2024: "Energy Efficient or Exhaustive? Benchmarking LLM
+    Inference Engines"
+2.  FlashInfer (arXiv): Block-sparse attention with JIT compilation
+3.  SGLang (arXiv): RadixAttention and structured decoding
+4.  PowerInfer (arXiv): Hybrid CPU-GPU inference for consumer hardware
+5.  Tokasaurus (Stanford): Prefix sharing and async tensor parallelism
+6.  Bitnet.cpp (ACL): Ternary 1-bit models with mpGEMM kernels
 
-## Appendix: Example Backend Selection Logic
+# # Appendix: Example Backend Selection Logic
 
-```python
+``` python
 # Pseudo-code for backend selection decision tree
 def select_backend(query_info, options):
     complexity = estimate_complexity(query_info)
-    
-    # Air-gap constraint
+
+# Air-gap constraint
     if options.air_gap:
         candidates = filter(lambda b: b.air_gap, registry)
     else:
         candidates = registry
-    
-    # Voice mode: ultra-low latency required
+
+# Voice mode: ultra-low latency required
     if query_info.voice_mode:
         candidates = filter(lambda b: b.latency < 80, candidates)
         return min(candidates, key=lambda b: b.latency)
-    
-    # Structured output: prefer SGLang
+
+# Structured output: prefer SGLang
     if query_info.structured_output:
         sglang = find_backend("sglang_gpu", candidates)
         if sglang and sglang.available:
             return sglang
-    
-    # Energy budget constraint
+
+# Energy budget constraint
     if options.energy_budget < 500:  # mW·s
         return find_backend("bitnet_cpu", candidates) or find_backend("llama_cpp_small", candidates)
-    
-    # High throughput batch workload
+
+# High throughput batch workload
     if options.high_throughput:
         return find_backend("tokasaurus_gpu", candidates) or find_backend("vllm_gpu", candidates)
-    
-    # Default routing by complexity
+
+# Default routing by complexity
     if complexity < 0.3:
         return find_backend("llama_cpp_small", candidates)
     elif complexity < 0.7:
@@ -982,8 +1026,8 @@ def select_backend(query_info, options):
         return find_backend("sglang_gpu", candidates) or find_backend("vllm_gpu", candidates)
 ```
 
----
+------------------------------------------------------------------------
 
-**Document Status**: Living document, updated as backends are integrated.  
-**Owned by**: Orchestrator Team  
-**Review Cycle**: After each integration phase
+**Document Status**: Living document, updated as backends are
+integrated. **Owned by**: Orchestrator Team **Review Cycle**: After each
+integration phase

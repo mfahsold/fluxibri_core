@@ -1,63 +1,65 @@
----
-title: "Latent Reasoning System Guide"
-summary: Activation steering and latent space reasoning for enhanced LLM performance
-updated: 2025-10-01
----
-
 # Latent Reasoning System Guide
 
-Fluxibri implements a latent reasoning system that uses activation steering to enhance LLM reasoning capabilities. This guide covers the architecture, configuration, and usage.
+Fluxibri implements a latent reasoning system that uses activation
+steering to enhance LLM reasoning capabilities. This guide covers the
+architecture, configuration, and usage.
 
-## Overview
+# # Overview
 
-The latent reasoning system applies **activation steering** to LLM hidden states during inference. By adding carefully computed steering vectors to specific transformer layers, we can enhance reasoning, mathematical capability, and chain-of-thought behaviors.
+The latent reasoning system applies **activation steering** to LLM
+hidden states during inference. By adding carefully computed steering
+vectors to specific transformer layers, we can enhance reasoning,
+mathematical capability, and chain-of-thought behaviors.
 
-### Key Components
+# ## Key Components
 
-- **Latent Reasoner** (`pkg/orchestrator/latent_reasoner.go`): Policy engine that decides when and how to steer
-- **Steering Hooks** (`internal/llama/hooks/steer.{c,h}`): C hooks for llama.cpp integration
-- **Steering Vectors**: Pre-computed direction vectors for reasoning behaviors
+-   **Latent Reasoner** (`pkg/orchestrator/latent_reasoner.go`): Policy
+    engine that decides when and how to steer
+-   **Steering Hooks** (`internal/llama/hooks/steer.{c,h}`): C hooks for
+    llama.cpp integration
+-   **Steering Vectors**: Pre-computed direction vectors for reasoning
+    behaviors
 
-## Architecture
+# # Architecture
 
-### Latent Reasoning Pipeline
+# ## Latent Reasoning Pipeline
 
-```mermaid
+``` mermaid
 graph TB
     Query[📝 User Query] --> Analyze[🔍 Query<br/>Analyzer]
     Analyze --> Features[📊 Extract<br/>Features]
-    
+
     Features --> Complexity[🎯 Complexity<br/>Score]
     Features --> Math[🔢 Math<br/>Indicators]
     Features --> Reasoning[💡 Reasoning<br/>Indicators]
-    
+
     Complexity --> Policy[⚙️ Steering<br/>Policy]
     Math --> Policy
     Reasoning --> Policy
-    
+
     Policy --> Advice[📋 Latent<br/>Advice]
-    
+
     Advice --> Layers[📍 Layer Range<br/>e.g., 16-31]
     Advice --> Gain[📈 Steering Gain<br/>e.g., 0.15]
     Advice --> Vector[🧬 Steering Vector<br/>v_steer]
-    
+
     Layers --> Apply[🔧 Apply to<br/>llama.cpp]
     Gain --> Apply
     Vector --> Apply
-    
+
     Apply --> Hook[⚡ C Hooks<br/>steer.c]
     Hook --> Hidden[🧠 Hidden States<br/>h_layer]
     Hidden --> Enhanced[✨ h' = h + α·v<br/>Enhanced States]
     Enhanced --> Output[🎯 Better<br/>Reasoning]
-    
+
     style Policy fill:#ff9,stroke:#333,stroke-width:2px
     style Hook fill:#f96,stroke:#333,stroke-width:2px
     style Enhanced fill:#9f9,stroke:#333,stroke-width:2px
 ```
 
-### Activation Steering Mechanism
+# ## Activation Steering Mechanism
 
-```mermaid
+``` mermaid
 flowchart LR
     subgraph Transformer["🤖 Transformer Layer l"]
         Input[Input<br/>h_l] --> Attention[🔍 Self<br/>Attention]
@@ -74,68 +76,66 @@ flowchart LR
         Add2 --> Norm2[LayerNorm]
         Norm2 --> Output[Output<br/>h'_l]
     end
-    
+
     style Steer fill:#ff9,stroke:#333,stroke-width:2px
     style AddSteer fill:#f96,stroke:#333,stroke-width:2px
     style Output fill:#9f9,stroke:#333,stroke-width:2px
 ```
 
-### Query-Adaptive Steering
+# ## Query-Adaptive Steering
 
-```mermaid
+``` mermaid
 graph TD
     Query[📝 Query] --> Detect{🔍 Detect<br/>Characteristics}
-    
+
     Detect -->|Math heavy| Math[🔢 Mathematical<br/>Mode]
     Detect -->|Complex reasoning| Complex[💭 Complex<br/>Reasoning]
     Detect -->|Simple| Simple[⚡ Simple<br/>Mode]
-    
+
     Math --> M_Layers[Layers: 16-31]
     Math --> M_Gain[Gain: 0.12]
     Math --> M_Conf[Confidence: 0.9]
-    
+
     Complex --> C_Layers[Layers: 10-31]
     Complex --> C_Gain[Gain: 0.15]
     Complex --> C_Conf[Confidence: 0.85]
-    
+
     Simple --> S_Layers[Layers: 22-31]
     Simple --> S_Gain[Gain: 0.05]
     Simple --> S_Conf[Confidence: 0.3]
-    
+
     M_Layers --> Apply[⚙️ Apply Steering]
     M_Gain --> Apply
     M_Conf --> Apply
-    
+
     C_Layers --> Apply
     C_Gain --> Apply
     C_Conf --> Apply
-    
+
     S_Layers --> Apply
     S_Gain --> Apply
     S_Conf --> Apply
-    
+
     style Math fill:#f99,stroke:#333,stroke-width:2px
     style Complex fill:#9f9,stroke:#333,stroke-width:2px
     style Simple fill:#99f,stroke:#333,stroke-width:2px
 ```
 
-### Steering Formula
+# ## Steering Formula
 
-```
-h'_l = h_l + α * v_steer
+    h'_l = h_l + α * v_steer
 
-Where:
-  h_l      = Original hidden state at layer l
-  α        = Steering gain (strength)
-  v_steer  = Steering vector (pre-computed)
-  h'_l     = Steered hidden state
-```
+    Where:
+      h_l      = Original hidden state at layer l
+      α        = Steering gain (strength)
+      v_steer  = Steering vector (pre-computed)
+      h'_l     = Steered hidden state
 
-## Configuration
+# # Configuration
 
-### Environment Variables
+# ## Environment Variables
 
-```bash
+``` bash
 # Enable Latent Reasoning
 USE_LATENT_REASONING=true
 
@@ -152,11 +152,11 @@ LATENT_HIDDEN_SIZE=4096          # Hidden dimension (7B models)
 LATENT_MAX_LAYERS=32             # Total transformer layers
 ```
 
-### Model-Specific Settings
+# ## Model-Specific Settings
 
 Different model sizes require different configurations:
 
-```bash
+``` bash
 # For 7B models (e.g., Llama-2-7B, Mistral-7B)
 LATENT_HIDDEN_SIZE=4096
 LATENT_MAX_LAYERS=32
@@ -170,13 +170,13 @@ LATENT_HIDDEN_SIZE=8192
 LATENT_MAX_LAYERS=80
 ```
 
-## Usage
+# # Usage
 
-### Automatic Mode (Recommended)
+# ## Automatic Mode (Recommended)
 
 The orchestrator automatically uses latent reasoning when appropriate:
 
-```go
+``` go
 // Enable in environment
 USE_LATENT_REASONING=true
 
@@ -187,9 +187,9 @@ resp, err := client.Ask(ctx, &pb.QueryRequest{
 })
 ```
 
-### Manual Control
+# ## Manual Control
 
-```go
+``` go
 import "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 
 // Create reasoner
@@ -208,11 +208,11 @@ err = reasoner.ApplyAdvice(advice)
 // (integrated with llama.cpp via C hooks)
 ```
 
-## Steering Advice Structure
+# # Steering Advice Structure
 
 The reasoner generates advice containing:
 
-```go
+``` go
 type LatentAdvice struct {
     LayerStart int       // First layer to steer (e.g., 16)
     LayerEnd   int       // Last layer to steer (e.g., 31)
@@ -223,34 +223,42 @@ type LatentAdvice struct {
 }
 ```
 
-### Advice Generation Rules
+# ## Advice Generation Rules
 
 The reasoner adapts steering based on query characteristics:
 
-| Query Type | Layer Range | Gain | Reason |
-|------------|-------------|------|---------|
-| Mathematical | Middle-Late (16-31) | 0.12 | Math indicators detected |
-| Complex Reasoning | Early-Late (10-31) | 0.15 | Multiple reasoning steps |
-| Simple Questions | Late (22-31) | 0.05 | Low complexity |
-| Default | Middle-Late (16-31) | 0.10 | Default heuristic |
+  ------------------------------------------------------------------------
+  Query Type            Layer Range             Gain       Reason
+  --------------------- ----------------------- ---------- ---------------
+  Mathematical          Middle-Late (16-31)     0.12       Math indicators
+                                                           detected
 
-## Steering Vector Creation
+  Complex Reasoning     Early-Late (10-31)      0.15       Multiple
+                                                           reasoning steps
 
-### Option 1: Pre-Computed Vectors
+  Simple Questions      Late (22-31)            0.05       Low complexity
+
+  Default               Middle-Late (16-31)     0.10       Default
+                                                           heuristic
+  ------------------------------------------------------------------------
+
+# # Steering Vector Creation
+
+# ## Option 1: Pre-Computed Vectors
 
 Download or create steering vectors:
 
-```bash
+``` bash
 # Download community vectors (example)
 wget https://example.com/cot_steering_vectors/llama2-7b-cot.bin \
   -O /models/cot_steering_vector.bin
 ```
 
-### Option 2: Extract from Model
+# ## Option 2: Extract from Model
 
 Generate vectors from paired examples:
 
-```python
+``` python
 # Pseudo-code for vector extraction
 import torch
 
@@ -269,50 +277,50 @@ steering_vec = steering_vec / steering_vec.norm()
 torch.save(steering_vec, "/models/cot_steering_vector.bin")
 ```
 
-### Option 3: Default Initialization
+# ## Option 3: Default Initialization
 
 Without a pre-computed vector, the system uses a simple pattern:
 
-```go
+``` go
 // Default vector (sin pattern for demonstration)
 for i := range steeringVec {
     steeringVec[i] = float32(math.Sin(float64(i) * 0.1))
 }
 ```
 
-## C Hook Integration
+# # C Hook Integration
 
 The steering hooks integrate with llama.cpp at the layer level:
 
-### Hook Points
+# ## Hook Points
 
-```c
+``` c
 // In llama.cpp forward pass (pseudo-code)
 for (int layer = 0; layer < n_layers; layer++) {
     // ... transformer layer computation ...
-    
+
     // Apply steering after MLP
     if (g_steer_enabled) {
         apply_steering(hidden_state, hidden_size, layer);
     }
-    
+
     // ... continue forward pass ...
 }
 ```
 
-### Steering Application
+# ## Steering Application
 
-```c
+``` c
 // From internal/llama/hooks/steer.c
 void apply_steering(float* hidden, int hidden_size, int layer_id) {
     if (!g_steer_enabled) return;
-    
+
     // Check layer range
-    if (layer_id < g_steer_cfg.layer_start || 
+    if (layer_id < g_steer_cfg.layer_start ||
         layer_id > g_steer_cfg.layer_end) {
         return;
     }
-    
+
     // Apply: h = h + gain * v
     const float gain = g_steer_cfg.gain;
     for (int i = 0; i < hidden_size; i++) {
@@ -321,68 +329,67 @@ void apply_steering(float* hidden, int hidden_size, int layer_id) {
 }
 ```
 
-## Performance Impact
+# # Performance Impact
 
-### Latency
+# ## Latency
 
 Minimal overhead per token:
 
-- **No Steering**: ~X ms/token
-- **With Steering**: ~X + 0.1 ms/token
+-   **No Steering**: \~X ms/token
+-   **With Steering**: \~X + 0.1 ms/token
 
 Overhead comes from vector addition only.
 
-### Memory
+# ## Memory
 
 Additional memory requirements:
 
-- **Steering Vector**: hidden_size * 4 bytes (~16KB for 4096-dim)
-- **Config Struct**: ~100 bytes
-- **Total**: < 20KB per reasoner instance
+-   **Steering Vector**: hidden_size \* 4 bytes (\~16KB for 4096-dim)
+-   **Config Struct**: \~100 bytes
+-   **Total**: \< 20KB per reasoner instance
 
-### Quality Impact
+# ## Quality Impact
 
 Observed improvements (model-dependent):
 
-- **Math Problems**: +10-20% accuracy
-- **Multi-Step Reasoning**: +15-25% coherence
-- **Factual Queries**: +5-10% correctness
+-   **Math Problems**: +10-20% accuracy
+-   **Multi-Step Reasoning**: +15-25% coherence
+-   **Factual Queries**: +5-10% correctness
 
-## Monitoring
+# # Monitoring
 
-### Metrics
+# ## Metrics
 
-```bash
+``` bash
 fluxibri_latent_steering_applied_total    # Times steering was applied
 fluxibri_latent_steering_gain             # Current gain value
 fluxibri_latent_steering_confidence       # Advice confidence
 ```
 
-### Logging
+# ## Logging
 
 Enable debug logging:
 
-```bash
+``` bash
 FLUXIBRI_LOG_LEVEL=debug
 LATENT_DEBUG=true
 ```
 
 Example logs:
 
-```
-[LATENT] Generated advice: layers=16-31, gain=0.15, reason=mathematical_content
-[STEER] Applied steering to layer 18 (gain 0.150)
-[LATENT] Advice confidence: 0.85
-```
+    [LATENT] Generated advice: layers=16-31, gain=0.15, reason=mathematical_content
+    [STEER] Applied steering to layer 18 (gain 0.150)
+    [LATENT] Advice confidence: 0.85
 
-## Troubleshooting
+# # Troubleshooting
 
-### Issue: Steering Not Applied
+# ## Issue: Steering Not Applied
 
 **Symptoms**: No log messages from steering hooks
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check if enabled
 echo $USE_LATENT_REASONING
 
@@ -391,7 +398,8 @@ grep "Latent reasoner initialized" logs/orchestrator.log
 ```
 
 **Solutions**:
-```bash
+
+``` bash
 # Enable explicitly
 export USE_LATENT_REASONING=true
 
@@ -399,12 +407,13 @@ export USE_LATENT_REASONING=true
 nm build/orchestrator | grep steer
 ```
 
-### Issue: Poor Steering Quality
+# ## Issue: Poor Steering Quality
 
 **Symptoms**: Degraded response quality with steering enabled
 
 **Diagnosis**:
-```bash
+
+``` bash
 # Check gain value
 echo $LATENT_DEFAULT_GAIN
 
@@ -413,7 +422,8 @@ USE_LATENT_REASONING=false fluxibri up
 ```
 
 **Solutions**:
-```bash
+
+``` bash
 # Reduce gain
 LATENT_DEFAULT_GAIN=0.05
 
@@ -424,9 +434,9 @@ LATENT_STEERING_VECTOR=/models/improved_vector.bin
 LATENT_MIN_LAYER=20  # Later layers only
 ```
 
-### Issue: Vector Loading Fails
+# ## Issue: Vector Loading Fails
 
-```bash
+``` bash
 # Error: Failed to load steering vector
 
 # Solution: Check file exists and format
@@ -436,13 +446,13 @@ ls -lh /models/cot_steering_vector.bin
 # (system falls back automatically)
 ```
 
-## Advanced Topics
+# # Advanced Topics
 
-### Adaptive Steering Strength
+# ## Adaptive Steering Strength
 
 Dynamically adjust gain based on query:
 
-```go
+``` go
 func adaptiveGain(query string, baseGain float32) float32 {
     complexity := calculateComplexity(query)
     if complexity > 0.8 {
@@ -454,11 +464,11 @@ func adaptiveGain(query string, baseGain float32) float32 {
 }
 ```
 
-### Multi-Vector Steering
+# ## Multi-Vector Steering
 
 Use different vectors for different behaviors:
 
-```go
+``` go
 vectors := map[string][]float32{
     "math":      loadVector("/models/math_steering.bin"),
     "reasoning": loadVector("/models/reasoning_steering.bin"),
@@ -470,11 +480,11 @@ selectedVec := selectVector(query, vectors)
 reasoner.SetSteeringVector(selectedVec)
 ```
 
-### Layer-Specific Steering
+# ## Layer-Specific Steering
 
 Apply different gains to different layers:
 
-```c
+``` c
 // Advanced hook with per-layer gains
 void apply_layerwise_steering(float* hidden, int layer_id) {
     float gain = compute_layer_gain(layer_id);
@@ -484,39 +494,41 @@ void apply_layerwise_steering(float* hidden, int layer_id) {
 }
 ```
 
-## Research Background
+# # Research Background
 
-### Concept
+# ## Concept
 
-Activation steering is based on the observation that LLMs encode behaviors in activation space. By adding vectors in specific directions, we can enhance or suppress certain capabilities.
+Activation steering is based on the observation that LLMs encode
+behaviors in activation space. By adding vectors in specific directions,
+we can enhance or suppress certain capabilities.
 
-### References
+# ## References
 
-- [Steering Language Models](https://arxiv.org/abs/2308.10248)
-- [Activation Addition Paper](https://arxiv.org/abs/2305.14930)
-- [InstructGPT-style RLHF](https://arxiv.org/abs/2203.02155)
+-   [Steering Language Models](https://arxiv.org/abs/2308.10248)
+-   [Activation Addition Paper](https://arxiv.org/abs/2305.14930)
+-   [InstructGPT-style RLHF](https://arxiv.org/abs/2203.02155)
 
-### Future Work
+# ## Future Work
 
-- **Learned Steering**: Train vectors end-to-end for specific tasks
-- **Dynamic Layer Selection**: Adaptive layer ranges per query
-- **Multi-Task Steering**: Combine multiple steering objectives
-- **Steering Visualization**: Tools to interpret steering effects
+-   **Learned Steering**: Train vectors end-to-end for specific tasks
+-   **Dynamic Layer Selection**: Adaptive layer ranges per query
+-   **Multi-Task Steering**: Combine multiple steering objectives
+-   **Steering Visualization**: Tools to interpret steering effects
 
-## Best Practices
+# # Best Practices
 
-1. **Start Conservative**: Use low gain (0.05-0.10) initially
-2. **Profile First**: Measure without steering, then compare
-3. **Task-Specific Vectors**: Create vectors for your domain
-4. **Monitor Quality**: A/B test with and without steering
-5. **Document Vectors**: Track provenance of steering vectors
-6. **Gradual Rollout**: Test on subset before full deployment
+1.  **Start Conservative**: Use low gain (0.05-0.10) initially
+2.  **Profile First**: Measure without steering, then compare
+3.  **Task-Specific Vectors**: Create vectors for your domain
+4.  **Monitor Quality**: A/B test with and without steering
+5.  **Document Vectors**: Track provenance of steering vectors
+6.  **Gradual Rollout**: Test on subset before full deployment
 
-## Integration Examples
+# # Integration Examples
 
-### With Web Research
+# ## With Web Research
 
-```go
+``` go
 // Combine web research and latent reasoning
 if useLatentReasoning && hasWebResults {
     // Enhance reasoning for web-sourced content
@@ -526,9 +538,9 @@ if useLatentReasoning && hasWebResults {
 }
 ```
 
-### With Reranking
+# ## With Reranking
 
-```go
+``` go
 // Apply steering before reranking
 reasoner.Enable()
 defer reasoner.Disable()
@@ -539,8 +551,9 @@ response := llmClient.Generate(ctx, prompt)
 // Steering helps generate better reranking criteria
 ```
 
-## References
+# # References
 
-- [Orchestrator API](../reference/Orchestrator_Service_API.md)
-- [Reranking Integration](Reranking_Integration.md)
-- [Latent Space Computing Concepts](../concepts/Latent_Space_Computing.md)
+-   [Orchestrator API](../reference/Orchestrator_Service_API.md)
+-   [Reranking Integration](Reranking_Integration.md)
+-   [Latent Space Computing
+    Concepts](../concepts/Latent_Space_Computing.md)

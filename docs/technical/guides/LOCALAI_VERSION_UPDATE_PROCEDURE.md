@@ -1,32 +1,29 @@
----
-title: "LocalAI Version Update Procedure"
-summary: "Safe, tested approach to update LocalAI to latest version without breaking Fluxibri"
-updated: 2025-10-22
----
+# # Update Strategy: Safe & Tested
 
-## Update Strategy: Safe & Tested
+# ## Current Setup
 
-### Current Setup
-- **LocalAI Version**: v3.0.0 (from docker-compose.yml)
-- **API Port**: 8080
-- **Feature Set**: Chat completions, model loading, WebUI
-- **Status**: Working with Fluxibri HTTP backend adapter
+-   **LocalAI Version**: v3.0.0 (from docker-compose.yml)
+-   **API Port**: 8080
+-   **Feature Set**: Chat completions, model loading, WebUI
+-   **Status**: Working with Fluxibri HTTP backend adapter
 
-### Latest LocalAI Features (Oct 2025)
-- vLLM backend (10-50× faster)
-- SGLang backend (structured output)
-- Streaming improvements
-- Vision model support
-- Function calling
-- Token usage tracking
-- Hot-swap models (no restart)
+# ## Latest LocalAI Features (Oct 2025)
 
----
+-   vLLM backend (10-50× faster)
+-   SGLang backend (structured output)
+-   Streaming improvements
+-   Vision model support
+-   Function calling
+-   Token usage tracking
+-   Hot-swap models (no restart)
 
-## Step 1: Identify Latest Version
+------------------------------------------------------------------------
 
-### Check GitHub Releases
-```bash
+# # Step 1: Identify Latest Version
+
+# ## Check GitHub Releases
+
+``` bash
 # Using GitHub CLI (if available)
 gh release list --repo mudler/LocalAI --limit 10
 
@@ -35,48 +32,53 @@ curl -s https://api.github.com/repos/mudler/LocalAI/releases \
   | jq '.[] | {tag_name, published_at}' | head -20
 ```
 
-### Check Docker Hub
-```bash
+# ## Check Docker Hub
+
+``` bash
 docker pull localai/localai:latest
 docker run --rm localai/localai:latest --version
 ```
 
-### Current Latest (as of Oct 2025)
+# ## Current Latest (as of Oct 2025)
+
 **Expected**: v3.1.0 or later
 
----
+------------------------------------------------------------------------
 
-## Step 2: Create Test Branch
+# # Step 2: Create Test Branch
 
-```bash
+``` bash
 # Create isolated test branch
 git checkout -b feature/localai-upgrade-v3.1.0
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 3: Update docker-compose.yml
+# # Step 3: Update docker-compose.yml
 
-### Before (Current)
-```yaml
+# ## Before (Current)
+
+``` yaml
 localai:
   image: localai/localai:v3.0.0
   ports:
     - "8080:8080"
-  # ... rest of config
+# ... rest of config
 ```
 
-### After (Updated)
-```yaml
+# ## After (Updated)
+
+``` yaml
 localai:
   image: localai/localai:v3.1.0  # Updated version
   ports:
     - "8080:8080"
-  # ... rest unchanged
+# ... rest unchanged
 ```
 
-### Command
-```bash
+# ## Command
+
+``` bash
 # Edit docker-compose.yml
 sed -i 's/localai:v3\.0\.0/localai:v3.1.0/g' deploy/compose/docker-compose.yml
 
@@ -84,11 +86,11 @@ sed -i 's/localai:v3\.0\.0/localai:v3.1.0/g' deploy/compose/docker-compose.yml
 grep "localai/localai" deploy/compose/docker-compose.yml
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 4: Pull New Image & Test in Dev
+# # Step 4: Pull New Image & Test in Dev
 
-```bash
+``` bash
 # Pull latest image
 docker pull localai/localai:v3.1.0
 
@@ -96,9 +98,9 @@ docker pull localai/localai:v3.1.0
 docker inspect localai/localai:v3.1.0 --format='{{.Config.Env}}' | grep -i version
 ```
 
-### Smoke Test: Check Available Endpoints
+# ## Smoke Test: Check Available Endpoints
 
-```bash
+``` bash
 # Start LocalAI with new version
 docker run --rm -it \
   -p 8080:8080 \
@@ -113,9 +115,9 @@ curl -s http://localhost:8080/v1/models | jq '.data | length'
 curl -s http://localhost:8080/docs | head -20
 ```
 
-### Check Breaking Changes
+# ## Check Breaking Changes
 
-```bash
+``` bash
 # Compare API endpoints between versions
 # (Usually documented in CHANGELOG)
 
@@ -127,13 +129,13 @@ curl -s http://localhost:8080/docs | head -20
 # - POST /v1/images/generations
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 5: Full Stack Test
+# # Step 5: Full Stack Test
 
-### Start Entire Stack with New Version
+# ## Start Entire Stack with New Version
 
-```bash
+``` bash
 # Stop running stack
 docker compose -f deploy/compose/docker-compose.yml down
 
@@ -150,9 +152,9 @@ sleep 30
 docker compose -f deploy/compose/docker-compose.yml ps
 ```
 
-### Run Integration Tests
+# ## Run Integration Tests
 
-```bash
+``` bash
 # Test LocalAI endpoint directly
 curl -X POST http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -185,9 +187,9 @@ curl -X POST http://localhost:8080/v1/embeddings \
   -d '{"model": "text-embedding-ada-002", "input": "hello"}'
 ```
 
-### Check Logs for Issues
+# ## Check Logs for Issues
 
-```bash
+``` bash
 # LocalAI logs
 docker compose -f deploy/compose/docker-compose.yml logs localai --tail=100 | grep -i error
 
@@ -198,9 +200,9 @@ docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i 
 docker compose -f deploy/compose/docker-compose.yml logs api_server | tail -20
 ```
 
-### Validate Cascade Still Works
+# ## Validate Cascade Still Works
 
-```bash
+``` bash
 # Test big tier (LocalAI)
 ./fluxibri ask "What is the capital of France?" --model gpt-3.5-turbo --tier big
 
@@ -214,13 +216,13 @@ docker compose -f deploy/compose/docker-compose.yml logs api_server | tail -20
 docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i "executing.*http"
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 6: Regression Tests
+# # Step 6: Regression Tests
 
-### API Compatibility
+# ## API Compatibility
 
-```bash
+``` bash
 # Ensure all expected fields are returned
 RESPONSE=$(curl -s -X POST http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -238,9 +240,9 @@ echo "$RESPONSE" | jq '.usage'
 # Expected: {"completion_tokens": X, "prompt_tokens": Y, "total_tokens": Z}
 ```
 
-### Performance Check
+# ## Performance Check
 
-```bash
+``` bash
 # Time a request
 time curl -s -X POST http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -253,9 +255,9 @@ time curl -s -X POST http://localhost:8080/v1/chat/completions \
 # If significantly slower, might need tuning
 ```
 
-### Memory Usage Check
+# ## Memory Usage Check
 
-```bash
+``` bash
 # Check container memory
 docker stats localai --no-stream
 
@@ -263,42 +265,40 @@ docker stats localai --no-stream
 # If exceeding 6GB, might need to adjust context size
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 7: Update Documentation
+# # Step 7: Update Documentation
 
-### Update AGENTS.md
-```
-- **LocalAI Version**: v3.1.0 (updated from v3.0.0)
-- **Release Date**: YYYY-MM-DD
-- **Breaking Changes**: None / [list any if present]
-- **New Features**: [relevant features]
-```
+# ## Update AGENTS.md
 
-### Create Changelog Entry
-```
-## Unreleased
+    - **LocalAI Version**: v3.1.0 (updated from v3.0.0)
+    - **Release Date**: YYYY-MM-DD
+    - **Breaking Changes**: None / [list any if present]
+    - **New Features**: [relevant features]
 
-### Changed
-- Updated LocalAI from v3.0.0 to v3.1.0
-  - Improved streaming performance
-  - Added vLLM backend support (optional)
-  - Enhanced token counting accuracy
-- Updated docker-compose.yml to reflect new version
-- Verified HTTP backend adapter compatibility
+# ## Create Changelog Entry
 
-### Fixed
-- None (clean update)
+# # Unreleased
 
-### Security
-- None
-```
+# ## Changed
+    - Updated LocalAI from v3.0.0 to v3.1.0
+      - Improved streaming performance
+      - Added vLLM backend support (optional)
+      - Enhanced token counting accuracy
+    - Updated docker-compose.yml to reflect new version
+    - Verified HTTP backend adapter compatibility
 
----
+# ## Fixed
+    - None (clean update)
 
-## Step 8: Commit & Push
+# ## Security
+    - None
 
-```bash
+------------------------------------------------------------------------
+
+# # Step 8: Commit & Push
+
+``` bash
 # Add changes
 git add deploy/compose/docker-compose.yml CHANGELOG.md AGENTS.md
 
@@ -315,53 +315,55 @@ git commit -m "chore(localai): upgrade from v3.0.0 to v3.1.0
 git push origin feature/localai-upgrade-v3.1.0
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 9: Code Review & Merge
+# # Step 9: Code Review & Merge
 
-### Things to Check in Review
-- [ ] Version correctly updated in docker-compose.yml
-- [ ] No breaking API changes in test results
-- [ ] All endpoints respond correctly
-- [ ] Streaming works
-- [ ] Cascade routing works with new version
-- [ ] Performance acceptable or improved
-- [ ] CHANGELOG updated
-- [ ] Documentation updated
+# ## Things to Check in Review
 
-### Create Pull Request
-```bash
+-   [ ] Version correctly updated in docker-compose.yml
+-   [ ] No breaking API changes in test results
+-   [ ] All endpoints respond correctly
+-   [ ] Streaming works
+-   [ ] Cascade routing works with new version
+-   [ ] Performance acceptable or improved
+-   [ ] CHANGELOG updated
+-   [ ] Documentation updated
+
+# ## Create Pull Request
+
+``` bash
 # PR title
 LocalAI Update: v3.0.0 → v3.1.0
 
 # PR description
-## Changes
+# # Changes
 - Updated LocalAI image version in docker-compose.yml
 - Verified all API endpoints work correctly
 - Tested with Fluxibri HTTP backend adapter
 - No breaking changes detected
 
-## Testing
+# # Testing
 - ✅ Direct API endpoints tested
 - ✅ Fluxibri cascade routing tested
 - ✅ Streaming tested
 - ✅ Embeddings tested
 - ✅ Performance verified
 
-## Checklist
+# # Checklist
 - [x] Tests pass
 - [x] No API breaking changes
 - [x] Documentation updated
 - [x] Follows AGENTS.md guidelines
 ```
 
----
+------------------------------------------------------------------------
 
-## Step 10: Deploy to Production
+# # Step 10: Deploy to Production
 
-### When Safe to Deploy
+# ## When Safe to Deploy
 
-```bash
+``` bash
 # After PR merged to main
 git checkout main
 git pull origin main
@@ -376,9 +378,9 @@ git pull origin main
 ./fluxibri ask "Production test with new LocalAI"
 ```
 
-### Rollback Procedure (If Issues)
+# ## Rollback Procedure (If Issues)
 
-```bash
+``` bash
 # If new version has problems:
 git revert <commit-hash>
 git push origin main
@@ -391,37 +393,39 @@ git push origin main
 ./fluxibri up --quick
 ```
 
----
+------------------------------------------------------------------------
 
-## Checklist: LocalAI Version Update
+# # Checklist: LocalAI Version Update
 
-- [ ] Identified latest version from GitHub/Docker Hub
-- [ ] Created test branch
-- [ ] Updated docker-compose.yml
-- [ ] Pulled new image
-- [ ] Ran smoke tests
-- [ ] Tested full stack integration
-- [ ] Verified cascade routing works
-- [ ] Checked logs for errors
-- [ ] Ran performance tests
-- [ ] Verified API compatibility
-- [ ] Updated CHANGELOG.md
-- [ ] Updated documentation
-- [ ] Committed changes
-- [ ] Created PR
-- [ ] Merged after review
-- [ ] Deployed to production
-- [ ] Verified production working
+-   [ ] Identified latest version from GitHub/Docker Hub
+-   [ ] Created test branch
+-   [ ] Updated docker-compose.yml
+-   [ ] Pulled new image
+-   [ ] Ran smoke tests
+-   [ ] Tested full stack integration
+-   [ ] Verified cascade routing works
+-   [ ] Checked logs for errors
+-   [ ] Ran performance tests
+-   [ ] Verified API compatibility
+-   [ ] Updated CHANGELOG.md
+-   [ ] Updated documentation
+-   [ ] Committed changes
+-   [ ] Created PR
+-   [ ] Merged after review
+-   [ ] Deployed to production
+-   [ ] Verified production working
 
----
+------------------------------------------------------------------------
 
-## Common Issues & Solutions
+# # Common Issues & Solutions
 
-### Issue: Models Not Loading
+# ## Issue: Models Not Loading
+
 **Symptom**: `GET /v1/models` returns empty list
 
 **Solution**:
-```bash
+
+``` bash
 # Check model cache directory
 docker compose logs localai | grep -i "loading\|model\|error"
 
@@ -436,11 +440,13 @@ sleep 10
 curl http://localhost:8080/v1/models
 ```
 
-### Issue: Slow Responses After Update
-**Symptom**: Requests take >10 seconds
+# ## Issue: Slow Responses After Update
+
+**Symptom**: Requests take \>10 seconds
 
 **Solution**:
-```bash
+
+``` bash
 # Check if vLLM accidentally enabled
 docker compose logs localai | grep -i "vllm\|backend"
 
@@ -452,11 +458,13 @@ docker stats localai
 THREADS: 8  # Increase from 4
 ```
 
-### Issue: Streaming Broken
+# ## Issue: Streaming Broken
+
 **Symptom**: `curl ... stream: true` returns nothing
 
 **Solution**:
-```bash
+
+``` bash
 # This might be a LocalAI regression
 # Check their GitHub issues
 
@@ -468,11 +476,13 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 # File issue if broken
 ```
 
-### Issue: Fluxibri Says "Backend Unreachable"
+# ## Issue: Fluxibri Says "Backend Unreachable"
+
 **Symptom**: Orchestrator can't connect to LocalAI
 
 **Solution**:
-```bash
+
+``` bash
 # Check LocalAI is running
 docker ps | grep localai
 
@@ -486,49 +496,47 @@ curl http://localai:8080/v1/models
 # to handle new URL format
 ```
 
----
+------------------------------------------------------------------------
 
-## References
+# # References
 
-- LocalAI GitHub: https://github.com/mudler/LocalAI
-- LocalAI Releases: https://github.com/mudler/LocalAI/releases
-- LocalAI Changelog: https://github.com/mudler/LocalAI/blob/main/CHANGELOG.md
-- LocalAI Docker Hub: https://hub.docker.com/r/localai/localai
-- OpenAI API Compatibility: https://localai.io/docs/getting-started/
+-   LocalAI GitHub: https://github.com/mudler/LocalAI
+-   LocalAI Releases: https://github.com/mudler/LocalAI/releases
+-   LocalAI Changelog:
+    https://github.com/mudler/LocalAI/blob/main/CHANGELOG.md
+-   LocalAI Docker Hub: https://hub.docker.com/r/localai/localai
+-   OpenAI API Compatibility: https://localai.io/docs/getting-started/
 
----
+------------------------------------------------------------------------
 
-## Timeline Estimate
+# # Timeline Estimate
 
-| Step | Time | Notes |
-|------|------|-------|
-| Identify version | 5 min | Check releases |
-| Update config | 5 min | Single file change |
-| Pull image | 5-10 min | First pull cached |
-| Smoke tests | 10 min | Quick endpoint checks |
-| Full stack test | 15 min | All services startup |
-| Integration tests | 15 min | API + cascade testing |
-| Documentation | 10 min | CHANGELOG + docs |
-| Code review | 15 min | Team review |
-| **Total** | **~1 hour** | Could be 30 min if smooth |
+  Step                Time           Notes
+  ------------------- -------------- ---------------------------
+  Identify version    5 min          Check releases
+  Update config       5 min          Single file change
+  Pull image          5-10 min       First pull cached
+  Smoke tests         10 min         Quick endpoint checks
+  Full stack test     15 min         All services startup
+  Integration tests   15 min         API + cascade testing
+  Documentation       10 min         CHANGELOG + docs
+  Code review         15 min         Team review
+  **Total**           **\~1 hour**   Could be 30 min if smooth
 
----
+------------------------------------------------------------------------
 
-## Next: After Update Complete
+# # Next: After Update Complete
 
 Once LocalAI update is confirmed working:
 
-1. **Build Orchestrator Status API** (`cmd/orchestrator-status-api/`)
-   - Expose cascade status as REST endpoint
-   - Used by Fluxibri Web UI for dashboard
-
-2. **Scaffold Fluxibri Web UI** (Next.js)
-   - Chat interface
-   - Backend visualization
-   - Performance metrics
-
-3. **Integrate Everything**
-   - Web UI calls Orchestrator Status API
-   - Shows cascade in action
-   - Users can see which backend executing
-
+1.  **Build Orchestrator Status API** (`cmd/orchestrator-status-api/`)
+    - Expose cascade status as REST endpoint
+    - Used by Fluxibri Web UI for dashboard
+2.  **Scaffold Fluxibri Web UI** (Next.js)
+    - Chat interface
+    - Backend visualization
+    - Performance metrics
+3.  **Integrate Everything**
+    - Web UI calls Orchestrator Status API
+    - Shows cascade in action
+    - Users can see which backend executing

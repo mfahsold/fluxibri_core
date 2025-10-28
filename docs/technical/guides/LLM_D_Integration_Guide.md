@@ -1,46 +1,40 @@
----
-title: "llm-d Integration Guide for Fluxibri"
-summary: "Complete guide for deploying Fluxibri with llm-d distributed inference on Kubernetes"
-updated: 2025-10-27
----
-
 # llm-d Integration Guide for Fluxibri
 
-**Version**: v0.1.0 (Phase 2 - Kubernetes Production)  
-**Architecture**: Fluxibri → llm-d Gateway API → vLLM InferencePools  
-**Decision Record**: See `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
+**Version**: v0.1.0 (Phase 2 - Kubernetes Production) **Architecture**:
+Fluxibri → llm-d Gateway API → vLLM InferencePools **Decision Record**:
+See `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
 
----
+------------------------------------------------------------------------
 
-## Overview
+# # Overview
 
-This guide covers deploying Fluxibri with **llm-d distributed inference** on Kubernetes. llm-d provides intelligent load balancing, autoscaling, and GPU-accelerated inference for production workloads.
+This guide covers deploying Fluxibri with **llm-d distributed
+inference** on Kubernetes. llm-d provides intelligent load balancing,
+autoscaling, and GPU-accelerated inference for production workloads.
 
-**Key Benefits**:
-- ✅ **Hybrid architecture**: llm-d for CPU/GPU inference + Ollama for specialized hardware
-- ✅ **Gateway API routing**: Envoy Gateway (kgateway) for intelligent traffic management
-- ✅ **Static replicas**: 2/2/1 for micro/small/big tiers (simple, predictable)
-- ✅ **Production-ready**: Health probes, metrics, persistent model caching
+**Key Benefits**: - ✅ **Hybrid architecture**: llm-d for CPU/GPU
+inference + Ollama for specialized hardware - ✅ **Gateway API
+routing**: Envoy Gateway (kgateway) for intelligent traffic management -
+✅ **Static replicas**: 2/2/1 for micro/small/big tiers (simple,
+predictable) - ✅ **Production-ready**: Health probes, metrics,
+persistent model caching
 
----
+------------------------------------------------------------------------
 
-## Prerequisites
+# # Prerequisites
 
-### 1. Kubernetes Cluster
+# ## 1. Kubernetes Cluster
 
-**Minimum Requirements**:
-- Kubernetes v1.27+ (tested on kind v1.27.3)
-- 16GB RAM (for 3 InferencePools + core services)
-- 8+ CPU cores (for concurrent inference)
-- 50GB disk space (for models + container images)
+**Minimum Requirements**: - Kubernetes v1.27+ (tested on kind v1.27.3) -
+16GB RAM (for 3 InferencePools + core services) - 8+ CPU cores (for
+concurrent inference) - 50GB disk space (for models + container images)
 
-**Optional (for GPU acceleration)**:
-- NVIDIA GPU with CUDA 12.1+
-- nvidia-device-plugin installed
+**Optional (for GPU acceleration)**: - NVIDIA GPU with CUDA 12.1+ -
+nvidia-device-plugin installed
 
 **Create kind cluster (if needed)**:
 
-```bash
+``` bash
 # kind with local registry (for Fluxibri images)
 cat <<EOF | kind create cluster --name fluxibri-test --config=-
 kind: Cluster
@@ -67,11 +61,11 @@ EOF
 docker network connect kind registry || true
 ```
 
-### 2. Tool Dependencies
+# ## 2. Tool Dependencies
 
 Install required CLI tools:
 
-```bash
+``` bash
 # kubectl (Kubernetes CLI)
 curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
 chmod +x kubectl && sudo mv kubectl /usr/local/bin/
@@ -95,20 +89,18 @@ helmfile version
 yq --version
 ```
 
-### 3. HuggingFace Token
+# ## 3. HuggingFace Token
 
-**Get token**:
-1. Go to https://huggingface.co/settings/tokens
-2. Create new token (read-only)
-3. Export as environment variable:
+**Get token**: 1. Go to https://huggingface.co/settings/tokens 2. Create
+new token (read-only) 3. Export as environment variable:
 
-```bash
+``` bash
 export HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx
 ```
 
 **Create Kubernetes secret**:
 
-```bash
+``` bash
 kubectl create namespace fluxibri
 
 kubectl create secret generic llm-d-hf-token \
@@ -116,15 +108,15 @@ kubectl create secret generic llm-d-hf-token \
   -n fluxibri
 ```
 
----
+------------------------------------------------------------------------
 
-## Installation
+# # Installation
 
-### Step 1: Install Gateway API CRDs
+# ## Step 1: Install Gateway API CRDs
 
 llm-d requires Gateway API v1.3.0 and Inference Extension v1.0.1:
 
-```bash
+``` bash
 cd third_party/llm-d/guides/prereq/gateway-provider
 
 # Install CRDs (cluster-admin required)
@@ -135,11 +127,11 @@ kubectl get crd | grep gateway.networking.k8s.io
 # Should show: gateways, httproutes, etc.
 ```
 
-### Step 2: Install Envoy Gateway (kgateway)
+# ## Step 2: Install Envoy Gateway (kgateway)
 
 **Option A: Using llm-d helmfile** (recommended):
 
-```bash
+``` bash
 cd third_party/llm-d/guides/prereq/gateway-provider
 
 # Install kgateway control plane
@@ -154,7 +146,7 @@ kubectl wait --for=condition=Ready pod \
 
 **Option B: Manual Helm install**:
 
-```bash
+``` bash
 helm install kgateway oci://ghcr.io/llm-d/kgateway \
   --namespace envoy-gateway-system \
   --create-namespace \
@@ -163,7 +155,7 @@ helm install kgateway oci://ghcr.io/llm-d/kgateway \
 
 **Verify gateway**:
 
-```bash
+``` bash
 kubectl get pods -n envoy-gateway-system
 # Should show: envoy-gateway-* (Running)
 
@@ -171,11 +163,11 @@ kubectl get gatewayclass
 # Should show: kgateway (Accepted)
 ```
 
-### Step 3: Build Fluxibri Images
+# ## Step 3: Build Fluxibri Images
 
 **From repository root**:
 
-```bash
+``` bash
 # Build CLI and Docker images
 ./scripts/quickstart.sh
 
@@ -186,7 +178,7 @@ curl -s http://localhost:5000/v2/_catalog | jq '.repositories[]' | grep fluxibri
 
 **Push images to kind cluster**:
 
-```bash
+``` bash
 # Images are auto-pushed to localhost:5000 by quickstart.sh
 # kind cluster pulls from local registry via containerd config
 
@@ -194,11 +186,11 @@ curl -s http://localhost:5000/v2/_catalog | jq '.repositories[]' | grep fluxibri
 docker exec fluxibri-test-control-plane crictl images | grep fluxibri
 ```
 
-### Step 4: Deploy Fluxibri with llm-d
+# ## Step 4: Deploy Fluxibri with llm-d
 
 **Install Helm chart**:
 
-```bash
+``` bash
 cd deploy/helm/fluxibri
 
 # Install with llm-d enabled (default)
@@ -215,29 +207,27 @@ kubectl get pods -n fluxibri -w
 
 **Expected pods**:
 
-```
-NAME                                      READY   STATUS    RESTARTS   AGE
-fluxibri-redis-*                          1/1     Running   0          1m
-fluxibri-retriever-*                      1/1     Running   0          1m
-fluxibri-orchestrator-*                   1/1     Running   0          1m
-fluxibri-api-server-*                     2/2     Running   0          1m
-fluxibri-micro-decode-0                   1/1     Running   0          5m (model loading)
-fluxibri-micro-decode-1                   1/1     Running   0          5m
-fluxibri-small-decode-0                   1/1     Running   0          7m
-fluxibri-small-decode-1                   1/1     Running   0          7m
-fluxibri-big-decode-0                     1/1     Running   0          15m (large model)
-```
+    NAME                                      READY   STATUS    RESTARTS   AGE
+    fluxibri-redis-*                          1/1     Running   0          1m
+    fluxibri-retriever-*                      1/1     Running   0          1m
+    fluxibri-orchestrator-*                   1/1     Running   0          1m
+    fluxibri-api-server-*                     2/2     Running   0          1m
+    fluxibri-micro-decode-0                   1/1     Running   0          5m (model loading)
+    fluxibri-micro-decode-1                   1/1     Running   0          5m
+    fluxibri-small-decode-0                   1/1     Running   0          7m
+    fluxibri-small-decode-1                   1/1     Running   0          7m
+    fluxibri-big-decode-0                     1/1     Running   0          15m (large model)
 
 **Check InferencePools created**:
 
-```bash
+``` bash
 kubectl get inferencepools -n fluxibri
 # Should show: fluxibri-micro, fluxibri-small, fluxibri-big (all Ready)
 ```
 
 **Check Gateway and HTTPRoute**:
 
-```bash
+``` bash
 kubectl get gateway -n fluxibri
 # Should show: fluxibri-gateway (Programmed)
 
@@ -245,13 +235,13 @@ kubectl get httproute -n fluxibri
 # Should show: fluxibri-llmd-route (Accepted)
 ```
 
----
+------------------------------------------------------------------------
 
-## Validation
+# # Validation
 
-### Test 1: Health Checks
+# ## Test 1: Health Checks
 
-```bash
+``` bash
 # Check all pods healthy
 kubectl get pods -n fluxibri
 # All should be Running/Ready
@@ -264,9 +254,9 @@ kubectl get svc -n fluxibri | grep fluxibri-
 kubectl port-forward -n fluxibri svc/fluxibri-gateway 8000:8000 &
 ```
 
-### Test 2: Direct vLLM Inference (Micro Tier)
+# ## Test 2: Direct vLLM Inference (Micro Tier)
 
-```bash
+``` bash
 # Test micro tier directly
 curl -X POST http://localhost:8000/llmd/micro/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -279,20 +269,20 @@ curl -X POST http://localhost:8000/llmd/micro/v1/chat/completions \
 
 # Expected response:
 # {
-#   "id": "...",
-#   "object": "chat.completion",
-#   "created": 1729088400,
-#   "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
-#   "choices": [{
-#     "message": {"role": "assistant", "content": "4"},
-#     "finish_reason": "stop"
-#   }]
+# "id": "...",
+# "object": "chat.completion",
+# "created": 1729088400,
+# "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+# "choices": [{
+# "message": {"role": "assistant", "content": "4"},
+# "finish_reason": "stop"
+# }]
 # }
 ```
 
-### Test 3: Via Fluxibri API Server
+# ## Test 3: Via Fluxibri API Server
 
-```bash
+``` bash
 # Port-forward API server
 kubectl port-forward -n fluxibri svc/api-server 8100:8100 &
 
@@ -310,9 +300,9 @@ kubectl logs -n fluxibri -l app.kubernetes.io/component=orchestrator --tail=20 |
 # Should show: "🎯 [LLM-D_ROUTE] Routing to InferencePool" and tier selection
 ```
 
-### Test 4: Verify Tier Selection
+# ## Test 4: Verify Tier Selection
 
-```bash
+``` bash
 # Simple query → micro tier
 curl -X POST http://localhost:8100/v1/chat/completions \
   -d '{"model":"auto","messages":[{"role":"user","content":"2+2?"}]}' \
@@ -332,15 +322,15 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # Expected: "big"
 ```
 
----
+------------------------------------------------------------------------
 
-## Monitoring
+# # Monitoring
 
-### Prometheus Metrics
+# ## Prometheus Metrics
 
 llm-d InferencePools expose Prometheus metrics at `/metrics`:
 
-```bash
+``` bash
 # Port-forward micro tier metrics
 kubectl port-forward -n fluxibri svc/fluxibri-micro 8201:8201 &
 
@@ -355,11 +345,11 @@ curl -s http://localhost:8201/metrics | grep vllm_
 # - vllm_time_per_output_token_seconds
 ```
 
-### Grafana Dashboards (Optional)
+# ## Grafana Dashboards (Optional)
 
 Install Prometheus + Grafana:
 
-```bash
+``` bash
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 
@@ -374,56 +364,61 @@ kubectl port-forward -n monitoring svc/kube-prometheus-grafana 3000:80
 # Import llm-d dashboard (see third_party/llm-d/docs/monitoring/)
 ```
 
----
+------------------------------------------------------------------------
 
-## Troubleshooting
+# # Troubleshooting
 
-### Issue: InferencePool pods stuck in Pending
+# ## Issue: InferencePool pods stuck in Pending
 
-**Symptom**: `kubectl get pods -n fluxibri` shows `fluxibri-*-decode-*` in Pending state
+**Symptom**: `kubectl get pods -n fluxibri` shows `fluxibri-*-decode-*`
+in Pending state
 
 **Diagnosis**:
 
-```bash
+``` bash
 kubectl describe pod -n fluxibri fluxibri-micro-decode-0 | grep -A 5 Events
 ```
 
 **Common causes**:
 
-1. **Insufficient resources**:
-   ```bash
-   # Check node capacity
-   kubectl describe node | grep -A 5 "Allocated resources"
-   
-   # Reduce replica count or resource requests
-   helm upgrade fluxibri . \
-     --set llmd.microTier.replicas=1 \
-     --set llmd.smallTier.replicas=1
-   ```
+1.  **Insufficient resources**:
 
-2. **PVC not bound** (if persistence enabled):
-   ```bash
-   kubectl get pvc -n fluxibri
-   
-   # Create PV manually or disable persistence
-   helm upgrade fluxibri . --set llmd.bigTier.persistence.enabled=false
-   ```
+    ``` bash
+# Check node capacity
+    kubectl describe node | grep -A 5 "Allocated resources"
 
-3. **GPU not available** (for big tier):
-   ```bash
-   kubectl get nodes "-o=custom-columns=NAME:.metadata.name,GPU:.status.allocatable.nvidia\.com/gpu"
-   
-   # Force CPU mode for testing
-   helm upgrade fluxibri . --set llmd.bigTier.cpuOnly=true
-   ```
+# Reduce replica count or resource requests
+    helm upgrade fluxibri . \
+      --set llmd.microTier.replicas=1 \
+      --set llmd.smallTier.replicas=1
+    ```
 
-### Issue: Model download timeout (401 Unauthorized)
+2.  **PVC not bound** (if persistence enabled):
 
-**Symptom**: InferencePool logs show `401 Client Error: Unauthorized for url: https://huggingface.co/...`
+    ``` bash
+    kubectl get pvc -n fluxibri
+
+# Create PV manually or disable persistence
+    helm upgrade fluxibri . --set llmd.bigTier.persistence.enabled=false
+    ```
+
+3.  **GPU not available** (for big tier):
+
+    ``` bash
+    kubectl get nodes "-o=custom-columns=NAME:.metadata.name,GPU:.status.allocatable.nvidia\.com/gpu"
+
+# Force CPU mode for testing
+    helm upgrade fluxibri . --set llmd.bigTier.cpuOnly=true
+    ```
+
+# ## Issue: Model download timeout (401 Unauthorized)
+
+**Symptom**: InferencePool logs show
+`401 Client Error: Unauthorized for url: https://huggingface.co/...`
 
 **Solution**:
 
-```bash
+``` bash
 # Verify HF token is valid
 kubectl get secret llm-d-hf-token -n fluxibri -o jsonpath='{.data.token}' | base64 -d
 # Should show: hf_xxxxxxxxxxxxxxxxxxxxxx
@@ -436,13 +431,14 @@ kubectl create secret generic llm-d-hf-token --from-literal=token=$HF_TOKEN -n f
 kubectl rollout restart statefulset -n fluxibri -l fluxibri.io/tier
 ```
 
-### Issue: Gateway not routing to InferencePools
+# ## Issue: Gateway not routing to InferencePools
 
-**Symptom**: `curl http://localhost:8000/llmd/micro/v1/chat/completions` returns 404
+**Symptom**: `curl http://localhost:8000/llmd/micro/v1/chat/completions`
+returns 404
 
 **Diagnosis**:
 
-```bash
+``` bash
 # Check HTTPRoute status
 kubectl describe httproute fluxibri-llmd-route -n fluxibri
 
@@ -455,7 +451,7 @@ kubectl get svc -n fluxibri | grep fluxibri-
 
 **Solution**:
 
-```bash
+``` bash
 # Verify gateway listener matches HTTPRoute parentRef
 kubectl get gateway fluxibri-gateway -n fluxibri -o yaml | grep -A 5 listeners
 
@@ -463,11 +459,11 @@ kubectl get gateway fluxibri-gateway -n fluxibri -o yaml | grep -A 5 listeners
 kubectl get httproute fluxibri-llmd-route -n fluxibri -o yaml | grep -A 3 backendRefs
 ```
 
----
+------------------------------------------------------------------------
 
-## Uninstall
+# # Uninstall
 
-```bash
+``` bash
 # Remove Fluxibri Helm release
 helm uninstall fluxibri -n fluxibri
 
@@ -485,42 +481,51 @@ cd third_party/llm-d/guides/prereq/gateway-provider
 ./install-gateway-provider-dependencies.sh delete
 ```
 
----
+------------------------------------------------------------------------
 
-## Next Steps
+# # Next Steps
 
-1. **Enable GPU acceleration** (if available):
-   ```bash
-   helm upgrade fluxibri . \
-     --set llmd.smallTier.gpuEnabled=true \
-     --set llmd.bigTier.gpuEnabled=true
-   ```
+1.  **Enable GPU acceleration** (if available):
 
-2. **Add autoscaling** (Phase 2):
-   ```bash
-   # Install Metrics Server
-   kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
-   
-   # Enable HPA per tier (see values.yaml autoscaling section)
-   ```
+    ``` bash
+    helm upgrade fluxibri . \
+      --set llmd.smallTier.gpuEnabled=true \
+      --set llmd.bigTier.gpuEnabled=true
+    ```
 
-3. **Production hardening**:
-   - Enable TLS (`llmd.routingSidecar.secure=true`)
-   - Configure persistent model cache (`llmd.bigTier.persistence.enabled=true`)
-   - Set up Prometheus monitoring
-   - Add network policies for security
+2.  **Add autoscaling** (Phase 2):
 
-4. **Whisper integration** (Phase 3):
-   - Research Whisper.cpp/Faster-Whisper in K8s
-   - Create Whisper InferencePool template
-   - See `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md` (Task 2)
+    ``` bash
+# Install Metrics Server
+    kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 
----
+# Enable HPA per tier (see values.yaml autoscaling section)
+    ```
 
-## References
+3.  **Production hardening**:
 
-- **llm-d Documentation**: `third_party/llm-d/guides/QUICKSTART.md`
-- **Gateway API Docs**: https://gateway-api.sigs.k8s.io/
-- **vLLM Configuration**: https://docs.vllm.ai/en/latest/
-- **Task Specification**: `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
-- **Architecture Decision**: Q1=Hybrid, Q2=Envoy Gateway, Q3=Static replicas
+    - Enable TLS (`llmd.routingSidecar.secure=true`)
+    - Configure persistent model cache
+        (`llmd.bigTier.persistence.enabled=true`)
+    - Set up Prometheus monitoring
+    - Add network policies for security
+
+4.  **Whisper integration** (Phase 3):
+
+    - Research Whisper.cpp/Faster-Whisper in K8s
+    - Create Whisper InferencePool template
+    - See
+        `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
+        (Task 2)
+
+------------------------------------------------------------------------
+
+# # References
+
+-   **llm-d Documentation**: `third_party/llm-d/guides/QUICKSTART.md`
+-   **Gateway API Docs**: https://gateway-api.sigs.k8s.io/
+-   **vLLM Configuration**: https://docs.vllm.ai/en/latest/
+-   **Task Specification**:
+    `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
+-   **Architecture Decision**: Q1=Hybrid, Q2=Envoy Gateway, Q3=Static
+    replicas

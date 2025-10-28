@@ -1,28 +1,27 @@
 # Phase 1 Testing Playbook - Complete System Verification
 
-**Date**: October 22, 2025  
-**Objective**: Verify Phase 1 Tier Selection is working end-to-end  
-**Expected Duration**: 15-20 minutes  
-**Status**: ✅ System ready for testing
+**Date**: October 22, 2025 **Objective**: Verify Phase 1 Tier Selection
+is working end-to-end **Expected Duration**: 15-20 minutes **Status**:
+✅ System ready for testing
 
----
+------------------------------------------------------------------------
 
-## 📋 Pre-Testing Checklist
+# # 📋 Pre-Testing Checklist
 
-- [ ] Fluxibri core cloned at `/home/codeai/fluxibri_core`
-- [ ] Docker installed and running
-- [ ] 4-5 GB available disk space (for models)
-- [ ] 4 terminal windows open
+-   [ ] Fluxibri core cloned at `/home/codeai/fluxibri_core`
+-   [ ] Docker installed and running
+-   [ ] 4-5 GB available disk space (for models)
+-   [ ] 4 terminal windows open
 
----
+------------------------------------------------------------------------
 
-## 🚀 Stage 1: System Startup (5 minutes)
+# # 🚀 Stage 1: System Startup (5 minutes)
 
-### Step 1.1: Verify Prerequisites
+# ## Step 1.1: Verify Prerequisites
 
-#### Terminal 1 - Prerequisites Check
+# ### Terminal 1 - Prerequisites Check
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 
 # Check git status
@@ -36,16 +35,16 @@ grep -c "selectWorkerTier" pkg/orchestrator/server.go
 
 **Output Should Show**:
 
-```bash
+``` bash
 ✅ Recent commits visible
 ✅ selectWorkerTier function found
 ```
 
-### Step 1.2: Verify Build
+# ## Step 1.2: Verify Build
 
-#### Terminal 1 - Build Check
+# ### Terminal 1 - Build Check
 
-```bash
+``` bash
 # Clean build
 go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
 echo "Build exit code: $?"
@@ -53,22 +52,22 @@ echo "Build exit code: $?"
 
 **Expected Output**:
 
-```bash
+``` bash
 Build exit code: 0
 ```
 
 **Troubleshooting**: If build fails, check `go.mod` dependencies:
 
-```bash
+``` bash
 go mod tidy
 go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
 ```
 
-### Step 1.3: Start Docker Services
+# ## Step 1.3: Start Docker Services
 
-#### Terminal 2 - Start LocalAI and Redis
+# ### Terminal 2 - Start LocalAI and Redis
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core/deploy/compose
 
 # Ensure compose env is loaded
@@ -86,29 +85,29 @@ docker compose ps
 
 **Expected Output**:
 
-```bash
+``` bash
 fluxibri-redis-1      redis ...   Up
 fluxibri-localai-1    local ...   Up
 ```
 
 **Verify LocalAI is Ready**:
 
-```bash
+``` bash
 # Check LocalAI health
 curl -s http://localhost:8080/v1/models | jq '.' | head -20
 ```
 
 **Expected**: JSON response with available models
 
----
+------------------------------------------------------------------------
 
-## 🧪 Stage 2: Tier Selection Verification (8 minutes)
+# # 🧪 Stage 2: Tier Selection Verification (8 minutes)
 
-### Step 2.1: Start Orchestrator
+# ## Step 2.1: Start Orchestrator
 
 **Terminal 3 - Start Orchestrator**
 
-```bash
+``` bash
 cd /home/codeai/fluxibri_core
 
 # Set environment
@@ -120,22 +119,21 @@ export LOG_LEVEL=debug
 ```
 
 **Expected Output** (within 5-10 seconds):
-```
-[INFO] Orchestrator server starting on port 9000
-[INFO] Redis connected: localhost:6379
-[INFO] LocalAI backend configured: http://localhost:8080
-[DEBUG] Tier selection metrics registered
-[INFO] Orchestrator ready
-```
 
-### Step 2.2: Run Test Queries
+    [INFO] Orchestrator server starting on port 9000
+    [INFO] Redis connected: localhost:6379
+    [INFO] LocalAI backend configured: http://localhost:8080
+    [DEBUG] Tier selection metrics registered
+    [INFO] Orchestrator ready
+
+# ## Step 2.2: Run Test Queries
 
 **Terminal 4 - Execute Test Queries**
 
 Create a test script:
 
-```bash
-#!/bin/bash
+``` bash
+# !/bin/bash
 # test_tier_selection.sh
 
 # Test 1: Simple Query (expect micro)
@@ -163,20 +161,20 @@ echo "=== All tests complete ==="
 
 Run it:
 
-```bash
+``` bash
 chmod +x test_tier_selection.sh
 ./test_tier_selection.sh
 ```
 
----
+------------------------------------------------------------------------
 
-## 📊 Stage 3: Verify Tier Selection Happened
+# # 📊 Stage 3: Verify Tier Selection Happened
 
-### Step 3.1: Check Orchestrator Logs
+# ## Step 3.1: Check Orchestrator Logs
 
 **Terminal 3 - Monitor Logs** (while Terminal 4 runs queries)
 
-```bash
+``` bash
 # In Terminal 3 where orchestrator is running, you should see:
 
 [DEBUG] [TIER_SELECTION] Query analyzed (len=11, words=4, complex=false, score=0.0, tier=micro)
@@ -184,17 +182,15 @@ chmod +x test_tier_selection.sh
 [DEBUG] [TIER_SELECTION] Query analyzed (len=350+, words=60+, complex=true, score=0.85, tier=big)
 ```
 
-**What This Means**:
-- ✅ selectWorkerTier() is being called
-- ✅ Scoring algorithm is working
-- ✅ Tier assignment is correct
-- ✅ Logging is functional
+**What This Means**: - ✅ selectWorkerTier() is being called - ✅
+Scoring algorithm is working - ✅ Tier assignment is correct - ✅
+Logging is functional
 
-### Step 3.2: Check Prometheus Metrics
+# ## Step 3.2: Check Prometheus Metrics
 
 **Terminal 4 - Check Metrics**
 
-```bash
+``` bash
 # After test queries complete, check metrics
 curl -s http://localhost:9000/metrics | grep fluxibri_tier
 
@@ -207,260 +203,262 @@ curl -s http://localhost:9000/metrics | grep fluxibri_tier
 # fluxibri_tier_complexity_score_bucket{tier="big",le="+Inf"} 1
 ```
 
-**Verify Metrics**:
-- [ ] 3 counters present (one per tier)
-- [ ] Each counter incremented by 1
-- [ ] Histogram buckets populated
+**Verify Metrics**: - \[ \] 3 counters present (one per tier) - \[ \]
+Each counter incremented by 1 - \[ \] Histogram buckets populated
 
----
+------------------------------------------------------------------------
 
-## ✅ Stage 4: Verification & Validation
+# # ✅ Stage 4: Verification & Validation
 
-### Test Results Table
+# ## Test Results Table
 
-| Test | Query | Expected Tier | Expected Score | ✅ Pass |
-|------|-------|----------------|-----------------|---------|
-| 1 | "What is 2+2?" | micro | < 0.3 | [ ] |
-| 2 | "Explain neural networks..." | small | 0.3-0.6 | [ ] |
-| 3 | "Design comprehensive system..." | big | ≥ 0.6 | [ ] |
+  Test   Query                              Expected Tier   Expected Score   ✅ Pass
+  ------ ---------------------------------- --------------- ---------------- ---------
+  1      "What is 2+2?"                     micro           \< 0.3           \[ \]
+  2      "Explain neural networks..."       small           0.3-0.6          \[ \]
+  3      "Design comprehensive system..."   big             ≥ 0.6            \[ \]
 
-### Scoring Verification
+# ## Scoring Verification
 
 **For each test, verify the score calculation**:
 
-```
-Test 1: "What is 2+2?" (11 chars, 4 words)
-- Length score: 0 (< 200 chars)
-- Words score: 0 (< 15 words)
-- Complexity: false → 0
-- Total: 0.0 ✅ → MICRO
+    Test 1: "What is 2+2?" (11 chars, 4 words)
+    - Length score: 0 (< 200 chars)
+    - Words score: 0 (< 15 words)
+    - Complexity: false → 0
+    - Total: 0.0 ✅ → MICRO
 
-Test 2: "Explain how neural networks..." (78 chars, 15 words)
-- Length score: 0.15 (> 50 chars, < 200)
-- Words score: 0.15 (~15 words)
-- Complexity: false → 0
-- Total: 0.3 ✅ → SMALL (boundary case)
+    Test 2: "Explain how neural networks..." (78 chars, 15 words)
+    - Length score: 0.15 (> 50 chars, < 200)
+    - Words score: 0.15 (~15 words)
+    - Complexity: false → 0
+    - Total: 0.3 ✅ → SMALL (boundary case)
 
-Test 3: "Design comprehensive real-time..." (350+ chars, 60+ words)
-- Length score: 0.3 (> 500 chars)
-- Words score: 0.3 (> 30 words)
-- Complexity: true (analyzed as complex query)
-- Total: 0.85 ✅ → BIG
-```
+    Test 3: "Design comprehensive real-time..." (350+ chars, 60+ words)
+    - Length score: 0.3 (> 500 chars)
+    - Words score: 0.3 (> 30 words)
+    - Complexity: true (analyzed as complex query)
+    - Total: 0.85 ✅ → BIG
 
----
+------------------------------------------------------------------------
 
-## 🔍 Stage 5: Detailed Verification (Optional, 5 minutes)
+# # 🔍 Stage 5: Detailed Verification (Optional, 5 minutes)
 
-### Step 5.1: Code Review
+# ## Step 5.1: Code Review
 
 Verify the implementation is in place:
 
-```bash
+``` bash
 # Check selectWorkerTier function
 grep -A 20 "func (s \*Server) selectWorkerTier" pkg/orchestrator/server.go | head -25
 ```
 
-Expected to see:
-- [ ] Function signature correct
-- [ ] Complexity scoring logic present
-- [ ] Tier assignment conditionals (< 0.3, < 0.6, ≥ 0.6)
-- [ ] Metrics recording (tierSelectionCounter, tierSelectionHistogram)
-- [ ] Logging with full context
+Expected to see: - \[ \] Function signature correct - \[ \] Complexity
+scoring logic present - \[ \] Tier assignment conditionals (\< 0.3, \<
+0.6, ≥ 0.6) - \[ \] Metrics recording (tierSelectionCounter,
+tierSelectionHistogram) - \[ \] Logging with full context
 
-### Step 5.2: Integration Verification
+# ## Step 5.2: Integration Verification
 
-```bash
+``` bash
 # Check integration point
 grep -B 3 -A 3 "selectWorkerTier" pkg/orchestrator/parallel_orchestrator.go
 ```
 
-Expected to see:
-- [ ] Call to selectWorkerTier after analyzeQueryComplexity
-- [ ] Context propagation with contextKeySelectedTier
-- [ ] Tier logged in output
+Expected to see: - \[ \] Call to selectWorkerTier after
+analyzeQueryComplexity - \[ \] Context propagation with
+contextKeySelectedTier - \[ \] Tier logged in output
 
-### Step 5.3: Metrics Registration Verification
+# ## Step 5.3: Metrics Registration Verification
 
-```bash
+``` bash
 # Check metrics are registered
 grep -A 10 "tierSelectionCounter\|tierSelectionHistogram" pkg/orchestrator/server.go | head -20
 ```
 
-Expected to see:
-- [ ] CounterVec definition with tier label
-- [ ] HistogramVec definition with tier label and buckets
-- [ ] prometheus.MustRegister() calls in init()
+Expected to see: - \[ \] CounterVec definition with tier label - \[ \]
+HistogramVec definition with tier label and buckets - \[ \]
+prometheus.MustRegister() calls in init()
 
----
+------------------------------------------------------------------------
 
-## 🎯 Success Criteria Checklist
+# # 🎯 Success Criteria Checklist
 
-### Tier Selection Logic
-- [ ] Simple queries (< 0.3 score) route to micro tier
-- [ ] Medium queries (0.3-0.6 score) route to small tier
-- [ ] Complex queries (≥ 0.6 score) route to big tier
-- [ ] Score calculation visible in logs
+# ## Tier Selection Logic
 
-### Metrics
-- [ ] Prometheus endpoint responds at localhost:9000/metrics
-- [ ] fluxibri_tier_selections_total counter visible
-- [ ] fluxibri_tier_complexity_score histogram visible
-- [ ] Counters increment with each query
+-   [ ] Simple queries (\< 0.3 score) route to micro tier
+-   [ ] Medium queries (0.3-0.6 score) route to small tier
+-   [ ] Complex queries (≥ 0.6 score) route to big tier
+-   [ ] Score calculation visible in logs
 
-### Logging
-- [ ] [TIER_SELECTION] markers present in orchestrator logs
-- [ ] Full context logged (length, words, complexity, score, tier)
-- [ ] No error messages related to tier selection
+# ## Metrics
 
-### Integration
-- [ ] Queries processed without errors
-- [ ] Correct backend called for each tier (Ollama for micro)
-- [ ] Responses returned to client
-- [ ] No breaking changes to existing functionality
+-   [ ] Prometheus endpoint responds at localhost:9000/metrics
+-   [ ] fluxibri_tier_selections_total counter visible
+-   [ ] fluxibri_tier_complexity_score histogram visible
+-   [ ] Counters increment with each query
 
----
+# ## Logging
 
-## 🐛 Troubleshooting Guide
+-   [ ] \[TIER_SELECTION\] markers present in orchestrator logs
+-   [ ] Full context logged (length, words, complexity, score, tier)
+-   [ ] No error messages related to tier selection
 
-### Issue: No [TIER_SELECTION] logs appearing
+# ## Integration
+
+-   [ ] Queries processed without errors
+-   [ ] Correct backend called for each tier (Ollama for micro)
+-   [ ] Responses returned to client
+-   [ ] No breaking changes to existing functionality
+
+------------------------------------------------------------------------
+
+# # 🐛 Troubleshooting Guide
+
+# ## Issue: No \[TIER_SELECTION\] logs appearing
 
 **Check 1**: Verify orchestrator is running
-```bash
+
+``` bash
 docker ps | grep orchestrator
 # OR check Terminal 3 where you started it
 ```
 
 **Check 2**: Verify log level
-```bash
+
+``` bash
 export LOG_LEVEL=debug
 # Restart orchestrator
 ```
 
 **Check 3**: Verify function is in code
-```bash
+
+``` bash
 grep "selectWorkerTier" pkg/orchestrator/server.go
 # Should show 4 matches
 ```
 
-### Issue: Metrics not updating
+# ## Issue: Metrics not updating
 
 **Check 1**: Verify Prometheus endpoint
-```bash
+
+``` bash
 curl -s http://localhost:9000/metrics | head -20
 # Should return valid Prometheus format
 ```
 
 **Check 2**: Verify metrics are registered
-```bash
+
+``` bash
 grep "prometheus.MustRegister" pkg/orchestrator/server.go
 # Should show 2 lines (counter and histogram)
 ```
 
 **Check 3**: Check for errors during metrics recording
-```bash
+
+``` bash
 # In orchestrator logs, look for "error.*metric" or "error.*prometheus"
 ```
 
-### Issue: Wrong tier being selected
+# ## Issue: Wrong tier being selected
 
 **Check 1**: Verify scoring algorithm
-```bash
+
+``` bash
 # Compare actual score with calculation:
 # For "What is 2+2?" (11 chars, 4 words):
 # Expected score = 0.0 → micro ✅
 ```
 
 **Check 2**: Verify complexity flag
-```bash
+
+``` bash
 # Look in logs for "complex=true" or "complex=false"
 # Verify it matches analyzeQueryComplexity output
 ```
 
 **Check 3**: Verify tier boundaries
-```bash
+
+``` bash
 # Tier thresholds: < 0.3 (micro), 0.3-0.6 (small), ≥ 0.6 (big)
 # Check if score is in correct range
 ```
 
----
+------------------------------------------------------------------------
 
-## 📈 Expected Performance
+# # 📈 Expected Performance
 
-| Metric | Expected | Threshold |
-|--------|----------|-----------|
-| Tier selection latency | < 1ms | ✅ |
-| Query response time | 4-20s | Depends on tier |
-| Metrics recording latency | < 0.1ms | ✅ |
-| Memory overhead | Negligible | ✅ |
+  Metric                      Expected     Threshold
+  --------------------------- ------------ -----------------
+  Tier selection latency      \< 1ms       ✅
+  Query response time         4-20s        Depends on tier
+  Metrics recording latency   \< 0.1ms     ✅
+  Memory overhead             Negligible   ✅
 
----
+------------------------------------------------------------------------
 
-## 📝 Test Report Template
+# # 📝 Test Report Template
 
 Use this to document your test results:
 
-```
-## Phase 1 Tier Selection - Test Report
+# # Phase 1 Tier Selection - Test Report
 
-**Date**: [Today]
-**Tester**: [Your Name]
-**Duration**: [15-20 minutes]
+    **Date**: [Today]
+    **Tester**: [Your Name]
+    **Duration**: [15-20 minutes]
 
-### System Verification
-- [ ] Prerequisites check passed
-- [ ] Build successful (0 errors)
-- [ ] Redis running
-- [ ] LocalAI running
-- [ ] Orchestrator started
+# ## System Verification
+    - [ ] Prerequisites check passed
+    - [ ] Build successful (0 errors)
+    - [ ] Redis running
+    - [ ] LocalAI running
+    - [ ] Orchestrator started
 
-### Tier Selection Tests
-- [ ] Test 1: Simple query → micro tier ✅
-- [ ] Test 2: Medium query → small tier ✅
-- [ ] Test 3: Complex query → big tier ✅
+# ## Tier Selection Tests
+    - [ ] Test 1: Simple query → micro tier ✅
+    - [ ] Test 2: Medium query → small tier ✅
+    - [ ] Test 3: Complex query → big tier ✅
 
-### Metrics Verification
-- [ ] Prometheus endpoint responding
-- [ ] Tier selection counters visible
-- [ ] Counters incremented correctly (3 total)
+# ## Metrics Verification
+    - [ ] Prometheus endpoint responding
+    - [ ] Tier selection counters visible
+    - [ ] Counters incremented correctly (3 total)
 
-### Logging Verification
-- [ ] [TIER_SELECTION] markers in logs
-- [ ] Full context logged for each query
-- [ ] No error messages
+# ## Logging Verification
+    - [ ] [TIER_SELECTION] markers in logs
+    - [ ] Full context logged for each query
+    - [ ] No error messages
 
-### Overall Status
-- [ ] All tests passed ✅
-- [ ] Phase 1 tier selection working correctly
-- [ ] Ready for Phase 2 implementation
+# ## Overall Status
+    - [ ] All tests passed ✅
+    - [ ] Phase 1 tier selection working correctly
+    - [ ] Ready for Phase 2 implementation
 
-### Issues Found
-(List any issues or anomalies)
+# ## Issues Found
+    (List any issues or anomalies)
 
-### Notes
-(Any additional observations)
-```
+# ## Notes
+    (Any additional observations)
 
----
+------------------------------------------------------------------------
 
-## ✨ Next Steps After Verification
+# # ✨ Next Steps After Verification
 
-1. ✅ Verify all tests pass
-2. Commit test results/findings to git
-3. Review `PHASE_EXECUTION_ROADMAP.md` for Phase 2 details
-4. Begin Phase 2 implementation: Worker Selection + HTTP Execution
+1.  ✅ Verify all tests pass
+2.  Commit test results/findings to git
+3.  Review `PHASE_EXECUTION_ROADMAP.md` for Phase 2 details
+4.  Begin Phase 2 implementation: Worker Selection + HTTP Execution
 
----
+------------------------------------------------------------------------
 
-## 📞 Support
+# # 📞 Support
 
-**Questions?** See these documents:
-- Implementation details: `PHASE1_IMPLEMENTATION_COMPLETE.md`
-- Quick reference: `PHASE1_QUICK_TEST_REFERENCE.md`
-- Session summary: `SESSION_COMPLETION_PHASE1.md`
+**Questions?** See these documents: - Implementation details:
+`PHASE1_IMPLEMENTATION_COMPLETE.md` - Quick reference:
+`PHASE1_QUICK_TEST_REFERENCE.md` - Session summary:
+`SESSION_COMPLETION_PHASE1.md`
 
----
+------------------------------------------------------------------------
 
-**Status**: ✅ System ready for testing  
-**Last Updated**: October 22, 2025  
-**Playbook Version**: 1.0
+**Status**: ✅ System ready for testing **Last Updated**: October 22,
+2025 **Playbook Version**: 1.0

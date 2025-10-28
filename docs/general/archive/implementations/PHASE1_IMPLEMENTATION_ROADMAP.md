@@ -1,29 +1,21 @@
----
-title: "Phase 1 MVP - Implementation Roadmap"
-summary: "Detailed breakdown of remaining 6 quick fixes with code examples, effort estimates, and completion checklist"
-updated: 2025-10-26
----
-
 # Phase 1 MVP - Implementation Roadmap
 
-## 📊 Overall Status
+# # 📊 Overall Status
 
-**Completed:** 1/6 Fixes (Fix #4: Energy → Scheduler)  
-**In Progress:** 1/6 Fixes (Fix #1: Metadata Always-Present)  
-**Not Started:** 4/6 Fixes  
-**Total Estimated Time:** 6-7 hours  
-**Current Velocity:** ~1 fix/hour  
+**Completed:** 1/6 Fixes (Fix #4: Energy → Scheduler) **In Progress:**
+1/6 Fixes (Fix #1: Metadata Always-Present) **Not Started:** 4/6 Fixes
+**Total Estimated Time:** 6-7 hours **Current Velocity:** \~1 fix/hour
 
----
+------------------------------------------------------------------------
 
-## ✅ Fix #1: Metadata Always-Present (30 min)
+# # ✅ Fix #1: Metadata Always-Present (30 min)
 
-**Status:** 50% Complete (Proto done, wiring remaining)  
-**Effort:** 30 minutes  
-**Owner:** API + Orchestrator layer  
+**Status:** 50% Complete (Proto done, wiring remaining) **Effort:** 30
+minutes **Owner:** API + Orchestrator layer
 
-### **What's Done**
-```protobuf
+# ## **What's Done**
+
+``` protobuf
 // Already in grpc_api.proto
 message fluxibri_metadata {
   int32 energy_used_mw_s = 7;
@@ -32,11 +24,11 @@ message fluxibri_metadata {
 }
 ```
 
-### **What's Remaining**
+# ## **What's Remaining**
 
 **1. Orchestrator Response Wrapper** (10 min)
 
-```go
+``` go
 // pkg/orchestrator/server.go
 type ResponseWithMetadata struct {
   Response string              `json:"response"`
@@ -56,10 +48,10 @@ type FluxibriMetadata struct {
 
 func (s *Server) executeQuery(ctx context.Context, query string, docCount int) (*ResponseWithMetadata, error) {
   start := time.Now()
-  
+
   // Execute query
   response, workerID := s.routeAndExecute(ctx, query, docCount)
-  
+
   // Build metadata (ALWAYS)
   meta := &FluxibriMetadata{
     WorkerID:          workerID,
@@ -70,7 +62,7 @@ func (s *Server) executeQuery(ctx context.Context, query string, docCount int) (
     ResponseTimeMs:    int32(time.Since(start).Milliseconds()),
     ModelName:         s.modelName,
   }
-  
+
   return &ResponseWithMetadata{
     Response: response,
     Metadata: meta,
@@ -80,7 +72,7 @@ func (s *Server) executeQuery(ctx context.Context, query string, docCount int) (
 
 **2. API Server Response Conversion** (10 min)
 
-```go
+``` go
 // cmd/api_server/main.go
 func (srv *APIServer) Ask(req *pb.QueryRequest) (*pb.QueryResponse, error) {
   // Execute query with metadata wrapper
@@ -88,7 +80,7 @@ func (srv *APIServer) Ask(req *pb.QueryRequest) (*pb.QueryResponse, error) {
   if err != nil {
     return nil, err
   }
-  
+
   // Convert to proto response (ALWAYS include metadata)
   return &pb.QueryResponse{
     Response: result.Response,
@@ -111,7 +103,7 @@ func convertMetadataToProto(meta *FluxibriMetadata) *pb.FluxibriMetadata {
 
 **3. Test Coverage** (10 min)
 
-```go
+``` go
 // pkg/orchestrator/server_test.go
 func TestMetadataAlwaysPresent(t *testing.T) {
   testCases := []struct {
@@ -123,11 +115,11 @@ func TestMetadataAlwaysPresent(t *testing.T) {
     {"complex query", "explain quantum computing", 10},
     {"empty query", "", 0},
   }
-  
+
   for _, tc := range testCases {
     t.Run(tc.name, func(t *testing.T) {
       resp, err := srv.executeQuery(ctx, tc.query, tc.docCount)
-      
+
       assert.NoError(t, err)
       assert.NotNil(t, resp.Metadata)
       assert.NotEmpty(t, resp.Metadata.WorkerID)
@@ -138,41 +130,38 @@ func TestMetadataAlwaysPresent(t *testing.T) {
 }
 ```
 
-**Checklist:**
-- [ ] Add FluxibriMetadata struct
-- [ ] Update executeQuery() to build metadata
-- [ ] Convert metadata to proto in API server
-- [ ] Add test coverage
-- [ ] Validate backward compatibility
+**Checklist:** - \[ \] Add FluxibriMetadata struct - \[ \] Update
+executeQuery() to build metadata - \[ \] Convert metadata to proto in
+API server - \[ \] Add test coverage - \[ \] Validate backward
+compatibility
 
----
+------------------------------------------------------------------------
 
-## ✅ Fix #2: Structured Errors (1 hour)
+# # ✅ Fix #2: Structured Errors (1 hour)
 
-**Status:** Not Started  
-**Effort:** 1 hour  
-**Owner:** Orchestrator + API layer  
+**Status:** Not Started **Effort:** 1 hour **Owner:** Orchestrator + API
+layer
 
-### **1. Error Enum** (15 min)
+# ## **1. Error Enum** (15 min)
 
-```go
+``` go
 // pkg/orchestrator/errors.go
 package orchestrator
 
 const (
   // Energy-related errors
   ErrCodeEnergyInsufficient = "energy_insufficient"
-  
+
   // Steering-related errors
   ErrCodeSteeringVectorNotFound = "steering_vector_not_found"
   ErrCodeSteeringApplicationFailed = "steering_application_failed"
   ErrCodeLayerRangeInvalid = "layer_range_invalid"
-  
+
   // Worker-related errors
   ErrCodeWorkerUnavailable = "worker_unavailable"
   ErrCodeWorkerMetadataInvalid = "worker_metadata_invalid"
   ErrCodeWorkerTierNotFound = "worker_tier_not_found"
-  
+
   // Query-related errors
   ErrCodeQueryTimeout = "query_timeout"
   ErrCodeQueryInvalid = "query_invalid"
@@ -191,7 +180,7 @@ type ErrorDetails struct {
 
 **2. Error Builders** (15 min)
 
-```go
+``` go
 // pkg/orchestrator/errors.go
 func NewEnergyInsufficientError(energyPercent int32, required int32) error {
   return &ErrorDetails{
@@ -237,35 +226,35 @@ func NewSteeringApplicationFailedError(reason string) error {
 
 **3. Graceful Degradation** (15 min)
 
-```go
+``` go
 // pkg/orchestrator/server.go
-func (s *Server) Query(ctx context.Context, query string, docCount int, 
+func (s *Server) Query(ctx context.Context, query string, docCount int,
                        energySignals *pb.EnergySignals) (*pb.QueryResponse, error) {
-  
+
   // Check energy threshold (return error if below minimum)
   if energySignals.EnergyPercent < 10 {
     err := NewEnergyInsufficientError(energySignals.EnergyPercent, 10)
     return nil, err
   }
-  
+
   // Attempt to find suitable workers
   worker, err := s.findWorker(ctx, tier)
   if err != nil {
     // Graceful degradation: try fallback tier
     fallbackTier := downgradeTier(tier)
     worker, fallbackErr := s.findWorker(ctx, fallbackTier)
-    
+
     if fallbackErr != nil {
       // No workers available
       return nil, NewWorkerUnavailableError(tier)
     }
-    
+
     // Log fallback
-    logger.Infow("[WORKER_FALLBACK]", 
+    logger.Infow("[WORKER_FALLBACK]",
       "original_tier", tier,
       "fallback_tier", fallbackTier)
   }
-  
+
   // Continue with query
   response := s.executeOnWorker(ctx, query, worker)
   return response, nil
@@ -274,15 +263,15 @@ func (s *Server) Query(ctx context.Context, query string, docCount int,
 
 **4. HTTP Response Formatting** (15 min)
 
-```go
+``` go
 // cmd/api_server/main.go
 func (srv *APIServer) Ask(req *pb.QueryRequest) (*pb.QueryResponse, error) {
   resp, err := srv.orch.Query(ctx, req.Query, req.DocCount, req.EnergySignals)
-  
+
   if err != nil {
     // Convert to RFC 7807 Problem Details
     errDetails := err.(*orchestrator.ErrorDetails)
-    
+
     // Log error with trace ID
     traceID := uuid.New().String()
     errDetails.TraceID = traceID
@@ -290,12 +279,12 @@ func (srv *APIServer) Ask(req *pb.QueryRequest) (*pb.QueryResponse, error) {
       "error_code", errDetails.Code,
       "trace_id", traceID,
       "http_status", errDetails.HTTPStatus)
-    
+
     // Return structured error response
     // (HTTP handler sets status code to errDetails.HTTPStatus)
     return nil, fmt.Errorf("error_%s: %s", errDetails.Code, errDetails.Message)
   }
-  
+
   return resp, nil
 }
 
@@ -318,7 +307,7 @@ func (srv *APIServer) handleError(w http.ResponseWriter, err error) {
 
 **5. Test Coverage** (Not counted in time)
 
-```go
+``` go
 // pkg/orchestrator/errors_test.go
 func TestErrorBuilders(t *testing.T) {
   tests := []struct {
@@ -340,7 +329,7 @@ func TestErrorBuilders(t *testing.T) {
       expectedStatus: 503,
     },
   }
-  
+
   for _, tt := range tests {
     t.Run(tt.name, func(t *testing.T) {
       errDetails := tt.err.(*orchestrator.ErrorDetails)
@@ -351,25 +340,21 @@ func TestErrorBuilders(t *testing.T) {
 }
 ```
 
-**Checklist:**
-- [ ] Create error enum
-- [ ] Implement error builders
-- [ ] Add graceful degradation logic
-- [ ] Format HTTP responses (RFC 7807)
-- [ ] Add test coverage
-- [ ] Update error handling in API server
+**Checklist:** - \[ \] Create error enum - \[ \] Implement error
+builders - \[ \] Add graceful degradation logic - \[ \] Format HTTP
+responses (RFC 7807) - \[ \] Add test coverage - \[ \] Update error
+handling in API server
 
----
+------------------------------------------------------------------------
 
-## ✅ Fix #3: Admin Dashboard MVP (2 hours)
+# # ✅ Fix #3: Admin Dashboard MVP (2 hours)
 
-**Status:** Not Started  
-**Effort:** 2 hours  
-**Owner:** New HTTP server + API layer  
+**Status:** Not Started **Effort:** 2 hours **Owner:** New HTTP server +
+API layer
 
-### **1. HTTP Server Setup** (20 min)
+# ## **1. HTTP Server Setup** (20 min)
 
-```go
+``` go
 // cmd/admin_server/main.go (NEW)
 package main
 
@@ -395,16 +380,16 @@ func NewAdminServer(disc *discovery.RedisRegistry, orch *orchestrator.Server) *A
 
 func (as *AdminServer) Start(listenAddr string) error {
   router := http.NewServeMux()
-  
+
   // Worker list endpoint
   router.HandleFunc("/admin/workers", as.handleWorkersList)
-  
+
   // Energy status endpoint
   router.HandleFunc("/admin/energy-status", as.handleEnergyStatus)
-  
+
   // Health check
   router.HandleFunc("/admin/health", as.handleHealth)
-  
+
   as.logger.Infow("Admin server starting", "addr", listenAddr)
   return http.ListenAndServe(listenAddr, router)
 }
@@ -424,9 +409,9 @@ func (as *AdminServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-### **2. Workers Endpoint** (30 min)
+# ## **2. Workers Endpoint** (30 min)
 
-```go
+``` go
 // cmd/admin_server/main.go
 type WorkerInfo struct {
   ID              string            `json:"id"`
@@ -448,16 +433,16 @@ func (as *AdminServer) handleWorkersList(w http.ResponseWriter, r *http.Request)
     http.Error(w, "Failed to fetch workers", http.StatusInternalServerError)
     return
   }
-  
+
   // Transform to response format
   workerInfos := make([]WorkerInfo, len(workers))
   for i, worker := range workers {
     // Get health status
     isHealthy := as.isWorkerHealthy(r.Context(), worker.ID)
-    
+
     // Get metrics from Prometheus
     metrics := as.getWorkerMetrics(worker.ID)
-    
+
     workerInfos[i] = WorkerInfo{
       ID:             worker.ID,
       Tier:           worker.Metadata["tier"],
@@ -471,7 +456,7 @@ func (as *AdminServer) handleWorkersList(w http.ResponseWriter, r *http.Request)
       AvgResponseMs:  metrics.AvgResponseMs,
     }
   }
-  
+
   // Return JSON response
   w.Header().Set("Content-Type", "application/json")
   json.NewEncoder(w).Encode(workerInfos)
@@ -505,9 +490,9 @@ type WorkerMetrics struct {
 }
 ```
 
-### **3. Energy Status Endpoint** (30 min)
+# ## **3. Energy Status Endpoint** (30 min)
 
-```go
+``` go
 // cmd/admin_server/main.go
 type EnergyStatus struct {
   GlobalEnergyPercent float32  `json:"global_energy_percent"`
@@ -529,7 +514,7 @@ func (as *AdminServer) handleEnergyStatus(w http.ResponseWriter, r *http.Request
     EnergyUsedMwS:       as.getEnergyUsed(),
     EstimatedTimeMs:     as.estimateRemainTime(),
   }
-  
+
   // Count workers by mode
   workers, _ := as.discovery.GetAllServices(r.Context(), "worker")
   for _, w := range workers {
@@ -539,10 +524,10 @@ func (as *AdminServer) handleEnergyStatus(w http.ResponseWriter, r *http.Request
       status.WorkersFullPower++
     }
   }
-  
+
   // Get top consumers
   status.TopConsumers = as.getTopEnergyConsumers(5)
-  
+
   w.Header().Set("Content-Type", "application/json")
   json.NewEncoder(w).Encode(status)
 }
@@ -569,11 +554,11 @@ func (as *AdminServer) getEnergyUsed() int32 {
 func (as *AdminServer) estimateRemainTime() int32 {
   used := as.getEnergyUsed()
   budget := as.getEnergyBudget()
-  
+
   if used == 0 {
     return 0
   }
-  
+
   timeMs := (budget - used) / (used / 1000)
   return timeMs
 }
@@ -584,53 +569,49 @@ func (as *AdminServer) getTopEnergyConsumers(limit int) []string {
 }
 ```
 
-### **4. Main Setup** (20 min)
+# ## **4. Main Setup** (20 min)
 
-```go
+``` go
 // cmd/orchestrator/main.go (UPDATE)
 func main() {
   // ... existing setup
-  
+
   // Start main orchestrator server
   go orchServer.Start(":9000")
-  
+
   // NEW: Start admin server
   adminServer := admin.NewAdminServer(discoveryReg, orchServer)
   go adminServer.Start(":9001")
-  
+
   // ... rest of main
 }
 ```
 
-### **5. Configuration** (10 min)
+# ## **5. Configuration** (10 min)
 
-```bash
+``` bash
 # .env additions
 ADMIN_SERVER_ENABLED=1
 ADMIN_SERVER_PORT=9001
 ADMIN_SERVER_TLS=0  # No TLS for MVP
 ```
 
-**Checklist:**
-- [ ] Create admin_server/main.go
-- [ ] Implement /admin/workers endpoint
-- [ ] Implement /admin/energy-status endpoint
-- [ ] Add health check endpoint
-- [ ] Integrate with main orchestrator startup
-- [ ] Add configuration options
-- [ ] Create integration tests
+**Checklist:** - \[ \] Create admin_server/main.go - \[ \] Implement
+/admin/workers endpoint - \[ \] Implement /admin/energy-status
+endpoint - \[ \] Add health check endpoint - \[ \] Integrate with main
+orchestrator startup - \[ \] Add configuration options - \[ \] Create
+integration tests
 
----
+------------------------------------------------------------------------
 
-## ✅ Fix #5: Worker Discovery Fallback (1 hour)
+# # ✅ Fix #5: Worker Discovery Fallback (1 hour)
 
-**Status:** Not Started  
-**Effort:** 1 hour  
-**Owner:** Discovery + Metadata layer  
+**Status:** Not Started **Effort:** 1 hour **Owner:** Discovery +
+Metadata layer
 
-### **1. Enhanced ServiceNode** (15 min)
+# ## **1. Enhanced ServiceNode** (15 min)
 
-```go
+``` go
 // pkg/discovery/registry.go (UPDATE)
 type ServiceNode struct {
   ID          string            `json:"id"`
@@ -654,28 +635,28 @@ func (sn *ServiceNode) ExtractCapabilities() {
 }
 ```
 
-### **2. Filter Methods** (20 min)
+# ## **2. Filter Methods** (20 min)
 
-```go
+``` go
 // pkg/discovery/registry.go (NEW)
-func (r *RedisRegistry) FilterByMetadata(ctx context.Context, 
+func (r *RedisRegistry) FilterByMetadata(ctx context.Context,
                                         filters map[string]string) ([]*ServiceNode, error) {
   // Get all services
   services, err := r.GetAllServices(ctx, "worker")
   if err != nil {
     return nil, err
   }
-  
+
   // Apply filters
   var matched []*ServiceNode
   for _, svc := range services {
     svc.ExtractCapabilities()
-    
+
     if r.matchesFilters(svc, filters) {
       matched = append(matched, svc)
     }
   }
-  
+
   return matched, nil
 }
 
@@ -718,35 +699,35 @@ func (r *RedisRegistry) FilterByMinLayers(ctx context.Context, minLayers int) ([
 }
 ```
 
-### **3. Fallback Selection** (15 min)
+# ## **3. Fallback Selection** (15 min)
 
-```go
+``` go
 // pkg/orchestrator/scheduler.go (UPDATE or NEW)
-func (s *Scheduler) SelectWorker(ctx context.Context, tier string, 
+func (s *Scheduler) SelectWorker(ctx context.Context, tier string,
                                  steering bool) (*discovery.ServiceNode, error) {
-  
+
   // Primary: Try to find worker with requested tier
   workers, err := s.discovery.FilterByTier(ctx, tier)
   if err == nil && len(workers) > 0 {
     return workers[0], nil
   }
-  
+
   logger.Infow("[WORKER_SELECTION_FALLBACK]",
     "requested_tier", tier,
     "reason", "no_workers_available")
-  
+
   // Fallback 1: Try downgrades tier
   fallbackTier := downgradeTier(tier)
   if fallbackTier != tier {
     workers, _ := s.discovery.FilterByTier(ctx, fallbackTier)
     if len(workers) > 0 {
-      logger.Infow("[WORKER_FALLBACK_TIER]", 
+      logger.Infow("[WORKER_FALLBACK_TIER]",
         "from", tier,
         "to", fallbackTier)
       return workers[0], nil
     }
   }
-  
+
   // Fallback 2: Accept any available worker
   workers, _ := s.discovery.GetAllServices(ctx, "worker")
   if len(workers) > 0 {
@@ -755,9 +736,9 @@ func (s *Scheduler) SelectWorker(ctx context.Context, tier string,
       "selected", workers[0].ID)
     return workers[0], nil
   }
-  
+
   // No workers available
-  return nil, fmt.Errorf("no workers available (tried tiers: %s, %s, any)", 
+  return nil, fmt.Errorf("no workers available (tried tiers: %s, %s, any)",
     tier, fallbackTier)
 }
 
@@ -773,9 +754,9 @@ func downgradeTier(tier string) string {
 }
 ```
 
-### **4. Worker Registration** (10 min)
+# ## **4. Worker Registration** (10 min)
 
-```go
+``` go
 // pkg/simpleworker/simpleworker.go (UPDATE)
 func (w *SimpleWorker) Register(ctx context.Context, registry *discovery.RedisRegistry) error {
   instance := discovery.Instance{
@@ -792,81 +773,76 @@ func (w *SimpleWorker) Register(ctx context.Context, registry *discovery.RedisRe
       "version":            w.Version,
     },
   }
-  
+
   return registry.Register(ctx, instance)
 }
 ```
 
-**Checklist:**
-- [ ] Add capability extraction to ServiceNode
-- [ ] Implement FilterByMetadata()
-- [ ] Add helper filter methods
-- [ ] Implement fallback selection logic
-- [ ] Update worker registration
-- [ ] Add test coverage for fallback scenarios
+**Checklist:** - \[ \] Add capability extraction to ServiceNode - \[ \]
+Implement FilterByMetadata() - \[ \] Add helper filter methods - \[ \]
+Implement fallback selection logic - \[ \] Update worker registration -
+\[ \] Add test coverage for fallback scenarios
 
----
+------------------------------------------------------------------------
 
-## ✅ Fix #6: Config Hierarchy Docs (30 min)
+# # ✅ Fix #6: Config Hierarchy Docs (30 min)
 
-**Status:** Not Started  
-**Effort:** 30 minutes  
-**Owner:** Documentation  
+**Status:** Not Started **Effort:** 30 minutes **Owner:** Documentation
 
-### **1. New Env Variables Reference** (15 min)
+# ## **1. New Env Variables Reference** (15 min)
 
 Create: `docs/technical/guides/Config_Energy_Signals.md`
 
-```markdown
+``` markdown
 # Energy Signals Configuration
 
-## Overview
+# # Overview
 
 Energy signals allow clients to communicate device energy state to Fluxibri.
 The system uses these signals to adjust tier selection, backend choices, and parallelism.
 
-## HTTP Headers
+# # HTTP Headers
 
-### X-Energy-Percent
+# ## X-Energy-Percent
 - **Type:** float (0.0-100.0)
 - **Default:** 100.0 (unlimited power assumed)
 - **Example:** `X-Energy-Percent: 25`
 - **Usage:** Device battery percentage or power budget
 
-### X-Power-Mode
+# ## X-Power-Mode
 - **Type:** string
 - **Values:** `eco`, `balanced`, `performance`
 - **Default:** `balanced`
 - **Example:** `X-Power-Mode: eco`
 - **Usage:** Device power mode preference
 
-### X-Energy-Budget
+# ## X-Energy-Budget
 - **Type:** integer (mW·s)
 - **Default:** 10000
 - **Example:** `X-Energy-Budget: 5000`
 - **Usage:** Maximum energy allowed for this query
 
-## Environment Variables
+# # Environment Variables
 
-### ENERGY_PERCENT
+# ## ENERGY_PERCENT
 - **Type:** float (0-100)
 - **Default:** 100
 - **Scope:** Server-wide
 - **Usage:** Global energy constraint if headers not provided
 
-### POWER_MODE
+# ## POWER_MODE
 - **Type:** string (eco|balanced|performance)
 - **Default:** balanced
 - **Scope:** Server-wide
 - **Usage:** Default power mode for queries
 
-### ENERGY_BUDGET_MW_S
+# ## ENERGY_BUDGET_MW_S
 - **Type:** integer
 - **Default:** 10000
 - **Scope:** Server-wide
 - **Usage:** Default energy budget per query
 
-## Proto Fields
+# # Proto Fields
 
 ```protobuf
 message EnergySignals {
@@ -888,10 +864,11 @@ message fluxibri_metadata {
 }
 ```
 
-## Examples
+# # Examples
 
-### Low Battery Query
-```bash
+# ## Low Battery Query
+
+``` bash
 curl -X POST http://localhost:8100/ask \
   -H "X-Energy-Percent: 15" \
   -H "X-Power-Mode: eco" \
@@ -900,7 +877,8 @@ curl -X POST http://localhost:8100/ask \
 ```
 
 Response:
-```json
+
+``` json
 {
   "response": "Hello! How can I help?",
   "fluxibri_metadata": {
@@ -911,8 +889,9 @@ Response:
 }
 ```
 
-### High Power Query
-```bash
+# ## High Power Query
+
+``` bash
 curl -X POST http://localhost:8100/ask \
   -H "X-Energy-Percent: 95" \
   -H "X-Power-Mode: performance" \
@@ -921,7 +900,8 @@ curl -X POST http://localhost:8100/ask \
 ```
 
 Response:
-```json
+
+``` json
 {
   "response": "Quantum computing uses quantum mechanical phenomena...",
   "fluxibri_metadata": {
@@ -932,62 +912,59 @@ Response:
 }
 ```
 
-## Behavior Matrix
+# # Behavior Matrix
 
-| Energy % | Power Mode | Expected Tier | Backend | Parallel Workers |
-|----------|-----------|---------------|---------|------------------|
-| <10% | any | micro | CPU | 1 |
-| 10-30% | eco | small | CPU | 1-2 |
-| 30-70% | balanced | small | CPU | 2-3 |
-| 70%+ | balanced | big | GPU (if available) | 3-5 |
-| 70%+ | performance | big | GPU | 5 |
+  Energy %   Power Mode    Expected Tier   Backend              Parallel Workers
+  ---------- ------------- --------------- -------------------- ------------------
+  \<10%      any           micro           CPU                  1
+  10-30%     eco           small           CPU                  1-2
+  30-70%     balanced      small           CPU                  2-3
+  70%+       balanced      big             GPU (if available)   3-5
+  70%+       performance   big             GPU                  5
 
-## Phase 2 Roadmap
+# # Phase 2 Roadmap
 
-- [ ] Data-driven heuristics (collect metrics from Phase 1)
-- [ ] User-configurable priority mode (ENERGY_PRIORITY_MODE)
-- [ ] Real-time energy budget adjustments
-- [ ] Per-query energy accounting
+-   [ ] Data-driven heuristics (collect metrics from Phase 1)
+-   [ ] User-configurable priority mode (ENERGY_PRIORITY_MODE)
+-   [ ] Real-time energy budget adjustments
+-   [ ] Per-query energy accounting
 
-## Migration Guide
+# # Migration Guide
 
-For existing clients:
-1. No changes required (backward compatible)
-2. Optionally add energy headers for optimization
-3. Inspect metadata.energy_constrained to understand tier decisions
+For existing clients: 1. No changes required (backward compatible) 2.
+Optionally add energy headers for optimization 3. Inspect
+metadata.energy_constrained to understand tier decisions
 
-```
 
-### **2. Update .env.example** (10 min)
+# ## **2. Update .env.example** (10 min)
 
-```bash
+    ```bash
 # .env.example additions
 
 # ============================================
 # ENERGY SIGNALS (Phase 1)
 # ============================================
 # Device energy state (can be overridden by HTTP headers)
-ENERGY_PERCENT=100
-POWER_MODE=balanced
-ENERGY_BUDGET_MW_S=10000
+    ENERGY_PERCENT=100
+    POWER_MODE=balanced
+    ENERGY_BUDGET_MW_S=10000
 
 # Admin dashboard port
-ADMIN_SERVER_ENABLED=1
-ADMIN_SERVER_PORT=9001
+    ADMIN_SERVER_ENABLED=1
+    ADMIN_SERVER_PORT=9001
 
 # ============================================
 # PHASE 2 (NOT YET IMPLEMENTED)
 # ============================================
 # ENERGY_PRIORITY_MODE=balanced  # balanced|energy_first|performance_first
 # LATENT_STEERING_GAIN_ADAPTIVE=0  # Enable dynamic gain adjustment
-```
 
-### **3. Update docs/CONFIGURATION.md** (5 min)
+# ## **3. Update docs/CONFIGURATION.md** (5 min)
 
 Add section:
 
-```markdown
-## Energy Signals (Phase 1)
+``` markdown
+# # Energy Signals (Phase 1)
 
 Fluxibri Phase 1 supports HTTP headers for energy constraints:
 
@@ -998,50 +975,46 @@ Fluxibri Phase 1 supports HTTP headers for energy constraints:
 See [Config_Energy_Signals.md](guides/Config_Energy_Signals.md) for details.
 ```
 
-**Checklist:**
-- [ ] Create Config_Energy_Signals.md
-- [ ] Add examples to doc
-- [ ] Update .env.example
-- [ ] Update main CONFIGURATION.md
-- [ ] Link from README.md (if appropriate)
-- [ ] Add proto reference section
+**Checklist:** - \[ \] Create Config_Energy_Signals.md - \[ \] Add
+examples to doc - \[ \] Update .env.example - \[ \] Update main
+CONFIGURATION.md - \[ \] Link from README.md (if appropriate) - \[ \]
+Add proto reference section
 
----
+------------------------------------------------------------------------
 
-## 🎯 Summary Table
+# # 🎯 Summary Table
 
-| Fix | Status | Effort | Est. Completion | Owner |
-|-----|--------|--------|-----------------|-------|
-| #1: Metadata | 50% | 30 min | Today | API + Orchestrator |
-| #2: Errors | 0% | 1 hr | Today | Orchestrator |
-| #3: Admin | 0% | 2 hrs | Today + 1 hour | Admin Server |
-| #4: Energy→Scheduler | 80% | 30 min | Today | Testing + Integration |
-| #5: Discovery | 0% | 1 hr | Today + 1 hour | Discovery |
-| #6: Config Docs | 0% | 30 min | Today | Documentation |
-| **TOTAL** | **22%** | **6.5 hrs** | **Tomorrow EOD** | **Full Team** |
+  Fix                    Status    Effort        Est. Completion    Owner
+  ---------------------- --------- ------------- ------------------ -----------------------
+# 1: Metadata           50%       30 min        Today              API + Orchestrator
+# 2: Errors             0%        1 hr          Today              Orchestrator
+# 3: Admin              0%        2 hrs         Today + 1 hour     Admin Server
+# 4: Energy→Scheduler   80%       30 min        Today              Testing + Integration
+# 5: Discovery          0%        1 hr          Today + 1 hour     Discovery
+# 6: Config Docs        0%        30 min        Today              Documentation
+  **TOTAL**              **22%**   **6.5 hrs**   **Tomorrow EOD**   **Full Team**
 
----
+------------------------------------------------------------------------
 
-## 🚀 Recommended Sequence
+# # 🚀 Recommended Sequence
 
-1. **Fix #1** (30 min) - Foundation for all responses
-2. **Fix #2** (1 hr) - Error handling + graceful degradation
-3. **Fix #4** (30 min) - Finalize energy wiring + integration test
-4. **Fix #5** (1 hr) - Worker discovery fallback (parallel can start)
-5. **Fix #3** (2 hrs) - Admin dashboard HTTP server (parallel)
-6. **Fix #6** (30 min) - Documentation + examples
+1.  **Fix #1** (30 min) - Foundation for all responses
+2.  **Fix #2** (1 hr) - Error handling + graceful degradation
+3.  **Fix #4** (30 min) - Finalize energy wiring + integration test
+4.  **Fix #5** (1 hr) - Worker discovery fallback (parallel can start)
+5.  **Fix #3** (2 hrs) - Admin dashboard HTTP server (parallel)
+6.  **Fix #6** (30 min) - Documentation + examples
 
-**Estimated Daily Timeline:**
-- Morning (3 hrs): Fixes #1, #2, #4
-- Afternoon (3 hrs): Fixes #3, #5, #6
-- Testing & Validation (1 hr): Full integration test
+**Estimated Daily Timeline:** - Morning (3 hrs): Fixes #1, #2, #4 -
+Afternoon (3 hrs): Fixes #3, #5, #6 - Testing & Validation (1 hr): Full
+integration test
 
----
+------------------------------------------------------------------------
 
-## 📚 References
+# # 📚 References
 
-- `IMPLEMENTATION_ENERGY_SIGNALS_COMPLETE.md` - What just landed
-- `DECISIONS_2025-10-26.md` - Strategic decisions
-- `QUICK_FIXES_V2.0_CLEAN.md` - High-level roadmap
-- `.clinerules/go-code-quality-implementation-rules.md` - Code standards
-
+-   `IMPLEMENTATION_ENERGY_SIGNALS_COMPLETE.md` - What just landed
+-   `DECISIONS_2025-10-26.md` - Strategic decisions
+-   `QUICK_FIXES_V2.0_CLEAN.md` - High-level roadmap
+-   `.clinerules/go-code-quality-implementation-rules.md` - Code
+    standards

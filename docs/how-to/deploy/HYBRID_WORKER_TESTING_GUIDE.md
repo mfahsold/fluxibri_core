@@ -1,34 +1,27 @@
----
-title: "Hybrid Worker Testing Guide"
-summary: "Step-by-step testing of AX8850 NPU + llama.cpp hybrid backend on Raspberry Pi 5"
-updated: 2025-10-27
----
+# # Hybrid Worker Testing Guide
 
-## Hybrid Worker Testing Guide
+This guide walks through testing the Fluxibri hybrid worker architecture
+on Raspberry Pi 5 with Axera AX8850 NPU and llama.cpp CPU fallback.
 
-This guide walks through testing the Fluxibri hybrid worker architecture on Raspberry Pi 5 with Axera AX8850 NPU and llama.cpp CPU fallback.
+# ## Prerequisites
 
-### Prerequisites
+✅ **Already Completed:** - System optimization (OS updates, swap,
+kernel tuning) - Python test suite validation (all 4 scenarios
+passing) - Hybrid worker infrastructure setup - .env.local configuration
+with local model paths - Model directories created:
+`/home/codeai/fluxibri_core/models/{axera,llama}`
 
-✅ **Already Completed:**
-- System optimization (OS updates, swap, kernel tuning)
-- Python test suite validation (all 4 scenarios passing)
-- Hybrid worker infrastructure setup
-- .env.local configuration with local model paths
-- Model directories created: `/home/codeai/fluxibri_core/models/{axera,llama}`
+⚠️ **Still Needed:** - Go installation (for compilation) - AXCL SDK
+setup (for real NPU inference) - Model files (ONNX for NPU, GGUF for
+CPU) - llama-server binary (for HTTP fallback)
 
-⚠️ **Still Needed:**
-- Go installation (for compilation)
-- AXCL SDK setup (for real NPU inference)
-- Model files (ONNX for NPU, GGUF for CPU)
-- llama-server binary (for HTTP fallback)
+------------------------------------------------------------------------
 
----
+# # Phase 1: Infrastructure Validation ✅ COMPLETE
 
-## Phase 1: Infrastructure Validation ✅ COMPLETE
+# ## 1.1 Backend Selector Logic (Python)
 
-### 1.1 Backend Selector Logic (Python)
-```bash
+``` bash
 # Already passing - validates all 4 scenarios:
 python3 scripts/test/test_hybrid_worker.py
 
@@ -39,8 +32,9 @@ python3 scripts/test/test_hybrid_worker.py
 # ✓ Scenario 4: Hybrid selection with intelligent routing
 ```
 
-### 1.2 Inference Demo (Python)
-```bash
+# ## 1.2 Inference Demo (Python)
+
+``` bash
 # Interactive demo with realistic streaming and timing
 python3 scripts/test/demo_hybrid_inference.py
 
@@ -52,14 +46,15 @@ python3 scripts/test/demo_hybrid_inference.py
 
 **Status:** ✅ Backend logic validated in Python
 
----
+------------------------------------------------------------------------
 
-## Phase 2: Go Backend Compilation
+# # Phase 2: Go Backend Compilation
 
-### 2.1 Install Go (if needed)
+# ## 2.1 Install Go (if needed)
 
 On Raspberry Pi 5 (ARM64):
-```bash
+
+``` bash
 # Install Go 1.23+ (includes new features used in backend code)
 wget https://go.dev/dl/go1.23.2.linux-arm64.tar.gz
 sudo rm -rf /usr/local/go
@@ -71,9 +66,9 @@ source ~/.bashrc
 go version  # Should show go1.23.2
 ```
 
-### 2.2 Compile Backend Packages
+# ## 2.2 Compile Backend Packages
 
-```bash
+``` bash
 # Build individual backend packages
 cd /home/codeai/fluxibri_core
 
@@ -88,27 +83,26 @@ go test -cover ./pkg/worker/backends
 ```
 
 **Expected Output:**
-```
-pkg/worker/backends/interface.go: Compiled ✓
-pkg/worker/backends/detector.go: Compiled ✓
-pkg/worker/backends/selector.go: Compiled ✓
-pkg/worker/backends/axera_npu.go: Compiled ✓
-pkg/worker/backends/llamacpp_fallback.go: Compiled ✓
 
-Coverage: 78-85% (target: >80%)
-```
+    pkg/worker/backends/interface.go: Compiled ✓
+    pkg/worker/backends/detector.go: Compiled ✓
+    pkg/worker/backends/selector.go: Compiled ✓
+    pkg/worker/backends/axera_npu.go: Compiled ✓
+    pkg/worker/backends/llamacpp_fallback.go: Compiled ✓
+
+    Coverage: 78-85% (target: >80%)
 
 **Status:** 🟡 Blocked on Go installation
 
----
+------------------------------------------------------------------------
 
-## Phase 3: Device Detection Testing
+# # Phase 3: Device Detection Testing
 
-### 3.1 Verify System Detection
+# ## 3.1 Verify System Detection
 
 Once Go is installed:
 
-```bash
+``` bash
 # Test device detector
 go test -v ./pkg/worker/backends -run TestDetectCPU
 # Expected: Detects 4 cores on Raspberry Pi 5
@@ -124,22 +118,21 @@ go test -v ./pkg/worker/backends -run TestDetectLlamaCpp
 ```
 
 **Expected Results on Raspi 5:**
-```
-✓ CPU: 4 cores (ARM Cortex-A72)
-✓ RAM: 15,000-16,000 MB
-⚠ AX8850 NPU: Not detected (AXCL SDK not installed)
-⚠ llama.cpp: Not found (not built yet)
-```
+
+    ✓ CPU: 4 cores (ARM Cortex-A72)
+    ✓ RAM: 15,000-16,000 MB
+    ⚠ AX8850 NPU: Not detected (AXCL SDK not installed)
+    ⚠ llama.cpp: Not found (not built yet)
 
 **Status:** 🟡 Ready once Go installed
 
----
+------------------------------------------------------------------------
 
-## Phase 4: llama.cpp CPU Backend Setup
+# # Phase 4: llama.cpp CPU Backend Setup
 
-### 4.1 Build llama-server
+# ## 4.1 Build llama-server
 
-```bash
+``` bash
 # Clone llama.cpp (if not already in third_party/)
 cd third_party/llama.cpp
 
@@ -156,9 +149,9 @@ make -C build -j4
 # Expected: "llama-server" with version number
 ```
 
-### 4.2 Test llama.cpp HTTP Endpoint
+# ## 4.2 Test llama.cpp HTTP Endpoint
 
-```bash
+``` bash
 # Download a GGUF model (Mistral 7B recommended for Raspi 5)
 # Source: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2-GGUF
 
@@ -183,7 +176,8 @@ curl -s http://localhost:8126/completion \
 ```
 
 **Expected Output:**
-```json
+
+``` json
 {
   "content": "Machine learning is a subset of artificial intelligence...",
   "stop": true,
@@ -196,53 +190,47 @@ curl -s http://localhost:8126/completion \
 
 **Status:** 🟡 Ready once llama-server built
 
----
+------------------------------------------------------------------------
 
-## Phase 5: Backend Selector Unit Tests
+# # Phase 5: Backend Selector Unit Tests
 
-### 5.1 Test Circuit Breaker
+# ## 5.1 Test Circuit Breaker
 
-```bash
+``` bash
 go test -v ./pkg/worker/backends -run TestCircuitBreaker
 ```
 
-Expected behavior:
-- Closed state → normal operation
-- Open state → after 5+ failures, skip to fallback
-- HalfOpen state → test recovery
+Expected behavior: - Closed state → normal operation - Open state →
+after 5+ failures, skip to fallback - HalfOpen state → test recovery
 
-### 5.2 Test Backend Selector
+# ## 5.2 Test Backend Selector
 
-```bash
+``` bash
 go test -v ./pkg/worker/backends -run TestBackendSelector
 ```
 
-Expected behavior:
-- Register multiple backends
-- Execute with fallback chain
-- Prioritize based on BACKEND_PRIORITY env var
-- Aggregate metrics per backend
+Expected behavior: - Register multiple backends - Execute with fallback
+chain - Prioritize based on BACKEND_PRIORITY env var - Aggregate metrics
+per backend
 
-### 5.3 Test Fallback Chain
+# ## 5.3 Test Fallback Chain
 
-```bash
+``` bash
 go test -v ./pkg/worker/backends -run TestFallbackChain
 ```
 
-Expected behavior:
-- Try primary backend (NPU)
-- Fallback to secondary (CPU) on failure
-- Success with any working backend
+Expected behavior: - Try primary backend (NPU) - Fallback to secondary
+(CPU) on failure - Success with any working backend
 
 **Status:** 🟡 Ready once Go installed
 
----
+------------------------------------------------------------------------
 
-## Phase 6: Integration Tests
+# # Phase 6: Integration Tests
 
-### 6.1 Start Hybrid Worker Service
+# ## 6.1 Start Hybrid Worker Service
 
-```bash
+``` bash
 # Build Fluxibri CLI
 ./scripts/quickstart.sh --build-only
 
@@ -254,9 +242,9 @@ BACKEND_PRIORITY=axera,llamacpp \
 tail -f logs/worker-hybrid.log
 ```
 
-### 6.2 Test Inference Requests
+# ## 6.2 Test Inference Requests
 
-```bash
+``` bash
 # Send test queries
 ./fluxibri ask "What is machine learning?"
 
@@ -266,37 +254,37 @@ tail -f logs/worker-hybrid.log
 # - Metrics: Token count, generation time
 ```
 
-### 6.3 Monitor Backend Health
+# ## 6.3 Monitor Backend Health
 
-```bash
+``` bash
 # Check worker health status
 curl -s http://localhost:8127/health | jq .
 
 # Expected response:
 # {
-#   "status": "healthy",
-#   "backends": {
-#     "axera": {
-#       "status": "unavailable",
-#       "circuit_breaker": "closed"
-#     },
-#     "llamacpp": {
-#       "status": "healthy",
-#       "circuit_breaker": "closed"
-#     }
-#   }
+# "status": "healthy",
+# "backends": {
+# "axera": {
+# "status": "unavailable",
+# "circuit_breaker": "closed"
+# },
+# "llamacpp": {
+# "status": "healthy",
+# "circuit_breaker": "closed"
+# }
+# }
 # }
 ```
 
 **Status:** 🟡 Ready once backend implementation complete
 
----
+------------------------------------------------------------------------
 
-## Phase 7: AXCL SDK Setup (Optional - for real NPU)
+# # Phase 7: AXCL SDK Setup (Optional - for real NPU)
 
-### 7.1 Install AXCL SDK
+# ## 7.1 Install AXCL SDK
 
-```bash
+``` bash
 # Download AXCL SDK from Axera (requires registration)
 # https://www.axera.tech/downloads
 
@@ -310,9 +298,9 @@ ls $AXCL_ROOT/lib/  # Should show libax*.so libraries
 $AXCL_ROOT/bin/axcl_test  # Should run device test
 ```
 
-### 7.2 Build C++ ax-llm Wrapper (Phase 2)
+# ## 7.2 Build C++ ax-llm Wrapper (Phase 2)
 
-```bash
+``` bash
 # Clone ax-llm (AXERA-TECH repo)
 git clone https://github.com/AXERA-TECH/ax-llm.git
 
@@ -327,9 +315,9 @@ make -j4
 ln -s /path/to/ax-llm/lib/libax_llm.a pkg/worker/backends/
 ```
 
-### 7.3 Integrate NPU Backend
+# ## 7.3 Integrate NPU Backend
 
-```bash
+``` bash
 # Modify axera_npu.go to use real AXCL API (instead of mock)
 # Once C++ wrapper is built, implement:
 # - ax_llm_init() via cgo
@@ -346,52 +334,58 @@ BACKEND_PRIORITY=axera,llamacpp \
 
 **Status:** 🟢 Phase 2 (later this week)
 
----
+------------------------------------------------------------------------
 
-## Testing Checklist
+# # Testing Checklist
 
-### Infrastructure ✅
-- [x] Backend selector logic (Python tests)
-- [x] Inference demo with streaming (Python demo)
-- [x] .env.local configuration generated
-- [x] Model directories created (local paths)
-- [ ] Go compilation (blocked on Go installation)
+# ## Infrastructure ✅
 
-### CPU Fallback (llama.cpp)
-- [ ] llama-server binary built
-- [ ] GGUF model downloaded
-- [ ] HTTP endpoint responding
-- [ ] Inference requests working
-- [ ] Circuit breaker engaging on failures
+-   [x] Backend selector logic (Python tests)
+-   [x] Inference demo with streaming (Python demo)
+-   [x] .env.local configuration generated
+-   [x] Model directories created (local paths)
+-   [ ] Go compilation (blocked on Go installation)
 
-### NPU Primary (AX8850)
-- [ ] AXCL SDK installed
-- [ ] ONNX models prepared
-- [ ] C++ ax-llm wrapper compiled
-- [ ] gRPC connection to NPU
-- [ ] Inference requests working
+# ## CPU Fallback (llama.cpp)
 
-### Hybrid System
-- [ ] NPU requests preferenced
-- [ ] CPU fallback triggered on NPU failure
-- [ ] Circuit breaker prevents cascade
-- [ ] Metrics aggregation working
-- [ ] Health checks passing
+-   [ ] llama-server binary built
+-   [ ] GGUF model downloaded
+-   [ ] HTTP endpoint responding
+-   [ ] Inference requests working
+-   [ ] Circuit breaker engaging on failures
 
----
+# ## NPU Primary (AX8850)
 
-## Troubleshooting
+-   [ ] AXCL SDK installed
+-   [ ] ONNX models prepared
+-   [ ] C++ ax-llm wrapper compiled
+-   [ ] gRPC connection to NPU
+-   [ ] Inference requests working
 
-### "Go: command not found"
-```bash
+# ## Hybrid System
+
+-   [ ] NPU requests preferenced
+-   [ ] CPU fallback triggered on NPU failure
+-   [ ] Circuit breaker prevents cascade
+-   [ ] Metrics aggregation working
+-   [ ] Health checks passing
+
+------------------------------------------------------------------------
+
+# # Troubleshooting
+
+# ## "Go: command not found"
+
+``` bash
 # Install Go 1.23+
 wget https://go.dev/dl/go1.23.2.linux-arm64.tar.gz
 sudo tar -C /usr/local -xzf go1.23.2.linux-arm64.tar.gz
 export PATH=$PATH:/usr/local/go/bin
 ```
 
-### "llama-server: command not found"
-```bash
+# ## "llama-server: command not found"
+
+``` bash
 # Build llama.cpp from source
 cd third_party/llama.cpp
 cmake -B build -DGGML_OPENMP=ON
@@ -399,8 +393,9 @@ make -C build -j4
 # Binary: ./build/bin/llama-server
 ```
 
-### "Circuit breaker OPEN - NPU marked unhealthy"
-```bash
+# ## "Circuit breaker OPEN - NPU marked unhealthy"
+
+``` bash
 # Check NPU health
 curl -s http://localhost:8127/health | jq .backends.axera
 
@@ -411,8 +406,9 @@ lspci | grep -i 1ab0  # Should show Axera device
 tail -f /var/log/axcl.log
 ```
 
-### "Model not found in /home/codeai/fluxibri_core/models/llama"
-```bash
+# ## "Model not found in /home/codeai/fluxibri_core/models/llama"
+
+``` bash
 # Download model
 cd models/llama
 wget https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2-GGUF/resolve/main/mistral-7b-instruct-q4_k_m.gguf
@@ -421,64 +417,74 @@ wget https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2-GGUF/resolve/main
 ls -lh models/llama/mistral-7b-instruct-q4_k_m.gguf
 ```
 
----
+------------------------------------------------------------------------
 
-## Performance Expectations
+# # Performance Expectations
 
-### With CPU-only (llama.cpp fallback)
-- **TTFT:** 1.5-2.0 seconds
-- **Token rate:** 2-3 tokens/second
-- **Memory:** ~4-6 GB RAM (7B model quantized)
+# ## With CPU-only (llama.cpp fallback)
 
-### With NPU (AX8850 when available)
-- **TTFT:** 300-400 milliseconds (4-8x faster!)
-- **Token rate:** 8-12 tokens/second
-- **Memory:** ~2 GB device RAM
-- **Power:** ~2-3W inference
+-   **TTFT:** 1.5-2.0 seconds
+-   **Token rate:** 2-3 tokens/second
+-   **Memory:** \~4-6 GB RAM (7B model quantized)
 
-### Hybrid System Target
-- **NPU usage:** 80-95% of requests
-- **CPU fallback:** 5-20% (error cases)
-- **Overall speedup:** 3-6x vs CPU-only
-- **Reliability:** 99.5%+ (with circuit breaker)
+# ## With NPU (AX8850 when available)
 
----
+-   **TTFT:** 300-400 milliseconds (4-8x faster!)
+-   **Token rate:** 8-12 tokens/second
+-   **Memory:** \~2 GB device RAM
+-   **Power:** \~2-3W inference
 
-## Next Steps
+# ## Hybrid System Target
 
-1. **Install Go** (if not already done)
-   ```bash
-   cd /tmp && wget https://go.dev/dl/go1.23.2.linux-arm64.tar.gz
-   sudo tar -C /usr/local -xzf go1.23.2.linux-arm64.tar.gz
-   ```
+-   **NPU usage:** 80-95% of requests
+-   **CPU fallback:** 5-20% (error cases)
+-   **Overall speedup:** 3-6x vs CPU-only
+-   **Reliability:** 99.5%+ (with circuit breaker)
 
-2. **Build llama.cpp**
-   ```bash
-   cd third_party/llama.cpp
-   cmake -B build -DGGML_OPENMP=ON
-   make -C build -j4
-   ```
+------------------------------------------------------------------------
 
-3. **Download models**
-   - CPU: Mistral-7B-Instruct-Q4 from HuggingFace
-   - NPU: Qwen2.5-1.5B from AXERA-TECH
+# # Next Steps
 
-4. **Run integration tests**
-   ```bash
-   go test -v ./pkg/worker/backends -run Integration
-   ```
+1.  **Install Go** (if not already done)
 
-5. **Deploy hybrid worker**
-   ```bash
-   BACKEND_PRIORITY=axera,llamacpp ./fluxibri up --non-interactive
-   ```
+    ``` bash
+    cd /tmp && wget https://go.dev/dl/go1.23.2.linux-arm64.tar.gz
+    sudo tar -C /usr/local -xzf go1.23.2.linux-arm64.tar.gz
+    ```
 
----
+2.  **Build llama.cpp**
 
-## References
+    ``` bash
+    cd third_party/llama.cpp
+    cmake -B build -DGGML_OPENMP=ON
+    make -C build -j4
+    ```
 
-- **Phase 1 Implementation:** `docs/how-to/deploy/Phase1_Complete_Summary.md`
-- **Architecture Guide:** `docs/how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
-- **llama.cpp:** https://github.com/ggerganov/llama.cpp
-- **ax-llm:** https://github.com/AXERA-TECH/ax-llm
-- **AXERA-TECH:** https://www.axera.tech/
+3.  **Download models**
+
+    - CPU: Mistral-7B-Instruct-Q4 from HuggingFace
+    - NPU: Qwen2.5-1.5B from AXERA-TECH
+
+4.  **Run integration tests**
+
+    ``` bash
+    go test -v ./pkg/worker/backends -run Integration
+    ```
+
+5.  **Deploy hybrid worker**
+
+    ``` bash
+    BACKEND_PRIORITY=axera,llamacpp ./fluxibri up --non-interactive
+    ```
+
+------------------------------------------------------------------------
+
+# # References
+
+-   **Phase 1 Implementation:**
+    `docs/how-to/deploy/Phase1_Complete_Summary.md`
+-   **Architecture Guide:**
+    `docs/how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
+-   **llama.cpp:** https://github.com/ggerganov/llama.cpp
+-   **ax-llm:** https://github.com/AXERA-TECH/ax-llm
+-   **AXERA-TECH:** https://www.axera.tech/

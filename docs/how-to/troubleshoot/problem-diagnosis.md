@@ -1,29 +1,18 @@
----
-title: Problem Diagnosis
-summary: Systematic approach to diagnosing and resolving Fluxibri issues
-importance: 9
-updated: 2025-10-15
-review:
-  needed: true
-  tags:
-    - quickstart_ref
-    - health_cmds
-    - docker_compose
-  summary: "Link to CommonCommands for diagnostics; prefer TUI/CLI over raw docker-compose; keep factory reset guidance minimal."
----
-
 # Problem Diagnosis
 
 *Systematic debugging and resolution workflows for Fluxibri*
 
-This guide provides structured approaches to diagnose and resolve operational issues. Uses the same troubleshooting guide content, restructured for the Diátaxis operational workflow.
+This guide provides structured approaches to diagnose and resolve
+operational issues. Uses the same troubleshooting guide content,
+restructured for the Diátaxis operational workflow.
 
-## Systematic Diagnosis Process
+# # Systematic Diagnosis Process
 
-### Step 1: Quick Health Assessment
+# ## Step 1: Quick Health Assessment
+
 Diagnose system health before diving deep into specific issues:
 
-```bash
+``` bash
 # Comprehensive health check
 fluxibri self-check
 
@@ -34,16 +23,14 @@ fluxibri doctor
 fluxibri monitor
 ```
 
-**Expected outputs for healthy system:**
-- ✅ Orchestrator responsive
-- ✅ Redis ping <5ms
-- ✅ Workers registered
-- ✅ Models loaded
+**Expected outputs for healthy system:** - ✅ Orchestrator responsive -
+✅ Redis ping \<5ms - ✅ Workers registered - ✅ Models loaded
 
-### Step 2: Log Analysis
+# ## Step 2: Log Analysis
+
 Check logs strategically - don't read everything, look for patterns:
 
-```bash
+``` bash
 # Recent error summary
 fluxibri logs --plain | grep -i error | tail -10
 
@@ -54,10 +41,11 @@ fluxibri logs --plain | grep -i "connection\|timeout\|refused"
 fluxibri logs --plain | grep -A2 -B2 worker
 ```
 
-### Step 3: Targeted Testing
+# ## Step 3: Targeted Testing
+
 Test specific components independently:
 
-```bash
+``` bash
 # Test API connectivity
 curl -s http://localhost:50051/health | jq
 
@@ -68,13 +56,13 @@ redis-cli ping
 fluxibri model env --verify-header
 ```
 
-## Common Operational Issues
+# # Common Operational Issues
 
-### 🚀 Service Startup Failures
+# ## 🚀 Service Startup Failures
 
 **Orchestrator won't start:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # Check port conflicts
 sudo lsof -i :50051
 
@@ -87,7 +75,7 @@ fluxibri check --strict
 
 **Workers fail to register:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # Check worker logs
 fluxibri logs --plain --filter worker
 
@@ -98,11 +86,11 @@ grpcurl -plaintext localhost:50051 list
 ls -la worker_* build/
 ```
 
-### 🐳 Infrastructure Issues
+# ## 🐳 Infrastructure Issues
 
 **Container failures:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # Container status
 docker compose ps
 
@@ -115,7 +103,7 @@ docker stats
 
 **Network connectivity:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # Service discovery
 docker network ls
 docker network inspect fluxibri_default
@@ -124,11 +112,11 @@ docker network inspect fluxibri_default
 nslookup redis
 ```
 
-### 📦 Configuration Problems
+# ## 📦 Configuration Problems
 
 **Environment variables ignored:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # Check precedence
 fluxibri config --show | grep TARGET_VARIABLE
 
@@ -138,7 +126,7 @@ env | grep -E '^[A-Z_]+=' | grep -v '=$'
 
 **Config not applying:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # Restart services
 fluxibri down && fluxibri up
 
@@ -146,11 +134,11 @@ fluxibri down && fluxibri up
 docker system prune -f
 ```
 
-### ⚡ Performance Degradation
+# ## ⚡ Performance Degradation
 
 **Slow response times:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # System load
 htop
 
@@ -163,7 +151,7 @@ nvidia-smi
 
 **Memory exhaustion:**
 
-```bash:diagnostic
+``` bash:diagnostic
 # Current usage
 free -h
 
@@ -174,13 +162,13 @@ ps aux --sort=-%mem | head -10
 fluxibri monitor | grep mem
 ```
 
-## Issue Resolution Playbooks
+# # Issue Resolution Playbooks
 
-### Model Loading Failures
+# ## Model Loading Failures
 
 **Symptoms:** "Model file not found" or "Failed to load model"
 
-```bash:resolution
+``` bash:resolution
 # Verify model cache
 ls -la $MODEL_CACHE/ | grep gguf
 
@@ -195,11 +183,11 @@ echo "MICRO_MODEL_REPO=user/tiny-model" >> .env.local
 fluxibri restart
 ```
 
-### GPU Resource Conflicts
+# ## GPU Resource Conflicts
 
 **Symptoms:** GPU memory errors, slow processing
 
-```bash:resolution
+``` bash:resolution
 # Check GPU status
 nvidia-smi
 
@@ -213,11 +201,11 @@ echo "GPU_ENABLED=false" >> .env.local
 watch -n 1 nvidia-smi
 ```
 
-### Port and Network Conflicts
+# ## Port and Network Conflicts
 
 **Symptoms:** "Address already in use" or connection refusals
 
-```bash:resolution
+``` bash:resolution
 # Identify conflicting processes
 sudo lsof -i :50051
 
@@ -232,13 +220,13 @@ EOF
 fluxibri down && fluxibri up
 ```
 
-## Emergency Procedures
+# # Emergency Procedures
 
-### Emergency Restart (Fast Recovery)
+# ## Emergency Restart (Fast Recovery)
 
 When services are unresponsive but you need immediate restart:
 
-```bash:emergency
+``` bash:emergency
 # Force stop everything
 docker compose down --remove-orphans --volumes
 
@@ -249,11 +237,11 @@ pkill -f fluxibri
 fluxibri up --non-interactive
 ```
 
-### Factory Reset (Last Resort)
+# ## Factory Reset (Last Resort)
 
 **⚠️ DESTROYS ALL DATA - Use only as last resort**
 
-```bash:emergency
+``` bash:emergency
 # Stop everything
 fluxibri down
 
@@ -267,13 +255,13 @@ rm -rf models/ data/ .env.local
 ./scripts/quickstart.sh
 ```
 
-## Monitoring Integration
+# # Monitoring Integration
 
-### Build Monitoring Into Diagnosis
+# ## Build Monitoring Into Diagnosis
 
 Good diagnosis incorporates live monitoring:
 
-```bash:monitoring
+``` bash:monitoring
 # Real-time multi-terminal diagnosis
 tmux new-session -d 'fluxibri monitor'
 tmux split-window -h 'tail -f logs/fluxi.log | grep -i error'
@@ -281,44 +269,42 @@ tmux split-window -v 'watch -n 5 "fluxibri check"'
 tmux attach
 ```
 
-### Health Metrics Correlation
+# ## Health Metrics Correlation
 
 Correlate symptoms with metrics:
 
-- **High latency** → Check `orchestrator_request_duration_seconds`
-- **Memory issues** → Monitor `worker_memory_usage_bytes`
-- **Connection failures** → Track `grpc_connection_total`
+-   **High latency** → Check `orchestrator_request_duration_seconds`
+-   **Memory issues** → Monitor `worker_memory_usage_bytes`
+-   **Connection failures** → Track `grpc_connection_total`
 
-## Diagnostic Best Practices
+# # Diagnostic Best Practices
 
-### Ask the Right Questions
+# ## Ask the Right Questions
 
-1. **When did it start?** Recent changes or gradual degradation?
-2. **Consistent or intermittent?** Pattern of occurrence?
-3. **Affects all operations?** Specific workflows or universal?
-4. **Environment changes?** Hardware, software, or configuration updates?
+1.  **When did it start?** Recent changes or gradual degradation?
+2.  **Consistent or intermittent?** Pattern of occurrence?
+3.  **Affects all operations?** Specific workflows or universal?
+4.  **Environment changes?** Hardware, software, or configuration
+    updates?
 
-### Documentation Habits
+# ## Documentation Habits
 
-**During diagnosis, document:**
-- Exact error messages
-- Configuration values checked
-- Steps already attempted
-- System state observations
-- Recent changes timeline
+**During diagnosis, document:** - Exact error messages - Configuration
+values checked - Steps already attempted - System state observations -
+Recent changes timeline
 
-### Escalation Path
+# ## Escalation Path
 
-1. **Self-diagnosis** (this guide) → 90%+ resolution
-2. **Code investigation** → For complex bugs
-3. **Community support** → Issues not documented here
-4. **Core team** → Unresolved critical issues
+1.  **Self-diagnosis** (this guide) → 90%+ resolution
+2.  **Code investigation** → For complex bugs
+3.  **Community support** → Issues not documented here
+4.  **Core team** → Unresolved critical issues
 
-## Prevention Strategies
+# # Prevention Strategies
 
-### Proactive Health Checks
+# ## Proactive Health Checks
 
-```bash:monitoring
+``` bash:monitoring
 # Add to crontab for daily checks
 */15 * * * * /path/to/fluxibri check >> /var/log/fluxibri/health.log 2>&1
 
@@ -326,9 +312,9 @@ Correlate symptoms with metrics:
 */5 * * * * /path/to/fluxibri self-check || echo "FLUXIBRI ALERT" | mail -s "Service Issues" team@example.com
 ```
 
-### Configuration Validation
+# ## Configuration Validation
 
-```bash:prevention
+``` bash:prevention
 # Pre-commit config validation
 fluxibri config --validate
 
@@ -336,9 +322,9 @@ fluxibri config --validate
 fluxibri test --config-only
 ```
 
-### Backup Strategies
+# ## Backup Strategies
 
-```bash:backup
+``` bash:backup
 # Configuration backups
 cp .env.local .env.backup.$(date +%Y%m%d)
 
@@ -349,12 +335,16 @@ tar -czf binaries.$(date +%Y%m%d).tar.gz fluxibri worker_*
 mysqldump fluxibri > fluxibri.$(date +%Y%m%d).sql
 ```
 
----
+------------------------------------------------------------------------
 
-*The goal of this guide is definitive resolution. Issue documentation should be updated after resolution to help future operations.*
+*The goal of this guide is definitive resolution. Issue documentation
+should be updated after resolution to help future operations.*
 
-## Related Operations
+# # Related Operations
 
-- **[Health Monitoring](../monitor/health-dashboard.md)** - Ongoing status tracking
-- **[System Scaling](../scale/performance-tuning.md)** - Capacity adjustments
-- **[Configuration Reference](../../reference/config/)** - Complete configuration options</content>
+-   **[Health Monitoring](../monitor/health-dashboard.md)** - Ongoing
+    status tracking
+-   **[System Scaling](../scale/performance-tuning.md)** - Capacity
+    adjustments
+-   **[Configuration Reference](../../reference/config/)** - Complete
+    configuration options`</content>`{=html}
