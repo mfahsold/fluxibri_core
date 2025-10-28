@@ -48,6 +48,7 @@ Choose your path:
 |--------------|---------|------|
 | **Deploy locally** | `./scripts/quickstart.sh` | 15 min |
 | **Use the API** | `curl http://localhost:8100/v1/chat/completions` | Now |
+| **Try the Web UI** | `http://localhost:3000` (Open Web UI) | Now |
 | **Understand architecture** | Read [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | 20 min |
 | **See roadmap** | Read [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) | 15 min |
 | **Start developing** | See [Developer Onboarding](#developer-onboarding) below | 30 min |

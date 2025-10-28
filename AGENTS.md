@@ -254,6 +254,37 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
   - **Certificate SANs**: Verify certs include both `localhost` (host) and service name (container) in Subject Alternative Names
   - **Common Pitfall**: Using `localhost` in containers causes "dial timeout" or "connection refused" (service not on loopback)
   - **Reference**: See `CHANGELOG_api_server_tls_servername_fix.md` for complete pattern
+- **Open Web UI Integration (TROUBLESHOOTING)**: When models don't appear in Open Web UI, check for build mismatch.
+  - **Symptom**: `/v1/models` returns only voice model instead of llmd-micro/small/big
+  - **Root Cause**: API server container running old image (built before llm-d models were added to source)
+  - **Diagnosis**: 
+    ```bash
+    # Check image age
+    docker inspect fluxibri-api_server-1 --format='{{.Created}}'
+    # Compare with commit date: git log --oneline -1 cmd/api_server/main.go
+    
+    # Test endpoint
+    curl -s http://localhost:8100/v1/models | jq '.data | length'
+    # Expected: 4 (llmd-micro, llmd-small, llmd-big, voice)
+    # If 1: Rebuild needed
+    ```
+  - **Solution**:
+    ```bash
+    # Rebuild API server with latest code
+    source .env
+    docker buildx bake -f deploy/config/docker-bake.hcl api_server --push
+    
+    # Force recreate container (restart doesn't pull new image)
+    REGISTRY=localhost:5000 TAG=latest \
+      docker compose -f deploy/compose/docker-compose.yml \
+      up -d --force-recreate --no-deps api_server
+    
+    # Verify
+    curl -s http://localhost:8100/v1/models | jq '.data[].id'
+    ```
+  - **Common Build Errors**: Syntax errors in test files (e.g., `/ SPDX` typo instead of `// SPDX`)
+  - **Reference**: See `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md` Troubleshooting section
+  - **Related**: CHANGELOG.md "FIX: Open Web UI Models List" (2025-10-28)
 - **CLI Health Checks (Docker Log-Based)**: When services use mTLS, health checks from host cannot connect directly.
   - **Solution**: Check `docker ps` for running containers, parse `docker logs` for success markers
   - **Success Markers**: "TLS handshake successful", "gRPC server accepting connections", service-specific startup messages

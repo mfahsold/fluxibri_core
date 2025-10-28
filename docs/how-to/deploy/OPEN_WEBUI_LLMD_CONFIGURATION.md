@@ -1100,6 +1100,117 @@ server {
 
 ------------------------------------------------------------------------
 
+# # Troubleshooting
+
+# ## Models Not Showing in Open Web UI
+
+**Symptom**: Open Web UI shows no models or only "unknown-voice-model"
+
+**Diagnosis**:
+``` bash
+# Check API endpoint directly
+curl -s http://localhost:8100/v1/models | jq '.data | length'
+# Expected: 4 (llmd-micro, llmd-small, llmd-big, voice)
+# If 1: API server needs rebuild
+```
+
+**Root Causes**:
+
+### 1. API Server Running Old Image (Most Common)
+
+**Problem**: Container using outdated image without llm-d model definitions
+
+**Solution**:
+``` bash
+# Check image age
+docker inspect fluxibri-api_server-1 --format='{{.Created}}'
+
+# Rebuild API server
+cd /home/codeai/fluxibri_core
+source .env
+docker buildx bake -f deploy/config/docker-bake.hcl api_server --push
+
+# Force recreate container with new image
+REGISTRY=localhost:5000 TAG=latest \
+  docker compose -f deploy/compose/docker-compose.yml \
+  up -d --force-recreate --no-deps api_server
+
+# Verify
+sleep 5
+curl -s http://localhost:8100/v1/models | jq '.data[].id'
+```
+
+### 2. Build Failed Due to Syntax Errors
+
+**Problem**: Go compilation fails, old binary stays in image
+
+**Solution**:
+``` bash
+# Check for syntax errors
+go build -o /tmp/test_api ./cmd/api_server
+
+# Common issue: SPDX header typo in main_test.go
+# Fix: Ensure line 1 is `// SPDX-FileCopyrightText` (double slash)
+```
+
+### 3. Docker Compose Not Loading .env Variables
+
+**Problem**: `REGISTRY` and `TAG` not set during build
+
+**Solution**:
+``` bash
+# Explicit environment variables
+REGISTRY=localhost:5000 TAG=$(git rev-parse --short HEAD) \
+  docker compose -f deploy/compose/docker-compose.yml build api_server
+```
+
+# ## Connection Refused Errors
+
+**Symptom**: Open Web UI shows "Connection refused" or "Failed to connect"
+
+**Diagnosis**:
+``` bash
+# Check API server is running
+docker ps --filter "name=api_server" --format "{{.Status}}"
+
+# Check logs
+docker logs fluxibri-api_server-1 --tail=50 | grep -i "listening"
+# Expected: "OpenAI-compatible API listening on :8100"
+```
+
+**Solution**:
+``` bash
+# Verify docker-compose.yml has correct service name
+# Open Web UI: OPENAI_API_BASE_URL: "http://api_server:8100/v1"
+# (NOT "http://localhost:8100/v1" - localhost doesn't work in containers)
+
+# Restart stack
+docker compose -f deploy/compose/docker-compose.yml restart
+```
+
+# ## Streaming Not Working
+
+**Symptom**: Responses appear all at once instead of token-by-token
+
+**Check**: Browser DevTools Network tab
+- Request should have `Accept: text/event-stream`
+- Response should have `Content-Type: text/event-stream`
+
+**Solution**: Ensure `ENABLE_STREAMING=1` in Open Web UI environment
+
+# ## Wrong Model Used
+
+**Symptom**: Selected llmd-small but got llmd-micro response
+
+**Diagnosis**: Check orchestrator logs for tier selection
+``` bash
+docker logs fluxibri-orchestrator-1 | grep -i "tier selected"
+```
+
+**Solution**: Verify `model` field in request matches Open Web UI selection
+
+------------------------------------------------------------------------
+
 # # References
 
 -   **Open WebUI Documentation**: https://docs.openwebui.com/

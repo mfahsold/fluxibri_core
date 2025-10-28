@@ -7,6 +7,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **FIX: Open Web UI Models List - API Server Build Mismatch (WEBUI-01)** - 2025-10-28
+  - **Problem**: Open Web UI showed no llm-d chat models (only voice model visible)
+    - Users could not select llmd-micro/small/big models → no chat functionality
+    - API endpoint `/v1/models` returned only 1 model instead of 4
+  - **Root Cause**: Build mismatch between source code and deployed image
+    - Container running 7-day-old image (built Oct 21, commit bc04585a)
+    - llm-d model definitions added Oct 28 (commit 2531c88d) after image was built
+    - Syntax error in `cmd/api_server/main_test.go` line 1 prevented rebuild
+  - **Solution**:
+    1. Fixed typo: `/ SPDX-FileCopyrightText` → `// SPDX-FileCopyrightText`
+    2. Rebuilt API server: `docker buildx bake -f deploy/config/docker-bake.hcl api_server --push`
+    3. Force-recreated container: `docker compose up -d --force-recreate api_server`
+  - **Validation**: 
+    - `curl localhost:8100/v1/models | jq '.data | length'` returns 4 (was 1)
+    - Models: llmd-micro, llmd-small, llmd-big, unknown-voice-model
+  - **Impact**: Open Web UI integration now functional
+  - **Files Changed**:
+    - `cmd/api_server/main_test.go` (line 1): Fixed SPDX comment syntax
+  - **Reference**: WEBUI-01 Audit Current Configuration (complete)
+  - **Related**: Commit 2531c88d (Phase 1 Open Web UI integration)
+
 ### Added
 
 - **FEAT: Session-First CLI Enhancement (UX-01)** - 2025-10-28
