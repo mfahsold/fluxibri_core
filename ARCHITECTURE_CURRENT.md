@@ -39,12 +39,12 @@ This document is the **authoritative reference** for Fluxibri's current architec
 
 ### Key Characteristics
 
-- **Architecture:** HTTP-first with gRPC internal communication
+- **Architecture:** llm-d distributed inference with Kubernetes-native worker pools
 - **API Compatibility:** OpenAI-compatible REST API (drop-in replacement)
-- **Backends:** Multi-backend support (LocalAI primary, Ollama secondary, llama.cpp legacy)
-- **Orchestration:** Intelligent worker cascade (micro → small → big)
-- **Service Discovery:** Redis-based registry with TTL heartbeat
-- **Deployment:** Docker Compose production-ready
+- **Backends:** llm-d InferencePools (primary), Ollama/vLLM (backend engines), llama.cpp (legacy)
+- **Orchestration:** Intelligent worker cascade (micro → small → big) via llm-d Gateway
+- **Service Discovery:** Redis-based registry with TTL heartbeat + Kubernetes service discovery
+- **Deployment:** Docker Compose (development), Kubernetes (production)
 - **Implementation:** 87% complete (180-220 hours to v0.1.0)
 
 ### Version Clarity
@@ -66,7 +66,7 @@ This document is the **authoritative reference** for Fluxibri's current architec
 ```
 ┌────────────────────────────────────────────────────────────────┐
 │                    FLUXIBRI v0.0.1 PLATFORM                    │
-│                Local-First AI Orchestration                     │
+│              Distributed AI Orchestration (llm-d)               │
 └────────────────────────────────────────────────────────────────┘
 
                       External Clients
@@ -91,22 +91,30 @@ This document is the **authoritative reference** for Fluxibri's current architec
         │  • Query classification                 │  (gRPC)
         │  • Worker cascade routing               │
         │  • Energy-aware scheduling              │
-        │  • Context retrieval                    │
-        │  • Backend selection                    │
+        │  • Context retrieval (Warp-Core)        │
+        │  • llm-d Gateway client                 │
+        └─────────────────────────────────────────┘
+                           ↓ HTTP (llm-d Protocol)
+        ┌─────────────────────────────────────────┐
+        │    llm-d Gateway (Kubernetes Service)   │  Port 8000
+        │  • Worker pool management               │  (HTTP/REST)
+        │  • Load balancing (round-robin, weighted) │
+        │  • Health checks & auto-scaling         │
+        │  • Multi-tier routing                   │
         └─────────────────────────────────────────┘
                            ↓
         ┌────────────┬────────────┬────────────┐
         │            │            │            │
    ┌────▼─────┐ ┌───▼──────┐ ┌──▼──────────┐ │
-   │ LocalAI  │ │  Ollama  │ │ llama.cpp   │ │
-   │ (primary)│ │(secondary)│ │  (legacy)   │ │
-   │ Port 8080│ │Port 11434│ │ In-process  │ │
+   │ Worker   │ │ Worker   │ │ Worker      │ │
+   │ (micro)  │ │ (small)  │ │ (big)       │ │
+   │ Ollama   │ │ vLLM     │ │ vLLM+A100   │ │
    └────┬─────┘ └───┬──────┘ └──┬──────────┘ │
         │           │           │            │
         └───────────┴───────────┴────────────┘
                     ↓
               LLM Inference
-     (qwen3, mistral, llama, whisper, etc.)
+     (qwen3, mistral, llama-3.3-70b, whisper, etc.)
 
 
 Supporting Infrastructure:
@@ -116,14 +124,24 @@ Supporting Infrastructure:
 │  ├─ Job queues
 │  └─ Caching
 │
+├─ llm-d Gateway (Port 8000)
+│  ├─ InferencePool management
+│  ├─ Endpoint discovery (mDNS, K8s)
+│  └─ Energy-aware routing
+│
 ├─ SearxNG (Port 8888)
 │  └─ Web research integration
 │
 ├─ Warp-Core
-│  └─ Vector search & retrieval
+│  ├─ Vector search & retrieval
+│  ├─ Adaptive epsilon (Phase 14)
+│  └─ PQ codebook cache (Phase 14)
 │
-├─ Status API (Port 9002)
-│  └─ Metrics & monitoring
+├─ Prometheus (Port 9090)
+│  └─ Metrics collection (Phase 17)
+│
+├─ Grafana (Port 3001)
+│  └─ Warp-Core dashboards (Phase 17)
 │
 └─ TUI Dashboard
    └─ Admin interface (Bubble Tea)
@@ -131,30 +149,35 @@ Supporting Infrastructure:
 
 ### Core Architectural Principles
 
-1. **HTTP-First Design**
-   - Primary communication via HTTP/REST
-   - OpenAI-compatible API as front door
-   - Internal gRPC for performance-critical paths
+1. **Distributed-First Design**
+   - llm-d Gateway for worker pool orchestration
+   - Kubernetes-native service discovery
+   - Automatic load balancing across InferencePools
+   - Internal gRPC for performance-critical paths (orchestrator ↔ API)
 
 2. **Multi-Backend Flexibility**
    - Backend-agnostic orchestrator
+   - llm-d InferencePools support Ollama, vLLM, TGI, llama.cpp
    - Easy to add new inference engines
-   - Automatic backend selection based on query
+   - Automatic backend selection based on query complexity
 
 3. **Energy-Aware Intelligence**
    - Worker cascade routing based on complexity
+   - Renewable-biased scheduling (solar/wind metrics)
    - Energy consumption optimization
    - Automatic failover and load balancing
 
-4. **Local-First Operation**
-   - No cloud dependencies required
+4. **Distributed Operation**
+   - Kubernetes deployment (production)
+   - Multi-node worker pools
    - Privacy-preserving by design
-   - Offline-capable
+   - Edge/cloud hybrid support
 
 5. **Production-Ready Deployment**
-   - Docker Compose for single-node
-   - Multi-node support with service discovery
+   - Docker Compose (development, single-node)
+   - Kubernetes manifests (production, multi-node)
    - TLS/mTLS security by default
+   - Prometheus + Grafana observability
 
 ---
 

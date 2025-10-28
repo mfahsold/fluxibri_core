@@ -186,6 +186,14 @@ llmd:
     connector: "nixlv2"  # NixlV2 connector for KV cache transfer
     secure: false  # TLS disabled for dev (enable in production)
   
+  # Endpoint picker stub service (satisfies InferencePool.extensionRef)
+  endpointPicker:
+    create: true
+    service:
+      port: 9002
+      targetPort: 9002
+      type: ClusterIP
+  
   # Gateway API configuration (Envoy Gateway / kgateway)
   gateway:
     create: true  # Set false if using infrastructure-provided gateway (GKE)
@@ -257,11 +265,11 @@ llmd:
       requests:
         cpu: "4000m"
         memory: "8Gi"
-        gpu: "0"  # Optional GPU (auto-detect)
+        # gpu: "0"  # Optional GPU (use nvidia.com/gpu on GPU clusters)
       limits:
         cpu: "8000m"
         memory: "12Gi"
-        gpu: "1"  # Max 1 GPU if available
+        # gpu: "1"  # Max 1 GPU (use nvidia.com/gpu on GPU clusters)
     
     probes:
       startup:
@@ -295,11 +303,11 @@ llmd:
       requests:
         cpu: "4000m"
         memory: "16Gi"
-        gpu: "1"  # Requires GPU
+        # gpu: "1"  # Requires GPU (use nvidia.com/gpu on GPU clusters)
       limits:
         cpu: "8000m"
         memory: "24Gi"
-        gpu: "1"
+        # gpu: "1"  # Requires GPU (use nvidia.com/gpu on GPU clusters)
     
     probes:
       startup:

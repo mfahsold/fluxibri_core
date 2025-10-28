@@ -3,18 +3,18 @@ title: "Fluxibri Core"
 summary: "Production-ready AI orchestration with energy-aware scheduling, OpenAI compatibility, and Open Web UI integration"
 version: "v0.0.1"
 updated: "2025-10-28"
-status: "87% Complete - Production Release Candidate (HTTP Backend Architecture)"
+status: "87% Complete - Production Release Candidate (llm-d Distributed Architecture)"
 ---
 
 # Fluxibri Core v0.0.1
 
-**Local-First AI Orchestration Platform** - Production-ready system for local AI inference with:
-- 🎯 **LLM-D Distributed Inference** - Intelligent orchestration across multiple LLM backends (Ollama, vLLM)
-- ⚡ **Energy-Aware Scheduling** - Automatic backend selection based on energy signals
+**Distributed AI Orchestration Platform** - Production-ready system for distributed AI inference with:
+- 🎯 **llm-d Distributed Inference** - Kubernetes-native worker pools with automatic load balancing
+- ⚡ **Energy-Aware Scheduling** - Renewable-biased worker selection based on real-time energy signals
 - 🔌 **OpenAI-Compatible API** - Drop-in replacement with `/v1/chat/completions`, `/v1/embeddings`, etc.
 - 🎨 **Open Web UI Integration** - ChatGPT-like interface at `localhost:3000`
-- 🧠 **Advanced Reasoning** - RAG, latent space steering, web research, cascade fallback
-- 🐳 **Container-Native** - Production-ready Docker Compose stack
+- 🧠 **Advanced Reasoning** - Distributed RAG embedding, latent space steering, web research, cascade fallback
+- 🐳 **Container-Native** - Production-ready Docker Compose + Kubernetes deployment
 
 ## 📊 Implementation Status
 

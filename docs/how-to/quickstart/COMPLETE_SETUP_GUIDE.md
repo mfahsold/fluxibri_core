@@ -1,12 +1,12 @@
 # Complete Fluxibri Setup Guide
 
-**Version:** v0.0.1 \| **Architecture:** HTTP Backend (LocalAI/Ollama +
-LLM-D + Open Web UI)
+**Version:** v0.0.1 \| **Architecture:** llm-d Distributed Inference (Kubernetes-native InferencePools + Open Web UI)
 
-This guide covers the complete lifecycle of running Fluxibri: 1.
-**Installation** - Prerequisites and initial setup 2. **Spin-Up** -
-Starting the full stack 3. **Manual Testing** - Verifying orchestration
-and LLM-D 4. **Spin-Down** - Graceful shutdown and cleanup
+This guide covers the complete lifecycle of running Fluxibri:
+1. **Installation** - Prerequisites and initial setup
+2. **Spin-Up** - Starting the distributed stack (llm-d Gateway + workers)
+3. **Manual Testing** - Verifying orchestration and distributed inference
+4. **Spin-Down** - Graceful shutdown and cleanup
 
 ------------------------------------------------------------------------
 
@@ -90,9 +90,19 @@ nano .env.local
 **Important Environment Variables:**
 
 ``` bash
-# Backend selection
-FLUXIBRI_BACKEND=localai    # or 'ollama'
-FLUXIBRI_BACKEND_TIMEOUT=300
+# llm-d Gateway Configuration (Distributed Inference)
+LLMD_GATEWAY_HOST=fluxibri-gateway.fluxibri.svc.cluster.local  # Kubernetes service
+LLMD_GATEWAY_PORT=8000                                          # llm-d Gateway HTTP port
+LLMD_API_KEY=                                                   # Optional: API key for authentication
+LLMD_ENABLED=true                                               # Enable llm-d distributed inference
+
+# llm-d Worker Endpoints (Distributed Embedding)
+LLMD_EMBEDDING_MICRO_ENDPOINT=http://embed_server:8125         # Lightweight embedding (384-dim)
+LLMD_EMBEDDING_SMALL_ENDPOINT=http://ollama:11434              # High-quality embedding (768-dim)
+LLMD_RERANKING_ENDPOINT=http://rerank_server:8126              # Cross-encoder reranking
+LLMD_EMBEDDING_LB_STRATEGY=round-robin                         # Load balancing: round-robin, weighted, random
+LLMD_EMBEDDING_BATCH_SIZE=16                                   # Batch size for embedding requests
+LLMD_EMBEDDING_BATCH_TIMEOUT_MS=50                             # Max wait time for batching
 
 # API Server (Fluxibri OpenAI-compatible API)
 API_PORT=8100
@@ -101,11 +111,11 @@ API_ADDR=0.0.0.0:8100
 # Open Web UI
 OPEN_WEBUI_PORT=3000
 
-# Orchestrator (core routing)
+# Orchestrator (core routing + llm-d client)
 ORCHESTRATOR_PORT=9000
 ORCHESTRATOR_ADDR=orchestrator:9000
 
-# Energy telemetry (optional)
+# Energy telemetry (renewable-aware scheduling)
 ENERGY_TELEMETRY_ENABLED=true
 ENERGY_TELEMETRY_INTERVAL=5s
 ENERGY_ENDPOINT=http://inverter.local/api
@@ -113,21 +123,21 @@ ENERGY_SOLAR_KEY=pv_w
 ENERGY_BATTERY_PERCENT_KEY=battery_soc
 ENERGY_PRICE_KEY=price_eur_kwh
 
-# LLM-D Orchestration (NEW in v0.0.1)
+# Orchestration Strategy (llm-d integration)
 ORCHESTRATOR_STRATEGY=adaptive    # adaptive, round_robin, or least_loaded
 QUERY_COMPLEXITY_THRESHOLD=0.6
-CASCADE_ENABLE=true               # Automatic tier fallback
+CASCADE_ENABLE=true               # Automatic tier fallback (micro → small → big)
 ```
 
-**For GPU Support (Optional):**
+**For GPU Support (Kubernetes):**
 
 ``` bash
-# If you have NVIDIA GPU with CUDA support
-LOCALAI_GPU_LAYERS=20    # Number of layers to offload to GPU
-LOCALAI_GPU_MEMORY=0     # 0 = auto-detect, or specify MB
+# llm-d InferencePools automatically detect GPU nodes
+# No manual configuration needed - llm-d Gateway handles GPU scheduling
 
-# Uncomment GPU sections in docker-compose.yml
-# (See "GPU SUPPORT" section)
+# For Docker Compose (development only):
+# GPU support via device_requests in docker-compose.yml
+# (See "GPU SUPPORT" section in docker-compose.yml)
 ```
 
 # ## 1.5 Verify Setup
@@ -206,9 +216,10 @@ docker images | grep fluxibri
 # fluxibri-api_server        <hash>    100MB
 # fluxibri-orchestrator      <hash>    250MB
 # fluxibri-retriever         <hash>    180MB
-# localai                    latest    2GB (pulled)
-# ollama                     latest    1.5GB (pulled)
-# open-webui                 latest    800MB (pulled)
+# llm-d/gateway              latest    500MB (llm-d Gateway)
+# ollama/ollama              latest    1.5GB (Ollama backend)
+# vllm/vllm-openai           latest    3GB (vLLM backend for GPU)
+# open-webui/open-webui      latest    800MB (ChatGPT-like UI)
 
 # Verify CLI built
 ./fluxibri --version
@@ -257,45 +268,55 @@ docker images | grep fluxibri
         1. [Redis] redis-6379 started
        └─ Logs: "Ready to accept connections"
 
-        2. [LocalAI] LocalAI service starting
-       └─ Logs: "LocalAI server listening on port 8080"
+        2. [llm-d Gateway] Distributed inference gateway
+       └─ Logs: "llm-d Gateway listening on port 8000"
+       └─ Logs: "InferencePool discovery enabled (Kubernetes/mDNS)"
 
-        3. [Ollama] Ollama service starting (if enabled)
+        3. [Ollama] Ollama backend (micro/small workers)
        └─ Logs: "Ollama server listening on port 11434"
 
-        4. [Orchestrator] Service discovery and registry
+        4. [vLLM] vLLM backend (big workers, GPU-accelerated)
+       └─ Logs: "vLLM server listening on port 8001" (if GPU available)
+
+        5. [Orchestrator] Service discovery and llm-d client
        └─ Logs: "Orchestrator gRPC server listening on port 9000"
+       └─ Logs: "✅ llm-d Gateway enabled: base_url=http://fluxibri-gateway:8000"
        └─ Logs: "Registered with service registry"
 
-        5. [Retriever] Vector search service
+        6. [Retriever] Vector search service (Warp-Core)
        └─ Logs: "Retriever service ready"
+       └─ Logs: "Warp-Core index loaded (adaptive epsilon enabled)"
 
-        6. [API Server] Fluxibri OpenAI API
+        7. [API Server] Fluxibri OpenAI API
        └─ Logs: "API server listening on port 8100"
-       └─ Logs: "LLM-D orchestrator initialized"
+       └─ Logs: "llm-d orchestrator initialized"
 
-        7. [Open Web UI] Frontend ready
+        8. [Open Web UI] Frontend ready
        └─ Logs: "Server started, listening on 0.0.0.0:3000"
-
-# ## 3.3 Verify All Services Running
-
-``` bash
-# Check container status
-docker compose ps
 
 # Should show (all with status "Up"):
 # NAME                      STATUS
 # fluxibri-redis-1          Up 45s (healthy)
-# fluxibri-localai-1        Up 40s (healthy)
-# fluxibri-orchestrator-1   Up 30s (healthy)
-# fluxibri-api_server-1     Up 25s (healthy)
-# fluxibri-retriever-1      Up 20s (healthy)
+# fluxibri-llmd-gateway-1   Up 40s (healthy)
+# fluxibri-ollama-1         Up 35s (healthy)
+# fluxibri-vllm-1           Up 30s (healthy) [if GPU available]
+# fluxibri-orchestrator-1   Up 25s (healthy)
+# fluxibri-api_server-1     Up 20s (healthy)
+# fluxibri-retriever-1      Up 15s (healthy)
 # fluxibri-open-webui-1     Up 10s (healthy)
 
 # Check service health
 ./fluxibri self-check
 
 # Should output:
+# ✓ Redis available (6379)
+# ✓ llm-d Gateway responding (8000)
+# ✓ API Server responding (8100)
+# ✓ Orchestrator registered (llm-d client active)
+# ✓ Retriever service healthy (Warp-Core index loaded)
+# ✓ Ollama backend ready (micro/small workers)
+# ✓ vLLM backend ready (big workers) [if GPU available]
+# ✓ Open Web UI accessible (3000)
 # ✓ Redis available (6379)
 # ✓ API Server responding (8100)
 # ✓ Orchestrator registered
@@ -460,19 +481,47 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # data: [DONE]
 ```
 
-# ## 4.3 Verify LLM-D Orchestration (Advanced)
+# ## 4.3 Verify llm-d Distributed Orchestration (Advanced)
 
-**Check Orchestrator Logs for Routing Decisions:**
+**Check Orchestrator Logs for llm-d Gateway Routing:**
 
 ``` bash
-# Watch orchestrator logs for LLM-D decisions
-docker logs fluxibri-orchestrator-1 -f | grep -i "orchestrat\|cascade\|complex\|backend"
+# Watch orchestrator logs for llm-d decisions
+docker logs fluxibri-orchestrator-1 -f | grep -i "llm-d\|gateway\|cascade\|complex\|tier"
 
 # Expected patterns:
-# "Query complexity: 0.45 (simple) → LocalAI"
-# "Query complexity: 0.78 (complex) → cascade: micro→small"
-# "Backend selection: mistral-7b on LocalAI"
-# "Cascade fallback: micro failed, trying small"
+# "✅ llm-d Gateway enabled: base_url=http://fluxibri-gateway:8000"
+# "Query complexity: 0.45 (simple) → tier=micro (Ollama)"
+# "Query complexity: 0.78 (complex) → cascade: micro→small→big"
+# "llm-d tier selection: mistral-7b on small worker"
+# "Cascade fallback: micro failed, trying small worker via llm-d"
+# "Distributed embedding: 10 chunks → 4 workers (round-robin)"
+```
+
+**Check llm-d Gateway Status:**
+
+``` bash
+# Check Gateway health
+curl -s http://localhost:8000/health | jq
+
+# Should show InferencePool status:
+# {
+#   "status": "healthy",
+#   "inference_pools": {
+#     "micro": {"workers": 2, "healthy": 2},
+#     "small": {"workers": 3, "healthy": 3},
+#     "big": {"workers": 1, "healthy": 1}
+#   },
+#   "total_workers": 6,
+#   "version": "llm-d-0.1.0"
+# }
+
+# List available models across all workers
+curl -s http://localhost:8000/v1/models | jq '.data[].id'
+# Should show:
+# "tinyllama-1.1b" (micro workers - Ollama)
+# "mistral-7b-instruct" (small workers - vLLM)
+# "llama-3.3-70b-instruct" (big workers - vLLM + GPU)
 ```
 
 **Check Redis Job Queue:**
@@ -489,24 +538,26 @@ redis-cli -p 6379
 # Shows number of pending jobs
 
 > ZRANGE fluxibri:nodes:* 0 -1
-# Shows registered worker nodes
+# Shows registered worker nodes (legacy - llm-d uses Kubernetes discovery)
 
 > EXIT  # Exit redis-cli
 ```
 
-**Check Energy Telemetry (if enabled):**
+**Check Energy-Aware Scheduling:**
 
 ``` bash
-# Watch energy signals
+# Watch energy signals and worker selection
 curl -s http://localhost:8100/api/v1/energy/status | jq
 
 # Should show:
 # {
-# "current_battery": 75,
-# "current_energy_budget": "low",
-# "hardware_tier": "mobile",
-# "solar_available": false,
-# "timestamp": "2025-10-28T15:42:30Z"
+#   "current_battery": 75,
+#   "current_energy_budget": "low",
+#   "hardware_tier": "mobile",
+#   "solar_available": false,
+#   "renewable_powered_workers": ["worker-solar-1", "worker-solar-2"],
+#   "selected_worker": "worker-solar-1",  # Renewable-biased selection
+#   "timestamp": "2025-10-28T15:42:30Z"
 # }
 ```
 
@@ -795,6 +846,114 @@ docker compose down -v
 ./fluxibri up --non-interactive --quick
 ```
 
+### Issue: "llm-d Gateway not reachable"
+
+``` bash
+# Check Gateway container is running
+docker ps | grep llmd-gateway
+
+# Check Gateway logs
+docker logs fluxibri-llmd-gateway-1 -f | grep -i "error\|listen\|start"
+
+# Expected: "llm-d Gateway listening on port 8000"
+
+# Test Gateway health directly
+curl -s http://localhost:8000/health | jq
+
+# If unreachable:
+# 1. Check LLMD_GATEWAY_HOST in .env.local
+#    Should be: fluxibri-gateway.fluxibri.svc.cluster.local (K8s)
+#    Or: llmd-gateway (Docker Compose)
+
+# 2. Check container network
+docker network inspect fluxibri_default | grep -i llmd
+
+# 3. Restart Gateway
+docker compose restart llmd-gateway
+```
+
+### Issue: "No workers available (llm-d)"
+
+``` bash
+# Check worker containers
+docker ps | grep -E "ollama|vllm"
+
+# Should show:
+# fluxibri-ollama-1    (micro/small workers)
+# fluxibri-vllm-1      (big workers - GPU only)
+
+# Check worker health via Gateway
+curl -s http://localhost:8000/v1/models | jq '.data[].id'
+
+# Should show models:
+# - tinyllama-1.1b (micro)
+# - mistral-7b-instruct (small)
+# - llama-3.3-70b-instruct (big - if GPU available)
+
+# If no workers:
+# 1. Check worker logs
+docker logs fluxibri-ollama-1 -f
+docker logs fluxibri-vllm-1 -f
+
+# 2. Check Gateway discovery
+docker logs fluxibri-llmd-gateway-1 | grep -i "discover\|register"
+
+# 3. Restart workers
+docker compose restart ollama vllm
+```
+
+### Issue: "Distributed embedding fails"
+
+``` bash
+# Check embedding endpoints
+curl -s http://localhost:8125/health  # embed_server (micro)
+curl -s http://localhost:11434/api/tags  # Ollama (small)
+
+# Check orchestrator logs for embedding routing
+docker logs fluxibri-orchestrator-1 -f | grep -i "embedding\|llmd"
+
+# Expected:
+# "Distributed embedding: 10 chunks → 4 workers (round-robin)"
+# "Embedding endpoint: http://embed_server:8125/v1/embeddings"
+
+# If fails:
+# 1. Check LLMD_EMBEDDING_* env vars in .env.local
+echo "LLMD_EMBEDDING_MICRO_ENDPOINT=$LLMD_EMBEDDING_MICRO_ENDPOINT"
+echo "LLMD_EMBEDDING_SMALL_ENDPOINT=$LLMD_EMBEDDING_SMALL_ENDPOINT"
+
+# 2. Fallback to single-node embedding
+echo "LLMD_ENABLED=false" >> .env.local
+./fluxibri down && ./fluxibri up --non-interactive --quick
+```
+
+### Issue: "Energy-aware scheduling not working"
+
+``` bash
+# Check energy telemetry endpoint
+curl -s http://localhost:8100/api/v1/energy/status | jq
+
+# Expected:
+# {
+#   "solar_available": true/false,
+#   "renewable_powered_workers": ["worker-solar-1"],
+#   "selected_worker": "worker-solar-1"  # Should match renewable workers
+# }
+
+# If not working:
+# 1. Check ENERGY_TELEMETRY_ENABLED in .env.local
+echo "ENERGY_TELEMETRY_ENABLED=$ENERGY_TELEMETRY_ENABLED"
+
+# 2. Check energy endpoint is reachable
+curl -s $ENERGY_ENDPOINT | jq
+
+# 3. Check orchestrator logs for energy signals
+docker logs fluxibri-orchestrator-1 -f | grep -i "energy\|solar\|battery"
+
+# 4. Disable if inverter not available
+echo "ENERGY_TELEMETRY_ENABLED=false" >> .env.local
+./fluxibri down && ./fluxibri up --non-interactive --quick
+```
+
 ------------------------------------------------------------------------
 
 # # Part 7: Quick Reference Commands
@@ -819,15 +978,19 @@ docker compose ps
 # Access services
 # - Open Web UI: http://localhost:3000 (admin/admin)
 # - Fluxibri API: http://localhost:8100
-# - LocalAI: http://localhost:8080
+# - llm-d Gateway: http://localhost:8000
+# - Ollama: http://localhost:11434
+# - vLLM: http://localhost:8001 (if GPU available)
 # - Redis CLI: redis-cli -p 6379
 
 # Debug logs
 docker logs fluxibri-orchestrator-1 -f
 docker logs fluxibri-api_server-1 -f
+docker logs fluxibri-llmd-gateway-1 -f
 
 # Restart single service
 docker compose restart orchestrator
+docker compose restart llmd-gateway
 
 # View container stats
 docker stats
