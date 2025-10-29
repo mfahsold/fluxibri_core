@@ -306,11 +306,11 @@ concerns but few commercial deals
 -   Monetisation succeeds via scale but privacy-conscious users look for
     alternatives
 
-# ## Ollama, LocalAI and GPT4All
+# ## Ollama, ollama and GPT4All
 
 -   Provide lightweight tools to run models locally with minimal setup
 -   Star counts show thriving communities: **143k** for **Ollama**,
-    **33k** for **LocalAI** and **74k** for **GPT4All** (June 2025)
+    **33k** for **ollama** and **74k** for **GPT4All** (June 2025)
 -   Mostly target individual developers; orchestration and energy
     management remain basic
 -   Business models vary from open-core to paid API tiers

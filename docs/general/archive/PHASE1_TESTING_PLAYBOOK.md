@@ -65,7 +65,7 @@ go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
 
 # ## Step 1.3: Start Docker Services
 
-# ### Terminal 2 - Start LocalAI and Redis
+# ### Terminal 2 - Start ollama and Redis
 
 ``` bash
 cd /home/codeai/fluxibri_core/deploy/compose
@@ -74,7 +74,7 @@ cd /home/codeai/fluxibri_core/deploy/compose
 export $(cat .env.compose | xargs)
 
 # Start services
-docker compose -f docker-compose.yml up -d redis localai
+docker compose -f docker-compose.yml up -d redis ollama
 
 # Wait for startup
 sleep 5
@@ -87,13 +87,13 @@ docker compose ps
 
 ``` bash
 fluxibri-redis-1      redis ...   Up
-fluxibri-localai-1    local ...   Up
+fluxibri-ollama-1    local ...   Up
 ```
 
-**Verify LocalAI is Ready**:
+**Verify ollama is Ready**:
 
 ``` bash
-# Check LocalAI health
+# Check ollama health
 curl -s http://localhost:8080/v1/models | jq '.' | head -20
 ```
 
@@ -111,7 +111,7 @@ curl -s http://localhost:8080/v1/models | jq '.' | head -20
 cd /home/codeai/fluxibri_core
 
 # Set environment
-export FLUXIBRI_BACKEND=localai
+export FLUXIBRI_BACKEND=ollama
 export LOG_LEVEL=debug
 
 # Start orchestrator
@@ -122,7 +122,7 @@ export LOG_LEVEL=debug
 
     [INFO] Orchestrator server starting on port 9000
     [INFO] Redis connected: localhost:6379
-    [INFO] LocalAI backend configured: http://localhost:8080
+    [INFO] ollama backend configured: http://localhost:8080
     [DEBUG] Tier selection metrics registered
     [INFO] Orchestrator ready
 
@@ -411,7 +411,7 @@ Use this to document your test results:
     - [ ] Prerequisites check passed
     - [ ] Build successful (0 errors)
     - [ ] Redis running
-    - [ ] LocalAI running
+    - [ ] ollama running
     - [ ] Orchestrator started
 
 # ## Tier Selection Tests

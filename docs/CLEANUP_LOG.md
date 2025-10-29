@@ -135,7 +135,7 @@ notes - ✅ `docs/CLEANUP_LOG.md` --- This file
 
   `test-hardware-monitor.sh`             Deprecated       `scripts/ops/monitor.sh`
 
-  `test_localai_ollama_performance.sh`   Phase 1.x        `scripts/tests/backend_perf.sh`
+  `test_ollama_ollama_performance.sh`   Phase 1.x        `scripts/tests/backend_perf.sh`
                                          benchmark        
 
   `diagnose_performance.sh`              Old version      `scripts/ops/diagnose.sh`

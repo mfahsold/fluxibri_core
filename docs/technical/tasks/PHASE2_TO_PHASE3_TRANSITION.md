@@ -8,7 +8,7 @@ for Phase 3 **Strategy**: Parallel junior (docs cleanup) + senior
 
 # ## What's Done (16/19 tasks, 84%)
 
-**Infrastructure Changes**: - ✅ LocalAI service removed from
+**Infrastructure Changes**: - ✅ ollama service removed from
 docker-compose.yml (Task 1) - ✅ Helm templates created for llm-d
 InferencePools (Task 2) - ✅ DRY refactoring: 415→73 lines (-82%), 36→1
 duplicated blocks (-97%) (Task 3) - ✅ Configuration cleanup (Task 4) -
@@ -21,7 +21,7 @@ InferencePools 3-tier architecture - ✅ Kubernetes_Architecture.md:
 Complete llm-d Gateway API diagram - ✅ DOCUMENTATION_INDEX.md: Central
 navigation (420 lines)
 
-**Git Commits** (4 total): 1. LocalAI removal commit 2. Helm templates +
+**Git Commits** (4 total): 1. ollama removal commit 2. Helm templates +
 DRY refactoring 3. Task documentation (3 files) 4. Phase 2
 verification + architecture updates
 
@@ -388,7 +388,7 @@ Spec](https://gateway-api.sigs.k8s.io/)
     Complete status
 -   [SENIOR_TASK_DRY_REFACTORING.md](docs/technical/tasks/SENIOR_TASK_DRY_REFACTORING.md) -
     Helm patterns
--   [LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md](docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md) -
+-   [ollama_REMOVAL_AND_LLMD_INTEGRATION.md](docs/technical/tasks/ollama_REMOVAL_AND_LLMD_INTEGRATION.md) -
     Migration guide
 
 # ## Phase 3 Documents

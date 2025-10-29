@@ -23,8 +23,8 @@ can observe each token in real time.
 -   `.env` (or `.env.local`) configured with diagnostic overrides:
     - vLLM path: set `FLUXIBRI_BACKEND=vllm`,
         `VLLM_ENDPOINT=http://localhost:8000`.
-    - LocalAI path (default): leave `FLUXIBRI_BACKEND=localai` and
-        ensure the LocalAI container is running with a reachable model
+    - ollama path (default): leave `FLUXIBRI_BACKEND=ollama` and
+        ensure the ollama container is running with a reachable model
         (default `phi-2`).
     - llama.cpp path: set `FLUXIBRI_BACKEND=llama.cpp` and ensure at
         least one worker tier has a valid model path,

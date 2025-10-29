@@ -5,31 +5,31 @@
 User reported error:
 `cascade execution failed: rpc error: code = Internal desc = cascade execution failed`
 
-User requirement (German): \> "Am Ende soll immer das localai frontend
+User requirement (German): \> "Am Ende soll immer das ollama frontend
 angesprochen werden. Wir solten jetzt festlegen wo Fluxibri genau in
-localai eingreift und die augabenverteilung ausführt."
+ollama eingreift und die augabenverteilung ausführt."
 
-Translation: \> "In the end, LocalAI frontend should always be called.
-We should now define where exactly Fluxibri intervenes in LocalAI and
+Translation: \> "In the end, ollama frontend should always be called.
+We should now define where exactly Fluxibri intervenes in ollama and
 performs task distribution."
 
 # # Solution: HTTP Backend Architecture Already Implemented
 
 # ## What We Found ✅
 
-Fluxibri **already has a complete HTTP backend integration** for LocalAI
+Fluxibri **already has a complete HTTP backend integration** for ollama
 and Ollama. The cascade routing system is fully implemented with 5
 injection points:
 
 # ### 1. Backend Initialization (server.go:580-607)
 
--   Creates `s.localaiClient` (LocalAI OpenAI-compatible API)
+-   Creates `s.ollamaClient` (ollama OpenAI-compatible API)
 -   Creates `s.ollamaClient` (Ollama REST API)
 -   Both implement `InferenceBackend` interface
 
 # ### 2. Virtual Worker Registration (server.go:2544-2608)
 
--   Registers LocalAI as `"http-localai-big"` (tier: big)
+-   Registers ollama as `"http-ollama-big"` (tier: big)
 -   Registers Ollama as `"http-ollama-small"` and `"http-ollama-micro"`
     (tiers: small, micro)
 -   Makes backends discoverable in worker registry
@@ -44,7 +44,7 @@ injection points:
 
 -   Analyzes user query to determine starting tier
 -   Simple queries → micro (Ollama TinyLlama)
--   Complex queries → big (LocalAI Mistral 7B)
+-   Complex queries → big (ollama Mistral 7B)
 
 # ### 5. Cascade Routing Decision (worker_cascade.go:450-490)
 
@@ -102,9 +102,9 @@ injection points:
 When orchestrator starts, it registers virtual worker nodes:
 
     Registry after startup:
-    ├─ "http-localai-big"
+    ├─ "http-ollama-big"
     │  ├─ Tier: "big"
-    │  ├─ Backend: "localai"
+    │  ├─ Backend: "ollama"
     │  ├─ Models: ["gpt-3.5-turbo"]
     │  ├─ Virtual MAC: 00:00:00:00:00:01
     │  └─ Status: Active (heartbeat every 30s)
@@ -134,14 +134,14 @@ Have node names that identify them as HTTP backends
 
 # ## Cause 1: HTTP Backends Not Running
 
-**Symptom**: Logs show `⚠️ Failed to initialize LocalAI client` or
+**Symptom**: Logs show `⚠️ Failed to initialize ollama client` or
 `⚠️ Failed to initialize Ollama client`
 
 **Fix**:
 
 ``` bash
-# Start LocalAI
-docker run -d -p 8080:8080 localai/localai
+# Start ollama
+docker run -d -p 8080:8080 ollama/ollama
 
 # Start Ollama
 docker run -d -p 11434:11434 ollama/ollama
@@ -157,8 +157,8 @@ docker run -d -p 11434:11434 ollama/ollama
 # Ollama
 ollama pull qwen2.5:0.5b
 
-# LocalAI - models should be in /models
-docker cp /path/to/mistral-7b localai:/models/
+# ollama - models should be in /models
+docker cp /path/to/mistral-7b ollama:/models/
 ```
 
 # ## Cause 3: Environment Variables Not Set
@@ -168,9 +168,9 @@ docker cp /path/to/mistral-7b localai:/models/
 **Fix**: Set environment variables before starting orchestrator
 
 ``` bash
-export LOCALAI_ENABLED=true
-export LOCALAI_ADDR=http://localhost:8080
-export LOCALAI_MODEL=gpt-3.5-turbo
+export ollama_ENABLED=true
+export ollama_ADDR=http://localhost:8080
+export ollama_MODEL=gpt-3.5-turbo
 
 export OLLAMA_ENABLED=true
 export OLLAMA_ADDR=http://localhost:11434
@@ -179,7 +179,7 @@ export OLLAMA_MODEL=qwen2.5:0.5b
 
 # ## Cause 4: Node Registration Failed
 
-**Symptom**: Logs show `✅ Registered LocalAI` but cascade still fails
+**Symptom**: Logs show `✅ Registered ollama` but cascade still fails
 
 **Possible**: Health check passed at startup but backend went down
 during execution
@@ -214,7 +214,7 @@ RUST_LOG=debug ./cmd/orchestrator/orchestrator
 
 Check logs for:
 
-    ✅ LocalAI client initialized: url=http://localhost:8080, model=gpt-3.5-turbo, timeout=120s
+    ✅ ollama client initialized: url=http://localhost:8080, model=gpt-3.5-turbo, timeout=120s
     ✅ Ollama client initialized: url=http://localhost:11434, model=qwen2.5:0.5b, timeout=60s
 
 If missing: Check environment variables and backend connectivity.
@@ -223,7 +223,7 @@ If missing: Check environment variables and backend connectivity.
 
 Check logs for:
 
-    ✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big
+    ✅ Registered ollama as virtual worker: name=http-ollama-big, tier=big
     ✅ Registered Ollama as virtual worker: name=http-ollama-small, tier=small
     ✅ Registered Ollama as virtual worker: name=http-ollama-micro, tier=micro
 
@@ -249,7 +249,7 @@ If any missing: Trace which step failed.
   -----------------------------------------------------------------------
   Stage        Component           Injection           Result
   ------------ ------------------- ------------------- ------------------
-  1            Backend Init        Create HTTP clients s.localaiClient,
+  1            Backend Init        Create HTTP clients s.ollamaClient,
                                                        s.ollamaClient
                                                        ready
 
@@ -271,7 +271,7 @@ If any missing: Trace which step failed.
   7            Confidence          Evaluate score      Escalate or return
   -----------------------------------------------------------------------
 
-**The Key Innovation**: HTTP backends (LocalAI, Ollama) are **seamlessly
+**The Key Innovation**: HTTP backends (ollama, Ollama) are **seamlessly
 integrated** into the cascade system by: 1. Creating HTTP client objects
 (interfaces) 2. Registering them as pseudo-workers in the registry 3.
 Keeping them alive with heartbeats 4. Making cascade routing treat them
@@ -286,11 +286,11 @@ confidence-based selection---all transparently integrated.
 # # 📚 Reference Documents
 
 -   **Full Implementation Guide**:
-    `docs/technical/architecture/FLUXIBRI_LOCALAI_INJECTION_GUIDE.md`
+    `docs/technical/architecture/FLUXIBRI_ollama_INJECTION_GUIDE.md`
 -   **Orchestration Architecture**:
     `docs/technical/architecture/ORCHESTRATION_INJECTION_POINTS.md`
 -   **HTTP Backend Code**:
-    - LocalAI Client: `pkg/orchestrator/localai_client.go`
+    - ollama Client: `pkg/orchestrator/ollama_client.go`
     - Ollama Client: `pkg/orchestrator/inference_client.go`
     - Cascade Routing: `pkg/orchestrator/worker_cascade.go`
     - Server Integration: `pkg/orchestrator/server.go`
@@ -299,7 +299,7 @@ confidence-based selection---all transparently integrated.
 
 # # 🚀 Next Steps
 
-1.  **Verify backends are running** (LocalAI port 8080, Ollama port
+1.  **Verify backends are running** (ollama port 8080, Ollama port
     11434) 
 2.  **Set environment variables** for backend URLs and models
 3.  **Check orchestrator logs** for successful initialization

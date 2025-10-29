@@ -1,5 +1,5 @@
 > **Relevance assessment (2025-10-23):** Hardware monitor workflow
-> remains applicable post LocalAI/Ollama migration; keep in main docs.
+> remains applicable post ollama/Ollama migration; keep in main docs.
 
 # Phase 1 Quick Start Guide
 
@@ -217,4 +217,4 @@ Once Phase 1 passes:
 
 -   **Full Implementation**: `PHASE1_HARDWARE_MONITOR_IMPLEMENTATION.md`
 -   **Multi-Node Architecture**: `MULTINODE_ARCHITECTURE_PLAN.md`
--   **LocalAI Integration**: `LOCALAI_INTEGRATION_DEEP_DIVE.md`
+-   **ollama Integration**: `ollama_INTEGRATION_DEEP_DIVE.md`

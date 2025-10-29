@@ -41,8 +41,8 @@ target_reduction: "28% (18 → 13 files)"
 - INTEGRATION_IMPLEMENTATION_PLAN.md
 - INTEGRATION_PLAN.md
 - INTEGRATION_PROGRESS_2025-10-22.md
-- LOCALAI_SWARM_CONTROL_INJECTION_POINTS.md
-- NEXT_STEPS_LOCALAI_WEB_UI.md
+- ollama_SWARM_CONTROL_INJECTION_POINTS.md
+- NEXT_STEPS_ollama_WEB_UI.md
 
 ### 4. Multinode_Implementation_Complete.md (merge 4 multinode files)
 **Files to merge:**
@@ -80,7 +80,7 @@ target_reduction: "28% (18 → 13 files)"
 **Files to merge:**
 - INTERACTIVE_WEB_RESEARCH_PHASES1-3_COMPLETE.md
 - KISS_ZONE_SIMPLIFICATION.md
-- LOCALAI_MIDDLEWARE_COMPLETE.md
+- ollama_MIDDLEWARE_COMPLETE.md
 - MICRO_WORKER_FIX_FINAL_KISS.md
 - MICRO_WORKER_FIX_KISS.md
 
@@ -110,7 +110,7 @@ target_reduction: "28% (18 → 13 files)"
 - PRD_v2.0_2025-10-18.md
 - community_pv_concept_docs.md
 - DEPLOYMENT_MODE_CLI_FIRST.md
-- NEXT_STEPS_LOCALAI_WEB_UI.md
+- NEXT_STEPS_ollama_WEB_UI.md
 
 ### 13. Other_Fixes_Archive.md (keep remaining unique files)
 **Files to keep:**
@@ -118,7 +118,7 @@ target_reduction: "28% (18 → 13 files)"
 - ANALYSIS_CASCADE_ARCHITECTURE_2025-10-22.md
 - ANALYSIS_quickstart_build_dry.md
 - ARCHIVAL_MANIFEST_2025-10-26.md
-- ANALYSIS_quickstart_localai_ollama_gaps.md
+- ANALYSIS_quickstart_ollama_ollama_gaps.md
 - IMPLEMENTATION_PLAN_output_quality.md
 - INVESTIGATION_confidence_scoring_2025-10-20.md
 - INVESTIGATION_llama_cpp_performance.md

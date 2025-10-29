@@ -79,9 +79,9 @@ func (s *Server) selectWorkerTier(query string, isComplex bool) string {
     if score < 0.3 {
         tier = "micro"    // Ollama-Pico: fast, energy efficient
     } else if score < 0.6 {
-        tier = "small"    // LocalAI-Small: balanced
+        tier = "small"    // ollama-Small: balanced
     } else {
-        tier = "big"      // LocalAI-Big: comprehensive
+        tier = "big"      // ollama-Big: comprehensive
     }
 
     // Logging
@@ -197,8 +197,8 @@ TIER_BIG_LATENCY_SLA=20000             # Target: 20 seconds
 
 # Tier backend preferences
 TIER_MICRO_BACKEND=ollama              # Use Ollama for micro
-TIER_SMALL_BACKEND=localai             # Use LocalAI for small
-TIER_BIG_BACKEND=localai               # Use LocalAI for big
+TIER_SMALL_BACKEND=ollama             # Use ollama for small
+TIER_BIG_BACKEND=ollama               # Use ollama for big
 ```
 
 # ## 4.2 Lade Configuration in Code

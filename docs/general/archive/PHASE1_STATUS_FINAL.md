@@ -10,7 +10,7 @@
 **Phase 1: Tier Selection (Injection Point #1) - Query Complexity
 Analyzer**
 
-The first injection point for LocalAI Swarm Control system that
+The first injection point for ollama Swarm Control system that
 intelligently routes queries to appropriate worker tiers based on
 complexity analysis.
 
@@ -25,8 +25,8 @@ func (s *Server) selectWorkerTier(query string, isComplex bool) string {
     // Scores: 0.0-1.0 based on length, word count, complexity flag
     // Tier assignment:
     // - micro (< 0.3): Ollama - 4-5s latency
-    // - small (0.3-0.6): LocalAI Small - 8-10s latency
-    // - big (≥ 0.6): LocalAI Big - 15-20s latency
+    // - small (0.3-0.6): ollama Small - 8-10s latency
+    // - big (≥ 0.6): ollama Big - 15-20s latency
 }
 ```
 
@@ -116,7 +116,7 @@ summary - Quick test reference - Session completion report
 -   [x] Environment validation: ✅ PASSED (all 13 variables)
 -   [x] Go build: ✅ PASSED (36 seconds)
 -   [x] Quickstart: ✅ PASSED (95%+, smoke test pre-existing)
--   [x] Docker: ✅ LocalAI and Redis running
+-   [x] Docker: ✅ ollama and Redis running
 
 ------------------------------------------------------------------------
 
@@ -126,11 +126,11 @@ summary - Quick test reference - Session completion report
 
 ``` bash
 # Terminal 1
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 
 # Terminal 2
 go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./cmd/orchestrator/orchestrator
 
 # Terminal 3

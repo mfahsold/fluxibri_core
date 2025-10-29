@@ -21,7 +21,7 @@ updated: 2025-10-28
 | **Orchestrator** | 9000 | - | gRPC (no web UI) |
 | **Retriever** | 9001 | - | gRPC (no web UI) |
 | **API Server** | 8100 | <http://localhost:8100> | Fluxibri REST API |
-| **LocalAI** | 8080 | <http://localhost:8080> | LLM backend |
+| **ollama** | 8080 | <http://localhost:8080> | LLM backend |
 | **Ollama** | 11434 | <http://localhost:11434> | LLM backend |
 | **Redis** | 6379 | - | Cache/queue |
 | **Embed Server** | 8125 | - | Embedding service |

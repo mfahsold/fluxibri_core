@@ -1,7 +1,7 @@
 # # Overview
 
 The files in this directory capture legacy environment presets that were
-created before the LocalAI/Ollama backend migration. They are no longer
+created before the ollama/Ollama backend migration. They are no longer
 part of the supported configuration workflow (see `AGENTS.md` for the
 current two-file policy) and are preserved here solely for historical
 debugging context.

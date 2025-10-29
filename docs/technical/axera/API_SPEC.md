@@ -583,7 +583,7 @@ func (o *Orchestrator) selectBackend(query string) Backend {
     length := len(strings.Fields(query))
 
     // Route decision:
-    // - Long context, complex reasoning → LocalAI (bigger model)
+    // - Long context, complex reasoning → ollama (bigger model)
     // - Short query, fast response → Axera (NPU-accelerated)
     // - Voice input → Ollama (has Whisper)
 
@@ -591,7 +591,7 @@ func (o *Orchestrator) selectBackend(query string) Backend {
         return o.backends["axera"]  // Fast path
     }
 
-    return o.backends["localai"]    // Default
+    return o.backends["ollama"]    // Default
 }
 ```
 

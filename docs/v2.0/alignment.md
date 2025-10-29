@@ -57,7 +57,7 @@ attention) 🔴 **No Critical Blockers**
 4.  **Multi-Backend Orchestration (EXPANDED in PRD)**
     - Architektur-Doc: Mentions Phase 2+ backends
     - PRD: Specifies detailed backend list with performance metrics:
-        - LocalAI (Phase 1, CPU-first)
+        - ollama (Phase 1, CPU-first)
         - Ollama (Phase 1)
         - vLLM (Phase 2, FlashInfer: 29-69% latency reduction)
         - SGLang (Phase 3, RadixAttention: 6.4× throughput)
@@ -254,8 +254,8 @@ ADMIN_USERNAME: "admin"
 ADMIN_PASSWORD: "changeme"
 
 # Backend Selection
-FLUXIBRI_BACKEND: "localai"  # or "ollama"
-LOCALAI_ENDPOINT: "http://localhost:8080"
+FLUXIBRI_BACKEND: "ollama"  # or "ollama"
+ollama_ENDPOINT: "http://localhost:8080"
 OLLAMA_ENDPOINT: "http://localhost:11434"
 
 # Logging/Privacy
@@ -389,7 +389,7 @@ implementation (all pages, all features) - **Option B**: Minimal MVP
 (just `/admin` home + `/admin/health`) - **Recommendation**: **Option
 B** - keep Phase 1 focused on working API
 
-**Q4: PRD mentions LocalAI/Ollama as Phase 1 complete - impact on our
+**Q4: PRD mentions ollama/Ollama as Phase 1 complete - impact on our
 implementation?** - **Current state**: Using orchestrator's existing
 backend abstraction - **Action needed**: Verify backend adapter
 interfaces match PRD expectations - **Recommendation**: Check
@@ -467,7 +467,7 @@ with PRD-derived requirements
 # ## For Phase 1.4 (Configuration System)
 
 1.  ✅ Extend `pkg/config/v2_defaults.go` with energy source configs
-2.  ✅ Add backend selection config (LocalAI vs Ollama)
+2.  ✅ Add backend selection config (ollama vs Ollama)
 3.  ✅ Update cmd/orchestrator/main.go to launch HTTP server
 4.  📝 Document config hierarchy in docs
 

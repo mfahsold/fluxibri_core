@@ -1,7 +1,7 @@
 # Phase 3: Orchestrator llm-d Wiring & Deployment
 
 **Status**: READY TO START **Prerequisites**: Phase 2 Complete (llm-d
-Helm templates, DRY refactoring, LocalAI removal) **Estimated Time**:
+Helm templates, DRY refactoring, ollama removal) **Estimated Time**:
 6-8 hours **Difficulty**: HIGH (distributed systems, Kubernetes, HTTP
 client integration)
 

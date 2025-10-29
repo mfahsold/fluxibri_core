@@ -3,7 +3,7 @@
 **Warp-Core Analysis MCP** is a gRPC-based service that exposes three
 powerful tools for analyzing Fluxibri's implementation roadmap,
 validating energy models, and understanding competitive positioning. It
-integrates seamlessly with LocalAI+Ollama for LLM-driven analysis.
+integrates seamlessly with ollama+Ollama for LLM-driven analysis.
 
 ------------------------------------------------------------------------
 
@@ -274,7 +274,7 @@ grpcurl -plaintext -d '{
 
 ------------------------------------------------------------------------
 
-# # Integration with LocalAI+Ollama
+# # Integration with ollama+Ollama
 
 # ## MCP Protocol Bridge
 
@@ -357,9 +357,9 @@ PROMETHEUS_URL=http://prometheus:9090   # Prometheus endpoint
 FLUXIBRI_REPO_PATH=/app/repo            # Repo root (auto-detected if not set)
 COMPETITOR_DATA_PATH=/app/competitor-data.json
 
-# Optional: LocalAI/Ollama Integration
+# Optional: ollama/Ollama Integration
 OLLAMA_BASE_URL=http://ollama:11434
-LOCALAI_BASE_URL=http://localai:8080
+ollama_BASE_URL=http://ollama:8080
 ```
 
 # ## Docker Compose Override

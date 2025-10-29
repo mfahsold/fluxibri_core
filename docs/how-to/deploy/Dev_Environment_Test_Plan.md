@@ -2,7 +2,7 @@
 
 **Objective**: Validate complete Fluxibri development environment with
 all components: - ✅ Fluxibri Orchestrator (query routing, cascade
-logic) - ✅ LocalAI backend (CPU/GPU inference) - ✅ Ollama backend
+logic) - ✅ ollama backend (CPU/GPU inference) - ✅ Ollama backend
 (lightweight models) - ✅ vLLM backend (GPU-accelerated, optional) - ✅
 Open Web UI (ChatGPT-like interface) - ✅ Redis (state backbone, job
 queue) - ✅ Retriever (Warp-Core vector search) - ✅ API Server
@@ -21,7 +21,7 @@ docker compose ps
 # Expected output (all "Up" status):
 # NAME                        STATUS
 # fluxibri-redis-1            Up 2 minutes (healthy)
-# fluxibri-localai-1          Up 2 minutes (healthy)
+# fluxibri-ollama-1          Up 2 minutes (healthy)
 # fluxibri-ollama-1           Up 2 minutes (healthy)
 # fluxibri-orchestrator-1     Up 1 minute (healthy)
 # fluxibri-api_server-1       Up 1 minute (healthy)
@@ -57,7 +57,7 @@ redis-cli -p 6379 ping
 curl -s http://localhost:8100/health | jq
 # Expected: {"status": "ok", "version": "bc04585a"}
 
-# Test LocalAI
+# Test ollama
 curl -s http://localhost:8080/v1/models | jq '.data[].id'
 # Expected: List of models (mistral-7b, etc.)
 
@@ -232,8 +232,8 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 ``` bash
 WORKER_PICO_BACKEND=ollama
 WORKER_MICRO_BACKEND=ollama
-WORKER_SMALL_BACKEND=localai
-WORKER_BIG_BACKEND=vllm  # or localai if no GPU
+WORKER_SMALL_BACKEND=ollama
+WORKER_BIG_BACKEND=vllm  # or ollama if no GPU
 ```
 
 **Test Queries** (check orchestrator logs for backend selection):
@@ -249,7 +249,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 docker logs fluxibri-orchestrator-1 --tail=10 | grep -i "backend\|ollama"
 # Expected: "Backend: ollama (qwen2.5:0.5b)"
 
-# Complex query → LocalAI (small/big tier)
+# Complex query → ollama (small/big tier)
 curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -262,8 +262,8 @@ curl -X POST http://localhost:8100/v1/chat/completions \
   }' | jq '.usage'
 
 # Check logs
-docker logs fluxibri-orchestrator-1 --tail=10 | grep -i "backend\|localai"
-# Expected: "Backend: localai (mistral-7b)" or "Cascade: micro→small"
+docker logs fluxibri-orchestrator-1 --tail=10 | grep -i "backend\|ollama"
+# Expected: "Backend: ollama (mistral-7b)" or "Cascade: micro→small"
 ```
 
 # ## 4.2 Verify Cascade Behavior
@@ -343,13 +343,13 @@ docker logs fluxibri-orchestrator-1 --tail=10 | grep -i "vllm"
 # Expected: "Backend: vllm (Llama-3.1-8B-Instruct)"
 ```
 
-# ## 5.4 Benchmark vLLM vs LocalAI
+# ## 5.4 Benchmark vLLM vs ollama
 
 ``` bash
-# LocalAI baseline (CPU)
+# ollama baseline (CPU)
 time curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "X-Backend-Preference: localai" \
+  -H "X-Backend-Preference: ollama" \
   -d '{"model":"mistral-7b","messages":[{"role":"user","content":"Count to 100"}],"stream":false}' \
   -o /dev/null -s
 
@@ -360,7 +360,7 @@ time curl -X POST http://localhost:8100/v1/chat/completions \
   -d '{"model":"meta-llama/Llama-3.1-8B-Instruct","messages":[{"role":"user","content":"Count to 100"}],"stream":false}' \
   -o /dev/null -s
 
-# Expected: vLLM 3-10× faster than LocalAI CPU
+# Expected: vLLM 3-10× faster than ollama CPU
 ```
 
 ------------------------------------------------------------------------
@@ -407,8 +407,8 @@ ls -lh context_builder/*.warp.gob
 # ## 7.1 First Request (Model Loading)
 
 ``` bash
-# Restart LocalAI to clear cache
-docker restart fluxibri-localai-1
+# Restart ollama to clear cache
+docker restart fluxibri-ollama-1
 
 # Time first request (includes model loading)
 time curl -X POST http://localhost:8100/v1/chat/completions \
@@ -443,7 +443,7 @@ complexity) ✅ **Streaming works** (SSE in browser, tokens appear in
 real-time) ✅ **Error handling works** (RFC 7807 Problem Details for
 invalid requests) ✅ **Cascade logic works** (complex queries trigger
 micro→small→big fallback) ✅ **vLLM integration works** (if GPU
-available, faster than LocalAI)
+available, faster than ollama)
 
 ------------------------------------------------------------------------
 
@@ -495,7 +495,7 @@ docker logs fluxibri-vllm-1 --tail=100
 
 1.  **Document findings** - Note any performance issues, errors
 2.  **Run integration tests** - `make test` for automated validation
-3.  **Benchmark performance** - Compare LocalAI vs Ollama vs vLLM
+3.  **Benchmark performance** - Compare ollama vs Ollama vs vLLM
 4.  **Production deployment** - Move to Kubernetes with llm-d Helm
     charts
 

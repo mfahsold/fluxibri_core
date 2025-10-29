@@ -110,7 +110,7 @@ Evidence-based conclusions
 
 # ## Root Causes Found
 
-1.  LocalAI model name wrong (gpt-3.5-turbo → qwen3-0.6b)
+1.  ollama model name wrong (gpt-3.5-turbo → qwen3-0.6b)
 2.  Ollama model missing at startup (pulled successfully)
 3.  Configuration not propagating to containers (fixed in
     docker-compose)

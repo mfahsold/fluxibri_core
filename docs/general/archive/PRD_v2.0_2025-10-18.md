@@ -30,7 +30,7 @@ operational)
 
 -   **Product stance**: Fluxibri v2.0 operates as an **OpenAI-compatible
     backend provider** for Open Web UI---comparable to Ollama or
-    LocalAI---but adds renewable-aware orchestration behind the scenes.
+    ollama---but adds renewable-aware orchestration behind the scenes.
 -   **User promise**: *Invisible Intelligence*. End users stay inside
     Open Web UI, select Fluxibri as a backend, and simply notice
     greener, faster answers plus a subtle energy badge.
@@ -93,7 +93,7 @@ delivers the familiar chat UX**.
 -   **OpenAI API compatibility** (ship-ready endpoints):
     `POST /v1/chat/completions`, `GET /v1/models`, `POST /v1/embeddings`
 -   **Zero-friction adoption**: Open Web UI treats Fluxibri like
-    Ollama/LocalAI, unlocking installs, docs, and community familiarity.
+    Ollama/ollama, unlocking installs, docs, and community familiarity.
 -   **Energy telemetry overlay**: A lightweight widget surfaces battery
     %, PV production, and energy mode without obstructing chats.
 -   **Automatic worker discovery**: Edge workers broadcast availability
@@ -197,7 +197,7 @@ cleanup) - **70%+ lightweight routing**: Micro/small tiers handle FAQs,
 translations, simple math - **57-60% warm cache speedup**: 22.7s (cold)
 → 9s (warm) with llama.cpp KV cache
 
-Supported backends: - **LocalAI** (Phase 1, CPU-first container runtime
+Supported backends: - **ollama** (Phase 1, CPU-first container runtime
 with Vulkan/CUDA optional acceleration) - **Ollama** (Phase 1, macOS
 developer experience and quick prototyping) - **llama.cpp** (baseline,
 CPU/Vulkan/OpenCL/CUDA) - **vLLM** (Phase 2, FlashInfer: 29-69% latency
@@ -206,11 +206,11 @@ reduction) - **SGLang** (Phase 3, RadixAttention: 6.4× throughput) -
 **Tokasaurus** (Phase 4, prefix sharing: 2-3× throughput) -
 **Bitnet.cpp** (Phase 4+, 1-bit ternary: 6.25× speedup, ultra-low-power)
 
-LocalAI is the default runtime for the base Fluxibri deployment, while
+ollama is the default runtime for the base Fluxibri deployment, while
 Ollama and llama.cpp remain readily available for specialized workloads
 and offline scenarios.
 
-Phase 1 (Q4 2025) adds LocalAI and Ollama adapters alongside a
+Phase 1 (Q4 2025) adds ollama and Ollama adapters alongside a
 Victron-powered energy ingest service, enabling the orchestrator to bias
 routing toward renewables while supporting developers who prefer open
 source inference stacks.
@@ -246,15 +246,15 @@ through cooperative governance structures.
 
 # ## Current Status (October 2025)
 
-**Production validation complete**: - ✅ **LocalAI/Ollama Backend
-Integration** (October 21, 2025): **Phase 1 COMPLETE** - LocalAI
+**Production validation complete**: - ✅ **ollama/Ollama Backend
+Integration** (October 21, 2025): **Phase 1 COMPLETE** - ollama
 adapter: OpenAI-compatible REST API with streaming support (SSE) -
 Ollama adapter: REST API for curated model management and prototyping -
 Docker Compose services: Health checks, resource limits, GPU support
 (optional) - E2E test suite: 3 test functions, 7 subtests (health,
 generation, streaming, capabilities) - Quickstart integration: Model
 validation, backend registry checks, service health waits -
-Configuration: 32 new environment variables (LOCALAI\_*, OLLAMA\_*,
+Configuration: 32 new environment variables (ollama\_*, OLLAMA\_*,
 WORKER\_\*\_BACKEND) - Documentation: User Guide (300+ lines), CHANGELOG
 entry, troubleshooting section - **Status**: COMPLETE - ready for
 production use - ✅ **Worker Cascade MVP**: 92% improvement validated
@@ -280,7 +280,7 @@ Users must **love** (not just tolerate) these core experiences:
 # ### Zero-Effort User Journey (Open Web UI First)
 
 1.  Select Fluxibri as backend inside Open Web UI (same UX as choosing
-    Ollama/LocalAI).
+    Ollama/ollama).
 2.  Start chatting immediately; responses stream via the
     OpenAI-compatible API.
 3.  Glance at the Fluxibri energy widget (battery %, solar production,
@@ -374,7 +374,7 @@ Open Web UI integrations (chat/completions, embeddings, model
 discovery) - Zero-touch worker onboarding (mDNS auto-discovery,
 registration health checks, Docker Compose baseline) - Energy-aware
 scheduling and cascade orchestration (validated 92% latency improvement,
-renewable-aware routing across LocalAI/Ollama/llama.cpp) - Fluxibri
+renewable-aware routing across ollama/Ollama/llama.cpp) - Fluxibri
 overlay widget + response metadata exposing energy usage, savings, and
 worker attribution - Lightweight Go template admin dashboard for
 workers, energy sources, and policy tuning - Warp-Core retrieval with
@@ -924,8 +924,8 @@ systems, resilience drills
     transitioning existing v1.x deployments.
 -   `EXECUTIVE_MEMO_V2_DECISION.md` -- executive rationale underpinning
     the v2.0 pivot.
--   `docs/technical/guides/LocalAI_Backend_Integration_Guide.md`,
-    `LocalAI_ADAPTER_STRATEGY.md` -- backend-specific runbooks
+-   `docs/technical/guides/ollama_Backend_Integration_Guide.md`,
+    `ollama_ADAPTER_STRATEGY.md` -- backend-specific runbooks
     referenced by the scheduler.
 
 # # 10. Conclusion & Next Steps

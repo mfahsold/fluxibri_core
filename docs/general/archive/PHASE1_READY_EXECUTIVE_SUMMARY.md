@@ -53,7 +53,7 @@ Metal)
 
 # ## Configuration
 
--   **PHASE1_LOCALAI_UPDATE_CHECKLIST.md** - Optional: Update LocalAI
+-   **PHASE1_ollama_UPDATE_CHECKLIST.md** - Optional: Update ollama
     v3.0→v3.1 (1 hour)
 
 ------------------------------------------------------------------------
@@ -143,11 +143,11 @@ FLUXIBRI_NODE_ID=my-node-1
 
 # # 💡 Key Design Decisions
 
-# ## Why Separate from LocalAI?
+# ## Why Separate from ollama?
 
--   **LocalAI P2P exists** but lacks energy/hardware awareness
+-   **ollama P2P exists** but lacks energy/hardware awareness
 -   **Fluxibri wrapper** adds intelligence without forking
--   **Zero maintenance** when LocalAI updates (not a fork)
+-   **Zero maintenance** when ollama updates (not a fork)
 
 # ## Why 5 Layers?
 
@@ -272,7 +272,7 @@ loops in collect()
 
 # ## Optional (1 hour)
 
-9.  Update LocalAI (PHASE1_LOCALAI_UPDATE_CHECKLIST.md)
+9.  Update ollama (PHASE1_ollama_UPDATE_CHECKLIST.md)
 
 ------------------------------------------------------------------------
 

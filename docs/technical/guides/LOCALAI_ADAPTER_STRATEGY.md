@@ -1,17 +1,17 @@
 # # Overview
 
 **Goal**: Create a Fluxibri-native Web UI that elegantly wraps/extends
-LocalAI's WebUI while maintaining 100% compatibility with LocalAI
+ollama's WebUI while maintaining 100% compatibility with ollama
 upstream updates.
 
-**Current State**: - LocalAI v3.0.0 running at `http://localhost:8080` -
-Standard LocalAI WebUI available (no Fluxibri features) - HTTP backend
+**Current State**: - ollama v3.0.0 running at `http://localhost:8080` -
+Standard ollama WebUI available (no Fluxibri features) - HTTP backend
 adapter working (Phase 1 & 2 complete)
 
 **Target State**: - Fluxibri Web UI at `http://localhost:3000` (separate
-from LocalAI) - LocalAI remains unmodified at `http://localhost:8080` -
+from ollama) - ollama remains unmodified at `http://localhost:8080` -
 Fluxibri UI communicates with: - Orchestrator gRPC (9000) for
-cascade/routing info - API Server (8100) for chat completions - LocalAI
+cascade/routing info - API Server (8100) for chat completions - ollama
 (8080) only through standard API calls
 
 # # Architecture: The Three-Layer Model
@@ -20,7 +20,7 @@ cascade/routing info - API Server (8100) for chat completions - LocalAI
     │  LAYER 1: Fluxibri Web UI (Next.js/React)                  │
     │  Port 3000 - Fluxibri-native features                      │
     │  ├─ Dashboard: Cascade visualization                        │
-    │  ├─ Backend selector (LocalAI/Ollama/etc)                  │
+    │  ├─ Backend selector (ollama/Ollama/etc)                  │
     │  ├─ Performance metrics (latency, tokens/sec)              │
     │  ├─ Chat interface with advanced features                  │
     │  └─ Settings & monitoring                                   │
@@ -35,12 +35,12 @@ cascade/routing info - API Server (8100) for chat completions - LocalAI
                                 ↓
     ┌─────────────────────────────────────────────────────────────┐
     │  LAYER 3: Local Models (Unmodified)                         │
-    │  ├─ LocalAI (8080) - Standard OpenAI-compatible API        │
+    │  ├─ ollama (8080) - Standard OpenAI-compatible API        │
     │  ├─ Ollama (11434) - Standard API                          │
     │  └─ Other backends (future)                                 │
     └─────────────────────────────────────────────────────────────┘
 
-# # Why NOT Fork LocalAI?
+# # Why NOT Fork ollama?
 
 # ## ❌ Problems with Forking:
 
@@ -48,14 +48,14 @@ cascade/routing info - API Server (8100) for chat completions - LocalAI
 2.  No automatic updates (security patches lag)
 3.  Duplicated effort (we don't maintain a UI framework)
 4.  Confusion (users don't know which version to use)
-5.  Lost LocalAI features (new UI improvements)
+5.  Lost ollama features (new UI improvements)
 
 # ## ✅ Benefits of Adapter Pattern:
 
-1.  **Zero fork maintenance** - LocalAI updates automatically work
+1.  **Zero fork maintenance** - ollama updates automatically work
 2.  **Clean separation** - Fluxibri features in separate layer
-3.  **Easy updates** - Just bump LocalAI image version
-4.  **User choice** - Users can use LocalAI UI OR Fluxibri UI
+3.  **Easy updates** - Just bump ollama image version
+4.  **User choice** - Users can use ollama UI OR Fluxibri UI
 5.  **Focused development** - We build features, not UI infrastructure
 
 # # Implementation Strategy
@@ -116,7 +116,7 @@ but native gRPC - Lower latency
     ┌─────────────────────────────────────────────────┐
     │ Tier Selection: big → small (fallback) → micro │
     ├─────────────────────────────────────────────────┤
-    │ ✅ http-localai-big (tier: big)                 │
+    │ ✅ http-ollama-big (tier: big)                 │
     │    Model: gpt-3.5-turbo                         │
     │    Status: Healthy (last heartbeat: 2s ago)     │
     │    Latency: 1.2s | Tokens/sec: 45 | TTFT: 850ms│
@@ -223,16 +223,16 @@ CMD ["npm", "run", "start"]
 
 # ## 1. **Upstream Compatibility**
 
--   LocalAI remains COMPLETELY untouched
+-   ollama remains COMPLETELY untouched
 -   All Fluxibri features in separate UI (port 3000)
--   Users can choose: LocalAI UI (8080) OR Fluxibri UI (3000)
+-   Users can choose: ollama UI (8080) OR Fluxibri UI (3000)
 
 # ## 2. **Clean API Boundaries**
 
 -   Fluxibri Web only calls:
     - API Server (8100) for completions
     - Orchestrator REST wrapper for metrics
-    - Never directly modifies LocalAI config/models
+    - Never directly modifies ollama config/models
 -   This makes it easy to point at any OpenAI-compatible backend
 
 # ## 3. **Minimal Dependencies**
@@ -247,11 +247,11 @@ CMD ["npm", "run", "start"]
 -   Metrics update every 2-5 seconds
 -   Cascade changes reflected immediately
 
-# # LocalAI Version Management
+# # ollama Version Management
 
 ``` bash
 # Current version in docker-compose.yml
-image: localai/localai:v3.0.0
+image: ollama/ollama:v3.0.0
 
 # To update to latest when available:
 # 1. Update .env or docker-compose.yml
@@ -261,7 +261,7 @@ image: localai/localai:v3.0.0
 ```
 
 **Why this works**: Fluxibri Web talks through standardized
-OpenAI-compatible API (`/v1/chat/completions`), which LocalAI guarantees
+OpenAI-compatible API (`/v1/chat/completions`), which ollama guarantees
 compatibility with.
 
 # # File Changes Required
@@ -310,15 +310,15 @@ npm run dev
 -   ✅ Cascade visualization shows active backend
 -   ✅ Performance metrics displayed in real-time
 -   ✅ Backend/tier selector works
--   ✅ LocalAI at port 8080 unchanged (can still use standard UI)
+-   ✅ ollama at port 8080 unchanged (can still use standard UI)
 -   ✅ Queries route correctly through orchestrator
 -   ✅ Energy mode selector changes behavior
 -   ✅ Zero fork maintenance needed (upstream updates work)
 
 # # References
 
--   LocalAI GitHub: https://github.com/mudler/LocalAI
--   LocalAI WebUI: https://github.com/mudler/LocalAI-WebUI (for
+-   ollama GitHub: https://github.com/mudler/ollama
+-   ollama WebUI: https://github.com/mudler/ollama-WebUI (for
     reference, not forking)
 -   Next.js Docs: https://nextjs.org/docs
 -   gRPC-Web: https://github.com/grpc/grpc-web

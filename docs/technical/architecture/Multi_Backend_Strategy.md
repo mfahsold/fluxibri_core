@@ -14,26 +14,26 @@ dynamically based on query complexity, hardware availability, energy
 budget, and task requirements (structured output, voice latency, air-gap
 constraints).
 
-# # Phase 1 Update (October 2025): LocalAI and Ollama Adapters
+# # Phase 1 Update (October 2025): ollama and Ollama Adapters
 
--   LocalAI and Ollama join the supported backend roster as part of the
+-   ollama and Ollama join the supported backend roster as part of the
     sustainability pivot described in
     `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md`.
--   LocalAI now ships as the default backend
-    (`FLUXIBRI_BACKEND=localai`) for base deployments, with Ollama
+-   ollama now ships as the default backend
+    (`FLUXIBRI_BACKEND=ollama`) for base deployments, with Ollama
     available via explicit overrides. The legacy llama.cpp adapters are
     deprecated and removed from the active registry.
 -   Both adapters reuse the shared capability descriptor format so the
     backend selector can compare latency, energy cost, and feature flags
     without bespoke logic.
 -   Energy-aware routing now considers Victron-derived
-    GREEN/NEUTRAL/BROWN modes; LocalAI can run in CPU-only environments
+    GREEN/NEUTRAL/BROWN modes; ollama can run in CPU-only environments
     while Ollama provides macOS-friendly developer operations.
--   Backend registry examples are updated to include `localai_cpu`,
-    `localai_gpu_vulkan`, and `ollama_macos` entries, each with explicit
+-   Backend registry examples are updated to include `ollama_cpu`,
+    `ollama_gpu_vulkan`, and `ollama_macos` entries, each with explicit
     energy-per-token metrics that inform scheduling decisions.
 -   Integration tests spin up real containers via Docker Compose
-    profiles (`localai`, `ollama`) and validate streaming compatibility,
+    profiles (`ollama`, `ollama`) and validate streaming compatibility,
     respecting the table-driven testing mandate in `.clinerules`.
 
 # # Research Foundation

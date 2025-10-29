@@ -24,8 +24,8 @@ code - **Purpose**: Route queries to micro/small/big tiers -
 **Performance**: \< 1ms per selection
 
 **Tier Routing Strategy**: - **Micro** (score \< 0.3): Ollama backend -
-simple, fast (4-5s) - **Small** (score 0.3-0.6): LocalAI Small - medium
-queries (8-10s) - **Big** (score ≥ 0.6): LocalAI Big - complex queries
+simple, fast (4-5s) - **Small** (score 0.3-0.6): ollama Small - medium
+queries (8-10s) - **Big** (score ≥ 0.6): ollama Big - complex queries
 (15-20s)
 
 ------------------------------------------------------------------------
@@ -89,7 +89,7 @@ queries (8-10s) - **Big** (score ≥ 0.6): LocalAI Big - complex queries
 
     Environment Validation: ✅ PASSED (13/13 variables)
     Go Build: ✅ SUCCESS (0 errors, 36 seconds)
-    Backend Services: ✅ RUNNING (Redis + LocalAI)
+    Backend Services: ✅ RUNNING (Redis + ollama)
     Quickstart Pipeline: ✅ SUCCESS (95%+)
     Docker Image: ✅ READY (5bfda87f-dirty)
     Registry: ✅ AVAILABLE (localhost:5000)
@@ -101,14 +101,14 @@ queries (8-10s) - **Big** (score ≥ 0.6): LocalAI Big - complex queries
 # ## 1. Start Services
 
 ``` bash
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 ```
 
 # ## 2. Build & Run Orchestrator
 
 ``` bash
 go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./cmd/orchestrator/orchestrator
 ```
 
@@ -168,7 +168,7 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 # # Next Phase
 
 **Phase 2: Worker Selection + HTTP Execution** (3 days) - Worker pool
-management - HTTP backend routing (LocalAI/Ollama) - Response
+management - HTTP backend routing (ollama/Ollama) - Response
 aggregation - Fallback handling
 
 **Total Project Timeline**: 17 days (5 phases)

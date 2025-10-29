@@ -14,7 +14,7 @@ This document provides technical details for using the dedicated OpenAI-compatib
 - **Method**: `POST`
 - **Authentication**: None (in default configuration)
 
-This endpoint is a dedicated entry point for the `llm-d` backend. Unlike the general-purpose `/v1/chat/completions` endpoint, it **does not fall back** to other backends like Ollama or LocalAI. If the `llm-d` stack is unavailable or fails, this endpoint will return an appropriate HTTP error (e.g., `503 Service Unavailable`).
+This endpoint is a dedicated entry point for the `llm-d` backend. Unlike the general-purpose `/v1/chat/completions` endpoint, it **does not fall back** to other backends like Ollama or ollama. If the `llm-d` stack is unavailable or fails, this endpoint will return an appropriate HTTP error (e.g., `503 Service Unavailable`).
 
 ### 2. Request Body
 

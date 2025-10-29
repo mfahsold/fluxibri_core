@@ -501,7 +501,7 @@ these. Quality and usability come first.
 -   [ ] **Demo Video:** 5-minute screencast showing quickstart → query →
     TUI workflow
 -   [ ] **Benchmark Report:** Published results comparing Fluxibri to
-    PrivateGPT, LocalAI, LangChain
+    PrivateGPT, ollama, LangChain
 -   [ ] **Blog Post:** Technical deep-dive on Warp-Core architecture
 -   [ ] **Community Feedback:** 10+ beta testers provide positive
     feedback
@@ -616,7 +616,7 @@ on client's Ubuntu server (no GPU, 32GB RAM) - Provide client with TUI
 for managing stack (no shell access) - Ensure zero data leakage or
 telemetry
 
-**Pain Points with Existing Tools:** - LocalAI requires complex YAML
+**Pain Points with Existing Tools:** - ollama requires complex YAML
 config, breaks on updates - Ollama doesn't support multi-document
 retrieval (just chat) - Cloud RAG platforms (Pinecone, Weaviate) violate
 client requirements
@@ -900,7 +900,7 @@ harder to sustain maintenance.
 News "Show HN" - Differentiate clearly: "Offline-first RAG with TUI" vs
 generic "local AI" - Engage early adopters: Discord server, respond to
 issues within 24 hours - Publish benchmarks comparing to PrivateGPT,
-LocalAI, LangChain (objective data) - Contribute to upstream projects
+ollama, LangChain (objective data) - Contribute to upstream projects
 (llama.cpp, Bubble Tea) to build goodwill
 
 **Residual Risk:** LOW --- Even without viral growth, 100 happy users is
@@ -962,7 +962,7 @@ actions have keyboard shortcuts. Best of both worlds.
 # # Appendix A: Competitive Analysis
 
   -----------------------------------------------------------------------------------------------
-  Feature             Fluxibri v1.0       PrivateGPT     LocalAI     LangChain       Ollama
+  Feature             Fluxibri v1.0       PrivateGPT     ollama     LangChain       Ollama
   ------------------- ------------------- -------------- ----------- --------------- ------------
   **Offline-first**   ✅ Full             ⚠️ Partial     ⚠️ Partial  ❌              ✅ Full
                                           (model                     Cloud-centric   
@@ -1004,7 +1004,7 @@ Flexibility:** 6 GPU vendors + ARM64 + CPU fallback = works everywhere
 vs 30-45 min competitors) 4. **Modular Workers:** Tier-specific
 optimization (micro/small/voice) vs monolithic inference
 
-**Competitive Positioning:** "The LocalAI killer---faster setup, broader
+**Competitive Positioning:** "The ollama killer---faster setup, broader
 hardware support, better ops UX."
 
 # # Appendix B: Technical Architecture (High-Level)

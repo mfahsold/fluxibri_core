@@ -113,8 +113,8 @@ Documentation**: 22 files, \~150+ KB
     - Pre-implementation checklist
     - Implementation verification
     - Quality assurance items
--   **PHASE1_LOCALAI_UPDATE_CHECKLIST.md** (11 KB)
-    - LocalAI specific checklist
+-   **PHASE1_ollama_UPDATE_CHECKLIST.md** (11 KB)
+    - ollama specific checklist
     - Environment setup
     - Configuration verification
 -   **PHASE1_COMPLETENESS_AUDIT.md** (27 KB)

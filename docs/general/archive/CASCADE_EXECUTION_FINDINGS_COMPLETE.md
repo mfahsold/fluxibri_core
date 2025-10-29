@@ -6,7 +6,7 @@
 
 # ## What Was Tested
 
-Cascade execution validation with HTTP backend integration (LocalAI +
+Cascade execution validation with HTTP backend integration (ollama +
 Ollama).
 
 # ## Key Finding
@@ -28,7 +28,7 @@ purely configuration-related, not architectural.
   ----------------------------------------------------------------------
   Component                 Status             Evidence
   ------------------------- ------------------ -------------------------
-  LocalAI HTTP Client       ✅ Working         Logs show initialization
+  ollama HTTP Client       ✅ Working         Logs show initialization
                                                at line 1
 
   Ollama HTTP Client        ✅ Working         Logs show initialization
@@ -55,13 +55,13 @@ purely configuration-related, not architectural.
 
 # # 3. Root Causes Identified
 
-# ## Root Cause #1: Model Name Mismatch in LocalAI
+# ## Root Cause #1: Model Name Mismatch in ollama
 
 **Problem**: Configuration expects model that doesn't exist -
-Orchestrator configured: `LOCALAI_MODEL=gpt-3.5-turbo` - LocalAI
+Orchestrator configured: `ollama_MODEL=gpt-3.5-turbo` - ollama
 container has: `qwen3-0.6b` - Result: HTTP 500 "could not load model"
 
-**Fix Applied**: Updated `.env` to `LOCALAI_MODEL=qwen3-0.6b`
+**Fix Applied**: Updated `.env` to `ollama_MODEL=qwen3-0.6b`
 
 **Status**: ✅ APPLIED, ⏳ PENDING RESTART
 
@@ -116,11 +116,11 @@ This is the flow that was logged during testing:
 
     Step 5: HTTP Inference Attempt #2 (Big Tier)
       → Checked: Need higher tier
-      → Selected worker: http-localai-big
-      → Called: localaiClient.Generate()
+      → Selected worker: http-ollama-big
+      → Called: ollamaClient.Generate()
       → Model requested: gpt-3.5-turbo
       → Result: ❌ HTTP 500 "could not load model"
-      → Reason: Model doesn't exist in LocalAI container
+      → Reason: Model doesn't exist in ollama container
 
     Step 6: Final Response
       → Both tiers failed
@@ -137,8 +137,8 @@ not architectural issues.
 
 # ## Initialization Logs (10:26:04Z)
 
-    INFO  orchestrator: ✅ LocalAI client initialized
-      url=http://localai:8080
+    INFO  orchestrator: ✅ ollama client initialized
+      url=http://ollama:8080
       model=gpt-3.5-turbo
       timeout=30s
 
@@ -147,8 +147,8 @@ not architectural issues.
       model=qwen2.5:0.5b
       timeout=10s
 
-    INFO  orchestrator: ✅ Registered LocalAI as virtual worker
-      name=http-localai-big
+    INFO  orchestrator: ✅ Registered ollama as virtual worker
+      name=http-ollama-big
       tier=big
 
     INFO  orchestrator: ✅ Registered Ollama as virtual worker
@@ -179,11 +179,11 @@ not architectural issues.
 
     INFO  worker_select: 🔍 [WORKER_SELECT] Worker node selected for tier
       tier=big
-      selected_node=http-localai-big
+      selected_node=http-ollama-big
       attempt=2
 
     ERROR http_exec: ❌ [HTTP_INFERENCE_FAILED] HTTP backend inference failed
-      backend=localai
+      backend=ollama
       error=API error (status 500): could not load model
       message=/models/gpt-3.5-turbo: no such file or directory
 
@@ -196,11 +196,11 @@ working
 
 # # 6. Fixes Applied & Current State
 
-# ## Fix 1: LocalAI Model Name
+# ## Fix 1: ollama Model Name
 
 **File**: `/home/codeai/fluxibri_core/.env` **Line**: 117 **Change**:
 `gpt-3.5-turbo` → `qwen3-0.6b` **Status**: ✅ APPLIED **Verification**:
-`grep LOCALAI_MODEL .env | grep qwen3`
+`grep ollama_MODEL .env | grep qwen3`
 
 # ## Fix 2: Ollama Model Loading
 
@@ -212,7 +212,7 @@ working
 
 **File**: `/home/codeai/fluxibri_core/deploy/compose/docker-compose.yml`
 **Section**: `x-container-env` (approximately line 38-41) **Changes**: -
-Added: `LOCALAI_MODEL: "qwen3-0.6b"` - Added:
+Added: `ollama_MODEL: "qwen3-0.6b"` - Added:
 `OLLAMA_MODEL: "qwen2.5:0.5b"` **Status**: ✅ APPLIED **Verification**:
 `grep -A 10 "x-container-env" docker-compose.yml | grep MODEL`
 
@@ -256,8 +256,8 @@ response content
 
 **Answer**: YES, absolutely. The logs show exact proof: 1. micro tier
 (Ollama small) fails with 404 2. Confidence drops to 0.0 3. Escalation
-triggered 4. Selects big tier (LocalAI) 5. Attempts LocalAI 6.
-Escalation was the CORRECT DECISION (proof: LocalAI gave more details in
+triggered 4. Selects big tier (ollama) 5. Attempts ollama 6.
+Escalation was the CORRECT DECISION (proof: ollama gave more details in
 error)
 
 ------------------------------------------------------------------------
@@ -273,7 +273,7 @@ This is exactly what you want in production.
 
 ------------------------------------------------------------------------
 
-# ## Question 5: How do we know LocalAI and Ollama are actually working?
+# ## Question 5: How do we know ollama and Ollama are actually working?
 
 **Answer**: Direct API tests prove both work:
 
@@ -287,7 +287,7 @@ curl http://localhost:11434/api/generate \
   }'
 # Result: Returns JSON response ✅
 
-# LocalAI confirmed working
+# ollama confirmed working
 curl http://localhost:8080/v1/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -321,7 +321,7 @@ exists)
 # ## Question 7: What happens if Ollama goes down during query?
 
 **Answer**: The escalation logic handles it: 1. Try Ollama (micro) →
-times out 2. Escalate to LocalAI (big) 3. LocalAI responds (or times
+times out 2. Escalate to ollama (big) 3. ollama responds (or times
 out) 4. Return best result or error
 
 Code location: `pkg/orchestrator/worker_cascade.go:1318+`
@@ -342,7 +342,7 @@ This is the FrugalGPT design working as intended.
 
 **Answer**: Current setup (3 tiers) is optimal: - **Micro** (Ollama, 1B
 params): 40-60% of queries (fast, cheap) - **Small** (Ollama, 7B
-params): 20-40% of queries (medium) - **Big** (LocalAI, unlimited):
+params): 20-40% of queries (medium) - **Big** (ollama, unlimited):
 10-20% of queries (slow, comprehensive)
 
 This pyramid ensures: - Most queries stay at cheap tier ✅ - Cost is
@@ -379,7 +379,7 @@ minimized ✅ - Quality maintained via escalation ✅
 # ## What We Learned
 
 1.  **HTTP Backend Integration is Complete**
-    - LocalAI client working
+    - ollama client working
     - Ollama client working
     - Both integrated with cascade system
 2.  **Cascade Execution Logic is Perfect**
@@ -433,7 +433,7 @@ minimized ✅ - Quality maintained via escalation ✅
 
 3.  **Verify Logs**
 
-    - Should see: `LocalAI client initialized: model=qwen3-0.6b`
+    - Should see: `ollama client initialized: model=qwen3-0.6b`
     - Should see: `Ollama client initialized: model=qwen2.5:0.5b`
 
 # ## Short Term (Next 15 minutes)

@@ -12,7 +12,7 @@ Tier selection working correctly
 ``` bash
 cd /home/codeai/fluxibri_core/deploy/compose
 export $(cat .env.compose | xargs)
-docker compose -f docker-compose.yml up -d redis localai
+docker compose -f docker-compose.yml up -d redis ollama
 sleep 5
 docker compose ps
 ```
@@ -22,7 +22,7 @@ docker compose ps
 ``` bash
 cd /home/codeai/fluxibri_core
 go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./cmd/orchestrator/orchestrator
 ```
 
@@ -94,8 +94,8 @@ fluxibri_tier_selections_total{tier="big"} 1
 ``` bash
 # Check Redis is running
 docker compose -f deploy/compose/docker-compose.yml ps redis
-# Check LocalAI is running
-docker compose -f deploy/compose/docker-compose.yml ps localai
+# Check ollama is running
+docker compose -f deploy/compose/docker-compose.yml ps ollama
 # Check ports are free
 lsof -i :9000  # Should be empty
 ```

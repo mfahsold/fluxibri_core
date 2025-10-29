@@ -8,7 +8,7 @@
     Verfügbarkeit)
 3.  **Orchestriert optimal** (Komplexität + Energie + Hardware →
     Tier-Auswahl)
-4.  **Steuert llm-d Stack** (Ollama, LocalAI, llama.cpp Workers)
+4.  **Steuert llm-d Stack** (Ollama, ollama, llama.cpp Workers)
 5.  **Mit OpenWeb UI verbunden** (Chat-Interface für Endnutzer)
 
 ```{=html}
@@ -44,7 +44,7 @@
     │         │           │           │                        │
     │         ↓           ↓           ↓                        │
     │    ┌─────────┐ ┌─────────┐ ┌─────────┐                 │
-    │    │ Ollama  │ │LocalAI  │ │llama.cpp│                 │
+    │    │ Ollama  │ │ollama  │ │llama.cpp│                 │
     │    │ (Micro) │ │(Small)  │ │ (Big)   │                 │
     │    └─────────┘ └─────────┘ └─────────┘                 │
     │       (Port 11434)  (Port 8080)  (Port xxxx)           │
@@ -120,7 +120,7 @@ Energy Signal {
 
 // Transport: HTTP Header
 X-Energy-Hardware: {
-    "available_workers": ["ollama-pi4", "localai-gpu", "llama-tower"],
+    "available_workers": ["ollama-pi4", "ollama-gpu", "llama-tower"],
     "power_budget_w": 3500,
     "thermal_headroom": 0.6,
     "gpu_util": 0.45,
@@ -292,7 +292,7 @@ func (opt *EnergyOptimizer) selectOptimalNodes(signals *EnergySignals) []string 
     // Sortiere nach Energie-Effizienz (tokens/Watt)
     // Priorisiere GPU wenn Preis billig + Batterie hoch
 
-    // Beispiel Rückgabe: ["localai-gpu-1", "ollama-pi4"] wenn effizient
+    // Beispiel Rückgabe: ["ollama-gpu-1", "ollama-pi4"] wenn effizient
 }
 ```
 
@@ -382,8 +382,8 @@ func (s *Server) executeWorkerCascade(
     // Schritt 1: Bestimme Worker-Backend für Tier
     backend := s.selectBackendForTier(initialTier, signals.Hardware)
     // micro → Ollama (port 11434)
-    // small → LocalAI CPU (port 8080)
-    // big → LocalAI GPU (port 8080, GPU-enabled)
+    // small → ollama CPU (port 8080)
+    // big → ollama GPU (port 8080, GPU-enabled)
 
     // Schritt 2: System Prompt mit Energiehinweis injizieren
     systemPrompt := s.buildSystemPromptWithEnergyContext(initialTier, energyBudget)
@@ -435,10 +435,10 @@ func (s *Server) selectBackendForTier(tier string, hardware *HardwareInfo) *Back
         }
 
     case "small":
-        // LocalAI CPU variant
+        // ollama CPU variant
         if hardware.CPUCores >= 4 {
             return &Backend{
-                Name:     "localai-small-cpu",
+                Name:     "ollama-small-cpu",
                 Protocol: "http",
                 Address:  "http://localhost:8080",
                 Model:    "mistral:7b",
@@ -452,10 +452,10 @@ func (s *Server) selectBackendForTier(tier string, hardware *HardwareInfo) *Back
         }
 
     case "big":
-        // LocalAI GPU variant (wenn verfügbar)
+        // ollama GPU variant (wenn verfügbar)
         if hardware.GPUAvailable && hardware.ThermalHeadroom > 0.3 {
             return &Backend{
-                Name:     "localai-big-gpu",
+                Name:     "ollama-big-gpu",
                 Protocol: "http",
                 Address:  "http://localhost:8080",
                 Model:    "mistral:13b",
@@ -471,7 +471,7 @@ func (s *Server) selectBackendForTier(tier string, hardware *HardwareInfo) *Back
 
         // Fallback: CPU variant
         return &Backend{
-            Name:     "localai-big-cpu",
+            Name:     "ollama-big-cpu",
             Protocol: "http",
             Address:  "http://localhost:8080",
             Model:    "mistral:13b",
@@ -539,7 +539,7 @@ X-Energy-Price: {
     "carbon_kg_co2_kwh": 0.12
 }
 X-Energy-Hardware: {
-    "available_workers": ["ollama-pi4", "localai-gpu-1", "llama-tower"],
+    "available_workers": ["ollama-pi4", "ollama-gpu-1", "llama-tower"],
     "power_budget_w": 3500,
     "thermal_headroom": 0.8,
     "gpu_util": 0.2,
@@ -582,21 +582,21 @@ X-Energy-Hardware: {
     │       Priority: QUALITY,
     │       Mode: ADVISORY,
     │       MaxLatencyMs: 60000,  // Viel Zeit verfügbar
-    │       HardwareNodeList: ["localai-gpu-1", "llama-tower"]
+    │       HardwareNodeList: ["ollama-gpu-1", "llama-tower"]
     │     }
     │
     ├─ selectWorkerTierWithEnergy(query, 0.75, energyBudget, signals)
     │  ├─ mapComplexityToTier(0.75) → "big" (Qualität gefordert)
     │  ├─ adjustTierByEnergyBudget("big", budget)
     │  │  └─ Mode = ADVISORY → Kein downgrade nötig
-    │  ├─ selectAvailableWorker("big", ["localai-gpu-1", "llama-tower"])
+    │  ├─ selectAvailableWorker("big", ["ollama-gpu-1", "llama-tower"])
     │  │  └─ GPU verfügbar + cool (42°C) → Nutze GPU
     │  └─ return "big"  (mit GPU Acceleration)
     │
     └─ executeWorkerCascade("Erkläre Quantencomputer...", "big", energyBudget)
        ├─ selectBackendForTier("big", hardware)
        │  └─ return Backend {
-       │       Name: "localai-big-gpu",
+       │       Name: "ollama-big-gpu",
        │       Address: "http://localhost:8080",
        │       Model: "mistral:13b",
        │       GPU: true,
@@ -607,7 +607,7 @@ X-Energy-Hardware: {
        │  └─ "Du bist hilfreich. Gib detaillierte Antworten. Nutze Beispiele..."
        │     (kein "Energiesparen" - Energie ist reichlich!)
        │
-       ├─ executeInference on LocalAI GPU
+       ├─ executeInference on ollama GPU
        │  ├─ POST http://localhost:8080/v1/completions
        │  ├─ max_tokens: 512
        │  ├─ temperature: 0.7
@@ -634,7 +634,7 @@ X-Energy-Hardware: {
             GenerationTimeMs: 18000,
             TokensPerSecond: 28.4,
             TotalTokens: 512,
-            BackendUsed: "localai-big-gpu"
+            BackendUsed: "ollama-big-gpu"
           }
 
 **3. Rückgabe an OpenWeb UI**
@@ -654,7 +654,7 @@ X-Energy-Hardware: {
     "model": "fluxibri",
     "x-energy-used-mws": 1024,
     "x-energy-budget-remaining-mws": 10976000,
-    "x-backend-used": "localai-big-gpu",
+    "x-backend-used": "ollama-big-gpu",
     "x-tier": "big",
     "x-generation-time-ms": 18000
 }
@@ -731,7 +731,7 @@ X-Energy-Price: {
     "x-energy-used-mws": 256,
     "x-energy-budget-remaining-mws": 2244000,
     "x-energy-warning": "strict_mode_enabled",
-    "x-backend-used": "localai-small-cpu",
+    "x-backend-used": "ollama-small-cpu",
     "x-tier": "small",
     "x-note": "Response shortened due to energy constraints. Battery at 22%."
 }
@@ -775,12 +775,12 @@ ENERGY_BATTERY_MIN_SAFETY=20  # % Mindestladung für Notfälle
 ENERGY_GRID_FALLBACK=true     # Zu Netz wechseln bei Batterie kritisch?
 
 # Backend Konfiguration
-FLUXIBRI_BACKEND=localai  # LocalAI als Haupt-Backend
+FLUXIBRI_BACKEND=ollama  # ollama als Haupt-Backend
 
-# LocalAI (Small & Big Modelle)
-LOCALAI_ADDR=http://localhost:8080
-LOCALAI_MODEL_SMALL=mistral:7b
-LOCALAI_MODEL_BIG=mistral:13b
+# ollama (Small & Big Modelle)
+ollama_ADDR=http://localhost:8080
+ollama_MODEL_SMALL=mistral:7b
+ollama_MODEL_BIG=mistral:13b
 
 # Ollama (Micro Modell)
 OLLAMA_ADDR=http://localhost:11434
@@ -858,26 +858,26 @@ services:
     networks:
       - fluxibri-net
 
-# Small: LocalAI (CPU)
-  localai-small:
-    image: localai/localai:latest
-    container_name: fluxibri-localai-small
+# Small: ollama (CPU)
+  ollama-small:
+    image: ollama/ollama:latest
+    container_name: fluxibri-ollama-small
     ports:
       - "8080:8080"
     environment:
       - MODELS=mistral:7b
-      - LOCALAI_BACKEND=llama.cpp
+      - ollama_BACKEND=llama.cpp
       - THREADS=4
       - MODELS_PATH=/models
     volumes:
-      - localai-models:/models
+      - ollama-models:/models
     networks:
       - fluxibri-net
 
-# Big: LocalAI mit GPU (wenn verfügbar)
+# Big: ollama mit GPU (wenn verfügbar)
 # (Falls GPU vorhanden: Kommentar entfernen)
-# localai-big-gpu:
-# image: localai/localai:latest-gpu
+# ollama-big-gpu:
+# image: ollama/ollama:latest-gpu
 # runtime: nvidia
 # ...
 
@@ -908,7 +908,7 @@ networks:
 
 volumes:
   ollama-models:
-  localai-models:
+  ollama-models:
 ```
 
 ------------------------------------------------------------------------
@@ -943,7 +943,7 @@ export const energyStore = writable({
     tierLatency: 18000,
     energyUsed: 1024,
     energyBudgetRemaining: 10976000,
-    backendUsed: 'localai-big-gpu'
+    backendUsed: 'ollama-big-gpu'
 });
 
 // In API Response parsen:
@@ -966,7 +966,7 @@ response.json().then(data => {
     │  [Energy Indicator]                         │
     │  🔋 85% Battery  ☀️ 2500W Solar            │
     │  💶 €0.18/kWh (15th percentile - cheap!)   │
-    │  🟢 Using: Big GPU (18s, localai-big-gpu)  │
+    │  🟢 Using: Big GPU (18s, ollama-big-gpu)  │
     │  📊 Energy Budget: 10.5 kWh available       │
     │                                             │
     │  [Chat History]                             │
@@ -1019,17 +1019,17 @@ response.json().then(data => {
 
 # Backend Performance
     backend_inference_duration_ms{backend="ollama"} 4500
-    backend_inference_duration_ms{backend="localai-cpu"} 8200
-    backend_inference_duration_ms{backend="localai-gpu"} 18000
+    backend_inference_duration_ms{backend="ollama-cpu"} 8200
+    backend_inference_duration_ms{backend="ollama-gpu"} 18000
 
     backend_tokens_per_second{backend="ollama"} 11.2
-    backend_tokens_per_second{backend="localai-cpu"} 22.4
-    backend_tokens_per_second{backend="localai-gpu"} 84.3
+    backend_tokens_per_second{backend="ollama-cpu"} 22.4
+    backend_tokens_per_second{backend="ollama-gpu"} 84.3
 
 # Energy Efficiency
     backend_energy_per_token_mw{backend="ollama"} 0.8
-    backend_energy_per_token_mw{backend="localai-cpu"} 2.2
-    backend_energy_per_token_mw{backend="localai-gpu"} 1.8
+    backend_energy_per_token_mw{backend="ollama-cpu"} 2.2
+    backend_energy_per_token_mw{backend="ollama-gpu"} 1.8
 
 ------------------------------------------------------------------------
 

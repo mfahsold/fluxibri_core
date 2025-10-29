@@ -195,7 +195,7 @@ minute runtime) ✅ GPU detection works (or gracefully skips)
 
 -   [ ] Review MULTINODE_ARCHITECTURE_PLAN.md Phase 2 section
 -   [ ] Plan Phase 2 (Energy Signals)
--   [ ] Update LocalAI (optional, PHASE1_LOCALAI_UPDATE_CHECKLIST.md)
+-   [ ] Update ollama (optional, PHASE1_ollama_UPDATE_CHECKLIST.md)
 
 # ## Long Term (Next 4 Weeks)
 
@@ -238,7 +238,7 @@ are key for intelligent routing.
 **Q: Do I need GPU support?** A: No, GPU detection is optional. All
 metrics work without it.
 
-**Q: When should I update LocalAI?** A: After Phase 1 is stable
+**Q: When should I update ollama?** A: After Phase 1 is stable
 (recommended).
 
 ------------------------------------------------------------------------

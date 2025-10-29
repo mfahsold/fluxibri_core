@@ -1,4 +1,4 @@
-# Phase 1: LocalAI v3.1.0 Update - Quick Start
+# Phase 1: ollama v3.1.0 Update - Quick Start
 
 **Duration**: \~1 hour (mostly waiting for Docker operations) **Risk
 Level**: LOW ✅ (backward compatible) **Rollback Time**: 2 minutes
@@ -8,12 +8,12 @@ Level**: LOW ✅ (backward compatible) **Rollback Time**: 2 minutes
 # # Pre-Flight Check (5 min)
 
 ``` bash
-# 1. Verify current LocalAI version
-docker inspect localai/localai:v3.0.0 --format='{{.Config.Image}}'
-# Expected: localai/localai:v3.0.0
+# 1. Verify current ollama version
+docker inspect ollama/ollama:v3.0.0 --format='{{.Config.Image}}'
+# Expected: ollama/ollama:v3.0.0
 
 # 2. Check all services running
-docker compose -f deploy/compose/docker-compose.yml ps | grep -E "localai|orchestrator|api_server"
+docker compose -f deploy/compose/docker-compose.yml ps | grep -E "ollama|orchestrator|api_server"
 
 # 3. Quick API test (current version)
 curl -s http://localhost:8080/v1/models | jq '.data | length'
@@ -24,23 +24,23 @@ curl -s http://localhost:8080/v1/models | jq '.data | length'
 # # Step 1: Pull New Version (5 min)
 
 ``` bash
-# Pull latest LocalAI image
-docker pull localai/localai:latest
+# Pull latest ollama image
+docker pull ollama/ollama:latest
 
 # Check what version we got
-docker run --rm localai/localai:latest --version
+docker run --rm ollama/ollama:latest --version
 # Expected output: Something like "v3.1.0" or later
 
 # Alternative: Use specific version if you know it
-docker pull localai/localai:v3.1.0
+docker pull ollama/ollama:v3.1.0
 ```
 
 **⚠️ If you want a SPECIFIC version:**
 
 ``` bash
 # Check available versions
-curl -s 'https://registry.hub.docker.com/v2/repositories/localai/localai/tags/?page_size=50' | jq '.results[] | .name' | head -20
-# Or visit: https://hub.docker.com/r/localai/localai/tags
+curl -s 'https://registry.hub.docker.com/v2/repositories/ollama/ollama/tags/?page_size=50' | jq '.results[] | .name' | head -20
+# Or visit: https://hub.docker.com/r/ollama/ollama/tags
 ```
 
 ------------------------------------------------------------------------
@@ -49,11 +49,11 @@ curl -s 'https://registry.hub.docker.com/v2/repositories/localai/localai/tags/?p
 
 ``` bash
 # Create isolated test branch
-git checkout -b feature/localai-v3.1.0-upgrade
+git checkout -b feature/ollama-v3.1.0-upgrade
 
 # Verify branch
 git branch --show-current
-# Expected: feature/localai-v3.1.0-upgrade
+# Expected: feature/ollama-v3.1.0-upgrade
 ```
 
 ------------------------------------------------------------------------
@@ -65,28 +65,28 @@ git branch --show-current
 # ## Before
 
 ``` yaml
-localai:
+ollama:
   <<: *fluxibri-service
-  image: "${LOCALAI_IMAGE:-localai/localai:v3.0.0}"
+  image: "${ollama_IMAGE:-ollama/ollama:v3.0.0}"
 ```
 
 # ## After
 
 ``` yaml
-localai:
+ollama:
   <<: *fluxibri-service
-  image: "${LOCALAI_IMAGE:-localai/localai:v3.1.0}"
+  image: "${ollama_IMAGE:-ollama/ollama:v3.1.0}"
 ```
 
 # ## Using Command Line
 
 ``` bash
 # Update the file
-sed -i 's|localai:v3\.0\.0|localai:v3.1.0|g' deploy/compose/docker-compose.yml
+sed -i 's|ollama:v3\.0\.0|ollama:v3.1.0|g' deploy/compose/docker-compose.yml
 
 # Verify change
-grep "LOCALAI_IMAGE" deploy/compose/docker-compose.yml
-# Expected: image: "${LOCALAI_IMAGE:-localai/localai:v3.1.0}"
+grep "ollama_IMAGE" deploy/compose/docker-compose.yml
+# Expected: image: "${ollama_IMAGE:-ollama/ollama:v3.1.0}"
 ```
 
 ------------------------------------------------------------------------
@@ -101,7 +101,7 @@ docker compose -f deploy/compose/docker-compose.yml down
 sleep 5
 
 # Verify nothing running
-docker ps | grep localai
+docker ps | grep ollama
 # Expected: (empty - no results)
 ```
 
@@ -119,14 +119,14 @@ sleep 30
 # Verify all services running
 docker compose -f deploy/compose/docker-compose.yml ps
 
-# Expected: All 8 services running (api_server, orchestrator, localai, ollama, redis, etc.)
+# Expected: All 8 services running (api_server, orchestrator, ollama, ollama, redis, etc.)
 ```
 
 ------------------------------------------------------------------------
 
 # # Step 6: Smoke Tests (10 min)
 
-# ## Test 1: LocalAI Direct Endpoint
+# ## Test 1: ollama Direct Endpoint
 
 ``` bash
 # Get available models
@@ -153,20 +153,20 @@ curl -s -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "gpt-3.5-turbo",
-    "messages": [{"role": "user", "content": "Hello LocalAI!"}],
+    "messages": [{"role": "user", "content": "Hello ollama!"}],
     "max_tokens": 50
   }' | jq '.choices[0].message.content'
 
-# Expected: Some response from LocalAI
+# Expected: Some response from ollama
 ```
 
 # ## Test 3: Orchestrator HTTP Backend Registration
 
 ``` bash
 # Check logs for successful registration
-docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i "registered\|http-localai"
+docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i "registered\|http-ollama"
 
-# Expected: "Registered LocalAI as virtual worker: name=http-localai-big, tier=big"
+# Expected: "Registered ollama as virtual worker: name=http-ollama-big, tier=big"
 ```
 
 # ## Test 4: Streaming (Optional)
@@ -189,8 +189,8 @@ curl -s -X POST http://localhost:8080/v1/chat/completions \
 # # Step 7: Error Check (5 min)
 
 ``` bash
-# Check for any errors in LocalAI logs
-docker compose -f deploy/compose/docker-compose.yml logs localai | grep -i error
+# Check for any errors in ollama logs
+docker compose -f deploy/compose/docker-compose.yml logs ollama | grep -i error
 
 # Expected: (empty or only minor warnings)
 
@@ -222,7 +222,7 @@ time curl -s -X POST http://localhost:8080/v1/chat/completions \
 # If significantly slower (>10s), something might be wrong
 
 # Check memory usage
-docker stats localai --no-stream | tail -1
+docker stats ollama --no-stream | tail -1
 
 # Expected: 2-4 GB memory for Mistral 7B
 # If > 6GB, might need context size adjustment
@@ -240,7 +240,7 @@ git diff deploy/compose/docker-compose.yml
 git add deploy/compose/docker-compose.yml
 
 # Commit
-git commit -m "chore(localai): upgrade from v3.0.0 to v3.1.0
+git commit -m "chore(ollama): upgrade from v3.0.0 to v3.1.0
 
 - Updated docker-compose.yml
 - Verified HTTP backend adapter compatibility
@@ -257,19 +257,19 @@ git log --oneline | head -1
 
 ``` bash
 # Push branch
-git push origin feature/localai-v3.1.0-upgrade
+git push origin feature/ollama-v3.1.0-upgrade
 
 # View branch on GitHub
-echo "Push this URL to GitHub: https://github.com/mfahsold/fluxibri_core/pull/new/feature/localai-v3.1.0-upgrade"
+echo "Push this URL to GitHub: https://github.com/mfahsold/fluxibri_core/pull/new/feature/ollama-v3.1.0-upgrade"
 ```
 
 # ## PR Description Template
 
 ``` markdown
-# # LocalAI Update: v3.0.0 → v3.1.0
+# # ollama Update: v3.0.0 → v3.1.0
 
 # ## Changes
-- Updated LocalAI image version in docker-compose.yml
+- Updated ollama image version in docker-compose.yml
 - Verified all endpoints work correctly
 - No API breaking changes detected
 
@@ -302,7 +302,7 @@ in PR comments - ✅ No breaking API changes mentioned
 # Merge PR (via GitHub or CLI)
 git checkout main
 git pull origin main
-git merge feature/localai-v3.1.0-upgrade
+git merge feature/ollama-v3.1.0-upgrade
 git push origin main
 ```
 
@@ -325,7 +325,7 @@ sleep 30
 
 # Final verification
 curl -s http://localhost:8080/v1/models | jq '.data | length'
-./fluxibri ask "Production test with new LocalAI"
+./fluxibri ask "Production test with new ollama"
 
 # Expected: Chat response, all services healthy
 ```
@@ -342,7 +342,7 @@ git revert HEAD
 git push origin main
 
 # Option 2: Restore previous version manually
-sed -i 's|localai:v3\.1\.0|localai:v3.0.0|g' deploy/compose/docker-compose.yml
+sed -i 's|ollama:v3\.1\.0|ollama:v3.0.0|g' deploy/compose/docker-compose.yml
 docker compose -f deploy/compose/docker-compose.yml down
 docker compose -f deploy/compose/docker-compose.yml up -d
 
@@ -355,8 +355,8 @@ curl -s http://localhost:8080/v1/models
 # # Checklist ✅
 
 -   [ ] Pre-flight checks passed (current version verified)
--   [ ] New version pulled (`docker pull localai/localai:v3.1.0`)
--   [ ] Test branch created (`feature/localai-v3.1.0-upgrade`)
+-   [ ] New version pulled (`docker pull ollama/ollama:v3.1.0`)
+-   [ ] Test branch created (`feature/ollama-v3.1.0-upgrade`)
 -   [ ] docker-compose.yml updated (line 251)
 -   [ ] Stack stopped cleanly
 -   [ ] Stack started with new version
@@ -375,11 +375,11 @@ curl -s http://localhost:8080/v1/models
 
 # # Troubleshooting
 
-# ## LocalAI Container Won't Start
+# ## ollama Container Won't Start
 
 ``` bash
 # Check logs
-docker compose logs localai | tail -50
+docker compose logs ollama | tail -50
 
 # Common fixes:
 # 1. Model cache permission issue
@@ -389,7 +389,7 @@ chmod 777 ~/fluxibri-models
 lsof -i :8080  # Kill any process on 8080
 
 # 3. Docker image corrupted
-docker pull localai/localai:v3.1.0 --no-cache
+docker pull ollama/ollama:v3.1.0 --no-cache
 ```
 
 # ## Models Not Loading
@@ -399,10 +399,10 @@ docker pull localai/localai:v3.1.0 --no-cache
 ls -la ~/fluxibri-models/
 
 # Verify mounted correctly in container
-docker inspect compose-localai-1 | grep -A 5 Mounts
+docker inspect compose-ollama-1 | grep -A 5 Mounts
 
-# Restart LocalAI
-docker compose restart localai
+# Restart ollama
+docker compose restart ollama
 sleep 20
 curl http://localhost:8080/v1/models
 ```
@@ -411,30 +411,30 @@ curl http://localhost:8080/v1/models
 
 ``` bash
 # Check if container running
-docker ps | grep localai
+docker ps | grep ollama
 
 # Check health
-docker inspect compose-localai-1 --format='{{.State.Health}}'
+docker inspect compose-ollama-1 --format='{{.State.Health}}'
 
 # Try health endpoint directly
 curl http://localhost:8080/readiness
 curl http://localhost:8080/liveness
 
 # Check orchestrator can reach it
-docker compose exec orchestrator curl -v http://localai:8080/v1/models
+docker compose exec orchestrator curl -v http://ollama:8080/v1/models
 ```
 
 # ## Performance Degradation
 
 ``` bash
 # Check resource usage
-docker stats localai
+docker stats ollama
 
 # Check context size setting
-docker compose logs localai | grep -i context
+docker compose logs ollama | grep -i context
 
 # If memory high, reduce context size in docker-compose.yml:
-LOCALAI_CONTEXT_SIZE: 2048  # Reduce from 4096
+ollama_CONTEXT_SIZE: 2048  # Reduce from 4096
 ```
 
 ------------------------------------------------------------------------
@@ -443,7 +443,7 @@ LOCALAI_CONTEXT_SIZE: 2048  # Reduce from 4096
 
   Criterion                    Expected                        Status
   ---------------------------- ------------------------------- --------
-  LocalAI version updated      v3.1.0                          ✅
+  ollama version updated      v3.1.0                          ✅
   Stack starts cleanly         All 8 services                  ✅
   Models load                  `GET /v1/models` returns list   ✅
   Direct API works             Chat completions respond        ✅
@@ -460,8 +460,8 @@ LOCALAI_CONTEXT_SIZE: 2048  # Reduce from 4096
 2. Build Fluxibri Web UI (Phase 3)
 
 **Documentation**: - Full procedure:
-`docs/technical/guides/LOCALAI_VERSION_UPDATE_PROCEDURE.md` - Next
-phase: `NEXT_STEPS_LOCALAI_WEB_UI.md` - Executive summary:
+`docs/technical/guides/ollama_VERSION_UPDATE_PROCEDURE.md` - Next
+phase: `NEXT_STEPS_ollama_WEB_UI.md` - Executive summary:
 `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md`
 
 ------------------------------------------------------------------------

@@ -9,16 +9,15 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 
 ## Architecture (Essential Mental Model)
 
-**Service Topology**: Orchestrator (job routing) ← HTTP Backends (LocalAI, Ollama) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
+**Service Topology**: Orchestrator (job routing) ← HTTP Backends (Ollama) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
 
 **CRITICAL: Backend Architecture Reality Check** (October 2025):
-- **ACTUAL STATE**: HTTP-only backend architecture (LocalAI + Ollama)
-  - `FLUXIBRI_BACKEND=localai` (default) → HTTP OpenAI-compatible API
-  - `FLUXIBRI_BACKEND=ollama` → HTTP Ollama API
+- **ACTUAL STATE**: HTTP-only backend architecture (Ollama)
+  - `FLUXIBRI_BACKEND=ollama` (default) → HTTP Ollama API
   - **ARCHIVED**: CGO llama.cpp workers (see `scripts/archive/deprecated_2025_10_21/cgo_workers/`)
 - **Common Pitfall**: Don't assume CGO bindings exist. Fluxibri uses HTTP backends exclusively in Phase 1.
 - **Backends**:
-  - LocalAI: Whisper (voice), Mistral 7B (small/big workers)
+  - Ollama: Whisper (voice), Mistral 7B (small/big workers)
   - Ollama: TinyLlama 1.1B (pico/micro workers)
 
 **Warp-Core Pipeline** (50-80% token reduction):
@@ -29,10 +28,10 @@ Use this as a concise, project-specific cheat sheet. The canonical rules live in
 ```
 User Query → API (8100) → Orchestrator (9000) → Backend Router
                                                   ↓
-                                           ┌──────────┬─────────┐
-                                           │ LocalAI  │ Ollama  │
-                                           │ (8080)   │ (11434) │
-                                           └──────────┴─────────┘
+                                           ┌─────────┐
+                                           │ Ollama  │
+                                           │ (11434) │
+                                           └─────────┘
                                                   ↓
                                            Models in /models
 Orchestrator → Retriever (9001) → Warp-Core index
@@ -94,7 +93,7 @@ Orchestrator → Redis (6379) → Job queue, backend registry
 
 ## Debugging & Troubleshooting
 
-- **Backend connection errors**: Check LocalAI/Ollama are running (`docker compose ps localai ollama`)
+- **Backend connection errors**: Check ollama/Ollama are running (`docker compose ps ollama ollama`)
 - **Docker image not updating**: Force a rebuild and restart: `docker compose -f deploy/compose/docker-compose.yml build --no-cache <service_name>` followed by `docker compose -p compose restart <service_name>`.
 - **Health Checks**: Use `./fluxibri self-check` or `make check-prereqs`.
 - **Live Debugging**: Use the Logs panel in the `./fluxibri up` TUI or `docker logs <container_name>`.

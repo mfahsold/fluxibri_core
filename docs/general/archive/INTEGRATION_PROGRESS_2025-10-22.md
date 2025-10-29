@@ -10,14 +10,14 @@ orchestrated AI system** transformieren.
 
 1.  **Streaming Support** (2 Stunden) - Token-by-Token Delivery
 2.  **Error Classification** (2 Stunden) - Intelligente Fehlerbehandlung
-3.  **LocalAI Middleware** (3 Stunden) - Zentrale Orchestrierung mit
+3.  **ollama Middleware** (3 Stunden) - Zentrale Orchestrierung mit
     Metriken
 
 **Gesamt: 7 Stunden** (geschätzt 7-10 Stunden) ✅ **Im Budget!**
 
 # ## Impact
 
--   ✅ **Orchestrierung aktiviert**: LocalAI-Anfragen durchlaufen jetzt
+-   ✅ **Orchestrierung aktiviert**: ollama-Anfragen durchlaufen jetzt
     Fluxibri
 -   ✅ **Metriken-Sammlung**: Rechenzeit, Tokens, Energie werden
     automatisch getrackt
@@ -38,7 +38,7 @@ Verbessert UX drastisch
 **Dateien**: - `pkg/orchestrator/streaming.go` (300 lines) - SSE/NDJSON
 Parser - `pkg/orchestrator/streaming_test.go` (250 lines) -
 Comprehensive Tests - `pkg/orchestrator/inference_client.go` - Ollama
-Streaming - `pkg/orchestrator/localai_client.go` - LocalAI Streaming
+Streaming - `pkg/orchestrator/ollama_client.go` - ollama Streaming
 
 **Features**: - ✅ Token-by-Token Streaming (SSE format) - ✅ NDJSON
 Streaming (Ollama format) - ✅ Context Cancellation - ✅ Malformed JSON
@@ -73,7 +73,7 @@ Foundation für Circuit Breaker & Retry Logic
 **Dateien**: - `pkg/orchestrator/errors.go` (380 lines) - Error
 Classification - `pkg/orchestrator/errors_test.go` (505 lines) - 13 Test
 Functions - `pkg/orchestrator/inference_client.go` - Ollama
-Integration - `pkg/orchestrator/localai_client.go` - LocalAI
+Integration - `pkg/orchestrator/ollama_client.go` - ollama
 Integration - `pkg/orchestrator/inference_client_test.go` - Updated
 Tests
 
@@ -85,7 +85,7 @@ connection refused 2. **Fatal** - 400, 401, 404, 500, invalid requests
 **Test Results**:
 
 ``` bash
-$ go test ./pkg/orchestrator -run "Error|IsRetryable|GetBackoff|OllamaClient|LocalAIClient" -v
+$ go test ./pkg/orchestrator -run "Error|IsRetryable|GetBackoff|OllamaClient|ollamaClient" -v
 === RUN   TestErrorType_String
 --- PASS: TestErrorType_String (0.00s)
 === RUN   TestClassifyHTTPError
@@ -100,7 +100,7 @@ PASS
 ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator  3.081s
 ```
 
-**Impact**: - ✅ LocalAI stoppt sofort bei 400/404 (vorher: 3 Retries
+**Impact**: - ✅ ollama stoppt sofort bei 400/404 (vorher: 3 Retries
 verschwendet) - ✅ Rate Limiting (429) bekommt 30s Backoff (vorher: 2s,
 zu kurz) - ✅ Circuit Breaker kann jetzt intelligente Entscheidungen
 treffen - ✅ Retry Logic weiß, wann aufgeben und wann weiter versuchen
@@ -109,18 +109,18 @@ treffen - ✅ Retry Logic weiß, wann aufgeben und wann weiter versuchen
 
 ------------------------------------------------------------------------
 
-# # Task 3: LocalAI Middleware ✅ COMPLETE
+# # Task 3: ollama Middleware ✅ COMPLETE
 
 **Status**: COMPLETE (2025-10-22) **Zeit**: 3 Stunden **Impact**:
 CRITICAL - Enables Orchestration & Metrics
 
 # ## Implementierung
 
-**Dateien**: - `pkg/localaimiddleware/middleware.go` (520 lines) - HTTP
-Reverse Proxy - `pkg/localaimiddleware/types.go` (80 lines) - OpenAI
-Types - `pkg/localaimiddleware/metrics.go` (220 lines) - Metrics
-Collector - `cmd/localai-middleware/main.go` (160 lines) - Standalone
-Binary - `pkg/localaimiddleware/middleware_test.go` (370 lines) - 7 Test
+**Dateien**: - `pkg/ollamamiddleware/middleware.go` (520 lines) - HTTP
+Reverse Proxy - `pkg/ollamamiddleware/types.go` (80 lines) - OpenAI
+Types - `pkg/ollamamiddleware/metrics.go` (220 lines) - Metrics
+Collector - `cmd/ollama-middleware/main.go` (160 lines) - Standalone
+Binary - `pkg/ollamamiddleware/middleware_test.go` (370 lines) - 7 Test
 Functions
 
 **Architektur**:
@@ -149,7 +149,7 @@ compatible) - `POST /v1/completions` - Text Completion (TODO) -
 **Test Results**:
 
 ``` bash
-$ go test ./pkg/localaimiddleware -v
+$ go test ./pkg/ollamamiddleware -v
 === RUN   TestNewMiddleware
 --- PASS: TestNewMiddleware (0.00s)
 === RUN   TestChatCompletionNonStreaming
@@ -161,17 +161,17 @@ $ go test ./pkg/localaimiddleware -v
 === RUN   TestMetricsEndpoint
 --- PASS: TestMetricsEndpoint (0.00s)
 PASS
-ok      github.com/mfahsold/fluxibri_core/pkg/localaimiddleware 0.013s
+ok      github.com/mfahsold/fluxibri_core/pkg/ollamamiddleware 0.013s
 ```
 
 **Usage**:
 
 ``` bash
 # Start middleware
-./localai-middleware \
+./ollama-middleware \
   --port 8081 \
-  --backend localai \
-  --localai-url http://localai:8080 \
+  --backend ollama \
+  --ollama-url http://ollama:8080 \
   --metrics
 
 # Use with OpenAI client
@@ -191,7 +191,7 @@ Generation-Dauern) - Annahme: 100W TDP (konservativ, zwischen CPU \~30W
 und GPU \~150W) - Formel: `Energy (Wh) = Power (W) × Time (h)` -
 **Beispiel**: 58.12s Rechenzeit @ 100W = **1.614 Wh**
 
-**Dokumentation**: `LOCALAI_MIDDLEWARE_COMPLETE.md`
+**Dokumentation**: `ollama_MIDDLEWARE_COMPLETE.md`
 
 ------------------------------------------------------------------------
 
@@ -200,7 +200,7 @@ und GPU \~150W) - Formel: `Energy (Wh) = Power (W) × Time (h)` -
 # ## Zeilen Code (Lines of Code)
 
 **Implementation**: - Streaming: 300 lines (streaming.go) - Error
-Classification: 380 lines (errors.go) - LocalAI Middleware: 820 lines
+Classification: 380 lines (errors.go) - ollama Middleware: 820 lines
 (middleware.go + types.go + metrics.go) - Binary: 160 lines (main.go) -
 **Total Implementation**: \~1,660 lines
 
@@ -224,7 +224,7 @@ time**
 
 # ## Vorher (Before) ❌
 
-    User → LocalAI (8080) → llama.cpp → Response
+    User → ollama (8080) → llama.cpp → Response
            (No orchestration)
            (No metrics)
            (No error handling)
@@ -322,7 +322,7 @@ Entscheidungen - **Impact**: Verhindert Cascading Failures
 Nutzt IsRetryable() aus Error Classification - Max 5 Versuche -
 **Impact**: Automatisches Recovery bei Transient Failures
 
-**3. Fallback Chains** (2 Stunden) - LOW PRIORITY - Ollama → LocalAI →
+**3. Fallback Chains** (2 Stunden) - LOW PRIORITY - Ollama → ollama →
 llama.cpp - Automatischer Fallback bei Ausfällen - **Impact**: Höhere
 Verfügbarkeit
 
@@ -331,7 +331,7 @@ Verfügbarkeit
 **4. Integration Testing** (3-4 Stunden) - End-to-End Tests mit Docker
 Compose - Load Testing (Apache Bench) - Performance Benchmarks
 
-**5. Docker Compose Integration** (2 Stunden) - Add localai-middleware
+**5. Docker Compose Integration** (2 Stunden) - Add ollama-middleware
 service - Update documentation - Migration guide
 
 **6. Monitoring Setup** (2 Stunden) - Prometheus integration - Grafana
@@ -348,9 +348,9 @@ dashboards - Alert rules
 -   [x] Tests 100% passing
 -   [x] Dokumentiert
 
-# ## Phase 2: LocalAI Integration ✅ COMPLETE
+# ## Phase 2: ollama Integration ✅ COMPLETE
 
--   [x] Middleware interceptiert LocalAI Requests
+-   [x] Middleware interceptiert ollama Requests
 -   [x] OpenAI-kompatible API funktioniert
 -   [x] Metriken werden gesammelt
 -   [x] Energie-Schätzung vorhanden
@@ -392,7 +392,7 @@ dashboards - Alert rules
 # ## Technische Entscheidungen 💡
 
 1.  **HTTP Reverse Proxy** statt Plugin-Architektur → Richtige Wahl
-    (transparent, kein LocalAI Fork nötig)
+    (transparent, kein ollama Fork nötig)
 2.  **Prometheus Format** für Metriken → Standard, gut integrierbar
 3.  **Conservative Error Classification** → Sicherer, verhindert False
     Negatives
@@ -408,7 +408,7 @@ dashboards - Alert rules
 2.  **INTEGRATION_QUICKWINS.md** - Streaming Support Documentation
 3.  **INTEGRATION_ERROR_CLASSIFICATION_COMPLETE.md** - Error
     Classification Complete Guide
-4.  **LOCALAI_MIDDLEWARE_COMPLETE.md** - Middleware Implementation
+4.  **ollama_MIDDLEWARE_COMPLETE.md** - Middleware Implementation
     Complete
 5.  **INTEGRATION_PROGRESS_2025-10-22.md** - This Document
 
@@ -420,7 +420,7 @@ dashboards - Alert rules
     ├── INTEGRATION_IMPLEMENTATION_PLAN.md      (Roadmap)
     ├── INTEGRATION_QUICKWINS.md                (Task 1: Streaming)
     ├── INTEGRATION_ERROR_CLASSIFICATION_COMPLETE.md  (Task 2: Errors)
-    ├── LOCALAI_MIDDLEWARE_COMPLETE.md          (Task 3: Middleware)
+    ├── ollama_MIDDLEWARE_COMPLETE.md          (Task 3: Middleware)
     └── INTEGRATION_PROGRESS_2025-10-22.md      (Progress Report)
 
 ------------------------------------------------------------------------
@@ -433,7 +433,7 @@ dashboards - Alert rules
 Documentation
 
 **Day 2 (2025-10-22)**: - ✅ Task 1.2: Error Classification (2 hours) -
-✅ Task 2.1: LocalAI Middleware (3 hours) - ✅ Documentation (2 hours)
+✅ Task 2.1: ollama Middleware (3 hours) - ✅ Documentation (2 hours)
 
 **Total**: **7 hours implementation** + **2 hours documentation** = **9
 hours**
@@ -459,14 +459,14 @@ Monitoring Setup (2 hours)
   ---------------------- ----------- ------------- -------------
   Streaming Support      2-3h        2h            ✅ DONE
   Error Classification   1-2h        2h            ✅ DONE
-  LocalAI Middleware     4-6h        3h            ✅ DONE
+  ollama Middleware     4-6h        3h            ✅ DONE
   Documentation          \-          2h            ✅ DONE
   **Total**              **7-11h**   **9h**        ✅ **DONE**
 
 # ## Overall Progress
 
 -   **Phase 1**: ✅ COMPLETE (2/3 tasks done, Health Checks pending)
--   **Phase 2**: ✅ COMPLETE (LocalAI Middleware done)
+-   **Phase 2**: ✅ COMPLETE (ollama Middleware done)
 -   **Phase 3**: ⏸️ PENDING (Circuit Breaker, Retry Logic)
 
 **Completion**: **\~70%** of planned work (Phase 1 + 2 complete)

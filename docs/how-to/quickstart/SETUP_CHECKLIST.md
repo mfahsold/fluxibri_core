@@ -137,7 +137,7 @@ docker system prune -a
 **Expected container status:**
 
     redis              Up (healthy)
-    localai            Up (healthy)
+    ollama            Up (healthy)
     orchestrator       Up (healthy)
     api_server         Up (healthy)
     retriever          Up (healthy)
@@ -155,8 +155,8 @@ kill -9 <PID>  # Kill it
 # Or change port: echo "API_PORT=8101" >> .env.local
 
 # If out of memory:
-echo "LOCALAI_GPU_LAYERS=10" >> .env.local
-docker compose restart localai
+echo "ollama_GPU_LAYERS=10" >> .env.local
+docker compose restart ollama
 ```
 
 ------------------------------------------------------------------------
@@ -227,7 +227,7 @@ docker compose restart localai
 -   [ ] **Check orchestrator logs for**
 
     - `"Query complexity: X.X"`
-    - `"Backend selection: LocalAI"`
+    - `"Backend selection: ollama"`
     - `"Response time: Xms"`
 
 ------------------------------------------------------------------------
@@ -330,7 +330,7 @@ Record these baseline numbers for your system:
   `401 Unauthorized`            Create new HF token at
                                 https://huggingface.co/settings/tokens
 
-  `Out of memory`               Set `LOCALAI_GPU_LAYERS=10` in .env.local
+  `Out of memory`               Set `ollama_GPU_LAYERS=10` in .env.local
 
   `Model download timeout`      Check internet, retry build after 1-2 hours
 

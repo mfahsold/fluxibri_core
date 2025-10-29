@@ -2,19 +2,19 @@
 > backend workflow; keep active and expand with adapter lifecycles as
 > needed.
 
-# LocalAI Backend Integration Guide
+# ollama Backend Integration Guide
 
 # # Overview
 
-Fluxibri now supports **LocalAI** and **Ollama** as alternative
+Fluxibri now supports **ollama** and **Ollama** as alternative
 inference backends, providing OpenAI-compatible APIs for local LLM
 deployment. This guide covers setup, configuration, and usage.
 
 # # Container Setup
 
-LocalAI publishes multiple container images tailored to different
+ollama publishes multiple container images tailored to different
 accelerators. The Fluxibri configuration defaults to the lightweight
-`localai/localai:latest` image, while GPU variants can be selected via
+`ollama/ollama:latest` image, while GPU variants can be selected via
 `.env.local`.
 
 # ## Container Images
@@ -22,45 +22,45 @@ accelerators. The Fluxibri configuration defaults to the lightweight
   ---------------------------------------------------------------------------------------------
   Use Case                Image Tag                                     Notes
   ----------------------- --------------------------------------------- -----------------------
-  CPU-only (default)      `localai/localai:latest`                      Smallest image,
+  CPU-only (default)      `ollama/ollama:latest`                      Smallest image,
                                                                         downloads backends on
                                                                         demand.
 
-  Vulkan GPUs             `localai/localai:latest-gpu-vulkan`           Works across Intel,
+  Vulkan GPUs             `ollama/ollama:latest-gpu-vulkan`           Works across Intel,
                                                                         AMD, NVIDIA Vulkan
                                                                         drivers.
 
-  NVIDIA CUDA 12          `localai/localai:latest-gpu-nvidia-cuda-12`   Requires `--gpus all`
+  NVIDIA CUDA 12          `ollama/ollama:latest-gpu-nvidia-cuda-12`   Requires `--gpus all`
                                                                         and CUDA 12 runtime.
 
-  NVIDIA CUDA 11          `localai/localai:latest-gpu-nvidia-cuda-11`   Legacy CUDA stacks.
+  NVIDIA CUDA 11          `ollama/ollama:latest-gpu-nvidia-cuda-11`   Legacy CUDA stacks.
 
-  AMD ROCm                `localai/localai:latest-gpu-hipblas`          Needs `/dev/kfd` and
+  AMD ROCm                `ollama/ollama:latest-gpu-hipblas`          Needs `/dev/kfd` and
                                                                         `/dev/dri` access.
 
-  Intel oneAPI            `localai/localai:latest-gpu-intel`            Leverages Level Zero /
+  Intel oneAPI            `ollama/ollama:latest-gpu-intel`            Leverages Level Zero /
                                                                         oneAPI drivers.
   ---------------------------------------------------------------------------------------------
 
-For turnkey demos, LocalAI also provides "AIO" images (for example
-`localai/localai:latest-aio-cpu`) that ship with pre-downloaded models
+For turnkey demos, ollama also provides "AIO" images (for example
+`ollama/ollama:latest-aio-cpu`) that ship with pre-downloaded models
 at the cost of larger image sizes.
 
 # ## Docker Compose Integration
 
-The stack includes dedicated `localai` and `ollama` services in
+The stack includes dedicated `ollama` and `ollama` services in
 `deploy/compose/docker-compose.yml`. They run alongside the core
 services by default:
 
 ``` yaml
 services:
-  localai:
-    image: ${LOCALAI_IMAGE:-localai/localai:latest}
+  ollama:
+    image: ${ollama_IMAGE:-ollama/ollama:latest}
     ports:
-      - "${LOCALAI_HTTP_PORT:-8080}:8080"
+      - "${ollama_HTTP_PORT:-8080}:8080"
     environment:
       MODELS_PATH: "/models"
-      LOCALAI_API_KEY: "${LOCALAI_API_KEY:-}"
+      ollama_API_KEY: "${ollama_API_KEY:-}"
     volumes:
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
 
@@ -75,11 +75,11 @@ services:
 # ## Usage Commands
 
 ``` bash
-# Pull the LocalAI image (optional but recommended)
-docker compose pull localai  # COMPOSE_FILE is set to deploy/compose/docker-compose.yml via .env
+# Pull the ollama image (optional but recommended)
+docker compose pull ollama  # COMPOSE_FILE is set to deploy/compose/docker-compose.yml via .env
 
-# Start the LocalAI service on its own (Fluxibri up starts it automatically)
-docker compose up -d localai
+# Start the ollama service on its own (Fluxibri up starts it automatically)
+docker compose up -d ollama
 
 # Or bring up the full stack
 ./fluxibri up --non-interactive --quick
@@ -88,39 +88,39 @@ docker compose up -d localai
 > If your shell does not pick up `.env`, run commands with
 > `COMPOSE_FILE=deploy/compose/docker-compose.yml docker compose ...`.
 
-The service listens on `${LOCALAI_HTTP_PORT}` (default `8080`) and
+The service listens on `${ollama_HTTP_PORT}` (default `8080`) and
 mounts the shared model cache under `/models`. The orchestrator adapter
-discovers LocalAI via the backend registry
+discovers ollama via the backend registry
 (`deploy/config/backends.yaml`) once Phase 1 adapter work is complete.
 
 # ## Model Management
 
-LocalAI ships with the `local-ai` CLI inside the container. When
+ollama ships with the `local-ai` CLI inside the container. When
 `command:` arguments are provided in Compose, they are passed directly
 to the binary.
 
 -   Install a model from the official gallery:
 
     ``` bash
-    docker compose run --rm localai local-ai run llama-3.2-1b-instruct:q4_k_m
+    docker compose run --rm ollama local-ai run llama-3.2-1b-instruct:q4_k_m
     ```
 
 -   Install from Hugging Face:
 
     ``` bash
-    docker compose run --rm localai \
+    docker compose run --rm ollama \
       local-ai run huggingface://TheBloke/phi-2-GGUF/phi-2.Q4_K_M.gguf
     ```
 
 -   List available gallery models:
 
     ``` bash
-    docker compose run --rm localai local-ai models list
+    docker compose run --rm ollama local-ai models list
     ```
 
 Model configurations (`*.yaml`) placed under the mounted `/models`
 directory allow you to predefine prompt templates, sampling parameters,
-and role mappings. See <https://localai.io/basics/configuration/> for
+and role mappings. See <https://ollama.io/basics/configuration/> for
 the full schema.
 
 # ## Configuration Variables
@@ -128,23 +128,23 @@ the full schema.
   ---------------------------------------------------------------------------------------
   Variable                  Default                    Description
   ------------------------- -------------------------- ----------------------------------
-  `LOCALAI_IMAGE`           `localai/localai:latest`   Container image used by the
+  `ollama_IMAGE`           `ollama/ollama:latest`   Container image used by the
                                                        Compose profile. Override in
                                                        `.env.local` for GPU variants.
 
-  `LOCALAI_HTTP_PORT`       `8080`                     Host port exposed for LocalAI's
+  `ollama_HTTP_PORT`       `8080`                     Host port exposed for ollama's
                                                        OpenAI-compatible API.
 
-  `LOCALAI_API_KEY`         *(empty)*                  Optional API key. When set,
-                                                       LocalAI requires the
+  `ollama_API_KEY`         *(empty)*                  Optional API key. When set,
+                                                       ollama requires the
                                                        `Authorization: Bearer` header.
 
-  `LOCALAI_STARTUP_MODEL`   `phi-2`                    Model identifier passed to the
+  `ollama_STARTUP_MODEL`   `phi-2`                    Model identifier passed to the
                                                        container entrypoint. Use gallery
                                                        short names (e.g.,
                                                        `llama-3.2-1b-instruct:q4_k_m`).
 
-  `LOCALAI_EXTRA_ARGS`      *(empty)*                  Additional CLI flags appended to
+  `ollama_EXTRA_ARGS`      *(empty)*                  Additional CLI flags appended to
                                                        the entrypoint (for example
                                                        `--threads 8 --debug`).
   ---------------------------------------------------------------------------------------
@@ -154,28 +154,28 @@ machine-specific overrides in `.env.local`.
 
 # # Quick Start
 
-# ## 1. Enable LocalAI
+# ## 1. Enable ollama
 
 Add to `.env.local`:
 
 ``` bash
-# LocalAI Configuration
-LOCALAI_ENABLED=true
-LOCALAI_URL=http://localhost:8080
-LOCALAI_MODEL=gpt-3.5-turbo  # Or your custom model name
-LOCALAI_TIMEOUT=30s
+# ollama Configuration
+ollama_ENABLED=true
+ollama_URL=http://localhost:8080
+ollama_MODEL=gpt-3.5-turbo  # Or your custom model name
+ollama_TIMEOUT=30s
 ```
 
-# ## 2. Start LocalAI Service
+# ## 2. Start ollama Service
 
 ``` bash
 # Using Docker Compose
-docker compose up localai -d
+docker compose up ollama -d
 
 # Or standalone
 docker run -p 8080:8080 \
   -v $HOME/fluxibri-models:/models \
-  localai/localai:v3.0.0
+  ollama/ollama:v3.0.0
 ```
 
 # ## 3. Load a Model
@@ -203,25 +203,25 @@ EOF
 
 ``` bash
 # Run integration tests
-go test -tags=integration ./pkg/orchestrator -run TestLocalAIIntegration -v
+go test -tags=integration ./pkg/orchestrator -run TestollamaIntegration -v
 
 # Or use E2E tests
-go test -tags=e2e ./pkg/orchestrator -run TestE2E_LocalAI -v
+go test -tags=e2e ./pkg/orchestrator -run TestE2E_ollama -v
 ```
 
 # # Configuration
 
-# ## LocalAI Backend
+# ## ollama Backend
 
   Variable                 Default                   Description
   ------------------------ ------------------------- ----------------------------
-  `LOCALAI_URL`            `http://localhost:8080`   LocalAI service endpoint
-  `LOCALAI_MODEL`          `gpt-3.5-turbo`           Model name for generation
-  `LOCALAI_TIMEOUT`        `30s`                     Request timeout
-  `LOCALAI_ENABLED`        `true`                    Enable/disable backend
-  `LOCALAI_THREADS`        `2`                       CPU threads
-  `LOCALAI_CONTEXT_SIZE`   `2048`                    Context window
-  `LOCALAI_GPU_LAYERS`     `0`                       GPU offload layers (0=CPU)
+  `ollama_URL`            `http://localhost:8080`   ollama service endpoint
+  `ollama_MODEL`          `gpt-3.5-turbo`           Model name for generation
+  `ollama_TIMEOUT`        `30s`                     Request timeout
+  `ollama_ENABLED`        `true`                    Enable/disable backend
+  `ollama_THREADS`        `2`                       CPU threads
+  `ollama_CONTEXT_SIZE`   `2048`                    Context window
+  `ollama_GPU_LAYERS`     `0`                       GPU offload layers (0=CPU)
 
 # ## Ollama Backend
 
@@ -240,8 +240,8 @@ Map worker tiers to specific backends:
 # Intelligent routing configuration
 WORKER_PICO_BACKEND=ollama    # Ultra-lightweight (Ollama)
 WORKER_MICRO_BACKEND=ollama   # Lightweight inference
-WORKER_SMALL_BACKEND=localai  # Balanced performance
-WORKER_BIG_BACKEND=localai    # Powerful models (with GPU)
+WORKER_SMALL_BACKEND=ollama  # Balanced performance
+WORKER_BIG_BACKEND=ollama    # Powerful models (with GPU)
 ```
 
 # # Architecture
@@ -283,7 +283,7 @@ import (
 )
 
 // Initialize client
-client, err := orchestrator.NewLocalAIClient(
+client, err := orchestrator.NewollamaClient(
     "http://localhost:8080",
     "gpt-3.5-turbo",
     30*time.Second,
@@ -353,53 +353,53 @@ fmt.Printf("Energy Profile: %s\n", caps.EnergyProfile)
 
   Backend   Model          Throughput    Latency (50 tokens)
   --------- -------------- ------------- ---------------------
-  LocalAI   qwen3-0.6b     8-11 tok/s    6-9s
+  ollama   qwen3-0.6b     8-11 tok/s    6-9s
   Ollama    qwen2.5:0.5b   10-15 tok/s   4-6s
 
 # ## Optimization Tips
 
-1.  **CPU Threads**: Set `LOCALAI_THREADS` to match physical core count
-2.  **Context Size**: Reduce `LOCALAI_CONTEXT_SIZE` for faster inference
+1.  **CPU Threads**: Set `ollama_THREADS` to match physical core count
+2.  **Context Size**: Reduce `ollama_CONTEXT_SIZE` for faster inference
 3.  **Model Size**: Use quantized models (Q4_K_M, Q4_0) for better
     performance
-4.  **GPU Offload**: Set `LOCALAI_GPU_LAYERS > 0` if GPU available (2-5×
+4.  **GPU Offload**: Set `ollama_GPU_LAYERS > 0` if GPU available (2-5×
     speedup)
 
 # # Troubleshooting
 
 # ## Issue: "could not load model"
 
-**Symptom**: LocalAI returns 500 error: "all backends returned error"
+**Symptom**: ollama returns 500 error: "all backends returned error"
 
 **Solution**: 1. Check model file exists: `ls /models/*.gguf` 2. Verify
-model config: `cat /models/*.yaml` 3. Check LocalAI logs:
-`docker logs fluxibri-localai-1` 4. Ensure model name matches config:
-`LOCALAI_MODEL=<name in .yaml>`
+model config: `cat /models/*.yaml` 3. Check ollama logs:
+`docker logs fluxibri-ollama-1` 4. Ensure model name matches config:
+`ollama_MODEL=<name in .yaml>`
 
 # ## Issue: Streaming timeout
 
 **Symptom**: Streaming fails with "context deadline exceeded" after 30s
 
 **Solution**: Streaming is **fixed** in latest version. If you still see
-timeouts: 1. Increase `LOCALAI_TIMEOUT` in `.env.local` 2. Check context
+timeouts: 1. Increase `ollama_TIMEOUT` in `.env.local` 2. Check context
 cancellation in your code 3. Verify streaming client uses `Timeout=0`
 (handled automatically)
 
 # ## Issue: High CPU usage
 
-**Symptom**: LocalAI consumes 100% CPU during generation
+**Symptom**: ollama consumes 100% CPU during generation
 
-**Solution**: 1. Reduce `LOCALAI_THREADS` (default: 2) 2. Use smaller
+**Solution**: 1. Reduce `ollama_THREADS` (default: 2) 2. Use smaller
 model (e.g., qwen3-0.6b instead of 7b) 3. Enable GPU offload if
-available: `LOCALAI_GPU_LAYERS=20`
+available: `ollama_GPU_LAYERS=20`
 
 # ## Issue: Health check fails
 
 **Symptom**: `Health() error: connection refused`
 
-**Solution**: 1. Verify service is running: `docker ps | grep localai`
+**Solution**: 1. Verify service is running: `docker ps | grep ollama`
 2. Check port mapping: `curl http://localhost:8080/readiness` 3. Verify
-URL configuration: `echo $LOCALAI_URL` 4. Check Docker network:
+URL configuration: `echo $ollama_URL` 4. Check Docker network:
 `docker network inspect fluxibri_net`
 
 # # Testing
@@ -407,8 +407,8 @@ URL configuration: `echo $LOCALAI_URL` 4. Check Docker network:
 # ## Unit Tests
 
 ``` bash
-# LocalAI client tests (15 tests)
-go test ./pkg/orchestrator -run TestLocalAIClient -v
+# ollama client tests (15 tests)
+go test ./pkg/orchestrator -run TestollamaClient -v
 
 # Ollama client tests (10 tests)
 go test ./pkg/orchestrator -run TestOllamaClient -v
@@ -417,8 +417,8 @@ go test ./pkg/orchestrator -run TestOllamaClient -v
 # ## Integration Tests
 
 ``` bash
-# Requires LocalAI service running
-go test -tags=integration ./pkg/orchestrator -run TestLocalAIIntegration -v
+# Requires ollama service running
+go test -tags=integration ./pkg/orchestrator -run TestollamaIntegration -v
 
 # Expected output:
 # - health_check: ✅ 42ms
@@ -430,7 +430,7 @@ go test -tags=integration ./pkg/orchestrator -run TestLocalAIIntegration -v
 
 ``` bash
 # Full stack validation
-go test -tags=e2e ./pkg/orchestrator -run TestE2E_LocalAI -v
+go test -tags=e2e ./pkg/orchestrator -run TestE2E_ollama -v
 
 # Backend comparison
 go test -tags=e2e ./pkg/orchestrator -run TestE2E_BackendComparison -v
@@ -458,14 +458,14 @@ parameters:
 
 # ## Multi-Backend Setup
 
-Run both LocalAI and Ollama simultaneously:
+Run both ollama and Ollama simultaneously:
 
 ``` bash
 # Start both services
-docker compose up localai ollama -d
+docker compose up ollama ollama -d
 
 # Configure routing
-export WORKER_SMALL_BACKEND=localai
+export WORKER_SMALL_BACKEND=ollama
 export WORKER_MICRO_BACKEND=ollama
 ```
 
@@ -474,7 +474,7 @@ export WORKER_MICRO_BACKEND=ollama
 Uncomment GPU section in `docker-compose.yml`:
 
 ``` yaml
-localai:
+ollama:
   deploy:
     resources:
       reservations:

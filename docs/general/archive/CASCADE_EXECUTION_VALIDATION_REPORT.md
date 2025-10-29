@@ -17,7 +17,7 @@ problems.
 
 # ## ✅ What Works
 
--   ✅ LocalAI HTTP client initialization
+-   ✅ ollama HTTP client initialization
 -   ✅ Ollama HTTP client initialization
 -   ✅ Virtual worker registration (3 nodes)
 -   ✅ Cascade routing decision logic
@@ -27,8 +27,8 @@ problems.
 
 # ## ❌ Root Cause Issue
 
-Model name mismatches preventing successful inference: - LocalAI config
-expects: `gpt-3.5-turbo` (doesn't exist) - LocalAI actual: `qwen3-0.6b`
+Model name mismatches preventing successful inference: - ollama config
+expects: `gpt-3.5-turbo` (doesn't exist) - ollama actual: `qwen3-0.6b`
 (available) - Ollama config expects: `qwen2.5:0.5b` (initially missing,
 now loaded)
 
@@ -42,7 +42,7 @@ curl http://localhost:11434/api/tags
 # Result: {"models":[{"name":"qwen2.5:0.5b",...}]}
 # Status: ✅ PASS - Model loaded successfully
 
-# LocalAI Status
+# ollama Status
 curl http://localhost:8080/v1/models
 # Result: {"data":[{"id":"qwen3-0.6b",...}]}
 # Status: ✅ PASS - Model available
@@ -54,9 +54,9 @@ curl http://localhost:8080/v1/models
 
 From Docker logs at 10:26:04Z:
 
-    ✅ LocalAI client initialized: url=http://localai:8080, model=gpt-3.5-turbo, timeout=30s
+    ✅ ollama client initialized: url=http://ollama:8080, model=gpt-3.5-turbo, timeout=30s
     ✅ Ollama client initialized: url=http://ollama:11434, model=qwen2.5:0.5b, timeout=10s
-    ✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big
+    ✅ Registered ollama as virtual worker: name=http-ollama-big, tier=big
     ✅ Registered Ollama as virtual worker: name=http-ollama-small, tier=small
     ✅ Registered Ollama as virtual worker: name=http-ollama-micro, tier=micro
 
@@ -112,35 +112,35 @@ Query: "test" at 10:27:45Z
 {
   "msg": "🔍 [WORKER_SELECT] Worker node selected for tier",
   "tier": "big",
-  "selected_node": "http-localai-big",
+  "selected_node": "http-ollama-big",
   "attempt": 2
 }
 ```
 
 ✅ **PASS**: Escalation to big tier executed
 
-# ## Phase 5: LocalAI Inference Attempt
+# ## Phase 5: ollama Inference Attempt
 
 ``` json
 {
   "msg": "❌ [HTTP_INFERENCE_FAILED] HTTP backend inference failed",
-  "error": "LocalAIClient.Generate: API error (status 500):
+  "error": "ollamaClient.Generate: API error (status 500):
            could not load model - /models/gpt-3.5-turbo: no such file or directory"
 }
 ```
 
-❌ **FAIL**: LocalAI can't find requested model
+❌ **FAIL**: ollama can't find requested model
 
 ------------------------------------------------------------------------
 
 # # Root Cause Analysis
 
-# ## Problem 1: LocalAI Model Name Mismatch
+# ## Problem 1: ollama Model Name Mismatch
 
   Component        Value             Status
   ---------------- ----------------- ------------
   Config expects   `gpt-3.5-turbo`   ❌ Wrong
-  LocalAI has      `qwen3-0.6b`      ✅ Correct
+  ollama has      `qwen3-0.6b`      ✅ Correct
   Error received   404 Not Found     Expected
 
 # ## Problem 2: Ollama Model Missing at Startup
@@ -163,8 +163,8 @@ Docker containers cache environment variables from startup. Changes to
 **File**: `/home/codeai/fluxibri_core/.env` (line 117)
 
 ``` diff
-- LOCALAI_MODEL=gpt-3.5-turbo
-+ LOCALAI_MODEL=qwen3-0.6b
+- ollama_MODEL=gpt-3.5-turbo
++ ollama_MODEL=qwen3-0.6b
 ```
 
 Status: ✅ APPLIED
@@ -174,9 +174,9 @@ Status: ✅ APPLIED
 **File**: `/home/codeai/fluxibri_core/deploy/compose/docker-compose.yml`
 
 ``` diff
-  LOCALAI_URL: "http://localai:8080"
-+ LOCALAI_MODEL: "qwen3-0.6b"
-  LOCALAI_ENDPOINT: "http://localai:8080"
+  ollama_URL: "http://ollama:8080"
++ ollama_MODEL: "qwen3-0.6b"
+  ollama_ENDPOINT: "http://ollama:8080"
   OLLAMA_URL: "http://ollama:11434"
 + OLLAMA_MODEL: "qwen2.5:0.5b"
   OLLAMA_ENDPOINT: "http://ollama:11434"
@@ -211,7 +211,7 @@ The cascade execution follows this correct flow:
       ↓
     If failed → Escalate to "big" tier
       ↓
-    Retry with http-localai-big
+    Retry with http-ollama-big
       ↓
     Return result (success or final error)
 
@@ -227,14 +227,14 @@ detection works - ✅ Escalation logic works - ✅ Error handling works
 # ## Finding 1: HTTP Backend Architecture is Complete
 
 The Fluxibri orchestrator has fully implemented the HTTP backend
-integration: - Two HTTP clients (LocalAI, Ollama) - Three virtual
+integration: - Two HTTP clients (ollama, Ollama) - Three virtual
 workers registered - Cascade routing executing correctly -
 Confidence-based escalation working
 
 **Code Evidence**: - File: `pkg/orchestrator/server.go` lines 2544-2608
 (virtual worker registration) - File:
 `pkg/orchestrator/worker_cascade.go` lines 458+ (HTTP backend routing) -
-File: `pkg/orchestrator/localai_client.go` (LocalAI integration)
+File: `pkg/orchestrator/ollama_client.go` (ollama integration)
 
 # ## Finding 2: Configuration is the Only Problem
 
@@ -245,7 +245,7 @@ restarted after model installation
 # ## Finding 3: Tier-Based Escalation is Working
 
 Even with misconfigurations, the logs show: - ✅ Starts with micro tier
-(Ollama small) - ✅ Escalates to big tier (LocalAI) - ✅ Proper error
+(Ollama small) - ✅ Escalates to big tier (ollama) - ✅ Proper error
 messages at each stage
 
 ------------------------------------------------------------------------
@@ -265,7 +265,7 @@ docker compose -f deploy/compose/docker-compose.yml restart orchestrator
 ``` bash
 docker logs $(docker ps | grep orchestrator | awk '{print $1}') \
   | grep "qwen3-0.6b"
-# Expected: ✅ LocalAI client initialized ... model=qwen3-0.6b
+# Expected: ✅ ollama client initialized ... model=qwen3-0.6b
 ```
 
 # ## Step 3: Test Cascade Query
@@ -305,7 +305,7 @@ docker logs orchestrator | grep -E "initialized|HTTP_BACKEND|confidence"
     │                                          │
     │  4. HTTP Execution ✅                    │
     │     → Calls ollamaClient or             │
-    │        localaiClient                    │
+    │        ollamaClient                    │
     │                                          │
     │  5. Confidence Scoring ✅                │
     │     → Evaluates result quality           │
@@ -316,7 +316,7 @@ docker logs orchestrator | grep -E "initialized|HTTP_BACKEND|confidence"
     └──────────────────────────────────────────┘
             ↓ HTTP Calls
     ┌────────────────┬──────────────────┐
-    │    OLLAMA      │    LOCALAI       │
+    │    OLLAMA      │    ollama       │
     │  Port 11434    │   Port 8080      │
     ├────────────────┼──────────────────┤
     │ qwen2.5:0.5b   │  qwen3-0.6b      │
@@ -347,8 +347,8 @@ handling is robust
 # ## File 1: .env (line 117)
 
 ``` diff
-- LOCALAI_MODEL=gpt-3.5-turbo
-+ LOCALAI_MODEL=qwen3-0.6b
+- ollama_MODEL=gpt-3.5-turbo
++ ollama_MODEL=qwen3-0.6b
 ```
 
 # ## File 2: docker-compose.yml (x-container-env section)
@@ -356,16 +356,16 @@ handling is robust
 ``` yaml
 # Before
 x-container-env: &container-env
-  LOCALAI_URL: "http://localai:8080"
-  LOCALAI_ENDPOINT: "http://localai:8080"
+  ollama_URL: "http://ollama:8080"
+  ollama_ENDPOINT: "http://ollama:8080"
   OLLAMA_URL: "http://ollama:11434"
   OLLAMA_ENDPOINT: "http://ollama:11434"
 
 # After
 x-container-env: &container-env
-  LOCALAI_URL: "http://localai:8080"
-  LOCALAI_MODEL: "qwen3-0.6b"
-  LOCALAI_ENDPOINT: "http://localai:8080"
+  ollama_URL: "http://ollama:8080"
+  ollama_MODEL: "qwen3-0.6b"
+  ollama_ENDPOINT: "http://ollama:8080"
   OLLAMA_URL: "http://ollama:11434"
   OLLAMA_MODEL: "qwen2.5:0.5b"
   OLLAMA_ENDPOINT: "http://ollama:11434"

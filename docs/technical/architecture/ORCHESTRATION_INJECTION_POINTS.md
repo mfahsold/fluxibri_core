@@ -4,7 +4,7 @@ Fluxibri uses a two-layer architecture:
 
 -   **Orchestrator Layer** - Intelligent cascade routing (gRPC port
     9000)
--   **HTTP Backend Layer** - LocalAI/Ollama microservices (ports 8080,
+-   **HTTP Backend Layer** - ollama/Ollama microservices (ports 8080,
     11434)
 
 The orchestrator intercepts queries, analyzes complexity, and routes to
@@ -24,8 +24,8 @@ pseudo-worker nodes
 // Register HTTP backends as pseudo-workers
 go s.heartbeatHttpBackend(ctx, "http-ollama-micro", s.ollamaClient, 30*time.Second)
 go s.heartbeatHttpBackend(ctx, "http-ollama-small", s.ollamaClient, 30*time.Second)
-go s.heartbeatHttpBackend(ctx, "http-localai-small", s.localaiClient, 30*time.Second)
-go s.heartbeatHttpBackend(ctx, "http-localai-big", s.localaiClient, 30*time.Second)
+go s.heartbeatHttpBackend(ctx, "http-ollama-small", s.ollamaClient, 30*time.Second)
+go s.heartbeatHttpBackend(ctx, "http-ollama-big", s.ollamaClient, 30*time.Second)
 ```
 
 Effect: HTTP backends appear in the worker registry alongside gRPC
@@ -62,7 +62,7 @@ or gRPC worker
 
 ``` go
 if isHttpBackendNode(node) {
-    // Direct HTTP call to Ollama/LocalAI
+    // Direct HTTP call to Ollama/ollama
     cascadeResult, err := s.executeHttpBackendInference(
         ctx, j, node, attemptJobID)
 } else {
@@ -90,10 +90,10 @@ func (s *Server) executeHttpBackendInference(
     jobID string,
 ) (*CascadeResult, error) {
 
-    // Determine backend: Ollama or LocalAI
+    // Determine backend: Ollama or ollama
     if strings.Contains(nodeName, "ollama") {
         client = s.ollamaClient
-    } else if strings.Contains(nodeName, "localai") {
+    } else if strings.Contains(nodeName, "ollama") {
         client = s.llmClient
     }
 
@@ -176,8 +176,8 @@ if confidence >= confidenceThreshold {
   -------------------- --------- ------------------ ------------- -------------------
   http-ollama-micro    Ollama    qwen2.5:0.5b       60%           Fast (sub-second)
   http-ollama-small    Ollama    qwen2.5:1.5b       100%          2-3s
-  http-localai-small   LocalAI   mistral-7b         100%          5-8s
-  http-localai-big     LocalAI   mistral-7b-large   150%          10-20s
+  http-ollama-small   ollama   mistral-7b         100%          5-8s
+  http-ollama-big     ollama   mistral-7b-large   150%          10-20s
 
 ------------------------------------------------------------------------
 
@@ -191,13 +191,13 @@ export OLLAMA_ADDR=http://localhost:11434
 export OLLAMA_MODEL=qwen2.5:0.5b
 export OLLAMA_TIMEOUT=60s
 
-# LocalAI backend
-export LOCALAI_ADDR=http://localhost:8080
-export LOCALAI_MODEL=mistral-7b
-export LOCALAI_TIMEOUT=120s
+# ollama backend
+export ollama_ADDR=http://localhost:8080
+export ollama_MODEL=mistral-7b
+export ollama_TIMEOUT=120s
 
 # Backend strategy
-export FLUXIBRI_BACKEND=hybrid  # "ollama", "localai", or "hybrid"
+export FLUXIBRI_BACKEND=hybrid  # "ollama", "ollama", or "hybrid"
 ```
 
 ------------------------------------------------------------------------
@@ -215,13 +215,13 @@ ollamaClient, err := NewOllamaClient(
 )
 s.ollamaClient = ollamaClient
 
-// Initialize LocalAI backend
-localaiClient, err := NewLocalAIClient(
-    viper.GetString("LOCALAI_ADDR"),       // http://localhost:8080
-    viper.GetString("LOCALAI_MODEL"),      // mistral-7b
-    viper.GetDuration("LOCALAI_TIMEOUT"),
+// Initialize ollama backend
+ollamaClient, err := NewollamaClient(
+    viper.GetString("ollama_ADDR"),       // http://localhost:8080
+    viper.GetString("ollama_MODEL"),      // mistral-7b
+    viper.GetDuration("ollama_TIMEOUT"),
 )
-s.llmClient = localaiClient
+s.llmClient = ollamaClient
 ```
 
 Both clients implement the `InferenceBackend` interface:
@@ -316,10 +316,10 @@ Likely causes:
     - Check: `curl http://localhost:8080/v1/models`
 2.  **Models not loaded**
     - Ollama: `ollama pull qwen2.5:0.5b`
-    - LocalAI: Models in `/models` directory
+    - ollama: Models in `/models` directory
 3.  **Environment variables not set**
     - Check: `echo $OLLAMA_ADDR`
-    - Check: `echo $LOCALAI_ADDR`
+    - Check: `echo $ollama_ADDR`
 4.  **Timeout exceeded**
     - Default: 60 seconds
     - Increase: `export ORCHESTRATOR_CASCADE_TIMEOUT=120s`
@@ -329,9 +329,9 @@ Likely causes:
 # # ✅ Validation Checklist
 
 -   [ ] Ollama running: `curl http://localhost:11434/api/tags`
--   [ ] LocalAI running: `curl http://localhost:8080/v1/models`
+-   [ ] ollama running: `curl http://localhost:8080/v1/models`
 -   [ ] Models loaded in each backend
--   [ ] Environment variables set: `OLLAMA_ADDR`, `LOCALAI_ADDR`
+-   [ ] Environment variables set: `OLLAMA_ADDR`, `ollama_ADDR`
 -   [ ] Orchestrator started: `cmd/orchestrator`
 -   [ ] API server started: `cmd/api_server`
 -   [ ] Test request: `./fluxibri ask "hello"`
@@ -346,7 +346,7 @@ Likely causes:
   2       Orchestrator        Analyzes complexity (injects tier selection)
   3       Registry            Looks up matching node
   4       Cascade Router      **Decides: HTTP backend or gRPC?**
-  5       HTTP Client         **Calls Ollama/LocalAI directly**
+  5       HTTP Client         **Calls Ollama/ollama directly**
   6       Backend             Executes inference
   7       Confidence Scorer   **Decides: escalate or return?**
   8       Response Builder    Formats result for user

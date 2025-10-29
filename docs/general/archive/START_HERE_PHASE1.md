@@ -12,7 +12,7 @@ Ready **Documentation**: Comprehensive (50+ pages)
 
 **Phase 1: Query Complexity Analyzer & Worker Tier Selection**
 
-A production-ready Go implementation of the first LocalAI Swarm Control
+A production-ready Go implementation of the first ollama Swarm Control
 injection point that intelligently routes queries to appropriate worker
 tiers based on complexity analysis.
 
@@ -24,8 +24,8 @@ tiers based on complexity analysis.
     length, word count, and complexity flag
 -   **Tier Routing**:
     - Micro (\< 0.3): Ollama - \~4-5s latency
-    - Small (0.3-0.6): LocalAI Small - \~8-10s latency
-    - Big (≥ 0.6): LocalAI Big - \~15-20s latency
+    - Small (0.3-0.6): ollama Small - \~8-10s latency
+    - Big (≥ 0.6): ollama Big - \~15-20s latency
 -   **Prometheus Metrics**: Full observability with counters and
     histograms
 -   **Integration**: Seamlessly integrated into orchestration pipeline
@@ -65,12 +65,12 @@ history with detailed context
 
 ``` bash
 # Terminal 1: Start services
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 
 # Terminal 2: Build and start orchestrator
 cd /home/codeai/fluxibri_core
 go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./cmd/orchestrator/orchestrator
 
 # Terminal 3: Run tests

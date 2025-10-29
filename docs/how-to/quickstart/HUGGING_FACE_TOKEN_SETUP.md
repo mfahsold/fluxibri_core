@@ -187,7 +187,7 @@ echo "HF_TOKEN=hf_new_token" >> .env.local
 # 3. Check if "Public" (not "Private")
 
 # Update model name in .env:
-echo "LOCALAI_MODEL=mistralai/Mistral-7B-v0.1" >> .env.local
+echo "ollama_MODEL=mistralai/Mistral-7B-v0.1" >> .env.local
 
 # Rebuild
 ./scripts/quickstart.sh --force-build
@@ -291,7 +291,7 @@ Popular models available on Hugging Face:
       - bigcode/starcoder (requires form agreement)
 
     Models in Fluxibri (.env):
-      - LOCALAI_MODEL (default: mistralai/Mistral-7B-v0.1)
+      - ollama_MODEL (default: mistralai/Mistral-7B-v0.1)
       - OLLAMA_MODEL (default: tinyllama)
 
 ------------------------------------------------------------------------

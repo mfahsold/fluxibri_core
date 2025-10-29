@@ -76,7 +76,7 @@ Ollama direct connection
     │  │ 3. Backend Health Monitoring (ACTIVE)                        │ │
     │  ├───────────────────────────────────────────────────────────────┤ │
     │  │  • Ollama heartbeats: GET /api/tags (30s interval)           │ │
-    │  │  • LocalAI heartbeats: GET /v1/models (currently failing)    │ │
+    │  │  • ollama heartbeats: GET /v1/models (currently failing)    │ │
     │  │  • Redis-backed node registry (NODE_REGISTRY_BACKEND=file)   │ │
     │  │  • Location: pkg/orchestrator/server.go:2638-2730            │ │
     │  └───────────────────────────────────────────────────────────────┘ │
@@ -95,7 +95,7 @@ Ollama direct connection
     │ BACKEND LAYER (Multi-Backend Support)                              │
     ├─────────────────────────────────────────────────────────────────────┤
     │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                │
-    │  │   Ollama    │  │  LocalAI    │  │   vLLM      │                │
+    │  │   Ollama    │  │  ollama    │  │   vLLM      │                │
     │  │  (11434)    │  │   (8080)    │  │  (future)   │                │
     │  ├─────────────┤  ├─────────────┤  ├─────────────┤                │
     │  │ tinyllama   │  │ Mistral 7B  │  │ Qwen 14B    │                │
@@ -258,8 +258,8 @@ type SelectionRequest struct {
         switch backend.Type {
         case "ollama":
             return s.ollamaClient.Chat(ctx, backend.Model, req.Query)
-        case "localai":
-            return s.localAIClient.Completion(ctx, backend.Model, req.Query)
+        case "ollama":
+            return s.ollamaClient.Completion(ctx, backend.Model, req.Query)
         case "vllm":
             return s.vllmClient.Generate(ctx, backend.Model, req.Query)
         case "llama_cpp":
@@ -492,7 +492,7 @@ complexity
 4.  **Backend Routing** (2 days)
     - [ ] Implement `routeToBackend()` dispatcher
     - [ ] Add Ollama client wrapper (reuse existing)
-    - [ ] Add LocalAI client wrapper (fix health checks)
+    - [ ] Add ollama client wrapper (fix health checks)
     - [ ] Add vLLM client placeholder (Phase 3)
 5.  **Monitoring & Telemetry** (1 day)
     - [ ] Add Prometheus metrics:
@@ -621,7 +621,7 @@ ENERGY_PRICE_CACHE_TTL=300s          # 5 minutes
 ENERGY_FALLBACK_PRICE_MWH=150        # Static price if API fails
 
 # Backend priorities (comma-separated)
-BACKEND_PRIORITY=vllm,llama-cpp-vulkan,ollama,localai
+BACKEND_PRIORITY=vllm,llama-cpp-vulkan,ollama,ollama
 
 # Query complexity classifier
 COMPLEXITY_MODEL_PATH=/models/complexity_classifier.onnx
@@ -669,7 +669,7 @@ llmd_pool_reuse_total{tier="small"} 5432
 
 # Backend health
 backend_health_status{backend="ollama", endpoint="http://ollama:11434"} 1
-backend_heartbeat_failures_total{backend="localai"} 12
+backend_heartbeat_failures_total{backend="ollama"} 12
 ```
 
 # ## Grafana Dashboard (Template)

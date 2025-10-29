@@ -164,8 +164,8 @@ grep -n "^inferencePools:" deploy/helm/fluxibri/values.yaml
 
 # HTTP Backends (fallback when inferencePools.enabled=false)
     httpBackends:
-# LocalAI backend
-      localai:
+# ollama backend
+      ollama:
         enabled: false  # Enable if not using InferencePools
         image: quay.io/go-skynet/local-ai
         tag: latest
@@ -256,7 +256,7 @@ git add deploy/helm/fluxibri/values.yaml
 git commit -m "refactor(helm): Remove duplicate inferencePools configuration
 
 - Delete unused inferencePools section (lines 112-199)
-- Delete unused httpBackends section (localai/ollama fallbacks)
+- Delete unused httpBackends section (ollama/ollama fallbacks)
 - Keep only llmd.* configuration (canonical source)
 
 Rationale:
@@ -266,7 +266,7 @@ Rationale:
 - Simplifies values.yaml (-188 lines, -45% size)
 
 Task: Junior cleanup task from llm-d refactoring plan
-See: docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md"
+See: docs/technical/tasks/ollama_REMOVAL_AND_LLMD_INTEGRATION.md"
 
 # Verify commit
 git log --oneline -1
@@ -351,7 +351,7 @@ cat -n deploy/helm/fluxibri/values.yaml | sed -n '110,202p'
 After completion:
 
 1.  **Verify your work**: Run all validation checks above
-2.  **Push to branch**: `git push origin feature/remove-localai-service`
+2.  **Push to branch**: `git push origin feature/remove-ollama-service`
 3.  **Notify senior dev**: "Junior task complete - duplicate config
     removed"
 4.  **Review senior's refactoring**: Learn from the DRY template
@@ -364,7 +364,7 @@ After completion:
 -   **Helm Values Documentation**:
     https://helm.sh/docs/chart_template_guide/values_files/
 -   **Task Context**:
-    `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
+    `docs/technical/tasks/ollama_REMOVAL_AND_LLMD_INTEGRATION.md`
 -   **Full Review**: Phase 2 review report (senior dev has details)
 
 ------------------------------------------------------------------------

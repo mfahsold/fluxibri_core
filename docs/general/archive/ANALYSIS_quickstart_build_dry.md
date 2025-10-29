@@ -1,6 +1,6 @@
 # Quickstart Build Optimization - DRY Analysis
 
-**Context**: LocalAI/Ollama handle inference internally. Do we still
+**Context**: ollama/Ollama handle inference internally. Do we still
 need to build llama.cpp?
 
 # # Current Architecture Reality
@@ -10,7 +10,7 @@ need to build llama.cpp?
   -----------------------------------------------------------------------
   Backend       Protocol    Inference Location     Build Requirements
   ------------- ----------- ---------------------- ----------------------
-  **LocalAI**   HTTP/REST   Inside Container       ❌ No host builds
+  **ollama**   HTTP/REST   Inside Container       ❌ No host builds
                                                    needed
 
   **Ollama**    HTTP/REST   Inside Container       ❌ No host builds
@@ -71,7 +71,7 @@ enabled)
 
 **Used by**: - ⚠️ Latent reasoner (optional activation steering) - ⚠️
 Reranking models (optional cross-encoder) - ❌ NOT used by
-LocalAI/Ollama (they have built-in ONNX support)
+ollama/Ollama (they have built-in ONNX support)
 
 **Size**: \~300 MB
 
@@ -118,15 +118,15 @@ NOT in MLP scope
 
 # # Redundancy Analysis
 
-# ## ❌ FALSE ASSUMPTION: "LocalAI replaces llama.cpp builds"
+# ## ❌ FALSE ASSUMPTION: "ollama replaces llama.cpp builds"
 
-**Reality**: - LocalAI runs llama.cpp **inside its container** -
+**Reality**: - ollama runs llama.cpp **inside its container** -
 Fluxibri workers use llama.cpp **as CGO library** (in-process) - These
 are **different use cases**, not redundant!
 
 **Analogy**:
 
-    LocalAI = "Restaurant with chef" (container with llama.cpp built-in)
+    ollama = "Restaurant with chef" (container with llama.cpp built-in)
     Workers = "Home kitchen" (host process with llama.cpp library)
 
 We need BOTH for the multi-backend architecture.
@@ -186,7 +186,7 @@ fi
 # ## Profile 1: Minimal (Default for MLP)
 
 **Builds**: - ✅ llama.cpp (workers need CGO bindings) - ✅ Go binaries
-(CLI, workers, orchestrator) - ✅ Docker images (LocalAI, Ollama,
+(CLI, workers, orchestrator) - ✅ Docker images (ollama, Ollama,
 Fluxibri services)
 
 **Skips**: - ❌ ONNX Runtime (unless latent/rerank enabled) - ❌
@@ -206,7 +206,7 @@ Bitnet.cpp (Phase 4 feature) - ❌ Whisper Mini (unless voice enabled)
 
 ------------------------------------------------------------------------
 
-# ## Profile 3: HTTP-Only (Pure LocalAI/Ollama)
+# ## Profile 3: HTTP-Only (Pure ollama/Ollama)
 
 **Theoretical** (requires worker refactor to HTTP client):
 
@@ -233,7 +233,7 @@ Add to `docs/technical/guides/Build_Configuration.md`:
 
 | Backend | Requires llama.cpp Build | Reason |
 |---------|-------------------------|--------|
-| LocalAI | ❌ No | Inference in container |
+| ollama | ❌ No | Inference in container |
 | Ollama | ❌ No | Inference in container |
 | llama.cpp (workers) | ✅ **YES** | CGO bindings for in-process inference |
 
@@ -244,7 +244,7 @@ Workers use direct CGO bindings to llama.cpp for:
 - Latent steering vector injection
 - Fine-grained control over sampling
 
-LocalAI/Ollama are HTTP backends for orchestrator routing, NOT replacements for worker inference.
+ollama/Ollama are HTTP backends for orchestrator routing, NOT replacements for worker inference.
 ```
 
 ------------------------------------------------------------------------
@@ -308,9 +308,9 @@ func NewFromEnv(ctx context.Context) (InferenceService, error) {
     case "llama.cpp":
         // CGO bindings (requires llama.cpp build)
         return NewLlamaCppService(ctx)
-    case "localai":
+    case "ollama":
         // HTTP client (no llama.cpp needed)
-        return NewLocalAIHTTPService(ctx)
+        return NewollamaHTTPService(ctx)
     case "ollama":
         // HTTP client (no llama.cpp needed)
         return NewOllamaHTTPService(ctx)
@@ -318,7 +318,7 @@ func NewFromEnv(ctx context.Context) (InferenceService, error) {
 }
 ```
 
-**Benefits**: - ✅ Users choosing LocalAI/Ollama can skip llama.cpp
+**Benefits**: - ✅ Users choosing ollama/Ollama can skip llama.cpp
 build entirely - ✅ Faster builds (\~5-8 min vs \~15-20 min) - ✅
 Smaller binaries (no CGO linkage) - ✅ Easier cross-compilation (no C++
 dependencies)
@@ -336,7 +336,7 @@ maintaining two worker code paths
 # ## ✅ Current Quickstart Build is CORRECT (Not Redundant)
 
 **Reason**: Workers use llama.cpp CGO bindings, which are **different**
-from LocalAI's containerized llama.cpp.
+from ollama's containerized llama.cpp.
 
 **No major redundancy exists** - the builds serve different purposes.
 
@@ -348,15 +348,15 @@ from LocalAI's containerized llama.cpp.
 
 # ## 📚 Documentation Gap (High Priority)
 
-Users may be confused why llama.cpp still builds when using LocalAI.
+Users may be confused why llama.cpp still builds when using ollama.
 
 **Action**: Add clear explanation to docs distinguishing: - **Container
-backends** (LocalAI/Ollama) - HTTP, no host builds - **Worker
+backends** (ollama/Ollama) - HTTP, no host builds - **Worker
 inference** (llama.cpp CGO) - in-process, requires host llama.cpp libs
 
 # ## 🚀 Future DRY Opportunity (Phase 2+)
 
-Refactor workers to support HTTP-only mode for pure LocalAI/Ollama
+Refactor workers to support HTTP-only mode for pure ollama/Ollama
 deployments.
 
 **Benefit**: Users can choose "fast build" (HTTP-only) vs "low latency"

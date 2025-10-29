@@ -4,7 +4,7 @@
 
 Successfully implemented the **Orchestrator Status API** - a lightweight
 REST service that exposes Fluxibri's internal orchestrator state for
-consumption by Web UIs. This completes Phase 2 of the LocalAI/OpenWebUI
+consumption by Web UIs. This completes Phase 2 of the ollama/OpenWebUI
 integration roadmap.
 
 # # What Was Built
@@ -66,9 +66,9 @@ Orchestrator (started) - Automatic healthcheck every 30s
 {
   "overall": "healthy",
   "backends": {
-    "localai": {
+    "ollama": {
       "healthy": true,
-      "url": "http://localai:8080",
+      "url": "http://ollama:8080",
       "response_time_ms": 24,
       "checked_at": "2025-10-23T09:52:00Z"
     },
@@ -98,7 +98,7 @@ Orchestrator (started) - Automatic healthcheck every 30s
     "big_tier_usage_pct": 5.0
   },
   "backends": {
-    "localai": {
+    "ollama": {
       "available": true,
       "queries_handled": 42,
       "average_latency_ms": 8200,
@@ -147,7 +147,7 @@ Orchestrator (started) - Automatic healthcheck every 30s
     ┌────────┴─────────────────────────────┐
     │  ORCHESTRATOR (port 9000)            │ ✅ Existing
     │  ├─ Cascade logic                    │
-    │  ├─ LocalAI/Ollama clients           │
+    │  ├─ ollama/Ollama clients           │
     │  └─ Worker selection                 │
     └──────────────────────────────────────┘
 
@@ -159,7 +159,7 @@ Orchestrator (started) - Automatic healthcheck every 30s
     - `cascade:last_*` keys → last active backend/tier/node
     - `metrics:*` keys → performance data
     - `worker:*:heartbeat` keys → worker health
-3.  **Status API** performs health checks on backends (LocalAI, Ollama)
+3.  **Status API** performs health checks on backends (ollama, Ollama)
 4.  **Status API** returns JSON response to Web UI
 
 **Performance**: Status API queries complete in \<50ms (Redis latency +
@@ -226,7 +226,7 @@ STATUS_API_PORT=9002               # API port (default: 9002)
 STATUS_API_CORS_ENABLED=true       # Enable CORS (default: true)
 
 # Backend URLs (for health checks)
-LOCALAI_URL=http://localai:8080
+ollama_URL=http://ollama:8080
 OLLAMA_URL=http://ollama:11434
 
 # Redis connection
@@ -246,7 +246,7 @@ status_api:
     STATUS_API_CORS_ENABLED: "true"
     REDIS_HOST: "redis"
     REDIS_PORT: "6379"
-    LOCALAI_URL: "http://localai:8080"
+    ollama_URL: "http://ollama:8080"
     OLLAMA_URL: "http://ollama:11434"
   depends_on:
     redis:
@@ -276,7 +276,7 @@ status_api:
 status 4. Metrics returns valid performance data
 
 **Integration Tests**: 1. Status API connects to Redis 2. Backend health
-checks work (LocalAI, Ollama) 3. CORS headers present when enabled 4.
+checks work (ollama, Ollama) 3. CORS headers present when enabled 4.
 Graceful handling of Redis failures
 
 **End-to-End Test**: 1. Start full stack: `./fluxibri up` 2. Query
@@ -387,10 +387,10 @@ Check STATUS_API_PORT environment variable
 
 ``` bash
 # Verify backends are running
-docker ps | grep -E "localai|ollama"
+docker ps | grep -E "ollama|ollama"
 
 # Test backend URLs
-curl http://localhost:8080/v1/models  # LocalAI
+curl http://localhost:8080/v1/models  # ollama
 curl http://localhost:11434/api/tags  # Ollama
 ```
 

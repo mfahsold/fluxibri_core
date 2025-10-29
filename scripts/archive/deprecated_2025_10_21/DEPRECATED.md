@@ -1,12 +1,12 @@
 ---
 title: "Deprecated Code Archive - October 21, 2025"
-summary: "Mapping of deprecated functions and patterns replaced by LocalAI/Ollama multi-backend architecture"
+summary: "Mapping of deprecated functions and patterns replaced by ollama/Ollama multi-backend architecture"
 updated: 2025-10-21
 ---
 
 # Deprecated Code Archive - October 21, 2025
 
-**Context**: LocalAI/Ollama multi-backend integration completed. Old single-backend patterns archived.
+**Context**: ollama/Ollama multi-backend integration completed. Old single-backend patterns archived.
 
 ---
 
@@ -51,14 +51,14 @@ services:
 
 **Examples**:
 - `FLUXIBRI_BACKEND=llama.cpp` (hardcoded default)
-- No validation for LocalAI/Ollama model configurations
+- No validation for ollama/Ollama model configurations
 - No health checks for additional backends
 
 **Replacement**: Multi-backend validation in `prepare.sh`:
-- `maybe_pull_localai_models()` (lines 1013-1042)
+- `maybe_pull_ollama_models()` (lines 1013-1042)
 - `maybe_pull_ollama_models()` (lines 1044-1075)
 - `validate_backend_registry()` (lines 1077-1119)
-- `validate_localai_ollama_backends()` (lines 1307-1344)
+- `validate_ollama_ollama_backends()` (lines 1307-1344)
 
 ---
 
@@ -141,7 +141,7 @@ EOF
 
 ```bash
 # DEPRECATED - Removed 2025-10-21
-# Replaced by: maybe_pull_localai_models() + maybe_pull_ollama_models()
+# Replaced by: maybe_pull_ollama_models() + maybe_pull_ollama_models()
 
 check_llama_cpp_models_only() {
   # This assumed only llama.cpp backend existed
@@ -153,7 +153,7 @@ check_llama_cpp_models_only() {
 }
 ```
 
-**Replacement**: Multi-backend validation handles llama.cpp, LocalAI, Ollama separately
+**Replacement**: Multi-backend validation handles llama.cpp, ollama, Ollama separately
 
 ---
 
@@ -165,7 +165,7 @@ check_llama_cpp_models_only() {
    - Replace with: `registry="$(qs_viper_registry)"`
 
 2. **Single backend assumptions**:
-   - Add conditional checks: `if [[ "${LOCALAI_ENABLED:-0}" == "1" ]]; then`
+   - Add conditional checks: `if [[ "${ollama_ENABLED:-0}" == "1" ]]; then`
 
 3. **Manual `.env.compose` writes**:
    - Use: `./envcompose-helper -registry <REG> -tag <TAG> -backend <BACKEND>`
@@ -201,7 +201,7 @@ old_function_name() {
 
 ## References
 
-- LocalAI/Ollama Integration: See Tasks #1-9 CHANGELOG entries
+- ollama/Ollama Integration: See Tasks #1-9 CHANGELOG entries
 - DRY Refactor: `COMPLETION_REPORT_ENVCOMPOSE_DRY.md`
 - Multi-Backend Architecture: `docs/technical/architecture/Multi_Backend_Strategy.md`
-- Gap Analysis: `ANALYSIS_quickstart_localai_ollama_gaps.md`
+- Gap Analysis: `ANALYSIS_quickstart_ollama_ollama_gaps.md`

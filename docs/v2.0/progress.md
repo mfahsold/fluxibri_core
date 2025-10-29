@@ -62,7 +62,7 @@ $ go build ./pkg/api/...
     │  - Worker cascading              │
     │  - Document retrieval            │
     └──────────────────────────────────┘
-      ↓ LocalAI/Ollama/llama.cpp
+      ↓ ollama/Ollama/llama.cpp
     Worker nodes (inference)
 
 # # Next Steps

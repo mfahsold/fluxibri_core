@@ -5,7 +5,7 @@
 
 # # Summary
 
-Successfully implemented Phase 1 of the LocalAI Swarm Control system:
+Successfully implemented Phase 1 of the ollama Swarm Control system:
 **Query Complexity Analyzer & Worker Tier Selection (Injection Point
 # 1)**.
 
@@ -33,8 +33,8 @@ func (s *Server) selectWorkerTier(query string, isComplex bool) string {
 
     // Tier assignment:
     // - Micro (<0.3): Ollama Pico - simple queries, 4-5s latency
-    // - Small (0.3-0.6): LocalAI Small - medium queries, 8-10s latency
-    // - Big (≥0.6): LocalAI Big - complex queries, 15-20s latency
+    // - Small (0.3-0.6): ollama Small - medium queries, 8-10s latency
+    // - Big (≥0.6): ollama Big - complex queries, 15-20s latency
 }
 ```
 
@@ -104,12 +104,12 @@ downstream services.
 
   "Explain AI"      10       2        0.0      **micro**   \~4-5s (Ollama)
 
-  "Explain how ML   60       10       0.15     **small**   \~8-10s (LocalAI)
+  "Explain how ML   60       10       0.15     **small**   \~8-10s (ollama)
   transformers work                                        
   in detail with                                           
   examples"                                                
 
-  "Design           120+     20+      0.55+    **big**     \~15-20s (LocalAI)
+  "Design           120+     20+      0.55+    **big**     \~15-20s (ollama)
   comprehensive                                            
   system for                                               
   real-time                                                
@@ -147,7 +147,7 @@ downstream services.
 go build ./cmd/orchestrator/
 
 # 2. Check tier selection in logs
-LOCALAI_ENABLED=true OLLAMA_ENABLED=true ./cmd/orchestrator/orchestrator
+ollama_ENABLED=true OLLAMA_ENABLED=true ./cmd/orchestrator/orchestrator
 
 # 3. Test with queries (when orchestrator is running)
 ./fluxibri ask "What is 2+2?"  # → micro tier
@@ -161,7 +161,7 @@ The tier selection is automatically used when:
 1.  Parallel orchestrator processes a query
 2.  Query complexity is analyzed
 3.  Appropriate worker tier is selected
-4.  Query is routed to LocalAI or Ollama backend
+4.  Query is routed to ollama or Ollama backend
 
 ------------------------------------------------------------------------
 
@@ -208,7 +208,7 @@ The tier selection is automatically used when:
 
 -   **Implementation Guide**: `PHASE1_IMPLEMENTATION_TIER_SELECTION.md`
 -   **Execution Roadmap**: `PHASE_EXECUTION_ROADMAP.md`
--   **Architecture**: `LOCALAI_SWARM_CONTROL_INJECTION_POINTS.md`
+-   **Architecture**: `ollama_SWARM_CONTROL_INJECTION_POINTS.md`
 -   **Code Quality**: `AGENTS.md` (Rule EH-001, IF-001, CF-001)
 
 ------------------------------------------------------------------------
@@ -226,7 +226,7 @@ The tier selection is automatically used when:
 -   Advanced query classification using query analyzer
 -   Load-based tier routing (queue depth feedback)
 -   Dynamic threshold adjustment based on observed performance
--   Multi-backend tier mapping (not just LocalAI + Ollama)
+-   Multi-backend tier mapping (not just ollama + Ollama)
 -   Confidence scoring for tier selection accuracy
 
 ------------------------------------------------------------------------
@@ -236,7 +236,7 @@ The tier selection is automatically used when:
 ``` bash
 5bfda87f feat: Implement Phase 1 - Tier Selection (Injection Point #1)
 a56f0ebb docs: Session Complete - Phase 1 Ready for Immediate Implementation
-21dcf636 docs: Add complete Phase Execution Roadmap for LocalAI Swarm Control
+21dcf636 docs: Add complete Phase Execution Roadmap for ollama Swarm Control
 120b2205 docs: Complete Phase 1 Tier Selection Implementation Guide
 ```
 

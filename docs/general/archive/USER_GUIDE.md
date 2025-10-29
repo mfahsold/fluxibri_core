@@ -139,16 +139,16 @@ Fluxibri works with **any application that supports OpenAI's API**.
 
 # In another terminal, start the middleware
 cd /home/codeai/fluxibri_core
-go run ./cmd/localai-middleware \
+go run ./cmd/ollama-middleware \
   --port 8081 \
-  --backend localai \
+  --backend ollama \
   --metrics
 ```
 
 Or use the binary (after building):
 
 ``` bash
-./localai-middleware --port 8081 --backend localai --metrics
+./ollama-middleware --port 8081 --backend ollama --metrics
 ```
 
 # ## Step 2: Use with Your Favorite App
@@ -637,7 +637,7 @@ docker ps
     settings
     - See: `docs/technical/guides/Environment.md`
 -   **Integration**: Use Fluxibri in your apps
-    - See: `LOCALAI_MIDDLEWARE_COMPLETE.md`
+    - See: `ollama_MIDDLEWARE_COMPLETE.md`
 
 # ## Try Advanced Features
 
@@ -713,5 +713,5 @@ app ✅ Keeps your data private ✅ Tracks energy usage
 **Welcome to Fluxibri!** 🚀
 
 For technical details, see: - `QUICK_START.md` - Setup guide -
-`LOCALAI_MIDDLEWARE_COMPLETE.md` - API details -
+`ollama_MIDDLEWARE_COMPLETE.md` - API details -
 `INTEGRATION_PROGRESS_2025-10-22.md` - Recent updates

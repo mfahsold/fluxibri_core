@@ -3,7 +3,7 @@
 **Status**: 🟡 **70% READY** - Most infrastructure exists, critical gap
 is HTTP backend → worker registry bridge
 
-**Current State**: - ✅ OllamaClient + LocalAIClient HTTP clients
+**Current State**: - ✅ OllamaClient + ollamaClient HTTP clients
 implemented - ✅ Server initialization of HTTP clients - ✅ Worker
 registry with tier support (noderegistry) - ✅ Cascade routing logic
 with tier selection - ⚠️ **GAP**: No virtual worker registration for
@@ -34,12 +34,12 @@ adapter to register HTTP clients in Redis
 - Health(ctx) → error
 - Close() → error
 
-// LocalAIClient (implicit, tested in e2e_localai_test.go)
-- NewLocalAIClient(url, model, timeout) → *LocalAIClient
+// ollamaClient (implicit, tested in e2e_ollama_test.go)
+- NewollamaClient(url, model, timeout) → *ollamaClient
 - Similar interface to OllamaClient
 ```
 
-**Status**: ✅ Production-ready, tested in e2e_localai_test.go
+**Status**: ✅ Production-ready, tested in e2e_ollama_test.go
 
 **Code location examples**: - Line 30: `type OllamaClient struct` with
 fields: baseURL, modelName, timeout, httpClient - Line 67:
@@ -58,16 +58,16 @@ handling
 ``` go
 type Server struct {
     // ... other fields ...
-    localaiClient InferenceBackend  // Line 265
+    ollamaClient InferenceBackend  // Line 265
     ollamaClient  InferenceBackend  // Line 266
 }
 
 func NewServer() {
-    // Lines 579-585: LocalAI initialization
-    if config.LocalAIEnabled() {
-        if localaiClient, err := NewLocalAIClient(...) {
-            s.localaiClient = localaiClient
-            logging.Logger.Sugar().Infof("✅ LocalAI client initialized: ...")
+    // Lines 579-585: ollama initialization
+    if config.ollamaEnabled() {
+        if ollamaClient, err := NewollamaClient(...) {
+            s.ollamaClient = ollamaClient
+            logging.Logger.Sugar().Infof("✅ ollama client initialized: ...")
         }
     }
 
@@ -173,10 +173,10 @@ on worker → skipped because no workers found
 
 ``` bash
 # .env (lines 115-152)
-LOCALAI_URL=http://localhost:8080
-LOCALAI_MODEL=gpt-3.5-turbo
-LOCALAI_TIMEOUT=30s
-LOCALAI_ENABLED=true
+ollama_URL=http://localhost:8080
+ollama_MODEL=gpt-3.5-turbo
+ollama_TIMEOUT=30s
+ollama_ENABLED=true
 
 OLLAMA_URL=http://localhost:11434
 OLLAMA_MODEL=qwen2.5:0.5b
@@ -184,7 +184,7 @@ OLLAMA_TIMEOUT=30s
 OLLAMA_ENABLED=true
 
 # pkg/config/config.go (lines ~475+)
-viper.SetDefault("LOCALAI_URL", "http://localhost:8080")
+viper.SetDefault("ollama_URL", "http://localhost:8080")
 viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
 ```
 
@@ -194,13 +194,13 @@ viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
 
 # ## 1.6 Testing Infrastructure (EXISTING ✅)
 
-**File**: `pkg/orchestrator/e2e_localai_test.go` (350+ lines)
+**File**: `pkg/orchestrator/e2e_ollama_test.go` (350+ lines)
 
 **What exists**:
 
 ``` go
-// Test 1: Direct LocalAI generation
-func TestE2E_LocalAI_DirectGeneration(t *testing.T) { ... }
+// Test 1: Direct ollama generation
+func TestE2E_ollama_DirectGeneration(t *testing.T) { ... }
 
 // Test 2: Direct Ollama generation
 func TestE2E_Ollama_DirectGeneration(t *testing.T) { ... }
@@ -229,10 +229,10 @@ func TestE2E_BackendComparison(t *testing.T) { ... }
 // FILE: pkg/orchestrator/http_worker_adapter.go (NEW)
 
 type HttpBackendWorker struct {
-    ID          string              // Virtual worker ID (e.g., "http-localai-big")
-    Backend     string              // "localai" or "ollama"
+    ID          string              // Virtual worker ID (e.g., "http-ollama-big")
+    Backend     string              // "ollama" or "ollama"
     Tier        string              // "big", "small", "micro"
-    Client      InferenceBackend    // Reference to OllamaClient or LocalAIClient
+    Client      InferenceBackend    // Reference to OllamaClient or ollamaClient
     HealthURL   string              // Health endpoint URL
     LastHealth  time.Time           // Last successful health check
     Healthy     bool                // Current health status
@@ -296,10 +296,10 @@ func (s *Server) executeHttpBackendInference(
     job job,
     backendName string,
 ) (*CascadeResult, error) {
-    // Select appropriate HTTP client (localai vs ollama)
+    // Select appropriate HTTP client (ollama vs ollama)
     var client InferenceBackend
-    if backendName == "localai" {
-        client = s.localaiClient
+    if backendName == "ollama" {
+        client = s.ollamaClient
     } else if backendName == "ollama" {
         client = s.ollamaClient
     } else {
@@ -357,17 +357,17 @@ func NewServer(...) (*Server, error) {
 
 // NEW FUNCTION
 func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
-    // Register LocalAI as "big" tier if enabled and healthy
-    if s.localaiClient != nil {
-        if err := s.localaiClient.Health(ctx); err == nil {
+    // Register ollama as "big" tier if enabled and healthy
+    if s.ollamaClient != nil {
+        if err := s.ollamaClient.Health(ctx); err == nil {
             nodeOpts := noderegistry.NodeOptions{
                 Tier:      "big",
                 Models:    []string{"gpt-3.5-turbo"},
-                Backends:  []string{"localai"},
+                Backends:  []string{"ollama"},
                 WarmCache: true,
             }
-            s.Registry.Register("http-localai-big", "127.0.0.1", "", nodeOpts)
-            logging.Logger.Sugar().Infof("✅ Registered LocalAI as virtual worker tier=big")
+            s.Registry.Register("http-ollama-big", "127.0.0.1", "", nodeOpts)
+            logging.Logger.Sugar().Infof("✅ Registered ollama as virtual worker tier=big")
         }
     }
 
@@ -408,8 +408,8 @@ in registry
 // NEW FUNCTION
 func (s *Server) startHttpBackendHeartbeats(ctx context.Context) {
     // Start goroutines for health checks
-    if s.localaiClient != nil {
-        go s.heartbeatHttpBackend(ctx, "http-localai-big", s.localaiClient, 30*time.Second)
+    if s.ollamaClient != nil {
+        go s.heartbeatHttpBackend(ctx, "http-ollama-big", s.ollamaClient, 30*time.Second)
     }
     if s.ollamaClient != nil {
         go s.heartbeatHttpBackend(ctx, "http-ollama-small", s.ollamaClient, 30*time.Second)
@@ -504,7 +504,7 @@ if isHttpBackendNode(node) {
 
 ``` go
 func isHttpBackendNode(nodeName string) bool {
-    return strings.HasPrefix(nodeName, "http-localai-") ||
+    return strings.HasPrefix(nodeName, "http-ollama-") ||
            strings.HasPrefix(nodeName, "http-ollama-")
 }
 ```
@@ -517,7 +517,7 @@ func isHttpBackendNode(nodeName string) bool {
 
 **Files to create**: 1. ✍️ `pkg/orchestrator/http_worker_adapter.go`
 (\~150 LOC) - HttpBackendWorker struct - Factory functions for
-LocalAI/Ollama
+ollama/Ollama
 
 **Files to modify**: 1. ✍️ `pkg/orchestrator/server.go` (\~30-40 LOC
 added) - Add registerHttpBackendWorkers() call - Add
@@ -525,7 +525,7 @@ startHttpBackendHeartbeats() call - Implement both functions
 
 **Behavior after Phase 1**:
 
-    Query → Cascade → hasActiveWorkerTier("big") → Finds virtual LocalAI worker ✅
+    Query → Cascade → hasActiveWorkerTier("big") → Finds virtual ollama worker ✅
             ↓
             Execute on HTTP backend → Response ✅
 
@@ -563,7 +563,7 @@ LOC) - Integrate heuristics into tier selection
                      Status       Enhancement                
   ------------------ ------------ --------------- ---------- ----------------------------
   HTTP Clients       ✅ Complete  No change       +0         inference_client.go
-  (Ollama/LocalAI)                needed                     
+  (Ollama/ollama)                needed                     
 
   Server             ✅ Partial   Add worker      +40        server.go
   initialization                  registration               
@@ -597,11 +597,11 @@ LOC) - Integrate heuristics into tier selection
 # ## What NOT to duplicate
 
 1.  ✅ **HTTP client initialization** → Already in server.go
-    (NewLocalAIClient, NewOllamaClient)
+    (NewollamaClient, NewOllamaClient)
 2.  ✅ **Registry interface** → Already generic (Register, List,
     UpdateHeartbeat)
 3.  ✅ **Configuration access** → Use existing Viper pattern
-    (config.LocalAIURL(), etc.)
+    (config.ollamaURL(), etc.)
 4.  ✅ **Tier mapping logic** → Reuse complexity.WorkerTier() function
 5.  ✅ **Logging** → Use existing logging.Logger.Sugar() infrastructure
 6.  ✅ **Error handling** → Follow EH-001 pattern (fmt.Errorf with %w)
@@ -614,7 +614,7 @@ LOC) - Integrate heuristics into tier selection
     - Location: worker_cascade.go line 1172
 2.  ⚠️ **SelectWorker()** → Update to return HTTP backend node names
     - Current: Returns gRPC worker addresses
-    - Enhanced: Return "http-localai-big" or "http-ollama-small"
+    - Enhanced: Return "http-ollama-big" or "http-ollama-small"
     - Location: worker_cascade.go
 
 ------------------------------------------------------------------------
@@ -630,10 +630,10 @@ LOC) - Integrate heuristics into tier selection
     executeWorkerCascade() [worker_cascade.go]
       ├─ complexity.WorkerTier() → "big" ✅ (existing)
       ├─ hasActiveWorkerTier("big") → Now checks HTTP workers! ⭐ (CHANGE)
-      ├─ SelectWorker("big") → Returns "http-localai-big" ⭐ (CHANGE)
-      ├─ isHttpBackendNode("http-localai-big") → true ⭐ (NEW)
+      ├─ SelectWorker("big") → Returns "http-ollama-big" ⭐ (CHANGE)
+      ├─ isHttpBackendNode("http-ollama-big") → true ⭐ (NEW)
       ├─ executeHttpBackendInference(ctx, job) ⭐ (NEW)
-      │  ├─ s.localaiClient.Generate(ctx, req)
+      │  ├─ s.ollamaClient.Generate(ctx, req)
       │  └─ Return CascadeResult
       └─ Return response to user ✅
 
@@ -652,12 +652,12 @@ LOC) - Integrate heuristics into tier selection
 ``` go
 // ✅ Configuration loading
 config.LoadAll()
-config.LocalAIEnabled() → bool
-config.LocalAIURL() → string
+config.ollamaEnabled() → bool
+config.ollamaURL() → string
 config.OllamaURL() → string
 
 // ✅ HTTP clients
-NewLocalAIClient(url, model, timeout) → *LocalAIClient
+NewollamaClient(url, model, timeout) → *ollamaClient
 NewOllamaClient(url, model, timeout) → *OllamaClient
 client.Generate(ctx, req) → GenerateResponse
 client.Health(ctx) → error
@@ -709,7 +709,7 @@ Exit code: 1
 ``` bash
 $ ./fluxibri ask "what is 2+2?"
 ✅ [CASCADE_INIT] Initial tier selection: big
-✅ [WORKER_SELECT] Worker node selected: http-localai-big
+✅ [WORKER_SELECT] Worker node selected: http-ollama-big
 ✅ [HTTP_INFERENCE] HTTP backend inference successful
 Response: "2 + 2 = 4"
 Exit code: 0
@@ -720,7 +720,7 @@ Exit code: 0
 ``` bash
 $ ./fluxibri ask "explain quantum computing"
 ✅ [CASCADE_INIT] Initial tier selection: big
-✅ [WORKER_SELECT] Worker node selected: http-localai-big
+✅ [WORKER_SELECT] Worker node selected: http-ollama-big
 ✅ [HTTP_BACKEND_INFERENCE] Direct inference (latency: 2345ms)
 Response: "Quantum computing uses quantum bits..."
 Exit code: 0
@@ -746,7 +746,7 @@ type TierStrategy interface {
 
 // Usage
 strategy := NewHttpBackendTierStrategy()
-tier := strategy.GetTierFor("localai", "gpt-3.5-turbo") // → "big"
+tier := strategy.GetTierFor("ollama", "gpt-3.5-turbo") // → "big"
 ```
 
 # ## 2. Consolidate health checking

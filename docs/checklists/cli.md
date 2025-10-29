@@ -1,5 +1,5 @@
 > **Relevance assessment (2025-10-23):** Checklist still applies until
-> CLI delegates to LocalAI/Ollama helpers; keep active and revise after
+> CLI delegates to ollama/Ollama helpers; keep active and revise after
 > adapter merge.
 
 # CLI Implementation Checklist
@@ -71,7 +71,7 @@ go build -o ask_bin ./cmd/ask
 **Test command:**
 
 ``` bash
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin &
 ./ask_bin "What is 2+2?"
 ```
@@ -82,7 +82,7 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 
 -   [ ] Simple query: `./ask_bin "hello"`
 -   [ ] Verbose flag: `./ask_bin -v "hello"`
--   [ ] Backend override: `./ask_bin -backend localai "hello"`
+-   [ ] Backend override: `./ask_bin -backend ollama "hello"`
 -   [ ] Timeout override: `./ask_bin -timeout 60s "hello"`
 -   [ ] Interactive mode: `./ask_bin -i`
 
@@ -92,7 +92,7 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 
 # ## Step 6: Test with Full Stack
 
--   [ ] Start Redis: `docker compose up -d redis localai`
+-   [ ] Start Redis: `docker compose up -d redis ollama`
 -   [ ] Start orchestrator with logging
 -   [ ] Run simple queries
 -   [ ] Verify cascade escalation with verbose flag
@@ -146,7 +146,7 @@ go build -o ask_bin ./cmd/ask
 
 ``` bash
 # Terminal 1
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin
 
 # Terminal 2
@@ -157,8 +157,8 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 
 ``` bash
 # Terminal 1
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin
 
 # Terminal 2
@@ -227,7 +227,7 @@ Goodbye!
 **Cause:** Orchestrator not running **Solution:**
 
 ``` bash
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin
 ```
 
@@ -255,7 +255,7 @@ full module path: `github.com/mfahsold/fluxibri_core/...`
   Build          `go build ./cmd/ask`                   0 errors               ⏳
   Simple query   `./ask_bin "hello"`                    Response               ⏳
   Verbose        `./ask_bin -v "hello"`                 Response + \[DEBUG\]   ⏳
-  Backend flag   `./ask_bin -backend localai "hello"`   Response               ⏳
+  Backend flag   `./ask_bin -backend ollama "hello"`   Response               ⏳
   Interactive    `./ask_bin -i`                         Prompt appears         ⏳
   Timeout        `./ask_bin -timeout 60s "hello"`       Response               ⏳
   Cascade        `./ask_bin -v "complex question"`      Tier info visible      ⏳

@@ -5,7 +5,7 @@
 # # Current State
 
 -   ✅ Redis running on port 6379 (healthy)
--   ✅ LocalAI running on port 8080 (starting up)
+-   ✅ ollama running on port 8080 (starting up)
 -   ✅ Build verified clean (0 errors)
 -   ✅ Test scripts prepared
 
@@ -22,11 +22,11 @@ go build ./cmd/orchestrator/orchestrator -o ./orchestrator
 
 ------------------------------------------------------------------------
 
-# ## Phase 2: Wait for LocalAI (2-3 minutes)
+# ## Phase 2: Wait for ollama (2-3 minutes)
 
 ``` bash
-# Monitor LocalAI startup
-docker logs -f fluxibri-localai-1
+# Monitor ollama startup
+docker logs -f fluxibri-ollama-1
 ```
 
 **Watch for:** - `Model already loaded` -
@@ -39,7 +39,7 @@ docker logs -f fluxibri-localai-1
 # ## Phase 3: Start Orchestrator (Terminal 1)
 
 ``` bash
-export FLUXIBRI_BACKEND=localai
+export FLUXIBRI_BACKEND=ollama
 export LOG_LEVEL=debug
 cd /home/codeai/fluxibri_core
 ./orchestrator
@@ -62,7 +62,7 @@ python3 test_cascade.py --check-services
 **Expected:**
 
     ✅ orchestrator is running
-    ✅ localai is running
+    ✅ ollama is running
     ✅ redis is running
     ⚠️  ollama is NOT running
 
@@ -167,12 +167,12 @@ ps aux | grep orchestrator
 curl http://localhost:9000/health
 ```
 
-# ## Problem: LocalAI not responding
+# ## Problem: ollama not responding
 
 **Solution:** Wait for startup (can take 2-3 minutes)
 
 ``` bash
-docker logs fluxibri-localai-1 | tail -20
+docker logs fluxibri-ollama-1 | tail -20
 ```
 
 # ## Problem: "Port already in use"
@@ -181,7 +181,7 @@ docker logs fluxibri-localai-1 | tail -20
 
 ``` bash
 docker compose -p compose -f deploy/compose/docker-compose.yml down
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 ```
 
 # ## Problem: Tests hang or timeout
@@ -198,7 +198,7 @@ python3 test_cascade.py --scenario simple 2>&1 | tee test_output.log
 
 -   [ ] Build compiles successfully
 -   [ ] Docker services started
--   [ ] LocalAI health check passing
+-   [ ] ollama health check passing
 -   [ ] Orchestrator running on port 9000
 -   [ ] Simple query responds correctly
 -   [ ] Medium query responds correctly
@@ -236,7 +236,7 @@ python3 test_cascade.py --scenario simple 2>&1 | tee test_output.log
   Phase                  Duration    Status
   ---------------------- ----------- ---------------
   Build verification     30 sec      Fast ✅
-  LocalAI startup wait   2-3 min     One-time
+  ollama startup wait   2-3 min     One-time
   Orchestrator start     10 sec      Fast ✅
   Simple test            5 sec       Quick ✅
   Medium test            8 sec       Quick ✅
@@ -256,7 +256,7 @@ python3 test_cascade.py --scenario simple 2>&1 | tee test_output.log
 
     SERVICES:
     - Redis: RUNNING ✅
-    - LocalAI: RUNNING ✅
+    - ollama: RUNNING ✅
     - Orchestrator: RUNNING ✅
 
     TESTS:
@@ -285,7 +285,7 @@ python3 test_cascade.py --scenario simple 2>&1 | tee test_output.log
     - Load test with 20+ concurrent queries
     - Integration test with web interface
 2.  **If tests partially pass** ⚠️:
-    - Check logs: `docker logs fluxibri-localai-1`
+    - Check logs: `docker logs fluxibri-ollama-1`
     - Check orchestrator: `docker logs compose-orchestrator-1`
     - Verify metrics endpoint: `curl http://localhost:9000/metrics`
 3.  **If tests fail** ❌:

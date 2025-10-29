@@ -61,7 +61,7 @@ selection 4. ✅ `TestVoiceModeLatency` - Strict latency requirements 5.
 ``` go
 func skipLegacyBackendTests(t *testing.T, testName string) {
     t.Skip("LEGACY: Backend selector replaced by llm-d tier routing (Phase 3). " +
-        "Test '" + testName + "' expects backends.yaml.example with HTTP backend configs (LocalAI, Ollama). " +
+        "Test '" + testName + "' expects backends.yaml.example with HTTP backend configs (ollama, Ollama). " +
         "Phase 3 uses llm-d distributed inference with tier-based routing (micro→small→big). " +
         "Test patterns preserved in docs/technical/guides/Testing_Patterns.md. " +
         "See docs/technical/tasks/LEGACY_TEST_CLEANUP_PLAN.md#task-5-adapt-legacy-backend-selector-tests")

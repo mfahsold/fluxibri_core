@@ -45,7 +45,7 @@ circuit breaker and retry logic **Effort**: 2 hours actual (estimated
     - Generate(): Classify HTTP and network errors
     - GenerateStream(): Classify errors for streaming requests
     - Health(): Classify health check failures as retryable vs fatal
-4.  **`pkg/orchestrator/localai_client.go`**
+4.  **`pkg/orchestrator/ollama_client.go`**
     - Generate(): Replaced manual retry logic with error
         classification
         - Now stops retrying immediately on fatal errors (400, 404)
@@ -103,7 +103,7 @@ Unknown Error             → ErrorTypeUnknown (default: retryable)
 # ## ✅ Retry Decision Making
 
 ``` go
-// Old approach (LocalAIClient before)
+// Old approach (ollamaClient before)
 if resp.StatusCode == 503 || resp.StatusCode == 429 {
     continue // Retry
 }
@@ -148,7 +148,7 @@ if errors.As(classified, &unwrapped) {
 # ## All Tests Passing ✅
 
 ``` bash
-$ go test ./pkg/orchestrator -run "Error|IsRetryable|GetBackoff|OllamaClient|LocalAIClient" -v
+$ go test ./pkg/orchestrator -run "Error|IsRetryable|GetBackoff|OllamaClient|ollamaClient" -v
 === RUN   TestErrorType_String
 --- PASS: TestErrorType_String (0.00s)
 === RUN   TestClassifiedError_Error
@@ -179,8 +179,8 @@ $ go test ./pkg/orchestrator -run "Error|IsRetryable|GetBackoff|OllamaClient|Loc
 --- PASS: TestOllamaClient_Generate (0.00s)
 === RUN   TestOllamaClient_Health
 --- PASS: TestOllamaClient_Health (0.00s)
-=== RUN   TestLocalAIClient_Generate
---- PASS: TestLocalAIClient_Generate (3.00s)
+=== RUN   TestollamaClient_Generate
+--- PASS: TestollamaClient_Generate (3.00s)
 PASS
 ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator  3.081s
 ```
@@ -193,7 +193,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/orchestrator  3.081s
     unreachable
 -   **Context errors**: Canceled, DeadlineExceeded
 -   **Edge cases**: nil errors, wrapped errors, double-classification
--   **Client integration**: OllamaClient and LocalAIClient with new
+-   **Client integration**: OllamaClient and ollamaClient with new
     error handling
 
 # # Impact Analysis
@@ -208,7 +208,7 @@ if err != nil {
 // Problem: Can't distinguish retryable from fatal errors
 // Caller doesn't know if it should retry
 
-// LocalAIClient.Generate() - Manual retry
+// ollamaClient.Generate() - Manual retry
 if resp.StatusCode == 503 || resp.StatusCode == 429 {
     continue // Retry
 }
@@ -226,7 +226,7 @@ if err != nil {
 }
 // Benefit: Caller can check IsRetryable() and GetBackoff()
 
-// LocalAIClient.Generate() - Intelligent retry
+// ollamaClient.Generate() - Intelligent retry
 classified := ClassifyHTTPError(resp.StatusCode, err)
 if !IsRetryable(classified) {
     return GenerateResponse{}, classified // Stop immediately on fatal errors
@@ -318,7 +318,7 @@ case ErrorTypeFatal:
 # ## Lines Modified
 
 -   `inference_client.go`: \~15 lines modified
--   `localai_client.go`: \~25 lines modified
+-   `ollama_client.go`: \~25 lines modified
 -   `inference_client_test.go`: \~6 lines modified
 -   **Total**: \~46 lines modified
 
@@ -457,8 +457,8 @@ Use error classification for smart dependency waits - Create
 `WaitForDependencies()` with error-aware retry - Distinguish "service
 down" (retryable) from "misconfigured" (fatal)
 
-**This Week (4-6 hours):** 2. ❌ **LocalAI Middleware** - THE CRITICAL
-ONE - Route LocalAI requests through orchestrator - Use error
+**This Week (4-6 hours):** 2. ❌ **ollama Middleware** - THE CRITICAL
+ONE - Route ollama requests through orchestrator - Use error
 classification for smart routing - Enable circuit breaker and retry
 patterns
 
@@ -475,8 +475,8 @@ classification 5. ❌ **Metrics** - Track error rates by ErrorType
 -   [x] Network errors classified (timeout, connection refused, etc.)
 -   [x] Context errors handled (Canceled, DeadlineExceeded)
 -   [x] OllamaClient uses error classification
--   [x] LocalAIClient uses error classification
--   [x] LocalAIClient stops retrying fatal errors immediately
+-   [x] ollamaClient uses error classification
+-   [x] ollamaClient stops retrying fatal errors immediately
 -   [x] All tests passing (100%)
 -   [x] Backward compatible (no breaking changes)
 -   [x] Foundation ready for circuit breaker and retry logic
@@ -486,7 +486,7 @@ classification 5. ❌ **Metrics** - Track error rates by ErrorType
 -   **Implementation**: `pkg/orchestrator/errors.go`
 -   **Tests**: `pkg/orchestrator/errors_test.go`
 -   **Usage**: `pkg/orchestrator/inference_client.go`,
-    `pkg/orchestrator/localai_client.go`
+    `pkg/orchestrator/ollama_client.go`
 -   **Plan**: `INTEGRATION_IMPLEMENTATION_PLAN.md`
 -   **Previous**: `INTEGRATION_QUICKWINS.md` (Streaming Support)
 

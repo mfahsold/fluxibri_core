@@ -14,7 +14,7 @@ execution works correctly with the corrected model configuration.
 curl -s http://localhost:11434/api/tags | jq '.models[].name'
 # Expected output: qwen2.5:0.5b
 
-# Check LocalAI models
+# Check ollama models
 curl -s http://localhost:8080/v1/models | jq '.data[].id'
 # Expected output: qwen3-0.6b
 ```
@@ -54,9 +54,9 @@ redis-cli KEYS "fluxibri:jobs:*" | head -5
 
 ``` bash
 # Verify .env has correct model names
-grep "LOCALAI_MODEL\|OLLAMA_MODEL" /home/codeai/fluxibri_core/.env
+grep "ollama_MODEL\|OLLAMA_MODEL" /home/codeai/fluxibri_core/.env
 # Expected:
-# LOCALAI_MODEL=qwen3-0.6b
+# ollama_MODEL=qwen3-0.6b
 # OLLAMA_MODEL=qwen2.5:0.5b
 ```
 
@@ -65,7 +65,7 @@ grep "LOCALAI_MODEL\|OLLAMA_MODEL" /home/codeai/fluxibri_core/.env
 ``` bash
 # Verify docker-compose has model env vars
 grep -A 5 "x-container-env" /home/codeai/fluxibri_core/deploy/compose/docker-compose.yml | grep -E "MODEL|URL"
-# Expected: Should show LOCALAI_MODEL and OLLAMA_MODEL
+# Expected: Should show ollama_MODEL and OLLAMA_MODEL
 ```
 
 ------------------------------------------------------------------------
@@ -117,9 +117,9 @@ sleep 10
 # Check initialization logs
 docker logs $ORCH_NEW | grep -E "initialized|Registered|model=" | head -20
 # Expected:
-# ✅ LocalAI client initialized: ... model=qwen3-0.6b
+# ✅ ollama client initialized: ... model=qwen3-0.6b
 # ✅ Ollama client initialized: ... model=qwen2.5:0.5b
-# ✅ Registered LocalAI as virtual worker
+# ✅ Registered ollama as virtual worker
 # ✅ Registered Ollama as virtual worker (x2)
 ```
 
@@ -202,7 +202,7 @@ In orchestrator logs, look for these success patterns:
 
 ``` text
 ✅ POSITIVE INDICATORS:
-- "LocalAI client initialized: ... model=qwen3-0.6b"
+- "ollama client initialized: ... model=qwen3-0.6b"
 - "Ollama client initialized: ... model=qwen2.5:0.5b"
 - "🔍 [WORKER_SELECT] Worker selected"
 - "📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend"
@@ -264,7 +264,7 @@ docker logs $ORCH | grep -c 'tier.*micro'
 echo "Small tier (Ollama) uses:"
 docker logs $ORCH | grep -c 'tier.*small'
 
-echo "Big tier (LocalAI) uses:"
+echo "Big tier (ollama) uses:"
 docker logs $ORCH | grep -c 'tier.*big'
 
 # Expected distribution should be roughly:
@@ -303,14 +303,14 @@ Complete all checks to confirm cascade execution is working:
 # ## Infrastructure Checks
 
 -   [ ] Ollama running on port 11434
--   [ ] LocalAI running on port 8080
+-   [ ] ollama running on port 8080
 -   [ ] Redis running on port 6379
 -   [ ] API Server running on port 8100
 -   [ ] Orchestrator running on port 9000
 
 # ## Configuration Checks
 
--   [ ] `.env` has `LOCALAI_MODEL=qwen3-0.6b`
+-   [ ] `.env` has `ollama_MODEL=qwen3-0.6b`
 -   [ ] `.env` has `OLLAMA_MODEL=qwen2.5:0.5b`
 -   [ ] `docker-compose.yml` has model env vars
 -   [ ] Orchestrator container has correct env vars
@@ -323,7 +323,7 @@ Complete all checks to confirm cascade execution is working:
 
 # ## Orchestrator Initialization Checks
 
--   [ ] Orchestrator logs show "LocalAI client initialized"
+-   [ ] Orchestrator logs show "ollama client initialized"
 -   [ ] Orchestrator logs show "Ollama client initialized"
 -   [ ] Orchestrator logs show all 3 virtual workers registered
 -   [ ] Orchestrator logs show no errors during startup

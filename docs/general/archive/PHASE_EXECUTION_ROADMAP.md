@@ -1,4 +1,4 @@
-# LocalAI Swarm Control - Complete Execution Roadmap
+# ollama Swarm Control - Complete Execution Roadmap
 
 **Total Duration**: 17 days across 5 phases **All Phases**: Ready to
 implement without architectural changes **Foundation**: Complete
@@ -41,7 +41,7 @@ infrastructure analysis done
             │   HTTP EXECUTOR             │
             │   ⏳ PHASE 2 (3 days)       │
             │   executeHttpBackendInf()   │
-            │   Backend: LocalAI/Ollama   │
+            │   Backend: ollama/Ollama   │
             │   Output: response + conf   │
             └──────────────┬──────────────┘
                            │
@@ -63,7 +63,7 @@ infrastructure analysis done
             │   INJECTION #2 + #3         │
             │   SCALING & DISTRIBUTION    │
             │   ⏳ PHASE 3 (5 days)       │
-            │   scaleLocalAIWorkers()     │
+            │   scaleollamaWorkers()     │
             │   distributeModels()        │
             │   Redis queue monitoring    │
             └──────────────┬──────────────┘
@@ -137,7 +137,7 @@ tier for 3 test queries - ✅ Tier selection \<1ms
 
 **What they do**: - Load Balancer: Select best worker based on metrics
 (load, latency, queue length) - HTTP Executor: Execute query on
-LocalAI/Ollama HTTP API, return response + confidence
+ollama/Ollama HTTP API, return response + confidence
 
 **Implementation**:
 
@@ -173,11 +173,11 @@ execution) **Next**: Phase 3 & 4 parallel
 `pkg/orchestrator/server.go:850` (NEW)
 
 **Functions**: -
-`scaleLocalAIWorkers(targetCount int, tier string) error` -
+`scaleollamaWorkers(targetCount int, tier string) error` -
 `distributeModels(workers []*WorkerInfo, models []string) error`
 
 **What they do**: - Worker Scaler: Monitor Redis queue, scale up/down
-LocalAI instances via Docker API - Model Distributor: Distribute models
+ollama instances via Docker API - Model Distributor: Distribute models
 across available workers for load spreading
 
 **Implementation**:
@@ -196,7 +196,7 @@ across available workers for load spreading
 // 4. Ensure each tier has necessary models
 ```
 
-**Deliverables**: - \[ \] `scaleLocalAIWorkers()` with Docker API
+**Deliverables**: - \[ \] `scaleollamaWorkers()` with Docker API
 integration - \[ \] `distributeModels()` with load spreading - \[ \]
 Redis queue monitoring - \[ \] Unit tests (6 cases) - \[ \] Integration
 tests with real Docker
@@ -301,7 +301,7 @@ latency \<15s, P99 \<25s
   1    Tier          1        `server.go`                `selectWorkerTier()`        ✅ READY
        Selection                                                                     
 
-  2    Worker Scaler 3        `server.go:800`            `scaleLocalAIWorkers()`     ⏳ Phase
+  2    Worker Scaler 3        `server.go:800`            `scaleollamaWorkers()`     ⏳ Phase
                                                                                      3
 
   3    Model         3        `server.go:850`            `distributeModels()`        ⏳ Phase
@@ -401,11 +401,11 @@ latency \<15s, P99 \<25s
       - Tier: "big"
 
     Step 2: Worker Selection (Phase 2)
-      - Select: LocalAI-Big-Worker-1
-      - Backend: LocalAI
+      - Select: ollama-Big-Worker-1
+      - Backend: ollama
 
     Step 3: Execution (Phase 2)
-      - POST LocalAI:8080
+      - POST ollama:8080
       - Response: "Quantum systems are..."
       - Confidence: 0.65 (below threshold)
 
@@ -452,11 +452,11 @@ latency \<15s, P99 \<25s
 
     ✅ selectWorkerForQuery() with mock workers
     ✅ executeHttpBackendInference() with mock HTTP
-    ✅ E2E test with real Ollama/LocalAI
+    ✅ E2E test with real Ollama/ollama
 
 # ## Phase 3: Integration Tests with Docker
 
-    ✅ scaleLocalAIWorkers() scales Docker containers
+    ✅ scaleollamaWorkers() scales Docker containers
     ✅ distributeModels() spreads models correctly
     ✅ E2E test: Scale up → model distribution → scale down
 

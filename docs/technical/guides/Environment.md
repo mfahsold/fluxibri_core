@@ -20,8 +20,8 @@ variables are required.
 
 -   `FLUXIBRI_BACKEND`: selects the inference backend for workers.
     Common values:
-    - `localai` (default) -- OpenAI-compatible REST backend served by
-        the LocalAI container (`LOCALAI_ENDPOINT`).
+    - `ollama` (default) -- OpenAI-compatible REST backend served by
+        the ollama container (`ollama_ENDPOINT`).
     - `llama.cpp` -- CPU/Vulkan fallback for constrained nodes or
         embedding-only deployments.
     - `vllm` -- GPU-first backend with automatic batch sizing and
@@ -722,7 +722,7 @@ tests rely on the resulting files.
   `jobs.big`) \|
 | `JOB_QUEUE_VOICE` \| Redis stream for the voice worker queue (default
   `jobs.voice`) \|
-| `FLUXIBRI_BACKEND` \| Backend used by the workers (`localai`,
+| `FLUXIBRI_BACKEND` \| Backend used by the workers (`ollama`,
   `llama.cpp`, `onnx`, `vllm`, `tensorrt`, `llama-server`, `bitnet`) \|
 | `VLLM_ENDPOINT` \| URL of the vLLM/TensorRT server (default
   `http://localhost:8000`) \|
@@ -916,8 +916,8 @@ source without manual tweaks. The helper links the `.onnx.data`
 companion automatically when the variable contains a filename, even if
 the `.onnx` file already exists.
 
-Fluxibri uses the `localai` backend by default so workers talk to the
-LocalAI container via its OpenAI-compatible REST API. Set
+Fluxibri uses the `ollama` backend by default so workers talk to the
+ollama container via its OpenAI-compatible REST API. Set
 `FLUXIBRI_BACKEND=llama.cpp` to switch back to the in-process CGO
 backend, or `FLUXIBRI_BACKEND=onnx` when you want to experiment with
 ONNX or point the workers to a remote GPU server.

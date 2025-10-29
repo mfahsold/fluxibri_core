@@ -145,7 +145,7 @@ Registry - Orchestrator Logic - Observability Stack
     Faster Market Entry:   3 months earlier release
     Adoption:             Lower friction (uses Open Web UI)
     Partnerships:         OpenAI API = 1000s of compatible tools
-    Integration:          Immediate Ollama/LocalAI parity
+    Integration:          Immediate Ollama/ollama parity
 
 # ## Risk Mitigation
 
@@ -317,7 +317,7 @@ review - Strategic adjustments - Go/no-go decision points
 # ## Competitive Advantage
 
     vs Ollama:           Edge-aware energy optimization
-    vs LocalAI:          Multi-device load balancing
+    vs ollama:          Multi-device load balancing
     vs cloud AI (Azure): Privacy-first, offline-capable
     vs Hugging Face:     Real-time energy awareness
 

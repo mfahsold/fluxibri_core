@@ -25,7 +25,7 @@ sleep 15
 ```
 
 **What this does**: - Loads new environment variables
-(LOCALAI_MODEL=qwen3-0.6b, OLLAMA_MODEL=qwen2.5:0.5b) - Restarts
+(ollama_MODEL=qwen3-0.6b, OLLAMA_MODEL=qwen2.5:0.5b) - Restarts
 orchestrator with corrected model configuration - Takes effect
 immediately
 
@@ -41,7 +41,7 @@ ORCH=$(docker ps | grep "orchestrator" | grep -v test | awk '{print $1}')
 docker logs $ORCH | grep -E "qwen3-0.6b|qwen2.5:0.5b" | head -5
 
 # Expected output:
-# ✅ LocalAI client initialized: ... model=qwen3-0.6b ...
+# ✅ ollama client initialized: ... model=qwen3-0.6b ...
 # ✅ Ollama client initialized: ... model=qwen2.5:0.5b ...
 ```
 
@@ -113,8 +113,8 @@ cat CASCADE_EXECUTION_VALIDATION_STEPS.md
 
 ``` bash
 # Verify .env has correct value
-grep LOCALAI_MODEL .env
-# Should show: LOCALAI_MODEL=qwen3-0.6b
+grep ollama_MODEL .env
+# Should show: ollama_MODEL=qwen3-0.6b
 
 # Verify docker-compose has model vars
 grep -A 5 "x-container-env" deploy/compose/docker-compose.yml
@@ -152,7 +152,7 @@ sleep 15
 curl http://localhost:11434/api/tags
 # Should respond with model list
 
-# Check LocalAI
+# Check ollama
 curl http://localhost:8080/v1/models
 # Should respond with model list
 
@@ -173,7 +173,7 @@ sleep 20
 
 1.  **Logs show correct models**:
 
-        ✅ LocalAI client initialized: model=qwen3-0.6b
+        ✅ ollama client initialized: model=qwen3-0.6b
         ✅ Ollama client initialized: model=qwen2.5:0.5b
 
 2.  **Query returns response**:

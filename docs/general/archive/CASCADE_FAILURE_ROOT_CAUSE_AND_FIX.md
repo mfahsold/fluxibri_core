@@ -2,7 +2,7 @@
 
 # # 🎯 What You Asked For
 
-> "Where exactly does Fluxibri intervene in LocalAI and perform task
+> "Where exactly does Fluxibri intervene in ollama and perform task
 > distribution?"
 
 **Answer**: Fluxibri injects orchestration logic at **5 critical
@@ -16,7 +16,7 @@ points** in the cascade pipeline, all already implemented in the code.
   Injection Point Location                   Status          Purpose
   --------------- -------------------------- --------------- -------------------
   1               `server.go:580`            ✅ EXISTS       Initialize HTTP
-                                                             clients (LocalAI,
+                                                             clients (ollama,
                                                              Ollama)
 
   2               `server.go:2544`           ✅ EXISTS       Register backends
@@ -34,7 +34,7 @@ points** in the cascade pipeline, all already implemented in the code.
                                                              gRPC?
 
   6               `worker_cascade.go:1318`   ✅ EXISTS       Direct HTTP call to
-                                                             Ollama/LocalAI
+                                                             Ollama/ollama
 
   7               `worker_cascade.go:700`    ✅ EXISTS       Confidence scoring
                                                              → escalate or
@@ -60,7 +60,7 @@ cause:
 When orchestrator starts, it tries to:
 
 1.  Create Ollama client to `http://localhost:11434`
-2.  Create LocalAI client to `http://localhost:8080`
+2.  Create ollama client to `http://localhost:8080`
 3.  Check health of each backend
 4.  Register as virtual workers
 
@@ -89,7 +89,7 @@ If either backend is down, registration fails. Then when you query:
 curl http://localhost:11434/api/tags
 # Should return: {"models": [...]}
 
-# Check LocalAI
+# Check ollama
 curl http://localhost:8080/v1/models
 # Should return: {"data": [...], "object": "list"}
 ```
@@ -105,10 +105,10 @@ docker run -d -p 11434:11434 \
   --name ollama \
   ollama/ollama
 
-# Terminal 2: Start LocalAI
+# Terminal 2: Start ollama
 docker run -d -p 8080:8080 \
-  --name localai \
-  localai/localai
+  --name ollama \
+  ollama/ollama
 ```
 
 Wait 30 seconds for services to be ready.
@@ -120,7 +120,7 @@ Wait 30 seconds for services to be ready.
 ollama pull qwen2.5:0.5b
 # This downloads ~2GB and may take 5-10 minutes
 
-# LocalAI - should already have models
+# ollama - should already have models
 # Or mount them during container start:
 # docker run -v /path/to/models:/models ...
 ```
@@ -128,10 +128,10 @@ ollama pull qwen2.5:0.5b
 # ## Step 4: Set Environment Variables
 
 ``` bash
-export LOCALAI_ENABLED=true
-export LOCALAI_ADDR=http://localhost:8080
-export LOCALAI_MODEL=gpt-3.5-turbo
-export LOCALAI_TIMEOUT=120s
+export ollama_ENABLED=true
+export ollama_ADDR=http://localhost:8080
+export ollama_MODEL=gpt-3.5-turbo
+export ollama_TIMEOUT=120s
 
 export OLLAMA_ENABLED=true
 export OLLAMA_ADDR=http://localhost:11434
@@ -151,9 +151,9 @@ RUST_LOG=debug ./cmd/orchestrator/orchestrator
 
 Check logs for:
 
-    ✅ LocalAI client initialized: url=http://localhost:8080
+    ✅ ollama client initialized: url=http://localhost:8080
     ✅ Ollama client initialized: url=http://localhost:11434
-    ✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big
+    ✅ Registered ollama as virtual worker: name=http-ollama-big, tier=big
     ✅ Registered Ollama as virtual worker: name=http-ollama-small, tier=small
     ✅ Registered Ollama as virtual worker: name=http-ollama-micro, tier=micro
 
@@ -185,7 +185,7 @@ If successful: You'll see the answer in the terminal.
 netstat -tulpn | grep -E "11434|8080"
 # Should show:
 # tcp  ... 11434  LISTEN  (Ollama)
-# tcp  ... 8080   LISTEN  (LocalAI)
+# tcp  ... 8080   LISTEN  (ollama)
 ```
 
 # ## Check 2: Can orchestrator reach them?
@@ -204,8 +204,8 @@ docker exec orchestrator curl http://ollama:11434/api/tags
 docker exec ollama ollama list
 # Should show: qwen2.5:0.5b  ...
 
-# LocalAI
-docker exec localai ls /models
+# ollama
+docker exec ollama ls /models
 # Should show model files
 ```
 
@@ -252,7 +252,7 @@ docker logs orchestrator -f | grep "http-"
 
 **How Fluxibri "Injects" Orchestration**:
 
-1.  It creates HTTP client objects (`s.localaiClient`, `s.ollamaClient`)
+1.  It creates HTTP client objects (`s.ollamaClient`, `s.ollamaClient`)
 2.  It registers them in the worker registry as virtual nodes
 3.  It keeps them alive with health checks
 4.  It routes queries through the cascade system treating HTTP backends
@@ -273,9 +273,9 @@ When working correctly, you should see:
 $ ./fluxibri ask "what is fluxibri?"
 
 # Logs (if running with RUST_LOG=debug):
-✅ LocalAI client initialized
+✅ ollama client initialized
 ✅ Ollama client initialized
-✅ Registered LocalAI as virtual worker
+✅ Registered ollama as virtual worker
 ✅ Registered Ollama as virtual worker
 📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend, tier=micro
 🚀 [HTTP_BACKEND_EXECUTE] Calling Ollama
@@ -299,13 +299,13 @@ Response time: 2.3s
   Where does Fluxibri inject             5 points across cascade
   orchestration?                         pipeline (all in code)
 
-  Is LocalAI the ultimate frontend?      Yes - registered as
-                                         "http-localai-big" (big tier)
+  Is ollama the ultimate frontend?      Yes - registered as
+                                         "http-ollama-big" (big tier)
 
   How does tier routing work?            Query complexity → tier
                                          selection → cascade escalation
 
-  What was wrong?                        Backends (Ollama/LocalAI) not
+  What was wrong?                        Backends (Ollama/ollama) not
                                          running or not accessible
 
   How to fix?                            Start backends, load models,
@@ -320,7 +320,7 @@ operational, not architectural.
 
 # # 📚 Reference Documents Created
 
-1.  **FLUXIBRI_LOCALAI_INJECTION_GUIDE.md** - Complete technical guide
+1.  **FLUXIBRI_ollama_INJECTION_GUIDE.md** - Complete technical guide
     with exact code citations
 2.  **ORCHESTRATION_INJECTION_POINTS.md** - Detailed flow diagrams and
     configuration

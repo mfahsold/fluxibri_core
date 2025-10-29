@@ -7,7 +7,7 @@ that favors community-driven inference engines and dynamic energy
 awareness. The revised architecture keeps the existing orchestrator core
 while:
 
--   Swapping proprietary inference services for LocalAI and Ollama, both
+-   Swapping proprietary inference services for ollama and Ollama, both
     running on developer-controlled hardware.
 -   Treating photovoltaic (PV) yield and grid CO2 intensity as
     first-class inputs for routing and scheduling.
@@ -21,7 +21,7 @@ while:
 # # Goals and Non-Goals
 
 -   **Goals**
-    - Deliver a clear integration path for LocalAI and Ollama inside
+    - Deliver a clear integration path for ollama and Ollama inside
         the existing multi-backend selector.
     - Normalize Victron Venus (MQTT) telemetry and prepare for OpenEMS
         ingestion.
@@ -45,7 +45,7 @@ while:
   -----------------------------------------------------------------------
   Layer                   Components              Responsibility
   ----------------------- ----------------------- -----------------------
-  Inference Plane         LocalAI, Ollama,        Serve models with
+  Inference Plane         ollama, Ollama,        Serve models with
                           existing llama.cpp      capability metadata
                           adapter                 (quantization, GPU/CPU
                                                   modes, structured
@@ -78,7 +78,7 @@ while:
 ``` mermaid
 flowchart TB
     subgraph Backends["Inference Backends"]
-        LocalAI[LocalAI]
+        ollama[ollama]
         Ollama[Ollama]
         Llama[llama.cpp]
     end
@@ -100,7 +100,7 @@ flowchart TB
         OpenUI[OpenUI Dashboard]
     end
 
-    LocalAI --> Selector
+    ollama --> Selector
     Ollama --> Selector
     Llama --> Selector
     Selector --> Scheduler
@@ -133,15 +133,15 @@ flowchart LR
 
 # ## Component Details
 
--   **LocalAI Adapter**
+-   **ollama Adapter**
     - Runs as a containerized backend using official releases
-        (`ghcr.io/mudler/localai`).
+        (`ghcr.io/mudler/ollama`).
     - Enabled by default in the compose stack; workers connect via
-        `LOCALAI_ENDPOINT`/`FLUXIBRI_BACKEND=localai`.
+        `ollama_ENDPOINT`/`FLUXIBRI_BACKEND=ollama`.
     - Registers with the multi-backend registry through a new adapter
         implementing existing capability interfaces.
     - Supports both CPU and GPU modes by reading model manifests
-        defined in `config/localai/models.yaml`.
+        defined in `config/ollama/models.yaml`.
     - Exposes health endpoints consumed by orchestrator readiness
         checks; structured logging funnels into the central
         observability stack.
@@ -151,7 +151,7 @@ flowchart LR
         REST API, including streaming responses.
     - Model metadata cached in Redis for quick feature checks
         (vision-enabled, quantization, context window).
-    - Runs inside Docker to preserve parity with LocalAI deployments;
+    - Runs inside Docker to preserve parity with ollama deployments;
         Compose profile `local-ollama` extends the default stack.
 -   **Energy Ingest Service**
     - Subscribes to Victron Venus MQTT topics (`N/+/system/...`) using
@@ -193,14 +193,14 @@ flowchart LR
     - Draft ADR capturing the energy-aware shift; align team on
         terminology and success metrics.
     - Extend configuration schemas (`config/*.toml`, `.env.example`)
-        with LocalAI/Ollama endpoints and energy broker URLs.
+        with ollama/Ollama endpoints and energy broker URLs.
     - Update backlog and roadmap entries; ensure `CHANGELOG.md` notes
         the architectural pivot.
 2.  **Phase 1 - Backend Adapters**
-    - Implement LocalAI and Ollama adapters adhering to `TS-002`
+    - Implement ollama and Ollama adapters adhering to `TS-002`
         (table-driven tests) and `TS-003` (parallel tests).
     - Provide mock servers for unit tests; add integration tests gated
-        behind `make test-backend-localai`.
+        behind `make test-backend-ollama`.
     - Update multi-backend selector documentation and include
         capability comparison tables.
 3.  **Phase 2 - Energy Data Plane**
@@ -221,7 +221,7 @@ flowchart LR
     - Create SPA modules for energy dashboards and workload controls.
     - Document how to run OpenUI in tandem with Fluxibri's CLI/TUI
         workflows.
-    - Deliver end-to-end smoke tests that spin up LocalAI + energy
+    - Deliver end-to-end smoke tests that spin up ollama + energy
         ingest + OpenUI.
 6.  **Phase 5 - Hardening and Future Extensions**
     - Introduce OpenEMS adapter behind feature flag, expand CO2 data
@@ -240,15 +240,15 @@ flowchart LR
     - Optional CO2 data providers (Electricity Maps, wattime)
         configured via `.env.local`.
 -   **Build & Install Flow**
-    - Extend `docker-bake.hcl` with `localai` and `ollama` targets;
+    - Extend `docker-bake.hcl` with `ollama` and `ollama` targets;
         quickstart script detects new profiles automatically.
     - `./scripts/quickstart.sh --prepare-only` prompts for
-        LocalAI/Ollama settings and energy broker URLs.
+        ollama/Ollama settings and energy broker URLs.
     - Default quickstart run brings up inference backends, energy
         ingest, TimescaleDB, and OpenUI; use
         `--force-build --prebuild-all` when GPU libraries change.
     - Reference the detailed container setup in
-        `docs/technical/guides/LocalAI_Backend_Integration_Guide.md`.
+        `docs/technical/guides/ollama_Backend_Integration_Guide.md`.
 -   **Runtime Operation**
     - Launch stack via
         `./fluxibri up --non-interactive --quick --profile energy`.
@@ -256,7 +256,7 @@ flowchart LR
     - Use `./fluxibri logs energy-ingest` to observe Victron
         connectivity; automatic retries back off exponentially.
     - Health endpoints:
-        - LocalAI/Ollama: `/healthz`, `/readyz`
+        - ollama/Ollama: `/healthz`, `/readyz`
         - Energy ingest: `/health/live`, `/health/ready`
 -   **Observability**
     - Prometheus scrapes new exporters
@@ -269,7 +269,7 @@ flowchart LR
 
 -   Add table-driven tests for all exported adapter functions with
     `t.Parallel()` to satisfy `.clinerules`.
--   Provide integration tests running LocalAI and Ollama in
+-   Provide integration tests running ollama and Ollama in
     containerized CI jobs (nightly and manual triggers).
 -   Include fixture datasets for Victron MQTT messages and CO2 forecasts
     to support deterministic replay tests.
@@ -281,13 +281,13 @@ flowchart LR
 
 # # Risks and Open Questions
 
--   LocalAI and Ollama model parity: confirm they can run the same model
+-   ollama and Ollama model parity: confirm they can run the same model
     families required by existing workloads; plan fallback to llama.cpp.
 -   Energy data availability: define behavior when PV data is
     unavailable (assume `BROWN`, degrade gracefully).
 -   Security posture: ensure energy APIs and dashboards respect existing
     auth; evaluate need for network segmentation.
--   Licensing: verify OSS licenses (LocalAI, Ollama, OpenUI) align with
+-   Licensing: verify OSS licenses (ollama, Ollama, OpenUI) align with
     Fluxibri distribution policies.
 -   Scaling: evaluate horizontal scaling strategies for energy ingest
     under large fleets (sharding MQTT subscriptions, caching).
@@ -298,7 +298,7 @@ flowchart LR
     foundational multi-backend design.
 -   `docs/technical/architecture/Worker_Architecture_Status.md` - worker
     lifecycle details relevant to scheduler changes.
--   LocalAI project: https://github.com/mudler/LocalAI
+-   ollama project: https://github.com/mudler/ollama
 -   Ollama project: https://github.com/ollama/ollama
 -   Victron Venus Grafana stack:
     https://github.com/victronenergy/venus-docker-grafana

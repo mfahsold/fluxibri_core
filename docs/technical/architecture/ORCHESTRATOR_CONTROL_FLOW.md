@@ -72,8 +72,8 @@ word count
 
     TIER ASSIGNMENT:
     ├─ score < 0.3   → tier = "micro"   (Ollama/TinyLLM, ~1.1B params, 4-5s latency)
-    ├─ 0.3 ≤ score < 0.6 → tier = "small"   (LocalAI Small, ~7B params, 8-10s latency)
-    └─ score ≥ 0.6   → tier = "big"     (LocalAI Big, ~13B+ params, 15-20s latency)
+    ├─ 0.3 ≤ score < 0.6 → tier = "small"   (ollama Small, ~7B params, 8-10s latency)
+    └─ score ≥ 0.6   → tier = "big"     (ollama Big, ~13B+ params, 15-20s latency)
 
 **Output**: Worker tier string (micro/small/big)
 
@@ -93,7 +93,7 @@ acceleration)
     [Tier Selected]
         ↓
     [Get Worker Address from Registry]
-        ├─ Virtual workers: HTTP endpoint (LocalAI, Ollama)
+        ├─ Virtual workers: HTTP endpoint (ollama, Ollama)
         └─ Real gRPC workers: gRPC address from Redis
         ↓
     [Apply System Prompt Suffix]
@@ -103,7 +103,7 @@ acceleration)
         ↓
     [Execute on Worker Backend]
         ├─ gRPC protocol: pb.CompletionRequest → pb.CompletionResponse
-        ├─ HTTP protocol: /v1/completions (LocalAI, Ollama)
+        ├─ HTTP protocol: /v1/completions (ollama, Ollama)
         └─ Timeout: tier-specific (micro=10s, small=15s, big=30s)
         ↓
     [Measure Confidence Score]
@@ -179,10 +179,10 @@ type CascadeHints struct {
 
 **Virtual Workers** (HTTP backends):
 
-    LocalAI (Port 8080):
-        ├─ http-localai-micro
-        ├─ http-localai-small
-        └─ http-localai-big
+    ollama (Port 8080):
+        ├─ http-ollama-micro
+        ├─ http-ollama-small
+        └─ http-ollama-big
 
     Ollama (Port 11434):
         ├─ http-ollama-micro
@@ -193,7 +193,7 @@ type CascadeHints struct {
 ``` go
 // Each backend registered as pseudo-worker with tier metadata
 Backend{
-    Name: "http-localai-big",
+    Name: "http-ollama-big",
     Type: "http",
     Tier: "big",
     Metrics: PerformanceMetrics{
@@ -483,7 +483,7 @@ X-Energy-Priority: latency; weight=70
 
 # # Worker Communication Protocols
 
-# ## HTTP Backend Communication (LocalAI, Ollama)
+# ## HTTP Backend Communication (ollama, Ollama)
 
 **Location**: `pkg/workerutil/http_worker.go`
 
@@ -570,7 +570,7 @@ message CompletionResponse {
 **Step 3: Worker Selection**
 
     tier = "small"
-    backend = "http-localai-small" (LocalAI 7B model)
+    backend = "http-ollama-small" (ollama 7B model)
     timeout = 15 seconds
     max_tokens = 256 * 1.0 = 256
 

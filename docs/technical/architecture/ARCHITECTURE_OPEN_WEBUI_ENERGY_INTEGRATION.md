@@ -11,7 +11,7 @@ This document defines the **complete Phase 1+ architecture** combining:
 2.  🔄 **Energy-Aware Backend Selection** (IN PROGRESS)
     - Energy signal flow (API → Orchestrator → Backend Selector)
     - Tier cascade with energy constraints (llm-d micro/small/big)
-    - Multi-backend routing (Ollama + LocalAI + future vLLM/SGLang)
+    - Multi-backend routing (Ollama + ollama + future vLLM/SGLang)
 3.  🎯 **llm-d Tier System** (ACTIVE)
     - Query complexity classification
     - Dynamic tier escalation (micro → small → big)
@@ -70,7 +70,7 @@ end users
     - Gap: Not wired into llm-d cascade flow
 3.  **Multi-Backend Selection**
     - Current: Ollama-only (direct connection)
-    - Required: Backend selector choosing Ollama vs LocalAI vs vLLM
+    - Required: Backend selector choosing Ollama vs ollama vs vLLM
     - Code exists: `backend_selector.go` with 6-phase selection
     - Gap: Not invoked from `determineLLMDTier()`
 
@@ -138,33 +138,33 @@ end users
     │     Phase 1: Filter by Hard Constraints                               │
     │       - Air-gap: false (internet OK)                                  │
     │       - Hardware: CPU + Vulkan GPU available                          │
-    │       - Candidates: [ollama-micro, ollama-small, localai-small,       │
-    │                      localai-big, vllm-mistral-7b]                    │
+    │       - Candidates: [ollama-micro, ollama-small, ollama-small,       │
+    │                      ollama-big, vllm-mistral-7b]                    │
     │      ↓                                                                 │
     │     Phase 2: Selection Rules                                          │
     │       - Voice Mode: false (not low-latency requirement)               │
     │       - Structured Output: false (free-form text)                     │
     │       - Energy Constraint: false (75% battery + 1200W solar)          │
     │       - Complexity: MEDIUM → prefer SMALL/BIG tiers                   │
-    │       - Candidates: [ollama-small, localai-small, localai-big]        │
+    │       - Candidates: [ollama-small, ollama-small, ollama-big]        │
     │      ↓                                                                 │
     │     Phase 3: Feature Matching                                         │
     │       - Required: None                                                │
     │       - Preferred: Radix Attention (KV-cache reuse)                   │
-    │       - Candidates: [localai-small, localai-big] (Radix support)      │
+    │       - Candidates: [ollama-small, ollama-big] (Radix support)      │
     │      ↓                                                                 │
     │     Phase 4: Energy Budget Filtering                                  │
     │       - Available Budget: 50,000 mW·s (from solar forecast)           │
     │       - Estimated Consumption (200 tokens):                           │
-    │         * localai-small: 500 mW/tok × 200 = 100,000 mW·s ❌          │
-    │         * localai-big: 1000 mW/tok × 200 = 200,000 mW·s ❌           │
+    │         * ollama-small: 500 mW/tok × 200 = 100,000 mW·s ❌          │
+    │         * ollama-big: 1000 mW/tok × 200 = 200,000 mW·s ❌           │
     │       - Energy Mode: "advisory" (allow overrun with warning)          │
-    │       - Candidates: [localai-small] (most efficient of remaining)     │
+    │       - Candidates: [ollama-small] (most efficient of remaining)     │
     │      ↓                                                                 │
     │     Phase 5: Latency SLA Enforcement                                  │
     │       - SLA: 15000ms (from X-Energy-Budget header)                    │
-    │       - localai-small P95: 8000ms ✅                                  │
-    │       - Candidates: [localai-small]                                   │
+    │       - ollama-small P95: 8000ms ✅                                  │
+    │       - Candidates: [ollama-small]                                   │
     │      ↓                                                                 │
     │     Phase 6: Score & Rank                                             │
     │       - Priority: latency (weight=70%)                                │
@@ -172,10 +172,10 @@ end users
     │         * Latency: (15000-8000)/15000 × 70% = 32.7%                   │
     │         * Energy: (100-50)/100 × 30% = 15%                            │
     │         * Total Score: 47.7%                                          │
-    │       - Selected: localai-small                                       │
+    │       - Selected: ollama-small                                       │
     │      ↓                                                                 │
     │  4️⃣ llm-d Tier Cascade Execution                                      │
-    │     Initial Tier: SMALL → Backend: localai-small                      │
+    │     Initial Tier: SMALL → Backend: ollama-small                      │
     │      ↓                                                                 │
     │     POST http://localhost:8080/v1/completions                         │
     │     {                                                                  │
@@ -186,14 +186,14 @@ end users
     │      ↓                                                                 │
     │     Success? → Stream tokens back to API Server                       │
     │     Failure? → Escalate to BIG tier                                   │
-    │               → Backend: localai-big (GPU)                            │
+    │               → Backend: ollama-big (GPU)                            │
     │               → Retry with higher quality model                       │
     └───────────────────────────────────────────────────────────────────────┘
              ↓
     ┌───────────────────────────────────────────────────────────────────────┐
     │                    BACKEND EXECUTION LAYER                            │
     ├───────────────────────────────────────────────────────────────────────┤
-    │  LocalAI (Port 8080) - CPU + Vulkan GPU                              │
+    │  ollama (Port 8080) - CPU + Vulkan GPU                              │
     │      ↓                                                                 │
     │  Model: mistral-7b-instruct-v0.2.Q4_K_M.gguf                          │
     │  Hardware: Vulkan GPU offload (20 layers)                             │
@@ -207,7 +207,7 @@ end users
     ┌───────────────────────────────────────────────────────────────────────┐
     │                     RESPONSE STREAMING                                │
     ├───────────────────────────────────────────────────────────────────────┤
-    │  LocalAI → Orchestrator (SSE stream)                                  │
+    │  ollama → Orchestrator (SSE stream)                                  │
     │  Orchestrator → API Server (gRPC stream)                              │
     │  API Server → Open WebUI (SSE stream)                                 │
     │  Open WebUI → Browser (WebSocket)                                     │
@@ -520,10 +520,10 @@ func (s *Server) GenerateStreamLLMD(
     switch backend.Name {
     case "http-ollama-micro", "http-ollama-small":
         llmClient = s.llmdOllamaMicro  // or s.llmdOllamaSmall
-    case "http-localai-small":
-        llmClient = s.llmdLocalAISmall
-    case "http-localai-big":
-        llmClient = s.llmdLocalAIBig
+    case "http-ollama-small":
+        llmClient = s.llmdollamaSmall
+    case "http-ollama-big":
+        llmClient = s.llmdollamaBig
     default:
         return status.Errorf(codes.Internal, "unsupported backend: %s", backend.Name)
     }
@@ -616,9 +616,9 @@ routing
 **Tasks**: 1. Modify `GenerateStreamLLMD()` to build `SelectionOptions`
 from energy signals 2. Invoke `backendSelector.SelectBackend()` instead
 of hard-coded client 3. Map selected backend to appropriate `llmClient`
-(Ollama/LocalAI) 4. Add telemetry for backend selection (energy budget,
+(Ollama/ollama) 4. Add telemetry for backend selection (energy budget,
 estimated consumption) 5. Test multi-backend scenarios: - Ollama micro
-(low energy budget) - LocalAI small (medium complexity) - LocalAI big
+(low energy budget) - ollama small (medium complexity) - ollama big
 (high complexity + high energy available)
 
 **Success Criteria**:
@@ -629,15 +629,15 @@ curl ... -H "X-Energy-Budget: 5000; mode=strict" \
   -d '{"model": "llmd-micro", "messages": [...]}'
 # Logs: [BACKEND_SELECTED] backend_name=http-ollama-micro
 
-# Test 2: Medium query + medium energy → LocalAI small
+# Test 2: Medium query + medium energy → ollama small
 curl ... -H "X-Energy-Budget: 100000; mode=dynamic" \
   -d '{"model": "llmd-small", "messages": [...]}'
-# Logs: [BACKEND_SELECTED] backend_name=http-localai-small
+# Logs: [BACKEND_SELECTED] backend_name=http-ollama-small
 
-# Test 3: Complex query + high energy → LocalAI big (GPU)
+# Test 3: Complex query + high energy → ollama big (GPU)
 curl ... -H "X-Energy-Solar: 2000.0" -H "X-Energy-Battery: 90.0" \
   -d '{"model": "llmd-big", "messages": [...]}'
-# Logs: [BACKEND_SELECTED] backend_name=http-localai-big
+# Logs: [BACKEND_SELECTED] backend_name=http-ollama-big
 ```
 
 ------------------------------------------------------------------------
@@ -667,7 +667,7 @@ metadata
     │ - Budget: 100,000 mW·s               │
     │ - Used: 98,000 mW·s (98%)            │
     │ - Tier: SMALL (auto-selected)        │
-    │ - Backend: LocalAI (Vulkan GPU)      │
+    │ - Backend: ollama (Vulkan GPU)      │
     │                                      │
     │ [Switch to Eco Mode] [Details]       │
     └──────────────────────────────────────┘
@@ -774,7 +774,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # Test scenario: Low battery causes tier downgrade and backend switch
 # 1. Initial tier: BIG (complex query)
 # 2. Energy constraint: Battery 18% → downgrade to SMALL
-# 3. Backend: LocalAI small (CPU) instead of big (GPU)
+# 3. Backend: ollama small (CPU) instead of big (GPU)
 # 4. Verify response quality still acceptable
 ```
 
@@ -882,7 +882,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 # ## Issue: Backend selector not invoked
 
-**Symptoms**: - Logs show hard-coded client selection (Ollama/LocalAI) -
+**Symptoms**: - Logs show hard-coded client selection (Ollama/ollama) -
 No `[BACKEND_SELECTED]` log messages - Energy budget ignored
 
 **Diagnosis**:

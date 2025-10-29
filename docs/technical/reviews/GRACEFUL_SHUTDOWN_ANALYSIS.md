@@ -348,7 +348,7 @@ within grace period
        ├─ Closes embedding connections
        └─ Exits
 
-        5. Supporting Services (Redis, LocalAI, Ollama)
+        5. Supporting Services (Redis, ollama, Ollama)
        └─ Exit normally
 
 # ## Actual Shutdown Sequence (Current)

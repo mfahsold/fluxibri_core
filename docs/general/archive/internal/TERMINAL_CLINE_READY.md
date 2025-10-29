@@ -14,7 +14,7 @@ implementation to Cline?"**
 2.  ✅ **Integration Guide** - Complete wiring instructions
 3.  ✅ **Implementation Checklist** - Step-by-step tasks
 4.  ✅ **Test Framework** - Full validation suite
-5.  ✅ **Services Running** - Redis + LocalAI ready
+5.  ✅ **Services Running** - Redis + ollama ready
 
 ------------------------------------------------------------------------
 
@@ -42,7 +42,7 @@ implementation to Cline?"**
 # ## Way 3: With Options
 
 ``` bash
-./ask_bin -backend localai -v -timeout 60s "Your query"
+./ask_bin -backend ollama -v -timeout 60s "Your query"
 ```
 
 → Shows debug info, tier selection, duration
@@ -134,7 +134,7 @@ implementation to Cline?"**
         ↓
     executeWorkerCascade (Escalate)
         ↓
-    LocalAI/Ollama (Generate)
+    ollama/Ollama (Generate)
         ↓
     Response → Terminal
 
@@ -167,7 +167,7 @@ pkg/orchestrator/inference_client.go - Backend clients -
 test_cascade.py - Test framework
 
 **Running:** - orchestrator_bin - Ready to execute (39M) - Redis -
-Running on 6379 - LocalAI - Running on 8080 - Services - All healthy
+Running on 6379 - ollama - Running on 8080 - Services - All healthy
 
 ------------------------------------------------------------------------
 

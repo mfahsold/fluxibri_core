@@ -74,7 +74,7 @@ Create a simple docker-compose.yml that runs the full stack locally.
 # ## Deliverables
 
 -   [ ] `deploy/v2/docker-compose.yml` with orchestrator + HTTP server
--   [ ] Optional: LocalAI or Ollama worker for testing
+-   [ ] Optional: ollama or Ollama worker for testing
 -   [ ] Test: `docker-compose up` works
 -   [ ] Test: `curl http://localhost:8080/health` returns ok
 
@@ -100,7 +100,7 @@ services:
 # Note: Both in same binary for now, launched via cmd/orchestrator/main.go
 
 # Optional workers for testing
-# Could add localai:8080 or ollama:11434 here
+# Could add ollama:8080 or ollama:11434 here
 ```
 
 # ## Success Criteria

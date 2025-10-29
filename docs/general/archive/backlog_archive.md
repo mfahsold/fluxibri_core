@@ -117,7 +117,7 @@ remains for historical reference.
     duplicate unique selling points and logo docs.
 -   ✔ Add a **Projects** section in the documentation navigation and
     move Nerdtime under it.
--   ✔ Document independent offline-LLM startups like Ollama, LocalAI and
+-   ✔ Document independent offline-LLM startups like Ollama, ollama and
     GPT4All for comparison.
 -   ✔ Document a consistent reference style for web citations.
 -   ✔ Added `scripts/make_citation.sh` to fetch snippets and generate

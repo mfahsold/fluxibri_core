@@ -1,25 +1,25 @@
-# Quickstart LocalAI/Ollama Integration - Gap Analysis
+# Quickstart ollama/Ollama Integration - Gap Analysis
 
-**Date**: 2025-10-21 **Context**: LocalAI/Ollama backend integration
+**Date**: 2025-10-21 **Context**: ollama/Ollama backend integration
 (Tasks #1-9) completed, but quickstart.sh needs architectural updates
 
 # # Executive Summary
 
 **Status**: 🔴 **INCOMPLETE** - quickstart.sh is NOT fully prepared for
-LocalAI/Ollama architecture
+ollama/Ollama architecture
 
-**Current State**: - ✅ LocalAI/Ollama services defined in
+**Current State**: - ✅ ollama/Ollama services defined in
 docker-compose.yml (lines 312-373) - ✅ Basic validation added to
-prepare.sh (validate_localai_ollama_backends function) - ✅ Environment
+prepare.sh (validate_ollama_ollama_backends function) - ✅ Environment
 variables configured in .env/.env.example - ❌ **NO model download logic
-for LocalAI/Ollama** - ❌ **NO health check integration** for
-LocalAI/Ollama services - ❌ **NO backend registry loading**
+for ollama/Ollama** - ❌ **NO health check integration** for
+ollama/Ollama services - ❌ **NO backend registry loading**
 validation - ❌ **NO service startup orchestration** (dependency
 order) - ❌ **NO integration tests** for new backends in quickstart flow
 
 **Impact**: Users running
 `./scripts/bootstrap/quickstart.sh && ./fluxibri up --quick` will
-encounter: 1. LocalAI service starts but has NO models loaded → 500
+encounter: 1. ollama service starts but has NO models loaded → 500
 errors 2. Ollama service starts but has NO models pulled → connection
 failures 3. Orchestrator may fail to load backends.yaml → backend
 selection errors 4. No visibility into which backends are actually
@@ -35,35 +35,35 @@ operational
 (lines 962-1006) - Only downloads models for `MODEL_CACHE` paths
 (llama.cpp GGUF files) - Uses `./fluxibri model env --download` command
 
-**Missing**: - ❌ LocalAI model preparation (YAML configs or startup
+**Missing**: - ❌ ollama model preparation (YAML configs or startup
 model pull) - ❌ Ollama model pull commands (`ollama pull llama3:8b`) -
-❌ Validation that LocalAI/Ollama models are actually accessible
+❌ Validation that ollama/Ollama models are actually accessible
 
 **Required Implementation**:
 
 ``` bash
 # In prepare.sh after maybe_download_models()
 
-maybe_pull_localai_models() {
-  if [[ "${LOCALAI_ENABLED:-0}" != "1" ]]; then
+maybe_pull_ollama_models() {
+  if [[ "${ollama_ENABLED:-0}" != "1" ]]; then
     return 0
   fi
 
-  local model="${LOCALAI_MODEL:-phi-2}"
-  local model_dir="${MODEL_CACHE}/localai"
+  local model="${ollama_MODEL:-phi-2}"
+  local model_dir="${MODEL_CACHE}/ollama"
 
 # Check if model config exists or if we need to download
   if [[ ! -f "${model_dir}/${model}.yaml" ]]; then
-    flux_log_info "Preparing LocalAI model configuration for ${model}..."
+    flux_log_info "Preparing ollama model configuration for ${model}..."
     mkdir -p "$model_dir"
 
-# Option 1: Use LocalAI's model gallery (if available)
+# Option 1: Use ollama's model gallery (if available)
 # Option 2: Create minimal YAML config for GGUF model
-# Option 3: Rely on LOCALAI_STARTUP_MODEL env var (current approach)
+# Option 3: Rely on ollama_STARTUP_MODEL env var (current approach)
 
-    flux_log_warn "LocalAI model ${model} not found in ${model_dir}"
-    flux_log_info "Models will be auto-downloaded on first LocalAI startup"
-    flux_log_info "Configure via LOCALAI_STARTUP_MODEL or place YAML in ${model_dir}"
+    flux_log_warn "ollama model ${model} not found in ${model_dir}"
+    flux_log_info "Models will be auto-downloaded on first ollama startup"
+    flux_log_info "Configure via ollama_STARTUP_MODEL or place YAML in ${model_dir}"
   fi
 }
 
@@ -136,7 +136,7 @@ validate_backend_registry() {
 
 # Check that referenced backends exist for worker mappings
   local required_backends=()
-  [[ "${LOCALAI_ENABLED:-0}" == "1" ]] && required_backends+=("localai_cpu" "localai_vulkan")
+  [[ "${ollama_ENABLED:-0}" == "1" ]] && required_backends+=("ollama_cpu" "ollama_vulkan")
   [[ "${OLLAMA_ENABLED:-0}" == "1" ]] && required_backends+=("ollama_default" "ollama_gpu")
 
   for backend in "${required_backends[@]}"; do
@@ -156,10 +156,10 @@ validate_backend_registry() {
 # ## 3. Service Health Checks (MEDIUM PRIORITY)
 
 **Current State**: - docker-compose.yml defines health checks for
-LocalAI and Ollama - NO integration with quickstart flow to wait for
+ollama and Ollama - NO integration with quickstart flow to wait for
 services - `./fluxibri up` may start before backends are ready
 
-**Missing**: - ❌ Wait for LocalAI/Ollama health endpoints before
+**Missing**: - ❌ Wait for ollama/Ollama health endpoints before
 declaring success - ❌ Timeout handling if services don't become
 healthy - ❌ Clear error messages if health checks fail
 
@@ -168,28 +168,28 @@ healthy - ❌ Clear error messages if health checks fail
 ``` bash
 # In deploy.sh or new quickstart/health_check.sh
 
-wait_for_localai_health() {
-  if [[ "${LOCALAI_ENABLED:-0}" != "1" ]]; then
+wait_for_ollama_health() {
+  if [[ "${ollama_ENABLED:-0}" != "1" ]]; then
     return 0
   fi
 
-  local url="${LOCALAI_URL:-http://localhost:8080}"
+  local url="${ollama_URL:-http://localhost:8080}"
   local max_wait=60  # seconds
   local elapsed=0
 
-  flux_log_info "Waiting for LocalAI to be healthy at ${url}..."
+  flux_log_info "Waiting for ollama to be healthy at ${url}..."
 
   while (( elapsed < max_wait )); do
     if curl -sf "${url}/readiness" >/dev/null 2>&1; then
-      flux_log_success "✅ LocalAI is healthy"
+      flux_log_success "✅ ollama is healthy"
       return 0
     fi
     sleep 2
     elapsed=$((elapsed + 2))
   done
 
-  flux_log_error "LocalAI did not become healthy after ${max_wait}s"
-  flux_log_info "Check logs: docker logs compose-localai-1"
+  flux_log_error "ollama did not become healthy after ${max_wait}s"
+  flux_log_info "Check logs: docker logs compose-ollama-1"
   return 1
 }
 
@@ -226,11 +226,11 @@ wait_for_ollama_health() {
 # ## 4. Service Startup Orchestration (LOW PRIORITY)
 
 **Current State**: - docker-compose starts all services in parallel - NO
-explicit dependency ordering for LocalAI/Ollama - May cause race
+explicit dependency ordering for ollama/Ollama - May cause race
 conditions if orchestrator starts before backends
 
 **Missing**: - ❌ Explicit depends_on relationships in
-docker-compose.yml - ❌ Startup sequencing (Redis → LocalAI/Ollama →
+docker-compose.yml - ❌ Startup sequencing (Redis → ollama/Ollama →
 Orchestrator → Workers)
 
 **Recommendation**: Update docker-compose.yml to add:
@@ -241,8 +241,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      localai:
-        condition: service_healthy  # Only if LOCALAI_ENABLED=1
+      ollama:
+        condition: service_healthy  # Only if ollama_ENABLED=1
       ollama:
         condition: service_healthy  # Only if OLLAMA_ENABLED=1
 ```
@@ -256,13 +256,13 @@ enhancement)
 
 **Current PRD Claims** (lines 69-72): \> **Current Status (October
 2025)** \> - 🚧 **Scheduler & Integration Iteration**: Planning
-completed for LocalAI/Ollama energy-aware routing and containerized
+completed for ollama/Ollama energy-aware routing and containerized
 end-to-end tests (see
 docs/technical/plans/Ollama_Energy_Testing_Iteration.md). Implementation
 scheduled next.
 
-**Reality**: - ✅ LocalAI/Ollama adapters implemented (Tasks #1-9) - ✅
-E2E tests created (pkg/orchestrator/e2e_localai_test.go) - ✅ Docker
+**Reality**: - ✅ ollama/Ollama adapters implemented (Tasks #1-9) - ✅
+E2E tests created (pkg/orchestrator/e2e_ollama_test.go) - ✅ Docker
 Compose services configured - ❌ **NOT** integrated into quickstart
 flow - ❌ **NOT** validated end-to-end with `./fluxibri up`
 
@@ -272,8 +272,8 @@ flow - ❌ **NOT** validated end-to-end with `./fluxibri up`
 **Current Status (October 2025)**
 
 **Production validation complete**:
-- ✅ **LocalAI/Ollama Backend Integration** (October 2025): Phase 1 COMPLETE
-  - LocalAI adapter: OpenAI-compatible REST API with streaming support
+- ✅ **ollama/Ollama Backend Integration** (October 2025): Phase 1 COMPLETE
+  - ollama adapter: OpenAI-compatible REST API with streaming support
   - Ollama adapter: REST API for curated model management
   - Docker Compose services with health checks, resource limits
   - E2E test suite (3 test functions, 7 subtests)
@@ -294,7 +294,7 @@ flow - ❌ **NOT** validated end-to-end with `./fluxibri up`
 # ## P0 (Immediate - Blocking Stack Startup)
 
 1.  ✅ Fix `envcompose-helper` binary format error (rebuild)
-2.  ❌ Add LocalAI/Ollama model download logic to `prepare.sh`
+2.  ❌ Add ollama/Ollama model download logic to `prepare.sh`
 3.  ❌ Validate `backends.yaml` exists and is parseable
 4.  ❌ Add health check waits to deployment flow
 
@@ -302,7 +302,7 @@ flow - ❌ **NOT** validated end-to-end with `./fluxibri up`
 
 5.  ❌ Update PRD to reflect actual implementation status
 6.  ❌ Add model pull commands to deployment docs
-7.  ❌ Create troubleshooting guide for LocalAI/Ollama failures
+7.  ❌ Create troubleshooting guide for ollama/Ollama failures
 
 # ## P2 (Medium - Nice to Have)
 
@@ -317,14 +317,14 @@ flow - ❌ **NOT** validated end-to-end with `./fluxibri up`
 # ## Phase 1: Immediate Fixes (30-60 minutes)
 
 1.  Rebuild `envcompose-helper` binary
-2.  Add `maybe_pull_localai_models()` and `maybe_pull_ollama_models()`
+2.  Add `maybe_pull_ollama_models()` and `maybe_pull_ollama_models()`
     to `prepare.sh`
 3.  Add `validate_backend_registry()` to `prepare.sh`
 4.  Test: `./scripts/bootstrap/quickstart.sh --prepare-only`
 
 # ## Phase 2: Deploy Integration (30-45 minutes)
 
-5.  Add `wait_for_localai_health()` and `wait_for_ollama_health()` to
+5.  Add `wait_for_ollama_health()` and `wait_for_ollama_health()` to
     `deploy.sh`
 6.  Update `./fluxibri up` command to wait for backend health
 7.  Test: `./scripts/bootstrap/quickstart.sh && ./fluxibri up --quick`
@@ -332,7 +332,7 @@ flow - ❌ **NOT** validated end-to-end with `./fluxibri up`
 # ## Phase 3: Documentation (15-30 minutes)
 
 8.  Update PRD Section "Current Status" with actual implementation
-9.  Add LocalAI/Ollama troubleshooting to User Guide
+9.  Add ollama/Ollama troubleshooting to User Guide
 10. Document manual model pull commands for offline scenarios
 
 # ## Phase 4: Validation (30 minutes)
@@ -360,21 +360,21 @@ QUICKSTART_ALLOW_DIRTY=1 ./scripts/bootstrap/quickstart.sh
 ./fluxibri up --quick
 
 # 4. Verify services
-docker ps | grep -E "localai|ollama|orchestrator"
-curl -sf http://localhost:8080/readiness  # LocalAI
+docker ps | grep -E "ollama|ollama|orchestrator"
+curl -sf http://localhost:8080/readiness  # ollama
 curl -sf http://localhost:11434/api/tags  # Ollama
 
 # 5. Test inference
 ./fluxibri ask "what is 2+2?"
 
-# Expected: Answer generated via LocalAI or Ollama backend
+# Expected: Answer generated via ollama or Ollama backend
 ```
 
 # ## Integration Test (Comprehensive)
 
 ``` bash
 # Run E2E tests
-go test -tags=e2e ./pkg/orchestrator -run TestE2E_LocalAI -v
+go test -tags=e2e ./pkg/orchestrator -run TestE2E_ollama -v
 go test -tags=e2e ./pkg/orchestrator -run TestE2E_Ollama -v
 
 # Verify backend selection
@@ -387,7 +387,7 @@ go test -tags=e2e ./pkg/orchestrator -run TestE2E_Ollama -v
 # # Conclusion
 
 **The quickstart.sh integration is \~40% complete**. The core
-LocalAI/Ollama code works (adapters, tests, compose), but the
+ollama/Ollama code works (adapters, tests, compose), but the
 **deployment automation is missing**:
 
 -   ❌ Model downloads
@@ -399,5 +399,5 @@ LocalAI/Ollama code works (adapters, tests, compose), but the
 **Blocker for MLP**: YES - users cannot successfully run `./fluxibri up`
 without manual intervention
 
-**Recommendation**: Complete Phases 1-2 before declaring LocalAI/Ollama
+**Recommendation**: Complete Phases 1-2 before declaring ollama/Ollama
 integration "done"

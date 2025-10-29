@@ -6,7 +6,7 @@ updated: 2025-10-21
 
 # Warp-Core Analysis MCP Server
 
-A **gRPC-based Model Context Protocol (MCP) server** that exposes powerful analysis tools for Warp-Core vector search system. Integrates seamlessly with LocalAI+Ollama for LLM-driven analysis and planning.
+A **gRPC-based Model Context Protocol (MCP) server** that exposes powerful analysis tools for Warp-Core vector search system. Integrates seamlessly with ollama+Ollama for LLM-driven analysis and planning.
 
 ## Features
 
@@ -34,7 +34,7 @@ A **gRPC-based Model Context Protocol (MCP) server** that exposes powerful analy
 
 - **gRPC Protocol**: Standard service definitions in `analysis.proto`
 - **MCP Bridge**: Compatible with Claude Code and other MCP clients
-- **Docker Compose**: Runs alongside Prometheus, Ollama, LocalAI
+- **Docker Compose**: Runs alongside Prometheus, Ollama, ollama
 - **Prometheus**: Optional telemetry for energy validation
 
 ## Quick Start
@@ -129,7 +129,7 @@ COMPETITOR_DATA_PATH=/app/competitor-data.json
 
 # Optional: LLM Integration
 OLLAMA_BASE_URL=http://ollama:11434
-LOCALAI_BASE_URL=http://localai:8080
+ollama_BASE_URL=http://ollama:8080
 ```
 
 ### Docker Compose Example
@@ -225,7 +225,7 @@ message CompetitiveAnalysisRequest {
 
 **Concurrency**: Limited by CPU (no explicit rate limiting)
 
-## Integration with LocalAI+Ollama
+## Integration with ollama+Ollama
 
 ### Via MCP Bridge
 

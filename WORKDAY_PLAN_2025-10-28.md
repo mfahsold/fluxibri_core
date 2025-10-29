@@ -26,7 +26,7 @@ updated: 2025-10-28
 - Architecture: "HTTP Backend" → "llm-d Distributed Inference"
 - PRD: Added Phase 3 (llm-d), Phase 14 (Warp-Core), Phase 17 (Observability) as ✅ COMPLETE
 - Setup Guide: 4 new llm-d troubleshooting sections
-- .env.example: Removed LocalAI legacy, added comprehensive llm-d Gateway docs
+- .env.example: Removed ollama legacy, added comprehensive llm-d Gateway docs
 - Single Source of Truth: Old PRD archived, symlink created
 
 ---

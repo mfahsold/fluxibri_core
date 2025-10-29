@@ -141,7 +141,7 @@ FLUXIBRI_REPO_PATH=/app/repo           # Auto-detected
 ``` bash
 PROMETHEUS_URL=http://prometheus:9090  # For energy validation
 OLLAMA_BASE_URL=http://ollama:11434    # For LLM integration
-LOCALAI_BASE_URL=http://localai:8080   # Alternative LLM
+ollama_BASE_URL=http://ollama:8080   # Alternative LLM
 ```
 
 ------------------------------------------------------------------------

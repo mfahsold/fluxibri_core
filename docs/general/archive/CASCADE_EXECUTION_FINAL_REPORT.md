@@ -17,21 +17,21 @@ production deployment.
 
 # ### 1. ✅ Testing & Analysis
 
--   Verified backend infrastructure (Ollama + LocalAI)
+-   Verified backend infrastructure (Ollama + ollama)
 -   Analyzed cascade execution flow from Docker logs
 -   Identified all root causes
 -   Confirmed architecture is production-ready
 
 # ### 2. ✅ Root Cause Analysis
 
--   Root Cause #1: LocalAI model name mismatch (gpt-3.5-turbo →
+-   Root Cause #1: ollama model name mismatch (gpt-3.5-turbo →
     qwen3-0.6b)
 -   Root Cause #2: Ollama model missing at startup (pulled successfully)
 -   Root Cause #3: Configuration not propagating to containers
 
 # ### 3. ✅ Configuration Fixes
 
--   Updated `.env` with correct LocalAI model name
+-   Updated `.env` with correct ollama model name
 -   Pulled Ollama model (qwen2.5:0.5b) - 397 MB downloaded
 -   Updated docker-compose.yml with model environment variables
 -   All fixes applied and ready for deployment
@@ -88,7 +88,7 @@ production deployment.
 
 # ## ✅ What Works (VERIFIED)
 
--   LocalAI HTTP client initialization
+-   ollama HTTP client initialization
 -   Ollama HTTP client initialization
 -   Virtual worker registration (3 nodes)
 -   Tier-based routing
@@ -155,10 +155,10 @@ production deployment.
 # ## Configuration Files (Modified)
 
     .env
-      - Line 117: LOCALAI_MODEL=gpt-3.5-turbo → qwen3-0.6b
+      - Line 117: ollama_MODEL=gpt-3.5-turbo → qwen3-0.6b
 
     deploy/compose/docker-compose.yml
-      - Added: LOCALAI_MODEL: "qwen3-0.6b"
+      - Added: ollama_MODEL: "qwen3-0.6b"
       - Added: OLLAMA_MODEL: "qwen2.5:0.5b"
 
 # ## Documentation Files (Created & Committed)
@@ -227,7 +227,7 @@ production deployment.
     Query: ./fluxibri ask "test"
 
     Expected Logs:
-    ✅ LocalAI client initialized: model=qwen3-0.6b
+    ✅ ollama client initialized: model=qwen3-0.6b
     ✅ Ollama client initialized: model=qwen2.5:0.5b
     ✅ Registered 3 virtual workers
     🔍 [WORKER_SELECT] Worker selected: http-ollama-micro
@@ -262,7 +262,7 @@ production deployment.
 # ## Resource Usage
 
 -   Ollama (qwen2.5:0.5b): \~2-3 GB memory
--   LocalAI (qwen3-0.6b): \~4-6 GB memory
+-   ollama (qwen3-0.6b): \~4-6 GB memory
 -   Orchestrator: \~100-200 MB memory
 
 ------------------------------------------------------------------------

@@ -321,7 +321,7 @@ docker images | grep fluxibri
 # ✓ API Server responding (8100)
 # ✓ Orchestrator registered
 # ✓ Retriever service healthy
-# ✓ LocalAI backend ready
+# ✓ ollama backend ready
 # ✓ Open Web UI accessible (3000)
 ```
 
@@ -333,7 +333,7 @@ docker logs fluxibri-orchestrator-1 --tail=50 -f
 
 # Common issues:
 # - Port already in use → Change port in .env.local
-# - Out of memory → Reduce model layers (LOCALAI_GPU_LAYERS=10)
+# - Out of memory → Reduce model layers (ollama_GPU_LAYERS=10)
 # - Model download timeout → Check HF_TOKEN, network
 # - GPU not available → Remove GPU config, use CPU
 ```
@@ -359,7 +359,7 @@ Once all services are healthy:
     │     → redis-cli -p 6379                    │
     │     → View job queue: KEYS fluxibri:jobs:* │
     │                                              │
-    │  🔍 LocalAI Admin (optional)               │
+    │  🔍 ollama Admin (optional)               │
     │     → http://localhost:8080                │
     │                                              │
     └─────────────────────────────────────────────┘
@@ -392,8 +392,8 @@ Once all services are healthy:
         3. API Server receives request
         4. Orchestrator evaluates query complexity
         5. Orchestrator selects backend:
-       - Simple query → LocalAI (faster)
-       - Complex query → LocalAI with context (RAG)
+       - Simple query → ollama (faster)
+       - Complex query → ollama with context (RAG)
        - Special request → Cascade (micro→small→big)
         6. Backend inference runs
         7. Response streams back via SSE (Server-Sent Events)
@@ -790,10 +790,10 @@ timeout 10 hf auth whoami 2>&1 || echo "⚠️  HF CLI check skipped (network ti
 
 ``` bash
 # Reduce GPU layers
-echo "LOCALAI_GPU_LAYERS=10" >> .env.local
+echo "ollama_GPU_LAYERS=10" >> .env.local
 
 # Or disable GPU entirely
-echo "# LOCALAI_GPU_LAYERS=20" >> .env.local  # Comment out
+echo "# ollama_GPU_LAYERS=20" >> .env.local  # Comment out
 
 # Use CPU-optimized backend
 echo "FLUXIBRI_BACKEND=ollama" >> .env.local
@@ -811,7 +811,7 @@ echo "FLUXIBRI_BACKEND=ollama" >> .env.local
 
 # If all responses slow:
 1. Check if model is still loading
-   docker logs fluxibri-localai-1 | grep -i "loading\|loading model"
+   docker logs fluxibri-ollama-1 | grep -i "loading\|loading model"
 
 2. Check system resources
    docker stats
@@ -1200,7 +1200,7 @@ Adjust `GRPC_KEEPALIVE_TIME` in `.env.local` (increase from default 20s
 2.  **Test BIG Tier Routing**
 
     ``` bash
-# Trigger LocalAI backend (complex query)
+# Trigger ollama backend (complex query)
     curl -X POST http://localhost:8100/v1/chat/completions \
       -d '{
         "model":"auto",
@@ -1213,7 +1213,7 @@ Adjust `GRPC_KEEPALIVE_TIME` in `.env.local` (increase from default 20s
 
 # Watch logs for tier selection
     ./fluxibri logs -f orchestrator | grep -i "CASCADE\|TIER\|COMPLEXITY"
-# Expected: complexity="complex" → initial_tier="big" → backend="localai"
+# Expected: complexity="complex" → initial_tier="big" → backend="ollama"
     ```
 
 3.  **Test Cascade Fallback Logic**

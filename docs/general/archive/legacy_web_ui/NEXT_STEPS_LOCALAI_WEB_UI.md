@@ -2,22 +2,22 @@
 > backend-provider roadmap in `docs/Product_Requirements_Document.md`
 > and supporting integration guides.
 
-# Next Steps: LocalAI + Fluxibri Web UI
+# Next Steps: ollama + Fluxibri Web UI
 
 # # Current State ✅
 
 -   **HTTP Backend Adapter**: Fully implemented and tested (Phase 1 & 2)
--   **Virtual Workers**: 3 backends registered (LocalAI big, Ollama
+-   **Virtual Workers**: 3 backends registered (ollama big, Ollama
     small, Ollama micro)
 -   **Production Stack**: All services running and healthy
--   **LocalAI Version**: v3.0.0 (stable, working)
+-   **ollama Version**: v3.0.0 (stable, working)
 -   **Strategy Document**: Comprehensive plans created
 
 # # What We Need to Do (3 Phases)
 
 ------------------------------------------------------------------------
 
-# # PHASE 1: LocalAI Update (THIS WEEK - \~1 hour)
+# # PHASE 1: ollama Update (THIS WEEK - \~1 hour)
 
 # ## Why Update?
 
@@ -32,12 +32,12 @@
 
 ``` bash
 # Check what's available
-curl -s https://api.github.com/repos/mudler/LocalAI/releases \
+curl -s https://api.github.com/repos/mudler/ollama/releases \
   | jq '.[0] | {tag_name, published_at}'
 
 # Or just pull and check
-docker pull localai/localai:latest
-docker run --rm localai/localai:latest --version
+docker pull ollama/ollama:latest
+docker run --rm ollama/ollama:latest --version
 ```
 
 **Expected**: v3.1.0 or later (as of Oct 2025)
@@ -45,7 +45,7 @@ docker run --rm localai/localai:latest --version
 # ### Step 2: Create Test Branch
 
 ``` bash
-git checkout -b feature/localai-v3.1.0-upgrade
+git checkout -b feature/ollama-v3.1.0-upgrade
 ```
 
 # ### Step 3: Update Single Line in docker-compose.yml
@@ -53,11 +53,11 @@ git checkout -b feature/localai-v3.1.0-upgrade
 ``` bash
 # File: deploy/compose/docker-compose.yml, line 251
 # Change:
-# image: "${LOCALAI_IMAGE:-localai/localai:v3.0.0}"
+# image: "${ollama_IMAGE:-ollama/ollama:v3.0.0}"
 # To:
-# image: "${LOCALAI_IMAGE:-localai/localai:v3.1.0}"
+# image: "${ollama_IMAGE:-ollama/ollama:v3.1.0}"
 
-sed -i 's|localai/localai:v3\.0\.0|localai/localai:v3.1.0|' deploy/compose/docker-compose.yml
+sed -i 's|ollama/ollama:v3\.0\.0|ollama/ollama:v3.1.0|' deploy/compose/docker-compose.yml
 ```
 
 # ### Step 4: Quick Test (5 min)
@@ -79,7 +79,7 @@ curl -s http://localhost:8100/v1/chat/completions \
   -d '{"model":"gpt-3.5-turbo","messages":[{"role":"user","content":"test"}]}' | jq '.choices[0].message.content'
 
 # Check logs for errors
-docker compose -f deploy/compose/docker-compose.yml logs localai | grep -i error | head -5
+docker compose -f deploy/compose/docker-compose.yml logs ollama | grep -i error | head -5
 docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i "registered\|http"
 ```
 
@@ -87,13 +87,13 @@ docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i 
 
 ``` bash
 git add deploy/compose/docker-compose.yml
-git commit -m "chore(localai): update to v3.1.0
+git commit -m "chore(ollama): update to v3.1.0
 
 - Updated docker-compose.yml
 - Verified HTTP backend adapter compatibility
 - All tests passing"
 
-git push origin feature/localai-v3.1.0-upgrade
+git push origin feature/ollama-v3.1.0-upgrade
 # Then create PR and merge
 ```
 
@@ -175,7 +175,7 @@ func getCascadeStatus(c *gin.Context) {
     // TODO: Query orchestrator for active cascade state
     c.JSON(200, gin.H{
         "active_workers": []string{
-            "http-localai-big",
+            "http-ollama-big",
             "http-ollama-small",
         },
         "selected_tier": "big",
@@ -190,7 +190,7 @@ func getWorkerHealth(c *gin.Context) {
     c.JSON(200, gin.H{
         "workers": []map[string]interface{}{
             {
-                "name": "http-localai-big",
+                "name": "http-ollama-big",
                 "tier": "big",
                 "health": "healthy",
                 "latency_ms": 500,
@@ -451,7 +451,7 @@ fluxibri-web:
 
 # ## Week 1: Foundation
 
--   [ ] Update LocalAI to v3.1.0 ✅ (Phase 1)
+-   [ ] Update ollama to v3.1.0 ✅ (Phase 1)
 -   [ ] Start Orchestrator Status API scaffolding
 -   [ ] Begin Next.js project setup
 
@@ -479,7 +479,7 @@ fluxibri-web:
 
     fluxibri_core/
     ├─ deploy/compose/docker-compose.yml
-    │  └─ Update LocalAI version (line 251)
+    │  └─ Update ollama version (line 251)
     │  └─ Add orchestrator-status-api service
     │  └─ Add fluxibri-web service
     ├─ cmd/
@@ -511,9 +511,9 @@ fluxibri-web:
 
 # # Success Criteria ✅
 
-# ## Phase 1 (LocalAI Update)
+# ## Phase 1 (ollama Update)
 
--   [ ] LocalAI v3.1.0 running
+-   [ ] ollama v3.1.0 running
 -   [ ] All endpoints responding
 -   [ ] HTTP backend adapter still working
 -   [ ] No breaking changes detected
@@ -536,7 +536,7 @@ fluxibri-web:
 # ## Overall
 
 -   [ ] All three layers working together
--   [ ] LocalAI unchanged (still at port 8080)
+-   [ ] ollama unchanged (still at port 8080)
 -   [ ] Zero maintenance burden (no fork)
 -   [ ] Docker build chain clean
 
@@ -550,15 +550,15 @@ fluxibri-web:
 ./fluxibri up --quick
 
 # Check status
-docker compose ps | grep -E "(localai|orchestrator|api|web|status)"
+docker compose ps | grep -E "(ollama|orchestrator|api|web|status)"
 
 # View logs
-docker compose logs localai -f
+docker compose logs ollama -f
 docker compose logs orchestrator-status-api -f
 docker compose logs fluxibri-web -f
 
 # Test endpoints
-curl http://localhost:8080/v1/models       # LocalAI
+curl http://localhost:8080/v1/models       # ollama
 curl http://localhost:8100/v1/chat         # API Server
 curl http://localhost:9000/api/cascade     # Status API
 curl http://localhost:3000                 # Web UI
@@ -570,7 +570,7 @@ curl http://localhost:3000                 # Web UI
 
 **Choose ONE to start immediately:**
 
-1.  **Update LocalAI** (safest, quick win) → Run Phase 1 steps above
+1.  **Update ollama** (safest, quick win) → Run Phase 1 steps above
 2.  **Start Status API** (next logical step) → Scaffold
     `cmd/orchestrator-status-api/`
 3.  **Bootstrap Web UI** (most interesting) → Run `create-next-app`
@@ -583,8 +583,8 @@ low-risk enough to start TODAY.
 
 # # Resources
 
--   LocalAI Docs: https://localai.io
--   LocalAI Releases: https://github.com/mudler/LocalAI/releases
+-   ollama Docs: https://ollama.io
+-   ollama Releases: https://github.com/mudler/ollama/releases
 -   Next.js 14 Docs: https://nextjs.org/docs
 -   Shadcn/ui: https://ui.shadcn.com
 -   Gin Framework: https://gin-gonic.com

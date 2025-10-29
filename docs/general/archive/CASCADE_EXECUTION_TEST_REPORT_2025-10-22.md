@@ -5,8 +5,8 @@
 # ## ✅ Was Funktioniert
 
 1.  **HTTP-Backend Integration ist VOLLSTÄNDIG IMPLEMENTIERT**
-    - LocalAI HTTP-Client: ✅ Initialisiert mit
-        `url=http://localai:8080`
+    - ollama HTTP-Client: ✅ Initialisiert mit
+        `url=http://ollama:8080`
     - Ollama HTTP-Client: ✅ Initialisiert mit
         `url=http://ollama:11434`
     - Virtuelle Worker Registrierung: ✅ Funktioniert
@@ -17,7 +17,7 @@
         Node
     - HTTP-Ausführung: ✅ `🚀 [HTTP_BACKEND_EXECUTE]` wird aufgerufen
 3.  **Virtuelle Worker sind registriert**
-    - `http-localai-big` (tier: big) ✅
+    - `http-ollama-big` (tier: big) ✅
     - `http-ollama-small` (tier: small) ✅
     - `http-ollama-micro` (tier: micro) ✅
 
@@ -29,17 +29,17 @@
 
     **Problem**:
 
-    - Orchestrator sucht: `LOCALAI_MODEL=gpt-3.5-turbo` (default)
-    - Verfügbar in LocalAI: `qwen3-0.6b`
+    - Orchestrator sucht: `ollama_MODEL=gpt-3.5-turbo` (default)
+    - Verfügbar in ollama: `qwen3-0.6b`
     - Orchestrator sucht: `OLLAMA_MODEL=qwen2.5:0.5b`
     - Verfügbar in Ollama: `qwen2.5:0.5b` ✅ (gerade gepullt)
 
     **Fehler aus Logs**:
 
-    `text Ollama: model 'qwen2.5:0.5b' not found LocalAI: could not load model /models/gpt-3.5-turbo (File doesn't exist)`
+    `text Ollama: model 'qwen2.5:0.5b' not found ollama: could not load model /models/gpt-3.5-turbo (File doesn't exist)`
     **Root Cause**:
 
-    - `.env` hat `LOCALAI_MODEL=gpt-3.5-turbo` (falsch)
+    - `.env` hat `ollama_MODEL=gpt-3.5-turbo` (falsch)
     - `deploy/compose/docker-compose.yml` exportiert alte
         Variablennamen
     - Orchestrator liest aus `.env` aber alte Instanz lädt alte Werte
@@ -48,9 +48,9 @@
 
     **Status**: 🔧 FIXBAR
 
-    - ✅ `.env` korrigiert: `LOCALAI_MODEL=qwen3-0.6b`
+    - ✅ `.env` korrigiert: `ollama_MODEL=qwen3-0.6b`
     - ✅ `deploy/compose/docker-compose.yml` korrigiert: beide
-        `LOCALAI_MODEL` und `OLLAMA_MODEL` hinzugefügt
+        `ollama_MODEL` und `OLLAMA_MODEL` hinzugefügt
     - ⏳ Orchestrator-Container muss neu gestartet werden---
 
 # # 📋 Detaillierte Test-Ergebnisse
@@ -63,10 +63,10 @@ curl http://localhost:11434/api/tags
 → {"models":[{"name":"qwen2.5:0.5b",...}]}
 ✅ PASS: Ollama antwortet, Modell vorhanden
 
-# LocalAI API
+# ollama API
 curl http://localhost:8080/v1/models
 → {"object":"list","data":[{"id":"qwen3-0.6b","object":"model"}]}
-✅ PASS: LocalAI antwortet, Modell vorhanden
+✅ PASS: ollama antwortet, Modell vorhanden
 ```
 
 # ## Test 2: Orchestrator Backend Initialization
@@ -76,7 +76,7 @@ curl http://localhost:8080/v1/models
 ``` json
 {
   "level": "info",
-  "msg": "✅ LocalAI client initialized: url=http://localai:8080, model=gpt-3.5-turbo, timeout=30s"
+  "msg": "✅ ollama client initialized: url=http://ollama:8080, model=gpt-3.5-turbo, timeout=30s"
 }
 {
   "level": "info",
@@ -84,7 +84,7 @@ curl http://localhost:8080/v1/models
 }
 {
   "level": "info",
-  "msg": "✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big"
+  "msg": "✅ Registered ollama as virtual worker: name=http-ollama-big, tier=big"
 }
 {
   "level": "info",
@@ -153,25 +153,25 @@ mit alten Werten gestartet)
 {
   "msg": "🔍 [WORKER_SELECT] Worker node selected for tier",
   "tier": "big",
-  "selected_node": "http-localai-big",
+  "selected_node": "http-ollama-big",
   "attempt": 2
 }
 ```
 
 ✅ **PASS**: Eskalation zu "big" Tier funktioniert
 
-# ### Step 5: LocalAI Inference Attempt
+# ### Step 5: ollama Inference Attempt
 
 ``` json
 {
   "msg": "❌ [HTTP_INFERENCE_FAILED] HTTP backend inference failed",
-  "backend": "localai",
+  "backend": "ollama",
   "duration_ms": 16476,
-  "error": "LocalAIClient.Generate: API error (status 500): {\"error\":{\"code\":500,\"message\":\"could not load model - all backends returned error: ... unsupported model type /models/gpt-3.5-turbo (should end with .onnx)...\"}}"
+  "error": "ollamaClient.Generate: API error (status 500): {\"error\":{\"code\":500,\"message\":\"could not load model - all backends returned error: ... unsupported model type /models/gpt-3.5-turbo (should end with .onnx)...\"}}"
 }
 ```
 
-❌ **FAIL**: LocalAI kann Modell nicht finden (gpt-3.5-turbo existiert
+❌ **FAIL**: ollama kann Modell nicht finden (gpt-3.5-turbo existiert
 nicht)
 
 ------------------------------------------------------------------------
@@ -200,8 +200,8 @@ funktioniert):
        ↓
         6. Escalation
        → Nächster Tier: "big"
-       → Node: "http-localai-big"
-       → s.localaiClient.Generate(ctx, req)
+       → Node: "http-ollama-big"
+       → s.ollamaClient.Generate(ctx, req)
        → FEHLER: Model nicht vorhanden
        ↓
         7. Final Result
@@ -214,12 +214,12 @@ operativ** (falsche Modellnamen).
 
 # # 🔧 Root Cause Analysis
 
-# ## Ursache 1: LocalAI-Modellname falsch
+# ## Ursache 1: ollama-Modellname falsch
 
   Component            Value                           Status
   -------------------- ------------------------------- ------------
-  `.env` config        `LOCALAI_MODEL=gpt-3.5-turbo`   ❌ FALSCH
-  LocalAI container    `qwen3-0.6b` verfügbar          ✅ RICHTIG
+  `.env` config        `ollama_MODEL=gpt-3.5-turbo`   ❌ FALSCH
+  ollama container    `qwen3-0.6b` verfügbar          ✅ RICHTIG
   Orchestrator sucht   `gpt-3.5-turbo`                 ❌ FALSCH
   Result               Model nicht found               ❌ FEHLER
 
@@ -241,8 +241,8 @@ zeigt alte Logs
 # ## Fix 1: .env Update ✅ DONE
 
 ``` diff
-- LOCALAI_MODEL=gpt-3.5-turbo
-+ LOCALAI_MODEL=qwen3-0.6b
+- ollama_MODEL=gpt-3.5-turbo
++ ollama_MODEL=qwen3-0.6b
 ```
 
 **Datei**: `/home/codeai/fluxibri_core/.env` (line 117)
@@ -250,10 +250,10 @@ zeigt alte Logs
 # ## Fix 2: Docker-Compose Update ✅ DONE
 
 ``` diff
-# Backend endpoints (added 2025-10-21, LocalAI/Ollama integration)
-  LOCALAI_URL: "http://localai:8080"
-+ LOCALAI_MODEL: "qwen3-0.6b"
-  LOCALAI_ENDPOINT: "http://localai:8080"
+# Backend endpoints (added 2025-10-21, ollama/Ollama integration)
+  ollama_URL: "http://ollama:8080"
++ ollama_MODEL: "qwen3-0.6b"
+  ollama_ENDPOINT: "http://ollama:8080"
   OLLAMA_URL: "http://ollama:11434"
 + OLLAMA_MODEL: "qwen2.5:0.5b"
   OLLAMA_ENDPOINT: "http://ollama:11434"
@@ -312,7 +312,7 @@ Nach dem Orchestrator-Restart sollte folgendes getestet werden:
 
 ``` bash
 docker logs $(docker ps | grep orchestrator | awk '{print $1}') | grep "qwen3-0.6b"
-# Expected: ✅ LocalAI client initialized ... model=qwen3-0.6b
+# Expected: ✅ ollama client initialized ... model=qwen3-0.6b
 ```
 
 # ## Test 2: Cascade Query Execution
@@ -358,7 +358,7 @@ docker logs orchestrator | grep -E "initialized|Registered|HTTP_BACKEND"
     │                                         │
     │ 4. HTTP Client Inference ✅             │
     │    - Calls s.ollamaClient.Generate()   │
-    │    - Calls s.localaiClient.Generate()  │
+    │    - Calls s.ollamaClient.Generate()  │
     │                                         │
     │ 5. Confidence Evaluation ✅             │
     │    - Score: 0.0-1.0                    │
@@ -369,7 +369,7 @@ docker logs orchestrator | grep -E "initialized|Registered|HTTP_BACKEND"
     └─────────────────────────────────────────┘
         ↓
     ┌──────────────┬──────────────┐
-    │   OLLAMA     │   LOCALAI    │
+    │   OLLAMA     │   ollama    │
     │  Port 11434  │  Port 8080   │
     ├──────────────┼──────────────┤
     │ qwen2.5:0.5b │ qwen3-0.6b   │
@@ -391,7 +391,7 @@ Confidence-basierte Eskalation - ✅ Virtuelle Worker-Registrierung
 # ## 2. Modellnamen sind die EINZIGE Ursache
 
 Wenn die Modellnamen stimmen, funktioniert alles: - Ollama hat
-`qwen2.5:0.5b` ✅ - LocalAI hat `qwen3-0.6b` ✅ - Orchestrator wird auf
+`qwen2.5:0.5b` ✅ - ollama hat `qwen3-0.6b` ✅ - Orchestrator wird auf
 diese suchen sobald neu gestartet
 
 # ## 3. Die Architektur ist ROBUST
@@ -405,11 +405,11 @@ Response ist ein Fehler (erwartbar)
 # # 📁 Files Modified
 
 1.  `/home/codeai/fluxibri_core/.env` (line 117)
-    - Changed: `LOCALAI_MODEL=gpt-3.5-turbo` →
-        `LOCALAI_MODEL=qwen3-0.6b`
+    - Changed: `ollama_MODEL=gpt-3.5-turbo` →
+        `ollama_MODEL=qwen3-0.6b`
 2.  `/home/codeai/fluxibri_core/deploy/compose/docker-compose.yml`
     (lines 38-41)
-    - Added: `LOCALAI_MODEL: "qwen3-0.6b"`
+    - Added: `ollama_MODEL: "qwen3-0.6b"`
     - Added: `OLLAMA_MODEL: "qwen2.5:0.5b"`
 3.  Created: `/home/codeai/fluxibri_core/.env.cascade` (für manuelle
     Tests)

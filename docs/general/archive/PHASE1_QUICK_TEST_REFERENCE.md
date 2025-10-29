@@ -10,11 +10,11 @@
 ``` bash
 # Terminal 1: Verify system is ready
 docker compose -f deploy/compose/docker-compose.yml ps
-# Should show: localai (running), redis (running), orchestrator (optional)
+# Should show: ollama (running), redis (running), orchestrator (optional)
 
-# Terminal 2: Start orchestrator with LocalAI backend
+# Terminal 2: Start orchestrator with ollama backend
 cd /home/codeai/fluxibri_core
-FLUXIBRI_BACKEND=localai go run ./cmd/orchestrator/main.go
+FLUXIBRI_BACKEND=ollama go run ./cmd/orchestrator/main.go
 
 # Terminal 3: Test tier selection (in another shell)
 ./fluxibri ask "What is 2+2?"
@@ -41,7 +41,7 @@ FLUXIBRI_BACKEND=localai go run ./cmd/orchestrator/main.go
 ```
 
 **Expected Logs**: `[TIER_SELECTION] ... tier=small` **Expected Score**:
-0.3-0.6 **Backend**: LocalAI Small (8-10s)
+0.3-0.6 **Backend**: ollama Small (8-10s)
 
 # ## Test 3: Complex Query → Big Tier
 
@@ -50,7 +50,7 @@ FLUXIBRI_BACKEND=localai go run ./cmd/orchestrator/main.go
 ```
 
 **Expected Logs**: `[TIER_SELECTION] ... tier=big` **Expected Score**: ≥
-0.6 **Backend**: LocalAI Big (15-20s)
+0.6 **Backend**: ollama Big (15-20s)
 
 ------------------------------------------------------------------------
 
@@ -92,7 +92,7 @@ docker logs -f fluxibri-orchestrator-1 | grep "TIER_SELECTION"
 # ## If tier selection doesn't appear
 
 1.  Check orchestrator is running: `docker ps | grep orchestrator`
-2.  Check LocalAI is reachable: `curl http://localhost:8080/v1/models`
+2.  Check ollama is reachable: `curl http://localhost:8080/v1/models`
 3.  Check Redis is running: `redis-cli ping` (should return PONG)
 4.  Check logs: `docker logs fluxibri-orchestrator-1 | grep -i error`
 
@@ -133,8 +133,8 @@ docker logs -f fluxibri-orchestrator-1 | grep "TIER_SELECTION"
 **Tier Assignment**:
 
 -   `score < 0.3`: **MICRO** (Ollama, \~4-5s)
--   `0.3 ≤ score < 0.6`: **SMALL** (LocalAI Small, \~8-10s)
--   `score ≥ 0.6`: **BIG** (LocalAI Big, \~15-20s)
+-   `0.3 ≤ score < 0.6`: **SMALL** (ollama Small, \~8-10s)
+-   `score ≥ 0.6`: **BIG** (ollama Big, \~15-20s)
 
 ------------------------------------------------------------------------
 

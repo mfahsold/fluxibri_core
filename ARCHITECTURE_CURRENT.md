@@ -313,7 +313,7 @@ CHAT_HISTORY_ENABLED=true              # Persist conversations
 
 1. **Query Classification** - Determine query complexity (simple, medium, complex)
 2. **Worker Cascade Routing** - Select appropriate tier (micro → small → big)
-3. **Backend Selection** - Choose LocalAI, Ollama, or llama.cpp
+3. **Backend Selection** - Choose ollama, Ollama, or llama.cpp
 4. **Context Retrieval** - Warp-Core vector search for RAG
 5. **Energy Scheduling** - Optimize for energy consumption
 6. **Load Balancing** - Distribute across available workers
@@ -395,7 +395,7 @@ func ClassifyQuery(query string) Complexity {
 
 [4. Backend Selection]
     ↓ Check tier health
-    ↓ Select backend (LocalAI/Ollama)
+    ↓ Select backend (ollama/Ollama)
     ↓ Check model availability
 
 [5. Inference]
@@ -451,17 +451,17 @@ message QueryResponse {
 
 #### Backend Integration
 
-**LocalAI Client:** `pkg/orchestrator/localai_client.go`
+**ollama Client:** `pkg/orchestrator/ollama_client.go`
 
 ```go
-type LocalAIClient struct {
-    baseURL    string              // http://localai:8080
+type ollamaClient struct {
+    baseURL    string              // http://ollama:8080
     httpClient *http.Client
     timeout    time.Duration
 }
 
-// Chat completion with LocalAI
-func (c *LocalAIClient) ChatCompletion(ctx context.Context, req ChatRequest) (*ChatResponse, error) {
+// Chat completion with ollama
+func (c *ollamaClient) ChatCompletion(ctx context.Context, req ChatRequest) (*ChatResponse, error) {
     url := fmt.Sprintf("%s/v1/chat/completions", c.baseURL)
 
     payload := map[string]interface{}{
@@ -472,7 +472,7 @@ func (c *LocalAIClient) ChatCompletion(ctx context.Context, req ChatRequest) (*C
         "stream":      req.Stream,
     }
 
-    // Send HTTP POST to LocalAI
+    // Send HTTP POST to ollama
     resp, err := c.httpClient.Post(url, "application/json", payloadReader)
     // ... handle response, streaming, errors
 }
@@ -550,7 +550,7 @@ ORCHESTRATOR_GRPC_PORT=9000
 ORCHESTRATOR_ADDR=0.0.0.0:9000
 
 # Backend URLs
-LOCALAI_URL=http://localai:8080
+ollama_URL=http://ollama:8080
 OLLAMA_URL=http://ollama:11434
 
 # Worker tier configuration
@@ -825,7 +825,7 @@ HUGGINGFACE_TOKEN=${HF_TOKEN}
 
 # Your local overrides
 MODEL_CACHE=/srv/fluxibri/models
-FLUXIBRI_BACKEND=localai
+FLUXIBRI_BACKEND=ollama
 API_PORT=8100
 ORCHESTRATOR_ADDR=localhost:9000
 REDIS_URL=redis://localhost:6379/0
@@ -850,7 +850,7 @@ type Config struct {
     OrchestratorPort   int    `mapstructure:"ORCHESTRATOR_GRPC_PORT"`
 
     // Backend settings
-    LocalAIURL         string `mapstructure:"LOCALAI_URL"`
+    ollamaURL         string `mapstructure:"ollama_URL"`
     OllamaURL          string `mapstructure:"OLLAMA_URL"`
     FluxibriBackend    string `mapstructure:"FLUXIBRI_BACKEND"`
 
@@ -957,7 +957,7 @@ services:
       - searxng
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - LOCALAI_URL=http://localai:8080
+      - ollama_URL=http://ollama:8080
       - OLLAMA_URL=http://ollama:11434
     volumes:
       - ./certs:/app/certs:ro
@@ -984,8 +984,8 @@ services:
       - orchestrator
 
   # Inference Backends
-  localai:
-    image: localai/localai:latest
+  ollama:
+    image: ollama/ollama:latest
     ports: ["8080:8080"]
     environment:
       - MODELS_PATH=/models
@@ -1037,13 +1037,13 @@ Docker Network: fluxibri_net
     ├─ orchestrator:9000    (exposed 9000)
     ├─ status_api:9002      (exposed 9002)
     ├─ redis:6379           (exposed 6379)
-    ├─ localai:8080         (exposed 8080)
+    ├─ ollama:8080         (exposed 8080)
     ├─ ollama:11434         (exposed 11434)
     └─ searxng:8888         (exposed 8888)
 
 Service-to-Service DNS:
 - api_server can reach orchestrator:9000
-- orchestrator can reach localai:8080
+- orchestrator can reach ollama:8080
 - orchestrator can reach redis:6379
 - etc.
 ```
@@ -1057,7 +1057,7 @@ services:
   redis:
   orchestrator:
   api_server:
-  localai:
+  ollama:
 # No Ollama, SearxNG, or status_api
 ```
 
@@ -1177,7 +1177,7 @@ COMPOSE_PROJECT_NAME=fluxibri
 MODEL_CACHE=/models
 
 # Backend selection
-FLUXIBRI_BACKEND=localai
+FLUXIBRI_BACKEND=ollama
 
 # Ports
 API_PORT=8100
@@ -1235,9 +1235,9 @@ User: "Explain Fluxibri's energy-aware scheduling"
 [Orchestrator]
     ↓ Build prompt with context
     ↓ Select: Big tier (complex reasoning)
-    ↓ Backend: LocalAI
+    ↓ Backend: ollama
     ↓ HTTP POST
-[LocalAI]
+[ollama]
     ↓ Inference: mistral-7b
     ↓ Generate answer with citations
 [Orchestrator]
@@ -1265,14 +1265,14 @@ User: "Complex query"
 [Orchestrator]
     ↓ Detect failure
     ↓ Fallback: Small tier
-    ↓ Backend: LocalAI (qwen2.5-3b)
-[LocalAI - Small]
+    ↓ Backend: ollama (qwen2.5-3b)
+[ollama - Small]
     ✗ Fails (out of memory)
 [Orchestrator]
     ↓ Detect failure
     ↓ Fallback: Big tier
-    ↓ Backend: LocalAI (mistral-7b)
-[LocalAI - Big]
+    ↓ Backend: ollama (mistral-7b)
+[ollama - Big]
     ✓ Success
 [Orchestrator]
     ↓ Response
@@ -1291,7 +1291,7 @@ User: "Tell me a story" (stream=true)
     ↓ gRPC stream
 [Orchestrator]
     ↓ HTTP POST (stream=true)
-[LocalAI]
+[ollama]
     ↓ SSE stream
     Token 1: "Once"
     Token 2: "upon"
@@ -1500,7 +1500,7 @@ Internet
     ↓ gRPC mTLS (internal)
 [Orchestrator :9000]
     ↓ HTTP (internal network only)
-[LocalAI/Ollama]
+[ollama/Ollama]
 
 Recommendations:
 ├─ Use reverse proxy (nginx/Caddy) for SSL termination
@@ -1636,7 +1636,7 @@ Response:
     }
   },
   "backends": {
-    "localai": "connected",
+    "ollama": "connected",
     "ollama": "connected"
   },
   "queues": {
@@ -1712,7 +1712,7 @@ curl -X POST http://localhost:9002/admin/loglevel \
 │    Big:    ●    (1 healthy, 0 unhealthy)               │
 ├─────────────────────────────────────────────────────────┤
 │  Backends:                                              │
-│    LocalAI: ● Connected (8080)                          │
+│    ollama: ● Connected (8080)                          │
 │    Ollama:  ● Connected (11434)                         │
 ├─────────────────────────────────────────────────────────┤
 │  Queue Depth:                                           │
@@ -1744,7 +1744,7 @@ Press 'q' to quit, 'r' to refresh, 'l' for logs
 ├─ API Server (localhost:8100)
 ├─ Orchestrator (localhost:9000)
 ├─ Redis (localhost:6379)
-├─ LocalAI (localhost:8080)
+├─ ollama (localhost:8080)
 └─ Ollama (localhost:11434)
 ```
 
@@ -1752,7 +1752,7 @@ Press 'q' to quit, 'r' to refresh, 'l' for logs
 
 ```bash
 # .env.local
-FLUXIBRI_BACKEND=localai
+FLUXIBRI_BACKEND=ollama
 MODEL_CACHE=/Users/dev/fluxibri/models
 ENERGY_MODE=performance  # Max performance, ignore energy
 ```
@@ -1783,7 +1783,7 @@ docker compose up -d
 ├─ API Server (8100, behind reverse proxy)
 ├─ Orchestrator (9000, internal only)
 ├─ Redis (6379, internal only)
-├─ LocalAI (8080, internal only)
+├─ ollama (8080, internal only)
 ├─ Ollama (11434, internal only)
 └─ Status API (9002, internal/monitoring only)
 ```
@@ -1817,7 +1817,7 @@ server {
 
 ```bash
 # .env
-FLUXIBRI_BACKEND=localai
+FLUXIBRI_BACKEND=ollama
 ENERGY_MODE=balanced
 LOG_LEVEL=info
 
@@ -1924,7 +1924,7 @@ Internet
     ↓ gRPC (service discovery)
 [Orchestrator on Node 1/2/3]
     ↓ HTTP
-[LocalAI/Ollama Workers on Node 1/2/3]
+[ollama/Ollama Workers on Node 1/2/3]
 ```
 
 **Scaling:**
@@ -1987,7 +1987,7 @@ autoscaling:
 
 | Backend | Version | Protocol | Use Case |
 |---------|---------|----------|----------|
-| **LocalAI** | Latest | HTTP/OpenAI | Primary inference (large models) |
+| **ollama** | Latest | HTTP/OpenAI | Primary inference (large models) |
 | **Ollama** | Latest | HTTP/REST | Secondary (CPU-optimized) |
 | **llama.cpp** | Latest | CGO | Legacy (specialized use cases) |
 | **ONNX Runtime** | 1.16+ | Native | Cross-platform inference |
@@ -2113,7 +2113,7 @@ github.com/google/uuid               # UUID generation
 | Orchestrator | 9000 | gRPC | Internal only |
 | Status API | 9002 | HTTP/REST | Internal/monitoring |
 | Redis | 6379 | Redis | Internal only |
-| LocalAI | 8080 | HTTP | Internal only |
+| ollama | 8080 | HTTP | Internal only |
 | Ollama | 11434 | HTTP | Internal only |
 | SearxNG | 8888 | HTTP | Internal only |
 
@@ -2126,9 +2126,9 @@ API_HOST=0.0.0.0
 ORCHESTRATOR_ADDR=localhost:9000
 
 # Backends
-LOCALAI_URL=http://localai:8080
+ollama_URL=http://ollama:8080
 OLLAMA_URL=http://ollama:11434
-FLUXIBRI_BACKEND=localai
+FLUXIBRI_BACKEND=ollama
 
 # Redis
 REDIS_URL=redis://localhost:6379/0

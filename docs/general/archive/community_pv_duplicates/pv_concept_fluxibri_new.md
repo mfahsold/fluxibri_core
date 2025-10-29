@@ -744,7 +744,7 @@ proving the concept and driving scale, Fluxibri could help reduce costs
 of such systems over time (through standardization and volume).
 
 **B.6 Edge AI Benchmarks and Energy Profiling:** Recent open-source
-projects like **Ollama** and **LocalAI** demonstrate that compact models
+projects like **Ollama** and **ollama** demonstrate that compact models
 can run well on Raspberry Pi 5 hardware with modest power draw. Internal
 tests show 4-bit quantized language models reach 10--12 tokens per
 second at around 8 W of consumption. Benchmarking our orchestrator

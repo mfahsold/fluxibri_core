@@ -9,7 +9,7 @@ updated: 2025-10-21
 ## Executive Summary
 
 **Archivierungs-Datum**: 2025-10-21
-**Grund**: LocalAI/Ollama Integration macht CGO-basierte llama.cpp Worker obsolet für Phase 1
+**Grund**: ollama/Ollama Integration macht CGO-basierte llama.cpp Worker obsolet für Phase 1
 **Status**: ARCHIVIERT (kann in Phase 2+ reaktiviert werden)
 
 ## Kontext: Warum Archivierung?
@@ -28,7 +28,7 @@ updated: 2025-10-21
 │  └────────────────────┘                                     │
 │       ↓                                                      │
 │  ┌─────────────┬─────────────┐                             │
-│  │  LocalAI    │   Ollama    │                             │
+│  │  ollama    │   Ollama    │                             │
 │  │  (HTTP)     │   (HTTP)    │                             │
 │  └─────────────┴─────────────┘                             │
 │       │              │                                       │
@@ -41,7 +41,7 @@ updated: 2025-10-21
 │  - No CGO build complexity                                  │
 │  - Faster development iteration                             │
 │  - Consistent HTTP interface                                │
-│  - LocalAI handles Whisper STT                              │
+│  - ollama handles Whisper STT                              │
 │  - Ollama handles pico/micro workers                        │
 │  - Container isolation (no library conflicts)               │
 │                                                              │

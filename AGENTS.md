@@ -289,7 +289,7 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
   - **Purpose**: Allows clients (Cline, Open WebUI, curl) to request specific models by name instead of tier-based auto-selection
   - **Architecture Flow**:
     ```
-    Client → API Server (:8100) → Orchestrator (:9000) → Backend (Ollama/LocalAI)
+    Client → API Server (:8100) → Orchestrator (:9000) → Backend (Ollama/ollama)
       req.model        QueryRequest.model_name    resolveModelName()    job.Model
     "llmd-coding"  →  "llmd-coding"          →  "qwen2.5-coder:7b"  →  Ollama inference
     ```
@@ -537,7 +537,7 @@ The TUI abstraction **masked the specific image name** that was missing. Direct 
 ### Detailed Build Options
 
 - **Preferred method**: Use `./scripts/quickstart.sh` (no flags) for normal development. The script intelligently detects changes and rebuilds only what's needed.
-  - Prepare environment: `./scripts/quickstart.sh --prepare-only` copies `.env.example` to `.env`, normalises model paths into `.env.local`, and records `FLUXIBRI_BACKEND=localai`. Ensure `HF_TOKEN`/`HUGGINGFACE_TOKEN` are present before downloads run.
+  - Prepare environment: `./scripts/quickstart.sh --prepare-only` copies `.env.example` to `.env`, normalises model paths into `.env.local`, and records `FLUXIBRI_BACKEND=ollama`. Ensure `HF_TOKEN`/`HUGGINGFACE_TOKEN` are present before downloads run.
   - Build artefacts: `./scripts/quickstart.sh --build-only` compiles CLI, Worker and Tools automatically. Repeat runs reuse cache stamps; `--prebuild-all --force-build` forces a complete rebuild (use only for troubleshooting linker errors or after major llama.cpp updates).
   - Full pipeline: `./scripts/quickstart.sh` (or pass `--delegate` to Dev Containers/Makefile) runs prepare ➝ build ➝ smoke tests without additional flags. Use `--no-install` for read-only checks or `--skip-tests` for docs-only edits.
   - Cross-compiling: Quickstart builds stack images for the host architecture. Set `QUICKSTART_STACK_PLATFORMS="linux/amd64,linux/arm64"` (or pass `--platform` to `fluxibri install stack`) when you need multi-arch artefacts. Llama builds pin the ARM baseline to `armv8-a`; override with `LLAMA_ARM_BASELINE=armv8.2-a+dotprod` to enable additional instructions.

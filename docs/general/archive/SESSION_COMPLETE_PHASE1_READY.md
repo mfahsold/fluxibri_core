@@ -12,7 +12,7 @@ READY FOR IMMEDIATE START **Total Roadmap**: 5 phases, 17 days
 **Deliverables**: - 6 concrete injection points identified - Exact code
 locations mapped - Data flow documented - Integration logic specified
 
-**Files**: - `LOCALAI_SWARM_CONTROL_INJECTION_POINTS.md` - Comprehensive
+**Files**: - `ollama_SWARM_CONTROL_INJECTION_POINTS.md` - Comprehensive
 architecture analysis (648 lines)
 
 # ## 2. ✅ Tier Selection Implementation Ready
@@ -42,7 +42,7 @@ Implementation dependencies - Testing strategy - Success checkpoints
 
 # ## 4. ✅ All Work Committed
 
-**Git Commits**: - Commit 1: LocalAI Swarm Control Architecture
+**Git Commits**: - Commit 1: ollama Swarm Control Architecture
 Documentation - Commit 2: Phase 1 Implementation Guide + Code Template -
 Commit 3: Complete Phase Execution Roadmap
 
@@ -120,7 +120,7 @@ instructions - Integration points marked
   `PHASE_EXECUTION_ROADMAP.md`                    Visual guide for   Understanding full
                                                   all 5 phases       context
 
-  `LOCALAI_SWARM_CONTROL_INJECTION_POINTS.md`     Architecture       Deep dive into
+  `ollama_SWARM_CONTROL_INJECTION_POINTS.md`     Architecture       Deep dive into
                                                   analysis           design
   --------------------------------------------------------------------------------------
 
@@ -260,7 +260,7 @@ Before moving to Phase 2, ensure:
 **For Implementation Help**: 1.
 `PHASE1_IMPLEMENTATION_TIER_SELECTION.md` - Detailed walkthrough 2.
 `pkg/orchestrator/tier_selection_template.go` - Code template 3.
-`LOCALAI_SWARM_CONTROL_INJECTION_POINTS.md` - Architecture context
+`ollama_SWARM_CONTROL_INJECTION_POINTS.md` - Architecture context
 
 **Common Commands**:
 
@@ -288,7 +288,7 @@ git commit -m "feat(tier-selection): Implement Phase 1"
 # # 🎓 Learning Resources
 
 **If You Need to Understand**: - **Tier System**: Read "Tier Mapping" in
-LOCALAI_SWARM_CONTROL_INJECTION_POINTS.md - **Complexity Scoring**: See
+ollama_SWARM_CONTROL_INJECTION_POINTS.md - **Complexity Scoring**: See
 "Complexity Scoring Algorithm" in template - **Integration Flow**:
 Review "Integration Points" in PHASE1_IMPLEMENTATION_TIER_SELECTION.md -
 **Testing Strategy**: Check "Testing Strategy" in

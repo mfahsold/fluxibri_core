@@ -101,7 +101,7 @@ short time:
 
 -   **Ollama** -- roughly 147k GitHub stars and 12k forks. Offers a
     simple CLI that downloads and serves models for offline chat.
--   **LocalAI** -- about 34k stars and 2.5k forks. Emulates the OpenAI
+-   **ollama** -- about 34k stars and 2.5k forks. Emulates the OpenAI
     API so existing apps can switch to local inference.
 -   **GPT4All** -- around 74k stars and 8k forks. Provides desktop apps
     and curated datasets for self-hosted GPT models.
@@ -175,7 +175,7 @@ and its key gap. After a fresh scan of the literature and vendor docs,
 Consequently the **Nash-score `\u2`{=tex}261 (# sourced rows / \#
 initial rows) = 11 `\u0`{=tex}0f7 11 = 1 (100 `\u0`{=tex}025)**. *This
 July 2027 cycle reconfirmed the numbers: roughly 147k stars for Ollama,
-34k for LocalAI and 74k for GPT4All.*
+34k for ollama and 74k for GPT4All.*
 
 # ## Methodology
 

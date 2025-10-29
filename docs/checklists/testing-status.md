@@ -14,7 +14,7 @@ frameworks are ready. **No further setup is required.**
   Service        Port   Status        Notes
   -------------- ------ ------------- ----------------------------------
   Redis          6379   ✅ HEALTHY    Stack server, responding
-  LocalAI        8080   ✅ READY      Model loaded, accepting requests
+  ollama        8080   ✅ READY      Model loaded, accepting requests
   Orchestrator   9000   ✅ COMPILED   Binary ready (orchestrator_bin)
 
 # # Build Status
@@ -80,7 +80,7 @@ frameworks are ready. **No further setup is required.**
 
 ``` bash
 # Terminal 1
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 cd /home/codeai/fluxibri_core
 ./orchestrator_bin
 
@@ -93,7 +93,7 @@ python3 test_cascade.py --scenario all --stress --queries 5
 
 ``` bash
 cd /home/codeai/fluxibri_core
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 nohup ./orchestrator_bin > orchestrator.log 2>&1 &
 sleep 3
 python3 test_cascade.py --scenario all --stress --queries 5
@@ -136,10 +136,10 @@ bash /home/codeai/fluxibri_core/START_TESTING.sh
 # # Docker Services Running
 
 ``` bash
-$ docker compose -f deploy/compose/docker-compose.yml ps redis localai
+$ docker compose -f deploy/compose/docker-compose.yml ps redis ollama
 NAME                 IMAGE                               STATUS
 fluxibri-redis-1     redis/redis-stack-server:7.2.0      Up (healthy)
-fluxibri-localai-1   localai/localai:v3.0.0              Up (health: starting)
+fluxibri-ollama-1   ollama/ollama:v3.0.0              Up (health: starting)
 ```
 
 # # Compilation Verification
@@ -152,7 +152,7 @@ $ go build ./cmd/orchestrator
 # # What Was Fixed
 
 1.  ✅ **Port conflict** - Cleaned up old compose stack (port 6379)
-2.  ✅ **Docker services** - Started fresh Redis and LocalAI
+2.  ✅ **Docker services** - Started fresh Redis and ollama
 3.  ✅ **Build verification** - Confirmed 0 compilation errors
 4.  ✅ **Test framework** - Created comprehensive Python + Bash
     utilities
@@ -171,7 +171,7 @@ $ go build ./cmd/orchestrator
 # # Troubleshooting Quick Links
 
 -   **Port already in use:** See TESTING_COMMANDS.sh cleanup section
--   **LocalAI not ready:** `docker logs fluxibri-localai-1`
+-   **ollama not ready:** `docker logs fluxibri-ollama-1`
 -   **Orchestrator won't start:**
     `go build -o orchestrator_bin ./cmd/orchestrator`
 -   **Tests hang:** `pkill -f orchestrator_bin` then retry
@@ -191,11 +191,11 @@ $ go build ./cmd/orchestrator
 
 # # Configuration
 
--   **Backend:** localai (HTTP OpenAI-compatible API)
--   **Model:** qwen3-0.6b (LocalAI)
+-   **Backend:** ollama (HTTP OpenAI-compatible API)
+-   **Model:** qwen3-0.6b (ollama)
 -   **Redis:** Stack server 7.2.0
 -   **Log Level:** debug (for testing)
--   **Ports:** 6379 (Redis), 8080 (LocalAI), 9000 (Orchestrator)
+-   **Ports:** 6379 (Redis), 8080 (ollama), 9000 (Orchestrator)
 
 # # Performance Baseline
 
@@ -209,7 +209,7 @@ $ go build ./cmd/orchestrator
 
 # # Final Checklist
 
--   [x] Services running (Redis, LocalAI)
+-   [x] Services running (Redis, ollama)
 -   [x] Build verified (0 errors)
 -   [x] Test scripts created and executable
 -   [x] Documentation complete
