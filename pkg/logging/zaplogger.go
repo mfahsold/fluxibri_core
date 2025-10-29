@@ -229,3 +229,28 @@ func Shutdown() {
 		_ = Logger.Sync()
 	}
 }
+
+// Infof formats and logs a message at the info level.
+func Infof(template string, args ...interface{}) {
+	Logger.Sugar().Infof(template, args...)
+}
+
+// Errorf formats and logs a message at the error level.
+func Errorf(template string, args ...interface{}) {
+	Logger.Sugar().Errorf(template, args...)
+}
+
+// Warnf formats and logs a message at the warn level.
+func Warnf(template string, args ...interface{}) {
+	Logger.Sugar().Warnf(template, args...)
+}
+
+// Debugf formats and logs a message at the debug level.
+func Debugf(template string, args ...interface{}) {
+	Logger.Sugar().Debugf(template, args...)
+}
+
+// Fatalf formats and logs a message at the fatal level, then exits.
+func Fatalf(template string, args ...interface{}) {
+	Logger.Sugar().Fatalf(template, args...)
+}

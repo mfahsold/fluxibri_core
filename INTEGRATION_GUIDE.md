@@ -1,7 +1,7 @@
 ---
 title: "Real Inference Integration Guide"
 summary: "Complete guide for connecting real Mistral-7B inference to Axera via HTTP streaming"
-updated: 2025-10-27
+updated: 2025-10-28
 ---
 
 # Real Inference Integration Guide
@@ -109,12 +109,12 @@ go build -v -o /tmp/axera_backend ./cmd/axera_backend
 cd /home/codeai/fluxibri_core
 python3 cmd/axera_hybrid_server.py \
   --model ~/fluxibri_models/mistral-7b-instruct-v0.1.Q4_K_M.gguf \
-  --port 8080 \
+  --port 8000 \
   --threads 4
 
 # Expected output:
 # ✓ Model loaded successfully
-# [INFO] Server listening on http://0.0.0.0:8080
+# [INFO] Server listening on http://0.0.0.0:8000
 ```
 
 ### Option 2: Run Tests with Real Inference
@@ -124,7 +124,7 @@ In a **separate terminal**:
 ```bash
 # Set inference mode and server URL
 export AXERA_INFERENCE_MODE=REAL
-export AXERA_SERVER_URL=http://localhost:8080
+export AXERA_SERVER_URL=http://127.0.0.1:8000
 
 # Run inference tests
 cd /home/codeai/fluxibri_core
@@ -152,19 +152,19 @@ go test -v -run TestInference ./pkg/axera -timeout 5m
 
 ### Inference Mode Selection
 
-| Variable | Value | Behavior |
-|----------|-------|----------|
-| `AXERA_INFERENCE_MODE` | `MOCK` | Always use synthetic logits |
-| `AXERA_INFERENCE_MODE` | `REAL` | Real inference only (fail if unavailable) |
-| `AXERA_INFERENCE_MODE` | `AUTO` or unset | Try real, fallback to mock (default) |
+| Variable               | Value           | Behavior                                  |
+| ---------------------- | --------------- | ----------------------------------------- |
+| `AXERA_INFERENCE_MODE` | `MOCK`          | Always use synthetic logits               |
+| `AXERA_INFERENCE_MODE` | `REAL`          | Real inference only (fail if unavailable) |
+| `AXERA_INFERENCE_MODE` | `AUTO` or unset | Try real, fallback to mock (default)      |
 
 ### Server Configuration
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `AXERA_SERVER_URL` | `http://localhost:8080` | Hybrid server endpoint |
-| `AXERA_REQUEST_TIMEOUT` | `60s` | HTTP request timeout (adaptive per token count) |
-| `AXERA_MAX_RETRIES` | `3` | Exponential backoff retry attempts |
+| Variable                | Default                 | Purpose                                         |
+| ----------------------- | ----------------------- | ----------------------------------------------- |
+| `AXERA_SERVER_URL`      | `http://127.0.0.1:8000` | Hybrid server endpoint                          |
+| `AXERA_REQUEST_TIMEOUT` | `60s`                   | HTTP request timeout (adaptive per token count) |
+| `AXERA_MAX_RETRIES`     | `3`                     | Exponential backoff retry attempts              |
 
 ### Python Server Options
 
@@ -173,7 +173,7 @@ python3 cmd/axera_hybrid_server.py --help
 
 Options:
   --model PATH          Path to GGUF model file (required)
-  --port PORT          Server port (default: 8080)
+  --port PORT          Server port (default: 8000)
   --threads NUM        CPU threads for inference (default: 4)
   --ctx-size NUM       Context window size (default: 2048)
   --host HOST          Bind address (default: 0.0.0.0)
@@ -351,7 +351,7 @@ go test -v -run TestInference ./pkg/axera -args -logtostderr -v 10
 After integration, verify:
 
 - [ ] Server starts without errors
-- [ ] Health check responds: `curl http://localhost:8080/health`
+- [ ] Health check responds: `curl http://127.0.0.1:8000/health`
 - [ ] Model loads (check file size and permissions)
 - [ ] First inference completes (may be slow - model compilation)
 - [ ] Tokens are NOT ID=5 (verify real inference working)
@@ -372,12 +372,12 @@ After integration, verify:
 
 ### Connection refused
 
-**Symptom:** `connection refused: http://localhost:8080`
+**Symptom:** `connection refused: http://127.0.0.1:8000`
 
 **Solution:**
 1. Check server is running: `ps aux | grep hybrid_server`
-2. Verify port: `lsof -i :8080`
-3. Try different port: `--port 8081` (then `export AXERA_SERVER_URL=http://localhost:8081`)
+2. Verify port: `lsof -i :8000`
+3. Try different port: `--port 8001` (then `export AXERA_SERVER_URL=http://127.0.0.1:8001`)
 
 ### Timeout errors
 
@@ -395,7 +395,7 @@ After integration, verify:
 **Solution:**
 - This is **normal for MOCK mode** - indicates fallback is active
 - To use real inference: Start server and set `export AXERA_INFERENCE_MODE=REAL`
-- Check server logs: `curl http://localhost:8080/health`
+- Check server logs: `curl http://127.0.0.1:8000/health`
 
 ## Next Steps
 

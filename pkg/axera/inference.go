@@ -48,8 +48,8 @@ type InferenceResponse struct {
 	Probability float32 // Normalized probability (0.0-1.0)
 
 	// Sequence information
-	SequenceID    int32 // Which sequence this token belongs to
-	Position      int32 // Position in the generated sequence
+	SequenceID     int32 // Which sequence this token belongs to
+	Position       int32 // Position in the generated sequence
 	TotalGenerated int32 // Total tokens generated so far
 
 	// Metadata
@@ -68,14 +68,14 @@ type InferenceSession struct {
 	params InferenceRequest
 
 	// State management
-	contextHandle *EngineController
-	kvCacheAddr   uint64     // NPU memory address for KV cache
-	kvCacheSize   uint64     // Size of allocated KV cache
-	generatedTokens []int32  // Running buffer of generated tokens
-	tokenPositions  []int32  // Track token positions for context
+	contextHandle   *EngineController
+	kvCacheAddr     uint64  // NPU memory address for KV cache
+	kvCacheSize     uint64  // Size of allocated KV cache
+	generatedTokens []int32 // Running buffer of generated tokens
+	tokenPositions  []int32 // Track token positions for context
 
 	// KV cache management
-	kvCacheMaxPos int32      // Maximum position in KV cache
+	kvCacheMaxPos int32 // Maximum position in KV cache
 	cacheMutex    sync.RWMutex
 
 	// Token history for repetition penalty
@@ -83,7 +83,7 @@ type InferenceSession struct {
 	frequencyLock  sync.RWMutex
 
 	// Performance tracking
-	totalLatency   int64 // Cumulative latency in ms
+	totalLatency    int64 // Cumulative latency in ms
 	tokensGenerated int32
 }
 
@@ -153,7 +153,7 @@ func (s *InferenceSession) ProcessBatch(tokens []int32) ([]float32, error) {
 	if inferenceMode != InferenceModeMock {
 		serverURL := os.Getenv("AXERA_SERVER_URL")
 		if serverURL == "" {
-			serverURL = "http://localhost:8080"
+			serverURL = "http://127.0.0.1:8000"
 		}
 
 		// Try real inference via HTTP
@@ -463,7 +463,7 @@ func softmax(logits []float32) []float32 {
 	result := make([]float32, len(logits))
 	sum := float32(0)
 	for i, logit := range logits {
-		exp := float32(float64(logit-max))
+		exp := float32(float64(logit - max))
 		// Approximate exp using Taylor series for stability
 		result[i] = expApprox(exp)
 		sum += result[i]

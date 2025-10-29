@@ -3,21 +3,30 @@ package axera
 import (
 	"context"
 	"fmt"
+	"os"
+	"sync"
 	"time"
 	"unsafe"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 /*
 #cgo CFLAGS: -I${SRCDIR} -I/home/codeai/ax-llm/build/msp_3.6.2/out/include
-#cgo LDFLAGS: -L/home/codeai/ax-llm/build/msp_3.6.2/out/lib -Wl,-rpath -Wl,/home/codeai/ax-llm/build/msp_3.6.2/out/lib -Wl,--no-as-needed -lax_engine -lax_interpreter -Wl,--as-needed -lax_sys -lax_comm -lm
+#cgo LDFLAGS: -L/home/codeai/ax-llm/build/msp_3.6.2/out/lib -L/usr/lib/axcl -Wl,--disable-new-dtags -Wl,-rpath=/home/codeai/ax-llm/build/msp_3.6.2/out/lib -Wl,-rpath=/usr/lib/axcl -Wl,--no-as-needed -lax_engine -lax_interpreter -laxcl_rt -laxcl_sys -lax_pcie_dma -lax_pcie_msg -Wl,--as-needed -lax_sys -lax_comm -lm
 #include "engine_native.h"
 */
 import "C"
+
+// Disable new dtags so the linker emits DT_RPATH entries; vendor Axera shared
+// libraries rely on the main binary to expose their install directories at runtime.
 
 // EngineController wraps the Axera NPU engine for hardware communication
 type EngineController struct {
 	engine *C.AxeraEngine
 }
+
+var configOnce sync.Once
 
 func (ec *EngineController) ensureReady() error {
 	if ec.engine == nil {
@@ -35,6 +44,10 @@ func (ec *EngineController) ensureReady() error {
 
 // NewEngineController initializes NPU communication
 func NewEngineController() (*EngineController, error) {
+	configOnce.Do(config.Load)
+	preferredDeviceID := config.AxeraPreferredDeviceID()
+	C.axera_engine_set_preferred_device(C.int(preferredDeviceID))
+
 	engine := C.axera_engine_init()
 	if engine == nil {
 		return nil, fmt.Errorf("engine_cgo: failed to initialize Axera Engine: %w", NewAxeraError("NPU init failed"))
@@ -173,12 +186,34 @@ func NewAxeraError(message string) error {
 
 // RunInference executes inference on the NPU with a batch of tokens
 func (ec *EngineController) RunInference(batch *NPUBatch, kvCacheAddr uint64) ([]float32, error) {
-	if err := ec.ensureReady(); err != nil {
-		return nil, fmt.Errorf("engine_cgo: inference request rejected: %w", err)
-	}
-
 	if batch == nil || len(batch.Tokens) == 0 {
 		return nil, fmt.Errorf("engine_cgo: invalid batch: %w", NewAxeraError("empty tokens"))
+	}
+
+	inferenceMode := ParseInferenceMode(config.AxeraInferenceMode())
+	var realErr error
+
+	if inferenceMode != InferenceModeMock {
+		serverURL := config.AxeraServerURL()
+
+		logits, err := ec.RunInferenceHTTP(batch, serverURL)
+		if err == nil {
+			return logits, nil
+		}
+
+		realErr = err
+		if inferenceMode == InferenceModeReal {
+			return nil, fmt.Errorf("engine_cgo: real inference failed: %w", err)
+		}
+
+		fmt.Fprintf(os.Stderr, "engine_cgo: real inference unavailable, falling back to mock: %v\n", err)
+	}
+
+	if err := ec.ensureReady(); err != nil {
+		if realErr != nil {
+			return nil, fmt.Errorf("engine_cgo: mock fallback unavailable (%w); real inference error: %v", err, realErr)
+		}
+		return nil, fmt.Errorf("engine_cgo: inference request rejected: %w", err)
 	}
 
 	// Prepare logits buffer (assuming 32000 vocab size for Mistral-7B)

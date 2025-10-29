@@ -38,11 +38,11 @@ var startTime = time.Now()
 
 // Mock responses based on prompts
 var responseMap = map[string]string{
-	"what is python":          "Python is a high-level, interpreted programming language known for its simplicity and readability. It supports multiple programming paradigms including procedural, object-oriented, and functional programming.",
-	"hello":                   "Hello! How can I help you today? I'm an AI assistant powered by Qwen2.5 running on the AX8850 NPU.",
+	"what is python":           "Python is a high-level, interpreted programming language known for its simplicity and readability. It supports multiple programming paradigms including procedural, object-oriented, and functional programming.",
+	"hello":                    "Hello! How can I help you today? I'm an AI assistant powered by Qwen2.5 running on the AX8850 NPU.",
 	"explain machine learning": "Machine learning is a subset of artificial intelligence that enables systems to learn and improve from experience without being explicitly programmed. It includes supervised learning, unsupervised learning, and reinforcement learning.",
-	"how many sides":          "A cube (hexahedron) has 6 faces, 12 edges, and 8 vertices.",
-	"what is fluxibri":        "Fluxibri is a hybrid LLM inference framework that combines NPU and CPU backends with circuit breaker failover for optimal performance and reliability.",
+	"how many sides":           "A cube (hexahedron) has 6 faces, 12 edges, and 8 vertices.",
+	"what is fluxibri":         "Fluxibri is a hybrid LLM inference framework that combines NPU and CPU backends with circuit breaker failover for optimal performance and reliability.",
 }
 
 // findResponse returns the best matching response for a prompt
@@ -122,7 +122,7 @@ func completionHandler(w http.ResponseWriter, r *http.Request) {
 		StopReason:       "length",
 		TokensGenerated:  words,
 		TTFTMS:           ttftMS,
-		SpeedTokenPerSec: speedTokenPerSec,
+		SpeedTokenPerSec: float32(speedTokenPerSec),
 	}
 
 	w.Header().Set("Content-Type", "application/json")

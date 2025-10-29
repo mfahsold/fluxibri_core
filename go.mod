@@ -5,6 +5,7 @@ go 1.25.0
 toolchain go1.25.1
 
 require (
+	github.com/Masterminds/squirrel v1.5.4
 	github.com/PuerkitoBio/goquery v1.10.3
 	github.com/RediSearch/redisearch-go v1.1.1
 	github.com/alicebob/miniredis/v2 v2.35.0
@@ -62,6 +63,8 @@ require (
 	k8s.io/client-go v0.31.0
 	layeh.com/gopus v0.0.0-20210501142526-1ee02d434e32
 )
+
+
 
 require (
 	dario.cat/mergo v1.0.0 // indirect

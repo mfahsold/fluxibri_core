@@ -51,39 +51,39 @@ The CPU fallback using llama-cpp-python is **100% functional** and provides:
 - ✅ Inference execution
 - ✅ Reasonable performance (2-5 tok/sec)
 
-### Next Steps for NPU Debugging
+### New Field Observations (2025-10-28)
 
-1. **Check system logs**:
+- ✅ **Kernel driver stack present**: `lsmod | grep ax` shows `axcl_host`, `ax_pcie_host_dev`, `ax_pcie_mmb`, `ax_pcie_msg`, and `ax_pcie_p2p_rc` loaded.
+- ✅ **Device enumerated**: `lspci -nn | grep -i ax` reports the Axera AX650N card and `/dev/axcl_host`, `/dev/ax_mmb_dev` exist with world-readable permissions.
+- ✅ **Vendor tooling succeeds**:
+  - `sudo /usr/bin/axcl/axcl_sample_sys`
+  - `sudo /usr/bin/axcl/axcl_sample_runtime`
+  - `sudo /usr/bin/axcl/axcl-smi`
+  All confirm allocator operations and report NPU telemetry, so the PCIe link and runtime stack are healthy.
+- ⚠️ **`axcl_run_usrworker` requires a binary path**: Calling `--usrworker=/usr/bin/axcl/usrworker` (directory) aborts with `std::bad_alloc`. Using the sample worker works:
 
-```bash
-dmesg | grep -i ax
-dmesg | grep -i axera
-```
+  ```bash
+  sudo mkdir -p /opt/bin
+  sudo /usr/bin/axcl/axcl_run_usrworker \
+    --usrworker=/usr/bin/axcl/usrworker/sample_usrworker
+  ```
 
-2. **Verify kernel modules**:
+  This copies the worker into `/opt/bin/sample_usrworker`, performs a send/receive test, and exits cleanly.
+- ❌ **`/proc/ax_proc/logctl` still missing**: Even after running the vendor utilities, `find /proc/ax_proc -maxdepth 4 -type f` shows only `policy`, `sysdump`, and `host_transfer_info`. Our diagnostic still fails:
 
-```bash
-lsmod | grep ax
-```
+  ```none
+  [1/3] Calling AX_SYS_Init()...
+  Failed to open /proc/ax_proc/logctl
+  ❌ ERROR: AX_SYS_Init() failed with code -2146761968
+  ```
 
-3. **Check /proc interfaces**:
+### Updated Next Steps for NPU Debugging
 
-```bash
-ls -la /proc/ax_proc/
-find /proc -name "*ax*"
-```
-
-4. **Test with Axera tools**:
-
-```bash
-/usr/bin/axcl/axcl_run_usrworker -help
-```
-
-5. **Contact Axera support**:
-   - System: M5 LLM-8850
-   - SDK: 2.12.0s
-   - Kernel modules: loaded (pcie_host_dev, axcl_host, etc.)
-   - Issue: Missing `/proc/ax_proc/logctl`
+1. **Ensure vendor background services**: Determine whether Axera ships a long-running daemon (sometimes packaged as `axsysd` or a systemd unit) that maintains `/proc/ax_proc/logctl`. The samples deinit immediately, so the proc entry disappears.
+2. **Escalate with evidence**: Share the successful `axcl_sample_sys`/`axcl_sample_runtime` logs and the missing proc entry with Axera; they may provide a firmware update or instructions to enable the log control interface.
+3. **Compare init paths**: Reverse-engineer `libaxcl_rt` (used by the vendor samples) to understand how it initializes without touching `/proc/ax_proc/logctl`, and evaluate switching our bridge to `AXCL_SYS_Init` as an interim solution.
+4. **Add boot validation**: Document that operators should run the vendor samples post-boot to confirm the PCIe link and capture `dmesg` output if any command fails before starting the Fluxibri Axera backend.
+5. **Track firmware state**: Confirm whether a firmware bundle needs to be unpacked into `/lib/firmware/axera/`. The directory is absent on this system, which may be related to the missing proc interface.
 
 ### Architecture for Production
 
@@ -100,12 +100,14 @@ engine = AxeraEngine(npu_only=False)  # Uses CPU automatically
 
 ### Diagnostic Commands Run
 
-| Command              | Result                               | Status    |
-| -------------------- | ------------------------------------ | --------- |
-| `lsmod \| grep ax`   | Modules loaded                       | ✓ OK      |
-| `AX_SYS_Init()` call | Failed: missing /proc/ax_proc/logctl | ✗ BLOCKED |
-| `AX_ENGINE_Init()`   | Not reached (SYS init fails first)   | N/A       |
-| CPU fallback         | Working perfectly                    | ✓ OK      |
+| Command               | Result                               | Status    |
+| --------------------- | ------------------------------------ | --------- |
+| `lsmod \| grep ax`    | Modules loaded                       | ✓ OK      |
+| `AX_SYS_Init()` call  | Failed: missing /proc/ax_proc/logctl | ✗ BLOCKED |
+| `AX_ENGINE_Init()`    | Not reached (SYS init fails first)   | N/A       |
+| `axcl_sample_sys`     | Alloc/free + pool operations succeed | ✓ OK      |
+| `axcl_sample_runtime` | Runtime telemetry + alloc succeed    | ✓ OK      |
+| CPU fallback          | Working perfectly                    | ✓ OK      |
 
 ### Summary
 
@@ -115,7 +117,7 @@ engine = AxeraEngine(npu_only=False)  # Uses CPU automatically
 2. Calls `AX_ENGINE_Init()` (NPU initialization)
 3. Calls `AX_ENGINE_Deinit()` + `AX_SYS_Deinit()` (cleanup)
 
-**System issue remains** - The M5 LLM-8850 system is missing the `/proc/ax_proc/logctl` interface that Axera SDK expects
+**System issue remains** - The M5 LLM-8850 system is missing the `/proc/ax_proc/logctl` interface that Axera SDK expects. Vendor tooling succeeds through `AXCL_SYS_Init`, so the hardware path is available, but the low-level procfs hook required by `AX_SYS_Init` still blocks the native bridge.
 
 **Recommendation**:
 

@@ -33,8 +33,10 @@ func isHardwareUnavailable(err error) bool {
 	msg := strings.ToLower(axErr.Message)
 	switch {
 	case strings.Contains(msg, "ax_sys_init failed"),
+		strings.Contains(msg, "axcl_sys_init"),
 		strings.Contains(msg, "npu init failed"),
 		strings.Contains(msg, "device not found"),
+		strings.Contains(msg, "ax_engine_init failed"),
 		strings.Contains(msg, "no such file or directory"):
 		return true
 	}

@@ -1,7 +1,7 @@
 ---
 title: "Inference Architecture & Integration Guide"
 summary: Understanding mock vs real inference and how to connect Mistral-7B
-updated: 2025-10-27
+updated: 2025-10-28
 ---
 
 # Understanding the Inference Architecture
@@ -127,7 +127,7 @@ test_axera_inference.sh
          ↓
   EngineController.RunInferenceHTTP()  ← NEW METHOD
          ↓
-  HTTP POST to localhost:8080/api/infer
+       HTTP POST to 127.0.0.1:8000/api/infer
          ↓
   AxeraInferenceEngine (Python)
          ↓
@@ -155,12 +155,12 @@ Result: Slower (0.3-0.5 tok/sec) but real
 cd /home/codeai/fluxibri_core
 python3 cmd/axera_hybrid_server.py \
   --model ~/fluxibri_models/mistral-7b-instruct-v0.1.Q4_K_M.gguf \
-  --port 8080
+       --port 8000
 
 # Expected:
 # [12:34:56] INFO: Loading model: ...
 # [12:34:58] INFO: ✓ Model loaded successfully
-# [12:35:00] INFO: Server listening on http://localhost:8080
+# [12:35:00] INFO: Server listening on http://127.0.0.1:8000
 ```
 
 ### Step 2: Verify HTTP Bridge is Ready
@@ -181,7 +181,7 @@ func (ec *EngineController) RunInferenceHTTP(batch *NPUBatch, serverURL string) 
 Set environment variable:
 ```bash
 export AXERA_USE_REAL_INFERENCE=1
-export AXERA_INFERENCE_SERVER="http://localhost:8080"
+export AXERA_INFERENCE_SERVER="http://127.0.0.1:8000"
 
 # Then run test
 ./scripts/test_axera_inference.sh
@@ -196,7 +196,7 @@ export AXERA_INFERENCE_SERVER="http://localhost:8080"
 logits, err := s.contextHandle.RunInference(batch, s.kvCacheAddr)
 
 // NEW (Real):
-logits, err := s.contextHandle.RunInferenceHTTP(batch, "http://localhost:8080")
+logits, err := s.contextHandle.RunInferenceHTTP(batch, "http://127.0.0.1:8000")
 ```
 
 ### Step 5: Re-run Test
@@ -217,14 +217,14 @@ logits, err := s.contextHandle.RunInferenceHTTP(batch, "http://localhost:8080")
 
 ## Performance Comparison
 
-| Metric | Mock (Current) | Real (After 1-Day Integration) | Hardware (Goal) |
-|--------|---|---|---|
-| **Tokens/sec** | 1.90 | 0.3-0.5 | 5-20 |
-| **Token Quality** | Synthetic | Real Mistral-7B | Real + Optimized |
-| **Per-token latency** | <1ms | 50-100ms | 10-50ms |
-| **Output Type** | ID=5 repeating | Coherent text | Fast coherent text |
-| **Use Case** | Infrastructure test | Accuracy validation | Production |
-| **Implementation** | C mock | Python + llama-cpp | Axera SDK |
+| Metric                | Mock (Current)      | Real (After 1-Day Integration) | Hardware (Goal)    |
+| --------------------- | ------------------- | ------------------------------ | ------------------ |
+| **Tokens/sec**        | 1.90                | 0.3-0.5                        | 5-20               |
+| **Token Quality**     | Synthetic           | Real Mistral-7B                | Real + Optimized   |
+| **Per-token latency** | <1ms                | 50-100ms                       | 10-50ms            |
+| **Output Type**       | ID=5 repeating      | Coherent text                  | Fast coherent text |
+| **Use Case**          | Infrastructure test | Accuracy validation            | Production         |
+| **Implementation**    | C mock              | Python + llama-cpp             | Axera SDK          |
 
 ---
 
@@ -348,16 +348,16 @@ python3 scripts/test_real_inference_http.py
 
 ## Bottom Line
 
-| Question | Answer |
-|----------|--------|
-| **Where is actual inference?** | `cmd/axera_hybrid_server.py` (Python llama-cpp wrapper) |
-| **Where is mock inference?** | `pkg/axera/engine_cgo.go:69-87` (C synthetic logits) |
-| **Why test uses mock?** | Infrastructure testing (mock is fast, no NPU needed) |
-| **Why tokens are ID=5?** | Position 5 has highest synthetic logit by design |
-| **How to use real?** | Start server, switch to `RunInferenceHTTP()` (1 line change) |
-| **Speed difference?** | Mock: 1.9 tok/sec, Real: 0.3-0.5 tok/sec (CPU overhead) |
-| **When will it be real?** | 1 day to integrate HTTP bridge, 1-2 weeks for Cgo direct binding |
-| **When NPU?** | When Axera SDK is available (future phase) |
+| Question                       | Answer                                                           |
+| ------------------------------ | ---------------------------------------------------------------- |
+| **Where is actual inference?** | `cmd/axera_hybrid_server.py` (Python llama-cpp wrapper)          |
+| **Where is mock inference?**   | `pkg/axera/engine_cgo.go:69-87` (C synthetic logits)             |
+| **Why test uses mock?**        | Infrastructure testing (mock is fast, no NPU needed)             |
+| **Why tokens are ID=5?**       | Position 5 has highest synthetic logit by design                 |
+| **How to use real?**           | Start server, switch to `RunInferenceHTTP()` (1 line change)     |
+| **Speed difference?**          | Mock: 1.9 tok/sec, Real: 0.3-0.5 tok/sec (CPU overhead)          |
+| **When will it be real?**      | 1 day to integrate HTTP bridge, 1-2 weeks for Cgo direct binding |
+| **When NPU?**                  | When Axera SDK is available (future phase)                       |
 
 ---
 
@@ -377,7 +377,7 @@ python3 scripts/test_real_inference_http.py
 **Option B (Integrate Today - 1 Hour)**:
 ```bash
 # 1. Edit pkg/axera/inference.go line ~175
-#    Change: RunInference() → RunInferenceHTTP("http://localhost:8080")
+#    Change: RunInference() → RunInferenceHTTP("http://127.0.0.1:8000")
 
 # 2. Start server
 python3 cmd/axera_hybrid_server.py --model ~/fluxibri_models/mistral-7b*.gguf

@@ -2,6 +2,8 @@
 
 #include <ax_engine_api.h>
 #include <ax_sys_api.h>
+#include <axcl/axcl_sys.h>
+#include <axcl/axcl_rt.h>
 
 #include <errno.h>
 #include <stdint.h>
@@ -16,12 +18,21 @@ typedef struct {
     AX_U64 phy;
     void* vir;
     size_t size;
-    int from_sys;
+    int allocator_source; /* 0=host malloc, 1=AX_SYS, 2=AXCL_SYS */
 } AxeraMemoryBlock;
+
+static int axera_preferred_device_id = -1;
+
+void axera_engine_set_preferred_device(int device_id) {
+    axera_preferred_device_id = device_id;
+}
 
 struct AxeraEngine {
     int sys_initialized;
     int engine_initialized;
+    int use_axcl_sys;
+    int use_axcl_runtime;
+    int axcl_device_id;
     int last_status;
     char error_msg[512];
     AxeraMemoryBlock blocks[AXERA_MAX_MEMORY_BLOCKS];
@@ -78,14 +89,88 @@ AxeraEngine* axera_engine_init(void) {
     }
 
     engine->last_status = -1;
+    engine->axcl_device_id = -1;
     snprintf(engine->error_msg, sizeof(engine->error_msg), "Axera engine not initialized");
 
     AX_S32 ret = AX_SYS_Init();
     if (ret != 0) {
-        axera_set_status(engine, ret, "AX_SYS_Init failed");
+        AX_S32 axcl_ret = AXCL_SYS_Init();
+        if (axcl_ret != 0) {
+            axera_set_status(engine, ret, "AX_SYS_Init failed");
+            axera_set_message(engine, "AXCL_SYS_Init fallback failed", axcl_ret);
+            return engine;
+        }
+
+        engine->sys_initialized = 1;
+        engine->use_axcl_sys = 1;
+        axera_set_message(engine, "AXCL_SYS_Init fallback ok", 0);
+
+        axclrtDeviceList device_list;
+        int device_selected = 0;
+        int runtime_started = 0;
+        memset(&device_list, 0, sizeof(device_list));
+
+        axclError rt_ret = axclrtGetDeviceList(&device_list);
+        if (rt_ret != AXCL_SUCC || device_list.num == 0) {
+            axera_set_status(engine, (int)rt_ret, "axclrtGetDeviceList failed");
+            goto axcl_cleanup;
+        }
+
+        if (axera_preferred_device_id >= 0) {
+            int found = 0;
+            for (uint32_t i = 0; i < device_list.num; ++i) {
+                if (device_list.devices[i] == axera_preferred_device_id) {
+                    engine->axcl_device_id = device_list.devices[i];
+                    found = 1;
+                    break;
+                }
+            }
+            if (!found) {
+                axera_set_status(engine, -2, "preferred AXERA_DEVICE_ID not available");
+                goto axcl_cleanup;
+            }
+        } else {
+            engine->axcl_device_id = device_list.devices[0];
+        }
+
+        rt_ret = axclrtSetDevice(engine->axcl_device_id);
+        if (rt_ret != AXCL_SUCC) {
+            axera_set_status(engine, (int)rt_ret, "axclrtSetDevice failed");
+            goto axcl_cleanup;
+        }
+        device_selected = 1;
+
+        rt_ret = axclrtEngineInit(AXCL_VNPU_DISABLE);
+        if (rt_ret != AXCL_SUCC) {
+            axera_set_status(engine, (int)rt_ret, "axclrtEngineInit failed");
+            goto axcl_cleanup;
+        }
+        runtime_started = 1;
+
+        engine->engine_initialized = 1;
+        engine->use_axcl_runtime = 1;
+        axera_set_status(engine, 0, "Axera engine ready (AXCL runtime)");
         return engine;
+
+axcl_cleanup:
+        if (runtime_started) {
+            axclrtEngineFinalize();
+            runtime_started = 0;
+        }
+        if (device_selected) {
+            axclrtResetDevice(engine->axcl_device_id);
+        }
+        engine->use_axcl_runtime = 0;
+        engine->engine_initialized = 0;
+        engine->axcl_device_id = -1;
+        AXCL_SYS_Deinit();
+        engine->sys_initialized = 0;
+        return engine;
+    } else {
+        engine->sys_initialized = 1;
+        engine->use_axcl_sys = 0;
+        axera_set_message(engine, "AX_SYS_Init ok", 0);
     }
-    engine->sys_initialized = 1;
 
     AX_ENGINE_NPU_ATTR_T npu_attr;
     memset(&npu_attr, 0, sizeof(npu_attr));
@@ -94,13 +179,21 @@ AxeraEngine* axera_engine_init(void) {
     ret = AX_ENGINE_Init(&npu_attr);
     if (ret != 0) {
         axera_set_status(engine, ret, "AX_ENGINE_Init failed");
-        AX_SYS_Deinit();
+        if (engine->use_axcl_sys) {
+            AXCL_SYS_Deinit();
+        } else {
+            AX_SYS_Deinit();
+        }
         engine->sys_initialized = 0;
         return engine;
     }
 
     engine->engine_initialized = 1;
-    axera_set_status(engine, 0, "Axera engine ready");
+    if (engine->use_axcl_sys) {
+        axera_set_status(engine, 0, "Axera engine ready (AXCL_SYS)");
+    } else {
+        axera_set_status(engine, 0, "Axera engine ready");
+    }
     return engine;
 }
 
@@ -131,8 +224,10 @@ void axera_engine_shutdown(AxeraEngine* engine) {
             continue;
         }
 
-        if (block->from_sys) {
+        if (block->allocator_source == 1) {
             AX_SYS_MemFree(block->phy, block->vir);
+        } else if (block->allocator_source == 2) {
+            AXCL_SYS_MemFree(block->phy, block->vir);
         } else {
             free(block->vir);
         }
@@ -141,12 +236,25 @@ void axera_engine_shutdown(AxeraEngine* engine) {
     engine->block_count = 0;
 
     if (engine->engine_initialized) {
-        AX_ENGINE_Deinit();
+        if (engine->use_axcl_runtime) {
+            axclrtEngineFinalize();
+            if (engine->axcl_device_id >= 0) {
+                axclrtResetDevice(engine->axcl_device_id);
+                engine->axcl_device_id = -1;
+            }
+            engine->use_axcl_runtime = 0;
+        } else {
+            AX_ENGINE_Deinit();
+        }
         engine->engine_initialized = 0;
     }
 
     if (engine->sys_initialized) {
-        AX_SYS_Deinit();
+        if (engine->use_axcl_sys) {
+            AXCL_SYS_Deinit();
+        } else {
+            AX_SYS_Deinit();
+        }
         engine->sys_initialized = 0;
     }
 
@@ -165,11 +273,19 @@ uint64_t axera_allocate_npu_memory(AxeraEngine* engine, size_t size) {
 
     AX_U64 phy = 0;
     void* vir = NULL;
-    AX_S32 ret = AX_SYS_MemAlloc(&phy, &vir, size, 128, (const AX_S8*)AXERA_MEM_TAG);
-    int from_sys = 1;
+    AX_S32 ret;
+    int allocator_source;
+
+    if (engine->use_axcl_sys) {
+        ret = AXCL_SYS_MemAlloc(&phy, &vir, size, 128, (const AX_S8*)AXERA_MEM_TAG);
+        allocator_source = 2;
+    } else {
+        ret = AX_SYS_MemAlloc(&phy, &vir, size, 128, (const AX_S8*)AXERA_MEM_TAG);
+        allocator_source = 1;
+    }
 
     if (ret != 0 || vir == NULL) {
-        from_sys = 0;
+        allocator_source = 0;
         int align_ret = posix_memalign(&vir, 128, size);
         if (align_ret != 0 || vir == NULL) {
             int err_code = ret != 0 ? ret : -align_ret;
@@ -183,7 +299,7 @@ uint64_t axera_allocate_npu_memory(AxeraEngine* engine, size_t size) {
     block->phy = phy;
     block->vir = vir;
     block->size = size;
-    block->from_sys = from_sys;
+    block->allocator_source = allocator_source;
 
     axera_set_message(engine, "memory allocation ok", 0);
     return phy;
@@ -201,8 +317,10 @@ int axera_free_npu_memory(AxeraEngine* engine, uint64_t addr) {
     }
 
     AxeraMemoryBlock block = engine->blocks[index];
-    if (block.from_sys) {
+    if (block.allocator_source == 1) {
         AX_SYS_MemFree(block.phy, block.vir);
+    } else if (block.allocator_source == 2) {
+        AXCL_SYS_MemFree(block.phy, block.vir);
     } else {
         free(block.vir);
     }

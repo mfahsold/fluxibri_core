@@ -425,6 +425,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **CHG**: Axera backend configuration via Viper defaults - 2025-10-28
+  - Added `AXERA_INFERENCE_MODE` and `AXERA_SERVER_URL` defaults to `pkg/config/config.go` with explicit env bindings for container overrides.
+  - Replaced direct `os.Getenv` usage in `pkg/axera/engine_cgo.go` with config helpers to comply with Viper-only access policy (Rule CF-001).
+  - Exposed helper accessors in `pkg/config/helpers.go` so Axera workers can discover runtime settings consistently across host and container environments.
+
 - **FIX**: Query orchestration resiliency improvements - 2025-10-28
   - Hardened query classification to recognise symbolic math, multi-clause reasoning, and developer prompts without misclassifying generic language (updates to `pkg/orchestrator/query_metadata.go`).
   - Restored worker selection fallback so preview and cascade flows operate even when hardware metadata is absent, eliminating `no worker node selected` failures in tests.

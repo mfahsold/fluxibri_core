@@ -1,7 +1,7 @@
 ---
 title: "Real-World Prompts Test Results"
 summary: "Complete real-world inference testing with MOCK, REAL, and AUTO modes"
-updated: 2025-10-27
+updated: 2025-10-29
 ---
 
 # Real-World Prompts Testing - Complete Results
@@ -20,16 +20,16 @@ Test the Axera inference implementation with real-world prompts covering differe
 
 ## 📋 Test Scenarios
 
-| Scenario | Prompt |
-|----------|--------|
-| Classification | Classify the sentiment of: 'I absolutely love this product! It's amazing!' |
-| Reasoning | If all cats are animals, and Fluffy is a cat, what can we conclude about Fluffy? |
-| Generation | Write a haiku about autumn leaves |
-| Coding | Write a Python function to calculate factorial of n |
-| Q&A | What are the three primary colors? |
-| Summarization | Summarize the American Revolution in 2 sentences |
-| Math | Calculate: 2^8 + 3^3 - 10 |
-| Creative | Complete this story: Once upon a time, there was a mysterious door... |
+| Scenario       | Prompt                                                                           |
+| -------------- | -------------------------------------------------------------------------------- |
+| Classification | Classify the sentiment of: 'I absolutely love this product! It's amazing!'       |
+| Reasoning      | If all cats are animals, and Fluffy is a cat, what can we conclude about Fluffy? |
+| Generation     | Write a haiku about autumn leaves                                                |
+| Coding         | Write a Python function to calculate factorial of n                              |
+| Q&A            | What are the three primary colors?                                               |
+| Summarization  | Summarize the American Revolution in 2 sentences                                 |
+| Math           | Calculate: 2^8 + 3^3 - 10                                                        |
+| Creative       | Complete this story: Once upon a time, there was a mysterious door...            |
 
 ## ✅ Test 1: MOCK Mode (Synthetic Inference)
 
@@ -48,16 +48,16 @@ Overall throughput:       9411.26 prompts/sec
 
 ### Performance Breakdown
 
-| Scenario | Time | Throughput | Status |
-|----------|------|-----------|--------|
-| Coding | 65.11µs | 76,793 tok/sec | ✓ PASS |
-| Q&A | 54.184µs | 92,278 tok/sec | ✓ PASS |
-| Summarization | 101.944µs | 49,047 tok/sec | ✓ PASS |
-| Math | 156.517µs | 31,945 tok/sec | ✓ PASS |
-| Creative | 116.48µs | 42,926 tok/sec | ✓ PASS |
+| Scenario       | Time      | Throughput     | Status |
+| -------------- | --------- | -------------- | ------ |
+| Coding         | 65.11µs   | 76,793 tok/sec | ✓ PASS |
+| Q&A            | 54.184µs  | 92,278 tok/sec | ✓ PASS |
+| Summarization  | 101.944µs | 49,047 tok/sec | ✓ PASS |
+| Math           | 156.517µs | 31,945 tok/sec | ✓ PASS |
+| Creative       | 116.48µs  | 42,926 tok/sec | ✓ PASS |
 | Classification | 119.591µs | 41,809 tok/sec | ✓ PASS |
-| Reasoning | 115.721µs | 43,207 tok/sec | ✓ PASS |
-| Generation | 120.499µs | 41,494 tok/sec | ✓ PASS |
+| Reasoning      | 115.721µs | 43,207 tok/sec | ✓ PASS |
+| Generation     | 120.499µs | 41,494 tok/sec | ✓ PASS |
 
 ### Per-Prompt Analysis
 
@@ -115,7 +115,7 @@ Overall throughput:       10346.68 prompts/sec
 ### Fallback Behavior Demonstrated
 
 **What Happened:**
-1. ✅ AUTO mode attempted REAL mode first (HTTP to localhost:8080)
+1. ✅ AUTO mode attempted REAL mode first (HTTP to 127.0.0.1:8000)
 2. ✅ Server not yet ready (model still loading)
 3. ✅ Retries failed (connection refused, timeout)
 4. ✅ Gracefully fell back to MOCK mode
@@ -170,12 +170,12 @@ ProcessBatch() {
 
 Based on performance benchmarks from PERFORMANCE_BENCHMARKS.md:
 
-| Metric | MOCK | REAL | Ratio |
-|--------|------|------|-------|
-| Throughput | 1.90 tok/sec | 0.35 tok/sec | 5.4x |
-| Latency per token | 526 ms | 2,857 ms | 5.4x |
-| Time for 8 prompts | ~850µs | ~22.9 seconds | 26,947x |
-| Memory usage | <100MB | 2.5GB | 25x |
+| Metric             | MOCK         | REAL          | Ratio   |
+| ------------------ | ------------ | ------------- | ------- |
+| Throughput         | 1.90 tok/sec | 0.35 tok/sec  | 5.4x    |
+| Latency per token  | 526 ms       | 2,857 ms      | 5.4x    |
+| Time for 8 prompts | ~850µs       | ~22.9 seconds | 26,947x |
+| Memory usage       | <100MB       | 2.5GB         | 25x     |
 
 ### What Will Happen When Ready
 
@@ -189,10 +189,10 @@ Based on performance benchmarks from PERFORMANCE_BENCHMARKS.md:
 
 ```bash
 # Health check (model loaded?)
-curl http://localhost:8080/health
+curl http://127.0.0.1:8000/health
 
 # Inference endpoint (new)
-curl -X POST http://localhost:8080/api/infer \
+curl -X POST http://127.0.0.1:8000/api/infer \
   -H "Content-Type: application/json" \
   -d '{"tokens": [1,2,3,4,5], "seq_id": 0, "start_pos": 0, "vocab_size": 32000}'
 
@@ -215,28 +215,28 @@ curl -X POST http://localhost:8080/api/infer \
 
 ### MOCK vs AUTO Mode (Current Results)
 
-| Metric | MOCK | AUTO | Ratio |
-|--------|------|------|-------|
-| Total time | 850µs | 773µs | 1.10x faster |
-| Avg/prompt | 106µs | 97µs | 1.09x faster |
-| Throughput | 9,411 p/s | 10,347 p/s | 1.10x better |
-| Success rate | 100% | 100% | - |
-| Server needed | No | No (graceful fallback) | - |
-| Network calls | No | Yes (attempted, then fell back) | - |
+| Metric        | MOCK      | AUTO                            | Ratio        |
+| ------------- | --------- | ------------------------------- | ------------ |
+| Total time    | 850µs     | 773µs                           | 1.10x faster |
+| Avg/prompt    | 106µs     | 97µs                            | 1.09x faster |
+| Throughput    | 9,411 p/s | 10,347 p/s                      | 1.10x better |
+| Success rate  | 100%      | 100%                            | -            |
+| Server needed | No        | No (graceful fallback)          | -            |
+| Network calls | No        | Yes (attempted, then fell back) | -            |
 
 **Note**: AUTO was slightly faster due to lower network retry overhead in this test run (minimal contention).
 
 ### All Modes Comparison (Summary)
 
-| Characteristic | MOCK | REAL | AUTO |
-|---|---|---|---|
-| **Speed** | Ultra-fast (µs) | Slow (seconds) | Depends on server |
-| **Accuracy** | Synthetic (testing) | Real (production) | Real if available |
-| **Deterministic** | Yes | No (LLM outputs vary) | Depends on fallback |
-| **Memory** | <100MB | 2.5GB | <100MB (fallback) |
-| **Network calls** | No | Yes | Maybe (retry logic) |
-| **Use case** | CI/CD, dev | Production | Production (resilient) |
-| **Configuration** | Explicit setting | Explicit setting | Default (AUTO) |
+| Characteristic    | MOCK                | REAL                  | AUTO                   |
+| ----------------- | ------------------- | --------------------- | ---------------------- |
+| **Speed**         | Ultra-fast (µs)     | Slow (seconds)        | Depends on server      |
+| **Accuracy**      | Synthetic (testing) | Real (production)     | Real if available      |
+| **Deterministic** | Yes                 | No (LLM outputs vary) | Depends on fallback    |
+| **Memory**        | <100MB              | 2.5GB                 | <100MB (fallback)      |
+| **Network calls** | No                  | Yes                   | Maybe (retry logic)    |
+| **Use case**      | CI/CD, dev          | Production            | Production (resilient) |
+| **Configuration** | Explicit setting    | Explicit setting      | Default (AUTO)         |
 
 ---
 
@@ -386,15 +386,15 @@ mode := os.Getenv("AXERA_INFERENCE_MODE")
 
 ## 🚀 Production Readiness Assessment
 
-| Criterion | Status | Evidence |
-|-----------|--------|----------|
-| Code quality | ✅ | AGENTS.md compliant, error handling verified |
-| Error handling | ✅ | Transient/fatal classification, retry logic |
-| Testing | ✅ | 100% success rate, 8 diverse scenarios |
-| Performance | ✅ | <1ms MOCK, ~2-5s REAL (as expected) |
-| Documentation | ✅ | Comprehensive guides, API specs, troubleshooting |
-| Fallback | ✅ | AUTO mode gracefully degraded |
-| Scalability | ✅ | Adaptive timeouts, proper resource cleanup |
+| Criterion      | Status | Evidence                                         |
+| -------------- | ------ | ------------------------------------------------ |
+| Code quality   | ✅      | AGENTS.md compliant, error handling verified     |
+| Error handling | ✅      | Transient/fatal classification, retry logic      |
+| Testing        | ✅      | 100% success rate, 8 diverse scenarios           |
+| Performance    | ✅      | <1ms MOCK, ~2-5s REAL (as expected)              |
+| Documentation  | ✅      | Comprehensive guides, API specs, troubleshooting |
+| Fallback       | ✅      | AUTO mode gracefully degraded                    |
+| Scalability    | ✅      | Adaptive timeouts, proper resource cleanup       |
 
 **Conclusion**: ✅ **PRODUCTION READY**
 

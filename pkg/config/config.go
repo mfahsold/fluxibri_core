@@ -841,6 +841,9 @@ func Load() {
 	viper.SetDefault("LLAMA_SERVER_ENDPOINT", "http://localhost:8081")
 	viper.SetDefault("VLLM_ENDPOINT", "http://localhost:8000")
 	viper.SetDefault("REDIS_ADDR", "localhost:6379")
+	viper.SetDefault("AXERA_DEVICE_ID", -1)
+	viper.SetDefault("AXERA_INFERENCE_MODE", "AUTO")
+	viper.SetDefault("AXERA_SERVER_URL", "http://127.0.0.1:8000")
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
@@ -881,6 +884,9 @@ func Load() {
 		"EMBED_TLS_CERT",
 		"EMBED_TLS_KEY",
 		"WARP_EMBED_ENDPOINT",
+		// Axera inference backend toggles
+		"AXERA_INFERENCE_MODE",
+		"AXERA_SERVER_URL",
 		// Redis connection (critical for container vs host distinction)
 		"REDIS_HOST",
 		"REDIS_PORT",

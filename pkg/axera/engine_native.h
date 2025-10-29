@@ -11,6 +11,7 @@ extern "C"
 
     typedef struct AxeraEngine AxeraEngine;
 
+    void axera_engine_set_preferred_device(int device_id);
     AxeraEngine *axera_engine_init(void);
     int axera_engine_get_status(AxeraEngine *engine);
     const char *axera_engine_get_error(AxeraEngine *engine);

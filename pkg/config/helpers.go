@@ -225,3 +225,20 @@ func HealthCheckTimeout() time.Duration {
 func HealthCheckSkipTLSVerify() bool {
 	return GetBoolWithFallback("GRPC_SKIP_VERIFY", false)
 }
+
+// AxeraPreferredDeviceID returns the configured Axera device identifier or -1 for auto-selection.
+func AxeraPreferredDeviceID() int {
+	return GetIntWithFallback("AXERA_DEVICE_ID", -1)
+}
+
+// AxeraInferenceMode returns the configured Axera inference mode (mock, real, auto).
+// Defaults to AUTO to attempt real inference with mock fallback.
+func AxeraInferenceMode() string {
+	return GetStringWithFallback("AXERA_INFERENCE_MODE", "AUTO")
+}
+
+// AxeraServerURL returns the configured Axera inference server URL.
+// Defaults to the local development server address.
+func AxeraServerURL() string {
+	return GetStringWithFallback("AXERA_SERVER_URL", "http://127.0.0.1:8000")
+}

@@ -1,7 +1,7 @@
 ---
 title: "Implementation Checklist"
 summary: "Complete checklist for real inference integration validation"
-updated: 2025-10-27
+updated: 2025-10-28
 ---
 
 # Real Inference Integration - Implementation Checklist
@@ -60,7 +60,7 @@ cd /home/codeai/fluxibri_core
 # Terminal 2: Start server
 [ ] python3 cmd/axera_hybrid_server.py \
       --model ~/fluxibri_models/mistral-7b-instruct-v0.1.Q4_K_M.gguf \
-      --port 8080 \
+  --port 8000 \
       --threads 4
 [ ] Watch for: "✓ Model loaded successfully"
 
@@ -83,8 +83,8 @@ cd /home/codeai/fluxibri_core
 ### Server Startup
 - [ ] Server starts: `python3 cmd/axera_hybrid_server.py --model ...`
 - [ ] Model loads: "✓ Model loaded successfully" in logs
-- [ ] Server listens: `lsof -i :8080` shows Python process
-- [ ] Health check works: `curl http://localhost:8080/health`
+- [ ] Server listens: `lsof -i :8000` shows Python process
+- [ ] Health check works: `curl http://127.0.0.1:8000/health`
 
 ### Mock Inference Mode
 - [ ] MOCK tests run fast (<2 seconds for 5 tests)
@@ -204,12 +204,12 @@ Validation:
 
 ### Check Server Health
 ```bash
-[ ] curl http://localhost:8080/health
-[ ] curl -X POST http://localhost:8080/api/infer \
+[ ] curl http://127.0.0.1:8000/health
+[ ] curl -X POST http://127.0.0.1:8000/api/infer \
      -H "Content-Type: application/json" \
      -d '{"tokens": [1,2,3], "seq_id": 0, "start_pos": 0, "vocab_size": 32000}'
 [ ] ps aux | grep hybrid_server
-[ ] lsof -i :8080
+[ ] lsof -i :8000
 ```
 
 ### Check Test Execution

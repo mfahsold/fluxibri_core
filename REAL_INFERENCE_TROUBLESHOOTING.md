@@ -1,7 +1,7 @@
 ---
 title: "Real Inference Troubleshooting Guide"
 summary: "Common issues and solutions for HTTP-based real inference integration"
-updated: 2025-10-27
+updated: 2025-10-28
 ---
 
 # Real Inference Troubleshooting Guide
@@ -36,8 +36,8 @@ Tests failing?
 
 **Full Error Message:**
 ```
-streaming_client: request failed: post http://localhost:8080/api/infer: 
-  dial tcp 127.0.0.1:8080: connect: connection refused
+streaming_client: request failed: post http://127.0.0.1:8000/api/infer: 
+  dial tcp 127.0.0.1:8000: connect: connection refused
 ```
 
 **Root Causes:**
@@ -51,7 +51,7 @@ streaming_client: request failed: post http://localhost:8080/api/infer:
 ```bash
 python3 cmd/axera_hybrid_server.py \
   --model ~/fluxibri_models/mistral-7b-instruct-v0.1.Q4_K_M.gguf \
-  --port 8080
+  --port 8000
 ```
 
 **Solution 1b: Verify server is listening**
@@ -60,27 +60,27 @@ python3 cmd/axera_hybrid_server.py \
 ps aux | grep hybrid_server | grep -v grep
 
 # If running, check port
-lsof -i :8080
+lsof -i :8000
 
 # Expected output:
 # COMMAND    PID USER   FD   TYPE  DEVICE SIZE/OFF NODE NAME
-# python3  12345 user   3u  IPv4   12345      0t0  TCP *:8080 (LISTEN)
+# python3  12345 user   3u  IPv4   12345      0t0  TCP *:8000 (LISTEN)
 ```
 
 **Solution 1c: Use different port**
 ```bash
-# Terminal 1: Start on port 8081
-python3 cmd/axera_hybrid_server.py --port 8081 --model ...
+# Terminal 1: Start on port 8001
+python3 cmd/axera_hybrid_server.py --port 8001 --model ...
 
 # Terminal 2: Update client
-export AXERA_SERVER_URL=http://localhost:8081
+export AXERA_SERVER_URL=http://127.0.0.1:8001
 go test -v ./pkg/axera
 ```
 
 **Solution 1d: Debug network connectivity**
 ```bash
 # Test if server responds to health check
-curl -v http://localhost:8080/health
+curl -v http://127.0.0.1:8000/health
 
 # If works, problem is in /api/infer endpoint
 # Check server logs for detailed error
@@ -200,7 +200,7 @@ python3 cmd/axera_hybrid_server.py --model ... &
 sleep 2
 
 # Run inference
-curl -X POST http://localhost:8080/api/infer \
+curl -X POST http://127.0.0.1:8000/api/infer \
   -H "Content-Type: application/json" \
   -d '{"tokens": [1, 2, 3], "seq_id": 0, "start_pos": 0, "vocab_size": 32000}' \
   -w "\nTime: %{time_total}s\n"
@@ -263,7 +263,7 @@ go test -v ./pkg/axera
 
 **Solution 4c: Check if server is healthy**
 ```bash
-curl http://localhost:8080/health
+curl http://127.0.0.1:8000/health
 
 # If connection refused: server not running
 # If 503 error: server running but model not loaded
@@ -399,7 +399,7 @@ go test -v -run TestProcessBatch ./pkg/axera -timeout 10s
 python3 cmd/axera_hybrid_server.py --model ... &
 
 # Terminal 2: Manual HTTP request with verbose output
-curl -v -X POST http://localhost:8080/api/infer \
+curl -v -X POST http://127.0.0.1:8000/api/infer \
   -H "Content-Type: application/json" \
   -d '{
     "tokens": [1, 2, 3],
@@ -486,7 +486,7 @@ cd /home/codeai/fluxibri_core
 go build -v -o /tmp/axera_backend ./cmd/axera_backend
 
 # 6. Restart server
-python3 cmd/axera_hybrid_server.py --model ... --port 8080
+python3 cmd/axera_hybrid_server.py --model ... --port 8000
 
 # 7. Test
 export AXERA_INFERENCE_MODE=REAL
@@ -514,7 +514,7 @@ If you're still stuck:
      echo "=== Server Process ==="
      ps aux | grep hybrid_server | grep -v grep
      echo "=== Open Ports ==="
-     lsof -i :8080
+  lsof -i :8000
    } > diagnostics.txt
    ```
 

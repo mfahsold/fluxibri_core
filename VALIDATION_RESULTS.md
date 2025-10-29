@@ -1,7 +1,7 @@
 ---
 title: "Real Inference Integration Validation Results"
 summary: "Complete validation of real Mistral-7B inference integration with streaming HTTP client"
-updated: 2025-10-27
+updated: 2025-10-28
 ---
 
 # Real Inference Integration - Validation Results
@@ -93,7 +93,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/axera     0.005s
 ```bash
 $ python3 cmd/axera_hybrid_server.py \
     --model ~/fluxibri_models/mistral-7b-instruct-v0.1.Q4_K_M.gguf \
-    --api-port 8080 \
+  --api-port 8000 \
     --start-api
 ```
 
@@ -111,8 +111,8 @@ $ python3 cmd/axera_hybrid_server.py \
 - ETA: ~30-60 seconds for full load (depends on ARM CPU and disk I/O)
 
 **Expected Endpoints**:
-- `POST http://localhost:8080/api/infer` - Real token inference (new - added by integration)
-- `GET http://localhost:8080/health` - Server health check
+- `POST http://127.0.0.1:8000/api/infer` - Real token inference (new - added by integration)
+- `GET http://127.0.0.1:8000/health` - Server health check
 
 ### Hybrid Server Integration
 
@@ -212,14 +212,14 @@ export AXERA_INFERENCE_MODE=REAL
 export AXERA_INFERENCE_MODE=AUTO
 # OR: unset AXERA_INFERENCE_MODE (same as AUTO)
 
-# Server URL (if different from localhost:8080)
-export AXERA_SERVER_URL=http://localhost:8080
+# Server URL (if different from 127.0.0.1:8000)
+export AXERA_SERVER_URL=http://127.0.0.1:8000
 ```
 
 ### HTTP API Configuration
 ```go
 // StreamingClient configuration
-serverURL := "http://localhost:8080"
+serverURL := "http://127.0.0.1:8000"
 timeout := 60 * time.Second
 client := NewStreamingClient(serverURL, timeout)
 
@@ -302,7 +302,7 @@ ProcessBatch()
 # Terminal 1: Start server (DONE - loading model)
 python3 cmd/axera_hybrid_server.py \
   --model ~/fluxibri_models/mistral-7b-instruct-v0.1.Q4_K_M.gguf \
-  --api-port 8080 \
+  --api-port 8000 \
   --start-api
 
 # Terminal 2: Test REAL mode (NEXT - when server ready)
@@ -380,7 +380,7 @@ go test -v ./pkg/axera -timeout 30s
 
 **In Progress**:
 - ⏳ Mistral-7B model loading into memory (24.9GB in use)
-- ⏳ Server listening on port 8080
+- ⏳ Server listening on port 8000
 
 **Pending**:
 - [ ] Model load completion
