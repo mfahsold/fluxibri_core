@@ -959,3 +959,116 @@ func TestRFC7807_EmptyMessages(t *testing.T) {
 		})
 	}
 }
+
+// Mock server for testing context lifetime in streaming
+type slowStreamingServer struct {
+	pb.UnimplementedLLMServiceServer
+	pb.UnimplementedOrchestratorServer
+}
+
+func (s *slowStreamingServer) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
+	return &pb.GenerateResponse{OutputText: "Hello World!"}, nil
+}
+
+func (s *slowStreamingServer) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
+	// Simulate 3 tokens with delays: "Hello", " World", "!"
+	if err := stream.Send(&pb.GenerateResponse{OutputText: "Hello"}); err != nil {
+		return err
+	}
+	time.Sleep(100 * time.Millisecond)
+
+	if err := stream.Send(&pb.GenerateResponse{OutputText: " World"}); err != nil {
+		return err
+	}
+	time.Sleep(100 * time.Millisecond)
+
+	if err := stream.Send(&pb.GenerateResponse{OutputText: "!"}); err != nil {
+		return err
+	}
+
+	// Final EOS
+	return stream.Send(&pb.GenerateResponse{Eos: true})
+}
+
+// Implement required interface methods
+func (s *slowStreamingServer) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	return &pb.QueryResponse{
+		AnswerText: "not used in streaming test",
+	}, nil
+}
+
+func (s *slowStreamingServer) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResearchRequest) (*pb.QueryResponse, error) {
+	return &pb.QueryResponse{
+		AnswerText: "not used in streaming test",
+	}, nil
+}
+
+func startSlowStreamingStub(t *testing.T) (string, func()) {
+	t.Helper()
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	gSrv := grpc.NewServer()
+	stub := &slowStreamingServer{}
+	pb.RegisterLLMServiceServer(gSrv, stub)
+	pb.RegisterOrchestratorServer(gSrv, stub)
+	return lis.Addr().String(), serveGRPC(t, gSrv, lis)
+}
+
+// TestStreamingContextLifetime validates that the context doesn't cancel early
+// during gRPC streaming, ensuring tokens are delivered over time rather than
+// instantly due to premature context cancellation (original bug: 47µs timeout)
+func TestStreamingContextLifetime(t *testing.T) {
+	t.Parallel()
+
+	orchAddr, stopLLM := startSlowStreamingStub(t)
+	defer stopLLM()
+
+	port, stop := startAPIServer(t, map[string]string{
+		"ORCHESTRATOR_ADDR": orchAddr,
+		"GRPC_INSECURE":     "1",
+		"NO_DOTENV":         "1",
+	})
+	defer stop()
+
+	// Make streaming request and measure time
+	start := time.Now()
+	body := bytes.NewBufferString(`{"messages":[{"role":"user","content":"test streaming"}],"stream":true}`)
+	resp, err := http.Post(fmt.Sprintf("http://localhost:%d/v1/chat/completions", port), "application/json", body)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		t.Fatalf("expected text/event-stream, got %q", ct)
+	}
+
+	// Count chunks and measure timing
+	scanner := bufio.NewScanner(resp.Body)
+	chunkCount := 0
+	duration := time.Since(start)
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.HasPrefix(line, "data: ") && line != "data: [DONE]" {
+			chunkCount++
+		}
+	}
+	duration = time.Since(start)
+
+	// Assertions - should receive multiple chunks over reasonable time
+	// NOT: instant cancellation (47µs) or immediate failure
+	if chunkCount < 3 {
+		t.Fatalf("Should receive multiple chunks (tokens), got %d", chunkCount)
+	}
+	if duration < 200*time.Millisecond {
+		t.Fatalf("Stream should not cancel early (< 200ms indicates context cancelled too soon), got %v", duration)
+	}
+	if duration >= 5*time.Second {
+		t.Fatalf("Stream should complete in reasonable time, got %v", duration)
+	}
+
+	t.Logf("✅ Streaming context lifetime test passed: %d chunks in %v", chunkCount, duration)
+}

@@ -333,6 +333,17 @@ func (s *Server) executeWorkerCascade(
 			GrammarRules:       grammarRules,
 		}
 
+		// Explicit model override (2025-10-28: Cline integration)
+		// If client provided model name (e.g., "llmd-coding"), use it instead of tier-based model
+		if explicitModel, ok := ctx.Value(contextKeyExplicitModel).(string); ok && explicitModel != "" {
+			j.Model = explicitModel
+			logging.Logger.Sugar().Infow("🎯 [MODEL_OVERRIDE] Using explicit model from context",
+				"job_id", attemptJobID,
+				"tier", currentTier,
+				"model_override", explicitModel,
+			)
+		}
+
 		// Log steering if present
 		if advice != nil && len(advice.Vector) > 0 {
 			logging.Logger.Sugar().Infow("[PROMPT_STEERING_SENT] Steering vector sent to worker",
@@ -1379,12 +1390,22 @@ func (s *Server) executeHttpBackendInference(
 	// Build GenerateRequest from job parameters
 	req := GenerateRequest{
 		Prompt:            job.Prompt,
+		Model:             job.Model, // Explicit model override (2025-10-28: Cline integration)
 		MaxTokens:         job.MaxTokens,
 		Temperature:       job.Temperature,
 		TopK:              job.TopK,
 		TopP:              job.TopP,
 		RepetitionPenalty: job.RepeatPenalty,
 		Stop:              nil, // job struct doesn't have stop sequences
+	}
+
+	// Log model selection for debugging
+	if job.Model != "" {
+		logging.Logger.Sugar().Infow("🎯 [MODEL_EXPLICIT] Using explicit model from job",
+			"job_id", attemptJobID,
+			"backend", backendName,
+			"model", job.Model,
+		)
 	}
 
 	logging.Logger.Sugar().Infow("🔄 [HTTP_INFERENCE_START] Starting HTTP backend inference",
@@ -1493,9 +1514,15 @@ func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier
 		return nil, fmt.Errorf("failed to get llm-d client for tier %s: %w", tier, err)
 	}
 
+	// Determine model name: Use explicit override from job, or tier default
+	modelName := j.Model
+	if modelName == "" {
+		modelName = tierType.ModelName()
+	}
+
 	// Create llmd-specific completion request
 	llmdReq := &llmd.CompletionRequest{
-		Model:       tierType.ModelName(),
+		Model:       modelName, // Explicit model override OR tier default
 		Prompt:      j.Prompt,
 		MaxTokens:   j.MaxTokens,
 		Temperature: float64(j.Temperature),
@@ -1508,6 +1535,12 @@ func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier
 		"tier", tier,
 		"endpoint", endpoint,
 		"model", llmdReq.Model,
+		"model_source", func() string {
+			if j.Model != "" {
+				return "explicit_override"
+			}
+			return "tier_default"
+		}(),
 		"max_tokens", j.MaxTokens,
 		"temperature", j.Temperature,
 	)

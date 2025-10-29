@@ -1,0 +1,55 @@
+{
+  "cline.customProviders": [
+    {
+      "name": "Fluxibri",
+      "provider": "openai-compatible",
+      "baseUrl": "http://localhost:8100/v1",
+      "apiKey": "dummy",
+      "models": [
+        {
+          "name": "llmd-micro",
+          "description": "Fast, lightweight model for quick iterations and simple tasks",
+          "contextWindow": 8192,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-small",
+          "description": "Balanced performance model for general coding and analysis",
+          "contextWindow": 16384,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-big",
+          "description": "High-quality model for complex tasks and detailed analysis",
+          "contextWindow": 32768,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-coding",
+          "description": "Code-specialized model (Qwen2.5-Coder-7B) - code completion, debugging, refactoring",
+          "contextWindow": 131072,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-ocr",
+          "description": "Multimodal OCR model (LLaVA-7B) - document analysis, table extraction, image understanding",
+          "contextWindow": 4096,
+          "maxTokens": 2048
+        }
+      ],
+      "defaultModel": "llmd-small",
+      "contextWindow": 16384,
+      "maxTokens": 2048,
+      "temperature": 0.3,
+      "supportsStreaming": true,
+      "supportsImages": false
+    }
+  ],
+  "cline.defaultModel": "llmd-small",
+  "cline.embeddingsProvider": {
+    "provider": "openai-compatible",
+    "baseUrl": "http://localhost:8100/v1",
+    "apiKey": "dummy",
+    "model": "nomic-embed-text-v1.5"
+  }
+}

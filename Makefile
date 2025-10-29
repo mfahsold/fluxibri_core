@@ -117,6 +117,13 @@ test-integration:
 # Run all tests (unit + integration + smoke)
 test-all: test-quick test-integration test-smoke
 
+# Streaming tests (unit + integration)
+test-streaming:
+	@echo "Running streaming unit tests..."
+	cd cmd/api_server && go test -v -run TestStreamingContextLifetime
+	@echo "Running streaming integration tests..."
+	INTEGRATION_TEST=1 go test -v ./tests/integration/streaming_test.go
+
 # Generate coverage report for all tests
 cover:
 	@echo "Running tests with coverage..."

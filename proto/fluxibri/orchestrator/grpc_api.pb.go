@@ -34,8 +34,18 @@ type QueryRequest struct {
 	Mode                   string                 `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`                                                                      // response mode: auto|fast|comprehensive|expert
 	InteractiveWebResearch bool                   `protobuf:"varint,6,opt,name=interactive_web_research,json=interactiveWebResearch,proto3" json:"interactive_web_research,omitempty"` // opt-in for two-stage interactive flow (default: false, backward compatible)
 	EnergySignals          *EnergySignals         `protobuf:"bytes,7,opt,name=energy_signals,json=energySignals,proto3" json:"energy_signals,omitempty"`                               // live energy telemetry attached to the request (optional)
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Model selection (optional, added 2025-10-28 for Cline integration)
+	// When set, overrides tier-based model selection with explicit model name.
+	// Supported formats:
+	//   - OpenAI-style: "llmd-micro", "llmd-small", "llmd-big", "llmd-coding", "llmd-ocr"
+	//   - Direct Ollama: "qwen2.5:0.5b", "qwen2.5-coder:7b-instruct", "llava:7b"
+	//   - HuggingFace: "meta-llama/Llama-3.1-8B-Instruct"
+	//
+	// When empty/unset, falls back to tier-based selection (TierMicro/Small/Big).
+	// See docs/technical/guides/Model_Name_Mapping.md for complete mapping reference.
+	ModelName     string `protobuf:"bytes,13,opt,name=model_name,json=modelName,proto3" json:"model_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *QueryRequest) Reset() {
@@ -115,6 +125,13 @@ func (x *QueryRequest) GetEnergySignals() *EnergySignals {
 		return x.EnergySignals
 	}
 	return nil
+}
+
+func (x *QueryRequest) GetModelName() string {
+	if x != nil {
+		return x.ModelName
+	}
+	return ""
 }
 
 // Response from the orchestrator to the client
@@ -2313,7 +2330,7 @@ var File_proto_fluxibri_orchestrator_grpc_api_proto protoreflect.FileDescriptor
 
 const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\n" +
-	"*proto/fluxibri/orchestrator/grpc_api.proto\x12\x15fluxibri.orchestrator\x1a google/protobuf/descriptor.proto\"\x9b\x02\n" +
+	"*proto/fluxibri/orchestrator/grpc_api.proto\x12\x15fluxibri.orchestrator\x1a google/protobuf/descriptor.proto\"\xba\x02\n" +
 	"\fQueryRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
@@ -2324,7 +2341,9 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"max_tokens\x18\x04 \x01(\x05R\tmaxTokens\x12\x12\n" +
 	"\x04mode\x18\x05 \x01(\tR\x04mode\x128\n" +
 	"\x18interactive_web_research\x18\x06 \x01(\bR\x16interactiveWebResearch\x12K\n" +
-	"\x0eenergy_signals\x18\a \x01(\v2$.fluxibri.orchestrator.EnergySignalsR\renergySignals\"\x83\x04\n" +
+	"\x0eenergy_signals\x18\a \x01(\v2$.fluxibri.orchestrator.EnergySignalsR\renergySignals\x12\x1d\n" +
+	"\n" +
+	"model_name\x18\r \x01(\tR\tmodelName\"\x83\x04\n" +
 	"\rQueryResponse\x12\x1f\n" +
 	"\vanswer_text\x18\x01 \x01(\tR\n" +
 	"answerText\x12F\n" +

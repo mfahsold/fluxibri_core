@@ -7,7 +7,182 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **FEAT: Explicit Model Selection via OpenAI-compatible API (Cline Integration)** - 2025-10-28
+  - **Problem**: Clients (Cline, Open WebUI, curl) could not request specific models by name - orchestrator auto-selected models based on query complexity tier
+  - **Root Cause**: `QueryRequest` proto lacked `model_name` field; API server didn't pass client's `req.Model` to orchestrator
+  - **Impact**: Cline (GitHub Copilot coding assistant) sent "llmd-coding" but got `qwen2.5:0.5b` (micro tier, too small), resulting in 1-39 char responses and "[ERROR] You did not use a tool" errors
+  - **Solution**: Implemented end-to-end model name mapping pipeline
+  - **Changes**:
+    - **Proto Extension** (`proto/fluxibri/orchestrator/grpc_api.proto` Line 28):
+      - Added `string model_name = 13` to `QueryRequest` with comprehensive documentation
+      - Supports 3 formats: OpenAI-style (`llmd-coding`), Direct Ollama (`qwen2.5-coder:7b-instruct`), HuggingFace (`meta-llama/Llama-3.1-8B-Instruct`)
+    - **API Server** (`cmd/api_server/main.go` Lines 602-604):
+      - Passes `req.Model` to `askReq.ModelName` in gRPC request
+      - Added debug logging: `"model_requested": req.Model`
+    - **Orchestrator** (`pkg/orchestrator/server.go`):
+      - **`resolveModelName()` function** (Lines 870-926): Maps OpenAI-style names to backend models
+        - `llmd-micro` → `LLMD_MICRO_MODEL` (default: `qwen2.5:0.5b`)
+        - `llmd-small` → `LLMD_SMALL_MODEL` (default: `qwen2.5:7b`)
+        - `llmd-big` → `LLMD_BIG_MODEL` (default: `qwen2.5:14b`)
+        - `llmd-coding` → `OLLAMA_CODING_MODEL` (default: `qwen2.5-coder:7b-instruct`)
+        - `llmd-ocr` → `OLLAMA_OCR_MODEL` (default: `llava:7b`)
+        - Direct/HuggingFace names pass through unchanged
+      - **Context propagation** (Lines 957-966): Stores resolved model in `contextKeyExplicitModel`
+      - Added debug logging: `"resolved_model": explicitModel`
+    - **Job struct** (`pkg/orchestrator/server.go` Line 199):
+      - Added `Model string` field (JSON tag: `model,omitempty`)
+    - **Worker Cascade** (`pkg/orchestrator/worker_cascade.go`):
+      - **Context extraction** (Lines 337-344): Reads `explicitModel` from context, sets `job.Model`
+      - **HTTP Backend** (Lines 1392-1407): Passes `job.Model` to `GenerateRequest.Model`
+      - **LLM-D Backend** (Lines 1502-1530): Uses `job.Model` if set, else falls back to `tierType.ModelName()`
+      - Added debug logging: `"model_override": explicitModel`, `"model_source": "explicit_override|tier_default"`
+    - **Backend Interface** (`pkg/orchestrator/inference_backend.go` Line 91):
+      - `GenerateRequest.Model` field already existed - no changes needed
+  - **Configuration** (Environment Variables):
+    ```bash
+    # .env.local overrides for Cline (requires function calling)
+    OLLAMA_CODING_MODEL="command-r:35b-instruct"  # NOT qwen2.5-coder (no function calling)
+    OLLAMA_OCR_MODEL="llava:7b"
+    ```
+  - **Cline Setup** (VS Code settings.json):
+    ```json
+    {
+      "cline.customProviders": [{
+        "name": "Fluxibri",
+        "provider": "openai-compatible",
+        "baseUrl": "http://localhost:8100/v1",
+        "models": [{"name": "llmd-coding", "contextWindow": 131072}],
+        "supportsStreaming": true
+      }]
+    }
+    ```
+  - **Testing**:
+    ```bash
+    # Verify model mapping
+    curl -X POST http://localhost:8100/v1/chat/completions \
+      -d '{"model":"llmd-coding","messages":[{"role":"user","content":"Write Python factorial"}]}'
+    
+    # Check orchestrator logs for model selection
+    docker logs fluxibri-orchestrator-1 | grep -E "MODEL_SELECTION|MODEL_OVERRIDE"
+    # Expected: "resolved_model":"qwen2.5-coder:7b-instruct" (or command-r if configured)
+    ```
+  - **Troubleshooting**:
+    - **Short responses (1-39 chars)**: Model lacks function calling → Use `command-r:35b-instruct` instead of `qwen2.5-coder`
+    - **"Model not found"**: Download missing model: `docker exec fluxibri-ollama-1 ollama pull command-r:35b-instruct`
+    - **Model override not working**: Check logs for typos, rebuild images after config changes
+  - **Benefits**:
+    - ✅ Cline can explicitly request coding models
+    - ✅ Open WebUI users can select models from dropdown
+    - ✅ Curl/API users can bypass tier-based auto-selection
+    - ✅ Backward compatible: Empty `model_name` → tier-based selection (existing behavior)
+  - **Documentation**:
+    - **Complete guide**: `docs/technical/guides/Model_Name_Mapping.md` (OpenAI-style names, Ollama mappings, troubleshooting)
+    - **AGENTS.md**: Added "Model Name Mapping (Cline Integration)" section with function calling requirements
+  - **Related Issues**:
+    - Fixes Cline "Invalid API Response" errors caused by wrong model selection
+    - Enables agentic workflows requiring function calling (command-r, mixtral, hermes-2-pro)
+  - **Next Steps**: Test with Cline for multi-turn code generation, verify function calling works correctly
+
+- **FEAT: Specialized Models Integration (llmd-coding, llmd-ocr, llmd-diffusion)** - 2025-10-28
+  - **Problem**: Fluxibri lacked specialized capabilities for code generation, document OCR, and image generation
+  - **Solution**: Integrated 3 specialized model tiers with energy-aware routing
+  - **Models Added**:
+    - **llmd-coding** (Qwen2.5-Coder-7B via Ollama): Code completion, debugging, refactoring (Medium energy, 3-8s latency)
+    - **llmd-ocr** (GOT-OCR 2.0 / Qwen2-VL via Ollama): Document OCR, table extraction, handwriting recognition (Medium-High energy, 2-5s latency)
+    - **llmd-diffusion** (Stable Diffusion XL via AUTOMATIC1111): Text-to-image, image-to-image generation (High energy, 10-60s latency, GPU required)
+  - **Changes**:
+    - **`.env` (Lines 128-159)**: Added 26 new environment variables for specialized models configuration
+      - Coding: `OLLAMA_CODING_MODEL`, `OLLAMA_CODING_TIMEOUT`, `OLLAMA_CODING_ENABLED`
+      - OCR: `OLLAMA_OCR_MODEL`, `OLLAMA_OCR_TIMEOUT`, `OLLAMA_OCR_ENABLED`
+      - Diffusion: `STABLE_DIFFUSION_ENABLED`, `STABLE_DIFFUSION_URL`, `STABLE_DIFFUSION_STEPS`, `STABLE_DIFFUSION_WIDTH/HEIGHT`, `STABLE_DIFFUSION_ENERGY_COST`
+    - **`cmd/api_server/main.go` (Lines 390-450)**: Extended `/v1/models` endpoint
+      - Added 3 new model definitions with capabilities metadata and energy cost indicators
+      - OpenAI-compatible format for Open Web UI integration
+    - **`deploy/compose/docker-compose.yml`**:
+      - **Ollama service (Lines 280-307)**: Increased memory 4GB→8GB, added model pre-pull (`OLLAMA_MODELS`), extended healthcheck 30s→120s
+      - **Stable Diffusion service (Lines 415-455)**: New GPU service with profiles (`diffusion`, `gpu`, `image-gen`), 12GB memory, 180s startup grace period
+      - **Container environment (Lines 24-47)**: Added specialized model endpoint overrides
+    - **`pkg/orchestrator/tier.go` (Lines 9-65)**: Extended tier system from 3→6 tiers
+      - Added `TierCoding`, `TierOCR`, `TierDiffusion` constants with latency/energy profiles
+      - Updated `String()` and `TierFromString()` for new tier serialization
+    - **`scripts/setup_specialized_models.sh` (NEW, 293 lines)**: Automated model installation
+      - Ollama health checks, model pulling via `docker exec ollama pull`, profile-based installation
+      - Command-line options: `--coding-only`, `--ocr-only`, `--diffusion-only`, `--with-diffusion`
+      - Post-install summary with next steps
+    - **`docs/technical/guides/Specialized_Models.md` (NEW)**: Comprehensive user guide
+      - Installation instructions, energy profiles, troubleshooting, performance optimization
+  - **Energy Profiles**:
+    - Coding: Medium (4-6GB RAM, ~15-20W CPU)
+    - OCR: Medium-High (3-5GB RAM, ~12-18W CPU)
+    - Diffusion: High (8-12GB VRAM, ~150-250W GPU, CPU fallback not recommended)
+  - **Open Web UI Integration**: Models visible in model selector dropdown
+  - **Next**: Orchestrator routing logic implementation (wire tier selection to backend)
+  - **Reference**: User request "install special coding, diffusion and deepseek ocr aswell and wire it to openweb ui annd the orchestrator Fluxibri for energy aware inference"
+
+- **FEAT: Infrastructure as Code - Docker Compose Wrapper Pattern** - 2025-10-28
+  - **Problem**: Direct `docker compose` commands caused "REGISTRY/TAG variable not set" warnings, env vars not loaded correctly
+  - **Root Cause**: Docker Compose CLI doesn't auto-load `.env` from repository root when compose file is in subdirectory
+  - **Solution**: Created centralized `docker_compose_wrapper.sh` for consistent environment loading
+  - **Changes**:
+    - **`scripts/docker_compose_wrapper.sh` (NEW, 69 lines)**: Docker Compose wrapper function
+      - Auto-generates `.env.compose` from `.env` if missing
+      - Adds `--env-file deploy/compose/.env.compose` to all docker compose commands
+      - Exports `docker_compose()` function for use in all scripts
+    - **`scripts/setup_specialized_models.sh`**: Updated to use wrapper
+      - Loads wrapper at startup: `source scripts/docker_compose_wrapper.sh`
+      - Uses `docker_compose` instead of `docker compose` for all commands
+      - Fixed Ollama detection: hardcoded `localhost:11434` for host context (not `ollama:11434`)
+    - **`.env.local` (Line 212)**: Fixed bash syntax error
+      - Quoted URL with special characters: `SEARXNG_QUERY_URL="https://searx.be/search?q=<query>"`
+      - Prevents bash from interpreting `<query>` as command substitution
+    - **`docs/technical/guides/Infrastructure_as_Code.md` (NEW)**: Complete IaC best practices guide
+      - 3-tier environment variable hierarchy (`.env` → `.env.local` → `.env.compose`)
+      - Docker Compose wrapper pattern, host vs container networking
+      - Ollama model management (`docker exec` vs API), common pitfalls and solutions
+  - **Impact**: 
+    - Eliminates "variable not set" warnings in all scripts
+    - Consistent environment loading across quickstart, setup, testing scripts
+    - DRY principle: Single source of truth for docker compose commands
+  - **Validation**: `docker_compose ps` runs without REGISTRY/TAG warnings
+  - **Reference**: AGENTS.md Configuration Management (DRY/KISS pattern)
+
 ### Fixed
+
+- **FIX: Streaming Context Cancellation - Open Web UI Compatibility** - 2025-10-28
+  - **Problem**: Open Web UI streaming failed with 47µs premature context cancellation
+  - **Root Cause**: `defer cancel()` executed immediately after timeout creation, canceling context before stream processing
+  - **Solution**: Moved `defer cancel()` inside `SetBodyStreamWriter` callback
+  - **Changes**:
+    - **`cmd/api_server/main.go`**: Context lifecycle fix
+      ```go
+      // BEFORE (BROKEN)
+      c, cancel := context.WithTimeout(...)
+      defer cancel()  // ❌ Executes immediately
+      
+      // AFTER (FIXED)
+      ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
+          defer cancel()  // ✅ Executes after stream completion
+      })
+      ```
+    - **`cmd/api_server/main_test.go`**: Added `TestStreamingContextLifetime`
+      - Validates ≥200ms stream duration (no premature cancellation)
+      - Enforces ≥3 tokens received (incremental delivery)
+      - Prevents regression of 47µs cancellation bug
+    - **`tests/integration/api_server_streaming_test.go` (NEW)**: Integration test suite
+      - Validates SSE format compliance (OpenAI-compatible)
+      - Tests full HTTP API pipeline with real orchestrator
+    - **`Makefile`**: Added `test-streaming` target for CI/CD integration
+    - **`docs/testing/Streaming_Tests.md` (NEW)**: Test architecture documentation
+      - Failure pattern analysis, debugging instructions
+  - **Validation**: 
+    - Unit test: `go test -v ./cmd/api_server -run TestStreamingContextLifetime`
+    - Integration: `make test-streaming`
+    - Manual: Open Web UI chat streams tokens incrementally
+  - **Impact**: Open Web UI streaming fully functional
+  - **Acceptance Criteria**: ALL MET (defer fix, tests, CI/CD, documentation)
+  - **Reference**: Junior dev tasks (Task A: context fix, Task B: test suite)
 
 - **FIX: Open Web UI Models List - API Server Build Mismatch (WEBUI-01)** - 2025-10-28
   - **Problem**: Open Web UI showed no llm-d chat models (only voice model visible)

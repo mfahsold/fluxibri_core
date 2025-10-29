@@ -285,6 +285,83 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
   - **Common Build Errors**: Syntax errors in test files (e.g., `/ SPDX` typo instead of `// SPDX`)
   - **Reference**: See `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md` Troubleshooting section
   - **Related**: CHANGELOG.md "FIX: Open Web UI Models List" (2025-10-28)
+- **Model Name Mapping (Cline Integration - 2025-10-28)**: Explicit model selection via OpenAI-compatible API.
+  - **Purpose**: Allows clients (Cline, Open WebUI, curl) to request specific models by name instead of tier-based auto-selection
+  - **Architecture Flow**:
+    ```
+    Client → API Server (:8100) → Orchestrator (:9000) → Backend (Ollama/LocalAI)
+      req.model        QueryRequest.model_name    resolveModelName()    job.Model
+    "llmd-coding"  →  "llmd-coding"          →  "qwen2.5-coder:7b"  →  Ollama inference
+    ```
+  - **Supported Formats**:
+    1. **OpenAI-style tier names**: `llmd-micro`, `llmd-small`, `llmd-big`, `llmd-coding`, `llmd-ocr`
+    2. **Direct Ollama models**: `qwen2.5-coder:7b-instruct`, `command-r:35b-instruct`, `llava:7b`
+    3. **HuggingFace models**: `meta-llama/Llama-3.1-8B-Instruct` (if backend supports)
+  - **Model Mappings** (configured via environment variables):
+    ```bash
+    # OpenAI-style → Ollama model (configurable in .env.local)
+    llmd-micro   → LLMD_MICRO_MODEL (default: qwen2.5:0.5b)
+    llmd-small   → LLMD_SMALL_MODEL (default: qwen2.5:7b)
+    llmd-big     → LLMD_BIG_MODEL (default: qwen2.5:14b)
+    llmd-coding  → OLLAMA_CODING_MODEL (default: qwen2.5-coder:7b-instruct)
+    llmd-ocr     → OLLAMA_OCR_MODEL (default: llava:7b)
+    ```
+  - **Cline Configuration** (GitHub Copilot coding assistant):
+    ```json
+    {
+      "cline.customProviders": [{
+        "name": "Fluxibri",
+        "provider": "openai-compatible",
+        "baseUrl": "http://localhost:8100/v1",
+        "models": [
+          {"name": "llmd-coding", "contextWindow": 131072}
+        ],
+        "supportsStreaming": true
+      }]
+    }
+    ```
+  - **CRITICAL for Cline**: Requires **function calling** support. Use:
+    - ✅ `command-r:35b-instruct` (recommended, 128K context, function calling)
+    - ✅ `mixtral:8x7b-instruct` (high quality, 32K context, function calling)
+    - ✅ `hermes-2-pro-mistral:7b` (lightweight, 32K context, function calling)
+    - ❌ **NOT** `qwen2.5-coder:7b-instruct` (no function calling, gives 1-2 char responses)
+  - **Troubleshooting Short Responses (1-39 chars)**:
+    - **Symptom**: Cline shows "Invalid API Response" or "[ERROR] You did not use a tool"
+    - **Root Cause**: Model lacks function calling (e.g., qwen2.5-coder used instead of command-r)
+    - **Diagnosis**:
+      ```bash
+      # Check which model is actually used
+      docker logs fluxibri-orchestrator-1 | grep "MODEL_OVERRIDE"
+      # Expected: "model_override":"command-r:35b-instruct"
+      # Bad: "model_override":"qwen2.5:0.5b" (micro tier, too small!)
+      
+      # Verify model downloaded
+      docker exec fluxibri-ollama-1 ollama list | grep command-r
+      ```
+    - **Solution**:
+      ```bash
+      # Update config
+      echo 'OLLAMA_CODING_MODEL="command-r:35b-instruct"' >> .env.local
+      
+      # Download model
+      docker exec fluxibri-ollama-1 ollama pull command-r:35b-instruct
+      
+      # Rebuild and restart
+      ./scripts/quickstart.sh
+      docker restart fluxibri-api_server-1 fluxibri-orchestrator-1
+      
+      # Test
+      curl -X POST http://localhost:8100/v1/chat/completions \
+        -H "Content-Type: application/json" \
+        -d '{"model":"llmd-coding","messages":[{"role":"user","content":"Write Python factorial"}]}'
+      ```
+  - **Implementation**:
+    - **Proto**: `proto/fluxibri/orchestrator/grpc_api.proto` - `QueryRequest.model_name` field
+    - **API Server**: `cmd/api_server/main.go` - passes `req.Model` to `askReq.ModelName`
+    - **Orchestrator**: `pkg/orchestrator/server.go` - `resolveModelName()` maps names to models
+    - **Cascade**: `pkg/orchestrator/worker_cascade.go` - propagates `job.Model` to backends
+    - **Backend**: `pkg/orchestrator/inference_backend.go` - `GenerateRequest.Model` field
+  - **Reference**: See `docs/technical/guides/Model_Name_Mapping.md` for complete mapping table and troubleshooting
 - **CLI Health Checks (Docker Log-Based)**: When services use mTLS, health checks from host cannot connect directly.
   - **Solution**: Check `docker ps` for running containers, parse `docker logs` for success markers
   - **Success Markers**: "TLS handshake successful", "gRPC server accepting connections", service-specific startup messages

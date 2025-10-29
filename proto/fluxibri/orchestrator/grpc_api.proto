@@ -13,6 +13,16 @@ message QueryRequest {
   string mode = 5;         // response mode: auto|fast|comprehensive|expert
   bool interactive_web_research = 6;  // opt-in for two-stage interactive flow (default: false, backward compatible)
   EnergySignals energy_signals = 7;    // live energy telemetry attached to the request (optional)
+  
+  // Model selection (optional, added 2025-10-28 for Cline integration)
+  // When set, overrides tier-based model selection with explicit model name.
+  // Supported formats:
+  //   - OpenAI-style: "llmd-micro", "llmd-small", "llmd-big", "llmd-coding", "llmd-ocr"
+  //   - Direct Ollama: "qwen2.5:0.5b", "qwen2.5-coder:7b-instruct", "llava:7b"
+  //   - HuggingFace: "meta-llama/Llama-3.1-8B-Instruct"
+  // When empty/unset, falls back to tier-based selection (TierMicro/Small/Big).
+  // See docs/technical/guides/Model_Name_Mapping.md for complete mapping reference.
+  string model_name = 13;
 }
 
 // Response from the orchestrator to the client

@@ -38,6 +38,10 @@ x-container-env:
   OLLAMA_URL: "http://ollama:11434"           # Ollama API
   OLLAMA_MODEL: "qwen2.5:0.5b"                # Model available in Ollama container
   OLLAMA_ENDPOINT: "http://ollama:11434"      # Legacy alias
+  # Specialized model endpoints (added 2025-10-28)
+  OLLAMA_CODING_MODEL: "qwen2.5-coder:7b-instruct"   # Code generation
+  OLLAMA_OCR_MODEL: "llava:7b"                       # Document OCR (multimodal)
+  STABLE_DIFFUSION_URL: "http://stable-diffusion:7860"  # Image generation (if enabled)
   # Model paths (containers see /models mount, not /home/matthias)
   MICRO_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf"
   SMALL_MODEL_PATH: "/models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_0.gguf"
@@ -286,6 +290,8 @@ services:
       OLLAMA_NUM_PARALLEL: "1"      # No concurrent requests (CPU limitation)
       OLLAMA_NUM_THREAD: "2"        # Match physical core count
       OLLAMA_MAX_LOADED_MODELS: "1" # Keep memory usage low
+      # Pre-pull specialized models on container start
+      OLLAMA_MODELS: "qwen2.5:0.5b,qwen2.5-coder:7b-instruct,got-ocr2:580m"
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
     volumes:
@@ -293,15 +299,15 @@ services:
     deploy:
       resources:
         limits:
-          memory: 4G           # Prevent OOM on low-end hardware
+          memory: 8G           # Increased for larger models (Coder 7B)
         reservations:
-          memory: 2G           # Guarantee availability
+          memory: 4G           # Guarantee availability
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:11434/api/tags || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      start_period: 120s      # Longer start period for model downloads
 
   open-webui:
     <<: *fluxibri-service
@@ -329,8 +335,8 @@ services:
       ENABLE_COMMUNITY_SHARING: "false"  # Disable external sharing
       BYPASS_MODEL_ACCESS_CONTROL: "false"  # Enforce model permissions
       
-      # Default models from llm-d tiers
-      DEFAULT_MODELS: "llmd-micro,llmd-small,llmd-big"
+      # Default models from llm-d tiers + specialized models
+      DEFAULT_MODELS: "llmd-micro,llmd-small,llmd-big,llmd-coding,llmd-ocr"
       
       # Redis configuration (for config caching) - override .env.local
       REDIS_URL: "redis://redis:6379/0"
@@ -413,6 +419,46 @@ services:
       timeout: 10s
       retries: 5
       start_period: 120s  # vLLM model loading takes time
+
+  # Stable Diffusion AUTOMATIC1111 WebUI (image generation)
+  # Enable with: docker compose --profile diffusion up
+  # Requires: NVIDIA GPU (or CPU mode with --skip-torch-cuda-test flag)
+  stable-diffusion:
+    <<: *fluxibri-service
+    profiles: [ "diffusion", "gpu", "image-gen" ]
+    image: ${STABLE_DIFFUSION_IMAGE:-ghcr.io/abetlen/stable-diffusion-webui-docker:latest}
+    ports:
+      - "${STABLE_DIFFUSION_PORT:-7860}:7860"
+    environment:
+      # AUTOMATIC1111 WebUI configuration
+      COMMANDLINE_ARGS: "${STABLE_DIFFUSION_ARGS:---api --skip-torch-cuda-test --lowvram}"
+      # Model configuration (SDXL recommended for quality)
+      SD_MODEL: ${STABLE_DIFFUSION_MODEL:-sd_xl_base_1.0}
+      # Performance tuning
+      PYTORCH_CUDA_ALLOC_CONF: "max_split_size_mb:512"
+      # API access
+      WEBUI_PORT: "7860"
+    volumes:
+      # Model storage (shared with host)
+      - ${MODEL_CACHE:-${HOME}/fluxibri-models}/stable-diffusion:/data/models:rw
+      # Output directory
+      - ${STABLE_DIFFUSION_OUTPUT_DIR:-${HOME}/fluxibri-outputs/sd}:/output:rw
+    deploy:
+      resources:
+        limits:
+          memory: ${STABLE_DIFFUSION_MEMORY_LIMIT:-12G}
+        reservations:
+          memory: ${STABLE_DIFFUSION_MEMORY_RESERVE:-6G}
+          devices:
+            - driver: nvidia
+              count: ${STABLE_DIFFUSION_GPU_COUNT:-1}
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:7860/sdapi/v1/sd-models || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s  # SD model loading is SLOW (30-60s)
 
 volumes:
   redis_data:

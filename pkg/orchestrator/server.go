@@ -166,6 +166,8 @@ const (
 	// PHASE 1: Context key for passing selected tier through execution pipeline
 	contextKeySelectedTier  = "selected_tier"
 	contextKeyEnergySignals = "energy_signals"
+	// 2025-10-28: Context key for explicit model selection (Cline integration)
+	contextKeyExplicitModel = "explicit_model"
 )
 
 // job represents a generation task to be processed by a worker.
@@ -191,6 +193,7 @@ type job struct {
 	TopK               int                      `json:"top_k,omitempty"`
 	TopP               float32                  `json:"top_p,omitempty"`
 	GrammarRules       string                   `json:"grammar_rules,omitempty"` // GBNF grammar for constrained decoding
+	Model              string                   `json:"model,omitempty"`         // Explicit model override (added 2025-10-28, Cline integration)
 }
 
 // jobResult is the payload returned by a worker.
@@ -859,9 +862,73 @@ func deriveCascadeHintsFromEnergy(signals *pb.EnergySignals) *CascadeHints {
 			hints.InitialTier = "small"
 			return hints
 		}
+		// Default fallback: use small tier with neutral settings
+		hints.InitialTier = "small"
+		return hints
+	}
+}
+
+// resolveModelName maps client-provided model names to actual backend model identifiers.
+// Added 2025-10-28 for Cline integration (GitHub Copilot coding assistant).
+//
+// Supports three formats:
+//  1. OpenAI-style tier names: "llmd-micro", "llmd-small", "llmd-big", "llmd-coding", "llmd-ocr"
+//  2. Direct Ollama model names: "qwen2.5:0.5b", "qwen2.5-coder:7b-instruct", "llava:7b"
+//  3. HuggingFace model names: "meta-llama/Llama-3.1-8B-Instruct"
+//
+// Returns:
+//   - Resolved model name (e.g., "qwen2.5-coder:7b-instruct")
+//   - Empty string if modelName is empty (fallback to tier-based selection)
+//
+// Configuration via environment variables:
+//   - OLLAMA_CODING_MODEL (default: "qwen2.5-coder:7b-instruct")
+//   - OLLAMA_OCR_MODEL (default: "llava:7b")
+//   - LLMD_MICRO_MODEL (default: "qwen2.5:0.5b")
+//   - LLMD_SMALL_MODEL (default: "qwen2.5:7b")
+//   - LLMD_BIG_MODEL (default: "qwen2.5:14b")
+//
+// See docs/technical/guides/Model_Name_Mapping.md for complete mapping table.
+func resolveModelName(modelName string) string {
+	modelName = strings.TrimSpace(modelName)
+	if modelName == "" {
+		return "" // Empty = use tier-based selection
 	}
 
-	return nil
+	// Format 1: OpenAI-style tier names (from Cline, Open WebUI, etc.)
+	switch modelName {
+	case "llmd-micro":
+		if m := viper.GetString("LLMD_MICRO_MODEL"); m != "" {
+			return m
+		}
+		return "qwen2.5:0.5b" // Default micro model
+	case "llmd-small":
+		if m := viper.GetString("LLMD_SMALL_MODEL"); m != "" {
+			return m
+		}
+		return "qwen2.5:7b" // Default small model
+	case "llmd-big":
+		if m := viper.GetString("LLMD_BIG_MODEL"); m != "" {
+			return m
+		}
+		return "qwen2.5:14b" // Default big model
+	case "llmd-coding":
+		if m := viper.GetString("OLLAMA_CODING_MODEL"); m != "" {
+			return m
+		}
+		return "qwen2.5-coder:7b-instruct" // Default coding model
+	case "llmd-ocr":
+		if m := viper.GetString("OLLAMA_OCR_MODEL"); m != "" {
+			return m
+		}
+		return "llava:7b" // Default OCR model
+	}
+
+	// Format 2 & 3: Direct Ollama or HuggingFace names (pass-through)
+	// Examples:
+	//   - "qwen2.5-coder:7b-instruct" (Ollama)
+	//   - "meta-llama/Llama-3.1-8B-Instruct" (HuggingFace)
+	//   - "command-r:35b-instruct" (Ollama function calling)
+	return modelName
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -879,6 +946,20 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	rawQuery := strings.TrimSpace(req.GetQueryText())
 	if rawQuery == "" {
 		return nil, status.Error(codes.InvalidArgument, ErrEmptyQuery.Error())
+	}
+
+	// Model selection (2025-10-28: Added for Cline integration)
+	// If client provides explicit model name (e.g., "llmd-coding"), resolve it
+	// to backend model name (e.g., "qwen2.5-coder:7b-instruct") and attach to context.
+	// This overrides tier-based model selection in worker_cascade.go.
+	explicitModel := resolveModelName(req.GetModelName())
+	if explicitModel != "" {
+		ctx = context.WithValue(ctx, contextKeyExplicitModel, explicitModel)
+		logging.Logger.Sugar().Infow("🎯 [MODEL_SELECTION] Explicit model requested",
+			"session_id", sessionID,
+			"requested_model", req.GetModelName(),
+			"resolved_model", explicitModel,
+		)
 	}
 
 	energySignals := req.GetEnergySignals()
@@ -1028,6 +1109,59 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 		"client_mode", clientMode,
 		"min_p", samplingParams.MinP,
 	)
+
+	// ========================================================================
+	// ⚡ ENERGY-AWARE BACKEND SELECTION (Phase 2 Implementation)
+	// ========================================================================
+	// Research basis: EcoServe (2025), Sprout (2024), DynamoLLM (2025)
+	// Select backend based on available power budget and query complexity
+	// Expected impact: 40-73% energy reduction, 30-47% carbon reduction
+	//
+	// This overrides maxTokens based on power availability and selects
+	// the most energy-efficient backend (ollama-micro/small vs llm-d GPU)
+	if energySignals != nil {
+		energySelectionStart := time.Now()
+		energySelection, err := s.SelectBackendEnergyAware(
+			ctx,
+			energySignals,
+			rawQuery,
+			maxTokens,
+		)
+
+		if err != nil {
+			logging.Logger.Sugar().Warnw("⚡ [ENERGY] Backend selection failed, continuing with defaults",
+				"session_id", sessionID,
+				"error", err,
+			)
+		} else {
+			// Apply energy-aware max_tokens adjustment (Sprout 2024 research)
+			if energySelection.AdjustedMaxTokens != maxTokens {
+				logging.Logger.Sugar().Infow("⚡ [ENERGY] Max tokens adjusted by power budget",
+					"session_id", sessionID,
+					"original_tokens", maxTokens,
+					"adjusted_tokens", energySelection.AdjustedMaxTokens,
+					"power_budget_w", energySelection.AvailablePowerW,
+					"reason", "Sprout_2024_generation_directives",
+				)
+				maxTokens = energySelection.AdjustedMaxTokens
+			}
+
+			// Log energy-aware selection
+			logging.Logger.Sugar().Infow("⚡ [ENERGY] Energy-aware backend selected",
+				"session_id", sessionID,
+				"backend", energySelection.BackendName,
+				"available_power_w", energySelection.AvailablePowerW,
+				"estimated_power_ws", energySelection.EstimatedPowerWs,
+				"estimated_latency_ms", energySelection.EstimatedLatencyMs,
+				"complexity_score", energySelection.ComplexityScore,
+				"selection_reason", energySelection.SelectionReason,
+				"elapsed_ms", time.Since(energySelectionStart).Milliseconds(),
+			)
+
+			// Store energy selection in context for downstream use
+			ctx = context.WithValue(ctx, "energy_selection", energySelection)
+		}
+	}
 
 	// ENHANCED LOGGING: Track prompt from start
 	logging.Logger.Sugar().Infow("[PROMPT_START] Query received",

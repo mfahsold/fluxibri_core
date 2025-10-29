@@ -94,9 +94,34 @@ func dialVoiceService(ctx context.Context) (voicepb.VoiceServiceClient, func(), 
 
 var dialVoiceServiceFunc = dialVoiceService
 
+// chatContent can be either a string (simple text) or an array (multimodal with images)
+type chatContent interface{}
+
 type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role    string      `json:"role"`
+	Content chatContent `json:"content"`
+}
+
+// GetTextContent extracts text from Content (handles both string and array formats)
+func (m *chatMessage) GetTextContent() string {
+	switch v := m.Content.(type) {
+	case string:
+		return v
+	case []interface{}:
+		// Multimodal format: [{"type":"text","text":"..."},{"type":"image_url",...}]
+		for _, item := range v {
+			if obj, ok := item.(map[string]interface{}); ok {
+				if obj["type"] == "text" {
+					if text, ok := obj["text"].(string); ok {
+						return text
+					}
+				}
+			}
+		}
+		return ""
+	default:
+		return ""
+	}
 }
 
 type chatRequest struct {
@@ -534,14 +559,15 @@ func RunE() error {
 
 			// Streaming support now enabled after context cancellation fix
 
+			promptText := last.GetTextContent()
 			logging.Logger.Sugar().Infow("✅ [API_REQUEST] Request parsed successfully",
 				"message_count", len(req.Messages),
 				"last_role", last.Role,
-				"content_length", len(last.Content),
-				"content_preview", truncateString(last.Content, 100),
+				"content_length", len(promptText),
+				"content_preview", truncateString(promptText, 100),
 				"stream", req.Stream,
 			)
-			prompt := last.Content
+			prompt := promptText
 			role := last.Role
 			if role == "" {
 				role = "user"
@@ -575,24 +601,48 @@ func RunE() error {
 				QueryText:     prompt,
 				TopK:          10, // reasonable default for context retrieval
 				EnergySignals: energySignals,
+				ModelName:     req.Model, // Pass client's model selection (llmd-micro/small/big/coding/ocr)
 			}
 
+			logging.Logger.Sugar().Infow("🔍 [DEBUG] About to check req.Stream",
+				"stream_value", req.Stream,
+				"query_preview", truncateString(prompt, 50),
+				"model_requested", req.Model,
+			)
+
 			if req.Stream {
-				// For streaming, fall back to Generate (no citation support yet)
-				gReq := &pb.GenerateRequest{
-					Prompt:      prompt,
-					MaxTokens:   int32(req.MaxTokens),
-					Temperature: req.Temperature,
-					Role:        role,
-				}
+				// Streaming implementation: Call Ask() and simulate streaming by chunking the response
+				// This follows OpenAI's SSE pattern while maintaining full orchestrator pipeline (citations, web research, etc.)
 				c, cancel := context.WithTimeout(reqCtx, timeout)
-				stream, err := client.GenerateStream(c, gReq)
+				defer cancel()
+
+				logging.Logger.Sugar().Infow("🔄 [GRPC_STREAM] Calling orchClient.Ask() with SSE streaming wrapper",
+					"query_text", truncateString(prompt, 100),
+					"top_k", 10,
+					"timeout", timeout,
+					"model", req.Model,
+				)
+
+				// Call Ask (non-streaming) - this goes through full orchestrator pipeline
+				res, err := orchClient.Ask(c, askReq)
 				if err != nil {
+					logging.Logger.Sugar().Errorw("❌ [GRPC_STREAM] orchClient.Ask() failed",
+						"error", err,
+						"error_type", fmt.Sprintf("%T", err),
+						"query_preview", truncateString(prompt, 100),
+					)
 					ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 					return
 				}
+
+				logging.Logger.Sugar().Infow("✅ [GRPC_STREAM] orchClient.Ask() succeeded, streaming response",
+					"answer_length", len(res.GetAnswerText()),
+					"retrieved_docs_count", len(res.GetRetrievedDocs()),
+				)
+
 				ctx.Response.Header.Set("Content-Type", "text/event-stream")
 				ctx.Response.Header.Set("Cache-Control", "no-cache")
+				ctx.Response.Header.Set("Connection", "keep-alive")
 				ctx.Response.Header.Set("Transfer-Encoding", "chunked")
 
 				// Generate once for all chunks
@@ -603,21 +653,23 @@ func RunE() error {
 					modelName = "fluxibri-default"
 				}
 
-				var acc strings.Builder
+				answerText := res.GetAnswerText()
+
+				// Stream the response in chunks (simulated streaming for better UX)
 				ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
-					defer cancel() // Move defer cancel() here - cancels only after stream ends
-					for {
-						res, err := stream.Recv()
-						if err != nil {
-							fmt.Fprintf(w, "data: [DONE]\n\n")
-							w.Flush()
-							if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-								persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, acc.String())
-							}
-							return
+					// Split response into words for smoother streaming
+					words := strings.Fields(answerText)
+					chunkSize := 3 // Stream 3 words at a time
+
+					for i := 0; i < len(words); i += chunkSize {
+						end := i + chunkSize
+						if end > len(words) {
+							end = len(words)
 						}
-						if t := res.GetOutputText(); t != "" {
-							acc.WriteString(t)
+
+						chunkText := strings.Join(words[i:end], " ")
+						if end < len(words) {
+							chunkText += " " // Add space between chunks
 						}
 
 						// OpenAI-compatible streaming chunk
@@ -629,7 +681,7 @@ func RunE() error {
 							Choices: []ChatCompletionChoice{
 								{
 									Index:        0,
-									Delta:        &chatMessage{Role: "assistant", Content: res.GetOutputText()},
+									Delta:        &chatMessage{Role: "assistant", Content: chatContent(chunkText)},
 									FinishReason: "",
 								},
 							},
@@ -638,31 +690,39 @@ func RunE() error {
 						fmt.Fprintf(w, "data: %s\n\n", payload)
 						w.Flush()
 
-						if res.GetEos() {
-							// Final chunk with finish_reason
-							finalChunk := ChatCompletionChunk{
-								ID:      completionID,
-								Object:  "chat.completion.chunk",
-								Created: createdTime,
-								Model:   modelName,
-								Choices: []ChatCompletionChoice{
-									{
-										Index:        0,
-										Delta:        &chatMessage{},
-										FinishReason: "stop",
-									},
-								},
-							}
-							finalPayload, _ := json.Marshal(finalChunk)
-							fmt.Fprintf(w, "data: %s\n\n", finalPayload)
-							fmt.Fprintf(w, "data: [DONE]\n\n")
-							w.Flush()
-							if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-								persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, acc.String())
-							}
-							return
-						}
+						// Small delay for smoother UX (optional, can be removed for max speed)
+						time.Sleep(20 * time.Millisecond)
 					}
+
+					// Final chunk with finish_reason
+					finalChunk := ChatCompletionChunk{
+						ID:      completionID,
+						Object:  "chat.completion.chunk",
+						Created: createdTime,
+						Model:   modelName,
+						Choices: []ChatCompletionChoice{
+							{
+								Index:        0,
+								Delta:        &chatMessage{},
+								FinishReason: "stop",
+							},
+						},
+					}
+					finalPayload, _ := json.Marshal(finalChunk)
+					fmt.Fprintf(w, "data: %s\n\n", finalPayload)
+					fmt.Fprintf(w, "data: [DONE]\n\n")
+					w.Flush()
+
+					// Persist conversation
+					if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
+						persistChatTurn(reqCtx, rdb, req.ConversationID, last.GetTextContent(), answerText)
+					}
+
+					logging.Logger.Sugar().Infow("📤 [GRPC_STREAM] Streaming complete",
+						"completion_id", completionID,
+						"total_chunks", (len(words)+chunkSize-1)/chunkSize,
+						"total_length", len(answerText),
+					)
 				})
 				return
 			}
@@ -743,7 +803,7 @@ func RunE() error {
 			}
 
 			if rdb != nil && strings.TrimSpace(req.ConversationID) != "" {
-				persistChatTurn(reqCtx, rdb, req.ConversationID, last.Content, answerText)
+				persistChatTurn(reqCtx, rdb, req.ConversationID, last.GetTextContent(), answerText)
 			}
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
@@ -1155,7 +1215,7 @@ func buildHistoryPrompt(ctx context.Context, rdb *redisclient.Client, convID str
 		}
 		b.WriteString(strings.Title(role))
 		b.WriteString(": ")
-		b.WriteString(m.Content)
+		b.WriteString(m.GetTextContent())
 		b.WriteByte('\n')
 	}
 	return b.String()
