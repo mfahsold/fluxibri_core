@@ -45,3 +45,27 @@ This document provides an overview and assessment of the key third-party tools a
     3.  A possible, yet unconfirmed, role in reranking.
 
 **Recommendation**: To simplify the project and resolve ongoing build issues, a decision should be made on the `axera` component and the reranking engine. If they are not critical, the project could be refactored to remove the `llama.cpp` submodule dependency entirely, which would significantly simplify the build process. If they are required, the integration should be cleaned up and clearly documented.
+
+## 2. `llm-d` (Distributed Inference)
+
+-   **Status**: Active and Core Component.
+-   **Description**: `llm-d` is the project's primary architecture for production-level, distributed model inference. It is a Kubernetes-native system that manages pools of inference workers and handles load balancing automatically. This is the modern replacement for the legacy CGO-based `llama.cpp` workers.
+-   **Architecture**:
+    -   **`llm-d Gateway`**: A central routing and orchestration layer (running on port 8000) that receives inference requests from the main `Orchestrator` service.
+    -   **`InferencePools`**: The Gateway distributes the work to pools of specialized workers. These workers are the backend engines that actually run the models (e.g., Ollama, vLLM).
+-   **Evidence**:
+    -   The `README.md` and `.env.example` files describe `llm-d` as the core architecture for distributed inference.
+    -   Configuration is managed via environment variables like `LLMD_ENABLED=true`.
+    -   The project includes a git submodule for `llm-d` at `third_party/llm-d`, confirming it's a significant, integrated component.
+
+## 3. `Open Web UI`
+
+-   **Status**: Active and Core Component.
+-   **Description**: `Open Web UI` provides a user-friendly, ChatGPT-like web interface for interacting with the Fluxibri backend. It runs on `localhost:3000` by default.
+-   **Architecture**:
+    -   It is a frontend application that communicates with the Fluxibri `api_server`.
+    -   The integration relies on the backend exposing an **OpenAI-compatible API endpoint**. This allows `Open Web UI` to stream responses and display model information seamlessly.
+-   **Evidence**:
+    -   The `README.md` highlights `Open Web UI` as a key feature.
+    -   Recent session summaries (`SESSION_SUMMARY_2025-10-28.md`) detail work done to fix token streaming and ensure compatibility.
+    -   Integration tests like `TestOpenWebUIStreaming` exist to validate the end-to-end functionality.
