@@ -56,7 +56,8 @@ group "default" {
     "latentreasoner",
     "embed_server",
     "context_builder",
-    "energy_manager"
+    "energy_manager",
+    "mcp_gateway"
   ]
 }
 
@@ -298,4 +299,20 @@ target "embed_server" {
   depends_on = ["base"]
 }
 
- 
+target "mcp_gateway" {
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/mcp_gateway"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-mcp_gateway:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/mcp_gateway,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-mcp_gateway:${CACHE_TAG},mode=min"] : []
+  )
+  dockerfile = "infra/docker/go/mcp_gateway.Dockerfile"
+  context    = "."
+  tags       = ["${REGISTRY}/fluxibri-mcp_gateway:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
+  provenance = PROVENANCE == "true"
+}
+
+
