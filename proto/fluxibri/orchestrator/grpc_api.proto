@@ -64,8 +64,14 @@ message EnergySignals {
 
 // Orchestrator service definition
 service Orchestrator {
+  // Ask processes a query through the full orchestrator pipeline, including
+  // retrieval, latent reasoning, and worker cascade.
   rpc Ask(QueryRequest) returns (QueryResponse);
-  rpc ConfirmWebResearch(ConfirmWebResearchRequest) returns (QueryResponse);  // Stage 2: execute with web research
+
+  // AskLLMD processes a query exclusively through the llm-d distributed inference
+  // stack. It does not fall back to other backends. This is intended for clients
+  // that specifically require the distributed backend.
+  rpc AskLLMD(QueryRequest) returns (QueryResponse);
 }
 
 // User decision for Stage 2 web research (reuses session_id from Stage 1)
