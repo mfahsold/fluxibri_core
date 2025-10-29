@@ -1,9 +1,23 @@
 # Documentation Archive
 
 This directory contains archived documentation that has been moved here
-because it's outdated or no longer needed.
+because it's outdated or no longer needed. Documentation consolidation
+is ongoing to reduce fragmentation.
 
 # # Recent Archival Actions
+
+# ## 2025-10-29: Documentation Consolidation - DRY Refactor Summary
+
+**Files Consolidated:**
+- `COMPLETION_REPORT_ENVCOMPOSE_DRY.md` → consolidated
+- `DRY_REFACTOR_COMPLETE.md` → consolidated
+- `DRY_REFACTORING_ENVCOMPOSE_COMPLETE.md` → consolidated
+
+**Result:** Created `DRY_Refactor_Summary.md` (55% reduction from 265+ lines to 120 lines)
+
+**Reason:** Three overlapping reports on DRY refactoring were merged into a single coherent summary. Reduces documentation fragmentation as part of broader cleanup initiative (target: 18+ docs → 13 consolidated files, 28% reduction).
+
+# ## 2025-10-28: Phase Checklists & Status Reports Archived
 
 # ## 2025-10-28: Phase Checklists & Status Reports Archived
 
