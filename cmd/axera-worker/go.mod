@@ -2,7 +2,7 @@ module github.com/mfahsold/fluxibri_core/cmd/axera-worker
 
 go 1.25.1
 
-replace github.com/mfahsold/fluxibri_core => ../..
+
 
 require (
 	github.com/spf13/viper v1.21.0
