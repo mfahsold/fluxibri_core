@@ -15,7 +15,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	worker "github.com/mfahsold/fluxibri_core/pkg/worker"
+	worker "github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 )
 
 // axeraWorker implements the worker.Worker interface
