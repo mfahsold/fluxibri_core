@@ -107,7 +107,6 @@ import (
 	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
-	nodepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/node"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
@@ -693,30 +692,26 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 // used by the worker cascade, even though they are not traditional gRPC workers.
 func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
 	if s.localaiClient != nil {
-		if err := s.Registry.Register(ctx, &nodepb.Node{
-			Id:       "http_localai_1",
-			Address:  config.LocalAIURL(),
-			Role:     "small", // LocalAI is typically a 'small' tier
-			Backend:  "localai",
-			State:    "ready",
-			Hostname: "localai-http-backend",
-		}); err != nil {
+		// Register LocalAI as a virtual worker using the correct Registry API
+		opts := noderegistry.NodeOptions{
+			Tier:     "small",
+			Backends: []string{"localai"},
+		}
+		if err := s.Registry.Register("http-localai-big", config.LocalAIURL(), "02:00:00:00:00:01", opts); err != nil {
 			return fmt.Errorf("failed to register localai virtual worker: %w", err)
 		}
 		logging.Logger.Sugar().Info("✅ Registered LocalAI as a virtual 'small' worker")
 	}
 	if s.ollamaClient != nil {
-		if err := s.Registry.Register(ctx, &nodepb.Node{
-			Id:       "http_ollama_1",
-			Address:  config.OllamaURL(),
-			Role:     "micro", // Ollama is often used for 'micro' tier models
-			Backend:  "ollama",
-			State:    "ready",
-			Hostname: "ollama-http-backend",
-		}); err != nil {
+		// Register Ollama as a virtual worker using the correct Registry API
+		opts := noderegistry.NodeOptions{
+			Tier:     "small",
+			Backends: []string{"ollama"},
+		}
+		if err := s.Registry.Register("http-ollama-small", config.OllamaURL(), "02:00:00:00:00:02", opts); err != nil {
 			return fmt.Errorf("failed to register ollama virtual worker: %w", err)
 		}
-		logging.Logger.Sugar().Info("✅ Registered Ollama as a virtual 'micro' worker")
+		logging.Logger.Sugar().Info("✅ Registered Ollama as a virtual 'small' worker")
 	}
 	return nil
 }

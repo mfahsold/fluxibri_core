@@ -159,6 +159,35 @@ services:
       retries: 3
       start_period: 10s
 
+  mcp_gateway:
+    <<: *fluxibri-service
+    image: "${REGISTRY}/fluxibri-mcp_gateway:${TAG}"
+    ports:
+      - "${MCP_GATEWAY_PORT:-8200}:8200"
+    environment:
+      <<: *container-env
+      # MCP Gateway Configuration
+      MCP_GATEWAY_PORT: "${MCP_GATEWAY_PORT:-8200}"
+      # Orchestrator connection for distributed MCP tool execution
+      ORCHESTRATOR_HOST: "orchestrator"
+      ORCHESTRATOR_GRPC_PORT: "9000"
+      # SearxNG endpoint for webresearch tools
+      SEARXNG_ENDPOINT: "http://searxng:8080/search"
+      # Enable MCP features
+      ENABLE_WEBRESEARCH: "true"
+      ENABLE_RAG: "false"
+    depends_on:
+      orchestrator:
+        condition: service_started
+      searxng:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8200/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   # ARCHIVED (October 2025): CGO-based workers replaced by LocalAI/Ollama HTTP backends
   # See: scripts/archive/deprecated_2025_10_21/cgo_workers/DEPRECATED_CGO_WORKERS.md
   # Reason: LocalAI handles Whisper STT + Mistral 7B, Ollama handles TinyLlama (pico/micro)
@@ -289,7 +318,7 @@ services:
       OLLAMA_NUM_THREAD: "2"        # Match physical core count
       OLLAMA_MAX_LOADED_MODELS: "1" # Keep memory usage low
       # Pre-pull specialized models on container start
-      OLLAMA_MODELS: "qwen2.5:0.5b,qwen2.5-coder:7b-instruct,got-ocr2:580m"
+      OLLAMA_MODELS: "qwen2.5:0.5b,qwen2.5-coder:7b-instruct,got-ocr2:580m,gemma:2b"
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
     volumes:

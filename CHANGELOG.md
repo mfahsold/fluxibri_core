@@ -9,6 +9,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **FEAT: Model Context Protocol (MCP) Integration for llm-d** - 2025-10-29
+  - **Problem**: No standardized way to connect LLMs to external tools and data sources; web research required manual API integration
+  - **Solution**: Implemented industry-standard MCP server with OpenAPI gateway for Open WebUI compatibility
+  - **Architecture**:
+    - **MCP Server Package** (`pkg/mcp/`):
+      - Core server implementation wrapping official Go SDK (`github.com/modelcontextprotocol/go-sdk`)
+      - Tool registration system with energy tier metadata
+      - Orchestrator integration for distributed execution
+    - **Web Research Tool** (`pkg/mcp/tools/webresearch.go`):
+      - `webresearch_search` - Search via SearxNG with automatic failover
+      - Input validation and schema definition via JSON Schema
+      - Integrates existing `pkg/webresearch/searxng` client
+    - **MCP Gateway Service** (`cmd/mcp_gateway/`):
+      - HTTP/OpenAPI bridge for Open WebUI integration
+      - Translates REST requests → MCP JSON-RPC 2.0
+      - Auto-discovery via OpenAPI 3.0 schema (`/openapi.json`)
+      - Health checks and CORS support
+    - **Docker Deployment**:
+      - New `mcp_gateway` service in `docker-compose.yml`
+      - Dockerfile at `infra/docker/mcp_gateway/Dockerfile`
+      - Exposed on port 8200
+  - **Energy-Aware Tool Routing**:
+    - Each tool has energy tier metadata (micro/small/big)
+    - `webresearch_search` → **small tier** (HTTP requests + text processing)
+    - Orchestrator selects workers based on:
+      - Tool's tier requirement
+      - Current energy budget mode (performance/balanced/eco)
+      - Worker availability
+      - Estimated energy cost
+  - **Open WebUI Integration**:
+    - Tools auto-discovered via OpenAPI schema
+    - Native MCP support (Open WebUI v0.6.0+)
+    - Configuration: Settings → Functions → Add OpenAPI function
+    - Base URL: `http://mcp_gateway:8200`
+  - **Documentation**:
+    - Architecture: `docs/technical/architecture/MCP_INTEGRATION.md`
+    - End-User Guide: `docs/how-to/use/MCP_Integration_Guide.md`
+    - Setup instructions, troubleshooting, API reference
+  - **Future Roadmap**:
+    - RAG query tool (document retrieval)
+    - Code analysis tool (AST parsing, tier: big)
+    - Image description tool (multimodal OCR, tier: big)
+    - User-installable community tools
+
 - **FEAT: Explicit Model Selection via OpenAI-compatible API (Cline Integration)** - 2025-10-28
   - **Problem**: Clients (Cline, Open WebUI, curl) could not request specific models by name - orchestrator auto-selected models based on query complexity tier
   - **Root Cause**: `QueryRequest` proto lacked `model_name` field; API server didn't pass client's `req.Model` to orchestrator
