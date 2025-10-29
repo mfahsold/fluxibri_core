@@ -1,0 +1,25 @@
+# This Docker Compose file defines the axera-worker service.
+# It is intended to be merged with the main docker-compose.yml file.
+
+version: '3.8'
+
+services:
+  axera-worker:
+    build:
+      context: ../../
+      dockerfile: ./cmd/axera-worker/Dockerfile
+    image: fluxibri-axera-worker
+    container_name: fluxibri-axera-worker
+    restart: unless-stopped
+    environment:
+      - FLUXIBRI_BACKEND=axera
+      - GRPC_PORT=50052
+      # Add any other environment variables required by the axera-worker
+    ports:
+      - "50052:50052"
+    networks:
+      - fluxibri_net
+
+networks:
+  fluxibri_net:
+    external: true

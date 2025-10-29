@@ -7,29 +7,42 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
-
-	"github.com/mfahsold/fluxibri_core/pkg/config"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	worker "github.com/mfahsold/fluxibri_core/pkg/simpleworker"
 )
 
 // axeraWorker implements the worker.Worker interface
 type axeraWorker struct {
-	worker.UnimplementedWorkerServer
+	orchestratorpb.UnimplementedWorkerServer
 	pm *processManager
 }
 
 // Process handles the inference request
-func (w *axeraWorker) Process(ctx context.Context, req *worker.InferenceRequest) (*worker.InferenceResult, error) {
+func (w *axeraWorker) Process(ctx context.Context, req *orchestratorpb.InferenceRequest) (*orchestratorpb.InferenceResult, error) {
 	logging.Infof("Received inference request for model: %s", req.Model)
-	// This is a placeholder. The actual implementation will call the axera-npu process.
-	return &worker.InferenceResult{
-		Response: "Hello from axera-worker",
+
+	// Create NPU request from gRPC request
+	npuReq := &NPURequest{
+		Model:  req.Model,
+		Prompt: req.Prompt,
+	}
+
+	// Send request to the NPU process
+	npuRes, err := w.pm.SendRequest(ctx, npuReq)
+	if err != nil {
+		logging.Errorf("NPU process communication failed: %v", err)
+		return nil, fmt.Errorf("NPU process failed: %w", err)
+	}
+
+	// Return the response from the NPU process
+	return &orchestratorpb.InferenceResult{
+		Response: npuRes.Content,
 	}, nil
 }
 
@@ -40,7 +53,7 @@ func main() {
 }
 
 func run() error {
-	config.Init()
+	config.Load()
 	logging.Init(viper.GetString("LOG_LEVEL"))
 	logging.Infof("Starting axera-worker")
 
@@ -48,17 +61,12 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	// Initialize the process manager
-	pm, err := newProcessManager(ctx, "axera-npu-binary", "--model", "some-model")
+	// Initialize the process manager for the Python NPU script
+	pm, err := newProcessManager(ctx, "python3", "./cmd/axera-worker/npu_process.py")
 	if err != nil {
 		return fmt.Errorf("could not create process manager: %w", err)
 	}
-	go func() {
-		if err := pm.run(); err != nil {
-			logging.Errorf("axera-npu process failed: %v", err)
-			stop() // Trigger shutdown if the process fails
-		}
-	}()
+	// The process manager now handles its own lifecycle with the context.
 
 	// Start the gRPC server
 	port := viper.GetInt("AXERA_WORKER_PORT")
@@ -72,7 +80,7 @@ func run() error {
 	}
 
 	s := grpc.NewServer()
-	worker.RegisterWorkerServer(s, &axeraWorker{pm: pm})
+	orchestratorpb.RegisterWorkerServer(s, &axeraWorker{pm: pm})
 	reflection.Register(s)
 
 	// Register health check service

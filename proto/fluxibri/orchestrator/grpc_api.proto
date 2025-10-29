@@ -307,3 +307,21 @@ message APICallResponse {
 service APIFetcher {
   rpc Fetch(APICallRequest) returns (APICallResponse);
 }
+
+// ------------------------------------------------------------------
+//  Worker Service (for inference nodes)
+// ------------------------------------------------------------------
+
+service Worker {
+  rpc Process(InferenceRequest) returns (InferenceResult);
+}
+
+message InferenceRequest {
+  string model = 1;
+  string prompt = 2;
+  int32 max_tokens = 3;
+}
+
+message InferenceResult {
+  string response = 1;
+}

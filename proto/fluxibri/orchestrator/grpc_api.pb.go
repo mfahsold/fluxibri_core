@@ -2309,6 +2309,110 @@ func (x *APICallResponse) GetBody() []byte {
 	return nil
 }
 
+type InferenceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Model         string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	Prompt        string                 `protobuf:"bytes,2,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	MaxTokens     int32                  `protobuf:"varint,3,opt,name=max_tokens,json=maxTokens,proto3" json:"max_tokens,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InferenceRequest) Reset() {
+	*x = InferenceRequest{}
+	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InferenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InferenceRequest) ProtoMessage() {}
+
+func (x *InferenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InferenceRequest.ProtoReflect.Descriptor instead.
+func (*InferenceRequest) Descriptor() ([]byte, []int) {
+	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *InferenceRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *InferenceRequest) GetPrompt() string {
+	if x != nil {
+		return x.Prompt
+	}
+	return ""
+}
+
+func (x *InferenceRequest) GetMaxTokens() int32 {
+	if x != nil {
+		return x.MaxTokens
+	}
+	return 0
+}
+
+type InferenceResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Response      string                 `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InferenceResult) Reset() {
+	*x = InferenceResult{}
+	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InferenceResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InferenceResult) ProtoMessage() {}
+
+func (x *InferenceResult) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InferenceResult.ProtoReflect.Descriptor instead.
+func (*InferenceResult) Descriptor() ([]byte, []int) {
+	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *InferenceResult) GetResponse() string {
+	if x != nil {
+		return x.Response
+	}
+	return ""
+}
+
 var file_proto_fluxibri_orchestrator_grpc_api_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.ServiceOptions)(nil),
@@ -2507,7 +2611,14 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"=\n" +
 	"\x0fAPICallResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\x05R\x06status\x12\x12\n" +
-	"\x04body\x18\x02 \x01(\fR\x04body2\xce\x01\n" +
+	"\x04body\x18\x02 \x01(\fR\x04body\"_\n" +
+	"\x10InferenceRequest\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12\x16\n" +
+	"\x06prompt\x18\x02 \x01(\tR\x06prompt\x12\x1d\n" +
+	"\n" +
+	"max_tokens\x18\x03 \x01(\x05R\tmaxTokens\"-\n" +
+	"\x0fInferenceResult\x12\x1a\n" +
+	"\bresponse\x18\x01 \x01(\tR\bresponse2\xce\x01\n" +
 	"\fOrchestrator\x12P\n" +
 	"\x03Ask\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse\x12l\n" +
 	"\x12ConfirmWebResearch\x120.fluxibri.orchestrator.ConfirmWebResearchRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n" +
@@ -2537,7 +2648,9 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"DeleteNode\x12(.fluxibri.orchestrator.DeleteNodeRequest\x1a&.fluxibri.orchestrator.DeleteNodeReply2d\n" +
 	"\n" +
 	"APIFetcher\x12V\n" +
-	"\x05Fetch\x12%.fluxibri.orchestrator.APICallRequest\x1a&.fluxibri.orchestrator.APICallResponse:F\n" +
+	"\x05Fetch\x12%.fluxibri.orchestrator.APICallRequest\x1a&.fluxibri.orchestrator.APICallResponse2d\n" +
+	"\x06Worker\x12Z\n" +
+	"\aProcess\x12'.fluxibri.orchestrator.InferenceRequest\x1a&.fluxibri.orchestrator.InferenceResult:F\n" +
 	"\rpact_contract\x12\x1f.google.protobuf.ServiceOptions\x18ц\x03 \x01(\tR\fpactContractBNZLgithub.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator;orchestratorpbb\x06proto3"
 
 var (
@@ -2552,7 +2665,7 @@ func file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescGZIP() []byte {
 	return file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescData
 }
 
-var file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_proto_fluxibri_orchestrator_grpc_api_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_proto_fluxibri_orchestrator_grpc_api_proto_goTypes = []any{
 	(*QueryRequest)(nil),                // 0: fluxibri.orchestrator.QueryRequest
 	(*QueryResponse)(nil),               // 1: fluxibri.orchestrator.QueryResponse
@@ -2593,15 +2706,17 @@ var file_proto_fluxibri_orchestrator_grpc_api_proto_goTypes = []any{
 	(*ActiveSinceRequest)(nil),          // 36: fluxibri.orchestrator.ActiveSinceRequest
 	(*APICallRequest)(nil),              // 37: fluxibri.orchestrator.APICallRequest
 	(*APICallResponse)(nil),             // 38: fluxibri.orchestrator.APICallResponse
-	nil,                                 // 39: fluxibri.orchestrator.EnergySignals.HardwareStatusEntry
-	nil,                                 // 40: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
-	nil,                                 // 41: fluxibri.orchestrator.APICallRequest.HeadersEntry
-	(*descriptorpb.ServiceOptions)(nil), // 42: google.protobuf.ServiceOptions
+	(*InferenceRequest)(nil),            // 39: fluxibri.orchestrator.InferenceRequest
+	(*InferenceResult)(nil),             // 40: fluxibri.orchestrator.InferenceResult
+	nil,                                 // 41: fluxibri.orchestrator.EnergySignals.HardwareStatusEntry
+	nil,                                 // 42: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
+	nil,                                 // 43: fluxibri.orchestrator.APICallRequest.HeadersEntry
+	(*descriptorpb.ServiceOptions)(nil), // 44: google.protobuf.ServiceOptions
 }
 var file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs = []int32{
 	3,  // 0: fluxibri.orchestrator.QueryRequest.energy_signals:type_name -> fluxibri.orchestrator.EnergySignals
 	2,  // 1: fluxibri.orchestrator.QueryResponse.retrieved_docs:type_name -> fluxibri.orchestrator.Document
-	39, // 2: fluxibri.orchestrator.EnergySignals.hardware_status:type_name -> fluxibri.orchestrator.EnergySignals.HardwareStatusEntry
+	41, // 2: fluxibri.orchestrator.EnergySignals.hardware_status:type_name -> fluxibri.orchestrator.EnergySignals.HardwareStatusEntry
 	8,  // 3: fluxibri.orchestrator.EnergyHint.fallbacks:type_name -> fluxibri.orchestrator.FallbackTrace
 	2,  // 4: fluxibri.orchestrator.RetrievalResponse.results:type_name -> fluxibri.orchestrator.Document
 	6,  // 5: fluxibri.orchestrator.RetrievalResponse.energy:type_name -> fluxibri.orchestrator.EnergyHint
@@ -2609,10 +2724,10 @@ var file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs = []int32{
 	2,  // 7: fluxibri.orchestrator.BackchannelResponse.results:type_name -> fluxibri.orchestrator.Document
 	22, // 8: fluxibri.orchestrator.ListNodesReply.nodes:type_name -> fluxibri.orchestrator.NodeInfo
 	29, // 9: fluxibri.orchestrator.UpdateHardwareInfoRequest.info:type_name -> fluxibri.orchestrator.HardwareInfo
-	40, // 10: fluxibri.orchestrator.ListHardwareInfoReply.info:type_name -> fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
-	41, // 11: fluxibri.orchestrator.APICallRequest.headers:type_name -> fluxibri.orchestrator.APICallRequest.HeadersEntry
+	42, // 10: fluxibri.orchestrator.ListHardwareInfoReply.info:type_name -> fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry
+	43, // 11: fluxibri.orchestrator.APICallRequest.headers:type_name -> fluxibri.orchestrator.APICallRequest.HeadersEntry
 	29, // 12: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry.value:type_name -> fluxibri.orchestrator.HardwareInfo
-	42, // 13: fluxibri.orchestrator.pact_contract:extendee -> google.protobuf.ServiceOptions
+	44, // 13: fluxibri.orchestrator.pact_contract:extendee -> google.protobuf.ServiceOptions
 	0,  // 14: fluxibri.orchestrator.Orchestrator.Ask:input_type -> fluxibri.orchestrator.QueryRequest
 	4,  // 15: fluxibri.orchestrator.Orchestrator.ConfirmWebResearch:input_type -> fluxibri.orchestrator.ConfirmWebResearchRequest
 	5,  // 16: fluxibri.orchestrator.Retriever.Retrieve:input_type -> fluxibri.orchestrator.RetrievalRequest
@@ -2632,27 +2747,29 @@ var file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs = []int32{
 	32, // 30: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:input_type -> fluxibri.orchestrator.ListHardwareInfoRequest
 	34, // 31: fluxibri.orchestrator.NodeRegistry.DeleteNode:input_type -> fluxibri.orchestrator.DeleteNodeRequest
 	37, // 32: fluxibri.orchestrator.APIFetcher.Fetch:input_type -> fluxibri.orchestrator.APICallRequest
-	1,  // 33: fluxibri.orchestrator.Orchestrator.Ask:output_type -> fluxibri.orchestrator.QueryResponse
-	1,  // 34: fluxibri.orchestrator.Orchestrator.ConfirmWebResearch:output_type -> fluxibri.orchestrator.QueryResponse
-	7,  // 35: fluxibri.orchestrator.Retriever.Retrieve:output_type -> fluxibri.orchestrator.RetrievalResponse
-	10, // 36: fluxibri.orchestrator.LLMService.Generate:output_type -> fluxibri.orchestrator.GenerateResponse
-	10, // 37: fluxibri.orchestrator.LLMService.GenerateStream:output_type -> fluxibri.orchestrator.GenerateResponse
-	13, // 38: fluxibri.orchestrator.LLMService.Transcribe:output_type -> fluxibri.orchestrator.TranscribeResponse
-	15, // 39: fluxibri.orchestrator.LLMService.Ping:output_type -> fluxibri.orchestrator.PingReply
-	17, // 40: fluxibri.orchestrator.LLMService.WakeWorker:output_type -> fluxibri.orchestrator.WakeWorkerReply
-	19, // 41: fluxibri.orchestrator.LLMService.SetEnergyMode:output_type -> fluxibri.orchestrator.SetEnergyModeReply
-	21, // 42: fluxibri.orchestrator.BackchannelService.Backchannel:output_type -> fluxibri.orchestrator.BackchannelResponse
-	24, // 43: fluxibri.orchestrator.NodeRegistry.RegisterNode:output_type -> fluxibri.orchestrator.RegisterNodeReply
-	26, // 44: fluxibri.orchestrator.NodeRegistry.ListNodes:output_type -> fluxibri.orchestrator.ListNodesReply
-	28, // 45: fluxibri.orchestrator.NodeRegistry.Heartbeat:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
-	26, // 46: fluxibri.orchestrator.NodeRegistry.ActiveSince:output_type -> fluxibri.orchestrator.ListNodesReply
-	28, // 47: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
-	29, // 48: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:output_type -> fluxibri.orchestrator.HardwareInfo
-	33, // 49: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:output_type -> fluxibri.orchestrator.ListHardwareInfoReply
-	35, // 50: fluxibri.orchestrator.NodeRegistry.DeleteNode:output_type -> fluxibri.orchestrator.DeleteNodeReply
-	38, // 51: fluxibri.orchestrator.APIFetcher.Fetch:output_type -> fluxibri.orchestrator.APICallResponse
-	33, // [33:52] is the sub-list for method output_type
-	14, // [14:33] is the sub-list for method input_type
+	39, // 33: fluxibri.orchestrator.Worker.Process:input_type -> fluxibri.orchestrator.InferenceRequest
+	1,  // 34: fluxibri.orchestrator.Orchestrator.Ask:output_type -> fluxibri.orchestrator.QueryResponse
+	1,  // 35: fluxibri.orchestrator.Orchestrator.ConfirmWebResearch:output_type -> fluxibri.orchestrator.QueryResponse
+	7,  // 36: fluxibri.orchestrator.Retriever.Retrieve:output_type -> fluxibri.orchestrator.RetrievalResponse
+	10, // 37: fluxibri.orchestrator.LLMService.Generate:output_type -> fluxibri.orchestrator.GenerateResponse
+	10, // 38: fluxibri.orchestrator.LLMService.GenerateStream:output_type -> fluxibri.orchestrator.GenerateResponse
+	13, // 39: fluxibri.orchestrator.LLMService.Transcribe:output_type -> fluxibri.orchestrator.TranscribeResponse
+	15, // 40: fluxibri.orchestrator.LLMService.Ping:output_type -> fluxibri.orchestrator.PingReply
+	17, // 41: fluxibri.orchestrator.LLMService.WakeWorker:output_type -> fluxibri.orchestrator.WakeWorkerReply
+	19, // 42: fluxibri.orchestrator.LLMService.SetEnergyMode:output_type -> fluxibri.orchestrator.SetEnergyModeReply
+	21, // 43: fluxibri.orchestrator.BackchannelService.Backchannel:output_type -> fluxibri.orchestrator.BackchannelResponse
+	24, // 44: fluxibri.orchestrator.NodeRegistry.RegisterNode:output_type -> fluxibri.orchestrator.RegisterNodeReply
+	26, // 45: fluxibri.orchestrator.NodeRegistry.ListNodes:output_type -> fluxibri.orchestrator.ListNodesReply
+	28, // 46: fluxibri.orchestrator.NodeRegistry.Heartbeat:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
+	26, // 47: fluxibri.orchestrator.NodeRegistry.ActiveSince:output_type -> fluxibri.orchestrator.ListNodesReply
+	28, // 48: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
+	29, // 49: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:output_type -> fluxibri.orchestrator.HardwareInfo
+	33, // 50: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:output_type -> fluxibri.orchestrator.ListHardwareInfoReply
+	35, // 51: fluxibri.orchestrator.NodeRegistry.DeleteNode:output_type -> fluxibri.orchestrator.DeleteNodeReply
+	38, // 52: fluxibri.orchestrator.APIFetcher.Fetch:output_type -> fluxibri.orchestrator.APICallResponse
+	40, // 53: fluxibri.orchestrator.Worker.Process:output_type -> fluxibri.orchestrator.InferenceResult
+	34, // [34:54] is the sub-list for method output_type
+	14, // [14:34] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	13, // [13:14] is the sub-list for extension extendee
 	0,  // [0:13] is the sub-list for field type_name
@@ -2669,9 +2786,9 @@ func file_proto_fluxibri_orchestrator_grpc_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc), len(file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   42,
+			NumMessages:   44,
 			NumExtensions: 1,
-			NumServices:   6,
+			NumServices:   7,
 		},
 		GoTypes:           file_proto_fluxibri_orchestrator_grpc_api_proto_goTypes,
 		DependencyIndexes: file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs,

@@ -208,6 +208,21 @@ services:
       - ../../search_index.json:/app/search_index.json:ro
       - ../../docs_index.json:/app/docs_index.json:ro
 
+  axera-worker:
+    <<: *fluxibri-service
+    profiles: [ "axera" ]
+    image: "${REGISTRY}/fluxibri-axera-worker:${TAG}"
+    build:
+      context: ../../
+      dockerfile: ./cmd/axera-worker/Dockerfile
+    environment:
+      <<: *container-env
+      GRPC_PORT: "50052"
+    ports:
+      - "50052:50052"
+    depends_on:
+      - redis
+
   latentreasoner:
     <<: *fluxibri-service
     image: "${REGISTRY}/fluxibri-latentreasoner:${TAG}"

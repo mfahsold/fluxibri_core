@@ -117,6 +117,26 @@ test-integration:
 # Run all tests (unit + integration + smoke)
 test-all: test-quick test-integration test-smoke
 
+# Protobuf generation
+.PHONY: proto
+proto:
+	@echo "▶ regenerating protobuf files"
+	@if ! command -v protoc > /dev/null; then \
+		echo "Error: protoc is not installed. Please install protobuf-compiler." >&2; \
+		exit 1; \
+	fi
+	@if ! command -v protoc-gen-go > /dev/null; then \
+		echo "Error: protoc-gen-go is not installed. Run 'go install google.golang.org/protobuf/cmd/protoc-gen-go'." >&2; \
+		exit 1; \
+	fi
+	@if ! command -v protoc-gen-go-grpc > /dev/null; then \
+		echo "Error: protoc-gen-go-grpc is not installed. Run 'go install google.golang.org/grpc/cmd/protoc-gen-go-grpc'." >&2; \
+		exit 1; \
+	fi
+	protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		proto/fluxibri/orchestrator/grpc_api.proto
+
 # Streaming tests (unit + integration)
 test-streaming:
 	@echo "Running streaming unit tests..."
