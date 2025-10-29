@@ -4,8 +4,6 @@ go 1.25.0
 
 toolchain go1.25.1
 
-replace github.com/mfahsold/fluxibri_core => .
-
 require (
 	github.com/Masterminds/squirrel v1.5.4
 	github.com/PuerkitoBio/goquery v1.10.3
