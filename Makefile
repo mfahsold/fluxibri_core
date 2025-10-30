@@ -2,6 +2,9 @@
 # Global Setup
 # -------------------------------
 
+-include .env
+export
+
 GOPATH := $(shell go env GOPATH)
 	export PATH := $(PATH):$(GOPATH)/bin
 .DEFAULT_GOAL := all
