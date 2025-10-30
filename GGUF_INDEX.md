@@ -16,7 +16,7 @@ updated: 2025-10-28
 
 1. **[GGUF_QUICK_REFERENCE.md](./GGUF_QUICK_REFERENCE.md)** - One-page reference for all commands
 2. **Run offline tests**: `python3 test_offline.py`
-3. **Read status**: [AXERA_GGUF_STATUS_20251028.md](./docs/AXERA_GGUF_STATUS_20251028.md)
+3. **Read status**: [AXERA_GGUF_STATUS_20251028.md](./docs/general/archive/status_archives_2025/AXERA_GGUF_STATUS_20251028.md)
 
 ---
 
@@ -26,7 +26,7 @@ updated: 2025-10-28
 
 | File                                                                  | Purpose                                            | Pages     |
 | --------------------------------------------------------------------- | -------------------------------------------------- | --------- |
-| [AXERA_GGUF_STATUS_20251028.md](./docs/AXERA_GGUF_STATUS_20251028.md) | Complete status report, test results, architecture | 384 lines |
+| [AXERA_GGUF_STATUS_20251028.md](./docs/general/archive/status_archives_2025/AXERA_GGUF_STATUS_20251028.md) | Complete status report, test results, architecture | 384 lines |
 | [GGUF_QUICK_REFERENCE.md](./GGUF_QUICK_REFERENCE.md)                  | Quick commands and reference                       | 84 lines  |
 | [Testing_Offline.md](./docs/technical/guides/Testing_Offline.md)      | Offline testing guide with examples                | 162 lines |
 
@@ -139,7 +139,8 @@ python3 tests/axera_gguf_integration_test.py
 /home/codeai/fluxibri_core/
 ├── GGUF_QUICK_REFERENCE.md         - One-page reference
 ├── docs/
-│   ├── AXERA_GGUF_STATUS_20251028.md
+│   ├── general/archive/status_archives_2025/
+│   │   └── AXERA_GGUF_STATUS_20251028.md
 │   ├── technical/guides/
 │   │   └── Testing_Offline.md
 │   └── technical/architecture/
@@ -297,7 +298,7 @@ Results: 5/6 tests PASSED
 For issues or questions:
 
 1. Check [GGUF_QUICK_REFERENCE.md](./GGUF_QUICK_REFERENCE.md) for quick commands
-2. Review [AXERA_GGUF_STATUS_20251028.md](./docs/AXERA_GGUF_STATUS_20251028.md) for detailed info
+2. Review [AXERA_GGUF_STATUS_20251028.md](./docs/general/archive/status_archives_2025/AXERA_GGUF_STATUS_20251028.md) for detailed info
 3. Run `python3 test_offline.py` to validate system state
 4. Check logs in `logs/` directory for details
 

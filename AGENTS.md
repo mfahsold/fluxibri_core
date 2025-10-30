@@ -96,6 +96,26 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
   - **Helpers**: Use `config.GetStringWithFallback()`, `config.GetIntWithFallback()` for explicit fallbacks. Use `config.MustGetString()` for required config.
   - **Tests**: Use `viper.Reset()` and `t.Setenv()` for isolation. **Do not** use `NO_DOTENV` workaround.
   - **Reference**: See `docs/technical/guides/Config_Pattern_Comparison.md` for before/after examples.
+  - **Configuration Reload Workflow (STREAMLINED)**:
+    ```bash
+    # 1. Edit configuration
+    vim .env.local  # or .env for global defaults
+    
+    # 2. Reload services (SINGLE COMMAND - uses ./scripts/reload_config.sh)
+    ./scripts/reload_config.sh [service...]  # Defaults to: orchestrator api_server retriever
+    
+    # 3. Verify configuration loaded
+    docker inspect fluxibri-orchestrator-1 --format='{{range .Config.Env}}{{println .}}{{end}}' | grep OLLAMA_CODING
+    
+    # CRITICAL: --force-recreate is REQUIRED because docker-compose does NOT detect env_file changes!
+    # The reload script handles this automatically.
+    ```
+  - **Common Pitfalls**:
+    - ❌ **NEVER** use `docker compose restart` after `.env` changes - containers keep old env vars
+    - ❌ **NEVER** use `docker exec <container> env | grep VAR` - shell env doesn't show all Config.Env vars
+    - ❌ **NEVER** hardcode values in docker-compose.yml that should come from `.env` (violates DRY)
+    - ✅ **ALWAYS** use `docker inspect <container> --format='{{range .Config.Env}}...'` to verify env vars
+    - ✅ **ALWAYS** use `./scripts/reload_config.sh` after editing `.env` or `.env.local`
 - **Configuration Management (DRY/KISS - CANONICAL PATTERN)**:
   - **Single Source of Truth**: Use **EXACTLY 2 .env files** (+ 1 template):
     1. `/.env` - Production defaults for all deployments (tracked in git for team consistency)

@@ -1,3 +1,9 @@
+---
+title: "Cascade Execution Validation Steps (2025-10-22)"
+summary: Step-by-step validation plan for cascade execution fixes verified on October 22, 2025.
+updated: 2025-10-30
+---
+
 # # Cascade Execution Final Validation Plan
 
 This document provides the exact steps to validate that cascade

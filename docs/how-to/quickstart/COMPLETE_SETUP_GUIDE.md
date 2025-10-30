@@ -1,3 +1,9 @@
+---
+title: "Fluxibri Complete Setup Guide"
+summary: End-to-end instructions for installing, configuring, and verifying a Fluxibri development environment.
+updated: 2025-10-30
+---
+
 # Complete Fluxibri Setup Guide
 
 **Version:** v0.0.1 \| **Architecture:** llm-d Distributed Inference (Kubernetes-native InferencePools + Open Web UI)
@@ -9,6 +15,83 @@ This guide covers the complete lifecycle of running Fluxibri:
 4. **Spin-Down** - Graceful shutdown and cleanup
 
 ------------------------------------------------------------------------
+
+# # Quick Checklist
+
+Keep this handy summary nearby while you work through the guide. Archive copies of the standalone checklist and token walkthrough now live under `docs/general/archive/quickstart/`.
+
+## ✅ Phase 1: Prerequisites (5 min)
+
+-   [ ] Docker 20.10+ — `docker --version`
+-   [ ] Docker Compose V2 — `docker compose version` (not V1)
+-   [ ] Git installed — `git --version`
+-   [ ] 8 GB+ RAM available
+-   [ ] 15 GB+ free disk space
+-   [ ] Network access to `huggingface.co`
+
+**Troubleshooting commands**
+
+```bash
+# Install Docker (Ubuntu)
+curl -fsSL https://get.docker.com | sh
+
+# Enable non-root usage
+sudo usermod -aG docker "$USER"
+
+# macOS: install Docker Desktop from https://docs.docker.com/desktop/
+```
+
+## ✅ Phase 2: Clone & Environment (5 min)
+
+-   [ ] Clone Fluxibri repo
+-   [ ] Copy `.env.example` to `.env` if missing
+-   [ ] Create `.env.local` for personal overrides
+-   [ ] Optional: add `HF_TOKEN=...` for Hugging Face (see below)
+-   [ ] Run `./scripts/quickstart.sh` once to bootstrap
+
+## ✅ Phase 3: Bring Up the Stack (10-15 min)
+
+-   [ ] `./fluxibri up --quick` (or `./fluxibri up --non-interactive`)
+-   [ ] Verify services: `./fluxibri status`
+-   [ ] Run smoke test: `./fluxibri ask "hello world"`
+-   [ ] (Optional) Launch Open WebUI at `http://localhost:3000`
+
+## ✅ Phase 4: Wrap Up (5 min)
+
+-   [ ] Capture notes in `docs/general/backlog.md` or your work log
+-   [ ] Stop the stack when finished: `./fluxibri down`
+-   [ ] Keep `.env.local` secret; never commit it
+
+-----------------------------------------------------------------------
+
+# # Hugging Face Token Setup (Quick Fix)
+
+Fluxibri downloads models from Hugging Face. Set a token if you see authentication errors or slow downloads.
+
+```bash
+# 1. Generate a token
+#   Visit https://huggingface.co/settings/tokens
+#   Create a token (read role) and copy it
+
+# 2. Add to your local overrides
+echo 'HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx' >> .env.local
+
+# 3. (Optional) Log in via CLI for cached auth
+huggingface-cli login --token hf_xxxxxxxxxxxxxxxxxxxxxx
+
+# 4. Retry bootstrap
+./scripts/quickstart.sh
+```
+
+If you need to validate the token:
+
+```bash
+huggingface-cli whoami   # should return your username
+```
+
+Trouble persists? Confirm `HF_TOKEN` is set in the environment seen by Docker (`./fluxibri env`), or delete the token from `.env.local` and re-add it carefully.
+
+-----------------------------------------------------------------------
 
 # # Part 1: Installation
 

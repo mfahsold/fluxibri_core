@@ -1,3 +1,9 @@
+---
+title: "Cascade Failure Root Cause & Fix (2025-10-22)"
+summary: Postmortem detailing the root cause and resolution of the cascade failure investigated on October 22, 2025.
+updated: 2025-10-30
+---
+
 # Executive Summary: Cascade Failure Root Cause
 
 # # 🎯 What You Asked For

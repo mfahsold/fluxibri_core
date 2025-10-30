@@ -124,8 +124,14 @@ func (c *OllamaClient) Generate(ctx context.Context, req GenerateRequest) (Gener
 		topP = 0.9 // Default nucleus sampling
 	}
 
+	// Determine which model to use (req.Model takes precedence for explicit overrides)
+	modelName := c.modelName
+	if req.Model != "" {
+		modelName = req.Model
+	}
+
 	reqPayload := OllamaGenerateRequest{
-		Model:  c.modelName,
+		Model:  modelName,
 		Prompt: req.Prompt,
 		Stream: false, // Synchronous mode for predictable latency
 		Options: map[string]interface{}{

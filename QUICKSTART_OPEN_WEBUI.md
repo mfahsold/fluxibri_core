@@ -18,7 +18,7 @@ To download LLM models:
 3. Copy token value
 4. Add to `.env.local`: `HF_TOKEN=hf_xxx...`
 
-**See:** `docs/how-to/quickstart/HUGGING_FACE_TOKEN_SETUP.md` for detailed setup & troubleshooting
+**See:** `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md#hugging-face-token-setup-quick-fix` for detailed setup & troubleshooting
 
 ### Optional: GPU Support
 

@@ -1,4 +1,12 @@
+---
+title: "Hugging Face Token Setup (Archive)"
+summary: Archived quick fix for HF token issues; the main guide now hosts the active instructions.
+updated: 2025-10-30
+---
+
 # Hugging Face Token Setup & Troubleshooting
+
+> Follow [docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md](../../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#hugging-face-token-setup-quick-fix) for the supported workflow.
 
 **Problem:** Fluxibri downloads LLM models from Hugging Face, which
 requires authentication via token.

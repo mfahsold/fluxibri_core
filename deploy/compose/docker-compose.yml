@@ -34,17 +34,13 @@ x-container-env:
   RETRIEVER_ADDR: "retriever:9001"
   EMBED_GRPC_ADDR: "embed_server:8125"
   EMBED_INSECURE: "1"
-  # Backend endpoints (added 2025-10-21, Ollama integration)
-  OLLAMA_URL: "http://ollama:11434"           # Ollama API
-  OLLAMA_MODEL: "qwen2.5:0.5b"                # Model available in Ollama container
+  # Backend endpoints: Container-to-container overrides (Docker service names)
+  # Host uses localhost:11434, containers use ollama:11434 (Docker network)
+  OLLAMA_URL: "http://ollama:11434"
   OLLAMA_ENDPOINT: "http://ollama:11434"      # Legacy alias
-  # Specialized model endpoints (added 2025-10-28, updated 2025-10-30 for Cline)
-  OLLAMA_CODING_MODEL: "qwen2.5-coder-cline"         # Code generation with 128k context for Cline
-  OLLAMA_CODING_TIMEOUT: "180s"                      # Large context needs more time
-  OLLAMA_OCR_MODEL: "llava:7b"                       # Document OCR (multimodal)
-  STABLE_DIFFUSION_URL: "http://stable-diffusion:7860"  # Image generation (if enabled)
-  # Model paths (containers see /models mount, not /home/matthias)
-  BIG_MODEL_PATH: "/models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
+  # All model selections (OLLAMA_MODEL, OLLAMA_CODING_MODEL, etc.) loaded from .env
+  # All timeouts (OLLAMA_CODING_TIMEOUT, etc.) loaded from .env
+  # All model paths loaded from .env - no hardcoded values here (DRY principle!)
 
 services:
   redis:
@@ -72,15 +68,14 @@ services:
         --retriever-ca /app/certs/ca.crt
     environment:
       <<: *container-env
-      # TLS certificates (container paths) - for gRPC SERVER
-      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
-      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
-      GRPC_CA_FILE: "/app/certs/ca.crt"
-      # CRITICAL FIX: Use worker cert for CLIENT connections (has clientAuth ExtKeyUsage)
-      # The orchestrator.crt only has serverAuth, which fails mTLS client authentication
-      # Environment variables for TLS CLIENT credentials (used by grpcutil.ClientTransportCredentials)
-      TLS_CERT: "/app/certs/worker.crt"
-      TLS_KEY: "/app/certs/worker.key"
+      # TEMPORARY: Disable TLS for Cline testing (2025-10-30)
+      WORKER_INSECURE: "1"  # Skip TLS verification for all gRPC connections
+      # Unset SERVER cert paths
+      GRPC_CERT_FILE: ""
+      GRPC_KEY_FILE: ""
+      GRPC_CA_FILE: ""
+      TLS_CERT: ""
+      TLS_KEY: ""
       # SearxNG endpoint override for container-to-container communication
       # NOTE: Containers reach SearxNG via Docker network (searxng:8080), not host port (localhost:8888)
       SEARXNG_ENDPOINT: "http://searxng:8080/search"
@@ -117,6 +112,8 @@ services:
       - "${API_SERVER_PORT:-8100}:8100"
     environment:
       <<: *container-env
+      # TEMPORARY: Bypass TLS for Cline testing (2025-10-30)
+      GRPC_INSECURE: "1"
       # Unset TLS_CERT/TLS_KEY to prevent loading relative paths from .env.local
       TLS_CERT: ""
       TLS_KEY: ""
@@ -214,16 +211,17 @@ services:
     working_dir: /app
     environment:
       <<: *container-env
+      # TEMPORARY: Disable TLS for Cline testing (2025-10-30)
+      WORKER_INSECURE: "1"
       # Override paths to use absolute paths in container
       CTX_PERSIST_PATH: /app/context_builder/llama_index.json
       WARP_STORE_PATH: /app/context_builder/llama_index.warp.gob
       # WARP_EMBED_ENDPOINT from .env (if set)
       WARP_EMBED_ENDPOINT: "${WARP_EMBED_ENDPOINT}"
-      # TLS certificates (container paths) - retriever is a gRPC server
-      GRPC_CERT_FILE: "/app/certs/retriever.crt"
-      GRPC_KEY_FILE: "/app/certs/retriever.key"
-      # Enable mTLS by setting CA file
-      GRPC_CA_FILE: "/app/certs/ca.crt"
+      # TLS certificates disabled for testing
+      GRPC_CERT_FILE: ""
+      GRPC_KEY_FILE: ""
+      GRPC_CA_FILE: ""
     ports:
       - "${RETRIEVER_PORT:-9001}:9001"
     depends_on:

@@ -1,13 +1,21 @@
+---
+title: "Cascade Execution Documentation Index (Archive)"
+summary: Index of cascade execution artifacts archived from the October 22, 2025 testing session.
+updated: 2025-10-30
+---
+
 # # 📚 Cascade Execution Testing - Documentation Index
 
 This index guides you through all cascade execution documentation
 created during the 2025-10-22 testing session.
 
+> All referenced files live under [reports/](reports/) unless explicitly stated otherwise.
+
 ------------------------------------------------------------------------
 
 # # 📋 Document Overview
 
-# ## 1. **CASCADE_EXECUTION_SESSION_SUMMARY.md** ⭐ START HERE
+# ## 1. [CASCADE_EXECUTION_SESSION_SUMMARY.md](reports/CASCADE_EXECUTION_SESSION_SUMMARY.md) ⭐ START HERE
 
 **Purpose**: High-level overview of testing session **Audience**:
 Project leads, decision makers **Length**: \~10 minutes read
@@ -19,7 +27,7 @@ readiness status
 
 ------------------------------------------------------------------------
 
-# ## 2. **CASCADE_EXECUTION_VALIDATION_REPORT.md** 📊 DETAILED FINDINGS
+# ## 2. [CASCADE_EXECUTION_VALIDATION_REPORT.md](reports/CASCADE_EXECUTION_VALIDATION_REPORT.md) 📊 DETAILED FINDINGS
 
 **Purpose**: Complete technical validation report **Audience**:
 Developers, architects, DevOps **Length**: \~15 minutes read
@@ -32,7 +40,7 @@ applied - ✅ Architecture validation - ✅ Next steps
 
 ------------------------------------------------------------------------
 
-# ## 3. **CASCADE_EXECUTION_VALIDATION_STEPS.md** 🎯 STEP-BY-STEP GUIDE
+# ## 3. [CASCADE_EXECUTION_VALIDATION_STEPS.md](reports/CASCADE_EXECUTION_VALIDATION_STEPS.md) 🎯 STEP-BY-STEP GUIDE
 
 **Purpose**: Practical validation checklist and procedures **Audience**:
 DevOps engineers, QA team **Length**: \~20 minutes to execute
@@ -47,7 +55,7 @@ restart
 
 ------------------------------------------------------------------------
 
-# ## 4. **CASCADE_EXECUTION_FINDINGS_COMPLETE.md** 🔍 COMPREHENSIVE ANALYSIS
+# ## 4. [CASCADE_EXECUTION_FINDINGS_COMPLETE.md](reports/CASCADE_EXECUTION_FINDINGS_COMPLETE.md) 🔍 COMPREHENSIVE ANALYSIS
 
 **Purpose**: Complete technical deep-dive with Q&A **Audience**:
 Technical leads, architects **Length**: \~30 minutes read
@@ -65,35 +73,35 @@ Evidence-based conclusions
 
 # ## Project Manager / Decision Maker
 
-1.  Read: **CASCADE_EXECUTION_SESSION_SUMMARY.md** (10 min)
+1.  Read: [CASCADE_EXECUTION_SESSION_SUMMARY.md](reports/CASCADE_EXECUTION_SESSION_SUMMARY.md) (10 min)
 2.  Result: Understand status and timeline
 3.  Decision: Approve restart and deployment
 
 # ## DevOps Engineer / Operator
 
-1.  Read: **CASCADE_EXECUTION_SESSION_SUMMARY.md** (10 min)
-2.  Read: **CASCADE_EXECUTION_VALIDATION_STEPS.md** (5 min preview)
+1.  Read: [CASCADE_EXECUTION_SESSION_SUMMARY.md](reports/CASCADE_EXECUTION_SESSION_SUMMARY.md) (10 min)
+2.  Read: [CASCADE_EXECUTION_VALIDATION_STEPS.md](reports/CASCADE_EXECUTION_VALIDATION_STEPS.md) (5 min preview)
 3.  Execute: Steps in validation guide (20 min)
 4.  Result: Cascade execution validated and production-ready
 
 # ## Software Architect / Tech Lead
 
-1.  Read: **CASCADE_EXECUTION_SESSION_SUMMARY.md** (10 min)
+1.  Read: [CASCADE_EXECUTION_SESSION_SUMMARY.md](reports/CASCADE_EXECUTION_SESSION_SUMMARY.md) (10 min)
 2.  Read: **CASCADE_EXECUTION_FINDINGS_COMPLETE.md** (30 min)
 3.  Read: **CASCADE_EXECUTION_VALIDATION_REPORT.md** (15 min)
 4.  Result: Full understanding of architecture, findings, and status
 
 # ## QA / Testing Team
 
-1.  Read: **CASCADE_EXECUTION_VALIDATION_STEPS.md** (5 min)
-2.  Execute: All validation steps (20 min)
+1.  Read: [CASCADE_EXECUTION_VALIDATION_STEPS.md](reports/CASCADE_EXECUTION_VALIDATION_STEPS.md) (5 min)
+2.  Execute: All validation steps (20 min) using the guide
 3.  Document: Results in checklist (5 min)
 4.  Result: Validated cascade execution with documented evidence
 
 # ## Backend Developer / Debugger
 
-1.  Read: **CASCADE_EXECUTION_FINDINGS_COMPLETE.md** (30 min)
-2.  Read: **CASCADE_EXECUTION_VALIDATION_REPORT.md** (15 min)
+1.  Read: [CASCADE_EXECUTION_FINDINGS_COMPLETE.md](reports/CASCADE_EXECUTION_FINDINGS_COMPLETE.md) (30 min)
+2.  Read: [CASCADE_EXECUTION_VALIDATION_REPORT.md](reports/CASCADE_EXECUTION_VALIDATION_REPORT.md) (15 min)
 3.  Reference: Log excerpts and code locations
 4.  Result: Deep understanding of cascade architecture and behavior
 

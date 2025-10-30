@@ -124,7 +124,7 @@ python3 tests/axera_gguf_integration_test.py --model ~/models/tinyllama.gguf --a
 
 ### Documentation
 
-- Full status report: `docs/AXERA_GGUF_STATUS_20251028.md`
+- Full status report: `docs/general/archive/status_archives_2025/AXERA_GGUF_STATUS_20251028.md`
 - Offline testing guide: `docs/technical/guides/Testing_Offline.md`
 - Complete implementation: `docs/technical/architecture/Axera_GGUF_Implementation.md`
 

@@ -1,3 +1,9 @@
+---
+title: "Cascade Architecture Analysis (2025-10-22)"
+summary: Architecture review documenting the cascade execution fixes from the October 22, 2025 session.
+updated: 2025-10-30
+---
+
 # Cascade Execution Architecture - Complete Analysis
 
 # # Problem Statement

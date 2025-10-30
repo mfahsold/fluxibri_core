@@ -1,4 +1,12 @@
+---
+title: "Fluxibri Setup Checklist (Archive)"
+summary: Archived standalone checklist superseded by the complete setup guide.
+updated: 2025-10-30
+---
+
 # Fluxibri Setup Checklist
+
+> Use [docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md](../../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md) for the canonical checklist and instructions.
 
 Use this checklist to track your setup progress. Estimated total time:
 **30-45 minutes** (first time)
@@ -53,7 +61,7 @@ Use this checklist to track your setup progress. Estimated total time:
     - Go to: https://huggingface.co/settings/tokens
     - Create "New token" → Copy value
     - Add to .env.local: `HF_TOKEN=hf_xxx...`
-    - **See:** `docs/how-to/quickstart/HUGGING_FACE_TOKEN_SETUP.md`
+    - **See:** `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md#hugging-face-token-setup-quick-fix`
         for details
 
 -   [ ] **Review .env.local settings** (optional)
@@ -352,7 +360,7 @@ Record these baseline numbers for your system:
 -   **Complete Setup Guide:**
     `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`
 -   **HF Token Setup:**
-    `docs/how-to/quickstart/HUGGING_FACE_TOKEN_SETUP.md`
+    `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md#hugging-face-token-setup-quick-fix`
 -   **Testing Guide:** `docs/testing/LLM_D_ORCHESTRATION_TEST_GUIDE.md`
 -   **Quick Start:** `QUICKSTART_OPEN_WEBUI.md`
 -   **Graceful Shutdown:**
