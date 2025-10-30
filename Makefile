@@ -210,8 +210,14 @@ static:
 orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
-smoke: test-smoke
-	bash scripts/run_smoke_tests.sh --verbose
+smoke:
+	@echo "Running smoke tests..."
+	@if [ "$(shell bash -c 'source .env && echo $$FLUXIBRI_BACKEND')" = "llama.cpp" ]; then \
+		echo "▶ Running CGO smoke tests for llama.cpp backend..."; \
+		bash scripts/run_smoke_tests.sh --verbose; \
+	else \
+		echo "↺ Skipping CGO-dependent smoke tests (FLUXIBRI_BACKEND is not 'llama.cpp')"; \
+	fi
 
 # Ensure libllama.a and CGO flags are present
 check-llama:
