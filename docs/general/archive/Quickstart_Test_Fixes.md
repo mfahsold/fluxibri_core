@@ -1,3 +1,9 @@
+---
+title: "Quickstart Test Fixes (Archive)"
+summary: Historical record of fixes applied to make quickstart test workflows reliable.
+updated: 2025-10-30
+---
+
 # Quickstart Test Fixes
 
 # # Overview
@@ -238,7 +244,7 @@ respects preferences - ✅ Tests skip gracefully in minimal environments
     - `scripts/quickstart/test_quick.sh` (added -short flag)
 -   **Documentation**:
     - `CHANGELOG.md` (Phase 2A section updated)
-    - `docs/Quickstart_Test_Fixes.md` (this document)
+    - `docs/general/archive/Quickstart_Test_Fixes.md` (this document)
 
 # # See Also
 

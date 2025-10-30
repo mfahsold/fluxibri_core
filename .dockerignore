@@ -1,9 +1,6 @@
+# IDE and editor files
 **/.classpath
 **/.dockerignore
-**/.env
-**/.env.local
-**/.git
-**/.gitignore
 **/.project
 **/.settings
 **/.toolstarget
@@ -12,17 +9,81 @@
 **/*.*proj.user
 **/*.dbmdl
 **/*.jfm
+
+# Version control
+**/.git
+**/.gitignore
+.gitattributes
+
+# Environment and secrets
+**/.env
+**/.env.local
+**/secrets.dev.yaml
+**/values.dev.yaml
+
+# Build artifacts and binaries in root (exclude from Docker context)
+/api_server
+/orchestrator
+/fluxibri
+/fluxibri-simple
+/fluxibri-test
+/context_builder
+/worker_*
+/warp-mcp
+/mcp_gateway
+
 # Exclude bin directories except project root bin/ (contains llama-server)
 **/bin
 !bin/
-**/charts
+
+# Docker and compose files
 **/docker-compose*
 **/compose*
 **/Dockerfile*
+
+# Dependencies and caches
 **/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.cache
+.cache/
+**/*.pyc
+**/*.pyo
+
+# Build directories
+**/build
+third_party/**/build/
+
+# Logs and temporary files
+logs/
+**/*.log
 **/npm-debug.log
-**/obj
-**/secrets.dev.yaml
-**/values.dev.yaml
-LICENSE
+*.tmp
+*.temp
+
+# Docker registry data (huge!)
+registry-data/
+
+# Local development tools and data
+local_tools/
+local_env/
+*.local
+
+# Documentation and examples
 README.md
+LICENSE
+docs/examples/
+**/*.md.bak
+
+# Test fixtures and large test data
+**/testdata
+**/fixtures
+
+# Charts and deployment configs not needed for build
+**/charts
+**/obj
+
+# Coverage and test outputs
+coverage.out
+**/*.test
+*.coverprofile

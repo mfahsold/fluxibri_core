@@ -319,7 +319,7 @@ maintain focus:
 -   ⏭️ **Enhanced Citations:** Include title/URL/author per snippet for
     auditability
 -   ⏭️ **Advanced Latent Features:** Cache Augmentation integration,
-    Hybrid Latent-Language reasoning (see FUTURE_IDEAS.md)
+    Hybrid Latent-Language reasoning (see docs/archive/strategic/FUTURE_IDEAS.md)
 
 *Rationale:* Core RAG + LSC foundation must be rock-solid before adding
 experimental features. Web research requires guardrails (WASP
@@ -790,7 +790,7 @@ to big-tier workers on low confidence/coverage, persist EscalationMeta
 for CLI/TUI surfaces (AGNT-13) - **Enhanced Citations:** Include
 title/URL/author per snippet so outputs remain auditable across UI
 clients (AGNT-14) - **Advanced Latent Reasoning:** Cache Augmentation
-integration, Hybrid Latent-Language reasoning (see FUTURE_IDEAS.md)
+integration, Hybrid Latent-Language reasoning (see docs/archive/strategic/FUTURE_IDEAS.md)
 
 **Rationale:** Core RAG proven stable in v1.0-1.1. Now experiment with
 cutting-edge techniques. LSC foundation enables energy-aware web

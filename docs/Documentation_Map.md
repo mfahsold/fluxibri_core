@@ -1,3 +1,9 @@
+---
+title: "Documentation Navigation Map"
+summary: High-level visual map showing how Fluxibri documentation is organized for quick discovery.
+updated: 2025-10-30
+---
+
 # Documentation Navigation Map
 
 # # Start Here: Documentation Structure

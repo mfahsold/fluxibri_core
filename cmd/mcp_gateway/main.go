@@ -11,16 +11,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
-	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/mcp"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
+	"github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
 	"go.uber.org/zap"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 const (
@@ -30,17 +29,12 @@ const (
 
 func main() {
 	// Initialize logging
-	if err := logging.Init(); err != nil {
+	if err := logging.InitFromEnv("info"); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize logging: %v\n", err)
 		os.Exit(1)
 	}
-	defer logging.Sync()
 
 	logger := logging.Logger.Sugar().With("component", "mcp-gateway")
-
-	// Load configuration
-	config.InitDefault()
-	cfg := config.Get()
 
 	// Get port from environment or use default
 	port := os.Getenv("MCP_GATEWAY_PORT")
@@ -48,8 +42,8 @@ func main() {
 		port = defaultPort
 	}
 
-	// Get orchestrator address
-	orchestratorAddr := cfg.GetOrchestratorAddr()
+	// Get orchestrator address (for future distributed execution)
+	orchestratorAddr := os.Getenv("ORCHESTRATOR_HOST")
 	if orchestratorAddr == "" {
 		orchestratorAddr = defaultOrchestratorAddr
 	}
@@ -59,25 +53,14 @@ func main() {
 		"orchestrator_addr", orchestratorAddr,
 	)
 
-	// Connect to orchestrator
-	conn, err := grpc.NewClient(orchestratorAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	)
-	if err != nil {
-		logger.Fatalw("Failed to connect to orchestrator", "error", err)
-	}
-	defer conn.Close()
-
-	orchestratorClient := pb.NewOrchestratorServiceClient(conn)
-
-	// Create MCP server
+	// Create MCP server (orchestrator connection for distributed execution is future work)
 	mcpServer, err := mcp.NewServer(&mcp.ServerConfig{
 		Name:              "fluxibri-mcp",
 		Version:           "1.0.0",
 		OrchestratorAddr:  orchestratorAddr,
 		EnableWebResearch: true,
 		EnableRAG:         false,
-	}, orchestratorClient)
+	})
 	if err != nil {
 		logger.Fatalw("Failed to create MCP server", "error", err)
 	}
@@ -121,17 +104,31 @@ func main() {
 
 // Gateway bridges HTTP/OpenAPI to MCP
 type Gateway struct {
-	mcpServer *mcp.Server
-	logger    *zap.SugaredLogger
-	mux       *http.ServeMux
+	mcpServer   *mcp.Server
+	searxClient *searxng.Client
+	logger      *zap.SugaredLogger
+	mux         *http.ServeMux
 }
 
 // NewGateway creates a new MCP-to-OpenAPI gateway
 func NewGateway(mcpServer *mcp.Server, logger *zap.SugaredLogger) *Gateway {
+	// Initialize SearxNG client
+	searxEndpoint := os.Getenv("SEARXNG_ENDPOINT")
+	if searxEndpoint == "" {
+		searxEndpoint = "http://searxng:8080/search"
+	}
+
+	searxClient := &searxng.Client{
+		Endpoint:  searxEndpoint,
+		APIKey:    os.Getenv("SEARXNG_API_KEY"),
+		Fallbacks: strings.Split(os.Getenv("SEARXNG_FALLBACKS"), ","),
+	}
+
 	g := &Gateway{
-		mcpServer: mcpServer,
-		logger:    logger,
-		mux:       http.NewServeMux(),
+		mcpServer:   mcpServer,
+		searxClient: searxClient,
+		logger:      logger,
+		mux:         http.NewServeMux(),
 	}
 
 	// Register routes
@@ -207,27 +204,71 @@ func (g *Gateway) handleWebResearchSearch(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Validate input
+	if strings.TrimSpace(input.Query) == "" {
+		http.Error(w, "query cannot be empty", http.StatusBadRequest)
+		return
+	}
+
+	// Set defaults
+	maxResults := input.MaxResults
+	if maxResults <= 0 {
+		maxResults = 5
+	}
+	if maxResults > 20 {
+		maxResults = 20
+	}
+
+	lang := input.Language
+	if lang == "" {
+		lang = "en"
+	}
+
 	g.logger.Infow("🔍 Web search request",
 		"query", input.Query,
-		"max_results", input.MaxResults,
+		"max_results", maxResults,
+		"language", lang,
 	)
 
-	// TODO: Actually invoke the MCP tool via the server
-	// For now, return a mock response to demonstrate the structure
+	// Build search options
+	opts := webresearch.SearchOpts{
+		Count:     maxResults,
+		Lang:      lang,
+		Country:   input.Country,
+		Freshness: input.Freshness,
+	}
+
+	// Execute search via SearxNG client
+	results, err := g.searxClient.Search(r.Context(), input.Query, opts)
+	if err != nil {
+		g.logger.Errorw("Search failed", "query", input.Query, "error", err)
+		http.Error(w, fmt.Sprintf("Search failed: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	// Convert to response format
+	response := map[string]interface{}{
+		"query":   input.Query,
+		"count":   len(results),
+		"results": make([]map[string]interface{}, 0, len(results)),
+	}
+
+	for _, r := range results {
+		response["results"] = append(response["results"].([]map[string]interface{}), map[string]interface{}{
+			"url":     r.URL,
+			"title":   r.Title,
+			"snippet": r.Snippet,
+			"source":  r.Source,
+		})
+	}
+
+	g.logger.Infow("✅ Web search completed",
+		"query", input.Query,
+		"results_count", len(results),
+	)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status": "success",
-		"query":  input.Query,
-		"results": []map[string]interface{}{
-			{
-				"url":     "https://example.com",
-				"title":   "Example Result",
-				"snippet": "This is a placeholder result",
-			},
-		},
-		"message": "MCP tool execution completed (placeholder)",
-	})
+	json.NewEncoder(w).Encode(response)
 }
 
 // handleOpenAPISchema returns the OpenAPI specification for Open WebUI

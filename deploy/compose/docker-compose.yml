@@ -38,8 +38,9 @@ x-container-env:
   OLLAMA_URL: "http://ollama:11434"           # Ollama API
   OLLAMA_MODEL: "qwen2.5:0.5b"                # Model available in Ollama container
   OLLAMA_ENDPOINT: "http://ollama:11434"      # Legacy alias
-  # Specialized model endpoints (added 2025-10-28)
-  OLLAMA_CODING_MODEL: "qwen2.5-coder:7b-instruct"   # Code generation
+  # Specialized model endpoints (added 2025-10-28, updated 2025-10-30 for Cline)
+  OLLAMA_CODING_MODEL: "qwen2.5-coder-cline"         # Code generation with 128k context for Cline
+  OLLAMA_CODING_TIMEOUT: "180s"                      # Large context needs more time
   OLLAMA_OCR_MODEL: "llava:7b"                       # Document OCR (multimodal)
   STABLE_DIFFUSION_URL: "http://stable-diffusion:7860"  # Image generation (if enabled)
   # Model paths (containers see /models mount, not /home/matthias)

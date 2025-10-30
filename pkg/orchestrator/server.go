@@ -1211,6 +1211,12 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 		s.publishStatus(ctx, jobID, "inference_failed", map[string]any{"error": err.Error()})
 		return nil, status.Errorf(codes.Internal, "inference failed: %v", err)
 	}
+	// Defensive check: ensure result is not nil before accessing fields
+	if result == nil {
+		logging.Logger.Sugar().Errorw("Job execution returned nil result", "job_id", j.JobID)
+		s.publishStatus(ctx, jobID, "inference_failed", map[string]any{"error": "nil result from cascade"})
+		return nil, status.Errorf(codes.Internal, "inference returned nil result")
+	}
 	s.publishStatus(ctx, jobID, "inference_complete", map[string]any{
 		"completion_tokens": result.CompletionTokens,
 		"total_tokens":      result.TotalTokens,

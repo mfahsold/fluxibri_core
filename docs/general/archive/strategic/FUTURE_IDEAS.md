@@ -1,3 +1,9 @@
+---
+title: "Future Ideas (Frontier Concepts)"
+summary: Long-range research directions for Fluxibri latent computing and orchestration.
+updated: 2025-10-30
+---
+
 # Future Ideas
 
 *A hummingbird dreams of future blossoms.*

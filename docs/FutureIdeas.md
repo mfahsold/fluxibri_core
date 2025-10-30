@@ -1,4 +1,12 @@
+---
+title: "Future Ideas (Near Term)"
+summary: Curated list of near-term experiments and incremental roadmap ideas for Fluxibri.
+updated: 2025-10-30
+---
+
 *A curious hummingbird peers toward new horizons.*
+
+> Archived frontier explorations now live in `docs/archive/strategic/FUTURE_IDEAS.md`.
 
 # # Near‑Term Ideas (PRD 2025)
 

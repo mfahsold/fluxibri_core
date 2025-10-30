@@ -10,7 +10,6 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/mcp/tools"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/zap"
 )
@@ -26,14 +25,13 @@ type ServerConfig struct {
 
 // Server wraps the MCP server with Fluxibri-specific functionality
 type Server struct {
-	mcpServer        *mcp.Server
-	config           *ServerConfig
-	orchestratorConn pb.OrchestratorServiceClient
-	logger           *zap.SugaredLogger
+	mcpServer *mcp.Server
+	config    *ServerConfig
+	logger    *zap.SugaredLogger
 }
 
 // NewServer creates a new MCP server instance
-func NewServer(cfg *ServerConfig, orchestratorClient pb.OrchestratorServiceClient) (*Server, error) {
+func NewServer(cfg *ServerConfig) (*Server, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("config cannot be nil")
 	}
@@ -47,10 +45,9 @@ func NewServer(cfg *ServerConfig, orchestratorClient pb.OrchestratorServiceClien
 	}, nil)
 
 	s := &Server{
-		mcpServer:        mcpServer,
-		config:           cfg,
-		orchestratorConn: orchestratorClient,
-		logger:           logger,
+		mcpServer: mcpServer,
+		config:    cfg,
+		logger:    logger,
 	}
 
 	// Register tools based on configuration
@@ -72,7 +69,7 @@ func NewServer(cfg *ServerConfig, orchestratorClient pb.OrchestratorServiceClien
 func (s *Server) registerTools() error {
 	// Register webresearch tools if enabled
 	if s.config.EnableWebResearch {
-		if err := tools.RegisterWebResearchTools(s.mcpServer, s.orchestratorConn); err != nil {
+		if err := tools.RegisterWebResearchTools(s.mcpServer); err != nil {
 			return fmt.Errorf("failed to register webresearch tools: %w", err)
 		}
 		s.logger.Info("✅ Registered webresearch tools (search, retrieve)")
