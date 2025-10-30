@@ -108,9 +108,15 @@ test-only:
 	echo "▶ go test -count=1 $$PACKAGES"; \
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 $$PACKAGES
 
-test-smoke: check-llama
-	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-		go test -count=1 -tags smoke -v ./tests -run Smoke
+test-smoke: check-llama-if-needed
+	@echo "Running smoke tests..."
+	@if [ "$(shell bash -c 'source .env && echo $$FLUXIBRI_BACKEND')" = "llama.cpp" ]; then \
+		echo "▶ Running CGO smoke tests for llama.cpp backend..."; \
+		RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+			go test -count=1 -tags smoke -v ./tests -run Smoke; \
+	else \
+		echo "↺ Skipping CGO-dependent smoke tests (FLUXIBRI_BACKEND is not 'llama.cpp')"; \
+	fi
 
 # Run integration tests (may include CGO dependencies)
 test-integration:
