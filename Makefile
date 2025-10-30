@@ -16,7 +16,16 @@ fmt:
 vet:
 	go vet ./...
 
-test: deps check-llama test-quick
+# Conditionally check for llama.cpp libraries only if the backend requires them.
+# This prevents build failures when using HTTP-only backends like ollama.
+ifneq ($(FLUXIBRI_BACKEND),llama.cpp)
+check-llama-if-needed:
+	@echo "↺ Skipping llama.cpp check (FLUXIBRI_BACKEND is not 'llama.cpp')"
+else
+check-llama-if-needed: check-llama
+endif
+
+test: deps check-llama-if-needed test-quick
 
 # Default quick test packages focus on library code; override via env.
 QUICK_TEST_PACKAGES ?= \
@@ -167,7 +176,7 @@ test-onnx:
 		echo "   Install with: sudo ./scripts/install_onnxruntime.sh 1.22.0"; \
 	fi
 
-build: deps check-llama build-only
+build: deps check-llama-if-needed build-only
 
 build-only:
        CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
