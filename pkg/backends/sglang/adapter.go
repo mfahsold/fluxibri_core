@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/backends"
+	fluxconfig "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 func init() {
@@ -35,7 +36,7 @@ func NewSGLangBackend(config backends.BackendConfig) (backends.Backend, error) {
 		config:   config,
 		endpoint: config.Endpoint,
 		client: &http.Client{
-			Timeout: 5 * time.Minute,
+			Timeout: fluxconfig.SGLangDefaultTimeout(),
 		},
 	}, nil
 }

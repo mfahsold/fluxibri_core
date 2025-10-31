@@ -73,15 +73,15 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/spf13/viper"
 )
 
 // shared HTTP client for all network backends
-var client = &http.Client{Timeout: 30 * time.Second}
+var client = &http.Client{Timeout: config.LLMServiceHTTPTimeout()}
 
 // GenerateOptions tunes how backends produce text. All fields are optional;
 // zero values keep the backend defaults.

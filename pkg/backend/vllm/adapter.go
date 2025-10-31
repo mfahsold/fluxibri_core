@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/viper"
 )
 
@@ -41,7 +42,7 @@ type Adapter struct {
 func NewAdapter(endpoint string) *Adapter {
 	timeout := viper.GetDuration("VLLM_TIMEOUT")
 	if timeout == 0 {
-		timeout = 300 * time.Second // 5 minutes default
+		timeout = config.VLLMDefaultTimeout() // 5 minutes default
 	}
 
 	return &Adapter{

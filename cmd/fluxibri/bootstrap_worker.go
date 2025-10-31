@@ -92,12 +92,14 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 
 	os.MkdirAll("/etc/docker", 0755)
 	hosts := []string{"unix:///var/run/docker.sock"}
+	tcpPort := config.GetStringWithFallback("DOCKER_TCP_PORT", "2375")
+	tlsPort := config.GetStringWithFallback("DOCKER_TLS_PORT", "2376")
 	if allow2375 {
-		hosts = append(hosts, "tcp://0.0.0.0:2375")
+		hosts = append(hosts, "tcp://0.0.0.0:"+tcpPort)
 	}
 	tlsEnabled := tlsCert != "" && tlsKey != "" && tlsCA != ""
 	if tlsEnabled {
-		hosts = append(hosts, "tcp://0.0.0.0:2376")
+		hosts = append(hosts, "tcp://0.0.0.0:"+tlsPort)
 	}
 	conf := struct {
 		Hosts     []string `json:"hosts"`

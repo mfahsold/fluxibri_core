@@ -1,3 +1,9 @@
+---
+title: "Documentation Cleanup Follow-Up (October 2025)"
+summary: Summary of the documentation cleanup tasks completed in October 2025.
+updated: 2025-10-13
+---
+
 # Documentation Cleanup - COMPLETED October 2025
 
 **Status**: ✅ **COMPLETED** - Comprehensive archival and consolidation
@@ -33,7 +39,7 @@ documentation files
   **Phase Status     ⚠️ 50% Complete archived, 4 N  eed consolidation
   Documents**        4               root           
 
-  **Status           ✅ Complete     1 master guide `docs/general/status/`
+  **Status           ✅ Complete     1 master guide `docs/general/archive/status_october_2025/`
   Consolidation**                                   
 
   **Developer        ❌ Missing      N/A            Opportunity
@@ -88,7 +94,7 @@ find . -maxdepth 1 -name "*IMPLEMENTATION_SUMMARY*" -o -name "*PHASE*" | wc -l
     ``` markdown
 # ## 📚 Documentation Portal
     - **[Complete Documentation Index](../docs/README.md)** - 60+ guides covering all operational contexts
-    - **[Current Project Status](../docs/general/status/PROJECT_STATUS_CONSOLIDATION_2025-10.md)** - Master status overview
+    - **[Current Project Status](../docs/general/archive/status_october_2025/PROJECT_STATUS_CONSOLIDATION_2025-10.md)** - Master status overview
     - **[Legacy Archive](../docs/archive/)** - 17 completed implementation summaries
     ```
 
@@ -131,7 +137,7 @@ find . -maxdepth 1 -name "*IMPLEMENTATION_SUMMARY*" -o -name "*PHASE*" | wc -l
 
     🚀 Quick Start
     ├── README.md → docs/README.md
-    ├── Status → docs/general/status/PROJECT_STATUS_CONSOLIDATION_2025-10.md
+    ├── Status → docs/general/archive/status_october_2025/PROJECT_STATUS_CONSOLIDATION_2025-10.md
     ├── Archive → docs/archive/README_do_not_delete.md
     └── Changelog → CHANGELOG.md
 

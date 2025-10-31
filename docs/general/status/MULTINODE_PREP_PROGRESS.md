@@ -1,3 +1,9 @@
+---
+title: "Multinode Preparation Progress"
+summary: Active checklist and status for multinode preparation efforts.
+updated: 2025-10-30
+---
+
 # Multinode Preparation Progress
 
 # # Completed Tasks ✅

@@ -1,14 +1,14 @@
 ---
 title: "Fluxibri Documentation Index"
 summary: Central navigation hub for active and archived Fluxibri documentation.
-updated: 2025-10-30
+updated: 2025-10-31
 ---
 
 # Fluxibri Documentation Index
 
 **Purpose**: Central navigation for all Fluxibri documentation
 
-**Last Updated**: 2025-10-30
+**Last Updated**: 2025-10-31
 
 **Quick Links**: - [Architecture](#architecture) - [Implementation
 Tasks](#implementation-tasks) - [Guides](#guides) -
@@ -155,7 +155,7 @@ Tasks](#implementation-tasks) - [Guides](#guides) -
 
 # ## Session Archives
 
-**Location**: `docs/archive/sessions/`
+**Location**: `docs/general/archive/sessions/`
 
 **Contents**: Historical session summaries and implementation notes
 
@@ -167,37 +167,37 @@ Tasks](#implementation-tasks) - [Guides](#guides) -
   IMPLEMENTATION_SUMMARY_2025-10-26.txt   2025-10-26             Phase 2 metrics
   -----------------------------------------------------------------------------------------
 
-**Index**: [sessions/README.md](archive/sessions/README.md)
+**Index**: [sessions/README.md](general/archive/sessions/README.md)
 
 # ## Strategic Planning Archives
 
-**Location**: `docs/archive/strategic/`
+**Location**: `docs/general/archive/strategic/`
 
 **Contents**: Historical strategic planning documents (7 files)
 
-**Index**: [strategic/README.md](archive/strategic/README.md)
+**Index**: [strategic/README.md](general/archive/strategic/README.md)
 
 # ## Documentation Index Archives
 
-**Location**: `docs/archive/documentation_indexes/`
+**Location**: `docs/general/archive/documentation_indexes/`
 
 **Contents**: Historical documentation indexes (2 files)
 
 **Index**:
-[documentation_indexes/README.md](archive/documentation_indexes/README.md)
+[documentation_indexes/README.md](general/archive/documentation_indexes/README.md)
 
 # ## Implementation Archives
 
-**Location**: `docs/archive/implementations/`
+**Location**: `docs/general/archive/implementations/`
 
 **Contents**: Historical implementation summaries and roadmaps (4 files)
 
 **Index**:
-[implementations/README.md](archive/implementations/README.md)
+[implementations/README.md](general/archive/implementations/README.md)
 
 # ## Hardware-Specific Archives
 
-**Location**: `docs/archive/hardware/`
+**Location**: `docs/general/archive/hardware/`
 
 **Contents**: Historical hardware guides (LLM8850, Axera, Raspberry Pi -
 5 files)
@@ -206,15 +206,16 @@ Tasks](#implementation-tasks) - [Guides](#guides) -
 
 # ## Status/Metrics Archives
 
-**Location**: `docs/archive/status/`
-
-**Contents**: Historical status reports and metrics (4 files)
-
-**Index**: [status/README.md](archive/status/README.md)
+-   **Monthly status snapshots**:
+    - `docs/general/archive/status/` — older consolidated reports
+    - `docs/general/archive/status_october_2025/` — October 2025
+    - `docs/general/archive/status_september_2025/` — September 2025
+    - `docs/general/archive/status_july_2025/` — July 2025
+-   **Live status landing page**: `docs/general/status/README.md`
 
 # ## Optimization Archives
 
-**Location**: `docs/archive/optimization/`
+**Location**: `docs/general/archive/optimization/`
 
 **Contents**: Historical optimization notes (3 files)
 
@@ -222,19 +223,27 @@ Tasks](#implementation-tasks) - [Guides](#guides) -
 
 # ## Phase 1 Archive
 
-**Location**: `docs/archive/phase1/`
+**Location**: `docs/general/archive/phase1/`
 
 **Contents**: Phase 1 execution reports, checklists, plans, and test assets (25 files)
 
-**Index**: [phase1/README.md](archive/phase1/README.md)
+**Index**: [phase1/README.md](general/archive/phase1/README.md)
+
+# ## Phase 2 Archive
+
+**Location**: `docs/general/archive/phase2_implementation/`
+
+**Contents**: Phase 2 cleanup checklists, completion reports, and planning notes (5 files)
+
+**Index**: [phase2_implementation/PHASE2_DOCUMENTATION_INDEX.md](general/archive/phase2_implementation/PHASE2_DOCUMENTATION_INDEX.md)
 
 # ## Cascade Execution Archive
 
-**Location**: `docs/archive/cascade/`
+**Location**: `docs/general/archive/cascade/`
 
 **Contents**: Cascade execution validation reports and session transcripts (10 files)
 
-**Index**: [cascade/README.md](archive/cascade/README.md)
+**Index**: [cascade/README.md](general/archive/cascade/README.md)
 
 ------------------------------------------------------------------------
 
@@ -297,12 +306,12 @@ months - Describes current architecture/implementation
 
 # ## Archived Documents
 
-**Location**: `docs/archive/<category>/`
+**Location**: `docs/general/archive/<category>/`
 
 **Criteria**: - Historical context only - Superseded by newer docs -
 Point-in-time snapshots (session summaries, status reports)
 
-**Examples**: docs/archive/implementations/PHASE2_EXECUTION_READY.txt,
+**Examples**: docs/general/archive/implementations/PHASE2_EXECUTION_READY.txt,
 SESSION_SUMMARY_2025-10-26.md
 
 # ## Archival Process
@@ -344,9 +353,12 @@ done
 
 # # Status
 
-**Index Version**: 2.0 **Last Updated**: 2025-10-30 **Maintainer**:
+**Index Version**: 2.0 **Last Updated**: 2025-10-31 **Maintainer**:
 Development Team **Review Cycle**: Monthly
 
-**Recent Changes**: - 2025-10-30: Linked consolidated quickstart guide and refreshed Phase 1/Cascade archives - 2025-10-27: Added Phase 3 architecture docs (4
-files) - 2025-10-27: Added archive navigation (6 categories) -
-2025-10-27: Restructured for active vs archived separation
+**Recent Changes**:
+- 2025-10-31: Structured Phase 2 archive and updated status archive pointers.
+- 2025-10-30: Linked consolidated quickstart guide and refreshed Phase 1/Cascade archives.
+- 2025-10-27: Added Phase 3 architecture docs (4 files).
+- 2025-10-27: Added archive navigation (6 categories).
+- 2025-10-27: Restructured for active vs archived separation.

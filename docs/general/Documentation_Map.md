@@ -72,6 +72,20 @@ Quick start guides for getting specific operational tasks done.
   Allocation](./how-to/scale/gpu-optimization.md)                             
   -------------------------------------------------------------------------------------------------------
 
+# ### Historical Archives
+
+  ---------------------------------------------------------------------------------------------------------------
+  Index                                                                                           Focus
+  ---------------------------------------------------------------------------------------------------------------
+  [Phase 1 Archive](./archive/phase1/PHASE1_DOCUMENTATION_INDEX.md)                               Execution reports and readiness logs
+
+  [Phase 2 Archive](./archive/phase2_implementation/PHASE2_DOCUMENTATION_INDEX.md)                Cleanup checklists and roadmap updates
+
+  [Cascade Execution Archive](./archive/cascade/CASCADE_EXECUTION_DOCUMENTATION_INDEX.md)         Validation findings and session notes
+
+  [Status & Developer Logs](./status/README.md)                                                   Monthly status directory map
+  ---------------------------------------------------------------------------------------------------------------
+
 # ## Technical Reference
 
 Detailed technical specifications and API references.

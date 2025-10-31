@@ -1,3 +1,9 @@
+---
+title: "Distributed Roles Status (2025-09-25)"
+summary: Status report on distributed roles progress captured September 25, 2025.
+updated: 2025-09-25
+---
+
 # # Current State
 
 -   Compose profiles already partition controller surfaces (Redis, llama

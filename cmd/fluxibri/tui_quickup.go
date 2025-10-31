@@ -1239,10 +1239,7 @@ func (m *quickUpModel) startSelfCheckWith(usePTY bool) tea.Cmd {
 func (m *quickUpModel) waitForRedisAndSelfCheck() tea.Cmd {
 	return func() tea.Msg {
 		// Wait for Redis to be ready (max 30 seconds)
-		redisAddr := "localhost:6379"
-		if addr := viper.GetString("REDIS_ADDR"); addr != "" {
-			redisAddr = addr
-		}
+		redisAddr := config.GetStringWithFallback("REDIS_ADDR", "localhost:6379")
 		deadline := time.Now().Add(30 * time.Second)
 		for time.Now().Before(deadline) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

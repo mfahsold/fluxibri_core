@@ -391,7 +391,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	var connErr error
 	maxRetries := 5
 	for attempt := 1; attempt <= maxRetries; attempt++ {
-		dialCtx, cancelDial := context.WithTimeout(context.Background(), 15*time.Second)
+		dialCtx, cancelDial := context.WithTimeout(context.Background(), config.GRPCDialTimeout())
 		dOpts := grpcutil.DefaultDialOptions(tc, grpc.WithBlock())
 
 		// Log detailed TLS config before dial attempt
@@ -469,7 +469,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		latentAddr = "localhost:5001" // Default address for latent reasoner
 	}
 
-	latentCtx, latentCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	latentCtx, latentCancel := context.WithTimeout(context.Background(), config.GRPCLatentDialTimeout())
 	defer latentCancel()
 
 	// Use shared TLS + dial helpers for latent reasoner
@@ -623,13 +623,13 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 				MaxConnsPerHost:       64,
 				MaxIdleConns:          128,
 				MaxIdleConnsPerHost:   32,
-				IdleConnTimeout:       120 * time.Second,
-				TLSHandshakeTimeout:   10 * time.Second,
-				ExpectContinueTimeout: 1 * time.Second,
+				IdleConnTimeout:       config.LLMDIdleConnTimeout(),
+				TLSHandshakeTimeout:   config.HTTPTLSHandshakeTimeout(),
+				ExpectContinueTimeout: config.HTTPExpectContinueTimeout(),
 			}
 
 			blockingClient := &http.Client{
-				Timeout:   90 * time.Second,
+				Timeout:   config.LLMDBlockingTimeout(),
 				Transport: transport,
 			}
 			streamingClient := &http.Client{
@@ -719,7 +719,7 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
 // startHttpBackendHeartbeats starts a background goroutine to periodically
 // send heartbeats for the virtual HTTP workers, keeping them alive in the registry.
 func (s *Server) startHttpBackendHeartbeats(ctx context.Context) {
-	ticker := time.NewTicker(30 * time.Second)
+	ticker := time.NewTicker(config.CascadeHeartbeatInterval())
 	defer ticker.Stop()
 
 	for {

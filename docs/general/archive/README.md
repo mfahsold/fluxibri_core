@@ -25,9 +25,9 @@ is ongoing to reduce fragmentation.
     `docs/general/archive/PHASE1_TOMORROW_TASKS.md`
 -   `PHASE1_COMPLETE.txt` → `docs/general/archive/phase1/reports/PHASE1_COMPLETE.md`
 -   `PHASE2_EXECUTION_CHECKLIST.md` →
-    `docs/general/archive/phase2_implementation/PHASE2_EXECUTION_CHECKLIST.md`
+    `docs/general/archive/phase2_implementation/checklists/PHASE2_EXECUTION_CHECKLIST.md`
 -   `PHASE2_CLEANUP_COMPLETE.md` →
-    `docs/general/archive/phase2_implementation/PHASE2_CLEANUP_COMPLETE.md`
+    `docs/general/archive/phase2_implementation/reports/PHASE2_CLEANUP_COMPLETE.md`
 -   `STATUS_REPORT_OCT27.md` →
     `docs/general/archive/status_october_2025/STATUS_REPORT_OCT27.md`
 -   `CLEANUP_ITERATION_ANALYSIS.md` →

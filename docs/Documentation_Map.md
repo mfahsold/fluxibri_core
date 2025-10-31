@@ -1,7 +1,7 @@
 ---
 title: "Documentation Navigation Map"
 summary: High-level visual map showing how Fluxibri documentation is organized for quick discovery.
-updated: 2025-10-30
+updated: 2025-10-31
 ---
 
 # Documentation Navigation Map
@@ -203,6 +203,13 @@ graph TD
 -   [Future Ideas](FutureIdeas.md)
 -   [Plans](technical/plans/)
 
+# ## 🗃️ Historical Archives
+
+-   [Phase 1 Archive Index](general/archive/phase1/PHASE1_DOCUMENTATION_INDEX.md)
+-   [Phase 2 Archive Index](general/archive/phase2_implementation/PHASE2_DOCUMENTATION_INDEX.md)
+-   [Cascade Execution Archive](general/archive/cascade/CASCADE_EXECUTION_DOCUMENTATION_INDEX.md)
+-   [Status & Logs Overview](general/status/README.md)
+
 # ## 🤝 Contributing
 
 -   [Contributing Guide](CONTRIBUTING.md)
@@ -284,5 +291,5 @@ All major documentation now includes Mermaid diagrams:
 
 ------------------------------------------------------------------------
 
-**Last Updated**: 2025-10-28 **Maintainer**: Fluxibri Core Team
+**Last Updated**: 2025-10-31 **Maintainer**: Fluxibri Core Team
 **Feedback**: Open an issue in the repository

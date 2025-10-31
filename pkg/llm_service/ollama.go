@@ -9,8 +9,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
@@ -32,7 +32,7 @@ func NewOllama(endpoint, apiKey, model string) Service {
 		endpoint:   strings.TrimRight(endpoint, "/"),
 		apiKey:     apiKey,
 		model:      model,
-		httpClient: &http.Client{Timeout: 60 * time.Second},
+		httpClient: &http.Client{Timeout: config.LLMServiceOllamaTimeout()},
 	}
 }
 

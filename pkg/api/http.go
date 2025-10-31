@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	v1 "github.com/mfahsold/fluxibri_core/pkg/api/v1"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
@@ -32,7 +33,7 @@ type Server struct {
 // NewServer creates a new HTTP REST server.
 func NewServer(ctx context.Context, port int, orchestratorAddr string) (*Server, error) {
 	if orchestratorAddr == "" {
-		orchestratorAddr = "localhost:9000"
+		orchestratorAddr = config.GetStringWithFallback("ORCHESTRATOR_ADDR", "localhost:9000")
 	}
 
 	logger.Infof("Connecting to orchestrator at %s", orchestratorAddr)
@@ -73,8 +74,8 @@ func (s *Server) Start(ctx context.Context) error {
 	srv := &http.Server{
 		Addr:         addr,
 		Handler:      s.middleware(s.mux),
-		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 30 * time.Second,
+		ReadTimeout:  config.HTTPReadTimeout(),
+		WriteTimeout: config.HTTPWriteTimeout(),
 	}
 
 	return srv.ListenAndServe()

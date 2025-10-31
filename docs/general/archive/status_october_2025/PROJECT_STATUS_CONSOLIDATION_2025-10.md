@@ -1,3 +1,9 @@
+---
+title: "Project Status Consolidation (October 2025)"
+summary: Consolidated view of project status documents collected in October 2025.
+updated: 2025-10-13
+---
+
 # Project Status Consolidation - October 2025
 
 # # Overview
@@ -184,17 +190,14 @@ Phase 3 artifact
 
 # ## Status Fragmentation (docs/general/status/)
 
-**October 2025 Status Files** (Recent - Keep): -
-latent_steering_session_2025-10-13.md - SESSION_SUMMARY_2025-10-13.md -
-Phase2_Implementation_Analysis_2025-10-13.md -
-Phase2_Complete_Summary_2025-10-13.md - And 7+ other dated summaries
+All dated status entries have been archived for clarity:
 
-**Older Status Files** (Archive Candidates): -
-developer_log_2025-07-18.md through 2025-07-21.md (5 files) -
-distributed_roles_status_2025-09-25.md -
-warp_core_hw_video_analysis_2025-09-25.md -
-TLS_FIX_SUMMARY_2025-10-13.md + similar fix docs - Status updates from
-2025-06-XX
+-   **October 2025** → `docs/general/archive/status_october_2025/`
+-   **September 2025** → `docs/general/archive/status_september_2025/`
+-   **July 2025** → `docs/general/archive/status_july_2025/`
+
+Remaining in `docs/general/status/` are the landing README and the
+active `MULTINODE_PREP_PROGRESS.md` checklist.
 
 **Consolidation Needed**: Phase 2 has 3+ separate documents that could
 be merged

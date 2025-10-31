@@ -1,3 +1,9 @@
+---
+title: "Warp-Core HW Video Analysis (2025-09-25)"
+summary: Findings from the September 25, 2025 warp-core hardware video analysis.
+updated: 2025-09-25
+---
+
 *A hummingbird scans every decoder path before the next warp jump.*
 
 # # Timeline
