@@ -1507,7 +1507,7 @@ const file_proto_fluxibri_latentpanel_panel_proto_rawDesc = "" +
 	"\x06Export\x12#.fluxibri.latentpanel.ExportRequest\x1a!.fluxibri.latentpanel.ExportReply\"\x00\x12I\n" +
 	"\x03KNN\x12 .fluxibri.latentpanel.KNNRequest\x1a\x1e.fluxibri.latentpanel.KNNReply\"\x00\x12U\n" +
 	"\aCluster\x12$.fluxibri.latentpanel.ClusterRequest\x1a\".fluxibri.latentpanel.ClusterReply\"\x00\x12[\n" +
-	"\tAnalogize\x12&.fluxibri.latentpanel.AnalogizeRequest\x1a$.fluxibri.latentpanel.AnalogizeReply\"\x00BLZJgithub.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel;latentpanelpbb\x06proto3"
+	"\tAnalogize\x12&.fluxibri.latentpanel.AnalogizeRequest\x1a$.fluxibri.latentpanel.AnalogizeReply\"\x00BLZJgithub.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latentpanel;latentpanelpbb\x06proto3"
 
 var (
 	file_proto_fluxibri_latentpanel_panel_proto_rawDescOnce sync.Once

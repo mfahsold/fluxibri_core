@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	v1 "github.com/mfahsold/fluxibri_core/pkg/api/v1"
-	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"

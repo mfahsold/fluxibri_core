@@ -110,47 +110,56 @@ class UnifiedAxeraInferenceEngine:
         try:
             import ctypes
             
-            # Load library
-            lib = ctypes.CDLL("/usr/lib/axcl/libaxcl_npu.so.1.0", mode=ctypes.RTLD_GLOBAL)
+            # Define argument types for clarity
+            self.axera_lib = ctypes.CDLL("/usr/lib/axcl/libaxcl_npu.so.1.0", mode=ctypes.RTLD_GLOBAL)
             logger.debug("✅ Axera library loaded")
-            
-            # Step 1: Initialize Axera Engine (OLD API - MUST BE FIRST!)
+
+            # --- Step 1: Engine Init ---
             logger.debug("  [Step 1] AXCL_ENGINE_Init...")
-            axcl_engine_init = lib.AXCL_ENGINE_Init
+            axcl_engine_init = self.axera_lib.AXCL_ENGINE_Init
             axcl_engine_init.argtypes = [ctypes.c_int32]
             axcl_engine_init.restype = ctypes.c_int32
-            
-            ret = axcl_engine_init(0)  # 0 = AXCL_VNPU_DISABLE
-            logger.debug(f"    AXCL_ENGINE_Init returned: {ret}")
-            
+            ret = axcl_engine_init(0) # 0 = AXCL_VNPU_DISABLE
             if ret != 0:
                 logger.warning(f"  ✗ Engine init failed: {ret}")
                 return False
-            
             logger.debug("  ✓ Engine initialized")
-            
-            # Step 2: Create context (OLD API)
+
+            # --- Step 2: Create Context ---
             logger.debug("  [Step 2] AXCL_ENGINE_CreateContext...")
-            axcl_create_context = lib.AXCL_ENGINE_CreateContext
+            axcl_create_context = self.axera_lib.AXCL_ENGINE_CreateContext
             axcl_create_context.argtypes = [ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_void_p)]
             axcl_create_context.restype = ctypes.c_int32
-            
             context = ctypes.c_void_p()
             ret = axcl_create_context(0, 0, ctypes.byref(context))
-            logger.debug(f"    AXCL_ENGINE_CreateContext returned: {ret}")
-            
             if ret != 0:
                 logger.warning(f"  ✗ Context creation failed: {ret}")
                 return False
-            
-            logger.debug(f"  ✓ Context created: {context.value}")
-            
-            # At this point, device should be initialized
-            # Store for later use
-            self.axera_lib = lib
             self.axera_context = context
+            logger.debug(f"  ✓ Context created: {self.axera_context.value}")
+
+            # --- Step 3: Load Model ---
+            if not self.model_path.exists() or not self.model_path.name.endswith('.axmodel'):
+                 logger.warning(f"  ✗ NPU model not found or not an .axmodel file: {self.model_path}")
+                 return False
+
+            logger.debug(f"  [Step 3] Loading NPU model: {self.model_path}...")
+            axcl_load_model = self.axera_lib.AXCL_ENGINE_LoadModel
+            axcl_load_model.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+            axcl_load_model.restype = ctypes.c_int32
             
-            logger.info("✅ NPU backend initialized successfully!")
+            model_handle = ctypes.c_void_p()
+            model_path_bytes = str(self.model_path).encode('utf-8')
+            ret = axcl_load_model(self.axera_context, model_path_bytes, ctypes.byref(model_handle))
+            
+            if ret != 0:
+                logger.warning(f"  ✗ Failed to load NPU model: {ret}")
+                return False
+            
+            self.axera_model_handle = model_handle
+            logger.debug(f"  ✓ NPU model loaded successfully. Handle: {self.axera_model_handle.value}")
+            
+            logger.info("✅ NPU backend initialized and model loaded successfully!")
             return True
             
         except Exception as e:
@@ -165,14 +174,20 @@ class UnifiedAxeraInferenceEngine:
         
         try:
             from llama_cpp import Llama
-            
-            if not self.model_path.exists():
-                logger.error(f"Model not found: {self.model_path}")
+
+            cpu_model_path = self.model_path
+            if self.model_path.name.endswith('.axmodel'):
+                # If the primary model is for NPU, look for a GGUF sibling for the tokenizer
+                cpu_model_path = self.model_path.with_suffix('.gguf')
+                logger.info(f"NPU model specified; attempting to load tokenizer from sibling: {cpu_model_path}")
+
+            if not cpu_model_path.exists():
+                logger.error(f"CPU model for tokenizer not found: {cpu_model_path}")
                 return False
             
-            logger.info(f"Loading model: {self.model_path}")
+            logger.info(f"Loading model for tokenizer: {cpu_model_path}")
             self.llm = Llama(
-                model_path=str(self.model_path),
+                model_path=str(cpu_model_path),
                 n_ctx=self.n_ctx,
                 n_threads=self.n_threads,
                 verbose=False,
@@ -278,12 +293,31 @@ class UnifiedAxeraInferenceEngine:
             traceback.print_exc()
             return [-1.0] * vocab_size
     
-    def generate(self, prompt: str, max_tokens: int = 100, temperature: float = 0.7) -> Dict:
+    def generate(self, prompt: str, max_tokens: int = 100, temperature: float = 0.7, use_npu: bool = False) -> Dict:
         """Generate text from prompt."""
-        
-        if not self.model_loaded or not self.llm:
+
+        if not self.model_loaded:
             return {"error": "Model not loaded"}
+
+        # Decide which backend to use
+        backend_to_use = self.backend
+        if use_npu and self.backend != 'npu':
+            logger.warning("NPU requested, but not available. Falling back to CPU.")
+            backend_to_use = 'cpu'
+        elif use_npu:
+            backend_to_use = 'npu'
         
+        if backend_to_use == 'cpu':
+            if not self.llm:
+                return {"error": "CPU (llama-cpp) model not loaded"}
+            return self._generate_cpu(prompt, max_tokens, temperature)
+        elif backend_to_use == 'npu':
+            return self._generate_npu(prompt, max_tokens, temperature)
+        else:
+            return {"error": f"Unknown backend: {self.backend}"}
+
+    def _generate_cpu(self, prompt: str, max_tokens: int, temperature: float) -> Dict:
+        """Generate text using the CPU backend."""
         try:
             import time
             start = time.time()
@@ -303,16 +337,147 @@ class UnifiedAxeraInferenceEngine:
                 "text": text,
                 "tokens": tokens,
                 "time_ms": int(elapsed * 1000),
-                "backend": self.backend
+                "backend": "cpu"
             }
         except Exception as e:
-            logger.error(f"Generation error: {e}")
+            logger.error(f"CPU generation error: {e}")
             return {"error": str(e)}
-    
+
+    def _generate_npu(self, prompt: str, max_tokens: int, temperature: float) -> Dict:
+        """Generate text using the real Axera NPU backend."""
+        import time
+        import numpy as np
+        import ctypes
+
+        logger.info("🔥 Generating text via REAL NPU...")
+        start_time = time.time()
+
+        if not all([self.axera_lib, self.axera_context, self.axera_model_handle, self.llm]):
+            return {"error": "NPU or tokenizer not initialized."}
+
+        # 1. Tokenize the prompt
+        tokens = self.llm.tokenize(prompt.encode('utf-8'))
+        logger.debug(f"Input tokens: {tokens}")
+
+        # Define tensor and inference structures
+        class AXCL_TENSOR_T(ctypes.Structure):
+            _fields_ = [("pVir", ctypes.c_void_p),
+                        ("pPhy", ctypes.c_uint64),
+                        ("uSize", ctypes.c_uint32),
+                        ("pName", ctypes.c_char_p)]
+
+        axcl_create_tensor = self.axera_lib.AXCL_ENGINE_CreateTensor
+        axcl_create_tensor.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(AXCL_TENSOR_T)]
+        axcl_create_tensor.restype = ctypes.c_int32
+
+        axcl_infer = self.axera_lib.AXCL_ENGINE_Infer
+        axcl_infer.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(AXCL_TENSOR_T), ctypes.POINTER(AXCL_TENSOR_T)]
+        axcl_infer.restype = ctypes.c_int32
+        
+        axcl_destroy_tensor = self.axera_lib.AXCL_ENGINE_DestroyTensor
+        axcl_destroy_tensor.argtypes = [ctypes.POINTER(AXCL_TENSOR_T)]
+        axcl_destroy_tensor.restype = ctypes.c_int32
+
+        generated_tokens = []
+        
+        try:
+            for i in range(max_tokens):
+                # 2. Prepare Input Tensor
+                input_tensor = AXCL_TENSOR_T()
+                input_data = np.array(tokens, dtype=np.int32)
+                ret = axcl_create_tensor(self.axera_context, input_data.ctypes.data, ctypes.byref(input_tensor))
+                if ret != 0:
+                    return {"error": f"Failed to create input tensor: {ret}"}
+
+                # 3. Prepare Output Tensor
+                output_tensor = AXCL_TENSOR_T()
+                # Assuming the output is a logit distribution over the vocabulary
+                vocab_size = self.llm.n_vocab()
+                output_data = np.zeros(vocab_size, dtype=np.float32)
+                ret = axcl_create_tensor(self.axera_context, output_data.ctypes.data, ctypes.byref(output_tensor))
+                if ret != 0:
+                    axcl_destroy_tensor(ctypes.byref(input_tensor))
+                    return {"error": f"Failed to create output tensor: {ret}"}
+
+                # 4. Run Inference
+                ret = axcl_infer(self.axera_context, self.axera_model_handle, ctypes.byref(input_tensor), ctypes.byref(output_tensor))
+                if ret != 0:
+                    axcl_destroy_tensor(ctypes.byref(input_tensor))
+                    axcl_destroy_tensor(ctypes.byref(output_tensor))
+                    return {"error": f"NPU inference failed: {ret}"}
+
+                # 5. Decode the next token from logits
+                logits = output_data
+                next_token = np.argmax(logits).item()
+                
+                # Cleanup tensors for this step
+                axcl_destroy_tensor(ctypes.byref(input_tensor))
+                axcl_destroy_tensor(ctypes.byref(output_tensor))
+
+                # 6. Check for end-of-sequence token
+                if next_token == self.llm.token_eos():
+                    logger.debug("EOS token found. Stopping generation.")
+                    break
+                
+                generated_tokens.append(next_token)
+                tokens.append(next_token) # Append for next iteration (autoregressive)
+
+            # 7. Detokenize the final result
+            result_text = self.llm.detokenize(generated_tokens).decode('utf-8', errors='ignore')
+            elapsed = time.time() - start_time
+
+            return {
+                "text": result_text,
+                "tokens": len(generated_tokens),
+                "time_ms": int(elapsed * 1000),
+                "backend": "npu (real)"
+            }
+
+        except Exception as e:
+            logger.error(f"Real NPU generation error: {e}")
+            import traceback
+            traceback.print_exc()
+            return {"error": str(e)}
+
+    def _generate_npu_mock(self, prompt: str, max_tokens: int, temperature: float) -> Dict:
+        """Simulate NPU text generation for testing the pathway."""
+        import time
+        start = time.time()
+        # Simulate work
+        time.sleep(0.1) # 100ms mock delay
+        elapsed = time.time() - start
+        
+        mock_text = f"NPU MOCK RESPONSE to: '{prompt}'"
+        
+        return {
+            "text": mock_text,
+            "tokens": len(mock_text.split()),
+            "time_ms": int(elapsed * 1000),
+            "backend": "npu (mock)"
+        }
+
     def shutdown(self):
         """Shutdown inference engine."""
+        if self.axera_model_handle:
+            logger.info("Destroying NPU model handle...")
+            axcl_destroy_model = self.axera_lib.AXCL_ENGINE_DestroyModel
+            axcl_destroy_model.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            axcl_destroy_model(self.axera_context, self.axera_model_handle)
+        if self.axera_context:
+            logger.info("Destroying NPU context...")
+            axcl_destroy_context = self.axera_lib.AXCL_ENGINE_DestroyContext
+            axcl_destroy_context.argtypes = [ctypes.c_void_p]
+            axcl_destroy_context(self.axera_context)
+        if self.axera_lib:
+             logger.info("Deinitializing NPU engine...")
+             axcl_engine_deinit = self.axera_lib.AXCL_ENGINE_Deinit
+             axcl_engine_deinit.restype = ctypes.c_int32
+             axcl_engine_deinit()
+
         if self.llm:
-            self.llm.close()
+            # self.llm.close() # llama-cpp doesn't have a close method
+            del self.llm
+            self.llm = None
         logger.info("Inference engine shut down")
 
 
@@ -320,10 +485,10 @@ def main():
     """Demo usage."""
     
     # Find model
-    model_path = Path.home() / "fluxibri_models" / "Qwen2.5-Coder-3B-Q4_K_M.gguf"
+    model_path = Path.home() / "fluxibri_models" / "Qwen2.5-Coder-3B.axmodel"
     
     if not model_path.exists():
-        logger.error(f"Model not found: {model_path}")
+        logger.error(f"NPU Model not found: {model_path}")
         return
     
     # Initialize engine
@@ -341,7 +506,7 @@ def main():
     
     # Test 1: Generate text
     logger.info("\n[TEST 1] Text Generation")
-    result = engine.generate("The capital of France is", max_tokens=20)
+    result = engine.generate("The capital of France is", max_tokens=20, use_npu=(engine.backend=='npu'))
     logger.info(f"Result: {result}")
     
     # Test 2: Compute logits

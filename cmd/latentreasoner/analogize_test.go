@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latentpanel"
 )
 
 func TestAnalogizeProducesExpectedVector(t *testing.T) {

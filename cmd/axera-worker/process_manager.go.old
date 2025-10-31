@@ -1,0 +1,473 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os/exec"
+	"sync"
+	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+)
+
+	"bufio"
+
+	"context"import (
+
+	"encoding/json"	"bufio"
+
+	"fmt"	"context"
+
+	"io"	"encoding/json"
+
+	"os/exec"	"fmt"
+
+	"sync"	"io"
+
+	"time"	"os/exec"
+
+	"sync"
+
+	"github.com/mfahsold/fluxibri_core/pkg/logging"	"time"
+
+)
+
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+
+// processManager handles communication with the NPU process via stdin/stdout.)
+
+type processManager struct {
+
+	ctx            context.Context
+
+	command        string
+
+	args           []string// processManager handles communication with the NPU process via stdin/stdout.
+
+	cmd            *exec.Cmdtype processManager struct {
+
+	mu             sync.Mutex	ctx            context.Context
+
+	stdout         io.ReadCloser	command        string
+
+	stderr         io.ReadCloser	args           []string
+
+	stdin          io.WriteCloser	cmd            *exec.Cmd
+
+	commMutex      sync.Mutex	mu             sync.Mutex
+
+	responseChan   chan []byte	stdout         io.ReadCloser
+
+	requestTimeout time.Duration	stderr         io.ReadCloser
+
+}	stdin          io.WriteCloser
+
+	commMutex      sync.Mutex
+
+// newProcessManager creates a new manager that communicates using stdin/stdout.	responseChan   chan []byte
+
+func newProcessManager(ctx context.Context, command string, args ...string) (*processManager, error) {	requestTimeout time.Duration
+
+	pm := &processManager{}
+
+		ctx:            ctx,
+
+		command:        command,
+
+		args:           args,
+
+		responseChan:   make(chan []byte, 1),// newProcessManager creates a new manager that communicates using stdin/stdout.
+
+		requestTimeout: 30 * time.Second, // Default timeoutfunc newProcessManager(ctx context.Context, command string, args ...string) (*processManager, error) {
+
+	}	pm := &processManager{
+
+		ctx:            ctx,
+
+	if err := pm.start(); err != nil {		command:        command,
+
+		return nil, err		args:           args,
+
+	}		responseChan:   make(chan []byte, 1),
+
+		requestTimeout: 30 * time.Second, // Default timeout
+
+	go pm.run()	}
+
+
+
+	return pm, nil	if err := pm.start(); err != nil {
+
+}		return nil, err
+
+	}
+
+// Close ensures the process is terminated.
+
+func (pm *processManager) Close() {	go pm.run()
+
+	pm.mu.Lock()
+
+	defer pm.mu.Unlock()	return pm, nil
+
+}
+
+	if pm.cmd != nil && pm.cmd.Process != nil {
+
+		if err := pm.cmd.Process.Kill(); err != nil {// Close ensures the process is terminated.
+
+			logging.Errorf("Failed to kill process: %v", err)func (pm *processManager) Close() {
+
+		}	pm.mu.Lock()
+
+	}	defer pm.mu.Unlock()
+
+}
+
+	if pm.cmd != nil && pm.cmd.Process != nil {
+
+// start configures and starts the underlying process.		if err := pm.cmd.Process.Kill(); err != nil {
+
+func (pm *processManager) start() (err error) {			logging.Errorf("Failed to kill process: %v", err)
+
+	pm.mu.Lock()		}
+
+	defer pm.mu.Unlock()	}
+
+}
+
+	pm.cmd = exec.CommandContext(pm.ctx, pm.command, pm.args...)
+
+// start configures and starts the underlying process.
+
+	pm.stdout, err = pm.cmd.StdoutPipe()func (pm *processManager) start() (err error) {
+
+	if err != nil {	pm.mu.Lock()
+
+		return fmt.Errorf("failed to get stdout pipe: %w", err)	defer pm.mu.Unlock()
+
+	}
+
+	pm.cmd = exec.CommandContext(pm.ctx, pm.command, pm.args...)
+
+	pm.stdin, err = pm.cmd.StdinPipe()
+
+	if err != nil {	pm.stdout, err = pm.cmd.StdoutPipe()
+
+		return fmt.Errorf("failed to get stdin pipe: %w", err)	if err != nil {
+
+	}		return fmt.Errorf("failed to get stdout pipe: %w", err)
+
+	}
+
+	pm.stderr, err = pm.cmd.StderrPipe()
+
+	if err != nil {	pm.stdin, err = pm.cmd.StdinPipe()
+
+		return fmt.Errorf("failed to get stderr pipe: %w", err)	if err != nil {
+
+	}		return fmt.Errorf("failed to get stdin pipe: %w", err)
+
+	}
+
+	if err := pm.cmd.Start(); err != nil {
+
+		return fmt.Errorf("failed to start process: %w", err)	pm.stderr, err = pm.cmd.StderrPipe()
+
+	}	if err != nil {
+
+		return fmt.Errorf("failed to get stderr pipe: %w", err)
+
+	logging.Infof("Started process %s with PID %d", pm.command, pm.cmd.Process.Pid)	}
+
+	return nil
+
+}	if err := pm.cmd.Start(); err != nil {
+
+		return fmt.Errorf("failed to start process: %w", err)
+
+// run monitors the process and handles its IO.	}
+
+func (pm *processManager) run() {
+
+	// Ensure process is cleaned up on exit	logging.Infof("Started process %s with PID %d", pm.command, pm.cmd.Process.Pid)
+
+	defer pm.Close()	return nil
+
+}
+
+	// Start reading from stdout and stderr
+
+	go pm.readResponses()// run monitors the process and handles its IO.
+
+	go pm.logStderr()func (pm *processManager) run() {
+
+	// Ensure process is cleaned up on exit
+
+	// Wait for the context to be done or the process to exit	defer pm.Close()
+
+	select {
+
+	case <-pm.ctx.Done():	// Start reading from stdout and stderr
+
+		logging.Infof("Context cancelled, stopping process manager.")	go pm.readResponses()
+
+	case err := <-pm.waitForProcess():	go pm.logStderr()
+
+		if err != nil {
+
+			logging.Errorf("Process exited with error: %v", err)	// Wait for the context to be done or the process to exit
+
+		} else {	select {
+
+			logging.Infof("Process exited cleanly.")	case <-pm.ctx.Done():
+
+		}		logging.Infof("Context cancelled, stopping process manager.")
+
+	}	case err := <-pm.waitForProcess():
+
+}		if err != nil {
+
+			logging.Errorf("Process exited with error: %v", err)
+
+// logStderr reads from the process's stderr and logs it.		} else {
+
+func (pm *processManager) logStderr() {			logging.Infof("Process exited cleanly.")
+
+	scanner := bufio.NewScanner(pm.stderr)		}
+
+	for scanner.Scan() {	}
+
+		logging.Warnf("NPU process stderr: %s", scanner.Text())}
+
+	}
+
+	if err := scanner.Err(); err != nil {
+
+		logging.Errorf("Error reading from stderr: %v", err)
+
+	}// logStderr reads from the process's stderr and logs it.// logStderr reads from the process's stderr and logs it.
+
+}
+
+func (pm *processManager) logStderr() {func (pm *processManager) logStderr() {
+
+// waitForProcess waits for the command to complete and returns any error.
+
+func (pm *processManager) waitForProcess() <-chan error {	scanner := bufio.NewScanner(pm.stderr)	scanner := bufio.NewScanner(pm.stderr)
+
+	errChan := make(chan error, 1)
+
+	go func() {	for scanner.Scan() {	for scanner.Scan() {
+
+		errChan <- pm.cmd.Wait()
+
+	}()		logging.Warnf("NPU process stderr: %s", scanner.Text())		logging.Warnf("NPU process stderr: %s", scanner.Text())
+
+	return errChan
+
+}	}	}
+
+
+
+// readResponses reads from the process's stdout.	if err := scanner.Err(); err != nil {	if err := scanner.Err(); err != nil {
+
+func (pm *processManager) readResponses() {
+
+	defer close(pm.responseChan)		logging.Errorf("Error reading from stderr: %v", err)		logging.Errorf("Error reading from stderr: %v", err)
+
+	logging.Infof("Starting stdout reader for NPU process")
+
+	scanner := bufio.NewScanner(pm.stdout)	}	}
+
+	for scanner.Scan() {
+
+		line := scanner.Bytes()}}
+
+		logging.Infof("Read line from stdout: %s", string(line))
+
+
+
+		// Make a copy of the buffer, as it can be reused by the scanner
+
+		lineCopy := make([]byte, len(line))// waitForProcess waits for the command to complete and returns any error.// waitForProcess waits for the command to complete and returns any error.
+
+		copy(lineCopy, line)
+
+func (pm *processManager) waitForProcess() <-chan error {func (pm *processManager) waitForProcess() <-chan error {
+
+		select {
+
+		case pm.responseChan <- lineCopy:	errChan := make(chan error, 1)	errChan := make(chan error, 1)
+
+		case <-pm.ctx.Done():
+
+			logging.Warnf("Context cancelled, stopping response reader.")	go func() {	go func() {
+
+			return
+
+		}		errChan <- pm.cmd.Wait()		errChan <- pm.cmd.Wait()
+
+	}
+
+	if err := scanner.Err(); err != nil {	}()	}()
+
+		if err != io.EOF && err != io.ErrClosedPipe {
+
+			logging.Errorf("Error reading from stdout: %v", err)	return errChan	return errChan
+
+		}
+
+	}}}
+
+	logging.Warnf("Stdout reader for NPU process is closing.")
+
+}
+
+
+
+// SendRequest sends a request to the managed process and waits for a response.// readResponses reads from the process's stdout.// readResponses reads from the process's stdout.
+
+func (pm *processManager) SendRequest(ctx context.Context, req *NPURequest) (*NPUResponse, error) {
+
+	pm.commMutex.Lock()func (pm *processManager) readResponses() {func (pm *processManager) readResponses() {
+
+	defer pm.commMutex.Unlock()
+
+	scanner := bufio.NewScanner(pm.stdout)	defer close(pm.responseChan)
+
+	requestBytes, err := json.Marshal(req)
+
+	if err != nil {	for scanner.Scan() {	logging.Infof("Starting stdout reader for NPU process")
+
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+
+	}		pm.responseChan <- scanner.Bytes()	scanner := bufio.NewScanner(pm.stdout)
+
+
+
+	// Append a newline character to delimit messages	}	for scanner.Scan() {
+
+	requestBytes = append(requestBytes, '\n')
+
+	if err := scanner.Err(); err != nil {		line := scanner.Bytes()
+
+	if _, err := pm.stdin.Write(requestBytes); err != nil {
+
+		return nil, fmt.Errorf("failed to write to stdin: %w", err)		logging.Errorf("Error reading from stdout: %v", err)		logging.Infof("Read line from stdout: %s", string(line))
+
+	}
+
+	logging.Infof("Successfully wrote %d bytes to stdin", len(requestBytes))	}
+
+
+
+	select {}		// Make a copy of the buffer, as it can be reused by the scanner
+
+	case responseBytes, ok := <-pm.responseChan:
+
+		if !ok {		lineCopy := make([]byte, len(line))
+
+			return nil, fmt.Errorf("response channel closed unexpectedly")
+
+		}// SendRequest sends a request to the NPU process and waits for a response.		copy(lineCopy, line)
+
+		logging.Infof("Received response from channel: %s", string(responseBytes))
+
+		var resp NPUResponsefunc (pm *processManager) SendRequest(ctx context.Context, req *NPURequest) (*NPUResponse, error) {
+
+		if err := json.Unmarshal(responseBytes, &resp); err != nil {
+
+			return nil, fmt.Errorf("failed to unmarshal response '%s': %w", string(responseBytes), err)	pm.commMutex.Lock()		select {
+
+		}
+
+		return &resp, nil	defer pm.commMutex.Unlock()		case pm.responseChan <- lineCopy:
+
+	case <-ctx.Done():
+
+		return nil, ctx.Err()		case <-pm.ctx.Done():
+
+	case <-time.After(pm.requestTimeout):
+
+		return nil, fmt.Errorf("request timed out after %v", pm.requestTimeout)	// Marshal the request to JSON			logging.Warnf("Context cancelled, stopping response reader.")
+
+	}
+
+}	reqBytes, err := json.Marshal(req)			return
+
+
+	if err != nil {		}
+
+		return nil, fmt.Errorf("failed to marshal request: %w", err)	}
+
+	}	if err := scanner.Err(); err != nil {
+
+		if err != io.EOF && err != io.ErrClosedPipe {
+
+	// Write the request to the process's stdin			logging.Errorf("Error reading from stdout: %v", err)
+
+	if _, err := pm.stdin.Write(append(reqBytes, '\n')); err != nil {		}
+
+		return nil, fmt.Errorf("failed to write to stdin: %w", err)	}
+
+	}	logging.Warnf("Stdout reader for NPU process is closing.")
+
+}
+
+	// Wait for the response
+
+	select {// SendRequest sends a request to the managed process and waits for a response.
+
+	case resBytes := <-pm.responseChan:func (pm *processManager) SendRequest(ctx context.Context, req *NPURequest) (*NPUResponse, error) {
+
+		var res NPUResponse	pm.commMutex.Lock()
+
+		if err := json.Unmarshal(resBytes, &res); err != nil {	defer pm.commMutex.Unlock()
+
+			return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+
+		}	requestBytes, err := json.Marshal(req)
+
+		if res.Error != "" {	if err != nil {
+
+			return nil, fmt.Errorf("NPU process returned an error: %s", res.Error)		return nil, fmt.Errorf("failed to marshal request: %w", err)
+
+		}	}
+
+		return &res, nil
+
+	case <-ctx.Done():	// Append a newline character to delimit messages
+
+		return nil, ctx.Err()	requestBytes = append(requestBytes, '\n')
+
+	case <-time.After(pm.requestTimeout):
+
+		return nil, fmt.Errorf("request timed out after %v", pm.requestTimeout)	if _, err := pm.stdin.Write(requestBytes); err != nil {
+
+	}		return nil, fmt.Errorf("failed to write to stdin: %w", err)
+
+}	}
+
+	logging.Infof("Successfully wrote %d bytes to stdin", len(requestBytes))
+
+	select {
+	case responseBytes, ok := <-pm.responseChan:
+		if !ok {
+			return nil, fmt.Errorf("response channel closed unexpectedly")
+		}
+		logging.Infof("Received response from channel: %s", string(responseBytes))
+		var resp NPUResponse
+		if err := json.Unmarshal(responseBytes, &resp); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal response '%s': %w", string(responseBytes), err)
+		}
+		return &resp, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(pm.requestTimeout):
+		return nil, fmt.Errorf("request timed out after %v", pm.requestTimeout)
+	}
+}

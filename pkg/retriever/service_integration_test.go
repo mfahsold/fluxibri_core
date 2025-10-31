@@ -18,7 +18,7 @@ import (
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"github.com/gomodule/redigo/redis"
 
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 

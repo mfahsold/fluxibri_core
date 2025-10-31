@@ -91,8 +91,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 // Service exposes a RediSearch index via gRPC.

@@ -5,7 +5,7 @@
 package tests
 
 import (
-	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 // QueryBuilder offers a fluent helper for constructing GenerateRequest payloads

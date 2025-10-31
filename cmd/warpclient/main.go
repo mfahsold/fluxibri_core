@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )

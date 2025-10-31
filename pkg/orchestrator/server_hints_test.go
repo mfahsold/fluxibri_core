@@ -3,7 +3,7 @@ package orchestrator
 import (
 	"testing"
 
-	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
+	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 

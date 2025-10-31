@@ -46,7 +46,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latentpanel"
 )
 
 func RunE() error {

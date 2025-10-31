@@ -17,8 +17,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"

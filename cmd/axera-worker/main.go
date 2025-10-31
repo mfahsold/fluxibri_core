@@ -2,14 +2,15 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"os/signal"
 	"syscall"
 
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
@@ -25,7 +26,7 @@ type axeraWorker struct {
 
 // Process handles the inference request
 func (w *axeraWorker) Process(ctx context.Context, req *orchestratorpb.InferenceRequest) (*orchestratorpb.InferenceResult, error) {
-	logging.Infof("Received inference request for model: %s", req.Model)
+	logging.Infof("Received inference request for model: %s, prompt length: %d", req.Model, len(req.Prompt))
 
 	// Create NPU request from gRPC request
 	npuReq := &NPURequest{
@@ -40,9 +41,25 @@ func (w *axeraWorker) Process(ctx context.Context, req *orchestratorpb.Inference
 		return nil, fmt.Errorf("NPU process failed: %w", err)
 	}
 
+	// Check for error in NPU response
+	if npuRes.Error != "" {
+		logging.Errorf("NPU returned error: %s", npuRes.Error)
+		return nil, fmt.Errorf("NPU error: %s", npuRes.Error)
+	}
+
+	// Decode hex-encoded response
+	responseBytes, err := hex.DecodeString(npuRes.OutputData)
+	if err != nil {
+		logging.Errorf("Failed to decode NPU response: %v", err)
+		return nil, fmt.Errorf("failed to decode NPU response: %w", err)
+	}
+
+	responseText := string(responseBytes)
+	logging.Infof("NPU inference complete: %d chars generated", len(responseText))
+
 	// Return the response from the NPU process
 	return &orchestratorpb.InferenceResult{
-		Response: npuRes.Content,
+		Content: responseText,
 	}, nil
 }
 

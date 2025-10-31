@@ -20,8 +20,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	websvc "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
-	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
-	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 )
 

@@ -1,28 +1,17 @@
 package main
 
-import "encoding/json"
-
-// NPURequest defines the structure for a request sent to the NPU process.
+// NPURequest defines the structure for requests sent to the NPU process.
+// This matches the Python npu_process.py expected format.
 type NPURequest struct {
-	Model  string `json:"model"`
-	Prompt string `json:"prompt"`
-	// Add other parameters like temperature, top_p, etc. as needed.
+	Model      string `json:"model"`
+	Prompt     string `json:"prompt"`
+	SequenceID uint64 `json:"sequence_id,omitempty"`
 }
 
-// NPUResponse defines the structure for a response received from the NPU process.
+// NPUResponse defines the structure for responses received from the NPU process.
+// The output_data field contains hex-encoded response text.
 type NPUResponse struct {
-	Content string `json:"content"`
-	Error   string `json:"error,omitempty"`
-}
-
-// ToJSON converts an NPURequest to its JSON representation.
-func (r *NPURequest) ToJSON() ([]byte, error) {
-	return json.Marshal(r)
-}
-
-// FromJSON parses an NPUResponse from its JSON representation.
-func NPUResponseFromJSON(data []byte) (*NPUResponse, error) {
-	var res NPUResponse
-	err := json.Unmarshal(data, &res)
-	return &res, err
+	SequenceID uint64 `json:"sequence_id"`
+	OutputData string `json:"output_data"` // hex-encoded string
+	Error      string `json:"error,omitempty"`
 }

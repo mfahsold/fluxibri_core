@@ -14,8 +14,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
-	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 var (

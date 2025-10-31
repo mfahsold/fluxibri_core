@@ -2,7 +2,7 @@
 
 syntax = "proto3";
 package fluxibri.orchestrator;
-option go_package = "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator;orchestratorpb";
+option go_package = "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator;orchestratorpb";
 
 // Request from the client to the orchestrator
 message QueryRequest {
@@ -84,6 +84,13 @@ message RetrievalRequest {
   int32 top_k = 2;
 }
 
+message FallbackTrace {
+  string reason = 1;
+  string from_backend = 2;
+  string to_backend = 3;
+  int64 timestamp_ns = 4;
+}
+
 message EnergyHint {
   string mode = 1;
   double joules = 2;
@@ -98,60 +105,18 @@ message RetrievalResponse {
   EnergyHint energy = 2;
 }
 
-message FallbackTrace {
-  string from = 1;
-  string to = 2;
-  string reason = 3;
+// Worker service definition for internal use by the orchestrator
+service Worker {
+  rpc Process(InferenceRequest) returns (InferenceResult);
 }
 
-// LLM service definition for internal use
-import "google/protobuf/descriptor.proto";
-
-extend google.protobuf.ServiceOptions {
-  string pact_contract = 50001;
+message InferenceRequest {
+  string model = 1;
+  string prompt = 2;
 }
 
-service LLMService {
-  option (pact_contract) = "tests/pacts/llmservice.json";
-  rpc Generate(GenerateRequest) returns (GenerateResponse);
-  rpc GenerateStream(GenerateRequest) returns (stream GenerateResponse);
-  rpc Transcribe(TranscribeRequest) returns (TranscribeResponse);
-  rpc Ping(PingRequest) returns (PingReply);
-  rpc WakeWorker(WakeWorkerRequest) returns (WakeWorkerReply);
-  rpc SetEnergyMode(SetEnergyModeRequest) returns (SetEnergyModeReply);
-}
-
-message GenerateRequest {
-  string prompt = 1;
-  int32 max_tokens = 2;
-  float temperature = 3;
-  // whether the orchestrator should translate the prompt before retrying retrieval
-  bool translate = 4;
-  string role = 5;
-}
-
-message GenerateResponse {
-  string output_text = 1;
-  bool eos = 2;
-}
-
-message TranscribeRequest {
-  string audio_path = 1;
-  string language = 2;
-  int32 sample_rate = 3;
-  int32 channels = 4;
-  string prompt = 5;
-}
-
-message TranscriptSegment {
-  float start = 1;
-  float end = 2;
-  string text = 3;
-}
-
-message TranscribeResponse {
-  string transcript = 1;
-  repeated TranscriptSegment segments = 2;
+message InferenceResult {
+  string content = 1;
 }
 
 // ------------------------------------------------------------------
@@ -306,22 +271,4 @@ message APICallResponse {
 
 service APIFetcher {
   rpc Fetch(APICallRequest) returns (APICallResponse);
-}
-
-// ------------------------------------------------------------------
-//  Worker Service (for inference nodes)
-// ------------------------------------------------------------------
-
-service Worker {
-  rpc Process(InferenceRequest) returns (InferenceResult);
-}
-
-message InferenceRequest {
-  string model = 1;
-  string prompt = 2;
-  int32 max_tokens = 3;
-}
-
-message InferenceResult {
-  string response = 1;
 }

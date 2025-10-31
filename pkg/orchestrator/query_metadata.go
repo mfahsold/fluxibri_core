@@ -35,7 +35,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
+	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
 )
 
 // QueryType represents the classification of a user query for task-specific optimization.

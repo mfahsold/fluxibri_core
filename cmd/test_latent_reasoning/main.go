@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
+	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )

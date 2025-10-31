@@ -12,7 +12,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 

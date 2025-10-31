@@ -19,7 +19,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"

@@ -217,9 +217,9 @@ services:
       dockerfile: ./cmd/axera-worker/Dockerfile
     environment:
       <<: *container-env
-      GRPC_PORT: "50052"
+      GRPC_PORT: "9003"
     ports:
-      - "50052:50052"
+      - "9003:9003"
     depends_on:
       - redis
 

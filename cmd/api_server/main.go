@@ -42,8 +42,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	redisutil "github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	redisclient "github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 )
