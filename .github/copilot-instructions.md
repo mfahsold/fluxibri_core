@@ -105,5 +105,34 @@ Orchestrator → Redis (6379) → Job queue, backend registry
 - `scripts/`: Build, test, and setup scripts.
 - `deploy/compose/`: Docker Compose stack definitions.
 - `scripts/archive/`: Deprecated code (CGO workers, legacy patterns).
+- `docs/how-to/deploy/`: Deployment guides (single-node, multi-node, Raspberry Pi 5).
+
+## Multi-Node Deployment (Quick Reference)
+
+Fluxibri supports distributed inference across multiple machines:
+
+**Setup Pattern** (Coordinator + Workers):
+1. **Coordinator Node** (e.g., Raspberry Pi 5): Runs orchestrator, Redis, API server, retriever, embed server
+   - Bind to `0.0.0.0` (all interfaces), advertise LAN IP: `ORCHESTRATOR_ADVERTISE_ADDR=192.168.2.50:9000`
+   - Redis: `REDIS_URL=redis://:password@192.168.2.50:6379/0`, `REDIS_PASSWORD=strong_password`
+   - Enable registry: `SERVICE_REGISTRY_ENABLED=1`, `NODE_REGISTRY_BACKEND=redis`
+
+2. **Worker Nodes** (e.g., Laptop with GPU): Runs workers only (small, big tiers)
+   - Connect to coordinator: `REDIS_URL=redis://:password@192.168.2.50:6379/0`, `ORCHESTRATOR_ADDR=192.168.2.50:9000`
+   - Advertise public IP: `WORKER_SMALL_ADDR=192.168.2.109:8082`, `WORKER_BIG_ADDR=192.168.2.109:8083`
+   - Disable coordinator services: `ENABLE_ORCHESTRATOR=0`, `ENABLE_API_SERVER=0`, `ENABLE_REDIS=0`
+
+3. **TLS Certificates**: Generate with all node IPs: `./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.2.50,192.168.2.109"`
+
+4. **Validation**: Use `./fluxibri nodes list` to verify worker registration
+
+**Common Pitfalls**:
+- ❌ Binding coordinator to `localhost` instead of `0.0.0.0` (workers cannot connect)
+- ❌ Using container names (`orchestrator:9000`) for cross-machine addresses (use LAN IPs)
+- ❌ Mismatched Redis passwords between coordinator and workers
+- ❌ Missing TLS SANs for worker node IPs
+
+**Full Guide**: `docs/how-to/deploy/Multinode_RPi5_Setup_Guide.md`
+**Quick Start**: `scripts/quick_multinode_setup.sh --role coordinator|worker --ip <local-ip>`
 
 If something here seems off or missing for your task, check `AGENTS.md` and `README.md`, then file a short doc fix PR.

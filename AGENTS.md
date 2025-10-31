@@ -89,6 +89,23 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 
 ## Integration Specifics
 
+- **Multi-Node Deployment (CANONICAL PATTERN - 2025-10-31)**: Fluxibri supports distributed inference across multiple machines using Redis-based service discovery.
+  - **Architecture**: One coordinator node (runs orchestrator, Redis, API server) + N worker nodes (run GPU/CPU workers only)
+  - **Coordinator Setup**: Bind services to `0.0.0.0` (all interfaces), advertise public LAN IP (e.g., `ORCHESTRATOR_ADVERTISE_ADDR=192.168.2.50:9000`)
+  - **Worker Setup**: Connect to coordinator's Redis (`REDIS_URL=redis://:password@192.168.2.50:6379/0`), register worker address with public IP (`WORKER_SMALL_ADDR=192.168.2.109:8082`)
+  - **TLS Requirements**: Generate certificates with SANs for all node IPs (`./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.2.50,192.168.2.109"`)
+  - **Service Discovery**: Workers auto-register with Redis (`SERVICE_REGISTRY_ENABLED=1`), heartbeat every 10s, TTL 30s
+  - **Network Requirements**: Static IPs recommended, firewall ports open (6379, 9000, 9001, 8100, 8125), same LAN subnet
+  - **Validation**: Use `./fluxibri nodes list` to verify worker registration, check Redis keys `fluxibri:registry:*`, test end-to-end with tier-specific queries
+  - **Common Pitfalls**:
+    - ❌ **NEVER** bind coordinator services to `localhost` (workers from other machines cannot connect)
+    - ❌ **NEVER** use container service names (`orchestrator:9000`) for cross-machine communication (use LAN IPs like `192.168.2.50:9000`)
+    - ❌ **NEVER** forget to advertise worker public IP (default `localhost` breaks multi-node routing)
+    - ❌ **NEVER** use different `REDIS_PASSWORD` on coordinator vs workers (authentication fails silently)
+    - ❌ **NEVER** skip TLS SANs for worker node IPs (certificate validation fails)
+  - **Reference**: See `docs/how-to/deploy/Multinode_RPi5_Setup_Guide.md` for complete setup, `docs/how-to/deploy/Multinode_Quick_Reference.md` for quick commands
+  - **Automated Setup**: Use `scripts/quick_multinode_setup.sh --role coordinator|worker --ip <local-ip> --coordinator-ip <coordinator-ip>` to generate `.env.local` automatically
+  - **Typical Use Cases**: Raspberry Pi 5 as energy-efficient coordinator (24/7, ~5W) + laptop/desktop as GPU worker (on-demand, high performance)
 - **Environment Configuration (MANDATORY)**: **Always use Viper** for config access.
   - **Initialization**: Call `config.LoadAll()` once at program start in `main()`. This loads `.env`, `.env.local`, `config.toml`, sets defaults, and enables environment variable precedence.
   - **Access pattern**: Use `viper.GetString()`, `viper.GetInt()`, `viper.GetBool()` for type-safe access. **Never** use `os.Getenv()` for application config (only for system vars like `HOME`, `PATH`).
