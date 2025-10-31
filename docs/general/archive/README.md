@@ -23,7 +23,7 @@ is ongoing to reduce fragmentation.
 
 -   `PHASE1_TOMORROW_TASKS.md` →
     `docs/general/archive/PHASE1_TOMORROW_TASKS.md`
--   `PHASE1_COMPLETE.txt` → `docs/general/archive/PHASE1_COMPLETE.md`
+-   `PHASE1_COMPLETE.txt` → `docs/general/archive/phase1/reports/PHASE1_COMPLETE.md`
 -   `PHASE2_EXECUTION_CHECKLIST.md` →
     `docs/general/archive/phase2_implementation/PHASE2_EXECUTION_CHECKLIST.md`
 -   `PHASE2_CLEANUP_COMPLETE.md` →
@@ -33,7 +33,7 @@ is ongoing to reduce fragmentation.
 -   `CLEANUP_ITERATION_ANALYSIS.md` →
     `docs/general/archive/analysis_files_2025_10/CLEANUP_ITERATION_ANALYSIS.md`
 -   `SESSION_COMPLETE_CASCADE_EXECUTION.txt` →
-    `docs/general/archive/sessions/2025-10-22/SESSION_COMPLETE_CASCADE_EXECUTION.md`
+    `docs/general/archive/cascade/sessions/SESSION_COMPLETE_CASCADE_EXECUTION.md`
 
 **Reason:** Reduce root-level clutter and keep historical sprint notes
 in the archive. Current planning lives in `README.md`, `INDEX.md`, and

@@ -550,7 +550,7 @@ export HF_ENDPOINT=https://hf-mirror.com
 
 # # See Also
 
--   [Quickstart Installation Guide](Quickstart_Installation_Guide.md) -
+-   [Complete Setup Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md) -
     Initial setup
 -   [Environment Variables
     Reference](../reference/Environment_Variables.md) - Complete

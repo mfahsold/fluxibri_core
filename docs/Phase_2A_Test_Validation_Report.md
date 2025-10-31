@@ -1,3 +1,9 @@
+---
+title: "Phase 2A Test Validation Report"
+summary: Summary of validation activities executed after the Phase 2A cleanup.
+updated: 2025-10-30
+---
+
 # Phase 2A Test Validation Report
 
 # # Executive Summary

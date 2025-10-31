@@ -1,3 +1,9 @@
+---
+title: "Energy-Orchestration Status (2025-10-26)"
+summary: Archived status report covering energy-aware orchestration progress.
+updated: 2025-10-26
+---
+
 # Energy-Aware Orchestration - Implementation Status
 
 **Date:** 2025-10-26 **Status:** ✅ Phase 2b LARGELY COMPLETE -

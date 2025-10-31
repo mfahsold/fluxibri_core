@@ -74,10 +74,10 @@ graph TD
 # ### Get Started
 
 -   **Install Fluxibri**: →
-    [`README.md#quickstart`](../README.md#quickstart) → [Quickstart
-    Guide](technical/guides/Quickstart_Installation_Guide.md)
--   **Run First Query**: → [Quickstart Installation
-    Guide](technical/guides/Quickstart_Installation_Guide.md#first-tests)
+    [`README.md#quickstart`](../README.md#quickstart) →
+    [Complete Setup Guide](how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
+-   **Run First Query**: →
+    [Complete Setup Guide](how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack)
 -   **Understand Architecture**: →
     [`README.md#architecture`](../README.md#architecture-overview)
 
@@ -115,8 +115,8 @@ graph TD
 
 # ### Deploy & Operate
 
--   **Deploy Single Node**: → [Quickstart Installation
-    Guide](technical/guides/Quickstart_Installation_Guide.md#development-workflow)
+-   **Deploy Single Node**: →
+    [Complete Setup Guide](how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack)
 -   **Deploy Cluster**: → [Distributed Cluster
     Quickstart](technical/guides/Distributed_Cluster_Quickstart.md)
 -   **Setup Monitoring**: → [Monitoring
@@ -162,8 +162,7 @@ graph TD
 
 # ## 🔧 Technical Guides
 
--   [Quickstart
-    Installation](technical/guides/Quickstart_Installation_Guide.md)
+-   [Complete Setup Guide](how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
 -   [Dev Up Workflow](technical/guides/Dev_Up_Workflow.md)
 -   [Web Research
     Integration](technical/guides/Web_Research_Integration.md)

@@ -1,7 +1,8 @@
 # Status Archive
 
 This directory contains historical status reports and point-in-time
-metrics.
+metrics. Additional monthly snapshots live in
+`status_october_2025/README.md`.
 
 # # Files
 

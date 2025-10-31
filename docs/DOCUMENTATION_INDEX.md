@@ -1,8 +1,14 @@
+---
+title: "Fluxibri Documentation Index"
+summary: Central navigation hub for active and archived Fluxibri documentation.
+updated: 2025-10-30
+---
+
 # Fluxibri Documentation Index
 
 **Purpose**: Central navigation for all Fluxibri documentation
 
-**Last Updated**: 2025-10-28
+**Last Updated**: 2025-10-30
 
 **Quick Links**: - [Architecture](#architecture) - [Implementation
 Tasks](#implementation-tasks) - [Guides](#guides) -
@@ -40,6 +46,8 @@ Tasks](#implementation-tasks) - [Guides](#guides) -
   [HOW_TO_PROMPT.md](../HOW_TO_PROMPT.md)                                                     LLM interaction guide  Active
 
   [LLM_D_COMPATIBILITY_GUIDELINES.md](../LLM_D_COMPATIBILITY_GUIDELINES.md)                   llm-d integration      Active
+
+  [COMPLETE_SETUP_GUIDE.md](how-to/quickstart/COMPLETE_SETUP_GUIDE.md)                        Full stack setup       Active
 
   [QUICKSTART_OPEN_WEBUI.md](../QUICKSTART_OPEN_WEBUI.md)                                     Open WebUI setup       Active
 
@@ -212,6 +220,22 @@ Tasks](#implementation-tasks) - [Guides](#guides) -
 
 **Index**: [optimization/README.md](archive/optimization/README.md)
 
+# ## Phase 1 Archive
+
+**Location**: `docs/archive/phase1/`
+
+**Contents**: Phase 1 execution reports, checklists, plans, and test assets (25 files)
+
+**Index**: [phase1/README.md](archive/phase1/README.md)
+
+# ## Cascade Execution Archive
+
+**Location**: `docs/archive/cascade/`
+
+**Contents**: Cascade execution validation reports and session transcripts (10 files)
+
+**Index**: [cascade/README.md](archive/cascade/README.md)
+
 ------------------------------------------------------------------------
 
 # # 6. Navigation Guide
@@ -224,7 +248,7 @@ Contribution guidelines 3. Skim
 [ARCHITECTURE_CURRENT.md](../ARCHITECTURE_CURRENT.md) (10 min) - System
 design
 
-**First day**: 1. Run quickstart: `./scripts/quickstart.sh` 2. Read
+**First day**: 1. Run quickstart: `./scripts/quickstart.sh` (see [COMPLETE_SETUP_GUIDE.md](how-to/quickstart/COMPLETE_SETUP_GUIDE.md)) 2. Read
 current task docs (Phase 3 implementation tasks) 3. Check
 [CHANGELOG.md](../CHANGELOG.md) for recent changes
 
@@ -320,9 +344,9 @@ done
 
 # # Status
 
-**Index Version**: 2.0 **Last Updated**: 2025-10-28 **Maintainer**:
+**Index Version**: 2.0 **Last Updated**: 2025-10-30 **Maintainer**:
 Development Team **Review Cycle**: Monthly
 
-**Recent Changes**: - 2025-10-27: Added Phase 3 architecture docs (4
+**Recent Changes**: - 2025-10-30: Linked consolidated quickstart guide and refreshed Phase 1/Cascade archives - 2025-10-27: Added Phase 3 architecture docs (4
 files) - 2025-10-27: Added archive navigation (6 categories) -
-2025-10-27: Restructured for active vs archived separation EOF
+2025-10-27: Restructured for active vs archived separation

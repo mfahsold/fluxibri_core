@@ -330,3 +330,8 @@ documentation
 ------------------------------------------------------------------------
 
 **Status:** ✅ SUCCESS - Ready for real AX8850 NPU inference
+---
+title: "Status Overview (Archive)"
+summary: High-level status snapshot retained for historical reference.
+updated: 2025-10-26
+---

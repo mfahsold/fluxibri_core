@@ -249,8 +249,8 @@ respects preferences - ✅ Tests skip gracefully in minimal environments
 # # See Also
 
 -   [AGENTS.md](../AGENTS.md) - Project agent interaction guidelines
--   [Quickstart Installation
-    Guide](technical/guides/Quickstart_Installation_Guide.md) - Main
+-   [Complete Setup
+    Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md) - Main
     quickstart documentation
 -   [Phase 2A Test Validation
     Report](Phase_2A_Test_Validation_Report.md) - Full test results

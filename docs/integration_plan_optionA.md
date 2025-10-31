@@ -36,3 +36,8 @@ This document summarizes the actionable integration plan you provided.
 
 (See original plan for full details, references and questions for deep
 research.)
+---
+title: "Integration Plan Option A"
+summary: Outline of the Option A integration approach and decision points.
+updated: 2025-10-30
+---

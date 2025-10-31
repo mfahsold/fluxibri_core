@@ -1,3 +1,9 @@
+---
+title: "Latent Reasoner TLS Fix Summary (2025-10-13)"
+summary: Summary of TLS remediation steps executed on October 13, 2025.
+updated: 2025-10-13
+---
+
 # Latent Reasoner TLS Fix - October 13, 2025
 
 # # Problem

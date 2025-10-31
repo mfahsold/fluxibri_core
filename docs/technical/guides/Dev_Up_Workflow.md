@@ -1,18 +1,23 @@
-# Dev Up Workflow → Quickstart Installation Guide
+# ---
+# title: "Dev Up Workflow (Archive Pointer)"
+# summary: Redirect to the consolidated Fluxibri setup instructions.
+# updated: 2025-10-30
+# ---
 
-**This document has been merged into the comprehensive [Quickstart
-Installation Guide](Quickstart_Installation_Guide.md).**
+# Dev Up Workflow → Complete Setup Guide
+
+**This document has been merged into the consolidated [Complete Setup Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md).**
 
 # # Quick Links
 
 -   **Full Installation Guide**:
-    [Quickstart_Installation_Guide.md](Quickstart_Installation_Guide.md)
+    [Complete Setup Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
 -   **Development Workflow Section**:
-    [Quickstart_Installation_Guide.md#development-workflow](Quickstart_Installation_Guide.md#development-workflow)
+    [Complete Setup Guide – Phase 3](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack)
 -   **Build from Source**:
-    [Quickstart_Installation_Guide.md#building-from-source](Quickstart_Installation_Guide.md#building-from-source)
+    [Complete Setup Guide – Phase 2](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-2-clone--environment-5-min)
 -   **Environment Setup**:
-    [Quickstart_Installation_Guide.md#environment-setup](Quickstart_Installation_Guide.md#environment-setup)
+    [Complete Setup Guide – Phase 1](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-1-prerequisites-5-min)
 
 # # What Was Moved
 

@@ -1,3 +1,9 @@
+---
+title: "Session Summary (2025-10-13)"
+summary: Archived summary of the October 13, 2025 work session.
+updated: 2025-10-13
+---
+
 # Session Summary - October 13, 2025
 
 # # What Was Done ✅

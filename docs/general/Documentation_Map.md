@@ -132,8 +132,7 @@ Step-by-step technical implementation guides.
   ----------------------------------------------------------------------------------------------------------------------
   Guide                                                                Purpose                     Focus
   -------------------------------------------------------------------- --------------------------- ---------------------
-  [Quickstart                                                          Development setup           Local development
-  Installation](./technical/guides/Quickstart_Installation_Guide.md)                               
+  [Complete Setup Guide](./how-to/quickstart/COMPLETE_SETUP_GUIDE.md)  Development setup           Local development
 
   [Environment Setup](./technical/guides/Environment.md)               Platform configuration      Cross-platform
                                                                                                    support
@@ -224,8 +223,7 @@ Variables](./technical/reference/Environment_Variables.md)
 
 **Primary Focus**: Contributing code and extending features 1. Start
 with → [Contributing Guide](./../../CONTRIBUTING.md) 2. Then →
-[Quickstart
-Installation](./technical/guides/Quickstart_Installation_Guide.md) 3.
+[Complete Setup Guide](./how-to/quickstart/COMPLETE_SETUP_GUIDE.md) 3.
 Reference → [High Level
 Architecture](./technical/concepts/highlevelarchitecture.md)
 

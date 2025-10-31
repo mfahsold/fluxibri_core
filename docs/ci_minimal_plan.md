@@ -29,3 +29,8 @@ management in `docs/self_hosted_runners.md`.
 Recommendation: require REUSE/license checks on PRs, but keep
 `build-and-publish` as a manual gated job that maintainers run from a
 secure host.
+---
+title: "CI Minimal Plan"
+summary: Proposed minimal continuous integration configuration for Fluxibri.
+updated: 2025-10-30
+---

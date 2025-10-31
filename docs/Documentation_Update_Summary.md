@@ -1,3 +1,9 @@
+---
+title: "Documentation Update Summary"
+summary: Running log of documentation updates and outstanding gaps.
+updated: 2025-10-30
+---
+
 # Documentation Update Summary
 
 # # Overview

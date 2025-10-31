@@ -1,3 +1,9 @@
+---
+title: "Status Report (2025-10-27)"
+summary: Archived project status snapshot captured on October 27, 2025.
+updated: 2025-10-27
+---
+
 > Archived on 2025-10-28. Refer to `INDEX.md` and `README.md` for the
 > latest status dashboard.
 

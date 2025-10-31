@@ -1,3 +1,9 @@
+---
+title: "Latent Reasoner Debug Notes (2025-10-13)"
+summary: Debugging notes for latent reasoner issues captured on October 13, 2025.
+updated: 2025-10-13
+---
+
 # Latent Reasoner Connection Debug - October 13, 2025
 
 # # Problem Statement
