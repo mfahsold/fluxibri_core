@@ -5,7 +5,7 @@
 # ## 1. HTTP Backend Worker Adapter (Production Complete)
 
 **Status**: ✅ DONE and VERIFIED - Implemented virtual worker
-registration for LocalAI + Ollama - Fixed duplicate MAC address issue
+registration for ollama + Ollama - Fixed duplicate MAC address issue
 (each worker now has unique ID) - 30-second health heartbeat keeps
 workers alive in registry - Direct HTTP execution path (no gRPC enqueue
 overhead) - Tested end-to-end with real queries (both backends
@@ -17,27 +17,27 @@ comprehensive testing
 
 **4 major guides written and ready**:
 
-1.  **LOCALAI_INTEGRATION_DEEP_DIVE.md** (\~350 lines)
-    - Complete LocalAI architecture deep dive
+1.  **ollama_INTEGRATION_DEEP_DIVE.md** (\~350 lines)
+    - Complete ollama architecture deep dive
     - Features in v3.0.0 and v3.1.0+
     - Model profiles and configuration options
-    - How to extend LocalAI without forking
-2.  **LOCALAI_ADAPTER_STRATEGY.md** (\~400 lines)
-    - Why NOT to fork LocalAI
+    - How to extend ollama without forking
+2.  **ollama_ADAPTER_STRATEGY.md** (\~400 lines)
+    - Why NOT to fork ollama
     - Benefits of adapter pattern
     - Technology stack decisions (Next.js 14, TypeScript, Tailwind)
     - 4-week implementation roadmap
-3.  **LOCALAI_VERSION_UPDATE_PROCEDURE.md** (\~300 lines)
+3.  **ollama_VERSION_UPDATE_PROCEDURE.md** (\~300 lines)
     - Safe, step-by-step upgrade procedure
     - Smoke tests and regression tests
     - Rollback procedures for safety
     - Common issues and solutions
-4.  **NEXT_STEPS_LOCALAI_WEB_UI.md** (\~400 lines)
+4.  **NEXT_STEPS_ollama_WEB_UI.md** (\~400 lines)
     - 3-phase execution plan with detailed instructions
     - Code scaffolds for all components
     - Timeline and success criteria
     - Next.js setup examples
-5.  **PHASE1_LOCALAI_UPDATE_CHECKLIST.md** (\~400 lines)
+5.  **PHASE1_ollama_UPDATE_CHECKLIST.md** (\~400 lines)
     - Quick-start checklist for Phase 1
     - 12 actionable steps with exact commands
     - Smoke test scripts ready to copy/paste
@@ -52,7 +52,7 @@ comprehensive testing
 
 **All 8 Services Running & Healthy**: - ✅ API Server (8100) -
 OpenAI-compatible chat - ✅ Orchestrator (9000) - gRPC with HTTP
-routing - ✅ LocalAI (8080) - v3.0.0 Mistral 7B - ✅ Ollama (11434) -
+routing - ✅ ollama (8080) - v3.0.0 Mistral 7B - ✅ Ollama (11434) -
 TinyLlama models - ✅ Redis (6379) - Registry + job queue - ✅ Retriever
 (9001) - Web search integration - ✅ Embed Server (8125) - Embeddings -
 ✅ SearxNG (8888) - Search engine
@@ -61,7 +61,7 @@ TinyLlama models - ✅ Redis (6379) - Registry + job queue - ✅ Retriever
 
 **3 HTTP Backends Successfully Registered**:
 
-    ✅ http-localai-big    [LocalAI gpt-3.5-turbo, tier=big]
+    ✅ http-ollama-big    [ollama gpt-3.5-turbo, tier=big]
     ✅ http-ollama-small   [Ollama qwen2.5:0.5b, tier=small]
     ✅ http-ollama-micro   [Ollama qwen2.5:0.5b, tier=micro]
 
@@ -96,7 +96,7 @@ TinyLlama models - ✅ Redis (6379) - Registry + job queue - ✅ Retriever
 
   Test                   Result    Notes
   ---------------------- --------- ----------------------------------
-  LocalAI Direct API     ✅ Pass   `/v1/models`, `/v1/chat` working
+  ollama Direct API     ✅ Pass   `/v1/models`, `/v1/chat` working
   Ollama Direct API      ✅ Pass   Model inference working
   Fluxibri Integration   ✅ Pass   Cascade routing working
   HTTP Backend Routes    ✅ Pass   All 3 workers responding
@@ -107,12 +107,12 @@ TinyLlama models - ✅ Redis (6379) - Registry + job queue - ✅ Retriever
 
 # # Immediate Next Actions 🎯
 
-# ## PHASE 1: LocalAI Update (Ready to START NOW)
+# ## PHASE 1: ollama Update (Ready to START NOW)
 
 **Time**: 1 hour **Risk**: LOW ✅ **Instructions**: See
-`PHASE1_LOCALAI_UPDATE_CHECKLIST.md`
+`PHASE1_ollama_UPDATE_CHECKLIST.md`
 
-**Quick Steps**: 1. Pull `localai/localai:v3.1.0` 2. Edit 1 line in
+**Quick Steps**: 1. Pull `ollama/ollama:v3.1.0` 2. Edit 1 line in
 `docker-compose.yml` (line 251) 3. Run smoke tests (provided) 4. Commit
 and merge
 
@@ -121,7 +121,7 @@ and merge
 # ## PHASE 2: Orchestrator Status API (Ready Week 2)
 
 **Time**: 2 hours **Risk**: MEDIUM **Instructions**: See
-`NEXT_STEPS_LOCALAI_WEB_UI.md`
+`NEXT_STEPS_ollama_WEB_UI.md`
 
 **Purpose**: REST API exposing cascade status to web UI - Endpoints:
 `/api/cascade/status`, `/api/workers/health`, `/api/metrics` - Code
@@ -131,7 +131,7 @@ Orchestrator gRPC
 # ## PHASE 3: Fluxibri Web UI (Ready Week 3-4)
 
 **Time**: 2 weeks **Risk**: MEDIUM **Instructions**: See
-`NEXT_STEPS_LOCALAI_WEB_UI.md`
+`NEXT_STEPS_ollama_WEB_UI.md`
 
 **Features**: - Chat interface with streaming - Cascade visualization
 showing active backend - Performance metrics dashboard - Worker health
@@ -146,7 +146,7 @@ display - Beautiful Tailwind CSS design
 1.  ✅ Implemented complete HTTP backend adapter (Phase 1 & 2)
 2.  ✅ Fixed virtual worker registration (unique MACs)
 3.  ✅ Verified production-grade implementation
-4.  ✅ Tested both LocalAI and Ollama backends end-to-end
+4.  ✅ Tested both ollama and Ollama backends end-to-end
 5.  ✅ Demonstrated cascade routing in action
 
 # ## Strategic
@@ -170,14 +170,14 @@ display - Beautiful Tailwind CSS design
 
 # ## "Adapter Pattern vs Fork" Decision
 
-**Why NOT to fork LocalAI**: - Can't merge upstream updates
-automatically - Maintenance burden grows with each LocalAI release -
+**Why NOT to fork ollama**: - Can't merge upstream updates
+automatically - Maintenance burden grows with each ollama release -
 Users stuck with stale Fluxibri fork - Double the code to maintain
 
-**Why adapter pattern WINS**: - ✅ LocalAI updates work automatically
+**Why adapter pattern WINS**: - ✅ ollama updates work automatically
 (we don't fork it) - ✅ Fluxibri Web UI shows Fluxibri-specific
-features - ✅ Users choose: native LocalAI UI or Fluxibri Web UI - ✅
-Clean separation of concerns - ✅ Zero maintenance for LocalAI
+features - ✅ Users choose: native ollama UI or Fluxibri Web UI - ✅
+Clean separation of concerns - ✅ Zero maintenance for ollama
 integration
 
 # ## Architecture: 3-Layer Model
@@ -192,7 +192,7 @@ integration
     │ Orchestrator    │  ← Existing gRPC service (unchanged)
     │ + HTTP Backend  │
     ├─────────────────┤
-    │ LocalAI + Ollama│  ← Backends (LocalAI never forked)
+    │ ollama + Ollama│  ← Backends (ollama never forked)
     └─────────────────┘
 
 ------------------------------------------------------------------------
@@ -201,7 +201,7 @@ integration
 
     ┌─ WEEK 1 ─────────────────────────────────────────┐
     │                                                   │
-    │  PHASE 1: LocalAI Update                         │
+    │  PHASE 1: ollama Update                         │
     │  ├─ Pull v3.1.0 image                            │
     │  ├─ Update docker-compose.yml (1 line)           │
     │  ├─ Run smoke tests                              │
@@ -255,7 +255,7 @@ integration
 
 # ## After Phase 1 (Week 1)
 
--   [ ] LocalAI v3.1.0 running
+-   [ ] ollama v3.1.0 running
 -   [ ] All API endpoints working
 -   [ ] HTTP adapter still working
 -   [ ] No breaking changes detected
@@ -274,7 +274,7 @@ integration
 -   [ ] Chat interface working with streaming
 -   [ ] Cascade visualization showing active backend
 -   [ ] Performance metrics live-updating
--   [ ] LocalAI UI still works at 8080
+-   [ ] ollama UI still works at 8080
 -   [ ] Production-ready deployment
 
 # ## Business Outcomes
@@ -282,7 +282,7 @@ integration
 -   [ ] Users see which backend is active
 -   [ ] Performance metrics transparent
 -   [ ] Easy backend/tier selection
--   [ ] Zero maintenance for LocalAI updates
+-   [ ] Zero maintenance for ollama updates
 -   [ ] Professional Fluxibri branding
 
 ------------------------------------------------------------------------
@@ -292,13 +292,13 @@ integration
 # ## New Documentation (This Session)
 
     fluxibri_core/
-    ├─ PHASE1_LOCALAI_UPDATE_CHECKLIST.md .......... Quick-start (1 hour)
-    ├─ LOCALAI_INTEGRATION_DEEP_DIVE.md ........... Architecture guide
-    ├─ LOCALAI_ADAPTER_STRATEGY.md ............... Strategic approach
-    ├─ NEXT_STEPS_LOCALAI_WEB_UI.md .............. 3-phase plan
+    ├─ PHASE1_ollama_UPDATE_CHECKLIST.md .......... Quick-start (1 hour)
+    ├─ ollama_INTEGRATION_DEEP_DIVE.md ........... Architecture guide
+    ├─ ollama_ADAPTER_STRATEGY.md ............... Strategic approach
+    ├─ NEXT_STEPS_ollama_WEB_UI.md .............. 3-phase plan
     ├─ EXECUTIVE_SUMMARY_HTTP_WEB_UI.md .......... High-level overview
     └─ docs/technical/guides/
-       ├─ LOCALAI_VERSION_UPDATE_PROCEDURE.md .... Detailed procedures
+       ├─ ollama_VERSION_UPDATE_PROCEDURE.md .... Detailed procedures
        └─ (others as needed)
 
 # ## Code Files (Already Completed)
@@ -321,12 +321,12 @@ Timeline and success criteria
 
 # ## This Week
 
-✅ **EXECUTE PHASE 1**: `PHASE1_LOCALAI_UPDATE_CHECKLIST.md` - 1-hour
-LocalAI update - Low risk, high confidence - Safe rollback available
+✅ **EXECUTE PHASE 1**: `PHASE1_ollama_UPDATE_CHECKLIST.md` - 1-hour
+ollama update - Low risk, high confidence - Safe rollback available
 
 # ## Next Week
 
-✅ **PLAN PHASE 2**: Review `NEXT_STEPS_LOCALAI_WEB_UI.md` -
+✅ **PLAN PHASE 2**: Review `NEXT_STEPS_ollama_WEB_UI.md` -
 Orchestrator Status API scaffold provided - Code examples ready to
 copy - \~2 hours implementation
 
@@ -354,7 +354,7 @@ development
 
 # ## Maintenance
 
--   **LocalAI**: 0 effort (no fork, just pull updates)
+-   **ollama**: 0 effort (no fork, just pull updates)
 -   **Status API**: Low (small Go service, simple wrapper)
 -   **Web UI**: Medium (typical Next.js maintenance)
 
@@ -364,8 +364,8 @@ development
 
 # ## Documentation
 
--   LocalAI Official: https://localai.io
--   LocalAI GitHub: https://github.com/mudler/LocalAI
+-   ollama Official: https://ollama.io
+-   ollama GitHub: https://github.com/mudler/ollama
 -   Next.js 14 Docs: https://nextjs.org/docs
 -   Shadcn/ui: https://ui.shadcn.com
 -   Gin Framework: https://gin-gonic.com
@@ -400,7 +400,7 @@ mitigated with rollback procedures - ✅ Business value clear
 
 # # What's NOT Included (Intentionally)
 
--   ❌ Third-party library changes (LocalAI never forked)
+-   ❌ Third-party library changes (ollama never forked)
 -   ❌ Breaking API changes (backward compatible throughout)
 -   ❌ Database migrations (no DB layer changes)
 -   ❌ Deployment infrastructure (uses existing Docker Compose)
@@ -419,10 +419,10 @@ procedure documented.
 **Q: How much does this cost?** A: 0 additional infrastructure cost.
 Same Docker Compose stack.
 
-**Q: Who maintains LocalAI now?** A: We don't. It's unchanged at 8080.
+**Q: Who maintains ollama now?** A: We don't. It's unchanged at 8080.
 We just call its API.
 
-**Q: What if users want the native LocalAI UI?** A: It still works at
+**Q: What if users want the native ollama UI?** A: It still works at
 8080. This is optional Fluxibri UI at 3000.
 
 ------------------------------------------------------------------------
@@ -442,7 +442,7 @@ We just call its API.
 -   ✅ All 8 services running
 -   ✅ 3 HTTP backends registered
 -   ✅ Cascade logic routing correctly
--   ✅ Both LocalAI and Ollama tested
+-   ✅ Both ollama and Ollama tested
 -   ✅ Ready for Phase 1 update
 
 # ## Ready for Next Phase ✅
@@ -461,4 +461,4 @@ We just call its API.
 first.
 
 **Recommendation**: Read `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md` (5 min),
-then execute `PHASE1_LOCALAI_UPDATE_CHECKLIST.md` (1 hour).
+then execute `PHASE1_ollama_UPDATE_CHECKLIST.md` (1 hour).

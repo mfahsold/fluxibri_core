@@ -2,7 +2,7 @@
 
 # # Problem Statement
 
-LocalAI has **Federated Mode** (P2P with libp2p) and **Worker Mode**
+ollama has **Federated Mode** (P2P with libp2p) and **Worker Mode**
 (model sharding), but: - ❌ No energy awareness (power consumption
 signals) - ❌ No hardware status monitoring (GPU, CPU, memory,
 temperature) - ❌ No intelligent cascade routing (big → small → micro
@@ -12,7 +12,7 @@ hardware
 
 # # Solution: Fluxibri Enhancement Layer
 
-**Key Insight**: Wrap LocalAI's P2P/Federated capabilities with:
+**Key Insight**: Wrap ollama's P2P/Federated capabilities with:
 
     ┌─────────────────────────────────────────────────────────┐
     │   FLUXIBRI INTELLIGENCE LAYER                           │
@@ -25,7 +25,7 @@ hardware
                        │ gRPC + Orchestrator Protocol
                        ↓
     ┌─────────────────────────────────────────────────────────┐
-    │   LOCALAI P2P/FEDERATED LAYER                           │
+    │   ollama P2P/FEDERATED LAYER                           │
     │   ├─ Federated Mode (all nodes see all requests)        │
     │   ├─ Worker Mode (model sharding)                       │
     │   ├─ libp2p Auto-Discovery                              │
@@ -134,7 +134,7 @@ type NodeCapabilities struct {
 }
 ```
 
-**Discovery**: - LocalAI reports nodes via P2P DHT - Fluxibri extends
+**Discovery**: - ollama reports nodes via P2P DHT - Fluxibri extends
 with capability probes - Periodic health checks (30s heartbeat) -
 Automatic deregistration on timeout
 
@@ -252,7 +252,7 @@ func (e *EnergyAnalyzer) RecommendTier() string // "big", "small", "micro"
 
     pkg/multinode/
     ├─ registry.go           # Node registry with capabilities
-    ├─ discovery.go          # Auto-discovery from LocalAI P2P
+    ├─ discovery.go          # Auto-discovery from ollama P2P
     ├─ health_check.go       # Periodic health probes
     └─ capability_probe.go   # Measure model performance
 
@@ -269,12 +269,12 @@ func (r *Registry) GetHealthyNodes(tier string) []*NodeCapabilities
 func (r *Registry) ProbeCapabilities(nodeID string) (*NodeCapabilities, error)
 ```
 
-**Integration with LocalAI P2P**:
+**Integration with ollama P2P**:
 
 ``` go
-// Connect to LocalAI P2P network
+// Connect to ollama P2P network
 func (r *Registry) ConnectToP2P(token string) error {
-    // Use LocalAI's libp2p discovery
+    // Use ollama's libp2p discovery
     // Automatically detect new nodes
     // Periodically probe capabilities
 }
@@ -310,7 +310,7 @@ func (r *CascadeRouter) GetCascadeVisualization() *CascadeViz
 ``` go
 // Before sending job to HTTP backend, check cascade logic
 // If MultiNode enabled, route to best available node
-// Otherwise, use existing LocalAI directly
+// Otherwise, use existing ollama directly
 ```
 
 # ## Phase 5: Web UI Dashboard (Weeks 3-4 parallel)
@@ -333,7 +333,7 @@ latency per tier - Energy mode distribution - Cascade fallback rates
 # Multi-node settings
 FLUXIBRI_MULTINODE_ENABLED=1
 FLUXIBRI_MULTINODE_TIER=small      # This node's tier
-FLUXIBRI_MULTINODE_P2P_TOKEN=xxx   # LocalAI P2P token
+FLUXIBRI_MULTINODE_P2P_TOKEN=xxx   # ollama P2P token
 
 # Hardware monitoring
 FLUXIBRI_HW_MONITOR_INTERVAL=5s
@@ -405,7 +405,7 @@ GET  /api/multinode/performance           # Performance metrics
     │  │  └─ Node-3: 400ms + 400ms latency = 800ms est
     │  └─ Decision: "Send to Node-1 (BIG) - best latency & resources"
     │
-    ├─ Query routed via LocalAI P2P to Node-1
+    ├─ Query routed via ollama P2P to Node-1
     ├─ Node-1 processes with Mistral-7B
     │
     ├─ Response returned with metadata:
@@ -427,11 +427,11 @@ GET  /api/multinode/performance           # Performance metrics
 
 ------------------------------------------------------------------------
 
-# # LocalAI P2P Integration Points
+# # ollama P2P Integration Points
 
-# ## How Fluxibri Extends LocalAI
+# ## How Fluxibri Extends ollama
 
-    LocalAI P2P Features          Fluxibri Enhancement
+    ollama P2P Features          Fluxibri Enhancement
     ─────────────────────────────────────────────────
     Federated Mode                → Intelligent cascade routing
       (distribute to any node)       (route based on energy/hw)
@@ -451,10 +451,10 @@ GET  /api/multinode/performance           # Performance metrics
 # ## Configuration Example
 
 ``` bash
-# Start LocalAI master with P2P
-docker run -e LOCALAI_P2P=true -e LOCALAI_FEDERATED=true \
-  -v ~/.fluxibri/token:/etc/localai/p2p.token \
-  localai/localai:v3.1.0
+# Start ollama master with P2P
+docker run -e ollama_P2P=true -e ollama_FEDERATED=true \
+  -v ~/.fluxibri/token:/etc/ollama/p2p.token \
+  ollama/ollama:v3.1.0
 
 # Get P2P token
 FLUXIBRI_P2P_TOKEN=$(curl http://localhost:8080/p2p/token)
@@ -476,7 +476,7 @@ docker-compose up
 4.  **Week 4**: Implement Phase 4 (Cascade Router) + Full integration
 
 **Quick Wins**: - Hardware status collection works immediately - Energy
-detection can show metrics instantly - P2P discovery leverages LocalAI's
+detection can show metrics instantly - P2P discovery leverages ollama's
 existing network
 
 **Long-term Vision**: - Multi-cluster federation (multiple P2P
@@ -535,7 +535,7 @@ devices)
 
 # ## Phase 3
 
--   [ ] Nodes auto-discovered from LocalAI P2P
+-   [ ] Nodes auto-discovered from ollama P2P
 -   [ ] Capabilities measured and cached
 -   [ ] Health checks passing
 -   [ ] Registry queryable via API
@@ -558,11 +558,11 @@ devices)
 
 # # References
 
--   LocalAI Federated Mode: https://localai.io/features/distribute/
--   LocalAI P2P Implementation:
-    https://github.com/mudler/LocalAI/pull/2343
+-   ollama Federated Mode: https://ollama.io/features/distribute/
+-   ollama P2P Implementation:
+    https://github.com/mudler/ollama/pull/2343
 -   libp2p Documentation: https://docs.libp2p.io/
--   EdgeVPN (LocalAI's P2P layer): https://github.com/mudler/edgevpn
+-   EdgeVPN (ollama's P2P layer): https://github.com/mudler/edgevpn
 
 ------------------------------------------------------------------------
 

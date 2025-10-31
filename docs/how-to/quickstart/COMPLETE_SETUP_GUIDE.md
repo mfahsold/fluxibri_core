@@ -1,3 +1,9 @@
+---
+title: "Fluxibri Complete Setup Guide"
+summary: End-to-end instructions for installing, configuring, and verifying a Fluxibri development environment.
+updated: 2025-10-30
+---
+
 # Complete Fluxibri Setup Guide
 
 **Version:** v0.0.1 \| **Architecture:** llm-d Distributed Inference (Kubernetes-native InferencePools + Open Web UI)
@@ -9,6 +15,83 @@ This guide covers the complete lifecycle of running Fluxibri:
 4. **Spin-Down** - Graceful shutdown and cleanup
 
 ------------------------------------------------------------------------
+
+# # Quick Checklist
+
+Keep this handy summary nearby while you work through the guide. Archive copies of the standalone checklist and token walkthrough now live under `docs/general/archive/quickstart/`.
+
+## ✅ Phase 1: Prerequisites (5 min)
+
+-   [ ] Docker 20.10+ — `docker --version`
+-   [ ] Docker Compose V2 — `docker compose version` (not V1)
+-   [ ] Git installed — `git --version`
+-   [ ] 8 GB+ RAM available
+-   [ ] 15 GB+ free disk space
+-   [ ] Network access to `huggingface.co`
+
+**Troubleshooting commands**
+
+```bash
+# Install Docker (Ubuntu)
+curl -fsSL https://get.docker.com | sh
+
+# Enable non-root usage
+sudo usermod -aG docker "$USER"
+
+# macOS: install Docker Desktop from https://docs.docker.com/desktop/
+```
+
+## ✅ Phase 2: Clone & Environment (5 min)
+
+-   [ ] Clone Fluxibri repo
+-   [ ] Copy `.env.example` to `.env` if missing
+-   [ ] Create `.env.local` for personal overrides
+-   [ ] Optional: add `HF_TOKEN=...` for Hugging Face (see below)
+-   [ ] Run `./scripts/quickstart.sh` once to bootstrap
+
+## ✅ Phase 3: Bring Up the Stack (10-15 min)
+
+-   [ ] `./fluxibri up --quick` (or `./fluxibri up --non-interactive`)
+-   [ ] Verify services: `./fluxibri status`
+-   [ ] Run smoke test: `./fluxibri ask "hello world"`
+-   [ ] (Optional) Launch Open WebUI at `http://localhost:3000`
+
+## ✅ Phase 4: Wrap Up (5 min)
+
+-   [ ] Capture notes in `docs/general/backlog.md` or your work log
+-   [ ] Stop the stack when finished: `./fluxibri down`
+-   [ ] Keep `.env.local` secret; never commit it
+
+-----------------------------------------------------------------------
+
+# # Hugging Face Token Setup (Quick Fix)
+
+Fluxibri downloads models from Hugging Face. Set a token if you see authentication errors or slow downloads.
+
+```bash
+# 1. Generate a token
+#   Visit https://huggingface.co/settings/tokens
+#   Create a token (read role) and copy it
+
+# 2. Add to your local overrides
+echo 'HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxx' >> .env.local
+
+# 3. (Optional) Log in via CLI for cached auth
+huggingface-cli login --token hf_xxxxxxxxxxxxxxxxxxxxxx
+
+# 4. Retry bootstrap
+./scripts/quickstart.sh
+```
+
+If you need to validate the token:
+
+```bash
+huggingface-cli whoami   # should return your username
+```
+
+Trouble persists? Confirm `HF_TOKEN` is set in the environment seen by Docker (`./fluxibri env`), or delete the token from `.env.local` and re-add it carefully.
+
+-----------------------------------------------------------------------
 
 # # Part 1: Installation
 
@@ -321,7 +404,7 @@ docker images | grep fluxibri
 # ✓ API Server responding (8100)
 # ✓ Orchestrator registered
 # ✓ Retriever service healthy
-# ✓ LocalAI backend ready
+# ✓ ollama backend ready
 # ✓ Open Web UI accessible (3000)
 ```
 
@@ -333,7 +416,7 @@ docker logs fluxibri-orchestrator-1 --tail=50 -f
 
 # Common issues:
 # - Port already in use → Change port in .env.local
-# - Out of memory → Reduce model layers (LOCALAI_GPU_LAYERS=10)
+# - Out of memory → Reduce model layers (ollama_GPU_LAYERS=10)
 # - Model download timeout → Check HF_TOKEN, network
 # - GPU not available → Remove GPU config, use CPU
 ```
@@ -359,7 +442,7 @@ Once all services are healthy:
     │     → redis-cli -p 6379                    │
     │     → View job queue: KEYS fluxibri:jobs:* │
     │                                              │
-    │  🔍 LocalAI Admin (optional)               │
+    │  🔍 ollama Admin (optional)               │
     │     → http://localhost:8080                │
     │                                              │
     └─────────────────────────────────────────────┘
@@ -392,8 +475,8 @@ Once all services are healthy:
         3. API Server receives request
         4. Orchestrator evaluates query complexity
         5. Orchestrator selects backend:
-       - Simple query → LocalAI (faster)
-       - Complex query → LocalAI with context (RAG)
+       - Simple query → ollama (faster)
+       - Complex query → ollama with context (RAG)
        - Special request → Cascade (micro→small→big)
         6. Backend inference runs
         7. Response streams back via SSE (Server-Sent Events)
@@ -790,10 +873,10 @@ timeout 10 hf auth whoami 2>&1 || echo "⚠️  HF CLI check skipped (network ti
 
 ``` bash
 # Reduce GPU layers
-echo "LOCALAI_GPU_LAYERS=10" >> .env.local
+echo "ollama_GPU_LAYERS=10" >> .env.local
 
 # Or disable GPU entirely
-echo "# LOCALAI_GPU_LAYERS=20" >> .env.local  # Comment out
+echo "# ollama_GPU_LAYERS=20" >> .env.local  # Comment out
 
 # Use CPU-optimized backend
 echo "FLUXIBRI_BACKEND=ollama" >> .env.local
@@ -811,7 +894,7 @@ echo "FLUXIBRI_BACKEND=ollama" >> .env.local
 
 # If all responses slow:
 1. Check if model is still loading
-   docker logs fluxibri-localai-1 | grep -i "loading\|loading model"
+   docker logs fluxibri-ollama-1 | grep -i "loading\|loading model"
 
 2. Check system resources
    docker stats
@@ -1200,7 +1283,7 @@ Adjust `GRPC_KEEPALIVE_TIME` in `.env.local` (increase from default 20s
 2.  **Test BIG Tier Routing**
 
     ``` bash
-# Trigger LocalAI backend (complex query)
+# Trigger ollama backend (complex query)
     curl -X POST http://localhost:8100/v1/chat/completions \
       -d '{
         "model":"auto",
@@ -1213,7 +1296,7 @@ Adjust `GRPC_KEEPALIVE_TIME` in `.env.local` (increase from default 20s
 
 # Watch logs for tier selection
     ./fluxibri logs -f orchestrator | grep -i "CASCADE\|TIER\|COMPLEXITY"
-# Expected: complexity="complex" → initial_tier="big" → backend="localai"
+# Expected: complexity="complex" → initial_tier="big" → backend="ollama"
     ```
 
 3.  **Test Cascade Fallback Logic**

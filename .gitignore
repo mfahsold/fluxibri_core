@@ -375,3 +375,5 @@ tools/
 # Local build artifacts and compose overrides
 context_builder_bin
 deploy/compose/docker-compose.override.yml
+bin/
+deploy/compose/.env.compose

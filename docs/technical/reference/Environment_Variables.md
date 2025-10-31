@@ -110,22 +110,22 @@ Use `config.LoadAll()` in Go code for proper loading.
   -----------------------------------------------------------------------------------
   Variable                    Default                    Description
   --------------------------- -------------------------- ----------------------------
-  `FLUXIBRI_BACKEND`          `localai`                  Default backend (localai,
+  `FLUXIBRI_BACKEND`          `ollama`                  Default backend (ollama,
                                                          llama.cpp, vllm, sglang)
 
-  `LOCALAI_ENDPOINT`          `http://localhost:8080`    Host endpoint for the
-                                                         LocalAI OpenAI-compatible
+  `ollama_ENDPOINT`          `http://localhost:8080`    Host endpoint for the
+                                                         ollama OpenAI-compatible
                                                          API
 
-  `LOCALAI_STARTUP_MODEL`     `phi-2`                    Model identifier loaded when
-                                                         the LocalAI service starts
+  `ollama_STARTUP_MODEL`     `phi-2`                    Model identifier loaded when
+                                                         the ollama service starts
 
-  `LOCALAI_MODEL`             *(empty)*                  Override model name used for
+  `ollama_MODEL`             *(empty)*                  Override model name used for
                                                          API requests (falls back to
                                                          startup model)
 
-  `LOCALAI_API_KEY`           *(empty)*                  Optional bearer token
-                                                         required by the LocalAI
+  `ollama_API_KEY`           *(empty)*                  Optional bearer token
+                                                         required by the ollama
                                                          service
 
   `OLLAMA_ENDPOINT`           `http://localhost:11434`   REST endpoint for the Ollama
@@ -503,7 +503,7 @@ export FLUXIBRI_LOG_LEVEL="debug"
 
 # Use local models
 export SMALL_MODEL_PATH="/path/to/local/model.gguf"
-export FLUXIBRI_BACKEND="localai"
+export FLUXIBRI_BACKEND="ollama"
 ```
 
 # ## Production Mode

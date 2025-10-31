@@ -1,3 +1,9 @@
+---
+title: "Status Report (2025-10-27)"
+summary: Archived project status snapshot captured on October 27, 2025.
+updated: 2025-10-27
+---
+
 > Archived on 2025-10-28. Refer to `INDEX.md` and `README.md` for the
 > latest status dashboard.
 
@@ -65,7 +71,7 @@ embeddings) - ✅ `/v1/audio/transcriptions` (Whisper) - ✅ `/health`,
 
 **Status:** Fully functional
 
--   ✅ LocalAI (primary, HTTP)
+-   ✅ ollama (primary, HTTP)
 -   ✅ Ollama (secondary, HTTP)
 -   ✅ llama.cpp (legacy, optional)
 -   ✅ ONNX (experimental)
@@ -187,7 +193,7 @@ benchmarks - ❌ Load testing (k6) - ❌ CI/CD pipeline
 
 ``` bash
 # 1. Start the stack
-docker compose up -d redis orchestrator api_server localai ollama
+docker compose up -d redis orchestrator api_server ollama ollama
 
 # 2. Wait for health
 sleep 10

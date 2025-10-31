@@ -18,8 +18,8 @@ worker tiers (micro/small/big) based on complexity analysis.
     count + complexity flag
 -   **Tier Routing**:
     - Micro (\< 0.3): Ollama - 4-5s latency
-    - Small (0.3-0.6): LocalAI Small - 8-10s latency
-    - Big (≥ 0.6): LocalAI Big - 15-20s latency
+    - Small (0.3-0.6): ollama Small - 8-10s latency
+    - Big (≥ 0.6): ollama Big - 15-20s latency
 -   **Metrics**: Prometheus counters + histograms for observability
 -   **Logging**: Detailed markers with full context
 
@@ -65,14 +65,14 @@ worker tiers (micro/small/big) based on complexity analysis.
 ``` bash
 cd deploy/compose
 export $(cat .env.compose | xargs)
-docker compose -f docker-compose.yml up -d redis localai
+docker compose -f docker-compose.yml up -d redis ollama
 ```
 
 **Terminal 2:**
 
 ``` bash
 go build -o cmd/orchestrator/orchestrator ./cmd/orchestrator/
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./cmd/orchestrator/orchestrator
 ```
 
@@ -130,7 +130,7 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
     ✅ Environment Validation: PASSED (13/13 vars)
     ✅ Go Build: PASSED (0 errors)
     ✅ Quickstart Pipeline: PASSED (95%+)
-    ✅ Backend Services: RUNNING (Redis + LocalAI)
+    ✅ Backend Services: RUNNING (Redis + ollama)
     ✅ Ready for Testing: YES
 
 ------------------------------------------------------------------------
@@ -249,7 +249,7 @@ Start with one of these:
 # ## Phase 2: Worker Selection (3 days)
 
 -   Worker pool management
--   HTTP backend routing (LocalAI/Ollama)
+-   HTTP backend routing (ollama/Ollama)
 -   Response aggregation
 -   Fallback handling
 

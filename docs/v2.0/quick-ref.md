@@ -54,7 +54,7 @@ Later: Sunset nach v2.0 stable
 # ## Q: OpenAI API auch für andere?
 
 **ANSWER: Ja, vollständig kompatibel** - ✅ Alle Standard-Tools
-funktionieren - ✅ Ollama/LocalAI-parity - ✅ Industry-standard format -
+funktionieren - ✅ Ollama/ollama-parity - ✅ Industry-standard format -
 ✅ Erweiterbar ohne Breaking Changes
 
 # ## Q: Kompliziert die Migration zu viel?

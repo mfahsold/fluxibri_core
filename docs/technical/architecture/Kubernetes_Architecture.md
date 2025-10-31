@@ -8,7 +8,7 @@ using:
 -   **vLLM Backend**: GPU-accelerated inference with FlashAttention,
     PagedAttention
 -   **Multi-Backend Support**: llama.cpp (CPU/Vulkan), vLLM (CUDA),
-    LocalAI, Ollama
+    ollama, Ollama
 -   **Energy-Aware Scheduling**: Battery/solar status influences backend
     selection
 
@@ -72,7 +72,7 @@ using:
 Envoy Gateway replaces direct backend connections - ✅
 **InferencePools**: 3-tier vLLM deployment (micro/small/big) - ✅
 **HTTPRoute**: Path-based routing (/llmd/micro, /llmd/small,
-/llmd/big) - ❌ **LocalAI Removed**: Replaced by InferencePools - ✅
+/llmd/big) - ❌ **ollama Removed**: Replaced by InferencePools - ✅
 **Ollama**: Kept for dev/fallback scenarios (not shown in K8s diagram)
 
 # # Components
@@ -133,7 +133,7 @@ Envoy Gateway replaces direct backend connections - ✅
 -   **Models**: Llama-3.1-8B-Instruct, Mistral-7B
 -   **Features**: FlashAttention, PagedAttention, continuous batching
 
-# ### LocalAI (CPU/GPU Hybrid)
+# ### ollama (CPU/GPU Hybrid)
 
 -   **Purpose**: Fallback for CPU-only nodes
 -   **Deployment**: Deployment with 1-2 replicas
@@ -225,9 +225,9 @@ data:
           min_complexity: 0.5
           max_energy_budget: high
 
-      - name: localai_cpu
-        type: localai
-        endpoint: http://localai:8080
+      - name: ollama_cpu
+        type: ollama
+        endpoint: http://ollama:8080
         hardware:
           gpu: null
           memory: 8Gi

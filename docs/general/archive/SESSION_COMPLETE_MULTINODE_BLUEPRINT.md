@@ -14,12 +14,12 @@ implementation
     - 5-layer enhancement design
     - API specifications
     - 4-week implementation roadmap
-    - Integration points with LocalAI P2P
--   ✅ **LOCALAI_INTEGRATION_DEEP_DIVE.md** (350 lines)
-    - LocalAI P2P/Federated capabilities
+    - Integration points with ollama P2P
+-   ✅ **ollama_INTEGRATION_DEEP_DIVE.md** (350 lines)
+    - ollama P2P/Federated capabilities
     - Why wrapper vs fork
     - Integration strategy
--   ✅ **LOCALAI_ADAPTER_STRATEGY.md** (400 lines)
+-   ✅ **ollama_ADAPTER_STRATEGY.md** (400 lines)
     - Web UI design (Next.js adapter)
     - Zero maintenance path
     - Feature roadmap
@@ -76,9 +76,9 @@ implementation
     - Registry parsing
     - Memory detection via WinAPI
 
-# ## 5. Optional: LocalAI Update
+# ## 5. Optional: ollama Update
 
--   ✅ **PHASE1_LOCALAI_UPDATE_CHECKLIST.md** (400 lines)
+-   ✅ **PHASE1_ollama_UPDATE_CHECKLIST.md** (400 lines)
     - Safe update path (3.0→3.1)
     - 1-hour execution
     - Smoke tests included
@@ -112,13 +112,13 @@ implementation
     Architecture & Context:
     ├─ MULTINODE_ARCHITECTURE_PLAN.md            ← Big picture (30 min)
     ├─ MULTINODE_IMPLEMENTATION_MASTER_GUIDE.md  ← Navigation hub
-    ├─ LOCALAI_INTEGRATION_DEEP_DIVE.md          ← Technical deep-dive
-    └─ LOCALAI_ADAPTER_STRATEGY.md               ← UI strategy
+    ├─ ollama_INTEGRATION_DEEP_DIVE.md          ← Technical deep-dive
+    └─ ollama_ADAPTER_STRATEGY.md               ← UI strategy
 
     Navigation:
     ├─ DOCUMENTATION_INDEX.md                    ← All docs listed
     ├─ SESSION_SUMMARY_COMPLETE.md               ← Session recap
-    └─ PHASE1_LOCALAI_UPDATE_CHECKLIST.md        ← Optional update
+    └─ PHASE1_ollama_UPDATE_CHECKLIST.md        ← Optional update
 
     Code Files:
     ├─ pkg/multinode/health.go                   ✅ Ready
@@ -240,7 +240,7 @@ gracefully skipped) ✅ Integration with orchestrator complete
 
 # # 🏆 What's Different
 
-**Before (Fluxibri HTTP backend only)**: - 3 virtual workers (LocalAI
+**Before (Fluxibri HTTP backend only)**: - 3 virtual workers (ollama
 big, Ollama small, Ollama micro) - No energy awareness - No hardware
 monitoring - Basic cascade logic
 
@@ -250,7 +250,7 @@ recommendations - Foundation for energy-aware routing
 
 **After Phase 5 (Complete multi-node)**: - Multi-node support with
 automatic discovery - Energy-aware query routing - Latency prediction -
-Web UI with cascade visualization - Full feature parity with LocalAI
+Web UI with cascade visualization - Full feature parity with ollama
 P2P + Fluxibri intelligence
 
 ------------------------------------------------------------------------

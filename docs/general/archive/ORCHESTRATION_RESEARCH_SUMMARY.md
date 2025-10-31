@@ -53,7 +53,7 @@ energy tradeoffs
     Health Checks Pass ✓
     ./fluxibri ask "test" ✗ → "no active workers available for tier big"
 
-**Root Cause**: HTTP backends (LocalAI/Ollama) not registered as workers
+**Root Cause**: HTTP backends (ollama/Ollama) not registered as workers
 in orchestrator's Redis registry
 
 **Architecture Mismatch**: - Orchestrator expects workers with tier tags
@@ -66,7 +66,7 @@ workers, fails
 # ## Three-Layer Design
 
     ┌─ HTTP Backends (existing)
-    │  ├─ LocalAI (port 8080)
+    │  ├─ ollama (port 8080)
     │  └─ Ollama (port 11434)
     │
     ├─ Virtual Worker Adapter (NEW)
@@ -81,13 +81,13 @@ workers, fails
 
 # ## Tier Mapping Strategy
 
-  Query Type            LocalAI   Ollama   Rationale
+  Query Type            ollama   Ollama   Rationale
   --------------------- --------- -------- ----------------------------
   Simple (FAQ)          Yes       Yes      Route to Ollama (cheap)
-  Medium (RAG)          Yes       No       Route to LocalAI (capable)
-  Complex (reasoning)   Yes       No       Route to LocalAI (best)
+  Medium (RAG)          Yes       No       Route to ollama (capable)
+  Complex (reasoning)   Yes       No       Route to ollama (best)
 
-**Registration Tiers**: - LocalAI → Register as tier "big" (most
+**Registration Tiers**: - ollama → Register as tier "big" (most
 capable) - Ollama → Register as tiers "small" + "micro" (efficient
 options)
 
@@ -113,7 +113,7 @@ Based on research findings:
 # ## Immediate (Today)
 
 1.  Create `HttpBackendWorker` type in Go
-2.  Factory for registering LocalAI/Ollama as virtual workers
+2.  Factory for registering ollama/Ollama as virtual workers
 3.  Update cascade logic to recognize HTTP backends
 
 # ## Phase 1 (48 hours)
@@ -194,7 +194,7 @@ Con: Heavier instrumentation
 # ## 2. Validation (Priority: HIGH)
 
 -   [ ] Test: `./fluxibri ask "test"` succeeds
--   [ ] Test: Tier selection works (simple→ollama, complex→localai)
+-   [ ] Test: Tier selection works (simple→ollama, complex→ollama)
 -   [ ] Test: Escalation works if tier unavailable
 -   [ ] Test: Health checks update Redis registry
 
@@ -215,7 +215,7 @@ Con: Heavier instrumentation
 **After**: Stack healthy and inference works
 
     $ ./fluxibri ask "test"
-    Query routed to LocalAI (tier big)
+    Query routed to ollama (tier big)
     Response: "Testing is important for..."
     Confidence: 0.92
     Latency: 1.2s

@@ -10,17 +10,17 @@ This document consolidates all multi-node implementation resources.
 # ## Strategic Documents (Read First)
 
 1.  **MULTINODE_ARCHITECTURE_PLAN.md** (600 lines)
-    - Problem statement (LocalAI has P2P but no energy awareness)
+    - Problem statement (ollama has P2P but no energy awareness)
     - 5-layer solution architecture
     - API specifications for all layers
     - 4-week roadmap (Phase 1-5)
     - **Best for**: Understanding the big picture
     - **Read time**: 30 minutes
-2.  **LOCALAI_INTEGRATION_DEEP_DIVE.md** (350 lines)
-    - LocalAI P2P capabilities (Federated, Worker modes)
-    - Why Fluxibri extends (not forks) LocalAI
+2.  **ollama_INTEGRATION_DEEP_DIVE.md** (350 lines)
+    - ollama P2P capabilities (Federated, Worker modes)
+    - Why Fluxibri extends (not forks) ollama
     - Integration points with existing stack
-    - **Best for**: Understanding LocalAI baseline
+    - **Best for**: Understanding ollama baseline
     - **Read time**: 20 minutes
 
 # ## Implementation Guides (Step-by-Step)
@@ -53,8 +53,8 @@ This document consolidates all multi-node implementation resources.
 
 # ## Already Completed (Not Needed Now)
 
-6.  **PHASE1_LOCALAI_UPDATE_CHECKLIST.md** (400 lines)
-    - LocalAI version update path (3.0.0 → 3.1.0)
+6.  **PHASE1_ollama_UPDATE_CHECKLIST.md** (400 lines)
+    - ollama version update path (3.0.0 → 3.1.0)
     - Low-risk, 1-hour task
     - **Status**: Ready anytime
     - **Recommendation**: Do this AFTER Phase 1 hardware monitor
@@ -74,14 +74,14 @@ logic)
         4. Test: Full integration test (20 min)
         5. Result: Hardware metrics available via API ✅
 
-# ## Option B: Strategic Build (Hardware + LocalAI Update + Planning for Phase 2)
+# ## Option B: Strategic Build (Hardware + ollama Update + Planning for Phase 2)
 
 **Duration**: 5 hours **Risk**: Low
 
         1. Option A (3-4 hours)
-        2. Update LocalAI (1 hour, from PHASE1_LOCALAI_UPDATE_CHECKLIST.md)
+        2. Update ollama (1 hour, from PHASE1_ollama_UPDATE_CHECKLIST.md)
         3. Read: Phase 2 plan (30 min) - energy signal detection
-        4. Result: Modern LocalAI + hardware monitoring foundation ✅
+        4. Result: Modern ollama + hardware monitoring foundation ✅
 
 # ## Option C: Research-Driven (Understand First, Then Implement)
 
@@ -89,8 +89,8 @@ logic)
 
         1. Read all strategic documents (1 hour)
        - MULTINODE_ARCHITECTURE_PLAN.md
-       - LOCALAI_INTEGRATION_DEEP_DIVE.md
-       - NEXT_STEPS_LOCALAI_WEB_UI.md
+       - ollama_INTEGRATION_DEEP_DIVE.md
+       - NEXT_STEPS_ollama_WEB_UI.md
         2. Read implementation guides (1-2 hours)
        - PHASE1_HARDWARE_MONITOR_IMPLEMENTATION.md
        - PHASE1_QUICK_START.md
@@ -107,10 +107,10 @@ logic)
   Understand the   MULTINODE_ARCHITECTURE_PLAN.md              30 min
   big picture                                                  
 
-  Why Fluxibri,    LOCALAI_ADAPTER_STRATEGY.md                 20 min
-  not fork LocalAI                                             
+  Why Fluxibri,    ollama_ADAPTER_STRATEGY.md                 20 min
+  not fork ollama                                             
 
-  LocalAI          LOCALAI_INTEGRATION_DEEP_DIVE.md            20 min
+  ollama          ollama_INTEGRATION_DEEP_DIVE.md            20 min
   P2P/Federated                                                
   details                                                      
 
@@ -124,13 +124,13 @@ logic)
   implementation                                               
   items                                                        
 
-  Update LocalAI   PHASE1_LOCALAI_UPDATE_CHECKLIST.md          1 hour
+  Update ollama   PHASE1_ollama_UPDATE_CHECKLIST.md          1 hour
   v3.0→v3.1                                                    
 
   Plan Phase 2     MULTINODE_ARCHITECTURE_PLAN.md §B           20 min
   (Energy signals)                                             
 
-  Understand Web   NEXT_STEPS_LOCALAI_WEB_UI.md                30 min
+  Understand Web   NEXT_STEPS_ollama_WEB_UI.md                30 min
   UI strategy                                                  
   -----------------------------------------------------------------------------
 
@@ -268,10 +268,10 @@ RecommendedTier("micro") // Further reduce if thermal throttling
     - Periodic gRPC health checks
     - Automatic node removal if unhealthy
     - TTL-based registration
-4.  **LocalAI P2P Integration**:
+4.  **ollama P2P Integration**:
     - Auto-detect nodes via DHT
     - Register with Fluxibri capabilities
-    - Bidirectional sync with LocalAI
+    - Bidirectional sync with ollama
 
 ------------------------------------------------------------------------
 
@@ -423,9 +423,9 @@ Phase 2).
 
 # # 🔗 Related Documentation
 
--   **LocalAI Integration**: LOCALAI_INTEGRATION_DEEP_DIVE.md
--   **Web UI Strategy**: NEXT_STEPS_LOCALAI_WEB_UI.md
--   **LocalAI Update Path**: PHASE1_LOCALAI_UPDATE_CHECKLIST.md
+-   **ollama Integration**: ollama_INTEGRATION_DEEP_DIVE.md
+-   **Web UI Strategy**: NEXT_STEPS_ollama_WEB_UI.md
+-   **ollama Update Path**: PHASE1_ollama_UPDATE_CHECKLIST.md
 -   **Executive Summary**: EXECUTIVE_SUMMARY_HTTP_WEB_UI.md
 -   **Architecture Overview**: MULTINODE_ARCHITECTURE_PLAN.md
 

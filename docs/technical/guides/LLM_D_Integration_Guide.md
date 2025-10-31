@@ -2,7 +2,7 @@
 
 **Version**: v0.1.0 (Phase 2 - Kubernetes Production) **Architecture**:
 Fluxibri → llm-d Gateway API → vLLM InferencePools **Decision Record**:
-See `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
+See `docs/technical/tasks/ollama_REMOVAL_AND_LLMD_INTEGRATION.md`
 
 ------------------------------------------------------------------------
 
@@ -515,7 +515,7 @@ cd third_party/llm-d/guides/prereq/gateway-provider
     - Research Whisper.cpp/Faster-Whisper in K8s
     - Create Whisper InferencePool template
     - See
-        `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
+        `docs/technical/tasks/ollama_REMOVAL_AND_LLMD_INTEGRATION.md`
         (Task 2)
 
 ------------------------------------------------------------------------
@@ -526,6 +526,6 @@ cd third_party/llm-d/guides/prereq/gateway-provider
 -   **Gateway API Docs**: https://gateway-api.sigs.k8s.io/
 -   **vLLM Configuration**: https://docs.vllm.ai/en/latest/
 -   **Task Specification**:
-    `docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md`
+    `docs/technical/tasks/ollama_REMOVAL_AND_LLMD_INTEGRATION.md`
 -   **Architecture Decision**: Q1=Hybrid, Q2=Envoy Gateway, Q3=Static
     replicas

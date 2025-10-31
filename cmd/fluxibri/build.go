@@ -97,7 +97,7 @@ func buildCmd() *cobra.Command {
 			schedPlatform = normalizeStackPlatforms(schedPlatform)
 			body, _ := json.Marshal(req{Builder: builderName, Platform: schedPlatform, Registry: schedRegistry, Verbose: schedVerbose})
 			if coordAddr == "" {
-				coordAddr = "http://localhost:8088"
+				coordAddr = defaultCoordAddr
 			}
 			url := strings.TrimRight(coordAddr, "/") + "/v1/jobs"
 			httpReq, _ := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
@@ -133,7 +133,7 @@ func buildCmd() *cobra.Command {
 				return fmt.Errorf("--id required")
 			}
 			if coordAddr == "" {
-				coordAddr = "http://localhost:8088"
+				coordAddr = defaultCoordAddr
 			}
 			url := fmt.Sprintf("%s/v1/status?id=%s", strings.TrimRight(coordAddr, "/"), statusID)
 			resp, err := http.Get(url)

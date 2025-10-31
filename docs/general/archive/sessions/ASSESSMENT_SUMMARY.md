@@ -65,7 +65,7 @@ architecture. The work has been done; documentation needs updating.
     ├─ HTTP Server (cmd/api_server/)
     ├─ gRPC Orchestrator (cmd/orchestrator/)
     └─ Multi-Backend Support
-       ├─ LocalAI (primary)
+       ├─ ollama (primary)
        ├─ Ollama (secondary)
        └─ llama.cpp (legacy)
 

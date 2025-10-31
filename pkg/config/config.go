@@ -437,10 +437,49 @@ func Load() {
 	viper.SetDefault("REDIS_CONTAINER_NAME", "redis-stack")
 	viper.SetDefault("GRPC_KEEPALIVE_TIME_SEC", 300)
 	viper.SetDefault("GRPC_KEEPALIVE_TIMEOUT_SEC", 20)
+
+	// =========================================================================
+	// Service Host & Port Configuration (Phase 1 - Configuration Refactoring)
+	// =========================================================================
+	// All service endpoints are now fully configurable for multi-environment
+	// deployment. See docs/analysis/CONFIGURATION_REFACTORING_FINDINGS.md
+
+	// Orchestrator Service
+	viper.SetDefault("ORCHESTRATOR_HOST", "localhost")
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
+
+	// Retriever Service
+	viper.SetDefault("RETRIEVER_HOST", "localhost")
 	viper.SetDefault("RETRIEVER_PORT", 9001)
+
+	// API Server
+	viper.SetDefault("API_SERVER_HOST", "localhost")
+	viper.SetDefault("API_SERVER_PORT", 8100)
+
+	// Embed Server (dual protocol: HTTP + gRPC)
+	viper.SetDefault("EMBED_HTTP_HOST", "localhost")
+	viper.SetDefault("EMBED_HTTP_PORT", 8123)
+	viper.SetDefault("EMBED_GRPC_HOST", "localhost")
+	viper.SetDefault("EMBED_GRPC_PORT", 8125)
 	viper.SetDefault("EMBED_GRPC_ADDR", "") // gRPC embedding service address (empty = use HTTP fallback)
 	viper.SetDefault("EMBED_INSECURE", "0") // Use insecure gRPC connection (1 = skip TLS)
+
+	// Build Coordinator
+	viper.SetDefault("BUILD_COORDINATOR_HOST", "localhost")
+	viper.SetDefault("BUILD_COORDINATOR_PORT", 8088)
+
+	// MCP Gateway
+	viper.SetDefault("MCP_GATEWAY_HOST", "localhost")
+	viper.SetDefault("MCP_GATEWAY_PORT", 8200)
+
+	// Registry
+	viper.SetDefault("REGISTRY_HOST", "localhost")
+	viper.SetDefault("REGISTRY_PORT", 5000)
+
+	// Docker Configuration
+	viper.SetDefault("DOCKER_SOCKET", "/var/run/docker.sock")
+	viper.SetDefault("DOCKER_TCP_PORT", 2375)
+	viper.SetDefault("DOCKER_TLS_PORT", 2376)
 	viper.SetDefault("DOCS_ROOT", "docs")
 	viper.SetDefault("CTX_STORE", "warp")
 	viper.SetDefault("FFMPEG_PATH", "ffmpeg")
@@ -458,6 +497,42 @@ func Load() {
 	// Build configuration
 	viper.SetDefault("MAKE_JOBS", 0)                  // 0 = auto-detect (nproc)
 	viper.SetDefault("CMAKE_BUILD_PARALLEL_LEVEL", 0) // 0 = use MAKE_JOBS
+
+	// =========================================================================
+	// HTTP & gRPC Timeout Configuration (Phase 2 - Configuration Refactoring)
+	// =========================================================================
+	// All timeouts are now configurable for flexible performance tuning.
+	// Values are duration strings: "30s", "2m", "500ms", etc.
+
+	// HTTP Server Timeouts (for all HTTP services)
+	viper.SetDefault("HTTP_READ_TIMEOUT", "30s")     // Time to read request body
+	viper.SetDefault("HTTP_WRITE_TIMEOUT", "30s")    // Time to write response
+	viper.SetDefault("HTTP_IDLE_TIMEOUT", "120s")    // Keep-alive idle timeout
+	viper.SetDefault("HTTP_SHUTDOWN_TIMEOUT", "10s") // Graceful shutdown timeout
+
+	// HTTP Client Timeouts (for outbound requests)
+	viper.SetDefault("HTTP_CLIENT_TIMEOUT", "10s")      // Overall request timeout
+	viper.SetDefault("HTTP_CLIENT_MAX_RETRIES", 3)      // Max retry attempts
+	viper.SetDefault("HTTP_CLIENT_RETRY_DELAY", "1s")   // Delay between retries
+	viper.SetDefault("HTTP_CLIENT_DIAL_TIMEOUT", "5s")  // TCP connection timeout
+	viper.SetDefault("HTTP_CLIENT_TLS_TIMEOUT", "5s")   // TLS handshake timeout
+	viper.SetDefault("HTTP_CLIENT_KEEPALIVE", "30s")    // Keep-alive period
+	viper.SetDefault("HTTP_CLIENT_MAX_IDLE_CONNS", 100) // Connection pool size
+
+	// Worker Retry & Backoff Configuration
+	viper.SetDefault("WORKER_BACKOFF_MIN", "200ms") // Minimum backoff delay
+	viper.SetDefault("WORKER_BACKOFF_MAX", "5s")    // Maximum backoff delay
+	viper.SetDefault("WORKER_MAX_RETRIES", 3)       // Max job retry attempts
+
+	// Model Download Configuration
+	viper.SetDefault("MODEL_DOWNLOAD_MAX_ATTEMPTS", 3)   // Max download retry attempts
+	viper.SetDefault("MODEL_DOWNLOAD_TIMEOUT", "300s")   // Per-file download timeout
+	viper.SetDefault("MODEL_DOWNLOAD_RETRY_DELAY", "5s") // Delay between retries
+
+	// Test Configuration
+	viper.SetDefault("TEST_DEFAULT_TIMEOUT", "30s")    // Default test timeout
+	viper.SetDefault("TEST_INTEGRATION_TIMEOUT", "5m") // Integration test timeout
+	viper.SetDefault("TEST_ANN_TIMEOUT", "5m")         // ANN benchmark timeout
 
 	viper.SetDefault("NODE_REGISTRY_BACKEND", "file")
 	viper.SetDefault("NODE_REGISTRY_TTL_SEC", 45)
@@ -1342,6 +1417,320 @@ func StreamCompletionTimeout() time.Duration {
 	ms := getInt("STREAM_COMPLETION_TIMEOUT_MS", 120000) // 2 minutes default
 	if ms <= 0 {
 		ms = 120000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// HTTPReadTimeout returns the maximum duration for reading the entire HTTP request,
+// including the body. Protects against slow clients and resource exhaustion.
+//
+// Default: 30 seconds - sufficient for normal API requests.
+// Override via: HTTP_READ_TIMEOUT_MS environment variable.
+//
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func HTTPReadTimeout() time.Duration {
+	ms := getInt("HTTP_READ_TIMEOUT_MS", 30000) // 30 seconds default
+	if ms <= 0 {
+		ms = 30000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// HTTPWriteTimeout returns the maximum duration before timing out writes of the
+// HTTP response. Protects against slow network connections and incomplete writes.
+//
+// Default: 30 seconds - sufficient for streaming responses.
+// Override via: HTTP_WRITE_TIMEOUT_MS environment variable.
+//
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func HTTPWriteTimeout() time.Duration {
+	ms := getInt("HTTP_WRITE_TIMEOUT_MS", 30000) // 30 seconds default
+	if ms <= 0 {
+		ms = 30000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// ========================================================================
+// gRPC Connection Timeouts
+// ========================================================================
+
+// GRPCDialTimeout returns the maximum duration for establishing gRPC connections
+// to services like the retriever. Includes DNS resolution, TCP handshake, and
+// TLS negotiation time.
+//
+// Default: 15 seconds - tolerates Docker DNS + TLS handshake delays.
+// Override via: GRPC_DIAL_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/server.go (NewServer - retriever connection)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func GRPCDialTimeout() time.Duration {
+	ms := getInt("GRPC_DIAL_TIMEOUT_MS", 15000) // 15 seconds default
+	if ms <= 0 {
+		ms = 15000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// GRPCLatentDialTimeout returns the maximum duration for establishing gRPC connections
+// to the latent reasoner service. Shorter timeout since latent reasoner is optional.
+//
+// Default: 5 seconds - faster fail for optional service.
+// Override via: GRPC_LATENT_DIAL_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/server.go (NewServer - latent reasoner connection)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func GRPCLatentDialTimeout() time.Duration {
+	ms := getInt("GRPC_LATENT_DIAL_TIMEOUT_MS", 5000) // 5 seconds default
+	if ms <= 0 {
+		ms = 5000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// ========================================================================
+// Worker Cascade Timeouts
+// ========================================================================
+
+// CascadeTokenForwardTimeout returns the maximum duration to wait for token
+// forwarding goroutines to complete after inference finishes. Prevents blocking
+// on stuck token streams.
+//
+// Default: 3 seconds - allows token drain with grace period.
+// Override via: CASCADE_TOKEN_FORWARD_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/worker_cascade.go (executeWorkerCascade cleanup)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func CascadeTokenForwardTimeout() time.Duration {
+	ms := getInt("CASCADE_TOKEN_FORWARD_TIMEOUT_MS", 3000) // 3 seconds default
+	if ms <= 0 {
+		ms = 3000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// CascadeHealthCheckTimeout returns the maximum duration for HTTP backend health
+// checks during worker tier selection. Quick timeout for fast cascade decisions.
+//
+// Default: 2 seconds - fast fail for tier selection.
+// Override via: CASCADE_HEALTH_CHECK_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/worker_cascade.go (hasActiveHttpBackend)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func CascadeHealthCheckTimeout() time.Duration {
+	ms := getInt("CASCADE_HEALTH_CHECK_TIMEOUT_MS", 2000) // 2 seconds default
+	if ms <= 0 {
+		ms = 2000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// CascadeInferenceTimeout returns the maximum duration for inference requests
+// in the worker cascade. Applies to HTTP backend inference and InferencePool calls.
+//
+// Default: 120 seconds - sufficient for complex model generation.
+// Override via: CASCADE_INFERENCE_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/worker_cascade.go (executeHttpBackendInference, executeInferencePoolInference)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func CascadeInferenceTimeout() time.Duration {
+	ms := getInt("CASCADE_INFERENCE_TIMEOUT_MS", 120000) // 120 seconds default
+	if ms <= 0 {
+		ms = 120000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// CascadeHeartbeatInterval returns the interval between heartbeat updates for
+// virtual HTTP backend workers in the registry. Keeps workers marked as active.
+//
+// Default: 30 seconds - standard heartbeat interval.
+// Override via: CASCADE_HEARTBEAT_INTERVAL_MS environment variable.
+//
+// Used in: pkg/orchestrator/server.go (startHttpBackendHeartbeats)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func CascadeHeartbeatInterval() time.Duration {
+	ms := getInt("CASCADE_HEARTBEAT_INTERVAL_MS", 30000) // 30 seconds default
+	if ms <= 0 {
+		ms = 30000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// ========================================================================
+// HTTP Transport Timeouts
+// ========================================================================
+
+// HTTPIdleConnTimeout returns the maximum time an idle HTTP connection remains
+// in the connection pool before being closed. Balances connection reuse with
+// resource cleanup.
+//
+// Default: 30 seconds - standard connection pool timeout.
+// Override via: HTTP_IDLE_CONN_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/inference_client.go, pkg/orchestrator/server.go
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func HTTPIdleConnTimeout() time.Duration {
+	ms := getInt("HTTP_IDLE_CONN_TIMEOUT_MS", 30000) // 30 seconds default
+	if ms <= 0 {
+		ms = 30000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// HTTPTLSHandshakeTimeout returns the maximum duration for completing TLS handshakes
+// when establishing HTTPS connections. Prevents hanging on slow/broken TLS.
+//
+// Default: 10 seconds - sufficient for normal TLS negotiation.
+// Override via: HTTP_TLS_HANDSHAKE_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/server.go (llmd client initialization)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func HTTPTLSHandshakeTimeout() time.Duration {
+	ms := getInt("HTTP_TLS_HANDSHAKE_TIMEOUT_MS", 10000) // 10 seconds default
+	if ms <= 0 {
+		ms = 10000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// HTTPExpectContinueTimeout returns the maximum time to wait for the server's
+// first response headers after sending Expect: 100-continue. Used in HTTP/1.1.
+//
+// Default: 1 second - fast fail for HTTP/1.1 Expect header.
+// Override via: HTTP_EXPECT_CONTINUE_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/server.go (llmd client initialization)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func HTTPExpectContinueTimeout() time.Duration {
+	ms := getInt("HTTP_EXPECT_CONTINUE_TIMEOUT_MS", 1000) // 1 second default
+	if ms <= 0 {
+		ms = 1000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// ========================================================================
+// Backend-Specific Timeouts
+// ========================================================================
+
+// VLLMDefaultTimeout returns the default request timeout for vLLM inference servers.
+// vLLM is GPU-accelerated and can handle long-running requests for large models.
+//
+// Default: 300 seconds (5 minutes) - sufficient for large model generation.
+// Override via: VLLM_TIMEOUT_MS environment variable (or VLLM_TIMEOUT for duration).
+//
+// Used in: pkg/backend/vllm/adapter.go (NewAdapter)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func VLLMDefaultTimeout() time.Duration {
+	// Check for duration-based config first (e.g., "5m")
+	if viper.IsSet("VLLM_TIMEOUT") {
+		return viper.GetDuration("VLLM_TIMEOUT")
+	}
+	// Fall back to milliseconds-based config
+	ms := getInt("VLLM_TIMEOUT_MS", 300000) // 300 seconds default
+	if ms <= 0 {
+		ms = 300000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// OllamaDefaultTimeout returns the default request timeout for Ollama inference servers.
+// Ollama is CPU-optimized and requires shorter timeouts for responsive operation.
+//
+// Default: 10 seconds - fast fail for CPU inference.
+// Override via: OLLAMA_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/inference_client.go (NewOllamaClient)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func OllamaDefaultTimeout() time.Duration {
+	ms := getInt("OLLAMA_TIMEOUT_MS", 10000) // 10 seconds default
+	if ms <= 0 {
+		ms = 10000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// LLMDIdleConnTimeout returns the maximum time idle HTTP connections to the llm-d
+// gateway remain in the connection pool. Longer timeout for distributed inference.
+//
+// Default: 120 seconds - maintains connections for high-throughput workloads.
+// Override via: LLMD_IDLE_CONN_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/server.go (llmd gateway client transport)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func LLMDIdleConnTimeout() time.Duration {
+	ms := getInt("LLMD_IDLE_CONN_TIMEOUT_MS", 120000) // 120 seconds default
+	if ms <= 0 {
+		ms = 120000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// LLMDBlockingTimeout returns the maximum duration for blocking (non-streaming)
+// requests to the llm-d gateway. Applies to completion and chat endpoints.
+//
+// Default: 90 seconds - sufficient for most distributed inference requests.
+// Override via: LLMD_BLOCKING_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/orchestrator/server.go (llmd blocking client timeout)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func LLMDBlockingTimeout() time.Duration {
+	ms := getInt("LLMD_BLOCKING_TIMEOUT_MS", 90000) // 90 seconds default
+	if ms <= 0 {
+		ms = 90000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// ========================================================================
+// LLM Service Package Timeouts
+// ========================================================================
+
+// LLMServiceHTTPTimeout returns the default HTTP client timeout for llm_service
+// package HTTP requests. Used for general HTTP-based LLM backends.
+//
+// Default: 30 seconds - standard timeout for synchronous inference.
+// Override via: LLM_SERVICE_HTTP_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/llm_service/service.go (default HTTP client)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func LLMServiceHTTPTimeout() time.Duration {
+	ms := getInt("LLM_SERVICE_HTTP_TIMEOUT_MS", 30000) // 30 seconds default
+	if ms <= 0 {
+		ms = 30000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// LLMServiceOllamaTimeout returns the HTTP client timeout for the llm_service
+// Ollama backend. Longer timeout than general HTTP to accommodate larger models.
+//
+// Default: 60 seconds - allows for longer Ollama inference on larger models.
+// Override via: LLM_SERVICE_OLLAMA_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/llm_service/ollama.go (Ollama service backend)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func LLMServiceOllamaTimeout() time.Duration {
+	ms := getInt("LLM_SERVICE_OLLAMA_TIMEOUT_MS", 60000) // 60 seconds default
+	if ms <= 0 {
+		ms = 60000 // Fallback to safe default
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// SGLangDefaultTimeout returns the default request timeout for SGLang inference servers.
+// SGLang is GPU-accelerated similar to vLLM.
+//
+// Default: 300 seconds (5 minutes) - sufficient for large model generation.
+// Override via: SGLANG_TIMEOUT_MS environment variable.
+//
+// Used in: pkg/backends/sglang/adapter.go (SGLang adapter)
+// Reference: AGENTS.md - All timeouts must be config-driven (no hardcoded values).
+func SGLangDefaultTimeout() time.Duration {
+	ms := getInt("SGLANG_TIMEOUT_MS", 300000) // 300 seconds default
+	if ms <= 0 {
+		ms = 300000 // Fallback to safe default
 	}
 	return time.Duration(ms) * time.Millisecond
 }

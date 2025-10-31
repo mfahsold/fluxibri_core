@@ -7,7 +7,7 @@
 1.  **Core Orchestrator**: Worker cascade, energy-aware routing, query
     classification
 2.  **Warp-Core**: Vector store, RAG retrieval, PCA+PQ compression
-3.  **Backend Adapters**: LocalAI, Ollama, llama.cpp abstractions exist
+3.  **Backend Adapters**: ollama, Ollama, llama.cpp abstractions exist
 4.  **Docker Deployment**: Compose files for multi-node setup
 5.  **Warp-Core MCP**: Inspection/debugging via Claude Desktop
 
@@ -20,7 +20,7 @@
     // TODO: Implement streaming support by parsing NDJSON stream and calling callback per token.
 
 **Impact**: No token-by-token streaming = poor UX, can't cancel
-generation early **Affected**: All inference backends (LocalAI, Ollama,
+generation early **Affected**: All inference backends (ollama, Ollama,
 llama.cpp)
 
 # ### 2. **Error Classification Missing** (HIGH PRIORITY)
@@ -33,10 +33,10 @@ llama.cpp)
 **Impact**: Can't distinguish retryable vs fatal errors, breaks circuit
 breaker logic **Affected**: All backend health checks, retry logic
 
-# ### 3. **LocalAI Frontend Integration** (CRITICAL)
+# ### 3. **ollama Frontend Integration** (CRITICAL)
 
-**Issue**: LocalAI runs independently, doesn't know about Fluxibri
-orchestration **Impact**: - Direct LocalAI calls bypass energy-aware
+**Issue**: ollama runs independently, doesn't know about Fluxibri
+orchestration **Impact**: - Direct ollama calls bypass energy-aware
 routing - No worker tier selection - No Honey Badger integration -
 Metrics not tracked
 
@@ -70,7 +70,7 @@ ready, cascading failures
 
 **Priority**: CRITICAL **Effort**: 2-3 hours **Files**: -
 `pkg/orchestrator/inference_client.go` -
-`pkg/backends/localai/client.go` (if exists) -
+`pkg/backends/ollama/client.go` (if exists) -
 `pkg/backends/ollama/adapter.go`
 
 **Tasks**:
@@ -100,7 +100,7 @@ func parseSSEStream(reader io.Reader, callback func(token string) bool) error {
 }
 
 // 2. Implement GenerateStream for each backend
-func (c *LocalAIClient) GenerateStream(ctx context.Context, req GenerateRequest, callback func(string) bool) error {
+func (c *ollamaClient) GenerateStream(ctx context.Context, req GenerateRequest, callback func(string) bool) error {
     req.Stream = true
     resp, err := c.doRequest(ctx, req)
     if err != nil {
@@ -112,7 +112,7 @@ func (c *LocalAIClient) GenerateStream(ctx context.Context, req GenerateRequest,
 ```
 
 **Success Criteria**: - \[ \] Token-by-token streaming works for
-LocalAI - \[ \] Token-by-token streaming works for Ollama - \[ \]
+ollama - \[ \] Token-by-token streaming works for Ollama - \[ \]
 Context cancellation aborts stream immediately - \[ \] Test:
 `go test ./pkg/orchestrator -run TestStreaming`
 
@@ -157,7 +157,7 @@ func ClassifyError(statusCode int, err error) *InferenceError {
 }
 
 // 3. Add to Health() method
-func (c *LocalAIClient) Health(ctx context.Context) error {
+func (c *ollamaClient) Health(ctx context.Context) error {
     resp, err := c.client.Get(c.baseURL + "/health")
     if err != nil {
         return ClassifyError(0, err)
@@ -214,17 +214,17 @@ starting - \[ \] Orchestrator waits for Warp-Core before accepting
 queries - \[ \] Health endpoints return proper status codes - \[ \]
 Docker healthchecks pass before traffic routed
 
-# ## Phase 2: LocalAI Frontend Integration (Week 1-2) 🔌
+# ## Phase 2: ollama Frontend Integration (Week 1-2) 🔌
 
-# ### 2.1 Create Fluxibri LocalAI Middleware
+# ### 2.1 Create Fluxibri ollama Middleware
 
 **Priority**: CRITICAL **Effort**: 4-6 hours **New Files**: -
-`pkg/localai_middleware/interceptor.go` -
-`pkg/localai_middleware/router.go`
+`pkg/ollama_middleware/interceptor.go` -
+`pkg/ollama_middleware/router.go`
 
 **Design**:
 
-    User → LocalAI Frontend → Fluxibri Middleware → Orchestrator → Worker (LocalAI Backend)
+    User → ollama Frontend → Fluxibri Middleware → Orchestrator → Worker (ollama Backend)
                                     ↓
                              Energy-Aware Routing
                              Worker Tier Selection
@@ -233,10 +233,10 @@ Docker healthchecks pass before traffic routed
 **Tasks**:
 
 ``` go
-// 1. HTTP middleware that intercepts LocalAI requests
+// 1. HTTP middleware that intercepts ollama requests
 type FluxibriMiddleware struct {
     orchestrator *orchestrator.Server
-    localAIURL   string // Fallback if orchestrator unavailable
+    ollamaURL   string // Fallback if orchestrator unavailable
 }
 
 func (m *FluxibriMiddleware) HandleChatCompletion(w http.ResponseWriter, r *http.Request) {
@@ -256,8 +256,8 @@ func (m *FluxibriMiddleware) HandleChatCompletion(w http.ResponseWriter, r *http
     // Energy-aware routing happens here
     resp, err := m.orchestrator.Generate(r.Context(), orchReq)
     if err != nil {
-        // Fallback to direct LocalAI
-        return m.forwardToLocalAI(w, r)
+        // Fallback to direct ollama
+        return m.forwardToollama(w, r)
     }
 
     // Return OpenAI-compatible response
@@ -275,38 +275,38 @@ func (m *FluxibriMiddleware) RegisterRoutes(mux *http.ServeMux) {
 **Deployment**:
 
 ``` yaml
-# deploy/compose/docker-compose.localai-middleware.yml
+# deploy/compose/docker-compose.ollama-middleware.yml
 services:
-  localai-middleware:
-    image: fluxibri-localai-middleware
+  ollama-middleware:
+    image: fluxibri-ollama-middleware
     ports:
-      - "8080:8080"  # Expose instead of LocalAI directly
+      - "8080:8080"  # Expose instead of ollama directly
     environment:
       ORCHESTRATOR_URL: http://orchestrator:8081
-      LOCALAI_FALLBACK_URL: http://localai:8080
+      ollama_FALLBACK_URL: http://ollama:8080
       ENABLE_ENERGY_ROUTING: "true"
     depends_on:
       - orchestrator
-      - localai
+      - ollama
 ```
 
-**Success Criteria**: - \[ \] LocalAI requests routed through
+**Success Criteria**: - \[ \] ollama requests routed through
 orchestrator - \[ \] Worker tier selection works (micro/small/big) - \[
 \] Energy profiles applied (Honey Badger) - \[ \] Metrics tracked in
-Prometheus - \[ \] Fallback to direct LocalAI if orchestrator down
+Prometheus - \[ \] Fallback to direct ollama if orchestrator down
 
-# ### 2.2 Update LocalAI Frontend Configuration
+# ### 2.2 Update ollama Frontend Configuration
 
-**Priority**: HIGH **Effort**: 1 hour **Files**: - LocalAI frontend
+**Priority**: HIGH **Effort**: 1 hour **Files**: - ollama frontend
 config (wherever it's configured)
 
-**Tasks**: 1. Change LocalAI frontend API base URL to point to
+**Tasks**: 1. Change ollama frontend API base URL to point to
 middleware 2. Add Fluxibri orchestration status indicator in UI 3.
 Display worker tier and energy mode in UI
 
 **Success Criteria**: - \[ \] UI shows which worker tier handled
 request - \[ \] UI shows energy mode (performance/balanced/efficiency) -
-\[ \] UI can toggle direct LocalAI vs orchestrator routing
+\[ \] UI can toggle direct ollama vs orchestrator routing
 
 # ## Phase 3: Resilience Patterns (Week 2) 🛡️
 
@@ -420,7 +420,7 @@ func (f *FallbackChain) Generate(ctx context.Context, req GenerateRequest) (Gene
 // Example usage
 chain := &FallbackChain{
     backends: []InferenceBackend{
-        primaryBackend,   // Try LocalAI first
+        primaryBackend,   // Try ollama first
         secondaryBackend, // Fallback to Ollama
         tertiaryBackend,  // Last resort: llama.cpp
     },
@@ -503,7 +503,7 @@ func TestEndToEndGeneration(t *testing.T) {
         return stack.OrchestratorHealthy()
     }, 30*time.Second, time.Second)
 
-    // Send request through LocalAI middleware
+    // Send request through ollama middleware
     resp, err := http.Post("http://localhost:8080/v1/chat/completions", "application/json", body)
     require.NoError(t, err)
 
@@ -523,13 +523,13 @@ func TestEndToEndGeneration(t *testing.T) {
 
 1.  ✅ Streaming Support (2-3h) - **START HERE**
 2.  ✅ Error Classification (1-2h)
-3.  ✅ LocalAI Middleware (4-6h)
+3.  ✅ ollama Middleware (4-6h)
 
 # ## High (Week 1-2)
 
 4.  Health Check Dependencies (1h)
 5.  Circuit Breaker (2-3h)
-6.  LocalAI Frontend Config (1h)
+6.  ollama Frontend Config (1h)
 
 # ## Medium (Week 2-3)
 
@@ -585,19 +585,19 @@ func TestEndToEndGeneration(t *testing.T) {
 
 # ## This Week (\< 8 hours each)
 
-8.  **LocalAI middleware** - Critical integration piece
+8.  **ollama middleware** - Critical integration piece
 9.  **Circuit breaker + retries** - Major resilience improvement
 10. **Basic E2E test** - Catch regressions
 
 # # Next Actions
 
 **Today**: 1. Create `pkg/orchestrator/streaming.go` - Implement
-SSE/NDJSON parser 2. Update `LocalAIClient.GenerateStream()` - Wire up
+SSE/NDJSON parser 2. Update `ollamaClient.GenerateStream()` - Wire up
 streaming 3. Test streaming with `curl -N`
 
 **This Week**: 4. Create `pkg/orchestrator/errors.go` - Error
 classification 5. Update `Health()` methods - Use error types 6. Create
-`pkg/localai_middleware/` - Orchestrator integration
+`pkg/ollama_middleware/` - Orchestrator integration
 
 **Next Week**: 7. Add circuit breaker 8. Add retry logic 9. Re-enable
 metrics

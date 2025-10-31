@@ -301,7 +301,7 @@ Fluxibri automatically selects optimal model tiers based on:
 - User-requested response characteristics
 
 ### Multi-backend Support
-Fluxibri routes requests between different inference backends (LLAMA.cpp, Ollama, LocalAI, etc.) automatically based on model availability and performance.
+Fluxibri routes requests between different inference backends (LLAMA.cpp, Ollama, ollama, etc.) automatically based on model availability and performance.
 
 ## Integration Benefits
 

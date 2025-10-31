@@ -12,7 +12,7 @@ completely broken**:
 
 1.  **Embed Server Misconfiguration**: ONNX backend failed, fell back to
     non-existent `http://localhost:8123`
-2.  **No Embedding Model**: Neither LocalAI nor Ollama had embedding
+2.  **No Embedding Model**: Neither ollama nor Ollama had embedding
     models loaded
 3.  **Missing Vector Index**: Redis `emb_idx` index didn't exist
 
@@ -213,7 +213,7 @@ docker exec compose-redis-1 redis-cli FT._LIST
 1.  **Add Metrics**: Track embedding latency, cache hit rate
 2.  **Batch Embeddings**: Optimize bulk document ingestion
 3.  **Model Selection**: Allow per-query model override
-4.  **Fallback Chain**: Ollama → LocalAI → HTTP
+4.  **Fallback Chain**: Ollama → ollama → HTTP
 5.  **Embedding Cache**: Redis caching for frequently embedded texts
 
 # # Benefits

@@ -69,7 +69,7 @@ ARM64 (Qualcomm Snapdragon X Elite):
 
 ``` go
 1. If EMBED_ONNX_MODEL or --model flag set → ONNX Runtime (ARM64-quantized)
-2. Else if FLUXIBRI_BACKEND=localai → localai_service.Embed()
+2. Else if FLUXIBRI_BACKEND=ollama → ollama_service.Embed()
 3. Else if FLUXIBRI_BACKEND=llama-server → llama-server /v1/embeddings
 4. Else if FLUXIBRI_BACKEND=llama.cpp → llama_service.Embed()
 5. Else → phi-mini HTTP stub (dev fallback)

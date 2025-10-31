@@ -16,10 +16,10 @@ cascade failed: rpc error: code = ResourceExhausted desc = no active workers ava
 1.  Orchestrator expects workers registered in Redis with tier
     information (pico/micro/small/big)
 2.  CGO workers (llama.cpp) were registered this way
-3.  HTTP backends (LocalAI/Ollama) **are not** workers - they're HTTP
+3.  HTTP backends (ollama/Ollama) **are not** workers - they're HTTP
     services
 4.  When cascade logic looks for "big" tier worker, it finds nothing
-5.  Query fails instead of routing to LocalAI (which should handle "big"
+5.  Query fails instead of routing to ollama (which should handle "big"
     tier)
 
 **Architecture Mismatch**:
@@ -29,7 +29,7 @@ OLD MODEL (CGO):
 Query → Orchestrator → Find "big" tier worker → gRPC to worker:9003 → llama.cpp
 
 NEW MODEL (HTTP-only):
-Query → Orchestrator → Find "big" tier ??? → HTTP to LocalAI:8080
+Query → Orchestrator → Find "big" tier ??? → HTTP to ollama:8080
                       (Nothing to find!)
 ```
 
@@ -43,16 +43,16 @@ orchestrator, without breaking the registry system.
 # ## Design: Three-Layer Approach
 
     Layer 1: HTTP Backend Services (unchanged)
-    ├─ LocalAI (http://localhost:8080)
+    ├─ ollama (http://localhost:8080)
     └─ Ollama (http://localhost:11434)
 
     Layer 2: Virtual Worker Registry (NEW)
-    ├─ LocalAIWorker (tier="big", registers as virtual worker)
+    ├─ ollamaWorker (tier="big", registers as virtual worker)
     ├─ OllamaWorkerSmall (tier="small", registers as virtual worker)
     └─ OllamaWorkerMicro (tier="micro", registers as virtual worker)
 
     Layer 3: Orchestrator Cascade Logic (updated)
-    ├─ Query → Find tier "big" → Discovers LocalAIWorker → HTTP call
+    ├─ Query → Find tier "big" → Discovers ollamaWorker → HTTP call
     ├─ Query → Find tier "small" → Discovers OllamaWorkerSmall → HTTP call
     └─ Fallback: Best-effort from registered workers
 
@@ -76,9 +76,9 @@ import (
 )
 
 // HttpBackendWorker represents an HTTP-based inference backend
-// (LocalAI, Ollama) wrapped as a virtual worker for the orchestrator.
+// (ollama, Ollama) wrapped as a virtual worker for the orchestrator.
 type HttpBackendWorker struct {
-    Name          string        // "localai", "ollama_small", etc.
+    Name          string        // "ollama", "ollama_small", etc.
     Tier          string        // "pico", "micro", "small", "big"
     Endpoint      string        // HTTP endpoint (e.g., "http://localhost:8080")
     Model         string        // Model name (e.g., "mistral", "tinyllama")
@@ -130,7 +130,7 @@ func (h *HttpBackendWorker) Heartbeat(ctx context.Context, reg workerregistry.Re
 
 // checkHealth performs a simple health check via HTTP
 func (h *HttpBackendWorker) checkHealth(ctx context.Context) error {
-    // For LocalAI: GET http://localhost:8080/v1/models (OpenAI-compatible)
+    // For ollama: GET http://localhost:8080/v1/models (OpenAI-compatible)
     // For Ollama: GET http://localhost:11434/api/tags
 
     // Example implementation (simplified):
@@ -175,16 +175,16 @@ type HttpWorkerFactory struct {
     registry Registry
 }
 
-// CreateLocalAIWorker creates a LocalAI worker with appropriate tier
-func (f *HttpWorkerFactory) CreateLocalAIWorker(ctx context.Context) (*HttpBackendWorker, error) {
-    endpoint := viper.GetString("LOCALAI_URL")
+// CreateollamaWorker creates a ollama worker with appropriate tier
+func (f *HttpWorkerFactory) CreateollamaWorker(ctx context.Context) (*HttpBackendWorker, error) {
+    endpoint := viper.GetString("ollama_URL")
     if endpoint == "" {
         endpoint = "http://localhost:8080"
     }
 
     worker := &HttpBackendWorker{
-        Name:         "localai-primary",
-        Tier:         "big",                    // LocalAI is powerful
+        Name:         "ollama-primary",
+        Tier:         "big",                    // ollama is powerful
         Endpoint:     endpoint,
         Model:        "mistral",                // Default model
         MaxTokens:    2048,
@@ -192,7 +192,7 @@ func (f *HttpWorkerFactory) CreateLocalAIWorker(ctx context.Context) (*HttpBacke
     }
 
     if err := worker.Register(ctx, f.registry); err != nil {
-        return nil, fmt.Errorf("register LocalAI worker: %w", err)
+        return nil, fmt.Errorf("register ollama worker: %w", err)
     }
 
     return worker, nil
@@ -265,10 +265,10 @@ func (f *HttpWorkerFactory) StartHeartbeats(ctx context.Context, workers []*Http
 Current code (around line 573):
 
 ``` go
-// Initialize direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
-if config.LocalAIEnabled() {
-    localaiURL := config.LocalAIURL()
-    // ... create localaiClient
+// Initialize direct backend clients (added 2025-10-21, ollama/Ollama integration)
+if config.ollamaEnabled() {
+    ollamaURL := config.ollamaURL()
+    // ... create ollamaClient
 }
 ```
 
@@ -279,16 +279,16 @@ Replace with:
 // These register as virtual workers in Redis so cascade routing can find them
 httpWorkerFactory := &HttpWorkerFactory{registry: s.Registry}
 
-if config.LocalAIEnabled() {
-    localaiWorker, err := httpWorkerFactory.CreateLocalAIWorker(ctx)
+if config.ollamaEnabled() {
+    ollamaWorker, err := httpWorkerFactory.CreateollamaWorker(ctx)
     if err != nil {
-        logging.Logger.Sugar().Warnw("Failed to register LocalAI worker", "error", err)
+        logging.Logger.Sugar().Warnw("Failed to register ollama worker", "error", err)
     } else {
-        logging.Logger.Sugar().Infow("LocalAI registered as virtual worker",
-            "tier", localaiWorker.Tier,
-            "endpoint", localaiWorker.Endpoint,
+        logging.Logger.Sugar().Infow("ollama registered as virtual worker",
+            "tier", ollamaWorker.Tier,
+            "endpoint", ollamaWorker.Endpoint,
         )
-        s.httpBackendWorkers = append(s.httpBackendWorkers, localaiWorker)
+        s.httpBackendWorkers = append(s.httpBackendWorkers, ollamaWorker)
     }
 }
 
@@ -344,7 +344,7 @@ if !s.hasActiveWorkerTier(currentTier) && !s.hasHttpBackend(currentTier) {
 Add new method to Server:
 
 ``` go
-// hasHttpBackend checks if an HTTP backend (LocalAI/Ollama) supports this tier
+// hasHttpBackend checks if an HTTP backend (ollama/Ollama) supports this tier
 func (s *Server) hasHttpBackend(tier string) bool {
     for _, worker := range s.httpBackendWorkers {
         if strings.ToLower(strings.TrimSpace(worker.Tier)) == strings.ToLower(tier) {
@@ -434,9 +434,9 @@ func (s *Server) executeHttpBackendCascade(
     }
 
     // Call HTTP backend (delegate to appropriate client)
-    // Use existing localaiClient or ollamaClient
-    if backendWorker.Name == "localai-primary" {
-        return s.executeLocalaiInference(ctx, promptText, maxTokens)
+    // Use existing ollamaClient or ollamaClient
+    if backendWorker.Name == "ollama-primary" {
+        return s.executeollamaInference(ctx, promptText, maxTokens)
     } else if backendWorker.Tier == "small" || backendWorker.Tier == "micro" {
         return s.executeOllamaInference(ctx, promptText, maxTokens)
     }
@@ -455,7 +455,7 @@ func (s *Server) executeHttpBackendCascade(
 # After orchestrator starts, check Redis for worker registry
 redis-cli KEYS "fluxibri:workers:*"
 # Should show:
-# - fluxibri:workers:localai-primary
+# - fluxibri:workers:ollama-primary
 # - fluxibri:workers:ollama-small
 # - fluxibri:workers:ollama-micro
 ```
@@ -469,7 +469,7 @@ redis-cli KEYS "fluxibri:workers:*"
 
 # Test complex query
 ./fluxibri ask "explain the theory of relativity in detail"
-# Expected: Routes to localai-primary (tier big)
+# Expected: Routes to ollama-primary (tier big)
 ```
 
 # ## Test 3: Tier Detection
@@ -477,7 +477,7 @@ redis-cli KEYS "fluxibri:workers:*"
 ``` go
 // In test:
 s := setupServer()
-assert(s.hasHttpBackend("big"), "Should have big tier via LocalAI")
+assert(s.hasHttpBackend("big"), "Should have big tier via ollama")
 assert(s.hasHttpBackend("small"), "Should have small tier via Ollama")
 assert(!s.hasHttpBackend("pico"), "Should NOT have pico tier")
 ```
@@ -486,13 +486,13 @@ assert(!s.hasHttpBackend("pico"), "Should NOT have pico tier")
 
 ``` bash
 # Check worker health
-redis-cli GET "fluxibri:workers:localai-primary:health"
+redis-cli GET "fluxibri:workers:ollama-primary:health"
 # Should periodically update
 
 # Simulate backend failure
-docker stop localai
+docker stop ollama
 # After 60 seconds, orchestrator should mark unhealthy
-redis-cli GET "fluxibri:workers:localai-primary:health"
+redis-cli GET "fluxibri:workers:ollama-primary:health"
 # Should show unhealthy
 ```
 
@@ -505,17 +505,17 @@ Add to `pkg/config/config.go` defaults:
 ``` go
 viper.SetDefault("HTTP_WORKER_HEARTBEAT_INTERVAL_SEC", 30)
 viper.SetDefault("HTTP_WORKER_REGISTRY_TTL_SEC", 90)
-viper.SetDefault("HTTP_BACKEND_LOCALAI_ENABLED", true)
+viper.SetDefault("HTTP_BACKEND_ollama_ENABLED", true)
 viper.SetDefault("HTTP_BACKEND_OLLAMA_ENABLED", true)
-viper.SetDefault("HTTP_BACKEND_LOCALAI_TIER_OVERRIDE", "big")
+viper.SetDefault("HTTP_BACKEND_ollama_TIER_OVERRIDE", "big")
 viper.SetDefault("HTTP_BACKEND_OLLAMA_TIERS", "small,micro")
 ```
 
 Allow override in `.env.local`:
 
 ``` bash
-# Optional: Use LocalAI for small tier instead of big
-# HTTP_BACKEND_LOCALAI_TIER_OVERRIDE=small
+# Optional: Use ollama for small tier instead of big
+# HTTP_BACKEND_ollama_TIER_OVERRIDE=small
 
 # Optional: Disable Ollama
 # HTTP_BACKEND_OLLAMA_ENABLED=false
@@ -559,8 +559,8 @@ Allow override in `.env.local`:
 **After Fix**:
 
     $ ./fluxibri ask "test"
-    ✓ Query routed to localai-primary (tier big)
-    ✓ Inference successful (using LocalAI Mistral 7B)
+    ✓ Query routed to ollama-primary (tier big)
+    ✓ Inference successful (using ollama Mistral 7B)
     ✓ Result: "Testing is a great..."
 
 ------------------------------------------------------------------------

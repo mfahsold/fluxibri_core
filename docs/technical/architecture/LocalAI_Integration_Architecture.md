@@ -1,17 +1,17 @@
-# LocalAI Integration Architecture
+# ollama Integration Architecture
 
 # # 🎯 Executive Summary
 
-**Objective**: Replace direct llama.cpp CGO bindings with LocalAI as the
+**Objective**: Replace direct llama.cpp CGO bindings with ollama as the
 primary inference backend, leveraging its OpenAI-compatible API,
 multi-backend support, and integrated WebUI.
 
-**Key Decisions**: 1. ✅ **Use LocalAI's OpenAI API** (not custom
+**Key Decisions**: 1. ✅ **Use ollama's OpenAI API** (not custom
 endpoints) for maximum compatibility 2. ✅ **Archive llama.cpp CGO
 implementation** (move to `pkg/llm_service/legacy/`) 3. ✅ **Keep worker
 orchestration logic intact** (scheduler, energy profiles, zones) 4. ✅
-**Leverage LocalAI WebUI** (expose via reverse proxy at `/localai/`) 5.
-✅ **Support both Ollama AND LocalAI** (backend abstraction layer)
+**Leverage ollama WebUI** (expose via reverse proxy at `/ollama/`) 5.
+✅ **Support both Ollama AND ollama** (backend abstraction layer)
 
 **Impact**: - ✅ Eliminates CGO build complexity (no more
 `scripts/setup_llama_cpp.sh`) - ✅ Gains GPU acceleration (CUDA, ROCm,
@@ -24,7 +24,7 @@ orchestrator heuristics (energy, zones, load balancing)
 
 # # 📋 Research Findings
 
-# ## LocalAI Capabilities (v3.6.0 - October 2025)
+# ## ollama Capabilities (v3.6.0 - October 2025)
 
 # ### **OpenAI-Compatible Endpoints**
 
@@ -35,7 +35,7 @@ orchestrator heuristics (energy, zones, load balancing)
     POST /v1/images/generations
     GET  /v1/models
 
-**Critical Insight**: LocalAI implements **full OpenAI API
+**Critical Insight**: ollama implements **full OpenAI API
 compatibility**, including: - Streaming with SSE (`stream: true`) -
 Function calling / Tools API - Vision API (multimodal) - Audio
 transcription (Whisper) - Image generation (Stable Diffusion)
@@ -60,7 +60,7 @@ transcription (Whisper) - Image generation (Stable Diffusion)
                                          inference         
   -----------------------------------------------------------------------------
 
-**Decision**: Use LocalAI for **worker_small** and **worker_big**
+**Decision**: Use ollama for **worker_small** and **worker_big**
 (GPU-capable), Ollama for **pico/micro** (CPU-only fast path).
 
 # ### **WebUI Features**
@@ -71,7 +71,7 @@ transcription (Whisper) - Image generation (Stable Diffusion)
 -   Performance metrics (tokens/sec, latency)
 -   Configuration editor (YAML-based model configs)
 
-**Decision**: Expose LocalAI WebUI at `http://localhost:8080/localai/`
+**Decision**: Expose ollama WebUI at `http://localhost:8080/ollama/`
 via API server reverse proxy.
 
 ------------------------------------------------------------------------
@@ -89,7 +89,7 @@ via API server reverse proxy.
             │                   │                   │
             ▼                   ▼                   ▼
     ┌───────────────┐   ┌───────────────┐   ┌───────────────┐
-    │ LocalAI       │   │ Ollama        │   │ llama.cpp     │
+    │ ollama       │   │ Ollama        │   │ llama.cpp     │
     │ Client        │   │ Client        │   │ (Archived)    │
     ├───────────────┤   ├───────────────┤   ├───────────────┤
     │ OpenAI API    │   │ Custom API    │   │ CGO Bindings  │
@@ -153,10 +153,10 @@ type GenerateResponse struct {
 }
 ```
 
-# ### **2. LocalAI Client** (`pkg/orchestrator/localai_client.go`)
+# ### **2. ollama Client** (`pkg/orchestrator/ollama_client.go`)
 
 ``` go
-type LocalAIClient struct {
+type ollamaClient struct {
     baseURL    string
     apiKey     string
     timeout    time.Duration
@@ -204,7 +204,7 @@ type Usage struct {
 generation (more robust than `/v1/completions`) - Handle SSE streaming
 with `bufio.Scanner` + "data:" prefix parsing - Implement retries with
 exponential backoff (3 attempts, 1s/2s/4s delays) - Log OpenAI API
-errors verbatim (helps debug LocalAI backend issues)
+errors verbatim (helps debug ollama backend issues)
 
 # ### **3. Worker Backend Selection** (`pkg/orchestrator/scheduler.go` extension)
 
@@ -215,7 +215,7 @@ func SelectWorkerWithBackend(
     rdb *redis.Client,
     hw map[string]sched.HardwareInfo,
     profile energy.Profile,
-    backendPreference string, // "localai", "ollama", "auto"
+    backendPreference string, // "ollama", "ollama", "auto"
 ) (workerName string, backend string, err error) {
     // Existing SelectWorker logic + backend matching
     candidates := collectCandidatesWithBackend(reg, hw, profile, backendPreference)
@@ -234,63 +234,63 @@ func SelectWorkerWithBackend(
 
 **Backend Assignment Strategy**: \| Worker Tier \| Default Backend \|
 Reason \| \|-------------\|----------------\|--------\| \| pico/micro \|
-Ollama \| Fast CPU inference (\~4.5s latency) \| \| small \| LocalAI
-(llama.cpp) \| CPU/GPU hybrid, 1-3B models \| \| big \| LocalAI
+Ollama \| Fast CPU inference (\~4.5s latency) \| \| small \| ollama
+(llama.cpp) \| CPU/GPU hybrid, 1-3B models \| \| big \| ollama
 (vLLM/transformers) \| GPU-optimized, 7B+ models \|
 
 **Dynamic Selection** (when `backendPreference="auto"`): 1. Check GPU
-availability (`hw[worker].GPU`) 2. If GPU → prefer LocalAI with vLLM
-backend 3. If CPU-only → prefer Ollama for \<1B models, LocalAI for 1-7B
+availability (`hw[worker].GPU`) 2. If GPU → prefer ollama with vLLM
+backend 3. If CPU-only → prefer Ollama for \<1B models, ollama for 1-7B
 4. Fallback to worker's registered backend if specific backend
 unavailable
 
 # ### **4. Configuration Management** (`pkg/config/config.go` additions)
 
 ``` go
-// LocalAI Configuration
+// ollama Configuration
 func init() {
-    viper.SetDefault("LOCALAI_URL", "http://localai:8080")
-    viper.SetDefault("LOCALAI_MODEL", "gpt-3.5-turbo") // Alias mapping
-    viper.SetDefault("LOCALAI_TIMEOUT", "30s")
-    viper.SetDefault("LOCALAI_API_KEY", "") // Optional for secured deployments
-    viper.SetDefault("LOCALAI_BACKEND", "auto") // "llama.cpp", "vllm", "transformers", "auto"
+    viper.SetDefault("ollama_URL", "http://ollama:8080")
+    viper.SetDefault("ollama_MODEL", "gpt-3.5-turbo") // Alias mapping
+    viper.SetDefault("ollama_TIMEOUT", "30s")
+    viper.SetDefault("ollama_API_KEY", "") // Optional for secured deployments
+    viper.SetDefault("ollama_BACKEND", "auto") // "llama.cpp", "vllm", "transformers", "auto"
 
     // Worker-specific backend assignment
-    viper.SetDefault("WORKER_SMALL_BACKEND", "localai")
-    viper.SetDefault("WORKER_BIG_BACKEND", "localai")
+    viper.SetDefault("WORKER_SMALL_BACKEND", "ollama")
+    viper.SetDefault("WORKER_BIG_BACKEND", "ollama")
     viper.SetDefault("WORKER_MICRO_BACKEND", "ollama")
     viper.SetDefault("WORKER_PICO_BACKEND", "ollama")
 
     // Bind environment variables
-    viper.BindEnv("LOCALAI_URL")
-    viper.BindEnv("LOCALAI_MODEL")
-    viper.BindEnv("LOCALAI_TIMEOUT")
-    viper.BindEnv("LOCALAI_API_KEY")
+    viper.BindEnv("ollama_URL")
+    viper.BindEnv("ollama_MODEL")
+    viper.BindEnv("ollama_TIMEOUT")
+    viper.BindEnv("ollama_API_KEY")
 }
 
 // Helper functions
-func LocalAIURL() string { return viper.GetString("LOCALAI_URL") }
-func LocalAIModel() string { return viper.GetString("LOCALAI_MODEL") }
-func LocalAITimeout() time.Duration { return viper.GetDuration("LOCALAI_TIMEOUT") }
-func LocalAIAPIKey() string { return viper.GetString("LOCALAI_API_KEY") }
+func ollamaURL() string { return viper.GetString("ollama_URL") }
+func ollamaModel() string { return viper.GetString("ollama_MODEL") }
+func ollamaTimeout() time.Duration { return viper.GetDuration("ollama_TIMEOUT") }
+func ollamaAPIKey() string { return viper.GetString("ollama_API_KEY") }
 ```
 
 # ### **5. Docker Compose Integration** (`deploy/compose/docker-compose.yml`)
 
 ``` yaml
 services:
-  localai:
-    image: localai/localai:latest-gpu-nvidia-cuda-12  # or CPU variant
+  ollama:
+    image: ollama/ollama:latest-gpu-nvidia-cuda-12  # or CPU variant
     environment:
-      THREADS: "${LOCALAI_THREADS:-4}"
-      CONTEXT_SIZE: "${LOCALAI_CONTEXT_SIZE:-2048}"
+      THREADS: "${ollama_THREADS:-4}"
+      CONTEXT_SIZE: "${ollama_CONTEXT_SIZE:-2048}"
       MODELS_PATH: "/models"
-      GALLERIES: '[{"name":"model-gallery", "url":"https://raw.githubusercontent.com/mudler/LocalAI/master/embedded/model_library.yaml"}]'
+      GALLERIES: '[{"name":"model-gallery", "url":"https://raw.githubusercontent.com/mudler/ollama/master/embedded/model_library.yaml"}]'
     ports:
-      - "${LOCALAI_PORT:-8080}:8080"
+      - "${ollama_PORT:-8080}:8080"
     volumes:
-      - ${LOCALAI_MODELS_DIR:-./models}:/models
-      - ${LOCALAI_CONFIG_DIR:-./localai_config}:/config
+      - ${ollama_MODELS_DIR:-./models}:/models
+      - ${ollama_CONFIG_DIR:-./ollama_config}:/config
     deploy:
       resources:
         limits:
@@ -306,19 +306,19 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s  # LocalAI takes longer to start than Ollama
+      start_period: 60s  # ollama takes longer to start than Ollama
     networks:
       - fluxibri_net
 
   orchestrator:
     environment:
-      LOCALAI_URL: "http://localai:8080"  # Container network
+      ollama_URL: "http://ollama:8080"  # Container network
       OLLAMA_URL: "http://ollama:11434"
-      WORKER_SMALL_BACKEND: "localai"
-      WORKER_BIG_BACKEND: "localai"
+      WORKER_SMALL_BACKEND: "ollama"
+      WORKER_BIG_BACKEND: "ollama"
       WORKER_MICRO_BACKEND: "ollama"
     depends_on:
-      localai:
+      ollama:
         condition: service_healthy
       ollama:
         condition: service_healthy
@@ -327,17 +327,17 @@ services:
 # ### **6. WebUI Reverse Proxy** (`cmd/api_server/main.go` extension)
 
 ``` go
-// Add LocalAI WebUI proxy route
-http.Handle("/localai/", httputil.NewSingleHostReverseProxy(&url.URL{
+// Add ollama WebUI proxy route
+http.Handle("/ollama/", httputil.NewSingleHostReverseProxy(&url.URL{
     Scheme: "http",
-    Host:   viper.GetString("LOCALAI_URL"), // "localai:8080"
+    Host:   viper.GetString("ollama_URL"), // "ollama:8080"
 }))
 
-logging.Logger.Sugar().Infof("LocalAI WebUI available at http://localhost:8100/localai/")
+logging.Logger.Sugar().Infof("ollama WebUI available at http://localhost:8100/ollama/")
 ```
 
-**Result**: Users can access LocalAI's management interface at
-`http://localhost:8100/localai/` without separate port exposure.
+**Result**: Users can access ollama's management interface at
+`http://localhost:8100/ollama/` without separate port exposure.
 
 ------------------------------------------------------------------------
 
@@ -346,26 +346,26 @@ logging.Logger.Sugar().Infof("LocalAI WebUI available at http://localhost:8100/l
 # ## **Phase 1: Preparation (Today)**
 
 1.  ✅ Create `pkg/orchestrator/inference_backend.go` (interface)
-2.  ✅ Create `pkg/orchestrator/localai_client.go` (implementation)
-3.  ✅ Create `pkg/orchestrator/localai_client_test.go` (unit tests with
+2.  ✅ Create `pkg/orchestrator/ollama_client.go` (implementation)
+3.  ✅ Create `pkg/orchestrator/ollama_client_test.go` (unit tests with
     mock HTTP server)
-4.  ✅ Update `pkg/config/config.go` (LocalAI config helpers)
-5.  ✅ Update `deploy/compose/docker-compose.yml` (LocalAI service)
+4.  ✅ Update `pkg/config/config.go` (ollama config helpers)
+5.  ✅ Update `deploy/compose/docker-compose.yml` (ollama service)
 
 # ## **Phase 2: Integration (Today)**
 
-1.  ⏳ Wire `LocalAIClient` into orchestrator Server struct
+1.  ⏳ Wire `ollamaClient` into orchestrator Server struct
 2.  ⏳ Update `SelectWorker()` to consider backend capabilities
 3.  ⏳ Modify worker registration to include backend type in Redis
 4.  ⏳ Add WebUI reverse proxy to API server
 
 # ## **Phase 3: Testing (Today/Tomorrow)**
 
-1.  ⏳ Unit tests: LocalAIClient with mock server
+1.  ⏳ Unit tests: ollamaClient with mock server
 2.  ⏳ Integration tests: Full stack with docker-compose
 3.  ⏳ End-to-end test: `./fluxibri ask "hello world"` routing to
-    LocalAI
-4.  ⏳ Performance benchmarks: LocalAI vs Ollama vs llama.cpp (archived)
+    ollama
+4.  ⏳ Performance benchmarks: ollama vs Ollama vs llama.cpp (archived)
 
 # ## **Phase 4: llama.cpp Archive (Tomorrow)**
 
@@ -389,10 +389,10 @@ logging.Logger.Sugar().Infof("LocalAI WebUI available at http://localhost:8100/l
   Ollama        0.5B           \~500ms   12 tok/s         370MB      Fastest for
                                                                      small models
 
-  LocalAI       1B             \~800ms   10 tok/s         600MB      Better for
+  ollama       1B             \~800ms   10 tok/s         600MB      Better for
   (llama.cpp)                                                        1-3B range
 
-  LocalAI       7B             N/A       N/A              N/A        Requires GPU
+  ollama       7B             N/A       N/A              N/A        Requires GPU
   (vLLM)                                                             (not tested
                                                                      on CPU)
 
@@ -402,9 +402,9 @@ logging.Logger.Sugar().Infof("LocalAI WebUI available at http://localhost:8100/l
   -------------------------------------------------------------------------------
 
 **Decision Rationale**: - **Ollama wins for \<1B models** (pico/micro
-tiers) due to minimal overhead - **LocalAI wins for 1-7B models**
+tiers) due to minimal overhead - **ollama wins for 1-7B models**
 (small/big tiers) due to backend flexibility - **llama.cpp CGO
-archived** because LocalAI uses llama.cpp internally (no performance
+archived** because ollama uses llama.cpp internally (no performance
 loss)
 
 # ## **GPU Acceleration Benefits** (with NVIDIA GPU)
@@ -412,7 +412,7 @@ loss)
 -   vLLM backend: **10-20× faster** than CPU (30-150 tok/s for 7B
     models)
 -   Vulkan backend: **2-5× faster** than CPU (20-50 tok/s for 7B models)
--   Automatic GPU detection by LocalAI (no manual configuration)
+-   Automatic GPU detection by ollama (no manual configuration)
 
 ------------------------------------------------------------------------
 
@@ -421,8 +421,8 @@ loss)
 # ## **Error Handling**
 
 ``` go
-// Retry policy for LocalAI requests
-func (c *LocalAIClient) generateWithRetry(ctx context.Context, req GenerateRequest) (*GenerateResponse, error) {
+// Retry policy for ollama requests
+func (c *ollamaClient) generateWithRetry(ctx context.Context, req GenerateRequest) (*GenerateResponse, error) {
     var lastErr error
     for attempt := 1; attempt <= 3; attempt++ {
         resp, err := c.generate(ctx, req)
@@ -439,7 +439,7 @@ func (c *LocalAIClient) generateWithRetry(ctx context.Context, req GenerateReque
 
         // Exponential backoff: 1s, 2s, 4s
         backoff := time.Duration(1<<(attempt-1)) * time.Second
-        logging.Logger.Sugar().Warnf("LocalAI request failed (attempt %d/3): %v, retrying in %s", attempt, err, backoff)
+        logging.Logger.Sugar().Warnf("ollama request failed (attempt %d/3): %v, retrying in %s", attempt, err, backoff)
 
         select {
         case <-ctx.Done():
@@ -448,7 +448,7 @@ func (c *LocalAIClient) generateWithRetry(ctx context.Context, req GenerateReque
         }
     }
 
-    return nil, fmt.Errorf("localai request failed after 3 attempts: %w", lastErr)
+    return nil, fmt.Errorf("ollama request failed after 3 attempts: %w", lastErr)
 }
 ```
 
@@ -458,7 +458,7 @@ func (c *LocalAIClient) generateWithRetry(ctx context.Context, req GenerateReque
 // Add to orchestrator Server struct
 type Server struct {
     // ... existing fields
-    localaiBreaker *CircuitBreaker
+    ollamaBreaker *CircuitBreaker
 }
 
 type CircuitBreaker struct {
@@ -479,15 +479,15 @@ type CircuitBreaker struct {
 # ## **`.env.local` (Developer Override)**
 
 ``` bash
-# LocalAI Configuration
-LOCALAI_URL=http://localai:8080
-LOCALAI_MODEL=llama-3.2-1b-instruct:q4_k_m  # Model alias from gallery
-LOCALAI_TIMEOUT=30s
-LOCALAI_BACKEND=auto  # Auto-detect best backend
+# ollama Configuration
+ollama_URL=http://ollama:8080
+ollama_MODEL=llama-3.2-1b-instruct:q4_k_m  # Model alias from gallery
+ollama_TIMEOUT=30s
+ollama_BACKEND=auto  # Auto-detect best backend
 
 # Worker Backend Assignment
-WORKER_SMALL_BACKEND=localai
-WORKER_BIG_BACKEND=localai
+WORKER_SMALL_BACKEND=ollama
+WORKER_BIG_BACKEND=ollama
 WORKER_MICRO_BACKEND=ollama
 WORKER_PICO_BACKEND=ollama
 
@@ -496,7 +496,7 @@ OLLAMA_URL=http://ollama:11434
 OLLAMA_MODEL=qwen2.5:0.5b
 ```
 
-# ## **LocalAI Model Config** (`localai_config/llama-3.2-1b.yaml`)
+# ## **ollama Model Config** (`ollama_config/llama-3.2-1b.yaml`)
 
 ``` yaml
 name: llama-3.2-1b-instruct:q4_k_m
@@ -528,15 +528,15 @@ stopwords:
 
 # ## **Functional Requirements**
 
--   [ ] LocalAI client successfully calls `/v1/chat/completions`
+-   [ ] ollama client successfully calls `/v1/chat/completions`
 -   [ ] Ollama client remains functional (no regressions)
 -   [ ] Orchestrator routes queries to correct backend based on tier
--   [ ] WebUI accessible at `http://localhost:8100/localai/`
+-   [ ] WebUI accessible at `http://localhost:8100/ollama/`
 -   [ ] All existing tests pass (orchestrator, scheduler, zones)
 
 # ## **Performance Requirements**
 
--   [ ] LocalAI latency ≤ 1.5× Ollama latency for same model
+-   [ ] ollama latency ≤ 1.5× Ollama latency for same model
 -   [ ] GPU acceleration works (if hardware available)
 -   [ ] Memory usage \< 8GB for small tier workers
 -   [ ] No crashes under load (100 concurrent requests)
@@ -545,25 +545,25 @@ stopwords:
 
 -   [ ] Architecture doc (this file)
 -   [ ] User migration guide
-    (`docs/how-to/migrate/LocalAI_Migration.md`)
--   [ ] API reference (`docs/technical/reference/LocalAI_API.md`)
--   [ ] Troubleshooting guide (`docs/troubleshooting/LocalAI_Issues.md`)
+    (`docs/how-to/migrate/ollama_Migration.md`)
+-   [ ] API reference (`docs/technical/reference/ollama_API.md`)
+-   [ ] Troubleshooting guide (`docs/troubleshooting/ollama_Issues.md`)
 
 ------------------------------------------------------------------------
 
 # # 🚀 Implementation Checklist
 
 **Phase 1: Core Implementation** (2-3 hours) - \[ \] Create
-`inference_backend.go` interface - \[ \] Implement `LocalAIClient` with
+`inference_backend.go` interface - \[ \] Implement `ollamaClient` with
 OpenAI API - \[ \] Write unit tests with mock HTTP server - \[ \] Add
-LocalAI config to `pkg/config/config.go`
+ollama config to `pkg/config/config.go`
 
 **Phase 2: Orchestrator Integration** (1-2 hours) - \[ \] Update
-`SelectWorker()` for backend selection - \[ \] Wire `LocalAIClient` into
+`SelectWorker()` for backend selection - \[ \] Wire `ollamaClient` into
 Server struct - \[ \] Add backend field to worker registration (Redis) -
-\[ \] Update health checks to include LocalAI
+\[ \] Update health checks to include ollama
 
-**Phase 3: Docker & WebUI** (1 hour) - \[ \] Add LocalAI service to
+**Phase 3: Docker & WebUI** (1 hour) - \[ \] Add ollama service to
 `docker-compose.yml` - \[ \] Configure GPU support (CUDA, Vulkan
 variants) - \[ \] Add reverse proxy for WebUI in API server - \[ \] Test
 full stack startup
@@ -578,7 +578,7 @@ full stack startup
 
 # # 📚 References
 
--   **LocalAI Documentation**: https://localai.io/
+-   **ollama Documentation**: https://ollama.io/
 -   **OpenAI API Spec**: https://platform.openai.com/docs/api-reference
 -   **Fluxibri Scheduler**: `pkg/orchestrator/scheduler.go`
 -   **Worker Abstraction**:

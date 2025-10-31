@@ -320,7 +320,7 @@ cat >> .env.local << EOF
 HF_TOKEN=hf_your_token_here
 HUGGINGFACE_TOKEN=\${HF_TOKEN}
 MODEL_CACHE=/srv/fluxibri/models
-FLUXIBRI_BACKEND=localai
+FLUXIBRI_BACKEND=ollama
 EOF
 
 # 4. Run automated setup (downloads models, builds images)
@@ -413,7 +413,7 @@ HUGGINGFACE_TOKEN=${HF_TOKEN}
 
 # Machine-specific overrides
 MODEL_CACHE=/srv/fluxibri/models          # Custom model location
-FLUXIBRI_BACKEND=localai                  # HTTP-first (no CGO)
+FLUXIBRI_BACKEND=ollama                  # HTTP-first (no CGO)
 API_PORT=8100
 ORCHESTRATOR_GRPC_PORT=9000
 

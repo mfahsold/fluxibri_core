@@ -2,6 +2,9 @@
 # Global Setup
 # -------------------------------
 
+-include .env
+export
+
 GOPATH := $(shell go env GOPATH)
 	export PATH := $(PATH):$(GOPATH)/bin
 .DEFAULT_GOAL := all
@@ -16,7 +19,16 @@ fmt:
 vet:
 	go vet ./...
 
-test: deps check-llama test-quick
+# Conditionally check for llama.cpp libraries only if the backend requires them.
+# This prevents build failures when using HTTP-only backends like ollama.
+ifneq ($(FLUXIBRI_BACKEND),llama.cpp)
+check-llama-if-needed:
+	@echo "↺ Skipping llama.cpp check (FLUXIBRI_BACKEND is not 'llama.cpp')"
+else
+check-llama-if-needed: check-llama
+endif
+
+test: deps check-llama-if-needed test-quick
 
 # Default quick test packages focus on library code; override via env.
 QUICK_TEST_PACKAGES ?= \
@@ -99,9 +111,15 @@ test-only:
 	echo "▶ go test -count=1 $$PACKAGES"; \
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 $$PACKAGES
 
-test-smoke: check-llama
-	RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-		go test -count=1 -tags smoke -v ./tests -run Smoke
+test-smoke: check-llama-if-needed
+	@echo "Running smoke tests..."
+	@if [ "$(shell bash -c 'source .env && echo $$FLUXIBRI_BACKEND')" = "llama.cpp" ]; then \
+		echo "▶ Running CGO smoke tests for llama.cpp backend..."; \
+		RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+			go test -count=1 -tags smoke -v ./tests -run Smoke; \
+	else \
+		echo "↺ Skipping CGO-dependent smoke tests (FLUXIBRI_BACKEND is not 'llama.cpp')"; \
+	fi
 
 # Run integration tests (may include CGO dependencies)
 test-integration:
@@ -171,7 +189,7 @@ test-onnx:
 		echo "   Install with: sudo ./scripts/install_onnxruntime.sh 1.22.0"; \
 	fi
 
-build: deps check-llama build-only
+build: deps check-llama-if-needed build-only
 
 build-only:
        CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
@@ -199,8 +217,14 @@ static:
 orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
-smoke: test-smoke
-	bash scripts/run_smoke_tests.sh --verbose
+smoke:
+	@echo "Running smoke tests..."
+	@if [ "$(shell bash -c 'source .env && echo $$FLUXIBRI_BACKEND')" = "llama.cpp" ]; then \
+		echo "▶ Running CGO smoke tests for llama.cpp backend..."; \
+		bash scripts/run_smoke_tests.sh --verbose; \
+	else \
+		echo "↺ Skipping CGO-dependent smoke tests (FLUXIBRI_BACKEND is not 'llama.cpp')"; \
+	fi
 
 # Ensure libllama.a and CGO flags are present
 check-llama:

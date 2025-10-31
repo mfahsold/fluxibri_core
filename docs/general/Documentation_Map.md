@@ -72,6 +72,20 @@ Quick start guides for getting specific operational tasks done.
   Allocation](./how-to/scale/gpu-optimization.md)                             
   -------------------------------------------------------------------------------------------------------
 
+# ### Historical Archives
+
+  ---------------------------------------------------------------------------------------------------------------
+  Index                                                                                           Focus
+  ---------------------------------------------------------------------------------------------------------------
+  [Phase 1 Archive](./archive/phase1/PHASE1_DOCUMENTATION_INDEX.md)                               Execution reports and readiness logs
+
+  [Phase 2 Archive](./archive/phase2_implementation/PHASE2_DOCUMENTATION_INDEX.md)                Cleanup checklists and roadmap updates
+
+  [Cascade Execution Archive](./archive/cascade/CASCADE_EXECUTION_DOCUMENTATION_INDEX.md)         Validation findings and session notes
+
+  [Status & Developer Logs](./status/README.md)                                                   Monthly status directory map
+  ---------------------------------------------------------------------------------------------------------------
+
 # ## Technical Reference
 
 Detailed technical specifications and API references.
@@ -132,8 +146,7 @@ Step-by-step technical implementation guides.
   ----------------------------------------------------------------------------------------------------------------------
   Guide                                                                Purpose                     Focus
   -------------------------------------------------------------------- --------------------------- ---------------------
-  [Quickstart                                                          Development setup           Local development
-  Installation](./technical/guides/Quickstart_Installation_Guide.md)                               
+  [Complete Setup Guide](./how-to/quickstart/COMPLETE_SETUP_GUIDE.md)  Development setup           Local development
 
   [Environment Setup](./technical/guides/Environment.md)               Platform configuration      Cross-platform
                                                                                                    support
@@ -224,8 +237,7 @@ Variables](./technical/reference/Environment_Variables.md)
 
 **Primary Focus**: Contributing code and extending features 1. Start
 with → [Contributing Guide](./../../CONTRIBUTING.md) 2. Then →
-[Quickstart
-Installation](./technical/guides/Quickstart_Installation_Guide.md) 3.
+[Complete Setup Guide](./how-to/quickstart/COMPLETE_SETUP_GUIDE.md) 3.
 Reference → [High Level
 Architecture](./technical/concepts/highlevelarchitecture.md)
 

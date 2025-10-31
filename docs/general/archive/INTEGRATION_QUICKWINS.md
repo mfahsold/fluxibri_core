@@ -2,7 +2,7 @@
 
 # # Summary
 
-Implemented critical streaming support for both LocalAI and Ollama
+Implemented critical streaming support for both ollama and Ollama
 backends, resolving the highest-priority integration gap. This
 foundational improvement enables token-by-token streaming across all
 inference backends with proper error handling and context cancellation.
@@ -27,7 +27,7 @@ real-time generation **Effort**: 2 hours
 2.  **`pkg/orchestrator/inference_client.go`**
     - Implemented `OllamaClient.GenerateStream()` (70 lines)
     - Removed TODO comment, fully functional streaming
-3.  **`pkg/orchestrator/localai_client.go`**
+3.  **`pkg/orchestrator/ollama_client.go`**
     - Refactored existing streaming to use unified `ParseSSEStream()`
     - Better error handling and context cancellation
     - Removed manual SSE parsing in favor of shared implementation
@@ -100,16 +100,16 @@ err := client.GenerateStream(ctx, req, callback)
 
 # ### ✅ Multi-Backend Support
 
--   **LocalAI**: SSE format (`data: {"choices":[...]}`)
+-   **ollama**: SSE format (`data: {"choices":[...]}`)
 -   **Ollama**: NDJSON format (`{"response":"token"}`)
 -   **Future**: Easy to add vLLM, SGLang, etc.
 
 # # Integration Test Examples
 
-# ## Example 1: LocalAI Streaming
+# ## Example 1: ollama Streaming
 
 ``` go
-client, _ := NewLocalAIClient("http://localhost:8080", "gpt-3.5-turbo", 30*time.Second)
+client, _ := NewollamaClient("http://localhost:8080", "gpt-3.5-turbo", 30*time.Second)
 
 req := GenerateRequest{
     Prompt:      "Write a haiku about AI",
@@ -196,9 +196,9 @@ Based on the INTEGRATION_PLAN.md, here's what to tackle next:
 
 # ## This Week 📅
 
-3.  **LocalAI Middleware** (4-6 hours) - MOST IMPORTANT
-    - Create `pkg/localai_middleware/`
-    - Intercept LocalAI frontend requests
+3.  **ollama Middleware** (4-6 hours) - MOST IMPORTANT
+    - Create `pkg/ollama_middleware/`
+    - Intercept ollama frontend requests
     - Route through Fluxibri orchestrator
     - Enable energy-aware routing
 4.  **Circuit Breaker** (2-3 hours)
@@ -217,7 +217,7 @@ Based on the INTEGRATION_PLAN.md, here's what to tackle next:
 -   `streaming.go`: 300 lines
 -   `streaming_test.go`: 250 lines
 -   `inference_client.go`: +70 lines (GenerateStream implementation)
--   `localai_client.go`: -35 lines (refactored to use ParseSSEStream)
+-   `ollama_client.go`: -35 lines (refactored to use ParseSSEStream)
 
 **Total**: \~585 lines of production code + tests
 
@@ -236,10 +236,10 @@ Based on the INTEGRATION_PLAN.md, here's what to tackle next:
 -   [ ] 1.2 Implement Error Classification (NEXT)
 -   [ ] 1.3 Fix Health Check Dependencies (AFTER ERROR CLASSIFICATION)
 
-# ## Phase 2: LocalAI Frontend Integration (0/2 Complete)
+# ## Phase 2: ollama Frontend Integration (0/2 Complete)
 
--   [ ] 2.1 Create Fluxibri LocalAI Middleware (WEEK 1-2)
--   [ ] 2.2 Update LocalAI Frontend Configuration (WEEK 1-2)
+-   [ ] 2.1 Create Fluxibri ollama Middleware (WEEK 1-2)
+-   [ ] 2.2 Update ollama Frontend Configuration (WEEK 1-2)
 
 # ## Phase 3: Resilience Patterns (0/3 Complete)
 
@@ -249,7 +249,7 @@ Based on the INTEGRATION_PLAN.md, here's what to tackle next:
 
 # # Success Criteria ✅
 
--   [x] Token-by-token streaming works for LocalAI
+-   [x] Token-by-token streaming works for ollama
 -   [x] Token-by-token streaming works for Ollama
 -   [x] Context cancellation aborts stream immediately
 -   [x] Tests pass with 100% success rate
@@ -262,7 +262,7 @@ Based on the INTEGRATION_PLAN.md, here's what to tackle next:
     ├── streaming.go (NEW)         # Universal streaming parsers
     ├── streaming_test.go (NEW)    # Comprehensive tests
     ├── inference_client.go (MODIFIED) # Ollama streaming
-    └── localai_client.go (MODIFIED)   # Refactored to use ParseSSEStream
+    └── ollama_client.go (MODIFIED)   # Refactored to use ParseSSEStream
 
     Total: 2 new files, 2 modified files, 0 broken tests
 

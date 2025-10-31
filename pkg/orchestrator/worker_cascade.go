@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/grpc/status"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/k8s/inferencepool"
 	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/llmd"
@@ -717,7 +718,7 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 					"job_id", j.JobID,
 					"tier", currentTier,
 				)
-			case <-time.After(3 * time.Second):
+			case <-time.After(config.CascadeTokenForwardTimeout()):
 				logging.Logger.Sugar().Warnw("⚠️ [TOKEN_FORWARD_TIMEOUT] Token forwarding didn't stop in time, proceeding anyway",
 					"job_id", j.JobID,
 					"tier", currentTier,
@@ -1277,7 +1278,7 @@ func (s *Server) hasActiveHttpBackend(tier string) bool {
 
 	// LocalAI is the "big" tier (most capable)
 	if normalized == "big" && s.localaiClient != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), config.CascadeHealthCheckTimeout())
 		defer cancel()
 		if err := s.localaiClient.Health(ctx); err == nil {
 			return true
@@ -1286,7 +1287,7 @@ func (s *Server) hasActiveHttpBackend(tier string) bool {
 
 	// Ollama handles "small" and "micro" tiers
 	if (normalized == "small" || normalized == "micro") && s.ollamaClient != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), config.CascadeHealthCheckTimeout())
 		defer cancel()
 		if err := s.ollamaClient.Health(ctx); err == nil {
 			return true
@@ -1416,7 +1417,7 @@ func (s *Server) executeHttpBackendInference(
 	)
 
 	// Execute inference with context timeout
-	inferenceCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	inferenceCtx, cancel := context.WithTimeout(ctx, config.CascadeInferenceTimeout())
 	defer cancel()
 
 	resp, err := client.Generate(inferenceCtx, req)
@@ -1546,7 +1547,7 @@ func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier
 	)
 
 	// Execute inference with context timeout
-	inferenceCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	inferenceCtx, cancel := context.WithTimeout(ctx, config.CascadeInferenceTimeout())
 	defer cancel()
 
 	resp, err := llmdClient.Completions(inferenceCtx, llmdReq)

@@ -1,8 +1,8 @@
-# LocalAI Integration Deep Dive
+# ollama Integration Deep Dive
 
 # # Current Setup
 
-    LocalAI v3.0.0 (from docker-compose.yml)
+    ollama v3.0.0 (from docker-compose.yml)
     ├─ OpenAI-compatible API (port 8080)
     ├─ WebUI (built-in, port 8080/app)
     ├─ Model Loading
@@ -10,9 +10,9 @@
     │  └─ qwen3-0.6b
     └─ CPU inference (no GPU acceleration currently)
 
-# # What is LocalAI?
+# # What is ollama?
 
-**LocalAI is NOT just a model server.** It's:
+**ollama is NOT just a model server.** It's:
 
 1.  **OpenAI API Compatibility Layer**
     - `/v1/chat/completions`
@@ -33,7 +33,7 @@
     - Model management
     - Settings
 
-# # LocalAI Architecture (Version 3.0.0 & Latest)
+# # ollama Architecture (Version 3.0.0 & Latest)
 
 # ## Key Components
 
@@ -46,7 +46,7 @@ llama.cpp, vLLM, etc. ↓ **Inference Engine** → Execute model ↓
 
         1. Command-line flags (highest priority)
         2. Environment variables
-        3. YAML config files (/etc/localai/, ~/.localai/, ./models/)
+        3. YAML config files (/etc/ollama/, ~/.ollama/, ./models/)
         4. Defaults (lowest priority)
 
 # ## Model Profiles (YAML)
@@ -68,24 +68,24 @@ parameters:
 prompt_template: "chat-ml"    # Prompt template for this model
 ```
 
-# # Getting Latest LocalAI
+# # Getting Latest ollama
 
 # ## Option 1: Update Docker Image (Recommended)
 
 ``` bash
 # Check for new versions
-docker pull localai/localai:latest
-docker inspect localai/localai:latest --format='{{.RepoTags}}'
+docker pull ollama/ollama:latest
+docker inspect ollama/ollama:latest --format='{{.RepoTags}}'
 
 # Or use specific version
-docker pull localai/localai:v3.1.0
+docker pull ollama/ollama:v3.1.0
 ```
 
 # ## Option 2: Build from Source (For Custom Features)
 
 ``` bash
-git clone https://github.com/mudler/LocalAI.git
-cd LocalAI
+git clone https://github.com/mudler/ollama.git
+cd ollama
 git tag -l | sort -V | tail -10  # See latest versions
 git checkout v3.1.0              # or latest
 
@@ -93,10 +93,10 @@ git checkout v3.1.0              # or latest
 make build ENABLE_CUDA=1
 
 # Build Docker image
-docker build -t localai-custom:v3.1.0 .
+docker build -t ollama-custom:v3.1.0 .
 ```
 
-# ## Latest LocalAI Features (as of Oct 2025)
+# ## Latest ollama Features (as of Oct 2025)
 
 **Recent Additions:** - vLLM backend support (10-50× faster inference) -
 SGLang backend (structured output) - Distributed inference (multi-GPU) -
@@ -105,7 +105,7 @@ Vision models support (Claude, GPT-4V compatible) - Token usage
 tracking - Request rate limiting - API key management - Model
 hot-swapping (no restart)
 
-# # How Fluxibri Will Extend LocalAI
+# # How Fluxibri Will Extend ollama
 
 # ## Approach: Wrap, Don't Fork
 
@@ -121,17 +121,17 @@ hot-swapping (no restart)
               (Standard OpenAI API calls)
                             ↓
     ┌──────────────────────────────────────────────────┐
-    │    LOCALAI (v3.0.0 → v3.1.0 → future)          │
+    │    ollama (v3.0.0 → v3.1.0 → future)          │
     │    ✓ Model loading & management                 │
     │    ✓ OpenAI-compatible endpoints                │
     │    ✓ Backend abstraction                        │
     │    ✓ Streaming responses                        │
     └──────────────────────────────────────────────────┘
 
-**Key Insight**: Fluxibri doesn't need to modify LocalAI internals.
-We: 1. Call LocalAI's standard API endpoints 2. Wrap responses with
+**Key Insight**: Fluxibri doesn't need to modify ollama internals.
+We: 1. Call ollama's standard API endpoints 2. Wrap responses with
 metadata (which backend, cascade info, etc.) 3. Add business logic on
-top 4. LocalAI updates don't break us
+top 4. ollama updates don't break us
 
 # # Integration Strategy: 3-Tier Wrapper
 
@@ -167,14 +167,14 @@ func GetMetrics() PerformanceMetrics { ... }
 
 # ## Tier 2: Streaming Response Wrapper (Response Metadata)
 
-**Purpose**: Augment LocalAI responses with Fluxibri metadata
+**Purpose**: Augment ollama responses with Fluxibri metadata
 
 **Current Flow**:
 
     curl POST http://localhost:8100/v1/chat/completions
     → API Server calls Orchestrator
-    → Orchestrator routes to http-localai-big
-    → LocalAI processes (gpt-3.5-turbo)
+    → Orchestrator routes to http-ollama-big
+    → ollama processes (gpt-3.5-turbo)
     → Returns JSON
 
 **Enhanced Flow**:
@@ -185,9 +185,9 @@ func GetMetrics() PerformanceMetrics { ... }
     → Forward to http://localhost:8100/v1/chat/completions
     → Wrap response with:
        {
-         "choices": [...],              // from LocalAI
+         "choices": [...],              // from ollama
          "fluxibri_metadata": {          // NEW!
-           "backend_used": "http-localai-big",
+           "backend_used": "http-ollama-big",
            "tier": "big",
            "latency_ms": 1234,
            "tokens_per_second": 45,
@@ -222,15 +222,15 @@ func GetMetrics() PerformanceMetrics { ... }
        ├─ Temperature/top_k/top_p
        ├─ Max tokens
        ├─ Advanced options
-       └─ LocalAI model management (read-only display)
+       └─ ollama model management (read-only display)
 
-# # LocalAI Configuration for Fluxibri
+# # ollama Configuration for Fluxibri
 
 # ## Recommended docker-compose.yml Update
 
 ``` yaml
-localai:
-  image: localai/localai:v3.0.0
+ollama:
+  image: ollama/ollama:v3.0.0
   ports:
     - "8080:8080"
   environment:
@@ -248,7 +248,7 @@ localai:
 # VLLM_API_KEY: $(VLLM_API_KEY)
   volumes:
     - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/models
-    - ./config/localai:/etc/localai:ro  # Optional: custom profiles
+    - ./config/ollama:/etc/ollama:ro  # Optional: custom profiles
   healthcheck:
     test: ["CMD", "curl", "-f", "http://localhost:8080/v1/models"]
     interval: 30s
@@ -258,7 +258,7 @@ localai:
 
 # ## Custom Model Profiles (Optional)
 
-**File**: `config/localai/gpt-3.5-turbo.yaml`
+**File**: `config/ollama/gpt-3.5-turbo.yaml`
 
 ``` yaml
 name: gpt-3.5-turbo
@@ -278,23 +278,23 @@ Mount this in docker-compose.yml:
 
 ``` yaml
 volumes:
-  - ./config/localai:/etc/localai:ro
+  - ./config/ollama:/etc/ollama:ro
 ```
 
-Then LocalAI will auto-load these profiles!
+Then ollama will auto-load these profiles!
 
 # # Phase-by-Phase Implementation
 
-# ## Phase 1: LocalAI Latest + Status API (Weeks 1-2)
+# ## Phase 1: ollama Latest + Status API (Weeks 1-2)
 
-**Goals**: - Update to LocalAI latest version - Create REST status
+**Goals**: - Update to ollama latest version - Create REST status
 wrapper (orchestrator → web UI) - Test all models load correctly
 
-**Tasks**: - \[ \] Update docker-compose.yml to localai:latest - \[ \]
-Create `cmd/orchestrator-status-api/` service - \[ \] Document LocalAI
+**Tasks**: - \[ \] Update docker-compose.yml to ollama:latest - \[ \]
+Create `cmd/orchestrator-status-api/` service - \[ \] Document ollama
 model profiles - \[ \] Test with Fluxibri HTTP backend adapter
 
-**Expected**: - LocalAI at 8080 works perfectly - Status API at 9002
+**Expected**: - ollama at 8080 works perfectly - Status API at 9002
 provides cascade info - No breaking changes to existing code
 
 # ## Phase 2: Next.js Web UI (Weeks 3-4)
@@ -306,7 +306,7 @@ visualization - Performance metrics display
 interface - \[ \] Build dashboard components - \[ \] Integrate with
 orchestrator status API
 
-**Expected**: - Web UI at port 3000 - LocalAI UI still works at 8080 -
+**Expected**: - Web UI at port 3000 - ollama UI still works at 8080 -
 Users can choose which to use
 
 # ## Phase 3: Advanced Features (Weeks 5+)
@@ -318,11 +318,11 @@ model parameters
 integration UI - \[ \] Model comparison view - \[ \] Performance
 profiling dashboard
 
-# # Key Files to Monitor in LocalAI Updates
+# # Key Files to Monitor in ollama Updates
 
-When upgrading LocalAI, watch these:
+When upgrading ollama, watch these:
 
-    LocalAI/
+    ollama/
     ├── pkg/api/                    # API endpoints
     ├── pkg/model/                  # Model loading
     ├── pkg/backend/                # Backend implementations
@@ -334,18 +334,18 @@ If these change significantly, we need to update our: - API wrapper
 (cmd/orchestrator-status-api/) - Model discovery logic - Response
 parsing
 
-# # Checklist: Update LocalAI
+# # Checklist: Update ollama
 
 ``` bash
 # 1. Check latest version
-docker pull localai/localai:latest
-docker run --rm localai/localai:latest --version
+docker pull ollama/ollama:latest
+docker run --rm ollama/ollama:latest --version
 
 # 2. Update docker-compose.yml
 TAG=latest  # or specific version like v3.1.0
 
 # 3. Test with current models
-docker compose up -d localai
+docker compose up -d ollama
 sleep 30
 curl http://localhost:8080/v1/models
 
@@ -360,7 +360,7 @@ curl http://localhost:8100/v1/chat/completions \
   -d '{"model":"gpt-3.5-turbo","messages":[{"role":"user","content":"hi"}]}'
 
 # 6. Check logs for errors
-docker compose logs localai | tail -50
+docker compose logs ollama | tail -50
 ```
 
 # # Next Steps
@@ -370,12 +370,12 @@ docker compose logs localai | tail -50
 2.  **This Week**: Scaffold Next.js Fluxibri Web UI
 3.  **Next Week**: Integrate cascade visualization
 4.  **Goal**: Beautiful, functional Fluxibri UI at port 3000 while
-    keeping LocalAI pristine
+    keeping ollama pristine
 
 # # References
 
--   LocalAI Official: https://localai.io
--   LocalAI GitHub: https://github.com/mudler/LocalAI
--   LocalAI Model Gallery: https://models.localai.io
--   LocalAI Docs: https://localai.io/docs/getting-started/
+-   ollama Official: https://ollama.io
+-   ollama GitHub: https://github.com/mudler/ollama
+-   ollama Model Gallery: https://models.ollama.io
+-   ollama Docs: https://ollama.io/docs/getting-started/
 -   OpenAI API Spec: https://platform.openai.com/docs/api-reference/chat

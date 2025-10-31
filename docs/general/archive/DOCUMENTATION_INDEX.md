@@ -1,4 +1,4 @@
-# Documentation Index: LocalAI + Web UI Implementation
+# Documentation Index: ollama + Web UI Implementation
 
 # # 📋 Start Here
 
@@ -16,9 +16,9 @@ decision - Resource requirements
 
 # # 🚀 Quick Execution Guides
 
-# ## 2️⃣ **PHASE1_LOCALAI_UPDATE_CHECKLIST.md** (1 hour to execute)
+# ## 2️⃣ **PHASE1_ollama_UPDATE_CHECKLIST.md** (1 hour to execute)
 
-**Purpose**: Step-by-step checklist to update LocalAI to v3.1.0 **Who
+**Purpose**: Step-by-step checklist to update ollama to v3.1.0 **Who
 should follow this**: Developers **Includes**: - 12 numbered steps with
 exact commands - Copy/paste smoke test scripts - Troubleshooting guide -
 Rollback procedures - Success criteria checklist
@@ -29,11 +29,11 @@ Rollback procedures - Success criteria checklist
 
 # # 📚 Reference Guides
 
-# ## 3️⃣ **LOCALAI_INTEGRATION_DEEP_DIVE.md** (read while waiting)
+# ## 3️⃣ **ollama_INTEGRATION_DEEP_DIVE.md** (read while waiting)
 
-**Purpose**: Deep understanding of LocalAI architecture and features
+**Purpose**: Deep understanding of ollama architecture and features
 **Who should read this**: Developers, architects **Key sections**: -
-What is LocalAI? (not just a model server) - Architecture deep dive -
+What is ollama? (not just a model server) - Architecture deep dive -
 Configuration hierarchy - Model profiles (YAML) - Latest features
 (v3.1.0+) - Phase-by-phase implementation strategy
 
@@ -41,7 +41,7 @@ Configuration hierarchy - Model profiles (YAML) - Latest features
 
 ------------------------------------------------------------------------
 
-# ## 4️⃣ **LOCALAI_VERSION_UPDATE_PROCEDURE.md** (detailed reference)
+# ## 4️⃣ **ollama_VERSION_UPDATE_PROCEDURE.md** (detailed reference)
 
 **Purpose**: Comprehensive safe upgrade procedure documentation **Who
 should read this**: QA, release managers, safety-conscious devs **Key
@@ -53,11 +53,11 @@ API compatibility checks - Common issues and solutions
 
 ------------------------------------------------------------------------
 
-# ## 5️⃣ **LOCALAI_ADAPTER_STRATEGY.md** (strategy document)
+# ## 5️⃣ **ollama_ADAPTER_STRATEGY.md** (strategy document)
 
 **Purpose**: Explain why adapter pattern is better than forking **Who
 should read this**: Architects, product leads, team leads **Key
-sections**: - Problem: Why forking LocalAI is bad - Solution: Adapter
+sections**: - Problem: Why forking ollama is bad - Solution: Adapter
 pattern benefits - Architecture diagram - Technology stack decisions -
 Key design principles - 4-week roadmap
 
@@ -67,12 +67,12 @@ Key design principles - 4-week roadmap
 
 # # 📖 Implementation Guides
 
-# ## 6️⃣ **NEXT_STEPS_LOCALAI_WEB_UI.md** (detailed implementation)
+# ## 6️⃣ **NEXT_STEPS_ollama_WEB_UI.md** (detailed implementation)
 
 **Purpose**: 3-phase implementation with code scaffolds and examples
 **Who should use this**: Developers (Go + Next.js) **Phases covered**:
 
-**Phase 1: LocalAI Update (Week 1)** - Why update (features + bug
+**Phase 1: ollama Update (Week 1)** - Why update (features + bug
 fixes) - How to update (commands + tests)
 
 **Phase 2: Orchestrator Status API (Weeks 2-3)** - What to build (REST
@@ -106,20 +106,20 @@ smart - Timeline breakdown - Success metrics
 **"I'm new, where do I start?"** → Read:
 `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md` (5 min)
 
-**"I need to update LocalAI now"** → Follow:
-`PHASE1_LOCALAI_UPDATE_CHECKLIST.md` (1 hour)
+**"I need to update ollama now"** → Follow:
+`PHASE1_ollama_UPDATE_CHECKLIST.md` (1 hour)
 
-**"I need to understand LocalAI internals"** → Read:
-`LOCALAI_INTEGRATION_DEEP_DIVE.md` (20 min)
+**"I need to understand ollama internals"** → Read:
+`ollama_INTEGRATION_DEEP_DIVE.md` (20 min)
 
 **"I'm skeptical about the adapter approach"** → Read:
-`LOCALAI_ADAPTER_STRATEGY.md` (15 min)
+`ollama_ADAPTER_STRATEGY.md` (15 min)
 
 **"I need to implement Phase 2 or 3"** → Follow:
-`NEXT_STEPS_LOCALAI_WEB_UI.md` (code scaffolds)
+`NEXT_STEPS_ollama_WEB_UI.md` (code scaffolds)
 
 **"I need detailed upgrade procedure"** → Reference:
-`LOCALAI_VERSION_UPDATE_PROCEDURE.md` (details)
+`ollama_VERSION_UPDATE_PROCEDURE.md` (details)
 
 **"I need to brief stakeholders"** → Forward:
 `SESSION_SUMMARY_COMPLETE.md` (comprehensive)
@@ -130,13 +130,13 @@ smart - Timeline breakdown - Success metrics
 
     fluxibri_core/
     ├─ EXECUTIVE_SUMMARY_HTTP_WEB_UI.md ......... ⭐ START HERE
-    ├─ PHASE1_LOCALAI_UPDATE_CHECKLIST.md ...... 🚀 EXECUTE THIS
-    ├─ LOCALAI_INTEGRATION_DEEP_DIVE.md ........ 📚 REFERENCE
-    ├─ LOCALAI_ADAPTER_STRATEGY.md ............. 🎯 STRATEGY
-    ├─ NEXT_STEPS_LOCALAI_WEB_UI.md ............ 📖 IMPLEMENTATION
+    ├─ PHASE1_ollama_UPDATE_CHECKLIST.md ...... 🚀 EXECUTE THIS
+    ├─ ollama_INTEGRATION_DEEP_DIVE.md ........ 📚 REFERENCE
+    ├─ ollama_ADAPTER_STRATEGY.md ............. 🎯 STRATEGY
+    ├─ NEXT_STEPS_ollama_WEB_UI.md ............ 📖 IMPLEMENTATION
     ├─ SESSION_SUMMARY_COMPLETE.md ............ 📊 OVERVIEW
     └─ docs/technical/guides/
-       └─ LOCALAI_VERSION_UPDATE_PROCEDURE.md .. 📋 DETAILED
+       └─ ollama_VERSION_UPDATE_PROCEDURE.md .. 📋 DETAILED
 
 ------------------------------------------------------------------------
 
@@ -144,7 +144,7 @@ smart - Timeline breakdown - Success metrics
 
         1. Read EXECUTIVE_SUMMARY (5 min)
        ↓
-        2. Execute PHASE1_LOCALAI_UPDATE (1 hour)
+        2. Execute PHASE1_ollama_UPDATE (1 hour)
        ├─ Follow PHASE1 checklist
        └─ Reference UPDATE_PROCEDURE if needed
        ↓
@@ -173,15 +173,15 @@ smart - Timeline breakdown - Success metrics
 `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md` - 5 minute overview
 
 **Q: How do I start Phase 1 immediately?** A: Follow
-`PHASE1_LOCALAI_UPDATE_CHECKLIST.md` - step-by-step
+`PHASE1_ollama_UPDATE_CHECKLIST.md` - step-by-step
 
-**Q: Where are the code examples?** A: `NEXT_STEPS_LOCALAI_WEB_UI.md`
+**Q: Where are the code examples?** A: `NEXT_STEPS_ollama_WEB_UI.md`
 has complete scaffolds
 
-**Q: Why not fork LocalAI?** A: Read `LOCALAI_ADAPTER_STRATEGY.md` -
+**Q: Why not fork ollama?** A: Read `ollama_ADAPTER_STRATEGY.md` -
 explains reasoning
 
-**Q: What if Phase 1 fails?** A: `PHASE1_LOCALAI_UPDATE_CHECKLIST.md`
+**Q: What if Phase 1 fails?** A: `PHASE1_ollama_UPDATE_CHECKLIST.md`
 has rollback steps
 
 **Q: How long will this take?** A: `SESSION_SUMMARY_COMPLETE.md` has
@@ -203,13 +203,13 @@ section "Why This Approach"
          ├─ Reference UPDATE_PROCEDURE for details
          └─ Then proceed to NEXT_STEPS
 
-    NEXT_STEPS_LOCALAI_WEB_UI
+    NEXT_STEPS_ollama_WEB_UI
          ├─ Phases 2-3 implementation
          ├─ References INTEGRATION_DEEP_DIVE
          └─ Code scaffolds for all components
 
     INTEGRATION_DEEP_DIVE
-         ├─ Understand LocalAI architecture
+         ├─ Understand ollama architecture
          ├─ Referenced by NEXT_STEPS
          └─ Supporting ADAPTER_STRATEGY
 
@@ -247,11 +247,11 @@ section "Why This Approach"
 # # 💾 Saving/Sharing
 
 **For Slack/Email**: - Share: `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md`
-(high-level) - Share: `PHASE1_LOCALAI_UPDATE_CHECKLIST.md` (ready to
+(high-level) - Share: `PHASE1_ollama_UPDATE_CHECKLIST.md` (ready to
 execute)
 
 **For GitHub PR Description**: - Reference: `ADAPTER_STRATEGY.md` (why
-this approach) - Link: `NEXT_STEPS_LOCALAI_WEB_UI.md` (implementation
+this approach) - Link: `NEXT_STEPS_ollama_WEB_UI.md` (implementation
 details)
 
 **For Stakeholders**: - Share: `SESSION_SUMMARY_COMPLETE.md` (what was
@@ -275,7 +275,7 @@ done) - Share: `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md` (next steps)
 ------------------------------------------------------------------------
 
 **Next Action**: Read `EXECUTIVE_SUMMARY_HTTP_WEB_UI.md` (5 min), then
-execute `PHASE1_LOCALAI_UPDATE_CHECKLIST.md` (1 hour).
+execute `PHASE1_ollama_UPDATE_CHECKLIST.md` (1 hour).
 
 ------------------------------------------------------------------------
 

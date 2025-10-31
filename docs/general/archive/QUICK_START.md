@@ -159,7 +159,7 @@ MICRO_MODEL_PATH=${MODEL_CACHE}/qwen/qwen2.5-0.5b-instruct-q4_k_m-gguf.gguf
 BIG_MODEL_PATH=${MODEL_CACHE}/llama/Llama-3.1-8B-Instruct-Q4_K_M.gguf
 
 # Inference engine
-FLUXIBRI_BACKEND=localai  (Open source REST backend)
+FLUXIBRI_BACKEND=ollama  (Open source REST backend)
 OLLAMA_ENDPOINT=http://localhost:11434
 
 # Timeouts (event-based, adapts to query complexity)
@@ -174,7 +174,7 @@ ABSOLUTE_TIMEOUT_SIMPLE_SEC=300
 echo 'SMALL_MODEL_PATH=/path/to/my/model.gguf' >> .env.local
 
 # Example: Use GPU (if available)
-echo 'FLUXIBRI_BACKEND=localai' >> .env.local
+echo 'FLUXIBRI_BACKEND=ollama' >> .env.local
 # Route heavy jobs to Ollama
 echo 'FLUXIBRI_BACKEND=ollama' >> .env.local
 

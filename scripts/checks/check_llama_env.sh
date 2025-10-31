@@ -61,6 +61,6 @@ if "$bin" "$@"; then
 fi
 
 flux_log_warn "check failed – rebuilding llama.cpp"
-scripts/setup_llama_cpp.sh --force
+scripts/setup/setup_gpu_auto.sh --force
 
 "$bin" "$@"

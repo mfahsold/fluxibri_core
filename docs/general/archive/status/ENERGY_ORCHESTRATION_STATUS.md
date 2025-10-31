@@ -1,3 +1,9 @@
+---
+title: "Energy-Orchestration Status (2025-10-26)"
+summary: Archived status report covering energy-aware orchestration progress.
+updated: 2025-10-26
+---
+
 # Energy-Aware Orchestration - Implementation Status
 
 **Date:** 2025-10-26 **Status:** ✅ Phase 2b LARGELY COMPLETE -
@@ -27,7 +33,7 @@ orchestrates intelligently, llm-d handles LLM complexity.**
         ├─ Simple: pkg/backendselector (GPU vs CPU)
         └─ Advanced: pkg/orchestrator/backend_selector (6-phase selection)
         ↓
-    Selected Backend (LocalAI/Ollama/etc)
+    Selected Backend (ollama/Ollama/etc)
         └─ Executes LLM inference with streaming
 
 ------------------------------------------------------------------------
@@ -314,7 +320,7 @@ ENERGY_TELEMETRY_ENABLED=true
 ENERGY_TELEMETRY_INTERVAL=5s
 
 # Backend Configuration
-FLUXIBRI_BACKEND=localai  # or ollama, llama.cpp (archived)
+FLUXIBRI_BACKEND=ollama  # or ollama, llama.cpp (archived)
 ORCHESTRATOR_ADDR=localhost:50051
 
 # Backend Selection
@@ -327,8 +333,8 @@ BACKENDS_CONFIG=deploy/config/backends.yaml
 
 ``` yaml
 backends:
-  - name: localai-gpu
-    type: localai
+  - name: ollama-gpu
+    type: ollama
     hardware:
       gpu: required
       vram_gb: 8
@@ -366,7 +372,7 @@ selection_rules:
 LLM Implementation + Streaming
 
 -   ✅ Fluxibri does NOT reimplement LLM backends
--   ✅ Streaming complexity handled by LocalAI/Ollama
+-   ✅ Streaming complexity handled by ollama/Ollama
 -   ✅ Fluxibri provides intelligent routing layer
 -   ✅ Energy telemetry informs backend selection
 

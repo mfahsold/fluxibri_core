@@ -42,7 +42,7 @@ updated: "2025-10-28"
 
 ✅ Production-Ready (87%):
 ├─ OpenAI API (95%) - 7/8 endpoints working
-├─ Multi-backend support (100%) - LocalAI + Ollama + llama.cpp
+├─ Multi-backend support (100%) - ollama + Ollama + llama.cpp
 ├─ Worker cascade (100%) - micro → small → big routing
 ├─ Service discovery (100%) - Redis-based registry
 ├─ Docker deployment (100%) - docker-compose ready
@@ -267,9 +267,9 @@ User → API Server (8100) → Orchestrator (9000) → Backends
   - Port: 6379
   - Discovery: [`pkg/discovery/redis_registry.go`](pkg/discovery/redis_registry.go)
 
-- **LocalAI** - Primary inference backend
+- **ollama** - Primary inference backend
   - Port: 8080
-  - Integration: [`pkg/orchestrator/localai_client.go`](pkg/orchestrator/localai_client.go)
+  - Integration: [`pkg/orchestrator/ollama_client.go`](pkg/orchestrator/ollama_client.go)
 
 - **Ollama** - Secondary inference backend
   - Port: 11434
@@ -340,14 +340,14 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 ### Backend Integration
 
-**What:** Multi-backend LLM support (LocalAI, Ollama, llama.cpp)
+**What:** Multi-backend LLM support (ollama, Ollama, llama.cpp)
 **Status:** 100% complete
 **Location:** [`pkg/llm_service/`](pkg/llm_service/), [`pkg/orchestrator/`](pkg/orchestrator/)
 
 **Backends:**
-- **LocalAI** (primary) - HTTP OpenAI-compatible
-  - Integration: [`pkg/orchestrator/localai_client.go`](pkg/orchestrator/localai_client.go)
-  - Default: `FLUXIBRI_BACKEND=localai`
+- **ollama** (primary) - HTTP OpenAI-compatible
+  - Integration: [`pkg/orchestrator/ollama_client.go`](pkg/orchestrator/ollama_client.go)
+  - Default: `FLUXIBRI_BACKEND=ollama`
 - **Ollama** (secondary) - CPU-optimized
   - Integration: [`pkg/llm_service/ollama.go`](pkg/llm_service/ollama.go)
 - **llama.cpp** (legacy) - CGO bindings
@@ -355,7 +355,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **Documentation:**
 - Overview: [`README.md`](README.md#multi-backend-support)
-- Detailed: [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md#2-backend-integration-localaiollama)
+- Detailed: [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md#2-backend-integration-ollamaollama)
 
 ---
 
@@ -431,7 +431,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - `status_api` - Metrics API (port 9002)
 - `redis` - Service discovery & caching (port 6379)
 - `searxng` - Web search (port 8888)
-- `localai` - LocalAI backend (port 8080, optional)
+- `ollama` - ollama backend (port 8080, optional)
 - `ollama` - Ollama backend (port 11434, optional)
 
 **Variants:**
@@ -639,7 +639,7 @@ Located in [`docs/v2.0/`](docs/v2.0/):
 | Orchestrator | 9000 | gRPC service |
 | Status API | 9002 | Metrics & monitoring |
 | Redis | 6379 | Service discovery & caching |
-| LocalAI | 8080 | Inference backend (optional) |
+| ollama | 8080 | Inference backend (optional) |
 | Ollama | 11434 | Inference backend (optional) |
 | SearxNG | 8888 | Web search |
 
@@ -650,7 +650,7 @@ Located in [`docs/v2.0/`](docs/v2.0/):
 | `API_PORT` | 8100 | API server port |
 | `ORCHESTRATOR_ADDR` | localhost:9000 | Orchestrator gRPC address |
 | `REDIS_URL` | redis://localhost:6379/0 | Redis connection |
-| `FLUXIBRI_BACKEND` | localai | Primary backend |
+| `FLUXIBRI_BACKEND` | ollama | Primary backend |
 | `HF_TOKEN` | (required) | Hugging Face API token |
 | `MODEL_CACHE` | /models | Model storage path |
 

@@ -156,7 +156,7 @@ func decideBackend(modelPath string) (*embedProvider, error) {
 		httpEndpoint = viper.GetString("PHI_MINI_ENDPOINT")
 	}
 	if httpEndpoint == "" {
-		httpEndpoint = "http://localhost:8123"
+		httpEndpoint = config.GetStringWithFallback("EMBED_HTTP_ENDPOINT", "http://localhost:8123")
 	}
 	logging.Logger.Sugar().Warnf("⚠️  embed_server: using HTTP phi-mini fallback endpoint=%s (no ONNX/llama-server/Ollama available)", httpEndpoint)
 	logging.Logger.Sugar().Warn("💡 To use ONNX: rebuild with '-tags onnx' and set EMBED_ONNX_MODEL")
@@ -181,7 +181,8 @@ func main() {
 	var addr, ca, cert, key string
 	var insecureFlag bool
 	var modelPath string
-	flag.StringVar(&addr, "addr", ":8125", "listen address")
+	defaultAddr := config.GetStringWithFallback("EMBED_GRPC_PORT", ":8125")
+	flag.StringVar(&addr, "addr", defaultAddr, "listen address")
 	flag.BoolVar(&insecureFlag, "insecure", false, "disable TLS (plaintext)")
 	flag.StringVar(&ca, "ca", "", "CA file")
 	flag.StringVar(&cert, "cert", "", "TLS certificate")

@@ -7,13 +7,13 @@
 
 # # ✅ **Phase 2 Checklist**
 
-# ## **Task 1: LocalAI Removal** ✅ **COMPLETE**
+# ## **Task 1: ollama Removal** ✅ **COMPLETE**
 
--   [x] Remove LocalAI service from docker-compose.yml
--   [x] Remove LOCALAI\_\* environment variables
+-   [x] Remove ollama service from docker-compose.yml
+-   [x] Remove ollama\_\* environment variables
 -   [x] Update .env.example (remove 23 variables)
 -   [x] Update documentation
--   [x] Git commit: `refactor(infra): Remove unused LocalAI service`
+-   [x] Git commit: `refactor(infra): Remove unused ollama service`
 
 **Evidence**: Git commit in terminal history shows task completed
 
@@ -75,7 +75,7 @@ grep -n "^inferencePools:" deploy/helm/fluxibri/values.yaml
 # Output: (no matches) ✅
 
 grep -n "^httpBackends:" deploy/helm/fluxibri/values.yaml
-# Output: 112:httpBackends: ✅ (different section, kept for Ollama/LocalAI fallback)
+# Output: 112:httpBackends: ✅ (different section, kept for Ollama/ollama fallback)
 
 grep -n "^llmd:" deploy/helm/fluxibri/values.yaml
 # Output: 217:llmd: ✅ (canonical llm-d config)
@@ -99,7 +99,7 @@ grep -n "^llmd:" deploy/helm/fluxibri/values.yaml
     └── LLM_D_Integration_Guide.md (520 lines) ✅
 
     docs/technical/tasks/
-    ├── LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md (657 lines) ✅
+    ├── ollama_REMOVAL_AND_LLMD_INTEGRATION.md (657 lines) ✅
     ├── LLMD_IMPLEMENTATION_SUMMARY.md (400 lines) ✅
     ├── JUNIOR_TASK_CONFIG_CLEANUP.md (400 lines) ✅
     ├── SENIOR_TASK_DRY_REFACTORING.md (560 lines) ✅
@@ -241,7 +241,7 @@ the migration path from standalone binary to llm-d?
 
 # # 🎯 **Phase 2 Status: 84% COMPLETE**
 
-**Completed**: - ✅ LocalAI removal (cleanup) - ✅ Helm template
+**Completed**: - ✅ ollama removal (cleanup) - ✅ Helm template
 creation (4 templates) - ✅ DRY refactoring (415→73 lines, -82%) - ✅
 Configuration cleanup (duplicate config removed) - ✅ Comprehensive
 documentation (5 docs) - ✅ Full validation (4 test suites passed)

@@ -1,3 +1,9 @@
+---
+title: "Documentation Consolidation Summary"
+summary: Summary of the documentation consolidation work and follow-up actions.
+updated: 2025-10-30
+---
+
 # Documentation Consolidation Summary
 
 **Date**: October 1, 2025 **Status**: ✅ Complete
@@ -31,7 +37,7 @@ Added **8 Mermaid diagrams** across 5 major documentation files:
 
 **Quickstart Guides** (3 files → 1 comprehensive guide): - Merged:
 `Dev_Up_Workflow.md`, `Setup_Options.md` →
-`Quickstart_Installation_Guide.md` - Added sections: Development
+`how-to/quickstart/COMPLETE_SETUP_GUIDE.md` - Added sections: Development
 Workflow, Setup Options, Building from Source - Created redirect stubs
 in original files
 
@@ -84,7 +90,7 @@ Total: **8 broken links repaired**
 
 # ## Enhanced Guides
 
-1.  **`docs/technical/guides/Quickstart_Installation_Guide.md`**
+1.  **`docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`**
     - Added Development Workflow section (200+ lines)
     - Added Setup Options section (150+ lines)
     - Added Building from Source details
@@ -218,8 +224,8 @@ CHANGELOG.md updated - Mentioned AGENTS.md compliance
 
 # ## High Priority
 
--   `docs/technical/guides/Quickstart_Installation_Guide.md` - Verify
-    merged content accuracy
+-   `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md` - Verify merged
+    content accuracy
 -   `docs/technical/guides/Model_Management.md` - Validate model tier
     recommendations
 -   `docs/technical/guides/Redis_Configuration.md` - Check Redis config
@@ -265,10 +271,10 @@ content - **More visual**: Diagrams illustrate complex workflows -
   -----------------------------------------------------------------------------
   Old File               New Location                       Section
   ---------------------- ---------------------------------- -------------------
-  Dev_Up_Workflow.md     Quickstart_Installation_Guide.md   Development
+  Dev_Up_Workflow.md     how-to/quickstart/COMPLETE_SETUP_GUIDE.md   Development
                                                             Workflow
 
-  Setup_Options.md       Quickstart_Installation_Guide.md   Setup Options
+  Setup_Options.md       how-to/quickstart/COMPLETE_SETUP_GUIDE.md   Setup Options
   -----------------------------------------------------------------------------
 
 # ## Model Consolidation

@@ -78,7 +78,7 @@ Fluxibri provides two primary API surfaces:
                      │ HTTP
                      ↓
 ┌──────────────────────────────────────────────────────────┐
-│  Backends: LocalAI (8080), Ollama (11434), llama.cpp    │
+│  Backends: ollama (8080), Ollama (11434), llama.cpp    │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -423,9 +423,9 @@ print(f"Embedding dimension: {len(embedding)}")
 **Configuration:**
 
 ```bash
-FLUXIBRI_BACKEND=localai  # or ollama, llama-server
+FLUXIBRI_BACKEND=ollama  # or ollama, llama-server
 EMBEDDING_MODEL=nomic-embed-text  # Model name
-LOCALAI_ENDPOINT=http://localhost:8080
+ollama_ENDPOINT=http://localhost:8080
 ```
 
 ---
@@ -1677,7 +1677,7 @@ client = OpenAI(
 )
 
 # Check backend status
-curl http://localhost:8080/health  # LocalAI
+curl http://localhost:8080/health  # ollama
 curl http://localhost:11434/api/tags  # Ollama
 
 # Monitor orchestrator logs

@@ -32,7 +32,7 @@ Environment variables:
 VLLM_ENDPOINT=http://localhost:8000
 
 # Backend selection
-FLUXIBRI_BACKEND=vllm  # or localai, ollama
+FLUXIBRI_BACKEND=vllm  # or ollama, ollama
 
 # GPU configuration (for vLLM)
 VLLM_GPU_MEMORY_UTILIZATION=0.9

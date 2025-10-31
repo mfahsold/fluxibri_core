@@ -23,7 +23,7 @@ Key beginner documents:
 -   [Dev Up Workflow](Dev_Up_Workflow.md)
 -   [Fluxi Build Workflow](Fluxi_Build_Workflow.md)
 -   [Environment Variables](Environment.md)
--   [Setup Options](Quickstart_Installation_Guide.md#setup-options)
+-   [Setup Options](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-2-clone--environment-5-min)
 -   [Rootless Containers](Rootless_Containers.md)
 -   [API Server](API_Server.md)
 -   [Precommit Hooks](Precommit_Hooks.md)

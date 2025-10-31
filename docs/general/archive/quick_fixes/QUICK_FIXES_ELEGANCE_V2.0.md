@@ -18,7 +18,7 @@ FluxibriMetadata *FluxibriMetadata `json:"fluxibri_metadata,omitempty"`
 
 # ## Lösung: Kompakt + Always Present
 
-**Datei:** `pkg/localaimiddleware/middleware.go` (Zeile \~200)
+**Datei:** `pkg/ollamamiddleware/middleware.go` (Zeile \~200)
 
 ``` go
 // BEFORE:
@@ -73,7 +73,7 @@ reagieren
 
 **Lösung: Structured JSON Errors**
 
-**Datei:** `pkg/localaimiddleware/middleware.go` (neue Error-Handler)
+**Datei:** `pkg/ollamamiddleware/middleware.go` (neue Error-Handler)
 
 ``` go
 // NEW: pkg/api/errors.go

@@ -18,7 +18,7 @@ that:
 -   ✅ Open WebUI (3000): Healthy
 -   ✅ API Server (8100): Running
 -   ✅ Orchestrator (9000): Running
--   ✅ LocalAI (8080): Healthy
+-   ✅ ollama (8080): Healthy
 -   ✅ Ollama (11434): Running
 -   ✅ Redis (6379): Healthy
 -   ✅ Retriever (9001): Running
@@ -211,7 +211,7 @@ failures - Can restart in any order
 docker compose logs -f orchestrator
 docker compose logs -f worker_big
 docker compose logs -f api_server
-docker compose logs -f localai
+docker compose logs -f ollama
 docker compose logs -f redis
 docker compose logs -f retriever
 

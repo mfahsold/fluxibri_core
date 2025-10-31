@@ -1,20 +1,25 @@
-# Setup Options → Quickstart Installation Guide
+# ---
+# title: "Setup Options (Archive Pointer)"
+# summary: Redirect to the consolidated Fluxibri setup instructions.
+# updated: 2025-10-30
+# ---
 
-**This document has been merged into the comprehensive [Quickstart
-Installation Guide](Quickstart_Installation_Guide.md).**
+# Setup Options → Complete Setup Guide
+
+**This document has moved into the consolidated [Complete Setup Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md).**
 
 # # Quick Links
 
 -   **Full Installation Guide**:
-    [Quickstart_Installation_Guide.md](Quickstart_Installation_Guide.md)
+    [Complete Setup Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
 -   **Setup Options Section**:
-    [Quickstart_Installation_Guide.md#setup-options](Quickstart_Installation_Guide.md#setup-options)
+    [Complete Setup Guide – Phase 2](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-2-clone--environment-5-min)
 -   **Prebuilt Images**:
-    [Quickstart_Installation_Guide.md#using-prebuilt-images](Quickstart_Installation_Guide.md#using-prebuilt-images)
+    [Complete Setup Guide – Optional Packages](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#hugging-face-token-setup-quick-fix)
 -   **Building from Source**:
-    [Quickstart_Installation_Guide.md#building-from-source](Quickstart_Installation_Guide.md#building-from-source)
+    [Complete Setup Guide – Phase 3](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack)
 -   **Container Registry Options**:
-    [Quickstart_Installation_Guide.md#container-registry-options](Quickstart_Installation_Guide.md#container-registry-options)
+    [Complete Setup Guide – Phase 3 Notes](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack)
 
 # # What Was Moved
 

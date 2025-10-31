@@ -1,3 +1,9 @@
+---
+title: "Session Summary (2025-10-13)"
+summary: Archived summary of the October 13, 2025 work session.
+updated: 2025-10-13
+---
+
 # Session Summary - October 13, 2025
 
 # # What Was Done ✅
@@ -7,7 +13,7 @@
 **Three comprehensive documents**:
 
 1.  **Session Details**:
-    `docs/general/status/latent_steering_session_2025-10-13.md`
+    `docs/general/archive/status_october_2025/latent_steering_session_2025-10-13.md`
     - Complete session log (what happened since last summary)
     - Current status of all components
     - Issues identified (latent reasoner offline, worker performance)
@@ -80,7 +86,7 @@ Reorganized from scattered state to clear phases: - ✅ Phase 1 (Items
 mTLS **Fix**: Implemented TLS credential loading in
 `pkg/orchestrator/server.go` **Result**: Connection succeeds, steering
 vector loads (size=4096, norm=0.9999991) **Details**: See
-`docs/general/status/latent_reasoner_debug_2025-10-13.md`
+`docs/general/archive/status_october_2025/latent_reasoner_debug_2025-10-13.md`
 
 # ## Immediate Priority (1-2 hours)
 
@@ -142,16 +148,16 @@ results with statistical analysis
 
 # ## Created
 
--   ✅ `docs/general/status/latent_steering_session_2025-10-13.md`
+-   ✅ `docs/general/archive/status_october_2025/latent_steering_session_2025-10-13.md`
 -   ✅ `docs/general/Latent_Steering_Implementation_Plan.md`
--   ✅ `docs/general/status/latent_reasoner_debug_2025-10-13.md`
+-   ✅ `docs/general/archive/status_october_2025/latent_reasoner_debug_2025-10-13.md`
 
 # ## Modified
 
 -   ✅ `CHANGELOG.md` - Added TLS fix completion, updated LLM-27 status
 -   ✅ `pkg/orchestrator/server.go` - Implemented TLS credential loading
     (lines 386-428)
--   ✅ `docs/general/status/SESSION_SUMMARY_2025-10-13.md` - Updated
+-   ✅ `docs/general/archive/status_october_2025/SESSION_SUMMARY_2025-10-13.md` - Updated
     with TLS fix results
 -   ✅ TODO list - Marked item #9 complete (TLS debug)
 
@@ -178,7 +184,7 @@ docker logs compose-worker_small-1 2>&1 | grep "STEERING"
 # ## Key Documents
 
 -   **Session details**:
-    `docs/general/status/latent_steering_session_2025-10-13.md`
+    `docs/general/archive/status_october_2025/latent_steering_session_2025-10-13.md`
 -   **Full plan**: `docs/general/Latent_Steering_Implementation_Plan.md`
 -   **Logging guide**:
     `docs/technical/guides/Enhanced_Prompt_Logging.md`

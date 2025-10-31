@@ -1,25 +1,39 @@
 # Documentation Archive
 
 This directory contains archived documentation that has been moved here
-because it's outdated or no longer needed.
+because it's outdated or no longer needed. Documentation consolidation
+is ongoing to reduce fragmentation.
 
 # # Recent Archival Actions
+
+# ## 2025-10-29: Documentation Consolidation - DRY Refactor Summary
+
+**Files Consolidated:**
+- `COMPLETION_REPORT_ENVCOMPOSE_DRY.md` → consolidated
+- `DRY_REFACTOR_COMPLETE.md` → consolidated
+- `DRY_REFACTORING_ENVCOMPOSE_COMPLETE.md` → consolidated
+
+**Result:** Created `DRY_Refactor_Summary.md` (55% reduction from 265+ lines to 120 lines)
+
+**Reason:** Three overlapping reports on DRY refactoring were merged into a single coherent summary. Reduces documentation fragmentation as part of broader cleanup initiative (target: 18+ docs → 13 consolidated files, 28% reduction).
+
+# ## 2025-10-28: Phase Checklists & Status Reports Archived
 
 # ## 2025-10-28: Phase Checklists & Status Reports Archived
 
 -   `PHASE1_TOMORROW_TASKS.md` →
     `docs/general/archive/PHASE1_TOMORROW_TASKS.md`
--   `PHASE1_COMPLETE.txt` → `docs/general/archive/PHASE1_COMPLETE.md`
+-   `PHASE1_COMPLETE.txt` → `docs/general/archive/phase1/reports/PHASE1_COMPLETE.md`
 -   `PHASE2_EXECUTION_CHECKLIST.md` →
-    `docs/general/archive/phase2_implementation/PHASE2_EXECUTION_CHECKLIST.md`
+    `docs/general/archive/phase2_implementation/checklists/PHASE2_EXECUTION_CHECKLIST.md`
 -   `PHASE2_CLEANUP_COMPLETE.md` →
-    `docs/general/archive/phase2_implementation/PHASE2_CLEANUP_COMPLETE.md`
+    `docs/general/archive/phase2_implementation/reports/PHASE2_CLEANUP_COMPLETE.md`
 -   `STATUS_REPORT_OCT27.md` →
     `docs/general/archive/status_october_2025/STATUS_REPORT_OCT27.md`
 -   `CLEANUP_ITERATION_ANALYSIS.md` →
     `docs/general/archive/analysis_files_2025_10/CLEANUP_ITERATION_ANALYSIS.md`
 -   `SESSION_COMPLETE_CASCADE_EXECUTION.txt` →
-    `docs/general/archive/sessions/2025-10-22/SESSION_COMPLETE_CASCADE_EXECUTION.md`
+    `docs/general/archive/cascade/sessions/SESSION_COMPLETE_CASCADE_EXECUTION.md`
 
 **Reason:** Reduce root-level clutter and keep historical sprint notes
 in the archive. Current planning lives in `README.md`, `INDEX.md`, and

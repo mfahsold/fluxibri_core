@@ -124,7 +124,7 @@ func selectWorkerTier(query string, isComplex bool) string {
     │   micro     │   small     │     big      │
     ├─────────────┼─────────────┼──────────────┤
     │ Model: TinyLLM 1.1B    │ Mistral 7B      │ Mistral 13B+  │
-    │ Backend: Ollama       │ LocalAI         │ LocalAI       │
+    │ Backend: Ollama       │ ollama         │ ollama       │
     │ Port: 11434           │ 8080            │ 8080          │
     │ Speed: 4-5s latency   │ 8-10s latency   │ 15-20s latency│
     │ Power: ~100 mW        │ ~500 mW         │ ~1000 mW      │
@@ -171,8 +171,8 @@ func selectWorkerTierWithEnergy(
 
         ↓ Get worker address from registry
         ├─ micro → http://localhost:11434 (Ollama)
-        ├─ small → http://localhost:8080 (LocalAI)
-        └─ big → http://localhost:8080 (LocalAI)
+        ├─ small → http://localhost:8080 (ollama)
+        └─ big → http://localhost:8080 (ollama)
 
         ↓ Prepare inference request
         ├─ System prompt base

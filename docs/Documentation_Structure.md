@@ -1,3 +1,9 @@
+---
+title: "Documentation Structure"
+summary: Overview of how Fluxibri organizes documentation and guidance on navigation and tooling.
+updated: 2025-10-30
+---
+
 # Documentation Structure
 
 Fluxibri keeps all documentation in this repository. Technical guides,

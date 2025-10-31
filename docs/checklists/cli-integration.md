@@ -11,7 +11,7 @@ your cascade implementation **Status:** Implementation ready
 
 You now have: 1. ✅ **Cascade orchestration**
 (`pkg/orchestrator/worker_cascade.go`) 2. ✅ **Inference clients**
-(`pkg/orchestrator/inference_client.go`, `localai_client.go`) 3. ✅
+(`pkg/orchestrator/inference_client.go`, `ollama_client.go`) 3. ✅
 **CLI skeleton** (`cmd/ask/main.go`) 4. ✅ **Test framework**
 (`test_cascade.py`)
 
@@ -185,15 +185,15 @@ go build -o ask_bin ./cmd/ask
 
 ``` bash
 # Start services
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 
 # Start orchestrator (Terminal 1)
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin
 
 # Test ask CLI (Terminal 2)
 ./ask_bin "What is 2+2?"
-./ask_bin -backend localai -v "Explain neural networks"
+./ask_bin -backend ollama -v "Explain neural networks"
 ./ask_bin -i  # Interactive mode
 ```
 
@@ -215,7 +215,7 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
         ↓
     executeWorkerCascade() → escalate if needed
         ↓
-    pkg/orchestrator/inference_client.go (LocalAI/Ollama)
+    pkg/orchestrator/inference_client.go (ollama/Ollama)
         ↓
     Model response
         ↓
@@ -232,7 +232,7 @@ export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
 **Terminal 1 - Start Orchestrator:**
 
 ``` bash
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin
 ```
 
@@ -291,7 +291,7 @@ terminal
     │   ├── orchestrator/
     │   │   ├── worker_cascade.go ← Add QueryWithCascade method
     │   │   ├── inference_client.go
-    │   │   ├── localai_client.go
+    │   │   ├── ollama_client.go
     │   │   └── answer_quality.go
     │   ├── cli/
     │   │   └── client.go         ← New gRPC wrapper
@@ -313,7 +313,7 @@ terminal
 ./ask_bin -v "complex question"
 
 # Query with specific backend
-./ask_bin -backend localai "your query"
+./ask_bin -backend ollama "your query"
 
 # Interactive mode with multiple queries
 ./ask_bin -i
@@ -340,7 +340,7 @@ curl http://localhost:9000/metrics | grep fluxibri_
 
 ``` bash
 # Backend selection
-export FLUXIBRI_BACKEND=localai  # or ollama
+export FLUXIBRI_BACKEND=ollama  # or ollama
 
 # Logging
 export LOG_LEVEL=debug           # or info, warn, error
@@ -356,7 +356,7 @@ export REQUEST_TIMEOUT=30s
 
 ``` bash
 # .env
-FLUXIBRI_BACKEND=localai
+FLUXIBRI_BACKEND=ollama
 LOG_LEVEL=info
 ORCHESTRATOR_ADDR=localhost:9000
 REQUEST_TIMEOUT=30s
@@ -450,10 +450,10 @@ information 4. Integrate with Cline for workflow
 go build -o ask_bin ./cmd/ask
 
 # Start services
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 
 # Start orchestrator
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin &
 
 # Test CLI

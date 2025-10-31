@@ -11,7 +11,7 @@ operations teams.
 
 # # Strategic Motivation
 
--   **OSS Parity**: LocalAI and Ollama offer transparent,
+-   **OSS Parity**: ollama and Ollama offer transparent,
     community-driven releases that mirror enterprise proprietary
     platforms without vendor lock-in.
 -   **Energy Accountability**: Integrating Victron Venus telemetry
@@ -27,7 +27,7 @@ operations teams.
 # # Phase 1 Objectives
 
 1.  **Backend Adapters**
-    - Implement LocalAI and Ollama adapters using the existing
+    - Implement ollama and Ollama adapters using the existing
         multi-backend abstraction.
     - Provide capability descriptors (models supported, tokenizer
         compatibility, quant formats, max context).
@@ -57,7 +57,7 @@ operations teams.
 ``` mermaid
 flowchart LR
     subgraph InferencePlane["Inference Plane"]
-        LocalAI[LocalAI Adapter]
+        ollama[ollama Adapter]
         Ollama[Ollama Adapter]
         Llama[llama.cpp Adapter]
     end
@@ -78,7 +78,7 @@ flowchart LR
         OpenUI[OpenUI Dashboard]
     end
 
-    LocalAI --> Scheduler
+    ollama --> Scheduler
     Ollama --> Scheduler
     Llama --> Scheduler
     Victron --> Scheduler
@@ -96,8 +96,8 @@ flowchart LR
 sequenceDiagram
     participant Orchestrator
     participant Selector as Backend Selector
-    participant Adapter as LocalAI Adapter
-    participant Service as LocalAI Service
+    participant Adapter as ollama Adapter
+    participant Service as ollama Service
 
     Orchestrator->>Selector: Evaluate capabilities (model, latency budget, energy mode)
     Selector->>Adapter: Route LLMRequest (with energy policy tag)
@@ -110,23 +110,23 @@ sequenceDiagram
 # # Deliverables
 
 -   **Code**
-    - Adapter implementations in `pkg/backend/localai` and
+    - Adapter implementations in `pkg/backend/ollama` and
         `pkg/backend/ollama`.
     - Scheduler updates in `pkg/orchestrator/policy`.
     - Energy ingest service under `cmd/energy-ingest` with shared
         proto definitions in `proto/energy`.
 -   **Documentation**
-    - Updated PRD and roadmap entries referencing LocalAI/Ollama and
+    - Updated PRD and roadmap entries referencing ollama/Ollama and
         energy-aware policies.
     - Operational runbook sections detailing deployment profiles and
         health checks.
     - Manual validation guide describing mock energy scenarios.
-    - LocalAI container setup reference
-        (`docs/technical/guides/LocalAI_Backend_Integration_Guide.md`).
+    - ollama container setup reference
+        (`docs/technical/guides/ollama_Backend_Integration_Guide.md`).
 -   **Tooling**
-    - Docker profiles (`localai`, `ollama`, `energy`) baked into
+    - Docker profiles (`ollama`, `ollama`, `energy`) baked into
         `docker-bake.hcl`.
-    - Makefile targets: `make test-backend-localai`,
+    - Makefile targets: `make test-backend-ollama`,
         `make test-energy-ingest`.
     - CI pipeline hooks for optional adapter smoke tests (nightly).
 
@@ -134,7 +134,7 @@ sequenceDiagram
 
 -   **Unit Tests**: Table-driven tests covering happy path, error
     propagation, timeout handling, and energy policy negotiation.
--   **Integration Tests**: Dockerized tests that spin up LocalAI/Ollama
+-   **Integration Tests**: Dockerized tests that spin up ollama/Ollama
     containers and replay captured requests; skip in quick runs,
     required in nightly CI.
 -   **Energy Simulation**: Replay Victron MQTT fixtures and CO2 datasets
@@ -182,7 +182,7 @@ sequenceDiagram
 1.  Should the energy ingest service own long-term storage, or should we
     lean on existing observability databases?
 2.  Do we need an abstraction for additional adapters (vLLM, SGLang)
-    before expanding beyond LocalAI/Ollama?
+    before expanding beyond ollama/Ollama?
 3.  What level of UI polish is expected for OpenUI prior to MLP release?
 4.  How should we surface energy-aware controls in headless environments
     (automation, CLI flags)?
@@ -191,7 +191,7 @@ sequenceDiagram
 
 1.  Finalize adapter API definitions and proto updates; circulate for
     review.
-2.  Prototype LocalAI adapter with the qwen2.5-coder model to establish
+2.  Prototype ollama adapter with the qwen2.5-coder model to establish
     parity benchmarks.
 3.  Develop Victron MQTT fixture library and energy mode simulation
     harness.

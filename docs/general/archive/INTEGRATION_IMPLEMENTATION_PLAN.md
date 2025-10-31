@@ -17,10 +17,10 @@ Phase**: Phase 1 - Critical Path Fixes
 `pkg/orchestrator/streaming.go` (300 lines) - NEW -
 `pkg/orchestrator/streaming_test.go` (250 lines) - NEW -
 `pkg/orchestrator/inference_client.go` (modified) - Ollama streaming -
-`pkg/orchestrator/localai_client.go` (modified) - Refactored to use
+`pkg/orchestrator/ollama_client.go` (modified) - Refactored to use
 ParseSSEStream
 
-**Results**: - ✅ Token-by-token streaming for LocalAI and Ollama - ✅
+**Results**: - ✅ Token-by-token streaming for ollama and Ollama - ✅
 Context cancellation support - ✅ Malformed JSON tolerance - ✅ 8 test
 functions, 100% pass rate - ✅ Production-ready implementation
 
@@ -90,7 +90,7 @@ func IsRetryable(err error) bool
     - Wrap errors with classification
     - Use ClassifyHTTPError for API responses
     - Use ClassifyNetworkError for connection errors
-3.  **Update `localai_client.go`**
+3.  **Update `ollama_client.go`**
     - Wrap errors with classification
     - Update retry logic in Generate() to use error classification
     - Remove hardcoded status code checks (use ClassifyHTTPError)
@@ -203,9 +203,9 @@ func HTTPHealthCheck(url string) func(context.Context) error
 
 ------------------------------------------------------------------------
 
-# # Phase 2: LocalAI Frontend Integration (CRITICAL)
+# # Phase 2: ollama Frontend Integration (CRITICAL)
 
-# ## Task 2.1: LocalAI Middleware ⚡ MOST CRITICAL
+# ## Task 2.1: ollama Middleware ⚡ MOST CRITICAL
 
 **Priority**: CRITICAL (Enables orchestration features) **Estimated
 Effort**: 4-6 hours **Dependencies**: Error Classification, Health
@@ -214,19 +214,19 @@ breaker
 
 # ### Design Overview
 
-**Problem Statement**: LocalAI frontend runs independently, bypassing
+**Problem Statement**: ollama frontend runs independently, bypassing
 Fluxibri orchestrator: - No worker tier selection (micro/small/big) - No
 energy-aware routing - No circuit breaker protection - No metrics
 tracking - No retry logic
 
 **Current Architecture**:
 
-    User → LocalAI (port 8080) → llama.cpp → Response
+    User → ollama (port 8080) → llama.cpp → Response
           (bypasses Fluxibri completely)
 
 **Desired Architecture**:
 
-    User → LocalAI Frontend (port 8080)
+    User → ollama Frontend (port 8080)
               ↓
            Fluxibri Middleware (intercepts requests)
               ↓
@@ -239,26 +239,26 @@ tracking - No retry logic
 # ### Implementation Strategy
 
 **Option 1: HTTP Proxy Middleware** (RECOMMENDED) - Create reverse proxy
-that sits between LocalAI and users - Intercepts OpenAI-compatible API
+that sits between ollama and users - Intercepts OpenAI-compatible API
 requests - Routes through Fluxibri orchestrator - Returns responses in
 OpenAI format
 
-**Option 2: LocalAI Plugin** - Modify LocalAI to call Fluxibri as
-backend - Requires LocalAI source changes - Not recommended (upstream
+**Option 2: ollama Plugin** - Modify ollama to call Fluxibri as
+backend - Requires ollama source changes - Not recommended (upstream
 dependency)
 
 **Option 3: API Gateway Pattern** - Create new API service that wraps
-orchestrator - Expose OpenAI-compatible endpoints - LocalAI clients
+orchestrator - Expose OpenAI-compatible endpoints - ollama clients
 point to this instead
 
 **Decision: Option 1 - HTTP Proxy Middleware**
 
-Reasons: - No LocalAI source modifications needed - Transparent to
+Reasons: - No ollama source modifications needed - Transparent to
 users - Can add features incrementally - Easy to test and debug
 
 # ### Implementation Steps
 
-1.  **Create `pkg/localai_middleware/`** package structure
+1.  **Create `pkg/ollama_middleware/`** package structure
 
     - `middleware.go` - Core proxy logic
     - `openai_adapter.go` - OpenAI format conversion
@@ -297,7 +297,7 @@ users - Can add features incrementally - Easy to test and debug
     func StreamOpenAIResponse(w http.ResponseWriter, callback func(string) bool)
     ```
 
-4.  **Create deployment container** (`cmd/localai-middleware/main.go`,
+4.  **Create deployment container** (`cmd/ollama-middleware/main.go`,
     \~150 lines)
 
     - HTTP server on port 8081
@@ -308,13 +308,13 @@ users - Can add features incrementally - Easy to test and debug
 5.  **Update docker-compose.yml**
 
     ``` yaml
-    localai_middleware:
-      image: fluxibri-localai-middleware
+    ollama_middleware:
+      image: fluxibri-ollama-middleware
       ports:
         - "8081:8081"  # Proxy port
       environment:
         ORCHESTRATOR_ADDR: "orchestrator:9000"
-        UPSTREAM_LOCALAI: "http://localai:8080"  # Fallback
+        UPSTREAM_ollama: "http://ollama:8080"  # Fallback
       depends_on:
         - orchestrator
     ```
@@ -329,7 +329,7 @@ users - Can add features incrementally - Easy to test and debug
 
 # ### Expected Outcomes
 
--   ✅ LocalAI requests routed through Fluxibri orchestrator
+-   ✅ ollama requests routed through Fluxibri orchestrator
 -   ✅ Energy-aware worker tier selection working
 -   ✅ Circuit breaker protecting backend services
 -   ✅ Metrics collected for all requests
@@ -339,14 +339,14 @@ users - Can add features incrementally - Easy to test and debug
 # ### Migration Path
 
 **Phase 1: Optional Middleware** (Week 1) - Deploy middleware on port
-8081 - Users can opt-in by changing endpoint - LocalAI port 8080 still
+8081 - Users can opt-in by changing endpoint - ollama port 8080 still
 works (direct access)
 
 **Phase 2: Default Middleware** (Week 2) - Update documentation to use
 port 8081 - Add deprecation notice for port 8080
 
-**Phase 3: Mandatory Middleware** (Week 3) - Disable LocalAI port 8080
-external access - Only middleware can access LocalAI - Full
+**Phase 3: Mandatory Middleware** (Week 3) - Disable ollama port 8080
+external access - Only middleware can access ollama - Full
 orchestration enforced
 
 ------------------------------------------------------------------------
@@ -392,7 +392,7 @@ success: transition to Closed - If failure: transition back to Open
 
 1.  Create `pkg/orchestrator/circuit_breaker.go` (\~200 lines)
 2.  Create `pkg/orchestrator/circuit_breaker_test.go` (\~250 lines)
-3.  Integrate with LocalAIClient.Generate()
+3.  Integrate with ollamaClient.Generate()
 4.  Integrate with OllamaClient.Generate()
 5.  Add metrics for circuit breaker state changes
 
@@ -426,7 +426,7 @@ attempts
 
 1.  Create `pkg/orchestrator/retry.go` (\~150 lines)
 2.  Create `pkg/orchestrator/retry_test.go` (\~200 lines)
-3.  Replace manual retry in localai_client.go:203-281
+3.  Replace manual retry in ollama_client.go:203-281
 4.  Add retry to OllamaClient.Generate()
 
 ------------------------------------------------------------------------
@@ -440,7 +440,7 @@ attempts
 **Day 2 (2-3 hours)**: - ⏸️ Error Classification System (Task 1.2) - ⏸️
 Health Check Dependencies (Task 1.3)
 
-**Day 3-5 (6-8 hours)**: - ⏸️ LocalAI Middleware (Task 2.1) - CRITICAL -
+**Day 3-5 (6-8 hours)**: - ⏸️ ollama Middleware (Task 2.1) - CRITICAL -
 ⏸️ Testing and documentation
 
 # ## Week 2 (Days 6-10)
@@ -464,7 +464,7 @@ testing - ⏸️ Documentation updates
 
 # ## Phase 2 Success Criteria
 
--   [ ] LocalAI requests routed through orchestrator
+-   [ ] ollama requests routed through orchestrator
 -   [ ] Worker tier selection active
 -   [ ] Energy-aware scheduling working
 -   [ ] Metrics collected for all requests
@@ -490,7 +490,7 @@ curl http://localhost:8080/v1/chat/completions \
 # Expected: ClassifiedError with ErrorTypeFatal
 
 # Test service unavailable
-docker stop compose-localai-1
+docker stop compose-ollama-1
 curl http://localhost:8080/v1/chat/completions ...
 # Expected: ClassifiedError with ErrorTypeRetryable
 
@@ -510,7 +510,7 @@ docker restart compose-redis-1
 # Expected: Circuit opens → Health check fails → Circuit closes when Redis recovers
 ```
 
-# ## LocalAI Middleware Validation
+# ## ollama Middleware Validation
 
 ``` bash
 # Query via middleware
@@ -531,7 +531,7 @@ curl http://localhost:8081/metrics
 
 # # Risk Management
 
-# ## Risk: LocalAI Middleware breaks existing clients
+# ## Risk: ollama Middleware breaks existing clients
 
 **Mitigation**: - Deploy on separate port (8081) initially - Maintain
 backward compatibility with port 8080 - Gradual migration path
@@ -554,7 +554,7 @@ on real data
 1.  **This document** - Implementation tracking
 2.  **INTEGRATION_QUICKWINS.md** - Quick wins completed (streaming)
 3.  **Error Classification Guide** - How to use ClassifiedError
-4.  **LocalAI Middleware Guide** - Deployment and configuration
+4.  **ollama Middleware Guide** - Deployment and configuration
 5.  **Troubleshooting Guide** - Common issues and solutions
 
 ------------------------------------------------------------------------

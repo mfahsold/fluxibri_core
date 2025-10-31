@@ -1,0 +1,7951 @@
+{
+  "env_vars": [
+    "ABSOLUTE_TIMEOUT_COMPLEX_SEC",
+    "ABSOLUTE_TIMEOUT_MEDIUM_SEC",
+    "ABSOLUTE_TIMEOUT_SIMPLE_SEC",
+    "API_PORT",
+    "ASK_TIMEOUT",
+    "BIG_MODEL_PATH",
+    "BIG_MODEL_REPO",
+    "BRAVE_API_KEY",
+    "CASCADE_CONFIDENCE_BASE_BIG",
+    "CASCADE_CONFIDENCE_BASE_MICRO",
+    "CASCADE_CONFIDENCE_BASE_SMALL",
+    "CASCADE_CONFIDENCE_LENGTH_PENALTY_MEDIUM",
+    "CASCADE_CONFIDENCE_LENGTH_PENALTY_SHORT",
+    "CASCADE_CONFIDENCE_LENGTH_THRESHOLD_MEDIUM",
+    "CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT",
+    "CASCADE_CONFIDENCE_MAX",
+    "CASCADE_CONFIDENCE_STRUCTURED_TASK_BOOST",
+    "CASCADE_CONFIDENCE_UNCERTAINTY_PENALTY",
+    "CMAKE_BUILD_PARALLEL_LEVEL",
+    "CODER_ALT_MODEL_PATH",
+    "CODER_ALT_MODEL_REPO",
+    "CODER_ALT_PATH",
+    "CODER_MODEL_PATH",
+    "CODER_MODEL_REPO",
+    "CODER_PATH",
+    "COMPLEXITY_COMPLEX_TIMEOUT_SEC",
+    "COMPLEXITY_MEDIUM_TIMEOUT_SEC",
+    "COMPLEXITY_SIMPLE_TIMEOUT_SEC",
+    "COMPOSE_FILE",
+    "COMPOSE_PROFILES",
+    "CTX_BUILD_WARP",
+    "CTX_PERSIST_PATH",
+    "CTX_STORE",
+    "CTX_TOP_K",
+    "EMBEDDING_MODEL_NAME",
+    "ENABLE_KV_CACHE",
+    "ENERGY_MODE",
+    "FLUXIBRI_BACKEND",
+    "FLUXIBRI_DEBUG",
+    "GEMMA2_MODEL_PATH",
+    "GEMMA2_MODEL_REPO",
+    "GEMMA2_PATH",
+    "GRPC_LOGGING",
+    "HEARTBEAT_INTERVAL_SEC",
+    "HF_TOKEN",
+    "HUGGINGFACE_TOKEN",
+    "INACTIVITY_TIMEOUT_COMPLEX_SEC",
+    "INACTIVITY_TIMEOUT_MEDIUM_SEC",
+    "INACTIVITY_TIMEOUT_SIMPLE_SEC",
+    "JOB_QUEUE_BIG",
+    "JOB_QUEUE_MICRO",
+    "JOB_QUEUE_PICO",
+    "JOB_QUEUE_SMALL",
+    "JOB_TIMEOUT_SEC",
+    "LATENT_MODEL_PATH",
+    "LATENT_MODEL_PROVIDER",
+    "LATENT_MODEL_REPO",
+    "LATENT_MODEL_SIZE",
+    "LATENT_MODEL_THREADS",
+    "LATENT_MODEL_VECTOR_DIM",
+    "LATENT_PATH",
+    "LATENT_REASONER_ENABLED",
+    "LATENT_REASONER_HOST",
+    "LATENT_REASONER_PORT",
+    "LLAMA31_MODEL_PATH",
+    "LLAMA31_MODEL_REPO",
+    "LLAMA31_PATH",
+    "LLAMA_ALLOW_WARNINGS",
+    "LLAMA_BATCH_SIZE",
+    "LLAMA_N_GPU_LAYERS",
+    "LLMD_BIG_MODEL",
+    "LLMD_MICRO_MODEL",
+    "LLMD_SMALL_MODEL",
+    "LLM_DEFAULT_MAX_TOKENS",
+    "LOG_FILE",
+    "LOG_LEVEL",
+    "MAKE_JOBS",
+    "MAX_NEW_TOKENS",
+    "MICRO_MODEL_PATH",
+    "MICRO_MODEL_REPO",
+    "MICRO_PATH",
+    "MISTRAL_PATH",
+    "MODEL_CACHE",
+    "NODE_IP",
+    "NODE_REGISTRY_BACKEND",
+    "NODE_ZONE",
+    "OLLAMA_API_KEY",
+    "OLLAMA_CODING_ALT_MODEL",
+    "OLLAMA_CODING_ENABLED",
+    "OLLAMA_CODING_MODEL",
+    "OLLAMA_CODING_TIMEOUT",
+    "OLLAMA_DATA_DIR",
+    "OLLAMA_ENABLED",
+    "OLLAMA_ENDPOINT",
+    "OLLAMA_IMAGE",
+    "OLLAMA_MODEL",
+    "OLLAMA_MODELS",
+    "OLLAMA_OCR_ENABLED",
+    "OLLAMA_OCR_MODEL",
+    "OLLAMA_OCR_TIMEOUT",
+    "OLLAMA_PORT",
+    "OLLAMA_TIMEOUT",
+    "OLLAMA_URL",
+    "ORCHESTRATOR_ADDR",
+    "ORCHESTRATOR_GRPC_PORT",
+    "ORCHESTRATOR_HOST",
+    "PHI3_PATH",
+    "PICO_EMBEDDING_TIMEOUT_SEC",
+    "PICO_QUESTION_TIMEOUT_SEC",
+    "PICO_RETRIEVAL_TIMEOUT_SEC",
+    "QWEN25_MODEL_PATH",
+    "QWEN25_MODEL_REPO",
+    "QWEN25_PATH",
+    "REDIS_HOST",
+    "REDIS_PASSWORD",
+    "REDIS_POOL_SIZE",
+    "REDIS_PORT",
+    "REDIS_URL",
+    "REGISTRY",
+    "RERANK_ENABLE",
+    "RERANK_PROVIDER",
+    "RETRIEVER_ADDR",
+    "RETRIEVER_PORT",
+    "SEARXNG_ENDPOINT",
+    "SEARXNG_FALLBACKS",
+    "SMALL_MODEL_PATH",
+    "SMALL_MODEL_REPO",
+    "STABLE_DIFFUSION_ENABLED",
+    "STABLE_DIFFUSION_ENERGY_COST",
+    "STABLE_DIFFUSION_HEIGHT",
+    "STABLE_DIFFUSION_MODEL",
+    "STABLE_DIFFUSION_STEPS",
+    "STABLE_DIFFUSION_TIMEOUT",
+    "STABLE_DIFFUSION_URL",
+    "STABLE_DIFFUSION_WIDTH",
+    "STREAM_STOP_SEQUENCES",
+    "TAG",
+    "VERBOSE",
+    "VOICE_DEFAULT_LANGUAGE",
+    "VOICE_DEFAULT_VOICE",
+    "VOICE_VAD_THRESHOLD",
+    "WARP_IVF_ENABLED",
+    "WARP_MP4_ENABLED",
+    "WARP_STORE_PATH",
+    "WARP_TAU_ADAPTIVE",
+    "WARP_TAU_ALPHA",
+    "WARP_Y_INDEX_MODE",
+    "WARP_Y_INDEX_NLIST",
+    "WARP_Y_INDEX_NPROBE",
+    "WEB_RESEARCH_ENABLED",
+    "WEB_RESEARCH_MAX_PARALLEL_FETCHES",
+    "WEB_RESEARCH_MAX_SNIPPETS",
+    "WEB_RESEARCH_PROVIDER_PRIORITY",
+    "WORKER_BIG_BACKEND",
+    "WORKER_HEALTH_PORT_BIG",
+    "WORKER_HEALTH_PORT_MICRO",
+    "WORKER_HEALTH_PORT_PICO",
+    "WORKER_HEALTH_PORT_SMALL",
+    "WORKER_MICRO_BACKEND",
+    "WORKER_PICO_BACKEND",
+    "WORKER_SMALL_BACKEND",
+    "WORKER_THREADS"
+  ],
+  "viper_defaults": {
+    "VLLM_ENDPOINT": {
+      "value": "\"http://localhost:8000\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_SERVER_ENDPOINT": {
+      "value": "\"http://localhost:8081\"",
+      "file": "pkg/simpleworker/simpleworker.go"
+    },
+    "REDIS_HOST": {
+      "value": "\"localhost\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "REDIS_PORT": {
+      "value": "6379",
+      "file": "pkg/worker/init/init.go"
+    },
+    "REDIS_POOL_SIZE": {
+      "value": "100",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_POOL_TIMEOUT_MS": {
+      "value": "30000",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_CONTAINER_NAME": {
+      "value": "\"redis-stack\"",
+      "file": "pkg/config/config.go"
+    },
+    "GRPC_KEEPALIVE_TIME_SEC": {
+      "value": "300",
+      "file": "pkg/config/config.go"
+    },
+    "GRPC_KEEPALIVE_TIMEOUT_SEC": {
+      "value": "20",
+      "file": "pkg/config/config.go"
+    },
+    "ORCHESTRATOR_GRPC_PORT": {
+      "value": "9000",
+      "file": "pkg/worker/init/init.go"
+    },
+    "RETRIEVER_PORT": {
+      "value": "9001",
+      "file": "pkg/config/config.go"
+    },
+    "EMBED_GRPC_ADDR": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "EMBED_INSECURE": {
+      "value": "\"0\"",
+      "file": "pkg/config/config.go"
+    },
+    "DOCS_ROOT": {
+      "value": "\"docs\"",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_STORE": {
+      "value": "\"warp\"",
+      "file": "pkg/config/config.go"
+    },
+    "FFMPEG_PATH": {
+      "value": "\"ffmpeg\"",
+      "file": "pkg/config/config.go"
+    },
+    "GO_BINARY": {
+      "value": "\"go\"",
+      "file": "pkg/config/config.go"
+    },
+    "PKG_CONFIG_BIN": {
+      "value": "\"pkg-config\"",
+      "file": "pkg/config/config.go"
+    },
+    "HARDWARE_FILE": {
+      "value": "\"infra/hardware.yaml\"",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_PQ_ENABLED": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_PQ_M": {
+      "value": "16",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_PQ_K": {
+      "value": "256",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_PQ_OPQ": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_PQ_AUTO_THRESHOLD": {
+      "value": "100000",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_QUANTIZE": {
+      "value": "\"auto\"",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_ANN_RECALL_TARGET": {
+      "value": "0.95",
+      "file": "pkg/config/config.go"
+    },
+    "MAKE_JOBS": {
+      "value": "0",
+      "file": "pkg/config/config.go"
+    },
+    "CMAKE_BUILD_PARALLEL_LEVEL": {
+      "value": "0",
+      "file": "pkg/config/config.go"
+    },
+    "NODE_REGISTRY_BACKEND": {
+      "value": "\"file\"",
+      "file": "pkg/config/config.go"
+    },
+    "NODE_REGISTRY_TTL_SEC": {
+      "value": "45",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_PUBSUB_TIMEOUT": {
+      "value": "1.0",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_STREAM_BLOCK_MS": {
+      "value": "5000",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_STREAM_BACKOFF_MS": {
+      "value": "2000",
+      "file": "pkg/config/config.go"
+    },
+    "STREAM_FLUSH_INTERVAL_MS": {
+      "value": "120",
+      "file": "pkg/config/config.go"
+    },
+    "STREAM_FLUSH_CHARS": {
+      "value": "64",
+      "file": "pkg/config/config.go"
+    },
+    "LLM_DEFAULT_MAX_TOKENS": {
+      "value": "512",
+      "file": "pkg/config/config.go"
+    },
+    "FLUXIBRI_BACKEND": {
+      "value": "\"localai\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_ENABLED": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_GATEWAY_HOST": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_GATEWAY_PORT": {
+      "value": "\"8000\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_MICRO_ENDPOINT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_SMALL_ENDPOINT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_BIG_ENDPOINT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_MICRO_MODEL": {
+      "value": "\"meta-llama/Llama-3.2-1B-Instruct\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_SMALL_MODEL": {
+      "value": "\"meta-llama/Llama-3.1-8B-Instruct\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_BIG_MODEL": {
+      "value": "\"meta-llama/Llama-3.1-70B-Instruct\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_API_KEY": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_EMBEDDING_MICRO_ENDPOINT": {
+      "value": "\"http://embed_server:8125/v1/embeddings\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_EMBEDDING_MICRO_MODEL": {
+      "value": "\"sentence-transformers/all-MiniLM-L6-v2\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_EMBEDDING_SMALL_ENDPOINT": {
+      "value": "\"http://ollama:11434/api/embeddings\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_EMBEDDING_SMALL_MODEL": {
+      "value": "\"nomic-ai/nomic-embed-text-v1.5\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_EMBEDDING_LB_STRATEGY": {
+      "value": "\"round-robin\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_EMBEDDING_BATCH_SIZE": {
+      "value": "16",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_EMBEDDING_BATCH_TIMEOUT_MS": {
+      "value": "50",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_RERANKING_ENDPOINT": {
+      "value": "\"http://rerank_server:8126/v1/rerank\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLMD_RERANKING_MODEL": {
+      "value": "\"cross-encoder/ms-marco-MiniLM-L-6-v2\"",
+      "file": "pkg/config/config.go"
+    },
+    "LOCALAI_URL": {
+      "value": "\"http://localhost:8080\"",
+      "file": "pkg/config/config.go"
+    },
+    "LOCALAI_MODEL": {
+      "value": "\"gpt-3.5-turbo\"",
+      "file": "pkg/config/config.go"
+    },
+    "LOCALAI_TIMEOUT": {
+      "value": "\"30s\"",
+      "file": "pkg/config/config.go"
+    },
+    "LOCALAI_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "LOCALAI_ENDPOINT": {
+      "value": "\"http://localhost:8080\"",
+      "file": "pkg/config/config.go"
+    },
+    "LOCALAI_STARTUP_MODEL": {
+      "value": "\"phi-2\"",
+      "file": "pkg/config/config.go"
+    },
+    "LOCALAI_API_KEY": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "STATUS_API_PORT": {
+      "value": "9002",
+      "file": "pkg/config/config.go"
+    },
+    "STATUS_API_CORS_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "OLLAMA_URL": {
+      "value": "\"http://localhost:11434\"",
+      "file": "pkg/config/config.go"
+    },
+    "OLLAMA_MODEL": {
+      "value": "\"qwen2.5:0.5b\"",
+      "file": "pkg/config/config.go"
+    },
+    "OLLAMA_TIMEOUT": {
+      "value": "\"30s\"",
+      "file": "pkg/config/config.go"
+    },
+    "OLLAMA_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "OLLAMA_ENDPOINT": {
+      "value": "\"http://localhost:11434\"",
+      "file": "pkg/config/config.go"
+    },
+    "OLLAMA_API_KEY": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "OLLAMA_MODELS": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WORKER_PICO_BACKEND": {
+      "value": "\"ollama\"",
+      "file": "pkg/config/config.go"
+    },
+    "WORKER_MICRO_BACKEND": {
+      "value": "\"ollama\"",
+      "file": "pkg/config/config.go"
+    },
+    "WORKER_SMALL_BACKEND": {
+      "value": "\"localai\"",
+      "file": "pkg/config/config.go"
+    },
+    "WORKER_BIG_BACKEND": {
+      "value": "\"localai\"",
+      "file": "pkg/config/config.go"
+    },
+    "STREAM_COMPLETION_TIMEOUT_MS": {
+      "value": "120000",
+      "file": "pkg/config/config.go"
+    },
+    "API_PORT": {
+      "value": "8100",
+      "file": "pkg/config/config.go"
+    },
+    "BATCHER_PORT": {
+      "value": "8091",
+      "file": "pkg/config/config.go"
+    },
+    "SEARCH_ENDPOINT_PORT": {
+      "value": "8077",
+      "file": "pkg/config/config.go"
+    },
+    "BRAVE_API_KEY": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "BRAVE_ENDPOINT": {
+      "value": "\"https://api.search.brave.com\"",
+      "file": "pkg/config/config.go"
+    },
+    "SEARXNG_ENDPOINT": {
+      "value": "\"http://searxng:8080/search\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_ENABLED": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_PROVIDER_PRIORITY": {
+      "value": "\"brave,searxng\"",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_BUILD_WARP": {
+      "value": "1",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_CACHE_TTL": {
+      "value": "3600",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_DOC_DIR": {
+      "value": "\"docs\"",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_INCREMENTAL": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_INDEX_REDIS": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_INGEST_LOCK": {
+      "value": "\"fluxibri:ingest:lock\"",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_ONESHOT": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_PERSIST_PATH": {
+      "value": "\"context_builder/.warp.gob\"",
+      "file": "pkg/config/config.go"
+    },
+    "WORKER_THREADS": {
+      "value": "6",
+      "file": "pkg/config/config.go"
+    },
+    "WORKER_INSECURE": {
+      "value": "\"0\"",
+      "file": "pkg/config/config.go"
+    },
+    "JOB_TIMEOUT_SEC": {
+      "value": "180",
+      "file": "pkg/config/config.go"
+    },
+    "JOB_TIMEOUT_MICRO": {
+      "value": "15",
+      "file": "pkg/config/config.go"
+    },
+    "JOB_TIMEOUT_SMALL": {
+      "value": "45",
+      "file": "pkg/config/config.go"
+    },
+    "JOB_TIMEOUT_BIG": {
+      "value": "210",
+      "file": "pkg/config/config.go"
+    },
+    "INACTIVITY_TIMEOUT_SIMPLE_SEC": {
+      "value": "240",
+      "file": "pkg/config/config.go"
+    },
+    "INACTIVITY_TIMEOUT_MEDIUM_SEC": {
+      "value": "330",
+      "file": "pkg/config/config.go"
+    },
+    "INACTIVITY_TIMEOUT_COMPLEX_SEC": {
+      "value": "450",
+      "file": "pkg/config/config.go"
+    },
+    "ABSOLUTE_TIMEOUT_SIMPLE_SEC": {
+      "value": "360",
+      "file": "pkg/config/config.go"
+    },
+    "ABSOLUTE_TIMEOUT_MEDIUM_SEC": {
+      "value": "660",
+      "file": "pkg/config/config.go"
+    },
+    "ABSOLUTE_TIMEOUT_COMPLEX_SEC": {
+      "value": "960",
+      "file": "pkg/config/config.go"
+    },
+    "PROMPT_QUEUE": {
+      "value": "\"prompts\"",
+      "file": "pkg/config/config.go"
+    },
+    "MAX_NEW_TOKENS": {
+      "value": "200",
+      "file": "pkg/config/config.go"
+    },
+    "LOG_LEVEL": {
+      "value": "\"info\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "LOG_FILE": {
+      "value": "\"logs/fluxi.log\"",
+      "file": "pkg/config/config.go"
+    },
+    "LOG_TOKEN_STREAM": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "FLUXIBRI_DEBUG": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENABLE_PPROF": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "PPROF_PORT": {
+      "value": "6060",
+      "file": "pkg/config/config.go"
+    },
+    "PROM_PORT": {
+      "value": "8000",
+      "file": "pkg/config/config.go"
+    },
+    "GRPC_LOGGING": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "EXPOSE_RETRIEVER": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_AUTO_PORT": {
+      "value": "\"0\"",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_RS_PORT": {
+      "value": "6379",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_HEALTH_INTERVAL_SEC": {
+      "value": "10",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_CONF": {
+      "value": "\"./redis.conf\"",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_SERVER_BIN": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_ENABLE_PII_FILTER": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_ENABLE_MODERATION": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_RERANK_PROVIDER": {
+      "value": "\"llama-server\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_RERANK_ENDPOINT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_DOMAIN_ALLOWLIST": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_DOMAIN_DENYLIST": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_WARP_PATH": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONER_PORT": {
+      "value": "\"5001\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "LATENT_REASONER_GRACEFUL_STOP_SEC": {
+      "value": "10",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_STEERING_VECTOR": {
+      "value": "\"/models/cot_steering_vector.bin\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_BATCH_SIZE": {
+      "value": "2048",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_CONTEXT_LEN": {
+      "value": "8192",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_CACHE_PROMPT": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_KEEP_ALIVE": {
+      "value": "-1",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_N_PARALLEL": {
+      "value": "4",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_N_GPU_LAYERS": {
+      "value": "-1",
+      "file": "pkg/config/config.go"
+    },
+    "ENABLE_KV_CACHE": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "VLLM_GPU_MEMORY_UTILIZATION": {
+      "value": "0.85",
+      "file": "pkg/config/config.go"
+    },
+    "VLLM_MAX_MODEL_LEN": {
+      "value": "8192",
+      "file": "pkg/config/config.go"
+    },
+    "VLLM_TENSOR_PARALLEL": {
+      "value": "1",
+      "file": "pkg/config/config.go"
+    },
+    "PROMPT_PREPROCESSOR": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_TELEMETRY_ENABLED": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_TELEMETRY_INTERVAL": {
+      "value": "\"5s\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_TELEMETRY_CACHE": {
+      "value": "\"5s\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_TELEMETRY_HTTP_TIMEOUT": {
+      "value": "\"3s\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_MODE": {
+      "value": "\"eco\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_ENDPOINT": {
+      "value": "\"http://homeassistant.local:8123/api\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_ENDPOINT_TOKEN": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_ENDPOINT_USERNAME": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_ENDPOINT_PASSWORD": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_SOLAR_KEY": {
+      "value": "\"pv_w\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_BATTERY_PERCENT_KEY": {
+      "value": "\"battery_soc\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_BATTERY_AVAILABLE_KEY": {
+      "value": "\"battery_available_mwh\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENERGY_PRICE_KEY": {
+      "value": "\"price_eur_kwh\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_ECO_THRESH": {
+      "value": "20",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_PERF_THRESH": {
+      "value": "70",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_ECO_PV": {
+      "value": "30",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_PERF_PV": {
+      "value": "200",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_PV_FORECAST_URL": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_TARIFF_URL": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_TARIFF_CACHE_MIN": {
+      "value": "10",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_ECO_PRICE": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "ENG_PERF_PRICE": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_MP4_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_IVF_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_CANDIDATE_MULTIPLIER": {
+      "value": "25",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_CANDIDATE_INFLATE": {
+      "value": "16",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_PCA_COMPONENTS": {
+      "value": "8",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_Y_INDEX_MODE": {
+      "value": "\"quantised\"",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_Y_INDEX_NLIST": {
+      "value": "400",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_Y_INDEX_NPROBE": {
+      "value": "400",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_REFINEMENT_MODE": {
+      "value": "\"ycbr\"",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_REFINE_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_REFINE_THRESHOLD": {
+      "value": "0.7",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_REFINEMENT_DIM": {
+      "value": "32",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_REFINEMENT_MULT": {
+      "value": "2",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_TAU_ADAPTIVE": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_TAU_ALPHA": {
+      "value": "0.3",
+      "file": "pkg/config/config.go"
+    },
+    "WARP_ADAPT_TAU": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "RANKER_MODEL_NAME": {
+      "value": "\"cross-encoder/ms-marco-MiniLM-L-6-v2\"",
+      "file": "pkg/config/config.go"
+    },
+    "CTX_TOP_K": {
+      "value": "8",
+      "file": "pkg/config/config.go"
+    },
+    "FOCUS_MODE_SENTENCES": {
+      "value": "1",
+      "file": "pkg/config/config.go"
+    },
+    "FOCUS_MODE_MAX_SENTENCES": {
+      "value": "5",
+      "file": "pkg/config/config.go"
+    },
+    "RERANK_ENABLE": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "RERANK_PROVIDER": {
+      "value": "\"rrf\"",
+      "file": "pkg/config/config.go"
+    },
+    "SUM_MAX_DOCS": {
+      "value": "0",
+      "file": "pkg/config/config.go"
+    },
+    "SUM_CHAR_BUDGET": {
+      "value": "400",
+      "file": "pkg/config/config.go"
+    },
+    "PYRAMID_CONTEXT": {
+      "value": "\"0\"",
+      "file": "pkg/config/config.go"
+    },
+    "CONTEXT_SORT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "REASONING_HINT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "COT_MAX_TOKENS": {
+      "value": "0",
+      "file": "pkg/config/config.go"
+    },
+    "PLANNER_COVERAGE_STOP": {
+      "value": "0.75",
+      "file": "pkg/config/config.go"
+    },
+    "SELF_VERIFY_SYNC_RETRY": {
+      "value": "0",
+      "file": "pkg/config/config.go"
+    },
+    "SELF_VERIFY_TOPK": {
+      "value": "3",
+      "file": "pkg/config/config.go"
+    },
+    "SELF_VERIFY_MIN_RESULTS": {
+      "value": "1",
+      "file": "pkg/config/config.go"
+    },
+    "BIG_MODEL_PATH": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "BIG_MODEL_REPO": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "BATCH_SIZE": {
+      "value": "2048",
+      "file": "pkg/config/config.go"
+    },
+    "BUILD_USER": {
+      "value": "\"builder\"",
+      "file": "pkg/config/config.go"
+    },
+    "BACKEND_CONFIG_PATH": {
+      "value": "\"deploy/config/backends.yaml\"",
+      "file": "pkg/config/config.go"
+    },
+    "CA_CERT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "CONSUMER_GROUP": {
+      "value": "\"fluxibri-workers\"",
+      "file": "pkg/config/config.go"
+    },
+    "CONSUMER_NAME": {
+      "value": "\"worker-default\"",
+      "file": "pkg/config/config.go"
+    },
+    "WORKER_COLD_START_BUFFER_SEC": {
+      "value": "30",
+      "file": "pkg/config/config.go"
+    },
+    "SYSTEM_PROMPT": {
+      "value": "\"You are a helpful, harmless, and honest AI assistant. Provide clear, accurate answers. If you don't know something, say so. If a question is unclear, ask for clarification.\"",
+      "file": "pkg/config/config.go"
+    },
+    "SYSTEM_PROMPT_RAG": {
+      "value": "\"You are an AI assistant specialized in answering questions using provided context. Rules: (1",
+      "file": "pkg/config/config.go"
+    },
+    "SYSTEM_PROMPT_CODE": {
+      "value": "\"You are an expert programmer. When writing code: (1",
+      "file": "pkg/config/config.go"
+    },
+    "SYSTEM_PROMPT_ANALYSIS": {
+      "value": "\"You are a technical expert. For complex problems: (1",
+      "file": "pkg/config/config.go"
+    },
+    "SYSTEM_PROMPT_CREATIVE": {
+      "value": "\"You are a creative writing assistant. Generate engaging, imaginative content with: vivid descriptions, natural dialogue, compelling narratives, consistent tone, and original ideas.\"",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_BASE_MICRO": {
+      "value": "0.5",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_BASE_SMALL": {
+      "value": "0.65",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_BASE_BIG": {
+      "value": "0.8",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_STRUCTURED_TASK_BOOST": {
+      "value": "1.5",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_LENGTH_PENALTY_SHORT": {
+      "value": "0.7",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_LENGTH_PENALTY_MEDIUM": {
+      "value": "0.85",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_UNCERTAINTY_PENALTY": {
+      "value": "0.6",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_MAX": {
+      "value": "0.95",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_THRESHOLD_BASE": {
+      "value": "0.65",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_THRESHOLD_SIMPLE": {
+      "value": "0.7",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_THRESHOLD_MEDIUM": {
+      "value": "0.65",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_THRESHOLD_COMPLEX": {
+      "value": "0.55",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_THRESHOLD_STRICT": {
+      "value": "0.7",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_THRESHOLD_PERMISSIVE": {
+      "value": "0.45",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_PLANNER_MODE": {
+      "value": "\"adaptive\"",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT": {
+      "value": "50",
+      "file": "pkg/config/config.go"
+    },
+    "CASCADE_CONFIDENCE_LENGTH_THRESHOLD_MEDIUM": {
+      "value": "100",
+      "file": "pkg/config/config.go"
+    },
+    "COT_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "COT_TRIGGER": {
+      "value": "\"Let's think step by step. IMPORTANT: Provide a complete, detailed answer - do NOT stop after listing steps. Continue through full reasoning until reaching the final conclusion.\"",
+      "file": "pkg/config/config.go"
+    },
+    "COT_KEYWORDS": {
+      "value": "\"calculate,solve,analyze,why,how many,explain,compare,deduce,reasoning,prove,derive\"",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_COT_ENABLED": {
+      "value": "true",
+      "file": "pkg/config/config.go"
+    },
+    "COMPLEXITY_COT_BENEFIT": {
+      "value": "\"0.35\"",
+      "file": "pkg/config/config.go"
+    },
+    "MIN_P": {
+      "value": "0.05",
+      "file": "pkg/config/config.go"
+    },
+    "MIN_P_MIN_KEEP": {
+      "value": "1",
+      "file": "pkg/config/config.go"
+    },
+    "LLAMA_TRACE_TOKENS": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "FREQUENCY_PENALTY": {
+      "value": "0.0",
+      "file": "pkg/config/config.go"
+    },
+    "PRESENCE_PENALTY": {
+      "value": "0.0",
+      "file": "pkg/config/config.go"
+    },
+    "MIROSTAT_MODE": {
+      "value": "0",
+      "file": "pkg/config/config.go"
+    },
+    "MIROSTAT_TAU": {
+      "value": "8.0",
+      "file": "pkg/config/config.go"
+    },
+    "MIROSTAT_ETA": {
+      "value": "0.1",
+      "file": "pkg/config/config.go"
+    },
+    "DYNAMIC_TEMPERATURE": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "DYNATEMP_LOW": {
+      "value": "0.5",
+      "file": "pkg/config/config.go"
+    },
+    "DYNATEMP_HIGH": {
+      "value": "1.0",
+      "file": "pkg/config/config.go"
+    },
+    "DYNATEMP_EXPONENT": {
+      "value": "1.0",
+      "file": "pkg/config/config.go"
+    },
+    "TEMPERATURE_LAST": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "SAMPLER_PRIORITY": {
+      "value": "[]string{}",
+      "file": "pkg/config/config.go"
+    },
+    "TEMPERATURE": {
+      "value": "0.7",
+      "file": "pkg/config/config.go"
+    },
+    "TOP_P": {
+      "value": "0.9",
+      "file": "pkg/config/config.go"
+    },
+    "TOP_K": {
+      "value": "40",
+      "file": "pkg/config/config.go"
+    },
+    "REPEAT_PENALTY": {
+      "value": "1.1",
+      "file": "pkg/config/config.go"
+    },
+    "REPEAT_LAST_N": {
+      "value": "64",
+      "file": "pkg/config/config.go"
+    },
+    "MICRO_TEMPERATURE": {
+      "value": "viper.GetFloat64(\"TEMPERATURE\"",
+      "file": "pkg/config/config.go"
+    },
+    "SMALL_TEMPERATURE": {
+      "value": "viper.GetFloat64(\"TEMPERATURE\"",
+      "file": "pkg/config/config.go"
+    },
+    "BIG_TEMPERATURE": {
+      "value": "viper.GetFloat64(\"TEMPERATURE\"",
+      "file": "pkg/config/config.go"
+    },
+    "VOICE_WEBRTC_ENABLED": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "VOICE_PARTIAL_INTERVAL_MS": {
+      "value": "800",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_CACHE_TTL": {
+      "value": "5*time.Minute",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_MAX_PARALLEL_FETCHES": {
+      "value": "3",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_USER_AGENT": {
+      "value": "\"FluxibriWebResearch/1.0 (+https://fluxibri.ai",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_ALLOW_ROBOTS_BYPASS": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_MAX_SNIPPETS": {
+      "value": "6",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_FRESHNESS_DEFAULT": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_DEFAULT_LANGUAGE": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_DEFAULT_COUNTRY": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_DEFAULT_TIER": {
+      "value": "\"balanced\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_LOCAL": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_ARCHIVE_TTL": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "WEB_RESEARCH_ARCHIVE_MAX_DOCS": {
+      "value": "200",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONER_ENABLED": {
+      "value": "false",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONING_ENABLE": {
+      "value": "\"1\"",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONER_ADDR": {
+      "value": "\"localhost:9105\"",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONER_ENDPOINT": {
+      "value": "\"http://localhost:5001/reason\"",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONING_MODE": {
+      "value": "\"auto\"",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_CONFIDENCE_ACCEPT": {
+      "value": "0.78",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONING_THRESHOLD": {
+      "value": "0.3",
+      "file": "pkg/config/config.go"
+    },
+    "LATENT_REASONING_MIN_DOCS": {
+      "value": "0",
+      "file": "pkg/config/config.go"
+    },
+    "VOICE_WAKE_FILE": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "GGML_VULKAN_DEVICE": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "GGML_USE_VULKAN": {
+      "value": "\"false\"",
+      "file": "pkg/config/config.go"
+    },
+    "GGML_ATTACH_OPENCL": {
+      "value": "\"\"",
+      "file": "pkg/config/config.go"
+    },
+    "REDIS_ADDR": {
+      "value": "\"localhost:6379\"",
+      "file": "cmd/worker_batcher/main.go"
+    },
+    "AXERA_DEVICE_ID": {
+      "value": "-1",
+      "file": "pkg/config/config.go"
+    },
+    "AXERA_INFERENCE_MODE": {
+      "value": "\"AUTO\"",
+      "file": "pkg/config/config.go"
+    },
+    "AXERA_SERVER_URL": {
+      "value": "\"http://127.0.0.1:8000\"",
+      "file": "pkg/config/config.go"
+    },
+    "HTTP_PORT": {
+      "value": "8080",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "HTTP_ADDR": {
+      "value": "\"0.0.0.0\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "HTTP_READ_TIMEOUT": {
+      "value": "\"30s\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "HTTP_WRITE_TIMEOUT": {
+      "value": "\"30s\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "ORCHESTRATOR_GRPC_ADDR": {
+      "value": "\"localhost:9000\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "ORCHESTRATOR_GRPC_INSECURE": {
+      "value": "true",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "ORCHESTRATOR_TIMEOUT": {
+      "value": "\"5m\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "TLS_ENABLED": {
+      "value": "false",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "TLS_CERT_FILE": {
+      "value": "\"certs/server.crt\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "TLS_KEY_FILE": {
+      "value": "\"certs/server.key\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "LOG_FORMAT": {
+      "value": "\"json\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "API_VERSION": {
+      "value": "\"v1\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "API_CORS_ALLOWED_ORIGINS": {
+      "value": "\"*\"",
+      "file": "pkg/config/v2_defaults.go"
+    },
+    "JOB_QUEUE_MICRO": {
+      "value": "\"jobs.micro\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "JOB_QUEUE_SMALL": {
+      "value": "\"jobs.small\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "JOB_QUEUE_BIG": {
+      "value": "\"jobs.big\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "JOB_QUEUE_PICO": {
+      "value": "\"jobs.pico\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "WORKER_HEALTH_PORT_MICRO": {
+      "value": "8083",
+      "file": "pkg/worker/init/init.go"
+    },
+    "WORKER_HEALTH_PORT_SMALL": {
+      "value": "8082",
+      "file": "pkg/worker/init/init.go"
+    },
+    "WORKER_HEALTH_PORT_BIG": {
+      "value": "8081",
+      "file": "pkg/worker/init/init.go"
+    },
+    "WORKER_HEALTH_PORT_PICO": {
+      "value": "8084",
+      "file": "pkg/worker/init/init.go"
+    },
+    "LATENT_REASONER_HOST": {
+      "value": "\"localhost\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "LATENT_MODEL_SIZE": {
+      "value": "32",
+      "file": "pkg/worker/init/init_integration_test.go"
+    },
+    "LATENT_MODEL_VECTOR_DIM": {
+      "value": "256",
+      "file": "pkg/worker/init/init.go"
+    },
+    "VOICE_DEFAULT_LANGUAGE": {
+      "value": "\"en\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "VOICE_DEFAULT_VOICE": {
+      "value": "\"default\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "VOICE_VAD_THRESHOLD": {
+      "value": "0.5",
+      "file": "pkg/worker/init/init.go"
+    },
+    "ORCHESTRATOR_HOST": {
+      "value": "\"localhost\"",
+      "file": "pkg/worker/init/init.go"
+    },
+    "PICO_RETRIEVAL_TIMEOUT_SEC": {
+      "value": "3",
+      "file": "pkg/worker/operations/pico.go"
+    },
+    "PICO_EMBEDDING_TIMEOUT_SEC": {
+      "value": "2",
+      "file": "pkg/worker/operations/pico.go"
+    },
+    "PICO_QUESTION_TIMEOUT_SEC": {
+      "value": "1",
+      "file": "pkg/worker/operations/pico.go"
+    }
+  },
+  "viper_lookups": {
+    "LLAMA_ALLOW_WARNINGS": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 56
+      }
+    ],
+    "GGML_VULKAN_DEVICE": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 81
+      }
+    ],
+    "GGML_USE_VULKAN": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 84
+      }
+    ],
+    "GGML_ATTACH_OPENCL": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 87
+      }
+    ],
+    "LLAMA_N_GPU_LAYERS": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 160
+      }
+    ],
+    "LLAMA_BATCH_SIZE": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 198
+      }
+    ],
+    "WORKER_THREADS": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 209
+      },
+      {
+        "file": "pkg/llm_service/onnx.go",
+        "line": 63
+      }
+    ],
+    "LLAMA_FLASH_ATTN": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 224
+      }
+    ],
+    "LLAMA_ROPE_FREQ_BASE": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 232
+      }
+    ],
+    "LLAMA_ROPE_FREQ_SCALE": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 236
+      }
+    ],
+    "LLAMA_CONTEXT_LEN": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 284
+      }
+    ],
+    "TEMPERATURE": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 445
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 524
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 799
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 800
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 801
+      }
+    ],
+    "TOP_P": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 446
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 527
+      }
+    ],
+    "TOP_K": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 447
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 526
+      }
+    ],
+    "REPEAT_PENALTY": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 448
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 528
+      }
+    ],
+    "LLAMA_TRACE_TOKENS": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 457
+      }
+    ],
+    "REPEAT_LAST_N": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 529
+      }
+    ],
+    "MIN_P": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 534
+      }
+    ],
+    "MIN_P_MIN_KEEP": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 535
+      }
+    ],
+    "FREQUENCY_PENALTY": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 539
+      }
+    ],
+    "PRESENCE_PENALTY": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 540
+      }
+    ],
+    "TEMPERATURE_LAST": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 546
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/pkg/llm_service/llama_native.go",
+        "line": 610
+      }
+    ],
+    "ENABLE_STREAMING": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_small/main.go",
+        "line": 54
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_small/main.go",
+        "line": 99
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 84
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 718
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_big/main.go",
+        "line": 66
+      }
+    ],
+    "FLUXIBRI_BACKEND": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_small/main.go",
+        "line": 77
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_big/main.go",
+        "line": 44
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 662
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 727
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 752
+      },
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 211
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 1844
+      },
+      {
+        "file": "pkg/config/migration.go",
+        "line": 197
+      },
+      {
+        "file": "pkg/buildtags/buildtags.go",
+        "line": 27
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1058
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1586
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 103
+      }
+    ],
+    "LATENT_MODEL_LATENT_SIZE": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 221
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 488
+      }
+    ],
+    "LATENT_MODEL_VECTOR_DIM": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 226
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 45
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 493
+      }
+    ],
+    "WORKER_MICRO_LATENT_MODEL": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 235
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 502
+      }
+    ],
+    "LATENT_MODEL_PATH": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 237
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 688
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 504
+      }
+    ],
+    "WORKER_MICRO_LATENT_DECODE_MODEL": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 239
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 506
+      }
+    ],
+    "LATENT_DECODE_MODEL_PATH": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 241
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 508
+      }
+    ],
+    "LATENT_MODEL_DECODE_MODEL_PATH": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 245
+      }
+    ],
+    "LATENT_MODEL_DECODE_PATH": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 251
+      }
+    ],
+    "LATENT_MODEL_PANEL_INPUT": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 269
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 516
+      }
+    ],
+    "LATENT_MODEL_LATENT_OUTPUT": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 270
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 517
+      }
+    ],
+    "LATENT_MODEL_DECODE_INPUT": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 271
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 518
+      }
+    ],
+    "LATENT_MODEL_DECODE_QUESTION": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 272
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 519
+      }
+    ],
+    "LATENT_MODEL_DECODE_OUTPUT": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 273
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 520
+      }
+    ],
+    "LATENT_MODEL_PROVIDER": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 274
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 521
+      },
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 54
+      }
+    ],
+    "LATENT_MODEL_THREADS": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 276
+      }
+    ],
+    "LATENT_REASONER_HOST": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 583
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 54
+      }
+    ],
+    "LATENT_REASONER_PORT": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main.go",
+        "line": 587
+      },
+      {
+        "file": "pkg/worker/init/init_integration_test.go",
+        "line": 167
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 58
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 776
+      }
+    ],
+    "REDIS_STREAMING_HOST": [
+      {
+        "file": "pkg/workerbase/base.go",
+        "line": 272
+      }
+    ],
+    "REDIS_HOST": [
+      {
+        "file": "pkg/workerbase/base.go",
+        "line": 274
+      },
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 151
+      },
+      {
+        "file": "pkg/config/migration.go",
+        "line": 199
+      },
+      {
+        "file": "pkg/config/load_all_test.go",
+        "line": 43
+      },
+      {
+        "file": "pkg/voiceworker/worker.go",
+        "line": 59
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 147
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3910
+      },
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 258
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 137
+      },
+      {
+        "file": "cmd/hardware_inventory/main.go",
+        "line": 42
+      },
+      {
+        "file": "cmd/setup_rs_index/main.go",
+        "line": 28
+      },
+      {
+        "file": "cmd/apifetcher/main.go",
+        "line": 63
+      },
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 403
+      }
+    ],
+    "ORCHESTRATOR_HOST": [
+      {
+        "file": "pkg/workerbase/base.go",
+        "line": 282
+      },
+      {
+        "file": "pkg/workerutil/orchestrator_discovery.go",
+        "line": 25
+      },
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 71
+      },
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 267
+      },
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 62
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 775
+      },
+      {
+        "file": "cmd/fluxibri/tui_monitor.go",
+        "line": 243
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1782
+      },
+      {
+        "file": "cmd/fluxibri/commands/common.go",
+        "line": 237
+      }
+    ],
+    "ORCHESTRATOR_GRPC_PORT": [
+      {
+        "file": "pkg/workerbase/base.go",
+        "line": 287
+      },
+      {
+        "file": "pkg/workerutil/orchestrator_discovery.go",
+        "line": 26
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 1192
+      },
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 268
+      },
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 66
+      }
+    ],
+    "WORKER_NAME": [
+      {
+        "file": "pkg/workerbase/base.go",
+        "line": 405
+      }
+    ],
+    "IP_DETECT_HOST": [
+      {
+        "file": "pkg/workerutil/workerutil.go",
+        "line": 181
+      }
+    ],
+    "SMALL_MODEL_REPO": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 25
+      }
+    ],
+    "SMALL_MODEL_PATH": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 26
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 671
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 733
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 744
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 758
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 785
+      },
+      {
+        "file": "pkg/voice/status.go",
+        "line": 127
+      },
+      {
+        "file": "pkg/worker/operations/standard.go",
+        "line": 178
+      },
+      {
+        "file": "cmd/menu/main.go",
+        "line": 44
+      },
+      {
+        "file": "cmd/embed_server/backend_onnx.go",
+        "line": 26
+      }
+    ],
+    "SMALL_MODEL_SHA256": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 27
+      }
+    ],
+    "MICRO_MODEL_REPO": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 28
+      }
+    ],
+    "MICRO_MODEL_PATH": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 29
+      }
+    ],
+    "MICRO_MODEL_SHA256": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 30
+      }
+    ],
+    "BIG_MODEL_REPO": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 31
+      }
+    ],
+    "BIG_MODEL_PATH": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 32
+      },
+      {
+        "file": "pkg/worker/operations/big.go",
+        "line": 182
+      },
+      {
+        "file": "cmd/menu/main.go",
+        "line": 47
+      },
+      {
+        "file": "cmd/fluxibri/check.go",
+        "line": 117
+      }
+    ],
+    "BIG_MODEL_SHA256": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 33
+      }
+    ],
+    "ONNX_MODEL_REPO": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 34
+      }
+    ],
+    "ONNX_MODEL_PATH": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 35
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 742
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 110
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 115
+      },
+      {
+        "file": "cmd/embed_server/backend_onnx.go",
+        "line": 23
+      }
+    ],
+    "ONNX_MODEL_SHA256": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 36
+      }
+    ],
+    "MODELS_FILE": [
+      {
+        "file": "pkg/modelupdate/modelupdate_test.go",
+        "line": 101
+      },
+      {
+        "file": "pkg/modelupdate/modelupdate.go",
+        "line": 221
+      }
+    ],
+    "BITNET_CLI": [
+      {
+        "file": "pkg/llm_service/bitnet_native.go",
+        "line": 37
+      }
+    ],
+    "BITNET_STDIN": [
+      {
+        "file": "pkg/llm_service/bitnet_native.go",
+        "line": 73
+      }
+    ],
+    "LOCALAI_ENDPOINT": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 676
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 2028
+      }
+    ],
+    "LOCALAI_MODEL": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 677
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 707
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 2036
+      }
+    ],
+    "LOCALAI_STARTUP_MODEL": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 679
+      },
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 710
+      }
+    ],
+    "LOCALAI_API_KEY": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 681
+      }
+    ],
+    "OLLAMA_ENDPOINT": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 703
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 2136
+      }
+    ],
+    "OLLAMA_API_KEY": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 704
+      }
+    ],
+    "OLLAMA_MODEL": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 705
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 2144
+      }
+    ],
+    "VLLM_ENDPOINT": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 768
+      }
+    ],
+    "LLAMA_SERVER_ENDPOINT": [
+      {
+        "file": "pkg/llm_service/service.go",
+        "line": 774
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 1562
+      },
+      {
+        "file": "pkg/config/migration.go",
+        "line": 198
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 200
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 130
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 784
+      }
+    ],
+    "SYSTEM_PROMPT_RAG": [
+      {
+        "file": "pkg/llm_service/prompt_preprocessor.go",
+        "line": 27
+      }
+    ],
+    "SYSTEM_PROMPT": [
+      {
+        "file": "pkg/llm_service/prompt_preprocessor.go",
+        "line": 33
+      },
+      {
+        "file": "cmd/fluxibri/commands/common.go",
+        "line": 40
+      }
+    ],
+    "COT_ENABLED": [
+      {
+        "file": "pkg/llm_service/prompt_preprocessor.go",
+        "line": 39
+      }
+    ],
+    "COT_TRIGGER": [
+      {
+        "file": "pkg/llm_service/prompt_preprocessor.go",
+        "line": 44
+      }
+    ],
+    "COT_KEYWORDS": [
+      {
+        "file": "pkg/llm_service/prompt_preprocessor.go",
+        "line": 57
+      }
+    ],
+    "WARP_STORE_PATH": [
+      {
+        "file": "pkg/retriever/warp_backend.go",
+        "line": 30
+      },
+      {
+        "file": "pkg/config/context_paths.go",
+        "line": 30
+      },
+      {
+        "file": "pkg/config/context_paths.go",
+        "line": 53
+      },
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 529
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 636
+      }
+    ],
+    "REDIS_RS_HOST": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 149
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3908
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 135
+      },
+      {
+        "file": "cmd/setup_rs_index/main.go",
+        "line": 26
+      },
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 401
+      }
+    ],
+    "REDIS_RS_PORT": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 156
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3915
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 142
+      },
+      {
+        "file": "cmd/setup_rs_index/main.go",
+        "line": 33
+      },
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 408
+      }
+    ],
+    "REDIS_PORT": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 158
+      },
+      {
+        "file": "pkg/config/config_test.go",
+        "line": 102
+      },
+      {
+        "file": "pkg/config/load_all_test.go",
+        "line": 44
+      },
+      {
+        "file": "pkg/voiceworker/worker.go",
+        "line": 63
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 148
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3917
+      },
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 259
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 144
+      },
+      {
+        "file": "cmd/hardware_inventory/main.go",
+        "line": 46
+      },
+      {
+        "file": "cmd/setup_rs_index/main.go",
+        "line": 35
+      },
+      {
+        "file": "cmd/apifetcher/main.go",
+        "line": 67
+      },
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 410
+      }
+    ],
+    "RS_INDEX_NAME": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 163
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 149
+      },
+      {
+        "file": "cmd/setup_rs_index/main.go",
+        "line": 40
+      },
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 415
+      }
+    ],
+    "CTX_DOC_DIR": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 192
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 33
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 208
+      }
+    ],
+    "MEMVID_PATH": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 196
+      }
+    ],
+    "FLUXIBRI_RETRIEVER_TOPK": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 484
+      }
+    ],
+    "CTX_STORE": [
+      {
+        "file": "pkg/retriever/service.go",
+        "line": 563
+      },
+      {
+        "file": "pkg/retriever/service_test.go",
+        "line": 492
+      },
+      {
+        "file": "pkg/retriever/service_test.go",
+        "line": 538
+      },
+      {
+        "file": "cmd/fluxibri/embed_boot.go",
+        "line": 26
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1358
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3042
+      },
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 29
+      },
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 31
+      }
+    ],
+    "CACHE_DIR": [
+      {
+        "file": "pkg/builder/setup.go",
+        "line": 70
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 303
+      }
+    ],
+    "REGISTRY": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 52
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 251
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 332
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 377
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 553
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 822
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1066
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 2406
+      }
+    ],
+    "REGISTRY_HOST": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 231
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 271
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 333
+      },
+      {
+        "file": "cmd/fluxibri/doctor.go",
+        "line": 131
+      }
+    ],
+    "REGISTRY_PORT": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 235
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 275
+      },
+      {
+        "file": "pkg/builder/build.go",
+        "line": 337
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 807
+      },
+      {
+        "file": "cmd/fluxibri/doctor.go",
+        "line": 135
+      }
+    ],
+    "RUN_TESTS": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 284
+      }
+    ],
+    "TAG": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 320
+      },
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 174
+      },
+      {
+        "file": "pkg/config/version.go",
+        "line": 23
+      },
+      {
+        "file": "cmd/fluxibri/tui_theme.go",
+        "line": 154
+      }
+    ],
+    "CACHE_REGISTRY": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 375
+      }
+    ],
+    "ENABLE_CACHE_REGISTRY": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 376
+      }
+    ],
+    "CACHE_TAG": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 382
+      }
+    ],
+    "BUILDX_BAKE_ENTITLEMENTS_FS": [
+      {
+        "file": "pkg/builder/build.go",
+        "line": 385
+      }
+    ],
+    "BACKCHANNEL_CHANNEL": [
+      {
+        "file": "pkg/backchannel/client.go",
+        "line": 101
+      },
+      {
+        "file": "pkg/backchannel/service.go",
+        "line": 34
+      }
+    ],
+    "LOG_FORCE_JSON": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 40
+      }
+    ],
+    "LOG_FORCE_CONSOLE": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 43
+      }
+    ],
+    "LOG_LEVEL": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 106
+      },
+      {
+        "file": "cmd/axera-worker/main.go",
+        "line": 44
+      },
+      {
+        "file": "cmd/warp-analysis-mcp/main.go",
+        "line": 34
+      }
+    ],
+    "LOG_FORMAT": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 110
+      }
+    ],
+    "FLUXIBRI_ENV": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 164
+      }
+    ],
+    "ENVIRONMENT": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 166
+      }
+    ],
+    "FLUXIBRI_VERSION": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 172
+      },
+      {
+        "file": "pkg/config/version.go",
+        "line": 20
+      },
+      {
+        "file": "cmd/fluxibri/tui_theme.go",
+        "line": 150
+      }
+    ],
+    "VERSION": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 173
+      }
+    ],
+    "GIT_SHA": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 180
+      },
+      {
+        "file": "pkg/config/version.go",
+        "line": 26
+      }
+    ],
+    "GIT_COMMIT": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 181
+      },
+      {
+        "file": "pkg/config/version.go",
+        "line": 29
+      }
+    ],
+    "SERVICE_NAME": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 187
+      }
+    ],
+    "OTEL_SERVICE_NAME": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 188
+      },
+      {
+        "file": "pkg/otel/otel.go",
+        "line": 29
+      }
+    ],
+    "FLUXIBRI_SERVICE": [
+      {
+        "file": "pkg/logging/zaplogger.go",
+        "line": 189
+      }
+    ],
+    "DOCS_ROOT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1003
+      }
+    ],
+    "MODEL_CACHE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1009
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 152
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 714
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 724
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 735
+      }
+    ],
+    "NODE_REGISTRY_BACKEND": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1027
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1328
+      }
+    ],
+    "NODE_REGISTRY_TTL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1041
+      }
+    ],
+    "NODE_REGISTRY_TTL_SEC": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1044
+      }
+    ],
+    "SERVICE_REGISTRY_TTL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1058
+      }
+    ],
+    "SERVICE_REGISTRY_TTL_SEC": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1061
+      }
+    ],
+    "SERVICE_REGISTRY_DISCOVER_TIMEOUT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1069
+      }
+    ],
+    "SERVICE_REGISTRY_DISCOVER_TIMEOUT_MS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1072
+      }
+    ],
+    "SERVICE_REGISTRY_HEARTBEAT_INTERVAL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1080
+      }
+    ],
+    "ORCHESTRATOR_ADVERTISE_ADDR": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1096
+      }
+    ],
+    "SERVICE_INSTANCE_ID": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1106
+      }
+    ],
+    "MDNS_SERVICE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1150
+      }
+    ],
+    "MDNS_DOMAIN": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1159
+      }
+    ],
+    "MDNS_DISCOVER_TIMEOUT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1171
+      }
+    ],
+    "MDNS_DISCOVER_TIMEOUT_MS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1174
+      }
+    ],
+    "MDNS_HOSTNAME": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1182
+      }
+    ],
+    "RETRIEVER_ADDR": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1197
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 230
+      }
+    ],
+    "PROM_PORT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1210
+      },
+      {
+        "file": "cmd/fluxibri/dev_stack_test.go",
+        "line": 64
+      }
+    ],
+    "COMPLEXITY_PLANNER_MODE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1301
+      }
+    ],
+    "WEB_RESEARCH_ENABLED": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1360
+      }
+    ],
+    "LATENT_REASONER_ENABLED": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1364
+      }
+    ],
+    "LATENT_REASONING_ENABLE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1369
+      }
+    ],
+    "LATENT_REASONING_MODE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1376
+      },
+      {
+        "file": "pkg/orchestrator/server_latent_test.go",
+        "line": 13
+      },
+      {
+        "file": "pkg/orchestrator/server_latent_test.go",
+        "line": 22
+      },
+      {
+        "file": "pkg/orchestrator/server_latent_test.go",
+        "line": 31
+      },
+      {
+        "file": "pkg/orchestrator/server_latent_test.go",
+        "line": 46
+      }
+    ],
+    "LATENT_REASONER_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1386
+      }
+    ],
+    "LATENT_REASONER_MODES": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1391
+      }
+    ],
+    "LATENT_REASONER_ADDR": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1400
+      },
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 467
+      }
+    ],
+    "WEB_RESEARCH_PROVIDER_PRIORITY": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1447
+      }
+    ],
+    "WEB_RESEARCH_CACHE_TTL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1486
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 1488
+      }
+    ],
+    "WEB_RESEARCH_MAX_PARALLEL_FETCHES": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1497
+      }
+    ],
+    "WEB_RESEARCH_MAX_SNIPPETS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1501
+      }
+    ],
+    "WEB_RESEARCH_USER_AGENT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1505
+      }
+    ],
+    "BRAVE_API_KEY": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1509
+      }
+    ],
+    "BRAVE_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1510
+      }
+    ],
+    "SEARXNG_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1514
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 4599
+      }
+    ],
+    "SEARXNG_API_KEY": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1515
+      }
+    ],
+    "SEARXNG_FALLBACKS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1516
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 4665
+      }
+    ],
+    "WEB_RESEARCH_DEFAULT_TIER": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1517
+      }
+    ],
+    "WEB_RESEARCH_ARCHIVE_TTL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1522
+      }
+    ],
+    "WEB_RESEARCH_ARCHIVE_MAX_DOCS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1527
+      }
+    ],
+    "WEB_RESEARCH_ARCHIVE_BACKENDS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1531
+      }
+    ],
+    "WEB_RESEARCH_WARP_PATH": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1535
+      }
+    ],
+    "WEB_RESEARCH_DOMAIN_ALLOWLIST": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1543
+      }
+    ],
+    "WEB_RESEARCH_DOMAIN_DENYLIST": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1544
+      }
+    ],
+    "WEB_RESEARCH_ENABLE_PII_FILTER": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1545
+      }
+    ],
+    "WEB_RESEARCH_ENABLE_MODERATION": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1546
+      }
+    ],
+    "WEB_RESEARCH_RERANK_PROVIDER": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1554
+      }
+    ],
+    "WEB_RESEARCH_RERANK_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1558
+      }
+    ],
+    "LLAMA_RERANK_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1560
+      }
+    ],
+    "WEB_RESEARCH_LOCAL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1568
+      }
+    ],
+    "SEARCH_ENDPOINT_PORT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1569
+      }
+    ],
+    "WEB_RESEARCH_ALLOW_ROBOTS_BYPASS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1598
+      }
+    ],
+    "VOICE_WEBRTC_ENABLED": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1645
+      },
+      {
+        "file": "pkg/buildtags/buildtags.go",
+        "line": 44
+      },
+      {
+        "file": "cmd/fluxibri/tui_config.go",
+        "line": 108
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1490
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1490
+      }
+    ],
+    "VOICE_SIGNAL_TOKEN": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1650
+      }
+    ],
+    "PEP_TALK": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1668
+      }
+    ],
+    "FANTASY_WORLD": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1669
+      }
+    ],
+    "STREAM_FLUSH_INTERVAL_MS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1695
+      }
+    ],
+    "STREAM_FLUSH_CHARS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1704
+      }
+    ],
+    "STREAM_PROGRESS_INTERVAL_MS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1716
+      }
+    ],
+    "STREAM_PROGRESS_TOKENS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1728
+      }
+    ],
+    "STREAM_STOP_SEQUENCES": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1755
+      }
+    ],
+    "WORKER_MAX_RETRIES": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1791
+      }
+    ],
+    "JOB_DEAD_STREAM": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1810
+      }
+    ],
+    "MODEL_CACHE_SERVER": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1821
+      }
+    ],
+    "DEVUP_TEST": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1842
+      }
+    ],
+    "GRPC_CERT_FILE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1847
+      },
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 41
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 787
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3206
+      }
+    ],
+    "GRPC_KEY_FILE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1850
+      },
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 46
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 788
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3207
+      }
+    ],
+    "GRPC_CA_FILE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1853
+      },
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 35
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 789
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3211
+      }
+    ],
+    "BACKEND_CONFIG_PATH": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1927
+      }
+    ],
+    "backend_registry": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1944
+      }
+    ],
+    "MAKE_JOBS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1975
+      }
+    ],
+    "CMAKE_BUILD_PARALLEL_LEVEL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1981
+      }
+    ],
+    "EMBED_GRPC_ADDR": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1995
+      },
+      {
+        "file": "pkg/buildtags/buildtags.go",
+        "line": 49
+      },
+      {
+        "file": "pkg/embedding/embed_select.go",
+        "line": 124
+      },
+      {
+        "file": "cmd/fluxibri/embed_boot.go",
+        "line": 20
+      },
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 22
+      }
+    ],
+    "EMBED_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1996
+      }
+    ],
+    "WARP_EMBED_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 1997
+      },
+      {
+        "file": "pkg/embedding/phi_mini_test.go",
+        "line": 117
+      },
+      {
+        "file": "pkg/embedding/phi_mini_test.go",
+        "line": 153
+      },
+      {
+        "file": "pkg/embedding/phi_mini.go",
+        "line": 69
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 154
+      },
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 47
+      }
+    ],
+    "EMBED_INSECURE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2005
+      },
+      {
+        "file": "pkg/embedding/embed_grpc.go",
+        "line": 73
+      },
+      {
+        "file": "pkg/embedding/embed_grpc.go",
+        "line": 118
+      }
+    ],
+    "LOCALAI_URL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2026
+      },
+      {
+        "file": "cmd/orchestrator-status-api/main.go",
+        "line": 241
+      },
+      {
+        "file": "cmd/orchestrator-status-api/main.go",
+        "line": 384
+      }
+    ],
+    "LOCALAI_TIMEOUT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2042
+      }
+    ],
+    "LOCALAI_ENABLED": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2057
+      }
+    ],
+    "LLMD_ENABLED": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2063
+      },
+      {
+        "file": "pkg/orchestrator/mode.go",
+        "line": 49
+      },
+      {
+        "file": "pkg/orchestrator/worker_cascade.go",
+        "line": 470
+      }
+    ],
+    "LLMD_API_KEY": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2068
+      },
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 608
+      }
+    ],
+    "LLMD_EMBEDDING_MICRO_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2073
+      },
+      {
+        "file": "pkg/orchestrator/embedding_router_test.go",
+        "line": 33
+      }
+    ],
+    "LLMD_EMBEDDING_MICRO_MODEL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2078
+      },
+      {
+        "file": "pkg/orchestrator/embedding_router_test.go",
+        "line": 35
+      }
+    ],
+    "LLMD_EMBEDDING_SMALL_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2083
+      },
+      {
+        "file": "pkg/orchestrator/embedding_router_test.go",
+        "line": 34
+      }
+    ],
+    "LLMD_EMBEDDING_SMALL_MODEL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2088
+      },
+      {
+        "file": "pkg/orchestrator/embedding_router_test.go",
+        "line": 36
+      }
+    ],
+    "LLMD_RERANKING_ENDPOINT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2093
+      }
+    ],
+    "LLMD_RERANKING_MODEL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2098
+      }
+    ],
+    "LLMD_EMBEDDING_LB_STRATEGY": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2103
+      },
+      {
+        "file": "pkg/orchestrator/embedding_router_test.go",
+        "line": 37
+      }
+    ],
+    "LLMD_EMBEDDING_BATCH_SIZE": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2112
+      }
+    ],
+    "LLMD_EMBEDDING_BATCH_TIMEOUT_MS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2121
+      }
+    ],
+    "OLLAMA_URL": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2134
+      },
+      {
+        "file": "pkg/embedding/ollama.go",
+        "line": 44
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 141
+      },
+      {
+        "file": "cmd/orchestrator-status-api/main.go",
+        "line": 251
+      },
+      {
+        "file": "cmd/orchestrator-status-api/main.go",
+        "line": 385
+      }
+    ],
+    "OLLAMA_MODELS": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2147
+      }
+    ],
+    "OLLAMA_TIMEOUT": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2162
+      }
+    ],
+    "OLLAMA_ENABLED": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2177
+      }
+    ],
+    "WORKER_PICO_BACKEND": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2185
+      }
+    ],
+    "WORKER_MICRO_BACKEND": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2191
+      }
+    ],
+    "WORKER_SMALL_BACKEND": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2197
+      }
+    ],
+    "WORKER_BIG_BACKEND": [
+      {
+        "file": "pkg/config/config.go",
+        "line": 2203
+      }
+    ],
+    "LATENT_WARP_STORE_PATH": [
+      {
+        "file": "pkg/config/load_all_test.go",
+        "line": 148
+      },
+      {
+        "file": "pkg/config/context_paths.go",
+        "line": 82
+      },
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 527
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 634
+      }
+    ],
+    "HTTP_PORT": [
+      {
+        "file": "pkg/config/v2_defaults.go",
+        "line": 43
+      }
+    ],
+    "HTTP_ADDR": [
+      {
+        "file": "pkg/config/v2_defaults.go",
+        "line": 48
+      }
+    ],
+    "ORCHESTRATOR_GRPC_ADDR": [
+      {
+        "file": "pkg/config/v2_defaults.go",
+        "line": 53
+      }
+    ],
+    "ORCHESTRATOR_GRPC_INSECURE": [
+      {
+        "file": "pkg/config/v2_defaults.go",
+        "line": 58
+      }
+    ],
+    "TLS_ENABLED": [
+      {
+        "file": "pkg/config/v2_defaults.go",
+        "line": 63
+      }
+    ],
+    "TLS_CERT_FILE": [
+      {
+        "file": "pkg/config/v2_defaults.go",
+        "line": 68
+      }
+    ],
+    "TLS_KEY_FILE": [
+      {
+        "file": "pkg/config/v2_defaults.go",
+        "line": 73
+      }
+    ],
+    "REDIS_URL": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 46
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 150
+      },
+      {
+        "file": "pkg/worker/runner/runner.go",
+        "line": 136
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 781
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1343
+      }
+    ],
+    "REDIS_PASSWORD": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 74
+      },
+      {
+        "file": "pkg/voiceworker/worker.go",
+        "line": 80
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 930
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3923
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 156
+      },
+      {
+        "file": "cmd/hardware_inventory/main.go",
+        "line": 59
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 395
+      },
+      {
+        "file": "cmd/fluxibri/tui_monitor.go",
+        "line": 84
+      },
+      {
+        "file": "cmd/setup_rs_index/main.go",
+        "line": 47
+      },
+      {
+        "file": "cmd/apifetcher/main.go",
+        "line": 73
+      },
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 276
+      },
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 422
+      }
+    ],
+    "REDIS_DB": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 121
+      },
+      {
+        "file": "pkg/voiceworker/worker.go",
+        "line": 68
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 170
+      },
+      {
+        "file": "cmd/hardware_inventory/main.go",
+        "line": 51
+      }
+    ],
+    "REDIS_AUTO_PORT": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 135
+      }
+    ],
+    "REDIS_FORCE_FREE": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 140
+      }
+    ],
+    "REDIS_SERVER_BIN": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 145
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1680
+      }
+    ],
+    "REDIS_CONF": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 150
+      }
+    ],
+    "REDIS_SKIP_START": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 155
+      }
+    ],
+    "REDIS_PUBSUB_TIMEOUT": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 161
+      }
+    ],
+    "REDIS_STREAM_BLOCK_MS": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 170
+      }
+    ],
+    "REDIS_STREAM_BACKOFF_MS": [
+      {
+        "file": "pkg/config/redis.go",
+        "line": 179
+      }
+    ],
+    "RETRIEVER_PORT": [
+      {
+        "file": "pkg/config/load_all_override_test.go",
+        "line": 42
+      }
+    ],
+    "CTX_PERSIST_PATH": [
+      {
+        "file": "pkg/config/context_paths.go",
+        "line": 18
+      },
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 37
+      }
+    ],
+    "WARP_PATH": [
+      {
+        "file": "pkg/config/context_paths.go",
+        "line": 36
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1127
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 2630
+      }
+    ],
+    "FLUXIBRI_REPO_ROOT": [
+      {
+        "file": "pkg/config/env.go",
+        "line": 89
+      }
+    ],
+    "FFMPEG_PATH": [
+      {
+        "file": "pkg/config/env.go",
+        "line": 984
+      }
+    ],
+    "CONSUMER_NAME": [
+      {
+        "file": "pkg/voiceworker/worker.go",
+        "line": 162
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 187
+      },
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 270
+      }
+    ],
+    "VOICE_SIGNAL_ADDR": [
+      {
+        "file": "pkg/buildtags/buildtags.go",
+        "line": 44
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1490
+      },
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 377
+      }
+    ],
+    "FLUXIBRI_TMP": [
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 208
+      },
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 342
+      },
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 495
+      },
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 748
+      },
+      {
+        "file": "pkg/voice/status.go",
+        "line": 95
+      }
+    ],
+    "SILERO_VAD_MODEL_PATH": [
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 310
+      }
+    ],
+    "PIPER_BIN": [
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 737
+      }
+    ],
+    "PIPER_MODEL_PATH": [
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 743
+      }
+    ],
+    "VOICE_SERVICE_ADDR": [
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 845
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1490
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1492
+      },
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 70
+      },
+      {
+        "file": "cmd/fluxibri/commands/voice.go",
+        "line": 82
+      }
+    ],
+    "VOICE_SERVICE_HOST": [
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 848
+      },
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 72
+      }
+    ],
+    "VOICE_SERVICE_PORT": [
+      {
+        "file": "pkg/voicesvc/server.go",
+        "line": 852
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1500
+      },
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 76
+      }
+    ],
+    "WORKER_CLAIM_MIN_IDLE_MS": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 202
+      }
+    ],
+    "WORKER_ENABLE_STREAMING": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 208
+      }
+    ],
+    "HF_TOKEN": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 233
+      },
+      {
+        "file": "pkg/modelpull/pull.go",
+        "line": 173
+      },
+      {
+        "file": "pkg/modelpull/pull_test.go",
+        "line": 154
+      },
+      {
+        "file": "pkg/model/model.go",
+        "line": 78
+      }
+    ],
+    "JOB_TIMEOUT_AUTO": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 278
+      }
+    ],
+    "WORKER_TARGET_TPS": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 281
+      }
+    ],
+    "LOG_TOKEN_STREAM": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 372
+      }
+    ],
+    "ENABLE_BACKCHANNEL": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 965
+      }
+    ],
+    "HW_INIT_UPDATE": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 976
+      }
+    ],
+    "NODE_IP": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 987
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1491
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 777
+      }
+    ],
+    "ENABLE_KV_CACHE": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1029
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker_test.go",
+        "line": 501
+      }
+    ],
+    "WORKER_ONESHOT": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1106
+      }
+    ],
+    "WORKER_EXIT_AFTER_JOB": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1106
+      }
+    ],
+    "NODE_TIER": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1530
+      }
+    ],
+    "NODE_MODELS": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1534
+      }
+    ],
+    "NODE_WARM_CACHE": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1539
+      }
+    ],
+    "NODE_BACKENDS": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1544
+      }
+    ],
+    "NODE_ZONE": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1551
+      }
+    ],
+    "HF_HUB_DOWNLOAD_TIMEOUT": [
+      {
+        "file": "pkg/modelpull/pull.go",
+        "line": 32
+      }
+    ],
+    "PHI_MINI_ENDPOINT": [
+      {
+        "file": "pkg/embedding/phi_mini_test.go",
+        "line": 58
+      },
+      {
+        "file": "pkg/embedding/phi_mini_test.go",
+        "line": 88
+      },
+      {
+        "file": "pkg/embedding/phi_mini_test.go",
+        "line": 118
+      },
+      {
+        "file": "pkg/embedding/phi_mini_test.go",
+        "line": 154
+      },
+      {
+        "file": "pkg/embedding/phi_mini.go",
+        "line": 42
+      },
+      {
+        "file": "pkg/embedding/phi_mini.go",
+        "line": 72
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 156
+      },
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 36
+      },
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 43
+      }
+    ],
+    "OLLAMA_EMBED_URL": [
+      {
+        "file": "pkg/embedding/ollama.go",
+        "line": 42
+      }
+    ],
+    "OLLAMA_EMBED_MODEL": [
+      {
+        "file": "pkg/embedding/ollama.go",
+        "line": 50
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 142
+      }
+    ],
+    "EMBED_CA_FILE": [
+      {
+        "file": "pkg/embedding/embed_grpc.go",
+        "line": 121
+      }
+    ],
+    "EMBED_TLS_CERT": [
+      {
+        "file": "pkg/embedding/embed_grpc.go",
+        "line": 122
+      }
+    ],
+    "EMBED_TLS_KEY": [
+      {
+        "file": "pkg/embedding/embed_grpc.go",
+        "line": 123
+      }
+    ],
+    "ENERGY_TELEMETRY_ENABLED": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 364
+      },
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 321
+      }
+    ],
+    "ENERGY_TELEMETRY_INTERVAL": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 370
+      }
+    ],
+    "ENERGY_TELEMETRY_CACHE": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 377
+      }
+    ],
+    "ENERGY_ENDPOINT": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 383
+      }
+    ],
+    "ENG_TARIFF_URL": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 384
+      }
+    ],
+    "ENERGY_ENDPOINT_TOKEN": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 385
+      }
+    ],
+    "ENERGY_ENDPOINT_USERNAME": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 386
+      }
+    ],
+    "ENERGY_ENDPOINT_PASSWORD": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 387
+      }
+    ],
+    "ENERGY_SOLAR_KEY": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 388
+      }
+    ],
+    "ENERGY_BATTERY_PERCENT_KEY": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 389
+      }
+    ],
+    "ENERGY_BATTERY_AVAILABLE_KEY": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 390
+      }
+    ],
+    "ENERGY_PRICE_KEY": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 391
+      }
+    ],
+    "ENERGY_TELEMETRY_HTTP_TIMEOUT": [
+      {
+        "file": "pkg/energy/telemetry.go",
+        "line": 392
+      }
+    ],
+    "FLUXIBRI_ROOT": [
+      {
+        "file": "pkg/latent/modelrunner_onnx.go",
+        "line": 81
+      }
+    ],
+    "REPO_ROOT": [
+      {
+        "file": "pkg/latent/modelrunner_onnx.go",
+        "line": 82
+      }
+    ],
+    "VIRTUAL_ENV": [
+      {
+        "file": "pkg/latent/modelrunner_onnx.go",
+        "line": 96
+      }
+    ],
+    "SERVICE_REGISTRY_ENABLED": [
+      {
+        "file": "pkg/registry/service_registry_test.go",
+        "line": 120
+      },
+      {
+        "file": "pkg/registry/service_registry_test.go",
+        "line": 203
+      },
+      {
+        "file": "pkg/registry/service_registry_test.go",
+        "line": 338
+      },
+      {
+        "file": "pkg/registry/service_registry_test.go",
+        "line": 435
+      }
+    ],
+    "HUGGINGFACE_TOKEN": [
+      {
+        "file": "pkg/model/model.go",
+        "line": 81
+      }
+    ],
+    "MEMVID_PREVIEW_DISABLE": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 159
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 225
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 241
+      }
+    ],
+    "MEMVID_PREVIEW_PATH": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 162
+      },
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 170
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 257
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 280
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 292
+      }
+    ],
+    "MEMVID_PREVIEW": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 165
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 224
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 240
+      },
+      {
+        "file": "pkg/memvid/store_test.go",
+        "line": 256
+      }
+    ],
+    "MEMVID_PREVIEW_CODEC": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 186
+      }
+    ],
+    "MEMVID_PREVIEW_FILTER": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 190
+      }
+    ],
+    "MEMVID_PREVIEW_FPS": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 195
+      }
+    ],
+    "MEMVID_PREVIEW_CRF": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 198
+      }
+    ],
+    "MEMVID_PREVIEW_PRESET": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 203
+      }
+    ],
+    "MEMVID_RS_BIN": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 337
+      }
+    ],
+    "FFMPEG_CODEC": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 339
+      }
+    ],
+    "FFMPEG_ARGS": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 343
+      }
+    ],
+    "MEMVID_JOBS": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 345
+      }
+    ],
+    "MEMVID_KEEP_TEXT": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 351
+      }
+    ],
+    "MEMVID_CACHE_TTL": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 356
+      }
+    ],
+    "MEMVID_HWACCEL": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 364
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 1414
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3776
+      },
+      {
+        "file": "pkg/warpstore/refine_gpu_cuda.go",
+        "line": 68
+      }
+    ],
+    "HNSW_DISTANCE": [
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 378
+      },
+      {
+        "file": "pkg/memvid/store.go",
+        "line": 916
+      }
+    ],
+    "MEMVID_ENERGY_FILE": [
+      {
+        "file": "pkg/memvid/energy_monitor.go",
+        "line": 92
+      }
+    ],
+    "MEMVID_ENERGY_WRAP_UJ": [
+      {
+        "file": "pkg/memvid/energy_monitor.go",
+        "line": 145
+      }
+    ],
+    "MEMVID_ENERGY_SOURCE": [
+      {
+        "file": "pkg/memvid/energy_monitor.go",
+        "line": 165
+      }
+    ],
+    "FFMPEG_SHARD_ARGS": [
+      {
+        "file": "pkg/memvid/shard_encoder.go",
+        "line": 58
+      }
+    ],
+    "WORKER_INSECURE": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 29
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1444
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3210
+      }
+    ],
+    "GRPC_INSECURE": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 29
+      }
+    ],
+    "CA_CERT": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 36
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1450
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3213
+      }
+    ],
+    "RETRIEVER_CA": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 37
+      }
+    ],
+    "TLS_CERT": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 40
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1454
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3215
+      }
+    ],
+    "RETRIEVER_CERT": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 42
+      }
+    ],
+    "TLS_KEY": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 45
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1455
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3216
+      }
+    ],
+    "RETRIEVER_KEY": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 47
+      }
+    ],
+    "GRPC_SKIP_VERIFY": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 49
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1728
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1826
+      }
+    ],
+    "GRPC_SERVER_NAME": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 65
+      }
+    ],
+    "RETRIEVER_SERVER_NAME": [
+      {
+        "file": "pkg/grpcutil/credentials.go",
+        "line": 66
+      }
+    ],
+    "WARP_REFINER_MODE": [
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 951
+      },
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 1122
+      }
+    ],
+    "CTX_CACHE_REDIS": [
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3905
+      }
+    ],
+    "CTX_CACHE_TTL": [
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3925
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3082
+      }
+    ],
+    "CTX_CACHE_WARM": [
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 3932
+      }
+    ],
+    "WARP_THREESTAGE_M1": [
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 4228
+      }
+    ],
+    "WARP_THREESTAGE_M2": [
+      {
+        "file": "pkg/warpstore/store.go",
+        "line": 4233
+      }
+    ],
+    "WARP_MEMVID_ENCODER": [
+      {
+        "file": "pkg/warpstore/residual_video.go",
+        "line": 148
+      },
+      {
+        "file": "pkg/warpstore/residual_video.go",
+        "line": 200
+      }
+    ],
+    "WARP_MEMVID_ENCODER_STRICT": [
+      {
+        "file": "pkg/warpstore/residual_video.go",
+        "line": 201
+      }
+    ],
+    "GPU_BACKEND": [
+      {
+        "file": "pkg/warpstore/refine_gpu_cuda.go",
+        "line": 69
+      },
+      {
+        "file": "pkg/gpu/detector.go",
+        "line": 30
+      }
+    ],
+    "WARP_FORCE_CPU_DECODE": [
+      {
+        "file": "pkg/warpstore/video_decoder_support.go",
+        "line": 61
+      }
+    ],
+    "WARP_GPU_DECODER": [
+      {
+        "file": "pkg/warpstore/video_decoder_support.go",
+        "line": 64
+      }
+    ],
+    "OTEL_EXPORTER_OTLP_ENDPOINT": [
+      {
+        "file": "pkg/otel/otel.go",
+        "line": 24
+      }
+    ],
+    "OTEL_EXPORTER_OTLP_INSECURE": [
+      {
+        "file": "pkg/otel/otel.go",
+        "line": 35
+      }
+    ],
+    "OTEL_EXPORTER_OTLP_HEADERS": [
+      {
+        "file": "pkg/otel/otel.go",
+        "line": 38
+      }
+    ],
+    "VULKAN_ADRENO_DETECTED": [
+      {
+        "file": "pkg/gpu/vulkan.go",
+        "line": 54
+      }
+    ],
+    "ADRENO_MODEL": [
+      {
+        "file": "pkg/gpu/vulkan.go",
+        "line": 65
+      }
+    ],
+    "ADRENO_MEMORY_MB": [
+      {
+        "file": "pkg/gpu/vulkan.go",
+        "line": 69
+      }
+    ],
+    "GPU_BACKEND_ONLY": [
+      {
+        "file": "pkg/gpu/detector.go",
+        "line": 31
+      }
+    ],
+    "GPU_DEVICE": [
+      {
+        "file": "pkg/gpu/detector.go",
+        "line": 118
+      }
+    ],
+    "WHISPER_BIN": [
+      {
+        "file": "pkg/voice/whisper_mini.go",
+        "line": 76
+      },
+      {
+        "file": "pkg/voice/status.go",
+        "line": 104
+      }
+    ],
+    "WHISPER_MODEL_PATH": [
+      {
+        "file": "pkg/voice/whisper_mini.go",
+        "line": 77
+      },
+      {
+        "file": "pkg/voice/status.go",
+        "line": 105
+      }
+    ],
+    "WHISPER_ARGS": [
+      {
+        "file": "pkg/voice/whisper_mini.go",
+        "line": 79
+      },
+      {
+        "file": "pkg/voice/status.go",
+        "line": 94
+      }
+    ],
+    "VOICE_SAMPLE_RATE": [
+      {
+        "file": "pkg/voice/status.go",
+        "line": 92
+      },
+      {
+        "file": "pkg/voice/pipeline_env.go",
+        "line": 43
+      }
+    ],
+    "VOICE_CHANNELS": [
+      {
+        "file": "pkg/voice/status.go",
+        "line": 93
+      },
+      {
+        "file": "pkg/voice/pipeline_env.go",
+        "line": 51
+      }
+    ],
+    "FFMPEG_BIN": [
+      {
+        "file": "pkg/voice/status.go",
+        "line": 171
+      },
+      {
+        "file": "pkg/voice/pipeline_env.go",
+        "line": 61
+      }
+    ],
+    "PROMPT_PREPROCESSOR": [
+      {
+        "file": "pkg/orchestrator/preprocess.go",
+        "line": 140
+      },
+      {
+        "file": "cmd/fluxibri/commands/common.go",
+        "line": 45
+      }
+    ],
+    "LLMD_MICRO_ENDPOINT": [
+      {
+        "file": "pkg/orchestrator/llmd_stream.go",
+        "line": 284
+      }
+    ],
+    "LLMD_SMALL_ENDPOINT": [
+      {
+        "file": "pkg/orchestrator/llmd_stream.go",
+        "line": 286
+      }
+    ],
+    "LLMD_BIG_ENDPOINT": [
+      {
+        "file": "pkg/orchestrator/llmd_stream.go",
+        "line": 288
+      }
+    ],
+    "LLMD_GATEWAY_URL": [
+      {
+        "file": "pkg/orchestrator/mode.go",
+        "line": 54
+      }
+    ],
+    "CASCADE_CONFIDENCE_BASE_MICRO": [
+      {
+        "file": "pkg/orchestrator/worker_cascade.go",
+        "line": 1090
+      }
+    ],
+    "CASCADE_CONFIDENCE_BASE_SMALL": [
+      {
+        "file": "pkg/orchestrator/worker_cascade.go",
+        "line": 1091
+      }
+    ],
+    "CASCADE_CONFIDENCE_BASE_BIG": [
+      {
+        "file": "pkg/orchestrator/worker_cascade.go",
+        "line": 1092
+      }
+    ],
+    "CASCADE_CONFIDENCE_MAX": [
+      {
+        "file": "pkg/orchestrator/worker_cascade.go",
+        "line": 1123
+      }
+    ],
+    "KUBECONFIG": [
+      {
+        "file": "pkg/orchestrator/worker_cascade.go",
+        "line": 1469
+      }
+    ],
+    "HOME": [
+      {
+        "file": "pkg/orchestrator/worker_cascade.go",
+        "line": 1471
+      }
+    ],
+    "LATENT_HIDDEN_SIZE": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 498
+      }
+    ],
+    "LATENT_MAX_LAYERS": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 502
+      }
+    ],
+    "LATENT_DEFAULT_GAIN": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 507
+      }
+    ],
+    "LATENT_STEERING_VECTOR": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 510
+      }
+    ],
+    "LLMD_GATEWAY_HOST": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 597
+      }
+    ],
+    "LLMD_GATEWAY_PORT": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 598
+      }
+    ],
+    "ENERGY_MODE": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 677
+      },
+      {
+        "file": "pkg/warpstore/energy/runtime.go",
+        "line": 20
+      }
+    ],
+    "LLMD_MICRO_MODEL": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 922
+      },
+      {
+        "file": "pkg/orchestrator/tier.go",
+        "line": 118
+      }
+    ],
+    "LLMD_SMALL_MODEL": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 927
+      },
+      {
+        "file": "pkg/orchestrator/tier.go",
+        "line": 124
+      },
+      {
+        "file": "pkg/orchestrator/tier.go",
+        "line": 137
+      }
+    ],
+    "LLMD_BIG_MODEL": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 932
+      },
+      {
+        "file": "pkg/orchestrator/tier.go",
+        "line": 130
+      }
+    ],
+    "OLLAMA_CODING_MODEL": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 937
+      },
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 458
+      }
+    ],
+    "OLLAMA_OCR_MODEL": [
+      {
+        "file": "pkg/orchestrator/server.go",
+        "line": 942
+      },
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 470
+      }
+    ],
+    "LLMD_NAMESPACE": [
+      {
+        "file": "pkg/k8s/inferencepool/client.go",
+        "line": 72
+      }
+    ],
+    "JOB_QUEUE_MICRO": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 102
+      }
+    ],
+    "WORKER_HEALTH_PORT_MICRO": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 103
+      }
+    ],
+    "JOB_QUEUE_SMALL": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 108
+      }
+    ],
+    "WORKER_HEALTH_PORT_SMALL": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 109
+      }
+    ],
+    "JOB_QUEUE_BIG": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 114
+      }
+    ],
+    "WORKER_HEALTH_PORT_BIG": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 115
+      }
+    ],
+    "JOB_QUEUE_PICO": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 120
+      }
+    ],
+    "WORKER_HEALTH_PORT_PICO": [
+      {
+        "file": "pkg/worker/init/init.go",
+        "line": 121
+      }
+    ],
+    "LATENT_MODEL_SIZE": [
+      {
+        "file": "pkg/worker/init/init_integration_test.go",
+        "line": 179
+      },
+      {
+        "file": "pkg/worker/init/init_integration_test.go",
+        "line": 186
+      },
+      {
+        "file": "pkg/worker/init/init_integration_test.go",
+        "line": 194
+      },
+      {
+        "file": "pkg/worker/operations/micro.go",
+        "line": 44
+      }
+    ],
+    "LATENT_STORE_MAX_SESSIONS": [
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 54
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 670
+      }
+    ],
+    "PICO_RETRIEVAL_TIMEOUT_SEC": [
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 168
+      }
+    ],
+    "PICO_EMBEDDING_TIMEOUT_SEC": [
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 210
+      }
+    ],
+    "PICO_QUESTION_TIMEOUT_SEC": [
+      {
+        "file": "pkg/worker/operations/pico.go",
+        "line": 237
+      }
+    ],
+    "VOICE_DEFAULT_LANGUAGE": [
+      {
+        "file": "pkg/worker/operations/voice.go",
+        "line": 102
+      },
+      {
+        "file": "pkg/worker/operations/voice.go",
+        "line": 142
+      }
+    ],
+    "VOICE_DEFAULT_VOICE": [
+      {
+        "file": "pkg/worker/operations/voice.go",
+        "line": 138
+      }
+    ],
+    "VOICE_VAD_THRESHOLD": [
+      {
+        "file": "pkg/worker/operations/voice.go",
+        "line": 182
+      }
+    ],
+    "VLLM_TIMEOUT": [
+      {
+        "file": "pkg/backend/vllm/adapter.go",
+        "line": 42
+      }
+    ],
+    "LATENT_REFINE_MODEL_PATH": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 50
+      }
+    ],
+    "LATENT_WEBRESEARCH_TIMEOUT": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 93
+      }
+    ],
+    "LATENT_PANEL_CAPACITY": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 149
+      }
+    ],
+    "LATENT_PANEL_DIM": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 156
+      }
+    ],
+    "LATENT_PANEL_DECAY": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 474
+      }
+    ],
+    "LATENT_CONTEXT_VECTOR_LIMIT": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 482
+      }
+    ],
+    "LATENT_SUMMARY_SIZE": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 1125
+      }
+    ],
+    "LATENT_PLAN_LIMIT": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 1128
+      }
+    ],
+    "LATENT_CONTEXT_TOPK": [
+      {
+        "file": "cmd/latentreasoner/reasoner_service.go",
+        "line": 1157
+      }
+    ],
+    "RETRIEVER_ENDPOINT": [
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 692
+      }
+    ],
+    "RETRIEVER_INSECURE": [
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 697
+      },
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 697
+      }
+    ],
+    "LATENT_REASONER_GRACEFUL_STOP_SEC": [
+      {
+        "file": "cmd/latentreasoner/latentreasoner.go",
+        "line": 875
+      }
+    ],
+    "EMBED_ONNX_MODEL": [
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 110
+      },
+      {
+        "file": "cmd/embed_server/main.go",
+        "line": 114
+      },
+      {
+        "file": "cmd/embed_server/backend_onnx.go",
+        "line": 20
+      }
+    ],
+    "AXERA_WORKER_PORT": [
+      {
+        "file": "cmd/axera-worker/main.go",
+        "line": 64
+      }
+    ],
+    "VERIFY_MODEL_HEADER": [
+      {
+        "file": "cmd/update_models/main.go",
+        "line": 30
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1241
+      },
+      {
+        "file": "cmd/fluxibri/check.go",
+        "line": 254
+      },
+      {
+        "file": "cmd/model_setup/main.go",
+        "line": 78
+      },
+      {
+        "file": "cmd/model_setup/main.go",
+        "line": 78
+      }
+    ],
+    "MODEL_REGISTRY": [
+      {
+        "file": "cmd/update_models/main.go",
+        "line": 31
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1242
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3823
+      },
+      {
+        "file": "cmd/fluxibri/check.go",
+        "line": 254
+      },
+      {
+        "file": "cmd/download_models_env/main.go",
+        "line": 126
+      },
+      {
+        "file": "cmd/orchestrator/main.go",
+        "line": 197
+      },
+      {
+        "file": "cmd/orchestrator/main.go",
+        "line": 203
+      }
+    ],
+    "FLUXIBRI_TUI_PLAIN": [
+      {
+        "file": "cmd/fluxibri/tui_ops.go",
+        "line": 522
+      }
+    ],
+    "FLUXIBRI_CONTROLLER": [
+      {
+        "file": "cmd/fluxibri/tui_ops.go",
+        "line": 580
+      },
+      {
+        "file": "cmd/fluxibri/tui_preflight.go",
+        "line": 112
+      }
+    ],
+    "LLAMA_SERVER_MODEL": [
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 167
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 742
+      }
+    ],
+    "EXPOSE_RETRIEVER": [
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 592
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1400
+      },
+      {
+        "file": "cmd/fluxibri/tui_config.go",
+        "line": 106
+      }
+    ],
+    "RETRIEVER_HOST_PORT": [
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 592
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 594
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1400
+      },
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1401
+      }
+    ],
+    "LLAMA_SERVER_HOST_PORT": [
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 827
+      }
+    ],
+    "FLUXIBRI_SKIP_COMPOSE_BUILD": [
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1295
+      }
+    ],
+    "API_PORT": [
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1392
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 2017
+      }
+    ],
+    "TERM_PROGRAM": [
+      {
+        "file": "cmd/fluxibri/tui_voice.go",
+        "line": 140
+      },
+      {
+        "file": "cmd/fluxibri/tui_quickup.go",
+        "line": 782
+      },
+      {
+        "file": "cmd/fluxibri/tui_quickup.go",
+        "line": 1073
+      },
+      {
+        "file": "cmd/fluxibri/tui_up.go",
+        "line": 275
+      }
+    ],
+    "DEBUG": [
+      {
+        "file": "cmd/fluxibri/tui_quickup.go",
+        "line": 1065
+      },
+      {
+        "file": "cmd/fluxibri/tui_up.go",
+        "line": 267
+      },
+      {
+        "file": "cmd/chatui/main.go",
+        "line": 230
+      }
+    ],
+    "REDIS_ADDR": [
+      {
+        "file": "cmd/fluxibri/tui_quickup.go",
+        "line": 1243
+      },
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 261
+      }
+    ],
+    "FLUXIBRI_TUI_NO_SCROLLBAR": [
+      {
+        "file": "cmd/fluxibri/tui_theme.go",
+        "line": 135
+      }
+    ],
+    "SCHEDULER_STRATEGY": [
+      {
+        "file": "cmd/fluxibri/tui_up.go",
+        "line": 244
+      }
+    ],
+    "MEMVID_ENERGY_MONITOR": [
+      {
+        "file": "cmd/fluxibri/tui_up.go",
+        "line": 248
+      }
+    ],
+    "FLUXIBRI_NONINTERACTIVE": [
+      {
+        "file": "cmd/fluxibri/tui_up.go",
+        "line": 263
+      },
+      {
+        "file": "cmd/fluxibri/tui_config.go",
+        "line": 107
+      },
+      {
+        "file": "cmd/fluxibri/tui_preflight.go",
+        "line": 119
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1981
+      },
+      {
+        "file": "cmd/fluxibri/check.go",
+        "line": 173
+      }
+    ],
+    "FLUXIBRI_TUI_DEBUG": [
+      {
+        "file": "cmd/fluxibri/tui_up.go",
+        "line": 267
+      }
+    ],
+    "ORCHESTRATOR_ADDR": [
+      {
+        "file": "cmd/fluxibri/tui_monitor.go",
+        "line": 241
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1777
+      },
+      {
+        "file": "cmd/fluxibri/commands/common.go",
+        "line": 225
+      }
+    ],
+    "BUILD_USER": [
+      {
+        "file": "cmd/fluxibri/bootstrap_worker.go",
+        "line": 31
+      }
+    ],
+    "REPO_URL": [
+      {
+        "file": "cmd/fluxibri/bootstrap_worker.go",
+        "line": 35
+      }
+    ],
+    "FLUXIBRI_ROLE": [
+      {
+        "file": "cmd/fluxibri/tui_preflight.go",
+        "line": 109
+      }
+    ],
+    "FLUXIBRI_PLATFORMS": [
+      {
+        "file": "cmd/fluxibri/tui_preflight.go",
+        "line": 115
+      }
+    ],
+    "FLUXIBRI_SHUTDOWN_GRACE": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 560
+      }
+    ],
+    "FLUXIBRI_SHUTDOWN_FORCE": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 573
+      }
+    ],
+    "NO_ON_THE_FLY_BUILD": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 663
+      }
+    ],
+    "DEVUP_SKIP_BUILD": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 663
+      }
+    ],
+    "DEVUP_FORCE_BUILD": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 674
+      }
+    ],
+    "FLUXIBRI_AUTO_CLEAN": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1095
+      }
+    ],
+    "GRPC_CLIENT_CA": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1424
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3208
+      }
+    ],
+    "RUN_SMOKE_TESTS": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 2467
+      },
+      {
+        "file": "cmd/devstack/main.go",
+        "line": 129
+      }
+    ],
+    "GO_TAR": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 2930
+      }
+    ],
+    "FLUXIBRI_DEBUG": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 3117
+      }
+    ],
+    "SEARXNG_DISCOVER": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 4676
+      }
+    ],
+    "PHI_MINI_STUB_DISABLE": [
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 25
+      }
+    ],
+    "PHI_MINI_STUB_PORT": [
+      {
+        "file": "cmd/fluxibri/phi_stub.go",
+        "line": 53
+      }
+    ],
+    "REQUIRED_GO": [
+      {
+        "file": "cmd/fluxibri/check.go",
+        "line": 51
+      }
+    ],
+    "STATUS_API_CORS_ENABLED": [
+      {
+        "file": "cmd/orchestrator-status-api/main.go",
+        "line": 136
+      }
+    ],
+    "STATUS_API_PORT": [
+      {
+        "file": "cmd/orchestrator-status-api/main.go",
+        "line": 466
+      }
+    ],
+    "FLUXIBRI_DIR": [
+      {
+        "file": "cmd/devstack/main.go",
+        "line": 60
+      }
+    ],
+    "FLUXIBRI_LOADENV_DIR": [
+      {
+        "file": "cmd/devstack/main.go",
+        "line": 82
+      }
+    ],
+    "ENERGY_MANAGER_GRPC_PORT": [
+      {
+        "file": "cmd/energy_manager/main.go",
+        "line": 360
+      }
+    ],
+    "OPENAI_API_KEY": [
+      {
+        "file": "cmd/chatui/main.go",
+        "line": 154
+      }
+    ],
+    "FLUXIBRI_TUI_NO_ALTSCREEN": [
+      {
+        "file": "cmd/chatui/main.go",
+        "line": 238
+      }
+    ],
+    "FLUXIBRI_MULTINODE_ENABLED": [
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 303
+      },
+      {
+        "file": "cmd/orchestrator/main.go",
+        "line": 292
+      }
+    ],
+    "FLUXIBRI_NODE_ID": [
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 304
+      },
+      {
+        "file": "cmd/orchestrator/main.go",
+        "line": 293
+      }
+    ],
+    "VOICE_SIGNAL_URL": [
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 375
+      }
+    ],
+    "STABLE_DIFFUSION_ENABLED": [
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 476
+      }
+    ],
+    "STABLE_DIFFUSION_URL": [
+      {
+        "file": "cmd/api_server/main.go",
+        "line": 486
+      }
+    ],
+    "PROMPT_QUEUE": [
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 262
+      }
+    ],
+    "CONSUMER_GROUP": [
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 266
+      }
+    ],
+    "MODEL_PATH": [
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 283
+      }
+    ],
+    "BATCH_SIZE": [
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 289
+      }
+    ],
+    "BATCHER_PORT": [
+      {
+        "file": "cmd/worker_batcher/main.go",
+        "line": 314
+      }
+    ],
+    "CTX_INDEX_REDIS": [
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 65
+      }
+    ],
+    "CTX_BUILD_WARP": [
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 67
+      }
+    ],
+    "WARP_DISABLE_MEMVID": [
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 68
+      }
+    ],
+    "WARP_WARM_CACHE": [
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 69
+      }
+    ],
+    "CTX_INGEST_LOCK": [
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 650
+      }
+    ],
+    "CTX_INCREMENTAL": [
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 667
+      }
+    ],
+    "CTX_ONESHOT": [
+      {
+        "file": "cmd/context_builder/main.go",
+        "line": 733
+      }
+    ],
+    "APP_VERSION": [
+      {
+        "file": "cmd/warp-analysis-mcp/main.go",
+        "line": 41
+      }
+    ],
+    "WARP_ANALYSIS_GRPC_PORT": [
+      {
+        "file": "cmd/warp-analysis-mcp/main.go",
+        "line": 55
+      }
+    ],
+    "WARP_ANALYSIS_METRICS_PORT": [
+      {
+        "file": "cmd/warp-analysis-mcp/main.go",
+        "line": 80
+      }
+    ],
+    "ENABLE_PPROF": [
+      {
+        "file": "cmd/orchestrator/main.go",
+        "line": 167
+      }
+    ],
+    "PPROF_PORT": [
+      {
+        "file": "cmd/orchestrator/main.go",
+        "line": 168
+      }
+    ],
+    "PROMPT_PREPROCESSOR_ENABLED": [
+      {
+        "file": "cmd/fluxibri/commands/common.go",
+        "line": 45
+      }
+    ]
+  },
+  "env_lookups": {
+    "CI": [
+      {
+        "file": "testhelpers/ci.go",
+        "line": 13
+      },
+      {
+        "file": "tests/llama_env.go",
+        "line": 52
+      },
+      {
+        "file": "cmd/fluxibri/install_linux_test.go",
+        "line": 21
+      },
+      {
+        "file": "cmd/fluxibri/install_linux_test.go",
+        "line": 83
+      }
+    ],
+    "PATH": [
+      {
+        "file": "testhelpers/path.go",
+        "line": 27
+      },
+      {
+        "file": "testhelpers/path.go",
+        "line": 36
+      },
+      {
+        "file": "tests/fluxi_script_test.go",
+        "line": 23
+      },
+      {
+        "file": "tests/check_llama_env_all_test.go",
+        "line": 123
+      },
+      {
+        "file": "pkg/workerutil/env_test.go",
+        "line": 42
+      },
+      {
+        "file": "pkg/workerutil/env_test.go",
+        "line": 56
+      },
+      {
+        "file": "pkg/workerutil/env_test.go",
+        "line": 70
+      },
+      {
+        "file": "pkg/workerutil/env_test.go",
+        "line": 81
+      },
+      {
+        "file": "pkg/cliutils/images_test.go",
+        "line": 16
+      },
+      {
+        "file": "pkg/cliutils/images_test.go",
+        "line": 29
+      },
+      {
+        "file": "pkg/cliutils/images_test.go",
+        "line": 47
+      },
+      {
+        "file": "cmd/fluxibri/dev_stack_integration_test.go",
+        "line": 44
+      },
+      {
+        "file": "cmd/fluxibri/dev_stack_integration_test.go",
+        "line": 91
+      },
+      {
+        "file": "cmd/fluxibri/dev_stack_integration_test.go",
+        "line": 144
+      },
+      {
+        "file": "cmd/fluxibri/dev_stack_integration_test.go",
+        "line": 186
+      },
+      {
+        "file": "cmd/fluxibri/dev_stack_integration_test.go",
+        "line": 243
+      },
+      {
+        "file": "cmd/fluxibri/check_test.go",
+        "line": 56
+      },
+      {
+        "file": "cmd/fluxibri/check_test.go",
+        "line": 112
+      },
+      {
+        "file": "cmd/fluxibri/check_test.go",
+        "line": 212
+      },
+      {
+        "file": "cmd/fluxibri/check_test.go",
+        "line": 251
+      },
+      {
+        "file": "cmd/fluxibri/devup_test.go",
+        "line": 99
+      },
+      {
+        "file": "cmd/fluxibri/install_darwin_test.go",
+        "line": 36
+      },
+      {
+        "file": "cmd/fluxibri/install_linux_test.go",
+        "line": 40
+      },
+      {
+        "file": "cmd/fluxibri/install_linux_test.go",
+        "line": 98
+      },
+      {
+        "file": "cmd/fluxibri/devup_integration_test.go",
+        "line": 100
+      },
+      {
+        "file": "cmd/fluxibri/env_info_cmd_test.go",
+        "line": 87
+      },
+      {
+        "file": "cmd/fluxibri/env_info_cmd_test.go",
+        "line": 132
+      },
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 320
+      }
+    ],
+    "AUTO_SETUP_LLAMA": [
+      {
+        "file": "tests/llama_env.go",
+        "line": 53
+      },
+      {
+        "file": "tests/llama_env.go",
+        "line": 54
+      }
+    ],
+    "CGO_LDFLAGS": [
+      {
+        "file": "tests/llama_env.go",
+        "line": 105
+      },
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 151
+      }
+    ],
+    "SIFT1M_PATH": [
+      {
+        "file": "tests/warp_sift1m_benchmark_test.go",
+        "line": 143
+      },
+      {
+        "file": "tests/warp_build_benchmark_test.go",
+        "line": 27
+      },
+      {
+        "file": "tests/warp_build_benchmark_test.go",
+        "line": 100
+      },
+      {
+        "file": "pkg/warpstore/store_user_flow_test.go",
+        "line": 19
+      },
+      {
+        "file": "pkg/warpstore/store_sift_benchmark_test.go",
+        "line": 59
+      },
+      {
+        "file": "pkg/warpstore/testdata/sift1m_test.go",
+        "line": 15
+      },
+      {
+        "file": "pkg/warpstore/testdata/sift1m_test.go",
+        "line": 71
+      }
+    ],
+    "WARP_BENCH_FULL": [
+      {
+        "file": "tests/warp_sift1m_benchmark_test.go",
+        "line": 184
+      }
+    ],
+    "WARP_REFINER_MODE": [
+      {
+        "file": "tests/warp_sift1m_benchmark_test.go",
+        "line": 289
+      }
+    ],
+    "WARP_PQ_ENABLED": [
+      {
+        "file": "tests/warp_sift1m_benchmark_test.go",
+        "line": 290
+      }
+    ],
+    "RUN_DEVSTACK_TESTS": [
+      {
+        "file": "tests/devstack_cmd_test.go",
+        "line": 26
+      },
+      {
+        "file": "tests/devstack_cmd_test.go",
+        "line": 111
+      },
+      {
+        "file": "tests/download_models_env_cmd_test.go",
+        "line": 25
+      },
+      {
+        "file": "tests/devstack_round_trip_test.go",
+        "line": 29
+      },
+      {
+        "file": "tests/redis_start_test.go",
+        "line": 28
+      },
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 35
+      },
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 274
+      },
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 343
+      },
+      {
+        "file": "tests/multibackend/multi_backend_test.go",
+        "line": 29
+      }
+    ],
+    "REDIS_PASSWORD": [
+      {
+        "file": "tests/retriever_redis_baseline_smoke_test.go",
+        "line": 32
+      }
+    ],
+    "SKIP_INTEGRATION_TESTS": [
+      {
+        "file": "tests/retriever_redis_baseline_smoke_test.go",
+        "line": 57
+      },
+      {
+        "file": "tests/keepalive_timeout_test.go",
+        "line": 33
+      },
+      {
+        "file": "tests/smoke_startup_test.go",
+        "line": 28
+      },
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 142
+      },
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 206
+      },
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 293
+      },
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 372
+      },
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 461
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker_test.go",
+        "line": 50
+      },
+      {
+        "file": "pkg/simpleworker/simpleworker_test.go",
+        "line": 468
+      }
+    ],
+    "CGO_ENABLED": [
+      {
+        "file": "tests/setup_test.go",
+        "line": 24
+      },
+      {
+        "file": "pkg/testutil/testutil.go",
+        "line": 30
+      },
+      {
+        "file": "cmd/axera_health_check/main.go",
+        "line": 160
+      }
+    ],
+    "REDIS_HOST": [
+      {
+        "file": "tests/devstack_round_trip_test.go",
+        "line": 41
+      },
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 126
+      },
+      {
+        "file": "pkg/config/load_skip_test.go",
+        "line": 33
+      },
+      {
+        "file": "pkg/config/load_skip_test.go",
+        "line": 34
+      },
+      {
+        "file": "pkg/config/env_test.go",
+        "line": 46
+      },
+      {
+        "file": "pkg/config/env_test.go",
+        "line": 88
+      },
+      {
+        "file": "pkg/config/load_all_test.go",
+        "line": 42
+      },
+      {
+        "file": "pkg/testutils/env.go",
+        "line": 290
+      },
+      {
+        "file": "cmd/fluxibri/dev_up_test.go",
+        "line": 31
+      },
+      {
+        "file": "cmd/fluxibri/dev_up_test.go",
+        "line": 54
+      },
+      {
+        "file": "testhelpers/testutil/redis_helpers.go",
+        "line": 45
+      }
+    ],
+    "REDIS_PORT": [
+      {
+        "file": "tests/devstack_round_trip_test.go",
+        "line": 41
+      },
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 130
+      },
+      {
+        "file": "pkg/config/env_test.go",
+        "line": 47
+      },
+      {
+        "file": "pkg/config/env_test.go",
+        "line": 89
+      },
+      {
+        "file": "pkg/testutils/env.go",
+        "line": 294
+      },
+      {
+        "file": "testhelpers/testutil/redis_helpers.go",
+        "line": 46
+      }
+    ],
+    "JOB_TIMEOUT_SEC": [
+      {
+        "file": "tests/orchestrator_micro_test.go",
+        "line": 74
+      }
+    ],
+    "RUN_WARP_BENCHMARKS": [
+      {
+        "file": "tests/warp_performance_test.go",
+        "line": 557
+      }
+    ],
+    "FLUXIBRI_REPO_ROOT": [
+      {
+        "file": "tests/check_llama_env_all_test.go",
+        "line": 254
+      },
+      {
+        "file": "pkg/builder/build_test.go",
+        "line": 26
+      }
+    ],
+    "WARP_STORE_PATH": [
+      {
+        "file": "tests/warp_integration_test.go",
+        "line": 124
+      },
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 22
+      },
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 80
+      },
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 193
+      }
+    ],
+    "FFMPEG_PATH": [
+      {
+        "file": "tests/select_weights_memvid_test.go",
+        "line": 45
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 39
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 74
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 101
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 130
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 186
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 211
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 246
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 274
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 308
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 340
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 385
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 418
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 452
+      },
+      {
+        "file": "pkg/memvid/store_integration_test.go",
+        "line": 482
+      },
+      {
+        "file": "pkg/memvid/store_hnsw_test.go",
+        "line": 31
+      },
+      {
+        "file": "pkg/memvid/search_benchmark_test.go",
+        "line": 21
+      }
+    ],
+    "REDIS_ADDR": [
+      {
+        "file": "tests/test_helpers.go",
+        "line": 30
+      },
+      {
+        "file": "testhelpers/testutil/redis_helpers.go",
+        "line": 40
+      }
+    ],
+    "SMALL_MODEL_PATH": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_small/main_test.go",
+        "line": 56
+      },
+      {
+        "file": "pkg/config/model_paths_test.go",
+        "line": 33
+      },
+      {
+        "file": "cmd/fluxibri/check_test.go",
+        "line": 88
+      }
+    ],
+    "MICRO_MODEL_PATH": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_small/main_test.go",
+        "line": 59
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main_test.go",
+        "line": 56
+      }
+    ],
+    "NO_DOTENV": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_small/main_test.go",
+        "line": 62
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_micro/main_test.go",
+        "line": 59
+      },
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_big/main_test.go",
+        "line": 34
+      },
+      {
+        "file": "pkg/config/config.go",
+        "line": 849
+      }
+    ],
+    "BIG_MODEL_PATH": [
+      {
+        "file": "scripts/archive/deprecated_2025_10_21/cgo_workers/cmd/worker_big/main_test.go",
+        "line": 31
+      }
+    ],
+    "REDIS_SERVER_BIN": [
+      {
+        "file": "pkg/retriever/service_integration_test.go",
+        "line": 32
+      },
+      {
+        "file": "pkg/redisutil/index_test.go",
+        "line": 23
+      },
+      {
+        "file": "tests/testhelpers/redis.go",
+        "line": 25
+      }
+    ],
+    "CTX_STORE": [
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 95
+      },
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 132
+      },
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 172
+      },
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 192
+      },
+      {
+        "file": "pkg/retriever/warp_integration_test.go",
+        "line": 272
+      },
+      {
+        "file": "pkg/config/env_test.go",
+        "line": 48
+      }
+    ],
+    "TEST_CATEGORY": [
+      {
+        "file": "pkg/testutil/testutil.go",
+        "line": 15
+      },
+      {
+        "file": "pkg/testutil/testutil.go",
+        "line": 78
+      }
+    ],
+    "ENFORCE_TIMING": [
+      {
+        "file": "pkg/testutil/testutil.go",
+        "line": 79
+      }
+    ],
+    "API_PORT": [
+      {
+        "file": "pkg/config/env_overlay_test.go",
+        "line": 39
+      },
+      {
+        "file": "tests/contracts/api_contract_test.go",
+        "line": 52
+      }
+    ],
+    "EXPOSE_RETRIEVER": [
+      {
+        "file": "pkg/config/env_overlay_test.go",
+        "line": 42
+      }
+    ],
+    "CGO_CFLAGS": [
+      {
+        "file": "pkg/config/config_test.go",
+        "line": 75
+      },
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 151
+      }
+    ],
+    "MODEL_CACHE": [
+      {
+        "file": "pkg/config/model_paths_test.go",
+        "line": 30
+      }
+    ],
+    "REDIS_URL": [
+      {
+        "file": "pkg/config/load_all_test.go",
+        "line": 73
+      }
+    ],
+    "LATENT_WARP_STORE_PATH": [
+      {
+        "file": "pkg/config/load_all_test.go",
+        "line": 146
+      }
+    ],
+    "ORCHESTRATOR_GRPC_PORT": [
+      {
+        "file": "pkg/config/env_override_test.go",
+        "line": 39
+      },
+      {
+        "file": "cmd/fluxibri/devup_integration_test.go",
+        "line": 117
+      },
+      {
+        "file": "tests/multibackend/multi_backend_test.go",
+        "line": 338
+      }
+    ],
+    "ENABLE_KV_CACHE": [
+      {
+        "file": "pkg/simpleworker/simpleworker.go",
+        "line": 1031
+      }
+    ],
+    "REDIS_STREAM_BLOCK_MS": [
+      {
+        "file": "pkg/simpleworker/simpleworker_test.go",
+        "line": 53
+      }
+    ],
+    "EMBED_GRPC_ADDR": [
+      {
+        "file": "pkg/embedding/embed_grpc_client_test.go",
+        "line": 93
+      }
+    ],
+    "MEMVID_BENCH": [
+      {
+        "file": "pkg/memvid/bench_test.go",
+        "line": 66
+      }
+    ],
+    "SIFT1M_DATA_DIR": [
+      {
+        "file": "pkg/warpstore/integration_test.go",
+        "line": 31
+      }
+    ],
+    "HOME": [
+      {
+        "file": "pkg/warpstore/integration_test.go",
+        "line": 37
+      },
+      {
+        "file": "pkg/warpstore/integration_test.go",
+        "line": 38
+      },
+      {
+        "file": "cmd/axera_quick_prompt/main.go",
+        "line": 270
+      }
+    ],
+    "WARP_THREESTAGE_M1": [
+      {
+        "file": "pkg/warpstore/integration_test.go",
+        "line": 66
+      }
+    ],
+    "WARP_THREESTAGE_M2": [
+      {
+        "file": "pkg/warpstore/integration_test.go",
+        "line": 67
+      }
+    ],
+    "AXERA_INFERENCE_MODE": [
+      {
+        "file": "pkg/axera/inference.go",
+        "line": 150
+      },
+      {
+        "file": "cmd/real_world_prompts/main.go",
+        "line": 38
+      },
+      {
+        "file": "cmd/detailed_prompt_test/main.go",
+        "line": 27
+      }
+    ],
+    "AXERA_SERVER_URL": [
+      {
+        "file": "pkg/axera/inference.go",
+        "line": 154
+      }
+    ],
+    "WHISPER_INTEGRATION_BIN": [
+      {
+        "file": "pkg/voice/whisper_integration_test.go",
+        "line": 25
+      },
+      {
+        "file": "pkg/voice/whisper_integration_test.go",
+        "line": 68
+      }
+    ],
+    "WHISPER_INTEGRATION_MODEL": [
+      {
+        "file": "pkg/voice/whisper_integration_test.go",
+        "line": 26
+      },
+      {
+        "file": "pkg/voice/whisper_integration_test.go",
+        "line": 69
+      }
+    ],
+    "WHISPER_INTEGRATION_AUDIO": [
+      {
+        "file": "pkg/voice/whisper_integration_test.go",
+        "line": 27
+      },
+      {
+        "file": "pkg/voice/whisper_integration_test.go",
+        "line": 70
+      }
+    ],
+    "WHISPER_INTEGRATION_PROMPT": [
+      {
+        "file": "pkg/voice/whisper_integration_test.go",
+        "line": 71
+      }
+    ],
+    "ENERGY_MODE": [
+      {
+        "file": "pkg/orchestrator/server_test.go",
+        "line": 543
+      },
+      {
+        "file": "pkg/orchestrator/server_test.go",
+        "line": 805
+      },
+      {
+        "file": "cmd/orchestrator/main_test.go",
+        "line": 369
+      },
+      {
+        "file": "cmd/orchestrator/main_test.go",
+        "line": 370
+      }
+    ],
+    "WARP_FALLBACK_REDIS": [
+      {
+        "file": "pkg/orchestrator/verification_state_test.go",
+        "line": 33
+      },
+      {
+        "file": "pkg/orchestrator/verification_state_test.go",
+        "line": 105
+      }
+    ],
+    "WARP_REFINE_THRESHOLD": [
+      {
+        "file": "pkg/orchestrator/verification_state_test.go",
+        "line": 43
+      },
+      {
+        "file": "pkg/orchestrator/verification_state_test.go",
+        "line": 80
+      },
+      {
+        "file": "pkg/orchestrator/verification_state_test.go",
+        "line": 93
+      }
+    ],
+    "LOCALAI_URL": [
+      {
+        "file": "pkg/orchestrator/localai_integration_test.go",
+        "line": 24
+      },
+      {
+        "file": "pkg/orchestrator/localai_integration_test.go",
+        "line": 167
+      },
+      {
+        "file": "pkg/orchestrator/localai_integration_test.go",
+        "line": 243
+      }
+    ],
+    "SEARXNG_ENDPOINT": [
+      {
+        "file": "pkg/mcp/tools/webresearch.go",
+        "line": 49
+      },
+      {
+        "file": "cmd/mcp_gateway/main.go",
+        "line": 116
+      }
+    ],
+    "SEARXNG_API_KEY": [
+      {
+        "file": "pkg/mcp/tools/webresearch.go",
+        "line": 56
+      },
+      {
+        "file": "cmd/mcp_gateway/main.go",
+        "line": 123
+      }
+    ],
+    "SEARXNG_FALLBACKS": [
+      {
+        "file": "pkg/mcp/tools/webresearch.go",
+        "line": 57
+      },
+      {
+        "file": "cmd/mcp_gateway/main.go",
+        "line": 124
+      }
+    ],
+    "GLOVE_PATH": [
+      {
+        "file": "pkg/warpstore/testdata/dataset_test.go",
+        "line": 13
+      }
+    ],
+    "FASHION_MNIST_PATH": [
+      {
+        "file": "pkg/warpstore/testdata/dataset_test.go",
+        "line": 36
+      }
+    ],
+    "SKIP_RS_INDEX": [
+      {
+        "file": "cmd/context_ingest/main.go",
+        "line": 176
+      }
+    ],
+    "TEST_PROFILE": [
+      {
+        "file": "cmd/fluxibri/tui_ops.go",
+        "line": 596
+      },
+      {
+        "file": "testhelpers/testutil/logger.go",
+        "line": 86
+      }
+    ],
+    "FLUXIBRI_SKIP_IMAGE_SYNC": [
+      {
+        "file": "cmd/fluxibri/install_stack.go",
+        "line": 1053
+      }
+    ],
+    "RETRIEVER_PORT": [
+      {
+        "file": "cmd/fluxibri/devup_integration_test.go",
+        "line": 118
+      },
+      {
+        "file": "tests/golden/retriever_golden_test.go",
+        "line": 29
+      }
+    ],
+    "GOARCH": [
+      {
+        "file": "cmd/fluxibri/tui_preflight.go",
+        "line": 68
+      }
+    ],
+    "DEVSTACK_SKIP_PREREQS": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 1155
+      },
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 2482
+      },
+      {
+        "file": "cmd/devstack/main.go",
+        "line": 57
+      },
+      {
+        "file": "cmd/devstack/main.go",
+        "line": 70
+      }
+    ],
+    "TAG": [
+      {
+        "file": "cmd/fluxibri/main.go",
+        "line": 2367
+      }
+    ],
+    "GOBIN": [
+      {
+        "file": "cmd/axera_health_check/main.go",
+        "line": 145
+      }
+    ],
+    "FLUXIBRI_NODE_ID": [
+      {
+        "file": "cmd/hardware-monitor/main.go",
+        "line": 22
+      }
+    ],
+    "FORMAT": [
+      {
+        "file": "cmd/hardware-monitor/main.go",
+        "line": 111
+      }
+    ],
+    "OUT_FILE": [
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 58
+      },
+      {
+        "file": "cmd/devstack/main_test.go",
+        "line": 149
+      }
+    ],
+    "MCP_GATEWAY_PORT": [
+      {
+        "file": "cmd/mcp_gateway/main.go",
+        "line": 40
+      }
+    ],
+    "ORCHESTRATOR_HOST": [
+      {
+        "file": "cmd/mcp_gateway/main.go",
+        "line": 46
+      },
+      {
+        "file": "tests/contracts/api_contract_test.go",
+        "line": 102
+      },
+      {
+        "file": "tests/multibackend/multi_backend_test.go",
+        "line": 333
+      },
+      {
+        "file": "tests/golden/retriever_golden_test.go",
+        "line": 37
+      }
+    ],
+    "ASK_TIMEOUT": [
+      {
+        "file": "cmd/fluxibri/commands/ask.go",
+        "line": 456
+      }
+    ],
+    "ORCHESTRATOR_PORT": [
+      {
+        "file": "tests/contracts/api_contract_test.go",
+        "line": 106
+      },
+      {
+        "file": "tests/multibackend/multi_backend_test.go",
+        "line": 340
+      },
+      {
+        "file": "tests/golden/retriever_golden_test.go",
+        "line": 41
+      }
+    ],
+    "ANN_TIMEOUT_SECONDS": [
+      {
+        "file": "tests/annharness/config.go",
+        "line": 27
+      }
+    ],
+    "ANN_FAISS_CMD": [
+      {
+        "file": "tests/annharness/config.go",
+        "line": 34
+      }
+    ],
+    "ANN_SCANN_CMD": [
+      {
+        "file": "tests/annharness/config.go",
+        "line": 37
+      }
+    ],
+    "ANN_HNSW_CMD": [
+      {
+        "file": "tests/annharness/config.go",
+        "line": 40
+      }
+    ],
+    "ANN_DATASET": [
+      {
+        "file": "tests/annharness/config.go",
+        "line": 46
+      }
+    ],
+    "ANN_QUERIES": [
+      {
+        "file": "tests/annharness/config.go",
+        "line": 47
+      }
+    ],
+    "ANN_K": [
+      {
+        "file": "tests/annharness/config.go",
+        "line": 48
+      }
+    ],
+    "WARP_BENCH_RESULTS": [
+      {
+        "file": "tests/benchmarks/guard_test.go",
+        "line": 104
+      }
+    ],
+    "INTEGRATION_TEST": [
+      {
+        "file": "tests/integration/streaming_test.go",
+        "line": 28
+      }
+    ],
+    "RETRIEVER_HOST": [
+      {
+        "file": "tests/golden/retriever_golden_test.go",
+        "line": 25
+      }
+    ]
+  },
+  "hardcoded_urls": [
+    {
+      "file": "tests/integration_suite.go",
+      "line": 106,
+      "url": "127.0.0.1:0\")"
+    },
+    {
+      "file": "tests/integration_suite.go",
+      "line": 132,
+      "url": "127.0.0.1:0\")"
+    },
+    {
+      "file": "tests/test_helpers.go",
+      "line": 32,
+      "url": "localhost:6379\""
+    },
+    {
+      "file": "tests/test_helpers.go",
+      "line": 240,
+      "url": "http://\"+addr,"
+    },
+    {
+      "file": "pkg/workerbase/base.go",
+      "line": 657,
+      "url": "http://localhost:%d/health\","
+    },
+    {
+      "file": "pkg/workerbase/base.go",
+      "line": 658,
+      "url": "http://localhost:%d/ready\","
+    },
+    {
+      "file": "pkg/llm_service/service.go",
+      "line": 473,
+      "url": "http://localhost:8080\""
+    },
+    {
+      "file": "pkg/llm_service/ollama.go",
+      "line": 29,
+      "url": "http://localhost:11434\""
+    },
+    {
+      "file": "pkg/builder/build.go",
+      "line": 54,
+      "url": "localhost:5000\""
+    },
+    {
+      "file": "pkg/builder/build.go",
+      "line": 64,
+      "url": "http://%s/v2/%s/tags/list\","
+    },
+    {
+      "file": "pkg/config/helpers.go",
+      "line": 243,
+      "url": "http://127.0.0.1:8000\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 323,
+      "url": "https://huggingface.co/microsoft/DialoGPT-medium\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 324,
+      "url": "https://huggingface.co/microsoft/DialoGPT-small\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 325,
+      "url": "https://huggingface.co/microsoft/DialoGPT-medium\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 326,
+      "url": "https://huggingface.co/meta-llama/Llama-3.1-8B\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 327,
+      "url": "https://huggingface.co/Qwen/Qwen2.5-7B\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 328,
+      "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 329,
+      "url": "https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-base\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 330,
+      "url": "https://huggingface.co/google/gemma-2-9b\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 339,
+      "url": "http://localhost:8081\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 340,
+      "url": "http://localhost:8000\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 351,
+      "url": "localhost:9105\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 352,
+      "url": "http://localhost:5001/reason\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 365,
+      "url": "https://fluxibri.ai)\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 368,
+      "url": "https://api.search.brave.com\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 374,
+      "url": "http://localhost:4000\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 388,
+      "url": "http://localhost:8081\","
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 483,
+      "url": "http://embed_server:8125/v1/embeddings\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 485,
+      "url": "http://ollama:11434/api/embeddings\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 490,
+      "url": "http://rerank_server:8126/v1/rerank\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 494,
+      "url": "http://localhost:8080\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 498,
+      "url": "http://localhost:8080\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 507,
+      "url": "http://localhost:11434\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 511,
+      "url": "http://localhost:11434\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 533,
+      "url": "https://api.search.brave.com\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 534,
+      "url": "http://searxng:8080/search\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 617,
+      "url": "http://homeassistant.local:8123/api\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 809,
+      "url": "https://fluxibri.ai)\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 825,
+      "url": "localhost:9105\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 826,
+      "url": "http://localhost:5001/reason\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 841,
+      "url": "http://localhost:8081\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 842,
+      "url": "http://localhost:8000\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 843,
+      "url": "localhost:6379\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 846,
+      "url": "http://127.0.0.1:8000\")"
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 1402,
+      "url": "localhost:9105\""
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 1507,
+      "url": "https://fluxibri.ai)\""
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 1512,
+      "url": "https://api.search.brave.com\""
+    },
+    {
+      "file": "pkg/config/config.go",
+      "line": 1573,
+      "url": "http://127.0.0.1:%d/search\","
+    },
+    {
+      "file": "pkg/config/validation.go",
+      "line": 291,
+      "url": "https://\")"
+    },
+    {
+      "file": "pkg/config/v2_defaults.go",
+      "line": 23,
+      "url": "localhost:9000\")"
+    },
+    {
+      "file": "pkg/config/example_usage.go",
+      "line": 135,
+      "url": "https://fluxibri.ai)\","
+    },
+    {
+      "file": "pkg/config/env.go",
+      "line": 669,
+      "url": "localhost:9105\","
+    },
+    {
+      "file": "pkg/config/env.go",
+      "line": 675,
+      "url": "https://fluxibri.ai)\","
+    },
+    {
+      "file": "pkg/config/env.go",
+      "line": 739,
+      "url": "http://homeassistant.local:8123/api\","
+    },
+    {
+      "file": "pkg/warpanalysis/competitive_analyzer.go",
+      "line": 66,
+      "url": "https://github.com/mfahsold/fluxibri_core\","
+    },
+    {
+      "file": "pkg/warpanalysis/competitive_analyzer.go",
+      "line": 316,
+      "url": "https://github.com/facebookresearch/faiss\","
+    },
+    {
+      "file": "pkg/warpanalysis/competitive_analyzer.go",
+      "line": 326,
+      "url": "https://github.com/google-research/google-research/tree/master/scann\","
+    },
+    {
+      "file": "pkg/warpanalysis/competitive_analyzer.go",
+      "line": 336,
+      "url": "https://github.com/nmslib/hnswlib\","
+    },
+    {
+      "file": "pkg/warpanalysis/competitive_analyzer.go",
+      "line": 346,
+      "url": "https://github.com/microsoft/DiskANN\","
+    },
+    {
+      "file": "pkg/warpanalysis/competitive_analyzer.go",
+      "line": 356,
+      "url": "https://milvus.io\","
+    },
+    {
+      "file": "pkg/warpanalysis/competitive_analyzer.go",
+      "line": 366,
+      "url": "https://weaviate.io\","
+    },
+    {
+      "file": "pkg/warpanalysis/energy_validator.go",
+      "line": 255,
+      "url": "http://prometheus:9090\","
+    },
+    {
+      "file": "pkg/envcompose/compose.go",
+      "line": 26,
+      "url": "localhost:5000\""
+    },
+    {
+      "file": "pkg/testutils/env.go",
+      "line": 69,
+      "url": "localhost:6379\")"
+    },
+    {
+      "file": "pkg/modelpull/pull.go",
+      "line": 78,
+      "url": "https://huggingface.co\""
+    },
+    {
+      "file": "pkg/embedding/ollama.go",
+      "line": 47,
+      "url": "http://localhost:11434\""
+    },
+    {
+      "file": "pkg/embedding/phi_mini.go",
+      "line": 27,
+      "url": "http://localhost:8123\""
+    },
+    {
+      "file": "pkg/registry/service_registry.go",
+      "line": 81,
+      "url": "localhost:8081\")"
+    },
+    {
+      "file": "pkg/model/model.go",
+      "line": 74,
+      "url": "https://huggingface.co/\""
+    },
+    {
+      "file": "pkg/model/model.go",
+      "line": 90,
+      "url": "https://\","
+    },
+    {
+      "file": "pkg/model/model.go",
+      "line": 90,
+      "url": "https://user:%s@\","
+    },
+    {
+      "file": "pkg/axera/inference.go",
+      "line": 156,
+      "url": "http://127.0.0.1:8000\""
+    },
+    {
+      "file": "pkg/api/http.go",
+      "line": 35,
+      "url": "localhost:9000\""
+    },
+    {
+      "file": "pkg/orchestrator/inference_client.go",
+      "line": 29,
+      "url": "http://ollama:11434)"
+    },
+    {
+      "file": "pkg/orchestrator/localai_client.go",
+      "line": 28,
+      "url": "http://localai:8080\")"
+    },
+    {
+      "file": "pkg/orchestrator/server.go",
+      "line": 469,
+      "url": "localhost:5001\""
+    },
+    {
+      "file": "pkg/orchestrator/server.go",
+      "line": 605,
+      "url": "http://%s:%s\","
+    },
+    {
+      "file": "pkg/orchestrator/guardrails.go",
+      "line": 46,
+      "url": "http://\")"
+    },
+    {
+      "file": "pkg/orchestrator/guardrails.go",
+      "line": 47,
+      "url": "https://\")"
+    },
+    {
+      "file": "pkg/orchestrator/guardrails.go",
+      "line": 100,
+      "url": "https://\""
+    },
+    {
+      "file": "pkg/k8s/inferencepool/client.go",
+      "line": 172,
+      "url": "http://fluxibri-micro-pool.fluxibri.svc.cluster.local:8080/v1\","
+    },
+    {
+      "file": "pkg/k8s/inferencepool/client.go",
+      "line": 179,
+      "url": "http://fluxibri-small-pool.fluxibri.svc.cluster.local:8080/v1\","
+    },
+    {
+      "file": "pkg/k8s/inferencepool/client.go",
+      "line": 186,
+      "url": "http://fluxibri-big-pool.fluxibri.svc.cluster.local:8080/v1\","
+    },
+    {
+      "file": "pkg/worker/backend_adapter/vllm.go",
+      "line": 32,
+      "url": "http://%s/v1\","
+    },
+    {
+      "file": "pkg/worker/backend_adapter/vllm.go",
+      "line": 43,
+      "url": "http://%s/v1\","
+    },
+    {
+      "file": "pkg/worker/backend_adapter/vllm.go",
+      "line": 313,
+      "url": "http://%s/health\","
+    },
+    {
+      "file": "pkg/worker/runner/runner.go",
+      "line": 138,
+      "url": "localhost:6379/0\""
+    },
+    {
+      "file": "pkg/mcp/tools/webresearch.go",
+      "line": 51,
+      "url": "http://searxng:8080/search\""
+    },
+    {
+      "file": "pkg/webresearch/guardrails/guardrails.go",
+      "line": 88,
+      "url": "https://\""
+    },
+    {
+      "file": "pkg/webresearch/brave/client.go",
+      "line": 56,
+      "url": "https://api.search.brave.com\""
+    },
+    {
+      "file": "pkg/web/searxng/client.go",
+      "line": 38,
+      "url": "https://searx.work\","
+    },
+    {
+      "file": "pkg/web/searxng/client.go",
+      "line": 46,
+      "url": "https://fluxibri.ai)\","
+    },
+    {
+      "file": "pkg/warpstore/testdata/sift1m.go",
+      "line": 155,
+      "url": "http://corpus-texmex.irisa.fr/"
+    },
+    {
+      "file": "pkg/warpstore/testdata/glove.go",
+      "line": 56,
+      "url": "https://nlp.stanford.edu/data/glove.6B.zip)\","
+    },
+    {
+      "file": "pkg/warpstore/testdata/fashion_mnist.go",
+      "line": 50,
+      "url": "https://github.com/zalandoresearch/fashion-mnist)\","
+    },
+    {
+      "file": "cmd/latentreasoner/client_stub.go",
+      "line": 94,
+      "url": "localhost:5001\""
+    },
+    {
+      "file": "cmd/latentreasoner/latentreasoner.go",
+      "line": 694,
+      "url": "localhost:5004\""
+    },
+    {
+      "file": "cmd/retriever/main.go",
+      "line": 116,
+      "url": "0.0.0.0:\"+port)"
+    },
+    {
+      "file": "cmd/embed_server/main.go",
+      "line": 159,
+      "url": "http://localhost:8123\""
+    },
+    {
+      "file": "cmd/test_latent_reasoning/main.go",
+      "line": 59,
+      "url": "localhost:9105\","
+    },
+    {
+      "file": "cmd/envcompose-helper/main.go",
+      "line": 17,
+      "url": "localhost:5000\","
+    },
+    {
+      "file": "cmd/envcompose-helper/main.go",
+      "line": 17,
+      "url": "localhost:5000,"
+    },
+    {
+      "file": "cmd/envcompose-helper/main.go",
+      "line": 35,
+      "url": "localhost:5000\")"
+    },
+    {
+      "file": "cmd/config_helper/main.go",
+      "line": 51,
+      "url": "localhost:5000\")"
+    },
+    {
+      "file": "cmd/warpclient/main.go",
+      "line": 17,
+      "url": "127.0.0.1:9001\","
+    },
+    {
+      "file": "cmd/fluxibri/webresearch_cmd.go",
+      "line": 155,
+      "url": "https://example.com/dry-run\","
+    },
+    {
+      "file": "cmd/fluxibri/webresearch_cmd.go",
+      "line": 163,
+      "url": "https://example.com/dry-run\","
+    },
+    {
+      "file": "cmd/fluxibri/embed_boot.go",
+      "line": 48,
+      "url": "127.0.0.1:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/embed_boot.go",
+      "line": 56,
+      "url": "127.0.0.1:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 412,
+      "url": "http://llama_server:8080\","
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 424,
+      "url": "http://searxng:8080/search\""
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 436,
+      "url": "https://searx.be/search\","
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 437,
+      "url": "https://searx.tiekoetter.com/search\","
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 555,
+      "url": "localhost:5000\""
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 694,
+      "url": "http://llama_server:8080\")"
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 785,
+      "url": "http://\"+host+\":8080\")"
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 823,
+      "url": "127.0.0.1:\"+regPort)"
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 900,
+      "url": "http://localhost:8100\""
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 1337,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 1345,
+      "url": "localhost:6379/0\""
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 1396,
+      "url": "http://localhost:\"+apiPort,"
+    },
+    {
+      "file": "cmd/fluxibri/install_stack.go",
+      "line": 1405,
+      "url": "localhost:\"+hostPort)"
+    },
+    {
+      "file": "cmd/fluxibri/cmd_config.go",
+      "line": 282,
+      "url": "https://12factor.net/config\")"
+    },
+    {
+      "file": "cmd/fluxibri/tui_quickup.go",
+      "line": 1242,
+      "url": "localhost:6379\""
+    },
+    {
+      "file": "cmd/fluxibri/bootstrap_worker.go",
+      "line": 37,
+      "url": "https://github.com/mfahsold/fluxibri_core.git\""
+    },
+    {
+      "file": "cmd/fluxibri/bootstrap_worker.go",
+      "line": 96,
+      "url": "0.0.0.0:2375\")"
+    },
+    {
+      "file": "cmd/fluxibri/bootstrap_worker.go",
+      "line": 100,
+      "url": "0.0.0.0:2376\")"
+    },
+    {
+      "file": "cmd/fluxibri/build.go",
+      "line": 90,
+      "url": "http://localhost:8088\")"
+    },
+    {
+      "file": "cmd/fluxibri/build.go",
+      "line": 100,
+      "url": "http://localhost:8088\""
+    },
+    {
+      "file": "cmd/fluxibri/build.go",
+      "line": 136,
+      "url": "http://localhost:8088\""
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 235,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 242,
+      "url": "localhost:9001\""
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 247,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1205,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1409,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1435,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1481,
+      "url": "localhost:%s\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1510,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1529,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1534,
+      "url": "http://127.0.0.1:%d/search\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 1780,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2021,
+      "url": "localhost:%d"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2022,
+      "url": "localhost:%d"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2051,
+      "url": "localhost:\"+port,"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2497,
+      "url": "https://gcr.io\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2497,
+      "url": "https://registry-1.docker.io\"}"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2725,
+      "url": "https://brew.sh"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2824,
+      "url": "https://packages.redis.io/gpg"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 2833,
+      "url": "https://packages.redis.io/deb"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 4131,
+      "url": "localhost:\"+port,"
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 4150,
+      "url": "http://localhost:\""
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 4612,
+      "url": "https://fluxibri.ai)\""
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 4672,
+      "url": "https://searx.be/search\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 4673,
+      "url": "https://searx.tiekoetter.com/search\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 4781,
+      "url": "https://searx.space/data/instances.json\","
+    },
+    {
+      "file": "cmd/fluxibri/main.go",
+      "line": 4803,
+      "url": "https://\")"
+    },
+    {
+      "file": "cmd/fluxibri/phi_stub.go",
+      "line": 87,
+      "url": "http://127.0.0.1:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/phi_stub.go",
+      "line": 88,
+      "url": "127.0.0.1:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/check.go",
+      "line": 165,
+      "url": "https://github.com\","
+    },
+    {
+      "file": "cmd/orchestrator-status-api/main.go",
+      "line": 510,
+      "url": "http://localhost:%d/health\","
+    },
+    {
+      "file": "cmd/orchestrator-status-api/main.go",
+      "line": 511,
+      "url": "http://localhost:%d/api/cascade/status\","
+    },
+    {
+      "file": "cmd/orchestrator-status-api/main.go",
+      "line": 512,
+      "url": "http://localhost:%d/api/workers/health\","
+    },
+    {
+      "file": "cmd/orchestrator-status-api/main.go",
+      "line": 513,
+      "url": "http://localhost:%d/api/metrics\","
+    },
+    {
+      "file": "cmd/test_qwen_coder/main.go",
+      "line": 141,
+      "url": "http://localhost:8080\","
+    },
+    {
+      "file": "cmd/generate_coverage_badge/main.go",
+      "line": 39,
+      "url": "http://www.w3.org/2000/svg\""
+    },
+    {
+      "file": "cmd/test_latent_panel/main.go",
+      "line": 28,
+      "url": "localhost:9105\","
+    },
+    {
+      "file": "cmd/conky_exporter/main.go",
+      "line": 73,
+      "url": "127.0.0.1:\"+port)"
+    },
+    {
+      "file": "cmd/localai-middleware/main.go",
+      "line": 49,
+      "url": "http://localai:8080\"),"
+    },
+    {
+      "file": "cmd/localai-middleware/main.go",
+      "line": 51,
+      "url": "http://ollama:11434\"),"
+    },
+    {
+      "file": "cmd/localai-middleware/main.go",
+      "line": 133,
+      "url": "http://localhost:%d/v1/chat/completions\","
+    },
+    {
+      "file": "cmd/axera_quick_prompt/main.go",
+      "line": 121,
+      "url": "http://localhost:11434\""
+    },
+    {
+      "file": "cmd/axera_quick_prompt/main.go",
+      "line": 187,
+      "url": "http://localhost:8080\""
+    },
+    {
+      "file": "cmd/axera_quick_prompt/main.go",
+      "line": 235,
+      "url": "http://localhost:11434/api/tags\")"
+    },
+    {
+      "file": "cmd/axera_quick_prompt/main.go",
+      "line": 243,
+      "url": "http://localhost:8080/v1/models\")"
+    },
+    {
+      "file": "cmd/energy_manager/main.go",
+      "line": 252,
+      "url": "127.0.0.1:\""
+    },
+    {
+      "file": "cmd/search_endpoint/main.go",
+      "line": 35,
+      "url": "https://lite.duckduckgo.com/lite/?q=\""
+    },
+    {
+      "file": "cmd/search_endpoint/main.go",
+      "line": 38,
+      "url": "https://fluxibri.ai)\")"
+    },
+    {
+      "file": "cmd/search_endpoint/main.go",
+      "line": 79,
+      "url": "http://\")"
+    },
+    {
+      "file": "cmd/search_endpoint/main.go",
+      "line": 79,
+      "url": "https://\")"
+    },
+    {
+      "file": "cmd/api_server/main.go",
+      "line": 242,
+      "url": "localhost:9000\")"
+    },
+    {
+      "file": "cmd/api_server/main.go",
+      "line": 378,
+      "url": "http://\""
+    },
+    {
+      "file": "cmd/mock_ax_llm_server/main.go",
+      "line": 164,
+      "url": "http://localhost:8000/health"
+    },
+    {
+      "file": "cmd/mock_ax_llm_server/main.go",
+      "line": 169,
+      "url": "http://localhost:8000/completion"
+    },
+    {
+      "file": "cmd/mock_ax_llm_server/main.go",
+      "line": 210,
+      "url": "http://localhost:%s/health\","
+    },
+    {
+      "file": "cmd/mock_ax_llm_server/main.go",
+      "line": 211,
+      "url": "http://localhost:%s/completion\","
+    },
+    {
+      "file": "cmd/mock_ax_llm_server/main.go",
+      "line": 212,
+      "url": "http://localhost:%s/\","
+    },
+    {
+      "file": "cmd/mcp_gateway/main.go",
+      "line": 118,
+      "url": "http://searxng:8080/search\""
+    },
+    {
+      "file": "cmd/mcp_gateway/main.go",
+      "line": 286,
+      "url": "http://localhost:8200\"},"
+    },
+    {
+      "file": "cmd/orchestrator/main.go",
+      "line": 173,
+      "url": "localhost:\""
+    },
+    {
+      "file": "cmd/orchestrator/main.go",
+      "line": 174,
+      "url": "http://%s/debug/pprof/\","
+    },
+    {
+      "file": "cmd/orchestrator/main.go",
+      "line": 186,
+      "url": "127.0.0.1:\""
+    },
+    {
+      "file": "cmd/orchestrator/main.go",
+      "line": 209,
+      "url": "0.0.0.0:\"+port)"
+    },
+    {
+      "file": "cmd/orchestrator/main.go",
+      "line": 692,
+      "url": "https://huggingface.co/api/whoami-v2\","
+    },
+    {
+      "file": "cmd/fluxibri/commands/common.go",
+      "line": 259,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "cmd/fluxibri/commands/common.go",
+      "line": 276,
+      "url": "localhost:%d\","
+    },
+    {
+      "file": "docs/general/archive/root_test_scripts/test_health/main.go",
+      "line": 12,
+      "url": "http://localhost:8081/health\")"
+    },
+    {
+      "file": "docs/general/archive/root_test_scripts/test_health/main.go",
+      "line": 21,
+      "url": "http://localhost:8081/ready\")"
+    },
+    {
+      "file": "testhelpers/testutil/redis_helpers.go",
+      "line": 17,
+      "url": "localhost:6379\""
+    },
+    {
+      "file": "tests/latentreasoner/harness.go",
+      "line": 34,
+      "url": "127.0.0.1:0\")"
+    },
+    {
+      "file": "tests/testhelpers/redis.go",
+      "line": 36,
+      "url": "127.0.0.1:0\")"
+    },
+    {
+      "file": "tests/testhelpers/redis.go",
+      "line": 55,
+      "url": "127.0.0.1:%d\","
+    }
+  ],
+  "missing_defaults": [
+    "ADRENO_MEMORY_MB",
+    "ADRENO_MODEL",
+    "ANN_DATASET",
+    "ANN_FAISS_CMD",
+    "ANN_HNSW_CMD",
+    "ANN_K",
+    "ANN_QUERIES",
+    "ANN_SCANN_CMD",
+    "ANN_TIMEOUT_SECONDS",
+    "APP_VERSION",
+    "AUTO_SETUP_LLAMA",
+    "AXERA_WORKER_PORT",
+    "BACKCHANNEL_CHANNEL",
+    "BIG_MODEL_SHA256",
+    "BITNET_CLI",
+    "BITNET_STDIN",
+    "BUILDX_BAKE_ENTITLEMENTS_FS",
+    "CACHE_DIR",
+    "CACHE_REGISTRY",
+    "CACHE_TAG",
+    "CGO_CFLAGS",
+    "CGO_ENABLED",
+    "CGO_LDFLAGS",
+    "CI",
+    "CTX_CACHE_REDIS",
+    "CTX_CACHE_WARM",
+    "DEBUG",
+    "DEVSTACK_SKIP_PREREQS",
+    "DEVUP_FORCE_BUILD",
+    "DEVUP_SKIP_BUILD",
+    "DEVUP_TEST",
+    "EMBED_CA_FILE",
+    "EMBED_ENDPOINT",
+    "EMBED_ONNX_MODEL",
+    "EMBED_TLS_CERT",
+    "EMBED_TLS_KEY",
+    "ENABLE_BACKCHANNEL",
+    "ENABLE_CACHE_REGISTRY",
+    "ENABLE_STREAMING",
+    "ENERGY_MANAGER_GRPC_PORT",
+    "ENFORCE_TIMING",
+    "ENVIRONMENT",
+    "FANTASY_WORLD",
+    "FASHION_MNIST_PATH",
+    "FFMPEG_ARGS",
+    "FFMPEG_BIN",
+    "FFMPEG_CODEC",
+    "FFMPEG_SHARD_ARGS",
+    "FLUXIBRI_AUTO_CLEAN",
+    "FLUXIBRI_CONTROLLER",
+    "FLUXIBRI_DIR",
+    "FLUXIBRI_ENV",
+    "FLUXIBRI_LOADENV_DIR",
+    "FLUXIBRI_MULTINODE_ENABLED",
+    "FLUXIBRI_NODE_ID",
+    "FLUXIBRI_NONINTERACTIVE",
+    "FLUXIBRI_PLATFORMS",
+    "FLUXIBRI_REPO_ROOT",
+    "FLUXIBRI_RETRIEVER_TOPK",
+    "FLUXIBRI_ROLE",
+    "FLUXIBRI_ROOT",
+    "FLUXIBRI_SERVICE",
+    "FLUXIBRI_SHUTDOWN_FORCE",
+    "FLUXIBRI_SHUTDOWN_GRACE",
+    "FLUXIBRI_SKIP_COMPOSE_BUILD",
+    "FLUXIBRI_SKIP_IMAGE_SYNC",
+    "FLUXIBRI_TMP",
+    "FLUXIBRI_TUI_DEBUG",
+    "FLUXIBRI_TUI_NO_ALTSCREEN",
+    "FLUXIBRI_TUI_NO_SCROLLBAR",
+    "FLUXIBRI_TUI_PLAIN",
+    "FLUXIBRI_VERSION",
+    "FORMAT",
+    "GIT_COMMIT",
+    "GIT_SHA",
+    "GLOVE_PATH",
+    "GOARCH",
+    "GOBIN",
+    "GO_TAR",
+    "GPU_BACKEND",
+    "GPU_BACKEND_ONLY",
+    "GPU_DEVICE",
+    "GRPC_CA_FILE",
+    "GRPC_CERT_FILE",
+    "GRPC_CLIENT_CA",
+    "GRPC_INSECURE",
+    "GRPC_KEY_FILE",
+    "GRPC_SERVER_NAME",
+    "GRPC_SKIP_VERIFY",
+    "HF_HUB_DOWNLOAD_TIMEOUT",
+    "HNSW_DISTANCE",
+    "HOME",
+    "HW_INIT_UPDATE",
+    "INTEGRATION_TEST",
+    "IP_DETECT_HOST",
+    "JOB_DEAD_STREAM",
+    "JOB_TIMEOUT_AUTO",
+    "KUBECONFIG",
+    "LATENT_CONTEXT_TOPK",
+    "LATENT_CONTEXT_VECTOR_LIMIT",
+    "LATENT_DECODE_MODEL_PATH",
+    "LATENT_DEFAULT_GAIN",
+    "LATENT_HIDDEN_SIZE",
+    "LATENT_MAX_LAYERS",
+    "LATENT_MODEL_DECODE_INPUT",
+    "LATENT_MODEL_DECODE_MODEL_PATH",
+    "LATENT_MODEL_DECODE_OUTPUT",
+    "LATENT_MODEL_DECODE_PATH",
+    "LATENT_MODEL_DECODE_QUESTION",
+    "LATENT_MODEL_LATENT_OUTPUT",
+    "LATENT_MODEL_LATENT_SIZE",
+    "LATENT_MODEL_PANEL_INPUT",
+    "LATENT_PANEL_CAPACITY",
+    "LATENT_PANEL_DECAY",
+    "LATENT_PANEL_DIM",
+    "LATENT_PLAN_LIMIT",
+    "LATENT_REASONER_MODES",
+    "LATENT_REFINE_MODEL_PATH",
+    "LATENT_STORE_MAX_SESSIONS",
+    "LATENT_SUMMARY_SIZE",
+    "LATENT_WARP_STORE_PATH",
+    "LATENT_WEBRESEARCH_TIMEOUT",
+    "LLAMA_FLASH_ATTN",
+    "LLAMA_RERANK_ENDPOINT",
+    "LLAMA_ROPE_FREQ_BASE",
+    "LLAMA_ROPE_FREQ_SCALE",
+    "LLAMA_SERVER_HOST_PORT",
+    "LLAMA_SERVER_MODEL",
+    "LLMD_GATEWAY_URL",
+    "LLMD_NAMESPACE",
+    "LOG_FORCE_CONSOLE",
+    "LOG_FORCE_JSON",
+    "MCP_GATEWAY_PORT",
+    "MDNS_DISCOVER_TIMEOUT",
+    "MDNS_DISCOVER_TIMEOUT_MS",
+    "MDNS_DOMAIN",
+    "MDNS_HOSTNAME",
+    "MDNS_SERVICE",
+    "MEMVID_BENCH",
+    "MEMVID_CACHE_TTL",
+    "MEMVID_ENERGY_FILE",
+    "MEMVID_ENERGY_MONITOR",
+    "MEMVID_ENERGY_SOURCE",
+    "MEMVID_ENERGY_WRAP_UJ",
+    "MEMVID_HWACCEL",
+    "MEMVID_JOBS",
+    "MEMVID_KEEP_TEXT",
+    "MEMVID_PATH",
+    "MEMVID_PREVIEW",
+    "MEMVID_PREVIEW_CODEC",
+    "MEMVID_PREVIEW_CRF",
+    "MEMVID_PREVIEW_DISABLE",
+    "MEMVID_PREVIEW_FILTER",
+    "MEMVID_PREVIEW_FPS",
+    "MEMVID_PREVIEW_PATH",
+    "MEMVID_PREVIEW_PRESET",
+    "MEMVID_RS_BIN",
+    "MICRO_MODEL_SHA256",
+    "MODELS_FILE",
+    "MODEL_CACHE_SERVER",
+    "MODEL_PATH",
+    "MODEL_REGISTRY",
+    "NODE_BACKENDS",
+    "NODE_MODELS",
+    "NODE_REGISTRY_TTL",
+    "NODE_TIER",
+    "NODE_WARM_CACHE",
+    "NO_DOTENV",
+    "NO_ON_THE_FLY_BUILD",
+    "OLLAMA_EMBED_MODEL",
+    "OLLAMA_EMBED_URL",
+    "ONNX_MODEL_PATH",
+    "ONNX_MODEL_REPO",
+    "ONNX_MODEL_SHA256",
+    "OPENAI_API_KEY",
+    "ORCHESTRATOR_ADVERTISE_ADDR",
+    "ORCHESTRATOR_PORT",
+    "OTEL_EXPORTER_OTLP_ENDPOINT",
+    "OTEL_EXPORTER_OTLP_HEADERS",
+    "OTEL_EXPORTER_OTLP_INSECURE",
+    "OTEL_SERVICE_NAME",
+    "OUT_FILE",
+    "PATH",
+    "PEP_TALK",
+    "PHI_MINI_ENDPOINT",
+    "PHI_MINI_STUB_DISABLE",
+    "PHI_MINI_STUB_PORT",
+    "PIPER_BIN",
+    "PIPER_MODEL_PATH",
+    "PROMPT_PREPROCESSOR_ENABLED",
+    "REDIS_DB",
+    "REDIS_FORCE_FREE",
+    "REDIS_RS_HOST",
+    "REDIS_SKIP_START",
+    "REDIS_STREAMING_HOST",
+    "REGISTRY_HOST",
+    "REGISTRY_PORT",
+    "REPO_ROOT",
+    "REPO_URL",
+    "REQUIRED_GO",
+    "RETRIEVER_CA",
+    "RETRIEVER_CERT",
+    "RETRIEVER_ENDPOINT",
+    "RETRIEVER_HOST",
+    "RETRIEVER_HOST_PORT",
+    "RETRIEVER_INSECURE",
+    "RETRIEVER_KEY",
+    "RETRIEVER_SERVER_NAME",
+    "RS_INDEX_NAME",
+    "RUN_DEVSTACK_TESTS",
+    "RUN_SMOKE_TESTS",
+    "RUN_TESTS",
+    "RUN_WARP_BENCHMARKS",
+    "SCHEDULER_STRATEGY",
+    "SEARXNG_API_KEY",
+    "SEARXNG_DISCOVER",
+    "SERVICE_INSTANCE_ID",
+    "SERVICE_NAME",
+    "SERVICE_REGISTRY_DISCOVER_TIMEOUT",
+    "SERVICE_REGISTRY_DISCOVER_TIMEOUT_MS",
+    "SERVICE_REGISTRY_ENABLED",
+    "SERVICE_REGISTRY_HEARTBEAT_INTERVAL",
+    "SERVICE_REGISTRY_TTL",
+    "SERVICE_REGISTRY_TTL_SEC",
+    "SIFT1M_DATA_DIR",
+    "SIFT1M_PATH",
+    "SILERO_VAD_MODEL_PATH",
+    "SKIP_INTEGRATION_TESTS",
+    "SKIP_RS_INDEX",
+    "SMALL_MODEL_SHA256",
+    "STREAM_PROGRESS_INTERVAL_MS",
+    "STREAM_PROGRESS_TOKENS",
+    "TERM_PROGRAM",
+    "TEST_CATEGORY",
+    "TEST_PROFILE",
+    "TLS_CERT",
+    "TLS_KEY",
+    "VERIFY_MODEL_HEADER",
+    "VERSION",
+    "VIRTUAL_ENV",
+    "VLLM_TIMEOUT",
+    "VOICE_CHANNELS",
+    "VOICE_SAMPLE_RATE",
+    "VOICE_SERVICE_ADDR",
+    "VOICE_SERVICE_HOST",
+    "VOICE_SERVICE_PORT",
+    "VOICE_SIGNAL_ADDR",
+    "VOICE_SIGNAL_TOKEN",
+    "VOICE_SIGNAL_URL",
+    "VULKAN_ADRENO_DETECTED",
+    "WARP_ANALYSIS_GRPC_PORT",
+    "WARP_ANALYSIS_METRICS_PORT",
+    "WARP_BENCH_FULL",
+    "WARP_BENCH_RESULTS",
+    "WARP_DISABLE_MEMVID",
+    "WARP_EMBED_ENDPOINT",
+    "WARP_FALLBACK_REDIS",
+    "WARP_FORCE_CPU_DECODE",
+    "WARP_GPU_DECODER",
+    "WARP_MEMVID_ENCODER",
+    "WARP_MEMVID_ENCODER_STRICT",
+    "WARP_PATH",
+    "WARP_REFINER_MODE",
+    "WARP_THREESTAGE_M1",
+    "WARP_THREESTAGE_M2",
+    "WARP_WARM_CACHE",
+    "WEB_RESEARCH_ARCHIVE_BACKENDS",
+    "WHISPER_ARGS",
+    "WHISPER_BIN",
+    "WHISPER_INTEGRATION_AUDIO",
+    "WHISPER_INTEGRATION_BIN",
+    "WHISPER_INTEGRATION_MODEL",
+    "WHISPER_INTEGRATION_PROMPT",
+    "WHISPER_MODEL_PATH",
+    "WORKER_CLAIM_MIN_IDLE_MS",
+    "WORKER_ENABLE_STREAMING",
+    "WORKER_EXIT_AFTER_JOB",
+    "WORKER_MAX_RETRIES",
+    "WORKER_MICRO_LATENT_DECODE_MODEL",
+    "WORKER_MICRO_LATENT_MODEL",
+    "WORKER_NAME",
+    "WORKER_ONESHOT",
+    "WORKER_TARGET_TPS",
+    "backend_registry"
+  ]
+}

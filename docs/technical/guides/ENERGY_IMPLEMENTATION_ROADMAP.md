@@ -321,19 +321,19 @@ func (opt *EnergyOptimizer) calculateLatencySLA(signals *pb.EnergySignals, mode 
 // Heuristic: Preferred workers
 func (opt *EnergyOptimizer) selectPreferredWorkers(signals *pb.EnergySignals) []string {
     if signals.Hardware == nil || len(signals.Hardware.AvailableWorkers) == 0 {
-        return []string{"localai", "ollama"}  // defaults
+        return []string{"ollama", "ollama"}  // defaults
     }
 
     priority := opt.determinePriority(signals)
 
     // In efficiency mode: prefer CPU
     if priority == "efficiency" {
-        return []string{"ollama-micro", "localai-cpu"}
+        return []string{"ollama-micro", "ollama-cpu"}
     }
 
     // In quality mode: prefer GPU if available
     if priority == "quality" && signals.Hardware.GpuUtilization < 0.8 {
-        return []string{"localai-gpu", "localai-cpu"}
+        return []string{"ollama-gpu", "ollama-cpu"}
     }
 
     return signals.Hardware.AvailableWorkers

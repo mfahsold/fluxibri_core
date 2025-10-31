@@ -320,7 +320,7 @@ volumes:
 
 # # Key Changes (Phase 2)
 
-**Removed**: - ❌ LocalAI service (replaced by llm-d InferencePools) -
+**Removed**: - ❌ ollama service (replaced by llm-d InferencePools) -
 ❌ CGO-based llama.cpp workers (archived to scripts/archive/) - ❌
 Hardcoded worker tiers (now dynamic via llm-d)
 

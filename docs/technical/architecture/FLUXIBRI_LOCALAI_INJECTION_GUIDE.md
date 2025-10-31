@@ -3,7 +3,7 @@
 Fluxibri **injects its orchestration logic** into the inference pipeline
 at **5 critical points**:
 
-1.  **Backend Initialization** - Create HTTP clients (LocalAI, Ollama)
+1.  **Backend Initialization** - Create HTTP clients (ollama, Ollama)
 2.  **Virtual Worker Registration** - Register backends as
     pseudo-workers in registry
 3.  **Query Complexity Analysis** - Determine which tier to start with
@@ -12,7 +12,7 @@ at **5 critical points**:
 5.  **Confidence-Based Escalation** - Decide whether to escalate to next
     tier
 
-**Result**: LocalAI/Ollama HTTP backends become discoverable nodes in
+**Result**: ollama/Ollama HTTP backends become discoverable nodes in
 the cascade system, enabling intelligent tier-based routing.
 
 ------------------------------------------------------------------------
@@ -23,21 +23,21 @@ the cascade system, enabling intelligent tier-based routing.
 
 **When**: During orchestrator startup (NewServer → initBackends)
 
-**What**: Creates HTTP clients for LocalAI and Ollama
+**What**: Creates HTTP clients for ollama and Ollama
 
 ``` go
-// Lines 580-607: Initialize LocalAI and Ollama HTTP backends
-if config.LocalAIEnabled() {
-    localaiURL := config.LocalAIURL()
-    localaiModel := config.LocalAIModel()
-    localaiTimeout := config.LocalAITimeout()
+// Lines 580-607: Initialize ollama and Ollama HTTP backends
+if config.ollamaEnabled() {
+    ollamaURL := config.ollamaURL()
+    ollamaModel := config.ollamaModel()
+    ollamaTimeout := config.ollamaTimeout()
 
-    if localaiClient, err := NewLocalAIClient(localaiURL, localaiModel, localaiTimeout); err != nil {
-        logging.Logger.Sugar().Warnf("⚠️ Failed to initialize LocalAI client: %v (continuing without LocalAI)", err)
+    if ollamaClient, err := NewollamaClient(ollamaURL, ollamaModel, ollamaTimeout); err != nil {
+        logging.Logger.Sugar().Warnf("⚠️ Failed to initialize ollama client: %v (continuing without ollama)", err)
     } else {
-        s.localaiClient = localaiClient
-        logging.Logger.Sugar().Infof("✅ LocalAI client initialized: url=%s, model=%s, timeout=%v",
-            localaiURL, localaiModel, localaiTimeout)
+        s.ollamaClient = ollamaClient
+        logging.Logger.Sugar().Infof("✅ ollama client initialized: url=%s, model=%s, timeout=%v",
+            ollamaURL, ollamaModel, ollamaTimeout)
     }
 }
 
@@ -58,7 +58,7 @@ if config.OllamaEnabled() {
 
 **Key Clients Created**:
 
--   `s.localaiClient` - Implements `InferenceBackend` interface
+-   `s.ollamaClient` - Implements `InferenceBackend` interface
 -   `s.ollamaClient` - Implements `InferenceBackend` interface
 
 Both clients have the same interface:
@@ -87,21 +87,21 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
         return fmt.Errorf("registerHttpBackendWorkers: registry is nil")
     }
 
-    // Register LocalAI as "big" tier if enabled and reachable
-    if s.localaiClient != nil {
+    // Register ollama as "big" tier if enabled and reachable
+    if s.ollamaClient != nil {
         registerCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-        if err := s.localaiClient.Health(registerCtx); err == nil {
+        if err := s.ollamaClient.Health(registerCtx); err == nil {
             nodeOpts := noderegistry.NodeOptions{
                 Tier:      "big",
                 Models:    []string{"gpt-3.5-turbo"},
-                Backends:  []string{"localai"},
+                Backends:  []string{"ollama"},
                 WarmCache: true,
             }
             // Use unique virtual MAC: 00:00:00:00:00:01
-            if err := s.Registry.Register("http-localai-big", "127.0.0.1", "00:00:00:00:00:01", nodeOpts); err != nil {
-                return fmt.Errorf("registerHttpBackendWorkers: register localai failed: %w", err)
+            if err := s.Registry.Register("http-ollama-big", "127.0.0.1", "00:00:00:00:00:01", nodeOpts); err != nil {
+                return fmt.Errorf("registerHttpBackendWorkers: register ollama failed: %w", err)
             }
-            logging.Logger.Sugar().Infof("✅ Registered LocalAI as virtual worker: name=http-localai-big, tier=big")
+            logging.Logger.Sugar().Infof("✅ Registered ollama as virtual worker: name=http-ollama-big, tier=big")
         }
         cancel()
     }
@@ -146,7 +146,7 @@ func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
 **Effect**: Registry now contains:
 
     Registry entries:
-    ├─ "http-localai-big" (tier: big, backend: localai, MAC: 00:00:00:00:00:01)
+    ├─ "http-ollama-big" (tier: big, backend: ollama, MAC: 00:00:00:00:00:01)
     ├─ "http-ollama-small" (tier: small, backend: ollama, MAC: 00:00:00:00:00:02)
     └─ "http-ollama-micro" (tier: micro, backend: ollama, MAC: 00:00:00:00:00:03)
 
@@ -164,8 +164,8 @@ checks
 ``` go
 // Lines 2614-2665: Start HTTP backend heartbeats
 func (s *Server) startHttpBackendHeartbeats(ctx context.Context) {
-    if s.localaiClient != nil {
-        go s.heartbeatHttpBackend(ctx, "http-localai-big", s.localaiClient, 30*time.Second)
+    if s.ollamaClient != nil {
+        go s.heartbeatHttpBackend(ctx, "http-ollama-big", s.ollamaClient, 30*time.Second)
     }
     if s.ollamaClient != nil {
         go s.heartbeatHttpBackend(ctx, "http-ollama-small", s.ollamaClient, 30*time.Second)
@@ -255,7 +255,7 @@ for currentTier := initialTier; ; currentTier = escalateTier(currentTier) {
         // ⭐ KEY DECISION POINT: Is this an HTTP backend node?
         // Node names contain the backend type:
         // - "http-ollama-micro" → YES (HTTP backend)
-        // - "http-localai-big" → YES (HTTP backend)
+        // - "http-ollama-big" → YES (HTTP backend)
         // - "worker-gRPC-node1" → NO (traditional gRPC)
 
         if isHttpBackendNode(node) {
@@ -288,7 +288,7 @@ The `isHttpBackendNode()` function:
 ``` go
 func isHttpBackendNode(nodeName string) bool {
     return strings.Contains(nodeName, "http-ollama") ||
-           strings.Contains(nodeName, "http-localai")
+           strings.Contains(nodeName, "http-ollama")
 }
 ```
 
@@ -323,12 +323,12 @@ func (s *Server) executeHttpBackendInference(
         }
         client = s.ollamaClient
 
-    } else if strings.Contains(nodeName, "localai") {
-        backendName = "LocalAI"
+    } else if strings.Contains(nodeName, "ollama") {
+        backendName = "ollama"
         if s.llmClient == nil {
-            return nil, fmt.Errorf("executeHttpBackendInference: LocalAI client not initialized")
+            return nil, fmt.Errorf("executeHttpBackendInference: ollama client not initialized")
         }
-        client = s.localaiClient
+        client = s.ollamaClient
     }
 
     // 🔌 INJECTION POINT #4B: Convert Fluxibri job to HTTP request
@@ -426,7 +426,7 @@ if confidence >= confidenceThreshold {
     Tier: small (Ollama TinyLlama with more tokens)
       Confidence: 0.68 (still low)
         ↓
-    Tier: big (LocalAI Mistral 7B)
+    Tier: big (ollama Mistral 7B)
       Confidence: 0.92 (good!)
         ↓
     RETURN RESULT
@@ -479,13 +479,13 @@ if confidence >= confidenceThreshold {
 
 ``` bash
 # Enable/Disable backends
-LOCALAI_ENABLED=true          # Enable LocalAI backend
+ollama_ENABLED=true          # Enable ollama backend
 OLLAMA_ENABLED=true           # Enable Ollama backend
 
-# LocalAI connection
-LOCALAI_ADDR=http://localhost:8080    # LocalAI API URL
-LOCALAI_MODEL=gpt-3.5-turbo           # Model for LocalAI
-LOCALAI_TIMEOUT=120s                  # Request timeout
+# ollama connection
+ollama_ADDR=http://localhost:8080    # ollama API URL
+ollama_MODEL=gpt-3.5-turbo           # Model for ollama
+ollama_TIMEOUT=120s                  # Request timeout
 
 # Ollama connection
 OLLAMA_ADDR=http://localhost:11434    # Ollama API URL
@@ -515,14 +515,14 @@ if err := s.registerHttpBackendWorkers(initCtx); err != nil {
 
 **Before running cascade**:
 
--   [ ] LocalAI running: `curl http://localhost:8080/v1/models`
+-   [ ] ollama running: `curl http://localhost:8080/v1/models`
 -   [ ] Ollama running: `curl http://localhost:11434/api/tags`
 -   [ ] Both have models loaded
 -   [ ] Environment variables set (see above)
--   [ ] Orchestrator logs show: `✅ LocalAI client initialized`
+-   [ ] Orchestrator logs show: `✅ ollama client initialized`
 -   [ ] Orchestrator logs show: `✅ Ollama client initialized`
 -   [ ] Orchestrator logs show:
-    `✅ Registered LocalAI as virtual worker`
+    `✅ Registered ollama as virtual worker`
 -   [ ] Orchestrator logs show: `✅ Registered Ollama as virtual worker`
 
 **After sending query**:
@@ -530,7 +530,7 @@ if err := s.registerHttpBackendWorkers(initCtx); err != nil {
 -   [ ] Orchestrator logs show:
     `📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend`
 -   [ ] Orchestrator logs show:
-    `🚀 [HTTP_BACKEND_EXECUTE] Calling Ollama` or `LocalAI`
+    `🚀 [HTTP_BACKEND_EXECUTE] Calling Ollama` or `ollama`
 -   [ ] Orchestrator logs show: `📊 [CONFIDENCE_SCORE]` with score
 -   [ ] Orchestrator logs show: `✅ [CONFIDENCE_PASSED]` OR
     `📈 [ESCALATION]`
@@ -543,7 +543,7 @@ if err := s.registerHttpBackendWorkers(initCtx); err != nil {
 
 Check orchestrator logs for:
 
-    ⚠️ Failed to initialize LocalAI client
+    ⚠️ Failed to initialize ollama client
     ⚠️ Failed to initialize Ollama client
 
 **Fix**: Ensure backends are running and environment variables are
@@ -553,7 +553,7 @@ correct.
 
 Check logs:
 
-    ✅ Registered LocalAI as virtual worker
+    ✅ Registered ollama as virtual worker
     ✅ Registered Ollama as virtual worker
 
 If missing: Backends failed health check at startup.
@@ -568,7 +568,7 @@ Check logs:
 
 If missing: May be routing to gRPC workers instead.
 
-**Fix**: Verify node names contain "http-ollama" or "http-localai".
+**Fix**: Verify node names contain "http-ollama" or "http-ollama".
 
 # ## Scenario 4: HTTP backend call fails
 
@@ -608,7 +608,7 @@ Then errors like:
   --------------------------------------------------------------------------------------
 
 **Result**: Fluxibri successfully injects its intelligent cascade
-routing into the inference pipeline. LocalAI/Ollama backends are treated
+routing into the inference pipeline. ollama/Ollama backends are treated
 as first-class workers with tier-based selection, confidence scoring,
 and automatic escalation. The user sees a single unified interface that
 intelligently routes to the appropriate backend.

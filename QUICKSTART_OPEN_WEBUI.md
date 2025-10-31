@@ -18,11 +18,11 @@ To download LLM models:
 3. Copy token value
 4. Add to `.env.local`: `HF_TOKEN=hf_xxx...`
 
-**See:** `docs/how-to/quickstart/HUGGING_FACE_TOKEN_SETUP.md` for detailed setup & troubleshooting
+**See:** `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md#hugging-face-token-setup-quick-fix` for detailed setup & troubleshooting
 
 ### Optional: GPU Support
 
-For GPU acceleration with LocalAI:
+For GPU acceleration with ollama:
 - NVIDIA GPU with 8GB+ VRAM
 - NVIDIA Container Toolkit installed
 - Uncomment GPU sections in `docker-compose.yml`0.1 | **Architecture:** LLM-D HTTP Backend + Orchestration
@@ -118,7 +118,7 @@ Complete guide to running Fluxibri with Open Web UI as a ChatGPT-like frontend, 
 
 ### Optional: GPU Support
 
-For GPU acceleration with LocalAI:
+For GPU acceleration with ollama:
 - NVIDIA GPU with 8GB+ VRAM
 - NVIDIA Container Toolkit installed
 - Uncomment GPU sections in `docker-compose.yml`
@@ -143,7 +143,7 @@ nano .env.local
 
 ```bash
 # Backend selection (choose one)
-FLUXIBRI_BACKEND=localai    # Default: LocalAI (GPU-capable)
+FLUXIBRI_BACKEND=ollama    # Default: ollama (GPU-capable)
 # FLUXIBRI_BACKEND=ollama   # Alternative: Ollama (CPU-optimized)
 
 # Open WebUI configuration
@@ -158,14 +158,14 @@ ENERGY_TELEMETRY_INTERVAL=5s
 
 ### Step 2: Pull Models
 
-**Option A: LocalAI (recommended for GPU)**
+**Option A: ollama (recommended for GPU)**
 
 ```bash
 # Download a small model (e.g., Qwen 0.6B)
 mkdir -p ~/fluxibri-models
 cd ~/fluxibri-models
 
-# LocalAI uses GGUF format models
+# ollama uses GGUF format models
 wget https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/qwen3-0.6b-q4_0.gguf
 ```
 
@@ -197,7 +197,7 @@ docker compose logs -f
 - ✅ Embed Server (embeddings) - `embed_server:8125`
 - ✅ Orchestrator (routing) - `orchestrator:9000`
 - ✅ API Server (OpenAI API) - `api_server:8100`
-- ✅ LocalAI (LLM) - `localai:8080`
+- ✅ ollama (LLM) - `ollama:8080`
 - ✅ Ollama (LLM) - `ollama:11434`
 - ✅ Open WebUI (frontend) - `open-webui:3000`
 
@@ -216,7 +216,7 @@ docker compose logs -f
 3. **Watch the flow:**
    - Open WebUI → Fluxibri API Server
    - API Server → Orchestrator (energy-aware selection)
-   - Orchestrator → LocalAI or Ollama (backend)
+   - Orchestrator → ollama or Ollama (backend)
    - Response streams back through the stack
 
 ---
@@ -249,9 +249,9 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 | Condition | Backend | Reasoning |
 |-----------|---------|-----------|
-| High solar (≥800W) | GPU (LocalAI) | Use renewable energy |
-| High battery (≥80%) | GPU (LocalAI) | Abundant power |
-| Performance mode | GPU (LocalAI) | User requests speed |
+| High solar (≥800W) | GPU (ollama) | Use renewable energy |
+| High battery (≥80%) | GPU (ollama) | Abundant power |
+| Performance mode | GPU (ollama) | User requests speed |
 | Low battery (≤20%) | CPU (Ollama) | Conserve power |
 | High price (≥0.45 EUR/kWh) | CPU (Ollama) | Reduce costs |
 | Eco mode | CPU (Ollama) | Energy efficiency |
@@ -326,7 +326,7 @@ docker compose logs -f
 # Specific service
 docker compose logs -f api_server
 docker compose logs -f orchestrator
-docker compose logs -f localai
+docker compose logs -f ollama
 docker compose logs -f ollama
 docker compose logs -f open-webui
 ```
@@ -351,7 +351,7 @@ Enable verbose logging:
 ```bash
 # Edit .env.local
 LOG_LEVEL=debug
-LOCALAI_DEBUG=true
+ollama_DEBUG=true
 OLLAMA_DEBUG=true
 
 # Restart services
@@ -379,16 +379,16 @@ docker compose logs api_server
 
 ### Issue: Models not loading
 
-**LocalAI:**
+**ollama:**
 ```bash
 # Check models directory
 ls ~/fluxibri-models
 
-# Check LocalAI logs
-docker compose logs localai | grep -i "model"
+# Check ollama logs
+docker compose logs ollama | grep -i "model"
 
 # Verify model path in .env.local
-LOCALAI_MODEL=qwen3-0.6b
+ollama_MODEL=qwen3-0.6b
 ```
 
 **Ollama:**
@@ -411,11 +411,11 @@ docker compose exec ollama ollama list
 
 ```bash
 # Reduce memory limits in docker-compose.yml
-LOCALAI_MEMORY_LIMIT=4G    # Was 6G
+ollama_MEMORY_LIMIT=4G    # Was 6G
 OLLAMA_MEMORY_LIMIT=2G     # Was 4G
 
 # Use smaller models
-LOCALAI_MODEL=qwen3-0.6b   # 600M parameters
+ollama_MODEL=qwen3-0.6b   # 600M parameters
 OLLAMA_MODEL=qwen2.5:0.5b  # 500M parameters
 
 # Restart stack
@@ -431,7 +431,7 @@ docker compose down && docker compose up -d
 FLUXIBRI_BACKEND=ollama
 
 # Reduce threads
-LOCALAI_THREADS=2
+ollama_THREADS=2
 OLLAMA_NUM_THREAD=2
 
 # Use smaller models
@@ -441,8 +441,8 @@ OLLAMA_MODEL=qwen2.5:0.5b  # Fastest
 **GPU systems:**
 
 ```bash
-# Enable GPU in LocalAI
-LOCALAI_GPU_LAYERS=32  # Offload to GPU
+# Enable GPU in ollama
+ollama_GPU_LAYERS=32  # Offload to GPU
 
 # Uncomment GPU section in docker-compose.yml
 # deploy:
@@ -550,10 +550,10 @@ PROMETHEUS_PORT=9090
 **Q: Can I use other frontends besides Open WebUI?**
 A: Yes! Any OpenAI-compatible client works. Point it to `http://localhost:8100/v1`
 
-**Q: Does Fluxibri replace LocalAI/Ollama?**
+**Q: Does Fluxibri replace ollama/Ollama?**
 A: No. Fluxibri orchestrates them. It adds intelligent routing, RAG, web research, and energy optimization.
 
-**Q: Can I use both LocalAI and Ollama simultaneously?**
+**Q: Can I use both ollama and Ollama simultaneously?**
 A: Yes! Fluxibri automatically selects the best backend based on query complexity, energy signals, and load.
 
 **Q: How do I add my own documents for RAG?**
@@ -563,10 +563,10 @@ A: Use the context builder tool:
 ```
 
 **Q: Does streaming work?**
-A: Yes! Streaming is delegated to LocalAI/Ollama. Fluxibri passes through SSE events.
+A: Yes! Streaming is delegated to ollama/Ollama. Fluxibri passes through SSE events.
 
 **Q: What models are supported?**
-A: Any GGUF model for LocalAI, any Ollama-compatible model. See model compatibility list.
+A: Any GGUF model for ollama, any Ollama-compatible model. See model compatibility list.
 
 ---
 

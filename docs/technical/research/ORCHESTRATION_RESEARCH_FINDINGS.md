@@ -270,20 +270,20 @@ Fluxibri can't optimize for all three simultaneously. Instead, define
 
 ``` go
 Simple  → micro tier  (TinyLlama 1.1B on Ollama)
-Medium  → small tier  (Mistral 7B on LocalAI)
+Medium  → small tier  (Mistral 7B on ollama)
 Complex → big tier    (Future: larger model)
 ```
 
 **Problem**: Tiers are outdated CGO worker names. In HTTP-only mode: -
-LocalAI should handle **all tiers** (it's the powerful option) - Ollama
+ollama should handle **all tiers** (it's the powerful option) - Ollama
 should handle **simple/medium** tiers (it's the efficient option)
 
 **Proposed HTTP Backend Mapping**:
 
-    Query Complexity | LocalAI | Ollama | Strategy
+    Query Complexity | ollama | Ollama | Strategy
     Simple           | Yes     | Yes    | Route to Ollama (cheaper)
-    Medium           | Yes     | No     | Route to LocalAI
-    Complex          | Yes     | No     | Route to LocalAI with larger context
+    Medium           | Yes     | No     | Route to ollama
+    Complex          | Yes     | No     | Route to ollama with larger context
 
 # ## 7.2 Operating Mode → Resource Allocation
 
@@ -381,14 +381,14 @@ func (n *NodeCapability) IsSuitableFor(q Query, powerBudget PowerConstraint) boo
 
 1.  **Register Backends as Pseudo-Workers**:
 
-    - LocalAI → Register with tier "big" (most capable)
+    - ollama → Register with tier "big" (most capable)
     - Ollama → Register with tier "small" (efficient)
 
 2.  **Worker Registry Update**:
 
     ``` go
     type HttpBackendWorker struct {
-        Name           string    // "localai" or "ollama"
+        Name           string    // "ollama" or "ollama"
         Tier           string    // Tier level
         Endpoint       string    // HTTP URL
         Model          string    // Model name
@@ -494,8 +494,8 @@ func (n *NodeCapability) IsSuitableFor(q Query, powerBudget PowerConstraint) boo
     │                                                       │
     ├─ 4. Select Worker Tier ──────────────────────────────┤
     │    ├─ Simple + Eco → Ollama (pico/micro)            │
-    │    ├─ Medium + Power → LocalAI (small)              │
-    │    ├─ Complex + Performance → LocalAI (big)         │
+    │    ├─ Medium + Power → ollama (small)              │
+    │    ├─ Complex + Performance → ollama (big)         │
     │    └─ No worker available? → Escalate or fallback   │
     │                                                       │
     ├─ 5. Estimate & Execute ──────────────────────────────┤
@@ -537,7 +537,7 @@ func (n *NodeCapability) IsSuitableFor(q Query, powerBudget PowerConstraint) boo
 # # 12. Next Steps
 
 1.  **Immediate** (Today):
-    - Register LocalAI/Ollama as HTTP backend workers in
+    - Register ollama/Ollama as HTTP backend workers in
         workerregistry
     - Fix `hasActiveWorkerTier()` to recognize HTTP backends
 2.  **Week 1**:

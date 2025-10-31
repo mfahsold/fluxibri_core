@@ -638,6 +638,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	stale := []string{
 		config.RedisContainerName(),
 		"orchestrator",
+		// ARCHIVED (October 2025): CGO workers replaced by Ollama/LocalAI HTTP backends
 		"worker_small",
 		"worker_micro",
 		"worker_big",
@@ -645,6 +646,7 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		"api_server",
 		"context_builder",
 		"energy_manager",
+		"mcp_gateway",
 		"compose-llama_server-1",
 	}
 	for _, name := range stale {
@@ -1074,12 +1076,15 @@ func tagImagesAsLatest(verbose bool, logger *workspace.OperationLogger) error {
 		"fluxibri-orchestrator",
 		"fluxibri-api_server",
 		"fluxibri-retriever",
-		"fluxibri-worker_small",
-		"fluxibri-worker_micro",
-		"fluxibri-worker_big",
+		"fluxibri-latentreasoner",
+		"fluxibri-embed_server",
 		"fluxibri-context_builder",
 		"fluxibri-energy_manager",
-		"fluxibri-latentreasoner",
+		"fluxibri-mcp_gateway",
+		// ARCHIVED (October 2025): CGO workers replaced by Ollama/LocalAI HTTP backends
+		// "fluxibri-worker_small",
+		// "fluxibri-worker_micro",
+		// "fluxibri-worker_big",
 	}
 
 	// Process services in parallel for faster tagging/pushing

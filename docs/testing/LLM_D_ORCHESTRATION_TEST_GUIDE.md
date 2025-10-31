@@ -17,7 +17,7 @@ docker compose ps
 
 # 2. Verify network connectivity
 docker network inspect fluxibri_default | grep -A5 "Containers"
-# Should list: redis, localai, ollama, orchestrator, api_server, retriever, open-webui
+# Should list: redis, ollama, ollama, orchestrator, api_server, retriever, open-webui
 
 # 3. Check service discovery
 docker exec fluxibri-redis-1 redis-cli KEYS "fluxibri:services:*"
@@ -197,8 +197,8 @@ for query_type in "${!test_cases[@]}"; do
 done
 
 # Expected patterns:
-# "Query complexity: 0.2 (simple)" → LocalAI default
-# "Query complexity: 0.6 (moderate)" → LocalAI or cascade prepare
+# "Query complexity: 0.2 (simple)" → ollama default
+# "Query complexity: 0.6 (moderate)" → ollama or cascade prepare
 # "Query complexity: 0.9 (complex)" → Cascade: micro→small→big
 ```
 
@@ -223,13 +223,13 @@ echo "=== Test 2.2: Cascade Fallback Chain ==="
 current_backend=$(grep FLUXIBRI_BACKEND .env.local | cut -d= -f2)
 echo "Current backend: $current_backend"
 
-# Temporarily disable LocalAI
-echo "Simulating LocalAI failure..."
-docker compose pause localai
+# Temporarily disable ollama
+echo "Simulating ollama failure..."
+docker compose pause ollama
 sleep 2
 
 # Try to send request
-echo "Sending request while LocalAI is paused..."
+echo "Sending request while ollama is paused..."
 response=$(curl -s -w "\n%{http_code}" -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -262,16 +262,16 @@ else
   echo "❓ Unexpected status: $http_code"
 fi
 
-# Restore LocalAI
-echo "Restoring LocalAI..."
-docker compose unpause localai
+# Restore ollama
+echo "Restoring ollama..."
+docker compose unpause ollama
 sleep 3
-echo "✅ LocalAI restored"
+echo "✅ ollama restored"
 ```
 
-**Expected Outcome:** - When LocalAI unavailable: Either cascade to
+**Expected Outcome:** - When ollama unavailable: Either cascade to
 Ollama (if available) or return 503 - Response includes RFC 7807 error
-details - Service recovers when LocalAI restarted
+details - Service recovers when ollama restarted
 
 ------------------------------------------------------------------------
 
@@ -317,7 +317,7 @@ for scenario in "${!energy_tests[@]}"; do
 done
 
 # Expected behavior:
-# - high_power: Prefer faster backend (LocalAI)
+# - high_power: Prefer faster backend (ollama)
 # - low_power: Prefer efficient backend (Ollama)
 # - budget_mode: Smallest/fastest model
 ```
@@ -458,8 +458,8 @@ curl -s -X POST http://localhost:8100/v1/chat/completions \
 
 echo "=== Test 4.3: Service Unavailable ==="
 
-# Stop LocalAI and Ollama
-docker compose stop localai
+# Stop ollama and Ollama
+docker compose stop ollama
 docker compose stop ollama
 sleep 2
 
@@ -481,7 +481,7 @@ curl -s -w "\nStatus: %{http_code}\n" -X POST http://localhost:8100/v1/chat/comp
 '
 
 # Restore services
-docker compose start localai ollama
+docker compose start ollama ollama
 
 # Expected:
 # - status: 503
@@ -505,9 +505,9 @@ docker compose start localai ollama
 echo "=== Test 5.1: Cold Start Performance ==="
 
 # Restart services to clear memory cache
-docker compose restart localai
+docker compose restart ollama
 
-# Wait for LocalAI ready
+# Wait for ollama ready
 sleep 10
 
 # Measure first request

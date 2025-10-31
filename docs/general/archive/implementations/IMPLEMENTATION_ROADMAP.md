@@ -33,7 +33,7 @@ documentation gaps, polishing APIs, and building comprehensive testing.
        ├─ OpenAI-compatible API (pkg/api/)
        ├─ HTTP Server (cmd/api_server/)
        ├─ gRPC Orchestrator (cmd/orchestrator/)
-       └─ Multi-backend support (LocalAI, Ollama, llama.cpp)
+       └─ Multi-backend support (ollama, Ollama, llama.cpp)
 
     ✅ Orchestration Layer
        ├─ Worker cascade system (micro → small → big)
@@ -316,7 +316,7 @@ tests
 
 -   [ ] Create test fixtures
 
-    - Mock LocalAI responses
+    - Mock ollama responses
     - Test queries with expected outputs
     - Error scenarios
 

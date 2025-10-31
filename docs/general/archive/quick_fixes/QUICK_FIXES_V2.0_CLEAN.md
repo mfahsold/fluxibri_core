@@ -2,7 +2,7 @@
 
 # # Fix 1: Always-Present Fluxibri-Metadaten
 
-**Datei:** `pkg/localaimiddleware/middleware.go`
+**Datei:** `pkg/ollamamiddleware/middleware.go`
 
 **Change:** Response-Typ mit kompakten Metadaten
 

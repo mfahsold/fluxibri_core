@@ -16,7 +16,7 @@ deploy/k8s/
 │   └── retriever.yaml       # Retriever Deployment + Service
 ├── backends/
 │   ├── vllm.yaml            # vLLM StatefulSet + Service (GPU)
-│   ├── localai.yaml         # LocalAI Deployment + Service
+│   ├── ollama.yaml         # ollama Deployment + Service
 │   └── ollama.yaml          # Ollama Deployment + Service
 ├── shared/
 │   ├── redis.yaml           # Redis StatefulSet + PVC
@@ -46,7 +46,7 @@ kubectl apply -f shared/
 kubectl apply -f core/
 
 # Deploy backends (CPU-only)
-kubectl apply -f backends/localai.yaml
+kubectl apply -f backends/ollama.yaml
 kubectl apply -f backends/ollama.yaml
 
 # Deploy backends (GPU - requires NVIDIA nodes)
@@ -111,8 +111,8 @@ Adjust in individual manifests as needed.
 # Scale API server
 kubectl scale deployment api-server -n fluxibri-system --replicas=3
 
-# Scale LocalAI backend
-kubectl scale deployment localai -n fluxibri-system --replicas=2
+# Scale ollama backend
+kubectl scale deployment ollama -n fluxibri-system --replicas=2
 ```
 
 ### Auto-Scaling (HPA)

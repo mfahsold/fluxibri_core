@@ -5,11 +5,11 @@
   ----------------------- ---------------------------------------- -----------------------
   1\. Backend selector    Short-circuit llama.cpp branch in        Ensures no new usage of
   gate                    `pkg/llm_service` to return error (hint  llama.cpp without
-                          to use LocalAI/Ollama)                   implementing new logic
+                          to use ollama/Ollama)                   implementing new logic
                                                                    yet.
 
   2\. Compose services    Add Ollama service to default            Enables orchestration
-                          `docker-compose.yml`, reuse LocalAI      plane to target Ollama
+                          `docker-compose.yml`, reuse ollama      plane to target Ollama
                           model volume; add health checks          container immediately.
 
   3\. Environment         Introduce `OLLAMA_ENDPOINT`, update      Provide necessary
@@ -22,7 +22,7 @@
                           mark llama.cpp entries as deprecated     motivates subsequent
                                                                    scheduler updates.
 
-  5\. Documentation stub  Mention Ollama service in LocalAI guide  Transparent developer
+  5\. Documentation stub  Mention Ollama service in ollama guide  Transparent developer
                           & README (operational awareness)         communication without
                                                                    deep rewrites.
   ----------------------------------------------------------------------------------------
@@ -34,11 +34,11 @@ iterations) while shifting defaults and base services.
 
 -   ✅ Backend selector now rejects `llama.cpp` requests with a
     deprecation error (see `pkg/llm_service/service.go`).
--   ✅ Docker Compose provisions both `localai` and `ollama` services by
+-   ✅ Docker Compose provisions both `ollama` and `ollama` services by
     default with health checks and shared volumes.
 -   ✅ Environment defaults include `OLLAMA_*` variables propagated
     through runtime generation scripts.
--   ✅ Backend registry updated with LocalAI/Ollama entries and
+-   ✅ Backend registry updated with ollama/Ollama entries and
     llama.cpp removed from active roster.
--   ✅ Documentation (README, Quickstart, LocalAI guide, env reference)
+-   ✅ Documentation (README, Quickstart, ollama guide, env reference)
     reflects the new service layout.

@@ -2,12 +2,12 @@
 
 # ## Current Setup
 
--   **LocalAI Version**: v3.0.0 (from docker-compose.yml)
+-   **ollama Version**: v3.0.0 (from docker-compose.yml)
 -   **API Port**: 8080
 -   **Feature Set**: Chat completions, model loading, WebUI
 -   **Status**: Working with Fluxibri HTTP backend adapter
 
-# ## Latest LocalAI Features (Oct 2025)
+# ## Latest ollama Features (Oct 2025)
 
 -   vLLM backend (10-50× faster)
 -   SGLang backend (structured output)
@@ -25,18 +25,18 @@
 
 ``` bash
 # Using GitHub CLI (if available)
-gh release list --repo mudler/LocalAI --limit 10
+gh release list --repo mudler/ollama --limit 10
 
 # Or manually check
-curl -s https://api.github.com/repos/mudler/LocalAI/releases \
+curl -s https://api.github.com/repos/mudler/ollama/releases \
   | jq '.[] | {tag_name, published_at}' | head -20
 ```
 
 # ## Check Docker Hub
 
 ``` bash
-docker pull localai/localai:latest
-docker run --rm localai/localai:latest --version
+docker pull ollama/ollama:latest
+docker run --rm ollama/ollama:latest --version
 ```
 
 # ## Current Latest (as of Oct 2025)
@@ -49,7 +49,7 @@ docker run --rm localai/localai:latest --version
 
 ``` bash
 # Create isolated test branch
-git checkout -b feature/localai-upgrade-v3.1.0
+git checkout -b feature/ollama-upgrade-v3.1.0
 ```
 
 ------------------------------------------------------------------------
@@ -59,8 +59,8 @@ git checkout -b feature/localai-upgrade-v3.1.0
 # ## Before (Current)
 
 ``` yaml
-localai:
-  image: localai/localai:v3.0.0
+ollama:
+  image: ollama/ollama:v3.0.0
   ports:
     - "8080:8080"
 # ... rest of config
@@ -69,8 +69,8 @@ localai:
 # ## After (Updated)
 
 ``` yaml
-localai:
-  image: localai/localai:v3.1.0  # Updated version
+ollama:
+  image: ollama/ollama:v3.1.0  # Updated version
   ports:
     - "8080:8080"
 # ... rest unchanged
@@ -80,10 +80,10 @@ localai:
 
 ``` bash
 # Edit docker-compose.yml
-sed -i 's/localai:v3\.0\.0/localai:v3.1.0/g' deploy/compose/docker-compose.yml
+sed -i 's/ollama:v3\.0\.0/ollama:v3.1.0/g' deploy/compose/docker-compose.yml
 
 # Verify change
-grep "localai/localai" deploy/compose/docker-compose.yml
+grep "ollama/ollama" deploy/compose/docker-compose.yml
 ```
 
 ------------------------------------------------------------------------
@@ -92,20 +92,20 @@ grep "localai/localai" deploy/compose/docker-compose.yml
 
 ``` bash
 # Pull latest image
-docker pull localai/localai:v3.1.0
+docker pull ollama/ollama:v3.1.0
 
 # Inspect new version
-docker inspect localai/localai:v3.1.0 --format='{{.Config.Env}}' | grep -i version
+docker inspect ollama/ollama:v3.1.0 --format='{{.Config.Env}}' | grep -i version
 ```
 
 # ## Smoke Test: Check Available Endpoints
 
 ``` bash
-# Start LocalAI with new version
+# Start ollama with new version
 docker run --rm -it \
   -p 8080:8080 \
   -v $(pwd)/models:/models \
-  localai/localai:v3.1.0
+  ollama/ollama:v3.1.0
 
 # In another terminal, wait for startup
 sleep 20
@@ -155,7 +155,7 @@ docker compose -f deploy/compose/docker-compose.yml ps
 # ## Run Integration Tests
 
 ``` bash
-# Test LocalAI endpoint directly
+# Test ollama endpoint directly
 curl -X POST http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
@@ -169,7 +169,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "gpt-3.5-turbo",
-    "messages": [{"role": "user", "content": "Hello LocalAI!"}]
+    "messages": [{"role": "user", "content": "Hello ollama!"}]
   }' | jq '.choices[0].message.content'
 
 # Test streaming
@@ -190,8 +190,8 @@ curl -X POST http://localhost:8080/v1/embeddings \
 # ## Check Logs for Issues
 
 ``` bash
-# LocalAI logs
-docker compose -f deploy/compose/docker-compose.yml logs localai --tail=100 | grep -i error
+# ollama logs
+docker compose -f deploy/compose/docker-compose.yml logs ollama --tail=100 | grep -i error
 
 # Orchestrator logs (should show HTTP backend registration)
 docker compose -f deploy/compose/docker-compose.yml logs orchestrator | grep -i "registered\|virtual\|http"
@@ -203,7 +203,7 @@ docker compose -f deploy/compose/docker-compose.yml logs api_server | tail -20
 # ## Validate Cascade Still Works
 
 ``` bash
-# Test big tier (LocalAI)
+# Test big tier (ollama)
 ./fluxibri ask "What is the capital of France?" --model gpt-3.5-turbo --tier big
 
 # Test small tier (Ollama)
@@ -259,7 +259,7 @@ time curl -s -X POST http://localhost:8080/v1/chat/completions \
 
 ``` bash
 # Check container memory
-docker stats localai --no-stream
+docker stats ollama --no-stream
 
 # Expected: 2-4 GB for Mistral 7B
 # If exceeding 6GB, might need to adjust context size
@@ -271,7 +271,7 @@ docker stats localai --no-stream
 
 # ## Update AGENTS.md
 
-    - **LocalAI Version**: v3.1.0 (updated from v3.0.0)
+    - **ollama Version**: v3.1.0 (updated from v3.0.0)
     - **Release Date**: YYYY-MM-DD
     - **Breaking Changes**: None / [list any if present]
     - **New Features**: [relevant features]
@@ -281,7 +281,7 @@ docker stats localai --no-stream
 # # Unreleased
 
 # ## Changed
-    - Updated LocalAI from v3.0.0 to v3.1.0
+    - Updated ollama from v3.0.0 to v3.1.0
       - Improved streaming performance
       - Added vLLM backend support (optional)
       - Enhanced token counting accuracy
@@ -303,7 +303,7 @@ docker stats localai --no-stream
 git add deploy/compose/docker-compose.yml CHANGELOG.md AGENTS.md
 
 # Commit
-git commit -m "chore(localai): upgrade from v3.0.0 to v3.1.0
+git commit -m "chore(ollama): upgrade from v3.0.0 to v3.1.0
 
 - Updated docker-compose.yml
 - Verified HTTP backend adapter compatibility
@@ -312,7 +312,7 @@ git commit -m "chore(localai): upgrade from v3.0.0 to v3.1.0
 - Performance comparable or improved"
 
 # Push test branch
-git push origin feature/localai-upgrade-v3.1.0
+git push origin feature/ollama-upgrade-v3.1.0
 ```
 
 ------------------------------------------------------------------------
@@ -334,11 +334,11 @@ git push origin feature/localai-upgrade-v3.1.0
 
 ``` bash
 # PR title
-LocalAI Update: v3.0.0 → v3.1.0
+ollama Update: v3.0.0 → v3.1.0
 
 # PR description
 # # Changes
-- Updated LocalAI image version in docker-compose.yml
+- Updated ollama image version in docker-compose.yml
 - Verified all API endpoints work correctly
 - Tested with Fluxibri HTTP backend adapter
 - No breaking changes detected
@@ -375,7 +375,7 @@ git pull origin main
 ./fluxibri up --quick
 
 # Run smoke tests in production
-./fluxibri ask "Production test with new LocalAI"
+./fluxibri ask "Production test with new ollama"
 ```
 
 # ## Rollback Procedure (If Issues)
@@ -395,7 +395,7 @@ git push origin main
 
 ------------------------------------------------------------------------
 
-# # Checklist: LocalAI Version Update
+# # Checklist: ollama Version Update
 
 -   [ ] Identified latest version from GitHub/Docker Hub
 -   [ ] Created test branch
@@ -427,13 +427,13 @@ git push origin main
 
 ``` bash
 # Check model cache directory
-docker compose logs localai | grep -i "loading\|model\|error"
+docker compose logs ollama | grep -i "loading\|model\|error"
 
 # Ensure models volume is mounted correctly
 docker volume inspect compose_models || mkdir -p models
 
-# Restart LocalAI
-docker compose restart localai
+# Restart ollama
+docker compose restart ollama
 sleep 10
 
 # Try again
@@ -448,10 +448,10 @@ curl http://localhost:8080/v1/models
 
 ``` bash
 # Check if vLLM accidentally enabled
-docker compose logs localai | grep -i "vllm\|backend"
+docker compose logs ollama | grep -i "vllm\|backend"
 
 # Check resource usage
-docker stats localai
+docker stats ollama
 
 # May need to increase thread count
 # Edit docker-compose.yml:
@@ -465,7 +465,7 @@ THREADS: 8  # Increase from 4
 **Solution**:
 
 ``` bash
-# This might be a LocalAI regression
+# This might be a ollama regression
 # Check their GitHub issues
 
 # For now, workaround:
@@ -478,19 +478,19 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 
 # ## Issue: Fluxibri Says "Backend Unreachable"
 
-**Symptom**: Orchestrator can't connect to LocalAI
+**Symptom**: Orchestrator can't connect to ollama
 
 **Solution**:
 
 ``` bash
-# Check LocalAI is running
-docker ps | grep localai
+# Check ollama is running
+docker ps | grep ollama
 
 # Check port mapping
-docker compose -f deploy/compose/docker-compose.yml port localai 8080
+docker compose -f deploy/compose/docker-compose.yml port ollama 8080
 
 # Try direct connection
-curl http://localai:8080/v1/models
+curl http://ollama:8080/v1/models
 
 # If fails, may need to update Orchestrator code
 # to handle new URL format
@@ -500,12 +500,12 @@ curl http://localai:8080/v1/models
 
 # # References
 
--   LocalAI GitHub: https://github.com/mudler/LocalAI
--   LocalAI Releases: https://github.com/mudler/LocalAI/releases
--   LocalAI Changelog:
-    https://github.com/mudler/LocalAI/blob/main/CHANGELOG.md
--   LocalAI Docker Hub: https://hub.docker.com/r/localai/localai
--   OpenAI API Compatibility: https://localai.io/docs/getting-started/
+-   ollama GitHub: https://github.com/mudler/ollama
+-   ollama Releases: https://github.com/mudler/ollama/releases
+-   ollama Changelog:
+    https://github.com/mudler/ollama/blob/main/CHANGELOG.md
+-   ollama Docker Hub: https://hub.docker.com/r/ollama/ollama
+-   OpenAI API Compatibility: https://ollama.io/docs/getting-started/
 
 ------------------------------------------------------------------------
 
@@ -527,7 +527,7 @@ curl http://localai:8080/v1/models
 
 # # Next: After Update Complete
 
-Once LocalAI update is confirmed working:
+Once ollama update is confirmed working:
 
 1.  **Build Orchestrator Status API** (`cmd/orchestrator-status-api/`)
     - Expose cascade status as REST endpoint

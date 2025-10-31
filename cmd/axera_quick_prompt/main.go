@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 func main() {
@@ -118,7 +120,7 @@ func promptWithLlamaCpp(model, prompt string, maxTokens int, temp float64, verbo
 }
 
 func promptWithOllama(ctx context.Context, prompt string, maxTokens int, temp float64, verbose bool) error {
-	ollamaURL := "http://localhost:11434"
+	ollamaURL := config.GetStringWithFallback("OLLAMA_URL", "http://localhost:11434")
 
 	if verbose {
 		fmt.Fprintf(os.Stderr, "🌐 Connecting to Ollama at %s\n", ollamaURL)
@@ -184,7 +186,7 @@ func promptWithOllama(ctx context.Context, prompt string, maxTokens int, temp fl
 }
 
 func promptWithLocalAI(ctx context.Context, prompt string, maxTokens int, temp float64, verbose bool) error {
-	localAIURL := "http://localhost:8080"
+	localAIURL := config.GetStringWithFallback("LOCALAI_URL", "http://localhost:8080")
 
 	if verbose {
 		fmt.Fprintf(os.Stderr, "🌐 Connecting to LocalAI at %s\n", localAIURL)
@@ -192,11 +194,11 @@ func promptWithLocalAI(ctx context.Context, prompt string, maxTokens int, temp f
 
 	// Send prompt via OpenAI-compatible API
 	reqBody := map[string]interface{}{
-		"model":            "gpt-4",
-		"messages":         []map[string]string{{"role": "user", "content": prompt}},
-		"temperature":      temp,
-		"max_tokens":       maxTokens,
-		"stream":           false,
+		"model":       "gpt-4",
+		"messages":    []map[string]string{{"role": "user", "content": prompt}},
+		"temperature": temp,
+		"max_tokens":  maxTokens,
+		"stream":      false,
 	}
 
 	reqJSON, _ := json.Marshal(reqBody)
@@ -232,7 +234,8 @@ func detectBackend() string {
 		return "llamacpp"
 	}
 
-	resp, err := http.Get("http://localhost:11434/api/tags")
+	ollamaURL := config.GetStringWithFallback("OLLAMA_URL", "http://localhost:11434")
+	resp, err := http.Get(ollamaURL + "/api/tags")
 	if err == nil {
 		resp.Body.Close()
 		if resp.StatusCode == 200 {
@@ -240,7 +243,8 @@ func detectBackend() string {
 		}
 	}
 
-	resp, err = http.Get("http://localhost:8080/v1/models")
+	localAIURL := config.GetStringWithFallback("LOCALAI_URL", "http://localhost:8080")
+	resp, err = http.Get(localAIURL + "/v1/models")
 	if err == nil {
 		resp.Body.Close()
 		if resp.StatusCode == 200 {

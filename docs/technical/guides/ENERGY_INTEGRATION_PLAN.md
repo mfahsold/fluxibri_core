@@ -191,8 +191,8 @@ func (s *Server) selectWorkerTierWithEnergy(
     // Get available backends with their energy profiles
     backends := []backend_selector.Backend{
         s.backends["http-ollama-micro"],    // ~100 mW
-        s.backends["http-localai-small"],   // ~500 mW
-        s.backends["http-localai-big"],     // ~1000 mW
+        s.backends["http-ollama-small"],   // ~500 mW
+        s.backends["http-ollama-big"],     // ~1000 mW
     }
 
     // Use backend selector to filter by energy
@@ -206,8 +206,8 @@ func (s *Server) selectWorkerTierWithEnergy(
     // Map backend name to tier
     tierMapping := map[string]string{
         "http-ollama-micro":    "micro",
-        "http-localai-small":   "small",
-        "http-localai-big":     "big",
+        "http-ollama-small":   "small",
+        "http-ollama-big":     "big",
     }
 
     tier := tierMapping[selected.Name]

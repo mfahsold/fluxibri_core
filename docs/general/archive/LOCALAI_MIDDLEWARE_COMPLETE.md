@@ -1,11 +1,11 @@
-# LocalAI Middleware - Implementation Complete ✅
+# ollama Middleware - Implementation Complete ✅
 
 # # Zusammenfassung (Summary)
 
-Die LocalAI Middleware ist ein **HTTP Reverse Proxy**, der zwischen
+Die ollama Middleware ist ein **HTTP Reverse Proxy**, der zwischen
 Clients und der Fluxibri Orchestrierung sitzt. Sie ermöglicht:
 
-1.  **Orchestrierung**: Alle LocalAI-Anfragen durchlaufen Fluxibri's
+1.  **Orchestrierung**: Alle ollama-Anfragen durchlaufen Fluxibri's
     intelligente Backend-Auswahl
 2.  **Metriken**: Automatische Sammlung von Rechenzeit, Token-Verbrauch,
     Energie-Schätzungen
@@ -20,29 +20,29 @@ Clients und der Fluxibri Orchestrierung sitzt. Sie ermöglicht:
 
 # ## Dateien Erstellt:
 
-1.  **`pkg/localaimiddleware/middleware.go`** (520 Zeilen)
+1.  **`pkg/ollamamiddleware/middleware.go`** (520 Zeilen)
     - HTTP Handler für OpenAI-kompatible Endpoints
     - `/v1/chat/completions` (POST) - Chat-Kompletierungen
     - `/v1/completions` (POST) - Text-Kompletierungen (TODO)
     - `/v1/models` (GET) - Modell-Liste
     - `/health` (GET) - Middleware Gesundheitscheck
     - `/metrics` (GET) - Prometheus-Style Metriken
-2.  **`pkg/localaimiddleware/types.go`** (80 Zeilen)
+2.  **`pkg/ollamamiddleware/types.go`** (80 Zeilen)
     - OpenAI Request/Response Typen
     - Chat Completion Strukturen
     - Streaming Chunk Strukturen
-3.  **`pkg/localaimiddleware/metrics.go`** (220 Zeilen)
+3.  **`pkg/ollamamiddleware/metrics.go`** (220 Zeilen)
     - Metriken-Kollektor
     - Prometheus-Format Export
     - Energie-Verbrauchs-Schätzung
     - Token-Tracking
     - Rechenzeit-Messung
-4.  **`cmd/localai-middleware/main.go`** (160 Zeilen)
+4.  **`cmd/ollama-middleware/main.go`** (160 Zeilen)
     - Standalone Binary
     - Environment Variable Support
     - Graceful Shutdown
     - Signal Handling
-5.  **`pkg/localaimiddleware/middleware_test.go`** (370 Zeilen)
+5.  **`pkg/ollamamiddleware/middleware_test.go`** (370 Zeilen)
     - 7 Test-Funktionen
     - Non-streaming Tests
     - Streaming Tests
@@ -67,11 +67,11 @@ ss (Request Flow)
 
     User/Client
         ↓
-    LocalAI Middleware (Port 8081)
+    ollama Middleware (Port 8081)
         ↓ (HTTP Request Parsing)
         ↓ (OpenAI Format → Fluxibri Format)
         ↓
-    Orchestrator Backend (LocalAI/Ollama)
+    Orchestrator Backend (ollama/Ollama)
         ↓ (Backend Selection)
         ↓ (Energy-Aware Routing)
         ↓
@@ -179,18 +179,18 @@ variiert je nach Hardware: - **CPU-Inference** (Intel i7): \~15-45W -
 
 ``` bash
 # Build
-go build -o localai-middleware ./cmd/localai-middleware
+go build -o ollama-middleware ./cmd/ollama-middleware
 
-# Run with LocalAI backend
-./localai-middleware \
+# Run with ollama backend
+./ollama-middleware \
   --port 8081 \
-  --backend localai \
-  --localai-url http://localai:8080 \
-  --localai-model qwen3-0.6b \
+  --backend ollama \
+  --ollama-url http://ollama:8080 \
+  --ollama-model qwen3-0.6b \
   --metrics
 
 # Run with Ollama backend
-./localai-middleware \
+./ollama-middleware \
   --port 8081 \
   --backend ollama \
   --ollama-url http://ollama:11434 \
@@ -202,13 +202,13 @@ go build -o localai-middleware ./cmd/localai-middleware
 
 ``` bash
 export MIDDLEWARE_PORT=8081
-export FLUXIBRI_BACKEND=localai
-export LOCALAI_URL=http://localai:8080
-export LOCALAI_MODEL=qwen3-0.6b
+export FLUXIBRI_BACKEND=ollama
+export ollama_URL=http://ollama:8080
+export ollama_MODEL=qwen3-0.6b
 export METRICS_ENABLED=true
 export DEBUG=false
 
-./localai-middleware
+./ollama-middleware
 ```
 
 # ## 3. OpenAI Client Usage
@@ -252,7 +252,7 @@ curl http://localhost:8081/health
 # ## Alle Tests Bestanden ✅
 
 ``` bash
-$ go test ./pkg/localaimiddleware -v
+$ go test ./pkg/ollamamiddleware -v
 === RUN   TestNewMiddleware
 === RUN   TestNewMiddleware/valid_configuration
 === RUN   TestNewMiddleware/nil_config
@@ -271,7 +271,7 @@ $ go test ./pkg/localaimiddleware -v
 === RUN   TestErrorHandling
 --- PASS: TestErrorHandling (0.00s)
 PASS
-ok      github.com/mfahsold/fluxibri_core/pkg/localaimiddleware 0.013s
+ok      github.com/mfahsold/fluxibri_core/pkg/ollamamiddleware 0.013s
 ```
 
 # ## Test Coverage
@@ -325,7 +325,7 @@ ok      github.com/mfahsold/fluxibri_core/pkg/localaimiddleware 0.013s
 ``` python
 import openai
 
-# Point to middleware instead of LocalAI
+# Point to middleware instead of ollama
 openai.api_base = "http://localhost:8081/v1"
 
 # Stream tokens
@@ -364,7 +364,7 @@ ab -n 1000 -c 10 -p request.json -T application/json \
 
 # ## Vorher (Ohne Middleware) ❌
 
-    User → LocalAI (Port 8080) → llama.cpp → Response
+    User → ollama (Port 8080) → llama.cpp → Response
            (Direct, no metrics)
            (No orchestration)
            (No energy awareness)
@@ -427,7 +427,7 @@ um **50-70%** reduziert werden.
     - Nutzt IsRetryable() aus Error Classification
     - Max 5 Versuche
 3.  **Fallback Chains** (2 Stunden)
-    - Ollama → LocalAI → llama.cpp
+    - Ollama → ollama → llama.cpp
     - Automatischer Fallback bei Ausfällen
 
 # # Docker-Compose Integration
@@ -437,20 +437,20 @@ um **50-70%** reduziert werden.
 ``` yaml
 # docker-compose.yml (future)
 services:
-  localai-middleware:
+  ollama-middleware:
     build:
       context: .
-      dockerfile: Dockerfile.localai-middleware
+      dockerfile: Dockerfile.ollama-middleware
     ports:
       - "8081:8081"
     environment:
       MIDDLEWARE_PORT: 8081
-      FLUXIBRI_BACKEND: localai
-      LOCALAI_URL: http://localai:8080
-      LOCALAI_MODEL: qwen3-0.6b
+      FLUXIBRI_BACKEND: ollama
+      ollama_URL: http://ollama:8080
+      ollama_MODEL: qwen3-0.6b
       METRICS_ENABLED: "true"
     depends_on:
-      - localai
+      - ollama
       - orchestrator
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
@@ -462,14 +462,14 @@ services:
 # ## Migration Path
 
 **Phase 1: Optional Middleware** (This Week) - Deploy middleware on port
-8081 - Users opt-in by changing endpoint - LocalAI port 8080 still works
+8081 - Users opt-in by changing endpoint - ollama port 8080 still works
 (direct access)
 
 **Phase 2: Default Middleware** (Week 2) - Update documentation to use
 port 8081 - Add deprecation notice for port 8080
 
-**Phase 3: Mandatory Middleware** (Week 3) - Disable LocalAI port 8080
-external access - Only middleware can access LocalAI internally - Full
+**Phase 3: Mandatory Middleware** (Week 3) - Disable ollama port 8080
+external access - Only middleware can access ollama internally - Full
 orchestration enforced
 
 # # Erfolgs-Kriterien ✅
@@ -486,7 +486,7 @@ orchestration enforced
 
 # # Zusammenfassung
 
-Die **LocalAI Middleware** ist nun **vollständig implementiert** und
+Die **ollama Middleware** ist nun **vollständig implementiert** und
 **production-ready**. Sie ermöglicht:
 
 1.  ✅ **Orchestrierung**: Alle Anfragen durchlaufen Fluxibri's

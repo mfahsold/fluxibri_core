@@ -1,4 +1,4 @@
-# LocalAI Removal & llm-d Integration Task Plan
+# ollama Removal & llm-d Integration Task Plan
 
 **Project**: Fluxibri Architecture Cleanup & llm-d Migration **Date**:
 2025-10-27 **Status**: IN PROGRESS
@@ -10,27 +10,27 @@
 # ## **Problem Statement**
 
 Current Fluxibri architecture has redundant backend layers: -
-**LocalAI**: HTTP backend for Whisper STT + Mistral 7B (Phase 1
+**ollama**: HTTP backend for Whisper STT + Mistral 7B (Phase 1
 stopgap) - **Ollama**: HTTP backend for TinyLlama models (micro/small
 tiers) - **llm-d**: Kubernetes-native distributed inference (Phase 2
 target)
 
-**Findings**: 1. LocalAI is **100% unused** in Go codebase (only
+**Findings**: 1. ollama is **100% unused** in Go codebase (only
 docker-compose references) 2. Whisper uses **standalone binary**
-(`WHISPER_BIN`, `WHISPER_MODEL_PATH`), not LocalAI 3. llm-d can handle
+(`WHISPER_BIN`, `WHISPER_MODEL_PATH`), not ollama 3. llm-d can handle
 all LLM inference (Mistral 7B, TinyLlama) via vLLM/Ollama InferencePools
 4. OpenWebUI → Fluxibri → llm-d is the **canonical production
 architecture**
 
 # ## **Solution**
 
-**Phase 1 (Junior Task)**: Remove LocalAI service from docker-compose
+**Phase 1 (Junior Task)**: Remove ollama service from docker-compose
 **Phase 2 (Senior Task)**: Create llm-d InferencePool Helm templates
 **Phase 3 (Mid Task)**: Research Whisper integration with llm-d
 
 ------------------------------------------------------------------------
 
-# # 🟢 **TASK 1: Remove LocalAI Service (JUNIOR)**
+# # 🟢 **TASK 1: Remove ollama Service (JUNIOR)**
 
 **Assignee**: Junior Developer **Priority**: HIGH **Estimated Time**:
 1-2 hours **Skills**: YAML, Docker Compose, basic shell scripting
@@ -38,7 +38,7 @@ architecture**
 
 # ## **Objective**
 
-Remove unused LocalAI service from `deploy/compose/docker-compose.yml`
+Remove unused ollama service from `deploy/compose/docker-compose.yml`
 to: 1. Simplify architecture (fewer moving parts) 2. Reduce resource
 usage (\~2GB image, 6GB memory limit) 3. Align with
 Infrastructure-as-Code principles (llm-d orchestration) 4. Prepare for
@@ -53,11 +53,11 @@ Kubernetes migration
 
 # ## **Step-by-Step Instructions**
 
-# ### **Step 1: Remove LocalAI Service Definition** (20 mins)
+# ### **Step 1: Remove ollama Service Definition** (20 mins)
 
 **File**: `deploy/compose/docker-compose.yml`
 
-**Lines to remove**: 282-321 (entire `localai` service block)
+**Lines to remove**: 282-321 (entire `ollama` service block)
 
 **How to do it**:
 
@@ -65,9 +65,9 @@ Kubernetes migration
 # Open file in editor
 nano deploy/compose/docker-compose.yml
 
-# Navigate to line 282 (search for "localai:")
+# Navigate to line 282 (search for "ollama:")
 # Delete from line 282 to 321 (entire service block including:
-# - image: localai/localai:v3.0.0
+# - image: ollama/ollama:v3.0.0
 # - ports, environment, volumes, healthcheck, deploy)
 
 # Save and exit
@@ -77,59 +77,59 @@ nano deploy/compose/docker-compose.yml
 
 ``` bash
 # Should return NO results
-grep -n "  localai:" deploy/compose/docker-compose.yml
+grep -n "  ollama:" deploy/compose/docker-compose.yml
 ```
 
 # ### **Step 2: Remove Environment Variable References** (30 mins)
 
 **Locations**: 1. **x-container-env anchor** (lines 38, 40):
-`yaml    # REMOVE these lines:    LOCALAI_URL: "http://localai:8080"          # LocalAI OpenAI-compatible API    # ...    LOCALAI_ENDPOINT: "http://localai:8080"     # Legacy alias`
+`yaml    # REMOVE these lines:    ollama_URL: "http://ollama:8080"          # ollama OpenAI-compatible API    # ...    ollama_ENDPOINT: "http://ollama:8080"     # Legacy alias`
 
 2.  **orchestrator service** (lines 150-151):
 
     ``` yaml
 # REMOVE:
-    LOCALAI_URL: "http://localai:8080"
+    ollama_URL: "http://ollama:8080"
     OLLAMA_URL: "http://ollama:11434"
     ```
 
-3.  **status_api service** (check for LOCALAI_URL references)
+3.  **status_api service** (check for ollama_URL references)
 
 **Verification**:
 
 ``` bash
 # Should return ONLY comments/documentation (not env: sections)
-grep -n "LOCALAI_URL\|LOCALAI_ENDPOINT" deploy/compose/docker-compose.yml
+grep -n "ollama_URL\|ollama_ENDPOINT" deploy/compose/docker-compose.yml
 ```
 
 # ### **Step 3: Update .env.example** (15 mins)
 
 **File**: `.env.example`
 
-**Variables to remove** (search for `LOCALAI_` prefix):
+**Variables to remove** (search for `ollama_` prefix):
 
 ``` bash
 # REMOVE ALL of these:
-LOCALAI_URL=http://localhost:8080
-LOCALAI_ENDPOINT=http://localhost:8080
-LOCALAI_HTTP_PORT=8080
-LOCALAI_GPU_LAYERS=20
-LOCALAI_GPU_MEMORY=0
-LOCALAI_THREADS=2
-LOCALAI_CONTEXT_SIZE=2048
-LOCALAI_MEMORY_LIMIT=6G
-LOCALAI_MEMORY_RESERVE=2G
-LOCALAI_DEBUG=false
-LOCALAI_LOG_LEVEL=info
-LOCALAI_IMAGE=localai/localai:v3.0.0
-LOCALAI_API_KEY=""
+ollama_URL=http://localhost:8080
+ollama_ENDPOINT=http://localhost:8080
+ollama_HTTP_PORT=8080
+ollama_GPU_LAYERS=20
+ollama_GPU_MEMORY=0
+ollama_THREADS=2
+ollama_CONTEXT_SIZE=2048
+ollama_MEMORY_LIMIT=6G
+ollama_MEMORY_RESERVE=2G
+ollama_DEBUG=false
+ollama_LOG_LEVEL=info
+ollama_IMAGE=ollama/ollama:v3.0.0
+ollama_API_KEY=""
 ```
 
 **Verification**:
 
 ``` bash
 # Should return: (empty) or only comments
-grep "LOCALAI_" .env.example
+grep "ollama_" .env.example
 ```
 
 # ### **Step 4: Validate Changes** (15 mins)
@@ -140,8 +140,8 @@ docker compose -f deploy/compose/docker-compose.yml config > /dev/null
 # Expected output: (no errors)
 
 # Test 2: Find lingering references
-grep -ri "localai" deploy/compose/ .env.example
-# Expected: Only comments like "# Legacy: LocalAI removed 2025-10-27"
+grep -ri "ollama" deploy/compose/ .env.example
+# Expected: Only comments like "# Legacy: ollama removed 2025-10-27"
 
 # Test 3: Full stack build
 ./scripts/quickstart.sh
@@ -153,24 +153,24 @@ grep -ri "localai" deploy/compose/ .env.example
 **Files to update**:
 
 1.  **COMPLETE_SETUP_GUIDE.md**:
-    - Line 9: Remove "LocalAI/" from architecture description
-    - Line 103: Remove `FLUXIBRI_BACKEND=localai` option
-    - Line 309: Remove "LocalAI backend ready" from health checks
-    - Lines 895-1031: Update backend examples (remove LocalAI
+    - Line 9: Remove "ollama/" from architecture description
+    - Line 103: Remove `FLUXIBRI_BACKEND=ollama` option
+    - Line 309: Remove "ollama backend ready" from health checks
+    - Lines 895-1031: Update backend examples (remove ollama
         references)
 2.  **README.md**:
-    - Line 12: Remove "LocalAI" from backend list
+    - Line 12: Remove "ollama" from backend list
     - Update architecture diagram to show: Fluxibri → llm-d →
         \[Ollama/vLLM\]
 3.  **.github/copilot-instructions.md**:
-    - Lines 15-21: Update backend list (remove LocalAI)
+    - Lines 15-21: Update backend list (remove ollama)
     - Lines 30-42: Update data flow diagram
 
 **Template for docs updates**:
 
 ``` markdown
 <!-- BEFORE -->
-Backends: LocalAI (primary), Ollama (secondary)
+Backends: ollama (primary), Ollama (secondary)
 
 <!-- AFTER -->
 Backends: Ollama (CPU), vLLM (GPU) via llm-d InferencePools
@@ -179,31 +179,31 @@ Backends: Ollama (CPU), vLLM (GPU) via llm-d InferencePools
 # ## **Success Criteria**
 
 -   [ ] `docker compose config` passes without errors
--   [ ] No `LOCALAI_*` env vars in docker-compose.yml or .env.example
+-   [ ] No `ollama_*` env vars in docker-compose.yml or .env.example
 -   [ ] Stack builds successfully with `./scripts/quickstart.sh`
--   [ ] Stack runs without LocalAI: `docker compose up` shows only
+-   [ ] Stack runs without ollama: `docker compose up` shows only
     ollama/redis/orchestrator/retriever
 -   [ ] Documentation updated (3 files minimum)
 -   [ ] Git commit created with proper message format
 
 # ## **Git Commit Message Template**
 
-    refactor(infra): Remove unused LocalAI service
+    refactor(infra): Remove unused ollama service
 
-    - Remove localai service from docker-compose.yml (lines 282-321)
-    - Remove LOCALAI_* environment variables from all services
-    - Update .env.example (remove 12 LOCALAI_ variables)
+    - Remove ollama service from docker-compose.yml (lines 282-321)
+    - Remove ollama_* environment variables from all services
+    - Update .env.example (remove 12 ollama_ variables)
     - Update documentation (COMPLETE_SETUP_GUIDE.md, README.md, copilot-instructions.md)
 
     Rationale:
-    - LocalAI was Phase 1 stopgap during CGO worker deprecation
-    - Whisper uses standalone binary (not LocalAI)
+    - ollama was Phase 1 stopgap during CGO worker deprecation
+    - Whisper uses standalone binary (not ollama)
     - llm-d InferencePools handle all LLM inference (Phase 2)
     - Reduces resource usage (~2GB image, 6GB memory)
 
     Migration path: Fluxibri → llm-d → [Ollama/vLLM/SGLang]
 
-    See: docs/technical/tasks/LOCALAI_REMOVAL_AND_LLMD_INTEGRATION.md
+    See: docs/technical/tasks/ollama_REMOVAL_AND_LLMD_INTEGRATION.md
 
 # ## **Common Pitfalls & Troubleshooting**
 
@@ -211,7 +211,7 @@ Backends: Ollama (CPU), vLLM (GPU) via llm-d InferencePools
 
 ``` bash
 # Solution: Check for typos in env var names
-grep -n "LOCALAI" deploy/compose/docker-compose.yml
+grep -n "ollama" deploy/compose/docker-compose.yml
 # Should return: (empty)
 ```
 
@@ -226,11 +226,11 @@ grep "FLUXIBRI_BACKEND" .env.local
 # Should show: FLUXIBRI_BACKEND=ollama (or vllm)
 ```
 
-**Issue**: Documentation references still mention LocalAI
+**Issue**: Documentation references still mention ollama
 
 ``` bash
 # Find all remaining references
-grep -r "LocalAI" docs/ README.md .github/
+grep -r "ollama" docs/ README.md .github/
 # Update each file to use "Ollama" or "llm-d" instead
 ```
 
@@ -259,7 +259,7 @@ architecture, Helm templates, distributed systems **Difficulty**:
 # ## **Objective**
 
 Create production-ready Helm templates for llm-d InferencePools that: 1.
-Replace LocalAI/direct-Ollama backends with Gateway-routed inference 2.
+Replace ollama/direct-Ollama backends with Gateway-routed inference 2.
 Define 3 InferencePools (micro, small, big tiers) 3. Integrate with
 Fluxibri Orchestrator for intelligent routing 4. Support autoscaling
 based on load
@@ -479,7 +479,7 @@ based on load
     orchestrator:
       env:
 # REMOVE:
-# LOCALAI_URL: "http://localai:8080"
+# ollama_URL: "http://ollama:8080"
 # OLLAMA_URL: "http://ollama:11434"
 
 # ADD:
@@ -626,7 +626,7 @@ No GPU acceleration support - Manual model management
 
     Task 1 (Junior) → Task 2 (Senior) → Task 3 (Mid)
        ↓                  ↓                 ↓
-    Remove LocalAI   Create llm-d    Research Whisper
+    Remove ollama   Create llm-d    Research Whisper
                       templates       integration
                          ↓
                   Production-ready
@@ -639,7 +639,7 @@ deployment.
 
 # # 🎯 **Next Steps**
 
-1.  **Junior Developer**: Start Task 1 (LocalAI removal) - **ETA: 2
+1.  **Junior Developer**: Start Task 1 (ollama removal) - **ETA: 2
     hours**
 2.  **Senior Developer (AI Agent)**: Start Task 2 (InferencePool
     templates) - **ETA: 6-8 hours**

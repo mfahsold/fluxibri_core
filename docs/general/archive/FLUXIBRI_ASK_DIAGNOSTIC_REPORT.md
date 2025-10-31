@@ -64,13 +64,13 @@ was either never created or was flushed during startup.
 
 **Impact:** Warp-Core may not know where to send embedding requests.
 
-# ## Issue 4: LocalAI Health Check (MINOR)
+# ## Issue 4: ollama Health Check (MINOR)
 
 **Warning:**
 
-    LocalAI: unhealthy (404 on /readiness endpoint)
+    ollama: unhealthy (404 on /readiness endpoint)
 
-**Impact:** None - LocalAI is working fine, it just doesn't have a
+**Impact:** None - ollama is working fine, it just doesn't have a
 `/readiness` endpoint.
 
 # # Current Behavior
@@ -94,13 +94,13 @@ documents**.
 
 The embed_server needs a working embedding backend. You have 3 options:
 
-# ### Option A: Use LocalAI for Embeddings (Recommended)
+# ### Option A: Use ollama for Embeddings (Recommended)
 
 ``` bash
 # Add to .env.local
-EMBED_BACKEND=localai
-EMBED_LOCALAI_URL=http://localai:8080
-EMBED_LOCALAI_MODEL=text-embedding-ada-002  # Or your embedding model
+EMBED_BACKEND=ollama
+EMBED_ollama_URL=http://ollama:8080
+EMBED_ollama_MODEL=text-embedding-ada-002  # Or your embedding model
 
 # Restart embed_server
 docker compose restart embed_server
@@ -154,8 +154,8 @@ ls -lh context_builder/
 # Add to .env.local
 WARP_EMBED_ENDPOINT=http://embed_server:8125
 
-# Or point to LocalAI directly
-WARP_EMBED_ENDPOINT=http://localai:8080
+# Or point to ollama directly
+WARP_EMBED_ENDPOINT=http://ollama:8080
 
 # Restart services
 ./fluxibri restart
@@ -163,13 +163,13 @@ WARP_EMBED_ENDPOINT=http://localai:8080
 
 # # Recommended Action Plan
 
-**For immediate basic functionality** (Option A - LocalAI):
+**For immediate basic functionality** (Option A - ollama):
 
 ``` bash
-# 1. Configure embed_server to use LocalAI
-echo "EMBED_BACKEND=localai" >> /home/codeai/fluxibri_core/.env.local
-echo "EMBED_LOCALAI_URL=http://localai:8080" >> /home/codeai/fluxibri_core/.env.local
-echo "WARP_EMBED_ENDPOINT=http://localai:8080" >> /home/codeai/fluxibri_core/.env.local
+# 1. Configure embed_server to use ollama
+echo "EMBED_BACKEND=ollama" >> /home/codeai/fluxibri_core/.env.local
+echo "EMBED_ollama_URL=http://ollama:8080" >> /home/codeai/fluxibri_core/.env.local
+echo "WARP_EMBED_ENDPOINT=http://ollama:8080" >> /home/codeai/fluxibri_core/.env.local
 
 # 2. Restart embed_server
 docker compose restart embed_server
@@ -220,7 +220,7 @@ generates responses, streaming works.
 **Bad news:** RAG is completely broken due to embedding generation
 failure.
 
-**Easy fix:** Configure embed_server to use LocalAI or Ollama for
+**Easy fix:** Configure embed_server to use ollama or Ollama for
 embeddings (5 minutes).
 
 **Full fix:** Also rebuild the embedding index with your documents (30
@@ -239,5 +239,5 @@ Choose your priority:
 ------------------------------------------------------------------------
 
 **Generated:** 2025-10-22T23:20:00+02:00 **Analyzed Logs:**
-orchestrator, embed_server, localai, ollama **Docker Status:** All
+orchestrator, embed_server, ollama, ollama **Docker Status:** All
 containers running (8/9 healthy)

@@ -16,7 +16,7 @@ Ein **einzelner OpenAI-kompatibler Endpunkt** (Port 8100) der:
         ┌─────────┼─────────┐
         │         │         │
         ↓         ↓         ↓
-    Ollama    LocalAI   llama.cpp
+    Ollama    ollama   llama.cpp
     Micro     Small/CPU Big/GPU
 
 # # 📚 Documentation Structure
@@ -133,8 +133,8 @@ funktioniert
     ┌───────────────────────────────────────────────────────┐
     │ LAYER 4: Worker Backends                              │
     │ ├─ Ollama Micro (TinyLLM 1.1B, 11434)                │
-    │ ├─ LocalAI Small (Mistral 7B, 8080)                  │
-    │ └─ LocalAI Big (Mistral 13B+, 8080, GPU)            │
+    │ ├─ ollama Small (Mistral 7B, 8080)                  │
+    │ └─ ollama Big (Mistral 13B+, 8080, GPU)            │
     └────────────────┬────────────────────────────────────┘
                      │
                      ↓
@@ -143,7 +143,7 @@ funktioniert
     │ ├─ answer_text                                        │
     │ ├─ x-tier: "big"                                      │
     │ ├─ x-energy-used-mws: 1024                           │
-    │ ├─ x-backend-used: "localai-big-gpu"                │
+    │ ├─ x-backend-used: "ollama-big-gpu"                │
     │ └─ x-generation-time-ms: 18000                        │
     └───────────────────────────────────────────────────────┘
 
@@ -173,7 +173,7 @@ funktioniert
         │   └─ → "micro" / "small" / "big"
         │
         ├─→ [Cascade Execution]
-        │   ├─ Backend Selection (Ollama/LocalAI/GPU)
+        │   ├─ Backend Selection (Ollama/ollama/GPU)
         │   ├─ System Prompt Injection (Quality/Efficiency)
         │   ├─ Token Limit Scaling
         │   ├─ Inference Execution
@@ -206,10 +206,10 @@ ENERGY_BATTERY_MIN_SAFETY=20        # 20% Notfalltarif
 ENERGY_GRID_FALLBACK=true           # Zu Netz switchen wenn kritisch
 
 # Backends
-FLUXIBRI_BACKEND=localai
-LOCALAI_ADDR=http://localai:8080
-LOCALAI_MODEL_SMALL=mistral:7b
-LOCALAI_MODEL_BIG=mistral:13b
+FLUXIBRI_BACKEND=ollama
+ollama_ADDR=http://ollama:8080
+ollama_MODEL_SMALL=mistral:7b
+ollama_MODEL_BIG=mistral:13b
 OLLAMA_ADDR=http://ollama:11434
 OLLAMA_MODEL_MICRO=tinyllm:1.1b
 

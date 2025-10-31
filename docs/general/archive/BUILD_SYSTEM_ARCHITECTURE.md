@@ -218,15 +218,15 @@ intelligent backend selection:
     ┌─────────────────────────────────────────────────────────────────────────────┐
     │ BACKEND SELECTION LOGIC (October 2025)                                     │
     │                                                                              │
-    │ FLUXIBRI_BACKEND=localai  ← Default: HTTP-first with LocalAI                │
-    │   ├── LocalAI (primary)   ← OpenAI-compatible API, multi-backend support    │
+    │ FLUXIBRI_BACKEND=ollama  ← Default: HTTP-first with ollama                │
+    │   ├── ollama (primary)   ← OpenAI-compatible API, multi-backend support    │
     │   ├── Ollama (secondary)  ← CPU-optimized, lightweight models              │
     │   └── llama.cpp (legacy)  ← CGO workers, disabled by default               │
     │                                                                              │
     │ Build System Impact:                                                         │
     │   - No CGO compilation by default (faster builds)                           │
     │   - HTTP client integration in orchestrator                                 │
-    │   - Docker Compose services for LocalAI/Ollama                              │
+    │   - Docker Compose services for ollama/Ollama                              │
     │   - Virtual worker registration for HTTP backends                          │
     └─────────────────────────────────────────────────────────────────────────────┘
 
@@ -236,12 +236,12 @@ intelligent backend selection:
 
 ``` bash
 # Primary backend selection
-FLUXIBRI_BACKEND=localai  # localai|ollama|llama.cpp
+FLUXIBRI_BACKEND=ollama  # ollama|ollama|llama.cpp
 
-# LocalAI configuration (HTTP-first primary)
-LOCALAI_IMAGE=localai/localai:v3.0.0
-LOCALAI_URL=http://localhost:8080
-LOCALAI_MODEL=gpt-3.5-turbo
+# ollama configuration (HTTP-first primary)
+ollama_IMAGE=ollama/ollama:v3.0.0
+ollama_URL=http://localhost:8080
+ollama_MODEL=gpt-3.5-turbo
 
 # Ollama configuration (HTTP-first secondary)
 OLLAMA_IMAGE=ollama/ollama:latest
@@ -250,13 +250,13 @@ OLLAMA_MODEL=qwen2.5:0.5b
 
 # Worker tier backend mapping
 WORKER_MICRO_BACKEND=ollama   # Lightweight CPU inference
-WORKER_SMALL_BACKEND=localai  # Balanced performance
-WORKER_BIG_BACKEND=localai    # GPU-accelerated models
+WORKER_SMALL_BACKEND=ollama  # Balanced performance
+WORKER_BIG_BACKEND=ollama    # GPU-accelerated models
 ```
 
 **Build-Time Decisions**: - `FLUXIBRI_BACKEND=llama.cpp`: Enables CGO
 compilation, builds llama.cpp static libraries -
-`FLUXIBRI_BACKEND=localai|ollama`: Skips CGO, builds HTTP clients only -
+`FLUXIBRI_BACKEND=ollama|ollama`: Skips CGO, builds HTTP clients only -
 Docker images include appropriate backend services based on
 configuration
 
@@ -266,7 +266,7 @@ HTTP backends are registered as virtual workers in the orchestrator:
 
 ``` go
 // HTTP backends appear as regular workers to the cascade system
-// - "http-localai-big" (tier: big, backend: localai)
+// - "http-ollama-big" (tier: big, backend: ollama)
 // - "http-ollama-small" (tier: small, backend: ollama)
 // - "http-ollama-micro" (tier: micro, backend: ollama)
 ```
@@ -284,5 +284,5 @@ changes.
 -   `BUILD_FRAMEWORK_INTEGRATION.md` - Wiring documentation
 -   `BUILD_HELPERS_QUICK_REFERENCE.md` - Quick reference
 -   `REFACTOR_BUILD_HELPERS_DRY.md` - Technical details
--   `docs/technical/architecture/LocalAI_Integration_Architecture.md` -
+-   `docs/technical/architecture/ollama_Integration_Architecture.md` -
     HTTP backend architecture

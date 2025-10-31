@@ -10,9 +10,9 @@ New to the project? Start here:
 
 1.  **[Documentation Map](docs/general/Documentation_Map.md)** -
     Complete navigation guide
-2.  **[Quickstart Installation
-    Guide](docs/technical/guides/Quickstart_Installation_Guide.md)** -
-    Get up and running
+2.  **[Complete Setup
+    Guide](docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md)** - Get up
+    and running
 3.  **[Common Commands](docs/technical/guides/CommonCommands.md)** -
     Frequently used development commands
 4.  **[Architecture

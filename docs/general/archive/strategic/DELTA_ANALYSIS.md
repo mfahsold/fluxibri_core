@@ -29,7 +29,7 @@ details, not major components
 
   **HTTP Server**     120h            Production-ready   0h        ✅ **DONE**
 
-  **Backend           200h            LocalAI + Ollama   0h        ✅ **DONE**
+  **Backend           200h            ollama + Ollama   0h        ✅ **DONE**
   Integration**                                                    
 
   **Worker Cascade**  150h            Fully implemented  0h        ✅ **DONE**
@@ -118,12 +118,12 @@ details, not major components
 
 ------------------------------------------------------------------------
 
-# ## 2. Backend Integration (LocalAI/Ollama)
+# ## 2. Backend Integration (ollama/Ollama)
 
 # ### Planned (v2.0 Architecture)
 
     Phase 1: HTTP-First Architecture
-    - LocalAI HTTP client
+    - ollama HTTP client
     - Ollama HTTP client
     - Intelligent routing
     - Connection pooling
@@ -133,7 +133,7 @@ details, not major components
 
     Location: /home/codeai/fluxibri_core/pkg/orchestrator/, pkg/llm_service/
 
-    ✅ LocalAI Integration (pkg/orchestrator/localai_client.go)
+    ✅ ollama Integration (pkg/orchestrator/ollama_client.go)
     ✅ Ollama Integration (pkg/llm_service/ollama.go)
     ✅ Legacy llama.cpp support (CGO bindings)
     ✅ ONNX inference support
@@ -301,7 +301,7 @@ infrastructure software; no action needed
     ✅ api_server - HTTP REST API (port 8100)
     ✅ status_api - Metrics REST API (port 9002)
     ✅ searxng - Web search integration (port 8888)
-    ✅ localai - LocalAI backend (optional, port 8080)
+    ✅ ollama - ollama backend (optional, port 8080)
     ✅ ollama - Ollama backend (optional, port 11434)
 
     Environment Configuration:
@@ -637,7 +637,7 @@ common configurations - \[ \] Add troubleshooting for config issues
 
 **Fluxibri v0.0.1 is 87% complete** toward the v2.0 architecture vision.
 The core systems are production-ready: - ✅ OpenAI-compatible API
-(exceeds spec) - ✅ Multi-backend orchestration (LocalAI, Ollama,
+(exceeds spec) - ✅ Multi-backend orchestration (ollama, Ollama,
 llama.cpp) - ✅ Worker cascade system (fully functional) - ✅ Service
 discovery (Redis-based) - ✅ Admin tools (TUI-based) - ✅ Docker
 deployment (production-ready) - ✅ Configuration system (type-safe,

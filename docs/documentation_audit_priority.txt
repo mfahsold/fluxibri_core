@@ -13,3 +13,8 @@ pkg/config/accessors.go:141:1: exported method ConfigAccessors.IsDebug should ha
 pkg/config/accessors.go:147:1: exported method ConfigAccessors.DocsRoot should have comment or be unexported
 pkg/config/accessors.go:153:1: exported method ConfigAccessors.ContextStore should have comment or be unexported
 pkg/config/accessors.go:175:1: exported method ConfigAccessors.RedisPort should have comment or be unexported
+---
+title: "Documentation Audit Priority"
+summary: Raw notes capturing lint findings and clean-up priorities for docs and code comments.
+updated: 2025-10-30
+---

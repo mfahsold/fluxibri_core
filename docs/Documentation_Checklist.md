@@ -1,3 +1,9 @@
+---
+title: "Documentation Checklist"
+summary: Checklist of required files and metadata for Fluxibri repositories.
+updated: 2025-10-30
+---
+
 *A buzzing wing reminds us to keep our kit complete.*
 
 Each Fluxibri repository must include:

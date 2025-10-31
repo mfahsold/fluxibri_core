@@ -14,10 +14,10 @@ of the documentation cleanup process.
 -   **Original Issue**: Build failure due to incorrect BASE_IMAGE
     reference in embed_server target
 
-# ## ANALYSIS_quickstart_localai_ollama_gaps.md
+# ## ANALYSIS_quickstart_ollama_ollama_gaps.md
 
 -   **Archived**: October 22, 2025
--   **Reason**: Integration completed - LocalAI/Ollama fully integrated
+-   **Reason**: Integration completed - ollama/Ollama fully integrated
     into quickstart
 -   **Status**: Implementation complete, gaps closed
 -   **Original Issue**: Missing model downloads and health checks in
@@ -55,5 +55,5 @@ If any of these issues resurface:
 
 -   Current build system: `BUILD_SYSTEM_ARCHITECTURE.md`
 -   HTTP backend integration:
-    `docs/technical/architecture/LocalAI_Integration_Architecture.md`
+    `docs/technical/architecture/ollama_Integration_Architecture.md`
 -   Current quickstart workflow: `scripts/bootstrap/quickstart.sh`

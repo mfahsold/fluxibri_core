@@ -48,7 +48,7 @@ our outreach documents.
 # # 3. Research Notes
 
 Recent projects exploring local AI and energy include: - **Ollama** --
-open‑source local LLM server for desktops. - **LocalAI** -- lightweight
+open‑source local LLM server for desktops. - **ollama** -- lightweight
 inference stack running on Raspberry Pi. - **Brooklyn Microgrid** --
 community energy sharing pilot in New York. - **OpenAI Evals on Edge**
 -- experiments to run GPT‑style models in micro data centres. -

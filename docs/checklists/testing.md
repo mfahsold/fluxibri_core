@@ -11,7 +11,7 @@ execute
 # ## Docker Services
 
     ✅ Redis (port 6379)   - HEALTHY
-    ✅ LocalAI (port 8080) - READY
+    ✅ ollama (port 8080) - READY
 
 # ## Build
 
@@ -35,7 +35,7 @@ execute
 **Terminal 1 - Start Orchestrator:**
 
 ``` bash
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 cd /home/codeai/fluxibri_core
 ./orchestrator_bin
 ```
@@ -44,7 +44,7 @@ cd /home/codeai/fluxibri_core
 
     2025-10-23T14:35:22Z Orchestrator starting
     Listening on :9000
-    Backend: localai
+    Backend: ollama
     Ready for requests
 
 **Terminal 2 - Run Tests:**
@@ -77,7 +77,7 @@ python3 test_cascade.py --scenario all --stress --queries 5
 cd /home/codeai/fluxibri_core
 
 # Start orchestrator in background
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 nohup ./orchestrator_bin > orchestrator.log 2>&1 &
 
 # Wait for startup
@@ -105,7 +105,7 @@ cd /home/codeai/fluxibri_core
 python3 test_cascade.py --check-services
 
 # 2. Start orchestrator
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin &
 ORCHESTRATOR_PID=$!
 
@@ -189,7 +189,7 @@ kill $ORCHESTRATOR_PID
 $ python3 test_cascade.py --check-services
 [14:35:15] ℹ️  Checking service status...
 [14:35:15] ✅ orchestrator is running
-[14:35:15] ✅ localai is running
+[14:35:15] ✅ ollama is running
 [14:35:15] ✅ redis is running
 [14:35:15] ⚠️  ollama is NOT running (expected)
 ```
@@ -246,15 +246,15 @@ pkill -f orchestrator_bin
 ./orchestrator_bin
 ```
 
-# ## Problem: LocalAI not responding
+# ## Problem: ollama not responding
 
 **Solution:**
 
 ``` bash
-# Check LocalAI logs
-docker logs fluxibri-localai-1 | tail -50
+# Check ollama logs
+docker logs fluxibri-ollama-1 | tail -50
 
-# LocalAI takes 2-3 minutes to start on first run
+# ollama takes 2-3 minutes to start on first run
 # Wait and check status
 curl http://localhost:8080/v1/models
 ```
@@ -282,7 +282,7 @@ docker compose -p compose -f deploy/compose/docker-compose.yml down
 docker container prune -f
 
 # Restart
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 ```
 
 ------------------------------------------------------------------------
@@ -293,7 +293,7 @@ docker compose -f deploy/compose/docker-compose.yml up -d redis localai
   --------------- ------------------------ ---------------
   Build           ✅ 0 errors              Verified
   Redis           ✅ Running + healthy     Verified
-  LocalAI         ✅ Ready + listening     Verified
+  ollama         ✅ Ready + listening     Verified
   Orchestrator    ✅ Starts successfully   Ready
   Simple query    ✅ Response \< 5s        Ready to test
   Medium query    ✅ Response 5-10s        Ready to test
@@ -323,7 +323,7 @@ docker compose -f deploy/compose/docker-compose.yml up -d redis localai
 # ## If Issues Found
 
 1.  Check orchestrator logs for errors
-2.  Verify LocalAI health: `curl http://localhost:8080/v1/models`
+2.  Verify ollama health: `curl http://localhost:8080/v1/models`
 3.  Check Redis connection: `redis-cli ping`
 4.  Review inference client implementations
 5.  Validate configuration in `.env`
@@ -343,7 +343,7 @@ After running tests, record results here:
 
     SERVICES:
     - Redis: [RUNNING/FAILED]
-    - LocalAI: [RUNNING/FAILED]
+    - ollama: [RUNNING/FAILED]
     - Orchestrator: [RUNNING/FAILED]
 
     TEST RESULTS:
@@ -374,10 +374,10 @@ After running tests, record results here:
 go build -o orchestrator_bin ./cmd/orchestrator
 
 # Start services
-docker compose -f deploy/compose/docker-compose.yml up -d redis localai
+docker compose -f deploy/compose/docker-compose.yml up -d redis ollama
 
 # Start orchestrator
-export FLUXIBRI_BACKEND=localai LOG_LEVEL=debug
+export FLUXIBRI_BACKEND=ollama LOG_LEVEL=debug
 ./orchestrator_bin
 
 # Check services
@@ -398,7 +398,7 @@ pkill -f orchestrator_bin
 
 # # ✅ COMPLETION CHECKLIST
 
--   [x] Docker services running (Redis, LocalAI)
+-   [x] Docker services running (Redis, ollama)
 -   [x] Orchestrator binary built
 -   [x] Test framework created (Python + Bash)
 -   [x] Documentation prepared

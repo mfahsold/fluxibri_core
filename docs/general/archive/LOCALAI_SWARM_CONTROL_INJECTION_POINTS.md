@@ -1,16 +1,16 @@
-# 🎯 LocalAI Swarm Control - Konkrete Injection-Points
+# 🎯 ollama Swarm Control - Konkrete Injection-Points
 
 # # Übersicht
 
 Wir injizieren Steuerung an **6 kritischen Punkten** im Orchestrator, um
-LocalAI Worker zu orchestrieren:
+ollama Worker zu orchestrieren:
 
     User Query (Port 8100)
         ↓
     [INJECTION #1] Query Complexity Analyzer
         → Bestimmt Worker-Tier (micro/small/big)
         ↓
-    [INJECTION #2] Worker Scaler (LocalAI Swarm)
+    [INJECTION #2] Worker Scaler (ollama Swarm)
         → Erhöht/senkt Worker-Instanzen basierend auf Load
         ↓
     [INJECTION #3] Model Distributor
@@ -100,9 +100,9 @@ func (s *Server) selectWorkerTier(query string, isComplex bool) string {
     if score < 0.3 {
         return "micro"  // Ollama-Pico: schnell, energieeffizient
     } else if score < 0.6 {
-        return "small"  // LocalAI-Small: balanced
+        return "small"  // ollama-Small: balanced
     } else {
-        return "big"    // LocalAI-Big: mächtig, vollständig
+        return "big"    // ollama-Big: mächtig, vollständig
     }
 }
 ```
@@ -112,22 +112,22 @@ func (s *Server) selectWorkerTier(query string, isComplex bool) string {
   Tier        Backend   Modell         Latenz     Kosten   Fälle
   ----------- --------- -------------- ---------- -------- -------------------
   **micro**   Ollama    qwen2.5:0.5b   \~4-5s     1x       "What is X?"
-  **small**   LocalAI   mistral-7b     \~8-10s    5x       "Compare X and Y"
-  **big**     LocalAI   mixtral-8x7b   \~15-20s   20x      "Analyze deep..."
+  **small**   ollama   mistral-7b     \~8-10s    5x       "Compare X and Y"
+  **big**     ollama   mixtral-8x7b   \~15-20s   20x      "Analyze deep..."
 
 ------------------------------------------------------------------------
 
-# # 2️⃣ INJECTION POINT #2: Worker Scaler (LocalAI Swarm)
+# # 2️⃣ INJECTION POINT #2: Worker Scaler (ollama Swarm)
 
 **Location**: `pkg/orchestrator/server.go:800` (NEW) **Function**:
-`scaleLocalAIWorkers()` **Purpose**: Erhöht/senkt LocalAI Worker
+`scaleollamaWorkers()` **Purpose**: Erhöht/senkt ollama Worker
 basierend auf Queue-Länge
 
 # ## Scaler Architektur
 
 ``` go
 // Neue Struktur in server.go
-type LocalAISwarmController struct {
+type ollamaSwarmController struct {
     redisClient *redis.Client
     minWorkers  int  // z.B. 2
     maxWorkers  int  // z.B. 10
@@ -135,7 +135,7 @@ type LocalAISwarmController struct {
 }
 
 // Scaler Logic (im Orchestrator nach jedem Query)
-func (s *Server) scaleLocalAIWorkers(ctx context.Context, tier string) error {
+func (s *Server) scaleollamaWorkers(ctx context.Context, tier string) error {
     // 1. Hole aktuelle Queue-Länge
     queueKey := fmt.Sprintf("fluxibri:queue:%s", tier)
     queueLen, err := s.redis.LLen(ctx, queueKey).Result()
@@ -157,11 +157,11 @@ func (s *Server) scaleLocalAIWorkers(ctx context.Context, tier string) error {
         // SCALE UP
         delta := requiredWorkers - int(activeWorkers)
         for i := 0; i < delta; i++ {
-            if err := s.startLocalAIWorker(ctx, tier); err != nil {
+            if err := s.startollamaWorker(ctx, tier); err != nil {
                 logging.Logger.Sugar().Warnw("Failed to scale up worker", "error", err)
             }
         }
-        logging.Logger.Sugar().Infow("📈 [SCALE_UP] LocalAI workers scaled up",
+        logging.Logger.Sugar().Infow("📈 [SCALE_UP] ollama workers scaled up",
             "tier", tier,
             "delta", delta,
             "new_count", requiredWorkers,
@@ -170,11 +170,11 @@ func (s *Server) scaleLocalAIWorkers(ctx context.Context, tier string) error {
         // SCALE DOWN (min 2 workers)
         delta := int(activeWorkers) - requiredWorkers
         for i := 0; i < delta; i++ {
-            if err := s.stopLocalAIWorker(ctx, tier); err != nil {
+            if err := s.stopollamaWorker(ctx, tier); err != nil {
                 logging.Logger.Sugar().Warnw("Failed to scale down worker", "error", err)
             }
         }
-        logging.Logger.Sugar().Infow("📉 [SCALE_DOWN] LocalAI workers scaled down",
+        logging.Logger.Sugar().Infow("📉 [SCALE_DOWN] ollama workers scaled down",
             "tier", tier,
             "delta", delta,
             "new_count", requiredWorkers,
@@ -191,17 +191,17 @@ func (s *Server) scaleLocalAIWorkers(ctx context.Context, tier string) error {
 # deploy/compose/docker-compose.yml
 
 services:
-  localai-small-1:
-    image: localai:latest
+  ollama-small-1:
+    image: ollama:latest
     environment:
-      LOCALAI_MODEL: "mistral"
-      LOCALAI_THREADS: 2
-      LOCALAI_CONTEXT_SIZE: 2048
+      ollama_MODEL: "mistral"
+      ollama_THREADS: 2
+      ollama_CONTEXT_SIZE: 2048
     networks:
       - fluxibri_net
 
 # Dynamisch gestartete Instanzen:
-# localai-small-2, localai-small-3, etc.
+# ollama-small-2, ollama-small-3, etc.
 # Werden vom Orchestrator via Docker API gesteuert
 ```
 
@@ -401,7 +401,7 @@ func (s *Server) getWorkerMetrics(ctx context.Context, workerID string) (WorkerL
 
 **Location**: `pkg/orchestrator/worker_cascade.go:1318` **Function**:
 `executeHttpBackendInference()` **Purpose**: Führt Query auf
-ausgewähltem LocalAI Worker aus
+ausgewähltem ollama Worker aus
 
 # ## HTTP Backend Execution
 
@@ -551,13 +551,13 @@ func (s *Server) getNextTier(currentTier string) string {
 
 ``` go
 // Hauptausführungsfluss im Orchestrator
-func (s *Server) ProcessQueryWithLocalAISwarmControl(ctx context.Context, query string) (string, error) {
+func (s *Server) ProcessQueryWithollamaSwarmControl(ctx context.Context, query string) (string, error) {
     // *** INJECTION #1: Tier Selection ***
     tier := s.selectWorkerTier(query, false)
     ctx = context.WithValue(ctx, "selected_tier", tier)
 
     // *** INJECTION #2: Scale Workers ***
-    s.scaleLocalAIWorkers(ctx, tier)
+    s.scaleollamaWorkers(ctx, tier)
 
     // *** INJECTION #3: Distribute Models ***
     s.distributeModels(ctx, tier)
@@ -629,7 +629,7 @@ func (m *SwarmMetrics) Register() {
 # # ✅ Nächste Schritte
 
 1.  **Implementiere INJECTION #1**: Tier Selection Logic
-2.  **Test mit Live LocalAI**: Verifiziere Tier-Selektion
+2.  **Test mit Live ollama**: Verifiziere Tier-Selektion
 3.  **Implementiere INJECTION #4 + #5**: Worker Selection + Execution
 4.  **Test End-to-End**: Query → Worker → Response
 5.  **Implementiere INJECTION #2 + #3**: Scaling + Distribution
@@ -638,4 +638,4 @@ func (m *SwarmMetrics) Register() {
 ------------------------------------------------------------------------
 
 **Dokumentation Erstellt**: 2025-10-22 **Status**: READY FOR
-IMPLEMENTATION **Architektur**: PRODUCTION-GRADE LocalAI Swarm Control
+IMPLEMENTATION **Architektur**: PRODUCTION-GRADE ollama Swarm Control

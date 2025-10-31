@@ -8,7 +8,7 @@ routing correctly to HTTP backends.
 
 1.  **Orchestrator Layer** - Intelligent cascade routing (gRPC service
     at port 9000)
-2.  **HTTP Backend Layer** - LocalAI/Ollama microservices (HTTP ports
+2.  **HTTP Backend Layer** - ollama/Ollama microservices (HTTP ports
     8080, 11434)
 
 The orchestrator decides which backend to use based on query complexity
@@ -49,10 +49,10 @@ and routes directly via HTTP.
     │  │                                                                   │
     │  ├─ Decision: Is it an HTTP backend tier?                         │
     │  │                                                                   │
-    │  │  ┌──── YES (node="http-ollama-small", "http-localai-big")      │
+    │  │  ┌──── YES (node="http-ollama-small", "http-ollama-big")      │
     │  │  │                                                               │
     │  │  ├→ executeHttpBackendInference()                              │
-    │  │  │  ├─ Connect to HTTP backend (Ollama/LocalAI)               │
+    │  │  │  ├─ Connect to HTTP backend (Ollama/ollama)               │
     │  │  │  ├─ Send GenerateRequest directly                          │
     │  │  │  ├─ Get response + confidence score                        │
     │  │  │  └─ Return CascadeResult                                   │
@@ -77,10 +77,10 @@ and routes directly via HTTP.
             ┌────────────────────┼────────────────────┐
             ▼                    ▼                    ▼
     ┌──────────────┐      ┌──────────────┐      ┌──────────────┐
-    │   OLLAMA     │      │   LOCALAI    │      │   REDIS      │
+    │   OLLAMA     │      │   ollama    │      │   REDIS      │
     │ (Port 11434) │      │ (Port 8080)  │      │ (Port 6379)  │
     │              │      │              │      │              │
-    │ http-ollama- │      │ http-localai-│      │ Job Queue    │
+    │ http-ollama- │      │ http-ollama-│      │ Job Queue    │
     │ {micro,small}│      │ {small, big} │      │ (gRPC only)  │
     │              │      │              │      │              │
     │ Models:      │      │ Models:      │      │              │
@@ -104,9 +104,9 @@ if s.ollamaClient != nil {
     go s.heartbeatHttpBackend(ctx, "http-ollama-small", s.ollamaClient, 30*time.Second)
 }
 
-if s.localaiClient != nil {
-    go s.heartbeatHttpBackend(ctx, "http-localai-small", s.localaiClient, 30*time.Second)
-    go s.heartbeatHttpBackend(ctx, "http-localai-big", s.localaiClient, 30*time.Second)
+if s.ollamaClient != nil {
+    go s.heartbeatHttpBackend(ctx, "http-ollama-small", s.ollamaClient, 30*time.Second)
+    go s.heartbeatHttpBackend(ctx, "http-ollama-big", s.ollamaClient, 30*time.Second)
 }
 ```
 
@@ -120,8 +120,8 @@ Fluxibri analyzes the query to determine which tier it needs:
 ``` go
 // Complexity levels based on query analysis:
 // - ComplexityMicro:  Simple factual questions       → http-ollama-micro (TinyLlama)
-// - ComplexitySmall:  Moderate reasoning            → http-ollama-small or http-localai-small
-// - ComplexityBig:    Complex multi-step reasoning  → http-localai-big (Mistral 7B)
+// - ComplexitySmall:  Moderate reasoning            → http-ollama-small or http-ollama-small
+// - ComplexityBig:    Complex multi-step reasoning  → http-ollama-big (Mistral 7B)
 
 complexity := analyzeQueryComplexity(query)
 initialWorkerTier := complexity.WorkerTier()  // Returns: "micro", "small", or "big"
@@ -140,8 +140,8 @@ if isHttpBackendNode(node) {
     // ✅ YES - Execute via HTTP directly
     logging.Logger.Sugar().Infow("📡 [HTTP_BACKEND_ROUTE] Routing to HTTP backend",
         "tier", currentTier,          // "small" or "micro" or "big"
-        "node", node,                 // "http-ollama-micro", "http-localai-big", etc.
-        "backend", backend,           // "ollama" or "localai"
+        "node", node,                 // "http-ollama-micro", "http-ollama-big", etc.
+        "backend", backend,           // "ollama" or "ollama"
     )
 
     // 🔌 INJECTION POINT #1: Direct HTTP Call
@@ -175,17 +175,17 @@ func (s *Server) executeHttpBackendInference(
         }
         client = s.ollamaClient
 
-    } else if strings.Contains(nodeName, "localai") {
-        backendName = "LocalAI"
+    } else if strings.Contains(nodeName, "ollama") {
+        backendName = "ollama"
         if s.llmClient == nil {
-            return nil, fmt.Errorf("executeHttpBackendInference: LocalAI client not initialized")
+            return nil, fmt.Errorf("executeHttpBackendInference: ollama client not initialized")
         }
         client = s.llmClient
     }
 
     // 🔌 INJECTION POINT #2: Convert Fluxibri Job to Backend Request
     req := GenerateRequest{
-        Model:           j.QueryType,              // "ollama:qwen" or "localai:mistral"
+        Model:           j.QueryType,              // "ollama:qwen" or "ollama:mistral"
         Prompt:          j.Prompt,                 // The actual prompt from user
         MaxTokens:       j.MaxTokens,              // Tier-specific token limit
         Temperature:    float64(j.Temperature),
@@ -234,10 +234,10 @@ if confidence >= confidenceThreshold {
 # ## Environment Variables for HTTP Backend Selection
 
 ``` bash
-# Enable LocalAI HTTP backend
-LOCALAI_ADDR=http://localhost:8080
-LOCALAI_MODEL=mistral-7b
-LOCALAI_TIMEOUT=120s
+# Enable ollama HTTP backend
+ollama_ADDR=http://localhost:8080
+ollama_MODEL=mistral-7b
+ollama_TIMEOUT=120s
 
 # Enable Ollama HTTP backend
 OLLAMA_ADDR=http://localhost:11434
@@ -245,12 +245,12 @@ OLLAMA_MODEL=qwen2.5:0.5b
 OLLAMA_TIMEOUT=60s
 
 # Backend selection strategy
-FLUXIBRI_BACKEND=localai  # or "ollama" or "hybrid"
+FLUXIBRI_BACKEND=ollama  # or "ollama" or "hybrid"
 
 # Tier-to-backend mapping (auto-detected or explicit)
 TIER_MICRO_BACKEND=ollama           # Small queries → Ollama TinyLlama
-TIER_SMALL_BACKEND=ollama           # Medium queries → Ollama or LocalAI
-TIER_BIG_BACKEND=localai            # Complex queries → LocalAI Mistral 7B
+TIER_SMALL_BACKEND=ollama           # Medium queries → Ollama or ollama
+TIER_BIG_BACKEND=ollama            # Complex queries → ollama Mistral 7B
 ```
 
 # ## How Fluxibri Selects Backend
@@ -268,14 +268,14 @@ if backend == "ollama" || backend == "hybrid" {
     }
 }
 
-if backend == "localai" || backend == "hybrid" {
-    localaiClient, err := NewLocalAIClient(
-        viper.GetString("LOCALAI_ADDR"),       // http://localhost:8080
-        viper.GetString("LOCALAI_MODEL"),      // mistral-7b
-        viper.GetDuration("LOCALAI_TIMEOUT"),
+if backend == "ollama" || backend == "hybrid" {
+    ollamaClient, err := NewollamaClient(
+        viper.GetString("ollama_ADDR"),       // http://localhost:8080
+        viper.GetString("ollama_MODEL"),      // mistral-7b
+        viper.GetDuration("ollama_TIMEOUT"),
     )
     if err == nil {
-        s.llmClient = localaiClient
+        s.llmClient = ollamaClient
     }
 }
 ```
@@ -314,8 +314,8 @@ Let me trace your exact error scenario:
     Available nodes:
       ✓ http-ollama-micro (TinyLlama 1.1B)
       ✓ http-ollama-small (TinyLlama with more resources)
-      ✓ http-localai-small (Mistral 7B)
-      ✓ http-localai-big (Mistral 7B with more tokens)
+      ✓ http-ollama-small (Mistral 7B)
+      ✓ http-ollama-big (Mistral 7B with more tokens)
 
     Selected: http-ollama-micro (matches complexity)
 
@@ -392,12 +392,12 @@ Based on your error:
 
 **Likely causes**:
 
-1.  **Ollama/LocalAI not running or not responding**
+1.  **Ollama/ollama not running or not responding**
 
     ``` bash
 # Check if services are accessible
     curl http://localhost:11434/api/tags   # Ollama
-    curl http://localhost:8080/v1/models    # LocalAI
+    curl http://localhost:8080/v1/models    # ollama
     ```
 
 2.  **Model not loaded in backend**
@@ -406,7 +406,7 @@ Based on your error:
 # For Ollama:
     ollama pull qwen2.5:0.5b
 
-# For LocalAI - models should be in /models
+# For ollama - models should be in /models
     ls -la /models/
     ```
 
@@ -422,7 +422,7 @@ Based on your error:
     ``` bash
 # Check if environment variables are set
     echo $OLLAMA_ADDR
-    echo $LOCALAI_ADDR
+    echo $ollama_ADDR
     ```
 
 ------------------------------------------------------------------------
@@ -430,7 +430,7 @@ Based on your error:
 # # ✅ Fix Checklist
 
 -   [ ] Verify Ollama running: `curl http://localhost:11434/api/tags`
--   [ ] Verify LocalAI running: `curl http://localhost:8080/v1/models`
+-   [ ] Verify ollama running: `curl http://localhost:8080/v1/models`
 -   [ ] Verify models loaded in each backend
 -   [ ] Set environment variables for HTTP backends
 -   [ ] Restart orchestrator: `./fluxibri logs orchestrator`
@@ -463,9 +463,9 @@ Based on your error:
                                                                                                  backend directly**
 
   **7**    HTTP Client    pkg/orchestrator/inference_client.go   Generate()                      Sends request to
-                                                                                                 Ollama/LocalAI
+                                                                                                 Ollama/ollama
 
-  **8**    Backend        Ollama/LocalAI                         /api/generate or                **Executes
+  **8**    Backend        Ollama/ollama                         /api/generate or                **Executes
                                                                  /v1/completions                 inference**
 
   **9**    Result Handler pkg/orchestrator/worker_cascade.go     processResponse()               Extracts
@@ -478,6 +478,6 @@ Based on your error:
 
 ------------------------------------------------------------------------
 
-**Your next steps**: Check if Ollama/LocalAI are actually running and if
+**Your next steps**: Check if Ollama/ollama are actually running and if
 the environment variables are set correctly. Then we can debug why the
 cascade is failing specifically.

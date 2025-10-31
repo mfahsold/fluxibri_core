@@ -1,3 +1,9 @@
+---
+title: "Worker Registration Analysis (2025-10-13)"
+summary: Analysis of worker registration behaviour captured on October 13, 2025.
+updated: 2025-10-13
+---
+
 # Worker Registration Analysis - October 13, 2025
 
 # # Problem Statement

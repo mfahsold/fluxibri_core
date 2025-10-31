@@ -249,7 +249,7 @@ guide)
 
 **Status**: ❌ **NOT STARTED**
 
-**Problem**: Tests assume HTTP backends (LocalAI/Ollama), now using
+**Problem**: Tests assume HTTP backends (ollama/Ollama), now using
 llm-d distributed inference
 
 **Affected Areas**: - Backend selection logic (removed in favor of llm-d

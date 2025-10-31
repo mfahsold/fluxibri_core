@@ -1,3 +1,9 @@
+---
+title: "Documentation Streamlining & Diagram Plan"
+summary: Plan for consolidating Fluxibri documentation and adding diagrams.
+updated: 2025-10-30
+---
+
 # Documentation Streamlining & Diagram Plan
 
 # # Overview
@@ -39,6 +45,20 @@ graph TB
     style Latent fill:#ff9,stroke:#333
     style Web fill:#9f9,stroke:#333
 ```
+
+# # Next Consolidation Targets (2025-10-30)
+
+-   **Phase 2 archive**: mirror the Phase 1 structure for remaining
+    `phase2_implementation` docs to simplify navigation.
+-   **Status logs cleanup**: curate `docs/general/archive/status/` and
+    `status_october_2025/` so recurring status snapshots are indexed in
+    a single README. *(in progress; October 2025 README added)*
+-   **Guide deduplication**: review `docs/technical/guides/*` for
+    lingering quickstart or deployment duplicates now that the Complete
+    Setup Guide is canonical.
+-   **Reference refresh**: audit architecture and troubleshooting docs
+    for Phase 3 references that should point at current code paths
+    (e.g., worker cascade updates).
 
 **Data Flow Diagram**:
 
@@ -205,16 +225,15 @@ graph TD
 # ## 2.1 Duplicate Files Found
 
 **Quickstart/Setup Guides** (Multiple overlapping): 1. `README.md` -
-Main quickstart 2.
-`docs/technical/guides/Quickstart_Installation_Guide.md` - Detailed
-guide 3. `docs/technical/guides/Dev_Up_Workflow.md` - Development
+Main quickstart 2. `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md` -
+Detailed guide 3. `docs/technical/guides/Dev_Up_Workflow.md` - Development
 workflow 4. `docs/technical/guides/Setup_Options.md` - Setup options 5.
 `docs/snippets/quickstart_commands.md` - Command snippets
 
 **Recommendation**: - **KEEP**: `README.md` (high-level),
-`Quickstart_Installation_Guide.md` (detailed) - **MERGE INTO
-Quickstart_Installation_Guide.md**: `Dev_Up_Workflow.md`,
-`Setup_Options.md` - **KEEP AS SNIPPET**: `quickstart_commands.md`
+`docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md` (detailed) - **MERGE INTO
+COMPLETE_SETUP_GUIDE.md**: `Dev_Up_Workflow.md`, `Setup_Options.md`
+*(completed 2025-10-30)* - **KEEP AS SNIPPET**: `quickstart_commands.md`
 (included in other docs)
 
 **Architecture Overviews** (Multiple high-level docs): 1.
@@ -248,13 +267,14 @@ from other guides
 
 # ### Action 1: Merge Quickstart Guides
 
-Create comprehensive `Quickstart_Installation_Guide.md`: - Introduction
-& Prerequisites - Automatic Installation (quickstart.sh) - Manual
-Installation Steps - Development Workflow - Setup Options &
-Customization - Troubleshooting
+Create comprehensive
+`docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md` *(completed
+2025-10-30)*: - Introduction & Prerequisites - Automatic Installation
+(quickstart.sh) - Manual Installation Steps - Development Workflow -
+Setup Options & Customization - Troubleshooting
 
-Remove/Archive: - `Dev_Up_Workflow.md` (merge content) -
-`Setup_Options.md` (merge content)
+Remove/Archive: - `Dev_Up_Workflow.md` (merged 2025-10-30) -
+`Setup_Options.md` (merged 2025-10-30)
 
 # ### Action 2: Create Model Management Guide
 
@@ -347,7 +367,7 @@ to centralized guide
 
 1.  Create Model_Management.md (merge 3 files)
 2.  Create Redis_Configuration.md (consolidate scattered content)
-3.  Update Quickstart_Installation_Guide.md (merge Dev_Up_Workflow)
+3.  Update COMPLETE_SETUP_GUIDE.md (merge Dev_Up_Workflow)
 4.  Remove duplicate architecture sections from PRD
 
 # ## Step 3: Update Cross-References (Priority: Medium)

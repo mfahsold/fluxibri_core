@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
@@ -73,7 +74,7 @@ func NewOllamaClient(baseURL, modelName string, timeout time.Duration) (*OllamaC
 		return nil, fmt.Errorf("ollama model name is required")
 	}
 	if timeout <= 0 {
-		timeout = 10 * time.Second // Default timeout
+		timeout = config.OllamaDefaultTimeout() // Default timeout
 	}
 
 	return &OllamaClient{
@@ -85,7 +86,7 @@ func NewOllamaClient(baseURL, modelName string, timeout time.Duration) (*OllamaC
 			Transport: &http.Transport{
 				MaxIdleConns:        10,
 				MaxIdleConnsPerHost: 5,
-				IdleConnTimeout:     30 * time.Second,
+				IdleConnTimeout:     config.HTTPIdleConnTimeout(),
 			},
 		},
 	}, nil
@@ -124,8 +125,14 @@ func (c *OllamaClient) Generate(ctx context.Context, req GenerateRequest) (Gener
 		topP = 0.9 // Default nucleus sampling
 	}
 
+	// Determine which model to use (req.Model takes precedence for explicit overrides)
+	modelName := c.modelName
+	if req.Model != "" {
+		modelName = req.Model
+	}
+
 	reqPayload := OllamaGenerateRequest{
-		Model:  c.modelName,
+		Model:  modelName,
 		Prompt: req.Prompt,
 		Stream: false, // Synchronous mode for predictable latency
 		Options: map[string]interface{}{
