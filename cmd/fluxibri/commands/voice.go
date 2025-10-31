@@ -15,10 +15,9 @@ import (
 	"strings"
 	"time"
 
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -139,8 +138,8 @@ func NewVoiceCommand(deps VoiceDeps) *cobra.Command {
 				ctx, cancel = context.WithTimeout(ctx, req.Timeout)
 				defer cancel()
 			}
-			client := pb.NewLLMServiceClient(conn)
-			resp, err := client.Transcribe(ctx, &pb.TranscribeRequest{
+			client := voicepb.NewVoiceServiceClient(conn)
+			resp, err := client.TranscribeAudio(ctx, &voicepb.TranscribeAudioRequest{
 				AudioPath:  req.FilePath,
 				Language:   req.Language,
 				Prompt:     req.Prompt,

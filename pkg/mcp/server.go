@@ -9,7 +9,8 @@ import (
 	"fmt"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"github.com/mfahsold/fluxibri_core/pkg/mcp/tools"
+	// TODO: Re-enable when tools package is implemented
+	// "github.com/mfahsold/fluxibri_core/pkg/mcp/tools"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/zap"
 )
@@ -69,10 +70,11 @@ func NewServer(cfg *ServerConfig) (*Server, error) {
 func (s *Server) registerTools() error {
 	// Register webresearch tools if enabled
 	if s.config.EnableWebResearch {
-		if err := tools.RegisterWebResearchTools(s.mcpServer); err != nil {
-			return fmt.Errorf("failed to register webresearch tools: %w", err)
-		}
-		s.logger.Info("✅ Registered webresearch tools (search, retrieve)")
+		// TODO: Re-enable when tools package is implemented
+		// if err := tools.RegisterWebResearchTools(s.mcpServer); err != nil {
+		// 	return fmt.Errorf("failed to register webresearch tools: %w", err)
+		// }
+		s.logger.Info("⚠️  Webresearch tools not yet implemented")
 	}
 
 	// TODO: Register RAG tools if enabled

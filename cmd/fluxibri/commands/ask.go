@@ -18,8 +18,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mfahsold/fluxibri_core/pkg/config"
+	llmpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/llm"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -197,8 +198,8 @@ Examples:
 			}
 
 			if askRaw {
-				client := pb.NewLLMServiceClient(conn)
-				resp, err := client.Generate(ctx, &pb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
+				client := llmpb.NewLLMServiceClient(conn)
+				resp, err := client.Generate(ctx, &llmpb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
 				if err != nil {
 					return err
 				}
