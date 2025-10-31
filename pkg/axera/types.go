@@ -46,21 +46,21 @@ const (
 
 // GGUFHeader represents GGUF file header
 type GGUFHeader struct {
-	MagicNumber  uint32
-	Version      uint32
-	TensorCount  uint64
-	MetadataKVs  uint64
-	FileSize     int64
+	MagicNumber uint32
+	Version     uint32
+	TensorCount uint64
+	MetadataKVs uint64
+	FileSize    int64
 }
 
 // Tensor represents a GGUF tensor with metadata
 type Tensor struct {
-	Name      string
-	Shape     []uint32
-	Type      DataType
-	QuantType QuantizationType
+	Name       string
+	Shape      []uint32
+	Type       DataType
+	QuantType  QuantizationType
 	FileOffset int64
-	Size      int64
+	Size       int64
 }
 
 // GGUFModel represents a loaded GGUF model
@@ -81,6 +81,13 @@ type EngineHandle struct {
 	ID        uint64
 	ModelID   string
 	Timestamp time.Time
+}
+
+// AxmodelHandle represents a loaded .axmodel file on the NPU
+type AxmodelHandle struct {
+	Handle    uint64    // AXCL runtime handle
+	ModelPath string    // Path to the .axmodel file
+	LoadedAt  time.Time // When the model was loaded
 }
 
 // NPUBuffer represents allocated NPU memory
@@ -107,13 +114,13 @@ type Config struct {
 	BatchSize        int
 
 	// NPU/CPU split configuration
-	EnableNPU          bool
-	NPUMemoryLimit     int64
-	CPUThreads         int
-	FallbackToCPU      bool
+	EnableNPU      bool
+	NPUMemoryLimit int64
+	CPUThreads     int
+	FallbackToCPU  bool
 
 	// Execution strategy
-	HybridMode       HybridStrategy
+	HybridMode        HybridStrategy
 	PerformanceTuning *TuningProfile
 
 	// Debugging
@@ -133,9 +140,9 @@ const (
 
 // TuningProfile defines per-layer execution hints
 type TuningProfile struct {
-	LayerRouting    map[string]ExecutionTarget
-	MACSThreshold   int64
-	MemThreshold    int64
+	LayerRouting     map[string]ExecutionTarget
+	MACSThreshold    int64
+	MemThreshold     int64
 	EnablePipelining bool
 }
 
@@ -168,17 +175,17 @@ const (
 
 // BackendStatus represents current backend status
 type BackendStatus struct {
-	State              BackendState
-	LastError          error
-	ErrorCount         int
-	ModelLoaded        bool
-	ModelName          string
-	NPUAvailable       bool
-	NPUMemoryFree      int64
-	CPUCoresAvailable  int
-	ActiveSessions     int
-	CacheUtilization   float32
-	UptimeSince        time.Time
+	State             BackendState
+	LastError         error
+	ErrorCount        int
+	ModelLoaded       bool
+	ModelName         string
+	NPUAvailable      bool
+	NPUMemoryFree     int64
+	CPUCoresAvailable int
+	ActiveSessions    int
+	CacheUtilization  float32
+	UptimeSince       time.Time
 }
 
 // ============================================================================
@@ -210,12 +217,12 @@ const (
 
 // GenerateResponse defines inference output
 type GenerateResponse struct {
-	Text           string
-	Tokens         []int32
-	Performance    *PerformanceMetrics
-	StopReason     StopReason
-	InputTokens    int
-	OutputTokens   int
+	Text         string
+	Tokens       []int32
+	Performance  *PerformanceMetrics
+	StopReason   StopReason
+	InputTokens  int
+	OutputTokens int
 }
 
 // ============================================================================
@@ -245,22 +252,22 @@ type LayerMetric struct {
 
 // BackendMetrics defines cumulative backend metrics
 type BackendMetrics struct {
-	TotalInference    int64
-	TotalTokens       int64
-	AverageLatency    time.Duration
-	AvgTokensPerSecond float64
-	AvgNPUUtilization  float32
-	AvgCPUUtilization  float32
-	PeakMemoryNPU      int64
-	PeakMemoryCPU      int64
+	TotalInference      int64
+	TotalTokens         int64
+	AverageLatency      time.Duration
+	AvgTokensPerSecond  float64
+	AvgNPUUtilization   float32
+	AvgCPUUtilization   float32
+	PeakMemoryNPU       int64
+	PeakMemoryCPU       int64
 	SuccessfulInference int64
-	FailedInference    int64
-	SuccessRate        float32
-	TokensExecutedNPU  int64
-	TokensExecutedCPU  int64
-	HybridSplitRatio   float32
-	FallbacksTriggered int64
-	FallbackLatency    time.Duration
+	FailedInference     int64
+	SuccessRate         float32
+	TokensExecutedNPU   int64
+	TokensExecutedCPU   int64
+	HybridSplitRatio    float32
+	FallbacksTriggered  int64
+	FallbackLatency     time.Duration
 }
 
 // ============================================================================

@@ -377,3 +377,117 @@ int axera_copy_from_npu(AxeraEngine* engine, void* dest, uint64_t src, size_t si
     axera_set_message(engine, "copy from NPU ok", 0);
     return 0;
 }
+
+
+// ============================================================================
+// AXCL .axmodel loading (added for native Qwen integration)
+// ============================================================================
+
+uint64_t axera_load_axmodel(AxeraEngine *engine, const char *axmodel_path) {
+    if (!engine || !axmodel_path) {
+        if (engine) axera_set_status(engine, -1, "axera_load_axmodel: null parameters");
+        return 0;
+    }
+
+    if (!engine->engine_initialized) {
+        axera_set_status(engine, -2, "axera_load_axmodel: engine not initialized");
+        return 0;
+    }
+
+    // Use AXCL runtime to load .axmodel (API uses uint64_t modelId, not handle pointer)
+    uint64_t model_id = 0;
+    axclError ret = axclrtEngineLoadFromFile(axmodel_path, &model_id);
+    if (ret != AXCL_SUCC || model_id == 0) {
+        axera_set_status(engine, (int)ret, "axclrtEngineLoadFromFile failed");
+        return 0;
+    }
+
+    axera_set_status(engine, 0, "axmodel loaded successfully");
+    return model_id;
+}
+
+int axera_unload_axmodel(AxeraEngine *engine, uint64_t model_id) {
+    if (!engine) {
+        return -1;
+    }
+
+    if (model_id == 0) {
+        axera_set_status(engine, -1, "axera_unload_axmodel: null model_id");
+        return -1;
+    }
+
+    axclError ret = axclrtEngineUnload(model_id);
+    if (ret != AXCL_SUCC) {
+        axera_set_status(engine, (int)ret, "axclrtEngineUnload failed");
+        return -1;
+    }
+
+    axera_set_status(engine, 0, "axmodel unloaded successfully");
+    return 0;
+}
+
+int axera_execute_axmodel(AxeraEngine *engine, uint64_t model_id,
+                          void *input_data, size_t input_size,
+                          void *output_data, size_t output_size) {
+    if (!engine || model_id == 0 || !input_data || !output_data) {
+        if (engine) axera_set_status(engine, -1, "axera_execute_axmodel: null parameters");
+        return -1;
+    }
+
+    // Create context for execution
+    uint64_t context_id = 0;
+    axclError ret = axclrtEngineCreateContext(model_id, &context_id);
+    if (ret != AXCL_SUCC) {
+        axera_set_status(engine, (int)ret, "axclrtEngineCreateContext failed");
+        return -1;
+    }
+
+    // Create IO structure
+    axclrtEngineIO io = NULL;
+    ret = axclrtEngineCreateIO(&io);
+    if (ret != AXCL_SUCC) {
+        axclrtEngineDestroyContext(model_id, context_id);
+        axera_set_status(engine, (int)ret, "axclrtEngineCreateIO failed");
+        return -1;
+    }
+
+    // Set input (simplified - real implementation needs proper tensor handling)
+    ret = axclrtEngineSetInputDataBuffer(io, 0, input_data, input_size);
+    if (ret != AXCL_SUCC) {
+        axclrtEngineDestroyIO(&io);
+        axclrtEngineDestroyContext(model_id, context_id);
+        axera_set_status(engine, (int)ret, "axclrtEngineSetInputDataBuffer failed");
+        return -1;
+    }
+
+    // Execute inference
+    ret = axclrtEngineExecute(model_id, context_id, 0, io);
+    if (ret != AXCL_SUCC) {
+        axclrtEngineDestroyIO(&io);
+        axclrtEngineDestroyContext(model_id, context_id);
+        axera_set_status(engine, (int)ret, "axclrtEngineExecute failed");
+        return -1;
+    }
+
+    // Get output (simplified)
+    void *out_ptr = NULL;
+    size_t out_size = 0;
+    ret = axclrtEngineGetOutputDataBuffer(io, 0, &out_ptr, &out_size);
+    if (ret != AXCL_SUCC) {
+        axclrtEngineDestroyIO(&io);
+        axclrtEngineDestroyContext(model_id, context_id);
+        axera_set_status(engine, (int)ret, "axclrtEngineGetOutputDataBuffer failed");
+        return -1;
+    }
+
+    // Copy output
+    size_t copy_size = (out_size < output_size) ? out_size : output_size;
+    memcpy(output_data, out_ptr, copy_size);
+
+    // Cleanup
+    axclrtEngineDestroyIO(&io);
+    axclrtEngineDestroyContext(model_id, context_id);
+
+    axera_set_status(engine, 0, "axmodel execution successful");
+    return 0;
+}

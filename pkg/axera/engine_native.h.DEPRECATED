@@ -21,6 +21,13 @@ extern "C"
     int axera_copy_to_npu(AxeraEngine *engine, uint64_t dest, const void *src, size_t size);
     int axera_copy_from_npu(AxeraEngine *engine, void *dest, uint64_t src, size_t size);
 
+    // AXCL .axmodel loading (added for native Qwen integration)
+    uint64_t axera_load_axmodel(AxeraEngine *engine, const char *axmodel_path);
+    int axera_unload_axmodel(AxeraEngine *engine, uint64_t handle);
+    int axera_execute_axmodel(AxeraEngine *engine, uint64_t handle,
+                              void *input_data, size_t input_size,
+                              void *output_data, size_t output_size);
+
 #ifdef __cplusplus
 }
 #endif

@@ -296,7 +296,6 @@ deploy/compose/.env.compose
 # -----------------------------------------------------------------------------
 # 9. Model weights and large artefacts
 # -----------------------------------------------------------------------------
-models/**
 models/**/*.gguf
 models/**/*.safetensors
 models/**/*.bin
@@ -308,6 +307,8 @@ models/latent/
 models/phi-3-mini-4bit/
 models/phi-1_5/
 models/tinyllama/
+# AXERA models are submodules (tracked separately) - negation must come after globs
+!models/axera/
 !models/.gitkeep
 !models/**/*.py
 !models/**/*.md
@@ -377,3 +378,7 @@ context_builder_bin
 deploy/compose/docker-compose.override.yml
 bin/
 deploy/compose/.env.compose
+
+# Local Qwen repos (symlinked, not tracked)
+Qwen3-0.6B/
+Qwen3-1.7B/

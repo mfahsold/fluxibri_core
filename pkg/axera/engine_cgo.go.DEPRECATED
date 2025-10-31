@@ -14,6 +14,7 @@ import (
 /*
 #cgo CFLAGS: -I${SRCDIR} -I/home/codeai/ax-llm/build/msp_3.6.2/out/include
 #cgo LDFLAGS: -L/home/codeai/ax-llm/build/msp_3.6.2/out/lib -L/usr/lib/axcl -Wl,--disable-new-dtags -Wl,-rpath=/home/codeai/ax-llm/build/msp_3.6.2/out/lib -Wl,-rpath=/usr/lib/axcl -Wl,--no-as-needed -lax_engine -lax_interpreter -laxcl_rt -laxcl_sys -lax_pcie_dma -lax_pcie_msg -Wl,--as-needed -lax_sys -lax_comm -lm
+#include <stdlib.h>
 #include "engine_native.h"
 */
 import "C"
@@ -65,7 +66,50 @@ func NewEngineController() (*EngineController, error) {
 	}, nil
 }
 
-// LoadModel loads a GGUF model onto the NPU
+// LoadAxmodel loads an .axmodel file onto the NPU
+// axmodelPath: path to .axmodel file (e.g., "qwen3-0.6b-ax650/qwen3_p128_l0_together.axmodel")
+func (ec *EngineController) LoadAxmodel(axmodelPath string) (*AxmodelHandle, error) {
+	if err := ec.ensureReady(); err != nil {
+		return nil, fmt.Errorf("engine_cgo: failed to load axmodel %q: %w", axmodelPath, err)
+	}
+
+	if _, err := os.Stat(axmodelPath); os.IsNotExist(err) {
+		return nil, fmt.Errorf("engine_cgo: axmodel file not found: %s", axmodelPath)
+	}
+
+	cPath := C.CString(axmodelPath)
+	defer C.free(unsafe.Pointer(cPath))
+
+	// Load the axmodel using AXCL runtime
+	handle := C.axera_load_axmodel(ec.engine, cPath)
+	if handle == 0 {
+		errMsg := C.GoString(C.axera_engine_get_error(ec.engine))
+		return nil, fmt.Errorf("engine_cgo: failed to load axmodel %q: %w", axmodelPath, NewAxeraError(errMsg))
+	}
+
+	return &AxmodelHandle{
+		Handle:    uint64(handle),
+		ModelPath: axmodelPath,
+		LoadedAt:  time.Now(),
+	}, nil
+}
+
+// UnloadAxmodel unloads an .axmodel from the NPU
+func (ec *EngineController) UnloadAxmodel(handle *AxmodelHandle) error {
+	if ec.engine == nil {
+		return fmt.Errorf("engine_cgo: engine is nil: %w", NewAxeraError("invalid state"))
+	}
+
+	ret := C.axera_unload_axmodel(ec.engine, C.uint64_t(handle.Handle))
+	if ret != 0 {
+		errMsg := C.GoString(C.axera_engine_get_error(ec.engine))
+		return fmt.Errorf("engine_cgo: failed to unload axmodel: %w", NewAxeraError(errMsg))
+	}
+
+	return nil
+}
+
+// LoadModel loads a GGUF model onto the NPU (legacy, kept for compatibility)
 func (ec *EngineController) LoadModel(modelPath string) error {
 	if err := ec.ensureReady(); err != nil {
 		return fmt.Errorf("engine_cgo: failed to load model %q: %w", modelPath, err)
