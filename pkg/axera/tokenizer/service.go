@@ -116,8 +116,10 @@ func (s *Service) Start(ctx context.Context) error {
 	// Start Python process
 	s.cmd = exec.CommandContext(ctx, "python3", absScriptPath)
 	s.cmd.Dir = absModelPath // Working directory for relative imports
-	s.cmd.Stdout = os.Stdout
-	s.cmd.Stderr = os.Stderr
+	// Don't redirect stdout/stderr - let tokenizer output go to logs
+	// (This prevents output from interfering with binary's stdout parsing)
+	s.cmd.Stdout = nil
+	s.cmd.Stderr = nil
 
 	if err := s.cmd.Start(); err != nil {
 		return fmt.Errorf("failed to start tokenizer service: %w", err)
