@@ -25,14 +25,24 @@ protoc -I. \
     --go-grpc_out="$GOGEN_DIR" --go-grpc_opt=paths=source_relative \
     $(find proto -name '*.proto')
 
-# Generate Python files
+# Move proto files from proto/ subdirectory to root of $GOGEN_DIR
+if [ -d "$GOGEN_DIR/proto" ]; then
+    mv "$GOGEN_DIR/proto/"* "$GOGEN_DIR/"
+    rmdir "$GOGEN_DIR/proto"
+fi
+
+# Generate Python files (optional, don't fail if grpc_tools not installed)
 echo "▶ regenerating Python protobuf files"
-python3 -m grpc_tools.protoc -I. \
+if python3 -m grpc_tools.protoc -I. \
     --python_out="$PYGEN_DIR" \
     --grpc_python_out="$PYGEN_DIR" \
-    $(find proto -name '*.proto')
+    $(find proto -name '*.proto') 2>/dev/null; then
+    # Create __init__.py files for Python packages
+    find "$PYGEN_DIR" -type d -exec touch {}/__init__.py \;
+    echo "✅ Python protobuf generation complete."
+else
+    echo "⚠️  Python protobuf generation skipped (grpc_tools not installed)"
+    echo "   Install with: pip3 install grpcio-tools"
+fi
 
-# Create __init__.py files for Python packages
-find "$PYGEN_DIR" -type d -exec touch {}/__init__.py \;
-
-echo "✅ Protobuf generation complete."
+echo "✅ Go protobuf generation complete."
