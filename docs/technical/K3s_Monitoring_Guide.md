@@ -1,0 +1,38 @@
+# K3s Best Practices: Monitoring and Logging with the PLG Stack
+
+After deploying your applications, the next critical step is to set up monitoring and logging. Without visibility into your cluster and workloads, troubleshooting becomes incredibly difficult. For a lightweight yet powerful solution on K3s, the **Prometheus, Loki, and Grafana (PLG)** stack is an excellent choice.
+
+## 4. The PLG Stack: Prometheus, Loki, and Grafana
+
+This stack provides a comprehensive, open-source, and Kubernetes-native solution for observability.
+
+*   **Prometheus**: The industry standard for metrics collection and alerting. It scrapes numerical metrics from your applications and the cluster itself (e.g., CPU usage, memory consumption, request latency).
+*   **Loki**: A log aggregation system designed by Grafana Labs. It is inspired by Prometheus, but for logs. Instead of indexing the full text of logs, it only indexes a small set of labels for each log stream. This makes it incredibly resource-efficient and cost-effective, perfect for a K3s environment.
+*   **Grafana**: The de-facto standard for visualization. It allows you to create powerful, unified dashboards that can display metrics from Prometheus and logs from Loki side-by-side.
+
+### Why the PLG Stack for Fluxibri on K3s?
+
+*   **Resource-Efficient**: Loki's design makes it much lighter on CPU and memory than other log aggregation solutions like the ELK stack (Elasticsearch, Logstash, Kibana).
+*   **Unified Experience**: Grafana allows you to correlate metrics and logs in a single interface. You can see a spike in CPU usage (Prometheus) and immediately jump to the logs from that exact moment (Loki) to find the cause.
+*   **Kubernetes-Native**: These tools integrate seamlessly with Kubernetes, automatically discovering and scraping metrics/logs from your pods and services.
+*   **No External Dependencies**: The entire stack runs inside your K3s cluster. You are in full control of your observability data.
+
+### How It Works: A Practical Guide
+
+1.  **Deploying the Stack**:
+    *   The easiest way to deploy the PLG stack is using Helm, the Kubernetes package manager. There are community-maintained Helm charts that can install all three components with pre-configured settings suitable for K3s.
+    *   You would add the Helm repository for Grafana and then install the charts into a dedicated `monitoring` namespace.
+
+2.  **Instrumenting Your Applications**:
+    *   **Metrics (Prometheus)**: For your Fluxibri services (written in Go), you would add a client library like `prometheus/client_golang`. This library allows you to expose a `/metrics` endpoint that Prometheus can scrape. You can create custom metrics, such as the number of active inference jobs or the processing time for each request.
+    *   **Logs (Loki)**: Your applications don't need any special instrumentation for Loki. As long as they write logs to `stdout` and `stderr` (which is a standard cloud-native practice), the agent that runs on each node (`promtail`) will automatically collect them, label them with Kubernetes metadata (like pod name, namespace, etc.), and forward them to Loki.
+
+3.  **Building Dashboards (Grafana)**:
+    *   Once data is flowing, you can log into the Grafana UI.
+    *   You would add Prometheus and Loki as data sources.
+    *   From there, you can build dashboards with panels that query your data. For example, you could create a dashboard for the **Fluxibri Orchestrator** that shows:
+        *   A graph of active jobs over time (from Prometheus).
+        *   A gauge showing current CPU and Memory usage (from Prometheus).
+        *   A log panel showing the latest logs from the orchestrator pod, which you can filter by level (e.g., `level=error`) (from Loki).
+
+By implementing the PLG stack, you gain deep insights into your Fluxibri deployment, enabling proactive problem-solving and performance optimization without relying on any external services or complex CI/CD pipelines.

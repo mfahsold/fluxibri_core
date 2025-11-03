@@ -38,6 +38,8 @@ Thumbs.db
 *.swp
 *.swo
 .~lock.*
+k3s-config.yaml
+deployment_status.md
 
 # -----------------------------------------------------------------------------
 # 3. Build artefacts & compiled outputs

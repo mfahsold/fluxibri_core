@@ -1,16 +1,16 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: flux-orchestrator
+  name: fluxibri-orchestrator
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: flux-orchestrator
+      app: fluxibri-orchestrator
   template:
     metadata:
       labels:
-        app: flux-orchestrator
+        app: fluxibri-orchestrator
     spec:
       containers:
       - name: orchestrator
@@ -25,10 +25,10 @@ spec:
       volumes:
       - name: model-cache
         persistentVolumeClaim:
-          claimName: flux-model-cache
+          claimName: fluxibri-model-cache
       - name: logs
         persistentVolumeClaim:
-          claimName: flux-logs
+          claimName: fluxibri-logs
       # Example for a direct SMB mount without the storage-smb.yaml manifests
       # - name: model-cache
       #   csi:
@@ -44,10 +44,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: flux-orchestrator
+  name: fluxibri-orchestrator
 spec:
   selector:
-    app: flux-orchestrator
+    app: fluxibri-orchestrator
   ports:
   - port: 9000
     targetPort: 9000
