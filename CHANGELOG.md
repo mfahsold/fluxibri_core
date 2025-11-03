@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **FIX: llama.cpp Build - Force Static Libraries** - 2025-11-03
+  - **Problem**: Makefile build failed with "cannot stat 'third_party/llama.cpp/build/arm64/libllama.a': No such file or directory"
+  - **Root Cause**: llama.cpp upstream changed default to `BUILD_SHARED_LIBS=ON` (builds `.so` files), but Fluxibri Makefile expects static library `libllama.a`
+  - **Solution**: Added `-DBUILD_SHARED_LIBS=OFF` to CMake configure step in Makefile
+  - **Impact**: llama.cpp now builds static libraries (`.a`) compatible with Go CGO static linking
+  - **Files Modified**: `Makefile` (line 247: added CMake flag)
+  - **Reference**: Related to K3s multi-node deployment setup
+
 ### Added
 
 - **FEAT: Emergency Stack Fix Script** - 2025-10-30

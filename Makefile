@@ -246,7 +246,9 @@ LLAMA_CACHE := build/libllama.a
 
 third_party/llama.cpp/build/$(ARCH)/libllama.a:
 	@set -e; \
-	cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) -DLLAMA_BUILD_TESTS=OFF && \
+	cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) \
+		-DLLAMA_BUILD_TESTS=OFF \
+		-DBUILD_SHARED_LIBS=OFF && \
 	if cmake --build third_party/llama.cpp/build/$(ARCH) --config Release --parallel $(shell nproc); then \
 	mkdir -p $(dir $(LLAMA_CACHE)); \
 	cp third_party/llama.cpp/build/$(ARCH)/libllama.a $(LLAMA_CACHE); \
