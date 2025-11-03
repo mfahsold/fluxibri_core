@@ -379,6 +379,15 @@ deploy/compose/docker-compose.override.yml
 bin/
 deploy/compose/.env.compose
 
-# Local Qwen repos (symlinked, not tracked)
-Qwen3-0.6B/
-Qwen3-1.7B/
+# Local Qwen repos (symlinked to external storage, not tracked)
+Qwen*/
+models/axera/qwen*/
+
+# Runtime files
+logs/
+*.log
+nohup.out
+/tmp/
+
+# Environment-specific overrides (never commit!)
+.env.local
