@@ -109,7 +109,9 @@ Orchestrator → Redis (6379) → Job queue, backend registry
 
 ## Multi-Node Deployment (Quick Reference)
 
-Fluxibri supports distributed inference across multiple machines:
+Fluxibri supports two deployment patterns: **Docker Compose** (Phase 1) and **Kubernetes/K3s** (Production).
+
+### Pattern A: Docker Compose Multi-Node (Legacy)
 
 **Setup Pattern** (Coordinator + Workers):
 1. **Coordinator Node** (e.g., Raspberry Pi 5): Runs orchestrator, Redis, API server, retriever, embed server
@@ -122,17 +124,72 @@ Fluxibri supports distributed inference across multiple machines:
    - Advertise public IP: `WORKER_SMALL_ADDR=192.168.2.109:8082`, `WORKER_BIG_ADDR=192.168.2.109:8083`
    - Disable coordinator services: `ENABLE_ORCHESTRATOR=0`, `ENABLE_API_SERVER=0`, `ENABLE_REDIS=0`
 
-3. **TLS Certificates**: Generate with all node IPs: `./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.2.50,192.168.2.109"`
-
-4. **Validation**: Use `./fluxibri nodes list` to verify worker registration
-
 **Common Pitfalls**:
 - ❌ Binding coordinator to `localhost` instead of `0.0.0.0` (workers cannot connect)
 - ❌ Using container names (`orchestrator:9000`) for cross-machine addresses (use LAN IPs)
 - ❌ Mismatched Redis passwords between coordinator and workers
-- ❌ Missing TLS SANs for worker node IPs
 
 **Full Guide**: `docs/how-to/deploy/Multinode_RPi5_Setup_Guide.md`
-**Quick Start**: `scripts/quick_multinode_setup.sh --role coordinator|worker --ip <local-ip>`
+
+### Pattern B: K3s + KubeAI Deployment (Production)
+
+**Architecture**: Kubernetes-native with KubeAI operator for LLM inference scaling.
+
+**Quick Setup** (Raspberry Pi 5 + Worker Nodes):
+```bash
+# 1. Install K3s on coordinator (Pi 5)
+curl -sfL https://get.k3s.io | sh -
+
+# 2. Get join token
+sudo cat /var/lib/rancher/k3s/server/node-token
+
+# 3. Join worker nodes
+curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.13:6443 \
+  K3S_TOKEN=<token> sh -s - agent
+
+# 4. Install KubeAI operator
+helm repo add kubeai https://www.kubeai.org && helm repo update
+helm install kubeai kubeai/kubeai \
+  --namespace kubeai-system \
+  --create-namespace \
+  --wait --timeout 10m
+
+# 5. Deploy models
+kubectl apply -f deploy/k3s/kubeai-ollama-models.yaml
+```
+
+**Accessing K3s from Remote Machine**:
+```bash
+# Copy k3s.yaml from coordinator (see docs/transfer.md for credentials)
+scp codeai@192.168.1.13:/etc/rancher/k3s/k3s.yaml ~/.kube/config
+
+# Edit ~/.kube/config: Replace 127.0.0.1 with coordinator IP
+sed -i 's/127.0.0.1/192.168.1.13/g' ~/.kube/config
+
+# Verify connection
+kubectl get nodes
+```
+
+**Multi-Architecture Support**:
+- **ARM64 (Pi 5)**: Use Ollama backend (`deploy/k3s/kubeai-ollama-models.yaml`)
+- **x86_64 (Laptop)**: Use vLLM CPU backend (`deploy/k3s/kubeai-cpu-models.yaml`)
+- **Mixed Cluster**: KubeAI automatically schedules based on `nodeSelector`
+
+**Common Pitfalls**:
+- ❌ Using `127.0.0.1` in kubeconfig for remote access (must use coordinator LAN IP)
+- ❌ Deploying vLLM CPU models on ARM64 nodes (exec format error - use Ollama instead)
+- ❌ Missing `kubernetes.io/arch` node labels (causes cross-arch scheduling failures)
+- ❌ Not waiting for model pods to be Ready (1/1) before testing inference
+
+**Key Files**:
+- `deploy/k3s/kubeai-ollama-models.yaml` - ARM64-compatible Ollama models
+- `deploy/k3s/kubeai-cpu-models.yaml` - x86_64-only vLLM models
+- `deploy/k3s/kubeai-values-cpu-x86.yaml` - Resource profiles for CPU workers
+- `docs/transfer.md` - K3s credentials and cluster config
+
+**Full Guides**:
+- `docs/how-to/deploy/Add_Second_Pi5_to_KubeAI_Cluster.md` - Multi-Pi cluster setup
+- `docs/how-to/deploy/KubeAI_CPU_Worker_Setup.md` - CPU-only worker deployment
+- `docs/how-to/deploy/KubeAI_Quick_Reference.md` - Common commands and troubleshooting
 
 If something here seems off or missing for your task, check `AGENTS.md` and `README.md`, then file a short doc fix PR.

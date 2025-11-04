@@ -2,9 +2,14 @@
 title: "Add Second Raspberry Pi 5 to KubeAI Cluster"
 summary: Step-by-step guide to add another Pi 5 worker node to existing K3s cluster running KubeAI for distributed LLM inference
 updated: 2025-11-04
+status: "COMPLETED ✅ - pi-worker-1 successfully added on 2025-11-04"
 ---
 
 # Add Second Raspberry Pi 5 to KubeAI Cluster
+
+> **✅ STATUS: COMPLETED - 2025-11-04**  
+> This guide was successfully executed. The second Pi 5 (`pi-worker-1` @ 192.168.1.220) is now running as a K3s worker node.  
+> See [`Pi_Worker_1_Setup_Summary.md`](./Pi_Worker_1_Setup_Summary.md) for the actual implementation details.
 
 This guide shows how to add a **second Raspberry Pi 5** to your existing K3s cluster running KubeAI for distributed CPU/NPU-based LLM inference.
 
