@@ -23,6 +23,10 @@ PREBUILD_ALL=0
 NO_INSTALL=0
 VERBOSE=0
 
+# Argument arrays propagated to phase scripts
+PREPARE_ARGS=()
+BUILD_ARGS=()
+
 # Parse arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -78,6 +82,17 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# Derive per-phase arguments based on flags
+if [ $NO_INSTALL -eq 1 ]; then
+    PREPARE_ARGS+=("--no-install")
+fi
+if [ $FORCE_BUILD -eq 1 ]; then
+    BUILD_ARGS+=("--force")
+fi
+if [ $PREBUILD_ALL -eq 1 ]; then
+    BUILD_ARGS+=("--prebuild-all")
+fi
+
 # Log function
 log() {
     echo -e "${BLUE}[QUICKSTART]${NC} $*"
@@ -106,14 +121,14 @@ main() {
     # Phase 1: Prepare environment
     if [ $PREPARE_ONLY -eq 1 ]; then
         log "Running prepare phase only..."
-        bash "$SCRIPT_DIR/quickstart/prepare.sh"
+        bash "$SCRIPT_DIR/quickstart/prepare.sh" "${PREPARE_ARGS[@]}"
         log_success "Prepare phase complete"
         exit 0
     fi
 
     if [ $PREPARE_ONLY -eq 0 ] && [ $BUILD_ONLY -eq 0 ]; then
         log "Phase 1: Preparing environment..."
-        if bash "$SCRIPT_DIR/quickstart/prepare.sh"; then
+        if bash "$SCRIPT_DIR/quickstart/prepare.sh" "${PREPARE_ARGS[@]}"; then
             log_success "Environment prepared"
         else
             log_error "Failed to prepare environment"
@@ -124,19 +139,13 @@ main() {
     # Phase 2: Build
     if [ $BUILD_ONLY -eq 1 ]; then
         log "Running build phase only..."
-        bash "$SCRIPT_DIR/quickstart/build.sh"
+        bash "$SCRIPT_DIR/quickstart/build.sh" "${BUILD_ARGS[@]}"
         log_success "Build phase complete"
         exit 0
     fi
 
     log "Phase 2: Building binaries and images..."
-    BUILD_ARGS=""
-    [ $FORCE_BUILD -eq 1 ] && BUILD_ARGS="$BUILD_ARGS --force"
-    [ $PREBUILD_ALL -eq 1 ] && BUILD_ARGS="$BUILD_ARGS --prebuild-all"
-    [ $NO_INSTALL -eq 1 ] && BUILD_ARGS="$BUILD_ARGS --no-install"
-    [ $VERBOSE -eq 1 ] && BUILD_ARGS="$BUILD_ARGS --verbose"
-
-    if bash "$SCRIPT_DIR/quickstart/build.sh" $BUILD_ARGS; then
+    if bash "$SCRIPT_DIR/quickstart/build.sh" "${BUILD_ARGS[@]}"; then
         log_success "Build complete"
     else
         log_error "Build failed"
@@ -159,9 +168,9 @@ main() {
     log_success "Quickstart pipeline complete!"
     log ""
     log "Next steps:"
-    log "  1. Start stack:  ./fluxibri up"
-    log "  2. Test metrics: curl http://localhost:9000/api/multinode/hardware | jq"
-    log "  3. Check health: ./fluxibri self-check"
+    log "  1. Start stack via TUI: ./fluxibri up --quick"
+    log "  2. Run health checks:  ./fluxibri self-check"
+    log "  3. Issue test query:   ./fluxibri ask \"hello world\""
 }
 
 # Run main

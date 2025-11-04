@@ -149,3 +149,9 @@ ssh -v codeai@192.168.1.13 'hostname'
    ```bash
    kubectl get nodes
    ```
+
+
+   codeai@raspiLlm8850:~/fluxibri_core $ export N8N_DB_PASSWORD=supersecurepostgrespass
+export N8N_BASIC_AUTH_PASSWORD=supersecureadminpass
+export N8N_ENCRYPTION_KEY=longrandomstring32chars
+docker compose --profile automation up -d

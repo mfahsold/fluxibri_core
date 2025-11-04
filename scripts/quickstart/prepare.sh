@@ -200,11 +200,11 @@ fi
 ensure_env_local_var() {
   local key="$1" val="$2"
   [[ -z "$key" || -z "$val" ]] && return 0
-  
+
   # Strip quotes from value if present (Docker Compose .env files don't use quotes)
   val="${val%\"}"  # Remove trailing quote
   val="${val#\"}"  # Remove leading quote
-  
+
   if grep -q "^${key}=" .env.local 2>/dev/null; then
     sed -i.bak "s|^${key}=.*|${key}=${val}|" .env.local || true
     rm -f .env.local.bak 2>/dev/null || true
@@ -212,6 +212,35 @@ ensure_env_local_var() {
     printf '%s=%s\n' "$key" "$val" >> .env.local
   fi
   export "$key=$val"
+}
+
+generate_random_secret() {
+  local length="${1:-32}"
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -base64 $((length * 2)) | tr -d '+/=' | cut -c1-"${length}"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 - <<PYTHON
+import secrets
+import string
+alphabet = string.ascii_letters + string.digits
+print(''.join(secrets.choice(alphabet) for _ in range(${length})))
+PYTHON
+  else
+    tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${length}"
+  fi
+}
+
+ensure_secret_var() {
+  local key="$1"
+  local length="${2:-32}"
+  if grep -q "^${key}=" .env.local 2>/dev/null; then
+    flux_log_debug "${key} already present in .env.local"
+    return 0
+  fi
+  local secret
+  secret="$(generate_random_secret "${length}")"
+  printf '%s=%s\n' "$key" "$secret" >> .env.local
+  flux_log_info "Generated ${key} in .env.local"
 }
 
 # Ensure TAG is set to current git commit hash (CRITICAL for Docker image resolution)

@@ -27,7 +27,7 @@ secret:
   # Reference an existing secret instead of generating one.
   existingSecret: ""
   # Secret key used by SearxNG. **Change this in production**.
-  secretKey: "change-me"
+  secretKey: "Ham2025c0deA1?!"
 
 # Additional environment variables for the SearxNG container.
 env: []

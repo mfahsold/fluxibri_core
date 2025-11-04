@@ -51,4 +51,30 @@ To skip the manual layout work, import the curated dashboard at `docs/monitoring
 
 The dashboard refreshes every 30 seconds by default and expects the standard Prometheus data source used elsewhere in this guide.
 
+### Idempotent Provisioning Strategy
+
+Fluxibri favors declarative workflows so repeated runs always converge on the same monitoring state. Use the following pattern to keep Prometheus, Grafana, and their assets idempotent:
+
+1.  **Helm upgrade/install** – Configure the monitoring stack with values files committed to the repo and run `helm upgrade --install` for Prometheus, Grafana, kube-state-metrics, and node-exporter. Helm only applies changes when the values differ.
+2.  **Provision Grafana declaratively** – Package data sources and dashboards (including `fluxibri-kubeai-overview-dashboard.json`) into ConfigMaps/Secrets that the Grafana chart mounts. Reapplying the manifests via `kubectl apply` updates definitions without creating duplicates.
+3.  **Bundle ServiceMonitors/PodMonitors** – Manage custom CRDs through Helm or a Kustomize overlay (`kubectl apply -k`). Because the manifests are declarative, repeated executions reconcile the live state instead of adding parallel resources.
+4.  **External secrets control** – Source sensitive values (admin passwords, API keys) from Kubernetes Secrets generated through the same pipeline. Rotate only when the input source changes, ensuring the monitoring stack restarts only on meaningful updates.
+5.  **Single command entrypoint** – Wrap the sequence in a Make target or script (e.g., `make monitoring-sync`) that executes the Helm upgrades and manifest applies in order. Running the target multiple times confirms that Fluxibri’s monitoring posture remains stable.
+
+Following this strategy keeps the monitoring infrastructure fully reproducible—no orphaned dashboards, duplicate scrape targets, or manually applied changes drifting out of sync.
+
+**Fluxibri Reference Commands**
+
+```bash
+# Install/upgrade the kube-prometheus-stack baseline (Prometheus, Grafana, exporters)
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+    --namespace monitoring --create-namespace \
+    -f deploy/k3s/monitoring/values.yaml
+
+# Apply Grafana provisioning assets (datasource + dashboard ConfigMaps)
+kubectl apply -k deploy/k3s/monitoring/
+```
+
+Both commands are safe to rerun; Helm reconciles the stack, while Kustomize regenerates the provisioning ConfigMaps without creating duplicates. Customize the Grafana admin password at install time (`--set grafana.adminPassword=...`) or attach an external secret as needed.
+
 By implementing the PLG stack, you gain deep insights into your Fluxibri deployment, enabling proactive problem-solving and performance optimization without relying on any external services or complex CI/CD pipelines.

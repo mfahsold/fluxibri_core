@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Quickstart pipeline forwards install-related flags to the prepare phase so prerequisite packages install automatically by default and respect `--no-install`, and refreshed the post-run guidance to use the modern `./fluxibri up --quick` flow plus health and ask validation commands.
+
 ### Fixed
 
 - **FIX: Proto API Migration Complete - All Services** - 2025-11-04
@@ -55,6 +59,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Reference**: Related to K3s multi-node deployment setup
 
 ### Added
+
+- **DOCS: Idempotent Monitoring Strategy** - 2025-11-04
+  - Documented a declarative workflow for Prometheus/Grafana provisioning on K3s so repeated syncs converge without drift
+  - Added ready-made Fluxibri dashboard reference and idempotent rollout steps in `docs/technical/K3s_Monitoring_Guide.md`
+  - Provides guidance for Helm upgrade/install usage, ConfigMap-based Grafana provisioning, and a reproducible `monitoring-sync` entrypoint
 
 - **FEAT: Emergency Stack Fix Script** - 2025-10-30
   - **Problem**: Stack startup failures due to service dependency deadlocks; orchestrator blocks waiting for retriever (75s), API server crashes if orchestrator not ready; `WORKER_INSECURE` flag caused unexpected connection issues

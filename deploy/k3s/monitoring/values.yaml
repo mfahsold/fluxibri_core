@@ -1,0 +1,69 @@
+# Fluxibri defaults for kube-prometheus-stack running on K3s.
+# Apply with: helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#   --namespace monitoring --create-namespace -f deploy/k3s/monitoring/values.yaml
+
+alertmanager:
+  enabled: false
+
+kubeStateMetrics:
+  enabled: true
+
+nodeExporter:
+  enabled: true
+
+prometheusOperator:
+  tls:
+    enabled: false
+  admissionWebhooks:
+    enabled: false
+  kubeletService:
+    enabled: true
+
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+kubeEtcd:
+  enabled: false
+
+kubeControllerManager:
+  enabled: false
+
+kubeScheduler:
+  enabled: false
+
+kubeProxy:
+  enabled: false
+
+grafana:
+  enabled: true
+  defaultDashboardsEnabled: false
+  adminUser: admin
+  adminPassword: "changeme"  # override via --set grafana.adminPassword=... for production
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false
+  additionalDataSources:
+    - name: Fluxibri Prometheus
+      type: prometheus
+      uid: fluxibri-prom
+      access: proxy
+      url: http://prometheus-operated.monitoring.svc.cluster.local:9090
+      isDefault: true
+      editable: false
+  sidecar:
+    dashboards:
+      enabled: true
+      folder: Fluxibri
+      label: grafana_dashboard
+      labelValue: fluxibri
+    datasources:
+      enabled: true
+      label: grafana_datasource
+      labelValue: fluxibri
