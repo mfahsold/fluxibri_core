@@ -22,6 +22,7 @@ FORCE_BUILD=0
 PREBUILD_ALL=0
 NO_INSTALL=0
 VERBOSE=0
+START_STACK=0
 
 # Argument arrays propagated to phase scripts
 PREPARE_ARGS=()
@@ -54,6 +55,10 @@ while [[ $# -gt 0 ]]; do
             NO_INSTALL=1
             shift
             ;;
+        --start-stack)
+            START_STACK=1
+            shift
+            ;;
         -v|--verbose)
             VERBOSE=1
             shift
@@ -70,6 +75,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --force-build       Force rebuild of all artifacts"
             echo "  --prebuild-all      Prebuild all llama.cpp artifacts"
             echo "  --no-install        Don't install system packages"
+            echo "  --start-stack       Launch docker stack (Open WebUI, n8n, etc.) after build"
             echo "  -v, --verbose       Verbose output"
             echo "  -h, --help          Show this help message"
             echo ""
@@ -171,6 +177,23 @@ main() {
     log "  1. Start stack via TUI: ./fluxibri up --quick"
     log "  2. Run health checks:  ./fluxibri self-check"
     log "  3. Issue test query:   ./fluxibri ask \"hello world\""
+
+    if [ $START_STACK -eq 1 ]; then
+        log ""
+        log "Launching docker stack (monitoring + automation profiles)..."
+        FLUXIBRI_BIN="$REPO_ROOT/fluxibri"
+        if [ ! -x "$FLUXIBRI_BIN" ]; then
+            log_error "Fluxibri binary not found at $FLUXIBRI_BIN (did build phase succeed?)"
+            exit 1
+        fi
+        STACK_ARGS=(install stack --mode docker --build=false --compose --verbose)
+        if "$FLUXIBRI_BIN" "${STACK_ARGS[@]}"; then
+            log_success "Docker stack started"
+        else
+            log_error "Failed to start docker stack via fluxibri install stack"
+            exit 1
+        fi
+    fi
 }
 
 # Run main

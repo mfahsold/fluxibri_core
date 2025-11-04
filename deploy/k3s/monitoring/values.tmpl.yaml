@@ -1,0 +1,67 @@
+alertmanager:
+  enabled: ${FLUXIBRI_MON_ALERTMANAGER_ENABLED}
+
+kubeStateMetrics:
+  enabled: ${FLUXIBRI_MON_KSM_ENABLED}
+
+nodeExporter:
+  enabled: ${FLUXIBRI_MON_NODE_EXPORTER_ENABLED}
+
+prometheusOperator:
+  tls:
+    enabled: ${FLUXIBRI_MON_OPERATOR_TLS_ENABLED}
+  admissionWebhooks:
+    enabled: ${FLUXIBRI_MON_OPERATOR_WEBHOOKS_ENABLED}
+  kubeletService:
+    enabled: ${FLUXIBRI_MON_OPERATOR_KUBELET_SERVICE_ENABLED}
+
+prometheus:
+  prometheusSpec:
+    retention: ${FLUXIBRI_MON_PROM_RETENTION}
+    scrapeInterval: ${FLUXIBRI_MON_PROM_SCRAPE_INTERVAL}
+    evaluationInterval: ${FLUXIBRI_MON_PROM_EVAL_INTERVAL}
+    serviceMonitorSelectorNilUsesHelmValues: ${FLUXIBRI_MON_PROM_SVC_SELECTOR_NIL}
+    podMonitorSelectorNilUsesHelmValues: ${FLUXIBRI_MON_PROM_POD_SELECTOR_NIL}
+    ruleSelectorNilUsesHelmValues: ${FLUXIBRI_MON_PROM_RULE_SELECTOR_NIL}
+
+kubeEtcd:
+  enabled: ${FLUXIBRI_MON_KUBE_ETCD_ENABLED}
+
+kubeControllerManager:
+  enabled: ${FLUXIBRI_MON_KUBE_CM_ENABLED}
+
+kubeScheduler:
+  enabled: ${FLUXIBRI_MON_KUBE_SCHEDULER_ENABLED}
+
+kubeProxy:
+  enabled: ${FLUXIBRI_MON_KUBE_PROXY_ENABLED}
+
+grafana:
+  enabled: ${FLUXIBRI_MON_GRAFANA_ENABLED}
+  defaultDashboardsEnabled: ${FLUXIBRI_MON_GRAFANA_DEFAULT_DASH_ENABLED}
+  adminUser: ${FLUXIBRI_MON_GRAFANA_ADMIN_USER}
+  adminPassword: ${FLUXIBRI_MON_GRAFANA_ADMIN_PASSWORD}
+  service:
+    type: ${FLUXIBRI_MON_GRAFANA_SERVICE_TYPE}
+    port: ${FLUXIBRI_MON_GRAFANA_SERVICE_PORT}
+    nodePort: ${FLUXIBRI_MON_GRAFANA_SERVICE_NODEPORT}
+  ingress:
+    enabled: ${FLUXIBRI_MON_GRAFANA_INGRESS_ENABLED}
+  additionalDataSources:
+    - name: ${FLUXIBRI_MON_PROM_DS_NAME}
+      type: prometheus
+      uid: ${FLUXIBRI_MON_PROM_DS_UID}
+      access: proxy
+      url: ${FLUXIBRI_MON_PROM_DS_URL}
+      isDefault: ${FLUXIBRI_MON_PROM_DS_IS_DEFAULT}
+      editable: ${FLUXIBRI_MON_PROM_DS_EDITABLE}
+  sidecar:
+    dashboards:
+      enabled: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_ENABLED}
+      folder: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_FOLDER}
+      label: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_LABEL}
+      labelValue: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_LABEL_VALUE}
+    datasources:
+      enabled: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_ENABLED}
+      label: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_LABEL}
+      labelValue: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_LABEL_VALUE}

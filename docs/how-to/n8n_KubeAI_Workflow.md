@@ -1,7 +1,7 @@
 ---
 title: "n8n Workflow: KubeAI Chat Frontend"
 summary: Build an n8n workflow that proxies chat completions to the KubeAI OpenAI-compatible endpoint
-updated: 2025-11-04
+updated: 2025-11-05
 ---
 
 This guide extends the n8n automation stack to call the KubeAI endpoint (`https://kubeai.<domain>/api`) using the OpenAI-compatible API.
@@ -16,11 +16,19 @@ N8N_KUBEAI_BASE_URL=https://kubeai.your-domain/api
 N8N_KUBEAI_API_KEY=<kubeai-api-key>
 ```
 
-Restart n8n with:
+Restart the automation stack (Postgres + n8n) with:
 
 ```bash
-docker compose --profile automation up -d n8n
+./scripts/quickstart.sh --start-stack
 ```
+
+Need a quicker refresh without rebuilding assets?
+
+```bash
+./fluxibri install stack --mode docker --build=false --compose
+```
+
+The installer now auto-enables the `automation` profile when the required `N8N_*` secrets are present, so n8n starts alongside the main stack without extra compose commands.
 
 ## 2. Create Generic HTTP Credential
 

@@ -66,15 +66,10 @@ Following this strategy keeps the monitoring infrastructure fully reproducibleâ€
 **Fluxibri Reference Commands**
 
 ```bash
-# Install/upgrade the kube-prometheus-stack baseline (Prometheus, Grafana, exporters)
-helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
-    --namespace monitoring --create-namespace \
-    -f deploy/k3s/monitoring/values.yaml
-
-# Apply Grafana provisioning assets (datasource + dashboard ConfigMaps)
-kubectl apply -k deploy/k3s/monitoring/
+# Render Helm values from .env/.env.local, upgrade the stack, and apply Grafana assets
+./scripts/monitoring_sync.sh
 ```
 
-Both commands are safe to rerun; Helm reconciles the stack, while Kustomize regenerates the provisioning ConfigMaps without creating duplicates. Customize the Grafana admin password at install time (`--set grafana.adminPassword=...`) or attach an external secret as needed.
+The script sources `.env` (plus `.env.local` overrides), renders `deploy/k3s/monitoring/values.tmpl.yaml` via `envsubst`, runs `helm upgrade --install`, and finally applies the Grafana provisioning ConfigMaps. Re-running the script is safeâ€”it reconciles the live cluster with your configuration without creating duplicate dashboards or datasources. Override credentials or feature toggles by editing the `FLUXIBRI_MON_*` keys in your environment files.
 
 By implementing the PLG stack, you gain deep insights into your Fluxibri deployment, enabling proactive problem-solving and performance optimization without relying on any external services or complex CI/CD pipelines.

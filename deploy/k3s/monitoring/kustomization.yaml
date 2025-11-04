@@ -17,7 +17,7 @@ configMapGenerator:
         grafana_datasource: fluxibri
   - name: fluxibri-grafana-dashboard
     files:
-      - dashboards/fluxibri-kubeai-overview-dashboard.json=../../../docs/monitoring/grafana/fluxibri-kubeai-overview-dashboard.json
+      - fluxibri-kubeai-overview-dashboard.json=../../../docs/monitoring/grafana/fluxibri-kubeai-overview-dashboard.json
     options:
       labels:
         grafana_dashboard: fluxibri

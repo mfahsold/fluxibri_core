@@ -329,6 +329,24 @@ ensure_docker_registry() {
   fi
 }
 
+ensure_warp_embed_endpoint() {
+  local default_endpoint="http://embed_server:8125"
+  local current="${WARP_EMBED_ENDPOINT:-}"
+  if [[ -n "$current" ]]; then
+    return 0
+  fi
+  if grep -q '^WARP_EMBED_ENDPOINT=' .env.local 2>/dev/null; then
+    current="$(grep '^WARP_EMBED_ENDPOINT=' .env.local | tail -n1 | cut -d'=' -f2-)"
+    if [[ -n "$current" ]]; then
+      export WARP_EMBED_ENDPOINT="$current"
+      return 0
+    fi
+  fi
+  printf 'WARP_EMBED_ENDPOINT=%s\n' "$default_endpoint" >> .env.local
+  export WARP_EMBED_ENDPOINT="$default_endpoint"
+  flux_log_info "WARP_EMBED_ENDPOINT not set; defaulting to $default_endpoint"
+}
+
 # DRY PRINCIPLE: Generate deploy/compose/.env.compose for docker-compose YAML interpolation
 # This file is the single source of truth for ${VAR} substitution in docker-compose.yml
 # New developers will have this auto-generated so they don't need to worry about it
@@ -430,6 +448,7 @@ ensure_model_paths_from_cache
 ensure_docker_tag
 ensure_docker_registry
 ensure_model_cache_absolute
+ensure_warp_embed_endpoint
 ensure_env_compose
 # sync_env_local_to_compose removed - docker-compose reads from repo root directly
 

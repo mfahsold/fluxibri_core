@@ -57,6 +57,25 @@ func buildRedisURL(host string, port int, password string) string {
 	return u.String()
 }
 
+func automationProfileStatus(runtimeEnv map[string]string) (bool, []string) {
+	required := []string{
+		"N8N_DB_PASSWORD",
+		"N8N_BASIC_AUTH_PASSWORD",
+		"N8N_ENCRYPTION_KEY",
+	}
+	var missing []string
+	for _, key := range required {
+		if strings.TrimSpace(runtimeEnv[key]) == "" {
+			if v := strings.TrimSpace(viper.GetString(key)); v != "" {
+				runtimeEnv[key] = v
+			} else {
+				missing = append(missing, key)
+			}
+		}
+	}
+	return len(missing) == 0, missing
+}
+
 // appendSuggestedEnvLines appends example lines for missing keys to .env so users
 // can opt-in to an automatic fix. It preserves existing .env contents when present.
 func appendSuggestedEnvLines(missing []string) error {
@@ -562,6 +581,10 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		runtimeEnv["FLUXIBRI_BACKEND"] = "localai"
 	}
 
+	if strings.TrimSpace(runtimeEnv["WARP_EMBED_ENDPOINT"]) == "" {
+		runtimeEnv["WARP_EMBED_ENDPOINT"] = "http://embed_server:8125"
+	}
+
 	// DRY PRINCIPLE: Use shared envcompose package (single source of truth)
 	// This ensures prepare.sh and install_stack.go generate identical .env.compose files
 	if err := envcompose.Generate(envcompose.Config{
@@ -616,6 +639,15 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	}
 	// Enable monitoring and logging profiles by default for observability
 	args = append(args, "--profile", "monitoring", "--profile", "logging")
+
+	if ok, missing := automationProfileStatus(runtimeEnv); ok {
+		args = append(args, "--profile", "automation")
+		if verbose {
+			fmt.Fprintf(stdout, "[up] Enabling automation profile (n8n + Postgres)\n")
+		}
+	} else if verbose && len(missing) > 0 {
+		fmt.Fprintf(stdout, "[up] Skipping automation profile (missing secrets: %s)\n", strings.Join(missing, ", "))
+	}
 
 	// Determine the main profile based on role (must be set explicitly when using --profile flags)
 	roleNorm := strings.ToLower(strings.TrimSpace(role))

@@ -31,8 +31,11 @@ git clone https://github.com/mfahsold/fluxibri_core.git && cd fluxibri_core
 # 2. Configure your Hugging Face token
 echo "HF_TOKEN=hf_your_token_here" >> .env.local
 
-# 3. Install and start the entire stack
-./scripts/quickstart.sh && ./fluxibri up
+# 3. Install and start the entire stack (Open WebUI, n8n, MCP gateway)
+./scripts/quickstart.sh --start-stack
+
+# (Optional) Launch the TUI to watch services
+./fluxibri up --quick
 ```
 
 - **Web UI**: `http://localhost:3000`
@@ -304,11 +307,11 @@ MODEL_CACHE=/srv/fluxibri/models
 FLUXIBRI_BACKEND=ollama
 EOF
 
-# 4. Run automated setup (downloads models, builds images)
-./scripts/quickstart.sh
+# 4. Run automated setup (downloads models, builds images, starts docker services)
+./scripts/quickstart.sh --start-stack
 
-# 5. Start services
-./fluxibri up
+# 5. (Optional) Open the TUI for status/logs
+./fluxibri up --quick
 
 # 6. Verify
 curl http://localhost:8100/health
