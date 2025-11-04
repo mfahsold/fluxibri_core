@@ -25,7 +25,7 @@ spec:
   features:
     - TextGeneration
   owner: Qwen
-  url: hf://Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf
+  url: ollama://qwen2.5:0.5b      # Use Ollama registry (NOT hf:// - Ollama can't pull from HF directly)
   
   # Backend configuration
   engine: OLlama                  # Use Ollama inference engine (multi-arch support)
@@ -51,7 +51,7 @@ spec:
   features:
     - TextGeneration
   owner: TinyLlama
-  url: hf://TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+  url: ollama://tinyllama:1.1b    # Use Ollama registry (NOT hf:// - Ollama can't pull from HF directly)
   engine: OLlama
   resourceProfile: cpu:1
   minReplicas: 0                  # Scale from zero

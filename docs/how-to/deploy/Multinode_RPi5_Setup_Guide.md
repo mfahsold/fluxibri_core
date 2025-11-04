@@ -10,6 +10,18 @@ updated: 2025-11-04
 > **CRITICAL**: Rotate all tokens, passwords, and keys before production deployment!  
 > See `docs/transfer.md` for current credentials (gitignored, not committed to public repos).
 
+## 📚 Related Guides
+
+**Core Deployment**:
+- [KubeAI + Open WebUI Configuration](./Open_WebUI_KubeAI_Configuration_Guide.md) - Complete setup for Open WebUI with KubeAI
+- [Open WebUI UX Optimization](./Open_WebUI_UX_Optimization_Settings.md) - Performance tuning and best practices
+- [KubeAI Quick Reference](./KubeAI_Quick_Reference.md) - Common commands and troubleshooting
+
+**Deployment Patterns**:
+- [Docker Compose Multi-Node](./Multinode_RPi5_Setup_Guide.md) - This guide (legacy pattern)
+- [K3s + KubeAI Setup](./Add_Second_Pi5_to_KubeAI_Cluster.md) - Kubernetes-native deployment (recommended)
+- [CPU Worker Setup](./KubeAI_CPU_Worker_Setup.md) - Add x86_64 CPU workers to KubeAI cluster
+
 ## 🎯 What You'll Build
 
 **Multiple machines working together as one AI inference system**:

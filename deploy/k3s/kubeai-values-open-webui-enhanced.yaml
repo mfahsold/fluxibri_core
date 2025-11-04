@@ -1,0 +1,187 @@
+---
+# KubeAI Helm Values - Open WebUI Enhanced Configuration (Phase 1.5)
+# Quick Win Features: Tools, Memory, Evaluation Arena, Fluxibri Prompts
+# Created: 2025-11-04
+#
+# Deploy with:
+#   helm upgrade --install kubeai kubeai/kubeai \
+#     -n kubeai-system \
+#     -f kubeai-values-open-webui-enhanced.yaml
+
+open-webui:
+  enabled: true
+  replicaCount: 1
+
+  # Core OpenAI API Configuration (KubeAI Integration)
+  enableOpenaiApi: true
+  openaiBaseApiUrl: http://kubeai/openai/v1
+  openaiBaseApiUrls: []
+
+  # Disable Ollama (using KubeAI instead)
+  enableOllamaApi: false
+  ollamaUrls: []
+
+  # Quick Win Features (Phase 1.5 - 2025-11-04)
+  commonEnvVars:
+    # ========== Tools & Functions ==========
+    - name: ENABLE_TOOLS
+      value: "true"
+    - name: ENABLE_COMMUNITY_SHARING
+      value: "false"  # Privacy-first
+
+    # ========== Memory Feature ==========
+    - name: ENABLE_MEMORY
+      value: "true"
+    - name: MEMORY_MODEL
+      value: "qwen2-5-0-5b-ollama"  # Use fastest KubeAI model
+
+    # ========== Evaluation Arena & RLHF ==========
+    - name: ENABLE_EVALUATION_ARENA
+      value: "true"
+    - name: ENABLE_RLHF_ANNOTATION
+      value: "true"
+    - name: ARENA_MODELS
+      value: "qwen2-5-0-5b-ollama,tinyllama-1-1b-ollama"  # A/B test KubeAI models
+
+    # ========== UX Optimizations (from existing docs) ==========
+    - name: MODELS_CACHE_TTL
+      value: "300"  # 5 min cache
+    - name: ENABLE_BASE_MODELS_CACHE
+      value: "true"
+    - name: AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST
+      value: "30"
+    - name: AIOHTTP_CLIENT_TIMEOUT
+      value: "600"  # 10 min for long responses
+
+    # ========== Defaults ==========
+    - name: DEFAULT_MODELS
+      value: "qwen2-5-0-5b-ollama,tinyllama-1-1b-ollama"
+    - name: TASK_MODEL
+      value: "qwen2-5-0-5b-ollama"  # For title generation
+
+    # ========== Authentication ==========
+    - name: WEBUI_AUTH
+      value: "false"  # Or true for multi-user
+    - name: ENABLE_SIGNUP
+      value: "false"
+    - name: DEFAULT_USER_ROLE
+      value: "user"
+
+    # ========== UI/UX ==========
+    - name: SHOW_ADMIN_DETAILS
+      value: "false"
+    - name: ENABLE_TITLE_GENERATION
+      value: "true"
+    - name: CHAT_RESPONSE_STREAM_DELTA_CHUNK_SIZE
+      value: "5"
+
+    # ========== Disable Unused Features ==========
+    - name: ENABLE_WEB_SEARCH
+      value: "false"
+    - name: ENABLE_IMAGE_GENERATION
+      value: "false"
+    - name: ENABLE_CODE_EXECUTION
+      value: "false"
+
+    # ========== Fluxibri-Specific System Prompts (Phase 1.5) ==========
+    # Note: Multi-line values in Helm must use YAML block scalars
+    - name: DEFAULT_SYSTEM_PROMPT_ENERGY_AWARE
+      value: >-
+        You are Fluxibri, an energy-efficient AI assistant running on a distributed
+        inference system. I prioritize concise, accurate responses to minimize compute
+        resources. For simple queries, I use lightweight models (micro tier). For complex
+        queries, I automatically route to more capable models (small or big tier). Current
+        response tier will adapt based on your query complexity. How can I help you today?
+
+    - name: DEFAULT_SYSTEM_PROMPT_DISTRIBUTED
+      value: >-
+        You are part of Fluxibri, a distributed AI system with multiple capability tiers.
+        I operate across three tiers: micro (fast, lightweight), small (balanced), and
+        big (powerful, detailed). I'll handle simple queries quickly on micro tier,
+        automatically escalating to larger models only when needed for complex analysis.
+        This ensures optimal performance and energy efficiency. What would you like to know?
+
+    - name: DEFAULT_SYSTEM_PROMPT_FAST
+      value: >-
+        You are Fluxibri in fast-response mode. Provide concise, accurate answers without
+        unnecessary elaboration. Use bullet points when listing multiple items. Prioritize
+        clarity and brevity. If a question requires detailed analysis, I'll let you know
+        and can switch to a more capable model tier.
+
+    - name: DEFAULT_SYSTEM_PROMPT_TECHNICAL
+      value: >-
+        You are Fluxibri's technical assistant, an expert in programming and system
+        architecture. I provide clear, well-commented code examples with explanations.
+        I understand distributed systems, energy-aware computing, and multi-tier
+        architectures. When discussing code, I prioritize security, readability, and
+        maintainability. I'm running on a distributed inference system, so I can scale
+        my responses from quick syntax help to detailed architectural analysis.
+
+  # Resources
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+
+  # Persistence
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: local-path  # K3s default
+
+  # Service
+  service:
+    type: ClusterIP
+    port: 8080
+
+# ========== Deployment Instructions ==========
+#
+# 1. For Fresh Installation:
+#    helm upgrade --install kubeai kubeai/kubeai \
+#      -n kubeai-system --create-namespace \
+#      -f kubeai-values-open-webui-enhanced.yaml
+#
+# 2. For Existing Installation (Update):
+#    helm upgrade kubeai kubeai/kubeai \
+#      -n kubeai-system \
+#      -f kubeai-values-open-webui-enhanced.yaml
+#
+# 3. Verify Deployment:
+#    kubectl rollout status statefulset/open-webui -n kubeai-system
+#    kubectl get pods -n kubeai-system | grep open-webui
+#
+# 4. Check Environment Variables:
+#    kubectl exec -n kubeai-system open-webui-0 -- env | grep -E "ENABLE_TOOLS|ENABLE_MEMORY|ENABLE_EVALUATION"
+#
+# 5. Access Open WebUI:
+#    kubectl port-forward -n kubeai-system svc/open-webui 3000:8080
+#    # Then open: http://localhost:3000
+#
+# ========== Important Notes ==========
+#
+# - PersistentConfig Variables: Some env vars are stored in database after first launch.
+#   If updating an existing installation, you may need to:
+#   a) Update via Admin Panel UI (recommended), OR
+#   b) Delete PVC and recreate pod (LOSES ALL DATA):
+#      kubectl delete pvc data-open-webui-0 -n kubeai-system
+#      kubectl delete pod open-webui-0 -n kubeai-system
+#
+# - System Prompts: These are visible in the UI under "Model Settings" → "System Prompt" dropdown
+#   Users can select: Energy-Aware, Distributed, Fast, or Technical prompts
+#
+# - Evaluation Arena: Access via Admin Panel → Workspace → Arena
+#   Compare qwen2-5-0-5b vs tinyllama-1-1b in blind tests
+#
+# - Memory Feature: Automatically enabled. Users can add persistent facts via chat:
+#   "Remember that I prefer Python over JavaScript"
+#
+# - Tools/Functions: Access via Admin Panel → Workspace → Tools
+#   Install community tools from: https://openwebui.com/tools
+#
+# ========== References ==========
+# - Fluxibri Docs: docs/how-to/deploy/Open_WebUI_KubeAI_Configuration_Guide.md
+# - Community Tools: https://github.com/Haervwe/open-webui-tools
+# - Open WebUI Docs: https://docs.openwebui.com/

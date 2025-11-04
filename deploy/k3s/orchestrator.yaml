@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: orchestrator
-        image: ghcr.io/fluxibri-orchestrator:latest
+        image: localhost:5000/fluxibri-orchestrator:latest
         volumeMounts:
         - mountPath: /root/fluxibri-models
           name: model-cache
