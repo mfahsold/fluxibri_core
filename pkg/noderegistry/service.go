@@ -10,7 +10,7 @@ import (
 
 	json "github.com/goccy/go-json"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

@@ -1,3 +1,5 @@
+//go:build deprecated_llmd_api
+
 // Package orchestrator implements energy-aware backend selection
 // REFERENCE: docs/technical/guides/Energy_API_Headers.md (Section "Implementation Checklist")
 // REFERENCE: docs/technical/architecture/Multi_Backend_Strategy.md (Phase: Energy Optimization)

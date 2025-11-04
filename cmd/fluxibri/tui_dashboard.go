@@ -25,7 +25,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 type dashboard struct {

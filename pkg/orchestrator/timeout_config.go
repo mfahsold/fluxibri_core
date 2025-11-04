@@ -1,3 +1,5 @@
+//go:build deprecated_llmd_api
+
 // Package orchestrator provides timeout configuration for inference jobs.
 //
 // This module consolidates timeout logic that was previously scattered across

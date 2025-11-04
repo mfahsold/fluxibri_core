@@ -1,3 +1,5 @@
+//go:build deprecated_llmd_api
+
 // Package orchestrator implements multi-backend inference orchestration
 // Reference: docs/technical/architecture/Multi_Backend_Strategy.md
 package orchestrator

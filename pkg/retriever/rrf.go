@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // RRFConfig holds configuration for Reciprocal Rank Fusion

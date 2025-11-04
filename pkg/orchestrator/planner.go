@@ -1,3 +1,5 @@
+//go:build deprecated_llmd_api
+
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12,7 +14,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // plannerPreviewLimit bounds how many snippets we pull from the retriever to

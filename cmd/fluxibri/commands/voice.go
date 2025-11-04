@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/spf13/cobra"
@@ -138,26 +138,32 @@ func NewVoiceCommand(deps VoiceDeps) *cobra.Command {
 				ctx, cancel = context.WithTimeout(ctx, req.Timeout)
 				defer cancel()
 			}
+
+			// Load audio file into memory
+			audioData, err := os.ReadFile(req.FilePath)
+			if err != nil {
+				return "", nil, fmt.Errorf("failed to read audio file: %w", err)
+			}
+
+			// Create AudioBlob
+			audioBlob := &voicepb.AudioBlob{
+				Data:         audioData,
+				Encoding:     voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16,
+				SampleRateHz: int32(req.SampleRate),
+				Channels:     int32(req.Channels),
+			}
+
 			client := voicepb.NewVoiceServiceClient(conn)
 			resp, err := client.TranscribeAudio(ctx, &voicepb.TranscribeAudioRequest{
-				AudioPath:  req.FilePath,
-				Language:   req.Language,
-				Prompt:     req.Prompt,
-				SampleRate: int32(req.SampleRate),
-				Channels:   int32(req.Channels),
+				Audio:        audioBlob,
+				LanguageHint: req.Language,
 			})
 			if err != nil {
 				return "", nil, err
 			}
-			segs := make([]Segment, 0, len(resp.GetSegments()))
-			for _, seg := range resp.GetSegments() {
-				segs = append(segs, Segment{
-					Start: seg.GetStart(),
-					End:   seg.GetEnd(),
-					Text:  seg.GetText(),
-				})
-			}
-			return resp.GetTranscript(), segs, nil
+
+			// Response no longer has segments array in the new API
+			return resp.GetTranscript(), nil, nil
 		}
 	}
 	if deps.Now == nil {

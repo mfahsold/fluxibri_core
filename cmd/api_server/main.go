@@ -42,8 +42,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	redisutil "github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	redisclient "github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 )
@@ -289,7 +289,6 @@ func RunE() error {
 		return fmt.Errorf("dial orchestrator: %w", err)
 	}
 	defer conn.Close()
-	client := pb.NewLLMServiceClient(conn)
 	orchClient := pb.NewOrchestratorClient(conn) // For Ask endpoint with citations
 	timeout := config.ClientTimeout()
 
@@ -865,29 +864,40 @@ func RunE() error {
 			}
 			c, cancel := context.WithTimeout(reqCtx, timeout)
 			defer cancel()
-			resp, err := client.Transcribe(c, &pb.TranscribeRequest{
-				AudioPath:  req.AudioPath,
-				Language:   req.Language,
-				SampleRate: int32(req.SampleRate),
-				Channels:   int32(req.Channels),
-				Prompt:     req.Prompt,
+
+			voiceClient, cleanup, err := dialVoiceService(c)
+			if err != nil {
+				ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
+				return
+			}
+			defer cleanup()
+
+			// Load audio file
+			audioData, err := os.ReadFile(req.AudioPath)
+			if err != nil {
+				ctx.Error(fmt.Sprintf("read audio file: %v", err), fasthttp.StatusInternalServerError)
+				return
+			}
+
+			resp, err := voiceClient.TranscribeAudio(c, &voicepb.TranscribeAudioRequest{
+				Audio: &voicepb.AudioBlob{
+					Data:         audioData,
+					Encoding:     voicepb.AudioEncoding_AUDIO_ENCODING_LINEAR16,
+					SampleRateHz: int32(req.SampleRate),
+					Channels:     int32(req.Channels),
+				},
+				LanguageHint: req.Language,
 			})
 			if err != nil {
 				ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 				return
 			}
-			segments := make([]map[string]any, len(resp.GetSegments()))
-			for i, seg := range resp.GetSegments() {
-				segments[i] = map[string]any{
-					"start": seg.GetStart(),
-					"end":   seg.GetEnd(),
-					"text":  seg.GetText(),
-				}
+
+			// Note: New API doesn't return segments
+			output := map[string]any{
+				"text": resp.GetTranscript(),
 			}
-			body, _ := json.Marshal(map[string]any{
-				"text":     resp.GetTranscript(),
-				"segments": segments,
-			})
+			body, _ := json.Marshal(output)
 			ctx.Response.Header.SetContentType("application/json")
 			ctx.Response.SetBodyRaw(body)
 

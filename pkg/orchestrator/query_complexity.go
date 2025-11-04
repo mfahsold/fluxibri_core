@@ -1,3 +1,5 @@
+//go:build deprecated_llmd_api
+
 // Package orchestrator implements multi-backend LLM inference orchestration,
 // providing intelligent selection between different model backends based on
 // query complexity, hardware constraints, and performance optimization.

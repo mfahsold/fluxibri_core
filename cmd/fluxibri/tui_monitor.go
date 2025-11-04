@@ -13,9 +13,9 @@ import (
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
@@ -36,7 +36,7 @@ type monitorModel struct {
 	retrHealth    healthpb.HealthClient
 	retrAddrCache string
 	orchConn      *grpc.ClientConn
-	orchClient    pb.LLMServiceClient
+	orchClient    pb.OrchestratorClient
 	orchAddrCache string
 	orchNodes     pb.NodeRegistryClient
 
@@ -70,7 +70,7 @@ type redisPinger interface {
 
 type redisFactoryFunc func(addr string) (redisPinger, error)
 type retrFactoryFunc func(ctx context.Context, addr string) (healthpb.HealthClient, *grpc.ClientConn, error)
-type orchFactoryFunc func(ctx context.Context, addr string) (pb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error)
+type orchFactoryFunc func(ctx context.Context, addr string) (pb.OrchestratorClient, pb.NodeRegistryClient, *grpc.ClientConn, error)
 
 type redisClientWrapper struct{ client *redis.Client }
 
@@ -95,12 +95,12 @@ func defaultRetrieverFactory(ctx context.Context, addr string) (healthpb.HealthC
 	return healthpb.NewHealthClient(conn), conn, nil
 }
 
-func defaultOrchestratorFactory(ctx context.Context, addr string) (pb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
+func defaultOrchestratorFactory(ctx context.Context, addr string) (pb.OrchestratorClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
 	conn, err := grpc.DialContext(ctx, addr, monitorDialOpts...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return pb.NewLLMServiceClient(conn), pb.NewNodeRegistryClient(conn), conn, nil
+	return pb.NewOrchestratorClient(conn), pb.NewNodeRegistryClient(conn), conn, nil
 }
 
 func newMonitorModel() *monitorModel {
@@ -253,7 +253,7 @@ func (m *monitorModel) checkOnce() {
 	} else {
 		cctx, ccancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 		defer ccancel()
-		_, err := cl.Ping(cctx, &pb.PingRequest{})
+		_, err := cl.Ask(cctx, &pb.QueryRequest{QueryText: "test"})
 		if err != nil {
 			m.orchOK = false
 			m.orchErr = err.Error()
@@ -357,7 +357,7 @@ func (m *monitorModel) resetRetrieverClient() {
 	m.retrAddrCache = ""
 }
 
-func (m *monitorModel) ensureOrchestratorClient(addr string) (pb.LLMServiceClient, error) {
+func (m *monitorModel) ensureOrchestratorClient(addr string) (pb.OrchestratorClient, error) {
 	if addr == "" {
 		return nil, fmt.Errorf("orchestrator address empty")
 	}

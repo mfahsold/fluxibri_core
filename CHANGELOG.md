@@ -9,6 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **FIX: Protobuf API Breaking Changes - CLI Migration** - 2025-11-04
+  - **Problem**: Build failed with "undefined: pb.NewLLMServiceClient", "undefined: pb.GenerateRequest" after proto reorganization
+  - **Root Cause**: Proto services were refactored - LLMService moved from orchestrator.proto to separate llm.proto with streaming API changes
+  - **Solution**: Migrated all CLI code to new proto structure (5 files, 100+ lines)
+  - **Changes**:
+    - ask.go: Converted to streaming API (`stream.Recv()` loop), `GenerateRequest` → `LLMRequest`, `GetOutputText()` → `GetContent()`
+    - voice.go: Load audio files to AudioBlob binary format, removed segment parsing
+    - tui_monitor.go: Changed `pb.LLMServiceClient` → `pb.OrchestratorClient`, health check `Ping()` → `Ask()`
+    - main.go: Fixed health checks, commented out deprecated commands (SetEnergyMode, WakeWorker, GenerateStream)
+  - **Impact**: CLI builds successfully, ready for ghcr.io image creation
+  - **Reference**: See `docs/technical/issues/Protobuf_API_Breaking_Changes_2025-11-04.md` for complete migration guide
+
 - **FIX: llama.cpp Build - Force Static Libraries** - 2025-11-03
   - **Problem**: Makefile build failed with "cannot stat 'third_party/llama.cpp/build/arm64/libllama.a': No such file or directory"
   - **Root Cause**: llama.cpp upstream changed default to `BUILD_SHARED_LIBS=ON` (builds `.so` files), but Fluxibri Makefile expects static library `libllama.a`

@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	llmpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/llm"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	llmpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/llm"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -199,11 +199,23 @@ Examples:
 
 			if askRaw {
 				client := llmpb.NewLLMServiceClient(conn)
-				resp, err := client.Generate(ctx, &llmpb.GenerateRequest{Prompt: question, Translate: askTranslate, Role: "user"})
+				stream, err := client.Generate(ctx, &llmpb.LLMRequest{Prompt: question})
 				if err != nil {
 					return err
 				}
-				fmt.Println(strings.TrimSpace(resp.GetOutputText()))
+				// Read streaming response
+				var fullResponse strings.Builder
+				for {
+					resp, err := stream.Recv()
+					if err != nil {
+						if err.Error() == "EOF" {
+							break
+						}
+						return err
+					}
+					fullResponse.WriteString(resp.GetContent())
+				}
+				fmt.Println(strings.TrimSpace(fullResponse.String()))
 				return nil
 			}
 

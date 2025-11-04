@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // NeuralSynthesizer combines multiple latent reasoning results with retrieved context

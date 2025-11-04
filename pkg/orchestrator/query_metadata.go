@@ -1,3 +1,5 @@
+//go:build deprecated_llmd_api
+
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -35,7 +37,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
+	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 )
 
 // QueryType represents the classification of a user query for task-specific optimization.

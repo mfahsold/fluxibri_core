@@ -20,7 +20,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latentpanel"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
 )
 
 // MicroOperations implements WorkerOperations for latent reasoning tasks.

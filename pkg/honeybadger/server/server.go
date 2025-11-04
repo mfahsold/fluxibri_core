@@ -11,7 +11,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/honeybadger/policy"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 )
 
 // Server implements the HoneyNegotiator gRPC service.

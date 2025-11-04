@@ -24,7 +24,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/spf13/viper"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	health "google.golang.org/grpc/health"

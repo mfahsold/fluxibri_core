@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
-	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

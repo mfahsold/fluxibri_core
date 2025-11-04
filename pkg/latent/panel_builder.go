@@ -11,8 +11,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
-	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
-	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 const (

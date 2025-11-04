@@ -8,7 +8,7 @@ import (
 	"context"
 	"sort"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // BackchannelRequester abstracts the backchannel RPC used by MultiStepSearch.

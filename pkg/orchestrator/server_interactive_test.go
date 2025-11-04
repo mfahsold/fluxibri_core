@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"

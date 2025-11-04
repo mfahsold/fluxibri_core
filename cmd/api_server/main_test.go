@@ -27,8 +27,8 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/voicesvc"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

@@ -13,7 +13,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/keepalive"

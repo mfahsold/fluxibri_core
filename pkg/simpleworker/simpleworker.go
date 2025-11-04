@@ -45,7 +45,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"github.com/spf13/viper"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // Fatalf is used for unrecoverable errors and can be replaced in tests.

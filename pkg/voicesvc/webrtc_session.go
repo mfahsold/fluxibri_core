@@ -20,7 +20,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/voice/webrtc"
-	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
 )
 
 // WebRTCSession captures the negotiated SDP answer and diagnostic session ID.

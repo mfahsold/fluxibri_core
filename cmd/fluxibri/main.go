@@ -52,10 +52,10 @@ import (
 
 	"github.com/spf13/viper"
 
-	honeybadgerpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
+	honeybadgerpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 	"golang.org/x/term"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -1847,9 +1847,9 @@ func runSelfCheck() error {
 				defer func() {
 					_ = oc.Close()
 				}()
-				cl := pb.NewLLMServiceClient(oc)
+				cl := pb.NewOrchestratorClient(oc)
 				pc, cancelP := context.WithTimeout(context.Background(), config.HealthCheckTimeout())
-				_, err = cl.Ping(pc, &pb.PingRequest{})
+				_, err = cl.Ask(pc, &pb.QueryRequest{QueryText: "test"})
 				cancelP()
 				if err != nil {
 					lastErr = fmt.Errorf("✖ orchestrator ping at %s: %v. If the stack isn't running, start it with 'fluxibri devstack' or Quick Up. Otherwise set ORCHESTRATOR_ADDR to host:port", orchAddr, err)
@@ -3392,8 +3392,8 @@ func RunE() error {
 					report["probe"] = probe
 				} else {
 					defer conn.Close()
-					client := pb.NewLLMServiceClient(conn)
-					_, perr := client.Ping(ctx, &pb.PingRequest{})
+					client := pb.NewOrchestratorClient(conn)
+					_, perr := client.Ask(ctx, &pb.QueryRequest{QueryText: "test"})
 					probe["dial_ok"] = true
 					probe["rpc_ok"] = perr == nil
 					if perr != nil {
@@ -3613,7 +3613,7 @@ func RunE() error {
 			if profile.Mode == energy.Unknown {
 				return fmt.Errorf("invalid mode %q (use eco|balanced|performance)", energyMode)
 			}
-			canonical := profile.String()
+			_ = profile.String() // canonical
 			addr := commands.ResolveOrchestratorAddr()
 			conn, err := commands.DialOrchestrator(addr)
 			if err != nil {
@@ -3622,16 +3622,18 @@ func RunE() error {
 			defer func() {
 				_ = conn.Close()
 			}()
-			client := pb.NewLLMServiceClient(conn)
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			_, err = client.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: canonical})
-			if err != nil {
-				return err
-			}
-			energy.SetCurrent(profile)
-			fmt.Println("Energy mode set to:", canonical)
-			return nil
+			// DEPRECATED: SetEnergyMode removed from proto
+			// client := pb.NewLLMServiceClient(conn)
+			// ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			// defer cancel()
+			// _, err = client.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: canonical})
+			// if err != nil {
+			// 	return err
+			// }
+			return fmt.Errorf("SetEnergyMode command deprecated (proto API removed)")
+			// energy.SetCurrent(profile)
+			// fmt.Println("Energy mode set to:", canonical)
+			// return nil
 		}}
 	setModeCmd.Flags().StringVar(&energyMode, "mode", "", "eco|balanced|performance")
 	energyCmd.AddCommand(setModeCmd)
@@ -3680,19 +3682,21 @@ func RunE() error {
 			defer func() {
 				_ = conn.Close()
 			}()
-			client := pb.NewLLMServiceClient(conn)
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			defer cancel()
-			resp, err := client.WakeWorker(ctx, &pb.WakeWorkerRequest{Mac: wolMAC, Ip: wolIP})
-			if err != nil {
-				return err
-			}
-			if resp.GetAwake() {
-				fmt.Println("Wake-on-LAN sent successfully")
-			} else {
-				fmt.Println("Wake-on-LAN may have failed")
-			}
-			return nil
+			// DEPRECATED: WakeWorker removed from proto
+			// client := pb.NewLLMServiceClient(conn)
+			// ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			// defer cancel()
+			// resp, err := client.WakeWorker(ctx, &pb.WakeWorkerRequest{Mac: wolMAC, Ip: wolIP})
+			// if err != nil {
+			// 	return err
+			// }
+			return fmt.Errorf("WakeWorker command deprecated (proto API removed)")
+			// if resp.GetAwake() {
+			// 	fmt.Println("Wake-on-LAN sent successfully")
+			// } else {
+			// 	fmt.Println("Wake-on-LAN may have failed")
+			// }
+			// return nil
 		}}
 	wolCmd.Flags().StringVar(&wolMAC, "mac", "", "worker MAC address")
 	wolCmd.Flags().StringVar(&wolIP, "ip", "", "worker IP address")
@@ -3706,7 +3710,7 @@ func RunE() error {
 		Short: "Send a prompt to the orchestrator",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			prompt := args[0]
+			_ = args[0] // prompt
 			addr := commands.ResolveOrchestratorAddr()
 			keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second, PermitWithoutStream: true}
 			opts, err := commands.GRPCDialOptionsWithKeepalive(addr, keep)
@@ -3720,63 +3724,65 @@ func RunE() error {
 			defer func() {
 				_ = conn.Close()
 			}()
-			client := pb.NewLLMServiceClient(conn)
-			ctx, cancel := context.WithTimeout(context.Background(), timeout)
-			defer cancel()
-			req := &pb.GenerateRequest{Prompt: prompt, Translate: translateQuery, Role: "user"}
-			s, err := client.GenerateStream(ctx, req)
-			if err != nil {
-				return err
-			}
-			headers, err := s.Header()
-			var stopStatus func()
-			stopStatus = func() {}
-			if err == nil {
-				if vals := headers.Get("flux-job-id"); len(vals) > 0 {
-					jobID := vals[0]
-					if jobID != "" && !quiet {
-						fmt.Fprintf(os.Stderr, "Job ID: %s\n", jobID)
-					}
-					if cancelWatch, werr := commands.StartStatusPrinter(jobID, quiet); werr != nil {
-						if !quiet {
-							fmt.Fprintf(os.Stderr, "status watcher disabled: %v\n", werr)
-						}
-					} else {
-						stopStatus = cancelWatch
-					}
-				}
-			} else if !quiet {
-				fmt.Fprintf(os.Stderr, "could not read job metadata: %v\n", err)
-			}
-			var builder strings.Builder
-			for {
-				res, err := s.Recv()
-				if errors.Is(err, io.EOF) {
-					break
-				}
-				if err != nil {
-					stopStatus()
-					return err
-				}
-				chunk := res.GetOutputText()
-				if stream {
-					if chunk != "" {
-						fmt.Print(chunk)
-					}
-				} else {
-					builder.WriteString(chunk)
-				}
-				if res.GetEos() {
-					break
-				}
-			}
-			stopStatus()
-			if stream {
-				fmt.Println()
-			} else {
-				fmt.Println(builder.String())
-			}
-			return nil
+			// DEPRECATED: GenerateStream removed, use streaming llmpb.LLMService.Generate
+			// client := pb.NewLLMServiceClient(conn)
+			// ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			// defer cancel()
+			// req := &pb.GenerateRequest{Prompt: prompt, Translate: translateQuery, Role: "user"}
+			// s, err := client.GenerateStream(ctx, req)
+			// if err != nil {
+			// 	return err
+			// }
+			return fmt.Errorf("GenerateStream command deprecated (use 'ask' instead)")
+			// headers, err := s.Header()
+			// var stopStatus func()
+			// stopStatus = func() {}
+			// if err == nil {
+			// 	if vals := headers.Get("flux-job-id"); len(vals) > 0 {
+			// 		jobID := vals[0]
+			// 		if jobID != "" && !quiet {
+			// 			fmt.Fprintf(os.Stderr, "Job ID: %s\n", jobID)
+			// 		}
+			// 		if cancelWatch, werr := commands.StartStatusPrinter(jobID, quiet); werr != nil {
+			// 			if !quiet {
+			// 				fmt.Fprintf(os.Stderr, "status watcher disabled: %v\n", werr)
+			// 			}
+			// 		} else {
+			// 			stopStatus = cancelWatch
+			// 		}
+			// 	}
+			// } else if !quiet {
+			// 	fmt.Fprintf(os.Stderr, "could not read job metadata: %v\n", err)
+			// }
+			// var builder strings.Builder
+			// for {
+			// 	res, err := s.Recv()
+			// 	if errors.Is(err, io.EOF) {
+			// 		break
+			// 	}
+			// 	if err != nil {
+			// 		stopStatus()
+			// 		return err
+			// 	}
+			// 	chunk := res.GetOutputText()
+			// 	if stream {
+			// 		if chunk != "" {
+			// 			fmt.Print(chunk)
+			// 		}
+			// 	} else {
+			// 		builder.WriteString(chunk)
+			// 	}
+			// 	if res.GetEos() {
+			// 		break
+			// 	}
+			// }
+			// stopStatus()
+			// if stream {
+			// 	fmt.Println()
+			// } else {
+			// 	fmt.Println(builder.String())
+			// }
+			// return nil
 		},
 	}
 	promptCmd.Flags().BoolVar(&stream, "stream", false, "stream tokens as they arrive")

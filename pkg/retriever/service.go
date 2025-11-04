@@ -91,8 +91,8 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // Service exposes a RediSearch index via gRPC.
@@ -672,7 +672,7 @@ func annotateFallbackHint(base *pb.EnergyHint, from, to, reason string) *pb.Ener
 	}
 	base.Detail += detail
 	base.FallbackUsed = true
-	base.Fallbacks = append(base.Fallbacks, &pb.FallbackTrace{From: from, To: to, Reason: reason})
+	base.Fallbacks = append(base.Fallbacks, &pb.FallbackTrace{FromBackend: from, ToBackend: to, Reason: reason})
 	return base
 }
 
@@ -686,9 +686,9 @@ func cloneFallbacks(src []*pb.FallbackTrace) []*pb.FallbackTrace {
 			continue
 		}
 		out = append(out, &pb.FallbackTrace{
-			From:   trace.GetFrom(),
-			To:     trace.GetTo(),
-			Reason: trace.GetReason(),
+			FromBackend: trace.GetFromBackend(),
+			ToBackend:   trace.GetToBackend(),
+			Reason:      trace.GetReason(),
 		})
 	}
 	return out

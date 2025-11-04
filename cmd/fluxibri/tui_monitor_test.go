@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -63,11 +63,11 @@ func (s *stubLLMClient) Ping(ctx context.Context, in *pb.PingRequest, opts ...gr
 	return &pb.PingReply{Msg: "pong"}, nil
 }
 
-func (s *stubLLMClient) Generate(context.Context, *pb.GenerateRequest, ...grpc.CallOption) (*pb.GenerateResponse, error) {
+func (s *stubLLMClient) Generate(context.Context, *llmpb.LLMRequest, ...grpc.CallOption) (*llmpb.LLMResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "not implemented")
 }
 
-func (s *stubLLMClient) GenerateStream(context.Context, *pb.GenerateRequest, ...grpc.CallOption) (pb.LLMService_GenerateStreamClient, error) {
+func (s *stubLLMClient) GenerateStream(context.Context, *llmpb.LLMRequest, ...grpc.CallOption) (pb.LLMService_GenerateStreamClient, error) {
 	return nil, status.Error(codes.Unimplemented, "not implemented")
 }
 
@@ -140,7 +140,7 @@ func TestMonitorCheckOnceSuccess(t *testing.T) {
 	m.retrFactory = func(ctx context.Context, addr string) (healthpb.HealthClient, *grpc.ClientConn, error) {
 		return &stubHealthClient{}, nil, nil
 	}
-	m.orchFactory = func(ctx context.Context, addr string) (pb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
+	m.orchFactory = func(ctx context.Context, addr string) (llmpb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
 		return &stubLLMClient{}, &stubNodeRegistryClient{}, nil, nil
 	}
 
@@ -181,7 +181,7 @@ func TestMonitorCheckOnceFailures(t *testing.T) {
 	m.retrFactory = func(ctx context.Context, addr string) (healthpb.HealthClient, *grpc.ClientConn, error) {
 		return &stubHealthClient{err: errors.New("rpc failed")}, nil, nil
 	}
-	m.orchFactory = func(ctx context.Context, addr string) (pb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
+	m.orchFactory = func(ctx context.Context, addr string) (llmpb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
 		return &stubLLMClient{pingErr: errors.New("no route")}, &stubNodeRegistryClient{}, nil, nil
 	}
 

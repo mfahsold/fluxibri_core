@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
 )
 
 // FallbackSummary captures fallback telemetry for retrieval results that flow
