@@ -127,13 +127,11 @@ __pycache__/
 *.warp.mp4.sha256
 *.warp.y.bin
 *.warp.y.bin.sha256
+*.warp.*.bin
 *_segments/
-context_builder/*.warp.gob
-context_builder/*.warp.mp4
-context_builder/*.warp.mp4.sha256
-context_builder/*.warp.y.bin
-context_builder/*.warp.y.bin.sha256
+context_builder/*.warp.*
 context_builder/*_segments/
+context_builder/index.*
 
 # 3.5.1 Index and manifest artifacts (local build products)
 llama_index.json
@@ -275,6 +273,16 @@ certs/*.srl
 !scripts/
 !cmd/
 !pkg/
+
+# Additional binary patterns (2025-11-04 audit cleanup)
+/*_test
+/test_*
+!/scripts/test_*
+/cmd/**/cmd
+/cmd/**/*.test
+/**/*_wrapper
+/**/*-helper
+/**/*_helper
 
 # -----------------------------------------------------------------------------
 # 7. Benchmark datasets & generated test fixtures
