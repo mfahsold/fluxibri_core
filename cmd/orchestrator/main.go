@@ -389,7 +389,8 @@ func RunE() error {
 		}
 	}()
 
-	pb.RegisterLLMServiceServer(s, srv)
+	// DEPRECATED: LLMService removed from orchestrator proto
+	// pb.RegisterLLMServiceServer(s, srv)
 	pb.RegisterOrchestratorServer(s, srv)
 	pb.RegisterNodeRegistryServer(s, nrSvc)
 	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.RDB, srv.Retriever))
@@ -519,7 +520,8 @@ func startHealthWatch(h *health.Server, rdb *redis.Client, registry noderegistry
 	ctx, cancel := context.WithCancel(context.Background())
 
 	services := []string{
-		pb.LLMService_ServiceDesc.ServiceName,
+		// DEPRECATED: LLMService removed from orchestrator proto
+		// pb.LLMService_ServiceDesc.ServiceName,
 		pb.Orchestrator_ServiceDesc.ServiceName,
 		pb.NodeRegistry_ServiceDesc.ServiceName,
 		pb.BackchannelService_ServiceDesc.ServiceName,

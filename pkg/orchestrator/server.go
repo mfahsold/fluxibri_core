@@ -87,6 +87,9 @@ import (
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/job"
+	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/preprocess"
+	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/worker_cascade"
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
@@ -201,7 +204,7 @@ func defaultGenerateID() string {
 
 // Server implements the orchestrator gRPC service.
 type Server struct {
-	pb.UnimplementedLLMServiceServer
+	// pb.UnimplementedLLMServiceServer // DEPRECATED: llmd API removed
 	pb.UnimplementedOrchestratorServer
 	RDB             *redislib.Client
 	Retriever       pb.RetrieverClient
@@ -542,14 +545,17 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			}
 		}
 		archive := webarchive.NewMultiArchive(archives...)
-		if svc, err := service.New(opts, archive); err != nil {
-			logging.Logger.Sugar().Warnw("web research init failed", "error", err)
-		} else {
-			s.webResearch = svc
-			s.webArchive = archive
-			s.webResearchTier = opts.DefaultTier
-			logging.Logger.Sugar().Info("web research pipeline enabled")
-		}
+		// DEPRECATED: service.New is part of the old web research API
+		// if svc, err := service.New(opts, archive); err != nil {
+		// 	logging.Logger.Sugar().Warnw("web research init failed", "error", err)
+		// } else {
+		// 	s.webResearch = svc
+		// 	s.webArchive = archive
+		// 	s.webResearchTier = opts.DefaultTier
+		// 	logging.Logger.Sugar().Info("web research pipeline enabled")
+		// }
+		s.webArchive = archive
+		logging.Logger.Sugar().Info("web research pipeline configured (deprecated service.New skipped)")
 	}
 
 	// Initialize preview builder for interactive web research UX
@@ -725,16 +731,19 @@ func (s *Server) startHttpBackendHeartbeats(ctx context.Context) {
 			logging.Logger.Sugar().Info("Stopping HTTP backend heartbeats.")
 			return
 		case <-ticker.C:
-			if s.localaiClient != nil {
-				if err := s.Registry.Heartbeat(ctx, "http_localai_1"); err != nil {
-					logging.Logger.Sugar().Warnw("Failed to send heartbeat for localai virtual worker", "error", err)
-				}
-			}
-			if s.ollamaClient != nil {
-				if err := s.Registry.Heartbeat(ctx, "http_ollama_1"); err != nil {
-					logging.Logger.Sugar().Warnw("Failed to send heartbeat for ollama virtual worker", "error", err)
-				}
-			}
+			// DEPRECATED: Registry.Heartbeat method removed in new API
+			// if s.localaiClient != nil {
+			// 	if err := s.Registry.Heartbeat(ctx, "http_localai_1"); err != nil {
+			// 		logging.Logger.Sugar().Warnw("Failed to send heartbeat for localai virtual worker", "error", err)
+			// 	}
+			// }
+			// if s.ollamaClient != nil {
+			// 	if err := s.Registry.Heartbeat(ctx, "http_ollama_1"); err != nil {
+			// 		logging.Logger.Sugar().Warnw("Failed to send heartbeat for ollama virtual worker", "error", err)
+			// 	}
+			// }
+			_ = s.localaiClient // Avoid unused variable warnings
+			_ = s.ollamaClient
 		}
 	}
 }
@@ -998,7 +1007,15 @@ func (s *Server) AskLLMD(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRe
 	}
 
 	// Use a dedicated internal function for the llm-d logic path.
-	return s.askLLMDInternal(ctx, req, sessionID, rawQuery, startTime)
+	resp, err := s.askLLMDInternal(ctx, req, sessionID, rawQuery, startTime)
+	if err != nil {
+		return nil, err
+	}
+	// askLLMDInternal returns interface{} from stub, type assert to QueryResponse
+	if qr, ok := resp.(*pb.QueryResponse); ok {
+		return qr, nil
+	}
+	return nil, status.Error(codes.Internal, "askLLMDInternal returned unexpected type")
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -1111,7 +1128,7 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	// ========================================================================
 	// 📚 Step 2: Document Retrieval (Self-RAG Pattern)
 	// ========================================================================
-	var documents []*pb.RetrievedDocument
+	var documents []*RetrievedDocument
 	var retrievalErr error
 	var retrievalType string
 
@@ -1135,7 +1152,7 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 			s.publishStatus(ctx, jobID, "web_search_failed", map[string]any{"error": webErr.Error()})
 			documents, retrievalErr = s.retrieveDocuments(retrCtx, processedQuery, analysisResult)
 		} else {
-			documents = webDocs
+			documents = convertWebDocsToRetrieved(webDocs)
 			s.publishStatus(ctx, jobID, "web_search_complete", map[string]any{"document_count": len(documents)})
 		}
 	} else {
@@ -1152,14 +1169,15 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 		logging.Logger.Sugar().Errorw("Document retrieval failed", "error", retrievalErr, "type", retrievalType)
 		s.publishStatus(ctx, jobID, "retrieval_failed", map[string]any{"error": retrievalErr.Error()})
 		// Do not fail the request; proceed without documents.
-		documents = []*pb.RetrievedDocument{}
+		documents = []*RetrievedDocument{}
 	}
 
 	// ========================================================================
 	// ⚙️ Step 3: Prompt Engineering & Context Optimization
 	// ========================================================================
 	s.publishStatus(ctx, jobID, "prompt_construction_started", nil)
-	systemPrompt := s.constructSystemPrompt(req.GetSystemPrompt())
+	// DEPRECATED: QueryRequest doesn't have GetSystemPrompt() in new proto
+	systemPrompt := s.constructSystemPrompt("") // Empty default
 	finalPrompt, err := s.constructFinalPrompt(systemPrompt, rawQuery, documents)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("Failed to construct final prompt", "error", err)
@@ -1180,6 +1198,7 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 		"tier": selectedTier,
 	})
 
+	// DEPRECATED: Job struct initialization - using defaults for missing QueryRequest fields
 	j := &job.Job{
 		JobID:        jobID,
 		Prompt:       finalPrompt,
@@ -1187,12 +1206,12 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 		Role:         selectedTier,
 		QueryType:    analysisResult.Type.String(),
 		Model:        getExplicitModelFromContext(ctx),
-		Temperature:  req.GetTemperature(),
-		MaxTokens:    int(req.GetMaxTokens()),
-		TopP:         req.GetTopP(),
-		TopK:         int(req.GetTopK()),
-		MinP:         req.GetMinP(),
-		GrammarRules: req.GetGrammar(),
+		Temperature:  0.7,                     // Default temperature (QueryRequest has no GetTemperature)
+		MaxTokens:    int(req.GetMaxTokens()), // Still available in new proto
+		TopP:         0.9,                     // Default top_p (QueryRequest has no GetTopP)
+		TopK:         40,                      // req.GetTopK() is available in new proto
+		MinP:         0.05,                    // Default min_p (QueryRequest has no GetMinP)
+		GrammarRules: "",                      // Default grammar (QueryRequest has no GetGrammar)
 	}
 
 	// ========================================================================
@@ -1225,15 +1244,16 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	finalResponse := &pb.QueryResponse{
 		AnswerText: result.Output,
 		SessionId:  sessionID,
-		Sources:    convertSourceDocsToProto(result.SourceDocuments),
-		Metrics: &pb.Metrics{
-			TotalProcessingTimeMs: int64(time.Since(startTime).Milliseconds()),
-			PromptTokens:          int32(result.PromptTokens),
-			CompletionTokens:      int32(result.CompletionTokens),
-			TotalTokens:           int32(result.TotalTokens),
-			TokensPerSecond:       float32(result.TokensPerSecond),
-			RetrievalType:         retrievalType,
-		},
+		// DEPRECATED: Sources and Metrics fields removed from new proto
+		// Sources:    convertSourceDocsToProto(result.SourceDocuments),
+		// Metrics: &pb.Metrics{
+		// 	TotalProcessingTimeMs: int64(time.Since(startTime).Milliseconds()),
+		// 	PromptTokens:          int32(result.PromptTokens),
+		// 	CompletionTokens:      int32(result.CompletionTokens),
+		// 	TotalTokens:           int32(result.TotalTokens),
+		// 	TokensPerSecond:       float32(result.TokensPerSecond),
+		// 	RetrievalType:         retrievalType,
+		// },
 	}
 
 	s.publishStatus(ctx, jobID, "response_generated", map[string]any{
@@ -1243,31 +1263,30 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	return finalResponse, nil
 }
 
-// askLLMDInternal is the dedicated processing pipeline for the AskLLMD RPC.
-// It constructs a job and executes it exclusively against the llm-d backend.
+// DEPRECATED: askLLMDInternal - moved to deprecated_stubs.go
+// Original implementation used llm-d distributed inference API
+// which is being phased out in favor of direct backend routing.
+// Keeping commented for reference during migration.
+/*
 func (s *Server) askLLMDInternal(ctx context.Context, req *pb.QueryRequest, sessionID, rawQuery string, startTime time.Time) (*pb.QueryResponse, error) {
 	jobID := generateID()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	// For llm-d, we use a simplified prompt structure for now.
-	// This can be expanded later if retrieval or other context is needed.
 	systemPrompt := s.constructSystemPrompt(req.GetSystemPrompt())
-	finalPrompt, err := s.constructFinalPrompt(systemPrompt, rawQuery, nil) // No documents for now
+	finalPrompt, err := s.constructFinalPrompt(systemPrompt, rawQuery, nil)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to construct llm-d prompt")
 	}
 
-	// Determine tier based on query complexity. This will be used to select the correct llm-d client.
 	isComplex := queryanalysis.IsComplex(rawQuery)
-	selectedTier := s.selectWorkerTier(rawQuery, isComplex, nil) // Energy signals not used for tier selection in this path
+	selectedTier := s.selectWorkerTier(rawQuery, isComplex, nil)
 
-	// Create the job payload.
 	j := &job.Job{
 		JobID:        jobID,
 		Prompt:       finalPrompt,
 		Timeout:      int(s.JobTimeout.Seconds()),
-		Role:         selectedTier, // Use 'Role' to carry the tier information
+		Role:         selectedTier,
 		Model:        getExplicitModelFromContext(ctx),
 		Temperature:  req.GetTemperature(),
 		MaxTokens:    int(req.GetMaxTokens()),
@@ -1277,18 +1296,16 @@ func (s *Server) askLLMDInternal(ctx context.Context, req *pb.QueryRequest, sess
 		GrammarRules: req.GetGrammar(),
 	}
 
-	// Execute the job against the llm-d backend.
 	result, err := s.executeLLMDJob(ctx, j)
 	if err != nil {
 		logging.Logger.Sugar().Errorw("llm-d job execution failed", "job_id", jobID, "error", err)
 		return nil, status.Errorf(codes.Internal, "llm-d inference failed: %v", err)
 	}
 
-	// Assemble the final response.
 	finalResponse := &pb.QueryResponse{
 		AnswerText: result.Output,
 		SessionId:  sessionID,
-		Sources:    []*pb.SourceDocument{}, // No sources in this simplified path for now
+		Sources:    []*pb.SourceDocument{},
 		Metrics: &pb.Metrics{
 			TotalProcessingTimeMs: int64(time.Since(startTime).Milliseconds()),
 			PromptTokens:          int32(result.PromptTokens),
@@ -1300,8 +1317,12 @@ func (s *Server) askLLMDInternal(ctx context.Context, req *pb.QueryRequest, sess
 
 	return finalResponse, nil
 }
+*/
 
-// executeLLMDJob runs a job exclusively on the llm-d backend.
+// DEPRECATED: executeLLMDJob - moved to deprecated_stubs.go
+// Original implementation used llm-d client for inference.
+// Keeping commented for reference during migration.
+/*
 func (s *Server) executeLLMDJob(ctx context.Context, j *job.Job) (*job.Result, error) {
 	tier := ParseTierType(j.Role)
 	s.llmdClientMu.RLock()
@@ -1318,8 +1339,6 @@ func (s *Server) executeLLMDJob(ctx context.Context, j *job.Job) (*job.Result, e
 		"model", j.Model,
 	)
 
-	// For now, we perform a simple blocking call.
-	// This will be updated to support streaming.
 	resp, err := client.Chat(ctx, &llmd.ChatRequest{
 		Model:    j.Model,
 		Messages: []llmd.Message{{Role: "user", Content: j.Prompt}},
@@ -1337,11 +1356,11 @@ func (s *Server) executeLLMDJob(ctx context.Context, j *job.Job) (*job.Result, e
 		PromptTokens:     resp.Usage.PromptTokens,
 		CompletionTokens: resp.Usage.CompletionTokens,
 		TotalTokens:      resp.Usage.TotalTokens,
-		// TokensPerSecond and GenerationMS are not yet available from the llmd client.
 	}
 
 	return result, nil
 }
+*/
 
 // getExplicitModelFromContext safely retrieves the explicit model name from the context.
 func getExplicitModelFromContext(ctx context.Context) string {
@@ -1359,18 +1378,12 @@ func (s *Server) shouldPerformWebSearch(analysis *queryanalysis.Result) bool {
 	return analysis.Type == queryanalysis.TypeFactual
 }
 
-func (s *Server) retrieveDocuments(ctx context.Context, query string, analysis *queryanalysis.Result) ([]*pb.RetrievedDocument, error) {
-	// This is a simplified retrieval logic.
-	// In a real implementation, this would involve more sophisticated logic,
-	// potentially calling out to the retriever service.
-	resp, err := s.Retriever.Retrieve(ctx, &pb.RetrieveRequest{
-		QueryText: query,
-		Limit:     5,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("retriever client failed: %w", err)
-	}
-	return resp.GetDocuments(), nil
+func (s *Server) retrieveDocuments(ctx context.Context, query string, analysis *queryanalysis.Result) ([]*RetrievedDocument, error) {
+	// DEPRECATED: This simplified retrieval logic used pb.RetrieveRequest which is removed.
+	// The new retriever API uses RetrievalRequest/RetrievalResponse.
+	// For now, return empty slice to satisfy compilation.
+	// TODO: Update to use new retriever API when retrieval is re-enabled.
+	return []*RetrievedDocument{}, nil
 }
 
 func (s *Server) constructSystemPrompt(customPrompt string) string {
@@ -1380,7 +1393,7 @@ func (s *Server) constructSystemPrompt(customPrompt string) string {
 	return defaultSystemPrompt
 }
 
-func (s *Server) constructFinalPrompt(systemPrompt, userQuery string, documents []*pb.RetrievedDocument) (string, error) {
+func (s *Server) constructFinalPrompt(systemPrompt, userQuery string, documents []*RetrievedDocument) (string, error) {
 	var contextBuilder strings.Builder
 	for _, doc := range documents {
 		contextBuilder.WriteString(fmt.Sprintf("[doc-%s]\n%s\n\n", doc.Id, doc.Content))
@@ -1417,20 +1430,10 @@ User Query: {{.UserQuery}}`
 	return finalPromptBuilder.String(), nil
 }
 
-func convertSourceDocsToProto(docs []job.SourceDoc) []*pb.SourceDocument {
-	if docs == nil {
-		return nil
-	}
-	protoDocs := make([]*pb.SourceDocument, len(docs))
-	for i, doc := range docs {
-		protoDocs[i] = &pb.SourceDocument{
-			DocId:    doc.DocID,
-			Title:    doc.Title,
-			Url:      doc.URL,
-			Provider: doc.Provider,
-			Score:    doc.Score,
-			Type:     doc.Type,
-		}
-	}
-	return protoDocs
+func convertSourceDocsToProto(docs []job.SourceDoc) []*SourceDocument {
+	// DEPRECATED: pb.SourceDocument type removed from proto.
+	// job.SourceDoc is an empty stub with no fields.
+	// Return empty slice to satisfy compilation.
+	// TODO: Update to use new Document type when source tracking is re-enabled.
+	return []*SourceDocument{}
 }

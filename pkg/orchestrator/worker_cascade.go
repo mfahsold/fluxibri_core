@@ -1,3 +1,5 @@
+//go:build deprecated_llmd_api
+
 package orchestrator
 
 import (

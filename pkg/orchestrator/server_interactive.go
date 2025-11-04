@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+//go:build deprecated_llmd_api
+
 package orchestrator
 
 import (
