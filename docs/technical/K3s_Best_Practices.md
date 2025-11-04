@@ -1,3 +1,9 @@
+---
+title: "K3s Deployment: Best Practices and Troubleshooting Guide"
+summary: Secure registry authentication and common deployment issues for multi-node K3s clusters
+updated: 2025-11-03
+---
+
 # K3s Deployment: Best Practices and Troubleshooting Guide
 
 This document provides a set of best practices and solutions for common issues encountered when deploying applications to a multi-node K3s cluster, with a focus on image management.

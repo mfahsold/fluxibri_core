@@ -1,3 +1,9 @@
+---
+title: "K3s Best Practices: Monitoring and Logging with the PLG Stack"
+summary: Resource-efficient monitoring using Prometheus, Loki, and Grafana for K3s clusters
+updated: 2025-11-03
+---
+
 # K3s Best Practices: Monitoring and Logging with the PLG Stack
 
 After deploying your applications, the next critical step is to set up monitoring and logging. Without visibility into your cluster and workloads, troubleshooting becomes incredibly difficult. For a lightweight yet powerful solution on K3s, the **Prometheus, Loki, and Grafana (PLG)** stack is an excellent choice.

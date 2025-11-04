@@ -1,3 +1,9 @@
+---
+title: "K3s Deployment Best Practices: GitOps with FluxCD"
+summary: Modern GitOps workflow for K3s using FluxCD for declarative cluster management
+updated: 2025-11-03
+---
+
 # K3s Deployment Best Practices: GitOps with FluxCD
 
 This document expands on the best practices for K3s by introducing GitOps, a modern paradigm for managing your cluster's lifecycle declaratively.

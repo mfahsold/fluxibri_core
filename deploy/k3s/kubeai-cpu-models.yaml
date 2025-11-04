@@ -1,0 +1,84 @@
+---
+# KubeAI CPU Worker Model Configuration
+# Replaces llm-d deployment with CPU-only vLLM backend
+#
+# This configuration deploys Qwen2.5-0.5B-Instruct using vLLM's CPU backend
+# for inference on worker nodes without GPU acceleration.
+#
+# Requirements:
+# - 4+ CPU cores per replica
+# - 4GB+ RAM per replica
+# - HuggingFace token (optional, for gated models)
+#
+# Reference: https://www.kubeai.org/docs/
+
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: qwen2-5-0-5b-cpu
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    app.kubernetes.io/component: model
+    backend: vllm
+    device: cpu
+spec:
+  # Model metadata
+  features:
+    - TextGeneration
+  owner: Qwen
+  url: hf://Qwen/Qwen2.5-0.5B-Instruct
+  
+  # Backend configuration
+  engine: VLLM                    # Use vLLM inference engine (NOTE: must be "VLLM" not "vLLM")
+  resourceProfile: cpu-x86:1      # 1 x86_64 CPU replica (avoids ARM64 exec format error)
+  
+  # Scaling configuration
+  minReplicas: 1                  # Always keep 1 replica running
+  maxReplicas: 2                  # Scale up to 2 for load
+  targetRequests: 100             # Scale when >100 requests queued
+  scaleDownDelaySeconds: 300      # Wait 5 min before scaling down
+  
+  # vLLM CPU-specific arguments
+  args:
+    - --device=cpu                # Force CPU device (critical for non-GPU nodes)
+    - --dtype=float16             # Use FP16 for better CPU performance
+    - --max-model-len=2048        # Context window (adjust based on RAM)
+    - --enforce-eager             # Disable CUDA graph (not available on CPU)
+    - --max-num-seqs=4            # Batch size (adjust for CPU throughput)
+    - --trust-remote-code         # Allow custom model code from HF
+  
+  # NOTE: KubeAI Model CRD does not support nodeSelector or resources fields directly
+  # Use resourceProfile instead (cpu:4 = 4 CPU cores + proportional memory)
+  # For node affinity, use KubeAI's global nodeSelector in Helm values
+
+---
+# Optional: TinyLlama model for even faster CPU inference
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: tinyllama-1-1b-cpu
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: vllm
+    device: cpu
+spec:
+  features:
+    - TextGeneration
+  owner: TinyLlama
+  url: hf://TinyLlama/TinyLlama-1.1B-Chat-v1.0
+  engine: VLLM
+  resourceProfile: cpu-x86:1      # 1 x86_64 CPU replica (avoids ARM64 exec format error)
+  minReplicas: 0                  # Scale from zero
+  maxReplicas: 2
+  targetRequests: 100
+  scaleDownDelaySeconds: 300
+  args:
+    - --device=cpu
+    - --dtype=float16
+    - --max-model-len=2048
+    - --enforce-eager
+    - --max-num-seqs=4
+    - --trust-remote-code
+
