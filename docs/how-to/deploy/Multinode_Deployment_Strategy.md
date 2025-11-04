@@ -82,19 +82,25 @@ This document outlines the **phased deployment strategy** for building a distrib
 - [x] Fix llama.cpp build system (BUILD_SHARED_LIBS=OFF)
 - [x] Create worker node setup documentation
 
-**Current State**:
+**Current State** (Updated 2025-11-04):
 ```bash
 $ kubectl get nodes
 NAME           STATUS   ROLES                  AGE   VERSION
 raspillm8850   Ready    control-plane,master   57m   v1.33.5+k3s1
 ```
 
-**K3s Join Token**: 
+**K3s Join Token** (⚠️ ROTATE BEFORE PRODUCTION):
 ```
 K103907265a2a49343e08f40293e49cc59b051967530824c85e1fde397002100a4c::server:964424c81f0d81db2e33100f0c4d288c
 ```
 
 **Coordinator URL**: `https://192.168.1.13:6443`
+
+**Complete Configuration**: See `docs/transfer.md` for:
+- Full kubeconfig with certificates
+- GitHub Personal Access Token
+- SSH setup instructions
+- Security notes
 
 ---
 

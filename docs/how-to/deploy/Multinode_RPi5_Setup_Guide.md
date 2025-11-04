@@ -1,27 +1,33 @@
 ---
-title: "Multi-Node Setup: Raspberry Pi 5 + Laptop"
-summary: Step-by-step guide for deploying Fluxibri with RPi5 as main orchestrator and laptop as GPU worker
-updated: 2025-10-31
+title: "Multi-Node Setup: Raspberry Pi 5 + Workers"
+summary: Step-by-step guide for deploying Fluxibri with RPi5 as coordinator and worker nodes (RPi5 #2, AMD Laptop, or other hardware)
+updated: 2025-11-04
 ---
 
-# Multi-Node Deployment: Raspberry Pi 5 + Laptop
+# Multi-Node Deployment: Raspberry Pi 5 + Workers
+
+> **⚠️ SECURITY NOTE**: This guide contains **actual K3s join tokens and configuration** for development/testing.  
+> **CRITICAL**: Rotate all tokens, passwords, and keys before production deployment!  
+> See `docs/transfer.md` for current credentials (gitignored, not committed to public repos).
 
 ## 🎯 What You'll Build
 
-**Two machines working together as one AI inference system**:
+**Multiple machines working together as one AI inference system**:
 
-| Machine | Role | Services | Performance |
-|---------|------|----------|-------------|
-| **Raspberry Pi 5** | Brain (Coordinator) | Orchestrator, Redis, API Server | Lightweight tasks (1-3 tok/s) |
-| **Laptop** | Muscle (GPU Worker) | GPU-accelerated workers | Heavy tasks (10-30 tok/s) |
+| Machine                        | Role                | Services                                    | Performance                   |
+| ------------------------------ | ------------------- | ------------------------------------------- | ----------------------------- |
+| **Raspberry Pi 5**             | Brain (Coordinator) | Orchestrator, Redis, API Server, K3s Server | Lightweight tasks (1-3 tok/s) |
+| **RPi5 #2 / Laptop / Desktop** | Muscle (Worker)     | CPU/GPU-accelerated workers, K3s Agent      | Heavy tasks (10-30 tok/s)     |
 
 **Benefits**:
-- ✅ **Energy Efficient**: RPi5 handles small tasks 24/7 (~5W), laptop GPU only for heavy work
-- ✅ **Fault Tolerant**: If laptop sleeps, RPi5 keeps serving light requests
-- ✅ **Scalable**: Add more RPi5 or GPU workers easily
+- ✅ **Energy Efficient**: RPi5 coordinator handles small tasks 24/7 (~5W), workers only for heavy work
+- ✅ **Fault Tolerant**: If workers sleep, RPi5 keeps serving light requests
+- ✅ **Scalable**: Add more workers easily (RPi5, laptop, desktop, any K3s-compatible hardware)
 - ✅ **Fast**: Automatic routing to fastest available worker
 
 **Total Setup Time**: ~2-3 hours (includes RPi5 preparation + build time)
+
+**📚 Quick Reference**: For tokens/keys/configuration, see [`docs/transfer.md`](../../transfer.md)
 
 ---
 
@@ -47,13 +53,13 @@ updated: 2025-10-31
 
 ### Time Budget
 
-| Phase | Duration | Can Skip? |
-|-------|----------|-----------|
-| 1. Network Setup | 15 min | ❌ Required |
-| 2. RPi5 System Prep | 30 min | ✅ If already configured |
-| 3. RPi5 Build & Deploy | 60 min | ❌ Required (one-time) |
-| 4. Laptop Worker Setup | 20 min | ❌ Required |
-| 5. Testing & Validation | 10 min | ❌ Required |
+| Phase                   | Duration | Can Skip?               |
+| ----------------------- | -------- | ----------------------- |
+| 1. Network Setup        | 15 min   | ❌ Required              |
+| 2. RPi5 System Prep     | 30 min   | ✅ If already configured |
+| 3. RPi5 Build & Deploy  | 60 min   | ❌ Required (one-time)   |
+| 4. Laptop Worker Setup  | 20 min   | ❌ Required              |
+| 5. Testing & Validation | 10 min   | ❌ Required              |
 
 **Total**: ~2h 15min (or ~1h if RPi5 already configured)
 
@@ -67,10 +73,11 @@ updated: 2025-10-31
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│                Local Network (192.168.2.0/24)                        │
+│                Local Network (192.168.1.0/24)                        │
 │                                                                       │
 │  ┌─────────────────────────────────────────────────────────────┐    │
-│  │  🧠 Raspberry Pi 5 (192.168.2.50) - BOSS                    │    │
+│  │  🧠 Raspberry Pi 5 (192.168.1.13) - COORDINATOR             │    │
+│  │  Hostname: raspiLlm8850                                      │    │
 │  ├──────────────────────────────────────────────────────────────┤   │
 │  │  Services Running:                                           │    │
 │  │  📊 Redis (port 6379)        → Worker registry/job queue    │    │
@@ -79,33 +86,42 @@ updated: 2025-10-31
 │  │  🔍 Retriever (port 9001)    → RAG/search engine            │    │
 │  │  🧮 Embed Server (port 8125) → Text embeddings              │    │
 │  │  ⚡ Worker Micro (CPU-only)  → Handles light tasks          │    │
+│  │  ☸️  K3s Server (port 6443)  → Kubernetes control-plane     │    │
 │  └──────────────────────────────────────────────────────────────┘    │
 │                           ▲                                           │
-│                           │ gRPC + Redis Registry                     │
+│                           │ gRPC + Redis Registry + K3s              │
 │                           │ (Workers phone home to register)          │
 │                           │                                           │
 │  ┌─────────────────────────▼──────────────────────────────────┐      │
-│  │  💪 Laptop (192.168.2.109) - WORKER                        │      │
+│  │  💪 RPi5 #2 / AMD Laptop - WORKER                          │      │
+│  │  IP: TBD (assign during setup)                              │    │
 │  ├──────────────────────────────────────────────────────────────┤    │
 │  │  Services Running:                                           │    │
-│  │  🚀 Worker Small (GPU)  → Medium-sized models (7B params)   │    │
-│  │  🦾 Worker Big (GPU)    → Large models (14B+ params)        │    │
-│  │  📡 Connects to Redis:  redis://192.168.2.50:6379           │    │
-│  │  📡 Registers with:     orchestrator://192.168.2.50:9000    │    │
+│  │  🚀 Worker Small (CPU/GPU) → Medium models (7B params)      │    │
+│  │  🦾 Worker Big (CPU/GPU)   → Large models (14B+ params)     │    │
+│  │  📡 Connects to Redis:  redis://192.168.1.13:6379           │    │
+│  │  📡 Registers with:     orchestrator://192.168.1.13:9000    │    │
+│  │  ☸️  K3s Agent         → Joins cluster at 192.168.1.13:6443 │    │
 │  └──────────────────────────────────────────────────────────────┘    │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
 **How It Works**:
 
-1. **User sends request** → `http://192.168.2.50:8100/v1/chat/completions`
+1. **User sends request** → `http://192.168.1.13:8100/v1/chat/completions`
 2. **API Server forwards** → Orchestrator (port 9000)
 3. **Orchestrator checks Redis** → "Which workers are alive and capable?"
 4. **Orchestrator routes job**:
    - Small query (tier: micro) → RPi5 CPU worker
-   - Medium query (tier: small) → Laptop GPU worker (small)
-   - Large query (tier: big) → Laptop GPU worker (big)
+   - Medium query (tier: small) → Worker node (small)
+   - Large query (tier: big) → Worker node (big)
 5. **Worker generates tokens** → Streams back to Orchestrator → Client
+
+**📋 Current Configuration** (as of 2025-11-04):
+- **Coordinator IP**: `192.168.1.13` (raspiLlm8850)
+- **K3s Join Token**: See `docs/transfer.md` (rotate before production!)
+- **SSH**: ✅ Enabled on coordinator
+- **GitHub PAT**: See `docs/transfer.md` (rotate before production!)
 
 ---
 
@@ -115,9 +131,10 @@ updated: 2025-10-31
 START
   │
   ├─► Phase 1: Network Setup (15 min)
-  │    ├─ Set static IPs (RPi5: 192.168.2.50, Laptop: 192.168.2.109)
-  │    ├─ Open firewall ports
-  │    └─ Test connectivity (ping)
+  │    ├─ Verify coordinator IP: 192.168.1.13 (already configured!)
+  │    ├─ Assign static IP to worker node (recommended)
+  │    ├─ Open firewall ports (6379, 9000, 9001, 8100, 6443)
+  │    └─ Test connectivity (ping 192.168.1.13)
   │
   ├─► Phase 2: RPi5 Preparation (30 min, skip if already done)
   │    ├─ Update system packages

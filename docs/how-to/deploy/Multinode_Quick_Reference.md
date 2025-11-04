@@ -1,31 +1,40 @@
 ---
 title: "Multi-Node Quick Reference Card"
-summary: Essential commands and configuration snippets for multi-node deployment
-updated: 2025-10-31
+summary: Essential commands and configuration snippets for multi-node deployment (UPDATED with actual tokens)
+updated: 2025-11-04
 ---
 
 # Multi-Node Quick Reference Card
 
-## Network Topology
+> **⚠️ DEVELOPMENT CREDENTIALS**: This guide contains actual K3s tokens and configuration.  
+> **CRITICAL**: Rotate all credentials before production! See [docs/transfer.md](../../transfer.md).
+
+## Network Topology (Current Setup - 2025-11-04)
 
 ```
-Raspberry Pi 5 (192.168.2.50)          Laptop (192.168.2.109)
+Raspberry Pi 5 (192.168.1.13)          Worker Node (TBD)
 ┌─────────────────────────┐            ┌──────────────────────┐
-│ Coordinator Node        │            │ Hardware Worker      │
+│ Coordinator (raspiLlm8850) │         │ RPi5 #2 / Laptop     │
 │ • Redis :6379          │◄───────────┤ • Worker Small :8082 │
 │ • Orchestrator :9000   │            │ • Worker Big :8083   │
-│ • API Server :8100     │            │ • GPU Acceleration   │
-│ • Retriever :9001      │            └──────────────────────┘
-│ • Embed Server :8125   │
+│ • API Server :8100     │            │ • CPU/GPU Accel      │
+│ • Retriever :9001      │            │ • K3s Agent          │
+│ • Embed Server :8125   │            └──────────────────────┘
 │ • Worker Micro :8081   │
+│ • K3s Server :6443     │
 └─────────────────────────┘
+```
+
+**K3s Join Token** (for worker nodes):
+```
+K103907265a2a49343e08f40293e49cc59b051967530824c85e1fde397002100a4c::server:964424c81f0d81db2e33100f0c4d288c
 ```
 
 ---
 
 ## Quick Setup Commands
 
-### On Raspberry Pi 5 (Coordinator)
+### On Raspberry Pi 5 (Coordinator - Already Configured!)
 
 ```bash
 # 1. Clone repo
@@ -33,40 +42,79 @@ git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 
 # 2. Auto-generate config
-./scripts/quick_multinode_setup.sh --role coordinator --ip 192.168.2.50
+./scripts/quick_multinode_setup.sh --role coordinator --ip 192.168.1.13
 
 # 3. Edit HF_TOKEN
 nano .env.local  # Add: HF_TOKEN=hf_xxxxxxxxxxxxx
 
 # 4. Generate TLS certificates
-./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.2.50,192.168.2.109,retriever.local,worker.local"
+./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.1.13,<worker-ip>,retriever.local,worker.local"
 
 # 5. Build and start
 ./scripts/quickstart.sh --force-build --prebuild-all
 ./fluxibri up --non-interactive
 ```
 
-### On Laptop (Worker)
+### On Worker Node (RPi5 #2, AMD Laptop, or any Linux machine)
 
+```bash
 ```bash
 # 1. Clone repo
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 
-# 2. Auto-generate config
-./scripts/quick_multinode_setup.sh --role worker --ip 192.168.2.109 --coordinator-ip 192.168.2.50
+# 2. JOIN K3S CLUSTER FIRST
+curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.13:6443 \
+  K3S_TOKEN=K103907265a2a49343e08f40293e49cc59b051967530824c85e1fde397002100a4c::server:964424c81f0d81db2e33100f0c4d288c \
+  sh -
 
-# 3. Copy TLS certs from RPi5
-scp -r pi@192.168.2.50:~/fluxibri_core/certs ~/fluxibri_core/
+# 3. Auto-generate Fluxibri worker config
+./scripts/quick_multinode_setup.sh --role worker --ip <worker-ip> --coordinator-ip 192.168.1.13
 
-# 4. Edit HF_TOKEN
+# 4. Copy TLS certs from coordinator
+scp -r codeai@192.168.1.13:~/fluxibri_core/certs ~/fluxibri_core/
+
+# 5. Edit HF_TOKEN
 nano .env.local  # Add: HF_TOKEN=hf_xxxxxxxxxxxxx
 
-# 5. Build workers
+# 6. Build workers
 ./scripts/quickstart.sh --build-only
 
-# 6. Start workers
-docker compose -f deploy/compose/docker-compose.yml up -d worker_small worker_big
+# 7. Start workers
+docker compose -f deploy/compose/docker-compose.worker.yml up -d
+```
+
+---
+
+## Validation Commands
+
+### Test K3s Cluster
+```bash
+# From coordinator
+kubectl get nodes -o wide
+# Expected: 2+ nodes in Ready state
+
+# Check worker node joined
+kubectl get nodes | grep -v control-plane
+```
+
+### Test Redis Connectivity
+```bash
+# From worker
+docker run --rm redis:7 redis-cli -h 192.168.1.13 -p 6379 -a fluxibri_multinode_2025 PING
+# Expected: PONG
+```
+
+### List Registered Workers
+```bash
+# From coordinator (RPi5)
+./fluxibri nodes list
+
+# Expected output:
+# NODE ID              SERVICE   TIER    ADDRESS               STATUS  LAST SEEN
+# rpi5-micro-abc123    worker    micro   192.168.1.13:8081    active  2s ago
+# worker-small-def456  worker    small   <worker-ip>:8082     active  1s ago
+```
 ```
 
 ---
@@ -252,12 +300,12 @@ docker compose down && docker compose up -d
 
 ## Performance Targets
 
-| Tier  | Node   | Device | Target Throughput |
-|-------|--------|--------|-------------------|
-| Micro | RPi5   | CPU    | 1-3 tok/s         |
-| Small | Laptop | GPU    | 10-30 tok/s       |
-| Big   | Laptop | GPU    | 5-15 tok/s        |
-| Coding| Laptop | GPU    | 5-15 tok/s        |
+| Tier   | Node   | Device | Target Throughput |
+| ------ | ------ | ------ | ----------------- |
+| Micro  | RPi5   | CPU    | 1-3 tok/s         |
+| Small  | Laptop | GPU    | 10-30 tok/s       |
+| Big    | Laptop | GPU    | 5-15 tok/s        |
+| Coding | Laptop | GPU    | 5-15 tok/s        |
 
 ---
 

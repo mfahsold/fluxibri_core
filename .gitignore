@@ -412,3 +412,4 @@ nohup.out
 
 # Environment-specific overrides (never commit!)
 .env.local
+docs/transfer.md
