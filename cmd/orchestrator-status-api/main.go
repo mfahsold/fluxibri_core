@@ -32,6 +32,7 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 )
@@ -461,6 +462,17 @@ func main() {
 		os.Exit(1)
 	}
 	defer logging.Shutdown()
+
+	if addr, err := metrics.Start(":"+config.PrometheusPort(), nil); err != nil {
+		logging.Logger.Sugar().Warnf("metrics exporter failed to start: %v", err)
+	} else {
+		logging.Logger.Sugar().Infow("metrics exporter started", "addr", addr)
+		defer func() {
+			if stopErr := metrics.Stop(context.Background()); stopErr != nil {
+				logging.Logger.Sugar().Warnf("metrics exporter shutdown error: %v", stopErr)
+			}
+		}()
+	}
 
 	// Get port from environment (default: 9002)
 	port := viper.GetInt("STATUS_API_PORT")

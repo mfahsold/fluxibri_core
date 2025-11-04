@@ -1,0 +1,115 @@
+{
+  "version": "1.0.0",
+  "description": "Open WebUI Configuration for Fluxibri - Applied automatically on startup",
+  "ui": {
+    "default_locale": "en-US",
+    "default_models": ["llmd-micro", "llmd-small", "llmd-big", "llmd-coding", "llmd-ocr"],
+    "default_prompt_suggestions": [
+      {
+        "title": ["Help me study", "vocabulary for a college entrance exam"],
+        "content": "Help me study vocabulary: write a sentence for me to fill in the blank, and I'll try to pick the correct option."
+      },
+      {
+        "title": ["Give me ideas", "for what to do with my kids' art"],
+        "content": "What are 5 creative things I could do with my kids' art? I don't want to throw them away, but it's also so much clutter."
+      },
+      {
+        "title": ["Tell me a fun fact", "about the Roman Empire"],
+        "content": "Tell me a random fun fact about the Roman Empire"
+      },
+      {
+        "title": ["Show me a code snippet", "of a website's sticky header"],
+        "content": "Show me a code snippet of a website's sticky header in CSS and JavaScript."
+      },
+      {
+        "title": ["Explain options trading", "if I'm familiar with buying and selling stocks"],
+        "content": "Explain options trading in simple terms if I'm familiar with buying and selling stocks."
+      },
+      {
+        "title": ["Overcome procrastination", "give me tips"],
+        "content": "Could you start by asking me about instances when I procrastinate the most and then give me some suggestions to overcome it?"
+      },
+      {
+        "title": ["Search the web", "for latest Kubernetes features"],
+        "content": "Search the web for the latest features in Kubernetes 1.30 and summarize them."
+      },
+      {
+        "title": ["Find technical solution", "for Docker networking"],
+        "content": "Search for solutions to Docker container networking issues and provide step-by-step troubleshooting."
+      }
+    ]
+  },
+  "models": {
+    "default": "llmd-big",
+    "ollama": {
+      "base_url": "http://ollama:11434",
+      "api_key": ""
+    },
+    "openai": {
+      "base_url": "http://api_server:8100/v1",
+      "api_key": "dummy"
+    }
+  },
+  "audio": {
+    "stt": {
+      "engine": "whisper",
+      "model": "whisper-1"
+    },
+    "tts": {
+      "engine": "openai",
+      "model": "tts-1",
+      "voice": "alloy"
+    }
+  },
+  "images": {
+    "engine": "openai",
+    "enabled": false
+  },
+  "rag": {
+    "enabled": true,
+    "web_search": {
+      "enabled": true,
+      "engine": "searxng",
+      "searxng": {
+        "query_url": "http://searxng:8080/search?q=<query>&format=json",
+        "result_count": 10,
+        "concurrent_requests": 10
+      }
+    },
+    "content_extraction": {
+      "engine": "tika"
+    },
+    "chunk_size": 500,
+    "chunk_overlap": 100,
+    "template": "Use the following context as your learned knowledge, inside <context></context> XML tags.\n<context>\n    [context]\n</context>\n\nWhen answering:\n- Base your answer on the provided context\n- Cite sources using [Source: URL or Title]\n- If information is incomplete, clearly state what is missing\n- For technical queries, prioritize accuracy over completeness\n- Synthesize information from multiple sources when available\n\nQuestion: [query]",
+    "embedding": {
+      "engine": "ollama",
+      "model": "nomic-embed-text",
+      "batch_size": 1
+    },
+    "retrieval": {
+      "top_k": 5,
+      "relevance_threshold": 0.0,
+      "hybrid_search": true
+    },
+    "reranking": {
+      "enabled": false,
+      "model": ""
+    }
+  },
+  "auth": {
+    "default_user_role": "user",
+    "enable_signup": true,
+    "enable_login_form": true,
+    "enable_api_key": true
+  },
+  "admin": {
+    "enable_admin_chat_access": false,
+    "enable_community_sharing": false
+  },
+  "privacy": {
+    "enable_message_rating": true,
+    "enable_google_analytics": false,
+    "anonymized_telemetry": false
+  }
+}

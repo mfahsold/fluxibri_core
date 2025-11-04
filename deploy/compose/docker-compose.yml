@@ -68,6 +68,7 @@ services:
         --retriever-ca /app/certs/ca.crt
     environment:
       <<: *container-env
+      PROM_PORT: "9600"
       # TEMPORARY: Disable TLS for Cline testing (2025-10-30)
       WORKER_INSECURE: "1"  # Skip TLS verification for all gRPC connections
       # Unset SERVER cert paths
@@ -112,6 +113,7 @@ services:
       - "${API_SERVER_PORT:-8100}:8100"
     environment:
       <<: *container-env
+      PROM_PORT: "9601"
       # TEMPORARY: Bypass TLS for Cline testing (2025-10-30)
       GRPC_INSECURE: "1"
       # Unset TLS_CERT/TLS_KEY to prevent loading relative paths from .env.local
@@ -136,6 +138,7 @@ services:
       - "${STATUS_API_PORT:-9002}:9002"
     environment:
       <<: *container-env
+      PROM_PORT: "9605"
       # Status API Configuration
       STATUS_API_PORT: "${STATUS_API_PORT:-9002}"
       STATUS_API_CORS_ENABLED: "${STATUS_API_CORS_ENABLED:-true}"
@@ -164,6 +167,7 @@ services:
       - "${MCP_GATEWAY_PORT:-8200}:8200"
     environment:
       <<: *container-env
+      PROM_PORT: "9606"
       # MCP Gateway Configuration
       MCP_GATEWAY_PORT: "${MCP_GATEWAY_PORT:-8200}"
       # Orchestrator connection for distributed MCP tool execution
@@ -211,6 +215,7 @@ services:
     working_dir: /app
     environment:
       <<: *container-env
+      PROM_PORT: "9602"
       # TEMPORARY: Disable TLS for Cline testing (2025-10-30)
       WORKER_INSECURE: "1"
       # Override paths to use absolute paths in container
@@ -258,6 +263,7 @@ services:
         condition: service_started
     environment:
       <<: *container-env
+      PROM_PORT: "9603"
       # Unset TLS_CERT/TLS_KEY to prevent loading relative paths from .env.local
       # latentreasoner uses GRPC_CERT_FILE/GRPC_KEY_FILE for server certs
       TLS_CERT: ""
@@ -290,6 +296,7 @@ services:
         condition: service_started
     environment:
       <<: *container-env
+      PROM_PORT: "9604"
       RETRIEVER_INSECURE: "1"
       EMBED_ONNX_MODEL: /models/embeddings/all-MiniLM-L6-v2_quantized.onnx
       FLUXIBRI_BACKEND: ${FLUXIBRI_BACKEND:-ollama}
@@ -360,25 +367,25 @@ services:
       # Configure Open WebUI to use Fluxibri's llm-d API server
       OPENAI_API_BASE_URL: "http://api_server:8100/v1"
       OPENAI_API_KEY: "dummy"  # llm-d doesn't require authentication
-      
+
       # WebUI configuration
       WEBUI_NAME: "${WEBUI_NAME:-Fluxibri llm-d Gateway}"
       WEBUI_URL: "${WEBUI_URL:-http://localhost:3000}"
       WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:-change-this-secret-key-in-production}"
-      
+
       # User Management (Local Setup - Security Best Practices)
       DEFAULT_USER_ROLE: "${DEFAULT_USER_ROLE:-user}"  # Auto-activate users (not "pending")
       ENABLE_SIGNUP: "${ENABLE_SIGNUP:-true}"  # Allow user registration
       ENABLE_LOGIN_FORM: "true"  # Enable password-based login
-      
+
       # Privacy & Security
       ENABLE_ADMIN_CHAT_ACCESS: "${ENABLE_ADMIN_CHAT_ACCESS:-false}"  # Admins don't see other chats
       ENABLE_COMMUNITY_SHARING: "false"  # Disable external sharing
       BYPASS_MODEL_ACCESS_CONTROL: "false"  # Enforce model permissions
-      
+
       # Default models from llm-d tiers + specialized models
       DEFAULT_MODELS: "llmd-micro,llmd-small,llmd-big,llmd-coding,llmd-ocr"
-      
+
       # Redis configuration (for config caching) - override .env.local
       REDIS_URL: "redis://redis:6379/0"
       REDIS_HOST: "redis"
@@ -393,11 +400,46 @@ services:
       # Enable Ollama direct connection (for Phase 1 testing)
       ENABLE_OLLAMA_API: "true"
       OLLAMA_BASE_URL: "http://ollama:11434"
-      # Optional: Enable RAG features
+
+      # ============================================================================
+      # RAG & Web Search Configuration (Optimized for Quality)
+      # Based on official Open WebUI documentation and best practices
+      # ============================================================================
+
+      # Web Search Integration (SearxNG)
       ENABLE_RAG_WEB_SEARCH: "${ENABLE_RAG_WEB_SEARCH:-true}"
       RAG_WEB_SEARCH_ENGINE: "${RAG_WEB_SEARCH_ENGINE:-searxng}"
-      RAG_WEB_SEARCH_RESULT_COUNT: "${RAG_WEB_SEARCH_RESULT_COUNT:-5}"
-      SEARXNG_QUERY_URL: "${SEARXNG_QUERY_URL:-http://searxng:8080/search?q=<query>}"
+      RAG_WEB_SEARCH_RESULT_COUNT: "${RAG_WEB_SEARCH_RESULT_COUNT:-10}"  # Increased for better quality
+      RAG_WEB_SEARCH_CONCURRENT_REQUESTS: "${RAG_WEB_SEARCH_CONCURRENT_REQUESTS:-10}"  # Parallel search
+      SEARXNG_QUERY_URL: "${SEARXNG_QUERY_URL:-http://searxng:8080/search?q=<query>&format=json}"
+
+      # RAG Document Processing Configuration
+      # Content Extraction
+      CONTENT_EXTRACTION_ENGINE: "${CONTENT_EXTRACTION_ENGINE:-tika}"  # Options: tika, unstructured
+
+      # Text Splitting & Chunking
+      RAG_TEXT_SPLITTER: "${RAG_TEXT_SPLITTER:-RecursiveCharacterTextSplitter}"
+      CHUNK_SIZE: "${CHUNK_SIZE:-500}"  # Balanced for context and precision
+      CHUNK_OVERLAP: "${CHUNK_OVERLAP:-100}"  # 20% overlap for continuity
+
+      # Embedding Configuration
+      RAG_EMBEDDING_ENGINE: "${RAG_EMBEDDING_ENGINE:-ollama}"
+      RAG_EMBEDDING_MODEL: "${RAG_EMBEDDING_MODEL:-nomic-embed-text}"
+      RAG_EMBEDDING_OPENAI_BATCH_SIZE: "${RAG_EMBEDDING_OPENAI_BATCH_SIZE:-1}"
+
+      # Search & Retrieval Settings
+      RAG_TOP_K: "${RAG_TOP_K:-5}"  # Top K results for retrieval
+      RAG_RELEVANCE_THRESHOLD: "${RAG_RELEVANCE_THRESHOLD:-0.0}"  # Minimum relevance score
+      ENABLE_RAG_HYBRID_SEARCH: "${ENABLE_RAG_HYBRID_SEARCH:-true}"  # BM25 + vector search
+
+      # Reranking Configuration (improves result quality)
+      RAG_RERANKING_MODEL: "${RAG_RERANKING_MODEL:-}"  # Optional: CrossEncoder model
+      ENABLE_RAG_LOCAL_WEB_FETCH: "${ENABLE_RAG_LOCAL_WEB_FETCH:-true}"
+
+      # Context Window Configuration (CRITICAL for web search quality)
+      # Default Ollama context is 2048 which is too small for web content
+      # Minimum 8192 recommended, 16384+ ideal for complex web pages
+      OLLAMA_NUM_CTX: "${OLLAMA_NUM_CTX:-16384}"  # Override per-model if needed
     volumes:
       - open_webui_data:/app/backend/data
     depends_on:
@@ -421,6 +463,102 @@ services:
       timeout: 10s
       retries: 3
       start_period: 45s  # Increased: Open WebUI needs 15-30s for DB migration
+
+  prometheus:
+    <<: *fluxibri-service
+    profiles: [ "monitoring" ]
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v2.54.0}
+    ports:
+      - "${PROMETHEUS_HOST_PORT:-9090}:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ../../deploy/configs/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../infra/monitoring/energy.rules.yml:/etc/prometheus/rules/energy.rules.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis-exporter:
+    <<: *fluxibri-service
+    profiles: [ "monitoring" ]
+    image: ${REDIS_EXPORTER_IMAGE:-oliver006/redis_exporter:v1.60.0}
+    environment:
+      REDIS_ADDR: "redis:6379"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  grafana:
+    <<: *fluxibri-service
+    profiles: [ "monitoring" ]
+    image: ${GRAFANA_IMAGE:-grafana/grafana:11.2.0}
+    ports:
+      - "${GRAFANA_HOST_PORT:-3001}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-admin}"
+      GF_SERVER_ROOT_URL: "${GRAFANA_ROOT_URL:-http://localhost:3001}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_INSTALL_PLUGINS: "${GRAFANA_INSTALL_PLUGINS:-}"
+    depends_on:
+      prometheus:
+        condition: service_started
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../../deploy/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ../../deploy/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../../deploy/dashboards:/var/lib/grafana/dashboards:ro
+
+  postgres-n8n:
+    <<: *fluxibri-service
+    profiles: [ "automation" ]
+    image: ${N8N_POSTGRES_IMAGE:-postgres:15-alpine}
+    environment:
+      POSTGRES_DB: "${N8N_DB_NAME:-n8n}"
+      POSTGRES_USER: "${N8N_DB_USER:-n8n}"
+      POSTGRES_PASSWORD: "${N8N_DB_PASSWORD:?N8N_DB_PASSWORD required}"
+    volumes:
+      - n8n_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    <<: *fluxibri-service
+    profiles: [ "automation" ]
+    image: ${N8N_IMAGE:-n8nio/n8n:latest}
+    ports:
+      - "${N8N_HOST_PORT:-5678}:5678"
+    depends_on:
+      postgres-n8n:
+        condition: service_healthy
+    environment:
+      TZ: "${TZ:-UTC}"
+      N8N_HOST: "${N8N_HOST:-localhost}"
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: "${N8N_PROTOCOL:-http}"
+      N8N_BASIC_AUTH_ACTIVE: "${N8N_BASIC_AUTH_ACTIVE:-true}"
+      N8N_BASIC_AUTH_USER: "${N8N_BASIC_AUTH_USER:-fluxibri}"
+      N8N_BASIC_AUTH_PASSWORD: "${N8N_BASIC_AUTH_PASSWORD:?N8N_BASIC_AUTH_PASSWORD required}"
+      N8N_ENCRYPTION_KEY: "${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY required}"
+      WEBHOOK_URL: "${N8N_WEBHOOK_URL:-}"
+      EXECUTIONS_MODE: "${N8N_EXECUTIONS_MODE:-regular}"
+      DB_TYPE: "postgresdb"
+      DB_POSTGRESDB_HOST: "postgres-n8n"
+      DB_POSTGRESDB_PORT: "5432"
+      DB_POSTGRESDB_DATABASE: "${N8N_DB_NAME:-n8n}"
+      DB_POSTGRESDB_USER: "${N8N_DB_USER:-n8n}"
+      DB_POSTGRESDB_PASSWORD: "${N8N_DB_PASSWORD}"
+      N8N_METRICS: "${N8N_METRICS:-false}"
+    volumes:
+      - n8n_data:/home/node/.n8n
 
   # vLLM GPU-accelerated backend (llm-d integration)
   # Requires: NVIDIA GPU with CUDA support
@@ -505,6 +643,10 @@ volumes:
   redis_data:
   searxng_data:
   open_webui_data:
+  prometheus_data:
+  grafana_data:
+  n8n_postgres_data:
+  n8n_data:
 
 networks:
   fluxibri_net:

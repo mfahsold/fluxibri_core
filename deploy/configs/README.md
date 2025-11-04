@@ -1,7 +1,7 @@
 ---
 title: "Deployment Configuration Files"
 summary: Centralized configuration for Redis, Prometheus, and Promtail services
-updated: 2025-10-01
+updated: 2025-11-04
 ---
 
 # Deployment Configuration Files
@@ -46,36 +46,36 @@ timeout 0
 ---
 
 ### `prometheus.yml`
-**Purpose:** Prometheus monitoring configuration.
-
-**Used by:**
-- `deploy/compose/docker-compose.yml` (Prometheus service, profile: monitoring)
+**Purpose:** Prometheus monitoring configuration (monitoring profile).
 
 **Key features:**
-- Scrapes Fluxibri services (orchestrator, workers, retriever)
-- 15s scrape interval
-- 30-day data retention (configured in compose command args)
-- Load recording/alerting rules from `infra/monitoring/`
+- Scrapes every Fluxibri service via static configs that label each target (e.g., `service=orchestrator`, `service=api_server`).
+- Default cadence: `scrape_interval` and `evaluation_interval` set to 15 seconds.
+- Includes infrastructure exporters (`redis-exporter:9121`) and Prometheus self-scrape.
+- Alert rules are loaded from `/etc/prometheus/rules/energy.rules.yml` (mounted from `infra/monitoring/energy.rules.yml`).
 
-**Monitored endpoints:**
+**Example snippet:**
 ```yaml
-scrape_configs:
-  - job_name: 'orchestrator'
-    static_configs:
-      - targets: ['orchestrator:9090']
-  - job_name: 'worker_small'
-    static_configs:
-      - targets: ['worker_small:9091']
-  - job_name: 'retriever'
-    static_configs:
-      - targets: ['retriever:9092']
+- job_name: "api_server"
+  static_configs:
+    - targets: ["api_server:9601"]
+      labels:
+        service: "api_server"
+        component: "ingress"
 ```
 
 **Customization:**
-- Edit scrape configs to add new services
-- Adjust `scrape_interval` and `evaluation_interval` for performance
-- Add recording/alerting rules in `infra/monitoring/*.yml`
-- See [Monitoring Guide](../../docs/technical/guides/Monitoring.md)
+- Add new services by extending the `static_configs` list with the service name and metrics port.
+- Adjust retention (`PROMETHEUS_RETENTION`) or host port (`PROMETHEUS_HOST_PORT`) via environment variables before launching the monitoring profile.
+- See the [Monitoring Guide](../../docs/technical/guides/Monitoring.md) for dashboard integration.
+
+### Grafana provisioning
+Provisioning files live under `deploy/grafana/provisioning/`:
+
+- `datasources/prometheus.yaml` registers the Prometheus data source (`uid: fluxibri-prom`).
+- `dashboards/fluxibri.yaml` watches `/var/lib/grafana/dashboards` and refreshes every 30 seconds.
+
+The Docker Compose monitoring profile mounts both directories so dashboards such as `deploy/dashboards/fluxibri_cluster_overview.json` load automatically on startup.
 
 ---
 
@@ -123,6 +123,9 @@ docker compose --profile monitoring up -d
 
 # Start with logging
 docker compose --profile logging up -d
+
+# Automation (n8n + Postgres)
+docker compose --profile automation up -d n8n
 
 # Full stack with observability
 docker compose --profile single --profile monitoring --profile logging up -d

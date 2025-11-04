@@ -47,6 +47,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	websvc "github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
@@ -663,6 +664,17 @@ func main() {
 	logPath := filepath.Join("/app", "logs", "latentreasoner.log")
 	if err := logging.InitWithFileFormat("info", logPath, "json"); err != nil {
 		log.Fatalf("Logger initialization failed: %v", err)
+	}
+
+	if addr, err := metrics.Start(":"+config.PrometheusPort(), nil); err != nil {
+		logging.Logger.Sugar().Warnf("metrics exporter failed to start: %v", err)
+	} else {
+		logging.Logger.Sugar().Infow("metrics exporter started", "addr", addr)
+		defer func() {
+			if stopErr := metrics.Stop(context.Background()); stopErr != nil {
+				logging.Logger.Sugar().Warnf("metrics exporter shutdown error: %v", stopErr)
+			}
+		}()
 	}
 
 	// Initialize latent panel store

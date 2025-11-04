@@ -1,72 +1,55 @@
 ---
 title: "Fluxibri Core"
-summary: "Production-ready AI orchestration with energy-aware scheduling, OpenAI compatibility, and Open Web UI integration"
+summary: "Production-ready AI orchestration with Kubernetes, energy-aware scheduling, and Open Web UI."
 version: "v0.0.1"
-updated: "2025-10-28"
-status: "87% Complete - Production Release Candidate (llm-d Distributed Architecture)"
+updated: "2025-11-04"
+status: "90% Complete - Production Release Candidate"
 ---
 
 # Fluxibri Core v0.0.1
 
-**Distributed AI Orchestration Platform** - Production-ready system for distributed AI inference with:
-- 🎯 **llm-d Distributed Inference** - Kubernetes-native worker pools with automatic load balancing
-- ⚡ **Energy-Aware Scheduling** - Renewable-biased worker selection based on real-time energy signals
-- 🔌 **OpenAI-Compatible API** - Drop-in replacement with `/v1/chat/completions`, `/v1/embeddings`, etc.
-- 🎨 **Open Web UI Integration** - ChatGPT-like interface at `localhost:3000`
-- 🧠 **Advanced Reasoning** - Distributed RAG embedding, latent space steering, web research, cascade fallback
-- 🐳 **Container-Native** - Production-ready Docker Compose + Kubernetes deployment
+**A production-ready, distributed AI orchestration platform.** Fluxibri provides a complete, container-native environment for deploying and managing language models with a focus on reliability, energy efficiency, and ease of use.
 
-## 📊 Implementation Status
+- 🎯 **Kubernetes-Native Deployment**: Deploys robustly on K3s with Helm for production workloads.
+- 🔌 **OpenAI-Compatible API**: Drop-in replacement for OpenAI tools, available at `/v1/chat/completions`.
+- 🎨 **Integrated Web UI**: Comes with a pre-configured Open Web UI for a ChatGPT-like experience.
+- 🧠 **Advanced Reasoning**: Features include RAG, web search (SearxNG), and robust configuration patterns.
+- 🐳 **Docker & K3s Support**: Flexible deployment options for local development and production.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  FLUXIBRI v0.0.1 - IMPLEMENTATION STATUS                │
-├─────────────────────────────────────────────────────────┤
-│  Overall Progress:  ████████████████████░░░  87%        │
-│                                                          │
-│  ✅ Core Infrastructure         100% (Production Ready) │
-│  ✅ API & Backends              95%  (OpenAI Compatible)│
-│  ✅ Orchestration & Cascade     100% (Fully Functional) │
-│  ✅ Service Discovery           100% (Redis-based)      │
-│  ✅ Docker Deployment           100% (Production Ready) │
-│  ⚠️  CLI Tool                   30%  (20h remaining)    │
-│  ⚠️  Testing Infrastructure     30%  (60h remaining)    │
-│  ⚠️  Documentation              40%  (40h remaining)    │
-└─────────────────────────────────────────────────────────┘
+## 🚀 Deployment Paths
 
-Target: v0.1.0 Production Release - December 15, 2025
-Remaining Work: 180-220 hours (4-6 weeks)
-```
+Choose the path that best fits your needs.
 
-**Key Insight:** Fluxibri is **far more complete** than documentation suggests. Most of the "v2.0 architecture" has been implemented in v0.0.1. Remaining work is polish, testing, and documentation updates.
+### 1. Local Development (Docker Compose)
 
-## 🎯 Quick Start
-
-Choose your path:
-
-| I want to... | Command | Time |
-|--------------|---------|------|
-| **Deploy locally** | `./scripts/quickstart.sh` | 15 min |
-| **Use the API** | `curl http://localhost:8100/v1/chat/completions` | Now |
-| **Try the Web UI** | `http://localhost:3000` (Open Web UI) | Now |
-| **Understand architecture** | Read [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | 20 min |
-| **See roadmap** | Read [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) | 15 min |
-| **Start developing** | See [Developer Onboarding](#developer-onboarding) below | 30 min |
-
-### Installation (3 Steps)
+The fastest way to get started on your local machine.
 
 ```bash
-# 1. Clone repository
+# 1. Clone the repository
 git clone https://github.com/mfahsold/fluxibri_core.git && cd fluxibri_core
 
-# 2. Configure (add Hugging Face token)
+# 2. Configure your Hugging Face token
 echo "HF_TOKEN=hf_your_token_here" >> .env.local
 
-# 3. Install & start
+# 3. Install and start the entire stack
 ./scripts/quickstart.sh && ./fluxibri up
 ```
 
-**Done!** API available at `http://localhost:8100`
+- **Web UI**: `http://localhost:3000`
+- **API Endpoint**: `http://localhost:8100/v1`
+
+### 2. Production Deployment (Kubernetes/K3s)
+
+For a scalable, multi-node production setup, follow our comprehensive Kubernetes guide. This guide covers the entire process, from setting up a K3s cluster to deploying Fluxibri with idempotent configurations.
+
+**➡️ Canonical Guide: [K3s Production Deployment Guide](docs/how-to/deploy/K3s_Production_Deployment_Guide.md)**
+
+This guide includes:
+- K3s cluster setup on Raspberry Pi and other nodes.
+- Helm-based deployment of Fluxibri and its components (KubeAI, Open WebUI).
+- **Idempotent configuration** for Open WebUI using `ConfigMaps`.
+- Integration of web search with a local SearxNG instance.
+- Troubleshooting and best practices learned from real-world deployment.
 
 ## 💡 Version Clarity: v0.0.1 vs "v2.0"
 
@@ -74,22 +57,20 @@ echo "HF_TOKEN=hf_your_token_here" >> .env.local
 
 **Answer:**
 
-| Term | What It Means | How to Use It |
-|------|---------------|---------------|
-| **v0.0.1** | Current implementation version (code, releases) | `git tag`, versioning, user-facing |
-| **"v2.0"** | Architecture concept/strategy (planning docs) | Architecture discussions only |
-| **Reality** | v0.0.1 implements 87% of "v2.0" architecture | They're the same system! |
+| Term        | What It Means                                    | How to Use It                      |
+| ----------- | ------------------------------------------------ | ---------------------------------- |
+| **v0.0.1**  | Current implementation version (code, releases)  | `git tag`, versioning, user-facing |
+| **"v2.0"**  | Architecture concept/strategy (planning docs)    | Architecture discussions only      |
+| **Reality** | v0.0.1 implements 90% of the "v2.0" architecture | They're the same system!           |
 
-**Key Documents:**
-- **Current State:** [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) - What's implemented now
-- **Future Plan:** [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) - Path to v0.1.0
-- **Architecture:** [`docs/v2.0/architecture.md`](docs/v2.0/architecture.md) - Technical design (mostly built)
+**TL;DR:** Use **v0.0.1** everywhere. "v2.0" is the architectural vision, which is now largely implemented.
 
-**TL;DR:** Use "v0.0.1" everywhere. "v2.0" is just the architecture concept, not a version number.
+## 📚 Full Documentation Index
 
-**📚 Complete Documentation:** See **[docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)** for all guides, references, and architectural docs.
+For a complete list of all guides, references, and architectural documents, please see:
+**[docs/DOCUMENTATION_INDEX.md](docs/DOCUMENTATION_INDEX.md)**
 
-## 🏗️ What's Production-Ready (87%)
+## 🏗️ What's Production-Ready (90%)
 
 ### ✅ Core Infrastructure (100% Complete)
 
@@ -260,13 +241,13 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 ### Essential Reading
 
-| Document | Purpose | Length | Priority |
-|----------|---------|--------|----------|
-| **This README** | Overview, quick start | 400 lines | **START HERE** |
-| [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | Gap analysis (planned vs actual) | 2,500 lines | **Critical** |
-| [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) | Week-by-week plan to v0.1.0 | 3,000 lines | **Critical** |
-| [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md) | Prioritized task list | 2,800 lines | High |
-| [`INDEX.md`](INDEX.md) | Documentation navigation | 120 lines | Reference |
+| Document                                                                              | Purpose                          | Length      | Priority       |
+| ------------------------------------------------------------------------------------- | -------------------------------- | ----------- | -------------- |
+| **This README**                                                                       | Overview, quick start            | 400 lines   | **START HERE** |
+| [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md)                       | Gap analysis (planned vs actual) | 2,500 lines | **Critical**   |
+| [`IMPLEMENTATION_ROADMAP.md`](docs/archive/implementations/IMPLEMENTATION_ROADMAP.md) | Week-by-week plan to v0.1.0      | 3,000 lines | **Critical**   |
+| [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md)                                    | Prioritized task list            | 2,800 lines | High           |
+| [`INDEX.md`](INDEX.md)                                                                | Documentation navigation         | 120 lines   | Reference      |
 
 ### Technical Documentation
 
@@ -360,13 +341,13 @@ docker compose build
 
 ### Key Files for Developers
 
-| File | Purpose |
-|------|---------|
-| [`AGENTS.md`](AGENTS.md) | **READ FIRST** - Project conventions and AI assistant guidelines |
-| [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | Current implementation status |
-| [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md) | Prioritized tasks (P0-P3) |
-| `Makefile` | Build commands |
-| `deploy/compose/docker-compose.yml` | Main deployment config |
+| File                                                            | Purpose                                                          |
+| --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [`AGENTS.md`](AGENTS.md)                                        | **READ FIRST** - Project conventions and AI assistant guidelines |
+| [`DELTA_ANALYSIS.md`](docs/archive/strategic/DELTA_ANALYSIS.md) | Current implementation status                                    |
+| [`DEVELOPMENT_BACKLOG.md`](DEVELOPMENT_BACKLOG.md)              | Prioritized tasks (P0-P3)                                        |
+| `Makefile`                                                      | Build commands                                                   |
+| `deploy/compose/docker-compose.yml`                             | Main deployment config                                           |
 
 ### Package Overview
 

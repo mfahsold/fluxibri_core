@@ -1,7 +1,7 @@
 ---
 title: "K3s Best Practices: Monitoring and Logging with the PLG Stack"
 summary: Resource-efficient monitoring using Prometheus, Loki, and Grafana for K3s clusters
-updated: 2025-11-03
+updated: 2025-11-04
 ---
 
 # K3s Best Practices: Monitoring and Logging with the PLG Stack
@@ -40,5 +40,15 @@ This stack provides a comprehensive, open-source, and Kubernetes-native solution
         *   A graph of active jobs over time (from Prometheus).
         *   A gauge showing current CPU and Memory usage (from Prometheus).
         *   A log panel showing the latest logs from the orchestrator pod, which you can filter by level (e.g., `level=error`) (from Loki).
+
+### Ready-Made Fluxibri Dashboard
+
+To skip the manual layout work, import the curated dashboard at `docs/monitoring/grafana/fluxibri-kubeai-overview-dashboard.json` into Grafana. It highlights:
+
+*   Node health (CPU, memory, load, and ready state) so you can spot stressed hardware quickly.
+*   Namespace-scoped pod metrics (CPU, memory, and restart counters) filtered through dashboard variables.
+*   vLLM workload KPIs (concurrent requests, request rate, p95 time to first token, and output token throughput) that map directly to Fluxibri orchestration goals.
+
+The dashboard refreshes every 30 seconds by default and expects the standard Prometheus data source used elsewhere in this guide.
 
 By implementing the PLG stack, you gain deep insights into your Fluxibri deployment, enabling proactive problem-solving and performance optimization without relying on any external services or complex CI/CD pipelines.

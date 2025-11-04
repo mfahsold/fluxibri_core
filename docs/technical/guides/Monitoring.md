@@ -1,129 +1,72 @@
-# Monitoring
+---
+title: "Monitoring"
+summary: Prometheus exporters, Grafana provisioning, and dashboards for the Fluxibri stack
+updated: 2025-11-04
+---
 
-Tiny pulses reveal the hummingbird's heartbeat. Each Fluxibri component
-exposes Prometheus metrics so you can watch your cluster flutter in real
-time.
+Fluxibri ships first-class observability: every service exposes a Prometheus endpoint, the Docker stack includes Prometheus, Grafana, and exporters, and dashboards are provisioned automatically. Follow the steps below to keep the control plane, inference services, and infrastructure in view.
 
-# # Exporter setup
+## Exporter Setup
 
-Set `PROM_PORT` for every process. The orchestrator and all workers
-expose metrics with the Prometheus Go client library. When the variable
-is present each binary starts an HTTP server on
-`http://localhost:$PROM_PORT/metrics`. The API bridge and doc server now
-do the same so dashboards can track external requests. Set the port to
-`0` for an ephemeral assignment. The exporter is idempotent, so repeated
-`metrics.Start(":0", nil)` calls during tests won't conflict. The
-`fluxibri up` helper now assigns free ports automatically, so manual
-configuration is only required when launching the services individually.
-Call `metrics.Stop()` to gracefully shut down the exporter when your
-service exits or when tests finish.
+- Set `PROM_PORT` per process. Each binary calls `metrics.Start(":"+config.PrometheusPort(), nil)` and binds the HTTP exporter to that port. The Docker Compose file assigns dedicated ports (`orchestrator:9600`, `api_server:9601`, `retriever:9602`, `latentreasoner:9603`, `embed_server:9604`, `status_api:9605`, `mcp_gateway:9606`).  
+- Leave tests at `PROM_PORT=0` to request an ephemeral port; the exporter is idempotent so repeated calls do not collide.  
+- On shutdown, every service invokes `metrics.Stop()` to drain the HTTP server gracefully. This keeps Prometheus from reporting stale series during restarts.
 
-# # Compose stack
+## Docker Compose Profile
 
-Spin up Prometheus, Grafana and Loki with
-`docker compose -f docker-compose.monitoring.yml up -d`. The stack
-mounts `prometheus.yml` and the dashboard JSON files under
-`infra/monitoring/`. Point your browser to `http://localhost:3000` and
-log in with the default `admin`/`admin` credentials. Prometheus listens
-on port `9090` while Loki exposes its API on `3100`.
+Enable the monitoring stack with the dedicated profile:
 
-``` yaml
-services:
-  prometheus:
-    image: prom/prometheus:v2.52.0
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    ports:
-      - "9090:9090"
-  grafana:
-    image: grafana/grafana:10.2.3
-    ports:
-      - "3000:3000"
-    depends_on:
-      - prometheus
-  loki:
-    image: grafana/loki:2.9.0
-    command: -config.file=/etc/loki/local-config.yaml
-    ports:
-      - "3100:3100"
+```bash
+docker compose --profile monitoring up -d prometheus grafana redis-exporter
 ```
 
-# # Grafana dashboard
+The `prometheus` service mounts `deploy/configs/prometheus.yml` and the energy alert rules. `redis-exporter` publishes Redis health, while Grafana runs on `${GRAFANA_HOST_PORT:-3001}`. Tune credentials through `.env` (`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`) so the first login does not rely on defaults.
 
-Import `infra/monitoring/fluxibri_workers_dashboard.json` for worker
-metrics, `infra/monitoring/fluxibri_orchestrator_dashboard.json` for
-scheduling statistics and
-`infra/monitoring/fluxibri_scheduler_dashboard.json` for task runtimes.
-`infra/monitoring/fluxibri_health_dashboard.json` combines the
-`health_status` gauge with the most common worker graphs so you can
-glance at node health in one place.
+## Grafana Provisioning
 
-# # Prometheus rules
+Grafana best practices (see Grafana Docs → Administration → Provisioning, November 2025) recommend provisioning data sources and dashboards via `/etc/grafana/provisioning`. We follow that guidance:
 
-Prometheus loads alert rules via the `rule_files` option. Add the energy
-alert file to your configuration so sudden power spikes trigger a
-warning:
+- `deploy/grafana/provisioning/datasources/prometheus.yaml` defines a default Prometheus data source (`uid: fluxibri-prom`).  
+- `deploy/grafana/provisioning/dashboards/fluxibri.yaml` watches `/var/lib/grafana/dashboards` and refreshes every 30 seconds.  
+- Dashboards are stored in `deploy/dashboards/`. Grafana loads them automatically when the container starts.
 
-``` yaml
-rule_files:
-  - infra/monitoring/energy.rules.yml
+## Cluster Dashboard
+
+`deploy/dashboards/fluxibri_cluster_overview.json` is the canonical “single pane” for all services. It includes:
+
+- Service availability (`up` metric) with one line per service.  
+- CPU seconds, RSS memory, and goroutine counts filtered by the `$service` template variable.  
+- Orchestrator job throughput and Redis exporter health.  
+- A refresh interval of 30 seconds to balance latency vs. load.
+
+After `docker compose --profile monitoring up`, open `http://localhost:${GRAFANA_HOST_PORT:-3001}` and log in with your configured admin credentials. The dashboard appears under the **Fluxibri** folder.
+
+## Prometheus Configuration
+
+`deploy/configs/prometheus.yml` scrapes every service with explicit `service` labels so dashboards and alerts can group by role:
+
+```yaml
+scrape_configs:
+  - job_name: "orchestrator"
+    static_configs:
+      - targets: ["orchestrator:9600"]
+        labels:
+          service: "orchestrator"
+          component: "control-plane"
 ```
 
-Reload Prometheus after saving the change to activate the
-`UnexpectedEnergyUsageRise` alert.
+The configuration also scrapes `redis-exporter:9121` and `prometheus:9090`. Alert rules live in `/etc/prometheus/rules/energy.rules.yml`, mounted from `infra/monitoring/energy.rules.yml`.
 
-# # Memvid metrics
+## Legacy Dashboards
 
-Memvid delta compactions now emit `memvid_compactions_total`. Track this
-counter alongside the existing
-`memvid_operation_duration_seconds{operation="compact"}` histogram to
-spot stores that churn too often. Production dashboards plot the counter
-as a rate per hour so unexpected spikes flag aggressive fragment
-rotation or failing compactions.
+Older dashboards in `infra/monitoring/*.json` are kept for reference but considered archived. The new Grafana provisioning path replaces manual imports of `fluxibri_workers_dashboard.json`, `fluxibri_orchestrator_dashboard.json`, and `fluxibri_health_dashboard.json`.
 
-Latent panel persistence also exposes fresh signals:
+## Advanced Metrics
 
--   `latent_panel_evicted_persist_total` counts successfully persisted
-    panel snapshots.
--   `latent_panel_persist_duration_seconds` /
-    `latent_panel_hydrate_duration_seconds` track Redis round-trip time
-    for persisting/hydrating panels.
--   `latent_panel_hydrate_total` shows how often cold cache misses
-    restored a session from Redis.
+- `memvid_compactions_total` and `memvid_operation_duration_seconds{operation="compact"}` continue to highlight vector-store churn. Review them when troubleshooting retrieval skew.  
+- Latent reasoning emits panel persistence metrics (`latent_panel_persist_duration_seconds`, `latent_panel_hydrate_total`) for debugging Warp-Core integration.  
+- Structured logging can still ship to Loki: set `LOG_FORMAT=json` for services where log aggregation matters.
 
-# # Structured logging
+## Desktop & Auxiliary Views
 
-Enable JSON output across all services when shipping logs to Loki or
-similar collectors:
-
-``` bash
-LOG_FORMAT=json ./worker_big
-```
-
-Every binary checks `LOG_FORMAT` during startup and switches the encoder
-accordingly.
-
-# # Health dashboard
-
-The collector in `pkg/healthdash` keeps tabs on all nodes. A gentle call
-to `grpc.health.v1.Health/Check` every few seconds updates the
-`health_status` metric for each orchestrator and worker. Import
-`infra/monitoring/fluxibri_health_dashboard.json` to view these gauges
-alongside the worker metrics.
-
-# # Conky and FluxiDesk
-
-*A tiny status bar beats in harmony with your dashboards.* Conky renders
-CPU and network stats locally and writes them to
-`/tmp/fluxi_metrics.json`. The new `conky_exporter` binary reads this
-file and exposes it via `/metrics` so Prometheus can scrape the values
-directly. Set `CONKY_METRICS_FILE` if the path differs from
-`/tmp/fluxi_metrics.json`. The FluxiDesk desktop client adds a
-**Monitor** tab that embeds these dashboards for offline use. Adjust
-`GRAFANA_URL` when Grafana runs elsewhere.
-
-------------------------------------------------------------------------
-
-Takeaway: use the provided dashboards to track worker throughput and
-orchestrator scheduling at a glance while Conky and FluxiDesk keep
-metrics close at hand.
+The Conky exporter (`cmd/conky_exporter`) exposes `/metrics` for lightweight host monitoring. FluxiDesk embeds the Grafana dashboards; set `GRAFANA_URL` in the desktop client if Grafana runs on a remote host.

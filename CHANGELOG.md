@@ -104,6 +104,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Impact**: Reduces configuration reload from ~20 commands to 1, eliminates DRY violations, prevents common mistakes (restart without --force-recreate, hardcoded values)
   - **References**: `scripts/reload_config.sh`, `docs/how-to/operations/Configuration_Management.md`, `docs/llm/Configuration_Reload_Quick_Reference.md`, AGENTS.md
 
+- **FEAT: Monitoring Stack Refresh** - 2025-11-04
+  - **Problem**: Monitoring relied on deprecated worker targets, shared metrics ports, and manual Grafana imports.
+  - **Solution**: Instrumented retriever, latent reasoner, embed server, status API, and MCP gateway with the shared metrics exporter; assigned unique `PROM_PORT` values in Docker Compose; added Prometheus, Grafana, and Redis exporter services under the `monitoring` profile; provisioned Prometheus datasources and dashboards automatically.
+  - **Impact**: A single `docker compose --profile monitoring up -d` command deploys a fully configured observability stack featuring the new Fluxibri Cluster Overview dashboard with per-service labels.
+  - **Reference**: `deploy/configs/prometheus.yml`, `deploy/dashboards/fluxibri_cluster_overview.json`, `docs/technical/guides/Monitoring.md`
+
+- **FEAT: n8n Automation Stack** - 2025-11-04
+  - **Problem**: Operators lacked a supported way to run a low-code frontend in front of Fluxibri and KubeAI APIs.
+  - **Solution**: Added the `automation` docker compose profile (Postgres + n8n), documented setup/hardening steps, and refreshed the integration plan with compose instructions.
+  - **Impact**: Teams can boot `docker compose --profile automation up -d n8n`, secure credentials via `.env.local`, and follow the runbook for proxying, backups, workflow versioning, and KubeAI integration.
+  - **Reference**: `deploy/compose/docker-compose.yml`, `docs/how-to/n8n_Setup.md`, `docs/how-to/n8n_Frontend_Integration_Plan.md`, `docs/how-to/n8n_KubeAI_Workflow.md`, `AGENTS.md`
+
+- **DOCS: KubeAI Raspberry Pi Optimization** - 2025-11-04
+  - **Problem**: No canonical tuning guide for running KubeAI CPU workers on resource-constrained Raspberry Pi 5 nodes.
+  - **Solution**: Documented OS preparation, swap sizing, cooling, cgroup flags, llama.cpp build flags, and monitoring checks tailored to 16 GB Pi setups.
+  - **Impact**: Enables consistent onboarding of additional Pi workers with shared model caches and predictable latency.
+  - **Reference**: `docs/how-to/deploy/KubeAI_RPi5_Optimization.md`
+
+### Changed
+
+- **CHG: SearxNG Helm Hardening** - 2025-11-04
+  - **Problem**: Previous chart embedded a static secret key, lacked rate limiting, and required editing templates to adjust settings.
+  - **Solution**: Added managed secret support, exposed configuration through `values.yaml`, enabled memory-based limiter, and set default resource requests/limits.
+  - **Impact**: Safer defaults (unique secret key), easier upgrades, and predictable resource usage for search workloads.
+  - **Reference**: `deploy/k3s/searxng/templates/*`, `deploy/k3s/searxng/values.yaml`
+
 - **FEAT: Model Context Protocol (MCP) Integration for llm-d** - 2025-10-29
   - **Problem**: No standardized way to connect LLMs to external tools and data sources; web research required manual API integration
   - **Solution**: Implemented industry-standard MCP server with OpenAPI gateway for Open WebUI compatibility

@@ -19,12 +19,14 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/mcp"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"go.uber.org/zap"
 )
 
 const (
 	defaultPort            = "8200"
 	defaultOrchestratorAddr = "orchestrator:9091"
+	defaultMetricsPort     = "9606"
 )
 
 func main() {
@@ -40,6 +42,21 @@ func main() {
 	port := os.Getenv("MCP_GATEWAY_PORT")
 	if port == "" {
 		port = defaultPort
+	}
+
+	metricsPort := strings.TrimSpace(os.Getenv("PROM_PORT"))
+	if metricsPort == "" {
+		metricsPort = defaultMetricsPort
+	}
+	if addr, err := metrics.Start(":"+metricsPort, nil); err != nil {
+		logger.Warnw("metrics exporter failed to start", "error", err)
+	} else {
+		logger.Infow("metrics exporter started", "addr", addr)
+		defer func() {
+			if stopErr := metrics.Stop(context.Background()); stopErr != nil {
+				logger.Warnw("metrics exporter shutdown error", "error", stopErr)
+			}
+		}()
 	}
 
 	// Get orchestrator address (for future distributed execution)

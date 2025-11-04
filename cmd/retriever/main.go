@@ -20,6 +20,7 @@ import (
 
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/retriever"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
@@ -84,6 +85,17 @@ func RunE() error {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Shutdown()
+
+	if addr, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err != nil {
+		logging.Logger.Sugar().Warnf("metrics exporter failed to start: %v", err)
+	} else {
+		logging.Logger.Sugar().Infow("metrics exporter started", "addr", addr)
+		defer func() {
+			if stopErr := metrics.Stop(context.Background()); stopErr != nil {
+				logging.Logger.Sugar().Warnf("metrics exporter shutdown error: %v", stopErr)
+			}
+		}()
+	}
 
 	// Validate critical embedding configuration early (fail-fast on misconfiguration)
 	if err := cfgpkg.ValidateEmbeddingConfig(); err != nil {

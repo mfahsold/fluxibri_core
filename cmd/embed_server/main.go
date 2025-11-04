@@ -205,6 +205,17 @@ func main() {
 		}()
 	}
 
+	if addr, err := metrics.Start(":"+config.PrometheusPort(), nil); err != nil {
+		logging.Logger.Sugar().Warnf("metrics exporter failed to start: %v", err)
+	} else {
+		logging.Logger.Sugar().Infow("metrics exporter started", "addr", addr)
+		defer func() {
+			if stopErr := metrics.Stop(context.Background()); stopErr != nil {
+				logging.Logger.Sugar().Warnf("metrics exporter shutdown error: %v", stopErr)
+			}
+		}()
+	}
+
 	var sopts []grpc.ServerOption
 	if creds, err := loadCreds(addr, ca, cert, key, insecureFlag); err == nil {
 		sopts = append(sopts, grpc.Creds(creds))

@@ -133,6 +133,11 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
     - ❌ **NEVER** hardcode values in docker-compose.yml that should come from `.env` (violates DRY)
     - ✅ **ALWAYS** use `docker inspect <container> --format='{{range .Config.Env}}...'` to verify env vars
     - ✅ **ALWAYS** use `./scripts/reload_config.sh` after editing `.env` or `.env.local`
+- **n8n Automation Frontend (2025-11-04)**: n8n + Postgres live under the `automation` docker compose profile.
+  - **Profile usage**: `docker compose --profile automation up -d n8n`.
+  - **Secrets**: Set `N8N_BASIC_AUTH_PASSWORD`, `N8N_ENCRYPTION_KEY`, and `N8N_DB_PASSWORD` in `.env.local`; never commit them.
+  - **Docs**: Follow `docs/how-to/n8n_Setup.md` for configuration, reverse proxy, backups, and workflow export/versioning guidance. Use `docs/how-to/n8n_KubeAI_Workflow.md` for KubeAI integration specifics.
+  - **Workflows**: Export to `infra/n8n/workflows/` using `n8n export:workflow` so changes remain auditable.
 - **Configuration Management (DRY/KISS - CANONICAL PATTERN)**:
   - **Single Source of Truth**: Use **EXACTLY 2 .env files** (+ 1 template):
     1. `/.env` - Production defaults for all deployments (tracked in git for team consistency)
