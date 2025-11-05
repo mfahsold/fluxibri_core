@@ -1,0 +1,198 @@
+---
+# mcpo - MCP-to-OpenAPI Proxy for Open WebUI
+# Enables Model Context Protocol (MCP) server integration
+# Official repo: https://github.com/open-webui/mcpo
+# Docs: https://docs.openwebui.com/features/mcp/
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcpo-config
+  namespace: kubeai-system
+data:
+  config.json: |
+    {
+      "mcpServers": {
+        "fetch": {
+          "command": "npx",
+          "args": ["-y", "@modelcontextprotocol/server-fetch"]
+        },
+        "filesystem": {
+          "command": "npx",
+          "args": [
+            "-y",
+            "@modelcontextprotocol/server-filesystem",
+            "/tmp"
+          ]
+        },
+        "time": {
+          "command": "npx",
+          "args": ["-y", "@modelcontextprotocol/server-time"]
+        }
+      }
+    }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcpo
+  namespace: kubeai-system
+  labels:
+    app: mcpo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcpo
+  template:
+    metadata:
+      labels:
+        app: mcpo
+    spec:
+      containers:
+      - name: mcpo
+        image: ghcr.io/open-webui/mcpo:main
+        command: ["mcpo"]
+        args:
+          - "--config"
+          - "/app/config.json"
+          - "--port"
+          - "3000"
+          - "--host"
+          - "0.0.0.0"
+          - "--hot-reload"
+        ports:
+        - containerPort: 3000
+          name: http
+        volumeMounts:
+        - name: config
+          mountPath: /app/config.json
+          subPath: config.json
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /docs
+            port: 3000
+          initialDelaySeconds: 60
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /docs
+            port: 3000
+          initialDelaySeconds: 45
+          periodSeconds: 10
+      volumes:
+      - name: config
+        configMap:
+          name: mcpo-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcpo
+  namespace: kubeai-system
+  labels:
+    app: mcpo
+spec:
+  type: ClusterIP
+  ports:
+  - port: 3000
+    targetPort: 3000
+    protocol: TCP
+    name: http
+  selector:
+    app: mcpo
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mcpo
+  namespace: kubeai-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: mcpo.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: mcpo
+            port:
+              number: 3000
+
+---
+# CONFIGURATION INSTRUCTIONS:
+#
+# After deploying mcpo, configure MCP servers in Open WebUI:
+#
+# 1. Access Open WebUI Admin Panel:
+#    http://openwebui.fluxibri.lan → Admin Settings
+#
+# 2. Navigate to External Tools:
+#    Admin Settings → External Tools
+#
+# 3. Add MCP Server:
+#    - Click "+ (Add Server)"
+#    - Type: "MCP (Streamable HTTP)"
+#    - Name: "Fetch Tool" (or custom name)
+#    - Server URL: http://mcpo.kubeai-system.svc.cluster.local:3000/fetch
+#    - Auth: None (internal service)
+#    - Click "Save"
+#
+# 4. Available MCP Servers (configured in config.json above):
+#
+#    a) Fetch Tool:
+#       URL: http://mcpo.kubeai-system.svc.cluster.local:3000/fetch
+#       Description: Fetch content from URLs
+#
+#    b) Filesystem Tool:
+#       URL: http://mcpo.kubeai-system.svc.cluster.local:3000/filesystem
+#       Description: Read/write files (sandboxed to /tmp)
+#
+#    c) Time Tool:
+#       URL: http://mcpo.kubeai-system.svc.cluster.local:3000/time
+#       Description: Get current time and date
+#
+# 5. Test MCP Server:
+#    In a chat, ask: "What time is it?" or "Fetch https://example.com"
+#
+# 6. Add Custom MCP Servers:
+#    Edit the ConfigMap mcpo-config and add more servers:
+#
+#    kubectl edit configmap mcpo-config -n kubeai-system
+#
+#    Then restart mcpo:
+#    kubectl rollout restart deployment mcpo -n kubeai-system
+#
+# AVAILABLE MCP SERVERS (from @modelcontextprotocol):
+# - @modelcontextprotocol/server-fetch       (Web fetching)
+# - @modelcontextprotocol/server-filesystem  (File operations)
+# - @modelcontextprotocol/server-time        (Date/time)
+# - @modelcontextprotocol/server-memory      (Persistent memory)
+# - @modelcontextprotocol/server-github      (GitHub integration)
+# - @modelcontextprotocol/server-google-maps (Maps/geocoding)
+# - @modelcontextprotocol/server-postgres    (Database access)
+#
+# Example adding GitHub MCP:
+# {
+#   "github": {
+#     "command": "npx",
+#     "args": ["-y", "@modelcontextprotocol/server-github"],
+#     "env": {
+#       "GITHUB_TOKEN": "your-github-token"
+#     }
+#   }
+# }

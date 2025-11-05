@@ -1,0 +1,226 @@
+---
+# Extended KubeAI Model Configuration
+# Adds coding models, larger models, and image/video generation
+# Created: 2025-11-05
+
+# ============================================================================
+# CODING MODELS
+# ============================================================================
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: qwen2-5-coder-7b
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: ollama
+    device: cpu-gpu
+    model-type: coding
+spec:
+  features:
+    - TextGeneration
+  owner: Qwen
+  url: ollama://qwen2.5-coder:7b
+  engine: OLlama
+  resourceProfile: cpu:2          # 2 CPU cores, will switch to gpu:1 when GPU available
+  minReplicas: 0                  # Scale from zero (large model)
+  maxReplicas: 1
+  targetRequests: 50
+  scaleDownDelaySeconds: 600      # 10 min keep-alive
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: deepseek-coder-6-7b
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: ollama
+    device: cpu-gpu
+    model-type: coding
+spec:
+  features:
+    - TextGeneration
+  owner: DeepSeek
+  url: ollama://deepseek-coder:6.7b
+  engine: OLlama
+  resourceProfile: cpu:2
+  minReplicas: 0
+  maxReplicas: 1
+  targetRequests: 50
+  scaleDownDelaySeconds: 600
+
+# ============================================================================
+# GENERAL PURPOSE MODELS (Larger)
+# ============================================================================
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: qwen2-5-7b
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: ollama
+    device: cpu-gpu
+    model-type: general
+spec:
+  features:
+    - TextGeneration
+  owner: Qwen
+  url: ollama://qwen2.5:7b
+  engine: OLlama
+  resourceProfile: cpu:2
+  minReplicas: 0
+  maxReplicas: 2
+  targetRequests: 100
+  scaleDownDelaySeconds: 600
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: llama3-2-3b
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: ollama
+    device: cpu-gpu
+    model-type: general
+spec:
+  features:
+    - TextGeneration
+  owner: Meta
+  url: ollama://llama3.2:3b
+  engine: OLlama
+  resourceProfile: cpu:1
+  minReplicas: 0
+  maxReplicas: 2
+  targetRequests: 100
+  scaleDownDelaySeconds: 300
+
+# ============================================================================
+# IMAGE GENERATION (Stable Diffusion)
+# ============================================================================
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: stable-diffusion-xl
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: comfyui
+    device: gpu
+    model-type: image-generation
+spec:
+  features:
+    - ImageGeneration
+  owner: StabilityAI
+  url: hf://stabilityai/stable-diffusion-xl-base-1.0
+  engine: DiffusionEngine
+  resourceProfile: gpu:1          # Requires GPU (ROCm/Vulkan)
+  minReplicas: 0
+  maxReplicas: 1
+  targetRequests: 10
+  scaleDownDelaySeconds: 1800     # 30 min keep-alive (slow cold start)
+  # GPU-specific configuration
+  args:
+    - --backend=rocm                # Use ROCm for AMD GPUs
+    - --precision=fp16              # Half precision for speed
+    - --attention-mode=flash        # Flash attention for efficiency
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: stable-diffusion-turbo
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: comfyui
+    device: gpu
+    model-type: image-generation
+spec:
+  features:
+    - ImageGeneration
+  owner: StabilityAI
+  url: hf://stabilityai/sdxl-turbo
+  engine: DiffusionEngine
+  resourceProfile: gpu:1
+  minReplicas: 0
+  maxReplicas: 1
+  targetRequests: 20
+  scaleDownDelaySeconds: 1800
+  args:
+    - --backend=rocm
+    - --precision=fp16
+    - --steps=4                     # Turbo = 4 steps only
+
+# ============================================================================
+# VIDEO GENERATION (Experimental)
+# ============================================================================
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: stable-video-diffusion
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: comfyui
+    device: gpu
+    model-type: video-generation
+spec:
+  features:
+    - VideoGeneration
+  owner: StabilityAI
+  url: hf://stabilityai/stable-video-diffusion-img2vid-xt
+  engine: VideoDiffusionEngine
+  resourceProfile: gpu:1          # Requires powerful GPU
+  minReplicas: 0
+  maxReplicas: 1
+  targetRequests: 5
+  scaleDownDelaySeconds: 3600     # 1 hour keep-alive (very slow cold start)
+  args:
+    - --backend=rocm
+    - --precision=fp16
+    - --max-frames=25               # Generate 25 frames (1 sec at 25fps)
+    - --vram-efficient              # Memory optimization
+
+# ============================================================================
+# NOTES FOR GPU DEPLOYMENT
+# ============================================================================
+#
+# Before GPU arrives:
+# - Coding and general models will run on CPU (resourceProfile: cpu:2)
+# - Image/Video models won't start (minReplicas: 0)
+#
+# When GPU is installed:
+# 1. Install ROCm drivers on host
+# 2. Update resourceProfile to gpu:1 for coding/general models
+# 3. Deploy GPU device plugin:
+#    kubectl apply -f deploy/k3s/gpu-device-plugin.yaml
+# 4. Models will automatically schedule on GPU nodes
+#
+# ROCm/Vulkan Backend:
+# - ROCm: For AMD GPUs (recommended for production)
+# - Vulkan: Fallback, cross-platform but slower
+# - Args --backend=rocm ensures AMD GPU acceleration
+#
+# Memory Requirements:
+# - qwen2.5-coder:7b:    ~8GB RAM (CPU) or ~4GB VRAM (GPU)
+# - stable-diffusion-xl: ~8GB VRAM minimum
+# - stable-video:        ~12GB VRAM minimum
+#
+# Testing:
+# - CPU models: Deploy immediately
+# - GPU models: Deploy when GPU hardware arrives
+#
+# ============================================================================

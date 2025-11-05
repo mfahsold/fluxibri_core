@@ -41,7 +41,7 @@ open-webui:
     - name: ENABLE_RLHF_ANNOTATION
       value: "true"
     - name: ARENA_MODELS
-      value: "qwen2-5-0-5b-ollama,tinyllama-1-1b-ollama"  # A/B test KubeAI models
+      value: "qwen2-5-0-5b-ollama,llama3-2-3b,qwen2-5-coder-7b"  # A/B test KubeAI models
 
     # ========== UX Optimizations (from existing docs) ==========
     - name: MODELS_CACHE_TTL
@@ -55,17 +55,21 @@ open-webui:
 
     # ========== Defaults ==========
     - name: DEFAULT_MODELS
-      value: "qwen2-5-0-5b-ollama,tinyllama-1-1b-ollama"
+      value: "qwen2-5-0-5b-ollama,llama3-2-3b,qwen2-5-coder-7b"
     - name: TASK_MODEL
       value: "qwen2-5-0-5b-ollama"  # For title generation
+    - name: DEFAULT_MODEL
+      value: "llama3-2-3b"  # Default chat model
 
     # ========== Authentication ==========
     - name: WEBUI_AUTH
-      value: "false"  # Or true for multi-user
+      value: "false"  # Set true for multi-user
     - name: ENABLE_SIGNUP
-      value: "false"
+      value: "true"   # Allow first user, then disable in UI
     - name: DEFAULT_USER_ROLE
       value: "user"
+    - name: ENABLE_LOGIN_FORM
+      value: "true"
 
     # ========== UI/UX ==========
     - name: SHOW_ADMIN_DETAILS
@@ -75,12 +79,53 @@ open-webui:
     - name: CHAT_RESPONSE_STREAM_DELTA_CHUNK_SIZE
       value: "5"
 
-    # ========== Disable Unused Features ==========
-    - name: ENABLE_WEB_SEARCH
-      value: "false"
+    # ========== RAG Web Search (SearXNG Integration) ==========
+    # Official docs: https://docs.openwebui.com/tutorials/web-search/searxng/
+    - name: ENABLE_RAG_WEB_SEARCH
+      value: "true"
+    - name: RAG_WEB_SEARCH_ENGINE
+      value: "searxng"
+    - name: SEARXNG_QUERY_URL
+      value: "http://searxng.kubeai-system.svc.cluster.local:8080/search?q=<query>"
+    - name: RAG_WEB_SEARCH_RESULT_COUNT
+      value: "3"
+    - name: RAG_WEB_SEARCH_CONCURRENT_REQUESTS
+      value: "10"
+
+    # ========== Image & Video Generation ==========
     - name: ENABLE_IMAGE_GENERATION
+      value: "false"  # Enable when ComfyUI is deployed
+    - name: IMAGE_GENERATION_ENGINE
+      value: "comfyui"
+    - name: AUTOMATIC_IMAGE_GENERATION
       value: "false"
+    - name: IMAGE_SIZE
+      value: "512x512"
+    - name: COMFYUI_BASE_URL
+      value: "http://comfyui.kubeai-system.svc.cluster.local:8188"
+
+    # ========== Code Execution ==========
     - name: ENABLE_CODE_EXECUTION
+      value: "false"
+
+    # ========== RAG Configuration ==========
+    - name: RAG_EMBEDDING_ENGINE
+      value: "ollama"
+    - name: RAG_EMBEDDING_MODEL
+      value: "nomic-embed-text"
+    - name: RAG_TOP_K
+      value: "5"
+    - name: CHUNK_SIZE
+      value: "1500"
+    - name: CHUNK_OVERLAP
+      value: "100"
+
+    # ========== Admin & Security ==========
+    - name: ENABLE_ADMIN_EXPORT
+      value: "true"
+    - name: ENABLE_ADMIN_CHAT_ACCESS
+      value: "true"
+    - name: SAFE_MODE
       value: "false"
 
     # ========== Fluxibri-Specific System Prompts (Phase 1.5) ==========
