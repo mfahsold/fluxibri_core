@@ -34,6 +34,9 @@ echo "HF_TOKEN=hf_your_token_here" >> .env.local
 # 3. Install and start the entire stack (Open WebUI, n8n, MCP gateway)
 ./scripts/quickstart.sh --start-stack
 
+# Quickstart will auto-generate n8n credentials (DB password, basic auth, encryption key) in .env.local
+# so n8n can start without manual secret management.
+
 # (Optional) Launch the TUI to watch services
 ./fluxibri up --quick
 ```
@@ -309,6 +312,8 @@ EOF
 
 # 4. Run automated setup (downloads models, builds images, starts docker services)
 ./scripts/quickstart.sh --start-stack
+
+# The first run writes random n8n secrets into .env.local; reuse that file on future runs to keep your automation state.
 
 # 5. (Optional) Open the TUI for status/logs
 ./fluxibri up --quick

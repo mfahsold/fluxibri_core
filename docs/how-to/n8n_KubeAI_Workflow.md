@@ -8,7 +8,7 @@ This guide extends the n8n automation stack to call the KubeAI endpoint (`https:
 
 ## 1. Configure Secrets
 
-Add the following entries to `.env.local`:
+Quickstart automatically generates database, basic-auth, and encryption secrets (`N8N_DB_PASSWORD`, `N8N_BASIC_AUTH_PASSWORD`, `N8N_ENCRYPTION_KEY`) in `.env.local` on the first run. Add the workflow-specific values below alongside those generated secrets:
 
 ```ini
 # n8n credentials for KubeAI

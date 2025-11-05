@@ -329,6 +329,17 @@ ensure_docker_registry() {
   fi
 }
 
+ensure_n8n_secrets() {
+  local db_user="${N8N_DB_USER:-n8n}"
+  local auth_user="${N8N_BASIC_AUTH_USER:-fluxibri}"
+
+  ensure_env_local_var N8N_DB_USER "$db_user"
+  ensure_secret_var N8N_DB_PASSWORD 32
+  ensure_env_local_var N8N_BASIC_AUTH_USER "$auth_user"
+  ensure_secret_var N8N_BASIC_AUTH_PASSWORD 32
+  ensure_secret_var N8N_ENCRYPTION_KEY 48
+}
+
 ensure_warp_embed_endpoint() {
   local default_endpoint="http://embed_server:8125"
   local current="${WARP_EMBED_ENDPOINT:-}"
@@ -448,6 +459,7 @@ ensure_model_paths_from_cache
 ensure_docker_tag
 ensure_docker_registry
 ensure_model_cache_absolute
+ensure_n8n_secrets
 ensure_warp_embed_endpoint
 ensure_env_compose
 # sync_env_local_to_compose removed - docker-compose reads from repo root directly

@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Quickstart pipeline forwards install-related flags to the prepare phase so prerequisite packages install automatically by default and respect `--no-install`, and refreshed the post-run guidance to use the modern `./fluxibri up --quick` flow plus health and ask validation commands.
 - Added a `--start-stack` option to `scripts/quickstart.sh` that runs `fluxibri install stack --mode docker --build=false --compose`, bringing up Open WebUI, monitoring, and the n8n automation profile in one step; the installer now auto-enables the `automation` compose profile when the required `N8N_*` secrets exist and defaults `WARP_EMBED_ENDPOINT` to `http://embed_server:8125` to eliminate compose warnings.
+- Quickstart now auto-generates n8n secrets (`N8N_DB_PASSWORD`, `N8N_BASIC_AUTH_PASSWORD`, `N8N_ENCRYPTION_KEY`) in `.env.local`, the base env files document the automation stack variables, and the README/n8n workflow guide explain the new flow.
 
 ### Fixed
 
