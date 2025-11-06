@@ -24,7 +24,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 // PicoOperations implements WorkerOperations for ultra-lightweight latent operations.

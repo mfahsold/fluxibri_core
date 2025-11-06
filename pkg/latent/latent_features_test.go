@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc"
 
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
-	orchestratorpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 func TestPanelBuilderIntegratesQuestionContextsAndStoresPanel(t *testing.T) {

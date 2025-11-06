@@ -33,7 +33,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"

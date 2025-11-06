@@ -96,7 +96,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	voice "github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/voice/vad"
-	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"

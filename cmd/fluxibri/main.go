@@ -55,7 +55,7 @@ import (
 	honeybadgerpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 	"golang.org/x/term"
 
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"

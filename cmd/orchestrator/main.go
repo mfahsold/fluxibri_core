@@ -52,7 +52,7 @@ import (
 	orchestratorpkg "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/registry"
 	honeypb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 )
 

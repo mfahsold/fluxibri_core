@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	voicepb "github.com/mfahsold/fluxibri_core/proto/fluxibri/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/spf13/cobra"

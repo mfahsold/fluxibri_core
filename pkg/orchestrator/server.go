@@ -107,7 +107,7 @@ import (
 	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
-	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	redislib "github.com/redis/go-redis/v9"

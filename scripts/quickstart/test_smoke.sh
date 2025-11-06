@@ -48,6 +48,12 @@ qs_phase_start "$phase_id" "$phase_label"
 repo_root="$(qs_repo_root)"
 cd "$repo_root"
 
+# Load .env file to check FLUXIBRI_BACKEND
+if [[ -f .env ]]; then
+  # shellcheck disable=SC1091
+  source .env
+fi
+
 if [[ -f local_env/llama_env.sh ]]; then
   # shellcheck disable=SC1091
   source local_env/llama_env.sh
@@ -59,8 +65,17 @@ if (( force == 0 )) && ! qs_sources_changed_since_stamp "$stamp" cmd pkg tests g
   exit 0
 fi
 
-if ! qs_timeout_cmd "$timeout_seconds" env NO_DOTENV=1 CGO_ENABLED=1 make test-smoke; then
-  flux_die "Smoke go tests failed"
+# Decide which test suite to run based on the backend
+if [[ "${FLUXIBRI_BACKEND:-}" == "ollama" ]] || [[ "${FLUXIBRI_BACKEND:-}" == "localai" ]]; then
+  flux_log_info "HTTP backend detected. Running quick, non-CGO tests."
+  if ! qs_timeout_cmd "$timeout_seconds" env NO_DOTENV=1 make test-quick; then
+    flux_die "Quick go tests failed"
+  fi
+else
+  flux_log_info "Default/CGO backend detected. Running full smoke tests."
+  if ! qs_timeout_cmd "$timeout_seconds" env NO_DOTENV=1 CGO_ENABLED=1 make test-smoke; then
+    flux_die "Smoke go tests failed"
+  fi
 fi
 
 if (( run_attach )); then
