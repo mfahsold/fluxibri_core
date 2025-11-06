@@ -1,48 +1,39 @@
-# Welcome to Fluxibri
-
-This is the central hub for all documentation related to the Fluxibri project. Our documentation is structured to help you find what you need quickly, whether you're getting started, solving a specific problem, or diving deep into the architecture.
-
-## Where to Start
-
-Our documentation is organized into four main categories, following the [Diátaxis framework](https://diataxis.fr/).
-
-### 1. Tutorials
-
-**Learning-oriented guides to get you started.**
-
-If you are new to Fluxibri, this is the place to begin. Our tutorials will walk you through the initial setup and your first inference query.
-
-- [**Quickstart Guide**](./1_tutorials/01_quickstart.md) *(Coming Soon)*
-
-### 2. How-To Guides
-
-**Goal-oriented recipes to solve specific problems.**
-
-These guides provide step-by-step instructions for common tasks and deployments.
-
-- [**Comprehensive Deployment Guide**](./2_how-to/deploy/comprehensive-deployment-guide.md)
-- [Write Effective Prompts](./2_how-to/write-effective-prompts.md)
-
-### 3. Reference
-
-**Technical descriptions and objective information.**
-
-Here you will find detailed information about APIs, configuration options, and command-line interfaces.
-
-- [API Reference](./3_reference/api-reference.md)
-- [GGUF Quick Reference](./3_reference/gguf-quick-reference.md)
-
-### 4. Explanation
-
-**Background and context to deepen your understanding.**
-
-Explore the "why" behind Fluxibri's design, architecture, and core concepts.
-
-- [System Architecture](./4_explanation/architecture.md)
-- [Network Topology](./4_explanation/network-topology.md)
-
+---
+title: "Fluxibri Documentation"
+summary: "Main entry point for all Fluxibri documentation."
+updated: 2025-11-05
 ---
 
-### Architecture Decision Records (ADRs)
+# Fluxibri Documentation Hub
 
-For a log of important architectural decisions and their rationale, please see the [ADR directory](./adr/).
+Welcome to the central documentation hub for Fluxibri. This documentation is organized using the [Diátaxis framework](https://diataxis.fr/), which separates content into four distinct categories to help you find what you need quickly.
+
+## 1. Tutorials
+
+**Get started with Fluxibri.** These are step-by-step guides designed to get you up and running with a working application.
+
+[**Browse Tutorials**](./1_tutorials/README.md)
+
+## 2. How-To Guides
+
+**Solve specific problems.** These guides provide goal-oriented instructions to help you accomplish common tasks, such as configuring a service, deploying to a new environment, or troubleshooting an issue.
+
+[**Browse How-To Guides**](./2_how-to/README.md)
+
+## 3. Reference
+
+**Find technical information.** This section contains detailed technical descriptions of the architecture, APIs, configuration options, and code.
+
+[**Browse Reference Docs**](./3_reference/README.md)
+
+## 4. Explanation
+
+**Understand the concepts.** These articles provide background and context on Fluxibri's design decisions, architecture, and core concepts.
+
+[**Browse Explanations**](./4_explanation/README.md)
+
+## Architectural Decision Records (ADR)
+
+To understand the history and reasoning behind key architectural decisions, please see our collection of ADRs.
+
+[**Browse ADRs**](./adr/README.md)
