@@ -1,10 +1,19 @@
+# Fluxibri Core
+
+**A production-ready, distributed AI orchestration platform.**
+
+Fluxibri provides a complete, container-native environment for deploying and managing language models with a focus on reliability, energy efficiency, and ease of use.
+
+## 🚀 Documentation
+
+**For all technical documentation, including quickstart guides, deployment instructions, and architectural references, please see our new documentation hub:**
+
+### ➡️ [Go to the Full Documentation](./docs/index.md)
+
 ---
-title: "Fluxibri Core"
-summary: "Production-ready AI orchestration with Kubernetes, energy-aware scheduling, and Open Web UI."
-version: "v0.0.1"
-updated: "2025-11-04"
-status: "90% Complete - Production Release Candidate"
----
+
+This `README.md` is intentionally brief. The full, structured documentation is maintained in the `/docs` directory.
+
 
 # Fluxibri Core v0.0.1
 

@@ -1,8 +1,155 @@
 ---
-title: "Inference Architecture & Integration Guide"
-summary: Understanding mock vs real inference and how to connect Mistral-7B
-updated: 2025-10-28
+title: "Fluxibri System Architecture"
+summary: "A comprehensive overview of the Fluxibri system, its components, and their interactions."
+updated: 2025-11-06
 ---
+
+# Fluxibri System Architecture
+
+Fluxibri is designed as a modular, scalable, and energy-aware system for orchestrating local AI inference tasks. It leverages a distributed network of workers, intelligent job scheduling, and advanced data retrieval mechanisms to provide efficient and powerful AI capabilities on commodity hardware.
+
+## High-Level Diagram
+
+This diagram illustrates the flow of a user query through the system, from the initial API request to the final response generation.
+
+```mermaid
+graph TB
+    subgraph "User Interaction"
+        User[User/Application via OpenAI-compatible API]
+    end
+
+    subgraph "Core Services"
+        API[API Server<br/>:8100 | fasthttp]
+        Orch[Orchestrator<br/>:9000 | gRPC]
+        Redis[(Redis<br/>:6379)]
+    end
+
+    subgraph "Intelligence & Data Layer"
+        Ret[Retriever<br/>:9001 | Warp-Core Index]
+        Web[Web Research<br/>SearxNG/Brave]
+        Rerank[Reranker<br/>RRF/ONNX/LLM]
+    end
+
+    subgraph "Execution Layer"
+        direction LR
+        Workers[Worker Fleet<br/>Micro/Small/Big/Voice]
+        LLM[LLM Backends<br/>Ollama/llama.cpp]
+    end
+
+    User --> API
+    API --> Orch
+
+    Orch --> Redis
+    Orch --> Rerank
+    Orch --> Ret
+    Orch --> Web
+    Orch --> Workers
+
+    Rerank --> Workers
+    Ret --> Workers
+    Web --> Workers
+    Workers --> LLM
+
+    style User fill:#e0f7fa,stroke:#0097a7
+    style API fill:#e3f2fd,stroke:#2196f3
+    style Orch fill:#e8eaf6,stroke:#3f51b5
+    style Redis fill:#fde0dc,stroke:#c62828
+    style Ret fill:#fff3e0,stroke:#ff9800
+    style Web fill:#e8f5e9,stroke:#4caf50
+    style Rerank fill:#fce4ec,stroke:#e91e63
+    style Workers fill:#f3e5f5,stroke:#8e24aa
+    style LLM fill:#efebe9,stroke:#5d4037
+```
+
+## Core Components
+
+### 1. API Server (`cmd/api_server`)
+
+- **Purpose**: Serves as the primary entry point for all external requests.
+- **Technology**: `fasthttp` for high-performance HTTP handling.
+- **Functionality**:
+  - Provides an **OpenAI-compatible REST API** (`/v1/chat/completions`, `/v1/models`), allowing seamless integration with existing tools like `Cline` and `Open Web UI`.
+  - Handles user authentication and request validation.
+  - Forwards valid requests to the Orchestrator via gRPC.
+
+### 2. Orchestrator (`pkg/orchestrator`)
+
+- **Purpose**: The central brain of the system, responsible for job routing and resource management.
+- **Technology**: gRPC for efficient, strongly-typed communication with other services.
+- **Functionality**:
+  - **Job Scheduling**: Receives tasks from the API server and places them into Redis job queues.
+  - **Worker Selection**: Implements a "cascade" logic, selecting the smallest possible worker tier (Micro, Small, Big) that can handle the request, optimizing for energy and resource usage.
+  - **Intelligence Coordination**: Triggers the Retriever, Web Research, and Reranker services to gather and refine context before sending a job to an execution worker.
+  - **State Management**: Uses Redis to track job status, worker availability, and session continuity.
+
+### 3. Redis (`deploy/compose/docker-compose.yml`)
+
+- **Purpose**: The high-speed data backbone for the entire system.
+- **Functionality**:
+  - **Job Queues**: Manages queues for different worker tiers (e.g., `fluxibri:jobs:small`, `fluxibri:jobs:big`).
+  - **Node Registry**: Acts as a service discovery mechanism, where workers register themselves and post heartbeats. The Orchestrator uses this registry to maintain a real-time view of the available worker fleet.
+  - **State & Caching**: Stores session data, cached results, and other ephemeral state.
+
+## Intelligence Layer
+
+### 4. Retriever (`pkg/warpstore`)
+
+- **Purpose**: Provides fast, relevant context from a local knowledge base.
+- **Technology**: **Warp-Core**, a custom indexing and search library.
+- **Functionality**:
+  - Indexes documents into a compressed vector format.
+  - Performs fast Approximate Nearest Neighbor (ANN) search to find context relevant to the user's query.
+  - Returns context snippets to the Orchestrator to be included in the final prompt.
+
+### 5. Web Research
+
+- **Purpose**: Augments local context with up-to-date information from the internet.
+- **Technology**: Integrates with privacy-respecting metasearch engines like **SearxNG**.
+- **Functionality**:
+  - When a query requires recent information, the Orchestrator triggers a web search.
+  - Extracts clean, readable content from web pages.
+  - Provides source attribution for citation and verification.
+
+### 6. Reranker
+
+- **Purpose**: Refines and prioritizes the context gathered from the Retriever and Web Research modules.
+- **Technology**: Supports multiple reranking strategies, including Reciprocal Rank Fusion (RRF) and ONNX cross-encoders.
+- **Functionality**:
+  - Takes a large set of candidate documents and scores them for relevance against the query.
+  - Returns a smaller, more focused set of high-quality context to the Orchestrator.
+
+## Execution Layer
+
+### 7. Workers (`cmd/worker_*`)
+
+- **Purpose**: The workhorses of the system that execute the actual AI inference tasks.
+- **Architecture**: Built on a **composition-based `BaseWorker` pattern** in Go. This avoids code duplication by having each worker type (`worker-small`, `worker-big`, etc.) compose shared functionality for configuration, TLS, and signal handling, while allowing for custom setup hooks.
+- **Tiers**:
+  - **Voice**: Handles speech-to-text and text-to-speech tasks.
+  - **Micro/Small/Big**: Handle text generation tasks, with tiers corresponding to different model sizes and hardware requirements.
+- **Functionality**:
+  - Listens to a specific Redis job queue.
+  - Pulls jobs, executes them using a configured LLM backend, and streams results back.
+  - Registers with the Redis Node Registry and sends periodic heartbeats.
+
+### 8. LLM Backends
+
+- **Purpose**: The underlying engines that run the language models.
+- **Technology**: **Ollama** is the primary backend, providing a standardized API for running various models. `llama.cpp` can also be used directly for more fine-grained control.
+- **Flexibility**: The architecture is designed to be backend-agnostic, allowing for the future integration of other runtimes like vLLM or ONNX.
+
+## Communication and Data Flow
+
+1. A user sends a request to the **API Server**.
+2. The API Server validates the request and forwards it to the **Orchestrator** as a gRPC call.
+3. The Orchestrator initiates parallel requests to the **Retriever** and **Web Research** services to gather context.
+4. The combined context is passed to the **Reranker** to select the most relevant information.
+5. The Orchestrator constructs a final prompt and, based on the model requested and worker availability, places a job in the appropriate **Redis** queue (e.g., `fluxibri:jobs:small`).
+6. An available **Worker** from the corresponding tier pulls the job from the queue.
+7. The Worker executes the inference task using its configured **LLM Backend** (Ollama).
+8. The Worker streams the results back to the Orchestrator.
+9. The Orchestrator streams the final response back to the API Server, which then sends it to the user.
+
 
 # Understanding the Inference Architecture
 
