@@ -1,9 +1,0 @@
-2025-10-29 13:41:55,698 - INFO - NPU process started. Opening pipes...
-2025-10-29 13:41:55,699 - INFO - Opening response pipe for writing: /tmp/response.pipe
-Traceback (most recent call last):
-  File "/home/codeai/fluxibri_core/./cmd/axera-worker/npu_process.py", line 89, in <module>
-    main()
-    ~~~~^^
-  File "/home/codeai/fluxibri_core/./cmd/axera-worker/npu_process.py", line 21, in main
-    response_pipe_fd = os.open(RESPONSE_PIPE_PATH, os.O_WRONLY)
-KeyboardInterrupt

@@ -1,3 +1,0 @@
-[01:21:45] INFO: Loading model: /home/codeai/fluxibri_models/Qwen2.5-Coder-3B-Q4_K_M.gguf
-llama_context: n_ctx_per_seq (2048) < n_ctx_train (32768) -- the full capacity of the model will not be utilized
-[01:21:45] INFO: ✓ Model loaded successfully (logits_all=True)

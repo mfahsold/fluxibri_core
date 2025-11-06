@@ -1,22 +1,41 @@
----
+# Fluxibri Documentation---
+
 title: "Fluxibri Documentation"
-summary: "Main entry point for all Fluxibri documentation."
+
+Welcome to the central documentation for Fluxibri. This documentation is structured according to the [Diátaxis framework](https://diataxis.fr/), which organizes content by user needs.summary: "Main entry point for all Fluxibri documentation."
+
 updated: 2025-11-05
----
 
-# Fluxibri Documentation Hub
+## Main Sections---
 
-Welcome to the central documentation hub for Fluxibri. This documentation is organized using the [Diátaxis framework](https://diataxis.fr/), which separates content into four distinct categories to help you find what you need quickly.
+
+
+-   **[1. Tutorials](./1_tutorials/index.md)**: Start here if you are new to Fluxibri. These guides will walk you through the first steps.# Fluxibri Documentation Hub
+
+-   **[2. How-To Guides](./2_how-to/index.md)**: Practical step-by-step guides to achieve specific tasks.
+
+-   **[3. Reference](./3_reference/index.md)**: Technical descriptions and API documentation.Welcome to the central documentation hub for Fluxibri. This documentation is organized using the [Diátaxis framework](https://diataxis.fr/), which separates content into four distinct categories to help you find what you need quickly.
+
+-   **[4. Explanation](./4_explanation/index.md)**: In-depth discussions and explanations of key topics and concepts.
 
 ## 1. Tutorials
 
+## Other Important Documents
+
 **Get started with Fluxibri.** These are step-by-step guides designed to get you up and running with a working application.
 
-[**Browse Tutorials**](./1_tutorials/README.md)
+-   **[Onboarding](./onboarding/README.md)**: Guides for new contributors and team members.
 
-## 2. How-To Guides
+-   **[Technical Guides](./technical/guides/README.md)**: A collection of technical guides on various topics.[**Browse Tutorials**](./1_tutorials/README.md)
 
-**Solve specific problems.** These guides provide goal-oriented instructions to help you accomplish common tasks, such as configuring a service, deploying to a new environment, or troubleshooting an issue.
+-   **[Architecture](./technical/architecture/README.md)**: Overviews of the system architecture.
+
+-   **[Deployment Guides](./how-to/deploy/README.md)**: Instructions for deploying Fluxibri in different environments.## 2. How-To Guides
+
+-   **[Changelog](../../CHANGELOG.md)**: A log of all notable changes to the project.
+
+-   **[Archived Documents](./archive/README.md)**: Older documents that are no longer current but are kept for historical reference.**Solve specific problems.** These guides provide goal-oriented instructions to help you accomplish common tasks, such as configuring a service, deploying to a new environment, or troubleshooting an issue.
+
 
 [**Browse How-To Guides**](./2_how-to/README.md)
 
