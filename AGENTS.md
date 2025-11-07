@@ -299,7 +299,7 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 - **Open Web UI Integration (TROUBLESHOOTING)**: When models don't appear in Open Web UI, check for build mismatch.
   - **Symptom**: `/v1/models` returns only voice model instead of llmd-micro/small/big
   - **Root Cause**: API server container running old image (built before llm-d models were added to source)
-  - **Diagnosis**: 
+  - **Diagnosis**:
     ```bash
     # Check image age
     docker inspect fluxibri-api_server-1 --format='{{.Created}}'
@@ -419,16 +419,12 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 - **Latent Reasoning**: Enable with `LATENT_REASONER_ENABLED=1`. Steering vectors loaded from `/models/cot_steering_vector.bin` when available. Configure ONNX runtime: `LATENT_MODEL_PROVIDER=cpu|cuda|tensorrt`. Hooks live in `internal/llama/hooks/`, policy in `pkg/orchestrator/latent_reasoner.go`.
 - **Latent Telemetry**: When altering latent steering or cascade logic, update the Prometheus counters (`latent_steering_*`, `cascade_*`) and refresh `docs/technical/guides/Testing_Enhanced_Cascade.md` so regression guidance stays accurate.
 - **Event-Based Timeout System**: Fluxibri uses sliding window timeouts that accommodate ARM64 cold starts (69s TTFT) while maintaining P95 <15s latency. The system monitors token/status events and extends timeouts dynamically. See `pkg/orchestrator/progress_tracker.go` for implementation details.
-- **Multi-Backend Inference (IN PROGRESS)**: Fluxibri is migrating to dynamic backend selection for optimal latency, throughput, and energy efficiency. 
-  - **Current Status**: Architecture complete, backend adapter interface implemented, selector logic functional, automated tests written (85% unit test pass rate).
-  - **Configuration**: Backend definitions in `deploy/config/backends.yaml.example` with hardware requirements, performance metrics, constraints.
-  - **Selection Criteria**: Query complexity (0.0-1.0), energy budget (mW·s), latency SLA (ms), hardware availability, feature matching (voice, structured output, air-gap).
-  - **Supported Backends** (roadmap): llama.cpp (baseline, CPU/Vulkan-GPU/OpenCL-GPU with Adreno optimizations), vLLM (Phase 2, CUDA-GPU only with FlashInfer), SGLang (Phase 3, CUDA-GPU structured output with RadixAttention), PowerInfer (Phase 4, hybrid CPU-GPU), Tokasaurus (Phase 4, multi-GPU prefix sharing), Bitnet.cpp (Phase 4+, 1-bit ternary models for ultra-low-power).
-  - **GPU Support**: llama.cpp supports Vulkan (any GPU: Adreno, Intel, AMD, NVIDIA) and OpenCL (Adreno-optimized kernels). vLLM/SGLang require NVIDIA CUDA. For Vulkan-capable GPUs (e.g., Qualcomm Adreno), use llama.cpp with GGML_VULKAN=ON for 2-5× CPU speedup.
-  - **Implementation Priority**: llama.cpp Vulkan first (broadest GPU compatibility, 2-5× speedup), then vLLM for CUDA systems (29-69% latency reduction), then SGLang (6.4× throughput for structured tasks), specialized backends optional.
-  - **Documentation**: `docs/technical/architecture/Multi_Backend_Strategy.md` (600+ lines), `docs/testing/Multi_Backend_Test_Plan.md` (21 tests).
-  - **Research Foundation**: HotCarbon 2024 (energy benchmarks), FlashInfer arXiv:2407.xxxxx, SGLang arXiv:2312.07104, PowerInfer arXiv:2312.12456, Tokasaurus (Stanford), Bitnet.cpp ACL 2024.
-  - **Next Steps**: (1) Complete adapter interface, (2) wire selector into orchestrator job routing, (3) integrate vLLM Docker service, (4) run full test suite, (5) benchmark vs llama.cpp baseline.
+- **Multi-Backend Inference (NEU - 2025-11-07)**: Fluxibri implementiert eine duale Inferenz-Strategie.
+  - **Produktions-Tier (KubeAI)**: Ein stabiles, Kubernetes-natives Backend für zuverlässige Standard-Inferenzen.
+  - **Experimenteller Tier (Petals)**: Ein dezentrales Peer-to-Peer-Netzwerk für energieeffizientes Model-Sharding auf heterogener Hardware.
+  - **Orchestrierung**: Der Fluxibri-Orchestrator leitet Anfragen intelligent an das passende Backend weiter.
+  - **Worker-Setup**: Idempotente Skripte (`scripts/cluster/join_k3s_cluster.sh` für KubeAI, `scripts/petals/join_petals_swarm.sh` für Petals) automatisieren die Einrichtung neuer Worker-Knoten.
+  - **Referenz**: Siehe `INFERENCE_ARCHITECTURE.md` für eine detaillierte Beschreibung.
 
 ## Start / Run (developer quick reference)
 

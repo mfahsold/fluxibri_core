@@ -252,6 +252,17 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 **See:** [`ARCHITECTURE_CURRENT.md`](ARCHITECTURE_CURRENT.md) for detailed architecture (coming in Week 17)
 
+## Architektur-Überblick: Duale Inferenz-Strategie
+
+Fluxibri verfolgt eine duale Inferenz-Strategie, um sowohl Stabilität für Produktions-Workloads als auch Flexibilität für experimentelle, energieeffiziente Anwendungsfälle zu gewährleisten.
+
+-   **Produktions-Tier (KubeAI):** Ein robustes, auf K3s und KubeAI basierendes Backend für zuverlässige, latenzarme Inferenzen. Ideal für Standardanwendungen und kritische Dienste.
+-   **Experimenteller Tier (Petals):** Ein dezentrales, Peer-to-Peer-Backend, das "Model Sharding" über eine heterogene Flotte von Geräten (inkl. Raspberry Pis) ermöglicht. Perfekt für das Ausführen sehr großer Modelle und für energiebewusste Orchestrierung.
+
+**➡️ Detaillierte Dokumentation: [Duale Inferenz-Backend-Strategie](docs/architecture/02_Duale_Inferenz_Backend_Strategie.md)**
+
+---
+
 ## 📚 Documentation
 
 ### Essential Reading
