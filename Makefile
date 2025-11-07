@@ -138,7 +138,7 @@ test-all: test-quick test-integration test-smoke
 # Protobuf generation
 .PHONY: proto
 proto:
-	bash /home/codeai/fluxibri_core/scripts/generate_proto.sh
+	bash scripts/generate/generate_proto.sh
 
 test-streaming:
 	@echo "Running streaming unit tests..."

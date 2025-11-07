@@ -27,8 +27,10 @@ protoc -I. \
 
 # Move proto files from proto/ subdirectory to root of $GOGEN_DIR
 if [ -d "$GOGEN_DIR/proto" ]; then
-    mv "$GOGEN_DIR/proto/"* "$GOGEN_DIR/"
-    rmdir "$GOGEN_DIR/proto"
+    # Use find to handle nested directories gracefully
+    find "$GOGEN_DIR/proto" -mindepth 2 -type f -exec mv -t "$GOGEN_DIR" {} +
+    # Clean up the now-empty proto directory structure
+    find "$GOGEN_DIR/proto" -type d -empty -delete
 fi
 
 # Generate Python files (optional, don't fail if grpc_tools not installed)
