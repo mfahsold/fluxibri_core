@@ -4,15 +4,40 @@
 
 Fluxibri provides a complete, container-native environment for deploying and managing language models with a focus on reliability, energy efficiency, and ease of use.
 
+---
+
+## 🎯 Quick Navigation
+
+| Documentation | Description |
+|---------------|-------------|
+| **[Cluster Status & Infrastructure](./CLUSTER_STATUS_README.md)** | Current K3s cluster state, HA status, access URLs |
+| **[Infrastructure Audit](./INFRASTRUCTURE_AUDIT_2025_11_10.md)** | Complete infrastructure review and issues |
+| **[High Availability Plan](./HA_FIX_PLAN.md)** | HA implementation guide (addresses single-point-of-failure) |
+| **[Full Documentation](./docs/index.md)** | Complete technical documentation hub |
+
+**⚠️ Important:** If you're experiencing service outages or looking for cluster status, start with **[Cluster Status & Infrastructure](./CLUSTER_STATUS_README.md)**
+
+---
+
+## 🖥️ Current Production Status (2025-11-10)
+
+**K3s Cluster:** ✅ Operational with 3 nodes
+**GPU:** AMD RX 7900 XTX (20GB VRAM) on FluxibriServer
+**Services:** OpenWebUI, N8N, ComfyUI, KubeAI all running
+**High Availability:** ⚠️ **Needs Attention** - Single replicas, see [HA Plan](./HA_FIX_PLAN.md)
+
+**Quick Access:**
+- OpenWebUI: `http://192.168.1.220:30551` (Chat interface)
+- Grafana: `http://192.168.1.13:30090` (Monitoring)
+- See [CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md) for all endpoints
+
+---
+
 ## 🚀 Documentation
 
 **For all technical documentation, including quickstart guides, deployment instructions, and architectural references, please see our new documentation hub:**
 
 ### ➡️ [Go to the Full Documentation](./docs/index.md)
-
----
-
-This `README.md` is intentionally brief. The full, structured documentation is maintained in the `/docs` directory.
 
 
 # Fluxibri Core v0.0.1
