@@ -7,9 +7,12 @@ set -e
 # Dies sollte die IP-Adresse des Master-Knotens sein.
 INITIAL_PEER_IP="192.168.1.13"
 # Ein eindeutiger Name für den DHT-Präfix unseres privaten Swarms.
-DHT_PREFIX="fluxibri-petals-poc"
+# HINWEIS (Nov 2025): Die Petals-Version 2.2.0 ignoriert diesen Wert und verwendet
+# standardmäßig einen vom Modellnamen abgeleiteten Präfix. Wir müssen den gleichen
+# Wert wie der Server verwenden, um eine Verbindung herzustellen.
+DHT_PREFIX="Llama-2-7b-chat-hf"
 # Das Modell, das der Swarm ausführt. Muss auf allen Peers gleich sein.
-MODEL_NAME="meta-llama/Llama-2-7b-chat-hf"
+MODEL_NAME="NousResearch/Llama-2-7b-chat-hf"
 # Python-Umgebung und Installationsverzeichnis
 VENV_DIR="$HOME/petals-uv-venv"
 
@@ -55,12 +58,14 @@ uv pip install --python "$VENV_DIR/bin/python" \
 # 4. Initialen Peer finden
 echo "🌐 Suche nach dem initialen Peer unter $INITIAL_PEER_IP..."
 # Wir müssen die Multiaddresse des ersten Peers abrufen.
-# Wir gehen davon aus, dass der erste Peer seine Informationen in einer Log-Datei speichert.
 # In einem robusten System würde dies über einen Discovery-Service geschehen.
-INITIAL_PEER_ADDR=$(ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 "codeai@$INITIAL_PEER_IP" "grep 'Running DHT node' ~/petals_server.log | head -n 1 | sed -E 's/.*(p2p.*).*/\1/'")
+# Wir extrahieren die IP-basierte Multiaddresse und stellen sicher, dass es nicht die localhost-Adresse ist.
+RAW_PEER_INFO=$(ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 "codeai@$INITIAL_PEER_IP" "grep 'Running a server on' /tmp/petals_server.log | tail -n 1")
+INITIAL_PEER_ADDR=$(echo "$RAW_PEER_INFO" | grep -oE "'/ip4/[^']+'" | grep -v '127.0.0.1' | head -n 1 | tr -d "'")
 
 if [ -z "$INITIAL_PEER_ADDR" ]; then
-    echo "❌ Fehler: Konnte die Adresse des initialen Peers nicht finden. Läuft der Server auf $INITIAL_PEER_IP?"
+    echo "❌ Fehler: Konnte die Adresse des initialen Peers nicht finden. Läuft der Server auf $INITIAL_PEER_IP und ist er über das Netzwerk erreichbar?"
+    echo "Debug-Info: Rohdaten vom Server: $RAW_PEER_INFO"
     exit 1
 fi
 echo "✅ Initialer Peer gefunden: $INITIAL_PEER_ADDR"
