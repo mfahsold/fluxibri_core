@@ -1,0 +1,553 @@
+# =============================================================================
+# Fluxibri Service Ingress Configuration (K3s Traefik)
+# =============================================================================
+# Unified ingress for all Fluxibri services with DNS-based routing
+#
+# STATUS: Infrastructure as Code (Phase 2.3 - 2025-11-09)
+# ARCHITECTURE:
+#   - Ingress Controller: Traefik (K3s default, already installed)
+#   - DNS Provider: K3s CoreDNS (local .lan domain resolution)
+#   - TLS: Optional LetsEncrypt (comment out for HTTP-only development)
+#   - Service Discovery: Kubernetes service names (automatic discovery)
+#
+# DEPLOYMENT:
+#   kubectl apply -f deploy/k3s/ingress-services-consolidated.yaml
+#   kubectl apply -f deploy/k3s/coredns-custom.yaml  (for DNS)
+#
+# VERIFY:
+#   kubectl get ingress -n kubeai-system,monitoring,default
+#   kubectl port-forward -n kube-system svc/coredns 53:53/udp
+#
+# ACCESS:
+#   - KubeAI API:    https://kubeai.fluxibri.lan      (vLLM models via gateway)
+#   - Prometheus:    https://prometheus.fluxibri.lan  (metrics)
+#   - Grafana:       https://grafana.fluxibri.lan     (dashboards)
+#   - Open WebUI:    https://openwebui.fluxibri.lan   (chat interface)
+#   - SearXNG:       https://searxng.fluxibri.lan     (web search)
+
+---
+# =============================================================================
+# Ingress Class: Traefik (K3s Default)
+# =============================================================================
+# K3s automatically creates this, but declaring explicitly ensures consistency
+#
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: traefik
+  annotations:
+    ingressclass.kubernetes.io/is-default-class: "true"
+spec:
+  controller: traefik.io/ingress-controller
+
+---
+# =============================================================================
+# Namespace Configuration
+# =============================================================================
+# Add ingress labels to namespaces (enables Ingress selection)
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubeai-system
+  labels:
+    ingress-enabled: "true"
+
+---
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    ingress-enabled: "true"
+
+---
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    ingress-enabled: "true"
+
+---
+# =============================================================================
+# KubeAI Model Gateway Ingress
+# =============================================================================
+# Routes: /kubeai → KubeAI gateway service (port 8080)
+# DNS: kubeai.fluxibri.lan (or cubeai.192.168.1.13.nip.io for no-DNS)
+# Purpose: OpenAI-compatible API for model inference
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kubeai-ingress
+  namespace: kubeai-system
+  labels:
+    app: kubeai
+    component: api-gateway
+  annotations:
+    # Traefik annotations
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+
+    # Rate limiting (optional: 100 req/sec per IP)
+    # traefik.ingress.kubernetes.io/ratelimit: "100"
+
+    # Middleware (optional: CORS, auth)
+    # traefik.ingress.kubernetes.io/router.middlewares: kubeai-cors@kubernetescrd
+
+    # Compression
+    traefik.ingress.kubernetes.io/router.compress: "true"
+
+    # TLS Certificate (optional: set to issuer name if using cert-manager)
+    cert-manager.io/cluster-issuer: letsencrypt-staging  # Change to letsencrypt-prod in production
+
+spec:
+  ingressClassName: traefik
+
+  # TLS Configuration (optional: comment out for HTTP-only)
+  tls:
+  - hosts:
+    - kubeai.fluxibri.lan
+    - kubeai.192.168.1.13.nip.io  # Fallback: IP-based DNS (no CoreDNS required)
+    secretName: kubeai-tls  # Auto-created by cert-manager
+
+  rules:
+  # Hostname-based routing
+  - host: kubeai.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kubeai-gateway
+            port:
+              number: 8080  # KubeAI gateway port
+
+  # Fallback IP-based routing (nip.io: no DNS required)
+  - host: kubeai.192.168.1.13.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kubeai-gateway
+            port:
+              number: 8080
+
+---
+# =============================================================================
+# Prometheus Ingress
+# =============================================================================
+# Routes: /prometheus → Prometheus UI (port 9090)
+# DNS: prometheus.fluxibri.lan
+# Purpose: Metrics UI (query metrics, view targets, alerts)
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prometheus-ingress
+  namespace: monitoring
+  labels:
+    app: prometheus
+    component: observability
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+
+spec:
+  ingressClassName: traefik
+
+  tls:
+  - hosts:
+    - prometheus.fluxibri.lan
+    - prometheus.192.168.1.13.nip.io
+    secretName: prometheus-tls
+
+  rules:
+  - host: prometheus.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: prometheus-kube-prometheus-prometheus
+            port:
+              number: 9090
+
+  - host: prometheus.192.168.1.13.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: prometheus-kube-prometheus-prometheus
+            port:
+              number: 9090
+
+---
+# =============================================================================
+# Grafana Ingress
+# =============================================================================
+# Routes: /grafana → Grafana dashboards (port 80)
+# DNS: grafana.fluxibri.lan
+# Purpose: Visualization dashboards, alert management UI
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-ingress
+  namespace: monitoring
+  labels:
+    app: grafana
+    component: observability
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+
+    # Redirect HTTP → HTTPS
+    traefik.ingress.kubernetes.io/router.middlewares: redirect-https@kubernetescrd
+
+spec:
+  ingressClassName: traefik
+
+  tls:
+  - hosts:
+    - grafana.fluxibri.lan
+    - grafana.192.168.1.13.nip.io
+    secretName: grafana-tls
+
+  rules:
+  - host: grafana.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kube-prometheus-stack-grafana
+            port:
+              number: 80
+
+  - host: grafana.192.168.1.13.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kube-prometheus-stack-grafana
+            port:
+              number: 80
+
+---
+# =============================================================================
+# AlertManager Ingress (Optional)
+# =============================================================================
+# Routes: /alerts → AlertManager (port 9093)
+# DNS: alertmanager.fluxibri.lan
+# Purpose: Alert routing UI, manage alert silencing
+# Status: Optional - only if AlertManager is enabled in prometheus-stack-values.yaml
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: alertmanager-ingress
+  namespace: monitoring
+  labels:
+    app: alertmanager
+    component: observability
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+
+spec:
+  ingressClassName: traefik
+
+  tls:
+  - hosts:
+    - alertmanager.fluxibri.lan
+    - alertmanager.192.168.1.13.nip.io
+    secretName: alertmanager-tls
+
+  rules:
+  - host: alertmanager.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: alertmanager-kube-prometheus-alertmanager
+            port:
+              number: 9093
+
+  - host: alertmanager.192.168.1.13.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: alertmanager-kube-prometheus-alertmanager
+            port:
+              number: 9093
+
+---
+# =============================================================================
+# Open WebUI Ingress (Optional - if deployed)
+# =============================================================================
+# Routes: /openwebui → Open WebUI (port 3000)
+# DNS: openwebui.fluxibri.lan
+# Purpose: Chat interface for Fluxibri models
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openwebui-ingress
+  namespace: default
+  labels:
+    app: open-webui
+    component: frontend
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+
+spec:
+  ingressClassName: traefik
+
+  tls:
+  - hosts:
+    - openwebui.fluxibri.lan
+    - openwebui.192.168.1.13.nip.io
+    secretName: openwebui-tls
+
+  rules:
+  - host: openwebui.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: open-webui
+            port:
+              number: 3000
+
+  - host: openwebui.192.168.1.13.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: open-webui
+            port:
+              number: 3000
+
+---
+# =============================================================================
+# SearXNG Ingress (Optional - if deployed)
+# =============================================================================
+# Routes: /searxng → SearXNG search (port 8080)
+# DNS: searxng.fluxibri.lan
+# Purpose: Web search for RAG (Retrieval-Augmented Generation)
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: searxng-ingress
+  namespace: default
+  labels:
+    app: searxng
+    component: search
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+
+spec:
+  ingressClassName: traefik
+
+  tls:
+  - hosts:
+    - searxng.fluxibri.lan
+    - searxng.192.168.1.13.nip.io
+    secretName: searxng-tls
+
+  rules:
+  - host: searxng.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: searxng
+            port:
+              number: 8080
+
+  - host: searxng.192.168.1.13.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: searxng
+            port:
+              number: 8080
+
+---
+# =============================================================================
+# Middleware: HTTPS Redirect (Optional)
+# =============================================================================
+# Redirects HTTP → HTTPS for services with TLS enabled
+#
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: kube-system  # Global middleware namespace
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+
+---
+# =============================================================================
+# Middleware: CORS Headers (Optional - for API access)
+# =============================================================================
+# Enables CORS for KubeAI API (required for browser-based clients)
+#
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: kubeai-cors
+  namespace: kubeai-system
+spec:
+  headers:
+    accessControlAllowMethods:
+      - GET
+      - POST
+      - OPTIONS
+      - HEAD
+      - PUT
+      - DELETE
+      - PATCH
+    accessControlAllowOriginList:
+      - "*"  # Production: replace with specific origins (e.g., "https://openwebui.fluxibri.lan")
+    accessControlAllowHeaders:
+      - "*"
+    accessControlMaxAge: 100
+    addVaryHeader: true
+
+---
+# =============================================================================
+# Certificate Issuers (Optional - for Let's Encrypt TLS)
+# =============================================================================
+# Requires cert-manager: kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.13.2/cert-manager.yaml
+#
+# Staging issuer (testing, no rate limits)
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    email: admin@fluxibri.lan  # Change to your email
+    privateKeySecretRef:
+      name: letsencrypt-staging
+    solvers:
+    - http01:
+        ingress:
+          class: traefik
+
+---
+
+# Production issuer (real certificates, production limits)
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: admin@fluxibri.lan  # Change to your email
+    privateKeySecretRef:
+      name: letsencrypt-prod
+    solvers:
+    - http01:
+        ingress:
+          class: traefik
+
+---
+# =============================================================================
+# CoreDNS Configuration (for .fluxibri.lan domain resolution)
+# =============================================================================
+# This is deployed separately via coredns-custom.yaml
+# Reference: deploy/k3s/coredns-custom.yaml
+#
+# Summary of DNS resolution:
+#   kubeai.fluxibri.lan      → 192.168.1.13 (K3s Traefik)
+#   prometheus.fluxibri.lan  → 192.168.1.13
+#   grafana.fluxibri.lan     → 192.168.1.13
+#   openwebui.fluxibri.lan   → 192.168.1.13
+#   searxng.fluxibri.lan     → 192.168.1.13
+#
+# Fallback (no CoreDNS): Use nip.io IP-based DNS
+#   kubeai.192.168.1.13.nip.io → 192.168.1.13 (automatically resolves)
+
+---
+# =============================================================================
+# Deployment Instructions
+# =============================================================================
+#
+# 1. Apply this ingress configuration:
+#    kubectl apply -f deploy/k3s/ingress-services-consolidated.yaml
+#
+# 2. Optional: Apply CoreDNS custom config (for .fluxibri.lan domains):
+#    kubectl apply -f deploy/k3s/coredns-custom.yaml
+#
+# 3. Optional: Install cert-manager (for Let's Encrypt TLS):
+#    kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.13.2/cert-manager.yaml
+#    # Update ClusterIssuer email: admin@fluxibri.lan
+#
+# 4. Verify ingress is running:
+#    kubectl get ingress -A
+#    kubectl get ingressclass
+#
+# 5. Access services:
+#    HTTP (no TLS): http://kubeai.192.168.1.13.nip.io/
+#    HTTPS (with cert-manager): https://kubeai.fluxibri.lan/
+#
+# TROUBLESHOOTING:
+#
+# Issue: Ingress shows no READY status
+#   → Check Traefik is running: kubectl get pod -n kube-system -l app=traefik
+#   → Check service exists: kubectl get svc kubeai-gateway -n kubeai-system
+#
+# Issue: DNS resolution fails
+#   → Use nip.io fallback: ping kubeai.192.168.1.13.nip.io
+#   → Check CoreDNS config: kubectl edit configmap coredns -n kube-system
+#
+# Issue: TLS certificate not issued
+#   → Check cert-manager logs: kubectl logs -n cert-manager deployment/cert-manager
+#   → Check ClusterIssuer: kubectl describe clusterissuer letsencrypt-staging
+#   → Wait 1-2 minutes for cert generation
+#
+# Issue: Service connection refused
+#   → Verify service port matches ingress: kubectl get svc -A | grep kubeai
+#   → Check pod is running: kubectl get pod -n kubeai-system
+#   → Check pod logs: kubectl logs -n kubeai-system <pod-name>

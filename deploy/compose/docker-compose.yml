@@ -1,4 +1,4 @@
-name: fluxibri
+version: '3.8'
 
 # Load .env and .env.local from repository root (relative to this file: ../../)
 # These files are loaded into EVERY container unless overridden by service-specific environment: directives
@@ -582,13 +582,15 @@ services:
       # Hugging Face token for model download
       HF_TOKEN: ${HF_TOKEN}
       HUGGINGFACE_TOKEN: ${HF_TOKEN}
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: ${VLLM_GPU_COUNT:-1}
-              capabilities: [gpu]
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: ${VLLM_GPU_COUNT:-1}
+    #           capabilities: [gpu]
+    # NOTE: GPU device config commented out for docker-compose 1.29.2 compatibility
+    # Uncomment when using docker-compose v2 or use --profile vllm
     volumes:
       # Share model cache with host
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}:/root/.cache/huggingface:rw
@@ -620,18 +622,19 @@ services:
     volumes:
       # Model storage (shared with host)
       - ${MODEL_CACHE:-${HOME}/fluxibri-models}/stable-diffusion:/data/models:rw
-      # Output directory
-      - ${STABLE_DIFFUSION_OUTPUT_DIR:-${HOME}/fluxibri-outputs/sd}:/output:rw
-    deploy:
-      resources:
-        limits:
-          memory: ${STABLE_DIFFUSION_MEMORY_LIMIT:-12G}
-        reservations:
-          memory: ${STABLE_DIFFUSION_MEMORY_RESERVE:-6G}
-          devices:
-            - driver: nvidia
-              count: ${STABLE_DIFFUSION_GPU_COUNT:-1}
-              capabilities: [gpu]
+      # Output directory (use absolute path via env var or /tmp fallback)
+      - ${STABLE_DIFFUSION_OUTPUT_DIR:-/tmp/fluxibri-outputs/sd}:/output:rw
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: ${STABLE_DIFFUSION_MEMORY_LIMIT:-12G}
+    #     reservations:
+    #       memory: ${STABLE_DIFFUSION_MEMORY_RESERVE:-6G}
+    #       devices:
+    #         - driver: nvidia
+    #           count: ${STABLE_DIFFUSION_GPU_COUNT:-1}
+    #           capabilities: [gpu]
+    # NOTE: GPU device and memory limit config commented out for docker-compose 1.29.2 compatibility
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:7860/sdapi/v1/sd-models || exit 1"]
       interval: 30s
