@@ -4,18 +4,31 @@
 # It verifies that the current machine can connect to all defined nodes
 # and that the master node can connect to all worker nodes.
 
+# ==============================================================================
 # --- Cluster Configuration ---
-# Add all your cluster nodes here in the format "user@ip_address"
+# Define all your cluster nodes here.
+# The script will automatically determine roles based on these arrays.
+# ==============================================================================
+
+# The node that orchestrates the swarm
 MASTER_NODE="codeai@192.168.1.13"
+
+# All worker nodes that should join the swarm
 WORKER_NODES=(
     "codeai@192.168.1.215"
     "codeaijetson@192.168.1.155"
-    "codeai@192.168.1.214"
 )
-# The local machine from which this script is run
-CONTROL_NODE_IP="192.168.1.37"
-CONTROL_NODE_USER="codeai"
 
+# The local machine from which this script is run (the control node)
+# This is used to test master -> control node connectivity.
+CONTROL_NODE="codeai@192.168.1.37"
+
+# ==============================================================================
+# --- Script Logic ---
+# (No changes should be needed below this line)
+# ==============================================================================
+
+# Combine all nodes for initial checks from the control node
 ALL_NODES=("$MASTER_NODE" "${WORKER_NODES[@]}")
 
 # --- Helper Functions ---
@@ -39,7 +52,7 @@ test_ssh() {
     local ssh_options="-o BatchMode=yes -o ConnectTimeout=5"
 
     # Don't test connecting to self
-    if [[ "$source_desc" == *"$target_user_host"* || ("$source_desc" == "Control Node" && "$target_user_host" == "$CONTROL_NODE_USER@$CONTROL_NODE_IP") ]]; then
+    if [[ "$source_desc" == *"$target_user_host"* || ("$source_desc" == "Control Node" && "$target_user_host" == "$CONTROL_NODE") ]]; then
         print_status "SKIPPED" "Connection from $source_desc to itself."
         return
     fi
@@ -68,7 +81,7 @@ echo "🚀 Starting SSH Connectivity Check for the Cluster..."
 echo ""
 
 # Part 1: Test connections FROM this control node
-echo "--- Part 1: Testing connections from Control Node ($CONTROL_NODE_USER@$CONTROL_NODE_IP) ---"
+echo "--- Part 1: Testing connections from Control Node ($CONTROL_NODE) ---"
 for node in "${ALL_NODES[@]}"; do
     test_ssh "Control Node" "$node"
 done
@@ -82,7 +95,7 @@ if ! ssh -o BatchMode=yes -o ConnectTimeout=5 "$MASTER_NODE" "exit" &> /dev/null
 else
     print_status "SUCCESS" "Connection to Master Node is OK."
     # Test master to all other nodes (including this control node)
-    ALL_TARGETS=("${WORKER_NODES[@]}" "$CONTROL_NODE_USER@$CONTROL_NODE_IP")
+    ALL_TARGETS=("${WORKER_NODES[@]}" "$CONTROL_NODE")
     for target in "${ALL_TARGETS[@]}"; do
         test_ssh "Master Node ($MASTER_NODE)" "$target"
     done
