@@ -1,49 +1,19 @@
 ---
-# CoreDNS customization for *.fluxibri.lan wildcard DNS
-# This extends the existing K3s CoreDNS with custom domain resolution
+# CoreDNS customization for *.fluxibri.lan domain
+# This adds custom hosts without breaking internet DNS resolution
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coredns-custom
   namespace: kube-system
 data:
-  fluxibri.server: |
-    fluxibri.lan:53 {
-        log
-        errors
-        rewrite stop {
-            name regex (.*)\.fluxibri\.lan fluxibri.lan
-            answer name fluxibri.lan {1}.fluxibri.lan
-        }
-        hosts {
-            192.168.1.13 fluxibri.lan
-            192.168.1.13 openwebui.fluxibri.lan
-            192.168.1.13 n8n.fluxibri.lan
-            192.168.1.13 searxng.fluxibri.lan
-            192.168.1.13 grafana.fluxibri.lan
-            fallthrough
-        }
-        forward . 8.8.8.8 8.8.4.4
+  fluxibri.override: |
+    # Add custom host entries for fluxibri.lan domain
+    hosts {
+        192.168.1.13 openwebui.fluxibri.lan
+        192.168.1.13 grafana.fluxibri.lan
+        192.168.1.13 searxng.fluxibri.lan
+        192.168.1.13 kubeai.fluxibri.lan
+        192.168.1.13 n8n.fluxibri.lan
+        fallthrough
     }
-
----
-# Patch to make CoreDNS accessible from outside the cluster
-apiVersion: v1
-kind: Service
-metadata:
-  name: kube-dns-external
-  namespace: kube-system
-spec:
-  type: LoadBalancer
-  loadBalancerIP: 192.168.1.53
-  ports:
-  - name: dns
-    port: 53
-    protocol: UDP
-    targetPort: 53
-  - name: dns-tcp
-    port: 53
-    protocol: TCP
-    targetPort: 53
-  selector:
-    k8s-app: kube-dns

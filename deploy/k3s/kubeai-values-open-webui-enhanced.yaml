@@ -12,9 +12,20 @@ open-webui:
   enabled: true
   replicaCount: 1
 
+  extraVolumes:
+    - name: fluxibri-ca
+      secret:
+        secretName: fluxibri-tls-ca
+
+  extraVolumeMounts:
+    - name: fluxibri-ca
+      mountPath: /etc/ssl/certs/fluxibri-ca.crt
+      subPath: ca.crt
+      readOnly: true
+
   # Core OpenAI API Configuration (KubeAI Integration)
   enableOpenaiApi: true
-  openaiBaseApiUrl: http://kubeai/openai/v1
+  openaiBaseApiUrl: https://kubeai.fluxibri.lan/openai/v1
   openaiBaseApiUrls: []
 
   # Disable Ollama (using KubeAI instead)
@@ -52,6 +63,10 @@ open-webui:
       value: "30"
     - name: AIOHTTP_CLIENT_TIMEOUT
       value: "600"  # 10 min for long responses
+    - name: OPENAI_API_BASE_URL
+      value: "https://kubeai.fluxibri.lan/openai/v1"
+    - name: OPENAI_BASE_API_URL
+      value: "https://kubeai.fluxibri.lan/openai/v1"
 
     # ========== Defaults ==========
     - name: DEFAULT_MODELS
@@ -86,7 +101,7 @@ open-webui:
     - name: RAG_WEB_SEARCH_ENGINE
       value: "searxng"
     - name: SEARXNG_QUERY_URL
-      value: "http://searxng.kubeai-system.svc.cluster.local:8080/search?q=<query>"
+      value: "https://searxng.fluxibri.lan/search?q=<query>"
     - name: RAG_WEB_SEARCH_RESULT_COUNT
       value: "3"
     - name: RAG_WEB_SEARCH_CONCURRENT_REQUESTS
@@ -127,6 +142,12 @@ open-webui:
       value: "true"
     - name: SAFE_MODE
       value: "false"
+    - name: REQUESTS_CA_BUNDLE
+      value: "/etc/ssl/certs/fluxibri-ca.crt"
+    - name: CURL_CA_BUNDLE
+      value: "/etc/ssl/certs/fluxibri-ca.crt"
+    - name: SSL_CERT_FILE
+      value: "/etc/ssl/certs/fluxibri-ca.crt"
 
     # ========== Fluxibri-Specific System Prompts (Phase 1.5) ==========
     # Note: Multi-line values in Helm must use YAML block scalars

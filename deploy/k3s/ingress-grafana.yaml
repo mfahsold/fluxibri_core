@@ -5,9 +5,14 @@ metadata:
   name: grafana
   namespace: prometheus
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
 spec:
   ingressClassName: traefik
+  tls:
+  - hosts:
+    - grafana.fluxibri.lan
+    secretName: fluxibri-wildcard-tls
   rules:
   - host: grafana.fluxibri.lan
     http:

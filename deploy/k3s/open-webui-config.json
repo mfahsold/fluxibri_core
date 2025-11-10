@@ -1,5 +1,9 @@
 {
+  "enable_openai_api": true,
+  "enable_ollama_api": false,
+  "openai_api_base_url": "https://kubeai.fluxibri.lan/openai/v1",
+  "openai_api_key": "not-used",
   "web_search_enabled": true,
   "web_search_engine": "searxng",
-  "web_search_searxng_base_url": "http://searxng:8080"
+  "web_search_searxng_base_url": "https://searxng.fluxibri.lan/search"
 }

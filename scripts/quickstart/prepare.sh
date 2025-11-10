@@ -711,7 +711,7 @@ ensure_tls_bundle() {
   fi
 
   flux_log_info "TLS certificates missing; generating a local bundle in ${tls_dir}"
-  if ! flux_run_step "Generating TLS bundle" bash "$repo_root/scripts/setup_tls.sh" "$tls_dir"; then
+  if ! flux_run_step "Generating TLS bundle" bash "$repo_root/scripts/setup/setup_tls.sh" "$tls_dir"; then
     flux_log_warn "TLS generation failed; set WORKER_INSECURE=1 to start without TLS or rerun after installing openssl"
     return 0
   fi
@@ -896,11 +896,11 @@ check_core_build_tooling() {
     "pkg-config missing – required to detect libcurl development headers"
   ensure_command ccache ccache ccache ccache \
     "ccache missing – install it to enable compiler caching for llama.cpp builds"
-ensure_command openssl openssl openssl openssl \
+  ensure_command openssl openssl openssl openssl \
     "openssl missing – required to generate TLS certificates"
   ensure_docker_compose
-  ensure_command "redis-stack-server redis-server" "redis-stack-server" "redis" "redis" \
-    "Redis binary missing – install redis-stack-server (preferred) or redis-server"
+  ensure_command "redis-stack-server redis-server" "redis-server" "redis" "redis" \
+    "Redis binary missing – install redis-server (or redis-stack-server)"
 }
 
 check_libcurl_headers() {
@@ -919,7 +919,7 @@ check_libcurl_headers() {
 }
 
 check_media_tooling() {
-ensure_command ffmpeg ffmpeg ffmpeg ffmpeg \
+  ensure_command ffmpeg ffmpeg ffmpeg ffmpeg \
     "ffmpeg missing – required for media tests and voice pipelines"
 }
 

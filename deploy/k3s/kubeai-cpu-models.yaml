@@ -41,8 +41,7 @@ spec:
   
   # vLLM CPU-specific arguments
   args:
-    - --device=cpu                # Force CPU device (critical for non-GPU nodes)
-    - --dtype=float16             # Use FP16 for better CPU performance
+    - --dtype=float32             # Ensure CPU-compatible precision
     - --max-model-len=2048        # Context window (adjust based on RAM)
     - --enforce-eager             # Disable CUDA graph (not available on CPU)
     - --max-num-seqs=4            # Batch size (adjust for CPU throughput)
@@ -75,8 +74,7 @@ spec:
   targetRequests: 100
   scaleDownDelaySeconds: 300
   args:
-    - --device=cpu
-    - --dtype=float16
+    - --dtype=float32
     - --max-model-len=2048
     - --enforce-eager
     - --max-num-seqs=4
