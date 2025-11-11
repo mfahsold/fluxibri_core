@@ -87,7 +87,7 @@ func TestSearchHintsConversion(t *testing.T) {
 		{
 			name:  "empty hints",
 			hints: map[string]string{},
-			want: &warpstore.SearchHints{},
+			want:  &warpstore.SearchHints{},
 		},
 		{
 			name: "probe scale only",

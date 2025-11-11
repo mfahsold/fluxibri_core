@@ -43,6 +43,7 @@ import (
 	"syscall"
 	"time"
 
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/latent"
@@ -54,7 +55,6 @@ import (
 	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	pb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latentpanel"
-	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"

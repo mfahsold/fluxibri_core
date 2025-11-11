@@ -9,9 +9,9 @@ import (
 
 // HealthCheckResult represents a single health check result
 type HealthCheckResult struct {
-	Name    string
-	Status  string
-	Message string
+	Name     string
+	Status   string
+	Message  string
 	Severity string // "info", "warning", "error"
 }
 

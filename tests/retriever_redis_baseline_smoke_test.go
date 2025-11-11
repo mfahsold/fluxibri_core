@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
 	"github.com/mfahsold/fluxibri_core/pkg/retriever"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	testutils "github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/redis/go-redis/v9"

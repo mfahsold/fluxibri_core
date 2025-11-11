@@ -12,8 +12,8 @@ import (
 	"net"
 	"testing"
 
-	"github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
+	"github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"

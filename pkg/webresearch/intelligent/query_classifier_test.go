@@ -67,9 +67,9 @@ func TestQueryClassifier_GetCategories(t *testing.T) {
 	classifier := NewQueryClassifier()
 
 	tests := []struct {
-		name          string
-		queryType     QueryType
-		wantContains  []string
+		name           string
+		queryType      QueryType
+		wantContains   []string
 		wantNotContain []string
 	}{
 		{

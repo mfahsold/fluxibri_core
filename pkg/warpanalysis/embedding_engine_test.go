@@ -132,9 +132,9 @@ func TestEmbedWithNormalization(t *testing.T) {
 	engine := NewEmbeddingEngine(logger)
 
 	req := &EmbedDocumentsRequest{
-		Texts:      []string{"hello world"},
-		Normalize:  true,
-		Model:      "default",
+		Texts:     []string{"hello world"},
+		Normalize: true,
+		Model:     "default",
 	}
 
 	resp, err := engine.Embed(context.Background(), req)

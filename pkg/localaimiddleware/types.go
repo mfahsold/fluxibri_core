@@ -26,12 +26,12 @@ type OpenAIMessage struct {
 
 // OpenAIChatCompletionResponse is the complete response from OpenAI API
 type OpenAIChatCompletionResponse struct {
-	ID      string              `json:"id"`
-	Object  string              `json:"object"` // "chat.completion"
-	Created int64               `json:"created"`
-	Model   string              `json:"model"`
-	Choices []OpenAIChatChoice  `json:"choices"`
-	Usage   OpenAIUsage         `json:"usage"`
+	ID      string             `json:"id"`
+	Object  string             `json:"object"` // "chat.completion"
+	Created int64              `json:"created"`
+	Model   string             `json:"model"`
+	Choices []OpenAIChatChoice `json:"choices"`
+	Usage   OpenAIUsage        `json:"usage"`
 }
 
 // OpenAIChatChoice represents one completion option

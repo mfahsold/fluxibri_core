@@ -38,7 +38,7 @@ func TestPowerProfile_EstimatePowerConsumption(t *testing.T) {
 			profile:      DefaultPowerProfiles["axera-npu"],
 			promptTokens: 100,
 			maxTokens:    512,
-			wantMin:      50.0,  // At least 50 Watt-seconds
+			wantMin:      50.0, // At least 50 Watt-seconds
 			wantMax:      80.0, // At most 80 Watt-seconds
 		},
 	}
@@ -72,16 +72,16 @@ func TestPowerProfile_EstimateLatencyMs(t *testing.T) {
 			profile:      DefaultPowerProfiles["ollama-micro"],
 			promptTokens: 50,
 			maxTokens:    100,
-			wantMin:      3000,  // At least 3 seconds
-			wantMax:      5000,  // At most 5 seconds
+			wantMin:      3000, // At least 3 seconds
+			wantMax:      5000, // At most 5 seconds
 		},
 		{
 			name:         "llmd-vllm-gpu fast response",
 			profile:      DefaultPowerProfiles["llmd-vllm-gpu"],
 			promptTokens: 500,
 			maxTokens:    2048,
-			wantMin:      10000,  // At least 10 seconds (2048 tokens / 150 TPS)
-			wantMax:      20000,  // At most 20 seconds
+			wantMin:      10000, // At least 10 seconds (2048 tokens / 150 TPS)
+			wantMax:      20000, // At most 20 seconds
 		},
 	}
 

@@ -35,11 +35,11 @@ type Message struct {
 
 // InferenceResponse represents output for a single token
 type InferenceResponse struct {
-	TokenID     int32   `json:"token_id"`
-	TokenText   string  `json:"token_text"`
-	Probability float32 `json:"probability"`
-	Position    int32   `json:"position"`
-	IsEnd       bool    `json:"is_end"`
+	TokenID      int32   `json:"token_id"`
+	TokenText    string  `json:"token_text"`
+	Probability  float32 `json:"probability"`
+	Position     int32   `json:"position"`
+	IsEnd        bool    `json:"is_end"`
 	FinishReason string  `json:"finish_reason,omitempty"`
 }
 
@@ -53,15 +53,15 @@ type AxeraBackend struct {
 
 // Config holds backend configuration
 type Config struct {
-	ModelPath         string
-	Port              int
-	MaxContextSize    int32
-	KVCacheLimit      uint64
-	EnableStreaming   bool
+	ModelPath          string
+	Port               int
+	MaxContextSize     int32
+	KVCacheLimit       uint64
+	EnableStreaming    bool
 	DefaultTemperature float32
-	DefaultTopP       float32
-	DefaultTopK       int32
-	MaxBatchSize      int32
+	DefaultTopP        float32
+	DefaultTopK        int32
+	MaxBatchSize       int32
 }
 
 func main() {
@@ -114,7 +114,7 @@ func NewAxeraBackend(config *Config, logger *log.Logger) (*AxeraBackend, error) 
 
 	logger.Printf("✓ Model loaded: %s", config.ModelPath)
 	logger.Printf("  Tensors: %d", loader.TensorCount())
-	
+
 	defer loader.Close()
 
 	return &AxeraBackend{
@@ -310,12 +310,12 @@ func parseFlags() *Config {
 	}
 
 	flag.StringVar(&config.ModelPath, "model", "/home/codeai/fluxibri_models/mistral-7b-instruct-v0.1.Q4_K_M.gguf", "Path to GGUF model")
-	
+
 	// Use int64 for large values
 	maxCtx := flag.Int64("context-size", int64(config.MaxContextSize), "Maximum context window size")
 	kvCache := flag.Uint64("kv-cache", config.KVCacheLimit, "Maximum KV cache size in bytes")
 	flag.BoolVar(&config.EnableStreaming, "stream", config.EnableStreaming, "Enable token streaming")
-	
+
 	// Use float64 for floats, then convert
 	tempVal := flag.Float64("temperature", float64(config.DefaultTemperature), "Default sampling temperature")
 	topPVal := flag.Float64("top-p", float64(config.DefaultTopP), "Default nucleus sampling parameter")

@@ -36,10 +36,10 @@ func NewParallelSearcher(providers map[string]webresearch.SearchProvider) *Paral
 // SearchResult represents an enhanced search result with scoring
 type EnhancedResult struct {
 	webresearch.SearchResult
-	Score      float64
-	Sources    []string // List of engines that returned this result
-	Relevance  float64  // Calculated relevance score
-	Freshness  float64  // Score based on publication date
+	Score     float64
+	Sources   []string // List of engines that returned this result
+	Relevance float64  // Calculated relevance score
+	Freshness float64  // Score based on publication date
 }
 
 // Search performs an intelligent parallel search

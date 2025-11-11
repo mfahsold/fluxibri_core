@@ -11,14 +11,14 @@ import (
 func main() {
 	// Real-world test prompts covering different scenarios
 	prompts := map[string]string{
-		"Classification":  "Classify the sentiment of: 'I absolutely love this product! It's amazing!'",
-		"Reasoning":       "If all cats are animals, and Fluffy is a cat, what can we conclude about Fluffy?",
-		"Generation":      "Write a haiku about autumn leaves",
-		"Coding":          "Write a Python function to calculate factorial of n",
-		"Q&A":             "What are the three primary colors?",
-		"Summarization":   "Summarize the American Revolution in 2 sentences",
-		"Math":            "Calculate: 2^8 + 3^3 - 10",
-		"Creative":        "Complete this story: Once upon a time, there was a mysterious door...",
+		"Classification": "Classify the sentiment of: 'I absolutely love this product! It's amazing!'",
+		"Reasoning":      "If all cats are animals, and Fluffy is a cat, what can we conclude about Fluffy?",
+		"Generation":     "Write a haiku about autumn leaves",
+		"Coding":         "Write a Python function to calculate factorial of n",
+		"Q&A":            "What are the three primary colors?",
+		"Summarization":  "Summarize the American Revolution in 2 sentences",
+		"Math":           "Calculate: 2^8 + 3^3 - 10",
+		"Creative":       "Complete this story: Once upon a time, there was a mysterious door...",
 	}
 
 	fmt.Println("╔════════════════════════════════════════════════════════════════════════════╗")
@@ -59,7 +59,7 @@ func main() {
 
 		// Create batch (simulate tokenized input)
 		batch := &axera.NPUBatch{
-			Tokens:     []int32{1, 2, 3, 4, 5},  // Sample token IDs
+			Tokens:     []int32{1, 2, 3, 4, 5}, // Sample token IDs
 			SequenceID: int32(totalCount),
 			StartPos:   0,
 		}

@@ -17,16 +17,16 @@ import (
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/mcp"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	"github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
-	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"go.uber.org/zap"
 )
 
 const (
-	defaultPort            = "8200"
+	defaultPort             = "8200"
 	defaultOrchestratorAddr = "orchestrator:9091"
-	defaultMetricsPort     = "9606"
+	defaultMetricsPort      = "9606"
 )
 
 func main() {
@@ -176,8 +176,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) handleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status": "healthy",
-		"service": "mcp-gateway",
+		"status":    "healthy",
+		"service":   "mcp-gateway",
 		"timestamp": time.Now().Unix(),
 	})
 }
@@ -313,7 +313,7 @@ func (g *Gateway) handleOpenAPISchema(w http.ResponseWriter, r *http.Request) {
 						"content": map[string]interface{}{
 							"application/json": map[string]interface{}{
 								"schema": map[string]interface{}{
-									"type": "object",
+									"type":     "object",
 									"required": []string{"query"},
 									"properties": map[string]interface{}{
 										"query": map[string]interface{}{

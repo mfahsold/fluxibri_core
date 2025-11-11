@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 // plannerPreviewLimit bounds how many snippets we pull from the retriever to

@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/spf13/viper"
 )
 

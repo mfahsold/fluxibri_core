@@ -1,6 +1,7 @@
 //go:build ignore
 //go:build ignore
 //go:build ignore
+
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -29,8 +30,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	latentpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // QueryType represents the classification of a user query for task-specific optimization.
@@ -176,9 +177,10 @@ func (qt QueryType) GetMaxTokens() int {
 //   - Maximum: 4096 tokens (context window limits)
 //
 // Example Usage:
-//   baseTokens := QueryTypeDefinition.GetMaxTokens() // 512
-//   adjustedTokens := AdjustMaxTokensForComplexity("explain quantum physics in detail", baseTokens)
-//   // Returns: 1024 (explain → 2x, detail → 2x, total 4x capped at 2048)
+//
+//	baseTokens := QueryTypeDefinition.GetMaxTokens() // 512
+//	adjustedTokens := AdjustMaxTokensForComplexity("explain quantum physics in detail", baseTokens)
+//	// Returns: 1024 (explain → 2x, detail → 2x, total 4x capped at 2048)
 func AdjustMaxTokensForComplexity(query string, baseMaxTokens int) int {
 	queryLower := strings.ToLower(query)
 	multiplier := 1.0
@@ -245,7 +247,7 @@ func AdjustMaxTokensForComplexity(query string, baseMaxTokens int) int {
 
 	// Apply multiplier and cap
 	adjusted := int(float64(baseMaxTokens) * multiplier)
-	
+
 	// Clamp to [50, 4096]
 	if adjusted < 50 {
 		adjusted = 50

@@ -42,9 +42,9 @@ func TestAnalyzeImplementationRoadmapIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	req := &RoadmapRequest{
-		Filter:           []string{"pending"},
-		IncludeMetrics:   true,
-		EstimateEffort:   true,
+		Filter:         []string{"pending"},
+		IncludeMetrics: true,
+		EstimateEffort: true,
 	}
 
 	resp, err := service.AnalyzeImplementationRoadmap(ctx, req)
@@ -63,8 +63,8 @@ func TestValidateEnergyModelIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	req := &EnergyValidationRequest{
-		HardwareProfile:        "arm64",
-		TestVectors:            10000,
+		HardwareProfile:          "arm64",
+		TestVectors:              10000,
 		ValidateAgainstTelemetry: false,
 	}
 
@@ -84,8 +84,8 @@ func TestCompetitiveAnalysisIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	req := &CompetitiveAnalysisRequest{
-		AnalysisType: "full",
-		Competitors:  []string{"faiss", "scann", "hnsw"},
+		AnalysisType:   "full",
+		Competitors:    []string{"faiss", "scann", "hnsw"},
 		IncludeDetails: true,
 	}
 
@@ -158,7 +158,7 @@ func TestInspectStoreMetricsIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	req := &InspectStoreMetricsRequest{
-		InstanceAddr:    "/nonexistent",
+		InstanceAddr:     "/nonexistent",
 		IncludeBreakdown: true,
 	}
 
@@ -199,9 +199,9 @@ func TestValidateContextIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	req := &ValidateContextRequest{
-		InstanceAddr:      "/nonexistent",
-		SampleQueries:     []string{"query1"},
-		GoldStandardDocs:  []string{"doc_0"},
+		InstanceAddr:     "/nonexistent",
+		SampleQueries:    []string{"query1"},
+		GoldStandardDocs: []string{"doc_0"},
 	}
 
 	resp, err := service.ValidateContextQuality(ctx, req)

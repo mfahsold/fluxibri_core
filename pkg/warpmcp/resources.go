@@ -44,7 +44,7 @@ func (s *Server) handleStatsResource(uri string) (interface{}, error) {
 		RefinerMode:   stats.RefinerMode,
 		CachePolicy:   stats.CachePolicy,
 		EnergyMode:    stats.EnergyMode,
-		TauAdaptive:   true,                    // Inferred from presence of Tau
+		TauAdaptive:   true,                     // Inferred from presence of Tau
 		TauFloor:      float32(stats.Tau) * 0.5, // Estimate floor as 50% of current tau
 	}
 
@@ -110,11 +110,11 @@ func (s *Server) handleIndexResource(uri string) (interface{}, error) {
 	yIndexStats := s.GetYIndexStats()
 
 	yInfo := YIndexInfo{
-		Mode:         stats.YIndexBackend,
-		Size:         int(stats.TotalVectors),
-		MaxError:     stats.YIndexMaxError,
-		WindowSize:   stats.YIndexWindow,
-		AvgSearchMs:  yIndexStats.AvgSearchLatency,
+		Mode:        stats.YIndexBackend,
+		Size:        int(stats.TotalVectors),
+		MaxError:    stats.YIndexMaxError,
+		WindowSize:  stats.YIndexWindow,
+		AvgSearchMs: yIndexStats.AvgSearchLatency,
 	}
 
 	pcaInfo := PCAInfo{
@@ -125,9 +125,9 @@ func (s *Server) handleIndexResource(uri string) (interface{}, error) {
 	}
 
 	quantizerInfo := QuantizerInfo{
-		Type:             stats.QuantizerBackend,
-		CompressionRatio: stats.CompressionRatio,
-		CodebookSizeBytes: 0, // TODO: Add to stats
+		Type:              stats.QuantizerBackend,
+		CompressionRatio:  stats.CompressionRatio,
+		CodebookSizeBytes: 0,   // TODO: Add to stats
 		AvgDistortion:     0.0, // TODO: Add to stats
 	}
 

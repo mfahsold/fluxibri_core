@@ -171,11 +171,11 @@ spec:
         - name: N8N_HOST
           value: "n8n.fluxibri.lan"
         - name: N8N_PROTOCOL
-          value: "http"
+          value: "https"
         - name: N8N_PORT
           value: "5678"
         - name: WEBHOOK_URL
-          value: "http://n8n.fluxibri.lan/"
+          value: "https://n8n.fluxibri.lan/"
         - name: GENERIC_TIMEZONE
           value: "Europe/Berlin"
         - name: DB_TYPE
@@ -270,12 +270,46 @@ kind: Ingress
 metadata:
   name: n8n
   namespace: kubeai-system
+  labels:
+    app: n8n
+    component: workflow-automation
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web
+    # Traefik annotations
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+
+    # TLS Certificate (cert-manager)
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+
+    # Compression
+    traefik.ingress.kubernetes.io/router.compress: "true"
+
+    # Redirect HTTP → HTTPS
+    traefik.ingress.kubernetes.io/router.middlewares: redirect-https@kubernetescrd
 spec:
   ingressClassName: traefik
+
+  # TLS Configuration
+  tls:
+  - hosts:
+    - n8n.fluxibri.lan
+    - n8n.192.168.1.13.nip.io
+    secretName: n8n-tls
+
   rules:
   - host: n8n.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: n8n
+            port:
+              number: 5678
+
+  # Fallback IP-based routing (nip.io: no DNS required)
+  - host: n8n.192.168.1.13.nip.io
     http:
       paths:
       - path: /

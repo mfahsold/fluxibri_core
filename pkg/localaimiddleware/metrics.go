@@ -29,9 +29,9 @@ type MetricsCollector struct {
 	errorsByType map[string]int64
 
 	// Latency tracking
-	totalDuration  time.Duration
-	minDuration    time.Duration
-	maxDuration    time.Duration
+	totalDuration time.Duration
+	minDuration   time.Duration
+	maxDuration   time.Duration
 
 	// Token tracking
 	totalTokensGenerated int64

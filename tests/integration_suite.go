@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/testcontainers/testcontainers-go"

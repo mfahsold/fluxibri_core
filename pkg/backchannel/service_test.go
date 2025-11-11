@@ -16,8 +16,8 @@ import (
 	json "github.com/goccy/go-json"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"

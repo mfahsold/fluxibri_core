@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	GGUFMagic       = 0x46554747 // "GGUF"
-	GGUFVersionMin  = 2          // Support v2+ (current standard)
-	GGUFVersionMax  = 3          // Support up to v3
+	GGUFMagic      = 0x46554747 // "GGUF"
+	GGUFVersionMin = 2          // Support v2+ (current standard)
+	GGUFVersionMax = 3          // Support up to v3
 )
 
 // DataType matches pkg/axera types
@@ -48,10 +48,10 @@ var dataTypeNames = map[DataType]string{
 
 // GGUFHeader matches pkg/axera types
 type GGUFHeader struct {
-	Magic        uint32
-	Version      uint32
-	TensorCount  uint64
-	MetadataKVs  uint64
+	Magic       uint32
+	Version     uint32
+	TensorCount uint64
+	MetadataKVs uint64
 }
 
 // GGUFTensor represents a tensor in GGUF format

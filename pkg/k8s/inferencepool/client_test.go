@@ -14,10 +14,10 @@ func TestNewClient(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name          string
+		name           string
 		kubeConfigPath string
-		setupViper    func()
-		expectError   bool
+		setupViper     func()
+		expectError    bool
 	}{
 		{
 			name:           "default namespace when not configured",
@@ -63,33 +63,33 @@ func TestClient_ListPools(t *testing.T) {
 	}
 
 	tests := []struct {
-		name         string
-		tier         string
+		name          string
+		tier          string
 		expectedPools int
 	}{
 		{
-			name:         "list all pools",
-			tier:         "",
+			name:          "list all pools",
+			tier:          "",
 			expectedPools: 3, // micro, small, big
 		},
 		{
-			name:         "list micro tier only",
-			tier:         "micro",
+			name:          "list micro tier only",
+			tier:          "micro",
 			expectedPools: 1,
 		},
 		{
-			name:         "list small tier only",
-			tier:         "small",
+			name:          "list small tier only",
+			tier:          "small",
 			expectedPools: 1,
 		},
 		{
-			name:         "list big tier only",
-			tier:         "big",
+			name:          "list big tier only",
+			tier:          "big",
 			expectedPools: 1,
 		},
 		{
-			name:         "list nonexistent tier",
-			tier:         "invalid",
+			name:          "list nonexistent tier",
+			tier:          "invalid",
 			expectedPools: 0,
 		},
 	}
@@ -124,38 +124,38 @@ func TestClient_Route(t *testing.T) {
 	}
 
 	tests := []struct {
-		name          string
-		tier          string
-		query         string
-		expectError   bool
+		name             string
+		tier             string
+		query            string
+		expectError      bool
 		expectedEndpoint string
 	}{
 		{
-			name:          "route to micro tier",
-			tier:          "micro",
-			query:         "What is 2+2?",
-			expectError:   false,
+			name:             "route to micro tier",
+			tier:             "micro",
+			query:            "What is 2+2?",
+			expectError:      false,
 			expectedEndpoint: "http://fluxibri-micro-pool.fluxibri.svc.cluster.local:8080/v1",
 		},
 		{
-			name:          "route to small tier",
-			tier:          "small",
-			query:         "Explain machine learning",
-			expectError:   false,
+			name:             "route to small tier",
+			tier:             "small",
+			query:            "Explain machine learning",
+			expectError:      false,
 			expectedEndpoint: "http://fluxibri-small-pool.fluxibri.svc.cluster.local:8080/v1",
 		},
 		{
-			name:          "route to big tier",
-			tier:          "big",
-			query:         "Write a detailed essay...",
-			expectError:   false,
+			name:             "route to big tier",
+			tier:             "big",
+			query:            "Write a detailed essay...",
+			expectError:      false,
 			expectedEndpoint: "http://fluxibri-big-pool.fluxibri.svc.cluster.local:8080/v1",
 		},
 		{
-			name:          "route to invalid tier",
-			tier:          "invalid",
-			query:         "test",
-			expectError:   true,
+			name:        "route to invalid tier",
+			tier:        "invalid",
+			query:       "test",
+			expectError: true,
 		},
 	}
 

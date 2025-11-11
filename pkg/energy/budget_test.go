@@ -12,11 +12,11 @@ func TestBudgetCalculator_CalculateAvailablePower(t *testing.T) {
 	calculator := NewBudgetCalculator(nil)
 
 	tests := []struct {
-		name         string
-		signals      EnergyStatus
-		wantMin      float64
-		wantMax      float64
-		description  string
+		name        string
+		signals     EnergyStatus
+		wantMin     float64
+		wantMax     float64
+		description string
 	}{
 		{
 			name: "solar peak + high battery",
@@ -79,7 +79,7 @@ func TestBudgetCalculator_CalculateAvailablePower(t *testing.T) {
 				ElectricityPrice: 0.32,
 				CurrentMode:      "balanced",
 			},
-			wantMin:     40,  // Balanced mode
+			wantMin:     40, // Balanced mode
 			wantMax:     80,
 			description: "Should allow balanced power",
 		},
@@ -237,9 +237,9 @@ func TestBudgetCalculator_RealWorldScenarios(t *testing.T) {
 	calculator := NewBudgetCalculator(nil)
 
 	scenarios := []struct {
-		name     string
-		signals  EnergyStatus
-		query    struct {
+		name    string
+		signals EnergyStatus
+		query   struct {
 			complexity   float64
 			promptTokens int
 			maxTokens    int

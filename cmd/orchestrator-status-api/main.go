@@ -7,13 +7,15 @@
 // metrics for consumption by Web UIs.
 //
 // Architecture:
-//   REST API (port 9002) → gRPC → Orchestrator (port 9000)
+//
+//	REST API (port 9002) → gRPC → Orchestrator (port 9000)
 //
 // Endpoints:
-//   GET /health                  - Service health check
-//   GET /api/cascade/status      - Current cascade state (active backend, tier)
-//   GET /api/workers/health      - Worker health status (LocalAI, Ollama, workers)
-//   GET /api/metrics             - Performance metrics (latency, tokens/sec)
+//
+//	GET /health                  - Service health check
+//	GET /api/cascade/status      - Current cascade state (active backend, tier)
+//	GET /api/workers/health      - Worker health status (LocalAI, Ollama, workers)
+//	GET /api/metrics             - Performance metrics (latency, tokens/sec)
 //
 // The Status API is designed to be lightweight and stateless - it queries the
 // orchestrator on-demand rather than maintaining its own state. This ensures
@@ -49,10 +51,10 @@ type CascadeStatus struct {
 
 // WorkerHealthStatus represents health status of workers and backends
 type WorkerHealthStatus struct {
-	Overall   string                    `json:"overall"`   // "healthy", "degraded", "unhealthy"
-	Backends  map[string]BackendHealth  `json:"backends"`  // LocalAI, Ollama health
-	Workers   map[string]WorkerHealth   `json:"workers"`   // Individual worker health
-	UpdatedAt time.Time                 `json:"updated_at"`
+	Overall   string                   `json:"overall"`  // "healthy", "degraded", "unhealthy"
+	Backends  map[string]BackendHealth `json:"backends"` // LocalAI, Ollama health
+	Workers   map[string]WorkerHealth  `json:"workers"`  // Individual worker health
+	UpdatedAt time.Time                `json:"updated_at"`
 }
 
 // BackendHealth represents a backend's health status
@@ -83,13 +85,13 @@ type MetricsResponse struct {
 
 // OrchestratorMetrics represents orchestrator-specific metrics
 type OrchestratorMetrics struct {
-	TotalQueries        int64   `json:"total_queries"`
-	AverageLatencyMs    float64 `json:"average_latency_ms"`
-	TokensPerSecond     float64 `json:"tokens_per_second"`
-	CascadeSuccessRate  float64 `json:"cascade_success_rate"` // Percentage of successful cascades
-	MicroTierUsage      float64 `json:"micro_tier_usage_pct"`
-	SmallTierUsage      float64 `json:"small_tier_usage_pct"`
-	BigTierUsage        float64 `json:"big_tier_usage_pct"`
+	TotalQueries       int64   `json:"total_queries"`
+	AverageLatencyMs   float64 `json:"average_latency_ms"`
+	TokensPerSecond    float64 `json:"tokens_per_second"`
+	CascadeSuccessRate float64 `json:"cascade_success_rate"` // Percentage of successful cascades
+	MicroTierUsage     float64 `json:"micro_tier_usage_pct"`
+	SmallTierUsage     float64 `json:"small_tier_usage_pct"`
+	BigTierUsage       float64 `json:"big_tier_usage_pct"`
 }
 
 // BackendMetrics represents backend-specific metrics

@@ -49,14 +49,14 @@ import (
 
 // Server implements the MCP protocol for Warp-Core.
 type Server struct {
-	cfg    *Config
-	store  *warpstore.Store
+	cfg      *Config
+	store    *warpstore.Store
 	embedder *embedding.EnvEmbedder
 
 	// MCP protocol state
-	mu         sync.RWMutex
-	tools      map[string]ToolHandler
-	resources  map[string]ResourceHandler
+	mu        sync.RWMutex
+	tools     map[string]ToolHandler
+	resources map[string]ResourceHandler
 
 	// Lifecycle
 	ctx    context.Context
@@ -281,8 +281,8 @@ func (s *Server) handleHTTPRequest(w http.ResponseWriter, r *http.Request) {
 // handleHealth handles health check requests.
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	health := map[string]interface{}{
-		"status": "ok",
-		"store":  s.store != nil && s.store.IsLoaded(),
+		"status":   "ok",
+		"store":    s.store != nil && s.store.IsLoaded(),
 		"embedder": s.embedder != nil,
 	}
 

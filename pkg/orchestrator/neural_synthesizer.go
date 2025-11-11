@@ -10,9 +10,9 @@ import (
 	"sort"
 	"strings"
 
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 // NeuralSynthesizer combines multiple latent reasoning results with retrieved context

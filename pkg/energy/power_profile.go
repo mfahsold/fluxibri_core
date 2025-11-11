@@ -24,10 +24,11 @@ type PowerProfile struct {
 // EstimatePowerConsumption calculates estimated Watt-seconds for a query
 //
 // Formula:
-//   Power = PromptPower + GenerationPower + LatencyOverhead
-//   PromptPower = promptTokens × PerPromptTokenW
-//   GenerationPower = maxTokens × PerTokenPowerW
-//   LatencyOverhead = (BaseLatencyMs / 1000) × IdlePowerW
+//
+//	Power = PromptPower + GenerationPower + LatencyOverhead
+//	PromptPower = promptTokens × PerPromptTokenW
+//	GenerationPower = maxTokens × PerTokenPowerW
+//	LatencyOverhead = (BaseLatencyMs / 1000) × IdlePowerW
 //
 // Returns: Total Watt-seconds (energy consumed)
 func (p *PowerProfile) EstimatePowerConsumption(promptTokens, maxTokens int) float64 {
@@ -193,11 +194,11 @@ var DefaultPowerProfiles = map[string]PowerProfile{
 	"ollama-ocr": {
 		BackendName:     "ollama-ocr",
 		HardwareType:    "cpu",
-		IdlePowerW:      25.0,  // Image processing overhead
-		PerTokenPowerW:  0.15,  // 150mW per token
-		PerPromptTokenW: 0.08,  // 80mW per prompt token
-		BaseLatencyMs:   1200,  // Slow TTFT (vision encoder)
-		ThroughputTPS:   10,    // 10 tokens/sec (multimodal)
+		IdlePowerW:      25.0, // Image processing overhead
+		PerTokenPowerW:  0.15, // 150mW per token
+		PerPromptTokenW: 0.08, // 80mW per prompt token
+		BaseLatencyMs:   1200, // Slow TTFT (vision encoder)
+		ThroughputTPS:   10,   // 10 tokens/sec (multimodal)
 		MaxConcurrent:   1,
 	},
 }

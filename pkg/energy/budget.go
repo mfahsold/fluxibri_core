@@ -142,11 +142,11 @@ func (bc *BudgetCalculator) CalculateAvailablePower(signals *EnergyStatus) float
 
 // BackendCandidate represents a backend with its estimated power consumption
 type BackendCandidate struct {
-	Name              string
-	Profile           PowerProfile
-	EstimatedPowerWs  float64
+	Name               string
+	Profile            PowerProfile
+	EstimatedPowerWs   float64
 	EstimatedLatencyMs int64
-	FitsInBudget      bool
+	FitsInBudget       bool
 }
 
 // SelectBackendByPower chooses backend that fits within power budget
@@ -175,11 +175,11 @@ func (bc *BudgetCalculator) SelectBackendByPower(
 		estimatedLatency := profile.EstimateLatencyMs(promptTokens, maxTokens)
 
 		candidate := BackendCandidate{
-			Name:              profile.BackendName,
-			Profile:           profile,
-			EstimatedPowerWs:  estimatedPower,
+			Name:               profile.BackendName,
+			Profile:            profile,
+			EstimatedPowerWs:   estimatedPower,
 			EstimatedLatencyMs: estimatedLatency,
-			FitsInBudget:      estimatedPower <= availablePower,
+			FitsInBudget:       estimatedPower <= availablePower,
 		}
 
 		candidates = append(candidates, candidate)
@@ -247,25 +247,25 @@ func (bc *BudgetCalculator) SelectBackendWithDetails(
 	estimatedLatency := profile.EstimateLatencyMs(promptTokens, maxTokens)
 
 	return BackendSelection{
-		BackendName:       backendName,
-		Profile:           profile,
-		AvailablePowerW:   availablePower,
-		EstimatedPowerWs:  estimatedPower,
+		BackendName:        backendName,
+		Profile:            profile,
+		AvailablePowerW:    availablePower,
+		EstimatedPowerWs:   estimatedPower,
 		EstimatedLatencyMs: estimatedLatency,
-		ComplexityScore:   complexity,
-		SelectionReason:   determineSelectionReason(availablePower, complexity, profile),
+		ComplexityScore:    complexity,
+		SelectionReason:    determineSelectionReason(availablePower, complexity, profile),
 	}, nil
 }
 
 // BackendSelection contains detailed information about backend selection
 type BackendSelection struct {
-	BackendName       string
-	Profile           PowerProfile
-	AvailablePowerW   float64
-	EstimatedPowerWs  float64
+	BackendName        string
+	Profile            PowerProfile
+	AvailablePowerW    float64
+	EstimatedPowerWs   float64
 	EstimatedLatencyMs int64
-	ComplexityScore   float64
-	SelectionReason   string
+	ComplexityScore    float64
+	SelectionReason    string
 }
 
 func determineSelectionReason(availablePower, complexity float64, profile PowerProfile) string {

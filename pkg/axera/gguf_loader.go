@@ -406,11 +406,11 @@ func (gl *GGUFLoader) readTensorInfo() (*Tensor, error) {
 	}
 
 	tensor := &Tensor{
-		Name:      tensorName,
-		Shape:     shape,
-		Type:      dtype,
+		Name:       tensorName,
+		Shape:      shape,
+		Type:       dtype,
 		FileOffset: int64(offset),
-		Size:      size,
+		Size:       size,
 	}
 
 	return tensor, nil

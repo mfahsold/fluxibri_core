@@ -14,22 +14,22 @@ import (
 const defaultTimeout = 30 * time.Second
 
 type InferenceRequest struct {
-	Tokens   []int `json:"tokens"`
-	SeqID    int   `json:"seq_id,omitempty"`
-	StartPos int   `json:"start_pos,omitempty"`
-	VocabSize int  `json:"vocab_size,omitempty"`
+	Tokens    []int `json:"tokens"`
+	SeqID     int   `json:"seq_id,omitempty"`
+	StartPos  int   `json:"start_pos,omitempty"`
+	VocabSize int   `json:"vocab_size,omitempty"`
 }
 
 type LogitResult struct {
-	Token  int     `json:"token"`
-	Logit  float32 `json:"logit"`
-	Prob   float32 `json:"prob"`
-	Char   string  `json:"char,omitempty"`
+	Token int     `json:"token"`
+	Logit float32 `json:"logit"`
+	Prob  float32 `json:"prob"`
+	Char  string  `json:"char,omitempty"`
 }
 
 type InferenceResponse struct {
-	Logits   interface{}              `json:"logits"`
-	Metadata map[string]interface{}   `json:"metadata"`
+	Logits   interface{}            `json:"logits"`
+	Metadata map[string]interface{} `json:"metadata"`
 }
 
 func queryInference(serverURL string, prompt string) (*InferenceResponse, error) {
@@ -86,41 +86,41 @@ func simpleTokenize(text string) []int {
 func printResults(testNum int, prompt string, result *InferenceResponse) {
 	fmt.Printf("\n✓ Test %d: Qwen2.5-Coder-3B Inference\n", testNum)
 	fmt.Printf("  Prompt: %q\n", prompt)
-	
+
 	// Extract metadata
 	seqID := int(result.Metadata["seq_id"].(float64))
 	numTokens := int(result.Metadata["num_tokens"].(float64))
 	vocabSize := int(result.Metadata["vocab_size"].(float64))
-	
+
 	fmt.Printf("  Seq ID: %d | Tokens: %d | Vocab: %d\n", seqID, numTokens, vocabSize)
-	
+
 	// Convert logits to float32 slice
 	logitsRaw, ok := result.Logits.([]interface{})
 	if !ok {
 		fmt.Printf("  ⚠️  Logits format unexpected\n")
 		return
 	}
-	
+
 	var logits []float32
 	for _, v := range logitsRaw {
 		if f, ok := v.(float64); ok {
 			logits = append(logits, float32(f))
 		}
 	}
-	
+
 	fmt.Printf("  Logits count: %d\n", len(logits))
-	
+
 	// Find top 5 logits
 	type logitPair struct {
 		idx   int
 		value float32
 	}
-	
+
 	var pairs []logitPair
 	for i, logit := range logits {
 		pairs = append(pairs, logitPair{i, logit})
 	}
-	
+
 	// Simple bubble sort for top 5
 	for i := 0; i < len(pairs) && i < 5; i++ {
 		for j := i + 1; j < len(pairs); j++ {
@@ -129,7 +129,7 @@ func printResults(testNum int, prompt string, result *InferenceResponse) {
 			}
 		}
 	}
-	
+
 	fmt.Printf("  Top Logits:\n")
 	for i := 0; i < 5 && i < len(pairs); i++ {
 		fmt.Printf("    %d. Token=%d Logit=%+.4f\n",

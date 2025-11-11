@@ -193,17 +193,17 @@ type HuggingFaceConfig struct {
 
 // LLMConfig contains LLM service configuration
 type LLMConfig struct {
-    DefaultMaxTokens int      `mapstructure:"default_max_tokens" validate:"min=1" env:"LLM_DEFAULT_MAX_TOKENS"`
-    ServerEndpoint   string   `mapstructure:"server_endpoint" env:"LLAMA_SERVER_ENDPOINT"`
-    VLLMEndpoint     string   `mapstructure:"vllm_endpoint" env:"VLLM_ENDPOINT"`
-    Backend          string   `mapstructure:"backend" env:"FLUXIBRI_BACKEND"`
-    LocalAIEndpoint  string   `mapstructure:"localai_endpoint" env:"LOCALAI_ENDPOINT"`
-    LocalAIModel     string   `mapstructure:"localai_model" env:"LOCALAI_MODEL"`
-    LocalAIAPIKey    string   `mapstructure:"localai_api_key" env:"LOCALAI_API_KEY"`
-    LocalAIStartup   string   `mapstructure:"localai_startup_model" env:"LOCALAI_STARTUP_MODEL"`
-    OllamaEndpoint   string   `mapstructure:"ollama_endpoint" env:"OLLAMA_ENDPOINT"`
-    OllamaAPIKey     string   `mapstructure:"ollama_api_key" env:"OLLAMA_API_KEY"`
-    OllamaModelList  string   `mapstructure:"ollama_models" env:"OLLAMA_MODELS"`
+	DefaultMaxTokens int      `mapstructure:"default_max_tokens" validate:"min=1" env:"LLM_DEFAULT_MAX_TOKENS"`
+	ServerEndpoint   string   `mapstructure:"server_endpoint" env:"LLAMA_SERVER_ENDPOINT"`
+	VLLMEndpoint     string   `mapstructure:"vllm_endpoint" env:"VLLM_ENDPOINT"`
+	Backend          string   `mapstructure:"backend" env:"FLUXIBRI_BACKEND"`
+	LocalAIEndpoint  string   `mapstructure:"localai_endpoint" env:"LOCALAI_ENDPOINT"`
+	LocalAIModel     string   `mapstructure:"localai_model" env:"LOCALAI_MODEL"`
+	LocalAIAPIKey    string   `mapstructure:"localai_api_key" env:"LOCALAI_API_KEY"`
+	LocalAIStartup   string   `mapstructure:"localai_startup_model" env:"LOCALAI_STARTUP_MODEL"`
+	OllamaEndpoint   string   `mapstructure:"ollama_endpoint" env:"OLLAMA_ENDPOINT"`
+	OllamaAPIKey     string   `mapstructure:"ollama_api_key" env:"OLLAMA_API_KEY"`
+	OllamaModelList  string   `mapstructure:"ollama_models" env:"OLLAMA_MODELS"`
 	StopSequences    []string `mapstructure:"stop_sequences" env:"STREAM_STOP_SEQUENCES"`
 }
 

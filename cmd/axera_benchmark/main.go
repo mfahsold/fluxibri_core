@@ -10,12 +10,12 @@ import (
 
 // BenchmarkResult holds performance measurement data
 type BenchmarkResult struct {
-	ModelName       string
+	ModelName        string
 	QuantizationType string
-	FileSize        int64
-	TensorCount     int64
-	ParseTime       time.Duration
-	EstimatedParams int64
+	FileSize         int64
+	TensorCount      int64
+	ParseTime        time.Duration
+	EstimatedParams  int64
 }
 
 // readGGUFHeader reads just the GGUF header for quick validation

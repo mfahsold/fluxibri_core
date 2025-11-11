@@ -345,7 +345,7 @@ func Pull(src, dest, registry, wantHash string, checkHeader bool, progress func(
 			return digest, nil
 		}
 	}
-	
+
 	url := ModelURL(src, registry)
 	if local, ok := localFilePath(url); ok {
 		if err := copyLocalFile(local, dest, progress); err != nil {

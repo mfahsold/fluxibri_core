@@ -181,10 +181,10 @@ func (qc *QueryClassifier) GetEngineWeights(queryType QueryType) map[string]floa
 		}
 	case QueryTypePackage:
 		return map[string]float64{
-			"pypi":       2.0,
-			"npm":        2.0,
-			"dockerhub":  1.5,
-			"github":     1.2,
+			"pypi":      2.0,
+			"npm":       2.0,
+			"dockerhub": 1.5,
+			"github":    1.2,
 		}
 	case QueryTypeAcademic:
 		return map[string]float64{
@@ -207,10 +207,10 @@ func (qc *QueryClassifier) GetEngineWeights(queryType QueryType) map[string]floa
 		}
 	default:
 		return map[string]float64{
-			"google":      1.0,
-			"bing":        0.9,
-			"duckduckgo":  0.8,
-			"brave":       0.85,
+			"google":     1.0,
+			"bing":       0.9,
+			"duckduckgo": 0.8,
+			"brave":      0.85,
 		}
 	}
 }

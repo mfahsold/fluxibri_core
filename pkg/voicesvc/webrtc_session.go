@@ -18,9 +18,9 @@ import (
 	"sync/atomic"
 
 	"github.com/google/uuid"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/voice/webrtc"
-	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 )
 
 // WebRTCSession captures the negotiated SDP answer and diagnostic session ID.

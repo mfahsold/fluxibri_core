@@ -55,6 +55,10 @@ All notable changes to this project will be documented in this file.
     TL;DR tutorial (`docs/1_tutorials/quickstart_tldr.md`), simplified
     README, and moved llm-d deployment playbooks under
     `docs/legacy/llm-d/**` with stubs so the main how-to tree stays DRY.
+-   Docs: Archived the remaining Phase 1 llm-d guides
+    (`Phase1_Complete_Summary`, `Phase1_Implementation_Checklist`,
+    `PHASE1_QUICK_START`) under `docs/legacy/llm-d/how-to/phase1/` with
+    stubs pointing contributors back to the active KubeAI setup docs.
 -   Docs: Renamed the Open WebUI deployment guide to
     `OPEN_WEBUI_KubeAI_Configuration.md`, updated all references, and
     marked the llm-d-specific design/testing documents as legacy with

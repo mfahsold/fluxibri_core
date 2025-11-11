@@ -266,11 +266,11 @@ func LoadConfig() *Config {
 	if cfg.ANNExactRerankTop < 0 {
 		cfg.ANNExactRerankTop = 0
 	}
-cfg.PQCacheCapacity = getConfigInt("WARP_PQ_CACHE_CAPACITY", cfg.PQCacheCapacity)
-if cfg.PQCacheCapacity < 0 {
-	log.Printf("[WARN] Invalid WARP_PQ_CACHE_CAPACITY=%d (must be ≥0); disabling PQ cache", cfg.PQCacheCapacity)
-	cfg.PQCacheCapacity = 0
-}
+	cfg.PQCacheCapacity = getConfigInt("WARP_PQ_CACHE_CAPACITY", cfg.PQCacheCapacity)
+	if cfg.PQCacheCapacity < 0 {
+		log.Printf("[WARN] Invalid WARP_PQ_CACHE_CAPACITY=%d (must be ≥0); disabling PQ cache", cfg.PQCacheCapacity)
+		cfg.PQCacheCapacity = 0
+	}
 
 	// Energy
 	rawEnergy := cfgutil.GetStringWithFallback("ENERGY_MODE", cfg.Energy.String())

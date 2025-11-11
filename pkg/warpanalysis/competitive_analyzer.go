@@ -13,8 +13,8 @@ import (
 
 // CompetitiveAnalyzer analyzes competitive positioning
 type CompetitiveAnalyzer struct {
-	logger        *zap.Logger
-	competitorDB  map[string]*CompetitorSpec
+	logger       *zap.Logger
+	competitorDB map[string]*CompetitorSpec
 }
 
 // NewCompetitiveAnalyzer creates a new competitive analyzer
@@ -56,14 +56,14 @@ func (ca *CompetitiveAnalyzer) buildComparisonMatrix(competitors []string, inclu
 
 	// Add Warp-Core specification
 	warpCoreSpec := &CompetitorSpec{
-		Name:                "Warp-Core",
-		Qps_1m:              8400,
-		RecallAt_10:         0.95,
-		MemoryMb_1m:         500,  // Target: <1GB = 1000MB for streaming
-		CompressionRatio:    50,
-		EnergyEfficient:     "yes",
-		BestFor:             "edge, semantic search, energy-constrained",
-		Url:                 "https://github.com/mfahsold/fluxibri_core",
+		Name:             "Warp-Core",
+		Qps_1m:           8400,
+		RecallAt_10:      0.95,
+		MemoryMb_1m:      500, // Target: <1GB = 1000MB for streaming
+		CompressionRatio: 50,
+		EnergyEfficient:  "yes",
+		BestFor:          "edge, semantic search, energy-constrained",
+		Url:              "https://github.com/mfahsold/fluxibri_core",
 	}
 	specs = append(specs, warpCoreSpec)
 
@@ -83,9 +83,9 @@ func (ca *CompetitiveAnalyzer) buildComparisonMatrix(competitors []string, inclu
 	warpPosition := ca.determineWarpPosition(specs)
 
 	return &ComparisonMatrix{
-		Specs:              specs,
-		MetricNames:        []string{"QPS@1M", "Recall@10", "Memory(MB)", "Compression", "Energy-Efficient"},
-		WarpCorePosition:   warpPosition,
+		Specs:            specs,
+		MetricNames:      []string{"QPS@1M", "Recall@10", "Memory(MB)", "Compression", "Energy-Efficient"},
+		WarpCorePosition: warpPosition,
 	}
 }
 
@@ -131,10 +131,10 @@ func (ca *CompetitiveAnalyzer) analyzeMarketFit(matrix *ComparisonMatrix) []*Mar
 		}
 
 		analyses = append(analyses, &MarketFitAnalysis{
-			UseCase:           useCase,
-			CompetitorScores:  scores,
-			WarpCoreScore:     warpScore,
-			Reasoning:         reasoning,
+			UseCase:          useCase,
+			CompetitorScores: scores,
+			WarpCoreScore:    warpScore,
+			Reasoning:        reasoning,
 		})
 	}
 
@@ -248,10 +248,10 @@ func (ca *CompetitiveAnalyzer) computeScoresForUseCase(specs []*CompetitorSpec, 
 			"recall":      0.1,
 		},
 		"cloud": {
-			"qps":         0.5,
-			"recall":      0.3,
-			"memory":      0.1,
-			"energy":      0.05,
+			"qps":    0.5,
+			"recall": 0.3,
+			"memory": 0.1,
+			"energy": 0.05,
 		},
 		"mobile": {
 			"compression": 0.4,
@@ -339,7 +339,7 @@ func loadCompetitorData() map[string]*CompetitorSpec {
 			Name:             "DiskANN (Microsoft)",
 			Qps_1m:           5000,
 			RecallAt_10:      0.95,
-			MemoryMb_1m:      2000,  // Hybrid RAM+SSD
+			MemoryMb_1m:      2000, // Hybrid RAM+SSD
 			CompressionRatio: 5,
 			EnergyEfficient:  "moderate",
 			BestFor:          "billion-scale, single-node, cost-efficient",

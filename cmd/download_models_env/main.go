@@ -102,13 +102,13 @@ func download(repoVar, pathVar string) error {
 		return nil
 	}
 	dest := targetPath(pathVar, repo)
-	
+
 	// Check if file already exists (fast cache hit)
 	if _, err := os.Stat(dest); err == nil {
 		fmt.Println("cached", dest)
 		return nil
 	}
-	
+
 	src := modelupdate.NormalizeSource(repo, dest)
 	fmt.Println("fetching", src)
 	var progressFn func(int64, int64)

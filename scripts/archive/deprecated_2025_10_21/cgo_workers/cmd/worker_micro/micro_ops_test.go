@@ -1,6 +1,7 @@
 //go:build ignore
 //go:build ignore
 //go:build ignore
+
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12,8 +13,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/latent"
+	"github.com/mfahsold/fluxibri_core/pkg/latent"
 	"google.golang.org/grpc"
 )
 

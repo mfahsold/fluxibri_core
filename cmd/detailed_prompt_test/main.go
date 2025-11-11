@@ -163,7 +163,7 @@ func main() {
 
 	fmt.Println("\n" + repeatStr("═", 73))
 	fmt.Printf("\nInference time: %v\n", elapsed)
-	fmt.Printf("Throughput: %.2f tokens/sec\n", float64(5) / elapsed.Seconds())
+	fmt.Printf("Throughput: %.2f tokens/sec\n", float64(5)/elapsed.Seconds())
 
 	fmt.Println("\n✅ Test complete!")
 }

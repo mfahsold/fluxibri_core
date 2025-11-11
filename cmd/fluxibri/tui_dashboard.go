@@ -23,9 +23,9 @@ import (
 	"github.com/rivo/tview"
 
 	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
-	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 type dashboard struct {

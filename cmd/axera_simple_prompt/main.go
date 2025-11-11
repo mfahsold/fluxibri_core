@@ -11,7 +11,7 @@ import (
 func main() {
 	flag.Parse()
 	args := flag.Args()
-	
+
 	if len(args) == 0 {
 		fmt.Fprintf(os.Stderr, `Quick Axera Prompt Tool
 
@@ -25,18 +25,18 @@ This tool will auto-detect and use the best available inference backend.
 `)
 		os.Exit(1)
 	}
-	
+
 	prompt := strings.Join(args, " ")
-	
+
 	// Try various backends
 	if tryOllama(prompt) {
 		return
 	}
-	
+
 	if tryLocalAI(prompt) {
 		return
 	}
-	
+
 	// Print help
 	fmt.Printf("\n════════════════════════════════════════════════════════════════\n")
 	fmt.Printf("❌ No inference backend found!\n")
@@ -53,11 +53,11 @@ func tryOllama(prompt string) bool {
 	if err != nil {
 		return false
 	}
-	
+
 	// Try to run ollama generate with a model
 	// First try common models
 	models := []string{"mistral", "qwen2.5:0.5b", "tinyllama", "neural-chat"}
-	
+
 	for _, model := range models {
 		cmd := exec.Command(path, "run", model, prompt)
 		output, err := cmd.CombinedOutput()
@@ -70,7 +70,7 @@ func tryOllama(prompt string) bool {
 			return true
 		}
 	}
-	
+
 	return false
 }
 
@@ -79,7 +79,7 @@ func tryLocalAI(prompt string) bool {
 	if err != nil {
 		return false
 	}
-	
+
 	cmd := exec.Command(path, "run", prompt)
 	output, err := cmd.CombinedOutput()
 	if err == nil {
@@ -90,6 +90,6 @@ func tryLocalAI(prompt string) bool {
 		fmt.Printf("\n════════════════════════════════════════════════════════════════\n\n")
 		return true
 	}
-	
+
 	return false
 }
