@@ -1,11 +1,15 @@
 # Fluxibri Documentation Index
 
-**Last Updated:** 2025-11-10
+**Last Updated:** 2025-11-11
 **Status:** Production K3s Cluster with KubeAI
 
 ---
 
 ## 🎯 Start Here
+
+> Prefer a shorter navigation? The canonical docs landing page now lives
+> at [`docs/index.md`](docs/index.md). This file is kept for folks who
+> rely on the legacy index.
 
 **New to Fluxibri?** Start with these documents in order:
 
@@ -13,10 +17,18 @@
 2. **[CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md)** - Current cluster state and access
 3. **[INFRASTRUCTURE_AUDIT_2025_11_10.md](./INFRASTRUCTURE_AUDIT_2025_11_10.md)** - Detailed infrastructure review
 
+**Need a fast start?**
+- Quick tutorial → [docs/1_tutorials/quickstart_tldr.md](docs/1_tutorials/quickstart_tldr.md)
+- Full setup → [docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md](docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
+
 **Experiencing issues?**
 - Service outages → [CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md#-troubleshooting)
 - High availability → [HA_FIX_PLAN.md](./HA_FIX_PLAN.md)
 - DNS/access issues → [CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md#issue-cant-access-fluxibri-lan-domains)
+
+**Need IDE integration?**
+- Quick setup → [docs/testing/CLINE_QUICKSTART.md](docs/testing/CLINE_QUICKSTART.md)
+- Full reference (VS Code + MCP) → [docs/testing/CLINE_COMPLETE_SETUP_GUIDE.md](docs/testing/CLINE_COMPLETE_SETUP_GUIDE.md)
 
 ---
 
@@ -40,6 +52,7 @@
 | **[DEPLOYMENT_SUMMARY.md](./DEPLOYMENT_SUMMARY.md)** | What was deployed on 2025-11-10 | ✅ Current |
 | **[PRODUCTION_READY_DISTRIBUTED_INFERENCE.md](./PRODUCTION_READY_DISTRIBUTED_INFERENCE.md)** | Strategy rationale and hardware analysis | ✅ Complete |
 | **[HETEROGENEOUS_SWARM_DESIGN.md](./HETEROGENEOUS_SWARM_DESIGN.md)** | Original P2P distributed design (reference) | 📋 Reference |
+| **[docs/how-to/deploy/K3s_Worker_Node_Setup.md](docs/how-to/deploy/K3s_Worker_Node_Setup.md)** | Add additional Raspberry Pi / workstation workers to the K3s/KubeAI cluster | ✅ Updated |
 
 ### Quick Reference
 
@@ -158,6 +171,16 @@ From [CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md#-immediate-action-ite
 | **[SERVICES_INTEGRATION_AUDIT_COMPLETE.md](./SERVICES_INTEGRATION_AUDIT_COMPLETE.md)** | Service integration audit | DevOps |
 
 ### Strategy Documents
+
+---
+
+## 🗂 Legacy llm-d References
+
+Legacy design/test plans that still mention the llm-d gateway live under
+[docs/legacy/llm-d/README.md](docs/legacy/llm-d/README.md). Use that
+index when you need to trace historical behavior, and prefer the KubeAI
+guides (`docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md`,
+`docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`) for current work.
 
 | Document | Topic | Status |
 |----------|-------|--------|

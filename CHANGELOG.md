@@ -23,6 +23,38 @@ All notable changes to this project will be documented in this file.
 -   Docs: Refreshed the README, complete setup guide, and frontend
     verification report to describe KubeAI (production) and Petals
     (experimental) as the only supported inference backends.
+-   Docs: Updated `docs/testing/CLINE_QUICKSTART.md`,
+    `docs/testing/CLINE_COMPLETE_SETUP_GUIDE.md`,
+    `docs/testing/MANUAL_TESTING_GUIDE_CLINE.md`, and
+    `docs/how-to/testing/Evaluation_Arena_Test_Prompts.md` so all IDE
+    and QA workflows now target the KubeAI gateway (with optional Petals
+    providers) and carry the required front matter.
+-   Docs: Reworked `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md` and
+    `docs/how-to/deploy/K3s_Worker_Node_Setup.md` to remove llm-d
+    references, call out `KUBEAI_ENDPOINT`, and eliminate stale
+    `LLMD_ENABLED` guidance. Added `docs/legacy/llm-d/README.md`,
+    updated `DOCUMENTATION_INDEX.md`, and refreshed
+    `docs/general/Documentation_Map.md` so legacy llm-d docs are grouped
+    under a dedicated index and the new KubeAI guides are highlighted.
+-   Docs: Reauthored `docs/technical/architecture/ARCHITECTURE_CURRENT.md`
+    to document the KubeAI + Petals architecture, refreshed the
+    KubeAI-first Product Requirements Document (with `docs/general/...`
+    now pointing to the canonical copy), and tagged
+    `docs/how-to/testing/E2E_DISTRIBUTED_INFERENCE_TESTING.md` as a
+    legacy reference so new readers land on the KubeAI workflow.
+-   Docs: Added legacy notices/front matter to the older llm-d
+    deployment/architecture docs (`docs/how-to/deploy/Multinode_Deployment_Strategy.md`,
+    `docs/how-to/deploy/PHASE1_SMOKE_TEST_SUMMARY.md`,
+    `docs/technical/architecture/Distributed_Embedding_Architecture.md`,
+    `docs/technical/architecture/LLMD_CLIENT_API_CONTRACT.md`,
+    `docs/technical/architecture/llmd/INTEGRATION_STATUS.md`) and
+    aligned `docs/how-to/deploy/Open_WebUI_Quick_Wins_Phase_1_5.md` with
+    the KubeAI tier naming. Documentation map now highlights the
+    refreshed architecture + PRD.
+-   Docs: Added a new docs landing page (`docs/index.md`), Quick Start
+    TL;DR tutorial (`docs/1_tutorials/quickstart_tldr.md`), simplified
+    README, and moved llm-d deployment playbooks under
+    `docs/legacy/llm-d/**` with stubs so the main how-to tree stays DRY.
 -   Docs: Renamed the Open WebUI deployment guide to
     `OPEN_WEBUI_KubeAI_Configuration.md`, updated all references, and
     marked the llm-d-specific design/testing documents as legacy with

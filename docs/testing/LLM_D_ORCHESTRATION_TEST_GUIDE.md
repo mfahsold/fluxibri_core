@@ -4,8 +4,9 @@
 > llm-d stack. Fluxibri’s supported workflow now validates requests through
 > the **KubeAI gateway** (production) and **Petals** (experimental). Use the
 > updated smoke/integration steps documented in
-> `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md` and the scripts under
-> `scripts/test/` for current testing.
+> `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`, consult the legacy index
+> at `docs/legacy/llm-d/README.md`, and run the scripts under `scripts/test/`
+> for current testing.
 
 **Target:** Verify that Open Web UI correctly communicates with
 Fluxibri's LLM-D orchestration, energy-aware backend selection, and RFC

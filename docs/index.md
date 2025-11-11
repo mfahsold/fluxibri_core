@@ -1,58 +1,52 @@
-# Fluxibri Documentation---
+---
+title: "Fluxibri Documentation Hub"
+summary: Entry point for Fluxibri tutorials, how-to guides, references, and explanations.
+updated: 2025-11-11
+---
 
-title: "Fluxibri Documentation"
+Welcome to the Fluxibri documentation hub. Content is organized using
+the [Diátaxis](https://diataxis.fr) model so you can jump directly to
+what you need.
 
-Welcome to the central documentation for Fluxibri. This documentation is structured according to the [Diátaxis framework](https://diataxis.fr/), which organizes content by user needs.summary: "Main entry point for all Fluxibri documentation."
+## 📘 Tutorials
 
-updated: 2025-11-05
+Step-by-step introductions for new users.
 
-## Main Sections---
+- [Quick Start TL;DR](./1_tutorials/quickstart_tldr.md) – fastest path
+  from `git clone` to a working KubeAI-backed stack.
+- [Complete Setup Guide](./1_tutorials/COMPLETE_SETUP_GUIDE.md) – full
+  walkthrough (same content as `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`).
 
+## 🛠 How-To Guides
 
+Goal-oriented instructions for specific tasks.
 
--   **[1. Tutorials](./1_tutorials/index.md)**: Start here if you are new to Fluxibri. These guides will walk you through the first steps.# Fluxibri Documentation Hub
+- [Deploy & Operate](./2_how-to/deploy/README.md)
+- [Operations & Troubleshooting](./2_how-to/operations/README.md)
+- [Petals & experimental tiers](./2_how-to/experimental/README.md)
 
--   **[2. How-To Guides](./2_how-to/index.md)**: Practical step-by-step guides to achieve specific tasks.
+## 📚 Reference
 
--   **[3. Reference](./3_reference/index.md)**: Technical descriptions and API documentation.Welcome to the central documentation hub for Fluxibri. This documentation is organized using the [Diátaxis framework](https://diataxis.fr/), which separates content into four distinct categories to help you find what you need quickly.
+Technical specs, APIs, and configuration.
 
--   **[4. Explanation](./4_explanation/index.md)**: In-depth discussions and explanations of key topics and concepts.
+- [API / CLI Reference](./3_reference/index.md)
+- [Configuration & Environment](./3_reference/configuration.md)
+- [Legacy llm-d compatibility](./legacy/llm-d/README.md)
 
-## 1. Tutorials
+## 💡 Explanation
 
-## Other Important Documents
+Architecture notes and conceptual articles.
 
-**Get started with Fluxibri.** These are step-by-step guides designed to get you up and running with a working application.
+- [Current Architecture (KubeAI + Petals)](./technical/architecture/ARCHITECTURE_CURRENT.md)
+- [Energy-aware orchestration concepts](./technical/concepts/Energy_Aware_Inference_Concept.md)
+- [Historical design documents](./archive/README.md)
 
--   **[Onboarding](./onboarding/README.md)**: Guides for new contributors and team members.
+## 🧭 Additional Navigation
 
--   **[Technical Guides](./technical/guides/README.md)**: A collection of technical guides on various topics.[**Browse Tutorials**](./1_tutorials/README.md)
+- [Documentation Map](./general/Documentation_Map.md)
+- [CHANGELOG](../CHANGELOG.md)
+- [AGENTS.md](../AGENTS.md) – contributor guidelines
 
--   **[Architecture](./technical/architecture/README.md)**: Overviews of the system architecture.
-
--   **[Deployment Guides](./how-to/deploy/README.md)**: Instructions for deploying Fluxibri in different environments.## 2. How-To Guides
-
--   **[Changelog](../../CHANGELOG.md)**: A log of all notable changes to the project.
-
--   **[Archived Documents](./archive/README.md)**: Older documents that are no longer current but are kept for historical reference.**Solve specific problems.** These guides provide goal-oriented instructions to help you accomplish common tasks, such as configuring a service, deploying to a new environment, or troubleshooting an issue.
-
-
-[**Browse How-To Guides**](./2_how-to/README.md)
-
-## 3. Reference
-
-**Find technical information.** This section contains detailed technical descriptions of the architecture, APIs, configuration options, and code.
-
-[**Browse Reference Docs**](./3_reference/README.md)
-
-## 4. Explanation
-
-**Understand the concepts.** These articles provide background and context on Fluxibri's design decisions, architecture, and core concepts.
-
-[**Browse Explanations**](./4_explanation/README.md)
-
-## Architectural Decision Records (ADR)
-
-To understand the history and reasoning behind key architectural decisions, please see our collection of ADRs.
-
-[**Browse ADRs**](./adr/README.md)
+Need something else? Use `rg <term> docs` in the repository or open an
+issue. Please mention `AGENTS.md` in PRs to confirm you followed the
+doc guidelines.

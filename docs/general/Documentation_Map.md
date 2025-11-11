@@ -1,6 +1,30 @@
+---
+title: "Fluxibri Documentation Map"
+summary: Master navigation index for active how-to guides, infrastructure docs, and legacy references.
+updated: 2025-11-11
+---
+
 # Documentation Map
 
 *Complete navigation guide for all Fluxibri Core documentation*
+
+## Update Highlights (Nov 2025)
+
+- **Cline guides refreshed** → `docs/testing/CLINE_QUICKSTART.md` and
+  `docs/testing/CLINE_COMPLETE_SETUP_GUIDE.md` now describe the
+  KubeAI + Petals workflow end-to-end.
+- **K3s worker expansion** → `docs/how-to/deploy/K3s_Worker_Node_Setup.md`
+  explains how to add additional Raspberry Pi/desktop workers to the
+  cluster with the new labels used by KubeAI.
+- **Legacy llm-d catalog** → `docs/legacy/llm-d/README.md` groups all
+  deprecated llm-d design/testing docs so they stay visible but do not
+  clutter the active navigation.
+- **Architecture refresh** → `docs/technical/architecture/ARCHITECTURE_CURRENT.md`
+  documents the KubeAI gateway + Petals topology (production + experimental tiers).
+- **Product Requirements** → `docs/general/Product_Requirements_Document.md`
+  now reflects the KubeAI-first roadmap and links back to the legacy index.
+- **Quick Start TL;DR** → `docs/1_tutorials/quickstart_tldr.md` gives the
+  shortest onramp and links to the full setup guide.
 
 # # 🎯 Overview
 
@@ -66,11 +90,21 @@ Quick start guides for getting specific operational tasks done.
   Guide                                              Purpose                  Use Case
   -------------------------------------------------- ------------------------ ---------------------------
   [Workload                                          Load distribution        Performance optimization
-  Balancing](./how-to/scale/workload-balancing.md)                            
+  Balancing](./how-to/scale/workload-balancing.md)
 
   [GPU Resource                                      GPU utilization          Resource management
-  Allocation](./how-to/scale/gpu-optimization.md)                             
+  Allocation](./how-to/scale/gpu-optimization.md)
   -------------------------------------------------------------------------------------------------------
+
+# ### Architecture & Strategy (Current)
+
+  ------------------------------------------------------------------------------------------------------------
+  Reference                                                     Purpose                        Use Case
+  ------------------------------------------------------------- ----------------------------------------------
+  [ARCHITECTURE_CURRENT.md](./technical/architecture/ARCHITECTURE_CURRENT.md)  KubeAI + Petals architecture overview  Engineering/Platform
+
+  [Product Requirements Document](./general/Product_Requirements_Document.md)  Canonical roadmap & differentiators    Product/Stakeholders
+  ------------------------------------------------------------------------------------------------------------
 
 # ### Historical Archives
 
@@ -82,6 +116,8 @@ Quick start guides for getting specific operational tasks done.
   [Phase 2 Archive](./archive/phase2_implementation/PHASE2_DOCUMENTATION_INDEX.md)                Cleanup checklists and roadmap updates
 
   [Cascade Execution Archive](./archive/cascade/CASCADE_EXECUTION_DOCUMENTATION_INDEX.md)         Validation findings and session notes
+
+  [Legacy llm-d Index](../legacy/llm-d/README.md)                                                 Catalog of deprecated llm-d guides/tests
 
   [Status & Developer Logs](./status/README.md)                                                   Monthly status directory map
   ---------------------------------------------------------------------------------------------------------------

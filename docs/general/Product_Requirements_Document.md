@@ -1,20 +1,27 @@
+---
+title: "Fluxibri Product Requirements Document"
+summary: Requirements and scope for Fluxibri's KubeAI-first architecture with an optional Petals experimental tier.
+updated: 2025-11-11
+---
+
 # Fluxibri Product Requirements Document
 
 ## Executive Summary
 
-**Product:** Fluxibri --- Distributed AI orchestration platform with
-llm-d InferencePools, GPU-accelerated Retrieval-Augmented Generation
-(RAG), and integrated Text User Interface (TUI) for seamless deployment.
+**Product:** Fluxibri - distributed AI orchestration powered by
+the **KubeAI OpenAI-compatible gateway** (production tier) with an
+optional **Petals swarm** for large-model experiments, all managed
+through a unified CLI/TUI.
 
 **Vision:** Enable developers, researchers, and privacy-conscious users
 to run production-quality distributed RAG workflows on Kubernetes or
-edge hardware---no cloud vendor lock-in, transparent energy management,
+edge hardware - no cloud vendor lock-in, transparent energy management,
 renewable-aware scheduling. The hummingbird flock manages its own nest.
 
 **MLP Goal (v1.0):** Deliver a complete, reliable, loveable experience
-from `git clone` to first successful distributed RAG query in \<15
-minutes, with integrated TUI stack management and llm-d worker pools for
-zero-friction operations.
+from `git clone` to first successful distributed RAG query in <15
+minutes, with integrated TUI stack management, KubeAI-managed tiers, and
+optional Petals workers for zero-friction operations.
 
 **Target Users:** 
 1. **AI Researchers:** Need reproducible distributed experiments with full control over models and data
@@ -23,12 +30,12 @@ zero-friction operations.
 4. **Open-Source Enthusiasts:** Want transparent, hackable AI infrastructure without proprietary platforms
 
 **Key Differentiators:** 
-- **llm-d Distributed Inference:** Kubernetes-native InferencePools with automatic worker discovery and load balancing
-- **Warp-Core Retrieval:** Novel MP4-encoded embeddings + residuals for GPU-accelerated decoding (Phase 14: Adaptive Epsilon + PQ Cache)
-- **Energy-aware:** Renewable-biased scheduling with real-time solar/wind metrics (Honey Badger integration)
-- **Production Observability:** Prometheus + Grafana dashboards for Warp-Core performance (Phase 17)
-- **Modular Workers:** Micro/small/big tiers for workload-specific optimization via llm-d Gateway
-- **TUI-centric Ops:** Manage entire distributed stack from integrated terminal interface---no web dashboard bloat
+- **KubeAI Distributed Inference:** Kubernetes-native Model CRDs with automatic scaling and a single OpenAI endpoint.
+- **Warp-Core Retrieval:** Novel MP4-encoded embeddings + residuals for GPU-accelerated decoding (Phase 14: Adaptive Epsilon + PQ Cache).
+- **Energy-aware:** Renewable-biased scheduling with real-time solar/wind metrics (Honey Badger integration).
+- **Production Observability:** Prometheus + Grafana dashboards for Warp-Core and gateway performance (Phase 17).
+- **Dual Tiers:** Micro/small/big tiers on KubeAI plus Petals swarm routing for 70B+ workloads.
+- **TUI-centric Ops:** Manage the distributed stack from the Fluxibri CLI/TUI - no external dashboard required.
 
 # # Product Scope
 
@@ -41,10 +48,10 @@ experience:
 ### 1. Core RAG Functionality
 
 -   [x] **Context Retrieval:** Query indexed documents via embeddings (Warp-Core with Adaptive Epsilon + PQ Cache, fallback FAISS)
--   [x] **LLM Generation:** Distributed inference via llm-d InferencePools (Ollama, vLLM, TGI backends)
--   [x] **Orchestrator:** gRPC-based request routing to llm-d Gateway with health checks and energy-aware scheduling
--   [x] **Worker Tiers:** llm-d InferencePools (micro: Ollama/TinyLlama, small: vLLM/Mistral-7B, big: vLLM/Llama-3.3-70B)
--   [x] **Distributed Embedding:** Load-balanced embedding tasks across small workers (Phase 3, CHANGELOG lines 95-154)
+-   [x] **LLM Generation:** Distributed inference through the KubeAI gateway (vLLM CPU+GPU pools, command-r coding tier)
+-   [x] **Orchestrator:** gRPC-based request routing with health checks, energy-aware scheduling, and optional Petals fan-out
+-   [x] **Worker Tiers:** KubeAI-hosted micro/small/big queues (qwen2.5 0.5B/7B/14B, command-r 35B) with legacy `llmd-*` aliases
+-   [x] **Distributed Embedding:** Load-balanced embedding tasks across the small tier (Phase 3, CHANGELOG lines 95-154)
 
 # ### 1a. Operational Baseline (Single Orchestrator + Two Workers)
 
@@ -180,32 +187,32 @@ platforms - No critical or high-severity bugs in backlog - Performance
 benchmarks within 10% of targets (see Success Metrics below) - Zero
 security vulnerabilities in `go mod audit`
 
-### 7. llm-d Distributed Inference (Phase 3) ✅ COMPLETE
+### 7. KubeAI Gateway Integration (Phase 3) ✅ COMPLETE
 
-- [x] **llm-d Gateway Integration** - Orchestrator client for InferencePool routing (`pkg/orchestrator/server.go` lines 105-677)
-- [x] **Kubernetes Service Discovery** - Automatic worker pool discovery via llm-d Gateway
-- [x] **Multi-Tier Routing** - Worker cascade (micro → small → big) via llm-d protocol
-- [x] **Distributed Embedding** - Load-balanced embedding tasks across small workers (CHANGELOG lines 95-154)
+- [x] **KubeAI Gateway Integration** - Orchestrator client for OpenAI-compatible routing (`pkg/orchestrator/server.go` lines 105-677)
+- [x] **Model Discovery** - Automatic detection of KubeAI `Model` CRDs (micro/small/big/coding tiers)
+- [x] **Multi-Tier Routing** - Cascade (micro → small → big) via HTTP, preserving streaming + telemetry
+- [x] **Distributed Embedding** - Load-balanced embedding tasks across the small tier (CHANGELOG lines 95-154)
   - Backend definitions: `embedding_micro` (all-MiniLM-L6-v2, 384-dim, 200 tokens/sec)
   - Backend definitions: `embedding_small` (nomic-embed-text-v1.5, 768-dim, 120 tokens/sec)
   - Backend definitions: `reranking_small` (ms-marco-MiniLM-L-6-v2, 80 pairs/sec)
-  - Environment variables: `LLMD_GATEWAY_HOST`, `LLMD_GATEWAY_PORT`, `LLMD_API_KEY`
+  - Environment variables: `KUBEAI_ENDPOINT`, legacy `LLMD_*` aliases, `EMBED_*` fallbacks
   - Load balancing: Round-robin, weighted, random strategies
 - [x] **Energy-Aware Scheduling** - Renewable-biased worker selection based on real-time energy signals
 
 **Exit Criteria:**
-- ✅ Orchestrator connects to llm-d Gateway (`fluxibri-gateway.fluxibri.svc.cluster.local:8000`)
-- ✅ Worker tiers auto-discovered via Kubernetes service discovery
+- ✅ Orchestrator connects to `${KUBEAI_ENDPOINT}` (default `https://kubeai.fluxibri.lan/openai/v1`)
+- ✅ Model tiers auto-discovered via gateway metadata
 - ✅ Multi-tier cascade routing (micro → small → big) functional
 - ✅ Distributed embedding reduces RAG latency (500-1000ms → 150-300ms)
 - ✅ Load balancing distributes requests across 4+ workers (4× throughput: 50 → 200 docs/sec)
 - ✅ Energy-aware scheduling selects renewable-powered workers when available
 
 **Implementation Status:** ✅ **Phase 3 Complete (Oct 27-28, 2025)**
-- Client integration: `pkg/llmd/client.go` (llm-d protocol)
-- Orchestrator wiring: `pkg/orchestrator/server.go` (Gateway initialization)
-- Backend configuration: `deploy/config/backends.yaml.example`
-- Documentation: `docs/technical/architecture/PHASE3_*.md` (5 files, 900-1300 lines)
+- Client integration: `pkg/llmd/client.go` (now targeting KubeAI)
+- Orchestrator wiring: `pkg/orchestrator/server.go` (gateway initialization)
+- Backend configuration: `.env`, `.env.example`, `deploy/k3s/kubeai-*.yaml`
+- Documentation: `docs/technical/architecture/ARCHITECTURE_CURRENT.md`, `docs/how-to/deploy/KubeAI_Quick_Reference.md`
 
 ### 8. Warp-Core Performance Optimizations (Phase 14) ✅ COMPLETE
 
@@ -290,7 +297,7 @@ maintain focus:
 # ### Deferred to v1.1 (Multi-Node Clustering & Latent Reasoning)
 
 -   ⏭️ **Multi-Node Clustering:** Distributed orchestrator with node
-    discovery, shard routing (CLSTR-01 to CLSTR-11) - **Note:** llm-d Gateway (Phase 3) provides Kubernetes-native clustering; this refers to custom multi-node orchestrator implementation
+    discovery, shard routing (CLSTR-01 to CLSTR-11) - **Note:** The KubeAI gateway (Phase 3) provides Kubernetes-native clustering; this refers to custom multi-node orchestrator implementation
 -   ⏭️ **Advanced Kubernetes Features:** StatefulSets, PersistentVolumeClaims, HPA (Horizontal Pod Autoscaler)
 -   ⏭️ **Distributed Monitoring:** TUI cluster view aggregating metrics
     from 5+ nodes
@@ -306,7 +313,7 @@ maintain focus:
     - Orchestrator routing policy
         (`REASON_MODE={classic,latent,hybrid}`)
 
-*Rationale:* MLP focuses on Kubernetes-native distributed inference via llm-d (Phase 3 complete). Advanced clustering features (custom orchestrator, stateful workloads) add complexity for edge cases. LSC requires stable v1.0 foundation and extensive benchmarking to validate 20%+ energy savings claim. Meta's Coconut research (Dec 2024) provides production-ready methodology. Wait for v1.0 user demand signal before prioritizing advanced clustering vs LSC.
+*Rationale:* MLP focuses on Kubernetes-native distributed inference via the KubeAI gateway (Phase 3 complete). Advanced clustering features (custom orchestrator, stateful workloads) add complexity for edge cases. LSC requires stable v1.0 foundation and extensive benchmarking to validate 20%+ energy savings claim. Meta's Coconut research (Dec 2024) provides production-ready methodology. Wait for v1.0 user demand signal before prioritizing advanced clustering vs LSC.
 
 # ### Deferred to v1.2 (Advanced Intelligence & Web Research)
 
@@ -1096,7 +1103,7 @@ volume management
 # # [1.0.0] - 2026-01-XX
 
 # ## Release Notes
-Fluxibri v1.0 MLP — First stable release!
+Fluxibri v1.0 MLP - First stable release!
 
 - ✅ Complete RAG workflow (index → query → generate)
 - ✅ TUI stack management (start/stop/monitor/logs)

@@ -154,7 +154,8 @@ kubectl describe node raspi-worker | grep -A 5 "Allocatable"
 
 ## Step 5: Label Worker Node (Optional but Recommended)
 
-Add labels to help llm-d scheduler route workloads:
+Add labels to help the **KubeAI scheduler** (and optional Petals workers)
+route workloads correctly:
 
 ```bash
 # On COORDINATOR node
@@ -238,7 +239,8 @@ kubectl taint nodes raspi-worker <taint-key>-
 After worker node is ready:
 
 1. **Add more workers** (laptop, third Pi, etc.) using same process
-2. **Deploy llm-d** when GPU worker (laptop) joins cluster
+2. **Deploy KubeAI GPU workers** once a laptop/desktop with GPU joins
+   (Helm chart under `deploy/k3s/kubeai-*`)
 3. **Scale workloads** across all nodes
 
 ---
@@ -287,7 +289,7 @@ kubectl delete node <node-name>
 │  Worker 2 (Laptop) - 192.168.1.X (future)  │
 │  ├─ K3s Agent                               │
 │  ├─ GPU workloads (NVIDIA/AMD)              │
-│  └─ vLLM / llm-d inference                  │
+│  └─ vLLM via KubeAI gateway                 │
 └──────────────────────────────────────────────┘
 ```
 

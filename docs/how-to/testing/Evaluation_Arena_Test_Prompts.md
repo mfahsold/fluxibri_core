@@ -1,7 +1,7 @@
 ---
 title: "Evaluation Arena Test Prompts for Fluxibri"
-summary: Curated test prompts to compare llm-d tier quality (micro vs small vs big)
-updated: 2025-11-04
+summary: Curated test prompts to compare KubeAI tier quality (micro vs small vs big) plus optional Petals fallbacks.
+updated: 2025-11-11
 ---
 
 # Evaluation Arena Test Prompts for Fluxibri

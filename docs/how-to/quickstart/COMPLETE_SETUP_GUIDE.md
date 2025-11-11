@@ -6,6 +6,10 @@ updated: 2025-11-11
 
 # Complete Fluxibri Setup Guide
 
+> Looking for the fastest path? Start with the
+> [Quick Start TL;DR](../../1_tutorials/quickstart_tldr.md) and come
+> back here for details.
+
 **Version:** v0.1.0 \| **Architecture:** KubeAI Gateway (production) + optional Petals Swarm (experimental)
 
 This guide covers the complete lifecycle of running Fluxibri:
@@ -294,7 +298,7 @@ docker images | grep fluxibri
 # fluxibri-api_server        <hash>    100MB
 # fluxibri-orchestrator      <hash>    250MB
 # fluxibri-retriever         <hash>    180MB
-# llm-d/gateway              latest    500MB (llm-d Gateway)
+# kubeai/gateway            <hash>    500MB (KubeAI OpenAI gateway image, optional)
 # ollama/ollama              latest    1.5GB (Ollama backend)
 # vllm/vllm-openai           latest    3GB (vLLM backend for GPU)
 # open-webui/open-webui      latest    800MB (ChatGPT-like UI)
@@ -346,9 +350,9 @@ docker images | grep fluxibri
         1. [Redis] redis-6379 started
        └─ Logs: "Ready to accept connections"
 
-        2. [llm-d Gateway] Distributed inference gateway
-       └─ Logs: "llm-d Gateway listening on port 8000"
-       └─ Logs: "InferencePool discovery enabled (Kubernetes/mDNS)"
+        2. [KubeAI Gateway] OpenAI-compatible ingress (K3s)
+       └─ Health: curl -s ${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}/models
+       └─ Logs: kubectl -n kubeai-system logs deploy/kubeai | grep "gateway ready"
 
         3. [Ollama] Ollama backend (micro/small workers)
        └─ Logs: "Ollama server listening on port 11434"
@@ -356,9 +360,9 @@ docker images | grep fluxibri
         4. [vLLM] vLLM backend (big workers, GPU-accelerated)
        └─ Logs: "vLLM server listening on port 8001" (if GPU available)
 
-        5. [Orchestrator] Service discovery and llm-d client
+        5. [Orchestrator] Service discovery and HTTP/KubeAI client
        └─ Logs: "Orchestrator gRPC server listening on port 9000"
-       └─ Logs: "✅ llm-d Gateway enabled: base_url=http://fluxibri-gateway:8000"
+       └─ Logs: "✅ KubeAI Gateway enabled: base_url=${KUBEAI_ENDPOINT}"
        └─ Logs: "Registered with service registry"
 
         6. [Retriever] Vector search service (Warp-Core)
@@ -367,7 +371,7 @@ docker images | grep fluxibri
 
         7. [API Server] Fluxibri OpenAI API
        └─ Logs: "API server listening on port 8100"
-       └─ Logs: "llm-d orchestrator initialized"
+       └─ Logs: "HTTP backend orchestrator initialized (KubeAI)"
 
         8. [Open Web UI] Frontend ready
        └─ Logs: "Server started, listening on 0.0.0.0:3000"
@@ -388,9 +392,9 @@ docker images | grep fluxibri
 
 # Should output:
 # ✓ Redis available (6379)
-# ✓ llm-d Gateway responding (8000)
+# ✓ KubeAI Gateway responding (${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1})
 # ✓ API Server responding (8100)
-# ✓ Orchestrator registered (llm-d client active)
+# ✓ Orchestrator registered (HTTP/KubeAI client active)
 # ✓ Retriever service healthy (Warp-Core index loaded)
 # ✓ Ollama backend ready (micro/small workers)
 # ✓ vLLM backend ready (big workers) [if GPU available]
@@ -559,28 +563,28 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 # data: [DONE]
 ```
 
-# ## 4.3 Verify llm-d Distributed Orchestration (Advanced)
+# ## 4.3 Verify KubeAI Distributed Orchestration (Advanced)
 
-**Check Orchestrator Logs for llm-d Gateway Routing:**
+**Check Orchestrator Logs for KubeAI Gateway Routing:**
 
 ``` bash
-# Watch orchestrator logs for llm-d decisions
-docker logs fluxibri-orchestrator-1 -f | grep -i "llm-d\|gateway\|cascade\|complex\|tier"
+# Watch orchestrator logs for gateway decisions
+docker logs fluxibri-orchestrator-1 -f | grep -i "kubeai\|gateway\|cascade\|complex\|tier"
 
 # Expected patterns:
-# "✅ llm-d Gateway enabled: base_url=http://fluxibri-gateway:8000"
+# "✅ KubeAI Gateway enabled: base_url=${KUBEAI_ENDPOINT}"
 # "Query complexity: 0.45 (simple) → tier=micro (Ollama)"
 # "Query complexity: 0.78 (complex) → cascade: micro→small→big"
-# "llm-d tier selection: mistral-7b on small worker"
-# "Cascade fallback: micro failed, trying small worker via llm-d"
+# "KubeAI tier selection: command-r:35b on performance tier"
+# "Cascade fallback: micro failed, trying small worker via KubeAI"
 # "Distributed embedding: 10 chunks → 4 workers (round-robin)"
 ```
 
-**Check llm-d Gateway Status:**
+**Check KubeAI Gateway Status:**
 
 ``` bash
 # Check Gateway health
-curl -s http://localhost:8000/health | jq
+curl -s "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}/health" | jq
 
 # Should show InferencePool status:
 # {
@@ -591,11 +595,11 @@ curl -s http://localhost:8000/health | jq
 #     "big": {"workers": 1, "healthy": 1}
 #   },
 #   "total_workers": 6,
-#   "version": "llm-d-0.1.0"
+#   "version": "kubeai-0.6.0"
 # }
 
 # List available models across all workers
-curl -s http://localhost:8000/v1/models | jq '.data[].id'
+curl -s "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}/models" | jq '.data[].id'
 # Should show:
 # "tinyllama-1.1b" (micro workers - Ollama)
 # "mistral-7b-instruct" (small workers - vLLM)
@@ -616,7 +620,7 @@ redis-cli -p 6379
 # Shows number of pending jobs
 
 > ZRANGE fluxibri:nodes:* 0 -1
-# Shows registered worker nodes (legacy - llm-d uses Kubernetes discovery)
+# Shows registered worker nodes (legacy view – KubeAI uses Kubernetes discovery)
 
 > EXIT  # Exit redis-cli
 ```
@@ -924,60 +928,54 @@ docker compose down -v
 ./fluxibri up --non-interactive --quick
 ```
 
-### Issue: "llm-d Gateway not reachable"
+### Issue: "KubeAI Gateway not reachable"
 
 ``` bash
-# Check Gateway container is running
-docker ps | grep llmd-gateway
+# Check Gateway pods (K3s)
+kubectl get pods -n kubeai-system | grep kubeai
 
 # Check Gateway logs
-docker logs fluxibri-llmd-gateway-1 -f | grep -i "error\|listen\|start"
+kubectl logs -n kubeai-system deploy/kubeai | tail -50
 
-# Expected: "llm-d Gateway listening on port 8000"
+# Expected: "KubeAI gateway ready on :8080"
 
 # Test Gateway health directly
-curl -s http://localhost:8000/health | jq
+curl -s "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}/health" | jq
 
 # If unreachable:
-# 1. Check LLMD_GATEWAY_HOST in .env.local
-#    Should be: fluxibri-gateway.fluxibri.svc.cluster.local (K8s)
-#    Or: llmd-gateway (Docker Compose)
-
-# 2. Check container network
-docker network inspect fluxibri_default | grep -i llmd
-
-# 3. Restart Gateway
-docker compose restart llmd-gateway
+# 1. Verify KUBEAI_ENDPOINT / OPENAI_API_BASE_URL in .env/.env.local
+# 2. Ensure kube-vip/ingress routes 443 → kubeai (see docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md)
+# 3. Restart gateway
+kubectl rollout restart deploy/kubeai -n kubeai-system
 ```
 
-### Issue: "No workers available (llm-d)"
+### Issue: "No workers available (KubeAI)"
 
 ``` bash
-# Check worker containers
-docker ps | grep -E "ollama|vllm"
+# Check model CRDs
+kubectl get models -n kubeai-system
 
-# Should show:
-# fluxibri-ollama-1    (micro/small workers)
-# fluxibri-vllm-1      (big workers - GPU only)
+# Check Pods per model
+kubectl get pods -n kubeai-system -l app.kubernetes.io/component=model
 
 # Check worker health via Gateway
-curl -s http://localhost:8000/v1/models | jq '.data[].id'
+curl -s "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}/models" | jq '.data[].id'
 
-# Should show models:
-# - tinyllama-1.1b (micro)
-# - mistral-7b-instruct (small)
-# - llama-3.3-70b-instruct (big - if GPU available)
+# Should show:
+# - qwen2-5-0-5b-cpu (micro)
+# - qwen2-5-7b (small)
+# - command-r:35b (coding tier) [if GPU available or remote]
 
 # If no workers:
-# 1. Check worker logs
-docker logs fluxibri-ollama-1 -f
-docker logs fluxibri-vllm-1 -f
+# 1. Check model logs
+kubectl logs -n kubeai-system -l model=qwen2-5-0-5b-cpu --tail=100
+kubectl logs -n kubeai-system -l model=qwen2-5-7b --tail=100
 
 # 2. Check Gateway discovery
-docker logs fluxibri-llmd-gateway-1 | grep -i "discover\|register"
+kubectl logs -n kubeai-system deploy/kubeai | grep -i "register"
 
-# 3. Restart workers
-docker compose restart ollama vllm
+# 3. Restart model
+kubectl rollout restart model qwen2-5-0-5b-cpu -n kubeai-system
 ```
 
 ### Issue: "Distributed embedding fails"
@@ -988,7 +986,7 @@ curl -s http://localhost:8125/health  # embed_server (micro)
 curl -s http://localhost:11434/api/tags  # Ollama (small)
 
 # Check orchestrator logs for embedding routing
-docker logs fluxibri-orchestrator-1 -f | grep -i "embedding\|llmd"
+docker logs fluxibri-orchestrator-1 -f | grep -i "embedding\|kubeai"
 
 # Expected:
 # "Distributed embedding: 10 chunks → 4 workers (round-robin)"
@@ -999,8 +997,8 @@ docker logs fluxibri-orchestrator-1 -f | grep -i "embedding\|llmd"
 echo "LLMD_EMBEDDING_MICRO_ENDPOINT=$LLMD_EMBEDDING_MICRO_ENDPOINT"
 echo "LLMD_EMBEDDING_SMALL_ENDPOINT=$LLMD_EMBEDDING_SMALL_ENDPOINT"
 
-# 2. Fallback to single-node embedding
-echo "LLMD_ENABLED=false" >> .env.local
+# 2. Fallback to single-node embedding (temporarily pin to micro)
+echo 'LLMD_EMBEDDING_SMALL_ENDPOINT=http://embed_server:8125/v1/embeddings' >> .env.local
 ./fluxibri down && ./fluxibri up --non-interactive --quick
 ```
 
@@ -1056,7 +1054,7 @@ docker compose ps
 # Access services
 # - Open Web UI: http://localhost:3000 (admin/admin)
 # - Fluxibri API: http://localhost:8100
-# - llm-d Gateway: http://localhost:8000
+# - KubeAI Gateway: ${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}
 # - Ollama: http://localhost:11434
 # - vLLM: http://localhost:8001 (if GPU available)
 # - Redis CLI: redis-cli -p 6379
@@ -1064,11 +1062,11 @@ docker compose ps
 # Debug logs
 docker logs fluxibri-orchestrator-1 -f
 docker logs fluxibri-api_server-1 -f
-docker logs fluxibri-llmd-gateway-1 -f
+kubectl logs -n kubeai-system deploy/kubeai -f
 
 # Restart single service
 docker compose restart orchestrator
-docker compose restart llmd-gateway
+kubectl rollout restart deploy/kubeai -n kubeai-system
 
 # View container stats
 docker stats

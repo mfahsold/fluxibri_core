@@ -1,3 +1,9 @@
+---
+title: "Manual Testing Guide (Cline + Fluxibri KubeAI)"
+summary: Manual checklist for validating Fluxibri's KubeAI gateway (production) plus optional Petals tiers inside VS Code Cline.
+updated: 2025-11-11
+---
+
 # Manual Testing Guide: Fluxibri Energy-Aware Orchestration mit Cline/VS Code
 
 **Date**: 2025-10-28
@@ -418,7 +424,7 @@ docker compose up -d orchestrator
 | llmd-coding | ollama | CPU | 500ms | 20 tok/s | 15W |
 | llmd-small | ollama | CPU | 300ms | 30 tok/s | 10W |
 | llmd-big | ollama | CPU | 800ms | 15 tok/s | 25W |
-| llmd-vllm* | llm-d | GPU | 80ms | 150 tok/s | 150W |
+| llmd-vllm* | KubeAI Gateway | GPU | 80ms | 150 tok/s | 150W |
 
 *Falls GPU verfügbar
 

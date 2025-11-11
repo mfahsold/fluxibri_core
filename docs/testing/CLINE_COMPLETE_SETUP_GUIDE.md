@@ -1,11 +1,22 @@
-# Cline + Fluxibri llm-d: Vollständige Konfigurations-Anleitung
+---
+title: "Cline Complete Setup (Fluxibri KubeAI Gateway)"
+summary: End-to-end VS Code Cline configuration for the Fluxibri KubeAI gateway with optional Petals tiers.
+updated: 2025-11-11
+---
 
-**Ziel**: Schritt-für-Schritt Setup von Cline in VS Code mit Fluxibri's energy-aware llm-d Endpoint
+# Cline + Fluxibri KubeAI: Vollständige Konfigurations-Anleitung
+
+> Fluxibri verbindet VS Code Cline jetzt standardmäßig mit dem
+> **KubeAI OpenAI-kompatiblen Gateway**. Optionale **Petals Swarm**
+> Provider können zusätzlich registriert werden, sind aber nicht mehr
+> Teil des Pflicht-Setups.
+
+**Ziel**: Schritt-für-Schritt Setup von Cline in VS Code mit Fluxibri's energy-aware **KubeAI** Endpoint
 
 **Recherche-Basis**:
 - Cline Official Docs (OpenAI-compatible providers)
 - MCP Server Configuration
-- llm-d Distributed Inference Parameters
+- KubeAI Gateway + Petals Parameter (OpenAI-kompatibel)
 
 ---
 
@@ -43,19 +54,19 @@ Füge folgende Konfiguration in deine `settings.json` ein:
 ```json
 {
   // ========================================
-  // CLINE FLUXIBRI LLM-D KONFIGURATION
+  // CLINE FLUXIBRI KubeAI KONFIGURATION
   // ========================================
 
   "cline.customProviders": [
     {
       // Provider Name (wird in Cline Dropdown angezeigt)
-      "name": "Fluxibri llm-d",
+      "name": "Fluxibri KubeAI Gateway",
 
       // Provider Type: OpenAI-compatible
       "provider": "openai-compatible",
 
-      // *** WICHTIG: Fluxibri API Endpoint ***
-      "baseUrl": "http://localhost:8100/v1",
+      // *** WICHTIG: Fluxibri API Endpoint (KubeAI Gateway) ***
+      "baseUrl": "https://kubeai.fluxibri.lan/openai/v1",
 
       // API Key (Fluxibri benötigt keine echte Auth)
       "apiKey": "dummy",
@@ -66,19 +77,19 @@ Füge folgende Konfiguration in deine `settings.json` ein:
       "models": [
         {
           "name": "llmd-coding",
-          "description": "⚡ Coding Model (Qwen2.5-Coder-7B) - 131K context",
+          "description": "⚡ Coding Model (command-r:35b über KubeAI) - 131K context",
           "contextWindow": 131072,
           "maxTokens": 4096
         },
         {
           "name": "llmd-big",
-          "description": "🧠 Complex Analysis (Mistral-7B) - 32K context",
+          "description": "🧠 Complex Analysis (qwen2.5:14b via KubeAI) - 32K context",
           "contextWindow": 32768,
           "maxTokens": 4096
         },
         {
           "name": "llmd-small",
-          "description": "⚖️ Balanced (TinyLlama-1.1B) - 16K context",
+          "description": "⚖️ Balanced (qwen2.5:7b) - 16K context",
           "contextWindow": 16384,
           "maxTokens": 2048
         },
@@ -286,7 +297,7 @@ nano ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp
 
 **1. Cline öffnen**:
 - Klicke auf Cline Icon in VS Code Sidebar
-- Wähle Provider: "Fluxibri llm-d"
+- Wähle Provider: "Fluxibri KubeAI Gateway"
 - Wähle Model: "llmd-coding"
 
 **2. Test-Prompt**:
@@ -449,7 +460,7 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 ## Troubleshooting
 
-### Problem 1: Cline zeigt "Fluxibri llm-d" nicht an
+### Problem 1: Cline zeigt "Fluxibri KubeAI Gateway" nicht an
 
 **Ursache**: Settings nicht korrekt geladen
 
@@ -625,7 +636,7 @@ Ctrl+Shift+P → "Preferences: Open User Settings (JSON)"
 {
   "cline.customProviders": [
     {
-      "name": "Fluxibri llm-d",
+      "name": "Fluxibri KubeAI Gateway",
       "provider": "openai-compatible",
       "baseUrl": "http://localhost:8100/v1",
       "apiKey": "dummy",
@@ -651,7 +662,7 @@ Ctrl+Shift+P → "Preferences: Open User Settings (JSON)"
 
 **4. Teste in Cline**:
 - Öffne Cline Chat
-- Wähle "Fluxibri llm-d"
+- Wähle "Fluxibri KubeAI Gateway"
 - Prompt: "Write hello world in Python"
 
 **FERTIG!** 🎉

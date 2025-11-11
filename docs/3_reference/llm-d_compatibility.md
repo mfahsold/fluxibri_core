@@ -10,9 +10,9 @@ updated: 2025-10-26
 > as its production inference backend and uses **Petals** for experimental
 > swarms. The llm-d compatibility process below is preserved solely for
 > historical reference. Do not use it for new development; see
-> `docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md` and
-> `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md` for the current
-> architecture.
+> `docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md`,
+> `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md`, and the legacy
+> index at `docs/legacy/llm-d/README.md` for the current architecture.
 
 ## Overview
 

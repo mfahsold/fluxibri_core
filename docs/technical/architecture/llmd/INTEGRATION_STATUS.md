@@ -1,3 +1,15 @@
+---
+title: "llm-d Integration Status - Final Report (Legacy)"
+summary: Archive of the completed llm-d integration effort prior to the KubeAI gateway migration.
+updated: 2025-11-11
+---
+
+> **Legacy Notice (2025-11-11):** Production clusters now use the
+> KubeAI gateway plus Petals for experimental tiers. This report is
+> retained for historical context only. For the active architecture see
+> `docs/technical/architecture/ARCHITECTURE_CURRENT.md` and the legacy
+> catalog at `docs/legacy/llm-d/README.md`.
+
 # llm-d Integration Status - Final Report
 
 **Date**: October 31, 2025  

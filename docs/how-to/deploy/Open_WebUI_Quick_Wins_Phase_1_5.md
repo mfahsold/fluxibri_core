@@ -1,7 +1,7 @@
 ---
 title: "Open WebUI Quick Wins - Phase 1.5 Features"
 summary: Low-hanging fruit configuration optimizations for enhanced Open WebUI experience
-updated: 2025-11-04
+updated: 2025-11-11
 ---
 
 # Open WebUI Quick Wins - Phase 1.5 Features
@@ -181,7 +181,7 @@ commonEnvVars:
 
 ### Fluxibri-Specific Use Case
 
-**Validate llm-d tier quality:**
+**Validate KubeAI tier quality:**
 - Test: micro vs small vs big
 - Measure: latency vs quality trade-offs
 - Optimize: tier selection thresholds
@@ -194,7 +194,7 @@ Model A (hidden): [Fast, concise answer - 2 seconds]
 Model B (hidden): [Detailed, comprehensive - 8 seconds]
 
 User votes: Model B (better quality)
-Reveal: Model A = llmd-micro, Model B = llmd-small
+Reveal: Model A = llmd-micro (KubeAI micro tier), Model B = llmd-small (KubeAI small tier)
 
 Conclusion: Small tier provides better explanations,
            but micro tier is sufficient for simple queries.
@@ -238,7 +238,7 @@ commonEnvVars:
 
 ### Fluxibri-Specific Use Case
 
-**Track llm-d tier performance:**
+**Track KubeAI tier performance:**
 ```json
 {
   "model": "llmd-micro",
@@ -257,7 +257,7 @@ commonEnvVars:
 - Small tier: 8.5 avg rating, 5s avg latency
 - Big tier: 9.2 avg rating, 12s avg latency
 
-**Optimization:** Adjust tier selection thresholds based on user feedback.
+**Optimization:** Adjust tier selection thresholds based on user feedback (the `llmd-*` aliases continue to point at the configured KubeAI tiers).
 
 ---
 

@@ -1,4 +1,14 @@
-# Cline + Fluxibri llm-d: Quick Start Guide
+---
+title: "Cline Quick Start (Fluxibri KubeAI Gateway)"
+summary: Configure VS Code Cline to talk to the Fluxibri KubeAI OpenAI-compatible endpoint with optional Petals fallbacks.
+updated: 2025-11-11
+---
+
+# Cline + Fluxibri KubeAI: Quick Start Guide
+
+> Fluxibri nutzt den **KubeAI OpenAI-kompatiblen Gateway** als
+> Produktions-Backend und bindet die **Petals Swarm** nur für optionale
+> 70B+ Modelle ein. Diese Anleitung spiegelt genau diesen Aufbau wider.
 
 **Ziel**: Nutze das Fluxibri Energy-Aware Coding-Modell (Qwen2.5-Coder-7B) direkt in VS Code mit Cline
 
@@ -6,25 +16,29 @@
 
 ## 1. Voraussetzungen
 
-✅ **Stack läuft**:
+✅ **Gateway erreichbar**:
 ```bash
-cd /home/codeai/fluxibri_core
-docker compose ps | grep -E "api_server|ollama"
-# Expected:
-# fluxibri-api_server-1   ... Up ... 0.0.0.0:8100->8100/tcp
-# fluxibri-ollama-1       ... Up ... 0.0.0.0:11434->11434/tcp
-```
-
-✅ **Modell geladen**:
-```bash
-docker exec fluxibri-ollama-1 ollama list | grep qwen2.5-coder
-# Expected: qwen2.5-coder:7b-instruct    dae161e27b0e    4.7 GB    ...
-```
-
-✅ **API erreichbar**:
-```bash
-curl -s http://localhost:8100/v1/models | jq '.data[] | select(.id == "llmd-coding")'
+source .env
+curl -s "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}/models" \
+  | jq '.data[] | select(.id == "llmd-coding")'
 # Expected: JSON mit "id": "llmd-coding"
+```
+
+✅ **API Key (optional)**:
+```bash
+echo "${KUBEAI_API_KEY:-<not required>}"
+# Nur gesetzt, wenn das Gateway Auth erzwingt
+```
+
+✅ **VS Code + Cline installiert**:
+- VS Code ≥ 1.95
+- [Cline Extension](https://marketplace.visualstudio.com/items?itemName=cline.cline) ≥ 2.3.0
+
+✅ **(Optional) Petals Gateway**:
+```bash
+source .env
+echo "${PETALS_GATEWAY_URL:-petals disabled}"
+# Setze PETALS_GATEWAY_URL/PETALS_MODEL_NAME für 70B-Modelle
 ```
 
 ---
@@ -46,14 +60,14 @@ Füge folgende Konfiguration in deine `settings.json` ein:
 {
   "cline.customProviders": [
     {
-      "name": "Fluxibri llm-d",
+      "name": "Fluxibri KubeAI Gateway",
       "provider": "openai-compatible",
-      "baseUrl": "http://localhost:8100/v1",
+      "baseUrl": "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}",
       "apiKey": "dummy",
       "models": [
         {
           "name": "llmd-coding",
-          "description": "⚡ Energy-Aware Coding (Qwen2.5-Coder-7B) - 131K context",
+          "description": "⚡ Energy-Aware Coding via KubeAI (command-r:35b) - 131K context",
           "contextWindow": 131072,
           "maxTokens": 4096
         }
@@ -79,7 +93,7 @@ cat examples/cline-vscode-settings.json
 
 1. **Reload Window**: `Ctrl+Shift+P` → "Developer: Reload Window"
 2. **Öffne Cline Chat**: Klicke auf Cline Icon in der Sidebar
-3. **Wähle Provider**: Dropdown oben → "Fluxibri llm-d"
+3. **Wähle Provider**: Dropdown oben → "Fluxibri KubeAI Gateway"
 4. **Wähle Model**: Sollte automatisch "llmd-coding" sein
 
 ---

@@ -1,352 +1,212 @@
+---
+title: "Fluxibri Architecture (KubeAI + Petals)"
+summary: Canonical overview of the current Fluxibri stack built around the KubeAI production gateway with an optional Petals swarm tier.
+updated: 2025-11-11
+---
+
 # Fluxibri Architecture (Current State)
 
-**Status**: Phase 2 Complete (llm-d Integration) **Last Updated**:
-2025-10-27 **Supersedes**: All previous "v2.0 architecture" references
+> **Status (Nov 2025):** The production stack is anchored by the **KubeAI
+> OpenAI-compatible gateway** on K3s. An optional **Petals swarm** adds a
+> peer-to-peer tier for very large, energy-aware experiments. Local Docker
+> Compose workflows remain for offline development and reuse the exact same
+> configuration knobs (`KUBEAI_ENDPOINT`, `PETALS_*`).
 
-This document is the **single source of truth** for Fluxibri's
-architecture. For historical architecture (Phase 1, CGO workers), see
-`docs/archive/architecture_legacy/`.
+## 1. Architectural Overview
 
-# # Table of Contents
+- **Clients:** Open WebUI, Cline (VS Code), CLI tools, automation (n8n)
+  all speak OpenAI-compatible HTTP.
+- **Fluxibri Core Services:** API server, orchestrator, retriever,
+  Redis, telemetry exporters. These continue to run locally (Docker
+  Compose) and inside K3s for durability.
+- **Production inference:** The API server forwards `/v1/*` traffic to
+  the **KubeAI gateway** (`https://kubeai.fluxibri.lan/openai/v1`). KubeAI
+  manages vLLM model pods (CPU+GPU) and exposes a single OpenAI endpoint.
+- **Experimental inference:** Requests tagged for `petals-*` models are
+  routed to the **Petals coordinator/gateway** (optional). Nodes join via
+  `scripts/petals/join_petals_swarm.sh`.
+- **Observability:** Prometheus + Grafana scrape both Fluxibri services
+  and the KubeAI namespace; logs flow into Loki.
 
-1.  [Overview](#overview)
-2.  [Deployment Modes](#deployment-modes)
-    - [Dev/Standalone Mode](#devstandalone-mode)
-    - [Kubernetes Mode](#kubernetes-mode)
-3.  [Core Components](#core-components)
-4.  [Backend Architecture](#backend-architecture)
-5.  [Data Flow](#data-flow)
-6.  [Storage Architecture](#storage-architecture)
+## 2. Production (K3s + KubeAI) Architecture
 
-------------------------------------------------------------------------
-
-# # Overview
-
-Fluxibri is an **offline-first AI orchestration platform** with dual
-deployment modes:
-
--   **Dev/Standalone**: Docker Compose with HTTP backends (Ollama, vLLM)
--   **Kubernetes**: llm-d Gateway API with InferencePools (multi-tier
-    routing)
-
-**Key Design Principles**: - Offline-first (no mandatory cloud
-dependencies) - Warp-Core compression (50-80% token reduction) -
-Multi-backend support (HTTP + Gateway API) - Event-based timeouts (ARM64
-cold start resilience)
-
-------------------------------------------------------------------------
-
-# # Deployment Modes
-
-# ## Dev/Standalone Mode
-
-**Use Case**: Local development, testing, single-machine deployments
-
-**Architecture**:
-
-    ┌─────────────────────────────────────────────────────────────────┐
-    │                         User / Client                           │
-    └───────────────────────────────┬─────────────────────────────────┘
-                                    │
-                        ┌───────────▼──────────┐
-                        │   API Server :8100   │
-                        │  (OpenAI-compatible) │
-                        └───────────┬──────────┘
-                                    │
-                        ┌───────────▼──────────┐
-                        │  Orchestrator :9000  │
-                        │  (Job Routing)       │
-                        └───────────┬──────────┘
-                                    │
-                ┌───────────────────┼───────────────────┐
-                │                   │                   │
-        ┌───────▼────────┐  ┌──────▼──────┐  ┌────────▼────────┐
-        │ Ollama :11434  │  │ vLLM :8000  │  │ Whisper (binary)│
-        │ (TinyLlama)    │  │ (Mistral-7B)│  │ (Voice-to-Text) │
-        └────────────────┘  └─────────────┘  └─────────────────┘
-                │                   │
-        ┌───────▼──────────────────▼────┐
-        │   Retriever :9001             │
-        │   (Warp-Core Index)           │
-        └───────────┬───────────────────┘
-                    │
-        ┌───────────▼───────────┐
-        │   Redis :6379         │
-        │   (Job Queue/State)   │
-        └───────────────────────┘
-
-**Backend Selection**: - `FLUXIBRI_BACKEND=ollama` → Ollama (TinyLlama
-1.1B) - `FLUXIBRI_BACKEND=vllm` → vLLM (Phi-3.5, Mistral-7B) -
-Configured via `.env` / `.env.local`
-
-**Storage**: - Models: `/models` volume (shared across containers) -
-Warp-Core: `context_builder/` directory - Redis: Ephemeral (container
-restart = data loss)
-
-------------------------------------------------------------------------
-
-# ## Kubernetes Mode
-
-**Use Case**: Production, multi-node clusters, high availability
-
-**Architecture**:
-
-    ┌─────────────────────────────────────────────────────────────────┐
-    │                    External Traffic (Users)                     │
-    └───────────────────────────────┬─────────────────────────────────┘
-                                    │
-                        ┌───────────▼──────────┐
-                        │  Envoy Gateway       │
-                        │  (Gateway API)       │
-                        └───────────┬──────────┘
-                                    │
-                        ┌───────────▼──────────────────────┐
-                        │  HTTPRoute (fluxibri-api)        │
-                        │  /api/* → API Server             │
-                        │  /llmd/micro → InferencePool-micro│
-                        │  /llmd/small → InferencePool-small│
-                        │  /llmd/big   → InferencePool-big  │
-                        └───────────┬──────────────────────┘
-                                    │
-                ┌───────────────────┼───────────────────┐
-                │                   │                   │
-        ┌───────▼────────┐  ┌──────▼──────┐  ┌────────▼────────┐
-        │ API Server Pod │  │Orchestrator │  │ Retriever Pod   │
-        │ :8100          │  │ Pod :9000   │  │ :9001           │
-        └────────────────┘  └──────┬──────┘  └─────────────────┘
-                                    │
-                ┌───────────────────┼───────────────────┐
-                │                   │                   │
-        ┌───────▼────────┐  ┌──────▼──────┐  ┌────────▼────────┐
-        │InferencePool   │  │InferencePool│  │InferencePool    │
-        │ micro (2 pods) │  │small (2 pods)  │ big (1 pod)     │
-        │ TinyLlama 1.1B │  │Phi-3.5 3.8B │  │ Mistral 7B      │
-        │ CPU-only       │  │ CPU/GPU     │  │ GPU-required    │
-        │ 2-4GB RAM      │  │ 8-12GB RAM  │  │ 16-24GB + PVC   │
-        └────────────────┘  └─────────────┘  └─────────────────┘
-                │                   │                   │
-                └───────────────────┼───────────────────┘
-                                    │
-                        ┌───────────▼──────────┐
-                        │   vLLM Engine        │
-                        │   (Backend Runtime)  │
-                        └──────────────────────┘
-
-**Backend Selection** (Cascade Logic): 1. **Query Complexity Analysis**
-(0.0-1.0 score) 2. **Tier Selection**: - Simple (0.0-0.3) → `micro`
-(TinyLlama 1.1B) - Medium (0.3-0.7) → `small` (Phi-3.5 3.8B) - Complex
-(0.7-1.0) → `big` (Mistral 7B) 3. **Fallback**: If tier unavailable,
-cascade to next tier
-
-**Persistent Storage** (4 PVCs): - `fluxibri-models` (50Gi): Shared
-model files - `fluxibri-warp-core` (10Gi): Compressed embeddings -
-`fluxibri-redis` (5Gi): Job queue persistence - `fluxibri-big-model`
-(20Gi): Big-tier model cache
-
-------------------------------------------------------------------------
-
-# # Core Components
-
-# ## API Server (Port 8100)
-
--   **Purpose**: OpenAI-compatible HTTP API
--   **Endpoints**: `/v1/chat/completions`, `/v1/embeddings`
--   **Auth**: Optional API key (`FLUXIBRI_API_KEY`)
--   **Tech**: Go + `gin` framework
-
-# ## Orchestrator (Port 9000)
-
--   **Purpose**: Job routing, cascade logic, timeout management
--   **Backend Routing**:
-    - Dev: HTTP requests to Ollama/vLLM
-    - K8s: HTTP requests to llm-d Gateway API → InferencePools
--   **Sliding Window Timeouts**: ARM64 cold start resilient (69s TTFT)
--   **Telemetry**: Prometheus metrics (`cascade_*`, `latent_steering_*`)
-
-# ## Retriever (Port 9001)
-
--   **Purpose**: Warp-Core index serving
--   **Compression**: 50-80% token reduction
--   **Storage**: `.warp.gob` files + `.mp4` residuals
--   **Interface**: gRPC (mTLS in production)
-
-# ## Redis (Port 6379)
-
--   **Purpose**: Job queue, backend registry, cascade state
--   **Keys**:
-    - `fluxibri:jobs:*` (job metadata)
-    - `fluxibri:nodes:*` (backend health)
-    - `fluxibri:cascade:*` (tier routing state)
-
-------------------------------------------------------------------------
-
-# # Backend Architecture
-
-# ## HTTP Backends (Dev/Standalone)
-
-**Ollama** (Default): - **Model**: TinyLlama 1.1B - **Port**: 11434 -
-**Use Case**: Fast inference, low resource usage - **Config**:
-`FLUXIBRI_BACKEND=ollama`
-
-**vLLM** (Optional): - **Models**: Phi-3.5 Mini 3.8B, Mistral 7B -
-**Port**: 8000 - **Use Case**: Higher quality, GPU acceleration -
-**Config**: `FLUXIBRI_BACKEND=vllm`
-
-# ## llm-d Gateway API (Kubernetes)
-
-**InferencePool CRDs** (3 Tiers):
-
-  Tier    Model            Replicas   Resources         Use Case
-  ------- ---------------- ---------- ----------------- -----------------
-  Micro   TinyLlama 1.1B   2          CPU, 2-4GB RAM    Simple queries
-  Small   Phi-3.5 3.8B     2          CPU/GPU, 8-12GB   Medium queries
-  Big     Mistral 7B       1          GPU, 16-24GB      Complex queries
-
-**Gateway Routing**:
-
-``` yaml
-# HTTPRoute configuration
-spec:
-  rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /llmd/micro
-      backendRefs:
-        - name: micro-inference-pool
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /llmd/small
-      backendRefs:
-        - name: small-inference-pool
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /llmd/big
-      backendRefs:
-        - name: big-inference-pool
+```
+Users / Tools
+    │  (OpenAI HTTP)
+┌───▼────────────────────────────────────────────┐
+│ Traefik Ingress (k3s)                          │
+│  - kubeai.fluxibri.lan (TLS)                   │
+└───┬────────────────────────────────────────────┘
+    │
+┌───▼──────────────────────────────┐
+│ Fluxibri API Server (:8100)      │
+│  - Auth, request validation      │
+│  - Routes llmd-* aliases         │
+└───┬──────────────────────────────┘
+    │ gRPC/HTTP
+┌───▼──────────────────────────────┐
+│ Orchestrator (:9000)             │
+│  - Cascade + energy signals      │
+│  - Chooses KubeAI vs Petals      │
+└───┬──────────────────────┬───────┘
+    │                      │
+    │                      ▼
+    │           Petals Gateway (optional)
+    │              │  scripts/petals/*
+┌───▼────────────────────────────────────────────┐
+│ KubeAI Gateway (OpenAI-compatible)             │
+│  - Model CRDs (qwen2.5, command-r, llava)      │
+│  - Autoscaling via KubeAI operator             │
+└───┬──────────────────────┬─────────────────────┘
+    │                      │
+┌───▼────────────┐  ┌──────▼───────────┐
+│ vLLM Pods (GPU)│  │ vLLM Pods (CPU)  │
+│ llmd-big/tier  │  │ llmd-micro/small │
+└───────────────┘  └──────────────────┘
 ```
 
-**Orchestrator Integration**:
+### 2.1 Component Notes
 
-``` go
-// Backend selection (pkg/orchestrator/server.go)
-tier := classifyQueryComplexity(request.Messages) // → micro|small|big
-endpoint := fmt.Sprintf("http://envoy-gateway/llmd/%s", tier)
+| Component | Responsibility | Notes |
+|-----------|----------------|-------|
+| Traefik + TLS | Terminates HTTPS, routes to API server and Open WebUI | Certificates issued via `scripts/setup_tls.sh` (SAN includes LAN + DNS). |
+| API Server | OpenAI-compatible entry point, auth, schema validation | Forwards `/v1/*` to orchestrator; `KUBEAI_ENDPOINT` is the single source of truth. |
+| Orchestrator | Cascade engine, latency + energy aware scheduling | Emits metrics (`cascade_*`, `energy_*`), resolves `llmd-*` → actual model names. |
+| KubeAI Gateway | Manages `Model` CRDs, spins vLLM deployments | Operator namespace: `kubeai-system`; configured via Helm values. |
+| Model Pods | CPU + GPU pools (Qwen 0.5B-14B, Command-R 35B coding tier) | Autoscale with KEDA; images tagged per commit hash. |
+| Observability | Prometheus, Grafana, Loki | Dashboards validate gateway health + Fluxibri services. |
+
+### 2.2 Storage + Networking
+
+- **PVCs:** `kubeai-model-cache`, `warp-core`, `redis-data`, `open-webui`.
+- **Secrets:** `llm_hf_token`, `OPENAI_API_KEY` (optional), Petals
+  credentials (if enabled).
+- **Networking:** All services bind to LAN IPs. Container-to-container
+  traffic uses service names (never `localhost`).
+
+## 3. Experimental Petals Tier
+
+```
+            Fluxibri Orchestrator
+                    │ (petals-70b)
+┌───────────────────▼─────────────────────┐
+│ Petals Gateway / DHT Coordinator        │
+│  - PETALS_COORDINATOR_ADDR              │
+│  - PETALS_GATEWAY_URL (HTTP relay)      │
+└───────────────┬───────────────┬────────┘
+                │               │
+        ┌───────▼──────┐ ┌──────▼──────┐
+        │ Pi Workers   │ │ Laptop GPU  │
+        │  - CPU only  │ │  - CUDA     │
+        └──────────────┘ └─────────────┘
+                │               │
+        ┌───────▼──────┐ ┌──────▼──────┐
+        │ Edge Server  │ │ Community   │
+        │  - 24/7      │ │  Peers      │
+        └──────────────┘ └─────────────┘
 ```
 
-------------------------------------------------------------------------
+- Use when workloads request models tagged `petals-*`.
+- Health verified via `test_petals_inference.py`.
+- Energy-aware by design: nodes can advertise `power_profile=solar` for
+  preferential routing.
 
-# # Data Flow
+## 4. Local Development / Offline Mode
 
-# ## Query Processing (End-to-End)
-
-        1. User Request
-       └─> API Server (:8100) /v1/chat/completions
-           └─> Orchestrator (:9000) SubmitJob(messages, backend)
-               ├─> Retriever (:9001) QueryWarpIndex(messages)
-               │   └─> Returns: Compressed context (50-80% reduction)
-               ├─> Redis (:6379) EnqueueJob(job_id, metadata)
-               └─> Backend Selection:
-                   ├─ Dev Mode:
-                   │  └─> HTTP POST → Ollama/vLLM
-                   └─ K8s Mode:
-                      └─> HTTP POST → Envoy Gateway
-                          └─> HTTPRoute → InferencePool (micro/small/big)
-                              └─> vLLM Engine → Model Inference
-                                  └─> Streaming Response
-
-        2. Token Streaming
-       └─> Backend → Orchestrator → API Server → User
-           └─> Event-based timeout monitoring (sliding window)
-
-# ## Warp-Core Compression Pipeline
-
-        1. Context Ingestion
-       └─> context_builder CLI:
-           ├─> Load documents from /models/context/
-           ├─> Generate embeddings (embed_server :8125)
-           ├─> Compress with PCA + quantization
-           ├─> Store residuals as MP4 frames (GPU decode)
-           └─> Write index: context_builder/llama_index.warp.gob
-
-        2. Retrieval (Query Time)
-       └─> Retriever gRPC server:
-           ├─> Load .warp.gob index
-           ├─> Query similarity search (compressed embeddings)
-           ├─> Decode residuals (MP4 → GPU)
-           ├─> Reconstruct full embeddings
-           └─> Return top-k results (50-80% fewer tokens)
-
-------------------------------------------------------------------------
-
-# # Storage Architecture
-
-# ## Dev/Standalone Volumes
-
-``` yaml
-volumes:
-  - type: bind
-    source: ./models
-    target: /models  # Shared across all containers
-  - type: bind
-    source: ./context_builder
-    target: /app/context_builder  # Warp-Core index
-  - redis-data:  # Named volume (ephemeral)
+```
+Laptop / Dev Host
+    │ docker compose
+┌───▼──────────────────────────────┐
+│ API Server  ─┐                  │
+│ Orchestrator │──► Optional      │
+│ Retriever    │   KubeAI tunnel  │
+│ Redis        │                  │
+└───┬──────────┴──────────────────┘
+    │
+    ▼
+Local HTTP backends (Ollama for smoke tests)
 ```
 
-# ## Kubernetes PVCs
+- Compose stack still ships with Ollama + vLLM containers for quick
+  validation, but all OpenAI clients are encouraged to point at the
+  hosted `KUBEAI_ENDPOINT`.
+- `./scripts/quickstart.sh` builds binaries, seeds `.env.local`, and can
+  skip backend containers when only docs/tests change.
 
-``` yaml
-# fluxibri-models (50Gi, ReadWriteMany)
-- Shared by: API Server, Orchestrator, InferencePools
-- Content: Model files (TinyLlama, Phi-3.5, Mistral-7B)
+## 5. Core Components
 
-# fluxibri-warp-core (10Gi, ReadWriteMany)
-- Shared by: Retriever, context_builder Job
-- Content: .warp.gob index, .mp4 residuals
+### API Server
 
-# fluxibri-redis (5Gi, ReadWriteOnce)
-- Used by: Redis StatefulSet
-- Content: Job queue, backend registry
+- Listens on `:8100`, mirrors OpenAI schema, enforces optional API keys.
+- Maintains compatibility tests via `tests/integration/streaming_test.go`.
+- Automatically rewrites legacy `llmd-*` models to their configured
+  equivalents under KubeAI (see `docs/technical/guides/Model_Name_Mapping.md`).
 
-# fluxibri-big-model (20Gi, ReadWriteOnce)
-- Used by: Big InferencePool only
-- Content: Mistral-7B model cache (faster cold starts)
-```
+### Orchestrator
 
-------------------------------------------------------------------------
+- gRPC service on `:9000` that tracks cascade metrics, energy profiles,
+  and Petals availability.
+- Emits structured logs for backend selection decisions.
+- Uses Viper-managed config (`config.LoadAll()`) so `.env`, `.env.local`,
+  and `config.toml` stay authoritative.
 
-# # Key Changes (Phase 2)
+### Retriever + Warp-Core
 
-**Removed**: - ❌ ollama service (replaced by llm-d InferencePools) -
-❌ CGO-based llama.cpp workers (archived to scripts/archive/) - ❌
-Hardcoded worker tiers (now dynamic via llm-d)
+- Runs on `:9001` with gRPC + HTTP health probes.
+- Stores compressed embeddings + MP4 residuals (`warp-core/` PVC).
+- Supports distributed embedding fan-out; env vars renamed to
+  `EMBED_*` but still honor legacy `LLMD_EMBEDDING_*` for backwards
+  compatibility.
 
-**Added**: - ✅ llm-d Gateway API integration (Kubernetes mode) - ✅
-InferencePool CRDs (3 tiers: micro/small/big) - ✅ Dual-mode backend
-architecture (HTTP + Gateway API) - ✅ Envoy Gateway + HTTPRoute
-routing - ✅ Persistent storage (4 PVCs for K8s)
+### Redis
 
-**Improved**: - 🔄 Event-based timeout system (ARM64 resilience) - 🔄
-Helm templates (DRY refactoring: 415→73 lines, -82%) - 🔄 Configuration
-management (Viper-only pattern)
+- Central queue for cascade jobs, energy signals, Petals node metadata.
+- Hosted inside Compose for dev and as a StatefulSet in K3s.
+- Accessed strictly via `REDIS_URL` (Viper) to honor configuration
+  precedence.
 
-------------------------------------------------------------------------
+### Observability
 
-# # Related Documentation
+- Prometheus scrapes Fluxibri + KubeAI namespaces.
+- Grafana dashboards checked into `docs/observability/`.
+- CLI self-check (`./fluxibri self-check`) tails logs for
+  "gateway ready" markers when mTLS blocks direct probes.
 
--   **Deployment**: [docs/how-to/deploy/](../../how-to/deploy/)
--   **Configuration**:
-    [docs/technical/guides/Config_Pattern_Comparison.md](../guides/Config_Pattern_Comparison.md)
--   **Testing**:
-    [docs/technical/guides/Testing_Enhanced_Cascade.md](../guides/Testing_Enhanced_Cascade.md)
--   **Phase 2 Tasks**: [docs/technical/tasks/](../tasks/)
--   **Historical Architecture**:
-    [docs/archive/architecture_legacy/](../../archive/architecture_legacy/)
+## 6. Request + Data Flow
 
-------------------------------------------------------------------------
+1. **Client request** hits Traefik (`https://kubeai.fluxibri.lan`).
+2. Traefik forwards to the Fluxibri API server (`svc/api-server`).
+3. API server validates payload, infers `model` alias, and calls the
+   orchestrator over gRPC.
+4. Orchestrator evaluates energy status, Petals availability, and
+   complexity score to select either KubeAI (`llmd-*` tiers) or Petals.
+5. For KubeAI: orchestrator issues an HTTP request to
+   `${KUBEAI_ENDPOINT}` with the resolved model name (e.g.,
+   `command-r:35b-instruct`).
+6. KubeAI gateway fans out to the proper vLLM deployment. Responses
+   stream back through orchestrator → API server → client.
+7. Retriever/embedding workloads follow the same pattern, using
+   `EMBED_*` endpoints or Petals when a distributed embedding swarm is
+   active.
+8. Metrics + traces captured throughout (`cascade_latency_seconds`,
+   `petals_request_total`).
 
-**Last Updated**: 2025-10-27 **Phase**: 2 (llm-d Integration Complete)
-**Next Phase**: 3 (Orchestrator Wiring + kind Deployment)
+## 7. Storage, Networking, and Configuration
+
+| Area | Details |
+|------|---------|
+| Configuration Hierarchy | `.env` (defaults) → `.env.local` (developer overrides) → environment variables → `config.toml`. Managed by `pkg/config`. |
+| Secrets | Stored in `.env.local` locally; in production use Kubernetes secrets (`kubectl create secret ...`). Never commit API keys. |
+| Ports | API `8100`, Orchestrator `9000`, Retriever `9001`, Redis `6379`, Petals gateway `31330` (default). |
+| TLS | `scripts/setup_tls.sh` issues SAN-aware certs for `orchestrator.local`, `kubeai.fluxibri.lan`, and LAN IPs. KubeAI deployment mounts the certs via Secret. |
+| Persistence | K3s uses Longhorn-backed PVCs. Local Compose mounts `./data/*` for Redis + warp-core caches. |
+
+## 8. Migration Notes
+
+- All prior `llm-d` docs now live under `docs/legacy/llm-d/`. Active
+  guides reference this architecture page and the KubeAI quick reference.
+- Environment variables retain legacy names (e.g., `LLMD_MICRO_ENDPOINT`)
+  but resolve to `${KUBEAI_ENDPOINT}/llmd/micro` so older scripts keep
+  working.
+- Petals tooling is optional; disable by omitting the `PETALS_*`
+  variables.
