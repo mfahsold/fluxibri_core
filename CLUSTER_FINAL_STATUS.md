@@ -75,13 +75,18 @@
 
 ## Access Points
 
-**Web UIs:**
-- Landing Page: `http://fluxibri.lan` or `http://192.168.1.13`
-- Grafana: `http://192.168.1.13:30090` (NodePort)
-- OpenWebUI: `http://openwebui.fluxibri.lan`
-- N8N: `http://n8n.fluxibri.lan`
+**Web UIs (via NodePort 30551):**
+- Landing Page: `http://fluxibri.lan:30551` or `http://192.168.1.13:30551`
+- OpenWebUI: `http://openwebui.fluxibri.lan:30551`
+- N8N: `http://n8n.fluxibri.lan:30551`
+- ComfyUI: `http://comfyui.fluxibri.lan:30551`
+- SearXNG: `http://searxng.fluxibri.lan:30551`
+- Grafana: `http://grafana.fluxibri.lan:30551` or `http://192.168.1.13:30090` (dedicated NodePort)
 
-**Note:** `.fluxibri.lan` domains require DNS resolution via CoreDNS or `/etc/hosts` entries.
+**Note:**
+- Services use Traefik NodePort **:30551** for HTTP access
+- `.fluxibri.lan` domains require DNS resolution via CoreDNS or `/etc/hosts` entries
+- Traefik runs as DaemonSet on all nodes with nginx proxy on master node
 
 ---
 
