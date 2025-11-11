@@ -1,43 +1,49 @@
 ---
 title: "Model Name Mapping Guide"
-summary: Complete reference for OpenAI-style model names to backend model mappings in Fluxibri
-updated: 2025-10-28
+summary: How Fluxibri maps OpenAI-style model names onto the KubeAI gateway (production) and Petals swarm (experimental)
+updated: 2025-11-11
 ---
 
 # Model Name Mapping Guide
 
-**Purpose**: This document explains how Fluxibri maps client-provided model names (OpenAI-style like `llmd-coding`) to actual backend model identifiers (Ollama like `qwen2.5-coder:7b-instruct`).
+**Purpose**: Fluxibri now exposes two inference backends only:
+the **KubeAI** OpenAI-compatible gateway (production) and the **Petals**
+experimental swarm. This guide explains how client-facing names
+(`llmd-coding`, `petals-70b`, etc.) map onto those backends.
 
 **Added**: 2025-10-28 for Cline integration (GitHub Copilot coding assistant compatibility)
 
 **Key Files**:
-- `proto/fluxibri/orchestrator/grpc_api.proto` - `QueryRequest.model_name` field definition
-- `pkg/orchestrator/server.go` - `resolveModelName()` function
-- `pkg/orchestrator/worker_cascade.go` - Model propagation to inference backends
+- `proto/fluxibri/orchestrator/grpc_api.proto` — `QueryRequest.model_name`
+- `pkg/orchestrator/server.go` — `resolveModelName()` (maps to gateway routes)
+- `pkg/orchestrator/worker_cascade.go` — propagates explicit model choice
+- `scripts/petals/*.sh` — Petals swarm bootstrap utilities
 
 ---
 
 ## Quick Reference
 
-### OpenAI-Style Names → Ollama Models
+### OpenAI-Style Names → KubeAI Gateway Routes
 
-| **Client Model Name** | **Resolved Ollama Model** | **Environment Variable** | **Default Value** | **Use Case** |
-|----------------------|---------------------------|--------------------------|-------------------|--------------|
-| `llmd-micro` | `qwen2.5:0.5b` | `LLMD_MICRO_MODEL` | `qwen2.5:0.5b` | Fast, simple queries (8K context) |
-| `llmd-small` | `qwen2.5:7b` | `LLMD_SMALL_MODEL` | `qwen2.5:7b` | Balanced (16K context) - **DEFAULT** |
-| `llmd-big` | `qwen2.5:14b` | `LLMD_BIG_MODEL` | `qwen2.5:14b` | High-quality, complex queries (32K context) |
-| `llmd-coding` | `qwen2.5-coder:7b-instruct` | `OLLAMA_CODING_MODEL` | `qwen2.5-coder:7b-instruct` | Code generation, debugging (131K context) |
-| `llmd-ocr` | `llava:7b` | `OLLAMA_OCR_MODEL` | `llava:7b` | Multimodal image understanding (4K context) |
+| **Client Model Name** | **Gateway Route** | **Env Variable** | **Default Backend Model (metadata)** | **Use Case** |
+|-----------------------|-------------------|------------------|--------------------------------------|--------------|
+| `llmd-micro` | `${KUBEAI_ENDPOINT}/llmd/micro` | `LLMD_MICRO_ENDPOINT` / `LLMD_MICRO_MODEL` | `qwen2.5:0.5b` | Fast, low-cost replies (≤8K context) |
+| `llmd-small` | `${KUBEAI_ENDPOINT}/llmd/small` | `LLMD_SMALL_ENDPOINT` / `LLMD_SMALL_MODEL` | `qwen2.5:7b` | Balanced quality (≤16K context) |
+| `llmd-big` | `${KUBEAI_ENDPOINT}/llmd/big` | `LLMD_BIG_ENDPOINT` / `LLMD_BIG_MODEL` | `qwen2.5:14b` | High quality/long reasoning (≤32K) |
+| `llmd-coding` | `${KUBEAI_ENDPOINT}/llmd/coding` | `OLLAMA_CODING_MODEL` (metadata only) | `command-r:35b-instruct` | Coding + tool use (function calling) |
+| `llmd-ocr` | `${KUBEAI_ENDPOINT}/llmd/ocr` | `OLLAMA_OCR_MODEL` (metadata) | `llava:7b` | Multimodal/image-aware prompts |
 
-### Alternative Models (for reference)
+> The `LLMD_*` environment variables now describe how the orchestrator
+> labels requests before they hit KubeAI. They no longer point at local
+> Ollama containers; instead the gateway fans out to the appropriate
+> vLLM pools inside the cluster.
 
-| **Ollama Model** | **Parameters** | **Context** | **Special Features** | **When to Use** |
-|------------------|----------------|-------------|----------------------|-----------------|
-| `command-r:35b-instruct` | 35B | 128K | Function calling, JSON mode | Cline/agentic workflows requiring tool use |
-| `mixtral:8x7b-instruct` | 47B | 32K | MoE architecture, multilingual | High-quality answers, code |
-| `hermes-2-pro-mistral:7b` | 7B | 32K | Function calling optimized | Lightweight tool calling |
-| `qwen2.5:14b` | 14B | 32K | General purpose, math | Complex reasoning |
-| `codegemma:7b` | 7B | 8K | Code-focused | Alternative coding model |
+### Experimental Petals Aliases
+
+| **Client Model Name** | **Resolved Backend** | **Environment Variable** | **Default Value** | **Notes** |
+|----------------------|----------------------|--------------------------|-------------------|-----------|
+| `petals-70b` | Petals swarm (P2P) | `PETALS_MODEL_NAME` | `NousResearch/Llama-2-70b-chat-hf` | Connects via `PETALS_COORDINATOR_ADDR` + DHT prefix |
+| `petals-gateway` | Petals HTTP relay | `PETALS_GATEWAY_URL` | `http://petals-gateway.fluxibri.lan` | Optional HTTP proxy for restricted networks |
 
 ---
 
@@ -53,18 +59,21 @@ API Server (:8100)
         ↓
 Orchestrator (:9000)
     ├─ Calls resolveModelName("llmd-coding")
-    │   └─ Returns "qwen2.5-coder:7b-instruct"
+    │   └─ Returns `${KUBEAI_ENDPOINT}/llmd/coding`
     ├─ Attaches to Context (contextKeyExplicitModel)
     └─ Executes Worker Cascade
         ↓
-Worker Cascade (worker_cascade.go)
+Gateway Adapter
     ├─ Reads explicitModel from Context
-    ├─ Sets job.Model = "qwen2.5-coder:7b-instruct"
-    └─ Passes to Backend
+    ├─ Sets job.Model = `${KUBEAI_ENDPOINT}/llmd/coding`
+    └─ Calls KubeAI Gateway
         ↓
-Ollama Backend (:11434)
-    └─ Runs inference with specified model
+KubeAI Gateway (OpenAI-compatible)
+    └─ Routes to the chosen vLLM pool
 ```
+
+Petals requests follow the same pattern, but the resolved value is a
+`petals://` target understood by the swarm helpers.
 
 ---
 
@@ -73,23 +82,44 @@ Ollama Backend (:11434)
 ### Development Setup (.env.local)
 
 ```bash
-# Use smaller, faster models for development
+# Route everything through a local/staging KubeAI gateway
+KUBEAI_ENDPOINT=http://localhost:8100/v1
+OPENAI_API_BASE_URL=${KUBEAI_ENDPOINT}
+
+# Hint the orchestrator about the default queues/models (metadata only)
 LLMD_MICRO_MODEL="qwen2.5:0.5b"
 LLMD_SMALL_MODEL="qwen2.5:3b"
 LLMD_BIG_MODEL="qwen2.5:7b"
+LLMD_MICRO_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/micro"
+LLMD_SMALL_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/small"
+LLMD_BIG_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/big"
 OLLAMA_CODING_MODEL="qwen2.5-coder:7b-instruct"
-OLLAMA_OCR_MODEL="llava:7b"
 ```
 
 ### Production Setup (.env)
 
 ```bash
-# Use high-quality models for production
+# Production gateway (K3s)
+KUBEAI_ENDPOINT=https://kubeai.fluxibri.lan/openai/v1
+OPENAI_API_BASE_URL=${KUBEAI_ENDPOINT}
+
+# Queue metadata used for dashboards and logging
 LLMD_MICRO_MODEL="qwen2.5:3b"
 LLMD_SMALL_MODEL="qwen2.5:7b"
 LLMD_BIG_MODEL="qwen2.5:32b"
-OLLAMA_CODING_MODEL="command-r:35b-instruct"  # Function calling support
-OLLAMA_OCR_MODEL="llava:13b"
+LLMD_MICRO_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/micro"
+LLMD_SMALL_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/small"
+LLMD_BIG_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/big"
+OLLAMA_CODING_MODEL="command-r:35b-instruct"
+```
+
+### Petals Setup (.env.local)
+
+```bash
+# Petals swarm (experimental)
+PETALS_MODEL_NAME="NousResearch/Llama-2-70b-chat-hf"
+PETALS_COORDINATOR_ADDR="petals.fluxibri.lan:31330"
+PETALS_GATEWAY_URL="http://petals-gateway.fluxibri.lan"
 ```
 
 ### Cline Configuration (requires function calling)
@@ -99,7 +129,7 @@ OLLAMA_OCR_MODEL="llava:13b"
   "cline.customProviders": [{
     "name": "Fluxibri",
     "provider": "openai-compatible",
-    "baseUrl": "http://localhost:8100/v1",
+    "baseUrl": "https://kubeai.fluxibri.lan/openai/v1",
     "models": [
       {"name": "llmd-coding", "contextWindow": 131072}
     ]
@@ -285,6 +315,10 @@ time curl -X POST http://localhost:8100/v1/chat/completions \
 
 ## Changelog
 
+- **2025-11-11**: Consolidated backend mappings
+  - Documented KubeAI gateway routes as the only production backend
+  - Added Petals swarm aliases and env variables
+  - Clarified configuration samples for gateway vs. swarm usage
 - **2025-10-28**: Initial version (Cline integration support)
   - Added `QueryRequest.model_name` proto field
   - Implemented `resolveModelName()` mapping function

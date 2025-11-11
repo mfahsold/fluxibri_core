@@ -134,11 +134,9 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 - ✅ `POST /v1/audio/transcriptions` - Audio transcription
 - ✅ `GET /health`, `/ready` - Health checks
 
-**Multi-Backend Support:**
-- ✅ **llm-d InferencePools** (Kubernetes) - Gateway API routing to vLLM pods (3 tiers)
-- ✅ **Ollama** (Standalone/Dev) - CPU-optimized inference for lightweight models
-- ✅ **vLLM** (Standalone/Dev) - GPU-accelerated inference server
-- ⏸️ **llama.cpp** (archived) - CGO bindings deprecated (see `scripts/archive/`)
+**Inference Backends (2025-11):**
+- ✅ **KubeAI Gateway** (production) — Single OpenAI-compatible endpoint backed by distributed vLLM pools in K3s. All CLI/automation traffic should target `https://kubeai.fluxibri.lan/openai/v1`.
+- ⚗️ **Petals Swarm** (experimental) — Energy-aware peer-to-peer tier for very large models (e.g., 70B). Opt-in via `scripts/petals/*` and the `PETALS_*` env vars; not part of the default stack.
 
 ### ✅ Orchestration System (100% Complete)
 
@@ -200,72 +198,43 @@ curl -X POST http://localhost:8100/v1/chat/completions \
 
 ## 🎓 System Architecture (High-Level)
 
-### **Production Architecture (v0.0.1 + llm-d Phase 2)**
+### **Production Architecture (KubeAI + Petals)**
 
 ```
-┌────────────────────────────────────────────────────────────────┐
-│                         User / Client                          │
-│              (Open WebUI, curl, Python SDK)                    │
-└────────────────────┬───────────────────────────────────────────┘
-                     │
-                     │ HTTP/OpenAI-compatible API
-                     ▼
-┌────────────────────────────────────────────────────────────────┐
-│                    API Server (Port 8100)                      │
-│  • OpenAI-compatible endpoints (/v1/chat/completions)         │
-│  • Request validation & routing                                │
-│  • Streaming support (SSE)                                     │
-└────────────────────┬───────────────────────────────────────────┘
-                     │
-                     │ gRPC (TLS/mTLS)
-                     ▼
-┌────────────────────────────────────────────────────────────────┐
-│          Orchestrator (Port 9000) - Core Intelligence          │
-│  • Worker cascade (micro → small → big tiers)                  │
-│  • Query complexity classification                             │
-│  • Intelligent routing & automatic fallback                    │
-│  • Self-RAG (adaptive retrieval bypass)                        │
-│  • Energy-aware scheduling                                     │
-└──────┬──────────────┬──────────────────────────────────────────┘
-       │              │
-       │              │ Multi-Backend Support (2 modes):
-       │              │
-       │              ├─ Mode 1: HTTP Backends (Dev/Standalone)
-       │              │  └─> Ollama (CPU) / vLLM (GPU)
-       │              │
-       │              └─ Mode 2: llm-d Gateway API (Kubernetes)
-       │                      │
-       │                      ▼
-       │         ┌─────────────────────────────────────┐
-       │         │   llm-d Gateway (Envoy Gateway)     │
-       │         │   HTTPRoute: /llmd/micro|small|big  │
-       │         └─────┬───────────┬────────────┬──────┘
-       │               │           │            │
-       │               ▼           ▼            ▼
-       │         ┌──────────┬──────────┬──────────────┐
-       │         │  Micro   │  Small   │     Big      │
-       │         │ (TinyLlm)│  (Phi3)  │ (Mistral 7B) │
-       │         │ 2 pods   │ 2 pods   │   1 pod      │
-       │         └────┬─────┴────┬─────┴─────┬────────┘
-       │              │          │           │
-       │              └──────────┴───────────┘
-       │                      │
-       │                      │ vLLM inference engine
-       │                      ▼
-       │         ┌─────────────────────────────────────┐
-       │         │   Backend Models (Ollama/vLLM)      │
-       │         │  • TinyLlama 1.1B (micro, CPU)      │
-       │         │  • Phi-3.5 Mini 3.8B (small, hybrid)│
-       │         │  • Mistral 7B (big, GPU)            │
-       │         └─────────────────────────────────────┘
-       │
-       ├─> Retriever (Port 9001) - Vector Search
-       │   └─> Warp-Core (compressed embeddings, GPU-accelerated)
-       │
-       └─> Additional Services:
-           ├─> Redis (port 6379) - Service registry & state
-           ├─> SearxNG (web research)
-           └─> Whisper (standalone binary for audio)
+┌────────────────────────────────────────────────────────────┐
+│                   User / Client (OpenAI API)               │
+│   Open WebUI · Fluxibri CLI · Cline · Automations          │
+└───────────────┬────────────────────────────────────────────┘
+                │
+                ▼
+┌────────────────────────────────────────────────────────────┐
+│                API Server (Port 8100)                      │
+│  • OpenAI-compatible ingress                               │
+│  • Auth, validation, streaming                             │
+│  • Routes /v1/* to orchestrator/gateways                   │
+└───────────────┬────────────────────────────────────────────┘
+                │ gRPC (internal)
+                ▼
+┌────────────────────────────────────────────────────────────┐
+│                Orchestrator (Port 9000)                    │
+│  • Model-name mapping (llmd-*, petals-*)                   │
+│  • Retrieval + latent reasoning                            │
+│  • Observability + energy-aware policies                   │
+└───────────────┬────────────────────────────────────────────┘
+                │
+      ┌─────────┴─────────────────┐
+      │                           │
+      ▼                           ▼
+┌────────────────────┐   ┌──────────────────────────┐
+│  KubeAI Gateway    │   │  Petals Swarm (optional) │
+│  • Distributed vLLM│   │  • P2P large-model tier  │
+│    pools (micro/   │   │  • Energy-aware nodes    │
+│    small/big/coding│   │  • Used for experiments  │
+└────────────────────┘   └──────────────────────────┘
+
+Supporting services: Retriever (Warp-Core), Redis registry, SearxNG,
+voice/telemetry components.
+```
 
 **Data Flow:**
 1. Client sends OpenAI-format request to API Server

@@ -1,6 +1,12 @@
-# Open WebUI Configuration Guide for llm-d
+---
+title: "Open WebUI Configuration Guide (KubeAI Gateway)"
+summary: Configure Open WebUI to point at the Fluxibri KubeAI OpenAI-compatible endpoint.
+updated: 2025-11-11
+---
 
-This guide explains how to configure and access the Open WebUI frontend when deployed as part of the `kubeai` stack in Fluxibri.
+# Open WebUI Configuration Guide (KubeAI)
+
+This guide explains how to configure and access the Open WebUI frontend when deployed as part of the `kubeai` stack in Fluxibri. The gateway powering Open WebUI is now the **KubeAI OpenAI-compatible endpoint** (`https://kubeai.<domain>/openai/v1`). Legacy llm-d references remain in the archives only for historical context.
 
 ## 1. Accessing the Frontend
 
@@ -21,8 +27,10 @@ Here are the settings we have configured and the reasoning for each:
 
 | Environment Variable         | Value                                             | Reason                                                                                                  |
 | ---------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `WEBUI_NAME`                 | `Fluxibri llm-d`                                  | Sets a clear, branded name for the UI instance, making it easily identifiable.                          |
-| `DEFAULT_MODELS`             | `llmd-micro,llmd-small,llmd-big`                  | Pre-populates the model list with the available llm-d tiers, providing a good starting point for users. |
+| `WEBUI_NAME`                 | `Fluxibri KubeAI`                                 | Makes it obvious that this instance is wired to the production gateway.                                 |
+| `OPENAI_API_BASE_URL`        | `https://kubeai.fluxibri.lan/openai/v1`           | Ensures every request goes through the KubeAI ingress.                                                  |
+| `OPENAI_API_KEY`             | *(optional)*                                      | Only required when the gateway enforces auth (`KUBEAI_API_KEY`).                                        |
+| `DEFAULT_MODELS`             | `llmd-micro,llmd-small,llmd-big,llmd-coding`      | Pre-populates the model list with the available KubeAI tiers/tags.                                      |
 | `DEFAULT_LOCALE`             | `de`                                              | Sets the default user interface language to German for a better user experience.                        |
 | `WEB_SEARCH_ENABLED`         | `true`                                            | Enables the web search functionality, allowing the LLM to access external information.                  |
 | `SEARCH_ENGINE`              | `searxng`                                         | Specifies `SearxNG` as the backend for web searches, utilizing the instance running within the cluster. |
@@ -34,7 +42,7 @@ Here are the settings we have configured and the reasoning for each:
 
 A critical aspect of Open WebUI is its **persistent configuration** mechanism.
 
--   **How it works**: On its very first launch, Open WebUI reads all `OLLAMA_*` and `WEBUI_*` environment variables and saves them to its internal database (`webui.db`), which is stored on a Persistent Volume Claim (PVC).
+-   **How it works**: On its very first launch, Open WebUI reads all `OPENAI_*`, `WEBUI_*`, and related environment variables and saves them to its internal database (`webui.db`), which is stored on a Persistent Volume Claim (PVC).
 -   **The problem**: On all subsequent launches, it **ignores** most environment variables and uses the values from the database instead. This can make it seem like values are "hardcoded" because changing them in your Helm values or `.env` file has no effect.
 
 ### How to Properly Update Configuration

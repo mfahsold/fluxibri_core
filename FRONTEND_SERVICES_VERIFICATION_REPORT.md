@@ -41,9 +41,9 @@ $ curl -s http://localhost:3000 | grep title
 **Configuration**:
 | Setting | Value |
 |---------|-------|
-| OPENAI_API_BASE_URL | `http://localhost:8100/v1` |
-| OPENAI_API_KEY | `dummy` (llm-d doesn't require auth) |
-| WEBUI_NAME | Fluxibri llm-d Gateway |
+| OPENAI_API_BASE_URL | `https://kubeai.fluxibri.lan/openai/v1` |
+| OPENAI_API_KEY | (not required for local dev; use `KUBEAI_API_KEY` when enabled) |
+| WEBUI_NAME | Fluxibri KubeAI Gateway |
 | WEBUI_URL | http://localhost:3000 |
 | REDIS_HOST | redis:6379 (not running - fallback to SQLite) |
 | DATABASE_URL | sqlite:////app/backend/data/webui.db |
@@ -51,13 +51,15 @@ $ curl -s http://localhost:3000 | grep title
 | SCARF_NO_ANALYTICS | true |
 | DO_NOT_TRACK | true |
 
-**⚠️ Configuration Issue**: Open WebUI is configured to use local API server (`http://localhost:8100/v1`), not KubeAI. This is intentional per docker-compose configuration - it's using the local llm-d API server tier setup.
+**Note**: In Compose-based dev, `OPENAI_API_BASE_URL` points at the public
+KubeAI ingress. When running offline, override it via `.env.local` /
+`OPENAI_API_BASE_URL=http://localhost:8100/v1`.
 
 **Access**:
 - UI: http://localhost:3000
 - API: http://localhost:3000/api
 
-**Models Available**: Configured to use llmd-micro, llmd-small, llmd-big, llmd-coding, llmd-ocr (requires api_server to be running)
+**Models Available**: Proxying `llmd-micro`, `llmd-small`, `llmd-big`, `llmd-coding`, `llmd-ocr` through the KubeAI gateway (ensure the gateway reports these IDs via `/v1/models`).
 
 ---
 

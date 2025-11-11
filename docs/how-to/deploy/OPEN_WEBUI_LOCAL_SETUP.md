@@ -3,8 +3,8 @@
 **Audience:** Developers and power users running Fluxibri locally (no
 TLS, no reverse proxy)
 
-**Goal:** Get Open WebUI running with Fluxibri's llm-d gateway in 5
-minutes with secure defaults.
+**Goal:** Get Open WebUI running with Fluxibri's **KubeAI** gateway in 5
+minutes with secure defaults (no TLS, local-only).
 
 ------------------------------------------------------------------------
 
@@ -402,14 +402,14 @@ OAUTH_PROVIDER_NAME=google  # google|github|oidc|etc.
 -   [ ] Configure admin panel (http://localhost:3000/admin)
 -   [ ] Add additional users (if needed)
 -   [ ] Set user permissions
--   [ ] Test llm-d integration (`llmd-micro`, `llmd-small`, `llmd-big`
-    models)
+-   [ ] Test KubeAI integration (`llmd-micro`, `llmd-small`, `llmd-big`
+    models via `/v1/models` or admin panel)
 
 # ## Validation
 
 -   [ ] All users can log in
 -   [ ] Chat interface works
--   [ ] Models respond (llm-d tiers)
+-   [ ] Models respond (KubeAI tiers)
 -   [ ] Admin panel accessible
 -   [ ] No security warnings
 
@@ -421,7 +421,7 @@ OAUTH_PROVIDER_NAME=google  # google|github|oidc|etc.
 -   **Environment Variables:**
     https://docs.openwebui.com/getting-started/env-configuration/
 -   **Fluxibri Configuration:**
-    `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md`
+    `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md` (now describing the KubeAI gateway setup)
 -   **Docker Compose:** `deploy/compose/docker-compose.yml`
 -   **Phase 1 Implementation:** `PHASE1_IMPLEMENTATION_ROADMAP.md`
 

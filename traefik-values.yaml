@@ -1,0 +1,28 @@
+# KISS Solution: NodePort with iptables redirect
+# Pros: Works reliably, no K8s hostPort allocation issues
+# Cons: Need iptables rule (automated via systemd)
+
+deployment:
+  kind: Deployment
+  replicas: 1
+
+# Run on control-plane node where fluxibri.lan DNS points
+nodeSelector:
+  node-role.kubernetes.io/control-plane: "true"
+
+ports:
+  web:
+    port: 8000
+    expose:
+      default: true
+    exposedPort: 80
+    nodePort: 30551
+  websecure:
+    port: 8443
+    expose:
+      default: true
+    exposedPort: 443
+    nodePort: 31838
+
+service:
+  type: NodePort

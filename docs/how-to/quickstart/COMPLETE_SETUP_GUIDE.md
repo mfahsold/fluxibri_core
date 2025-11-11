@@ -1,18 +1,18 @@
 ---
 title: "Fluxibri Complete Setup Guide"
 summary: End-to-end instructions for installing, configuring, and verifying a Fluxibri development environment.
-updated: 2025-10-30
+updated: 2025-11-11
 ---
 
 # Complete Fluxibri Setup Guide
 
-**Version:** v0.0.1 \| **Architecture:** llm-d Distributed Inference (Kubernetes-native InferencePools + Open Web UI)
+**Version:** v0.1.0 \| **Architecture:** KubeAI Gateway (production) + optional Petals Swarm (experimental)
 
 This guide covers the complete lifecycle of running Fluxibri:
-1. **Installation** - Prerequisites and initial setup
-2. **Spin-Up** - Starting the distributed stack (llm-d Gateway + workers)
-3. **Manual Testing** - Verifying orchestration and distributed inference
-4. **Spin-Down** - Graceful shutdown and cleanup
+1. **Installation** – Prerequisites and initial setup
+2. **Spin-Up** – Starting the stack (API server + KubeAI gateway + supporting services)
+3. **Manual Testing** – Verifying requests through `https://kubeai.<domain>/openai/v1` and, optionally, the Petals swarm
+4. **Spin-Down** – Graceful shutdown and cleanup
 
 ------------------------------------------------------------------------
 
@@ -173,30 +173,28 @@ nano .env.local
 **Important Environment Variables:**
 
 ``` bash
-# llm-d Gateway Configuration (Distributed Inference)
-LLMD_GATEWAY_HOST=fluxibri-gateway.fluxibri.svc.cluster.local  # Kubernetes service
-LLMD_GATEWAY_PORT=8000                                          # llm-d Gateway HTTP port
-LLMD_API_KEY=                                                   # Optional: API key for authentication
-LLMD_ENABLED=true                                               # Enable llm-d distributed inference
+# KubeAI Gateway (production-ready distributed vLLM)
+KUBEAI_ENDPOINT=https://kubeai.fluxibri.lan/openai/v1
+OPENAI_API_BASE_URL=${KUBEAI_ENDPOINT}
+KUBEAI_API_KEY=
+# Optional: override for localhost/staging
+# FLUXIBRI_ROUTER_OPENAI_BASE_URL=http://localhost:8100/v1
 
-# llm-d Worker Endpoints (Distributed Embedding)
-LLMD_EMBEDDING_MICRO_ENDPOINT=http://embed_server:8125         # Lightweight embedding (384-dim)
-LLMD_EMBEDDING_SMALL_ENDPOINT=http://ollama:11434              # High-quality embedding (768-dim)
-LLMD_RERANKING_ENDPOINT=http://rerank_server:8126              # Cross-encoder reranking
-LLMD_EMBEDDING_LB_STRATEGY=round-robin                         # Load balancing: round-robin, weighted, random
-LLMD_EMBEDDING_BATCH_SIZE=16                                   # Batch size for embedding requests
-LLMD_EMBEDDING_BATCH_TIMEOUT_MS=50                             # Max wait time for batching
+# Petals Swarm (experimental, optional)
+PETALS_MODEL_NAME=NousResearch/Llama-2-70b-chat-hf
+PETALS_COORDINATOR_ADDR=petals.fluxibri.lan:31330
+PETALS_GATEWAY_URL=http://petals-gateway.fluxibri.lan
+PETALS_DHT_PREFIX=Llama-2-70b-chat-hf
 
-# API Server (Fluxibri OpenAI-compatible API)
+# API / Orchestrator ports
 API_PORT=8100
 API_ADDR=0.0.0.0:8100
-
-# Open Web UI
-OPEN_WEBUI_PORT=3000
-
-# Orchestrator (core routing + llm-d client)
 ORCHESTRATOR_PORT=9000
 ORCHESTRATOR_ADDR=orchestrator:9000
+
+# Open WebUI + automation
+OPEN_WEBUI_PORT=3000
+N8N_PORT=5678
 
 # Energy telemetry (renewable-aware scheduling)
 ENERGY_TELEMETRY_ENABLED=true
@@ -206,22 +204,19 @@ ENERGY_SOLAR_KEY=pv_w
 ENERGY_BATTERY_PERCENT_KEY=battery_soc
 ENERGY_PRICE_KEY=price_eur_kwh
 
-# Orchestration Strategy (llm-d integration)
+# Orchestration Strategy
 ORCHESTRATOR_STRATEGY=adaptive    # adaptive, round_robin, or least_loaded
 QUERY_COMPLEXITY_THRESHOLD=0.6
 CASCADE_ENABLE=true               # Automatic tier fallback (micro → small → big)
 ```
 
-**For GPU Support (Kubernetes):**
+> Legacy note: `LLMD_*` variables remain in `.env.example` for compatibility
+> (dashboards, logs). They now map to the KubeAI gateway and can usually stay
+> at their defaults unless you run advanced routing experiments.
 
-``` bash
-# llm-d InferencePools automatically detect GPU nodes
-# No manual configuration needed - llm-d Gateway handles GPU scheduling
-
-# For Docker Compose (development only):
-# GPU support via device_requests in docker-compose.yml
-# (See "GPU SUPPORT" section in docker-compose.yml)
-```
+**GPU Support:** The KubeAI gateway handles GPU scheduling inside the K3s
+cluster. For Docker-only development, follow the GPU notes embedded in
+`docker-compose.yml` (`deploy/compose/docker-compose.yml`).
 
 # ## 1.5 Verify Setup
 

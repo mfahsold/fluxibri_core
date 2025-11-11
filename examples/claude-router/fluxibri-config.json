@@ -1,0 +1,60 @@
+{
+  "LOG": true,
+  "LOG_LEVEL": "info",
+  "API_TIMEOUT_MS": 600000,
+  "NON_INTERACTIVE_MODE": false,
+  "Providers": [
+    {
+      "name": "fluxibri",
+      "api_base_url": "https://kubeai.fluxibri.lan/openai/v1/chat/completions",
+      "api_key": "$FLUXIBRI_ROUTER_API_KEY",
+      "models": [
+        "llmd-coding",
+        "llmd-small",
+        "llmd-big",
+        "llmd-micro"
+      ],
+      "transformer": {
+        "use": [
+          [
+            "maxtoken",
+            {
+              "max_tokens": 32768
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "name": "openrouter",
+      "api_base_url": "https://openrouter.ai/api/v1/chat/completions",
+      "api_key": "$OPENROUTER_API_KEY",
+      "models": [
+        "anthropic/claude-sonnet-4.5",
+        "anthropic/claude-opus-4.1",
+        "anthropic/claude-haiku-4.5"
+      ],
+      "transformer": {
+        "use": ["openrouter"]
+      }
+    },
+    {
+      "name": "ollama",
+      "api_base_url": "http://localhost:11434/v1/chat/completions",
+      "api_key": "ollama",
+      "models": [
+        "command-r:35b-instruct",
+        "mixtral:8x7b-instruct",
+        "qwen2.5-coder:7b-instruct"
+      ]
+    }
+  ],
+  "Router": {
+    "default": "fluxibri,llmd-coding",
+    "background": "ollama,mixtral:8x7b-instruct",
+    "think": "fluxibri,llmd-big",
+    "longContext": "openrouter,anthropic/claude-opus-4.1",
+    "longContextThreshold": 60000,
+    "webSearch": "openrouter,anthropic/claude-sonnet-4.5:online"
+  }
+}

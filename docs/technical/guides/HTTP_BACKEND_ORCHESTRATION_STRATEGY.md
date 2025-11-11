@@ -1,6 +1,33 @@
-> **Relevance assessment (2025-10-23):** Active design doc guiding HTTP
-> adapter work; keep until implementation complete and merge outcomes
-> into architecture docs.
+> **Status (2025-11-11):** Fluxibri now supports only two inference
+> backends:
+> **KubeAI** (production-grade distributed vLLM) and **Petals** (energy-aware experimental swarm).
+> All other HTTP adapter experiments (Ollama-only, LocalAI, CGO workers) are retired.
+
+## Current Backends (2025-11)
+
+### 1. KubeAI (Production-Ready)
+
+- **Role:** Canonical inference entry point for every OpenAI-compatible request.
+- **Access:** `KUBEAI_ENDPOINT` / `OPENAI_API_BASE_URL` environment variables (default `https://kubeai.fluxibri.lan/openai/v1`).
+- **Implementation:** API server forwards `/v1/*` traffic to KubeAI; orchestrator aliases (`llmd-*`) resolve to KubeAI-hosted models/tiered queues.
+- **Configuration touch points:**
+  - `.env` / `.env.example`: define `KUBEAI_ENDPOINT`, keep `LLMD_*` vars mapped to gateway-hosted models for compatibility.
+  - `deploy/k3s/*`: Traefik + gateway manifests expose `kubeai.fluxibri.lan`.
+  - Docs: `docs/how-to/deploy/UNIFIED_SERVICE_ENDPOINTS_GUIDE.md`, `docs/how-to/integrate/Claude_Router_Setup.md`.
+
+### 2. Petals (Experimental Swarm)
+
+- **Role:** Optional, energy-aware peer-to-peer inference tier for very large models.
+- **Access:** CLI/scripts under `scripts/petals/*` plus new env knobs (`PETALS_MODEL_NAME`, `PETALS_COORDINATOR_ADDR`, `PETALS_GATEWAY_URL`).
+- **Deployment:** Runs outside K3s; nodes join via `join_petals_swarm.sh`. Only explicitly selected workloads hit the swarm.
+- **Docs:** `DEPLOYMENT_PLAN_HYBRID.md`, `docs/architecture/02_Duale_Inferenz_Backend_Strategie.md`.
+
+---
+
+## Legacy (October 2025)
+
+> The remainder of this document preserves the original HTTP adapter plan
+> (Ollama/LocalAI virtual workers). Use it only for historical context.
 
 # # Problem Statement
 

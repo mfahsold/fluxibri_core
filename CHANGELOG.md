@@ -9,6 +9,25 @@ All notable changes to this project will be documented in this file.
 -   Docs: Captured Fluxibri + Speakeasy integration roadmap across the
     PRD, backlog, and future ideas, including global versus specific
     follow-up tasks and long-range ecosystem concepts.
+-   Config: Added canonical `KUBEAI_ENDPOINT` / `OPENAI_API_BASE_URL`
+    (production) and Petals swarm env vars to `.env` / `.env.example`,
+    marking legacy LLMD/Ollama settings as deprecated.
+-   Docs: Updated `docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md`
+    and `docs/technical/guides/Model_Name_Mapping.md` to state that
+    KubeAI (production) and Petals (experimental) are the only supported
+    inference backends.
+-   Docs: Added `docs/how-to/integrate/Claude_Router_Setup.md` with
+    Fluxibri/KubeAI routing guidance, best-practice references, and
+    verification steps for Claude Code Router (now calling the KubeAI
+    OpenAI-compatible gateway by default).
+-   Docs: Refreshed the README, complete setup guide, and frontend
+    verification report to describe KubeAI (production) and Petals
+    (experimental) as the only supported inference backends.
+-   Scripts/Examples: Added `scripts/setup/setup_claude_router.sh` plus
+    `examples/claude-router/fluxibri-config.json` to install the router,
+    hydrate config from `.env` (KubeAI/OpenAI base URL, Ollama,
+    OpenRouter), and keep Claude Code pointed at the canonical KubeAI
+    endpoint with localhost fallback only when explicitly overridden.
 -   Docs: Reprioritized backlog for Voice Cluster MVP (VOICE-10, ORC-12,
     K3S-10, MODELS-10) and added background research notes at
     `docs/technical/research/Speakeasy_Fluxibri_Background_Research.md`.
