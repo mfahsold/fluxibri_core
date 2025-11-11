@@ -1,0 +1,21 @@
+# liteLLM Configuration for Petals Swarm Integration
+
+# This section defines the list of models that liteLLM will expose.
+model_list:
+  - model_name: petals-llama2
+    litellm_params:
+      # The 'model' parameter tells liteLLM to use the 'petals' backend and specifies the model name.
+      model: petals/NousResearch/Llama-2-7b-chat-hf
+      # These are the connection details for our specific private swarm.
+      # We use the IP address of the master node.
+      initial_peers:
+        - /ip4/192.168.1.13/tcp/41399/p2p/12D3KooWCQZgy6VbDdQVJXzbSRzXSWaU9rAGcu6S8ryyEnnh1Zbo
+
+# This section configures the behavior of the liteLLM proxy itself.
+litellm_settings:
+  # We will run the server on port 8000 inside the container.
+  port: 8000
+  # Setting a timeout for API calls.
+  request_timeout: 600
+  # Enabling detailed logging for easier debugging.
+  set_verbose: true

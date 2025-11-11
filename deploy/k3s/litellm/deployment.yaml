@@ -1,0 +1,68 @@
+# This manifest deploys the liteLLM proxy service to Kubernetes.
+
+# First, we create a ConfigMap to hold our liteLLM configuration.
+# This allows us to manage the configuration separately from the container image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: kubeai-system
+data:
+  config.yaml: |
+    model_list:
+      - model_name: petals-llama2
+        litellm_params:
+          model: petals/NousResearch/Llama-2-7b-chat-hf
+          initial_peers:
+            - /ip4/192.168.1.13/tcp/41399/p2p/12D3KooWCQZgy6VbDdQVJXzbSRzXSWaU9rAGcu6S8ryyEnnh1Zbo
+    litellm_settings:
+      port: 8000
+      request_timeout: 600
+      set_verbose: true
+---
+# Next, we define the Deployment for the liteLLM pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm-proxy
+  namespace: kubeai-system
+  labels:
+    app: litellm-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: litellm-proxy
+  template:
+    metadata:
+      labels:
+        app: litellm-proxy
+    spec:
+      containers:
+        - name: litellm
+          # We will build and push this image in the next steps.
+          image: localhost:5000/litellm-proxy:latest
+          ports:
+            - containerPort: 8000
+          volumeMounts:
+            - name: config-volume
+              mountPath: /config
+      volumes:
+        - name: config-volume
+          configMap:
+            name: litellm-config
+---
+# Finally, we create a Service to expose the liteLLM pod internally
+# within the Kubernetes cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm-proxy-service
+  namespace: kubeai-system
+spec:
+  selector:
+    app: litellm-proxy
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
