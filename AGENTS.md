@@ -325,7 +325,7 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
     curl -s http://localhost:8100/v1/models | jq '.data[].id'
     ```
   - **Common Build Errors**: Syntax errors in test files (e.g., `/ SPDX` typo instead of `// SPDX`)
-  - **Reference**: See `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md` Troubleshooting section
+- **Reference**: See `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md` Troubleshooting section
   - **Related**: CHANGELOG.md "FIX: Open Web UI Models List" (2025-10-28)
 - **Model Name Mapping (Cline Integration - 2025-10-28)**: Explicit model selection via OpenAI-compatible API.
   - **Purpose**: Allows clients (Cline, Open WebUI, curl) to request specific models by name instead of tier-based auto-selection

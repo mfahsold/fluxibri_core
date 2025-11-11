@@ -1,5 +1,12 @@
 # LLM-D Orchestration Testing Guide
 
+> **Legacy Notice (2025-11-11):** This procedure targets the deprecated
+> llm-d stack. Fluxibri’s supported workflow now validates requests through
+> the **KubeAI gateway** (production) and **Petals** (experimental). Use the
+> updated smoke/integration steps documented in
+> `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md` and the scripts under
+> `scripts/test/` for current testing.
+
 **Target:** Verify that Open Web UI correctly communicates with
 Fluxibri's LLM-D orchestration, energy-aware backend selection, and RFC
 7807 error handling.

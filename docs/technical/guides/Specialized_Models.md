@@ -447,7 +447,7 @@ curl -s http://localhost:8100/energy/telemetry | jq '.current_power_w'
 ## Related Documentation
 
 - [Energy-Aware Routing Architecture](../architecture/Energy_Aware_Routing.md)
-- [Open Web UI Integration](../../how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md)
+- [Open Web UI Integration](../../how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md)
 - [Model Selection Strategy](../architecture/Multi_Backend_Strategy.md)
 - [Prometheus Metrics Guide](../guides/Prometheus_Metrics.md)
 

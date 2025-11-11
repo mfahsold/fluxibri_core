@@ -158,7 +158,7 @@ echo "Access Open WebUI at: http://$NODE_IP:$NODE_PORT"
 The following documents have been superseded by this canonical guide and can be considered for archiving:
 
 - `Open_WebUI_KubeAI_Configuration_Guide.md`: The content has been integrated and improved here.
-- `OPEN_WEBUI_LLMD_CONFIGURATION.md`: Also superseded.
+- `OPEN_WEBUI_KubeAI_Configuration.md`: Replaces the old llm-d guide.
 - `KubeAI_Cluster_Status_2025_11_04.md`: A status snapshot, now outdated.
 
 This guide now serves as the single source of truth for production deployment.

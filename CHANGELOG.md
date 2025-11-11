@@ -23,6 +23,10 @@ All notable changes to this project will be documented in this file.
 -   Docs: Refreshed the README, complete setup guide, and frontend
     verification report to describe KubeAI (production) and Petals
     (experimental) as the only supported inference backends.
+-   Docs: Renamed the Open WebUI deployment guide to
+    `OPEN_WEBUI_KubeAI_Configuration.md`, updated all references, and
+    marked the llm-d-specific design/testing documents as legacy with
+    pointers to the new KubeAI/Petals architecture.
 -   Scripts/Examples: Added `scripts/setup/setup_claude_router.sh` plus
     `examples/claude-router/fluxibri-config.json` to install the router,
     hydrate config from `.env` (KubeAI/OpenAI base URL, Ollama,

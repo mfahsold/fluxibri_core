@@ -421,7 +421,7 @@ OAUTH_PROVIDER_NAME=google  # google|github|oidc|etc.
 -   **Environment Variables:**
     https://docs.openwebui.com/getting-started/env-configuration/
 -   **Fluxibri Configuration:**
-    `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md` (now describing the KubeAI gateway setup)
+    `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md` (canonical KubeAI gateway setup)
 -   **Docker Compose:** `deploy/compose/docker-compose.yml`
 -   **Phase 1 Implementation:** `PHASE1_IMPLEMENTATION_ROADMAP.md`
 

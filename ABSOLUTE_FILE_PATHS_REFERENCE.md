@@ -132,7 +132,7 @@ KubeAI Model Configurations:
 ```
 /home/codeai/fluxibri_core/docs/how-to/deploy/Open_WebUI_Quick_Wins_Phase_1_5.md
 /home/codeai/fluxibri_core/docs/how-to/deploy/OPEN_WEBUI_LOCAL_SETUP.md
-/home/codeai/fluxibri_core/docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md
+/home/codeai/fluxibri_core/docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md
 /home/codeai/fluxibri_core/docs/how-to/deploy/Open_WebUI_Community_Tools_Guide.md
 /home/codeai/fluxibri_core/docs/how-to/deploy/Open_WebUI_IaC_Configuration.md
 /home/codeai/fluxibri_core/docs/how-to/deploy/Open_WebUI_Configuration_After_Setup.md
@@ -172,7 +172,7 @@ KubeAI Model Configurations:
 
 /home/codeai/fluxibri_core/docs/general/archive/legacy/deploy_guides_2025_11_04/
   ├── Open_WebUI_KubeAI_Configuration_Guide.md
-  ├── OPEN_WEBUI_LLMD_CONFIGURATION.md
+  ├── OPEN_WEBUI_KubeAI_Configuration.md
   └── KubeAI_Cluster_Status_2025_11_04.md
 ```
 

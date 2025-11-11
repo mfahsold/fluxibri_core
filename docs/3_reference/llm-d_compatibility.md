@@ -6,6 +6,14 @@ updated: 2025-10-26
 
 # llm-d Upstream Compatibility Guidelines
 
+> **Legacy Notice (2025-11-11):** Fluxibri now treats the **KubeAI gateway**
+> as its production inference backend and uses **Petals** for experimental
+> swarms. The llm-d compatibility process below is preserved solely for
+> historical reference. Do not use it for new development; see
+> `docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md` and
+> `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md` for the current
+> architecture.
+
 ## Overview
 
 Fluxibri is built on top of llm-d (latent decision framework). This document establishes compatibility rules to ensure:
@@ -512,4 +520,3 @@ Before shipping a feature that touches compatibility:
 - [Semantic Versioning 2.0.0](https://semver.org/)
 - [GitHub Submodule Guide](https://git-scm.com/book/en/v2/Git-Tools-Submodules)
 - [llm-d Repository](https://github.com/llm-d/llm-d) (upstream)
-

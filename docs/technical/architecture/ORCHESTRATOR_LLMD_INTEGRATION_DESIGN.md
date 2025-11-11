@@ -1,5 +1,11 @@
 # Orchestrator llm-d Integration Design
 
+> **Legacy Notice (2025-11-11):** llm-d integration is no longer part of the
+> supported architecture. Fluxibri now uses the **KubeAI gateway** for
+> production inference and **Petals** for experimental swarms. This document
+> is preserved for historical reference only. For the active design, see
+> `docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md`.
+
 **Purpose**: Design document for integrating llm-d Gateway API into
 Fluxibri orchestrator
 

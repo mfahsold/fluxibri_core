@@ -1060,7 +1060,7 @@ echo "=== Health Check Complete ==="
 2. **Configure Open Web UI**:
    - Point to RPi5 API: `http://192.168.2.50:8100`
    - Access from any device on LAN
-   - See: `docs/how-to/deploy/OPEN_WEBUI_LLMD_CONFIGURATION.md`
+   - See: `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md`
 
 3. **Enable Monitoring**:
    - Deploy Prometheus on RPi5
