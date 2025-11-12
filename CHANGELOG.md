@@ -6,6 +6,24 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **NEW: K3s GPU Worker Scale-to-Zero Implementation** (2025-11-12)
+    - Successfully implemented KubeAI scale-to-zero autoscaling for GPU sharing on single AMD RX 7900 XT
+    - **Phase 1 Complete**: Enhanced `amd-gpu-rx7900` resource profile with `kubeai.org/device: amd-gpu` nodeSelector + modelAutoscaling config (`interval: 15s`, `timeWindow: 10m`)
+    - **Phase 2 Complete**: Applied consistent labels to all 4 cluster nodes (control-plane, cpu-worker, arm-gpu-worker, amd-gpu-worker)
+    - **Phase 4 Validated**: Created GPU test model (`qwen2-5-3b-gpu-test`) with `minReplicas: 0` - **scale-from-zero mechanism confirmed working** (pod created in <5s after request)
+    - **Critical Discovery**: Single GPU requires scale-to-zero for multi-model sharing (time-sharing via automatic scale-up/down instead of permanent allocation)
+    - **Issue Identified**: AMD GPU Device Plugin resource leak (does not deallocate GPU on pod termination) - workaround: restart device plugin pod
+    - Documented in: `K3S_SCALE_TO_ZERO_SUCCESS_2025_11_12.md`, `K3S_GPU_IMPLEMENTATION_SUMMARY_2025_11_12.md`
+    - Next: Fix GPU resource leak, validate scale-down, convert ComfyUI to scale-to-zero, deploy additional GPU models (qwen2.5-7b, deepseek-coder)
+-   Docs: Created comprehensive K3s + KubeAI GPU worker implementation plan
+    (`K3S_KUBEAI_IMPLEMENTATION_PLAN_2025_11_12.md`) based on official KubeAI
+    best practices research. Plan covers: (1) AMD GPU resource profile nodeSelector
+    enhancement for proper GPU node targeting, (2) consistent node labeling strategy
+    across 4-node cluster, (3) .env.local cleanup to remove obsolete Docker Compose
+    multi-node variables incompatible with K3s worker role, (4) GPU model deployment
+    validation with qwen2.5-7b and deepseek-coder targeting AMD RX 7900 XT, and
+    (5) documentation updates. Includes troubleshooting guide for common AMD GPU
+    scheduling issues and rollback procedures. Total estimated timeline: 2-3 hours.
 -   Build/Tooling: Restored the generated protobuf tree under
     `internal/gen/proto/go/**`, refreshed `go.mod`/`go.sum` (including
     the Go 1.24 toolchain + dependency pins), and fixed the pre-commit

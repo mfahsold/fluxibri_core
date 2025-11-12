@@ -84,6 +84,7 @@ data:
           value: present
         nodeSelector:
           gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
       
       # AMD MI300X (legacy profile, keep for backward compat)
       amd-gpu-mi300x:
@@ -229,6 +230,11 @@ data:
     
     modelLoading:
       image: ghcr.io/kubeai-project/kubeai-model-loader:v0.14.0
+    
+    modelAutoscaling:
+      interval: 15s
+      timeWindow: 10m
+      stateConfigMapName: kubeai-autoscaler-state
     
     modelRollouts:
       surge: 1
