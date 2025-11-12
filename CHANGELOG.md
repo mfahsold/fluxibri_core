@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **🔴 CRITICAL: K3s Cluster Issues Identified & Remediation Plan Created** (2025-11-12)
+    - **Issue #1: AMD GPU Resource Leak** - Device plugin fails to deallocate GPU on pod termination, blocking all GPU inference. Automated CronJob created (`deploy/k3s/monitoring/amdgpu-device-plugin-restarter.yaml`) for periodic restarts. Permanent fix: Switch to official ROCm k8s-device-plugin (estimated 2 hours).
+    - **Issue #2: kubectl API Server Timeouts** - kubectl commands hang after multiple device plugin + k3s-agent restarts. Solution: Restart K3s control plane and agent nodes to restore API server responsiveness.
+    - **Issue #3: Orphaned KubeAI Deployments** - Controller doesn't clean up Deployments when Models deleted. Automated cleanup CronJob created (`deploy/k3s/monitoring/orphaned-deployment-cleaner.yaml`, PENDING DEPLOYMENT) to run every 4 hours.
+    - **Issue #4: vLLM ROCm Image Pull Failures** - Model using non-existent Docker image. Fixed by adding explicit image override in `deploy/k3s/models/qwen2-5-3b-gpu-test.yaml`.
+    - **Issue #5: Kubernetes Resource Accounting** - Pending pods count as allocated (expected behavior but complicates troubleshooting).
+    - Comprehensive fixing plan: `K3S_CRITICAL_ISSUES_FIXING_PLAN_2025_11_12.md` (5 phases: restore stability, cleanup, permanent GPU fix, orphan prevention, end-to-end validation)
+    - Backlog updated with 8 new K3s/GPU-specific tasks (P0-P2 priorities)
+    - Status: Cluster partially non-functional, kubectl hangs require immediate remediation before GPU testing can continue
 -   **NEW: K3s GPU Worker Scale-to-Zero Implementation** (2025-11-12)
     - Successfully implemented KubeAI scale-to-zero autoscaling for GPU sharing on single AMD RX 7900 XT
     - **Phase 1 Complete**: Enhanced `amd-gpu-rx7900` resource profile with `kubeai.org/device: amd-gpu` nodeSelector + modelAutoscaling config (`interval: 15s`, `timeWindow: 10m`)

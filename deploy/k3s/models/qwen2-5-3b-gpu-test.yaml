@@ -10,11 +10,9 @@ metadata:
 spec:
   features: [TextGeneration]
   url: hf://Qwen/Qwen2.5-3B-Instruct
-  engine: VLLM
-  args:
-    - --max-model-len=16384
-    - --gpu-memory-utilization=0.85
-    - --tensor-parallel-size=1
+  engine: OLlama  # Use Ollama for AMD GPU (has official ROCm support)
+  # No need to specify image - uses ollama/ollama:0.11.11-rocm from ConfigMap
+  # Ollama doesn't use vLLM args, leave args empty
   resourceProfile: amd-gpu-rx7900:1
   minReplicas: 0              # ✅ SCALE-TO-ZERO: GPU freed when idle
   maxReplicas: 1              # Single GPU constraint

@@ -690,6 +690,231 @@ t.Setenv()) - When to use mocks vs integration tests
 
 **Files**: `docs/technical/tests/Best_Practices.md` (new)
 
+# # P0 - K3s/KubeAI Infrastructure (🔴 CRITICAL - ACTIVE) 
+
+## 🐛 K3S-GPU-01: Fix AMD GPU Resource Leak (CRITICAL)
+
+**Priority**: 🔴 P0 \| **Effort**: 2-4 hours \| **Owner**: Unassigned \| **Status**: 🔴 BLOCKING
+
+**Problem**: AMD GPU Device Plugin fails to deallocate GPU resources when pods terminate, blocking all GPU inference.
+
+**Impact**: 
+- Manual device plugin restart required before every GPU pod can start
+- Scale-to-zero validation blocked
+- Production GPU sharing non-functional
+
+**Current Workaround**: 
+- CronJob restarts device plugin every 6 hours (`deploy/k3s/monitoring/amdgpu-device-plugin-restarter.yaml`)
+- Manual restart: `kubectl delete pod -n kube-system -l name=amdgpu-dp-ds`
+
+**Permanent Solution Options**:
+1. **Switch to Official ROCm k8s-device-plugin** (RECOMMENDED - 2 hours)
+   - More actively maintained: https://github.com/RadeonOpenCompute/k8s-device-plugin
+   - Better resource cleanup confirmed in GitHub issues
+   - Used by AMD for official ROCm documentation
+   
+2. **Patch Current Plugin** (Advanced - 4-6 hours)
+   - Add deallocation logging in `plugin.go:Allocate()`
+   - Implement `PreStopHook` cleanup
+   - Contribute PR upstream
+
+**Exit Criteria**:
+- ✅ GPU resources correctly deallocate after pod deletion (verify with `kubectl describe node`)
+- ✅ No manual device plugin restarts required for 24 hours
+- ✅ Device plugin logs show "Freeing device ID:" events
+- ✅ Scale-from-zero test passes (qwen2-5-3b-gpu-test model)
+
+**References**: 
+- `K3S_CRITICAL_ISSUES_FIXING_PLAN_2025_11_12.md` (Phase 3)
+- `K3S_SCALE_TO_ZERO_SUCCESS_2025_11_12.md` (Issue 1)
+
+---
+
+## ⏰ K3S-API-02: Fix kubectl API Server Timeouts (CRITICAL)
+
+**Priority**: 🔴 P0 \| **Effort**: 30 min - 1 hour \| **Owner**: Unassigned \| **Status**: 🔴 BLOCKING
+
+**Problem**: kubectl commands hang indefinitely after multiple device plugin + k3s-agent restarts.
+
+**Symptoms**:
+```bash
+$ kubectl get nodes
+# (hangs >3 minutes, must Ctrl+C)
+```
+
+**Root Cause Hypothesis**:
+- K3s API server overload from rapid resource allocation churn
+- etcd database lock/corruption from stale watches
+- Agent-to-server connection instability
+
+**Solution**:
+1. Restart K3s control plane: `ssh codeai@192.168.1.13 sudo systemctl restart k3s`
+2. Restart K3s agent on GPU worker: `sudo systemctl restart k3s-agent`
+3. Validate: `kubectl get nodes` responds in <5 seconds
+
+**Exit Criteria**:
+- ✅ kubectl commands respond in <5 seconds (100% of attempts)
+- ✅ `/readyz` endpoint returns 200 OK
+- ✅ No API server errors in `journalctl -u k3s`
+
+**References**: 
+- `K3S_CRITICAL_ISSUES_FIXING_PLAN_2025_11_12.md` (Phase 1)
+
+---
+
+## 🗑️ K3S-ORPHAN-03: Prevent Orphaned KubeAI Deployments (HIGH)
+
+**Priority**: 🟡 P1 \| **Effort**: 1 hour \| **Owner**: Unassigned \| **Status**: ⏳ IN PROGRESS
+
+**Problem**: KubeAI controller doesn't always clean up Deployments when Models are deleted.
+
+**Impact**:
+- GPU permanently allocated to pods without corresponding Model CRD
+- Blocks new model deployments
+- Manual cleanup required after testing iterations
+
+**Solution Implemented** (Partial):
+- Automated cleanup CronJob created: `deploy/k3s/monitoring/orphaned-deployment-cleaner.yaml` (PENDING DEPLOYMENT)
+- Runs every 4 hours, finds deployments without models, deletes them
+
+**Remaining Work**:
+1. Deploy orphan cleanup CronJob
+2. Add ownerReferences validation script
+3. File bug report to KubeAI if ownerReferences missing
+
+**Exit Criteria**:
+- ✅ Orphaned deployments automatically cleaned every 4 hours
+- ✅ Manual cleanup not required for routine model management
+- ✅ Zero orphaned deployments in kubeai-system namespace (48h observation)
+
+**References**: 
+- `K3S_CRITICAL_ISSUES_FIXING_PLAN_2025_11_12.md` (Phase 4, Issue #3)
+
+---
+
+## 🖼️ K3S-IMAGE-04: Fix vLLM ROCm Image Pull Failures (HIGH)
+
+**Priority**: 🟡 P1 \| **Effort**: 30 min \| **Owner**: Unassigned \| **Status**: ✅ PARTIALLY FIXED
+
+**Problem**: KubeAI Model CRD using wrong vLLM ROCm image (does not exist in Docker Hub).
+
+**Solution Applied**:
+- Updated `deploy/k3s/models/qwen2-5-3b-gpu-test.yaml` with explicit image override:
+  ```yaml
+  spec:
+    image: vllm/vllm-openai:v0.6.4.post1-rocm  # Correct official vLLM image
+  ```
+
+**Remaining Work**:
+1. Validate image pull succeeds (BLOCKED by kubectl hangs - depends on K3S-API-02)
+2. Update KubeAI ConfigMap to use correct default image
+3. Test inference end-to-end
+
+**Exit Criteria**:
+- ✅ Pod starts successfully (no ImagePullBackOff)
+- ✅ Inference completes and returns response
+- ✅ ConfigMap updated with correct default image
+
+**References**: 
+- `K3S_CRITICAL_ISSUES_FIXING_PLAN_2025_11_12.md` (Issue #4)
+
+---
+
+## ✅ K3S-SCALE-05: Validate Scale-from-Zero End-to-End (HIGH)
+
+**Priority**: 🟡 P1 \| **Effort**: 1 hour \| **Owner**: Unassigned \| **Status**: ⏳ BLOCKED (depends on K3S-GPU-01, K3S-API-02)
+
+**Goal**: Complete validation of GPU scale-to-zero with all fixes in place.
+
+**Test Procedure**:
+1. Verify model at replicas: 0
+2. Send inference request
+3. Verify scale-up (replicas 0→1) within 10 seconds
+4. Verify inference completes
+5. Wait scaleDownDelaySeconds (5 min)
+6. Verify scale-down (replicas 1→0)
+7. Verify GPU deallocated
+
+**Exit Criteria**:
+- ✅ Model scales from 0→1 within 10 seconds of request
+- ✅ Pod starts successfully (no ImagePullBackOff)
+- ✅ Inference completes and returns response
+- ✅ Model scales back to 0 after 5 minutes idle
+- ✅ GPU resource deallocated (0/1 available)
+- ✅ No manual intervention required
+
+**References**: 
+- `K3S_CRITICAL_ISSUES_FIXING_PLAN_2025_11_12.md` (Phase 5)
+- `K3S_GPU_NEXT_STEPS_2025_11_12.md` (Task 2: Validate Scale-Down)
+
+---
+
+## 📊 K3S-MONITOR-06: Setup GPU Monitoring Dashboard (MEDIUM)
+
+**Priority**: 🟢 P2 \| **Effort**: 2 hours \| **Owner**: Unassigned \| **Status**: 📋 PLANNED
+
+**Goal**: Install rocm-smi-exporter, create Prometheus ServiceMonitor, import Grafana dashboard.
+
+**Components**:
+- rocm-smi-exporter (GPU metrics)
+- Prometheus queries (utilization, memory, active pods)
+- Grafana dashboard (ID: 12239 - AMD GPU Metrics)
+
+**Exit Criteria**:
+- ✅ GPU metrics visible in Prometheus
+- ✅ Grafana dashboard showing real-time GPU utilization
+- ✅ Alerts configured for GPU resource leaks
+
+**References**: 
+- `K3S_GPU_NEXT_STEPS_2025_11_12.md` (Task 6)
+
+---
+
+## 🚀 K3S-LOAD-07: Run Load Testing on GPU Sharing (MEDIUM)
+
+**Priority**: 🟢 P2 \| **Effort**: 1 hour \| **Owner**: Unassigned \| **Status**: 📋 PLANNED
+
+**Goal**: Test GPU sharing under load with k6 (concurrent requests, model switching).
+
+**Test Scenarios**:
+1. Scale-up under load (ramp 0→10 VUs)
+2. Model switching (5 VUs switching between 3 models)
+
+**Expected Outcomes**:
+- Models scale up/down dynamically
+- No scheduling conflicts
+- P95 latency <60s
+
+**Exit Criteria**:
+- ✅ 100 requests completed successfully
+- ✅ No GPU resource leaks during test
+- ✅ P95 scale-up latency <60s
+
+**References**: 
+- `K3S_GPU_NEXT_STEPS_2025_11_12.md` (Task 7)
+
+---
+
+## 📚 K3S-DOC-08: Update K3s/GPU Documentation (LOW)
+
+**Priority**: 🟢 P2 \| **Effort**: 2 hours \| **Owner**: Unassigned \| **Status**: ⏳ IN PROGRESS
+
+**Updates Required**:
+1. `K3S_KUBEAI_CURRENT_STATE_2025_11_12.md` - Add "Known Issues & Mitigations" section
+2. `K3S_GPU_NEXT_STEPS_2025_11_12.md` - Mark completed tasks
+3. `K3S_SCALE_TO_ZERO_SUCCESS_2025_11_12.md` - Add "Production Hardening" section
+4. Create new: `K3S_GPU_PRODUCTION_CHECKLIST.md`
+
+**Exit Criteria**:
+- ✅ All markdown files updated with latest findings
+- ✅ Production checklist created and validated
+- ✅ Troubleshooting flowchart added
+
+**References**: 
+- `K3S_CRITICAL_ISSUES_FIXING_PLAN_2025_11_12.md` (Documentation Updates section)
+
+---
+
 # # P2 - Advanced Tooling (Backlog)
 
 # ## AST-based Migration Script
