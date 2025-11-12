@@ -10,8 +10,9 @@ Axera’s public model catalog already includes >1B parameter `.axmodel` bundles
 
 ## Expected source of truth
 
-* When M5Stack exposes the `llm-model-qwen3-1.1b-ax630c` `.deb`, download and extract it the same way as the 0.6B variant.
-* Until that happens, you can experiment with Axera’s existing 1B-class releases (Janus-Pro-1B, InternVL2_5-1B-MPO) to validate KubeAI manifests and storage requirements.
+* When M5Stack exposes the `llm-model-qwen3-1.1b-ax630c` `.deb`, download and extract it the same way as the 0.6B variant. We already have subfolders (`axmodel/`, `tokenizer/`, `weights/`) with `.gitkeep` files so the structure survives in git until those binaries arrive.
+* Until that happens, you can experiment with Axera’s existing 1B-class releases (Janus-Pro-1B, InternVL2_5-1B-MPO) to validate KubeAI manifests and storage requirements.[^janus]
+* The coordinator at `192.168.1.13` keeps WIP conversions under `/mnt/fluxibri/fluxibri/models/Qwen3-1.7B/`; once a Qwen3-1.1B package lands upstream, `rsync` from there into `models/axera/qwen3-1.1b/` the same way we do for the 0.6B tier.
 
 ## Suggested layout once the package lands
 

@@ -64,6 +64,22 @@ data:
         requests:
           cpu: "1"
           memory: 2Gi
+
+      # ========================================
+      # Axera NPU Profile (uses fluxibri-axera-worker image)
+      # ========================================
+      axera-npu:
+        imageName: axera-npu
+        requests:
+          cpu: "2"
+          memory: 4Gi
+        nodeSelector:
+          axera.npu/enabled: "true"
+        tolerations:
+        - key: axera.npu/enabled
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
       
       # ========================================
       # AMD GPU Profiles

@@ -1,0 +1,59 @@
+---
+# KubeAI Model CRDs that map the Axera-backed workers into the cluster catalog.
+# Apply after kubeai-resource-profiles-enhanced.yaml has been updated with the
+# axera-npu profile, and after the axera-models PVC is populated.
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: qwen3-axera-0-6b
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: axera-npu
+    device: npu
+spec:
+  owner: Axera
+  features:
+    - TextGeneration
+  url: pvc://axera-models/qwen3-0.6b
+  engine: OLlama               # placeholder – pod runs the axera-worker image via resourceProfile
+  resourceProfile: axera-npu:1
+  autoscalingDisabled: true    # avoid spinning until the PVC + hardware are ready
+  replicas: 0
+  scaleDownDelaySeconds: 0
+  files: []
+  env:
+    AXERA_MODEL_PATH: /models/axera/qwen3-0.6b/axmodel
+    AXERA_TOKENIZER_PATH: /models/axera/qwen3-0.6b/tokenizer
+  args:
+    - "--axera-model=/models/axera/qwen3-0.6b/axmodel"
+    - "--axera-tokenizer=/models/axera/qwen3-0.6b/tokenizer"
+  image: "${REGISTRY}/fluxibri-axera-worker:${TAG}"
+
+---
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: qwen3-axera-1-7b
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: axera-npu
+    device: npu
+spec:
+  owner: Axera
+  features:
+    - TextGeneration
+  url: pvc://axera-models/Qwen3-1.7B
+  engine: OLlama
+  resourceProfile: axera-npu:1
+  autoscalingDisabled: true
+  replicas: 0
+  scaleDownDelaySeconds: 0
+  env:
+    AXERA_MODEL_PATH: /models/axera/qwen3-1.7b/axmodel
+    AXERA_TOKENIZER_PATH: /models/axera/qwen3-1.7b/tokenizer
+  args:
+    - "--axera-model=/models/axera/qwen3-1.7b/axmodel"
+    - "--axera-tokenizer=/models/axera/qwen3-1.7b/tokenizer"
+  image: "${REGISTRY}/fluxibri-axera-worker:${TAG}"
