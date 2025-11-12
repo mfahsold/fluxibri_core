@@ -25,12 +25,12 @@ protoc -I. \
     --go-grpc_out="$GOGEN_DIR" --go-grpc_opt=paths=source_relative \
     $(find proto -name '*.proto')
 
-# Move proto files from proto/ subdirectory to root of $GOGEN_DIR
+# Flatten leading proto/ component while preserving nested package layout
 if [ -d "$GOGEN_DIR/proto" ]; then
-    # Use find to handle nested directories gracefully
-    find "$GOGEN_DIR/proto" -mindepth 2 -type f -exec mv -t "$GOGEN_DIR" {} +
-    # Clean up the now-empty proto directory structure
-    find "$GOGEN_DIR/proto" -type d -empty -delete
+    shopt -s dotglob
+    mv "$GOGEN_DIR"/proto/* "$GOGEN_DIR"/
+    shopt -u dotglob
+    rm -rf "$GOGEN_DIR/proto"
 fi
 
 # Generate Python files (optional, don't fail if grpc_tools not installed)

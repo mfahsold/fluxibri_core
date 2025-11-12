@@ -1,7 +1,4 @@
 //go:build ignore
-//go:build ignore
-//go:build ignore
-//go:build cgo && llama
 
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //

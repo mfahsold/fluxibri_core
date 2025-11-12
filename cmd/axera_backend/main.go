@@ -1,3 +1,5 @@
+//go:build axera_npu
+
 package main
 
 import (

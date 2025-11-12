@@ -15,8 +15,5 @@ linters:
     - gocritic
     - revive
     - misspell
-    - goerr113
-    - exportloopref
-    - unusedwrite
-    - unusedparams
-    - unusedfunc
+    - copyloopvar
+    - unparam

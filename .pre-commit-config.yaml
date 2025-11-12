@@ -27,22 +27,22 @@ repos:
         types: [go]
       - id: check-front-matter
         name: front matter validation
-        entry: scripts/check_front_matter.sh
+        entry: scripts/checks/check_front_matter.sh
         language: script
         pass_filenames: false
       - id: check-symlinks
         name: check symlinks
-        entry: scripts/check_symlinks.sh
+        entry: scripts/checks/check_symlinks.sh
         language: script
         pass_filenames: false
       - id: check-quickstart-snippets
         name: check quickstart snippets
-        entry: scripts/check_quickstart_snippets.sh
+        entry: scripts/checks/check_quickstart_snippets.sh
         language: script
         pass_filenames: false
       - id: check-env-docs
         name: check env docs
-        entry: scripts/check_env_docs.sh
+        entry: scripts/checks/check_env_docs.sh
         language: script
         pass_filenames: false
       - id: go-work-sync

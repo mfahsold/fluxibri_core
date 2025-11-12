@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   Build/Tooling: Restored the generated protobuf tree under
+    `internal/gen/proto/go/**`, refreshed `go.mod`/`go.sum` (including
+    the Go 1.24 toolchain + dependency pins), and fixed the pre-commit
+    hooks by pointing to the current check scripts and a valid
+    `golangci-lint` configuration so `make precommit` can run again.
 -   Docs: Captured Fluxibri + Speakeasy integration roadmap across the
     PRD, backlog, and future ideas, including global versus specific
     follow-up tasks and long-range ecosystem concepts.

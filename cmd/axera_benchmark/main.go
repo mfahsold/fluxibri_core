@@ -205,7 +205,7 @@ func runBenchmark(modelDir string) error {
 	fmt.Printf("├─ Performance Estimation ──────────────────────────────┤\n")
 	fmt.Printf("│ CPU-only baseline (llama.cpp):   ~1.8-1.9 tok/s\n")
 	fmt.Printf("│ Hybrid NPU target (Phase 1):     ~3.0 tok/s\n")
-	fmt.Printf("│ Optimization goal:               +67% throughput\n")
+	fmt.Printf("│ Optimization goal:               +67%% throughput\n")
 
 	fmt.Printf("├─ System Requirements ─────────────────────────────────┤\n")
 	fmt.Printf("│ Axera Engine API:                ✅ Available\n")

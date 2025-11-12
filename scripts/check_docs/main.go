@@ -1,4 +1,4 @@
-package checkdocs
+package main
 
 import (
 	"fmt"

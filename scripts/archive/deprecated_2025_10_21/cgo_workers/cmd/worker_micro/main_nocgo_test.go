@@ -1,7 +1,4 @@
 //go:build ignore
-//go:build ignore
-//go:build ignore
-//go:build !cgo
 
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
