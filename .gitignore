@@ -401,8 +401,16 @@ bin/
 deploy/compose/.env.compose
 
 # Local Qwen repos (symlinked to external storage, not tracked)
-Qwen*/
-models/axera/qwen*/
+/Qwen*/
+
+# Keep Axera model metadata in git but ignore the heavy artifacts developers drop locally
+models/axera/qwen*/**/*.axmodel
+models/axera/qwen*/**/*.bin
+models/axera/qwen*/**/*.onnx
+models/axera/qwen*/**/*.safetensors
+models/axera/qwen*/**/*.tar
+models/axera/qwen*/**/*.tgz
+models/axera/qwen*/**/*.zip
 
 # Runtime files
 logs/
