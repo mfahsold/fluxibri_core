@@ -68,13 +68,15 @@ open-webui:
     - name: OPENAI_BASE_API_URL
       value: "https://kubeai.fluxibri.lan/openai/v1"
 
-    # ========== Defaults ==========
+    # ========== Defaults (Updated for big worker offline) ==========
+    # Temporarily excluding models that require GPU worker: llama3-2-3b, qwen2-5-coder-7b
+    # These will auto-start when big worker returns (scale-from-zero)
     - name: DEFAULT_MODELS
-      value: "qwen2-5-0-5b-ollama,llama3-2-3b,qwen2-5-coder-7b"
+      value: "deepseek-coder-6-7b,qwen2-5-7b,qwen2-5-14b-instruct"
     - name: TASK_MODEL
-      value: "qwen2-5-0-5b-ollama"  # For title generation
+      value: "deepseek-coder-6-7b"  # For title generation (scale-from-zero)
     - name: DEFAULT_MODEL
-      value: "llama3-2-3b"  # Default chat model
+      value: "qwen2-5-7b"  # Default chat model (scale-from-zero)
 
     # ========== Authentication ==========
     - name: WEBUI_AUTH
