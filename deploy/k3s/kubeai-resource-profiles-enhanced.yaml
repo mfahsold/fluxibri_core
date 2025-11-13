@@ -55,7 +55,7 @@ data:
         requests:
           cpu: "1"
           memory: 2Gi
-      
+
       # Legacy x86 single-core profile (backward compatibility)
       cpu-x86:
         imageName: cpu
@@ -64,6 +64,47 @@ data:
         requests:
           cpu: "1"
           memory: 2Gi
+
+      # ========================================
+      # Pi 5 ARM64 CPU Profiles (16GB RAM)
+      # ========================================
+
+      # Pi 5 optimized for 3B models (Qwen2.5-3B, Llama-3.2-3B)
+      pi5-cpu:
+        imageName: cpu
+        requests:
+          cpu: "4"
+          memory: 6Gi
+        limits:
+          cpu: "8"
+          memory: 12Gi
+        nodeSelector:
+          kubeai.org/role: cpu-worker
+          kubernetes.io/arch: arm64
+        priorityClassName: cpu-medium-priority
+
+      # ========================================
+      # Jetson Nano Profile (4GB Unified Memory)
+      # ========================================
+
+      # Jetson Nano for small edge models (1-2B params)
+      jetson-nano-gpu:
+        imageName: nvidia-gpu
+        requests:
+          cpu: "2"
+          memory: 3Gi
+        limits:
+          cpu: "4"
+          memory: 3500Mi
+        nodeSelector:
+          hardware: jetson
+          kubernetes.io/arch: arm64
+        tolerations:
+        - key: nvidia.com/gpu
+          operator: Equal
+          value: present
+          effect: NoSchedule
+        priorityClassName: edge-low-priority
 
       # ========================================
       # Axera NPU Profile (uses fluxibri-axera-worker image)
@@ -101,6 +142,46 @@ data:
         nodeSelector:
           gpu-type: amd-rdna3
           kubeai.org/device: amd-gpu
+
+      # AMD GPU High Priority (for production models like coder-14b)
+      amd-gpu-high:
+        imageName: amd-gpu
+        requests:
+          cpu: "4"
+          memory: 16Gi
+        limits:
+          cpu: "8"
+          memory: 32Gi
+          amd.com/gpu: "1"
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+        priorityClassName: gpu-high-priority
+
+      # AMD GPU Medium Priority (for on-demand models like qwen-7b)
+      amd-gpu-medium:
+        imageName: amd-gpu
+        requests:
+          cpu: "2"
+          memory: 8Gi
+        limits:
+          cpu: "6"
+          memory: 16Gi
+          amd.com/gpu: "1"
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+        priorityClassName: gpu-medium-priority
       
       # AMD MI300X (legacy profile, keep for backward compat)
       amd-gpu-mi300x:

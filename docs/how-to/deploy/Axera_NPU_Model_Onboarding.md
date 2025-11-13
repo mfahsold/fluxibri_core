@@ -103,6 +103,10 @@ the pod.
      ls /opt/axera-worker
    # Expect: axera-worker, npu_process.py
    ```
+4. Tokenizer runtime configuration:
+   - `AXERA_TOKENIZER_USE_FAST` defaults to `0` so we run the pure-Python tokenizer, which is stable on arm64 even when the bundled `tokenizers` Rust wheel lags behind. Set it to `1` only after you refresh `/model/python_libs` with a modern wheel (>=0.20) and want the extra throughput.
+   - `AXERA_TOKENIZER_ALLOW_SLOW_FALLBACK` keeps the startup resilient—when a fast tokenizer load explodes, the script automatically retries with `use_fast=False` and logs the downgrade.
+   - Point Hugging Face’s cache to the PVC by adding `HF_HOME=/model/tokenizer/.cache` (preferred) plus `TRANSFORMERS_CACHE=/model/tokenizer/.cache`. This matches the caching guidance from Hugging Face’s installation docs.[^hf-cache]
 
 ## 5. Wire into KubeAI / Fluxibri
 
@@ -152,3 +156,4 @@ the pod.
 
 [^stackflow]: M5Stack StackFlow documentation, “Qwen3-0.6B” (apt repo, context length, install command). https://docs.m5stack.com/en/stackflow/models/qwen3-0.6b
 [^janus]: AXERA-TECH, “Janus-Pro-1B.axera” README (example of >1B Axera packaging and runtime workflow). https://github.com/AXERA-TECH/Janus-Pro-1B.axera
+[^hf-cache]: Hugging Face, “Transformers installation” (cache precedence & offline guidance), https://huggingface.co/docs/transformers/main/en/installation

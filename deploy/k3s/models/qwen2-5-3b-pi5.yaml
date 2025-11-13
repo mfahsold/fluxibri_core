@@ -1,0 +1,173 @@
+---
+# Qwen2.5-3B-Instruct on Raspberry Pi 5 (ARM64 CPU)
+# Purpose: Cost-effective 24/7 always-on chat model
+# Hardware: 2x Pi 5 16GB (2 replicas for load balancing)
+# Priority: MEDIUM (always-on, not preemptible)
+# Engine: Ollama (efficient ARM64 inference)
+#
+# Pre-requisites:
+#   1. Install Ollama on both Pi 5 nodes:
+#      curl -fsSL https://ollama.com/install.sh | sh
+#   2. Pull model on both nodes:
+#      ollama pull qwen2.5:3b-instruct-q4_K_M
+#   3. Start Ollama service:
+#      sudo systemctl enable ollama
+#      sudo systemctl start ollama
+#
+# Usage:
+#   kubectl apply -f deploy/k3s/models/qwen2-5-3b-pi5.yaml
+#   kubectl get deployments -n kubeai-system
+#   kubectl logs -f -n kubeai-system -l app=qwen2-5-3b-pi5
+
+---
+# Service for load balancing across 2 Pi 5 replicas
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen25-3b-pi5
+  namespace: kubeai-system
+  labels:
+    app: qwen25-3b-pi5
+    model-type: chat
+spec:
+  type: ClusterIP
+  selector:
+    app: qwen25-3b-pi5
+  ports:
+  - port: 11434
+    targetPort: 11434
+    protocol: TCP
+    name: ollama
+
+---
+# Deployment with 2 replicas (one per Pi 5 node)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen25-3b-pi5
+  namespace: kubeai-system
+  labels:
+    app: qwen25-3b-pi5
+    model-type: chat
+spec:
+  replicas: 2  # One per Pi 5 node
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1  # Allow one replica down during updates
+  selector:
+    matchLabels:
+      app: qwen25-3b-pi5
+  template:
+    metadata:
+      labels:
+        app: qwen25-3b-pi5
+        model-type: chat
+    spec:
+      # Priority and scheduling
+      priorityClassName: cpu-medium-priority
+
+      # Schedule on Pi 5 nodes (ARM64 CPU workers)
+      nodeSelector:
+        kubeai.org/role: cpu-worker
+        kubernetes.io/arch: arm64
+
+      # Anti-affinity to spread across both Pi 5 nodes
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - qwen25-3b-pi5
+              topologyKey: kubernetes.io/hostname
+
+      containers:
+      - name: ollama
+        image: ollama/ollama:0.11.11  # ARM64-compatible
+        imagePullPolicy: IfNotPresent
+
+        ports:
+        - containerPort: 11434
+          name: ollama
+          protocol: TCP
+
+        env:
+        - name: OLLAMA_HOST
+          value: "0.0.0.0:11434"
+        - name: OLLAMA_MODELS
+          value: "/root/.ollama/models"
+        - name: OLLAMA_KEEP_ALIVE
+          value: "24h"  # Keep model loaded (always-on)
+        - name: OLLAMA_NUM_PARALLEL
+          value: "4"  # Parallel requests
+        - name: OLLAMA_MAX_LOADED_MODELS
+          value: "1"
+
+        resources:
+          requests:
+            cpu: "4"
+            memory: "6Gi"
+          limits:
+            cpu: "8"
+            memory: "12Gi"
+
+        volumeMounts:
+        - name: ollama-models
+          mountPath: /root/.ollama/models
+
+        # Health checks
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 11434
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 11434
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+      volumes:
+      - name: ollama-models
+        hostPath:
+          path: /var/lib/ollama/models
+          type: DirectoryOrCreate
+
+---
+# KubeAI Model CRD (points to Ollama service)
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: qwen2-5-3b-instruct
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: pi5-cpu
+    model-type: chat
+spec:
+  owner: Qwen
+  features:
+    - TextGeneration
+
+  # Point to Ollama service (not Hugging Face)
+  url: ollama://qwen25-3b-pi5.kubeai-system.svc.cluster.local:11434/qwen2.5:3b-instruct-q4_K_M
+
+  engine: OLlama
+  resourceProfile: pi5-cpu:2
+
+  # Always-on (no auto-scaling)
+  minReplicas: 2
+  maxReplicas: 2
+  autoscalingDisabled: true

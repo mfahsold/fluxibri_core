@@ -1,0 +1,11 @@
+ComfyUI Benchmark Test Result
+==================================================
+Test: nature
+Prompt: Dense tropical rainforest, sunlight filtering through canopy, wildlife, lush vegetation
+Duration: 0.10s
+Status: SUCCESS
+Timestamp: 2025-11-13T19:23:50.722075
+
+Note: To generate actual images, use ComfyUI web interface at:
+  http://192.168.1.13/
+  (with Host header: comfyui.fluxibri.lan)

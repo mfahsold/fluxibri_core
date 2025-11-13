@@ -29,6 +29,7 @@ spec:
     AXERA_WEIGHTS_DIR: /model/weights
     AXERA_TOKENIZER_PATH: /model/tokenizer
     AXERA_TOKENIZER_SCRIPT: /model/tokenizer/qwen3_tokenizer_uid.py
+    AXERA_TOKENIZER_USE_FAST: "0"
     AXERA_TEMPLATE_PATTERN: /model/axmodel/qwen3_p128_l%d_together.axmodel
     AXERA_AXMODEL_NUM: "28"
     AXERA_POST_AXMODEL: /model/axmodel/qwen3_post.axmodel
@@ -40,9 +41,10 @@ spec:
     AXERA_TOKENIZER_URL: http://127.0.0.1:12345
     AXERA_AUTOSTART_TOKENIZER: "1"
     AXERA_DEVICE_IDS: "0"
+    HF_HOME: /model/tokenizer/.cache
     TRANSFORMERS_CACHE: /model/tokenizer/.cache
     PYTHONPATH: /model/python_libs
-  image: "localhost:5000/fluxibri-axera-worker:d441ef44e"
+  image: "localhost:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer"
 
 ---
 apiVersion: kubeai.org/v1
@@ -72,6 +74,7 @@ spec:
     AXERA_WEIGHTS_DIR: /model/weights
     AXERA_TOKENIZER_PATH: /model/tokenizer
     AXERA_TOKENIZER_SCRIPT: /model/tokenizer/qwen3_tokenizer_uid.py
+    AXERA_TOKENIZER_USE_FAST: "0"
     AXERA_TEMPLATE_PATTERN: /model/axmodel/qwen3_p128_l%d_together.axmodel
     AXERA_AXMODEL_NUM: "28"
     AXERA_POST_AXMODEL: /model/axmodel/qwen3_post.axmodel
@@ -83,6 +86,7 @@ spec:
     AXERA_TOKENIZER_URL: http://127.0.0.1:12345
     AXERA_AUTOSTART_TOKENIZER: "1"
     AXERA_DEVICE_IDS: "0"
+    HF_HOME: /model/tokenizer/.cache
     TRANSFORMERS_CACHE: /model/tokenizer/.cache
     PYTHONPATH: /model/python_libs
-  image: "localhost:5000/fluxibri-axera-worker:d441ef44e"
+  image: "localhost:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer"

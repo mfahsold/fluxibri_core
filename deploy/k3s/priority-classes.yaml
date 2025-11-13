@@ -1,0 +1,78 @@
+---
+# Kubernetes Priority Classes for Fluxibri Heterogeneous Cluster
+# These priority classes enable priority-based preemption for optimal resource utilization.
+#
+# Priority Hierarchy:
+#   gpu-critical (1000000)     - System-critical GPU workloads
+#   gpu-high-priority (10000)  - Production LLM models (can preempt lower priorities)
+#   gpu-medium-priority (5000) - On-demand models (can preempt low-priority)
+#   gpu-low-priority (1000)    - Batch workloads like ComfyUI (preemptible)
+#   cpu-medium-priority (3000) - CPU-based models (Pi 5, always-on)
+#   edge-low-priority (500)    - Edge models (Jetson Nano)
+#   npu-low-priority (500)     - NPU models (Axera)
+#
+# Usage:
+#   kubectl apply -f deploy/k3s/priority-classes.yaml
+#   kubectl get priorityclasses
+
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: gpu-critical
+value: 1000000
+globalDefault: false
+description: "Critical GPU workloads that must never be preempted (system services only)"
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: gpu-high-priority
+value: 10000
+globalDefault: false
+description: "High-priority production LLM models (qwen2.5-coder-14b). Can preempt all lower priorities."
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: gpu-medium-priority
+value: 5000
+globalDefault: false
+description: "Medium-priority on-demand models (qwen2.5-7b). Can preempt gpu-low-priority."
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: gpu-low-priority
+value: 1000
+globalDefault: false
+description: "Low-priority batch workloads (ComfyUI). Can be preempted by any higher priority."
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: cpu-medium-priority
+value: 3000
+globalDefault: false
+description: "Medium-priority CPU-based models on Pi 5. Always-on, not preemptible."
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: edge-low-priority
+value: 500
+globalDefault: false
+description: "Low-priority edge models (Jetson Nano). Always-on but lowest priority."
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: npu-low-priority
+value: 500
+globalDefault: false
+description: "Low-priority NPU models (Axera AX630C). Always-on but lowest priority."

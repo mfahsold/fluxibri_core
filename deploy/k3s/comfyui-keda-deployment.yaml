@@ -146,6 +146,10 @@ metadata:
   name: comfyui-http-scaler
   namespace: kubeai-system
 spec:
+  # IMPORTANT: Host mapping for KEDA interceptor routing
+  hosts:
+  - comfyui.fluxibri.lan
+
   # Target deployment (using correct 'name' field)
   scaleTargetRef:
     name: comfyui      # Name of the deployment to scale
@@ -167,7 +171,26 @@ spec:
       window: "1m"
 
 ---
-# ComfyUI Ingress
+# IMPORTANT: ExternalName Service for cross-namespace routing to KEDA Interceptor
+# NGINX Ingress Controller allows referencing ExternalName services (Traefik blocks this)
+# This service acts as a proxy to keda-add-ons-http-interceptor-proxy in keda namespace
+apiVersion: v1
+kind: Service
+metadata:
+  name: keda-interceptor-proxy
+  namespace: kubeai-system
+spec:
+  type: ExternalName
+  externalName: keda-add-ons-http-interceptor-proxy.keda.svc.cluster.local
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+
+---
+# ComfyUI Ingress (via KEDA HTTP Interceptor + NGINX)
+# CRITICAL: Uses NGINX Ingress Controller which allows ExternalName services
+# Routes: NGINX → keda-interceptor-proxy (ExternalName) → KEDA Interceptor (keda ns) → ComfyUI Service
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -175,18 +198,21 @@ metadata:
   namespace: kubeai-system
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
-    # Increase timeouts for long image generation operations
+    # NGINX-specific timeout annotations for long image generation
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
     # WebSocket support for ComfyUI real-time updates
     nginx.ingress.kubernetes.io/websocket-services: "comfyui"
+    # Enable CORS for web UI access
+    nginx.ingress.kubernetes.io/enable-cors: "true"
 spec:
-  ingressClassName: traefik
+  ingressClassName: nginx  # NGINX Ingress Controller (not Traefik)
   tls:
   - hosts:
     - comfyui.fluxibri.lan
-    secretName: comfyui-tls
+    secretName: comfyui-nginx-tls  # Different secret to avoid conflicts
   rules:
   - host: comfyui.fluxibri.lan
     http:
@@ -195,7 +221,8 @@ spec:
         pathType: Prefix
         backend:
           service:
-            # IMPORTANT: Point to KEDA interceptor for HTTP-based autoscaling
-            name: keda-add-ons-http-interceptor-proxy
+            # Points to ExternalName service in same namespace
+            # ExternalName service proxies to KEDA interceptor in keda namespace
+            name: keda-interceptor-proxy
             port:
               number: 8080

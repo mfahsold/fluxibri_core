@@ -35,6 +35,7 @@ RUN apt-get update && \
       python3-venv \
       python3-requests \
       ca-certificates \
+      libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/axera-worker

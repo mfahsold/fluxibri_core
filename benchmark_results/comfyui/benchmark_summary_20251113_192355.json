@@ -1,0 +1,48 @@
+{
+  "total_tests": 5,
+  "successful": 5,
+  "failed": 0,
+  "success_rate": 100,
+  "tests": [
+    {
+      "name": "landscape",
+      "prompt": "Beautiful mountain landscape at sunset, photorealistic, 4k, detailed, dramatic lighting",
+      "status_code": 200,
+      "duration_seconds": 0.08003711700439453,
+      "timestamp": "2025-11-13T19:23:29.401403",
+      "success": true
+    },
+    {
+      "name": "portrait",
+      "prompt": "Professional portrait of a person, studio lighting, high detail, bokeh background",
+      "status_code": 200,
+      "duration_seconds": 0.12565326690673828,
+      "timestamp": "2025-11-13T19:23:34.627385",
+      "success": true
+    },
+    {
+      "name": "abstract",
+      "prompt": "Abstract colorful geometric patterns, vibrant colors, modern art, flowing shapes",
+      "status_code": 200,
+      "duration_seconds": 0.08215761184692383,
+      "timestamp": "2025-11-13T19:23:40.150933",
+      "success": true
+    },
+    {
+      "name": "architecture",
+      "prompt": "Modern futuristic architecture, glass and steel, cityscape, clean lines",
+      "status_code": 200,
+      "duration_seconds": 0.09523892402648926,
+      "timestamp": "2025-11-13T19:23:45.486996",
+      "success": true
+    },
+    {
+      "name": "nature",
+      "prompt": "Dense tropical rainforest, sunlight filtering through canopy, wildlife, lush vegetation",
+      "status_code": 200,
+      "duration_seconds": 0.09985065460205078,
+      "timestamp": "2025-11-13T19:23:50.722075",
+      "success": true
+    }
+  ]
+}

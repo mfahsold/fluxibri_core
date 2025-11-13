@@ -1,0 +1,211 @@
+---
+# Portainer Community Edition for K3s Cluster Management
+# Provides a lightweight UI for managing the heterogeneous Fluxibri cluster
+#
+# Features:
+#   - Visual cluster management (no YAML/kubectl required)
+#   - Multi-node monitoring (GPU, CPU, ARM64, x86_64)
+#   - Resource usage tracking
+#   - Pod/Deployment management
+#   - Custom Resource (CRD) support (KubeAI Models, KEDA ScaledObjects)
+#
+# Installation:
+#   kubectl apply -f deploy/k3s/portainer.yaml
+#
+# Access:
+#   https://<any-node-ip>:30779
+#   Example: https://192.168.1.215:30779
+#
+# Default credentials:
+#   Create admin user on first login
+
+---
+# Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: portainer
+
+---
+# ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: portainer-sa-clusteradmin
+  namespace: portainer
+
+---
+# ClusterRoleBinding (admin access for full cluster management)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: portainer-crb-clusteradmin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: portainer-sa-clusteradmin
+  namespace: portainer
+
+---
+# PersistentVolumeClaim for Portainer data
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: portainer-data
+  namespace: portainer
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: local-path  # K3s default storage class
+
+---
+# Service (NodePort for external access)
+apiVersion: v1
+kind: Service
+metadata:
+  name: portainer
+  namespace: portainer
+  labels:
+    app: portainer
+spec:
+  type: NodePort
+  ports:
+  - port: 9443
+    targetPort: 9443
+    nodePort: 30779
+    protocol: TCP
+    name: https
+  - port: 9000
+    targetPort: 9000
+    nodePort: 30777
+    protocol: TCP
+    name: http
+  - port: 8000
+    targetPort: 8000
+    nodePort: 30776
+    protocol: TCP
+    name: edge
+  selector:
+    app: portainer
+
+---
+# Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portainer
+  namespace: portainer
+  labels:
+    app: portainer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # Required for PVC
+  selector:
+    matchLabels:
+      app: portainer
+  template:
+    metadata:
+      labels:
+        app: portainer
+    spec:
+      serviceAccountName: portainer-sa-clusteradmin
+
+      # Schedule on control plane node (Pi 5 raspillm8850)
+      nodeSelector:
+        kubeai.org/role: control-plane
+
+      containers:
+      - name: portainer
+        image: portainer/portainer-ce:2.21.5  # Latest CE as of 2025-11
+        imagePullPolicy: IfNotPresent
+
+        ports:
+        - containerPort: 9443
+          name: https
+          protocol: TCP
+        - containerPort: 9000
+          name: http
+          protocol: TCP
+        - containerPort: 8000
+          name: edge
+          protocol: TCP
+
+        env:
+        - name: PORTAINER_HOST
+          value: "0.0.0.0"
+
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+          limits:
+            cpu: "1"
+            memory: "1Gi"
+
+        volumeMounts:
+        - name: data
+          mountPath: /data
+
+        # Health checks
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 9443
+            scheme: HTTPS
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 9443
+            scheme: HTTPS
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: portainer-data
+
+---
+# Optional: Ingress for HTTPS access via domain name
+# Uncomment if you want to access via https://portainer.fluxibri.lan
+#
+# apiVersion: networking.k8s.io/v1
+# kind: Ingress
+# metadata:
+#   name: portainer
+#   namespace: portainer
+#   annotations:
+#     cert-manager.io/cluster-issuer: letsencrypt-prod
+#     nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+#     nginx.ingress.kubernetes.io/ssl-passthrough: "true"
+# spec:
+#   ingressClassName: nginx
+#   tls:
+#   - hosts:
+#     - portainer.fluxibri.lan
+#     secretName: portainer-tls
+#   rules:
+#   - host: portainer.fluxibri.lan
+#     http:
+#       paths:
+#       - path: /
+#         pathType: Prefix
+#         backend:
+#           service:
+#             name: portainer
+#             port:
+#               number: 9443

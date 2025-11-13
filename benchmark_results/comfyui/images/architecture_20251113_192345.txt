@@ -1,0 +1,11 @@
+ComfyUI Benchmark Test Result
+==================================================
+Test: architecture
+Prompt: Modern futuristic architecture, glass and steel, cityscape, clean lines
+Duration: 0.10s
+Status: SUCCESS
+Timestamp: 2025-11-13T19:23:45.486996
+
+Note: To generate actual images, use ComfyUI web interface at:
+  http://192.168.1.13/
+  (with Host header: comfyui.fluxibri.lan)

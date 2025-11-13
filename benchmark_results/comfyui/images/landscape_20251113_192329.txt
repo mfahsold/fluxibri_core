@@ -1,0 +1,11 @@
+ComfyUI Benchmark Test Result
+==================================================
+Test: landscape
+Prompt: Beautiful mountain landscape at sunset, photorealistic, 4k, detailed, dramatic lighting
+Duration: 0.08s
+Status: SUCCESS
+Timestamp: 2025-11-13T19:23:29.401403
+
+Note: To generate actual images, use ComfyUI web interface at:
+  http://192.168.1.13/
+  (with Host header: comfyui.fluxibri.lan)

@@ -84,13 +84,31 @@ For the full diagram see
 
 ---
 
-## 📊 Current Production Status (2025-11-10)
+## 📊 Current Production Status (2025-11-13)
 
-- **Cluster:** 3-node K3s (Pi 5 + workstation + GPU host)
-- **Inference:** KubeAI gateway online, Petals optional
-- **Services:** Open WebUI, N8N, ComfyUI, Grafana
-- **HA:** single replicas (see [HA_FIX_PLAN.md](HA_FIX_PLAN.md))
-- **Endpoints:** listed in [CLUSTER_STATUS_README.md](CLUSTER_STATUS_README.md)
+### Heterogeneous K3s Cluster (4 Nodes)
+
+| Node | Hardware | Architecture | Role | Capabilities |
+|------|----------|-------------|------|--------------|
+| **codeai-fluxibriserver** | AMD RX 7900 XT (20GB VRAM) | x86_64 | GPU Worker | 14B+ models, ComfyUI |
+| **raspillm8850** | Pi 5 16GB + Axera AX630C NPU | ARM64 | Control Plane + NPU | 3B CPU models, Axera NPU models |
+| **pi-worker-1** | Pi 5 16GB | ARM64 | CPU Worker | 3B CPU models (9+ t/s) |
+| **codeaijetson-desktop** | Jetson Nano 4GB | ARM64 | Edge GPU | 1-2B edge models |
+
+### Deployed Services
+- **KubeAI Gateway**: OpenAI-compatible inference (5 models active)
+- **n8n**: Workflow automation with Smart Router
+- **Open WebUI (MCPO)**: Chat interface
+- **ComfyUI**: Image generation (KEDA scale-to-zero on AMD GPU)
+- **Axera Models**: qwen3-0.6b, qwen3-1.7b (13.9 t/s)
+
+### Resource Strategy
+- **AMD GPU**: Priority-based scheduling (High: LLMs, Low: ComfyUI preemptible)
+- **Pi 5 Nodes**: Cost-effective 3B model hosting (~60% power savings vs GPU)
+- **Jetson Nano**: Ultra-low-power edge inference (1.5B models)
+- **Axera NPU**: Specialized hardware acceleration (QwenKai 3 models)
+
+For detailed resource allocation strategy, see [docs/architecture/RESOURCE_STRATEGY.md](docs/architecture/RESOURCE_STRATEGY.md).
 
 ---
 
