@@ -1,7 +1,7 @@
 ---
 title: "n8n: Add Local Models to UI (Infrastructure-as-Code)"
 summary: "How to use pre-configured KubeAI local models in n8n workflows via ConfigMap"
-updated: 2025-01-24
+updated: 2025-11-13
 ---
 
 # n8n: Add Local Models to UI (Infrastructure-as-Code)
@@ -59,7 +59,7 @@ updated: 2025-01-24
 3. **Specify Model Name**:
    - **Model** field: **Manually type** model name (e.g., `qwen2-5-7b`)
    - **Why manual?**: n8n queries OpenAI API `/v1/models` for dropdown list, but KubeAI doesn't implement this endpoint
-   - **Available models**: `qwen2-5-7b`, `qwen2-5-coder-7b`, `qwen3-axera-0-6b`
+   - **Available models**: `qwen2-5-7b`, `qwen2-5-coder-7b`, `qwen3-axera-1-7b` (default), `qwen3-axera-0-6b` (legacy)
 
 4. **Configure Prompt**:
    - Add your prompt/message content
@@ -80,7 +80,8 @@ kubectl get models -n kubeai-system
 
 - **`qwen2-5-7b`**: Default model, balanced performance (7B parameters)
 - **`qwen2-5-coder-7b`**: Specialized for coding tasks (7B parameters)
-- **`qwen3-axera-0-6b`**: Lightweight, Axera NPU-accelerated (600M parameters)
+- **`qwen3-axera-1-7b`**: Axera NPU-accelerated 1.7B model (ConfigMap default via `$KUBEAI_AXERA_MODEL`)
+- **`qwen3-axera-0-6b`**: Legacy 0.6B Axera tier (set `$KUBEAI_AXERA_MODEL` if you need the smaller footprint)
 
 **Model Name Format**: Use exact names from `kubectl get models` output (column `NAME`).
 

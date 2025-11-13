@@ -248,11 +248,29 @@ services:
       dockerfile: ./cmd/axera-worker/Dockerfile
     environment:
       <<: *container-env
-      GRPC_PORT: "9003"
+      AXERA_WORKER_PORT: "9003"
+      AXERA_MODEL_DIR: "/models/axera/qwen3-1.7b"
+      AXERA_AXMODEL_DIR: "/models/axera/qwen3-1.7b/axmodel"
+      AXERA_WEIGHTS_DIR: "/models/axera/qwen3-1.7b/weights"
+      AXERA_TOKENIZER_PATH: "/models/axera/qwen3-1.7b/tokenizer"
+      AXERA_TOKENIZER_SCRIPT: "/models/axera/qwen3-1.7b/tokenizer/qwen3_tokenizer_uid.py"
+      AXERA_TEMPLATE_PATTERN: "/models/axera/qwen3-1.7b/axmodel/qwen3_p128_l%d_together.axmodel"
+      AXERA_AXMODEL_NUM: "28"
+      AXERA_POST_AXMODEL: "/models/axera/qwen3-1.7b/axmodel/qwen3_post.axmodel"
+      AXERA_EMBED_FILE: "/models/axera/qwen3-1.7b/weights/model.embed_tokens.weight.bfloat16.bin"
+      AXERA_EXECUTABLE_DIR: "/models/axera/qwen3-1.7b"
+      AXERA_LIBRARY_PATHS: "/models/axera/qwen3-1.7b/lib"
+      AXERA_TOKENIZER_HOST: "127.0.0.1"
+      AXERA_TOKENIZER_PORT: "12345"
+      AXERA_TOKENIZER_URL: "http://127.0.0.1:12345"
+      AXERA_AUTOSTART_TOKENIZER: "1"
+      AXERA_DEVICE_IDS: "0"
     ports:
       - "9003:9003"
     depends_on:
       - redis
+    volumes:
+      - ../../models/axera:/models/axera:ro
 
   latentreasoner:
     <<: *fluxibri-service

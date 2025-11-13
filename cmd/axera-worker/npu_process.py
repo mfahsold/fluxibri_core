@@ -1,381 +1,512 @@
 #!/usr/bin/env python3
 """
-Axera NPU Inference Process - Qwen3-1.7B Integration
+Axera NPU inference bridge
+--------------------------
 
-This script bridges the Go axera-worker with the real Qwen3 NPU implementation.
-It manages:
-1. Tokenizer service (HTTP on port 12345)
-2. Native Axera executable invocation
-3. stdin/stdout JSON protocol with Go
+This helper process connects the Go axera-worker gRPC server to the StackFlow /
+Axera executables that run Qwen3 models on the AX630C NPU. Requests arrive over
+stdin (JSON), the script streams prompts to the Axera binary, and responses are
+returned as hex-encoded JSON packets on stdout.
 
-Architecture:
-    Go axera-worker (gRPC) → npu_process.py (stdin/stdout) → Qwen3 Tokenizer + Executable
-
-Expected JSON format from Go:
-    {"model": "qwen3-1.7b", "prompt": "user question here"}
-
-Response JSON format to Go:
-    {"sequence_id": 0, "output_data": "hex_encoded_response", "error": ""}
+Environment variables (see docs/how-to/deploy/Axera_NPU_Model_Onboarding.md):
+  AXERA_MODEL_DIR                Base directory that contains axmodel/, tokenizer/, weights/
+  AXERA_AXMODEL_DIR              Override for axmodel directory (defaults to ${AXERA_MODEL_DIR}/axmodel)
+  AXERA_WEIGHTS_DIR              Override for weights directory
+  AXERA_TOKENIZER_PATH           Override for tokenizer directory
+  AXERA_TOKENIZER_SCRIPT         tokenizer executable (default: ${AXERA_TOKENIZER_PATH}/qwen3_tokenizer_uid.py)
+  AXERA_TEMPLATE_PATTERN         Pattern for qwen3_p128_l%d_together.axmodel
+  AXERA_AXMODEL_NUM              Number of axmodel shards (default: 28 for Qwen3-1.7B)
+  AXERA_POST_AXMODEL             Path to qwen3_post.axmodel
+  AXERA_EMBED_FILE               Path to embed_tokens weight file
+  AXERA_EXECUTABLE               Full path to Axera runtime binary (overrides detection)
+  AXERA_EXECUTABLE_DIR           Directory to search for runtime binaries
+  AXERA_EXECUTABLE_CANDIDATES    Comma-separated binary names to try (default includes main_axcl_aarch64)
+  AXERA_LIBRARY_PATHS            Colon-separated LD_LIBRARY_PATH additions (Axera SDK libs)
+  AXERA_TOKENIZER_HOST/PORT      Where the tokenizer HTTP service should listen (default 127.0.0.1:12345)
+  AXERA_TOKENIZER_URL            Override for tokenizer URL (default derived from host/port)
+  AXERA_AUTOSTART_TOKENIZER      When true, start qwen3_tokenizer_uid.py inline
+  AXERA_TOKENIZER_STARTUP_TIMEOUT Seconds to wait for tokenizer readiness (default: 20)
+  AXERA_INIT_TIMEOUT_SECONDS     Max seconds to wait for NPU ready prompt (default: 150)
+  AXERA_GENERATION_TIMEOUT_SECONDS Response timeout while collecting output (default: 45)
+  AXERA_SYSTEM_PROMPT            Custom system prompt passed to runtime
+  AXERA_DEVICE_IDS               Comma-separated device ids for the Axera binary (default: 0)
 """
+
+from __future__ import annotations
 
 import json
 import logging
-import sys
 import os
-import subprocess
+import select
 import signal
-import time
-import threading
-import requests
 import socket
+import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
+from typing import List, Optional, TextIO
 
-# Configure logging to stderr (stdout is for JSON responses)
+import requests
+
+# ------------------------------------------------------------------------------
+# Logging configuration
+# ------------------------------------------------------------------------------
+
 logging.basicConfig(
-    level=logging.INFO,
+    level=os.getenv("AXERA_LOG_LEVEL", "INFO").upper(),
     stream=sys.stderr,
-    format='%(asctime)s - NPU_PROCESS - %(levelname)s - %(message)s'
+    format="%(asctime)s - NPU_PROCESS - %(levelname)s - %(message)s",
 )
 
-# Global process reference for cleanup (inference only, tokenizer runs externally)
-inference_process = None
 
-def cleanup_processes():
-    """Gracefully shutdown inference process (tokenizer managed externally)"""
-    global inference_process
-    
-    if inference_process:
-        logging.info("Shutting down inference process...")
-        inference_process.terminate()
-        try:
-            inference_process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            inference_process.kill()
+# ------------------------------------------------------------------------------
+# Helper utilities
+# ------------------------------------------------------------------------------
 
-def signal_handler(signum, frame):
-    """Handle termination signals"""
-    logging.info(f"Received signal {signum}, cleaning up...")
-    cleanup_processes()
-    sys.exit(0)
+def env_bool(name: str, default: bool = False) -> bool:
+    if name not in os.environ:
+        return default
+    return os.environ[name].strip().lower() not in {"", "0", "false", "no", "off"}
 
-# Register signal handlers
-signal.signal(signal.SIGTERM, signal_handler)
-signal.signal(signal.SIGINT, signal_handler)
+
+def env_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        logging.warning("Invalid integer for %s=%s (using %d)", name, value, default)
+        return default
+
+
+def env_path(name: str, default: Optional[Path]) -> Optional[Path]:
+    value = os.getenv(name)
+    if value:
+        return Path(value).expanduser()
+    return default
+
+
+# ------------------------------------------------------------------------------
+# Filesystem + binary discovery
+# ------------------------------------------------------------------------------
+
+
+class AxeraPaths:
+    """Resolves the on-disk layout for Qwen3 Axera artifacts."""
+
+    def __init__(self) -> None:
+        default_model_dir = Path(os.getenv("AXERA_MODEL_DEFAULT_DIR", "/models/axera/qwen3-1.7b"))
+        self.model_dir = env_path("AXERA_MODEL_DIR", default_model_dir)
+        self.axmodel_dir = env_path("AXERA_AXMODEL_DIR", env_path("AXERA_MODEL_PATH", self.model_dir / "axmodel"))
+        self.weights_dir = env_path("AXERA_WEIGHTS_DIR", self.model_dir / "weights")
+        self.tokenizer_dir = env_path("AXERA_TOKENIZER_PATH", self.model_dir / "tokenizer")
+        self.tokenizer_script = env_path(
+            "AXERA_TOKENIZER_SCRIPT",
+            self.tokenizer_dir / "qwen3_tokenizer_uid.py" if self.tokenizer_dir else None,
+        )
+
+        self.template_pattern = os.getenv(
+            "AXERA_TEMPLATE_PATTERN",
+            str((self.axmodel_dir or Path(".")) / "qwen3_p128_l%d_together.axmodel"),
+        )
+        self.axmodel_num = env_int("AXERA_AXMODEL_NUM", 28)
+        self.post_axmodel = os.getenv(
+            "AXERA_POST_AXMODEL",
+            str((self.axmodel_dir or Path(".")) / "qwen3_post.axmodel"),
+        )
+        self.embed_file = os.getenv(
+            "AXERA_EMBED_FILE",
+            str((self.weights_dir or Path(".")) / "model.embed_tokens.weight.bfloat16.bin"),
+        )
+
+        self.executable_override = env_path("AXERA_EXECUTABLE", None)
+        self.executable_dir = env_path("AXERA_EXECUTABLE_DIR", self.model_dir)
+        raw_candidates = os.getenv(
+            "AXERA_EXECUTABLE_CANDIDATES",
+            "main_axcl_aarch64,main_ax650,main_api_axcl_aarch64,main_api_ax650",
+        )
+        self.exec_candidates = [c.strip() for c in raw_candidates.split(",") if c.strip()]
+
+        libs = os.getenv("AXERA_LIBRARY_PATHS", "")
+        self.library_paths = [p for p in libs.split(":") if p.strip()]
+
+
+# ------------------------------------------------------------------------------
+# Tokenizer subprocess management
+# ------------------------------------------------------------------------------
+
+
+class TokenizerProcess:
+    """Optional helper to spawn qwen3_tokenizer_uid.py inside the worker pod."""
+
+    def __init__(self, script_path: Path, host: str, port: int) -> None:
+        if not script_path or not script_path.exists():
+            raise FileNotFoundError(f"Tokenizer script not found at {script_path}")
+
+        self.host = host
+        self.port = port
+        self.process: Optional[subprocess.Popen[str]] = None
+        self._threads: List[threading.Thread] = []
+
+        args = [
+            "python3",
+            str(script_path),
+            "--host",
+            host,
+            "--port",
+            str(port),
+        ]
+        logging.info("Starting tokenizer service via %s", script_path)
+        self.process = subprocess.Popen(
+            args,
+            cwd=str(script_path.parent),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+
+        for name, stream in (("stdout", self.process.stdout), ("stderr", self.process.stderr)):
+            if stream:
+                thread = threading.Thread(target=self._log_stream, args=(stream, f"tokenizer {name}"), daemon=True)
+                thread.start()
+                self._threads.append(thread)
+
+    @staticmethod
+    def _log_stream(stream: TextIO, prefix: str) -> None:
+        for line in stream:
+            logging.info("%s: %s", prefix, line.rstrip())
+
+    def wait_until_ready(self, url: str, timeout: int) -> bool:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.process and self.process.poll() is not None:
+                raise RuntimeError("Tokenizer exited during startup")
+            try:
+                resp = requests.get(url, timeout=1)
+                if resp.ok:
+                    logging.info("Tokenizer ready at %s", url)
+                    return True
+            except Exception:
+                pass
+            time.sleep(0.5)
+        return False
+
+    def stop(self) -> None:
+        if self.process and self.process.poll() is None:
+            logging.info("Stopping tokenizer process...")
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+
+
+# ------------------------------------------------------------------------------
+# Axera runtime bridge
+# ------------------------------------------------------------------------------
+
 
 class Qwen3NPUBridge:
-    """Bridge to Axera NPU for Qwen3-1.7B INT8 inference - uses persistent subprocess"""
-    
-    def __init__(self):
-        self.qwen3_dir = Path(__file__).parent.parent.parent / "Qwen3-1.7B"
-        self.tokenizer_url = "http://127.0.0.1:12345"
-        self.executable = self._detect_executable()
-        self.npu_process = None
+    """Wraps the Axera executable and provides a simple prompt/response API."""
+
+    def __init__(self) -> None:
+        self.paths = AxeraPaths()
+        self.model_name = os.getenv("AXERA_MODEL_NAME", "qwen3-1.7b")
+        self.system_prompt = os.getenv(
+            "AXERA_SYSTEM_PROMPT",
+            "You are Qwen, created by Alibaba Cloud. You are a helpful assistant.",
+        )
+        self.tokens_embed_num = os.getenv("AXERA_TOKENS_EMBED_NUM", "151936")
+        self.tokens_embed_size = os.getenv("AXERA_TOKENS_EMBED_SIZE", "2048")
+        self.devices = os.getenv("AXERA_DEVICE_IDS", "0")
+        self.use_mmap = os.getenv("AXERA_USE_MMAP", "1")
+        self.live_print = os.getenv("AXERA_LIVE_PRINT", "1")
+
+        self.init_timeout = env_int("AXERA_INIT_TIMEOUT_SECONDS", 150)
+        self.tokenizer_timeout = env_int("AXERA_TOKENIZER_STARTUP_TIMEOUT", 20)
+        self.response_timeout = env_int("AXERA_GENERATION_TIMEOUT_SECONDS", 45)
+
+        self.tokenizer_host = os.getenv("AXERA_TOKENIZER_HOST", "127.0.0.1")
+        self.tokenizer_port = env_int("AXERA_TOKENIZER_PORT", 12345)
+        self.tokenizer_url = os.getenv(
+            "AXERA_TOKENIZER_URL",
+            f"http://{self.tokenizer_host}:{self.tokenizer_port}",
+        )
+
+        self.tokenizer_process: Optional[TokenizerProcess] = None
+        self.npu_process: Optional[subprocess.Popen[str]] = None
         self.initialized = False
-        
+
+        if env_bool("AXERA_AUTOSTART_TOKENIZER", False):
+            try:
+                self.tokenizer_process = TokenizerProcess(
+                    script_path=self.paths.tokenizer_script, host=self.tokenizer_host, port=self.tokenizer_port
+                )
+                if not self.tokenizer_process.wait_until_ready(self.tokenizer_url, self.tokenizer_timeout):
+                    logging.warning("Tokenizer did not respond within %ss", self.tokenizer_timeout)
+            except Exception as exc:
+                logging.error("Failed to autostart tokenizer: %s", exc)
+
         if not self._check_tokenizer_available():
-            logging.warning("Tokenizer service not available - NPU may fail")
-        
-        # Start persistent NPU process
+            logging.warning("Tokenizer service not reachable at %s", self.tokenizer_url)
+
+        self.executable = self._detect_executable()
+        if not self.executable:
+            raise RuntimeError("Unable to locate Axera runtime binary")
+
         self._start_npu_process()
-        
-    def _detect_executable(self):
-        """Detect which Axera executable to use based on platform"""
-        executables = [
-            "main_axcl_aarch64",      # ARM64 standard (PREFERRED for stdin/stdout)
-            "main_ax650",             # AX650 standard
-        ]
-        
-        for exe in executables:
-            exe_path = self.qwen3_dir / exe
-            if exe_path.exists():
-                logging.info(f"Found executable: {exe_path}")
-                return exe_path
-        
-        logging.error(f"No Axera executable found in {self.qwen3_dir}")
-        return None
-    
-    def _check_tokenizer_available(self):
-        """Check if tokenizer service is running on port 12345"""
+
+    # ------------------------------------------------------------------
+    # Runtime helpers
+    # ------------------------------------------------------------------
+
+    def _check_tokenizer_available(self) -> bool:
         try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(2)
-            result = sock.connect_ex(('127.0.0.1', 12345))
-            sock.close()
-            
-            if result == 0:
-                logging.info("Tokenizer service is available on port 12345")
+            with socket.create_connection((self.tokenizer_host, self.tokenizer_port), timeout=2):
+                logging.info("Tokenizer available on %s:%s", self.tokenizer_host, self.tokenizer_port)
                 return True
-            else:
-                logging.error("Tokenizer service not listening on port 12345")
-                return False
-        except Exception as e:
-            logging.error(f"Failed to check tokenizer availability: {e}")
+        except OSError:
             return False
-    
-    def _start_npu_process(self):
-        """Start persistent NPU process (matches run_qwen3_1.7b_int8_ctx_axcl_aarch64.sh)"""
-        if not self.executable or not self.executable.exists():
-            raise RuntimeError(f"NPU executable not found: {self.executable}")
-        
+
+    def _detect_executable(self) -> Optional[Path]:
+        if self.paths.executable_override and self.paths.executable_override.exists():
+            logging.info("Using explicit executable: %s", self.paths.executable_override)
+            return self.paths.executable_override
+
+        search_dirs = [self.paths.executable_dir]
+        if self.paths.executable_dir:
+            search_dirs.append(self.paths.executable_dir / "bin")
+
+        for directory in search_dirs:
+            if not directory:
+                continue
+            for candidate in self.paths.exec_candidates:
+                match = directory / candidate
+                if match.exists():
+                    logging.info("Found Axera executable: %s", match)
+                    return match
+        return None
+
+    def _start_npu_process(self) -> None:
         args = [
             str(self.executable),
-            "--system_prompt", "You are Qwen, created by Alibaba Cloud. You are a helpful assistant.",
-            "--template_filename_axmodel", "qwen3-1.7b-ax650/qwen3_p128_l%d_together.axmodel",
-            "--axmodel_num", "28",
-            "--url_tokenizer_model", self.tokenizer_url,
-            "--filename_post_axmodel", "qwen3-1.7b-ax650/qwen3_post.axmodel",
-            "--filename_tokens_embed", "qwen3-1.7b-ax650/model.embed_tokens.weight.bfloat16.bin",
-            "--tokens_embed_num", "151936",
-            "--tokens_embed_size", "2048",
-            "--use_mmap_load_embed", "1",
-            "--live_print", "1",  # CRITICAL: enables interactive mode
-            "--devices", "0"
+            "--system_prompt",
+            self.system_prompt,
+            "--template_filename_axmodel",
+            self.paths.template_pattern,
+            "--axmodel_num",
+            str(self.paths.axmodel_num),
+            "--url_tokenizer_model",
+            self.tokenizer_url,
+            "--filename_post_axmodel",
+            self.paths.post_axmodel,
+            "--filename_tokens_embed",
+            self.paths.embed_file,
+            "--tokens_embed_num",
+            self.tokens_embed_num,
+            "--tokens_embed_size",
+            self.tokens_embed_size,
+            "--use_mmap_load_embed",
+            self.use_mmap,
+            "--live_print",
+            self.live_print,
+            "--devices",
+            self.devices,
         ]
-        
-        logging.info(f"Starting persistent NPU process: {self.executable.name}")
+
+        env = os.environ.copy()
+        if self.paths.library_paths:
+            ld_path = ":".join(self.paths.library_paths)
+            env["LD_LIBRARY_PATH"] = (
+                ld_path + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+            )
+            logging.info("Added Axera library paths to LD_LIBRARY_PATH: %s", ld_path)
+
+        logging.info("Launching Axera runtime: %s", args)
         self.npu_process = subprocess.Popen(
             args,
-            cwd=str(self.qwen3_dir),
+            cwd=str(self.paths.model_dir or Path(".")),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            bufsize=1  # Line buffered
+            bufsize=1,
+            env=env,
         )
-        
-        # Wait for "prompt >>" which indicates NPU is ready for input
-        # Initialization sequence: tokenizer init ok → embed_selector init ok → 
-        # loading axmodels (progress bar) → prompt >>
-        logging.info("Waiting for NPU initialization (may take 90+ seconds on first run)...")
-        init_timeout = 120  # Increased for cold start
+
         start_time = time.time()
-        init_lines = []
-        
-        import select
-        while time.time() - start_time < init_timeout:
+        buffered_logs: List[str] = []
+
+        stdout = self.npu_process.stdout
+        stderr = self.npu_process.stderr
+
+        if not stdout or not stderr:
+            raise RuntimeError("Failed to attach stdout/stderr to Axera runtime")
+
+        while time.time() - start_time < self.init_timeout:
             if self.npu_process.poll() is not None:
-                stderr_output = '\n'.join(init_lines[-20:])
-                raise RuntimeError(f"NPU process crashed during init. Recent output:\n{stderr_output}")
-            
-            # Use select to read from stdout/stderr without blocking
-            readable, _, _ = select.select([self.npu_process.stdout, self.npu_process.stderr], [], [], 0.5)
-            
+                raise RuntimeError(
+                    "Axera process exited during init. Recent output:\n" + "\n".join(buffered_logs[-20:])
+                )
+
+            readable, _, _ = select.select([stdout, stderr], [], [], 0.5)
             for stream in readable:
                 line = stream.readline()
-                if line:
-                    line_stripped = line.strip()
-                    init_lines.append(line_stripped)
-                    
-                    # Log significant milestones
-                    if any(marker in line_stripped for marker in ["tokenizer init ok", "embed_selector init ok", "axmodel ok"]):
-                        logging.info(f"NPU: {line_stripped[:80]}")
-                    
-                    # Ready marker
-                    if "prompt >>" in line_stripped:
-                        elapsed = time.time() - start_time
-                        logging.info(f"✅ NPU ready! Initialization took {elapsed:.1f}s")
-                        self.initialized = True
-                        return
-        
-        # Timeout - check if we got close
-        recent = '\n'.join(init_lines[-10:])
-        if "axmodel ok" in recent.lower():
-            logging.warning(f"Init timeout but saw 'axmodel ok'. Proceeding (init took {init_timeout}s)")
-            self.initialized = True
-            return
-        
-        raise RuntimeError(f"NPU initialization timeout after {init_timeout}s. Last output:\n{recent}")
-        
-    def _detect_executable(self):
-        """Detect which Axera executable to use based on platform"""
-        # Check for available executables in order of preference
-        # NOTE: Use non-API versions for stdin/stdout interaction
-        executables = [
-            "main_axcl_aarch64",      # ARM64 standard (PREFERRED for stdin/stdout)
-            "main_ax650",             # AX650 standard
-        ]
-        
-        for exe in executables:
-            exe_path = self.qwen3_dir / exe
-            if exe_path.exists():
-                logging.info(f"Found executable: {exe_path}")
-                return exe_path
-        
-        logging.error(f"No Axera executable found in {self.qwen3_dir}")
-        return None
-    
-    def _check_tokenizer_available(self):
-        """Check if tokenizer service is running on port 12345"""
-        try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(2)
-            result = sock.connect_ex(('127.0.0.1', 12345))
-            sock.close()
-            
-            if result == 0:
-                logging.info("Tokenizer service is available on port 12345")
-                return True
-            else:
-                logging.error("Tokenizer service not listening on port 12345")
-                return False
-        except Exception as e:
-            logging.error(f"Failed to check tokenizer availability: {e}")
-            return False
-    
-    def run_inference(self, prompt, model="qwen3-1.7b"):
-        """
-        Run inference using persistent NPU process
-        
-        Args:
-            prompt: User's text prompt
-            model: Model identifier (currently only qwen3-1.7b supported)
-        
-        Returns:
-            Generated text response or error message
-        """
-        if not self.initialized:
-            return "ERROR: NPU not initialized"
-        
-        if self.npu_process.poll() is not None:
-            return "ERROR: NPU process died unexpectedly"
-        
-        try:
-            # Send prompt to NPU process stdin
-            logging.info(f"Sending prompt to NPU: {prompt[:50]}...")
-            self.npu_process.stdin.write(f"{prompt}\n")
-            self.npu_process.stdin.flush()
-            
-            # Helper to strip ANSI codes
-            import re
-            ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
-            
-            # Read response until next "prompt >>" marker
-            # The NPU outputs: [I] logs mixed with actual answer text
-            # We need to filter OUT the [I]/[N]/[W] lines and keep only the answer
-            response_lines = []
-            response_timeout = 30  # 30 seconds for generation
-            start_time = time.time()
-            
-            while time.time() - start_time < response_timeout:
-                line = self.npu_process.stdout.readline()
                 if not line:
-                    break
-                
-                line_clean = ansi_escape.sub('', line.rstrip())
-                
-                # Stop at next "prompt >>" marker (signals ready for next input)
+                    continue
+                line_clean = line.strip()
+                buffered_logs.append(line_clean)
+                if len(buffered_logs) > 200:
+                    buffered_logs.pop(0)
+
+                if any(marker in line_clean.lower() for marker in ("tokenizer init ok", "embed_selector", "axmodel ok")):
+                    logging.info("Axera runtime: %s", line_clean)
                 if "prompt >>" in line_clean:
-                    logging.debug("Found prompt marker, stopping read")
-                    break
-                
-                # Skip empty lines
-                if not line_clean.strip():
-                    continue
-                
-                # Skip system log lines - these start with [X] where X is I, N, W, E
-                # Example: "[I][                            Init][ 221]: max_token_len : 2047"
-                if line_clean.startswith('[') and len(line_clean) > 3 and line_clean[2] == ']':
-                    continue
-                
-                # Skip HTTP/tokenizer logs
-                if "127.0.0.1" in line_clean or "POST" in line_clean or "GET" in line_clean:
-                    continue
-                
-                # The rest should be actual model output
-                response_lines.append(line_clean)
-            
-            response = "\n".join(response_lines).strip()
-            
-            if not response:
-                logging.warning("No response captured from NPU")
-                return "ERROR: Empty response from NPU"
-            
-            logging.info(f"NPU response ({len(response)} chars): {response[:100]}...")
-            return response
-            
-        except Exception as e:
-            logging.error(f"Inference error: {e}", exc_info=True)
-            return f"ERROR: {str(e)}"
-    
-    def __del__(self):
-        """Cleanup: terminate NPU process"""
+                    elapsed = time.time() - start_time
+                    logging.info("Axera runtime ready in %.1fs", elapsed)
+                    self.initialized = True
+                    return
+
+        raise RuntimeError(
+            f"Axera runtime failed to become ready within {self.init_timeout}s. "
+            f"Last output:\n{os.linesep.join(buffered_logs[-20:])}"
+        )
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def run_inference(self, prompt: str, sequence_id: int = 0) -> str:
+        if not self.initialized or not self.npu_process or not self.npu_process.stdin or not self.npu_process.stdout:
+            raise RuntimeError("Axera runtime not initialized")
+
+        logging.info("Sending prompt (%d chars) to Axera runtime", len(prompt))
+        self.npu_process.stdin.write(f"{prompt}\n")
+        self.npu_process.stdin.flush()
+
+        ansi_escape = "\x1B"
+        response_lines: List[str] = []
+        start_time = time.time()
+
+        stdout = self.npu_process.stdout
+        while time.time() - start_time < self.response_timeout:
+            line = stdout.readline()
+            if not line:
+                break
+
+            line_stripped = line.rstrip()
+
+            if "prompt >>" in line_stripped:
+                logging.debug("Received prompt sentinel, finishing read")
+                break
+
+            if not line_stripped:
+                continue
+
+            if line_stripped.startswith("[") and "]" in line_stripped[:5]:
+                # Drop Axera runtime log lines ([I], [N], etc.)
+                continue
+
+            if "http://" in line_stripped or "127.0.0.1" in line_stripped:
+                continue
+
+            # Remove ANSI escape codes
+            while ansi_escape in line_stripped:
+                start = line_stripped.find(ansi_escape)
+                end = start + 1
+                while end < len(line_stripped) and not line_stripped[end].isalpha():
+                    end += 1
+                line_stripped = line_stripped[:start] + line_stripped[end:]
+
+            response_lines.append(line_stripped)
+
+        response = "\n".join(response_lines).strip()
+        if not response:
+            raise RuntimeError("Empty response from Axera runtime")
+
+        logging.info("Axera response (%d chars)", len(response))
+        return response
+
+    def close(self) -> None:
         if self.npu_process and self.npu_process.poll() is None:
-            logging.info("Terminating NPU process")
+            logging.info("Stopping Axera runtime...")
             self.npu_process.terminate()
             try:
                 self.npu_process.wait(timeout=5)
-            except:
+            except subprocess.TimeoutExpired:
                 self.npu_process.kill()
+        if self.tokenizer_process:
+            self.tokenizer_process.stop()
 
-def main():
-    """Main process loop - reads stdin, runs inference, writes stdout"""
-    logging.info("Qwen3 NPU process started. Initializing...")
-    
+
+# ------------------------------------------------------------------------------
+# Main loop
+# ------------------------------------------------------------------------------
+
+BRIDGE: Optional[Qwen3NPUBridge] = None
+
+
+def cleanup_processes() -> None:
+    global BRIDGE
+    if BRIDGE:
+        BRIDGE.close()
+        BRIDGE = None
+
+
+def signal_handler(signum, _frame) -> None:  # type: ignore[override]
+    logging.info("Received signal %s - shutting down", signum)
+    cleanup_processes()
+    sys.exit(0)
+
+
+signal.signal(signal.SIGTERM, signal_handler)
+signal.signal(signal.SIGINT, signal_handler)
+
+
+def main() -> None:
+    global BRIDGE
+    logging.info("Starting Axera NPU bridge process...")
     try:
-        # Initialize NPU bridge (assumes tokenizer is already running)
-        bridge = Qwen3NPUBridge()
-        
-        logging.info("Ready to process inference requests on stdin")
-        
-        # Process requests from stdin
-        for line in sys.stdin:
-            try:
-                line = line.strip()
-                if not line:
-                    continue
-                
-                logging.info(f"Received request: {line[:100]}")
-                request_data = json.loads(line)
-                
-                # Extract fields (Go sends "model" and "prompt")
-                model = request_data.get('model', 'qwen3-1.7b')
-                prompt = request_data.get('prompt', '')
-                sequence_id = request_data.get('sequence_id', 0)
-                
-                if not prompt:
-                    raise ValueError("Empty prompt received")
-                
-                # Run inference
-                logging.info(f"Running inference for model={model}, prompt_len={len(prompt)}")
-                output_text = bridge.run_inference(prompt, model)
-                
-                # Prepare response
-                response_data = {
-                    "sequence_id": sequence_id,
-                    "output_data": output_text.encode('utf-8').hex(),
-                    "error": ""
-                }
-                
-                response_json = json.dumps(response_data)
-                print(response_json, flush=True)
-                
-                logging.info(f"Sent response: {output_text[:100]}")
-                
-            except json.JSONDecodeError as e:
-                logging.error(f"JSON decode error: {e}. Invalid input: '{line}'")
-                error_response = json.dumps({
-                    "sequence_id": 0,
-                    "output_data": "",
-                    "error": f"Invalid JSON format: {str(e)}"
-                })
-                print(error_response, flush=True)
-                
-            except Exception as e:
-                logging.error(f"Inference error: {e}", exc_info=True)
-                error_response = json.dumps({
-                    "sequence_id": 0,
-                    "output_data": "",
-                    "error": f"Inference failed: {str(e)}"
-                })
-                print(error_response, flush=True)
-        
-        logging.info("Stdin closed, shutting down gracefully")
-        
-    except Exception as e:
-        logging.error(f"Fatal error during initialization: {e}", exc_info=True)
+        BRIDGE = Qwen3NPUBridge()
+    except Exception as exc:
+        logging.error("Failed to initialize Axera bridge: %s", exc, exc_info=True)
         sys.exit(1)
-    finally:
-        cleanup_processes()
+
+    logging.info("Ready to process inference requests via stdin.")
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        logging.debug("Received request: %s", line[:150])
+        try:
+            payload = json.loads(line)
+            prompt = payload.get("prompt", "")
+            sequence_id = payload.get("sequence_id", 0)
+            if not prompt:
+                raise ValueError("Empty prompt")
+
+            output_text = BRIDGE.run_inference(prompt, sequence_id)
+            response = {
+                "sequence_id": sequence_id,
+                "output_data": output_text.encode("utf-8").hex(),
+                "error": "",
+            }
+        except Exception as exc:
+            logging.error("Inference error: %s", exc, exc_info=True)
+            response = {
+                "sequence_id": payload.get("sequence_id", 0) if "payload" in locals() else 0,
+                "output_data": "",
+                "error": f"Inference failed: {exc}",
+            }
+
+        print(json.dumps(response), flush=True)
+
+    logging.info("Stdin closed, cleaning up.")
+    cleanup_processes()
+
 
 if __name__ == "__main__":
     main()

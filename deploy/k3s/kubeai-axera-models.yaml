@@ -21,13 +21,25 @@ spec:
   autoscalingDisabled: true    # avoid spinning until the PVC + hardware are ready
   replicas: 0
   scaleDownDelaySeconds: 0
-  files: []
   env:
-    AXERA_MODEL_PATH: /models/axera/qwen3-0.6b/axmodel
+    AXERA_MODEL_NAME: qwen3-0.6b
+    AXERA_WORKER_PORT: "9002"
+    AXERA_MODEL_DIR: /models/axera/qwen3-0.6b
+    AXERA_AXMODEL_DIR: /models/axera/qwen3-0.6b/axmodel
+    AXERA_WEIGHTS_DIR: /models/axera/qwen3-0.6b/weights
     AXERA_TOKENIZER_PATH: /models/axera/qwen3-0.6b/tokenizer
-  args:
-    - "--axera-model=/models/axera/qwen3-0.6b/axmodel"
-    - "--axera-tokenizer=/models/axera/qwen3-0.6b/tokenizer"
+    AXERA_TOKENIZER_SCRIPT: /models/axera/qwen3-0.6b/tokenizer/qwen3_tokenizer_uid.py
+    AXERA_TEMPLATE_PATTERN: /models/axera/qwen3-0.6b/axmodel/qwen3_p128_l%d_together.axmodel
+    AXERA_AXMODEL_NUM: "28"
+    AXERA_POST_AXMODEL: /models/axera/qwen3-0.6b/axmodel/qwen3_post.axmodel
+    AXERA_EMBED_FILE: /models/axera/qwen3-0.6b/weights/model.embed_tokens.weight.bfloat16.bin
+    AXERA_EXECUTABLE_DIR: /models/axera/qwen3-0.6b
+    AXERA_LIBRARY_PATHS: /models/axera/qwen3-0.6b/lib
+    AXERA_TOKENIZER_HOST: "127.0.0.1"
+    AXERA_TOKENIZER_PORT: "12345"
+    AXERA_TOKENIZER_URL: http://127.0.0.1:12345
+    AXERA_AUTOSTART_TOKENIZER: "1"
+    AXERA_DEVICE_IDS: "0"
   image: "${REGISTRY}/fluxibri-axera-worker:${TAG}"
 
 ---
@@ -44,16 +56,29 @@ spec:
   owner: Axera
   features:
     - TextGeneration
-  url: pvc://axera-models/Qwen3-1.7B
+  url: pvc://axera-models/qwen3-1.7b
   engine: OLlama
   resourceProfile: axera-npu:1
   autoscalingDisabled: true
   replicas: 0
   scaleDownDelaySeconds: 0
   env:
-    AXERA_MODEL_PATH: /models/axera/qwen3-1.7b/axmodel
+    AXERA_MODEL_NAME: qwen3-1.7b
+    AXERA_WORKER_PORT: "9002"
+    AXERA_MODEL_DIR: /models/axera/qwen3-1.7b
+    AXERA_AXMODEL_DIR: /models/axera/qwen3-1.7b/axmodel
+    AXERA_WEIGHTS_DIR: /models/axera/qwen3-1.7b/weights
     AXERA_TOKENIZER_PATH: /models/axera/qwen3-1.7b/tokenizer
-  args:
-    - "--axera-model=/models/axera/qwen3-1.7b/axmodel"
-    - "--axera-tokenizer=/models/axera/qwen3-1.7b/tokenizer"
+    AXERA_TOKENIZER_SCRIPT: /models/axera/qwen3-1.7b/tokenizer/qwen3_tokenizer_uid.py
+    AXERA_TEMPLATE_PATTERN: /models/axera/qwen3-1.7b/axmodel/qwen3_p128_l%d_together.axmodel
+    AXERA_AXMODEL_NUM: "28"
+    AXERA_POST_AXMODEL: /models/axera/qwen3-1.7b/axmodel/qwen3_post.axmodel
+    AXERA_EMBED_FILE: /models/axera/qwen3-1.7b/weights/model.embed_tokens.weight.bfloat16.bin
+    AXERA_EXECUTABLE_DIR: /models/axera/qwen3-1.7b
+    AXERA_LIBRARY_PATHS: /models/axera/qwen3-1.7b/lib
+    AXERA_TOKENIZER_HOST: "127.0.0.1"
+    AXERA_TOKENIZER_PORT: "12345"
+    AXERA_TOKENIZER_URL: http://127.0.0.1:12345
+    AXERA_AUTOSTART_TOKENIZER: "1"
+    AXERA_DEVICE_IDS: "0"
   image: "${REGISTRY}/fluxibri-axera-worker:${TAG}"

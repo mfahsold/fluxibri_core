@@ -1,7 +1,7 @@
 ---
 title: "Open WebUI KubeAI Integration Fix (2025-11-12)"
 summary: Critical bug fix for OPENAI_API_BASE_URL and SearXNG integration
-updated: 2025-11-12
+updated: 2025-11-13
 ---
 
 ## Problem
@@ -31,7 +31,7 @@ Open WebUI models were not responding, showing "Chat processing was cancelled" e
 kubectl exec -n kubeai-system open-webui-0 -- \
   curl -s http://kubeai.kubeai-system.svc.cluster.local/openai/v1/models
 
-# Output: qwen3-axera-0-6b, tinyllama-1-1b-cpu, llama3-2-3b, etc.
+# Output: qwen3-axera-1-7b, qwen3-axera-0-6b, tinyllama-1-1b-cpu, llama3-2-3b, etc.
 ```
 
 **Additional Issues**:
@@ -171,7 +171,7 @@ v0.6.33 - building the best AI user interface.
 kubectl exec -n kubeai-system open-webui-0 -- \
   curl -s http://kubeai.kubeai-system.svc.cluster.local/openai/v1/models | jq -r '.data[].id'
 
-# Expected: List of available models (qwen3-axera-0-6b, tinyllama-1-1b-cpu, etc.)
+# Expected: List of available models (qwen3-axera-1-7b, qwen3-axera-0-6b, tinyllama-1-1b-cpu, etc.)
 ```
 
 **If SearXNG web search doesn't work**:

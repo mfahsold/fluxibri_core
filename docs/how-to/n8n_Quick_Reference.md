@@ -1,7 +1,7 @@
 ---
 title: "n8n Quick Reference"
 summary: "Common n8n operations and commands for Fluxibri"
-updated: 2025-11-12
+updated: 2025-11-13
 ---
 
 # n8n Quick Reference
@@ -58,6 +58,7 @@ vim deploy/k3s/n8n-config.yaml
 |---------|---------|-------------|
 | `KUBEAI_ENDPOINT` | `http://kubeai.kubeai-system.svc.cluster.local/openai/v1` | KubeAI API endpoint |
 | `KUBEAI_DEFAULT_MODEL` | `qwen2-5-7b` | Default LLM model |
+| `KUBEAI_AXERA_MODEL` | `qwen3-axera-1-7b` | Axera NPU model exposed to workflows |
 | `N8N_LOG_LEVEL` | `info` | Log level (debug, info, warn, error) |
 | `EXECUTIONS_DATA_MAX_AGE` | `168` | Execution history retention (hours) |
 | `GENERIC_TIMEZONE` | `Europe/Berlin` | Timezone for schedules |
@@ -194,6 +195,7 @@ Body:
   "messages": [{"role": "user", "content": "{{ $json.prompt }}"}]
 }
 ```
+> Target the Axera tier with `"model": "{{ $env.KUBEAI_AXERA_MODEL }}"`.
 
 ## Performance
 

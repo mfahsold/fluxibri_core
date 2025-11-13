@@ -1,7 +1,7 @@
 ---
 title: "n8n Local Models Quick Start"
 summary: "30-second guide to using KubeAI local models in n8n workflows"
-updated: 2025-11-12
+updated: 2025-11-13
 ---
 
 # n8n Local Models Quick Start
@@ -58,6 +58,7 @@ tinyllama-1-1b-cpu
 
 **Edge / Low Power**:
 ```
+qwen3-axera-1-7b
 qwen3-axera-0-6b
 ```
 

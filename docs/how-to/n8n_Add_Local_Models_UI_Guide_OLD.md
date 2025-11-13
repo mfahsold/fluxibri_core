@@ -1,7 +1,7 @@
 ---
 title: "n8n: Add Local Models to UI (Step-by-Step)"
 summary: "Complete guide to making KubeAI local models appear in n8n UI - credentials setup, node configuration, and troubleshooting"
-updated: 2025-11-12
+updated: 2025-11-13
 ---
 
 # n8n: Add Local Models to UI (Step-by-Step)
@@ -73,7 +73,8 @@ qwen2-5-7b
 - `qwen2-5-14b-instruct` - Large context (128K tokens)
 - `qwen2-5-3b-instruct` - Fast inference
 - `tinyllama-1-1b-cpu` - Ultra fast (CPU optimized)
-- `qwen3-axera-0-6b` - Edge deployment (Axera NPU)
+- `qwen3-axera-1-7b` - Axera NPU (default `$KUBEAI_AXERA_MODEL`)
+- `qwen3-axera-0-6b` - Legacy Axera tier (keep for lower memory nodes)
 
 ### Step 4: Test the Workflow
 
@@ -281,7 +282,8 @@ data:
   KUBEAI_DEFAULT_MODEL: "qwen2-5-7b"
   KUBEAI_CODING_MODEL: "qwen2-5-coder-7b"
   KUBEAI_FAST_MODEL: "tinyllama-1-1b-cpu"
-  KUBEAI_AXERA_MODEL: "qwen3-axera-0-6b"
+  # Default Axera tier (override to qwen3-axera-0-6b for legacy PVCs)
+  KUBEAI_AXERA_MODEL: "qwen3-axera-1-7b"
 ```
 
 Reference in workflow:

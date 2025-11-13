@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net"
+	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
@@ -78,8 +80,18 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	// Determine path to the bundled Python helper script
+	exePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("could not determine executable path: %w", err)
+	}
+	scriptPath := filepath.Join(filepath.Dir(exePath), "npu_process.py")
+	if _, err := os.Stat(scriptPath); err != nil {
+		return fmt.Errorf("missing npu_process.py at %s: %w", scriptPath, err)
+	}
+
 	// Initialize the process manager for the Python NPU script
-	pm, err := newProcessManager(ctx, "python3", "./cmd/axera-worker/npu_process.py")
+	pm, err := newProcessManager(ctx, "python3", scriptPath)
 	if err != nil {
 		return fmt.Errorf("could not create process manager: %w", err)
 	}

@@ -28,10 +28,15 @@ All notable changes to this project will be documented in this file.
     - Added `.gitkeep` scaffolding for `models/axera/qwen3-0.6b` and `models/axera/qwen3-1.1b`, documented the rsync workflow + coordinator test logs in `docs/how-to/deploy/Axera_NPU_Model_Onboarding.md`.
     - Captured the tokenizer + `main_axcl_aarch64` smoke test output so we can prove VNPU health before promoting firmware or model changes.
     - Introduced the `axera-npu` resource profile and `deploy/k3s/kubeai-axera-models.yaml` placeholder CRDs so the Axera-backed workers show up in `kubectl get models` once the PVC and node labels are in place.
--   **Integration: KubeAI + n8n Axera model plumbing** (2025-11-12)
+-   **Integration: KubeAI + n8n Axera model plumbing** (2025-11-12 → 2025-11-13)
     - Added a dedicated hostPath PV/PVC (`deploy/k3s/storage-axera-models.yaml`) that exposes `/home/codeai/fluxibri_core/models/axera` inside the cluster, and updated the onboarding guide with the required `kubectl apply` step.
-    - Bumped the n8n ConfigMap with `KUBEAI_AXERA_MODEL` so HTTP/OpenAI nodes can target the low-power Qwen3-0.6B Axera tier without hardcoding IDs in workflows.
-    - Refreshed the n8n KubeAI endpoint guide to list the new Axera-backed models and provided a sample payload that references the env var, ensuring the model is selectable from the automation stack.
+    - Bumped the n8n ConfigMap with `KUBEAI_AXERA_MODEL` (now defaulting to `qwen3-axera-1-7b`) so HTTP/OpenAI nodes can target the Axera tier without hardcoding IDs in workflows. Legacy deployments can point back to `qwen3-axera-0-6b` via a single ConfigMap edit.
+    - Refreshed the n8n KubeAI endpoint + quick-start guides to highlight the Axera env var, new model list, and JSON snippets that interpolate `$env.KUBEAI_AXERA_MODEL` for both HTTP Request nodes and OpenAI chat nodes.
+-   **NEW: Axera 1.7B worker container + tokenizer autostart**
+    - Rebuilt `cmd/axera-worker/` with a Debian-based runtime, shipped `npu_process.py` inside the image, and installed Python/requests so the Go binary can spawn the helper without bind mounting the repo.
+    - The Python bridge now reads AXERA_* env vars (model dir, tokenizer script, template pattern, Axera SDK library paths) and can optionally start `qwen3_tokenizer_uid.py` inside the pod. It enforces readiness checks, streams logs, and returns errors when the NPU process times out.
+    - Updated `deploy/k3s/kubeai-axera-models.yaml` + `deploy/compose/docker-compose.yml` to mount `/models/axera`, set all required AXERA_* env vars, and autostart the tokenizer for both the 0.6B and 1.7B Model CRs.
+    - Documented the container workflow in `docs/how-to/deploy/Axera_NPU_Model_Onboarding.md` (copying vendor libs into `models/axera/**/lib`, building/pushing `fluxibri-axera-worker`, scaling `qwen3-axera-1-7b`, and validating via `curl`/n8n).
 -   Docs: Created comprehensive K3s + KubeAI GPU worker implementation plan
     (`K3S_KUBEAI_IMPLEMENTATION_PLAN_2025_11_12.md`) based on official KubeAI
     best practices research. Plan covers: (1) AMD GPU resource profile nodeSelector

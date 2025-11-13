@@ -1,7 +1,7 @@
 ---
 title: "Axera NPU Model Onboarding"
-summary: "How we fetch, validate, and expose the Axera-packaged Qwen3 models inside the Fluxibri / KubeAI stack."
-updated: 2025-11-12
+summary: "How we fetch, validate, containerize, and expose the Axera-packaged Qwen3 models inside the Fluxibri / KubeAI stack."
+updated: 2025-11-13
 ---
 
 ## 1. Acquire the vendor package
@@ -65,7 +65,48 @@ For >1B models (Qwen3-1.1B placeholder today) follow the same recipe using the A
    ```
    Measured metrics: TTFT ≈ 346 ms, Avg throughput ≈ 13.9 tokens/s on the AX630C host.
 
-## 4. Wire into KubeAI / Fluxibri
+## 4. Build + publish the `fluxibri-axera-worker` image
+
+The Axera worker container now bundles the Go gRPC server **and** the Python
+bridge (`npu_process.py`). The container expects the Axera assets to be mounted
+under `/models/axera/**` and can optionally boot the tokenizer service inside
+the pod.
+
+1. Copy the Axera runtime libraries into the model tree (the pod mounts it
+   read-only via PVC):
+   ```
+   models/axera/qwen3-1.7b/lib/libax_engine.so
+   models/axera/qwen3-1.7b/lib/libax_sys.so
+   models/axera/qwen3-1.7b/lib/libax_interpreter.so
+   ```
+   > Store any additional `.so` files from `/opt/m5stack/share/` in the same
+   > `lib/` folder; the container advertises this directory via
+   > `AXERA_LIBRARY_PATHS`.
+
+2. Build and push the worker image (quickstart handles the buildx bake and
+   tagging):
+   ```bash
+   ./scripts/quickstart.sh --targets axera-worker
+   docker push ${REGISTRY}/fluxibri-axera-worker:${TAG}
+   ```
+   Or manually:
+   ```bash
+   docker buildx build \
+     -f cmd/axera-worker/Dockerfile \
+     -t ${REGISTRY}/fluxibri-axera-worker:${TAG} \
+     --push .
+   ```
+
+3. Verify the image contains Python + the helper script:
+   ```bash
+   docker run --rm ${REGISTRY}/fluxibri-axera-worker:${TAG} \
+     ls /opt/axera-worker
+   # Expect: axera-worker, npu_process.py
+   ```
+
+## 5. Wire into KubeAI / Fluxibri
+
+### 5.1 Register storage + models
 
 1. Label the node that has the Axera hardware so the custom resource profile can pin pods there:
    ```bash
@@ -81,7 +122,31 @@ For >1B models (Qwen3-1.1B placeholder today) follow the same recipe using the A
    kubectl apply -f deploy/k3s/kubeai-resource-profiles-enhanced.yaml
    kubectl apply -f deploy/k3s/kubeai-axera-models.yaml
    ```
-   The manifests register two models (`qwen3-axera-0-6b`, `qwen3-axera-1-7b`) behind the new `axera-npu` profile. Scale them up only after the PVC is populated—the CRD is set to `autoscalingDisabled` to avoid accidental cold starts.
+   The manifests register two models (`qwen3-axera-0-6b`, `qwen3-axera-1-7b`) behind the new `axera-npu` profile. Both CRDs inject the new AXERA_* env vars so the container can find axmodels, weights, tokenizer, and runtime libraries. Scale `qwen3-axera-1-7b` to `replicas: 1` once the image is published:
+   ```bash
+   kubectl patch model qwen3-axera-1-7b -n kubeai-system --type merge -p '{"spec":{"replicas":1}}'
+   kubectl logs -f -n kubeai-system -l kubernetes.io/model=qwen3-axera-1-7b
+   ```
+
+### 5.2 Validate end-to-end via KubeAI / n8n
+
+1. Query the OpenAI endpoint directly:
+   ```bash
+   curl -s http://kubeai.kubeai-system.svc.cluster.local/openai/v1/chat/completions \
+     -H "Content-Type: application/json" \
+     -d '{
+           "model": "qwen3-axera-1-7b",
+           "messages": [{"role": "user", "content": "Why does Fluxibri care about Axera NPUs?"}]
+         }' | jq '.choices[0].message.content'
+   ```
+2. In n8n, reference the built-in env var (updated ConfigMap):
+   ```json
+   {
+     "model": "={{ $env.KUBEAI_AXERA_MODEL }}",
+     "messages": [{"role":"user","content":"Status update?"}]
+   }
+   ```
+3. Capture logs from the pod to confirm tokenizer startup + inference metrics.
 
 ## References
 

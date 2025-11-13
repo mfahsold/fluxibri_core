@@ -1,28 +1,51 @@
-# Dockerfile for the axera-worker service
-FROM golang:1.22-alpine AS builder
+# ============================================================
+# Builder image
+# ============================================================
+FROM golang:1.24-bullseye AS builder
 
-WORKDIR /app
+WORKDIR /src
 
-# Copy go.mod and go.sum files to download dependencies
+# Download dependencies
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy the entire project source
+# Copy the entire repository
 COPY . .
 
-# Build the axera-worker binary
-RUN CGO_ENABLED=0 GOOS=linux go build -v -o /app/axera-worker ./cmd/axera-worker
+# Respect buildx-provided target platform (defaults to linux/amd64)
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
+    go build -trimpath -ldflags="-s -w" -o /out/axera-worker ./cmd/axera-worker
 
-# --- Final Stage ---
-FROM alpine:latest
+# Ship the Python helper alongside the binary
+RUN install -m 755 cmd/axera-worker/npu_process.py /out/npu_process.py
 
-WORKDIR /root/
+# ============================================================
+# Runtime image
+# ============================================================
+FROM debian:12-slim
 
-# Copy the binary from the builder stage
-COPY --from=builder /app/axera-worker .
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 
-# Expose the gRPC port
-EXPOSE 50052
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      python3 \
+      python3-venv \
+      python3-requests \
+      ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
-# Command to run the worker
-CMD ["./axera-worker"]
+WORKDIR /opt/axera-worker
+
+# Copy artifacts
+COPY --from=builder /out/axera-worker ./axera-worker
+COPY --from=builder /out/npu_process.py ./npu_process.py
+
+# Ensure script is executable and prepare model mount directory
+RUN chmod 755 ./npu_process.py && mkdir -p /models/axera
+
+EXPOSE 9002
+
+ENTRYPOINT ["./axera-worker"]

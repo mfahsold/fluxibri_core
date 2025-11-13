@@ -1,7 +1,7 @@
 ---
 title: "n8n KubeAI Endpoint Configuration"
 summary: "How to access KubeAI local models from n8n workflows using internal Kubernetes service DNS"
-updated: 2025-11-12
+updated: 2025-11-13
 ---
 
 # n8n KubeAI Endpoint Configuration
@@ -50,8 +50,8 @@ The following models are available (as of 2025-11-12):
 - `qwen2-5-0-5b-ollama` - Qwen 2.5 0.5B Ollama backend
 
 **Edge / Axera NPU (low power, quantized)**:
-- `qwen3-axera-0-6b` – Qwen3 0.6B running on the Axera StackFlow runtime (default exposed as `$KUBEAI_AXERA_MODEL`)
-- `qwen3-axera-1-7b` – Qwen3 1.7B Axera build (enable after PVC is populated with the larger model)
+- `qwen3-axera-1-7b` – Qwen3 1.7B Axera build (default exposed as `$KUBEAI_AXERA_MODEL`)
+- `qwen3-axera-0-6b` – Legacy 0.6B tier for older PVCs / reduced memory nodes
 
 **Experimental**:
 - `qwen2-5-3b-gpu-test` - GPU test model
@@ -109,6 +109,8 @@ Body (JSON):
 }
 ```
 
+> `$env.KUBEAI_AXERA_MODEL` defaults to `qwen3-axera-1-7b`. Override it in `deploy/k3s/n8n-config.yaml` if you need to fall back to `qwen3-axera-0-6b`.
+
 ### Method 2: OpenAI Node (Custom Endpoint)
 
 1. Add an **OpenAI** node to your workflow
@@ -153,7 +155,7 @@ Expected output:
 | Large Context | `qwen2-5-14b-instruct` | Up to 128K context, slower |
 | Fast Prototyping | `qwen2-5-3b-instruct` | 3x faster, good quality |
 | Ultra Fast (CPU) | `tinyllama-1-1b-cpu` | CPU-optimized, instant response |
-| Edge / Power-Limited | `qwen3-axera-0-6b` | Runs on the Axera StackFlow NPU (low watt, 32K context) |
+| Edge / Power-Limited | `qwen3-axera-1-7b` (`$env.KUBEAI_AXERA_MODEL`) | Runs on the Axera StackFlow NPU (low watt, INT8, 32K context) |
 
 ## Troubleshooting
 

@@ -1,7 +1,7 @@
 ---
 title: "n8n Local Models Quick Start (30 Seconds)"
 summary: "Fastest path to using KubeAI local models in n8n workflows (infrastructure-as-code)"
-updated: 2025-01-24
+updated: 2025-11-13
 ---
 
 # n8n Local Models Quick Start (30 Seconds)
@@ -52,7 +52,8 @@ kubectl get models -n kubeai-system
 
 - `qwen2-5-7b` (default, balanced)
 - `qwen2-5-coder-7b` (coding tasks)
-- `qwen3-axera-0-6b` (lightweight)
+- `qwen3-axera-1-7b` (`$env.KUBEAI_AXERA_MODEL`, Axera NPU)
+- `qwen3-axera-0-6b` (legacy Axera tier)
 
 ---
 

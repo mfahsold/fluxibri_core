@@ -49,7 +49,7 @@ data:
   # KubeAI Integration (NEW!)
   KUBEAI_ENDPOINT: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
   KUBEAI_DEFAULT_MODEL: "qwen2-5-7b"
-  KUBEAI_AXERA_MODEL: "qwen3-axera-0-6b"
+  KUBEAI_AXERA_MODEL: "qwen3-axera-1-7b"
 
   # Pre-configured Credentials (Infrastructure-as-Code)
   # Auto-populates credentials in n8n UI - no manual credential creation needed
