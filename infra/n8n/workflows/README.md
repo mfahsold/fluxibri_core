@@ -17,9 +17,9 @@ User Query → Complexity Analyzer → Model Router → KubeAI Endpoint → Resp
 
 | Query Type | Triggers | Model | Context | TTFT | Use Case |
 |------------|----------|-------|---------|------|----------|
-| **Simple** | `what is`, `who is`, `define`, `< 200 chars` | `qwen2.5:7b-instruct` | 16K | ~1.5s | Facts, definitions |
-| **Code** | `function`, `class`, `code`, `syntax`, `debug` | `qwen2.5-coder:7b-instruct` | 16K | ~1.8s | Programming help |
-| **Complex** | `explain`, `analyze`, `compare`, `> 500 chars` | `qwen2.5:14b-instruct` | 16K | ~3.2s | Deep reasoning |
+| **Simple** | `what is`, `who is`, `define`, `< 200 chars` | `qwen2-5-7b` | 16K | ~1.5s | Facts, definitions |
+| **Code** | `function`, `class`, `code`, `syntax`, `debug` | `qwen2-5-coder-7b` | 16K | ~1.8s | Programming help |
+| **Complex** | `explain`, `analyze`, `compare`, `> 500 chars` | `qwen2-5-14b-instruct` | 16K | ~3.2s | Deep reasoning |
 
 ## Installation
 
@@ -78,7 +78,7 @@ In n8n:
   "query": "What is the capital of France?"
 }
 ```
-Expected: `complexity: "simple"`, `model: "qwen2.5:7b-instruct"`
+Expected: `complexity: "simple"`, `model: "qwen2-5-7b"`
 
 ### Code Query (Routes to qwen-coder-7b)
 ```json
@@ -86,7 +86,7 @@ Expected: `complexity: "simple"`, `model: "qwen2.5:7b-instruct"`
   "query": "Write a Python function to calculate fibonacci numbers"
 }
 ```
-Expected: `complexity: "code"`, `model: "qwen2.5-coder:7b-instruct"`
+Expected: `complexity: "code"`, `model: "qwen2-5-coder-7b"`
 
 ### Complex Query (Routes to qwen-14b)
 ```json
@@ -94,7 +94,7 @@ Expected: `complexity: "code"`, `model: "qwen2.5-coder:7b-instruct"`
   "query": "Explain the philosophical implications of artificial general intelligence and compare different ethical frameworks for AI alignment"
 }
 ```
-Expected: `complexity: "complex"`, `model: "qwen2.5:14b-instruct"`
+Expected: `complexity: "complex"`, `model: "qwen2-5-14b-instruct"`
 
 ## Integration with Other Workflows
 

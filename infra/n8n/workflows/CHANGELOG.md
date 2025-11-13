@@ -6,6 +6,19 @@ updated: 2025-11-13
 
 # n8n Smart Router Changelog
 
+## [1.0.2] - 2025-11-13
+
+### Fixed
+
+- **Model Name Mismatch**: Corrected model names to match KubeAI CRD format
+  - **Problem**: Workflow used Ollama-style names (`qwen2.5:7b-instruct`) instead of KubeAI model names
+  - **Root Cause**: KubeAI Model CRDs use hyphenated names (`qwen2-5-7b`, not `qwen2.5:7b-instruct`)
+  - **Solution**: Updated JavaScript routing logic with correct model names:
+    - `qwen2.5:7b-instruct` → `qwen2-5-7b`
+    - `qwen2.5-coder:7b-instruct` → `qwen2-5-coder-7b`
+    - `qwen2.5:14b-instruct` → `qwen2-5-14b-instruct`
+  - **Impact**: Workflow now successfully routes to existing KubeAI models
+
 ## [1.0.1] - 2025-11-13
 
 ### Fixed
