@@ -24,6 +24,14 @@ All notable changes to this project will be documented in this file.
     - **Issue Identified**: AMD GPU Device Plugin resource leak (does not deallocate GPU on pod termination) - workaround: restart device plugin pod
     - Documented in: `K3S_SCALE_TO_ZERO_SUCCESS_2025_11_12.md`, `K3S_GPU_IMPLEMENTATION_SUMMARY_2025_11_12.md`
     - Next: Fix GPU resource leak, validate scale-down, convert ComfyUI to scale-to-zero, deploy additional GPU models (qwen2.5-7b, deepseek-coder)
+-   **NEW: Axera NPU model onboarding + KubeAI hooks** (2025-11-12)
+    - Added `.gitkeep` scaffolding for `models/axera/qwen3-0.6b` and `models/axera/qwen3-1.1b`, documented the rsync workflow + coordinator test logs in `docs/how-to/deploy/Axera_NPU_Model_Onboarding.md`.
+    - Captured the tokenizer + `main_axcl_aarch64` smoke test output so we can prove VNPU health before promoting firmware or model changes.
+    - Introduced the `axera-npu` resource profile and `deploy/k3s/kubeai-axera-models.yaml` placeholder CRDs so the Axera-backed workers show up in `kubectl get models` once the PVC and node labels are in place.
+-   **Integration: KubeAI + n8n Axera model plumbing** (2025-11-12)
+    - Added a dedicated hostPath PV/PVC (`deploy/k3s/storage-axera-models.yaml`) that exposes `/home/codeai/fluxibri_core/models/axera` inside the cluster, and updated the onboarding guide with the required `kubectl apply` step.
+    - Bumped the n8n ConfigMap with `KUBEAI_AXERA_MODEL` so HTTP/OpenAI nodes can target the low-power Qwen3-0.6B Axera tier without hardcoding IDs in workflows.
+    - Refreshed the n8n KubeAI endpoint guide to list the new Axera-backed models and provided a sample payload that references the env var, ensuring the model is selectable from the automation stack.
 -   Docs: Created comprehensive K3s + KubeAI GPU worker implementation plan
     (`K3S_KUBEAI_IMPLEMENTATION_PLAN_2025_11_12.md`) based on official KubeAI
     best practices research. Plan covers: (1) AMD GPU resource profile nodeSelector

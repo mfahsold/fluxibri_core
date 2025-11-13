@@ -167,25 +167,12 @@ spec:
         ports:
         - containerPort: 5678
           name: http
+        # Load ALL configuration from ConfigMap
+        envFrom:
+        - configMapRef:
+            name: n8n-config
+        # Override with credentials from Secrets
         env:
-        - name: N8N_HOST
-          value: "n8n.fluxibri.lan"
-        - name: N8N_PROTOCOL
-          value: "https"
-        - name: N8N_PORT
-          value: "5678"
-        - name: WEBHOOK_URL
-          value: "https://n8n.fluxibri.lan/"
-        - name: GENERIC_TIMEZONE
-          value: "Europe/Berlin"
-        - name: DB_TYPE
-          value: "postgresdb"
-        - name: DB_POSTGRESDB_HOST
-          value: "postgres-n8n"
-        - name: DB_POSTGRESDB_PORT
-          value: "5432"
-        - name: DB_POSTGRESDB_DATABASE
-          value: "n8n"
         - name: DB_POSTGRESDB_USER
           valueFrom:
             secretKeyRef:
@@ -201,8 +188,6 @@ spec:
             secretKeyRef:
               name: n8n-secret
               key: N8N_ENCRYPTION_KEY
-        - name: N8N_BASIC_AUTH_ACTIVE
-          value: "true"
         - name: N8N_BASIC_AUTH_USER
           valueFrom:
             secretKeyRef:
@@ -213,12 +198,6 @@ spec:
             secretKeyRef:
               name: n8n-secret
               key: N8N_BASIC_AUTH_PASSWORD
-        - name: N8N_METRICS
-          value: "true"
-        - name: EXECUTIONS_DATA_PRUNE
-          value: "true"
-        - name: EXECUTIONS_DATA_MAX_AGE
-          value: "168"
         volumeMounts:
         - name: n8n-data
           mountPath: /home/node/.n8n
