@@ -32,11 +32,14 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       python3 \
+      python3-pip \
       python3-venv \
-      python3-requests \
       ca-certificates \
       libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
+      wget \
+      curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --no-cache-dir transformers sentencepiece torch --index-url https://download.pytorch.org/whl/cpu
 
 WORKDIR /opt/axera-worker
 
@@ -48,7 +51,10 @@ COPY --from=builder /out/npu_process.py ./npu_process.py
 RUN chmod 755 ./npu_process.py && mkdir -p /models/axera && \
     printf '#!/bin/sh\n# Stub to satisfy KubeAI startup probe\nif [ "$1" = "cp" ] || [ "$1" = "run" ]; then exit 0; fi\nexit 0\n' > /usr/bin/ollama && \
     chmod +x /usr/bin/ollama && \
-    ln -sf /usr/bin/ollama /bin/ollama 2>/dev/null || true
+    ln -sf /usr/bin/ollama /bin/ollama 2>/dev/null || true && \
+    mkdir -p /opt/axera-mock && \
+    printf '#!/bin/sh\necho "[Mock Axera Runtime] No real NPU hardware detected"\necho "This is a stub binary for testing without real Axera hardware"\nsleep infinity\n' > /opt/axera-mock/main_axcl_aarch64 && \
+    chmod +x /opt/axera-mock/main_axcl_aarch64
 
 EXPOSE 9002
 
