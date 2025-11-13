@@ -54,7 +54,9 @@ metadata:
     app: comfyui
     component: image-generation
 spec:
-  replicas: 1
+  replicas: 0  # Default: scaled down (GPU shared with LLM models)
+  # To start: kubectl scale deployment -n kubeai-system comfyui --replicas=1
+  # To stop:  kubectl scale deployment -n kubeai-system comfyui --replicas=0
   selector:
     matchLabels:
       app: comfyui

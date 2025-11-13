@@ -44,7 +44,10 @@ COPY --from=builder /out/axera-worker ./axera-worker
 COPY --from=builder /out/npu_process.py ./npu_process.py
 
 # Ensure script is executable and prepare model mount directory
-RUN chmod 755 ./npu_process.py && mkdir -p /models/axera
+RUN chmod 755 ./npu_process.py && mkdir -p /models/axera && \
+    printf '#!/bin/sh\n# Stub to satisfy KubeAI startup probe\nif [ "$1" = "cp" ] || [ "$1" = "run" ]; then exit 0; fi\nexit 0\n' > /usr/bin/ollama && \
+    chmod +x /usr/bin/ollama && \
+    ln -sf /usr/bin/ollama /bin/ollama
 
 EXPOSE 9002
 

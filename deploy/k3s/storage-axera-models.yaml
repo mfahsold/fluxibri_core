@@ -22,7 +22,7 @@ spec:
             - key: kubernetes.io/hostname
               operator: In
               values:
-                - raspiLlm8850
+                - raspillm8850
   hostPath:
     path: /home/codeai/fluxibri_core/models/axera
 ---

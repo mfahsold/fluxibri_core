@@ -1,0 +1,571 @@
+apiVersion: v1
+items:
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-05T14:08:02Z","generation":14,"labels":{"app.kubernetes.io/name":"kubeai","backend":"ollama","device":"cpu-gpu","features.kubeai.org/TextGeneration":"true","model-type":"coding","tenancy":"cpu-tier","workload":"inference"},"name":"deepseek-coder-6-7b","namespace":"kubeai-system","resourceVersion":"1464238","uid":"952378d5-5471-4a92-ab4d-81ebe69edb8d"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":2,"minReplicas":0,"owner":"DeepSeek","replicas":0,"resourceProfile":"cpu-medium:4","scaleDownDelaySeconds":600,"targetRequests":20,"url":"ollama://deepseek-coder:6.7b"},"status":{"replicas":{"all":1,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 1
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: ollama
+      device: cpu-gpu
+      features.kubeai.org/TextGeneration: "true"
+      model-type: coding
+      tenancy: cpu-tier
+      workload: inference
+    name: deepseek-coder-6-7b
+    namespace: kubeai-system
+    resourceVersion: "1473152"
+    uid: e3c51390-a126-42ef-980e-d61aa745dcb3
+  spec:
+    engine: OLlama
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 2
+    minReplicas: 0
+    owner: DeepSeek
+    replicas: 0
+    resourceProfile: cpu-medium:4
+    scaleDownDelaySeconds: 600
+    targetRequests: 20
+    url: ollama://deepseek-coder:6.7b
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-05T14:08:03Z","generation":6,"labels":{"app.kubernetes.io/name":"kubeai","backend":"ollama","device":"cpu-gpu","features.kubeai.org/TextGeneration":"true","model-type":"general","tenancy":"cpu-tier","workload":"inference"},"name":"llama3-2-3b","namespace":"kubeai-system","resourceVersion":"1455108","uid":"cf8fb5aa-a7bb-43a4-ab1e-02bb643ffad9"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":2,"minReplicas":1,"owner":"Meta","replicas":1,"resourceProfile":"cpu-medium:4","scaleDownDelaySeconds":600,"targetRequests":20,"url":"ollama://llama3.2:3b"},"status":{"replicas":{"all":1,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 4
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: ollama
+      device: cpu-gpu
+      features.kubeai.org/TextGeneration: "true"
+      model-type: general
+      tenancy: cpu-tier
+      workload: inference
+    name: llama3-2-3b
+    namespace: kubeai-system
+    resourceVersion: "1667226"
+    uid: 8013b2b9-9782-4bca-9b16-f1dc20072fe9
+  spec:
+    engine: OLlama
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 2
+    minReplicas: 0
+    owner: Meta
+    replicas: 1
+    resourceProfile: cpu-medium:4
+    scaleDownDelaySeconds: 600
+    targetRequests: 20
+    url: ollama://llama3.2:3b
+  status:
+    replicas:
+      all: 1
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-07T16:07:48Z","generation":10,"labels":{"app.kubernetes.io/component":"model","app.kubernetes.io/name":"kubeai","backend":"vllm","device":"cpu","features.kubeai.org/TextGeneration":"true","tenancy":"cpu-tier","workload":"light"},"name":"qwen2-5-0-5b-cpu","namespace":"kubeai-system","resourceVersion":"1455094","uid":"13559946-c094-492d-8399-090e8a73d5b9"},"spec":{"args":["--dtype=float32","--max-model-len=4096","--max-num-seqs=16","--enforce-eager","--trust-remote-code"],"engine":"VLLM","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"PrefixHash"},"maxReplicas":3,"minReplicas":0,"owner":"Qwen","replicas":0,"resourceProfile":"cpu-light:1","scaleDownDelaySeconds":300,"targetRequests":50,"url":"hf://Qwen/Qwen2.5-0.5B-Instruct"},"status":{"replicas":{"all":0,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 3
+    labels:
+      app.kubernetes.io/component: model
+      app.kubernetes.io/name: kubeai
+      backend: vllm
+      device: cpu
+      features.kubeai.org/TextGeneration: "true"
+      tenancy: cpu-tier
+      workload: light
+    name: qwen2-5-0-5b-cpu
+    namespace: kubeai-system
+    resourceVersion: "1668630"
+    uid: c1ae54f3-d857-4974-b08a-a780d4ec1ed3
+  spec:
+    args:
+    - --dtype=float32
+    - --max-model-len=4096
+    - --max-num-seqs=16
+    - --enforce-eager
+    - --trust-remote-code
+    engine: VLLM
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: PrefixHash
+    maxReplicas: 3
+    minReplicas: 0
+    owner: Qwen
+    replicas: 0
+    resourceProfile: cpu-light:1
+    scaleDownDelaySeconds: 300
+    targetRequests: 50
+    url: hf://Qwen/Qwen2.5-0.5B-Instruct
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-04T08:01:08Z","generation":4,"labels":{"app.kubernetes.io/component":"model","app.kubernetes.io/name":"kubeai","backend":"ollama","device":"cpu","features.kubeai.org/TextGeneration":"true","tenancy":"cpu-tier","workload":"light"},"name":"qwen2-5-0-5b-ollama","namespace":"kubeai-system","resourceVersion":"1455101","uid":"e99de582-132a-4ce6-8756-69b965032a40"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":2,"minReplicas":1,"owner":"Qwen","replicas":1,"resourceProfile":"cpu-light:1","scaleDownDelaySeconds":300,"targetRequests":100,"url":"ollama://qwen2.5:0.5b"},"status":{"replicas":{"all":2,"ready":1}}}
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 3
+    labels:
+      app.kubernetes.io/component: model
+      app.kubernetes.io/name: kubeai
+      backend: ollama
+      device: cpu
+      features.kubeai.org/TextGeneration: "true"
+      tenancy: cpu-tier
+      workload: light
+    name: qwen2-5-0-5b-ollama
+    namespace: kubeai-system
+    resourceVersion: "1784408"
+    uid: dced6e32-067f-4063-9068-e68212e813b8
+  spec:
+    engine: OLlama
+    env:
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      OLLAMA_KEEP_ALIVE: 999999h
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "4"
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 2
+    minReplicas: 1
+    owner: Qwen
+    replicas: 1
+    resourceProfile: cpu-medium:1
+    scaleDownDelaySeconds: 300
+    targetRequests: 100
+    url: ollama://qwen2.5:0.5b
+  status:
+    replicas:
+      all: 1
+      ready: 1
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-10T14:44:01Z","generation":2,"labels":{"app.kubernetes.io/name":"kubeai","features.kubeai.org/TextGeneration":"true","model-family":"qwen","tier":"medium"},"name":"qwen2-5-14b-instruct","namespace":"kubeai-system","resourceVersion":"1195676","uid":"3cec385c-29ec-4587-ae18-8dadf702b870"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":1,"minReplicas":0,"owner":"Qwen","replicas":0,"resourceProfile":"amd-gpu-rx7900:1","scaleDownDelaySeconds":600,"targetRequests":100,"url":"ollama://qwen2.5:14b-instruct"},"status":{"replicas":{"all":0,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 5
+    labels:
+      app.kubernetes.io/name: kubeai
+      features.kubeai.org/TextGeneration: "true"
+      model-family: qwen
+      tier: medium
+    name: qwen2-5-14b-instruct
+    namespace: kubeai-system
+    resourceVersion: "1675605"
+    uid: 454c0f70-e389-49f3-85cf-b39b2b71d764
+  spec:
+    engine: OLlama
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 1
+    minReplicas: 0
+    owner: Qwen
+    replicas: 0
+    resourceProfile: amd-gpu-rx7900:1
+    scaleDownDelaySeconds: 600
+    targetRequests: 100
+    url: ollama://qwen2.5:14b-instruct
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"labels":{"backend":"vllm","gpu-optimized":"true","test":"amd-gpu"},"name":"qwen2-5-3b-gpu-test","namespace":"kubeai-system"},"spec":{"engine":"OLlama","features":["TextGeneration"],"maxReplicas":1,"minReplicas":0,"resourceProfile":"amd-gpu-rx7900:1","scaleDownDelaySeconds":300,"targetRequests":10,"url":"hf://Qwen/Qwen2.5-3B-Instruct"}}
+    creationTimestamp: "2025-11-12T18:41:00Z"
+    generation: 4
+    labels:
+      backend: vllm
+      features.kubeai.org/TextGeneration: "true"
+      gpu-optimized: "true"
+      test: amd-gpu
+    name: qwen2-5-3b-gpu-test
+    namespace: kubeai-system
+    resourceVersion: "1664881"
+    uid: 1f715f7f-244d-461f-a39e-eb48a9831ed8
+  spec:
+    engine: OLlama
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 1
+    minReplicas: 0
+    owner: ""
+    replicas: 0
+    resourceProfile: amd-gpu-rx7900:1
+    scaleDownDelaySeconds: 300
+    targetRequests: 10
+    url: hf://Qwen/Qwen2.5-3B-Instruct
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-10T14:44:01Z","generation":4,"labels":{"app.kubernetes.io/name":"kubeai","features.kubeai.org/TextGeneration":"true","model-family":"qwen","tier":"edge"},"name":"qwen2-5-3b-instruct","namespace":"kubeai-system","resourceVersion":"1456016","uid":"2664422d-71e3-4a39-833d-6f93be103bc1"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":1,"minReplicas":0,"owner":"Qwen","replicas":0,"resourceProfile":"cpu:4","scaleDownDelaySeconds":300,"targetRequests":50,"url":"ollama://qwen2.5:3b-instruct"},"status":{"replicas":{"all":0,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 1
+    labels:
+      app.kubernetes.io/name: kubeai
+      features.kubeai.org/TextGeneration: "true"
+      model-family: qwen
+      tier: edge
+    name: qwen2-5-3b-instruct
+    namespace: kubeai-system
+    resourceVersion: "1663415"
+    uid: 526076f2-25ed-4ef5-a3e4-47045f9410f9
+  spec:
+    engine: OLlama
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 1
+    minReplicas: 0
+    owner: Qwen
+    replicas: 0
+    resourceProfile: cpu:4
+    scaleDownDelaySeconds: 300
+    targetRequests: 50
+    url: ollama://qwen2.5:3b-instruct
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      force-reconcile: "1762901447"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{"force-reconcile":"1762901447","reconcile":"1762901195"},"creationTimestamp":"2025-11-05T14:08:02Z","generation":24,"labels":{"app.kubernetes.io/name":"kubeai","backend":"ollama","device":"cpu-gpu","features.kubeai.org/TextGeneration":"true","model-type":"general","tenancy":"gpu-tier","workload":"inference"},"name":"qwen2-5-7b","namespace":"kubeai-system","resourceVersion":"1470227","uid":"ed1bb329-c072-497f-ba1f-aacc29515336"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":1,"minReplicas":1,"owner":"Qwen","replicas":1,"resourceProfile":"amd-gpu-rx7900:1","scaleDownDelaySeconds":600,"targetRequests":100,"url":"ollama://qwen2.5:7b"},"status":{"replicas":{"all":1,"ready":1}}}
+      reconcile: "1762901195"
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 12
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: ollama
+      device: cpu-gpu
+      features.kubeai.org/TextGeneration: "true"
+      model-type: general
+      tenancy: gpu-tier
+      workload: inference
+    name: qwen2-5-7b
+    namespace: kubeai-system
+    resourceVersion: "1789259"
+    uid: 9c9c4717-61a7-400b-9630-64a95d5040a0
+  spec:
+    engine: OLlama
+    env:
+      GPU_DEVICE_ORDINAL: "0"
+      HIP_VISIBLE_DEVICES: "0"
+      HSA_OVERRIDE_GFX_VERSION: 11.0.0
+      ROCR_VISIBLE_DEVICES: "0"
+    features:
+    - TextGeneration
+    image: ollama/ollama:0.11.11-rocm
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 1
+    minReplicas: 0
+    owner: Qwen
+    replicas: 0
+    resourceProfile: amd-gpu-rx7900:1
+    scaleDownDelaySeconds: 600
+    targetRequests: 100
+    url: ollama://qwen2.5:7b
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-05T14:08:02Z","generation":6,"labels":{"app.kubernetes.io/name":"kubeai","backend":"ollama","device":"cpu-gpu","features.kubeai.org/TextGeneration":"true","model-type":"coding","tenancy":"cpu-tier","workload":"inference"},"name":"qwen2-5-coder-7b","namespace":"kubeai-system","resourceVersion":"1455103","uid":"cc75cb2b-f8a9-4ead-8eee-efa3c28da1b8"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":2,"minReplicas":1,"owner":"Qwen","replicas":1,"resourceProfile":"cpu-medium:4","scaleDownDelaySeconds":600,"targetRequests":20,"url":"ollama://qwen2.5-coder:7b"},"status":{"replicas":{"all":1,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:41Z"
+    generation: 1
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: ollama
+      device: cpu-gpu
+      features.kubeai.org/TextGeneration: "true"
+      model-type: coding
+      tenancy: cpu-tier
+      workload: inference
+    name: qwen2-5-coder-7b
+    namespace: kubeai-system
+    resourceVersion: "1644170"
+    uid: f302b9bd-fe03-4908-b1d0-a1fdd717ea03
+  spec:
+    engine: OLlama
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 2
+    minReplicas: 1
+    owner: Qwen
+    replicas: 1
+    resourceProfile: cpu-medium:4
+    scaleDownDelaySeconds: 600
+    targetRequests: 20
+    url: ollama://qwen2.5-coder:7b
+  status:
+    replicas:
+      all: 1
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"labels":{"app.kubernetes.io/name":"kubeai","backend":"axera-npu","device":"npu"},"name":"qwen3-axera-0-6b","namespace":"kubeai-system"},"spec":{"args":["--axera-model=/models/axera/qwen3-0.6b/axmodel","--axera-tokenizer=/models/axera/qwen3-0.6b/tokenizer"],"autoscalingDisabled":true,"engine":"OLlama","env":{"AXERA_MODEL_PATH":"/models/axera/qwen3-0.6b/axmodel","AXERA_TOKENIZER_PATH":"/models/axera/qwen3-0.6b/tokenizer"},"features":["TextGeneration"],"image":"${REGISTRY:-localhost:5000}/fluxibri-axera-worker:${TAG:-latest}","owner":"Axera","replicas":0,"resourceProfile":"axera-npu:1","scaleDownDelaySeconds":0,"url":"pvc://axera-models/qwen3-0.6b"}}
+    creationTimestamp: "2025-11-12T18:53:50Z"
+    generation: 2
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: axera-npu
+      device: npu
+      features.kubeai.org/TextGeneration: "true"
+    name: qwen3-axera-0-6b
+    namespace: kubeai-system
+    resourceVersion: "1661584"
+    uid: d3edf197-12d4-4f74-810d-fccda79b7e71
+  spec:
+    args:
+    - --axera-model=/models/axera/qwen3-0.6b/axmodel
+    - --axera-tokenizer=/models/axera/qwen3-0.6b/tokenizer
+    autoscalingDisabled: true
+    engine: OLlama
+    env:
+      AXERA_MODEL_PATH: /models/axera/qwen3-0.6b/axmodel
+      AXERA_TOKENIZER_PATH: /models/axera/qwen3-0.6b/tokenizer
+    features:
+    - TextGeneration
+    image: ${REGISTRY:-localhost:5000}/fluxibri-axera-worker:${TAG:-latest}
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    minReplicas: 0
+    owner: Axera
+    replicas: 0
+    resourceProfile: axera-npu:1
+    scaleDownDelaySeconds: 0
+    targetRequests: 100
+    url: pvc://axera-models/qwen3-0.6b
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"labels":{"app.kubernetes.io/name":"kubeai","backend":"axera-npu","device":"npu"},"name":"qwen3-axera-1-7b","namespace":"kubeai-system"},"spec":{"args":["--axera-model=/models/axera/qwen3-1.7b/axmodel","--axera-tokenizer=/models/axera/qwen3-1.7b/tokenizer"],"autoscalingDisabled":true,"engine":"OLlama","env":{"AXERA_MODEL_PATH":"/models/axera/qwen3-1.7b/axmodel","AXERA_TOKENIZER_PATH":"/models/axera/qwen3-1.7b/tokenizer"},"features":["TextGeneration"],"image":"${REGISTRY:-localhost:5000}/fluxibri-axera-worker:${TAG:-latest}","owner":"Axera","replicas":0,"resourceProfile":"axera-npu:1","scaleDownDelaySeconds":0,"url":"pvc://axera-models/Qwen3-1.7B"}}
+    creationTimestamp: "2025-11-12T18:53:50Z"
+    generation: 3
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: axera-npu
+      device: npu
+      features.kubeai.org/TextGeneration: "true"
+    name: qwen3-axera-1-7b
+    namespace: kubeai-system
+    resourceVersion: "1796439"
+    uid: bc8e2641-5aba-4628-98d7-7bfe30dc12a9
+  spec:
+    args:
+    - --axera-model=/models/axera/qwen3-1.7b/axmodel
+    - --axera-tokenizer=/models/axera/qwen3-1.7b/tokenizer
+    autoscalingDisabled: true
+    engine: OLlama
+    env:
+      AXERA_MODEL_PATH: /models/axera/qwen3-1.7b/axmodel
+      AXERA_TOKENIZER_PATH: /models/axera/qwen3-1.7b/tokenizer
+    features:
+    - TextGeneration
+    image: ${REGISTRY:-localhost:5000}/fluxibri-axera-worker:${TAG:-latest}
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    minReplicas: 0
+    owner: Axera
+    replicas: 1
+    resourceProfile: axera-npu:1
+    scaleDownDelaySeconds: 0
+    targetRequests: 100
+    url: pvc://axera-models/Qwen3-1.7B
+  status:
+    replicas:
+      all: 0
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-07T16:07:48Z","generation":11,"labels":{"app.kubernetes.io/name":"kubeai","backend":"vllm","device":"cpu","features.kubeai.org/TextGeneration":"true","tenancy":"cpu-tier","workload":"light"},"name":"tinyllama-1-1b-cpu","namespace":"kubeai-system","resourceVersion":"1461582","uid":"45a21314-90c5-49db-9d70-5ac5d72633a8"},"spec":{"args":["--max-model-len=2048","--max-num-seqs=32","--enforce-eager"],"engine":"VLLM","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"PrefixHash"},"maxReplicas":3,"minReplicas":1,"owner":"TinyLlama","replicas":1,"resourceProfile":"cpu-light:1","scaleDownDelaySeconds":300,"targetRequests":50,"url":"hf://TinyLlama/TinyLlama-1.1B-Chat-v1.0"},"status":{"replicas":{"all":1,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:42Z"
+    generation: 1
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: vllm
+      device: cpu
+      features.kubeai.org/TextGeneration: "true"
+      tenancy: cpu-tier
+      workload: light
+    name: tinyllama-1-1b-cpu
+    namespace: kubeai-system
+    resourceVersion: "1644172"
+    uid: 18f49e51-8aff-4279-bffa-188fa1d94f35
+  spec:
+    args:
+    - --max-model-len=2048
+    - --max-num-seqs=32
+    - --enforce-eager
+    engine: VLLM
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: PrefixHash
+    maxReplicas: 3
+    minReplicas: 1
+    owner: TinyLlama
+    replicas: 1
+    resourceProfile: cpu-light:1
+    scaleDownDelaySeconds: 300
+    targetRequests: 50
+    url: hf://TinyLlama/TinyLlama-1.1B-Chat-v1.0
+  status:
+    replicas:
+      all: 1
+      ready: 0
+- apiVersion: kubeai.org/v1
+  kind: Model
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"kubeai.org/v1","kind":"Model","metadata":{"annotations":{},"creationTimestamp":"2025-11-04T08:01:08Z","generation":16,"labels":{"app.kubernetes.io/name":"kubeai","backend":"ollama","device":"cpu","features.kubeai.org/TextGeneration":"true","tenancy":"cpu-tier","workload":"light"},"name":"tinyllama-1-1b-ollama","namespace":"kubeai-system","resourceVersion":"1413824","uid":"1c9a22db-c2c2-4873-9683-00a0c5f13919"},"spec":{"engine":"OLlama","features":["TextGeneration"],"loadBalancing":{"prefixHash":{"meanLoadFactor":125,"prefixCharLength":100,"replication":256},"strategy":"LeastLoad"},"maxReplicas":2,"minReplicas":0,"owner":"TinyLlama","replicas":0,"resourceProfile":"cpu-light:1","scaleDownDelaySeconds":300,"targetRequests":100,"url":"ollama://tinyllama:1.1b"},"status":{"replicas":{"all":0,"ready":0}}}
+    creationTimestamp: "2025-11-11T23:12:42Z"
+    generation: 3
+    labels:
+      app.kubernetes.io/name: kubeai
+      backend: ollama
+      device: cpu
+      features.kubeai.org/TextGeneration: "true"
+      tenancy: cpu-tier
+      workload: light
+    name: tinyllama-1-1b-ollama
+    namespace: kubeai-system
+    resourceVersion: "1660527"
+    uid: 10fbecd9-ea3f-4d12-aedb-a4f20ddc5a63
+  spec:
+    engine: OLlama
+    features:
+    - TextGeneration
+    loadBalancing:
+      prefixHash:
+        meanLoadFactor: 125
+        prefixCharLength: 100
+        replication: 256
+      strategy: LeastLoad
+    maxReplicas: 2
+    minReplicas: 0
+    owner: TinyLlama
+    replicas: 0
+    resourceProfile: cpu-light:1
+    scaleDownDelaySeconds: 300
+    targetRequests: 100
+    url: ollama://tinyllama:1.1b
+  status:
+    replicas:
+      all: 0
+      ready: 0
+kind: List
+metadata:
+  resourceVersion: ""

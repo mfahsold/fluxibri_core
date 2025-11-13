@@ -1,0 +1,62 @@
+---
+# CronJob: Syncs Grafana dashboards every 5 minutes
+# Ensures dashboards persist across Grafana pod restarts
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: grafana-dashboard-sync
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/component: dashboard-sync
+spec:
+  schedule: "*/5 * * * *"  # Every 5 minutes
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: grafana-dashboard-sync
+        spec:
+          serviceAccountName: monitoring-grafana
+          restartPolicy: OnFailure
+          containers:
+            - name: sync-dashboards
+              image: python:3.11-alpine
+              command: ["python3", "/scripts/import_grafana_dashboards_k8s.py"]
+              env:
+                - name: GRAFANA_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: monitoring-grafana
+                      key: admin-password
+                - name: GRAFANA_SERVICE
+                  value: "http://monitoring-grafana.monitoring.svc.cluster.local:80"
+                - name: NAMESPACE
+                  value: "monitoring"
+              volumeMounts:
+                - name: import-script
+                  mountPath: /scripts
+                  readOnly: true
+              securityContext:
+                runAsNonRoot: false  # Python image runs as root
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: false  # Python needs /tmp
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 256Mi
+          volumes:
+            - name: import-script
+              configMap:
+                name: grafana-import-script
+                defaultMode: 0755

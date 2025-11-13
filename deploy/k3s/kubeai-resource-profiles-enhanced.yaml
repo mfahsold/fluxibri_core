@@ -234,6 +234,7 @@ data:
           amd-gpu: ollama/ollama:0.11.11-rocm
           default: ollama/ollama:0.11.11
           nvidia-gpu: ollama/ollama:0.11.11
+          axera-npu: localhost:5000/fluxibri-axera-worker:04c73b87b
       
       VLLM:
         images:

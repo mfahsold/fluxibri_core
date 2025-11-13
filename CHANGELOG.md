@@ -6,6 +6,30 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **✅ KubeAI Modell-Strategie 2025 - Phase 2 COMPLETED** (2025-11-13)
+    - **Phase 2 ✅ COMPLETED** (16:00): GPU-Sharing & Diffusion Models deployed
+      - **ComfyUI GPU-Sharing**: Manual scale-to-zero (replicas=0 default), GPU zeitlich geteilt zwischen LLM Models und ComfyUI
+      - **SDXL Models deployed**: 3 Checkpoints (~16GB, 15min download)
+        - SDXL Lightning 4-step (~3.5GB) - Fast image gen (1-8 steps, ~3-5s per image)
+        - SDXL 1.0 Base (~6.9GB) - High quality base
+        - SDXL 1.0 Refiner (~6.1GB) - Quality enhancement
+      - **Qwen 2.5 7B als HOT model**: minReplicas=1 (always warm, <5s startup, 0s wenn cached)
+      - **ComfyUI Deployment angepasst**: `deploy/k3s/comfyui-deployment.yaml` (replicas=0 default + Start/Stop commands)
+      - **Download Job**: `deploy/k3s/jobs/sdxl-models-downloader.yaml` (automatischer SDXL Download via K8s Job)
+      - **Usage Guide**: `docs/general/KUBEAI_USAGE_GUIDE_2025-11-13.md` (komplett, commands, troubleshooting, quick reference)
+    - **Phase 1 ✅ COMPLETED** (14:00): 8 redundante Modelle gelöscht, 61% Reduktion (13 → 5 Modelle)
+      - Gelöscht: qwen2-5-0-5b-cpu, qwen2-5-0-5b-ollama, qwen2-5-3b-instruct, qwen2-5-3b-gpu-test, llama3-2-3b, tinyllama-1-1b-cpu, tinyllama-1-1b-ollama, deepseek-coder-6-7b
+      - Verbleibend: qwen2-5-7b (HOT), qwen2-5-14b (COLD), qwen2-5-coder-7b (WARM) + 2x Axera (in Development)
+      - Backup: `backups/kubeai-models-backup-2025-11-13-pre-cleanup.yaml`
+    - **GPU-Sharing validiert**: ComfyUI blockierte AMD RX 7900 XT → Manual scale-to-zero notwendig, KEDA Autoscaling für Phase 3
+    - **Strategie-Dokument**: `docs/general/KUBEAI_MODEL_STRATEGY_2025-11-13.md` (komplett, 680 Zeilen)
+      - **Text Generation (3)**: Qwen 2.5 7B (HOT), 14B (COLD), Coder 7B (WARM)
+      - **Diffusion (2)**: SDXL Lightning (WARM), SDXL 1.0 Base+Refiner (COLD)
+      - **Hardware**: AMD GPU (slot-based time-sharing), Jetson (fallback), RasPi (CPU fallback)
+      - **Services**: OpenWebUI (qwen-7b default), n8n (OpenAI API), ComfyUI (SDXL)
+    - **Research**: 2025 state-of-the-art (Qwen 2.5 series, SDXL Lightning, AMD ROCm VLLM compatibility)
+    - **Next**: Phase 3 (KEDA Autoscaling für ComfyUI, Monitoring Dashboards, Load Testing)
+    - Status: Phase 2 ✅ COMPLETED, Phase 3 ⏳ PENDING
 -   **🔴 CRITICAL: K3s Cluster Issues Identified & Remediation Plan Created** (2025-11-12)
     - **Issue #1: AMD GPU Resource Leak** - Device plugin fails to deallocate GPU on pod termination, blocking all GPU inference. Automated CronJob created (`deploy/k3s/monitoring/amdgpu-device-plugin-restarter.yaml`) for periodic restarts. Permanent fix: Switch to official ROCm k8s-device-plugin (estimated 2 hours).
     - **Issue #2: kubectl API Server Timeouts** - kubectl commands hang after multiple device plugin + k3s-agent restarts. Solution: Restart K3s control plane and agent nodes to restore API server responsiveness.
@@ -37,6 +61,7 @@ All notable changes to this project will be documented in this file.
     - The Python bridge now reads AXERA_* env vars (model dir, tokenizer script, template pattern, Axera SDK library paths) and can optionally start `qwen3_tokenizer_uid.py` inside the pod. It enforces readiness checks, streams logs, and returns errors when the NPU process times out.
     - Updated `deploy/k3s/kubeai-axera-models.yaml` + `deploy/compose/docker-compose.yml` to mount `/models/axera`, set all required AXERA_* env vars, and autostart the tokenizer for both the 0.6B and 1.7B Model CRs.
     - Documented the container workflow in `docs/how-to/deploy/Axera_NPU_Model_Onboarding.md` (copying vendor libs into `models/axera/**/lib`, building/pushing `fluxibri-axera-worker`, scaling `qwen3-axera-1-7b`, and validating via `curl`/n8n).
+-   Docs: Added `docs/general/AXERA_1_7B_INTEGRATION_PLAN_2025-11-13.md` capturing the follow-up checklist (image publish, PVC verification, scaling, validation, backlog updates) so tomorrow's session can resume with a clear punch list.
 -   Docs: Created comprehensive K3s + KubeAI GPU worker implementation plan
     (`K3S_KUBEAI_IMPLEMENTATION_PLAN_2025_11_12.md`) based on official KubeAI
     best practices research. Plan covers: (1) AMD GPU resource profile nodeSelector

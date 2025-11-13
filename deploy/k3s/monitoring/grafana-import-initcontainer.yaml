@@ -1,0 +1,131 @@
+---
+# ConfigMap: Import-Script als Init-Container für Dashboard-Persistence
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-import-script
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/component: dashboard-importer
+data:
+  import_dashboards.sh: |
+    #!/bin/bash
+    set -e
+    
+    echo "🔄 Waiting for Grafana to be ready..."
+    
+    # Use service name if available, fallback to localhost
+    GRAFANA_URL="${GRAFANA_SERVICE:-localhost:3000}"
+    
+    until curl -sf "http://${GRAFANA_URL}/api/health" > /dev/null 2>&1; do
+      echo "⏳ Grafana not ready yet (checking ${GRAFANA_URL}), waiting 5s..."
+      sleep 5
+    done
+    
+    echo "✅ Grafana is ready at ${GRAFANA_URL}, starting dashboard import..."
+    
+    # Get admin password from env (will be injected from Secret)
+    GRAFANA_PASS="${GRAFANA_ADMIN_PASSWORD}"
+    
+    # List of dashboard ConfigMaps to import
+    DASHBOARDS=(
+      "node-resources-dashboard:node-resources-dashboard.json"
+      "orchestrator-health-dashboard:orchestrator-health-dashboard.json"
+      "retriever-performance-dashboard:retriever-performance-dashboard.json"
+      "redis-backend-dashboard:redis-backend-dashboard.json"
+      "pod-monitoring-dashboard:pod-monitoring-dashboard.json"
+      "inference-benchmarks-dashboard:inference-benchmarks-dashboard.json"
+      "fluxibri-grafana-dashboard:fluxibri-kubeai-overview-dashboard.json"
+    )
+    
+    IMPORTED=0
+    FAILED=0
+    
+    for DASHBOARD in "${DASHBOARDS[@]}"; do
+      IFS=':' read -r CM_NAME KEY <<< "$DASHBOARD"
+      
+      echo "📊 Processing: $CM_NAME ($KEY)"
+      
+      # Read dashboard JSON from ConfigMap
+      DASHBOARD_JSON=$(kubectl get configmap "$CM_NAME" -n monitoring -o jsonpath="{.data['$KEY']}")
+      
+      if [ -z "$DASHBOARD_JSON" ]; then
+        echo "❌ Failed to read ConfigMap $CM_NAME"
+        ((FAILED++))
+        continue
+      fi
+      
+      # Create import payload
+      IMPORT_PAYLOAD=$(jq -n \
+        --argjson dashboard "$DASHBOARD_JSON" \
+        '{dashboard: $dashboard, folderId: 0, overwrite: true}')
+      
+      # Import via API
+      RESPONSE=$(curl -s -X POST \
+        -H "Content-Type: application/json" \
+        -u "admin:${GRAFANA_PASS}" \
+        -d "$IMPORT_PAYLOAD" \
+        "http://${GRAFANA_URL}/api/dashboards/db")
+      
+      # Check response
+      if echo "$RESPONSE" | jq -e '.id' > /dev/null 2>&1; then
+        DASHBOARD_ID=$(echo "$RESPONSE" | jq -r '.id')
+        DASHBOARD_TITLE=$(echo "$DASHBOARD_JSON" | jq -r '.title')
+        echo "✅ Imported: $DASHBOARD_TITLE (ID: $DASHBOARD_ID)"
+        ((IMPORTED++))
+      else
+        ERROR_MSG=$(echo "$RESPONSE" | jq -r '.message // .error // "Unknown error"')
+        echo "❌ Failed to import $CM_NAME: $ERROR_MSG"
+        ((FAILED++))
+      fi
+    done
+    
+    echo ""
+    echo "📈 Dashboard Import Summary:"
+    echo "   ✅ Imported: $IMPORTED"
+    echo "   ❌ Failed:   $FAILED"
+    
+    if [ $FAILED -eq 0 ]; then
+      echo "🎉 All dashboards imported successfully!"
+      exit 0
+    else
+      echo "⚠️  Some dashboards failed to import"
+      exit 1
+    fi
+---
+# Patch for Grafana Deployment to add Init-Container
+# Apply with: kubectl patch deployment monitoring-grafana -n monitoring --patch-file grafana-import-initcontainer-patch.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monitoring-grafana
+  namespace: monitoring
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: import-dashboards
+          image: bitnami/kubectl:1.32.0
+          command: ["/bin/bash", "/scripts/import_dashboards.sh"]
+          env:
+            - name: GRAFANA_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-grafana
+                  key: admin-password
+          volumeMounts:
+            - name: import-script
+              mountPath: /scripts
+              readOnly: true
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: import-script
+          configMap:
+            name: grafana-import-script
+            defaultMode: 0755
