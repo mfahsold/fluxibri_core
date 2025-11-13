@@ -51,6 +51,20 @@ data:
   KUBEAI_DEFAULT_MODEL: "qwen2-5-7b"
   KUBEAI_AXERA_MODEL: "qwen3-axera-0-6b"
 
+  # Pre-configured Credentials (Infrastructure-as-Code)
+  # Auto-populates credentials in n8n UI - no manual credential creation needed
+  CREDENTIALS_OVERWRITE_DATA: |
+    {
+      "openAi": {
+        "kubeai-local-models": {
+          "__name": "KubeAI Local Models",
+          "__description": "OpenAI-compatible endpoint for KubeAI local models (auto-configured via ConfigMap)",
+          "apiKey": "not-needed-kubeai-does-not-validate",
+          "baseURL": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+        }
+      }
+    }
+
 ---
 # PostgreSQL Secret (Credentials Only)
 apiVersion: v1

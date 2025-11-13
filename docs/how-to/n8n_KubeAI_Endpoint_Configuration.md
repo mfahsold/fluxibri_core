@@ -58,6 +58,24 @@ The following models are available (as of 2025-11-12):
 
 ## n8n Workflow Configuration
 
+**✅ INFRASTRUCTURE-AS-CODE APPROACH (RECOMMENDED)**: Credentials are pre-configured via ConfigMap. See [deploy/k3s/n8n-config.yaml](../../deploy/k3s/n8n-config.yaml) for the complete setup.
+
+**Credentials Auto-Populated in n8n UI**: After deploying the ConfigMap, credentials appear automatically in the n8n UI credential selector. No manual credential creation needed!
+
+**Credential Details** (pre-configured):
+- **Name**: `KubeAI Local Models`
+- **Type**: OpenAI API
+- **Base URL**: `http://kubeai.kubeai-system.svc.cluster.local/openai/v1`
+- **API Key**: `not-needed-kubeai-does-not-validate` (placeholder, KubeAI doesn't validate)
+
+**How to Use Pre-Configured Credentials**:
+1. In n8n UI, add an **OpenAI Chat Model** node to your workflow
+2. Open the node → **Credential to Connect With** dropdown
+3. Select **"KubeAI Local Models"** (auto-populated from ConfigMap)
+4. The credential loads automatically - no manual configuration needed!
+
+**💡 NEW**: See [n8n Add Local Models to UI Guide](./n8n_Add_Local_Models_UI_Guide.md) if you need to add additional credentials manually or troubleshoot credential issues.
+
 ### Method 1: HTTP Request Node
 
 1. Add an **HTTP Request** node to your workflow
