@@ -1,0 +1,170 @@
+{
+  "name": "Smart LLM Router - KubeAI Models",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "content": "=**Smart LLM Router**\n\nAnalyzes incoming queries and routes to optimal model:\n- **qwen-7b**: Fast responses (< 2s TTFT)\n- **qwen-coder-7b**: Code-focused queries\n- **qwen-14b**: Complex reasoning tasks\n\nInput query: {{ $json.query }}\nDetected complexity: {{ $json.complexity }}\nRouted to: {{ $json.selected_model }}",
+        "height": 200,
+        "width": 400
+      },
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "Router Info",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [250, 140]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "query",
+              "value": "={{ $json.prompt || $json.query || $json.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "name": "Extract Query",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.query }}",
+              "operation": "contains",
+              "value2": "code"
+            }
+          ],
+          "boolean": [],
+          "number": []
+        },
+        "combineOperation": "any"
+      },
+      "id": "d4e5f6a7-b8c9-0123-def1-234567890123",
+      "name": "Is Code Query?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Analyze query complexity based on:\n// - Length (> 500 chars = complex)\n// - Keywords (explain, analyze, compare = complex)\n// - Code patterns (function, class, def, const = code)\n\nconst query = $input.item.json.query || '';\nconst lowerQuery = query.toLowerCase();\n\n// Code detection patterns\nconst codeKeywords = ['function', 'class', 'def ', 'const ', 'var ', 'import ', 'package', 'syntax', 'compile', 'debug', 'code', 'programming', 'algorithm'];\nconst isCode = codeKeywords.some(kw => lowerQuery.includes(kw));\n\n// Complexity detection\nconst complexKeywords = ['explain', 'analyze', 'compare', 'evaluate', 'reasoning', 'philosophy', 'ethical', 'complex', 'detailed'];\nconst isComplex = query.length > 500 || complexKeywords.some(kw => lowerQuery.includes(kw));\n\n// Simple query patterns\nconst simplePatterns = ['what is', 'who is', 'when did', 'how many', 'define'];\nconst isSimple = simplePatterns.some(p => lowerQuery.startsWith(p)) && query.length < 200;\n\n// Route decision\nlet selectedModel, complexity;\n\nif (isCode) {\n  selectedModel = 'qwen2.5-coder:7b-instruct';\n  complexity = 'code';\n} else if (isComplex) {\n  selectedModel = 'qwen2.5:14b-instruct';\n  complexity = 'complex';\n} else {\n  selectedModel = 'qwen2.5:7b-instruct';\n  complexity = 'simple';\n}\n\nreturn {\n  query,\n  complexity,\n  selected_model: selectedModel,\n  kubeai_endpoint: 'http://kubeai.kubeai-system.svc.cluster.local/openai/v1'\n};"
+      },
+      "id": "e5f6a7b8-c9d0-1234-ef12-345678901234",
+      "name": "Analyze Complexity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 480]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.kubeai_endpoint }}/chat/completions",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"{{ $json.selected_model }}\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a helpful AI assistant. Provide concise, accurate answers.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.query }}\"\n    }\n  ],\n  \"max_tokens\": 16384,\n  \"temperature\": 0.7,\n  \"stream\": false\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "f6a7b8c9-d0e1-2345-f123-456789012345",
+      "name": "Call KubeAI LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [850, 480]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract response and add metadata\nconst response = $input.item.json;\nconst choice = response.choices?.[0];\n\nreturn {\n  query: $node['Analyze Complexity'].json.query,\n  complexity: $node['Analyze Complexity'].json.complexity,\n  model_used: response.model,\n  answer: choice?.message?.content || 'No response',\n  tokens_used: response.usage?.total_tokens || 0,\n  finish_reason: choice?.finish_reason || 'unknown'\n};"
+      },
+      "id": "a7b8c9d0-e1f2-3456-1234-567890123456",
+      "name": "Format Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1050, 480]
+    }
+  ],
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Extract Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Query": {
+      "main": [
+        [
+          {
+            "node": "Analyze Complexity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Complexity": {
+      "main": [
+        [
+          {
+            "node": "Call KubeAI LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call KubeAI LLM": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-11-13T00:00:00.000Z",
+      "updatedAt": "2025-11-13T00:00:00.000Z",
+      "id": "1",
+      "name": "KubeAI"
+    },
+    {
+      "createdAt": "2025-11-13T00:00:00.000Z",
+      "updatedAt": "2025-11-13T00:00:00.000Z",
+      "id": "2",
+      "name": "LLM"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2025-11-13T00:00:00.000Z",
+  "versionId": "1"
+}
