@@ -239,6 +239,43 @@ USER_PERMISSIONS_CHAT_FILE_UPLOAD=false
 
 2.  **Set `DEFAULT_USER_ROLE=user`** (for local convenience)
 
+---
+
+## TLS & Automated Config Seeding (Local & Staging)
+
+Open WebUI is primarily a web application and all production-grade deployments should use TLS via `cert-manager` and proper Ingress configuration. For local and staging environments we provide an idempotent approach to generate certs and seed the Open WebUI configuration.
+
+### Local TLS (Self-signed, idempotent)
+
+1. Generate a local CA and certificates for the Open WebUI hosts. This is idempotent and safe to re-run:
+
+```bash
+scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.kubeai-system.svc.cluster.local,open-webui" --name openwebui
+```
+
+2. The script creates and applies a Kubernetes TLS secret `openwebui-tls` (namespace: `kubeai-system`). The Open WebUI `Deployment` mounts this secret into `/certs` and automatically sets `TLS_CERT` and `TLS_KEY` env variables if those files exist.
+
+3. To make the local CA trusted on your machine follow `docs/how-to/deploy/Multinode_Local_Network_Setup.md` for distribution steps.
+
+### Production TLS
+
+1. Install cert-manager and create a `ClusterIssuer` for `letsencrypt-prod`.
+2. Add `cert-manager.io/cluster-issuer: "letsencrypt-prod"` annotations to the Ingress resources and ensure `tls.secretName` is set to `fluxibri-wildcard-tls`.
+
+### Seed Open WebUI configuration (idempotent)
+
+The Open WebUI `webui.db` persists the configuration and many settings are ignored after initial startup. To keep everything consistent and idempotent in infra-as-code, we provide a seeding job that merges a JSON file into `webui.db` safely.
+
+1. Edit `deploy/k3s/openwebui-config-seed.json` to include the default UI settings and models you want pre-registered (for example `raptor-mini`).
+2. Run the wrapper script that will create the configmap and run a job: 
+
+```bash
+scripts/ops/seed_openwebui_config.sh deploy/k3s/openwebui-config-seed.json
+```
+
+3. The job merges UI settings and model records into the database in an idempotent way and can be re-run whenever you need to add new defaults.
+
+
     - Auto-activates users without manual approval
     - Still secure (first user gets admin)
 

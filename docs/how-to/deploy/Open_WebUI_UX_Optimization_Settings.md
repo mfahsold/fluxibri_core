@@ -99,18 +99,24 @@ kubectl set env statefulset/open-webui -n kubeai-system CHAT_RESPONSE_STREAM_DEL
 
 ### Default Model Selection
 
-**Problem:** Users must select model manually for every new chat
+**Problem:** Users must select model manually for every new chat. This fragment will show only a single model choice in the UI, and the cluster will manage routing and resource allocation behind the scenes.
 
-**Solution:** Pre-select qwen2.5:0.5b model
+**Solution:** Pre-select a single default model (e.g. `qwen2-5-3b-instruct`). This approach keeps the UI simple and lets KubeAI/Kubernetes handle allocation across Pi nodes and Jetson Nano.
 
 ```bash
-kubectl set env statefulset/open-webui -n kubeai-system DEFAULT_MODELS=qwen2-5-0-5b-ollama
+kubectl set env statefulset/open-webui -n kubeai-system DEFAULT_MODELS=qwen2-5-3b-instruct
 ```
 
 **Impact:**
 - ✅ New chats start instantly
-- ✅ Consistent user experience
+- ✅ Consistent user experience with a single model choice
+- ✅ Narrowed surface area for user mistakes
 - ⚠️ Users may forget to switch models
+
+**Implementation guidance (single model policy):**
+- Set `DEFAULT_MODELS` and `DEFAULT_MODEL` to a single model ID (e.g. `qwen2-5-3b-instruct`).
+- Keep other model CRs in the cluster (GPU models, micro tiers) for background or automated routing but leave them out of the UI `DEFAULT_MODELS` list.
+- Use `resourceProfile` values on model CRs (e.g., `pi5-cpu:2`) and node selectors to ensure they land on Pi5 or Jetson nodes as desired.
 
 ### Auto-Generate Chat Titles
 
