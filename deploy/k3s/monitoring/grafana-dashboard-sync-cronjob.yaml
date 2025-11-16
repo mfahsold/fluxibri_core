@@ -23,11 +23,20 @@ spec:
             app: grafana-dashboard-sync
         spec:
           serviceAccountName: monitoring-grafana
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          tolerations:
+            - key: nvidia.com/gpu
+              operator: Exists
+              effect: NoSchedule
+            - key: amd.com/gpu
+              operator: Exists
+              effect: NoSchedule
           restartPolicy: OnFailure
           containers:
             - name: sync-dashboards
-              image: python:3.11-alpine
-              command: ["python3", "/scripts/import_grafana_dashboards_k8s.py"]
+              image: bitnami/kubectl:latest
+              command: ["/bin/bash", "/scripts/import_dashboards.sh"]
               env:
                 - name: GRAFANA_ADMIN_PASSWORD
                   valueFrom:
@@ -35,26 +44,24 @@ spec:
                       name: monitoring-grafana
                       key: admin-password
                 - name: GRAFANA_SERVICE
-                  value: "http://monitoring-grafana.monitoring.svc.cluster.local:80"
-                - name: NAMESPACE
-                  value: "monitoring"
+                  value: "monitoring-grafana.monitoring.svc.cluster.local:80"
               volumeMounts:
                 - name: import-script
                   mountPath: /scripts
                   readOnly: true
               securityContext:
-                runAsNonRoot: false  # Python image runs as root
+                runAsNonRoot: true
+                runAsUser: 1001
                 allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: false  # Python needs /tmp
                 capabilities:
                   drop: ["ALL"]
               resources:
                 requests:
-                  cpu: 50m
-                  memory: 64Mi
+                  cpu: 25m
+                  memory: 32Mi
                 limits:
-                  cpu: 200m
-                  memory: 256Mi
+                  cpu: 100m
+                  memory: 128Mi
           volumes:
             - name: import-script
               configMap:

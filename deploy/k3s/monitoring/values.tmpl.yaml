@@ -23,6 +23,18 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: ${FLUXIBRI_MON_PROM_SVC_SELECTOR_NIL}
     podMonitorSelectorNilUsesHelmValues: ${FLUXIBRI_MON_PROM_POD_SELECTOR_NIL}
     ruleSelectorNilUsesHelmValues: ${FLUXIBRI_MON_PROM_RULE_SELECTOR_NIL}
+    # Prefer scheduling on a stable amd64 node for performance/stability
+    nodeSelector:
+      kubernetes.io/hostname: ${FLUXIBRI_MON_PROM_NODE_HOSTNAME}
+    # Persist TSDB to avoid data loss on restarts
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ "ReadWriteOnce" ]
+          storageClassName: ${FLUXIBRI_MON_PROM_STORAGE_CLASS}
+          resources:
+            requests:
+              storage: ${FLUXIBRI_MON_PROM_STORAGE_SIZE}
 
 kubeEtcd:
   enabled: ${FLUXIBRI_MON_KUBE_ETCD_ENABLED}
@@ -41,6 +53,11 @@ grafana:
   defaultDashboardsEnabled: ${FLUXIBRI_MON_GRAFANA_DEFAULT_DASH_ENABLED}
   adminUser: ${FLUXIBRI_MON_GRAFANA_ADMIN_USER}
   adminPassword: ${FLUXIBRI_MON_GRAFANA_ADMIN_PASSWORD}
+  grafana.ini:
+    server:
+      root_url: http://grafana.fluxibri.lan
+      domain: grafana.fluxibri.lan
+      serve_from_sub_path: false
   service:
     type: ${FLUXIBRI_MON_GRAFANA_SERVICE_TYPE}
     port: ${FLUXIBRI_MON_GRAFANA_SERVICE_PORT}
@@ -58,7 +75,10 @@ grafana:
   sidecar:
     dashboards:
       enabled: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_ENABLED}
-      folder: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_FOLDER}
+      # Path inside container where sidecar mounts dashboards
+      folder: /tmp/dashboards
+      # Grafana folder name where dashboards appear in the UI
+      defaultFolderName: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_FOLDER}
       label: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_LABEL}
       labelValue: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_LABEL_VALUE}
     datasources:

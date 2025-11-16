@@ -19,10 +19,11 @@ fi
 
 echo "Using Open WebUI pod: $POD"
 
+TIMEOUT=${TIMEOUT:-60}
 BODY='{"model":"raptor-mini","messages":[{"role":"user","content":"say hello"}]}'
 
 echo "Sending test chat completion request to KubeAI via open-webui pod..."
-response=$(kubectl exec -n "$NAMESPACE" "$POD" -- curl -m 60 -s -X POST http://kubeai.kubeai-system.svc.cluster.local/openai/v1/chat/completions -H 'Content-Type: application/json' -d "$BODY" || true)
+response=$(kubectl exec -n "$NAMESPACE" "$POD" -- curl -m "$TIMEOUT" -s -X POST http://kubeai.kubeai-system.svc.cluster.local/openai/v1/chat/completions -H 'Content-Type: application/json' -d "$BODY" || true)
 
 if [ -z "$response" ]; then
   echo "No response from KubeAI (empty) — request timed out or failed." >&2

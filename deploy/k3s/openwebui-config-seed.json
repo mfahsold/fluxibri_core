@@ -1,0 +1,27 @@
+{
+  "ui": {
+    "enable_raptor_mini_preview": true,
+    "enable_signup": false
+  },
+  "providers": {
+    "kubeai": {
+      "type": "openai",
+      "name": "KubeAI",
+      "base_url": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1",
+      "api_key": ""
+    }
+  },
+  "models": [
+    {
+      "name": "raptor-mini",
+      "meta": {
+        "provider": "openai",
+        "provider_model_id": "qwen2.5:1.5b-instruct-q4_K_M",
+        "provider_name": "kubeai"
+      },
+      "params": {
+        "context_window": 16384
+      }
+    }
+  ]
+}

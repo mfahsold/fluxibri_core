@@ -11,6 +11,7 @@
   "ui": {
     "default_locale": "en-US",
     "default_models": [
+      "raptor-mini",
       "llmd-micro",
       "llmd-small",
       "llmd-big",

@@ -421,3 +421,8 @@ nohup.out
 # Environment-specific overrides (never commit!)
 .env.local
 docs/transfer.md
+
+# Local-only artifacts
+certs/openwebui.csr
+certs/openwebui.ext
+models/axera/*.tar

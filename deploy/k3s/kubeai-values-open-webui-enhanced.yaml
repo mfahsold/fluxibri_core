@@ -72,11 +72,11 @@ open-webui:
     # Temporarily excluding models that require GPU worker: llama3-2-3b, qwen2-5-coder-7b
     # These will auto-start when big worker returns (scale-from-zero)
     - name: DEFAULT_MODELS
-      value: "deepseek-coder-6-7b,qwen2-5-7b,qwen2-5-14b-instruct"
+      value: "qwen2-5-3b-instruct"
     - name: TASK_MODEL
-      value: "deepseek-coder-6-7b"  # For title generation (scale-from-zero)
+      value: "qwen2-5-3b-instruct"  # For title generation (scale-from-zero)
     - name: DEFAULT_MODEL
-      value: "qwen2-5-7b"  # Default chat model (scale-from-zero)
+      value: "qwen2-5-3b-instruct"  # Default chat model (scale-from-zero)
 
     # ========== Authentication ==========
     - name: WEBUI_AUTH

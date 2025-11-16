@@ -42,14 +42,30 @@ data:
     IMPORTED=0
     FAILED=0
     
+    # Helper: robust ConfigMap reader with retries (handles slow API servers)
+    get_cm_value() {
+      local cm_name="$1" key="$2" attempts="${3:-10}" delay="${4:-3}"
+      local i json
+      for i in $(seq 1 "$attempts"); do
+        json=$(kubectl get configmap "$cm_name" -n monitoring -o go-template="{{ index .data \"$key\" }}" 2>/dev/null || true)
+        if [ -n "$json" ]; then
+          echo "$json"
+          return 0
+        fi
+        echo "⏳ Waiting for ConfigMap $cm_name/$key ($i/$attempts)..."
+        sleep "$delay"
+      done
+      return 1
+    }
+
     for DASHBOARD in "${DASHBOARDS[@]}"; do
       IFS=':' read -r CM_NAME KEY <<< "$DASHBOARD"
       
       echo "📊 Processing: $CM_NAME ($KEY)"
       
-      # Read dashboard JSON from ConfigMap
-      DASHBOARD_JSON=$(kubectl get configmap "$CM_NAME" -n monitoring -o jsonpath="{.data['$KEY']}")
-      
+      # Read dashboard JSON from ConfigMap with retries
+      DASHBOARD_JSON=$(get_cm_value "$CM_NAME" "$KEY")
+
       if [ -z "$DASHBOARD_JSON" ]; then
         echo "❌ Failed to read ConfigMap $CM_NAME"
         ((FAILED++))

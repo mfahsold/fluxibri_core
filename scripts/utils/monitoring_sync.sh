@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT_DIR"
 
 if [[ ! -f .env ]]; then
@@ -14,7 +14,6 @@ source .env
 if [[ -f .env.local ]]; then
   source .env.local
 fi
-set +a
 
 : "${FLUXIBRI_MON_ALERTMANAGER_ENABLED:=false}"
 : "${FLUXIBRI_MON_KSM_ENABLED:=true}"
@@ -28,6 +27,9 @@ set +a
 : "${FLUXIBRI_MON_PROM_SVC_SELECTOR_NIL:=false}"
 : "${FLUXIBRI_MON_PROM_POD_SELECTOR_NIL:=false}"
 : "${FLUXIBRI_MON_PROM_RULE_SELECTOR_NIL:=false}"
+: "${FLUXIBRI_MON_PROM_NODE_HOSTNAME:=codeai-fluxibriserver}"
+: "${FLUXIBRI_MON_PROM_STORAGE_CLASS:=local-path}"
+: "${FLUXIBRI_MON_PROM_STORAGE_SIZE:=20Gi}"
 : "${FLUXIBRI_MON_KUBE_ETCD_ENABLED:=false}"
 : "${FLUXIBRI_MON_KUBE_CM_ENABLED:=false}"
 : "${FLUXIBRI_MON_KUBE_SCHEDULER_ENABLED:=false}"
@@ -50,6 +52,8 @@ set +a
 : "${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_ENABLED:=true}"
 : "${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_LABEL:=grafana_datasource}"
 : "${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_LABEL_VALUE:=fluxibri}"
+
+set +a
 
 VALUES_TEMPLATE="deploy/k3s/monitoring/values.tmpl.yaml"
 RENDER_DIR="${TMPDIR:-/tmp}/fluxibri-monitoring"
