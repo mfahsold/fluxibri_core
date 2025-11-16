@@ -50,7 +50,7 @@ metadata:
     app: qwen25-3b-pi5
     model-type: chat
 spec:
-  replicas: 2  # One per Pi 5 node
+  replicas: 1  # Single Pi 5 node for now
   strategy:
     type: RollingUpdate
     rollingUpdate:

@@ -35,8 +35,8 @@ spec:
   engine: OLlama
   resourceProfile: pi5-cpu-light:1
 
-  # Always-on: keep 2 replicas warm across Pi5 nodes
+  # Always-on: keep a single replica warm on the Pi5 CPU worker
   autoscalingDisabled: false
-  minReplicas: 2
-  maxReplicas: 2
+  minReplicas: 1
+  maxReplicas: 1
   scaleDownDelaySeconds: 3600  # 1 hour - keep alive longer

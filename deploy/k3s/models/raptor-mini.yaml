@@ -29,10 +29,10 @@ spec:
   engine: OLlama
   resourceProfile: pi5-cpu-light:1
   autoscalingDisabled: false
-  # Keep a single replica warm to reduce cold-start TTFT for small previews
-  minReplicas: 1
-  maxReplicas: 2
-  # Keep at least one replica alive for 5 minutes after idle to improve TTFT for follow-up requests
+  # On-demand: allow scaling to zero; only one preview replica at most
+  minReplicas: 0
+  maxReplicas: 1
+  # Keep at least one replica alive for 5 minutes after last request to improve TTFT for follow-up requests
   scaleDownDelaySeconds: 300
   env: {}
   # Optional: override image only if running as local pod (not required for Ollama provider)
