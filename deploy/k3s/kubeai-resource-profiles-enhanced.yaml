@@ -17,13 +17,13 @@ data:
       # ========================================
       
       # Light CPU workloads (embeddings, small models <1B params)
+      # Flexible placement - runs on ANY CPU node
       cpu-light:
         imageName: cpu
         requests:
           cpu: "1"
           memory: 2Gi
-        nodeSelector:
-          workload-type: cpu-inference
+        # NO nodeSelector - Kubernetes picks best available node
       
       # Medium CPU workloads (mid-size LLMs 3-7B params)
       cpu-medium:
@@ -49,22 +49,6 @@ data:
         nodeSelector:
           kubernetes.io/arch: amd64
       
-      # Legacy single-core CPU profile (backward compatibility)
-      cpu:
-        imageName: cpu
-        requests:
-          cpu: "1"
-          memory: 2Gi
-
-      # Legacy x86 single-core profile (backward compatibility)
-      cpu-x86:
-        imageName: cpu
-        nodeSelector:
-          kubernetes.io/arch: amd64
-        requests:
-          cpu: "1"
-          memory: 2Gi
-
       # ========================================
       # Pi 5 ARM64 CPU Profiles (16GB RAM)
       # ========================================
@@ -82,6 +66,20 @@ data:
           kubeai.org/role: cpu-worker
           kubernetes.io/arch: arm64
         priorityClassName: cpu-medium-priority
+
+      # Pi 5 small CPU profile for very small models (light preview workloads)
+      pi5-cpu-light:
+        imageName: cpu
+        requests:
+          cpu: "250m"
+          memory: 1Gi
+        limits:
+          cpu: "500m"
+          memory: 1.5Gi
+        nodeSelector:
+          kubeai.org/role: cpu-worker
+          kubernetes.io/arch: arm64
+        priorityClassName: cpu-low-priority
 
       # ========================================
       # Jetson Nano Profile (4GB Unified Memory)
@@ -109,6 +107,7 @@ data:
       # ========================================
       # Axera NPU Profile (uses fluxibri-axera-worker image)
       # ========================================
+      # Axera AX630C NPU for 0.6B-1.7B models
       axera-npu:
         imageName: axera-npu
         requests:
@@ -121,7 +120,23 @@ data:
           operator: Equal
           value: "true"
           effect: NoSchedule
-      
+
+      # Axera AX630C NPU for 4B model (higher memory requirement)
+      axera-npu-4b:
+        imageName: axera-npu
+        requests:
+          cpu: "3"
+          memory: 8Gi
+        limits:
+          memory: 12Gi
+        nodeSelector:
+          axera.npu/enabled: "true"
+        tolerations:
+        - key: axera.npu/enabled
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+
       # ========================================
       # AMD GPU Profiles
       # ========================================
@@ -195,105 +210,9 @@ data:
           value: present
       
       # ========================================
-      # NVIDIA GPU Profiles (existing, unchanged)
+      # NVIDIA GPU Profiles (unused profiles removed for DRY/KISS)
+      # Only jetson-nano-gpu profile is retained (see line 91)
       # ========================================
-      
-      nvidia-gpu-a16:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-a100-40gb:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-a100-80gb:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-gh200:
-        imageName: gh200
-        limits:
-          nvidia.com/gpu: "1"
-        requests:
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-h100:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-l4:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        requests:
-          cpu: "6"
-          memory: 24Gi
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-l40s:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        requests:
-          cpu: "6"
-          memory: 24Gi
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-rtx4070-8gb:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        tolerations:
-        - effect: NoSchedule
-          key: nvidia.com/gpu
-          operator: Equal
-          value: present
-      
-      nvidia-gpu-t4:
-        imageName: nvidia-gpu
-        limits:
-          nvidia.com/gpu: "1"
-        requests:
-          nvidia.com/gpu: "1"
     
     cacheProfiles: {}
     

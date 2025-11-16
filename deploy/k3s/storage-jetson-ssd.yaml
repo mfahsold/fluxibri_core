@@ -1,0 +1,40 @@
+---
+# Jetson Orin Nano NVMe SSD Storage for Model Caching
+# Hardware: 870GB NVMe mounted at /mnt/nvme
+# Purpose: Fast model cache for Ollama (reduce latency, SD-card wear)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: jetson-ssd-models
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: jetson-local-ssd
+  hostPath:
+    path: /mnt/nvme/ollama-models
+    type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.io/hostname
+          operator: In
+          values:
+          - codeaijetson-desktop
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jetson-models-pvc
+  namespace: kubeai-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: jetson-local-ssd
+  resources:
+    requests:
+      storage: 50Gi

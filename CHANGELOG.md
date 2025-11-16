@@ -4,7 +4,19 @@
 
 All notable changes to this project will be documented in this file.
 
+- **Fix: raptor-mini model resource profile and scaling** (2025-11-14)
+    - Increased `raptor-mini` KubeAI Model resourceProfile from `cpu-light:1` to `pi5-cpu:2` to improve throughput and reduce long-completion timeouts; increased `maxReplicas` and `scaleDownDelaySeconds` to keep pods warm during follow-up requests.
+
 # # Unreleased
+
+- Monitoring: Stabilized Prometheus on mixed arch cluster
+  - Fixed `.env.local` formatting issues causing `monitoring_sync.sh` to fail; added Prometheus pin + storage vars (`FLUXIBRI_MON_PROM_NODE_HOSTNAME`, `FLUXIBRI_MON_PROM_STORAGE_CLASS`, `FLUXIBRI_MON_PROM_STORAGE_SIZE`).
+  - Patched Prometheus CR to pin to `codeai-fluxibriserver`, add PVC (20Gi, `local-path`), and tolerate GPU taints (`nvidia.com/gpu`, `amd.com/gpu`).
+  - Hardened Grafana dashboard importer with retries for `kubectl get configmap` (CronJob + init script).
+  - Set Grafana service defaults via `.env.local` (`FLUXIBRI_MON_GRAFANA_*`) to avoid template blanks.
+  - Note: Helm release was `pending-upgrade`; re-run `./scripts/utils/monitoring_sync.sh` after it clears to reconcile chart values.
+
+-   **Docs**: Documented the monitoring troubleshooting flow (`deploy/k3s/monitoring/README.md`), calling out the Grafana init-container import script, the five-minute dashboard-sync CronJob, and the node-exporter hostNetwork removal so future operators can follow the same DRY/KISS process and watch the relevant `kubectl logs`/`port-forward` commands.
 
 -   **✅ KEDA HTTP Add-on Integration - Phase 3 COMPLETED** (2025-11-13)
     - **Objective**: Validate KEDA HTTP Add-on for scale-from-zero autoscaling of ComfyUI workloads

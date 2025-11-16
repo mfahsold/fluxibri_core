@@ -103,10 +103,10 @@ spec:
         resources:
           requests:
             cpu: "2"
-            memory: "3Gi"
+            memory: "2Gi"  # Optimized for 7.4GB Jetson Orin Nano (was 3Gi)
           limits:
             cpu: "4"
-            memory: "3500Mi"  # Leave 500MB for OS
+            memory: "2500Mi"  # Leaves 4.9GB for OS + other pods (was 3500Mi)
 
         volumeMounts:
         - name: ollama-models
@@ -133,9 +133,8 @@ spec:
 
       volumes:
       - name: ollama-models
-        hostPath:
-          path: /var/lib/ollama/models
-          type: DirectoryOrCreate
+        persistentVolumeClaim:
+          claimName: jetson-models-pvc  # NVMe SSD caching (was hostPath SD-card)
 
 ---
 # KubeAI Model CRD (points to Jetson Ollama service)

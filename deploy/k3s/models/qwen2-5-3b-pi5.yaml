@@ -161,13 +161,15 @@ spec:
   features:
     - TextGeneration
 
-  # Point to Ollama service (not Hugging Face)
-  url: ollama://qwen25-3b-pi5.kubeai-system.svc.cluster.local:11434/qwen2.5:3b-instruct-q4_K_M
+  # Use KubeAI-managed Ollama pod (let KubeAI pull the model and run it)
+  url: ollama://qwen2.5:3b-instruct-q4_K_M
 
   engine: OLlama
-  resourceProfile: pi5-cpu:2
+  resourceProfile: pi5-cpu:1
 
-  # Always-on (no auto-scaling)
+  # Managed by KubeAI - run across Pi5 nodes and allow autoscaling
+  autoscalingDisabled: false
+  # Keep at least one replica warm to avoid cold-starts / "Waiting for host"
+  # Use autoscaling to scale to a second instance when load increases.
   minReplicas: 2
   maxReplicas: 2
-  autoscalingDisabled: true

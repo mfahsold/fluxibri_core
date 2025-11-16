@@ -1,0 +1,91 @@
+---
+# Qwen3-4B-Int8 on Axera AX630C NPU
+# Purpose: High-performance NPU inference for 4B parameter model
+# Hardware: Axera AX630C NPU (raspillm8850 Pi 5)
+# Performance: ~4.5 tokens/sec on AX650 chip
+# Quantization: w8a16 (8-bit weights, 16-bit activations)
+#
+# Model source: https://huggingface.co/AXERA-TECH/Qwen3-4B
+# Downloaded to: /home/codeai/fluxibri_core/models/axera/qwen3-4b
+#
+# Usage:
+#   kubectl apply -f deploy/k3s/models/qwen3-4b-axera.yaml
+#   kubectl get models -n kubeai-system
+#   kubectl logs -f -n kubeai-system -l model=qwen3-axera-4b
+
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: qwen3-axera-4b
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: axera-npu
+    device: npu
+    model-size: 4b
+spec:
+  owner: AXERA-TECH
+  features:
+    - TextGeneration
+
+  url: pvc://axera-models/qwen3-4b
+  engine: OLlama  # placeholder - pod runs axera-worker via resourceProfile
+  resourceProfile: axera-npu-4b:1
+
+  # Scaling configuration - scale-from-zero for cost efficiency
+  autoscalingDisabled: false
+  minReplicas: 0
+  maxReplicas: 1
+  scaleDownDelaySeconds: 300
+  targetRequests: 10  # Scale up when queue has 10+ requests
+
+  # Environment configuration
+  env:
+    # Model identification
+    AXERA_MODEL_NAME: qwen3-4b
+    AXERA_WORKER_PORT: "9002"
+
+    # Directory paths
+    AXERA_MODEL_DIR: /model
+    AXERA_AXMODEL_DIR: /model/axmodel
+    AXERA_WEIGHTS_DIR: /model/weights
+    AXERA_TOKENIZER_PATH: /model/tokenizer
+    AXERA_TOKENIZER_SCRIPT: /model/tokenizer/qwen3_tokenizer_uid.py
+
+    # Model configuration
+    AXERA_TEMPLATE_PATTERN: /model/axmodel/qwen3_p128_l%d_together.axmodel
+    AXERA_AXMODEL_NUM: "36"  # 4B model has 36 layer shards (vs 28 for 1.7B)
+    AXERA_POST_AXMODEL: /model/axmodel/qwen3_post.axmodel
+    AXERA_EMBED_FILE: /model/weights/model.embed_tokens.weight.bfloat16.bin
+    AXERA_TOKENS_EMBED_NUM: "151936"
+    AXERA_TOKENS_EMBED_SIZE: "2048"
+
+    # Tokenizer service
+    AXERA_TOKENIZER_USE_FAST: "0"
+    AXERA_TOKENIZER_HOST: "127.0.0.1"
+    AXERA_TOKENIZER_PORT: "12345"
+    AXERA_TOKENIZER_URL: http://127.0.0.1:12345
+    AXERA_AUTOSTART_TOKENIZER: "1"
+    AXERA_TOKENIZER_STARTUP_TIMEOUT: "30"
+
+    # Runtime configuration
+    AXERA_EXECUTABLE_DIR: /model
+    AXERA_LIBRARY_PATHS: /model/lib
+    AXERA_DEVICE_IDS: "0"
+    AXERA_USE_MMAP: "1"
+    AXERA_LIVE_PRINT: "1"
+
+    # Timeouts (4B model may need more init time)
+    AXERA_INIT_TIMEOUT_SECONDS: "240"  # 4 minutes for initialization
+    AXERA_GENERATION_TIMEOUT_SECONDS: "90"  # 1.5 minutes for generation
+
+    # System prompt
+    AXERA_SYSTEM_PROMPT: "You are Qwen, created by Alibaba Cloud. You are a helpful AI assistant optimized for high-performance NPU inference. You excel at complex reasoning, coding, and detailed explanations."
+
+    # HuggingFace cache
+    HF_HOME: /model/tokenizer/.cache
+    TRANSFORMERS_CACHE: /model/tokenizer/.cache
+    PYTHONPATH: /model/python_libs
+
+  # Image
+  image: "192.168.1.13:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer"

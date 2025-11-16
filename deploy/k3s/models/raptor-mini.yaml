@@ -9,6 +9,7 @@
 # This is a quick, safe patch to restore service while we (A) upgrade KubeAI to include
 # fix PR #620 (skip reconciliation for external URLs) or (B) revisit architecture to
 # use a central shared Ollama host with proper host registration.
+# NOTE: Increased to pi5-cpu:2 to speed up long generations and reduce timeouts on heavy prompts.
 # Purpose: small, preview model exposed via Ollama on the central GPU worker or CPU workers
 # Maps to: ollama://open-webui-ollama.kubeai-system.svc.cluster.local:11434/raptor-mini
 apiVersion: kubeai.org/v1
@@ -26,11 +27,13 @@ spec:
     - TextGeneration
   url: ollama://qwen2.5:1.5b-instruct-q4_K_M
   engine: OLlama
-  resourceProfile: cpu-light:1
+  resourceProfile: pi5-cpu-light:1
   autoscalingDisabled: false
+  # Keep a single replica warm to reduce cold-start TTFT for small previews
   minReplicas: 1
-  maxReplicas: 1
-  scaleDownDelaySeconds: 60
+  maxReplicas: 2
+  # Keep at least one replica alive for 5 minutes after idle to improve TTFT for follow-up requests
+  scaleDownDelaySeconds: 300
   env: {}
   # Optional: override image only if running as local pod (not required for Ollama provider)
   # image: "192.168.1.13:5000/fluxibri-raptor-mini:latest"
