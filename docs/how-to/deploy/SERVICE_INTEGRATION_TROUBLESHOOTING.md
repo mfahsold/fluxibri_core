@@ -1,7 +1,7 @@
 # Service Integration Troubleshooting Guide
 
 **Status**: ✅ Comprehensive troubleshooting reference
-**Version**: 1.0 (2025-11-09)
+**Version**: 1.0 (2025-11-18)
 **Audience**: DevOps, SREs, operations teams
 **Scope**: Open WebUI, n8n, ComfyUI, KubeAI, Prometheus, Grafana
 
@@ -128,8 +128,8 @@ kubectl top pod <model-pod> -n kubeai-system
 kubectl logs <model-pod> -n kubeai-system | tail -20
 
 # Check HTTP timeout in Open WebUI config
-kubectl get configmap -n default | grep webui
-kubectl get configmap open-webui-config -o yaml
+kubectl get configmap -n kubeai-system | grep openwebui
+kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml
 
 # Look for: "timeout", "read_timeout", or similar
 ```
@@ -188,7 +188,7 @@ kubectl exec -it <open-webui-pod> -- \
   curl https://searxng.fluxibri.lan/search?q=test --insecure
 
 # Check configuration
-kubectl get configmap open-webui-config -o yaml | grep -i searx
+kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml | grep -i searx
 ```
 
 **Fix**:
@@ -457,7 +457,7 @@ Root causes:
 kubectl get pods -n default | grep comfyui
 
 # Check Open WebUI configuration
-kubectl get configmap open-webui-config -o yaml | grep -i comfy
+kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml | grep -i comfy
 
 # Test endpoint from Open WebUI pod
 kubectl exec -it <open-webui-pod> -- \
@@ -469,8 +469,8 @@ kubectl exec -it <open-webui-pod> -- \
 
 **Fix**:
 ```bash
-# Option 1: Update Open WebUI config
-# In open-webui-config.json:
+# Option 1: Update Open WebUI seed
+# Edit deploy/k3s/bases/openwebui/openwebui-config-seed.json:
 # "images": {
 #   "engine": "comfyui",
 #   "enabled": true
@@ -478,6 +478,7 @@ kubectl exec -it <open-webui-pod> -- \
 # "comfyui": {
 #   "url": "https://comfyui.fluxibri.lan"
 # }
+# Then rerun scripts/ops/seed_openwebui_config.sh (or re-apply the overlay)
 
 # Option 2: Redeploy with correct config
 kubectl rollout restart deployment/open-webui -n default

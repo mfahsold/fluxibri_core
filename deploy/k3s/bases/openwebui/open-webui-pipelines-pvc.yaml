@@ -1,0 +1,19 @@
+---
+# PersistentVolumeClaim for Open WebUI Pipelines
+# Purpose: Storage for Open WebUI pipelines functionality
+# Storage: 2Gi local-path (sufficient for pipeline configs and cache)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: open-webui-pipelines
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: open-webui
+    app.kubernetes.io/component: pipelines
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi

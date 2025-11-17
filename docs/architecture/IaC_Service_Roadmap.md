@@ -1,7 +1,7 @@
 ---
 title: "IaC Roadmap for Fluxibri Core Services"
 summary: "Strategic plan to treat KubeAI, Open WebUI, n8n, and ComfyUI as fully declarative infrastructure with room for future services."
-updated: 2025-11-17
+updated: 2025-11-18
 ---
 
 ## Why this exists
@@ -20,7 +20,7 @@ All four already have manifests, but they live in different subtrees, depend on 
 | Area | Repository location | Notes |
 |------|---------------------|-------|
 | KubeAI core services | `deploy/k3s/kubeai-*.yaml`, `deploy/k3s/orchestrator.yaml`, `deploy/k3s/worker-*.yaml` | Split by component; some files duplicated between CPU and GPU variants. |
-| Open WebUI | `deploy/k3s/open-webui-*.yaml`, `deploy/k3s/open-webui-config.json` | Deployment + ingress + config JSON stored separately. |
+| Open WebUI | `deploy/k3s/bases/openwebui/*`, `deploy/k3s/overlays/*` | Deployment, ingress, pipelines PVC, and DB seed/job are now bundled via the base; legacy standalone JSON is deprecated. |
 | n8n | `deploy/k3s/n8n.yaml`, `deploy/k3s/n8n-config.yaml`, `deploy/k3s/n8n-worker.yaml` | Includes Postgres + ConfigMaps, but workflow exports live in `infra/n8n/`. |
 | ComfyUI | `deploy/k3s/comfyui-keda-deployment.yaml`, `deploy/k3s/keda-comfyui-*.yaml`, `deploy/k3s/jobs/` | KEDA HTTP scaler, PVC jobs, ROCm env baked in manifests. |
 | Service helper script | `scripts/ops/service_config_apply.sh` | Convenience wrapper; **not** the long-term IaC interface. |

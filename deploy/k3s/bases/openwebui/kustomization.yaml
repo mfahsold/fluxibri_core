@@ -2,6 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - open-webui-deployment.yaml
+  - open-webui-pipelines-pvc.yaml
   - open-webui-config-seed-job.yaml
 configMapGenerator:
   - name: openwebui-config-seed

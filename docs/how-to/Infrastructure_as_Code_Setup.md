@@ -27,7 +27,7 @@ That's it! Everything is configured automatically.
 | Component | Configuration | Location |
 |-----------|---------------|----------|
 | **SearxNG** | Optimized engines, weights, parallel processing | `deploy/compose/searxng/settings.yml` |
-| **Open WebUI** | RAG, web search, context length, chunking | `docker-compose.yml` env vars |
+| **Open WebUI** | RAG, web search, context length, chunking | `deploy/k3s/bases/openwebui/openwebui-config-seed.json` (Kustomize) + `docker-compose.yml` (legacy) |
 | **Intelligent Search** | Query classification, parallel execution | Go code + Docker env |
 | **System Prompts** | Research-backed templates | `deploy/configs/system_prompts_rag.md` |
 | **Environment** | All optimal defaults | `.env.example` → `.env` |
@@ -177,7 +177,7 @@ fluxibri_core/
 ├── docker-compose.yml              # Service orchestration
 ├── deploy/
 │   ├── configs/
-│   │   ├── open-webui-config.json # Open WebUI configuration
+│   │   ├── open-webui-config.json # Legacy Compose template (kept for reference)
 │   │   └── system_prompts_rag.md  # Optimized system prompts
 │   ├── compose/
 │   │   ├── searxng/
@@ -185,6 +185,10 @@ fluxibri_core/
 │   │   └── scripts/
 │   │       └── init-open-webui.sh # Auto-initialization script
 │   └── k3s/
+│       ├── bases/
+│       │   └── openwebui/
+│       │       ├── openwebui-config-seed.json # Declarative DB seed
+│       │       └── open-webui-config-seed-job.yaml # Seeder Job + PVC wiring
 │       └── searxng/                # Helm chart for K8s
 └── pkg/webresearch/intelligent/   # Intelligent search code
 ```

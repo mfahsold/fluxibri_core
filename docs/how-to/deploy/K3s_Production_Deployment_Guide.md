@@ -1,7 +1,7 @@
 ---
 title: "K3s Production Deployment Guide"
 summary: "Canonical guide for deploying Fluxibri on a K3s cluster, including Open WebUI and SearxNG with idempotent configuration."
-updated: 2025-11-04
+updated: 2025-11-18
 ---
 
 # K3s Production Deployment Guide
@@ -36,64 +36,73 @@ graph TD
     A -- HTTPS --> B;
 ```
 
-## 2. Open WebUI: Idempotent Configuration (The Right Way)
+## 2. Open WebUI: Idempotent Configuration (Kustomize-Managed)
 
-A key challenge with Open WebUI is its `PersistentConfig` pattern, where it saves settings to a database on first launch and then ignores subsequent environment variable changes. This breaks the "Infrastructure as Code" principle.
+Open WebUI still persists settings to SQLite, but we now manage the seed state entirely through the Open WebUI Kustomize base. The base wires:
 
-The correct, idempotent solution is to force Open WebUI to read from a file at every startup.
+- `openwebui-config-seed.json` (desired defaults)
+- ConfigMaps generated from that JSON + the seeder script
+- A `Job` (`openwebui-config-seed`) that mounts the PVC and applies the seed into `webui.db`
 
-### Step 2.1: Create the Configuration File
+### Step 2.1: Edit the Seed JSON
 
-Create a file named `open-webui-config.json` that contains all necessary settings. This file becomes the single source of truth.
+Update `deploy/k3s/bases/openwebui/openwebui-config-seed.json` with the defaults you want each time the stack comes up. Example:
 
 ```json
 {
-  "openai_api_base_url": "http://kubeai/openai/v1",
-  "openai_api_key": "not-used",
-  "enable_openai_api": true,
-  "enable_ollama_api": false,
-  "web_search_enabled": true,
-  "web_search_engine": "searxng",
-  "web_search_searxng_base_url": "http://searxng:8080"
+  "ui": {
+    "enable_raptor_mini_preview": true,
+    "enable_signup": false
+  },
+  "providers": {
+    "kubeai": {
+      "type": "openai",
+      "name": "KubeAI",
+      "base_url": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1",
+      "api_key": ""
+    }
+  },
+  "models": [
+    {
+      "name": "raptor-mini",
+      "meta": {
+        "provider": "openai",
+        "provider_model_id": "qwen2.5:1.5b-instruct-q4_K_M",
+        "provider_name": "kubeai"
+      },
+      "params": {
+        "context_window": 16384
+      }
+    }
+  ]
 }
 ```
-*File location: `deploy/k3s/open-webui-config.json`*
 
-### Step 2.2: Create a Kubernetes ConfigMap
+### Step 2.2: Apply the Overlay (ConfigMaps + Job auto-generated)
 
-Load this file into a Kubernetes `ConfigMap`. This makes the configuration a manageable object within the cluster.
-
-```bash
-kubectl create configmap open-webui-config \
-  --from-file=deploy/k3s/open-webui-config.json \
-  -n kubeai-system
-```
-
-### Step 2.3: Mount the ConfigMap via Helm
-
-Update the `kubeai` Helm release to mount the `ConfigMap` as a file into the Open WebUI pod and set the environment variable that tells the application to use it.
-
-This is the most critical step. Add the following to your `helm upgrade` command or `values.yaml`:
+`deploy/k3s/bases/openwebui/kustomization.yaml` includes two `configMapGenerator` blocks (seed + script) and the seeding `Job`. Simply apply the overlay of your choice and the manifests are reconciled:
 
 ```bash
-helm upgrade kubeai kubeai/kubeai -n kubeai-system \
-  --reuse-values \
-  --set open-webui.extraVolumes[0].name=config-json \
-  --set open-webui.extraVolumes[0].configMap.name=open-webui-config \
-  --set open-webui.extraVolumeMounts[0].name=config-json \
-  --set open-webui.extraVolumeMounts[0].mountPath=/app/backend/data/config.json \
-  --set open-webui.extraVolumeMounts[0].subPath=open-webui-config.json \
-  --set-string open-webui.extraEnv[0].name=OLLAMA_WEBUI_CONFIG_FILE \
-  --set-string open-webui.extraEnv[0].value=/app/backend/data/config.json
+kubectl apply -k deploy/k3s/overlays/prod
+# or scripts/ops/service_config_apply.sh --overlay prod
 ```
 
-### Step 2.4: Force a Pod Restart
+Kustomize will build:
+- `ConfigMap/openwebui-config-seed`
+- `ConfigMap/openwebui-config-seeder-script`
+- `Job/openwebui-config-seed` (mounts the `open-webui` PVC and rewrites `webui.db`)
 
-Changes to `ConfigMaps` or `Secrets` mounted as files do not automatically trigger a pod restart. You must force one to ensure the new configuration is loaded.
+### Step 2.3: Re-run the Seeder Manually (Optional)
+
+If you modify the JSON and want to re-apply without a full overlay rollout, run the helper script:
 
 ```bash
-kubectl rollout restart statefulset/open-webui -n kubeai-system
+scripts/ops/seed_openwebui_config.sh deploy/k3s/bases/openwebui/openwebui-config-seed.json
 ```
+
+This script recreates both ConfigMaps, patches the Job with the cluster-specific node name when needed, and tails the Job logs until completion.
+
+> Legacy note: `deploy/configs/open-webui-config.json` still exists for docker-compose workflows, but the K3s path described above is now canonical.
 
 ## 3. SearxNG Web Search Integration
 
@@ -132,7 +141,7 @@ Install the local Helm chart into your cluster.
 helm install searxng deploy/k3s/searxng --namespace kubeai-system
 ```
 
-The SearxNG instance is now available at the internal Kubernetes DNS address `http://searxng:8080`, which is what we used in the `open-webui-config.json` file.
+The SearxNG instance is now available at the internal Kubernetes DNS address `http://searxng:8080`, which matches the provider entry in `deploy/k3s/bases/openwebui/openwebui-config-seed.json`.
 
 ## 4. Network Access (NodePort)
 

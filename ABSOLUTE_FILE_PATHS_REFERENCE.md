@@ -12,10 +12,12 @@
 
 ### Open WebUI Configuration
 ```
-/home/codeai/fluxibri_core/deploy/configs/open-webui-config.json           (JSON config)
-/home/codeai/fluxibri_core/deploy/k3s/open-webui-config.json               (Duplicate)
+/home/codeai/fluxibri_core/deploy/k3s/bases/openwebui/openwebui-config-seed.json   (Kustomize-managed DB seed)
+/home/codeai/fluxibri_core/deploy/k3s/bases/openwebui/open-webui-config-seed-job.yaml (Job wiring seed config)
+/home/codeai/fluxibri_core/deploy/k3s/bases/openwebui/open-webui-pipelines-pvc.yaml   (Pipelines PVC via base)
 /home/codeai/fluxibri_core/deploy/k3s/ingress-openwebui.yaml              (Kubernetes)
 /home/codeai/fluxibri_core/deploy/k3s/kubeai-values-open-webui-enhanced.yaml
+/home/codeai/fluxibri_core/deploy/configs/open-webui-config.json           (Legacy JSON template; retained for reference)
 ```
 
 ### n8n Configuration

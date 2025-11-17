@@ -26,11 +26,14 @@
 
 ### Location & Files
 ```
-/home/codeai/fluxibri_core/deploy/configs/open-webui-config.json          (JSON config)
-/home/codeai/fluxibri_core/deploy/k3s/ingress-openwebui.yaml             (Ingress)
-/home/codeai/fluxibri_core/deploy/k3s/kubeai-values-open-webui-enhanced.yaml  (Helm)
-/home/codeai/fluxibri_core/.env.example                                   (Line 179-221, 978-1350)
-/home/codeai/fluxibri_core/.env                                           (Line 179-221, 978-1350)
+/home/codeai/fluxibri_core/deploy/k3s/bases/openwebui/openwebui-config-seed.json    (Kustomize-managed DB seed)
+/home/codeai/fluxibri_core/deploy/k3s/bases/openwebui/open-webui-config-seed-job.yaml (Seed Job wiring)
+/home/codeai/fluxibri_core/deploy/k3s/bases/openwebui/open-webui-pipelines-pvc.yaml   (Pipelines storage)
+/home/codeai/fluxibri_core/deploy/configs/open-webui-config.json                     (Legacy JSON template for Compose)
+/home/codeai/fluxibri_core/deploy/k3s/ingress-openwebui.yaml                         (Ingress)
+/home/codeai/fluxibri_core/deploy/k3s/kubeai-values-open-webui-enhanced.yaml         (Helm)
+/home/codeai/fluxibri_core/.env.example                                              (Line 179-221, 978-1350)
+/home/codeai/fluxibri_core/.env                                                      (Line 179-221, 978-1350)
 ```
 
 ### Endpoints & Configuration
@@ -44,7 +47,38 @@
 
 ### Configuration Details
 
-**open-webui-config.json** (Production K3s):
+**openwebui-config-seed.json** (Kustomize base):
+```json
+{
+  "ui": {
+    "enable_raptor_mini_preview": true,
+    "enable_signup": false
+  },
+  "providers": {
+    "kubeai": {
+      "type": "openai",
+      "name": "KubeAI",
+      "base_url": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1",
+      "api_key": ""
+    }
+  },
+  "models": [
+    {
+      "name": "raptor-mini",
+      "meta": {
+        "provider": "openai",
+        "provider_model_id": "qwen2.5:1.5b-instruct-q4_K_M",
+        "provider_name": "kubeai"
+      },
+      "params": {
+        "context_window": 16384
+      }
+    }
+  ]
+}
+```
+
+**open-webui-config.json** (Legacy manual template):
 ```json
 {
   "enable_openai_api": true,
@@ -246,12 +280,14 @@ KUBEAI_ENDPOINT=https://kubeai.fluxibri.lan
 **Context**: K3s production (Ingress-based)  
 **Issue**: Different from example, machine-specific
 
-#### Location 3: open-webui-config.json (Line 6)
+#### Location 3: openwebui-config-seed.json (Line 6)
 ```json
-"openai_api_base_url": "https://kubeai.fluxibri.lan/openai/v1"
+"base_url": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
 ```
-**Context**: Hardcoded for K3s production  
-**Issue**: Not environment-variable driven
+**Context**: Declarative seed consumed by the Open WebUI Kustomize base  
+**Issue**: Cluster-local URL is correct for pods, but overlays should eventually template it from `environments/<env>/values.yaml`
+
+> Legacy note: `deploy/configs/open-webui-config.json` remains for docker-compose workflows but is no longer applied in K3s.
 
 #### Location 4: docker-compose.yml (Line 200)
 ```yaml
@@ -416,7 +452,7 @@ Status: PARTIALLY DOCUMENTED
 ### ✅ FULLY IMPLEMENTED
 | Component | Location | Status | Integration |
 |-----------|----------|--------|-------------|
-| **Open WebUI** | deploy/configs/open-webui-config.json | ✅ Complete | KubeAI integrated |
+| **Open WebUI** | deploy/k3s/bases/openwebui/* | ✅ Complete | Base + overlays manage config seed + PVC |
 | **n8n** | deploy/k3s/n8n.yaml | ✅ Complete manifest | PostgreSQL, ingress ready |
 | **KubeAI** | ingress-kubeai.yaml | ✅ Ingress deployed | 8 models, autoscaling |
 | **Docker Compose** | deploy/compose/docker-compose.yml | ✅ Fully configured | Ollama, Redis, searxng |
@@ -428,7 +464,7 @@ Status: PARTIALLY DOCUMENTED
 | **ComfyUI** | deploy/k3s/comfyui-gpu.yaml | ✅ Template | Not deployed (GPU required) |
 | **KubeAI Endpoint** | Multiple files | ✅ Defined | Fragmented, not unified |
 | **n8n Integration** | docs/how-to/n8n_*.md | ✅ Documented | Not tested end-to-end |
-| **Open WebUI Config** | open-webui-config.json + .env | ✅ Mixed approach | Dual configuration |
+| **Open WebUI Config** | openwebui-config-seed.json + overlays | ✅ Kustomize-first | Legacy JSON retained for Compose |
 
 ### ❌ MISSING/INCOMPLETE
 | Component | Expected | Current | Impact |
@@ -449,9 +485,9 @@ Status: PARTIALLY DOCUMENTED
    - Document in git commit
 
 2. **Unify KUBEAI_ENDPOINT** (30 min)
-   - Create single source of truth in .env
-   - Update open-webui-config.json to use env var
-   - Document in ARCHITECTURE.md
+  - Create single source of truth in .env
+  - Template `deploy/k3s/bases/openwebui/openwebui-config-seed.json` from that value (legacy `open-webui-config.json` only for Compose)
+  - Document in ARCHITECTURE.md
 
 3. **Add Docker Compose n8n** (20 min)
    - Copy n8n.yaml to docker-compose format
@@ -492,7 +528,8 @@ Status: PARTIALLY DOCUMENTED
 -rw-rw-r--  66KB    .env                          (Production defaults)
 -rw-rw-r--  66KB    .env.example                  (Template)
 -rw-rw-r--  2.7KB   .env.local                    (Machine overrides - gitignored)
--rw-rw-r--  2KB     deploy/configs/open-webui-config.json
+-rw-rw-r--  2KB     deploy/k3s/bases/openwebui/openwebui-config-seed.json   (Kustomize seed)
+-rw-rw-r--  2KB     deploy/configs/open-webui-config.json                   (Legacy Compose template)
 -rw-rw-r--  20KB    deploy/k3s/kubeai-models-optimized.yaml
 -rw-rw-r--  15KB    deploy/k3s/ingress-services-consolidated.yaml
 ```

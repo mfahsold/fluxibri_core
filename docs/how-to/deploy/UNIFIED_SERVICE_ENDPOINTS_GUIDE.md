@@ -455,10 +455,10 @@ All services follow this hierarchy (highest to lowest priority):
 
 **Example for Open WebUI**:
 ```bash
-# Priority 1 (highest): Kubernetes ConfigMap
-kubectl create configmap openwebui-config --from-file=open-webui-config.json
+# Priority 1 (highest): Kustomize-generated ConfigMaps + Job
+kubectl apply -k deploy/k3s/overlays/prod  # includes openwebui-config-seed + seeding job
 
-# Priority 2: Helm values (deploy/k3s/kubeai-values-open-webui-enhanced.yaml)
+# Priority 2: Helm values / overlay patches (deploy/k3s/kubeai-values-open-webui-enhanced.yaml)
 openaiBaseApiUrl: https://kubeai.fluxibri.lan/openai/v1
 
 # Priority 3: .env.local (developer override)
@@ -537,10 +537,10 @@ kubectl exec -it <pod-name> -- \
 - `prometheus-stack-values.yaml` - Monitoring configuration
 - `kubeai-models-optimized.yaml` - Model deployment details
 - `ingress-services-consolidated.yaml` - Ingress rules reference
-- `open-webui-config.json` - Open WebUI detailed configuration
+- `deploy/k3s/bases/openwebui/openwebui-config-seed.json` - Open WebUI seed configuration
 
 ---
 
 **Version**: 1.0
-**Last Updated**: 2025-11-09
+**Last Updated**: 2025-11-18
 **Status**: ✅ Production Ready

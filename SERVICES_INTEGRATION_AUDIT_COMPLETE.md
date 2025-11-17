@@ -1,7 +1,7 @@
 # Services Integration Audit - Complete Report
 
 **Status**: ✅ **COMPREHENSIVE AUDIT COMPLETE**
-**Date**: 2025-11-09
+**Date**: 2025-11-18
 **Reviewed Services**: Open WebUI, n8n, ComfyUI, KubeAI, Prometheus, Grafana
 **Classification**: Critical infrastructure analysis + documentation consolidation
 
@@ -33,7 +33,7 @@ Completed comprehensive audit of Fluxibri services integration. Found that infra
 - ✅ Helm values configured: `kubeai-values-open-webui-enhanced.yaml`
 - ✅ K3s ingress deployed: `ingress-openwebui.yaml`
 - ✅ Docker Compose: Works with API server (port 8100)
-- ✅ Config JSON: `deploy/configs/open-webui-config.json`
+- ✅ Kustomize seed: `deploy/k3s/bases/openwebui/openwebui-config-seed.json` (legacy `deploy/configs/open-webui-config.json` kept for Compose)
 
 **KubeAI Integration**:
 ```
@@ -147,7 +147,7 @@ Command-R:   3-8 tok/sec (A100) with function calling
 5 Different KUBEAI_ENDPOINT Values:
   1. .env.example (line 762): http://localhost:8080
   2. .env.local (line 78): https://kubeai.fluxibri.lan
-  3. open-webui-config.json (line 85): https://kubeai.fluxibri.lan/openai/v1
+  3. openwebui-config-seed.json (line 8): http://kubeai.kubeai-system.svc.cluster.local/openai/v1
   4. kubeai-values-*.yaml: https://kubeai.fluxibri.lan/openai/v1
   5. docker-compose.yml: http://api_server:8100/v1
 
@@ -243,7 +243,7 @@ All services follow this precedence (highest to lowest):
 
 Example for Open WebUI:
   ENV var OPENAI_API_BASE_URL
-  → ConfigMap open-webui-config.json
+  → ConfigMap openwebui-config-seed
   → Helm values: openaiBaseApiUrl
   → .env.example default
   → Application default

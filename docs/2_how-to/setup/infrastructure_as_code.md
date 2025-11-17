@@ -157,7 +157,7 @@ fluxibri_core/
 │
 ├── deploy/
 │   ├── configs/
-│   │   ├── open-webui-config.json   # WebUI configuration
+│   │   ├── open-webui-config.json   # Legacy Compose template (kept for reference)
 │   │   └── system_prompts_rag.md    # Optimized prompts
 │   ├── compose/
 │   │   ├── searxng/
@@ -165,6 +165,8 @@ fluxibri_core/
 │   │   └── scripts/
 │   │       └── init-open-webui.sh   # Auto-init script
 │   └── k3s/
+│       ├── bases/
+│       │   └── openwebui/            # Kustomize base (seed + job)
 │       └── searxng/                  # Kubernetes Helm chart
 │
 ├── pkg/webresearch/intelligent/      # Intelligent search code
