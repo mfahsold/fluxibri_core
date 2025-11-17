@@ -8,6 +8,15 @@
 #     -n kubeai-system \
 #     -f kubeai-values-open-webui-enhanced.yaml
 
+tolerations:
+  - key: fluxibri.dev/deny-models
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
 open-webui:
   enabled: true
   replicaCount: 1
