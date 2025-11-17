@@ -34,6 +34,23 @@ prometheusOperator:
       cpu: 100m
       memory: 128Mi
 
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node.fluxibri.dev/tier
+                operator: In
+                values:
+                  - services
+                  - control
+
+  tolerations:
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+
   # TLS configuration
   tls:
     enabled: false  # Set to true in production
@@ -129,6 +146,24 @@ prometheus:
         cpu: 500m
         memory: 512Mi
 
+    # Run Prometheus on the Raspberry Pi service tier for resilience.
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: node.fluxibri.dev/tier
+                  operator: In
+                  values:
+                    - services
+                    - control
+
+    tolerations:
+      - key: fluxibri.dev/deny-models
+        operator: Equal
+        value: "true"
+        effect: NoSchedule
+
     # Pod disruption budget (prevent accidental termination)
     podDisruptionBudget:
       enabled: true
@@ -161,6 +196,13 @@ prometheus:
     # Remote storage (optional: for long-term retention)
     # remoteWrite: []
     # remoteRead: []
+
+  # Enables meta-monitoring (Prometheus scraping its own metrics)
+  monitor:
+    enabled: true
+    interval: 30s
+    labels:
+      release: kube-prometheus-stack
 
 # =============================================================================
 # AlertManager Configuration
@@ -245,6 +287,26 @@ grafana:
   adminUser: admin
   adminPassword: Ham2025c0deA1  # Change this!
 
+  env:
+    GF_SECURITY_SECRET_KEY: Ham2025c0deA1
+
+  tolerations:
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node.fluxibri.dev/tier
+                operator: In
+                values:
+                  - services
+                  - control
+
   # Persistence for dashboards and datasources
   persistence:
     enabled: true
@@ -263,9 +325,7 @@ grafana:
     ingressClassName: traefik  # K3s default ingress
     hosts:
       - grafana.fluxibri.lan
-    tls:
-      enabled: false  # Set to true for HTTPS
-      issuer: letsencrypt-prod
+    tls: []  # Helm expects a list; fill with {hosts, secretName} entries when enabling
 
   # =========================================================================
   # Grafana Provisioning
@@ -301,11 +361,15 @@ grafana:
   datasources:
     datasources.yaml:
       apiVersion: 1
+      deleteDatasources:
+        - name: Prometheus
+          orgId: 1
       datasources:
         - name: Prometheus
           type: prometheus
           url: http://prometheus-operated.monitoring.svc.cluster.local:9090
           access: proxy
+          uid: fluxibri-prom
           isDefault: true
           editable: false
 
@@ -324,7 +388,7 @@ grafana:
     security:
       admin_user: admin
       disable_gravatar: true
-      secret_key: change-me-in-production  # Change this!
+      secret_key: ${GF_SECURITY_SECRET_KEY}
 
     # Session
     session:
@@ -360,6 +424,23 @@ grafana:
 kubeStateMetrics:
   enabled: true
 
+  tolerations:
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node.fluxibri.dev/tier
+                operator: In
+                values:
+                  - services
+                  - control
+
   resources:
     limits:
       cpu: 200m
@@ -379,6 +460,12 @@ kubeStateMetrics:
 nodeExporter:
   enabled: true
 
+  tolerations:
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+
   resources:
     limits:
       cpu: 200m
@@ -386,17 +473,6 @@ nodeExporter:
     requests:
       cpu: 100m
       memory: 64Mi
-
-# =============================================================================
-# Service Monitor: Prometheus (scrape Prometheus itself)
-# =============================================================================
-# Enables meta-monitoring (Prometheus scraping its own metrics)
-prometheus:
-  monitor:
-    enabled: true
-    interval: 30s
-    labels:
-      release: kube-prometheus-stack
 
 # =============================================================================
 # Kubelets (K3s nodes)
