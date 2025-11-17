@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build go1.24
+//go:build go1.25
 
 package flightrecorder
 
