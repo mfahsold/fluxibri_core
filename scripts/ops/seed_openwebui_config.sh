@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SEED_FILE=${1:-deploy/k3s/openwebui-config-seed.json}
+SEED_FILE=${1:-deploy/k3s/bases/openwebui/openwebui-config-seed.json}
 NAMESPACE=${K8S_NS:-kubeai-system}
-JOB_MANIFEST=deploy/k3s/openwebui-config-seed-job.yaml
+JOB_MANIFEST=deploy/k3s/bases/openwebui/open-webui-config-seed-job.yaml
 
 if ! command -v kubectl &> /dev/null; then
   echo "kubectl not found. Please install and configure kubectl context for the cluster."

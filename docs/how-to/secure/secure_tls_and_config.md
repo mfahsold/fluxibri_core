@@ -1,7 +1,7 @@
 ---
 title: "Secure the cluster with TLS and seed Open WebUI default config"
 summary: "Guides for enabling TLS for external and internal services and automating persistent Open WebUI config"
-updated: 2025-11-14
+updated: 2025-11-18
 ---
 
 # Secure TLS + Open WebUI seeding (Idempotent)
@@ -22,7 +22,7 @@ We take a pragmatic approach:
 
 - For production: install `cert-manager` and use `letsencrypt-prod` ClusterIssuer. Configure the Ingress TLS as `fluxibri-wildcard-tls` as the repo already does.
 - For local development: run `scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.kubeai-system.svc.cluster.local,open-webui"` to generate a CA and server cert, and create K8s Secrets for the cluster.
-- Use `scripts/ops/seed_openwebui_config.sh` to upload an idempotent JSON seed (`deploy/k3s/openwebui-config-seed.json`) to the cluster and run a short Job that patches the `webui.db` safely.
+- Open WebUI overlays now bundle the config seed ConfigMaps and Job via Kustomize, so `scripts/ops/service_config_apply.sh` automatically keeps them in sync. Use `scripts/ops/seed_openwebui_config.sh` only when you need to re-run the Job manually; it still reads the same JSON at `deploy/k3s/bases/openwebui/openwebui-config-seed.json`.
 
 ---
 
@@ -37,8 +37,8 @@ We take a pragmatic approach:
 ## Files we added
 
 - `scripts/ops/generate_local_certs.sh` — Idempotent script to create a CA and server certificate(s) and optionally create Kubernetes TLS secrets. Intended for local/dev.
-- `deploy/k3s/openwebui-config-seed.json` — Seed config JSON that you can edit to set desired defaults (the example enables a `raptor-mini` model and UI flag).
-- `deploy/k3s/openwebui-config-seed-job.yaml` — A `Job` resource which mounts the `open-webui` PVC and applies the JSON seed into `webui.db`.
+- `deploy/k3s/bases/openwebui/openwebui-config-seed.json` — Seed config JSON that you can edit to set desired defaults (the example enables a `raptor-mini` model and UI flag).
+- `deploy/k3s/bases/openwebui/open-webui-config-seed-job.yaml` — A `Job` resource which mounts the `open-webui` PVC and applies the JSON seed into `webui.db`.
 - `scripts/ops/openwebui_db_seeder.py` — Python script run inside the Job that merges JSON into `webui.db` safely.
 - `scripts/ops/seed_openwebui_config.sh` — Wrapper to create config maps and kick off the Job.
 
@@ -90,7 +90,7 @@ This will:
 
 ## Seeding Open WebUI Config (Idempotent, DB-backed)
 
-1. Edit the seed JSON in `deploy/k3s/openwebui-config-seed.json` to your desired defaults. Example (already present in the repo):
+1. Edit the seed JSON in `deploy/k3s/bases/openwebui/openwebui-config-seed.json` to your desired defaults. Example (already present in the repo):
 
 ```json
 {
@@ -111,7 +111,7 @@ This will:
 2. Apply the seed by running the wrapper script (it creates a ConfigMap with the seed and the seeder script, applies the job, and waits):
 
 ```bash
-scripts/ops/seed_openwebui_config.sh deploy/k3s/openwebui-config-seed.json
+scripts/ops/seed_openwebui_config.sh deploy/k3s/bases/openwebui/openwebui-config-seed.json
 ```
 
 3. The job will merge the `ui` and `models` settings into `webui.db` in an idempotent manner (it updates or inserts as needed). It also supports re-runs; it only applies when there's a change.
@@ -120,11 +120,11 @@ scripts/ops/seed_openwebui_config.sh deploy/k3s/openwebui-config-seed.json
 
 ## Enabling Raptor mini (Preview) for all Clients
 
-1. Add the `raptor-mini` model entry to the `deploy/k3s/openwebui-config-seed.json` file under `models` as shown above.
+1. Add the `raptor-mini` model entry to the `deploy/k3s/bases/openwebui/openwebui-config-seed.json` file under `models` as shown above.
 2. Run the seed script:
 
 ```bash
-scripts/ops/seed_openwebui_config.sh deploy/k3s/openwebui-config-seed.json
+scripts/ops/seed_openwebui_config.sh deploy/k3s/bases/openwebui/openwebui-config-seed.json
 ```
 
 3. Refresh Open WebUI in the browser. If the entry is invalid or cannot be routed (the provider doesn't have the model), the UI will ignore it and the model will not be visible. Use the KubeAI Gateway to verify the model is available first:

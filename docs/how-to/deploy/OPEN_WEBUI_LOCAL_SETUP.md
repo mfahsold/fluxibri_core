@@ -266,11 +266,11 @@ scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.k
 
 The Open WebUI `webui.db` persists the configuration and many settings are ignored after initial startup. To keep everything consistent and idempotent in infra-as-code, we provide a seeding job that merges a JSON file into `webui.db` safely.
 
-1. Edit `deploy/k3s/openwebui-config-seed.json` to include the default UI settings and models you want pre-registered (for example `raptor-mini`).
-2. Run the wrapper script that will create the configmap and run a job: 
+1. Edit `deploy/k3s/bases/openwebui/openwebui-config-seed.json` to include the default UI settings and models you want pre-registered (for example `raptor-mini`). This file is now wired directly into the Open WebUI Kustomize base so normal overlay applies automatically generate the ConfigMaps and Job.
+2. Run the wrapper script if you need to trigger the Job manually (for example, to force a reseed without redeploying the overlay): 
 
 ```bash
-scripts/ops/seed_openwebui_config.sh deploy/k3s/openwebui-config-seed.json
+scripts/ops/seed_openwebui_config.sh deploy/k3s/bases/openwebui/openwebui-config-seed.json
 ```
 
 3. The job merges UI settings and model records into the database in an idempotent way and can be re-run whenever you need to add new defaults.

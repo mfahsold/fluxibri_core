@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **Tooling**: Added a `kustomize-lint` pre-commit hook plus a reusable installer script (`scripts/install/install_kustomize_tools.sh`) so `kustomize` and `kubeconform` are auto-provisioned before linting the dev/prod overlays; CI now exercises the same `make kustomize-lint` target to keep manifests drift-free.
+
 - Monitoring: Stabilized Prometheus on mixed arch cluster
   - Fixed `.env.local` formatting issues causing `monitoring_sync.sh` to fail; added Prometheus pin + storage vars (`FLUXIBRI_MON_PROM_NODE_HOSTNAME`, `FLUXIBRI_MON_PROM_STORAGE_CLASS`, `FLUXIBRI_MON_PROM_STORAGE_SIZE`).
   - Patched Prometheus CR to pin to `codeai-fluxibriserver`, add PVC (20Gi, `local-path`), and tolerate GPU taints (`nvidia.com/gpu`, `amd.com/gpu`).

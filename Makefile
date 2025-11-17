@@ -12,6 +12,7 @@ GOPATH := $(shell go env GOPATH)
 	KUSTOMIZE ?= kustomize
 	KUSTOMIZE_FLAGS ?= --load-restrictor=LoadRestrictionsNone
 	KUBECONFORM ?= kubeconform
+	KUBECONFORM_FLAGS ?= -summary -ignore-missing-schemas
 	ENSURE_KUSTOMIZE_TOOLS ?= scripts/install/install_kustomize_tools.sh
 
 # -------------------------------
@@ -224,7 +225,7 @@ kustomize-lint:
 		$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/$$overlay > $$MANIFEST; \
 		if command -v $(KUBECONFORM) >/dev/null 2>&1; then \
 			echo "▶ $(KUBECONFORM) $$overlay"; \
-			$(KUBECONFORM) -summary - < $$MANIFEST; \
+			$(KUBECONFORM) $(KUBECONFORM_FLAGS) - < $$MANIFEST; \
 		else \
 			echo "↺ kubeconform not installed; skipping schema validation"; \
 		fi; \

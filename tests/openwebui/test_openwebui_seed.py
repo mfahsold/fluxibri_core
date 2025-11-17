@@ -9,7 +9,7 @@ def load_json(path):
 
 def test_seed_json_contains_raptor_mini():
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-    seed_path = os.path.join(repo_root, 'deploy', 'k3s', 'openwebui-config-seed.json')
+    seed_path = os.path.join(repo_root, 'deploy', 'k3s', 'bases', 'openwebui', 'openwebui-config-seed.json')
     assert os.path.exists(seed_path), f"Seed file not found: {seed_path}"
     seed = load_json(seed_path)
     models = seed.get('models', [])
