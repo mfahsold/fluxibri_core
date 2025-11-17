@@ -5,7 +5,7 @@ applyTo: "**/*.{go,py,sh}"
 
 ## Copilot & AI Agent Instructions for Fluxibri
 
-Use this as a concise, project-specific cheat sheet. The canonical rules live in `AGENTS.md`.
+Use this as a concise, project-specific cheat sheet for AI assistants working in this repo. The canonical, always-up-to-date rules live in `AGENTS.md`.
 
 ## Architecture (Essential Mental Model)
 
@@ -84,12 +84,19 @@ Orchestrator → Redis (6379) → Job queue, backend registry
 - Front matter is required: `title`, `summary`, `updated` (YYYY-MM-DD).
 - The `check-front-matter` pre-commit hook enforces this.
 
-## Integration Points
+## Integration & Deployment Points
 
 - **gRPC Service Communication**: Orchestrator (9000), Retriever (9001), Workers (ephemeral ports).
 - **TLS**: Quickstart auto-generates self-signed certs in `certs/`. Use `--insecure` for local dev if needed. See `pkg/grpcutil/credentials.go`.
 - **Redis Backbone** (port 6379): Job queues (`fluxibri:jobs:*`), node registry (`fluxibri:nodes:*`).
-- **Models/Files**: Models are in `/models/`, Warp-Core index files are in `context_builder/`.
+- **Models/Files**: Models live under `/models/` on hosts and `models/` in this repo; Warp-Core index files live in `context_builder/`.
+- **K3s + KubeAI + Traefik**: Production stack is a K3s cluster with KubeAI + Traefik ingress. HTTP entrypoints are defined via `deploy/k3s/*.yaml` (e.g. `deploy/k3s/kubeai-*.yaml`, `deploy/k3s/n8n.yaml`), and exposed through the `traefik` service in `kube-system`.
+
+For service-specific automation frontends:
+- **n8n**: K3s manifests live in `deploy/k3s/n8n.yaml`; workflows are exported into `infra/n8n/workflows/`. n8n + Postgres must be treated as a pair; keep DB PVC and n8n PVC pinned to the same node via labels (see `kubeai.org/role=n8n-host`).
+- **Open WebUI / MCPO**: K3s manifests under `deploy/k3s/open-webui*.yaml`; they front the API server and KubeAI gateway. Use these as a model for new UI frontends.
+
+External nginx/router configuration is **intentionally out-of-repo**; do not hardcode LAN hostnames or NodePorts in this repo—always go through Traefik ingress objects.
 
 ## Debugging & Troubleshooting
 

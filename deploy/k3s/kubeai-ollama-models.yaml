@@ -13,18 +13,20 @@
 apiVersion: kubeai.org/v1
 kind: Model
 metadata:
-  name: qwen2-5-0-5b-ollama
+  name: llmd-micro
   namespace: kubeai-system
   labels:
     app.kubernetes.io/name: kubeai
     app.kubernetes.io/component: model
     backend: ollama
     device: cpu
+    tier: micro
 spec:
   # Model metadata
   features:
     - TextGeneration
   owner: Qwen
+  # Backed by qwen2.5:0.5b in Ollama
   url: ollama://qwen2.5:0.5b      # Use Ollama registry (NOT hf:// - Ollama can't pull from HF directly)
   
   # Backend configuration
@@ -41,20 +43,22 @@ spec:
 apiVersion: kubeai.org/v1
 kind: Model
 metadata:
-  name: tinyllama-1-1b-ollama
+  name: llmd-small
   namespace: kubeai-system
   labels:
     app.kubernetes.io/name: kubeai
     backend: ollama
-    device: cpu
+    device: cpu-gpu
+    tier: small
 spec:
   features:
     - TextGeneration
-  owner: TinyLlama
-  url: ollama://tinyllama:1.1b    # Use Ollama registry (NOT hf:// - Ollama can't pull from HF directly)
+  owner: Qwen
+  # Backed by qwen2.5:7b in Ollama
+  url: ollama://qwen2.5:7b
   engine: OLlama
-  resourceProfile: cpu:1
+  resourceProfile: cpu:2
   minReplicas: 0                  # Scale from zero
-  maxReplicas: 2
-  targetRequests: 100
-  scaleDownDelaySeconds: 300
+  maxReplicas: 1
+  targetRequests: 50
+  scaleDownDelaySeconds: 600

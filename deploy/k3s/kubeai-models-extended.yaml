@@ -4,24 +4,28 @@
 # Created: 2025-11-05
 
 # ============================================================================
-# CODING MODELS
+# CODING MODELS (llmd-big / coding tier)
 # ============================================================================
 
 ---
 apiVersion: kubeai.org/v1
 kind: Model
 metadata:
-  name: qwen2-5-coder-7b
+  # Public logical ID exposed via /openai/v1/models and Open WebUI
+  # Big tier coding model
+  name: llmd-big
   namespace: kubeai-system
   labels:
     app.kubernetes.io/name: kubeai
     backend: ollama
     device: cpu-gpu
     model-type: coding
+    tier: big
 spec:
   features:
     - TextGeneration
   owner: Qwen
+  # Backed by qwen2.5-coder:7b in Ollama
   url: ollama://qwen2.5-coder:7b
   engine: OLlama
   resourceProfile: cpu:2          # 2 CPU cores, will switch to gpu:1 when GPU available
@@ -29,32 +33,12 @@ spec:
   maxReplicas: 1
   targetRequests: 50
   scaleDownDelaySeconds: 600      # 10 min keep-alive
-
----
-apiVersion: kubeai.org/v1
-kind: Model
-metadata:
-  name: deepseek-coder-6-7b
-  namespace: kubeai-system
-  labels:
-    app.kubernetes.io/name: kubeai
-    backend: ollama
-    device: cpu-gpu
-    model-type: coding
-spec:
-  features:
-    - TextGeneration
-  owner: DeepSeek
-  url: ollama://deepseek-coder:6.7b
-  engine: OLlama
-  resourceProfile: cpu:2
-  minReplicas: 0
-  maxReplicas: 1
-  targetRequests: 50
-  scaleDownDelaySeconds: 600
+  # NOTE: At the moment we intentionally expose only this single coding model
+  # as the "big" tier in Open WebUI. Additional coding models (e.g. DeepSeek)
+  # can be added later as separate logical IDs if needed.
 
 # ============================================================================
-# GENERAL PURPOSE MODELS (Larger)
+# GENERAL PURPOSE MODELS (currently not exposed as separate public tiers)
 # ============================================================================
 
 ---
@@ -121,98 +105,107 @@ metadata:
 spec:
   features:
     - ImageGeneration
-  owner: StabilityAI
-  url: hf://stabilityai/stable-diffusion-xl-base-1.0
-  engine: DiffusionEngine
-  resourceProfile: gpu:1          # Requires GPU (ROCm/Vulkan)
-  minReplicas: 0
-  maxReplicas: 1
-  targetRequests: 10
-  scaleDownDelaySeconds: 1800     # 30 min keep-alive (slow cold start)
-  # GPU-specific configuration
-  args:
-    - --backend=rocm                # Use ROCm for AMD GPUs
-    - --precision=fp16              # Half precision for speed
-    - --attention-mode=flash        # Flash attention for efficiency
+  # IMAGE / VIDEO GENERATION MODELS (DISABLED FOR CURRENT KUBEAI SCHEMA)
+  #
+  # NOTE: The current KubeAI CRD version only supports the following features
+  # and engines:
+  #   features: TextGeneration, TextEmbedding, Reranking, SpeechToText
+  #   engine:   OLlama, VLLM, FasterWhisper, Infinity
+  #
+  # The Stable Diffusion / video models below use ImageGeneration/VideoGeneration
+  # features and custom engines (DiffusionEngine, VideoDiffusionEngine), which
+  # are not yet supported and therefore fail validation when applied. They are
+  # intentionally commented out to keep this manifest kubectl-apply clean.
+  #
+  # When upgrading to a KubeAI release that supports these capabilities, move
+  # them into their own manifest (e.g. kubeai-diffusion-models.yaml) and
+  # re-enable them there.
+  #
+  # ---
+  # apiVersion: kubeai.org/v1
+  # kind: Model
+  # metadata:
+  #   name: stable-diffusion-xl
+  #   namespace: kubeai-system
+  #   labels:
+  #     app.kubernetes.io/name: kubeai
+  #     backend: comfyui
+  #     device: gpu
+  #     model-type: image-generation
+  # spec:
+  #   features:
+  #     - ImageGeneration
+  #   owner: StabilityAI
+  #   url: hf://stabilityai/stable-diffusion-xl-base-1.0
+  #   engine: DiffusionEngine
+  #   resourceProfile: gpu:1
+  #   minReplicas: 0
+  #   maxReplicas: 1
+  #   targetRequests: 10
+  #   scaleDownDelaySeconds: 1800
+  #   args:
+  #     - --backend=rocm
+  #     - --precision=fp16
+  #     - --attention-mode=flash
+  #
+  # ---
+  # apiVersion: kubeai.org/v1
+  # kind: Model
+  # metadata:
+  #   name: stable-diffusion-turbo
+  #   namespace: kubeai-system
+  #   labels:
+  #     app.kubernetes.io/name: kubeai
+  #     backend: comfyui
+  #     device: gpu
+  #     model-type: image-generation
+  # spec:
+  #   features:
+  #     - ImageGeneration
+  #   owner: StabilityAI
+  #   url: hf://stabilityai/sdxl-turbo
+  #   engine: DiffusionEngine
+  #   resourceProfile: gpu:1
+  #   minReplicas: 0
+  #   maxReplicas: 1
+  #   targetRequests: 20
+  #   scaleDownDelaySeconds: 1800
+  #   args:
+  #     - --backend=rocm
+  #     - --precision=fp16
+  #     - --steps=4
+  #
+  # ---
+  # apiVersion: kubeai.org/v1
+  # kind: Model
+  # metadata:
+  #   name: stable-video-diffusion
+  #   namespace: kubeai-system
+  #   labels:
+  #     app.kubernetes.io/name: kubeai
+  #     backend: comfyui
+  #     device: gpu
+  #     model-type: video-generation
+  # spec:
+  #   features:
+  #     - VideoGeneration
+  #   owner: StabilityAI
+  #   url: hf://stabilityai/stable-video-diffusion-img2vid-xt
+  #   engine: VideoDiffusionEngine
+  #   resourceProfile: gpu:1
+  #   minReplicas: 0
+  #   maxReplicas: 1
+  #   targetRequests: 5
+  #   scaleDownDelaySeconds: 3600
+  #   args:
+  #     - --backend=rocm
+  #     - --precision=fp16
+  #     - --max-frames=25
+  #     - --vram-efficient
 
----
-apiVersion: kubeai.org/v1
-kind: Model
-metadata:
-  name: stable-diffusion-turbo
-  namespace: kubeai-system
-  labels:
-    app.kubernetes.io/name: kubeai
-    backend: comfyui
-    device: gpu
-    model-type: image-generation
-spec:
-  features:
-    - ImageGeneration
-  owner: StabilityAI
-  url: hf://stabilityai/sdxl-turbo
-  engine: DiffusionEngine
-  resourceProfile: gpu:1
-  minReplicas: 0
-  maxReplicas: 1
-  targetRequests: 20
-  scaleDownDelaySeconds: 1800
-  args:
-    - --backend=rocm
-    - --precision=fp16
-    - --steps=4                     # Turbo = 4 steps only
-
-# ============================================================================
-# VIDEO GENERATION (Experimental)
-# ============================================================================
-
----
-apiVersion: kubeai.org/v1
-kind: Model
-metadata:
-  name: stable-video-diffusion
-  namespace: kubeai-system
-  labels:
-    app.kubernetes.io/name: kubeai
-    backend: comfyui
-    device: gpu
-    model-type: video-generation
-spec:
-  features:
-    - VideoGeneration
-  owner: StabilityAI
-  url: hf://stabilityai/stable-video-diffusion-img2vid-xt
-  engine: VideoDiffusionEngine
-  resourceProfile: gpu:1          # Requires powerful GPU
-  minReplicas: 0
-  maxReplicas: 1
-  targetRequests: 5
-  scaleDownDelaySeconds: 3600     # 1 hour keep-alive (very slow cold start)
-  args:
-    - --backend=rocm
-    - --precision=fp16
-    - --max-frames=25               # Generate 25 frames (1 sec at 25fps)
-    - --vram-efficient              # Memory optimization
-
-# ============================================================================
-# NOTES FOR GPU DEPLOYMENT
-# ============================================================================
-#
-# Before GPU arrives:
-# - Coding and general models will run on CPU (resourceProfile: cpu:2)
-# - Image/Video models won't start (minReplicas: 0)
-#
-# When GPU is installed:
-# 1. Install ROCm drivers on host
-# 2. Update resourceProfile to gpu:1 for coding/general models
-# 3. Deploy GPU device plugin:
-#    kubectl apply -f deploy/k3s/gpu-device-plugin.yaml
-# 4. Models will automatically schedule on GPU nodes
-#
-# ROCm/Vulkan Backend:
-# - ROCm: For AMD GPUs (recommended for production)
-# - Vulkan: Fallback, cross-platform but slower
-# - Args --backend=rocm ensures AMD GPU acceleration
+  # =========================================================================
+  # NOTES FOR GPU DEPLOYMENT
+  # =========================================================================
 #
 # Memory Requirements:
 # - qwen2.5-coder:7b:    ~8GB RAM (CPU) or ~4GB VRAM (GPU)

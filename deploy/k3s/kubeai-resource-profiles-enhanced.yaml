@@ -111,7 +111,7 @@ data:
       axera-npu:
         imageName: axera-npu
         requests:
-          cpu: "2"
+          cpu: "900m"
           memory: 4Gi
         nodeSelector:
           axera.npu/enabled: "true"
@@ -120,6 +120,24 @@ data:
           operator: Equal
           value: "true"
           effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        volumes:
+        - name: axcl-device
+          hostPath:
+            path: /dev
+        - name: proc-ax
+          hostPath:
+            path: /proc/ax_proc
+        volumeMounts:
+        - name: axcl-device
+          mountPath: /dev
+        - name: proc-ax
+          mountPath: /proc/ax_proc
+          readOnly: true
+        securityContext:
+          privileged: true
 
       # Axera AX630C NPU for 4B model (higher memory requirement)
       axera-npu-4b:
@@ -136,6 +154,24 @@ data:
           operator: Equal
           value: "true"
           effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        volumes:
+        - name: axcl-device
+          hostPath:
+            path: /dev
+        - name: proc-ax
+          hostPath:
+            path: /proc/ax_proc
+        volumeMounts:
+        - name: axcl-device
+          mountPath: /dev
+        - name: proc-ax
+          mountPath: /proc/ax_proc
+          readOnly: true
+        securityContext:
+          privileged: true
 
       # ========================================
       # AMD GPU Profiles

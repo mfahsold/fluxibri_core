@@ -150,6 +150,14 @@ spec:
       labels:
         app: n8n
     spec:
+      # Ensure n8n runs on the control-plane node that hosts n8n-pvc
+      # The node is labeled kubeai.org/role=n8n-host and tainted as control-plane.
+      nodeSelector:
+        kubeai.org/role: n8n-host
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
       initContainers:
       - name: wait-for-postgres
         image: postgres:15-alpine
