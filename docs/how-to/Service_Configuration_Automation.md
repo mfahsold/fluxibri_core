@@ -1,12 +1,12 @@
 ---
 title: "Service Configuration Automation Blueprint"
-summary: "Git-driven workflow for configuring KubeAI, n8n, and ComfyUI across Compose and K3s environments."
+summary: "Git-driven workflow for Open WebUI, n8n, ComfyUI, and KubeAI model manifests on K3s."
 updated: 2025-11-18
 ---
 
 ## Purpose
 
-This blueprint describes how to automate the configuration of Fluxibri's three user-facing services—KubeAI, n8n, and ComfyUI—using the same Git-managed workflow. It builds on the existing quickstart tooling, declarative manifests, and service-specific guides so every change (from environment variables to PVC tuning) is reproducible on laptops and the production K3s cluster.
+This blueprint describes how to automate the configuration of Fluxibri's primary user-facing services—Open WebUI, n8n, and ComfyUI—using the same Git-managed workflow. KubeAI remains the backend foundation (API server + workers), but day-to-day operator actions now focus on these three clustered apps. The process builds on the existing quickstart tooling, declarative manifests, and service-specific guides so every change (from environment variables to PVC tuning) is reproducible on laptops and the production K3s cluster.
 
 ## Building Blocks
 
@@ -21,31 +21,36 @@ This blueprint describes how to automate the configuration of Fluxibri's three u
 ## Automation Flow
 
 1. **Edit configuration in Git** (env files, manifests, workflow exports).
-2. **Run `./scripts/quickstart.sh`** to rebuild images and regenerate configs (skippable for docs-only changes).
+2. **Run `./scripts/quickstart.sh`** to rebuild images and regenerate configs (only when container bits changed—skip for pure config edits).
 3. **Apply manifests** to the target environment (Compose profile for local tests, K3s for production) using the commands below or the helper script described later.
 4. **Execute validation checklist** (service-specific commands) before merging.
 5. **Commit + open PR**, referencing `AGENTS.md`, and let CI or reviewers re-run the same scripted steps.
 
+## IaC Guardrails
+
+- **Lint everything with one command**: `make kustomize-lint` now builds the dev/prod overlays and runs `kubeconform` (when available). The target automatically installs pinned `kustomize`/`kubeconform` binaries via `scripts/install/install_kustomize_tools.sh`, so contributors do not need to manage those tools manually. The same command runs inside the pre-commit hook and minimal CI workflow, keeping drift from landing.
+- **Pre-commit badge of honor**: The repo-level `.pre-commit-config.yaml` includes a `kustomize-lint` entry so every commit path exercises the overlays before code review. Use `SKIP=kustomize-lint pre-commit run --all-files` only when working fully offline, then re-run without `SKIP` before pushing.
+- **CI equivalence**: GitHub Actions inherits the same hook by running `python -m pre_commit run --all-files`, guaranteeing that PRs see identical results to local runs.
+
 ## Service-Specific Automation
 
-### 1. KubeAI Stack (API, orchestrator, workers)
+### 1. Open WebUI (Primary UI)
 
 | Aspect | Configuration Source | Deployment Action | Validation |
 |--------|----------------------|-------------------|------------|
-| API/orchestrator env vars | `.env` defaults + `.env.local` overrides (`KUBEAI_ENDPOINT`, TLS paths, Redis URLs) | `./scripts/quickstart.sh` → `kubectl apply -f deploy/k3s/kubeai-api.yaml` (or `fluxibri up --quick` for Compose smoke test) | `./fluxibri ask "ping"`, check orchestrator logs. |
-| Worker/resource profiles | `deploy/k3s/models/*.yaml`, `.env` worker flags | `kubectl apply -f deploy/k3s/models/` | `kubectl get models`, `kubectl logs deployment/orchestrator`. |
-| Redis/TLS | `deploy/k3s/redis/*.yaml`, `certs/` outputs | `./scripts/setup_tls.sh` (if needed) + `kubectl apply -f` | `redis-cli -h redis.kubeai-system.svc ping`. |
+| Deployment + ingress | `deploy/k3s/bases/openwebui/open-webui-deployment.yaml`, `deploy/k3s/open-webui-nginx-ingress.yaml` (if dual ingress needed) | `kubectl apply -k deploy/k3s/overlays/<env>` (script handles this automatically) | `curl -vk https://openwebui.fluxibri.lan` or visit the UI. |
+| Defaults (models, API base) | `.env` → `OPENAI_API_BASE_URL`, `DEFAULT_MODELS`, TLS secret references | Update `.env`/`.env.local` + re-run `scripts/ops/service_config_apply.sh` | Confirm UI shows desired model list and points at KubeAI gateway. |
+| Storage | PVC inside `open-webui-deployment.yaml` (`open-webui-data`) | `kubectl get pvc open-webui-data -n kubeai-system` | Expect status `Bound`; resize via manifest if needed. |
 
 Automation Tips:
-- Keep `.env.example` in sync when adding new knobs.
-- Use `config.MustGetString()` for required envs so missing values fail fast.
-- Record every resource-profile tweak in `CHANGELOG.md` under `[Unreleased]`.
+- Treat TLS secrets (`fluxibri-wildcard-tls`) as shared infrastructure; script assumes they already exist.
+- When toggling features (OpenAI/Ollama bridges), change env vars inside the manifest and let the script roll them out.
 
 ### 2. n8n Automation Layer
 
 | Aspect | Configuration Source | Deployment Action | Validation |
 |--------|----------------------|-------------------|------------|
-| Credentials / endpoints | `deploy/k3s/n8n-config.yaml` (ConfigMap + Secrets) | `kubectl apply -f deploy/k3s/n8n-config.yaml && kubectl rollout restart deployment/n8n -n kubeai-system` | Log into n8n, ensure "KubeAI Local Models" credential exists. |
+| Credentials / endpoints | `deploy/k3s/bases/n8n/n8n-config.yaml` (ConfigMap + Secrets) | `kubectl apply -k deploy/k3s/overlays/<env>` (rollout restarts handled automatically) | Log into n8n, ensure "KubeAI Local Models" credential exists. |
 | Queue mode | `.env` / `.env.local` (`N8N_EXECUTIONS_MODE=queue`, Redis URL) + worker deployment | Compose: `docker compose --profile automation up -d n8n n8n-worker`; K3s: `kubectl apply -f deploy/k3s/n8n-worker.yaml` | `redis-cli llen bull:jobs:wait`, workflow execution latency. |
 | Observability | `deploy/k3s/n8n-service-monitor.yaml` (`N8N_METRICS=true`) | Apply manifest; Prometheus scrape config auto-updates | `curl -sf https://n8n.fluxibri.lan/n8n/metrics`. |
 
@@ -54,11 +59,12 @@ Automation Tips:
 - Avoid manual UI credential edits; rely on ConfigMap overrides documented in `docs/how-to/n8n_Infrastructure_as_Code_Summary.md` and `docs/how-to/n8n_Setup.md`.
 
 ### 3. ComfyUI Image Generation
+- **Foundational KubeAI services**: Remain managed via their own manifests, but the helper script only assumes they are healthy (`./fluxibri ask "ping"`). Use the same Git workflow for API/worker changes when needed.
 
 | Aspect | Configuration Source | Deployment Action | Validation |
 |--------|----------------------|-------------------|------------|
-| Deployment + ingress | `deploy/k3s/comfyui-keda-deployment.yaml` | `kubectl apply -f deploy/k3s/comfyui-keda-deployment.yaml` | `curl -vk https://comfyui.fluxibri.lan`, `scripts/test_comfyui_quick.sh`. |
-| Autoscaling | `deploy/k3s/keda-comfyui-scaler.yaml`, `deploy/k3s/keda-comfyui-cpu-scaler.yaml` | Apply manifests; ensure KEDA CRDs installed | `kubectl get kedahttpscaledobjects -n kubeai-system`. |
+| Deployment + ingress | `deploy/k3s/bases/comfyui/comfyui-keda-deployment.yaml` | `kubectl apply -k deploy/k3s/overlays/<env>` | `curl -vk https://comfyui.fluxibri.lan`, `scripts/test_comfyui_quick.sh`. |
+| Autoscaling | `deploy/k3s/bases/comfyui/keda-comfyui-scaler.yaml`, `deploy/k3s/bases/comfyui/keda-comfyui-cpu-scaler.yaml` | Included via overlays (ensure KEDA CRDs installed) | `kubectl get kedahttpscaledobjects -n kubeai-system`. |
 | Models/custom nodes | PVC manifests + downloader jobs | `kubectl apply -f deploy/k3s/jobs/sdxl-models-downloader.yaml` and monitor job logs | `kubectl exec` into pod to list `/workspace/ComfyUI/models/checkpoints`. |
 
 Automation Tips:
@@ -70,20 +76,22 @@ Automation Tips:
 To operationalize this workflow without GitHub Actions, use `scripts/ops/service_config_apply.sh`:
 
 ```bash
-# Rebuild artifacts, apply the manifests, and run smoke tests
-scripts/ops/service_config_apply.sh --validate
+# Apply the prod overlay (Open WebUI, n8n, ComfyUI, KubeAI core/models, monitoring)
+scripts/ops/service_config_apply.sh --overlay prod
 
-# Skip the rebuild step if ./scripts/quickstart.sh already ran
-scripts/ops/service_config_apply.sh --skip-build --validate
+# Apply dev overlay + validations (fluxibri ask + ComfyUI check)
+scripts/ops/service_config_apply.sh --overlay dev --validate
 ```
 
 What the script does:
 
-1. Runs `./scripts/quickstart.sh` (unless `--skip-build` is set) so container images and binaries stay in sync with repo changes.
-2. Applies the critical manifests for n8n and ComfyUI (`deploy/k3s/n8n-config.yaml`, `deploy/k3s/n8n.yaml`, `deploy/k3s/comfyui-keda-deployment.yaml`, and both KEDA scaler files).
-3. Optionally performs validation: `./fluxibri ask "ping"` for the KubeAI path and `./scripts/check-comfyui-availability.sh` for GPU readiness.
+1. Calls `kubectl apply -k deploy/k3s/overlays/<env>` so every change flows through Kustomize.
+2. Applies Open WebUI, n8n, ComfyUI, KubeAI core + model packs, and monitoring resources in one shot.
+3. Optionally performs validation: `./fluxibri ask "ping"` for the KubeAI API path and `./scripts/check-comfyui-availability.sh` for GPU readiness.
 
-This keeps the automation entirely local while following the same Git-managed steps spelled out above. Extend the script (or wrap it in `make service-config`) if you need to add more manifests later.
+Need a full rebuild? Run `./scripts/quickstart.sh` manually beforehand, then rerun the automation script to redeploy the overlay.
+
+By default the script refuses to run with a dirty working tree (matching `./scripts/quickstart.sh` expectations). Pass `--allow-dirty` only when you intentionally need to build images from uncommitted changes. Extend the script (or wrap it in `make service-config`) if you need to add more manifests later.
 
 ## Validation Checklist (All Services)
 

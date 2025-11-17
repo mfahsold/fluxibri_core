@@ -9,6 +9,11 @@ GOPATH := $(shell go env GOPATH)
 	export PATH := $(PATH):$(GOPATH)/bin
 .DEFAULT_GOAL := all
 
+	KUSTOMIZE ?= kustomize
+	KUSTOMIZE_FLAGS ?= --load-restrictor=LoadRestrictionsNone
+	KUBECONFORM ?= kubeconform
+	ENSURE_KUSTOMIZE_TOOLS ?= scripts/install/install_kustomize_tools.sh
+
 # -------------------------------
 # Convenience-Targets
 # -------------------------------
@@ -197,6 +202,34 @@ build-only:
 
 precommit:
 	pre-commit run --files $(shell git ls-files)
+
+.PHONY: kustomize-build-dev kustomize-build-prod kustomize-lint
+
+kustomize-build-dev:
+	@$(ENSURE_KUSTOMIZE_TOOLS)
+	@echo "▶ $(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/dev"
+	@$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/dev
+
+kustomize-build-prod:
+	@$(ENSURE_KUSTOMIZE_TOOLS)
+	@echo "▶ $(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/prod"
+	@$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/prod
+
+kustomize-lint:
+	@$(ENSURE_KUSTOMIZE_TOOLS)
+	@command -v $(KUSTOMIZE) >/dev/null 2>&1 || { echo "error: kustomize not found"; exit 1; }
+	@for overlay in dev prod; do \
+		echo "▶ Validating $$overlay overlay"; \
+		MANIFEST=$$(mktemp); \
+		$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/$$overlay > $$MANIFEST; \
+		if command -v $(KUBECONFORM) >/dev/null 2>&1; then \
+			echo "▶ $(KUBECONFORM) $$overlay"; \
+			$(KUBECONFORM) -summary - < $$MANIFEST; \
+		else \
+			echo "↺ kubeconform not installed; skipping schema validation"; \
+		fi; \
+		rm $$MANIFEST; \
+	done
 	
 # -------------------------------
 # Local Test Helpers

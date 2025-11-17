@@ -1,16 +1,12 @@
 ---
 title: "Service Coordination Playbook"
-summary: "Guide to operating KubeAI, n8n, and ComfyUI together on the Fluxibri cluster without starving resources."
+summary: "Guide to operating Open WebUI, n8n, and ComfyUI on the Fluxibri cluster with KubeAI as the shared backend." 
 updated: 2025-11-18
 ---
 
 ## Service Coordination Playbook
 
-Fluxibri currently exposes three user-facing pillars:
-
-1. **KubeAI-backed LLM stack** (API server, orchestrator, workers)
-2. **n8n automation layer** (workflow runner + Postgres/Redis)
-3. **ComfyUI image generation** (GPU-heavy, scale-to-zero)
+Fluxibri’s user-facing experience centers on three clustered services: Open WebUI, n8n, and ComfyUI. KubeAI continues to power inference behind the scenes, but it is treated as shared infrastructure rather than a day-to-day touchpoint.
 
 This playbook documents how to keep those services reproducible via infrastructure-as-code while squeezing maximum value out of the available hardware.
 
@@ -31,7 +27,7 @@ When proposing changes, bundle the manifest edits, `.env.example` updates, and w
 
 | Service | Namespace / Profile | Entry Point | Scaling Mode | Priority |
 |---------|--------------------|-------------|--------------|----------|
-| **KubeAI (LLM API + workers)** | `kubeai-system` | `https://api.fluxibri.lan/v1` | Static baseline replicas + cascade scheduler | `gpu-high-priority` for big workers, `cpu-default` for orchestrator |
+| **Open WebUI** | `kubeai-system` | `https://openwebui.fluxibri.lan` | Fixed replica (can scale horizontally) | `cpu-default` |
 | **n8n Automation** | `kubeai-system` (`automation` compose profile) | `https://n8n.fluxibri.lan` | Queue mode (Redis) + horizontal workers | `cpu-default` |
 | **ComfyUI** | `kubeai-system` | `https://comfyui.fluxibri.lan` | KEDA HTTP scale-to-zero | `gpu-low-priority` |
 
@@ -40,7 +36,7 @@ Use this table when adding new nodes: if a node lacks GPU resources, give it the
 ## 🎛️ Resource Guardrails
 
 - **GPU scheduling**: Reserve AMD RDNA3 GPU for either ComfyUI or the “big” LLM worker using priority classes. Scaling up big worker should preempt ComfyUI automatically.
-- **CPU & Memory**: n8n and orchestrator share the control plane. Set VPA limits based on `docs/architecture/RESOURCE_STRATEGY.md` and keep `N8N_EXECUTIONS_MODE=queue` so job spikes move onto workers instead of the web pod.
+- **CPU & Memory**: Open WebUI, n8n, and the orchestrator share the control plane. Set VPA limits based on `docs/architecture/RESOURCE_STRATEGY.md` and keep `N8N_EXECUTIONS_MODE=queue` so job spikes move onto workers instead of the web pod.
 - **Storage**: PVC snapshots for `comfyui-models` and `n8n-postgres` run nightly. Update `docs/architecture/RESOURCE_STRATEGY.md` when resizing.
 - **Network**: Traefik terminates TLS for API + n8n; NGINX handles ComfyUI due to the KEDA HTTP interceptor requirement. Document every ingress change under version control.
 
@@ -48,6 +44,7 @@ Use this table when adding new nodes: if a node lacks GPU resources, give it the
 
 | Check | Command | Reason |
 |-------|---------|--------|
+| Open WebUI availability | `curl -vk https://openwebui.fluxibri.lan` | Verifies ingress, TLS, and KubeAI connectivity for the primary UI. |
 | LLM round-trip | `./fluxibri ask "ping"` | Confirms orchestrator + workers + Redis are reachable. |
 | n8n credentials | Login → Credentials menu (auto-populated) | Verifies ConfigMap-based secrets. |
 | ComfyUI availability | `./scripts/check-comfyui-availability.sh` | Confirms GPU node + PVCs + ingress. |
@@ -58,11 +55,11 @@ Run the relevant line after each deployment; include results in change logs when
 
 ## 🔄 Coordinated Rollout Order
 
-1. **KubeAI baseline** – Rebuild API + orchestrator images via `./scripts/quickstart.sh`, apply manifests, run `./fluxibri ask`. This validates Redis, TLS certs, and worker registration.
+1. **Open WebUI** – Roll out UI/environment changes first so users always land on the latest configuration. Reapply `deploy/k3s/open-webui-deployment.yaml` (or run the automation script) and `curl -vk https://openwebui.fluxibri.lan` to verify.
 2. **n8n** – Apply ConfigMap/Secret updates, restart deployment, execute workflow smoke tests (webhook → LLM call). Queue mode ensures the web pod stays light.
 3. **ComfyUI** – Apply KEDA/deployment manifests, download models via job, run quick test script, and optionally fire a real request to trigger scale-up.
 
-This order limits downtime: ComfyUI depends on GPU capacity but not vice-versa, so fix LLM/n8n first before tapping GPU time.
+This order limits downtime: the UI stays accurate, n8n routing remains stable, and ComfyUI consumes GPU resources only after the first two are healthy.
 
 ## 📅 Next Steps Toward Full Potential
 

@@ -50,3 +50,8 @@ repos:
         entry: go work sync
         language: system
         pass_filenames: false
+      - id: kustomize-lint
+        name: kustomize lint
+        entry: make kustomize-lint
+        language: system
+        pass_filenames: false

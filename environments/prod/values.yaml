@@ -1,0 +1,15 @@
+# Shared configuration values for the production overlay.
+openwebui:
+  defaultModel: llmd-coding
+  apiBase: https://kubeai.fluxibri.lan/openai/v1
+  ingressHost: openwebui.fluxibri.lan
+n8n:
+  executionsMode: queue
+  redisUrl: redis://redis:6379/0
+  webhookBaseUrl: https://n8n.fluxibri.lan
+comfyui:
+  ingressHost: comfyui.fluxibri.lan
+  scaleToZero: true
+kubeai:
+  orchestratorAddr: orchestrator.kubeai-system.svc.cluster.local:9000
+  backend: ollama
