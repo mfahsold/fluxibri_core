@@ -62,9 +62,12 @@ def split_state_dict_into_shards_factory(
     have tensors of sizes [6GB, 6GB, 2GB, 6GB, 2GB, 2GB] they will get sharded as [6GB], [6+2GB], [6+2+2GB] and not
     [6+2+2GB], [6+2GB], [6GB].
 
-    > [!WARNING]
-    > If one of the model's tensor is bigger than `max_shard_size`, it will end up in its own shard which will have a
-    > size greater than `max_shard_size`.
+    <Tip warning={true}>
+
+    If one of the model's tensor is bigger than `max_shard_size`, it will end up in its own shard which will have a
+    size greater than `max_shard_size`.
+
+    </Tip>
 
     Args:
         state_dict (`Dict[str, Tensor]`):
@@ -161,7 +164,7 @@ def split_state_dict_into_shards_factory(
     tensor_name_to_filename = {}
     filename_to_tensors = {}
     for idx, shard in enumerate(shard_list):
-        filename = filename_pattern.format(suffix=f"-{idx + 1:05d}-of-{nb_shards:05d}")
+        filename = filename_pattern.format(suffix=f"-{idx+1:05d}-of-{nb_shards:05d}")
         for key in shard:
             tensor_name_to_filename[key] = filename
         filename_to_tensors[filename] = list(shard.keys())

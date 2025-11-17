@@ -803,10 +803,6 @@ class WandbCallback(TrainerCallback):
         if self._wandb is None:
             return
         self._initialized = True
-
-        # prepare to handle potential configuration issues during setup
-        from wandb.sdk.lib.config_util import ConfigError as WandbConfigError
-
         if state.is_world_process_zero:
             logger.info(
                 'Automatic Weights & Biases logging enabled, to disable set os.environ["WANDB_DISABLED"] = "true"'
@@ -856,13 +852,7 @@ class WandbCallback(TrainerCallback):
             try:
                 self._wandb.config["model/num_parameters"] = model.num_parameters()
             except AttributeError:
-                logger.info(
-                    "Could not log the number of model parameters in Weights & Biases due to an AttributeError."
-                )
-            except WandbConfigError:
-                logger.warning(
-                    "A ConfigError was raised whilst setting the number of model parameters in Weights & Biases config."
-                )
+                logger.info("Could not log the number of model parameters in Weights & Biases.")
 
             # log the initial model architecture to an artifact
             if self._log_model.is_enabled:
@@ -1117,9 +1107,8 @@ class CometCallback(TrainerCallback):
             self.setup(args, state, model)
         if state.is_world_process_zero:
             if self._experiment is not None:
-                rewritten_logs = rewrite_logs(logs)
                 self._experiment.__internal_api__log_metrics__(
-                    rewritten_logs, step=state.global_step, epoch=state.epoch, framework="transformers"
+                    logs, step=state.global_step, epoch=state.epoch, framework="transformers"
                 )
 
     def on_train_end(self, args, state, control, **kwargs):
@@ -1135,15 +1124,6 @@ class CometCallback(TrainerCallback):
             if state.is_hyper_param_search:
                 self._experiment.clean()
                 self._initialized = False
-
-    def on_predict(self, args, state, control, metrics, **kwargs):
-        if not self._initialized:
-            self.setup(args, state, model=None)
-        if state.is_world_process_zero and self._experiment is not None:
-            rewritten_metrics = rewrite_logs(metrics)
-            self._experiment.__internal_api__log_metrics__(
-                rewritten_metrics, step=state.global_step, epoch=state.epoch, framework="transformers"
-            )
 
 
 class AzureMLCallback(TrainerCallback):

@@ -65,11 +65,13 @@ class RepoCard:
             '\\n# My repo\\n'
 
             ```
-        > [!TIP]
-        > Raises the following error:
-        >
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       when the content of the repo card metadata is not a dictionary.
+        <Tip>
+        Raises the following error:
+
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              when the content of the repo card metadata is not a dictionary.
+
+        </Tip>
         """
 
         # Set the content of the RepoCard, as well as underlying .data and .text attributes.
@@ -81,7 +83,7 @@ class RepoCard:
     def content(self):
         """The content of the RepoCard, including the YAML block and the Markdown body."""
         line_break = _detect_line_ending(self._content) or "\n"
-        return f"---{line_break}{self.data.to_yaml(line_break=line_break, original_order=self._original_order)}{line_break}---{line_break}{self.text}"
+        return f"---{line_break}{self.data.to_yaml(line_break=line_break)}{line_break}---{line_break}{self.text}"
 
     @content.setter
     def content(self, content: str):
@@ -108,7 +110,6 @@ class RepoCard:
             self.text = content
 
         self.data = self.card_data_class(**data_dict, ignore_metadata_errors=self.ignore_metadata_errors)
-        self._original_order = list(data_dict.keys())
 
     def __str__(self):
         return self.content
@@ -169,7 +170,7 @@ class RepoCard:
             ```
         """
 
-        if Path(repo_id_or_path).is_file():
+        if Path(repo_id_or_path).exists():
             card_path = Path(repo_id_or_path)
         elif isinstance(repo_id_or_path, str):
             card_path = Path(
@@ -197,13 +198,15 @@ class RepoCard:
                 The type of Hugging Face repo to push to. Options are "model", "dataset", and "space".
                 If this function is called from a child class, the default will be the child class's `repo_type`.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if the card fails validation checks.
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the request to the Hub API fails for any other reason.
+        <Tip>
+        Raises the following errors:
+
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if the card fails validation checks.
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the request to the Hub API fails for any other reason.
+
+        </Tip>
         """
 
         # If repo type is provided, otherwise, use the repo type of the card.
@@ -272,7 +275,7 @@ class RepoCard:
 
         with SoftTemporaryDirectory() as tmpdir:
             tmp_path = Path(tmpdir) / constants.REPOCARD_NAME
-            tmp_path.write_text(str(self), encoding="utf-8")
+            tmp_path.write_text(str(self))
             url = upload_file(
                 path_or_fileobj=str(tmp_path),
                 path_in_repo=constants.REPOCARD_NAME,
@@ -767,8 +770,7 @@ def metadata_update(
             raise ValueError("Cannot update metadata on a Space that doesn't contain a `README.md` file.")
 
         # Initialize a ModelCard or DatasetCard from default template and no data.
-        # Cast to the concrete expected card type to satisfy type checkers.
-        card = card_class.from_template(CardData())  # type: ignore[return-value]
+        card = card_class.from_template(CardData())
 
     for key, value in metadata.items():
         if key == "model-index":

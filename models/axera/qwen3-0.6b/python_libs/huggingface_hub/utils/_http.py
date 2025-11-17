@@ -21,8 +21,8 @@ import threading
 import time
 import uuid
 from functools import lru_cache
-from shlex import quote
-from typing import Any, Callable, List, Optional, Tuple, Type, Union
+from http import HTTPStatus
+from typing import Callable, Optional, Tuple, Type, Union
 
 import requests
 from requests import HTTPError, Response
@@ -82,15 +82,13 @@ class UniqueRequestIdAdapter(HTTPAdapter):
             request.headers[X_AMZN_TRACE_ID] = request.headers.get(X_REQUEST_ID) or str(uuid.uuid4())
 
         # Add debug log
-        has_token = len(str(request.headers.get("authorization", ""))) > 0
+        has_token = str(request.headers.get("authorization", "")).startswith("Bearer hf_")
         logger.debug(
             f"Request {request.headers[X_AMZN_TRACE_ID]}: {request.method} {request.url} (authenticated: {has_token})"
         )
 
     def send(self, request: PreparedRequest, *args, **kwargs) -> Response:
         """Catch any RequestException to append request id to the error message for debugging."""
-        if constants.HF_DEBUG:
-            logger.debug(f"Send: {_curlify(request)}")
         try:
             return super().send(request, *args, **kwargs)
         except requests.RequestException as e:
@@ -219,9 +217,8 @@ def http_backoff(
     retry_on_exceptions: Union[Type[Exception], Tuple[Type[Exception], ...]] = (
         requests.Timeout,
         requests.ConnectionError,
-        requests.exceptions.ChunkedEncodingError,
     ),
-    retry_on_status_codes: Union[int, Tuple[int, ...]] = (500, 502, 503, 504),
+    retry_on_status_codes: Union[int, Tuple[int, ...]] = HTTPStatus.SERVICE_UNAVAILABLE,
     **kwargs,
 ) -> Response:
     """Wrapper around requests to retry calls on an endpoint, with exponential backoff.
@@ -249,9 +246,10 @@ def http_backoff(
             Maximum duration (in seconds) to wait before retrying.
         retry_on_exceptions (`Type[Exception]` or `Tuple[Type[Exception]]`, *optional*):
             Define which exceptions must be caught to retry the request. Can be a single type or a tuple of types.
-            By default, retry on `requests.Timeout`, `requests.ConnectionError` and `requests.exceptions.ChunkedEncodingError`.
-        retry_on_status_codes (`int` or `Tuple[int]`, *optional*, defaults to `(500, 502, 503, 504)`):
-            Define on which status codes the request must be retried. By default, 5xx errors are retried.
+            By default, retry on `requests.Timeout` and `requests.ConnectionError`.
+        retry_on_status_codes (`int` or `Tuple[int]`, *optional*, defaults to `503`):
+            Define on which status codes the request must be retried. By default, only
+            HTTP 503 Service Unavailable is retried.
         **kwargs (`dict`, *optional*):
             kwargs to pass to `requests.request`.
 
@@ -268,14 +266,17 @@ def http_backoff(
     >>> response.raise_for_status()
     ```
 
-    > [!WARNING]
-    > When using `requests` it is possible to stream data by passing an iterator to the
-    > `data` argument. On http backoff this is a problem as the iterator is not reset
-    > after a failed call. This issue is mitigated for file objects or any IO streams
-    > by saving the initial position of the cursor (with `data.tell()`) and resetting the
-    > cursor between each call (with `data.seek()`). For arbitrary iterators, http backoff
-    > will fail. If this is a hard constraint for you, please let us know by opening an
-    > issue on [Github](https://github.com/huggingface/huggingface_hub).
+    <Tip warning={true}>
+
+    When using `requests` it is possible to stream data by passing an iterator to the
+    `data` argument. On http backoff this is a problem as the iterator is not reset
+    after a failed call. This issue is mitigated for file objects or any IO streams
+    by saving the initial position of the cursor (with `data.tell()`) and resetting the
+    cursor between each call (with `data.seek()`). For arbitrary iterators, http backoff
+    will fail. If this is a hard constraint for you, please let us know by opening an
+    issue on [Github](https://github.com/huggingface/huggingface_hub).
+
+    </Tip>
     """
     if isinstance(retry_on_exceptions, type):  # Tuple from single exception type
         retry_on_exceptions = (retry_on_exceptions,)
@@ -337,9 +338,9 @@ def fix_hf_endpoint_in_url(url: str, endpoint: Optional[str]) -> str:
 
     This is useful when using a proxy and the Hugging Face Hub returns a URL with the default endpoint.
     """
-    endpoint = endpoint.rstrip("/") if endpoint else constants.ENDPOINT
+    endpoint = endpoint or constants.ENDPOINT
     # check if a proxy has been set => if yes, update the returned URL to use the proxy
-    if endpoint not in (constants._HF_DEFAULT_ENDPOINT, constants._HF_DEFAULT_STAGING_ENDPOINT):
+    if endpoint not in (None, constants._HF_DEFAULT_ENDPOINT, constants._HF_DEFAULT_STAGING_ENDPOINT):
         url = url.replace(constants._HF_DEFAULT_ENDPOINT, endpoint)
         url = url.replace(constants._HF_DEFAULT_STAGING_ENDPOINT, endpoint)
     return url
@@ -378,25 +379,28 @@ def hf_raise_for_status(response: Response, endpoint_name: Optional[str] = None)
             Name of the endpoint that has been called. If provided, the error message
             will be more complete.
 
-    > [!WARNING]
-    > Raises when the request has failed:
-    >
-    >     - [`~utils.RepositoryNotFoundError`]
-    >         If the repository to download from cannot be found. This may be because it
-    >         doesn't exist, because `repo_type` is not set correctly, or because the repo
-    >         is `private` and you do not have access.
-    >     - [`~utils.GatedRepoError`]
-    >         If the repository exists but is gated and the user is not on the authorized
-    >         list.
-    >     - [`~utils.RevisionNotFoundError`]
-    >         If the repository exists but the revision couldn't be find.
-    >     - [`~utils.EntryNotFoundError`]
-    >         If the repository exists but the entry (e.g. the requested file) couldn't be
-    >         find.
-    >     - [`~utils.BadRequestError`]
-    >         If request failed with a HTTP 400 BadRequest error.
-    >     - [`~utils.HfHubHTTPError`]
-    >         If request failed for a reason not listed above.
+    <Tip warning={true}>
+
+    Raises when the request has failed:
+
+        - [`~utils.RepositoryNotFoundError`]
+            If the repository to download from cannot be found. This may be because it
+            doesn't exist, because `repo_type` is not set correctly, or because the repo
+            is `private` and you do not have access.
+        - [`~utils.GatedRepoError`]
+            If the repository exists but is gated and the user is not on the authorized
+            list.
+        - [`~utils.RevisionNotFoundError`]
+            If the repository exists but the revision couldn't be find.
+        - [`~utils.EntryNotFoundError`]
+            If the repository exists but the entry (e.g. the requested file) couldn't be
+            find.
+        - [`~utils.BadRequestError`]
+            If request failed with a HTTP 400 BadRequest error.
+        - [`~utils.HfHubHTTPError`]
+            If request failed for a reason not listed above.
+
+    </Tip>
     """
     try:
         response.raise_for_status()
@@ -430,7 +434,6 @@ def hf_raise_for_status(response: Response, endpoint_name: Optional[str] = None)
 
         elif error_code == "RepoNotFound" or (
             response.status_code == 401
-            and error_message != "Invalid credentials in Authorization header"
             and response.request is not None
             and response.request.url is not None
             and REPO_API_REGEX.search(response.request.url) is not None
@@ -446,8 +449,7 @@ def hf_raise_for_status(response: Response, endpoint_name: Optional[str] = None)
                 + f"Repository Not Found for url: {response.url}."
                 + "\nPlease make sure you specified the correct `repo_id` and"
                 " `repo_type`.\nIf you are trying to access a private or gated repo,"
-                " make sure you are authenticated. For more details, see"
-                " https://huggingface.co/docs/huggingface_hub/authentication"
+                " make sure you are authenticated."
             )
             raise _format(RepositoryNotFoundError, message, response) from e
 
@@ -505,13 +507,12 @@ def _format(error_type: Type[HfHubHTTPError], custom_message: str, response: Res
                     server_errors.append(error["message"])
 
     except JSONDecodeError:
-        # If content is not JSON and not HTML, append the text
-        content_type = response.headers.get("Content-Type", "")
-        if response.text and "html" not in content_type.lower():
+        # Case error is directly returned as text
+        if response.text:
             server_errors.append(response.text)
 
     # Strip all server messages
-    server_errors = [str(line).strip() for line in server_errors if str(line).strip()]
+    server_errors = [line.strip() for line in server_errors if line.strip()]
 
     # Deduplicate server messages (keep order)
     # taken from https://stackoverflow.com/a/17016257
@@ -527,16 +528,11 @@ def _format(error_type: Type[HfHubHTTPError], custom_message: str, response: Res
             final_error_message += "\n" + server_message
         else:
             final_error_message += "\n\n" + server_message
+
     # Add Request ID
     request_id = str(response.headers.get(X_REQUEST_ID, ""))
-    if request_id:
+    if len(request_id) > 0 and request_id.lower() not in final_error_message.lower():
         request_id_message = f" (Request ID: {request_id})"
-    else:
-        # Fallback to X-Amzn-Trace-Id
-        request_id = str(response.headers.get(X_AMZN_TRACE_ID, ""))
-        if request_id:
-            request_id_message = f" (Amzn Trace ID: {request_id})"
-    if request_id and request_id.lower() not in final_error_message.lower():
         if "\n" in final_error_message:
             newline_index = final_error_message.index("\n")
             final_error_message = (
@@ -547,84 +543,3 @@ def _format(error_type: Type[HfHubHTTPError], custom_message: str, response: Res
 
     # Return
     return error_type(final_error_message.strip(), response=response, server_message=server_message or None)
-
-
-def _curlify(request: requests.PreparedRequest) -> str:
-    """Convert a `requests.PreparedRequest` into a curl command (str).
-
-    Used for debug purposes only.
-
-    Implementation vendored from https://github.com/ofw/curlify/blob/master/curlify.py.
-    MIT License Copyright (c) 2016 Egor.
-    """
-    parts: List[Tuple[Any, Any]] = [
-        ("curl", None),
-        ("-X", request.method),
-    ]
-
-    for k, v in sorted(request.headers.items()):
-        if k.lower() == "authorization":
-            v = "<TOKEN>"  # Hide authorization header, no matter its value (can be Bearer, Key, etc.)
-        parts += [("-H", "{0}: {1}".format(k, v))]
-
-    if request.body:
-        body = request.body
-        if isinstance(body, bytes):
-            body = body.decode("utf-8", errors="ignore")
-        elif hasattr(body, "read"):
-            body = "<file-like object>"  # Don't try to read it to avoid consuming the stream
-        if len(body) > 1000:
-            body = body[:1000] + " ... [truncated]"
-        parts += [("-d", body.replace("\n", ""))]
-
-    parts += [(None, request.url)]
-
-    flat_parts = []
-    for k, v in parts:
-        if k:
-            flat_parts.append(quote(k))
-        if v:
-            flat_parts.append(quote(v))
-
-    return " ".join(flat_parts)
-
-
-# Regex to parse HTTP Range header
-RANGE_REGEX = re.compile(r"^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$", re.IGNORECASE)
-
-
-def _adjust_range_header(original_range: Optional[str], resume_size: int) -> Optional[str]:
-    """
-    Adjust HTTP Range header to account for resume position.
-    """
-    if not original_range:
-        return f"bytes={resume_size}-"
-
-    if "," in original_range:
-        raise ValueError(f"Multiple ranges detected - {original_range!r}, not supported yet.")
-
-    match = RANGE_REGEX.match(original_range)
-    if not match:
-        raise RuntimeError(f"Invalid range format - {original_range!r}.")
-    start, end = match.groups()
-
-    if not start:
-        if not end:
-            raise RuntimeError(f"Invalid range format - {original_range!r}.")
-
-        new_suffix = int(end) - resume_size
-        new_range = f"bytes=-{new_suffix}"
-        if new_suffix <= 0:
-            raise RuntimeError(f"Empty new range - {new_range!r}.")
-        return new_range
-
-    start = int(start)
-    new_start = start + resume_size
-    if end:
-        end = int(end)
-        new_range = f"bytes={new_start}-{end}"
-        if new_start > end:
-            raise RuntimeError(f"Empty new range - {new_range!r}.")
-        return new_range
-
-    return f"bytes={new_start}-"

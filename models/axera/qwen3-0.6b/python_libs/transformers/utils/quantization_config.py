@@ -20,16 +20,16 @@ import json
 import os
 from dataclasses import dataclass
 from enum import Enum
-from inspect import Parameter, signature
 from typing import Any, Dict, List, Optional, Union
 
 from packaging import version
 
-from ..utils import is_auto_awq_available, is_hqq_available, is_torch_available, is_torchao_available, logging
+from ..utils import is_auto_awq_available, is_hqq_available, is_torch_available, logging
 
 
 if is_torch_available():
     import torch
+
 
 logger = logging.get_logger(__name__)
 
@@ -42,9 +42,7 @@ class QuantizationMethod(str, Enum):
     QUANTO = "quanto"
     EETQ = "eetq"
     HQQ = "hqq"
-    COMPRESSED_TENSORS = "compressed-tensors"
     FBGEMM_FP8 = "fbgemm_fp8"
-    TORCHAO = "torchao"
 
 
 class AWQLinearVersion(str, Enum):
@@ -1052,130 +1050,6 @@ class EetqConfig(QuantizationConfigMixin):
             raise ValueError(f"Only support weights in {accepted_weights} but found {self.weights}")
 
 
-class CompressedTensorsConfig(QuantizationConfigMixin):
-    """
-    This is a wrapper class that handles compressed-tensors quantization config options.
-    It is a wrapper around `compressed_tensors.QuantizationConfig`
-    Args:
-        config_groups (`typing.Dict[str, typing.Union[ForwardRef('QuantizationScheme'), typing.List[str]]]`, *optional*):
-            dictionary mapping group name to a quantization scheme definition
-        format (`str`, *optional*, defaults to `"dense"`):
-            format the model is represented as
-        quantization_status (`QuantizationStatus`, *optional*, defaults to `"initialized"`):
-            status of model in the quantization lifecycle, ie 'initialized', 'calibration', 'frozen'
-        kv_cache_scheme (`typing.Union[QuantizationArgs, NoneType]`, *optional*):
-            specifies quantization of the kv cache. If None, kv cache is not quantized.
-        global_compression_ratio (`typing.Union[float, NoneType]`, *optional*):
-            0-1 float percentage of model compression
-        ignore (`typing.Union[typing.List[str], NoneType]`, *optional*):
-            layer names or types to not quantize, supports regex prefixed by 're:'
-        sparsity_config (`typing.Dict[str, typing.Any]`, *optional*):
-            configuration for sparsity compression
-        quant_method (`str`, *optional*, defaults to `"compressed-tensors"`):
-            do not override, should be compressed-tensors
-    """
-
-    def __init__(
-        self,
-        config_groups: Dict[str, Union["QuantizationScheme", List[str]]] = None,  # noqa: F821
-        format: str = "dense",
-        quantization_status: "QuantizationStatus" = "initialized",  # noqa: F821
-        kv_cache_scheme: Optional["QuantizationArgs"] = None,  # noqa: F821
-        global_compression_ratio: Optional[float] = None,
-        ignore: Optional[List[str]] = None,
-        sparsity_config: Dict[str, Any] = None,
-        quant_method: str = "compressed-tensors",
-        **kwargs,
-    ):
-        from compressed_tensors import QuantizationConfig
-        from compressed_tensors.config import SparsityCompressionConfig
-
-        self.quantization_config = None
-        self.sparsity_config = None
-
-        # parse from dict to load nested QuantizationScheme objects
-        if config_groups:
-            self.quantization_config = QuantizationConfig.parse_obj(
-                {
-                    "config_groups": config_groups,
-                    "quant_method": quant_method,
-                    "format": format,
-                    "quantization_status": quantization_status,
-                    "kv_cache_scheme": kv_cache_scheme,
-                    "global_compression_ratio": global_compression_ratio,
-                    "ignore": ignore,
-                    **kwargs,
-                }
-            )
-
-        if sparsity_config:
-            self.sparsity_config = SparsityCompressionConfig.load_from_registry(
-                sparsity_config.get("format"), **sparsity_config
-            )
-
-        super().__init__(quant_method=QuantizationMethod.COMPRESSED_TENSORS)
-
-    @classmethod
-    def from_dict(cls, config_dict, return_unused_kwargs=False, **kwargs):
-        """
-        Instantiates a [`CompressedTensorsConfig`] from a Python dictionary of parameters.
-        Optionally unwraps any args from the nested quantization_config
-
-        Args:
-            config_dict (`Dict[str, Any]`):
-                Dictionary that will be used to instantiate the configuration object.
-            return_unused_kwargs (`bool`,*optional*, defaults to `False`):
-                Whether or not to return a list of unused keyword arguments. Used for `from_pretrained` method in
-                `PreTrainedModel`.
-            kwargs (`Dict[str, Any]`):
-                Additional parameters from which to initialize the configuration object.
-
-        Returns:
-            [`QuantizationConfigMixin`]: The configuration object instantiated from those parameters.
-        """
-        if "quantization_config" in config_dict:
-            config_dict = dict(
-                sparsity_config=config_dict.get("sparsity_config"),
-                **config_dict["quantization_config"],
-            )
-
-        return super().from_dict(config_dict, return_unused_kwargs=return_unused_kwargs, **kwargs)
-
-    def to_dict(self) -> Dict[str, Any]:
-        """
-        Serializes this instance to a Python dictionary. Returns:
-            `Dict[str, Any]`: Dictionary of all the attributes that make up this configuration instance.
-        """
-        quantization_config = self.quantization_config.dict() if self.quantization_config is not None else None
-        sparsity_config = self.sparsity_config.dict() if self.sparsity_config is not None else None
-
-        return {
-            "quantization_config": quantization_config,
-            "sparsity_config": sparsity_config,
-        }
-
-    def to_diff_dict(self) -> Dict[str, Any]:
-        """
-        Removes all attributes from config which correspond to the default config attributes for better readability and
-        serializes to a Python dictionary.
-        Returns:
-            `Dict[str, Any]`: Dictionary of all the attributes that make up this configuration instance,
-        """
-        config_dict = self.to_dict()
-
-        # get the default config dict
-        default_config_dict = CompressedTensorsConfig().to_dict()
-
-        serializable_config_dict = {}
-
-        # only serialize values that differ from the default config
-        for key, value in config_dict.items():
-            if value != default_config_dict[key]:
-                serializable_config_dict[key] = value
-
-        return serializable_config_dict
-
-
 @dataclass
 class FbgemmFp8Config(QuantizationConfigMixin):
     """
@@ -1205,84 +1079,3 @@ class FbgemmFp8Config(QuantizationConfigMixin):
         loading_attibutes = ["activation_scale_ub"]
         loading_attibutes_dict = {i: j for i, j in attibutes_dict.items() if i in loading_attibutes}
         return loading_attibutes_dict
-
-
-@dataclass
-class TorchAoConfig(QuantizationConfigMixin):
-    """This is a config class for torchao quantization/sparsity techniques.
-
-    Args:
-        quant_type (`str`):
-            The type of quantization we want to use, currently supporting: `int4_weight_only`, `int8_weight_only` and `int8_dynamic_activation_int8_weight`.
-        modules_to_not_convert (`list`, *optional*, default to `None`):
-            The list of modules to not quantize, useful for quantizing models that explicitly require to have
-            some modules left in their original precision.
-        kwargs (`Dict[str, Any]`, *optional*):
-            The keyword arguments for the chosen type of quantization, for example, int4_weight_only quantization supports two keyword arguments
-            `group_size` and `inner_k_tiles` currently. More API examples and documentation of arguments can be found in
-            https://github.com/pytorch/ao/tree/main/torchao/quantization#other-available-quantization-techniques
-
-    Example:
-
-    ```python
-    quantization_config = TorchAoConfig("int4_weight_only", group_size=32)
-    # int4_weight_only quant is only working with *torch.bfloat16* dtype right now
-    model = AutoModelForCausalLM.from_pretrained(model_id, device_map="cuda", torch_dtype=torch.bfloat16, quantization_config=quantization_config)
-    ```
-    """
-
-    def __init__(self, quant_type: str, modules_to_not_convert: Optional[List] = None, **kwargs):
-        self.quant_method = QuantizationMethod.TORCHAO
-        self.quant_type = quant_type
-        self.modules_to_not_convert = modules_to_not_convert
-        self.kwargs = kwargs
-        self._STR_TO_METHOD = {}
-        if is_torchao_available():
-            from torchao.quantization import (
-                int4_weight_only,
-                int8_dynamic_activation_int8_weight,
-                int8_weight_only,
-            )
-
-            self._STR_TO_METHOD = {
-                "int4_weight_only": int4_weight_only,
-                "int8_weight_only": int8_weight_only,
-                "int8_dynamic_activation_int8_weight": int8_dynamic_activation_int8_weight,
-            }
-        else:
-            raise ValueError(
-                "TorchAoConfig requires torchao to be installed, please install with `pip install torchao`"
-            )
-
-        self.post_init()
-
-    def post_init(self):
-        r"""
-        Safety checker that arguments are correct - also replaces some NoneType arguments with their default values.
-        """
-        if not version.parse(importlib.metadata.version("torchao")) >= version.parse("0.4.0"):
-            raise ValueError("Requires torchao 0.4.0 version and above")
-
-        if self.quant_type not in self._STR_TO_METHOD.keys():
-            raise ValueError(
-                f"Requested quantization type: {self.quant_type} is not supported yet, please add support in TorchAoConfig and TorchAoHfQuantizer."
-            )
-
-        method = self._STR_TO_METHOD[self.quant_type]
-        sig = signature(method)
-        all_kwargs = [
-            param.name
-            for param in sig.parameters.values()
-            if param.kind in [Parameter.KEYWORD_ONLY, Parameter.POSITIONAL_OR_KEYWORD]
-        ]
-        for k in self.kwargs:
-            if k not in all_kwargs:
-                raise ValueError(
-                    f"Unexpected keyword arg: {k} for API: {method}, accepted keyword args are: {all_kwargs}"
-                )
-
-    def get_apply_tensor_subclass(self):
-        return self._STR_TO_METHOD[self.quant_type](**self.kwargs)
-
-    def __repr__(self):
-        return f"{self.quant_type}({', '.join(str(k) + '=' + str(v) for k, v in self.kwargs.items())})"

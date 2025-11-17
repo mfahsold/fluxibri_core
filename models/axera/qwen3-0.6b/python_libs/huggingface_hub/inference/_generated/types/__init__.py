@@ -6,12 +6,10 @@
 from .audio_classification import (
     AudioClassificationInput,
     AudioClassificationOutputElement,
-    AudioClassificationOutputTransform,
     AudioClassificationParameters,
 )
 from .audio_to_audio import AudioToAudioInput, AudioToAudioOutputElement
 from .automatic_speech_recognition import (
-    AutomaticSpeechRecognitionEarlyStoppingEnum,
     AutomaticSpeechRecognitionGenerationParameters,
     AutomaticSpeechRecognitionInput,
     AutomaticSpeechRecognitionOutput,
@@ -24,18 +22,10 @@ from .chat_completion import (
     ChatCompletionInputFunctionDefinition,
     ChatCompletionInputFunctionName,
     ChatCompletionInputGrammarType,
-    ChatCompletionInputJSONSchema,
     ChatCompletionInputMessage,
     ChatCompletionInputMessageChunk,
-    ChatCompletionInputMessageChunkType,
-    ChatCompletionInputResponseFormatJSONObject,
-    ChatCompletionInputResponseFormatJSONSchema,
-    ChatCompletionInputResponseFormatText,
-    ChatCompletionInputStreamOptions,
     ChatCompletionInputTool,
-    ChatCompletionInputToolCall,
-    ChatCompletionInputToolChoiceClass,
-    ChatCompletionInputToolChoiceEnum,
+    ChatCompletionInputToolTypeClass,
     ChatCompletionInputURL,
     ChatCompletionOutput,
     ChatCompletionOutputComplete,
@@ -54,7 +44,6 @@ from .chat_completion import (
     ChatCompletionStreamOutputLogprob,
     ChatCompletionStreamOutputLogprobs,
     ChatCompletionStreamOutputTopLogprob,
-    ChatCompletionStreamOutputUsage,
 )
 from .depth_estimation import DepthEstimationInput, DepthEstimationOutput
 from .document_question_answering import (
@@ -63,29 +52,16 @@ from .document_question_answering import (
     DocumentQuestionAnsweringOutputElement,
     DocumentQuestionAnsweringParameters,
 )
-from .feature_extraction import FeatureExtractionInput, FeatureExtractionInputTruncationDirection
+from .feature_extraction import FeatureExtractionInput
 from .fill_mask import FillMaskInput, FillMaskOutputElement, FillMaskParameters
 from .image_classification import (
     ImageClassificationInput,
     ImageClassificationOutputElement,
-    ImageClassificationOutputTransform,
     ImageClassificationParameters,
 )
-from .image_segmentation import (
-    ImageSegmentationInput,
-    ImageSegmentationOutputElement,
-    ImageSegmentationParameters,
-    ImageSegmentationSubtask,
-)
+from .image_segmentation import ImageSegmentationInput, ImageSegmentationOutputElement, ImageSegmentationParameters
 from .image_to_image import ImageToImageInput, ImageToImageOutput, ImageToImageParameters, ImageToImageTargetSize
-from .image_to_text import (
-    ImageToTextEarlyStoppingEnum,
-    ImageToTextGenerationParameters,
-    ImageToTextInput,
-    ImageToTextOutput,
-    ImageToTextParameters,
-)
-from .image_to_video import ImageToVideoInput, ImageToVideoOutput, ImageToVideoParameters, ImageToVideoTargetSize
+from .image_to_text import ImageToTextGenerationParameters, ImageToTextInput, ImageToTextOutput, ImageToTextParameters
 from .object_detection import (
     ObjectDetectionBoundingBox,
     ObjectDetectionInput,
@@ -99,31 +75,14 @@ from .question_answering import (
     QuestionAnsweringParameters,
 )
 from .sentence_similarity import SentenceSimilarityInput, SentenceSimilarityInputData
-from .summarization import (
-    SummarizationInput,
-    SummarizationOutput,
-    SummarizationParameters,
-    SummarizationTruncationStrategy,
-)
+from .summarization import SummarizationGenerationParameters, SummarizationInput, SummarizationOutput
 from .table_question_answering import (
-    Padding,
     TableQuestionAnsweringInput,
     TableQuestionAnsweringInputData,
     TableQuestionAnsweringOutputElement,
-    TableQuestionAnsweringParameters,
 )
-from .text2text_generation import (
-    Text2TextGenerationInput,
-    Text2TextGenerationOutput,
-    Text2TextGenerationParameters,
-    Text2TextGenerationTruncationStrategy,
-)
-from .text_classification import (
-    TextClassificationInput,
-    TextClassificationOutputElement,
-    TextClassificationOutputTransform,
-    TextClassificationParameters,
-)
+from .text2text_generation import Text2TextGenerationInput, Text2TextGenerationOutput, Text2TextGenerationParameters
+from .text_classification import TextClassificationInput, TextClassificationOutputElement, TextClassificationParameters
 from .text_generation import (
     TextGenerationInput,
     TextGenerationInputGenerateParameters,
@@ -131,41 +90,23 @@ from .text_generation import (
     TextGenerationOutput,
     TextGenerationOutputBestOfSequence,
     TextGenerationOutputDetails,
-    TextGenerationOutputFinishReason,
     TextGenerationOutputPrefillToken,
     TextGenerationOutputToken,
     TextGenerationStreamOutput,
     TextGenerationStreamOutputStreamDetails,
     TextGenerationStreamOutputToken,
-    TypeEnum,
 )
-from .text_to_audio import (
-    TextToAudioEarlyStoppingEnum,
-    TextToAudioGenerationParameters,
-    TextToAudioInput,
-    TextToAudioOutput,
-    TextToAudioParameters,
-)
-from .text_to_image import TextToImageInput, TextToImageOutput, TextToImageParameters
-from .text_to_speech import (
-    TextToSpeechEarlyStoppingEnum,
-    TextToSpeechGenerationParameters,
-    TextToSpeechInput,
-    TextToSpeechOutput,
-    TextToSpeechParameters,
-)
-from .text_to_video import TextToVideoInput, TextToVideoOutput, TextToVideoParameters
+from .text_to_audio import TextToAudioGenerationParameters, TextToAudioInput, TextToAudioOutput, TextToAudioParameters
+from .text_to_image import TextToImageInput, TextToImageOutput, TextToImageParameters, TextToImageTargetSize
 from .token_classification import (
-    TokenClassificationAggregationStrategy,
     TokenClassificationInput,
     TokenClassificationOutputElement,
     TokenClassificationParameters,
 )
-from .translation import TranslationInput, TranslationOutput, TranslationParameters, TranslationTruncationStrategy
+from .translation import TranslationGenerationParameters, TranslationInput, TranslationOutput
 from .video_classification import (
     VideoClassificationInput,
     VideoClassificationOutputElement,
-    VideoClassificationOutputTransform,
     VideoClassificationParameters,
 )
 from .visual_question_answering import (
@@ -176,17 +117,19 @@ from .visual_question_answering import (
 )
 from .zero_shot_classification import (
     ZeroShotClassificationInput,
+    ZeroShotClassificationInputData,
     ZeroShotClassificationOutputElement,
     ZeroShotClassificationParameters,
 )
 from .zero_shot_image_classification import (
     ZeroShotImageClassificationInput,
+    ZeroShotImageClassificationInputData,
     ZeroShotImageClassificationOutputElement,
     ZeroShotImageClassificationParameters,
 )
 from .zero_shot_object_detection import (
     ZeroShotObjectDetectionBoundingBox,
     ZeroShotObjectDetectionInput,
+    ZeroShotObjectDetectionInputData,
     ZeroShotObjectDetectionOutputElement,
-    ZeroShotObjectDetectionParameters,
 )

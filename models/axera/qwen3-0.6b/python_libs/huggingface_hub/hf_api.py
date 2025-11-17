@@ -18,7 +18,6 @@ import inspect
 import json
 import re
 import struct
-import time
 import warnings
 from collections import defaultdict
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -27,9 +26,7 @@ from datetime import datetime
 from functools import wraps
 from itertools import islice
 from pathlib import Path
-from textwrap import dedent
 from typing import (
-    TYPE_CHECKING,
     Any,
     BinaryIO,
     Callable,
@@ -40,7 +37,6 @@ from typing import (
     Literal,
     Optional,
     Tuple,
-    Type,
     TypeVar,
     Union,
     overload,
@@ -61,11 +57,23 @@ from ._commit_api import (
     _fetch_files_to_copy,
     _fetch_upload_modes,
     _prepare_commit_payload,
-    _upload_files,
+    _upload_lfs_files,
     _warn_on_overwriting_operations,
 )
 from ._inference_endpoints import InferenceEndpoint, InferenceEndpointType
-from ._jobs_api import JobInfo, JobSpec, ScheduledJobInfo, _create_job_spec
+from ._multi_commits import (
+    MULTI_COMMIT_PR_CLOSE_COMMENT_FAILURE_BAD_REQUEST_TEMPLATE,
+    MULTI_COMMIT_PR_CLOSE_COMMENT_FAILURE_NO_CHANGES_TEMPLATE,
+    MULTI_COMMIT_PR_CLOSING_COMMENT_TEMPLATE,
+    MULTI_COMMIT_PR_COMPLETION_COMMENT_TEMPLATE,
+    MultiCommitException,
+    MultiCommitStep,
+    MultiCommitStrategy,
+    multi_commit_create_pull_request,
+    multi_commit_generate_comment,
+    multi_commit_parse_pr_description,
+    plan_multi_commits,
+)
 from ._space_api import SpaceHardware, SpaceRuntime, SpaceStorage, SpaceVariable
 from ._upload_large_folder import upload_large_folder_internal
 from .community import (
@@ -117,12 +125,10 @@ from .utils import (
     SafetensorsRepoMetadata,
     TensorInfo,
     build_hf_headers,
-    chunk_iterable,
     experimental,
     filter_repo_objects,
     fix_hf_endpoint_in_url,
     get_session,
-    get_token,
     hf_raise_for_status,
     logging,
     paginate,
@@ -130,17 +136,13 @@ from .utils import (
     validate_hf_hub_args,
 )
 from .utils import tqdm as hf_tqdm
-from .utils._auth import _get_token_from_environment, _get_token_from_file, _get_token_from_google_colab
-from .utils._deprecation import _deprecate_arguments, _deprecate_method
+from .utils._deprecation import _deprecate_method
 from .utils._typing import CallableT
 from .utils.endpoint_helpers import _is_emission_within_threshold
 
 
-if TYPE_CHECKING:
-    from .inference._providers import PROVIDER_T
-
 R = TypeVar("R")  # Return type
-CollectionItemType_T = Literal["model", "dataset", "space", "paper", "collection"]
+CollectionItemType_T = Literal["model", "dataset", "space", "paper"]
 
 ExpandModelProperty_T = Literal[
     "author",
@@ -155,7 +157,6 @@ ExpandModelProperty_T = Literal[
     "gated",
     "gguf",
     "inference",
-    "inferenceProviderMapping",
     "lastModified",
     "library_name",
     "likes",
@@ -163,7 +164,6 @@ ExpandModelProperty_T = Literal[
     "model-index",
     "pipeline_tag",
     "private",
-    "resourceGroup",
     "safetensors",
     "sha",
     "siblings",
@@ -171,9 +171,7 @@ ExpandModelProperty_T = Literal[
     "tags",
     "transformersInfo",
     "trendingScore",
-    "usedStorage",
     "widgetData",
-    "xetEnabled",
 ]
 
 ExpandDatasetProperty_T = Literal[
@@ -181,8 +179,8 @@ ExpandDatasetProperty_T = Literal[
     "cardData",
     "citation",
     "createdAt",
-    "description",
     "disabled",
+    "description",
     "downloads",
     "downloadsAllTime",
     "gated",
@@ -190,13 +188,10 @@ ExpandDatasetProperty_T = Literal[
     "likes",
     "paperswithcode_id",
     "private",
-    "resourceGroup",
-    "sha",
     "siblings",
-    "tags",
+    "sha",
     "trendingScore",
-    "usedStorage",
-    "xetEnabled",
+    "tags",
 ]
 
 ExpandSpaceProperty_T = Literal[
@@ -209,16 +204,13 @@ ExpandSpaceProperty_T = Literal[
     "likes",
     "models",
     "private",
-    "resourceGroup",
     "runtime",
     "sdk",
-    "sha",
     "siblings",
+    "sha",
     "subdomain",
     "tags",
     "trendingScore",
-    "usedStorage",
-    "xetEnabled",
 ]
 
 USERNAME_PLACEHOLDER = "hf_user"
@@ -344,8 +336,7 @@ class BlobLfsInfo(dict):
 
 @dataclass
 class BlobSecurityInfo(dict):
-    safe: bool  # duplicate information with "status" field, keeping it for backward compatibility
-    status: str
+    safe: bool
     av_scan: Optional[Dict]
     pickle_import_scan: Optional[Dict]
 
@@ -367,7 +358,7 @@ class TransformersInfo(dict):
 
 @dataclass
 class SafeTensorsInfo(dict):
-    parameters: Dict[str, int]
+    parameters: List[Dict[str, int]]
     total: int
 
     def __post_init__(self):  # hack to make SafeTensorsInfo backward compatible
@@ -503,15 +494,11 @@ class WebhookWatchedItem:
 class WebhookInfo:
     """Data structure containing information about a webhook.
 
-    One of `url` or `job` is specified, but not both.
-
     Attributes:
         id (`str`):
             ID of the webhook.
-        url (`str`, *optional*):
+        url (`str`):
             URL of the webhook.
-        job (`JobSpec`, *optional*):
-            Specifications of the Job to trigger.
         watched (`List[WebhookWatchedItem]`):
             List of items watched by the webhook, see [`WebhookWatchedItem`].
         domains (`List[WEBHOOK_DOMAIN_T]`):
@@ -523,8 +510,7 @@ class WebhookInfo:
     """
 
     id: str
-    url: Optional[str]
-    job: Optional[JobSpec]
+    url: str
     watched: List[WebhookWatchedItem]
     domains: List[constants.WEBHOOK_DOMAIN_T]
     secret: Optional[str]
@@ -597,12 +583,15 @@ class RepoSibling:
     """
     Contains basic information about a repo file inside a repo on the Hub.
 
-    > [!TIP]
-    > All attributes of this class are optional except `rfilename`. This is because only the file names are returned when
-    > listing repositories on the Hub (with [`list_models`], [`list_datasets`] or [`list_spaces`]). If you need more
-    > information like file size, blob id or lfs details, you must request them specifically from one repo at a time
-    > (using [`model_info`], [`dataset_info`] or [`space_info`]) as it adds more constraints on the backend server to
-    > retrieve these.
+    <Tip>
+
+    All attributes of this class are optional except `rfilename`. This is because only the file names are returned when
+    listing repositories on the Hub (with [`list_models`], [`list_datasets`] or [`list_spaces`]). If you need more
+    information like file size, blob id or lfs details, you must request them specifically from one repo at a time
+    (using [`model_info`], [`dataset_info`] or [`space_info`]) as it adds more constraints on the backend server to
+    retrieve these.
+
+    </Tip>
 
     Attributes:
         rfilename (str):
@@ -667,14 +656,10 @@ class RepoFile:
                 oid=last_commit["id"], title=last_commit["title"], date=parse_datetime(last_commit["date"])
             )
         self.last_commit = last_commit
-        security = kwargs.pop("securityFileStatus", None)
+        security = kwargs.pop("security", None)
         if security is not None:
-            safe = security["status"] == "safe"
             security = BlobSecurityInfo(
-                safe=safe,
-                status=security["status"],
-                av_scan=security["avScan"],
-                pickle_import_scan=security["pickleImportScan"],
+                safe=security["safe"], av_scan=security["avScan"], pickle_import_scan=security["pickleImportScan"]
             )
         self.security = security
 
@@ -714,39 +699,17 @@ class RepoFolder:
 
 
 @dataclass
-class InferenceProviderMapping:
-    provider: "PROVIDER_T"  # Provider name
-    hf_model_id: str  # ID of the model on the Hugging Face Hub
-    provider_id: str  # ID of the model on the provider's side
-    status: Literal["error", "live", "staging"]
-    task: str
-
-    adapter: Optional[str] = None
-    adapter_weights_path: Optional[str] = None
-    type: Optional[Literal["single-model", "tag-filter"]] = None
-
-    def __init__(self, **kwargs):
-        self.provider = kwargs.pop("provider")
-        self.hf_model_id = kwargs.pop("hf_model_id")
-        self.provider_id = kwargs.pop("providerId")
-        self.status = kwargs.pop("status")
-        self.task = kwargs.pop("task")
-
-        self.adapter = kwargs.pop("adapter", None)
-        self.adapter_weights_path = kwargs.pop("adapterWeightsPath", None)
-        self.type = kwargs.pop("type", None)
-        self.__dict__.update(**kwargs)
-
-
-@dataclass
 class ModelInfo:
     """
-    Contains information about a model on the Hub. This object is returned by [`model_info`] and [`list_models`].
+    Contains information about a model on the Hub.
 
-    > [!TIP]
-    > Most attributes of this class are optional. This is because the data returned by the Hub depends on the query made.
-    > In general, the more specific the query, the more information is returned. On the contrary, when listing models
-    > using [`list_models`] only a subset of the attributes are returned.
+    <Tip>
+
+    Most attributes of this class are optional. This is because the data returned by the Hub depends on the query made.
+    In general, the more specific the query, the more information is returned. On the contrary, when listing models
+    using [`list_models`] only a subset of the attributes are returned.
+
+    </Tip>
 
     Attributes:
         id (`str`):
@@ -771,12 +734,10 @@ class ModelInfo:
         gated (`Literal["auto", "manual", False]`, *optional*):
             Is the repo gated.
             If so, whether there is manual or automatic approval.
-        gguf (`Dict`, *optional*):
-            GGUF information of the model.
-        inference (`Literal["warm"]`, *optional*):
-            Status of the model on Inference Providers. Warm if the model is served by at least one provider.
-        inference_provider_mapping (`List[InferenceProviderMapping]`, *optional*):
-            A list of [`InferenceProviderMapping`] ordered after the user's provider order.
+        inference (`Literal["cold", "frozen", "warm"]`, *optional*):
+            Status of the model on the inference API.
+            Warm models are available for immediate use. Cold models will be loaded on first inference call.
+            Frozen models are not available in Inference API.
         likes (`int`):
             Number of likes of the model.
         library_name (`str`, *optional*):
@@ -806,8 +767,6 @@ class ModelInfo:
             List of spaces using the model.
         safetensors (`SafeTensorsInfo`, *optional*):
             Model's safetensors information.
-        security_repo_status (`Dict`, *optional*):
-            Model's security scan status.
     """
 
     id: str
@@ -821,8 +780,7 @@ class ModelInfo:
     downloads_all_time: Optional[int]
     gated: Optional[Literal["auto", "manual", False]]
     gguf: Optional[Dict]
-    inference: Optional[Literal["warm"]]
-    inference_provider_mapping: Optional[List[InferenceProviderMapping]]
+    inference: Optional[Literal["warm", "cold", "frozen"]]
     likes: Optional[int]
     library_name: Optional[str]
     tags: Optional[List[str]]
@@ -837,8 +795,6 @@ class ModelInfo:
     siblings: Optional[List[RepoSibling]]
     spaces: Optional[List[str]]
     safetensors: Optional[SafeTensorsInfo]
-    security_repo_status: Optional[Dict]
-    xet_enabled: Optional[bool]
 
     def __init__(self, **kwargs):
         self.id = kwargs.pop("id")
@@ -856,28 +812,7 @@ class ModelInfo:
         self.likes = kwargs.pop("likes", None)
         self.library_name = kwargs.pop("library_name", None)
         self.gguf = kwargs.pop("gguf", None)
-
         self.inference = kwargs.pop("inference", None)
-
-        # little hack to simplify Inference Providers logic and make it backward and forward compatible
-        # right now, API returns a dict on model_info and a list on list_models. Let's harmonize to list.
-        mapping = kwargs.pop("inferenceProviderMapping", None)
-        if isinstance(mapping, list):
-            self.inference_provider_mapping = [
-                InferenceProviderMapping(**{**value, "hf_model_id": self.id}) for value in mapping
-            ]
-        elif isinstance(mapping, dict):
-            self.inference_provider_mapping = [
-                InferenceProviderMapping(**{**value, "hf_model_id": self.id, "provider": provider})
-                for provider, value in mapping.items()
-            ]
-        elif mapping is None:
-            self.inference_provider_mapping = None
-        else:
-            raise ValueError(
-                f"Unexpected type for `inferenceProviderMapping`. Expecting `dict` or `list`. Got {mapping}."
-            )
-
         self.tags = kwargs.pop("tags", None)
         self.pipeline_tag = kwargs.pop("pipeline_tag", None)
         self.mask_token = kwargs.pop("mask_token", None)
@@ -925,8 +860,7 @@ class ModelInfo:
             if safetensors
             else None
         )
-        self.security_repo_status = kwargs.pop("securityRepoStatus", None)
-        self.xet_enabled = kwargs.pop("xetEnabled", None)
+
         # backwards compatibility
         self.lastModified = self.last_modified
         self.cardData = self.card_data
@@ -937,12 +871,15 @@ class ModelInfo:
 @dataclass
 class DatasetInfo:
     """
-    Contains information about a dataset on the Hub. This object is returned by [`dataset_info`] and [`list_datasets`].
+    Contains information about a dataset on the Hub.
 
-    > [!TIP]
-    > Most attributes of this class are optional. This is because the data returned by the Hub depends on the query made.
-    > In general, the more specific the query, the more information is returned. On the contrary, when listing datasets
-    > using [`list_datasets`] only a subset of the attributes are returned.
+    <Tip>
+
+    Most attributes of this class are optional. This is because the data returned by the Hub depends on the query made.
+    In general, the more specific the query, the more information is returned. On the contrary, when listing datasets
+    using [`list_datasets`] only a subset of the attributes are returned.
+
+    </Tip>
 
     Attributes:
         id (`str`):
@@ -997,7 +934,6 @@ class DatasetInfo:
     trending_score: Optional[int]
     card_data: Optional[DatasetCardData]
     siblings: Optional[List[RepoSibling]]
-    xet_enabled: Optional[bool]
 
     def __init__(self, **kwargs):
         self.id = kwargs.pop("id")
@@ -1043,7 +979,7 @@ class DatasetInfo:
             if siblings is not None
             else None
         )
-        self.xet_enabled = kwargs.pop("xetEnabled", None)
+
         # backwards compatibility
         self.lastModified = self.last_modified
         self.cardData = self.card_data
@@ -1053,12 +989,15 @@ class DatasetInfo:
 @dataclass
 class SpaceInfo:
     """
-    Contains information about a Space on the Hub. This object is returned by [`space_info`] and [`list_spaces`].
+    Contains information about a Space on the Hub.
 
-    > [!TIP]
-    > Most attributes of this class are optional. This is because the data returned by the Hub depends on the query made.
-    > In general, the more specific the query, the more information is returned. On the contrary, when listing spaces
-    > using [`list_spaces`] only a subset of the attributes are returned.
+    <Tip>
+
+    Most attributes of this class are optional. This is because the data returned by the Hub depends on the query made.
+    In general, the more specific the query, the more information is returned. On the contrary, when listing spaces
+    using [`list_spaces`] only a subset of the attributes are returned.
+
+    </Tip>
 
     Attributes:
         id (`str`):
@@ -1122,7 +1061,6 @@ class SpaceInfo:
     runtime: Optional[SpaceRuntime]
     models: Optional[List[str]]
     datasets: Optional[List[str]]
-    xet_enabled: Optional[bool]
 
     def __init__(self, **kwargs):
         self.id = kwargs.pop("id")
@@ -1171,7 +1109,7 @@ class SpaceInfo:
         self.runtime = SpaceRuntime(runtime) if runtime else None
         self.models = kwargs.pop("models", None)
         self.datasets = kwargs.pop("datasets", None)
-        self.xet_enabled = kwargs.pop("xetEnabled", None)
+
         # backwards compatibility
         self.lastModified = self.last_modified
         self.cardData = self.card_data
@@ -1179,18 +1117,45 @@ class SpaceInfo:
 
 
 @dataclass
+class MetricInfo:
+    """
+    Contains information about a metric on the Hub.
+
+    Attributes:
+        id (`str`):
+            ID of the metric. E.g. `"accuracy"`.
+        space_id (`str`):
+            ID of the space associated with the metric. E.g. `"Accuracy"`.
+        description (`str`):
+            Description of the metric.
+    """
+
+    id: str
+    space_id: str
+    description: Optional[str]
+
+    def __init__(self, **kwargs):
+        self.id = kwargs.pop("id")
+        self.space_id = kwargs.pop("spaceId")
+        self.description = kwargs.pop("description", None)
+        # backwards compatibility
+        self.spaceId = self.space_id
+        self.__dict__.update(**kwargs)
+
+
+@dataclass
 class CollectionItem:
     """
-    Contains information about an item of a Collection (model, dataset, Space, paper or collection).
+    Contains information about an item of a Collection (model, dataset, Space or paper).
 
     Attributes:
         item_object_id (`str`):
             Unique ID of the item in the collection.
         item_id (`str`):
-            ID of the underlying object on the Hub. Can be either a repo_id, a paper id or a collection slug.
-            e.g. `"jbilcke-hf/ai-comic-factory"`, `"2307.09288"`, `"celinah/cerebras-function-calling-682607169c35fbfa98b30b9a"`.
+            ID of the underlying object on the Hub. Can be either a repo_id or a paper id
+            e.g. `"jbilcke-hf/ai-comic-factory"`, `"2307.09288"`.
         item_type (`str`):
-            Type of the underlying object. Can be one of `"model"`, `"dataset"`, `"space"`, `"paper"` or `"collection"`.
+            Type of the underlying object. Can be one of `"model"`, `"dataset"`, `"space"` or `"paper"`.
         position (`int`):
             Position of the item in the collection.
         note (`str`, *optional*):
@@ -1204,20 +1169,10 @@ class CollectionItem:
     note: Optional[str] = None
 
     def __init__(
-        self,
-        _id: str,
-        id: str,
-        type: CollectionItemType_T,
-        position: int,
-        note: Optional[Dict] = None,
-        **kwargs,
+        self, _id: str, id: str, type: CollectionItemType_T, position: int, note: Optional[Dict] = None, **kwargs
     ) -> None:
         self.item_object_id: str = _id  # id in database
         self.item_id: str = id  # repo_id or paper id
-        # if the item is a collection, override item_id with the slug
-        slug = kwargs.get("slug")
-        if slug is not None:
-            self.item_id = slug  # collection slug
         self.item_type: CollectionItemType_T = type
         self.position: int = position
         self.note: str = note["text"] if note is not None else None
@@ -1404,48 +1359,16 @@ class Organization:
             Name of the organization on the Hub (unique).
         fullname (`str`):
             Organization's full name.
-        details (`str`, *optional*):
-            Organization's description.
-        is_verified (`bool`, *optional*):
-            Whether the organization is verified.
-        is_following (`bool`, *optional*):
-            Whether the authenticated user follows this organization.
-        num_users (`int`, *optional*):
-            Number of members in the organization.
-        num_models (`int`, *optional*):
-            Number of models owned by the organization.
-        num_spaces (`int`, *optional*):
-            Number of Spaces owned by the organization.
-        num_datasets (`int`, *optional*):
-            Number of datasets owned by the organization.
-        num_followers (`int`, *optional*):
-            Number of followers of the organization.
     """
 
     avatar_url: str
     name: str
     fullname: str
-    details: Optional[str] = None
-    is_verified: Optional[bool] = None
-    is_following: Optional[bool] = None
-    num_users: Optional[int] = None
-    num_models: Optional[int] = None
-    num_spaces: Optional[int] = None
-    num_datasets: Optional[int] = None
-    num_followers: Optional[int] = None
 
     def __init__(self, **kwargs) -> None:
         self.avatar_url = kwargs.pop("avatarUrl", "")
         self.name = kwargs.pop("name", "")
         self.fullname = kwargs.pop("fullname", "")
-        self.details = kwargs.pop("details", None)
-        self.is_verified = kwargs.pop("isVerified", None)
-        self.is_following = kwargs.pop("isFollowing", None)
-        self.num_users = kwargs.pop("numUsers", None)
-        self.num_models = kwargs.pop("numModels", None)
-        self.num_spaces = kwargs.pop("numSpaces", None)
-        self.num_datasets = kwargs.pop("numDatasets", None)
-        self.num_followers = kwargs.pop("numFollowers", None)
 
         # forward compatibility
         self.__dict__.update(**kwargs)
@@ -1532,131 +1455,6 @@ class User:
         self.__dict__.update(**kwargs)
 
 
-@dataclass
-class PaperInfo:
-    """
-    Contains information about a paper on the Hub.
-
-    Attributes:
-        id (`str`):
-            arXiv paper ID.
-        authors (`List[str]`, **optional**):
-            Names of paper authors
-        published_at (`datetime`, **optional**):
-            Date paper published.
-        title (`str`, **optional**):
-            Title of the paper.
-        summary (`str`, **optional**):
-            Summary of the paper.
-        upvotes (`int`, **optional**):
-            Number of upvotes for the paper on the Hub.
-        discussion_id (`str`, **optional**):
-            Discussion ID for the paper on the Hub.
-        source (`str`, **optional**):
-            Source of the paper.
-        comments (`int`, **optional**):
-            Number of comments for the paper on the Hub.
-        submitted_at (`datetime`, **optional**):
-            Date paper appeared in daily papers on the Hub.
-        submitted_by (`User`, **optional**):
-            Information about who submitted the daily paper.
-    """
-
-    id: str
-    authors: Optional[List[str]]
-    published_at: Optional[datetime]
-    title: Optional[str]
-    summary: Optional[str]
-    upvotes: Optional[int]
-    discussion_id: Optional[str]
-    source: Optional[str]
-    comments: Optional[int]
-    submitted_at: Optional[datetime]
-    submitted_by: Optional[User]
-
-    def __init__(self, **kwargs) -> None:
-        paper = kwargs.pop("paper", {})
-        self.id = kwargs.pop("id", None) or paper.pop("id", None)
-        authors = paper.pop("authors", None) or kwargs.pop("authors", None)
-        self.authors = [author.pop("name", None) for author in authors] if authors else None
-        published_at = paper.pop("publishedAt", None) or kwargs.pop("publishedAt", None)
-        self.published_at = parse_datetime(published_at) if published_at else None
-        self.title = kwargs.pop("title", None)
-        self.source = kwargs.pop("source", None)
-        self.summary = paper.pop("summary", None) or kwargs.pop("summary", None)
-        self.upvotes = paper.pop("upvotes", None) or kwargs.pop("upvotes", None)
-        self.discussion_id = paper.pop("discussionId", None) or kwargs.pop("discussionId", None)
-        self.comments = kwargs.pop("numComments", 0)
-        submitted_at = kwargs.pop("publishedAt", None) or kwargs.pop("submittedOnDailyAt", None)
-        self.submitted_at = parse_datetime(submitted_at) if submitted_at else None
-        submitted_by = kwargs.pop("submittedBy", None) or kwargs.pop("submittedOnDailyBy", None)
-        self.submitted_by = User(**submitted_by) if submitted_by else None
-
-        # forward compatibility
-        self.__dict__.update(**kwargs)
-
-
-@dataclass
-class LFSFileInfo:
-    """
-    Contains information about a file stored as LFS on a repo on the Hub.
-
-    Used in the context of listing and permanently deleting LFS files from a repo to free-up space.
-    See [`list_lfs_files`] and [`permanently_delete_lfs_files`] for more details.
-
-    Git LFS files are tracked using SHA-256 object IDs, rather than file paths, to optimize performance
-    This approach is necessary because a single object can be referenced by multiple paths across different commits,
-    making it impractical to search and resolve these connections. Check out [our documentation](https://huggingface.co/docs/hub/storage-limits#advanced-track-lfs-file-references)
-    to learn how to know which filename(s) is(are) associated with each SHA.
-
-    Attributes:
-        file_oid (`str`):
-            SHA-256 object ID of the file. This is the identifier to pass when permanently deleting the file.
-        filename (`str`):
-            Possible filename for the LFS object. See the note above for more information.
-        oid (`str`):
-            OID of the LFS object.
-        pushed_at (`datetime`):
-            Date the LFS object was pushed to the repo.
-        ref (`str`, *optional*):
-            Ref where the LFS object has been pushed (if any).
-        size (`int`):
-            Size of the LFS object.
-
-    Example:
-        ```py
-        >>> from huggingface_hub import HfApi
-        >>> api = HfApi()
-        >>> lfs_files = api.list_lfs_files("username/my-cool-repo")
-
-        # Filter files files to delete based on a combination of `filename`, `pushed_at`, `ref` or `size`.
-        # e.g. select only LFS files in the "checkpoints" folder
-        >>> lfs_files_to_delete = (lfs_file for lfs_file in lfs_files if lfs_file.filename.startswith("checkpoints/"))
-
-        # Permanently delete LFS files
-        >>> api.permanently_delete_lfs_files("username/my-cool-repo", lfs_files_to_delete)
-        ```
-    """
-
-    file_oid: str
-    filename: str
-    oid: str
-    pushed_at: datetime
-    ref: Optional[str]
-    size: int
-
-    def __init__(self, **kwargs) -> None:
-        self.file_oid = kwargs.pop("fileOid")
-        self.filename = kwargs.pop("filename")
-        self.oid = kwargs.pop("oid")
-        self.pushed_at = parse_datetime(kwargs.pop("pushedAt"))
-        self.ref = kwargs.pop("ref", None)
-        self.size = kwargs.pop("size")
-
-        # forward compatibility
-        self.__dict__.update(**kwargs)
-
-
 def future_compatible(fn: CallableT) -> CallableT:
     """Wrap a method of `HfApi` to handle `run_as_future=True`.
 
@@ -1691,36 +1489,6 @@ def future_compatible(fn: CallableT) -> CallableT:
 
 
 class HfApi:
-    """
-    Client to interact with the Hugging Face Hub via HTTP.
-
-    The client is initialized with some high-level settings used in all requests
-    made to the Hub (HF endpoint, authentication, user agents...). Using the `HfApi`
-    client is preferred but not mandatory as all of its public methods are exposed
-    directly at the root of `huggingface_hub`.
-
-    Args:
-        endpoint (`str`, *optional*):
-            Endpoint of the Hub. Defaults to <https://huggingface.co>.
-        token (`bool` or `str`, *optional*):
-            A valid user access token (string). Defaults to the locally saved
-            token, which is the recommended method for authentication (see
-            https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
-            To disable authentication, pass `False`.
-        library_name (`str`, *optional*):
-            The name of the library that is making the HTTP request. Will be added to
-            the user-agent header. Example: `"transformers"`.
-        library_version (`str`, *optional*):
-            The version of the library that is making the HTTP request. Will be added
-            to the user-agent header. Example: `"4.24.0"`.
-        user_agent (`str`, `dict`, *optional*):
-            The user agent info in the form of a dictionary or a single string. It will
-            be completed with information about the installed packages.
-        headers (`dict`, *optional*):
-            Additional headers to be sent with each request. Example: `{"X-My-Header": "value"}`.
-            Headers passed here are taking precedence over the default headers.
-    """
-
     def __init__(
         self,
         endpoint: Optional[str] = None,
@@ -1730,6 +1498,32 @@ class HfApi:
         user_agent: Union[Dict, str, None] = None,
         headers: Optional[Dict[str, str]] = None,
     ) -> None:
+        """Create a HF client to interact with the Hub via HTTP.
+
+        The client is initialized with some high-level settings used in all requests
+        made to the Hub (HF endpoint, authentication, user agents...). Using the `HfApi`
+        client is preferred but not mandatory as all of its public methods are exposed
+        directly at the root of `huggingface_hub`.
+
+        Args:
+            token (Union[bool, str, None], optional):
+                A valid user access token (string). Defaults to the locally saved
+                token, which is the recommended method for authentication (see
+                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+            library_name (`str`, *optional*):
+                The name of the library that is making the HTTP request. Will be added to
+                the user-agent header. Example: `"transformers"`.
+            library_version (`str`, *optional*):
+                The version of the library that is making the HTTP request. Will be added
+                to the user-agent header. Example: `"4.24.0"`.
+            user_agent (`str`, `dict`, *optional*):
+                The user agent info in the form of a dictionary or a single string. It will
+                be completed with information about the installed packages.
+            headers (`dict`, *optional*):
+                Additional headers to be sent with each request. Example: `{"X-My-Header": "value"}`.
+                Headers passed here are taking precedence over the default headers.
+        """
         self.endpoint = endpoint if endpoint is not None else constants.ENDPOINT
         self.token = token
         self.library_name = library_name
@@ -1784,72 +1578,52 @@ class HfApi:
         Call HF API to know "whoami".
 
         Args:
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
         """
-        # Get the effective token using the helper function get_token
-        effective_token = token or self.token or get_token() or True
         r = get_session().get(
             f"{self.endpoint}/api/whoami-v2",
-            headers=self._build_hf_headers(token=effective_token),
+            headers=self._build_hf_headers(
+                # If `token` is provided and not `None`, it will be used by default.
+                # Otherwise, the token must be retrieved from cache or env variable.
+                token=(token or self.token or True),
+            ),
         )
         try:
             hf_raise_for_status(r)
         except HTTPError as e:
-            if e.response.status_code == 401:
-                error_message = "Invalid user token."
-                # Check which token is the effective one and generate the error message accordingly
-                if effective_token == _get_token_from_google_colab():
-                    error_message += " The token from Google Colab vault is invalid. Please update it from the UI."
-                elif effective_token == _get_token_from_environment():
-                    error_message += (
-                        " The token from HF_TOKEN environment variable is invalid. "
-                        "Note that HF_TOKEN takes precedence over `hf auth login`."
-                    )
-                elif effective_token == _get_token_from_file():
-                    error_message += " The token stored is invalid. Please run `hf auth login` to update it."
-                raise HTTPError(error_message, request=e.request, response=e.response) from e
-            raise
+            raise HTTPError(
+                "Invalid user token. If you didn't pass a user token, make sure you "
+                "are properly logged in by executing `huggingface-cli login`, and "
+                "if you did pass a user token, double-check it's correct.",
+                request=e.request,
+                response=e.response,
+            ) from e
         return r.json()
 
-    @_deprecate_method(
-        version="1.0",
-        message=(
-            "Permissions are more complex than when `get_token_permission` was first introduced. "
-            "OAuth and fine-grain tokens allows for more detailed permissions. "
-            "If you need to know the permissions associated with a token, please use `whoami` and check the `'auth'` key."
-        ),
-    )
-    def get_token_permission(
-        self, token: Union[bool, str, None] = None
-    ) -> Literal["read", "write", "fineGrained", None]:
+    def get_token_permission(self, token: Union[bool, str, None] = None) -> Literal["read", "write", None]:
         """
         Check if a given `token` is valid and return its permissions.
-
-        > [!WARNING]
-        > This method is deprecated and will be removed in version 1.0. Permissions are more complex than when
-        > `get_token_permission` was first introduced. OAuth and fine-grain tokens allows for more detailed permissions.
-        > If you need to know the permissions associated with a token, please use `whoami` and check the `'auth'` key.
 
         For more details about tokens, please refer to https://huggingface.co/docs/hub/security-tokens#what-are-user-access-tokens.
 
         Args:
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
 
         Returns:
-            `Literal["read", "write", "fineGrained", None]`: Permission granted by the token ("read" or "write"). Returns `None` if no
-            token passed, if token is invalid or if role is not returned by the server. This typically happens when the token is an OAuth token.
+            `Literal["read", "write", None]`: Permission granted by the token ("read" or "write"). Returns `None` if no
+            token passed or token is invalid.
         """
         try:
             return self.whoami(token=token)["auth"]["accessToken"]["role"]
-        except (LocalTokenNotFoundError, HTTPError, KeyError):
+        except (LocalTokenNotFoundError, HTTPError):
             return None
 
     def get_model_tags(self) -> Dict:
@@ -1870,9 +1644,6 @@ class HfApi:
         hf_raise_for_status(r)
         return r.json()
 
-    @_deprecate_arguments(
-        version="1.0", deprecated_args=["language", "library", "task", "tags"], custom_message="Use `filter` instead."
-    )
     @validate_hf_hub_args
     def list_models(
         self,
@@ -1880,12 +1651,14 @@ class HfApi:
         # Search-query parameter
         filter: Union[str, Iterable[str], None] = None,
         author: Optional[str] = None,
-        apps: Optional[Union[str, List[str]]] = None,
         gated: Optional[bool] = None,
-        inference: Optional[Literal["warm"]] = None,
-        inference_provider: Optional[Union[Literal["all"], "PROVIDER_T", List["PROVIDER_T"]]] = None,
+        inference: Optional[Literal["cold", "frozen", "warm"]] = None,
+        library: Optional[Union[str, List[str]]] = None,
+        language: Optional[Union[str, List[str]]] = None,
         model_name: Optional[str] = None,
+        task: Optional[Union[str, List[str]]] = None,
         trained_dataset: Optional[Union[str, List[str]]] = None,
+        tags: Optional[Union[str, List[str]]] = None,
         search: Optional[str] = None,
         pipeline_tag: Optional[str] = None,
         emissions_thresholds: Optional[Tuple[float, float]] = None,
@@ -1899,11 +1672,6 @@ class HfApi:
         cardData: bool = False,
         fetch_config: bool = False,
         token: Union[bool, str, None] = None,
-        # Deprecated arguments - use `filter` instead
-        language: Optional[Union[str, List[str]]] = None,
-        library: Optional[Union[str, List[str]]] = None,
-        tags: Optional[Union[str, List[str]]] = None,
-        task: Optional[Union[str, List[str]]] = None,
     ) -> Iterable[ModelInfo]:
         """
         List models hosted on the Huggingface Hub, given some filters.
@@ -1911,36 +1679,35 @@ class HfApi:
         Args:
             filter (`str` or `Iterable[str]`, *optional*):
                 A string or list of string to filter models on the Hub.
-                Models can be filtered by library, language, task, tags, and more.
             author (`str`, *optional*):
                 A string which identify the author (user or organization) of the
                 returned models.
-            apps (`str` or `List`, *optional*):
-                A string or list of strings to filter models on the Hub that
-                support the specified apps. Example values include `"ollama"` or `["ollama", "vllm"]`.
             gated (`bool`, *optional*):
                 A boolean to filter models on the Hub that are gated or not. By default, all models are returned.
                 If `gated=True` is passed, only gated models are returned.
                 If `gated=False` is passed, only non-gated models are returned.
-            inference (`Literal["warm"]`, *optional*):
-                If "warm", filter models on the Hub currently served by at least one provider.
-            inference_provider (`Literal["all"]` or `str`, *optional*):
-                A string to filter models on the Hub that are served by a specific provider.
-                Pass `"all"` to get all models served by at least one provider.
+            inference (`Literal["cold", "frozen", "warm"]`, *optional*):
+                A string to filter models on the Hub by their state on the Inference API.
+                Warm models are available for immediate use. Cold models will be loaded on first inference call.
+                Frozen models are not available in Inference API.
             library (`str` or `List`, *optional*):
-                Deprecated. Pass a library name in `filter` to filter models by library.
+                A string or list of strings of foundational libraries models were
+                originally trained from, such as pytorch, tensorflow, or allennlp.
             language (`str` or `List`, *optional*):
-                Deprecated. Pass a language in `filter` to filter models by language.
+                A string or list of strings of languages, both by name and country
+                code, such as "en" or "English"
             model_name (`str`, *optional*):
                 A string that contain complete or partial names for models on the
                 Hub, such as "bert" or "bert-base-cased"
             task (`str` or `List`, *optional*):
-                Deprecated. Pass a task in `filter` to filter models by task.
+                A string or list of strings of tasks models were designed for, such
+                as: "fill-mask" or "automatic-speech-recognition"
             trained_dataset (`str` or `List`, *optional*):
                 A string tag or a list of string tags of the trained dataset for a
                 model on the Hub.
             tags (`str` or `List`, *optional*):
-                Deprecated. Pass tags in `filter` to filter models by tags.
+                A string tag or a list of tags to filter models on the Hub by, such
+                as `text-generation` or `spacy`.
             search (`str`, *optional*):
                 A string that will be contained in the returned model ids.
             pipeline_tag (`str`, *optional*):
@@ -1949,8 +1716,8 @@ class HfApi:
                 A tuple of two ints or floats representing a minimum and maximum
                 carbon footprint to filter the resulting models with in grams.
             sort (`Literal["last_modified"]` or `str`, *optional*):
-                The key with which to sort the resulting models. Possible values are "last_modified", "trending_score",
-                "created_at", "downloads" and "likes".
+                The key with which to sort the resulting models. Possible values
+                are the properties of the [`huggingface_hub.hf_api.ModelInfo`] class.
             direction (`Literal[-1]` or `int`, *optional*):
                 Direction in which to sort. The value `-1` sorts by descending
                 order while all other values sort by ascending order.
@@ -1960,7 +1727,7 @@ class HfApi:
             expand (`List[ExpandModelProperty_T]`, *optional*):
                 List properties to return in the response. When used, only the properties in the list will be returned.
                 This parameter cannot be used if `full`, `cardData` or `fetch_config` are passed.
-                Possible values are `"author"`, `"cardData"`, `"config"`, `"createdAt"`, `"disabled"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"gguf"`, `"inference"`, `"inferenceProviderMapping"`, `"lastModified"`, `"library_name"`, `"likes"`, `"mask_token"`, `"model-index"`, `"pipeline_tag"`, `"private"`, `"safetensors"`, `"sha"`, `"siblings"`, `"spaces"`, `"tags"`, `"transformersInfo"`, `"trendingScore"`, `"widgetData"`, `"resourceGroup"` and `"xetEnabled"`.
+                Possible values are `"author"`, `"baseModels"`, `"cardData"`, `"childrenModelCount"`, `"config"`, `"createdAt"`, `"disabled"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"gguf"`, `"inference"`, `"lastModified"`, `"library_name"`, `"likes"`, `"mask_token"`, `"model-index"`, `"pipeline_tag"`, `"private"`, `"safetensors"`, `"sha"`, `"siblings"`, `"spaces"`, `"tags"`, `"transformersInfo"`, `"trendingScore"` and `"widgetData"`.
             full (`bool`, *optional*):
                 Whether to fetch all model data, including the `last_modified`,
                 the `sha`, the files and the `tags`. This is set to `True` by
@@ -1972,7 +1739,7 @@ class HfApi:
             fetch_config (`bool`, *optional*):
                 Whether to fetch the model configs as well. This is not included
                 in `full` due to its size.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -1982,7 +1749,7 @@ class HfApi:
         Returns:
             `Iterable[ModelInfo]`: an iterable of [`huggingface_hub.hf_api.ModelInfo`] objects.
 
-        Example:
+        Example usage with the `filter` argument:
 
         ```python
         >>> from huggingface_hub import HfApi
@@ -1992,26 +1759,31 @@ class HfApi:
         # List all models
         >>> api.list_models()
 
-        # List text classification models
+        # List only the text classification models
         >>> api.list_models(filter="text-classification")
 
-        # List models from the KerasHub library
-        >>> api.list_models(filter="keras-hub")
+        # List only models from the AllenNLP library
+        >>> api.list_models(filter="allennlp")
+        ```
 
-        # List models served by Cohere
-        >>> api.list_models(inference_provider="cohere")
+        Example usage with the `search` argument:
 
-        # List models with "bert" in their name
+        ```python
+        >>> from huggingface_hub import HfApi
+
+        >>> api = HfApi()
+
+        # List all models with "bert" in their name
         >>> api.list_models(search="bert")
 
-        # List models with "bert" in their name and pushed by google
+        # List all models with "bert" in their name made by google
         >>> api.list_models(search="bert", author="google")
         ```
         """
         if expand and (full or cardData or fetch_config):
             raise ValueError("`expand` cannot be used if `full`, `cardData` or `fetch_config` are passed.")
 
-        if emissions_thresholds is not None and not cardData:
+        if emissions_thresholds is not None and cardData is None:
             raise ValueError("`emissions_thresholds` were passed without setting `cardData=True`.")
 
         path = f"{self.endpoint}/api/models"
@@ -2043,16 +1815,10 @@ class HfApi:
         # Handle other query params
         if author:
             params["author"] = author
-        if apps:
-            if isinstance(apps, str):
-                apps = [apps]
-            params["apps"] = apps
         if gated is not None:
             params["gated"] = gated
         if inference is not None:
             params["inference"] = inference
-        if inference_provider is not None:
-            params["inference_provider"] = inference_provider
         if pipeline_tag:
             params["pipeline_tag"] = pipeline_tag
         search_list = []
@@ -2063,15 +1829,7 @@ class HfApi:
         if len(search_list) > 0:
             params["search"] = search_list
         if sort is not None:
-            params["sort"] = (
-                "lastModified"
-                if sort == "last_modified"
-                else "trendingScore"
-                if sort == "trending_score"
-                else "createdAt"
-                if sort == "created_at"
-                else sort
-            )
+            params["sort"] = "lastModified" if sort == "last_modified" else sort
         if direction is not None:
             params["direction"] = direction
         if limit is not None:
@@ -2098,7 +1856,6 @@ class HfApi:
             if emissions_thresholds is None or _is_emission_within_threshold(model_info, *emissions_thresholds):
                 yield model_info
 
-    @_deprecate_arguments(version="1.0", deprecated_args=["tags"], custom_message="Use `filter` instead.")
     @validate_hf_hub_args
     def list_datasets(
         self,
@@ -2113,6 +1870,7 @@ class HfApi:
         language: Optional[Union[str, List[str]]] = None,
         multilinguality: Optional[Union[str, List[str]]] = None,
         size_categories: Optional[Union[str, List[str]]] = None,
+        tags: Optional[Union[str, List[str]]] = None,
         task_categories: Optional[Union[str, List[str]]] = None,
         task_ids: Optional[Union[str, List[str]]] = None,
         search: Optional[str] = None,
@@ -2124,8 +1882,6 @@ class HfApi:
         expand: Optional[List[ExpandDatasetProperty_T]] = None,
         full: Optional[bool] = None,
         token: Union[bool, str, None] = None,
-        # Deprecated arguments - use `filter` instead
-        tags: Optional[Union[str, List[str]]] = None,
     ) -> Iterable[DatasetInfo]:
         """
         List datasets hosted on the Huggingface Hub, given some filters.
@@ -2160,7 +1916,7 @@ class HfApi:
                 the Hub by the size of the dataset such as `100K<n<1M` or
                 `1M<n<10M`.
             tags (`str` or `List`, *optional*):
-                Deprecated. Pass tags in `filter` to filter datasets by tags.
+                A string tag or a list of tags to filter datasets on the Hub.
             task_categories (`str` or `List`, *optional*):
                 A string or list of strings that can be used to identify datasets on
                 the Hub by the designed task, such as `audio_classification` or
@@ -2172,8 +1928,8 @@ class HfApi:
             search (`str`, *optional*):
                 A string that will be contained in the returned datasets.
             sort (`Literal["last_modified"]` or `str`, *optional*):
-                The key with which to sort the resulting models. Possible values are "last_modified", "trending_score",
-                "created_at", "downloads" and "likes".
+                The key with which to sort the resulting datasets. Possible
+                values are the properties of the [`huggingface_hub.hf_api.DatasetInfo`] class.
             direction (`Literal[-1]` or `int`, *optional*):
                 Direction in which to sort. The value `-1` sorts by descending
                 order while all other values sort by ascending order.
@@ -2183,12 +1939,12 @@ class HfApi:
             expand (`List[ExpandDatasetProperty_T]`, *optional*):
                 List properties to return in the response. When used, only the properties in the list will be returned.
                 This parameter cannot be used if `full` is passed.
-                Possible values are `"author"`, `"cardData"`, `"citation"`, `"createdAt"`, `"disabled"`, `"description"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"lastModified"`, `"likes"`, `"paperswithcode_id"`, `"private"`, `"siblings"`, `"sha"`, `"tags"`, `"trendingScore"`, `"usedStorage"`, `"resourceGroup"` and `"xetEnabled"`.
+                Possible values are `"author"`, `"cardData"`, `"citation"`, `"createdAt"`, `"disabled"`, `"description"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"lastModified"`, `"likes"`, `"paperswithcode_id"`, `"private"`, `"siblings"`, `"sha"`, `"tags"` and `"trendingScore"`.
             full (`bool`, *optional*):
                 Whether to fetch all dataset data, including the `last_modified`,
                 the `card_data` and  the files. Can contain useful information such as the
                 PapersWithCode ID.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2283,15 +2039,7 @@ class HfApi:
         if len(search_list) > 0:
             params["search"] = search_list
         if sort is not None:
-            params["sort"] = (
-                "lastModified"
-                if sort == "last_modified"
-                else "trendingScore"
-                if sort == "trending_score"
-                else "createdAt"
-                if sort == "created_at"
-                else sort
-            )
+            params["sort"] = "lastModified" if sort == "last_modified" else sort
         if direction is not None:
             params["direction"] = direction
         if limit is not None:
@@ -2310,6 +2058,19 @@ class HfApi:
             if "siblings" not in item:
                 item["siblings"] = None
             yield DatasetInfo(**item)
+
+    def list_metrics(self) -> List[MetricInfo]:
+        """
+        Get the public list of all the metrics on huggingface.co
+
+        Returns:
+            `List[MetricInfo]`: a list of [`MetricInfo`] objects which.
+        """
+        path = f"{self.endpoint}/api/metrics"
+        r = get_session().get(path)
+        hf_raise_for_status(r)
+        d = r.json()
+        return [MetricInfo(**x) for x in d]
 
     @validate_hf_hub_args
     def list_spaces(
@@ -2350,8 +2111,8 @@ class HfApi:
             linked (`bool`, *optional*):
                 Whether to return Spaces that make use of either a model or a dataset.
             sort (`Literal["last_modified"]` or `str`, *optional*):
-                The key with which to sort the resulting models. Possible values are "last_modified", "trending_score",
-                "created_at" and "likes".
+                The key with which to sort the resulting Spaces. Possible
+                values are the properties of the [`huggingface_hub.hf_api.SpaceInfo`]` class.
             direction (`Literal[-1]` or `int`, *optional*):
                 Direction in which to sort. The value `-1` sorts by descending
                 order while all other values sort by ascending order.
@@ -2361,11 +2122,11 @@ class HfApi:
             expand (`List[ExpandSpaceProperty_T]`, *optional*):
                 List properties to return in the response. When used, only the properties in the list will be returned.
                 This parameter cannot be used if `full` is passed.
-                Possible values are `"author"`, `"cardData"`, `"datasets"`, `"disabled"`, `"lastModified"`, `"createdAt"`, `"likes"`, `"models"`, `"private"`, `"runtime"`, `"sdk"`, `"siblings"`, `"sha"`, `"subdomain"`, `"tags"`, `"trendingScore"`, `"usedStorage"`, `"resourceGroup"` and `"xetEnabled"`.
+                Possible values are `"author"`, `"cardData"`, `"datasets"`, `"disabled"`, `"lastModified"`, `"createdAt"`, `"likes"`, `"models"`, `"private"`, `"runtime"`, `"sdk"`, `"siblings"`, `"sha"`, `"subdomain"`, `"tags"` and `"trendingScore"`.
             full (`bool`, *optional*):
                 Whether to fetch all Spaces data, including the `last_modified`, `siblings`
                 and `card_data` fields.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2387,15 +2148,7 @@ class HfApi:
         if search is not None:
             params["search"] = search
         if sort is not None:
-            params["sort"] = (
-                "lastModified"
-                if sort == "last_modified"
-                else "trendingScore"
-                if sort == "trending_score"
-                else "createdAt"
-                if sort == "created_at"
-                else sort
-            )
+            params["sort"] = "lastModified" if sort == "last_modified" else sort
         if direction is not None:
             params["direction"] = direction
         if limit is not None:
@@ -2422,6 +2175,57 @@ class HfApi:
             yield SpaceInfo(**item)
 
     @validate_hf_hub_args
+    def like(
+        self,
+        repo_id: str,
+        *,
+        token: Union[bool, str, None] = None,
+        repo_type: Optional[str] = None,
+    ) -> None:
+        """
+        Like a given repo on the Hub (e.g. set as favorite).
+
+        See also [`unlike`] and [`list_liked_repos`].
+
+        Args:
+            repo_id (`str`):
+                The repository to like. Example: `"user/my-cool-model"`.
+
+            token (Union[bool, str, None], optional):
+                A valid user access token (string). Defaults to the locally saved
+                token, which is the recommended method for authentication (see
+                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+
+            repo_type (`str`, *optional*):
+                Set to `"dataset"` or `"space"` if liking a dataset or space, `None` or
+                `"model"` if liking a model. Default is `None`.
+
+        Raises:
+            [`~utils.RepositoryNotFoundError`]:
+                If repository is not found (error 404): wrong repo_id/repo_type, private
+                but not authenticated or repo does not exist.
+
+        Example:
+        ```python
+        >>> from huggingface_hub import like, list_liked_repos, unlike
+        >>> like("gpt2")
+        >>> "gpt2" in list_liked_repos().models
+        True
+        >>> unlike("gpt2")
+        >>> "gpt2" in list_liked_repos().models
+        False
+        ```
+        """
+        if repo_type is None:
+            repo_type = constants.REPO_TYPE_MODEL
+        response = get_session().post(
+            url=f"{self.endpoint}/api/{repo_type}s/{repo_id}/like",
+            headers=self._build_hf_headers(token=token),
+        )
+        hf_raise_for_status(response)
+
+    @validate_hf_hub_args
     def unlike(
         self,
         repo_id: str,
@@ -2432,15 +2236,13 @@ class HfApi:
         """
         Unlike a given repo on the Hub (e.g. remove from favorite list).
 
-        To prevent spam usage, it is not possible to `like` a repository from a script.
-
-        See also [`list_liked_repos`].
+        See also [`like`] and [`list_liked_repos`].
 
         Args:
             repo_id (`str`):
                 The repository to unlike. Example: `"user/my-cool-model"`.
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2457,8 +2259,9 @@ class HfApi:
 
         Example:
         ```python
-        >>> from huggingface_hub import list_liked_repos, unlike
-        >>> "gpt2" in list_liked_repos().models # we assume you have already liked gpt2
+        >>> from huggingface_hub import like, list_liked_repos, unlike
+        >>> like("gpt2")
+        >>> "gpt2" in list_liked_repos().models
         True
         >>> unlike("gpt2")
         >>> "gpt2" in list_liked_repos().models
@@ -2485,12 +2288,12 @@ class HfApi:
         This list is public so token is optional. If `user` is not passed, it defaults to
         the logged in user.
 
-        See also [`unlike`].
+        See also [`like`] and [`unlike`].
 
         Args:
             user (`str`, *optional*):
                 Name of the user for which you want to fetch the likes.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2559,13 +2362,13 @@ class HfApi:
         """
         List all users who liked a given repo on the hugging Face Hub.
 
-        See also [`list_liked_repos`].
+        See also [`like`] and [`list_liked_repos`].
 
         Args:
             repo_id (`str`):
                 The repository to retrieve . Example: `"user/my-cool-model"`.
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2615,15 +2418,15 @@ class HfApi:
                 Whether to set a timeout for the request to the Hub.
             securityStatus (`bool`, *optional*):
                 Whether to retrieve the security status from the model
-                repository as well. The security status will be returned in the `security_repo_status` field.
+                repository as well.
             files_metadata (`bool`, *optional*):
                 Whether or not to retrieve metadata for files in the repository
                 (size, LFS metadata, etc). Defaults to `False`.
             expand (`List[ExpandModelProperty_T]`, *optional*):
                 List properties to return in the response. When used, only the properties in the list will be returned.
                 This parameter cannot be used if `securityStatus` or `files_metadata` are passed.
-                Possible values are `"author"`, `"baseModels"`, `"cardData"`, `"childrenModelCount"`, `"config"`, `"createdAt"`, `"disabled"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"gguf"`, `"inference"`, `"inferenceProviderMapping"`, `"lastModified"`, `"library_name"`, `"likes"`, `"mask_token"`, `"model-index"`, `"pipeline_tag"`, `"private"`, `"safetensors"`, `"sha"`, `"siblings"`, `"spaces"`, `"tags"`, `"transformersInfo"`, `"trendingScore"`, `"widgetData"`, `"usedStorage"`, `"resourceGroup"` and `"xetEnabled"`.
-            token (`bool` or `str`, *optional*):
+                Possible values are `"author"`, `"baseModels"`, `"cardData"`, `"childrenModelCount"`, `"config"`, `"createdAt"`, `"disabled"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"gguf"`, `"inference"`, `"lastModified"`, `"library_name"`, `"likes"`, `"mask_token"`, `"model-index"`, `"pipeline_tag"`, `"private"`, `"safetensors"`, `"sha"`, `"siblings"`, `"spaces"`, `"tags"`, `"transformersInfo"`, `"trendingScore"` and `"widgetData"`.
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2632,14 +2435,17 @@ class HfApi:
         Returns:
             [`huggingface_hub.hf_api.ModelInfo`]: The model repository information.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
-        >     - [`~utils.RevisionNotFoundError`]
-        >       If the revision to download from cannot be found.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+            - [`~utils.RevisionNotFoundError`]
+              If the revision to download from cannot be found.
+
+        </Tip>
         """
         if expand and (securityStatus or files_metadata):
             raise ValueError("`expand` cannot be used if `securityStatus` or `files_metadata` are set.")
@@ -2693,8 +2499,8 @@ class HfApi:
             expand (`List[ExpandDatasetProperty_T]`, *optional*):
                 List properties to return in the response. When used, only the properties in the list will be returned.
                 This parameter cannot be used if `files_metadata` is passed.
-                Possible values are `"author"`, `"cardData"`, `"citation"`, `"createdAt"`, `"disabled"`, `"description"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"lastModified"`, `"likes"`, `"paperswithcode_id"`, `"private"`, `"siblings"`, `"sha"`, `"tags"`, `"trendingScore"`,`"usedStorage"`, `"resourceGroup"` and `"xetEnabled"`.
-            token (`bool` or `str`, *optional*):
+                Possible values are `"author"`, `"cardData"`, `"citation"`, `"createdAt"`, `"disabled"`, `"description"`, `"downloads"`, `"downloadsAllTime"`, `"gated"`, `"lastModified"`, `"likes"`, `"paperswithcode_id"`, `"private"`, `"siblings"`, `"sha"`, `"tags"` and `"trendingScore"`.
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2703,14 +2509,17 @@ class HfApi:
         Returns:
             [`hf_api.DatasetInfo`]: The dataset repository information.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
-        >     - [`~utils.RevisionNotFoundError`]
-        >       If the revision to download from cannot be found.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+            - [`~utils.RevisionNotFoundError`]
+              If the revision to download from cannot be found.
+
+        </Tip>
         """
         if expand and files_metadata:
             raise ValueError("`expand` cannot be used if `files_metadata` is set.")
@@ -2740,7 +2549,7 @@ class HfApi:
         revision: Optional[str] = None,
         timeout: Optional[float] = None,
         files_metadata: bool = False,
-        expand: Optional[List[ExpandSpaceProperty_T]] = None,
+        expand: Optional[List[ExpandModelProperty_T]] = None,
         token: Union[bool, str, None] = None,
     ) -> SpaceInfo:
         """
@@ -2763,8 +2572,8 @@ class HfApi:
             expand (`List[ExpandSpaceProperty_T]`, *optional*):
                 List properties to return in the response. When used, only the properties in the list will be returned.
                 This parameter cannot be used if `full` is passed.
-                Possible values are `"author"`, `"cardData"`, `"createdAt"`, `"datasets"`, `"disabled"`, `"lastModified"`, `"likes"`, `"models"`, `"private"`, `"runtime"`, `"sdk"`, `"siblings"`, `"sha"`, `"subdomain"`, `"tags"`, `"trendingScore"`, `"usedStorage"`, `"resourceGroup"` and `"xetEnabled"`.
-            token (`bool` or `str`, *optional*):
+                Possible values are `"author"`, `"cardData"`, `"createdAt"`, `"datasets"`, `"disabled"`, `"lastModified"`, `"likes"`, `"models"`, `"private"`, `"runtime"`, `"sdk"`, `"siblings"`, `"sha"`, `"subdomain"`, `"tags"` and `"trendingScore"`.
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2773,14 +2582,17 @@ class HfApi:
         Returns:
             [`~hf_api.SpaceInfo`]: The space repository information.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
-        >     - [`~utils.RevisionNotFoundError`]
-        >       If the revision to download from cannot be found.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+            - [`~utils.RevisionNotFoundError`]
+              If the revision to download from cannot be found.
+
+        </Tip>
         """
         if expand and files_metadata:
             raise ValueError("`expand` cannot be used if `files_metadata` is set.")
@@ -2836,7 +2648,7 @@ class HfApi:
             files_metadata (`bool`, *optional*):
                 Whether or not to retrieve metadata for files in the repository
                 (size, LFS metadata, etc). Defaults to `False`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2847,14 +2659,17 @@ class HfApi:
             [`huggingface_hub.hf_api.DatasetInfo`], [`huggingface_hub.hf_api.ModelInfo`]
             or [`huggingface_hub.hf_api.SpaceInfo`] object.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
-        >     - [`~utils.RevisionNotFoundError`]
-        >       If the revision to download from cannot be found.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+            - [`~utils.RevisionNotFoundError`]
+              If the revision to download from cannot be found.
+
+        </Tip>
         """
         if repo_type is None or repo_type == "model":
             method = self.model_info
@@ -2891,7 +2706,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if getting repository info from a dataset or a space,
                 `None` or `"model"` if getting repository info from a model. Default is `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2938,7 +2753,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if getting repository info from a dataset or a space,
                 `None` or `"model"` if getting repository info from a model. Default is `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -2989,7 +2804,7 @@ class HfApi:
                 `None` or `"model"` if getting repository info from a model. Default is `None`.
             revision (`str`, *optional*):
                 The revision of the repository from which to get the information. Defaults to `"main"` branch.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3038,11 +2853,11 @@ class HfApi:
             repo_id (`str`):
                 A namespace (user or an organization) and a repo name separated by a `/`.
             revision (`str`, *optional*):
-                The revision of the repository from which to get the information.
+                The revision of the model repository from which to get the information.
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if uploading to a dataset or space, `None` or `"model"` if uploading to
                 a model. Default is `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3092,7 +2907,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repository from which to get the tree (`"model"`, `"dataset"` or `"space"`.
                 Defaults to `"model"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3212,7 +3027,7 @@ class HfApi:
                 `None` or `"model"` if listing from a model. Default is `None`.
             include_pull_requests (`bool`, *optional*):
                 Whether to include refs from pull requests in the list. Defaults to `False`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3284,7 +3099,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if listing commits from a dataset or a Space, `None` or `"model"` if
                 listing from a model. Default is `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3379,7 +3194,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repository from which to get the information (`"model"`, `"dataset"` or `"space"`.
                 Defaults to `"model"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3441,12 +3256,18 @@ class HfApi:
         Squashing the repo history is useful when you know you'll make hundreds of commits and you don't want to
         clutter the history. Squashing commits can only be performed from the head of a branch.
 
-        > [!WARNING]
-        > Once squashed, the commit history cannot be retrieved. This is a non-revertible operation.
+        <Tip warning={true}>
 
-        > [!WARNING]
-        > Once the history of a branch has been squashed, it is not possible to merge it back into another branch since
-        > their history will have diverged.
+        Once squashed, the commit history cannot be retrieved. This is a non-revertible operation.
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        Once the history of a branch has been squashed, it is not possible to merge it back into another branch since
+        their history will have diverged.
+
+        </Tip>
 
         Args:
             repo_id (`str`):
@@ -3458,7 +3279,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if listing commits from a dataset or a Space, `None` or `"model"` if
                 listing from a model. Default is `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3498,7 +3319,7 @@ class HfApi:
             branch = constants.DEFAULT_REVISION
 
         # Prepare request
-        url = f"{self.endpoint}/api/{repo_type}s/{repo_id}/super-squash/{quote(branch, safe='')}"
+        url = f"{self.endpoint}/api/{repo_type}s/{repo_id}/super-squash/{branch}"
         headers = self._build_hf_headers(token=token)
         commit_message = commit_message or f"Super-squash branch '{branch}' using huggingface_hub"
 
@@ -3507,134 +3328,12 @@ class HfApi:
         hf_raise_for_status(response)
 
     @validate_hf_hub_args
-    def list_lfs_files(
-        self,
-        repo_id: str,
-        *,
-        repo_type: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> Iterable[LFSFileInfo]:
-        """
-        List all LFS files in a repo on the Hub.
-
-        This is primarily useful to count how much storage a repo is using and to eventually clean up large files
-        with [`permanently_delete_lfs_files`]. Note that this would be a permanent action that will affect all commits
-        referencing this deleted files and that cannot be undone.
-
-        Args:
-            repo_id (`str`):
-                The repository for which you are listing LFS files.
-            repo_type (`str`, *optional*):
-                Type of repository. Set to `"dataset"` or `"space"` if listing from a dataset or space, `None` or
-                `"model"` if listing from a model. Default is `None`.
-            token (`bool` or `str`, *optional*):
-                A valid user access token (string). Defaults to the locally saved
-                token, which is the recommended method for authentication (see
-                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
-                To disable authentication, pass `False`.
-
-        Returns:
-            `Iterable[LFSFileInfo]`: An iterator of [`LFSFileInfo`] objects.
-
-        Example:
-            ```py
-            >>> from huggingface_hub import HfApi
-            >>> api = HfApi()
-            >>> lfs_files = api.list_lfs_files("username/my-cool-repo")
-
-            # Filter files files to delete based on a combination of `filename`, `pushed_at`, `ref` or `size`.
-            # e.g. select only LFS files in the "checkpoints" folder
-            >>> lfs_files_to_delete = (lfs_file for lfs_file in lfs_files if lfs_file.filename.startswith("checkpoints/"))
-
-            # Permanently delete LFS files
-            >>> api.permanently_delete_lfs_files("username/my-cool-repo", lfs_files_to_delete)
-            ```
-        """
-        # Prepare request
-        if repo_type is None:
-            repo_type = constants.REPO_TYPE_MODEL
-        url = f"{self.endpoint}/api/{repo_type}s/{repo_id}/lfs-files"
-        headers = self._build_hf_headers(token=token)
-
-        # Paginate over LFS items
-        for item in paginate(url, params={}, headers=headers):
-            yield LFSFileInfo(**item)
-
-    @validate_hf_hub_args
-    def permanently_delete_lfs_files(
-        self,
-        repo_id: str,
-        lfs_files: Iterable[LFSFileInfo],
-        *,
-        rewrite_history: bool = True,
-        repo_type: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> None:
-        """
-        Permanently delete LFS files from a repo on the Hub.
-
-        > [!WARNING]
-        > This is a permanent action that will affect all commits referencing the deleted files and might corrupt your
-        > repository. This is a non-revertible operation. Use it only if you know what you are doing.
-
-        Args:
-            repo_id (`str`):
-                The repository for which you are listing LFS files.
-            lfs_files (`Iterable[LFSFileInfo]`):
-                An iterable of [`LFSFileInfo`] items to permanently delete from the repo. Use [`list_lfs_files`] to list
-                all LFS files from a repo.
-            rewrite_history (`bool`, *optional*, default to `True`):
-                Whether to rewrite repository history to remove file pointers referencing the deleted LFS files (recommended).
-            repo_type (`str`, *optional*):
-                Type of repository. Set to `"dataset"` or `"space"` if listing from a dataset or space, `None` or
-                `"model"` if listing from a model. Default is `None`.
-            token (`bool` or `str`, *optional*):
-                A valid user access token (string). Defaults to the locally saved
-                token, which is the recommended method for authentication (see
-                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
-                To disable authentication, pass `False`.
-
-        Example:
-            ```py
-            >>> from huggingface_hub import HfApi
-            >>> api = HfApi()
-            >>> lfs_files = api.list_lfs_files("username/my-cool-repo")
-
-            # Filter files files to delete based on a combination of `filename`, `pushed_at`, `ref` or `size`.
-            # e.g. select only LFS files in the "checkpoints" folder
-            >>> lfs_files_to_delete = (lfs_file for lfs_file in lfs_files if lfs_file.filename.startswith("checkpoints/"))
-
-            # Permanently delete LFS files
-            >>> api.permanently_delete_lfs_files("username/my-cool-repo", lfs_files_to_delete)
-            ```
-        """
-        # Prepare request
-        if repo_type is None:
-            repo_type = constants.REPO_TYPE_MODEL
-        url = f"{self.endpoint}/api/{repo_type}s/{repo_id}/lfs-files/batch"
-        headers = self._build_hf_headers(token=token)
-
-        # Delete LFS items by batches of 1000
-        for batch in chunk_iterable(lfs_files, 1000):
-            shas = [item.file_oid for item in batch]
-            if len(shas) == 0:
-                return
-            payload = {
-                "deletions": {
-                    "sha": shas,
-                    "rewriteHistory": rewrite_history,
-                }
-            }
-            response = get_session().post(url, headers=headers, json=payload)
-            hf_raise_for_status(response)
-
-    @validate_hf_hub_args
     def create_repo(
         self,
         repo_id: str,
         *,
         token: Union[str, bool, None] = None,
-        private: Optional[bool] = None,
+        private: bool = False,
         repo_type: Optional[str] = None,
         exist_ok: bool = False,
         resource_group_id: Optional[str] = None,
@@ -3651,13 +3350,13 @@ class HfApi:
             repo_id (`str`):
                 A namespace (user or an organization) and a repo name separated
                 by a `/`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
-            private (`bool`, *optional*):
-                Whether to make the repo private. If `None` (default), the repo will be public unless the organization's default is private. This value is ignored if the repo already exists.
+            private (`bool`, *optional*, defaults to `False`):
+                Whether the model repo should be private.
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
@@ -3665,7 +3364,7 @@ class HfApi:
             exist_ok (`bool`, *optional*, defaults to `False`):
                 If `True`, do not raise an error if repo already exists.
             resource_group_id (`str`, *optional*):
-                Resource group in which to create the repo. Resource groups is only available for Enterprise Hub organizations and
+                Resource group in which to create the repo. Resource groups is only available for organizations and
                 allow to define which members of the organization can access the resource. The ID of a resource group
                 can be found in the URL of the resource's page on the Hub (e.g. `"66670e5163145ca562cb1988"`).
                 To learn more about resource groups, see https://huggingface.co/docs/hub/en/security-resource-groups.
@@ -3698,9 +3397,7 @@ class HfApi:
         if repo_type not in constants.REPO_TYPES:
             raise ValueError("Invalid repo type")
 
-        json: Dict[str, Any] = {"name": name, "organization": organization}
-        if private is not None:
-            json["private"] = private
+        json: Dict[str, Any] = {"name": name, "organization": organization, "private": private}
         if repo_type is not None:
             json["type"] = repo_type
         if repo_type == "space":
@@ -3793,7 +3490,7 @@ class HfApi:
             repo_id (`str`):
                 A namespace (user or an organization) and a repo name separated
                 by a `/`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3827,7 +3524,6 @@ class HfApi:
             if not missing_ok:
                 raise
 
-    @_deprecate_method(version="0.32", message="Please use `update_repo_settings` instead.")
     @validate_hf_hub_args
     def update_repo_visibility(
         self,
@@ -3839,14 +3535,12 @@ class HfApi:
     ) -> Dict[str, bool]:
         """Update the visibility setting of a repository.
 
-        Deprecated. Use `update_repo_settings` instead.
-
         Args:
             repo_id (`str`, *optional*):
                 A namespace (user or an organization) and a repo name separated by a `/`.
             private (`bool`, *optional*, defaults to `False`):
-                Whether the repository should be private.
-            token (`bool` or `str`, *optional*):
+                Whether the model repo should be private.
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -3859,12 +3553,15 @@ class HfApi:
         Returns:
             The HTTP response in json.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         if repo_type not in constants.REPO_TYPES:
             raise ValueError(f"Invalid repo type, must be one of {constants.REPO_TYPES}")
@@ -3884,38 +3581,31 @@ class HfApi:
         self,
         repo_id: str,
         *,
-        gated: Optional[Literal["auto", "manual", False]] = None,
-        private: Optional[bool] = None,
+        gated: Literal["auto", "manual", False] = False,
         token: Union[str, bool, None] = None,
         repo_type: Optional[str] = None,
-        xet_enabled: Optional[bool] = None,
     ) -> None:
         """
-        Update the settings of a repository, including gated access and visibility.
-
-        To give more control over how repos are used, the Hub allows repo authors to enable
-        access requests for their repos, and also to set the visibility of the repo to private.
+        Update the gated settings of a repository.
+        To give more control over how repos are used, the Hub allows repo authors to enable **access requests** for their repos.
 
         Args:
             repo_id (`str`):
                 A namespace (user or an organization) and a repo name separated by a /.
             gated (`Literal["auto", "manual", False]`, *optional*):
-                The gated status for the repository. If set to `None` (default), the `gated` setting of the repository won't be updated.
+                The gated release status for the repository.
                 * "auto": The repository is gated, and access requests are automatically approved or denied based on predefined criteria.
                 * "manual": The repository is gated, and access requests require manual approval.
-                * False : The repository is not gated, and anyone can access it.
-            private (`bool`, *optional*):
-                Whether the repository should be private.
+                * False (default): The repository is not gated, and anyone can access it.
             token (`Union[str, bool, None]`, *optional*):
                 A valid user access token (string). Defaults to the locally saved token,
                 which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass False.
             repo_type (`str`, *optional*):
-                The type of the repository to update settings from (`"model"`, `"dataset"` or `"space"`).
+                The type of the repository to update settings from (`"model"`, `"dataset"` or `"space"`.
                 Defaults to `"model"`.
-            xet_enabled (`bool`, *optional*):
-                Whether the repository should be enabled for Xet Storage.
+
         Raises:
             [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
                 If gated is not one of "auto", "manual", or False.
@@ -3923,32 +3613,14 @@ class HfApi:
                 If repo_type is not one of the values in constants.REPO_TYPES.
             [`~utils.HfHubHTTPError`]:
                 If the request to the Hugging Face Hub API fails.
-            [`~utils.RepositoryNotFoundError`]
-                If the repository to download from cannot be found. This may be because it doesn't exist,
-                or because it is set to `private` and you do not have access.
         """
+        if gated not in ["auto", "manual", False]:
+            raise ValueError(f"Invalid gated status, must be one of 'auto', 'manual', or False. Got '{gated}'.")
 
         if repo_type not in constants.REPO_TYPES:
             raise ValueError(f"Invalid repo type, must be one of {constants.REPO_TYPES}")
         if repo_type is None:
             repo_type = constants.REPO_TYPE_MODEL  # default repo type
-
-        # Prepare the JSON payload for the PUT request
-        payload: Dict = {}
-
-        if gated is not None:
-            if gated not in ["auto", "manual", False]:
-                raise ValueError(f"Invalid gated status, must be one of 'auto', 'manual', or False. Got '{gated}'.")
-            payload["gated"] = gated
-
-        if private is not None:
-            payload["private"] = private
-
-        if xet_enabled is not None:
-            payload["xetEnabled"] = xet_enabled
-
-        if len(payload) == 0:
-            raise ValueError("At least one setting must be updated.")
 
         # Build headers
         headers = self._build_hf_headers(token=token)
@@ -3956,7 +3628,7 @@ class HfApi:
         r = get_session().put(
             url=f"{self.endpoint}/api/{repo_type}s/{repo_id}/settings",
             headers=headers,
-            json=payload,
+            json={"gated": gated},
         )
         hf_raise_for_status(r)
 
@@ -3986,18 +3658,21 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         if len(from_id.split("/")) != 2:
             raise ValueError(f"Invalid repo_id: {from_id}. It should have a namespace (:namespace:/:repo_name:)")
@@ -4076,18 +3751,27 @@ class HfApi:
         """
         Creates a commit in the given repo, deleting & uploading files as needed.
 
-        > [!WARNING]
-        > The input list of `CommitOperation` will be mutated during the commit process. Do not reuse the same objects
-        > for multiple commits.
+        <Tip warning={true}>
 
-        > [!WARNING]
-        > `create_commit` assumes that the repo already exists on the Hub. If you get a
-        > Client error 404, please make sure you are authenticated and that `repo_id` and
-        > `repo_type` are set correctly. If repo does not exist, create it first using
-        > [`~hf_api.create_repo`].
+        The input list of `CommitOperation` will be mutated during the commit process. Do not reuse the same objects
+        for multiple commits.
 
-        > [!WARNING]
-        > `create_commit` is limited to 25k LFS files and a 1GB payload for regular files.
+        </Tip>
+
+        <Tip warning={true}>
+
+        `create_commit` assumes that the repo already exists on the Hub. If you get a
+        Client error 404, please make sure you are authenticated and that `repo_id` and
+        `repo_type` are set correctly. If repo does not exist, create it first using
+        [`~hf_api.create_repo`].
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        `create_commit` is limited to 25k LFS files and a 1GB payload for regular files.
+
+        </Tip>
 
         Args:
             repo_id (`str`):
@@ -4110,7 +3794,7 @@ class HfApi:
             commit_description (`str`, *optional*):
                 The description of the commit that will be created
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -4237,14 +3921,6 @@ class HfApi:
             free_memory=False,  # do not remove `CommitOperationAdd.path_or_fileobj` on LFS files for "normal" users
         )
 
-        files_to_copy = _fetch_files_to_copy(
-            copies=copies,
-            repo_type=repo_type,
-            repo_id=repo_id,
-            headers=headers,
-            revision=unquoted_revision,
-            endpoint=self.endpoint,
-        )
         # Remove no-op operations (files that have not changed)
         operations_without_no_op = []
         for operation in operations:
@@ -4255,16 +3931,6 @@ class HfApi:
             ):
                 # File already exists on the Hub and has not changed: we can skip it.
                 logger.debug(f"Skipping upload for '{operation.path_in_repo}' as the file has not changed.")
-                continue
-            if (
-                isinstance(operation, CommitOperationCopy)
-                and operation._dest_oid is not None
-                and operation._dest_oid == operation._src_oid
-            ):
-                # Source and destination files are identical - skip
-                logger.debug(
-                    f"Skipping copy for '{operation.src_path_in_repo}' -> '{operation.path_in_repo}' as the content of the source file is the same as the destination file."
-                )
                 continue
             operations_without_no_op.append(operation)
         if len(operations) != len(operations_without_no_op):
@@ -4294,6 +3960,14 @@ class HfApi:
                 oid=info.sha,  # type: ignore[arg-type]
             )
 
+        files_to_copy = _fetch_files_to_copy(
+            copies=copies,
+            repo_type=repo_type,
+            repo_id=repo_id,
+            headers=headers,
+            revision=unquoted_revision,
+            endpoint=self.endpoint,
+        )
         commit_payload = _prepare_commit_payload(
             operations=operations,
             files_to_copy=files_to_copy,
@@ -4343,6 +4017,312 @@ class HfApi:
             pr_url=commit_data["pullRequestUrl"] if create_pr else None,
         )
 
+    @experimental
+    @validate_hf_hub_args
+    @_deprecate_method(
+        version="0.27", message="This is an experimental feature. Please use `upload_large_folder` instead."
+    )
+    def create_commits_on_pr(
+        self,
+        *,
+        repo_id: str,
+        addition_commits: List[List[CommitOperationAdd]],
+        deletion_commits: List[List[CommitOperationDelete]],
+        commit_message: str,
+        commit_description: Optional[str] = None,
+        token: Union[str, bool, None] = None,
+        repo_type: Optional[str] = None,
+        merge_pr: bool = True,
+        num_threads: int = 5,  # TODO: use to multithread uploads
+        verbose: bool = False,
+    ) -> str:
+        """Push changes to the Hub in multiple commits.
+
+        Commits are pushed to a draft PR branch. If the upload fails or gets interrupted, it can be resumed. Progress
+        is tracked in the PR description. At the end of the process, the PR is set as open and the title is updated to
+        match the initial commit message. If `merge_pr=True` is passed, the PR is merged automatically.
+
+        All deletion commits are pushed first, followed by the addition commits. The order of the commits is not
+        guaranteed as we might implement parallel commits in the future. Be sure that your are not updating several
+        times the same file.
+
+        <Tip warning={true}>
+
+        `create_commits_on_pr` is experimental.  Its API and behavior is subject to change in the future without prior notice.
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        `create_commits_on_pr` assumes that the repo already exists on the Hub. If you get a Client error 404, please
+        make sure you are authenticated and that `repo_id` and `repo_type` are set correctly. If repo does not exist,
+        create it first using [`~hf_api.create_repo`].
+
+        </Tip>
+
+        Args:
+            repo_id (`str`):
+                The repository in which the commits will be pushed. Example: `"username/my-cool-model"`.
+
+            addition_commits (`List` of `List` of [`~hf_api.CommitOperationAdd`]):
+                A list containing lists of [`~hf_api.CommitOperationAdd`]. Each sublist will result in a commit on the
+                PR.
+
+            deletion_commits
+                A list containing lists of [`~hf_api.CommitOperationDelete`]. Each sublist will result in a commit on
+                the PR. Deletion commits are pushed before addition commits.
+
+            commit_message (`str`):
+                The summary (first line) of the commit that will be created. Will also be the title of the PR.
+
+            commit_description (`str`, *optional*):
+                The description of the commit that will be created. The description will be added to the PR.
+
+            token (Union[bool, str, None], optional):
+                A valid user access token (string). Defaults to the locally saved
+                token, which is the recommended method for authentication (see
+                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+
+            repo_type (`str`, *optional*):
+                Set to `"dataset"` or `"space"` if uploading to a dataset or space, `None` or `"model"` if uploading to
+                a model. Default is `None`.
+
+            merge_pr (`bool`):
+                If set to `True`, the Pull Request is merged at the end of the process. Defaults to `True`.
+
+            num_threads (`int`, *optional*):
+                Number of concurrent threads for uploading files. Defaults to 5.
+
+            verbose (`bool`):
+                If set to `True`, process will run on verbose mode i.e. print information about the ongoing tasks.
+                Defaults to `False`.
+
+        Returns:
+            `str`: URL to the created PR.
+
+        Example:
+        ```python
+        >>> from huggingface_hub import HfApi, plan_multi_commits
+        >>> addition_commits, deletion_commits = plan_multi_commits(
+        ...     operations=[
+        ...          CommitOperationAdd(...),
+        ...          CommitOperationAdd(...),
+        ...          CommitOperationDelete(...),
+        ...          CommitOperationDelete(...),
+        ...          CommitOperationAdd(...),
+        ...     ],
+        ... )
+        >>> HfApi().create_commits_on_pr(
+        ...     repo_id="my-cool-model",
+        ...     addition_commits=addition_commits,
+        ...     deletion_commits=deletion_commits,
+        ...     (...)
+        ...     verbose=True,
+        ... )
+        ```
+
+        Raises:
+            [`MultiCommitException`]:
+                If an unexpected issue occur in the process: empty commits, unexpected commits in a PR, unexpected PR
+                description, etc.
+        """
+        logger = logging.get_logger(__name__ + ".create_commits_on_pr")
+        if verbose:
+            logger.setLevel("INFO")
+
+        # 1. Get strategy ID
+        logger.info(
+            f"Will create {len(deletion_commits)} deletion commit(s) and {len(addition_commits)} addition commit(s),"
+            f" totalling {sum(len(ops) for ops in addition_commits+deletion_commits)} atomic operations."
+        )
+        strategy = MultiCommitStrategy(
+            addition_commits=[MultiCommitStep(operations=operations) for operations in addition_commits],  # type: ignore
+            deletion_commits=[MultiCommitStep(operations=operations) for operations in deletion_commits],  # type: ignore
+        )
+        logger.info(f"Multi-commits strategy with ID {strategy.id}.")
+
+        # 2. Get or create a PR with this strategy ID
+        for discussion in self.get_repo_discussions(repo_id=repo_id, repo_type=repo_type, token=token):
+            # search for a draft PR with strategy ID
+            if discussion.is_pull_request and discussion.status == "draft" and strategy.id in discussion.title:
+                pr = self.get_discussion_details(
+                    repo_id=repo_id, discussion_num=discussion.num, repo_type=repo_type, token=token
+                )
+                logger.info(f"PR already exists: {pr.url}. Will resume process where it stopped.")
+                break
+        else:
+            # did not find a PR matching the strategy ID
+            pr = multi_commit_create_pull_request(
+                self,
+                repo_id=repo_id,
+                commit_message=commit_message,
+                commit_description=commit_description,
+                strategy=strategy,
+                token=token,
+                repo_type=repo_type,
+            )
+            logger.info(f"New PR created: {pr.url}")
+
+        # 3. Parse PR description to check consistency with strategy (e.g. same commits are scheduled)
+        for event in pr.events:
+            if isinstance(event, DiscussionComment):
+                pr_comment = event
+                break
+        else:
+            raise MultiCommitException(f"PR #{pr.num} must have at least 1 comment")
+
+        description_commits = multi_commit_parse_pr_description(pr_comment.content)
+        if len(description_commits) != len(strategy.all_steps):
+            raise MultiCommitException(
+                f"Corrupted multi-commit PR #{pr.num}: got {len(description_commits)} steps in"
+                f" description but {len(strategy.all_steps)} in strategy."
+            )
+        for step_id in strategy.all_steps:
+            if step_id not in description_commits:
+                raise MultiCommitException(
+                    f"Corrupted multi-commit PR #{pr.num}: expected step {step_id} but didn't find"
+                    f" it (have {', '.join(description_commits)})."
+                )
+
+        # 4. Retrieve commit history (and check consistency)
+        commits_on_main_branch = {
+            commit.commit_id
+            for commit in self.list_repo_commits(
+                repo_id=repo_id, repo_type=repo_type, token=token, revision=constants.DEFAULT_REVISION
+            )
+        }
+        pr_commits = [
+            commit
+            for commit in self.list_repo_commits(
+                repo_id=repo_id, repo_type=repo_type, token=token, revision=pr.git_reference
+            )
+            if commit.commit_id not in commits_on_main_branch
+        ]
+        if len(pr_commits) > 0:
+            logger.info(f"Found {len(pr_commits)} existing commits on the PR.")
+
+        # At this point `pr_commits` is a list of commits pushed to the PR. We expect all of these commits (if any) to have
+        # a step_id as title. We raise exception if an unexpected commit has been pushed.
+        if len(pr_commits) > len(strategy.all_steps):
+            raise MultiCommitException(
+                f"Corrupted multi-commit PR #{pr.num}: scheduled {len(strategy.all_steps)} steps but"
+                f" {len(pr_commits)} commits have already been pushed to the PR."
+            )
+
+        # Check which steps are already completed
+        remaining_additions = {step.id: step for step in strategy.addition_commits}
+        remaining_deletions = {step.id: step for step in strategy.deletion_commits}
+        for commit in pr_commits:
+            if commit.title in remaining_additions:
+                step = remaining_additions.pop(commit.title)
+                step.completed = True
+            elif commit.title in remaining_deletions:
+                step = remaining_deletions.pop(commit.title)
+                step.completed = True
+
+        if len(remaining_deletions) > 0 and len(remaining_additions) < len(strategy.addition_commits):
+            raise MultiCommitException(
+                f"Corrupted multi-commit PR #{pr.num}: some addition commits have already been pushed to the PR but"
+                " deletion commits are not all completed yet."
+            )
+        nb_remaining = len(remaining_deletions) + len(remaining_additions)
+        if len(pr_commits) > 0:
+            logger.info(
+                f"{nb_remaining} commits remaining ({len(remaining_deletions)} deletion commits and"
+                f" {len(remaining_additions)} addition commits)"
+            )
+
+        # 5. Push remaining commits to the PR + update description
+        # TODO: multi-thread this
+        for step in list(remaining_deletions.values()) + list(remaining_additions.values()):
+            # Push new commit
+            self.create_commit(
+                repo_id=repo_id,
+                repo_type=repo_type,
+                token=token,
+                commit_message=step.id,
+                revision=pr.git_reference,
+                num_threads=num_threads,
+                operations=step.operations,
+                create_pr=False,
+            )
+            step.completed = True
+            nb_remaining -= 1
+            logger.info(f"  step {step.id} completed (still {nb_remaining} to go).")
+
+            # Update PR description
+            self.edit_discussion_comment(
+                repo_id=repo_id,
+                repo_type=repo_type,
+                token=token,
+                discussion_num=pr.num,
+                comment_id=pr_comment.id,
+                new_content=multi_commit_generate_comment(
+                    commit_message=commit_message, commit_description=commit_description, strategy=strategy
+                ),
+            )
+        logger.info("All commits have been pushed.")
+
+        # 6. Update PR (and merge)
+        self.rename_discussion(
+            repo_id=repo_id,
+            repo_type=repo_type,
+            token=token,
+            discussion_num=pr.num,
+            new_title=commit_message,
+        )
+        self.change_discussion_status(
+            repo_id=repo_id,
+            repo_type=repo_type,
+            token=token,
+            discussion_num=pr.num,
+            new_status="open",
+            comment=MULTI_COMMIT_PR_COMPLETION_COMMENT_TEMPLATE,
+        )
+        logger.info("PR is now open for reviews.")
+
+        if merge_pr:  # User don't want a PR => merge it
+            try:
+                self.merge_pull_request(
+                    repo_id=repo_id,
+                    repo_type=repo_type,
+                    token=token,
+                    discussion_num=pr.num,
+                    comment=MULTI_COMMIT_PR_CLOSING_COMMENT_TEMPLATE,
+                )
+                logger.info("PR has been automatically merged (`merge_pr=True` was passed).")
+            except BadRequestError as error:
+                if error.server_message is not None and "no associated changes" in error.server_message:
+                    # PR cannot be merged as no changes are associated. We close the PR without merging with a comment to
+                    # explain.
+                    self.change_discussion_status(
+                        repo_id=repo_id,
+                        repo_type=repo_type,
+                        token=token,
+                        discussion_num=pr.num,
+                        comment=MULTI_COMMIT_PR_CLOSE_COMMENT_FAILURE_NO_CHANGES_TEMPLATE,
+                        new_status="closed",
+                    )
+                    logger.warning("Couldn't merge the PR: no associated changes.")
+                else:
+                    # PR cannot be merged for another reason (conflicting files for example). We comment the PR to explain
+                    # and re-raise the exception.
+                    self.comment_discussion(
+                        repo_id=repo_id,
+                        repo_type=repo_type,
+                        token=token,
+                        discussion_num=pr.num,
+                        comment=MULTI_COMMIT_PR_CLOSE_COMMENT_FAILURE_BAD_REQUEST_TEMPLATE.format(
+                            error_message=error.server_message
+                        ),
+                    )
+                    raise MultiCommitException(
+                        f"Couldn't merge Pull Request in multi-commit: {error.server_message}"
+                    ) from error
+
+        return pr.url
+
     def preupload_lfs_files(
         self,
         repo_id: str,
@@ -4361,15 +4341,21 @@ class HfApi:
         This method is useful if you are generating the files to upload on-the-fly and you don't want to store them
         in memory before uploading them all at once.
 
-        > [!WARNING]
-        > This is a power-user method. You shouldn't need to call it directly to make a normal commit.
-        > Use [`create_commit`] directly instead.
+        <Tip warning={true}>
 
-        > [!WARNING]
-        > Commit operations will be mutated during the process. In particular, the attached `path_or_fileobj` will be
-        > removed after the upload to save memory (and replaced by an empty `bytes` object). Do not reuse the same
-        > objects except to pass them to [`create_commit`]. If you don't want to remove the attached content from the
-        > commit operation object, pass `free_memory=False`.
+        This is a power-user method. You shouldn't need to call it directly to make a normal commit.
+        Use [`create_commit`] directly instead.
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        Commit operations will be mutated during the process. In particular, the attached `path_or_fileobj` will be
+        removed after the upload to save memory (and replaced by an empty `bytes` object). Do not reuse the same
+        objects except to pass them to [`create_commit`]. If you don't want to remove the attached content from the
+        commit operation object, pass `free_memory=False`.
+
+        </Tip>
 
         Args:
             repo_id (`str`):
@@ -4379,7 +4365,7 @@ class HfApi:
                 The list of files to upload. Warning: the objects in this list will be mutated to include information
                 relative to the upload. Do not reuse the same objects for multiple commits.
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -4442,23 +4428,20 @@ class HfApi:
         new_additions = [addition for addition in additions if not addition._is_uploaded]
 
         # Check which new files are LFS
-        # For some items, we might have already fetched the upload mode (in case of upload_large_folder)
-        additions_no_upload_mode = [addition for addition in new_additions if addition._upload_mode is None]
-        if len(additions_no_upload_mode) > 0:
-            try:
-                _fetch_upload_modes(
-                    additions=additions_no_upload_mode,
-                    repo_type=repo_type,
-                    repo_id=repo_id,
-                    headers=headers,
-                    revision=revision,
-                    endpoint=self.endpoint,
-                    create_pr=create_pr or False,
-                    gitignore_content=gitignore_content,
-                )
-            except RepositoryNotFoundError as e:
-                e.append_to_message(_CREATE_COMMIT_NO_REPO_ERROR_MESSAGE)
-                raise
+        try:
+            _fetch_upload_modes(
+                additions=new_additions,
+                repo_type=repo_type,
+                repo_id=repo_id,
+                headers=headers,
+                revision=revision,
+                endpoint=self.endpoint,
+                create_pr=create_pr or False,
+                gitignore_content=gitignore_content,
+            )
+        except RepositoryNotFoundError as e:
+            e.append_to_message(_CREATE_COMMIT_NO_REPO_ERROR_MESSAGE)
+            raise
 
         # Filter out regular files
         new_lfs_additions = [addition for addition in new_additions if addition._upload_mode == "lfs"]
@@ -4475,23 +4458,20 @@ class HfApi:
                 f"Skipped upload for {len(new_lfs_additions) - len(new_lfs_additions_to_upload)} LFS file(s) "
                 "(ignored by gitignore file)."
             )
-        # If no LFS files remain to upload, keep previous behavior and log explicitly
-        if len(new_lfs_additions_to_upload) == 0:
-            logger.debug("No LFS files to upload.")
-            return
-        # Prepare upload parameters
-        upload_kwargs = {
-            "additions": new_lfs_additions_to_upload,
-            "repo_type": repo_type,
-            "repo_id": repo_id,
-            "headers": headers,
-            "endpoint": self.endpoint,
+
+        # Upload new LFS files
+        _upload_lfs_files(
+            additions=new_lfs_additions_to_upload,
+            repo_type=repo_type,
+            repo_id=repo_id,
+            headers=headers,
+            endpoint=self.endpoint,
+            num_threads=num_threads,
             # If `create_pr`, we don't want to check user permission on the revision as users with read permission
             # should still be able to create PRs even if they don't have write permission on the target branch of the
             # PR (i.e. `revision`).
-            "revision": revision if not create_pr else None,
-        }
-        _upload_files(**upload_kwargs, num_threads=num_threads, create_pr=create_pr)  # type: ignore [arg-type]
+            revision=revision if not create_pr else None,
+        )
         for addition in new_lfs_additions_to_upload:
             addition._is_uploaded = True
             if free_memory:
@@ -4563,7 +4543,7 @@ class HfApi:
             repo_id (`str`):
                 The repository to which the file will be uploaded, for example:
                 `"username/custom_transformers"`
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -4601,24 +4581,30 @@ class HfApi:
                 Instance of [`CommitInfo`] containing information about the newly created commit (commit hash, commit
                 url, pr url, commit message,...). If `run_as_future=True` is passed, returns a Future object which will
                 contain the result when executed.
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
-        >     - [`~utils.RevisionNotFoundError`]
-        >       If the revision to download from cannot be found.
+        <Tip>
 
-        > [!WARNING]
-        > `upload_file` assumes that the repo already exists on the Hub. If you get a
-        > Client error 404, please make sure you are authenticated and that `repo_id` and
-        > `repo_type` are set correctly. If repo does not exist, create it first using
-        > [`~hf_api.create_repo`].
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+            - [`~utils.RevisionNotFoundError`]
+              If the revision to download from cannot be found.
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        `upload_file` assumes that the repo already exists on the Hub. If you get a
+        Client error 404, please make sure you are authenticated and that `repo_id` and
+        `repo_type` are set correctly. If repo does not exist, create it first using
+        [`~hf_api.create_repo`].
+
+        </Tip>
 
         Example:
 
@@ -4710,6 +4696,8 @@ class HfApi:
         allow_patterns: Optional[Union[List[str], str]] = None,
         ignore_patterns: Optional[Union[List[str], str]] = None,
         delete_patterns: Optional[Union[List[str], str]] = None,
+        multi_commits: Literal[False] = ...,
+        multi_commits_verbose: bool = False,
         run_as_future: Literal[False] = ...,
     ) -> CommitInfo: ...
 
@@ -4730,8 +4718,56 @@ class HfApi:
         allow_patterns: Optional[Union[List[str], str]] = None,
         ignore_patterns: Optional[Union[List[str], str]] = None,
         delete_patterns: Optional[Union[List[str], str]] = None,
+        multi_commits: Literal[True] = ...,
+        multi_commits_verbose: bool = False,
+        run_as_future: Literal[False] = ...,
+    ) -> str:  # Only the PR url in multi-commits mode
+        ...
+
+    @overload
+    def upload_folder(  # type: ignore
+        self,
+        *,
+        repo_id: str,
+        folder_path: Union[str, Path],
+        path_in_repo: Optional[str] = None,
+        commit_message: Optional[str] = None,
+        commit_description: Optional[str] = None,
+        token: Union[str, bool, None] = None,
+        repo_type: Optional[str] = None,
+        revision: Optional[str] = None,
+        create_pr: Optional[bool] = None,
+        parent_commit: Optional[str] = None,
+        allow_patterns: Optional[Union[List[str], str]] = None,
+        ignore_patterns: Optional[Union[List[str], str]] = None,
+        delete_patterns: Optional[Union[List[str], str]] = None,
+        multi_commits: Literal[False] = ...,
+        multi_commits_verbose: bool = False,
         run_as_future: Literal[True] = ...,
     ) -> Future[CommitInfo]: ...
+
+    @overload
+    def upload_folder(
+        self,
+        *,
+        repo_id: str,
+        folder_path: Union[str, Path],
+        path_in_repo: Optional[str] = None,
+        commit_message: Optional[str] = None,
+        commit_description: Optional[str] = None,
+        token: Union[str, bool, None] = None,
+        repo_type: Optional[str] = None,
+        revision: Optional[str] = None,
+        create_pr: Optional[bool] = None,
+        parent_commit: Optional[str] = None,
+        allow_patterns: Optional[Union[List[str], str]] = None,
+        ignore_patterns: Optional[Union[List[str], str]] = None,
+        delete_patterns: Optional[Union[List[str], str]] = None,
+        multi_commits: Literal[True] = ...,
+        multi_commits_verbose: bool = False,
+        run_as_future: Literal[True] = ...,
+    ) -> Future[str]:  # Only the PR url in multi-commits mode
+        ...
 
     @validate_hf_hub_args
     @future_compatible
@@ -4751,8 +4787,10 @@ class HfApi:
         allow_patterns: Optional[Union[List[str], str]] = None,
         ignore_patterns: Optional[Union[List[str], str]] = None,
         delete_patterns: Optional[Union[List[str], str]] = None,
+        multi_commits: bool = False,
+        multi_commits_verbose: bool = False,
         run_as_future: bool = False,
-    ) -> Union[CommitInfo, Future[CommitInfo]]:
+    ) -> Union[CommitInfo, str, Future[CommitInfo], Future[str]]:
         """
         Upload a local folder to the given repo. The upload is done through a HTTP requests, and doesn't require git or
         git-lfs to be installed.
@@ -4785,7 +4823,7 @@ class HfApi:
             path_in_repo (`str`, *optional*):
                 Relative path of the directory in the repo, for example:
                 `"checkpoints/1fec34a/results"`. Will default to the root folder of the repository.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -4805,7 +4843,8 @@ class HfApi:
                 Whether or not to create a Pull Request with that commit. Defaults to `False`. If `revision` is not
                 set, PR is opened against the `"main"` branch. If `revision` is set and is a branch, PR is opened
                 against this branch. If `revision` is set and is not a branch name (example: a commit oid), an
-                `RevisionNotFoundError` is returned by the server.
+                `RevisionNotFoundError` is returned by the server. If both `multi_commits` and `create_pr` are True,
+                the PR created in the multi-commit process is kept opened.
             parent_commit (`str`, *optional*):
                 The OID / SHA of the parent commit, as a hexadecimal string. Shorthands (7 first characters) are also supported.
                 If specified and `create_pr` is `False`, the commit will fail if `revision` does not point to `parent_commit`.
@@ -4820,6 +4859,12 @@ class HfApi:
                 If provided, remote files matching any of the patterns will be deleted from the repo while committing
                 new files. This is useful if you don't know which files have already been uploaded.
                 Note: to avoid discrepancies the `.gitattributes` file is not deleted even if it matches the pattern.
+            multi_commits (`bool`):
+                Deprecated. For large uploads, use `upload_large_folder` instead.
+                If True, changes are pushed to a PR using a multi-commit process. Defaults to `False`.
+            multi_commits_verbose (`bool`):
+                Deprecated. For large uploads, use `upload_large_folder` instead.
+                If True and `multi_commits` is used, more information will be displayed to the user.
             run_as_future (`bool`, *optional*):
                 Whether or not to run this method in the background. Background jobs are run sequentially without
                 blocking the main thread. Passing `run_as_future=True` will return a [Future](https://docs.python.org/3/library/concurrent.futures.html#future-objects)
@@ -4830,22 +4875,34 @@ class HfApi:
                 Instance of [`CommitInfo`] containing information about the newly created commit (commit hash, commit
                 url, pr url, commit message,...). If `run_as_future=True` is passed, returns a Future object which will
                 contain the result when executed.
+            [`str`] or `Future`:
+                If `multi_commits=True`, returns the url of the PR created to push the changes. If `run_as_future=True`
+                is passed, returns a Future object which will contain the result when executed.
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >     if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >     if some parameter value is invalid
+        <Tip>
 
-        > [!WARNING]
-        > `upload_folder` assumes that the repo already exists on the Hub. If you get a Client error 404, please make
-        > sure you are authenticated and that `repo_id` and `repo_type` are set correctly. If repo does not exist, create
-        > it first using [`~hf_api.create_repo`].
+        Raises the following errors:
 
-        > [!TIP]
-        > When dealing with a large folder (thousands of files or hundreds of GB), we recommend using [`~hf_api.upload_large_folder`] instead.
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+            if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+            if some parameter value is invalid
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        `upload_folder` assumes that the repo already exists on the Hub. If you get a Client error 404, please make
+        sure you are authenticated and that `repo_id` and `repo_type` are set correctly. If repo does not exist, create
+        it first using [`~hf_api.create_repo`].
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        `multi_commits` is experimental. Its API and behavior is subject to change in the future without prior notice.
+
+        </Tip>
 
         Example:
 
@@ -4889,6 +4946,10 @@ class HfApi:
         if repo_type not in constants.REPO_TYPES:
             raise ValueError(f"Invalid repo type, must be one of {constants.REPO_TYPES}")
 
+        if multi_commits:
+            if revision is not None and revision != constants.DEFAULT_REVISION:
+                raise ValueError("Cannot use `multi_commit` to commit changes other than the main branch.")
+
         # By default, upload folder to the root directory in repo.
         if path_in_repo is None:
             path_in_repo = ""
@@ -4926,6 +4987,22 @@ class HfApi:
         commit_operations = delete_operations + add_operations
 
         commit_message = commit_message or "Upload folder using huggingface_hub"
+        if multi_commits:
+            addition_commits, deletion_commits = plan_multi_commits(operations=commit_operations)
+            pr_url = self.create_commits_on_pr(
+                repo_id=repo_id,
+                repo_type=repo_type,
+                addition_commits=addition_commits,
+                deletion_commits=deletion_commits,
+                commit_message=commit_message,
+                commit_description=commit_description,
+                token=token,
+                merge_pr=not create_pr,
+                verbose=multi_commits_verbose,
+            )
+            # Defining a CommitInfo object is not really relevant in this case
+            # Let's return early with pr_url only (as string).
+            return pr_url
 
         commit_info = self.create_commit(
             repo_type=repo_type,
@@ -4981,7 +5058,7 @@ class HfApi:
             repo_id (`str`):
                 The repository from which the file will be deleted, for example:
                 `"username/custom_transformers"`
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5010,20 +5087,23 @@ class HfApi:
                 especially useful if the repo is updated / committed to concurrently.
 
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
-        >     - [`~utils.RevisionNotFoundError`]
-        >       If the revision to download from cannot be found.
-        >     - [`~utils.EntryNotFoundError`]
-        >       If the file to download cannot be found.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+            - [`~utils.RevisionNotFoundError`]
+              If the revision to download from cannot be found.
+            - [`~utils.EntryNotFoundError`]
+              If the file to download cannot be found.
+
+        </Tip>
 
         """
         commit_message = (
@@ -5072,7 +5152,7 @@ class HfApi:
                 List of files or folders to delete. Each string can either be
                 a file path, a folder path or a Unix shell-style wildcard.
                 E.g. `["file.txt", "folder/", "data/*.parquet"]`
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5145,7 +5225,7 @@ class HfApi:
             repo_id (`str`):
                 The repository from which the folder will be deleted, for example:
                 `"username/custom_transformers"`
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5195,7 +5275,7 @@ class HfApi:
         *,
         repo_type: str,  # Repo type is required!
         revision: Optional[str] = None,
-        private: Optional[bool] = None,
+        private: bool = False,
         allow_patterns: Optional[Union[List[str], str]] = None,
         ignore_patterns: Optional[Union[List[str], str]] = None,
         num_workers: Optional[int] = None,
@@ -5223,8 +5303,7 @@ class HfApi:
             revision (`str`, `optional`):
                 The branch to commit to. If not provided, the `main` branch will be used.
             private (`bool`, `optional`):
-                Whether the repository should be private.
-                If `None` (default), the repo will be public unless the organization's default is private.
+                Whether the repository should be private. Defaults to False.
             allow_patterns (`List[str]` or `str`, *optional*):
                 If provided, only files matching at least one pattern are uploaded.
             ignore_patterns (`List[str]` or `str`, *optional*):
@@ -5240,19 +5319,25 @@ class HfApi:
             print_report_every (`int`, *optional*):
                 Frequency at which the report is printed. Defaults to 60 seconds.
 
-        > [!TIP]
-        > A few things to keep in mind:
-        >     - Repository limits still apply: https://huggingface.co/docs/hub/repositories-recommendations
-        >     - Do not start several processes in parallel.
-        >     - You can interrupt and resume the process at any time.
-        >     - Do not upload the same folder to several repositories. If you need to do so, you must delete the local `.cache/.huggingface/` folder first.
+        <Tip>
 
-        > [!WARNING]
-        > While being much more robust to upload large folders, `upload_large_folder` is more limited than [`upload_folder`] feature-wise. In practice:
-        >     - you cannot set a custom `path_in_repo`. If you want to upload to a subfolder, you need to set the proper structure locally.
-        >     - you cannot set a custom `commit_message` and `commit_description` since multiple commits are created.
-        >     - you cannot delete from the repo while uploading. Please make a separate commit first.
-        >     - you cannot create a PR directly. Please create a PR first (from the UI or using [`create_pull_request`]) and then commit to it by passing `revision`.
+        A few things to keep in mind:
+            - Repository limits still apply: https://huggingface.co/docs/hub/repositories-recommendations
+            - Do not start several processes in parallel.
+            - You can interrupt and resume the process at any time.
+            - Do not upload the same folder to several repositories. If you need to do so, you must delete the local `.cache/.huggingface/` folder first.
+
+        </Tip>
+
+        <Tip warning={true}>
+
+        While being much more robust to upload large folders, `upload_large_folder` is more limited than [`upload_folder`] feature-wise. In practice:
+            - you cannot set a custom `path_in_repo`. If you want to upload to a subfolder, you need to set the proper structure locally.
+            - you cannot set a custom `commit_message` and `commit_description` since multiple commits are created.
+            - you cannot delete from the repo while uploading. Please make a separate commit first.
+            - you cannot create a PR directly. Please create a PR first (from the UI or using [`create_pull_request`]) and then commit to it by passing `revision`.
+
+        </Tip>
 
         **Technical details:**
 
@@ -5260,18 +5345,14 @@ class HfApi:
             1. (Check parameters and setup.)
             2. Create repo if missing.
             3. List local files to upload.
-            4. Run validation checks and display warnings if repository limits might be exceeded:
-                - Warns if the total number of files exceeds 100k (recommended limit).
-                - Warns if any folder contains more than 10k files (recommended limit).
-                - Warns about files larger than 20GB (recommended) or 50GB (hard limit).
-            5. Start workers. Workers can perform the following tasks:
+            4. Start workers. Workers can perform the following tasks:
                 - Hash a file.
                 - Get upload mode (regular or LFS) for a list of files.
                 - Pre-upload an LFS file.
                 - Commit a bunch of files.
             Once a worker finishes a task, it will move on to the next task based on the priority list (see below) until
             all files are uploaded and committed.
-            6. While workers are up, regularly print a report to sys.stdout.
+            5. While workers are up, regularly print a report to sys.stdout.
 
         Order of priority:
             1. Commit if more than 5 minutes since last commit attempt (and at least 1 file).
@@ -5319,7 +5400,7 @@ class HfApi:
         Args:
             url (`str`):
                 File url, for example returned by [`hf_hub_url`].
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5344,7 +5425,6 @@ class HfApi:
             library_name=self.library_name,
             library_version=self.library_version,
             user_agent=self.user_agent,
-            endpoint=self.endpoint,
         )
 
     @validate_hf_hub_args
@@ -5365,6 +5445,7 @@ class HfApi:
         local_files_only: bool = False,
         # Deprecated args
         resume_download: Optional[bool] = None,
+        legacy_cache_layout: bool = False,
         force_filename: Optional[str] = None,
         local_dir_use_symlinks: Union[bool, Literal["auto"]] = "auto",
     ) -> str:
@@ -5409,7 +5490,7 @@ class HfApi:
             filename (`str`):
                 The name of the file in the repo.
             subfolder (`str`, *optional*):
-                An optional value corresponding to a folder inside the repository.
+                An optional value corresponding to a folder inside the model repo.
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if downloading from a dataset or space,
                 `None` or `"model"` if downloading from a model. Default is `None`.
@@ -5429,7 +5510,7 @@ class HfApi:
             etag_timeout (`float`, *optional*, defaults to `10`):
                 When fetching ETag, how many seconds to wait for the server to send
                 data before giving up which is passed to `requests.request`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5485,6 +5566,7 @@ class HfApi:
             token=token,
             headers=self.headers,
             local_files_only=local_files_only,
+            legacy_cache_layout=legacy_cache_layout,
         )
 
     @validate_hf_hub_args
@@ -5504,7 +5586,7 @@ class HfApi:
         allow_patterns: Optional[Union[List[str], str]] = None,
         ignore_patterns: Optional[Union[List[str], str]] = None,
         max_workers: int = 8,
-        tqdm_class: Optional[Type[base_tqdm]] = None,
+        tqdm_class: Optional[base_tqdm] = None,
         # Deprecated args
         local_dir_use_symlinks: Union[bool, Literal["auto"]] = "auto",
         resume_download: Optional[bool] = None,
@@ -5545,7 +5627,7 @@ class HfApi:
                 data before giving up which is passed to `requests.request`.
             force_download (`bool`, *optional*, defaults to `False`):
                 Whether the file should be downloaded even if it already exists in the local cache.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5634,13 +5716,15 @@ class HfApi:
         Args:
             repo_id (`str`):
                 A user or an organization name and a repo name separated by a `/`.
+            filename (`str`):
+                The name of the file in the repo.
             repo_type (`str`, *optional*):
                 Set to `"dataset"` or `"space"` if the file is in a dataset or space, `None` or `"model"` if in a
                 model. Default is `None`.
             revision (`str`, *optional*):
                 The git revision to fetch the file from. Can be a branch name, a tag, or a commit hash. Defaults to the
                 head of the `"main"` branch.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5779,7 +5863,7 @@ class HfApi:
             revision (`str`, *optional*):
                 The git revision to fetch the file from. Can be a branch name, a tag, or a commit hash. Defaults to the
                 head of the `"main"` branch.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5821,7 +5905,7 @@ class HfApi:
         if metadata_size <= 100000:
             metadata_as_bytes = response.content[8 : 8 + metadata_size]
         else:  # 3.b. Request full metadata
-            response = get_session().get(url, headers={**_headers, "range": f"bytes=8-{metadata_size + 7}"})
+            response = get_session().get(url, headers={**_headers, "range": f"bytes=8-{metadata_size+7}"})
             hf_raise_for_status(response)
             metadata_as_bytes = response.content
 
@@ -5883,7 +5967,7 @@ class HfApi:
                 the OID/SHA of a commit, as a hexadecimal string. Defaults to the head
                 of the `"main"` branch.
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -5955,7 +6039,7 @@ class HfApi:
             branch (`str`):
                 The name of the branch to delete.
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6018,7 +6102,7 @@ class HfApi:
                 commit, as a hexadecimal string. Shorthands (7 first characters) are
                 also supported. Defaults to the head of the `"main"` branch.
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6081,7 +6165,7 @@ class HfApi:
             tag (`str`):
                 The name of the tag to delete.
 
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6128,7 +6212,7 @@ class HfApi:
             organization (`str`, *optional*):
                 If passed, the repository name will be in the organization
                 namespace instead of the user namespace.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6182,7 +6266,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if fetching from a dataset or
                 space, `None` or `"model"` if fetching from a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6277,7 +6361,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6285,16 +6369,19 @@ class HfApi:
 
         Returns: [`DiscussionWithDetails`]
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         if not isinstance(discussion_num, int) or discussion_num <= 0:
             raise ValueError("Invalid discussion_num, must be a positive integer")
@@ -6357,7 +6444,7 @@ class HfApi:
                 The title of the discussion. It can be up to 200 characters long,
                 and must be at least 3 characters long. Leading and trailing whitespaces
                 will be stripped.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6375,16 +6462,19 @@ class HfApi:
 
         Returns: [`DiscussionWithDetails`]
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access."""
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>"""
         if repo_type not in constants.REPO_TYPES:
             raise ValueError(f"Invalid repo type, must be one of {constants.REPO_TYPES}")
         if repo_type is None:
@@ -6445,7 +6535,7 @@ class HfApi:
                 The title of the discussion. It can be up to 200 characters long,
                 and must be at least 3 characters long. Leading and trailing whitespaces
                 will be stripped.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6460,16 +6550,19 @@ class HfApi:
 
         Returns: [`DiscussionWithDetails`]
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access."""
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>"""
         return self.create_discussion(
             repo_id=repo_id,
             title=title,
@@ -6529,7 +6622,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6560,16 +6653,19 @@ class HfApi:
 
             ```
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         resp = self._post_discussion_changes(
             repo_id=repo_id,
@@ -6605,7 +6701,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6627,16 +6723,19 @@ class HfApi:
 
             ```
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         resp = self._post_discussion_changes(
             repo_id=repo_id,
@@ -6675,7 +6774,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6697,16 +6796,19 @@ class HfApi:
 
             ```
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         if new_status not in ["open", "closed"]:
             raise ValueError("Invalid status, valid statuses are: 'open' and 'closed'")
@@ -6747,7 +6849,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6756,16 +6858,19 @@ class HfApi:
         Returns:
             [`DiscussionStatusChange`]: the status change event
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         self._post_discussion_changes(
             repo_id=repo_id,
@@ -6803,7 +6908,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6812,16 +6917,19 @@ class HfApi:
         Returns:
             [`DiscussionComment`]: the edited comment
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         resp = self._post_discussion_changes(
             repo_id=repo_id,
@@ -6845,8 +6953,9 @@ class HfApi:
     ) -> DiscussionComment:
         """Hides a comment on a Discussion / Pull Request.
 
-        > [!WARNING]
-        > Hidden comments' content cannot be retrieved anymore. Hiding a comment is irreversible.
+        <Tip warning={true}>
+        Hidden comments' content cannot be retrieved anymore. Hiding a comment is irreversible.
+        </Tip>
 
         Args:
             repo_id (`str`):
@@ -6860,7 +6969,7 @@ class HfApi:
                 Set to `"dataset"` or `"space"` if uploading to a dataset or
                 space, `None` or `"model"` if uploading to a model. Default is
                 `None`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6869,16 +6978,19 @@ class HfApi:
         Returns:
             [`DiscussionComment`]: the hidden comment
 
-        > [!TIP]
-        > Raises the following errors:
-        >
-        >     - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
-        >       if the HuggingFace API returned an error
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if some parameter value is invalid
-        >     - [`~utils.RepositoryNotFoundError`]
-        >       If the repository to download from cannot be found. This may be because it doesn't exist,
-        >       or because it is set to `private` and you do not have access.
+        <Tip>
+
+        Raises the following errors:
+
+            - [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+              if the HuggingFace API returned an error
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if some parameter value is invalid
+            - [`~utils.RepositoryNotFoundError`]
+              If the repository to download from cannot be found. This may be because it doesn't exist,
+              or because it is set to `private` and you do not have access.
+
+        </Tip>
         """
         warnings.warn(
             "Hidden comments' content cannot be retrieved anymore. Hiding a comment is irreversible.",
@@ -6917,7 +7029,7 @@ class HfApi:
                 Secret value. Example: `"your_github_api_key"`.
             description (`str`, *optional*):
                 Secret description. Example: `"Github API key to access the Github API"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6945,7 +7057,7 @@ class HfApi:
                 ID of the repo to update. Example: `"bigcode/in-the-stack"`.
             key (`str`):
                 Secret key. Example: `"GITHUB_API_KEY"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -6968,7 +7080,7 @@ class HfApi:
         Args:
             repo_id (`str`):
                 ID of the repo to query. Example: `"bigcode/in-the-stack"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7005,7 +7117,7 @@ class HfApi:
                 Variable value. Example: `"the_model_repo_id"`.
             description (`str`):
                 Description of the variable. Example: `"Model Repo ID of the implemented model"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7036,7 +7148,7 @@ class HfApi:
                 ID of the repo to update. Example: `"bigcode/in-the-stack"`.
             key (`str`):
                 Variable key. Example: `"MODEL_REPO_ID"`
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7057,7 +7169,7 @@ class HfApi:
         Args:
             repo_id (`str`):
                 ID of the repo to update. Example: `"bigcode/in-the-stack"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7087,7 +7199,7 @@ class HfApi:
                 ID of the repo to update. Example: `"bigcode/in-the-stack"`.
             hardware (`str` or [`SpaceHardware`]):
                 Hardware on which to run the Space. Example: `"t4-medium"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7100,8 +7212,11 @@ class HfApi:
         Returns:
             [`SpaceRuntime`]: Runtime information about a Space including Space stage and hardware.
 
-        > [!TIP]
-        > It is also possible to request hardware directly when creating the Space repo! See [`create_repo`] for details.
+        <Tip>
+
+        It is also possible to request hardware directly when creating the Space repo! See [`create_repo`] for details.
+
+        </Tip>
         """
         if sleep_time is not None and hardware == SpaceHardware.CPU_BASIC:
             warnings.warn(
@@ -7140,7 +7255,7 @@ class HfApi:
                 your Space to pause (default behavior for upgraded hardware). For free hardware, you can't configure
                 the sleep time (value is fixed to 48 hours of inactivity).
                 See https://huggingface.co/docs/hub/spaces-gpus#sleep-time for more details.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7148,8 +7263,11 @@ class HfApi:
         Returns:
             [`SpaceRuntime`]: Runtime information about a Space including Space stage and hardware.
 
-        > [!TIP]
-        > It is also possible to set a custom sleep time when requesting hardware with [`request_space_hardware`].
+        <Tip>
+
+        It is also possible to set a custom sleep time when requesting hardware with [`request_space_hardware`].
+
+        </Tip>
         """
         r = get_session().post(
             f"{self.endpoint}/api/spaces/{repo_id}/sleeptime",
@@ -7182,7 +7300,7 @@ class HfApi:
         Args:
             repo_id (`str`):
                 ID of the Space to pause. Example: `"Salesforce/BLIP2"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7223,7 +7341,7 @@ class HfApi:
         Args:
             repo_id (`str`):
                 ID of the Space to restart. Example: `"Salesforce/BLIP2"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7282,7 +7400,7 @@ class HfApi:
                 name as the original Space, but in your account.
             private (`bool`, *optional*):
                 Whether the new Space should be private or not. Defaults to the same privacy as the original Space.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7387,7 +7505,7 @@ class HfApi:
                 ID of the Space to update. Example: `"open-llm-leaderboard/open_llm_leaderboard"`.
             storage (`str` or [`SpaceStorage`]):
                Storage tier. Either 'small', 'medium', or 'large'.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7395,9 +7513,12 @@ class HfApi:
         Returns:
             [`SpaceRuntime`]: Runtime information about a Space including Space stage and hardware.
 
-        > [!TIP]
-        > It is not possible to decrease persistent storage after its granted. To do so, you must delete it
-        > via [`delete_space_storage`].
+        <Tip>
+
+        It is not possible to decrease persistent storage after its granted. To do so, you must delete it
+        via [`delete_space_storage`].
+
+        </Tip>
         """
         payload: Dict[str, SpaceStorage] = {"tier": storage}
         r = get_session().post(
@@ -7420,7 +7541,7 @@ class HfApi:
         Args:
             repo_id (`str`):
                 ID of the Space to update. Example: `"open-llm-leaderboard/open_llm_leaderboard"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7452,7 +7573,7 @@ class HfApi:
             namespace (`str`, *optional*):
                 The namespace to list endpoints for. Defaults to the current user. Set to `"*"` to list all endpoints
                 from all namespaces (i.e. personal namespace and all orgs the user belongs to).
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7513,19 +7634,14 @@ class HfApi:
         region: str,
         vendor: str,
         account_id: Optional[str] = None,
-        min_replica: int = 1,
+        min_replica: int = 0,
         max_replica: int = 1,
-        scale_to_zero_timeout: Optional[int] = None,
+        scale_to_zero_timeout: int = 15,
         revision: Optional[str] = None,
         task: Optional[str] = None,
         custom_image: Optional[Dict] = None,
-        env: Optional[Dict[str, str]] = None,
         secrets: Optional[Dict[str, str]] = None,
         type: InferenceEndpointType = InferenceEndpointType.PROTECTED,
-        domain: Optional[str] = None,
-        path: Optional[str] = None,
-        cache_http_responses: Optional[bool] = None,
-        tags: Optional[List[str]] = None,
         namespace: Optional[str] = None,
         token: Union[bool, str, None] = None,
     ) -> InferenceEndpoint:
@@ -7551,13 +7667,11 @@ class HfApi:
             account_id (`str`, *optional*):
                 The account ID used to link a VPC to a private Inference Endpoint (if applicable).
             min_replica (`int`, *optional*):
-                The minimum number of replicas (instances) to keep running for the Inference Endpoint. To enable
-                scaling to zero, set this value to 0 and adjust `scale_to_zero_timeout` accordingly. Defaults to 1.
+                The minimum number of replicas (instances) to keep running for the Inference Endpoint. Defaults to 0.
             max_replica (`int`, *optional*):
                 The maximum number of replicas (instances) to scale to for the Inference Endpoint. Defaults to 1.
             scale_to_zero_timeout (`int`, *optional*):
-                The duration in minutes before an inactive endpoint is scaled to zero, or no scaling to zero if
-                set to None and `min_replica` is not 0. Defaults to None.
+                The duration in minutes before an inactive endpoint is scaled to zero. Defaults to 15.
             revision (`str`, *optional*):
                 The specific model revision to deploy on the Inference Endpoint (e.g. `"6c0e6080953db56375760c0471a8c5f2929baf11"`).
             task (`str`, *optional*):
@@ -7565,23 +7679,13 @@ class HfApi:
             custom_image (`Dict`, *optional*):
                 A custom Docker image to use for the Inference Endpoint. This is useful if you want to deploy an
                 Inference Endpoint running on the `text-generation-inference` (TGI) framework (see examples).
-            env (`Dict[str, str]`, *optional*):
-                Non-secret environment variables to inject in the container environment.
             secrets (`Dict[str, str]`, *optional*):
                 Secret values to inject in the container environment.
             type ([`InferenceEndpointType]`, *optional*):
                 The type of the Inference Endpoint, which can be `"protected"` (default), `"public"` or `"private"`.
-            domain (`str`, *optional*):
-                The custom domain for the Inference Endpoint deployment, if setup the inference endpoint will be available at this domain (e.g. `"my-new-domain.cool-website.woof"`).
-            path (`str`, *optional*):
-                The custom path to the deployed model, should start with a `/` (e.g. `"/models/google-bert/bert-base-uncased"`).
-            cache_http_responses (`bool`, *optional*):
-                Whether to cache HTTP responses from the Inference Endpoint. Defaults to `False`.
-            tags (`List[str]`, *optional*):
-                A list of tags to associate with the Inference Endpoint.
             namespace (`str`, *optional*):
                 The namespace where the Inference Endpoint will be created. Defaults to the current user's namespace.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7629,57 +7733,24 @@ class HfApi:
             ...     type="protected",
             ...     instance_size="x1",
             ...     instance_type="nvidia-a10g",
-            ...     env={
-            ...           "MAX_BATCH_PREFILL_TOKENS": "2048",
-            ...           "MAX_INPUT_LENGTH": "1024",
-            ...           "MAX_TOTAL_TOKENS": "1512",
-            ...           "MODEL_ID": "/repository"
-            ...         },
             ...     custom_image={
             ...         "health_route": "/health",
+            ...         "env": {
+            ...             "MAX_BATCH_PREFILL_TOKENS": "2048",
+            ...             "MAX_INPUT_LENGTH": "1024",
+            ...             "MAX_TOTAL_TOKENS": "1512",
+            ...             "MODEL_ID": "/repository"
+            ...         },
             ...         "url": "ghcr.io/huggingface/text-generation-inference:1.1.0",
             ...     },
             ...    secrets={"MY_SECRET_KEY": "secret_value"},
-            ...    tags=["dev", "text-generation"],
             ... )
-            ```
 
-            ```python
-            # Start an Inference Endpoint running ProsusAI/finbert while scaling to zero in 15 minutes
-            >>> from huggingface_hub import HfApi
-            >>> api = HfApi()
-            >>> endpoint = api.create_inference_endpoint(
-            ...     "finbert-classifier",
-            ...     repository="ProsusAI/finbert",
-            ...     framework="pytorch",
-            ...     task="text-classification",
-            ...     min_replica=0,
-            ...     scale_to_zero_timeout=15,
-            ...     accelerator="cpu",
-            ...     vendor="aws",
-            ...     region="us-east-1",
-            ...     type="protected",
-            ...     instance_size="x2",
-            ...     instance_type="intel-icl",
-            ... )
-            >>> endpoint.wait(timeout=300)
-            # Run inference on the endpoint
-            >>> endpoint.client.text_generation(...)
-            TextClassificationOutputElement(label='positive', score=0.8983615040779114)
             ```
-
         """
         namespace = namespace or self._get_namespace(token=token)
 
-        if custom_image is not None:
-            image = (
-                custom_image
-                if next(iter(custom_image)) in constants.INFERENCE_ENDPOINT_IMAGE_KEYS
-                else {"custom": custom_image}
-            )
-        else:
-            image = {"huggingface": {}}
-
+        image = {"custom": custom_image} if custom_image is not None else {"huggingface": {}}
         payload: Dict = {
             "accountId": account_id,
             "compute": {
@@ -7706,21 +7777,8 @@ class HfApi:
             },
             "type": type,
         }
-        if env:
-            payload["model"]["env"] = env
         if secrets:
             payload["model"]["secrets"] = secrets
-        if domain is not None or path is not None:
-            payload["route"] = {}
-            if domain is not None:
-                payload["route"]["domain"] = domain
-            if path is not None:
-                payload["route"]["path"] = path
-        if cache_http_responses is not None:
-            payload["cacheHttpResponses"] = cache_http_responses
-        if tags is not None:
-            payload["tags"] = tags
-
         response = get_session().post(
             f"{constants.INFERENCE_ENDPOINTS_ENDPOINT}/endpoint/{namespace}",
             headers=self._build_hf_headers(token=token),
@@ -7729,88 +7787,6 @@ class HfApi:
         hf_raise_for_status(response)
 
         return InferenceEndpoint.from_raw(response.json(), namespace=namespace, token=token)
-
-    @experimental
-    @validate_hf_hub_args
-    def create_inference_endpoint_from_catalog(
-        self,
-        repo_id: str,
-        *,
-        name: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-        namespace: Optional[str] = None,
-    ) -> InferenceEndpoint:
-        """Create a new Inference Endpoint from a model in the Hugging Face Inference Catalog.
-
-        The goal of the Inference Catalog is to provide a curated list of models that are optimized for inference
-        and for which default configurations have been tested. See https://endpoints.huggingface.co/catalog for a list
-        of available models in the catalog.
-
-        Args:
-            repo_id (`str`):
-                The ID of the model in the catalog to deploy as an Inference Endpoint.
-            name (`str`, *optional*):
-                The unique name for the new Inference Endpoint. If not provided, a random name will be generated.
-            token (`bool` or `str`, *optional*):
-                A valid user access token (string). Defaults to the locally saved
-                token, which is the recommended method for authentication (see
-                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
-            namespace (`str`, *optional*):
-                The namespace where the Inference Endpoint will be created. Defaults to the current user's namespace.
-
-        Returns:
-            [`InferenceEndpoint`]: information about the new Inference Endpoint.
-
-        > [!WARNING]
-        > `create_inference_endpoint_from_catalog` is experimental. Its API is subject to change in the future. Please provide feedback
-        > if you have any suggestions or requests.
-        """
-        token = token or self.token or get_token()
-        payload: Dict = {
-            "namespace": namespace or self._get_namespace(token=token),
-            "repoId": repo_id,
-        }
-        if name is not None:
-            payload["endpointName"] = name
-
-        response = get_session().post(
-            f"{constants.INFERENCE_CATALOG_ENDPOINT}/deploy",
-            headers=self._build_hf_headers(token=token),
-            json=payload,
-        )
-        hf_raise_for_status(response)
-        data = response.json()["endpoint"]
-        return InferenceEndpoint.from_raw(data, namespace=data["name"], token=token)
-
-    @experimental
-    @validate_hf_hub_args
-    def list_inference_catalog(self, *, token: Union[bool, str, None] = None) -> List[str]:
-        """List models available in the Hugging Face Inference Catalog.
-
-        The goal of the Inference Catalog is to provide a curated list of models that are optimized for inference
-        and for which default configurations have been tested. See https://endpoints.huggingface.co/catalog for a list
-        of available models in the catalog.
-
-        Use [`create_inference_endpoint_from_catalog`] to deploy a model from the catalog.
-
-        Args:
-            token (`bool` or `str`, *optional*):
-                A valid user access token (string). Defaults to the locally saved
-                token, which is the recommended method for authentication (see
-                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
-
-        Returns:
-            List[`str`]: A list of model IDs available in the catalog.
-        > [!WARNING]
-        > `list_inference_catalog` is experimental. Its API is subject to change in the future. Please provide feedback
-        > if you have any suggestions or requests.
-        """
-        response = get_session().get(
-            f"{constants.INFERENCE_CATALOG_ENDPOINT}/repo-list",
-            headers=self._build_hf_headers(token=token),
-        )
-        hf_raise_for_status(response)
-        return response.json()["models"]
 
     def get_inference_endpoint(
         self, name: str, *, namespace: Optional[str] = None, token: Union[bool, str, None] = None
@@ -7822,7 +7798,7 @@ class HfApi:
                 The name of the Inference Endpoint to retrieve information about.
             namespace (`str`, *optional*):
                 The namespace in which the Inference Endpoint is located. Defaults to the current user.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7876,21 +7852,15 @@ class HfApi:
         revision: Optional[str] = None,
         task: Optional[str] = None,
         custom_image: Optional[Dict] = None,
-        env: Optional[Dict[str, str]] = None,
         secrets: Optional[Dict[str, str]] = None,
-        # Route update
-        domain: Optional[str] = None,
-        path: Optional[str] = None,
         # Other
-        cache_http_responses: Optional[bool] = None,
-        tags: Optional[List[str]] = None,
         namespace: Optional[str] = None,
         token: Union[bool, str, None] = None,
     ) -> InferenceEndpoint:
         """Update an Inference Endpoint.
 
-        This method allows the update of either the compute configuration, the deployed model, the route, or any combination.
-        All arguments are optional but at least one must be provided.
+        This method allows the update of either the compute configuration, the deployed model, or both. All arguments are
+        optional but at least one must be provided.
 
         For convenience, you can also update an Inference Endpoint using [`InferenceEndpoint.update`].
 
@@ -7922,24 +7892,11 @@ class HfApi:
             custom_image (`Dict`, *optional*):
                 A custom Docker image to use for the Inference Endpoint. This is useful if you want to deploy an
                 Inference Endpoint running on the `text-generation-inference` (TGI) framework (see examples).
-            env (`Dict[str, str]`, *optional*):
-                Non-secret environment variables to inject in the container environment
             secrets (`Dict[str, str]`, *optional*):
                 Secret values to inject in the container environment.
-
-            domain (`str`, *optional*):
-                The custom domain for the Inference Endpoint deployment, if setup the inference endpoint will be available at this domain (e.g. `"my-new-domain.cool-website.woof"`).
-            path (`str`, *optional*):
-                The custom path to the deployed model, should start with a `/` (e.g. `"/models/google-bert/bert-base-uncased"`).
-
-            cache_http_responses (`bool`, *optional*):
-                Whether to cache HTTP responses from the Inference Endpoint.
-            tags (`List[str]`, *optional*):
-                A list of tags to associate with the Inference Endpoint.
-
             namespace (`str`, *optional*):
                 The namespace where the Inference Endpoint will be updated. Defaults to the current user's namespace.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -7974,18 +7931,8 @@ class HfApi:
             payload["model"]["task"] = task
         if custom_image is not None:
             payload["model"]["image"] = {"custom": custom_image}
-        if env is not None:
-            payload["model"]["env"] = env
         if secrets is not None:
             payload["model"]["secrets"] = secrets
-        if domain is not None:
-            payload["route"]["domain"] = domain
-        if path is not None:
-            payload["route"]["path"] = path
-        if cache_http_responses is not None:
-            payload["cacheHttpResponses"] = cache_http_responses
-        if tags is not None:
-            payload["tags"] = tags
 
         response = get_session().put(
             f"{constants.INFERENCE_ENDPOINTS_ENDPOINT}/endpoint/{namespace}/{name}",
@@ -8011,7 +7958,7 @@ class HfApi:
                 The name of the Inference Endpoint to delete.
             namespace (`str`, *optional*):
                 The namespace in which the Inference Endpoint is located. Defaults to the current user.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8040,7 +7987,7 @@ class HfApi:
                 The name of the Inference Endpoint to pause.
             namespace (`str`, *optional*):
                 The namespace in which the Inference Endpoint is located. Defaults to the current user.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8079,7 +8026,7 @@ class HfApi:
             running_ok (`bool`, *optional*):
                 If `True`, the method will not raise an error if the Inference Endpoint is already running. Defaults to
                 `True`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8121,7 +8068,7 @@ class HfApi:
                 The name of the Inference Endpoint to scale to zero.
             namespace (`str`, *optional*):
                 The namespace in which the Inference Endpoint is located. Defaults to the current user.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8166,9 +8113,12 @@ class HfApi:
     ) -> Iterable[Collection]:
         """List collections on the Huggingface Hub, given some filters.
 
-        > [!WARNING]
-        > When listing collections, the item list per collection is truncated to 4 items maximum. To retrieve all items
-        > from a collection, you must use [`get_collection`].
+        <Tip warning={true}>
+
+        When listing collections, the item list per collection is truncated to 4 items maximum. To retrieve all items
+        from a collection, you must use [`get_collection`].
+
+        </Tip>
 
         Args:
             owner (`List[str]` or `str`, *optional*):
@@ -8179,7 +8129,7 @@ class HfApi:
                 Sort collections by last modified, trending or upvotes.
             limit (`int`, *optional*):
                 Maximum number of collections to be returned.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8216,7 +8166,7 @@ class HfApi:
         Args:
             collection_slug (`str`):
                 Slug of the collection of the Hub. Example: `"TheBloke/recent-models-64f9a55bb3115b4f513ec026"`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8272,7 +8222,7 @@ class HfApi:
                 Whether the collection should be private or not. Defaults to `False` (i.e. public collection).
             exists_ok (`bool`, *optional*):
                 If `True`, do not raise an error if collection already exists.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8345,7 +8295,7 @@ class HfApi:
                 Whether the collection should be private or not.
             theme (`str`, *optional*):
                 Theme of the collection on the Hub.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8395,7 +8345,7 @@ class HfApi:
                 Slug of the collection to delete. Example: `"TheBloke/recent-models-64f9a55bb3115b4f513ec026"`.
             missing_ok (`bool`, *optional*):
                 If `True`, do not raise an error if collection doesn't exists.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8408,8 +8358,11 @@ class HfApi:
         >>> collection = delete_collection("username/useless-collection-64f9a55bb3115b4f513ec026", missing_ok=True)
         ```
 
-        > [!WARNING]
-        > This is a non-revertible action. A deleted collection cannot be restored.
+        <Tip warning={true}>
+
+        This is a non-revertible action. A deleted collection cannot be restored.
+
+        </Tip>
         """
         r = get_session().delete(
             f"{self.endpoint}/api/collections/{collection_slug}", headers=self._build_hf_headers(token=token)
@@ -8447,7 +8400,7 @@ class HfApi:
                 A note to attach to the item in the collection. The maximum size for a note is 500 characters.
             exists_ok (`bool`, *optional*):
                 If `True`, do not raise an error if item already exists.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8526,7 +8479,7 @@ class HfApi:
                 A note to attach to the item in the collection. The maximum size for a note is 500 characters.
             position (`int`, *optional*):
                 New position of the item in the collection.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8573,10 +8526,10 @@ class HfApi:
                 Slug of the collection to update. Example: `"TheBloke/recent-models-64f9a55bb3115b4f513ec026"`.
             item_object_id (`str`):
                 ID of the item in the collection. This is not the id of the item on the Hub (repo_id or paper id).
-                It must be retrieved from a [`CollectionItem`] object. Example: `collection.items[0].item_object_id`.
+                It must be retrieved from a [`CollectionItem`] object. Example: `collection.items[0]._id`.
             missing_ok (`bool`, *optional*):
                 If `True`, do not raise an error if item doesn't exists.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8633,7 +8586,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to get access requests for. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8699,7 +8652,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to get access requests for. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8761,7 +8714,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to get access requests for. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8850,7 +8803,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to cancel access request for. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8892,7 +8845,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to accept access request for. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8915,13 +8868,7 @@ class HfApi:
 
     @validate_hf_hub_args
     def reject_access_request(
-        self,
-        repo_id: str,
-        user: str,
-        *,
-        repo_type: Optional[str] = None,
-        rejection_reason: Optional[str],
-        token: Union[bool, str, None] = None,
+        self, repo_id: str, user: str, *, repo_type: Optional[str] = None, token: Union[bool, str, None] = None
     ) -> None:
         """
         Reject an access request from a user for a given gated repo.
@@ -8940,9 +8887,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to reject access request for. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            rejection_reason (`str`, *optional*):
-                Optional rejection reason that will be visible to the user (max 200 characters).
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -8961,9 +8906,7 @@ class HfApi:
             [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError):
                 HTTP 404 if the user access request is already in the rejected list.
         """
-        self._handle_access_request(
-            repo_id, user, "rejected", repo_type=repo_type, rejection_reason=rejection_reason, token=token
-        )
+        self._handle_access_request(repo_id, user, "rejected", repo_type=repo_type, token=token)
 
     @validate_hf_hub_args
     def _handle_access_request(
@@ -8972,7 +8915,6 @@ class HfApi:
         user: str,
         status: Literal["accepted", "rejected", "pending"],
         repo_type: Optional[str] = None,
-        rejection_reason: Optional[str] = None,
         token: Union[bool, str, None] = None,
     ) -> None:
         if repo_type not in constants.REPO_TYPES:
@@ -8980,17 +8922,10 @@ class HfApi:
         if repo_type is None:
             repo_type = constants.REPO_TYPE_MODEL
 
-        payload = {"user": user, "status": status}
-
-        if rejection_reason is not None:
-            if status != "rejected":
-                raise ValueError("`rejection_reason` can only be passed when rejecting an access request.")
-            payload["rejectionReason"] = rejection_reason
-
         response = get_session().post(
             f"{constants.ENDPOINT}/api/{repo_type}s/{repo_id}/user-access-request/handle",
             headers=self._build_hf_headers(token=token),
-            json=payload,
+            json={"user": user, "status": status},
         )
         hf_raise_for_status(response)
 
@@ -9015,7 +8950,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to grant access to. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -9038,7 +8973,7 @@ class HfApi:
             repo_type = constants.REPO_TYPE_MODEL
 
         response = get_session().post(
-            f"{constants.ENDPOINT}/api/{repo_type}s/{repo_id}/user-access-request/grant",
+            f"{constants.ENDPOINT}/api/models/{repo_id}/user-access-request/grant",
             headers=self._build_hf_headers(token=token),
             json={"user": user},
         )
@@ -9056,7 +8991,7 @@ class HfApi:
         Args:
             webhook_id (`str`):
                 The unique identifier of the webhook to get.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
@@ -9072,7 +9007,6 @@ class HfApi:
             >>> print(webhook)
             WebhookInfo(
                 id="654bbbc16f2ec14d77f109cc",
-                job=None,
                 watched=[WebhookWatchedItem(type="user", name="julien-c"), WebhookWatchedItem(type="org", name="HuggingFaceH4")],
                 url="https://webhook.site/a2176e82-5720-43ee-9e06-f91cb4c91548",
                 secret="my-secret",
@@ -9092,8 +9026,7 @@ class HfApi:
 
         webhook = WebhookInfo(
             id=webhook_data["id"],
-            url=webhook_data.get("url"),
-            job=JobSpec(**webhook_data["job"]) if webhook_data.get("job") else None,
+            url=webhook_data["url"],
             watched=watched_items,
             domains=webhook_data["domains"],
             secret=webhook_data.get("secret"),
@@ -9107,7 +9040,7 @@ class HfApi:
         """List all configured webhooks.
 
         Args:
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
@@ -9143,8 +9076,7 @@ class HfApi:
         return [
             WebhookInfo(
                 id=webhook["id"],
-                url=webhook.get("url"),
-                job=JobSpec(**webhook["job"]) if webhook.get("job") else None,
+                url=webhook["url"],
                 watched=[WebhookWatchedItem(type=item["type"], name=item["name"]) for item in webhook["watched"]],
                 domains=webhook["domains"],
                 secret=webhook.get("secret"),
@@ -9157,8 +9089,7 @@ class HfApi:
     def create_webhook(
         self,
         *,
-        url: Optional[str] = None,
-        job_id: Optional[str] = None,
+        url: str,
         watched: List[Union[Dict, WebhookWatchedItem]],
         domains: Optional[List[constants.WEBHOOK_DOMAIN_T]] = None,
         secret: Optional[str] = None,
@@ -9166,15 +9097,9 @@ class HfApi:
     ) -> WebhookInfo:
         """Create a new webhook.
 
-        The webhook can either send a payload to a URL, or trigger a Job to run on Hugging Face infrastructure.
-        This function should be called with one of `url` or `job_id`, but not both.
-
         Args:
             url (`str`):
                 URL to send the payload to.
-            job_id (`str`):
-                ID of the source Job to trigger with the webhook payload in the environment variable WEBHOOK_PAYLOAD.
-                Additional environment variables are available for convenience: WEBHOOK_REPO_ID, WEBHOOK_REPO_TYPE and WEBHOOK_SECRET.
             watched (`List[WebhookWatchedItem]`):
                 List of [`WebhookWatchedItem`] to be watched by the webhook. It can be users, orgs, models, datasets or spaces.
                 Watched items can also be provided as plain dictionaries.
@@ -9182,7 +9107,7 @@ class HfApi:
                 List of domains to watch. It can be "repo", "discussion" or both.
             secret (`str`, optional):
                 A secret to sign the payload with.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
@@ -9192,8 +9117,6 @@ class HfApi:
                 Info about the newly created webhook.
 
         Example:
-
-            Create a webhook that sends a payload to a URL
             ```python
             >>> from huggingface_hub import create_webhook
             >>> payload = create_webhook(
@@ -9206,43 +9129,6 @@ class HfApi:
             WebhookInfo(
                 id="654bbbc16f2ec14d77f109cc",
                 url="https://webhook.site/a2176e82-5720-43ee-9e06-f91cb4c91548",
-                job=None,
-                watched=[WebhookWatchedItem(type="user", name="julien-c"), WebhookWatchedItem(type="org", name="HuggingFaceH4")],
-                domains=["repo", "discussion"],
-                secret="my-secret",
-                disabled=False,
-            )
-            ```
-
-            Run a Job and then create a webhook that triggers this Job
-            ```python
-            >>> from huggingface_hub import create_webhook, run_job
-            >>> job = run_job(
-            ...     image="ubuntu",
-            ...     command=["bash", "-c", r"echo An event occured in $WEBHOOK_REPO_ID: $WEBHOOK_PAYLOAD"],
-            ... )
-            >>> payload = create_webhook(
-            ...     watched=[{"type": "user", "name": "julien-c"}, {"type": "org", "name": "HuggingFaceH4"}],
-            ...     job_id=job.id,
-            ...     domains=["repo", "discussion"],
-            ...     secret="my-secret",
-            ... )
-            >>> print(payload)
-            WebhookInfo(
-                id="654bbbc16f2ec14d77f109cc",
-                url=None,
-                job=JobSpec(
-                    docker_image='ubuntu',
-                    space_id=None,
-                    command=['bash', '-c', 'echo An event occured in $WEBHOOK_REPO_ID: $WEBHOOK_PAYLOAD'],
-                    arguments=[],
-                    environment={},
-                    secrets=[],
-                    flavor='cpu-basic',
-                    timeout=None,
-                    tags=None,
-                    arch=None
-                ),
                 watched=[WebhookWatchedItem(type="user", name="julien-c"), WebhookWatchedItem(type="org", name="HuggingFaceH4")],
                 domains=["repo", "discussion"],
                 secret="my-secret",
@@ -9252,19 +9138,9 @@ class HfApi:
         """
         watched_dicts = [asdict(item) if isinstance(item, WebhookWatchedItem) else item for item in watched]
 
-        post_webhooks_json = {"watched": watched_dicts, "domains": domains, "secret": secret}
-        if url is not None and job_id is not None:
-            raise ValueError("Set `url` or `job_id` but not both.")
-        elif url is not None:
-            post_webhooks_json["url"] = url
-        elif job_id is not None:
-            post_webhooks_json["jobSourceId"] = job_id
-        else:
-            raise ValueError("Missing argument for webhook: `url` or `job_id`.")
-
         response = get_session().post(
             f"{constants.ENDPOINT}/api/settings/webhooks",
-            json=post_webhooks_json,
+            json={"watched": watched_dicts, "url": url, "domains": domains, "secret": secret},
             headers=self._build_hf_headers(token=token),
         )
         hf_raise_for_status(response)
@@ -9273,8 +9149,7 @@ class HfApi:
 
         webhook = WebhookInfo(
             id=webhook_data["id"],
-            url=webhook_data.get("url"),
-            job=JobSpec(**webhook_data["job"]) if webhook_data.get("job") else None,
+            url=webhook_data["url"],
             watched=watched_items,
             domains=webhook_data["domains"],
             secret=webhook_data.get("secret"),
@@ -9308,7 +9183,7 @@ class HfApi:
                 The domains to watch. This can include "repo", "discussion", or both.
             secret (`str`, optional):
                 A secret to sign the payload with, providing an additional layer of security.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
@@ -9330,7 +9205,6 @@ class HfApi:
             >>> print(updated_payload)
             WebhookInfo(
                 id="654bbbc16f2ec14d77f109cc",
-                job=None,
                 url="https://new.webhook.site/a2176e82-5720-43ee-9e06-f91cb4c91548",
                 watched=[WebhookWatchedItem(type="user", name="julien-c"), WebhookWatchedItem(type="org", name="HuggingFaceH4")],
                 domains=["repo"],
@@ -9354,8 +9228,7 @@ class HfApi:
 
         webhook = WebhookInfo(
             id=webhook_data["id"],
-            url=webhook_data.get("url"),
-            job=JobSpec(**webhook_data["job"]) if webhook_data.get("job") else None,
+            url=webhook_data["url"],
             watched=watched_items,
             domains=webhook_data["domains"],
             secret=webhook_data.get("secret"),
@@ -9371,7 +9244,7 @@ class HfApi:
         Args:
             webhook_id (`str`):
                 The unique identifier of the webhook to enable.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
@@ -9387,7 +9260,6 @@ class HfApi:
             >>> enabled_webhook
             WebhookInfo(
                 id="654bbbc16f2ec14d77f109cc",
-                job=None,
                 url="https://webhook.site/a2176e82-5720-43ee-9e06-f91cb4c91548",
                 watched=[WebhookWatchedItem(type="user", name="julien-c"), WebhookWatchedItem(type="org", name="HuggingFaceH4")],
                 domains=["repo", "discussion"],
@@ -9407,8 +9279,7 @@ class HfApi:
 
         webhook = WebhookInfo(
             id=webhook_data["id"],
-            url=webhook_data.get("url"),
-            job=JobSpec(**webhook_data["job"]) if webhook_data.get("job") else None,
+            url=webhook_data["url"],
             watched=watched_items,
             domains=webhook_data["domains"],
             secret=webhook_data.get("secret"),
@@ -9424,7 +9295,7 @@ class HfApi:
         Args:
             webhook_id (`str`):
                 The unique identifier of the webhook to disable.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
@@ -9441,7 +9312,6 @@ class HfApi:
             WebhookInfo(
                 id="654bbbc16f2ec14d77f109cc",
                 url="https://webhook.site/a2176e82-5720-43ee-9e06-f91cb4c91548",
-                jon=None,
                 watched=[WebhookWatchedItem(type="user", name="julien-c"), WebhookWatchedItem(type="org", name="HuggingFaceH4")],
                 domains=["repo", "discussion"],
                 secret="my-secret",
@@ -9460,8 +9330,7 @@ class HfApi:
 
         webhook = WebhookInfo(
             id=webhook_data["id"],
-            url=webhook_data.get("url"),
-            job=JobSpec(**webhook_data["job"]) if webhook_data.get("job") else None,
+            url=webhook_data["url"],
             watched=watched_items,
             domains=webhook_data["domains"],
             secret=webhook_data.get("secret"),
@@ -9477,7 +9346,7 @@ class HfApi:
         Args:
             webhook_id (`str`):
                 The unique identifier of the webhook to delete.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
                 To disable authentication, pass `False`.
@@ -9504,6 +9373,7 @@ class HfApi:
     def _build_hf_headers(
         self,
         token: Union[bool, str, None] = None,
+        is_write_action: bool = False,
         library_name: Optional[str] = None,
         library_version: Optional[str] = None,
         user_agent: Union[Dict, str, None] = None,
@@ -9517,6 +9387,7 @@ class HfApi:
             token = self.token
         return build_hf_headers(
             token=token,
+            is_write_action=is_write_action,
             library_name=library_name or self.library_name,
             library_version=library_version or self.library_version,
             user_agent=user_agent or self.user_agent,
@@ -9603,16 +9474,15 @@ class HfApi:
         # It's better to fail early than to fail after all the files have been hashed.
         if "README.md" in filtered_repo_objects:
             self._validate_yaml(
-                content=relpath_to_abspath["README.md"].read_text(encoding="utf8"),
+                content=relpath_to_abspath["README.md"].read_text(),
                 repo_type=repo_type,
                 token=token,
             )
         if len(filtered_repo_objects) > 30:
-            log = logger.warning if len(filtered_repo_objects) > 200 else logger.info
-            log(
+            logger.info(
                 "It seems you are trying to upload a large folder at once. This might take some time and then fail if "
                 "the folder is too large. For such cases, it is recommended to upload in smaller batches or to use "
-                "`HfApi().upload_large_folder(...)`/`hf upload-large-folder` instead. For more details, "
+                "`HfApi().upload_large_folder(...)`/`huggingface-cli upload-large-folder` instead. For more details, "
                 "check out https://huggingface.co/docs/huggingface_hub/main/en/guides/upload#upload-a-large-folder."
             )
 
@@ -9637,7 +9507,7 @@ class HfApi:
             repo_type (`str`, *optional*):
                 The type of the repo to grant access to. Must be one of `model`, `dataset` or `space`.
                 Defaults to `model`.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -9676,7 +9546,7 @@ class HfApi:
         Args:
             username (`str`):
                 Username of the user to get an overview of.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -9695,33 +9565,6 @@ class HfApi:
         hf_raise_for_status(r)
         return User(**r.json())
 
-    @validate_hf_hub_args
-    def get_organization_overview(self, organization: str, token: Union[bool, str, None] = None) -> Organization:
-        """
-        Get an overview of an organization on the Hub.
-
-        Args:
-            organization (`str`):
-                Name of the organization to get an overview of.
-            token (`bool` or `str`, *optional*):
-                A valid user access token (string). Defaults to the locally saved token, which is the recommended method
-                for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
-                To disable authentication, pass `False`.
-
-        Returns:
-            `Organization`: An [`Organization`] object with the organization's overview.
-
-        Raises:
-            [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError):
-                HTTP 404 If the organization does not exist on the Hub.
-        """
-        r = get_session().get(
-            f"{constants.ENDPOINT}/api/organizations/{organization}/overview",
-            headers=self._build_hf_headers(token=token),
-        )
-        hf_raise_for_status(r)
-        return Organization(**r.json())
-
     def list_organization_members(self, organization: str, token: Union[bool, str, None] = None) -> Iterable[User]:
         """
         List of members of an organization on the Hub.
@@ -9729,7 +9572,7 @@ class HfApi:
         Args:
             organization (`str`):
                 Name of the organization to get the members of.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -9757,7 +9600,7 @@ class HfApi:
         Args:
             username (`str`):
                 Username of the user to get the followers of.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -9785,7 +9628,7 @@ class HfApi:
         Args:
             username (`str`):
                 Username of the user to get the users followed by.
-            token (`bool` or `str`, *optional*):
+            token (Union[bool, str, None], optional):
                 A valid user access token (string). Defaults to the locally saved
                 token, which is the recommended method for authentication (see
                 https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -9805,72 +9648,6 @@ class HfApi:
             headers=self._build_hf_headers(token=token),
         ):
             yield User(**followed_user)
-
-    def list_papers(
-        self,
-        *,
-        query: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> Iterable[PaperInfo]:
-        """
-        List daily papers on the Hugging Face Hub given a search query.
-
-        Args:
-            query (`str`, *optional*):
-                A search query string to find papers.
-                If provided, returns papers that match the query.
-            token (Union[bool, str, None], *optional*):
-                A valid user access token (string). Defaults to the locally saved
-                token, which is the recommended method for authentication (see
-                https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
-                To disable authentication, pass `False`.
-
-        Returns:
-            `Iterable[PaperInfo]`: an iterable of [`huggingface_hub.hf_api.PaperInfo`] objects.
-
-        Example:
-
-        ```python
-        >>> from huggingface_hub import HfApi
-
-        >>> api = HfApi()
-
-        # List all papers with "attention" in their title
-        >>> api.list_papers(query="attention")
-        ```
-        """
-        path = f"{self.endpoint}/api/papers/search"
-        params = {}
-        if query:
-            params["q"] = query
-        r = get_session().get(
-            path,
-            params=params,
-            headers=self._build_hf_headers(token=token),
-        )
-        hf_raise_for_status(r)
-        for paper in r.json():
-            yield PaperInfo(**paper)
-
-    def paper_info(self, id: str) -> PaperInfo:
-        """
-        Get information for a paper on the Hub.
-
-        Args:
-            id (`str`, **optional**):
-                ArXiv id of the paper.
-
-        Returns:
-            `PaperInfo`: A `PaperInfo` object.
-
-        Raises:
-            [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError):
-                HTTP 404 If the paper does not exist on the Hub.
-        """
-        path = f"{self.endpoint}/api/papers/{id}"
-        r = get_session().get(path)
-        hf_raise_for_status(r)
-        return PaperInfo(**r.json())
 
     def auth_check(
         self, repo_id: str, *, repo_type: Optional[str] = None, token: Union[bool, str, None] = None
@@ -9936,932 +9713,6 @@ class HfApi:
         r = get_session().get(path, headers=headers)
         hf_raise_for_status(r)
 
-    def run_job(
-        self,
-        *,
-        image: str,
-        command: List[str],
-        env: Optional[Dict[str, Any]] = None,
-        secrets: Optional[Dict[str, Any]] = None,
-        flavor: Optional[SpaceHardware] = None,
-        timeout: Optional[Union[int, float, str]] = None,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> JobInfo:
-        """
-        Run compute Jobs on Hugging Face infrastructure.
-
-        Args:
-            image (`str`):
-                The Docker image to use.
-                Examples: `"ubuntu"`, `"python:3.12"`, `"pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel"`.
-                Example with an image from a Space: `"hf.co/spaces/lhoestq/duckdb"`.
-
-            command (`List[str]`):
-                The command to run. Example: `["echo", "hello"]`.
-
-            env (`Dict[str, Any]`, *optional*):
-                Defines the environment variables for the Job.
-
-            secrets (`Dict[str, Any]`, *optional*):
-                Defines the secret environment variables for the Job.
-
-            flavor (`str`, *optional*):
-                Flavor for the hardware, as in Hugging Face Spaces. See [`SpaceHardware`] for possible values.
-                Defaults to `"cpu-basic"`.
-
-            timeout (`Union[int, float, str]`, *optional*):
-                Max duration for the Job: int/float with s (seconds, default), m (minutes), h (hours) or d (days).
-                Example: `300` or `"5m"` for 5 minutes.
-
-            namespace (`str`, *optional*):
-                The namespace where the Job will be created. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-
-        Example:
-            Run your first Job:
-
-            ```python
-            >>> from huggingface_hub import run_job
-            >>> run_job(image="python:3.12", command=["python", "-c" ,"print('Hello from HF compute!')"])
-            ```
-
-            Run a GPU Job:
-
-            ```python
-            >>> from huggingface_hub import run_job
-            >>> image = "pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel"
-            >>> command = ["python", "-c", "import torch; print(f"This code ran with the following GPU: {torch.cuda.get_device_name()}")"]
-            >>> run_job(image=image, command=command, flavor="a10g-small")
-            ```
-
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        job_spec = _create_job_spec(
-            image=image,
-            command=command,
-            env=env,
-            secrets=secrets,
-            flavor=flavor,
-            timeout=timeout,
-        )
-        response = get_session().post(
-            f"https://huggingface.co/api/jobs/{namespace}",
-            json=job_spec,
-            headers=self._build_hf_headers(token=token),
-        )
-        hf_raise_for_status(response)
-        job_info = response.json()
-        return JobInfo(**job_info, endpoint=self.endpoint)
-
-    def fetch_job_logs(
-        self,
-        *,
-        job_id: str,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> Iterable[str]:
-        """
-        Fetch all the logs from a compute Job on Hugging Face infrastructure.
-
-        Args:
-            job_id (`str`):
-                ID of the Job.
-
-            namespace (`str`, *optional*):
-                The namespace where the Job is running. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-
-        Example:
-
-            ```python
-            >>> from huggingface_hub import fetch_job_logs, run_job
-            >>> job = run_job(image="python:3.12", command=["python", "-c" ,"print('Hello from HF compute!')"])
-            >>> for log in fetch_job_logs(job.id):
-            ...     print(log)
-            Hello from HF compute!
-            ```
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        logging_finished = logging_started = False
-        job_finished = False
-        # - We need to retry because sometimes the /logs doesn't return logs when the job just started.
-        #   (for example it can return only two lines: one for "Job started" and one empty line)
-        # - Timeouts can happen in case of build errors
-        # - ChunkedEncodingError can happen in case of stopped logging in the middle of streaming
-        # - Infinite empty log stream can happen in case of build error
-        #   (the logs stream is infinite and empty except for the Job started message)
-        # - there is a ": keep-alive" every 30 seconds
-
-        # We don't use http_backoff since we need to check ourselves if ConnectionError.__context__ is a TimeoutError
-        max_retries = 5
-        min_wait_time = 1
-        max_wait_time = 10
-        sleep_time = 0
-        for _ in range(max_retries):
-            time.sleep(sleep_time)
-            sleep_time = min(max_wait_time, max(min_wait_time, sleep_time * 2))
-            try:
-                resp = get_session().get(
-                    f"https://huggingface.co/api/jobs/{namespace}/{job_id}/logs",
-                    headers=self._build_hf_headers(token=token),
-                    stream=True,
-                    timeout=120,
-                )
-                log = None
-                for line in resp.iter_lines(chunk_size=1):
-                    line = line.decode("utf-8")
-                    if line and line.startswith("data: {"):
-                        data = json.loads(line[len("data: ") :])
-                        # timestamp = data["timestamp"]
-                        if not data["data"].startswith("===== Job started"):
-                            logging_started = True
-                            log = data["data"]
-                            yield log
-                logging_finished = logging_started
-            except requests.exceptions.ChunkedEncodingError:
-                # Response ended prematurely
-                break
-            except KeyboardInterrupt:
-                break
-            except requests.exceptions.ConnectionError as err:
-                is_timeout = err.__context__ and isinstance(getattr(err.__context__, "__cause__", None), TimeoutError)
-                if logging_started or not is_timeout:
-                    raise
-            if logging_finished or job_finished:
-                break
-            job_status = (
-                get_session()
-                .get(
-                    f"https://huggingface.co/api/jobs/{namespace}/{job_id}",
-                    headers=self._build_hf_headers(token=token),
-                )
-                .json()
-            )
-            if "status" in job_status and job_status["status"]["stage"] not in ("RUNNING", "UPDATING"):
-                job_finished = True
-
-    def list_jobs(
-        self,
-        *,
-        timeout: Optional[int] = None,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> List[JobInfo]:
-        """
-        List compute Jobs on Hugging Face infrastructure.
-
-        Args:
-            timeout (`float`, *optional*):
-                Whether to set a timeout for the request to the Hub.
-
-            namespace (`str`, *optional*):
-                The namespace from where it lists the jobs. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-        """
-        if namespace is None:
-            namespace = whoami(token=token)["name"]
-        response = get_session().get(
-            f"{self.endpoint}/api/jobs/{namespace}",
-            headers=self._build_hf_headers(token=token),
-            timeout=timeout,
-        )
-        response.raise_for_status()
-        return [JobInfo(**job_info, endpoint=self.endpoint) for job_info in response.json()]
-
-    def inspect_job(
-        self,
-        *,
-        job_id: str,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> JobInfo:
-        """
-        Inspect a compute Job on Hugging Face infrastructure.
-
-        Args:
-            job_id (`str`):
-                ID of the Job.
-
-            namespace (`str`, *optional*):
-                The namespace where the Job is running. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-
-        Example:
-
-            ```python
-            >>> from huggingface_hub import inspect_job, run_job
-            >>> job = run_job(image="python:3.12", command=["python", "-c" ,"print('Hello from HF compute!')"])
-            >>> inspect_job(job.id)
-            JobInfo(
-                id='68780d00bbe36d38803f645f',
-                created_at=datetime.datetime(2025, 7, 16, 20, 35, 12, 808000, tzinfo=datetime.timezone.utc),
-                docker_image='python:3.12',
-                space_id=None,
-                command=['python', '-c', "print('Hello from HF compute!')"],
-                arguments=[],
-                environment={},
-                secrets={},
-                flavor='cpu-basic',
-                status=JobStatus(stage='RUNNING', message=None)
-            )
-            ```
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        response = get_session().get(
-            f"{self.endpoint}/api/jobs/{namespace}/{job_id}",
-            headers=self._build_hf_headers(token=token),
-        )
-        response.raise_for_status()
-        return JobInfo(**response.json(), endpoint=self.endpoint)
-
-    def cancel_job(
-        self,
-        *,
-        job_id: str,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> None:
-        """
-        Cancel a compute Job on Hugging Face infrastructure.
-
-        Args:
-            job_id (`str`):
-                ID of the Job.
-
-            namespace (`str`, *optional*):
-                The namespace where the Job is running. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        get_session().post(
-            f"{self.endpoint}/api/jobs/{namespace}/{job_id}/cancel",
-            headers=self._build_hf_headers(token=token),
-        ).raise_for_status()
-
-    @experimental
-    def run_uv_job(
-        self,
-        script: str,
-        *,
-        script_args: Optional[List[str]] = None,
-        dependencies: Optional[List[str]] = None,
-        python: Optional[str] = None,
-        image: Optional[str] = None,
-        env: Optional[Dict[str, Any]] = None,
-        secrets: Optional[Dict[str, Any]] = None,
-        flavor: Optional[SpaceHardware] = None,
-        timeout: Optional[Union[int, float, str]] = None,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-        _repo: Optional[str] = None,
-    ) -> JobInfo:
-        """
-        Run a UV script Job on Hugging Face infrastructure.
-
-        Args:
-            script (`str`):
-                Path or URL of the UV script, or a command.
-
-            script_args (`List[str]`, *optional*)
-                Arguments to pass to the script or command.
-
-            dependencies (`List[str]`, *optional*)
-                Dependencies to use to run the UV script.
-
-            python (`str`, *optional*)
-                Use a specific Python version. Default is 3.12.
-
-            image (`str`, *optional*, defaults to "ghcr.io/astral-sh/uv:python3.12-bookworm"):
-                Use a custom Docker image with `uv` installed.
-
-            env (`Dict[str, Any]`, *optional*):
-                Defines the environment variables for the Job.
-
-            secrets (`Dict[str, Any]`, *optional*):
-                Defines the secret environment variables for the Job.
-
-            flavor (`str`, *optional*):
-                Flavor for the hardware, as in Hugging Face Spaces. See [`SpaceHardware`] for possible values.
-                Defaults to `"cpu-basic"`.
-
-            timeout (`Union[int, float, str]`, *optional*):
-                Max duration for the Job: int/float with s (seconds, default), m (minutes), h (hours) or d (days).
-                Example: `300` or `"5m"` for 5 minutes.
-
-            namespace (`str`, *optional*):
-                The namespace where the Job will be created. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-
-        Example:
-
-            Run a script from a URL:
-
-            ```python
-            >>> from huggingface_hub import run_uv_job
-            >>> script = "https://raw.githubusercontent.com/huggingface/trl/refs/heads/main/trl/scripts/sft.py"
-            >>> script_args = ["--model_name_or_path", "Qwen/Qwen2-0.5B", "--dataset_name", "trl-lib/Capybara", "--push_to_hub"]
-            >>> run_uv_job(script, script_args=script_args, dependencies=["trl"], flavor="a10g-small")
-            ```
-
-            Run a local script:
-
-            ```python
-            >>> from huggingface_hub import run_uv_job
-            >>> script = "my_sft.py"
-            >>> script_args = ["--model_name_or_path", "Qwen/Qwen2-0.5B", "--dataset_name", "trl-lib/Capybara", "--push_to_hub"]
-            >>> run_uv_job(script, script_args=script_args, dependencies=["trl"], flavor="a10g-small")
-            ```
-
-            Run a command:
-
-            ```python
-            >>> from huggingface_hub import run_uv_job
-            >>> script = "lighteval"
-            >>> script_args= ["endpoint", "inference-providers", "model_name=openai/gpt-oss-20b,provider=auto", "lighteval|gsm8k|0|0"]
-            >>> run_uv_job(script, script_args=script_args, dependencies=["lighteval"], flavor="a10g-small")
-            ```
-        """
-        image = image or "ghcr.io/astral-sh/uv:python3.12-bookworm"
-        env = env or {}
-        secrets = secrets or {}
-
-        # Build command
-        command, env, secrets = self._create_uv_command_env_and_secrets(
-            script=script,
-            script_args=script_args,
-            dependencies=dependencies,
-            python=python,
-            env=env,
-            secrets=secrets,
-            namespace=namespace,
-            token=token,
-            _repo=_repo,
-        )
-        # Create RunCommand args
-        return self.run_job(
-            image=image,
-            command=command,
-            env=env,
-            secrets=secrets,
-            flavor=flavor,
-            timeout=timeout,
-            namespace=namespace,
-            token=token,
-        )
-
-    def create_scheduled_job(
-        self,
-        *,
-        image: str,
-        command: List[str],
-        schedule: str,
-        suspend: Optional[bool] = None,
-        concurrency: Optional[bool] = None,
-        env: Optional[Dict[str, Any]] = None,
-        secrets: Optional[Dict[str, Any]] = None,
-        flavor: Optional[SpaceHardware] = None,
-        timeout: Optional[Union[int, float, str]] = None,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> ScheduledJobInfo:
-        """
-        Create scheduled compute Jobs on Hugging Face infrastructure.
-
-        Args:
-            image (`str`):
-                The Docker image to use.
-                Examples: `"ubuntu"`, `"python:3.12"`, `"pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel"`.
-                Example with an image from a Space: `"hf.co/spaces/lhoestq/duckdb"`.
-
-            command (`List[str]`):
-                The command to run. Example: `["echo", "hello"]`.
-
-            schedule (`str`):
-                One of "@annually", "@yearly", "@monthly", "@weekly", "@daily", "@hourly", or a
-                CRON schedule expression (e.g., '0 9 * * 1' for 9 AM every Monday).
-
-            suspend (`bool`, *optional*):
-                If True, the scheduled Job is suspended (paused).  Defaults to False.
-
-            concurrency (`bool`, *optional*):
-                If True, multiple instances of this Job can run concurrently. Defaults to False.
-
-            env (`Dict[str, Any]`, *optional*):
-                Defines the environment variables for the Job.
-
-            secrets (`Dict[str, Any]`, *optional*):
-                Defines the secret environment variables for the Job.
-
-            flavor (`str`, *optional*):
-                Flavor for the hardware, as in Hugging Face Spaces. See [`SpaceHardware`] for possible values.
-                Defaults to `"cpu-basic"`.
-
-            timeout (`Union[int, float, str]`, *optional*):
-                Max duration for the Job: int/float with s (seconds, default), m (minutes), h (hours) or d (days).
-                Example: `300` or `"5m"` for 5 minutes.
-
-            namespace (`str`, *optional*):
-                The namespace where the Job will be created. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-
-        Example:
-            Create your first scheduled Job:
-
-            ```python
-            >>> from huggingface_hub import create_scheduled_job
-            >>> create_scheduled_job(image="python:3.12", command=["python", "-c" ,"print('Hello from HF compute!')"], schedule="@hourly")
-            ```
-
-            Use a CRON schedule expression:
-
-            ```python
-            >>> from huggingface_hub import create_scheduled_job
-            >>> create_scheduled_job(image="python:3.12", command=["python", "-c" ,"print('this runs every 5min')"], schedule="*/5 * * * *")
-            ```
-
-            Create a scheduled GPU Job:
-
-            ```python
-            >>> from huggingface_hub import create_scheduled_job
-            >>> image = "pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel"
-            >>> command = ["python", "-c", "import torch; print(f"This code ran with the following GPU: {torch.cuda.get_device_name()}")"]
-            >>> create_scheduled_job(image, command, flavor="a10g-small", schedule="@hourly")
-            ```
-
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-
-        # prepare payload to send to HF Jobs API
-        job_spec = _create_job_spec(
-            image=image,
-            command=command,
-            env=env,
-            secrets=secrets,
-            flavor=flavor,
-            timeout=timeout,
-        )
-        input_json: Dict[str, Any] = {
-            "jobSpec": job_spec,
-            "schedule": schedule,
-        }
-        if concurrency is not None:
-            input_json["concurrency"] = concurrency
-        if suspend is not None:
-            input_json["suspend"] = suspend
-        response = get_session().post(
-            f"https://huggingface.co/api/scheduled-jobs/{namespace}",
-            json=input_json,
-            headers=self._build_hf_headers(token=token),
-        )
-        hf_raise_for_status(response)
-        scheduled_job_info = response.json()
-        return ScheduledJobInfo(**scheduled_job_info)
-
-    def list_scheduled_jobs(
-        self,
-        *,
-        timeout: Optional[int] = None,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> List[ScheduledJobInfo]:
-        """
-        List scheduled compute Jobs on Hugging Face infrastructure.
-
-        Args:
-            timeout (`float`, *optional*):
-                Whether to set a timeout for the request to the Hub.
-
-            namespace (`str`, *optional*):
-                The namespace from where it lists the jobs. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        response = get_session().get(
-            f"{self.endpoint}/api/scheduled-jobs/{namespace}",
-            headers=self._build_hf_headers(token=token),
-            timeout=timeout,
-        )
-        hf_raise_for_status(response)
-        return [ScheduledJobInfo(**scheduled_job_info) for scheduled_job_info in response.json()]
-
-    def inspect_scheduled_job(
-        self,
-        *,
-        scheduled_job_id: str,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> ScheduledJobInfo:
-        """
-        Inspect a scheduled compute Job on Hugging Face infrastructure.
-
-        Args:
-            scheduled_job_id (`str`):
-                ID of the scheduled Job.
-
-            namespace (`str`, *optional*):
-                The namespace where the scheduled Job is. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-
-        Example:
-
-            ```python
-            >>> from huggingface_hub import inspect_job, create_scheduled_job
-            >>> scheduled_job = create_scheduled_job(image="python:3.12", command=["python", "-c" ,"print('Hello from HF compute!')"], schedule="@hourly")
-            >>> inspect_scheduled_job(scheduled_job.id)
-            ```
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        response = get_session().get(
-            f"{self.endpoint}/api/scheduled-jobs/{namespace}/{scheduled_job_id}",
-            headers=self._build_hf_headers(token=token),
-        )
-        hf_raise_for_status(response)
-        return ScheduledJobInfo(**response.json())
-
-    def delete_scheduled_job(
-        self,
-        *,
-        scheduled_job_id: str,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> None:
-        """
-        Delete a scheduled compute Job on Hugging Face infrastructure.
-
-        Args:
-            scheduled_job_id (`str`):
-                ID of the scheduled Job.
-
-            namespace (`str`, *optional*):
-                The namespace where the scheduled Job is. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        response = get_session().delete(
-            f"{self.endpoint}/api/scheduled-jobs/{namespace}/{scheduled_job_id}",
-            headers=self._build_hf_headers(token=token),
-        )
-        hf_raise_for_status(response)
-
-    def suspend_scheduled_job(
-        self,
-        *,
-        scheduled_job_id: str,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> None:
-        """
-        Suspend (pause) a scheduled compute Job on Hugging Face infrastructure.
-
-        Args:
-            scheduled_job_id (`str`):
-                ID of the scheduled Job.
-
-            namespace (`str`, *optional*):
-                The namespace where the scheduled Job is. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        get_session().post(
-            f"{self.endpoint}/api/scheduled-jobs/{namespace}/{scheduled_job_id}/suspend",
-            headers=self._build_hf_headers(token=token),
-        ).raise_for_status()
-
-    def resume_scheduled_job(
-        self,
-        *,
-        scheduled_job_id: str,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-    ) -> None:
-        """
-        Resume (unpause) a scheduled compute Job on Hugging Face infrastructure.
-
-        Args:
-            scheduled_job_id (`str`):
-                ID of the scheduled Job.
-
-            namespace (`str`, *optional*):
-                The namespace where the scheduled Job is. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-        """
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-        get_session().post(
-            f"{self.endpoint}/api/scheduled-jobs/{namespace}/{scheduled_job_id}/resume",
-            headers=self._build_hf_headers(token=token),
-        ).raise_for_status()
-
-    @experimental
-    def create_scheduled_uv_job(
-        self,
-        script: str,
-        *,
-        script_args: Optional[List[str]] = None,
-        schedule: str,
-        suspend: Optional[bool] = None,
-        concurrency: Optional[bool] = None,
-        dependencies: Optional[List[str]] = None,
-        python: Optional[str] = None,
-        image: Optional[str] = None,
-        env: Optional[Dict[str, Any]] = None,
-        secrets: Optional[Dict[str, Any]] = None,
-        flavor: Optional[SpaceHardware] = None,
-        timeout: Optional[Union[int, float, str]] = None,
-        namespace: Optional[str] = None,
-        token: Union[bool, str, None] = None,
-        _repo: Optional[str] = None,
-    ) -> ScheduledJobInfo:
-        """
-        Run a UV script Job on Hugging Face infrastructure.
-
-        Args:
-            script (`str`):
-                Path or URL of the UV script, or a command.
-
-            script_args (`List[str]`, *optional*)
-                Arguments to pass to the script, or a command.
-
-            schedule (`str`):
-                One of "@annually", "@yearly", "@monthly", "@weekly", "@daily", "@hourly", or a
-                CRON schedule expression (e.g., '0 9 * * 1' for 9 AM every Monday).
-
-            suspend (`bool`, *optional*):
-                If True, the scheduled Job is suspended (paused).  Defaults to False.
-
-            concurrency (`bool`, *optional*):
-                If True, multiple instances of this Job can run concurrently. Defaults to False.
-
-            dependencies (`List[str]`, *optional*)
-                Dependencies to use to run the UV script.
-
-            python (`str`, *optional*)
-                Use a specific Python version. Default is 3.12.
-
-            image (`str`, *optional*, defaults to "ghcr.io/astral-sh/uv:python3.12-bookworm"):
-                Use a custom Docker image with `uv` installed.
-
-            env (`Dict[str, Any]`, *optional*):
-                Defines the environment variables for the Job.
-
-            secrets (`Dict[str, Any]`, *optional*):
-                Defines the secret environment variables for the Job.
-
-            flavor (`str`, *optional*):
-                Flavor for the hardware, as in Hugging Face Spaces. See [`SpaceHardware`] for possible values.
-                Defaults to `"cpu-basic"`.
-
-            timeout (`Union[int, float, str]`, *optional*):
-                Max duration for the Job: int/float with s (seconds, default), m (minutes), h (hours) or d (days).
-                Example: `300` or `"5m"` for 5 minutes.
-
-            namespace (`str`, *optional*):
-                The namespace where the Job will be created. Defaults to the current user's namespace.
-
-            token `(Union[bool, str, None]`, *optional*):
-                A valid user access token. If not provided, the locally saved token will be used, which is the
-                recommended authentication method. Set to `False` to disable authentication.
-                Refer to: https://huggingface.co/docs/huggingface_hub/quick-start#authentication.
-
-        Example:
-
-            Schedule a script from a URL:
-
-            ```python
-            >>> from huggingface_hub import create_scheduled_uv_job
-            >>> script = "https://raw.githubusercontent.com/huggingface/trl/refs/heads/main/trl/scripts/sft.py"
-            >>> script_args = ["--model_name_or_path", "Qwen/Qwen2-0.5B", "--dataset_name", "trl-lib/Capybara", "--push_to_hub"]
-            >>> create_scheduled_uv_job(script, script_args=script_args, dependencies=["trl"], flavor="a10g-small", schedule="@weekly")
-            ```
-
-            Schedule a local script:
-
-            ```python
-            >>> from huggingface_hub import create_scheduled_uv_job
-            >>> script = "my_sft.py"
-            >>> script_args = ["--model_name_or_path", "Qwen/Qwen2-0.5B", "--dataset_name", "trl-lib/Capybara", "--push_to_hub"]
-            >>> create_scheduled_uv_job(script, script_args=script_args, dependencies=["trl"], flavor="a10g-small", schedule="@weekly")
-            ```
-
-            Schedule a command:
-
-            ```python
-            >>> from huggingface_hub import create_scheduled_uv_job
-            >>> script = "lighteval"
-            >>> script_args= ["endpoint", "inference-providers", "model_name=openai/gpt-oss-20b,provider=auto", "lighteval|gsm8k|0|0"]
-            >>> create_scheduled_uv_job(script, script_args=script_args, dependencies=["lighteval"], flavor="a10g-small", schedule="@weekly")
-            ```
-        """
-        image = image or "ghcr.io/astral-sh/uv:python3.12-bookworm"
-        # Build command
-        command, env, secrets = self._create_uv_command_env_and_secrets(
-            script=script,
-            script_args=script_args,
-            dependencies=dependencies,
-            python=python,
-            env=env,
-            secrets=secrets,
-            namespace=namespace,
-            token=token,
-            _repo=_repo,
-        )
-        # Create RunCommand args
-        return self.create_scheduled_job(
-            image=image,
-            command=command,
-            schedule=schedule,
-            suspend=suspend,
-            concurrency=concurrency,
-            env=env,
-            secrets=secrets,
-            flavor=flavor,
-            timeout=timeout,
-            namespace=namespace,
-            token=token,
-        )
-
-    def _create_uv_command_env_and_secrets(
-        self,
-        *,
-        script: str,
-        script_args: Optional[List[str]],
-        dependencies: Optional[List[str]],
-        python: Optional[str],
-        env: Optional[Dict[str, Any]],
-        secrets: Optional[Dict[str, Any]],
-        namespace: Optional[str],
-        token: Union[bool, str, None],
-        _repo: Optional[str],
-    ) -> Tuple[List[str], Dict[str, Any], Dict[str, Any]]:
-        env = env or {}
-        secrets = secrets or {}
-
-        # Build command
-        uv_args = []
-        if dependencies:
-            for dependency in dependencies:
-                uv_args += ["--with", dependency]
-        if python:
-            uv_args += ["--python", python]
-        script_args = script_args or []
-
-        if namespace is None:
-            namespace = self.whoami(token=token)["name"]
-
-        is_url = script.startswith("http://") or script.startswith("https://")
-        if is_url or not Path(script).is_file():
-            # Direct URL execution or command - no upload needed
-            command = ["uv", "run"] + uv_args + [script] + script_args
-        else:
-            # Local file - upload to HF
-            script_path = Path(script)
-            filename = script_path.name
-            # Parse repo
-            if _repo:
-                repo_id = _repo
-                if "/" not in repo_id:
-                    repo_id = f"{namespace}/{repo_id}"
-            else:
-                repo_id = f"{namespace}/hf-cli-jobs-uv-run-scripts"
-
-            # Create repo if needed
-            try:
-                self.repo_info(repo_id, repo_type="dataset")
-                logger.debug(f"Using existing repository: {repo_id}")
-            except RepositoryNotFoundError:
-                logger.info(f"Creating repository: {repo_id}")
-                create_repo(repo_id, repo_type="dataset", private=True, exist_ok=True)
-
-            # Upload script
-            logger.info(f"Uploading {script_path.name} to {repo_id}...")
-            with open(script_path, "r") as f:
-                script_content = f.read()
-
-            commit_hash = self.upload_file(
-                path_or_fileobj=script_content.encode(),
-                path_in_repo=filename,
-                repo_id=repo_id,
-                repo_type="dataset",
-            ).oid
-
-            script_url = f"{self.endpoint}/datasets/{repo_id}/resolve/{commit_hash}/{filename}"
-            repo_url = f"{self.endpoint}/datasets/{repo_id}"
-
-            logger.debug(f"✓ Script uploaded to: {repo_url}/blob/main/{filename}")
-
-            # Create and upload minimal README
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
-            readme_content = dedent(
-                f"""
-                ---
-                tags:
-                - hf-cli-jobs-uv-script
-                - ephemeral
-                viewer: false
-                ---
-
-                # UV Script: {filename}
-
-                Executed via `hf jobs uv run` on {timestamp}
-
-                ## Run this script
-
-                ```bash
-                hf jobs uv run {filename}
-                ```
-
-                ---
-                *Created with [hf jobs](https://huggingface.co/docs/huggingface_hub/main/en/guides/jobs)*
-                """
-            )
-            self.upload_file(
-                path_or_fileobj=readme_content.encode(),
-                path_in_repo="README.md",
-                repo_id=repo_id,
-                repo_type="dataset",
-            )
-
-            secrets["UV_SCRIPT_HF_TOKEN"] = token or self.token or get_token()
-            env["UV_SCRIPT_URL"] = script_url
-
-            pre_command = (
-                dedent(
-                    """
-                    import urllib.request
-                    import os
-                    from pathlib import Path
-                    o = urllib.request.build_opener()
-                    o.addheaders = [("Authorization", "Bearer " + os.environ["UV_SCRIPT_HF_TOKEN"])]
-                    Path("/tmp/script.py").write_bytes(o.open(os.environ["UV_SCRIPT_URL"]).read())
-                    """
-                )
-                .strip()
-                .replace('"', r"\"")
-                .split("\n")
-            )
-            pre_command = ["python", "-c", '"' + "; ".join(pre_command) + '"']
-            command = ["uv", "run"] + uv_args + ["/tmp/script.py"] + script_args
-            command = ["bash", "-c", " ".join(pre_command) + " && " + " ".join(command)]
-        return command, env, secrets
-
 
 def _parse_revision_from_pr_url(pr_url: str) -> str:
     """Safely parse revision number from a PR url.
@@ -10893,9 +9744,6 @@ dataset_info = api.dataset_info
 list_spaces = api.list_spaces
 space_info = api.space_info
 
-list_papers = api.list_papers
-paper_info = api.paper_info
-
 repo_exists = api.repo_exists
 revision_exists = api.revision_exists
 file_exists = api.file_exists
@@ -10905,6 +9753,7 @@ list_repo_refs = api.list_repo_refs
 list_repo_commits = api.list_repo_commits
 list_repo_tree = api.list_repo_tree
 get_paths_info = api.get_paths_info
+list_metrics = api.list_metrics
 
 get_model_tags = api.get_model_tags
 get_dataset_tags = api.get_dataset_tags
@@ -10914,12 +9763,14 @@ create_repo = api.create_repo
 delete_repo = api.delete_repo
 update_repo_visibility = api.update_repo_visibility
 update_repo_settings = api.update_repo_settings
+super_squash_history = api.super_squash_history
 move_repo = api.move_repo
 upload_file = api.upload_file
 upload_folder = api.upload_folder
 delete_file = api.delete_file
 delete_folder = api.delete_folder
 delete_files = api.delete_files
+create_commits_on_pr = api.create_commits_on_pr
 upload_large_folder = api.upload_large_folder
 preupload_lfs_files = api.preupload_lfs_files
 create_branch = api.create_branch
@@ -10927,11 +9778,6 @@ delete_branch = api.delete_branch
 create_tag = api.create_tag
 delete_tag = api.delete_tag
 get_full_repo_name = api.get_full_repo_name
-
-# Danger-zone API
-super_squash_history = api.super_squash_history
-list_lfs_files = api.list_lfs_files
-permanently_delete_lfs_files = api.permanently_delete_lfs_files
 
 # Safetensors helpers
 get_safetensors_metadata = api.get_safetensors_metadata
@@ -10943,6 +9789,7 @@ run_as_future = api.run_as_future
 # Activity API
 list_liked_repos = api.list_liked_repos
 list_repo_likers = api.list_repo_likers
+like = api.like
 unlike = api.unlike
 
 # Community API
@@ -10980,8 +9827,6 @@ delete_inference_endpoint = api.delete_inference_endpoint
 pause_inference_endpoint = api.pause_inference_endpoint
 resume_inference_endpoint = api.resume_inference_endpoint
 scale_to_zero_inference_endpoint = api.scale_to_zero_inference_endpoint
-create_inference_endpoint_from_catalog = api.create_inference_endpoint_from_catalog
-list_inference_catalog = api.list_inference_catalog
 
 # Collections API
 get_collection = api.get_collection
@@ -11015,22 +9860,6 @@ update_webhook = api.update_webhook
 
 # User API
 get_user_overview = api.get_user_overview
-get_organization_overview = api.get_organization_overview
 list_organization_members = api.list_organization_members
 list_user_followers = api.list_user_followers
 list_user_following = api.list_user_following
-
-# Jobs API
-run_job = api.run_job
-fetch_job_logs = api.fetch_job_logs
-list_jobs = api.list_jobs
-inspect_job = api.inspect_job
-cancel_job = api.cancel_job
-run_uv_job = api.run_uv_job
-create_scheduled_job = api.create_scheduled_job
-list_scheduled_jobs = api.list_scheduled_jobs
-inspect_scheduled_job = api.inspect_scheduled_job
-delete_scheduled_job = api.delete_scheduled_job
-suspend_scheduled_job = api.suspend_scheduled_job
-resume_scheduled_job = api.resume_scheduled_job
-create_scheduled_uv_job = api.create_scheduled_uv_job

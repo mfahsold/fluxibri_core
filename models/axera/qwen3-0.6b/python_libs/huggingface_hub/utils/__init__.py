@@ -14,6 +14,7 @@
 # limitations under the License
 
 # ruff: noqa: F401
+
 from huggingface_hub.errors import (
     BadRequestError,
     CacheNotFound,
@@ -34,7 +35,6 @@ from huggingface_hub.errors import (
 )
 
 from . import tqdm as _tqdm  # _tqdm is the module
-from ._auth import get_stored_tokens, get_token
 from ._cache_assets import cached_assets_path
 from ._cache_manager import (
     CachedFileInfo,
@@ -72,6 +72,7 @@ from ._runtime import (
     get_hf_hub_version,
     get_hf_transfer_version,
     get_jinja_version,
+    get_minijinja_version,
     get_numpy_version,
     get_pillow_version,
     get_pydantic_version,
@@ -90,6 +91,7 @@ from ._runtime import (
     is_graphviz_available,
     is_hf_transfer_available,
     is_jinja_available,
+    is_minijinja_available,
     is_notebook,
     is_numpy_available,
     is_package_available,
@@ -101,17 +103,24 @@ from ._runtime import (
     is_tf_available,
     is_torch_available,
 )
-from ._safetensors import SafetensorsFileMetadata, SafetensorsRepoMetadata, TensorInfo
+from ._safetensors import (
+    SafetensorsFileMetadata,
+    SafetensorsRepoMetadata,
+    TensorInfo,
+)
 from ._subprocess import capture_output, run_interactive_subprocess, run_subprocess
 from ._telemetry import send_telemetry
+from ._token import get_token
 from ._typing import is_jsonable, is_simple_optional_type, unwrap_simple_optional_type
-from ._validators import smoothly_deprecate_use_auth_token, validate_hf_hub_args, validate_repo_id
-from ._xet import (
-    XetConnectionInfo,
-    XetFileData,
-    XetTokenType,
-    fetch_xet_connection_info_from_repo_info,
-    parse_xet_file_data_from_response,
-    refresh_xet_connection_info,
+from ._validators import (
+    smoothly_deprecate_use_auth_token,
+    validate_hf_hub_args,
+    validate_repo_id,
 )
-from .tqdm import are_progress_bars_disabled, disable_progress_bars, enable_progress_bars, tqdm, tqdm_stream_file
+from .tqdm import (
+    are_progress_bars_disabled,
+    disable_progress_bars,
+    enable_progress_bars,
+    tqdm,
+    tqdm_stream_file,
+)

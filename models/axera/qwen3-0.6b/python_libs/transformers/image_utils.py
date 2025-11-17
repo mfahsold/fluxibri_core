@@ -579,15 +579,9 @@ class ImageFeatureExtractionMixin:
             import torch
 
             if not isinstance(mean, torch.Tensor):
-                if isinstance(mean, np.ndarray):
-                    mean = torch.from_numpy(mean)
-                else:
-                    mean = torch.tensor(mean)
+                mean = torch.tensor(mean)
             if not isinstance(std, torch.Tensor):
-                if isinstance(std, np.ndarray):
-                    std = torch.from_numpy(std)
-                else:
-                    std = torch.tensor(std)
+                std = torch.tensor(std)
 
         if image.ndim == 3 and image.shape[0] in [1, 3]:
             return (image - mean[:, None, None]) / std[:, None, None]

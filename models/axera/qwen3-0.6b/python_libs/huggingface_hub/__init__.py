@@ -46,7 +46,7 @@ import sys
 from typing import TYPE_CHECKING
 
 
-__version__ = "0.36.0"
+__version__ = "0.25.2"
 
 # Alphabetical order of definitions is ensured in tests
 # WARNING: any comment added in this dictionary definition will be lost when
@@ -62,26 +62,15 @@ _SUBMOD_ATTRS = {
         "InferenceEndpointTimeoutError",
         "InferenceEndpointType",
     ],
-    "_jobs_api": [
-        "JobInfo",
-        "JobOwner",
-        "JobStage",
-        "JobStatus",
-    ],
     "_login": [
-        "auth_list",
-        "auth_switch",
         "interpreter_login",
         "login",
         "logout",
         "notebook_login",
     ],
-    "_oauth": [
-        "OAuthInfo",
-        "OAuthOrgInfo",
-        "OAuthUserInfo",
-        "attach_huggingface_oauth",
-        "parse_huggingface_oauth",
+    "_multi_commits": [
+        "MultiCommitException",
+        "plan_multi_commits",
     ],
     "_snapshot_download": [
         "snapshot_download",
@@ -140,6 +129,7 @@ _SUBMOD_ATTRS = {
     "file_download": [
         "HfFileMetadata",
         "_CACHED_NO_EXIST",
+        "cached_download",
         "get_hf_file_metadata",
         "hf_hub_download",
         "hf_hub_url",
@@ -159,7 +149,6 @@ _SUBMOD_ATTRS = {
         "GitRefs",
         "HfApi",
         "ModelInfo",
-        "Organization",
         "RepoUrl",
         "SpaceInfo",
         "User",
@@ -172,19 +161,16 @@ _SUBMOD_ATTRS = {
         "add_space_variable",
         "auth_check",
         "cancel_access_request",
-        "cancel_job",
         "change_discussion_status",
         "comment_discussion",
         "create_branch",
         "create_collection",
         "create_commit",
+        "create_commits_on_pr",
         "create_discussion",
         "create_inference_endpoint",
-        "create_inference_endpoint_from_catalog",
         "create_pull_request",
         "create_repo",
-        "create_scheduled_job",
-        "create_scheduled_uv_job",
         "create_tag",
         "create_webhook",
         "dataset_info",
@@ -195,7 +181,6 @@ _SUBMOD_ATTRS = {
         "delete_folder",
         "delete_inference_endpoint",
         "delete_repo",
-        "delete_scheduled_job",
         "delete_space_secret",
         "delete_space_storage",
         "delete_space_variable",
@@ -205,7 +190,6 @@ _SUBMOD_ATTRS = {
         "duplicate_space",
         "edit_discussion_comment",
         "enable_webhook",
-        "fetch_job_logs",
         "file_exists",
         "get_collection",
         "get_dataset_tags",
@@ -213,7 +197,6 @@ _SUBMOD_ATTRS = {
         "get_full_repo_name",
         "get_inference_endpoint",
         "get_model_tags",
-        "get_organization_overview",
         "get_paths_info",
         "get_repo_discussions",
         "get_safetensors_metadata",
@@ -223,19 +206,15 @@ _SUBMOD_ATTRS = {
         "get_user_overview",
         "get_webhook",
         "grant_access",
-        "inspect_job",
-        "inspect_scheduled_job",
+        "like",
         "list_accepted_access_requests",
         "list_collections",
         "list_datasets",
-        "list_inference_catalog",
         "list_inference_endpoints",
-        "list_jobs",
-        "list_lfs_files",
         "list_liked_repos",
+        "list_metrics",
         "list_models",
         "list_organization_members",
-        "list_papers",
         "list_pending_access_requests",
         "list_rejected_access_requests",
         "list_repo_commits",
@@ -250,11 +229,9 @@ _SUBMOD_ATTRS = {
         "merge_pull_request",
         "model_info",
         "move_repo",
-        "paper_info",
         "parse_safetensors_file_metadata",
         "pause_inference_endpoint",
         "pause_space",
-        "permanently_delete_lfs_files",
         "preupload_lfs_files",
         "reject_access_request",
         "rename_discussion",
@@ -265,16 +242,12 @@ _SUBMOD_ATTRS = {
         "request_space_storage",
         "restart_space",
         "resume_inference_endpoint",
-        "resume_scheduled_job",
         "revision_exists",
         "run_as_future",
-        "run_job",
-        "run_uv_job",
         "scale_to_zero_inference_endpoint",
         "set_space_sleep_time",
         "space_info",
         "super_squash_history",
-        "suspend_scheduled_job",
         "unlike",
         "update_collection_item",
         "update_collection_metadata",
@@ -307,11 +280,9 @@ _SUBMOD_ATTRS = {
     "inference._generated.types": [
         "AudioClassificationInput",
         "AudioClassificationOutputElement",
-        "AudioClassificationOutputTransform",
         "AudioClassificationParameters",
         "AudioToAudioInput",
         "AudioToAudioOutputElement",
-        "AutomaticSpeechRecognitionEarlyStoppingEnum",
         "AutomaticSpeechRecognitionGenerationParameters",
         "AutomaticSpeechRecognitionInput",
         "AutomaticSpeechRecognitionOutput",
@@ -321,18 +292,10 @@ _SUBMOD_ATTRS = {
         "ChatCompletionInputFunctionDefinition",
         "ChatCompletionInputFunctionName",
         "ChatCompletionInputGrammarType",
-        "ChatCompletionInputJSONSchema",
         "ChatCompletionInputMessage",
         "ChatCompletionInputMessageChunk",
-        "ChatCompletionInputMessageChunkType",
-        "ChatCompletionInputResponseFormatJSONObject",
-        "ChatCompletionInputResponseFormatJSONSchema",
-        "ChatCompletionInputResponseFormatText",
-        "ChatCompletionInputStreamOptions",
         "ChatCompletionInputTool",
-        "ChatCompletionInputToolCall",
-        "ChatCompletionInputToolChoiceClass",
-        "ChatCompletionInputToolChoiceEnum",
+        "ChatCompletionInputToolTypeClass",
         "ChatCompletionInputURL",
         "ChatCompletionOutput",
         "ChatCompletionOutputComplete",
@@ -351,7 +314,6 @@ _SUBMOD_ATTRS = {
         "ChatCompletionStreamOutputLogprob",
         "ChatCompletionStreamOutputLogprobs",
         "ChatCompletionStreamOutputTopLogprob",
-        "ChatCompletionStreamOutputUsage",
         "DepthEstimationInput",
         "DepthEstimationOutput",
         "DocumentQuestionAnsweringInput",
@@ -359,57 +321,44 @@ _SUBMOD_ATTRS = {
         "DocumentQuestionAnsweringOutputElement",
         "DocumentQuestionAnsweringParameters",
         "FeatureExtractionInput",
-        "FeatureExtractionInputTruncationDirection",
         "FillMaskInput",
         "FillMaskOutputElement",
         "FillMaskParameters",
         "ImageClassificationInput",
         "ImageClassificationOutputElement",
-        "ImageClassificationOutputTransform",
         "ImageClassificationParameters",
         "ImageSegmentationInput",
         "ImageSegmentationOutputElement",
         "ImageSegmentationParameters",
-        "ImageSegmentationSubtask",
         "ImageToImageInput",
         "ImageToImageOutput",
         "ImageToImageParameters",
         "ImageToImageTargetSize",
-        "ImageToTextEarlyStoppingEnum",
         "ImageToTextGenerationParameters",
         "ImageToTextInput",
         "ImageToTextOutput",
         "ImageToTextParameters",
-        "ImageToVideoInput",
-        "ImageToVideoOutput",
-        "ImageToVideoParameters",
-        "ImageToVideoTargetSize",
         "ObjectDetectionBoundingBox",
         "ObjectDetectionInput",
         "ObjectDetectionOutputElement",
         "ObjectDetectionParameters",
-        "Padding",
         "QuestionAnsweringInput",
         "QuestionAnsweringInputData",
         "QuestionAnsweringOutputElement",
         "QuestionAnsweringParameters",
         "SentenceSimilarityInput",
         "SentenceSimilarityInputData",
+        "SummarizationGenerationParameters",
         "SummarizationInput",
         "SummarizationOutput",
-        "SummarizationParameters",
-        "SummarizationTruncationStrategy",
         "TableQuestionAnsweringInput",
         "TableQuestionAnsweringInputData",
         "TableQuestionAnsweringOutputElement",
-        "TableQuestionAnsweringParameters",
         "Text2TextGenerationInput",
         "Text2TextGenerationOutput",
         "Text2TextGenerationParameters",
-        "Text2TextGenerationTruncationStrategy",
         "TextClassificationInput",
         "TextClassificationOutputElement",
-        "TextClassificationOutputTransform",
         "TextClassificationParameters",
         "TextGenerationInput",
         "TextGenerationInputGenerateParameters",
@@ -417,13 +366,11 @@ _SUBMOD_ATTRS = {
         "TextGenerationOutput",
         "TextGenerationOutputBestOfSequence",
         "TextGenerationOutputDetails",
-        "TextGenerationOutputFinishReason",
         "TextGenerationOutputPrefillToken",
         "TextGenerationOutputToken",
         "TextGenerationStreamOutput",
         "TextGenerationStreamOutputStreamDetails",
         "TextGenerationStreamOutputToken",
-        "TextToAudioEarlyStoppingEnum",
         "TextToAudioGenerationParameters",
         "TextToAudioInput",
         "TextToAudioOutput",
@@ -431,47 +378,32 @@ _SUBMOD_ATTRS = {
         "TextToImageInput",
         "TextToImageOutput",
         "TextToImageParameters",
-        "TextToSpeechEarlyStoppingEnum",
-        "TextToSpeechGenerationParameters",
-        "TextToSpeechInput",
-        "TextToSpeechOutput",
-        "TextToSpeechParameters",
-        "TextToVideoInput",
-        "TextToVideoOutput",
-        "TextToVideoParameters",
-        "TokenClassificationAggregationStrategy",
+        "TextToImageTargetSize",
         "TokenClassificationInput",
         "TokenClassificationOutputElement",
         "TokenClassificationParameters",
+        "TranslationGenerationParameters",
         "TranslationInput",
         "TranslationOutput",
-        "TranslationParameters",
-        "TranslationTruncationStrategy",
-        "TypeEnum",
         "VideoClassificationInput",
         "VideoClassificationOutputElement",
-        "VideoClassificationOutputTransform",
         "VideoClassificationParameters",
         "VisualQuestionAnsweringInput",
         "VisualQuestionAnsweringInputData",
         "VisualQuestionAnsweringOutputElement",
         "VisualQuestionAnsweringParameters",
         "ZeroShotClassificationInput",
+        "ZeroShotClassificationInputData",
         "ZeroShotClassificationOutputElement",
         "ZeroShotClassificationParameters",
         "ZeroShotImageClassificationInput",
+        "ZeroShotImageClassificationInputData",
         "ZeroShotImageClassificationOutputElement",
         "ZeroShotImageClassificationParameters",
         "ZeroShotObjectDetectionBoundingBox",
         "ZeroShotObjectDetectionInput",
+        "ZeroShotObjectDetectionInputData",
         "ZeroShotObjectDetectionOutputElement",
-        "ZeroShotObjectDetectionParameters",
-    ],
-    "inference._mcp.agent": [
-        "Agent",
-    ],
-    "inference._mcp.mcp_client": [
-        "MCPClient",
     ],
     "inference_api": [
         "InferenceApi",
@@ -507,19 +439,11 @@ _SUBMOD_ATTRS = {
         "get_tf_storage_size",
         "get_torch_storage_id",
         "get_torch_storage_size",
-        "load_state_dict_from_file",
-        "load_torch_model",
         "save_torch_model",
         "save_torch_state_dict",
         "split_state_dict_into_shards_factory",
         "split_tf_state_dict_into_shards",
         "split_torch_state_dict_into_shards",
-    ],
-    "serialization._dduf": [
-        "DDUFEntry",
-        "export_entries_as_dduf",
-        "export_folder_as_dduf",
-        "read_dduf_file",
     ],
     "utils": [
         "CacheNotFound",
@@ -540,446 +464,6 @@ _SUBMOD_ATTRS = {
     ],
 }
 
-# WARNING: __all__ is generated automatically, Any manual edit will be lost when re-generating this file !
-#
-# To update the static imports, please run the following command and commit the changes.
-# ```
-# # Use script
-# python utils/check_all_variable.py --update
-#
-# # Or run style on codebase
-# make style
-# ```
-
-__all__ = [
-    "Agent",
-    "AsyncInferenceClient",
-    "AudioClassificationInput",
-    "AudioClassificationOutputElement",
-    "AudioClassificationOutputTransform",
-    "AudioClassificationParameters",
-    "AudioToAudioInput",
-    "AudioToAudioOutputElement",
-    "AutomaticSpeechRecognitionEarlyStoppingEnum",
-    "AutomaticSpeechRecognitionGenerationParameters",
-    "AutomaticSpeechRecognitionInput",
-    "AutomaticSpeechRecognitionOutput",
-    "AutomaticSpeechRecognitionOutputChunk",
-    "AutomaticSpeechRecognitionParameters",
-    "CONFIG_NAME",
-    "CacheNotFound",
-    "CachedFileInfo",
-    "CachedRepoInfo",
-    "CachedRevisionInfo",
-    "CardData",
-    "ChatCompletionInput",
-    "ChatCompletionInputFunctionDefinition",
-    "ChatCompletionInputFunctionName",
-    "ChatCompletionInputGrammarType",
-    "ChatCompletionInputJSONSchema",
-    "ChatCompletionInputMessage",
-    "ChatCompletionInputMessageChunk",
-    "ChatCompletionInputMessageChunkType",
-    "ChatCompletionInputResponseFormatJSONObject",
-    "ChatCompletionInputResponseFormatJSONSchema",
-    "ChatCompletionInputResponseFormatText",
-    "ChatCompletionInputStreamOptions",
-    "ChatCompletionInputTool",
-    "ChatCompletionInputToolCall",
-    "ChatCompletionInputToolChoiceClass",
-    "ChatCompletionInputToolChoiceEnum",
-    "ChatCompletionInputURL",
-    "ChatCompletionOutput",
-    "ChatCompletionOutputComplete",
-    "ChatCompletionOutputFunctionDefinition",
-    "ChatCompletionOutputLogprob",
-    "ChatCompletionOutputLogprobs",
-    "ChatCompletionOutputMessage",
-    "ChatCompletionOutputToolCall",
-    "ChatCompletionOutputTopLogprob",
-    "ChatCompletionOutputUsage",
-    "ChatCompletionStreamOutput",
-    "ChatCompletionStreamOutputChoice",
-    "ChatCompletionStreamOutputDelta",
-    "ChatCompletionStreamOutputDeltaToolCall",
-    "ChatCompletionStreamOutputFunction",
-    "ChatCompletionStreamOutputLogprob",
-    "ChatCompletionStreamOutputLogprobs",
-    "ChatCompletionStreamOutputTopLogprob",
-    "ChatCompletionStreamOutputUsage",
-    "Collection",
-    "CollectionItem",
-    "CommitInfo",
-    "CommitOperation",
-    "CommitOperationAdd",
-    "CommitOperationCopy",
-    "CommitOperationDelete",
-    "CommitScheduler",
-    "CorruptedCacheException",
-    "DDUFEntry",
-    "DatasetCard",
-    "DatasetCardData",
-    "DatasetInfo",
-    "DeleteCacheStrategy",
-    "DepthEstimationInput",
-    "DepthEstimationOutput",
-    "Discussion",
-    "DiscussionComment",
-    "DiscussionCommit",
-    "DiscussionEvent",
-    "DiscussionStatusChange",
-    "DiscussionTitleChange",
-    "DiscussionWithDetails",
-    "DocumentQuestionAnsweringInput",
-    "DocumentQuestionAnsweringInputData",
-    "DocumentQuestionAnsweringOutputElement",
-    "DocumentQuestionAnsweringParameters",
-    "EvalResult",
-    "FLAX_WEIGHTS_NAME",
-    "FeatureExtractionInput",
-    "FeatureExtractionInputTruncationDirection",
-    "FillMaskInput",
-    "FillMaskOutputElement",
-    "FillMaskParameters",
-    "GitCommitInfo",
-    "GitRefInfo",
-    "GitRefs",
-    "HFCacheInfo",
-    "HFSummaryWriter",
-    "HUGGINGFACE_CO_URL_HOME",
-    "HUGGINGFACE_CO_URL_TEMPLATE",
-    "HfApi",
-    "HfFileMetadata",
-    "HfFileSystem",
-    "HfFileSystemFile",
-    "HfFileSystemResolvedPath",
-    "HfFileSystemStreamFile",
-    "HfFolder",
-    "ImageClassificationInput",
-    "ImageClassificationOutputElement",
-    "ImageClassificationOutputTransform",
-    "ImageClassificationParameters",
-    "ImageSegmentationInput",
-    "ImageSegmentationOutputElement",
-    "ImageSegmentationParameters",
-    "ImageSegmentationSubtask",
-    "ImageToImageInput",
-    "ImageToImageOutput",
-    "ImageToImageParameters",
-    "ImageToImageTargetSize",
-    "ImageToTextEarlyStoppingEnum",
-    "ImageToTextGenerationParameters",
-    "ImageToTextInput",
-    "ImageToTextOutput",
-    "ImageToTextParameters",
-    "ImageToVideoInput",
-    "ImageToVideoOutput",
-    "ImageToVideoParameters",
-    "ImageToVideoTargetSize",
-    "InferenceApi",
-    "InferenceClient",
-    "InferenceEndpoint",
-    "InferenceEndpointError",
-    "InferenceEndpointStatus",
-    "InferenceEndpointTimeoutError",
-    "InferenceEndpointType",
-    "InferenceTimeoutError",
-    "JobInfo",
-    "JobOwner",
-    "JobStage",
-    "JobStatus",
-    "KerasModelHubMixin",
-    "MCPClient",
-    "ModelCard",
-    "ModelCardData",
-    "ModelHubMixin",
-    "ModelInfo",
-    "OAuthInfo",
-    "OAuthOrgInfo",
-    "OAuthUserInfo",
-    "ObjectDetectionBoundingBox",
-    "ObjectDetectionInput",
-    "ObjectDetectionOutputElement",
-    "ObjectDetectionParameters",
-    "Organization",
-    "PYTORCH_WEIGHTS_NAME",
-    "Padding",
-    "PyTorchModelHubMixin",
-    "QuestionAnsweringInput",
-    "QuestionAnsweringInputData",
-    "QuestionAnsweringOutputElement",
-    "QuestionAnsweringParameters",
-    "REPO_TYPE_DATASET",
-    "REPO_TYPE_MODEL",
-    "REPO_TYPE_SPACE",
-    "RepoCard",
-    "RepoUrl",
-    "Repository",
-    "SentenceSimilarityInput",
-    "SentenceSimilarityInputData",
-    "SpaceCard",
-    "SpaceCardData",
-    "SpaceHardware",
-    "SpaceInfo",
-    "SpaceRuntime",
-    "SpaceStage",
-    "SpaceStorage",
-    "SpaceVariable",
-    "StateDictSplit",
-    "SummarizationInput",
-    "SummarizationOutput",
-    "SummarizationParameters",
-    "SummarizationTruncationStrategy",
-    "TF2_WEIGHTS_NAME",
-    "TF_WEIGHTS_NAME",
-    "TableQuestionAnsweringInput",
-    "TableQuestionAnsweringInputData",
-    "TableQuestionAnsweringOutputElement",
-    "TableQuestionAnsweringParameters",
-    "Text2TextGenerationInput",
-    "Text2TextGenerationOutput",
-    "Text2TextGenerationParameters",
-    "Text2TextGenerationTruncationStrategy",
-    "TextClassificationInput",
-    "TextClassificationOutputElement",
-    "TextClassificationOutputTransform",
-    "TextClassificationParameters",
-    "TextGenerationInput",
-    "TextGenerationInputGenerateParameters",
-    "TextGenerationInputGrammarType",
-    "TextGenerationOutput",
-    "TextGenerationOutputBestOfSequence",
-    "TextGenerationOutputDetails",
-    "TextGenerationOutputFinishReason",
-    "TextGenerationOutputPrefillToken",
-    "TextGenerationOutputToken",
-    "TextGenerationStreamOutput",
-    "TextGenerationStreamOutputStreamDetails",
-    "TextGenerationStreamOutputToken",
-    "TextToAudioEarlyStoppingEnum",
-    "TextToAudioGenerationParameters",
-    "TextToAudioInput",
-    "TextToAudioOutput",
-    "TextToAudioParameters",
-    "TextToImageInput",
-    "TextToImageOutput",
-    "TextToImageParameters",
-    "TextToSpeechEarlyStoppingEnum",
-    "TextToSpeechGenerationParameters",
-    "TextToSpeechInput",
-    "TextToSpeechOutput",
-    "TextToSpeechParameters",
-    "TextToVideoInput",
-    "TextToVideoOutput",
-    "TextToVideoParameters",
-    "TokenClassificationAggregationStrategy",
-    "TokenClassificationInput",
-    "TokenClassificationOutputElement",
-    "TokenClassificationParameters",
-    "TranslationInput",
-    "TranslationOutput",
-    "TranslationParameters",
-    "TranslationTruncationStrategy",
-    "TypeEnum",
-    "User",
-    "UserLikes",
-    "VideoClassificationInput",
-    "VideoClassificationOutputElement",
-    "VideoClassificationOutputTransform",
-    "VideoClassificationParameters",
-    "VisualQuestionAnsweringInput",
-    "VisualQuestionAnsweringInputData",
-    "VisualQuestionAnsweringOutputElement",
-    "VisualQuestionAnsweringParameters",
-    "WebhookInfo",
-    "WebhookPayload",
-    "WebhookPayloadComment",
-    "WebhookPayloadDiscussion",
-    "WebhookPayloadDiscussionChanges",
-    "WebhookPayloadEvent",
-    "WebhookPayloadMovedTo",
-    "WebhookPayloadRepo",
-    "WebhookPayloadUrl",
-    "WebhookPayloadWebhook",
-    "WebhookWatchedItem",
-    "WebhooksServer",
-    "ZeroShotClassificationInput",
-    "ZeroShotClassificationOutputElement",
-    "ZeroShotClassificationParameters",
-    "ZeroShotImageClassificationInput",
-    "ZeroShotImageClassificationOutputElement",
-    "ZeroShotImageClassificationParameters",
-    "ZeroShotObjectDetectionBoundingBox",
-    "ZeroShotObjectDetectionInput",
-    "ZeroShotObjectDetectionOutputElement",
-    "ZeroShotObjectDetectionParameters",
-    "_CACHED_NO_EXIST",
-    "_save_pretrained_fastai",
-    "accept_access_request",
-    "add_collection_item",
-    "add_space_secret",
-    "add_space_variable",
-    "attach_huggingface_oauth",
-    "auth_check",
-    "auth_list",
-    "auth_switch",
-    "cached_assets_path",
-    "cancel_access_request",
-    "cancel_job",
-    "change_discussion_status",
-    "comment_discussion",
-    "configure_http_backend",
-    "create_branch",
-    "create_collection",
-    "create_commit",
-    "create_discussion",
-    "create_inference_endpoint",
-    "create_inference_endpoint_from_catalog",
-    "create_pull_request",
-    "create_repo",
-    "create_scheduled_job",
-    "create_scheduled_uv_job",
-    "create_tag",
-    "create_webhook",
-    "dataset_info",
-    "delete_branch",
-    "delete_collection",
-    "delete_collection_item",
-    "delete_file",
-    "delete_folder",
-    "delete_inference_endpoint",
-    "delete_repo",
-    "delete_scheduled_job",
-    "delete_space_secret",
-    "delete_space_storage",
-    "delete_space_variable",
-    "delete_tag",
-    "delete_webhook",
-    "disable_webhook",
-    "dump_environment_info",
-    "duplicate_space",
-    "edit_discussion_comment",
-    "enable_webhook",
-    "export_entries_as_dduf",
-    "export_folder_as_dduf",
-    "fetch_job_logs",
-    "file_exists",
-    "from_pretrained_fastai",
-    "from_pretrained_keras",
-    "get_collection",
-    "get_dataset_tags",
-    "get_discussion_details",
-    "get_full_repo_name",
-    "get_hf_file_metadata",
-    "get_inference_endpoint",
-    "get_model_tags",
-    "get_organization_overview",
-    "get_paths_info",
-    "get_repo_discussions",
-    "get_safetensors_metadata",
-    "get_session",
-    "get_space_runtime",
-    "get_space_variables",
-    "get_tf_storage_size",
-    "get_token",
-    "get_token_permission",
-    "get_torch_storage_id",
-    "get_torch_storage_size",
-    "get_user_overview",
-    "get_webhook",
-    "grant_access",
-    "hf_hub_download",
-    "hf_hub_url",
-    "inspect_job",
-    "inspect_scheduled_job",
-    "interpreter_login",
-    "list_accepted_access_requests",
-    "list_collections",
-    "list_datasets",
-    "list_inference_catalog",
-    "list_inference_endpoints",
-    "list_jobs",
-    "list_lfs_files",
-    "list_liked_repos",
-    "list_models",
-    "list_organization_members",
-    "list_papers",
-    "list_pending_access_requests",
-    "list_rejected_access_requests",
-    "list_repo_commits",
-    "list_repo_files",
-    "list_repo_likers",
-    "list_repo_refs",
-    "list_repo_tree",
-    "list_spaces",
-    "list_user_followers",
-    "list_user_following",
-    "list_webhooks",
-    "load_state_dict_from_file",
-    "load_torch_model",
-    "logging",
-    "login",
-    "logout",
-    "merge_pull_request",
-    "metadata_eval_result",
-    "metadata_load",
-    "metadata_save",
-    "metadata_update",
-    "model_info",
-    "move_repo",
-    "notebook_login",
-    "paper_info",
-    "parse_huggingface_oauth",
-    "parse_safetensors_file_metadata",
-    "pause_inference_endpoint",
-    "pause_space",
-    "permanently_delete_lfs_files",
-    "preupload_lfs_files",
-    "push_to_hub_fastai",
-    "push_to_hub_keras",
-    "read_dduf_file",
-    "reject_access_request",
-    "rename_discussion",
-    "repo_exists",
-    "repo_info",
-    "repo_type_and_id_from_hf_id",
-    "request_space_hardware",
-    "request_space_storage",
-    "restart_space",
-    "resume_inference_endpoint",
-    "resume_scheduled_job",
-    "revision_exists",
-    "run_as_future",
-    "run_job",
-    "run_uv_job",
-    "save_pretrained_keras",
-    "save_torch_model",
-    "save_torch_state_dict",
-    "scale_to_zero_inference_endpoint",
-    "scan_cache_dir",
-    "set_space_sleep_time",
-    "snapshot_download",
-    "space_info",
-    "split_state_dict_into_shards_factory",
-    "split_tf_state_dict_into_shards",
-    "split_torch_state_dict_into_shards",
-    "super_squash_history",
-    "suspend_scheduled_job",
-    "try_to_load_from_cache",
-    "unlike",
-    "update_collection_item",
-    "update_collection_metadata",
-    "update_inference_endpoint",
-    "update_repo_settings",
-    "update_repo_visibility",
-    "update_webhook",
-    "upload_file",
-    "upload_folder",
-    "upload_large_folder",
-    "webhook_endpoint",
-    "whoami",
-]
-
 
 def _attach(package_name, submodules=None, submod_attrs=None):
     """Attach lazily loaded submodules, functions, or other attributes.
@@ -993,14 +477,14 @@ def _attach(package_name, submodules=None, submod_attrs=None):
     from .foo import someattr
     ```
 
-    The idea is to replace a package's `__getattr__`, `__dir__`, such that all imports
-    work exactly the way they would with normal imports, except that the import occurs
-    upon first use.
+    The idea is to replace a package's `__getattr__`, `__dir__`, and
+    `__all__`, such that all imports work exactly the way they would
+    with normal imports, except that the import occurs upon first use.
 
     The typical way to call this function, replacing the above imports, is:
 
     ```python
-    __getattr__, __dir__ = lazy.attach(
+    __getattr__, __dir__, __all__ = lazy.attach(
         __name__,
         ['mysubmodule', 'anothersubmodule'],
         {'foo': ['someattr']}
@@ -1030,6 +514,8 @@ def _attach(package_name, submodules=None, submod_attrs=None):
         submodules = set(submodules)
 
     attr_to_modules = {attr: mod for mod, attrs in submod_attrs.items() for attr in attrs}
+
+    __all__ = list(submodules | attr_to_modules.keys())
 
     def __getattr__(name):
         if name in submodules:
@@ -1061,10 +547,10 @@ def _attach(package_name, submodules=None, submod_attrs=None):
     def __dir__():
         return __all__
 
-    return __getattr__, __dir__
+    return __getattr__, __dir__, list(__all__)
 
 
-__getattr__, __dir__ = _attach(__name__, submodules=[], submod_attrs=_SUBMOD_ATTRS)
+__getattr__, __dir__, __all__ = _attach(__name__, submodules=[], submod_attrs=_SUBMOD_ATTRS)
 
 if os.environ.get("EAGER_IMPORT", ""):
     for attr in __all__:
@@ -1076,7 +562,7 @@ if os.environ.get("EAGER_IMPORT", ""):
 # To update the static imports, please run the following command and commit the changes.
 # ```
 # # Use script
-# python utils/check_static_imports.py --update
+# python utils/check_static_imports.py --update-file
 #
 # # Or run style on codebase
 # make style
@@ -1090,26 +576,15 @@ if TYPE_CHECKING:  # pragma: no cover
         InferenceEndpointTimeoutError,  # noqa: F401
         InferenceEndpointType,  # noqa: F401
     )
-    from ._jobs_api import (
-        JobInfo,  # noqa: F401
-        JobOwner,  # noqa: F401
-        JobStage,  # noqa: F401
-        JobStatus,  # noqa: F401
-    )
     from ._login import (
-        auth_list,  # noqa: F401
-        auth_switch,  # noqa: F401
         interpreter_login,  # noqa: F401
         login,  # noqa: F401
         logout,  # noqa: F401
         notebook_login,  # noqa: F401
     )
-    from ._oauth import (
-        OAuthInfo,  # noqa: F401
-        OAuthOrgInfo,  # noqa: F401
-        OAuthUserInfo,  # noqa: F401
-        attach_huggingface_oauth,  # noqa: F401
-        parse_huggingface_oauth,  # noqa: F401
+    from ._multi_commits import (
+        MultiCommitException,  # noqa: F401
+        plan_multi_commits,  # noqa: F401
     )
     from ._snapshot_download import snapshot_download  # noqa: F401
     from ._space_api import (
@@ -1164,6 +639,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from .file_download import (
         _CACHED_NO_EXIST,  # noqa: F401
         HfFileMetadata,  # noqa: F401
+        cached_download,  # noqa: F401
         get_hf_file_metadata,  # noqa: F401
         hf_hub_download,  # noqa: F401
         hf_hub_url,  # noqa: F401
@@ -1183,7 +659,6 @@ if TYPE_CHECKING:  # pragma: no cover
         GitRefs,  # noqa: F401
         HfApi,  # noqa: F401
         ModelInfo,  # noqa: F401
-        Organization,  # noqa: F401
         RepoUrl,  # noqa: F401
         SpaceInfo,  # noqa: F401
         User,  # noqa: F401
@@ -1196,19 +671,16 @@ if TYPE_CHECKING:  # pragma: no cover
         add_space_variable,  # noqa: F401
         auth_check,  # noqa: F401
         cancel_access_request,  # noqa: F401
-        cancel_job,  # noqa: F401
         change_discussion_status,  # noqa: F401
         comment_discussion,  # noqa: F401
         create_branch,  # noqa: F401
         create_collection,  # noqa: F401
         create_commit,  # noqa: F401
+        create_commits_on_pr,  # noqa: F401
         create_discussion,  # noqa: F401
         create_inference_endpoint,  # noqa: F401
-        create_inference_endpoint_from_catalog,  # noqa: F401
         create_pull_request,  # noqa: F401
         create_repo,  # noqa: F401
-        create_scheduled_job,  # noqa: F401
-        create_scheduled_uv_job,  # noqa: F401
         create_tag,  # noqa: F401
         create_webhook,  # noqa: F401
         dataset_info,  # noqa: F401
@@ -1219,7 +691,6 @@ if TYPE_CHECKING:  # pragma: no cover
         delete_folder,  # noqa: F401
         delete_inference_endpoint,  # noqa: F401
         delete_repo,  # noqa: F401
-        delete_scheduled_job,  # noqa: F401
         delete_space_secret,  # noqa: F401
         delete_space_storage,  # noqa: F401
         delete_space_variable,  # noqa: F401
@@ -1229,7 +700,6 @@ if TYPE_CHECKING:  # pragma: no cover
         duplicate_space,  # noqa: F401
         edit_discussion_comment,  # noqa: F401
         enable_webhook,  # noqa: F401
-        fetch_job_logs,  # noqa: F401
         file_exists,  # noqa: F401
         get_collection,  # noqa: F401
         get_dataset_tags,  # noqa: F401
@@ -1237,7 +707,6 @@ if TYPE_CHECKING:  # pragma: no cover
         get_full_repo_name,  # noqa: F401
         get_inference_endpoint,  # noqa: F401
         get_model_tags,  # noqa: F401
-        get_organization_overview,  # noqa: F401
         get_paths_info,  # noqa: F401
         get_repo_discussions,  # noqa: F401
         get_safetensors_metadata,  # noqa: F401
@@ -1247,19 +716,15 @@ if TYPE_CHECKING:  # pragma: no cover
         get_user_overview,  # noqa: F401
         get_webhook,  # noqa: F401
         grant_access,  # noqa: F401
-        inspect_job,  # noqa: F401
-        inspect_scheduled_job,  # noqa: F401
+        like,  # noqa: F401
         list_accepted_access_requests,  # noqa: F401
         list_collections,  # noqa: F401
         list_datasets,  # noqa: F401
-        list_inference_catalog,  # noqa: F401
         list_inference_endpoints,  # noqa: F401
-        list_jobs,  # noqa: F401
-        list_lfs_files,  # noqa: F401
         list_liked_repos,  # noqa: F401
+        list_metrics,  # noqa: F401
         list_models,  # noqa: F401
         list_organization_members,  # noqa: F401
-        list_papers,  # noqa: F401
         list_pending_access_requests,  # noqa: F401
         list_rejected_access_requests,  # noqa: F401
         list_repo_commits,  # noqa: F401
@@ -1274,11 +739,9 @@ if TYPE_CHECKING:  # pragma: no cover
         merge_pull_request,  # noqa: F401
         model_info,  # noqa: F401
         move_repo,  # noqa: F401
-        paper_info,  # noqa: F401
         parse_safetensors_file_metadata,  # noqa: F401
         pause_inference_endpoint,  # noqa: F401
         pause_space,  # noqa: F401
-        permanently_delete_lfs_files,  # noqa: F401
         preupload_lfs_files,  # noqa: F401
         reject_access_request,  # noqa: F401
         rename_discussion,  # noqa: F401
@@ -1289,16 +752,12 @@ if TYPE_CHECKING:  # pragma: no cover
         request_space_storage,  # noqa: F401
         restart_space,  # noqa: F401
         resume_inference_endpoint,  # noqa: F401
-        resume_scheduled_job,  # noqa: F401
         revision_exists,  # noqa: F401
         run_as_future,  # noqa: F401
-        run_job,  # noqa: F401
-        run_uv_job,  # noqa: F401
         scale_to_zero_inference_endpoint,  # noqa: F401
         set_space_sleep_time,  # noqa: F401
         space_info,  # noqa: F401
         super_squash_history,  # noqa: F401
-        suspend_scheduled_job,  # noqa: F401
         unlike,  # noqa: F401
         update_collection_item,  # noqa: F401
         update_collection_metadata,  # noqa: F401
@@ -1329,11 +788,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from .inference._generated.types import (
         AudioClassificationInput,  # noqa: F401
         AudioClassificationOutputElement,  # noqa: F401
-        AudioClassificationOutputTransform,  # noqa: F401
         AudioClassificationParameters,  # noqa: F401
         AudioToAudioInput,  # noqa: F401
         AudioToAudioOutputElement,  # noqa: F401
-        AutomaticSpeechRecognitionEarlyStoppingEnum,  # noqa: F401
         AutomaticSpeechRecognitionGenerationParameters,  # noqa: F401
         AutomaticSpeechRecognitionInput,  # noqa: F401
         AutomaticSpeechRecognitionOutput,  # noqa: F401
@@ -1343,18 +800,10 @@ if TYPE_CHECKING:  # pragma: no cover
         ChatCompletionInputFunctionDefinition,  # noqa: F401
         ChatCompletionInputFunctionName,  # noqa: F401
         ChatCompletionInputGrammarType,  # noqa: F401
-        ChatCompletionInputJSONSchema,  # noqa: F401
         ChatCompletionInputMessage,  # noqa: F401
         ChatCompletionInputMessageChunk,  # noqa: F401
-        ChatCompletionInputMessageChunkType,  # noqa: F401
-        ChatCompletionInputResponseFormatJSONObject,  # noqa: F401
-        ChatCompletionInputResponseFormatJSONSchema,  # noqa: F401
-        ChatCompletionInputResponseFormatText,  # noqa: F401
-        ChatCompletionInputStreamOptions,  # noqa: F401
         ChatCompletionInputTool,  # noqa: F401
-        ChatCompletionInputToolCall,  # noqa: F401
-        ChatCompletionInputToolChoiceClass,  # noqa: F401
-        ChatCompletionInputToolChoiceEnum,  # noqa: F401
+        ChatCompletionInputToolTypeClass,  # noqa: F401
         ChatCompletionInputURL,  # noqa: F401
         ChatCompletionOutput,  # noqa: F401
         ChatCompletionOutputComplete,  # noqa: F401
@@ -1373,7 +822,6 @@ if TYPE_CHECKING:  # pragma: no cover
         ChatCompletionStreamOutputLogprob,  # noqa: F401
         ChatCompletionStreamOutputLogprobs,  # noqa: F401
         ChatCompletionStreamOutputTopLogprob,  # noqa: F401
-        ChatCompletionStreamOutputUsage,  # noqa: F401
         DepthEstimationInput,  # noqa: F401
         DepthEstimationOutput,  # noqa: F401
         DocumentQuestionAnsweringInput,  # noqa: F401
@@ -1381,57 +829,44 @@ if TYPE_CHECKING:  # pragma: no cover
         DocumentQuestionAnsweringOutputElement,  # noqa: F401
         DocumentQuestionAnsweringParameters,  # noqa: F401
         FeatureExtractionInput,  # noqa: F401
-        FeatureExtractionInputTruncationDirection,  # noqa: F401
         FillMaskInput,  # noqa: F401
         FillMaskOutputElement,  # noqa: F401
         FillMaskParameters,  # noqa: F401
         ImageClassificationInput,  # noqa: F401
         ImageClassificationOutputElement,  # noqa: F401
-        ImageClassificationOutputTransform,  # noqa: F401
         ImageClassificationParameters,  # noqa: F401
         ImageSegmentationInput,  # noqa: F401
         ImageSegmentationOutputElement,  # noqa: F401
         ImageSegmentationParameters,  # noqa: F401
-        ImageSegmentationSubtask,  # noqa: F401
         ImageToImageInput,  # noqa: F401
         ImageToImageOutput,  # noqa: F401
         ImageToImageParameters,  # noqa: F401
         ImageToImageTargetSize,  # noqa: F401
-        ImageToTextEarlyStoppingEnum,  # noqa: F401
         ImageToTextGenerationParameters,  # noqa: F401
         ImageToTextInput,  # noqa: F401
         ImageToTextOutput,  # noqa: F401
         ImageToTextParameters,  # noqa: F401
-        ImageToVideoInput,  # noqa: F401
-        ImageToVideoOutput,  # noqa: F401
-        ImageToVideoParameters,  # noqa: F401
-        ImageToVideoTargetSize,  # noqa: F401
         ObjectDetectionBoundingBox,  # noqa: F401
         ObjectDetectionInput,  # noqa: F401
         ObjectDetectionOutputElement,  # noqa: F401
         ObjectDetectionParameters,  # noqa: F401
-        Padding,  # noqa: F401
         QuestionAnsweringInput,  # noqa: F401
         QuestionAnsweringInputData,  # noqa: F401
         QuestionAnsweringOutputElement,  # noqa: F401
         QuestionAnsweringParameters,  # noqa: F401
         SentenceSimilarityInput,  # noqa: F401
         SentenceSimilarityInputData,  # noqa: F401
+        SummarizationGenerationParameters,  # noqa: F401
         SummarizationInput,  # noqa: F401
         SummarizationOutput,  # noqa: F401
-        SummarizationParameters,  # noqa: F401
-        SummarizationTruncationStrategy,  # noqa: F401
         TableQuestionAnsweringInput,  # noqa: F401
         TableQuestionAnsweringInputData,  # noqa: F401
         TableQuestionAnsweringOutputElement,  # noqa: F401
-        TableQuestionAnsweringParameters,  # noqa: F401
         Text2TextGenerationInput,  # noqa: F401
         Text2TextGenerationOutput,  # noqa: F401
         Text2TextGenerationParameters,  # noqa: F401
-        Text2TextGenerationTruncationStrategy,  # noqa: F401
         TextClassificationInput,  # noqa: F401
         TextClassificationOutputElement,  # noqa: F401
-        TextClassificationOutputTransform,  # noqa: F401
         TextClassificationParameters,  # noqa: F401
         TextGenerationInput,  # noqa: F401
         TextGenerationInputGenerateParameters,  # noqa: F401
@@ -1439,13 +874,11 @@ if TYPE_CHECKING:  # pragma: no cover
         TextGenerationOutput,  # noqa: F401
         TextGenerationOutputBestOfSequence,  # noqa: F401
         TextGenerationOutputDetails,  # noqa: F401
-        TextGenerationOutputFinishReason,  # noqa: F401
         TextGenerationOutputPrefillToken,  # noqa: F401
         TextGenerationOutputToken,  # noqa: F401
         TextGenerationStreamOutput,  # noqa: F401
         TextGenerationStreamOutputStreamDetails,  # noqa: F401
         TextGenerationStreamOutputToken,  # noqa: F401
-        TextToAudioEarlyStoppingEnum,  # noqa: F401
         TextToAudioGenerationParameters,  # noqa: F401
         TextToAudioInput,  # noqa: F401
         TextToAudioOutput,  # noqa: F401
@@ -1453,44 +886,33 @@ if TYPE_CHECKING:  # pragma: no cover
         TextToImageInput,  # noqa: F401
         TextToImageOutput,  # noqa: F401
         TextToImageParameters,  # noqa: F401
-        TextToSpeechEarlyStoppingEnum,  # noqa: F401
-        TextToSpeechGenerationParameters,  # noqa: F401
-        TextToSpeechInput,  # noqa: F401
-        TextToSpeechOutput,  # noqa: F401
-        TextToSpeechParameters,  # noqa: F401
-        TextToVideoInput,  # noqa: F401
-        TextToVideoOutput,  # noqa: F401
-        TextToVideoParameters,  # noqa: F401
-        TokenClassificationAggregationStrategy,  # noqa: F401
+        TextToImageTargetSize,  # noqa: F401
         TokenClassificationInput,  # noqa: F401
         TokenClassificationOutputElement,  # noqa: F401
         TokenClassificationParameters,  # noqa: F401
+        TranslationGenerationParameters,  # noqa: F401
         TranslationInput,  # noqa: F401
         TranslationOutput,  # noqa: F401
-        TranslationParameters,  # noqa: F401
-        TranslationTruncationStrategy,  # noqa: F401
-        TypeEnum,  # noqa: F401
         VideoClassificationInput,  # noqa: F401
         VideoClassificationOutputElement,  # noqa: F401
-        VideoClassificationOutputTransform,  # noqa: F401
         VideoClassificationParameters,  # noqa: F401
         VisualQuestionAnsweringInput,  # noqa: F401
         VisualQuestionAnsweringInputData,  # noqa: F401
         VisualQuestionAnsweringOutputElement,  # noqa: F401
         VisualQuestionAnsweringParameters,  # noqa: F401
         ZeroShotClassificationInput,  # noqa: F401
+        ZeroShotClassificationInputData,  # noqa: F401
         ZeroShotClassificationOutputElement,  # noqa: F401
         ZeroShotClassificationParameters,  # noqa: F401
         ZeroShotImageClassificationInput,  # noqa: F401
+        ZeroShotImageClassificationInputData,  # noqa: F401
         ZeroShotImageClassificationOutputElement,  # noqa: F401
         ZeroShotImageClassificationParameters,  # noqa: F401
         ZeroShotObjectDetectionBoundingBox,  # noqa: F401
         ZeroShotObjectDetectionInput,  # noqa: F401
+        ZeroShotObjectDetectionInputData,  # noqa: F401
         ZeroShotObjectDetectionOutputElement,  # noqa: F401
-        ZeroShotObjectDetectionParameters,  # noqa: F401
     )
-    from .inference._mcp.agent import Agent  # noqa: F401
-    from .inference._mcp.mcp_client import MCPClient  # noqa: F401
     from .inference_api import InferenceApi  # noqa: F401
     from .keras_mixin import (
         KerasModelHubMixin,  # noqa: F401
@@ -1521,19 +943,11 @@ if TYPE_CHECKING:  # pragma: no cover
         get_tf_storage_size,  # noqa: F401
         get_torch_storage_id,  # noqa: F401
         get_torch_storage_size,  # noqa: F401
-        load_state_dict_from_file,  # noqa: F401
-        load_torch_model,  # noqa: F401
         save_torch_model,  # noqa: F401
         save_torch_state_dict,  # noqa: F401
         split_state_dict_into_shards_factory,  # noqa: F401
         split_tf_state_dict_into_shards,  # noqa: F401
         split_torch_state_dict_into_shards,  # noqa: F401
-    )
-    from .serialization._dduf import (
-        DDUFEntry,  # noqa: F401
-        export_entries_as_dduf,  # noqa: F401
-        export_folder_as_dduf,  # noqa: F401
-        read_dduf_file,  # noqa: F401
     )
     from .utils import (
         CachedFileInfo,  # noqa: F401

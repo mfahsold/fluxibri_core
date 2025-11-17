@@ -3,12 +3,13 @@
 # See:
 #   - script: https://github.com/huggingface/huggingface.js/blob/main/packages/tasks/scripts/inference-codegen.ts
 #   - specs:  https://github.com/huggingface/huggingface.js/tree/main/packages/tasks/src/tasks.
-from typing import Any, Dict, List, Literal, Optional, Union
+from dataclasses import dataclass
+from typing import Any, List, Literal, Optional, Union
 
-from .base import BaseInferenceType, dataclass_with_extra
+from .base import BaseInferenceType
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionInputURL(BaseInferenceType):
     url: str
 
@@ -16,112 +17,57 @@ class ChatCompletionInputURL(BaseInferenceType):
 ChatCompletionInputMessageChunkType = Literal["text", "image_url"]
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionInputMessageChunk(BaseInferenceType):
     type: "ChatCompletionInputMessageChunkType"
     image_url: Optional[ChatCompletionInputURL] = None
     text: Optional[str] = None
 
 
-@dataclass_with_extra
-class ChatCompletionInputFunctionDefinition(BaseInferenceType):
-    name: str
-    parameters: Any
-    description: Optional[str] = None
-
-
-@dataclass_with_extra
-class ChatCompletionInputToolCall(BaseInferenceType):
-    function: ChatCompletionInputFunctionDefinition
-    id: str
-    type: str
-
-
-@dataclass_with_extra
+@dataclass
 class ChatCompletionInputMessage(BaseInferenceType):
+    content: Union[List[ChatCompletionInputMessageChunk], str]
     role: str
-    content: Optional[Union[List[ChatCompletionInputMessageChunk], str]] = None
     name: Optional[str] = None
-    tool_calls: Optional[List[ChatCompletionInputToolCall]] = None
 
 
-@dataclass_with_extra
-class ChatCompletionInputJSONSchema(BaseInferenceType):
-    name: str
-    """
-    The name of the response format.
-    """
-    description: Optional[str] = None
-    """
-    A description of what the response format is for, used by the model to determine
-    how to respond in the format.
-    """
-    schema: Optional[Dict[str, object]] = None
-    """
-    The schema for the response format, described as a JSON Schema object. Learn how
-    to build JSON schemas [here](https://json-schema.org/).
-    """
-    strict: Optional[bool] = None
-    """
-    Whether to enable strict schema adherence when generating the output. If set to
-    true, the model will always follow the exact schema defined in the `schema`
-    field.
+ChatCompletionInputGrammarTypeType = Literal["json", "regex"]
+
+
+@dataclass
+class ChatCompletionInputGrammarType(BaseInferenceType):
+    type: "ChatCompletionInputGrammarTypeType"
+    value: Any
+    """A string that represents a [JSON Schema](https://json-schema.org/).
+    JSON Schema is a declarative language that allows to annotate JSON documents
+    with types and descriptions.
     """
 
 
-@dataclass_with_extra
-class ChatCompletionInputResponseFormatText(BaseInferenceType):
-    type: Literal["text"]
-
-
-@dataclass_with_extra
-class ChatCompletionInputResponseFormatJSONSchema(BaseInferenceType):
-    type: Literal["json_schema"]
-    json_schema: ChatCompletionInputJSONSchema
-
-
-@dataclass_with_extra
-class ChatCompletionInputResponseFormatJSONObject(BaseInferenceType):
-    type: Literal["json_object"]
-
-
-ChatCompletionInputGrammarType = Union[
-    ChatCompletionInputResponseFormatText,
-    ChatCompletionInputResponseFormatJSONSchema,
-    ChatCompletionInputResponseFormatJSONObject,
-]
-
-
-@dataclass_with_extra
-class ChatCompletionInputStreamOptions(BaseInferenceType):
-    include_usage: Optional[bool] = None
-    """If set, an additional chunk will be streamed before the data: [DONE] message. The usage
-    field on this chunk shows the token usage statistics for the entire request, and the
-    choices field will always be an empty array. All other chunks will also include a usage
-    field, but with a null value.
-    """
-
-
-@dataclass_with_extra
+@dataclass
 class ChatCompletionInputFunctionName(BaseInferenceType):
     name: str
 
 
-@dataclass_with_extra
-class ChatCompletionInputToolChoiceClass(BaseInferenceType):
-    function: ChatCompletionInputFunctionName
+@dataclass
+class ChatCompletionInputToolTypeClass(BaseInferenceType):
+    function: Optional[ChatCompletionInputFunctionName] = None
 
 
-ChatCompletionInputToolChoiceEnum = Literal["auto", "none", "required"]
+@dataclass
+class ChatCompletionInputFunctionDefinition(BaseInferenceType):
+    arguments: Any
+    name: str
+    description: Optional[str] = None
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionInputTool(BaseInferenceType):
     function: ChatCompletionInputFunctionDefinition
     type: str
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionInput(BaseInferenceType):
     """Chat Completion Input.
     Auto-generated from TGI specs.
@@ -175,14 +121,13 @@ class ChatCompletionInput(BaseInferenceType):
     stop: Optional[List[str]] = None
     """Up to 4 sequences where the API will stop generating further tokens."""
     stream: Optional[bool] = None
-    stream_options: Optional[ChatCompletionInputStreamOptions] = None
     temperature: Optional[float] = None
     """What sampling temperature to use, between 0 and 2. Higher values like 0.8 will make the
     output more random, while
     lower values like 0.2 will make it more focused and deterministic.
     We generally recommend altering this or `top_p` but not both.
     """
-    tool_choice: Optional[Union[ChatCompletionInputToolChoiceClass, "ChatCompletionInputToolChoiceEnum"]] = None
+    tool_choice: Optional[Union[ChatCompletionInputToolTypeClass, str]] = None
     tool_prompt: Optional[str] = None
     """A prompt to be appended before the tools"""
     tools: Optional[List[ChatCompletionInputTool]] = None
@@ -203,48 +148,46 @@ class ChatCompletionInput(BaseInferenceType):
     """
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputTopLogprob(BaseInferenceType):
     logprob: float
     token: str
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputLogprob(BaseInferenceType):
     logprob: float
     token: str
     top_logprobs: List[ChatCompletionOutputTopLogprob]
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputLogprobs(BaseInferenceType):
     content: List[ChatCompletionOutputLogprob]
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputFunctionDefinition(BaseInferenceType):
-    arguments: str
+    arguments: Any
     name: str
     description: Optional[str] = None
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputToolCall(BaseInferenceType):
     function: ChatCompletionOutputFunctionDefinition
     id: str
     type: str
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputMessage(BaseInferenceType):
     role: str
     content: Optional[str] = None
-    reasoning: Optional[str] = None
-    tool_call_id: Optional[str] = None
     tool_calls: Optional[List[ChatCompletionOutputToolCall]] = None
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputComplete(BaseInferenceType):
     finish_reason: str
     index: int
@@ -252,14 +195,14 @@ class ChatCompletionOutputComplete(BaseInferenceType):
     logprobs: Optional[ChatCompletionOutputLogprobs] = None
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutputUsage(BaseInferenceType):
     completion_tokens: int
     prompt_tokens: int
     total_tokens: int
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionOutput(BaseInferenceType):
     """Chat Completion Output.
     Auto-generated from TGI specs.
@@ -275,13 +218,13 @@ class ChatCompletionOutput(BaseInferenceType):
     usage: ChatCompletionOutputUsage
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutputFunction(BaseInferenceType):
     arguments: str
     name: Optional[str] = None
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutputDeltaToolCall(BaseInferenceType):
     function: ChatCompletionStreamOutputFunction
     id: str
@@ -289,34 +232,32 @@ class ChatCompletionStreamOutputDeltaToolCall(BaseInferenceType):
     type: str
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutputDelta(BaseInferenceType):
     role: str
     content: Optional[str] = None
-    reasoning: Optional[str] = None
-    tool_call_id: Optional[str] = None
-    tool_calls: Optional[List[ChatCompletionStreamOutputDeltaToolCall]] = None
+    tool_calls: Optional[ChatCompletionStreamOutputDeltaToolCall] = None
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutputTopLogprob(BaseInferenceType):
     logprob: float
     token: str
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutputLogprob(BaseInferenceType):
     logprob: float
     token: str
     top_logprobs: List[ChatCompletionStreamOutputTopLogprob]
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutputLogprobs(BaseInferenceType):
     content: List[ChatCompletionStreamOutputLogprob]
 
 
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutputChoice(BaseInferenceType):
     delta: ChatCompletionStreamOutputDelta
     index: int
@@ -324,14 +265,7 @@ class ChatCompletionStreamOutputChoice(BaseInferenceType):
     logprobs: Optional[ChatCompletionStreamOutputLogprobs] = None
 
 
-@dataclass_with_extra
-class ChatCompletionStreamOutputUsage(BaseInferenceType):
-    completion_tokens: int
-    prompt_tokens: int
-    total_tokens: int
-
-
-@dataclass_with_extra
+@dataclass
 class ChatCompletionStreamOutput(BaseInferenceType):
     """Chat Completion Stream Output.
     Auto-generated from TGI specs.
@@ -344,4 +278,3 @@ class ChatCompletionStreamOutput(BaseInferenceType):
     id: str
     model: str
     system_fingerprint: str
-    usage: Optional[ChatCompletionStreamOutputUsage] = None

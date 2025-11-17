@@ -14,7 +14,7 @@
 """Contains a logger to push training logs to the Hub, using Tensorboard."""
 
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import TYPE_CHECKING, List, Optional, Union
 
 from ._commit_scheduler import CommitScheduler
 from .errors import EntryNotFoundError
@@ -26,24 +26,25 @@ from .utils import experimental
 # or from 'torch.utils.tensorboard'. Both are compatible so let's try to load
 # from either of them.
 try:
-    from tensorboardX import SummaryWriter as _RuntimeSummaryWriter
+    from tensorboardX import SummaryWriter
 
     is_summary_writer_available = True
+
 except ImportError:
     try:
-        from torch.utils.tensorboard import SummaryWriter as _RuntimeSummaryWriter
+        from torch.utils.tensorboard import SummaryWriter
 
-        is_summary_writer_available = True
+        is_summary_writer_available = False
     except ImportError:
         # Dummy class to avoid failing at import. Will raise on instance creation.
-        class _DummySummaryWriter:
-            pass
-
-        _RuntimeSummaryWriter = _DummySummaryWriter  # type: ignore[assignment]
+        SummaryWriter = object
         is_summary_writer_available = False
 
+if TYPE_CHECKING:
+    from tensorboardX import SummaryWriter
 
-class HFSummaryWriter(_RuntimeSummaryWriter):
+
+class HFSummaryWriter(SummaryWriter):
     """
     Wrapper around the tensorboard's `SummaryWriter` to push training logs to the Hub.
 
@@ -52,8 +53,11 @@ class HFSummaryWriter(_RuntimeSummaryWriter):
     issue), the main script will not be interrupted. Data is automatically pushed to the Hub every `commit_every`
     minutes (default to every 5 minutes).
 
-    > [!WARNING]
-    > `HFSummaryWriter` is experimental. Its API is subject to change in the future without prior notice.
+    <Tip warning={true}>
+
+    `HFSummaryWriter` is experimental. Its API is subject to change in the future without prior notice.
+
+    </Tip>
 
     Args:
         repo_id (`str`):
@@ -71,7 +75,8 @@ class HFSummaryWriter(_RuntimeSummaryWriter):
         repo_revision (`str`, *optional*):
             The revision of the repo to which the logs will be pushed. Defaults to "main".
         repo_private (`bool`, *optional*):
-            Whether to make the repo private. If `None` (default), the repo will be public unless the organization's default is private. This value is ignored if the repo already exists.
+            Whether to create a private repo or not. Defaults to False. This argument is ignored if the repo already
+            exists.
         path_in_repo (`str`, *optional*):
             The path to the folder in the repo where the logs will be pushed. Defaults to "tensorboard/".
         repo_allow_patterns (`List[str]` or `str`, *optional*):
@@ -132,7 +137,7 @@ class HFSummaryWriter(_RuntimeSummaryWriter):
         squash_history: bool = False,
         repo_type: Optional[str] = None,
         repo_revision: Optional[str] = None,
-        repo_private: Optional[bool] = None,
+        repo_private: bool = False,
         path_in_repo: Optional[str] = "tensorboard",
         repo_allow_patterns: Optional[Union[List[str], str]] = "*.tfevents.*",
         repo_ignore_patterns: Optional[Union[List[str], str]] = None,

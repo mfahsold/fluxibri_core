@@ -3,21 +3,24 @@
 # See:
 #   - script: https://github.com/huggingface/huggingface.js/blob/main/packages/tasks/scripts/inference-codegen.ts
 #   - specs:  https://github.com/huggingface/huggingface.js/tree/main/packages/tasks/src/tasks.
-from typing import List, Literal, Optional, Union
+from dataclasses import dataclass
+from typing import Any, List, Literal, Optional, Union
 
-from .base import BaseInferenceType, dataclass_with_extra
-
-
-AutomaticSpeechRecognitionEarlyStoppingEnum = Literal["never"]
+from .base import BaseInferenceType
 
 
-@dataclass_with_extra
+EarlyStoppingEnum = Literal["never"]
+
+
+@dataclass
 class AutomaticSpeechRecognitionGenerationParameters(BaseInferenceType):
-    """Parametrization of the text generation process"""
+    """Parametrization of the text generation process
+    Ad-hoc parametrization of the text generation process
+    """
 
     do_sample: Optional[bool] = None
     """Whether to use sampling instead of greedy decoding when generating new tokens."""
-    early_stopping: Optional[Union[bool, "AutomaticSpeechRecognitionEarlyStoppingEnum"]] = None
+    early_stopping: Optional[Union[bool, "EarlyStoppingEnum"]] = None
     """Controls the stopping condition for beam-based methods."""
     epsilon_cutoff: Optional[float] = None
     """If set to float strictly between 0 and 1, only tokens with a conditional probability
@@ -37,11 +40,11 @@ class AutomaticSpeechRecognitionGenerationParameters(BaseInferenceType):
     max_length: Optional[int] = None
     """The maximum length (in tokens) of the generated text, including the input."""
     max_new_tokens: Optional[int] = None
-    """The maximum number of tokens to generate. Takes precedence over max_length."""
+    """The maximum number of tokens to generate. Takes precedence over maxLength."""
     min_length: Optional[int] = None
     """The minimum length (in tokens) of the generated text, including the input."""
     min_new_tokens: Optional[int] = None
-    """The minimum number of tokens to generate. Takes precedence over min_length."""
+    """The minimum number of tokens to generate. Takes precedence over maxLength."""
     num_beam_groups: Optional[int] = None
     """Number of groups to divide num_beams into in order to ensure diversity among different
     groups of beams. See [this paper](https://hf.co/papers/1610.02424) for more details.
@@ -71,37 +74,37 @@ class AutomaticSpeechRecognitionGenerationParameters(BaseInferenceType):
     """Whether the model should use the past last key/values attentions to speed up decoding"""
 
 
-@dataclass_with_extra
+@dataclass
 class AutomaticSpeechRecognitionParameters(BaseInferenceType):
-    """Additional inference parameters for Automatic Speech Recognition"""
+    """Additional inference parameters
+    Additional inference parameters for Automatic Speech Recognition
+    """
 
-    generation_parameters: Optional[AutomaticSpeechRecognitionGenerationParameters] = None
+    generate: Optional[AutomaticSpeechRecognitionGenerationParameters] = None
     """Parametrization of the text generation process"""
     return_timestamps: Optional[bool] = None
     """Whether to output corresponding timestamps with the generated text"""
 
 
-@dataclass_with_extra
+@dataclass
 class AutomaticSpeechRecognitionInput(BaseInferenceType):
     """Inputs for Automatic Speech Recognition inference"""
 
-    inputs: str
-    """The input audio data as a base64-encoded string. If no `parameters` are provided, you can
-    also provide the audio data as a raw bytes payload.
-    """
+    inputs: Any
+    """The input audio data"""
     parameters: Optional[AutomaticSpeechRecognitionParameters] = None
-    """Additional inference parameters for Automatic Speech Recognition"""
+    """Additional inference parameters"""
 
 
-@dataclass_with_extra
+@dataclass
 class AutomaticSpeechRecognitionOutputChunk(BaseInferenceType):
     text: str
     """A chunk of text identified by the model"""
-    timestamp: List[float]
+    timestamps: List[float]
     """The start and end timestamps corresponding with the text"""
 
 
-@dataclass_with_extra
+@dataclass
 class AutomaticSpeechRecognitionOutput(BaseInferenceType):
     """Outputs of inference for the Automatic Speech Recognition task"""
 

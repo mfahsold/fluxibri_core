@@ -86,7 +86,7 @@ class PaliGemmaConfig(PretrainedConfig):
         hidden_size=2048,
         **kwargs,
     ):
-        self._ignore_index = ignore_index
+        self.ignore_index = ignore_index
         self.image_token_index = image_token_index
         self._vocab_size = vocab_size
         self.projection_dim = projection_dim
@@ -110,11 +110,14 @@ class PaliGemmaConfig(PretrainedConfig):
                 vocab_size=257152,
                 vision_use_head=False,
             )
+        self.vocab_size = self.vocab_size
 
         self.text_config = text_config
+
         if isinstance(self.text_config, dict):
             text_config["model_type"] = text_config["model_type"] if "model_type" in text_config else "gemma"
             self.text_config = CONFIG_MAPPING[text_config["model_type"]](**text_config)
+            self.vocab_size = self.text_config.vocab_size
         elif text_config is None:
             self.text_config = CONFIG_MAPPING["gemma"](
                 hidden_size=2048,
@@ -130,18 +133,18 @@ class PaliGemmaConfig(PretrainedConfig):
         super().__init__(**kwargs)
 
     @property
-    def ignore_index(self):
+    def vocab_size(self):
         warnings.warn(
-            "The `ignore_index` attribute is deprecated and will be removed in v4.47.",
+            "The `vocab_size` attribute is deprecated and will be removed in v4.44, Please use `text_config.vocab_size` instead.",
             FutureWarning,
         )
-        return self._ignore_index
+        return self._vocab_size
 
-    @ignore_index.setter
-    def ignore_index(self, value):
-        self._ignore_index = value
+    @vocab_size.setter
+    def vocab_size(self, value):
+        self._vocab_size = value
 
     def to_dict(self):
         output = super().to_dict()
-        output.pop("_ignore_index", None)
+        output.pop("_vocab_size", None)
         return output

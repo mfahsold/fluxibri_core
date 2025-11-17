@@ -36,9 +36,9 @@ _CANDIDATES = {
     "gradio": {"gradio"},
     "graphviz": {"graphviz"},
     "hf_transfer": {"hf_transfer"},
-    "hf_xet": {"hf_xet"},
     "jinja": {"Jinja2"},
     "keras": {"keras"},
+    "minijinja": {"minijinja"},
     "numpy": {"numpy"},
     "pillow": {"Pillow"},
     "pydantic": {"pydantic"},
@@ -152,19 +152,6 @@ def get_hf_transfer_version() -> str:
     return _get_version("hf_transfer")
 
 
-# xet
-def is_xet_available() -> bool:
-    # since hf_xet is automatically used if available, allow explicit disabling via environment variable
-    if constants.HF_HUB_DISABLE_XET:
-        return False
-
-    return is_package_available("hf_xet")
-
-
-def get_xet_version() -> str:
-    return _get_version("hf_xet")
-
-
 # keras
 def is_keras_available() -> bool:
     return is_package_available("keras")
@@ -172,6 +159,15 @@ def is_keras_available() -> bool:
 
 def get_keras_version() -> str:
     return _get_version("keras")
+
+
+# Minijinja
+def is_minijinja_available() -> bool:
+    return is_package_available("minijinja")
+
+
+def get_minijinja_version() -> str:
+    return _get_version("minijinja")
 
 
 # Numpy
@@ -371,21 +367,18 @@ def dump_environment_info() -> Dict[str, Any]:
     info["numpy"] = get_numpy_version()
     info["pydantic"] = get_pydantic_version()
     info["aiohttp"] = get_aiohttp_version()
-    info["hf_xet"] = get_xet_version()
 
     # Environment variables
     info["ENDPOINT"] = constants.ENDPOINT
     info["HF_HUB_CACHE"] = constants.HF_HUB_CACHE
     info["HF_ASSETS_CACHE"] = constants.HF_ASSETS_CACHE
     info["HF_TOKEN_PATH"] = constants.HF_TOKEN_PATH
-    info["HF_STORED_TOKENS_PATH"] = constants.HF_STORED_TOKENS_PATH
     info["HF_HUB_OFFLINE"] = constants.HF_HUB_OFFLINE
     info["HF_HUB_DISABLE_TELEMETRY"] = constants.HF_HUB_DISABLE_TELEMETRY
     info["HF_HUB_DISABLE_PROGRESS_BARS"] = constants.HF_HUB_DISABLE_PROGRESS_BARS
     info["HF_HUB_DISABLE_SYMLINKS_WARNING"] = constants.HF_HUB_DISABLE_SYMLINKS_WARNING
     info["HF_HUB_DISABLE_EXPERIMENTAL_WARNING"] = constants.HF_HUB_DISABLE_EXPERIMENTAL_WARNING
     info["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = constants.HF_HUB_DISABLE_IMPLICIT_TOKEN
-    info["HF_HUB_DISABLE_XET"] = constants.HF_HUB_DISABLE_XET
     info["HF_HUB_ENABLE_HF_TRANSFER"] = constants.HF_HUB_ENABLE_HF_TRANSFER
     info["HF_HUB_ETAG_TIMEOUT"] = constants.HF_HUB_ETAG_TIMEOUT
     info["HF_HUB_DOWNLOAD_TIMEOUT"] = constants.HF_HUB_DOWNLOAD_TIMEOUT

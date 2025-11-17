@@ -35,11 +35,13 @@ def _check_fastai_fastcore_versions(
         fastcore_min_version (`str`, *optional*):
             The minimum fastcore version supported.
 
-    > [!TIP]
-    > Raises the following error:
-    >
-    >     - [`ImportError`](https://docs.python.org/3/library/exceptions.html#ImportError)
-    >       if the fastai or fastcore libraries are not available or are of an invalid version.
+    <Tip>
+    Raises the following error:
+
+        - [`ImportError`](https://docs.python.org/3/library/exceptions.html#ImportError)
+          if the fastai or fastcore libraries are not available or are of an invalid version.
+
+    </Tip>
     """
 
     if (get_fastcore_version() or get_fastai_version()) == "N/A":
@@ -87,13 +89,15 @@ def _check_fastai_fastcore_pyproject_versions(
         fastcore_min_version (`str`, *optional*):
             The minimum fastcore version supported.
 
-    > [!TIP]
-    > Raises the following errors:
-    >
-    >     - [`ImportError`](https://docs.python.org/3/library/exceptions.html#ImportError)
-    >       if the `toml` module is not installed.
-    >     - [`ImportError`](https://docs.python.org/3/library/exceptions.html#ImportError)
-    >       if the `pyproject.toml` indicates a lower than minimum supported version of fastai or fastcore.
+    <Tip>
+    Raises the following errors:
+
+        - [`ImportError`](https://docs.python.org/3/library/exceptions.html#ImportError)
+          if the `toml` module is not installed.
+        - [`ImportError`](https://docs.python.org/3/library/exceptions.html#ImportError)
+          if the `pyproject.toml` indicates a lower than minimum supported version of fastai or fastcore.
+
+    </Tip>
     """
 
     try:
@@ -250,11 +254,14 @@ def _save_pretrained_fastai(
         config (`dict`, *optional*):
             Configuration object. Will be uploaded as a .json file. Example: 'https://huggingface.co/espejelomar/fastai-pet-breeds-classification/blob/main/config.json'.
 
-    > [!TIP]
-    > Raises the following error:
-    >
-    >     - [`RuntimeError`](https://docs.python.org/3/library/exceptions.html#RuntimeError)
-    >       if the config file provided is not a dictionary.
+    <Tip>
+
+    Raises the following error:
+
+        - [`RuntimeError`](https://docs.python.org/3/library/exceptions.html#RuntimeError)
+          if the config file provided is not a dictionary.
+
+    </Tip>
     """
     _check_fastai_fastcore_versions()
 
@@ -338,7 +345,7 @@ def push_to_hub_fastai(
     *,
     repo_id: str,
     commit_message: str = "Push FastAI model using huggingface_hub.",
-    private: Optional[bool] = None,
+    private: bool = False,
     token: Optional[str] = None,
     config: Optional[dict] = None,
     branch: Optional[str] = None,
@@ -362,9 +369,8 @@ def push_to_hub_fastai(
             The repository id for your model in Hub in the format of "namespace/repo_name". The namespace can be your individual account or an organization to which you have write access (for example, 'stanfordnlp/stanza-de').
         commit_message (`str`, *optional*):
             Message to commit while pushing. Will default to :obj:`"add model"`.
-        private (`bool`, *optional*):
+        private (`bool`, *optional*, defaults to `False`):
             Whether or not the repository created should be private.
-            If `None` (default), will default to been public except if the organization's default is private.
         token (`str`, *optional*):
             The Hugging Face account token to use as HTTP bearer authorization for remote files. If :obj:`None`, the token will be asked by a prompt.
         config (`dict`, *optional*):
@@ -388,11 +394,14 @@ def push_to_hub_fastai(
     Returns:
         The url of the commit of your model in the given repository.
 
-    > [!TIP]
-    > Raises the following error:
-    >
-    >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-    >       if the user is not log on to the Hugging Face Hub.
+    <Tip>
+
+    Raises the following error:
+
+        - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+          if the user is not log on to the Hugging Face Hub.
+
+    </Tip>
     """
     _check_fastai_fastcore_versions()
     api = HfApi(endpoint=api_endpoint)

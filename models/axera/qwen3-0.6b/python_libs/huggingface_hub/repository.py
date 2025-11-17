@@ -431,11 +431,14 @@ class Repository:
     dataset repos, though not a lot here (if any) is actually specific to
     huggingface.co.
 
-    > [!WARNING]
-    > [`Repository`] is deprecated in favor of the http-based alternatives implemented in
-    > [`HfApi`]. Given its large adoption in legacy code, the complete removal of
-    > [`Repository`] will only happen in release `v1.0`. For more details, please read
-    > https://huggingface.co/docs/huggingface_hub/concepts/git_vs_http.
+    <Tip warning={true}>
+
+    [`Repository`] is deprecated in favor of the http-based alternatives implemented in
+    [`HfApi`]. Given its large adoption in legacy code, the complete removal of
+    [`Repository`] will only happen in release `v1.0`. For more details, please read
+    https://huggingface.co/docs/huggingface_hub/concepts/git_vs_http.
+
+    </Tip>
     """
 
     command_queue: List[CommandInProgress]
@@ -484,7 +487,7 @@ class Repository:
                 To set when cloning a repo from a repo_id. Default is model.
             token (`bool` or `str`, *optional*):
                 A valid authentication token (see https://huggingface.co/settings/token).
-                If `None` or `True` and machine is logged in (through `hf auth login`
+                If `None` or `True` and machine is logged in (through `huggingface-cli login`
                 or [`~huggingface_hub.login`]), token will be retrieved from the cache.
                 If `False`, token is not sent in the request header.
             git_user (`str`, *optional*):
@@ -617,16 +620,19 @@ class Repository:
                 - `None`, which would retrieve the value of
                   `self.huggingface_token`.
 
-        > [!TIP]
-        > Raises the following error:
-        >
-        >     - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
-        >       if an organization token (starts with "api_org") is passed. Use must use
-        >       your own personal access token (see https://hf.co/settings/tokens).
-        >
-        >     - [`EnvironmentError`](https://docs.python.org/3/library/exceptions.html#EnvironmentError)
-        >       if you are trying to clone the repository in a non-empty folder, or if the
-        >       `git` operations raise errors.
+        <Tip>
+
+        Raises the following error:
+
+            - [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError)
+              if an organization token (starts with "api_org") is passed. Use must use
+              your own personal access token (see https://hf.co/settings/tokens).
+
+            - [`EnvironmentError`](https://docs.python.org/3/library/exceptions.html#EnvironmentError)
+              if you are trying to clone the repository in a non-empty folder, or if the
+              `git` operations raise errors.
+
+        </Tip>
         """
         token = (
             token  # str -> use it
@@ -872,7 +878,7 @@ class Repository:
         """
         try:
             lfs_config = "git config lfs.customtransfer.multipart"
-            run_subprocess(f"{lfs_config}.path hf", self.local_dir)
+            run_subprocess(f"{lfs_config}.path huggingface-cli", self.local_dir)
             run_subprocess(
                 f"{lfs_config}.args {LFS_MULTIPART_UPLOAD_COMMAND}",
                 self.local_dir,

@@ -175,7 +175,7 @@ class CardData:
     def __init__(self, ignore_metadata_errors: bool = False, **kwargs):
         self.__dict__.update(kwargs)
 
-    def to_dict(self):
+    def to_dict(self) -> Dict[str, Any]:
         """Converts CardData to a dict.
 
         Returns:
@@ -185,7 +185,7 @@ class CardData:
 
         data_dict = copy.deepcopy(self.__dict__)
         self._to_dict(data_dict)
-        return {key: value for key, value in data_dict.items() if value is not None}
+        return _remove_none(data_dict)
 
     def _to_dict(self, data_dict):
         """Use this method in child classes to alter the dict representation of the data. Alter the dict in-place.
@@ -195,7 +195,7 @@ class CardData:
         """
         pass
 
-    def to_yaml(self, line_break=None, original_order: Optional[List[str]] = None) -> str:
+    def to_yaml(self, line_break=None) -> str:
         """Dumps CardData to a YAML block for inclusion in a README.md file.
 
         Args:
@@ -205,12 +205,6 @@ class CardData:
         Returns:
             `str`: CardData represented as a YAML block.
         """
-        if original_order:
-            self.__dict__ = {
-                k: self.__dict__[k]
-                for k in original_order + list(set(self.__dict__.keys()) - set(original_order))
-                if k in self.__dict__
-            }
         return yaml_dump(self.to_dict(), sort_keys=False, line_break=line_break).strip()
 
     def __repr__(self):
@@ -221,8 +215,7 @@ class CardData:
 
     def get(self, key: str, default: Any = None) -> Any:
         """Get value for a given metadata key."""
-        value = self.__dict__.get(key)
-        return default if value is None else value
+        return self.__dict__.get(key, default)
 
     def pop(self, key: str, default: Any = None) -> Any:
         """Pop value for a given metadata key."""
@@ -245,23 +238,6 @@ class CardData:
         return len(self.__dict__)
 
 
-def _validate_eval_results(
-    eval_results: Optional[Union[EvalResult, List[EvalResult]]],
-    model_name: Optional[str],
-) -> List[EvalResult]:
-    if eval_results is None:
-        return []
-    if isinstance(eval_results, EvalResult):
-        eval_results = [eval_results]
-    if not isinstance(eval_results, list) or not all(isinstance(r, EvalResult) for r in eval_results):
-        raise ValueError(
-            f"`eval_results` should be of type `EvalResult` or a list of `EvalResult`, got {type(eval_results)}."
-        )
-    if model_name is None:
-        raise ValueError("Passing `eval_results` requires `model_name` to be set.")
-    return eval_results
-
-
 class ModelCardData(CardData):
     """Model Card Metadata that is used by Hugging Face Hub when included at the top of your README.md
 
@@ -270,8 +246,8 @@ class ModelCardData(CardData):
             The identifier of the base model from which the model derives. This is applicable for example if your model is a
             fine-tune or adapter of an existing model. The value must be the ID of a model on the Hub (or a list of IDs
             if your model derives from multiple models). Defaults to None.
-        datasets (`Union[str, List[str]]`, *optional*):
-            Dataset or list of datasets that were used to train this model. Should be a dataset ID
+        datasets (`List[str]`, *optional*):
+            List of datasets that were used to train this model. Should be a dataset ID
             found on https://hf.co/datasets. Defaults to None.
         eval_results (`Union[List[EvalResult], EvalResult]`, *optional*):
             List of `huggingface_hub.EvalResult` that define evaluation results of the model. If provided,
@@ -300,8 +276,6 @@ class ModelCardData(CardData):
             `eval_results` to construct the `model-index` within the card's metadata. The name
             you supply here is what will be used on PapersWithCode's leaderboards. If None is provided
             then the repo name is used as a default. Defaults to None.
-        pipeline_tag (`str`, *optional*):
-            The pipeline tag associated with the model. Example: "text-classification".
         tags (`List[str]`, *optional*):
             List of tags to add to your model that can be used when filtering on the Hugging
             Face Hub. Defaults to None.
@@ -330,7 +304,7 @@ class ModelCardData(CardData):
         self,
         *,
         base_model: Optional[Union[str, List[str]]] = None,
-        datasets: Optional[Union[str, List[str]]] = None,
+        datasets: Optional[List[str]] = None,
         eval_results: Optional[List[EvalResult]] = None,
         language: Optional[Union[str, List[str]]] = None,
         library_name: Optional[str] = None,
@@ -376,13 +350,10 @@ class ModelCardData(CardData):
         super().__init__(**kwargs)
 
         if self.eval_results:
-            try:
-                self.eval_results = _validate_eval_results(self.eval_results, self.model_name)
-            except Exception as e:
-                if ignore_metadata_errors:
-                    logger.warning(f"Failed to validate eval_results: {e}. Not loading eval results into CardData.")
-                else:
-                    raise ValueError(f"Failed to validate eval_results: {e}") from e
+            if isinstance(self.eval_results, EvalResult):
+                self.eval_results = [self.eval_results]
+            if self.model_name is None:
+                raise ValueError("Passing `eval_results` requires `model_name` to be set.")
 
     def _to_dict(self, data_dict):
         """Format the internal data dict. In this case, we convert eval results to a valid model index"""

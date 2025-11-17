@@ -45,7 +45,7 @@ class HfHubHTTPError(HTTPError):
     sent back by the server, it will be added to the error message.
 
     Added details:
-    - Request id from "X-Request-Id" header if exists. If not, fallback to "X-Amzn-Trace-Id" header if exists.
+    - Request id from "X-Request-Id" header if exists.
     - Server error message from the header "X-Error-Message".
     - Server error message if we can found one in the response body.
 
@@ -68,11 +68,7 @@ class HfHubHTTPError(HTTPError):
     """
 
     def __init__(self, message: str, response: Optional[Response] = None, *, server_message: Optional[str] = None):
-        self.request_id = (
-            response.headers.get("x-request-id") or response.headers.get("X-Amzn-Trace-Id")
-            if response is not None
-            else None
-        )
+        self.request_id = response.headers.get("x-request-id") if response is not None else None
         self.server_message = server_message
 
         super().__init__(
@@ -118,6 +114,13 @@ class NotASafetensorsRepoError(Exception):
     """Raised when a repo is not a Safetensors repo i.e. doesn't have either a `model.safetensors` or a
     `model.safetensors.index.json` file.
     """
+
+
+# TEMPLATING ERRORS
+
+
+class TemplateError(Exception):
+    """Any error raised while trying to fetch or render a chat template."""
 
 
 # TEXT GENERATION ERRORS
@@ -308,70 +311,3 @@ class BadRequestError(HfHubHTTPError, ValueError):
     huggingface_hub.utils._errors.BadRequestError: Bad request for check endpoint: {details} (Request ID: XXX)
     ```
     """
-
-
-# DDUF file format ERROR
-
-
-class DDUFError(Exception):
-    """Base exception for errors related to the DDUF format."""
-
-
-class DDUFCorruptedFileError(DDUFError):
-    """Exception thrown when the DDUF file is corrupted."""
-
-
-class DDUFExportError(DDUFError):
-    """Base exception for errors during DDUF export."""
-
-
-class DDUFInvalidEntryNameError(DDUFExportError):
-    """Exception thrown when the entry name is invalid."""
-
-
-# STRICT DATACLASSES ERRORS
-
-
-class StrictDataclassError(Exception):
-    """Base exception for strict dataclasses."""
-
-
-class StrictDataclassDefinitionError(StrictDataclassError):
-    """Exception thrown when a strict dataclass is defined incorrectly."""
-
-
-class StrictDataclassFieldValidationError(StrictDataclassError):
-    """Exception thrown when a strict dataclass fails validation for a given field."""
-
-    def __init__(self, field: str, cause: Exception):
-        error_message = f"Validation error for field '{field}':"
-        error_message += f"\n    {cause.__class__.__name__}: {cause}"
-        super().__init__(error_message)
-
-
-class StrictDataclassClassValidationError(StrictDataclassError):
-    """Exception thrown when a strict dataclass fails validation on a class validator."""
-
-    def __init__(self, validator: str, cause: Exception):
-        error_message = f"Class validation error for validator '{validator}':"
-        error_message += f"\n    {cause.__class__.__name__}: {cause}"
-        super().__init__(error_message)
-
-
-# XET ERRORS
-
-
-class XetError(Exception):
-    """Base exception for errors related to Xet Storage."""
-
-
-class XetAuthorizationError(XetError):
-    """Exception thrown when the user does not have the right authorization to use Xet Storage."""
-
-
-class XetRefreshTokenError(XetError):
-    """Exception thrown when the refresh token is invalid."""
-
-
-class XetDownloadError(Exception):
-    """Exception thrown when the download from Xet Storage fails."""

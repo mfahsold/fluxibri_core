@@ -23,7 +23,6 @@ from torch import nn
 from torch.nn import CrossEntropyLoss
 
 from ...activations import ACT2FN
-from ...generation import GenerationMixin
 from ...modeling_attn_mask_utils import _prepare_4d_attention_mask, _prepare_4d_causal_attention_mask
 from ...modeling_outputs import BaseModelOutputWithPastAndCrossAttentions, CausalLMOutputWithCrossAttentions
 from ...modeling_utils import PreTrainedModel
@@ -737,7 +736,7 @@ class TrOCRDecoderWrapper(TrOCRPreTrainedModel):
     " [`VisionEncoderDecoder`].",
     TROCR_START_DOCSTRING,
 )
-class TrOCRForCausalLM(TrOCRPreTrainedModel, GenerationMixin):
+class TrOCRForCausalLM(TrOCRPreTrainedModel):
     _tied_weights_keys = ["output_projection.weight"]
 
     def __init__(self, config):
