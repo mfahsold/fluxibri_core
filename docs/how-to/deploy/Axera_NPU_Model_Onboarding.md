@@ -1,7 +1,7 @@
 ---
 title: "Axera NPU Model Onboarding"
 summary: "How we fetch, validate, containerize, and expose the Axera-packaged Qwen3 models inside the Fluxibri / KubeAI stack."
-updated: 2025-11-18
+updated: 2025-11-17
 ---
 
 ## 1. Acquire the vendor package
@@ -170,6 +170,7 @@ the pod.
    - `AXERA_TOKENIZER_USE_FAST` defaults to `0` so we run the pure-Python tokenizer, which is stable on arm64 even when the bundled `tokenizers` Rust wheel lags behind. Set it to `1` only after you refresh `/model/python_libs` with a modern wheel (>=0.20) and want the extra throughput.
    - `AXERA_TOKENIZER_ALLOW_SLOW_FALLBACK` keeps the startup resilient—when a fast tokenizer load explodes, the script automatically retries with `use_fast=False` and logs the downgrade.
    - Point Hugging Face’s cache to the PVC by adding `HF_HOME=/model/tokenizer/.cache` (preferred) plus `TRANSFORMERS_CACHE=/model/tokenizer/.cache`. This matches the caching guidance from Hugging Face’s installation docs.[^hf-cache]
+   - Embedding metadata: the worker now auto-detects `tokens_embed_size` by dividing the `model.embed_tokens.weight.*` file size by `AXERA_TOKENS_EMBED_NUM` (default `151936`) and `AXERA_EMBED_DTYPE_BYTES` (default `2`, matching bfloat16). Override `AXERA_TOKENS_EMBED_SIZE` when porting models with custom dims, or bump `AXERA_EMBED_DTYPE_BYTES` if you swap to fp32/uint8 payloads.
 
 ## 5. Wire into KubeAI / Fluxibri
 
@@ -194,7 +195,7 @@ the pod.
    kubectl apply -f deploy/k3s/kubeai-resource-profiles-enhanced.yaml
    kubectl apply -f deploy/k3s/kubeai-axera-models.yaml
    ```
-   
+
    The manifests register two models (`qwen3-axera-0-6b`, `qwen3-axera-1-7b`) behind the new `axera-npu` profile. Both CRDs inject the new AXERA_* env vars so the container can find axmodels, weights, tokenizer, and runtime libraries. Scale `qwen3-axera-1-7b` to `replicas: 1` once the image is published:
 
    ```bash
@@ -231,6 +232,7 @@ the pod.
 ### 6.1 `make axera-kubeai`
 
 The helper script `scripts/kubeai/axera_stack.sh` (exposed via `make axera-kubeai`) keeps day-two operations consistent:
+
 
 ```bash
 # Apply PV + profiles + Model CRs

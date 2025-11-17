@@ -15,9 +15,12 @@ Environment variables (see docs/how-to/deploy/Axera_NPU_Model_Onboarding.md):
   AXERA_TOKENIZER_PATH           Override for tokenizer directory
   AXERA_TOKENIZER_SCRIPT         tokenizer executable (default: ${AXERA_TOKENIZER_PATH}/qwen3_tokenizer_uid.py)
   AXERA_TEMPLATE_PATTERN         Pattern for qwen3_p128_l%d_together.axmodel
-  AXERA_AXMODEL_NUM              Number of axmodel shards (default: 28 for Qwen3-1.7B)
+    AXERA_AXMODEL_NUM              Number of axmodel shards (default: 28 for Qwen3-1.7B)
   AXERA_POST_AXMODEL             Path to qwen3_post.axmodel
   AXERA_EMBED_FILE               Path to embed_tokens weight file
+    AXERA_TOKENS_EMBED_NUM         Vocabulary size (defaults to Qwen3-0.6B/1.7B value 151936)
+    AXERA_TOKENS_EMBED_SIZE        Embedding dimension; auto-detected from weight file when unset
+    AXERA_EMBED_DTYPE_BYTES        Bytes per embedding value (default: 2 for bfloat16)
   AXERA_EXECUTABLE               Full path to Axera runtime binary (overrides detection)
   AXERA_EXECUTABLE_DIR           Directory to search for runtime binaries
   AXERA_EXECUTABLE_CANDIDATES    Comma-separated binary names to try (default includes main_axcl_aarch64)
@@ -220,7 +223,13 @@ class Qwen3NPUBridge:
             "You are Qwen, created by Alibaba Cloud. You are a helpful assistant.",
         )
         self.tokens_embed_num = os.getenv("AXERA_TOKENS_EMBED_NUM", "151936")
-        self.tokens_embed_size = os.getenv("AXERA_TOKENS_EMBED_SIZE", "2048")
+        self.embed_dtype_bytes = env_int("AXERA_EMBED_DTYPE_BYTES", 2)
+
+        tokens_embed_size_env = os.getenv("AXERA_TOKENS_EMBED_SIZE")
+        if tokens_embed_size_env:
+            self.tokens_embed_size = tokens_embed_size_env
+        else:
+            self.tokens_embed_size = str(self._infer_embed_size())
         self.devices = os.getenv("AXERA_DEVICE_IDS", "0")
         self.use_mmap = os.getenv("AXERA_USE_MMAP", "1")
         self.live_print = os.getenv("AXERA_LIVE_PRINT", "1")
@@ -258,6 +267,55 @@ class Qwen3NPUBridge:
             raise RuntimeError("Unable to locate Axera runtime binary")
 
         self._start_npu_process()
+
+    def _infer_embed_size(self) -> int:
+        """Derive embedding dimension from the weight file size when not explicitly set."""
+
+        fallback = 2048
+        embed_file = Path(self.paths.embed_file) if self.paths.embed_file else None
+
+        if not embed_file or not embed_file.exists():
+            logging.warning(
+                "AXERA_TOKENS_EMBED_SIZE not set and embed file %s missing; falling back to %s",
+                embed_file,
+                fallback,
+            )
+            return fallback
+
+        try:
+            tokens = int(self.tokens_embed_num)
+            if tokens <= 0:
+                raise ValueError("tokens_embed_num must be positive")
+
+            dtype_bytes = max(self.embed_dtype_bytes, 1)
+            file_size = embed_file.stat().st_size
+            numerator = file_size
+            denominator = tokens * dtype_bytes
+            if denominator == 0:
+                raise ValueError("invalid denominator while inferring embed size")
+
+            embed_size, remainder = divmod(numerator, denominator)
+            if embed_size <= 0 or remainder != 0:
+                raise ValueError(
+                    f"embed file size {file_size} not divisible by tokens={tokens} * dtype-bytes={dtype_bytes}"
+                )
+
+            logging.info(
+                "Auto-detected tokens_embed_size=%s from %s (tokens=%s, dtype_bytes=%s)",
+                embed_size,
+                embed_file,
+                tokens,
+                dtype_bytes,
+            )
+            return embed_size
+        except Exception as exc:  # pylint: disable=broad-except
+            logging.warning(
+                "Failed to infer embedding size from %s: %s; falling back to %s",
+                embed_file,
+                exc,
+                fallback,
+            )
+            return fallback
 
     # ------------------------------------------------------------------
     # Runtime helpers
