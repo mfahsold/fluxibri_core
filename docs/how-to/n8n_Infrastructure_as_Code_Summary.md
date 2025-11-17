@@ -1,7 +1,7 @@
 ---
 title: "n8n Local Models Setup (Infrastructure-as-Code Complete)"
 summary: "Summary of n8n + KubeAI integration with pre-configured credentials via ConfigMap"
-updated: 2025-01-24
+updated: 2025-11-18
 ---
 
 # n8n Local Models Setup (Infrastructure-as-Code Complete)
@@ -21,6 +21,7 @@ Migrated n8n + KubeAI integration from manual UI credential creation to infrastr
    - `docs/how-to/n8n_Add_Local_Models_UI_Guide.md` - Complete guide (infrastructure-as-code first)
    - `docs/how-to/n8n_Local_Models_Quick_Start.md` - 30-second setup (ConfigMap-based)
    - `docs/how-to/n8n_KubeAI_Endpoint_Configuration.md` - Updated to reference ConfigMap approach
+  - `docs/how-to/n8n_Setup.md` - Adds architecture overview, env matrix, queue-mode/observability guidance for Compose and K3s
 
 3. **Old Documentation** (archived for reference):
    - `docs/how-to/n8n_Add_Local_Models_UI_Guide_OLD.md` - Manual UI credential creation guide
@@ -179,6 +180,7 @@ kubectl exec -it deployment/n8n -n kubeai-system -- env | grep CREDENTIALS_OVERW
 - [n8n Add Local Models to UI Guide](./n8n_Add_Local_Models_UI_Guide.md) - Complete setup (infrastructure-as-code approach)
 - [n8n Quick Start](./n8n_Local_Models_Quick_Start.md) - 30-second test workflow
 - [n8n KubeAI Endpoint Configuration](./n8n_KubeAI_Endpoint_Configuration.md) - Complete n8n + KubeAI integration
+- [n8n Setup Guide](./n8n_Setup.md) - Runtime topology, environment matrix, queue-mode best practices
 
 **Technical References**:
 
@@ -203,6 +205,40 @@ kubectl exec -it deployment/n8n -n kubeai-system -- env | grep CREDENTIALS_OVERW
 | **Documentation** | ✅ Config file is documentation | ❌ Separate docs needed |
 
 **Production Recommendation**: Always use ConfigMap for production credentials. Manual UI creation only for temporary testing/debugging.
+
+---
+
+## ♻️ Fluxibri IaC Pipeline (Compose ↔ K3s)
+
+1. **Author** – Define credentials and runtime defaults inside `deploy/k3s/n8n-config.yaml` plus `.env.local` for Compose parity. Keep secrets in `sops`-managed overlays when pushing to git.
+2. **Review** – Pair changes with exported workflows in `infra/n8n/workflows/*.json` so credentials + automations are reviewed together.
+3. **Apply** – `kubectl apply -f deploy/k3s/n8n-config.yaml && kubectl rollout restart deployment/n8n -n kubeai-system` (K3s) or `docker compose --profile automation up -d n8n` (Compose) so both platforms consume the same env keys.
+4. **Validate** – Run the checklist below: verify credential presence, queue-mode health, and `/metrics` scrape before handing off to operators.
+
+This flow keeps laptop labs and the production cluster in sync without duplicating hand-entered secrets.
+
+## 🧭 Compose vs K3s Parity Map
+
+| Concern | Compose (automation profile) | K3s |
+|---------|------------------------------|-----|
+| Config source | `.env` + `.env.local` | `deploy/k3s/n8n-config.yaml` |
+| Secrets | `.env.local` (gitignored) | `n8n-secret`, `n8n-postgres-secret` |
+| Credential overwrites | `.env.local` `CREDENTIALS_OVERWRITE_DATA` | ConfigMap `CREDENTIALS_OVERWRITE_DATA` |
+| Queue mode | `N8N_EXECUTIONS_MODE=queue` + worker service in compose file | Same env, second Deployment with `command: worker` |
+| Redis endpoint | `redis://redis:6379/0` (compose network) | `redis://redis.n8n.svc:6379/0` (cluster DNS) |
+| Observability | `N8N_METRICS=true` + Traefik scrape | ServiceMonitor scraping `/metrics` |
+| Backups | `./backups/n8n/` via volume mounts | PVC snapshot + `pg_dump` CronJob |
+
+Refer back to `n8n_Setup.md` whenever a knob differs; if it is not listed here, the value should stay identical across runtimes.
+
+## ✅ Validation Checklist
+
+- `kubectl get configmap n8n-config -n kubeai-system -o yaml | grep CREDENTIALS_OVERWRITE_DATA` (or inspect `.env.local`) shows expected JSON.
+- n8n pod logs contain `Credential overwrites loaded` after rollout.
+- n8n UI → Credentials lists "KubeAI Local Models" without manual creation.
+- Queue mode: `redis-cli -a "$REDIS_PASSWORD" llen bull:jobs:wait` stays low and `kubectl logs deployment/n8n-worker` shows jobs consumed.
+- Observability: `curl -sf https://n8n.fluxibri.lan/n8n/metrics` succeeds and Prometheus target turns green.
+- Workflows under `infra/n8n/workflows/` import cleanly via `n8n import:workflow --input=...`.
 
 ---
 
