@@ -498,6 +498,11 @@ func Load() {
 	viper.SetDefault("MAKE_JOBS", 0)                  // 0 = auto-detect (nproc)
 	viper.SetDefault("CMAKE_BUILD_PARALLEL_LEVEL", 0) // 0 = use MAKE_JOBS
 
+	// Model catalog (KubeAI-backed)
+	viper.SetDefault("MODEL_CATALOG_KUBECONFIG", "")
+	viper.SetDefault("MODEL_CATALOG_NAMESPACES", []string{"kubeai-system"})
+	viper.SetDefault("MODEL_CATALOG_CACHE_TTL", "30s")
+
 	// =========================================================================
 	// HTTP & gRPC Timeout Configuration (Phase 2 - Configuration Refactoring)
 	// =========================================================================
@@ -1401,6 +1406,44 @@ func ClientTimeout() time.Duration {
 		sec = 120
 	}
 	return time.Duration(sec) * time.Second
+}
+
+// ModelCatalogKubeconfig returns the kubeconfig path used for catalog lookups (if any).
+func ModelCatalogKubeconfig() string {
+	return strings.TrimSpace(viper.GetString("MODEL_CATALOG_KUBECONFIG"))
+}
+
+// ModelCatalogNamespaces returns the namespaces to query for Model CRDs.
+func ModelCatalogNamespaces() []string {
+	var namespaces []string
+	for _, ns := range viper.GetStringSlice("MODEL_CATALOG_NAMESPACES") {
+		ns = strings.TrimSpace(ns)
+		if ns == "" || strings.EqualFold(ns, "all") {
+			continue
+		}
+		namespaces = append(namespaces, ns)
+	}
+	if len(namespaces) == 0 {
+		legacy := strings.TrimSpace(viper.GetString("MODEL_CATALOG_NAMESPACE"))
+		if legacy != "" && !strings.EqualFold(legacy, "all") {
+			namespaces = append(namespaces, legacy)
+		}
+	}
+	return namespaces
+}
+
+// ModelCatalogCacheTTL controls how long the /v1/models cache stays hot before refetching.
+func ModelCatalogCacheTTL() time.Duration {
+	raw := strings.TrimSpace(viper.GetString("MODEL_CATALOG_CACHE_TTL"))
+	if raw == "" {
+		return 30 * time.Second
+	}
+	dur, err := time.ParseDuration(raw)
+	if err != nil {
+		logging.Logger.Sugar().Warnw("invalid MODEL_CATALOG_CACHE_TTL; using default", "value", raw, "error", err)
+		return 30 * time.Second
+	}
+	return dur
 }
 
 // StreamCompletionTimeout returns the duration the CLI waits for token stream completion.

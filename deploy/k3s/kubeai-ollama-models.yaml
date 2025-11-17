@@ -21,6 +21,9 @@ metadata:
     backend: ollama
     device: cpu
     tier: micro
+  annotations:
+    fluxibri.dev/power-mode: "active"
+    fluxibri.dev/idle-timeout-seconds: "0"
 spec:
   # Model metadata
   features:
@@ -50,6 +53,9 @@ metadata:
     backend: ollama
     device: cpu-gpu
     tier: small
+  annotations:
+    fluxibri.dev/power-mode: "on-request"
+    fluxibri.dev/idle-timeout-seconds: "600"
 spec:
   features:
     - TextGeneration

@@ -45,6 +45,24 @@ spec:
       labels:
         app: postgres-n8n
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node.fluxibri.dev/tier
+                    operator: In
+                    values:
+                      - services
+                      - control
+      tolerations:
+      - key: fluxibri.dev/deny-models
+        operator: Equal
+        value: "true"
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
       containers:
       - name: postgres
         image: postgres:15-alpine
@@ -150,11 +168,22 @@ spec:
       labels:
         app: n8n
     spec:
-      # Ensure n8n runs on the control-plane node that hosts n8n-pvc
-      # The node is labeled kubeai.org/role=n8n-host and tainted as control-plane.
-      nodeSelector:
-        kubeai.org/role: n8n-host
+      # Ensure n8n stays on the Raspberry Pi service tier for PVC locality.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node.fluxibri.dev/tier
+                    operator: In
+                    values:
+                      - services
+                      - control
       tolerations:
+      - key: fluxibri.dev/deny-models
+        operator: Equal
+        value: "true"
+        effect: NoSchedule
       - key: node-role.kubernetes.io/control-plane
         operator: Exists
         effect: NoSchedule

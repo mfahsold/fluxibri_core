@@ -40,6 +40,7 @@ import (
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/modelcatalog"
 	mnmonitor "github.com/mfahsold/fluxibri_core/pkg/multinode/monitor"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	redisutil "github.com/mfahsold/fluxibri_core/pkg/redis"
@@ -207,6 +208,24 @@ func RunE() error {
 
 	if err := config.LoadAll(); err != nil {
 		return fmt.Errorf("load config: %w", err)
+	}
+
+	var modelCatalog *modelcatalog.Catalog
+	{
+		providers := make([]modelcatalog.Provider, 0, 2)
+		kubeNamespaces := config.ModelCatalogNamespaces()
+		kubeCfg := config.ModelCatalogKubeconfig()
+		if kubeProvider, err := modelcatalog.NewKubeAIProvider(modelcatalog.KubeAIProviderConfig{
+			KubeconfigPath: kubeCfg,
+			Namespaces:     kubeNamespaces,
+		}); err != nil {
+			logging.Logger.Sugar().Warnw("kubeai model catalog disabled", "error", err)
+		} else {
+			logging.Logger.Sugar().Infow("kubeai model catalog enabled", "namespaces", kubeNamespaces)
+			providers = append(providers, kubeProvider)
+		}
+		providers = append(providers, modelcatalog.NewStaticProvider(buildStaticModelEntries()))
+		modelCatalog = modelcatalog.New(providers, config.ModelCatalogCacheTTL())
 	}
 
 	// Optional Redis client for chat memory and service discovery
@@ -417,67 +436,29 @@ func RunE() error {
 				return
 			}
 
-			// Build models list: llm-d tiers + specialized models + voice
-			models := []map[string]any{
-				// llm-d tier models (OpenAI-compatible for Open WebUI)
-				{
-					"id":       "llmd-micro",
-					"object":   "model",
-					"owned_by": "fluxibri",
-					"created":  time.Now().Unix(),
-					"tier":     "micro",
-					"type":     "chat",
-				},
-				{
-					"id":       "llmd-small",
-					"object":   "model",
-					"owned_by": "fluxibri",
-					"created":  time.Now().Unix(),
-					"tier":     "small",
-					"type":     "chat",
-				},
-				{
-					"id":       "llmd-big",
-					"object":   "model",
-					"owned_by": "fluxibri",
-					"created":  time.Now().Unix(),
-					"tier":     "big",
-					"type":     "chat",
-				},
-				// Specialized Models (Code, Image, OCR)
-				{
-					"id":            "llmd-coding",
-					"object":        "model",
-					"owned_by":      "fluxibri",
-					"created":       time.Now().Unix(),
-					"tier":          "coding",
-					"type":          "chat",
-					"capabilities":  []string{"code-completion", "debugging", "refactoring"},
-					"backend":       "ollama",
-					"backend_model": viper.GetString("OLLAMA_CODING_MODEL"),
-					"energy_cost":   "medium",
-				},
-				{
-					"id":            "llmd-ocr",
-					"object":        "model",
-					"owned_by":      "fluxibri",
-					"created":       time.Now().Unix(),
-					"tier":          "ocr",
-					"type":          "multimodal",
-					"capabilities":  []string{"document-ocr", "table-extraction", "handwriting"},
-					"backend":       "ollama",
-					"backend_model": viper.GetString("OLLAMA_OCR_MODEL"),
-					"energy_cost":   "medium-high",
-				},
+			warnings := make([]string, 0)
+			models := make([]map[string]any, 0, 8)
+			now := time.Now()
+			if modelCatalog != nil {
+				if entries, err := modelCatalog.List(reqCtx); err != nil {
+					logging.Logger.Sugar().Warnw("model catalog partially available", "error", err)
+					warnings = append(warnings, err.Error())
+					for _, entry := range entries {
+						models = append(models, entry.AsOpenAIModel(now))
+					}
+				} else {
+					for _, entry := range entries {
+						models = append(models, entry.AsOpenAIModel(now))
+					}
+				}
 			}
 
-			// Add Stable Diffusion model if enabled
 			if viper.GetBool("STABLE_DIFFUSION_ENABLED") {
 				models = append(models, map[string]any{
 					"id":           "llmd-diffusion",
 					"object":       "model",
 					"owned_by":     "fluxibri",
-					"created":      time.Now().Unix(),
+					"created":      now.Unix(),
 					"tier":         "diffusion",
 					"type":         "image",
 					"capabilities": []string{"text-to-image", "image-to-image", "inpainting"},
@@ -487,7 +468,6 @@ func RunE() error {
 				})
 			}
 
-			// Add voice model if available
 			status := voice.StatusFromEnv()
 			modelID := status.ModelName
 			if modelID == "" {
@@ -505,13 +485,16 @@ func RunE() error {
 				"channels":    status.Channels,
 			}
 			models = append(models, voiceModel)
+			if issues := status.Issues(); len(issues) > 0 {
+				warnings = append(warnings, issues...)
+			}
 
 			resp := map[string]any{
 				"object": "list",
 				"data":   models,
 			}
-			if issues := status.Issues(); len(issues) > 0 {
-				resp["warnings"] = issues
+			if len(warnings) > 0 {
+				resp["warnings"] = warnings
 			}
 			body, _ := json.Marshal(resp)
 			ctx.Response.Header.SetContentType("application/json")
@@ -1134,6 +1117,35 @@ func runAPIServerHeartbeat(ctx context.Context, registry *discovery.RedisRegistr
 			}
 			cancel()
 		}
+	}
+}
+
+func buildStaticModelEntries() []modelcatalog.Entry {
+	return []modelcatalog.Entry{
+		newStaticEntry("llmd-micro", "micro", "chat", "orchestrator", viper.GetString("LLMD_MICRO_MODEL"), []string{"chat", "summaries"}, "low", "active", 0, 1),
+		newStaticEntry("llmd-small", "small", "chat", "orchestrator", viper.GetString("LLMD_SMALL_MODEL"), []string{"chat", "analysis"}, "medium", "on-request", 600, 0),
+		newStaticEntry("llmd-big", "big", "chat", "orchestrator", viper.GetString("LLMD_BIG_MODEL"), []string{"chat", "long-form"}, "high", "on-request", 900, 0),
+		newStaticEntry("llmd-coding", "coding", "chat", "ollama", viper.GetString("OLLAMA_CODING_MODEL"), []string{"code-completion", "function-calling"}, "medium", "on-request", 600, 0),
+		newStaticEntry("llmd-ocr", "ocr", "multimodal", "ollama", viper.GetString("OLLAMA_OCR_MODEL"), []string{"document-ocr", "table-extraction", "handwriting"}, "medium-high", "on-request", 900, 0),
+	}
+}
+
+func newStaticEntry(id, tier, modelType, backend, backendModel string, capabilities []string, energyCost, powerMode string, idleSeconds int, minReplicas int64) modelcatalog.Entry {
+	return modelcatalog.Entry{
+		ID:           id,
+		Tier:         tier,
+		Type:         modelType,
+		Backend:      backend,
+		BackendModel: backendModel,
+		OwnedBy:      "fluxibri",
+		Capabilities: capabilities,
+		EnergyCost:   energyCost,
+		Metadata: modelcatalog.Metadata{
+			PowerMode:          powerMode,
+			IdleTimeoutSeconds: idleSeconds,
+			MinReplicas:        minReplicas,
+			Source:             "static",
+		},
 	}
 }
 

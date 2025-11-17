@@ -21,6 +21,9 @@ metadata:
     device: cpu-gpu
     model-type: coding
     tier: big
+  annotations:
+    fluxibri.dev/power-mode: "on-request"
+    fluxibri.dev/idle-timeout-seconds: "600"
 spec:
   features:
     - TextGeneration
@@ -52,6 +55,9 @@ metadata:
     backend: ollama
     device: cpu-gpu
     model-type: general
+  annotations:
+    fluxibri.dev/power-mode: "on-request"
+    fluxibri.dev/idle-timeout-seconds: "600"
 spec:
   features:
     - TextGeneration
@@ -75,6 +81,9 @@ metadata:
     backend: ollama
     device: cpu-gpu
     model-type: general
+  annotations:
+    fluxibri.dev/power-mode: "on-request"
+    fluxibri.dev/idle-timeout-seconds: "300"
 spec:
   features:
     - TextGeneration
