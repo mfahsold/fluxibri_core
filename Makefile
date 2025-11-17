@@ -310,6 +310,56 @@ bootstrap: ## Only checks & minimal prep (no global installs)
 
 doctor: ## Run doctor checks
 	./scripts/doctor.sh
+
+# -------------------------------
+# Axera asset automation
+# -------------------------------
+
+AXERA_REMOTE ?=
+AXERA_BUNDLE ?=
+AXERA_MODEL ?=
+AXERA_REMOTE_ROOT ?=
+AXERA_COMPONENTS ?=
+AXERA_DRY_RUN ?=0
+AXERA_MODELS ?=
+AXERA_STRICT ?=1
+
+.PHONY: axera-refresh axera-validate
+
+axera-refresh:
+	@set -euo pipefail; \
+		if [ -z "$(AXERA_REMOTE)" ]; then echo "AXERA_REMOTE is required (e.g., codeai@192.168.1.13)" >&2; exit 1; fi; \
+		if [ -z "$(AXERA_BUNDLE)" ]; then echo "AXERA_BUNDLE is required (e.g., qwen3-0.6B-ax630c)" >&2; exit 1; fi; \
+		if [ -z "$(AXERA_MODEL)" ]; then echo "AXERA_MODEL is required (e.g., qwen3-0.6b)" >&2; exit 1; fi; \
+		ARGS=""; \
+		if [ -n "$(AXERA_REMOTE_ROOT)" ]; then ARGS="$$ARGS --remote-root $(AXERA_REMOTE_ROOT)"; fi; \
+		if [ -n "$(AXERA_COMPONENTS)" ]; then ARGS="$$ARGS --components $(AXERA_COMPONENTS)"; fi; \
+		if [ "$(AXERA_DRY_RUN)" = "1" ]; then ARGS="$$ARGS --dry-run"; fi; \
+		CMD="bash scripts/models/sync_axera_assets.sh --remote $(AXERA_REMOTE) --bundle $(AXERA_BUNDLE) --model $(AXERA_MODEL) $$ARGS"; \
+		echo "▶ $$CMD"; \
+		eval "$$CMD"; \
+		:
+	@$(MAKE) axera-validate AXERA_MODELS="$(AXERA_MODEL)" AXERA_STRICT=1
+
+axera-validate:
+	@set -euo pipefail; \
+		ARGS=""; \
+		if [ -n "$(AXERA_MODELS)" ]; then ARGS="$$ARGS --models $(AXERA_MODELS)"; fi; \
+		if [ "$(AXERA_STRICT)" = "1" ]; then ARGS="$$ARGS --strict"; fi; \
+		CMD="python3 scripts/models/check_axera_assets.py $$ARGS"; \
+		echo "▶ $$CMD"; \
+		eval "$$CMD"
+
+AXERA_CMD ?= status
+AXERA_ARGS ?=
+AXERA_WAIT_TIMEOUT ?= 360
+
+.PHONY: axera-kubeai
+axera-kubeai:
+	@set -euo pipefail; \
+		CMD="AXERA_MODEL=$(AXERA_MODEL) AXERA_WAIT_TIMEOUT=$(AXERA_WAIT_TIMEOUT) KUBEAI_NAMESPACE=$(KUBEAI_NAMESPACE) KUBECTL=$(KUBECTL) bash scripts/kubeai/axera_stack.sh $(AXERA_CMD) $(AXERA_ARGS)"; \
+		echo "▶ $$CMD"; \
+		eval "$$CMD"
 DEFAULT_GO_PACKAGES := $(shell scripts/checks/go_changed_packages.sh 2>/dev/null)
 ifeq ($(strip $(DEFAULT_GO_PACKAGES)),)
 DEFAULT_GO_PACKAGES := ./...

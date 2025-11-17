@@ -4,6 +4,8 @@
 
 All notable changes to this project will be documented in this file.
 
+<!-- markdownlint-disable MD007 MD025 MD030 -->
+
 - **Fix: raptor-mini model resource profile and scaling** (2025-11-14)
     - Increased `raptor-mini` KubeAI Model resourceProfile from `cpu-light:1` to `pi5-cpu:2` to improve throughput and reduce long-completion timeouts; increased `maxReplicas` and `scaleDownDelaySeconds` to keep pods warm during follow-up requests.
 
@@ -17,6 +19,10 @@ All notable changes to this project will be documented in this file.
   - Note: Helm release was `pending-upgrade`; re-run `./scripts/utils/monitoring_sync.sh` after it clears to reconcile chart values.
 
 -   **Docs**: Documented the monitoring troubleshooting flow (`deploy/k3s/monitoring/README.md`), calling out the Grafana init-container import script, the five-minute dashboard-sync CronJob, and the node-exporter hostNetwork removal so future operators can follow the same DRY/KISS process and watch the relevant `kubectl logs`/`port-forward` commands.
+
+-   **Tooling**: Added `make axera-refresh` + `make axera-kubeai` automation so the Axera PVC, resource profiles, and Model CRs can be refreshed, scaled, and benchmarked end-to-end. New scripts (`scripts/kubeai/axera_stack.sh`, `scripts/kubeai/axera_benchmark.py`) wire kubectl orchestration with an OpenAI-compatible latency/tokens harness, and the onboarding guide explains how to run deploy/scale/log/benchmark flows in one command.
+
+-   **Tooling**: `scripts/kubeai/axera_benchmark.py` now accepts `--output-log <file>` to append structured JSON summaries (timestamp, latencies, throughput) for every run, and the onboarding guide documents how to point the flag at `logs/ops/axera/*.jsonl` so incident reviews have ready-made metrics.
 
 -   **✅ KEDA HTTP Add-on Integration - Phase 3 COMPLETED** (2025-11-13)
     - **Objective**: Validate KEDA HTTP Add-on for scale-from-zero autoscaling of ComfyUI workloads

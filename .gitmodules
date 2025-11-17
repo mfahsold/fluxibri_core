@@ -6,3 +6,6 @@
 	path = third_party/llama.cpp
 	url = https://github.com/ggerganov/llama.cpp.git
 	branch = master
+[submodule "kubeai"]
+	path = kubeai
+	url = https://github.com/mfahsold/kubeai.git
