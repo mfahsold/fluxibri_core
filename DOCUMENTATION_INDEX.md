@@ -1,6 +1,6 @@
 # Fluxibri Documentation Index
 
-**Last Updated:** 2025-11-11
+**Last Updated:** 2025-11-18
 **Status:** Production K3s Cluster with KubeAI
 
 ---
@@ -51,6 +51,8 @@
 | **[DEPLOYMENT_PLAN_HYBRID.md](./DEPLOYMENT_PLAN_HYBRID.md)** | Production KubeAI + Experimental Petals strategy | ✅ Complete |
 | **[DEPLOYMENT_SUMMARY.md](./DEPLOYMENT_SUMMARY.md)** | What was deployed on 2025-11-10 | ✅ Current |
 | **[PRODUCTION_READY_DISTRIBUTED_INFERENCE.md](./PRODUCTION_READY_DISTRIBUTED_INFERENCE.md)** | Strategy rationale and hardware analysis | ✅ Complete |
+| **[docs/how-to/comfyui_Infrastructure_as_Code_Guide.md](docs/how-to/comfyui_Infrastructure_as_Code_Guide.md)** | Declarative ComfyUI deployment (KEDA + PVC workflow) | ✅ New |
+| **[docs/how-to/Service_Configuration_Automation.md](docs/how-to/Service_Configuration_Automation.md)** | Unified automation plan for KubeAI, n8n, ComfyUI | ✅ New |
 | **[HETEROGENEOUS_SWARM_DESIGN.md](./HETEROGENEOUS_SWARM_DESIGN.md)** | Original P2P distributed design (reference) | 📋 Reference |
 | **[docs/how-to/deploy/K3s_Worker_Node_Setup.md](docs/how-to/deploy/K3s_Worker_Node_Setup.md)** | Add additional Raspberry Pi / workstation workers to the K3s/KubeAI cluster | ✅ Updated |
 
@@ -81,6 +83,7 @@ User → Traefik Ingress → Service (OpenWebUI/N8N/ComfyUI)
 **Key Documents:**
 - [CLUSTER_ARCHITECTURE.md](./CLUSTER_ARCHITECTURE.md) - Full architecture
 - [CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md#%EF%B8%8F-current-infrastructure) - Current hardware
+- [docs/architecture/Service_Coordination_Playbook.md](docs/architecture/Service_Coordination_Playbook.md) - Resource guardrails for KubeAI, n8n, ComfyUI
 
 ### Experimental Architecture (Petals P2P)
 

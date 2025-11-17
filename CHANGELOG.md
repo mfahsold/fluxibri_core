@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Docs**: Documented the monitoring troubleshooting flow (`deploy/k3s/monitoring/README.md`), calling out the Grafana init-container import script, the five-minute dashboard-sync CronJob, and the node-exporter hostNetwork removal so future operators can follow the same DRY/KISS process and watch the relevant `kubectl logs`/`port-forward` commands.
 
+-   **Docs/Tooling**: Added `docs/how-to/Service_Configuration_Automation.md` (automation blueprint for KubeAI, n8n, ComfyUI) plus `scripts/ops/service_config_apply.sh` so operators can run the same Git-managed workflow locally (`--validate` runs smoke tests) without relying on GitHub Actions; linked the guide from the Service Coordination Playbook and Documentation Index.
+
 -   **Tooling**: Added `make axera-refresh` + `make axera-kubeai` automation so the Axera PVC, resource profiles, and Model CRs can be refreshed, scaled, and benchmarked end-to-end. New scripts (`scripts/kubeai/axera_stack.sh`, `scripts/kubeai/axera_benchmark.py`) wire kubectl orchestration with an OpenAI-compatible latency/tokens harness, and the onboarding guide explains how to run deploy/scale/log/benchmark flows in one command.
 
 -   **Tooling**: `scripts/kubeai/axera_benchmark.py` now accepts `--output-log <file>` to append structured JSON summaries (timestamp, latencies, throughput) for every run, and the onboarding guide documents how to point the flag at `logs/ops/axera/*.jsonl` so incident reviews have ready-made metrics.
