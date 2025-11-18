@@ -1,0 +1,57 @@
+fullnameOverride: depth-anything-v3
+namespaceOverride: kubeai-system
+
+image:
+  repository: 192.168.1.13:5000/depth-anything-v3
+  tag: latest
+  pullPolicy: Always
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 7860
+  annotations: {}
+
+ingress:
+  enabled: true
+  className: traefik
+  host: depth.fluxibri.lan
+  tls:
+    enabled: true
+    secretName: depth-anything-cert
+
+resources:
+  requests:
+    cpu: "2"
+    memory: 4Gi
+  limits:
+    cpu: "8"
+    memory: 8Gi
+
+tolerations: []
+nodeSelector: {}
+
+dataVolume:
+  storageClassName: local-path
+  size: 50Gi
+modelsVolume:
+  storageClassName: local-path
+  size: 150Gi
+
+huggingFaceSecret:
+  name: huggingface-token
+  key: token
+
+livenessProbe:
+  path: /
+  port: 7860
+  initialDelaySeconds: 120
+readinessProbe:
+  path: /
+  port: 7860
+  initialDelaySeconds: 60
+
+metrics:
+  enabled: true
+  port: 9100

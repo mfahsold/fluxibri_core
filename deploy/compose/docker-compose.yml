@@ -381,10 +381,10 @@ services:
     ports:
       - "${OPEN_WEBUI_PORT:-3000}:8080"
     environment:
-      # PHASE 1: Direct OpenAI-compatible integration (recommended)
-      # Configure Open WebUI to use Fluxibri's llm-d API server
-      OPENAI_API_BASE_URL: "http://api_server:8100/v1"
-      OPENAI_API_KEY: "dummy"  # llm-d doesn't require authentication
+      # Phase 2: Route Open WebUI directly through the KubeAI gateway endpoint
+      KUBEAI_ENDPOINT: "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}"
+      OPENAI_API_BASE_URL: "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}"
+      OPENAI_API_KEY: "${KUBEAI_API_KEY:-dummy}"  # Gateway enforces per-cluster auth
 
       # WebUI configuration
       WEBUI_NAME: "${WEBUI_NAME:-Fluxibri llm-d Gateway}"
@@ -415,8 +415,8 @@ services:
       SCARF_NO_ANALYTICS: "${SCARF_NO_ANALYTICS:-true}"
       DO_NOT_TRACK: "${DO_NOT_TRACK:-true}"
       ANONYMIZED_TELEMETRY: "${ANONYMIZED_TELEMETRY:-false}"
-      # Enable Ollama direct connection (for Phase 1 testing)
-      ENABLE_OLLAMA_API: "true"
+      # Optional: Direct Ollama connection remains available for local experiments
+      ENABLE_OLLAMA_API: "false"
       OLLAMA_BASE_URL: "http://ollama:11434"
 
       # ============================================================================

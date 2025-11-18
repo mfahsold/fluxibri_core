@@ -20,6 +20,100 @@
 - **Documentation Drift**: 50+ references to old IP ranges (192.168.2.x, now 192.168.1.x)
 - **Missing IaC Templates**: No complete Helm values for production deployment
 
+## CONTROL & DATA PLANE SNAPSHOT (2025-11-18)
+
+```
+Users → Open WebUI / n8n / ComfyUI / CLI
+  │
+  ▼
+Fluxibri API Server (:8100, OpenAI-compatible facade)
+  │ (session ULID, auth, rate limiting)
+  ▼
+Fluxibri Orchestrator (:9000, retrieval + policy)
+  │
+  ├─ Retriever + Warp-Core index
+  └─ Redis session + job queues
+  ▼
+Backend Router
+   ├─ KubeAI Gateway (https://kubeai.fluxibri.lan/openai/v1)
+   ├─ Ollama HTTP workers (legacy fallback)
+   └─ Petals/experimental nodes (opt-in)
+```
+
+| Layer | OSS / Managed Component | Fluxibri code that remains |
+|-------|-------------------------|----------------------------|
+| Inference Serving | **KubeAI gateway + model registry** | Orchestrator policy + tier selection |
+| Retrieval | Warp-Core today → **candidate: Qdrant/Weaviate Helm** | Custom rerank + compression research |
+| Automation | **n8n standard OpenAI node** | Glue nodes that talk to internal webhooks |
+| Observability | **OpenTelemetry + Langfuse** (planned) | ULID contract + guardrail metrics |
+
+### Implementation Path for Proven Components
+
+1. **Inference Serving → KubeAI-first**
+
+  - Flip `FLUXIBRI_BACKEND=kubeai` in `.env` and propagate via Helm values so every tier defaults to the gateway.
+  - Use KubeAI model CRDs (`deploy/k3s/kubeai-*`) as the single source of truth; delete duplicate model JSON in orchestrator config once parity tests pass.
+  - Enable KubeAI autoscaling policies (HPAs) and drain the bespoke worker pools; the orchestrator remains only for policy/reranking.
+  - Validation: run `./fluxibri ask`, Open WebUI chats, and n8n workflows while tailing `kubeai-system` logs to ensure all traffic flows through the gateway.
+
+2. **Retrieval → Qdrant (or Weaviate) Helm chart**
+
+  - Deploy Qdrant via official Helm chart into `fluxibri-data` namespace with persistent volumes.
+  - Implement a migration job that exports Warp-Core embeddings (AVQ/PQ) and re-ingests them using Qdrant collections; keep Warp-Core compression as an offline tool.
+  - Update retriever service to talk to Qdrant via gRPC/REST and keep rerank logic untouched.
+  - Validation: reuse existing retriever integration tests pointing at the new endpoint plus recall benchmarks (`tests/warp_recall_test.go`).
+
+3. **Automation → n8n stock OpenAI node**
+
+  - Replace hand-authored HTTP Request nodes with the maintained OpenAI node configured against `https://kubeai.fluxibri.lan/openai/v1`.
+  - Template the node credentials via n8n Credentials UI backed by Kubernetes Secrets/External Secrets; stop embedding API keys inside workflows.
+  - Ship a docker-compose profile for n8n so workflows can be rehearsed locally before syncing to K3s (`deploy/compose/docker-compose.n8n.yml`).
+  - Validation: run exported workflow JSON through `n8n export --all` and add a smoke test script under `scripts/test/test_n8n_workflow_quick.sh`.
+
+4. **Observability → OpenTelemetry + Langfuse**
+
+  - Instrument API server + orchestrator with OTLP exporters (headers already supported via Viper); send traces to the platform’s collector.
+  - Use Langfuse SDK in the API server to record prompt/response/session metadata instead of hand-managed Redis ULID logs.
+  - Update docs/how-to guides so operators view sessions in Langfuse dashboards rather than grepping logs.
+  - Validation: `make test-quick` already runs logging tests; extend with OTLP mock to ensure spans are emitted.
+
+5. **Configuration → Helm values + External Secrets**
+
+  - Move the canonical endpoints/ports from `.env` into Helm values and render them into Kustomize bases via `envsubst` or Helm templating.
+  - Introduce External Secrets Operator so secrets live in Vault/1Password/SOPS instead of `.env.local` duplication.
+  - Provide a short `values.prod.yaml` + `values.dev.yaml` exemplar that consumers can override without editing manifests.
+  - Validation: `make kustomize-lint` plus `helm template` diffing ensures no drift, and pre-commit forbids plaintext secrets.
+
+### Verification Matrix & Near-term Next Steps
+
+| Track | Verification Step | Owner Hint |
+|-------|-------------------|------------|
+| KubeAI-first inference | Run `./fluxibri ask` + Open WebUI + n8n flows while watching `kubectl logs -n kubeai-system deploy/kubeai-gateway` to confirm every request lands on the gateway. | Platform |
+| Retrieval migration | Execute `tests/warp_recall_test.go` and the retriever integration suite against Qdrant; compare recall vs Warp-Core baselines. | Retrieval |
+| Automation swap | Export/import the canonical n8n workflow using the OpenAI node; validate via `scripts/test/test_n8n_workflow_quick.sh`. | Automation |
+| Observability | Point OTLP exporter at a mock collector (otelcol-contrib helm chart) and confirm Langfuse receives traces for sample sessions. | Observability |
+| Config templating | `helm template deploy/k3s` with `values.dev.yaml` and `values.prod.yaml` and diff outputs; ensure External Secrets references resolve. | Infra |
+
+After each track validates, promote the changes into the IaC repo, then deprecate the legacy components (e.g., Warp-Core persistence, custom HTTP nodes).
+
+### Depth-Anything-v3 Service Research
+
+- **Upstream reference**: `Depth-Anything-V3` by IDEA Research (GitHub: `DepthAnything/Depth-Anything-V3`, Hugging Face hub `depth-anything/Depth-Anything-V3-Large`).
+- **Runtime**: PyTorch + ONNX export support. CPU inference is slow; GPU (CUDA 11.8+) recommended. Model weights ≈ 1.5 GB.
+- **Integration plan**:
+  1. Package as a standalone microservice using the official Dockerfile (Torch + FastAPI) or convert to ONNX and run via Triton.
+  2. Expose gRPC/REST endpoint (e.g., `/v1/depth`) returning 16-bit depth maps plus normalized PNG preview.
+  3. Deploy via K3s Helm chart with GPU node selector; mount model weights via PVC shared with other vision models.
+  4. Add a minimal client in ComfyUI/Open WebUI (Images tab) so users can request depth maps alongside image generations.
+  5. Observability: emit Prometheus metrics for inference latency and queue depth; reuse Langfuse trace IDs for correlation.
+- **Open questions**: choose between Triton vs native PyTorch runtime; confirm if KubeAI should orchestrate this model or if it stays as an auxiliary vision service.
+
+Low-hanging DRY actions executed on 2025-11-18:
+1. Canonicalized documentation around the shared control/data plane and recorded the ingress URL (`https://kubeai.fluxibri.lan/openai/v1`) as the single external contract for all services (mirrors `.env.example`).
+2. Captured the first OSS substitution matrix so future work can focus on swapping retrieval + telemetry without bespoke rewrites.
+
+These changes keep the inventory synchronized with `.env.example` (which now ships with the canonical endpoint) and make it explicit that KubeAI is the default backend, not an optional add-on.
+
 ---
 
 ## 1. OPEN WEBUI CONFIGURATION

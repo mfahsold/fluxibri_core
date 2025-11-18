@@ -502,6 +502,8 @@ func Load() {
 	viper.SetDefault("MODEL_CATALOG_KUBECONFIG", "")
 	viper.SetDefault("MODEL_CATALOG_NAMESPACES", []string{"kubeai-system"})
 	viper.SetDefault("MODEL_CATALOG_CACHE_TTL", "30s")
+	viper.SetDefault("KUBEAI_ENDPOINT", "https://kubeai.fluxibri.lan/openai/v1")
+	viper.SetDefault("KUBEAI_API_KEY", "")
 
 	// =========================================================================
 	// HTTP & gRPC Timeout Configuration (Phase 2 - Configuration Refactoring)
@@ -547,7 +549,7 @@ func Load() {
 	viper.SetDefault("STREAM_FLUSH_INTERVAL_MS", 120)
 	viper.SetDefault("STREAM_FLUSH_CHARS", 64)
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
-	viper.SetDefault("FLUXIBRI_BACKEND", "localai")
+	viper.SetDefault("FLUXIBRI_BACKEND", "kubeai")
 
 	// llm-d Gateway configuration (Phase 3 distributed inference)
 	viper.SetDefault("LLMD_ENABLED", false)

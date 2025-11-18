@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "depth-anything-v3.fullname" . }}
+  namespace: {{ include "depth-anything-v3.namespace" . }}
+  labels:
+    app.kubernetes.io/name: depth-anything
+    app.kubernetes.io/component: inference
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: depth-anything
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: depth-anything
+    spec:
+  {{- with .Values.nodeSelector }}
+  nodeSelector:
+{{ toYaml . | indent 8 }}
+  {{- end }}
+  {{- with .Values.tolerations }}
+  tolerations:
+{{ toYaml . | indent 8 }}
+  {{- end }}
+      containers:
+        - name: depth-anything
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          env:
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.huggingFaceSecret.name }}
+                  key: {{ .Values.huggingFaceSecret.key }}
+          resources:
+{{ toYaml .Values.resources | indent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: models
+              mountPath: /models
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.livenessProbe.path }}
+              port: {{ .Values.livenessProbe.port }}
+            initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.readinessProbe.path }}
+              port: {{ .Values.readinessProbe.port }}
+            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "depth-anything-v3.fullname" . }}-data
+        - name: models
+          persistentVolumeClaim:
+            claimName: {{ include "depth-anything-v3.fullname" . }}-models
