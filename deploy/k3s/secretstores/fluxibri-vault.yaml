@@ -1,0 +1,24 @@
+---
+# ClusterSecretStore backed by an in-cluster Kubernetes Secret.
+# Replace this with Vault/1Password/SOPS for production deployments.
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: fluxibri-vault
+  labels:
+    app: secrets-backbone
+spec:
+  provider:
+    kubernetes:
+      server:
+        url: https://kubernetes.default.svc
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          namespace: kube-system
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: external-secrets-kube-api
+          namespace: external-secrets
+      remoteNamespace: kube-system

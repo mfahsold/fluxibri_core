@@ -10,17 +10,38 @@ This guide extends the n8n automation stack to call the KubeAI endpoint (`https:
 
 KubeAI now requires an API key for OpenAI-compatible traffic. Instead of hand-editing `.env.local`, provision the key centrally and let the [External Secrets Operator](https://external-secrets.io/) sync it into the cluster.
 
-1. **Store the key** in the upstream secret store backing the `fluxibri-vault` ClusterSecretStore (1Password, HashiCorp Vault, SOPS, etc.). Use the path `kubeai/api-gateway` with property `apiKey`.
-2. **Apply the ExternalSecret** defined in `deploy/k3s/bases/n8n/n8n-kubeai-api-key-external-secret.yaml`:
+1. **Apply the ClusterSecretStore** (placeholder backend lives at `deploy/k3s/secretstores/fluxibri-vault.yaml`):
+
+  ```bash
+  kubectl apply -f deploy/k3s/secretstores/fluxibri-vault.yaml
+  kubectl get clustersecretstore fluxibri-vault -o yaml
+  ```
+
+  The manifest currently uses the chart’s `fake` provider with a randomly generated key (`sk-live-6eae55c410da5085e73de781695942be`) for local testing. Swap it for your real Vault/1Password/SOPS configuration before production.
+
+1. **Change or rotate the key** by editing the same file (or running `kubectl edit clustersecretstore fluxibri-vault`) and updating the `apiKey` field inside the JSON blob. Re-apply the manifest to persist the change:
+
+  ```bash
+  sed -i 's/sk-live-[^"\n]*/sk-live-REPLACE_ME/' deploy/k3s/secretstores/fluxibri-vault.yaml
+  kubectl apply -f deploy/k3s/secretstores/fluxibri-vault.yaml
+  ```
+
+1. **Force dependent secrets to refresh** after a rotation:
+
+  ```bash
+  kubectl annotate externalsecret -n kubeai-system n8n-kubeai-api-key force-sync=$(date +%s) --overwrite
+  kubectl get secret n8n-kubeai-api-key -n kubeai-system -o yaml
+  ```
+
+1. **(Re)apply the ExternalSecret and verify sync**:
+
   ```bash
   kubectl apply -f deploy/k3s/bases/n8n/n8n-kubeai-api-key-external-secret.yaml
-  ```
-3. **Verify sync**:
-  ```bash
   kubectl get externalsecret n8n-kubeai-api-key -n kubeai-system
   kubectl get secret n8n-kubeai-api-key -n kubeai-system -o yaml
   ```
-4. The Deployment automatically mounts this key into the `KUBEAI_API_KEY` environment variable which the ConfigMap-driven credential reads via the expression `={{ $env.KUBEAI_API_KEY }}`. Rotating the upstream secret causes the ExternalSecret to refresh within ~1 hour.
+
+The Deployment automatically mounts this key into the `KUBEAI_API_KEY` environment variable which the ConfigMap-driven credential reads via the expression `={{ $env.KUBEAI_API_KEY }}`. Rotating the upstream secret causes the ExternalSecret to refresh within ~1 hour.
 
 The standard n8n secrets (`N8N_BASIC_AUTH_*`, `N8N_ENCRYPTION_KEY`, Postgres creds) continue to live in `deploy/k3s/bases/n8n/n8n-config.yaml` and `n8n-secret`. Quickstart still bootstraps those for local development.
 
@@ -102,6 +123,7 @@ Choose one of two testing paths:
 1. Verify the OpenAI node returns a `choices[0].message.content`.
 1. Check n8n execution log for success.
 1. Confirm usage recorded in KubeAI metrics.
+
 ### B. CLI Automation (New)
 
 Use the helper script to copy, import, and optionally execute the workflow directly inside the pod:

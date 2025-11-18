@@ -24,7 +24,7 @@ This runbook operationalizes the plan captured in `CODEBASE_CONFIGURATION_INVENT
 
 ```yaml
 # deploy/k3s/qdrant/qdrant-external-secret.yaml
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: qdrant-credentials
