@@ -40,6 +40,7 @@
 **/docker-compose*
 **/compose*
 **/Dockerfile*
+!cmd/axera-worker/Dockerfile
 
 # Dependencies and caches
 **/node_modules
@@ -47,6 +48,8 @@
 **/.pytest_cache
 **/.cache
 .cache/
+**/.venv
+.venv/
 **/*.pyc
 **/*.pyo
 
@@ -78,6 +81,9 @@ docs/examples/
 # Test fixtures and large test data
 **/testdata
 **/fixtures
+
+# Large model assets (kept outside Docker contexts)
+models/
 
 # Charts and deployment configs not needed for build
 **/charts

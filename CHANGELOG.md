@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Fix**: Hardened the Axera worker startup by auto-detecting `tokens_embed_size` from the embedding weight file (fallback still overrideable via `AXERA_TOKENS_EMBED_SIZE`) and documenting the new knobs in `docs/how-to/deploy/Axera_NPU_Model_Onboarding.md`, preventing `embed_selector.Init` crashes on Qwen3-0.6B where the dimension is 1,024 instead of the previous 2,048 default.
 
+-   **Fix**: Ported the Axera worker’s preflight logic from the `cmd/axera_gguf_inference.py` example—`npu_process.py` now mirrors the AxeraEngine init strategies (usrworker warm-up, direct init, reset+retry) by compiling a tiny diagnostic inside the container when `AXERA_SDK_ROOT` is mounted, and the Docker image ships `g++` so the helper can call `AX_SYS_Init()`/`AX_ENGINE_Init()` before launching the vendor binary; the onboarding guide explains the new `AXERA_INIT_PRECHECK*`/`AXERA_SDK_ROOT` knobs.
+
 -   **Tooling**: Added `make axera-refresh` + `make axera-kubeai` automation so the Axera PVC, resource profiles, and Model CRs can be refreshed, scaled, and benchmarked end-to-end. New scripts (`scripts/kubeai/axera_stack.sh`, `scripts/kubeai/axera_benchmark.py`) wire kubectl orchestration with an OpenAI-compatible latency/tokens harness, and the onboarding guide explains how to run deploy/scale/log/benchmark flows in one command.
 
 -   **Tooling**: `scripts/kubeai/axera_benchmark.py` now accepts `--output-log <file>` to append structured JSON summaries (timestamp, latencies, throughput) for every run, and the onboarding guide documents how to point the flag at `logs/ops/axera/*.jsonl` so incident reviews have ready-made metrics.

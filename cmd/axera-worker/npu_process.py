@@ -41,10 +41,12 @@ import json
 import logging
 import os
 import select
+import shutil
 import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -248,6 +250,15 @@ class Qwen3NPUBridge:
         self.tokenizer_process: Optional[TokenizerProcess] = None
         self.npu_process: Optional[subprocess.Popen[str]] = None
         self.initialized = False
+
+        self.initializer: Optional[AxeraInitializer] = None
+        try:
+            self.initializer = AxeraInitializer()
+            self.initializer.ensure_ready()
+        except Exception as exc:  # pylint: disable=broad-except
+            if self.initializer and self.initializer.strict:
+                raise
+            logging.warning("Axera preflight failed (%s); continuing without it", exc)
 
         if env_bool("AXERA_AUTOSTART_TOKENIZER", False):
             try:
@@ -498,6 +509,211 @@ class Qwen3NPUBridge:
                 self.npu_process.kill()
         if self.tokenizer_process:
             self.tokenizer_process.stop()
+        if self.initializer:
+            self.initializer.stop()
+
+
+# ------------------------------------------------------------------------------
+# Axera preflight (mirrors cmd/axera_gguf_inference AxeraEngine strategies)
+# ------------------------------------------------------------------------------
+
+
+class AxeraInitializer:
+    """Best-effort NPU preflight modeled after the standalone AxeraEngine example."""
+
+    def __init__(self) -> None:
+        self.enabled = env_bool("AXERA_INIT_PRECHECK", True)
+        self.strict = env_bool("AXERA_INIT_PRECHECK_STRICT", False)
+        sdk_default = Path(os.getenv("AXERA_SDK_ROOT", "/axera-sdk"))
+        self.sdk_root = env_path("AXERA_SDK_ROOT", sdk_default)
+        self.include_dir = (self.sdk_root / "include") if self.sdk_root else None
+        self.lib_dir = (self.sdk_root / "lib") if self.sdk_root else None
+        self.exec_timeout = env_int("AXERA_INIT_EXEC_TIMEOUT", 5)
+        self.worker_cmd = env_path("AXERA_USRWORKER_CMD", Path("/usr/bin/axcl/axcl_run_usrworker"))
+        self.worker_binary = env_path(
+            "AXERA_USRWORKER_BINARY",
+            Path("/usr/bin/axcl/usrworker/sample_usrworker"),
+        )
+        self.worker_wait = env_int("AXERA_USRWORKER_WAIT_SECONDS", 2)
+        self.worker_process: Optional[subprocess.Popen[str]] = None
+
+    def ensure_ready(self) -> None:
+        if not self.enabled:
+            logging.info("Axera preflight disabled via AXERA_INIT_PRECHECK=0")
+            return
+
+        if not self._can_compile():
+            message = "g++ or Axera SDK headers not available; skipping preflight"
+            if self.strict:
+                raise RuntimeError(message)
+            logging.warning(message)
+            return
+
+        strategies = [
+            ("worker", self._strategy_worker),
+            ("direct", self._strategy_direct),
+            ("reset", self._strategy_reset),
+        ]
+
+        for name, strategy in strategies:
+            try:
+                logging.info("Axera preflight: attempting %s strategy", name)
+                if strategy():
+                    logging.info("Axera preflight %s strategy succeeded", name)
+                    return
+            except Exception as exc:  # pylint: disable=broad-except
+                logging.debug("Axera preflight %s strategy failed: %s", name, exc)
+
+        message = "All Axera preflight strategies failed"
+        if self.strict:
+            raise RuntimeError(message)
+        logging.warning("%s; continuing without preflight", message)
+
+    def stop(self) -> None:
+        if self.worker_process and self.worker_process.poll() is None:
+            logging.info("Stopping Axera usrworker helper")
+            self.worker_process.terminate()
+            try:
+                self.worker_process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.worker_process.kill()
+
+    # ------------------------------------------------------------------
+    # Strategies
+    # ------------------------------------------------------------------
+
+    def _strategy_worker(self) -> bool:
+        if not self.worker_cmd or not self.worker_binary:
+            return False
+        if not self.worker_cmd.exists() or not self.worker_binary.exists():
+            logging.debug(
+                "Usrworker binary (%s) or helper (%s) missing", self.worker_binary, self.worker_cmd
+            )
+            return False
+
+        cmd = [
+            str(self.worker_cmd),
+            "--usrworker",
+            str(self.worker_binary),
+        ]
+        self.worker_process = subprocess.Popen(  # noqa: S603
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        time.sleep(max(self.worker_wait, 1))
+        return self._call_npu_init()
+
+    def _strategy_direct(self) -> bool:
+        return self._call_npu_init()
+
+    def _strategy_reset(self) -> bool:
+        if self._call_npu_reset() != 0:
+            return False
+        time.sleep(1)
+        return self._call_npu_init()
+
+    # ------------------------------------------------------------------
+    # Low-level helpers
+    # ------------------------------------------------------------------
+
+    def _call_npu_init(self) -> bool:
+        code = r"""
+#include <cstring>
+#include "ax_engine_api.h"
+#include "ax_sys_api.h"
+
+int main() {
+    AX_S32 sys_ret = AX_SYS_Init();
+    if (sys_ret != 0) {
+        return sys_ret;
+    }
+
+    AX_ENGINE_NPU_ATTR_T attr;
+    memset(&attr, 0, sizeof(attr));
+    attr.eHardMode = AX_ENGINE_VIRTUAL_NPU_DISABLE;
+
+    AX_S32 ret = AX_ENGINE_Init(&attr);
+    AX_ENGINE_Deinit();
+    AX_SYS_Deinit();
+    return ret;
+}
+"""
+        return self._compile_and_run(code, ["-lax_engine", "-lax_sys"]) == 0
+
+    def _call_npu_reset(self) -> int:
+        code = r"""
+#include "ax_engine_api.h"
+int main() {
+    AX_ENGINE_NPUReset();
+    return 0;
+}
+"""
+        return self._compile_and_run(code, ["-lax_engine"])
+
+    def _compile_and_run(self, code: str, libs: List[str]) -> int:
+        if not self.include_dir or not self.lib_dir:
+            return -1
+
+        include_dir = self.include_dir
+        lib_dir = self.lib_dir
+
+        with tempfile.NamedTemporaryFile("w", suffix=".cpp", delete=False) as tmp_cpp:
+            tmp_cpp.write(code)
+            cpp_path = Path(tmp_cpp.name)
+
+        bin_path = cpp_path.with_suffix("")
+        compile_cmd = [
+            "g++",
+            "-std=c++14",
+            "-O2",
+            "-o",
+            str(bin_path),
+            str(cpp_path),
+            f"-I{include_dir}",
+            f"-L{lib_dir}",
+            f"-Wl,-rpath,{lib_dir}",
+        ] + libs
+
+        try:
+            subprocess.run(compile_cmd, capture_output=True, check=True, text=True)  # noqa: S603
+        except subprocess.CalledProcessError as exc:
+            logging.debug("Axera preflight compile failed: %s", exc.stderr)
+            cpp_path.unlink(missing_ok=True)
+            bin_path.unlink(missing_ok=True)
+            return -1
+
+        env = os.environ.copy()
+        existing_ld = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = f"{lib_dir}:{existing_ld}" if existing_ld else str(lib_dir)
+
+        try:
+            result = subprocess.run(  # noqa: S603
+                [str(bin_path)],
+                capture_output=True,
+                text=True,
+                timeout=self.exec_timeout,
+                env=env,
+            )
+            if result.stdout.strip():
+                logging.debug("Axera preflight stdout: %s", result.stdout.strip())
+            if result.stderr.strip():
+                logging.debug("Axera preflight stderr: %s", result.stderr.strip())
+            return result.returncode
+        except subprocess.SubprocessError as exc:
+            logging.debug("Axera preflight helper failed: %s", exc)
+            return -1
+        finally:
+            cpp_path.unlink(missing_ok=True)
+            bin_path.unlink(missing_ok=True)
+
+    def _can_compile(self) -> bool:
+        if not shutil.which("g++"):
+            return False
+        if not self.sdk_root or not self.include_dir or not self.lib_dir:
+            return False
+        return self.include_dir.exists() and self.lib_dir.exists()
 
 
 # ------------------------------------------------------------------------------

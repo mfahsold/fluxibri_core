@@ -1,7 +1,7 @@
 ---
 title: "Axera NPU Model Onboarding"
 summary: "How we fetch, validate, containerize, and expose the Axera-packaged Qwen3 models inside the Fluxibri / KubeAI stack."
-updated: 2025-11-17
+updated: 2025-11-18
 ---
 
 ## 1. Acquire the vendor package
@@ -171,6 +171,17 @@ the pod.
    - `AXERA_TOKENIZER_ALLOW_SLOW_FALLBACK` keeps the startup resilient—when a fast tokenizer load explodes, the script automatically retries with `use_fast=False` and logs the downgrade.
    - Point Hugging Face’s cache to the PVC by adding `HF_HOME=/model/tokenizer/.cache` (preferred) plus `TRANSFORMERS_CACHE=/model/tokenizer/.cache`. This matches the caching guidance from Hugging Face’s installation docs.[^hf-cache]
    - Embedding metadata: the worker now auto-detects `tokens_embed_size` by dividing the `model.embed_tokens.weight.*` file size by `AXERA_TOKENS_EMBED_NUM` (default `151936`) and `AXERA_EMBED_DTYPE_BYTES` (default `2`, matching bfloat16). Override `AXERA_TOKENS_EMBED_SIZE` when porting models with custom dims, or bump `AXERA_EMBED_DTYPE_BYTES` if you swap to fp32/uint8 payloads.
+5. **NPU preflight (mirrors `cmd/axera_gguf_inference.py`):** the updated `npu_process.py` now warms up the Axera firmware using the same strategies as the standalone AxeraEngine example (start `axcl_run_usrworker`, direct init, reset+init). Mount the Axera SDK headers/libs into the pod (e.g., bind `/home/codeai/ax-llm/build/msp_3.6.2/out` to `/axera-sdk`) and set:
+
+   ```bash
+   AXERA_SDK_ROOT=/axera-sdk
+   AXERA_INIT_PRECHECK=1            # default, set 0 to skip
+   AXERA_INIT_PRECHECK_STRICT=1     # optional: fail fast when preflight cannot compile
+   AXERA_USRWORKER_CMD=/usr/bin/axcl/axcl_run_usrworker
+   AXERA_USRWORKER_BINARY=/usr/bin/axcl/usrworker/sample_usrworker
+   ```
+
+   The helper compiles a tiny diagnostic (`AX_SYS_Init` → `AX_ENGINE_Init` → `AX_ENGINE_Deinit`) inside the container. Install `g++` in the base image (already baked into `fluxibri-axera-worker`) and ensure the SDK’s `include/` and `lib/` folders are world-readable. When strict mode is disabled, the worker logs a warning but still boots even if the SDK mount is missing.
 
 ## 5. Wire into KubeAI / Fluxibri
 

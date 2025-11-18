@@ -38,8 +38,7 @@ RUN apt-get update && \
       libgomp1 \
       wget \
       curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && pip3 install --no-cache-dir transformers sentencepiece torch --index-url https://download.pytorch.org/whl/cpu
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/axera-worker
 
