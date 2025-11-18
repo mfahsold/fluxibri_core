@@ -7,7 +7,7 @@
     "kubeai": {
       "type": "openai",
       "name": "KubeAI",
-      "base_url": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1",
+  "base_url": "https://kubeai.fluxibri.lan/openai/v1",
       "api_key": ""
     }
   },

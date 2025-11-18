@@ -47,7 +47,7 @@ data:
   N8N_DEFAULT_LOCALE: "en"
 
   # KubeAI Integration (NEW!)
-  KUBEAI_ENDPOINT: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+  KUBEAI_ENDPOINT: "https://kubeai.fluxibri.lan/openai/v1"
   KUBEAI_DEFAULT_MODEL: "qwen2-5-7b"
   KUBEAI_AXERA_MODEL: "qwen3-axera-1-7b"
 
@@ -60,7 +60,7 @@ data:
           "__name": "KubeAI Local Models",
           "__description": "OpenAI-compatible endpoint for KubeAI local models (auto-configured via ConfigMap)",
           "apiKey": "not-needed-kubeai-does-not-validate",
-          "baseURL": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+          "baseURL": "https://kubeai.fluxibri.lan/openai/v1"
         }
       }
     }

@@ -129,7 +129,7 @@ show_status() {
         info "Testing KubeAI endpoint from n8n pod..."
         kubectl exec -n "$NAMESPACE" "$POD" -- \
             wget -q -O- --timeout=3 \
-            http://kubeai.kubeai-system.svc.cluster.local/openai/v1/models 2>/dev/null | \
+            https://kubeai.fluxibri.lan/openai/v1/models 2>/dev/null | \
             head -c 200 && echo "..." || warn "KubeAI endpoint unreachable"
         echo ""
     fi

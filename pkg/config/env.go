@@ -113,6 +113,15 @@ func RepoRoot() string {
 	return repoRoot()
 }
 
+// needsLlamaArtifacts reports whether the current backend selection still relies
+// on locally built llama.cpp archives. Empty/unspecified values default to the
+// historical llama.cpp backend so existing developer environments keep working
+// without additional configuration.
+func needsLlamaArtifacts() bool {
+	backend := strings.ToLower(strings.TrimSpace(FluxibriBackend()))
+	return backend == "" || backend == "llama.cpp"
+}
+
 // WriteLlamaEnv writes CGO flags to local_env/llama_env.sh. The file can be
 // sourced by shell scripts so manual builds use the same configuration as the Go
 // CLI. The helper now ignores the GOARCH environment variable and always uses
@@ -634,12 +643,16 @@ func WriteONNXEnv() error {
 var writeONNXEnv = WriteONNXEnv
 
 func WriteLocalEnv() error {
-	if err := WriteLlamaEnv(); err != nil {
-		// Fall back gracefully when llama env is unavailable (e.g., in
-		// headless CI or minimal dev containers). Downstream code can still
-		// use ONNX or network backends, and unit tests that rely on llama can
-		// stub writeLocalEnv.
-		logging.Logger.Sugar().Warnf("WriteLlamaEnv failed: %v (continuing with ONNX env)", err)
+	if needsLlamaArtifacts() {
+		if err := WriteLlamaEnv(); err != nil {
+			// Fall back gracefully when llama env is unavailable (e.g., in
+			// headless CI or minimal dev containers). Downstream code can still
+			// use ONNX or network backends, and unit tests that rely on llama can
+			// stub writeLocalEnv.
+			logging.Logger.Sugar().Warnf("WriteLlamaEnv failed: %v (continuing with ONNX env)", err)
+		}
+	} else {
+		logging.Logger.Sugar().Debugf("Skipping WriteLlamaEnv for backend %q", FluxibriBackend())
 	}
 	return writeONNXEnv()
 }
@@ -977,8 +990,12 @@ func ValidateVars(vars map[string]string) error {
 // lifting to CheckLlamaEnv for the C libraries and then confirms the
 // `redis-stack` container reports a healthy status.
 func CheckPrerequisites(ctx context.Context) error {
-	if err := CheckLlamaEnv(ctx); err != nil {
-		return err
+	if needsLlamaArtifacts() {
+		if err := CheckLlamaEnv(ctx); err != nil {
+			return err
+		}
+	} else {
+		logging.Logger.Sugar().Debugf("Skipping CheckLlamaEnv for backend %q", FluxibriBackend())
 	}
 
 	ff := viper.GetString("FFMPEG_PATH")

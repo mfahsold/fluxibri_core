@@ -62,7 +62,7 @@ spec:
               protocol: TCP
           env:
             - name: OPENAI_API_BASE_URL
-              value: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+              value: "https://kubeai.fluxibri.lan/openai/v1"
             - name: OPENAI_API_KEY
               value: "sk-dummy"
             - name: ENABLE_SIGNUP

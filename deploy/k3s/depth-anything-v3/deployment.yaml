@@ -1,0 +1,87 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: depth-anything-v3
+  namespace: kubeai-system
+  labels:
+    app: depth-anything-v3
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: depth-anything-v3
+  template:
+    metadata:
+      labels:
+        app: depth-anything-v3
+    spec:
+      containers:
+      - name: depth-anything
+        image: 192.168.1.13:5000/depth-anything-v3:latest
+        imagePullPolicy: Always
+
+        ports:
+        - containerPort: 7860
+          name: gradio
+          protocol: TCP
+
+        env:
+        - name: MODEL_SIZE
+          value: "small"
+        - name: GRADIO_SERVER_NAME
+          value: "0.0.0.0"
+        - name: GRADIO_SERVER_PORT
+          value: "7860"
+        - name: MODEL_PATH
+          value: "/models"
+        - name: OUTPUT_PATH
+          value: "/outputs"
+        - name: UPLOAD_PATH
+          value: "/uploads"
+
+        resources:
+          requests:
+            cpu: "2"
+            memory: 4Gi
+          limits:
+            cpu: "8"
+            memory: 8Gi
+
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: outputs
+          mountPath: /outputs
+        - name: uploads
+          mountPath: /uploads
+
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 7860
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 7860
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: depth-anything-models
+      - name: outputs
+        persistentVolumeClaim:
+          claimName: depth-anything-outputs
+      - name: uploads
+        emptyDir: {}

@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: depth-anything-v3
+  namespace: kubeai-system
+  labels:
+    app: depth-anything-v3
+spec:
+  type: ClusterIP
+  selector:
+    app: depth-anything-v3
+  ports:
+  - port: 7860
+    targetPort: 7860
+    protocol: TCP
+    name: gradio

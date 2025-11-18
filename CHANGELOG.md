@@ -13,6 +13,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Tooling**: Added a `kustomize-lint` pre-commit hook plus a reusable installer script (`scripts/install/install_kustomize_tools.sh`) so `kustomize` and `kubeconform` are auto-provisioned before linting the dev/prod overlays; CI now exercises the same `make kustomize-lint` target to keep manifests drift-free.
 
+-   **Tooling**: `fluxibri` now skips llama.cpp prerequisite checks and `local_env/llama_env.sh` generation whenever `FLUXIBRI_BACKEND` isn’t `llama.cpp`, so KubeAI/Ollama-only stacks can run without compiling llama libraries while legacy CGO builds keep the existing safeguards.
+
 - Monitoring: Stabilized Prometheus on mixed arch cluster
   - Fixed `.env.local` formatting issues causing `monitoring_sync.sh` to fail; added Prometheus pin + storage vars (`FLUXIBRI_MON_PROM_NODE_HOSTNAME`, `FLUXIBRI_MON_PROM_STORAGE_CLASS`, `FLUXIBRI_MON_PROM_STORAGE_SIZE`).
   - Patched Prometheus CR to pin to `codeai-fluxibriserver`, add PVC (20Gi, `local-path`), and tolerate GPU taints (`nvidia.com/gpu`, `amd.com/gpu`).
@@ -29,6 +31,8 @@ All notable changes to this project will be documented in this file.
 -   **Tooling**: Added `make axera-refresh` + `make axera-kubeai` automation so the Axera PVC, resource profiles, and Model CRs can be refreshed, scaled, and benchmarked end-to-end. New scripts (`scripts/kubeai/axera_stack.sh`, `scripts/kubeai/axera_benchmark.py`) wire kubectl orchestration with an OpenAI-compatible latency/tokens harness, and the onboarding guide explains how to run deploy/scale/log/benchmark flows in one command.
 
 -   **Tooling**: `scripts/kubeai/axera_benchmark.py` now accepts `--output-log <file>` to append structured JSON summaries (timestamp, latencies, throughput) for every run, and the onboarding guide documents how to point the flag at `logs/ops/axera/*.jsonl` so incident reviews have ready-made metrics.
+
+-   **Infrastructure/Docs**: Consolidated the Open WebUI seeding flow into the `deploy/k3s/bases/openwebui` Kustomize base—moved the pipelines PVC and seed job there, replaced the legacy manifest with a pointer stub, refreshed every IaC/deployment guide and inventory to cite the new canonical JSON + job, and reran `make kustomize-lint` to confirm the dev/prod overlays stay valid.
 
 -   **✅ KEDA HTTP Add-on Integration - Phase 3 COMPLETED** (2025-11-13)
     - **Objective**: Validate KEDA HTTP Add-on for scale-from-zero autoscaling of ComfyUI workloads

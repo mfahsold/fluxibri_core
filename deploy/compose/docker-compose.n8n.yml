@@ -1,0 +1,16 @@
+version: "3.8"
+
+# Convenience wrapper to launch just the n8n + PostgreSQL automation stack
+# without bringing up the full Fluxibri compose profile set.
+# Usage:
+#   docker compose -f docker-compose.n8n.yml --env-file ../../.env up -d
+services:
+  postgres-n8n:
+    extends:
+      file: docker-compose.yml
+      service: postgres-n8n
+
+  n8n:
+    extends:
+      file: docker-compose.yml
+      service: n8n

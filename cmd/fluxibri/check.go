@@ -68,6 +68,7 @@ func runCheck(strict, verbose bool) error {
 		return err
 	}
 	config.NormalizeModelEnv()
+	needLlama := strings.EqualFold(config.FluxibriBackend(), "llama.cpp")
 	missing := false
 	msgs := []string{}
 	errf := func(msg string) {
@@ -143,21 +144,24 @@ func runCheck(strict, verbose bool) error {
 		errf(fmt.Sprintf("%s path '%s' missing", key, path))
 	}
 
-	if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
-		errf("llama.cpp submodule missing (run 'git submodule update --init third_party/llama.cpp')")
-	}
-	arch := runtime.GOARCH
-	lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
-	if _, err := os.Stat(lib); err != nil {
-		errf("libllama.a not found")
-	}
-
 	if err := exec.Command(config.PkgConfigBin(), "--exists", "libcurl").Run(); err != nil {
 		errf("libcurl development files missing (install libcurl4-openssl-dev)")
 	}
+	if needLlama {
+		if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
+			errf("llama.cpp submodule missing (run 'git submodule update --init third_party/llama.cpp')")
+		}
+		arch := runtime.GOARCH
+		lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
+		if _, err := os.Stat(lib); err != nil {
+			errf("libllama.a not found")
+		}
 
-	if err := config.CheckLlamaEnv(context.Background()); err != nil {
-		errf(err.Error())
+		if err := config.CheckLlamaEnv(context.Background()); err != nil {
+			errf(err.Error())
+		}
+	} else if verbose {
+		fmt.Fprintln(os.Stderr, "↺ Skipping llama.cpp checks (FLUXIBRI_BACKEND is not 'llama.cpp')")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

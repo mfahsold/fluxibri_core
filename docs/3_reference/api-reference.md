@@ -159,9 +159,25 @@ OpenAI-compatible chat completions endpoint. Supports both streaming and non-str
 | `conversation_id` | string | No | - | Session ID for conversation memory (requires Redis) |
 
 **Message Roles:**
+
 - `system` - System prompt (optional)
 - `user` - User message
 - `assistant` - Previous assistant response (conversation history)
+
+#### Unified Session Contract (Open WebUI · n8n · ComfyUI)
+
+Fluxibri reuses one `session_id` / `conversation_id` contract across the entire stack so every channel benefits from the same Redis-backed memory:
+
+- **Format**: ULID (26 chars, lexicographically sortable). Generated once per thread and reused until TTL expiry.
+- **Storage**: Redis (`session:<channel>:<id>`) holds normalized message history + metadata; Open WebUI mirrors the ID inside its SQLite/Postgres `conversations` table, ComfyUI stores it under `extra_pnginfo.session_id`, and n8n exposes it as an execution variable.
+- **Propagation**:
+  - Open WebUI threads automatically pass `conversation_id` to the KubeAI gateway via the seeded backend config.
+  - n8n workflows copy the same ID through webhook params/headers into HTTP Request nodes that call `/v1/chat/completions`.
+  - ComfyUI workflows attach the ID to job metadata so image artifacts can be surfaced back inside the same chat thread.
+- **TTL / Retention**: Redis keys default to 1 hour (configurable via `SESSION_MEMORY_TTL_SEC`), while Open WebUI keeps DB history for 7 days and n8n follows per-workflow execution retention.
+- **Observability**: Prometheus metrics include a hashed `session_id` label so multi-service traces remain debuggable without exposing raw identifiers.
+
+Clients outside these services should adopt the same ULID contract and pass `conversation_id` on every request to benefit from shared memory.
 
 #### Response (Non-Streaming)
 

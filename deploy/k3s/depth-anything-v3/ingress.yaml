@@ -1,0 +1,29 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: depth-anything-v3
+  namespace: kubeai-system
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/websocket-services: "depth-anything-v3"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - depth-anything.fluxibri.lan
+    secretName: depth-anything-tls
+  rules:
+  - host: depth-anything.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: depth-anything-v3
+            port:
+              number: 7860
