@@ -211,6 +211,16 @@ spec:
             secretKeyRef:
               name: n8n-secret
               key: N8N_BASIC_AUTH_PASSWORD
+        - name: KUBEAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: n8n-kubeai-api-key
+              key: api-key
+        - name: KUBEAI_BASE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: n8n-config
+              key: KUBEAI_BASE_URL
         volumeMounts:
         - name: n8n-data
           mountPath: /home/node/.n8n

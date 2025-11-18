@@ -1,45 +1,37 @@
 ---
 title: "n8n Workflow: KubeAI Chat Frontend"
 summary: Build an n8n workflow that proxies chat completions to the KubeAI OpenAI-compatible endpoint
-updated: 2025-11-05
+updated: 2025-11-13
 ---
 
-This guide extends the n8n automation stack to call the KubeAI endpoint (`https://kubeai.<domain>/api`) using the OpenAI-compatible API.
+This guide extends the n8n automation stack to call the KubeAI endpoint (`https://kubeai.<domain>/openai/v1`) using n8n's native **OpenAI Chat** node. Credentials are injected via ConfigMap so no manual UI setup is required.
 
-## 1. Configure Secrets
+## 1. Configure Secrets (ExternalSecret + Vault)
 
-Quickstart automatically generates database, basic-auth, and encryption secrets (`N8N_DB_PASSWORD`, `N8N_BASIC_AUTH_PASSWORD`, `N8N_ENCRYPTION_KEY`) in `.env.local` on the first run. Add the workflow-specific values below alongside those generated secrets:
+KubeAI now requires an API key for OpenAI-compatible traffic. Instead of hand-editing `.env.local`, provision the key centrally and let the [External Secrets Operator](https://external-secrets.io/) sync it into the cluster.
 
-```ini
-# n8n credentials for KubeAI
-N8N_KUBEAI_BASE_URL=https://kubeai.your-domain/api
-N8N_KUBEAI_API_KEY=<kubeai-api-key>
-```
+1. **Store the key** in the upstream secret store backing the `fluxibri-vault` ClusterSecretStore (1Password, HashiCorp Vault, SOPS, etc.). Use the path `kubeai/api-gateway` with property `apiKey`.
+2. **Apply the ExternalSecret** defined in `deploy/k3s/bases/n8n/n8n-kubeai-api-key-external-secret.yaml`:
+  ```bash
+  kubectl apply -f deploy/k3s/bases/n8n/n8n-kubeai-api-key-external-secret.yaml
+  ```
+3. **Verify sync**:
+  ```bash
+  kubectl get externalsecret n8n-kubeai-api-key -n kubeai-system
+  kubectl get secret n8n-kubeai-api-key -n kubeai-system -o yaml
+  ```
+4. The Deployment automatically mounts this key into the `KUBEAI_API_KEY` environment variable which the ConfigMap-driven credential reads via the expression `={{ $env.KUBEAI_API_KEY }}`. Rotating the upstream secret causes the ExternalSecret to refresh within ~1 hour.
 
-Restart the automation stack (Postgres + n8n) with:
+The standard n8n secrets (`N8N_BASIC_AUTH_*`, `N8N_ENCRYPTION_KEY`, Postgres creds) continue to live in `deploy/k3s/bases/n8n/n8n-config.yaml` and `n8n-secret`. Quickstart still bootstraps those for local development.
 
-```bash
-./scripts/quickstart.sh --start-stack
-```
+## 2. Use the Pre-Provisioned OpenAI Credential
 
-Need a quicker refresh without rebuilding assets?
+`deploy/k3s/bases/n8n/n8n-config.yaml` ships with a `CREDENTIALS_OVERWRITE_DATA` block that creates an OpenAI credential called **"KubeAI Local Models"** pointing at `http://kubeai.kubeai-system.svc.cluster.local/openai/v1`.
 
-```bash
-./fluxibri install stack --mode docker --build=false --compose
-```
-
-The installer now auto-enables the `automation` profile when the required `N8N_*` secrets are present, so n8n starts alongside the main stack without extra compose commands.
-
-## 2. Create Generic HTTP Credential
-
-In n8n:
-
-1. Settings → Credentials → New → *HTTP Basic Auth / Header Auth*.
-2. Set **Name** to `kubeai-api`.
-3. Under **Header Auth**, add:
-   - Name: `Authorization`
-   - Value: `Bearer {{$env.N8N_KUBEAI_API_KEY}}`
-4. Save.
+1. Open n8n UI → **Credentials**.
+2. Confirm **KubeAI Local Models** exists (type: *OpenAI API*).
+3. The credential pulls its base URL and API key from the `KUBEAI_BASE_URL` and `KUBEAI_API_KEY` env vars—update the ExternalSecret or ConfigMap to rotate values instead of editing via the UI.
+4. Optional: add additional credentials by extending the JSON in the ConfigMap (keeps IaC parity).
 
 ## 3. Workflow Structure
 
@@ -47,31 +39,22 @@ In n8n:
 |------|---------|
 | Manual Trigger / Webhook | Start the workflow via UI or external POST. |
 | Function (Validate Input) | Ensure `prompt`, `model`, `temperature`, `maxTokens` fields exist and set defaults. |
-| HTTP Request (Call KubeAI) | POST to `/v1/chat/completions` with OpenAI schema. |
+| **OpenAI Chat (KubeAI)** | Uses n8n's OpenAI node + `KubeAI Local Models` credential. |
 | Set (Format Output) | Extract assistant reply, usage stats. |
 | Respond to Webhook / Return Data | Send response back to caller. |
 
-### HTTP Node Configuration
+### OpenAI Chat Node Configuration
 
-- **Method**: POST  
-- **URL**: `{{$env.N8N_KUBEAI_BASE_URL}}/v1/chat/completions`  
-- **Authentication**: select `kubeai-api` credential  
-- **Headers**:
-  - `Content-Type: application/json`
-- **Body (JSON)**:
+- **Credential**: `KubeAI Local Models`
+- **Model**: `={{ $json.model || 'llmd-coding' }}`
+- **System Message**: `You are a helpful AI assistant for Fluxibri users...`
+- **Messages**:
+  - User message content: `={{ $json.prompt }}`
+- **Temperature**: `={{ $json.temperature || 0.7 }}`
+- **Max Tokens**: `={{ $json.maxTokens || 2048 }}`
+- **Response Format**: `JSON (parsed)`
 
-```json
-{
-  "model": "{{ $json.model || 'llmd-coding' }}",
-  "messages": [
-    { "role": "user", "content": "{{ $json.prompt }}" }
-  ],
-  "temperature": {{ $json.temperature || 0.7 }},
-  "max_tokens": {{ $json.maxTokens || 1024 }}
-}
-```
-
-- **Response**: JSON
+> **Note**: n8n still queries `/v1/models` for dropdown data, which KubeAI does not expose. Continue typing the model names manually.
 
 ### Error Handling
 
@@ -101,6 +84,10 @@ return $json;
 
 ## 5. Testing
 
+Choose one of two testing paths:
+
+### A. Canvas Execution
+
 1. Use the n8n canvas “Execute Workflow” with sample data:
 
 ```json
@@ -112,9 +99,35 @@ return $json;
 }
 ```
 
-2. Verify HTTP node returns a `choices[0].message.content`.
-3. Check n8n execution log for success.
-4. Confirm usage recorded in KubeAI metrics.
+1. Verify the OpenAI node returns a `choices[0].message.content`.
+1. Check n8n execution log for success.
+1. Confirm usage recorded in KubeAI metrics.
+### B. CLI Automation (New)
+
+Use the helper script to copy, import, and optionally execute the workflow directly inside the pod:
+
+```bash
+# Copy only
+scripts/install_n8n_router.sh
+
+# Copy + import into the live instance
+scripts/install_n8n_router.sh --auto-import
+
+# Copy, import, and execute with sample payload
+scripts/install_n8n_router.sh --execute --input='{"query":"Explain Fluxibri architecture","model":"llmd-coding"}'
+```
+
+The `--execute` flag runs `n8n execute --file ... --raw` inside the pod, so you can tail pod logs to inspect responses without opening the UI.
+
+### C. Schema Guard
+
+Run the CLI smoke test to ensure the exported workflow still references the OpenAI node:
+
+```bash
+scripts/test/test_n8n_workflow_quick.sh infra/n8n/workflows/smart-llm-router.json
+```
+
+The script fails fast if the OpenAI node or credential name drift.
 
 ## 6. Export for Version Control
 
@@ -127,5 +140,5 @@ Commit the exported JSON and update documentation when the workflow changes.
 ## 7. Next Steps
 
 - Add authentication to the trigger (Webhook node → basic auth or token parameter).
-- Schedule regression tests via another n8n workflow or the Fluxibri CLI.
+- Schedule regression tests via another n8n workflow or the Fluxibri CLI (call `scripts/install_n8n_router.sh --execute` nightly).
 - Integrate the output with downstream services (Notion, Slack, Airtable) as needed.

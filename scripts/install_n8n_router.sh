@@ -1,11 +1,30 @@
 #!/bin/bash
 # n8n Smart LLM Router - Installation Helper
-# Usage: ./install_n8n_router.sh
+# Usage: ./install_n8n_router.sh [--auto-import] [--execute] [--input='{"query":"hi"}']
 
 set -euo pipefail
 
 NAMESPACE="kubeai-system"
 WORKFLOW_FILE="infra/n8n/workflows/smart-llm-router.json"
+AUTO_IMPORT=false
+RUN_EXECUTE=false
+INPUT_PAYLOAD='{"query":"Explain Fluxibri architecture in two sentences.","model":"llmd-coding"}'
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --auto-import)
+      AUTO_IMPORT=true
+      ;;
+    --execute)
+      AUTO_IMPORT=true
+      RUN_EXECUTE=true
+      ;;
+    --input=*)
+      INPUT_PAYLOAD="${1#*=}"
+      ;;
+  esac
+  shift
+done
 
 echo "🚀 Installing n8n Smart LLM Router..."
 
@@ -39,6 +58,31 @@ else
   exit 1
 fi
 
+if [ "$AUTO_IMPORT" = true ]; then
+  echo "📥 Importing workflow into the running n8n instance..."
+  if kubectl exec -n "$NAMESPACE" "$N8N_POD" -- n8n import:workflow --input /tmp/smart-llm-router.json --separate --overwrite >/tmp/n8n-import.log 2>&1; then
+    echo "✅ Workflow imported successfully"
+  else
+    echo "❌ ERROR: n8n import command reported a failure. Inspect details below." >&2
+    cat /tmp/n8n-import.log >&2 || true
+    rm -f /tmp/n8n-import.log
+    exit 1
+  fi
+  rm -f /tmp/n8n-import.log
+fi
+
+if [ "$RUN_EXECUTE" = true ]; then
+  echo "▶️ Executing workflow inside the n8n pod with sample payload..."
+  if kubectl exec -n "$NAMESPACE" "$N8N_POD" -- /bin/bash -c "cat <<JSON >/tmp/n8n-input.json
+$INPUT_PAYLOAD
+JSON
+n8n execute --file /tmp/smart-llm-router.json --raw --input=/tmp/n8n-input.json"; then
+    echo "✅ Workflow execution finished (see pod logs for streamed output)."
+  else
+    echo "❌ ERROR: Workflow execution failed. Check the n8n pod logs for stack traces." >&2
+  fi
+fi
+
 # 4. Get n8n service URL
 N8N_URL=$(kubectl get ingress -n "$NAMESPACE" -o jsonpath='{.items[?(@.metadata.name=="n8n")].spec.rules[0].host}' 2>/dev/null || echo "n8n.fluxibri.internal")
 
@@ -50,11 +94,9 @@ echo ""
 echo "✅ Installation complete!"
 echo ""
 echo "📋 Next steps:"
-echo "   1. Open n8n: http://$N8N_URL"
-echo "   2. Click 'Workflows' → 'Import from File'"
-echo "   3. Select file: /tmp/smart-llm-router.json (inside the pod)"
-echo "   OR import directly from your local machine:"
-echo "      File: $PWD/$WORKFLOW_FILE"
+echo "   1. Open n8n: https://$N8N_URL"
+echo "   2. If you skipped --auto-import, use 'Workflows' → 'Import from File' with $WORKFLOW_FILE"
+echo "   3. Use 'Execute Workflow' for manual verification or rerun this script with --execute"
 echo ""
 echo "🧪 To test the workflow:"
 echo "   1. Open the workflow in n8n"

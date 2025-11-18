@@ -7,6 +7,8 @@ This workflow implements intelligent LLM routing based on query complexity, opti
 - **2x faster responses** for simple/code queries (qwen-7b: ~1.5s TTFT)
 - **Better quality** for complex reasoning (qwen-14b)
 
+It now uses n8n's native **OpenAI Chat** node wired to the `KubeAI Local Models` credential that is pre-provisioned via `CREDENTIALS_OVERWRITE_DATA`. The previous raw HTTP Request node has been removed so the workflow automatically benefits from upstream n8n improvements (streaming, retries, metadata capture).
+
 ## Architecture
 
 ```
@@ -25,37 +27,34 @@ User Query → Complexity Analyzer → Model Router → KubeAI Endpoint → Resp
 
 ### 1. Import Workflow into n8n
 
+Use the helper script (recommended):
+
 ```bash
-# Copy workflow to n8n volume
-kubectl cp infra/n8n/workflows/smart-llm-router.json \
-  kubeai-system/n8n-5d55485949-lp8bh:/home/node/.n8n/workflows/
+# Copy only
+scripts/install_n8n_router.sh
 
-# Or use n8n UI:
-# 1. Open n8n: http://n8n.fluxibri.internal
-# 2. Click "Workflows" → "Import from File"
-# 3. Upload: infra/n8n/workflows/smart-llm-router.json
+# Copy + import via n8n CLI
+scripts/install_n8n_router.sh --auto-import
+
+# Copy + import + execute with sample payload
+scripts/install_n8n_router.sh --execute --input='{"query":"Explain Fluxibri","model":"llmd-coding"}'
 ```
 
-### 2. Configure KubeAI Endpoint
+Manual alternative (UI):
 
-The workflow uses the internal Kubernetes service:
-```
-http://kubeai.kubeai-system.svc.cluster.local/openai/v1
-```
+1. Open n8n at `https://n8n.fluxibri.lan`
+2. Click **Workflows → Import from File**
+3. Upload `infra/n8n/workflows/smart-llm-router.json`
 
-**No authentication required** (internal cluster traffic).
+### 2. Credential Wiring (Automatic)
 
-⚠️ **CRITICAL**: Ensure the "Call KubeAI LLM" HTTP Request node has:
-- **Authentication**: Set to "None"
-- **DO NOT** use "Predefined Credential Type" or "openAiApi" credentials
+- Credential name: **KubeAI Local Models**
+- Credential type: **OpenAI API**
+- Provisioned via: `deploy/k3s/bases/n8n/n8n-config.yaml` (`CREDENTIALS_OVERWRITE_DATA`)
+- API base URL: `https://kubeai.fluxibri.lan/openai/v1` (overridable via `KUBEAI_BASE_URL` env var)
+- API key source: `n8n-kubeai-api-key` secret managed by `deploy/k3s/bases/n8n/n8n-kubeai-api-key-external-secret.yaml`
 
-Common error if misconfigured:
-```
-Problem in node 'Call KubeAI LLM'
-Credentials not found
-```
-
-**Fix**: Click node → Parameters → Authentication → Select "None" → Save workflow
+No manual credential creation is necessary; the workflow references this credential directly. If you rename the credential in n8n, update the workflow file or the ConfigMap so the names stay in sync.
 
 ### 3. Test the Workflow
 
@@ -141,6 +140,16 @@ curl -X POST https://n8n.fluxibri.internal/webhook/smart-llm \
   "text": "🤖 {{ $json.answer }}\n\n_Model: {{ $json.model_used }} | Tokens: {{ $json.tokens_used }}_"
 }
 ```
+
+## Smoke Test (CLI)
+
+Run the lightweight validator after modifying the workflow to ensure it still references the OpenAI node and shared credential:
+
+```bash
+scripts/test/test_n8n_workflow_quick.sh infra/n8n/workflows/smart-llm-router.json
+```
+
+The script fails fast if `n8n-nodes-base.openAi` nodes are missing or the credential name drifts from `KubeAI Local Models`.
 
 ## Performance Monitoring
 
