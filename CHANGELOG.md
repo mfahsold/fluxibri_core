@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Tooling**: `fluxibri` now skips llama.cpp prerequisite checks and `local_env/llama_env.sh` generation whenever `FLUXIBRI_BACKEND` isn’t `llama.cpp`, so KubeAI/Ollama-only stacks can run without compiling llama libraries while legacy CGO builds keep the existing safeguards.
 
+-   **Docs/Tooling**: Added `docs/how-to/deploy/Axera_Benchmark_Matrix.md` plus `scripts/kubeai/axera_patch_env.sh` so operators can patch Axera Model CR env vars, bounce pods, and capture benchmark rows across multiple axmodels/feature sets with one repeatable playbook.
+
 - Monitoring: Stabilized Prometheus on mixed arch cluster
   - Fixed `.env.local` formatting issues causing `monitoring_sync.sh` to fail; added Prometheus pin + storage vars (`FLUXIBRI_MON_PROM_NODE_HOSTNAME`, `FLUXIBRI_MON_PROM_STORAGE_CLASS`, `FLUXIBRI_MON_PROM_STORAGE_SIZE`).
   - Patched Prometheus CR to pin to `codeai-fluxibriserver`, add PVC (20Gi, `local-path`), and tolerate GPU taints (`nvidia.com/gpu`, `amd.com/gpu`).
