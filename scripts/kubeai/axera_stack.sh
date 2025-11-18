@@ -73,12 +73,27 @@ patch_model() {
 
 wait_for_readiness() {
   echo "▶ Waiting for deployments with kubeai.org/model=${AXERA_MODEL_NAME}"
-  local deployments
-  mapfile -t deployments < <("$KUBECTL_BIN" -n "$NAMESPACE" get deployment -l "kubeai.org/model=${AXERA_MODEL_NAME}" -o name)
-  if [[ ${#deployments[@]} -eq 0 ]]; then
-    echo "No deployments found yet. Re-run after the controller reconciles the Model CR." >&2
-    return 1
-  fi
+  local -a deployments=()
+  local start_ts=$(date +%s)
+  local deadline=$((start_ts + WAIT_TIMEOUT))
+
+  while true; do
+    mapfile -t deployments < <("$KUBECTL_BIN" -n "$NAMESPACE" get deployment -l "kubeai.org/model=${AXERA_MODEL_NAME}" -o name || true)
+    if [[ ${#deployments[@]} -gt 0 ]]; then
+      break
+    fi
+    local now_ts=$(date +%s)
+    if (( now_ts >= deadline )); then
+      echo "Timed out waiting for the controller to create deployments for ${AXERA_MODEL_NAME}" >&2
+      echo "┌─ Model status snapshot" >&2
+      print_status >&2 || true
+      echo "└─ (See controller logs: kubectl -n ${NAMESPACE} logs -l app=kubeai-controller)" >&2
+      return 1
+    fi
+    echo "… deployment not created yet (controller still reconciling). Rechecking in 5s."
+    sleep 5
+  done
+
   for dep in "${deployments[@]}"; do
     "$KUBECTL_BIN" -n "$NAMESPACE" rollout status "$dep" --timeout="${WAIT_TIMEOUT}s"
   done

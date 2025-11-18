@@ -27,18 +27,21 @@ RUN install -m 755 cmd/axera-worker/npu_process.py /out/npu_process.py
 FROM debian:12-slim
 
 ENV PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PIP_BREAK_SYSTEM_PACKAGES=1
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-      python3 \
-      python3-pip \
-      python3-venv \
-      ca-certificates \
-      libgomp1 \
-      wget \
-      curl \
-    && rm -rf /var/lib/apt/lists/*
+        apt-get install -y --no-install-recommends \
+            python3 \
+            python3-pip \
+            python3-venv \
+            python3-requests \
+            ca-certificates \
+            libgomp1 \
+            wget \
+            curl \
+            g++ \
+        && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/axera-worker
 

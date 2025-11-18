@@ -18,9 +18,28 @@ init time, tokenizer behavior, and throughput before users notice.
    - `axera_stack.sh` for scale/log/benchmark orchestration.
    - `axera_patch_env.sh` (added alongside this doc) for quick `spec.env` patches.
 4. Gateway reachability from your shell so `axera_benchmark.py` can hit the
-   `/v1/chat/completions` endpoint (default: `http://kubeai.kubeai-system.svc.cluster.local/openai`).
+   `/v1/chat/completions` endpoint (see the port-forward recipe below when
+   running from outside the cluster network).
 5. Optional: set `KUBEAI_API_KEY` if the gateway enforces auth; the benchmark
    helpers automatically reuse it.
+
+### Accessing the gateway from outside the cluster
+
+Cluster-local DNS names (e.g., `kubeai.kubeai-system.svc.cluster.local`) only
+resolve inside the Kubernetes network. When you launch the benchmark from your
+laptop or another host on the LAN, open a port-forward to the gateway first and
+point the script at `localhost`:
+
+```bash
+kubectl -n kubeai-system port-forward svc/kubeai-gateway 8100:80
+```
+
+Leave the port-forward running in one terminal, then set
+`AXERA_ARGS="--endpoint http://127.0.0.1:8100/openai/v1 …"` (or export
+`KUBEAI_ENDPOINT=http://127.0.0.1:8100/openai/v1`). If you prefer to keep
+traffic inside the cluster, run `axera_benchmark.py` from a throwaway pod via
+`kubectl run --rm -it tooling --image=<image> -- bash` and execute the script
+there so DNS works automatically.
 
 ## Matrix definition
 
@@ -67,7 +86,9 @@ Persist the results under `logs/ops/axera/<model>/<feature>.jsonl` for easy diff
    ```
 
    The make target wraps `axera_stack.sh`, waits for rollout completion, and
-   surfaces logs if readiness fails.
+   surfaces logs if readiness fails. When the controller never creates a
+   Deployment, rerun `AXERA_CMD=status` to dump the Model conditions and inspect
+   the controller logs via `kubectl -n kubeai-system logs -l app=kubeai-controller`.
 
 3. **Run the benchmark** and append a structured log:
 
@@ -80,7 +101,9 @@ Persist the results under `logs/ops/axera/<model>/<feature>.jsonl` for easy diff
 
    Adjust `--iterations` upward for more stable percentiles. The helper prints
    per-iteration latency plus an ANSI summary block and writes a JSON line with
-   averages to the provided log file.
+    averages to the provided log file. When using the port-forward from the
+    previous section, change `--endpoint` to `http://127.0.0.1:8100/openai/v1` so
+    the requests stay on localhost.
 
 4. **Record metadata**: add a short note (git commit, image tag, PVC version, and
    tokenizer mode) next to the log entry so regressions can be traced back to
@@ -121,3 +144,6 @@ Persist the results under `logs/ops/axera/<model>/<feature>.jsonl` for easy diff
   timings when the kernel page cache is saturated.
 - For longer prompts, pass `--prompt-file prompts/axera-load.txt` to stress test
   the tokenizer and confirm the feature flags behave under higher token counts.
+- DNS failures such as `Name or service not known` indicate you’re outside the
+   cluster network—use the port-forward recipe above or run the benchmark from a
+   pod so `*.svc.cluster.local` addresses resolve.

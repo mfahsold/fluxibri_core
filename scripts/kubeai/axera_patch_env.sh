@@ -43,17 +43,18 @@ for pair in "$@"; do
     echo "Missing key in assignment: $pair" >&2
     exit 1
   fi
-  # Escape double quotes in the value for JSON embedding.
-  safe_value=${value//"/\"}
+  # Escape backslashes and double quotes for JSON embedding.
+  safe_value=${value//\\/\\\\}
+  safe_value=${safe_value//\"/\\\"}
   assignments+=("\"$key\":\"$safe_value\"")
-fi
+done
 
 if [[ ${#assignments[@]} -eq 0 ]]; then
   echo "At least one KEY=VALUE pair is required" >&2
   exit 1
 fi
 
-patch_body=$(printf '{"spec":{"env":{%s}}}' "$(IFS=,; echo "${assignments[*]}")")
+patch_body=$(printf '{"spec":{"env":{%s}}}' "$(IFS=,; printf '%s' "${assignments[*]}")")
 
 echo "▶ kubectl patch model ${MODEL_NAME} -n ${NAMESPACE}"
 $KUBECTL_BIN -n "$NAMESPACE" patch model "$MODEL_NAME" --type merge -p "$patch_body"
