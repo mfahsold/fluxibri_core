@@ -6,4 +6,7 @@ updated: 2025-11-17
 
 This document moved to `docs/status/archive/Cluster_Status_2025-11-10.md` so we can keep all state snapshots under `docs/status/`.
 
-For the latest state snapshot, see `docs/status/Cluster_State_2025-11-17.md`.
+Recent snapshots:
+
+- `docs/status/Cluster_State_2025-11-18.md` — service-by-service investigation after the registry + containerd cleanup (Open WebUI, MCPO, SearxNG, depth-anything).
+- `docs/status/Cluster_State_2025-11-17.md` — baseline immediately after disabling the Axera worker path.

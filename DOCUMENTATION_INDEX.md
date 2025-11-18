@@ -1,72 +1,3 @@
-# Fluxibri Documentation Index
-
-**Last Updated:** 2025-11-18
-**Status:** Production K3s Cluster with KubeAI
-
----
-
-## 🎯 Start Here
-
-> Prefer a shorter navigation? The canonical docs landing page now lives
-> at [`docs/index.md`](docs/index.md). This file is kept for folks who
-> rely on the legacy index.
-
-**New to Fluxibri?** Start with these documents in order:
-
-1. **[README.md](./README.md)** - Project overview and quick start
-2. **[CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md)** - Current cluster state and access
-3. **[INFRASTRUCTURE_AUDIT_2025_11_10.md](./INFRASTRUCTURE_AUDIT_2025_11_10.md)** - Detailed infrastructure review
-
-**Need a fast start?**
-- Quick tutorial → [docs/1_tutorials/quickstart_tldr.md](docs/1_tutorials/quickstart_tldr.md)
-- Full setup → [docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md](docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
-
-**Experiencing issues?**
-- Service outages → [CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md#-troubleshooting)
-- High availability → [HA_FIX_PLAN.md](./HA_FIX_PLAN.md)
-- DNS/access issues → [CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md#issue-cant-access-fluxibri-lan-domains)
-
-**Need IDE integration?**
-- Quick setup → [docs/testing/CLINE_QUICKSTART.md](docs/testing/CLINE_QUICKSTART.md)
-- Full reference (VS Code + MCP) → [docs/testing/CLINE_COMPLETE_SETUP_GUIDE.md](docs/testing/CLINE_COMPLETE_SETUP_GUIDE.md)
-
----
-
-## 📚 Infrastructure Documentation
-
-### Current State (November 2025)
-
-| Document | Purpose | Status |
-|----------|---------|--------|
-| **[CLUSTER_STATUS_README.md](./CLUSTER_STATUS_README.md)** | Current cluster state, access URLs, troubleshooting | ✅ Up-to-date |
-| **[INFRASTRUCTURE_AUDIT_2025_11_10.md](./INFRASTRUCTURE_AUDIT_2025_11_10.md)** | Complete infrastructure audit, issues, recommendations | ✅ Complete |
-| **[CLUSTER_FINAL_STATUS.md](./CLUSTER_FINAL_STATUS.md)** | Node inventory, connectivity, critical issues | ✅ Updated |
-| **[CLUSTER_ARCHITECTURE.md](./CLUSTER_ARCHITECTURE.md)** | K3s + KubeAI + vLLM architecture | ✅ Updated |
-| **[HA_FIX_PLAN.md](./HA_FIX_PLAN.md)** | High availability implementation guide | ✅ Complete |
-
-### Deployment Guides
-
-| Document | Purpose | Status |
-|----------|---------|--------|
-| **[DEPLOYMENT_PLAN_HYBRID.md](./DEPLOYMENT_PLAN_HYBRID.md)** | Production KubeAI + Experimental Petals strategy | ✅ Complete |
-| **[DEPLOYMENT_SUMMARY.md](./DEPLOYMENT_SUMMARY.md)** | What was deployed on 2025-11-10 | ✅ Current |
-| **[PRODUCTION_READY_DISTRIBUTED_INFERENCE.md](./PRODUCTION_READY_DISTRIBUTED_INFERENCE.md)** | Strategy rationale and hardware analysis | ✅ Complete |
-| **[docs/how-to/comfyui_Infrastructure_as_Code_Guide.md](docs/how-to/comfyui_Infrastructure_as_Code_Guide.md)** | Declarative ComfyUI deployment (KEDA + PVC workflow) | ✅ New |
-| **[docs/how-to/Service_Configuration_Automation.md](docs/how-to/Service_Configuration_Automation.md)** | Unified automation plan for KubeAI, n8n, ComfyUI | ✅ New |
-| **[HETEROGENEOUS_SWARM_DESIGN.md](./HETEROGENEOUS_SWARM_DESIGN.md)** | Original P2P distributed design (reference) | 📋 Reference |
-| **[docs/how-to/deploy/K3s_Worker_Node_Setup.md](docs/how-to/deploy/K3s_Worker_Node_Setup.md)** | Add additional Raspberry Pi / workstation workers to the K3s/KubeAI cluster | ✅ Updated |
-
-### Quick Reference
-
-| Document | Purpose | Status |
-|----------|---------|--------|
-| **[INFRASTRUCTURE_QUICK_REFERENCE.md](./INFRASTRUCTURE_QUICK_REFERENCE.md)** | Quick deploy commands, common tasks | ✅ Updated |
-| **[ABSOLUTE_FILE_PATHS_REFERENCE.md](./ABSOLUTE_FILE_PATHS_REFERENCE.md)** | File structure reference | ✅ Current |
-
----
-
-## 🏗️ Architecture Documentation
-
 ### Production Architecture (K3s + KubeAI)
 
 ```
@@ -77,7 +8,9 @@ User → Traefik Ingress → Service (OpenWebUI/N8N/ComfyUI)
                 ┌─────────────┼─────────────┐
                 ▼             ▼             ▼
             vLLM (GPU)   Ollama (CPU)   Ollama (Edge)
-         FluxibriServer  Pi Workers    Jetson (pending)
+      FluxibriServer GPU FluxibriServer CPU Jetson (pending)
+
+> **Resource split:** The Fluxibri server's CPU hosts the full application stack (Traefik, API, orchestration) alongside CPU inference, while both Raspberry Pis are reserved strictly for cluster services (Redis, External Secrets, storage) and never schedule model pods.
 ```
 
 **Key Documents:**

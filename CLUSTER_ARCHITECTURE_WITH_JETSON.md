@@ -243,6 +243,30 @@
 └──────────────────────────────────────────┘
 ```
 
+### Services Worker - Raspberry Pi 5 (192.168.1.220)
+```
+┌──────────────────────────────────────────┐
+│  Pi Service Worker (pi-worker-1)         │
+├──────────────────────────────────────────┤
+│ Total CPU:    4 cores (ARM Cortex-A72)   │
+│ Total Memory: 4GB                        │
+│ Storage:      128GB USB SSD (ext4)       │
+│ Labels:       node.fluxibri.dev/tier=services│
+│ Taints:       fluxibri.dev/deny-models=true │
+│                                          │
+│ Allocated (post-join):                   │
+│ ├─ K3s Agent:        0.25 cores, 256MB   │
+│ ├─ MCPO:             0.5 cores, 512MB    │
+│ ├─ splash-screen:    0.25 cores, 128MB   │
+│ ├─ Redis (failover): 0.5 cores, 512MB    │
+│ ├─ External Secrets: 0.25 cores, 256MB   │
+│ └─ System reserved:  1 core, 512MB       │
+│                                          │
+│ ✅ Keeps noisy automation pods off GPU   │
+│ ✅ Shares service load with laptop node  │
+└──────────────────────────────────────────┘
+```
+
 ---
 
 ## Network Architecture (K3s Internal)
