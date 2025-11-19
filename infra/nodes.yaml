@@ -8,10 +8,10 @@ orchestrator:
     ip: 127.0.0.1
     mac: 00:28:F8:A6:F4:50
 raspberrypi5:
-    ip: 192.168.2.22
+    ip: 192.168.1.13
     mac: ""
 worker_big:
-    ip: 192.168.2.113
+    ip: 192.168.1.215
     mac: 58:CD:C9:72:57:B5
     tier: big
 worker_small:
