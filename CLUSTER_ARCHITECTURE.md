@@ -1,53 +1,126 @@
-# Cluster Architecture Documentation
+# Fluxibri Cluster Architecture (Canonical)
 
-**Last Updated:** 2025-11-10
-**Architecture:** K3s + KubeAI + vLLM Distributed Inference
-**Status:** Production
+**Last Updated:** 2025-11-19
+**Status:** ✅ Operational (6 Nodes)
+**Kubernetes Version:** v1.33.5+k3s1
+**Orchestrator:** KubeAI + K3s
 
-This document outlines the roles and relationships of the nodes within the Fluxibri distributed AI inference cluster.
-
----
-
-## Architecture Overview
-
-Fluxibri is a **Kubernetes-native AI inference platform** built on:
-- **K3s**: Lightweight Kubernetes distribution optimized for edge/ARM devices
-- **KubeAI**: Kubernetes-native LLM orchestration framework
-- **vLLM**: High-performance inference engine with KV-cache optimization
-- **Traefik**: Ingress controller for HTTP routing
-- **Istio**: Service mesh for traffic management (partial deployment)
-- **Prometheus + Grafana**: Observability stack
+This document is the **Single Source of Truth** for the Fluxibri cluster architecture, node roles, and operational procedures.
 
 ---
 
-## Node Roles
+## 1. Cluster Topology (Frozen State)
 
-### 1. Control Node (Not in K3s Cluster)
+The cluster consists of **6 physical nodes** connected via a Unifi network (`192.168.1.0/24`).
 
-*   **IP Address:** `192.168.1.37`
-*   **Device:** ThinkPad X1 Carbon (x86_64)
-*   **Role:** Administrator / Developer Machine
-*   **Function:** Management workstation for cluster administration. Runs `kubectl`, Helm, and deployment scripts. **Not part of the K3s cluster** (previously was, but marked NotReady - needs removal).
-*   **Access:** SSH via `codeai@192.168.1.37`
+| Hostname | IP Address | Role | Hardware | Architecture | Labels | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **raspillm8850** | `192.168.1.11` | **Master** | Raspberry Pi 5 | `arm64` | `tier=control-plane`, `pool=pi` | ✅ Ready |
+| **codeaijetson-desktop** | `192.168.1.15` | Worker | NVIDIA Jetson | `arm64` | `tier=inference`, `pool=edge-gpu`, `accelerator=jetson` | ✅ Ready |
+| **codeai-fluxibriserver** | `192.168.1.16` | Worker | CPU/GPU Server | `amd64` | `tier=inference`, `pool=server`, `accelerator=cuda` | ✅ Ready |
+| **pi-worker-1** | `192.168.1.17` | Worker | Raspberry Pi | `arm64` | `tier=services`, `pool=pi` | ✅ Ready |
+| **codeai-worker-amd64** | `192.168.1.37` | Worker | Generic x86 | `amd64` | `tier=inference`, `pool=server`, `accelerator=cpu` | ✅ Ready |
+| **matthias-thinkpad** | `192.168.1.237` | Worker | ThinkPad T14s | `amd64` | `tier=dev`, `pool=laptop` | ✅ Ready |
+
+> **Note:** The node `codeai-services-laptop` (old master name) has been deleted and should not appear in listings.
+
+---
+
+## 2. Network Architecture
+
+- **Gateway:** `192.168.1.1` (Unifi)
+- **Subnet:** `192.168.1.0/24`
+- **DNS:** Local resolution via `/etc/hosts` on nodes where necessary.
+- **Ingress:** Traefik (DaemonSet) listening on ports 80/443 on all nodes.
+- **Load Balancing:** K3s ServiceLB (Klipper) advertises Service IPs.
 
 ---
 
-### 2. K3s Master Node (Control Plane)
+## 3. Operational Procedures
 
-*   **IP Address:** `192.168.1.13`
-*   **Device:** Raspberry Pi (Model 5 or similar, ARM Cortex-A76)
-*   **Hostname:** `raspillm8850`
-*   **Role:** K3s Control Plane + Workload Node
-*   **Function:**
-    - Runs K3s server (API server, controller manager, scheduler, etcd)
-    - Hosts lightweight services: CoreDNS, metrics-server, Traefik ingress
-    - Workloads: Grafana, AlertManager, splash-screen, N8N
-    - **Docker Registry:** Runs standalone Docker registry on port 5000 for local images
-*   **Resources:** 8GB RAM, ARM64, no GPU
-*   **Access:** SSH via `codeai@192.168.1.13`
-*   **K3s Role Label:** `control-plane,master`
+### Adding a New Node
+To add a new node to this cluster:
+
+1.  **Get the Join Token from Master:**
+    ```bash
+    ssh codeai@192.168.1.11 'sudo cat /var/lib/rancher/k3s/server/node-token'
+    ```
+
+2.  **Install K3s Agent on New Node:**
+    ```bash
+    # Replace <TOKEN> and <NEW_NODE_IP>
+    ssh codeai@<NEW_NODE_IP> "curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.11:6443 K3S_TOKEN='<TOKEN>' sh -"
+    ```
+
+3.  **Label the Node:**
+    ```bash
+    kubectl label node <HOSTNAME> node.fluxibri.dev/tier=<TIER> node.fluxibri.dev/pool=<POOL>
+    ```
+
+### Labeling Schema
+We use a strict labeling schema to control workload scheduling:
+
+- **`node.fluxibri.dev/tier`**:
+    - `control-plane`: Master node only.
+    - `inference`: Nodes capable of running LLM workloads.
+    - `services`: Nodes for lightweight services (Pi workers).
+    - `dev`: Developer laptops (ephemeral).
+- **`node.fluxibri.dev/accelerator`**:
+    - `jetson`: NVIDIA Jetson devices.
+    - `cuda`: Discrete NVIDIA GPUs.
+    - `cpu`: CPU-only inference.
 
 ---
+
+## 4. Configuration Backup
+
+### Master Config (`/etc/rancher/k3s/config.yaml`)
+*Stored in `deploy/k3s/configs/master-config.yaml.example` (Token Redacted)*
+
+```yaml
+node-name: raspillm8850
+token: [REDACTED]
+tls-san:
+  - 192.168.1.11
+node-label:
+  - node.fluxibri.dev/tier=control-plane
+  - node.fluxibri.dev/pool=pi
+node-taint:
+  - fluxibri.dev/deny-models=true:NoSchedule
+```
+
+---
+
+## 5. Known Issues & Workarounds
+
+### Jetson Networking (Tegra Kernel)
+The Jetson node (`.15`) runs a Tegra kernel (5.15) which lacks full `nftables` support required by K3s' default ServiceLB.
+**Symptom:** `svclb-traefik` pods crash with `iptables... RULE_INSERT failed`.
+**Fix Applied (2025-11-19):**
+1. Switched host to legacy iptables: `update-alternatives --set iptables /usr/sbin/iptables-legacy`.
+2. Unloaded `nf_tables` module: `modprobe -r nf_tables`.
+3. Blacklisted module: `/etc/modprobe.d/blacklist-nftables.conf`.
+**Status:** ✅ Fixed.
+
+---
+
+## 6. Deployed Services
+
+### Monitoring Stack (Phase 1)
+- **Namespace:** `monitoring`
+- **Components:** Prometheus, Grafana, Node Exporter, Kube State Metrics.
+- **Status:** ✅ Active.
+- **Access:** Grafana on port 3000 (via port-forward).
+
+---
+
+## 6. Service Roadmap
+
+1.  **Phase 0:** Stabilization (Fix Jetson Networking).
+2.  **Phase 1:** Observability (Prometheus + Grafana).
+3.  **Phase 2:** Basic Services (SearxNG, Qdrant).
+4.  **Phase 3:** AI Inference (KubeAI Operator + Models).
+5.  **Phase 4:** Frontend (Open WebUI).
 
 ### 3. Worker Nodes
 
