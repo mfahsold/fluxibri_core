@@ -17,6 +17,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Docs/Tooling**: Added `docs/how-to/deploy/Axera_Benchmark_Matrix.md` plus `scripts/kubeai/axera_patch_env.sh` so operators can patch Axera Model CR env vars, bounce pods, and capture benchmark rows across multiple axmodels/feature sets with one repeatable playbook.
 
+-   **Docs/Ops**: Added `docs/how-to/ops/SSH_Access_Onboarding.md`, documenting how to check the current SSH trust model (CA vs. legacy `authorized_keys`), enumerate existing entries, and safely append the new `matthias@thinkpad-t14s-gen6` key until the certificate authority rollout is complete.
+
 - Monitoring: Stabilized Prometheus on mixed arch cluster
   - Fixed `.env.local` formatting issues causing `monitoring_sync.sh` to fail; added Prometheus pin + storage vars (`FLUXIBRI_MON_PROM_NODE_HOSTNAME`, `FLUXIBRI_MON_PROM_STORAGE_CLASS`, `FLUXIBRI_MON_PROM_STORAGE_SIZE`).
   - Patched Prometheus CR to pin to `codeai-fluxibriserver`, add PVC (20Gi, `local-path`), and tolerate GPU taints (`nvidia.com/gpu`, `amd.com/gpu`).
