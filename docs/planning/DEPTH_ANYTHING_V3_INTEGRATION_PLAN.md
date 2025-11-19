@@ -72,7 +72,7 @@ Depth Anything als Pipeline/Tool in Open WebUI einbinden.
 FROM pytorch/pytorch:2.4.0-cuda12.1-cudnn8-runtime
 
 # Für AMD ROCm support alternativ:
-# FROM rocm/pytorch:rocm6.0_ubuntu22.04_py3.10_pytorch_2.1.2
+# FROM rocm/pytorch:rocm6.0.2_ubuntu22.04_py3.10_pytorch_2.1.2
 
 WORKDIR /app
 

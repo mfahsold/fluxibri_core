@@ -11,6 +11,13 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **Feature**: Depth Anything service now runs the DA3 ROCm stack on the AMD GPU.
+    - Rebuilt `deploy/docker/depth-anything-v3/Dockerfile` on top of `rocm/pytorch` and installed Depth Anything 3 without CUDA-only extras, including an optional xformers stub so inference runs cleanly on the RX 7900 worker.
+    - Replaced the Gradio app with a DA3-aware frontend that downloads models via Hugging Face, exposes resolution knobs, returns confidence maps, and respects the new env flags (`DA3_MODEL_ID`, `DA3_PROCESS_RES`, etc.).
+    - Updated the Helm values/template to pin the Deployment to `codeai-fluxibriserver`, request `amd.com/gpu:1`, mount `/data`/`/models`, and surface the new env defaults plus ROCm image tag `depth-anything-v3:rocm`.
+    - Refreshed `docs/how-to/deploy/Depth_Anything_V3_Helm_Setup.md` with the ROCm push instructions, GPU validation steps, and the new configuration knobs so operators can redeploy without referencing the old V2 stack.
+    - Follow-up (2025-11-20): switched the Dockerfile to the published `rocm/pytorch:rocm6.0.2_ubuntu22.04_py3.10_pytorch_2.1.2` base, documented the `docker build` step, and updated the Helm guide to show `--kubeconfig` usage so cluster commands stop defaulting to localhost.
+
 -   **Tooling**: Added a `kustomize-lint` pre-commit hook plus a reusable installer script (`scripts/install/install_kustomize_tools.sh`) so `kustomize` and `kubeconform` are auto-provisioned before linting the dev/prod overlays; CI now exercises the same `make kustomize-lint` target to keep manifests drift-free.
 
 -   **Tooling**: `fluxibri` now skips llama.cpp prerequisite checks and `local_env/llama_env.sh` generation whenever `FLUXIBRI_BACKEND` isn’t `llama.cpp`, so KubeAI/Ollama-only stacks can run without compiling llama libraries while legacy CGO builds keep the existing safeguards.

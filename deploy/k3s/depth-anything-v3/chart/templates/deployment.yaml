@@ -36,11 +36,15 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.huggingFaceSecret.name }}
                   key: {{ .Values.huggingFaceSecret.key }}
+          {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: "{{ $value }}"
+          {{- end }}
           resources:
 {{ toYaml .Values.resources | indent 12 }}
           volumeMounts:
             - name: data
-              mountPath: /app/data
+              mountPath: /data
             - name: models
               mountPath: /models
           livenessProbe:
