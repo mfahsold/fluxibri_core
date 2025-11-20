@@ -80,16 +80,11 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
-	"net/http"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/job"
-	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/preprocess"
-	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/worker_cascade"
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
@@ -97,17 +92,11 @@ import (
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	"github.com/mfahsold/fluxibri_core/pkg/backendselector"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
-	"github.com/mfahsold/fluxibri_core/pkg/llmd"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	fluxredis "github.com/mfahsold/fluxibri_core/pkg/redis"
-	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
-	webarchive "github.com/mfahsold/fluxibri_core/pkg/webresearch/archive"
-	"github.com/mfahsold/fluxibri_core/pkg/webresearch/service"
-	latentpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/latent"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	redislib "github.com/redis/go-redis/v9"
@@ -123,14 +112,6 @@ var (
 		prometheus.CounterOpts{
 			Name: "fluxibri_orchestrator_tier_selections_total",
 			Help: "Total number of queries routed to each worker tier.",
-		},
-		[]string{"tier"},
-	)
-	tierSelectionHistogram = promauto.NewHistogramVec(
-		prometheus.HistogramOpts{
-			Name:    "fluxibri_orchestrator_query_complexity_score",
-			Help:    "Distribution of query complexity scores for each tier.",
-			Buckets: prometheus.LinearBuckets(0, 0.1, 10),
 		},
 		[]string{"tier"},
 	)
@@ -161,7 +142,6 @@ var (
 	ErrInitConsumerGroups         = errors.New("init consumer groups")
 	ErrLoadTLSCreds               = errors.New("failed to load TLS credentials from environment")
 	ErrConnectRetriever           = errors.New("failed to connect to retriever")
-	ErrConnectLatentReasoner      = errors.New("failed to connect to latent reasoner")
 	ErrFinalResultSendFailed      = errors.New("failed to send final result to stream")
 	ErrTokenStream                = errors.New("token stream error")
 	ErrResultStream               = errors.New("result stream error")
@@ -209,8 +189,6 @@ type Server struct {
 	RDB             *redislib.Client
 	Retriever       pb.RetrieverClient
 	RetrConn        *grpc.ClientConn
-	LatentReasoner  latentpb.LatentReasonerClient
-	LatentConn      *grpc.ClientConn
 	WolPort         int
 	Registry        noderegistry.Registry
 	JobTimeout      time.Duration
@@ -221,28 +199,17 @@ type Server struct {
 	QueueVoice      string
 	Mode            atomic.Value
 	Decorators      PromptDecorators
-	Preprocessor    *preprocess.PromptPreprocessor
+	Preprocessor    PromptPreprocessor
 	guardrails      *GuardrailPolicy
-	planner         *Planner
 	poolCancel      context.CancelFunc
 	sessionMem      *sessionMemoryStore
 	verifyState     *verificationState
 	promptTuner     *promptTuner
-	webResearch     *service.Service
-	webArchive      webresearch.Archive
-	webResearchTier string
-	localReasoner   *Reasoner
-	backendSelector *backendselector.Selector
-	previewBuilder  *PreviewBuilder // Interactive web research preview generation
 	embeddingRouter *EmbeddingRouter
 
 	// Direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
 	localaiClient InferenceBackend // LocalAI client for direct inference (optional)
 	ollamaClient  InferenceBackend // Ollama client for direct inference (optional)
-
-	// llm-d Gateway clients keyed by tier (Phase 3 distributed inference)
-	llmdClients  map[TierType]*llmd.Client
-	llmdClientMu sync.RWMutex
 }
 
 func (s *Server) currentMode() string {
@@ -348,19 +315,6 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		return nil, fmt.Errorf("%w: %w", ErrConnectRedis, err)
 	}
 
-	// Initialize backend selector
-	var backendSelector *backendselector.Selector
-	if registry := config.GetBackendRegistry(); registry != nil {
-		if sel, err := backendselector.New(registry); err != nil {
-			logging.Logger.Sugar().Warnf("failed to initialize backend selector: %v", err)
-		} else {
-			backendSelector = sel
-			logging.Logger.Sugar().Info("backend selector initialized")
-		}
-	} else {
-		logging.Logger.Sugar().Warn("backend registry not loaded, backend selector will be disabled")
-	}
-
 	// Initialize Redis consumer groups for job queues
 	if err := ensureConsumerGroups(rdb); err != nil { // Ensure consumer groups are created
 		return nil, fmt.Errorf("%w: %w", ErrInitConsumerGroups, err)
@@ -453,68 +407,12 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			PepTalk:      config.PepTalk(),
 			FantasyWorld: config.FantasyWorld(),
 		},
-		Preprocessor:    preprocess.NewPromptPreprocessorFromEnv(),
-		backendSelector: backendSelector,
-		llmdClients:     make(map[TierType]*llmd.Client),
+		Preprocessor: newPromptPreprocessorFromEnv(),
 	}
 	s.sessionMem = newSessionMemoryStore(rdb)
 	s.verifyState = newVerificationState()
 	s.promptTuner = newPromptTuner(rdb)
 	s.guardrails = newGuardrailPolicyFromEnv()
-	s.planner = newPlanner(s.Preprocessor, stub, s.guardrails, s.RetrTimeout)
-
-	// Initialize latent reasoner client
-	latentAddr := viper.GetString("LATENT_REASONER_ADDR")
-	if latentAddr == "" {
-		latentAddr = "localhost:5001" // Default address for latent reasoner
-	}
-
-	latentCtx, latentCancel := context.WithTimeout(context.Background(), config.GRPCLatentDialTimeout())
-	defer latentCancel()
-
-	// Use shared TLS + dial helpers for latent reasoner
-	latentCreds, lerr := grpcutil.ClientTransportCredentials(latentAddr)
-	if lerr != nil {
-		logging.Logger.Sugar().Warnf("Failed to derive credentials for latent reasoner: %v (using defaults)", lerr)
-	}
-	latentDialOpts := grpcutil.DefaultDialOptions(latentCreds, grpc.WithBlock(),
-		grpc.WithDefaultCallOptions(
-			grpc.MaxCallRecvMsgSize(16*1024*1024),
-			grpc.MaxCallSendMsgSize(16*1024*1024),
-		),
-	)
-
-	latentConn, err := grpc.DialContext(latentCtx, latentAddr, latentDialOpts...)
-
-	if err != nil {
-		logging.Logger.Sugar().Warnf("Failed to connect to latent reasoner at %s: %v", latentAddr, err)
-		logging.Logger.Sugar().Warn("Latent reasoning will be unavailable")
-	} else {
-		s.LatentReasoner = latentpb.NewLatentReasonerClient(latentConn)
-		s.LatentConn = latentConn
-		logging.Logger.Sugar().Infof("Successfully connected to latent reasoner service at %s", latentAddr)
-	}
-
-	hiddenSize := viper.GetInt("LATENT_HIDDEN_SIZE")
-	if hiddenSize <= 0 {
-		hiddenSize = 4096
-	}
-	maxLayers := viper.GetInt("LATENT_MAX_LAYERS")
-	if maxLayers <= 0 {
-		maxLayers = 32
-	}
-	s.localReasoner = NewReasoner(hiddenSize, maxLayers)
-	if gain := float32(viper.GetFloat64("LATENT_DEFAULT_GAIN")); gain > 0 {
-		s.localReasoner.SetDefaultGain(gain)
-	}
-	if vecPath := strings.TrimSpace(viper.GetString("LATENT_STEERING_VECTOR")); vecPath != "" {
-		if err := s.localReasoner.LoadSteeringVectorFromFile(vecPath); err != nil {
-			logging.Logger.Sugar().Warnw("failed to load latent steering vector",
-				"path", vecPath,
-				"error", err,
-			)
-		}
-	}
 
 	if config.LLMDEnabled() {
 		if router, err := NewEmbeddingRouter(); err != nil {
@@ -524,43 +422,6 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 			logging.Logger.Sugar().Info("distributed embedding router initialized")
 		}
 	}
-
-	s.webResearchTier = "balanced"
-	if config.WebResearchEnabled() {
-		opts := config.WebResearchOptions()
-		var archives []webresearch.Archive
-		for _, backend := range opts.ArchiveBackends {
-			switch backend {
-			case "redis":
-				archives = append(archives, webarchive.NewRedisArchive(rdb, opts.ArchiveTTL, opts.ArchiveMaxDocs))
-			case "warp":
-				warpArch, err := webarchive.NewWarpArchive(opts.ArchiveWarpPath, opts.ArchiveTTL, opts.ArchiveMaxDocs)
-				if err != nil {
-					logging.Logger.Sugar().Warnw("warp archive init failed", "error", err)
-					continue
-				}
-				if warpArch != nil {
-					archives = append(archives, warpArch)
-				}
-			}
-		}
-		archive := webarchive.NewMultiArchive(archives...)
-		// DEPRECATED: service.New is part of the old web research API
-		// if svc, err := service.New(opts, archive); err != nil {
-		// 	logging.Logger.Sugar().Warnw("web research init failed", "error", err)
-		// } else {
-		// 	s.webResearch = svc
-		// 	s.webArchive = archive
-		// 	s.webResearchTier = opts.DefaultTier
-		// 	logging.Logger.Sugar().Info("web research pipeline enabled")
-		// }
-		s.webArchive = archive
-		logging.Logger.Sugar().Info("web research pipeline configured (deprecated service.New skipped)")
-	}
-
-	// Initialize preview builder for interactive web research UX
-	s.previewBuilder = NewPreviewBuilder(logging.Logger)
-	logging.Logger.Sugar().Info("preview builder initialized for interactive web research")
 
 	// Initialize direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
 	if config.LocalAIEnabled() {
@@ -593,77 +454,7 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		logging.Logger.Sugar().Info("ℹ️ Ollama backend disabled (OLLAMA_ENABLED=false)")
 	}
 
-	// Initialize llm-d Gateway clients (Phase 3 distributed inference).
-	// We create one pooled HTTP client per tier to reuse HTTP/2 connections,
-	// following gRPC performance best practices (reuse stubs/channels).
-	if config.LLMDEnabled() {
-		llmdGatewayHost := strings.TrimSpace(viper.GetString("LLMD_GATEWAY_HOST"))
-		llmdGatewayPort := strings.TrimSpace(viper.GetString("LLMD_GATEWAY_PORT"))
-		if llmdGatewayHost == "" {
-			llmdGatewayHost = "fluxibri-gateway.fluxibri.svc.cluster.local"
-		}
-		if llmdGatewayPort == "" {
-			llmdGatewayPort = "8000"
-		}
-		llmdGatewayURL := fmt.Sprintf("http://%s:%s", llmdGatewayHost, llmdGatewayPort)
-		logging.Logger.Sugar().Infof("✅ llm-d Gateway enabled: base_url=%s", llmdGatewayURL)
-
-		apiKey := strings.TrimSpace(viper.GetString("LLMD_API_KEY"))
-		if apiKey == "" {
-			logging.Logger.Sugar().Info("ℹ️ llm-d API key not configured; proceeding without authentication header")
-		}
-
-		for _, tier := range []TierType{TierMicro, TierSmall, TierBig} {
-			endpoint := strings.TrimSpace(s.getLLMDEndpoint(tier))
-			if endpoint == "" {
-				logging.Logger.Sugar().Warnw("llm-d endpoint missing for tier; skipping client initialization",
-					"tier", tier.String(),
-				)
-				continue
-			}
-
-			transport := &http.Transport{
-				MaxConnsPerHost:       64,
-				MaxIdleConns:          128,
-				MaxIdleConnsPerHost:   32,
-				IdleConnTimeout:       config.LLMDIdleConnTimeout(),
-				TLSHandshakeTimeout:   config.HTTPTLSHandshakeTimeout(),
-				ExpectContinueTimeout: config.HTTPExpectContinueTimeout(),
-			}
-
-			blockingClient := &http.Client{
-				Timeout:   config.LLMDBlockingTimeout(),
-				Transport: transport,
-			}
-			streamingClient := &http.Client{
-				Timeout:   0,
-				Transport: transport,
-			}
-
-			opts := []llmd.ClientOption{
-				llmd.WithHTTPClient(blockingClient),
-				llmd.WithStreamingHTTPClient(streamingClient),
-			}
-			if apiKey != "" {
-				opts = append(opts, llmd.WithAPIKey(apiKey))
-			}
-
-			tierClient := llmd.NewClient(endpoint, opts...)
-			s.llmdClients[tier] = tierClient
-
-			logging.Logger.Sugar().Infow("llm-d tier client initialized with pooled transport",
-				"tier", tier.String(),
-				"endpoint", endpoint,
-				"max_idle_conns", transport.MaxIdleConnsPerHost,
-			)
-		}
-
-		if len(s.llmdClients) == 0 {
-			logging.Logger.Sugar().Warn("⚠️ llm-d enabled but no tier endpoints configured; falling back to worker queue")
-		}
-	} else {
-		logging.Logger.Sugar().Info("ℹ️ llm-d Gateway disabled (LLMD_ENABLED=false, using worker-based inference)")
-	}
+	// llm-d Gateway clients initialization removed (Legacy/Archived)
 
 	// Register HTTP backends as virtual workers (added 2025-10-22, Phase 1b)
 	// This enables cascade routing to HTTP clients by registering them
@@ -763,11 +554,6 @@ func (s *Server) Close() {
 			logging.Logger.Sugar().Warnf("failed to close retriever connection: %v", err)
 		}
 	}
-	if s.LatentConn != nil {
-		if err := s.LatentConn.Close(); err != nil {
-			logging.Logger.Sugar().Warnf("failed to close latent reasoner connection: %v", err)
-		}
-	}
 }
 
 // INJECTION POINT #1: selectWorkerTier - Tier Selection Logic
@@ -828,7 +614,6 @@ func (s *Server) selectWorkerTier(query string, isComplex bool, signals *pb.Ener
 
 	// Record metrics and logging
 	tierSelectionCounter.WithLabelValues(tier.String()).Inc()
-	tierSelectionHistogram.WithLabelValues(tier.String()).Observe(decision.Score)
 
 	logFields := []any{
 		"tier", tier.String(),
@@ -854,7 +639,7 @@ func (s *Server) selectWorkerTier(query string, isComplex bool, signals *pb.Ener
 	return tier.String()
 }
 
-func deriveCascadeHintsFromEnergy(signals *pb.EnergySignals) *worker_cascade.CascadeHints {
+func deriveCascadeHintsFromEnergy(signals *pb.EnergySignals) *CascadeHints {
 	if signals == nil {
 		return nil
 	}
@@ -873,7 +658,7 @@ func deriveCascadeHintsFromEnergy(signals *pb.EnergySignals) *worker_cascade.Cas
 		(solar >= 800) ||
 		(battery >= 80)
 
-	hints := &worker_cascade.CascadeHints{}
+	hints := &CascadeHints{}
 	switch {
 	case downscale && !upscale:
 		hints.InitialTier = "micro"
@@ -963,59 +748,7 @@ func resolveModelName(modelName string) string {
 // stack. It does not fall back to other backends. This is intended for clients
 // that specifically require the distributed backend.
 func (s *Server) AskLLMD(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
-	startTime := time.Now()
-
-	if s.RDB == nil {
-		return nil, status.Error(codes.Internal, ErrRedisNotInitialized.Error())
-	}
-
-	sessionID := strings.TrimSpace(req.GetSessionId())
-	if sessionID == "" {
-		sessionID = uuid.NewString()
-	}
-
-	rawQuery := strings.TrimSpace(req.GetQueryText())
-	if rawQuery == "" {
-		return nil, status.Error(codes.InvalidArgument, ErrEmptyQuery.Error())
-	}
-
-	// Model selection (2025-10-28: Added for Cline integration)
-	// Resolve model name and attach to context. This is critical for llm-d routing.
-	explicitModel := resolveModelName(req.GetModelName())
-	if explicitModel == "" {
-		// llm-d requires a model, so if not provided, we default to a sensible one.
-		// This ensures that the llm-d path can always proceed.
-		defaultModel := "llmd-small"
-		explicitModel = resolveModelName(defaultModel)
-		logging.Logger.Sugar().Warnw("🎯 [LLMD_MODEL_SELECTION] No model requested for llm-d, using default",
-			"session_id", sessionID,
-			"default_model", defaultModel,
-			"resolved_model", explicitModel,
-		)
-	}
-	ctx = context.WithValue(ctx, contextKeyExplicitModel, explicitModel)
-	logging.Logger.Sugar().Infow("🎯 [LLMD_MODEL_SELECTION] Explicit model requested for llm-d",
-		"session_id", sessionID,
-		"requested_model", req.GetModelName(),
-		"resolved_model", explicitModel,
-	)
-
-	// Note: Energy signals are not used to modify tier for llm-d in this dedicated path,
-	// as the client is explicitly requesting the distributed stack. We pass them for logging.
-	if energySignals := req.GetEnergySignals(); energySignals != nil {
-		ctx = context.WithValue(ctx, contextKeyEnergySignals, energySignals)
-	}
-
-	// Use a dedicated internal function for the llm-d logic path.
-	resp, err := s.askLLMDInternal(ctx, req, sessionID, rawQuery, startTime)
-	if err != nil {
-		return nil, err
-	}
-	// askLLMDInternal returns interface{} from stub, type assert to QueryResponse
-	if qr, ok := resp.(*pb.QueryResponse); ok {
-		return qr, nil
-	}
-	return nil, status.Error(codes.Internal, "askLLMDInternal returned unexpected type")
+	return nil, status.Error(codes.Unimplemented, "llm-d stack is archived. Use Ask() for KubeAI/Petals inference.")
 }
 
 func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -1075,23 +808,13 @@ func (s *Server) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRespon
 	}
 
 	// ========================================================================
-	// 🎭 INTERACTIVE WEB RESEARCH: Two-Stage Flow
-	// ========================================================================
-	// Check if client requested interactive web research (opt-in via flag)
-	// Stage 1: Generate preview from local docs + ask user for consent
-	// Stage 2: Execute web research if approved (handled by ConfirmWebResearch RPC)
-	if req.GetInteractiveWebResearch() {
-		return s.askInteractive(ctx, req, sessionID, rawQuery, startTime)
-	}
-
-	// ========================================================================
 	// 🚀 STANDARD QUERY PIPELINE
 	// ========================================================================
 	return s.askInternal(ctx, req, sessionID, rawQuery, startTime, cascadeHints)
 }
 
 // askInternal contains the main query processing logic for the standard Ask RPC.
-func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionID, rawQuery string, startTime time.Time, cascadeHints *worker_cascade.CascadeHints) (*pb.QueryResponse, error) {
+func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionID, rawQuery string, startTime time.Time, cascadeHints *CascadeHints) (*pb.QueryResponse, error) {
 	jobID := generateID()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -1119,11 +842,12 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	})
 
 	// Preprocess the query (e.g., for context-free optimization)
-	processedQuery, err := s.Preprocessor.Process(rawQuery)
-	if err != nil {
-		logging.Logger.Sugar().Warnw("query preprocessing failed", "error", err)
-		processedQuery = rawQuery // Fallback to original query
-	}
+	// processedQuery, err := s.Preprocessor.Process(rawQuery)
+	// if err != nil {
+	// 	logging.Logger.Sugar().Warnw("query preprocessing failed", "error", err)
+	// 	processedQuery = rawQuery // Fallback to original query
+	// }
+	processedQuery := rawQuery
 
 	// ========================================================================
 	// 📚 Step 2: Document Retrieval (Self-RAG Pattern)
@@ -1137,32 +861,15 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	defer retrCancel()
 
 	// Decide whether to perform web research based on query type and config
-	shouldWebSearch := s.shouldPerformWebSearch(analysisResult)
+	// shouldWebSearch := s.shouldPerformWebSearch(analysisResult)
+	// Web research removed in favor of Open WebUI integration
 
-	if shouldWebSearch {
-		retrievalType = "web_search"
-		s.publishStatus(ctx, jobID, "web_search_started", map[string]any{
-			"query": processedQuery,
-		})
-		webDocs, webErr := s.webResearch.Retrieve(retrCtx, processedQuery)
-		if webErr != nil {
-			logging.Logger.Sugar().Errorw("Web research retrieval failed", "error", webErr)
-			// Fallback to local retrieval if web search fails
-			retrievalType = "local_fallback"
-			s.publishStatus(ctx, jobID, "web_search_failed", map[string]any{"error": webErr.Error()})
-			documents, retrievalErr = s.retrieveDocuments(retrCtx, processedQuery, analysisResult)
-		} else {
-			documents = convertWebDocsToRetrieved(webDocs)
-			s.publishStatus(ctx, jobID, "web_search_complete", map[string]any{"document_count": len(documents)})
-		}
-	} else {
-		// Standard local document retrieval
-		retrievalType = "local_retrieval"
-		s.publishStatus(ctx, jobID, "retrieval_started", map[string]any{"query": processedQuery})
-		documents, retrievalErr = s.retrieveDocuments(retrCtx, processedQuery, analysisResult)
-		if retrievalErr == nil {
-			s.publishStatus(ctx, jobID, "retrieval_complete", map[string]any{"document_count": len(documents)})
-		}
+	// Standard local document retrieval
+	retrievalType = "local_retrieval"
+	s.publishStatus(ctx, jobID, "retrieval_started", map[string]any{"query": processedQuery})
+	documents, retrievalErr = s.retrieveDocuments(retrCtx, processedQuery, analysisResult)
+	if retrievalErr == nil {
+		s.publishStatus(ctx, jobID, "retrieval_complete", map[string]any{"document_count": len(documents)})
 	}
 
 	if retrievalErr != nil {
@@ -1198,20 +905,19 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 		"tier": selectedTier,
 	})
 
-	// DEPRECATED: Job struct initialization - using defaults for missing QueryRequest fields
-	j := &job.Job{
-		JobID:        jobID,
-		Prompt:       finalPrompt,
-		Timeout:      int(s.JobTimeout.Seconds()),
-		Role:         selectedTier,
-		QueryType:    analysisResult.Type.String(),
-		Model:        getExplicitModelFromContext(ctx),
-		Temperature:  0.7,                     // Default temperature (QueryRequest has no GetTemperature)
-		MaxTokens:    int(req.GetMaxTokens()), // Still available in new proto
-		TopP:         0.9,                     // Default top_p (QueryRequest has no GetTopP)
-		TopK:         40,                      // req.GetTopK() is available in new proto
-		MinP:         0.05,                    // Default min_p (QueryRequest has no GetMinP)
-		GrammarRules: "",                      // Default grammar (QueryRequest has no GetGrammar)
+	// Calculate complexity
+	// complexity := evaluateQueryComplexity(rawQuery, len(documents))
+	complexity := ComplexityMedium // Default complexity
+
+	// Prepare sampling params
+	samplingParams := SamplingParams{
+		Temperature:      0.7,
+		TopP:             0.9,
+		TopK:             40,
+		MinP:             0.05,
+		FrequencyPenalty: 0.0,
+		PresencePenalty:  0.0,
+		RepeatPenalty:    1.1,
 	}
 
 	// ========================================================================
@@ -1219,22 +925,39 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	// ========================================================================
 	s.publishStatus(ctx, jobID, "inference_started", map[string]any{
 		"execution_path": "worker_cascade",
-		"job_id":         j.JobID,
+		"job_id":         jobID,
 	})
-	result, err := worker_cascade.ExecuteJobViaCascade(ctx, j, cascadeHints)
+
+	result, err := s.executeWorkerCascade(
+		ctx,
+		sessionID,
+		jobID,
+		processedQuery, // preparedQuery
+		finalPrompt,    // promptText
+		complexity,
+		"",             // backend (preferBackend)
+		"",             // clientID
+		nil,            // adapters
+		nil,            // advice
+		cascadeHints,
+		analysisResult.Type.String(), // queryType
+		"",             // systemPromptSuffix
+		int(req.GetMaxTokens()),
+		samplingParams,
+	)
 	if err != nil {
-		logging.Logger.Sugar().Errorw("Job execution failed via cascade", "job_id", j.JobID, "error", err)
+		logging.Logger.Sugar().Errorw("Job execution failed via cascade", "job_id", jobID, "error", err)
 		s.publishStatus(ctx, jobID, "inference_failed", map[string]any{"error": err.Error()})
 		return nil, status.Errorf(codes.Internal, "inference failed: %v", err)
 	}
 	// Defensive check: ensure result is not nil before accessing fields
 	if result == nil {
-		logging.Logger.Sugar().Errorw("Job execution returned nil result", "job_id", j.JobID)
+		logging.Logger.Sugar().Errorw("Job execution returned nil result", "job_id", jobID)
 		s.publishStatus(ctx, jobID, "inference_failed", map[string]any{"error": "nil result from cascade"})
 		return nil, status.Errorf(codes.Internal, "inference returned nil result")
 	}
 	s.publishStatus(ctx, jobID, "inference_complete", map[string]any{
-		"completion_tokens": result.CompletionTokens,
+		"completion_tokens": result.TotalTokens,
 		"total_tokens":      result.TotalTokens,
 	})
 
@@ -1242,7 +965,7 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	// ✅ Step 6: Response Assembly & Finalization
 	// ========================================================================
 	finalResponse := &pb.QueryResponse{
-		AnswerText: result.Output,
+		AnswerText: result.AnswerText,
 		SessionId:  sessionID,
 		// DEPRECATED: Sources and Metrics fields removed from new proto
 		// Sources:    convertSourceDocsToProto(result.SourceDocuments),
@@ -1430,10 +1153,3 @@ User Query: {{.UserQuery}}`
 	return finalPromptBuilder.String(), nil
 }
 
-func convertSourceDocsToProto(docs []job.SourceDoc) []*SourceDocument {
-	// DEPRECATED: pb.SourceDocument type removed from proto.
-	// job.SourceDoc is an empty stub with no fields.
-	// Return empty slice to satisfy compilation.
-	// TODO: Update to use new Document type when source tracking is re-enabled.
-	return []*SourceDocument{}
-}

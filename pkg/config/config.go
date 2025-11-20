@@ -551,27 +551,6 @@ func Load() {
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 	viper.SetDefault("FLUXIBRI_BACKEND", "kubeai")
 
-	// llm-d Gateway configuration (Phase 3 distributed inference)
-	viper.SetDefault("LLMD_ENABLED", false)
-	viper.SetDefault("LLMD_GATEWAY_HOST", "")
-	viper.SetDefault("LLMD_GATEWAY_PORT", "8000")
-	viper.SetDefault("LLMD_MICRO_ENDPOINT", "")
-	viper.SetDefault("LLMD_SMALL_ENDPOINT", "")
-	viper.SetDefault("LLMD_BIG_ENDPOINT", "")
-	viper.SetDefault("LLMD_MICRO_MODEL", "meta-llama/Llama-3.2-1B-Instruct")
-	viper.SetDefault("LLMD_SMALL_MODEL", "meta-llama/Llama-3.1-8B-Instruct")
-	viper.SetDefault("LLMD_BIG_MODEL", "meta-llama/Llama-3.1-70B-Instruct")
-	viper.SetDefault("LLMD_API_KEY", "")
-	viper.SetDefault("LLMD_EMBEDDING_MICRO_ENDPOINT", "http://embed_server:8125/v1/embeddings")
-	viper.SetDefault("LLMD_EMBEDDING_MICRO_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
-	viper.SetDefault("LLMD_EMBEDDING_SMALL_ENDPOINT", "http://ollama:11434/api/embeddings")
-	viper.SetDefault("LLMD_EMBEDDING_SMALL_MODEL", "nomic-ai/nomic-embed-text-v1.5")
-	viper.SetDefault("LLMD_EMBEDDING_LB_STRATEGY", "round-robin")
-	viper.SetDefault("LLMD_EMBEDDING_BATCH_SIZE", 16)
-	viper.SetDefault("LLMD_EMBEDDING_BATCH_TIMEOUT_MS", 50)
-	viper.SetDefault("LLMD_RERANKING_ENDPOINT", "http://rerank_server:8126/v1/rerank")
-	viper.SetDefault("LLMD_RERANKING_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
-
 	// LocalAI Backend Configuration (added 2025-10-21, LocalAI integration)
 	viper.SetDefault("LOCALAI_URL", "http://localhost:8080")
 	viper.SetDefault("LOCALAI_MODEL", "gpt-3.5-turbo")            // OpenAI-compatible model name
@@ -983,17 +962,6 @@ func Load() {
 		"CASCADE_CONFIDENCE_MAX",
 		"CASCADE_CONFIDENCE_LENGTH_THRESHOLD_SHORT",
 		"CASCADE_CONFIDENCE_LENGTH_THRESHOLD_MEDIUM",
-		// llm-d Gateway (Phase 3 distributed inference)
-		"LLMD_ENABLED",
-		"LLMD_GATEWAY_HOST",
-		"LLMD_GATEWAY_PORT",
-		"LLMD_MICRO_ENDPOINT",
-		"LLMD_SMALL_ENDPOINT",
-		"LLMD_BIG_ENDPOINT",
-		"LLMD_MICRO_MODEL",
-		"LLMD_SMALL_MODEL",
-		"LLMD_BIG_MODEL",
-		"LLMD_API_KEY",
 	}
 	for _, key := range criticalVars {
 		if err := viper.BindEnv(key); err != nil {

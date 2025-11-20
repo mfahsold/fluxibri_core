@@ -1,5 +1,3 @@
-//go:build deprecated_llmd_api
-
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -8,9 +6,7 @@ package orchestrator
 
 import (
 	"fmt"
-	"math"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -308,72 +304,3 @@ var stopwords = map[string]struct{}{
 	"when": {}, "where": {}, "will": {}, "need": {}, "please": {}, "describe": {},
 }
 
-func envBoolLocal(key string, def bool) bool {
-	if key == "" {
-		return def
-	}
-	v := strings.TrimSpace(viper.GetString(key))
-	if v == "" {
-		return def
-	}
-	switch strings.ToLower(v) {
-	case "1", "true", "t", "yes", "y", "on":
-		return true
-	case "0", "false", "f", "no", "n", "off":
-		return false
-	default:
-		return def
-	}
-}
-
-func parseEnvIntLocal(key string, def int) int {
-	v := strings.TrimSpace(viper.GetString(key))
-	if v == "" {
-		return def
-	}
-	if n, err := strconv.Atoi(v); err == nil {
-		return n
-	}
-	return def
-}
-
-func parseEnvFloatLocal(key string, def float64) float64 {
-	v := strings.TrimSpace(viper.GetString(key))
-	if v == "" {
-		return def
-	}
-	if f, err := strconv.ParseFloat(v, 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
-		return f
-	}
-	return def
-}
-
-func clamp(v, minVal, maxVal int) int {
-	if v < minVal {
-		return minVal
-	}
-	if v > maxVal {
-		return maxVal
-	}
-	return v
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func clampFloat64(v float64) float64 {
-	if math.IsNaN(v) {
-		return 0
-	}
-	if v < 0 {
-		return 0
-	}
-	if v > 1 {
-		return 1
-	}
-	return v
-}

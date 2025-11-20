@@ -1,11 +1,8 @@
-//go:build deprecated_llmd_api
-
 package orchestrator
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -15,9 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/mfahsold/fluxibri_core/pkg/config"
-	"github.com/mfahsold/fluxibri_core/pkg/k8s/inferencepool"
 	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
-	"github.com/mfahsold/fluxibri_core/pkg/llmd"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
@@ -171,80 +166,14 @@ func (s *Server) executeWorkerCascade(
 	attempts := 0
 	escalated := false
 	var escalationReason string
-	var bestResult *CascadeResult
-	bestTierRank := -1
-	var bestThreshold float64
-
-	const bestEpsilon = 1e-5
-
-	updateBest := func(candidate *CascadeResult, threshold float64) {
-		if candidate == nil {
-			return
-		}
-		rank := tierRank(candidate.WorkerTier)
-		if bestResult == nil || candidate.Confidence > bestResult.Confidence+bestEpsilon || (math.Abs(candidate.Confidence-bestResult.Confidence) <= bestEpsilon && rank > bestTierRank) {
-			copyResult := *candidate
-			bestResult = &copyResult
-			bestTierRank = rank
-			if threshold > 0 {
-				bestThreshold = threshold
-			} else {
-				bestThreshold = 0
-			}
-		}
-	}
-
-	finalizeWithBest := func(reason string) (*CascadeResult, error) {
-		if bestResult == nil {
-			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			return nil, status.Error(codes.ResourceExhausted, fmt.Sprintf("no active workers available for tier %s", currentTier))
-		}
-		bestCopy := *bestResult
-		bestCopy.Escalated = true
-		bestCopy.EscalationReason = reason
-		if attempts > 0 {
-			bestCopy.Attempts = attempts - 1
-			if bestCopy.Attempts <= 0 {
-				bestCopy.Attempts = 1
-			}
-		}
-		bestCopy.TotalLatency = time.Since(startTime)
-		threshold := confidenceThreshold
-		if bestThreshold > 0 {
-			threshold = bestThreshold
-		}
-
-		logging.Logger.Sugar().Warnw("🚨 Big tier unavailable, returning best effort result",
-			"job_id", jobID,
-			"fallback_tier", bestCopy.WorkerTier,
-			"confidence", bestCopy.Confidence,
-			"original_threshold", threshold,
-			"reason", reason,
-			"attempts", bestCopy.Attempts,
-			"total_latency_ms", bestCopy.TotalLatency.Milliseconds(),
-		)
-
-		s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
-			"final_tier":         bestCopy.WorkerTier,
-			"attempts":           bestCopy.Attempts,
-			"escalated":          true,
-			"total_latency_ms":   bestCopy.TotalLatency.Milliseconds(),
-			"final_confidence":   bestCopy.Confidence,
-			"answer_length":      len(bestCopy.AnswerText),
-			"confidence_surplus": bestCopy.Confidence - threshold,
-			"fallback_reason":    reason,
-		})
-
-		metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(bestCopy.WorkerTier)).Inc()
-		return &bestCopy, nil
-	}
 
 	for {
 		attempts++
 		metrics.CascadeAttemptsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
 
 		if currentTier == "big" && !s.hasActiveWorkerTier("big") {
-			return finalizeWithBest("big_tier_unavailable")
+			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+			return nil, status.Error(codes.ResourceExhausted, fmt.Sprintf("no active workers available for tier %s", currentTier))
 		}
 
 		// Build job for current tier
@@ -422,10 +351,12 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 		if currentTier == "big" {
 			nodeTier := s.nodeTier(node)
 			if nodeTier == "" && !s.hasActiveWorkerTier("big") {
-				return finalizeWithBest("big_tier_unavailable")
+				metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+				return nil, status.Error(codes.ResourceExhausted, fmt.Sprintf("no active workers available for tier %s", currentTier))
 			}
 			if nodeTier != "" && nodeTier != "big" {
-				return finalizeWithBest("scheduler_fallback_" + nodeTier)
+				metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
+				return nil, status.Error(codes.ResourceExhausted, fmt.Sprintf("scheduler fallback failed for tier %s", currentTier))
 			}
 		}
 
@@ -442,7 +373,6 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			}
 		}
 
-		enqueueStart := time.Now()
 		logging.Logger.Sugar().Infow("📤 [CASCADE_ENQUEUE_START] Enqueuing to worker tier",
 			"tier", currentTier,
 			"node", node,
@@ -463,42 +393,13 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			"attempt_job_id":      attemptJobID,
 		})
 
-		// Route to llm-d InferencePool, HTTP backend, or gRPC worker (added 2025-10-28, Phase 2)
-		// LLMD_ENABLED: Use Kubernetes InferencePool CRDs via Gateway API (multi-node distributed)
+		// Route to HTTP backend or gRPC worker
 		// HTTP backend: Direct HTTP calls to LocalAI/Ollama (single-node, dev mode)
 		// gRPC worker: Legacy remote worker queue (deprecated)
 		var cascadeResult *CascadeResult
 		var err error
 
-		if viper.GetBool("LLMD_ENABLED") {
-			// Execute via llm-d InferencePool (Kubernetes Gateway API)
-			logging.Logger.Sugar().Infow("🎯 [LLM-D_ROUTE] Routing to InferencePool",
-				"tier", currentTier,
-				"attempt", attempts,
-				"backend", "llm-d",
-			)
-			cascadeResult, err = s.executeInferencePoolInference(ctx, &j, currentTier, attemptJobID)
-			if err == nil {
-				// Success - return result to user
-				logging.Logger.Sugar().Infow("✅ [LLM-D_SUCCESS] InferencePool inference completed",
-					"tier", currentTier,
-					"latency_ms", cascadeResult.GenerationMS,
-					"tokens_generated", cascadeResult.TotalTokens,
-					"tokens_per_sec", cascadeResult.TokensPerSecond,
-				)
-				cascadeResult.Attempts = attempts
-				cascadeResult.TotalLatency = time.Since(startTime)
-				cascadeResult.Escalated = escalated
-				cascadeResult.EscalationReason = escalationReason
-				metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-				return cascadeResult, nil
-			}
-			// If llm-d fails, fall back to HTTP backend
-			logging.Logger.Sugar().Warnw("⚠️  [LLM-D_FALLBACK] InferencePool failed, falling back to HTTP backend",
-				"tier", currentTier,
-				"error", err.Error(),
-			)
-		}
+		// llm-d routing removed (Legacy/Archived)
 
 		if isHttpBackendNode(node) {
 			// Execute directly via HTTP backend client
@@ -525,11 +426,9 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 				return cascadeResult, nil
 			}
 		} else {
-			// Execute via gRPC worker (existing logic)
-			_, err = s.enqueueJob(ctx, j, node)
+			err = fmt.Errorf("legacy gRPC worker node %s is not supported", node)
 		}
 
-		enqueueDuration := time.Since(enqueueStart)
 		if err != nil {
 			logging.Logger.Sugar().Errorw("cascade execution failed",
 				"tier", currentTier,
@@ -557,490 +456,39 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 			return nil, status.Error(codes.Internal, "cascade execution failed")
 		}
 
-		logging.Logger.Sugar().Infow("📤 [CASCADE_ENQUEUE_COMPLETE] Job enqueued",
-			"tier", currentTier,
-			"enqueue_duration_ms", enqueueDuration.Milliseconds(),
-			"job_id", j.JobID,
-		)
+		// Legacy gRPC wait logic removed
+		return nil, status.Error(codes.Internal, "unreachable state in worker cascade")
 
-		// Await result with tier-specific timeout
-		// CRITICAL FIX: Use attemptCtx instead of overwriting ctx to prevent cascade context cancellation
-		// DRY refactoring (2025-10-16): Timeout calculation moved to pkg/orchestrator/timeout_config.go
-		// Benefits:
-		//   - Centralized timeout logic (COMPLEXITY_*_TIMEOUT_SEC env vars)
-		//   - Backend-aware calculation (llama.cpp vs llama-server vs onnx)
-		//   - Explicit overrides supported (skip calculation when user provides exact timeout)
-		//   - Cold-start buffer integrated (TIMEOUT_COLD_START_SEC, defaults to 0 for warm models)
-		//
-		// Configuration: See timeout_config.go:DefaultTimeoutConfig() for all env vars
 
-		// ============================================================================
-		// EVENT-BASED TIMEOUT CONFIGURATION (Phase 2 - NEW)
-		// ============================================================================
-		//
-		// Two-tier timeout system replaces deadline-based context.WithTimeout():
-		//   1. Inactivity Timeout: Kill if no progress (tokens/status) for X seconds
-		//   2. Absolute Timeout: Safety net for runaway jobs (max total duration)
-		//
-		// PRD Alignment (docs/Product_Requirements_Document.md Section 3):
-		//   - First Token Latency <2s: Foundation laid (allows 69s TTFT on ARM64)
-		//   - P95 Latency <15s: Maintained (preserves 9.4s avg)
-		//   - Warm Cache Speedup >50%: Preserved (prevents cache misses)
-		//
-		// Architecture Pattern: "Sliding Window Timeout"
-		//   - Traditional: Job killed at t=30s regardless of progress ❌
-		//   - Event-Based: Deadline extends on each token/status event ✅
-		//
-		// Research Foundation:
-		//   - gRPC keepalive: Connection-level != Request-level monitoring
-		//   - Kubernetes liveness: Separate "alive" from "ready"
-		//   - Kafka heartbeat: Heartbeat interval << session timeout
-		//   - llama.cpp slots: Progress callbacks reset timeout
-		// ============================================================================
 
-		inactivityTimeout := GetTimeoutConfig().InactivityTimeoutForComplexity(complexity)
-		absoluteTimeout := GetTimeoutConfig().AbsoluteTimeoutForComplexity(complexity)
 
-		logging.Logger.Sugar().Infow("⏱️ [TIMEOUT_CONFIG_EVENT_BASED] Configuring event-based timeout",
-			"job_id", j.JobID,
-			"tier", currentTier,
-			"complexity_level", complexity.String(),
-			"inactivity_timeout_sec", int(inactivityTimeout.Seconds()),
-			"absolute_timeout_sec", int(absoluteTimeout.Seconds()),
-			"timeout_type", "event_based",
-			"rationale", "2×TTFT + 50% margin (inactivity), 10× typical generation (absolute)",
-		)
 
-		// Create cancellable context (no deadline - we manage timeout ourselves via ProgressTracker)
-		attemptCtx, attemptCancel := context.WithCancel(ctx)
-		// CRITICAL: Do NOT defer attemptCancel() here!
-		// We must wait for token stream to complete BEFORE cancelling context.
-		// Moved to bottom of function after token forward cleanup.
 
-		// Initialize progress tracker for event-based timeout monitoring
-		progressTracker := NewProgressTracker(j.JobID, currentTier, s.RDB, inactivityTimeout, absoluteTimeout)
-		awaitStart := time.Now()
+	}
+}
 
-		// Start timeout monitor goroutine (checks every 5s)
-		// This replaces context.WithTimeout() with event-based progress monitoring
-		go progressTracker.MonitorWithContext(attemptCtx, attemptCancel, awaitStart)
-		logging.Logger.Sugar().Infow("⏳ [AWAIT_RESULT_START] Waiting for worker to complete (event-based timeout)",
-			"job_id", j.JobID,
-			"tier", currentTier,
-			"inactivity_timeout_sec", int(inactivityTimeout.Seconds()),
-			"absolute_timeout_sec", int(absoluteTimeout.Seconds()),
-		)
-
-		// ✨ TOKEN STREAMING: Subscribe to worker token stream and forward to CLI status channel
-		// Workers publish tokens to stream:<jobID>, we republish to status:<originalJobID> for HUD
-		streamKey := fmt.Sprintf("stream:%s", j.JobID)
-		tokenSub := s.RDB.Subscribe(attemptCtx, streamKey)
-
-		// Start goroutine to forward tokens to status channel
-		tokenForwardDone := make(chan struct{})
-		go func() {
-			defer close(tokenForwardDone)
-			defer tokenSub.Close()
-
-			// Wait for subscription to be ready
-			if _, err := tokenSub.Receive(attemptCtx); err != nil {
-				if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-					logging.Logger.Sugar().Warnw("📡 [TOKEN_STREAM_SUBSCRIPTION_FAILED] Could not subscribe to token stream",
-						"job_id", j.JobID,
-						"tier", currentTier,
-						"error", err,
-					)
-				}
-				return
-			}
-
-			tokenCh := tokenSub.Channel()
-			tokenCount := 0
-			for {
-				select {
-				case <-attemptCtx.Done():
-					logging.Logger.Sugar().Debugw("📡 [TOKEN_STREAM_CONTEXT_DONE] Context cancelled, stopping token forwarding",
-						"job_id", j.JobID,
-						"tier", currentTier,
-						"tokens_forwarded", tokenCount,
-					)
-					return
-				case msg, ok := <-tokenCh:
-					if !ok {
-						logging.Logger.Sugar().Debugw("📡 [TOKEN_STREAM_CLOSED] Token channel closed naturally",
-							"job_id", j.JobID,
-							"tier", currentTier,
-							"tokens_forwarded", tokenCount,
-						)
-						return
-					}
-					if msg.Payload == "" {
-						continue
-					}
-					tokenCount++
-
-					// ✨ EVENT-BASED TIMEOUT: Record token activity to reset inactivity timer
-					// This implements the "sliding window" pattern - each token extends the deadline
-					progressTracker.RecordActivity("token")
-
-					// Forward token to CLI via status channel
-					s.publishStatus(attemptCtx, jobID, "TOKEN_GENERATED", map[string]any{
-						"tier":  currentTier,
-						"token": msg.Payload,
-						"count": tokenCount,
-					})
-
-					// Log first and periodic tokens
-					if tokenCount == 1 || tokenCount%50 == 0 {
-						logging.Logger.Sugar().Debugw("📝 [TOKEN_FORWARDED] Streaming token to CLI",
-							"job_id", jobID,
-							"tier", currentTier,
-							"token_count", tokenCount,
-							"token_length", len(msg.Payload),
-						)
-					}
-				}
-			}
-		}()
-		defer func() {
-			// EVENT-BASED CLEANUP: Cancel context immediately to stop token forwarding,
-			// then wait briefly for goroutine to exit gracefully.
-			// This prevents the 30s timeout from blocking after result arrives.
-			logging.Logger.Sugar().Debugw("⏳ [CLEANUP_START] Cancelling context to stop token forwarding",
-				"job_id", j.JobID,
-				"tier", currentTier,
-			)
-			attemptCancel()
-
-			// Wait for token forwarding goroutine with grace period
-			// If tokens are still arriving, give them max 3s to drain
-			select {
-			case <-tokenForwardDone:
-				logging.Logger.Sugar().Debugw("✅ [TOKEN_FORWARD_DONE] Token forwarding stopped gracefully",
-					"job_id", j.JobID,
-					"tier", currentTier,
-				)
-			case <-time.After(config.CascadeTokenForwardTimeout()):
-				logging.Logger.Sugar().Warnw("⚠️ [TOKEN_FORWARD_TIMEOUT] Token forwarding didn't stop in time, proceeding anyway",
-					"job_id", j.JobID,
-					"tier", currentTier,
-				)
-			}
-		}()
-
-		resultStr, err := s.awaitJobResult(attemptCtx, j.JobID)
-		awaitDuration := time.Since(awaitStart)
-
-		// CRITICAL FIX: Cancel context immediately after result arrives
-		// This allows the defer cleanup to proceed without waiting for the full timeout
-		logging.Logger.Sugar().Infow("🎯 [RESULT_RECEIVED] Cancelling attempt context early",
-			"job_id", j.JobID,
-			"tier", currentTier,
-			"await_duration_ms", awaitDuration.Milliseconds(),
-		)
-
-		// Actually cancel the context to stop token forwarding immediately
-		// The defer will still call attemptCancel() again (safe - idempotent)
-		attemptCancel()
-
-		if err != nil {
-			nextTier := s.escalateTier(currentTier)
-			logging.Logger.Sugar().Warnw("⚠️ [CASCADE_ESCALATION] Worker tier failed, escalating",
-				"tier", currentTier,
-				"attempt", attempts,
-				"error", err,
-				"error_type", fmt.Sprintf("%T", err),
-				"await_duration_ms", awaitDuration.Milliseconds(),
-				"will_escalate", currentTier != "big",
-				"next_tier", nextTier,
-				"elapsed_since_cascade_start_ms", time.Since(startTime).Milliseconds(),
-				"reason", "await_job_result_failed",
-			)
-
-			// Timeout or error: escalate if not at big tier
-			if currentTier != "big" {
-				metrics.CascadeEscalationsTotal.WithLabelValues(
-					normalizeTier(currentTier),
-					normalizeTier(nextTier),
-					"worker_error",
-				).Inc()
-				escalationReason = fmt.Sprintf("tier_failed: %v", err)
-
-				logging.Logger.Sugar().Infow("🔄 [CASCADE_RETRY] Retrying with escalated tier",
-					"previous_tier", currentTier,
-					"new_tier", nextTier,
-					"attempt", attempts+1,
-					"escalation_reason", escalationReason,
-				)
-
-				currentTier = nextTier
-				escalated = true
-				continue
-			}
-
-			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			logging.Logger.Sugar().Errorw("❌ [CASCADE_FAILED] Cascade failed at big tier",
-				"job_id", j.JobID,
-				"tier", currentTier,
-				"attempts", attempts,
-				"error", err,
-			)
-			return nil, status.Error(codes.DeadlineExceeded, "cascade timeout at big tier")
+// SelectWorker chooses the best available worker node for the given tier
+func (s *Server) SelectWorker(tier string, backend string) string {
+	// Prefer HTTP backends (Ollama/LocalAI)
+	if s.hasActiveHttpBackend(tier) {
+		if tier == "big" {
+			return "http-localai-big"
 		}
+		return "http-ollama-" + tier
+	}
 
-		logging.Logger.Sugar().Infow("✅ [AWAIT_RESULT_COMPLETE] Worker returned result",
-			"job_id", j.JobID,
-			"tier", currentTier,
-			"await_duration_ms", awaitDuration.Milliseconds(),
-			"result_length", len(resultStr),
-		)
-
-		var result jobResult
-
-		// CRITICAL DEBUG LOGGING: Log raw JSON before unmarshal
-		unmarshallStart := time.Now()
-		logging.Logger.Sugar().Infow("🔍 [RAW_RESULT_JSON] Parsing worker response",
-			"job_id", j.JobID,
-			"tier", currentTier,
-			"attempt", attempts,
-			"json_length", len(resultStr),
-			"json_preview", truncateString(resultStr, 200),
-		)
-
-		if err := json.Unmarshal([]byte(resultStr), &result); err != nil {
-			unmarshallDuration := time.Since(unmarshallStart)
-			logging.Logger.Sugar().Errorw("❌ [UNMARSHAL_FAILED] Failed to unmarshal job result",
-				"error", err,
-				"job_id", j.JobID,
-				"tier", currentTier,
-				"unmarshall_duration_ms", unmarshallDuration.Milliseconds(),
-			)
-			// Handle unmarshal error, maybe escalate
-			if currentTier != "big" {
-				nextTier := s.escalateTier(currentTier)
-				metrics.CascadeEscalationsTotal.WithLabelValues(
-					normalizeTier(currentTier),
-					normalizeTier(nextTier),
-					"result_unmarshal_failed",
-				).Inc()
-				escalationReason = "result_unmarshal_failed"
-				currentTier = nextTier
-				escalated = true
-				continue
+	// Fallback to checking registry for legacy gRPC workers (if any exist)
+	// This maintains compatibility if someone manually runs a gRPC worker
+	if s.Registry != nil {
+		entries := s.Registry.ActiveSince(time.Minute)
+		for _, entry := range entries {
+			if strings.EqualFold(entry.Tier, tier) {
+				return entry.Name
 			}
-			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			return nil, status.Error(codes.DataLoss, "failed to unmarshal result at big tier")
-		}
-
-		// CRITICAL DEBUG LOGGING: Log unmarshaled struct fields
-		unmarshallDuration := time.Since(unmarshallStart)
-		logging.Logger.Sugar().Infow("🔍 [UNMARSHALED_RESULT] Successfully parsed worker response",
-			"job_id", j.JobID,
-			"tier", currentTier,
-			"attempt", attempts,
-			"unmarshall_duration_ms", unmarshallDuration.Milliseconds(),
-			"output_length", len(result.Output),
-			"output_preview", truncateString(result.Output, 200),
-			"prompt_tokens", result.PromptTokens,
-			"completion_tokens", result.CompletionTokens,
-			"total_tokens", result.TotalTokens,
-			"tokens_per_second", result.TokensPerSecond,
-			"generation_ms", result.GenerationMS,
-		)
-
-		// Estimate confidence (simplified heuristic)
-		// Research-backed: task-aware scoring (Orca 2, Self-Consistency papers)
-		// See: docs/research/Confidence_Estimation_Research.md
-		confidenceStart := time.Now()
-		confidence := s.estimateConfidence(result.Output, preparedQuery, currentTier, queryType)
-		confidenceDuration := time.Since(confidenceStart)
-
-		logging.Logger.Sugar().Infow("📊 [CONFIDENCE_SCORED] Confidence estimation complete",
-			"tier", currentTier,
-			"attempt", attempts,
-			"confidence", confidence,
-			"threshold", confidenceThreshold,
-			"confidence_delta", confidence-confidenceThreshold,
-			"confidence_calculation_ms", confidenceDuration.Milliseconds(),
-			"answer_length", len(result.Output),
-			"answer_preview", truncateString(result.Output, 100),
-			"elapsed_since_cascade_start_ms", time.Since(startTime).Milliseconds(),
-			// Token generation metrics
-			"prompt_tokens", result.PromptTokens,
-			"completion_tokens", result.CompletionTokens,
-			"total_tokens", result.TotalTokens,
-			"tokens_per_second", result.TokensPerSecond,
-			"generation_ms", result.GenerationMS,
-			// Breakdown
-			"time_breakdown", map[string]int64{
-				"enqueue_ms":    enqueueDuration.Milliseconds(),
-				"await_ms":      awaitDuration.Milliseconds(),
-				"unmarshal_ms":  unmarshallDuration.Milliseconds(),
-				"confidence_ms": confidenceDuration.Milliseconds(),
-			},
-		)
-
-		currentResult := &CascadeResult{
-			AnswerText:       result.Output,
-			Confidence:       confidence,
-			WorkerTier:       currentTier,
-			Escalated:        escalated,
-			EscalationReason: escalationReason,
-			Attempts:         attempts,
-			TotalLatency:     time.Since(startTime),
-			TotalTokens:      result.TotalTokens,
-			TokensPerSecond:  result.TokensPerSecond,
-			GenerationMS:     result.GenerationMS,
-		}
-
-		// Determine decision and publish confidence event
-		decision := "escalate"
-		if confidence >= confidenceThreshold || currentTier == "big" {
-			decision = "accept"
-		}
-
-		// CRITICAL DEBUG: Log what we're about to publish
-		logging.Logger.Sugar().Infow("📡 [PUBLISHING_CONFIDENCE_EVENT] About to publish CASCADE_CONFIDENCE event",
-			"job_id", jobID,
-			"tier", currentTier,
-			"confidence", confidence,
-			"threshold", confidenceThreshold,
-			"decision", decision,
-			"confidence_type", fmt.Sprintf("%T", confidence),
-			"threshold_type", fmt.Sprintf("%T", confidenceThreshold),
-		)
-
-		s.publishStatus(ctx, jobID, "CASCADE_CONFIDENCE", map[string]any{
-			"tier":       currentTier,
-			"confidence": confidence,
-			"threshold":  confidenceThreshold,
-			"decision":   decision,
-		})
-
-		logging.Logger.Sugar().Infow("✅ [PUBLISHED_CONFIDENCE_EVENT] CASCADE_CONFIDENCE event published",
-			"job_id", jobID,
-			"tier", currentTier,
-		)
-
-		// Check if confidence meets threshold
-		if confidence >= confidenceThreshold || currentTier == "big" {
-			totalLatency := time.Since(startTime)
-			logging.Logger.Sugar().Warnw("🏁 [CASCADE_COMPLETE_SUCCESS] Worker cascade completed successfully",
-				"job_id", jobID,
-				"final_tier", currentTier,
-				"attempts", attempts,
-				"escalated", escalated,
-				"total_latency_ms", totalLatency.Milliseconds(),
-				"final_confidence", confidence,
-				"answer_length", len(result.Output),
-				"confidence_surplus", confidence-confidenceThreshold,
-				// Token metrics
-				"prompt_tokens", result.PromptTokens,
-				"completion_tokens", result.CompletionTokens,
-				"total_tokens", result.TotalTokens,
-				"tokens_per_second", result.TokensPerSecond,
-				"generation_ms", result.GenerationMS,
-				// Time breakdown
-				"time_breakdown_ms", map[string]int64{
-					"enqueue":    enqueueDuration.Milliseconds(),
-					"await":      awaitDuration.Milliseconds(),
-					"unmarshal":  unmarshallDuration.Milliseconds(),
-					"confidence": confidenceDuration.Milliseconds(),
-					"total":      totalLatency.Milliseconds(),
-				},
-			)
-
-			s.publishStatus(ctx, jobID, "CASCADE_COMPLETE", map[string]any{
-				"final_tier":         currentTier,
-				"attempts":           attempts,
-				"escalated":          escalated,
-				"total_latency_ms":   currentResult.TotalLatency.Milliseconds(),
-				"final_confidence":   confidence,
-				"answer_length":      len(result.Output),
-				"confidence_surplus": confidence - confidenceThreshold,
-			})
-
-			metrics.CascadeCompletionsTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			return currentResult, nil
-		}
-
-		// Low confidence: escalate to next tier with VERBOSE EXPLANATION
-		nextTier := s.escalateTier(currentTier)
-
-		// Build detailed rejection explanation (DRY: all factors in one place)
-		rejectionFactors := s.buildRejectionExplanation(result.Output, confidence, confidenceThreshold, currentTier, queryType)
-		verboseReason := fmt.Sprintf("Answer rejected from %s tier:\n"+
-			"  • Confidence: %.2f < threshold %.2f (gap: %.2f)\n"+
-			"  • Answer length: %d chars\n"+
-			"  • Rejection factors: %s\n"+
-			"  • Query type: %s\n"+
-			"  • Will preserve partial answer for %s tier context",
-			currentTier, confidence, confidenceThreshold, confidenceThreshold-confidence,
-			len(result.Output), rejectionFactors, queryType, nextTier)
-
-		logging.Logger.Sugar().Warnw("⚠️ [CASCADE_REJECTION] Low confidence, escalating to next tier",
-			"current_tier", currentTier,
-			"next_tier", nextTier,
-			"confidence", confidence,
-			"threshold", confidenceThreshold,
-			"confidence_gap", confidenceThreshold-confidence,
-			"partial_answer_length", len(result.Output),
-			"rejection_factors", rejectionFactors,
-			"query_type", queryType,
-			"will_preserve_context", result.Output != "",
-			"elapsed_ms", time.Since(startTime).Milliseconds(),
-			"verbose_reason", verboseReason,
-		)
-
-		escalationReason = fmt.Sprintf("low_confidence: %.2f < %.2f (%s)", confidence, confidenceThreshold, rejectionFactors)
-		currentResult.EscalationReason = escalationReason
-		updateBest(currentResult, confidenceThreshold)
-		partialContext = result.Output // Preserve for context
-
-		metrics.CascadeEscalationsTotal.WithLabelValues(
-			normalizeTier(currentTier),
-			normalizeTier(nextTier),
-			"low_confidence",
-		).Inc()
-
-		// Publish escalation event for HUD with VERBOSE rejection details
-		s.publishStatus(ctx, jobID, "CASCADE_ESCALATE", map[string]any{
-			"from_tier":         currentTier,
-			"to_tier":           nextTier,
-			"reason":            escalationReason,
-			"confidence":        confidence,
-			"threshold":         confidenceThreshold,
-			"confidence_gap":    confidenceThreshold - confidence,
-			"rejection_factors": rejectionFactors,
-			"query_type":        queryType,
-			"answer_length":     len(result.Output),
-			"verbose_reason":    verboseReason,
-		})
-
-		currentTier = nextTier
-		escalated = true
-
-		// Safety: prevent infinite loops (should never happen due to tier progression)
-		if attempts > 3 {
-			logging.Logger.Sugar().Errorw("cascade exceeded max attempts",
-				"attempts", attempts,
-				"tier", currentTier,
-			)
-			metrics.CascadeFailuresTotal.WithLabelValues(normalizeTier(currentTier)).Inc()
-			return &CascadeResult{
-				AnswerText:       result.Output,
-				Confidence:       confidence,
-				WorkerTier:       currentTier,
-				Escalated:        escalated,
-				EscalationReason: "max_attempts_exceeded",
-				Attempts:         attempts,
-				TotalLatency:     time.Since(startTime),
-				TotalTokens:      result.TotalTokens,
-				TokensPerSecond:  result.TokensPerSecond,
-				GenerationMS:     result.GenerationMS,
-			}, nil
 		}
 	}
+
+	return ""
 }
 
 // escalateTier moves to the next higher tier
@@ -1464,143 +912,4 @@ func (s *Server) executeHttpBackendInference(
 	return result, nil
 }
 
-// executeInferencePoolInference routes inference to llm-d InferencePool via Kubernetes Gateway API (added 2025-10-28)
-func (s *Server) executeInferencePoolInference(ctx context.Context, j *job, tier string, attemptJobID string) (*CascadeResult, error) {
-	startTime := time.Now()
 
-	// Initialize InferencePool client
-	kubeConfigPath := viper.GetString("KUBECONFIG")
-	if kubeConfigPath == "" {
-		homeDir := viper.GetString("HOME")
-		if homeDir != "" {
-			kubeConfigPath = homeDir + "/.kube/config"
-		}
-	}
-
-	poolClient, err := inferencepool.NewClient(kubeConfigPath)
-	if err != nil {
-		// Fallback to HTTP backend if K8s client fails
-		logging.Logger.Sugar().Warnw("⚠️  [LLM-D_CLIENT_FAILED] Failed to create InferencePool client",
-			"error", err,
-		)
-		return nil, fmt.Errorf("failed to create InferencePool client: %w", err)
-	}
-	defer poolClient.Close()
-
-	// Route to appropriate InferencePool based on tier
-	endpoint, err := poolClient.Route(ctx, tier, j.Prompt)
-	if err != nil {
-		return nil, fmt.Errorf("failed to route to InferencePool: %w", err)
-	}
-
-	logging.Logger.Sugar().Infow("🎯 [LLM-D_ROUTE_SELECTED] InferencePool selected",
-		"job_id", attemptJobID,
-		"tier", tier,
-		"endpoint", endpoint,
-	)
-
-	// Get tier-specific llmd client (wired in Phase 3, Task 7)
-	tierType := TierType(0)
-	switch tier {
-	case "micro":
-		tierType = TierMicro
-	case "small":
-		tierType = TierSmall
-	case "big":
-		tierType = TierBig
-	default:
-		return nil, fmt.Errorf("unknown tier: %s", tier)
-	}
-
-	llmdClient, err := s.getLLMDClient(tierType)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get llm-d client for tier %s: %w", tier, err)
-	}
-
-	// Determine model name: Use explicit override from job, or tier default
-	modelName := j.Model
-	if modelName == "" {
-		modelName = tierType.ModelName()
-	}
-
-	// Create llmd-specific completion request
-	llmdReq := &llmd.CompletionRequest{
-		Model:       modelName, // Explicit model override OR tier default
-		Prompt:      j.Prompt,
-		MaxTokens:   j.MaxTokens,
-		Temperature: float64(j.Temperature),
-		TopP:        float64(j.TopP),
-		Stream:      false, // Blocking mode for cascade
-	}
-
-	logging.Logger.Sugar().Infow("🔄 [LLM-D_INFERENCE_START] Starting InferencePool inference",
-		"job_id", attemptJobID,
-		"tier", tier,
-		"endpoint", endpoint,
-		"model", llmdReq.Model,
-		"model_source", func() string {
-			if j.Model != "" {
-				return "explicit_override"
-			}
-			return "tier_default"
-		}(),
-		"max_tokens", j.MaxTokens,
-		"temperature", j.Temperature,
-	)
-
-	// Execute inference with context timeout
-	inferenceCtx, cancel := context.WithTimeout(ctx, config.CascadeInferenceTimeout())
-	defer cancel()
-
-	resp, err := llmdClient.Completions(inferenceCtx, llmdReq)
-	generationDuration := time.Since(startTime)
-
-	if err != nil {
-		logging.Logger.Sugar().Warnw("❌ [LLM-D_INFERENCE_FAILED] InferencePool inference failed",
-			"job_id", attemptJobID,
-			"tier", tier,
-			"duration_ms", generationDuration.Milliseconds(),
-			"error", err,
-		)
-		return nil, fmt.Errorf("executeInferencePoolInference: %s generate failed: %w", tier, err)
-	}
-
-	// Parse llmd.CompletionResponse to CascadeResult
-	if len(resp.Choices) == 0 {
-		return nil, fmt.Errorf("llm-d response has no choices")
-	}
-
-	answerText := resp.Choices[0].Text
-	completionTokens := 0
-	if resp.Usage != nil {
-		completionTokens = resp.Usage.CompletionTokens
-	}
-
-	result := &CascadeResult{
-		AnswerText:      answerText,
-		Confidence:      0.95, // InferencePools don't provide confidence - assume high
-		WorkerTier:      tier,
-		Escalated:       false,
-		Attempts:        1,
-		TotalTokens:     completionTokens,
-		GenerationMS:    float64(generationDuration.Milliseconds()),
-		TokensPerSecond: 0,
-	}
-
-	// Calculate tokens per second if we have token count
-	if completionTokens > 0 && generationDuration.Seconds() > 0 {
-		result.TokensPerSecond = float64(completionTokens) / generationDuration.Seconds()
-	}
-
-	logging.Logger.Sugar().Infow("✅ [LLM-D_INFERENCE_COMPLETE] InferencePool inference successful",
-		"job_id", attemptJobID,
-		"tier", tier,
-		"endpoint", endpoint,
-		"duration_ms", result.GenerationMS,
-		"tokens_generated", result.TotalTokens,
-		"tokens_per_sec", result.TokensPerSecond,
-		"response_length", len(result.AnswerText),
-	)
-
-	return result, nil
-}
