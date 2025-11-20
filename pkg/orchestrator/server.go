@@ -117,12 +117,6 @@ var (
 	)
 )
 
-// PromptOptions configures how a prompt is rendered.
-type PromptOptions struct {
-	Plan     *PromptPlan
-	Guidance string
-}
-
 var (
 	ErrRedisNotInitialized        = errors.New("redis client not initialized")
 	ErrInvalidRequest             = errors.New("invalid request")
@@ -198,13 +192,9 @@ type Server struct {
 	QueueBig        string
 	QueueVoice      string
 	Mode            atomic.Value
-	Decorators      PromptDecorators
-	Preprocessor    PromptPreprocessor
-	guardrails      *GuardrailPolicy
 	poolCancel      context.CancelFunc
 	sessionMem      *sessionMemoryStore
 	verifyState     *verificationState
-	promptTuner     *promptTuner
 	embeddingRouter *EmbeddingRouter
 
 	// Direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
@@ -403,16 +393,9 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		QueueSmall:  config.JobQueueSmall(),
 		QueueBig:    config.JobQueueBig(),
 		QueueVoice:  config.JobQueueVoice(),
-		Decorators: PromptDecorators{
-			PepTalk:      config.PepTalk(),
-			FantasyWorld: config.FantasyWorld(),
-		},
-		Preprocessor: newPromptPreprocessorFromEnv(),
 	}
 	s.sessionMem = newSessionMemoryStore(rdb)
 	s.verifyState = newVerificationState()
-	s.promptTuner = newPromptTuner(rdb)
-	s.guardrails = newGuardrailPolicyFromEnv()
 
 	if config.LLMDEnabled() {
 		if router, err := NewEmbeddingRouter(); err != nil {
@@ -842,11 +825,6 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	})
 
 	// Preprocess the query (e.g., for context-free optimization)
-	// processedQuery, err := s.Preprocessor.Process(rawQuery)
-	// if err != nil {
-	// 	logging.Logger.Sugar().Warnw("query preprocessing failed", "error", err)
-	// 	processedQuery = rawQuery // Fallback to original query
-	// }
 	processedQuery := rawQuery
 
 	// ========================================================================
@@ -935,13 +913,12 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 		processedQuery, // preparedQuery
 		finalPrompt,    // promptText
 		complexity,
-		"",             // backend (preferBackend)
-		"",             // clientID
-		nil,            // adapters
-		nil,            // advice
+		"",  // backend (preferBackend)
+		"",  // clientID
+		nil, // adapters
 		cascadeHints,
 		analysisResult.Type.String(), // queryType
-		"",             // systemPromptSuffix
+		"",                           // systemPromptSuffix
 		int(req.GetMaxTokens()),
 		samplingParams,
 	)
@@ -1152,4 +1129,3 @@ User Query: {{.UserQuery}}`
 
 	return finalPromptBuilder.String(), nil
 }
-

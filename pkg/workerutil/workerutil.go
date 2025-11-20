@@ -95,14 +95,6 @@ type ExponentialBackoff struct {
 	cur  time.Duration
 }
 
-// LatentAdvice carries activation steering parameters from the orchestrator to workers.
-type LatentAdvice struct {
-	LayerStart int       `json:"layer_start"`
-	LayerEnd   int       `json:"layer_end"`
-	Gain       float32   `json:"gain"`
-	Vector     []float32 `json:"vec,omitempty"`
-}
-
 // NewExponentialBackoff creates a retry helper with the given base/max bounds.
 // Zero or negative inputs fall back to sensible defaults (200ms base).
 func NewExponentialBackoff(base, max time.Duration) *ExponentialBackoff {

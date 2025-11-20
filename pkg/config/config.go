@@ -67,7 +67,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	"github.com/mfahsold/fluxibri_core/pkg/webresearch"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )
@@ -354,31 +353,6 @@ func GenerateExampleConfig() *FluxibriConfig {
 				ReasoningThreshold: 0.3,
 				MinDocs:            0,
 				Modes:              []string{"steer", "ccot", "coconut"},
-			},
-		},
-		WebResearch: WebResearchConfig{
-			Enabled:            false,
-			ProviderPriority:   []string{"brave", "searxng"},
-			CacheTTL:           5 * time.Minute,
-			MaxParallelFetches: 3,
-			MaxSnippets:        6,
-			UserAgent:          "FluxibriWebResearch/1.0 (+https://fluxibri.ai)",
-			Brave: BraveConfig{
-				APIKey:    "${BRAVE_API_KEY}",
-				Endpoint:  "https://api.search.brave.com",
-				Freshness: "",
-				Language:  "",
-				Country:   "",
-			},
-			SearxNG: SearxNGConfig{
-				Endpoint:  "http://localhost:4000",
-				APIKey:    "",
-				Fallbacks: []string{},
-				Discover:  false,
-			},
-			Local: LocalSearchConfig{
-				Enabled: false,
-				Port:    8077,
 			},
 		},
 		Backends: []BackendConfig{
@@ -1877,145 +1851,6 @@ func webResearchFirst(keys ...string) string {
 		}
 	}
 	return ""
-}
-
-// WebResearchOptions materialises the web research configuration as a strongly typed struct.
-func WebResearchOptions() webresearch.Options {
-	priority := WebResearchProviderPriority()
-	if len(priority) == 0 {
-		priority = []string{"brave", "searxng"}
-	}
-	cacheTTL := viper.GetDuration("WEB_RESEARCH_CACHE_TTL")
-	if cacheTTL <= 0 {
-		if raw := strings.TrimSpace(viper.GetString("WEB_RESEARCH_CACHE_TTL")); raw != "" {
-			if parsed, err := time.ParseDuration(raw); err == nil {
-				cacheTTL = parsed
-			}
-		}
-	}
-	if cacheTTL <= 0 {
-		cacheTTL = 5 * time.Minute
-	}
-	maxFetch := viper.GetInt("WEB_RESEARCH_MAX_PARALLEL_FETCHES")
-	if maxFetch <= 0 {
-		maxFetch = 3
-	}
-	maxSnippets := viper.GetInt("WEB_RESEARCH_MAX_SNIPPETS")
-	if maxSnippets <= 0 {
-		maxSnippets = 6
-	}
-	userAgent := stripInlineComment(viper.GetString("WEB_RESEARCH_USER_AGENT"))
-	if userAgent == "" {
-		userAgent = "FluxibriWebResearch/1.0 (+https://fluxibri.ai)"
-	}
-	braveAPIKey := stripInlineComment(viper.GetString("BRAVE_API_KEY"))
-	braveEndpoint := stripInlineComment(viper.GetString("BRAVE_ENDPOINT"))
-	if braveEndpoint == "" {
-		braveEndpoint = "https://api.search.brave.com"
-	}
-	searxEndpoint := stripInlineComment(viper.GetString("SEARXNG_ENDPOINT"))
-	searxAPIKey := stripInlineComment(viper.GetString("SEARXNG_API_KEY"))
-	searxFallbacks := parseCSVList(stripInlineComment(viper.GetString("SEARXNG_FALLBACKS")))
-	defaultTier := strings.TrimSpace(viper.GetString("WEB_RESEARCH_DEFAULT_TIER"))
-	if defaultTier == "" {
-		defaultTier = "balanced"
-	}
-	archiveTTL := cacheTTL
-	if raw := strings.TrimSpace(viper.GetString("WEB_RESEARCH_ARCHIVE_TTL")); raw != "" {
-		if parsed, err := time.ParseDuration(raw); err == nil {
-			archiveTTL = parsed
-		}
-	}
-	maxDocs := viper.GetInt("WEB_RESEARCH_ARCHIVE_MAX_DOCS")
-	if maxDocs <= 0 {
-		maxDocs = 200
-	}
-	backends := sanitizeArchiveBackends(viper.GetString("WEB_RESEARCH_ARCHIVE_BACKENDS"))
-	if len(backends) == 0 {
-		backends = []string{"redis", "warp"}
-	}
-	warpPath := strings.TrimSpace(viper.GetString("WEB_RESEARCH_WARP_PATH"))
-	if warpPath == "" {
-		base := WarpMetadataPath()
-		if ext := filepath.Ext(base); ext != "" {
-			base = strings.TrimSuffix(base, ext)
-		}
-		warpPath = base + "_webresearch.warp.gob"
-	}
-	allowDomains := parseCSVList(stripInlineComment(viper.GetString("WEB_RESEARCH_DOMAIN_ALLOWLIST")))
-	denyDomains := parseCSVList(stripInlineComment(viper.GetString("WEB_RESEARCH_DOMAIN_DENYLIST")))
-	enablePII := viper.GetBool("WEB_RESEARCH_ENABLE_PII_FILTER")
-	enableModeration := viper.GetBool("WEB_RESEARCH_ENABLE_MODERATION")
-	if warpPath == "" {
-		base := WarpMetadataPath()
-		if ext := filepath.Ext(base); ext != "" {
-			base = strings.TrimSuffix(base, ext)
-		}
-		warpPath = base + "_webresearch.warp.gob"
-	}
-	rerankProvider := stripInlineComment(viper.GetString("WEB_RESEARCH_RERANK_PROVIDER"))
-	if rerankProvider == "" {
-		rerankProvider = "llama-server"
-	}
-	rerankEndpoint := stripInlineComment(viper.GetString("WEB_RESEARCH_RERANK_ENDPOINT"))
-	if rerankEndpoint == "" {
-		if fallback := strings.TrimSpace(viper.GetString("LLAMA_RERANK_ENDPOINT")); fallback != "" {
-			rerankEndpoint = fallback
-		} else if fallback := strings.TrimSpace(viper.GetString("LLAMA_SERVER_ENDPOINT")); fallback != "" {
-			rerankEndpoint = fallback
-		}
-		// No hardcoded default - rely on .env LLAMA_SERVER_ENDPOINT
-	}
-	// Prefer local search endpoint in development when enabled
-	if viper.GetBool("WEB_RESEARCH_LOCAL") {
-		port := viper.GetInt("SEARCH_ENDPOINT_PORT")
-		if port <= 0 {
-			port = 8077
-		}
-		localURL := fmt.Sprintf("http://127.0.0.1:%d/search", port)
-		if searxEndpoint == "" {
-			searxEndpoint = localURL
-		} else {
-			present := false
-			for _, f := range searxFallbacks {
-				if strings.EqualFold(strings.TrimSpace(f), localURL) {
-					present = true
-					break
-				}
-			}
-			if !present {
-				searxFallbacks = append(searxFallbacks, localURL)
-			}
-		}
-	}
-
-	return webresearch.Options{
-		UserAgent:             userAgent,
-		ProviderPriority:      priority,
-		MaxParallelFetches:    maxFetch,
-		CacheTTL:              cacheTTL,
-		FreshnessDefault:      stripInlineComment(webResearchFirst("WEB_RESEARCH_FRESHNESS_DEFAULT", "BRAVE_FRESHNESS_DEFAULT", "BRAVE_SEARCH_FRESHNESS")),
-		DefaultLang:           stripInlineComment(webResearchFirst("WEB_RESEARCH_DEFAULT_LANGUAGE", "WEB_RESEARCH_DEFAULT_LANG", "BRAVE_DEFAULT_LANGUAGE")),
-		DefaultCountry:        stripInlineComment(webResearchFirst("WEB_RESEARCH_DEFAULT_COUNTRY", "BRAVE_DEFAULT_COUNTRY", "BRAVE_SEARCH_COUNTRY")),
-		AllowRobotsBypass:     viper.GetBool("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS"),
-		MaxSnippetsPerRequest: maxSnippets,
-		BraveAPIKey:           braveAPIKey,
-		BraveEndpoint:         braveEndpoint,
-		SearxEndpoint:         searxEndpoint,
-		SearxAPIKey:           searxAPIKey,
-		SearxFallbacks:        searxFallbacks,
-		DefaultTier:           defaultTier,
-		ArchiveTTL:            archiveTTL,
-		ArchiveMaxDocs:        maxDocs,
-		ArchiveBackends:       backends,
-		ArchiveWarpPath:       warpPath,
-		DomainAllowlist:       allowDomains,
-		DomainDenylist:        denyDomains,
-		EnablePIIFilter:       enablePII,
-		EnableModeration:      enableModeration,
-		RerankProvider:        rerankProvider,
-		RerankEndpoint:        rerankEndpoint,
-	}
 }
 
 func sanitizeArchiveBackends(raw string) []string {

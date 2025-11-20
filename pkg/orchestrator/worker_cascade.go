@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"regexp"
 	"strings"
 	"time"
@@ -15,7 +14,6 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 )
@@ -52,7 +50,6 @@ type CascadeHints struct {
 	ConfidenceDelta   float64 // Additive delta applied to base confidence threshold
 	ConfidenceFloor   float64 // Lower bound for confidence threshold (>0 to enable)
 	ConfidenceCeiling float64 // Upper bound for confidence threshold (>0 to enable)
-	LatentConfidence  float64 // Latent reasoner confidence for metrics/logging
 }
 
 // executeWorkerCascade implements FrugalGPT-style LLM cascade routing
@@ -67,7 +64,6 @@ func (s *Server) executeWorkerCascade(
 	backend string,
 	clientID string,
 	adapters []string,
-	advice *workerutil.LatentAdvice,
 	hints *CascadeHints,
 	queryType string,
 	systemPromptSuffix string,
@@ -96,7 +92,6 @@ func (s *Server) executeWorkerCascade(
 			"confidence_delta", hints.ConfidenceDelta,
 			"confidence_floor", hints.ConfidenceFloor,
 			"confidence_ceiling", hints.ConfidenceCeiling,
-			"latent_confidence", hints.LatentConfidence,
 		)
 
 		if hints.InitialTier != "" {
@@ -140,19 +135,9 @@ func (s *Server) executeWorkerCascade(
 		"backend", backend,
 		"client_id", clientID,
 		"temperature", samplingParams.Temperature,
-		"latent_advice", advice != nil,
-		"latent_confidence", func() float64 {
-			if hints == nil {
-				return math.NaN()
-			}
-			return hints.LatentConfidence
-		}(),
 		"max_cascade_duration_estimate", estimateCascadeDuration(complexity),
 		"query_length", len(preparedQuery),
 	)
-	if hints != nil && !math.IsNaN(hints.LatentConfidence) && metrics.CascadeLatentConfidence != nil {
-		metrics.CascadeLatentConfidence.WithLabelValues(normalizeTier(currentTier)).Observe(hints.LatentConfidence)
-	}
 
 	// Publish cascade start event for HUD
 	s.publishStatus(ctx, jobID, "CASCADE_START", map[string]any{
@@ -251,7 +236,6 @@ func (s *Server) executeWorkerCascade(
 			Role:               currentTier,
 			ClientID:           clientID,
 			Adapters:           adapters,
-			LatentAdvice:       advice,
 			QueryType:          queryType,
 			SystemPromptSuffix: tierSystemPromptSuffix, // TIER-AWARE (was: systemPromptSuffix)
 			MaxTokens:          tierMaxTokens,          // TIER-AWARE (was: maxTokens)
@@ -276,17 +260,8 @@ func (s *Server) executeWorkerCascade(
 			)
 		}
 
-		// Log steering if present
-		if advice != nil && len(advice.Vector) > 0 {
-			logging.Logger.Sugar().Infow("[PROMPT_STEERING_SENT] Steering vector sent to worker",
-				"session_id", sessionID,
-				"job_id", attemptJobID,
-				"tier", currentTier,
-				"layer_range", fmt.Sprintf("%d-%d", advice.LayerStart, advice.LayerEnd),
-				"gain", advice.Gain,
-				"vector_size", len(advice.Vector),
-			)
-		}
+				// Log steering if present
+		// Steering removed (Legacy/Archived)
 
 		// Add partial context from previous attempt if escalating
 		// Research-backed format (Semantic Uncertainty, FrugalGPT):
@@ -458,11 +433,6 @@ Your enhanced answer:`, strings.ToUpper(prevTier), partialContext, strings.ToUpp
 
 		// Legacy gRPC wait logic removed
 		return nil, status.Error(codes.Internal, "unreachable state in worker cascade")
-
-
-
-
-
 
 	}
 }
@@ -911,5 +881,3 @@ func (s *Server) executeHttpBackendInference(
 
 	return result, nil
 }
-
-

@@ -298,3 +298,11 @@ func generateNegativeExample(query, answer string) string {
 	}
 	return fmt.Sprintf("Bad example: Responding with vague statements like 'I'm not sure about %s' leaves users without guidance.", q)
 }
+
+// splitSentences splits text into sentences using simple punctuation rules
+func splitSentences(text string) []string {
+	// Simple regex to split on .!? followed by space or end of string
+	// This is a basic implementation to replace the missing dependency
+	re := regexp.MustCompile(`[^.!?]+[.!?]+(\s+|$)`)
+	return re.FindAllString(text, -1)
+}
