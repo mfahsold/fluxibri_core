@@ -386,14 +386,14 @@ if (( skip_llama == 0 )); then
     rm -f "$tmp_flags"
     exit 1
   fi
-  if [[ -f local_env/llama_env.sh ]] && cmp -s "$tmp_flags" local_env/llama_env.sh; then
+  if [[ -f config/env/llama_env.sh ]] && cmp -s "$tmp_flags" config/env/llama_env.sh; then
     rm "$tmp_flags"
     flux_log_info "↺ llama CGO flags unchanged"
   else
-    mv "$tmp_flags" local_env/llama_env.sh
+    mv "$tmp_flags" config/env/llama_env.sh
   fi
   # shellcheck disable=SC1091
-  source local_env/llama_env.sh
+  source config/env/llama_env.sh
   export CGO_CFLAGS_ALLOW='-f.*'
   export CGO_LDFLAGS_ALLOW='-f.*'
 
@@ -404,7 +404,7 @@ if (( skip_llama == 0 )); then
 
   # The validation step can rebuild llama.cpp and regenerate env flags; reload them.
   # shellcheck disable=SC1091
-  source local_env/llama_env.sh
+  source config/env/llama_env.sh
   export CGO_CFLAGS_ALLOW='-f.*'
   export CGO_LDFLAGS_ALLOW='-f.*'
   
@@ -430,17 +430,17 @@ if (( skip_llama == 0 )); then
         flux_log_success "✅ ONNX Runtime 1.22.0 installed successfully"
         
         # Update LD_LIBRARY_PATH in llama_env.sh if not already present
-        if ! grep -q "LD_LIBRARY_PATH.*usr/local/lib" local_env/llama_env.sh 2>/dev/null; then
+        if ! grep -q "LD_LIBRARY_PATH.*usr/local/lib" config/env/llama_env.sh 2>/dev/null; then
           flux_log_info "📝 Adding /usr/local/lib to LD_LIBRARY_PATH in llama_env.sh"
           {
             echo ""
             echo "# ONNX Runtime library path (added by quickstart)"
             echo "export LD_LIBRARY_PATH=\"/usr/local/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\""
-          } >> local_env/llama_env.sh
+          } >> config/env/llama_env.sh
           
           # Reload environment with updated LD_LIBRARY_PATH
           # shellcheck disable=SC1091
-          source local_env/llama_env.sh
+          source config/env/llama_env.sh
         fi
       else
         flux_log_warn "⚠️  ONNX Runtime installation failed (non-critical)"
@@ -460,7 +460,7 @@ if (( skip_cli == 0 )); then
   rebuild=$force
   (( prebuild_all )) && rebuild=1
   if (( rebuild == 0 )); then
-    pkg_stamp="local_env/llama_env.sh"
+    pkg_stamp="config/env/llama_env.sh"
     if ! qs_up_to_date ./fluxibri cmd pkg go.mod go.sum "$pkg_stamp"; then
       rebuild=1
     fi

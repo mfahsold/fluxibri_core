@@ -160,7 +160,7 @@ echo "FLUXIBRI_BACKEND=llama.cpp" >> .env.local
 ./scripts/bootstrap/setup_llama_cpp.sh
 
 # 4. Source environment
-source local_env/llama_env.sh
+source config/env/llama_env.sh
 ```
 
 ### Phase 3: Update Docker Compose

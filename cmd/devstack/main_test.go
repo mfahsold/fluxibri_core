@@ -158,8 +158,8 @@ import (
         "os"
 )
 func main() {
-        os.MkdirAll("local_env", 0o755)
-        os.WriteFile("local_env/llama_env.sh", []byte("export CGO_CFLAGS=\"-I/test\"\nexport CGO_LDFLAGS=\"-L/test\""), 0o644)
+        os.MkdirAll("config/env", 0o755)
+        os.WriteFile("config/env/llama_env.sh", []byte("export CGO_CFLAGS=\"-I/test\"\nexport CGO_LDFLAGS=\"-L/test\""), 0o644)
 }`
 	err = os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644)
 	testutil.AssertNoError(t, err, "writing loadenv stub")

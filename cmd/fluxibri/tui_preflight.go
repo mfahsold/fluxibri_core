@@ -79,8 +79,8 @@ func runTUIPreflight() error {
 	_, _ = fmt.Fprintln(multi, "✔ Llama libraries present")
 
 	// Check llama_env.sh
-	if _, err := os.Stat("local_env/llama_env.sh"); os.IsNotExist(err) {
-		return fmt.Errorf("local_env/llama_env.sh not found. Run './scripts/quickstart.sh --build-only' to regenerate CGO flags")
+	if _, err := os.Stat("config/env/llama_env.sh"); os.IsNotExist(err) {
+		return fmt.Errorf("config/env/llama_env.sh not found. Run './scripts/quickstart.sh --build-only' to regenerate CGO flags")
 	}
 	_, _ = fmt.Fprintln(multi, "✔ Llama environment file present")
 

@@ -93,7 +93,7 @@ func run(cmd *cobra.Command, args []string) error {
 		if err := lcmd.Run(); err != nil {
 			return err
 		}
-		envFile := filepath.Join(loadDir, "local_env", "llama_env.sh")
+		envFile := filepath.Join(loadDir, "config/env", "llama_env.sh")
 		if err := sourceEnv(envFile); err != nil {
 			return err
 		}

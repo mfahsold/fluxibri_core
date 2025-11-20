@@ -207,7 +207,7 @@ qs_build_go_bin() {
 # Returns 0 when ready, 1 otherwise.
 qs_llama_libraries_ready() {
   local root="$(qs_repo_root)"
-  [[ -f "$root/local_env/llama_env.sh" ]] || return 1
+  [[ -f "$root/config/env/llama_env.sh" ]] || return 1
   local go_bin arch libdir lib
   go_bin="$(qs_go_bin)"
   arch="$($go_bin env GOARCH 2>/dev/null || echo '')"

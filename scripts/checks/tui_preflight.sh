@@ -62,8 +62,8 @@ for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
 done
 
 # Check llama_env.sh
-if [[ ! -f local_env/llama_env.sh ]]; then
-  flux_die "local_env/llama_env.sh not found. Run './scripts/quickstart.sh --build-only' to regenerate CGO flags."
+if [[ ! -f config/env/llama_env.sh ]]; then
+  flux_die "config/env/llama_env.sh not found. Run './scripts/quickstart.sh --build-only' to regenerate CGO flags."
 fi
 
 # Check .env

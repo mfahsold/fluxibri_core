@@ -12,7 +12,7 @@ source "$script_dir/../lib/common.sh"
 source "$script_dir/../lib/redis.sh"
 GO_BIN=${GO_BINARY:-go}
 cd "$(flux_repo_root)"
-env_file="local_env/llama_env.sh"
+env_file="config/env/llama_env.sh"
 if [ -f "$env_file" ]; then
 	# shellcheck disable=SC1090
 	source "$env_file"

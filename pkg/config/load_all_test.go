@@ -87,9 +87,9 @@ func TestLoadAllWritesEnv(t *testing.T) {
 	t.Setenv("NO_DOTENV", "")
 	envLoaded = false
 	writeLocalEnv = func() error {
-		os.MkdirAll("local_env", 0o755)
-		os.WriteFile("local_env/llama_env.sh", []byte(""), 0o644)
-		os.WriteFile("local_env/onnx_env.sh", []byte(""), 0o644)
+		os.MkdirAll("config/env", 0o755)
+		os.WriteFile("config/env/llama_env.sh", []byte(""), 0o644)
+		os.WriteFile("config/env/onnx_env.sh", []byte(""), 0o644)
 		return nil
 	}
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
@@ -106,10 +106,10 @@ func TestLoadAllWritesEnv(t *testing.T) {
 	logger.SectionEnd("Load Configuration")
 
 	logger.SectionStart("Verify Environment Files Written")
-	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {
+	if _, err := os.Stat("config/env/llama_env.sh"); err != nil {
 		testutil.AssertNoError(t, err, "llama_env.sh should exist")
 	}
-	if _, err := os.Stat("local_env/onnx_env.sh"); err != nil {
+	if _, err := os.Stat("config/env/onnx_env.sh"); err != nil {
 		testutil.AssertNoError(t, err, "onnx_env.sh should exist")
 	}
 	logger.Success("All environment files written successfully")

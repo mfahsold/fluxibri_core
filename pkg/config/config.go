@@ -1020,8 +1020,8 @@ func ApplyCGOEnv() {
 		return
 	}
 	paths := []string{
-		filepath.Join("local_env", "llama_env.sh"),
-		filepath.Join("local_env", "onnx_env.sh"),
+		filepath.Join("config/env", "llama_env.sh"),
+		filepath.Join("config/env", "onnx_env.sh"),
 	}
 	exports := loadEnvExports(paths...)
 	for k := range missing {

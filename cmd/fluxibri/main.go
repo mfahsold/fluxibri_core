@@ -1008,10 +1008,10 @@ func extraDependencyPaths(tags []string) []string {
 	var paths []string
 	if containsTag(tags, "llama") {
 		paths = append(paths, llamaStaticLibs()...)
-		paths = append(paths, filepath.Join("local_env", "llama_env.sh"))
+		paths = append(paths, filepath.Join("config/env", "llama_env.sh"))
 	}
 	if containsTag(tags, "onnx") {
-		paths = append(paths, filepath.Join("local_env", "onnx_env.sh"))
+		paths = append(paths, filepath.Join("config/env", "onnx_env.sh"))
 	}
 	return paths
 }

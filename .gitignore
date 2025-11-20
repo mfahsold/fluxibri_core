@@ -153,7 +153,7 @@ devstack-test-*/
 bin/
 testbin/
 local_tools/
-local_env/
+config/env/
 .cache/
 .coverage/
 *.prof
@@ -426,3 +426,4 @@ docs/transfer.md
 certs/openwebui.csr
 certs/openwebui.ext
 models/axera/*.tar
+config/env/

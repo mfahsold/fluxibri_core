@@ -324,7 +324,7 @@ library with the provided toolchain file. It acts as a small placeholder
 for future native builds:
 
 ``` bash
-cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake
+cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=scripts/cmake/toolchain_arm64.cmake
       -DGGML_K_QUANTS=ON ..
 cmake --build build/arm64 --parallel $(nproc)
 ```

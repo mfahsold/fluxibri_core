@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's KubeAI-first architecture with an optional Petals experimental tier.
-updated: 2025-11-11
+updated: 2025-11-20
 ---
 
 # Fluxibri Product Requirements Document
@@ -53,30 +53,15 @@ experience:
 -   [x] **Worker Tiers:** KubeAI-hosted micro/small/big queues (qwen2.5 0.5B/7B/14B, command-r 35B) with legacy `llmd-*` aliases
 -   [x] **Distributed Embedding:** Load-balanced embedding tasks across the small tier (Phase 3, CHANGELOG lines 95-154)
 
-# ### 1a. Operational Baseline (Single Orchestrator + Two Workers)
+# ### 1a. Operational Baseline (K3s Cluster)
 
--   [x] **LAN Topology:** Coordinator exposes Redis (`6379`),
-    orchestrator gRPC (`9000`), and API (`8100`) on a fixed LAN address
-    (e.g., `192.168.2.10`), with each worker assigned its own static IP.
--   [x] **Secure Defaults:** Redis requires a password; orchestrator and
-    API bind to LAN IP only (no `0.0.0.0` defaults); all configuration
-    delivered through Viper-managed environment variables (`REDIS_URL`,
-    `ORCHESTRATOR_ADVERTISE_ADDR`, etc.).
--   [x] **Shared CA:**
-    `scripts/setup_tls.sh --hosts "<hostname>,<LAN IP>"` emits a
-    development CA and SAN-aware certificates; coordinator and workers
-    keep the bundle in `certs/` for future mTLS enforcement.
--   [x] **Worker Bootstrap:** Raspberry Pi and secondary laptop clones
-    use `.env.local` templates that point to the coordinator, include
-    Redis credentials, and reference the shared CA for TLS-ready
-    connections.
--   [ ] **Basic Reranking:** Overlap-based reranking for top-K retrieval
-    results (RRF/ONNX optional)
--   [x] **Redis Backbone:** Job queue, KV cache, session state via Redis
-    Stack
--   [ ] **Session-First CLI UX:** `./fluxibri ask` with auto-session
-    mode as default, conversational output, follow-up questions without
-    flags
+-   [x] **Cluster Topology:** K3s Master (Control Plane) + Worker Nodes (GPU/CPU/Jetson).
+-   [x] **Secure Defaults:** Traefik Ingress with TLS, internal service-to-service communication via K8s DNS.
+-   [x] **Shared CA:** `scripts/setup_tls.sh` generates SAN-aware certificates for internal mTLS.
+-   [x] **Worker Bootstrap:** Automated join scripts (`scripts/cluster/join_k3s_cluster.sh`) for new nodes.
+-   [ ] **Basic Reranking:** Overlap-based reranking for top-K retrieval results (RRF/ONNX optional)
+-   [x] **Redis Backbone:** Job queue, KV cache, session state via Redis (StatefulSet).
+-   [ ] **Session-First CLI UX:** `./fluxibri ask` with auto-session mode as default.
 
 **Exit Criteria:** - User can index 1000 documents (PDF/TXT), query with
 natural language, receive grounded answer with citations in \<10s -
@@ -86,106 +71,58 @@ conversational output (no debug noise in default mode) - Follow-up
 questions work automatically without session flags (auto-session mode) -
 User Experience Score \>8/10 on usability surveys
 
-# ### 2. TUI Stack Management (Phase 2F)
+# ### 2. TUI Stack Management (Phase 2F - Legacy/Dev)
 
--   [ ] **Start/Stop/Restart:** Control Docker Compose stack from TUI
-    menu (keyboard shortcuts: 1/S, 2/D, 3/R)
--   [ ] **Health Dashboard:** Real-time service status, uptime,
-    CPU/RAM/GPU metrics, auto-refresh every 2s
--   [ ] **Log Viewer:** Stream multi-service logs with filtering (level,
-    text search), scrollable viewport, 10k line buffer
--   [ ] **Config Editor:** Interactive `.env` editor with validation
-    (paths, enums, token formats)
--   [ ] **Command-Line Parity:**
-    `fluxibri stack {start|stop|health|logs}` for scriptable access
+-   [x] **Start/Stop/Restart:** Control Docker Compose stack from TUI (Development Mode).
+-   [ ] **Cluster View:** View K3s node status and pod health (Production Mode).
+-   [ ] **Health Dashboard:** Real-time service status, uptime, CPU/RAM/GPU metrics.
+-   [ ] **Log Viewer:** Stream multi-service logs with filtering.
+-   [ ] **Config Editor:** Interactive `.env` editor with validation.
 
-**Exit Criteria:** - User completes
-`git clone → ./scripts/quickstart.sh → ./fluxibri up → Start Stack → Monitor`
-flow in \<15 minutes - TUI responds to all keyboard inputs within
-\<100ms - Health dashboard displays correct GPU metrics
-(NVIDIA/AMD/Intel/Adreno/Apple/ARM) - Log viewer handles 1k lines/sec
-without lag or memory issues
+**Exit Criteria:** - User completes `git clone → ./scripts/quickstart.sh → ./fluxibri up` flow in \<15 minutes.
 
 # ### 3. Quickstart Automation
 
--   [x] **Prerequisite Validation:** `validate_prerequisites.sh` checks
-    26 dependencies (gcc, Go, Docker, Redis, etc.)
--   [x] **GPU Auto-Detection:** `detect_gpu.sh` identifies 6 GPU
-    vendors, runs vendor-specific setup scripts
--   [x] **Dependency Installation:** `install_system_prereqs.sh`
-    supports apt/dnf/brew with automatic fallbacks
--   [x] **Llama.cpp Build:** `setup_llama_cpp.sh` compiles with correct
-    GPU backend flags
--   [ ] **Model Download:** Automatic Hugging Face model pull with
-    progress bars (7B default, 13B optional)
--   [x] **Environment Setup:** `.env.example` → `.env` with HF_TOKEN
-    validation and path checks
+-   [x] **Prerequisite Validation:** `scripts/checks/check_prereqs.sh` checks dependencies.
+-   [x] **GPU Auto-Detection:** `detect_gpu.sh` identifies vendors.
+-   [x] **Dependency Installation:** `install_system_prereqs.sh` supports apt/dnf/brew.
+-   [x] **Llama.cpp Build:** `setup_llama_cpp.sh` compiles with correct GPU backend flags (for local dev).
+-   [ ] **Model Download:** Automatic Hugging Face model pull (for local dev).
+-   [x] **Environment Setup:** `.env.example` → `.env` with HF_TOKEN validation.
 
-**Exit Criteria:** - Fresh Ubuntu 24.04 LTS system:
-`bash scripts/quickstart.sh` completes successfully in \<10 minutes
-(excluding model download) - Fresh Fedora 41 system: Same success
-criteria - macOS ARM64 (M1/M2/M3): Same success criteria - Installation
-success rate \>95% on tested platforms (ARM64 + AMD64 Linux, macOS
-ARM64)
+**Exit Criteria:** - Fresh Ubuntu 24.04 LTS system: `bash scripts/quickstart.sh` completes successfully in \<10 minutes.
 
-# ### 4. Docker Compose Deployment
+# ### 4. Deployment Options
 
--   [x] **Profile System:** 8 profiles (controller, single, workers,
-    demo, go, monitoring, logging, registry)
--   [x] **Config Organization:** `deploy/configs/` with per-service
-    config files
--   [x] **Resource Limits:** Memory/CPU constraints prevent OOM on 16GB
-    RAM systems
--   [x] **Healthchecks:** All services expose gRPC health endpoints or
-    HTTP `/health`
--   [ ] **Persistent Volumes:** Redis data, model cache, logs survive
-    container restarts
+-   [x] **K3s Production:** Helm charts and manifests in `deploy/k3s/`.
+-   [x] **Docker Compose (Dev):** `docker-compose.yml` for local development and testing.
+-   [x] **Profile System:** Profiles for controller, workers, monitoring.
+-   [x] **Healthchecks:** All services expose gRPC health endpoints or HTTP `/health`.
+-   [ ] **Persistent Volumes:** Longhorn (K3s) or Docker Volumes (Compose) for data persistence.
 
-**Exit Criteria:** - `docker compose --profile single up -d` starts
-stack in \<30s - All services healthy within 60s of startup - System
-runs stable for 24 hours under moderate load (100 requests/hour) - Stack
-restart preserves Redis data and cached models (no re-download)
+**Exit Criteria:** - `kubectl get pods` shows all systems running. `docker compose up` starts local stack.
 
 # ### 5. Documentation & Onboarding
 
--   [x] **README.md:** Clear quickstart, system requirements,
-    troubleshooting
--   [x] **AGENTS.md:** Development guidelines for AI assistants and
-    contributors
--   [x] **CONTRIBUTING.md:** PR process, code style, testing
-    requirements
+-   [x] **README.md:** Clear quickstart, system requirements, troubleshooting
+-   [x] **AGENTS.md:** Development guidelines for AI assistants and contributors
+-   [x] **CONTRIBUTING.md:** PR process, code style, testing requirements
 -   [ ] **User Guide:** End-to-end walkthrough with screenshots
-    (indexing → querying → TUI management)
--   [ ] **Architecture Guide:** System diagram, component interactions,
-    data flow
--   [ ] **Troubleshooting Guide:** Common errors (HF_TOKEN 401, GPU not
-    detected, Redis connection failed)
+-   [ ] **Architecture Guide:** System diagram, component interactions, data flow
+-   [ ] **Troubleshooting Guide:** Common errors (HF_TOKEN 401, GPU not detected, Redis connection failed)
 
-**Exit Criteria:** - New user can complete first RAG query following
-only README.md (no external docs) - Troubleshooting guide covers 90% of
-GitHub issues filed during beta testing - All public APIs have godoc
-comments with examples - `make check-prereqs` and `make precommit` pass
-on CI
+**Exit Criteria:** - New user can complete first RAG query following only README.md.
 
 # ### 6. Testing & Quality
 
--   [x] **Unit Tests:** Core packages (retriever, orchestrator, worker)
-    \>70% coverage
--   [x] **Integration Tests:** End-to-end RAG workflow with actual
-    models
--   [x] **Smoke Tests:** Fast validation of critical paths (\<1 minute
-    runtime)
--   [ ] **Performance Benchmarks:** Tokens/sec, latency, memory usage
-    baselines
--   [x] **Static Analysis:** `go vet`, `staticcheck`, `golangci-lint` in
-    CI
--   [ ] **Front Matter Validation:** All docs have `title`, `summary`,
-    `updated` (enforced by pre-commit hook)
+-   [x] **Unit Tests:** Core packages (retriever, orchestrator, worker) >70% coverage
+-   [x] **Integration Tests:** End-to-end RAG workflow with actual models
+-   [x] **Smoke Tests:** Fast validation of critical paths (<1 minute runtime)
+-   [ ] **Performance Benchmarks:** Tokens/sec, latency, memory usage baselines
+-   [x] **Static Analysis:** `go vet`, `staticcheck`, `golangci-lint` in CI
+-   [ ] **Front Matter Validation:** All docs have `title`, `summary`, `updated`
 
-**Exit Criteria:** - CI pipeline (GitHub Actions) green on all supported
-platforms - No critical or high-severity bugs in backlog - Performance
-benchmarks within 10% of targets (see Success Metrics below) - Zero
-security vulnerabilities in `go mod audit`
+**Exit Criteria:** - CI pipeline (GitHub Actions) green on all supported platforms.
 
 ### 7. KubeAI Gateway Integration (Phase 3) ✅ COMPLETE
 
@@ -294,24 +231,18 @@ security vulnerabilities in `go mod audit`
 These features are valuable but deferred to post-MLP releases (v1.1+) to
 maintain focus:
 
-# ### Deferred to v1.1 (Multi-Node Clustering & Latent Reasoning)
+# ### Deferred to v1.1 (Advanced Clustering & Latent Reasoning)
 
--   ⏭️ **Multi-Node Clustering:** Distributed orchestrator with node
-    discovery, shard routing (CLSTR-01 to CLSTR-11) - **Note:** The KubeAI gateway (Phase 3) provides Kubernetes-native clustering; this refers to custom multi-node orchestrator implementation
--   ⏭️ **Advanced Kubernetes Features:** StatefulSets, PersistentVolumeClaims, HPA (Horizontal Pod Autoscaler)
--   ⏭️ **Distributed Monitoring:** TUI cluster view aggregating metrics
-    from 5+ nodes
--   ⏭️ **Fleet Management:** Rolling updates, canary deployments,
-    blue-green switching
--   ⏭️ **Latent Space Computing:** Coconut-based reasoning with 50-80%
-    token reduction (LSC-01 to LSC-12)
+-   ⏭️ **Advanced Kubernetes Features:** StatefulSets, PersistentVolumeClaims, HPA (Horizontal Pod Autoscaler) - *Partially implemented in Phase 3*
+-   ⏭️ **Distributed Monitoring:** TUI cluster view aggregating metrics from 5+ nodes
+-   ⏭️ **Fleet Management:** Rolling updates, canary deployments, blue-green switching
+-   ⏭️ **Latent Space Computing:** Coconut-based reasoning with 50-80% token reduction (LSC-01 to LSC-12)
     - Latent Reasoner gRPC service with `LatentPlan` RPC
     - Warp-Core latent panel with PQ/RVQ compression
     - Worker tier integration (pico/micro/small latent ops)
     - Multi-stage training curriculum (stage k = k×c thoughts)
     - Special tokens `<bot>`/`<eot>` and mode switching
-    - Orchestrator routing policy
-        (`REASON_MODE={classic,latent,hybrid}`)
+    - Orchestrator routing policy (`REASON_MODE={classic,latent,hybrid}`)
 
 *Rationale:* MLP focuses on Kubernetes-native distributed inference via the KubeAI gateway (Phase 3 complete). Advanced clustering features (custom orchestrator, stateful workloads) add complexity for edge cases. LSC requires stable v1.0 foundation and extensive benchmarking to validate 20%+ energy savings claim. Meta's Coconut research (Dec 2024) provides production-ready methodology. Wait for v1.0 user demand signal before prioritizing advanced clustering vs LSC.
 
@@ -437,7 +368,7 @@ simplicity). Users wanting cloud can use other tools.
   Vulnerabilities**                    scans
 
   **Documentation     100%             All public funcs have godocs, all
-  Completeness**                       features documented
+  features documented
   ---------------------------------------------------------------------------
 
 # ## User Experience Targets
@@ -669,37 +600,30 @@ interest emerges, revisit in Q3 2026.
 
 # # Roadmap
 
-# ## Phase 2F (Current --- October 2025)
+# ## Phase 2F (Completed - October 2025)
 
 **Goal:** Complete TUI stack management implementation (TUI-01 to
 TUI-10).
 
-**Duration:** 2-3 weeks (40-60 engineer hours)
+**Status:** ✅ Complete. TUI manages Docker Compose stack for local development.
 
-**Deliverables:** - `pkg/stack.Controller` with Docker Compose +
-bare-metal backends - TUI main menu with 7 actions
-(Start/Stop/Restart/Monitor/Logs/Settings/Exit) - Health dashboard with
-real-time metrics and GPU detection - Log viewer with filtering and
-auto-scroll - Integration tests and documentation
+# ## Phase 3 (Completed - November 2025)
 
-**Exit Criteria:** All Phase 2F tasks complete, CI green, user can
-complete full workflow (start→monitor→logs→stop) in \<2 minutes.
+**Goal:** KubeAI Gateway Integration & K3s Migration.
 
-# ## Phase 2G (Q4 2025)
+**Status:** ✅ Complete. Production stack runs on K3s with KubeAI operator.
 
-**Goal:** Polish for MLP release---model download automation, benchmark
-baselines, user guide.
+# ## Phase 4 (Current - Q4 2025)
 
-**Duration:** 3-4 weeks
+**Goal:** Petals Experimental Tier & Hybrid Orchestration.
 
-**Key Tasks:** - Automatic HuggingFace model download with progress
-bars - Performance benchmarking suite with published baselines - User
-guide with screenshots/GIFs - Troubleshooting guide covering common
-issues - Beta testing program (20+ users) - Security audit and CVE
-remediation
+**Theme:** "The hummingbird learns to coordinate across nests while
+thinking in vectors, not words."
 
-**Exit Criteria:** All MLP "Must-Have" release criteria met, beta
-feedback positive.
+**Key Tasks:**
+- [ ] **Petals Deployment:** Deploy Petals swarm on GPU/NPU nodes.
+- [ ] **Hybrid Routing:** Orchestrator routes `petals-*` models to swarm.
+- [ ] **Energy Optimization:** Integrate Honey Badger signals into KubeAI scheduling.
 
 # ## v1.0 Release (January 2026)
 
@@ -1187,3 +1111,4 @@ Active --- Guiding MLP development
 ------------------------------------------------------------------------
 
 *The hummingbird knows where it's going.*
+

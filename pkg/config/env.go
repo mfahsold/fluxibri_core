@@ -122,7 +122,7 @@ func needsLlamaArtifacts() bool {
 	return backend == "" || backend == "llama.cpp"
 }
 
-// WriteLlamaEnv writes CGO flags to local_env/llama_env.sh. The file can be
+// WriteLlamaEnv writes CGO flags to config/env/llama_env.sh. The file can be
 // sourced by shell scripts so manual builds use the same configuration as the Go
 // CLI. The helper now ignores the GOARCH environment variable and always uses
 // the host architecture detected by Go. Build the llama library for your machine
@@ -407,7 +407,7 @@ func WriteLlamaEnv() error {
 		absBN, _ := filepath.Abs(bitnetPC)
 		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absBN)
 	}
-	localEnvDir := filepath.Join(root, "local_env")
+	localEnvDir := filepath.Join(root, "config/env")
 	if err := os.MkdirAll(localEnvDir, 0o755); err != nil {
 		// Don't fail in read-only containers (e.g., Docker) - CGO env files are only needed for local builds
 		logging.Logger.Sugar().Warnf("cannot create local_env directory (read-only filesystem?): %v", err)
@@ -579,7 +579,7 @@ func CheckLlamaEnv(ctx context.Context) error {
 	}
 	haveCXX := normalize(GetStringWithFallback("CGO_CXXFLAGS", GetEnvDirect("CGO_CXXFLAGS")))
 	if len(haveCXX) == 0 {
-		return fmt.Errorf("CGO_CXXFLAGS unset; regenerate local_env/llama_env.sh via scripts/setup_llama_cpp.sh --force")
+		return fmt.Errorf("CGO_CXXFLAGS unset; regenerate config/env/llama_env.sh via scripts/setup_llama_cpp.sh --force")
 	}
 	if miss := missingFlags(haveCXX, wantC); len(miss) > 0 {
 		return fmt.Errorf("CGO_CXXFLAGS missing expected entries: %s. Run scripts/setup_llama_cpp.sh --force", strings.Join(miss, " "))
@@ -627,12 +627,12 @@ func WriteONNXEnv() error {
 		}
 	}
 	out := fmt.Sprintf("export LD_LIBRARY_PATH=\"%s\"\n", ldpath)
-	if err := os.MkdirAll("local_env", 0o755); err != nil {
+	if err := os.MkdirAll("config/env", 0o755); err != nil {
 		// Don't fail in read-only containers (e.g., Docker) - CGO env files are only needed for local builds
 		logging.Logger.Sugar().Warnf("cannot create local_env directory (read-only filesystem?): %v", err)
 		return nil
 	}
-	if err := os.WriteFile("local_env/onnx_env.sh", []byte(out), 0o644); err != nil {
+	if err := os.WriteFile("config/env/onnx_env.sh", []byte(out), 0o644); err != nil {
 		logging.Logger.Sugar().Warnf("cannot write onnx_env.sh: %v", err)
 		return nil
 	}
@@ -805,7 +805,7 @@ var envLoaded bool
 
 // LoadEnv reads .env, applies defaults when values are missing and
 // exports the variables. Existing environment settings take precedence.
-// The function also persists CGO flags under local_env/.
+// The function also persists CGO flags under config/env/.
 func LoadEnv() error {
 	// Honour NO_DOTENV in the same way as config.Load(): when set, skip reading
 	// .env and .env.local entirely so tests and callsites using t.Setenv or

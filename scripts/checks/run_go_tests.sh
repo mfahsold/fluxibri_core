@@ -26,7 +26,7 @@ if ! grep -Eq '\.go$|^go\.mod$|^go\.sum$' <<< "$staged"; then
 fi
 
 GO_RUN="$GO_BIN run ./cmd/loadenv >/dev/null"
-source_env="source local_env/llama_env.sh"
+source_env="source config/env/llama_env.sh"
 install_cover="command -v gocover-cobertura >/dev/null || $GO_BIN install github.com/t-yuki/gocover-cobertura@v0.0.0-20211026094919-dc1569a5d03b"
 run_tests="$GO_BIN test ./... -count=1 -p=4 -timeout 15m -coverprofile=coverage.out"
 convert="gocover-cobertura < coverage.out > coverage.xml"

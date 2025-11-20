@@ -28,8 +28,8 @@ func TestWriteLocalEnv(t *testing.T) {
 
 	llamaFlags = func() (string, string, error) { return "-I.", "-L.", nil }
 	writeONNXEnv = func() error {
-		os.MkdirAll("local_env", 0o755)
-		os.WriteFile("local_env/onnx_env.sh", []byte(""), 0o644)
+		os.MkdirAll("config/env", 0o755)
+		os.WriteFile("config/env/onnx_env.sh", []byte(""), 0o644)
 		return nil
 	}
 	t.Cleanup(func() { llamaFlags = LlamaFlags; writeONNXEnv = WriteONNXEnv })
@@ -44,10 +44,10 @@ func TestWriteLocalEnv(t *testing.T) {
 	logger.SectionEnd("Write Local Environment")
 
 	logger.SectionStart("Verify Files Created")
-	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {
+	if _, err := os.Stat("config/env/llama_env.sh"); err != nil {
 		testutil.AssertNoError(t, err, "llama_env.sh should exist")
 	}
-	if _, err := os.Stat("local_env/onnx_env.sh"); err != nil {
+	if _, err := os.Stat("config/env/onnx_env.sh"); err != nil {
 		testutil.AssertNoError(t, err, "onnx_env.sh should exist")
 	}
 	logger.Success("All environment files created successfully")
@@ -80,7 +80,7 @@ func TestWriteLlamaEnvTrimColon(t *testing.T) {
 	logger.SectionEnd("Write Llama Environment")
 
 	logger.SectionStart("Verify PKG_CONFIG_PATH")
-	b, err := os.ReadFile("local_env/llama_env.sh")
+	b, err := os.ReadFile("config/env/llama_env.sh")
 	testutil.AssertNoError(t, err, "read environment file")
 
 	content := string(b)
@@ -114,7 +114,7 @@ func TestWriteLlamaEnvNoDir(t *testing.T) {
 	logger.SectionEnd("Write Llama Environment")
 
 	logger.SectionStart("Verify No PKG_CONFIG_PATH")
-	b, err := os.ReadFile("local_env/llama_env.sh")
+	b, err := os.ReadFile("config/env/llama_env.sh")
 	testutil.AssertNoError(t, err, "read environment file")
 
 	content := string(b)

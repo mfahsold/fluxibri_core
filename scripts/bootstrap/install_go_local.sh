@@ -65,7 +65,7 @@ export PATH=$PATH:/usr/local/go/bin
 pushd "$(flux_repo_root)" >/dev/null
 bash "$script_dir/setup_llama_cpp.sh" --arch "$($GO_BIN env GOARCH)"
 "$GO_BIN" run ./cmd/loadenv >/dev/null
-source local_env/llama_env.sh
+source config/env/llama_env.sh
 CGO_ENABLED=1 "$GO_BIN" test ./...
 popd >/dev/null
 fi

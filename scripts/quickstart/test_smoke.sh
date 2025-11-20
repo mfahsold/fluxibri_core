@@ -54,9 +54,9 @@ if [[ -f .env ]]; then
   source .env
 fi
 
-if [[ -f local_env/llama_env.sh ]]; then
+if [[ -f config/env/llama_env.sh ]]; then
   # shellcheck disable=SC1091
-  source local_env/llama_env.sh
+  source config/env/llama_env.sh
 fi
 
 stamp="$(qs_stamp_path "$phase_id")"

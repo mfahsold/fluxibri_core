@@ -877,8 +877,8 @@ Libs: $libs_line
 EOF
 done
 
-echo "▶ writing local_env/llama_env.sh"
-mkdir -p "$ROOT/local_env"
+echo "▶ writing config/env/llama_env.sh"
+mkdir -p "$ROOT/config/env"
 
 # Determine pkg-config path before generating flags
 if [[ -n $INSTALL_PREFIX ]]; then
@@ -890,15 +890,15 @@ fi
 # CRITICAL: Build llama_flags with CGO_ENABLED=0 and PKG_CONFIG_PATH to avoid chicken-egg problem
 # (llama_flags generates CGO_LDFLAGS, but can't be built if those flags are broken)
 if [[ -d "$pkgdir" ]]; then
-  (( DRY )) || env CGO_ENABLED=0 PKG_CONFIG_PATH="$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
+  (( DRY )) || env CGO_ENABLED=0 PKG_CONFIG_PATH="$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" "$GO_BIN" run ./cmd/llama_flags > "$ROOT/config/env/llama_env.sh"
 else
-  (( DRY )) || env CGO_ENABLED=0 "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
+  (( DRY )) || env CGO_ENABLED=0 "$GO_BIN" run ./cmd/llama_flags > "$ROOT/config/env/llama_env.sh"
 fi
 
 # Source the newly generated llama_env.sh so check_llama_env can build correctly
-if [[ -f "$ROOT/local_env/llama_env.sh" ]]; then
+if [[ -f "$ROOT/config/env/llama_env.sh" ]]; then
   # shellcheck disable=SC1091
-  source "$ROOT/local_env/llama_env.sh"
+  source "$ROOT/config/env/llama_env.sh"
 fi
 
 echo "▶ building check_llama_env"

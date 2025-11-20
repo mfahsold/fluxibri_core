@@ -239,7 +239,7 @@ Drop `linux/arm64` from the build command if the toolchain is missing.
 
 *A nimble hum leaps from one architecture to the next.*
 
-Use the provided `toolchain_arm64.cmake` with CMake to build ARM64
+Use the provided `scripts/cmake/toolchain_arm64.cmake` with CMake to build ARM64
 libraries whenever an `aarch64-linux-gnu-gcc` toolchain is installed.
 The file selects the correct cross compiler so your binaries link
 against the ARM64 build and acts as a simple placeholder for upcoming

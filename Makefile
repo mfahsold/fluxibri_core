@@ -265,7 +265,7 @@ check-llama:
 	bash scripts/check_llama_env.sh
 
 check-prereqs:
-	bash scripts/check_prereqs.sh
+	bash scripts/checks/check_prereqs.sh
 tui-preflight:
 	scripts/checks/tui_preflight.sh
 devstack:
