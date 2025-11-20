@@ -43,10 +43,11 @@ mode_local() {
     log_info "Starting local Docker stack as user: $user..."
     
     # Use the root docker-compose.yml which includes the deploy one
-    # We explicitly DO NOT enable heavy profiles (vllm, diffusion)
-    sudo -u "$user" docker compose up -d --remove-orphans
+    # We explicitly enable 'embedding' profile for RAG support, but avoid heavy GPU profiles
+    # We load .env and .env.local to ensure variable interpolation works
+    sudo -u "$user" docker compose --env-file .env --env-file .env.local --profile embedding up -d --remove-orphans
     
-    log_success "Local stack started."
+    log_success "Local stack started (with RAG support)."
     log_info "WebUI: http://localhost:3000"
     log_info "API:   http://localhost:8100"
 }

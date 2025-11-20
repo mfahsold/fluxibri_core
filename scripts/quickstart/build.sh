@@ -315,145 +315,55 @@ libdir="third_party/llama.cpp/build/$arch"
 # See: scripts/archive/deprecated_2025_10_21/cgo_workers/DEPRECATED_CGO_WORKERS.md
 backend="${FLUXIBRI_BACKEND:-localai}"
 if [[ "$backend" == "llama.cpp" ]]; then
-  flux_log_info "CGO llama.cpp backend enabled (FLUXIBRI_BACKEND=llama.cpp)"
-else
-  flux_log_info "HTTP-only backend mode (FLUXIBRI_BACKEND=$backend) - skipping CGO llama.cpp builds"
-  skip_llama=1
+  flux_log_warn "CGO llama.cpp backend is deprecated and archived. Please use HTTP backends (Ollama/LocalAI)."
+  flux_log_warn "See scripts/archive/deprecated_2025_10_21/cgo_workers/DEPRECATED_CGO_WORKERS.md"
 fi
 
-validate_llama_env_file() {
-  local file="$1"
-  if [[ ! -s "$file" ]]; then
-    flux_log_error "Generated llama_env.sh is empty"
-    return 1
-  fi
-  if ! grep -q 'export CGO_CFLAGS="-I' "$file"; then
-    flux_log_error "Generated llama_env.sh missing CGO_CFLAGS include paths"
-    return 1
-  fi
-  if ! grep -q 'export CGO_CXXFLAGS="-I' "$file"; then
-    flux_log_error "Generated llama_env.sh missing CGO_CXXFLAGS include paths"
-    return 1
-  fi
-  if ! grep -q 'export CGO_LDFLAGS="-L' "$file"; then
-    flux_log_error "Generated llama_env.sh missing CGO_LDFLAGS library paths"
-    return 1
-  fi
-  return 0
-}
+# ONNX Runtime installation (for ONNX backend support)
+# Check if ONNX Runtime 1.22.0+ is installed
+need_onnx=0
+onnx_version_file="/usr/local/lib/libonnxruntime.so.1.22.0"
+onnx_stamp_file="$repo_root/.cache/onnx_runtime_installed"
 
-if (( skip_llama == 0 )); then
-  need_llama=$force
-  (( prebuild_all )) && need_llama=1
-  if (( need_llama == 0 )); then
-    for lib in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
-      if [[ ! -f "$libdir/$lib" ]]; then
-        need_llama=1
-        break
-      fi
-    done
-  fi
+if [[ ! -f "$onnx_version_file" ]]; then
+  need_onnx=1
+elif (( prebuild_all )) && [[ ! -f "$onnx_stamp_file" ]]; then
+  need_onnx=1
+fi
 
-  if (( need_llama )); then
-    args=(--arch "$arch")
-    (( force )) && args+=(--force)
-    setup_llama_script="$repo_root/scripts/setup_llama_cpp.sh"
-    if [[ ! -f "$setup_llama_script" ]]; then
-      setup_llama_script="$repo_root/scripts/bootstrap/setup_llama_cpp.sh"
-    fi
-    if [[ ! -f "$setup_llama_script" ]]; then
-      flux_die "Missing setup_llama_cpp.sh; expected at scripts/bootstrap/setup_llama_cpp.sh"
-    fi
-    flux_run_step "Building llama.cpp" bash "$setup_llama_script" "${args[@]}"
-  else
-    qs_phase_skip "llama.cpp" "artifacts up to date"
-  fi
-
-  pkgdir="$libdir/install/lib/pkgconfig"
-  if [[ -d "$pkgdir" ]]; then
-    export PKG_CONFIG_PATH="$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-  fi
-
-  mkdir -p local_env
-  tmp_flags="$(mktemp)"
-  if ! flux_run_step_sh "Generating llama CGO flags" "$go_bin run ./cmd/llama_flags > \"$tmp_flags\""; then
-    rc=$?
-    rm -f "$tmp_flags"
-    exit "$rc"
-  fi
-  if ! validate_llama_env_file "$tmp_flags"; then
-    flux_log_info "See docs/technical/guides/Troubleshooting.md for remediation steps"
-    rm -f "$tmp_flags"
-    exit 1
-  fi
-  if [[ -f config/env/llama_env.sh ]] && cmp -s "$tmp_flags" config/env/llama_env.sh; then
-    rm "$tmp_flags"
-    flux_log_info "↺ llama CGO flags unchanged"
-  else
-    mv "$tmp_flags" config/env/llama_env.sh
-  fi
-  # shellcheck disable=SC1091
-  source config/env/llama_env.sh
-  export CGO_CFLAGS_ALLOW='-f.*'
-  export CGO_LDFLAGS_ALLOW='-f.*'
-
-  if ! flux_run_step "Validating llama environment" scripts/checks/check_llama_env.sh; then
-    flux_log_error "llama environment validation failed"
-    exit 1
-  fi
-
-  # The validation step can rebuild llama.cpp and regenerate env flags; reload them.
-  # shellcheck disable=SC1091
-  source config/env/llama_env.sh
-  export CGO_CFLAGS_ALLOW='-f.*'
-  export CGO_LDFLAGS_ALLOW='-f.*'
-  
-  # ONNX Runtime installation (for ONNX backend support)
-  # Check if ONNX Runtime 1.22.0+ is installed
-  need_onnx=0
-  onnx_version_file="/usr/local/lib/libonnxruntime.so.1.22.0"
-  onnx_stamp_file="$repo_root/.cache/onnx_runtime_installed"
-  
-  if [[ ! -f "$onnx_version_file" ]]; then
-    need_onnx=1
-  elif (( prebuild_all )) && [[ ! -f "$onnx_stamp_file" ]]; then
-    need_onnx=1
-  fi
-  
-  if (( need_onnx )); then
-    if [[ -x "$repo_root/scripts/install_onnxruntime.sh" ]]; then
-      flux_log_info "📦 Installing ONNX Runtime 1.22.0 for ONNX backend support..."
-      if flux_run_step "Installing ONNX Runtime" bash "$repo_root/scripts/install_onnxruntime.sh" 1.22.0; then
-        # Create stamp file to track successful installation
-        mkdir -p "$repo_root/.cache"
-        echo "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$onnx_stamp_file"
-        flux_log_success "✅ ONNX Runtime 1.22.0 installed successfully"
-        
-        # Update LD_LIBRARY_PATH in llama_env.sh if not already present
-        if ! grep -q "LD_LIBRARY_PATH.*usr/local/lib" config/env/llama_env.sh 2>/dev/null; then
-          flux_log_info "📝 Adding /usr/local/lib to LD_LIBRARY_PATH in llama_env.sh"
-          {
-            echo ""
-            echo "# ONNX Runtime library path (added by quickstart)"
-            echo "export LD_LIBRARY_PATH=\"/usr/local/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\""
-          } >> config/env/llama_env.sh
-          
-          # Reload environment with updated LD_LIBRARY_PATH
-          # shellcheck disable=SC1091
-          source config/env/llama_env.sh
-        fi
-      else
-        flux_log_warn "⚠️  ONNX Runtime installation failed (non-critical)"
-        flux_log_info "   ONNX backend will be unavailable (llama-server HTTP fallback will be used)"
-        flux_log_info "   To install manually: sudo ./scripts/install_onnxruntime.sh 1.22.0"
+if (( need_onnx )); then
+  if [[ -x "$repo_root/scripts/install_onnxruntime.sh" ]]; then
+    flux_log_info "📦 Installing ONNX Runtime 1.22.0 for ONNX backend support..."
+    if flux_run_step "Installing ONNX Runtime" bash "$repo_root/scripts/install_onnxruntime.sh" 1.22.0; then
+      # Create stamp file to track successful installation
+      mkdir -p "$repo_root/.cache"
+      echo "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$onnx_stamp_file"
+      flux_log_success "✅ ONNX Runtime 1.22.0 installed successfully"
+      
+      # Update LD_LIBRARY_PATH in llama_env.sh if not already present
+      # Note: llama_env.sh might not exist if CGO build is skipped, so we create/append to it
+      mkdir -p config/env
+      touch config/env/llama_env.sh
+      
+      if ! grep -q "LD_LIBRARY_PATH.*usr/local/lib" config/env/llama_env.sh 2>/dev/null; then
+        flux_log_info "📝 Adding /usr/local/lib to LD_LIBRARY_PATH in llama_env.sh"
+        {
+          echo ""
+          echo "# ONNX Runtime library path (added by quickstart)"
+          echo "export LD_LIBRARY_PATH=\"/usr/local/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\""
+        } >> config/env/llama_env.sh
       fi
     else
-      flux_log_warn "⚠️  ONNX Runtime installation script not found (scripts/install_onnxruntime.sh)"
-      flux_log_info "   ONNX backend will be unavailable"
+      flux_log_warn "⚠️  ONNX Runtime installation failed (non-critical)"
+      flux_log_info "   ONNX backend will be unavailable (llama-server HTTP fallback will be used)"
+      flux_log_info "   To install manually: sudo ./scripts/install_onnxruntime.sh 1.22.0"
     fi
   else
-    flux_log_info "↺ ONNX Runtime 1.22.0 already installed"
+    flux_log_warn "⚠️  ONNX Runtime installation script not found (scripts/install_onnxruntime.sh)"
+    flux_log_info "   ONNX backend will be unavailable"
   fi
+else
+  flux_log_info "↺ ONNX Runtime 1.22.0 already installed"
 fi
 
 if (( skip_cli == 0 )); then

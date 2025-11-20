@@ -12,33 +12,33 @@ what you need.
 
 Step-by-step introductions for new users.
 
-- [Quick Start TL;DR](./1_tutorials/quickstart_tldr.md) – fastest path
+- [Quick Start TL;DR](./how-to/quickstart/QUICK_START.txt) – fastest path
   from `git clone` to a working KubeAI-backed stack.
-- [Complete Setup Guide](./1_tutorials/COMPLETE_SETUP_GUIDE.md) – full
-  walkthrough (same content as `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`).
+- [Complete Setup Guide](./how-to/quickstart/COMPLETE_SETUP_GUIDE.md) – full
+  walkthrough.
 
 ## 🛠 How-To Guides
 
 Goal-oriented instructions for specific tasks.
 
-- [Deploy & Operate](./2_how-to/deploy/README.md)
-- [Operations & Troubleshooting](./2_how-to/operations/README.md)
-- [Petals & experimental tiers](./2_how-to/experimental/README.md)
+- [Deploy & Operate](./how-to/deploy/README.md)
+- [Operations & Troubleshooting](./how-to/ops/README.md)
+- [Hardware Setup](./how-to/hardware/README.md)
 
 ## 📚 Reference
 
 Technical specs, APIs, and configuration.
 
-- [API / CLI Reference](./3_reference/index.md)
-- [Configuration & Environment](./3_reference/configuration.md)
-- [Legacy llm-d compatibility](./legacy/llm-d/README.md)
+- [Technical Reports](./technical/reports/README.md)
+- [Architecture](./technical/architecture/README.md)
+- [Legacy llm-d compatibility](./archive/legacy/llm-d/README.md)
 
 ## 💡 Explanation
 
 Architecture notes and conceptual articles.
 
 - [Current Architecture (KubeAI + Petals)](./technical/architecture/ARCHITECTURE_CURRENT.md)
-- [Energy-aware orchestration concepts](./technical/concepts/Energy_Aware_Inference_Concept.md)
+- [Energy-aware orchestration concepts](./technical/architecture/ENERGY_ORCHESTRATION_COMPLETE.md)
 - [Historical design documents](./archive/README.md)
 
 ## 🧭 Additional Navigation

@@ -12,7 +12,7 @@ func TestCheckLlamaEnv(t *testing.T) {
 	// This is a basic smoke test to ensure the environment check doesn't panic
 
 	// Check if llama_env.sh exists in local_env directory
-	llamaEnvPath := filepath.Join("local_env", "llama_env.sh")
+	llamaEnvPath := filepath.Join("config/env", "llama_env.sh")
 	if _, err := os.Stat(llamaEnvPath); err != nil {
 		t.Skip("llama_env.sh not found, skipping test")
 	}

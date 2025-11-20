@@ -63,6 +63,14 @@ experience:
 -   [x] **Redis Backbone:** Job queue, KV cache, session state via Redis (StatefulSet).
 -   [ ] **Session-First CLI UX:** `./fluxibri ask` with auto-session mode as default.
 
+# ### 1b. Hybrid Laptop Workflow (New for v1.0)
+
+-   [x] **Dual Mode Operation:** Laptop toggles between "Cluster Worker" (online) and "Local Master" (offline).
+-   [x] **Mode Switch Script:** `scripts/dev/toggle_mode.sh` automates systemd/docker transitions.
+-   [x] **Resource Awareness:** Local mode respects 32GB RAM limit (disables vLLM/Diffusion profiles).
+-   [x] **Port Conflict Prevention:** Ensures K3s (9000/8080) and Docker (9000/8080) never collide.
+-   [ ] **Auto-Sync:** Sync local development work back to cluster when online (future).
+
 **Exit Criteria:** - User can index 1000 documents (PDF/TXT), query with
 natural language, receive grounded answer with citations in \<10s -
 System handles 10 concurrent requests without degradation - Context

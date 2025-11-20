@@ -104,7 +104,7 @@ func RequireLlamaEnv(t *testing.T) {
 
 	flags := os.Getenv("CGO_LDFLAGS")
 	if !strings.Contains(flags, ldflags) {
-		t.Skipf("CGO_LDFLAGS missing llama path; run 'go run ./cmd/llama_flags > local_env/llama_env.sh' and ensure the library via 'scripts/setup_llama_cpp.sh --arch %s'", arch)
+		t.Skipf("CGO_LDFLAGS missing llama path; run 'go run ./cmd/llama_flags > config/env/llama_env.sh' and ensure the library via 'scripts/setup_llama_cpp.sh --arch %s'", arch)
 	}
 }
 

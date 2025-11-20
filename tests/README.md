@@ -132,7 +132,7 @@ export WARP_Y_INDEX_NPROBE=32   # Search scope
 export WARP_BENCH_FULL=1
 
 # Source llama.cpp environment (for CGO tests)
-source local_env/llama_env.sh
+source config/env/llama_env.sh
 ```
 
 ## 📊 Test Metrics & Targets

@@ -91,17 +91,17 @@ See `.clinerules/go-code-quality-standards.md` for comprehensive guidelines:
 
 - **Documentation entry points**:
   - Canonical hub: `docs/index.md` (Diátaxis navigation).
-  - Quick onboarding: `docs/1_tutorials/quickstart_tldr.md` → `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`.
-  - Legacy llm-d content lives under `docs/legacy/llm-d/`; do not copy from there into new docs.
+  - Quick onboarding: `docs/how-to/quickstart/QUICK_START.txt` → `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`.
+  - Legacy llm-d content lives under `docs/archive/legacy/llm-d/`; do not copy from there into new docs.
 - **Multi-Node / KubeAI Deployment (CANONICAL - 2025-11)**:
   - **Architecture**: K3s cluster running Fluxibri services + KubeAI operator (micro/small/big/coding tiers) with optional Petals swarm nodes.
   - **Workflow**:
-    1. Add workers via `docs/how-to/deploy/K3s_Worker_Node_Setup.md`.
+    1. Add workers via `docs/how-to/ops/K3s_Worker_Node_Setup.md`.
     2. Install/configure KubeAI using `docs/how-to/deploy/KubeAI_Quick_Reference.md` (gateway exposed at `https://kubeai.<domain>/openai/v1`).
     3. Point Fluxibri services at `KUBEAI_ENDPOINT` (and configure `PETALS_*` if the swarm is enabled).
   - **Networking/TLS**: Generate SAN-aware certs with `scripts/setup_tls.sh`, ensure Traefik + API server trust the same CA, and never hardcode `localhost` for cross-node traffic.
   - **Validation**: `curl ${KUBEAI_ENDPOINT}/models`, `./fluxibri self-check`, and `kubectl get models -n kubeai-system`.
-  - **Legacy note**: llm-d-specific rollout docs remain available under `docs/legacy/llm-d/how-to/deploy/` for archaeology only.
+  - **Legacy note**: llm-d-specific rollout docs remain available under `docs/archive/legacy/llm-d/how-to/deploy/` for archaeology only.
 - **Environment Configuration (MANDATORY)**: **Always use Viper** for config access.
   - **Initialization**: Call `config.LoadAll()` once at program start in `main()`. This loads `.env`, `.env.local`, `config.toml`, sets defaults, and enables environment variable precedence.
   - **Access pattern**: Use `viper.GetString()`, `viper.GetInt()`, `viper.GetBool()` for type-safe access. **Never** use `os.Getenv()` for application config (only for system vars like `HOME`, `PATH`).
