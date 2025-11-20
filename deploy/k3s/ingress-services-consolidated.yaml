@@ -89,8 +89,7 @@ metadata:
     component: api-gateway
   annotations:
     # Traefik annotations
-    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.entrypoints: web
 
     # Rate limiting (optional: 100 req/sec per IP)
     # traefik.ingress.kubernetes.io/ratelimit: "100"
@@ -98,21 +97,18 @@ metadata:
     # Middleware (optional: CORS, auth)
     # traefik.ingress.kubernetes.io/router.middlewares: kubeai-cors@kubernetescrd
 
-    # Compression
-    traefik.ingress.kubernetes.io/router.compress: "true"
-
     # TLS Certificate (optional: set to issuer name if using cert-manager)
-    cert-manager.io/cluster-issuer: letsencrypt-staging  # Change to letsencrypt-prod in production
+    # cert-manager.io/cluster-issuer: letsencrypt-staging  # Change to letsencrypt-prod in production
 
 spec:
   ingressClassName: traefik
 
   # TLS Configuration (optional: comment out for HTTP-only)
-  tls:
-  - hosts:
-    - kubeai.fluxibri.lan
-    - kubeai.192.168.1.13.nip.io  # Fallback: IP-based DNS (no CoreDNS required)
-    secretName: kubeai-tls  # Auto-created by cert-manager
+  # tls:
+  # - hosts:
+  #   - kubeai.fluxibri.lan
+  #   - kubeai.192.168.1.13.nip.io  # Fallback: IP-based DNS (no CoreDNS required)
+  #   secretName: kubeai-tls  # Auto-created by cert-manager
 
   rules:
   # Hostname-based routing
@@ -123,9 +119,9 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: kubeai-gateway
+            name: kubeai
             port:
-              number: 8080  # KubeAI gateway port
+              number: 80  # KubeAI gateway port
 
   # Fallback IP-based routing (nip.io: no DNS required)
   - host: kubeai.192.168.1.13.nip.io
@@ -135,9 +131,9 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: kubeai-gateway
+            name: kubeai
             port:
-              number: 8080
+              number: 80
 
 ---
 # =============================================================================
@@ -314,7 +310,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: openwebui-ingress
-  namespace: default
+  namespace: kubeai-system
   labels:
     app: open-webui
     component: frontend
@@ -342,7 +338,7 @@ spec:
           service:
             name: open-webui
             port:
-              number: 3000
+              number: 8080
 
   - host: openwebui.192.168.1.13.nip.io
     http:
@@ -353,7 +349,7 @@ spec:
           service:
             name: open-webui
             port:
-              number: 3000
+              number: 8080
 
 ---
 # =============================================================================
@@ -407,6 +403,59 @@ spec:
             name: searxng
             port:
               number: 8080
+
+---
+# =============================================================================
+# N8N Ingress (Optional - if deployed)
+# =============================================================================
+# Routes: /n8n → N8N (port 5678)
+# DNS: n8n.fluxibri.lan
+# Purpose: Workflow automation
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: n8n-ingress
+  namespace: kubeai-system
+  labels:
+    app: n8n
+    component: automation
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+
+spec:
+  ingressClassName: traefik
+
+  tls:
+  - hosts:
+    - n8n.fluxibri.lan
+    - n8n.192.168.1.13.nip.io
+    secretName: n8n-tls
+
+  rules:
+  - host: n8n.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: n8n
+            port:
+              number: 5678
+
+  - host: n8n.192.168.1.13.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: n8n
+            port:
+              number: 5678
 
 ---
 # =============================================================================

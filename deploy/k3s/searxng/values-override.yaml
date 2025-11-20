@@ -1,0 +1,6 @@
+nodeSelector:
+  kubernetes.io/hostname: codeai-fluxibriserver
+
+service:
+  type: ClusterIP
+  port: 8080

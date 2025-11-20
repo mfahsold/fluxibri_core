@@ -33,6 +33,11 @@ spec:
   engine: VLLM                    # Use vLLM inference engine (NOTE: must be "VLLM" not "vLLM")
   resourceProfile: cpu-x86:1      # 1 x86_64 CPU replica (avoids ARM64 exec format error)
   
+  # Environment variables
+  env:
+    HF_HOME: "/tmp/huggingface"
+    TORCHINDUCTOR_CACHE_DIR: "/tmp/torch_inductor"
+
   # Scaling configuration
   minReplicas: 1                  # Always keep 1 replica running
   maxReplicas: 2                  # Scale up to 2 for load
@@ -42,10 +47,11 @@ spec:
   # vLLM CPU-specific arguments
   args:
     - --dtype=float32             # Ensure CPU-compatible precision
-    - --max-model-len=2048        # Context window (adjust based on RAM)
+    - --max-model-len=16384       # Increased context window (Qwen2.5 supports up to 32k)
     - --enforce-eager             # Disable CUDA graph (not available on CPU)
     - --max-num-seqs=4            # Batch size (adjust for CPU throughput)
     - --trust-remote-code         # Allow custom model code from HF
+    - --download-dir=/tmp/huggingface  # Fix permission error by using writable dir
   
   # NOTE: KubeAI Model CRD does not support nodeSelector or resources fields directly
   # Use resourceProfile instead (cpu:4 = 4 CPU cores + proportional memory)
@@ -78,5 +84,34 @@ spec:
     - --max-model-len=2048
     - --enforce-eager
     - --max-num-seqs=4
+    - --trust-remote-code
+
+---
+# Embedding Model for RAG
+apiVersion: kubeai.org/v1
+kind: Model
+metadata:
+  name: nomic-embed-text-cpu
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: kubeai
+    backend: vllm
+    device: cpu
+spec:
+  features:
+    - TextEmbedding
+  owner: Nomic
+  url: hf://nomic-ai/nomic-embed-text-v1.5
+  engine: VLLM
+  resourceProfile: cpu-x86:1
+  env:
+    HF_HOME: "/tmp/huggingface"
+    TORCHINDUCTOR_CACHE_DIR: "/tmp/torch_inductor"
+  minReplicas: 1
+  maxReplicas: 2
+  args:
+    - --dtype=float32
+    - --max-model-len=2048
+    - --enforce-eager
     - --trust-remote-code
 

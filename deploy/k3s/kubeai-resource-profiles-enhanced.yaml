@@ -36,6 +36,20 @@ data:
           memory: 12Gi
         nodeSelector:
           kubernetes.io/arch: amd64
+
+      # x86_64 CPU profile for small models (compatibility mode)
+      cpu-x86:
+        imageName: cpu
+        requests:
+          cpu: "2"
+          memory: 4Gi
+        limits:
+          cpu: "4"
+          memory: 16Gi
+        nodeSelector:
+          kubernetes.io/arch: amd64
+        env:
+          HF_HOME: "/tmp/huggingface"
       
       # Heavy CPU workloads (parallel processing, batch inference)
       cpu-heavy:

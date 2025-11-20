@@ -34,7 +34,7 @@ open-webui:
 
   # Core OpenAI API Configuration (KubeAI Integration)
   enableOpenaiApi: true
-  openaiBaseApiUrl: https://kubeai.fluxibri.lan/openai/v1
+  openaiBaseApiUrl: http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1
   openaiBaseApiUrls: []
 
   # Disable Ollama (using KubeAI instead)
@@ -45,7 +45,20 @@ open-webui:
   commonEnvVars:
     # ========== Tools & Functions ==========
     - name: ENABLE_TOOLS
+      value: "false"
+    
+    # ========== Web Search (RAG) ==========
+    - name: ENABLE_RAG_WEB_SEARCH
       value: "true"
+    - name: RAG_WEB_SEARCH_ENGINE
+      value: "searxng"
+    - name: SEARXNG_QUERY_URL
+      value: "http://searxng.kubeai-system.svc.cluster.local:8080/search?q=<query>"
+    - name: RAG_WEB_SEARCH_RESULT_COUNT
+      value: "3"
+    - name: RAG_WEB_SEARCH_CONCURRENT_REQUESTS
+      value: "10"
+
     - name: ENABLE_COMMUNITY_SHARING
       value: "false"  # Privacy-first
 
@@ -73,9 +86,9 @@ open-webui:
     - name: AIOHTTP_CLIENT_TIMEOUT
       value: "600"  # 10 min for long responses
     - name: OPENAI_API_BASE_URL
-      value: "https://kubeai.fluxibri.lan/openai/v1"
+      value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
     - name: OPENAI_BASE_API_URL
-      value: "https://kubeai.fluxibri.lan/openai/v1"
+      value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
 
     # ========== Defaults (Updated for big worker offline) ==========
     # Temporarily excluding models that require GPU worker: llama3-2-3b, qwen2-5-coder-7b
@@ -108,7 +121,7 @@ open-webui:
     # ========== RAG Web Search (SearXNG Integration) ==========
     # Official docs: https://docs.openwebui.com/tutorials/web-search/searxng/
     - name: ENABLE_RAG_WEB_SEARCH
-      value: "true"
+      value: "false"
     - name: RAG_WEB_SEARCH_ENGINE
       value: "searxng"
     - name: SEARXNG_QUERY_URL
@@ -136,9 +149,11 @@ open-webui:
 
     # ========== RAG Configuration ==========
     - name: RAG_EMBEDDING_ENGINE
-      value: "ollama"
+      value: "openai"
+    - name: RAG_OPENAI_API_BASE_URL
+      value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
     - name: RAG_EMBEDDING_MODEL
-      value: "nomic-embed-text"
+      value: "nomic-embed-text-cpu"
     - name: RAG_TOP_K
       value: "5"
     - name: CHUNK_SIZE

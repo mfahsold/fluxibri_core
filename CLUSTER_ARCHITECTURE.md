@@ -30,9 +30,12 @@ The cluster consists of **6 physical nodes** connected via a Unifi network (`192
 
 - **Gateway:** `192.168.1.1` (Unifi)
 - **Subnet:** `192.168.1.0/24`
-- **DNS:** Local resolution via `/etc/hosts` on nodes where necessary.
+- **DNS:** `fluxibri.lan` (Managed via Unifi Gateway Local DNS Record).
 - **Ingress:** Traefik (DaemonSet) listening on ports 80/443 on all nodes.
 - **Load Balancing:** K3s ServiceLB (Klipper) advertises Service IPs.
+- **Firewall (UFW):**
+  - **Critical:** Must allow K3s overlay traffic on all nodes.
+  - **Rules:** `allow from 10.42.0.0/16` (Pods), `allow from 10.43.0.0/16` (Services), `allow from 192.168.1.0/24` (LAN).
 
 ---
 
