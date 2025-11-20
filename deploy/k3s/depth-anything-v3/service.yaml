@@ -11,7 +11,7 @@ spec:
   selector:
     app: depth-anything-v3
   ports:
-  - port: 7860
+  - port: 80
     targetPort: 7860
     protocol: TCP
-    name: gradio
+    name: http

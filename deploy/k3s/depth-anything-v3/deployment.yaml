@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
       - name: depth-anything
-        image: 192.168.1.13:5000/depth-anything-v3:latest
+        image: 192.168.1.12:5000/depth-anything-v3:latest
         imagePullPolicy: Always
 
         ports:
@@ -43,11 +43,19 @@ spec:
           value: "/uploads"
 
         resources:
-          requests:
-            cpu: "2"
-            memory: 4Gi
           limits:
-            cpu: "8"
+            nvidia.com/gpu: "1"
+          requests:
+            cpu: "4"
+            memory: "8Gi"
+        volumeMounts:
+        - name: model-cache
+          mountPath: /root/.cache/huggingface
+      volumes:
+      - name: model-cache
+        hostPath:
+          path: /mnt/fast_storage/models/huggingface
+          type: DirectoryOrCreate
             memory: 8Gi
 
         volumeMounts:

@@ -10,7 +10,7 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 NAMESPACE="kubeai-system"
-MANIFESTS_DIR="/home/codeai/fluxibri_core/deploy/k3s/depth-anything-v3"
+MANIFESTS_DIR="$(dirname "$0")"
 
 echo -e "${YELLOW}1. Creating namespace (if not exists)...${NC}"
 kubectl create namespace $NAMESPACE --dry-run=client -o yaml | kubectl apply -f -

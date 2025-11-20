@@ -76,7 +76,7 @@ metadata:
 # KubeAI Model Gateway Ingress
 # =============================================================================
 # Routes: /kubeai → KubeAI gateway service (port 8080)
-# DNS: kubeai.fluxibri.lan (or cubeai.192.168.1.13.nip.io for no-DNS)
+# DNS: kubeai.fluxibri.lan (or cubeai.192.168.1.12.nip.io for no-DNS)
 # Purpose: OpenAI-compatible API for model inference
 #
 apiVersion: networking.k8s.io/v1
@@ -107,7 +107,7 @@ spec:
   # tls:
   # - hosts:
   #   - kubeai.fluxibri.lan
-  #   - kubeai.192.168.1.13.nip.io  # Fallback: IP-based DNS (no CoreDNS required)
+  #   - kubeai.192.168.1.12.nip.io  # Fallback: IP-based DNS (no CoreDNS required)
   #   secretName: kubeai-tls  # Auto-created by cert-manager
 
   rules:
@@ -124,7 +124,7 @@ spec:
               number: 80  # KubeAI gateway port
 
   # Fallback IP-based routing (nip.io: no DNS required)
-  - host: kubeai.192.168.1.13.nip.io
+  - host: kubeai.192.168.1.12.nip.io
     http:
       paths:
       - path: /
@@ -162,7 +162,7 @@ spec:
   tls:
   - hosts:
     - prometheus.fluxibri.lan
-    - prometheus.192.168.1.13.nip.io
+    - prometheus.192.168.1.12.nip.io
     secretName: prometheus-tls
 
   rules:
@@ -177,7 +177,7 @@ spec:
             port:
               number: 9090
 
-  - host: prometheus.192.168.1.13.nip.io
+  - host: prometheus.192.168.1.12.nip.io
     http:
       paths:
       - path: /
@@ -218,7 +218,7 @@ spec:
   tls:
   - hosts:
     - grafana.fluxibri.lan
-    - grafana.192.168.1.13.nip.io
+    - grafana.192.168.1.12.nip.io
     secretName: grafana-tls
 
   rules:
@@ -233,7 +233,7 @@ spec:
             port:
               number: 80
 
-  - host: grafana.192.168.1.13.nip.io
+  - host: grafana.192.168.1.12.nip.io
     http:
       paths:
       - path: /
@@ -272,7 +272,7 @@ spec:
   tls:
   - hosts:
     - alertmanager.fluxibri.lan
-    - alertmanager.192.168.1.13.nip.io
+    - alertmanager.192.168.1.12.nip.io
     secretName: alertmanager-tls
 
   rules:
@@ -287,7 +287,7 @@ spec:
             port:
               number: 9093
 
-  - host: alertmanager.192.168.1.13.nip.io
+  - host: alertmanager.192.168.1.12.nip.io
     http:
       paths:
       - path: /
@@ -325,7 +325,7 @@ spec:
   tls:
   - hosts:
     - openwebui.fluxibri.lan
-    - openwebui.192.168.1.13.nip.io
+    - openwebui.192.168.1.12.nip.io
     secretName: openwebui-tls
 
   rules:
@@ -340,7 +340,7 @@ spec:
             port:
               number: 8080
 
-  - host: openwebui.192.168.1.13.nip.io
+  - host: openwebui.192.168.1.12.nip.io
     http:
       paths:
       - path: /
@@ -378,7 +378,7 @@ spec:
   tls:
   - hosts:
     - searxng.fluxibri.lan
-    - searxng.192.168.1.13.nip.io
+    - searxng.192.168.1.12.nip.io
     secretName: searxng-tls
 
   rules:
@@ -393,7 +393,7 @@ spec:
             port:
               number: 8080
 
-  - host: searxng.192.168.1.13.nip.io
+  - host: searxng.192.168.1.12.nip.io
     http:
       paths:
       - path: /
@@ -431,7 +431,7 @@ spec:
   tls:
   - hosts:
     - n8n.fluxibri.lan
-    - n8n.192.168.1.13.nip.io
+    - n8n.192.168.1.12.nip.io
     secretName: n8n-tls
 
   rules:
@@ -446,7 +446,7 @@ spec:
             port:
               number: 5678
 
-  - host: n8n.192.168.1.13.nip.io
+  - host: n8n.192.168.1.12.nip.io
     http:
       paths:
       - path: /
@@ -549,14 +549,14 @@ spec:
 # Reference: deploy/k3s/coredns-custom.yaml
 #
 # Summary of DNS resolution:
-#   kubeai.fluxibri.lan      → 192.168.1.13 (K3s Traefik)
-#   prometheus.fluxibri.lan  → 192.168.1.13
-#   grafana.fluxibri.lan     → 192.168.1.13
-#   openwebui.fluxibri.lan   → 192.168.1.13
-#   searxng.fluxibri.lan     → 192.168.1.13
+#   kubeai.fluxibri.lan      → 192.168.1.12 (K3s Traefik)
+#   prometheus.fluxibri.lan  → 192.168.1.12
+#   grafana.fluxibri.lan     → 192.168.1.12
+#   openwebui.fluxibri.lan   → 192.168.1.12
+#   searxng.fluxibri.lan     → 192.168.1.12
 #
 # Fallback (no CoreDNS): Use nip.io IP-based DNS
-#   kubeai.192.168.1.13.nip.io → 192.168.1.13 (automatically resolves)
+#   kubeai.192.168.1.12.nip.io → 192.168.1.12 (automatically resolves)
 
 ---
 # =============================================================================
@@ -578,7 +578,7 @@ spec:
 #    kubectl get ingressclass
 #
 # 5. Access services:
-#    HTTP (no TLS): http://kubeai.192.168.1.13.nip.io/
+#    HTTP (no TLS): http://kubeai.192.168.1.12.nip.io/
 #    HTTPS (with cert-manager): https://kubeai.fluxibri.lan/
 #
 # TROUBLESHOOTING:
@@ -588,7 +588,7 @@ spec:
 #   → Check service exists: kubectl get svc kubeai-gateway -n kubeai-system
 #
 # Issue: DNS resolution fails
-#   → Use nip.io fallback: ping kubeai.192.168.1.13.nip.io
+#   → Use nip.io fallback: ping kubeai.192.168.1.12.nip.io
 #   → Check CoreDNS config: kubectl edit configmap coredns -n kube-system
 #
 # Issue: TLS certificate not issued
