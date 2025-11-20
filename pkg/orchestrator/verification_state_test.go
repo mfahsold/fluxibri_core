@@ -7,9 +7,12 @@ import (
 
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
+	"github.com/spf13/viper"
 )
 
 func TestVerificationStateFallbackAndLowerTau(t *testing.T) {
+	viper.Reset()
+	defer viper.Reset()
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
 	defer func() {
@@ -52,6 +55,8 @@ func TestVerificationStateFallbackAndLowerTau(t *testing.T) {
 }
 
 func TestVerificationStateRecoverTau(t *testing.T) {
+	viper.Reset()
+	defer viper.Reset()
 	logger := testutil.NewLogger(t)
 	perf := testutil.NewPerformanceTracker(t)
 	defer func() {

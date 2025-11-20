@@ -100,20 +100,20 @@ spec:
 # IMAGE GENERATION (Stable Diffusion)
 # ============================================================================
 
----
-apiVersion: kubeai.org/v1
-kind: Model
-metadata:
-  name: stable-diffusion-xl
-  namespace: kubeai-system
-  labels:
-    app.kubernetes.io/name: kubeai
-    backend: comfyui
-    device: gpu
-    model-type: image-generation
-spec:
-  features:
-    - ImageGeneration
+# ---
+# apiVersion: kubeai.org/v1
+# kind: Model
+# metadata:
+#   name: stable-diffusion-xl
+#   namespace: kubeai-system
+#   labels:
+#     app.kubernetes.io/name: kubeai
+#     backend: comfyui
+#     device: gpu
+#     model-type: image-generation
+# spec:
+#   features:
+#     - ImageGeneration
   # IMAGE / VIDEO GENERATION MODELS (DISABLED FOR CURRENT KUBEAI SCHEMA)
   #
   # NOTE: The current KubeAI CRD version only supports the following features

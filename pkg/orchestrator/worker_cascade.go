@@ -260,7 +260,7 @@ func (s *Server) executeWorkerCascade(
 			)
 		}
 
-				// Log steering if present
+		// Log steering if present
 		// Steering removed (Legacy/Archived)
 
 		// Add partial context from previous attempt if escalating

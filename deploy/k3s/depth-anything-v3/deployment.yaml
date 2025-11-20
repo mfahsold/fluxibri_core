@@ -20,8 +20,8 @@ spec:
     spec:
       containers:
       - name: depth-anything
-        image: 192.168.1.12:5000/depth-anything-v3:latest
-        imagePullPolicy: Always
+        image: depth-anything-v3:latest
+        imagePullPolicy: IfNotPresent
 
         ports:
         - containerPort: 7860
@@ -43,22 +43,12 @@ spec:
           value: "/uploads"
 
         resources:
-          limits:
-            nvidia.com/gpu: "1"
           requests:
             cpu: "4"
             memory: "8Gi"
         volumeMounts:
         - name: model-cache
           mountPath: /root/.cache/huggingface
-      volumes:
-      - name: model-cache
-        hostPath:
-          path: /mnt/fast_storage/models/huggingface
-          type: DirectoryOrCreate
-            memory: 8Gi
-
-        volumeMounts:
         - name: models
           mountPath: /models
         - name: outputs
@@ -85,6 +75,8 @@ spec:
           failureThreshold: 3
 
       volumes:
+      - name: model-cache
+        emptyDir: {}
       - name: models
         persistentVolumeClaim:
           claimName: depth-anything-models
