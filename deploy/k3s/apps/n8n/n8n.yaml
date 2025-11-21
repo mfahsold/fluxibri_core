@@ -1,3 +1,17 @@
+# n8n Workflow Automation Stack
+#
+# Architecture:
+# - n8n: The main workflow engine (stateless application)
+# - Postgres: Dedicated database for n8n state and user data
+#
+# Persistence:
+# - Postgres data is persisted via 'postgres-n8n-pvc' (5Gi)
+# - n8n configuration is stateless (loaded from ConfigMap/Secret)
+#
+# Networking:
+# - Internal: n8n connects to postgres-n8n:5432
+# - External: Exposed via Ingress (see ingress-services-consolidated.yaml)
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:

@@ -8,6 +8,8 @@ metadata:
     app: depth-anything-v3
 spec:
   replicas: 1
+  # Use Recreate strategy to ensure the old pod terminates before the new one starts.
+  # This prevents GPU memory contention or port conflicts during updates.
   strategy:
     type: Recreate
   selector:
@@ -30,7 +32,7 @@ spec:
 
         env:
         - name: MODEL_SIZE
-          value: "small"
+          value: "small" # Options: small, base, large (adjust based on VRAM)
         - name: GRADIO_SERVER_NAME
           value: "0.0.0.0"
         - name: GRADIO_SERVER_PORT
@@ -44,8 +46,15 @@ spec:
 
         resources:
           requests:
+            # Model loading requires significant CPU/RAM initially
             cpu: "4"
             memory: "8Gi"
+          limits:
+            # Cap memory to prevent OOM killing the node
+            memory: "12Gi"
+            # Uncomment if using NVIDIA GPU
+            # nvidia.com/gpu: "1"
+
         volumeMounts:
         - name: model-cache
           mountPath: /root/.cache/huggingface
@@ -60,6 +69,7 @@ spec:
           httpGet:
             path: /
             port: 7860
+          # Allow 120s for model loading (PyTorch initialization + weights load)
           initialDelaySeconds: 120
           periodSeconds: 30
           timeoutSeconds: 10
@@ -69,6 +79,7 @@ spec:
           httpGet:
             path: /
             port: 7860
+          # Allow 60s for Gradio server to become responsive
           initialDelaySeconds: 60
           periodSeconds: 10
           timeoutSeconds: 5

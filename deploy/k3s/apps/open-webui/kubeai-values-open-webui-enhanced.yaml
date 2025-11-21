@@ -3,6 +3,12 @@
 # Quick Win Features: Tools, Memory, Evaluation Arena, Fluxibri Prompts
 # Created: 2025-11-04
 #
+# Architecture:
+# - Open WebUI: The main chat interface (StatefulSet)
+# - KubeAI: The backend inference engine (OpenAI-compatible)
+# - SearxNG: Web search engine (optional)
+# - ComfyUI: Image generation engine (optional)
+#
 # Deploy with:
 #   helm upgrade --install kubeai kubeai/kubeai \
 #     -n kubeai-system \

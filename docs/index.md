@@ -31,6 +31,7 @@ Technical specs, APIs, and configuration.
 
 - [Technical Reports](./technical/reports/README.md)
 - [Architecture](./technical/architecture/README.md)
+- [Deprecation Notice](./general/DEPRECATION_NOTICE.md) – **Read this first** for legacy components.
 - [Legacy llm-d compatibility](./archive/legacy/llm-d/README.md)
 
 ## 💡 Explanation

@@ -1,6 +1,8 @@
-# KISS Solution: NodePort with iptables redirect
+# Traefik Helm Values - NodePort Strategy
+# Purpose: Expose Traefik via NodePort (30551/31838) for external access
+# Strategy: KISS Solution with iptables redirect on host
 # Pros: Works reliably, no K8s hostPort allocation issues
-# Cons: Need iptables rule (automated via systemd)
+# Cons: Requires iptables rule (automated via systemd)
 
 deployment:
   kind: Deployment
