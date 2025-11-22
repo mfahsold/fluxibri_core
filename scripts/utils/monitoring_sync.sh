@@ -39,6 +39,8 @@ fi
 : "${FLUXIBRI_MON_GRAFANA_ADMIN_USER:=admin}"
 : "${FLUXIBRI_MON_GRAFANA_ADMIN_PASSWORD:?Set FLUXIBRI_MON_GRAFANA_ADMIN_PASSWORD in .env or .env.local}"
 : "${FLUXIBRI_MON_GRAFANA_SERVICE_TYPE:=ClusterIP}"
+: "${FLUXIBRI_MON_GRAFANA_SERVICE_PORT:=80}"
+: "${FLUXIBRI_MON_GRAFANA_SERVICE_NODEPORT:=}"
 : "${FLUXIBRI_MON_GRAFANA_INGRESS_ENABLED:=false}"
 : "${FLUXIBRI_MON_PROM_DS_NAME:=Fluxibri Prometheus}"
 : "${FLUXIBRI_MON_PROM_DS_UID:=fluxibri-prom}"
@@ -55,7 +57,7 @@ fi
 
 set +a
 
-VALUES_TEMPLATE="deploy/k3s/monitoring/values.tmpl.yaml"
+VALUES_TEMPLATE="deploy/k3s/core/monitoring/values.tmpl.yaml"
 RENDER_DIR="${TMPDIR:-/tmp}/fluxibri-monitoring"
 VALUES_RENDERED="$RENDER_DIR/values.yaml"
 mkdir -p "$RENDER_DIR"
@@ -70,6 +72,6 @@ helm upgrade --install "$HELM_RELEASE" "$HELM_CHART" \
   --namespace "$HELM_NAMESPACE" --create-namespace \
   -f "$VALUES_RENDERED" "$@"
 
-kubectl kustomize deploy/k3s/monitoring/ --load-restrictor=LoadRestrictionsNone | kubectl apply -f -
+kubectl kustomize deploy/k3s/core/monitoring/ --load-restrictor=LoadRestrictionsNone | kubectl apply -f -
 
 echo "[monitoring_sync] Monitoring stack reconciled successfully."

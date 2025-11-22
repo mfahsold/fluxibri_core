@@ -64,14 +64,6 @@ grafana:
     nodePort: ${FLUXIBRI_MON_GRAFANA_SERVICE_NODEPORT}
   ingress:
     enabled: ${FLUXIBRI_MON_GRAFANA_INGRESS_ENABLED}
-  additionalDataSources:
-    - name: ${FLUXIBRI_MON_PROM_DS_NAME}
-      type: prometheus
-      uid: ${FLUXIBRI_MON_PROM_DS_UID}
-      access: proxy
-      url: ${FLUXIBRI_MON_PROM_DS_URL}
-      isDefault: ${FLUXIBRI_MON_PROM_DS_IS_DEFAULT}
-      editable: ${FLUXIBRI_MON_PROM_DS_EDITABLE}
   sidecar:
     dashboards:
       enabled: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_ENABLED}

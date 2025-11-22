@@ -10,13 +10,13 @@ data:
   fluxibri.override: |
     # Add custom host entries for fluxibri.lan domain
     hosts {
-        192.168.1.13 openwebui.fluxibri.lan
-        192.168.1.13 grafana.fluxibri.lan
-        192.168.1.13 searxng.fluxibri.lan
-        192.168.1.13 kubeai.fluxibri.lan
-        192.168.1.13 n8n.fluxibri.lan
-        192.168.1.13 comfyui.fluxibri.lan
-        192.168.1.13 mcpo.fluxibri.lan
-        192.168.1.13 fluxibri.lan
+        192.168.1.12 openwebui.fluxibri.lan
+        192.168.1.12 grafana.fluxibri.lan
+        192.168.1.12 searxng.fluxibri.lan
+        192.168.1.12 kubeai.fluxibri.lan
+        192.168.1.12 n8n.fluxibri.lan
+        192.168.1.12 comfyui.fluxibri.lan
+        192.168.1.12 mcpo.fluxibri.lan
+        192.168.1.12 fluxibri.lan
         fallthrough
     }
