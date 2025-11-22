@@ -1,0 +1,7 @@
+ip,user,role,hostname_hint
+192.168.1.12,codeai,master,raspiLlm8850
+192.168.1.237,matthias,worker,matthias-thinkpad
+192.168.1.16,codeai,worker,codeai-FluxibriServer
+192.168.1.17,codeai,worker,pi-worker-1
+192.168.1.15,codeaijetson,worker,jetson-desktop
+192.168.1.37,codeai,worker,services-laptop
