@@ -313,6 +313,11 @@ grafana:
     storageClassName: local-path
     size: 5Gi
 
+  # Disable init-chown-data as it fails with Permission denied
+  # K3s local-path provisioner + fsGroup should handle permissions
+  initChownData:
+    enabled: false
+
   # Service exposure
   service:
     type: ClusterIP  # NodePort for external access (development)
@@ -321,60 +326,63 @@ grafana:
 
   # Ingress (optional, for DNS-based access)
   ingress:
-    enabled: false  # Set to true when DNS is configured
-    ingressClassName: traefik  # K3s default ingress
+    enabled: true
+    ingressClassName: traefik
     hosts:
       - grafana.fluxibri.lan
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: web
     tls: []  # Helm expects a list; fill with {hosts, secretName} entries when enabling
 
   # =========================================================================
   # Grafana Provisioning
   # =========================================================================
   # Auto-load dashboards from ConfigMaps
-  dashboardProviders:
-    dashboardproviders.yaml:
-      apiVersion: 1
-      providers:
-        - name: 'fluxibri'
-          orgId: 1
-          folder: 'Fluxibri'
-          type: file
-          disableDeletion: false
-          editable: true
-          options:
-            path: /var/lib/grafana/dashboards/fluxibri
+  # dashboardProviders:
+  #   dashboardproviders.yaml:
+  #     apiVersion: 1
+  #     providers:
+  #       - name: 'fluxibri'
+  #         orgId: 1
+  #         folder: 'Fluxibri'
+  #         type: file
+  #         disableDeletion: false
+  #         editable: true
+  #         options:
+  #           path: /var/lib/grafana/dashboards/fluxibri
 
   # Sidecar: Auto-discover dashboards in cluster
   sidecar:
     dashboards:
       enabled: true
       label: grafana_dashboard
-      labelValue: fluxibri
-      folder: Fluxibri
+      labelValue: ""  # Load ALL dashboards with the label (ignore value)
+      # folder: Fluxibri  # Removed to avoid mountPath issues
 
     datasources:
       enabled: true
+      defaultDatasourceEnabled: false
       label: grafana_datasource
-      labelValue: fluxibri
+      # labelValue: fluxibri
 
   # Datasources: Pre-configured connections to data sources
-  datasources:
-    datasources.yaml:
-      apiVersion: 1
-      deleteDatasources:
-        - name: Prometheus
-          orgId: 1
-      datasources:
-        - name: Prometheus
-          type: prometheus
-          url: http://prometheus-operated.monitoring.svc.cluster.local:9090
-          access: proxy
-          uid: fluxibri-prom
-          isDefault: true
-          editable: false
+  # datasources:
+  #   datasources.yaml:
+  #     apiVersion: 1
+  #     deleteDatasources:
+  #       - name: Prometheus
+  #         orgId: 1
+  #     datasources:
+  #       - name: Prometheus
+  #         type: prometheus
+  #         url: http://prometheus-operated.monitoring.svc.cluster.local:9090
+  #         access: proxy
+  #         uid: fluxibri-prom
+  #         isDefault: true
+  #         editable: false
 
   # Default dashboard (optional)
-  defaultDashboardsEnabled: false
+  defaultDashboardsEnabled: true
 
   # =========================================================================
   # Grafana User Settings

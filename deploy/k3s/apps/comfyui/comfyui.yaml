@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: comfyui-data
+  namespace: kubeai-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comfyui
+  namespace: kubeai-system
+  labels:
+    app: comfyui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: comfyui
+  template:
+    metadata:
+      labels:
+        app: comfyui
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: codeaijetson-desktop
+      containers:
+      - name: comfyui
+        image: localhost:5001/fluxibri/comfyui:v1
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8188
+          name: http
+        resources:
+          limits:
+            nvidia.com/gpu: 1
+        volumeMounts:
+        - name: data
+          mountPath: /app/output
+          subPath: output
+        - name: data
+          mountPath: /app/models
+          subPath: models
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: comfyui-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: comfyui
+  namespace: kubeai-system
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8188
+    protocol: TCP
+    name: http
+  selector:
+    app: comfyui
