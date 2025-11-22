@@ -91,10 +91,11 @@ open-webui:
       value: "30"
     - name: AIOHTTP_CLIENT_TIMEOUT
       value: "600"  # 10 min for long responses
-    - name: OPENAI_API_BASE_URL
-      value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
-    - name: OPENAI_BASE_API_URL
-      value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
+    # NOTE: Duplicate keys removed.
+    # - name: OPENAI_API_BASE_URL
+    #   value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
+    # - name: OPENAI_BASE_API_URL
+    #   value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
 
     # ========== Defaults (Updated for big worker offline) ==========
     # Temporarily excluding models that require GPU worker: llama3-2-3b, qwen2-5-coder-7b
@@ -107,8 +108,9 @@ open-webui:
       value: "qwen2-5-3b-instruct"  # Default chat model (scale-from-zero)
 
     # ========== Authentication ==========
-    - name: WEBUI_AUTH
-      value: "false"  # Set true for multi-user
+    # NOTE: Duplicate keys removed.
+    # - name: WEBUI_AUTH
+    #   value: "false"  # Set true for multi-user
     - name: ENABLE_SIGNUP
       value: "true"   # Allow first user, then disable in UI
     - name: DEFAULT_USER_ROLE
@@ -117,8 +119,9 @@ open-webui:
       value: "true"
 
     # ========== UI/UX ==========
-    - name: SHOW_ADMIN_DETAILS
-      value: "false"
+    # NOTE: Duplicate keys removed.
+    # - name: SHOW_ADMIN_DETAILS
+    #   value: "false"
     - name: ENABLE_TITLE_GENERATION
       value: "true"
     - name: CHAT_RESPONSE_STREAM_DELTA_CHUNK_SIZE
@@ -126,16 +129,17 @@ open-webui:
 
     # ========== RAG Web Search (SearXNG Integration) ==========
     # Official docs: https://docs.openwebui.com/tutorials/web-search/searxng/
-    - name: ENABLE_RAG_WEB_SEARCH
-      value: "false"
-    - name: RAG_WEB_SEARCH_ENGINE
-      value: "searxng"
-    - name: SEARXNG_QUERY_URL
-      value: "https://searxng.fluxibri.lan/search?q=<query>"
-    - name: RAG_WEB_SEARCH_RESULT_COUNT
-      value: "3"
-    - name: RAG_WEB_SEARCH_CONCURRENT_REQUESTS
-      value: "10"
+    # NOTE: Duplicate keys removed. The first block above takes precedence.
+    # - name: ENABLE_RAG_WEB_SEARCH
+    #   value: "false"
+    # - name: RAG_WEB_SEARCH_ENGINE
+    #   value: "searxng"
+    # - name: SEARXNG_QUERY_URL
+    #   value: "https://searxng.fluxibri.lan/search?q=<query>"
+    # - name: RAG_WEB_SEARCH_RESULT_COUNT
+    #   value: "3"
+    # - name: RAG_WEB_SEARCH_CONCURRENT_REQUESTS
+    #   value: "10"
 
     # ========== Image & Video Generation ==========
     - name: ENABLE_IMAGE_GENERATION
@@ -172,8 +176,9 @@ open-webui:
       value: "true"
     - name: ENABLE_ADMIN_CHAT_ACCESS
       value: "true"
-    - name: SAFE_MODE
-      value: "false"
+    # NOTE: Duplicate keys removed.
+    # - name: SAFE_MODE
+    #   value: "false"
     - name: REQUESTS_CA_BUNDLE
       value: "/etc/ssl/certs/fluxibri-ca.crt"
     - name: CURL_CA_BUNDLE

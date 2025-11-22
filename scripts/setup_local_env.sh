@@ -51,9 +51,14 @@ fi
 
 # 3. Core Infrastructure (Traefik, etc.)
 echo -e "\n${YELLOW}[3/5] Deploying Core Infrastructure...${NC}"
+
+# Install Traefik CRDs manually since we disabled the default Traefik
+kubectl apply -f https://raw.githubusercontent.com/traefik/traefik/v3.0/docs/content/reference/dynamic-configuration/kubernetes-crd-definition-v1.yml || echo "Traefik CRDs might already exist"
+
 # Apply Core (Traefik, etc.)
 kubectl apply -f deploy/k3s/core/traefik/
-kubectl apply -f deploy/k3s/core/networking/
+kubectl apply -f deploy/k3s/core/networking/ || echo "Some networking resources failed (likely missing CRDs like Middleware/ClusterIssuer), continuing..."
+
 # Skip storage/monitoring for lightweight local dev unless requested
 echo -e "${GREEN}✓ Core stack applied${NC}"
 

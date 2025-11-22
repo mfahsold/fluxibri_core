@@ -11,6 +11,10 @@
 # Networking:
 # - Internal: n8n connects to postgres-n8n:5432
 # - External: Exposed via Ingress (see ingress-services-consolidated.yaml)
+#
+# Security Note:
+# - Default credentials are in n8n-config.yaml (CHANGE ON FIRST LOGIN)
+# - Encryption key is hardcoded in Secret (ROTATE FOR PRODUCTION)
 
 apiVersion: apps/v1
 kind: Deployment
@@ -19,8 +23,11 @@ metadata:
   namespace: kubeai-system
   labels:
     app: postgres-n8n
+    component: database
 spec:
   replicas: 1
+  strategy:
+    type: Recreate  # Required for RWO volumes
   selector:
     matchLabels:
       app: postgres-n8n
@@ -28,10 +35,18 @@ spec:
     metadata:
       labels:
         app: postgres-n8n
+        component: database
     spec:
       containers:
       - name: postgres
         image: postgres:15-alpine
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
         env:
         - name: POSTGRES_DB
           valueFrom:
@@ -79,6 +94,7 @@ metadata:
   namespace: kubeai-system
   labels:
     app: n8n
+    component: workflow-engine
 spec:
   replicas: 1
   selector:
@@ -88,10 +104,18 @@ spec:
     metadata:
       labels:
         app: n8n
+        component: workflow-engine
     spec:
       containers:
       - name: n8n
         image: n8nio/n8n:latest
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
         ports:
         - containerPort: 5678
         envFrom:
@@ -105,6 +129,13 @@ spec:
             port: 5678
           initialDelaySeconds: 5
           periodSeconds: 10
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          initialDelaySeconds: 30
+          periodSeconds: 20
           failureThreshold: 3
 
 ---
@@ -132,3 +163,4 @@ spec:
   resources:
     requests:
       storage: 5Gi
+

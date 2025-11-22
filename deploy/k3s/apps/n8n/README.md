@@ -1,0 +1,37 @@
+# n8n Workflow Automation
+
+This directory contains the manifests for deploying **n8n**, a workflow automation tool that integrates with Fluxibri's AI capabilities.
+
+## Architecture
+
+- **n8n**: The main application (stateless).
+- **Postgres**: Dedicated database for storing workflows, execution history, and user credentials.
+- **Ingress**: Exposed via `n8n.fluxibri.lan` (configured in `core/networking`).
+
+## Files
+
+- **`n8n.yaml`**: The core deployment manifest. Includes:
+    - `Deployment` (n8n): The workflow engine.
+    - `Deployment` (postgres-n8n): The database sidecar.
+    - `Service` objects for internal communication.
+    - `PersistentVolumeClaim` for database storage.
+- **`n8n-config.yaml`**: Configuration (`ConfigMap`) and secrets (`Secret`).
+    - **Note**: In production, secrets should be managed via External Secrets Operator.
+
+## Usage
+
+To deploy n8n:
+```bash
+kubectl apply -f deploy/k3s/apps/n8n/
+```
+
+## Integration with Fluxibri
+
+n8n can access the KubeAI API internally via:
+- **URL**: `http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1`
+- **API Key**: (Not required for internal access if configured, otherwise use a generated key)
+
+## Default Credentials
+
+- **User**: `admin`
+- **Password**: `Ham2025c0deA1` (Change this in `n8n-config.yaml` or via UI immediately!)
