@@ -206,7 +206,7 @@ metadata:
     component: observability
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
+    # traefik.ingress.kubernetes.io/router.tls: "true"
     cert-manager.io/cluster-issuer: selfsigned-issuer
 
     # Redirect HTTP → HTTPS
@@ -218,6 +218,8 @@ spec:
   tls:
   - hosts:
     - grafana.fluxibri.lan
+    - grafana.192.168.1.16.nip.io
+    - grafana.192.168.1.237.nip.io
     - grafana.192.168.1.12.nip.io
     secretName: grafana-tls
 
@@ -233,6 +235,31 @@ spec:
             port:
               number: 80
 
+  # Worker Node 1 (codeai-fluxibriserver)
+  - host: grafana.192.168.1.16.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: monitoring-grafana
+            port:
+              number: 80
+
+  # Worker Node 2 (matthias-thinkpad)
+  - host: grafana.192.168.1.237.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: monitoring-grafana
+            port:
+              number: 80
+
+  # Master Node (raspillm8850) - Note: Requires svclb on master
   - host: grafana.192.168.1.12.nip.io
     http:
       paths:
