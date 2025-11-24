@@ -1,0 +1,264 @@
+apiVersion: v1
+data:
+  system.yaml: |
+    cacheProfiles: {}
+    modelAutoscaling:
+      interval: 15s
+      stateConfigMapName: kubeai-autoscaler-state
+      timeWindow: 10m
+    modelLoading:
+      image: ghcr.io/kubeai-project/kubeai-model-loader:v0.14.0
+    modelRollouts:
+      surge: 1
+    modelServerPods:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsUser: 1000
+    modelServers:
+      FasterWhisper:
+        images:
+          default: fedirz/faster-whisper-server:latest-cpu
+          nvidia-gpu: fedirz/faster-whisper-server:latest-cuda
+      Infinity:
+        images:
+          amd-gpu: michaelf34/infinity:0.0.77-rocm
+          cpu: michaelf34/infinity:0.0.77-cpu
+          default: michaelf34/infinity:0.0.77
+          nvidia-gpu: michaelf34/infinity:0.0.77
+      OLlama:
+        images:
+          amd-gpu: ollama/ollama:0.11.11-rocm
+          axera-npu: localhost:5000/fluxibri-axera-worker:axera-fix-requests
+          default: ollama/ollama:0.11.11
+          nvidia-gpu: ollama/ollama:0.11.11
+      VLLM:
+        images:
+          amd-gpu: vllm/vllm-openai:v0.6.4.post1-rocm
+          cpu: public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:v0.10.2
+          default: vllm/vllm-openai:v0.10.2
+          gh200: vllm/vllm-openai:v0.10.2
+          google-tpu: vllm/vllm-tpu:23194d83e8f2a6783b0d8c275f5f8a22faab9aec
+          nvidia-gpu: vllm/vllm-openai:v0.10.2
+    resourceProfiles:
+      amd-gpu-high:
+        imageName: amd-gpu
+        limits:
+          amd.com/gpu: '1'
+          cpu: '8'
+          memory: 32Gi
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+        priorityClassName: gpu-high-priority
+        requests:
+          cpu: '4'
+          memory: 16Gi
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+      amd-gpu-medium:
+        imageName: amd-gpu
+        limits:
+          amd.com/gpu: '1'
+          cpu: '6'
+          memory: 16Gi
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+        priorityClassName: gpu-medium-priority
+        requests:
+          cpu: '2'
+          memory: 8Gi
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+      amd-gpu-mi300x:
+        imageName: amd-gpu
+        limits:
+          amd.com/gpu: '1'
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+      amd-gpu-rx7900:
+        imageName: amd-gpu
+        limits:
+          amd.com/gpu: '1'
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+        requests:
+          cpu: '2'
+          memory: 8Gi
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+      axera-npu:
+        hostPID: true
+        imageName: axera-npu
+        nodeSelector:
+          axera.npu/enabled: 'true'
+        requests:
+          cpu: 900m
+          memory: 4Gi
+        securityContext:
+          privileged: true
+        tolerations:
+        - effect: NoSchedule
+          key: axera.npu/enabled
+          operator: Equal
+          value: 'true'
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+          operator: Exists
+        - effect: NoSchedule
+          key: fluxibri.dev/deny-models
+          operator: Equal
+          value: 'true'
+        volumeMounts:
+        - mountPath: /dev
+          name: axcl-device
+        volumes:
+        - hostPath:
+            path: /dev
+          name: axcl-device
+      axera-npu-4b:
+        hostPID: true
+        imageName: axera-npu
+        limits:
+          memory: 12Gi
+        nodeSelector:
+          axera.npu/enabled: 'true'
+        requests:
+          cpu: '3'
+          memory: 8Gi
+        securityContext:
+          privileged: true
+        tolerations:
+        - effect: NoSchedule
+          key: axera.npu/enabled
+          operator: Equal
+          value: 'true'
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+          operator: Exists
+        - effect: NoSchedule
+          key: fluxibri.dev/deny-models
+          operator: Equal
+          value: 'true'
+        volumeMounts:
+        - mountPath: /dev
+          name: axcl-device
+        volumes:
+        - hostPath:
+            path: /dev
+          name: axcl-device
+      cpu-heavy:
+        imageName: cpu
+        limits:
+          cpu: '8'
+          memory: 16Gi
+        nodeSelector:
+          kubernetes.io/arch: amd64
+        requests:
+          cpu: '6'
+          memory: 12Gi
+      cpu-light:
+        imageName: cpu
+        requests:
+          cpu: '1'
+          memory: 2Gi
+      cpu-medium:
+        imageName: cpu
+        limits:
+          cpu: '6'
+          memory: 12Gi
+        nodeSelector:
+          kubernetes.io/arch: amd64
+        requests:
+          cpu: '4'
+          memory: 8Gi
+      cpu-x86:
+        env:
+          HF_HOME: /tmp/huggingface
+        imageName: cpu
+        limits:
+          cpu: '4'
+          memory: 16Gi
+        nodeSelector:
+          kubernetes.io/arch: amd64
+        requests:
+          cpu: '2'
+          memory: 4Gi
+      jetson-nano-gpu:
+        imageName: nvidia-gpu
+        limits:
+          cpu: '4'
+          memory: 3500Mi
+        nodeSelector:
+          hardware: jetson
+          kubernetes.io/arch: arm64
+        priorityClassName: edge-low-priority
+        requests:
+          cpu: '2'
+          memory: 3Gi
+        tolerations:
+        - effect: NoSchedule
+          key: nvidia.com/gpu
+          operator: Equal
+          value: present
+      pi5-cpu:
+        imageName: cpu
+        limits:
+          cpu: '8'
+          memory: 12Gi
+        nodeSelector:
+          kubeai.org/role: cpu-worker
+          kubernetes.io/arch: arm64
+        priorityClassName: cpu-medium-priority
+        requests:
+          cpu: '4'
+          memory: 6Gi
+      pi5-cpu-light:
+        imageName: cpu
+        limits:
+          cpu: 500m
+          memory: 1.5Gi
+        nodeSelector:
+          kubeai.org/role: cpu-worker
+          kubernetes.io/arch: arm64
+        priorityClassName: cpu-low-priority
+        requests:
+          cpu: 250m
+          memory: 1Gi
+    secretNames:
+      alibaba: kubeai-alibaba
+      aws: kubeai-aws
+      gcp: kubeai-gcp
+      huggingface: kubeai-huggingface
+kind: ConfigMap
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"v1","data":{"system.yaml":"cacheProfiles: {}\nmodelAutoscaling:\n  interval: 15s\n  stateConfigMapName: kubeai-autoscaler-state\n  timeWindow: 10m\nmodelLoading:\n  image: ghcr.io/kubeai-project/kubeai-model-loader:v0.14.0\nmodelRollouts:\n  surge: 1\nmodelServerPods:\n  securityContext:\n    fsGroup: 1000\n    runAsGroup: 1000\n    runAsUser: 1000\nmodelServers:\n  FasterWhisper:\n    images:\n      default: fedirz/faster-whisper-server:latest-cpu\n      nvidia-gpu: fedirz/faster-whisper-server:latest-cuda\n  Infinity:\n    images:\n      amd-gpu: michaelf34/infinity:0.0.77-rocm\n      cpu: michaelf34/infinity:0.0.77-cpu\n      default: michaelf34/infinity:0.0.77\n      nvidia-gpu: michaelf34/infinity:0.0.77\n  OLlama:\n    images:\n      amd-gpu: ollama/ollama:0.11.11-rocm\n      axera-npu: localhost:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer\n      default: ollama/ollama:0.11.11\n      nvidia-gpu: ollama/ollama:0.11.11\n  VLLM:\n    images:\n      amd-gpu: vllm/vllm-openai:v0.6.4.post1-rocm\n      cpu: public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:v0.10.2\n      default: vllm/vllm-openai:v0.10.2\n      gh200: vllm/vllm-openai:v0.10.2\n      google-tpu: vllm/vllm-tpu:23194d83e8f2a6783b0d8c275f5f8a22faab9aec\n      nvidia-gpu: vllm/vllm-openai:v0.10.2\nresourceProfiles:\n  amd-gpu-high:\n    imageName: amd-gpu\n    limits:\n      amd.com/gpu: '1'\n      cpu: '8'\n      memory: 32Gi\n    nodeSelector:\n      gpu-type: amd-rdna3\n      kubeai.org/device: amd-gpu\n    priorityClassName: gpu-high-priority\n    requests:\n      cpu: '4'\n      memory: 16Gi\n    tolerations:\n    - effect: NoSchedule\n      key: amd.com/gpu\n      operator: Equal\n      value: present\n  amd-gpu-medium:\n    imageName: amd-gpu\n    limits:\n      amd.com/gpu: '1'\n      cpu: '6'\n      memory: 16Gi\n    nodeSelector:\n      gpu-type: amd-rdna3\n      kubeai.org/device: amd-gpu\n    priorityClassName: gpu-medium-priority\n    requests:\n      cpu: '2'\n      memory: 8Gi\n    tolerations:\n    - effect: NoSchedule\n      key: amd.com/gpu\n      operator: Equal\n      value: present\n  amd-gpu-mi300x:\n    imageName: amd-gpu\n    limits:\n      amd.com/gpu: '1'\n    tolerations:\n    - effect: NoSchedule\n      key: amd.com/gpu\n      operator: Equal\n      value: present\n  amd-gpu-rx7900:\n    imageName: amd-gpu\n    limits:\n      amd.com/gpu: '1'\n    nodeSelector:\n      gpu-type: amd-rdna3\n      kubeai.org/device: amd-gpu\n    requests:\n      cpu: '2'\n      memory: 8Gi\n    tolerations:\n    - effect: NoSchedule\n      key: amd.com/gpu\n      operator: Equal\n      value: present\n  axera-npu:\n    hostPID: true\n    imageName: axera-npu\n    nodeSelector:\n      axera.npu/enabled: 'true'\n    requests:\n      cpu: 900m\n      memory: 4Gi\n    securityContext:\n      privileged: true\n    tolerations:\n    - effect: NoSchedule\n      key: axera.npu/enabled\n      operator: Equal\n      value: 'true'\n    - effect: NoSchedule\n      key: node-role.kubernetes.io/control-plane\n      operator: Exists\n    - effect: NoSchedule\n      key: fluxibri.dev/deny-models\n      operator: Equal\n      value: 'true'\n    volumeMounts:\n    - mountPath: /dev\n      name: axcl-device\n    volumes:\n    - hostPath:\n        path: /dev\n      name: axcl-device\n  axera-npu-4b:\n    hostPID: true\n    imageName: axera-npu\n    limits:\n      memory: 12Gi\n    nodeSelector:\n      axera.npu/enabled: 'true'\n    requests:\n      cpu: '3'\n      memory: 8Gi\n    securityContext:\n      privileged: true\n    tolerations:\n    - effect: NoSchedule\n      key: axera.npu/enabled\n      operator: Equal\n      value: 'true'\n    - effect: NoSchedule\n      key: node-role.kubernetes.io/control-plane\n      operator: Exists\n    - effect: NoSchedule\n      key: fluxibri.dev/deny-models\n      operator: Equal\n      value: 'true'\n    volumeMounts:\n    - mountPath: /dev\n      name: axcl-device\n    volumes:\n    - hostPath:\n        path: /dev\n      name: axcl-device\n  cpu-heavy:\n    imageName: cpu\n    limits:\n      cpu: '8'\n      memory: 16Gi\n    nodeSelector:\n      kubernetes.io/arch: amd64\n    requests:\n      cpu: '6'\n      memory: 12Gi\n  cpu-light:\n    imageName: cpu\n    requests:\n      cpu: '1'\n      memory: 2Gi\n  cpu-medium:\n    imageName: cpu\n    limits:\n      cpu: '6'\n      memory: 12Gi\n    nodeSelector:\n      kubernetes.io/arch: amd64\n    requests:\n      cpu: '4'\n      memory: 8Gi\n  cpu-x86:\n    env:\n      HF_HOME: /tmp/huggingface\n    imageName: cpu\n    limits:\n      cpu: '4'\n      memory: 16Gi\n    nodeSelector:\n      kubernetes.io/arch: amd64\n    requests:\n      cpu: '2'\n      memory: 4Gi\n  jetson-nano-gpu:\n    imageName: nvidia-gpu\n    limits:\n      cpu: '4'\n      memory: 3500Mi\n    nodeSelector:\n      hardware: jetson\n      kubernetes.io/arch: arm64\n    priorityClassName: edge-low-priority\n    requests:\n      cpu: '2'\n      memory: 3Gi\n    tolerations:\n    - effect: NoSchedule\n      key: nvidia.com/gpu\n      operator: Equal\n      value: present\n  pi5-cpu:\n    imageName: cpu\n    limits:\n      cpu: '8'\n      memory: 12Gi\n    nodeSelector:\n      kubeai.org/role: cpu-worker\n      kubernetes.io/arch: arm64\n    priorityClassName: cpu-medium-priority\n    requests:\n      cpu: '4'\n      memory: 6Gi\n  pi5-cpu-light:\n    imageName: cpu\n    limits:\n      cpu: 500m\n      memory: 1.5Gi\n    nodeSelector:\n      kubeai.org/role: cpu-worker\n      kubernetes.io/arch: arm64\n    priorityClassName: cpu-low-priority\n    requests:\n      cpu: 250m\n      memory: 1Gi\nsecretNames:\n  alibaba: kubeai-alibaba\n  aws: kubeai-aws\n  gcp: kubeai-gcp\n  huggingface: kubeai-huggingface\n"},"kind":"ConfigMap","metadata":{"annotations":{"meta.helm.sh/release-name":"kubeai","meta.helm.sh/release-namespace":"kubeai-system"},"creationTimestamp":"2025-11-22T13:20:23Z","labels":{"app.kubernetes.io/instance":"kubeai","app.kubernetes.io/managed-by":"Helm","app.kubernetes.io/name":"kubeai","app.kubernetes.io/version":"v0.22.1","helm.sh/chart":"kubeai-0.22.1"},"name":"kubeai-config","namespace":"kubeai-system","resourceVersion":"40831","uid":"690586c0-8feb-419e-a9f6-6f832ff9c6dd"}}
+    meta.helm.sh/release-name: kubeai
+    meta.helm.sh/release-namespace: kubeai-system
+  creationTimestamp: "2025-11-22T13:20:23Z"
+  labels:
+    app.kubernetes.io/instance: kubeai
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kubeai
+    app.kubernetes.io/version: v0.22.1
+    helm.sh/chart: kubeai-0.22.1
+  name: kubeai-config
+  namespace: kubeai-system
+  resourceVersion: "320079"
+  uid: 690586c0-8feb-419e-a9f6-6f832ff9c6dd

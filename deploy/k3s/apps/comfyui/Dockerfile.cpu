@@ -1,0 +1,38 @@
+# ComfyUI CPU-only Image
+FROM python:3.10-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Clone ComfyUI
+RUN git clone https://github.com/comfyanonymous/ComfyUI.git .
+
+# Install ComfyUI dependencies (CPU-only versions)
+RUN pip install --no-cache-dir \
+    torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+
+# Install remaining requirements
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Clone Custom Node for Depth Anything
+WORKDIR /app/custom_nodes
+RUN git clone https://github.com/Ltamann/ComfyUI-DepthAnythingV3-TBG.git
+
+# Install Custom Node dependencies
+WORKDIR /app/custom_nodes/ComfyUI-DepthAnythingV3-TBG
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Go back to app root
+WORKDIR /app
+
+# Expose port
+EXPOSE 8188
+
+# Run ComfyUI with CPU-only mode
+CMD ["python3", "main.py", "--listen", "0.0.0.0", "--cpu"]

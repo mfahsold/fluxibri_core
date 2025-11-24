@@ -1,0 +1,300 @@
+# ComfyUI Multi-Backend Deployment
+# Supports: Jetson NVIDIA GPU, AMD GPU, and CPU fallback
+
+---
+# Shared PVC for models and outputs
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: comfyui-shared-data
+  namespace: kubeai-system
+spec:
+  accessModes:
+    - ReadWriteMany  # Shared across multiple backends
+  resources:
+    requests:
+      storage: 50Gi
+  # storageClassName: nfs-client  # Uncomment if using NFS
+
+---
+# ConfigMap for ComfyUI startup script
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: comfyui-startup
+  namespace: kubeai-system
+data:
+  startup.sh: |
+    #!/bin/bash
+    set -e
+
+    echo "=== ComfyUI Startup ==="
+    echo "Backend: ${BACKEND_TYPE}"
+    echo "Node: $(hostname)"
+
+    # Check GPU availability
+    if [ "${BACKEND_TYPE}" = "nvidia" ]; then
+      echo "Checking NVIDIA GPU..."
+      nvidia-smi || echo "nvidia-smi not available"
+      python3 -c "import torch; print(f'CUDA available: {torch.cuda.is_available()}')"
+    elif [ "${BACKEND_TYPE}" = "amd" ]; then
+      echo "Checking AMD GPU..."
+      rocm-smi || echo "rocm-smi not available"
+      python3 -c "import torch; print(f'CUDA available: {torch.cuda.is_available()}')" || true
+    fi
+
+    # Start ComfyUI
+    exec python3 /app/main.py --listen 0.0.0.0 --port 8188
+
+---
+# Deployment 1: Jetson NVIDIA GPU
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comfyui-jetson
+  namespace: kubeai-system
+  labels:
+    app: comfyui
+    backend: jetson-gpu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: comfyui
+      backend: jetson-gpu
+  template:
+    metadata:
+      labels:
+        app: comfyui
+        backend: jetson-gpu
+    spec:
+      nodeSelector:
+        accelerator: nvidia
+        kubernetes.io/hostname: codeaijetson-desktop
+      containers:
+      - name: comfyui
+        image: 192.168.1.12:5000/fluxibri/comfyui:v1
+        imagePullPolicy: Always
+        env:
+        - name: BACKEND_TYPE
+          value: "nvidia"
+        - name: CUDA_VISIBLE_DEVICES
+          value: "0"
+        - name: PYTORCH_CUDA_ALLOC_CONF
+          value: "max_split_size_mb:512"
+        ports:
+        - containerPort: 8188
+          name: http
+        resources:
+          limits:
+            nvidia.com/gpu: 1
+            memory: 6Gi
+          requests:
+            nvidia.com/gpu: 1
+            memory: 4Gi
+        volumeMounts:
+        - name: shared-data
+          mountPath: /app/output
+          subPath: output
+        - name: shared-data
+          mountPath: /app/models
+          subPath: models
+        - name: dri
+          mountPath: /dev/dri
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8188
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8188
+          initialDelaySeconds: 60
+          periodSeconds: 20
+      volumes:
+      - name: shared-data
+        persistentVolumeClaim:
+          claimName: comfyui-shared-data
+      - name: dri
+        hostPath:
+          path: /dev/dri
+
+---
+# Deployment 2: AMD GPU
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comfyui-amd
+  namespace: kubeai-system
+  labels:
+    app: comfyui
+    backend: amd-gpu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: comfyui
+      backend: amd-gpu
+  template:
+    metadata:
+      labels:
+        app: comfyui
+        backend: amd-gpu
+    spec:
+      nodeSelector:
+        amd.com/gpu: present
+      containers:
+      - name: comfyui
+        image: rocm/pytorch:latest  # Will need custom ComfyUI + ROCm image
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          # Install ComfyUI on startup (temp solution)
+          cd /tmp
+          git clone https://github.com/comfyanonymous/ComfyUI.git /app || true
+          cd /app
+          pip install -r requirements.txt || true
+          python3 main.py --listen 0.0.0.0 --port 8188
+        env:
+        - name: BACKEND_TYPE
+          value: "amd"
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"  # For RX 7900 XTX
+        - name: ROCM_HOME
+          value: "/opt/rocm"
+        ports:
+        - containerPort: 8188
+          name: http
+        resources:
+          limits:
+            amd.com/gpu: 1
+            memory: 16Gi
+          requests:
+            amd.com/gpu: 1
+            memory: 8Gi
+        volumeMounts:
+        - name: shared-data
+          mountPath: /app/output
+          subPath: output
+        - name: shared-data
+          mountPath: /app/models
+          subPath: models
+        - name: dri
+          mountPath: /dev/dri
+      volumes:
+      - name: shared-data
+        persistentVolumeClaim:
+          claimName: comfyui-shared-data
+      - name: dri
+        hostPath:
+          path: /dev/dri
+
+---
+# Deployment 3: CPU Fallback
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comfyui-cpu
+  namespace: kubeai-system
+  labels:
+    app: comfyui
+    backend: cpu
+spec:
+  replicas: 0  # Scale up on demand
+  selector:
+    matchLabels:
+      app: comfyui
+      backend: cpu
+  template:
+    metadata:
+      labels:
+        app: comfyui
+        backend: cpu
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: capability
+                operator: In
+                values:
+                - high-perf
+      containers:
+      - name: comfyui
+        image: 192.168.1.12:5000/fluxibri/comfyui:cpu  # CPU-only image
+        imagePullPolicy: Always
+        env:
+        - name: BACKEND_TYPE
+          value: "cpu"
+        - name: CUDA_VISIBLE_DEVICES
+          value: ""  # Disable GPU
+        ports:
+        - containerPort: 8188
+          name: http
+        resources:
+          limits:
+            memory: 8Gi
+            cpu: "4"
+          requests:
+            memory: 4Gi
+            cpu: "2"
+        volumeMounts:
+        - name: shared-data
+          mountPath: /app/output
+          subPath: output
+        - name: shared-data
+          mountPath: /app/models
+          subPath: models
+      volumes:
+      - name: shared-data
+        persistentVolumeClaim:
+          claimName: comfyui-shared-data
+
+---
+# Unified Service with Load Balancing
+apiVersion: v1
+kind: Service
+metadata:
+  name: comfyui
+  namespace: kubeai-system
+  labels:
+    app: comfyui
+spec:
+  type: ClusterIP
+  sessionAffinity: ClientIP  # Sticky sessions for workflow continuity
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 3600  # 1 hour
+  ports:
+  - port: 80
+    targetPort: 8188
+    protocol: TCP
+    name: http
+  selector:
+    app: comfyui  # Routes to all comfyui backends
+
+---
+# Ingress for external access
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: comfyui-ingress
+  namespace: kubeai-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+spec:
+  rules:
+  - host: comfyui.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: comfyui
+            port:
+              number: 80

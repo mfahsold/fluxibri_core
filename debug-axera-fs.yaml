@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-axera-fs
+  namespace: kubeai-system
+spec:
+  containers:
+  - name: debug
+    image: busybox
+    command: ["sleep", "3600"]
+    volumeMounts:
+    - name: model-volume
+      mountPath: /model
+  volumes:
+  - name: model-volume
+    persistentVolumeClaim:
+      claimName: axera-models
+  nodeSelector:
+    kubernetes.io/hostname: raspillm8850

@@ -24,7 +24,7 @@ spec:
               values:
                 - raspillm8850
   hostPath:
-    path: /home/codeai/fluxibri_core/models/axera
+    path: /mnt/fluxibri/models/axera
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

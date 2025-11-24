@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: check-pi-files
+  namespace: kubeai-system
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: raspillm8850
+  tolerations:
+  - key: fluxibri.dev/deny-models
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+  containers:
+  - name: check
+    image: busybox
+    command: ["ls", "-R", "/mnt/data"]
+    volumeMounts:
+    - name: m5stack-data
+      mountPath: /mnt/data
+  volumes:
+  - name: m5stack-data
+    hostPath:
+      path: /opt/m5stack/data
+      type: Directory
+  restartPolicy: Never

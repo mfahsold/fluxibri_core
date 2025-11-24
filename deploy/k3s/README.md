@@ -1,6 +1,30 @@
-# Fluxibri Kubernetes Deployment Structure
+# Fluxibri K3s Cluster - Infrastructure as Code
 
-This directory contains the K3s manifests for the Fluxibri cluster.
+This directory contains the Infrastructure as Code (IaC) configuration for the Fluxibri K3s cluster.
+
+## 📚 Documentation
+
+- **[CLUSTER_STATE.md](./CLUSTER_STATE.md)** - Current cluster state and configuration
+- **[IAC_IMPROVEMENTS.md](./IAC_IMPROVEMENTS.md)** - IaC improvements and recommendations
+
+## 🚀 Quick Start
+
+```bash
+# Show all available commands
+make help
+
+# Check cluster status
+make status
+
+# Bootstrap cluster (labels + GPU setup)
+make bootstrap
+
+# Deploy everything
+make deploy-all
+
+# Validate manifests
+make validate
+```
 
 ## Directory Structure
 
@@ -11,7 +35,7 @@ Fundamental cluster services and infrastructure.
 - **`monitoring/`**: Prometheus, Grafana, and ServiceMonitors.
 - **`secrets/`**: External Secrets Operator and secret stores.
 - **`networking/`**: DNS and networking configurations.
-- **`system/`**: Registry configs and system-level settings.
+- **`system/`**: Registry configs, GPU device plugins, node labels.
 
 ### `kubeai/`
 The core AI inference engine.
@@ -42,14 +66,54 @@ Miscellaneous configurations, bases, and overlays that don't fit elsewhere.
 ### `_backups/`
 Old manifest backups.
 
+## 🎯 GPU Support
+
+This cluster has two GPUs:
+- **AMD RX 7900 XTX** on `codeai-fluxibriserver` (resource: `amd.com/gpu`)
+- **NVIDIA Jetson** on `codeaijetson-desktop` (resource: `nvidia.com/gpu`)
+
+```bash
+# Deploy GPU device plugins
+make gpu-setup
+
+# Check GPU status
+make gpu-status
+
+# Apply node labels
+make labels
+```
+
 ## Usage
 
-To apply a specific component:
+### With Makefile (Recommended)
+
 ```bash
-kubectl apply -f deploy/k3s/apps/open-webui/
+make deploy-core      # Deploy core infrastructure
+make deploy-apps      # Deploy applications
+make deploy-kubeai    # Deploy KubeAI
+make deploy-all       # Deploy everything
 ```
 
-To apply the core stack:
+### Manual Deployment
+
 ```bash
+# Apply a specific component
+kubectl apply -f deploy/k3s/apps/open-webui/
+
+# Apply the core stack
 kubectl apply -f deploy/k3s/core/
 ```
+
+## 🏥 Health & Monitoring
+
+```bash
+make health           # Run health checks
+make status           # Show cluster status
+```
+
+**Dashboards:**
+- Grafana: http://grafana.fluxibri.lan
+- Prometheus: http://prometheus.fluxibri.lan
+- Open WebUI: http://openwebui.fluxibri.lan
+
+See [CLUSTER_STATE.md](./CLUSTER_STATE.md) for more details.
