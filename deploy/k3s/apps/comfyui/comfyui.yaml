@@ -43,13 +43,16 @@ spec:
         - name: data
           mountPath: /app/output
           subPath: output
-        - name: data
+        - name: shared-models
           mountPath: /app/models
-          subPath: models
+          subPath: comfyui
       volumes:
       - name: data
         persistentVolumeClaim:
           claimName: comfyui-data
+      - name: shared-models
+        persistentVolumeClaim:
+          claimName: shared-models-cache
 ---
 apiVersion: v1
 kind: Service

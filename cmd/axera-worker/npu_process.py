@@ -234,7 +234,6 @@ class Qwen3NPUBridge:
             self.tokens_embed_size = str(self._infer_embed_size())
         self.devices = os.getenv("AXERA_DEVICE_IDS", "0")
         self.use_mmap = os.getenv("AXERA_USE_MMAP", "1")
-        self.live_print = os.getenv("AXERA_LIVE_PRINT", "1")
 
         self.init_timeout = env_int("AXERA_INIT_TIMEOUT_SECONDS", 150)
         self.tokenizer_timeout = env_int("AXERA_TOKENIZER_STARTUP_TIMEOUT", 20)
@@ -246,6 +245,7 @@ class Qwen3NPUBridge:
             "AXERA_TOKENIZER_URL",
             f"http://{self.tokenizer_host}:{self.tokenizer_port}",
         )
+        self.tokenizer_uid = ""
 
         self.tokenizer_process: Optional[TokenizerProcess] = None
         self.npu_process: Optional[subprocess.Popen[str]] = None
@@ -272,6 +272,8 @@ class Qwen3NPUBridge:
 
         if not self._check_tokenizer_available():
             logging.warning("Tokenizer service not reachable at %s", self.tokenizer_url)
+        else:
+            self._init_tokenizer_uid()
 
         self.executable = self._detect_executable()
         if not self.executable:
@@ -340,6 +342,19 @@ class Qwen3NPUBridge:
         except OSError:
             return False
 
+    def _init_tokenizer_uid(self) -> None:
+        """Fetch a new UID from the tokenizer service."""
+        try:
+            resp = requests.get(f"{self.tokenizer_url}/get_uid", timeout=5)
+            if resp.ok:
+                data = resp.json()
+                self.tokenizer_uid = data.get("uid", "")
+                logging.info("Obtained tokenizer UID: %s", self.tokenizer_uid)
+            else:
+                logging.warning("Failed to get UID from tokenizer: %s", resp.text)
+        except Exception as exc:
+            logging.warning("Error fetching tokenizer UID: %s", exc)
+
     def _detect_executable(self) -> Optional[Path]:
         if self.paths.executable_override and self.paths.executable_override.exists():
             logging.info("Using explicit executable: %s", self.paths.executable_override)
@@ -379,7 +394,7 @@ class Qwen3NPUBridge:
             "--axmodel_num",
             str(self.paths.axmodel_num),
             "--url_tokenizer_model",
-            self.tokenizer_url,
+            f"{self.tokenizer_url}?uid={self.tokenizer_uid}",
             "--filename_post_axmodel",
             self.paths.post_axmodel,
             "--filename_tokens_embed",
@@ -390,8 +405,6 @@ class Qwen3NPUBridge:
             self.tokens_embed_size,
             "--use_mmap_load_embed",
             self.use_mmap,
-            "--live_print",
-            self.live_print,
             "--devices",
             self.devices,
         ]
@@ -403,8 +416,28 @@ class Qwen3NPUBridge:
                 ld_path + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
             )
             logging.info("Added Axera library paths to LD_LIBRARY_PATH: %s", ld_path)
+            
+            # Debug: List contents of library paths to verify visibility
+            for path_str in self.paths.library_paths:
+                p = Path(path_str)
+                if p.exists() and p.is_dir():
+                    try:
+                        files = list(p.glob("libaxcl*.so*"))
+                        if files:
+                            logging.info("Found Axera libs in %s: %s", p, [f.name for f in files])
+                        else:
+                            logging.debug("No libaxcl* found in %s", p)
+                    except Exception as e:
+                        logging.warning("Failed to list %s: %s", p, e)
+                else:
+                    logging.warning("Library path %s does not exist or is not a directory", p)
 
         logging.info("Launching Axera runtime: %s", args)
+        
+        # DEBUG: Sleep to allow attaching strace
+        logging.info("DEBUG: Sleeping 120s to allow strace attach. PID: %s", os.getpid())
+        time.sleep(120)
+
         self.npu_process = subprocess.Popen(
             args,
             cwd=str(self.paths.model_dir or Path(".")),

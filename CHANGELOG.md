@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **Docs/Architecture**: Refined ML model storage/routing plan to be hardware-aware (AMD RX 7900, Jetson, CPU/Pi) with MinIO-as-source-of-truth + NFS cache, added rationale/trade-offs and a future scale-out path (Longhorn/Ceph, distributed MinIO, new GPU nodes) in `deploy/k3s/ML_MODEL_STORAGE_AND_ROUTING.md`.
+-   **Config/Storage**: Added concrete manifests for shared RWX cache (`deploy/k3s/core/storage/nfs-models.yaml`) and single-node MinIO pinned to `codeai-fluxibriserver` (`deploy/k3s/apps/minio/minio.yaml`) so the documented plan is ready to apply.
+-   **Security/Secrets**: Added SOPS+age baseline (`.sops.yaml`, gitignore rules), a MinIO secret sample, and a how-to guide (`docs/how-to/security/SOPS_AGE_Secrets.md`) for encrypting Kubernetes secrets without leaking plaintext.
+
 -   **Feature**: Depth Anything service now runs the DA3 ROCm stack on the AMD GPU.
     - Rebuilt `deploy/docker/depth-anything-v3/Dockerfile` on top of `rocm/pytorch` and installed Depth Anything 3 without CUDA-only extras, including an optional xformers stub so inference runs cleanly on the RX 7900 worker.
     - Replaced the Gradio app with a DA3-aware frontend that downloads models via Hugging Face, exposes resolution knobs, returns confidence maps, and respects the new env flags (`DA3_MODEL_ID`, `DA3_PROCESS_RES`, etc.).

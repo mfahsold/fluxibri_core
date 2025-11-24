@@ -1,3 +1,9 @@
+---
+title: "ML Model Storage and Intelligent Routing"
+summary: Shared MinIO+NFS storage and KubeAI routing for LLM/SD models consumed by KubeAI, ComfyUI, Open Web UI, and n8n.
+updated: 2025-11-24
+---
+
 # ML Model Storage and Intelligent Routing Architecture
 
 ## Executive Summary
@@ -9,6 +15,43 @@ Your cluster needs:
 **Good News**: **KubeAI already handles intelligent routing!** You just need to add shared storage.
 
 ## Current Architecture
+
+### Hardware Fit (2025-11-24, current cluster)
+
+| Node | Role | Hardware | Best-fit workload | Notes |
+|------|------|-----------|-------------------|-------|
+| codeai-fluxibriserver | Worker | 8c / 47GB RAM / **AMD RX 7900 XTX (24GB VRAM)** | 7–14B LLMs, SDXL, ComfyUI GPU | Also best place to host NFS + MinIO (fast disk, always-on) |
+| codeaijetson-desktop | Worker | 6c / 7.4GB RAM / **Jetson GPU** | 1–2B edge LLMs, lightweight SD/ControlNet | Limited RAM; keep models small |
+| codeai-worker-amd64 | Worker | 4c / 15GB RAM / CPU | 3–4B CPU fallback, embeddings | Good for low-priority CPU jobs |
+| matthias-thinkpad-t14s-gen-6 | Worker | 12c / 30GB RAM / CPU | 3–7B CPU models, burst capacity | Mobile; avoid stateful storage |
+| pi-worker-1 | Worker | 4c / 16GB RAM / CPU | 3B Pi-optimized models | Edge-only, tiny footprints |
+| raspillm8850 | Control Plane | 4c / 16GB RAM / CPU | Control plane only | Keep workloads off |
+
+**Storage currently available:** local-path PVs, SMB share, Jetson SSD, Axera storage. No RWX out of the box → we will create NFS on `codeai-fluxibriserver` and MinIO single-node there. Fits the hardware without new equipment.
+
+**GPU availability:**
+- AMD GPU exposed via `rocm/k8s-device-plugin` on `codeai-fluxibriserver` (resource `amd.com/gpu`).
+- Jetson GPU exposed via `nvidia/k8s-device-plugin` on `codeaijetson-desktop` (resource `nvidia.com/gpu`).
+
+**Service status to account for:**
+- n8n: CrashLoopBackOff (fix readiness probe/port 5678 but storage plan still valid).
+- ComfyUI: Pending/CrashLoopBackOff; once storage is in place, schedule on AMD GPU.
+- Axera model currently CrashLoopBackOff; not required for this storage plan.
+
+## Problem Statement & Decision Rationale
+
+**Question:** How do we provide shared, hardware-aware model storage and intelligent routing across a heterogeneous cluster (AMD GPU, Jetson, CPU/Pi) today, while allowing future consolidation when larger hardware arrives?
+
+**Chosen approach:**
+- **MinIO as source of truth (S3)** – gives versioning, lifecycle, and uniform access for KubeAI, Open Web UI, n8n, and ComfyUI.
+- **NFS as near-cache** – fast LAN reads for hot models; simple, no app changes.
+- **KubeAI routing** – keeps model placement aligned with device plugins/resourceProfiles.
+- **Single anchoring node now (`codeai-fluxibriserver`)** – leverages existing fast disk/GPU; avoids premature HA complexity.
+- **Future-ready** – bucket URLs stay stable; we can swap NFS→Longhorn/Ceph or MinIO single-node→erasure-coded cluster without touching model specs.
+
+Trade-offs accepted:
+- Single-node MinIO + NFS today (simpler) vs. immediate HA (more ops cost). Mitigation: documented path to scale later.
+- Whole-GPU allocation on RX 7900 (no MIG) and small models on Jetson to fit 7.4GB RAM.
 
 ### ✅ Smart Routing (Already Working)
 
@@ -191,6 +234,28 @@ User Request → KubeAI → Resource Profile → Hardware Selection
                                     │ model   │      │ + Cache      │
                                     └─────────┘      └──────────────┘
 ```
+
+### Hardware-Validated Deployment (fits today’s nodes)
+
+- **NFS Server location:** `codeai-fluxibriserver` (fast disk + always on). Export `/mnt/nfs-models` (or existing SMB disk) as RWX; use 300–500GB if available. Keeps traffic on LAN, no extra hardware.
+- **MinIO location:** Single-node MinIO in `kubeai-system`, backed by a `local-path` PVC on `codeai-fluxibriserver`. Start at 300–500GB; can later migrate bucket data to external storage if added.
+- **Model placement by resourceProfile:**
+  - `amd-gpu-rx7900`: 7–14B LLMs, SDXL for ComfyUI (runs on `codeai-fluxibriserver`).
+  - `nvidia.com/gpu` (Jetson): 1–2B edge LLMs / small ControlNet; keep models <2B to fit 7.4GB RAM.
+  - `cpu-medium` (codeai-worker-amd64, thinkpad): 3–4B CPU fallbacks and embeddings.
+  - `pi5-cpu`: 3B Pi-optimized (optional; keep small GGUF quant).
+  - Axera tier currently unstable; leave disabled until CrashLoop fixed.
+- **Frontends sharing the cache:** Open Web UI (chat + SDXL trigger), n8n (agents/flows), ComfyUI (image), KubeAI API. All read from the same MinIO/NFS stores—no extra downloads per pod.
+
+This layout avoids new hardware, uses existing GPUs efficiently, and allows gradual scale-out (add Longhorn or external NAS later without changing URLs).
+
+### Future: Centralize Caches When Bigger Hardware Arrives
+
+- **MinIO scale-out:** Convert single-node MinIO to distributed/erasure-coded set (3–4 nodes) when additional disks/nodes land; keep the same `s3://` URLs so models don’t need redeploys.
+- **RWX upgrade:** Replace NFS cache PVC with Longhorn or CephFS for replicated RWX; keep the claim name `shared-models-cache` so mounts stay stable.
+- **Tiered caching:** Retain NFS/Longhorn near-cache on the GPU node for hot models; MinIO stays authoritative for versioning and cross-node access.
+- **Bigger GPU box:** Add a second AMD/NVIDIA server; create new resourceProfiles (e.g., `amd-gpu-rdna3b`, `nvidia-gpu-a100`) and pin heavy models there without changing storage paths.
+- **Jetson/edge nodes:** Keep a tiny on-node cache for ≤2B models; still fetch from MinIO so updates propagate automatically.
 
 ## Implementation Plan
 
@@ -445,6 +510,32 @@ spec:
   url: pvc://shared-models-cache/llama-3-8b
 ```
 
+### Service Consumers: Open Web UI and n8n
+
+- **Open Web UI (chat + image generation bridge)**
+  - Point the UI at the KubeAI gateway so it reuses the same MinIO/NFS-backed models (no extra downloads):
+    ```bash
+    kubectl set env deployment/open-webui -n kubeai-system \
+      OPENAI_API_BASE_URL=http://kubeai.kubeai-system.svc.cluster.local/v1 \
+      OPENAI_API_KEY=sk-dummy
+    ```
+    *(Use `/openai/v1` if your ingress expects that path; keep it consistent with the KubeAI service URL you expose.)*
+  - If you scale Open Web UI beyond one replica, move `deploy/k3s/_misc/bases/openwebui/open-webui-pipelines-pvc.yaml` to an RWX class (NFS/Longhorn) so chat history/tools survive rescheduling; the model weights still come from KubeAI/ComfyUI via the shared storage described above.
+  - For image workflows launched from Open Web UI, keep ComfyUI mounted to `shared-models-cache` so SDXL/LoRA assets are fetched once and reused.
+
+- **n8n (automation + agents)**
+  - Set OpenAI credentials in n8n to the same KubeAI endpoint/key as Open Web UI; all LLM nodes then reuse centrally cached models instead of downloading locally.
+  - Store binary payloads (images, PDFs) produced by KubeAI/ComfyUI nodes in MinIO to avoid filling pod disks and to keep artifacts close to the model cache:
+    ```bash
+    # In ConfigMap / env for the n8n deployment
+    N8N_BINARY_DATA_MODE=s3
+    N8N_AWS_S3_ENDPOINT=http://minio.kubeai-system.svc.cluster.local:9000
+    N8N_AWS_S3_BUCKET=automation-binaries
+    N8N_AWS_ACCESS_KEY_ID=admin
+    N8N_AWS_SECRET_ACCESS_KEY=changeme123
+    ```
+  - Result: workflows call the same routed models, artifacts land in the shared object store, and no duplicate model downloads occur on n8n pods.
+
 ## Model Download Strategy
 
 ### For HuggingFace Models
@@ -638,8 +729,11 @@ sudo exportfs -a
 
 ## Next Steps
 
-1. ✅ **Decision**: Choose storage solution (MinIO, NFS, or hybrid)
-2. 🚀 **Deploy**: Set up chosen storage infrastructure
-3. 🔧 **Migrate**: Move existing models to shared storage
-4. 📊 **Monitor**: Set up usage tracking and alerts
-5. 🔄 **Optimize**: Tune caching and lifecycle policies
+1. ✅ **Decision**: Hybrid with current hardware (MinIO + NFS) on `codeai-fluxibriserver`
+2. 🚀 **Deploy**: 
+   - Start NFS export on `codeai-fluxibriserver` (300–500GB) → apply `nfs-models.yaml`
+   - Deploy single-node MinIO in `kubeai-system` (local-path PVC pinned to `codeai-fluxibriserver`)
+3. 🔧 **Migrate**: Move existing GGUF/SDXL/LoRA assets into MinIO buckets and warm NFS cache for hot models
+4. 🧪 **Validate clients**: Point Open Web UI and n8n to KubeAI; verify ComfyUI mounts `shared-models-cache`
+5. 📊 **Monitor**: Track MinIO/NFS usage and GPU node pressure (Prometheus); alert on cache >80%
+6. 🔄 **Optimize**: Add lifecycle rules, prefetch most-used models per node (AMD vs Jetson vs CPU)

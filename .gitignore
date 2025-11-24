@@ -427,3 +427,12 @@ certs/openwebui.csr
 certs/openwebui.ext
 models/axera/*.tar
 config/env/
+# Secrets / age
+.age/
+*.agekey
+*.agekey.txt
+age.key
+.sops.env
+deploy/k3s/secrets/*.yaml
+!deploy/k3s/secrets/*.enc.yaml
+!deploy/k3s/secrets/*.sample.yaml

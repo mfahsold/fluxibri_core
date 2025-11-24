@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-host
+  namespace: kubeai-system
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: raspillm8850
+  hostPID: true
+  containers:
+  - name: debug
+    image: busybox
+    command: ["sleep", "3600"]
+    securityContext:
+      privileged: true
+    volumeMounts:
+    - name: dev
+      mountPath: /host/dev
+    - name: opt
+      mountPath: /host/opt
+    - name: modules
+      mountPath: /lib/modules
+    - name: sys
+      mountPath: /sys
+    - name: bin
+      mountPath: /host/usr/bin
+  volumes:
+  - name: dev
+    hostPath:
+      path: /dev
+  - name: opt
+    hostPath:
+      path: /opt
+  - name: modules
+    hostPath:
+      path: /lib/modules
+  - name: sys
+    hostPath:
+      path: /sys
+  - name: bin
+    hostPath:
+      path: /usr/bin

@@ -44,7 +44,7 @@ RUN apt-get update && \
         && rm -rf /var/lib/apt/lists/*
 
 # Install python dependencies
-RUN pip3 install --break-system-packages requests "tokenizers>=0.22.0,<=0.23.0" transformers
+RUN pip3 install --break-system-packages requests regex "tokenizers>=0.22.0,<=0.23.0" transformers
 
 WORKDIR /opt/axera-worker
 

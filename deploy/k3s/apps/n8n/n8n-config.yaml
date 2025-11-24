@@ -15,6 +15,9 @@ data:
   DB_POSTGRESDB_USER: "n8n"
   WEBHOOK_URL: "https://n8n.fluxibri.lan/"
   N8N_METRICS: "true"
+  N8N_BINARY_DATA_MODE: "s3"
+  N8N_AWS_S3_ENDPOINT: "http://minio.kubeai-system.svc.cluster.local:9000"
+  N8N_AWS_S3_BUCKET: "automation-binaries"
 
 ---
 apiVersion: v1
@@ -28,3 +31,5 @@ stringData:
   N8N_BASIC_AUTH_PASSWORD: "Ham2025c0deA1"
   N8N_ENCRYPTION_KEY: "fluxibri-n8n-encryption-key-change-me"
   DB_POSTGRESDB_PASSWORD: "n8n-db-password"
+  N8N_AWS_ACCESS_KEY_ID: "minioadmin"
+  N8N_AWS_SECRET_ACCESS_KEY: "<set-via-sops-or-env>"

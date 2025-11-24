@@ -1,0 +1,38 @@
+---
+# Shared RWX volume for model cache (NFS server hosted on codeai-fluxibriserver)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: nfs-models-pv
+  labels:
+    app.kubernetes.io/name: shared-model-cache
+spec:
+  capacity:
+    storage: 500Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: 192.168.1.16
+    path: /mnt/nfs-models
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - timeo=600
+    - retrans=3
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shared-models-cache
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: shared-model-cache
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 500Gi
+  storageClassName: ""
+  volumeName: nfs-models-pv
