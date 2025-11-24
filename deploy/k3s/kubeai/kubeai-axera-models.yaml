@@ -82,7 +82,7 @@ spec:
     AXERA_POST_AXMODEL: /model/axmodel/qwen3_post.axmodel
     AXERA_EMBED_FILE: /model/weights/model.embed_tokens.weight.bfloat16.bin
     AXERA_EXECUTABLE_DIR: /model
-    AXERA_LIBRARY_PATHS: /model/lib:/host/usr/lib:/host/usr/lib/axcl:/host/usr/local/lib:/host/opt/axera/lib
+    AXERA_LIBRARY_PATHS: /model/lib:/usr/lib/axcl
     AXERA_TOKENIZER_HOST: "127.0.0.1"
     AXERA_TOKENIZER_PORT: "12345"
     AXERA_TOKENIZER_URL: http://127.0.0.1:12345

@@ -104,6 +104,8 @@ data:
       axera-npu:
         hostPID: true
         imageName: axera-npu
+        env:
+          LD_LIBRARY_PATH: /usr/lib/axcl
         nodeSelector:
           axera.npu/enabled: 'true'
         requests:
@@ -126,10 +128,22 @@ data:
         volumeMounts:
         - mountPath: /dev
           name: axcl-device
+        - mountPath: /proc/ax_proc
+          name: proc-ax
+          readOnly: true
+        - mountPath: /usr/lib/axcl
+          name: axcl-libs
+          readOnly: true
         volumes:
         - hostPath:
             path: /dev
           name: axcl-device
+        - hostPath:
+            path: /proc/ax_proc
+          name: proc-ax
+        - hostPath:
+            path: /usr/lib/axcl
+          name: axcl-libs
       axera-npu-4b:
         hostPID: true
         imageName: axera-npu

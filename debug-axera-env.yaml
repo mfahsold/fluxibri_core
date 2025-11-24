@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-axera-env
+  namespace: kubeai-system
+spec:
+  nodeSelector:
+    axera.npu/enabled: "true"
+  tolerations:
+  - key: axera.npu/enabled
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+  containers:
+  - name: debug
+    image: ubuntu:22.04
+    command: ["sleep", "infinity"]
+    securityContext:
+      privileged: true
+      allowPrivilegeEscalation: true
+      procMount: Unmasked
+    volumeMounts:
+    - name: axcl-device
+      mountPath: /dev/ax0
+    - name: axcl-libs
+      mountPath: /usr/lib/axcl
+      readOnly: true
+    - name: sysfs
+      mountPath: /sys
+      readOnly: true
+    - name: proc-ax
+      mountPath: /proc/ax_proc
+      readOnly: true
+  volumes:
+  - name: axcl-device
+    hostPath:
+      path: /dev/ax0
+  - name: axcl-libs
+    hostPath:
+      path: /usr/lib/axcl
+  - name: sysfs
+    hostPath:
+      path: /sys
+  - name: proc-ax
+    hostPath:
+      path: /proc/ax_proc

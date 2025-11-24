@@ -1,0 +1,376 @@
+---
+# ConfigMap with Model Manager script
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: model-manager-config
+  namespace: kubeai-system
+data:
+  model_manager.py: |
+    #!/usr/bin/env python3
+    """
+    Fluxibri Model Manager
+    - Monitors workflow requests for missing models
+    - Auto-downloads models from Civitai, HuggingFace, etc.
+    - Tracks model metadata (size, backend requirements)
+    - Provides API for model management
+    """
+
+    import os
+    import json
+    import hashlib
+    import requests
+    import logging
+    from pathlib import Path
+    from flask import Flask, request, jsonify
+    from typing import Dict, List, Optional
+
+    # Configuration
+    MODEL_BASE_PATH = Path(os.getenv("MODEL_BASE_PATH", "/models"))
+    METADATA_PATH = MODEL_BASE_PATH / "metadata"
+    METADATA_DB = METADATA_PATH / "models.json"
+
+    # Backend capacity thresholds (in GB)
+    JETSON_VRAM_GB = 7.0  # Jetson Orin VRAM
+    AMD_VRAM_GB = 20.0     # AMD GPU VRAM
+
+    logging.basicConfig(level=logging.INFO)
+    logger = logging.getLogger(__name__)
+
+    app = Flask(__name__)
+
+    class ModelManager:
+        def __init__(self):
+            self.metadata_db = self.load_metadata()
+
+        def load_metadata(self) -> Dict:
+            """Load model metadata database"""
+            if METADATA_DB.exists():
+                with open(METADATA_DB, 'r') as f:
+                    return json.load(f)
+            return {"models": {}, "downloads": []}
+
+        def save_metadata(self):
+            """Save model metadata database"""
+            METADATA_DB.parent.mkdir(parents=True, exist_ok=True)
+            with open(METADATA_DB, 'w') as f:
+                json.dump(self.metadata_db, f, indent=2)
+
+        def get_model_size_gb(self, model_path: Path) -> float:
+            """Get model size in GB"""
+            if model_path.exists():
+                size_bytes = model_path.stat().st_size
+                return size_bytes / (1024**3)
+            return 0.0
+
+        def recommend_backend(self, model_size_gb: float) -> str:
+            """Recommend backend based on model size"""
+            if model_size_gb < JETSON_VRAM_GB * 0.8:  # 80% of VRAM for safety
+                return "jetson-gpu"
+            elif model_size_gb < AMD_VRAM_GB:
+                return "amd-gpu"
+            else:
+                return "cpu"  # Fallback
+
+        def download_from_url(self, url: str, dest_path: Path, model_type: str) -> Dict:
+            """Download model from URL"""
+            try:
+                logger.info(f"Downloading {url} to {dest_path}")
+
+                # Create directory if needed
+                dest_path.parent.mkdir(parents=True, exist_ok=True)
+
+                # Download with progress
+                response = requests.get(url, stream=True)
+                response.raise_for_status()
+
+                total_size = int(response.headers.get('content-length', 0))
+
+                with open(dest_path, 'wb') as f:
+                    downloaded = 0
+                    for chunk in response.iter_content(chunk_size=8192):
+                        f.write(chunk)
+                        downloaded += len(chunk)
+                        if total_size:
+                            progress = (downloaded / total_size) * 100
+                            if downloaded % (10 * 1024 * 1024) == 0:  # Log every 10MB
+                                logger.info(f"Progress: {progress:.1f}%")
+
+                # Get size and recommend backend
+                size_gb = self.get_model_size_gb(dest_path)
+                backend = self.recommend_backend(size_gb)
+
+                # Update metadata
+                model_id = dest_path.name
+                self.metadata_db["models"][model_id] = {
+                    "path": str(dest_path),
+                    "url": url,
+                    "size_gb": size_gb,
+                    "type": model_type,
+                    "recommended_backend": backend,
+                    "hash": self._calculate_hash(dest_path)
+                }
+                self.save_metadata()
+
+                logger.info(f"Downloaded successfully! Size: {size_gb:.2f}GB, Backend: {backend}")
+
+                return {
+                    "status": "success",
+                    "model_id": model_id,
+                    "size_gb": size_gb,
+                    "recommended_backend": backend
+                }
+
+            except Exception as e:
+                logger.error(f"Download failed: {e}")
+                return {"status": "error", "message": str(e)}
+
+        def download_from_civitai(self, model_id: str, model_type: str = "checkpoint") -> Dict:
+            """Download model from Civitai"""
+            # Civitai API integration
+            api_url = f"https://civitai.com/api/v1/models/{model_id}"
+            try:
+                response = requests.get(api_url)
+                response.raise_for_status()
+                model_data = response.json()
+
+                # Get latest version download URL
+                version = model_data['modelVersions'][0]
+                download_url = version['downloadUrl']
+                filename = version['files'][0]['name']
+
+                # Determine destination based on type
+                type_map = {
+                    "checkpoint": "checkpoints",
+                    "lora": "loras",
+                    "vae": "vae",
+                    "embedding": "embeddings"
+                }
+
+                dest_dir = MODEL_BASE_PATH / "comfyui" / type_map.get(model_type, "checkpoints")
+                dest_path = dest_dir / filename
+
+                return self.download_from_url(download_url, dest_path, model_type)
+
+            except Exception as e:
+                logger.error(f"Civitai download failed: {e}")
+                return {"status": "error", "message": str(e)}
+
+        def download_from_huggingface(self, repo_id: str, filename: str, dest_type: str = "shared") -> Dict:
+            """Download model from HuggingFace"""
+            url = f"https://huggingface.co/{repo_id}/resolve/main/{filename}"
+
+            dest_dir = MODEL_BASE_PATH / dest_type / "llm"
+            dest_path = dest_dir / filename
+
+            return self.download_from_url(url, dest_path, "huggingface")
+
+        def _calculate_hash(self, filepath: Path) -> str:
+            """Calculate SHA256 hash of file"""
+            sha256 = hashlib.sha256()
+            with open(filepath, 'rb') as f:
+                for chunk in iter(lambda: f.read(8192), b''):
+                    sha256.update(chunk)
+            return sha256.hexdigest()
+
+        def list_models(self) -> Dict:
+            """List all downloaded models with metadata"""
+            return self.metadata_db
+
+        def check_model_exists(self, model_name: str) -> Optional[Dict]:
+            """Check if model exists and return its metadata"""
+            for model_id, metadata in self.metadata_db["models"].items():
+                if model_name in model_id or model_name in metadata.get("path", ""):
+                    return metadata
+            return None
+
+    # Initialize manager
+    manager = ModelManager()
+
+    # API Routes
+    @app.route('/health', methods=['GET'])
+    def health():
+        return jsonify({"status": "healthy"})
+
+    @app.route('/api/models', methods=['GET'])
+    def list_models():
+        """List all models"""
+        return jsonify(manager.list_models())
+
+    @app.route('/api/models/check', methods=['POST'])
+    def check_model():
+        """Check if model exists"""
+        data = request.json
+        model_name = data.get('model_name')
+        result = manager.check_model_exists(model_name)
+
+        if result:
+            return jsonify({"exists": True, "metadata": result})
+        return jsonify({"exists": False})
+
+    @app.route('/api/download/url', methods=['POST'])
+    def download_url():
+        """Download model from URL"""
+        data = request.json
+        url = data.get('url')
+        dest_path = data.get('dest_path')
+        model_type = data.get('type', 'checkpoint')
+
+        if not url or not dest_path:
+            return jsonify({"error": "Missing url or dest_path"}), 400
+
+        result = manager.download_from_url(url, Path(dest_path), model_type)
+        return jsonify(result)
+
+    @app.route('/api/download/civitai', methods=['POST'])
+    def download_civitai():
+        """Download model from Civitai"""
+        data = request.json
+        model_id = data.get('model_id')
+        model_type = data.get('type', 'checkpoint')
+
+        if not model_id:
+            return jsonify({"error": "Missing model_id"}), 400
+
+        result = manager.download_from_civitai(model_id, model_type)
+        return jsonify(result)
+
+    @app.route('/api/download/huggingface', methods=['POST'])
+    def download_huggingface():
+        """Download model from HuggingFace"""
+        data = request.json
+        repo_id = data.get('repo_id')
+        filename = data.get('filename')
+        dest_type = data.get('dest_type', 'shared')
+
+        if not repo_id or not filename:
+            return jsonify({"error": "Missing repo_id or filename"}), 400
+
+        result = manager.download_from_huggingface(repo_id, filename, dest_type)
+        return jsonify(result)
+
+    @app.route('/api/backend/recommend', methods=['POST'])
+    def recommend_backend():
+        """Recommend backend for a model"""
+        data = request.json
+        size_gb = data.get('size_gb')
+
+        if size_gb is None:
+            return jsonify({"error": "Missing size_gb"}), 400
+
+        backend = manager.recommend_backend(float(size_gb))
+        return jsonify({"recommended_backend": backend})
+
+    if __name__ == '__main__':
+        logger.info("Starting Model Manager Service...")
+        logger.info(f"Model base path: {MODEL_BASE_PATH}")
+        app.run(host='0.0.0.0', port=8080)
+
+  requirements.txt: |
+    flask==3.0.0
+    requests==2.31.0
+
+---
+# Model Manager Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-manager
+  namespace: kubeai-system
+  labels:
+    app: model-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: model-manager
+  template:
+    metadata:
+      labels:
+        app: model-manager
+    spec:
+      containers:
+      - name: model-manager
+        image: python:3.11-slim
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          pip install -r /config/requirements.txt
+          python /config/model_manager.py
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: MODEL_BASE_PATH
+          value: "/models"
+        volumeMounts:
+        - name: config
+          mountPath: /config
+        - name: models
+          mountPath: /models
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "2Gi"
+            cpu: "1"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: model-manager-config
+      - name: models
+        persistentVolumeClaim:
+          claimName: shared-models-cache
+
+---
+# Model Manager Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-manager
+  namespace: kubeai-system
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  selector:
+    app: model-manager
+
+---
+# Model Manager Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: model-manager-ingress
+  namespace: kubeai-system
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: models.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: model-manager
+            port:
+              number: 80

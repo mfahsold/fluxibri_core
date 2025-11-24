@@ -1,0 +1,280 @@
+---
+# ComfyUI Smart Router
+# Routes requests to appropriate backend based on model requirements
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: comfyui-router-config
+  namespace: kubeai-system
+data:
+  router.py: |
+    #!/usr/bin/env python3
+    """
+    ComfyUI Smart Router
+    - Analyzes workflow JSON for model requirements
+    - Routes to Jetson GPU, AMD GPU, or CPU based on model size
+    - Integrates with Model Manager for auto-download
+    """
+
+    import os
+    import json
+    import requests
+    import logging
+    from flask import Flask, request, Response, jsonify
+    from typing import Dict, List, Optional
+
+    logging.basicConfig(level=logging.INFO)
+    logger = logging.getLogger(__name__)
+
+    app = Flask(__name__)
+
+    # Backend endpoints
+    BACKENDS = {
+        "jetson-gpu": os.getenv("JETSON_BACKEND", "http://comfyui-jetson:8188"),
+        "amd-gpu": os.getenv("AMD_BACKEND", "http://comfyui-amd:8188"),
+        "cpu": os.getenv("CPU_BACKEND", "http://comfyui-cpu:8188")
+    }
+
+    MODEL_MANAGER_URL = os.getenv("MODEL_MANAGER_URL", "http://model-manager")
+
+    class SmartRouter:
+        def __init__(self):
+            self.model_cache = {}  # Cache model metadata
+
+        def analyze_workflow(self, workflow: Dict) -> Dict:
+            """Analyze workflow to determine required models and backend"""
+            models_needed = []
+            total_size_gb = 0.0
+
+            # Parse workflow nodes
+            for node_id, node_data in workflow.get("nodes", {}).items():
+                class_type = node_data.get("class_type", "")
+
+                # Check for model loading nodes
+                if "Loader" in class_type or "Model" in class_type:
+                    inputs = node_data.get("inputs", {})
+
+                    # Extract model names
+                    for key, value in inputs.items():
+                        if key in ["ckpt_name", "model_name", "lora_name", "vae_name"]:
+                            if isinstance(value, str):
+                                models_needed.append(value)
+
+            # Get model metadata from Model Manager
+            for model_name in models_needed:
+                metadata = self.get_model_metadata(model_name)
+                if metadata:
+                    total_size_gb += metadata.get("size_gb", 0.0)
+
+            # Determine backend
+            if total_size_gb == 0:
+                # No models found, use default
+                backend = "jetson-gpu"
+            elif total_size_gb < 6.0:  # Fits in Jetson
+                backend = "jetson-gpu"
+            elif total_size_gb < 18.0:  # Fits in AMD GPU
+                backend = "amd-gpu"
+            else:
+                backend = "cpu"  # Fallback
+
+            return {
+                "models": models_needed,
+                "total_size_gb": total_size_gb,
+                "recommended_backend": backend,
+                "backend_url": BACKENDS[backend]
+            }
+
+        def get_model_metadata(self, model_name: str) -> Optional[Dict]:
+            """Get model metadata from Model Manager"""
+            if model_name in self.model_cache:
+                return self.model_cache[model_name]
+
+            try:
+                response = requests.post(
+                    f"{MODEL_MANAGER_URL}/api/models/check",
+                    json={"model_name": model_name},
+                    timeout=5
+                )
+
+                if response.ok:
+                    data = response.json()
+                    if data.get("exists"):
+                        metadata = data["metadata"]
+                        self.model_cache[model_name] = metadata
+                        return metadata
+                else:
+                    logger.warning(f"Model {model_name} not found in Model Manager")
+
+            except Exception as e:
+                logger.error(f"Failed to query Model Manager: {e}")
+
+            return None
+
+        def proxy_request(self, backend_url: str, path: str, method: str, **kwargs) -> Response:
+            """Proxy request to backend"""
+            url = f"{backend_url}{path}"
+
+            try:
+                logger.info(f"Proxying {method} {url}")
+
+                # Forward request
+                response = requests.request(
+                    method=method,
+                    url=url,
+                    **kwargs,
+                    stream=True
+                )
+
+                # Return response
+                return Response(
+                    response.iter_content(chunk_size=8192),
+                    status=response.status_code,
+                    headers=dict(response.headers)
+                )
+
+            except Exception as e:
+                logger.error(f"Proxy failed: {e}")
+                return Response(
+                    json.dumps({"error": str(e)}),
+                    status=500,
+                    mimetype="application/json"
+                )
+
+    router = SmartRouter()
+
+    @app.route('/health', methods=['GET'])
+    def health():
+        return jsonify({"status": "healthy"})
+
+    @app.route('/api/route/analyze', methods=['POST'])
+    def analyze():
+        """Analyze workflow and return routing recommendation"""
+        workflow = request.json
+        analysis = router.analyze_workflow(workflow)
+        return jsonify(analysis)
+
+    @app.route('/prompt', methods=['POST'])
+    def route_prompt():
+        """Route workflow execution to appropriate backend"""
+        workflow = request.json
+
+        # Analyze workflow
+        analysis = router.analyze_workflow(workflow)
+        backend_url = analysis["backend_url"]
+
+        logger.info(f"Routing to {analysis['recommended_backend']} (models: {analysis['models']})")
+
+        # Proxy to backend
+        return router.proxy_request(
+            backend_url,
+            "/prompt",
+            "POST",
+            json=workflow,
+            headers={"Content-Type": "application/json"}
+        )
+
+    @app.route('/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE'])
+    def proxy_all(path):
+        """Proxy all other requests to default backend (Jetson)"""
+        backend_url = BACKENDS["jetson-gpu"]
+
+        return router.proxy_request(
+            backend_url,
+            f"/{path}",
+            request.method,
+            headers=request.headers,
+            data=request.get_data(),
+            params=request.args
+        )
+
+    if __name__ == '__main__':
+        logger.info("Starting ComfyUI Smart Router...")
+        logger.info(f"Backends: {BACKENDS}")
+        app.run(host='0.0.0.0', port=8080)
+
+  requirements.txt: |
+    flask==3.0.0
+    requests==2.31.0
+
+---
+# Smart Router Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comfyui-router
+  namespace: kubeai-system
+  labels:
+    app: comfyui-router
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: comfyui-router
+  template:
+    metadata:
+      labels:
+        app: comfyui-router
+    spec:
+      containers:
+      - name: router
+        image: python:3.11-slim
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          pip install -r /config/requirements.txt
+          python /config/router.py
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: JETSON_BACKEND
+          value: "http://comfyui-jetson:8188"
+        - name: AMD_BACKEND
+          value: "http://comfyui-amd:8188"
+        - name: CPU_BACKEND
+          value: "http://comfyui-cpu:8188"
+        - name: MODEL_MANAGER_URL
+          value: "http://model-manager"
+        volumeMounts:
+        - name: config
+          mountPath: /config
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: comfyui-router-config
+
+---
+# Router Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: comfyui-router
+  namespace: kubeai-system
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  selector:
+    app: comfyui-router

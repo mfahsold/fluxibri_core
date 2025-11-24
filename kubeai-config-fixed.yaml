@@ -1,0 +1,346 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubeai-config
+  namespace: kubeai-system
+data:
+  system.yaml: |
+    secretNames:
+      alibaba: kubeai-alibaba
+      aws: kubeai-aws
+      gcp: kubeai-gcp
+      huggingface: kubeai-huggingface
+
+    resourceProfiles:
+      # ========================================
+      # CPU Profiles (Light, Medium, Heavy)
+      # ========================================
+      
+      # Light CPU workloads (embeddings, small models <1B params)
+      # Flexible placement - runs on ANY CPU node
+      cpu-light:
+        imageName: cpu
+        requests:
+          cpu: "1"
+          memory: 2Gi
+        # NO nodeSelector - Kubernetes picks best available node
+      
+      # Medium CPU workloads (mid-size LLMs 3-7B params)
+      cpu-medium:
+        imageName: cpu
+        requests:
+          cpu: "4"
+          memory: 8Gi
+        limits:
+          cpu: "6"
+          memory: 12Gi
+        nodeSelector:
+          kubernetes.io/arch: amd64
+
+      # x86_64 CPU profile for small models (compatibility mode)
+      cpu-x86:
+        imageName: cpu
+        requests:
+          cpu: "2"
+          memory: 4Gi
+        limits:
+          cpu: "4"
+          memory: 16Gi
+        nodeSelector:
+          kubernetes.io/arch: amd64
+        env:
+          HF_HOME: "/tmp/huggingface"
+      
+      # Heavy CPU workloads (parallel processing, batch inference)
+      cpu-heavy:
+        imageName: cpu
+        requests:
+          cpu: "6"
+          memory: 12Gi
+        limits:
+          cpu: "8"
+          memory: 16Gi
+        nodeSelector:
+          kubernetes.io/arch: amd64
+      
+      # ========================================
+      # Pi 5 ARM64 CPU Profiles (16GB RAM)
+      # ========================================
+
+      # Pi 5 optimized for 3B models (Qwen2.5-3B, Llama-3.2-3B)
+      pi5-cpu:
+        imageName: cpu
+        requests:
+          cpu: "4"
+          memory: 6Gi
+        limits:
+          cpu: "8"
+          memory: 12Gi
+        nodeSelector:
+          kubeai.org/role: cpu-worker
+          kubernetes.io/arch: arm64
+        priorityClassName: cpu-medium-priority
+
+      # Pi 5 small CPU profile for very small models (light preview workloads)
+      pi5-cpu-light:
+        imageName: cpu
+        requests:
+          cpu: "250m"
+          memory: 1Gi
+        limits:
+          cpu: "500m"
+          memory: 1.5Gi
+        nodeSelector:
+          kubeai.org/role: cpu-worker
+          kubernetes.io/arch: arm64
+        priorityClassName: cpu-low-priority
+
+      # ========================================
+      # Jetson Nano Profile (4GB Unified Memory)
+      # ========================================
+
+      # Jetson Nano for small edge models (1-2B params)
+      jetson-nano-gpu:
+        imageName: nvidia-gpu
+        requests:
+          cpu: "2"
+          memory: 3Gi
+        limits:
+          cpu: "4"
+          memory: 3500Mi
+        nodeSelector:
+          hardware: jetson
+          kubernetes.io/arch: arm64
+        tolerations:
+        - key: nvidia.com/gpu
+          operator: Equal
+          value: present
+          effect: NoSchedule
+        priorityClassName: edge-low-priority
+
+      # ========================================
+      # Axera NPU Profile (uses fluxibri-axera-worker image)
+      # ========================================
+      # Axera AX630C NPU for 0.6B-1.7B models
+      axera-npu:
+        imageName: axera-npu
+        hostPID: true
+        hostIPC: true
+        env:
+          LD_LIBRARY_PATH: /usr/lib/axcl
+          AXERA_LIBRARY_PATHS: /usr/lib/axcl
+        requests:
+          cpu: "900m"
+          memory: 4Gi
+        nodeSelector:
+          axera.npu/enabled: "true"
+        tolerations:
+        - key: axera.npu/enabled
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: fluxibri.dev/deny-models
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        volumes:
+        - name: axcl-device
+          hostPath:
+            path: /dev/ax0
+        - name: axcl-libs
+          hostPath:
+            path: /usr/lib/axcl
+        - name: sysfs
+          hostPath:
+            path: /sys
+        volumeMounts:
+        - name: axcl-device
+          mountPath: /dev/ax0
+        - name: axcl-libs
+          mountPath: /usr/lib/axcl
+          readOnly: true
+        - name: sysfs
+          mountPath: /sys
+          readOnly: true
+        securityContext:
+          privileged: true
+          allowPrivilegeEscalation: true
+
+      # Axera AX630C NPU for 4B model (higher memory requirement)
+      axera-npu-4b:
+        imageName: axera-npu
+        hostPID: true
+        requests:
+          cpu: "3"
+          memory: 8Gi
+        limits:
+          memory: 12Gi
+        nodeSelector:
+          axera.npu/enabled: "true"
+        tolerations:
+        - key: axera.npu/enabled
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: fluxibri.dev/deny-models
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        volumes:
+        - name: axcl-device
+          hostPath:
+            path: /dev
+        - name: host-usr-lib
+          hostPath:
+            path: /usr/lib
+        - name: host-usr-local-lib
+          hostPath:
+            path: /usr/local/lib
+        - name: host-opt
+          hostPath:
+            path: /opt
+        volumeMounts:
+        - name: axcl-device
+          mountPath: /dev
+        - name: host-usr-lib
+          mountPath: /host/usr/lib
+          readOnly: true
+        - name: host-usr-local-lib
+          mountPath: /host/usr/local/lib
+          readOnly: true
+        - name: host-opt
+          mountPath: /host/opt
+          readOnly: true
+        securityContext:
+          privileged: true
+
+      # ========================================
+      # AMD GPU Profiles
+      # ========================================
+      
+      # AMD RX 7900 XT/XTX (RDNA3) - Primary inference GPU
+      amd-gpu-rx7900:
+        imageName: amd-gpu
+        requests:
+          cpu: "2"
+          memory: 8Gi
+        limits:
+          amd.com/gpu: "1"
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+
+      # AMD GPU High Priority (for production models like coder-14b)
+      amd-gpu-high:
+        imageName: amd-gpu
+        requests:
+          cpu: "4"
+          memory: 16Gi
+        limits:
+          cpu: "8"
+          memory: 32Gi
+          amd.com/gpu: "1"
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+        priorityClassName: gpu-high-priority
+
+      # AMD GPU Medium Priority (for on-demand models like qwen-7b)
+      amd-gpu-medium:
+        imageName: amd-gpu
+        requests:
+          cpu: "2"
+          memory: 8Gi
+        limits:
+          cpu: "6"
+          memory: 16Gi
+          amd.com/gpu: "1"
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+        nodeSelector:
+          gpu-type: amd-rdna3
+          kubeai.org/device: amd-gpu
+        priorityClassName: gpu-medium-priority
+      
+      # AMD MI300X (legacy profile, keep for backward compat)
+      amd-gpu-mi300x:
+        imageName: amd-gpu
+        limits:
+          amd.com/gpu: "1"
+        tolerations:
+        - effect: NoSchedule
+          key: amd.com/gpu
+          operator: Equal
+          value: present
+      
+      # ========================================
+      # NVIDIA GPU Profiles (unused profiles removed for DRY/KISS)
+      # Only jetson-nano-gpu profile is retained (see line 91)
+      # ========================================
+
+    cacheProfiles: {}
+
+    modelServers:
+      FasterWhisper:
+        images:
+          default: fedirz/faster-whisper-server:latest-cpu
+          nvidia-gpu: fedirz/faster-whisper-server:latest-cuda
+      
+      Infinity:
+        images:
+          amd-gpu: michaelf34/infinity:0.0.77-rocm
+          cpu: michaelf34/infinity:0.0.77-cpu
+          default: michaelf34/infinity:0.0.77
+          nvidia-gpu: michaelf34/infinity:0.0.77
+      
+      OLlama:
+        images:
+          amd-gpu: ollama/ollama:0.11.11-rocm
+          default: ollama/ollama:0.11.11
+          nvidia-gpu: ollama/ollama:0.11.11
+          axera-npu: localhost:5000/fluxibri-axera-worker:d441ef44e
+      
+      VLLM:
+        images:
+          amd-gpu: vllm/vllm-openai:v0.6.4.post1-rocm
+          cpu: public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:v0.10.2
+          default: vllm/vllm-openai:v0.10.2
+          gh200: vllm/vllm-openai:v0.10.2
+          google-tpu: vllm/vllm-tpu:23194d83e8f2a6783b0d8c275f5f8a22faab9aec
+          nvidia-gpu: vllm/vllm-openai:v0.10.2
+
+    modelLoading:
+      image: ghcr.io/kubeai-project/kubeai-model-loader:v0.14.0
+
+    modelAutoscaling:
+      interval: 15s
+      timeWindow: 10m
+      stateConfigMapName: kubeai-autoscaler-state
+
+    modelRollouts:
+      surge: 1
+
+    modelServerPods:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
