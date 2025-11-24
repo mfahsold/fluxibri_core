@@ -43,6 +43,9 @@ RUN apt-get update && \
             g++ \
         && rm -rf /var/lib/apt/lists/*
 
+# Verify requests is installed and install via pip if missing (redundancy)
+RUN python3 -c "import requests" || (apt-get update && apt-get install -y python3-pip && pip3 install requests --break-system-packages)
+
 WORKDIR /opt/axera-worker
 
 # Copy artifacts

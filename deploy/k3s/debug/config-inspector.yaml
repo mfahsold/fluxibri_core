@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: config-inspector
+  namespace: default
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: codeaijetson-desktop
+  containers:
+  - name: inspector
+    image: alpine
+    command: ["sh", "-c", "cat /host/etc/rancher/k3s/registries.yaml || echo 'File not found'"]
+    volumeMounts:
+    - name: host-etc
+      mountPath: /host/etc
+  volumes:
+  - name: host-etc
+    hostPath:
+      path: /etc

@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-axera-hostpid-nomount
+  namespace: kubeai-system
+  labels:
+    app: debug-axera
+spec:
+  hostPID: true
+  nodeSelector:
+    axera.npu/enabled: "true"
+  containers:
+  - name: server
+    image: 192.168.1.12:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer
+    securityContext:
+      privileged: true
+    volumeMounts:
+    - mountPath: /dev
+      name: axcl-device
+  volumes:
+  - hostPath:
+      path: /dev
+    name: axcl-device
+  tolerations:
+  - key: axera.npu/enabled
+    operator: Equal
+    value: "true"
+  - key: fluxibri.dev/deny-models
+    operator: Equal
+    value: "true"

@@ -48,7 +48,7 @@ spec:
     HF_HOME: /model/tokenizer/.cache
     TRANSFORMERS_CACHE: /model/tokenizer/.cache
     PYTHONPATH: /model/python_libs
-  image: "192.168.1.13:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer"
+  image: "192.168.1.12:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer"
 
 ---
 apiVersion: kubeai.org/v1
@@ -98,4 +98,4 @@ spec:
     HF_HOME: /model/tokenizer/.cache
     TRANSFORMERS_CACHE: /model/tokenizer/.cache
     PYTHONPATH: /model/python_libs
-  image: "192.168.1.13:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer"
+  image: "192.168.1.12:5000/fluxibri-axera-worker:3b532c836-axera-tokenizer"

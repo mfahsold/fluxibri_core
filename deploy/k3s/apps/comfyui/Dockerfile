@@ -14,7 +14,8 @@ RUN git clone https://github.com/comfyanonymous/ComfyUI.git .
 
 # Install ComfyUI dependencies
 # Torch is already in the base image, so we skip it if possible or let pip handle it
-RUN pip install --no-cache-dir -r requirements.txt
+# Force PyPI index to avoid timeout on jetson-ai-lab.dev
+RUN pip install --no-cache-dir -r requirements.txt --index-url https://pypi.org/simple
 
 # Clone Custom Node
 WORKDIR /app/custom_nodes
@@ -22,7 +23,7 @@ RUN git clone https://github.com/Ltamann/ComfyUI-DepthAnythingV3-TBG.git
 
 # Install Custom Node dependencies
 WORKDIR /app/custom_nodes/ComfyUI-DepthAnythingV3-TBG
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt --index-url https://pypi.org/simple
 
 # Go back to app root
 WORKDIR /app

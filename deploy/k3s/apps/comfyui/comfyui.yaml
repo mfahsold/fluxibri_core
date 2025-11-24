@@ -31,7 +31,7 @@ spec:
         kubernetes.io/hostname: codeaijetson-desktop
       containers:
       - name: comfyui
-        image: localhost:5001/fluxibri/comfyui:v1
+        image: 192.168.1.12:5000/fluxibri/comfyui:v1
         imagePullPolicy: Always
         ports:
         - containerPort: 8188
