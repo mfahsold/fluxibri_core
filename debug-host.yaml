@@ -7,6 +7,7 @@ spec:
   nodeSelector:
     kubernetes.io/hostname: raspillm8850
   hostPID: true
+  hostNetwork: true
   containers:
   - name: debug
     image: busybox
@@ -24,6 +25,10 @@ spec:
       mountPath: /sys
     - name: bin
       mountPath: /host/usr/bin
+    - name: etc
+      mountPath: /host/etc
+    - name: run
+      mountPath: /host/run
   volumes:
   - name: dev
     hostPath:
@@ -40,3 +45,9 @@ spec:
   - name: bin
     hostPath:
       path: /usr/bin
+  - name: etc
+    hostPath:
+      path: /etc
+  - name: run
+    hostPath:
+      path: /run

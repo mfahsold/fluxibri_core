@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-axera-v10
+  namespace: kubeai-system
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: raspillm8850
+  containers:
+  - name: debug
+    image: 192.168.1.12:5000/fluxibri-axera-worker:v10
+    command: ["sleep", "3600"]
+    securityContext:
+      privileged: true
+    volumeMounts:
+    - mountPath: /model
+      name: model
+      subPath: qwen3-1.7b
+    - mountPath: /host/usr/lib
+      name: host-usr-lib
+    - mountPath: /host/usr/lib/axcl
+      name: host-usr-lib-axcl
+    - mountPath: /host/usr/local/lib
+      name: host-usr-local-lib
+    - mountPath: /host/opt
+      name: host-opt
+  volumes:
+  - name: model
+    persistentVolumeClaim:
+      claimName: axera-models
+  - name: host-usr-lib
+    hostPath:
+      path: /usr/lib
+  - name: host-usr-lib-axcl
+    hostPath:
+      path: /usr/lib/axcl
+  - name: host-usr-local-lib
+    hostPath:
+      path: /usr/local/lib
+  - name: host-opt
+    hostPath:
+      path: /opt

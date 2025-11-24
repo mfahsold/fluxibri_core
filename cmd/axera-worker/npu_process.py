@@ -435,8 +435,8 @@ class Qwen3NPUBridge:
         logging.info("Launching Axera runtime: %s", args)
         
         # DEBUG: Sleep to allow attaching strace
-        logging.info("DEBUG: Sleeping 120s to allow strace attach. PID: %s", os.getpid())
-        time.sleep(120)
+        logging.info("DEBUG: Sleeping 5s to allow strace attach. PID: %s", os.getpid())
+        time.sleep(5)
 
         self.npu_process = subprocess.Popen(
             args,
@@ -461,7 +461,8 @@ class Qwen3NPUBridge:
         while time.time() - start_time < self.init_timeout:
             if self.npu_process.poll() is not None:
                 raise RuntimeError(
-                    "Axera process exited during init. Recent output:\n" + "\n".join(buffered_logs[-20:])
+                    f"Axera process exited during init. Exit code: {self.npu_process.poll()}. "
+                    f"Recent output:\n" + "\n".join(buffered_logs[-20:])
                 )
 
             readable, _, _ = select.select([stdout, stderr], [], [], 0.5)
@@ -484,6 +485,7 @@ class Qwen3NPUBridge:
 
         raise RuntimeError(
             f"Axera runtime failed to become ready within {self.init_timeout}s. "
+            f"Exit code: {self.npu_process.poll()}. "
             f"Last output:\n{os.linesep.join(buffered_logs[-20:])}"
         )
 
@@ -790,7 +792,10 @@ def main() -> None:
         BRIDGE = Qwen3NPUBridge()
     except Exception as exc:
         logging.error("Failed to initialize Axera bridge: %s", exc, exc_info=True)
-        sys.exit(1)
+        logging.info("Entering debug sleep mode (infinity) to allow investigation...")
+        while True:
+            time.sleep(3600)
+        # sys.exit(1)
 
     logging.info("Ready to process inference requests via stdin.")
     for line in sys.stdin:

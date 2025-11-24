@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-mnt
+  namespace: kubeai-system
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: raspillm8850
+  containers:
+  - name: debug
+    image: busybox
+    command: ["sleep", "3600"]
+    volumeMounts:
+    - mountPath: /host/mnt
+      name: mnt
+  volumes:
+  - name: mnt
+    hostPath:
+      path: /mnt
+      type: Directory

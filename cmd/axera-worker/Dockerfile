@@ -24,7 +24,7 @@ RUN install -m 755 cmd/axera-worker/npu_process.py /out/npu_process.py
 # ============================================================
 # Runtime image
 # ============================================================
-FROM debian:trixie-slim
+FROM ubuntu:24.04
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -41,16 +41,25 @@ RUN apt-get update && \
             wget \
             curl \
             g++ \
+            nscd \
         && rm -rf /var/lib/apt/lists/*
 
 # Install python dependencies
-RUN pip3 install --break-system-packages requests regex "tokenizers>=0.22.0,<=0.23.0" transformers
+RUN pip3 install --break-system-packages requests regex "tokenizers>=0.22.0,<=0.23.0" transformers jinja2
 
 WORKDIR /opt/axera-worker
 
 # Copy artifacts
 COPY --from=builder /out/axera-worker ./axera-worker
 COPY --from=builder /out/npu_process.py ./npu_process.py
+COPY cmd/axera-worker/shim.c ./shim.c
+
+# Compile shim
+RUN gcc -fPIC -shared -o libshim.so shim.c -ldl
+
+# Create startup script
+RUN printf '#!/bin/sh\nmkdir -p /var/run/nscd\n/usr/sbin/nscd\nexport LD_PRELOAD=/opt/axera-worker/libshim.so\nexec ./axera-worker "$@"\n' > /opt/axera-worker/entrypoint.sh && \
+    chmod +x /opt/axera-worker/entrypoint.sh
 
 # Ensure script is executable and prepare model mount directory
 RUN chmod 755 ./npu_process.py && mkdir -p /models/axera && \
@@ -63,4 +72,4 @@ RUN chmod 755 ./npu_process.py && mkdir -p /models/axera && \
 
 EXPOSE 9002
 
-ENTRYPOINT ["./axera-worker"]
+ENTRYPOINT ["/opt/axera-worker/entrypoint.sh"]
