@@ -359,7 +359,17 @@ class Qwen3NPUBridge:
                     return match
         return None
 
+    def _ensure_executable(self, path: Path) -> None:
+        if path and path.exists():
+            try:
+                st = os.stat(path)
+                os.chmod(path, st.st_mode | 0o111)
+                logging.info("Added execute permission to %s", path)
+            except Exception as e:
+                logging.warning("Failed to chmod %s: %s", path, e)
+
     def _start_npu_process(self) -> None:
+        self._ensure_executable(self.executable)
         args = [
             str(self.executable),
             "--system_prompt",

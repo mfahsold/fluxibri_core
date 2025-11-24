@@ -148,11 +148,29 @@ data:
         - name: proc-ax
           hostPath:
             path: /proc/ax_proc
+        - name: host-usr-lib
+          hostPath:
+            path: /usr/lib
+        - name: host-usr-local-lib
+          hostPath:
+            path: /usr/local/lib
+        - name: host-opt
+          hostPath:
+            path: /opt
         volumeMounts:
         - name: axcl-device
           mountPath: /dev
         - name: proc-ax
           mountPath: /proc/ax_proc
+          readOnly: true
+        - name: host-usr-lib
+          mountPath: /host/usr/lib
+          readOnly: true
+        - name: host-usr-local-lib
+          mountPath: /host/usr/local/lib
+          readOnly: true
+        - name: host-opt
+          mountPath: /host/opt
           readOnly: true
         securityContext:
           privileged: true
@@ -186,11 +204,29 @@ data:
         - name: proc-ax
           hostPath:
             path: /proc/ax_proc
+        - name: host-usr-lib
+          hostPath:
+            path: /usr/lib
+        - name: host-usr-local-lib
+          hostPath:
+            path: /usr/local/lib
+        - name: host-opt
+          hostPath:
+            path: /opt
         volumeMounts:
         - name: axcl-device
           mountPath: /dev
         - name: proc-ax
           mountPath: /proc/ax_proc
+          readOnly: true
+        - name: host-usr-lib
+          mountPath: /host/usr/lib
+          readOnly: true
+        - name: host-usr-local-lib
+          mountPath: /host/usr/local/lib
+          readOnly: true
+        - name: host-opt
+          mountPath: /host/opt
           readOnly: true
         securityContext:
           privileged: true

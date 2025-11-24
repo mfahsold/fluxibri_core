@@ -24,7 +24,7 @@ RUN install -m 755 cmd/axera-worker/npu_process.py /out/npu_process.py
 # ============================================================
 # Runtime image
 # ============================================================
-FROM debian:12-slim
+FROM debian:trixie-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -43,8 +43,8 @@ RUN apt-get update && \
             g++ \
         && rm -rf /var/lib/apt/lists/*
 
-# Verify requests is installed and install via pip if missing (redundancy)
-RUN python3 -c "import requests" || (apt-get update && apt-get install -y python3-pip && pip3 install requests --break-system-packages)
+# Install python dependencies
+RUN pip3 install --break-system-packages requests "tokenizers>=0.22.0,<=0.23.0" transformers
 
 WORKDIR /opt/axera-worker
 

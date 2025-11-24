@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: axera-debug-search
+  namespace: kubeai-system
+spec:
+  containers:
+  - name: search
+    image: busybox
+    command: ["/bin/sh", "-c", "find /host -name libaxcl_sys.so 2>/dev/null; sleep 3600"]
+    volumeMounts:
+    - name: host-root
+      mountPath: /host
+      readOnly: true
+  volumes:
+  - name: host-root
+    hostPath:
+      path: /
+  nodeSelector:
+    kubernetes.io/hostname: raspillm8850
