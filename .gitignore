@@ -436,3 +436,13 @@ age.key
 deploy/k3s/secrets/*.yaml
 !deploy/k3s/secrets/*.enc.yaml
 !deploy/k3s/secrets/*.sample.yaml
+
+# Large files and directories to ignore
+models/Qwen3-1.7B/
+comfyui-v1.tar
+scripts/pulsar2/venv_export/
+*.so.*
+main_ax650
+axcl-smi
+axera-worker.tar
+deploy/k3s/immich/immich-ml.tar

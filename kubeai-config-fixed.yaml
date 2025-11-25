@@ -150,6 +150,18 @@ data:
         - name: axcl-device
           hostPath:
             path: /dev/ax0
+        - name: axcl-host
+          hostPath:
+            path: /dev/axcl_host
+        - name: ax-mmb-dev
+          hostPath:
+            path: /dev/ax_mmb_dev
+        - name: msg-userdev
+          hostPath:
+            path: /dev/msg_userdev
+        - name: p2p
+          hostPath:
+            path: /dev/p2p
         - name: axcl-libs
           hostPath:
             path: /usr/lib/axcl
@@ -159,6 +171,14 @@ data:
         volumeMounts:
         - name: axcl-device
           mountPath: /dev/ax0
+        - name: axcl-host
+          mountPath: /dev/axcl_host
+        - name: ax-mmb-dev
+          mountPath: /dev/ax_mmb_dev
+        - name: msg-userdev
+          mountPath: /dev/msg_userdev
+        - name: p2p
+          mountPath: /dev/p2p
         - name: axcl-libs
           mountPath: /usr/lib/axcl
           readOnly: true

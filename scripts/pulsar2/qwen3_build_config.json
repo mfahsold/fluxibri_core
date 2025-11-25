@@ -1,0 +1,28 @@
+{
+  "model_name": "qwen3-1.7b-int8-temperature",
+  "model_type": "ONNX",
+  "npu_mode": "NPU3",
+  "quant": {
+    "input_sample_dir": "./calibration_data",
+    "calibration_method": "MinMax",
+    "precision_analysis": true,
+    "precision_analysis_method": "PerLayer",
+    "enable_smooth_quant": true
+  },
+  "compiler": {
+    "check": 0,
+    "debug": false,
+    "input_shapes": [[1, 2048]],
+    "output_names": ["logits"]
+  },
+  "post_process": {
+    "enable_temperature": true,
+    "temperature_range": [0.1, 2.0],
+    "enable_top_k_sampling": true,
+    "top_k_range": [1, 100],
+    "enable_top_p_sampling": true,
+    "top_p_range": [0.1, 1.0],
+    "enable_repetition_penalty": true,
+    "repetition_penalty_range": [1.0, 2.0]
+  }
+}
