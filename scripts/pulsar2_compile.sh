@@ -12,7 +12,7 @@ PULSAR2_DIR="$PROJECT_ROOT/scripts/pulsar2"
 MODEL_NAME="Qwen3-1.7B"
 ONNX_PATH="$PROJECT_ROOT/Qwen3-1.7B/qwen3_1.7b.onnx"
 OUTPUT_DIR="$PROJECT_ROOT/Qwen3-1.7B/pulsar2_output"
-PULSAR2_IMAGE="axera/pulsar2:latest"
+PULSAR2_IMAGE="pulsar2:4.2"
 
 echo "========================================"
 echo "Pulsar 2 Compilation Script"
