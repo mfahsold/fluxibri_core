@@ -12,18 +12,18 @@ Replace the manual WireGuard VPN (hosted on UCG Ultra) with a Zero Trust Mesh (T
 ## Architecture
 
 *   **Gateway**: UCG Ultra (remains the internet gateway, but no longer the VPN endpoint).
-*   **Subnet Router**: A permanent node inside the Homelab (e.g., K3s Master `192.168.1.13`). This node will bridge the Tailscale mesh to the local LAN.
+*   **Subnet Router**: A permanent node inside the Homelab (e.g., K3s Master `192.168.1.12`). This node will bridge the Tailscale mesh to the local LAN.
 *   **Client**: ThinkPad T14s (and other devices).
 
 ## Implementation Steps
 
 ### Phase 1: Preparation (Current Status)
 1.  [x] **Activate WireGuard**: Establish a temporary connection from the Client (ThinkPad) to the Homelab to gain administrative access.
-    *   *Status*: Handshake active, but ping to `192.168.1.13` currently failing (Firewall/Routing issue?).
-2.  [ ] **Verify Connectivity**: Ensure SSH access to the target Subnet Router node (`192.168.1.13`).
+    *   *Status*: Handshake active. Target IP identified as `192.168.1.12` (via kubectl).
+2.  [ ] **Verify Connectivity**: Ensure SSH access to the target Subnet Router node (`192.168.1.12`).
 
 ### Phase 2: Deployment (On Homelab Node)
-1.  **SSH into Node**: Connect to `192.168.1.13` via the WireGuard tunnel.
+1.  **SSH into Node**: Connect to `192.168.1.12` via the WireGuard tunnel.
 2.  **Install Tailscale**:
     ```bash
     curl -fsSL https://tailscale.com/install.sh | sh
