@@ -1077,7 +1077,7 @@ echo "=== Health Check Complete ==="
 ## References
 
 - **Raspberry Pi 5 System Setup**: `docs/how-to/deploy/Raspberry_Pi_5_Setup.md`
-- **Multi-Node Architecture**: `docs/technical/architecture/Multinode_Architecture.md`
-- **Configuration Pattern**: `docs/technical/guides/Config_Pattern_Comparison.md`
+- **Multi-Node Architecture**: `docs/4_explanation/architecture/Multinode_Architecture.md`
+- **Configuration Pattern**: `docs/2_how-to/guides/Config_Pattern_Comparison.md`
 - **TLS Setup**: `scripts/ops/setup_tls.sh`
 - **Service Registry**: `pkg/registry/service_registry.go`

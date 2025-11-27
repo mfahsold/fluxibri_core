@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_completion_powershell.md## fluxibri completion powershell
+docs/3_reference/generated/cli/fluxibri_completion_powershell.md## fluxibri completion powershell
 
 Generate PowerShell completion
 

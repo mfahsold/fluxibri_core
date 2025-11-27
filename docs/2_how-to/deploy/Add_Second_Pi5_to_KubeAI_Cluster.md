@@ -571,7 +571,7 @@ After successfully adding the second Pi 5:
    ```
 
 2. **Monitor cluster health**:
-   - See: `docs/technical/K3s_Monitoring_Guide.md`
+   - See: `docs/2_how-to/deploy/K3s_Monitoring_Guide.md`
    - Install Prometheus + Grafana for metrics
    - Track inference latency and throughput
 
@@ -581,7 +581,7 @@ After successfully adding the second Pi 5:
    - Benchmark NPU vs CPU performance
 
 4. **Configure GitOps** (for easier cluster management):
-   - See: `docs/technical/K3s_GitOps_Guide.md`
+   - See: `docs/2_how-to/deploy/K3s_GitOps_Guide.md`
    - Use Flux or ArgoCD to manage deployments
    - Store cluster configs in Git
 
@@ -592,8 +592,8 @@ After successfully adding the second Pi 5:
 - **General worker setup**: `docs/how-to/deploy/K3s_Worker_Node_Setup.md`
 - **Quick commands**: `docs/how-to/deploy/K3s_Worker_Quick_Start.md`
 - **KubeAI configuration**: `docs/how-to/deploy/KubeAI_CPU_Worker_Setup.md`
-- **Multi-node best practices**: `docs/technical/K3s_Best_Practices.md`
-- **Monitoring guide**: `docs/technical/K3s_Monitoring_Guide.md`
+- **Multi-node best practices**: `docs/2_how-to/deploy/K3s_Best_Practices.md`
+- **Monitoring guide**: `docs/2_how-to/deploy/K3s_Monitoring_Guide.md`
 
 ---
 

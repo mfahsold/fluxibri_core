@@ -1,53 +1,41 @@
 ---
 title: "Fluxibri Documentation Hub"
-summary: Entry point for Fluxibri tutorials, how-to guides, references, and explanations.
-updated: 2025-11-11
+summary: "Official documentation for the Fluxibri project"
+updated: 2025-11-27
 ---
 
-Welcome to the Fluxibri documentation hub. Content is organized using
-the [Diátaxis](https://diataxis.fr) model so you can jump directly to
-what you need.
+# Fluxibri Documentation Hub
 
-## 📘 Tutorials
+Welcome to the official documentation for **Fluxibri**, the distributed, energy-aware AI platform.
 
-Step-by-step introductions for new users.
+## 🚀 Getting Started
 
-- [Quick Start TL;DR](./how-to/quickstart/QUICK_START.txt) – fastest path
-  from `git clone` to a working KubeAI-backed stack.
-- [Complete Setup Guide](./how-to/quickstart/COMPLETE_SETUP_GUIDE.md) – full
-  walkthrough.
+If you are new to Fluxibri, start here:
 
-## 🛠 How-To Guides
+1.  **[Quickstart (TL;DR)](1_tutorials/quickstart_tldr.txt)**: Get up and running in minutes.
+2.  **[Complete Setup Guide](1_tutorials/complete_setup_guide.md)**: Detailed installation instructions.
 
-Goal-oriented instructions for specific tasks.
+## 📖 Browse by Type
 
-- [Deploy & Operate](./how-to/deploy/README.md)
-- [Operations & Troubleshooting](./how-to/ops/README.md)
-- [Hardware Setup](./how-to/hardware/README.md)
+| Section | Description |
+| :--- | :--- |
+| **[Tutorials](1_tutorials/)** | **Learn by doing**. Step-by-step lessons for beginners. |
+| **[How-To Guides](2_how-to/)** | **Solve problems**. Recipes for specific tasks (Deploy, Configure, Monitor). |
+| **[Reference](3_reference/)** | **Look it up**. APIs, CLI commands, and configuration specs. |
+| **[Explanation](4_explanation/)** | **Understand why**. Architecture, design choices, and concepts. |
 
-## 📚 Reference
+## 🤝 For Contributors & Partners
 
-Technical specs, APIs, and configuration.
+- **[Development](5_development/)**: Contributing guidelines, testing, and architecture plans.
+- **[Business & Strategy](6_business/)**: PRD, use cases, and legal information.
 
-- [Technical Reports](./technical/reports/README.md)
-- [Architecture](./technical/architecture/README.md)
-- [Deprecation Notice](./general/DEPRECATION_NOTICE.md) – **Read this first** for legacy components.
-- [Legacy llm-d compatibility](./archive/legacy/llm-d/README.md)
+## 📦 Archives
 
-## 💡 Explanation
-
-Architecture notes and conceptual articles.
-
-- [Current Architecture (KubeAI + Petals)](./technical/architecture/ARCHITECTURE_CURRENT.md)
-- [Energy-aware orchestration concepts](./technical/architecture/ENERGY_ORCHESTRATION_COMPLETE.md)
-- [Historical design documents](./archive/README.md)
+- **[Archive](7_archive/)**: Historical reports and deprecated docs.
 
 ## 🧭 Additional Navigation
 
-- [Documentation Map](./general/Documentation_Map.md)
 - [CHANGELOG](../CHANGELOG.md)
 - [AGENTS.md](../AGENTS.md) – contributor guidelines
 
-Need something else? Use `rg <term> docs` in the repository or open an
-issue. Please mention `AGENTS.md` in PRs to confirm you followed the
-doc guidelines.
+Need something else? Use `rg <term> docs` in the repository or open an issue. Please mention `AGENTS.md` in PRs to confirm you followed the doc guidelines.

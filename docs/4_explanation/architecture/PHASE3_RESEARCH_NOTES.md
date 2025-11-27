@@ -926,9 +926,9 @@ func (o *Orchestrator) generateStreamLLMD(req *Request) error {
 
 # ## Internal Documents
 
--   `docs/technical/tasks/PHASE3_ORCHESTRATOR_LLMD_WIRING.md`
+-   `docs/7_archive/tasks/PHASE3_ORCHESTRATOR_LLMD_WIRING.md`
     (implementation plan)
--   `docs/technical/architecture/Multi_Backend_Strategy.md` (backend
+-   `docs/4_explanation/architecture/Multi_Backend_Strategy.md` (backend
     selection)
 -   `pkg/orchestrator/progress_tracker.go` (timeout pattern)
 

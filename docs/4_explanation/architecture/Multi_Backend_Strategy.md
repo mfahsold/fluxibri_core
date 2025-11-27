@@ -18,7 +18,7 @@ constraints).
 
 -   ollama and Ollama join the supported backend roster as part of the
     sustainability pivot described in
-    `docs/technical/architecture/Energy_Aware_Open_Source_Integration.md`.
+    `docs/4_explanation/architecture/Energy_Aware_Open_Source_Integration.md`.
 -   ollama now ships as the default backend
     (`FLUXIBRI_BACKEND=ollama`) for base deployments, with Ollama
     available via explicit overrides. The legacy llama.cpp adapters are

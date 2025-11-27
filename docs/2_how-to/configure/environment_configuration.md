@@ -392,7 +392,7 @@ services:
 ## Reference
 
 - **Config package**: `pkg/config/config.go`
-- **Pattern comparison**: `docs/technical/guides/Config_Pattern_Comparison.md`
+- **Pattern comparison**: `docs/2_how-to/guides/Config_Pattern_Comparison.md`
 - **Build config**: `docs/3_reference/config/build_configuration.md`
 - **Docker networking**: `docs/2_how-to/configure/docker_networking.md`
 

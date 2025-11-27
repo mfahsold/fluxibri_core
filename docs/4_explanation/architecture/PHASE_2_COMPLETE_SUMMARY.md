@@ -149,7 +149,7 @@ rate(fluxibri_cost_savings_eur_total[1h]) * 24 * 30 # EUR/month
 
 #### 4. Research Documentation
 
-**File**: `docs/technical/research/ENERGY_AWARE_INFERENCE_RESEARCH_2024-2025.md` (600+ lines)
+**File**: `docs/7_archive/research/ENERGY_AWARE_INFERENCE_RESEARCH_2024-2025.md` (600+ lines)
 
 **Contents**:
 - 8 research paper summaries with key findings
@@ -246,8 +246,8 @@ rate(fluxibri_cost_savings_eur_total[1h]) * 24 * 30 # EUR/month
 New Files Created (Phase 2):
 - pkg/orchestrator/energy_selection.go: 337 lines
 - pkg/metrics/energy.go: 145 lines
-- docs/technical/research/ENERGY_AWARE_INFERENCE_RESEARCH_2024-2025.md: 600 lines
-- docs/technical/architecture/PHASE_2_COMPLETE_SUMMARY.md: This file
+- docs/7_archive/research/ENERGY_AWARE_INFERENCE_RESEARCH_2024-2025.md: 600 lines
+- docs/4_explanation/architecture/PHASE_2_COMPLETE_SUMMARY.md: This file
 
 Total New Code (Phase 1 + 2): ~2,900 lines
 Test Coverage: >80% (all energy package tests passing)

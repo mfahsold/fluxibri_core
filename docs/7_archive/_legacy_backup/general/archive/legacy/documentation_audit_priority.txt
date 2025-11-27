@@ -1,0 +1,20 @@
+pkg/apifetcher/cache/store.go:28:1: exported method RedisStore.Get should have comment or be unexported
+pkg/apifetcher/cache/store.go:32:1: exported method RedisStore.Set should have comment or be unexported
+pkg/backends/interface.go:158:2: exported const BackendLlamaCpp should have comment (or a comment on this block) or be unexported
+pkg/bitnet/stub.go:13:6: exported type Context should have comment or be unexported
+pkg/bitnet/stub.go:15:1: exported function Init should have comment or be unexported
+pkg/bitnet/stub.go:16:1: exported method Context.Generate should have comment or be unexported
+pkg/bitnet/stub.go:17:1: exported method Context.Close should have comment or be unexported
+pkg/bitnet/stub.go:19:5: exported var ErrUnavailable should have comment or be unexported
+pkg/builder/build.go:26:5: exported var ExecCommand should have comment or be unexported
+pkg/builder/build.go:206:1: exported function Build should have comment or be unexported
+pkg/config/accessors.go:135:1: exported method ConfigAccessors.LogLevel should have comment or be unexported
+pkg/config/accessors.go:141:1: exported method ConfigAccessors.IsDebug should have comment or be unexported
+pkg/config/accessors.go:147:1: exported method ConfigAccessors.DocsRoot should have comment or be unexported
+pkg/config/accessors.go:153:1: exported method ConfigAccessors.ContextStore should have comment or be unexported
+pkg/config/accessors.go:175:1: exported method ConfigAccessors.RedisPort should have comment or be unexported
+---
+title: "Documentation Audit Priority"
+summary: Raw notes capturing lint findings and clean-up priorities for docs and code comments.
+updated: 2025-10-30
+---

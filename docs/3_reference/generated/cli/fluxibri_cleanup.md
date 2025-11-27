@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_cleanup.md## fluxibri cleanup
+docs/3_reference/generated/cli/fluxibri_cleanup.md## fluxibri cleanup
 
 Clean up Docker resources
 

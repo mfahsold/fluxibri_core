@@ -199,9 +199,9 @@ for each service.
 # ## Examples
 
 -   Go duplex STT client:
-    `docs/technical/reference/Voice_gRPC_Examples.md`
+    `docs/3_reference/Voice_gRPC_Examples.md`
 -   Browser WebRTC offer/answer via orchestrator:
-    `docs/technical/reference/Voice_gRPC_Examples.md`
+    `docs/3_reference/Voice_gRPC_Examples.md`
 
 # ## Notes and Semantics
 

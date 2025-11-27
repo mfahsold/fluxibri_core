@@ -4,7 +4,7 @@
 > supported architecture. Fluxibri now uses the **KubeAI gateway** for
 > production inference and **Petals** for experimental swarms. This document
 > is preserved for historical reference only. For the active design, see
-> `docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md` and the
+> `docs/2_how-to/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md` and the
 > legacy catalog at `docs/legacy/llm-d/README.md`.
 
 **Purpose**: Design document for integrating llm-d Gateway API into

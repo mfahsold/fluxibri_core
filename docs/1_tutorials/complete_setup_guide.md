@@ -787,7 +787,7 @@ closed cleanly - **Workers:** In-flight generations completed or aborted
 gracefully - **Redis:** Dirty write protection with AOF
 
 **See documentation:**
-`docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md`
+`docs/7_archive/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md`
 
 ------------------------------------------------------------------------
 
@@ -1099,17 +1099,17 @@ docker system prune -a
 
 # # Related Documentation
 
--   **Architecture:** `docs/technical/architecture/` - System design and
+-   **Architecture:** `docs/4_explanation/architecture/` - System design and
     components
 -   **Graceful Shutdown:**
-    `docs/technical/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md` - Production
+    `docs/7_archive/reviews/GRACEFUL_SHUTDOWN_ANALYSIS.md` - Production
     shutdown patterns
 -   **Configuration:**
-    `docs/technical/guides/Config_Pattern_Comparison.md` - Viper
+    `docs/2_how-to/guides/Config_Pattern_Comparison.md` - Viper
     configuration details
 -   **API Reference:** `API_REFERENCE.md` - Complete endpoint
     documentation
--   **Troubleshooting:** `docs/technical/troubleshooting/` - Common
+-   **Troubleshooting:** `docs/2_how-to/troubleshooting/` - Common
     issues and solutions
 -   **Development:** `AGENTS.md` → Deployment Mode section for CI/CD
     integration

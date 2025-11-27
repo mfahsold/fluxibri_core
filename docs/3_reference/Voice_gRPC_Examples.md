@@ -137,5 +137,5 @@ voice service at `http://$VOICE_SIGNAL_ADDR/webrtc/offer` for local
 tests (see the demo at `/demo`).
 
 See also - Generated gRPC reference:
-`docs/technical/reference/generated/grpc/voice.md` - Design and build
-notes: `docs/technical/guides/WebRTC_Audio_Ingest.md`
+`docs/3_reference/generated/grpc/voice.md` - Design and build
+notes: `docs/2_how-to/guides/WebRTC_Audio_Ingest.md`

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_model_setup.md## fluxibri model setup
+docs/3_reference/generated/cli/fluxibri_model_setup.md## fluxibri model setup
 
 Run interactive setup and optionally fetch weights
 

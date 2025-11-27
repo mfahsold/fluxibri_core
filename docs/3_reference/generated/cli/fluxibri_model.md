@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_model.md## fluxibri model
+docs/3_reference/generated/cli/fluxibri_model.md## fluxibri model
 
 Manage GGUF models
 

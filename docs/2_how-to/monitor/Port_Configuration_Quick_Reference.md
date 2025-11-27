@@ -135,7 +135,7 @@ bash scripts/grafana_import_dashboard.sh
 ## 📚 **Related Documentation**
 
 - **Full Observability Guide**: `docs/how-to/observability/Warp_Core_Observability_Quick_Start.md`
-- **Dashboard Guide**: `docs/technical/guides/Warp_Core_Metrics_Dashboard_Guide.md`
+- **Dashboard Guide**: `docs/2_how-to/guides/Warp_Core_Metrics_Dashboard_Guide.md`
 
 ---
 

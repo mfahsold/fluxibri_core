@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_env.md## fluxibri env
+docs/3_reference/generated/cli/fluxibri_env.md## fluxibri env
 
 Environment helpers
 

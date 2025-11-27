@@ -138,7 +138,7 @@ KubeAI Model Configurations:
 /home/codeai/fluxibri_core/docs/how-to/deploy/Open_WebUI_Community_Tools_Guide.md
 /home/codeai/fluxibri_core/docs/how-to/deploy/Open_WebUI_IaC_Configuration.md
 /home/codeai/fluxibri_core/docs/how-to/deploy/Open_WebUI_Configuration_After_Setup.md
-/home/codeai/fluxibri_core/docs/technical/guides/Open_WebUI_Configuration_Guide.md
+/home/codeai/fluxibri_core/docs/2_how-to/guides/Open_WebUI_Configuration_Guide.md
 /home/codeai/fluxibri_core/docs/2_how-to/setup/quickstart_open_webui.md
 ```
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_api_server.md## fluxibri api server
+docs/3_reference/generated/cli/fluxibri_api_server.md## fluxibri api server
 
 Run the OpenAI-compatible API server
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_energy_mode.md## fluxibri energy mode
+docs/3_reference/generated/cli/fluxibri_energy_mode.md## fluxibri energy mode
 
 Set orchestrator energy mode (eco|balanced|performance)
 

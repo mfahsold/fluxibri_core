@@ -130,7 +130,7 @@ routes:
 
 # ## 8. Comprehensive Documentation
 
-Created `docs/technical/guides/Multi_Backend_Usage.md`:
+Created `docs/2_how-to/guides/Multi_Backend_Usage.md`:
 
 -   Quick start guide
 -   Backend comparison table

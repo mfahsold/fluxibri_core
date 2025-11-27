@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_model_pull.md## fluxibri model pull
+docs/3_reference/generated/cli/fluxibri_model_pull.md## fluxibri model pull
 
 Download model from HuggingFace or URL
 

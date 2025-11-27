@@ -275,7 +275,7 @@ backend-specific telemetry (TTFT, token/s, energy)
 **Files to Create:** - `docs/how-to/deploy/Axera_AX8850_Setup.md` - Full
 setup walkthrough -
 `docs/how-to/deploy/Hybrid_Worker_Troubleshooting.md` - Common issues -
-`docs/technical/reference/Axera_Backend_API.md` - API reference -
+`docs/3_reference/Axera_Backend_API.md` - API reference -
 `scripts/deploy/install_axera_worker.sh` - One-command deployment -
 `scripts/deploy/health_check_hybrid_worker.sh` - Diagnostic script
 

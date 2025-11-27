@@ -248,10 +248,10 @@ utilization efficiency
 -   [Performance Tuning](memory-tuning.md) - Optimize individual worker
     performance
 -   [System
-    Architecture](../../../technical/concepts/highlevelarchitecture.md) -
+    Architecture](../../../4_explanation/concepts/highlevelarchitecture.md) -
     Understand worker architecture
 -   [Configuration
-    Reference](../../../technical/reference/Environment_Variables.md) -
+    Reference](../../../3_reference/Environment_Variables.md) -
     All load balancing parameters
 
 ------------------------------------------------------------------------

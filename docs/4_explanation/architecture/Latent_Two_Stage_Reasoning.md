@@ -415,7 +415,7 @@ appears in `[LATENT_REASONING_OUTPUT]` section
     341-461 (decision), 2234-2303 (pipeline), 2334-2373 (refinement)
 -   **Latent Reasoner Service**: `cmd/latentreasoner/latentreasoner.go`
 -   **Logging Enhancement**:
-    `docs/technical/observability/Orchestrator_Logging_Enhancement.md`
+    `docs/5_development/observability/Orchestrator_Logging_Enhancement.md`
 
 # # Changelog
 

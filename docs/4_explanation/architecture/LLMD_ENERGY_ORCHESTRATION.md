@@ -716,10 +716,10 @@ open http://localhost:3000/d/energy-orchestration
 ## References
 
 - **llm-d Project**: https://github.com/llm-d/llm-d
-- **Existing Energy Spec**: `docs/technical/guides/ENERGY_SYSTEM_SPECIFICATION.md`
-- **Energy Orchestration**: `docs/technical/architecture/ENERGY_ORCHESTRATION_COMPLETE.md`
+- **Existing Energy Spec**: `docs/2_how-to/guides/ENERGY_SYSTEM_SPECIFICATION.md`
+- **Energy Orchestration**: `docs/4_explanation/architecture/ENERGY_ORCHESTRATION_COMPLETE.md`
 - **Backend Selection**: `pkg/backendselector/selector.go`
-- **Power Profiling Research**: `docs/technical/research/Power_Efficient_Distributed_Inference_Orchestration.md`
+- **Power Profiling Research**: `docs/7_archive/research/Power_Efficient_Distributed_Inference_Orchestration.md`
 
 ---
 

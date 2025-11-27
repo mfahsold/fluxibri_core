@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_builder.md## fluxibri builder
+docs/3_reference/generated/cli/fluxibri_builder.md## fluxibri builder
 
 Manage Buildx builder
 

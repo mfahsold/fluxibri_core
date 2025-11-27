@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri.md## fluxibri
+docs/3_reference/generated/cli/fluxibri.md## fluxibri
 
 Fluxibri CLI utilities
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_tls.md## fluxibri tls
+docs/3_reference/generated/cli/fluxibri_tls.md## fluxibri tls
 
 TLS helpers
 

@@ -14,7 +14,7 @@ while:
 -   Establishing an OpenUI-powered control surface that surfaces model
     health, energy budgets, and automation hooks in one place.
 -   Preserving the multi-backend abstraction documented in
-    `docs/technical/architecture/Multi_Backend_Strategy.md` so future
+    `docs/4_explanation/architecture/Multi_Backend_Strategy.md` so future
     engines (e.g., OpenEMS-integrated targets) can be added without
     churn.
 
@@ -248,7 +248,7 @@ flowchart LR
         ingest, TimescaleDB, and OpenUI; use
         `--force-build --prebuild-all` when GPU libraries change.
     - Reference the detailed container setup in
-        `docs/technical/guides/ollama_Backend_Integration_Guide.md`.
+        `docs/2_how-to/guides/ollama_Backend_Integration_Guide.md`.
 -   **Runtime Operation**
     - Launch stack via
         `./fluxibri up --non-interactive --quick --profile energy`.
@@ -294,9 +294,9 @@ flowchart LR
 
 # # References
 
--   `docs/technical/architecture/Multi_Backend_Strategy.md` -
+-   `docs/4_explanation/architecture/Multi_Backend_Strategy.md` -
     foundational multi-backend design.
--   `docs/technical/architecture/Worker_Architecture_Status.md` - worker
+-   `docs/4_explanation/architecture/Worker_Architecture_Status.md` - worker
     lifecycle details relevant to scheduler changes.
 -   ollama project: https://github.com/mudler/ollama
 -   Ollama project: https://github.com/ollama/ollama

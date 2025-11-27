@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_doctor.md## fluxibri doctor
+docs/3_reference/generated/cli/fluxibri_doctor.md## fluxibri doctor
 
 Run environment diagnostics and auto-fix common issues
 

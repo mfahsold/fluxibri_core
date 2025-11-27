@@ -504,7 +504,7 @@ Qwen2.5-1.5B-Instruct **Prompt:** "What is Python?"
 -   **Supported Models:** Qwen, MiniCPM, Llama, SmolLM2, InternVL
 -   **Circuit Breaker Pattern:**
     https://en.wikipedia.org/wiki/Circuit_breaker_design_pattern
--   **Fluxibri Architecture:** `/docs/technical/architecture/`
+-   **Fluxibri Architecture:** `/docs/4_explanation/architecture/`
 
 ------------------------------------------------------------------------
 
@@ -513,7 +513,7 @@ Qwen2.5-1.5B-Instruct **Prompt:** "What is Python?"
 -   **Backend Interface:** `pkg/worker/backends/interface.go`
 -   **Hybrid Worker Tests:** `scripts/test/test_hybrid_worker.py`
 -   **Configuration Guide:**
-    `docs/technical/guides/Config_Pattern_Comparison.md`
+    `docs/2_how-to/guides/Config_Pattern_Comparison.md`
 -   **Deployment Guide:** `docs/how-to/deploy/AX8850_NPU_QUICK_START.md`
 
 ------------------------------------------------------------------------

@@ -312,6 +312,6 @@ docker compose down && docker compose up -d
 ## References
 
 - **Full Guide**: `docs/how-to/deploy/Multinode_RPi5_Setup_Guide.md`
-- **Architecture**: `docs/technical/architecture/Multinode_Architecture.md`
+- **Architecture**: `docs/4_explanation/architecture/Multinode_Architecture.md`
 - **RPi5 Setup**: `docs/how-to/deploy/Raspberry_Pi_5_Setup.md`
 - **TLS Setup**: `scripts/ops/setup_tls.sh`

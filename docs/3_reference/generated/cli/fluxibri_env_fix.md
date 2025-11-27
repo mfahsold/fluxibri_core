@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_env_fix.md## fluxibri env fix
+docs/3_reference/generated/cli/fluxibri_env_fix.md## fluxibri env fix
 
 Normalize and persist env to .env.local
 

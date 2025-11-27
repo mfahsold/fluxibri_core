@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_api_chat.md## fluxibri api chat
+docs/3_reference/generated/cli/fluxibri_api_chat.md## fluxibri api chat
 
 Send a chat prompt via the API server
 

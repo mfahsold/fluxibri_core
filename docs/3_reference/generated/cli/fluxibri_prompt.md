@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_prompt.md## fluxibri prompt
+docs/3_reference/generated/cli/fluxibri_prompt.md## fluxibri prompt
 
 Send a prompt to the orchestrator
 

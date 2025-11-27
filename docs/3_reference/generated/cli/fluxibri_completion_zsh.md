@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_completion_zsh.md## fluxibri completion zsh
+docs/3_reference/generated/cli/fluxibri_completion_zsh.md## fluxibri completion zsh
 
 Generate zsh completion
 

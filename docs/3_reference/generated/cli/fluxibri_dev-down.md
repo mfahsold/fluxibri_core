@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_dev-down.md## fluxibri dev-down
+docs/3_reference/generated/cli/fluxibri_dev-down.md## fluxibri dev-down
 
 Gracefully stop Dev Up processes and cleanup
 

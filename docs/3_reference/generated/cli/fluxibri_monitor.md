@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_monitor.md## fluxibri monitor
+docs/3_reference/generated/cli/fluxibri_monitor.md## fluxibri monitor
 
 Monitor service health and status
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_install.md## fluxibri install
+docs/3_reference/generated/cli/fluxibri_install.md## fluxibri install
 
 Install required packages
 

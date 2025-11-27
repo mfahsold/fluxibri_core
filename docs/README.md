@@ -1,0 +1,57 @@
+---
+title: "Fluxibri Documentation"
+summary: Central hub for all Fluxibri project documentation
+updated: 2025-11-27
+---
+
+# Fluxibri Documentation
+
+Welcome to the Fluxibri documentation. We follow the [Diátaxis](https://diataxis.fr/) framework to organize our content into four distinct types, plus development and business sections.
+
+## 📚 Documentation Structure
+
+### [1. Tutorials](1_tutorials/)
+**Learning-oriented**: Step-by-step lessons to get you started.
+- [Quickstart (TL;DR)](1_tutorials/quickstart_tldr.md)
+- [Complete Setup Guide](1_tutorials/complete_setup_guide.md)
+
+### [2. How-To Guides](2_how-to/)
+**Problem-oriented**: Practical steps to solve specific problems.
+- [Configuration](2_how-to/configure/)
+- [Deployment](2_how-to/deploy/)
+- [Operations](2_how-to/ops/)
+
+### [3. Reference](3_reference/)
+**Information-oriented**: Technical descriptions and specifications.
+- [API Reference](3_reference/api/)
+- [CLI Commands](3_reference/cli/)
+- [Configuration Options](3_reference/configuration/)
+
+### [4. Explanation](4_explanation/)
+**Understanding-oriented**: Background knowledge and concepts.
+- [Architecture](4_explanation/architecture/)
+- [Core Concepts](4_explanation/concepts/)
+
+---
+
+## 🛠️ Project Context
+
+### [5. Development](5_development/)
+Guides for contributors and developers working on Fluxibri.
+- [Contributing](5_development/contributing/)
+- [Testing](5_development/testing/)
+- [Plans & ADRs](5_development/plans/)
+
+### [6. Business & Strategy](6_business/)
+Business requirements, legal docs, and strategic planning.
+- [Product Requirements (PRD)](6_business/Product_Requirements_Document.md)
+- [Use Cases](6_business/use_cases/)
+- [Legal](6_business/legal/)
+
+### [7. Archive](7_archive/)
+Historical documents and deprecated content.
+
+## 🔍 Search & Navigation
+
+- **[Index](index.md)**: Full documentation index.
+- **[Search](search.md)**: (If available)

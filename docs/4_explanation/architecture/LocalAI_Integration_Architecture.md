@@ -373,7 +373,7 @@ logging.Logger.Sugar().Infof("ollama WebUI available at http://localhost:8100/ol
     `pkg/llm_service/legacy/`
 2.  ⏳ Update build tags to disable CGO by default
 3.  ⏳ Document archive rationale in
-    `docs/technical/architecture/Legacy_llama_cpp.md`
+    `docs/4_explanation/architecture/Legacy_llama_cpp.md`
 4.  ⏳ Add fallback script: `scripts/enable_legacy_llamacpp.sh` (if
     users need it)
 
@@ -546,7 +546,7 @@ stopwords:
 -   [ ] Architecture doc (this file)
 -   [ ] User migration guide
     (`docs/how-to/migrate/ollama_Migration.md`)
--   [ ] API reference (`docs/technical/reference/ollama_API.md`)
+-   [ ] API reference (`docs/3_reference/ollama_API.md`)
 -   [ ] Troubleshooting guide (`docs/troubleshooting/ollama_Issues.md`)
 
 ------------------------------------------------------------------------
@@ -584,7 +584,7 @@ full stack startup
 -   **Worker Abstraction**:
     `docs/general/archive/implementation_summaries_november_2025/IMPLEMENTATION_SUMMARY_worker_abstraction.md`
 -   **Multi-Backend Strategy**:
-    `docs/technical/architecture/Multi_Backend_Strategy.md`
+    `docs/4_explanation/architecture/Multi_Backend_Strategy.md`
 -   **Energy Profiles**: `pkg/warpstore/energy/profile.go`
 
 ------------------------------------------------------------------------

@@ -522,7 +522,7 @@ User sees "⏱️ small: 25s / 30s (5s remaining) @ 1.8 tps"
 
 -   [x] Create `Status_Streaming_Architecture.md` (this file)
 -   [ ] Update `AGENTS.md`: Add status system troubleshooting section
--   [ ] Update `docs/technical/guides/Debugging_Guide.md`: Add HUD
+-   [ ] Update `docs/2_how-to/guides/Debugging_Guide.md`: Add HUD
     interpretation
 -   [ ] Create `docs/user/CLI_Status_Reference.md`: Event catalog with
     examples

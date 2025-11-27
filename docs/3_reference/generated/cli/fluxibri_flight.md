@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_flight.md## fluxibri flight
+docs/3_reference/generated/cli/fluxibri_flight.md## fluxibri flight
 
 Runtime flight recorder tools (Go 1.25+)
 

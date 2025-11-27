@@ -33,7 +33,7 @@
    - Multi-service ingress rules
 
 ### ⚙️ **Configuration Management**
-1. [Environment Configuration Guide](../../technical/guides/Config_Pattern_Comparison.md)
+1. [Environment Configuration Guide](../../2_how-to/guides/Config_Pattern_Comparison.md)
    - Configuration hierarchy (.env → .env.local → ENV)
    - DRY principles (Phase 1.1 completed)
    - New variables added in Phase 1.2
@@ -283,9 +283,9 @@ Custom dashboards:
 ## 📚 Related Documentation
 
 ### **Technical Guides**
-- [`Config_Pattern_Comparison.md`](../../technical/guides/Config_Pattern_Comparison.md)
-- [`GPU_Offload_Adreno_OpenCL_Fix.md`](../../technical/guides/GPU_Offload_Adreno_OpenCL_Fix.md)
-- [`Multi_Backend_Strategy.md`](../../technical/architecture/Multi_Backend_Strategy.md)
+- [`Config_Pattern_Comparison.md`](../../2_how-to/guides/Config_Pattern_Comparison.md)
+- [`GPU_Offload_Adreno_OpenCL_Fix.md`](../../2_how-to/guides/GPU_Offload_Adreno_OpenCL_Fix.md)
+- [`Multi_Backend_Strategy.md`](../../4_explanation/architecture/Multi_Backend_Strategy.md)
 
 ### **Audit Reports**
 - [`INFRASTRUCTURE_AUDIT_2025_11_09.md`](../../../INFRASTRUCTURE_AUDIT_2025_11_09.md) - Complete analysis

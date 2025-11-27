@@ -6,7 +6,7 @@ updated: 2025-11-11
 
 > **Legacy Notice (2025-11-11):** Fluxibri now routes production
 > inference through the **KubeAI gateway** (see
-> `docs/technical/architecture/ARCHITECTURE_CURRENT.md`). This document
+> `docs/4_explanation/architecture/ARCHITECTURE_CURRENT.md`). This document
 > is preserved only for reference. For a complete list of legacy llm-d
 > materials, consult `docs/legacy/llm-d/README.md`.
 

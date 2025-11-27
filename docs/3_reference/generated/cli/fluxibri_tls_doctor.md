@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_tls_doctor.md## fluxibri tls doctor
+docs/3_reference/generated/cli/fluxibri_tls_doctor.md## fluxibri tls doctor
 
 Inspect TLS configuration and connectivity
 

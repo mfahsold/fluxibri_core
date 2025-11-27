@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_voice_transcribe.md## fluxibri voice transcribe
+docs/3_reference/generated/cli/fluxibri_voice_transcribe.md## fluxibri voice transcribe
 
 Send an audio file for transcription (tries VoiceService, falls back to orchestrator)
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_completion_fish.md## fluxibri completion fish
+docs/3_reference/generated/cli/fluxibri_completion_fish.md## fluxibri completion fish
 
 Generate fish completion
 

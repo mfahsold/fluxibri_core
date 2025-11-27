@@ -353,8 +353,8 @@ effective)
 -   `pkg/orchestrator/parallel_orchestrator.go` (479 lines)
 -   `pkg/orchestrator/neural_synthesizer.go` (480 lines)
 -   `pkg/latent/compute_intensive.go` (300 lines)
--   `docs/technical/analysis/Neural_Synthesis_Performance.md`
--   `docs/technical/architecture/Parallel_Orchestration.md` (this file)
+-   `docs/7_archive/analysis/Neural_Synthesis_Performance.md`
+-   `docs/4_explanation/architecture/Parallel_Orchestration.md` (this file)
 
 # ## Modified Files:
 

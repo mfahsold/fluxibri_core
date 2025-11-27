@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_env_example.md## fluxibri env example
+docs/3_reference/generated/cli/fluxibri_env_example.md## fluxibri env example
 
 Write/update .env.local.example
 

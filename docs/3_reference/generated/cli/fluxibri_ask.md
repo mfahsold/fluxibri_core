@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_ask.md## fluxibri ask
+docs/3_reference/generated/cli/fluxibri_ask.md## fluxibri ask
 
 Ask the orchestrator a question
 

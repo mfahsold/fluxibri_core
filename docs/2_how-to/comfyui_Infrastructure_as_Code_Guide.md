@@ -111,7 +111,7 @@ Keep this snippet in sync with the K3s manifest so feature flags behave identica
 
 ## 📚 References
 
-- [KEDA HTTP Add-on Migration to NGINX](../technical/guides/KEDA_HTTP_Addon_Migration_NGINX.md)
+- [KEDA HTTP Add-on Migration to NGINX](../2_how-to/guides/KEDA_HTTP_Addon_Migration_NGINX.md)
 - [K3s Scale-to-Zero Comparison](../K3S_SCALE_TO_ZERO_COMPARISON_2025_11_12.md) – rationale for hybrid scaling strategy.
 - [`scripts/cluster/comfyui_start.sh`](../../scripts/cluster/comfyui_start.sh) – documented operational runbook.
 - [`scripts/test_comfyui_quick.sh`](../../scripts/test_comfyui_quick.sh) – quick validation harness.

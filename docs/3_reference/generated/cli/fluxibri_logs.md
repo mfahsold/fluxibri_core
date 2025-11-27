@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_logs.md## fluxibri logs
+docs/3_reference/generated/cli/fluxibri_logs.md## fluxibri logs
 
 Stream orchestrator, worker and retriever logs (TUI or stdout)
 

@@ -785,11 +785,11 @@ docker compose logs -f orchestrator | grep -E "(ERROR|WARN|INFO)"
 # # Related Documentation
 
 -   **Troubleshooting Guide**:
-    `docs/technical/guides/Troubleshooting_Production.md`
+    `docs/2_how-to/guides/Troubleshooting_Production.md`
 -   **Error Handling Runbook**:
     `docs/operations/Error_Handling_Runbook.md`
 -   **Understanding Error Classification**:
-    `docs/technical/guides/Understanding_Error_Classification.md`
+    `docs/2_how-to/guides/Understanding_Error_Classification.md`
 -   **Circuit Breaker Implementation**: `pkg/circuit/breaker.go`
 -   **Error Classification System**: `pkg/orchestrator/errors.go`
 

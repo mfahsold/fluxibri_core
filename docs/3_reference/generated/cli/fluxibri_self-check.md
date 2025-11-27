@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_self-check.md## fluxibri self-check
+docs/3_reference/generated/cli/fluxibri_self-check.md## fluxibri self-check
 
 Verify Redis, Retriever and Orchestrator health
 

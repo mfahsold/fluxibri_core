@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_voice.md## fluxibri voice
+docs/3_reference/generated/cli/fluxibri_voice.md## fluxibri voice
 
 Voice transcription helpers
 

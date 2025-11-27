@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_check.md## fluxibri check
+docs/3_reference/generated/cli/fluxibri_check.md## fluxibri check
 
 Verify required tools and settings
 

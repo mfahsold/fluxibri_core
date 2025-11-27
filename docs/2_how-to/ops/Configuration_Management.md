@@ -218,6 +218,6 @@ docker logs fluxibri-orchestrator-1 --tail=20
 
 ## See Also
 
-- [Config Pattern Comparison](../technical/guides/Config_Pattern_Comparison.md) - Viper vs. os.Getenv() examples
+- [Config Pattern Comparison](../2_how-to/guides/Config_Pattern_Comparison.md) - Viper vs. os.Getenv() examples
 - [Docker Service Networking](../how-to/deploy/Docker_Service_Networking.md) - Container-specific env var overrides
 - [AGENTS.md](../../AGENTS.md) - AI assistant guidelines for configuration management

@@ -209,7 +209,7 @@ When creating new scripts that need architecture detection:
 -   ThinkPad T14s Gen 6, Raspberry Pi 5, Apple Silicon
 -   Official llama.cpp Docker images **not available** for ARM64
 -   Must build llama-server locally (see
-    `docs/technical/guides/ARM64_LlamaServer_Setup.md`)
+    `docs/2_how-to/guides/ARM64_LlamaServer_Setup.md`)
 -   SIMD support: NEON (4× speedup vs scalar)
 -   LTO disabled by default due to upstream crashes
 

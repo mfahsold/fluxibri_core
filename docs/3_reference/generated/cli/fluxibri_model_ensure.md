@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_model_ensure.md## fluxibri model ensure
+docs/3_reference/generated/cli/fluxibri_model_ensure.md## fluxibri model ensure
 
 Ensure models from .env or MODELS_FILE exist locally
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_build.md## fluxibri build
+docs/3_reference/generated/cli/fluxibri_build.md## fluxibri build
 
 Build container images
 

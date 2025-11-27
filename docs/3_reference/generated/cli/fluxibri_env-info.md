@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_env-info.md## fluxibri env-info
+docs/3_reference/generated/cli/fluxibri_env-info.md## fluxibri env-info
 
 Print environment details
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_bootstrap-worker.md## fluxibri bootstrap-worker
+docs/3_reference/generated/cli/fluxibri_bootstrap-worker.md## fluxibri bootstrap-worker
 
 Bootstrap a worker node
 

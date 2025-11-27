@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_dev-up.md## fluxibri dev-up
+docs/3_reference/generated/cli/fluxibri_dev-up.md## fluxibri dev-up
 
 Start Redis and worker processes
 

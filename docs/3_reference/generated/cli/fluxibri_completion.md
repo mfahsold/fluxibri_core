@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_completion.md## fluxibri completion
+docs/3_reference/generated/cli/fluxibri_completion.md## fluxibri completion
 
 Generate shell completion scripts
 

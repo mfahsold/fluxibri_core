@@ -706,4 +706,4 @@ spec:
 
 ---
 
-**Document Maintenance**: This document is versioned alongside Fluxibri releases. For corrections or additions, submit PRs to `docs/technical/architecture/ARCHITECTURE_PRODUCTION_v0.md` with rationale in commit message.
+**Document Maintenance**: This document is versioned alongside Fluxibri releases. For corrections or additions, submit PRs to `docs/4_explanation/architecture/ARCHITECTURE_PRODUCTION_v0.md` with rationale in commit message.

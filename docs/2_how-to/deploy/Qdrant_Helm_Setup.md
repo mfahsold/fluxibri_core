@@ -111,4 +111,4 @@ snapshotRestoration:
 
 - Wire the retriever service to accept `QDRANT_ENDPOINT` / `QDRANT_API_KEY` from Viper and add feature flags for phased rollout.
 - Extend the CI integration suite to spin up a disposable Qdrant via `helm template` + `kind` for regression tests.
-- Update `docs/technical/guides/Context_Builder_Workflow.md` once Warp-Core reads from Qdrant collections by default.
+- Update `docs/2_how-to/guides/Context_Builder_Workflow.md` once Warp-Core reads from Qdrant collections by default.

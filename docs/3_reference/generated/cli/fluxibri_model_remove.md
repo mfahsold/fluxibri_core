@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_model_remove.md## fluxibri model remove
+docs/3_reference/generated/cli/fluxibri_model_remove.md## fluxibri model remove
 
 Remove model file
 

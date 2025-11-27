@@ -118,7 +118,7 @@ Fluxibri exposes a planner tool named `web.research` behind the feature
 flag `WEB_RESEARCH_ENABLED`. When enabled, the orchestrator augments
 retrieval results with Brave/SearxNG snippets if the primary store
 returns thin context (see
-`docs/technical/plans/Web_Research_MVP_Plan.md`). Focus-mode snippets
+`docs/5_development/plans/Web_Research_MVP_Plan.md`). Focus-mode snippets
 are cached in a Warp-backed store with TTL/deduplication so healthy
 turns can reuse fresh context without hitting upstream quotas.
 

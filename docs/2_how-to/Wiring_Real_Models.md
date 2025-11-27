@@ -198,7 +198,7 @@ AX8850 NPU:
 3.  Load ONNX model instead of GGUF
 4.  Get 2-5x speedup on NPU
 
-See: `/docs/technical/NPU_Acceleration_Setup.md` (coming soon)
+See: `/docs/2_how-to/NPU_Acceleration_Setup.md` (coming soon)
 
 ------------------------------------------------------------------------
 

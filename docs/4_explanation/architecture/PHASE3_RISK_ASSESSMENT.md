@@ -484,7 +484,7 @@ experimental
 **Solution 1**: Pin Gateway API version in documentation
 
 ``` markdown
-# docs/technical/guides/Prerequisites.md
+# docs/2_how-to/guides/Prerequisites.md
 
 # # Gateway API Version
 

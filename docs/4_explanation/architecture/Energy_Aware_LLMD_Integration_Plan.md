@@ -829,7 +829,7 @@ docker logs fluxibri-orchestrator-1 | grep "Registered.*backend"
 
 # ## Internal Documentation
 
--   `docs/technical/architecture/Multi_Backend_Strategy.md` (600+ lines)
+-   `docs/4_explanation/architecture/Multi_Backend_Strategy.md` (600+ lines)
 -   `docs/testing/Multi_Backend_Test_Plan.md` (21 tests)
 -   `docs/how-to/deploy/OPEN_WEBUI_LOCAL_SETUP.md` (user guide)
 -   `pkg/orchestrator/backend_selector.go` (existing implementation)

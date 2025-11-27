@@ -537,7 +537,7 @@ See: `docs/how-to/deploy/Open_WebUI_Integration_Roadmap.md` (to be created)
 - Tool Library: https://openwebui.com/tools
 
 **Fluxibri Documentation:**
-- Configuration Guide: `docs/technical/guides/Open_WebUI_Configuration_Guide.md`
+- Configuration Guide: `docs/2_how-to/guides/Open_WebUI_Configuration_Guide.md`
 - KubeAI Integration: `docs/how-to/deploy/Open_WebUI_KubeAI_Configuration_Guide.md`
 - UX Optimization: `docs/how-to/deploy/Open_WebUI_UX_Optimization_Settings.md`
 

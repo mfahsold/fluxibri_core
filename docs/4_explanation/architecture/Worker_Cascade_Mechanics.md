@@ -203,9 +203,9 @@ penalties or refresh the worker models.
 
 # # 📚 Related Material
 
--   `docs/technical/architecture/Worker_Cascade_Architecture.md`
+-   `docs/4_explanation/architecture/Worker_Cascade_Architecture.md`
     (overview)
--   `docs/technical/architecture/cascade_metrics_quick_ref.md` (one-page
+-   `docs/4_explanation/architecture/cascade_metrics_quick_ref.md` (one-page
     cheatsheet)
 -   `pkg/orchestrator/worker_cascade.go` and
     `pkg/orchestrator/query_complexity.go`

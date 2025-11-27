@@ -140,7 +140,7 @@ Local HTTP backends (Ollama for smoke tests)
 - Listens on `:8100`, mirrors OpenAI schema, enforces optional API keys.
 - Maintains compatibility tests via `tests/integration/streaming_test.go`.
 - Automatically rewrites legacy `llmd-*` models to their configured
-  equivalents under KubeAI (see `docs/technical/guides/Model_Name_Mapping.md`).
+  equivalents under KubeAI (see `docs/2_how-to/guides/Model_Name_Mapping.md`).
 
 ### Orchestrator
 

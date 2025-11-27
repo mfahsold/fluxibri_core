@@ -8,7 +8,7 @@ estimation model**:
 3.  **Backend Ranking** → Optimal selection based on priority
 
 This document describes the complete architecture for Energy Header
-support (see `docs/technical/guides/Energy_API_Headers.md` for HTTP
+support (see `docs/2_how-to/guides/Energy_API_Headers.md` for HTTP
 specification).
 
 ------------------------------------------------------------------------
@@ -430,8 +430,8 @@ adjust weights based on error - Per-user/per-query customization
 # # References
 
 **Related Documentation**: -
-`docs/technical/guides/Energy_API_Headers.md` - HTTP specification -
-`docs/technical/architecture/Multi_Backend_Strategy.md` - Backend
+`docs/2_how-to/guides/Energy_API_Headers.md` - HTTP specification -
+`docs/4_explanation/architecture/Multi_Backend_Strategy.md` - Backend
 architecture - `pkg/orchestrator/backend_selector.go` - Implementation -
 `pkg/orchestrator/energy_estimation.go` - Estimation formulas
 

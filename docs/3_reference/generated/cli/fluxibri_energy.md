@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_energy.md## fluxibri energy
+docs/3_reference/generated/cli/fluxibri_energy.md## fluxibri energy
 
 Energy policy helpers
 

@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_install_stack.md## fluxibri install stack
+docs/3_reference/generated/cli/fluxibri_install_stack.md## fluxibri install stack
 
 Consolidated build + runtime installer (docker|k3s)
 

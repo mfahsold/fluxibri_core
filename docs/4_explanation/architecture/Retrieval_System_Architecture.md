@@ -1225,6 +1225,6 @@ Benchmarks: `pkg/metrics/integration_bench_test.go` (production-scale
 tests)
 
 **Documentation**: - Quality Analysis:
-`docs/technical/analysis/Retrieval_Quality_Analysis.md` - Benchmark
-Results: `docs/technical/analysis/Production_Benchmark_Results.md` -
+`docs/7_archive/analysis/Retrieval_Quality_Analysis.md` - Benchmark
+Results: `docs/7_archive/analysis/Production_Benchmark_Results.md` -
 AGENTS.md: Integration specifics, reranking configuration

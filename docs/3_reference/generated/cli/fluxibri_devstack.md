@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_devstack.md## fluxibri devstack
+docs/3_reference/generated/cli/fluxibri_devstack.md## fluxibri devstack
 
 Run prerequisite checks and start the dev stack
 

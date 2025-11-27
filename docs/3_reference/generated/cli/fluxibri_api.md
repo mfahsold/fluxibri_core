@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_api.md## fluxibri api
+docs/3_reference/generated/cli/fluxibri_api.md## fluxibri api
 
 Interact with OpenAI bridge
 

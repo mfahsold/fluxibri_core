@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_version.md## fluxibri version
+docs/3_reference/generated/cli/fluxibri_version.md## fluxibri version
 
 Print CLI version
 

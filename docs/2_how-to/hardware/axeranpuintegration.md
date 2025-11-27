@@ -275,7 +275,7 @@ Once that’s in place, you can run your actual Axera inference test and check t
 
 When you’re happy with the first tests, I’d capture this as a tech note in this repo so infra + KubeAI are tied together:
 
-**File suggestion:** `docs/technical/guides/KubeAI_Axera_ResourceProfiles.md`
+**File suggestion:** `docs/2_how-to/guides/KubeAI_Axera_ResourceProfiles.md`
 
 Content outline:
 

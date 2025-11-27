@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_wol.md## fluxibri wol
+docs/3_reference/generated/cli/fluxibri_wol.md## fluxibri wol
 
 Wake a worker via orchestrator (magic packet)
 

@@ -50,7 +50,7 @@ The sample config (`examples/claude-router/fluxibri-config.json`) ships with thr
 
 Routing defaults:
 
-- `default`: `fluxibri,llmd-coding` (maps to the coding-tier router already described in [docs/technical/guides/Model_Name_Mapping.md](../../technical/guides/Model_Name_Mapping.md))
+- `default`: `fluxibri,llmd-coding` (maps to the coding-tier router already described in [docs/2_how-to/guides/Model_Name_Mapping.md](../../2_how-to/guides/Model_Name_Mapping.md))
 - `background`: `ollama,mixtral:8x7b-instruct` for cheap asynchronous work
 - `think`: `fluxibri,llmd-big` for multi-step reasoning
 - `longContext`: `openrouter,anthropic/claude-opus-4.1` kicks in past 60 k tokens
@@ -71,7 +71,7 @@ You can tweak these entries with `ccr model` (interactive CLI) or by editing `~/
 - **Keep Claude Code current** – Re-run `npm install -g @anthropic-ai/claude-code` or the official installer; the CLI publishes frequent fixes for MCP/tooling.[^5]
 - **Update router + config** – Re-run `./scripts/setup/setup_claude_router.sh` whenever `.env` changes ports, or when you pull new upstream router releases.
 - **Refresh models** – Use `docker exec fluxibri-ollama-1 ollama pull command-r:35b-instruct` for local coding upgrades and keep OpenRouter credit balances healthy for Sonnet/Opus peaks.
-- **Document overrides** – When you change routing defaults (for example, pointing `think` at a Petals worker), document it alongside `docs/technical/guides/Model_Name_Mapping.md` to keep operators aligned.
+- **Document overrides** – When you change routing defaults (for example, pointing `think` at a Petals worker), document it alongside `docs/2_how-to/guides/Model_Name_Mapping.md` to keep operators aligned.
 
 ## References
 

@@ -506,6 +506,6 @@ docker logs fluxibri-vllm-1 --tail=100
 -   **Complete Setup Guide**:
     `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`
 -   **Kubernetes Architecture**:
-    `docs/technical/architecture/Kubernetes_Architecture.md`
+    `docs/4_explanation/architecture/Kubernetes_Architecture.md`
 -   **vLLM Adapter**: `pkg/backend/vllm/README.md`
 -   **AGENTS.md**: `AGENTS.md` → Backend configuration patterns

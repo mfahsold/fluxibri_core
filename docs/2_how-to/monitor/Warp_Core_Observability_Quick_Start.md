@@ -379,9 +379,9 @@ After observability is deployed:
 
 ## 🔗 **Related Documentation**
 
-- **Full Dashboard Guide**: `docs/technical/guides/Warp_Core_Metrics_Dashboard_Guide.md`
-- **Benchmark Suite**: `docs/technical/guides/Warp_Core_Performance_Benchmark_Suite.md`
-- **Code Review**: `docs/technical/reviews/Phase_14_Code_Review_Final_Summary.md`
+- **Full Dashboard Guide**: `docs/2_how-to/guides/Warp_Core_Metrics_Dashboard_Guide.md`
+- **Benchmark Suite**: `docs/2_how-to/guides/Warp_Core_Performance_Benchmark_Suite.md`
+- **Code Review**: `docs/7_archive/reviews/Phase_14_Code_Review_Final_Summary.md`
 - **Quick Reference**: `QUICK_REFERENCE_PHASE_17_REVIEW.md`
 
 ---

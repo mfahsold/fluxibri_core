@@ -371,7 +371,7 @@ kubectl port-forward -n kubeai-system svc/open-webui 3000:8080
 ## References
 
 - **Open WebUI Arena Docs:** https://docs.openwebui.com/features/
-- **Fluxibri Tier Logic:** `docs/technical/architecture/Multi_Backend_Strategy.md`
+- **Fluxibri Tier Logic:** `docs/4_explanation/architecture/Multi_Backend_Strategy.md`
 - **RLHF Monitoring:** `scripts/monitor_rlhf_feedback.sh`
 - **Quick Wins Guide:** `docs/how-to/deploy/Open_WebUI_Quick_Wins_Phase_1_5.md`
 

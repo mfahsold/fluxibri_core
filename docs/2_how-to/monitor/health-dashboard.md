@@ -308,9 +308,9 @@ data - Update Grafana dashboards
 -   [Problem Diagnosis](../troubleshoot/problem-diagnosis.md)
 -   [Performance Tuning](../scale/workload-balancing.md)
 -   [System
-    Architecture](../../../technical/concepts/highlevelarchitecture.md)
+    Architecture](../../../4_explanation/concepts/highlevelarchitecture.md)
 -   [Configuration
-    Reference](../../../technical/reference/Environment_Variables.md)
+    Reference](../../../3_reference/Environment_Variables.md)
 
 ------------------------------------------------------------------------
 

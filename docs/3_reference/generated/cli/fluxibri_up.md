@@ -1,4 +1,4 @@
-docs/technical/reference/generated/cli/fluxibri_up.md## fluxibri up
+docs/3_reference/generated/cli/fluxibri_up.md## fluxibri up
 
 Launch the Fluxibri TUI for managing the dev stack
 
