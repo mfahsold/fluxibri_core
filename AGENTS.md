@@ -45,6 +45,101 @@ This document is the single source of truth for AI/LLM agents contributing to Fl
 - When you complete a backlog item, update `docs/general/backlog.md` (mark with `✔`) and follow the archive policy if used (`docs/general/archive/backlog_archive.md`).
 - Keep commit messages scoped and imperative; include the ticket ID when relevant. See `docs/contributing/Commit_Guidelines.md`.
 
+## Documentation Updates (MANDATORY - ONGOING WITH EVERY TASK)
+
+**CRITICAL**: Documentation is NOT a separate task - it is PART OF every task completion.
+
+### Rules
+
+1. **Update documentation IMMEDIATELY** after completing any task that:
+   - Changes architecture or design decisions
+   - Adds/modifies/removes features or services
+   - Changes deployment procedures or configuration
+   - Fixes bugs that require procedural changes
+   - Updates dependencies or third-party integrations
+
+2. **Documentation must be updated IN THE SAME SESSION** as the code/config changes:
+   - ❌ WRONG: "Complete feature → Mark task done → Document later"
+   - ✅ RIGHT: "Complete feature → Update docs → Mark task done"
+
+3. **Required documentation updates per task type**:
+
+   | Task Type | Required Docs |
+   |-----------|---------------|
+   | New Feature | - README in feature directory<br>- Integration guide (if applicable)<br>- API docs (if exposed)<br>- User guide update<br>- CHANGELOG.md entry |
+   | Bug Fix | - Troubleshooting section update<br>- FAQ update (if user-facing)<br>- CHANGELOG.md entry |
+   | Architecture Change | - Architecture docs update<br>- Deployment guide update<br>- Migration guide (if needed)<br>- CHANGELOG.md entry |
+   | Configuration Change | - Configuration reference update<br>- .env.example update<br>- Setup guide update<br>- CHANGELOG.md entry |
+   | Infrastructure | - Deployment manifests README<br>- Operations guide<br>- Monitoring/troubleshooting guide<br>- CHANGELOG.md entry |
+
+4. **Documentation locations** (follow Diátaxis framework):
+   - **Tutorials** (`docs/1_tutorials/`): Step-by-step learning-oriented guides
+   - **How-to Guides** (`docs/2_how-to/`): Task-oriented, problem-solving guides
+   - **Reference** (`docs/3_reference/`): Technical descriptions, API docs
+   - **Explanation** (`docs/4_explanation/`): Understanding-oriented, conceptual
+   - **Development** (`docs/5_development/`): Developer guides, architecture
+   - **Business** (`docs/6_business/`): Product specs, roadmaps, concept docs
+   - **Archive** (`docs/7_archive/`): Deprecated/historical documentation
+
+5. **Front matter compliance**:
+   ```yaml
+   ---
+   title: "Clear Descriptive Title"
+   summary: One-sentence description of the document purpose
+   updated: YYYY-MM-DD  # Update this date with EVERY edit!
+   ---
+   ```
+
+6. **Customer-facing documentation** (products/, integrations/):
+   - Every integration MUST have README with:
+     - Overview & purpose
+     - Quick start (< 5 minutes)
+     - Configuration options
+     - Troubleshooting section
+     - Examples
+   - Every product MUST have:
+     - README with value proposition
+     - Installation guide
+     - User guide
+     - FAQ
+
+### Enforcement
+
+- Pre-commit hooks validate front matter on all Markdown files
+- CI/CD checks for missing documentation on new features (when implemented)
+- Task is NOT complete until documentation is updated
+- Pull requests require documentation section in description
+
+### Examples
+
+**Good workflow**:
+```
+1. Deploy Headscale
+2. Test deployment
+3. Update infrastructure/kubernetes/headscale/README.md
+4. Update docs/2_how-to/ops/Headscale_Setup.md
+5. Update CHANGELOG.md
+6. Mark task complete ✓
+```
+
+**Bad workflow**:
+```
+1. Deploy Headscale
+2. Mark task complete ✓  ❌ WRONG - docs not updated!
+3. (Documentation forgotten or delayed)
+```
+
+### Rationale
+
+**Why this matters for Fluxibri**:
+- **Self-Service customers** need complete docs to deploy independently
+- **Assisted Setup** requires clear guides for support team
+- **Turnkey** installations need handover documentation
+- **Open Source** reputation depends on documentation quality
+- **Future team members** need context for decisions
+
+Incomplete documentation = incomplete work.
+
 ## Pointers for AI Agents
 
 - Canonical instructions: this file (`AGENTS.md`).

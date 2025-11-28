@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headscale-config
+  namespace: headscale
+data:
+  config.yaml: |
+    ---
+    # Headscale configuration for Fluxibri
+
+    server_url: https://headscale.fluxibri.lan
+    listen_addr: 0.0.0.0:8080
+    metrics_listen_addr: 0.0.0.0:9090
+
+    # gRPC API for external integrations
+    grpc_listen_addr: 0.0.0.0:50443
+    grpc_allow_insecure: false
+
+    # Private key for WireGuard (will be generated on first start)
+    private_key_path: /var/lib/headscale/private.key
+    noise:
+      private_key_path: /var/lib/headscale/noise_private.key
+
+    # IP allocation for nodes (v0.23+ syntax)
+    prefixes:
+      v4: 100.64.0.0/10  # Tailscale-compatible CGNAT range
+      v6: fd7a:115c:a1e0::/48  # IPv6 prefix
+
+    # Database (v0.27+ syntax)
+    database:
+      type: postgres
+      postgres:
+        host: headscale-db.headscale.svc.cluster.local
+        port: 5432
+        name: headscale
+        user: headscale
+        pass: EeWQgeDRkCsw1y+DReqckLD9sSK8mD+j9Imp8OXkxk0=
+        max_open_conns: 10
+        max_idle_conns: 10
+        conn_max_idle_time_secs: 3600
+
+    # DNS (v0.23+ syntax)
+    dns:
+      magic_dns: true
+      base_domain: fluxibri.headscale
+      nameservers:
+        global:
+          - 1.1.1.1
+          - 1.0.0.1
+      search_domains: []
+
+    # DERP (relay servers for NAT traversal)
+    derp:
+      server:
+        enabled: false
+      urls:
+        - https://controlplane.tailscale.com/derpmap/default
+      auto_update_enabled: true
+      update_frequency: 24h
+
+    # Ephemeral nodes (disappear when disconnected)
+    ephemeral_node_inactivity_timeout: 30m
+
+    # Logging
+    log:
+      format: json
+      level: info
+
+    # Policy (ACLs) - v0.27+ HuJSON format
+    policy:
+      path: /etc/headscale/acl.hujson
+
+    # Unix socket for CLI
+    unix_socket: /var/run/headscale/headscale.sock
+    unix_socket_permission: "0770"
