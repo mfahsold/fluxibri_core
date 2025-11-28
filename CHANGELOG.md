@@ -11,6 +11,16 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **Infrastructure/Networking**: Deployed Headscale v0.27.1 for zero-trust mesh networking (2025-11-28)
+    - Successfully deployed Headscale v0.27.1 with PostgreSQL 16 backend on Kubernetes
+    - Fixed config migration issues from v0.23 (removed deprecated `oidc.strip_email_domain`, updated `database.postgres.*` structure, added required `policy.mode: file`)
+    - Fixed ACL policy syntax for v0.27.1 (HuJSON format, removed `*` wildcard from SSH `src` field)
+    - Created `fluxibri` user with reusable 24h pre-auth key for node onboarding
+    - Configured Traefik Ingress for external access (`headscale.fluxibri.lan`)
+    - Added comprehensive deployment documentation in `infrastructure/kubernetes/headscale/README.md`
+    - Total deployment time: ~30 minutes (3 config iterations to resolve v0.27.1 breaking changes)
+    - Next steps: Connect nodes, configure DNS records, setup TLS certificates
+
 -   **Docs/Architecture**: Refined ML model storage/routing plan to be hardware-aware (AMD RX 7900, Jetson, CPU/Pi) with MinIO-as-source-of-truth + NFS cache, added rationale/trade-offs and a future scale-out path (Longhorn/Ceph, distributed MinIO, new GPU nodes) in `deploy/k3s/ML_MODEL_STORAGE_AND_ROUTING.md`.
 -   **Config/Storage**: Added concrete manifests for shared RWX cache (`deploy/k3s/core/storage/nfs-models.yaml`) and single-node MinIO pinned to `codeai-fluxibriserver` (`deploy/k3s/apps/minio/minio.yaml`) so the documented plan is ready to apply.
 -   **Security/Secrets**: Added SOPS+age baseline (`.sops.yaml`, gitignore rules), a MinIO secret sample, and a how-to guide (`docs/how-to/security/SOPS_AGE_Secrets.md`) for encrypting Kubernetes secrets without leaking plaintext.

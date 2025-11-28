@@ -2,6 +2,17 @@
 
 **Self-hosted, Open-Source coordination server for WireGuard mesh networking**
 
+## Deployment Status
+
+✅ **Successfully Deployed** - 2025-11-28
+- **Version**: Headscale v0.27.1
+- **Database**: PostgreSQL 16
+- **Status**: Running (1/1 pods Ready)
+- **User Created**: `fluxibri` (ID: 1)
+- **Pre-Auth Key**: Saved in `PREAUTH_KEY.txt` (reusable, 24h expiry)
+- **Ingress**: `headscale.fluxibri.lan` (Traefik)
+- **Next Steps**: Connect nodes, configure DNS, setup TLS
+
 ## Overview
 
 This directory contains Kubernetes manifests for deploying Headscale in your Fluxibri cluster. Headscale is the open-source, self-hosted alternative to Tailscale's coordination server.

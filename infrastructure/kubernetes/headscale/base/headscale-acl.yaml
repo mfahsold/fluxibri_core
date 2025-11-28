@@ -6,58 +6,34 @@ metadata:
 data:
   acl.hujson: |
     // Headscale ACL Policy for Fluxibri (HuJSON format)
-    // Zero-Trust Network Access Control
-
+    // v0.27.1 compatible - simplified for initial deployment
     {
-      // Groups of users
+      // Groups - empty for now, will add users after first user creation
       "groups": {
-        "group:admin": ["*"]  // All users are admins for now
+        "group:admin": []
       },
 
       // Hosts (specific nodes or subnets)
       "hosts": {
-        "cluster-lan": "192.168.1.0/24",
-        "headscale-net": "100.64.0.0/10"
+        "cluster-lan": "192.168.1.0/24"
       },
 
       // Access Control Lists
       "acls": [
-        // Admin can access everything
+        // Allow all nodes to communicate with each other (permissive for initial setup)
         {
           "action": "accept",
-          "src": ["group:admin"],
+          "src": ["*"],
           "dst": ["*:*"]
-        },
-
-        // Allow all nodes to access cluster LAN subnet
-        {
-          "action": "accept",
-          "src": ["*"],
-          "dst": ["cluster-lan:*"]
-        },
-
-        // Allow inter-node communication on Headscale network
-        {
-          "action": "accept",
-          "src": ["*"],
-          "dst": ["headscale-net:*"]
         }
       ],
 
-      // SSH access rules (optional)
-      "ssh": [
-        {
-          "action": "accept",
-          "src": ["group:admin"],
-          "dst": ["*"],
-          "users": ["root", "matthias"]
-        }
-      ],
+      // SSH access rules (disabled for now - will configure after user creation)
+      "ssh": [],
 
-      // Tags for nodes (optional)
+      // Tags for nodes
       "tagOwners": {
-        "tag:cluster-node": ["group:admin"],
-        "tag:client-device": ["group:admin"],
-        "tag:subnet-router": ["group:admin"]
+        "tag:cluster-node": [],
+        "tag:client-device": []
       }
     }

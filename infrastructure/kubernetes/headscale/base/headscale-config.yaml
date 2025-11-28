@@ -5,32 +5,59 @@ metadata:
   namespace: headscale
 data:
   config.yaml: |
-    ---
-    # Headscale configuration for Fluxibri
+    # Headscale v0.27.1 Configuration for Kubernetes
+    # Based on official config-example.yaml
 
-    server_url: https://headscale.fluxibri.lan
+    # Server URL - external URL for clients to connect
+    server_url: http://headscale.fluxibri.lan:8080
+
+    # Listen addresses (0.0.0.0 for K8s)
     listen_addr: 0.0.0.0:8080
     metrics_listen_addr: 0.0.0.0:9090
-
-    # gRPC API for external integrations
     grpc_listen_addr: 0.0.0.0:50443
-    grpc_allow_insecure: false
+    grpc_allow_insecure: true  # Dev mode - use TLS in production
 
-    # Private key for WireGuard (will be generated on first start)
-    private_key_path: /var/lib/headscale/private.key
+    # Noise protocol (TS2021)
     noise:
       private_key_path: /var/lib/headscale/noise_private.key
 
-    # IP allocation for nodes (v0.23+ syntax)
+    # IP allocation prefixes (Tailscale-compatible ranges)
     prefixes:
-      v4: 100.64.0.0/10  # Tailscale-compatible CGNAT range
-      v6: fd7a:115c:a1e0::/48  # IPv6 prefix
+      v4: 100.64.0.0/10
+      v6: fd7a:115c:a1e0::/48
+      allocation: sequential
 
-    # Database (v0.27+ syntax)
+    # DERP relay configuration
+    derp:
+      server:
+        enabled: false  # Use Tailscale's public DERP servers
+        region_id: 999
+        region_code: "headscale"
+        region_name: "Headscale Embedded DERP"
+        verify_clients: true
+        stun_listen_addr: "0.0.0.0:3478"
+        private_key_path: /var/lib/headscale/derp_server_private.key
+        automatically_add_embedded_derp_region: true
+      urls:
+        - https://controlplane.tailscale.com/derpmap/default
+      paths: []
+      auto_update_enabled: true
+      update_frequency: 3h
+
+    disable_check_updates: false
+    ephemeral_node_inactivity_timeout: 30m
+
+    # Database configuration (PostgreSQL)
     database:
       type: postgres
+      debug: false
+      gorm:
+        prepare_stmt: true
+        parameterized_queries: true
+        skip_err_record_not_found: true
+        slow_threshold: 1000
       postgres:
-        host: headscale-db.headscale.svc.cluster.local
+        host: headscale-db
         port: 5432
         name: headscale
         user: headscale
@@ -38,38 +65,54 @@ data:
         max_open_conns: 10
         max_idle_conns: 10
         conn_max_idle_time_secs: 3600
+        ssl: false
 
-    # DNS (v0.23+ syntax)
+    # TLS configuration (disabled for internal K8s deployment)
+    acme_url: https://acme-v02.api.letsencrypt.org/directory
+    acme_email: ""
+    tls_letsencrypt_hostname: ""
+    tls_letsencrypt_cache_dir: /var/lib/headscale/cache
+    tls_letsencrypt_challenge_type: HTTP-01
+    tls_letsencrypt_listen: ":http"
+    tls_cert_path: ""
+    tls_key_path: ""
+
+    # Logging
+    log:
+      level: info
+      format: json
+
+    # Policy (ACLs) - v0.27+ requires HuJSON format
+    policy:
+      mode: file
+      path: /etc/headscale/acl.hujson
+
+    # DNS configuration
     dns:
       magic_dns: true
-      base_domain: fluxibri.headscale
+      base_domain: fluxibri.lan
       nameservers:
         global:
           - 1.1.1.1
           - 1.0.0.1
+      extra_records: []
       search_domains: []
 
-    # DERP (relay servers for NAT traversal)
-    derp:
-      server:
-        enabled: false
-      urls:
-        - https://controlplane.tailscale.com/derpmap/default
-      auto_update_enabled: true
-      update_frequency: 24h
+    # OIDC (disabled)
+    oidc:
+      only_start_if_oidc_is_available: false
+      issuer: ""
+      client_id: ""
+      client_secret: ""
+      scope: ["openid", "profile", "email"]
 
-    # Ephemeral nodes (disappear when disconnected)
-    ephemeral_node_inactivity_timeout: 30m
-
-    # Logging
-    log:
-      format: json
-      level: info
-
-    # Policy (ACLs) - v0.27+ HuJSON format
-    policy:
-      path: /etc/headscale/acl.hujson
+    # Logtail (disabled)
+    logtail:
+      enabled: false
 
     # Unix socket for CLI
     unix_socket: /var/run/headscale/headscale.sock
     unix_socket_permission: "0770"
+
+    # Randomize client port
+    randomize_client_port: false
