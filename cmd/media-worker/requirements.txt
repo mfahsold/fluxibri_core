@@ -1,0 +1,8 @@
+moviepy==1.0.3
+opencv-python-headless
+soundfile
+Pillow
+proglog
+tqdm
+scenedetect[opencv]
+requests
