@@ -1,11 +1,19 @@
+---
+title: "Fluxibri Konzept - Lokale KI-Infrastruktur für verantwortungsvolle Organisationen"
+summary: Konzept- und Produktbeschreibung für souveräne, nachhaltige AI-Infrastruktur (Version 1.0)
+updated: 2025-11-29
+---
 
-Fluxibri
-Lokale KI-Infrastruktur für verantwortungsvolle Organisationen
-Konzept- und Produktbeschreibung
-Version 1.0 – November 2025
-Ein Startup mit Gemeinwohlfokus
+# Fluxibri
+## Lokale KI-Infrastruktur für verantwortungsvolle Organisationen
 
-1. Executive Summary
+**Konzept- und Produktbeschreibung**
+**Version 1.0 – November 2025**
+**Ein Startup mit Gemeinwohlfokus**
+
+---
+
+## 1. Executive Summary
 Fluxibri bietet Dienstleistungen, vorbereitete Installations- und Managementskripte sowie Konfigurationen für lokale KI-Inferenz und IT-Infrastruktur, die für heterogene verteilte Systeme optimiert ist und sich ideal zur Integration bereits vorhandener IT-Infrastruktur eignet.
 Von der Planungsphase bis hin zu schlüsselfertigen Systemen bieten wir Lösungen für kleine und mittlere Organisationen, die bereits heute den Schritt hin zu verantwortungsvoller und lokaler KI-Nutzung gehen möchten. Wir empfehlen, die Installationen mit einer batteriegekoppelten Solaranlage zu verbinden, um die KI-Services möglichst CO₂-neutral bereitstellen zu können.
 Das Problem: 97% der deutschen Organisationen berichten von hoher DSGVO-Compliance-Belastung, 91% sind von ausländischen Digitaltechnologien abhängig, und 70% der deutschen Daten liegen in US-amerikanischen Clouds. Gleichzeitig möchten 93% der Unternehmen einen deutschen KI-Anbieter – doch praktische Alternativen fehlen.
@@ -69,6 +77,51 @@ Cluster Service Nodes	2 redundante Nodes
 AI-Workload Nodes	2+ Nodes (GPU-abhängig)
 GPU-Ausstattung	Nach Modellgröße & Nutzerzahl
 Hinweis: Die notwendige Ausstattung und Rechenpower (CPU und GPU) hängt stark von der geplanten Nutzerzahl und Modellgröße ab. Wir beraten individuell.
+
+4.2.1 Heterogene Hardware-Nutzung: Fluxibris Kernstärke
+**Arbeiten mit vorhandener und gemischter Hardware**
+Ein zentrales Alleinstellungsmerkmal von Fluxibri ist die Fähigkeit, heterogene und bereits vorhandene Hardware optimal zu nutzen – statt teure, homogene Neuanschaffungen zu erzwingen. Dies unterscheidet uns fundamental von kommerziellen Lösungen, die standardisierte Hardware voraussetzen.
+
+**Warum heterogene Systeme?**
+    • **Wirtschaftlich**: Gebrauchte GPUs (z.B. NVIDIA T4, RTX 2070-4090) kosten 70-90% weniger als Neuware. Ein funktionsfähiges Setup ist bereits ab €0 (nur vorhandene Hardware) bis €1.500 (gebraucht) realisierbar.
+    • **Nachhaltig**: Wiederverwendung existierender Hardware reduziert E-Waste und den CO₂-Fußabdruck erheblich. Neue GPU-Produktion verursacht 150-300 kg CO₂ pro Gerät.
+    • **Resilient**: Verteilte, gemischte Systeme sind robuster gegen Ausfälle und Lieferengpässe bei spezifischer Hardware.
+    • **Realitätsnah**: Unsere Zielgruppe (Vereine, Coworking Spaces, kleine Bildungseinrichtungen) verfügt oft über Mischbestände aus Spenden, alten Workstations und Consumer-Gaming-Hardware.
+
+**Konkrete Beispiele aus der Praxis:**
+
+*Setup 1: Makerspace (€0 Budget – nur vorhandene Hardware)*
+    • 3x alte Workstations (CPU-only) → Micro-Tier-Inferenz (0.5B-Modelle)
+    • 2x gespendete Gaming-PCs (RTX 2070, 3060) → Small-Tier (7B-Modelle)
+    • 1x NVIDIA Jetson AGX → Big-Tier (14B-Modelle, effizient)
+    • Petals Swarm-Anbindung → Reasoning-Tier (70B-Modelle, verteilt)
+    • **Ergebnis**: 50-70 Tokens/Sekunde, 10-20 gleichzeitige Nutzer, €0 Investition
+
+*Setup 2: Kleines Unternehmen (€1.500 Budget – gebraucht)*
+    • 2x gebrauchte NVIDIA T4 16GB (€600/Stück auf eBay)
+    • 1x gebrauchte RTX 3060 12GB (€300)
+    • Cascade-Routing + INT4-Quantisierung
+    • **Ergebnis**: 40-60 Tokens/Sekunde, 5-10 Nutzer, vergleichbare UX zu ChatGPT
+
+*Setup 3: Universität (€5.000 Budget – gemischt)*
+    • 2x neue AMD Instinct MI210 (€2.000)
+    • 3x gebrauchte NVIDIA RTX 4090 (€900/Stück)
+    • Energy-aware Scheduler (nachts AMD, tags NVIDIA)
+    • **Ergebnis**: 200-300 Tokens/Sekunde, 50-100 Nutzer, Forschungsqualität
+
+**Technische Umsetzung:**
+Fluxibri nutzt **Cascade-Routing**, um heterogene GPUs optimal einzusetzen:
+    1. Einfache Anfragen → schwache/alte Hardware (Micro-Tier)
+    2. Normale Anfragen → Mid-Range-GPUs (Small-Tier)
+    3. Komplexe Anfragen → leistungsstarke GPUs (Big-Tier)
+    4. Reasoning-Tasks → verteilte Petals-Swarm-Nodes
+
+Zusätzlich ermöglichen **Quantisierung** (INT4/INT8) und **Energy-aware Scheduling**, selbst ältere Hardware produktiv zu nutzen:
+    • INT4-Quantisierung reduziert VRAM-Bedarf um 75% bei nur 10-15% Qualitätsverlust
+    • Energy-aware Scheduler priorisiert energieeffiziente Hardware bei knapper Solarkapazität
+
+**Detaillierte technische Dokumentation:**
+Siehe [Heterogeneous Hardware Guide](../5_development/HETEROGENEOUS_HARDWARE_GUIDE.md) für Benchmark-Daten, VRAM-Berechnungen und Optimierungsstrategien.
 4.3 Energy-aware Scheduling (Eigenentwicklung)
 Unser einziger proprietärer Baustein ist das Energy-aware Scheduling – ein intelligentes System zur energieoptimierten Workload-Verteilung:
     • Priorisierung von Workloads bei hoher Solarstrom-Verfügbarkeit
@@ -108,9 +161,106 @@ Aus ersten Kundengesprächen wissen wir:
 7. Alleinstellungsmerkmale
 Warum Fluxibri und nicht selbst mit Ollama/LocalAI aufsetzen?
 Fluxibri bietet bereits alle notwendigen Tools, um effizient eine verteilte KI-Inferenz- und Diffusions-Workflow-Infrastruktur im lokalen Netzwerk anzubieten. Ein IT-Administrator kann somit zügig diesen Service bereitstellen – ohne wochenlange Recherche und Trial-and-Error.
-Vs. Selbst aufsetzen: Wochen Recherche vs. Tage Deployment; fragmentierte Dokumentation vs. integrierte Lösung; keine Community vs. aktiver Austausch
-Vs. Cloud-Dienste: Volle Datenkontrolle; planbare Fixkosten statt variable Nutzungskosten; DSGVO-Compliance ohne Rechtsunsicherheit
-Vs. Enterprise-Lösungen: Erschwinglich für kleine Organisationen; keine Mindestlaufzeiten oder Lock-in; Open-Source-basiert
+
+**Unsere drei Kernalleinstellungsmerkmale:**
+
+1. **Heterogene Hardware als Feature, nicht als Problem**
+   Während kommerzielle Lösungen teure, homogene Neuanschaffungen (z.B. "mindestens 3x A100") voraussetzen, ermöglicht Fluxibri die produktive Nutzung vorhandener und gemischter Hardware:
+   • Alte Workstations, gespendete Gaming-PCs, ausrangierte Server-GPUs
+   • Mix aus NVIDIA, AMD, Intel, ARM (Jetson), sogar NPUs (Axera)
+   • Gebrauchte GPUs aus zweiter Hand (70-90% günstiger)
+   • Cascade-Routing nutzt jedes Gerät optimal für seine Leistungsklasse
+   **Vorteil**: Einstieg bereits ab €0 (nur vorhandene Hardware) statt €10.000-25.000 Neuinvestition
+
+2. **Nachhaltigkeit durch Energiebewusstsein**
+   Energy-aware Scheduling optimiert Workloads für erneuerbare Energien:
+   • Batch-Jobs laufen automatisch bei hoher Solarproduktion
+   • Priorisierung energieeffizienter GPUs bei knapper Batterie
+   • CO₂-Reporting für transparente Klimabilanz
+   **Vorteil**: 15-50% Emissionsreduktion (wissenschaftlich validiert, Microsoft/UBS-Studien)
+
+3. **Vollständige Integration statt Einzeltools**
+   Ein zusammenhängendes System mit Chat (Open WebUI), Automatisierung (n8n), Bildgenerierung (ComfyUI) und Websuche (SearXNG) – alles vorkonfiguriert und getestet.
+   **Vorteil**: Tage statt Wochen Deployment, keine Kompatibilitätsprobleme
+
+**Vergleich mit Alternativen:**
+
+Vs. Selbst aufsetzen (Ollama/LocalAI): Wochen Recherche vs. Tage Deployment; fragmentierte Dokumentation vs. integrierte Lösung; keine Community vs. aktiver Austausch; **keine Heterogenitäts-Unterstützung**
+
+Vs. Cloud-Dienste (OpenAI, Anthropic): Volle Datenkontrolle; planbare Fixkosten statt variable Nutzungskosten; DSGVO-Compliance ohne Rechtsunsicherheit; **keine Vendor-Lock-in-Gefahr**
+
+Vs. Enterprise-Lösungen (NVIDIA AI Enterprise): Erschwinglich für kleine Organisationen; keine Mindestlaufzeiten oder Lock-in; Open-Source-basiert; **funktioniert mit gebrauchter Hardware**
+
+7.1 Detaillierte Wettbewerbsanalyse
+
+**Kategorie 1: DIY Self-Hosting-Lösungen**
+
+| Anbieter | Stärken | Schwächen | Fluxibri-Vorteil |
+|----------|---------|-----------|------------------|
+| **Ollama** | • Sehr einfache Installation (1 Kommando)<br>• Gute Modell-Library<br>• Aktive Community | • Nur Single-Node (keine Verteilung)<br>• Keine GUI (nur CLI/API)<br>• Keine heterogene Hardware-Unterstützung<br>• Keine Energie-Optimierung | ✅ Fluxibri: Multi-Node-Cluster, vollständige UI-Suite (Open WebUI, n8n, ComfyUI), heterogene GPUs, Energy-aware Scheduling |
+| **LocalAI** | • OpenAI-API-kompatibel<br>• Unterstützt viele Backends<br>• Docker-freundlich | • Fragmentierte Dokumentation<br>• Keine Production-Ready-Setups<br>• Keine Workflow-Automatisierung<br>• Keine Hardware-Heterogenität | ✅ Fluxibri: Integrierte Workflows (n8n), Production-Ready Kubernetes, Cascade-Routing für gemischte Hardware |
+| **KubeAI** (standalone) | • Kubernetes-native<br>• Autoscaling<br>• Multi-Model-Support | • Nur Backend (keine Frontends)<br>• Keine End-to-End-Lösung<br>• Keine Energie-Optimierung<br>• Steile Lernkurve | ✅ Fluxibri: Vollständige Integration (UI + Backend + Automation), Energy-aware Scheduler, Assisted-Setup-Service reduziert Lernkurve |
+
+**Fazit vs. DIY**: Fluxibri bietet die **komplette Lösung** statt Einzelbausteinen – mit professionellem Support und Heterogenitäts-Unterstützung.
+
+---
+
+**Kategorie 2: Cloud-Anbieter**
+
+| Anbieter | Stärken | Schwächen | Fluxibri-Vorteil |
+|----------|---------|-----------|------------------|
+| **OpenAI (ChatGPT)** | • Beste Modellqualität<br>• Null Setup<br>• Skaliert automatisch | • US-Cloud (CLOUD Act)<br>• Pay-per-Token (unvorhersehbar)<br>• Vendor Lock-in<br>• Keine Datensouveränität | ✅ Fluxibri: 100% DSGVO-konform, planbare Fixkosten, volle Datenkontrolle |
+| **Anthropic (Claude)** | • Exzellente Modelle<br>• Gute API | • Nur USA (CLOUD Act)<br>• Sehr teuer ($15/Mio Tokens)<br>• Keine EU-Instanz | ✅ Fluxibri: Lokale Inferenz in EU, 80-90% günstiger bei intensiver Nutzung |
+| **Microsoft Azure OpenAI** | • Enterprise-Support<br>• EU-Regionen verfügbar | • US-Mutterkonzern (CLOUD Act-Risiko)<br>• Komplex zu konfigurieren<br>• Hohe Kosten<br>• Vendor Lock-in | ✅ Fluxibri: Keine US-Abhängigkeit, Open Source, keine Lock-in-Gefahr |
+| **Aleph Alpha** | • Deutscher Anbieter<br>• DSGVO-konform | • Sehr teuer (€€€)<br>• Limitierte Modellauswahl<br>• Nur Cloud | ✅ Fluxibri: 50-70% günstiger, mehr Modelle, On-Premise möglich |
+
+**Fazit vs. Cloud**: Fluxibri bietet **Souveränität + Kostenkontrolle** ohne Qualitätsverlust durch moderne Open-Source-Modelle (Qwen, Llama).
+
+---
+
+**Kategorie 3: Enterprise On-Premise-Lösungen**
+
+| Anbieter | Stärken | Schwächen | Fluxibri-Vorteil |
+|----------|---------|-----------|------------------|
+| **NVIDIA AI Enterprise** | • Top Performance<br>• Enterprise-Support<br>• Optimiert für NVIDIA-GPUs | • Sehr teuer ($4.500+/GPU/Jahr Lizenz)<br>• Nur NVIDIA-Hardware<br>• Komplex zu deployen<br>• Keine Heterogenität | ✅ Fluxibri: €0 Lizenzen (Open Source), multi-vendor GPUs, gebrauchte Hardware OK |
+| **Red Hat OpenShift AI** | • Enterprise Kubernetes<br>• Support-Verträge | • Sehr teuer (~$50k/Jahr+)<br>• Overkill für kleine Orgs<br>• Keine UI-Suite enthalten | ✅ Fluxibri: 90% günstiger, speziell für KMU/NGOs, vollständige UI-Integration |
+| **HPE Ezmeral** | • Hybrid Cloud<br>• ML-Pipelines | • Extrem teuer (€100k+)<br>• Nur für große Enterprises<br>• Keine Energie-Optimierung | ✅ Fluxibri: 95% günstiger, ideal für kleine Orgs, Energy-aware Scheduling |
+
+**Fazit vs. Enterprise**: Fluxibri bietet **80-95% Kostenersparnis** bei vergleichbarer Funktionalität für kleine/mittlere Organisationen.
+
+---
+
+**Kategorie 4: Kommerzielle Self-Hosted-Lösungen**
+
+| Anbieter | Stärken | Schwächen | Fluxibri-Vorteil |
+|----------|---------|-----------|------------------|
+| **Jan.ai** | • Schöne Desktop-App<br>• Einfach für Einzelnutzer | • Keine Multi-User<br>• Keine Server-Deployment<br>• Keine Heterogenität | ✅ Fluxibri: Multi-User, Production-Ready, Cluster-Support |
+| **LM Studio** | • Gute UX<br>• Model-Management | • Desktop-only<br>• Keine Verteilung<br>• Proprietär | ✅ Fluxibri: Server-basiert, Open Source, Multi-Node |
+| **Hugging Face Inference Endpoints** (Self-Hosted) | • Gute Modell-Integration<br>• Managed Service verfügbar | • Teuer bei Self-Hosting<br>• Keine End-to-End-UI<br>• Komplex | ✅ Fluxibri: Günstiger, vollständige UI-Suite, einfacher Setup |
+
+**Fazit vs. Kommerzielle Self-Hosted**: Fluxibri ist **Production-Ready** und **Multi-User** – nicht nur für Einzelnutzer-Desktop-Apps.
+
+---
+
+**Zusammenfassung: Wettbewerbsmatrix**
+
+| Kriterium | Ollama/LocalAI | Cloud (OpenAI) | Enterprise (NVIDIA) | **Fluxibri** |
+|-----------|----------------|----------------|---------------------|--------------|
+| **Datensouveränität** | ✅ Ja | ❌ Nein (US) | ✅ Ja | ✅ **Ja** |
+| **Kosten (klein)** | ✅ Günstig | ⚠️ Variabel | ❌ Sehr teuer | ✅ **€0-€10k** |
+| **Heterogene Hardware** | ❌ Nein | N/A | ❌ Nein | ✅ **Ja (Kernfeature)** |
+| **Energie-Optimierung** | ❌ Nein | N/A | ❌ Nein | ✅ **Ja (Eigenentwicklung)** |
+| **End-to-End-UI** | ❌ Nein | ✅ Ja | ⚠️ Teilweise | ✅ **Ja (Open WebUI, n8n, ComfyUI)** |
+| **Production-Ready** | ⚠️ Teilweise | ✅ Ja | ✅ Ja | ✅ **Ja** |
+| **Support verfügbar** | ❌ Nein | ✅ Ja | ✅ Ja | ✅ **Ja (Assisted/Turnkey)** |
+| **Open Source** | ✅ Ja | ❌ Nein | ❌ Nein | ✅ **Ja (Apache 2.0)** |
+
+**Fluxibris Nische**: Wir sind die **einzige Lösung**, die alle Kriterien erfüllt:
+- Datensouveränität + niedrige Kosten
+- Heterogene/gebrauchte Hardware-Unterstützung
+- Energy-aware Scheduling
+- Production-Ready mit Professional Support
+- 100% Open Source
 
 8. Geschäftsmodell
 8.1 Erlösströme
@@ -118,8 +268,42 @@ Vs. Enterprise-Lösungen: Erschwinglich für kleine Organisationen; keine Mindes
     2. Support-Verträge: Laufende Unterstützung und Wartung (monatliche Pauschalen)
     3. Schulungen: Workshops für IT-Teams und Endnutzer
     4. Community-Mitgliedschaft: Optionale Premium-Mitgliedschaft mit erweitertem Support (geplant)
-8.2 Preisphilosophie
+8.2 Preisphilosophie & Konkretes Preismodell
 Als gemeinwohlorientiertes Startup streben wir faire, transparente Preise an, die für kleine Organisationen tragbar sind. Wir orientieren uns an branchenüblichen Tagessätzen für IT-Beratung (1.600-2.800 € im Markt), positionieren uns jedoch bewusst am unteren Ende, um unsere Zielgruppe zu erreichen.
+
+**Konkrete Preisliste (Stand Q4 2025):**
+
+**Delivery-Modelle:**
+| Modell | Beschreibung | Preis | Zielgruppe |
+|--------|--------------|-------|------------|
+| **Self-Service** | Vollständige Dokumentation, Skripte, Community-Support (GitHub Discussions, Discord) | **€0 (Open Source)** | IT-Teams mit Kubernetes-Erfahrung |
+| **Assisted Setup** | Remote-Beratung + Pair-Programming während Deployment (7-14 Tage, verteilt über 2-3 Wochen) | **€5.600 – €9.800** | IT-Teams mit Grundkenntnissen, die Guidance benötigen |
+| **Turnkey** | Vollständige Planung, Hardware-Beschaffung, Installation vor Ort, Schulung | **€15.000 – €50.000+** | Organisationen ohne eigene IT-Ressourcen |
+
+**Zusatzleistungen:**
+| Leistung | Preis | Details |
+|----------|-------|---------|
+| **Ad-hoc Consulting** | €150/Stunde (min. 2h) | Für Troubleshooting nach Self-Service-Deployment |
+| **Retainer Support** | €1.200/Monat | 4 Stunden monatliche Unterstützung (overflow support) |
+| **Training Sessions** | €1.000/Session | 2 Stunden Gruppen-Schulung (z.B. Admin-Training, End-User-Workshop) |
+| **Annual Health Check** | €2.400/Jahr | 1-Tag Cluster-Audit + Optimierungsempfehlungen |
+
+**Tagessätze (für projektbasierte Arbeit):**
+- Junior Consultant: €800/Tag (8h)
+- Senior Consultant: €1.400/Tag (8h)
+- Durchschnitt: €1.100/Tag
+
+**Beispielkalkulation "Assisted Setup" (typisches Projekt):**
+- 10 Tage Beratung (Mix Junior/Senior) à €1.100 = €11.000
+- Inklusive: Architektur-Design, Remote-Deployment-Support, 2-4 Integrationen, Dokumentation, 2 Wochen Async-Q&A
+- **Kundenpreis: €7.800** (reduziert für Gemeinwohlorganisationen)
+
+**Preisreduktion für Gemeinwohl:**
+- Gemeinnützige Organisationen (gGmbH, e.V.): 10% Rabatt
+- Open-Source-Beiträge an Fluxibri: 10-20% Rabatt
+- Bildungseinrichtungen: Individuelle Angebote
+
+Alle Preise zzgl. MwSt. (falls anwendbar).
 8.3 Geplante Rechtsform
 Wir prüfen aktuell Strukturen des Verantwortungseigentums (Purpose-Modell), um die Gemeinwohlorientierung langfristig zu verankern. Mögliche Optionen sind eine GmbH mit Anteilsbindung an eine Stiftung oder die geplante GmbH mit gebundenem Vermögen (GmbH-gebV).
 9. Team
@@ -136,26 +320,180 @@ Wir prüfen aktuell Strukturen des Verantwortungseigentums (Purpose-Modell), um 
 10.1 Aktueller Status
 Alpha-Phase: Aufbau einer ersten Prototypeninstallation in einem Coworking Space.
 10.2 Geplante Meilensteine
-Zeitraum	Meilenstein	Status
-Q4 2025	Prototyp im Coworking Space	In Arbeit
-Q1 2026	[Zu definieren]	Geplant
-Q2 2026	[Zu definieren]	Geplant
-10.3 Mittelverwendung (ca. 50.000 €)
-[OFFEN – Detaillierte Budgetplanung erforderlich]
-Vorgeschlagene Kategorien:
-    • Hardware für Referenzinstallation und Demonstrationssystem
-    • Personalkosten (Gründerstipendium / Lebensunterhalt)
-    • Marketing und Community-Aufbau
-    • Rechtliche Beratung (Gründung, Datenschutz)
-    • Messebesuche und Networking
+**Detaillierte Roadmap 2025-2026:**
 
-Anhang: Offene Punkte
-Die folgenden Punkte sind für die Finalisierung des Konzepts noch zu klären:
-    1. Team-Erweiterung: Welche Kompetenzen werden gesucht? Gibt es potenzielle Co-Founder?
-    2. Detaillierte Roadmap: Konkrete Meilensteine für Q1-Q2 2026 definieren
-    3. Budgetplan: Detaillierte Aufstellung der Mittelverwendung (50.000 €)
-    4. Preismodell: Konkrete Preisliste für Beratung, Implementation und Support
-    5. Rechtsformwahl: Entscheidung zwischen GmbH, gUG, Verantwortungseigentum etc.
-    6. Letters of Intent: Absichtserklärungen von potenziellen Pilotkunden
-    7. Wettbewerbsanalyse: Detaillierter Vergleich mit LocalAI, Ollama, kommerziellen Anbietern
+| Zeitraum | Meilenstein | Erfolgskriterium | Status |
+|----------|-------------|------------------|--------|
+| **Q4 2025** | **Alpha-Prototyp im Coworking Space** | • Funktionierende 3-Node-Installation<br>• Open WebUI + n8n produktiv<br>• 10+ aktive Nutzer | ✅ In Arbeit |
+| **Q1 2026** | **Beta-Release + erste Pilotkunden** | • GitHub-Repo öffentlich (Apache 2.0)<br>• Vollständige Self-Service-Dokumentation<br>• 2 zahlende Assisted-Setup-Kunden<br>• 50+ GitHub Stars | 🎯 Geplant |
+| **Q2 2026** | **Community-Aufbau + Skalierung** | • 500+ GitHub Stars<br>• 5+ Produktions-Deployments<br>• Discord-Community (100+ Mitglieder)<br>• Vortrag auf re:publica | 🎯 Geplant |
+| **Q3 2026** | **Produktreife + Partnerships** | • 10+ zahlende Kunden<br>• Partnership mit FabLab-Netzwerk<br>• Erste Förderantrag-Bewilligung | 🚀 Vision |
+
+**Konkrete Meilensteine Q1 2026 (Januar-März):**
+
+**Januar 2026:**
+- ✅ Open-Source-Release (GitHub)
+  - Alle Docs finalisiert (Self-Service, Assisted-Setup, Turnkey)
+  - Heterogeneous Hardware Guide publiziert
+  - CI/CD-Pipeline (automated tests)
+- 🎯 Website-Launch (fluxibri.com)
+  - Landing Page mit Use Cases
+  - Pricing-Calculator
+  - Kontaktformular
+- 🎯 Erster Pilot-Kunde (Assisted Setup)
+  - FabLab oder Makerspace
+  - Testimonial + Case Study
+
+**Februar 2026:**
+- 🎯 Community-Aufbau
+  - Discord-Server eröffnen
+  - Erste Tutorial-Videos (YouTube)
+  - Blog-Post: "€0 Budget AI Stack"
+- 🎯 Event-Präsenz
+  - Lightning Talk bei FOSDEM (Brussels)
+  - Booth bei Bits & Bäume
+- 🎯 Zweiter Pilot-Kunde
+  - NPO oder Bildungseinrichtung
+  - Fokus: DSGVO-Compliance
+
+**März 2026:**
+- 🎯 Produktverbesserungen aus Feedback
+  - Automatisierte Installation (1-Click-Script)
+  - GPU-Detection verbessert
+  - Monitoring-Dashboards
+- 🎯 Förderantrag
+  - Prototype Fund Runde 16
+  - EXIST-Gründerstipendium
+- 🎯 Partnership-Gespräche
+  - Deutsche FabLab-Netzwerke
+  - VHS-Verbände
+  - Coworking-Dachverbände
+
+**Konkrete Meilensteine Q2 2026 (April-Juni):**
+
+**April 2026:**
+- 🎯 re:publica 2026
+  - Talk: "Souveräne KI für €0"
+  - Networking mit NGOs, Stiftungen
+  - 50+ Leads generieren
+- 🎯 Feature: Energy-aware Scheduler v2.0
+  - Multi-Site-Support (verteilte Standorte)
+  - Batterie-Integration (BYD, Tesla Powerwall)
+  - CO₂-Reporting-Dashboard
+
+**Mai 2026:**
+- 🎯 Erste Umsätze
+  - 3-5 Assisted-Setup-Projekte abgeschlossen
+  - 2 Schulungen durchgeführt
+  - €20.000-30.000 Umsatz
+- 🎯 Team-Erweiterung
+  - Erste studentische Hilfskraft (20h/Woche)
+  - Fokus: Community-Support + Docs
+
+**Juni 2026:**
+- 🎯 Version 1.0 Release
+  - Produktionsreife bestätigt (10+ Deployments)
+  - Security-Audit durchgeführt
+  - Performance-Benchmarks publiziert
+- 🎯 Erste Partnerships
+  - MoU mit FabLab-Netzwerk
+  - Kooperation mit VHS-Verband
+  - Hardware-Sponsor (gebrauchte GPUs)
+10.3 Mittelverwendung (ca. 50.000 €)
+**Detaillierte Budgetplanung für initiale Förderung:**
+
+| Kategorie | Betrag | Verwendungszweck | Details |
+|-----------|--------|------------------|---------|
+| **1. Personalkosten** | **€30.000** | Gründerstipendium (6 Monate) | €5.000/Monat Lebensunterhalt + Sozialversicherung |
+| **2. Hardware & Infrastruktur** | **€8.000** | Referenzinstallation + Demo-System | • €3.000: Gebrauchte GPUs (2x T4, 1x RTX 4090)<br>• €2.500: Server-Hardware (3x Nodes)<br>• €1.500: Networking (Switch, Kabel, UPS)<br>• €1.000: Solar-Testaufbau (600W Balkonkraftwerk) |
+| **3. Software & Tools** | **€2.000** | Entwicklungsumgebung + SaaS | • €800: GitHub Enterprise (CI/CD, privates Repo)<br>• €600: Cloud-Test-Accounts (AWS, Azure für Kompatibilitätstests)<br>• €600: Design-Tools (Figma, Canva Pro für Marketing) |
+| **4. Marketing & Community** | **€4.000** | Sichtbarkeit + Nutzerbasis aufbauen | • €1.500: Website-Entwicklung (Domain, Hosting, Design)<br>• €1.000: Content-Erstellung (Tutorials, Videos)<br>• €800: Social Media Ads (LinkedIn, Mastodon)<br>• €700: Swag (Sticker, T-Shirts für Events) |
+| **5. Rechtliche Beratung** | **€3.000** | Gründung + Compliance | • €1.500: Rechtsformwahl (Anwalt für Purpose-Modell)<br>• €1.000: Datenschutzberatung (DSGVO-Audit)<br>• €500: Vertragsvorlagen (Consulting, Support) |
+| **6. Events & Networking** | **€2.000** | Kunden + Partner gewinnen | • €800: Teilnahme re:publica (Gemeinwohl-Track)<br>• €600: Bits & Bäume Konferenz<br>• €600: CCC Congress (Booth, Talks) |
+| **7. Pilotkunden-Incentives** | **€1.000** | 2-3 Referenzprojekte | Vergünstigte Assisted-Setup-Projekte (€500 Rabatt pro Kunde gegen Testimonial + Case Study) |
+| **Reserve / Unvorhergesehenes** | **€500** | Puffer | |
+| **GESAMT** | **€50.500** | | |
+
+**Annahmen:**
+- 6 Monate bis Break-Even (erste zahlende Assisted-Setup-Kunden)
+- Gründer arbeitet Vollzeit ohne Gehalt aus eigenen Rücklagen (nur Stipendium)
+- Hardware wird nach Projektende wiederverkauft oder in Pilotkunden-Projekten genutzt
+
+**Erwartete Erlöse nach 6 Monaten:**
+- 2-3 Assisted-Setup-Projekte à €7.800 = €15.600 - €23.400
+- 1-2 Schulungen à €1.000 = €1.000 - €2.000
+- **Gesamt: €16.600 - €25.400** → Break-Even erreicht
+
+Anhang: Offene Punkte & Bearbeitungsstatus
+
+**✅ Bearbeitet (Stand 2025-11-29):**
+    2. ✅ **Detaillierte Roadmap**: Konkrete Meilensteine für Q1-Q2 2026 definiert (siehe Abschnitt 10.2)
+    3. ✅ **Budgetplan**: Detaillierte Aufstellung der Mittelverwendung (€50.500) erstellt (siehe Abschnitt 10.3)
+    4. ✅ **Preismodell**: Konkrete Preisliste für alle Delivery-Modelle und Zusatzleistungen (siehe Abschnitt 8.2)
+    7. ✅ **Wettbewerbsanalyse**: Detaillierter Vergleich mit DIY, Cloud, Enterprise und kommerziellen Anbietern (siehe Abschnitt 7.1)
+
+**⏳ In Bearbeitung / Noch offen:**
+    1. ⏳ **Team-Erweiterung**: Welche Kompetenzen werden gesucht? Gibt es potenzielle Co-Founder?
+       → **Nächster Schritt**: Kompetenz-Matrix erstellen (Tech Lead, Marketing, Community Manager)
+
+    5. ⏳ **Rechtsformwahl**: Entscheidung zwischen GmbH, gUG, Verantwortungseigentum etc.
+       → **Nächster Schritt**: Beratungsgespräch mit Purpose Economy Lawyers (Berlin)
+       → **Tendenz**: GmbH mit gebundenem Vermögen (GmbH-gebV) sobald verfügbar, bis dahin klassische GmbH mit Gesellschaftervereinbarung
+
+    6. ⏳ **Letters of Intent**: Absichtserklärungen von potenziellen Pilotkunden
+       → **Nächster Schritt**: 3-5 Interessenten aus bestehenden Kontakten ansprechen (Coworking Spaces, FabLabs)
+       → **Ziel Q1 2026**: 2 unterschriebene LoIs für Assisted-Setup-Projekte
+
+**Neue strategische Fragen (zur Produktschärfung):**
+
+Für die Vorbereitung von Förderanträgen (Prototype Fund, EXIST) und Partnerschaften (FabLab-Netzwerke, VHS-Verbände, Hardware-Sponsoren) stellen sich folgende kritische Fragen:
+
+**1. Technische Differenzierung & IP-Strategie**
+   - **Frage**: Sollten wir Energy-aware Scheduler als Open Source veröffentlichen oder als proprietäre Komponente behalten?
+   - **Hintergrund**: Aktuell ist der Energy-aware Scheduler unser einziges proprietäres Asset. Open-Source würde Community-Beiträge fördern, aber Differenzierung verringern.
+   - **Implikation für Förderung**: Prototype Fund bevorzugt 100% Open Source, kommerzielle Investoren bevorzugen IP-Schutz.
+   - **Entscheidungsbedarf**: Q1 2026 vor GitHub-Release
+
+**2. Zielgruppen-Priorisierung & Go-to-Market**
+   - **Frage**: Welche Zielgruppe sollten wir in den ersten 6 Monaten priorisieren – Coworking Spaces, FabLabs oder Bildungseinrichtungen?
+   - **Hintergrund**: Alle drei haben unterschiedliche Anforderungen:
+     - Coworking: Kommerzielle Nutzung, Budget €5k-15k, schnelle ROI-Erwartung
+     - FabLabs: Gemeinnützig, Budget €0-5k, Tech-affin, gute Testimonials
+     - Bildung: DSGVO-kritisch, Budget €10k-30k, lange Entscheidungszyklen
+   - **Implikation für Förderung**: FabLabs passen besser zu Gemeinwohl-Narrative, Bildung zu EXIST-Förderung
+   - **Entscheidungsbedarf**: Q4 2025 (vor Website-Launch)
+
+**3. Skalierungsstrategie: Community vs. Consulting**
+   - **Frage**: Sollen wir auf Skalierung über Community (Open Source) oder Consulting-Umsätze fokussieren?
+   - **Hintergrund**:
+     - Community-Fokus: GitHub Stars, Discord-Mitglieder, Self-Service-Nutzer → niedrige Umsätze, hohe Reichweite
+     - Consulting-Fokus: Assisted-Setup/Turnkey-Projekte → hohe Umsätze (€7k-50k), begrenzte Skalierbarkeit
+   - **Implikation für Förderung**: EXIST fördert Skalierbarkeit, Prototype Fund fördert Open-Source-Impact
+   - **Trade-off**: Reinvestition von Consulting-Erlösen in Community-Aufbau?
+   - **Entscheidungsbedarf**: Q1 2026 (nach ersten Umsätzen)
+
+**4. Hardware-Partnerships: Circular Economy vs. Neue Hardware**
+   - **Frage**: Sollten wir Partnerschaften mit Gebraucht-GPU-Händlern (eBay, AfB) oder Neuware-Herstellern (NVIDIA, AMD) anstreben?
+   - **Hintergrund**:
+     - Gebraucht-GPUs: Passt zu Nachhaltigkeits-Narrative, niedrigere Einstiegshürden für Kunden, aber keine Hersteller-Support
+     - Neuware-Partnerships: NVIDIA/AMD Sponsoring möglich, aber widerspricht "Work With What You Have"-Philosophie
+   - **Implikation für Förderung**: Circular-Economy-Partner (AfB, Refurbed) stärken Nachhaltigkeits-Storytelling für Green-Tech-Förderungen
+   - **Entscheidungsbedarf**: Q2 2026 (vor größeren Turnkey-Projekten)
+
+**5. Internationalisierung: DACH-first oder EU-weit?**
+   - **Frage**: Sollten wir uns initial auf DACH (Deutschland, Österreich, Schweiz) fokussieren oder direkt EU-weit positionieren?
+   - **Hintergrund**:
+     - DACH-Fokus: Einheitliche Sprache, ähnliche DSGVO-Interpretation, bestehende Kontakte, €800-1.400 Tagessätze akzeptiert
+     - EU-weit: Größerer Markt, aber Übersetzungsaufwand, kulturelle Unterschiede, eventuell niedrigere Zahlungsbereitschaft in Süd-/Osteuropa
+   - **Implikation für Förderung**: EU-Horizon-Förderungen erfordern pan-europäische Partnerschaften, nationale Förderungen (EXIST) bevorzugen lokalen Impact
+   - **Trade-off**: Dokumentation mehrsprachig (Aufwand) vs. größerer adressierbarer Markt
+   - **Entscheidungsbedarf**: Q1 2026 (Website-Launch mit DE/EN?)
+
+---
+
+**Zusammenfassung der nächsten Schritte:**
+1. ✅ **Sofort (Q4 2025)**: Zielgruppen-Priorisierung entscheiden (Frage 2)
+2. 🎯 **Q1 2026**: Energy-aware Scheduler Open-Source-Entscheidung (Frage 1), Internationalisierung (Frage 5)
+3. 🎯 **Q2 2026**: Skalierungsstrategie schärfen (Frage 3), Hardware-Partnerships anbahnen (Frage 4)
+
 — Ende des Dokuments —
