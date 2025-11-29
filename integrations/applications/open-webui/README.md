@@ -67,40 +67,40 @@ environment:
 
 ### Streaming & Performance Configuration (MANDATORY)
 
-**Warum Streaming?** [88% der Nutzer erwarten sofortiges Feedback](https://www.uxtigers.com/post/ai-response-time) – ohne Streaming wirkt das System „kaputt“.
+**Why streaming?** [88% of users expect immediate feedback](https://www.uxtigers.com/post/ai-response-time) — without streaming, the app feels broken.
 
-**Enable streaming** (immer aktivieren):
+**Enable streaming** (always on):
 
 ```yaml
 environment:
-  ENABLE_STREAMING: true        # Tokens sofort streamen
-  STREAM_CHUNK_SIZE: 1          # Keine Buffer
+  ENABLE_STREAMING: true        # Stream tokens immediately
+  STREAM_CHUNK_SIZE: 1          # No buffering
 
-  # Performance-Tuning (an GPU-Mix anpassen)
+  # Tune to your GPU mix
   MAX_CONCURRENT_REQUESTS: 32   # A100: 32, 3090: 16, T4: 4-6
-  REQUEST_TIMEOUT: 120          # 2 Minuten
+  REQUEST_TIMEOUT: 120          # 2 minutes
 ```
 
-**Erwartete Latenz & Kapazität mit gebrauchter/heterogener Hardware** ([2024-2025 benchmarks](https://blog.vllm.ai/2024/09/05/perf-update.html)):
+**Expected latency & capacity with used/heterogeneous hardware** ([2024-2025 benchmarks](https://blog.vllm.ai/2024/09/05/perf-update.html)):
 
-| Hardware/Setup | TTFT | Durchsatz | User Capacity | Hinweis |
-|----------------|------|-----------|---------------|---------|
-| **T4 16GB (INT4 + Cascade)** | 1-2 s | 10-15 tok/s | 3-5 | Nutze Micro/Small auf T4, Big via Petals/3090 |
-| **RTX 3060 12GB (INT4)** | 0.7-1.0 s | 15-25 tok/s | 5-8 | Günstiger Einstieg, ideal im Mix |
-| **RTX 3090 24GB** | 0.4-0.8 s | 80-100 tok/s | 8-15 | Bestes Preis/Leistung gebraucht |
-| **A100 40GB (gebraucht)** | 0.3-0.5 s | 55-130 tok/s | 10-30 | Stabil für RAG + Teams |
-| **2x T4 + 1x 3060 (kombiniert)** | 0.7-1.2 s | 40-60 tok/s | 8-15 | Cascade verteilt Last automatisch |
+| Hardware/Setup | TTFT | Throughput | User capacity | Note |
+|----------------|------|-----------|---------------|------|
+| **T4 16GB (INT4 + cascade)** | 1-2 s | 10-15 tok/s | 3-5 | Run micro/small on T4, big via Petals/3090 |
+| **RTX 3060 12GB (INT4)** | 0.7-1.0 s | 15-25 tok/s | 5-8 | Low-cost entry, great in a mix |
+| **RTX 3090 24GB** | 0.4-0.8 s | 80-100 tok/s | 8-15 | Best € per token when bought used |
+| **A100 40GB (used)** | 0.3-0.5 s | 55-130 tok/s | 10-30 | Stable for RAG + teams |
+| **2x T4 + 1x 3060 (combined)** | 0.7-1.2 s | 40-60 tok/s | 8-15 | Cascade auto-balances load |
 
-**Ziel-Latenz (Streaming):**
-- P95 **<1s** first token auf 3090/A100; **1-2s** auf T4 akzeptabel mit Streaming
-- P95 **<2s** end-to-end für typische 200-Tokens-Queries
-- **30-50 tok/s pro aktiven User** anpeilen (über alle GPUs kombiniert)
+**Latency targets (streaming):**
+- P95 **<1s** first token on 3090/A100; **1-2s** on T4 is acceptable with streaming
+- P95 **<2s** end-to-end for typical 200-token queries
+- Aim for **30-50 tok/s per active user** (combined across GPUs)
 
-**Wenn Latenz zu hoch ist:**
-1. Cascade aktivieren (80% einfache Queries → micro/small, 20% → big)
-2. INT4 nutzen (75% VRAM-Ersparnis, 10-15% Qualitätsverlust)
-3. GPU-Auslastung prüfen (`kubectl top pods -n kubeai`)
-4. Concurrent Users drosseln oder zweiten gebrauchten GPU-Node hinzufügen
+**If latency is high:**
+1. Enable cascade (80% simple → micro/small, 20% → big)
+2. Use INT4 (75% VRAM savings, 10-15% quality trade-off)
+3. Check GPU utilization (`kubectl top pods -n kubeai`)
+4. Throttle concurrent users or add another used GPU node
 
 ### Model Configuration
 

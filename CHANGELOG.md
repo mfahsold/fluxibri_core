@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+-   **Docs/Hardware Strategy**: Reframed user-facing docs to "Work With What You Have" and heterogeneous/used GPU focus (2025-11-29)
+    - Self-Service, Assisted-Setup, and Open WebUI READMEs now highlight mixed GPU setups (T4/3060/3090/A100), INT4 + Cascade patterns, and budget ranges instead of new high-end hardware requirements.
+    - Fluxibri Concept paper updated with heterogene Hardware-Abschnitt, Wettbewerbsanalyse, Roadmap Q1-Q2 2026, Budgetplan, und fünf strategische Fragen für Förderanträge/Kooperationen.
+    - RESEARCH_BACKED_UPDATES_SUMMARY refreshed to align with the new heterogeneous positioning and streaming targets.
+    - Archived legacy root artifacts (`GPT-Powered-Video-Shorts-Generator`) and duplicated model dump (`Qwen3-1.7B_rootcopy`) into `archive/root_cleanup_2025-11-29/` to reduce root clutter.
+
 -   **Infrastructure/Networking**: Deployed Headscale v0.27.1 for zero-trust mesh networking (2025-11-28)
     - Successfully deployed Headscale v0.27.1 with PostgreSQL 16 backend on Kubernetes
     - Fixed config migration issues from v0.23 (removed deprecated `oidc.strip_email_domain`, updated `database.postgres.*` structure, added required `policy.mode: file`)

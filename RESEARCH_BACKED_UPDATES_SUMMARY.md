@@ -183,33 +183,13 @@ Ich habe eine **umfassende Recherche** (2024-2025 neueste Erkenntnisse) durchgef
 
 ### 2. Open WebUI README (`integrations/applications/open-webui/README.md`)
 
-**Before** (❌ No streaming/latency mentioned):
-- No discussion of streaming requirements
-- No latency targets
-- No UX expectations
+**Before** (❌ Streaming/Performance ohne Heterogenität):
+- Tabelle nur mit 4090/5090/A100, T4 als „Poor (dev/test only)“
 
-**After** (✅ 2025 UX Standards):
-```markdown
-### Streaming & Performance Configuration (MANDATORY)
-
-**Why streaming?** 88% of users expect immediate feedback -
-without streaming, users perceive system as broken.
-
-**Enable streaming** (required for good UX):
-- ENABLE_STREAMING: true
-- STREAM_CHUNK_SIZE: 1 (send tokens immediately)
-
-**Expected latency** (2024-2025 benchmarks):
-| Hardware | TTFT | Throughput | Users | UX Rating |
-|----------|------|------------|-------|-----------|
-| T4 16GB | 1-2s | 10 tokens/sec | 1-2 | ⚠️ Poor |
-| A100 80GB | <300ms | 130-793 tokens/sec | 10-30 | ✅ Excellent |
-
-**Target latency**:
-- P95 < 1 second first token (industry standard 2025)
-- P95 < 2 seconds end-to-end
-- 30-50 tokens/sec minimum per user
-```
+**After** (✅ Heterogen + gebraucht-freundlich):
+- Streaming bleibt **mandatory**, aber Performance-Tabelle zeigt T4/3060/3090/A100 und Kombi „2x T4 + 1x 3060“
+- TTFT-Ziele: 1-2s auf T4 mit Streaming ok, <1s auf 3090/A100
+- MAX_CONCURRENT_REQUESTS Beispiele pro GPU-Mix (T4: 4-6, 3090: 16, A100: 32)
 
 **Sources**: [UX Tigers](https://www.uxtigers.com/post/ai-response-time), [2025 Chatbot Case Study](https://www.computersciencecafe.com/2025-case-study-the-perfect-chatbot--latency.html), [vLLM Benchmarks](https://blog.vllm.ai/2024/09/05/perf-update.html)
 
@@ -217,27 +197,15 @@ without streaming, users perceive system as broken.
 
 ### 3. Assisted-Setup README (`products/assisted-setup/README.md`)
 
-**Before** (❌ Vague):
-```markdown
-- NVIDIA GPU support (nvidia-device-plugin installed)
-```
+**Before** (❌ Vage + nur Neuware):
+- Kurzer Hinweis „NVIDIA GPU support“, keine realen Größen
+- Tabelle mit 4090/A100, T4 als dev-only
 
-**After** (✅ Specific GPU Sizing):
-```markdown
-**GPU Sizing Guide** (2024-2025 benchmarks):
-
-| Target Users | GPU | VRAM | Performance | Cost |
-|--------------|-----|------|-------------|------|
-| 1-2 (testing) | RTX 5090 or T4 | 32/16 GB | 213/10 tokens/sec | $2k |
-| 3-5 (small team) | RTX 4090 | 24 GB | 100-150 tokens/sec | $2k |
-| 10-20 (team) | A100 40GB | 40 GB | 55-130 tokens/sec | $10k-15k |
-| 20-50 (org) | A100 80GB | 80 GB | 130-793 tokens/sec | $15k-25k |
-
-**⚠️ Important**: T4 16GB only suitable for dev/test
-(max 4 concurrent, 10 tokens/sec)
-
-**Calculate your needs**: [VRAM Calculator](https://apxml.com/tools/vram-calculator)
-```
+**After** (✅ Gebraucht- & Heterogen-freundlich):
+- GPU-Sizing-Tabelle mit Budgets: T4/3060/3090/A100 gebraucht + Kombi „2x T4 + 1x 3060“
+- Nutzerkapazität + tokens/sec pro Mix, Kosten-Spanne €300-18k
+- T4 als brauchbare Option mit INT4 + Cascade (3-5 Nutzer)
+- VRAM-Calculator Link bleibt
 
 **Sources**: [vLLM Blog](https://blog.vllm.ai/2024/09/05/perf-update.html), [LocalLLM GPU Guide](https://localllm.in/blog/best-gpus-llm-inference-2025)
 

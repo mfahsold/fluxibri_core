@@ -92,21 +92,21 @@ You maintain control of your infrastructure while our team provides:
 - Outbound HTTPS (for pulling images, models)
 - Optional: Ingress controller (Traefik, NGINX) for external access
 
-**GPU Sizing Guide – Heterogene & Gebrauchte Hardware** ([2024-2025 benchmarks](https://blog.vllm.ai/2024/09/05/perf-update.html)):
+**GPU Sizing Guide – Heterogeneous & Used Hardware** ([2024-2025 benchmarks](https://blog.vllm.ai/2024/09/05/perf-update.html)):
 
-| Ziel-Nutzer | Hardware-Option (gebraucht bevorzugt) | Tokens/sec (gesamt) | Gleichzeitige Nutzer | Kosten (grobe Spanne) |
-|-------------|---------------------------------------|---------------------|----------------------|-----------------------|
-| **1-3 (Test/PoC)** | 1x T4 16GB **oder** RTX 3060 12GB (INT4) | 8-15 | 3-5 | €300-800 |
-| **5-10 (kleines Team)** | 2x T4 16GB + 1x RTX 3060 12GB | 40-60 | 8-15 | €1.400-1.900 |
-| **10-20 (Team)** | 1x RTX 3090 24GB **oder** A100 40GB (gebraucht) | 80-130 | 10-30 | €800-12.000 |
-| **20-50 (Organisation)** | A100 80GB **oder** A100 40GB + RTX 3090 | 130-250 | 20-50 | €12.000-18.000 |
-| **50-100+ (Enterprise)** | 2x A100 80GB **oder** Mix A100 + 2x 3090 | 250-800 | 50-100 | €20.000-40.000 |
+| Target users | Hardware option (prefer used) | Tokens/sec (total) | Concurrent users | Cost (rough range) |
+|--------------|--------------------------------|--------------------|------------------|--------------------|
+| **1-3 (test/PoC)** | 1x T4 16GB **or** RTX 3060 12GB (INT4) | 8-15 | 3-5 | €300-800 |
+| **5-10 (small team)** | 2x T4 16GB + 1x RTX 3060 12GB | 40-60 | 8-15 | €1,400-1,900 |
+| **10-20 (team)** | 1x RTX 3090 24GB **or** A100 40GB (used) | 80-130 | 10-30 | €800-12,000 |
+| **20-50 (org)** | A100 80GB **or** A100 40GB + RTX 3090 | 130-250 | 20-50 | €12,000-18,000 |
+| **50-100+ (enterprise)** | 2x A100 80GB **or** mix A100 + 2x 3090 | 250-800 | 50-100 | €20,000-40,000 |
 
-**Annahmen**: Streaming an, 7B-14B Modelle, Cascade-Routing (80% → small, 20% → big), INT4/INT8 wo möglich.
+**Assumptions**: Streaming on, 7B-14B models, cascade routing (80% → small, 20% → big), INT4/INT8 where possible.
 
-**T4 16GB richtig einsetzen**: INT4-Quantisierung + Cascade reicht für 3-5 Nutzer; energieeffizient (~70W) und ideal als „Daytime GPU“ bei Solarbetrieb.
+**T4 16GB done right**: INT4 + cascade yields 3-5 users; ~70W, great as a daytime GPU on solar.
 
-**Calculate your needs**: [VRAM Calculator](https://apxml.com/tools/vram-calculator) – Formel: `VRAM = (Parameters × 2 bytes) × 1.2`
+**Calculate your needs**: [VRAM Calculator](https://apxml.com/tools/vram-calculator) – Formula: `VRAM = (Parameters × 2 bytes) × 1.2`
 
 ### Your Team
 

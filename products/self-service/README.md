@@ -62,48 +62,48 @@ The **Self-Service** deployment model is for teams who want to **deploy and main
 
 ### Infrastructure Requirements – Work With What You Have
 
-Fluxibri ist für **heterogene, gebrauchte und vorhandene Hardware** optimiert. Wähle die Option, die zu deinem Bestand passt:
+Fluxibri is optimized for **heterogeneous, used, and existing hardware**. Pick the path that matches your inventory:
 
-**Option A: Vorhandene Hardware nutzen (empfohlen)**
-- Starte mit einer Bestandsaufnahme: `./scripts/assess-infrastructure.sh`
-- Typische Mischungen, die sofort funktionieren:
-  - ✅ 2-3 ältere Gaming-PCs (RTX 2060/3060/1080 Ti)
-  - ✅ 1x Server ohne GPU + 1x Workstation mit GPU
-  - ✅ Mix aus NVIDIA + AMD GPUs (Cascade-Routing)
-  - ✅ CPU-only + einzelne GPU (Micro/Small/Big-Tiers)
-- Erwartung: **3-10 gleichzeitige Nutzer** je nach Mix, Kosten: **€0** zusätzlich
+**Option A: Use what you already have (recommended)**
+- Start with an inventory: `./scripts/assess-infrastructure.sh`
+- Typical mixes that just work:
+  - ✅ 2-3 older gaming PCs (RTX 2060/3060/1080 Ti)
+  - ✅ 1x server without GPU + 1x workstation with GPU
+  - ✅ Mix of NVIDIA + AMD GPUs (cascade routing)
+  - ✅ CPU-only + single GPU (micro/small/big tiers)
+- Expect **3-10 concurrent users** depending on mix; **€0** new spend
 
-**Option B: Gebraucht kaufen (budgetfreundlich)**
-- €500-1.000: **1x RTX 3090 24GB** (80-100 tokens/sec) → 3-5 Nutzer
-- €1.000-2.500: **2x T4 16GB + 1x RTX 3060 12GB (INT4)** → 8-15 Nutzer, 40-60 tokens/sec kombiniert
-- €5.000-10.000: **1x A100 40GB (gebraucht)** → 10-30 Nutzer, 55-130 tokens/sec
+**Option B: Buy used (budget-friendly)**
+- €500-1,000: **1x RTX 3090 24GB** (80-100 tokens/sec) → 3-5 users
+- €1,000-2,500: **2x T4 16GB + 1x RTX 3060 12GB (INT4)** → 8-15 users, 40-60 tokens/sec combined
+- €5,000-10,000: **1x A100 40GB (used)** → 10-30 users, 55-130 tokens/sec
 
-**Option C: Neu kaufen (nur wenn nötig)**
-- RTX 5090 32GB (~213 tokens/sec) oder A100 80GB (130-793 tokens/sec)
-- Für denselben Preis oft bessere Performance durch mehrere gebrauchte GPUs (Cascade)
+**Option C: Buy new (only if truly needed)**
+- RTX 5090 32GB (~213 tokens/sec) or A100 80GB (130-793 tokens/sec)
+- For the same money you often get better throughput with multiple used GPUs (cascade)
 
-**GPU-Mix Beispiele (Streaming, 7B-14B, Cascade 80/20)**
+**GPU mix examples (streaming on, 7B-14B, cascade 80/20)**
 
-| Mix | Tokens/Sek gesamt | Gleichzeitige Nutzer | Kosten (gebraucht) |
-|-----|-------------------|----------------------|--------------------|
-| 1x T4 16GB | ~10 | 3-5 (INT4 + Cascade) | €500-800 |
-| 2x T4 16GB + 1x RTX 3060 12GB | 40-60 | 8-15 | €1.400-1.900 |
-| 1x RTX 3090 24GB | 80-100 | 5-10 | €800-1.000 |
-| 1x A100 40GB | 55-130 | 10-30 | €8.000-12.000 |
+| Mix | Tokens/sec (total) | Concurrent users | Cost (used) |
+|-----|--------------------|------------------|-------------|
+| 1x T4 16GB | ~10 | 3-5 (INT4 + cascade) | €500-800 |
+| 2x T4 16GB + 1x RTX 3060 12GB | 40-60 | 8-15 | €1,400-1,900 |
+| 1x RTX 3090 24GB | 80-100 | 5-10 | €800-1,000 |
+| 1x A100 40GB | 55-130 | 10-30 | €8,000-12,000 |
 
-**T4 16GB – so nutzt du ihn richtig (statt Warning):**
-- INT4-Quantisierung (7B ≈ 5GB VRAM) → Platz für größeren Kontext
-- Cascade-Routing: T4 für „small“, bessere GPU oder Petals für „big“
-- Energieeffizient: ~70W, ideal als „Daytime GPU“ mit Solar
+**T4 16GB – make it work (instead of a warning):**
+- INT4 quantization (7B ≈ 5GB VRAM) frees context
+- Cascade routing: T4 for “small”, bigger GPU or Petals for “big”
+- Energy efficient: ~70W, great as a daytime GPU on solar
 
-**VRAM Formel**: `VRAM = (Parameters × 2 bytes) × 1.2`
+**VRAM formula**: `VRAM = (Parameters × 2 bytes) × 1.2`
 - 7B FP16: ~17 GB
-- 7B INT4: ~4.2 GB (≈10-15% Qualitätsverlust)
+- 7B INT4: ~4.2 GB (~10-15% quality loss)
 
-**Kernanforderungen**:
-- 1-3+ Nodes (K3s/K8s), 16-32+ GB RAM je nach Mix
-- SSD-Speicher (≥500 GB empfohlen), Gigabit-Netz
-- S3-kompatibler Storage (MinIO, Ceph)
+**Core requirements**:
+- 1-3+ nodes (K3s/K8s), 16-32+ GB RAM depending on mix
+- SSD storage (≥500 GB recommended), gigabit network
+- S3-compatible storage (MinIO, Ceph)
 
 **Software**:
 - Kubernetes cluster: K3s, RKE2, or vanilla K8s
