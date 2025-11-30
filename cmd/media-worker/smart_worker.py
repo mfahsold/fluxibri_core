@@ -4,12 +4,16 @@ import json
 import requests
 import numpy as np
 import librosa
+import cv2
+import base64
 from moviepy.editor import VideoFileClip, AudioFileClip, concatenate_videoclips, ImageClip, CompositeVideoClip, TextClip
-from scenedetect import VideoManager, SceneManager
+from scenedetect import open_video, SceneManager
 from scenedetect.detectors import ContentDetector
 from tqdm import tqdm
 
 import subprocess
+
+VERSION = "0.0.1-rc1"
 
 # Configuration
 INPUT_DIR = "/data/input"
@@ -32,13 +36,11 @@ def get_files(directory, extensions):
 def detect_scenes(video_path, threshold=30.0):
     """Use PySceneDetect to find cuts in the raw video."""
     print(f"🎬 Detecting scenes in {os.path.basename(video_path)}...")
-    video_manager = VideoManager([video_path])
+    video = open_video(video_path)
     scene_manager = SceneManager()
     scene_manager.add_detector(ContentDetector(threshold=threshold))
-    video_manager.start()
-    scene_manager.detect_scenes(frame_source=video_manager)
+    scene_manager.detect_scenes(video)
     scene_list = scene_manager.get_scene_list()
-    video_manager.release()
     
     # Convert to (start, end) in seconds
     scenes = []
@@ -61,51 +63,318 @@ def detect_scenes(video_path, threshold=30.0):
             
     return scenes
 
-def analyze_image_quality(image_path):
-    """Ask Ollama (LLaVA) if this image is good for a gallery video."""
+def analyze_scene_content(video_path, time_point):
+    """Extract a frame and ask AI to describe it."""
     if not ENABLE_AI_FILTER:
-        return True
+        return {"quality": "YES", "description": "unknown", "action": "medium", "shot": "medium"}
         
-    prompt = "Is this image high quality, in focus, and suitable for an art gallery video? Answer only YES or NO."
-    
     try:
-        with open(image_path, 'rb') as f:
-            img_data = f.read()
-            # This is a simplified example. In reality, you'd base64 encode or use the Ollama API correctly.
-            # For this 'streamlined' worker, we might skip the actual API call if it's too complex to setup without deps.
-            # But let's assume standard Ollama API.
-            import base64
-            b64_img = base64.b64encode(img_data).decode('utf-8')
+        cap = cv2.VideoCapture(video_path)
+        cap.set(cv2.CAP_PROP_POS_MSEC, time_point * 1000)
+        ret, frame = cap.read()
+        cap.release()
+        
+        if not ret:
+            return {"quality": "NO", "description": "read error", "action": "low", "shot": "medium"}
             
-            payload = {
-                "model": OLLAMA_MODEL,
-                "prompt": prompt,
-                "images": [b64_img],
-                "stream": False
-            }
-            response = requests.post(f"{OLLAMA_HOST}/api/generate", json=payload)
-            if response.status_code == 200:
-                ans = response.json().get("response", "").strip().upper()
-                print(f"   🤖 AI says: {ans}")
-                return "YES" in ans
+        _, buffer = cv2.imencode('.jpg', frame)
+        b64_img = base64.b64encode(buffer).decode('utf-8')
+        
+        prompt = (
+            "Analyze this image for a video editor. Return a JSON object with these keys: "
+            "quality (YES/NO), description (5 words), action (low/medium/high), shot (close-up/medium/wide). "
+            "Example: {\"quality\": \"YES\", \"description\": \"Man running in park\", \"action\": \"high\", \"shot\": \"wide\"}"
+        )
+        
+        payload = {
+            "model": OLLAMA_MODEL,
+            "prompt": prompt,
+            "images": [b64_img],
+            "stream": False,
+            "format": "json"
+        }
+        
+        response = requests.post(f"{OLLAMA_HOST}/api/generate", json=payload)
+        if response.status_code == 200:
+            try:
+                res_json = json.loads(response.json().get("response", "{}"))
+                # Normalize keys
+                return {
+                    "quality": res_json.get("quality", "YES"),
+                    "description": res_json.get("description", "unknown"),
+                    "action": res_json.get("action", "medium").lower(),
+                    "shot": res_json.get("shot", "medium").lower()
+                }
+            except:
+                text = response.json().get("response", "")
+                return {"quality": "YES", "description": text[:50], "action": "medium", "shot": "medium"}
+                
     except Exception as e:
         print(f"   ⚠️ AI Analysis failed: {e}")
-        return True # Default to keep if AI fails
-    return True
+        return {"quality": "YES", "description": "error", "action": "medium", "shot": "medium"}
+        
+    return {"quality": "YES", "description": "unknown", "action": "medium", "shot": "medium"}
+
+def calculate_visual_similarity(frame1_path, frame1_time, frame2_path, frame2_time):
+    """
+    Calculate visual similarity between two frames using color histogram comparison.
+    Used for 'Match Cut' detection - finding visually similar moments for seamless transitions.
+
+    Returns:
+        Similarity score 0-1 (1 = identical)
+    """
+    try:
+        cap1 = cv2.VideoCapture(frame1_path)
+        cap1.set(cv2.CAP_PROP_POS_MSEC, frame1_time * 1000)
+        ret1, frame1 = cap1.read()
+        cap1.release()
+
+        cap2 = cv2.VideoCapture(frame2_path)
+        cap2.set(cv2.CAP_PROP_POS_MSEC, frame2_time * 1000)
+        ret2, frame2 = cap2.read()
+        cap2.release()
+
+        if not ret1 or not ret2:
+            return 0.0
+
+        # Convert to HSV for better color similarity
+        hsv1 = cv2.cvtColor(frame1, cv2.COLOR_BGR2HSV)
+        hsv2 = cv2.cvtColor(frame2, cv2.COLOR_BGR2HSV)
+
+        # Calculate histograms
+        hist1 = cv2.calcHist([hsv1], [0, 1, 2], None, [8, 8, 8], [0, 180, 0, 256, 0, 256])
+        hist2 = cv2.calcHist([hsv2], [0, 1, 2], None, [8, 8, 8], [0, 180, 0, 256, 0, 256])
+
+        # Normalize
+        cv2.normalize(hist1, hist1, alpha=0, beta=1, norm_type=cv2.NORM_MINMAX)
+        cv2.normalize(hist2, hist2, alpha=0, beta=1, norm_type=cv2.NORM_MINMAX)
+
+        # Compare using correlation
+        similarity = cv2.compareHist(hist1, hist2, cv2.HISTCMP_CORREL)
+        return max(0.0, similarity)  # Correlation can be negative
+
+    except Exception as e:
+        print(f"   ⚠️ Visual similarity failed: {e}")
+        return 0.0
+
+def detect_motion_blur(video_path, time_point):
+    """
+    Detect motion blur intensity at a specific time point.
+    Used for 'Invisible Cut' placement - cuts work best during motion blur.
+
+    Returns:
+        Blur score 0-1 (1 = heavy blur, good for cuts)
+    """
+    try:
+        cap = cv2.VideoCapture(video_path)
+        cap.set(cv2.CAP_PROP_POS_MSEC, time_point * 1000)
+        ret, frame = cap.read()
+        cap.release()
+
+        if not ret:
+            return 0.0
+
+        # Convert to grayscale
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+        # Calculate Laplacian variance (low = blurry)
+        laplacian_var = cv2.Laplacian(gray, cv2.CV_64F).var()
+
+        # Normalize to 0-1 (invert: high variance = sharp, low = blurry)
+        # Typical sharp video has variance > 500, blurry < 100
+        blur_score = 1.0 - min(1.0, laplacian_var / 500.0)
+        return blur_score
+
+    except Exception as e:
+        print(f"   ⚠️ Motion blur detection failed: {e}")
+        return 0.0
+
+def find_best_start_point(video_path, scene_start, scene_end, target_duration):
+    """
+    Find the most 'interesting' segment within a scene using Optical Flow.
+
+    This is the 'Perfect Cut' optimization - instead of random start points,
+    we find the moment with highest action/motion.
+
+    Args:
+        video_path: Path to video file
+        scene_start: Scene start time in seconds
+        scene_end: Scene end time in seconds
+        target_duration: Desired clip duration
+
+    Returns:
+        Best start timestamp (float)
+    """
+    try:
+        cap = cv2.VideoCapture(video_path)
+
+        # Jump to scene start
+        cap.set(cv2.CAP_PROP_POS_MSEC, scene_start * 1000)
+
+        motion_scores = []
+        timestamps = []
+
+        ret, prev_frame = cap.read()
+        if not ret:
+            cap.release()
+            # Fallback to random
+            max_start = scene_end - target_duration
+            return random.uniform(scene_start, max(scene_start, max_start))
+
+        prev_gray = cv2.cvtColor(prev_frame, cv2.COLOR_BGR2GRAY)
+
+        # Sample every 500ms for performance
+        frame_interval = 0.5
+        current_time = scene_start
+
+        while current_time < scene_end - target_duration:
+            cap.set(cv2.CAP_PROP_POS_MSEC, current_time * 1000)
+            ret, frame = cap.read()
+
+            if not ret:
+                break
+
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+            # Calculate optical flow magnitude (motion intensity)
+            flow = cv2.calcOpticalFlowFarneback(
+                prev_gray, gray, None,
+                pyr_scale=0.5, levels=3, winsize=15,
+                iterations=3, poly_n=5, poly_sigma=1.2, flags=0
+            )
+
+            # Compute motion magnitude
+            magnitude = np.sqrt(flow[..., 0]**2 + flow[..., 1]**2)
+            motion_score = np.mean(magnitude)
+
+            motion_scores.append(motion_score)
+            timestamps.append(current_time)
+
+            prev_gray = gray
+            current_time += frame_interval
+
+        cap.release()
+
+        # Find peak motion (action climax)
+        if motion_scores and len(motion_scores) > 0:
+            # Use 75th percentile to avoid noise spikes
+            threshold = np.percentile(motion_scores, 75)
+            high_motion_indices = [i for i, score in enumerate(motion_scores) if score >= threshold]
+
+            if high_motion_indices:
+                # Pick first high-motion moment (natural story progression)
+                peak_idx = high_motion_indices[0]
+                best_start = timestamps[peak_idx]
+
+                # Ensure we don't exceed scene boundaries
+                if best_start + target_duration > scene_end:
+                    best_start = scene_end - target_duration
+
+                return max(scene_start, best_start)
+
+    except Exception as e:
+        print(f"   ⚠️ Optical Flow analysis failed: {e}")
+
+    # Fallback: Random start (existing behavior)
+    max_start = scene_end - target_duration
+    if max_start <= scene_start:
+        return scene_start
+    return random.uniform(scene_start, max_start)
+
+def analyze_music_energy(audio_path):
+    """Get RMS energy curve."""
+    print(f"🎵 Analyzing energy levels of {os.path.basename(audio_path)}...")
+    y, sr = librosa.load(audio_path)
+    hop_length = 512
+    rms = librosa.feature.rms(y=y, hop_length=hop_length)[0]
+    times = librosa.times_like(rms, sr=sr, hop_length=hop_length)
+    # Normalize energy 0-1
+    rms = (rms - np.min(rms)) / (np.max(rms) - np.min(rms) + 1e-6)
+    return times, rms
 
 def get_beat_times(audio_path):
     """Use Librosa to find beat times."""
     print(f"🎵 Analyzing beat structure of {os.path.basename(audio_path)}...")
     y, sr = librosa.load(audio_path)
     tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr)
-    
+
     # Handle tempo being an array (newer librosa versions)
     if isinstance(tempo, np.ndarray):
         tempo = tempo.item()
-        
+
     beat_times = librosa.frames_to_time(beat_frames, sr=sr)
     print(f"   Tempo: {tempo:.1f} BPM, Detected {len(beat_times)} beats.")
     return beat_times, tempo
+
+def calculate_dynamic_cut_length(current_energy, tempo, current_time, total_duration, pattern_pool):
+    """
+    Advanced 2024/2025 pacing algorithm with position-aware intelligence.
+
+    Based on research from:
+    - Film Editing Pro 2024: Track-position pacing theory
+    - Premiere Gal: Fibonacci rhythm patterns
+    - Industry standard: Intro/Build/Climax/Outro structure
+
+    Args:
+        current_energy: Audio RMS energy (0-1)
+        tempo: BPM of music
+        current_time: Current position in track (seconds)
+        total_duration: Total track duration (seconds)
+        pattern_pool: List of available cut patterns
+
+    Returns:
+        List of beat counts for next cuts (Fibonacci or custom pattern)
+    """
+    # Calculate track position (0-1)
+    progress = current_time / total_duration
+
+    # PHASE 1: INTRO (0-20%) - Establish atmosphere, longer cuts
+    if progress < 0.2:
+        if current_energy < 0.3:
+            # Calm intro: Very long takes to set mood
+            base_pattern = [8, 8, 8, 4]
+        else:
+            # Energetic intro: Steady rhythm
+            base_pattern = [4, 4, 4, 4]
+
+    # PHASE 2: BUILD-UP (20-40%) - Increasing tension and variation
+    elif progress < 0.4:
+        if current_energy > 0.6:
+            # Energy rising: Fibonacci acceleration
+            base_pattern = [8, 5, 3, 2, 1, 1]  # Fibonacci descent
+        else:
+            # Gentle build: Classic pattern
+            base_pattern = [4, 4, 2, 2]
+
+    # PHASE 3: CLIMAX (40-75%) - Peak energy, maximum variation
+    elif progress < 0.75:
+        if current_energy > 0.8:
+            # Hyper-energy peak: Rapid cuts (TikTok style)
+            base_pattern = [1, 1, 1, 2, 1, 1, 3]  # Syncopated
+        elif current_energy > 0.6:
+            # High energy: Fibonacci magic
+            base_pattern = [1, 1, 2, 3, 5]  # Classic Fibonacci
+        else:
+            # Medium energy: Varied but controlled
+            base_pattern = [2, 2, 4, 2]
+
+    # PHASE 4: OUTRO/RESOLUTION (75-100%) - Wind down, return to calm
+    else:
+        if current_energy > 0.7:
+            # High-energy ending: Sustain excitement then resolve
+            base_pattern = [2, 2, 4, 8]
+        else:
+            # Calm ending: Long reflective cuts
+            base_pattern = [8, 8, 4, 8]
+
+    # TEMPO MODULATION: Adjust for BPM
+    # Fast tempos need longer beat counts to avoid seizure-inducing cuts
+    if tempo > 140:
+        base_pattern = [max(2, b) for b in base_pattern]  # Minimum 2 beats
+    elif tempo < 80:
+        base_pattern = [max(1, b // 2) for b in base_pattern]  # Halve for slow songs
+
+    return base_pattern
 
 def create_montage(variant_id=1):
     print(f"\n🎬 Starting Montage Variant #{variant_id}")
@@ -121,6 +390,7 @@ def create_montage(variant_id=1):
     music_path = music_files[music_index]
     
     beat_times, tempo = get_beat_times(music_path)
+    energy_times, energy_values = analyze_music_energy(music_path)
     
     # 2. Load Videos & Detect Scenes
     video_files = get_files(INPUT_DIR, ('.mp4', '.mov'))
@@ -143,6 +413,15 @@ def create_montage(variant_id=1):
                     'usage_count': 0  # Track how often this scene is used
                 })
     
+    # AI Director: Analyze scenes
+    print("🤖 AI Director is watching footage...")
+    # Limit to first 20 scenes for speed in this demo, or all if few
+    scenes_to_analyze = all_scenes[:20] if len(all_scenes) > 20 else all_scenes
+    for scene in tqdm(scenes_to_analyze):
+        mid_point = scene['start'] + (scene['duration'] / 2)
+        meta = analyze_scene_content(scene['path'], mid_point)
+        scene['meta'] = meta
+    
     random.shuffle(all_scenes) # Mix it up
     
     # 3. Assemble Timeline
@@ -156,9 +435,11 @@ def create_montage(variant_id=1):
     print("✂️  Assembling cuts...")
     
     last_used_path = None
-    
-    # Dynamic Cut Patterns (in beats) for "experienced editor" feel
-    # These patterns create rhythm and variety
+    last_shot_type = None
+    last_clip_end_time = None  # For match cut detection
+
+    # ADVANCED 2024/2025 PACING: Position-aware patterns with Fibonacci
+    # Pattern pool for dynamic selection (fallback for non-dynamic modes)
     cut_patterns = [
         [4, 4, 4, 4],       # Steady pace
         [2, 2, 4, 8],       # Accelerate then hold (build-up)
@@ -166,39 +447,46 @@ def create_montage(variant_id=1):
         [2, 2, 2, 2],       # Energetic steady
         [1, 1, 2, 4],       # Rapid fire start
         [4, 2, 1, 1, 8],    # Complex phrase
+        [1, 1, 2, 3, 5],    # Fibonacci magic
     ]
-    current_pattern = random.choice(cut_patterns)
+    current_pattern = None
     pattern_idx = 0
 
     while current_time < target_duration and all_scenes:
         # Determine cut length based on beats and style
         
+        # Get current energy
+        # Find index in energy_times closest to current_time
+        if len(energy_times) > 0:
+            idx = (np.abs(energy_times - current_time)).argmin()
+            current_energy = energy_values[idx]
+        else:
+            current_energy = 0.5
+        
         if CUT_STYLE == "fast":
             # Energetic: Cut every 2 beats (half bar), or 4 if tempo is very fast
             beats_per_cut = 2
             if tempo > 130: beats_per_cut = 4
-            
+
         elif CUT_STYLE == "hyper":
             # TikTok Style: Cut every beat or every 2 beats
             beats_per_cut = 1 if random.random() > 0.5 else 2
-            
+
         elif CUT_STYLE == "slow":
             # Gallery/Museum Style: Long takes (8 or 16 beats)
             beats_per_cut = 8
             if tempo > 100: beats_per_cut = 16
-            
-        else: # "dynamic" (Default) - Use Patterns
+
+        else: # "dynamic" (Default) - ADVANCED 2024/2025 PACING
+            # Get new pattern if needed
+            if current_pattern is None or pattern_idx >= len(current_pattern):
+                current_pattern = calculate_dynamic_cut_length(
+                    current_energy, tempo, current_time, target_duration, cut_patterns
+                )
+                pattern_idx = 0
+
             beats_per_cut = current_pattern[pattern_idx]
             pattern_idx += 1
-            
-            # Cycle pattern
-            if pattern_idx >= len(current_pattern):
-                current_pattern = random.choice(cut_patterns)
-                pattern_idx = 0
-            
-            # Tempo adjustments
-            if tempo > 130 and beats_per_cut < 2: beats_per_cut = 2 # Too fast for 1 beat
-            if tempo < 80 and beats_per_cut > 4: beats_per_cut = 4  # Too slow for 8 beats
         
         # Find the time of the next cut
         target_beat_idx = beat_idx + beats_per_cut
@@ -215,36 +503,91 @@ def create_montage(variant_id=1):
             print("   ⚠️ No more footage long enough for this cut. Stopping.")
             break
             
-        # INTELLIGENT SELECTION:
-        # 1. Sort by usage count (prefer unused clips)
-        # 2. Filter out the last used video file to avoid jump cuts
+        # INTELLIGENT SELECTION (AI Director):
+        # Score candidates based on rules
         
+        # Consider top 10 candidates to allow for scoring
         valid_scenes.sort(key=lambda s: s['usage_count'])
+        candidates = valid_scenes[:10]
         
-        # Consider the top 50% least used clips to maintain some randomness
-        # but heavily biased towards unused ones.
-        candidate_pool_size = max(3, len(valid_scenes) // 2)
-        candidates = valid_scenes[:candidate_pool_size]
+        best_score = -1000
+        selected_scene = candidates[0] # Default
         
-        # Try to find a candidate from a different video file
-        non_repeating = [s for s in candidates if s['path'] != last_used_path]
-        
-        if non_repeating:
-            selected_scene = random.choice(non_repeating)
-        else:
-            # If we must repeat (or only 1 video exists), pick any from the best candidates
-            selected_scene = random.choice(candidates)
+        for scene in candidates:
+            score = 0
+            # Rule 1: Prefer unused (Base score)
+            score += (5 - scene['usage_count']) * 10
 
+            # Rule 2: Avoid jump cuts (same video file back-to-back)
+            if scene['path'] == last_used_path:
+                score -= 50
+
+            # Rule 3: AI Content Matching
+            meta = scene.get('meta', {})
+            action = meta.get('action', 'medium')
+            shot = meta.get('shot', 'medium')
+
+            # High energy -> High action
+            if current_energy > 0.6 and action == 'high': score += 20
+            # Low energy -> Low action
+            if current_energy < 0.4 and action == 'low': score += 20
+
+            # Rule 4: Shot Variation (Cinematic Grammar)
+            # Avoid same shot type twice in a row (e.g. Wide -> Wide)
+            if last_shot_type and shot == last_shot_type:
+                score -= 10
+            else:
+                score += 10
+
+            # Rule 5: MATCH CUT DETECTION (2024/2025 technique)
+            # Bonus for visually similar frames (creates seamless "match cut")
+            if last_clip_end_time is not None and last_used_path is not None:
+                try:
+                    similarity = calculate_visual_similarity(
+                        last_used_path, last_clip_end_time,
+                        scene['path'], scene['start']
+                    )
+                    # High similarity = great match cut opportunity
+                    if similarity > 0.7:
+                        score += 30  # Strong bonus for match cuts
+                except:
+                    pass  # Skip if analysis fails
+
+            # Rule 6: INVISIBLE CUT (motion blur detection)
+            # Cuts during motion blur are less noticeable (cinematic trick)
+            if last_clip_end_time is not None and last_used_path is not None:
+                try:
+                    blur_score = detect_motion_blur(last_used_path, last_clip_end_time)
+                    # High blur = good moment for invisible cut
+                    if blur_score > 0.6:
+                        score += 15  # Bonus for cutting during motion
+                except:
+                    pass
+
+            # Randomness factor to keep it fresh
+            score += random.randint(-5, 5)
+
+            if score > best_score:
+                best_score = score
+                selected_scene = scene
+        
+        # Update state
         selected_scene['usage_count'] += 1
         last_used_path = selected_scene['path']
-        
-        # Pick a random start point within this scene
-        # Ensure we don't go past the end
-        max_start = selected_scene['end'] - cut_duration
-        if max_start <= selected_scene['start']:
-            clip_start = selected_scene['start']
-        else:
-            clip_start = random.uniform(selected_scene['start'], max_start)
+        last_shot_type = selected_scene.get('meta', {}).get('shot', 'medium')
+
+        # OPTIMIZATION: Use Optical Flow to find best start point (Perfect Cut)
+        # Falls back to random if analysis fails
+        clip_start = find_best_start_point(
+            selected_scene['path'],
+            selected_scene['start'],
+            selected_scene['end'],
+            cut_duration
+        )
+
+        # Track clip end time for match cut / invisible cut detection
+        clip_end = clip_start + cut_duration
+        last_clip_end_time = clip_end
             
         # Create Clip
         # If stabilization is requested, we need to process the subclip first
@@ -271,16 +614,16 @@ def create_montage(variant_id=1):
                 final_clip_path = stabilize_clip(temp_clip_path, temp_stab_path)
                 temp_clip_path = final_clip_path # Chain it
             
-            # Enhance (Color/Sharpness)
-            if ENHANCE:
-                temp_enhance_path = os.path.join(TEMP_DIR, f"enhance_{temp_clip_name}")
-                final_clip_path = enhance_clip(temp_clip_path, temp_enhance_path)
-                temp_clip_path = final_clip_path
-                
             # AI Upscale (Optional - Slow!)
             if UPSCALE:
                 temp_upscale_path = os.path.join(TEMP_DIR, f"upscale_{temp_clip_name}")
                 final_clip_path = upscale_clip(temp_clip_path, temp_upscale_path)
+                temp_clip_path = final_clip_path
+
+            # Enhance (Color/Sharpness) - Do this LAST for best quality on upscaled result
+            if ENHANCE:
+                temp_enhance_path = os.path.join(TEMP_DIR, f"enhance_{temp_clip_name}")
+                final_clip_path = enhance_clip(temp_clip_path, temp_enhance_path)
                 temp_clip_path = final_clip_path
             
             # Load into MoviePy
@@ -301,13 +644,13 @@ def create_montage(variant_id=1):
                 ]
                 subprocess.run(cmd_extract, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 
-                if ENHANCE:
-                    temp_enhance_path = os.path.join(TEMP_DIR, f"enhance_{temp_clip_name}")
-                    temp_clip_path = enhance_clip(temp_clip_path, temp_enhance_path)
-                    
                 if UPSCALE:
                     temp_upscale_path = os.path.join(TEMP_DIR, f"upscale_{temp_clip_name}")
                     temp_clip_path = upscale_clip(temp_clip_path, temp_upscale_path)
+
+                if ENHANCE:
+                    temp_enhance_path = os.path.join(TEMP_DIR, f"enhance_{temp_clip_name}")
+                    temp_clip_path = enhance_clip(temp_clip_path, temp_enhance_path)
                     
                 v_clip = VideoFileClip(temp_clip_path)
             else:
@@ -327,7 +670,14 @@ def create_montage(variant_id=1):
             pass
             
         v_clip = v_clip.resize(height=1920) # Normalize to HD Vertical
-        
+
+        # OPTIMIZATION: Simple Transitions - Apply cross-fade on low-energy segments
+        # This creates smoother transitions during calm moments
+        if len(clips) > 0 and current_energy < 0.3:
+            fade_duration = min(0.5, cut_duration * 0.2)  # Max 0.5s or 20% of clip
+            v_clip = v_clip.crossfadein(fade_duration)
+            clips[-1] = clips[-1].crossfadeout(fade_duration)
+
         clips.append(v_clip)
         current_time += cut_duration
         beat_idx += beats_per_cut
@@ -425,6 +775,7 @@ def upscale_clip(input_path, output_path):
     # -i input -o output -n model_name -s scale
     # We use x2 scale for speed/quality balance, or x4 if requested
     # -g 0,1,2 for GPU selection (if available via Vulkan)
+    # -m /usr/local/bin/models to specify model path explicitly
     
     cmd = [
         "realesrgan-ncnn-vulkan",
@@ -432,7 +783,8 @@ def upscale_clip(input_path, output_path):
         "-o", output_path,
         "-n", "realesr-animevideov3", # Good for general video too, less artifacts
         "-s", "2", # 2x upscale
-        "-f", "jpg" # Internal processing format
+        "-f", "jpg", # Internal processing format
+        "-m", "/usr/local/bin" # Explicitly point to where we installed models
     ]
     
     # Note: The binary usually processes frames. For video, we might need to extract frames first
@@ -454,7 +806,7 @@ def upscale_clip(input_path, output_path):
         
         # 2. Upscale frames
         # realesrgan-ncnn-vulkan -i input_dir -o output_dir
-        subprocess.run(["realesrgan-ncnn-vulkan", "-i", frame_dir, "-o", out_frame_dir, "-n", "realesr-animevideov3", "-s", "2"],
+        subprocess.run(["realesrgan-ncnn-vulkan", "-i", frame_dir, "-o", out_frame_dir, "-n", "realesr-animevideov3", "-s", "2", "-m", "/usr/local/share/realesrgan-models"],
                       check=True) # Show output for progress
                       
         # 3. Reassemble video

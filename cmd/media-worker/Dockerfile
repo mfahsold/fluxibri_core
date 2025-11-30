@@ -34,13 +34,15 @@ RUN git config --global url."https://github.com/".insteadOf git@github.com: && \
 
 # Download Real-ESRGAN models
 # Note: realesr-animevideov3 models are inside the release zip.
-# We download the zip, extract models, and place them in /usr/local/bin so the binary can find them.
+# We download the zip, extract models, and place them in a dedicated directory.
 RUN wget https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip -O realesrgan.zip && \
     unzip realesrgan.zip -d realesrgan_temp && \
-    # Find and move all model files (.param, .bin, .pth) to the bin directory
-    find realesrgan_temp -name "*.param" -exec mv {} /usr/local/bin/ \; && \
-    find realesrgan_temp -name "*.bin" -exec mv {} /usr/local/bin/ \; && \
-    find realesrgan_temp -name "*.pth" -exec mv {} /usr/local/bin/ \; && \
+    # Create model directory
+    mkdir -p /usr/local/share/realesrgan-models && \
+    # Find and move all model files (.param, .bin, .pth) to the model directory
+    find realesrgan_temp -name "*.param" -exec mv {} /usr/local/share/realesrgan-models/ \; && \
+    find realesrgan_temp -name "*.bin" -exec mv {} /usr/local/share/realesrgan-models/ \; && \
+    find realesrgan_temp -name "*.pth" -exec mv {} /usr/local/share/realesrgan-models/ \; && \
     # Cleanup
     rm -rf realesrgan.zip realesrgan_temp
 

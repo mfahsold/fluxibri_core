@@ -88,11 +88,12 @@ Fluxibri ermöglicht Organisationen (Coworking Spaces, FabLabs, NGOs, Bildungsei
 **Ziel:** Prototype Fund Runde 16 (Deadline: ca. Jan 2026)
 
 - [ ] **5 strategische Fragen beantworten** (siehe [Konzeptpapier](docs/6_business/Fluxibri_Concept.md)):
-  - [ ] Energy-aware Scheduler: Open Source oder proprietär? → **Entscheidung treffen**
+  - [x] Energy-aware Scheduler: Open Source oder proprietär? → **Entscheidung: Open Source (Apache 2.0)**
   - [ ] Zielgruppe priorisieren: FabLabs, Coworking oder Bildung? → **Fokus definieren**
   - [ ] Skalierung: Community vs. Consulting? → **Strategie festlegen**
 
-- [ ] **Prototype Fund Antrag skizzieren**
+- [x] **Prototype Fund Antrag skizzieren**
+  - [Entwurf erstellt](docs/6_business/grants/PROTOTYPE_FUND_R16_DRAFT.md)
   - Konzeptpapier anpassen (47.500€ Fördervolumen)
   - Projektbeschreibung (max 2 Seiten)
   - Gesellschaftliche Relevanz betonen (DSGVO, Nachhaltigkeit, Gemeinwohl)
@@ -114,7 +115,8 @@ Fluxibri ermöglicht Organisationen (Coworking Spaces, FabLabs, NGOs, Bildungsei
 **Ziel:** Public Beta im Januar 2026
 
 - [ ] **Repo aufräumen**
-  - cmd/media-worker/ einordnen (Integration oder separates Repo?)
+  - ✅ cmd/media-worker/ einordnen (Dokumentation erstellt)
+  - [ ] Media Worker v0.0.1 taggen (nach nächstem Test)
   - CI/CD-Pipeline testen
   - README.md root-level updaten (Badge, Quick-Start)
 
@@ -128,12 +130,13 @@ Fluxibri ermöglicht Organisationen (Coworking Spaces, FabLabs, NGOs, Bildungsei
 
 **Sofort (Heute/Morgen):**
 1. ✅ Dokumentation in Repo verankert (STATUS.md erstellt)
-2. 🎯 Alpha-Deployment im Coworking Space checken (Nutzer-Feedback einholen)
-3. 🎯 **Zielgruppen-Entscheidung treffen** (Frage 2 aus Konzeptpapier - **blockt alles andere!**)
+2. 🎯 **Prototype Fund R16 absenden** (Deadline: Heute 23:59!)
+3. 🚨 **NGI Zero Commons Fund beantragen** (Deadline: Morgen 01.12.!)
+4. 🎯 Alpha-Deployment im Coworking Space checken (Nutzer-Feedback einholen)
 
 **Diese Woche:**
-4. 📝 Prototype Fund Projektskizze (1. Entwurf)
-5. 📧 3 Pilotkunden-E-Mails verschicken
+5. 📝 DBU Green Start-up Skizze vorbereiten
+6. 📧 3 Pilotkunden-E-Mails verschicken
 6. 🛠️ cmd/media-worker/ einordnen (Integration vs. separates Repo)
 
 ---

@@ -446,3 +446,10 @@ main_ax650
 axcl-smi
 axera-worker.tar
 deploy/k3s/immich/immich-ml.tar
+
+# -----------------------------------------------------------------------------
+# 14. Media Worker Data
+# -----------------------------------------------------------------------------
+gallery_data/
+tests/media_test_user/output/
+
