@@ -49,7 +49,7 @@ qs_viper_get() {
   fi
   
   local value
-  if value=$("$go_bin" run ./cmd/config_helper get "$key" 2>/dev/null); then
+  if value=$("$go_bin" run ./cmd/tools/config_helper get "$key" 2>/dev/null); then
     if [[ -z "$value" && -n "$default" ]]; then
       value="$default"
     fi

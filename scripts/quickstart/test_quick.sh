@@ -97,7 +97,7 @@ if [[ -f config/env/llama_env.sh ]]; then
   # shellcheck disable=SC1091
   source config/env/llama_env.sh
   if [[ -z ${CGO_CXXFLAGS:-} || -z ${CGO_CFLAGS:-} ]]; then
-    flux_log_warn "CGO flags empty; regenerating via go run ./cmd/llama_flags"
+    flux_log_warn "CGO flags empty; regenerating via go run ./cmd/tools/llama_flags"
     arch="$(go env GOARCH 2>/dev/null || echo arm64)"
     pkg_paths=("$repo_root/third_party/llama.cpp/build/${arch}" "$repo_root/third_party/llama.cpp/build/${arch}/install/lib/pkgconfig")
     joined_paths="$(printf '%s:' "${pkg_paths[@]}")"
@@ -105,7 +105,7 @@ if [[ -f config/env/llama_env.sh ]]; then
     if [[ -n ${PKG_CONFIG_PATH:-} ]]; then
       joined_paths="$joined_paths:${PKG_CONFIG_PATH}"
     fi
-    if ! PKG_CONFIG_PATH="$joined_paths" go run ./cmd/llama_flags > config/env/llama_env.sh; then
+    if ! PKG_CONFIG_PATH="$joined_paths" go run ./cmd/tools/llama_flags > config/env/llama_env.sh; then
       flux_log_error "failed to regen llama env; tests may fail"
     else
       export PKG_CONFIG_PATH="$joined_paths"

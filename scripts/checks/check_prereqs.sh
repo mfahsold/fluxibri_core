@@ -48,7 +48,7 @@ arm64) expected="aarch64" ;;
 esac
 if [[ ! -x $bin ]] || ! file "$bin" | grep -q "$expected"; then
 	echo "▶ building $bin" >&2
-	"$GO_BIN" build -o "$bin" ./cmd/check_prereqs
+	"$GO_BIN" build -o "$bin" ./cmd/tools/check_prereqs
 fi
 
 dir="third_party/llama.cpp/build/$ARCH"

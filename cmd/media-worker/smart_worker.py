@@ -1,3 +1,19 @@
+"""
+Fluxibri Media Worker - AI-Powered Video Montage Creator
+
+Features:
+- Advanced 2024/2025 cutting techniques (Fibonacci pacing, match cuts, invisible cuts)
+- Natural language control via Creative Director LLM
+- Energy-aware beat-synced editing
+- Cinematic style templates (Hitchcock, Wes Anderson, MTV, Documentary, etc.)
+
+Architecture:
+  Natural Language → Creative Director (LLM) → JSON Instructions →
+  Smart Worker (This) → FFmpeg/MoviePy → Final Video
+
+Version: 0.2.0 (Natural Language Control)
+"""
+
 import os
 import random
 import json
@@ -6,29 +22,67 @@ import numpy as np
 import librosa
 import cv2
 import base64
-from moviepy.editor import VideoFileClip, AudioFileClip, concatenate_videoclips, ImageClip, CompositeVideoClip, TextClip
+import subprocess
+from typing import Dict, Optional, Any
+from moviepy.editor import (
+    VideoFileClip, AudioFileClip, concatenate_videoclips,
+    ImageClip, CompositeVideoClip, TextClip
+)
 from scenedetect import open_video, SceneManager
 from scenedetect.detectors import ContentDetector
 from tqdm import tqdm
 
-import subprocess
+# Import Creative Director for natural language control
+try:
+    from creative_director import CreativeDirector, interpret_natural_language
+    from style_templates import get_style_template, list_available_styles
+    CREATIVE_DIRECTOR_AVAILABLE = True
+except ImportError:
+    print("⚠️ Creative Director not available (missing creative_director.py)")
+    CREATIVE_DIRECTOR_AVAILABLE = False
 
-VERSION = "0.0.1-rc1"
+VERSION = "0.2.0"
 
-# Configuration
+# ============================================================================
+# CONFIGURATION
+# ============================================================================
+
+# Directories
 INPUT_DIR = "/data/input"
 MUSIC_DIR = "/data/music"
 ASSETS_DIR = "/data/assets"
 OUTPUT_DIR = "/data/output"
 TEMP_DIR = "/tmp"
+
+# LLM / AI Configuration
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://host.docker.internal:11434")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llava")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llava")  # For scene analysis
+DIRECTOR_MODEL = os.environ.get("DIRECTOR_MODEL", "llama3.1:70b")  # For creative direction
 ENABLE_AI_FILTER = os.environ.get("ENABLE_AI_FILTER", "false").lower() == "true"
-CUT_STYLE = os.environ.get("CUT_STYLE", "dynamic").lower() # fast, hyper, slow, dynamic
+
+# Natural Language Control (NEW!)
+CREATIVE_PROMPT = os.environ.get("CREATIVE_PROMPT", "").strip()
+# Example prompts:
+#   "Edit this like a Hitchcock thriller"
+#   "Make it fast-paced like an MTV music video"
+#   "Calm and meditative with long shots"
+#   "Documentary realism with natural pacing"
+
+# Legacy Cut Style (backwards compatible, overridden by CREATIVE_PROMPT if set)
+CUT_STYLE = os.environ.get("CUT_STYLE", "dynamic").lower()  # fast, hyper, slow, dynamic
+
+# Visual Enhancement
 STABILIZE = os.environ.get("STABILIZE", "false").lower() == "true"
-UPSCALE = os.environ.get("UPSCALE", "false").lower() == "true" # AI Upscaling (Slow!)
-ENHANCE = os.environ.get("ENHANCE", "true").lower() == "true" # Color/Sharpness (Fast)
+UPSCALE = os.environ.get("UPSCALE", "false").lower() == "true"  # AI Upscaling (Slow!)
+ENHANCE = os.environ.get("ENHANCE", "true").lower() == "true"  # Color/Sharpness (Fast)
+
+# Output Control
 NUM_VARIANTS = int(os.environ.get("NUM_VARIANTS", "1"))
+
+# ============================================================================
+# GLOBAL EDITING INSTRUCTIONS (Set by Creative Director)
+# ============================================================================
+EDITING_INSTRUCTIONS = None  # Will be populated by interpret_creative_prompt()
 
 def get_files(directory, extensions):
     return [os.path.join(directory, f) for f in os.listdir(directory) if f.lower().endswith(extensions)]

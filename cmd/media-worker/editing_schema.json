@@ -1,0 +1,185 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FluxibriEditingInstructions",
+  "description": "Schema for natural language-driven video editing instructions",
+  "type": "object",
+  "properties": {
+    "style": {
+      "type": "object",
+      "description": "Overall cinematic style and mood",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": ["hitchcock", "wes_anderson", "mtv", "documentary", "minimalist", "action", "custom"],
+          "description": "Predefined cinematic style template"
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["suspenseful", "playful", "energetic", "calm", "dramatic", "mysterious"],
+          "description": "Emotional tone of the edit"
+        },
+        "description": {
+          "type": "string",
+          "description": "Custom style description if name=custom"
+        }
+      },
+      "required": ["name"]
+    },
+    "pacing": {
+      "type": "object",
+      "description": "Editing rhythm and tempo control",
+      "properties": {
+        "speed": {
+          "type": "string",
+          "enum": ["very_slow", "slow", "medium", "fast", "very_fast", "dynamic"],
+          "default": "dynamic",
+          "description": "Overall cutting pace"
+        },
+        "variation": {
+          "type": "string",
+          "enum": ["minimal", "moderate", "high", "fibonacci"],
+          "default": "fibonacci",
+          "description": "How much rhythm variation to apply"
+        },
+        "intro_duration_beats": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 32,
+          "default": 8,
+          "description": "Beat count for intro shots (establishing mood)"
+        },
+        "climax_intensity": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.8,
+          "description": "Energy threshold for climax rapid cuts (0-1)"
+        }
+      }
+    },
+    "cinematography": {
+      "type": "object",
+      "description": "Shot selection and visual preferences",
+      "properties": {
+        "prefer_wide_shots": {
+          "type": "boolean",
+          "default": false,
+          "description": "Favor wide/establishing shots over close-ups"
+        },
+        "prefer_high_action": {
+          "type": "boolean",
+          "default": true,
+          "description": "Prioritize high-motion/action scenes"
+        },
+        "match_cuts_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use visual similarity for seamless match cuts"
+        },
+        "invisible_cuts_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Place cuts during motion blur for imperceptibility"
+        },
+        "shot_variation_priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "default": "high",
+          "description": "How aggressively to vary shot types (close/medium/wide)"
+        }
+      }
+    },
+    "transitions": {
+      "type": "object",
+      "description": "Transition and continuity control",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["hard_cuts", "crossfade", "mixed", "energy_aware"],
+          "default": "energy_aware",
+          "description": "Transition style between clips"
+        },
+        "crossfade_duration_sec": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 2.0,
+          "default": 0.5,
+          "description": "Duration of crossfade transitions (if used)"
+        }
+      }
+    },
+    "energy_mapping": {
+      "type": "object",
+      "description": "How to map audio energy to visual energy",
+      "properties": {
+        "sync_to_beats": {
+          "type": "boolean",
+          "default": true,
+          "description": "Align cuts to detected music beats"
+        },
+        "energy_amplification": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2.0,
+          "default": 1.0,
+          "description": "Multiplier for energy-driven pacing (1.0 = neutral)"
+        }
+      }
+    },
+    "effects": {
+      "type": "object",
+      "description": "Visual enhancement and effects",
+      "properties": {
+        "color_grading": {
+          "type": "string",
+          "enum": ["none", "neutral", "warm", "cool", "high_contrast", "desaturated", "vibrant"],
+          "default": "neutral",
+          "description": "Color grading preset"
+        },
+        "stabilization": {
+          "type": "boolean",
+          "default": false,
+          "description": "Apply video stabilization"
+        },
+        "upscale": {
+          "type": "boolean",
+          "default": false,
+          "description": "Apply AI upscaling (slow!)"
+        },
+        "sharpness_boost": {
+          "type": "boolean",
+          "default": true,
+          "description": "Apply adaptive sharpening"
+        }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "description": "Hard constraints and requirements",
+      "properties": {
+        "target_duration_sec": {
+          "type": ["number", "null"],
+          "minimum": 10,
+          "default": null,
+          "description": "Force specific output duration (null = match music)"
+        },
+        "min_clip_duration_sec": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10.0,
+          "default": 1.0,
+          "description": "Minimum clip length to prevent seizure-inducing cuts"
+        },
+        "max_clip_duration_sec": {
+          "type": "number",
+          "minimum": 2.0,
+          "maximum": 60.0,
+          "default": 16.0,
+          "description": "Maximum clip length to maintain engagement"
+        }
+      }
+    }
+  },
+  "required": ["style", "pacing"],
+  "additionalProperties": false
+}

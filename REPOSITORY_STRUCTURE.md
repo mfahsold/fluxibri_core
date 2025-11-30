@@ -270,6 +270,7 @@ fluxibri_core/
 - `integrations/hardware/solar/` - Solar-Integrations-Struktur + README
 - `integrations/hardware/battery/` - Batterie-Integrations-Struktur + README
 - `infrastructure/kubernetes/headscale/` - Headscale Deployment-Manifests
+- `cmd/tools/` & `cmd/experimental/` - Taktische Reorganisation von `cmd/`
 
 ### ⏳ In Arbeit
 - Headscale Deployment (Config-Migration v0.23 → v0.27.1)
@@ -278,7 +279,8 @@ fluxibri_core/
 ### 📋 TODO
 - [ ] `pkg/energy/` → `products/energy-scheduler/core/energy/`
 - [ ] `pkg/scheduler/` → `products/energy-scheduler/core/scheduler/`
-- [ ] `cmd/` → `platform/cmd/` (außer Energy-Scheduler-bezogene)
+- [x] `cmd/` Cleanup (Tactical): Tools nach `cmd/tools/`, Experimente nach `cmd/experimental/`
+- [ ] `cmd/` → `platform/cmd/` (Strategische Migration)
 - [ ] `pkg/` → `platform/pkg/` (außer Energy-Scheduler-bezogene)
 - [ ] `deploy/` → `infrastructure/` (strukturiert nach Compose/K8s/Monitoring)
 - [ ] Alte `docs/` nach neuer Diátaxis-Struktur migrieren

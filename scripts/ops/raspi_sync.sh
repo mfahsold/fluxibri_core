@@ -26,7 +26,7 @@ fi
 rsync -a --delete "$CACHE_DIR/" "$BACKUP_DIR/"
 
 if command -v go >/dev/null; then
-  go run ./cmd/verify_models --no-dotenv
+  go run ./cmd/tools/verify_models --no-dotenv
 else
   flux_log_warn "go command not found, skipping model verification"
 fi

@@ -408,10 +408,10 @@ normalize_model_env() {
   local go_bin="$(qs_go_bin)"
   local exports
   
-  # NOTE: cmd/model_env_normalize is pure Go (no CGO) - doesn't need llama.cpp artifacts
+  # NOTE: cmd/tools/model_env_normalize is pure Go (no CGO) - doesn't need llama.cpp artifacts
   # Just run it directly; auto_build_llama_if_needed() is unnecessary here
   
-  if ! exports=$(cd "$root" && "$go_bin" run ./cmd/model_env_normalize --export); then
+  if ! exports=$(cd "$root" && "$go_bin" run ./cmd/tools/model_env_normalize --export); then
     flux_log_warn "Model environment normalization failed"
     return
   fi
