@@ -1,7 +1,7 @@
 ---
 title: "Heterogeneous Hardware Guide - Fluxibri's Core Strength"
 summary: How to efficiently integrate mixed, used, and existing hardware into Fluxibri clusters
-updated: 2025-11-28
+ updated: 2025-11-30
 ---
 
 # Heterogeneous Hardware Guide
@@ -56,6 +56,73 @@ updated: 2025-11-28
 **Sources**: [vLLM Blog 2024](https://blog.vllm.ai/2024/09/05/perf-update.html), [TechPowerUp Used Prices](https://www.techpowerup.com/)
 
 **Key Insight**: **Combine multiple cheap GPUs** instead of one expensive GPU!
+
+---
+
+## ⚡ Ready-made Grace-Blackwell Option (MSI EdgeXpert GB10, 2025)
+
+**Was ist es?** Ein fertig integrierter Mini-PC mit NVIDIA GB10 Grace‑Blackwell Superchip, 20‑Core ARM CPU, Blackwell GPU und **128 GB Unified Memory**. Formfaktor 151 × 151 × 52 mm, 1.2 kg, 240 W Netzteil. Konzipiert als Desktop‑DGX‑Spark, QSFP‑Ports erlauben 2‑Geräte‑Stacks.
+
+**Preisstand (30 Nov 2025)**  
+- USA: ~**$3,999–4,019** je 4 TB‑Variante (CDW, AVADirect, Newegg, ExcaliberPC).  
+- 1 TB‑Basismodell: **$2,999** (ExcaliberPC).  
+- Duo‑Bundle (2× 4 TB): **$8,117.99** gelistet (CDW).
+
+**Energieprofil**  
+- TDP ~**240 W** pro Gerät; ein 2er‑Stack bleibt unter **500 W** unter Vollast. Das ist ~25 % niedriger als ein gebrauchter 3090 + 3060‑Stack (~670 W Peak).  
+- 2.5 kW‑PV kann beide Varianten mittags vollständig speisen; Abends bleibt Netz/Batterie nötig.
+
+**Leistung (erwartet, konservativ)**  
+- LLM: Höhere Concurrency durch 128 GB Unified Memory (lange Kontexte, mehrere Sessions).  
+- Diffusion: Blackwell‑Beschleuniger > RTX 3090 bei SDXL (FP8/FP4), bei niedrigerem Verbrauch.  
+- QSFP‑Verbinder koppeln zwei GB10 zu einem kleinem Cluster mit geteilter Bandbreite.
+
+**Vergleich: Gebraucht‑Stack vs. GB10 (Schnellübersicht)**  
+| Kriterium | 3090 + 3060 (gebraucht) | 1× GB10 | 2× GB10 (Stack) |
+|-----------|------------------------|---------|-----------------|
+| CAPEX | ~€2.7–3.2k | ~$4.0k | ~$8.1k |
+| Peak Power | ~670 W | ~240 W | ~480 W |
+| Text Sessions | 3 (2×14B + 1×7B) | 3–4 (längere Kontexte) | 5–6 (mehr Puffer) |
+| Diffusion | SDXL 20–30 s/Bild | schneller, 1 Job | 1–2 Jobs parallel |
+| Ersatzteile | sehr günstig | OEM only | OEM only |
+| Lautstärke/Platz | laut, groß | leise, 1.2 L | leise, 2.4 L |
+
+**Wann empfehlen?**  
+- Budget < $4k → weiter gebrauchte GPUs einsetzen.  
+- Budget ~ $4k, Fokus Effizienz/Leise/Plug‑and‑Play → 1× GB10.  
+- Bedarf an Redundanz + Spitzenleistung bei <500 W → 2× GB10 Stack.
+
+**Integrationshinweise**  
+- Container auf CUDA 12.8 / Blackwell‑fähige Images pinnen.  
+- DGX OS vorinstalliert; KubeAI/Ollama/ComfyUI laufen als Container, QSFP‑Link für zweiten Knoten aktivieren.  
+- Für PV‑Betrieb: Energy‑Aware Scheduler so konfigurieren, dass Diffusion nur bei Solar‑Fenstern >250 W freigegeben wird.
+
+**Quellen (30 Nov 2025)**  
+- CDW Einzelgerät 4 TB $4,019.99 (SKU EDGEXPERT11S)  
+- CDW Duo‑Bundle $8,117.99 (EDGEXPERT01SK)  
+- AVADirect Einzelgerät 4 TB $3,999 (EDGEXPERT11S)  
+- ExcaliberPC 1 TB $2,999 (EDGEXPERT99SUS) und 4 TB $3,999 (EDGEXPERT11SUS)  
+- Newegg 4 TB $3,999 (EDGEXPERT‑11SUS)
+
+---
+
+## 🧠 CPU-only Snapshot (Nov 2025)
+
+**Wann sinnvoll?** Niedrige Concurrency (1–3 gleichzeitige Sessions), Budget‑ oder Geräuschgrenzen, bzw. wenn kein dedizierter GPU‑Slot verfügbar ist. Energie/Capex sind besser, Latenz/Throughput schlechter als mittelstarke GPUs.
+
+- **Threadripper PRO 7995WX 96C (Workstation)** — llama.cpp (Qwen3‑8B Q8_0, CPU BLAS) liefert **≈31 tok/s** Durchschnitt in OpenBenchmarking‑Runs ([OpenBenchmarking](https://openbenchmarking.org/test/pts/llama-cpp%26eval%3D6ec440762e0ebc1af4c8a53ca2fae5a7403dd9fd)).  
+- **Threadripper PRO 9995WX (Zen 5, 96C)** — ca. **+21 % Multi‑Core** gegenüber 7995WX laut TechRadar/PassMark; entsprechend höherer tok/s‑Durchsatz bei gleicher TDP ([TechRadar](https://www.techradar.com/pro/final-nail-in-intels-workstation-coffin-amd-threadripper-pro-9000-rips-through-intels-xeon-in-a-desperately-one-sided-review)).  
+- **Snapdragon X2 Elite Extreme (18C, 80 TOPS NPU)** — Geekbench 6: **4,080 single / 23,491 multi**, zeigt starke CPU/NPU‑Effizienz für Micro/Small‑Tiers; Geräte werden Anfang 2026 erwartet ([WindowsCentral](https://www.windowscentral.com/hardware/qualcomm/snapdragon-x2-elite-extreme-crushes-apple-m4-intel-and-amd-in-new-benchmarks)).  
+
+**Energie grob**: Mobile SoCs liegen häufig bei **<30 W** unter LLM‑Last (Snapdragon, Ryzen‑HX), Workstation‑CPUs bei **120–200 W** Vollauslastung; damit pro Token oft günstiger als ältere High‑end‑GPUs bei niedriger Parallelität, aber deutlich ineffizienter als moderne Blackwell/Hopper/MI300X bei >3 gleichzeitigen Sessions.
+
+**Leitplanken**  
+1. **Concurrency**: CPUs eignen sich für 1–3 parallele Sessions; darüber steigen Latenzen stark.  
+2. **Kontextlänge**: >16k Kontext oder große Diffusion‑Prompts sprengen RAM‑Bandbreite — dort GPUs klar vorn.  
+3. **Stack**: Nutze CPU‑optimierte Builds (llama.cpp mit AVX512/AMX, OpenInfer/Intel Extension for PyTorch); teste Quantisierung (Q4/Q5/Q8) für bestes Energie/Qualitäts‑Verhältnis.  
+4. **Einsatz im Cluster**: CPUs bleiben ideal als Micro‑/Small‑Tier in der Cascade, GPUs für Big/Reasoning/Diffusion.
+
+**In Repo veraltete Annahmen?** Frühere Abschnitte stellten GPU‑first heraus; dieser Snapshot ergänzt aktuelle CPU‑Zahlen, damit Planungen ohne dedizierte GPU realistischer kalkuliert werden können.
 
 ---
 

@@ -177,6 +177,43 @@ class CreativeDirector:
                 template = get_style_template(style_name)
                 return template['params']
 
+        # Extended keyword matching (no LLM needed)
+        style_keywords = {
+            'hitchcock': ['hitchcock', 'suspense', 'thriller', 'tension', 'mystery'],
+            'action': ['action', 'blockbuster', 'explosive', 'michael bay', 'fast cuts', 'adrenaline'],
+            'mtv': ['mtv', 'music video', 'fast-paced', 'fast paced', 'energetic', 'rapid'],
+            'documentary': ['documentary', 'doc', 'realism', 'natural', 'observational', 'vérité', 'verite'],
+            'minimalist': ['minimalist', 'art film', 'meditative', 'calm', 'contemplative', 'long takes', 'slow'],
+            'wes_anderson': ['wes anderson', 'whimsical', 'symmetry', 'symmetrical', 'pastel', 'quirky'],
+        }
+        
+        # Also match mood-based keywords
+        mood_to_style = {
+            'cinematic': 'hitchcock',  # Cinematic masterpiece → Hitchcock (elegant, professional)
+            'elegant': 'hitchcock',
+            'masterpiece': 'hitchcock',
+            'professional': 'documentary',
+            'smooth': 'documentary',
+            'gallery': 'minimalist',
+            'beautiful': 'wes_anderson',
+            'artistic': 'minimalist',
+        }
+        
+        # Check extended keywords
+        for style_name, keywords in style_keywords.items():
+            for keyword in keywords:
+                if keyword in user_lower:
+                    print(f"   🎯 Keyword match '{keyword}' → {style_name}")
+                    template = get_style_template(style_name)
+                    return template['params']
+        
+        # Check mood keywords
+        for mood_keyword, style_name in mood_to_style.items():
+            if mood_keyword in user_lower:
+                print(f"   🎯 Mood match '{mood_keyword}' → {style_name}")
+                template = get_style_template(style_name)
+                return template['params']
+
         # Otherwise, query LLM for creative interpretation
         try:
             response = self._query_llm(user_prompt)
@@ -286,31 +323,31 @@ class CreativeDirector:
 
     def get_default_instructions(self) -> Dict[str, Any]:
         """
-        Get safe default editing instructions (dynamic/fibonacci style).
+        Get safe default editing instructions (elegant cinematic style).
 
         Returns:
-            Default editing parameters (current smart_worker behavior)
+            Default editing parameters - balanced, professional look
         """
         return {
             "style": {
-                "name": "action",  # Our current default is action-oriented
-                "mood": "energetic"
+                "name": "cinematic",  # Balanced default for gallery/professional content
+                "mood": "elegant"
             },
             "pacing": {
-                "speed": "dynamic",
-                "variation": "fibonacci",
+                "speed": "dynamic",  # Position-aware (intro → build → climax → outro)
+                "variation": "moderate",
                 "intro_duration_beats": 8,
-                "climax_intensity": 0.8
+                "climax_intensity": 0.7
             },
             "cinematography": {
-                "prefer_wide_shots": False,
-                "prefer_high_action": True,
+                "prefer_wide_shots": True,  # More elegant/cinematic
+                "prefer_high_action": False,  # Balanced
                 "match_cuts_enabled": True,
                 "invisible_cuts_enabled": True,
-                "shot_variation_priority": "high"
+                "shot_variation_priority": "medium"
             },
             "transitions": {
-                "type": "energy_aware",
+                "type": "energy_aware",  # Smart crossfade on low energy
                 "crossfade_duration_sec": 0.5
             },
             "energy_mapping": {

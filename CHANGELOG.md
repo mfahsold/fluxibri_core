@@ -11,15 +11,54 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
--   **Feature/Media Worker**: Advanced Video Cutting Editor - 2024/2025 Industry Techniques (2025-11-30)
-    - **Phase 1: Perfect Cut Implementation** (Initial)
-        - Added Optical Flow analysis to find peak motion moments within scenes instead of random start points
-        - Automatic cross-fade transitions (0.5s max) on low-energy segments (< 30% audio energy)
-        - Uses OpenCV `calcOpticalFlowFarneback` for motion detection
-        - Samples frames every 500ms for performance (75th percentile motion threshold)
-        - Graceful fallback to random selection if analysis fails
+-   **Feature/Fluxibri Video Editor**: Advanced Video Cutting Editor - 2024/2025 Industry Techniques (2025-11-30)
+    - **v0.2.0: Natural Language Control + Timeline Export** (Latest - 2025-11-30)
+        - **Renamed Product**: "Media Worker" → "Fluxibri Video Editor" for clearer branding
 
-    - **Phase 2: Advanced Pacing & Cut Variation** (Latest)
+        - **Natural Language Control**: Direct editing with plain English prompts
+            - **Creative Director LLM Integration**: Translates natural language → JSON editing instructions
+            - Uses Ollama for local LLM inference (Llama 3.1 70B, DeepSeek-R1)
+            - Template-first approach: Direct style keyword detection (e.g., "hitchcock") for instant response
+            - LLM fallback: Complex prompts analyzed via constrained JSON output (temperature 0.3)
+            - Environment variable: `CREATIVE_PROMPT="Edit like a Hitchcock thriller"`
+
+        - **6 Cinematic Style Templates**: Professionally-crafted editing styles
+            - **Hitchcock**: Suspenseful long takes (16 beats) → explosive climax (1 beat), high contrast
+            - **Wes Anderson**: Symmetrical, whimsical, steady 4-8 beat cuts, warm pastels
+            - **MTV**: Fast-paced 2000s energy, constant 1-2 beat cuts, vibrant colors
+            - **Documentary**: Natural 8-16 beat pacing, observational, minimal grading
+            - **Minimalist**: Meditative 16-32 beat very long takes, desaturated, art-film aesthetic
+            - **Action**: Michael Bay style, Fibonacci build, 1-beat climax cuts, explosive
+
+        - **Timeline Export for Professional NLEs**: DaVinci Resolve, Premiere Pro, Final Cut Pro
+            - **OpenTimelineIO (.otio)**: Academy Software Foundation standard, feature-rich
+            - **CMX 3600 EDL (.edl)**: Universal plain-text fallback, works everywhere since 1970s
+            - **Proxy Generation**: H.264 960x540 @ 5Mbps for smooth editing workflow
+            - **Project Package**: Media + Proxies + Timeline + Metadata + Import instructions
+            - Environment variables: `EXPORT_TIMELINE=true`, `GENERATE_PROXIES=true`
+
+        - **EDITING_INSTRUCTIONS Integration**: All JSON parameters now control actual editing
+            - **Pacing**: Maps speed (very_fast/fast/medium/slow/very_slow/dynamic) to beat counts
+            - **Cinematography**: prefer_high_action, prefer_wide_shots, shot_variation_priority
+            - **Match Cuts & Invisible Cuts**: Enable/disable per style (e.g., MTV disables match cuts)
+            - **Effects**: Override STABILIZE, UPSCALE, ENHANCE based on style requirements
+            - **Transitions**: Crossfade (always), hard_cuts (never), mixed (50%), energy_aware (default)
+
+        - **New Files**:
+            - `cmd/media-worker/creative_director.py`: LLM integration via Ollama
+            - `cmd/media-worker/style_templates.py`: 6 cinematic style presets
+            - `cmd/media-worker/timeline_exporter.py`: OTIO/EDL export + proxy generation
+            - `cmd/media-worker/editing_schema.json`: JSON schema for LLM validation
+
+        - **Dependencies**: Added OpenTimelineIO >= 0.16.0, jsonschema >= 4.0.0
+
+        - **Research Foundation**:
+            - Descript Underlord: Conversational editing interface (2024)
+            - DirectorLLM: Llama-based cinematography orchestration
+            - LAVE: Structured JSON output for video editing
+            - Academy Software Foundation: OpenTimelineIO standard
+
+    - **Phase 2: Advanced Pacing & Cut Variation** (2025-11-30)
         - **Position-Aware Dynamic Pacing**: Intelligent cut length based on track position
             - Intro (0-20%): Longer cuts to establish atmosphere (8-beat takes)
             - Build-up (20-40%): Fibonacci descent pattern for increasing tension (8→5→3→2→1)
@@ -37,24 +76,25 @@ All notable changes to this project will be documented in this file.
             - +15 bonus score for high blur (>0.6) to place imperceptible cuts
             - Cinematic trick to hide transitions during camera motion
 
-    - **Technical Implementation**:
-        - New functions: `calculate_dynamic_cut_length()`, `calculate_visual_similarity()`, `detect_motion_blur()`
-        - Position-aware pacing integrates with existing energy analysis and beat detection
-        - All advanced features work in "dynamic" CUT_STYLE mode (default)
-        - Zero additional dependencies - uses existing OpenCV and NumPy
-        - Performance: Match/blur detection adds ~50ms per cut decision
+        - **Technical Implementation**:
+            - New functions: `calculate_dynamic_cut_length()`, `calculate_visual_similarity()`, `detect_motion_blur()`
+            - Position-aware pacing integrates with existing energy analysis and beat detection
+            - All advanced features work in "dynamic" CUT_STYLE mode (default)
+            - Zero additional dependencies - uses existing OpenCV and NumPy
+            - Performance: Match/blur detection adds ~50ms per cut decision
 
-    - **Research Foundation**: Based on 2024/2025 industry trends
-        - Film Editing Pro: Track-position pacing theory
-        - Premiere Gal: Fibonacci rhythm patterns for organic feel
-        - Industry standard: Intro/Build/Climax/Outro narrative structure
-        - Modern fast-paced editing: TikTok-style syncopation at climax moments
+    - **Phase 1: Perfect Cut Implementation** (2025-11-30)
+        - Added Optical Flow analysis to find peak motion moments within scenes instead of random start points
+        - Automatic cross-fade transitions (0.5s max) on low-energy segments (< 30% audio energy)
+        - Uses OpenCV `calcOpticalFlowFarneback` for motion detection
+        - Samples frames every 500ms for performance (75th percentile motion threshold)
+        - Graceful fallback to random selection if analysis fails
 
-    - **Modified**: `cmd/media-worker/smart_worker.py`
-        - Added advanced analysis functions (lines 118-190)
-        - Enhanced pacing algorithm (lines 309-377)
-        - Integrated match cuts and invisible cuts into scene scoring (lines 542-565)
-        - Track clip end times for temporal analysis (line 590)
+    - **Modified Files**:
+        - `cmd/media-worker/smart_worker.py`: v0.2.0 with EDITING_INSTRUCTIONS integration
+        - `cmd/media-worker/README.md`: Production-ready documentation (232 lines)
+        - `cmd/media-worker/requirements.txt`: Added OpenTimelineIO, jsonschema
+        - `cmd/media-worker/Dockerfile`: Copy all v0.2.0 modules
 
 -   **Docs/Hardware Strategy**: Reframed user-facing docs to "Work With What You Have" and heterogeneous/used GPU focus (2025-11-29)
     - Self-Service, Assisted-Setup, and Open WebUI READMEs now highlight mixed GPU setups (T4/3060/3090/A100), INT4 + Cascade patterns, and budget ranges instead of new high-end hardware requirements.

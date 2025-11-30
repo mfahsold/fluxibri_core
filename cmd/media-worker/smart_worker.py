@@ -1,5 +1,5 @@
 """
-Fluxibri Media Worker - AI-Powered Video Montage Creator
+Fluxibri Video Editor - AI-Powered Video Montage Creator
 
 Features:
 - Advanced 2024/2025 cutting techniques (Fibonacci pacing, match cuts, invisible cuts)
@@ -9,7 +9,7 @@ Features:
 
 Architecture:
   Natural Language → Creative Director (LLM) → JSON Instructions →
-  Smart Worker (This) → FFmpeg/MoviePy → Final Video
+  Editing Engine (This) → FFmpeg/MoviePy → Final Video
 
 Version: 0.2.0 (Natural Language Control)
 """
@@ -19,11 +19,14 @@ import random
 import json
 import requests
 import numpy as np
+from datetime import datetime
 import librosa
 import cv2
 import base64
 import subprocess
-from typing import Dict, Optional, Any
+import multiprocessing
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Dict, Optional, Any, List, Tuple
 from moviepy.editor import (
     VideoFileClip, AudioFileClip, concatenate_videoclips,
     ImageClip, CompositeVideoClip, TextClip
@@ -54,6 +57,9 @@ ASSETS_DIR = "/data/assets"
 OUTPUT_DIR = "/data/output"
 TEMP_DIR = "/tmp"
 
+# Job Identification (für parallele Runs)
+JOB_ID = os.environ.get("JOB_ID", datetime.now().strftime("%Y%m%d_%H%M%S"))
+
 # LLM / AI Configuration
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://host.docker.internal:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llava")  # For scene analysis
@@ -76,16 +82,227 @@ STABILIZE = os.environ.get("STABILIZE", "false").lower() == "true"
 UPSCALE = os.environ.get("UPSCALE", "false").lower() == "true"  # AI Upscaling (Slow!)
 ENHANCE = os.environ.get("ENHANCE", "true").lower() == "true"  # Color/Sharpness (Fast)
 
+# Logging / Debug
+VERBOSE = os.environ.get("VERBOSE", "true").lower() == "true"  # Show detailed analysis
+
 # Output Control
 NUM_VARIANTS = int(os.environ.get("NUM_VARIANTS", "1"))
+
+# Timeline Export (NEW!)
+EXPORT_TIMELINE = os.environ.get("EXPORT_TIMELINE", "false").lower() == "true"
+GENERATE_PROXIES = os.environ.get("GENERATE_PROXIES", "false").lower() == "true"
+
+# Performance: CPU Threading & Parallelization
+FFMPEG_THREADS = os.environ.get("FFMPEG_THREADS", "0")  # 0 = auto (all cores)
+FFMPEG_PRESET = os.environ.get("FFMPEG_PRESET", "medium")  # ultrafast/fast/medium/slow/veryslow
+PARALLEL_ENHANCE = os.environ.get("PARALLEL_ENHANCE", "true").lower() == "true"  # Parallel clip enhancement
+MAX_PARALLEL_JOBS = int(os.environ.get("MAX_PARALLEL_JOBS", str(max(1, multiprocessing.cpu_count() - 2))))  # Leave 2 cores free
+
+# GPU/Hardware Acceleration (auto-detected)
+USE_GPU = os.environ.get("USE_GPU", "auto").lower()  # auto, vulkan, v4l2, none
 
 # ============================================================================
 # GLOBAL EDITING INSTRUCTIONS (Set by Creative Director)
 # ============================================================================
 EDITING_INSTRUCTIONS = None  # Will be populated by interpret_creative_prompt()
 
+# GPU/Hardware Capability Detection (set at runtime)
+GPU_CAPABILITY = None  # Will be set by detect_gpu_capabilities()
+
+# Import Timeline Exporter if available
+try:
+    from timeline_exporter import export_timeline_from_montage
+    TIMELINE_EXPORT_AVAILABLE = True
+except ImportError:
+    print("⚠️ Timeline Exporter not available (missing timeline_exporter.py)")
+    TIMELINE_EXPORT_AVAILABLE = False
+
+
+def detect_gpu_capabilities() -> Dict[str, Any]:
+    """
+    Detect available GPU/hardware acceleration capabilities.
+    
+    Checks for:
+    - Vulkan video encoding (h264_vulkan, hevc_vulkan)
+    - V4L2 mem2mem encoding (ARM hardware encoders)
+    - DRM devices (/dev/dri/)
+    
+    Returns:
+        Dict with 'encoder' (best encoder to use) and 'hwaccel' (decode acceleration)
+    """
+    print("🔍 Detecting GPU capabilities...")
+    capabilities = {
+        'encoder': 'libx264',  # Default: CPU encoding
+        'hwaccel': None,
+        'available': [],
+        'gpu_name': 'CPU only'
+    }
+    
+    # Check for DRI devices
+    dri_path = '/dev/dri'
+    if os.path.exists(dri_path):
+        devices = os.listdir(dri_path)
+        if 'renderD128' in devices or 'card0' in devices or 'card1' in devices:
+            capabilities['available'].append('drm')
+            print(f"   ✅ DRM device found: {devices}")
+    
+    # Test Vulkan encoder (experimental - often crashes on ARM)
+    if USE_GPU in ['auto', 'vulkan'] and 'drm' in capabilities['available']:
+        try:
+            # Quick test: Try to initialize Vulkan encoder
+            test_cmd = [
+                'ffmpeg', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.1',
+                '-c:v', 'h264_vulkan', '-f', 'null', '-'
+            ]
+            result = subprocess.run(test_cmd, capture_output=True, timeout=10)
+            if result.returncode == 0:
+                capabilities['encoder'] = 'h264_vulkan'
+                capabilities['available'].append('vulkan')
+                capabilities['gpu_name'] = 'Vulkan GPU'
+                print("   ✅ Vulkan h264 encoder available")
+        except (subprocess.TimeoutExpired, Exception) as e:
+            print(f"   ⚠️ Vulkan encoder not usable: {e}")
+    
+    # Test V4L2 encoder (common on Raspberry Pi, some ARM SoCs)
+    if USE_GPU in ['auto', 'v4l2']:
+        try:
+            test_cmd = [
+                'ffmpeg', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.1',
+                '-c:v', 'h264_v4l2m2m', '-f', 'null', '-'
+            ]
+            result = subprocess.run(test_cmd, capture_output=True, timeout=10)
+            if result.returncode == 0:
+                capabilities['encoder'] = 'h264_v4l2m2m'
+                capabilities['available'].append('v4l2m2m')
+                capabilities['gpu_name'] = 'V4L2 Hardware Encoder'
+                print("   ✅ V4L2 mem2mem encoder available")
+        except (subprocess.TimeoutExpired, Exception) as e:
+            pass  # V4L2 not available, use CPU
+    
+    # Summary
+    if capabilities['encoder'] == 'libx264':
+        print(f"   ℹ️ Using CPU encoding (libx264) with {multiprocessing.cpu_count()} cores")
+        print(f"   ℹ️ Parallel enhancement: {MAX_PARALLEL_JOBS} workers")
+    else:
+        print(f"   ✅ Using hardware encoder: {capabilities['encoder']}")
+    
+    return capabilities
+
+
+def get_ffmpeg_encoder_params() -> List[str]:
+    """
+    Get optimized FFmpeg encoder parameters based on detected capabilities.
+    
+    Returns:
+        List of FFmpeg parameters for video encoding
+    """
+    global GPU_CAPABILITY
+    if GPU_CAPABILITY is None:
+        GPU_CAPABILITY = detect_gpu_capabilities()
+    
+    encoder = GPU_CAPABILITY.get('encoder', 'libx264')
+    
+    if encoder == 'h264_vulkan':
+        # Vulkan GPU encoding - let GPU handle quality
+        return [
+            '-c:v', 'h264_vulkan',
+            '-qp', '20',  # Quality parameter for Vulkan
+        ]
+    
+    elif encoder == 'h264_v4l2m2m':
+        # V4L2 hardware encoding (Raspberry Pi, etc.)
+        return [
+            '-c:v', 'h264_v4l2m2m',
+            '-b:v', '8M',  # Target bitrate
+        ]
+    
+    else:
+        # CPU encoding with NEON optimization (ARM64)
+        # FFmpeg automatically uses NEON SIMD on ARM64
+        return [
+            '-c:v', 'libx264',
+            '-preset', FFMPEG_PRESET,
+            '-crf', '20',
+            '-tune', 'film',
+            '-profile:v', 'high',
+            '-level', '4.1',
+        ]
+
+
 def get_files(directory, extensions):
     return [os.path.join(directory, f) for f in os.listdir(directory) if f.lower().endswith(extensions)]
+
+def interpret_creative_prompt():
+    """
+    Interpret CREATIVE_PROMPT environment variable and set global EDITING_INSTRUCTIONS.
+
+    Called once at startup to configure editing style from natural language.
+    Falls back to legacy CUT_STYLE if no prompt provided.
+    """
+    global EDITING_INSTRUCTIONS
+
+    print(f"\n{'='*60}")
+    print(f"🎬 Fluxibri Video Editor v{VERSION}")
+    print(f"{'='*60}")
+    
+    # Show system configuration
+    if VERBOSE:
+        print(f"\n📊 SYSTEM CONFIGURATION:")
+        print(f"   CPU Cores:        {multiprocessing.cpu_count()}")
+        print(f"   Parallel Jobs:    {MAX_PARALLEL_JOBS}")
+        print(f"   FFmpeg Preset:    {FFMPEG_PRESET}")
+        print(f"   FFmpeg Threads:   {FFMPEG_THREADS}")
+        print(f"   Variants:         {NUM_VARIANTS}")
+        print(f"")
+        print(f"📊 ENHANCEMENT SETTINGS (from ENV):")
+        print(f"   STABILIZE:        {os.environ.get('STABILIZE', 'false')}")
+        print(f"   UPSCALE:          {os.environ.get('UPSCALE', 'false')}")
+        print(f"   ENHANCE:          {os.environ.get('ENHANCE', 'true')}")
+        print(f"   PARALLEL_ENHANCE: {os.environ.get('PARALLEL_ENHANCE', 'true')}")
+        print(f"")
+
+    if CREATIVE_PROMPT and CREATIVE_DIRECTOR_AVAILABLE:
+        print(f"\n🎯 Creative Prompt: '{CREATIVE_PROMPT}'")
+        EDITING_INSTRUCTIONS = interpret_natural_language(CREATIVE_PROMPT)
+
+        if EDITING_INSTRUCTIONS:
+            style_name = EDITING_INSTRUCTIONS['style']['name']
+            print(f"   ✅ Style Applied: {style_name}")
+            
+            # Show full style details in verbose mode
+            if VERBOSE:
+                print(f"\n📋 STYLE TEMPLATE DETAILS:")
+                style = EDITING_INSTRUCTIONS.get('style', {})
+                pacing = EDITING_INSTRUCTIONS.get('pacing', {})
+                effects = EDITING_INSTRUCTIONS.get('effects', {})
+                transitions = EDITING_INSTRUCTIONS.get('transitions', {})
+                
+                print(f"   Style Name:       {style.get('name', 'unknown')}")
+                print(f"   Description:      {style.get('description', 'N/A')[:60]}...")
+                print(f"   Pacing Speed:     {pacing.get('speed', 'N/A')}")
+                print(f"   Cut Duration:     {pacing.get('min_cut_duration', 'N/A')}-{pacing.get('max_cut_duration', 'N/A')}s")
+                print(f"   Beat Sync:        {pacing.get('beat_sync', 'N/A')}")
+                print(f"   Transition Style: {transitions.get('preferred', ['N/A'])}")
+                print(f"   Template Effects:")
+                print(f"      - Stabilization: {effects.get('stabilization', 'N/A')}")
+                print(f"      - Upscale:       {effects.get('upscale', 'N/A')}")
+                print(f"      - Sharpness:     {effects.get('sharpness_boost', 'N/A')}")
+                print(f"      - Contrast:      {effects.get('contrast_boost', 'N/A')}")
+                print(f"      - Color Grade:   {effects.get('color_grade', 'N/A')}")
+        else:
+            print(f"   ⚠️ Falling back to legacy CUT_STYLE={CUT_STYLE}")
+            EDITING_INSTRUCTIONS = None
+
+    elif CREATIVE_PROMPT and not CREATIVE_DIRECTOR_AVAILABLE:
+        print(f"   ⚠️ Creative Prompt ignored (Creative Director not available)")
+        print(f"   Using legacy CUT_STYLE={CUT_STYLE}")
+        EDITING_INSTRUCTIONS = None
+
+    else:
+        print(f"   ℹ️ Using legacy CUT_STYLE={CUT_STYLE}")
+        EDITING_INSTRUCTIONS = None
+
+    print(f"{'='*60}\n")
 
 def detect_scenes(video_path, threshold=30.0):
     """Use PySceneDetect to find cuts in the raw video."""
@@ -344,6 +561,16 @@ def analyze_music_energy(audio_path):
     times = librosa.times_like(rms, sr=sr, hop_length=hop_length)
     # Normalize energy 0-1
     rms = (rms - np.min(rms)) / (np.max(rms) - np.min(rms) + 1e-6)
+    
+    if VERBOSE:
+        # Show energy statistics
+        avg_energy = np.mean(rms)
+        max_energy = np.max(rms)
+        min_energy = np.min(rms)
+        high_energy_pct = np.sum(rms > 0.7) / len(rms) * 100
+        print(f"   📊 Energy Stats: avg={avg_energy:.2f}, max={max_energy:.2f}, min={min_energy:.2f}")
+        print(f"   📊 High Energy (>70%): {high_energy_pct:.1f}% of track")
+    
     return times, rms
 
 def get_beat_times(audio_path):
@@ -357,7 +584,25 @@ def get_beat_times(audio_path):
         tempo = tempo.item()
 
     beat_times = librosa.frames_to_time(beat_frames, sr=sr)
+    
+    # Additional music analysis for verbose output
+    duration = librosa.get_duration(y=y, sr=sr)
     print(f"   Tempo: {tempo:.1f} BPM, Detected {len(beat_times)} beats.")
+    
+    if VERBOSE:
+        print(f"   📊 Track Duration: {duration:.1f}s ({duration/60:.1f} min)")
+        print(f"   📊 Sample Rate: {sr} Hz")
+        print(f"   📊 Beat Interval: {60/tempo:.2f}s avg")
+        
+        # Detect if tempo is fast/slow
+        if tempo > 140:
+            print(f"   🚀 Fast Tempo (>140 BPM) - will use longer beat groups to avoid seizure cuts")
+        elif tempo < 80:
+            print(f"   🐢 Slow Tempo (<80 BPM) - will use shorter beat groups for variety")
+        else:
+            print(f"   ⚖️ Medium Tempo - balanced pacing")
+    
+    return beat_times, tempo
     return beat_times, tempo
 
 def calculate_dynamic_cut_length(current_energy, tempo, current_time, total_duration, pattern_pool):
@@ -432,7 +677,40 @@ def calculate_dynamic_cut_length(current_energy, tempo, current_time, total_dura
 
 def create_montage(variant_id=1):
     print(f"\n🎬 Starting Montage Variant #{variant_id}")
+
+    # 🎬 CREATIVE DIRECTOR INTEGRATION: Override effects based on EDITING_INSTRUCTIONS
+    # IMPORTANT: Environment variables take PRECEDENCE over style templates!
+    # This allows users to force STABILIZE=true even if the template says false.
+    global STABILIZE, UPSCALE, ENHANCE
     
+    # Store original ENV values (these have higher priority)
+    env_stabilize = os.environ.get("STABILIZE", "").lower() == "true"
+    env_upscale = os.environ.get("UPSCALE", "").lower() == "true"
+    env_enhance = os.environ.get("ENHANCE", "true").lower() == "true"
+    
+    # Apply style template defaults ONLY if ENV was not explicitly set
+    if EDITING_INSTRUCTIONS is not None:
+        effects = EDITING_INSTRUCTIONS.get('effects', {})
+
+        # Only use template value if ENV wasn't explicitly set to "true"
+        # ENV=true always wins, ENV=false or unset uses template
+        if not env_stabilize and 'stabilization' in effects:
+            STABILIZE = effects['stabilization']
+        else:
+            STABILIZE = env_stabilize
+            
+        if not env_upscale and 'upscale' in effects:
+            UPSCALE = effects['upscale']
+        else:
+            UPSCALE = env_upscale
+
+        if 'sharpness_boost' in effects and not env_enhance:
+            ENHANCE = effects['sharpness_boost']
+        else:
+            ENHANCE = env_enhance
+
+    print(f"   🎨 Effects: STABILIZE={STABILIZE}, UPSCALE={UPSCALE}, ENHANCE={ENHANCE}")
+
     # 1. Load Music
     music_files = get_files(MUSIC_DIR, ('.mp3', '.wav'))
     if not music_files:
@@ -476,6 +754,26 @@ def create_montage(variant_id=1):
         meta = analyze_scene_content(scene['path'], mid_point)
         scene['meta'] = meta
     
+    # Show footage analysis summary
+    if VERBOSE:
+        total_footage_duration = sum(s['duration'] for s in all_scenes)
+        unique_videos = len(set(s['path'] for s in all_scenes))
+        avg_scene_duration = total_footage_duration / len(all_scenes) if all_scenes else 0
+        
+        print(f"\n📊 FOOTAGE ANALYSIS SUMMARY:")
+        print(f"   Total Videos:       {len(video_files)}")
+        print(f"   Total Scenes:       {len(all_scenes)}")
+        print(f"   Unique Sources:     {unique_videos}")
+        print(f"   Total Footage:      {total_footage_duration:.1f}s ({total_footage_duration/60:.1f} min)")
+        print(f"   Avg Scene Duration: {avg_scene_duration:.1f}s")
+        
+        # Scene duration distribution
+        short_scenes = sum(1 for s in all_scenes if s['duration'] < 3)
+        medium_scenes = sum(1 for s in all_scenes if 3 <= s['duration'] < 8)
+        long_scenes = sum(1 for s in all_scenes if s['duration'] >= 8)
+        print(f"   Scene Distribution: Short(<3s)={short_scenes}, Medium(3-8s)={medium_scenes}, Long(>8s)={long_scenes}")
+        print(f"")
+    
     random.shuffle(all_scenes) # Mix it up
     
     # 3. Assemble Timeline
@@ -508,7 +806,7 @@ def create_montage(variant_id=1):
 
     while current_time < target_duration and all_scenes:
         # Determine cut length based on beats and style
-        
+
         # Get current energy
         # Find index in energy_times closest to current_time
         if len(energy_times) > 0:
@@ -516,8 +814,40 @@ def create_montage(variant_id=1):
             current_energy = energy_values[idx]
         else:
             current_energy = 0.5
-        
-        if CUT_STYLE == "fast":
+
+        # 🎬 CREATIVE DIRECTOR INTEGRATION: Use EDITING_INSTRUCTIONS if available
+        if EDITING_INSTRUCTIONS is not None:
+            pacing_speed = EDITING_INSTRUCTIONS.get('pacing', {}).get('speed', 'dynamic')
+
+            # Map Creative Director pacing to cut behavior
+            if pacing_speed == "very_fast":
+                # MTV style: 1-beat cuts
+                beats_per_cut = 1
+            elif pacing_speed == "fast":
+                # Energetic: 2 beats
+                beats_per_cut = 2 if tempo < 130 else 4
+            elif pacing_speed == "medium":
+                # Moderate: 4 beats
+                beats_per_cut = 4
+            elif pacing_speed == "slow":
+                # Gallery style: 8 beats
+                beats_per_cut = 8
+            elif pacing_speed == "very_slow":
+                # Minimalist: 16 beats
+                beats_per_cut = 16 if tempo < 100 else 8
+            else:  # "dynamic" - ADVANCED 2024/2025 PACING
+                # Get new pattern if needed
+                if current_pattern is None or pattern_idx >= len(current_pattern):
+                    current_pattern = calculate_dynamic_cut_length(
+                        current_energy, tempo, current_time, target_duration, cut_patterns
+                    )
+                    pattern_idx = 0
+
+                beats_per_cut = current_pattern[pattern_idx]
+                pattern_idx += 1
+
+        # Legacy CUT_STYLE fallback (if no Creative Director instructions)
+        elif CUT_STYLE == "fast":
             # Energetic: Cut every 2 beats (half bar), or 4 if tempo is very fast
             beats_per_cut = 2
             if tempo > 130: beats_per_cut = 4
@@ -581,21 +911,65 @@ def create_montage(variant_id=1):
             action = meta.get('action', 'medium')
             shot = meta.get('shot', 'medium')
 
-            # High energy -> High action
-            if current_energy > 0.6 and action == 'high': score += 20
-            # Low energy -> Low action
-            if current_energy < 0.4 and action == 'low': score += 20
+            # 🎬 CREATIVE DIRECTOR INTEGRATION: Cinematography preferences
+            if EDITING_INSTRUCTIONS is not None:
+                cinematography = EDITING_INSTRUCTIONS.get('cinematography', {})
+
+                # Prefer high action scenes (if requested)
+                if cinematography.get('prefer_high_action', False):
+                    if action == 'high': score += 30
+                    elif action == 'low': score -= 10
+                # Prefer low action scenes (calm/meditative)
+                elif cinematography.get('prefer_high_action', True) is False:
+                    if action == 'low': score += 30
+                    elif action == 'high': score -= 10
+                else:
+                    # Default: Energy-based matching
+                    if current_energy > 0.6 and action == 'high': score += 20
+                    if current_energy < 0.4 and action == 'low': score += 20
+
+                # Prefer wide shots (if requested)
+                if cinematography.get('prefer_wide_shots', False):
+                    if shot == 'wide': score += 20
+            else:
+                # Legacy: High energy -> High action
+                if current_energy > 0.6 and action == 'high': score += 20
+                # Low energy -> Low action
+                if current_energy < 0.4 and action == 'low': score += 20
 
             # Rule 4: Shot Variation (Cinematic Grammar)
-            # Avoid same shot type twice in a row (e.g. Wide -> Wide)
-            if last_shot_type and shot == last_shot_type:
-                score -= 10
+            # 🎬 CREATIVE DIRECTOR INTEGRATION: Shot variation priority
+            if EDITING_INSTRUCTIONS is not None:
+                cinematography = EDITING_INSTRUCTIONS.get('cinematography', {})
+                variation_priority = cinematography.get('shot_variation_priority', 'medium')
+
+                # Avoid same shot type twice in a row (e.g. Wide -> Wide)
+                if last_shot_type and shot == last_shot_type:
+                    if variation_priority == 'high':
+                        score -= 20  # Strong penalty
+                    elif variation_priority == 'medium':
+                        score -= 10  # Moderate penalty
+                    # Low priority: minimal penalty (skip)
+                else:
+                    if variation_priority == 'high':
+                        score += 15  # Strong bonus for variation
+                    else:
+                        score += 10  # Standard bonus
             else:
-                score += 10
+                # Legacy: Moderate variation
+                if last_shot_type and shot == last_shot_type:
+                    score -= 10
+                else:
+                    score += 10
 
             # Rule 5: MATCH CUT DETECTION (2024/2025 technique)
-            # Bonus for visually similar frames (creates seamless "match cut")
-            if last_clip_end_time is not None and last_used_path is not None:
+            # 🎬 CREATIVE DIRECTOR INTEGRATION: Match cuts enable/disable
+            match_cuts_enabled = True  # Default
+            if EDITING_INSTRUCTIONS is not None:
+                cinematography = EDITING_INSTRUCTIONS.get('cinematography', {})
+                match_cuts_enabled = cinematography.get('match_cuts_enabled', True)
+
+            if match_cuts_enabled and last_clip_end_time is not None and last_used_path is not None:
                 try:
                     similarity = calculate_visual_similarity(
                         last_used_path, last_clip_end_time,
@@ -608,8 +982,13 @@ def create_montage(variant_id=1):
                     pass  # Skip if analysis fails
 
             # Rule 6: INVISIBLE CUT (motion blur detection)
-            # Cuts during motion blur are less noticeable (cinematic trick)
-            if last_clip_end_time is not None and last_used_path is not None:
+            # 🎬 CREATIVE DIRECTOR INTEGRATION: Invisible cuts enable/disable
+            invisible_cuts_enabled = True  # Default
+            if EDITING_INSTRUCTIONS is not None:
+                cinematography = EDITING_INSTRUCTIONS.get('cinematography', {})
+                invisible_cuts_enabled = cinematography.get('invisible_cuts_enabled', True)
+
+            if invisible_cuts_enabled and last_clip_end_time is not None and last_used_path is not None:
                 try:
                     blur_score = detect_motion_blur(last_used_path, last_clip_end_time)
                     # High blur = good moment for invisible cut
@@ -725,12 +1104,41 @@ def create_montage(variant_id=1):
             
         v_clip = v_clip.resize(height=1920) # Normalize to HD Vertical
 
-        # OPTIMIZATION: Simple Transitions - Apply cross-fade on low-energy segments
-        # This creates smoother transitions during calm moments
-        if len(clips) > 0 and current_energy < 0.3:
-            fade_duration = min(0.5, cut_duration * 0.2)  # Max 0.5s or 20% of clip
-            v_clip = v_clip.crossfadein(fade_duration)
-            clips[-1] = clips[-1].crossfadeout(fade_duration)
+        # 🎬 CREATIVE DIRECTOR INTEGRATION: Transitions control
+        if EDITING_INSTRUCTIONS is not None:
+            transitions = EDITING_INSTRUCTIONS.get('transitions', {})
+            transition_type = transitions.get('type', 'energy_aware')
+            crossfade_duration_sec = transitions.get('crossfade_duration_sec', 0.5)
+
+            if transition_type == "crossfade":
+                # Always crossfade
+                if len(clips) > 0:
+                    fade_duration = min(crossfade_duration_sec, cut_duration * 0.3)
+                    v_clip = v_clip.crossfadein(fade_duration)
+                    clips[-1] = clips[-1].crossfadeout(fade_duration)
+
+            elif transition_type == "mixed":
+                # Random crossfade (50% of the time)
+                if len(clips) > 0 and random.random() > 0.5:
+                    fade_duration = min(crossfade_duration_sec, cut_duration * 0.3)
+                    v_clip = v_clip.crossfadein(fade_duration)
+                    clips[-1] = clips[-1].crossfadeout(fade_duration)
+
+            elif transition_type == "energy_aware":
+                # Crossfade on low energy (default)
+                if len(clips) > 0 and current_energy < 0.3:
+                    fade_duration = min(crossfade_duration_sec, cut_duration * 0.2)
+                    v_clip = v_clip.crossfadein(fade_duration)
+                    clips[-1] = clips[-1].crossfadeout(fade_duration)
+
+            # "hard_cuts" = no crossfade (skip)
+
+        else:
+            # Legacy: Energy-aware crossfade
+            if len(clips) > 0 and current_energy < 0.3:
+                fade_duration = min(0.5, cut_duration * 0.2)  # Max 0.5s or 20% of clip
+                v_clip = v_clip.crossfadein(fade_duration)
+                clips[-1] = clips[-1].crossfadeout(fade_duration)
 
         clips.append(v_clip)
         current_time += cut_duration
@@ -747,10 +1155,53 @@ def create_montage(variant_id=1):
         final_video = CompositeVideoClip([final_video, logo])
         
     # 6. Render
-    output_filename = os.path.join(OUTPUT_DIR, f"gallery_montage_v{variant_id}_{CUT_STYLE}.mp4")
+    # 🎬 CREATIVE DIRECTOR INTEGRATION: Use style name in filename
+    if EDITING_INSTRUCTIONS is not None:
+        style_name = EDITING_INSTRUCTIONS.get('style', {}).get('name', CUT_STYLE)
+    else:
+        style_name = CUT_STYLE
+
+    output_filename = os.path.join(OUTPUT_DIR, f"gallery_montage_{JOB_ID}_v{variant_id}_{style_name}.mp4")
     print(f"🚀 Rendering Variant #{variant_id} to {output_filename}...")
-    final_video.write_videofile(output_filename, codec='libx264', audio_codec='aac', fps=30, preset='medium')
+    print(f"   Job-ID: {JOB_ID}")
+    
+    # Multi-threaded rendering with quality settings
+    final_video.write_videofile(
+        output_filename,
+        codec='libx264',
+        audio_codec='aac',
+        fps=30,
+        preset=FFMPEG_PRESET,
+        threads=int(FFMPEG_THREADS) if FFMPEG_THREADS != "0" else None,  # None = auto
+        ffmpeg_params=[
+            "-crf", "18",  # High quality (lower = better, 18 is visually lossless)
+            "-tune", "film",  # Optimize for film content
+            "-profile:v", "high",  # H.264 High Profile
+            "-level", "4.1",  # Compatibility
+            "-movflags", "+faststart"  # Web-optimized
+        ]
+    )
     print(f"✅ Variant #{variant_id} Done!")
+
+    # 7. Timeline Export (if enabled)
+    if EXPORT_TIMELINE and TIMELINE_EXPORT_AVAILABLE:
+        print(f"\n📽️ Exporting Timeline for NLE import...")
+
+        # TODO: Collect clips_metadata during montage creation for accurate timeline
+        # For now, we indicate timeline export is configured but needs metadata collection
+        print(f"   ℹ️ Timeline export configured but requires metadata collection implementation")
+        print(f"   ℹ️ Next version will export .otio + .edl + proxies")
+
+        # Placeholder for future implementation:
+        # clips_metadata = [...]  # Collected during clip assembly
+        # export_timeline_from_montage(
+        #     clips_metadata,
+        #     music_path,
+        #     final_video.duration,
+        #     output_dir=OUTPUT_DIR,
+        #     project_name=f"gallery_montage_v{variant_id}",
+        #     generate_proxies=GENERATE_PROXIES
+        # )
 
 def stabilize_clip(input_path, output_path):
     """
@@ -768,11 +1219,16 @@ def stabilize_clip(input_path, output_path):
     # Check if we can use vidstab (requires libvidstab)
     # If not, use 'deshake' (standard open source filter)
     
-    # Simple deshake command
+    # Simple deshake command with multi-threading
     cmd = [
-        "ffmpeg", "-y", "-i", input_path,
-        "-vf", "deshake", # Standard deshake filter
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+        "ffmpeg", "-y",
+        "-threads", FFMPEG_THREADS,  # Use all CPU cores
+        "-i", input_path,
+        "-vf", "deshake",
+        "-c:v", "libx264",
+        "-preset", "fast",  # Good balance for stabilization
+        "-crf", "20",
+        "-threads", FFMPEG_THREADS,
         "-c:a", "copy",
         output_path
     ]
@@ -789,24 +1245,50 @@ def stabilize_clip(input_path, output_path):
 
 def enhance_clip(input_path, output_path):
     """
-    Apply SOTA-like enhancements using ffmpeg filters:
+    Apply CINEMATIC enhancements using ffmpeg filters:
+    - Filmic color grading (Teal & Orange look)
+    - S-curve contrast for cinematic depth
     - CAS (Contrast Adaptive Sharpening)
-    - Color Balance (Pop)
-    - Unsharp Mask
+    - Subtle vignette for focus
+    - Film grain option
+    
+    This function is thread-safe and can be called from ThreadPoolExecutor.
     """
-    print(f"   🎨 Enhancing {os.path.basename(input_path)}...")
+    # CINEMATIC FILTER CHAIN:
+    # 1. colorbalance: Teal shadows + Orange highlights (Hollywood look)
+    # 2. curves: S-curve for filmic contrast (lift blacks, compress highlights)
+    # 3. cas: Contrast Adaptive Sharpening (crisp details)
+    # 4. eq: Fine-tune saturation and contrast
+    # 5. vignette: Subtle edge darkening (draws eye to center)
+    # 6. unsharp: Final detail enhancement
     
-    # Filter chain:
-    # 1. cas: Contrast Adaptive Sharpening (strength 0.6)
-    # 2. eq: Slight saturation boost (1.2) and contrast (1.1)
-    # 3. unsharp: Fine detail enhancement
+    filters = ",".join([
+        # Teal & Orange color grading (Hollywood blockbuster look)
+        "colorbalance=rs=-0.1:gs=-0.05:bs=0.15:rm=0.05:gm=0:bm=-0.05:rh=0.1:gh=0.05:bh=-0.1",
+        # S-curve contrast (filmic look - lifted blacks, soft highlights)
+        "curves=m='0/0 0.25/0.20 0.5/0.5 0.75/0.80 1/1'",
+        # Contrast Adaptive Sharpening
+        "cas=0.5",
+        # Saturation and contrast boost
+        "eq=saturation=1.15:contrast=1.05:brightness=0.02",
+        # Subtle vignette (cinematic framing)
+        "vignette=PI/4:mode=forward:eval=frame",
+        # Fine detail sharpening
+        "unsharp=3:3:0.5:3:3:0.3"
+    ])
     
-    filters = "cas=0.6,eq=saturation=1.2:contrast=1.1,unsharp=5:5:0.8:3:3:0.4"
+    # Use fewer threads per job when running in parallel to avoid CPU contention
+    threads_per_job = "2" if PARALLEL_ENHANCE else FFMPEG_THREADS
     
     cmd = [
-        "ffmpeg", "-y", "-i", input_path,
+        "ffmpeg", "-y",
+        "-threads", threads_per_job,
+        "-i", input_path,
         "-vf", filters,
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+        "-c:v", "libx264",
+        "-preset", FFMPEG_PRESET,
+        "-crf", "18",  # Higher quality for cinematic output
+        "-threads", threads_per_job,
         "-c:a", "copy",
         output_path
     ]
@@ -815,39 +1297,93 @@ def enhance_clip(input_path, output_path):
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return output_path
     except Exception as e:
-        print(f"   ⚠️ Enhancement failed: {e}")
         return input_path
+
+
+def enhance_clips_parallel(clip_jobs: List[Tuple[str, str]]) -> Dict[str, str]:
+    """
+    Enhance multiple clips in parallel using ThreadPoolExecutor.
+    
+    Args:
+        clip_jobs: List of (input_path, output_path) tuples
+        
+    Returns:
+        Dict mapping input_path to resulting output_path (enhanced or original on failure)
+    """
+    if not PARALLEL_ENHANCE or len(clip_jobs) <= 1:
+        # Sequential processing
+        results = {}
+        for input_path, output_path in clip_jobs:
+            print(f"   🎨 Enhancing {os.path.basename(input_path)}...")
+            results[input_path] = enhance_clip(input_path, output_path)
+        return results
+    
+    print(f"   🚀 Parallel enhancement: {len(clip_jobs)} clips with {MAX_PARALLEL_JOBS} workers...")
+    results = {}
+    
+    with ThreadPoolExecutor(max_workers=MAX_PARALLEL_JOBS) as executor:
+        # Submit all jobs
+        future_to_input = {
+            executor.submit(enhance_clip, input_path, output_path): input_path
+            for input_path, output_path in clip_jobs
+        }
+        
+        # Collect results as they complete
+        completed = 0
+        for future in as_completed(future_to_input):
+            input_path = future_to_input[future]
+            try:
+                output_path = future.result()
+                results[input_path] = output_path
+                completed += 1
+                if completed % 10 == 0 or completed == len(clip_jobs):
+                    print(f"   🎨 Enhanced {completed}/{len(clip_jobs)} clips...")
+            except Exception as e:
+                print(f"   ⚠️ Enhancement failed for {os.path.basename(input_path)}: {e}")
+                results[input_path] = input_path  # Fallback to original
+    
+    return results
 
 def upscale_clip(input_path, output_path):
     """
-    Upscale video using Real-ESRGAN-ncnn-vulkan.
-    This is computationally expensive but provides SOTA quality.
+    Upscale video using the best available method.
+    
+    Priority:
+    1. Real-ESRGAN (if Vulkan GPU is available) - SOTA quality
+    2. FFmpeg Lanczos + Sharpening (CPU fallback) - Good quality, always works
+    
+    NOTE: realesrgan-ncnn-vulkan does NOT support CPU mode (-g -1 is invalid).
+    On systems without Vulkan compute (like Qualcomm Adreno), we use FFmpeg.
     """
     print(f"   ✨ Upscaling {os.path.basename(input_path)}...")
     
-    # Use realesrgan-ncnn-vulkan binary
-    # -i input -o output -n model_name -s scale
-    # We use x2 scale for speed/quality balance, or x4 if requested
-    # -g 0,1,2 for GPU selection (if available via Vulkan)
-    # -m /usr/local/bin/models to specify model path explicitly
+    # Check if Real-ESRGAN can work (Vulkan GPU available)
+    real_esrgan_available = False
     
-    cmd = [
-        "realesrgan-ncnn-vulkan",
-        "-i", input_path,
-        "-o", output_path,
-        "-n", "realesr-animevideov3", # Good for general video too, less artifacts
-        "-s", "2", # 2x upscale
-        "-f", "jpg", # Internal processing format
-        "-m", "/usr/local/bin" # Explicitly point to where we installed models
-    ]
+    try:
+        # Quick test: Try to initialize Vulkan with realesrgan
+        test_result = subprocess.run(
+            ["realesrgan-ncnn-vulkan", "-i", "/dev/null", "-o", "/dev/null"],
+            capture_output=True, timeout=5
+        )
+        # If it doesn't crash immediately with "invalid gpu", Vulkan might work
+        if b"invalid gpu" not in test_result.stderr:
+            real_esrgan_available = True
+    except Exception:
+        pass
     
-    # Note: The binary usually processes frames. For video, we might need to extract frames first
-    # OR use the video support if the binary was compiled with it (ffmpeg support).
-    # The standard ncnn-vulkan binary often only supports images.
-    # If it doesn't support video directly, we must extract frames.
-    
-    # Let's assume we need to extract frames to be safe and robust.
-    
+    if real_esrgan_available:
+        print(f"   🎮 Attempting Real-ESRGAN with Vulkan GPU...")
+        return _upscale_with_realesrgan(input_path, output_path)
+    else:
+        print(f"   🖥️ Using FFmpeg Lanczos upscaling (Vulkan GPU not available)")
+        return _upscale_with_ffmpeg(input_path, output_path)
+
+
+def _upscale_with_realesrgan(input_path, output_path):
+    """
+    Upscale using Real-ESRGAN-ncnn-vulkan (requires Vulkan GPU).
+    """
     frame_dir = os.path.join(TEMP_DIR, f"frames_{random.randint(0,99999)}")
     out_frame_dir = os.path.join(TEMP_DIR, f"out_frames_{random.randint(0,99999)}")
     os.makedirs(frame_dir, exist_ok=True)
@@ -858,17 +1394,23 @@ def upscale_clip(input_path, output_path):
         subprocess.run(["ffmpeg", "-i", input_path, "-q:v", "2", f"{frame_dir}/frame_%08d.jpg"], 
                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         
-        # 2. Upscale frames
-        # realesrgan-ncnn-vulkan -i input_dir -o output_dir
-        subprocess.run(["realesrgan-ncnn-vulkan", "-i", frame_dir, "-o", out_frame_dir, "-n", "realesr-animevideov3", "-s", "2", "-m", "/usr/local/share/realesrgan-models"],
-                      check=True) # Show output for progress
+        # 2. Upscale frames with Real-ESRGAN (GPU 0)
+        upscale_cmd = [
+            "realesrgan-ncnn-vulkan",
+            "-i", frame_dir,
+            "-o", out_frame_dir,
+            "-n", "realesr-animevideov3",  # Good for general video
+            "-s", "2",                      # 2x upscale
+            "-g", "0",                      # Use GPU 0
+            "-m", "/usr/local/share/realesrgan-models"
+        ]
+        subprocess.run(upscale_cmd, check=True)
                       
         # 3. Reassemble video
-        # Get FPS from original
-        fps_cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "default=noprint_wrappers=1:nokey=1", input_path]
+        fps_cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", 
+                   "stream=r_frame_rate", "-of", "default=noprint_wrappers=1:nokey=1", input_path]
         fps_str = subprocess.check_output(fps_cmd).decode().strip()
         
-        # Handle fractional FPS (e.g. 30000/1001)
         if '/' in fps_str:
             num, den = map(int, fps_str.split('/'))
             fps_val = num / den
@@ -876,22 +1418,78 @@ def upscale_clip(input_path, output_path):
         else:
             fps_arg = fps_str
 
-        # ffmpeg -framerate FPS -i out_frames/%08d.jpg -c:v libx264 -pix_fmt yuv420p output.mp4
         subprocess.run(["ffmpeg", "-y", "-framerate", fps_arg, "-i", f"{out_frame_dir}/frame_%08d.jpg", 
-                       "-c:v", "libx264", "-pix_fmt", "yuv420p", output_path],
+                       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", output_path],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                        
         return output_path
         
     except Exception as e:
-        print(f"   ⚠️ Upscaling failed: {e}")
-        return input_path
+        print(f"   ⚠️ Real-ESRGAN failed: {e}")
+        print(f"   ↩️ Falling back to FFmpeg upscaling...")
+        return _upscale_with_ffmpeg(input_path, output_path)
     finally:
-        # Cleanup
         import shutil
         if os.path.exists(frame_dir): shutil.rmtree(frame_dir)
         if os.path.exists(out_frame_dir): shutil.rmtree(out_frame_dir)
 
+
+def _upscale_with_ffmpeg(input_path, output_path):
+    """
+    High-quality FFmpeg-based 2x upscaling using Lanczos + sharpening.
+    
+    This is the CPU fallback when Real-ESRGAN/Vulkan is not available.
+    Uses a multi-filter chain for best quality:
+    1. Lanczos resampling (best interpolation algorithm)
+    2. Unsharp mask (recover detail lost in scaling)
+    3. CAS (Contrast Adaptive Sharpening) for extra clarity
+    """
+    try:
+        # Get original dimensions
+        probe_cmd = [
+            "ffprobe", "-v", "error", "-select_streams", "v:0",
+            "-show_entries", "stream=width,height",
+            "-of", "csv=p=0:s=x", input_path
+        ]
+        dimensions = subprocess.check_output(probe_cmd).decode().strip()
+        orig_w, orig_h = map(int, dimensions.split('x'))
+        new_w, new_h = orig_w * 2, orig_h * 2
+        
+        print(f"   📐 Upscaling {orig_w}x{orig_h} → {new_w}x{new_h}")
+        
+        # Build filter chain for high-quality upscaling
+        # 1. scale: Lanczos resampling (best quality interpolation)
+        # 2. unsharp: Restore some sharpness lost in scaling
+        # 3. cas: Contrast Adaptive Sharpening (0.5 = moderate)
+        filter_chain = (
+            f"scale={new_w}:{new_h}:flags=lanczos,"  # Lanczos interpolation
+            f"unsharp=5:5:0.8:5:5:0.0,"              # Sharpen luma, not chroma
+            f"cas=0.4"                                # Contrast adaptive sharpening
+        )
+        
+        ffmpeg_cmd = [
+            "ffmpeg", "-y",
+            "-i", input_path,
+            "-vf", filter_chain,
+            "-c:v", "libx264",
+            "-preset", "slow",      # Better quality encoding
+            "-crf", "18",           # High quality
+            "-c:a", "copy",         # Keep original audio
+            output_path
+        ]
+        
+        subprocess.run(ffmpeg_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print(f"   ✅ FFmpeg upscaling complete")
+        return output_path
+        
+    except Exception as e:
+        print(f"   ⚠️ FFmpeg upscaling failed: {e}")
+        return input_path
+
 if __name__ == "__main__":
+    # Interpret creative prompt (if provided)
+    interpret_creative_prompt()
+
+    # Generate variants
     for i in range(1, NUM_VARIANTS + 1):
         create_montage(i)

@@ -34,7 +34,6 @@ import (
 	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/mfahsold/fluxibri_core/pkg/discovery"
-	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	errpkg "github.com/mfahsold/fluxibri_core/pkg/errors"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
@@ -45,6 +44,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	redisutil "github.com/mfahsold/fluxibri_core/pkg/redis"
 	"github.com/mfahsold/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/products/energy-scheduler/core/energy"
 	redisclient "github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 )
