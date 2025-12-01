@@ -160,7 +160,7 @@ Leitplanken
     • Speicher nur AC-gekoppelt im vereinfachten Verfahren; Hybrid-Wechselrichter >800 W gelten nicht mehr als plug-in.  
     • Insel + Netzbezug (Umschalter): „Echte Insel“ nur ohne feste Verbindung. Mit Umschalter/Transfer gelten Meldepflichten wie Nulleinspeiser (DE: MaStR, FR: CACSI, BE: DSO). Empfehlung: als Nulleinspeisung mit Export-Limit anmelden.  
     • Alpha-Szenario: FilmFabrique (Hamburg) – siehe [Alpha Deployment Plan - FilmFabrique](../5_development/ALPHA_Filmfabrique_Plan.md) für Hardware/PV/Timeline/Erfolgskriterien.
-4.3 Energy-aware Scheduling (Eigenentwicklung)
+4.4 Energy-aware Scheduling (Eigenentwicklung)
 Unser einziger proprietärer Baustein ist das Energy-aware Scheduling – ein intelligentes System zur energieoptimierten Workload-Verteilung:
     • Priorisierung von Workloads bei hoher Solarstrom-Verfügbarkeit
     • Automatische Verlagerung nicht-zeitkritischer Aufgaben in Zeiten günstiger Energiebilanz

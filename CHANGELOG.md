@@ -11,10 +11,10 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
-- **Docs: Alpha Deployment Plan FilmFabrique + PV/Deployment Playbooks** (2025-12-01)
-    - Neues Alpha-Szenario für FilmFabrique (Hamburg) mit Hardware/PV/Timeline/Erfolgskriterien.
-    - Deployment Playbook ergänzt (Bootstrap, Modelle, Export-Limit-Checks).
-    - PV Permit-Free Playbook und Konzeptdokument aktualisiert (Ländertabellen, Melderegeln, Links).
+- **Docs: Alpha Deployment Plan FilmFabrique – Inselbetrieb + Playbook-Updates** (2025-12-01)
+    - Alpha-Szenario FilmFabrique auf reine Insel-PV/Batterie umgestellt (kein MaStR/NB).
+    - Deployment Playbook: FilmFabrique-Checkliste für Inselbetrieb; PV Permit-Free Playbook Tabellen aktualisiert.
+    - Konzeptdokument geschärft (Basissetup, Hardware-Snapshot, Rechtsrahmen).
 
 -   **Feature/Fluxibri Video Editor**: Advanced Video Cutting Editor - 2024/2025 Industry Techniques (2025-11-30)
     - **v0.2.0: Natural Language Control + Timeline Export** (Latest - 2025-11-30)

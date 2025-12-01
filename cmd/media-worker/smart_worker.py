@@ -213,6 +213,44 @@ def detect_gpu_capabilities() -> Dict[str, Any]:
     return capabilities
 
 
+def get_video_rotation(video_path: str) -> int:
+    """
+    Get video rotation metadata using ffprobe.
+    
+    Many phone videos are stored with rotation metadata (e.g., -90° for portrait).
+    MoviePy doesn't automatically apply this rotation, so we need to handle it manually.
+    
+    Args:
+        video_path: Path to the video file
+        
+    Returns:
+        Rotation angle in degrees (0, 90, 180, 270, or -90, -180, -270)
+    """
+    try:
+        cmd = [
+            'ffprobe', '-v', 'error',
+            '-select_streams', 'v:0',
+            '-show_entries', 'stream_side_data=rotation',
+            '-of', 'json',
+            video_path
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        
+        if result.returncode == 0:
+            data = json.loads(result.stdout)
+            streams = data.get('streams', [])
+            if streams:
+                side_data_list = streams[0].get('side_data_list', [])
+                for side_data in side_data_list:
+                    if 'rotation' in side_data:
+                        rotation = int(side_data['rotation'])
+                        return rotation
+    except Exception as e:
+        print(f"   ⚠️ Could not get rotation metadata: {e}")
+    
+    return 0
+
+
 def get_ffmpeg_encoder_params() -> List[str]:
     """
     Get optimized FFmpeg encoder parameters based on detected capabilities.
@@ -1252,25 +1290,45 @@ def create_montage(variant_id=1):
             else:
                 v_clip = VideoFileClip(selected_scene['path']).subclip(clip_start, clip_start + cut_duration)
         
-        # Resize/Crop logic (Simple 9:16 crop for social media)
+        # Get video dimensions
+        # NOTE: MoviePy automatically handles rotation metadata since recent versions
+        # So we should NOT manually apply rotation - the video is already correctly oriented
         w, h = v_clip.size
-        target_ratio = 9/16
+        
+        # Debug: Show original dimensions
+        print(f"  📏 Video dimensions: {w}x{h}")
+        
+        # Resize/Crop logic for 9:16 vertical video (preserving aspect ratio)
+        target_ratio = 9/16  # 0.5625
         current_ratio = w/h
         
-        if current_ratio > target_ratio:
-            # Too wide, crop width
-            new_w = h * target_ratio
-            v_clip = v_clip.crop(x1=w/2 - new_w/2, width=new_w, height=h)
-        else:
-            # Too tall (unlikely) or perfect
-            pass
+        print(f"  📏 Current ratio: {current_ratio:.3f}, target: {target_ratio:.3f}")
+        
+        if current_ratio > target_ratio + 0.01:  # Add tolerance for floating point
+            # Video is wider than 9:16 - crop width to fit
+            new_w = int(h * target_ratio)
+            crop_x = (w - new_w) // 2
+            print(f"  ✂️ Cropping width: {w} -> {new_w} (crop_x={crop_x})")
+            v_clip = v_clip.crop(x1=crop_x, x2=crop_x + new_w)
+        elif current_ratio < target_ratio - 0.01:
+            # Video is taller than 9:16 - crop height to fit
+            new_h = int(w / target_ratio)
+            crop_y = (h - new_h) // 2
+            print(f"  ✂️ Cropping height: {h} -> {new_h} (crop_y={crop_y})")
+            v_clip = v_clip.crop(y1=crop_y, y2=crop_y + new_h)
+        # else: already ~9:16, no crop needed
             
-        # Resize and ensure dimensions are even (required by h264 encoder)
+        # Scale to 1080x1920 (standard vertical HD)
+        # This preserves aspect ratio since we already cropped to 9:16
         v_clip = v_clip.resize(height=1920)
-        # Ensure width is even for h264 compatibility
+        print(f"  📐 Final size: {v_clip.size}")
+        
+        # Ensure dimensions are even (required by h264 encoder)
         clip_w, clip_h = v_clip.size
-        if clip_w % 2 != 0:
-            v_clip = v_clip.resize(width=clip_w + 1)
+        final_w = clip_w if clip_w % 2 == 0 else clip_w - 1
+        final_h = clip_h if clip_h % 2 == 0 else clip_h - 1
+        if final_w != clip_w or final_h != clip_h:
+            v_clip = v_clip.crop(x2=final_w, y2=final_h)
 
         # 🎬 CREATIVE DIRECTOR INTEGRATION: Transitions control
         if EDITING_INSTRUCTIONS is not None:

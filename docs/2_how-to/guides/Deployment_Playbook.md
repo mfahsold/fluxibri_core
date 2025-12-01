@@ -47,3 +47,10 @@ Ziel: In <1 Tag eine kleine Fluxibri-Installation (3 parallele Sessions) mit ver
 - Registrierungsbelege (MaStR/CACSI/DSO), Zählerstatus, Export-Limit-Screenshot.  
 - Hinterlege in `/docs/ops/site/<kunde>/` (falls vorhanden).  
 - Verweise in Angebot/SoW: „PV_Permit_Free_Playbook“ + „Deployment Playbook“.
+
+## 7) Quick-Checkliste Alpha FilmFabrique (Inselbetrieb)
+- Insel-WR 48 V / 230 V wählen, RCD/LS prüfen; Insel-Steckdosen markieren („Inselnetz – kein Hausnetz“).  
+- Batterie 3–5 kWh LiFePO₄ mit BMS/Fuse; SoC-Monitoring anbinden.  
+- Keine MaStR/NB-Anmeldung (reine Insel), aber Vermieter/WEG-Zustimmung dokumentieren.  
+- Smoke-Tests: API (`/v1/models`), Diffusion (`/sdapi/v1/sd-models`), Energy-Gating (nur erlauben bei PV >250 W und SoC >70 %).  
+- Handover: Schaltplan, Fotos, WR/Batterie-Zertifikate, Kennzeichnung Inselkreise, Start/Stop-Kurzanleitung, Kontaktliste.

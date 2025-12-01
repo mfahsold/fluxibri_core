@@ -1,13 +1,13 @@
 ---
 title: "Alpha Deployment Plan - FilmFabrique"
-summary: Plan für die erste Plug-in-PV-gestützte Fluxibri-Testinstallation in der FilmFabrique (Hamburg), inkl. Hardware, PV, Recht, Erfolgskriterien.
+summary: Plan für die erste Insel-PV-gestützte Fluxibri-Testinstallation in der FilmFabrique (Hamburg), inkl. Hardware, PV, Recht, Erfolgskriterien.
 updated: 2025-12-01
 ---
 
 # Alpha Deployment Plan – FilmFabrique
 
 ## Ziel
-- Inbetriebnahme eines kleinen Fluxibri-Stacks (3 parallele Sessions: 2× Text, 1× Diffusion) mit vereinfachter Plug-in-PV (800 VA) und optional AC-Speicher.
+- Inbetriebnahme eines kleinen Fluxibri-Stacks (3 parallele Sessions: 2× Text, 1× Diffusion) auf **reiner Inselanlage** (keine Netzkopplung, keine Einspeisung), PV + Batterie lokal.
 - Showcase für datensouveräne, energiearme KI in kreativem Umfeld (Postproduktion/VFX).
 
 ## Standort & Rahmen
@@ -17,16 +17,24 @@ updated: 2025-12-01
 
 ## Technisches Setup (empfohlen)
 - Compute: MSI EdgeXpert GB10 (240 W, 128 GB UM) **oder** Gebraucht-Duo RTX 3090 + 3060 (~670 W Peak).  
-- PV: 800 VA Mikrowechselrichter, 2 kW DC (2× 1 kW Module, Süd/West); Export-Limit 0 W oder 70 %.  
-- Speicher (optional): AC-gekoppelt, steckbar, mit separater Meldung (MaStR + NB).  
+- PV (Insel): 2 kW DC, Inselwechselrichter 48 V, AC-Ausgang 230 V **ohne** Netzkopplung; **kein** Anschluss ans Hausnetz.  
+- Speicher: 3–5 kWh LiFePO₄ 48 V, BMS integriert, für Abendbetrieb.  
 - Netzwerk: K3s/Compose Hybrid; Services: API-Server, Orchestrator, Open WebUI, ComfyUI (Profil diffusion).  
-- Energy Gating: Diffusion nur bei PV-Leistung >250 W; Text jederzeit.
+- Energy Gating: Diffusion nur bei PV-Leistung >250 W **und** SoC >70 %; Text jederzeit.
 
-## Recht & Anmeldung (DE 800 VA Plug-in)
-- MaStR-Registrierung binnen 4 Wo nach Inbetriebnahme; Speicher als Einheit mit eintragen.  
-- NB-Meldung entfällt ≤800 VA, trotzdem Export-Limit-Screenshot dokumentieren.  
-- Zähler: Ferraris ok, mittelfristig 2RZ/Smart-Meter anfragen (für dynamische Tarife).  
-- Miet/WEG: Zustimmung vor Montage einholen (Solarpaket 1 privilegiert, aber Nachweis nötig).
+### Insel-Hardware-BOM (Vorschlag)
+- Wechselrichter: 1× 48 V Insel-WR, 2 kVA reine Sinus, integrierter MPPT 60 A, RCD/LS extern. Beispiele: Victron Multiplus II 48/3000/35‑32 oder Growatt SPF 3000TL‑LVM.  
+- PV: 2× 1 kW Module (Süd/West verteilt) mit DC-Strings auf 48 V MPPT.  
+- Batterie: 1× 3–5 kWh LiFePO₄ (48 V Rack/Wall), integriertes BMS, Sicherung/Trennschalter.  
+- Schutz/Erdung: RCD Typ A 30 mA + LS 16 A, PE-Band zur Balkonhalterung (falls metallisch), Überspannung SPD Typ 2 AC/Typ 1+2 DC falls gefordert.  
+- Kennzeichnung: Insel-Steckdosen rot beschriften („Inselnetz – kein Hausnetz“).
+
+## Recht & Anmeldung (Inselbetrieb)
+- **Reine Insel**: Keine Netzkopplung, kein MaStR-Eintrag, keine NB-Meldung.  
+- Keine Steckverbindung ins Hausnetz; separate Insel-Steckdosen klar kennzeichnen (“Inselnetz – keine Netzeinspeisung”).  
+- VDE 0100-551/712 beachten (Insel-Wechselrichter, Schutzorgane, RCD, Erdung).  
+- Miet/WEG: Zustimmung vor Montage weiterhin nötig (Befestigung/Bau).  
+- Versicherung: Gebäudeversicherung informieren (PV/Batterie, Inselbetrieb).
 
 ## Lieferumfang (Alpha)
 - Hardware-BOM, WR-Export-Limit-Setting, MaStR-Registration Walkthrough.  
@@ -40,18 +48,40 @@ updated: 2025-12-01
 - Nutzerzufriedenheit (>=4/5) in Kurzsurvey der FilmFabrique-Teams.
 
 ## Timeline (Kalenderwoche-basiert)
-- KW49: Vermieter-/WEG-Zustimmung, Zählerfoto, Standortcheck.  
-- KW50: PV-Montage, Export-Limit setzen, MaStR-Anmeldung starten.  
+- KW49: Vermieter-/WEG-Zustimmung, Standortcheck, Insel-Standort (Balkon/Hof) festlegen.  
+- KW50: PV- & Batterie-Montage, Inselwechselrichter in Betrieb, Schutzorgane/RCD prüfen.  
 - KW51: Stack-Deployment (Compute + Services), Energy-Gating testen.  
 - KW52: Lasttests, Monitoring/Grafana, Übergabe-Workshop.  
 - KW01 (Buffer): Bugfix/Optimierung, Abschluss-Survey.
 
 ## Risiken & Mitigation
-- Genehmigung verzögert → frühzeitige schriftliche Zustimmung; Alternativ-Aufbau als Demo (ohne Einspeisung) mit provisorischer Einspeisevermeidung.  
-- Zählerwechsel nötig → Termin parallel zu Deployment anstoßen.  
-- Schlechtwetter/geringe PV → Netzbetrieb zulassen, Diffusion zeitlich staffeln.  
+- Genehmigung verzögert → schriftliche Zustimmung vor Beschaffung.  
+- Schlechtwetter/geringe PV → Batteriegröße 3–5 kWh, Diffusion tagsüber priorisieren.  
+- Inselnetz-Überlast → Lasten staffeln, Power-Cap im Orchestrator setzen.  
 - Lärmbelastung (GPU-Duo) → bevorzugt EdgeXpert oder Aufstellung im Nebenraum.
 
 ## Verantwortlichkeiten
 - Fluxibri: Planung, Hardware, Software-Deployment, MaStR-Support, Export-Limit-Nachweis, Training.  
 - FilmFabrique: Flächenfreigabe, Stromkreis-Zugang, Netzbetreiber-Kommunikation, Nutzer-Survey.
+
+## Nächste Schritte (operativ, sofort umsetzbar)
+1) Inselwechselrichter & Schutz  
+   - Insel-WR auswählen (48 V, 2 kW DC, 230 V AC), RCD/LS prüfen; Beschaltung/PE/Erdung dokumentieren.  
+   - Steckdosen/Inselkreise kennzeichnen (“Inselnetz – kein Hausnetz”).  
+2) Batterie  
+   - 3–5 kWh LiFePO₄ beschaffen, BMS/Fuse/Montage planen; SoC-Monitoring anbinden.  
+3) Deployment-Check  
+   - Compose/K3s Profile (api_server, orchestrator, openwebui, diffusion) trocken testen; `./fluxibri up` Smoke-Test.  
+   - API-Check: `curl http://localhost:8100/v1/models`; Diffusion-Check: `curl http://localhost:7860/sdapi/v1/sd-models`.  
+4) Monitoring-MVP  
+   - PV-Leistung + Batterie-SoC + Token/sec in Influx/Grafana visualisieren; Zielmetrik: PV% der Tokens.  
+5) Handover-Paket  
+   - Schaltplan, Fotos, Insel-WR/Batterie-Zertifikate, Kennzeichnung Inselkreise, Kurzanleitung (Start/Stop, Laststaffelung), Kontaktliste Fluxibri/FilmFabrique.
+
+## Ablagepfade (Repo-intern, vorzubereiten)
+- `docs/ops/site/filmfabrique/`  
+  - `wiring-diagram.pdf` (Insel-WR/Batterie/PE/RCD/LS)  
+  - `export-limit-or-offgrid-note.txt` (Kurzvermerk „reine Insel, keine Netzkopplung“)  
+  - `labels/inselnnetz-sticker.png` (Beschriftung)  
+  - `photos/` (Montage, Steckdosen-Markierung, Batterie, WR)  
+  - `handover.md` (Start/Stop, Laststaffelung, Notfallkontakte)

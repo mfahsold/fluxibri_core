@@ -151,6 +151,12 @@ llama_index.json
 gallery_data/
 tests/media_test_user/output/
 data/
+cmd/media-worker/output/
+cmd/media-worker/outputs/
+cmd/media-worker/*.mp4
+cmd/media-worker/*.mov
+cmd/media-worker/*.mkv
+cmd/media-worker/*.webm
 
 # -----------------------------------------------------------------------------
 # 6. Logs & Temporary Files
