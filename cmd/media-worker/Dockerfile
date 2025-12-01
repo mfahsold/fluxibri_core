@@ -57,11 +57,13 @@ COPY requirements.txt .
 # Install other dependencies via pip, but exclude librosa/numpy since we have them
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy all Python modules (v0.2.0: Natural Language Control + Timeline Export)
+# Copy all Python modules (v0.2.0: Natural Language Control + Timeline Export + Monitoring + Deep Analysis)
 COPY smart_worker.py .
 COPY creative_director.py .
 COPY style_templates.py .
 COPY timeline_exporter.py .
+COPY monitoring.py .
+COPY footage_analyzer.py .
 COPY editing_schema.json .
 
-ENTRYPOINT ["python", "smart_worker.py"]
+ENTRYPOINT ["python", "-u", "smart_worker.py"]

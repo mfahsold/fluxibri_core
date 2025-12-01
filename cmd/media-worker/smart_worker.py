@@ -17,6 +17,7 @@ Version: 0.2.0 (Natural Language Control)
 import os
 import random
 import json
+import time
 import requests
 import numpy as np
 from datetime import datetime
@@ -116,6 +117,29 @@ try:
 except ImportError:
     print("⚠️ Timeline Exporter not available (missing timeline_exporter.py)")
     TIMELINE_EXPORT_AVAILABLE = False
+
+# Import Live Monitoring System
+try:
+    from monitoring import Monitor, init_monitor, get_monitor
+    MONITORING_AVAILABLE = True
+except ImportError:
+    print("⚠️ Monitoring not available (missing monitoring.py)")
+    MONITORING_AVAILABLE = False
+    Monitor = None
+    get_monitor = lambda: None
+    init_monitor = lambda *args, **kwargs: None
+
+# Import Deep Footage Analyzer
+try:
+    from footage_analyzer import DeepFootageAnalyzer, SceneAnalysis
+    DEEP_ANALYSIS_AVAILABLE = True
+except ImportError:
+    print("⚠️ Deep Footage Analyzer not available (missing footage_analyzer.py)")
+    DEEP_ANALYSIS_AVAILABLE = False
+    DeepFootageAnalyzer = None
+
+# Deep Analysis Configuration
+DEEP_ANALYSIS = os.environ.get("DEEP_ANALYSIS", "false").lower() == "true"
 
 
 def detect_gpu_capabilities() -> Dict[str, Any]:
@@ -677,6 +701,16 @@ def calculate_dynamic_cut_length(current_energy, tempo, current_time, total_dura
 
 def create_montage(variant_id=1):
     print(f"\n🎬 Starting Montage Variant #{variant_id}")
+    
+    # Get monitor instance
+    monitor = get_monitor()
+    montage_start_time = time.time() if 'time' in dir() else None
+    
+    if monitor:
+        monitor.log_info("montage_start", f"Beginning Variant #{variant_id}", {
+            "job_id": JOB_ID,
+            "variant": variant_id
+        })
 
     # 🎬 CREATIVE DIRECTOR INTEGRATION: Override effects based on EDITING_INSTRUCTIONS
     # IMPORTANT: Environment variables take PRECEDENCE over style templates!
@@ -721,8 +755,22 @@ def create_montage(variant_id=1):
     music_index = (variant_id - 1) % len(music_files)
     music_path = music_files[music_index]
     
+    if monitor:
+        monitor.start_phase("music_analysis")
+    
     beat_times, tempo = get_beat_times(music_path)
     energy_times, energy_values = analyze_music_energy(music_path)
+    
+    if monitor:
+        # Determine energy profile
+        avg_energy = np.mean(energy_values) if len(energy_values) > 0 else 0.5
+        energy_profile = "high" if avg_energy > 0.6 else "low" if avg_energy < 0.4 else "mixed"
+        monitor.log_beat_analysis(music_path, tempo, len(beat_times), energy_profile)
+        monitor.end_phase({
+            "bpm": tempo,
+            "beats": len(beat_times),
+            "energy_profile": energy_profile
+        })
     
     # 2. Load Videos & Detect Scenes
     video_files = get_files(INPUT_DIR, ('.mp4', '.mov'))
@@ -732,8 +780,17 @@ def create_montage(variant_id=1):
         
     all_scenes = [] # List of (video_path, start, end, duration)
     
-    for v_path in video_files:
+    if monitor:
+        monitor.start_phase("scene_detection")
+    
+    scene_detect_start = time.time()
+    for v_idx, v_path in enumerate(video_files):
         scenes = detect_scenes(v_path)
+        
+        if monitor:
+            monitor.log_scene_detection(v_path, [{"duration": e-s} for s, e in scenes], 30.0)
+            monitor.log_progress(v_idx + 1, len(video_files), "videos scanned")
+        
         for start, end in scenes:
             duration = end - start
             if duration > 1.0: # Ignore tiny clips
@@ -745,6 +802,13 @@ def create_montage(variant_id=1):
                     'usage_count': 0  # Track how often this scene is used
                 })
     
+    if monitor:
+        monitor.end_phase({
+            "videos_processed": len(video_files),
+            "scenes_found": len(all_scenes),
+            "duration_s": time.time() - scene_detect_start
+        })
+    
     # AI Director: Analyze scenes
     print("🤖 AI Director is watching footage...")
     # Limit to first 20 scenes for speed in this demo, or all if few
@@ -755,24 +819,74 @@ def create_montage(variant_id=1):
         scene['meta'] = meta
     
     # Show footage analysis summary
+    total_footage_duration = sum(s['duration'] for s in all_scenes)
+    unique_videos = len(set(s['path'] for s in all_scenes))
+    avg_scene_duration = total_footage_duration / len(all_scenes) if all_scenes else 0
+    
+    # Scene duration distribution
+    short_scenes = sum(1 for s in all_scenes if s['duration'] < 3)
+    medium_scenes = sum(1 for s in all_scenes if 3 <= s['duration'] < 8)
+    long_scenes = sum(1 for s in all_scenes if s['duration'] >= 8)
+    
+    if monitor:
+        monitor.log_data_flow(
+            "footage_analysis",
+            f"{len(video_files)} videos",
+            f"{len(all_scenes)} usable scenes",
+            "scene_detection + AI_analysis",
+            {
+                "total_footage_s": total_footage_duration,
+                "avg_scene_duration": avg_scene_duration,
+                "distribution": {"short": short_scenes, "medium": medium_scenes, "long": long_scenes}
+            }
+        )
+    
     if VERBOSE:
-        total_footage_duration = sum(s['duration'] for s in all_scenes)
-        unique_videos = len(set(s['path'] for s in all_scenes))
-        avg_scene_duration = total_footage_duration / len(all_scenes) if all_scenes else 0
-        
         print(f"\n📊 FOOTAGE ANALYSIS SUMMARY:")
         print(f"   Total Videos:       {len(video_files)}")
         print(f"   Total Scenes:       {len(all_scenes)}")
         print(f"   Unique Sources:     {unique_videos}")
         print(f"   Total Footage:      {total_footage_duration:.1f}s ({total_footage_duration/60:.1f} min)")
         print(f"   Avg Scene Duration: {avg_scene_duration:.1f}s")
-        
-        # Scene duration distribution
-        short_scenes = sum(1 for s in all_scenes if s['duration'] < 3)
-        medium_scenes = sum(1 for s in all_scenes if 3 <= s['duration'] < 8)
-        long_scenes = sum(1 for s in all_scenes if s['duration'] >= 8)
         print(f"   Scene Distribution: Short(<3s)={short_scenes}, Medium(3-8s)={medium_scenes}, Long(>8s)={long_scenes}")
         print(f"")
+    
+    # 🔬 DEEP FOOTAGE ANALYSIS (if enabled)
+    deep_analyzer = None
+    if DEEP_ANALYSIS and DEEP_ANALYSIS_AVAILABLE:
+        print(f"\n🔬 Running Deep Footage Analysis...")
+        if monitor:
+            monitor.start_phase("deep_analysis")
+        
+        deep_analyzer = DeepFootageAnalyzer(sample_frames=8, verbose=VERBOSE)
+        
+        # Analyze each unique video file
+        analyzed_paths = set()
+        for scene in all_scenes:
+            if scene['path'] not in analyzed_paths:
+                analysis = deep_analyzer.analyze_clip(
+                    scene['path'], 
+                    scene['start'], 
+                    scene['end']
+                )
+                # Store analysis in scene for later use
+                scene['deep_analysis'] = analysis
+                analyzed_paths.add(scene['path'])
+        
+        # Print comprehensive summary
+        deep_analyzer.print_footage_summary()
+        
+        # Export analysis to JSON
+        analysis_file = os.path.join(OUTPUT_DIR, f"footage_analysis_{JOB_ID}.json")
+        deep_analyzer.export_analysis(analysis_file)
+        
+        if monitor:
+            summary = deep_analyzer.get_footage_summary()
+            monitor.end_phase({
+                "clips_analyzed": summary.get("total_clips", 0),
+                "establishing_shots": len(summary.get("narrative_inventory", {}).get("establishing_shots", [])),
+                "climax_candidates": len(summary.get("narrative_inventory", {}).get("climax_candidates", []))
+            })
     
     random.shuffle(all_scenes) # Mix it up
     
@@ -780,11 +894,26 @@ def create_montage(variant_id=1):
     clips = []
     current_time = 0
     beat_idx = 0
+    cut_number = 0  # For monitoring
     
     audio_clip = AudioFileClip(music_path)
     target_duration = audio_clip.duration
     
-    print("✂️  Assembling cuts...")
+    # Estimate total cuts for progress tracking
+    avg_cut_duration = 2.0  # Rough estimate
+    estimated_total_cuts = int(target_duration / avg_cut_duration)
+    
+    # Start assembling phase monitoring
+    monitor = get_monitor()
+    if monitor:
+        monitor.start_phase("assembling")
+        monitor.log_assembling_start(
+            total_clips=len(all_scenes),
+            target_duration=target_duration,
+            tempo=tempo
+        )
+    else:
+        print("✂️  Assembling cuts...")
     
     last_used_path = None
     last_shot_type = None
@@ -803,6 +932,7 @@ def create_montage(variant_id=1):
     ]
     current_pattern = None
     pattern_idx = 0
+
 
     while current_time < target_duration and all_scenes:
         # Determine cut length based on beats and style
@@ -1004,6 +1134,34 @@ def create_montage(variant_id=1):
                 best_score = score
                 selected_scene = scene
         
+        # Increment cut counter
+        cut_number += 1
+        
+        # === MONITORING: Log cut decision ===
+        if monitor:
+            # Determine selection reason based on score components
+            selection_reasons = []
+            if selected_scene.get('meta', {}).get('action') == 'high' and current_energy > 0.6:
+                selection_reasons.append("energy_match")
+            if selected_scene['path'] != last_used_path:
+                selection_reasons.append("variety")
+            if selected_scene['usage_count'] <= 1:
+                selection_reasons.append("fresh_clip")
+            reason_str = ", ".join(selection_reasons) if selection_reasons else "best_available"
+            
+            monitor.log_cut_placed(
+                cut_num=cut_number,
+                total_cuts=estimated_total_cuts,
+                clip_name=selected_scene['path'],
+                start=clip_start if 'clip_start' in dir() else selected_scene['start'],
+                duration=cut_duration,
+                beat_idx=beat_idx,
+                beats_per_cut=beats_per_cut,
+                energy=current_energy,
+                score=best_score,
+                reason=reason_str
+            )
+        
         # Update state
         selected_scene['usage_count'] += 1
         last_used_path = selected_scene['path']
@@ -1021,12 +1179,17 @@ def create_montage(variant_id=1):
         # Track clip end time for match cut / invisible cut detection
         clip_end = clip_start + cut_duration
         last_clip_end_time = clip_end
+        
+        # Track enhancements applied for monitoring
+        enhancements_applied = []
+        enhancement_start_time = time.time()
             
         # Create Clip
         # If stabilization is requested, we need to process the subclip first
         # But stabilizing a 2-second clip is fast.
         
         if STABILIZE:
+            enhancements_applied.append("stabilize")
             # Extract subclip to temp file first
             temp_clip_name = f"temp_clip_{beat_idx}_{random.randint(0,9999)}.mp4"
             temp_clip_path = os.path.join(TEMP_DIR, temp_clip_name)
@@ -1102,7 +1265,12 @@ def create_montage(variant_id=1):
             # Too tall (unlikely) or perfect
             pass
             
-        v_clip = v_clip.resize(height=1920) # Normalize to HD Vertical
+        # Resize and ensure dimensions are even (required by h264 encoder)
+        v_clip = v_clip.resize(height=1920)
+        # Ensure width is even for h264 compatibility
+        clip_w, clip_h = v_clip.size
+        if clip_w % 2 != 0:
+            v_clip = v_clip.resize(width=clip_w + 1)
 
         # 🎬 CREATIVE DIRECTOR INTEGRATION: Transitions control
         if EDITING_INSTRUCTIONS is not None:
@@ -1144,7 +1312,22 @@ def create_montage(variant_id=1):
         current_time += cut_duration
         beat_idx += beats_per_cut
         
+        # === MONITORING: Log progress every 5 cuts ===
+        if monitor and cut_number % 5 == 0:
+            monitor.log_cut_summary(cut_number, estimated_total_cuts, current_time)
+    
+    # End assembling phase
+    if monitor:
+        monitor.end_phase({
+            "total_cuts": cut_number,
+            "timeline_duration": f"{current_time:.1f}s",
+            "clips_in_sequence": len(clips)
+        })
+        
     # 4. Final Composition
+    if monitor:
+        monitor.start_phase("composition")
+    
     final_video = concatenate_videoclips(clips, method="compose")
     final_video = final_video.set_audio(audio_clip.subclip(0, current_time))
     
@@ -1153,6 +1336,11 @@ def create_montage(variant_id=1):
     if logo_files:
         logo = ImageClip(logo_files[0]).set_duration(final_video.duration).resize(height=150).margin(right=50, top=50, opacity=0).set_pos(("right", "top"))
         final_video = CompositeVideoClip([final_video, logo])
+        if monitor:
+            monitor.log_info("composition", f"Logo overlay added: {os.path.basename(logo_files[0])}")
+    
+    if monitor:
+        monitor.end_phase({"final_duration": f"{final_video.duration:.1f}s"})
         
     # 6. Render
     # 🎬 CREATIVE DIRECTOR INTEGRATION: Use style name in filename
@@ -1162,10 +1350,24 @@ def create_montage(variant_id=1):
         style_name = CUT_STYLE
 
     output_filename = os.path.join(OUTPUT_DIR, f"gallery_montage_{JOB_ID}_v{variant_id}_{style_name}.mp4")
-    print(f"🚀 Rendering Variant #{variant_id} to {output_filename}...")
-    print(f"   Job-ID: {JOB_ID}")
+    
+    # === MONITORING: Render phase ===
+    if monitor:
+        monitor.log_render_start(output_filename, {
+            "codec": "libx264",
+            "preset": FFMPEG_PRESET,
+            "crf": 18,
+            "fps": 30,
+            "duration": f"{final_video.duration:.1f}s"
+        })
+    else:
+        print(f"🚀 Rendering Variant #{variant_id} to {output_filename}...")
+        print(f"   Job-ID: {JOB_ID}")
+    
+    render_start_time = time.time()
     
     # Multi-threaded rendering with quality settings
+    # Using pixel format yuv420p for maximum compatibility
     final_video.write_videofile(
         output_filename,
         codec='libx264',
@@ -1176,12 +1378,23 @@ def create_montage(variant_id=1):
         ffmpeg_params=[
             "-crf", "18",  # High quality (lower = better, 18 is visually lossless)
             "-tune", "film",  # Optimize for film content
-            "-profile:v", "high",  # H.264 High Profile
+            "-pix_fmt", "yuv420p",  # Standard pixel format for wide compatibility
             "-level", "4.1",  # Compatibility
             "-movflags", "+faststart"  # Web-optimized
         ]
     )
-    print(f"✅ Variant #{variant_id} Done!")
+    
+    # === MONITORING: Render complete ===
+    render_duration_ms = (time.time() - render_start_time) * 1000
+    if monitor:
+        # Get file size
+        try:
+            file_size_mb = os.path.getsize(output_filename) / (1024 * 1024)
+        except:
+            file_size_mb = 0
+        monitor.log_render_complete(output_filename, file_size_mb, render_duration_ms)
+    else:
+        print(f"✅ Variant #{variant_id} Done!")
 
     # 7. Timeline Export (if enabled)
     if EXPORT_TIMELINE and TIMELINE_EXPORT_AVAILABLE:
@@ -1487,9 +1700,29 @@ def _upscale_with_ffmpeg(input_path, output_path):
         return input_path
 
 if __name__ == "__main__":
+    # Initialize monitoring
+    monitor = None
+    if MONITORING_AVAILABLE:
+        monitor = init_monitor(JOB_ID, VERBOSE)
+        monitor.start_phase("initialization")
+    
     # Interpret creative prompt (if provided)
     interpret_creative_prompt()
+    
+    if monitor:
+        monitor.end_phase({"style": EDITING_INSTRUCTIONS.get('style', {}).get('name', CUT_STYLE) if EDITING_INSTRUCTIONS else CUT_STYLE})
 
     # Generate variants
     for i in range(1, NUM_VARIANTS + 1):
+        if monitor:
+            monitor.start_phase(f"variant_{i}")
         create_montage(i)
+        if monitor:
+            monitor.end_phase()
+    
+    # Print final summary
+    if monitor:
+        monitor.log_resources()
+        monitor.print_summary()
+        # Export monitoring data as JSON
+        monitor.export_json(os.path.join(OUTPUT_DIR, f"monitoring_{JOB_ID}.json"))

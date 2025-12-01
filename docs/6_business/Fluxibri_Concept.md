@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Konzept - Lokale KI-Infrastruktur für verantwortungsvolle Organisationen"
 summary: Konzept- und Produktbeschreibung für souveräne, nachhaltige AI-Infrastruktur (Version 1.0)
-updated: 2025-11-30
+updated: 2025-12-01
 ---
 
 # Fluxibri
@@ -19,11 +19,11 @@ Von der Planungsphase bis hin zu schlüsselfertigen Systemen bieten wir Lösunge
 Das Problem: 97% der deutschen Organisationen berichten von hoher DSGVO-Compliance-Belastung, 91% sind von ausländischen Digitaltechnologien abhängig, und 70% der deutschen Daten liegen in US-amerikanischen Clouds. Gleichzeitig möchten 93% der Unternehmen einen deutschen KI-Anbieter – doch praktische Alternativen fehlen.
 Unsere Lösung: Fluxibri ermöglicht es IT-Verantwortlichen, mit vorbereiteten Open-Source-Werkzeugen eine vollständige lokale KI-Infrastruktur aufzubauen – datensouverän, kostenplanbar und nachhaltig.
 
-**Empfohlenes Basissetup (3 parallele Sessions, Balkonsolar-tauglich):**
-    • Hardware: wahlweise (a) kompakter MSI EdgeXpert GB10 (240 W, leise, 128 GB UM) oder (b) Gebraucht-Duo RTX 3090 + 3060 (~670 W Peak) oder (c) CPU-only Small Stack (Threadripper PRO) für ≤3 Sessions ohne GPU.  
-    • Energie: 800 W (DE/AT/FR/BE/LU) bzw. 600 W (CH) Mikrowechselrichter, DC bis 2 kW (landabhängig), Export-Limit aktiviert; optional AC-gekoppelter Speicher (gemeldet).  
-    • Recht: vereinfachtes Verfahren (MaStR in DE, CACSI in FR, DSO-Notification in BE, EVU-Meldung in CH); Insel+Umschalter = meldepflichtige Nulleinspeise-Anlage.  
-    • Nutzen für Kunden: datensouverän, kalkulierbare Energiekosten (PV + dynamische Tarife), leiser Betrieb, modular erweiterbar, förderfähig je nach Kommune/Land.
+**Empfohlenes Basissetup (3 parallele Sessions, plug-in‑PV-tauglich):**
+    • Compute: (a) MSI EdgeXpert GB10 240 W, 128 GB UM (leise) oder (b) Gebraucht-Duo RTX 3090+3060 (~670 W Peak) oder (c) CPU-only Small Stack (Threadripper PRO) für ≤3 Sessions.  
+    • Energie: 800 VA (DE/AT/FR/BE/LU) bzw. 600 W (CH) Mikrowechselrichter, DC bis 2 kW (landabhängig), Export-Limit aktiv; optional AC-gekoppelter Speicher (gemeldet).  
+    • Recht: vereinfachtes Verfahren; NB-/CACSI-/DSO-Meldungen je Land; Insel+Umschalter = meldepflichtige Nulleinspeiser.  
+    • Nutzen: Datensouverän, kalkulierbare Energiekosten (PV + ggf. dynamische Tarife), leise/modular, potenziell förderfähig.
 
 2. Problemstellung & Marktbedarf
 2.1 Die Cloud-Abhängigkeitsfalle
@@ -129,38 +129,37 @@ Zusätzlich ermöglichen **Quantisierung** (INT4/INT8) und **Energy-aware Schedu
 **Detaillierte technische Dokumentation:**
 Siehe [Heterogeneous Hardware Guide](../5_development/HETEROGENEOUS_HARDWARE_GUIDE.md) für Benchmark-Daten, VRAM-Berechnungen und Optimierungsstrategien.
 
-4.2.2 Hardware-Snapshot (Stand 30.11.2025)
-    • CPU-only Small Stack: Threadripper PRO 7995WX liefert ~31 tok/s (Qwen3-8B Q8_0, llama.cpp) bei 120–200 W; geeignet für 1–3 parallele Sessions ohne GPU. Quelle: OpenBenchmarking.  
-    • Gebraucht-GPU Duo: RTX 3090 + RTX 3060 (12 GB) ≈ 15–100 tok/s bei ~670 W Peak; Material ~€2.7–3.2k. Vorteil: günstige Ersatzteile, bekannte Treiberpfade.  
-    • Kompakte Appliance: MSI EdgeXpert GB10 (Grace-Blackwell, 128 GB Unified Memory, 240 W) – 4 TB Modell ~ $4,019.99 (CDW), 1 TB Basismodell $2,999 (ExcaliberPC). Ein 2er-Stack bleibt <500 W und erhöht Concurrency für Text + SDXL.  
-    • Auswahlregel: ≤3 Sessions und Budget <€3k → CPU oder Gebraucht-GPU; mehr Concurrency oder leiser Betrieb → GB10 einplanen. PV 2.5 kW deckt alle Varianten tagsüber, Diffusion bevorzugt bei Solar-Fenstern aktivieren.
+4.2.2 Hardware-Snapshot (Stand 01.12.2025)
+    • CPU-only Small Stack: Threadripper PRO 7995WX ~31 tok/s (7–8B INT4/8), 120–200 W; gut für ≤3 Sessions ohne GPU.  
+    • Gebraucht-GPU Duo: RTX 3090 + 3060 (12 GB) ≈ 15–100 tok/s, ~670 W Peak, Material ~€2.7–3.2k.  
+    • Appliance: MSI EdgeXpert GB10 (Grace-Blackwell, 128 GB UM) 240 W; 4 TB ~ $4,0k, 1 TB ~ $3,0k; 2er-Stack <500 W für mehr Concurrency.  
+    • Auswahlregel: Budget <€3k → Gebraucht-GPU/CPU; leise/kompakt → GB10. PV 2.5 kW deckt alle Varianten tagsüber, Diffusion bevorzugt bei Solar-Fenstern aktivieren.
 
-4.3 Rechtlicher Rahmen Balkonsolar & Speicher (DE, AT, CH, FR, NL, BE, LU | Stand 30.11.2025)
+4.3 Rechtlicher Rahmen Plug-in-PV & Speicher (DE, AT, CH, FR, NL, BE, LU | Stand 01.12.2025)
 
-Land | Max. AC‑Leistung | Registrierung/Meldung | Besonderheiten
+Land | AC-Grenze | Meldung | Besonderheiten
 ---|---|---|---
-Deutschland | 800 VA, Module ≤2 kW | MaStR-Pflicht; NB-Meldung entfällt ≤800 VA | Schuko erlaubt (RCD); Speicher separat im MaStR
-Österreich | 800 W Engpass | Meldung an DSO ≥14 Tage vor Inbetriebnahme | TOR Typ A; Freischaltstelle
-Schweiz | 600 W | Meldung an EVU nötig | Einheitliche 600 W-Grenze, politische Prüfung läuft
-Frankreich | 800 W, Module ≤2 kW | CACSI bei Enedis auch ohne Einspeisung | Linky oft Pflicht; Null‑Injection empfohlen
-Belgien | 800 VA (17.04.2025) | DSO-Notification; Synergrid C10/11/C10/26 | Plug‑&‑Play erlaubt; 800 W Meterlimit in Diskussion
-Niederlande | ~600 Wp/Steckdose | Meldung beim Lieferanten; salderen aktiv | Eigener Stromkreis (NEN 1010) empfohlen
-Luxemburg | 800 W akzeptiert | Anmeldung empfohlen | Keine bundeseinheitliche Regel, DSO dulden Plug‑in
+Deutschland | 800 VA, Module bis 2 kW | MaStR binnen 4 Wo; NB entfällt ≤800 VA | VDE V 0126‑95:2025‑12; Speicher separat
+Österreich | 800 W Engpass | DSO-Anzeige ≥14 Tage | TOR Typ A; Freischaltstelle
+Schweiz | 600 W | EVU-Meldung | Anhebung in Diskussion
+Frankreich | 800 W / 2 kW | CACSI bei Enedis | Linky oft Pflicht; Null-Injection empfohlen
+Belgien | 800 VA | DSO-Notification + Synergrid | Plug‑&‑Play; 800 W Meterlimit in Diskussion
+Niederlande | ~600 Wp/Steckdose | Lieferantenmeldung | Eigener Stromkreis (NEN 1010); salderen aktiv
+Luxemburg | 800 W akzeptiert | Anmeldung empfohlen | Keine bundeseinheitliche Regel
 
-Pragmatische Leitplanken für Angebote
-    • <600 W universell akzeptiert (CH), <800 W in DE/AT/FR/BE/LU; NL pro Steckdose ~600 Wp.  
-    • Speicher: in DE immer MaStR + Netzbetreiber melden (kein vereinfachtes Verfahren).  
-    • Zähler: DE Ferraris temporär toleriert, Austausch empfohlen; FR erfordert Linky bei CACSI; NL/BE je nach DSO Vorgaben, CH je nach EVU.  
-    • Montage/WEG/Miete: DE privilegiert (Solarpaket 1); in FR/BE/NL/LU nach Miet-/WEG‑Zustimmung fragen.  
-    • Anti‑Injection/Null‑Einspeisung: FR verlangt faktisch, BE/NL oft empfohlen, CH/AT/DE je nach DSO‑Hinweis.  
-    • Versicherung: In BE/FR/NL ausdrücklich prüfen; in DE/AT/CH meist stillschweigend eingeschlossen, aber Nachweis der Normkonformität sinnvoll.
+Leitplanken
+    • Speicher: DE immer MaStR + ggf. NB; sonst nach DSO.  
+    • Export-Limit/Null-Einspeisung: FR faktisch Pflicht, BE/NL empfohlen.  
+    • Zähler: DE Ferraris toleriert, 2RZ empfohlen; FR meist Linky; NL/BE/AT/CH DSO-abhängig.  
+    • Insel + Netz-Umschalter = meldepflichtige Nulleinspeiser.
 
 4.3.1 Praxisleitfaden
     • Für „größtmögliche, genehmigungsfreie“ Setups verweisen wir auf den neuen Leitfaden [Permit-Free PV Playbook](../2_how-to/guides/PV_Permit_Free_Playbook.md). Dort stehen Ländertabellen, Schrittfolgen und Export-Limit-Hinweise.  
     • Operative Umsetzung (Bootstrap, Models, Export-Limit-Checks) siehe [Deployment Playbook](../2_how-to/guides/Deployment_Playbook.md).  
     • Standard-Angebot: 800 W (600 W CH) Mikrowechselrichter, DC bis zum jeweiligen Limit, Export-Limit aktiviert, Registrierungen enthalten.  
     • Speicher nur AC-gekoppelt im vereinfachten Verfahren; Hybrid-Wechselrichter >800 W gelten nicht mehr als plug-in.  
-    • Insel + Netzbezug (Umschalter): „Echte Insel“ nur ohne feste Verbindung. Mit Umschalter/Transfer gelten Meldepflichten wie Nulleinspeiser (DE: MaStR, FR: CACSI, BE: DSO). Empfehlung: als Nulleinspeisung mit Export-Limit anmelden.
+    • Insel + Netzbezug (Umschalter): „Echte Insel“ nur ohne feste Verbindung. Mit Umschalter/Transfer gelten Meldepflichten wie Nulleinspeiser (DE: MaStR, FR: CACSI, BE: DSO). Empfehlung: als Nulleinspeisung mit Export-Limit anmelden.  
+    • Alpha-Szenario: FilmFabrique (Hamburg) – siehe [Alpha Deployment Plan - FilmFabrique](../5_development/ALPHA_Filmfabrique_Plan.md) für Hardware/PV/Timeline/Erfolgskriterien.
 4.3 Energy-aware Scheduling (Eigenentwicklung)
 Unser einziger proprietärer Baustein ist das Energy-aware Scheduling – ein intelligentes System zur energieoptimierten Workload-Verteilung:
     • Priorisierung von Workloads bei hoher Solarstrom-Verfügbarkeit
