@@ -45,6 +45,9 @@ except ImportError:
     print("⚠️ Creative Director not available (missing creative_director.py)")
     CREATIVE_DIRECTOR_AVAILABLE = False
 
+# Import Footage Manager for professional clip management
+from footage_manager import integrate_footage_manager, select_next_clip
+
 VERSION = "0.2.0"
 
 # ============================================================================
@@ -836,8 +839,7 @@ def create_montage(variant_id=1):
                     'path': v_path,
                     'start': start,
                     'end': end,
-                    'duration': duration,
-                    'usage_count': 0  # Track how often this scene is used
+                    'duration': duration
                 })
     
     if monitor:
@@ -927,7 +929,16 @@ def create_montage(variant_id=1):
             })
     
     random.shuffle(all_scenes) # Mix it up
-    
+
+    # 📚 Initialize Professional Footage Pool Manager
+    print("📚 Initializing Footage Pool Manager...")
+    footage_pool = integrate_footage_manager(
+        all_scenes,
+        strict_once=False  # Flexible: allow reuse with penalty
+    )
+    if VERBOSE:
+        print(f"   ✓ Footage Pool: {len(all_scenes)} clips ready")
+
     # 3. Assemble Timeline
     clips = []
     current_time = 0
@@ -1047,28 +1058,59 @@ def create_montage(variant_id=1):
         else:
             cut_duration = beat_times[target_beat_idx] - beat_times[beat_idx]
             
-        # Find a scene that fits
-        # Filter scenes that are long enough
-        valid_scenes = [s for s in all_scenes if s['duration'] >= cut_duration]
-        
+        # Find a scene that fits using Footage Pool Manager
+        # Get available clips that haven't been overused
+        available_footage = footage_pool.get_available_clips(min_duration=cut_duration)
+
+        if not available_footage:
+            print("   ⚠️ No more footage available. Stopping.")
+            break
+
+        # Convert FootageClip objects back to scene dicts for compatibility
+        # (using clip_id to match original scenes)
+        valid_scenes = [s for s in all_scenes if id(s) in [c.clip_id for c in available_footage]]
+
         if not valid_scenes:
             print("   ⚠️ No more footage long enough for this cut. Stopping.")
             break
-            
+
         # INTELLIGENT SELECTION (AI Director):
         # Score candidates based on rules
-        
-        # Consider top 10 candidates to allow for scoring
-        valid_scenes.sort(key=lambda s: s['usage_count'])
-        candidates = valid_scenes[:10]
+
+        # Consider top candidates from footage pool
+        candidates = valid_scenes[:20]  # Increased to allow better selection
         
         best_score = -1000
         selected_scene = candidates[0] # Default
         
         for scene in candidates:
             score = 0
-            # Rule 1: Prefer unused (Base score)
-            score += (5 - scene['usage_count']) * 10
+
+            # Rule 1: Story Arc Energy Matching (Professional Footage Management)
+            # Get clip from footage pool to check consumption status
+            scene_id = id(scene)
+            footage_clip = next((c for c in available_footage if c.clip_id == scene_id), None)
+            if footage_clip:
+                # Bonus for fresh (unconsumed) clips
+                if footage_clip.usage_count == 0:
+                    score += 50  # Strong preference for unused footage
+                elif footage_clip.usage_count == 1:
+                    score += 20  # Secondary preference
+                else:
+                    score -= footage_clip.usage_count * 10  # Penalty for overuse
+
+                # Story Arc phase matching (professional pacing)
+                story_position = current_time / target_duration
+                if 0 <= story_position < 0.15:  # INTRO phase
+                    if current_energy < 0.4: score += 15
+                elif 0.15 <= story_position < 0.40:  # BUILD phase
+                    if 0.4 <= current_energy < 0.7: score += 15
+                elif 0.40 <= story_position < 0.70:  # CLIMAX phase
+                    if current_energy >= 0.7: score += 15
+                elif 0.70 <= story_position < 0.90:  # SUSTAIN phase
+                    if current_energy >= 0.6: score += 15
+                else:  # OUTRO phase
+                    if current_energy < 0.5: score += 15
 
             # Rule 2: Avoid jump cuts (same video file back-to-back)
             if scene['path'] == last_used_path:
@@ -1183,7 +1225,10 @@ def create_montage(variant_id=1):
                 selection_reasons.append("energy_match")
             if selected_scene['path'] != last_used_path:
                 selection_reasons.append("variety")
-            if selected_scene['usage_count'] <= 1:
+            # Check footage pool for freshness
+            selected_id = id(selected_scene)
+            selected_footage = next((c for c in available_footage if c.clip_id == selected_id), None)
+            if selected_footage and selected_footage.usage_count == 0:
                 selection_reasons.append("fresh_clip")
             reason_str = ", ".join(selection_reasons) if selection_reasons else "best_available"
             
@@ -1201,7 +1246,6 @@ def create_montage(variant_id=1):
             )
         
         # Update state
-        selected_scene['usage_count'] += 1
         last_used_path = selected_scene['path']
         last_shot_type = selected_scene.get('meta', {}).get('shot', 'medium')
 
@@ -1217,6 +1261,14 @@ def create_montage(variant_id=1):
         # Track clip end time for match cut / invisible cut detection
         clip_end = clip_start + cut_duration
         last_clip_end_time = clip_end
+
+        # 📚 Mark clip as consumed in Footage Pool Manager
+        footage_pool.consume_clip(
+            clip_id=id(selected_scene),
+            timeline_position=current_time,
+            in_point=clip_start,
+            out_point=clip_end
+        )
         
         # Track enhancements applied for monitoring
         enhancements_applied = []
