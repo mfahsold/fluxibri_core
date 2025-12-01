@@ -115,8 +115,8 @@ Fluxibri ermöglicht Organisationen (Coworking Spaces, FabLabs, NGOs, Bildungsei
 **Ziel:** Public Beta im Januar 2026
 
 - [ ] **Repo aufräumen**
-  - ✅ cmd/media-worker/ einordnen (Dokumentation erstellt)
-  - [ ] Media Worker v0.0.1 taggen (nach nächstem Test)
+  - ✅ cmd/media-worker/ archiviert → montage-ai (2025-12-01)
+  - ✅ Media Worker v0.0.1 taggen (nach nächstem Test) → handled in montage-ai
   - CI/CD-Pipeline testen
   - README.md root-level updaten (Badge, Quick-Start)
 
@@ -137,7 +137,7 @@ Fluxibri ermöglicht Organisationen (Coworking Spaces, FabLabs, NGOs, Bildungsei
 **Diese Woche:**
 5. 📝 DBU Green Start-up Skizze vorbereiten
 6. 📧 3 Pilotkunden-E-Mails verschicken
-6. 🛠️ cmd/media-worker/ einordnen (Integration vs. separates Repo)
+6. 🛠️ cmd/media-worker/ einordnen (Integration vs. separates Repo) → abgeschlossen: ausgelagert in montage-ai
 
 ---
 

@@ -16,6 +16,11 @@ All notable changes to this project will be documented in this file.
     - Deployment Playbook: FilmFabrique-Checkliste für Inselbetrieb; PV Permit-Free Playbook Tabellen aktualisiert.
     - Konzeptdokument geschärft (Basissetup, Hardware-Snapshot, Rechtsrahmen).
 
+- **Change: Media Worker ausgelagert & hier archiviert** (2025-12-01)
+    - Aktiver Code jetzt im separaten `montage-ai` Repo; Fluxibri-Kopie nach `archive/cmd/media-worker/` verschoben.
+    - Laufskript archiviert (`archive/scripts/run_media_worker.sh`); Integrationsplan nach `docs/7_archive/Media_Worker_Integration_Plan.md`.
+    - Neue Migrationsnotiz: `docs/7_archive/montage_ai_migration.md` mit Cluster-Nachfolger-Schritten.
+
 -   **Feature/Fluxibri Video Editor**: Advanced Video Cutting Editor - 2024/2025 Industry Techniques (2025-11-30)
     - **v0.2.0: Natural Language Control + Timeline Export** (Latest - 2025-11-30)
         - **Renamed Product**: "Media Worker" → "Fluxibri Video Editor" for clearer branding

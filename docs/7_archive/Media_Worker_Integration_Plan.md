@@ -1,8 +1,10 @@
 ---
-title: "Media Worker Cluster Integration Plan"
-summary: Architecture and deployment strategy for integrating AI video editor into Fluxibri stack
-updated: 2025-11-29
+title: "Media Worker Cluster Integration Plan (Archived)"
+summary: Archived integration blueprint for the former Fluxibri media worker; active development continues in the montage-ai repository
+updated: 2025-12-01
 ---
+
+> **Archived 2025-12-01**: Das Media-Worker-Projekt wurde in das eigenständige Repository `montage-ai` ausgelagert. Dieser Plan bleibt als Referenz erhalten; bitte neue Issues/Änderungen im `montage-ai` Repo umsetzen. Cluster-Deployments sollten ab jetzt auf die dort gepflegten Images/Manifeste verweisen.
 
 # Media Worker - Cluster Integration Plan
 
