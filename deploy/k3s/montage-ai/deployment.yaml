@@ -27,7 +27,7 @@ spec:
         tier: render
       containers:
       - name: montage-ai
-        image: 192.168.1.12:5000/montage-ai:latest
+        image: 192.168.1.16:30500/montage-ai:latest
         imagePullPolicy: Always
         # Web UI entrypoint
         command: ["python", "-u", "-m", "montage_ai.web_ui.app"]
