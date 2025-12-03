@@ -4,7 +4,7 @@ set -euo pipefail
 # Switch K3s from server mode to agent mode
 # Use this when you want to connect to a remote K3s cluster
 
-REMOTE_SERVER="${1:-192.168.1.13:6443}"
+REMOTE_SERVER="${1:-192.168.1.12:6443}"
 
 echo "🔄 Switching K3s from server mode to agent mode..."
 echo "   Remote server: ${REMOTE_SERVER}"

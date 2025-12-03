@@ -54,7 +54,7 @@ kubectl exec -n kubeai-system deployment/searxng -- grep -A 3 "formats:" /etc/se
 #     - csv
 
 # Test search API
-curl "http://192.168.1.13:30088/search?q=kubernetes&format=json" | jq '.results | length'
+curl "http://192.168.1.12:30088/search?q=kubernetes&format=json" | jq '.results | length'
 # Should return: number > 0
 ```
 
@@ -153,16 +153,16 @@ RAG_WEB_SEARCH_CONCURRENT_REQUESTS: "10"
 
 ```bash
 # Basic search
-curl "http://192.168.1.13:30088/search?q=test&format=json" | jq
+curl "http://192.168.1.12:30088/search?q=test&format=json" | jq
 
 # Technical query (uses Stack Overflow, GitHub)
-curl "http://192.168.1.13:30088/search?q=golang+error&format=json&categories=it" | jq
+curl "http://192.168.1.12:30088/search?q=golang+error&format=json&categories=it" | jq
 
 # Academic query (uses Google Scholar, arXiv)
-curl "http://192.168.1.13:30088/search?q=machine+learning&format=json&categories=science" | jq
+curl "http://192.168.1.12:30088/search?q=machine+learning&format=json&categories=science" | jq
 
 # Check result count
-curl "http://192.168.1.13:30088/search?q=kubernetes&format=json" | jq '.results | length'
+curl "http://192.168.1.12:30088/search?q=kubernetes&format=json" | jq '.results | length'
 ```
 
 ### Automated Tests

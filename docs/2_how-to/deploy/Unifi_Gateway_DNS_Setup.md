@@ -12,7 +12,7 @@ This guide shows you how to configure your Unifi Gateway (UCG) to resolve `*.flu
 
 - Unifi Gateway (UCG) or UniFi Dream Machine
 - Admin access to UniFi Network application
-- Kubernetes cluster IP: **192.168.1.13** (or your Traefik LoadBalancer IP)
+- Kubernetes cluster IP: **192.168.1.12** (or your Traefik LoadBalancer IP)
 
 ## Quick Recommendation
 
@@ -51,11 +51,11 @@ C:\Windows\System32\drivers\etc\hosts
 
 **Add these lines:**
 ```
-192.168.1.13 fluxibri.local
-192.168.1.13 openwebui.fluxibri.local
-192.168.1.13 n8n.fluxibri.local
-192.168.1.13 searxng.fluxibri.local
-192.168.1.13 grafana.fluxibri.local
+192.168.1.12 fluxibri.local
+192.168.1.12 openwebui.fluxibri.local
+192.168.1.12 n8n.fluxibri.local
+192.168.1.12 searxng.fluxibri.local
+192.168.1.12 grafana.fluxibri.local
 ```
 
 **Save the file** and immediately test:
@@ -90,7 +90,7 @@ This works by creating a "dummy" client entry for your Kubernetes cluster IP:
    - Click on the client device
    - Go to **Settings** (or click the edit icon)
    - Enable **Fixed IP Address**
-   - Set IP to `192.168.1.13`
+   - Set IP to `192.168.1.12`
    - Enable **Local DNS Record**
    - Enter hostname (e.g., `fluxibri`, `openwebui`, `n8n`, etc.)
    - Click **Apply**
@@ -120,11 +120,11 @@ If you have version 8.2 or higher:
 
    | Hostname | IP Address | Type |
    |----------|------------|------|
-   | fluxibri.local | 192.168.1.13 | A |
-   | openwebui.fluxibri.local | 192.168.1.13 | A |
-   | n8n.fluxibri.local | 192.168.1.13 | A |
-   | searxng.fluxibri.local | 192.168.1.13 | A |
-   | grafana.fluxibri.local | 192.168.1.13 | A |
+   | fluxibri.local | 192.168.1.12 | A |
+   | openwebui.fluxibri.local | 192.168.1.12 | A |
+   | n8n.fluxibri.local | 192.168.1.12 | A |
+   | searxng.fluxibri.local | 192.168.1.12 | A |
+   | grafana.fluxibri.local | 192.168.1.12 | A |
 
 4. **Apply Changes**
    - Click **Apply** or **Save**
@@ -149,7 +149,7 @@ If you need wildcard DNS (`*.fluxibri.local`), you can set up a custom DNS serve
 
 2. **Configure UniFi to use custom DNS**:
    - Settings > Networks > [Your Network] > DHCP
-   - Set **DHCP DNS Server** to your Kubernetes node IP (192.168.1.13)
+   - Set **DHCP DNS Server** to your Kubernetes node IP (192.168.1.12)
 
 ### Option B: Pi-hole or AdGuard Home
 
@@ -223,7 +223,7 @@ You should see the Fluxibri Platform splash screen with links to all services.
 
 3. **Test directly with IP**:
    ```bash
-   curl http://192.168.1.13
+   curl http://192.168.1.12
    ```
 
    If this works but the domain doesn't, it's a DNS issue

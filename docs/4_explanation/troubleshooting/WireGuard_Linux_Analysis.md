@@ -23,11 +23,11 @@ The issue is not the connection itself (we proved `curl` works), but **DNS Resol
 *   **iOS**: The operating system strictly isolates the VPN network stack. The WireGuard app uses Apple's "Network Extension" framework, which handles Split Tunneling cleanly.
 *   **Linux**: The VPN interface shares the global kernel routing table. It's much more "raw". If the config isn't 100% perfect for your specific distribution (Ubuntu/Debian/Fedora), it breaks the global connectivity.
 
-### 3. Why you can't reach the Server (`192.168.1.13`)
+### 3. Why you can't reach the Server (`192.168.1.12`)
 *   **The Error**: `Destination Host Unreachable` from `192.168.3.1` (The UCG Gateway).
 *   **The Cause**: The **Unifi Firewall**.
     *   You can reach `192.168.1.1` because that IS the router. It always allows access to itself.
-    *   You cannot reach `192.168.1.13` because the router blocks traffic from the "VPN Network" to the "LAN Network" by default.
+    *   You cannot reach `192.168.1.12` because the router blocks traffic from the "VPN Network" to the "LAN Network" by default.
     *   *Prediction*: If you tried to ping `.13` from your iPhone, it would likely fail too.
 
 ## The Solution Path

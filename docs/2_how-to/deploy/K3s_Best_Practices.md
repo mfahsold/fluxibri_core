@@ -83,12 +83,12 @@ Do not run a separate registry on each node. Instead, run a single registry inst
 2.  **Configure All K3s Nodes to Trust the Registry**:
     *   On **every node** in the cluster (both coordinator and workers), create or edit the `/etc/rancher/k3s/registries.yaml` file.
     *   Point the endpoint to the **LAN IP address** of the machine running the registry.
-    *   **Example for a registry on `192.168.1.13`**:
+    *   **Example for a registry on `192.168.1.12`**:
         ```yaml
         mirrors:
           "localhost:5000":
             endpoint:
-              - "http://192.168.1.13:5000"
+              - "http://192.168.1.12:5000"
         ```
     *   **Important**: After creating or changing this file, you must restart the K3s service on each node for the changes to take effect.
         ```bash
@@ -104,9 +104,9 @@ Do not run a separate registry on each node. Instead, run a single registry inst
     *   **Example Workflow**:
         ```bash
         # 1. Tag the image with the registry's address
-        docker tag my-app:latest 192.168.1.13:5000/my-app:latest
+        docker tag my-app:latest 192.168.1.12:5000/my-app:latest
 
         # 2. Push the image to your central registry
-        docker push 192.168.1.13:5000/my-app:latest
+        docker push 192.168.1.12:5000/my-app:latest
         ```
     *   Ensure your project's build scripts (e.g., `docker-bake.hcl`, `quickstart.sh`) are configured to use this registry address when building and pushing images.

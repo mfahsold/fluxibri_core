@@ -88,7 +88,7 @@ updated: 2025-11-04
 │                Local Network (192.168.1.0/24)                        │
 │                                                                       │
 │  ┌─────────────────────────────────────────────────────────────┐    │
-│  │  🧠 Raspberry Pi 5 (192.168.1.13) - COORDINATOR             │    │
+│  │  🧠 Raspberry Pi 5 (192.168.1.12) - COORDINATOR             │    │
 │  │  Hostname: raspiLlm8850                                      │    │
 │  ├──────────────────────────────────────────────────────────────┤   │
 │  │  Services Running:                                           │    │
@@ -111,16 +111,16 @@ updated: 2025-11-04
 │  │  Services Running:                                           │    │
 │  │  🚀 Worker Small (CPU/GPU) → Medium models (7B params)      │    │
 │  │  🦾 Worker Big (CPU/GPU)   → Large models (14B+ params)     │    │
-│  │  📡 Connects to Redis:  redis://192.168.1.13:6379           │    │
-│  │  📡 Registers with:     orchestrator://192.168.1.13:9000    │    │
-│  │  ☸️  K3s Agent         → Joins cluster at 192.168.1.13:6443 │    │
+│  │  📡 Connects to Redis:  redis://192.168.1.12:6379           │    │
+│  │  📡 Registers with:     orchestrator://192.168.1.12:9000    │    │
+│  │  ☸️  K3s Agent         → Joins cluster at 192.168.1.12:6443 │    │
 │  └──────────────────────────────────────────────────────────────┘    │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
 **How It Works**:
 
-1. **User sends request** → `http://192.168.1.13:8100/v1/chat/completions`
+1. **User sends request** → `http://192.168.1.12:8100/v1/chat/completions`
 2. **API Server forwards** → Orchestrator (port 9000)
 3. **Orchestrator checks Redis** → "Which workers are alive and capable?"
 4. **Orchestrator routes job**:
@@ -130,7 +130,7 @@ updated: 2025-11-04
 5. **Worker generates tokens** → Streams back to Orchestrator → Client
 
 **📋 Current Configuration** (as of 2025-11-04):
-- **Coordinator IP**: `192.168.1.13` (raspiLlm8850)
+- **Coordinator IP**: `192.168.1.12` (raspiLlm8850)
 - **K3s Join Token**: See `docs/transfer.md` (rotate before production!)
 - **SSH**: ✅ Enabled on coordinator
 - **GitHub PAT**: See `docs/transfer.md` (rotate before production!)
@@ -143,10 +143,10 @@ updated: 2025-11-04
 START
   │
   ├─► Phase 1: Network Setup (15 min)
-  │    ├─ Verify coordinator IP: 192.168.1.13 (already configured!)
+  │    ├─ Verify coordinator IP: 192.168.1.12 (already configured!)
   │    ├─ Assign static IP to worker node (recommended)
   │    ├─ Open firewall ports (6379, 9000, 9001, 8100, 6443)
-  │    └─ Test connectivity (ping 192.168.1.13)
+  │    └─ Test connectivity (ping 192.168.1.12)
   │
   ├─► Phase 2: RPi5 Preparation (30 min, skip if already done)
   │    ├─ Update system packages

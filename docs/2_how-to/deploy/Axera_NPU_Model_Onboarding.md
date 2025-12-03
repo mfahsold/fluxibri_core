@@ -32,7 +32,7 @@ The `axera-refresh` Make target wires the sync + validation scripts together so 
 
 ```bash
 make axera-refresh \
-   AXERA_REMOTE=codeai@192.168.1.13 \
+   AXERA_REMOTE=codeai@192.168.1.12 \
    AXERA_BUNDLE=qwen3-0.6B-ax630c \
    AXERA_MODEL=qwen3-0.6b
 ```
@@ -45,19 +45,19 @@ make axera-refresh \
 
 ### Manual rsync (fallback)
 
-With the coordinator reachable as `codeai@192.168.1.13`, you can still mirror the vendor files into the git-tracked landing zone directly:
+With the coordinator reachable as `codeai@192.168.1.12`, you can still mirror the vendor files into the git-tracked landing zone directly:
 
 ```bash
 # Axmodels (all 28 layers + post)
-rsync -av codeai@192.168.1.13:/opt/m5stack/data/qwen3-0.6B-ax630c/qwen3_p128_l*_together.axmodel \
+rsync -av codeai@192.168.1.12:/opt/m5stack/data/qwen3-0.6B-ax630c/qwen3_p128_l*_together.axmodel \
   models/axera/qwen3-0.6b/axmodel/
-rsync -av codeai@192.168.1.13:/opt/m5stack/data/qwen3-0.6B-ax630c/qwen3_post.axmodel \
+rsync -av codeai@192.168.1.12:/opt/m5stack/data/qwen3-0.6B-ax630c/qwen3_post.axmodel \
   models/axera/qwen3-0.6b/axmodel/
 
 # Embedding weights + tokenizer
-rsync -av codeai@192.168.1.13:/opt/m5stack/data/qwen3-0.6B-ax630c/model.embed_tokens.weight.bfloat16.bin \
+rsync -av codeai@192.168.1.12:/opt/m5stack/data/qwen3-0.6B-ax630c/model.embed_tokens.weight.bfloat16.bin \
   models/axera/qwen3-0.6b/weights/
-rsync -av codeai@192.168.1.13:/opt/m5stack/data/qwen3-0.6B-ax630c/tokenizer/ \
+rsync -av codeai@192.168.1.12:/opt/m5stack/data/qwen3-0.6B-ax630c/tokenizer/ \
   models/axera/qwen3-0.6b/tokenizer/
 ```
 
@@ -66,7 +66,7 @@ rsync -av codeai@192.168.1.13:/opt/m5stack/data/qwen3-0.6B-ax630c/tokenizer/ \
 >
 > ```bash
 > ./scripts/models/sync_axera_assets.sh \
->   --remote codeai@192.168.1.13 \
+>   --remote codeai@192.168.1.12 \
 >   --bundle qwen3-0.6B-ax630c \
 >   --model qwen3-0.6b
 > ```

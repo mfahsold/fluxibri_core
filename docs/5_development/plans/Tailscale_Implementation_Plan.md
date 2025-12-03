@@ -41,7 +41,7 @@ Replace the manual WireGuard VPN (hosted on UCG Ultra) with a Zero Trust Mesh (T
 
 ### Phase 4: Transition
 1.  **Connect Client**: Ensure ThinkPad is connected to Tailscale.
-2.  **Test Access**: Attempt to reach `http://192.168.1.13` (or other services) *without* WireGuard active.
+2.  **Test Access**: Attempt to reach `http://192.168.1.12` (or other services) *without* WireGuard active.
 3.  **Decommission WireGuard**: Once stable, disable the WireGuard interface on the Client.
 
 ## Troubleshooting

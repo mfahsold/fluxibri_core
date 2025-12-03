@@ -15,7 +15,7 @@ Before running the check, ensure you have:
 1.  **kubectl** installed on your machine.
 2.  **Cluster Access**: A valid `~/.kube/config` file pointing to the Fluxibri cluster.
     *   Test with: `kubectl cluster-info`
-    *   If using VPN, ensure you can reach the master node IP (e.g., `192.168.1.11` or `192.168.1.13`).
+    *   If using VPN, ensure you can reach the master node IP (e.g., `192.168.1.11` or `192.168.1.12`).
 
 ## Running the Health Check
 

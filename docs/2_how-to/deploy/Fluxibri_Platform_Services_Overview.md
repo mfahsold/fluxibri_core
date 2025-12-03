@@ -21,13 +21,13 @@ After configuring DNS on your Unifi Gateway, access services at:
 ```
 ┌─────────────────────────────────────────────────────┐
 │              Unifi Gateway (UCG)                    │
-│          DNS: *.fluxibri.local → 192.168.1.13       │
+│          DNS: *.fluxibri.local → 192.168.1.12       │
 └─────────────────────────────────────────────────────┘
                         │
                         ▼
 ┌─────────────────────────────────────────────────────┐
 │         Traefik Ingress Controller (K3s)            │
-│          LoadBalancer: 192.168.1.13:80              │
+│          LoadBalancer: 192.168.1.12:80              │
 └─────────────────────────────────────────────────────┘
                         │
         ┌───────────────┼───────────────┬─────────┐
@@ -166,7 +166,7 @@ kubectl get ingress -A
 kubectl logs -n kube-system -l app.kubernetes.io/name=traefik
 
 # Test direct access
-curl http://192.168.1.13
+curl http://192.168.1.12
 ```
 
 ### n8n database issues

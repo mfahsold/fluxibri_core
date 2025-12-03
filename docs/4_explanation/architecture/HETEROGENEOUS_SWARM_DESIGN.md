@@ -130,7 +130,7 @@ python -m flexgen.flex_opt \
 |------|-----|-----|-----|---------|-------------|------|--------|---------|
 | FluxibriServer | 192.168.1.215 | x86 8-core+ | 48GB | RTX 4090 24GB | ✅ Primary GPU | ✅ Primary | ❌ | ✅ Offload |
 | Jetson Nano | 192.168.1.155 | ARM 4-core | 4GB | Tegra X1 (128 CUDA) | ✅ NPU layers | ❌ Too small | ✅ Quantized | ❌ |
-| Pi Master | 192.168.1.13 | ARM 4-core | 8GB | None | ✅ CPU layers | ❌ | ✅ Small | ❌ |
+| Pi Master | 192.168.1.12 | ARM 4-core | 8GB | None | ✅ CPU layers | ❌ | ✅ Small | ❌ |
 | Pi Worker | 192.168.1.220 | ARM 4-core | ?GB | None | ✅ CPU layers | ❌ | ✅ Small | ❌ |
 | ThinkPad | 192.168.1.37 | x86 4-core | 16GB? | None | ⚠️ Optional | ❌ | ✅ Dev | ⚠️ Dev |
 
@@ -189,8 +189,8 @@ python -m petals.cli.run_server \
 
 #### 1.3 Deploy Petals Server on Pi Nodes (CPU)
 ```bash
-# On Pi Master (192.168.1.13)
-ssh codeai@192.168.1.13
+# On Pi Master (192.168.1.12)
+ssh codeai@192.168.1.12
 
 # Install Petals
 pip install petals
@@ -360,7 +360,7 @@ spec:
     spec:
       containers:
       - name: router
-        image: 192.168.1.13:5000/inference-router:latest
+        image: 192.168.1.12:5000/inference-router:latest
         ports:
         - containerPort: 8000
         env:
@@ -606,7 +606,7 @@ ssh codeai@192.168.1.215 "nvidia-smi dmon -s u"
 # Target: 70-90% GPU utilization during inference
 
 # CPU utilization on Pi
-ssh codeai@192.168.1.13 "top -b -n 1 | grep python"
+ssh codeai@192.168.1.12 "top -b -n 1 | grep python"
 # Target: 300-400% CPU (using all 4 cores)
 
 # NPU on Jetson

@@ -6,11 +6,11 @@
 set -e
 
 echo "=== Joining Jetson Orin Nano to K3s Cluster ==="
-echo "Master Node: 192.168.1.13:6443"
+echo "Master Node: 192.168.1.12:6443"
 
 # Install K3s agent
 curl -sfL https://get.k3s.io | \
-  K3S_URL=https://192.168.1.13:6443 \
+  K3S_URL=https://192.168.1.12:6443 \
   K3S_TOKEN="K103907265a2a49343e08f40293e49cc59b051967530824c85e1fde397002100a4c::server:964424c81f0d81db2e33100f0c4d288c" \
   sh -
 

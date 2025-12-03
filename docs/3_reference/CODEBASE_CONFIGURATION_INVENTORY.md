@@ -14,7 +14,7 @@
 - **Environment Configuration**: Three-tier hierarchy (.env, .env.local, docker-compose overrides)
 
 ### What's Missing/Inconsistent
-- **Registry Issue**: localhost:5000 in .env.local (should be 192.168.1.13:5000 for multi-node)
+- **Registry Issue**: localhost:5000 in .env.local (should be 192.168.1.12:5000 for multi-node)
 - **KUBEAI_ENDPOINT Fragmentation**: Variable scattered across files (3 different locations)
 - **Hardcoded Service Names**: Docker Compose uses both localhost and service names
 - **Documentation Drift**: 50+ references to old IP ranges (192.168.2.x, now 192.168.1.x)

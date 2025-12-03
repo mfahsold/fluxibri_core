@@ -10,7 +10,7 @@ A dedicated "services" tier keeps the control-plane Pi focused on orchestration 
 
 | Node | Role | Target labels | Taints | Workloads |
 |------|------|---------------|--------|-----------|
-| `raspillm8850` (192.168.1.13) | Control-plane only | `node.fluxibri.dev/tier=control` | `node-role.kubernetes.io/control-plane` | API server, etcd, controllers |
+| `raspillm8850` (192.168.1.12) | Control-plane only | `node.fluxibri.dev/tier=control` | `node-role.kubernetes.io/control-plane` | API server, etcd, controllers |
 | `codeai-services-laptop` (192.168.1.215) | **New services worker (x86_64)** | `node.fluxibri.dev/tier=services`, `kubernetes.io/arch=amd64` | `fluxibri.dev/deny-models=true:NoSchedule` | Open WebUI, n8n, Postgres, Redis, searxng |
 | `pi-worker-1` (192.168.1.220) | **New services worker (ARM64)** | `node.fluxibri.dev/tier=services`, `kubernetes.io/arch=arm64` | `fluxibri.dev/deny-models=true:NoSchedule` | MCPO, splash-screen, lightweight operators |
 | `codeaijetson-desktop` (192.168.1.155) | GPU inference | `node.fluxibri.dev/tier=gpu` | `fluxibri.dev/llm-only=true:NoSchedule` | vLLM, ComfyUI |
@@ -21,8 +21,8 @@ A dedicated "services" tier keeps the control-plane Pi focused on orchestration 
 ## Pre-flight checklist
 
 1. **Control-plane access** – `ssh codeai@raspillm8850` works and `/var/lib/rancher/k3s/server/node-token` is readable.
-2. **Kubeconfig** – `k3s-config.yaml` (with `192.168.1.13` endpoint) is available on your workstation.
-3. **Registry mirror** – `192.168.1.13:5000` is reachable from both new worker hosts.
+2. **Kubeconfig** – `k3s-config.yaml` (with `192.168.1.12` endpoint) is available on your workstation.
+3. **Registry mirror** – `192.168.1.12:5000` is reachable from both new worker hosts.
 4. **Kernel modules** – Each host has `br_netfilter`, `overlay`, and `nf_conntrack` loaded.
 5. **Swap disabled** – `sudo swapoff -a && sudo sed -i '/ swap / s/^/#/' /etc/fstab` on both worker nodes.
 6. **Cgroups v2** – Ensure `systemd.unified_cgroup_hierarchy=1` (default on Ubuntu 24.04/Debian 13) and reboot if toggled.
@@ -33,7 +33,7 @@ On each worker (laptop + Pi):
 
 ```bash
 sudo mkdir -p /etc/rancher/k3s
-scp codeai@192.168.1.13:/home/codeai/fluxibri_core/deploy/k3s/registries.yaml ~/registries.yaml
+scp codeai@192.168.1.12:/home/codeai/fluxibri_core/deploy/k3s/registries.yaml ~/registries.yaml
 sudo mv ~/registries.yaml /etc/rancher/k3s/registries.yaml
 sudo chmod 644 /etc/rancher/k3s/registries.yaml
 ```
@@ -46,8 +46,8 @@ All commands below run on the laptop you want dedicated to cluster services.
 
 1. **Export env vars (once per shell)**
    ```bash
-   export K3S_URL=https://192.168.1.13:6443
-   export K3S_TOKEN=$(ssh codeai@192.168.1.13 'sudo cat /var/lib/rancher/k3s/server/node-token')
+   export K3S_URL=https://192.168.1.12:6443
+   export K3S_TOKEN=$(ssh codeai@192.168.1.12 'sudo cat /var/lib/rancher/k3s/server/node-token')
    export INSTALL_K3S_VERSION=v1.33.5+k3s1
    ```
 2. **Install the agent**
@@ -62,7 +62,7 @@ All commands below run on the laptop you want dedicated to cluster services.
 3. **Persist the token in `/etc/systemd/system/k3s-agent.service.env`** so restarts survive shell history wipes:
    ```bash
    sudo tee /etc/systemd/system/k3s-agent.service.env >/dev/null <<'EOF'
-   K3S_URL=https://192.168.1.13:6443
+   K3S_URL=https://192.168.1.12:6443
    K3S_TOKEN=${K3S_TOKEN}
    EOF
    sudo systemctl daemon-reload
@@ -91,7 +91,7 @@ Repeat the same structure on `pi-worker-1` (adjust hostname/IP).
 3. **Override systemd env**
    ```bash
    sudo tee /etc/systemd/system/k3s-agent.service.env >/dev/null <<'EOF'
-   K3S_URL=https://192.168.1.13:6443
+   K3S_URL=https://192.168.1.12:6443
    K3S_TOKEN=${K3S_TOKEN}
    EOF
    sudo systemctl daemon-reload

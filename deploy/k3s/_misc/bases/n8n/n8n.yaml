@@ -295,7 +295,7 @@ spec:
   tls:
   - hosts:
     - n8n.fluxibri.lan
-    - n8n.192.168.1.13.nip.io
+    - n8n.192.168.1.12.nip.io
     secretName: n8n-tls
 
   rules:
@@ -311,7 +311,7 @@ spec:
               number: 5678
 
   # Fallback IP-based routing (nip.io: no DNS required)
-  - host: n8n.192.168.1.13.nip.io
+  - host: n8n.192.168.1.12.nip.io
     http:
       paths:
       - path: /

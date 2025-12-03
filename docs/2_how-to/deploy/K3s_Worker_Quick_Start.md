@@ -43,7 +43,7 @@ sudo cat /var/lib/rancher/k3s/server/node-token
 
 ```bash
 # Replace these with YOUR values:
-export K3S_URL="https://192.168.1.13:6443"  # Pi 5 IP
+export K3S_URL="https://192.168.1.12:6443"  # Pi 5 IP
 export K3S_TOKEN="PASTE_TOKEN_FROM_STEP_2_HERE"  # Token from Pi 5
 
 # Install K3s agent
@@ -97,8 +97,8 @@ cat /proc/cgroups | grep memory
 **Can't reach coordinator:**
 ```bash
 # Test connectivity
-ping 192.168.1.13  # Pi 5 IP
-telnet 192.168.1.13 6443  # K3s API port
+ping 192.168.1.12  # Pi 5 IP
+telnet 192.168.1.12 6443  # K3s API port
 ```
 
 **Wrong token:**

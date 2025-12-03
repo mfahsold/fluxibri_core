@@ -12,7 +12,7 @@ updated: 2025-11-04
 ## Network Topology (Current Setup - 2025-11-04)
 
 ```
-Raspberry Pi 5 (192.168.1.13)          Worker Node (TBD)
+Raspberry Pi 5 (192.168.1.12)          Worker Node (TBD)
 ┌─────────────────────────┐            ┌──────────────────────┐
 │ Coordinator (raspiLlm8850) │         │ RPi5 #2 / Laptop     │
 │ • Redis :6379          │◄───────────┤ • Worker Small :8082 │
@@ -42,13 +42,13 @@ git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 
 # 2. Auto-generate config
-./scripts/quick_multinode_setup.sh --role coordinator --ip 192.168.1.13
+./scripts/quick_multinode_setup.sh --role coordinator --ip 192.168.1.12
 
 # 3. Edit HF_TOKEN
 nano .env.local  # Add: HF_TOKEN=hf_xxxxxxxxxxxxx
 
 # 4. Generate TLS certificates
-./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.1.13,<worker-ip>,retriever.local,worker.local"
+./scripts/setup_tls.sh --hosts "orchestrator.local,192.168.1.12,<worker-ip>,retriever.local,worker.local"
 
 # 5. Build and start
 ./scripts/quickstart.sh --force-build --prebuild-all
@@ -64,15 +64,15 @@ git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 
 # 2. JOIN K3S CLUSTER FIRST
-curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.13:6443 \
+curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.12:6443 \
   K3S_TOKEN=K103907265a2a49343e08f40293e49cc59b051967530824c85e1fde397002100a4c::server:964424c81f0d81db2e33100f0c4d288c \
   sh -
 
 # 3. Auto-generate Fluxibri worker config
-./scripts/quick_multinode_setup.sh --role worker --ip <worker-ip> --coordinator-ip 192.168.1.13
+./scripts/quick_multinode_setup.sh --role worker --ip <worker-ip> --coordinator-ip 192.168.1.12
 
 # 4. Copy TLS certs from coordinator
-scp -r codeai@192.168.1.13:~/fluxibri_core/certs ~/fluxibri_core/
+scp -r codeai@192.168.1.12:~/fluxibri_core/certs ~/fluxibri_core/
 
 # 5. Edit HF_TOKEN
 nano .env.local  # Add: HF_TOKEN=hf_xxxxxxxxxxxxx
@@ -101,7 +101,7 @@ kubectl get nodes | grep -v control-plane
 ### Test Redis Connectivity
 ```bash
 # From worker
-docker run --rm redis:7 redis-cli -h 192.168.1.13 -p 6379 -a fluxibri_multinode_2025 PING
+docker run --rm redis:7 redis-cli -h 192.168.1.12 -p 6379 -a fluxibri_multinode_2025 PING
 # Expected: PONG
 ```
 
@@ -112,7 +112,7 @@ docker run --rm redis:7 redis-cli -h 192.168.1.13 -p 6379 -a fluxibri_multinode_
 
 # Expected output:
 # NODE ID              SERVICE   TIER    ADDRESS               STATUS  LAST SEEN
-# rpi5-micro-abc123    worker    micro   192.168.1.13:8081    active  2s ago
+# rpi5-micro-abc123    worker    micro   192.168.1.12:8081    active  2s ago
 # worker-small-def456  worker    small   <worker-ip>:8082     active  1s ago
 ```
 ```

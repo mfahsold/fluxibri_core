@@ -4,7 +4,7 @@ set -e
 # ComfyUI Benchmark Script
 # Tests KEDA autoscaling with realistic image generation workflows
 
-COMFYUI_HOST="${COMFYUI_HOST:-192.168.1.13}"
+COMFYUI_HOST="${COMFYUI_HOST:-192.168.1.12}"
 COMFYUI_URL="http://${COMFYUI_HOST}/"
 OUTPUT_DIR="/home/codeai/fluxibri_core/benchmark_results/comfyui"
 LOG_FILE="${OUTPUT_DIR}/logs/benchmark_$(date +%Y%m%d_%H%M%S).log"

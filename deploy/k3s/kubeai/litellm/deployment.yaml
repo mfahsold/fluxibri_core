@@ -14,7 +14,7 @@ data:
         litellm_params:
           model: petals/NousResearch/Llama-2-7b-chat-hf
           initial_peers:
-            - /ip4/192.168.1.13/tcp/41399/p2p/12D3KooWCQZgy6VbDdQVJXzbSRzXSWaU9rAGcu6S8ryyEnnh1Zbo
+            - /ip4/192.168.1.12/tcp/41399/p2p/12D3KooWCQZgy6VbDdQVJXzbSRzXSWaU9rAGcu6S8ryyEnnh1Zbo
     litellm_settings:
       port: 8000
       request_timeout: 600

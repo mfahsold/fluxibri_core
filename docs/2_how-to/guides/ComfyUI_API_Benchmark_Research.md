@@ -259,7 +259,7 @@ cs.run()
 ### Option 1: Export-Based Approach (Easiest)
 
 **Steps**:
-1. Open ComfyUI web UI (http://192.168.1.13/)
+1. Open ComfyUI web UI (http://192.168.1.12/)
 2. Create workflow manually (drag nodes, connect, configure)
 3. Test workflow with one sample prompt
 4. Click "Save (API Format)" → Download `workflow_api.json`
@@ -317,7 +317,7 @@ cs.run()
 1. **Export Working Workflow**:
    ```bash
    # Open ComfyUI web UI
-   xdg-open http://192.168.1.13/
+   xdg-open http://192.168.1.12/
    
    # In UI:
    # 1. Load default SDXL workflow (if available)
@@ -340,7 +340,7 @@ cs.run()
    workflow["6"]["inputs"]["text"] = "test prompt"
    
    # Queue
-   response = requests.post("http://192.168.1.13/prompt", 
+   response = requests.post("http://192.168.1.12/prompt", 
                              json={"prompt": workflow})
    prompt_id = response.json()["prompt_id"]
    
@@ -348,7 +348,7 @@ cs.run()
    time.sleep(60)  # SDXL takes ~30-60s on RX 7900 XT
    
    # Get history
-   history = requests.get(f"http://192.168.1.13/history/{prompt_id}").json()
+   history = requests.get(f"http://192.168.1.12/history/{prompt_id}").json()
    print(json.dumps(history, indent=2))
    ```
 
@@ -380,7 +380,7 @@ import random
 from pathlib import Path
 
 class ComfyUIBenchmark:
-    def __init__(self, base_url="http://192.168.1.13"):
+    def __init__(self, base_url="http://192.168.1.12"):
         self.base_url = base_url
         self.client_id = str(uuid.uuid4())
         self.ws = None

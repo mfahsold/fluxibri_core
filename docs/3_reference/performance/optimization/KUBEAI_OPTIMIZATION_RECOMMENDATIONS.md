@@ -445,7 +445,7 @@ helm repo add nfs-subdir-external-provisioner \
 
 helm install nfs-subdir-external-provisioner \
   nfs-subdir-external-provisioner/nfs-subdir-external-provisioner \
-  --set nfs.server=192.168.1.13 \
+  --set nfs.server=192.168.1.12 \
   --set nfs.path=/mnt/nfs-share
 
 # KubeAI mit cache profile upgraden

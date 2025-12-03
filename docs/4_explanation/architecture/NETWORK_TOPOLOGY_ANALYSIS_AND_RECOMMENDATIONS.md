@@ -16,7 +16,7 @@ Based on recent configuration files and grep analysis:
 
 | Node | Current IP | Device | Role | Status |
 |------|------------|--------|------|--------|
-| **raspillm8850** | `192.168.1.13` | Raspberry Pi 5 | K3s Control Plane + Master | ✅ Active |
+| **raspillm8850** | `192.168.1.12` | Raspberry Pi 5 | K3s Control Plane + Master | ✅ Active |
 | **pi-worker-1** | `192.168.1.220` | Raspberry Pi 5 | K3s Worker | ✅ Active |
 | **codeai-fluxibriserver** | `192.168.1.215` | Custom x86 Server | K3s LLM Worker (AMD RX 7900 XT) | ✅ Active |
 | **codeaijetson-desktop** | `192.168.1.155` | Jetson Orin | ARM GPU Worker | ⚠️ Not in K3s |
@@ -33,7 +33,7 @@ Based on recent configuration files and grep analysis:
 **Current State (INFRA/NODES.YAML)**:
 ```yaml
 raspberrypi5:
-    ip: 192.168.2.22      # ❌ OUTDATED - should be 192.168.1.13
+    ip: 192.168.2.22      # ❌ OUTDATED - should be 192.168.1.12
 worker_big:
     ip: 192.168.2.113     # ❌ OUTDATED - should be 192.168.1.215
 ```
@@ -57,20 +57,20 @@ worker_big:
 
 **Registry Configuration**:
 - ✅ Docker Compose: Uses `localhost:5000` (correct for containerized services)
-- ❌ Old docs: Reference `192.168.1.13:5000` (should be `localhost:5000` for Docker)
+- ❌ Old docs: Reference `192.168.1.12:5000` (should be `localhost:5000` for Docker)
 
 **Redis Endpoints**:
 - ✅ Current: Service names in Docker (`redis:6379`)
-- ❌ Legacy docs: Reference `192.168.1.13:6379`
+- ❌ Legacy docs: Reference `192.168.1.12:6379`
 
 **SSH Access Commands**:
-- ❌ Many docs still reference `192.168.2.22` instead of `192.168.1.13`
+- ❌ Many docs still reference `192.168.2.22` instead of `192.168.1.12`
 
 ### 4. **Log Files Show IP Changes Over Time**
 
 **Pattern Observed in Logs**:
 - Pre-Oct 2025: `192.168.2.22` (raspberrypi5), `192.168.2.113` (worker_big)
-- Post-Oct 2025: `192.168.1.13`, `192.168.1.215`, `192.168.1.220`
+- Post-Oct 2025: `192.168.1.12`, `192.168.1.215`, `192.168.1.220`
 
 **Timeline of IP Migration**:
 - Network change occurred around October 2025
@@ -87,7 +87,7 @@ worker_big:
 1. **Update `infra/nodes.yaml`**:
 ```yaml
 raspberrypi5:
-    ip: 192.168.1.13      # ✅ Updated from 192.168.2.22
+    ip: 192.168.1.12      # ✅ Updated from 192.168.2.22
     mac: ""
 worker_big:
     ip: 192.168.1.215     # ✅ Updated from 192.168.2.113
@@ -105,7 +105,7 @@ worker_big:
 **Files Requiring Updates**:
 
 1. **SSH Access Commands**:
-   - Update all `ssh codeai@192.168.2.22` → `ssh codeai@192.168.1.13`
+   - Update all `ssh codeai@192.168.2.22` → `ssh codeai@192.168.1.12`
    - Update all `ssh codeai@192.168.2.113` → `ssh codeai@192.168.1.215`
 
 2. **Network Diagrams and Architecture Docs**:
@@ -134,7 +134,7 @@ worker_big:
 ### Files to Update Immediately
 
 1. **`infra/nodes.yaml`** - CRITICAL
-   - Update `raspberrypi5` IP: `192.168.2.22` → `192.168.1.13`
+   - Update `raspberrypi5` IP: `192.168.2.22` → `192.168.1.12`
    - Update `worker_big` IP: `192.168.2.113` → `192.168.1.215`
 
 2. **Documentation Files**:
@@ -161,7 +161,7 @@ worker_big:
 
 ```bash
 # Test control plane
-ping -c 3 192.168.1.13
+ping -c 3 192.168.1.12
 
 # Test GPU worker
 ping -c 3 192.168.1.215
@@ -170,7 +170,7 @@ ping -c 3 192.168.1.215
 ping -c 3 192.168.1.220
 
 # Test SSH connectivity
-ssh codeai@192.168.1.13 "hostname"
+ssh codeai@192.168.1.12 "hostname"
 ssh codeai@192.168.1.215 "hostname"
 ssh codeai@192.168.1.220 "hostname"
 ```

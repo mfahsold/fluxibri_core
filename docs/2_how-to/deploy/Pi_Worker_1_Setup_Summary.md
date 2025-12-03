@@ -44,14 +44,14 @@ This document tracks the setup and configuration of the second Raspberry Pi 5 wo
 - **Auth Status:** ✅ Logged in as mfahsold (token with repo, read:org, workflow scopes)
 
 ### 3. K3s Agent Installation
-- **Command:** `curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.13:6443 K3S_TOKEN=<token> sh -s - agent`
+- **Command:** `curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.12:6443 K3S_TOKEN=<token> sh -s - agent`
 - **Service:** k3s-agent.service (active, enabled)
 - **Startup Time:** ~2 minutes to Ready
 - **Memory Usage:** 317.6M
 
 ### 4. kubectl Configuration
 - **Binary:** Downloaded and installed to `/usr/local/bin/kubectl`
-- **Kubeconfig:** Copied from `docs/transfer.md`, server updated to `192.168.1.13:6443`
+- **Kubeconfig:** Copied from `docs/transfer.md`, server updated to `192.168.1.12:6443`
 - **Location:** `~/.kube/config`
 - **Test:** `kubectl get nodes` - Success ✅
 
@@ -69,7 +69,7 @@ This document tracks the setup and configuration of the second Raspberry Pi 5 wo
 │                                                             │
 │  ┌────────────────────┐    ┌──────────────┐    ┌─────────┐ │
 │  │ raspillm8850       │    │ pi-worker-1  │    │ x1-5th  │ │
-│  │ 192.168.1.13       │    │ 192.168.1.220│    │ .1.37   │ │
+│  │ 192.168.1.12       │    │ 192.168.1.220│    │ .1.37   │ │
 │  │ control-plane      │←───│ worker       │    │ worker  │ │
 │  │ ARM64 (Pi 5)       │    │ ARM64 (Pi 5) │    │ x86_64  │ │
 │  │                    │    │ HEADLESS ✅  │    │         │ │
@@ -125,9 +125,9 @@ kubectl get pods -A -o wide --field-selector spec.nodeName=pi-worker-1
 - Flannel subnet: Auto-assigned by K3s
 
 **Connectivity:**
-- To Coordinator (192.168.1.13): ✅ Active
+- To Coordinator (192.168.1.12): ✅ Active
 - To Laptop Worker (192.168.1.37): ✅ Active via overlay
-- API Server: 192.168.1.13:6443 (via kubeconfig)
+- API Server: 192.168.1.12:6443 (via kubeconfig)
 
 ## KubeAI Integration Status
 

@@ -194,7 +194,7 @@ The Jetson node (`.15`) runs a Tegra kernel (5.15) which lacks full `nftables` s
 ┌───────────────────┐  ┌──────────────────┐  ┌─────────────────┐
 │  K3s Master       │  │  GPU Worker      │  │  CPU Worker     │
 │  (raspillm8850)   │  │  (FluxibriSrvr)  │  │  (pi-worker-1)  │
-│  192.168.1.13     │  │  192.168.1.215   │  │  192.168.1.220  │
+│  192.168.1.12     │  │  192.168.1.215   │  │  192.168.1.220  │
 ├───────────────────┤  ├──────────────────┤  ├─────────────────┤
 │ • K3s API Server  │  │ • vLLM Models    │  │ • Prometheus    │
 │ • etcd            │  │ • ComfyUI        │  │ • Ollama Models │
@@ -221,7 +221,7 @@ The Jetson node (`.15`) runs a Tegra kernel (5.15) which lacks full `nftables` s
                                 │
                                 │
                         External Access
-                    (192.168.1.13:80/443)
+                    (192.168.1.12:80/443)
                                 │
             ┌───────────────────┼───────────────────┐
             │                   │                   │
@@ -230,7 +230,7 @@ The Jetson node (`.15`) runs a Tegra kernel (5.15) which lacks full `nftables` s
 
 **Traffic Flow:**
 1. User → `http://openwebui.fluxibri.lan`
-2. DNS resolves to Traefik LoadBalancer (192.168.1.13, 215, 220)
+2. DNS resolves to Traefik LoadBalancer (192.168.1.12, 215, 220)
 3. Traefik routes to OpenWebUI pod (on FluxibriServer)
 4. OpenWebUI calls KubeAI API → vLLM model pods
 5. vLLM generates response using GPU → returns to user
@@ -242,7 +242,7 @@ The Jetson node (`.15`) runs a Tegra kernel (5.15) which lacks full `nftables` s
 | Role | Device | IP Address | K3s Status | Hardware | Primary Workloads |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Control** | ThinkPad X1 | 192.168.1.37 | Not in cluster | x86_64 | Management only |
-| **Master** | Raspberry Pi | 192.168.1.13 | ✅ Ready | ARM64, 8GB | K3s control plane, Grafana, Registry |
+| **Master** | Raspberry Pi | 192.168.1.12 | ✅ Ready | ARM64, 8GB | K3s control plane, Grafana, Registry |
 | **Worker** | FluxibriServer | 192.168.1.215 | ✅ Ready | x86_64, 48GB, RTX 4090 | vLLM GPU inference, ComfyUI |
 | **Worker** | Pi Worker 1 | 192.168.1.220 | ✅ Ready | ARM64, ?GB | Prometheus, Ollama CPU models |
 | **Unused** | Jetson Nano | 192.168.1.155 | ❌ Not joined | ARM64, 4GB, Tegra GPU | Available for edge workloads |

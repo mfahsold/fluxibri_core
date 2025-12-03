@@ -184,7 +184,7 @@ spec:
 
       containers:
       - name: depth-anything
-        image: 192.168.1.13:5000/depth-anything-v3:latest
+        image: 192.168.1.12:5000/depth-anything-v3:latest
         imagePullPolicy: Always
 
         ports:

@@ -28,12 +28,12 @@ Alle Fluxibri-Services nutzen jetzt `.lan` Domains (kein `.local` mehr wegen mDN
 1. Im Client-Fenster: **Settings** oder **Edit**
 2. Gehe zu **Network**:
    - **Fixed IP Address**: ✅ Aktivieren
-   - IP setzen auf: `192.168.1.13`
+   - IP setzen auf: `192.168.1.12`
    - **Local DNS Record**: ✅ Aktivieren
    - **Hostname** eingeben: `fluxibri` (OHNE .lan!)
 3. **Apply** / **Speichern**
 
-**Ergebnis**: `fluxibri.lan` → 192.168.1.13
+**Ergebnis**: `fluxibri.lan` → 192.168.1.12
 
 ### Schritt 3: Zugriff auf Services
 
@@ -42,7 +42,7 @@ Jetzt hast du 2 Optionen:
 #### Option A: Direkter Zugriff (funktioniert sofort)
 
 - Hauptseite: `http://fluxibri.lan`
-- Services direkt: `http://192.168.1.13` (Traefik leitet automatisch weiter)
+- Services direkt: `http://192.168.1.12` (Traefik leitet automatisch weiter)
 
 #### Option B: Subdomains auf jedem Gerät (empfohlen)
 
@@ -58,7 +58,7 @@ Als Administrator: `C:\Windows\System32\drivers\etc\hosts`
 
 **Eintrag hinzufügen:**
 ```
-192.168.1.13 fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan
+192.168.1.12 fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan
 ```
 
 **Smartphone (Android/iOS):** Siehe unten.
@@ -70,18 +70,18 @@ Als Administrator: `C:\Windows\System32\drivers\etc\hosts`
 ### Android (ohne Root):
 
 1. **DNS Changer App** installieren (z.B. "1.1.1.1" von Cloudflare)
-2. **Oder**: Verwende die IP direkt: `http://192.168.1.13`
+2. **Oder**: Verwende die IP direkt: `http://192.168.1.12`
 3. Die Splash-Page dort zeigt alle Links
 
 ### iOS:
 
 1. **Shortcuts App** verwenden für Quick-Links
-2. **Oder**: Verwende die IP direkt: `http://192.168.1.13`
+2. **Oder**: Verwende die IP direkt: `http://192.168.1.12`
 
 ### Beste Lösung für Mobil:
 
 **Bookmark setzen:**
-- `http://192.168.1.13` → zeigt automatisch die Splash-Page
+- `http://192.168.1.12` → zeigt automatisch die Splash-Page
 - Von dort auf alle Services klicken
 
 ---
@@ -99,11 +99,11 @@ Siehe oben - auf jedem Gerät einzeln einrichten.
 1. **Pi-hole** auf einem Raspberry Pi oder Docker installieren
 2. In Pi-hole → **Local DNS** → **DNS Records**:
    ```
-   192.168.1.13 fluxibri.lan
-   192.168.1.13 openwebui.fluxibri.lan
-   192.168.1.13 n8n.fluxibri.lan
-   192.168.1.13 searxng.fluxibri.lan
-   192.168.1.13 grafana.fluxibri.lan
+   192.168.1.12 fluxibri.lan
+   192.168.1.12 openwebui.fluxibri.lan
+   192.168.1.12 n8n.fluxibri.lan
+   192.168.1.12 searxng.fluxibri.lan
+   192.168.1.12 grafana.fluxibri.lan
    ```
 3. In UniFi → **Settings** → **Networks** → **[Dein Netzwerk]** → **DHCP DNS Server**:
    - DNS Server: `<Pi-hole IP>`
@@ -152,7 +152,7 @@ http://fluxibri.lan
 
 2. **Alternative**: Nutze die IP direkt:
    ```bash
-   curl http://192.168.1.13
+   curl http://192.168.1.12
    ```
 
 ### Services zeigen 404
@@ -167,7 +167,7 @@ Alle sollten `.lan` Domains zeigen.
 
 ### Auf Handy funktioniert es nicht
 
-Das ist normal - verwende **`http://192.168.1.13`** stattdessen.
+Das ist normal - verwende **`http://192.168.1.12`** stattdessen.
 Die Splash-Page zeigt alle Service-Links.
 
 ---
@@ -176,9 +176,9 @@ Die Splash-Page zeigt alle Service-Links.
 
 **Minimale Konfiguration:**
 
-1. In UniFi: raspillm8850 → Fixed IP `192.168.1.13` + DNS Record `fluxibri`
+1. In UniFi: raspillm8850 → Fixed IP `192.168.1.12` + DNS Record `fluxibri`
 2. Auf PCs: `/etc/hosts` Einträge hinzufügen
-3. Auf Handys: `http://192.168.1.13` als Bookmark
+3. Auf Handys: `http://192.168.1.12` als Bookmark
 
 **Fertig!** 🎉
 
@@ -208,5 +208,5 @@ kubectl get svc traefik -n kube-system
 curl http://fluxibri.lan
 ```
 
-Wenn `curl http://192.168.1.13` funktioniert aber die Domains nicht → DNS Problem
+Wenn `curl http://192.168.1.12` funktioniert aber die Domains nicht → DNS Problem
 Wenn gar nichts funktioniert → Kubernetes/Ingress Problem

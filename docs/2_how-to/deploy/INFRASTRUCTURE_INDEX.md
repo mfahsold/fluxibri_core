@@ -128,7 +128,7 @@
 │                    K3s Cluster (192.168.1.0/24)             │
 │                                                              │
 │  ┌──────────────────────────────────┐  ┌────────────────┐   │
-│  │ Coordinator (192.168.1.13)       │  │ Worker         │   │
+│  │ Coordinator (192.168.1.12)       │  │ Worker         │   │
 │  │ - K3s Master + Traefik           │  │ (192.168.1.215)│   │
 │  │ - KubeAI Gateway                 │  │ - K3s Node     │   │
 │  │ - Prometheus Stack               │  │ - vLLM Pods    │   │
@@ -230,7 +230,7 @@ Applications                  Collection                    Visualization
 
 ### **Registry Security**
 - [ ] Change local registry credentials (if exposed)
-- [ ] Use REGISTRY=192.168.1.13:5000 (not localhost:5000) in multi-node
+- [ ] Use REGISTRY=192.168.1.12:5000 (not localhost:5000) in multi-node
 - [ ] Consider image scanning with Trivy
 
 ---
@@ -271,7 +271,7 @@ Custom dashboards:
 
 | Issue | Solution |
 |-------|----------|
-| Registry push fails | Check REGISTRY env: `192.168.1.13:5000` (not localhost) |
+| Registry push fails | Check REGISTRY env: `192.168.1.12:5000` (not localhost) |
 | Prometheus scrape fails | Verify ServiceMonitor: `kubectl get servicemonitors -n monitoring` |
 | Grafana datasource unavailable | Check Prometheus service: `kubectl get svc -n monitoring` |
 | Ingress not working | Check Traefik: `kubectl get pod -n kube-system -l app=traefik` |

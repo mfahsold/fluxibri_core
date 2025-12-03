@@ -253,7 +253,7 @@ kubectl rollout restart deployment open-webui -n kubeai-system
 ```
 
 **Verify in UI**:
-1. Open browser to Open Web UI (http://192.168.1.13:3000)
+1. Open browser to Open Web UI (http://192.168.1.12:3000)
 2. Go to Settings → Connections → OpenAI
 3. Should see `qwen2-5-0-5b-cpu` in model dropdown
 4. Start chatting!

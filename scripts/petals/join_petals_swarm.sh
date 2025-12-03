@@ -5,7 +5,7 @@ set -e
 # --- Konfiguration ---
 # Der erste Peer, mit dem sich dieser Worker verbinden soll.
 # Dies sollte die IP-Adresse des Master-Knotens sein.
-INITIAL_PEER_IP="192.168.1.13"
+INITIAL_PEER_IP="192.168.1.12"
 # Ein eindeutiger Name für den DHT-Präfix unseres privaten Swarms.
 # HINWEIS (Nov 2025): Die Petals-Version 2.2.0 ignoriert diesen Wert und verwendet
 # standardmäßig einen vom Modellnamen abgeleiteten Präfix. Wir müssen den gleichen

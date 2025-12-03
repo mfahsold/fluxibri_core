@@ -79,14 +79,14 @@ This guide resolves all endpoint fragmentation across Fluxibri services. Each se
 │  └─ prometheus:9090 ◄─ Service: prometheus         │  │
 │                                                      │  │
 │  ┌──────────────────────────────────────────────────┐  │
-│  │  CoreDNS: .fluxibri.lan → 192.168.1.13          │  │
+│  │  CoreDNS: .fluxibri.lan → 192.168.1.12          │  │
 │  │  (Ingress controller IP)                         │  │
 │  └──────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────┘
 ```
 
 **Key Points for K3s**:
-- **External (from browser)**: Use `https://<service>.fluxibri.lan` (DNS-resolved to 192.168.1.13)
+- **External (from browser)**: Use `https://<service>.fluxibri.lan` (DNS-resolved to 192.168.1.12)
 - **Pod-to-pod**: Use `<service>:<port>` (Kubernetes DNS)
 - **All services**: Behind Traefik Ingress with HTTPS
 - **No hardcoded IPs**: Uses Kubernetes service discovery
@@ -438,7 +438,7 @@ PROMETHEUS_ENDPOINT=https://prometheus.fluxibri.lan
 GRAFANA_ENDPOINT=https://grafana.fluxibri.lan
 
 # Fallback (if DNS unavailable)
-KUBEAI_ENDPOINT=http://192.168.1.13:30900/openai/v1  # NodePort
+KUBEAI_ENDPOINT=http://192.168.1.12:30900/openai/v1  # NodePort
 ```
 
 ---
@@ -525,7 +525,7 @@ kubectl exec -it <pod-name> -- \
 |-------|-------|-----|
 | "Open WebUI can't connect to KubeAI" | Wrong KUBEAI_ENDPOINT | Check Priority hierarchy above; verify service is running |
 | "Models not showing in Open WebUI" | KubeAI endpoint unreachable | `kubectl port-forward` to test; check ingress rules |
-| "DNS resolution fails (.fluxibri.lan)" | CoreDNS not configured | Use `.nip.io` fallback (e.g., `kubeai.192.168.1.13.nip.io`) |
+| "DNS resolution fails (.fluxibri.lan)" | CoreDNS not configured | Use `.nip.io` fallback (e.g., `kubeai.192.168.1.12.nip.io`) |
 | "n8n can't reach KubeAI" | Missing integration setup | Add HTTP node in n8n with `https://kubeai.fluxibri.lan/openai/v1/chat/completions` |
 | "Docker Compose Open WebUI stuck" | API Server not running | Check `docker compose logs api_server` |
 

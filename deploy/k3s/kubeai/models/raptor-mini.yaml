@@ -36,4 +36,4 @@ spec:
   scaleDownDelaySeconds: 300
   env: {}
   # Optional: override image only if running as local pod (not required for Ollama provider)
-  # image: "192.168.1.13:5000/fluxibri-raptor-mini:latest"
+  # image: "192.168.1.12:5000/fluxibri-raptor-mini:latest"

@@ -7,7 +7,7 @@ updated: 2025-11-20
 ## Prerequisites
 
 - K3s or Kubernetes cluster with access to the `kubeai-system` namespace
-- Fluxibri container registry (`192.168.1.13:5000`) containing the ROCm build `depth-anything-v3:rocm`
+- Fluxibri container registry (`192.168.1.12:5000`) containing the ROCm build `depth-anything-v3:rocm`
 - Existing Hugging Face token stored as a Kubernetes Secret (`huggingface-token`)
 - Traefik ingress controller with `websecure` entrypoint
 - Local kubeconfig (e.g., `k3s-config.yaml`) and permission to pass it via `--kubeconfig` or `KUBECONFIG` for every `helm`/`kubectl` invocation below
@@ -45,8 +45,8 @@ If you built a fresh container locally, push it to the registry first:
 
 ```bash
 docker build -t depth-anything-v3:latest -f deploy/docker/depth-anything-v3/Dockerfile .
-docker tag depth-anything-v3:latest 192.168.1.13:5000/depth-anything-v3:rocm
-docker push 192.168.1.13:5000/depth-anything-v3:rocm
+docker tag depth-anything-v3:latest 192.168.1.12:5000/depth-anything-v3:rocm
+docker push 192.168.1.12:5000/depth-anything-v3:rocm
 ```
 
 ## Validate

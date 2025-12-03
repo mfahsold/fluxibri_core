@@ -36,7 +36,7 @@
 
 6. ✅ **Grafana Dashboard**
    - File: deploy/k3s/vllm-grafana-dashboard.json (30KB)
-   - Access: http://192.168.1.13:30090 (admin/Ham2025c0deA1)
+   - Access: http://192.168.1.12:30090 (admin/Ham2025c0deA1)
 
 7. ✅ **PrometheusRule Alerts**
    - Deployed: kubeai-alerts (8 rules)
@@ -133,7 +133,7 @@
 
 1. **Grafana Dashboard importieren**
    ```
-   URL: http://192.168.1.13:30090
+   URL: http://192.168.1.12:30090
    Login: admin / Ham2025c0deA1
    Import: Dashboards → Import → Upload JSON
    File: deploy/k3s/vllm-grafana-dashboard.json

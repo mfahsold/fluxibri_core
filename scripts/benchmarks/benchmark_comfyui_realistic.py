@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Configuration
-COMFYUI_HOST = os.getenv("COMFYUI_HOST", "192.168.1.13")
+COMFYUI_HOST = os.getenv("COMFYUI_HOST", "192.168.1.12")
 COMFYUI_URL = f"http://{COMFYUI_HOST}/"
 OUTPUT_DIR = Path("/home/codeai/fluxibri_core/benchmark_results/comfyui")
 IMAGES_DIR = OUTPUT_DIR / "images"

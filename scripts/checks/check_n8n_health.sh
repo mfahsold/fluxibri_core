@@ -6,7 +6,7 @@ echo ""
 
 # Check 1: n8n reachable
 echo -n "1. n8n UI reachable... "
-if curl -s -f http://n8n.192.168.1.13.nip.io > /dev/null 2>&1; then
+if curl -s -f http://n8n.192.168.1.12.nip.io > /dev/null 2>&1; then
     echo "✅ OK"
 else
     echo "❌ FAILED"

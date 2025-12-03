@@ -22,7 +22,7 @@ This guide shows how to add a **second Raspberry Pi 5** to your existing K3s clu
 │                                                             │
 │ [Pi 5: raspillm8850]          [Laptop: x1-carbon-5th]      │
 │ - Role: control-plane         - Role: worker               │
-│ - IP: 192.168.1.13           - IP: 192.168.1.37            │
+│ - IP: 192.168.1.12           - IP: 192.168.1.37            │
 │ - CPU: 4 cores (ARM64)       - CPU: 4 cores (x86_64)       │
 │ - Services:                  - Services:                   │
 │   * KubeAI operator            * Open Web UI              │
@@ -38,7 +38,7 @@ This guide shows how to add a **second Raspberry Pi 5** to your existing K3s clu
 │                                                                    │
 │ [Pi 5: raspillm8850]    [Pi 5 #2: NEW]    [Laptop: x1-carbon]    │
 │ - control-plane         - worker           - worker               │
-│ - 192.168.1.13         - 192.168.1.??     - 192.168.1.37          │
+│ - 192.168.1.12         - 192.168.1.??     - 192.168.1.37          │
 │ - ARM64 (4 cores)      - ARM64 (4 cores)  - x86_64 (4 cores)      │
 │ - KubeAI operator      - Ollama pods      - Ollama/vLLM pods      │
 │                        - NPU workloads?                            │
@@ -173,7 +173,7 @@ sudo apt install -y iptables apparmor apparmor-utils
 
 ## Step 2: Get K3s Join Token from Coordinator
 
-On the **COORDINATOR PI 5** (raspillm8850, 192.168.1.13):
+On the **COORDINATOR PI 5** (raspillm8850, 192.168.1.12):
 
 ```bash
 # Get K3s server token
@@ -196,7 +196,7 @@ On the **NEW PI 5** (192.168.1.15):
 
 ```bash
 # Set variables (replace with your actual values!)
-export K3S_URL="https://192.168.1.13:6443"  # Coordinator IP + K3s API port
+export K3S_URL="https://192.168.1.12:6443"  # Coordinator IP + K3s API port
 export K3S_TOKEN="PASTE_YOUR_TOKEN_HERE"    # Token from Step 2
 
 # Install K3s agent (worker mode)
@@ -231,7 +231,7 @@ sudo journalctl -u k3s-agent -n 50 --no-pager
 
 ## Step 4: Verify New Worker Joined Cluster
 
-On the **COORDINATOR PI 5** (192.168.1.13):
+On the **COORDINATOR PI 5** (192.168.1.12):
 
 ```bash
 # List all nodes
@@ -239,7 +239,7 @@ kubectl get nodes -o wide
 
 # Expected output (should show 3 nodes now):
 # NAME                            STATUS   ROLES                  AGE   VERSION        INTERNAL-IP
-# raspillm8850                    Ready    control-plane,master   12h   v1.33.5+k3s1   192.168.1.13
+# raspillm8850                    Ready    control-plane,master   12h   v1.33.5+k3s1   192.168.1.12
 # codeai-thinkpad-x1-carbon-5th   Ready    <none>                 11h   v1.33.5+k3s1   192.168.1.37
 # raspi5-2                        Ready    <none>                 30s   v1.33.5+k3s1   192.168.1.15
 ```
@@ -471,10 +471,10 @@ sudo journalctl -u k3s-agent -n 100 --no-pager | grep -i error
 **Fix - Check network connectivity**:
 ```bash
 # From NEW Pi 5, test reach coordinator
-ping -c 3 192.168.1.13
+ping -c 3 192.168.1.12
 
 # Test K3s API port
-curl -k https://192.168.1.13:6443
+curl -k https://192.168.1.12:6443
 # Should return: "404 page not found" or similar (means port is open)
 ```
 
@@ -546,7 +546,7 @@ kubectl version --short
 
 # On new worker, install specific version:
 curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.33.5+k3s1 sh -s - agent \
-  --server https://192.168.1.13:6443 \
+  --server https://192.168.1.12:6443 \
   --token "YOUR_TOKEN"
 ```
 

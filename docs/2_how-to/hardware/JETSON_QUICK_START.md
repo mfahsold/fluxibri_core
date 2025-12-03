@@ -11,7 +11,7 @@
 | Jetson Reachable | ✅ Yes | 192.168.1.155 responds to ping (RTT: ~50-300ms) |
 | SSH Available | ✅ Yes | Port 22 open, password auth required |
 | DNS Resolution | ✅ Yes | `codeaijetson-desktop.lan` resolves correctly |
-| Coordinator | 🔴 Unreachable | 192.168.1.13 - BLOCKER for full cluster ops |
+| Coordinator | 🔴 Unreachable | 192.168.1.12 - BLOCKER for full cluster ops |
 | Frontend Services | ✅ Running | Open WebUI (3000), n8n (5678), PostgreSQL |
 
 ---
@@ -23,13 +23,13 @@
 
 ```bash
 # Quick diagnostics
-ping -c 5 192.168.1.13
-traceroute 192.168.1.13
-nmap -p 22,6443,8080 192.168.1.13
+ping -c 5 192.168.1.12
+traceroute 192.168.1.12
+nmap -p 22,6443,8080 192.168.1.12
 
 # Try from another node
-ssh user@192.168.1.37 "ping 192.168.1.13"  # ThinkPad
-ssh user@192.168.1.220 "ping 192.168.1.13" # Pi worker
+ssh user@192.168.1.37 "ping 192.168.1.12"  # ThinkPad
+ssh user@192.168.1.220 "ping 192.168.1.12" # Pi worker
 
 # Check local networking
 ip addr show
@@ -43,7 +43,7 @@ ip route show
 **If Coordinator Is Offline**:
 - Power on coordinator
 - Wait 2-3 minutes for K3s to start
-- Verify API: `curl -k https://192.168.1.13:6443/healthz`
+- Verify API: `curl -k https://192.168.1.12:6443/healthz`
 
 ### 2. Set Up Jetson SSH Access (MANUAL)
 **Time: 5 minutes**
@@ -91,7 +91,7 @@ docker run --rm --gpus all ubuntu nvidia-smi
 
 **Get token from coordinator** (if online):
 ```bash
-# On coordinator (192.168.1.13)
+# On coordinator (192.168.1.12)
 sudo cat /var/lib/rancher/k3s/server/agent-token
 # Copy the output: K10abc123def456...
 ```
@@ -104,7 +104,7 @@ cd /tmp/fluxibri/scripts/cluster
 sudo chmod +x join_k3s_cluster.sh
 
 # Join cluster (replace token and URL)
-sudo ./join_k3s_cluster.sh https://192.168.1.13:6443 "K10abc123def456..."
+sudo ./join_k3s_cluster.sh https://192.168.1.12:6443 "K10abc123def456..."
 
 # Monitor progress
 sudo journalctl -xeu k3s-agent.service -f

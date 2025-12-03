@@ -1,0 +1,273 @@
+---
+title: "DNS-Based Configuration Architecture"
+summary: "How Fluxibri uses DNS and environment variables for elegant infrastructure configuration"
+updated: 2025-01-13
+---
+
+# DNS-Based Configuration Architecture
+
+## Overview
+
+Fluxibri uses a **3-tier configuration strategy** that eliminates hardcoded IP addresses throughout the codebase. This follows the [12-Factor App methodology](https://12factor.net/config) and Kubernetes best practices.
+
+## The Problem (Anti-Pattern)
+
+Before this architecture, IP addresses were scattered across 70+ files:
+
+```bash
+# BAD: Hardcoded IPs everywhere
+scripts/k3s/join_cluster.sh:   K3S_URL=https://192.168.1.13:6443
+.env.local:                    REGISTRY=192.168.1.13:5000
+docs/deployment.md:            curl http://192.168.1.13:30090
+deploy/k3s/values.yaml:        host: 192.168.1.13
+```
+
+**Problems:**
+- IP change requires updating 70+ files
+- Easy to miss files, causing partial outages
+- Different environments (dev/prod) need different files
+- No single source of truth
+
+## The Solution (3-Tier Architecture)
+
+### Tier 1: DNS Names (Recommended)
+
+Use DNS names that resolve via your infrastructure:
+
+| DNS Name                | Resolves To  | Purpose                   |
+| ----------------------- | ------------ | ------------------------- |
+| `kubeai.fluxibri.lan`   | 192.168.1.12 | KubeAI API Gateway        |
+| `grafana.fluxibri.lan`  | 192.168.1.12 | Monitoring Dashboard      |
+| `registry.fluxibri.lan` | 192.168.1.12 | Container Registry        |
+| `*.fluxibri.lan`        | 192.168.1.12 | Wildcard for all services |
+
+**Usage in scripts:**
+```bash
+# GOOD: DNS names work everywhere
+curl https://kubeai.fluxibri.lan/v1/models
+curl https://grafana.fluxibri.lan/api/health
+```
+
+**DNS Infrastructure:**
+- **dnsmasq** in K3s provides wildcard `*.fluxibri.lan` resolution
+- **mDNS/Avahi** provides `*.local` names on LAN
+- **Headscale** provides VPN-stable DNS names
+
+### Tier 2: Kubernetes Internal DNS
+
+For services communicating within the cluster:
+
+```bash
+# In-cluster service discovery (automatic)
+orchestrator.kubeai-system.svc.cluster.local:9000
+redis.kubeai-system.svc.cluster.local:6379
+retriever.kubeai-system.svc.cluster.local:9001
+```
+
+**Usage in Kubernetes manifests:**
+```yaml
+env:
+  - name: ORCHESTRATOR_ADDR
+    value: "orchestrator.kubeai-system.svc.cluster.local:9000"
+```
+
+### Tier 3: Environment Variables (Fallback)
+
+When DNS is unavailable, use centralized environment variables:
+
+```bash
+# .env (central definitions - ONE place to update)
+K3S_CONTROL_PLANE_HOST=raspillm8850.local
+K3S_CONTROL_PLANE_IP=192.168.1.12
+K3S_API_URL=https://${K3S_CONTROL_PLANE_IP}:6443
+REGISTRY=${K3S_CONTROL_PLANE_IP}:5000
+```
+
+**Usage in scripts:**
+```bash
+#!/bin/bash
+source .env
+
+# Use variable instead of hardcoded IP
+K3S_URL="${K3S_API_URL}"
+curl -k "${K3S_URL}/api/v1/nodes"
+```
+
+## Configuration Hierarchy
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                    CONFIGURATION PRECEDENCE                         │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  1. DNS Names (PREFERRED)                                           │
+│     ├── kubeai.fluxibri.lan      → dnsmasq wildcard                │
+│     ├── raspillm8850.local       → mDNS/Avahi                      │
+│     └── *.svc.cluster.local      → Kubernetes CoreDNS              │
+│                                                                     │
+│  2. Environment Variables                                           │
+│     ├── .env                     → Central defaults (git tracked)  │
+│     ├── .env.local               → Machine overrides (gitignored)  │
+│     └── Process env vars         → Runtime/CI overrides            │
+│                                                                     │
+│  3. Kubernetes ConfigMaps/Secrets                                   │
+│     └── config/environments/     → Environment-specific values     │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+## Central Variables Reference
+
+These variables are defined in `.env` and should be used throughout:
+
+```bash
+# Cluster Identification
+K3S_CONTROL_PLANE_HOST=raspillm8850.local
+K3S_CONTROL_PLANE_IP=192.168.1.12
+K3S_API_URL=https://${K3S_CONTROL_PLANE_HOST}:6443
+
+# Service DNS Names (external access)
+KUBEAI_HOST=kubeai.fluxibri.lan
+GRAFANA_HOST=grafana.fluxibri.lan
+PROMETHEUS_HOST=prometheus.fluxibri.lan
+ALERTMANAGER_HOST=alertmanager.fluxibri.lan
+N8N_HOST=n8n.fluxibri.lan
+REGISTRY_HOST=registry.fluxibri.lan
+
+# Kubernetes Internal DNS (in-cluster only)
+ORCHESTRATOR_SVC=orchestrator.kubeai-system.svc.cluster.local
+REDIS_SVC=redis.kubeai-system.svc.cluster.local
+RETRIEVER_SVC=retriever.kubeai-system.svc.cluster.local
+API_SERVER_SVC=api-server.kubeai-system.svc.cluster.local
+
+# Derived Variables
+REGISTRY=${K3S_CONTROL_PLANE_IP}:5000
+KUBEAI_ENDPOINT=https://${KUBEAI_HOST}
+```
+
+## Migration Guide
+
+### Updating Scripts
+
+**Before:**
+```bash
+# scripts/check_cluster.sh
+K3S_URL="https://192.168.1.12:6443"
+curl -k "$K3S_URL/api/v1/nodes"
+```
+
+**After:**
+```bash
+# scripts/check_cluster.sh
+source "${BASH_SOURCE%/*}/../.env" 2>/dev/null || source .env
+K3S_URL="${K3S_API_URL:-https://192.168.1.12:6443}"
+curl -k "$K3S_URL/api/v1/nodes"
+```
+
+### Updating Documentation
+
+**Before:**
+```markdown
+Access KubeAI at: http://192.168.1.12:31080/v1/models
+```
+
+**After:**
+```markdown
+Access KubeAI at: https://kubeai.fluxibri.lan/v1/models
+
+Or using environment variables:
+```bash
+source .env
+curl ${KUBEAI_ENDPOINT}/v1/models
+```
+
+### Bulk Migration (Careful!)
+
+```bash
+# Preview changes first
+grep -r "192\.168\.1\.12" --include="*.sh" scripts/
+
+# Apply to scripts (backup first!)
+find scripts -name "*.sh" -exec sed -i 's/192\.168\.1\.12/\${K3S_CONTROL_PLANE_IP}/g' {} \;
+```
+
+## DNS Infrastructure Details
+
+### dnsmasq (Wildcard DNS)
+
+Located at `deploy/k3s/core/networking/dnsmasq.yaml`:
+
+```yaml
+data:
+  dnsmasq.conf: |
+    # Wildcard DNS for fluxibri.lan domain
+    address=/fluxibri.lan/192.168.1.12
+```
+
+**To update the cluster IP:**
+1. Edit `.env`: Change `K3S_CONTROL_PLANE_IP`
+2. Update dnsmasq ConfigMap
+3. Restart dnsmasq pods
+
+### Testing DNS Resolution
+
+```bash
+# From any machine on the network
+nslookup kubeai.fluxibri.lan
+# Should return: 192.168.1.12
+
+# From inside a pod
+kubectl run -it --rm debug --image=busybox -- nslookup orchestrator.kubeai-system.svc.cluster.local
+```
+
+## Troubleshooting
+
+### DNS Not Resolving
+
+```bash
+# Check if dnsmasq is running
+kubectl get pods -n kube-system -l app=dnsmasq
+
+# Check DNS from local machine
+dig @192.168.1.12 kubeai.fluxibri.lan
+
+# Verify /etc/resolv.conf includes cluster DNS
+cat /etc/resolv.conf
+```
+
+### Variable Not Expanding
+
+```bash
+# WRONG: Single quotes prevent expansion
+curl 'https://${KUBEAI_HOST}/v1/models'
+
+# RIGHT: Double quotes or no quotes
+curl "https://${KUBEAI_HOST}/v1/models"
+```
+
+### .env Not Loaded
+
+```bash
+# Ensure .env is sourced
+source .env
+echo $K3S_CONTROL_PLANE_IP  # Should print 192.168.1.12
+
+# In scripts, add at top:
+source "${BASH_SOURCE%/*}/../.env" 2>/dev/null || source .env
+```
+
+## Best Practices
+
+1. **Prefer DNS names** over IPs for external access
+2. **Use Kubernetes DNS** for in-cluster communication
+3. **Define variables once** in `.env`, reference everywhere
+4. **Use `.env.local`** for machine-specific overrides only
+5. **Never commit IPs** in scripts or docs (use variables/DNS)
+6. **Test DNS resolution** before deploying changes
+
+## Related Documentation
+
+- [12-Factor App: Config](https://12factor.net/config)
+- [Kubernetes DNS](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)
+- [dnsmasq Documentation](https://thekelleys.org.uk/dnsmasq/doc.html)
+- [Fluxibri Multi-Node Setup](./Multinode_RPi5_Setup_Guide.md)

@@ -4,7 +4,7 @@ set -euo pipefail
 # Unified K3s mode switcher and status checker
 # Usage: ./k3s_mode.sh [server|agent|status]
 
-REMOTE_SERVER="${K3S_REMOTE_SERVER:-192.168.1.13:6443}"
+REMOTE_SERVER="${K3S_REMOTE_SERVER:-192.168.1.12:6443}"
 
 # Color codes
 RED='\033[0;31m'
@@ -200,7 +200,7 @@ EXAMPLES:
     ./k3s_mode.sh agent
 
 ENVIRONMENT VARIABLES:
-    K3S_REMOTE_SERVER    Remote K3s server address (default: 192.168.1.13:6443)
+    K3S_REMOTE_SERVER    Remote K3s server address (default: 192.168.1.12:6443)
 
 QUICK TOGGLE:
     To quickly toggle between modes, use:

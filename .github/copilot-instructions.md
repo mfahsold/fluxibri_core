@@ -151,7 +151,7 @@ curl -sfL https://get.k3s.io | sh -
 sudo cat /var/lib/rancher/k3s/server/node-token
 
 # 3. Join worker nodes
-curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.13:6443 \
+curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.12:6443 \
   K3S_TOKEN=<token> sh -s - agent
 
 # 4. Install KubeAI operator
@@ -168,10 +168,10 @@ kubectl apply -f deploy/k3s/kubeai-ollama-models.yaml
 **Accessing K3s from Remote Machine**:
 ```bash
 # Copy k3s.yaml from coordinator (see docs/transfer.md for credentials)
-scp codeai@192.168.1.13:/etc/rancher/k3s/k3s.yaml ~/.kube/config
+scp codeai@192.168.1.12:/etc/rancher/k3s/k3s.yaml ~/.kube/config
 
 # Edit ~/.kube/config: Replace 127.0.0.1 with coordinator IP
-sed -i 's/127.0.0.1/192.168.1.13/g' ~/.kube/config
+sed -i 's/127.0.0.1/192.168.1.12/g' ~/.kube/config
 
 # Verify connection
 kubectl get nodes

@@ -140,13 +140,13 @@ spec:
 
 **Access**: 
 ```
-URL: http://192.168.1.13:30090
+URL: http://192.168.1.12:30090
 Username: admin
 Password: Ham2025c0deA1
 ```
 
 **Dashboard Import**:
-1. Open Grafana: http://192.168.1.13:30090
+1. Open Grafana: http://192.168.1.12:30090
 2. Login mit admin/Ham2025c0deA1
 3. Dashboard > Import > Upload JSON File
 4. Select `deploy/k3s/vllm-grafana-dashboard.json`

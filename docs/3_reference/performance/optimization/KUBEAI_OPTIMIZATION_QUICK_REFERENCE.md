@@ -24,7 +24,7 @@
 ### Grafana
 ```bash
 # Access URL
-http://192.168.1.13:30090
+http://192.168.1.12:30090
 
 # Credentials
 Username: admin

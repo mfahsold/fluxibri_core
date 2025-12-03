@@ -9,7 +9,7 @@ set -euo pipefail
 # ==============================================================================
 
 # Configuration
-N8N_URL="${N8N_URL:-http://n8n.192.168.1.13.nip.io}"
+N8N_URL="${N8N_URL:-http://n8n.192.168.1.12.nip.io}"
 WORKFLOW_ENDPOINT="${N8N_URL}/webhook/smart-llm"
 
 # Colors

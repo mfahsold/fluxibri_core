@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 # Configuration
-N8N_WEBHOOK_URL="${N8N_WEBHOOK_URL:-http://n8n.192.168.1.13.nip.io/webhook/smart-llm}"
+N8N_WEBHOOK_URL="${N8N_WEBHOOK_URL:-http://n8n.192.168.1.12.nip.io/webhook/smart-llm}"
 KUBEAI_ENDPOINT="${KUBEAI_ENDPOINT:-http://kubeai.kubeai-system.svc.cluster.local/openai/v1}"
 RESULTS_DIR="${PROJECT_ROOT}/logs/benchmarks"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)

@@ -209,7 +209,7 @@ KubeAI Model Configurations:
 ```
 /home/codeai/fluxibri_core/.env.example                           (Line 80: localhost:5000)
 /home/codeai/fluxibri_core/.env                                   (Line 80: localhost:5000)
-/home/codeai/fluxibri_core/.env.local                             (Line 12: 192.168.1.13:5000)
+/home/codeai/fluxibri_core/.env.local                             (Line 12: 192.168.1.12:5000)
 /home/codeai/fluxibri_core/deploy/k3s/registries.yaml
 ```
 

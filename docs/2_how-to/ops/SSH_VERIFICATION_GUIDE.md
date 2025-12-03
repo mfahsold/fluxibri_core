@@ -6,7 +6,7 @@ Run these commands from your current laptop to test SSH access to each cluster n
 
 ### 1. K3s Control Plane (raspberrypi5)
 ```bash
-ssh codeai@192.168.1.13 "hostname && uptime"
+ssh codeai@192.168.1.12 "hostname && uptime"
 ```
 **Expected Result**: Should connect and show hostname "raspillm8850" and uptime
 
@@ -35,7 +35,7 @@ First, verify network connectivity with ping:
 ```bash
 # Test all nodes at once
 echo "Testing network connectivity..."
-for ip in 192.168.1.13 192.168.1.220 192.168.1.215 192.168.1.155; do
+for ip in 192.168.1.12 192.168.1.220 192.168.1.215 192.168.1.155; do
     if ping -c 1 -W 3 $ip >/dev/null 2>&1; then
         echo "✅ $ip - REACHABLE"
     else
@@ -50,16 +50,16 @@ If SSH fails, try these diagnostic commands:
 
 ```bash
 # Test SSH with verbose output
-ssh -v codeai@192.168.1.13
+ssh -v codeai@192.168.1.12
 
 # Test specific port connectivity
-nc -z 192.168.1.13 22
+nc -z 192.168.1.12 22
 nc -z 192.168.1.220 22
 nc -z 192.168.1.215 22
 nc -z 192.168.1.155 22
 
 # Check SSH key authentication
-ssh -o PubkeyAuthentication=yes -o PreferredAuthentications=publickey codeai@192.168.1.13
+ssh -o PubkeyAuthentication=yes -o PreferredAuthentications=publickey codeai@192.168.1.12
 ```
 
 ## Expected SSH Output Examples

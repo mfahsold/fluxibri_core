@@ -75,14 +75,14 @@ kubectl get storageclasses
 **Edit environment variables for your cluster**:
 
 ```bash
-# For K3s on LAN (192.168.1.13):
+# For K3s on LAN (192.168.1.12):
 cat > /tmp/prometheus-env.sh << 'EOF'
 export PROMETHEUS_RETENTION=15d           # Keep 15 days of metrics
 export PROMETHEUS_SCRAPE_INTERVAL=30s    # Scrape every 30 seconds
 export GRAFANA_ADMIN_PASSWORD="change-me" # ⚠️ CHANGE THIS!
 export GRAFANA_SERVICE_TYPE=ClusterIP     # NodePort for local access
-export GRAFANA_SERVICE_NODEPORT=30090     # Access at http://192.168.1.13:30090
-export PROMETHEUS_NODEPORT=30900          # Access at http://192.168.1.13:30900
+export GRAFANA_SERVICE_NODEPORT=30090     # Access at http://192.168.1.12:30090
+export PROMETHEUS_NODEPORT=30900          # Access at http://192.168.1.12:30900
 EOF
 
 source /tmp/prometheus-env.sh
@@ -180,7 +180,7 @@ kubectl patch svc -n monitoring prometheus-kube-prometheus-prometheus \
   -p '{"spec": {"type": "NodePort", "ports": [{"port": 9090, "nodePort": 30900}]}}'
 
 # Access at http://<COORDINATOR_IP>:30900
-# From .env.local: http://192.168.1.13:30900
+# From .env.local: http://192.168.1.12:30900
 ```
 
 ### Grafana (Dashboards)

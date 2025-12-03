@@ -14,7 +14,7 @@ This guide walks you through adding a **second Raspberry Pi** as a worker node t
 - **Worker Node (Pi 2)**: Fresh Raspberry Pi with Ubuntu/Raspberry Pi OS
 - **Network**: Both Pi's on same LAN with static IPs
 - **Hardware**: 
-  - Pi 5 Coordinator: 192.168.1.13 (example - use your actual IP)
+  - Pi 5 Coordinator: 192.168.1.12 (example - use your actual IP)
   - Pi 2 Worker: 192.168.1.14 (example - assign new static IP)
 
 ---
@@ -110,7 +110,7 @@ On the **NEW Pi 2**, install K3s as an agent (worker):
 
 ```bash
 # Set variables (replace with your actual values!)
-export K3S_URL="https://192.168.1.13:6443"  # Coordinator IP with K3s API port
+export K3S_URL="https://192.168.1.12:6443"  # Coordinator IP with K3s API port
 export K3S_TOKEN="<paste-token-from-step-2-here>"  # Token from coordinator
 
 # Install K3s agent
@@ -207,7 +207,7 @@ sudo journalctl -u k3s-agent -f
 ```
 
 **Common error: "Unable to connect to server"**
-- Verify coordinator IP is correct (`ping 192.168.1.13`)
+- Verify coordinator IP is correct (`ping 192.168.1.12`)
 - Verify K3s is running on coordinator (`sudo systemctl status k3s`)
 - Check token is correct (no extra spaces)
 
@@ -275,7 +275,7 @@ kubectl delete node <node-name>
 │           K3s Cluster (v1.33.5)             │
 ├──────────────────────────────────────────────┤
 │                                              │
-│  Coordinator (Pi 5) - 192.168.1.13          │
+│  Coordinator (Pi 5) - 192.168.1.12          │
 │  ├─ K3s Control Plane                       │
 │  ├─ Istio Gateway                           │
 │  ├─ kubectl / helm                          │

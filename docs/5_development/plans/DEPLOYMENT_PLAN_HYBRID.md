@@ -558,8 +558,8 @@ sudo systemctl start petals-jetson
 #### 4.1.3: Pi Workers (CPU Nodes)
 
 ```bash
-# On each Pi node (192.168.1.13, 192.168.1.220)
-for NODE in codeai@192.168.1.13 codeai@192.168.1.220; do
+# On each Pi node (192.168.1.12, 192.168.1.220)
+for NODE in codeai@192.168.1.12 codeai@192.168.1.220; do
   ssh $NODE "
     pip install petals
 
@@ -672,7 +672,7 @@ kubectl get models -n kubeai-system
 ```bash
 # Open in browser
 echo "OpenWebUI: http://openwebui.fluxibri.lan"
-echo "Or: http://192.168.1.13 (via Traefik)"
+echo "Or: http://192.168.1.12 (via Traefik)"
 
 # Test chat with Qwen2.5-72B
 curl -X POST http://kubeai.kubeai-system.svc.cluster.local/v1/chat/completions \

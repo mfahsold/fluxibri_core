@@ -17,7 +17,7 @@ data:
     server=8.8.4.4
 
     # Wildcard DNS for fluxibri.lan domain
-    address=/fluxibri.lan/192.168.1.13
+    address=/fluxibri.lan/192.168.1.12
 
     # Cache settings
     cache-size=1000
@@ -102,7 +102,7 @@ metadata:
     app: dnsmasq
 spec:
   type: LoadBalancer
-  loadBalancerIP: 192.168.1.13
+  loadBalancerIP: 192.168.1.12
   externalTrafficPolicy: Local
   ports:
   - port: 53

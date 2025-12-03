@@ -8,7 +8,7 @@ usage() {
 Usage: ${script_name} --remote user@host --bundle Qwen3-0.6B-ax630c --model qwen3-0.6b [options]
 
 Required flags:
-  --remote         SSH target that hosts the Axera package (e.g., codeai@192.168.1.13)
+  --remote         SSH target that hosts the Axera package (e.g., codeai@192.168.1.12)
   --bundle         Remote directory name under the vendor root (e.g., qwen3-0.6B-ax630c)
   --model          Local model folder under models/axera (e.g., qwen3-0.6b)
 

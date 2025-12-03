@@ -1,7 +1,7 @@
 # Coordinator Recovery Guide
 
 **Device**: Raspberry Pi 5 (Coordinator)
-**IP**: 192.168.1.13
+**IP**: 192.168.1.12
 **Hostname**: fluxibri.lan (or raspillm8850)
 **Status**: Currently unreachable (likely powered off or network issue)
 
@@ -12,7 +12,7 @@
 First, let's determine the exact issue:
 
 ### Check 1: Is It Plugged In?
-- **Location**: Coordinator is a Raspberry Pi 5 at 192.168.1.13
+- **Location**: Coordinator is a Raspberry Pi 5 at 192.168.1.12
 - **Look for**: Power LED on Pi (should be red when powered)
 - **Action**: If no lights, plug in power cable
 
@@ -27,7 +27,7 @@ From your current machine (192.168.1.215), run:
 
 ```bash
 # Test ping
-ping -c 5 192.168.1.13
+ping -c 5 192.168.1.12
 ping -c 5 fluxibri.lan
 
 # If still unreachable, check if you can reach the gateway
@@ -107,7 +107,7 @@ ping -c 5 192.168.1.1
 # If this fails, you have a bigger network problem
 
 # 2. Check if coordinator is in ARP table
-arp -a | grep 192.168.1.13
+arp -a | grep 192.168.1.12
 
 # 3. Check your network routes
 ip route show
@@ -116,7 +116,7 @@ ip route show
 ip link show | grep flannel
 
 # 5. Try to trace route to coordinator
-traceroute 192.168.1.13
+traceroute 192.168.1.12
 ```
 
 **If traceroute fails at gateway (192.168.1.1)**:
@@ -134,11 +134,11 @@ traceroute 192.168.1.13
 
 ### Scenario D: After Bringing Coordinator Back Online
 
-Once you can ping 192.168.1.13:
+Once you can ping 192.168.1.12:
 
 ```bash
 # Test SSH connection
-ssh codeai@192.168.1.13
+ssh codeai@192.168.1.12
 # If prompted for password, enter your password
 
 # If SSH works, verify K3s status
@@ -149,7 +149,7 @@ sudo kubectl get nodes
 sudo systemctl start k3s
 
 # Check K3s API is responding
-curl -k https://192.168.1.13:6443/healthz
+curl -k https://192.168.1.12:6443/healthz
 # Should respond with: ok
 ```
 
@@ -184,15 +184,15 @@ curl -k https://192.168.1.13:6443/healthz
 **Step 5**: Verify from your machine
 
 ```bash
-ping -c 3 192.168.1.13
+ping -c 3 192.168.1.12
 # Should respond after ~30-60 seconds
-# Output: "bytes from 192.168.1.13: icmp_seq=1..."
+# Output: "bytes from 192.168.1.12: icmp_seq=1..."
 ```
 
 **Step 6**: Verify K3s is running
 
 ```bash
-ssh codeai@192.168.1.13
+ssh codeai@192.168.1.12
 # [Enter password if prompted]
 
 # Check K3s status
@@ -280,7 +280,7 @@ If all else fails, go to where the Pi is located and:
 # 3. Or connect via serial console if available
 
 # 4. Check system logs (if you can SSH after it boots)
-ssh codeai@192.168.1.13
+ssh codeai@192.168.1.12
 sudo journalctl -xe | tail -50
 
 # 5. Check network config
@@ -301,12 +301,12 @@ Once coordinator is back online, you should see:
 
 ```bash
 # From 192.168.1.215:
-$ ping -c 1 192.168.1.13
-PING 192.168.1.13 (192.168.1.13) 56(84) bytes of data.
-64 bytes from 192.168.1.13: icmp_seq=1 ttl=64 time=XX.X ms ✅
+$ ping -c 1 192.168.1.12
+PING 192.168.1.12 (192.168.1.12) 56(84) bytes of data.
+64 bytes from 192.168.1.12: icmp_seq=1 ttl=64 time=XX.X ms ✅
 
 # SSH works
-$ ssh codeai@192.168.1.13
+$ ssh codeai@192.168.1.12
 codeai@raspillm8850:~$ ✅
 
 # K3s is running
@@ -315,7 +315,7 @@ NAME         STATUS   ROLES                  AGE   VERSION
 raspillm8850 Ready    control-plane,master  XXd   v1.33.5 ✅
 
 # API responds
-$ curl -k https://192.168.1.13:6443/healthz
+$ curl -k https://192.168.1.12:6443/healthz
 ok ✅
 ```
 
@@ -339,7 +339,7 @@ Once coordinator is online and verified:
 
 1. **Verify cluster state**:
    ```bash
-   ssh codeai@192.168.1.13
+   ssh codeai@192.168.1.12
    sudo kubectl get nodes -o wide
    # Should show: raspillm8850, codeai-fluxibriserver, codeai-thinkpad, pi-worker-1
    ```

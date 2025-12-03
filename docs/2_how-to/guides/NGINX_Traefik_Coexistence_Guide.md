@@ -17,7 +17,7 @@ This guide documents the operational patterns for running two Ingress Controller
 ### Network Topology
 
 ```
-                    192.168.1.13 (Shared External IP)
+                    192.168.1.12 (Shared External IP)
                               ↓
         ┌─────────────────────┴─────────────────────┐
         │                                            │
@@ -62,7 +62,7 @@ kubectl get svc -n kube-system traefik
 ### 2. NGINX Ingress (New Installation)
 
 **Service Type**: LoadBalancer  
-**External IP**: 192.168.1.13 (shared with Traefik)  
+**External IP**: 192.168.1.12 (shared with Traefik)  
 **Ports**: HTTP=80→31200, HTTPS=443→30832  
 **IngressClass**: `nginx`
 
@@ -75,7 +75,7 @@ helm install nginx-ingress ingress-nginx/ingress-nginx \
   --namespace ingress-nginx \
   --create-namespace \
   --set controller.service.type=LoadBalancer \
-  --set controller.service.externalIPs[0]=192.168.1.13 \
+  --set controller.service.externalIPs[0]=192.168.1.12 \
   --set controller.ingressClassResource.name=nginx \
   --set controller.ingressClass=nginx
 ```
@@ -181,7 +181,7 @@ Kubernetes routes traffic to the correct controller based on the Ingress resourc
 ### External Traffic Flow
 
 ```
-Client Request (http://192.168.1.13/)
+Client Request (http://192.168.1.12/)
     ↓
 DNS lookup: Host header determines routing
     ├─ Host: kubeai.fluxibri.lan → Traefik Ingress (kubeai-gateway service)
@@ -194,18 +194,18 @@ Add DNS records (or `/etc/hosts` entries) for all hostnames:
 
 ```bash
 # /etc/hosts
-192.168.1.13    kubeai.fluxibri.lan
-192.168.1.13    open-webui.fluxibri.lan
-192.168.1.13    comfyui.fluxibri.lan
+192.168.1.12    kubeai.fluxibri.lan
+192.168.1.12    open-webui.fluxibri.lan
+192.168.1.12    comfyui.fluxibri.lan
 ```
 
 **Testing**:
 ```bash
 # Test Traefik-routed service
-curl http://192.168.1.13/ -H "Host: kubeai.fluxibri.lan"
+curl http://192.168.1.12/ -H "Host: kubeai.fluxibri.lan"
 
 # Test NGINX-routed service
-curl http://192.168.1.13/ -H "Host: comfyui.fluxibri.lan"
+curl http://192.168.1.12/ -H "Host: comfyui.fluxibri.lan"
 ```
 
 ## Cross-Namespace Service Routing (NGINX Only)

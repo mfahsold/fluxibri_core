@@ -12,7 +12,7 @@
 The NVIDIA Jetson at 192.168.1.155 is **reachable and responsive** with SSH access available. This document provides a step-by-step plan to integrate it into the Fluxibri K3s cluster as a GPU-accelerated worker node.
 
 **Current Cluster Status**:
-- Control Plane: 192.168.1.13 (Raspberry Pi 5) - **UNREACHABLE** from worker nodes
+- Control Plane: 192.168.1.12 (Raspberry Pi 5) - **UNREACHABLE** from worker nodes
 - GPU Worker: 192.168.1.215 (Laptop with Axera NPU) - Currently running Docker services
 - CPU Worker: 192.168.1.37 (ThinkPad x1 Carbon)
 - Pi Worker: 192.168.1.220 (Raspberry Pi)
@@ -43,14 +43,14 @@ The NVIDIA Jetson at 192.168.1.155 is **reachable and responsive** with SSH acce
 
 ### 1.1 Resolve Coordinator Unreachability
 
-**Current Issue**: Control plane at 192.168.1.13 is unreachable from worker nodes
+**Current Issue**: Control plane at 192.168.1.12 is unreachable from worker nodes
 
 **Diagnostics to Run** (on current machine 192.168.1.215):
 
 ```bash
 # Test coordinator connectivity
-ping -c 3 192.168.1.13
-traceroute 192.168.1.13
+ping -c 3 192.168.1.12
+traceroute 192.168.1.12
 
 # Check if network interface is correct
 ip addr show | grep 192.168
@@ -60,11 +60,11 @@ ip route show
 ip link show | grep flannel
 
 # Test from different machines
-# From Jetson: ssh -c "ping 192.168.1.13"
-# From ThinkPad: ssh user@192.168.1.37 "ping 192.168.1.13"
+# From Jetson: ssh -c "ping 192.168.1.12"
+# From ThinkPad: ssh user@192.168.1.37 "ping 192.168.1.12"
 
 # Check if coordinator is actually online
-nmap -p 22,6443,8080 192.168.1.13
+nmap -p 22,6443,8080 192.168.1.12
 ```
 
 **Root Causes to Investigate**:
@@ -78,7 +78,7 @@ nmap -p 22,6443,8080 192.168.1.13
 1. Verify coordinator is powered on and connected to network
 2. Check coordinator's WiFi or Ethernet connection
 3. Restart K3s on coordinator: `sudo systemctl restart k3s`
-4. Verify K3s API is accessible: `curl -k https://192.168.1.13:6443/healthz`
+4. Verify K3s API is accessible: `curl -k https://192.168.1.12:6443/healthz`
 5. If still unreachable, may need to physically check coordinator
 
 ### 1.2 Establish Jetson Network Identity
@@ -172,7 +172,7 @@ sudo chmod 0755 /var/lib/rancher/k3s/storage
 
 ### 3.1 Get K3s Token from Coordinator
 
-**On Coordinator (192.168.1.13)** (when reachable):
+**On Coordinator (192.168.1.12)** (when reachable):
 
 ```bash
 # Get the agent token
@@ -181,7 +181,7 @@ sudo cat /var/lib/rancher/k3s/server/agent-token
 
 # Get K3s API endpoint
 curl -k https://localhost:6443/healthz
-# (or directly access via: https://192.168.1.13:6443)
+# (or directly access via: https://192.168.1.12:6443)
 ```
 
 **If Coordinator Unreachable**:
@@ -202,7 +202,7 @@ cd fluxibri-core/scripts/cluster
 chmod +x join_k3s_cluster.sh
 
 # Join the cluster (replace with actual token and URL)
-sudo ./join_k3s_cluster.sh https://192.168.1.13:6443 "K10abc123def456..."
+sudo ./join_k3s_cluster.sh https://192.168.1.12:6443 "K10abc123def456..."
 
 # Monitor join progress
 sudo journalctl -xeu k3s-agent.service -f
@@ -229,7 +229,7 @@ sudo journalctl -xeu k3s-agent.service | tail -50
 
 # Troubleshoot if needed
 sudo /usr/local/bin/k3s-agent-uninstall.sh  # Clean slate
-sudo ./join_k3s_cluster.sh https://192.168.1.13:6443 "K10abc123..."  # Retry
+sudo ./join_k3s_cluster.sh https://192.168.1.12:6443 "K10abc123..."  # Retry
 ```
 
 ---
@@ -494,7 +494,7 @@ cd /home/codeai/fluxibri_core/deploy/compose
 docker-compose config | grep "image:" | sort -u
 
 # Start all services (skipping orchestrator)
-# Note: Will need to work around REGISTRY=192.168.1.13:5000 issue
+# Note: Will need to work around REGISTRY=192.168.1.12:5000 issue
 ```
 
 ---
@@ -582,7 +582,7 @@ curl -s http://localhost:3000/api/config | jq .
 
 **Solutions**:
 1. Verify token is correct: `sudo cat /var/lib/rancher/k3s/server/agent-token` on coordinator
-2. Verify API endpoint is reachable: `curl -k https://192.168.1.13:6443/healthz`
+2. Verify API endpoint is reachable: `curl -k https://192.168.1.12:6443/healthz`
 3. Check firewall: `sudo ufw status` (disable if blocking port 6443)
 4. Clean up and retry: `sudo /usr/local/bin/k3s-agent-uninstall.sh && sudo ./join_k3s_cluster.sh ...`
 
@@ -681,7 +681,7 @@ curl -s http://localhost:3000/api/config | jq .
 
 ## Next Immediate Actions
 
-1. **URGENT**: Resolve coordinator connectivity (192.168.1.13 unreachable)
+1. **URGENT**: Resolve coordinator connectivity (192.168.1.12 unreachable)
    - Check if coordinator is powered on
    - Verify network connectivity
    - Restart K3s service
@@ -695,7 +695,7 @@ curl -s http://localhost:3000/api/config | jq .
    - Securely transmit to Jetson
 
 4. **Run cluster join script**
-   - Execute on Jetson: `sudo ./join_k3s_cluster.sh https://192.168.1.13:6443 "K10..."`
+   - Execute on Jetson: `sudo ./join_k3s_cluster.sh https://192.168.1.12:6443 "K10..."`
 
 5. **Verify node status**
    - From coordinator: `kubectl get nodes`

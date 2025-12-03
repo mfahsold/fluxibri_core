@@ -49,7 +49,7 @@ helm install nginx-ingress ingress-nginx/ingress-nginx \
   --set controller.ingressClassResource.name=nginx \
   --set controller.ingressClass=nginx \
   --set controller.service.type=LoadBalancer \
-  --set controller.service.externalIPs[0]=192.168.1.13
+  --set controller.service.externalIPs[0]=192.168.1.12
 
 # Verify installation
 kubectl get pods -n ingress-nginx

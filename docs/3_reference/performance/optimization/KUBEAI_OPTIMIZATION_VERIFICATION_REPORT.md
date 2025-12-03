@@ -94,7 +94,7 @@ spec:
 **Prometheus + Grafana:**
 - ✅ Prometheus pod running in `prometheus` namespace
 - ✅ Grafana pod running (3/3 containers ready)
-- ✅ Grafana accessible: http://192.168.1.13:30090
+- ✅ Grafana accessible: http://192.168.1.12:30090
 - ✅ Credentials: admin / Ham2025c0deA1
 
 ---
@@ -263,7 +263,7 @@ loadBalancing:
 
 6. ✅ **Grafana Dashboard**
    - Downloaded: `deploy/k3s/vllm-grafana-dashboard.json`
-   - Grafana accessible: http://192.168.1.13:30090
+   - Grafana accessible: http://192.168.1.12:30090
    - Ready for import
 
 7. ✅ **PrometheusRule Alerts**
@@ -279,7 +279,7 @@ loadBalancing:
 
 1. **Grafana Dashboard importieren**
    ```bash
-   # Login: http://192.168.1.13:30090 (admin/Ham2025c0deA1)
+   # Login: http://192.168.1.12:30090 (admin/Ham2025c0deA1)
    # Dashboards → Import → Upload JSON
    # File: deploy/k3s/vllm-grafana-dashboard.json
    ```

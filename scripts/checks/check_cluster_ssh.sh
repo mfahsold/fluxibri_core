@@ -11,7 +11,7 @@
 # ==============================================================================
 
 # The node that orchestrates the swarm
-MASTER_NODE="codeai@192.168.1.13"
+MASTER_NODE="codeai@192.168.1.12"
 
 # All worker nodes that should join the swarm
 WORKER_NODES=(

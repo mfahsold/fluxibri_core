@@ -11,7 +11,7 @@ set -e
 # sudo ./join_k3s_cluster.sh <K3S_URL> <K3S_TOKEN>
 #
 # Example:
-# sudo ./join_k3s_cluster.sh https://192.168.1.13:6443 "K10...abc"
+# sudo ./join_k3s_cluster.sh https://192.168.1.12:6443 "K10...abc"
 #
 
 # --- Configuration ---

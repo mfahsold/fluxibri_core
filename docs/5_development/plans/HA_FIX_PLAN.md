@@ -128,7 +128,7 @@ spec:
 
 ### Step 3: Simple NFS for OpenWebUI (30 min)
 
-**On Master Node (192.168.1.13):**
+**On Master Node (192.168.1.12):**
 ```bash
 # Install NFS server
 sudo apt update
@@ -166,7 +166,7 @@ spec:
   accessModes:
     - ReadWriteMany
   nfs:
-    server: 192.168.1.13
+    server: 192.168.1.12
     path: "/srv/nfs/openwebui"
 ---
 apiVersion: v1
