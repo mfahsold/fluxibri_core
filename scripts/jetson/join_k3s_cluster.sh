@@ -5,13 +5,26 @@
 
 set -e
 
+# DNS-first pattern: Use K3S_CONTROL_PLANE_IP from environment
+# Expected to be set when script is copied/executed on target node
+K3S_CONTROL_PLANE_IP="${K3S_CONTROL_PLANE_IP:-192.168.1.12}"
+K3S_CONTROL_PLANE_PORT="${K3S_CONTROL_PLANE_PORT:-6443}"
+K3S_TOKEN="${K3S_TOKEN:-}"
+
 echo "=== Joining Jetson Orin Nano to K3s Cluster ==="
-echo "Master Node: 192.168.1.12:6443"
+echo "Master Node: ${K3S_CONTROL_PLANE_IP}:${K3S_CONTROL_PLANE_PORT}"
+
+if [ -z "$K3S_TOKEN" ]; then
+  echo "ERROR: K3S_TOKEN environment variable not set"
+  echo "Get token from control plane: sudo cat /var/lib/rancher/k3s/server/node-token"
+  echo "Then run: K3S_TOKEN=<token> K3S_CONTROL_PLANE_IP=${K3S_CONTROL_PLANE_IP} bash $0"
+  exit 1
+fi
 
 # Install K3s agent
 curl -sfL https://get.k3s.io | \
-  K3S_URL=https://192.168.1.12:6443 \
-  K3S_TOKEN="K103907265a2a49343e08f40293e49cc59b051967530824c85e1fde397002100a4c::server:964424c81f0d81db2e33100f0c4d288c" \
+  K3S_URL=https://${K3S_CONTROL_PLANE_IP}:${K3S_CONTROL_PLANE_PORT} \
+  K3S_TOKEN="$K3S_TOKEN" \
   sh -
 
 echo ""

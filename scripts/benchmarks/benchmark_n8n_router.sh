@@ -11,8 +11,14 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
+# DNS-first pattern: Load from .env if available
+if [ -f "${PROJECT_ROOT}/.env" ]; then
+    source "${PROJECT_ROOT}/.env" 2>/dev/null || true
+fi
+
 # Configuration
-N8N_WEBHOOK_URL="${N8N_WEBHOOK_URL:-http://n8n.192.168.1.12.nip.io/webhook/smart-llm}"
+# Use DNS names first, IP-based nip.io as fallback
+N8N_WEBHOOK_URL="${N8N_WEBHOOK_URL:-http://n8n.${K3S_CONTROL_PLANE_HOST:-fluxibri.lan}/webhook/smart-llm}"
 KUBEAI_ENDPOINT="${KUBEAI_ENDPOINT:-http://kubeai.kubeai-system.svc.cluster.local/openai/v1}"
 RESULTS_DIR="${PROJECT_ROOT}/logs/benchmarks"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)

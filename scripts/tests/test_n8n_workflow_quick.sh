@@ -8,8 +8,15 @@ set -euo pipefail
 # Usage: ./scripts/test_n8n_workflow_quick.sh [simple|code|complex]
 # ==============================================================================
 
+# DNS-first pattern: Load from .env if available
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "${SCRIPT_DIR}/../../.env" ]; then
+    source "${SCRIPT_DIR}/../../.env" 2>/dev/null || true
+fi
+
 # Configuration
-N8N_URL="${N8N_URL:-http://n8n.192.168.1.12.nip.io}"
+# Use DNS names first, IP-based nip.io as fallback
+N8N_URL="${N8N_URL:-http://n8n.${K3S_CONTROL_PLANE_HOST:-fluxibri.lan}}"
 WORKFLOW_ENDPOINT="${N8N_URL}/webhook/smart-llm"
 
 # Colors
