@@ -22,6 +22,7 @@ spec:
         app.kubernetes.io/component: web-ui
     spec:
       # Target AMD GPU node for video encoding/upscaling
+      # PVs are bound to this node
       nodeSelector:
         accelerator: amd-gpu
         tier: render
@@ -53,9 +54,15 @@ spec:
         - name: VERBOSE
           value: "true"
         - name: MAX_CONCURRENT_JOBS
-          value: "2"
+          value: "1"
         - name: ENHANCE
           value: "true"
+        - name: PARALLEL_ENHANCE
+          value: "false"
+        - name: MAX_PARALLEL_JOBS
+          value: "2"
+        - name: FFMPEG_THREADS
+          value: "4"
         # Default style
         - name: CUT_STYLE
           value: "dynamic"
@@ -70,10 +77,10 @@ spec:
           mountPath: /data/assets
         resources:
           requests:
-            memory: "2Gi"
+            memory: "4Gi"
             cpu: "1"
           limits:
-            memory: "8Gi"
+            memory: "16Gi"
             cpu: "4"
         livenessProbe:
           httpGet:

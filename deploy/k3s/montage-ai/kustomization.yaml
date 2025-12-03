@@ -6,7 +6,11 @@ namespace: montage-ai
 resources:
   - deployment.yaml
   - service-ingress.yaml
+  - network-policy.yaml
 
-commonLabels:
-  app.kubernetes.io/part-of: fluxibri
-  app.kubernetes.io/managed-by: kustomize
+# Only apply labels to deployments and services, not network policies
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: fluxibri
+      app.kubernetes.io/managed-by: kustomize

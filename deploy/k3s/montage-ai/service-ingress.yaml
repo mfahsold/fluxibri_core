@@ -29,8 +29,7 @@ metadata:
     app.kubernetes.io/name: montage-ai
     app.kubernetes.io/component: web-ui
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.entrypoints: web
     # Allow large file uploads (videos)
     traefik.ingress.kubernetes.io/buffering-maxrequestbody: "5000000000"
 spec:
@@ -46,6 +45,3 @@ spec:
             name: montage-ai-web
             port:
               number: 80
-  tls:
-  - hosts:
-    - montage-ai.fluxibri.lan

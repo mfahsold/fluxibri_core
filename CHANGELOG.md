@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Fix: Montage-AI OOM mitigation on codeai-fluxibriserver** (2025-12-02)
+    - Increased pod memory limit to 16Gi (request 4Gi) and reduced web worker concurrency to 1.
+    - Disabled parallel enhancement, capped editor worker threads (`PARALLEL_ENHANCE=false`, `MAX_PARALLEL_JOBS=2`, `FFMPEG_THREADS=4`).
+    - Prevents OOMKill that terminated job 20251202_185627 around 19% progress.
+
 - **Docs: Alpha Deployment Plan FilmFabrique – Inselbetrieb + Playbook-Updates** (2025-12-01)
     - Alpha-Szenario FilmFabrique auf reine Insel-PV/Batterie umgestellt (kein MaStR/NB).
     - Deployment Playbook: FilmFabrique-Checkliste für Inselbetrieb; PV Permit-Free Playbook Tabellen aktualisiert.
