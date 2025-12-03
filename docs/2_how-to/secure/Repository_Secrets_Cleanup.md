@@ -114,6 +114,26 @@ repos:
 - [ ] gitleaks Pre-commit Hook aktiv
 - [ ] CI/CD Secret-Scanning aktiviert (GitHub Secret Scanning)
 - [ ] Team informiert über Force-Push
+- [ ] `archive/root_cleanup_2025_11_28/` bereinigen (15GB, enthält comfyui-v1.tar 14GB)
+- [ ] Große Binärdateien aus Git-History entfernen (falls getrackt)
+
+## Lokale Aufräumarbeiten (nicht git-relevant)
+
+Diese Dateien/Verzeichnisse belegen lokal Platz, sind aber nicht im Git:
+
+| Pfad | Größe | Aktion |
+|------|-------|--------|
+| `archive/root_cleanup_2025_11_28/comfyui-v1.tar` | 14GB | Löschen wenn nicht benötigt |
+| `archive/root_cleanup_2025_11_28/axera-worker.tar` | 403MB | Löschen wenn nicht benötigt |
+| `models/` | variabel | Große GGUF-Dateien prüfen |
+| `.venv*/` | variabel | Python venvs bereinigen |
+
+```bash
+# Lokale Bereinigung (optional)
+rm -f archive/root_cleanup_2025_11_28/comfyui-v1.tar
+rm -f archive/root_cleanup_2025_11_28/axera-worker.tar
+rm -f archive/root_cleanup_2025_11_28/go1.25.1.linux-arm64.tar.gz
+```
 
 ## Siehe auch
 
