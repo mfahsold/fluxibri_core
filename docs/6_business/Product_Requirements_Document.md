@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed AI infrastructure.
-updated: 2025-11-27
+updated: 2025-12-03
 ---
 
 # Fluxibri Product Requirements Document
@@ -57,14 +57,16 @@ The Fluxibri stack is built on four pillars:
 - [ ] **GraphRAG (Future):** Knowledge graph extraction for answering "global" questions across the corpus.
 
 ### 4.3 Sovereign Networking (Zero Trust)
-*Context: Traditional VPNs (Hub-and-Spoke) are bottlenecks. Mesh VPNs (Tailscale/WireGuard) are the standard, but SaaS control planes violate sovereignty.*
+
+*Context: Traditional VPNs (Hub-and-Spoke) are bottlenecks. Mesh VPNs (Tailscale/WireGuard) provide Zero Trust networking with minimal configuration.*
 
 **Requirements:**
-- [ ] **Headscale Controller:** Self-hosted Control Plane deployed on the K3s Master.
-- [ ] **Mesh Topology:** Direct peer-to-peer connections between all nodes (Master, Workers, Laptops).
-- [ ] **ACL Management:** GitOps-based ACLs via `ConfigMap` (YAML) or `terraform-provider-headscale`.
+
+- [x] **Tailscale Mesh:** SaaS-managed WireGuard mesh for secure node connectivity (free tier: 3 users/100 devices).
+- [x] **Subnet Router:** Gateway node advertises K3s cluster subnet to Tailscale network.
+- [ ] **MagicDNS:** Automatic DNS resolution for all nodes via Tailscale hostnames.
 - [ ] **Exit Nodes:** Designate specific nodes as secure internet gateways if needed.
-- [ ] **DERP Servers:** Self-hosted relay servers for NAT traversal in restrictive environments.
+- [ ] **Headscale (Future):** Self-hosted control plane for full sovereignty when required.
 
 ### 4.4 Energy & Sustainability
 *Context: "Carbon-Aware Computing" is moving from niche to standard (Green Software Foundation). Grid intensity APIs (ElectricityMaps, WattTime) enable smart scheduling.*
@@ -88,7 +90,7 @@ The Fluxibri stack is built on four pillars:
 *Goal: Stable, Sovereign, Connected.*
 - [x] K3s Cluster Setup & KubeAI Integration.
 - [x] Warp-Core Vector Store (Basic).
-- [ ] **Headscale Implementation:** Replace manual WireGuard/Tailscale SaaS with self-hosted mesh.
+- [x] **Tailscale Mesh:** Zero Trust networking via Tailscale SaaS (Headscale as future self-hosted option).
 - [ ] **Basic RAG:** End-to-end document chat with standard embeddings.
 
 ### Phase 2: Intelligence & Efficiency (Q1 2026)
