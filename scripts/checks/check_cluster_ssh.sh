@@ -8,20 +8,34 @@
 # --- Cluster Configuration ---
 # Define all your cluster nodes here.
 # The script will automatically determine roles based on these arrays.
+# DNS-first pattern: Load from .env if available, fallback to defaults
 # ==============================================================================
 
+# Source .env if available
+if [ -f "$(dirname "$0")/../../.env" ]; then
+    source "$(dirname "$0")/../../.env" 2>/dev/null || true
+fi
+
 # The node that orchestrates the swarm
-MASTER_NODE="codeai@192.168.1.13"
+# Use K3S_CONTROL_PLANE_IP from environment or fallback
+MASTER_IP="${K3S_CONTROL_PLANE_IP:-192.168.1.12}"
+MASTER_USER="${CLUSTER_SSH_USER:-codeai}"
+MASTER_NODE="${MASTER_USER}@${MASTER_IP}"
 
 # All worker nodes that should join the swarm
-WORKER_NODES=(
-    "codeai@192.168.1.215"
-    "codeaijetson@192.168.1.155"
-)
+# Override in .env as: WORKER_NODES="user1@ip1 user2@ip2"
+if [ -n "${WORKER_NODES:-}" ]; then
+    IFS=' ' read -r -a WORKER_NODES_ARRAY <<< "$WORKER_NODES"
+else
+    WORKER_NODES_ARRAY=(
+        "codeai@192.168.1.215"
+        "codeaijetson@192.168.1.155"
+    )
+fi
 
 # The local machine from which this script is run (the control node)
 # This is used to test master -> control node connectivity.
-CONTROL_NODE="codeai@192.168.1.37"
+CONTROL_NODE="${CLUSTER_SSH_CONTROL_NODE:-codeai@192.168.1.37}"
 
 # ==============================================================================
 # --- Script Logic ---
@@ -29,7 +43,7 @@ CONTROL_NODE="codeai@192.168.1.37"
 # ==============================================================================
 
 # Combine all nodes for initial checks from the control node
-ALL_NODES=("$MASTER_NODE" "${WORKER_NODES[@]}")
+ALL_NODES=("$MASTER_NODE" "${WORKER_NODES_ARRAY[@]}")
 
 # --- Helper Functions ---
 # Function to print colored output
@@ -95,7 +109,7 @@ if ! ssh -o BatchMode=yes -o ConnectTimeout=5 "$MASTER_NODE" "exit" &> /dev/null
 else
     print_status "SUCCESS" "Connection to Master Node is OK."
     # Test master to all other nodes (including this control node)
-    ALL_TARGETS=("${WORKER_NODES[@]}" "$CONTROL_NODE")
+    ALL_TARGETS=("${WORKER_NODES_ARRAY[@]}" "$CONTROL_NODE")
     for target in "${ALL_TARGETS[@]}"; do
         test_ssh "Master Node ($MASTER_NODE)" "$target"
     done

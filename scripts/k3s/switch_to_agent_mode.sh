@@ -4,7 +4,13 @@ set -euo pipefail
 # Switch K3s from server mode to agent mode
 # Use this when you want to connect to a remote K3s cluster
 
-REMOTE_SERVER="${1:-192.168.1.13:6443}"
+# DNS-first pattern: Use K3S_CONTROL_PLANE_IP from .env if available
+# Fallback to hardcoded IP only if .env not sourced
+if [ -f "$(dirname "$0")/../../.env" ]; then
+    source "$(dirname "$0")/../../.env" 2>/dev/null || true
+fi
+
+REMOTE_SERVER="${1:-${K3S_CONTROL_PLANE_IP:-192.168.1.12}:${K3S_CONTROL_PLANE_PORT:-6443}}"
 
 echo "🔄 Switching K3s from server mode to agent mode..."
 echo "   Remote server: ${REMOTE_SERVER}"

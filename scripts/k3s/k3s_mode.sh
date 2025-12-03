@@ -4,7 +4,13 @@ set -euo pipefail
 # Unified K3s mode switcher and status checker
 # Usage: ./k3s_mode.sh [server|agent|status]
 
-REMOTE_SERVER="${K3S_REMOTE_SERVER:-192.168.1.13:6443}"
+# DNS-first pattern: Use K3S_CONTROL_PLANE_IP from .env if available
+# Fallback to hardcoded IP only if .env not sourced
+if [ -f "$(dirname "$0")/../../.env" ]; then
+    source "$(dirname "$0")/../../.env" 2>/dev/null || true
+fi
+
+REMOTE_SERVER="${K3S_REMOTE_SERVER:-${K3S_CONTROL_PLANE_IP:-192.168.1.12}:${K3S_CONTROL_PLANE_PORT:-6443}}"
 
 # Color codes
 RED='\033[0;31m'

@@ -3,9 +3,9 @@ set -e
 # Idempotentes Skript zum Hinzufügen eines neuen Workers zum Petals-Swarm.
 
 # --- Konfiguration ---
-# Der erste Peer, mit dem sich dieser Worker verbinden soll.
-# Dies sollte die IP-Adresse des Master-Knotens sein.
-INITIAL_PEER_IP="192.168.1.13"
+# DNS-first pattern: Use K3S_CONTROL_PLANE_IP from environment
+# This should be the IP address of the master node
+INITIAL_PEER_IP="${K3S_CONTROL_PLANE_IP:-192.168.1.12}"
 # Ein eindeutiger Name für den DHT-Präfix unseres privaten Swarms.
 # HINWEIS (Nov 2025): Die Petals-Version 2.2.0 ignoriert diesen Wert und verwendet
 # standardmäßig einen vom Modellnamen abgeleiteten Präfix. Wir müssen den gleichen
