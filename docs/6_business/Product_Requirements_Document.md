@@ -107,13 +107,13 @@ The Fluxibri stack is built on four pillars:
 
 ## 6. Success Metrics (v1.0)
 
-| Metric | Target |
-| :--- | :--- |
-| **Setup Time** | < 15 min (Git clone to RAG) |
-| **Sovereignty** | 0 External Runtime Dependencies |
+| Metric            | Target                                      |
+| :---------------- | :------------------------------------------ |
+| **Setup Time**    | < 15 min (Git clone to RAG)                 |
+| **Sovereignty**   | 0 External Runtime Dependencies             |
 | **Latency (P95)** | < 500ms (Retrieval), < 20ms/tok (Inference) |
-| **Energy** | > 50% Solar Self-Consumption for Batch Jobs |
-| **Reliability** | 99.9% Uptime for API Gateway |
+| **Energy**        | > 50% Solar Self-Consumption for Batch Jobs |
+| **Reliability**   | 99.9% Uptime for API Gateway                |
 
 ## 7. Anti-Goals (What we are NOT)
 

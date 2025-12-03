@@ -121,12 +121,12 @@ repos:
 
 Diese Dateien/Verzeichnisse belegen lokal Platz, sind aber nicht im Git:
 
-| Pfad | Größe | Aktion |
-|------|-------|--------|
-| `archive/root_cleanup_2025_11_28/comfyui-v1.tar` | 14GB | Löschen wenn nicht benötigt |
-| `archive/root_cleanup_2025_11_28/axera-worker.tar` | 403MB | Löschen wenn nicht benötigt |
-| `models/` | variabel | Große GGUF-Dateien prüfen |
-| `.venv*/` | variabel | Python venvs bereinigen |
+| Pfad                                               | Größe    | Aktion                      |
+| -------------------------------------------------- | -------- | --------------------------- |
+| `archive/root_cleanup_2025_11_28/comfyui-v1.tar`   | 14GB     | Löschen wenn nicht benötigt |
+| `archive/root_cleanup_2025_11_28/axera-worker.tar` | 403MB    | Löschen wenn nicht benötigt |
+| `models/`                                          | variabel | Große GGUF-Dateien prüfen   |
+| `.venv*/`                                          | variabel | Python venvs bereinigen     |
 
 ```bash
 # Lokale Bereinigung (optional)
