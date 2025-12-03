@@ -1,0 +1,77 @@
+---
+# Git Clone Task from Tekton Catalog
+# Simplified version for our use case
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: git-clone
+  namespace: tekton-pipelines
+  labels:
+    app.kubernetes.io/component: task
+spec:
+  description: Clone a Git repository
+  params:
+    - name: url
+      description: Repository URL
+      type: string
+    - name: revision
+      description: Branch, tag, or commit SHA
+      type: string
+      default: main
+    - name: subdirectory
+      description: Subdirectory to clone into
+      type: string
+      default: ""
+    - name: deleteExisting
+      description: Delete existing contents
+      type: string
+      default: "true"
+    - name: depth
+      description: Git clone depth (0 = full clone)
+      type: string
+      default: "1"
+  workspaces:
+    - name: output
+      description: Workspace to clone repo into
+    - name: ssh-directory
+      description: SSH credentials (optional)
+      optional: true
+  results:
+    - name: commit
+      description: The commit SHA that was cloned
+    - name: url
+      description: The URL that was cloned
+  steps:
+    - name: clone
+      image: alpine/git:2.43.0
+      script: |
+        #!/bin/sh
+        set -eu
+
+        CHECKOUT_DIR="$(workspaces.output.path)/$(params.subdirectory)"
+        
+        # Clean if exists
+        if [ "$(params.deleteExisting)" = "true" ] && [ -d "${CHECKOUT_DIR}" ]; then
+          rm -rf "${CHECKOUT_DIR}"
+        fi
+        
+        mkdir -p "${CHECKOUT_DIR}"
+        cd "${CHECKOUT_DIR}"
+        
+        # Setup SSH if provided
+        if [ -d "$(workspaces.ssh-directory.path)" ]; then
+          cp -R "$(workspaces.ssh-directory.path)" /root/.ssh
+          chmod 700 /root/.ssh
+          chmod -R 400 /root/.ssh/*
+        fi
+        
+        # Clone
+        git clone --depth $(params.depth) --branch $(params.revision) \
+          $(params.url) .
+        
+        # Get commit SHA
+        COMMIT=$(git rev-parse HEAD)
+        echo -n "${COMMIT}" > $(results.commit.path)
+        echo -n "$(params.url)" > $(results.url.path)
+        
+        echo "Cloned $(params.url) @ ${COMMIT}"

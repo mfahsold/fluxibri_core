@@ -1,0 +1,37 @@
+---
+# PipelineRun for montage-ai
+# Creates a new run each time (use kubectl create, not apply)
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: montage-ai-build-
+  namespace: tekton-builds
+spec:
+  pipelineRef:
+    name: build-and-push
+  params:
+    - name: repo-url
+      value: https://github.com/mfahsold/montage-ai.git
+    - name: revision
+      value: main
+    - name: image
+      value: 192.168.1.16:30500/montage-ai:latest
+    - name: dockerfile
+      value: ./Dockerfile
+    - name: context
+      value: ./
+  workspaces:
+    - name: source
+      emptyDir: {}
+  taskRunSpecs:
+    - pipelineTaskName: fetch-source
+      podTemplate:
+        nodeSelector:
+          kubernetes.io/hostname: codeai-fluxibriserver
+    - pipelineTaskName: build-image
+      podTemplate:
+        nodeSelector:
+          kubernetes.io/hostname: codeai-fluxibriserver
+        securityContext:
+          runAsUser: 0
+          runAsNonRoot: false
