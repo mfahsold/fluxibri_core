@@ -1,4 +1,4 @@
----
+--
 title: "Fluxibri Base Services Status"
 summary: Current status of core Docker/Kubernetes services and next steps
 updated: 2025-12-02

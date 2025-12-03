@@ -11,6 +11,25 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Docs: Tekton CI/CD Pipeline Setup Guide** (2025-12-03)
+    - New guide `docs/2_how-to/deploy/Tekton_CI_CD_Pipeline_Setup.md` covering in-cluster builds with Kaniko
+    - Combined clone-and-build Task pattern (EmptyDir volumes not shared between tasks)
+    - SSH Deploy Key setup, multi-arch build strategies with NodeSelector
+    - PodSecurity "baseline" namespace configuration for Kaniko
+
+- **Docs: Expanded AMD GPU K3s Guide** (2025-12-03)
+    - Enhanced `docs/2_how-to/enable-amd-gpu-permissions.md` with Vulkan and ROCm environment variables
+    - Added GFX version reference table (RX 7900 XTX = gfx1100, HSA_OVERRIDE=11.0.0)
+    - Complete deployment example with all GPU env vars (VK_ICD_FILENAMES, HIP_VISIBLE_DEVICES, etc.)
+    - Troubleshooting section for common GPU issues
+
+- **Security: Secret Cleanup and Prevention** (2025-12-03)
+    - Removed `.env.local.backup*` files containing exposed secrets (HF_TOKEN, REDIS_PASSWORD, N8N_*)
+    - Extended `.gitignore` to prevent future backup file commits
+    - Added `docs/2_how-to/secure/Repository_Secrets_Cleanup.md` with BFG Repo-Cleaner instructions
+    - Added `scripts/split_private_repo.sh` for separating business docs before public release
+    - Added gitleaks pre-commit hook for automatic secret detection
+
 - **Fix: Montage-AI OOM mitigation on codeai-fluxibriserver** (2025-12-02)
     - Increased pod memory limit to 16Gi (request 4Gi) and reduced web worker concurrency to 1.
     - Disabled parallel enhancement, capped editor worker threads (`PARALLEL_ENHANCE=false`, `MAX_PARALLEL_JOBS=2`, `FFMPEG_THREADS=4`).
