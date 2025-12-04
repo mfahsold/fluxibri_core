@@ -12,13 +12,13 @@ Das Fluxibri Cluster stellt mehrere LLM-Modelle über eine **OpenAI-kompatible A
 
 ## 📊 Verfügbare Modelle (Stand: Dezember 2025)
 
-| Modell | Zweck | Nodes | Latenz | Empfehlung |
-|--------|-------|-------|--------|------------|
-| **gemma3-4b** | Text-Generierung, schnell | ThinkPad | ~0.5s | ⭐ **Creative Director** |
-| **moondream2** | Vision + Text (1.8B) | Multi-Node (3x) | ~0.8s | 🖼️ Bild-Analyse |
-| **moondream2-jetson** | Vision (Edge) | Jetson | ~1.2s | Edge-Inferenz |
-| **llava-7b** | Vision + Text (7B) | Fluxibriserver | ~3-5s | Detaillierte Bild-Analyse |
-| **qwen2-5-32b** | Große Inferenz | On-Demand | ~30s+ | Komplexe Aufgaben |
+| Modell                | Zweck                     | Nodes           | Latenz | Empfehlung                |
+| --------------------- | ------------------------- | --------------- | ------ | ------------------------- |
+| **gemma3-4b**         | Text-Generierung, schnell | ThinkPad        | ~0.5s  | ⭐ **Creative Director**   |
+| **moondream2**        | Vision + Text (1.8B)      | Multi-Node (3x) | ~0.8s  | 🖼️ Bild-Analyse            |
+| **moondream2-jetson** | Vision (Edge)             | Jetson          | ~1.2s  | Edge-Inferenz             |
+| **llava-7b**          | Vision + Text (7B)        | Fluxibriserver  | ~3-5s  | Detaillierte Bild-Analyse |
+| **qwen2-5-32b**       | Große Inferenz            | On-Demand       | ~30s+  | Komplexe Aufgaben         |
 
 ## 🔌 API Endpoints
 
