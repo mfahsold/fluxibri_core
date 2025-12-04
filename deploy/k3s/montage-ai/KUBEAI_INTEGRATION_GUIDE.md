@@ -41,12 +41,12 @@ Dieses Dokument beschreibt die konzeptionelle Integration von montage-ai mit der
 
 ## Verfügbare Modelle
 
-| Model | Use Case | Latenz | Qualität | Empfehlung |
-|-------|----------|--------|----------|------------|
-| `gemma3-4b` | Text Generation, Creative Direction | ~5-15s | Gut | **Default für Production** |
-| `moondream2` | Vision/Image Analysis | ~3-8s | Gut | Clip-Analyse, Thumbnail |
-| `qwen2-5-32b` | Komplexe Kreativaufgaben | ~60-120s | Sehr gut | Nur für Premium/Batch |
-| `llava-7b` | Vision (erweitert) | ~30s | Sehr gut | Detaillierte Bildanalyse |
+| Model         | Use Case                            | Latenz   | Qualität | Empfehlung                 |
+| ------------- | ----------------------------------- | -------- | -------- | -------------------------- |
+| `gemma3-4b`   | Text Generation, Creative Direction | ~5-15s   | Gut      | **Default für Production** |
+| `moondream2`  | Vision/Image Analysis               | ~3-8s    | Gut      | Clip-Analyse, Thumbnail    |
+| `qwen2-5-32b` | Komplexe Kreativaufgaben            | ~60-120s | Sehr gut | Nur für Premium/Batch      |
+| `llava-7b`    | Vision (erweitert)                  | ~30s     | Sehr gut | Detaillierte Bildanalyse   |
 
 ## Implementierung
 
