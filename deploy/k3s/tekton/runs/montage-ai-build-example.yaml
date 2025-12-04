@@ -1,0 +1,34 @@
+---
+# Example PipelineRun for montage-ai with Git SHA tagging
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: montage-ai-build-
+  namespace: tekton-pipelines
+spec:
+  pipelineRef:
+    name: build-with-git-sha
+  params:
+    - name: repo-url
+      value: https://github.com/YOUR_ORG/montage-ai.git
+    - name: revision
+      value: main
+    - name: image-base
+      value: 192.168.1.16:30500/montage-ai
+    - name: dockerfile
+      value: ./Dockerfile
+    - name: context
+      value: ./
+  workspaces:
+    - name: source
+      persistentVolumeClaim:
+        claimName: tekton-source-workspace
+    - name: cache
+      persistentVolumeClaim:
+        claimName: kaniko-cache
+    # Uncomment if using private repo
+    # - name: ssh-credentials
+    #   secret:
+    #     secretName: git-ssh-credentials
+  taskRunTemplate:
+    serviceAccountName: tekton-bot

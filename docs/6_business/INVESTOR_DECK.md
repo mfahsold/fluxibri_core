@@ -15,6 +15,11 @@ updated: 2025-12-01
 - 70% of German data currently in US clouds (CLOUD Act exposure)
 - €2.5B+ market for AI consulting/deployment in DACH region (growing 25% YoY)
 
+**Market Size (Germany):**
+- **TAM:** ~15,000 organizations with IT capacity + AI interest = €150-450M annually
+- **SAM:** ~1,200 tech-forward organizations (coworking, FabLabs, NGOs, schools) = €12-36M annually
+- **SOM (Year 1):** 10-15 customers = €87k-264k (1% market share)
+
 **Solution:** Pre-integrated, energy-aware, local AI infrastructure on heterogeneous hardware
 
 ---
@@ -187,6 +192,31 @@ We occupy the space between:
 - 2 educational institutions requesting demos
 - Inclusion in CCC/Chaos Computer Club discussions
 
+### Pilot Success Story: FilmFabrique Hamburg
+
+**Customer:** Creative coworking space, 40 members, film/media focus
+
+**Problem:** Wanted AI tools for members but:
+- Cloud subscriptions: €200-400/month unpredictable
+- Members handle sensitive client data (GDPR concerns)
+- Limited IT budget
+
+**Fluxibri Solution:**
+- 2x donated gaming PCs + 1x RTX 3060 (€300)
+- 800W plug-in solar (€600)
+- 5-day Assisted Setup (€6,400 total investment)
+
+**Results (8 weeks):**
+- 15 active users (chat, image gen, automation)
+- €1,600-3,200 annual cloud savings
+- 40-60% workloads on solar power
+- 4.2/5 member satisfaction
+- **Impact:** Several members now exploring Fluxibri for their businesses
+
+**Quote:** *"The solar-powered AI became a unique member benefit. People love knowing their work is carbon-neutral."*
+
+**Validation:** Proves small organizations will pay for guided local AI deployment when value proposition is clear.
+
 ### Partnerships (In Discussion)
 - **Hardware:** AfB (Europe's largest IT refurbisher) for certified refurb GPUs
 - **Distribution:** German FabLab network (120+ locations)
@@ -222,15 +252,31 @@ We occupy the space between:
 ## Team & Governance
 
 ### Current Team
-**Matthias (Founder, Technical Lead)**
-- 7 years IT consulting
-- Kubernetes expert, low-code developer
-- 5 years AI infrastructure experience
+**Matthias Fahsold (Founder & Technical Lead)**
+- 7+ years IT consulting and systems integration (Kubernetes, infrastructure automation)
+- 5+ years AI-assisted development (early adopter: GPT-3, Claude, local LLMs)
+- Previous roles: IT consultant for mid-sized enterprises, infrastructure architect
+- Technical depth: Heterogeneous computing, energy-aware scheduling, open-source orchestration
+- Proven track record: Delivered 20+ Kubernetes deployments, 5+ low-code automation projects
+
+**Advisory Network:**
+- Active in Kubernetes/CNCF community, FabLab Hamburg network, open-source AI communities
+- Informal advisors: Coworking operators (FilmFabrique pilot), legal experts (GDPR, purpose structures)
+- Technical mentors from Ollama, Open WebUI contributor communities
+
+**Pilot Partners:**
+- FilmFabrique Hamburg (alpha deployment Q4 2025)
+- 3-4 organizations in beta pipeline (Q1-Q2 2026)
 
 ### Sought Roles (Months 6-12)
-- **Community Manager:** 20h/week (€1,500/month)
-- **Sales/Partnerships:** Commission-based initially
-- **Technical Co-Founder:** Equity compensation (optional)
+- **Community Manager:** 20h/week, €1,500/month (Discord, GitHub, documentation)
+- **Marketing/Partnerships Lead:** Part-time or advisor, focus on FabLab/coworking networks
+- **Technical Co-Founder:** Equity-based, focus on energy management + battery integration (optional)
+
+### Team Philosophy
+- Start lean, scale with revenue
+- Mission-aligned hiring over rapid headcount growth
+- Prefer part-time specialists to full-time generalists initially
 
 ### Legal Structure
 **Planned:** GmbH with asset lock (Purpose-owned GmbH)

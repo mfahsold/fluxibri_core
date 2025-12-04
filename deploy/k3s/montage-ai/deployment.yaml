@@ -28,6 +28,8 @@ spec:
         tier: render
       containers:
       - name: montage-ai
+        # Flux Image Automation will update this tag automatically
+        # {"$imagepolicy": "montage-ai:montage-ai"}
         image: 192.168.1.16:30500/montage-ai:latest
         imagePullPolicy: Always
         # Web UI entrypoint

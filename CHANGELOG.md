@@ -11,6 +11,13 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Refactor: AGENTS.md drastically simplified** (2025-12-04)
+    - Reduced from 730 to ~150 lines (80% reduction)
+    - Removed outdated Docker Compose/CLI workflows (quickstart.sh, fluxibri ask)
+    - Updated to reflect K3s cluster architecture with Open WebUI frontend
+    - Added Tekton CI/CD and API testing workflows
+    - Old version archived: `docs/7_archive/agents_md_history/`
+
 - **Docs: Tekton CI/CD Pipeline Setup Guide** (2025-12-03)
     - New guide `docs/2_how-to/deploy/Tekton_CI_CD_Pipeline_Setup.md` covering in-cluster builds with Kaniko
     - Combined clone-and-build Task pattern (EmptyDir volumes not shared between tasks)

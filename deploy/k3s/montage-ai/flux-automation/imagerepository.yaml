@@ -1,0 +1,15 @@
+---
+# ImageRepository: Scans registry for new montage-ai images
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: montage-ai
+  namespace: montage-ai
+spec:
+  # Local insecure registry
+  image: 192.168.1.16:30500/montage-ai
+  interval: 1m
+  # Allow insecure HTTP registry
+  insecure: true
+  # Suspend scanning during maintenance
+  # suspend: false

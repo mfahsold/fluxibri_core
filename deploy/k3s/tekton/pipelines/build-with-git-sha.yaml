@@ -1,0 +1,134 @@
+---
+# Enhanced Build Pipeline: Git SHA Tagging + Kaniko Cache
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: build-with-git-sha
+  namespace: tekton-pipelines
+spec:
+  description: |
+    Build and push container image with Git SHA tagging and persistent cache.
+    This enables:
+    - Reproducible builds (every commit = unique image)
+    - Flux Image Automation (no more :latest)
+    - Fast builds (cached layers)
+  params:
+    - name: repo-url
+      description: Git repository URL
+      type: string
+    - name: revision
+      description: Git revision (branch, tag, SHA)
+      type: string
+      default: main
+    - name: image-base
+      description: Image base (without tag), e.g., 192.168.1.16:30500/montage-ai
+      type: string
+    - name: dockerfile
+      description: Path to Dockerfile
+      type: string
+      default: ./Dockerfile
+    - name: context
+      description: Build context path
+      type: string
+      default: ./
+  workspaces:
+    - name: source
+      description: Workspace for source code
+    - name: cache
+      description: Persistent cache PVC for Kaniko
+    - name: ssh-credentials
+      description: SSH credentials for private repos (optional)
+      optional: true
+  tasks:
+    - name: fetch-source
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: output
+          workspace: source
+        - name: ssh-directory
+          workspace: ssh-credentials
+      params:
+        - name: url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(params.revision)
+
+    - name: extract-git-sha
+      runAfter:
+        - fetch-source
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        results:
+          - name: short-sha
+            description: Short Git SHA (7 chars)
+        steps:
+          - name: extract
+            image: alpine/git:latest
+            workingDir: $(workspaces.source.path)
+            script: |
+              #!/bin/sh
+              set -e
+              SHORT_SHA=$(git rev-parse --short=7 HEAD)
+              echo "Git SHA: $SHORT_SHA"
+              echo -n "$SHORT_SHA" > $(results.short-sha.path)
+
+    - name: build-and-push
+      runAfter:
+        - extract-git-sha
+      taskRef:
+        name: kaniko-build-cached
+      workspaces:
+        - name: source
+          workspace: source
+        - name: cache
+          workspace: cache
+      params:
+        - name: IMAGE
+          value: "$(params.image-base):$(tasks.extract-git-sha.results.short-sha)"
+        - name: DOCKERFILE
+          value: $(params.dockerfile)
+        - name: CONTEXT
+          value: $(params.context)
+        - name: CACHE_ENABLED
+          value: "true"
+
+    - name: tag-as-latest
+      runAfter:
+        - build-and-push
+      taskSpec:
+        params:
+          - name: IMAGE_BASE
+          - name: GIT_SHA
+        steps:
+          - name: tag
+            image: gcr.io/go-containerregistry/crane:latest
+            script: |
+              #!/bin/sh
+              set -e
+              # Also tag as :latest for convenience (but Flux will use SHA tags)
+              echo "Tagging $(params.IMAGE_BASE):$(params.GIT_SHA) as :latest"
+              crane tag \
+                $(params.IMAGE_BASE):$(params.GIT_SHA) \
+                latest \
+                --insecure
+      params:
+        - name: IMAGE_BASE
+          value: $(params.image-base)
+        - name: GIT_SHA
+          value: $(tasks.extract-git-sha.results.short-sha)
+
+  results:
+    - name: IMAGE_SHA_TAG
+      description: Full image reference with Git SHA tag
+      value: "$(params.image-base):$(tasks.extract-git-sha.results.short-sha)"
+    - name: IMAGE_DIGEST
+      description: Image digest
+      value: $(tasks.build-and-push.results.IMAGE_DIGEST)
+    - name: GIT_COMMIT
+      description: Git commit that was built
+      value: $(tasks.fetch-source.results.commit)

@@ -40,24 +40,32 @@ Orchestrator → Redis (6379) → Job queue, backend registry
 
 ## Critical Developer Workflows
 
-**Enduser Test Path (MANDATORY for validation)**:
+Fluxibri runs as a **K3s cluster** providing LLM APIs and backend services. Users interact via **Open WebUI** (`https://chat.fluxibri.de`) or direct API calls.
+
+**Building with Tekton (CI/CD):**
 ```bash
-# 1. Build everything (CLI + Docker images)
-./scripts/quickstart.sh --force-build --prebuild-all
+# Start build
+kubectl create -f deploy/k3s/tekton/taskruns/<service>-taskrun.yaml
 
-# 2. Launch interactive TUI
-./fluxibri up
+# Monitor
+kubectl get taskrun -n tekton-builds -w
 
-# 3. Select "Quick Up" from menu (starts the full stack)
-
-# 4. Test inference
-./fluxibri ask "hello world"
+# Deploy (GPU services need scale 0→1 due to single GPU)
+kubectl scale deployment <name> -n <namespace> --replicas=0
+sleep 5
+kubectl scale deployment <name> -n <namespace> --replicas=1
 ```
 
-**NEVER**:
-- Use `docker compose` directly. The `./fluxibri up` TUI manages orchestration.
-- Use `go build` for testing. `./scripts/quickstart.sh` is the canonical path.
-- Hardcode `TAG=latest` in `.env`. It should be a git hash.
+**Testing APIs:**
+```bash
+# KubeAI OpenAI-compatible API
+curl -X POST https://kubeai.fluxibri.de/openai/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello"}]}'
+
+# Check available models
+curl https://kubeai.fluxibri.de/openai/v1/models
+```
 
 **Test Infrastructure**:
 - Fast tests: `make test-quick` (no external dependencies)

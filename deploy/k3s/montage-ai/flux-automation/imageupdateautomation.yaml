@@ -1,0 +1,35 @@
+---
+# ImageUpdateAutomation: Automatically updates deployment YAML with new image tags
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageUpdateAutomation
+metadata:
+  name: montage-ai
+  namespace: montage-ai
+spec:
+  interval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: fluxibri-core
+    namespace: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        email: fluxcdbot@fluxibri.local
+        name: Flux Image Automation
+      messageTemplate: |
+        [ci skip] Update montage-ai image
+
+        Updated by Flux image automation
+        - Image: {{ .ImageTag }}
+        - Policy: {{ .ImagePolicy }}
+        Files: {{ range $filename := .UpdatedFiles }}
+        - {{ $filename }}
+        {{ end }}
+    push:
+      branch: main
+  update:
+    path: ./deploy/k3s/montage-ai
+    strategy: Setters
