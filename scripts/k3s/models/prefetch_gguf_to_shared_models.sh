@@ -57,8 +57,15 @@ if ! command -v kubectl >/dev/null 2>&1; then
 fi
 
 # Job name must be a DNS label
-job_suffix=$(echo "${dest}" | tr '[:upper:]/._' '[:lower:]---' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//; s/-+$//' | cut -c1-40)
+job_suffix=$(echo "${dest}" | tr '[:upper:]/._' '[:lower:]---' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//; s/-+$//' | cut -c1-40 | sed -E 's/-+$//')
+if [[ -z ${job_suffix} ]]; then
+  echo "error: derived job name is empty; choose a different --dest" >&2
+  exit 2
+fi
 job_name="prefetch-gguf-${job_suffix}"
+
+dest_abs="/models/gguf/llm/${dest}"
+dest_dir=$(dirname "${dest_abs}")
 
 node_selector_yaml=""
 if [[ -n ${node_selector} ]]; then
@@ -76,7 +83,7 @@ if [[ -n ${node_selector} ]]; then
       nodeSelector:
         ${node_key}: "${node_value}"
 EOF
-)
+  )
 fi
 
 cat <<YAML | kubectl apply -f -
@@ -89,22 +96,25 @@ spec:
   backoffLimit: 2
   template:
     spec:
-${node_selector_yaml}      restartPolicy: Never
+${node_selector_yaml}
+      restartPolicy: Never
       containers:
         - name: fetch
           image: curlimages/curl:8.6.0
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
           command: ["/bin/sh", "-lc"]
           args:
             - |
               set -euo pipefail
-              dest="/models/gguf/llm/${dest}"
-              mkdir -p "$(dirname "$dest")"
-              echo "Downloading to: $dest"
-              curl -L --fail --retry 3 --retry-delay 2 -o "${dest}.partial" "${url}"
-              mv "${dest}.partial" "$dest"
-              ls -lh "$dest"
+              mkdir -p "${dest_dir}"
+              echo "Downloading to: ${dest_abs}"
+              curl -L --fail --retry 3 --retry-delay 2 -o "${dest_abs}.partial" "${url}"
+              mv "${dest_abs}.partial" "${dest_abs}"
+              ls -lh "${dest_abs}"
               if [ -n "${sha256}" ]; then
-                echo "${sha256}  $dest" | sha256sum -c -
+                echo "${sha256}  ${dest_abs}" | sha256sum -c -
               fi
           volumeMounts:
             - name: models

@@ -56,6 +56,11 @@ scripts/k3s/models/init_shared_model_dirs.sh
 # kubectl -n kubeai-system logs -f job/model-storage-init
 ```
 
+Notes on permissions:
+
+- Some NFS exports enforce permissions strictly; if you see `Permission denied` during prefetch, re-run the init Job (it applies permissive permissions for `/models/gguf`).
+- The prefetch helper runs the downloader container as `root` inside the pod to avoid common NFS permission mismatches.
+
 ## Pick a “heavy but feasible” GGUF for 32GB + Vulkan
 
 Practical choices to stress 32GB RAM (UMA) while still being runnable:
@@ -74,6 +79,15 @@ scripts/k3s/models/prefetch_gguf_to_shared_models.sh \
 
 # If only some nodes can reach the NFS server:
 #   --node-selector fluxibri.io/nfs-models=true
+```
+
+Verify download progress (file size on the PVC):
+
+```bash
+JOB='prefetch-gguf-...'
+POD=$(kubectl -n kubeai-system get pod -l job-name="$JOB" -o jsonpath='{.items[0].metadata.name}')
+
+kubectl -n kubeai-system exec "$POD" -- sh -lc 'ls -lh /models/gguf/llm/qwen2.5-32b-instruct/q4_k_m/'
 ```
 
 The file ends up at:

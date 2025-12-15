@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
     - Added DRY NFS PV/PVC renderer in `deploy/k3s/core/storage/shared-models-cache/` (keeps private LAN details out of git).
     - Added `scripts/k3s/models/prefetch_gguf_to_shared_models.sh` to prefetch a large GGUF once into the shared RWX cache.
     - Added optional `--node-selector` support to the init/prefetch scripts for clusters where only some nodes can reach the NFS server.
+    - Fixed prefetch Job generation (valid DNS job names, correct nodeSelector YAML injection, writes into `/models/gguf/llm`).
     - Updated `deploy/k3s/apps/shared-storage/model-storage-setup.yaml` to initialize `/models/gguf/llm` and avoid hardcoded node hostnames.
 
 - **GPU: Vulkan llama.cpp quickstart** (2025-12-15)

@@ -51,6 +51,9 @@ spec:
           # GGUF (llama.cpp / ggml)
           mkdir -p /models/gguf/llm
 
+          # Make shared dirs writable for future pods (NFS often enforces permissions strictly)
+          chmod -R a+rwx /models/gguf || true
+
           # Metadata directory for model manager
           mkdir -p /models/metadata
 
