@@ -36,7 +36,7 @@ native control vector (cvec) API instead of custom C hooks
 # ## Comprehensive Research Guide
 
 **File**:
-`docs/2_how-to/guides/Latest_Latent_Steering_Research_2024_2025.md`
+`docs/7_archive/research/Latest_Latent_Steering_Research_2024_2025.md`
 (100+ pages)
 
 **Contents**: - 15+ paper summaries from 2024-2025 - Sparse Autoencoder
@@ -459,7 +459,8 @@ LATENT_STEERING_GAIN=0.1
 # ## Documentation
 
 -   Comprehensive Research Guide:
-    `docs/2_how-to/guides/Latest_Latent_Steering_Research_2024_2025.md`
+   Comprehensive Research Guide:
+    `docs/7_archive/research/Latest_Latent_Steering_Research_2024_2025.md`
 -   Extraction Script: `scripts/extract_cot_vector.py`
 -   API Reference: `pkg/llm_service/steering_bindings.go`
 -   gRPC Protocol: `proto/fluxibri/llm/llm.proto`

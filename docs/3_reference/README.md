@@ -40,7 +40,6 @@ Technical reference information including APIs, configuration options, CLI comma
 
 ## Key Documents
 
-- [Absolute File Paths Reference](./ABSOLUTE_FILE_PATHS_REFERENCE.md)
 - [Codebase Configuration Inventory](./CODEBASE_CONFIGURATION_INVENTORY.md)
 - [Environment Variables](./Environment_Variables.md)
 - [Build Configuration](./Build_Configuration.md)
@@ -50,6 +49,7 @@ Technical reference information including APIs, configuration options, CLI comma
 ## Auto-Generated Documentation
 
 Some documentation in this section is automatically generated from code:
+
 - `cli/generated/` - Generated from CLI definitions
 - `grpc/generated/` - Generated from protobuf specifications
 

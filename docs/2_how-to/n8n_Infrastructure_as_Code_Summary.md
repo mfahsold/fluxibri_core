@@ -4,8 +4,6 @@ summary: "Summary of n8n + KubeAI integration with pre-configured credentials vi
 updated: 2025-11-18
 ---
 
-# n8n Local Models Setup (Infrastructure-as-Code Complete)
-
 ## ✅ What Was Done
 
 Migrated n8n + KubeAI integration from manual UI credential creation to infrastructure-as-code approach using ConfigMap.
@@ -18,14 +16,16 @@ Migrated n8n + KubeAI integration from manual UI credential creation to infrastr
    - Credentials auto-populate in n8n UI after deployment
 
 2. **Rewrote Documentation**:
-   - `docs/how-to/n8n_Add_Local_Models_UI_Guide.md` - Complete guide (infrastructure-as-code first)
-   - `docs/how-to/n8n_Local_Models_Quick_Start.md` - 30-second setup (ConfigMap-based)
-   - `docs/how-to/n8n_KubeAI_Endpoint_Configuration.md` - Updated to reference ConfigMap approach
-  - `docs/how-to/n8n_Setup.md` - Adds architecture overview, env matrix, queue-mode/observability guidance for Compose and K3s
+
+    - `docs/2_how-to/n8n_Add_Local_Models_UI_Guide.md` - Complete guide (infrastructure-as-code first)
+    - `docs/2_how-to/n8n_Local_Models_Quick_Start.md` - 30-second setup (ConfigMap-based)
+    - `docs/2_how-to/n8n_KubeAI_Endpoint_Configuration.md` - Updated to reference ConfigMap approach
+    - `docs/2_how-to/n8n_Setup.md` - Adds architecture overview, env matrix, queue-mode/observability guidance for Compose and K3s
 
 3. **Old Documentation** (archived for reference):
-   - `docs/how-to/n8n_Add_Local_Models_UI_Guide_OLD.md` - Manual UI credential creation guide
-   - `docs/how-to/n8n_Local_Models_Quick_Start_OLD.md` - Old quick start with manual setup
+
+    - `docs/7_archive/_legacy_backup/how-to/n8n_Add_Local_Models_UI_Guide_OLD.md` - Manual UI credential creation guide
+    - `docs/7_archive/_legacy_backup/how-to/n8n_Local_Models_Quick_Start_OLD.md` - Old quick start with manual setup
 
 ---
 
@@ -47,7 +47,7 @@ kubectl logs -f deployment/n8n -n kubeai-system | grep -i credential
 
 ### Verification
 
-1. **Open n8n UI**: https://n8n.fluxibri.lan
+1. **Open n8n UI**: <https://n8n.fluxibri.lan>
 2. **Check Credentials**: Navigate to Credentials menu (top right)
 3. **Expected Result**: See "KubeAI Local Models" (OpenAI API type)
 4. **Click credential** → Verify Base URL: `http://kubeai.kubeai-system.svc.cluster.local/openai/v1`
@@ -185,7 +185,7 @@ kubectl exec -it deployment/n8n -n kubeai-system -- env | grep CREDENTIALS_OVERW
 **Technical References**:
 
 - [n8n Official Docs: Credentials Environment Variables](https://docs.n8n.io/hosting/configuration/environment-variables/credentials/)
-- [KubeAI Quick Reference](../deploy/KubeAI_Quick_Reference.md)
+- [KubeAI Quick Reference](./deploy/KubeAI_Quick_Reference.md)
 - [Fluxibri n8n Setup Guide](./n8n_Setup.md)
 
 ---
@@ -194,15 +194,15 @@ kubectl exec -it deployment/n8n -n kubeai-system -- env | grep CREDENTIALS_OVERW
 
 **vs Manual UI Credential Creation**:
 
-| Aspect | Infrastructure-as-Code | Manual UI Creation |
-|--------|------------------------|---------------------|
-| **Version Control** | ✅ ConfigMap tracked in git | ❌ Stored in n8n database only |
+| Aspect               | Infrastructure-as-Code           | Manual UI Creation                       |
+| -------------------- | -------------------------------- | ---------------------------------------- |
+| **Version Control**  | ✅ ConfigMap tracked in git       | ❌ Stored in n8n database only            |
 | **Team Consistency** | ✅ All developers use same config | ❌ Each developer creates own credentials |
-| **Deployment Speed** | ✅ Instant (`kubectl apply`) | ❌ Manual clicking for each environment |
-| **Auditability** | ✅ Git history shows changes | ❌ No audit trail |
-| **Rollback** | ✅ `git revert` + `kubectl apply` | ❌ Manual deletion/recreation |
-| **CI/CD Ready** | ✅ Automated deployment | ❌ Manual intervention required |
-| **Documentation** | ✅ Config file is documentation | ❌ Separate docs needed |
+| **Deployment Speed** | ✅ Instant (`kubectl apply`)      | ❌ Manual clicking for each environment   |
+| **Auditability**     | ✅ Git history shows changes      | ❌ No audit trail                         |
+| **Rollback**         | ✅ `git revert` + `kubectl apply` | ❌ Manual deletion/recreation             |
+| **CI/CD Ready**      | ✅ Automated deployment           | ❌ Manual intervention required           |
+| **Documentation**    | ✅ Config file is documentation   | ❌ Separate docs needed                   |
 
 **Production Recommendation**: Always use ConfigMap for production credentials. Manual UI creation only for temporary testing/debugging.
 
@@ -219,15 +219,15 @@ This flow keeps laptop labs and the production cluster in sync without duplicati
 
 ## 🧭 Compose vs K3s Parity Map
 
-| Concern | Compose (automation profile) | K3s |
-|---------|------------------------------|-----|
-| Config source | `.env` + `.env.local` | `deploy/k3s/n8n-config.yaml` |
-| Secrets | `.env.local` (gitignored) | `n8n-secret`, `n8n-postgres-secret` |
-| Credential overwrites | `.env.local` `CREDENTIALS_OVERWRITE_DATA` | ConfigMap `CREDENTIALS_OVERWRITE_DATA` |
-| Queue mode | `N8N_EXECUTIONS_MODE=queue` + worker service in compose file | Same env, second Deployment with `command: worker` |
-| Redis endpoint | `redis://redis:6379/0` (compose network) | `redis://redis.n8n.svc:6379/0` (cluster DNS) |
-| Observability | `N8N_METRICS=true` + Traefik scrape | ServiceMonitor scraping `/metrics` |
-| Backups | `./backups/n8n/` via volume mounts | PVC snapshot + `pg_dump` CronJob |
+| Concern               | Compose (automation profile)                                 | K3s                                                |
+| --------------------- | ------------------------------------------------------------ | -------------------------------------------------- |
+| Config source         | `.env` + `.env.local`                                        | `deploy/k3s/n8n-config.yaml`                       |
+| Secrets               | `.env.local` (gitignored)                                    | `n8n-secret`, `n8n-postgres-secret`                |
+| Credential overwrites | `.env.local` `CREDENTIALS_OVERWRITE_DATA`                    | ConfigMap `CREDENTIALS_OVERWRITE_DATA`             |
+| Queue mode            | `N8N_EXECUTIONS_MODE=queue` + worker service in compose file | Same env, second Deployment with `command: worker` |
+| Redis endpoint        | `redis://redis:6379/0` (compose network)                     | `redis://redis.n8n.svc:6379/0` (cluster DNS)       |
+| Observability         | `N8N_METRICS=true` + Traefik scrape                          | ServiceMonitor scraping `/metrics`                 |
+| Backups               | `./backups/n8n/` via volume mounts                           | PVC snapshot + `pg_dump` CronJob                   |
 
 Refer back to `n8n_Setup.md` whenever a knob differs; if it is not listed here, the value should stay identical across runtimes.
 

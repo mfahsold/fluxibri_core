@@ -162,9 +162,9 @@ HEALTH_CHECK_INTERVAL=30s
 
 -   **Full Architecture:**
     `docs/how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
--   **Setup Guide:** `docs/how-to/deploy/Phase1_Complete_Summary.md`
+-   **Setup Guide:** `docs/7_archive/work_logs/Phase1_Complete_Summary.md`
 -   **Implementation Plan:**
-    `docs/how-to/deploy/Phase1_Implementation_Checklist.md`
+    `docs/7_archive/deprecated_plans/Phase1_Implementation_Checklist.md`
 -   **Quick Start:** This README
 
 ------------------------------------------------------------------------

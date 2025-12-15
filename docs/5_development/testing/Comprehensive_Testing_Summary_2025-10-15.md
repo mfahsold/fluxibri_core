@@ -61,7 +61,7 @@ test suites.
   Worker registration   0% (bad cert)            100%          **∞**
   Inference latency     120+ seconds (timeout)   6-7 seconds   **20×**
 
-**Documentation**: `docs/2_how-to/guides/Stack_Fixes_2025-10-15.md`
+**Documentation**: `docs/7_archive/fixes/Stack_Fixes_2025-10-15.md`
 
 ------------------------------------------------------------------------
 

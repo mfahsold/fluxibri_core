@@ -1,10 +1,8 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed AI infrastructure.
-updated: 2025-12-03
+updated: 2025-12-15
 ---
-
-# Fluxibri Product Requirements Document
 
 ## 1. Executive Summary
 
@@ -13,9 +11,11 @@ updated: 2025-12-03
 **Vision:** Enable "Hummingbird Flocks" – decentralized, energy-efficient clusters of heterogeneous hardware (Servers, Laptops, Edge Devices) that collaborate to provide production-grade AI services (RAG, Inference, Agents) completely offline or via secure mesh networking.
 
 **Core Value Proposition:**
-1.  **Sovereignty:** 100% Self-Hosted. No SaaS dependencies. Built-in Headscale VPN.
-2.  **Sustainability:** Energy-aware scheduling that prefers renewable power.
-3.  **Simplicity:** "Git clone to RAG" in <15 minutes via TUI and automated K3s setup.
+
+1. **Sovereignty:** 100% self-hosted runtime by default; mesh networking via Tailscale initially (Headscale as an optional self-hosted control plane).
+2. **Sustainability:** Energy-aware scheduling that prefers renewable power.
+3. **Simplicity:** "Git clone to RAG" in <15 minutes via TUI and automated K3s setup.
+4. **Efficiency:** Shared, cluster-wide model cache so large artifacts are downloaded once and reused everywhere.
 
 ## 2. Problem Statement & Market Context
 
@@ -27,29 +27,43 @@ updated: 2025-12-03
 
 ## 3. Core Architecture
 
-The Fluxibri stack is built on four pillars:
+The Fluxibri stack is built on five pillars:
 
-1.  **Compute & Inference (KubeAI):** Kubernetes-native orchestration of inference servers (vLLM, Ollama) with multi-tier routing (Micro/Small/Big/Reasoning).
-2.  **Knowledge & Retrieval (Warp-Core):** High-performance vector store with GPU-accelerated decoding and advanced compression (Adaptive Epsilon, PQ Cache).
-3.  **Networking & Security (Headscale):** Built-in WireGuard control plane for Zero Trust mesh networking between nodes and clients.
-4.  **Energy & Scheduling (Honey Badger):** Intelligent workload placement based on real-time grid carbon intensity and local solar production.
+
+1. **Compute & Inference (KubeAI):** Kubernetes-native orchestration of inference servers (vLLM, Ollama) with multi-tier routing (Micro/Small/Big/Reasoning) and scale-to-zero for large GPU models.
+2. **Knowledge & Retrieval (Warp-Core):** High-performance vector store with GPU-accelerated decoding and advanced compression (Adaptive Epsilon, PQ Cache).
+3. **Networking & Security (Tailscale → Headscale):** Mesh networking via Tailscale initially; Headscale as the self-hosted control plane option for full sovereignty.
+4. **Energy & Scheduling (Honey Badger):** Intelligent workload placement based on real-time grid carbon intensity and local solar production.
+5. **Shared Storage (Model Store):** RWX shared `/models` artifact store (e.g. NFS) for GGUF and other heavy model files.
 
 ## 4. Detailed Requirements & Research Context
 
 ### 4.1 Inference & Reasoning
+
 *Context: The industry is shifting from simple "Chat" to "Reasoning" models (System 2). DeepSeek-R1 and OpenAI o1 demonstrate that test-time compute scales better than model size for complex tasks.*
 
 **Requirements:**
+
 - [x] **KubeAI Gateway:** OpenAI-compatible endpoint aggregating all worker tiers.
 - [x] **Multi-Tier Routing:** Automatic routing based on task complexity (Micro for chat, Big for reasoning).
+- [x] **Shared Model Cache:** Cluster-wide shared storage for heavy model artifacts (e.g. GGUF) so models are fetched once and reused.
+- [x] **Prefetch Workflow:** A repeatable way to pre-download large models into the shared cache (Job-based) before enabling an inference deployment.
+- [ ] **Dynamic Resource Adaptation:** Routing and scheduling react gracefully as CPU/GPU workers appear/disappear (health, registration, capacity changes).
+- [ ] **Tier Baselines:**
+  - **Small (CPU):** Always-on default model available everywhere.
+  - **Mid (Multimodal):** Runs on Jetson-capable nodes or larger CPU workers.
+  - **Big (GPU):** Requires ~20GB VRAM-class GPUs; enabled on-demand.
+- [ ] **Scale-to-Zero Big Models:** A documented operational pattern to scale big GPU model deployments `0→1` (and back) to avoid idle GPU burn and to prevent VRAM contention.
 - [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1, Qwen-2.5-Math) with extended output token limits.
 - [ ] **Speculative Decoding:** Draft models (Micro) accelerating target models (Small/Big) to reduce latency.
 - [ ] **Petals Integration:** Optional swarm routing for running 70B+ models on consumer hardware.
 
 ### 4.2 Retrieval & Knowledge (RAG)
+
 *Context: "Contextual Retrieval" (Anthropic) and "GraphRAG" (Microsoft) are redefining RAG. Simple semantic search is being replaced by hybrid approaches (Dense + Sparse + Graph).*
 
 **Requirements:**
+
 - [x] **Warp-Core Engine:** MP4-encoded embeddings with Adaptive Epsilon search (Phase 14).
 - [x] **Distributed Embedding:** Load-balanced embedding workers on the cluster.
 - [ ] **Contextual Indexing:** Pre-processing pipeline (via `langchaingo` custom transformer) that prepends document context to chunks.
@@ -69,17 +83,21 @@ The Fluxibri stack is built on four pillars:
 - [ ] **Headscale (Future):** Self-hosted control plane for full sovereignty when required.
 
 ### 4.4 Energy & Sustainability
+
 *Context: "Carbon-Aware Computing" is moving from niche to standard (Green Software Foundation). Grid intensity APIs (ElectricityMaps, WattTime) enable smart scheduling.*
 
 **Requirements:**
+
 - [ ] **Honey Badger Service:** Ingests real-time data from local solar inverters (Modbus/MQTT) and grid APIs (via `electricity-maps-go`).
 - [ ] **Carbon-Aware Scheduler:** K8s scheduler plugin (inspired by `kube-green`) that delays batch jobs to green windows.
 - [ ] **Power Capping:** Dynamic TDP adjustment of GPUs based on available power budget.
 
 ### 4.5 Observability & Operations
+
 *Context: eBPF allows deep visibility without sidecars. OpenTelemetry is the unified standard for traces, metrics, and logs.*
 
 **Requirements:**
+
 - [x] **TUI Management:** Terminal-based dashboard for stack control and basic monitoring.
 - [x] **Prometheus/Grafana:** Pre-configured dashboards for KubeAI, Warp-Core, and Hardware metrics.
 - [ ] **Distributed Tracing:** OpenTelemetry integration to trace a request from CLI → Gateway → Embedder → Vector DB → LLM.
@@ -87,20 +105,27 @@ The Fluxibri stack is built on four pillars:
 ## 5. Roadmap
 
 ### Phase 1: Foundation (Current)
+
 *Goal: Stable, Sovereign, Connected.*
+
 - [x] K3s Cluster Setup & KubeAI Integration.
+- [x] Shared RWX model cache ("download once, run anywhere").
 - [x] Warp-Core Vector Store (Basic).
 - [x] **Tailscale Mesh:** Zero Trust networking via Tailscale SaaS (Headscale as future self-hosted option).
 - [ ] **Basic RAG:** End-to-end document chat with standard embeddings.
 
 ### Phase 2: Intelligence & Efficiency (Q1 2026)
+
 *Goal: Smarter Models, Greener Compute.*
+
 - [ ] **Reasoning Models:** Integrate DeepSeek-R1 / Qwen-Coder for complex tasks.
 - [ ] **Contextual Retrieval:** Upgrade indexing pipeline.
 - [ ] **Honey Badger:** First version of solar-aware scheduling.
 
 ### Phase 3: Advanced Capabilities (Q2 2026)
+
 *Goal: Multimodal & Agentic.*
+
 - [ ] **Multimodal RAG:** Indexing images and charts (ColPali / ViT).
 - [ ] **Agentic Workflows:** n8n integration for multi-step autonomous tasks.
 - [ ] **GraphRAG:** Knowledge graph layer for deep insights.
@@ -117,9 +142,9 @@ The Fluxibri stack is built on four pillars:
 
 ## 7. Anti-Goals (What we are NOT)
 
--   ❌ **Not a SaaS Wrapper:** We don't just wrap OpenAI APIs. We run models locally.
--   ❌ **Not a Cloud Hybrid:** We don't burst to AWS/Azure. We stay on your hardware.
--   ❌ **Not a General Purpose K8s Distro:** We are hyper-optimized for AI workloads.
+- ❌ **Not a SaaS Wrapper:** We don't just wrap OpenAI APIs. We run models locally.
+- ❌ **Not a Cloud Hybrid:** We don't burst to AWS/Azure. We stay on your hardware.
+- ❌ **Not a General Purpose K8s Distro:** We are hyper-optimized for AI workloads.
 
 ---
 *The hummingbird flock manages its own nest.*

@@ -251,7 +251,7 @@ $ ./fluxibri up
     secrets and machine state out of version control.
     citeturn2search5
 -   Detailed key-by-key placement recommendations live in
-    `docs/2_how-to/guides/Config_Defaults_Proposal_2025-10-20.md` and
+    `docs/7_archive/analysis/Config_Defaults_Proposal_2025-10-20.md` and
     should be consulted before trimming `.env`.
 
 ``` bash

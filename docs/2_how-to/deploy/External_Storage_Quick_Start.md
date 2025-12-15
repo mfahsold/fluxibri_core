@@ -93,7 +93,7 @@ ls -lh /mnt/fluxibri/fluxibri/models/
 ✅ Stack deploys successfully  
 
 ## Full Details
-See `docs/how-to/deploy/External_Storage_Setup_Plan.md` for:
+See `docs/7_archive/deprecated_plans/External_Storage_Setup_Plan.md` for:
 - Complete rationale (why ext4, not NTFS/exFAT/Btrfs)
 - Risk assessment and rollback procedures
 - Capacity planning (10+ years at current growth)

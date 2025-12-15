@@ -25,6 +25,14 @@ All notable changes to this project will be documented in this file.
     - Added `scripts/inference/llama_vulkan_run.sh` and `docs/2_how-to/GPU_Vulkan_LlamaCpp_Quickstart.md`.
     - Added `docs/2_how-to/Cluster_Shared_NFS_Model_Store.md` for shared cluster model caching + prefetch.
 
+- **Docs: PRD aligned with tiered KubeAI strategy** (2025-12-15)
+    - Updated `docs/6_business/Product_Requirements_Document.md` to reflect shared model caching, tier baselines, and scale-to-zero big GPU model operation.
+
+- **Docs: archived legacy plans/research/fix notes** (2025-12-15)
+    - Moved dated plans, session summaries, research notes, audits, and fix writeups from `docs/2_how-to/guides/` into `docs/7_archive/`.
+    - Updated internal references to point at the new archive locations.
+    - Replaced `docs/2_how-to/guides/README.md` with a minimal, accurate index and archive pointers.
+
 - **Refactor: AGENTS.md drastically simplified** (2025-12-04)
     - Reduced from 730 to ~150 lines (80% reduction)
     - Removed outdated Docker Compose/CLI workflows (quickstart.sh, fluxibri ask)
