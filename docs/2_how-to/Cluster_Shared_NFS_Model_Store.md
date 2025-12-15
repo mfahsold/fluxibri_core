@@ -36,9 +36,19 @@ nano config.env
 
 ## Initialize directory layout
 
+Prereqs (on every node that will mount the PVC):
+
+- Install NFS mount helpers: `sudo apt install -y nfs-common`
+- Ensure the node can reach `NFS_SERVER` on port `2049/tcp` (NFS):
+  - `ping -c 2 <NFS_SERVER>`
+  - `nc -zvw2 <NFS_SERVER> 2049`
+
 ```bash
 # Jobs have an immutable pod template; if the YAML changes, re-running requires delete+recreate.
 scripts/k3s/models/init_shared_model_dirs.sh
+
+# If only some nodes can reach the NFS server, force scheduling onto those nodes:
+# scripts/k3s/models/init_shared_model_dirs.sh --node-selector fluxibri.io/nfs-models=true
 
 # (manual alternative)
 # kubectl -n kubeai-system delete job model-storage-init --ignore-not-found
@@ -61,6 +71,9 @@ Use the Kubernetes job helper (downloads once into the RWX PVC):
 scripts/k3s/models/prefetch_gguf_to_shared_models.sh \
   --url "<https://.../model.gguf>" \
   --dest "qwen2.5-32b-instruct/q4_k_m/model.gguf"
+
+# If only some nodes can reach the NFS server:
+#   --node-selector fluxibri.io/nfs-models=true
 ```
 
 The file ends up at:

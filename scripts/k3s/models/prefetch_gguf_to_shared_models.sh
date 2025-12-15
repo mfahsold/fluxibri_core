@@ -17,6 +17,7 @@ Options:
   --sha256     Optional expected sha256
   --namespace  Namespace (default: kubeai-system)
   --pvc        PVC name (default: shared-models-cache)
+  --node-selector Optional nodeSelector as key=value (e.g. fluxibri.io/nfs-models=true)
 
 Examples:
   scripts/k3s/models/prefetch_gguf_to_shared_models.sh \
@@ -30,6 +31,7 @@ pvc=shared-models-cache
 url=
 dest=
 sha256=
+node_selector=
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -39,6 +41,7 @@ while [[ $# -gt 0 ]]; do
     --url) url=$2; shift 2 ;;
     --dest) dest=$2; shift 2 ;;
     --sha256) sha256=$2; shift 2 ;;
+    --node-selector) node_selector=$2; shift 2 ;;
     *) echo "error: unknown arg: $1" >&2; usage; exit 2 ;;
   esac
 done
@@ -57,6 +60,25 @@ fi
 job_suffix=$(echo "${dest}" | tr '[:upper:]/._' '[:lower:]---' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//; s/-+$//' | cut -c1-40)
 job_name="prefetch-gguf-${job_suffix}"
 
+node_selector_yaml=""
+if [[ -n ${node_selector} ]]; then
+  if [[ ${node_selector} != *"="* ]]; then
+    echo "error: --node-selector must be key=value" >&2
+    exit 2
+  fi
+  node_key=${node_selector%%=*}
+  node_value=${node_selector#*=}
+  if [[ -z ${node_key} || -z ${node_value} ]]; then
+    echo "error: --node-selector must be key=value" >&2
+    exit 2
+  fi
+  node_selector_yaml=$(cat <<EOF
+      nodeSelector:
+        ${node_key}: "${node_value}"
+EOF
+)
+fi
+
 cat <<YAML | kubectl apply -f -
 apiVersion: batch/v1
 kind: Job
@@ -67,7 +89,7 @@ spec:
   backoffLimit: 2
   template:
     spec:
-      restartPolicy: Never
+${node_selector_yaml}      restartPolicy: Never
       containers:
         - name: fetch
           image: curlimages/curl:8.6.0
