@@ -406,7 +406,7 @@ Assistant: "Docker is a containerization platform..."
           [Tier: micro | Latency: 2.1s | Tokens: 87]
 ```
 
-**Implementation:** See `docs/how-to/develop/Create_Custom_Fluxibri_Tools.md` (to be created)
+**Implementation:** Custom tool guide (TBD)
 
 ---
 
@@ -620,7 +620,7 @@ Install these first for immediate productivity:
 
 ## Creating Custom Fluxibri Tools (Advanced)
 
-See dedicated guide: `docs/how-to/develop/Create_Custom_Fluxibri_Tools.md`
+See dedicated guide: Custom tool guide (TBD)
 
 **Custom tool ideas:**
 1. **Tier Monitor** - Show which tier handled query

@@ -484,7 +484,7 @@ ls -lh models/llama/mistral-7b-instruct-q4_k_m.gguf
 -   **Phase 1 Implementation:**
     `docs/7_archive/work_logs/Phase1_Complete_Summary.md`
 -   **Architecture Guide:**
-    `docs/how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
+    `docs/2_how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
 -   **llama.cpp:** https://github.com/ggerganov/llama.cpp
 -   **ax-llm:** https://github.com/AXERA-TECH/ax-llm
 -   **AXERA-TECH:** https://www.axera.tech/

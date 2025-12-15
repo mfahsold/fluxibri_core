@@ -24,13 +24,13 @@ That's it! Everything is configured automatically.
 
 ### ✅ No Manual Steps Required
 
-| Component | Configuration | Location |
-|-----------|---------------|----------|
-| **SearxNG** | Optimized engines, weights, parallel processing | `deploy/compose/searxng/settings.yml` |
-| **Open WebUI** | RAG, web search, context length, chunking | `deploy/k3s/bases/openwebui/openwebui-config-seed.json` (Kustomize) + `docker-compose.yml` (legacy) |
-| **Intelligent Search** | Query classification, parallel execution | Go code + Docker env |
-| **System Prompts** | Research-backed templates | `deploy/configs/system_prompts_rag.md` |
-| **Environment** | All optimal defaults | `.env.example` → `.env` |
+| Component              | Configuration                                   | Location                                                                                            |
+| ---------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **SearxNG**            | Optimized engines, weights, parallel processing | `deploy/compose/searxng/settings.yml`                                                               |
+| **Open WebUI**         | RAG, web search, context length, chunking       | `deploy/k3s/bases/openwebui/openwebui-config-seed.json` (Kustomize) + `docker-compose.yml` (legacy) |
+| **Intelligent Search** | Query classification, parallel execution        | Go code + Docker env                                                                                |
+| **System Prompts**     | Research-backed templates                       | `deploy/configs/system_prompts_rag.md`                                                              |
+| **Environment**        | All optimal defaults                            | `.env.example` → `.env`                                                                             |
 
 ### 🎯 Zero Configuration Features
 
@@ -608,8 +608,8 @@ make quick-start
 
 ## References
 
-- **Quick Start**: `docs/how-to/deploy/SearxNG_Quick_Start.md`
-- **Full Guide**: `docs/how-to/Intelligent_Search_Integration_Guide.md`
+- **Quick Start**: `docs/2_how-to/deploy/SearxNG_Quick_Start.md`
+- **Full Guide**: `docs/2_how-to/Intelligent_Search_Integration_Guide.md`
 - **System Prompts**: `deploy/configs/system_prompts_rag.md`
 - **Environment Variables**: `.env.example`
 

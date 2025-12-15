@@ -57,13 +57,23 @@ curl -s http://localhost:8127/health | jq .
     │   ├── selector.go            ← Priority routing + circuit breaker
     │   ├── axera_npu.go          ← AX8850 backend (skeleton)
     │   └── llamacpp_fallback.go  ← llama.cpp backend (complete)
-    ├── docs/how-to/deploy/
-    │   ├── Fluxibri_Axera_Hybrid_Worker.md      ← Full architecture guide
-    │   ├── Phase1_Complete_Summary.md           ← This phase summary
-    │   └── Phase1_Implementation_Checklist.md   ← QA checklist
+    ├── docs/2_how-to/deploy/
+    │   └── Fluxibri_Axera_Hybrid_Worker.md      ← Full architecture guide
+    ├── docs/7_archive/work_logs/
+    │   └── Phase1_Complete_Summary.md           ← Phase 1 summary (archived)
+    ├── docs/7_archive/deprecated_plans/
+    │   └── Phase1_Implementation_Checklist.md   ← Phase 1 QA checklist (archived)
     └── scripts/deploy/
         ├── setup_hybrid_worker.sh               ← Quick setup
         └── test_hybrid_worker_build.sh          ← Build verification
+
+------------------------------------------------------------------------
+
+## Documentation Paths (Current)
+
+- Full guide: `docs/2_how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
+- Phase 1 summary (archived): `docs/7_archive/work_logs/Phase1_Complete_Summary.md`
+- Phase 1 checklist (archived): `docs/7_archive/deprecated_plans/Phase1_Implementation_Checklist.md`
 
 ------------------------------------------------------------------------
 
@@ -161,7 +171,7 @@ HEALTH_CHECK_INTERVAL=30s
 # # Documentation
 
 -   **Full Architecture:**
-    `docs/how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
+    `docs/2_how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
 -   **Setup Guide:** `docs/7_archive/work_logs/Phase1_Complete_Summary.md`
 -   **Implementation Plan:**
     `docs/7_archive/deprecated_plans/Phase1_Implementation_Checklist.md`

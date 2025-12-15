@@ -6,7 +6,7 @@ updated: 2025-11-11
 
 > **Legacy Notice (2025-11-11):** This plan documents the retired
 > llm-d-based workflow. Use
-> `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md#43-verify-kubeai-distributed-orchestration`
+> `docs/1_tutorials/complete_setup_guide.md#43-verify-kubeai-distributed-orchestration`
 > plus `tests/integration/streaming_test.go` for the active KubeAI
 > validation steps. Keep this file only for archaeology and debugging
 > legacy deployments.

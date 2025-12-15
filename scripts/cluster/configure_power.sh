@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # Configuration
 INVENTORY_FILE="$(dirname "$0")/inventory.csv"
@@ -19,6 +19,23 @@ if [ ! -f "$INVENTORY_FILE" ]; then
     exit 1
 fi
 
+# Ensure tools needed for wake-on-lan are present.
+ensure_packages() {
+    local IP=$1
+    local USER=$2
+    local HOST=$3
+
+    log_info "  - Installing required packages (wakeonlan, ethtool)..."
+    # NOTE: keep this best-effort; some nodes may not have apt (or may be offline).
+    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+        "if command -v apt-get >/dev/null 2>&1; then \
+            sudo -n apt-get update -qq && \
+            sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wakeonlan ethtool; \
+         else \
+            echo 'apt-get not found'; \
+         fi" 2>/dev/null || log_warn "    Failed to install packages on $HOST (maybe no sudo -n or no apt?)"
+}
+
 # Function to configure a single node
 configure_node() {
     local IP=$1
@@ -27,45 +44,66 @@ configure_node() {
 
     log_info "Configuring power settings for $HOST ($IP)..."
 
+    ensure_packages "$IP" "$USER" "$HOST"
+
     # 1. Disable Systemd Sleep Targets
     log_info "  - Disabling systemd sleep targets..."
-    ssh -t "$USER@$IP" "sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target" 2>/dev/null || log_warn "    Failed to mask sleep targets on $HOST"
+    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+        "sudo -n systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target" \
+        2>/dev/null || log_warn "    Failed to mask sleep targets on $HOST"
 
     # 2. Configure logind.conf (HandleLidSwitch=ignore, IdleAction=ignore)
     log_info "  - Configuring logind.conf..."
-    ssh -t "$USER@$IP" "sudo sed -i 's/^#*HandleLidSwitch=.*/HandleLidSwitch=ignore/' /etc/systemd/logind.conf && \
-                        sudo sed -i 's/^#*IdleAction=.*/IdleAction=ignore/' /etc/systemd/logind.conf && \
-                        sudo systemctl restart systemd-logind" 2>/dev/null || log_warn "    Failed to update logind.conf on $HOST"
+    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+        "sudo -n sed -i 's/^#*HandleLidSwitch=.*/HandleLidSwitch=ignore/' /etc/systemd/logind.conf && \
+         sudo -n sed -i 's/^#*IdleAction=.*/IdleAction=ignore/' /etc/systemd/logind.conf && \
+         sudo -n systemctl restart systemd-logind" \
+        2>/dev/null || log_warn "    Failed to update logind.conf on $HOST"
 
     # 3. Disable GNOME Power Settings (if applicable)
     log_info "  - Checking for GNOME settings..."
-    ssh -t "$USER@$IP" "if command -v gsettings >/dev/null; then \
-                        export DISPLAY=:0; \
-                        gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-timeout 0 2>/dev/null; \
-                        gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-timeout 0 2>/dev/null; \
-                        echo '    GNOME power settings updated.'; \
-                        else echo '    GNOME not found, skipping.'; fi" 2>/dev/null
+    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+        "if command -v gsettings >/dev/null 2>&1; then \
+            export DISPLAY=:0; \
+            gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-timeout 0 2>/dev/null || true; \
+            gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-timeout 0 2>/dev/null || true; \
+            echo '    GNOME power settings updated.'; \
+         else \
+            echo '    GNOME not found, skipping.'; \
+         fi" 2>/dev/null || true
 
     # 4. Enable Wake-on-LAN (WoL)
     log_info "  - Enabling Wake-on-LAN..."
-    # Find primary interface
-    IFACE=$(ssh "$USER@$IP" "ip -o -4 route show to default | awk '{print \$5}' | head -n1")
+    # Prefer physical Ethernet interfaces (en*/eth*), even if WiFi is the default route.
+    IFACE=$(ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+        "ls -1 /sys/class/net 2>/dev/null | grep -Ei '^(en|eth)' | head -n1 || true")
     if [ -z "$IFACE" ]; then
-        log_warn "    Could not determine primary interface for $HOST"
+        # Fallback: use default-route interface if it exists.
+        IFACE=$(ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+            "ip -o -4 route show to default 2>/dev/null | awk '{print \$5}' | head -n1 || true")
+    fi
+
+    if [ -z "$IFACE" ]; then
+        log_warn "    Could not determine a network interface for $HOST"
     else
         log_info "    Primary interface: $IFACE"
         
         # Check for WoL support (look for 'g' in Supports Wake-on)
         # We run grep remotely to handle the output there
-        if ssh -t "$USER@$IP" "sudo ethtool $IFACE 2>/dev/null | grep -q 'Supports Wake-on:.*g'" 2>/dev/null; then
+        if ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+            "sudo -n ethtool $IFACE 2>/dev/null | grep -q 'Supports Wake-on:.*g'" \
+            2>/dev/null; then
             log_info "    Interface $IFACE supports Wake-on-LAN."
             
             # Enable WoL immediately
-            ssh -t "$USER@$IP" "sudo ethtool -s $IFACE wol g" 2>/dev/null || log_warn "    Failed to enable WoL on $IFACE"
+            ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+                "sudo -n ethtool -s $IFACE wol g" \
+                2>/dev/null || log_warn "    Failed to enable WoL on $IFACE"
 
             # Persist WoL via systemd service
             log_info "    Creating persistent WoL service..."
-            ssh -t "$USER@$IP" "cat <<SERVICE | sudo tee /etc/systemd/system/wol@.service >/dev/null
+            ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+                "cat <<SERVICE | sudo -n tee /etc/systemd/system/wol@.service >/dev/null
 [Unit]
 Description=Wake-on-LAN for %i
 Requires=network.target
@@ -79,7 +117,15 @@ Type=oneshot
 WantedBy=multi-user.target
 SERVICE
 "
-            ssh -t "$USER@$IP" "sudo systemctl enable wol@$IFACE && sudo systemctl start wol@$IFACE" 2>/dev/null || log_warn "    Failed to enable persistent WoL service"
+
+            ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" \
+                "sudo -n systemctl daemon-reload && sudo -n systemctl enable wol@$IFACE && sudo -n systemctl start wol@$IFACE" \
+                2>/dev/null || log_warn "    Failed to enable persistent WoL service"
+
+            MAC=$(ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$USER@$IP" "cat /sys/class/net/$IFACE/address 2>/dev/null || true" 2>/dev/null || true)
+            if [ -n "${MAC:-}" ]; then
+                log_info "    WoL MAC for $HOST ($IFACE): $MAC"
+            fi
         else
             log_warn "    Interface $IFACE does not support Wake-on-LAN (likely WiFi or virtual)."
         fi

@@ -367,14 +367,14 @@ helm upgrade kubeai kubeai/kubeai \
 
 ## Summary: What Works Where
 
-| Feature | OpenWebUI | n8n | ComfyUI |
-|---------|-----------|-----|---------|
-| **Automatic Detection** | ❌ | ❌ | ✅ |
-| **Manual Filter** | ✅ | N/A | N/A |
-| **Workflow Monitoring** | ⚠️ | ✅ | N/A |
-| **Scale-from-Zero** | ✅ | ✅ | ❌ |
-| **GPU Dependency** | Some models | Some models | Yes |
-| **Works Offline** | Yes (CPU models) | Yes (API) | No |
+| Feature                 | OpenWebUI        | n8n         | ComfyUI |
+| ----------------------- | ---------------- | ----------- | ------- |
+| **Automatic Detection** | ❌                | ❌           | ✅       |
+| **Manual Filter**       | ✅                | N/A         | N/A     |
+| **Workflow Monitoring** | ⚠️                | ✅           | N/A     |
+| **Scale-from-Zero**     | ✅                | ✅           | ❌       |
+| **GPU Dependency**      | Some models      | Some models | Yes     |
+| **Works Offline**       | Yes (CPU models) | Yes (API)   | No      |
 
 ---
 
@@ -460,13 +460,13 @@ spec:
 
 ## Files Created
 
-| File | Purpose |
-|------|---------|
-| `scripts/check-model-availability.sh` | Health check for KubeAI LLM models |
-| `scripts/check-comfyui-availability.sh` | Health check for ComfyUI image generation |
-| `workflows/n8n-kubeai-model-monitor.json` | n8n workflow template for monitoring |
-| `docs/testing/CLUSTER_RESILIENCE_TESTING.md` | Comprehensive testing guide |
-| `docs/how-to/DYNAMIC_MODEL_AVAILABILITY_GUIDE.md` | This guide |
+| File                                                | Purpose                                   |
+| --------------------------------------------------- | ----------------------------------------- |
+| `scripts/check-model-availability.sh`               | Health check for KubeAI LLM models        |
+| `scripts/check-comfyui-availability.sh`             | Health check for ComfyUI image generation |
+| `workflows/n8n-kubeai-model-monitor.json`           | n8n workflow template for monitoring      |
+| `docs/testing/CLUSTER_RESILIENCE_TESTING.md`        | Comprehensive testing guide               |
+| `docs/2_how-to/DYNAMIC_MODEL_AVAILABILITY_GUIDE.md` | This guide                                |
 
 ---
 

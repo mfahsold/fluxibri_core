@@ -207,12 +207,12 @@ with examples. Make it as detailed as possible.
 
 ### For Each Prompt Category:
 
-| Metric | Micro Tier | Small Tier | Winner |
-|--------|------------|------------|--------|
-| **Average Latency** | ___ seconds | ___ seconds | - |
-| **Accuracy** | ___/10 | ___/10 | - |
-| **Completeness** | ___/10 | ___/10 | - |
-| **User Votes** | ___ wins | ___ wins | - |
+| Metric              | Micro Tier  | Small Tier  | Winner |
+| ------------------- | ----------- | ----------- | ------ |
+| **Average Latency** | ___ seconds | ___ seconds | -      |
+| **Accuracy**        | ___/10      | ___/10      | -      |
+| **Completeness**    | ___/10      | ___/10      | -      |
+| **User Votes**      | ___ wins    | ___ wins    | -      |
 
 ### Example Tracking Sheet:
 
@@ -373,7 +373,7 @@ kubectl port-forward -n kubeai-system svc/open-webui 3000:8080
 - **Open WebUI Arena Docs:** https://docs.openwebui.com/features/
 - **Fluxibri Tier Logic:** `docs/4_explanation/architecture/Multi_Backend_Strategy.md`
 - **RLHF Monitoring:** `scripts/monitor_rlhf_feedback.sh`
-- **Quick Wins Guide:** `docs/how-to/deploy/Open_WebUI_Quick_Wins_Phase_1_5.md`
+- **Quick Wins Guide:** `docs/7_archive/work_logs/Open_WebUI_Quick_Wins_Phase_1_5.md`
 
 ---
 

@@ -554,8 +554,8 @@ docker exec fluxibri-open-webui-1 env | grep RAG
 # ## Fluxibri Documentation
 
 -   **Architecture Plan**:
-    `docs/4_explanation/architecture/Energy_Aware_LLMD_Integration_Plan.md`
--   **Setup Guide**: `docs/how-to/deploy/OPEN_WEBUI_LOCAL_SETUP.md`
+    `docs/7_archive/legacy_llmd/architecture/Energy_Aware_LLMD_Integration_Plan.md`
+-   **Setup Guide**: `docs/2_how-to/deploy/OPEN_WEBUI_LOCAL_SETUP.md`
 -   **Config Pattern**:
     `docs/2_how-to/guides/Config_Pattern_Comparison.md`
 

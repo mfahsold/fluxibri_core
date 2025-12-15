@@ -70,15 +70,15 @@ This guide documents the intelligent web search integration for Fluxibri, featur
 
 Analyzes search queries using pattern matching to classify them into types:
 
-| Query Type | Patterns | Optimal Engines | Result Count |
-|-----------|----------|-----------------|--------------|
-| General | Default | Google, Bing, DuckDuckGo | 5 |
-| Technical | error, API, docker, k8s | Stack Overflow, GitHub, Docs | 10 |
-| Code | function, algorithm, example | GitHub, GitLab, Stack Overflow | 10 |
-| Package | npm, pypi, dependency | PyPI, NPM, DockerHub | 8 |
-| Academic | research, paper, study | Google Scholar, arXiv, PubMed | 15 |
-| News | latest, today, breaking | Google News, Bing News | 5 |
-| Local | location, near, map | OpenStreetMap, Google Maps | 5 |
+| Query Type | Patterns                     | Optimal Engines                | Result Count |
+| ---------- | ---------------------------- | ------------------------------ | ------------ |
+| General    | Default                      | Google, Bing, DuckDuckGo       | 5            |
+| Technical  | error, API, docker, k8s      | Stack Overflow, GitHub, Docs   | 10           |
+| Code       | function, algorithm, example | GitHub, GitLab, Stack Overflow | 10           |
+| Package    | npm, pypi, dependency        | PyPI, NPM, DockerHub           | 8            |
+| Academic   | research, paper, study       | Google Scholar, arXiv, PubMed  | 15           |
+| News       | latest, today, breaking      | Google News, Bing News         | 5            |
+| Local      | location, near, map          | OpenStreetMap, Google Maps     | 5            |
 
 **Example Classifications**:
 
@@ -347,13 +347,13 @@ RAG_TOP_K: "5"              # Focused results
 
 Key metrics exposed by the intelligent search system:
 
-| Metric | Description | Labels |
-|--------|-------------|--------|
-| `webresearch_search_total` | Total searches performed | `query_type`, `provider` |
-| `webresearch_search_duration_seconds` | Search duration | `query_type`, `provider` |
-| `webresearch_results_count` | Number of results | `query_type`, `provider` |
-| `webresearch_deduplication_ratio` | Duplicate removal rate | `query_type` |
-| `searxng_provider_quota` | SearxNG rate limits | `provider`, `metric` |
+| Metric                                | Description              | Labels                   |
+| ------------------------------------- | ------------------------ | ------------------------ |
+| `webresearch_search_total`            | Total searches performed | `query_type`, `provider` |
+| `webresearch_search_duration_seconds` | Search duration          | `query_type`, `provider` |
+| `webresearch_results_count`           | Number of results        | `query_type`, `provider` |
+| `webresearch_deduplication_ratio`     | Duplicate removal rate   | `query_type`             |
+| `searxng_provider_quota`              | SearxNG rate limits      | `provider`, `metric`     |
 
 ### Grafana Dashboard
 
@@ -553,12 +553,12 @@ Configure in Open WebUI Admin Panel → Models → System Prompt
 
 Typical performance on Raspberry Pi 5 (8GB):
 
-| Query Type | Search Time | Results | Memory |
-|-----------|-------------|---------|--------|
-| General | 1-2s | 5-8 | ~200MB |
-| Technical | 2-3s | 10-12 | ~250MB |
-| Academic | 4-6s | 12-15 | ~300MB |
-| Parallel (3 engines) | 2-3s | 20+ → 10 | ~350MB |
+| Query Type           | Search Time | Results  | Memory |
+| -------------------- | ----------- | -------- | ------ |
+| General              | 1-2s        | 5-8      | ~200MB |
+| Technical            | 2-3s        | 10-12    | ~250MB |
+| Academic             | 4-6s        | 12-15    | ~300MB |
+| Parallel (3 engines) | 2-3s        | 20+ → 10 | ~350MB |
 
 ## Future Enhancements
 
@@ -589,7 +589,7 @@ Typical performance on Raspberry Pi 5 (8GB):
 
 For issues or questions:
 - GitHub Issues: [fluxibri_core/issues](https://github.com/mfahsold/fluxibri_core/issues)
-- Documentation: `docs/how-to/`
+- Documentation: `docs/2_how-to/`
 - Logs: `docker logs fluxibri-orchestrator`
 
 ---

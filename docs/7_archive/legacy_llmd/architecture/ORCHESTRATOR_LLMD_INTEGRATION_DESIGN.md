@@ -5,7 +5,7 @@
 > production inference and **Petals** for experimental swarms. This document
 > is preserved for historical reference only. For the active design, see
 > `docs/2_how-to/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md` and the
-> legacy catalog at `docs/legacy/llm-d/README.md`.
+> legacy catalog at `docs/7_archive/legacy_llmd/README.md`.
 
 **Purpose**: Design document for integrating llm-d Gateway API into
 Fluxibri orchestrator

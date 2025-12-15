@@ -13,16 +13,16 @@ This document is the **Single Source of Truth** for the Fluxibri cluster archite
 
 The cluster consists of **6 physical nodes** connected via a Unifi network (`192.168.1.0/24`).
 
-| Hostname | IP Address | Role | Hardware | Architecture | Labels | Status |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **raspillm8850** | `192.168.1.11` | **Master** | Raspberry Pi 5 | `arm64` | `tier=control-plane`, `pool=pi` | ✅ Ready |
-| **codeaijetson-desktop** | `192.168.1.15` | Worker | NVIDIA Jetson | `arm64` | `tier=inference`, `pool=edge-gpu`, `accelerator=jetson` | ✅ Ready |
-| **codeai-fluxibriserver** | `192.168.1.16` | Worker | CPU/GPU Server | `amd64` | `tier=inference`, `pool=server`, `accelerator=cuda` | ✅ Ready |
-| **pi-worker-1** | `192.168.1.17` | Worker | Raspberry Pi | `arm64` | `tier=services`, `pool=pi` | ✅ Ready |
-| **codeai-worker-amd64** | `192.168.1.37` | Worker | Generic x86 | `amd64` | `tier=inference`, `pool=server`, `accelerator=cpu` | ✅ Ready |
-| **matthias-thinkpad** | `192.168.1.237` | **Hybrid** | ThinkPad T14s | `amd64` | `tier=dev`, `pool=laptop` | 🔄 Hybrid |
+| Hostname                  | IP Address      | Role       | Hardware       | Architecture | Labels                                                  | Status   |
+| :------------------------ | :-------------- | :--------- | :------------- | :----------- | :------------------------------------------------------ | :------- |
+| **raspillm8850**          | `192.168.1.11`  | **Master** | Raspberry Pi 5 | `arm64`      | `tier=control-plane`, `pool=pi`                         | ✅ Ready  |
+| **codeaijetson-desktop**  | `192.168.1.15`  | Worker     | NVIDIA Jetson  | `arm64`      | `tier=inference`, `pool=edge-gpu`, `accelerator=jetson` | ✅ Ready  |
+| **codeai-fluxibriserver** | `192.168.1.16`  | Worker     | CPU/GPU Server | `amd64`      | `tier=inference`, `pool=server`, `accelerator=cuda`     | ✅ Ready  |
+| **pi-worker-1**           | `192.168.1.17`  | Worker     | Raspberry Pi   | `arm64`      | `tier=services`, `pool=pi`                              | ✅ Ready  |
+| **codeai-worker-amd64**   | `192.168.1.37`  | Worker     | Generic x86    | `amd64`      | `tier=inference`, `pool=server`, `accelerator=cpu`      | ✅ Ready  |
+| **matthias-thinkpad**     | `192.168.1.237` | **Hybrid** | ThinkPad T14s  | `amd64`      | `tier=dev`, `pool=laptop`                               | 🔄 Hybrid |
 
-> **Note:** The node `matthias-thinkpad` operates in **Hybrid Mode**. It switches between "Cluster Worker" and "Local Master" roles depending on location. See `docs/how-to/dev/HYBRID_LAPTOP_WORKFLOW.md`.
+> **Note:** The node `matthias-thinkpad` operates in **Hybrid Mode**. It switches between "Cluster Worker" and "Local Master" roles depending on location. See `docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md`.
 
 > **Note:** The node `codeai-services-laptop` (old master name) has been deleted and should not appear in listings.
 
@@ -239,11 +239,11 @@ The Jetson node (`.15`) runs a Tegra kernel (5.15) which lacks full `nftables` s
 
 ## Node Inventory & Status
 
-| Role | Device | IP Address | K3s Status | Hardware | Primary Workloads |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Control** | ThinkPad X1 | 192.168.1.37 | Not in cluster | x86_64 | Management only |
-| **Master** | Raspberry Pi | 192.168.1.12 | ✅ Ready | ARM64, 8GB | K3s control plane, Grafana, Registry |
-| **Worker** | FluxibriServer | 192.168.1.215 | ✅ Ready | x86_64, 48GB, RTX 4090 | vLLM GPU inference, ComfyUI |
-| **Worker** | Pi Worker 1 | 192.168.1.220 | ✅ Ready | ARM64, ?GB | Prometheus, Ollama CPU models |
-| **Unused** | Jetson Nano | 192.168.1.155 | ❌ Not joined | ARM64, 4GB, Tegra GPU | Available for edge workloads |
+| Role        | Device         | IP Address    | K3s Status     | Hardware               | Primary Workloads                    |
+| :---------- | :------------- | :------------ | :------------- | :--------------------- | :----------------------------------- |
+| **Control** | ThinkPad X1    | 192.168.1.37  | Not in cluster | x86_64                 | Management only                      |
+| **Master**  | Raspberry Pi   | 192.168.1.12  | ✅ Ready        | ARM64, 8GB             | K3s control plane, Grafana, Registry |
+| **Worker**  | FluxibriServer | 192.168.1.215 | ✅ Ready        | x86_64, 48GB, RTX 4090 | vLLM GPU inference, ComfyUI          |
+| **Worker**  | Pi Worker 1    | 192.168.1.220 | ✅ Ready        | ARM64, ?GB             | Prometheus, Ollama CPU models        |
+| **Unused**  | Jetson Nano    | 192.168.1.155 | ❌ Not joined   | ARM64, 4GB, Tegra GPU  | Available for edge workloads         |
 

@@ -255,7 +255,7 @@ scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.k
 
 2. The script creates and applies a Kubernetes TLS secret `openwebui-tls` (namespace: `kubeai-system`). The Open WebUI `Deployment` mounts this secret into `/certs` and automatically sets `TLS_CERT` and `TLS_KEY` env variables if those files exist.
 
-3. To make the local CA trusted on your machine follow `docs/how-to/deploy/Multinode_Local_Network_Setup.md` for distribution steps.
+3. To make the local CA trusted on your machine follow the multi-node setup distribution steps in `docs/2_how-to/deploy/Multinode_RPi5_Setup_Guide.md`.
 
 ### Production TLS
 
@@ -458,9 +458,9 @@ OAUTH_PROVIDER_NAME=google  # google|github|oidc|etc.
 -   **Environment Variables:**
     https://docs.openwebui.com/getting-started/env-configuration/
 -   **Fluxibri Configuration:**
-    `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md` (canonical KubeAI gateway setup)
+    `docs/2_how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md` (canonical KubeAI gateway setup)
 -   **Docker Compose:** `deploy/compose/docker-compose.yml`
--   **Phase 1 Implementation:** `PHASE1_IMPLEMENTATION_ROADMAP.md`
+-   **Phase 1 Implementation:** `docs/7_archive/legacy/implementations/PHASE1_IMPLEMENTATION_ROADMAP.md`
 
 ------------------------------------------------------------------------
 

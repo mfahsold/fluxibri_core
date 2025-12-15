@@ -1,5 +1,7 @@
 site_name: Fluxibri Documentation
 docs_dir: docs
+exclude_docs: |
+    7_archive/_legacy_backup/**
 theme:
   name: material
   logo: assets/fluxibri_logo1.png

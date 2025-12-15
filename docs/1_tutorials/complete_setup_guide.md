@@ -944,7 +944,7 @@ curl -s "${KUBEAI_ENDPOINT:-https://kubeai.fluxibri.lan/openai/v1}/health" | jq
 
 # If unreachable:
 # 1. Verify KUBEAI_ENDPOINT / OPENAI_API_BASE_URL in .env/.env.local
-# 2. Ensure kube-vip/ingress routes 443 → kubeai (see docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md)
+# 2. Ensure kube-vip/ingress routes 443 → kubeai (see docs/2_how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md)
 # 3. Restart gateway
 kubectl rollout restart deploy/kubeai -n kubeai-system
 ```

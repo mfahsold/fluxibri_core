@@ -327,7 +327,7 @@ services:
 
 ## Next Steps
 
-1. **Read Full Documentation**: `docs/how-to/Intelligent_Search_Integration_Guide.md`
+1. **Read Full Documentation**: `docs/2_how-to/Intelligent_Search_Integration_Guide.md`
 
 2. **Optimize System Prompts**: See `deploy/configs/system_prompts_rag.md`
 
@@ -336,13 +336,13 @@ services:
    docker compose --profile monitoring up -d
    ```
 
-4. **Production Deployment**: See Kubernetes guides in `docs/how-to/deploy/`
+4. **Production Deployment**: See Kubernetes guides in `docs/2_how-to/deploy/`
 
 5. **Customize Classification**: Edit `pkg/webresearch/intelligent/query_classifier.go`
 
 ## Support
 
-- **Documentation**: `docs/how-to/`
+- **Documentation**: `docs/2_how-to/`
 - **Issues**: GitHub Issues
 - **Logs**: `docker compose logs -f`
 
@@ -376,13 +376,13 @@ docker compose up -d
 
 ### Port Reference
 
-| Service | Port | URL |
-|---------|------|-----|
-| SearxNG | 8888 | http://localhost:8888 |
-| Open WebUI | 3000 | http://localhost:3000 |
-| Ollama | 11434 | http://localhost:11434 |
-| Prometheus | 9090 | http://localhost:9090 |
-| Grafana | 3001 | http://localhost:3001 |
+| Service    | Port  | URL                    |
+| ---------- | ----- | ---------------------- |
+| SearxNG    | 8888  | http://localhost:8888  |
+| Open WebUI | 3000  | http://localhost:3000  |
+| Ollama     | 11434 | http://localhost:11434 |
+| Prometheus | 9090  | http://localhost:9090  |
+| Grafana    | 3001  | http://localhost:3001  |
 
 ---
 

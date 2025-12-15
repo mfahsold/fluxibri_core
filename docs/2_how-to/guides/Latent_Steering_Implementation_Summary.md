@@ -459,7 +459,6 @@ LATENT_STEERING_GAIN=0.1
 # ## Documentation
 
 -   Comprehensive Research Guide:
-   Comprehensive Research Guide:
     `docs/7_archive/research/Latest_Latent_Steering_Research_2024_2025.md`
 -   Extraction Script: `scripts/extract_cot_vector.py`
 -   API Reference: `pkg/llm_service/steering_bindings.go`

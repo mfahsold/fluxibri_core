@@ -4,8 +4,8 @@
 > llm-d stack. Fluxibri’s supported workflow now validates requests through
 > the **KubeAI gateway** (production) and **Petals** (experimental). Use the
 > updated smoke/integration steps documented in
-> `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`, consult the legacy index
-> at `docs/legacy/llm-d/README.md`, and run the scripts under `scripts/test/`
+> `docs/1_tutorials/complete_setup_guide.md`, consult the legacy index
+> at `docs/7_archive/legacy_llmd/README.md`, and run the scripts under `scripts/test/`
 > for current testing.
 
 **Target:** Verify that Open Web UI correctly communicates with
@@ -618,14 +618,14 @@ Create `ORCHESTRATION_TEST_RESULTS.md` with:
 
 # # Test Execution Summary
 
-| Test Suite | Tests | Passed | Failed | Status |
-|-----------|-------|--------|--------|--------|
-| API Compatibility | 2 | 2 | 0 | ✅ PASS |
-| Orchestration | 3 | 3 | 0 | ✅ PASS |
-| Web UI Integration | 2 | 2 | 0 | ✅ PASS |
-| Error Handling | 3 | 3 | 0 | ✅ PASS |
-| Performance | 3 | 3 | 0 | ✅ PASS |
-| **TOTAL** | **13** | **13** | **0** | **✅ ALL PASS** |
+| Test Suite         | Tests  | Passed | Failed | Status         |
+| ------------------ | ------ | ------ | ------ | -------------- |
+| API Compatibility  | 2      | 2      | 0      | ✅ PASS         |
+| Orchestration      | 3      | 3      | 0      | ✅ PASS         |
+| Web UI Integration | 2      | 2      | 0      | ✅ PASS         |
+| Error Handling     | 3      | 3      | 0      | ✅ PASS         |
+| Performance        | 3      | 3      | 0      | ✅ PASS         |
+| **TOTAL**          | **13** | **13** | **0**  | **✅ ALL PASS** |
 
 # # Detailed Results
 

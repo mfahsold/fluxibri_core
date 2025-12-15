@@ -119,4 +119,4 @@ sudo /usr/local/bin/k3s-agent-uninstall.sh
 4. **Pi 5**: Verify with `kubectl get nodes`
 5. **Done!** 🎉
 
-Full guide: `docs/how-to/deploy/K3s_Worker_Node_Setup.md`
+Full guide: `docs/2_how-to/deploy/K3s_Worker_Node_Setup.md`

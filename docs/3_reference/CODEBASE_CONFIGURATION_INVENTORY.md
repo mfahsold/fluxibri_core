@@ -40,12 +40,12 @@ Backend Router
    └─ Petals/experimental nodes (opt-in)
 ```
 
-| Layer | OSS / Managed Component | Fluxibri code that remains |
-|-------|-------------------------|----------------------------|
-| Inference Serving | **KubeAI gateway + model registry** | Orchestrator policy + tier selection |
-| Retrieval | Warp-Core today → **candidate: Qdrant/Weaviate Helm** | Custom rerank + compression research |
-| Automation | **n8n standard OpenAI node** | Glue nodes that talk to internal webhooks |
-| Observability | **OpenTelemetry + Langfuse** (planned) | ULID contract + guardrail metrics |
+| Layer             | OSS / Managed Component                               | Fluxibri code that remains                |
+| ----------------- | ----------------------------------------------------- | ----------------------------------------- |
+| Inference Serving | **KubeAI gateway + model registry**                   | Orchestrator policy + tier selection      |
+| Retrieval         | Warp-Core today → **candidate: Qdrant/Weaviate Helm** | Custom rerank + compression research      |
+| Automation        | **n8n standard OpenAI node**                          | Glue nodes that talk to internal webhooks |
+| Observability     | **OpenTelemetry + Langfuse** (planned)                | ULID contract + guardrail metrics         |
 
 ### Implementation Path for Proven Components
 
@@ -86,13 +86,13 @@ Backend Router
 
 ### Verification Matrix & Near-term Next Steps
 
-| Track | Verification Step | Owner Hint |
-|-------|-------------------|------------|
-| KubeAI-first inference | Run `./fluxibri ask` + Open WebUI + n8n flows while watching `kubectl logs -n kubeai-system deploy/kubeai-gateway` to confirm every request lands on the gateway. | Platform |
-| Retrieval migration | Execute `tests/warp_recall_test.go` and the retriever integration suite against Qdrant; compare recall vs Warp-Core baselines. | Retrieval |
-| Automation swap | Export/import the canonical n8n workflow using the OpenAI node; validate via `scripts/test/test_n8n_workflow_quick.sh`. | Automation |
-| Observability | Point OTLP exporter at a mock collector (otelcol-contrib helm chart) and confirm Langfuse receives traces for sample sessions. | Observability |
-| Config templating | `helm template deploy/k3s` with `values.dev.yaml` and `values.prod.yaml` and diff outputs; ensure External Secrets references resolve. | Infra |
+| Track                  | Verification Step                                                                                                                                                 | Owner Hint    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| KubeAI-first inference | Run `./fluxibri ask` + Open WebUI + n8n flows while watching `kubectl logs -n kubeai-system deploy/kubeai-gateway` to confirm every request lands on the gateway. | Platform      |
+| Retrieval migration    | Execute `tests/warp_recall_test.go` and the retriever integration suite against Qdrant; compare recall vs Warp-Core baselines.                                    | Retrieval     |
+| Automation swap        | Export/import the canonical n8n workflow using the OpenAI node; validate via `scripts/test/test_n8n_workflow_quick.sh`.                                           | Automation    |
+| Observability          | Point OTLP exporter at a mock collector (otelcol-contrib helm chart) and confirm Langfuse receives traces for sample sessions.                                    | Observability |
+| Config templating      | `helm template deploy/k3s` with `values.dev.yaml` and `values.prod.yaml` and diff outputs; ensure External Secrets references resolve.                            | Infra         |
 
 After each track validates, promote the changes into the IaC repo, then deprecate the legacy components (e.g., Warp-Core persistence, custom HTTP nodes).
 
@@ -131,13 +131,13 @@ These changes keep the inventory synchronized with `.env.example` (which now shi
 ```
 
 ### Endpoints & Configuration
-| Component | Type | Current Value | Environment |
-|-----------|------|---------------|-------------|
-| **UI Access** | HTTP/TLS | https://openwebui.fluxibri.lan | Ingress (TLS) |
-| **API Backend** | OpenAI-compatible | https://kubeai.fluxibri.lan/openai/v1 | KubeAI |
-| **Web Search** | SearxNG | https://searxng.fluxibri.lan/search | Ingress |
-| **Port Mapping** | Docker Compose | localhost:3000 | dev (external 8080) |
-| **Database** | SQLite | sqlite:////app/backend/data/webui.db | Persistent volume |
+| Component        | Type              | Current Value                         | Environment         |
+| ---------------- | ----------------- | ------------------------------------- | ------------------- |
+| **UI Access**    | HTTP/TLS          | https://openwebui.fluxibri.lan        | Ingress (TLS)       |
+| **API Backend**  | OpenAI-compatible | https://kubeai.fluxibri.lan/openai/v1 | KubeAI              |
+| **Web Search**   | SearxNG           | https://searxng.fluxibri.lan/search   | Ingress             |
+| **Port Mapping** | Docker Compose    | localhost:3000                        | dev (external 8080) |
+| **Database**     | SQLite            | sqlite:////app/backend/data/webui.db  | Persistent volume   |
 
 ### Configuration Details
 
@@ -211,12 +211,12 @@ open-webui:
 
 ### Discrepancies Found
 
-| Issue | Location | Current | Expected | Impact |
-|-------|----------|---------|----------|--------|
-| **API Base URL Mismatch** | docker-compose vs K3s | `http://api_server:8100/v1` vs `https://kubeai.fluxibri.lan/openai/v1` | Unified endpoint | Docker Compose incompatible with K3s |
-| **SEARXNG_QUERY_URL** | .env line 220 | Uses HTTP service name `searxng:8080` | Use HTTPS ingress `searxng.fluxibri.lan` | Docker Compose works, K3s needs override |
-| **Port Mapping** | Inconsistent | 3000 vs 8080 vs host mapping | Document clearly | Confusion in deployment |
-| **Secret Key** | .env line 999 | Hardcoded default | Override in .env.local | SECURITY RISK |
+| Issue                     | Location              | Current                                                                | Expected                                 | Impact                                   |
+| ------------------------- | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------- |
+| **API Base URL Mismatch** | docker-compose vs K3s | `http://api_server:8100/v1` vs `https://kubeai.fluxibri.lan/openai/v1` | Unified endpoint                         | Docker Compose incompatible with K3s     |
+| **SEARXNG_QUERY_URL**     | .env line 220         | Uses HTTP service name `searxng:8080`                                  | Use HTTPS ingress `searxng.fluxibri.lan` | Docker Compose works, K3s needs override |
+| **Port Mapping**          | Inconsistent          | 3000 vs 8080 vs host mapping                                           | Document clearly                         | Confusion in deployment                  |
+| **Secret Key**            | .env line 999         | Hardcoded default                                                      | Override in .env.local                   | SECURITY RISK                            |
 
 #### Session Integration (Open WebUI · n8n · ComfyUI)
 - The unified `session_id` contract (see `docs/3_reference/api-reference.md`) now governs all three services: ULID format, Redis storage (`session:<channel>:<id>`), 1-hour default TTL, and Prometheus metrics tagged with hashed IDs for observability.
@@ -237,7 +237,7 @@ open-webui:
 /home/codeai/fluxibri_core/.env.example                       (Lines 45-51)
 /home/codeai/fluxibri_core/.env                               (Lines 45-51)
 /home/codeai/fluxibri_core/.env.local                         (Lines 120-131) 
-/home/codeai/fluxibri_core/docs/how-to/n8n_*.md              (3 guides)
+docs/2_how-to/n8n_*.md              (3 guides)
 ```
 
 ### Deployment Status
@@ -247,13 +247,13 @@ open-webui:
 - **Integration with KubeAI**: ⚠️ PARTIAL (documented, not tested)
 
 ### Endpoints & Configuration
-| Component | Type | Current Value | Notes |
-|-----------|------|---------------|-------|
-| **n8n UI** | HTTPS | https://n8n.fluxibri.lan | Traefik ingress |
-| **n8n Port** | Internal | 5678 | ClusterIP service |
-| **PostgreSQL** | Internal | postgres-n8n:5432 | ClusterIP service |
-| **DB Credentials** | Secret | n8n-postgres-secret | Kubernetes secret |
-| **n8n Host** | DNS | n8n.fluxibri.lan | Environment variable |
+| Component          | Type     | Current Value            | Notes                |
+| ------------------ | -------- | ------------------------ | -------------------- |
+| **n8n UI**         | HTTPS    | https://n8n.fluxibri.lan | Traefik ingress      |
+| **n8n Port**       | Internal | 5678                     | ClusterIP service    |
+| **PostgreSQL**     | Internal | postgres-n8n:5432        | ClusterIP service    |
+| **DB Credentials** | Secret   | n8n-postgres-secret      | Kubernetes secret    |
+| **n8n Host**       | DNS      | n8n.fluxibri.lan         | Environment variable |
 
 ### Configuration Details
 
@@ -291,14 +291,14 @@ N8N_ENCRYPTION_KEY=bhZvRkTCwKkOZVFMT7KVh65Yvdb4p9qlAf55GyCigXLpjxPOE8BQ9rJeY2pDV
 ### KubeAI Integration Points
 - **Webhook URL**: Can trigger KubeAI models via REST API
 - **Models Available**: All 8 KubeAI models (via https://kubeai.fluxibri.lan/openai/v1)
-- **Documentation**: See `docs/how-to/n8n_KubeAI_Workflow.md`
+- **Documentation**: See `docs/2_how-to/n8n_KubeAI_Workflow.md`
 
 ### Discrepancies Found
-| Issue | Location | Current | Expected | Impact |
-|-------|----------|---------|----------|--------|
-| **Password Storage** | Both .env files | Passwords duplicated in two places | Secret management tool | Maintenance burden |
-| **K3s vs Docker Compose** | No Docker Compose manifest | Not available | Should create | Can't test locally |
-| **Model Naming** | n8n docs | Generic "llm models" | Specific model IDs (llmd-micro, etc.) | Documentation gap |
+| Issue                     | Location                   | Current                            | Expected                              | Impact             |
+| ------------------------- | -------------------------- | ---------------------------------- | ------------------------------------- | ------------------ |
+| **Password Storage**      | Both .env files            | Passwords duplicated in two places | Secret management tool                | Maintenance burden |
+| **K3s vs Docker Compose** | No Docker Compose manifest | Not available                      | Should create                         | Can't test locally |
+| **Model Naming**          | n8n docs                   | Generic "llm models"               | Specific model IDs (llmd-micro, etc.) | Documentation gap  |
 
 ---
 
@@ -318,13 +318,13 @@ N8N_ENCRYPTION_KEY=bhZvRkTCwKkOZVFMT7KVh65Yvdb4p9qlAf55GyCigXLpjxPOE8BQ9rJeY2pDV
 - **GPU Support**: ⚠️ Conditional - requires AMD GPU hardware
 
 ### Endpoints & Configuration
-| Component | Type | Current Value | Status |
-|-----------|------|---------------|--------|
-| **ComfyUI URL** | HTTPS | https://comfyui.fluxibri.lan | Template (not deployed) |
-| **ComfyUI Port** | Internal | 8188 | Service definition ready |
-| **GPU Device** | AMD ROCm | amd.com/gpu: 1 | Commented out |
-| **Model Storage** | PVC | 50Gi local-path | Allocated, not populated |
-| **Image** | yanwk/comfyui-boot | rocm tag | ROCm-enabled |
+| Component         | Type               | Current Value                | Status                   |
+| ----------------- | ------------------ | ---------------------------- | ------------------------ |
+| **ComfyUI URL**   | HTTPS              | https://comfyui.fluxibri.lan | Template (not deployed)  |
+| **ComfyUI Port**  | Internal           | 8188                         | Service definition ready |
+| **GPU Device**    | AMD ROCm           | amd.com/gpu: 1               | Commented out            |
+| **Model Storage** | PVC                | 50Gi local-path              | Allocated, not populated |
+| **Image**         | yanwk/comfyui-boot | rocm tag                     | ROCm-enabled             |
 
 ### Configuration Details
 
@@ -356,11 +356,11 @@ ComfyUI Base URL: http://comfyui.kubeai-system.svc.cluster.local:8188
 ```
 
 ### Discrepancies Found
-| Issue | Location | Current | Expected | Impact |
-|-------|----------|---------|----------|--------|
-| **Deployment Status** | Comments in YAML | "UNCOMMENT when GPU is installed" | Auto-detection or separate guide | Requires manual steps |
-| **Model Population** | Documentation | Manual SSH download | Automated image pull or init container | Operational burden |
-| **Integration Docs** | Minimal | URL provided for WebUI | Full workflow examples | Users need guidance |
+| Issue                 | Location         | Current                           | Expected                               | Impact                |
+| --------------------- | ---------------- | --------------------------------- | -------------------------------------- | --------------------- |
+| **Deployment Status** | Comments in YAML | "UNCOMMENT when GPU is installed" | Auto-detection or separate guide       | Requires manual steps |
+| **Model Population**  | Documentation    | Manual SSH download               | Automated image pull or init container | Operational burden    |
+| **Integration Docs**  | Minimal          | URL provided for WebUI            | Full workflow examples                 | Users need guidance   |
 
 ---
 
@@ -432,12 +432,12 @@ Results:
 ```
 
 ### Discrepancies Found
-| Issue | Impact | Recommendation |
-|-------|--------|-----------------|
-| **Endpoint URL Inconsistency** | Multiple endpoints for same service | Document canonical endpoint, use environment variables consistently |
-| **Environment Variable Unused** | KUBEAI_ENDPOINT not read by apps | Implement env var injection in Helm charts |
-| **Docker Compose Bypass** | Direct API server usage skips gateway | Use kubeai endpoint when available |
-| **Hardcoded Domains** | Dependency on DNS resolution | Implement fallback to IP-based access |
+| Issue                           | Impact                                | Recommendation                                                      |
+| ------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| **Endpoint URL Inconsistency**  | Multiple endpoints for same service   | Document canonical endpoint, use environment variables consistently |
+| **Environment Variable Unused** | KUBEAI_ENDPOINT not read by apps      | Implement env var injection in Helm charts                          |
+| **Docker Compose Bypass**       | Direct API server usage skips gateway | Use kubeai endpoint when available                                  |
+| **Hardcoded Domains**           | Dependency on DNS resolution          | Implement fallback to IP-based access                               |
 
 ---
 
@@ -445,12 +445,12 @@ docker-compose: Environment variables
 ## FOCUSED SUMMARY (KubeAI + Open WebUI + n8n + ComfyUI)
 
 ### Current State
-| Service | Deployment Assets | Status |
-|---------|-------------------|--------|
-| **KubeAI Gateway & Models** | `deploy/k3s/kubeai-*`, `ingress-kubeai.yaml` | ✅ Running gateway with eight models; endpoint consumed by all clients. |
-| **Open WebUI** | `deploy/k3s/bases/openwebui/*`, ingress, config seed | ✅ Production-ready via Kustomize base + overlays; legacy Compose JSON retained only for dev use. |
-| **n8n Automation** | `deploy/k3s/n8n.yaml`, `docs/how-to/n8n_*.md` | ✅ Manifest complete with PostgreSQL + ingress; end-to-end webhook ↔️ KubeAI flow still pending validation. |
-| **ComfyUI** | `deploy/k3s/comfyui-gpu.yaml`, sample workflow | ⚠️ Template ready; deployment awaits GPU node enablement + model sync. |
+| Service                     | Deployment Assets                                    | Status                                                                                                    |
+| --------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **KubeAI Gateway & Models** | `deploy/k3s/kubeai-*`, `ingress-kubeai.yaml`         | ✅ Running gateway with eight models; endpoint consumed by all clients.                                    |
+| **Open WebUI**              | `deploy/k3s/bases/openwebui/*`, ingress, config seed | ✅ Production-ready via Kustomize base + overlays; legacy Compose JSON retained only for dev use.          |
+| **n8n Automation**          | `deploy/k3s/n8n.yaml`, `docs/2_how-to/n8n_*.md`      | ✅ Manifest complete with PostgreSQL + ingress; end-to-end webhook ↔️ KubeAI flow still pending validation. |
+| **ComfyUI**                 | `deploy/k3s/comfyui-gpu.yaml`, sample workflow       | ⚠️ Template ready; deployment awaits GPU node enablement + model sync.                                     |
 
 ### Remaining Gaps (Only items that affect the four services)
 1. **KUBEAI Endpoint Consistency** – Open WebUI seeds, n8n workflows, and ComfyUI docs each reference distinct gateway URLs (cluster-local, ingress, and direct API server). We need a single documented source of truth with environment overrides.

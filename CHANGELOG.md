@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Ops: Cluster power cycle runbook + Wake-on-LAN tooling** (2025-12-15)
+    - Added `docs/2_how-to/ops/Cluster_Power_Cycle_Runbook.md` for a repeatable local-only shutdown/wake procedure (kubectl/flux/systemd/WoL).
+    - Updated `scripts/cluster/configure_power.sh` to install `wakeonlan` + `ethtool` and to prefer physical Ethernet NICs for WoL configuration.
+    - Fixed `scripts/cluster/inventory.csv` IP for `matthias-thinkpad-t14s-gen-6` (192.168.1.238).
+
 - **Docs: Snapdragon X Elite NPU runtime status (Linux)** (2025-12-15)
     - Added `docs/technical/NPU_Runtime_Snapdragon_X_Elite_Linux_2025-12-15.md` with current feasibility notes and key upstream links (ORT QNN EP + hexagonrpc).
 
@@ -32,6 +37,16 @@ All notable changes to this project will be documented in this file.
     - Moved dated plans, session summaries, research notes, audits, and fix writeups from `docs/2_how-to/guides/` into `docs/7_archive/`.
     - Updated internal references to point at the new archive locations.
     - Replaced `docs/2_how-to/guides/README.md` with a minimal, accurate index and archive pointers.
+
+- **Docs: validation + archive deploy plans** (2025-12-15)
+    - Fixed a remaining stale reference in `docs/2_how-to/guides/Latent_Steering_Implementation_Summary.md` to the archived latent-steering research guide.
+    - Fixed a broken relative link in `docs/2_how-to/n8n_Infrastructure_as_Code_Summary.md` to the KubeAI quick reference.
+    - Archived additional plan/checklist/snapshot docs from `docs/2_how-to/deploy/` into `docs/7_archive/` and updated local references.
+
+- **Docs: archive legacy feature plans + normalize doc links** (2025-12-15)
+    - Archived additional stale plan docs to `docs/7_archive/deprecated_plans/`.
+    - Normalized remaining `docs/how-to/...` references in active docs to `docs/2_how-to/...` (and updated a few canonical tutorial links).
+    - Excluded `docs/7_archive/_legacy_backup/` from MkDocs builds via `exclude_docs`.
 
 - **Refactor: AGENTS.md drastically simplified** (2025-12-04)
     - Reduced from 730 to ~150 lines (80% reduction)

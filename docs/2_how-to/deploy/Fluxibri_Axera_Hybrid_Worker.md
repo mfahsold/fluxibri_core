@@ -232,8 +232,7 @@ func (l *LLamaCPPFallback) StartServer(modelPath string) error {
 conversion - `cmd/model_converter/gguf_to_onnx.go` -
 Quantization-preserving conversion logic -
 `scripts/model_ops/auto_convert_models.sh` - Batch conversion script -
-`docs/how-to/deploy/Model_Conversion_Guide.md` - User-facing
-documentation
+Model conversion guide (TBD)
 
 **Supported Conversions:** \| Source \| Target \| Tool \| Quantization
 Preserved \| Notes \|
@@ -272,9 +271,9 @@ backend-specific telemetry (TTFT, token/s, energy)
 
 **Deliverable:** Complete deployment guide + troubleshooting
 
-**Files to Create:** - `docs/how-to/deploy/Axera_AX8850_Setup.md` - Full
+**Files to Create:** - Axera AX8850 setup guide (TBD) - Full
 setup walkthrough -
-`docs/how-to/deploy/Hybrid_Worker_Troubleshooting.md` - Common issues -
+Hybrid worker troubleshooting guide (TBD) - Common issues -
 `docs/3_reference/Axera_Backend_API.md` - API reference -
 `scripts/deploy/install_axera_worker.sh` - One-command deployment -
 `scripts/deploy/health_check_hybrid_worker.sh` - Diagnostic script

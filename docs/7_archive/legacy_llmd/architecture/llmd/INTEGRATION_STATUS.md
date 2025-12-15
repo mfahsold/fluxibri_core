@@ -8,7 +8,7 @@ updated: 2025-11-11
 > KubeAI gateway plus Petals for experimental tiers. This report is
 > retained for historical context only. For the active architecture see
 > `docs/4_explanation/architecture/ARCHITECTURE_CURRENT.md` and the legacy
-> catalog at `docs/legacy/llm-d/README.md`.
+> catalog at `docs/7_archive/legacy_llmd/README.md`.
 
 # llm-d Integration Status - Final Report
 
@@ -158,14 +158,14 @@ Impact: User sessions survive pod restarts
 
 ## 📊 PHASE 3 TASK STATUS
 
-| Task | Description | Status | Evidence |
-|------|-------------|--------|----------|
-| **5** | Research & Planning | ✅ 100% | Architecture docs complete |
-| **6** | Helm Template Fix | ✅ 100% | Env vars implemented |
-| **7** | pkg/llmd/ HTTP Client | ✅ 100% | 322 lines, tested |
-| **8** | Orchestrator Integration | ✅ 100% | 5 files, working |
-| **9** | Kind Deployment | ⏸️ 70% | **Blocked by PVC** (infra issue) |
-| **10** | E2E Validation | ⏸️ 30% | Docker works, Kind blocked |
+| Task   | Description              | Status | Evidence                         |
+| ------ | ------------------------ | ------ | -------------------------------- |
+| **5**  | Research & Planning      | ✅ 100% | Architecture docs complete       |
+| **6**  | Helm Template Fix        | ✅ 100% | Env vars implemented             |
+| **7**  | pkg/llmd/ HTTP Client    | ✅ 100% | 322 lines, tested                |
+| **8**  | Orchestrator Integration | ✅ 100% | 5 files, working                 |
+| **9**  | Kind Deployment          | ⏸️ 70%  | **Blocked by PVC** (infra issue) |
+| **10** | E2E Validation           | ⏸️ 30%  | Docker works, Kind blocked       |
 
 **Overall: 87% Complete**
 

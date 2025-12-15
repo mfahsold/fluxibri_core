@@ -442,7 +442,7 @@ Always verify tool results:
 
 For issues or questions:
 
-1. **Documentation**: Check `/docs/4_explanation/architecture/MCP_INTEGRATION.md`
+1. **Documentation**: Check `docs/7_archive/legacy_llmd/architecture/MCP_INTEGRATION.md`
 2. **Logs**: `docker logs fluxibri-mcp_gateway-1`
 3. **GitHub Issues**: https://github.com/mfahsold/fluxibri_core/issues
 4. **Community**: Join our Discord (link in README)

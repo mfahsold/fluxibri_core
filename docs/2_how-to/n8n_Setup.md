@@ -19,15 +19,15 @@ updated: 2025-11-18
 
 ## Environment Variable Reference
 
-| Variable | Source | Purpose |
-|----------|--------|---------|
-| `N8N_HOST`, `N8N_PROTOCOL`, `N8N_HOST_PORT` | `.env.local` | Defines the external URL exposed via Traefik or direct port mapping. |
-| `N8N_BASIC_AUTH_ACTIVE`, `N8N_BASIC_AUTH_USER`, `N8N_BASIC_AUTH_PASSWORD` | `.env.local` or `n8n-secret` | Enforces HTTP auth in front of the editor and webhook endpoints. |
-| `N8N_ENCRYPTION_KEY` | `.env.local` or `n8n-secret` | Encrypts credential payloads at rest; must be 32+ chars. |
-| `N8N_DB_PASSWORD` + `N8N_DB_USER` | `.env.local` or `n8n-postgres-secret` | Authenticates n8n against Postgres when bringing up the automation profile. |
-| `N8N_WEBHOOK_URL` | `.env.local` | Public webhook base used in email/SaaS callbacks (ensure it matches Traefik route). |
-| `N8N_EXECUTIONS_MODE` | `.env.local` and ConfigMap | `regular` for single-host labs, `queue` for HA deployments (see "Queue Mode & Horizontal Scaling"). |
-| `QUEUE_BULL_REDIS_*` | `.env.local` / ConfigMap | Redis coordinates for queue mode and rate-limit state. |
+| Variable                                                                  | Source                                | Purpose                                                                                             |
+| ------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `N8N_HOST`, `N8N_PROTOCOL`, `N8N_HOST_PORT`                               | `.env.local`                          | Defines the external URL exposed via Traefik or direct port mapping.                                |
+| `N8N_BASIC_AUTH_ACTIVE`, `N8N_BASIC_AUTH_USER`, `N8N_BASIC_AUTH_PASSWORD` | `.env.local` or `n8n-secret`          | Enforces HTTP auth in front of the editor and webhook endpoints.                                    |
+| `N8N_ENCRYPTION_KEY`                                                      | `.env.local` or `n8n-secret`          | Encrypts credential payloads at rest; must be 32+ chars.                                            |
+| `N8N_DB_PASSWORD` + `N8N_DB_USER`                                         | `.env.local` or `n8n-postgres-secret` | Authenticates n8n against Postgres when bringing up the automation profile.                         |
+| `N8N_WEBHOOK_URL`                                                         | `.env.local`                          | Public webhook base used in email/SaaS callbacks (ensure it matches Traefik route).                 |
+| `N8N_EXECUTIONS_MODE`                                                     | `.env.local` and ConfigMap            | `regular` for single-host labs, `queue` for HA deployments (see "Queue Mode & Horizontal Scaling"). |
+| `QUEUE_BULL_REDIS_*`                                                      | `.env.local` / ConfigMap              | Redis coordinates for queue mode and rate-limit state.                                              |
 
 > ⚙️ The Compose services consume these variables directly (see `deploy/compose/docker-compose.yml`). The same keys are mirrored into the K3s ConfigMap/Secrets so both runtimes stay idempotent.
 
@@ -153,7 +153,7 @@ For bursty workloads move from the default in-process execution engine to n8n's 
 
 1. Clone the `n8n` service in `deploy/compose/docker-compose.yml` with `command: worker` (or add a Helm replica on K3s) so a dedicated worker processes queued jobs.
 1. Route all webhooks through the main `n8n` pod (still runs the UI + webhook receiver) and allow any number of workers to scale independently.
-1. Use Redis' existing high-availability plan (documented under `docs/how-to/redis_Setup.md`) so queue depth survives host restarts.
+1. Use Redis' existing high-availability plan (see `docs/2_how-to/guides/Redis_Configuration.md`) so queue depth survives host restarts.
 
 This pattern lets you pin automation UI/editor on the edge box while flooding execution workers onto the GPU/CPU nodes without race-conditions.
 

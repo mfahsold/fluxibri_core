@@ -270,7 +270,7 @@ PARTUUID=xxxx  /  ext4  defaults,noatime,nodiratime,discard  0  1
 # # 📚 More Information
 
 -   Full guide: See `Raspberry_Pi_5_Setup.md`
--   Fluxibri docs: See `docs/how-to/deploy/`
+-   Fluxibri docs: See `docs/2_how-to/deploy/`
 -   Linux kernel tuning: `man sysctl`
 -   ext4 tuning: `man tune2fs`
 

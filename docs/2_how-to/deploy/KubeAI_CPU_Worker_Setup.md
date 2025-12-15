@@ -624,4 +624,4 @@ kubectl apply -f llm-d-models-backup.yaml
 
 - **GitHub Issues**: https://github.com/kubeai-project/kubeai/issues
 - **Discord Community**: https://discord.gg/JeXhcmjZVm (KubeAI server)
-- **Fluxibri Docs**: `docs/how-to/deploy/Multinode_Deployment_Strategy.md`
+- **Fluxibri Docs**: `docs/2_how-to/deploy/Multinode_Deployment_Strategy.md`

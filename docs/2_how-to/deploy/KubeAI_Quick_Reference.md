@@ -167,10 +167,10 @@ kubectl delete namespace kubeai-system
 
 ## Next Steps
 
-1. **Full documentation**: See `docs/how-to/deploy/KubeAI_CPU_Worker_Setup.md`
+1. **Full documentation**: See `docs/2_how-to/deploy/KubeAI_CPU_Worker_Setup.md`
 2. **Add more models**: Edit `deploy/k3s/kubeai-cpu-models.yaml`
 3. **GPU support** (when hardware available): Change `resourceProfile: gpu:1`
-4. **Multi-node deployment**: See `docs/how-to/deploy/Multinode_Deployment_Strategy.md`
+4. **Multi-node deployment**: See `docs/2_how-to/deploy/Multinode_Deployment_Strategy.md`
 
 ## References
 

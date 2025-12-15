@@ -6,10 +6,10 @@ updated: 2025-11-11
 
 > **Legacy Notice (2025-11-11):** KubeAI now hosts the supported
 > embedding tiers (see `docs/2_how-to/guides/Model_Name_Mapping.md` and
-> `docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md`). This document
+> `docs/1_tutorials/complete_setup_guide.md`). This document
 > describes the deprecated llm-d strategy and is kept only for
 > reference; the rest of the legacy files are indexed at
-> `docs/legacy/llm-d/README.md`.
+> `docs/7_archive/legacy_llmd/README.md`.
 
 # Distributed Embedding Architecture
 

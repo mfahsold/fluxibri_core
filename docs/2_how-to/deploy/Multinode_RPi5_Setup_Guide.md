@@ -192,7 +192,7 @@ START
   - TCP 8125 (Embed Server gRPC)
 
 ### Raspberry Pi 5 Preparation
-See: `docs/how-to/deploy/Raspberry_Pi_5_Setup.md`
+See: `docs/2_how-to/deploy/Raspberry_Pi_5_Setup.md`
 
 **Critical Steps**:
 1. ✅ 4GB zram swap (for llama.cpp compilation)
@@ -340,7 +340,7 @@ sudo ufw allow from 192.168.2.50 to any port 8082:8083 proto tcp comment "Worker
 
 **Goal**: Optimize RPi5 for llama.cpp compilation and 24/7 operation.
 
-**Can Skip If**: You already followed `docs/how-to/deploy/Raspberry_Pi_5_Setup.md`
+**Can Skip If**: You already followed `docs/2_how-to/deploy/Raspberry_Pi_5_Setup.md`
 
 ### Critical Steps (Required)
 
@@ -1060,7 +1060,7 @@ echo "=== Health Check Complete ==="
 2. **Configure Open Web UI**:
    - Point to RPi5 API: `http://192.168.2.50:8100`
    - Access from any device on LAN
-   - See: `docs/how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md`
+   - See: `docs/2_how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md`
 
 3. **Enable Monitoring**:
    - Deploy Prometheus on RPi5
@@ -1076,7 +1076,7 @@ echo "=== Health Check Complete ==="
 
 ## References
 
-- **Raspberry Pi 5 System Setup**: `docs/how-to/deploy/Raspberry_Pi_5_Setup.md`
+- **Raspberry Pi 5 System Setup**: `docs/2_how-to/deploy/Raspberry_Pi_5_Setup.md`
 - **Multi-Node Architecture**: `docs/4_explanation/architecture/Multinode_Architecture.md`
 - **Configuration Pattern**: `docs/2_how-to/guides/Config_Pattern_Comparison.md`
 - **TLS Setup**: `scripts/ops/setup_tls.sh`

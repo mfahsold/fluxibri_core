@@ -514,7 +514,7 @@ Qwen2.5-1.5B-Instruct **Prompt:** "What is Python?"
 -   **Hybrid Worker Tests:** `scripts/test/test_hybrid_worker.py`
 -   **Configuration Guide:**
     `docs/2_how-to/guides/Config_Pattern_Comparison.md`
--   **Deployment Guide:** `docs/how-to/deploy/AX8850_NPU_QUICK_START.md`
+-   **Deployment Guide:** `docs/2_how-to/deploy/AX8850_NPU_QUICK_START.md`
 
 ------------------------------------------------------------------------
 

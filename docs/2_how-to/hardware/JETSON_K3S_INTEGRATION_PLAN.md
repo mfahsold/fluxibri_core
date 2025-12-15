@@ -670,7 +670,7 @@ curl -s http://localhost:3000/api/config | jq .
 **Documentation**:
 - Cluster topology: `/home/codeai/fluxibri_core/docs/2_how-to/k8s/deployment_status_20251103.md`
 - Network setup: `/home/codeai/fluxibri_core/docs/deployment/Multinode_Local_Network_Setup.md`
-- GPU integration: `/home/codeai/fluxibri_core/docs/how-to/deploy/COMFYUI_DEPLOYMENT_AND_INTEGRATION.md`
+- GPU integration: `docs/2_how-to/deploy/COMFYUI_DEPLOYMENT_AND_INTEGRATION.md`
 
 **External Resources**:
 - NVIDIA GPU Device Plugin: https://github.com/NVIDIA/k8s-device-plugin

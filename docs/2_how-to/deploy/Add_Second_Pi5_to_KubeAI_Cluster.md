@@ -576,7 +576,7 @@ After successfully adding the second Pi 5:
    - Track inference latency and throughput
 
 3. **Enable NPU acceleration** (if Pi 5 has Axera AX650N):
-   - See: `docs/how-to/deploy/NPU_Worker_Setup.md` (if exists)
+  - See: `docs/7_archive/research/Axera_NPU_Integration_Research.md`
    - Configure NPU-specific models
    - Benchmark NPU vs CPU performance
 
@@ -589,9 +589,9 @@ After successfully adding the second Pi 5:
 
 ## Related Documentation
 
-- **General worker setup**: `docs/how-to/deploy/K3s_Worker_Node_Setup.md`
-- **Quick commands**: `docs/how-to/deploy/K3s_Worker_Quick_Start.md`
-- **KubeAI configuration**: `docs/how-to/deploy/KubeAI_CPU_Worker_Setup.md`
+- **General worker setup**: `docs/2_how-to/deploy/K3s_Worker_Node_Setup.md`
+- **Quick commands**: `docs/2_how-to/deploy/K3s_Worker_Quick_Start.md`
+- **KubeAI configuration**: `docs/2_how-to/deploy/KubeAI_CPU_Worker_Setup.md`
 - **Multi-node best practices**: `docs/2_how-to/deploy/K3s_Best_Practices.md`
 - **Monitoring guide**: `docs/2_how-to/deploy/K3s_Monitoring_Guide.md`
 

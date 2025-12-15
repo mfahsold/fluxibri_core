@@ -84,7 +84,7 @@ developer machines.
     `./scripts/quickstart.sh --dev` or `--skip-models` that prepares
     only what's necessary for quick iteration (useful when contributors
     iterate on orchestrator code). Document trade-offs.
-5.  Add a short doc (`docs/how-to/deploy/quickstart_vs_up.md`) --- this
+5.  Add a short doc (`docs/2_how-to/deploy/quickstart_vs_up.md`) --- this
     file --- and link it from `README.md` and TUI preflight output.
 6.  Keep the helper functions in the CLI for tests and developer
     utilities, but avoid calling them from `up --quick` main path

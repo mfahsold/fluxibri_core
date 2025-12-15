@@ -13,7 +13,7 @@
 - **Configuration touch points:**
   - `.env` / `.env.example`: define `KUBEAI_ENDPOINT`, keep `LLMD_*` vars mapped to gateway-hosted models for compatibility.
   - `deploy/k3s/*`: Traefik + gateway manifests expose `kubeai.fluxibri.lan`.
-  - Docs: `docs/how-to/deploy/UNIFIED_SERVICE_ENDPOINTS_GUIDE.md`, `docs/how-to/integrate/Claude_Router_Setup.md`.
+    - Docs: `docs/2_how-to/deploy/UNIFIED_SERVICE_ENDPOINTS_GUIDE.md`, `docs/2_how-to/integrate/Claude_Router_Setup.md`.
 
 ### 2. Petals (Experimental Swarm)
 

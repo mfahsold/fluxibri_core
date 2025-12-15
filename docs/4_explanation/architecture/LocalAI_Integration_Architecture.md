@@ -545,7 +545,7 @@ stopwords:
 
 -   [ ] Architecture doc (this file)
 -   [ ] User migration guide
-    (`docs/how-to/migrate/ollama_Migration.md`)
+  (TBD)
 -   [ ] API reference (`docs/3_reference/ollama_API.md`)
 -   [ ] Troubleshooting guide (`docs/troubleshooting/ollama_Issues.md`)
 

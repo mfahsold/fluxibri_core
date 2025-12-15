@@ -196,11 +196,11 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 
 **Fluxibri-Specific Analysis:**
 
-| Model | Avg Rating | Interpretation |
-|-------|------------|----------------|
-| `tinyllama-1-1b-ollama` (micro) | 5.8/10 | ⚠️ Low (use for simple queries only) |
-| `qwen2-5-0-5b-ollama` (small) | 7.5/10 | ✅ Good (balanced quality/speed) |
-| `mistral-7b` (big - future) | 9.0/10 | ✅ Excellent (use for complex queries) |
+| Model                           | Avg Rating | Interpretation                        |
+| ------------------------------- | ---------- | ------------------------------------- |
+| `tinyllama-1-1b-ollama` (micro) | 5.8/10     | ⚠️ Low (use for simple queries only)   |
+| `qwen2-5-0-5b-ollama` (small)   | 7.5/10     | ✅ Good (balanced quality/speed)       |
+| `mistral-7b` (big - future)     | 9.0/10     | ✅ Excellent (use for complex queries) |
 
 **Insights:**
 - Micro tier (tinyllama): 5.8/10 → OK for simple facts, struggles with complexity
@@ -242,7 +242,7 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 **Cross-reference RLHF feedback with Arena results:**
 
 ```bash
-# 1. Run Arena tests (see: docs/how-to/testing/Evaluation_Arena_Test_Prompts.md)
+# 1. Run Arena tests (see: docs/2_how-to/testing/Evaluation_Arena_Test_Prompts.md)
 # Admin Panel → Workspace → Arena
 # Test micro vs small on various prompts
 
@@ -256,12 +256,12 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 
 **Example Comparison:**
 
-| Metric | Arena (Controlled) | RLHF (Real-World) |
-|--------|-------------------|-------------------|
-| **Micro tier wins** | 85% on simple queries | 60% overall satisfaction |
-| **Small tier wins** | 75% on medium queries | 75% overall satisfaction |
-| **Insight** | Micro performs well in controlled tests | Users rate it lower in real usage (likely getting complex queries) |
-| **Action** | Tune tier selection: escalate to small more aggressively |
+| Metric              | Arena (Controlled)                                       | RLHF (Real-World)                                                  |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Micro tier wins** | 85% on simple queries                                    | 60% overall satisfaction                                           |
+| **Small tier wins** | 75% on medium queries                                    | 75% overall satisfaction                                           |
+| **Insight**         | Micro performs well in controlled tests                  | Users rate it lower in real usage (likely getting complex queries) |
+| **Action**          | Tune tier selection: escalate to small more aggressively |
 
 ---
 
@@ -428,9 +428,9 @@ export RLHF_EXPORT_FILE=/data/rlhf_backup_$(date +%Y%m%d).json
 ## References
 
 **Related Docs:**
-- Evaluation Arena Test Prompts: `docs/how-to/testing/Evaluation_Arena_Test_Prompts.md`
-- Quick Wins Guide: `docs/how-to/deploy/Open_WebUI_Quick_Wins_Phase_1_5.md`
-- Community Tools: `docs/how-to/deploy/Open_WebUI_Community_Tools_Guide.md`
+- Quick Wins Guide: `docs/7_archive/work_logs/Open_WebUI_Quick_Wins_Phase_1_5.md`
+- Evaluation Arena Test Prompts: `docs/2_how-to/testing/Evaluation_Arena_Test_Prompts.md`
+- Community Tools: `docs/2_how-to/deploy/Open_WebUI_Community_Tools_Guide.md`
 
 **External Resources:**
 - RLHF Overview: https://huggingface.co/blog/rlhf

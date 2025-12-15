@@ -8,7 +8,7 @@ updated: 2025-11-11
 > inference through the **KubeAI gateway** (see
 > `docs/4_explanation/architecture/ARCHITECTURE_CURRENT.md`). This document
 > is preserved only for reference. For a complete list of legacy llm-d
-> materials, consult `docs/legacy/llm-d/README.md`.
+> materials, consult `docs/7_archive/legacy_llmd/README.md`.
 
 # llm-d Client API Contract
 

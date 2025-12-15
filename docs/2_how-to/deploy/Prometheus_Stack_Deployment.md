@@ -427,7 +427,7 @@ kubectl logs -n monitoring kube-prometheus-stack-operator-xxx
 
 ## Related Documentation
 
-- `docs/how-to/deploy/KubeAI_Optimization_*.md`: Model-specific monitoring
+- Model-specific monitoring docs (TBD)
 - `deploy/k3s/kubeai-prometheus-rules.yaml`: Pre-built KubeAI alerts
 - `deploy/k3s/prometheus-stack-values.yaml`: Complete IaC configuration
 

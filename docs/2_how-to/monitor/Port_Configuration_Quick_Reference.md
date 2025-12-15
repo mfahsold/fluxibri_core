@@ -13,19 +13,19 @@ updated: 2025-10-28
 
 ## 📋 **Port Assignments**
 
-| Service | Port | URL | Notes |
-|---------|------|-----|-------|
-| **Open WebUI** | 3000 | <http://localhost:3000> | Already running |
-| **Grafana** | 3001 | <http://localhost:3001> | Warp-Core metrics |
-| **Prometheus** | 9090 | <http://localhost:9090> | Metrics backend |
-| **Orchestrator** | 9000 | - | gRPC (no web UI) |
-| **Retriever** | 9001 | - | gRPC (no web UI) |
-| **API Server** | 8100 | <http://localhost:8100> | Fluxibri REST API |
-| **ollama** | 8080 | <http://localhost:8080> | LLM backend |
-| **Ollama** | 11434 | <http://localhost:11434> | LLM backend |
-| **Redis** | 6379 | - | Cache/queue |
-| **Embed Server** | 8125 | - | Embedding service |
-| **Registry** | 5000 | <http://localhost:5000> | Docker registry |
+| Service          | Port  | URL                      | Notes             |
+| ---------------- | ----- | ------------------------ | ----------------- |
+| **Open WebUI**   | 3000  | <http://localhost:3000>  | Already running   |
+| **Grafana**      | 3001  | <http://localhost:3001>  | Warp-Core metrics |
+| **Prometheus**   | 9090  | <http://localhost:9090>  | Metrics backend   |
+| **Orchestrator** | 9000  | -                        | gRPC (no web UI)  |
+| **Retriever**    | 9001  | -                        | gRPC (no web UI)  |
+| **API Server**   | 8100  | <http://localhost:8100>  | Fluxibri REST API |
+| **ollama**       | 8080  | <http://localhost:8080>  | LLM backend       |
+| **Ollama**       | 11434 | <http://localhost:11434> | LLM backend       |
+| **Redis**        | 6379  | -                        | Cache/queue       |
+| **Embed Server** | 8125  | -                        | Embedding service |
+| **Registry**     | 5000  | <http://localhost:5000>  | Docker registry   |
 
 ---
 
@@ -134,7 +134,7 @@ bash scripts/grafana_import_dashboard.sh
 
 ## 📚 **Related Documentation**
 
-- **Full Observability Guide**: `docs/how-to/observability/Warp_Core_Observability_Quick_Start.md`
+- **Full Observability Guide**: `docs/2_how-to/monitor/Warp_Core_Observability_Quick_Start.md`
 - **Dashboard Guide**: `docs/2_how-to/guides/Warp_Core_Metrics_Dashboard_Guide.md`
 
 ---
