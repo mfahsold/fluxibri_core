@@ -9,8 +9,6 @@ spec:
   template:
     spec:
       restartPolicy: OnFailure
-      nodeSelector:
-        kubernetes.io/hostname: codeaijetson-desktop
       containers:
       - name: setup
         image: busybox:latest
@@ -50,6 +48,9 @@ spec:
           mkdir -p /models/shared/embeddings
           mkdir -p /models/shared/vision
 
+          # GGUF (llama.cpp / ggml)
+          mkdir -p /models/gguf/llm
+
           # Metadata directory for model manager
           mkdir -p /models/metadata
 
@@ -64,6 +65,7 @@ spec:
           - openwebui/: OpenWebUI LLM models
           - n8n/: n8n AI node models
           - shared/: Models shared across multiple services
+          - gguf/: GGUF models for llama.cpp / ggml (LLMs)
           - metadata/: Model metadata and download tracking
 
           ## Backend Routing:

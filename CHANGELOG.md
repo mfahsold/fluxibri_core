@@ -11,6 +11,18 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Docs: Snapdragon X Elite NPU runtime status (Linux)** (2025-12-15)
+    - Added `docs/technical/NPU_Runtime_Snapdragon_X_Elite_Linux_2025-12-15.md` with current feasibility notes and key upstream links (ORT QNN EP + hexagonrpc).
+
+- **Models: Shared NFS model store + GGUF prefetch** (2025-12-15)
+    - Added DRY NFS PV/PVC renderer in `deploy/k3s/core/storage/shared-models-cache/` (keeps private LAN details out of git).
+    - Added `scripts/k3s/models/prefetch_gguf_to_shared_models.sh` to prefetch a large GGUF once into the shared RWX cache.
+    - Updated `deploy/k3s/apps/shared-storage/model-storage-setup.yaml` to initialize `/models/gguf/llm` and avoid hardcoded node hostnames.
+
+- **GPU: Vulkan llama.cpp quickstart** (2025-12-15)
+    - Added `scripts/inference/llama_vulkan_run.sh` and `docs/2_how-to/GPU_Vulkan_LlamaCpp_Quickstart.md`.
+    - Added `docs/2_how-to/Cluster_Shared_NFS_Model_Store.md` for shared cluster model caching + prefetch.
+
 - **Refactor: AGENTS.md drastically simplified** (2025-12-04)
     - Reduced from 730 to ~150 lines (80% reduction)
     - Removed outdated Docker Compose/CLI workflows (quickstart.sh, fluxibri ask)

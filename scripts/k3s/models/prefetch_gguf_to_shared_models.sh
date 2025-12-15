@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Prefetch a GGUF model into the cluster's shared RWX model cache PVC.
+
+This creates a short-lived Kubernetes Job that downloads a file into:
+  /models/gguf/llm/<dest_rel>
+
+Usage:
+  scripts/k3s/models/prefetch_gguf_to_shared_models.sh --url <https-url> --dest <relative-path.gguf>
+
+Options:
+  --url        HTTPS URL to a .gguf file
+  --dest       Relative path under /models/gguf/llm/ (e.g. qwen2.5-32b/q4_k_m/model.gguf)
+  --sha256     Optional expected sha256
+  --namespace  Namespace (default: kubeai-system)
+  --pvc        PVC name (default: shared-models-cache)
+
+Examples:
+  scripts/k3s/models/prefetch_gguf_to_shared_models.sh \
+    --url "https://example.invalid/model.gguf" \
+    --dest "qwen2.5-32b-instruct/q4_k_m/model.gguf"
+EOF
+}
+
+namespace=kubeai-system
+pvc=shared-models-cache
+url=
+dest=
+sha256=
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --namespace) namespace=$2; shift 2 ;;
+    --pvc) pvc=$2; shift 2 ;;
+    --url) url=$2; shift 2 ;;
+    --dest) dest=$2; shift 2 ;;
+    --sha256) sha256=$2; shift 2 ;;
+    *) echo "error: unknown arg: $1" >&2; usage; exit 2 ;;
+  esac
+done
+
+if [[ -z ${url} || -z ${dest} ]]; then
+  usage
+  exit 2
+fi
+
+if ! command -v kubectl >/dev/null 2>&1; then
+  echo "error: kubectl not found" >&2
+  exit 1
+fi
+
+# Job name must be a DNS label
+job_suffix=$(echo "${dest}" | tr '[:upper:]/._' '[:lower:]---' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//; s/-+$//' | cut -c1-40)
+job_name="prefetch-gguf-${job_suffix}"
+
+cat <<YAML | kubectl apply -f -
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ${job_name}
+  namespace: ${namespace}
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: fetch
+          image: curlimages/curl:8.6.0
+          command: ["/bin/sh", "-lc"]
+          args:
+            - |
+              set -euo pipefail
+              dest="/models/gguf/llm/${dest}"
+              mkdir -p "$(dirname "$dest")"
+              echo "Downloading to: $dest"
+              curl -L --fail --retry 3 --retry-delay 2 -o "${dest}.partial" "${url}"
+              mv "${dest}.partial" "$dest"
+              ls -lh "$dest"
+              if [ -n "${sha256}" ]; then
+                echo "${sha256}  $dest" | sha256sum -c -
+              fi
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: ${pvc}
+YAML
+
+echo "Applied Job ${namespace}/${job_name}"
+echo "Follow logs: kubectl -n ${namespace} logs -f job/${job_name}"
