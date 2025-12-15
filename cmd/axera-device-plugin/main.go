@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
@@ -95,9 +97,40 @@ func (dp *AxeraDevicePlugin) Start() error {
 		return fmt.Errorf("failed to register with kubelet: %v", err)
 	}
 
+	go dp.monitorKubelet()
+
 	log.Printf("Axera NPU Device Plugin started successfully")
 	log.Printf("Registered %d device(s) as resource: %s", len(dp.devices), resourceName)
 	return nil
+}
+
+func (dp *AxeraDevicePlugin) monitorKubelet() {
+	reRegisterTicker := time.NewTicker(15 * time.Second)
+	defer reRegisterTicker.Stop()
+
+	socketTicker := time.NewTicker(10 * time.Second)
+	defer socketTicker.Stop()
+
+	for {
+		select {
+		case <-dp.stopCh:
+			return
+		case <-reRegisterTicker.C:
+			if err := dp.register(); err != nil {
+				if status.Code(err) == codes.AlreadyExists {
+					continue
+				}
+				log.Printf("WARNING: kubelet re-registration failed: %v", err)
+				continue
+			}
+			log.Printf("Re-registered with kubelet")
+		case <-socketTicker.C:
+			if _, err := os.Stat(dp.socket); os.IsNotExist(err) {
+				log.Printf("ERROR: device plugin socket %s missing (likely kubelet restart). Exiting for pod restart.", dp.socket)
+				os.Exit(1)
+			}
+		}
+	}
 }
 
 // Stop stops the device plugin
@@ -140,7 +173,7 @@ func (dp *AxeraDevicePlugin) register() error {
 
 	_, err = client.Register(context.Background(), request)
 	if err != nil {
-		return fmt.Errorf("registration failed: %v", err)
+		return fmt.Errorf("registration failed: %w", err)
 	}
 
 	log.Printf("Successfully registered with kubelet")
@@ -220,7 +253,7 @@ func (dp *AxeraDevicePlugin) Allocate(ctx context.Context, requests *pluginapi.A
 			},
 			Mounts: []*pluginapi.Mount{
 				{
-					ContainerPath: "/proc/ax_proc",
+					ContainerPath: "/ax_proc",
 					HostPath:      "/proc/ax_proc",
 					ReadOnly:      true,
 				},

@@ -37,7 +37,7 @@ spec:
       containers:
       - name: axera-device-plugin-ctr
         image: localhost:5000/axera-device-plugin:latest
-        imagePullPolicy: Always
+        imagePullPolicy: IfNotPresent
 
         securityContext:
           allowPrivilegeEscalation: false
@@ -55,7 +55,7 @@ spec:
 
         # NPU proc interface
         - name: proc-ax
-          mountPath: /proc/ax_proc
+          mountPath: /ax_proc
           readOnly: true
 
         resources:

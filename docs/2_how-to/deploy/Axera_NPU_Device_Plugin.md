@@ -67,7 +67,7 @@ This guide explains how to integrate the Axera AX650 NPU on the Raspberry Pi 5 (
 
 3. ✅ **Device Nodes**: NPU device exists
    ```bash
-   ssh raspillm8850 'ls -la /dev/axcl_host /proc/ax_proc'
+  ssh raspillm8850 'ls -la /dev/axcl_host /proc/ax_proc'
    ```
 
 ### On the Development Machine:
@@ -189,8 +189,8 @@ spec:
       echo "=== NPU Device Check ==="
       ls -la /dev/axcl* || echo "No axcl devices"
       echo ""
-      echo "=== NPU Proc Check ==="
-      ls -la /proc/ax_proc || echo "No ax_proc"
+      echo "=== NPU Proc Check (mounted at /ax_proc) ==="
+      ls -la /ax_proc || echo "No ax_proc"
       echo ""
       echo "=== Sleep for inspection ==="
       sleep 3600
@@ -211,8 +211,8 @@ kubectl logs axera-npu-test
 # === NPU Device Check ===
 # crw-rw-rw- 1 root root ... /dev/axcl_host
 #
-# === NPU Proc Check ===
-# dr-xr-xr-x ... /proc/ax_proc
+# === NPU Proc Check (mounted at /ax_proc) ===
+# dr-xr-xr-x ... /ax_proc
 ```
 
 ### Test 2: Verify Device Allocation in Pod Spec
@@ -364,12 +364,12 @@ kubectl describe node raspillm8850 | grep -A 5 "Allocated resources"
 
 ### Key Device Plugin API Methods
 
-| Method | Purpose | Implementation |
-|--------|---------|----------------|
-| `GetDevicePluginOptions()` | Plugin capabilities | Returns options (no pre-start) |
-| `ListAndWatch()` | Stream device list | Reports 1 NPU device, health checks |
-| `Allocate()` | Allocate devices to pod | Mounts `/dev/axcl_host` and `/proc/ax_proc` |
-| `PreStartContainer()` | Pre-start hooks | Not used (returns empty) |
+| Method                     | Purpose                 | Implementation                              |
+| -------------------------- | ----------------------- | ------------------------------------------- |
+| `GetDevicePluginOptions()` | Plugin capabilities     | Returns options (no pre-start)              |
+| `ListAndWatch()`           | Stream device list      | Reports 1 NPU device, health checks         |
+| `Allocate()`               | Allocate devices to pod | Mounts `/dev/axcl_host` and `/proc/ax_proc` |
+| `PreStartContainer()`      | Pre-start hooks         | Not used (returns empty)                    |
 
 ## Next Steps
 
