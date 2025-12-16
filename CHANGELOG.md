@@ -24,6 +24,7 @@ All notable changes to this project will be documented in this file.
         - Status/Cluster: single status summary + cluster rollup replace scattered November 2025 snapshots (20+ .md removed).
         - Further consolidation: research, reviews, fixes, and remaining status/test plans rolled into summaries; 20+ additional archived .md files removed.
         - Additional consolidation of non-archive marketing/nerdtime drafts into two summaries; removed 25+ redundant content pieces.
+        - Legacy development plans rolled into a single archive summary; removed ~30 obsolete plan docs.
 
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:
