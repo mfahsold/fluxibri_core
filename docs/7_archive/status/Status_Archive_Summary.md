@@ -1,0 +1,23 @@
+---
+title: "Status Archive Summary"
+summary: Consolidated pointers and November 2025 snapshot without sensitive details.
+updated: 2025-12-16
+---
+
+# Status Archive Summary
+
+## Where to find historical status
+
+- October 2025: `docs/general/archive/status_october_2025/README.md`
+- September 2025: `docs/general/archive/status_september_2025/README.md`
+- July 2025: `docs/general/archive/status_july_2025/README.md`
+- Legacy summaries and metrics: `docs/general/archive/status/README.md`
+
+## Snapshot (Nov 17–22, 2025)
+
+- Core services: KubeAI proxy, Open WebUI, n8n, Postgres, searxng reported healthy post-Axera cleanup.
+- Models: `llmd-micro/small/big`, `llama3-2-3b`, plus legacy Qwen entries; Axera CRDs removed.
+- Issues noted: direct `/v1` path via raw KubeAI service returned 404 (expected to front via API server); some monitoring/node-exporter pods pending; disk pressure on `codeai-worker-amd64` (98% full) evicted `node-exporter`.
+- Access notes sanitized: DNS worked for Grafana/Prometheus on LAN and nip.io fallbacks; credentials removed in this summary.
+
+Use this file as the single entry point for archived status logs; add new archived snapshots here instead of creating additional single-purpose files.
