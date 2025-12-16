@@ -1,9 +1,0 @@
-node-name: raspillm8850
-token: [REDACTED]
-tls-san:
-  - 192.168.1.11
-node-label:
-  - node.fluxibri.dev/tier=control-plane
-  - node.fluxibri.dev/pool=pi
-node-taint:
-  - fluxibri.dev/deny-models=true:NoSchedule

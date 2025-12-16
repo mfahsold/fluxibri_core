@@ -1,35 +1,21 @@
-FROM python:3.10-slim
+FROM pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
 
 WORKDIR /app
 
 # Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git \
-    libgl1 \
-    libglib2.0-0 \
-    gcc \
-    g++ \
-    cmake \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y libgl1-mesa-glx libglib2.0-0 git && rm -rf /var/lib/apt/lists/*
+
+# Clone the official V3 repository
+RUN git clone https://github.com/ByteDance-Seed/Depth-Anything-3.git .
 
 # Install Python dependencies
-COPY requirements.txt .
+# Note: V3 requires specific versions, we install from the repo
+RUN pip install --no-cache-dir -e .
+RUN pip install --no-cache-dir gradio
 
-# Install torch (CPU version for compatibility/size)
-RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# Expose Gradio port
+EXPOSE 7860
 
-# Install app dependencies
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Install Depth Anything V3
-RUN pip install --no-cache-dir git+https://github.com/ByteDance-Seed/Depth-Anything-3
-
-# Copy app code
-COPY app.py .
-
-# Expose port
-EXPOSE 8000
-
-# Run app
-CMD ["python", "app.py"]
+# Create a simple Gradio app for V3 if one doesn't exist in the repo root
+# (The repo has an app.py, but we ensure we use the right entrypoint)
+CMD ["python", "app.py", "--port", "7860", "--listen"]
