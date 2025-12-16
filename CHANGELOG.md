@@ -11,6 +11,20 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Chore: Deep codebase cleanup round 3** (2025-12-16)
+    - Removed entire `docs/7_archive/legacy/` folder (was 11MB, reduced archive to 708KB)
+    - Archived 14 more experimental commands to `scripts/archive/deprecated_2025_12_16/cmd_experimental_batch2/`:
+        - onnx_inference_server, phi_mini_embed_server, ragnarok, chaos_monkey
+        - conky_exporter, net_watch_exporter, network_setup, benchmark_tokens
+        - build_tags, chatui, config_demo, detailed_prompt_test, real_world_prompts, worker_batcher
+    - Archived unused packages to `scripts/archive/deprecated_2025_12_16/pkg_unused/`:
+        - `pkg/docsdata/` - Embedded docs JSON (1.5MB, never imported)
+        - `pkg/fluxicollab/` - Collaboration hub (never integrated)
+        - `pkg/guestbook/` - Demo app (never used)
+    - Removed old archive and PDF from `docs/6_business/`
+    - Kept relevant experimental commands: memvid_*, devstack, menu, mock_ax_llm_server,
+      npu_prompt, test_latent_*, orchestrator-status-api, search_endpoint
+
 - **Chore: Deep codebase cleanup round 2** (2025-12-16)
     - Archived deprecated pkg packages to `scripts/archive/deprecated_2025_12_16/pkg_deprecated/`:
         - `pkg/bitnet/` - BitNet 1-bit LLM integration (experimental)
