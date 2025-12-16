@@ -11,6 +11,14 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Chore: Deep codebase cleanup round 6** (2025-12-16)
+    - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:
+        - 6x ChatGPT-generated concept images
+        - FluxibriHoneyBadger.png, FluxibriHoneyBadger2.png
+        - flulogo1.png
+        - GIMP source files (.xcf)
+    - Kept only `fluxibri_logo1.png` (used in mkdocs.yml)
+
 - **Chore: Deep codebase cleanup round 3** (2025-12-16)
     - Removed entire `docs/7_archive/legacy/` folder (was 11MB, reduced archive to 708KB)
     - Archived 14 more experimental commands to `scripts/archive/deprecated_2025_12_16/cmd_experimental_batch2/`:
