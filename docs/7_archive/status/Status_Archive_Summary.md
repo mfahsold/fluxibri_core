@@ -20,5 +20,6 @@ updated: 2025-12-16
 - Issues noted: direct `/v1` path via raw KubeAI service returned 404 (expected to front via API server); some monitoring/node-exporter pods pending; disk pressure on `codeai-worker-amd64` (98% full) evicted `node-exporter`.
 - Access notes sanitized: DNS worked for Grafana/Prometheus on LAN and nip.io fallbacks; credentials removed in this summary.
 - Cluster details (plans, hardware inventory, quick refs) for this window are consolidated in `docs/7_archive/cluster_2025_11/Cluster_2025_11_Summary.md`; see git history for the full per-file content.
+- Older per-day status snapshots have been removed; use this summary as the only entry point for November 2025 archives.
 
 Use this file as the single entry point for archived status logs; add new archived snapshots here instead of creating additional single-purpose files.

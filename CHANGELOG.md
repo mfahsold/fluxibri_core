@@ -22,6 +22,7 @@ All notable changes to this project will be documented in this file.
         - Tests: strategy + env/GPU benchmark merged into two summaries.
         - Benchmarks: single summary replaces per-benchmark detail files.
         - Status/Cluster: single status summary + cluster rollup replace scattered November 2025 snapshots (20+ .md removed).
+        - Further consolidation: research, reviews, fixes, and remaining status/test plans rolled into summaries; 20+ additional archived .md files removed.
 
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:

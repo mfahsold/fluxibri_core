@@ -30,3 +30,11 @@ A single perch for the legacy Fluxibri test approach—kept for reference while 
 - Logs: `logs/test_*.log`; long tests should emit progress.
 
 > Note: Historic instructions referenced llama.cpp CGO setup; those components are retired. Use this document only as an archive of the prior workflow.
+
+## Migration guide (historical)
+
+- Covered how to move legacy test workflows and environments forward; keep current guidance in active docs, not here.
+
+## Test suite update plan (historical)
+
+- Outlined planned refinements to the test matrix; superseded by the current AGENTS.md test rules and Make targets.
