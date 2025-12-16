@@ -27,8 +27,8 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 |--------|------|
 | ⚡ Quick Start | [docs/1_tutorials/quickstart_tldr.md](docs/1_tutorials/quickstart_tldr.md) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
-| 🛠 Complete Setup | [docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md](docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md) |
-| 📡 Cluster Status | [docs/technical/reports/DEPLOYMENT_SUMMARY_2025-11-13.md](docs/technical/reports/DEPLOYMENT_SUMMARY_2025-11-13.md) |
+| 🛠 Complete Setup | [docs/2_how-to/quickstart/](docs/2_how-to/quickstart/) |
+| 📡 Cluster Status | [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) |
 
 ---
 
@@ -49,40 +49,50 @@ Need more detail? Jump to the [Complete Setup Guide](docs/how-to/quickstart/COMP
 
 ## 📂 Repository Structure
 
-The repository is organized as follows:
-
-- **`cmd/`**: Service binaries (orchestrator, api_server, etc.).
-- **`pkg/`**: Core libraries.
-- **`docs/`**: Documentation hub.
-  - **`technical/`**: Architecture, reports, plans, and reference docs.
-  - **`how-to/`**: Guides for operations, hardware, testing, and quickstarts.
-  - **`general/`**: General project documentation.
-- **`deploy/`**: Deployment configurations (Docker Compose, K3s, Dockerfiles).
-- **`scripts/`**: Build and utility scripts.
-- **`tools/`**: External tools (e.g., Ventoy).
-- **`archive/`**: Deprecated or temporary files.
+```text
+fluxibri_core/
+├── cmd/                    # Service binaries (api_server, orchestrator, retriever, axera-worker)
+├── pkg/                    # Core Go libraries (energy, scheduler, warpstore, config)
+├── docs/                   # Documentation (Diátaxis framework)
+│   ├── 1_tutorials/        # Learning-oriented guides
+│   ├── 2_how-to/           # Task-oriented guides (deploy, ops, troubleshoot)
+│   ├── 3_reference/        # API and config reference
+│   ├── 4_explanation/      # Conceptual documentation
+│   ├── 5_development/      # Developer guides, research
+│   ├── 6_business/         # Business docs, product specs
+│   └── 7_archive/          # Archived documentation
+├── deploy/                 # Deployment configurations
+│   ├── k3s/                # Kubernetes manifests (production)
+│   ├── compose/            # Docker Compose (development)
+│   └── helm/               # Helm charts
+├── kubeai/                 # KubeAI fork (submodule)
+├── products/               # Product-specific documentation
+├── integrations/           # Third-party integration guides
+├── scripts/                # Build, deploy, and utility scripts
+└── infra/                  # Infrastructure (Dockerfiles, Ansible)
+```
 
 ---
 
 ## 🧩 Architecture Snapshot
 
-```
-Clients (Open WebUI, Cline, CLI) ──► API Server (8100)
-                                    │
-                                    ▼ gRPC
-                             Orchestrator (9000)
-                             │             │
-                             │             └──► Petals Swarm (optional)
-                             ▼
-                  KubeAI Gateway (https://kubeai.fluxibri.lan/openai/v1)
-                       ├─ vLLM GPU pool (llmd-big)
-                       ├─ vLLM CPU pool (llmd-micro/small)
-                       └─ Coding tier (command-r:35b)
+```text
+Clients (Open WebUI, n8n, CLI) ──► API Server (8100)
+                                   │
+                                   ▼ gRPC
+                            Orchestrator (9000)
+                            │             │
+                            │             └──► Petals Swarm (optional)
+                            ▼
+                 KubeAI Gateway (https://kubeai.fluxibri.lan/openai/v1)
+                      ├─ Ollama models (GPU: AMD RX 7900 XTX, NVIDIA Jetson)
+                      ├─ CPU models (Raspberry Pi 5, ARM64 workers)
+                      └─ Axera NPU (edge inference)
 ```
 
-Supporting services: Retriever (Warp-Core), Redis registry, telemetry (Prometheus/Grafana/Loki), optional SearxNG and Voice stack.
+**Supporting services**: Retriever (Warp-Core), Redis registry, Prometheus/Grafana, SearxNG search.
 
-For the full diagram see [`docs/technical/architecture/ARCHITECTURE_CURRENT.md`](docs/technical/architecture/ARCHITECTURE_CURRENT.md).
+**Cluster nodes** (Dec 2025): Control plane (Pi 5), GPU worker (AMD 7900 XTX), Jetson worker, ARM64 workers.
 
 ---
 
@@ -96,35 +106,40 @@ For the full diagram see [`docs/technical/architecture/ARCHITECTURE_CURRENT.md`]
 
 ### Production (K3s + KubeAI)
 
-- Follow [K3s Production Deployment Guide](docs/how-to/deploy/K3s_Production_Deployment_Guide.md).
-- Includes Helm-based KubeAI operator, Traefik ingress, and observability.
-- Petals swarm nodes join via scripts under `scripts/petals/`.
+- Follow [K3s Quick Reference](docs/2_how-to/deploy/KubeAI_Quick_Reference.md).
+- Includes KubeAI operator, Traefik ingress, and Prometheus/Grafana.
+- See [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) for current deployment status.
 
 ---
 
 ## ✅ Key Capabilities
 
 ### 🔐 Sovereignty & Compliance
+
 - **100% Self-Hosted**: Zero SaaS dependencies, all data stays in your infrastructure
 - **GDPR-Ready**: Built-in compliance, no US CLOUD Act exposure
 - **Headscale Mesh VPN**: Self-hosted WireGuard control plane (zero trust networking)
 
 ### 🌱 Sustainability & Energy
+
 - **Energy-aware Scheduler**: Proprietary workload optimization for solar/battery integration
 - **Carbon Intensity APIs**: Real-time grid data (Electricity Maps, WattTime)
 - **15-50% Emissions Reduction**: Proven by Microsoft/UBS carbon-aware computing research
 
 ### 🧠 Advanced Inference
+
 - **Reasoning Model Support**: DeepSeek-R1, OpenAI o1-compatible test-time compute
 - **Cascade Orchestration**: Micro → Small → Big → Reasoning tiers with automatic routing
 - **Dual-Backend**: KubeAI (production stable) + Petals swarm (experimental, volunteer compute)
 
 ### 📚 Modern RAG
+
 - **Warp-Core Vector Store**: MP4-encoded embeddings, √N context tree, GPU decompression
 - **Contextual Retrieval Ready**: Upgrade path to Anthropic's 67% accuracy improvement
 - **Hybrid Search**: Dense (vector) + Sparse (BM25) retrieval (roadmap)
 
 ### 📊 Observability & Operations
+
 - **OpenAI-compatible API**: `/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, `/v1/audio/transcriptions`
 - **Prometheus/Grafana**: Pre-configured dashboards for inference, energy, hardware
 - **TUI/CLI Tooling**: Interactive terminal UI + scriptable CLI (`./fluxibri`)
@@ -148,7 +163,7 @@ See [Business Concept](docs/6_business/Fluxibri_Concept.md) for complete service
 ## 🧭 Documentation Navigation
 
 - [Docs Hub](docs/index.md) – canonical navigation
-- [Documentation Map](docs/general/Documentation_Map.md) – curated link list
-- [Legacy llm-d Catalog](docs/legacy/llm-d/README.md) – archived references
+- [Agent Guidelines](AGENTS.md) – development rules and workflows
+- [Cluster State](deploy/k3s/CLUSTER_STATE.md) – current infrastructure status
 
-Contributions must follow [AGENTS.md](AGENTS.md) (front matter, changelog updates, testing). Mention `AGENTS.md` in every PR description.
+Contributions must follow [AGENTS.md](AGENTS.md) (front matter, changelog updates, `make precommit`).

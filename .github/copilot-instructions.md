@@ -117,10 +117,14 @@ External nginx/router configuration is **intentionally out-of-repo**; do not har
 
 - `cmd/`: All service binaries.
 - `pkg/`: Core libraries (`warpstore`, `orchestrator`, `config`).
+- `kubeai/`: KubeAI fork (only active submodule).
 - `scripts/`: Build, test, and setup scripts.
 - `deploy/compose/`: Docker Compose stack definitions.
+- `deploy/k3s/`: Kubernetes manifests (production).
 - `scripts/archive/`: Deprecated code (CGO workers, legacy patterns).
-- `docs/how-to/deploy/`: Deployment guides (single-node, multi-node, Raspberry Pi 5).
+- `docs/2_how-to/deploy/`: Deployment guides.
+
+**Removed** (Dec 2025): `third_party/llama.cpp`, `third_party/llm-d`, `third_party/bitnet` - replaced by HTTP backends (Ollama, KubeAI).
 
 ## Multi-Node Deployment (Quick Reference)
 

@@ -1,1 +1,0 @@
-- sudo-needed you can always give me needed commands, when we need sudo rights, and i will review them and run them in another terminal tab and give you back the console output. do not cut corners or use unneeded workarounds if we just can use a proper sudo commando (in ssh or locally).

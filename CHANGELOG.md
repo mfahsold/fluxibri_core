@@ -11,6 +11,25 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Chore: Major repository cleanup** (2025-12-16)
+    - Removed deprecated submodules: `third_party/llama.cpp`, `third_party/llm-d`, `third_party/bitnet`.
+    - Only `kubeai/` submodule remains (production inference backend).
+    - Archived CGO worker Dockerfiles to `scripts/archive/deprecated_2025_12_16/`.
+    - Removed duplicate docs backup (`docs/7_archive/_legacy_backup/`, 24MB).
+    - Cleaned root directory: removed binaries, session docs, archived STATUS.md.
+    - Updated .gitignore with patterns for session files and root-level clutter.
+
+- **Docs: README.md rewritten** (2025-12-16)
+    - Updated architecture diagram to reflect KubeAI/Ollama-only stack.
+    - Updated repository structure with current directory layout.
+    - Fixed broken documentation links.
+    - Updated deployment section to reference CLUSTER_STATE.md.
+
+- **Docs: AGENTS.md updated** (2025-12-16)
+    - Added Submodules section documenting kubeai as only active submodule.
+    - Documented removed submodules (llama.cpp, llm-d, bitnet).
+    - Updated Key Directories table.
+
 - **Infra: DNS Resilience IaC** (2025-12-16)
     - Added `deploy/k3s/core/networking/dns-resilience/` with Kustomize-based DNS resilience configuration.
     - Created fallback `resolv.conf` for all K3s nodes (8.8.8.8, 1.1.1.1, 192.168.1.1).

@@ -221,3 +221,22 @@ archive/
 deploy/compose/models/gemma-*/
 models/axera/qwen3-4b
 local_tools/whisper/models/*.bin
+
+# -----------------------------------------------------------------------------
+# 11. Root-level clutter (2025-12-16 cleanup)
+# -----------------------------------------------------------------------------
+# PDFs (should go to docs/6_business/ if needed)
+/*.pdf
+
+# Session files
+/ssh
+/CLAUDE.md
+/STATUS.md
+/MASTER_CHECKLIST.md
+/QUICK_WINS_STATUS.md
+/GAP_ANALYSIS_RESULTS.md
+/RESEARCH_BACKED_UPDATES_SUMMARY.md
+/REPOSITORY_STRUCTURE.md
+
+# Ventoy (USB boot tool, not needed in repo)
+ventoy-*/

@@ -108,6 +108,20 @@ value := os.Getenv("MY_VAR")
 | `deploy/k3s/`        | Kubernetes manifests     |
 | `deploy/k3s/tekton/` | CI/CD pipelines          |
 | `docs/`              | Documentation (Diátaxis) |
+| `kubeai/`            | KubeAI fork (submodule)  |
+| `scripts/archive/`   | Deprecated code          |
+
+## Submodules
+
+Only one submodule is maintained:
+
+- **kubeai/** - Fluxibri-customized fork of KubeAI for distributed inference
+
+Removed submodules (Dec 2025):
+
+- ~~third_party/llama.cpp~~ - CGO workers deprecated, using Ollama HTTP
+- ~~third_party/llm-d~~ - Replaced by KubeAI
+- ~~third_party/bitnet~~ - Experimental, not production-ready
 
 ## Code Quality
 
@@ -119,6 +133,7 @@ value := os.Getenv("MY_VAR")
 ## Quick Reference
 
 ### Useful Commands
+
 ```bash
 # Check cluster
 kubectl get nodes
