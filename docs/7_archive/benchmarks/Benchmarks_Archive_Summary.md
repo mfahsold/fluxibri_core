@@ -23,11 +23,12 @@ updated: 2025-12-16
 
 Takeaway: on the measured machine the sequential path was faster; concurrency overhead outweighed benefits for the small doc set.
 
-## Other archived benchmarks
+## Other archived benchmarks (rolled up)
 
-- Competitive landscape: `Warp_Core_Competitive_Landscape.md`
-- External ANN harness: `External_ANN_Harness.md`
-- Local hardware: `Local_Hardware_Performance.md`
-- Chatbot energy comparison: `Chatbot_Energy_Comparison.md`
-- vLLM vs. llama.cpp: `vllm_vs_llamacpp.md`
-- Research links: `researchpapers.md`
+The following detailed reports have been consolidated into this summary. See git history if you need the full text:
+
+- Chatbot energy comparison
+- External ANN harness and competitive landscape
+- Local hardware performance snapshot
+- vLLM vs. llama.cpp comparison
+- Research paper links
