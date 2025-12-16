@@ -1,5 +1,0 @@
----
-title: "Documentation Audit Phase 2"
-summary: Checklist and findings for the second phase of the documentation audit.
-updated: 2025-10-30
----
