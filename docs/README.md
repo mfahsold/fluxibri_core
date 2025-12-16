@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Documentation"
-summary: Central hub for all Fluxibri project documentation
-updated: 2025-11-27
+summary: Central hub for Fluxibri docs (sovereign, energy-aware AI stack with Open WebUI/n8n and KubeAI/Ollama).
+updated: 2025-12-16
 ---
 
 # Fluxibri Documentation
@@ -38,18 +38,25 @@ Welcome to the Fluxibri documentation. We follow the [Diátaxis](https://diataxi
 
 ### [5. Development](5_development/)
 Guides for contributors and developers working on Fluxibri.
-- [Contributing](5_development/contributing/)
-- [Testing](5_development/testing/)
-- [Plans & ADRs](5_development/plans/)
+- [Contributing (archive summary)](5_development/contributing/Contributing_Archive_Summary.md)
+- [Testing (archive summary)](5_development/testing/Testing_Archive_Summary.md)
+- [Plans & ADRs (archive summary)](5_development/plans/Plans_Archive_Summary.md)
+- [Development notes (archive summary)](5_development/Development_Notes_Archive_Summary.md)
 
 ### [6. Business & Strategy](6_business/)
 Business requirements, legal docs, and strategic planning.
 - [Product Requirements (PRD)](6_business/Product_Requirements_Document.md)
-- [Use Cases](6_business/use_cases/)
-- [Legal](6_business/legal/)
+- [Business Strategy (Current)](6_business/Business_Strategy_Current.md)
+- [Business/Strategy/Marketing archives](6_business/Business_Archive_Summary.md)
+- [AGPL Compliance](6_business/compliance/AGPL_Compliance_Primer.md)
 
 ### [7. Archive](7_archive/)
 Historical documents and deprecated content.
+
+### Key Architecture/Energy How-Tos
+- [Architecture (Current)](4_explanation/architecture/ARCHITECTURE_CURRENT.md)
+- [PV + Battery Integration](2_how-to/ops/PV_Energy_Integration.md)
+- [Energy-aware plans (archived): see archive summaries]
 
 ## 🔍 Search & Navigation
 
