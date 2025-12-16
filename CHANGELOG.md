@@ -11,6 +11,23 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Chore: Deep codebase cleanup round 2** (2025-12-16)
+    - Archived deprecated pkg packages to `scripts/archive/deprecated_2025_12_16/pkg_deprecated/`:
+        - `pkg/bitnet/` - BitNet 1-bit LLM integration (experimental)
+        - `pkg/llmd/` - llm-d HTTP client (replaced by KubeAI/Ollama)
+        - `pkg/localaimiddleware/` - LocalAI middleware
+        - `pkg/llm_service/bitnet_native.go` - BitNet service file
+        - `pkg/orchestrator/llmd_stream_test.go` - llmd-dependent test
+        - `pkg/orchestrator/embedding_router_test.go` - llmd-dependent test
+    - Archived CGO llama hooks: `internal/llama/hooks/` → `scripts/archive/deprecated_2025_12_16/internal_llama_cgo/`
+    - Moved `cmd/axera-worker/shim.c` to `c_shim/` subdirectory (Go was failing to build)
+    - Created `pkg/energy/` package (was missing, referenced by orchestrator)
+    - Removed untracked compiled test binaries from `scripts/test/`
+    - Removed root-level `test_petals_inference.py`
+    - Cleaned `archive/` directory (removed empty garbage entries)
+    - Added comprehensive README.md to `scripts/archive/deprecated_2025_12_16/`
+    - Updated .gitignore to exclude compiled test binaries and root test files
+
 - **Chore: Major repository cleanup** (2025-12-16)
     - Removed deprecated submodules: `third_party/llama.cpp`, `third_party/llm-d`, `third_party/bitnet`.
     - Only `kubeai/` submodule remains (production inference backend).

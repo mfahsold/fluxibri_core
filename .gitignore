@@ -240,3 +240,10 @@ local_tools/whisper/models/*.bin
 
 # Ventoy (USB boot tool, not needed in repo)
 ventoy-*/
+
+# Compiled test binaries (should be built on demand)
+scripts/test/*.test
+scripts/test/check_llama_env
+
+# Root-level test files
+/test_*.py
