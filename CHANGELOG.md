@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
     - Ignored local registry cache (`registry-data/`) and other heavyweight Axera artifacts to keep the repo lean.
     - Ignored local `context_builder/llama_index.json` cache to prevent large index artifacts from entering git.
     - Removed archived Axera shim binaries (`archive/root_cleanup_2025_11_28/main_api_axcl`, `main_axcl`) to keep tracked binaries out of git.
+    - Dropped deprecated energy estimator code path and pruned old GPU/NPU power profiles to the active Ollama CPU/GPU tiers; removed archived energy research doc.
 
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:

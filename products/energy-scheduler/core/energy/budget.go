@@ -158,7 +158,7 @@ type BackendCandidate struct {
 //  3. Otherwise, prioritize low-power backends
 //  4. Return first backend that fits budget
 //
-// Returns: Backend profile name (e.g., "ollama-micro", "llmd-vllm-gpu")
+// Returns: Backend profile name (e.g., "ollama-micro", "ollama-gpu")
 func (bc *BudgetCalculator) SelectBackendByPower(
 	availablePower float64,
 	complexity float64, // 0.0-1.0

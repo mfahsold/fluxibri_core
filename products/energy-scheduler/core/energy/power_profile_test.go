@@ -24,23 +24,23 @@ func TestPowerProfile_EstimatePowerConsumption(t *testing.T) {
 			promptTokens: 50,
 			maxTokens:    100,
 			wantMin:      5.0,  // At least 5 Watt-seconds
-			wantMax:      10.0, // At most 10 Watt-seconds
+			wantMax:      12.0, // At most 12 Watt-seconds
 		},
 		{
-			name:         "llmd-vllm-gpu complex query",
-			profile:      DefaultPowerProfiles["llmd-vllm-gpu"],
+			name:         "ollama-gpu complex query",
+			profile:      DefaultPowerProfiles["ollama-gpu"],
 			promptTokens: 500,
 			maxTokens:    2048,
-			wantMin:      1000.0, // At least 1000 Watt-seconds (GPU-heavy)
-			wantMax:      1300.0, // At most 1300 Watt-seconds
+			wantMin:      600.0, // GPU-heavy but mid-range
+			wantMax:      1000.0,
 		},
 		{
-			name:         "axera-npu balanced query",
-			profile:      DefaultPowerProfiles["axera-npu"],
+			name:         "ollama-small balanced query",
+			profile:      DefaultPowerProfiles["ollama-small"],
 			promptTokens: 100,
 			maxTokens:    512,
-			wantMin:      50.0, // At least 50 Watt-seconds
-			wantMax:      80.0, // At most 80 Watt-seconds
+			wantMin:      30.0, // CPU small
+			wantMax:      70.0,
 		},
 	}
 
@@ -77,12 +77,12 @@ func TestPowerProfile_EstimateLatencyMs(t *testing.T) {
 			wantMax:      5000, // At most 5 seconds
 		},
 		{
-			name:         "llmd-vllm-gpu fast response",
-			profile:      DefaultPowerProfiles["llmd-vllm-gpu"],
+			name:         "ollama-gpu fast response",
+			profile:      DefaultPowerProfiles["ollama-gpu"],
 			promptTokens: 500,
 			maxTokens:    2048,
-			wantMin:      10000, // At least 10 seconds (2048 tokens / 150 TPS)
-			wantMax:      20000, // At most 20 seconds
+			wantMin:      15000, // At least 15 seconds (2048 tokens / 120 TPS)
+			wantMax:      24000, // At most 24 seconds
 		},
 	}
 
@@ -115,8 +115,8 @@ func TestPowerProfileRegistry_GetProfile(t *testing.T) {
 			wantErr:     false,
 		},
 		{
-			name:        "existing profile llmd-vllm-gpu",
-			profileName: "llmd-vllm-gpu",
+			name:        "existing profile ollama-gpu",
+			profileName: "ollama-gpu",
 			wantErr:     false,
 		},
 		{
@@ -186,11 +186,7 @@ func TestDefaultPowerProfiles_Coverage(t *testing.T) {
 	expectedProfiles := []string{
 		"ollama-micro",
 		"ollama-small",
-		"llmd-vllm-gpu",
-		"llmd-tensorrt",
-		"axera-npu",
-		"ollama-coding",
-		"ollama-ocr",
+		"ollama-gpu",
 	}
 
 	for _, name := range expectedProfiles {

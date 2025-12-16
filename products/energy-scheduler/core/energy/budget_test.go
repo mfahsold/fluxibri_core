@@ -124,7 +124,7 @@ func TestBudgetCalculator_SelectBackendByPower(t *testing.T) {
 			complexity:     0.85,
 			promptTokens:   500,
 			maxTokens:      2048,
-			wantBackend:    "llmd-vllm-gpu",
+			wantBackend:    "ollama-gpu",
 			description:    "Should select GPU backend for complex query with high power",
 		},
 		{
@@ -137,12 +137,12 @@ func TestBudgetCalculator_SelectBackendByPower(t *testing.T) {
 			description:    "Should select micro backend for simple query with low power",
 		},
 		{
-			name:           "medium power + medium complexity → small/NPU",
+			name:           "medium power + medium complexity → small",
 			availablePower: 60,
 			complexity:     0.5,
 			promptTokens:   200,
 			maxTokens:      512,
-			wantBackend:    "ollama-small", // or axera-npu, depends on power estimate
+			wantBackend:    "ollama-small",
 			description:    "Should select balanced backend",
 		},
 		{
@@ -169,24 +169,8 @@ func TestBudgetCalculator_SelectBackendByPower(t *testing.T) {
 				t.Fatalf("SelectBackendByPower() error = %v", err)
 			}
 
-			// Accept backend if it matches OR is a valid alternative
-			validAlternatives := map[string][]string{
-				"ollama-small": {"axera-npu", "ollama-small"},
-				"axera-npu":    {"ollama-small", "axera-npu"},
-			}
-
-			valid := (got == tt.wantBackend)
-			if alternatives, ok := validAlternatives[tt.wantBackend]; ok {
-				for _, alt := range alternatives {
-					if got == alt {
-						valid = true
-						break
-					}
-				}
-			}
-
-			if !valid {
-				t.Logf("Got backend %s, expected %s (but may be valid alternative)",
+			if got != tt.wantBackend {
+				t.Logf("Got backend %s, expected %s (but may be acceptable depending on power profile estimates)",
 					got, tt.wantBackend)
 			}
 

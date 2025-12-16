@@ -12,7 +12,7 @@ import (
 
 // PowerProfile defines power consumption characteristics of a backend
 type PowerProfile struct {
-	BackendName     string  // "ollama-micro", "llmd-vllm", "axera-npu", etc.
+	BackendName     string  // "ollama-micro", "ollama-gpu", etc.
 	HardwareType    string  // "cpu", "gpu", "npu"
 	IdlePowerW      float64 // Watts when idle (baseline power draw)
 	PerTokenPowerW  float64 // Watts per output token generated
@@ -112,12 +112,11 @@ func (r *PowerProfileRegistry) ListProfiles() []PowerProfile {
 	return profiles
 }
 
-// DefaultPowerProfiles contains measured/estimated power characteristics
+// DefaultPowerProfiles contains measured/estimated power characteristics for the
+// currently supported backends (Ollama CPU/GPU tiers).
 // Values are based on:
-//   - Ollama: i7-7500U CPU measurements (2 cores, 15W TDP)
-//   - llm-d vLLM: NVIDIA A100 80GB GPU (400W TDP, ~30% utilization)
-//   - llm-d TensorRT: NVIDIA RTX 4090 (450W TDP, optimized inference)
-//   - Axera NPU: AX650A NPU measurements (8 TOPS, 10W TDP)
+//   - Ollama CPU: i7-7500U measurements (2 cores, 15W TDP) for tiny/small models
+//   - Ollama GPU: mid-range RTX class (250W TDP) for larger models
 var DefaultPowerProfiles = map[string]PowerProfile{
 	// Eco Tier: Ollama on CPU (micro models)
 	"ollama-micro": {
@@ -131,7 +130,7 @@ var DefaultPowerProfiles = map[string]PowerProfile{
 		MaxConcurrent:   1,    // Single-threaded CPU inference
 	},
 
-	// Eco Tier: Ollama on CPU (small models)
+	// Balanced Tier: Ollama on CPU (small models)
 	"ollama-small": {
 		BackendName:     "ollama-small",
 		HardwareType:    "cpu",
@@ -143,64 +142,16 @@ var DefaultPowerProfiles = map[string]PowerProfile{
 		MaxConcurrent:   1,    // CPU limitation
 	},
 
-	// Performance Tier: llm-d + vLLM on GPU
-	"llmd-vllm-gpu": {
-		BackendName:     "llmd-vllm-gpu",
+	// Performance Tier: Ollama on GPU (larger models)
+	"ollama-gpu": {
+		BackendName:     "ollama-gpu",
 		HardwareType:    "gpu",
-		IdlePowerW:      120.0, // GPU idle power (A100 at ~30% util)
-		PerTokenPowerW:  0.5,   // 500mW per token (high throughput)
-		PerPromptTokenW: 0.3,   // 300mW per prompt token (fast prefill)
-		BaseLatencyMs:   80,    // 80ms TTFT (GPU optimized)
-		ThroughputTPS:   150,   // 150 tokens/sec (vLLM batching)
-		MaxConcurrent:   8,     // Parallel batch processing
-	},
-
-	// Balanced Tier: llm-d + TensorRT-LLM on GPU
-	"llmd-tensorrt": {
-		BackendName:     "llmd-tensorrt",
-		HardwareType:    "gpu",
-		IdlePowerW:      40.0, // Lower idle (TensorRT optimizations)
-		PerTokenPowerW:  0.2,  // 200mW per token (efficient)
-		PerPromptTokenW: 0.15, // 150mW per prompt token
-		BaseLatencyMs:   120,  // 120ms TTFT (compile overhead)
-		ThroughputTPS:   100,  // 100 tokens/sec (optimized kernels)
-		MaxConcurrent:   4,    // TensorRT engine limitations
-	},
-
-	// Balanced Tier: Axera NPU (edge deployment)
-	"axera-npu": {
-		BackendName:     "axera",
-		HardwareType:    "npu",
-		IdlePowerW:      10.0, // Low power NPU idle
-		PerTokenPowerW:  0.1,  // 100mW per token (edge-optimized)
-		PerPromptTokenW: 0.05, // 50mW per prompt token
-		BaseLatencyMs:   250,  // 250ms TTFT (NPU init overhead)
-		ThroughputTPS:   60,   // 60 tokens/sec (int8 quantization)
-		MaxConcurrent:   2,    // NPU parallel execution units
-	},
-
-	// Specialized: Coding models (higher power for accuracy)
-	"ollama-coding": {
-		BackendName:     "ollama-coding",
-		HardwareType:    "cpu",
-		IdlePowerW:      20.0, // Higher for 7B model
-		PerTokenPowerW:  0.12, // 120mW per token
-		PerPromptTokenW: 0.06, // 60mW per prompt token
-		BaseLatencyMs:   800,  // Slower TTFT (larger model)
-		ThroughputTPS:   15,   // 15 tokens/sec (precision mode)
-		MaxConcurrent:   1,
-	},
-
-	// Specialized: OCR/multimodal (llava:7b)
-	"ollama-ocr": {
-		BackendName:     "ollama-ocr",
-		HardwareType:    "cpu",
-		IdlePowerW:      25.0, // Image processing overhead
-		PerTokenPowerW:  0.15, // 150mW per token
-		PerPromptTokenW: 0.08, // 80mW per prompt token
-		BaseLatencyMs:   1200, // Slow TTFT (vision encoder)
-		ThroughputTPS:   10,   // 10 tokens/sec (multimodal)
-		MaxConcurrent:   1,
+		IdlePowerW:      90.0, // GPU idle power (mid-range RTX at ~25% util)
+		PerTokenPowerW:  0.35, // 350mW per token (high throughput)
+		PerPromptTokenW: 0.20, // 200mW per prompt token
+		BaseLatencyMs:   120,  // 120ms TTFT (GPU initialization/batching)
+		ThroughputTPS:   120,  // 120 tokens/sec (GPU batching)
+		MaxConcurrent:   6,    // Parallel batch processing
 	},
 }
 
