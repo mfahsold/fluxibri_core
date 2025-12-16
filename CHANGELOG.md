@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Chore: Remove stray artifacts and ignore heavy local data** (2025-12-16)
+    - Removed tracked `mcp_gateway` binary and added gitignore entry to prevent future binary commits.
+    - Untracked accidental `models/axera/qwen3-4b` gitlink; ignore Axera weights and nested .git data so local weights stay out of git.
+    - Ignored local registry cache (`registry-data/`) and other heavyweight Axera artifacts to keep the repo lean.
+
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:
         - 6x ChatGPT-generated concept images

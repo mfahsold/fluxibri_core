@@ -46,6 +46,7 @@ out/
 /worker_*
 /fluxibri
 /fluxibri-*
+/mcp_gateway
 /embed_server
 /embed_server_bin
 /llama-server
