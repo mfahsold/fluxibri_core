@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
         - Legacy development plans rolled into a single archive summary; removed ~30 obsolete plan docs.
         - Further cleanup: legacy testing plans/reports/manuals consolidated into one summary; legacy development notes (hardware, filmfabrique, refactor, AI video) merged into an archive summary (40+ Markdown deletions).
         - How-to sweep: folded n8n and infra/Open WebUI/ComfyUI/model/GPU/NPU how-tos into a single archive summary; removed the legacy per-topic guides.
+        - Business strategy sweep: consolidated legacy strategy memos (PV/energy, cooperative/licensing, investor/location/backlog) into one archive summary; removed the per-topic files.
 
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:
