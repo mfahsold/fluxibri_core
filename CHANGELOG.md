@@ -35,6 +35,7 @@ All notable changes to this project will be documented in this file.
         - Performance/benchmarks cleanup: consolidated legacy Warp-Core/KubeAI performance notes and benchmark reports into archive summaries; removed redundant per-topic files.
         - Architecture doc refreshed to reflect current stack (Open WebUI/n8n, KubeAI+Ollama, shared model cache, energy telemetry, mesh networking) with current-vs-roadmap matrix.
         - Docs index updated to point at current core docs (PRD, strategy, architecture, PV integration) and archive summaries for development/business.
+        - Cluster power cycle runbook updated to call out Open WebUI/n8n/KubeAI namespaces and verification steps after restart.
 
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:
