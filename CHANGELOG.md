@@ -30,6 +30,7 @@ All notable changes to this project will be documented in this file.
         - Business strategy sweep: consolidated legacy strategy memos (PV/energy, cooperative/licensing, investor/location/backlog) into one archive summary; removed the per-topic files.
         - Business archive sweep: consolidated use cases, finance, community PV, legal/pricing, grants, GTM/exec notes into one archive summary; removed legacy per-topic files.
         - Updated PRD with latest reasoning/RAG/energy research context and dynamic hardware focus; added current business strategy doc aligned to energy-aware, sovereign stack.
+        - Added PV + battery integration guide with explicit signal contract, exporter examples, and telemetry configuration (Energy telemetry → scheduler).
 
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:
