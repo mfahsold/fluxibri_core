@@ -19,6 +19,12 @@ All notable changes to this project will be documented in this file.
         - GIMP source files (.xcf)
     - Kept only `fluxibri_logo1.png` (used in mkdocs.yml)
 
+- **Chore: Deep codebase cleanup round 5** (2025-12-16)
+    - Streamlined K3s IaC structure (removed deprecated/archive folders, -6663 lines)
+
+- **Chore: Deep codebase cleanup round 4** (2025-12-16)
+    - Removed deprecated CGO llama test binary (18MB)
+
 - **Chore: Deep codebase cleanup round 3** (2025-12-16)
     - Removed entire `docs/7_archive/legacy/` folder (was 11MB, reduced archive to 708KB)
     - Archived 14 more experimental commands to `scripts/archive/deprecated_2025_12_16/cmd_experimental_batch2/`:
