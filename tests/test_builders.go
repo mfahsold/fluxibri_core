@@ -8,30 +8,30 @@ import (
 	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
-// QueryBuilder offers a fluent helper for constructing GenerateRequest payloads
+// QueryBuilder offers a fluent helper for constructing QueryRequest payloads
 // in tests without repeating literal strings everywhere.
 type QueryBuilder struct {
-	prompt string
-	role   string
+	queryText string
+	sessionID string
 }
 
 // NewQueryBuilder returns a builder with sensible defaults.
 func NewQueryBuilder() *QueryBuilder {
 	return &QueryBuilder{
-		prompt: "Hello, world!",
-		role:   "",
+		queryText: "Hello, world!",
+		sessionID: "",
 	}
 }
 
-// WithPrompt sets the request prompt.
+// WithPrompt sets the request query text.
 func (qb *QueryBuilder) WithPrompt(prompt string) *QueryBuilder {
-	qb.prompt = prompt
+	qb.queryText = prompt
 	return qb
 }
 
-// WithRole sets the optional request role.
-func (qb *QueryBuilder) WithRole(role string) *QueryBuilder {
-	qb.role = role
+// WithSessionID sets the optional session ID.
+func (qb *QueryBuilder) WithSessionID(sessionID string) *QueryBuilder {
+	qb.sessionID = sessionID
 	return qb
 }
 
@@ -40,10 +40,10 @@ func (qb *QueryBuilder) WithSimpleMath() *QueryBuilder {
 	return qb.WithPrompt("What is 2 + 2?")
 }
 
-// Build returns a GenerateRequest ready for use in orchestrator tests.
-func (qb *QueryBuilder) Build() *orchestratorpb.GenerateRequest {
-	return &orchestratorpb.GenerateRequest{
-		Prompt: qb.prompt,
-		Role:   qb.role,
+// Build returns a QueryRequest ready for use in orchestrator tests.
+func (qb *QueryBuilder) Build() *orchestratorpb.QueryRequest {
+	return &orchestratorpb.QueryRequest{
+		QueryText: qb.queryText,
+		SessionId: qb.sessionID,
 	}
 }

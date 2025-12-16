@@ -269,8 +269,8 @@ func TestRetrieveAnnotatesFallbackEnergy(t *testing.T) {
 	fallbacks := resp.Energy.GetFallbacks()
 	testutil.AssertEqual(t, 1, len(fallbacks), "should have one fallback trace")
 	fb := fallbacks[0]
-	testutil.AssertEqual(t, "warp-core", fb.GetFrom(), "fallback from should match")
-	testutil.AssertEqual(t, "redissearch", fb.GetTo(), "fallback to should match")
+	testutil.AssertEqual(t, "warp-core", fb.GetFromBackend(), "fallback from should match")
+	testutil.AssertEqual(t, "redissearch", fb.GetToBackend(), "fallback to should match")
 	testutil.AssertEqual(t, "zero_results", fb.GetReason(), "fallback reason should match")
 	logger.Metric("fallback_traces", len(fallbacks), "count")
 	logger.SectionEnd("Verify fallback trace")
@@ -371,8 +371,8 @@ func TestRetrieveSkipsUnhealthyBackend(t *testing.T) {
 	fallbacks := resp.Energy.GetFallbacks()
 	testutil.AssertEqual(t, 1, len(fallbacks), "should have one fallback trace")
 	fb := fallbacks[0]
-	testutil.AssertEqual(t, "warp-core", fb.GetFrom(), "fallback from should match")
-	testutil.AssertEqual(t, "redissearch", fb.GetTo(), "fallback to should match")
+	testutil.AssertEqual(t, "warp-core", fb.GetFromBackend(), "fallback from should match")
+	testutil.AssertEqual(t, "redissearch", fb.GetToBackend(), "fallback to should match")
 	testutil.AssertEqual(t, "health:probe failed", fb.GetReason(), "fallback reason should include health error")
 	logger.Metric("fallback_traces", len(fallbacks), "count")
 	logger.SectionEnd("Verify health fallback trace")

@@ -20,53 +20,7 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 )
 
-// TierType represents the worker tier (Micro, Small, Big)
-type TierType int
-
-const (
-	TierMicro TierType = iota
-	TierSmall
-	TierBig
-)
-
-func (t TierType) String() string {
-	switch t {
-	case TierMicro:
-		return "micro"
-	case TierSmall:
-		return "small"
-	case TierBig:
-		return "big"
-	default:
-		return "unknown"
-	}
-}
-
-func (t TierType) ModelName() string {
-	return t.String()
-}
-
-func (t TierType) NextDown() TierType {
-	switch t {
-	case TierBig:
-		return TierSmall
-	case TierSmall:
-		return TierMicro
-	default:
-		return TierMicro
-	}
-}
-
-func (t TierType) NextUp() TierType {
-	switch t {
-	case TierMicro:
-		return TierSmall
-	case TierSmall:
-		return TierBig
-	default:
-		return TierBig
-	}
-}
+// NOTE: TierType and related methods are defined in tier.go
 
 // QueryComplexity represents the complexity tier of a query
 type QueryComplexity int

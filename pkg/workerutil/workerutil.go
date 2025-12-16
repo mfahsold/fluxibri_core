@@ -24,6 +24,18 @@ import (
 	"go.uber.org/zap"
 )
 
+// LatentAdvice contains steering guidance for latent reasoning.
+// See docs/2_how-to/guides/Latent_Reasoning_System.md for details.
+type LatentAdvice struct {
+	LayerStart int       `json:"layer_start"` // First layer to steer (e.g., 16)
+	LayerEnd   int       `json:"layer_end"`   // Last layer to steer (e.g., 31)
+	Gain       float32   `json:"gain"`        // Steering strength (e.g., 0.15)
+	Vec        []float32 `json:"vec"`         // Steering vector (length = hidden_size)
+	Vector     []float32 `json:"vector"`      // Alias for Vec for compatibility
+	Confidence float32   `json:"confidence"`  // Confidence score (0-1)
+	Reason     string    `json:"reason"`      // Why this advice (e.g., "mathematical_content")
+}
+
 const (
 	defaultHeartbeat = 30 * time.Second
 	defaultHWUpdate  = 5 * time.Minute

@@ -109,7 +109,7 @@ func completionHandler(w http.ResponseWriter, r *http.Request) {
 
 	// Simulate token generation delay
 	// At 10.6 tok/s, each token takes ~94ms
-	tokenDelayMS := int(1000.0 / 10.6)
+	tokenDelayMS := 1000 / 10 // ~100ms per token, simplified
 	totalDelayMS := ttftMS + (tokenDelayMS * words)
 
 	// Simulate the delay (in background, don't actually sleep to respond quickly)

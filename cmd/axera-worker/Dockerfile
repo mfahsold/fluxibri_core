@@ -52,7 +52,7 @@ WORKDIR /opt/axera-worker
 # Copy artifacts
 COPY --from=builder /out/axera-worker ./axera-worker
 COPY --from=builder /out/npu_process.py ./npu_process.py
-COPY cmd/axera-worker/shim.c ./shim.c
+COPY cmd/axera-worker/c_shim/shim.c ./shim.c
 
 # Compile shim
 RUN gcc -fPIC -shared -o libshim.so shim.c -ldl

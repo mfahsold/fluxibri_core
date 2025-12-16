@@ -40,8 +40,6 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
-	wr "github.com/mfahsold/fluxibri_core/pkg/webresearch"
-	wrsearx "github.com/mfahsold/fluxibri_core/pkg/webresearch/searxng"
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
@@ -1609,12 +1607,8 @@ func runDevUp(debug bool, prestartedStub *proc, prestartedPort int) {
 		logging.Logger.Sugar().Info("[dev-up] self-check OK: Redis, Retriever, Orchestrator reachable")
 	}
 
-	// Test web research capability with a sample query
-	if err := testWebResearchCapability(); err != nil {
-		logging.Logger.Sugar().Warnf("[dev-up] web research test failed: %v", err)
-	} else {
-		logging.Logger.Sugar().Info("[dev-up] web research capability verified")
-	}
+	// NOTE: Web research capability moved to external Docker services (Firecrawl, SearxNG)
+	// See deploy/compose/docker-compose.yml for the services
 	sig := make(chan os.Signal, 1)
 	// Catch both Ctrl-C and SIGTERM so all child processes shut down
 	// cleanly even when fluxibri is terminated via `kill` or system
@@ -3090,7 +3084,7 @@ func RunE() error {
 	// will be attached to the existing env helpers group below
 	rootCmd.AddCommand(completionCmd)
 
-	rootCmd.AddCommand(newToolsCmd())
+	// NOTE: newToolsCmd (web-research) moved to external Docker services (Firecrawl, SearxNG)
 
 	// Flight recorder utilities (Go 1.25+). Gated by ENABLE_FLIGHT_RECORDER.
 	flightCmd := &cobra.Command{Use: "flight", Short: "Runtime flight recorder tools (Go 1.25+)"}
@@ -4593,238 +4587,6 @@ func stopDevUpState(st devUpState, out io.Writer) error {
 	return nil
 }
 
-// testWebResearchCapability performs a test web search during startup to verify
-// that the web research module is working properly and can connect to search providers.
-func testWebResearchCapability() error {
-	fmt.Println("🔍 Testing Web Research: Current search for Fluxibri News")
-
-	// Resolve endpoint via config (env-backed), fallback to SEARXNG_ENDPOINT
-	wro := config.WebResearchOptions()
-	endpoint := strings.TrimSpace(wro.SearxEndpoint)
-	if endpoint == "" {
-		if env := strings.TrimSpace(viper.GetString("SEARXNG_ENDPOINT")); env != "" {
-			endpoint = env
-		}
-	}
-	if endpoint == "" {
-		return fmt.Errorf("web research skipped: no SEARXNG endpoint configured")
-	}
-	if _, err := urlpkg.ParseRequestURI(endpoint); err != nil {
-		return fmt.Errorf("invalid SEARXNG endpoint: %v", err)
-	}
-
-	// Build SearxNG provider (HTTP only, internal comms stay gRPC)
-	// Use a redirect policy that rejects host changes or HTTPS→HTTP downgrades
-	var ua = "FluxibriWebResearch/1.0 (+https://fluxibri.ai)"
-	baseRT := http.DefaultTransport
-	httpClient := &http.Client{
-		Timeout: 8 * time.Second,
-		Transport: rtFunc(func(req *http.Request) (*http.Response, error) {
-			if req.Header.Get("User-Agent") == "" {
-				req.Header.Set("User-Agent", ua)
-			}
-			return baseRT.RoundTrip(req)
-		}),
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) == 0 {
-				return nil
-			}
-			last := via[len(via)-1]
-			// Prevent scheme downgrade
-			if last.URL.Scheme == "https" && req.URL.Scheme != "https" {
-				return http.ErrUseLastResponse
-			}
-			// Prevent redirects to a different host
-			if !strings.EqualFold(req.URL.Host, last.URL.Host) {
-				return http.ErrUseLastResponse
-			}
-			if len(via) >= 5 {
-				return fmt.Errorf("too many redirects")
-			}
-			return nil
-		},
-	}
-	prov := &wrsearx.Client{Endpoint: endpoint, APIKey: strings.TrimSpace(wro.SearxAPIKey), HTTP: httpClient}
-
-	// We'll use short per-attempt timeouts below; no global ctx needed here
-	// Build a list of candidates: configured endpoint, env fallbacks, then defaults
-	uniq := func(list []string) []string {
-		seen := make(map[string]struct{}, len(list))
-		out := make([]string, 0, len(list))
-		for _, s := range list {
-			s = strings.TrimSpace(s)
-			if s == "" {
-				continue
-			}
-			if _, ok := seen[strings.ToLower(s)]; ok {
-				continue
-			}
-			seen[strings.ToLower(s)] = struct{}{}
-			out = append(out, s)
-		}
-		return out
-	}
-	candidates := []string{}
-	if endpoint != "" {
-		candidates = append(candidates, endpoint)
-	}
-	if envFB := strings.TrimSpace(viper.GetString("SEARXNG_FALLBACKS")); envFB != "" {
-		for _, part := range strings.Split(envFB, ",") {
-			candidates = append(candidates, part)
-		}
-	}
-	// conservative defaults to keep demo resilient
-	candidates = append(candidates,
-		"https://searx.be/search",
-		"https://searx.tiekoetter.com/search",
-	)
-	// Discovery from searx.space is enabled by default. Disable with SEARXNG_DISCOVER=0
-	discoverEnv := strings.TrimSpace(viper.GetString("SEARXNG_DISCOVER"))
-	discoverEnabled := true
-	if discoverEnv != "" && (discoverEnv == "0" || strings.EqualFold(discoverEnv, "false")) {
-		discoverEnabled = false
-	}
-	if discoverEnabled {
-		if disco, err := discoverSearxSpace(6, 1500*time.Millisecond); err == nil && len(disco) > 0 {
-			candidates = append(candidates, disco...)
-		}
-	}
-	candidates = uniq(candidates)
-
-	var results []wr.SearchResult
-	var lastErr error
-	for _, ep := range candidates {
-		if _, perr := urlpkg.ParseRequestURI(ep); perr != nil {
-			continue
-		}
-		prov.Endpoint = ep
-		// keep attempts fast: 4s per try
-		ctxTry, cancelTry := context.WithTimeout(context.Background(), 4*time.Second)
-		// Always print the attempts in Dev Up to keep startup transparent
-		fmt.Printf("[web-research] trying %s...\n", ep)
-		results, lastErr = prov.Search(ctxTry, "Fluxibri AI news", wr.SearchOpts{
-			Lang: "en", Country: "US", Freshness: "past_week", Count: 3, Vertical: "news",
-		})
-		cancelTry()
-		if lastErr == nil {
-			fmt.Printf("[web-research] success on %s\n", ep)
-			endpoint = ep
-			break
-		}
-		fmt.Printf("[web-research] failed on %s: %v\n", ep, lastErr)
-		// on 429, try next quickly
-		if strings.Contains(strings.ToLower(lastErr.Error()), "429") {
-			continue
-		}
-	}
-	if lastErr != nil {
-		// Rate limits or timeouts are non-fatal for the startup demo
-		low := strings.ToLower(lastErr.Error())
-		if strings.Contains(low, "429") || strings.Contains(low, "deadline exceeded") || strings.Contains(low, "timeout") {
-			fmt.Println("⚠ Web research demo skipped (rate-limited or timeout). Set SEARXNG_ENDPOINT or SEARXNG_FALLBACKS to a self-hosted instance.")
-			return nil
-		}
-		return fmt.Errorf("web research provider error: %w", lastErr)
-	}
-
-	fmt.Printf("✅ Web Research Test: %s\n", endpoint)
-	if len(results) == 0 {
-		fmt.Println("📰 No recent results found.")
-		return nil
-	}
-
-	// Print compact summary (no Warp/ranking/fetch involved)
-	fmt.Println("📰 Top results:")
-	n := 3
-	if len(results) < n {
-		n = len(results)
-	}
-	for i := 0; i < n; i++ {
-		r := results[i]
-		dom := func(u string) string {
-			p, err := urlpkg.Parse(u)
-			if err != nil || p.Host == "" {
-				return u
-			}
-			return p.Host
-		}(r.URL)
-		var metaParts []string
-		if r.Source != "" {
-			metaParts = append(metaParts, r.Source)
-		}
-		if r.PublishedAt != nil {
-			metaParts = append(metaParts, r.PublishedAt.Format("2006-01-02"))
-		}
-		meta := ""
-		if len(metaParts) > 0 {
-			meta = " [" + strings.Join(metaParts, " ") + "]"
-		}
-		title := strings.TrimSpace(r.Title)
-		if title == "" {
-			title = r.URL
-		}
-		fmt.Printf("• %s — %s%s\n", title, dom, meta)
-	}
-	return nil
-}
-
-// discoverSearxSpace fetches a small list of public SearxNG instances from searx.space
-// and returns candidate search endpoints (base + "/search"). It filters for HTTPS
-// and valid URLs. The function is best-effort and returns an empty list on error.
-func discoverSearxSpace(limit int, timeout time.Duration) ([]string, error) {
-	type instanceEntry struct {
-		HTTP struct {
-			StatusCode int `json:"status_code"`
-		} `json:"http"`
-		HTML struct {
-			StatusCode int `json:"status_code"`
-		} `json:"html"`
-	}
-	type disco struct {
-		Instances map[string]instanceEntry `json:"instances"`
-	}
-	client := &http.Client{Timeout: timeout}
-	req, err := http.NewRequest(http.MethodGet, "https://searx.space/data/instances.json", nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("searx.space status %d", resp.StatusCode)
-	}
-	var d disco
-	if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, limit)
-	for base, meta := range d.Instances {
-		if len(out) >= limit {
-			break
-		}
-		if !strings.HasPrefix(base, "https://") {
-			continue
-		}
-		// quick sanity: prefer instances with HTTP 200 at least for the base
-		if meta.HTTP.StatusCode != 200 && meta.HTML.StatusCode != 200 {
-			continue
-		}
-		// Build search endpoint
-		ep := base
-		if !strings.HasSuffix(ep, "/") {
-			ep += "/"
-		}
-		if !strings.HasSuffix(ep, "/search") {
-			ep = strings.TrimSuffix(ep, "/") + "/search"
-		}
-		if _, err := urlpkg.ParseRequestURI(ep); err != nil {
-			continue
-		}
-		out = append(out, ep)
-	}
-	return out, nil
-}
+// NOTE: Web research capability (testWebResearchCapability, discoverSearxSpace)
+// has been moved to external Docker services (Firecrawl, SearxNG).
+// See deploy/compose/docker-compose.yml for the services.

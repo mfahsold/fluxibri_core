@@ -27,8 +27,8 @@ func FallbackSummaryFromEnergy(energy *orchestratorpb.EnergyHint) FallbackSummar
 			if trace == nil {
 				continue
 			}
-			from := strings.TrimSpace(trace.GetFrom())
-			to := strings.TrimSpace(trace.GetTo())
+			from := strings.TrimSpace(trace.GetFromBackend())
+			to := strings.TrimSpace(trace.GetToBackend())
 			reason := strings.TrimSpace(trace.GetReason())
 			if reason == "" {
 				reason = "unspecified"
