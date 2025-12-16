@@ -136,9 +136,12 @@ models/**/*.pth
 !models/axera/
 !models/axera/**/README.md
 !models/axera/**/*.py
+models/axera/**/.git/
+models/axera/**/weights/
 models/axera/**/*.axmodel
 models/axera/**/*.tar
 models/axera/**/*.zip
+models/axera/qwen3-4b/
 
 # Warp-Core Indices
 *.warp.gob
@@ -198,6 +201,11 @@ search_index.json/
 # 9. Legacy / Archive
 # -----------------------------------------------------------------------------
 scripts/archive/
+
+# -----------------------------------------------------------------------------
+# 10. Local Registries & Caches
+# -----------------------------------------------------------------------------
+registry-data/
 docs/business/
 docs/legal/
 
