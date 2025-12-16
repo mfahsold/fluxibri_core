@@ -32,6 +32,7 @@ All notable changes to this project will be documented in this file.
         - Updated PRD with latest reasoning/RAG/energy research context and dynamic hardware focus; added current business strategy doc aligned to energy-aware, sovereign stack.
         - Added PV + battery integration guide with explicit signal contract, exporter examples, and telemetry configuration (Energy telemetry → scheduler).
         - Additional structure: contributing archive summary added; legacy copilot update/testing README/pytest cache removed; Warp-Core archives consolidated with a summary.
+        - Performance/benchmarks cleanup: consolidated legacy Warp-Core/KubeAI performance notes and benchmark reports into archive summaries; removed redundant per-topic files.
 
 - **Chore: Deep codebase cleanup round 6** (2025-12-16)
     - Archived unused docs/assets (~24MB → 248KB) to `archive/assets_unused/`:
