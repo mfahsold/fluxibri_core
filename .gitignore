@@ -152,6 +152,7 @@ models/axera/qwen3-4b/
 context_builder/*.warp.*
 context_builder/index.*
 llama_index.json
+context_builder/llama_index.json
 
 # Media Worker Data
 gallery_data/
