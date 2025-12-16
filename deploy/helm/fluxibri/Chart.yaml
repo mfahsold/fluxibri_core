@@ -1,0 +1,29 @@
+apiVersion: v2
+name: fluxibri
+description: Fluxibri - Distributed LLM inference with llm-d InferencePools
+type: application
+version: 0.0.1
+appVersion: "0.0.1"
+
+maintainers:
+  - name: Fluxibri Team
+    email: team@fluxibri.io
+
+keywords:
+  - llm
+  - inference
+  - kubernetes
+  - llm-d
+  - ai
+  - distributed
+
+home: https://github.com/mfahsold/fluxibri_core
+sources:
+  - https://github.com/mfahsold/fluxibri_core
+  - https://github.com/llm-d/llm-d
+
+dependencies: []
+
+annotations:
+  category: AI/ML
+  licenses: Apache-2.0

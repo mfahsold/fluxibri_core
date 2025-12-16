@@ -1,0 +1,25 @@
+# Grafana Final Production Fix
+# SOTA approach: Add disk-pressure toleration, remove complex node affinity
+# Let Kubernetes scheduler decide best placement
+
+grafana:
+  # Remove node affinity - let scheduler decide
+  affinity: {}
+
+  # Add tolerations for all common node taints
+  tolerations:
+  - key: fluxibri.dev/deny-models
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+  # Tolerate temporary disk pressure
+  - key: node.kubernetes.io/disk-pressure
+    operator: Exists
+    effect: NoSchedule
+  # Allow scheduling on GPU nodes if needed
+  - key: amd.com/gpu
+    operator: Exists
+    effect: NoSchedule
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule

@@ -1,0 +1,67 @@
+# Grafana Network Fix for kube-prometheus-stack
+# This patch ensures Grafana listens on all interfaces (0.0.0.0) instead of localhost only
+#
+# Problem: Grafana was configured to listen only on 127.0.0.1 (localhost)
+# Solution: Explicitly set http_addr to 0.0.0.0 in server configuration
+#
+# Apply with:
+# helm upgrade monitoring prometheus-community/kube-prometheus-stack \
+#   -n monitoring \
+#   -f <existing-values.yaml> \
+#   -f grafana-fix-values.yaml
+
+grafana:
+  grafana.ini:
+    server:
+      # CRITICAL: Listen on all interfaces, not just localhost
+      http_addr: 0.0.0.0
+      http_port: 3000
+      # Use domain from ingress/service
+      domain: grafana.fluxibri.lan
+      # Serve from root path
+      root_url: "%(protocol)s://%(domain)s/"
+      # Enable gzip compression
+      enable_gzip: true
+
+    # Security settings
+    security:
+      admin_user: admin
+      disable_gravatar: true
+      # Use environment variable for secret key
+      secret_key: ${GF_SECURITY_SECRET_KEY}
+      # Cookie security for HTTPS
+      cookie_secure: true
+      cookie_samesite: lax
+
+    # Logging
+    log:
+      level: info
+      mode: console
+
+    # Auth settings
+    auth:
+      disable_login_form: false
+      oauth_auto_login: false
+
+    # Feature toggles
+    feature_toggles:
+      alertingSimplifiedRouting: true
+
+    # Analytics
+    analytics:
+      check_for_updates: true
+
+  # Ensure service is properly configured
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 3000
+
+  # Resource limits (production-ready)
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

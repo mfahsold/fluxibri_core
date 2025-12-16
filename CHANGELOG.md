@@ -11,6 +11,24 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Infra: DNS Resilience IaC** (2025-12-16)
+    - Added `deploy/k3s/core/networking/dns-resilience/` with Kustomize-based DNS resilience configuration.
+    - Created fallback `resolv.conf` for all K3s nodes (8.8.8.8, 1.1.1.1, 192.168.1.1).
+    - Added NodeLocal DNSCache DaemonSet manifest for local DNS caching on every node.
+    - Added `deploy-dns-resilience.sh` script for automated deployment to all cluster nodes.
+    - Integrated DNS resilience into `make bootstrap` workflow.
+    - Fixed root cause of DNS failure: `coredns-external` LoadBalancer was hijacking all node DNS traffic.
+
+- **Docs: Documentation management operationalized** (2025-12-16)
+    - Added Document Lifecycle section to AGENTS.md (Active → Outdated → Archived).
+    - Added structured archiving workflow for deprecated documentation.
+    - Added root-level markdown file management guidelines.
+    - Updated IaC structure documentation in AGENTS.md.
+
+- **Cluster: Updated state documentation** (2025-12-16)
+    - Updated CLUSTER_STATE.md with current node IPs and DNS resilience info.
+    - Control plane IP updated to 192.168.1.12 (was .13).
+
 - **Ops: Cluster power cycle runbook + Wake-on-LAN tooling** (2025-12-15)
     - Added `docs/2_how-to/ops/Cluster_Power_Cycle_Runbook.md` for a repeatable local-only shutdown/wake procedure (kubectl/flux/systemd/WoL).
     - Updated `scripts/cluster/configure_power.sh` to install `wakeonlan` + `ethtool` and to prefer physical Ethernet NICs for WoL configuration.

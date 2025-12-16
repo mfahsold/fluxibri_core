@@ -1,0 +1,26 @@
+# Grafana Node Placement Fix
+# Exclude codeai-services-pi due to CNI networking issue
+#
+# Apply with:
+# helm upgrade monitoring prometheus-community/kube-prometheus-stack \
+#   -n monitoring \
+#   --reuse-values \
+#   -f grafana-node-fix.yaml
+
+grafana:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          # Keep existing tier requirement
+          - key: node.fluxibri.dev/tier
+            operator: In
+            values:
+            - services
+            - control
+          # EXCLUDE codeai-services-pi (has CNI issues)
+          - key: kubernetes.io/hostname
+            operator: NotIn
+            values:
+            - codeai-services-pi

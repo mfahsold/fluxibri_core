@@ -1,0 +1,58 @@
+{{- if .Values.llmd.enabled }}
+{{- $picker := .Values.llmd.endpointPicker | default dict }}
+{{- $create := true }}
+{{- if and $picker (kindIs "map" $picker) (hasKey $picker "create") }}
+  {{- $create = index $picker "create" }}
+{{- end }}
+{{- if $create }}
+{{- $tiers := dict "micro" .Values.llmd.microTier "small" .Values.llmd.smallTier "big" .Values.llmd.bigTier }}
+{{- range $tierName, $tierConfig := $tiers }}
+{{- $type := "ClusterIP" }}
+{{- $clusterIP := "" }}
+{{- $selector := dict }}
+{{- $port := 9002 }}
+{{- $targetPort := 9002 }}
+{{- if and $picker (kindIs "map" $picker) }}
+  {{- $svc := index $picker "service" }}
+  {{- if and $svc (kindIs "map" $svc) }}
+    {{- $type = default "ClusterIP" (index $svc "type") }}
+    {{- $clusterIP = index $svc "clusterIP" | default "" }}
+    {{- $port = default 9002 (index $svc "port") }}
+    {{- $targetPort = default 9002 (index $svc "targetPort") }}
+  {{- end }}
+  {{- $sel := index $picker "selector" }}
+  {{- if and $sel (kindIs "map" $sel) }}
+    {{- $selector = $sel }}
+  {{- end }}
+{{- end }}
+---
+# Endpoint Extension Service stub: {{ $tierName | title }} Tier
+# Creates a placeholder Service so InferencePool.extensionRef validates even when
+# kgateway relies on the built-in endpoint picker.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-{{ $tierName }}-endpoint-extension
+  namespace: {{ $.Values.global.namespace }}
+  labels:
+    app: vllm-{{ $tierName }}-endpoint-extension
+    tier: {{ $tierName }}
+    app.kubernetes.io/name: vllm-{{ $tierName }}-endpoint-extension
+    app.kubernetes.io/component: endpoint-picker
+spec:
+  type: {{ $type }}
+  {{- if $clusterIP }}
+  clusterIP: {{ $clusterIP }}
+  {{- end }}
+  {{- if gt (len $selector) 0 }}
+  selector:
+{{ toYaml $selector | indent 4 }}
+  {{- end }}
+  ports:
+    - name: grpc
+      port: {{ $port }}
+      targetPort: {{ $targetPort }}
+      protocol: TCP
+{{- end }}
+{{- end }}
+{{- end }}

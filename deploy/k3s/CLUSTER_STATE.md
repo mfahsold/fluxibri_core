@@ -1,7 +1,7 @@
 # Fluxibri Cluster - Current State Documentation
 
-**Last Updated:** 2025-11-24
-**Cluster Version:** K3s v1.33.5+k3s1
+**Last Updated:** 2025-12-16
+**Cluster Version:** K3s v1.33.6+k3s1
 
 ---
 
@@ -9,14 +9,14 @@
 
 ### Nodes
 
-| Node | Role | Status | CPU | RAM | GPU | OS |
-|------|------|--------|-----|-----|-----|-----|
-| **raspillm8850** | Control Plane/Master | Ready | 4 | 16GB | - | Debian 13 (6.12.47) |
-| **codeai-fluxibriserver** | Worker | Ready | 8 | 47GB | AMD RX 7900 XTX | Ubuntu 24.04 (6.14.0) |
-| **codeaijetson-desktop** | Worker | Ready | 6 | 7.4GB | NVIDIA Jetson | Ubuntu 22.04 (5.15.148) |
-| **codeai-worker-amd64** | Worker | Ready | 4 | 15GB | - | Ubuntu 24.04 (6.14.0) |
-| **matthias-thinkpad-t14s-gen-6** | Worker | Ready | 12 | 30GB | - | Ubuntu 25.10 (6.17.1) |
-| **pi-worker-1** | Worker | Ready | 4 | 16GB | - | Debian 13 (6.12.47) |
+| Node | Role | IP | Status | CPU | RAM | GPU | OS |
+|------|------|-----|--------|-----|-----|-----|-----|
+| **raspillm8850** | Control Plane/Master | 192.168.1.12 | Ready | 4 | 16GB | - | Debian 13 (6.12.47) |
+| **codeai-fluxibriserver** | Worker | 192.168.1.16 | Ready | 8 | 47GB | AMD RX 7900 XTX | Ubuntu 24.04 (6.14.0) |
+| **codeaijetson-desktop** | Worker | 192.168.1.15 | Ready | 6 | 7.4GB | NVIDIA Jetson | Ubuntu 22.04 (5.15.148) |
+| **codeai-worker-amd64** | Worker | 192.168.1.37 | Ready | 4 | 15GB | - | Ubuntu 24.04 (6.14.0) |
+| **matthias-thinkpad-t14s-gen-6** | Worker | 192.168.1.238 | NotReady | 12 | 30GB | - | Ubuntu 25.10 (6.17.1) |
+| **pi-worker-1** | Worker | 192.168.1.17 | Ready | 4 | 16GB | - | Debian 13 (6.12.47) |
 
 ### GPU Resources
 
@@ -32,9 +32,21 @@
 
 ### Networking
 
-- **Load Balancer IPs:** 192.168.1.16, 192.168.1.17, 192.168.1.237, 192.168.1.37
+- **Control Plane:** 192.168.1.12:6443
+- **Registry:** 192.168.1.12:5000 (HTTP)
+- **Load Balancer IPs:** 192.168.1.12, 192.168.1.15, 192.168.1.16, 192.168.1.17, 192.168.1.37
 - **Ingress Controller:** Traefik (LoadBalancer)
-- **DNS:** CoreDNS with custom host entries
+- **DNS:** CoreDNS with resilient fallback configuration
+
+### DNS Resilience
+
+All nodes configured with fallback DNS via `/etc/rancher/k3s/resolv.conf`:
+
+- Primary: 8.8.8.8 (Google)
+- Secondary: 1.1.1.1 (Cloudflare)
+- Tertiary: 192.168.1.1 (Router)
+
+See: `deploy/k3s/core/networking/dns-resilience/`
 
 ---
 
@@ -44,7 +56,7 @@
 
 #### Namespaces
 
-```
+```text
 cert-manager      - TLS certificate management
 default           - Default namespace (searxng, test pods)
 kube-system       - Kubernetes system components

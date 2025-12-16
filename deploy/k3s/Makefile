@@ -25,6 +25,7 @@ help: ## Show this help
 deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	@echo "${GREEN}Deploying core infrastructure...${RESET}"
 	kubectl apply -k ./core/monitoring/
+	kubectl apply -k ./core/networking/dns-resilience/ || echo "DNS resilience: skipping (may need cluster DNS IP substitution)"
 	kubectl apply -f ./core/networking/
 	kubectl apply -f ./core/storage/
 	kubectl apply -f ./core/traefik/
@@ -85,13 +86,22 @@ diff: ## Show diff between local manifests and cluster
 
 ## Cluster Management
 
-bootstrap: labels gpu-setup ## Bootstrap a new cluster (labels + GPU setup)
+bootstrap: labels gpu-setup dns-resilience ## Bootstrap a new cluster (labels + GPU + DNS)
 	@echo "${GREEN}Cluster bootstrap complete${RESET}"
 	@echo ""
 	@echo "Next steps:"
 	@echo "  1. make deploy-core"
 	@echo "  2. make deploy-apps"
 	@echo "  3. make deploy-kubeai"
+
+dns-resilience: ## Deploy DNS resilience (fallback resolv.conf + NodeLocal DNSCache)
+	@echo "${GREEN}Deploying DNS resilience...${RESET}"
+	@./core/networking/dns-resilience/deploy-dns-resilience.sh resolv
+	@echo "${GREEN}✓ DNS resilience deployed${RESET}"
+
+dns-check: ## Check DNS health on all nodes
+	@echo "${GREEN}Checking DNS on all nodes...${RESET}"
+	@./core/networking/dns-resilience/deploy-dns-resilience.sh verify
 
 status: ## Show cluster status
 	@echo "${CYAN}=========================================${RESET}"
@@ -116,13 +126,16 @@ health: ## Run health checks
 	@echo "${YELLOW}1. CoreDNS:${RESET}"
 	@kubectl get pods -n kube-system -l k8s-app=kube-dns --no-headers | awk '{print "   " $$1 ": " $$3}'
 	@echo ""
-	@echo "${YELLOW}2. GPU Device Plugins:${RESET}"
+	@echo "${YELLOW}2. DNS Resilience:${RESET}"
+	@./core/networking/dns-resilience/deploy-dns-resilience.sh verify 2>/dev/null || echo "   Run 'make dns-resilience' to deploy"
+	@echo ""
+	@echo "${YELLOW}3. GPU Device Plugins:${RESET}"
 	@kubectl get pods -n kube-system | grep -E "gpu|nvidia|amd" --no-headers | awk '{print "   " $$1 ": " $$3}' || echo "   No GPU plugins found"
 	@echo ""
-	@echo "${YELLOW}3. Ingress Controller (Traefik):${RESET}"
+	@echo "${YELLOW}4. Ingress Controller (Traefik):${RESET}"
 	@kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik --no-headers | awk '{print "   " $$1 ": " $$3}'
 	@echo ""
-	@echo "${YELLOW}4. Monitoring:${RESET}"
+	@echo "${YELLOW}5. Monitoring:${RESET}"
 	@kubectl get pods -n monitoring --no-headers | awk '{print "   " $$1 ": " $$3}'
 
 ## Cleanup Commands

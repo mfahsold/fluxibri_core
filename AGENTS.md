@@ -1,7 +1,7 @@
 ---
 title: "Repo Agent Guidelines"
 summary: Canonical rules for automated contributors (tests, docs, changelog, configuration)
-updated: 2025-12-04
+updated: 2025-12-16
 ---
 
 # Repo Agent Guidelines
@@ -142,11 +142,98 @@ kubectl get taskrun -n tekton-builds
 | GPU pod stuck                   | Scale to 0, then to 1 (single GPU constraint)     |
 | Container uses old image        | Use `kubectl rollout restart` not `kubectl scale` |
 | TLS errors                      | Check certs in `certs/` directory                 |
+| DNS not working on node         | Run `make dns-resilience` in `deploy/k3s/`        |
+| CoreDNS ImagePullBackOff        | Delete coredns-external svc, redeploy CoreDNS pod |
 
 ## Detailed References
 
 For detailed troubleshooting and configuration:
+
 - Configuration: `docs/technical/guides/Config_Pattern_Comparison.md`
 - TLS Setup: `docs/how-to/deploy/TLS_Setup.md`
 - KubeAI: `docs/how-to/deploy/KubeAI_Quick_Reference.md`
 - Tekton CI/CD: `docs/how-to/deploy/Tekton_CI_CD.md`
+- DNS Resilience: `deploy/k3s/core/networking/dns-resilience/README.md`
+
+## Documentation Management
+
+### Document Lifecycle
+
+Documents follow a lifecycle: **Active → Outdated → Archived**
+
+**Active**: Current, maintained documentation in `docs/`
+**Outdated**: Documents with stale info get `⚠️ OUTDATED` in title
+**Archived**: Moved to `archive/docs/` with date suffix
+
+### When to Archive
+
+Archive documents when:
+
+1. Content is >6 months old AND superseded by newer docs
+2. References deprecated infrastructure (e.g., old IPs, removed services)
+3. Describes workflows that no longer exist
+
+### How to Archive
+
+```bash
+# Move to archive with date
+mv docs/how-to/old-guide.md archive/docs/old-guide_2025-12-16.md
+
+# Update any links pointing to it
+grep -r "old-guide.md" docs/ --files-with-matches | xargs sed -i 's|old-guide.md|../archive/docs/old-guide_2025-12-16.md|g'
+```
+
+### Root-Level Markdown Files
+
+Files like `CLUSTER_*.md`, `*_STATUS.md` in repo root are **ephemeral session notes**.
+
+- Keep only the most recent 2-3 status files
+- Archive older ones: `mv CLUSTER_STATUS_2025_11_*.md archive/`
+- The canonical cluster state is `deploy/k3s/CLUSTER_STATE.md`
+
+### Documentation Update Checklist
+
+When making infrastructure changes:
+
+1. [ ] Update `deploy/k3s/CLUSTER_STATE.md` with new state
+2. [ ] Update `AGENTS.md` if workflows changed
+3. [ ] Update `.github/copilot-instructions.md` if architecture changed
+4. [ ] Archive superseded docs
+
+## Codebase Maintenance
+
+### Deprecated Code
+
+Move deprecated code to `scripts/archive/` with date:
+
+```bash
+mkdir -p scripts/archive/deprecated_$(date +%Y_%m_%d)
+mv old_script.sh scripts/archive/deprecated_$(date +%Y_%m_%d)/
+```
+
+### IaC Structure
+
+Kubernetes manifests follow this structure:
+
+```text
+deploy/k3s/
+├── core/           # Essential cluster services
+│   ├── networking/ # DNS, ingress, network policies
+│   ├── monitoring/ # Prometheus, Grafana
+│   ├── storage/    # PVs, StorageClasses
+│   └── system/     # Node labels, device plugins
+├── apps/           # User-facing applications
+├── kubeai/         # AI inference platform
+└── tekton/         # CI/CD pipelines
+```
+
+### Bootstrap New Cluster
+
+```bash
+cd deploy/k3s
+make bootstrap      # Labels + GPU + DNS resilience
+make deploy-core    # Core infrastructure
+make deploy-apps    # Applications
+make deploy-kubeai  # AI inference
+make health         # Verify everything
+```

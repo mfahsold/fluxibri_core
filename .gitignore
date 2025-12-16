@@ -219,3 +219,5 @@ deploy/compose/.env.runtime
 models/Qwen3-1.7B/
 archive/
 deploy/compose/models/gemma-*/
+models/axera/qwen3-4b
+local_tools/whisper/models/*.bin
