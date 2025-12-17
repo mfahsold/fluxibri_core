@@ -14,16 +14,17 @@ This document outlines the step-by-step migration strategy to move Fluxibri from
 | :--- | :--- | :--- | :--- |
 | **Inference** | KubeAI (Ollama/vLLM) | **Exo** | Distributed inference on consumer hardware without manual sharding. |
 | **Retrieval** | Warp-Core (Custom) | **LanceDB** | Standard, high-performance, hybrid search, zero maintenance. |
-| **Networking** | Tailscale -> Headscale | **Netbird** | Self-hosted, OIDC-native, better UI. |
+| **Networking** | Tailscale -> Headscale | **Netbird + zrok** | Netbird for private mesh, zrok for public sharing (Zero Trust). |
 | **Energy** | Honey Badger (Custom) | **Kepler + KEDA** | Standard eBPF metrics, carbon-aware autoscaling. |
 
 ## 2. Migration Phases
 
-### Phase 1: Infrastructure & Networking (Netbird)
+### Phase 1: Infrastructure & Networking (Netbird + zrok)
 1.  **Deploy Netbird Management Server:** Set up the self-hosted control plane.
 2.  **Migrate Nodes:** Install Netbird agent on all cluster nodes.
-3.  **Replace CNI:** (Optional) Evaluate Cilium if not already using Flannel/Calico.
-4.  **Decommission Tailscale:** Once all nodes are reachable via Netbird, remove Tailscale.
+3.  **Deploy zrok:** Install zrok controller for public sharing of internal services.
+4.  **Replace CNI:** (Optional) Evaluate Cilium if not already using Flannel/Calico.
+5.  **Decommission Tailscale:** Once all nodes are reachable via Netbird, remove Tailscale.
 
 ### Phase 2: Energy Observability (Kepler)
 1.  **Deploy Kepler:** Install Kepler DaemonSet to start collecting energy metrics.

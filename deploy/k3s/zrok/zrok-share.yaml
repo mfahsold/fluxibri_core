@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: zrok
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zrok-share
+  namespace: zrok
+  labels:
+    app: zrok-share
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zrok-share
+  template:
+    metadata:
+      labels:
+        app: zrok-share
+    spec:
+      containers:
+      - name: zrok
+        image: openziti/zrok:latest
+        command: ["zrok", "share", "public", "http://open-webui.kubeai-system.svc.cluster.local:8080", "--backend-mode", "proxy", "--headless"]
+        env:
+        - name: ZROK_ENABLE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: zrok-secret
+              key: ZROK_ENABLE_TOKEN
+        - name: ZROK_API_ENDPOINT
+          value: "https://api.zrok.io" # Or your self-hosted endpoint
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: zrok-secret
+  namespace: zrok
+type: Opaque
+stringData:
+  ZROK_ENABLE_TOKEN: "replace-with-your-zrok-token"

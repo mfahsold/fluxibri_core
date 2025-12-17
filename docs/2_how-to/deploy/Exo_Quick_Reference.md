@@ -44,7 +44,7 @@ Configured in `deploy/k3s/exo/exo.yaml`:
 - `--chatgpt-api-port 52415`
 - `--discovery-module udp` (port `5678`)
 - `--inference-engine tinygrad`
-- `EXO_HOME=/models/exo` (shared RWX cache)
+- `EXO_HOME=/models/exo` (per-node cache under `/var/lib/exo-models`)
 - `HF_HOME=/models/huggingface`
 
 ## Discovery Notes
@@ -52,3 +52,10 @@ Configured in `deploy/k3s/exo/exo.yaml`:
 Exo defaults to UDP discovery. In multi-node K3s networks, UDP broadcast may be
 restricted. When discovery stalls, switch to a mesh-based discovery path (e.g.,
 Netbird) or use manual discovery in a patched manifest.
+
+## Storage + Arch Notes
+
+- The DaemonSet uses a hostPath cache so each node owns its local shard store.
+- The current manifest targets `amd64` nodes only; widen scheduling after you publish a multi-arch image.
+- Tinygrad-backed chat completions require `clang` + a compatible `llvmlite` inside the Exo image, plus shims/fallbacks for deprecated `initialize()` and pass-manager APIs (see `deploy/k3s/exo/Dockerfile`).
+- Increase memory limits if pods OOM during model load (12Gi recommended for 1B Tinygrad runs).

@@ -24,9 +24,10 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
 
-      # Node selector: AMD64 only for now (ARM64 image coming)
-      nodeSelector:
-        kubernetes.io/arch: amd64
+      securityContext:
+        fsGroup: 1000
+
+      # Optional: pin to specific architectures via nodeSelector if needed.
 
       # Tolerations for special nodes
       tolerations:
@@ -34,9 +35,23 @@ spec:
         operator: Exists
         effect: NoSchedule
 
+      initContainers:
+      - name: init-model-cache
+        image: alpine:3.19
+        command:
+        - /bin/sh
+        - -c
+        - >
+          mkdir -p /models/exo /models/huggingface &&
+          chown -R 1000:1000 /models &&
+          chmod -R u+rwX,g+rwX /models
+        volumeMounts:
+        - name: models
+          mountPath: /models
+
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:latest
+        image: exo:latest
         imagePullPolicy: Always
         command: ["python", "-m", "exo.main"]
         args:
@@ -79,9 +94,13 @@ spec:
         resources:
           requests:
             cpu: "500m"
-            memory: 1Gi
+            memory: 6Gi
           limits:
-            memory: 4Gi
+            memory: 12Gi
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          runAsNonRoot: true
         # Health check disabled initially until we confirm endpoint
         # readinessProbe:
         #   httpGet:

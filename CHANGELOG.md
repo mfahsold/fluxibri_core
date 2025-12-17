@@ -44,6 +44,11 @@ All notable changes to this project will be documented in this file.
     - Defaulted Axera runtime library search to `${AXERA_MODEL_DIR}/lib` inside the worker and added `/dev` device-node diagnostics for faster hardware triage.
     - Aligned `deploy/k3s/kubeai/kubeai-axera-models.yaml` envs with the `/model/lib` runtime path and added tokenizer startup timeout + diagnostics.
     - Updated Axera onboarding + integration docs to reference the current PVC manifest and Helm-owned resource profile flow.
+- **Exo: HostPath cache permissions + docs** (2025-12-17)
+    - Ensured the Exo DaemonSet prepares writable `/models` caches via init container and fsGroup.
+    - Added a minimal Exo Dockerfile to include `clang` + `llvmlite` for Tinygrad inference builds, plus shims/fallbacks for deprecated `initialize()` and pass-manager API changes.
+    - Documented per-node hostPath cache behavior and current `amd64`-only scheduling in Exo references.
+    - Raised Exo memory requests/limits to reduce OOM kills during Tinygrad model load.
 
 - **Chore: Remove stray artifacts and ignore heavy local data** (2025-12-16)
     - Removed tracked `mcp_gateway` binary and added gitignore entry to prevent future binary commits.
