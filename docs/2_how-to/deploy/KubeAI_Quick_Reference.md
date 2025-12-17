@@ -1,12 +1,16 @@
 ---
-title: "KubeAI Quick Reference (SOTA)"
-summary: Helm-first install/upgrade with Fluxibri resource profiles, cache-aware load balancing, and Prometheus integration
-updated: 2025-12-16
+title: "⚠️ OUTDATED: KubeAI Quick Reference"
+summary: "Legacy KubeAI installation notes retained for rollback scenarios only."
+updated: 2025-12-17
 ---
 
-# KubeAI Quick Reference (SOTA)
+# ⚠️ OUTDATED: KubeAI Quick Reference
 
-Helm-first install/upgrade, Fluxibri resource profiles, and cache-aware load balancing.
+KubeAI has been deprecated in favor of **Exo**. Use:
+- `docs/2_how-to/deploy/Exo_Quick_Reference.md`
+- `deploy/k3s/exo/exo.yaml`
+
+Legacy Helm-first install/upgrade notes for rollback only.
 
 ## Install / Upgrade (Helm)
 ```bash

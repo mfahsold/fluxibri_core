@@ -3,7 +3,15 @@
 # =============================================================================
 # Unified ingress for all Fluxibri services with DNS-based routing
 #
-# STATUS: Infrastructure as Code (Phase 2.3 - 2025-11-09)
+# ⚠️  DEPRECATION NOTICE (2025-12-17):
+# - KubeAI is deprecated and replaced by Exo (see deploy/k3s/kubeai/DEPRECATED.md)
+# - This file contains legacy KubeAI ingress routes
+# - For v2 stack deployment, use individual service ingresses instead:
+#   - deploy/k3s/apps/open-webui/
+#   - deploy/k3s/exo/  (no ingress needed, internal service only)
+#   - deploy/k3s/apps/dashboard/
+#
+# STATUS: Legacy - Infrastructure as Code (Phase 2.3 - 2025-11-09)
 # ARCHITECTURE:
 #   - Ingress Controller: Traefik (K3s default, already installed)
 #   - DNS Provider: K3s CoreDNS (local .lan domain resolution)
@@ -11,15 +19,15 @@
 #   - Service Discovery: Kubernetes service names (automatic discovery)
 #
 # DEPLOYMENT:
-#   kubectl apply -f deploy/k3s/ingress-services-consolidated.yaml
+#   kubectl apply -f deploy/k3s/ingress-services-consolidated.yaml  # NOT RECOMMENDED
 #   kubectl apply -f deploy/k3s/coredns-custom.yaml  (for DNS)
 #
 # VERIFY:
 #   kubectl get ingress -n kubeai-system,monitoring,default
 #   kubectl port-forward -n kube-system svc/coredns 53:53/udp
 #
-# ACCESS:
-#   - KubeAI API:    https://kubeai.fluxibri.lan      (vLLM models via gateway)
+# ACCESS (LEGACY - KubeAI references):
+#   - Exo API:       http://exo-api.kubeai-system.svc.cluster.local:80/v1  (internal only)
 #   - Prometheus:    https://prometheus.fluxibri.lan  (metrics)
 #   - Grafana:       https://grafana.fluxibri.lan     (dashboards)
 #   - Open WebUI:    https://openwebui.fluxibri.lan   (chat interface)

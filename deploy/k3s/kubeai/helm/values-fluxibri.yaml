@@ -97,6 +97,10 @@ resourceProfiles:
   axera-npu:
     imageName: axera-npu
     hostPID: true
+    env:
+      AXERA_LIBRARY_PATHS: /model/lib
+      AXERA_LOG_LEVEL: INFO
+      AXERA_DIAGNOSTICS: "1"
     requests:
       cpu: "900m"
       memory: 4Gi
@@ -145,6 +149,10 @@ resourceProfiles:
   axera-npu-4b:
     imageName: axera-npu
     hostPID: true
+    env:
+      AXERA_LIBRARY_PATHS: /model/lib
+      AXERA_LOG_LEVEL: INFO
+      AXERA_DIAGNOSTICS: "1"
     requests:
       cpu: "3"
       memory: 8Gi

@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: exo-node
+  namespace: kubeai-system
+  labels:
+    app: exo
+    component: distributed-inference
+spec:
+  selector:
+    matchLabels:
+      app: exo
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: exo
+        component: distributed-inference
+    spec:
+      # Host network for UDP discovery
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+
+      # Node selector: AMD64 only for now (ARM64 image coming)
+      nodeSelector:
+        kubernetes.io/arch: amd64
+
+      # Tolerations for special nodes
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+
+      containers:
+      - name: exo
+        image: 192.168.1.12:5000/exo:latest
+        imagePullPolicy: Always
+        command: ["python", "-m", "exo.main"]
+        args:
+        - "--disable-tui"
+        - "--chatgpt-api-port"
+        - "52415"
+        - "--discovery-module"
+        - "udp"
+        - "--listen-port"
+        - "5678"
+        - "--broadcast-port"
+        - "5678"
+        - "--inference-engine"
+        - "tinygrad"
+        env:
+        - name: EXO_HOME
+          value: /models/exo
+        - name: HF_HOME
+          value: /models/huggingface
+        - name: TRANSFORMERS_CACHE
+          value: /models/huggingface
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        ports:
+        - containerPort: 52415
+          name: http
+          hostPort: 52415
+        - containerPort: 5678
+          name: discovery
+          hostPort: 5678
+          protocol: UDP
+        resources:
+          requests:
+            cpu: "500m"
+            memory: 1Gi
+          limits:
+            memory: 4Gi
+        # Health check disabled initially until we confirm endpoint
+        # readinessProbe:
+        #   httpGet:
+        #     path: /health
+        #     port: http
+        #   initialDelaySeconds: 30
+        #   periodSeconds: 10
+        #   timeoutSeconds: 5
+        # livenessProbe:
+        #   httpGet:
+        #     path: /health
+        #     port: http
+        #   initialDelaySeconds: 90
+        #   periodSeconds: 20
+        #   timeoutSeconds: 5
+        volumeMounts:
+        - name: models
+          mountPath: /models
+      volumes:
+      - name: models
+        hostPath:
+          path: /var/lib/exo-models
+          type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo-api
+  namespace: kubeai-system
+spec:
+  selector:
+    app: exo
+  ports:
+  - port: 80
+    targetPort: http
+    name: http
+  type: ClusterIP

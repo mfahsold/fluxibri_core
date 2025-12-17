@@ -1,7 +1,7 @@
 ---
 title: "Axera NPU Model Onboarding"
 summary: "How we fetch, validate, containerize, and expose the Axera-packaged Qwen3 models inside the Fluxibri / KubeAI stack."
-updated: 2025-11-18
+updated: 2025-12-17
 ---
 
 ## 1. Acquire the vendor package
@@ -36,6 +36,22 @@ make axera-refresh \
    AXERA_BUNDLE=qwen3-0.6B-ax630c \
    AXERA_MODEL=qwen3-0.6b
 ```
+
+### Sync runtime libs (required)
+
+Axera runtime libraries must be available under `/model/lib` inside the worker pod.
+Use the helper pod to pull the libs from the Axera node into the PVC:
+
+```bash
+./scripts/models/sync_axera_runtime_libs.sh --model qwen3-4b
+```
+
+This copies `libax*`, `libspdlog*`, and `libfmt*` from `/host/usr/lib/axcl` to
+`/mnt/data/<model>/lib` on the PVC. Ensure the helper pod runs on the Axera node
+(the manifest uses `axera.npu/enabled=true`).
+
+If `libfmt` is not present under `/host/usr/lib/axcl`, rerun with
+`--source-dir /host/usr/lib` to pull it from the base OS libs.
 
 
 - `AXERA_REMOTE_ROOT` overrides the default `/opt/m5stack/data` on the remote host.
@@ -137,8 +153,8 @@ the pod.
    ```
 
    > Store any additional `.so` files from `/opt/m5stack/share/` in the same
-   > `lib/` folder; the container advertises this directory via
-   > `AXERA_LIBRARY_PATHS`.
+   > `lib/` folder; the worker loads runtime libs from `AXERA_LIBRARY_PATHS`
+   > (default: `${AXERA_MODEL_DIR}/lib`).
 
 2. Build and push the worker image (quickstart handles the buildx bake and
    tagging):
@@ -171,6 +187,7 @@ the pod.
    - `AXERA_TOKENIZER_ALLOW_SLOW_FALLBACK` keeps the startup resilient—when a fast tokenizer load explodes, the script automatically retries with `use_fast=False` and logs the downgrade.
    - Point Hugging Face’s cache to the PVC by adding `HF_HOME=/model/tokenizer/.cache` (preferred) plus `TRANSFORMERS_CACHE=/model/tokenizer/.cache`. This matches the caching guidance from Hugging Face’s installation docs.[^hf-cache]
    - Embedding metadata: the worker now auto-detects `tokens_embed_size` by dividing the `model.embed_tokens.weight.*` file size by `AXERA_TOKENS_EMBED_NUM` (default `151936`) and `AXERA_EMBED_DTYPE_BYTES` (default `2`, matching bfloat16). Override `AXERA_TOKENS_EMBED_SIZE` when porting models with custom dims, or bump `AXERA_EMBED_DTYPE_BYTES` if you swap to fp32/uint8 payloads.
+   - Diagnostics: set `AXERA_DIAGNOSTICS=1` to log startup checks (asset paths, shard counts, library scan, `ldd` missing libs). Use `AXERA_DEBUG_SLEEP_SECONDS=5` to pause before launching the runtime for live inspection (e.g., `strace`).
 5. **NPU preflight (mirrors `cmd/axera_gguf_inference.py`):** the updated `npu_process.py` now warms up the Axera firmware using the same strategies as the standalone AxeraEngine example (start `axcl_run_usrworker`, direct init, reset+init). Mount the Axera SDK headers/libs into the pod (e.g., bind `/home/codeai/ax-llm/build/msp_3.6.2/out` to `/axera-sdk`) and set:
 
    ```bash
@@ -183,6 +200,13 @@ the pod.
 
    The helper compiles a tiny diagnostic (`AX_SYS_Init` → `AX_ENGINE_Init` → `AX_ENGINE_Deinit`) inside the container. Install `g++` in the base image (already baked into `fluxibri-axera-worker`) and ensure the SDK’s `include/` and `lib/` folders are world-readable. When strict mode is disabled, the worker logs a warning but still boots even if the SDK mount is missing.
 
+6. **Hardware sanity checks (node + device):**
+
+   ```bash
+   kubectl get nodes -l axera.npu/enabled=true
+   kubectl -n kubeai-system exec <axera-pod> -- ls /dev | grep -i axcl || true
+   ```
+
 ## 5. Wire into KubeAI / Fluxibri
 
 ### 5.1 Register storage + models
@@ -193,21 +217,23 @@ the pod.
    kubectl label nodes raspiLlm8850 axera.npu/enabled=true
    ```
 
-2. Provision a hostPath-backed PV/PVC so the operator can mount the unpacked models:
+2. Provision the Axera model PVC (local-path) so KubeAI can mount the models:
 
    ```bash
-   kubectl apply -f deploy/k3s/storage-axera-models.yaml
+   kubectl apply -f deploy/k3s/kubeai/models/pvc-axera-models.yaml
    ```
 
-   This manifest pins `/home/codeai/fluxibri_core/models/axera` on node `raspiLlm8850`. Keep the directory populated with the files you rsynced in step 2 (e.g., `models/axera/qwen3-0.6b/axmodel/...`). If your cluster uses a different path or node hostname, edit the PV before applying.
-3. Apply the resource profile + model CRs:
+   The PVC uses `local-path` storage and will bind on the Axera node once a model
+   pod is scheduled there. Keep the directory populated with the files you
+   synced in step 2 (e.g., `models/axera/qwen3-0.6b/axmodel/...`).
+3. Apply the model CRs (resource profiles are already in the Helm values):
 
    ```bash
-   kubectl apply -f deploy/k3s/kubeai-resource-profiles-enhanced.yaml
-   kubectl apply -f deploy/k3s/kubeai-axera-models.yaml
+   kubectl apply -f deploy/k3s/kubeai/kubeai-axera-models.yaml
+   kubectl apply -f deploy/k3s/kubeai/models/qwen3-4b-axera.yaml
    ```
 
-   The manifests register two models (`qwen3-axera-0-6b`, `qwen3-axera-1-7b`) behind the new `axera-npu` profile. Both CRDs inject the new AXERA_* env vars so the container can find axmodels, weights, tokenizer, and runtime libraries. Scale `qwen3-axera-1-7b` to `replicas: 1` once the image is published:
+   The manifests register the Axera-backed models (`qwen3-axera-1-7b`, `qwen3-axera-4b`) behind the `axera-npu` profiles. Both CRDs inject the AXERA_* env vars so the container can find axmodels, weights, tokenizer, and runtime libraries. Scale `qwen3-axera-1-7b` to `replicas: 1` once the image is published:
 
    ```bash
    kubectl patch model qwen3-axera-1-7b -n kubeai-system --type merge -p '{"spec":{"replicas":1}}'

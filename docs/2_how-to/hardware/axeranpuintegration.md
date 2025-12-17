@@ -1,3 +1,9 @@
+---
+title: "Axera NPU Integration (KubeAI)"
+summary: "Plan to extend KubeAI resource profiles so Axera devices and mounts are injected into model pods."
+updated: 2025-12-17
+---
+
 Great, that’s a good handoff point. Here’s a concise, structured plan you can follow directly on `raspiLlm8850` (or wherever you develop), plus what to test and how to document it.
 
 ---
@@ -8,7 +14,7 @@ You want KubeAI’s **resource profiles** to be able to:
 
 - Declare `volumes`, `volumeMounts`, and `securityContext` (especially `privileged: true`).
 - Have the controller **inject those into the model pods** so Axera NPU devices like `/dev/axcl_host` are visible.
-- Keep everything driven from `system.yaml` (`kubeai-config` ConfigMap) and your existing kubeai-resource-profiles-enhanced.yaml.
+- Keep everything driven from `system.yaml` (`kubeai-config` ConfigMap) and the `resourceProfiles` section in `deploy/k3s/kubeai/helm/values-fluxibri.yaml`.
 
 We’ll do this purely in the **KubeAI fork**, and then just consume it from `fluxibri_core`.
 
@@ -55,7 +61,7 @@ type ResourceProfile struct {
 }
 ```
 
-This makes `system.yaml` accept the keys you already have in kubeai-resource-profiles-enhanced.yaml:
+This makes `system.yaml` accept the keys you already have in `deploy/k3s/kubeai/helm/values-fluxibri.yaml`:
 
 ```yaml
 axera-npu:
@@ -294,7 +300,7 @@ Content outline:
   - **KubeAI fork changes:**
     - Show the `ResourceProfile` struct before/after.
     - Mention the pod-builder extension and your KubeAI commit SHA.
-  - **Config:** reference kubeai-resource-profiles-enhanced.yaml and show the `axera-npu` profile snippet.
+  - **Config:** reference `deploy/k3s/kubeai/helm/values-fluxibri.yaml` and show the `axera-npu` profile snippet.
   - **Runtime behaviour (tested):**
     - Axera pods have dev and `/proc/ax_proc` mounted from the profile.
     - Container `securityContext.privileged` set via profile.

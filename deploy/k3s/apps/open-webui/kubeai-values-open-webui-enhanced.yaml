@@ -1,18 +1,17 @@
 ---
-# KubeAI Helm Values - Open WebUI Enhanced Configuration (Phase 1.5)
+# Open WebUI Enhanced Configuration - Exo Backend (v2 Stack)
 # Quick Win Features: Tools, Memory, Evaluation Arena, Fluxibri Prompts
-# Created: 2025-11-04
+# Created: 2025-11-04 | Updated: 2025-12-17 (migrated to Exo)
 #
 # Architecture:
 # - Open WebUI: The main chat interface (StatefulSet)
-# - KubeAI: The backend inference engine (OpenAI-compatible)
+# - Exo: Distributed inference engine (OpenAI-compatible, replaces KubeAI)
 # - SearxNG: Web search engine (optional)
 # - ComfyUI: Image generation engine (optional)
 #
 # Deploy with:
-#   helm upgrade --install kubeai kubeai/kubeai \
-#     -n kubeai-system \
-#     -f kubeai-values-open-webui-enhanced.yaml
+#   kubectl apply -f deploy/k3s/apps/open-webui/
+#   # Or via Helm if using KubeAI chart (deprecated, use standalone manifests)
 
 tolerations:
   - key: fluxibri.dev/deny-models
@@ -38,12 +37,12 @@ open-webui:
       subPath: ca.crt
       readOnly: true
 
-  # Core OpenAI API Configuration (KubeAI Integration)
+  # Core OpenAI API Configuration (Exo Integration)
   enableOpenaiApi: true
-  openaiBaseApiUrl: http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1
+  openaiBaseApiUrl: http://exo-api.kubeai-system.svc.cluster.local:80/v1
   openaiBaseApiUrls: []
 
-  # Disable Ollama (using KubeAI instead)
+  # Disable Ollama (using Exo distributed inference instead)
   enableOllamaApi: false
   ollamaUrls: []
 
@@ -72,7 +71,7 @@ open-webui:
     - name: ENABLE_MEMORY
       value: "true"
     - name: MEMORY_MODEL
-      value: "qwen2-5-0-5b-ollama"  # Use fastest KubeAI model
+      value: "qwen2-5-3b-instruct"  # Use fastest Exo model
 
     # ========== Evaluation Arena & RLHF ==========
     - name: ENABLE_EVALUATION_ARENA
@@ -80,7 +79,7 @@ open-webui:
     - name: ENABLE_RLHF_ANNOTATION
       value: "true"
     - name: ARENA_MODELS
-      value: "qwen2-5-0-5b-ollama,llama3-2-3b,qwen2-5-coder-7b"  # A/B test KubeAI models
+      value: "qwen2-5-3b-instruct,llama3-2-3b,qwen2-5-coder-7b"  # A/B test Exo models
 
     # ========== UX Optimizations (from existing docs) ==========
     - name: MODELS_CACHE_TTL
@@ -91,11 +90,11 @@ open-webui:
       value: "30"
     - name: AIOHTTP_CLIENT_TIMEOUT
       value: "600"  # 10 min for long responses
-    # NOTE: Duplicate keys removed.
+    # NOTE: Duplicate keys removed (now using Exo endpoints)
     # - name: OPENAI_API_BASE_URL
-    #   value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
+    #   value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
     # - name: OPENAI_BASE_API_URL
-    #   value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
+    #   value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
 
     # ========== Defaults (Updated for big worker offline) ==========
     # Temporarily excluding models that require GPU worker: llama3-2-3b, qwen2-5-coder-7b
@@ -161,9 +160,9 @@ open-webui:
     - name: RAG_EMBEDDING_ENGINE
       value: "openai"
     - name: RAG_OPENAI_API_BASE_URL
-      value: "http://kubeai.kubeai-system.svc.cluster.local:80/openai/v1"
+      value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
     - name: RAG_EMBEDDING_MODEL
-      value: "nomic-embed-text-cpu"
+      value: "nomic-embed-text"  # Via Exo distributed inference
     - name: RAG_TOP_K
       value: "5"
     - name: CHUNK_SIZE
@@ -234,15 +233,15 @@ open-webui:
 
 # ========== Deployment Instructions ==========
 #
-# 1. For Fresh Installation:
-#    helm upgrade --install kubeai kubeai/kubeai \
-#      -n kubeai-system --create-namespace \
-#      -f kubeai-values-open-webui-enhanced.yaml
+# IMPORTANT: This file is now deprecated for Helm-based deployments.
+# KubeAI has been replaced by Exo (see deploy/k3s/kubeai/DEPRECATED.md)
 #
-# 2. For Existing Installation (Update):
-#    helm upgrade kubeai kubeai/kubeai \
-#      -n kubeai-system \
-#      -f kubeai-values-open-webui-enhanced.yaml
+# 1. For Fresh Installation (Standalone):
+#    kubectl apply -f deploy/k3s/apps/open-webui/
+#
+# 2. For Exo Backend (Recommended):
+#    kubectl apply -f deploy/k3s/exo/exo.yaml
+#    kubectl apply -f deploy/k3s/apps/open-webui/
 #
 # 3. Verify Deployment:
 #    kubectl rollout status statefulset/open-webui -n kubeai-system
@@ -277,6 +276,8 @@ open-webui:
 #   Install community tools from: https://openwebui.com/tools
 #
 # ========== References ==========
-# - Fluxibri Docs: docs/how-to/deploy/Open_WebUI_KubeAI_Configuration_Guide.md
+# - Exo Deployment: deploy/k3s/exo/README.md
+# - Exo Quick Reference: docs/2_how-to/deploy/Exo_Quick_Reference.md
+# - Migration Guide: docs/5_development/migration_to_v2_stack.md
 # - Community Tools: https://github.com/Haervwe/open-webui-tools
 # - Open WebUI Docs: https://docs.openwebui.com/

@@ -6,7 +6,7 @@ usage() {
 Usage: axera_stack.sh <command> [args]
 
 Commands:
-  deploy             Apply PV, resource profiles, and Axera model manifests
+  deploy             Apply PVC + Axera model manifests (resource profiles via Helm)
   scale-up           Patch the Axera model to replicas=1 and wait for readiness
   scale-down         Patch the Axera model to replicas=0
   restart            Bounce the Axera model (scale down → scale up)
@@ -59,9 +59,9 @@ apply_manifest() {
 }
 
 apply_manifests() {
-  apply_manifest "$DEPLOY_DIR/storage-axera-models.yaml"
-  apply_manifest "$DEPLOY_DIR/kubeai-resource-profiles-enhanced.yaml"
-  apply_manifest "$DEPLOY_DIR/kubeai-axera-models.yaml"
+  apply_manifest "$DEPLOY_DIR/kubeai/models/pvc-axera-models.yaml"
+  apply_manifest "$DEPLOY_DIR/kubeai/kubeai-axera-models.yaml"
+  apply_manifest "$DEPLOY_DIR/kubeai/models/qwen3-4b-axera.yaml"
 }
 
 patch_model() {

@@ -30,11 +30,11 @@ updated: 2025-12-16
 The Fluxibri stack is built on five pillars:
 
 
-1. **Compute & Inference (KubeAI):** Kubernetes-native orchestration of inference servers (Ollama primary, vLLM optional) with multi-tier routing (Micro/Small/Big/Reasoning) and scale-to-zero for large GPU models; Open WebUI as the default UI.
-2. **Knowledge & Retrieval (Warp-Core):** High-performance vector store with GPU-accelerated decoding and advanced compression (Adaptive Epsilon, PQ Cache).
-3. **Networking & Security (Tailscale → Headscale):** Mesh networking via Tailscale initially; Headscale as the self-hosted control plane option for full sovereignty.
-4. **Energy & Scheduling (Honey Badger):** Intelligent workload placement based on real-time grid carbon intensity and local solar production; dynamic node awareness (join/leave, capacity shifts).
-5. **Shared Storage (Model Store):** RWX shared `/models` artifact store (e.g. NFS) for GGUF and other heavy model files with prefetch jobs and dynamic availability mapping into KubeAI.
+1. **Compute & Inference (Exo):** Distributed inference engine that pools consumer devices (Laptops, Pis, GPUs) into a single unified cluster. Supports dynamic partitioning of large models (70B+) across heterogeneous hardware without manual splitting.
+2. **Knowledge & Retrieval (LanceDB):** High-performance, serverless vector store with native hybrid search (Dense + Sparse) and zero-copy storage. Replaces complex custom vector engines with standard, efficient tooling.
+3. **Networking & Security (Netbird):** Self-hosted, kernel-level WireGuard mesh with a modern web UI and OIDC integration. Provides Zero Trust networking out of the box.
+4. **Energy & Scheduling (Kepler + KEDA):** eBPF-based energy monitoring (Kepler) feeding real-time power metrics into Kubernetes autoscalers (KEDA) for true carbon-aware workload placement.
+5. **Shared Storage (Model Store):** RWX shared `/models` artifact store (e.g. NFS) for GGUF and other heavy model files with prefetch jobs and dynamic availability mapping.
 
 ## 4. Detailed Requirements & Research Context
 
@@ -44,19 +44,12 @@ The Fluxibri stack is built on five pillars:
 
 **Requirements:**
 
-- [x] **KubeAI Gateway:** OpenAI-compatible endpoint aggregating all worker tiers.
-- [x] **Multi-Tier Routing:** Automatic routing based on task complexity (Micro for chat, Big for reasoning).
+- [x] **Exo Cluster:** Distributed inference engine pooling all available VRAM/RAM across the cluster.
 - [x] **Shared Model Cache:** Cluster-wide shared storage for heavy model artifacts (e.g. GGUF) so models are fetched once and reused.
-- [x] **Prefetch Workflow:** A repeatable way to pre-download large models into the shared cache (Job-based) before enabling an inference deployment.
-- [ ] **Dynamic Resource Adaptation:** Routing and scheduling react gracefully as CPU/GPU workers appear/disappear (health, registration, capacity changes); model availability auto-updates per node.
-- [ ] **Tier Baselines:**
-  - **Small (CPU):** Always-on default model available everywhere (Ollama).
-  - **Mid (Multimodal):** Runs on Jetson-capable nodes or larger CPU workers; ComfyUI optional.
-  - **Big (GPU):** Requires ~20GB VRAM-class GPUs; enabled on-demand; scale-to-zero pattern documented.
-- [ ] **Scale-to-Zero Big Models:** A documented operational pattern to scale big GPU model deployments `0→1` (and back) to avoid idle GPU burn and to prevent VRAM contention.
-- [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1, Qwen-2.5-Math/Coder) with extended output token limits and reasoning-mode routing.
-- [ ] **Speculative Decoding:** Draft models (Micro) accelerating target models (Small/Big) to reduce latency (multi-draft, short-mformers).
-- [ ] **Petals Integration:** Optional swarm routing for running 70B+ models on consumer hardware.
+- [ ] **Dynamic Partitioning:** Exo automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
+- [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1) running on the distributed cluster.
+- [ ] **Speculative Decoding:** Native vLLM speculative decoding enabled for latency reduction on edge devices.
+- [ ] **Scale-to-Zero:** Exo nodes sleep when idle; KEDA scales down the controller based on request metrics.
 
 ### 4.2 Retrieval & Knowledge (RAG)
 
@@ -64,11 +57,11 @@ The Fluxibri stack is built on five pillars:
 
 **Requirements:**
 
-- [x] **Warp-Core Engine:** MP4-encoded embeddings with Adaptive Epsilon search (Phase 14).
+- [x] **LanceDB Engine:** Serverless, high-performance vector store with native hybrid search and zero-copy storage.
 - [x] **Distributed Embedding:** Load-balanced embedding workers on the cluster.
-- [ ] **Contextual Indexing:** Pre-processing pipeline (via `langchaingo` custom transformer) that prepends document context to chunks; reranker aware of headings/sections.
-- [ ] **Hybrid Search:** Dense + Sparse (BM25/Splade) retrieval with score fusion; configurable per collection.
-- [ ] **GraphRAG (Future):** Knowledge graph extraction for answering "global" questions across the corpus; graph-aware reranker.
+- [ ] **Contextual Retrieval:** Ingestion pipeline that prepends document context to chunks (Anthropic method) before indexing in LanceDB.
+- [ ] **Hybrid Search:** Native LanceDB hybrid search (Tantivy + Vector) enabled by default.
+- [ ] **LightRAG:** Lightweight knowledge graph implementation for "global" questions, running on edge nodes.
 
 ### 4.3 Sovereign Networking (Zero Trust)
 
@@ -76,12 +69,10 @@ The Fluxibri stack is built on five pillars:
 
 **Requirements:**
 
-- [x] **Tailscale Mesh:** SaaS-managed WireGuard mesh for secure node connectivity (free tier: 3 users/100 devices).
-- [x] **Subnet Router:** Gateway node advertises K3s cluster subnet to Tailscale network.
-- [ ] **MagicDNS:** Automatic DNS resolution for all nodes via Tailscale hostnames.
-- [ ] **Exit Nodes:** Designate specific nodes as secure internet gateways if needed.
-- [ ] **Headscale (Future):** Self-hosted control plane for full sovereignty when required.
-- [ ] **Service Mesh Lite:** Document a minimal mTLS pattern for intra-cluster services when mesh VPN is unavailable.
+- [x] **Netbird Mesh:** Self-hosted WireGuard mesh with OIDC integration and web UI. Replaces Tailscale/Headscale complexity.
+- [x] **Subnet Router:** Gateway node advertises K3s cluster subnet to Netbird network.
+- [ ] **MagicDNS:** Automatic DNS resolution for all nodes via Netbird hostnames.
+- [ ] **Cilium Networking:** eBPF-based CNI providing mesh-less security and observability for intra-cluster traffic.
 
 ### 4.4 Energy & Sustainability
 
@@ -89,9 +80,9 @@ The Fluxibri stack is built on five pillars:
 
 **Requirements:**
 
-- [ ] **Honey Badger Service:** Ingests real-time data from local solar inverters (Modbus/MQTT) and grid APIs (e.g., ElectricityMaps/WattTime); exposes status to scheduler and API server.
-- [ ] **Carbon-Aware Scheduler:** K8s scheduler plugin (kube-green inspired) that delays batch jobs to green windows; integrates node energy cost metadata.
-- [ ] **Power Capping:** Dynamic TDP/clock adjustments on GPUs/CPUs based on available power budget; ties into KubeAI scaling for Big tiers.
+- [ ] **Kepler Monitoring:** eBPF-based exporter measuring real-time container and node energy consumption (CPU/GPU/RAM).
+- [ ] **Carbon-Aware Autoscaling (KEDA):** KEDA scalers triggered by Kepler metrics and grid carbon intensity (Carbon Aware SDK) to scale workloads based on energy availability.
+- [ ] **Power Capping:** Dynamic TDP adjustments via NVIDIA GPU Operator, controlled by energy-aware policies.
 
 ### 4.5 Observability & Operations
 

@@ -4,6 +4,20 @@ metadata:
   name: pvc-helper
   namespace: kubeai-system
 spec:
+  nodeSelector:
+    axera.npu/enabled: "true"
+  tolerations:
+  - key: axera.npu/enabled
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+  - key: fluxibri.dev/deny-models
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
   containers:
   - name: helper
     image: alpine:latest
@@ -11,7 +25,25 @@ spec:
     volumeMounts:
     - name: model-storage
       mountPath: /mnt/data
+    - name: host-usr-lib
+      mountPath: /host/usr/lib
+      readOnly: true
+    - name: host-usr-local-lib
+      mountPath: /host/usr/local/lib
+      readOnly: true
+    - name: host-opt
+      mountPath: /host/opt
+      readOnly: true
   volumes:
   - name: model-storage
     persistentVolumeClaim:
       claimName: axera-models
+  - name: host-usr-lib
+    hostPath:
+      path: /usr/lib
+  - name: host-usr-local-lib
+    hostPath:
+      path: /usr/local/lib
+  - name: host-opt
+    hostPath:
+      path: /opt

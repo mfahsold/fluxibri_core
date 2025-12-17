@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Documentation Hub"
 summary: "Official documentation for the Fluxibri project"
-updated: 2025-11-27
+updated: 2025-12-17
 ---
 
 # Fluxibri Documentation Hub

@@ -33,6 +33,18 @@ All notable changes to this project will be documented in this file.
     - Updated `deploy/k3s/Makefile` to deploy core apps separately and use Helm-based KubeAI deploys.
     - Marked legacy `deploy/k3s/kubeai/kubeai-resource-profiles-enhanced.yaml` as deprecated in favor of Helm-managed config.
 
+- **Axera: Startup diagnostics + shared env defaults** (2025-12-17)
+    - Added detailed Axera startup diagnostics (asset checks, shard inventory, library scan, optional `ldd` missing-lib output) in `cmd/axera-worker/npu_process.py`.
+    - Added optional `AXERA_DEBUG_SLEEP_SECONDS` gate for attaching runtime debug tooling before launch.
+    - Centralized `AXERA_LIBRARY_PATHS` defaults in KubeAI Axera resource profiles (`/model/lib`) and enabled diagnostics logging by default for Axera pods.
+    - Added `scripts/models/sync_axera_runtime_libs.sh` to pull Axera runtime libs from the Axera node into the PVC.
+    - Updated the Axera helper pod to mount host runtime paths and pin to Axera nodes for reliable library syncs.
+    - Simplified the `qwen3-4b-axera` model manifest to use `/model/lib` for library resolution.
+- **Axera: Model manifest + hardware visibility** (2025-12-17)
+    - Defaulted Axera runtime library search to `${AXERA_MODEL_DIR}/lib` inside the worker and added `/dev` device-node diagnostics for faster hardware triage.
+    - Aligned `deploy/k3s/kubeai/kubeai-axera-models.yaml` envs with the `/model/lib` runtime path and added tokenizer startup timeout + diagnostics.
+    - Updated Axera onboarding + integration docs to reference the current PVC manifest and Helm-owned resource profile flow.
+
 - **Chore: Remove stray artifacts and ignore heavy local data** (2025-12-16)
     - Removed tracked `mcp_gateway` binary and added gitignore entry to prevent future binary commits.
     - Untracked accidental `models/axera/qwen3-4b` gitlink; ignore Axera weights and nested .git data so local weights stay out of git.

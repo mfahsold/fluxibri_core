@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Documentation"
-summary: Central hub for Fluxibri docs (sovereign, energy-aware AI stack with Open WebUI/n8n and KubeAI/Ollama).
-updated: 2025-12-16
+summary: Central hub for Fluxibri docs (sovereign, energy-aware AI stack with Open WebUI/n8n and Exo).
+updated: 2025-12-17
 ---
 
 # Fluxibri Documentation
@@ -19,6 +19,7 @@ Welcome to the Fluxibri documentation. We follow the [Diátaxis](https://diataxi
 **Problem-oriented**: Practical steps to solve specific problems.
 - [Configuration](2_how-to/configure/)
 - [Deployment](2_how-to/deploy/)
+  - [Exo Quick Reference](2_how-to/deploy/Exo_Quick_Reference.md)
 - [Operations](2_how-to/ops/)
   - [DNS Resilience Runbook](2_how-to/ops/DNS_Based_Configuration.md)
   - [UniFi DNS Setup (Updated)](2_how-to/deploy/Unifi_Simple_DNS_Setup.md)

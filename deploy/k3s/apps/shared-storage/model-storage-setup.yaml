@@ -48,11 +48,15 @@ spec:
           mkdir -p /models/shared/embeddings
           mkdir -p /models/shared/vision
 
+          # Exo cache directories
+          mkdir -p /models/exo
+          mkdir -p /models/huggingface
+
           # GGUF (llama.cpp / ggml)
           mkdir -p /models/gguf/llm
 
           # Make shared dirs writable for future pods (NFS often enforces permissions strictly)
-          chmod -R a+rwx /models/gguf || true
+          chmod -R a+rwx /models/gguf /models/exo /models/huggingface || true
 
           # Metadata directory for model manager
           mkdir -p /models/metadata
@@ -68,6 +72,8 @@ spec:
           - openwebui/: OpenWebUI LLM models
           - n8n/: n8n AI node models
           - shared/: Models shared across multiple services
+          - exo/: Exo shard/cache directory
+          - huggingface/: Hugging Face cache for Exo and tooling
           - gguf/: GGUF models for llama.cpp / ggml (LLMs)
           - metadata/: Model metadata and download tracking
 

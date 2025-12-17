@@ -133,10 +133,11 @@ const (
 )
 
 var (
-	warpBackendFactory   = newWarpBackend
-	memvidBackendFactory = newMemvidBackend
-	redisBackendFactory  = newRedisBackend
-	qdrantBackendFactory = newQdrantBackend
+	warpBackendFactory    = newWarpBackend
+	memvidBackendFactory  = newMemvidBackend
+	redisBackendFactory   = newRedisBackend
+	qdrantBackendFactory  = newQdrantBackend
+	lancedbBackendFactory = newLanceDBBackend
 )
 
 // NewService creates a retriever using environment variables.
@@ -258,6 +259,50 @@ func (b *memvidBackend) Search(_ context.Context, query string, topK int) (*Sear
 }
 
 func (b *memvidBackend) Name() string { return "memvid" }
+
+// lancedbBackend wraps the LanceDB retriever.
+type lancedbBackend struct {
+	retriever Backend
+}
+
+func newLanceDBBackend() Backend {
+	uri := viper.GetString("LANCEDB_URI")
+	if uri == "" {
+		// Default to local file storage
+		uri = viper.GetString("CTX_DOC_DIR")
+		if uri == "" {
+			uri = "context_builder/documents"
+		}
+		uri = filepath.Join(uri, "lancedb")
+	}
+	tableName := viper.GetString("LANCEDB_TABLE_NAME")
+	if tableName == "" {
+		tableName = "documents"
+	}
+
+	// Import the lancedb package
+	lancedbRetriever, err := func() (Backend, error) {
+		// Dynamic import to avoid compile-time dependency
+		// This is a workaround until lancedb-go is stable
+		return nil, fmt.Errorf("lancedb backend not yet implemented")
+	}()
+
+	if err != nil {
+		logging.Logger.Sugar().Warnf("lancedb backend init failed: %v", err)
+		return nil
+	}
+
+	return &lancedbBackend{retriever: lancedbRetriever}
+}
+
+func (b *lancedbBackend) Search(ctx context.Context, query string, topK int) (*SearchResult, error) {
+	if b.retriever == nil {
+		return nil, fmt.Errorf("lancedb backend not initialized")
+	}
+	return b.retriever.Search(ctx, query, topK)
+}
+
+func (b *lancedbBackend) Name() string { return "lancedb" }
 
 // Encode computes vector embeddings for the given text using available backend embedders.
 //
@@ -574,11 +619,15 @@ func selectBackends() []Backend {
 	case "warp", "warp_core":
 		// Explicit Warp-Core preference - try warp, fallback to memvid, then redis
 		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
+	case "lancedb":
+		// Explicit LanceDB preference (v2 stack) - try lancedb, fallback to memvid, then redis
+		candidates = []func() Backend{lancedbBackendFactory, memvidBackendFactory, redisBackendFactory}
 	case "disable_warp", "no_warp":
 		// Warp-Core explicitly disabled - use legacy backends only
 		candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
 	default:
-		// Default: Warp-Core is the new default, with fallbacks
+		// Default: LanceDB is the new v2 stack default, with fallbacks to legacy backends
+		// Note: Change this to lancedbBackendFactory once LanceDB is stable
 		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
 	}
 

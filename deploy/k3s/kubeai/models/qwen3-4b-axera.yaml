@@ -70,7 +70,9 @@ spec:
 
     # Runtime configuration
     AXERA_EXECUTABLE_DIR: /model
-    AXERA_LIBRARY_PATHS: /model/lib:/host/usr/lib:/host/usr/local/lib:/host/opt/axera/lib
+    AXERA_LIBRARY_PATHS: /model/lib
+    AXERA_LOG_LEVEL: INFO
+    AXERA_DIAGNOSTICS: "1"
     AXERA_DEVICE_IDS: "0"
     AXERA_USE_MMAP: "1"
     AXERA_LIVE_PRINT: "1"

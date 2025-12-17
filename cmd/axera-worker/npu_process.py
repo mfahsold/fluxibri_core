@@ -24,7 +24,10 @@ Environment variables (see docs/how-to/deploy/Axera_NPU_Model_Onboarding.md):
   AXERA_EXECUTABLE               Full path to Axera runtime binary (overrides detection)
   AXERA_EXECUTABLE_DIR           Directory to search for runtime binaries
   AXERA_EXECUTABLE_CANDIDATES    Comma-separated binary names to try (default includes main_axcl_aarch64)
-  AXERA_LIBRARY_PATHS            Colon-separated LD_LIBRARY_PATH additions (Axera SDK libs)
+  AXERA_LIBRARY_PATHS            Colon-separated LD_LIBRARY_PATH additions (default: ${AXERA_MODEL_DIR}/lib)
+  AXERA_LOG_LEVEL               Python bridge log level (default: INFO)
+  AXERA_DIAGNOSTICS             Emit detailed startup diagnostics (default: 0)
+  AXERA_DEBUG_SLEEP_SECONDS     Optional sleep before launching runtime (default: 0)
   AXERA_TOKENIZER_HOST/PORT      Where the tokenizer HTTP service should listen (default 127.0.0.1:12345)
   AXERA_TOKENIZER_URL            Override for tokenizer URL (default derived from host/port)
   AXERA_AUTOSTART_TOKENIZER      When true, start qwen3_tokenizer_uid.py inline
@@ -40,6 +43,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import select
 import shutil
 import signal
@@ -134,8 +138,26 @@ class AxeraPaths:
         )
         self.exec_candidates = [c.strip() for c in raw_candidates.split(",") if c.strip()]
 
-        libs = os.getenv("AXERA_LIBRARY_PATHS", "")
+        default_libs = str((self.model_dir or Path("/model")) / "lib")
+        libs = os.getenv("AXERA_LIBRARY_PATHS", default_libs)
         self.library_paths = [p for p in libs.split(":") if p.strip()]
+
+    def diagnostic_paths(self) -> dict[str, Optional[Path]]:
+        return {
+            "model_dir": self.model_dir,
+            "axmodel_dir": self.axmodel_dir,
+            "weights_dir": self.weights_dir,
+            "tokenizer_dir": self.tokenizer_dir,
+            "tokenizer_script": self.tokenizer_script,
+            "post_axmodel": Path(self.post_axmodel) if self.post_axmodel else None,
+            "embed_file": Path(self.embed_file) if self.embed_file else None,
+        }
+
+    def axmodel_shard_glob(self) -> str:
+        pattern = Path(self.template_pattern).name if self.template_pattern else "*.axmodel"
+        if "%" in pattern:
+            pattern = re.sub(r"%0?\d*d", "*", pattern)
+        return pattern or "*.axmodel"
 
 
 # ------------------------------------------------------------------------------
@@ -219,6 +241,7 @@ class Qwen3NPUBridge:
 
     def __init__(self) -> None:
         self.paths = AxeraPaths()
+        self.diagnostics_enabled = env_bool("AXERA_DIAGNOSTICS", False)
         self.model_name = os.getenv("AXERA_MODEL_NAME", "qwen3-1.7b")
         self.system_prompt = os.getenv(
             "AXERA_SYSTEM_PROMPT",
@@ -246,6 +269,8 @@ class Qwen3NPUBridge:
             f"http://{self.tokenizer_host}:{self.tokenizer_port}",
         )
         self.tokenizer_uid = ""
+        self._log_startup_diagnostics()
+        self.runtime_env, self.runtime_ld_path = self._build_runtime_env()
 
         self.tokenizer_process: Optional[TokenizerProcess] = None
         self.npu_process: Optional[subprocess.Popen[str]] = None
@@ -278,6 +303,8 @@ class Qwen3NPUBridge:
         self.executable = self._detect_executable()
         if not self.executable:
             raise RuntimeError("Unable to locate Axera runtime binary")
+        if self.diagnostics_enabled:
+            self._log_ldd(self.runtime_env)
 
         self._start_npu_process()
 
@@ -329,6 +356,143 @@ class Qwen3NPUBridge:
                 fallback,
             )
             return fallback
+
+    def _log_startup_diagnostics(self) -> None:
+        missing = []
+        for name, path in self.paths.diagnostic_paths().items():
+            if not path:
+                missing.append(f"{name}=<unset>")
+            elif not path.exists():
+                missing.append(f"{name}={path}")
+
+        if missing:
+            logging.warning("Axera asset check: missing %s", ", ".join(missing))
+
+        if not self.diagnostics_enabled:
+            return
+
+        logging.info("Axera diagnostics: model=%s devices=%s", self.model_name, self.devices)
+        logging.info("Tokenizer endpoint: %s", self.tokenizer_url)
+        logging.info("AXERA_LIBRARY_PATHS=%s", ":".join(self.paths.library_paths) or "<unset>")
+        logging.info("AXERA_EXECUTABLE_DIR=%s", self.paths.executable_dir)
+
+        for name, path in self.paths.diagnostic_paths().items():
+            logging.info("Path %s: %s", name, path or "<unset>")
+
+        self._log_axmodel_inventory()
+        self._log_tokenizer_inventory()
+        self._log_library_inventory()
+        self._log_device_inventory()
+
+    def _log_axmodel_inventory(self) -> None:
+        axmodel_dir = self.paths.axmodel_dir
+        if not axmodel_dir or not axmodel_dir.exists():
+            return
+
+        shard_glob = self.paths.axmodel_shard_glob()
+        shards = list(axmodel_dir.glob(shard_glob))
+        expected = self.paths.axmodel_num
+        if len(shards) < expected:
+            logging.warning(
+                "Axmodel shards: %d found (expected %d). Pattern: %s",
+                len(shards),
+                expected,
+                shard_glob,
+            )
+        else:
+            logging.info("Axmodel shards: %d found (expected %d).", len(shards), expected)
+
+        post_axmodel = Path(self.paths.post_axmodel) if self.paths.post_axmodel else None
+        if post_axmodel and not post_axmodel.exists():
+            logging.warning("Missing post axmodel: %s", post_axmodel)
+
+    def _log_tokenizer_inventory(self) -> None:
+        tokenizer_dir = self.paths.tokenizer_dir
+        if not tokenizer_dir or not tokenizer_dir.exists():
+            return
+
+        required_dirs = ["qwen3_tokenizer", "qwen2.5_tokenizer"]
+        for required in required_dirs:
+            candidate = tokenizer_dir / required
+            if not candidate.exists():
+                logging.warning("Tokenizer assets missing: %s", candidate)
+
+        if self.paths.tokenizer_script and not self.paths.tokenizer_script.exists():
+            logging.warning("Tokenizer script missing: %s", self.paths.tokenizer_script)
+
+    def _log_library_inventory(self) -> None:
+        if not self.paths.library_paths:
+            logging.info("No AXERA_LIBRARY_PATHS configured")
+            return
+
+        for path_str in self.paths.library_paths:
+            path = Path(path_str)
+            if not path.exists() or not path.is_dir():
+                logging.warning("Library path missing or not a directory: %s", path)
+                continue
+
+            try:
+                libs = sorted({p.name for p in path.glob("libax*.so*")})
+                if libs:
+                    logging.info("Axera libs in %s: %s", path, libs)
+            except Exception as exc:
+                logging.warning("Failed to inspect %s: %s", path, exc)
+
+    def _log_device_inventory(self) -> None:
+        dev_root = Path("/dev")
+        if not dev_root.exists():
+            logging.warning("Device directory missing: /dev")
+            return
+
+        patterns = ("axcl*", "axera*", "npu*", "accel*")
+        devices = []
+        for pattern in patterns:
+            devices.extend(sorted(dev_root.glob(pattern)))
+
+        if devices:
+            logging.info(
+                "Axera device nodes: %s",
+                ", ".join(str(device) for device in devices),
+            )
+            return
+
+        logging.warning(
+            "No Axera device nodes found under /dev (expected axcl*/axera*). "
+            "Check privileged mode, /dev hostPath mounts, or device plugin setup."
+        )
+
+    def _build_runtime_env(self) -> tuple[dict[str, str], Optional[str]]:
+        env = os.environ.copy()
+        ld_path = None
+        if self.paths.library_paths:
+            ld_path = ":".join(self.paths.library_paths)
+            env["LD_LIBRARY_PATH"] = (
+                ld_path + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+            )
+        return env, ld_path
+
+    def _log_ldd(self, env: dict[str, str]) -> None:
+        if not self.executable:
+            return
+        if not shutil.which("ldd"):
+            logging.info("ldd not available; skipping shared library check")
+            return
+
+        result = subprocess.run(  # noqa: S603
+            ["ldd", str(self.executable)],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        if result.returncode != 0:
+            logging.warning("ldd failed for %s: %s", self.executable, result.stderr.strip())
+            return
+
+        missing = [line.strip() for line in result.stdout.splitlines() if "not found" in line]
+        if missing:
+            logging.error("Missing shared libraries for %s: %s", self.executable, "; ".join(missing))
+        else:
+            logging.info("Shared library check (ldd) OK for %s", self.executable)
 
     # ------------------------------------------------------------------
     # Runtime helpers
@@ -409,34 +573,16 @@ class Qwen3NPUBridge:
             self.devices,
         ]
 
-        env = os.environ.copy()
-        if self.paths.library_paths:
-            ld_path = ":".join(self.paths.library_paths)
-            env["LD_LIBRARY_PATH"] = (
-                ld_path + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
-            )
-            logging.info("Added Axera library paths to LD_LIBRARY_PATH: %s", ld_path)
-            
-            # Debug: List contents of library paths to verify visibility
-            for path_str in self.paths.library_paths:
-                p = Path(path_str)
-                if p.exists() and p.is_dir():
-                    try:
-                        files = list(p.glob("libaxcl*.so*"))
-                        if files:
-                            logging.info("Found Axera libs in %s: %s", p, [f.name for f in files])
-                        else:
-                            logging.debug("No libaxcl* found in %s", p)
-                    except Exception as e:
-                        logging.warning("Failed to list %s: %s", p, e)
-                else:
-                    logging.warning("Library path %s does not exist or is not a directory", p)
+        env = dict(self.runtime_env)
+        if self.runtime_ld_path:
+            logging.info("Added Axera library paths to LD_LIBRARY_PATH: %s", self.runtime_ld_path)
 
         logging.info("Launching Axera runtime: %s", args)
         
-        # DEBUG: Sleep to allow attaching strace
-        logging.info("DEBUG: Sleeping 5s to allow strace attach. PID: %s", os.getpid())
-        time.sleep(5)
+        debug_sleep = env_int("AXERA_DEBUG_SLEEP_SECONDS", 0)
+        if debug_sleep > 0:
+            logging.info("Debug sleep %ss before launch (PID: %s)", debug_sleep, os.getpid())
+            time.sleep(debug_sleep)
 
         self.npu_process = subprocess.Popen(
             args,

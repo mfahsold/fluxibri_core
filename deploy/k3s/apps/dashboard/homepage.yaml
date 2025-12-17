@@ -44,11 +44,11 @@ data:
             href: https://openwebui.fluxibri.lan
             description: AI Chat Interface
             ping: http://open-webui.kubeai-system.svc.cluster.local:8080
-        - KubeAI:
-            icon: si-kubernetes
-            href: https://kubeai.fluxibri.lan/openai/v1
-            description: OpenAI-compatible API
-            ping: http://kubeai.kubeai-system.svc.cluster.local:8080/health
+        - Exo:
+            icon: si-pytorch
+            href: http://exo-api.kubeai-system.svc.cluster.local:80/v1
+            description: Distributed Inference Engine
+            ping: http://exo-api.kubeai-system.svc.cluster.local:80
         - ComfyUI:
             icon: si-artstation
             href: https://comfyui.fluxibri.lan

@@ -58,7 +58,12 @@ deploy-kubeai: ## Deploy KubeAI (Helm-based; models applied separately)
 	@../../scripts/ops/deploy_kubeai.sh
 	@echo "${GREEN}✓ KubeAI deployed${RESET}"
 
-deploy-all: deploy-core deploy-apps-core deploy-kubeai ## Deploy everything (core only)
+deploy-exo: ## Deploy Exo (primary inference stack)
+	@echo "${GREEN}Deploying Exo...${RESET}"
+	@../../scripts/ops/deploy_exo.sh
+	@echo "${GREEN}✓ Exo deployed${RESET}"
+
+deploy-all: deploy-core deploy-apps-core deploy-exo ## Deploy everything (core only)
 	@echo "${GREEN}✓ Full deployment complete${RESET}"
 
 ## GPU Commands
@@ -96,6 +101,7 @@ diff: ## Show diff between local manifests and cluster
 	@echo "${CYAN}Diffing manifests with cluster state...${RESET}"
 	@kubectl diff -f ./core/ 2>/dev/null || echo "Core: No differences"
 	@kubectl diff -f ./apps/ 2>/dev/null || echo "Apps: No differences"
+	@kubectl diff -f ./exo/ 2>/dev/null || echo "Exo: No differences"
 	@kubectl diff -f ./kubeai/ 2>/dev/null || echo "KubeAI: No differences"
 
 ## Cluster Management
@@ -106,7 +112,7 @@ bootstrap: labels gpu-setup dns-resilience ## Bootstrap a new cluster (labels + 
 	@echo "Next steps:"
 	@echo "  1. make deploy-core"
 	@echo "  2. make deploy-apps"
-	@echo "  3. make deploy-kubeai"
+	@echo "  3. make deploy-exo"
 
 dns-resilience: ## Deploy DNS resilience (fallback resolv.conf + NodeLocal DNSCache)
 	@echo "${GREEN}Deploying DNS resilience...${RESET}"
@@ -164,7 +170,12 @@ clean-kubeai: ## Delete KubeAI
 	kubectl delete -f ./kubeai/ --ignore-not-found
 	@echo "${GREEN}✓ KubeAI deleted${RESET}"
 
-clean-all: clean-kubeai clean-apps ## Delete everything (except core)
+clean-exo: ## Delete Exo
+	@echo "${YELLOW}Deleting Exo...${RESET}"
+	kubectl delete -f ./exo/ --ignore-not-found
+	@echo "${GREEN}✓ Exo deleted${RESET}"
+
+clean-all: clean-exo clean-kubeai clean-apps ## Delete everything (except core)
 	@echo "${GREEN}✓ Cleanup complete${RESET}"
 
 ## Documentation

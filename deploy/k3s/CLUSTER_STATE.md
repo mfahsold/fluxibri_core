@@ -1,6 +1,6 @@
 # Fluxibri Cluster - Current State Documentation
 
-**Last Updated:** 2025-12-16
+**Last Updated:** 2025-12-17
 **Cluster Version:** K3s v1.33.6+k3s1
 
 ---
@@ -60,7 +60,7 @@ See: `deploy/k3s/core/networking/dns-resilience/`
 cert-manager      - TLS certificate management
 default           - Default namespace (searxng, test pods)
 kube-system       - Kubernetes system components
-kubeai-system     - AI/ML workloads
+kubeai-system     - AI/ML workloads (Exo, Open WebUI, n8n)
 monitoring        - Prometheus, Grafana
 ```
 
@@ -91,15 +91,14 @@ monitoring        - Prometheus, Grafana
 
 ## 🤖 AI/ML Workloads
 
-### KubeAI System
+### Exo Inference System
 
 **Namespace:** `kubeai-system`
 
 #### Deployments
 
-1. **KubeAI Controller**
-   - Version: Latest
-   - Purpose: Model orchestration
+1. **Exo DaemonSet (`exo-node`)**
+   - Purpose: Distributed inference across heterogeneous nodes
    - Status: Running
 
 2. **Open WebUI**
@@ -134,12 +133,9 @@ monitoring        - Prometheus, Grafana
 
 #### Models
 
-Multiple Qwen models configured for different hardware:
-- `qwen2-5-3b-gpu` - GPU optimized
-- `qwen2-5-3b-pi5` - Raspberry Pi 5
-- `qwen2-5-3b-jetson` - Jetson optimized
-- `qwen3-4b-axera` - Axera NPU
-- `qwen2-5-coder-14b-amd` - AMD GPU optimized
+Exo manages supported models (HF repos) and stores shards in `/models/exo`.
+Axera NPU artifacts remain staged under `/models/axera`:
+- `qwen3-4b-axera`
 
 ---
 
@@ -185,7 +181,7 @@ Multiple Qwen models configured for different hardware:
 NodeHosts: |
   192.168.1.12 raspillm8850 raspiLlm8850
   192.168.1.15 codeaijetson-desktop
-  192.168.1.16 codeai-fluxibriserver codeai-FluxibriServer openwebui.fluxibri.lan grafana.fluxibri.lan searxng.fluxibri.lan kubeai.fluxibri.lan n8n.fluxibri.lan comfyui.fluxibri.lan mcpo.fluxibri.lan fluxibri.lan
+  192.168.1.16 codeai-fluxibriserver codeai-FluxibriServer openwebui.fluxibri.lan grafana.fluxibri.lan searxng.fluxibri.lan exo.fluxibri.lan n8n.fluxibri.lan comfyui.fluxibri.lan mcpo.fluxibri.lan fluxibri.lan
   192.168.1.17 pi-worker-1
   192.168.1.37 codeai-worker-amd64
   192.168.1.237 matthias-thinkpad-t14s-gen-6 matthias-ThinkPad-T14s-Gen-6
