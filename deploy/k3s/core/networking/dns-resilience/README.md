@@ -1,101 +1,80 @@
+---
+title: "DNS Resilience Runbook"
+summary: "Keep K3s nodes online even when CoreDNS or kube-apiserver are unhealthy."
+updated: 2025-12-16
+---
+
 # DNS Resilience for K3s Cluster
 
-## Problem
+## Zielbild (SOTA)
+- **Host-Fallback**: `/etc/rancher/k3s/resolv.conf` zeigt immer auf externe Resolver (8.8.8.8, 1.1.1.1, 192.168.1.1) → Nodes behalten Internet auch wenn CoreDNS tot ist.
+- **NodeLocal DNSCache**: Läuft auf jeder Node, *iptables-redirects eingeschaltet*, forwardet `.` zuerst nach extern und erst dann zum Cluster-DNS → Pods verlieren Internet nicht mehr, wenn CoreDNS hängt.
+- **CoreDNS Custom**: Zusätzlicher Upstream-Forward mit Health-Checks → CoreDNS selbst fällt bei Upstream-Problemen weich nach außen.
+- **Keine DNS-Hijacks**: Keine LoadBalancer-Services auf Port 53 ohne dedizierte IP; `coredns-external` bleibt gelöscht.
 
-K3s kann DNS-Traffic von Host-Nodes kapern, wenn LoadBalancer-Services auf Port 53 erstellt werden. Das führt zu:
+## Komponenten
+- `resolv.conf.fallback` → Host-Level Fallback für kubelet und Pods.
+- `nodelocaldns.yaml` → NodeLocal DNSCache mit iptables-Redirect + External-First Forwarding.
+- `coredns-custom-config.yaml` → CoreDNS-Healthchecks + Upstream-Fallback.
+- `deploy-dns-resilience.sh` → End-to-End Deployment/Verify.
 
-1. **Henne-Ei-Problem**: CoreDNS kann nicht starten, weil es DNS braucht um Images zu pullen
-2. **Node-Isolation**: Nodes verlieren DNS wenn Control Plane offline ist
-3. **Host-DNS-Hijacking**: systemd-resolved wird umgangen
-
-## Lösung: 3-Tier DNS Resilienz
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Tier 1: /etc/rancher/k3s/resolv.conf (Host-Level)          │
-│  └─ Externe DNS Server als Fallback für Kubelet             │
-├─────────────────────────────────────────────────────────────┤
-│  Tier 2: NodeLocal DNSCache (Pod auf jeder Node)            │
-│  └─ Lokales Caching, schnelle Antworten                     │
-├─────────────────────────────────────────────────────────────┤
-│  Tier 3: CoreDNS mit Health Checks                          │
-│  └─ Cluster-weite DNS Auflösung mit Failover                │
-└─────────────────────────────────────────────────────────────┘
-```
-
-## Quick Fix: Akutes DNS-Problem beheben
-
+## Deployment (All Nodes)
 ```bash
-# Auf betroffener Node:
-echo -e 'nameserver 8.8.8.8\nnameserver 1.1.1.1' | sudo tee /etc/rancher/k3s/resolv.conf
-
-# Falls LoadBalancer Port 53 hijacked:
-kubectl delete svc coredns-external -n kube-system
-```
-
-## Deployment
-
-```bash
-# Alle Nodes konfigurieren
-./deploy-dns-resilience.sh all
-
-# Nur resolv.conf deployen
+# 1) Host-Fallback setzen
 ./deploy-dns-resilience.sh resolv
 
-# NodeLocal DNSCache installieren
+# 2) NodeLocal + iptables ausrollen (pods nutzen lokalen Cache + externen Fallback)
 ./deploy-dns-resilience.sh nodelocaldns
 
-# DNS auf allen Nodes testen
+# 3) Smoke-Test
 ./deploy-dns-resilience.sh verify
 ```
 
-## Dateien
-
-| Datei | Beschreibung |
-|-------|-------------|
-| `resolv.conf.fallback` | Fallback DNS für `/etc/rancher/k3s/resolv.conf` |
-| `nodelocaldns.yaml` | NodeLocal DNSCache DaemonSet |
-| `deploy-dns-resilience.sh` | Deployment Script |
-
-## Best Practices
-
-### DO:
-- ✅ Immer `/etc/rancher/k3s/resolv.conf` mit externen DNS konfigurieren
-- ✅ NodeLocal DNSCache für Performance und Resilienz
-- ✅ LoadBalancer Services für DNS auf dedizierte IPs beschränken
-
-### DON'T:
-- ❌ LoadBalancer Services mit `externalTrafficPolicy: Cluster` auf Port 53
-- ❌ Node-IPs als LoadBalancer-IPs für DNS-Services
-- ❌ Nur cluster-interne DNS ohne Fallback
-
-## Troubleshooting
-
-### DNS funktioniert nicht auf einer Node
-
+## Verifikation (inkl. CoreDNS-Ausfall-Test)
 ```bash
-# 1. Prüfen ob iptables DNS umleitet
-sudo iptables -t nat -L -n | grep 'dpt:53'
+# Auf einer Node: sicherstellen, dass Host-Fallback aktiv ist
+ssh codeai@<node> "cat /etc/rancher/k3s/resolv.conf"
 
-# 2. Direkt externe DNS testen
-dig google.com @8.8.8.8
+# Cluster: sicherstellen, dass NodeLocal iptables aktiv ist
+sudo iptables -t nat -L -n | grep 169.254.20.10
 
-# 3. Falls iptables umleitet, prüfen welcher Service
-kubectl get svc -A | grep -E 'LoadBalancer.*53'
+# Pods sollten Internet behalten, auch wenn CoreDNS stoppt:
+kubectl -n kube-system scale deploy coredns --replicas=0
+kubectl -n kube-system exec -it <pod> -- nslookup fluxibri.de 169.254.20.10
+kubectl -n kube-system exec -it <pod> -- curl -I https://google.com
+kubectl -n kube-system scale deploy coredns --replicas=2  # wieder hochfahren
 
-# 4. Problematischen Service löschen
-kubectl delete svc <service-name> -n <namespace>
+# Schnellcheck (skriptbasiert)
+./deploy-dns-resilience.sh verify   # prüft resolv.conf + iptables + extern ping auf allen Nodes
 ```
 
-### CoreDNS startet nicht (ImagePullBackOff)
-
+## Quick Fix (akut)
 ```bash
-# 1. Node-DNS fixen
+# Host-Fallback sofort setzen
+echo -e 'nameserver 8.8.8.8\nnameserver 1.1.1.1\nnameserver 192.168.1.1' | sudo tee /etc/rancher/k3s/resolv.conf
+
+# Falls ein LB Port 53 hijackt:
+kubectl delete svc coredns-external -n kube-system
+```
+
+## Best Practices
+- ✅ `/etc/rancher/k3s/resolv.conf` auf ALLEN Nodes pflegen (extern-first).
+- ✅ NodeLocal DNSCache mit iptables-Redirect aktivieren (im Manifest eingeschaltet).
+- ✅ CoreDNS-Deployment mit Health-Checks und externen Upstreams betreiben.
+- ✅ Port-53-Services nur mit dedizierter LB-IP (keine Node-IPs).
+- ❌ Keine `externalTrafficPolicy: Cluster` auf Port 53.
+- ❌ Keine alleinige Abhängigkeit von Cluster-DNS ohne externen Fallback.
+
+## Troubleshooting Cheatsheet
+```bash
+# DNS-Redirect aktiv?
+sudo iptables -t nat -L -n | grep 169.254.20.10
+
+# Host kann extern auflösen (unabhängig von CoreDNS)?
+dig google.com @8.8.8.8
+
+# CoreDNS crashloop? -> Host-DNS fixen + Pods neustarten
 ssh codeai@<node> "echo 'nameserver 8.8.8.8' | sudo tee /etc/rancher/k3s/resolv.conf"
-
-# 2. Pod löschen für Reschedule
 kubectl delete pod -n kube-system -l k8s-app=kube-dns
-
-# 3. Warten bis neuer Pod läuft
 kubectl get pods -n kube-system -l k8s-app=kube-dns -w
 ```

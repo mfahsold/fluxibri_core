@@ -1,7 +1,7 @@
 ---
 title: "K3s Best Practices: Monitoring and Logging with the PLG Stack"
-summary: Resource-efficient monitoring using Prometheus, Loki, and Grafana for K3s clusters
-updated: 2025-11-04
+summary: "Resource-efficient monitoring using Prometheus, Loki, and Grafana for K3s clusters (IaC-first with Helm + kubectl)."
+updated: 2025-12-16
 ---
 
 # K3s Best Practices: Monitoring and Logging with the PLG Stack
@@ -43,7 +43,7 @@ This stack provides a comprehensive, open-source, and Kubernetes-native solution
 
 ### Ready-Made Fluxibri Dashboard
 
-To skip the manual layout work, import the curated dashboard at `docs/monitoring/grafana/fluxibri-kubeai-overview-dashboard.json` into Grafana. It highlights:
+To skip the manual layout work, import the curated dashboard at `deploy/k3s/core/monitoring/fluxibri-kubeai-overview-dashboard.json` into Grafana. It highlights:
 
 *   Node health (CPU, memory, load, and ready state) so you can spot stressed hardware quickly.
 *   Namespace-scoped pod metrics (CPU, memory, and restart counters) filtered through dashboard variables.
@@ -67,9 +67,9 @@ Following this strategy keeps the monitoring infrastructure fully reproducible�
 
 ```bash
 # Render Helm values from .env/.env.local, upgrade the stack, and apply Grafana assets
-./scripts/monitoring_sync.sh
+./scripts/utils/monitoring_sync.sh
 ```
 
-The script sources `.env` (plus `.env.local` overrides), renders `deploy/k3s/monitoring/values.tmpl.yaml` via `envsubst`, runs `helm upgrade --install`, and finally applies the Grafana provisioning ConfigMaps. Re-running the script is safe—it reconciles the live cluster with your configuration without creating duplicate dashboards or datasources. Override credentials or feature toggles by editing the `FLUXIBRI_MON_*` keys in your environment files.
+The script sources `.env` (plus `.env.local` overrides), renders `deploy/k3s/core/monitoring/values.tmpl.yaml` via `envsubst`, runs `helm upgrade --install`, and finally applies the Grafana provisioning ConfigMaps. Re-running the script is safe—it reconciles the live cluster with your configuration without creating duplicate dashboards or datasources. Override credentials or feature toggles by editing the `FLUXIBRI_MON_*` keys in your environment files. Alertmanager is off by default; enable via `FLUXIBRI_MON_ALERTMANAGER_ENABLED=true` and set receivers in `prometheus-stack-values.yaml` before re-running the script.
 
 By implementing the PLG stack, you gain deep insights into your Fluxibri deployment, enabling proactive problem-solving and performance optimization without relying on any external services or complex CI/CD pipelines.

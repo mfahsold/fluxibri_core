@@ -20,6 +20,8 @@ Welcome to the Fluxibri documentation. We follow the [Diátaxis](https://diataxi
 - [Configuration](2_how-to/configure/)
 - [Deployment](2_how-to/deploy/)
 - [Operations](2_how-to/ops/)
+  - [DNS Resilience Runbook](2_how-to/ops/DNS_Based_Configuration.md)
+  - [UniFi DNS Setup (Updated)](2_how-to/deploy/Unifi_Simple_DNS_Setup.md)
 
 ### [3. Reference](3_reference/)
 **Information-oriented**: Technical descriptions and specifications.
@@ -57,6 +59,7 @@ Historical documents and deprecated content.
 - [Architecture (Current)](4_explanation/architecture/ARCHITECTURE_CURRENT.md)
 - [PV + Battery Integration](2_how-to/ops/PV_Energy_Integration.md)
 - [Energy-aware plans (archived): see archive summaries]
+- [App Stack Profiles (core vs optional pods)](../deploy/k3s/apps/STACK_PROFILES.md)
 
 ## 🔍 Search & Navigation
 

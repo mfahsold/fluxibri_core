@@ -11,6 +11,28 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Infra: DNS resilience hardened** (2025-12-16)
+    - Enabled iptables redirects in NodeLocal DNSCache so pods keep Internet access even when CoreDNS is unavailable (external-first forwarding stays active).
+    - Updated DNS resilience runbook with SOTA workflow, script-based verification (resolv.conf + iptables + external reachability), failure simulation, and front matter.
+    - Documented resilience baseline (host fallback + NodeLocal external-first + CoreDNS health checks) in `docs/2_how-to/ops/DNS_Based_Configuration.md`.
+    - Consolidated UniFi DNS guidance into a single updated `.lan`-based doc and marked the old gateway guide as superseded.
+- **Docs: Monitoring IaC alignment** (2025-12-16)
+    - Corrected monitoring guide and manifests README to reference the current dashboard location, Helm values path, and entrypoint script (`scripts/utils/monitoring_sync.sh`).
+    - Documented opt-in Alertmanager enablement via `FLUXIBRI_MON_ALERTMANAGER_ENABLED=true` to keep alert routing IaC-driven.
+- **Docs: App stack profiles (core vs optional)** (2025-12-16)
+    - Added `deploy/k3s/apps/STACK_PROFILES.md` to define the minimal core set (Open WebUI, n8n, Qdrant, shared storage; ComfyUI optional-core) and list optional workloads with deletion commands to keep only needed pods.
+    - Linked the profiles doc from `docs/README.md` so deployments default to lean pod sets.
+    - Added `scripts/ops/prune_optional_apps.sh` to delete optional app manifests in one shot (searxng, depth-anything, immich, portainer, minio, voice, dashboard).
+- **Config: Env single-source cleanups** (2025-12-16)
+    - Removed duplicate `OLLAMA_OCR_MODEL` assignment and clarified that OCR model is defined once in the specialized section.
+    - Set `OLLAMA_ENDPOINT` as an alias to `OLLAMA_URL` and normalized `TAG=auto` to avoid hardcoded `latest`.
+- **Infra: KubeAI Helm upgrade + SOTA layout** (2025-12-17)
+    - Added `deploy/k3s/kubeai/helm/values-fluxibri.yaml` to define Fluxibri resource profiles and enable vLLM PodMonitor.
+    - Added `scripts/ops/deploy_kubeai.sh` to install/upgrade KubeAI via the official Helm chart (`kubeai/kubeai`).
+    - Added `deploy/k3s/kubeai/README.md` and refreshed `docs/2_how-to/deploy/KubeAI_Quick_Reference.md` with upstream SOTA guidance and references.
+    - Updated `deploy/k3s/Makefile` to deploy core apps separately and use Helm-based KubeAI deploys.
+    - Marked legacy `deploy/k3s/kubeai/kubeai-resource-profiles-enhanced.yaml` as deprecated in favor of Helm-managed config.
+
 - **Chore: Remove stray artifacts and ignore heavy local data** (2025-12-16)
     - Removed tracked `mcp_gateway` binary and added gitignore entry to prevent future binary commits.
     - Untracked accidental `models/axera/qwen3-4b` gitlink; ignore Axera weights and nested .git data so local weights stay out of git.

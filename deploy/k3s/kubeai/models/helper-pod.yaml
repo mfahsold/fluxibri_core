@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-helper
+  namespace: kubeai-system
+spec:
+  containers:
+  - name: helper
+    image: alpine:latest
+    command: ["/bin/sh", "-c", "sleep 3600"]
+    volumeMounts:
+    - name: model-storage
+      mountPath: /mnt/data
+  volumes:
+  - name: model-storage
+    persistentVolumeClaim:
+      claimName: axera-models

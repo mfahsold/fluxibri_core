@@ -77,13 +77,40 @@ verify_dns() {
     local node=$1
     log "Verifying DNS on $node..."
     
-    if ssh $SSH_OPTS "${SSH_USER}@${node}" "ping -c 1 google.com" &>/dev/null; then
-        log "SUCCESS: DNS working on $node"
-        return 0
+    local ok=0
+
+    # Check host fallback resolv.conf
+    if ssh $SSH_OPTS "${SSH_USER}@${node}" "grep -q 'nameserver 8.8.8.8' /etc/rancher/k3s/resolv.conf"; then
+        log "OK: Host fallback resolv.conf present on $node"
     else
-        log "FAILED: DNS not working on $node"
-        return 1
+        log "WARN: Host fallback resolv.conf missing on $node"
+        ok=1
     fi
+
+    # Check NodeLocal iptables redirect
+    if ssh $SSH_OPTS "${SSH_USER}@${node}" "sudo iptables -t nat -L -n | grep -q 169.254.20.10.*dpt:53"; then
+        log "OK: NodeLocal iptables redirect active on $node"
+    else
+        log "WARN: NodeLocal iptables redirect missing on $node"
+        ok=1
+    fi
+
+    # Check external reachability
+    if ssh $SSH_OPTS "${SSH_USER}@${node}" "ping -c 1 -W 2 google.com" &>/dev/null; then
+        log "OK: External DNS working on $node"
+    else
+        log "WARN: External DNS failed on $node"
+        ok=1
+    fi
+
+    return $ok
+}
+
+verify_cluster_objects() {
+    log "Checking NodeLocal DNS DaemonSet status..."
+    ssh $SSH_OPTS "${SSH_USER}@${CONTROL_PLANE}" \
+        "sudo k3s kubectl get ds node-local-dns -n kube-system -o jsonpath='{.status.numberReady}/{.status.desiredNumberScheduled}'" \
+        && echo || log "WARN: Could not read NodeLocal DNS status"
 }
 
 main() {
@@ -108,6 +135,7 @@ main() {
             ;;
         verify)
             log "Verifying DNS on all nodes..."
+            verify_cluster_objects || true
             for node in "${ALL_NODES[@]}"; do
                 verify_dns "$node" || true
             done

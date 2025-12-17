@@ -1,103 +1,52 @@
 ---
-title: "UniFi DNS Setup für Fluxibri - Einfache Anleitung"
-summary: So richtest du DNS für Fluxibri im lokalen Netzwerk ein (alle Domains auf .lan)
-updated: 2025-11-05
+title: "UniFi DNS Setup (Updated)"
+summary: Configure UniFi so Fluxibri services resolve via .lan (single-source instructions; works with current DNS resilience stack)
+updated: 2025-12-16
 ---
 
-## Überblick
+## Überblick (was zählt)
 
-Alle Fluxibri-Services nutzen jetzt `.lan` Domains (kein `.local` mehr wegen mDNS-Konflikten):
+- `.lan` statt `.local` (keine mDNS-Konflikte).
+- Traefik LB: `192.168.1.12` (entspricht `fluxibri.lan`).
+- DNS-Resilienz: Host-Fallback + NodeLocal (iptables on) + CoreDNS Healthchecks; siehe `deploy/k3s/core/networking/dns-resilience/README.md`.
 
-- `http://fluxibri.lan` - Hauptseite
-- `http://openwebui.fluxibri.lan` - AI Chat
-- `http://n8n.fluxibri.lan` - Automation
-- `http://searxng.fluxibri.lan` - Suche
-- `http://grafana.fluxibri.lan` - Monitoring
+**Services**
+- `http://fluxibri.lan` (Splash)
+- `http://openwebui.fluxibri.lan` (Open WebUI)
+- `http://n8n.fluxibri.lan` (n8n)
+- `http://searxng.fluxibri.lan` (SearXNG)
+- `http://grafana.fluxibri.lan` (Grafana)
 
-## ✅ Einfachste Lösung: UniFi Client DNS Records
+## Schnellster Weg (Single-Device)
+`/etc/hosts` oder Windows `hosts` einmalig setzen:
 
-### Schritt 1: Finde deinen Kubernetes Node in UniFi
-
-1. Öffne **UniFi Network** (https://192.168.1.1 oder https://unifi.ui.com)
-2. Gehe zu **Clients** (linke Sidebar)
-3. Finde deinen Kubernetes Node (z.B. `raspillm8850`)
-4. Klicke auf das Gerät
-
-### Schritt 2: Erstelle den Haupt-DNS-Eintrag
-
-1. Im Client-Fenster: **Settings** oder **Edit**
-2. Gehe zu **Network**:
-   - **Fixed IP Address**: ✅ Aktivieren
-   - IP setzen auf: `192.168.1.12`
-   - **Local DNS Record**: ✅ Aktivieren
-   - **Hostname** eingeben: `fluxibri` (OHNE .lan!)
-3. **Apply** / **Speichern**
-
-**Ergebnis**: `fluxibri.lan` → 192.168.1.12
-
-### Schritt 3: Zugriff auf Services
-
-Jetzt hast du 2 Optionen:
-
-#### Option A: Direkter Zugriff (funktioniert sofort)
-
-- Hauptseite: `http://fluxibri.lan`
-- Services direkt: `http://192.168.1.12` (Traefik leitet automatisch weiter)
-
-#### Option B: Subdomains auf jedem Gerät (empfohlen)
-
-Auf **jedem Gerät** (PC, Laptop, Tablet) das `/etc/hosts` anpassen:
-
-**macOS/Linux:**
-```bash
-sudo nano /etc/hosts
-```
-
-**Windows:**
-Als Administrator: `C:\Windows\System32\drivers\etc\hosts`
-
-**Eintrag hinzufügen:**
 ```
 192.168.1.12 fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan
 ```
 
-**Smartphone (Android/iOS):** Siehe unten.
+## Netzwerkweit (UniFi)
 
----
+### Option A: Local DNS Record pro Hostname (UniFi 7.2+)
+1. UniFi Network öffnen → **Clients** → Kubernetes-Node auswählen.
+2. **Fixed IP Address**: `192.168.1.12` aktivieren.
+3. **Local DNS Record**: pro Hostname anlegen (`fluxibri`, `openwebui`, `n8n`, `searxng`, `grafana`).
+4. Speichern → per `ping fluxibri.lan` testen.
 
-## 📱 Mobile Geräte (Android/iOS)
+### Option B: DNS Records (UniFi 8.2+, wenn Menü vorhanden)
+1. **Settings** → **DNS** oder **System > Advanced > DNS** oder **Profiles > DNS Records** (abhängig von Version/Modell).
+2. Typ `A` anlegen:
+   ```
+   fluxibri.lan                192.168.1.12
+   openwebui.fluxibri.lan      192.168.1.12
+   n8n.fluxibri.lan            192.168.1.12
+   searxng.fluxibri.lan        192.168.1.12
+   grafana.fluxibri.lan        192.168.1.12
+   ```
+3. Speichern, dann `dig fluxibri.lan @192.168.1.1`.
 
-### Android (ohne Root):
-
-1. **DNS Changer App** installieren (z.B. "1.1.1.1" von Cloudflare)
-2. **Oder**: Verwende die IP direkt: `http://192.168.1.12`
-3. Die Splash-Page dort zeigt alle Links
-
-### iOS:
-
-1. **Shortcuts App** verwenden für Quick-Links
-2. **Oder**: Verwende die IP direkt: `http://192.168.1.12`
-
-### Beste Lösung für Mobil:
-
-**Bookmark setzen:**
-- `http://192.168.1.12` → zeigt automatisch die Splash-Page
-- Von dort auf alle Services klicken
-
----
-
-## 🖥️ Mehrere Computer im Netzwerk
-
-Wenn du mehrere PCs/Laptops hast:
-
-### Option 1: /etc/hosts auf jedem Gerät (5 Min pro Gerät)
-
-Siehe oben - auf jedem Gerät einzeln einrichten.
-
-### Option 2: Pi-hole DNS Server (einmalig, für alle)
-
-1. **Pi-hole** auf einem Raspberry Pi oder Docker installieren
-2. In Pi-hole → **Local DNS** → **DNS Records**:
+## Alternative: Pi-hole als DNS für alle Geräte
+1. Pi-hole installieren (Raspberry Pi oder Docker).
+2. In Pi-hole → **Local DNS Records**:
    ```
    192.168.1.12 fluxibri.lan
    192.168.1.12 openwebui.fluxibri.lan
@@ -105,19 +54,24 @@ Siehe oben - auf jedem Gerät einzeln einrichten.
    192.168.1.12 searxng.fluxibri.lan
    192.168.1.12 grafana.fluxibri.lan
    ```
-3. In UniFi → **Settings** → **Networks** → **[Dein Netzwerk]** → **DHCP DNS Server**:
-   - DNS Server: `<Pi-hole IP>`
+3. In UniFi → **Settings > Networks > <dein LAN> > DHCP DNS Server** → Pi-hole-IP setzen.
 
-Dann funktioniert es automatisch für **alle Geräte** im Netzwerk!
+## Mobile Geräte
+- Android ohne Root: DNS-Changer-App oder direkt `http://192.168.1.12`.
+- iOS: Direkt `http://192.168.1.12` bookmarken; Splash verlinkt alle Services.
 
----
-
-## ⚡ Quick Test
-
-Nach dem Setup:
-
+## Verifikation
 ```bash
-# DNS testen
+ping -c1 fluxibri.lan
+dig fluxibri.lan @192.168.1.1    # falls UniFi DNS aktiv
+curl -I http://fluxibri.lan
+```
+
+## Known Pitfalls
+- `.local` meiden (mDNS Konflikte).
+- Kein LB-Service auf Port 53 ohne dedizierte IP (DNS-Hijack).
+- Wenn CoreDNS ausfällt: NodeLocal + Host-Fallback stellen sicher, dass Pods/Nodes online bleiben (siehe DNS-Resilience-Runbook).
+
 ping fluxibri.lan
 
 # Services testen

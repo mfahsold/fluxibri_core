@@ -132,8 +132,7 @@ spec:
         - "/etc/Corefile"
         - "-upstreamsvc"
         - "kube-dns-upstream"
-        - "-skipteardown=true"
-        - "-setupiptables=false"
+        - "-setupiptables=true"
         securityContext:
           capabilities:
             add:

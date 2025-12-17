@@ -1,7 +1,7 @@
 ---
 title: "DNS-Based Configuration Architecture"
 summary: "How Fluxibri uses DNS and environment variables for elegant infrastructure configuration"
-updated: 2025-01-13
+updated: 2025-12-16
 ---
 
 # DNS-Based Configuration Architecture
@@ -9,6 +9,8 @@ updated: 2025-01-13
 ## Overview
 
 Fluxibri uses a **3-tier configuration strategy** that eliminates hardcoded IP addresses throughout the codebase. This follows the [12-Factor App methodology](https://12factor.net/config) and Kubernetes best practices.
+
+**Resilience baseline (Dec 2025):** Nodes keep Internet access even when CoreDNS is unhealthy via host-level fallback resolv.conf, NodeLocal DNSCache (external-first forwarding, iptables redirects enabled), and CoreDNS upstream health checks. See `deploy/k3s/core/networking/dns-resilience/README.md` for the runbook.
 
 ## The Problem (Anti-Pattern)
 

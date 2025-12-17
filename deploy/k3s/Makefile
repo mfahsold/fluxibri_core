@@ -31,20 +31,34 @@ deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	kubectl apply -f ./core/traefik/
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
 
-deploy-apps: ## Deploy applications (open-webui, n8n, searxng, etc.)
-	@echo "${GREEN}Deploying applications...${RESET}"
+deploy-apps: deploy-apps-core ## Deploy core applications only
+	@echo "${GREEN}✓ Core applications deployed${RESET}"
+
+deploy-apps-core: ## Deploy core applications (open-webui, n8n, qdrant, shared-storage)
+	@echo "${GREEN}Deploying core applications...${RESET}"
+	kubectl apply -f ./apps/shared-storage/
+	kubectl apply -f ./apps/qdrant/
 	kubectl apply -f ./apps/open-webui/
 	kubectl apply -f ./apps/n8n/
+
+deploy-apps-optional: ## Deploy optional applications (comfyui, searxng, dashboard, etc.)
+	@echo "${GREEN}Deploying optional applications...${RESET}"
+	kubectl apply -f ./apps/comfyui/
 	kubectl apply -f ./apps/searxng/
 	kubectl apply -f ./apps/dashboard/
-	@echo "${GREEN}✓ Applications deployed${RESET}"
+	kubectl apply -f ./apps/depth-anything/
+	kubectl apply -f ./apps/immich/
+	kubectl apply -f ./apps/minio/
+	kubectl apply -f ./apps/portainer/
+	kubectl apply -f ./apps/voice/
+	@echo "${GREEN}✓ Optional applications deployed${RESET}"
 
-deploy-kubeai: ## Deploy KubeAI and models
+deploy-kubeai: ## Deploy KubeAI (Helm-based; models applied separately)
 	@echo "${GREEN}Deploying KubeAI...${RESET}"
-	kubectl apply -f ./kubeai/
+	@../../scripts/ops/deploy_kubeai.sh
 	@echo "${GREEN}✓ KubeAI deployed${RESET}"
 
-deploy-all: deploy-core deploy-apps deploy-kubeai ## Deploy everything
+deploy-all: deploy-core deploy-apps-core deploy-kubeai ## Deploy everything (core only)
 	@echo "${GREEN}✓ Full deployment complete${RESET}"
 
 ## GPU Commands

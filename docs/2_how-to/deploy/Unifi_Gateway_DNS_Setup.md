@@ -1,123 +1,14 @@
 ---
-title: "Unifi Gateway DNS Setup for Fluxibri Platform"
-summary: Configure local DNS on Unifi UCG to access Fluxibri services via friendly domain names
-updated: 2025-11-05
+title: "OUTDATED - UniFi Gateway DNS Setup (use UniFi DNS Setup Updated)"
+summary: Superseded by UniFi DNS Setup (Updated) with .lan domains and resilience notes
+updated: 2025-12-16
 ---
 
-## Overview
+Diese Anleitung ist ersetzt. Bitte nutze die aktuelle, konsolidierte Variante:
 
-This guide shows you how to configure your Unifi Gateway (UCG) to resolve `*.fluxibri.local` domain names to your Kubernetes cluster IP address.
+- `docs/2_how-to/deploy/Unifi_Simple_DNS_Setup.md` (UniFi DNS Setup (Updated))
 
-## Prerequisites
-
-- Unifi Gateway (UCG) or UniFi Dream Machine
-- Admin access to UniFi Network application
-- Kubernetes cluster IP: **192.168.1.12** (or your Traefik LoadBalancer IP)
-
-## Quick Recommendation
-
-**Can't find DNS settings in UniFi?** The easiest solution is to use `/etc/hosts` on your computer (see "Alternative: /etc/hosts File" below). This takes 30 seconds and works immediately.
-
-For network-wide DNS, UniFi's interface can be confusing - follow the methods below based on your device and software version.
-
-## Service Addresses
-
-After configuration, these services will be accessible:
-
-| Service | URL | Description |
-|---------|-----|-------------|
-| Landing Page | http://fluxibri.local | Main splash screen with service links |
-| Open WebUI | http://openwebui.fluxibri.local | AI chat interface |
-| n8n | http://n8n.fluxibri.local | Workflow automation |
-| SearXNG | http://searxng.fluxibri.local | Privacy-focused search |
-| Grafana | http://grafana.fluxibri.local | Monitoring dashboards |
-
----
-
-## ⚡ Quick Start: /etc/hosts Method (Recommended for Single Computer)
-
-**This is the fastest way to get started.** If you only need access from one computer:
-
-### macOS/Linux:
-```bash
-sudo nano /etc/hosts
-```
-
-### Windows:
-Run Notepad as Administrator, then open:
-```
-C:\Windows\System32\drivers\etc\hosts
-```
-
-**Add these lines:**
-```
-192.168.1.12 fluxibri.local
-192.168.1.12 openwebui.fluxibri.local
-192.168.1.12 n8n.fluxibri.local
-192.168.1.12 searxng.fluxibri.local
-192.168.1.12 grafana.fluxibri.local
-```
-
-**Save the file** and immediately test:
-```bash
-ping fluxibri.local
-```
-
-Then open your browser to: **http://fluxibri.local**
-
-✅ **Done!** Skip the UniFi configuration below unless you need network-wide DNS.
-
----
-
-## Method 1: Local DNS Records via Client Devices (Easiest for UCG)
-
-**Note**: UniFi Network 7.2+ supports Local DNS Records, but the interface varies by device model.
-
-### Option A: Using the "Clients" Page (Simplest)
-
-This works by creating a "dummy" client entry for your Kubernetes cluster IP:
-
-1. **Log into UniFi Network Application**
-   - Navigate to your UCG admin interface (usually `https://192.168.1.1` or `https://unifi.ui.com`)
-   - Sign in with your admin credentials
-
-2. **Create Fixed IP Assignments**
-   - Click **Clients** in the left sidebar
-   - If you see your Kubernetes node in the list, select it
-   - If not, you'll need to use Option B below
-
-3. **For each service, add a Local DNS Record**:
-   - Click on the client device
-   - Go to **Settings** (or click the edit icon)
-   - Enable **Fixed IP Address**
-   - Set IP to `192.168.1.12`
-   - Enable **Local DNS Record**
-   - Enter hostname (e.g., `fluxibri`, `openwebui`, `n8n`, etc.)
-   - Click **Apply**
-
-**Limitation**: This method requires one "client" entry per hostname, which can be tedious for multiple services.
-
-### Option B: Direct DNS Records (UniFi Network 8.2+)
-
-**Check your UniFi Network version first**: Settings > System > About
-
-If you have version 8.2 or higher:
-
-1. **Navigate to Settings**
-   - Click **Settings** (gear icon) in the bottom left
-
-2. **Look for DNS Section**
-   - Try: **Settings > DNS** (top-level menu item)
-   - Or: **Settings > System > Advanced > DNS**
-   - Or: **Settings > Profiles > DNS Records**
-
-   **Note**: The exact location varies by UniFi Network version and device model.
-
-3. **Add DNS Records**
-   - Click **Create New** or **Add Record**
-   - Select **Host (A)** record type
-   - Enter the following records:
-
+Die neue Version deckt `.lan` Domains, Single-Device (/etc/hosts), UniFi Local DNS Records, Pi-hole, Mobile sowie den Verweis auf die DNS-Resilience-Runbook ab.
    | Hostname | IP Address | Type |
    |----------|------------|------|
    | fluxibri.local | 192.168.1.12 | A |

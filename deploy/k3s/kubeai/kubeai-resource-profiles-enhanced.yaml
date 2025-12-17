@@ -1,3 +1,6 @@
+## NOTE: Deprecated for Helm-based installs.
+## Use deploy/k3s/kubeai/helm/values-fluxibri.yaml instead and avoid applying this
+## ConfigMap directly (Helm owns kubeai-config).
 apiVersion: v1
 kind: ConfigMap
 metadata:

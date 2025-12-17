@@ -1,0 +1,250 @@
+open-webui:
+  enabled: false
+
+metrics:
+  prometheusOperator:
+    vLLMPodMonitor:
+      enabled: true
+      labels: {}
+
+resourceProfiles:
+  # ========================================
+  # CPU Profiles (Light/Medium + x86)
+  # ========================================
+  cpu-light:
+    imageName: cpu
+    requests:
+      cpu: "1"
+      memory: 2Gi
+
+  cpu-medium:
+    imageName: cpu
+    requests:
+      cpu: "4"
+      memory: 8Gi
+    limits:
+      cpu: "6"
+      memory: 12Gi
+    nodeSelector:
+      kubernetes.io/arch: amd64
+
+  cpu-x86:
+    imageName: cpu
+    requests:
+      cpu: "2"
+      memory: 4Gi
+    limits:
+      cpu: "4"
+      memory: 16Gi
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    env:
+      HF_HOME: "/tmp/huggingface"
+
+  # ========================================
+  # Pi 5 ARM64 Profiles
+  # ========================================
+  pi5-cpu:
+    imageName: cpu
+    requests:
+      cpu: "4"
+      memory: 6Gi
+    limits:
+      cpu: "8"
+      memory: 12Gi
+    nodeSelector:
+      kubeai.org/role: cpu-worker
+      kubernetes.io/arch: arm64
+    priorityClassName: cpu-medium-priority
+
+  pi5-cpu-light:
+    imageName: cpu
+    requests:
+      cpu: "250m"
+      memory: 1Gi
+    limits:
+      cpu: "500m"
+      memory: 1500Mi
+    nodeSelector:
+      kubeai.org/role: cpu-worker
+      kubernetes.io/arch: arm64
+    priorityClassName: cpu-low-priority
+
+  # ========================================
+  # Jetson Nano Profile (NVIDIA)
+  # ========================================
+  jetson-nano-gpu:
+    imageName: nvidia-gpu
+    requests:
+      cpu: "2"
+      memory: 3Gi
+    limits:
+      cpu: "4"
+      memory: 3500Mi
+    nodeSelector:
+      hardware: jetson
+      kubernetes.io/arch: arm64
+    tolerations:
+    - key: nvidia.com/gpu
+      operator: Equal
+      value: present
+      effect: NoSchedule
+    priorityClassName: edge-low-priority
+
+  # ========================================
+  # Axera NPU Profiles (custom image)
+  # ========================================
+  axera-npu:
+    imageName: axera-npu
+    hostPID: true
+    requests:
+      cpu: "900m"
+      memory: 4Gi
+    nodeSelector:
+      axera.npu/enabled: "true"
+    tolerations:
+    - key: axera.npu/enabled
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+    volumes:
+    - name: axcl-device
+      hostPath:
+        path: /dev
+    - name: host-usr-lib
+      hostPath:
+        path: /usr/lib
+    - name: host-usr-local-lib
+      hostPath:
+        path: /usr/local/lib
+    - name: host-opt
+      hostPath:
+        path: /opt
+    volumeMounts:
+    - name: axcl-device
+      mountPath: /dev
+    - name: host-usr-lib
+      mountPath: /host/usr/lib
+      readOnly: true
+    - name: host-usr-local-lib
+      mountPath: /host/usr/local/lib
+      readOnly: true
+    - name: host-opt
+      mountPath: /host/opt
+      readOnly: true
+    securityContext:
+      privileged: true
+
+  axera-npu-4b:
+    imageName: axera-npu
+    hostPID: true
+    requests:
+      cpu: "3"
+      memory: 8Gi
+    limits:
+      memory: 12Gi
+    nodeSelector:
+      axera.npu/enabled: "true"
+    tolerations:
+    - key: axera.npu/enabled
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+    volumes:
+    - name: axcl-device
+      hostPath:
+        path: /dev
+    - name: host-usr-lib
+      hostPath:
+        path: /usr/lib
+    - name: host-usr-local-lib
+      hostPath:
+        path: /usr/local/lib
+    - name: host-opt
+      hostPath:
+        path: /opt
+    volumeMounts:
+    - name: axcl-device
+      mountPath: /dev
+    - name: host-usr-lib
+      mountPath: /host/usr/lib
+      readOnly: true
+    - name: host-usr-local-lib
+      mountPath: /host/usr/local/lib
+      readOnly: true
+    - name: host-opt
+      mountPath: /host/opt
+      readOnly: true
+    securityContext:
+      privileged: true
+
+  # ========================================
+  # AMD GPU Profiles
+  # ========================================
+  amd-gpu-rx7900:
+    imageName: amd-gpu
+    requests:
+      cpu: "2"
+      memory: 8Gi
+    limits:
+      amd.com/gpu: "1"
+    tolerations:
+    - effect: NoSchedule
+      key: amd.com/gpu
+      operator: Equal
+      value: present
+    nodeSelector:
+      gpu-type: amd-rdna3
+      kubeai.org/device: amd-gpu
+
+  amd-gpu-high:
+    imageName: amd-gpu
+    requests:
+      cpu: "4"
+      memory: 16Gi
+    limits:
+      cpu: "8"
+      memory: 32Gi
+      amd.com/gpu: "1"
+    tolerations:
+    - effect: NoSchedule
+      key: amd.com/gpu
+      operator: Equal
+      value: present
+    nodeSelector:
+      gpu-type: amd-rdna3
+      kubeai.org/device: amd-gpu
+    priorityClassName: gpu-high-priority
+
+  amd-gpu-medium:
+    imageName: amd-gpu
+    requests:
+      cpu: "2"
+      memory: 8Gi
+    limits:
+      cpu: "6"
+      memory: 16Gi
+      amd.com/gpu: "1"
+    tolerations:
+    - effect: NoSchedule
+      key: amd.com/gpu
+      operator: Equal
+      value: present
+    nodeSelector:
+      gpu-type: amd-rdna3
+      kubeai.org/device: amd-gpu
+    priorityClassName: gpu-medium-priority
