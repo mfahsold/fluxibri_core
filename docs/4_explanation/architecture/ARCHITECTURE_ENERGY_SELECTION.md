@@ -1,3 +1,9 @@
+---
+title: "ARCHITECTURE ENERGY SELECTION"
+summary: "ARCHITECTURE ENERGY SELECTION documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # # Overview
 
 Fluxibri implements energy-aware backend selection using a **three-layer
@@ -431,7 +437,7 @@ adjust weights based on error - Per-user/per-query customization
 
 **Related Documentation**: -
 `docs/2_how-to/guides/Energy_API_Headers.md` - HTTP specification -
-`docs/4_explanation/architecture/Multi_Backend_Strategy.md` - Backend
+`../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md` - Backend
 architecture - `pkg/orchestrator/backend_selector.go` - Implementation -
 `pkg/orchestrator/energy_estimation.go` - Estimation formulas
 

@@ -1,3 +1,9 @@
+---
+title: "Llama Submodule (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 *A nimble flutter keeps our dependencies fresh.*
 
 Follow this sequence to add or reset the `llama.cpp` submodule:

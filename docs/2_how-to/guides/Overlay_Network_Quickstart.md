@@ -1,3 +1,9 @@
+---
+title: "Overlay Network Quickstart"
+summary: "Overlay Network Quickstart documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # Overlay Network Quickstart
 
 A hummingbird only thrives when every wingbeat is in sync. In a
@@ -22,7 +28,7 @@ environment files and NodeRegistry.
 
 -   Fluxibri repository cloned on every host and quickstart
     prerequisites installed (see
-    `docs/1_tutorials/complete_setup_guide.md`).
+    `../../../archive/docs/complete_setup_guide_2025-12-19.md`).
 -   Root or sudo access to install network packages.
 -   Time synchronisation (`systemd-timesyncd`/`chrony`) enabled so
     WireGuard handshakes do not drift.

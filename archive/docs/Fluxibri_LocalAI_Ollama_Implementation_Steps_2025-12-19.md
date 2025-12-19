@@ -1,3 +1,9 @@
+---
+title: "Fluxibri LocalAI Ollama Implementation Steps (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # Iteration 1 Task Plan (Low-Hanging Fruit)
 
   ----------------------------------------------------------------------------------------

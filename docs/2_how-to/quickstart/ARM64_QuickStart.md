@@ -1,3 +1,9 @@
+---
+title: "ARM64 QuickStart"
+summary: "ARM64 QuickStart documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # 🚀 Fluxibri ARM64 Quick Start
 
 # # Prerequisites Verified ✅
@@ -108,7 +114,7 @@ REDIS_PORT=6379 ./fluxibri self-check
 
 # # Documentation
 
--   Full guide: `docs/2_how-to/guides/ARM64_LlamaServer_Setup.md`
+-   Full guide: `../../../archive/docs/ARM64_LlamaServer_Setup_2025-12-19.md`
 -   Test results:
     `docs/5_development/testing/ARM64_Setup_Test_Results_2025-10-04.md`
 -   TUI fixes: `docs/7_archive/fixes/TUI_and_Linker_Fixes_2025-10-04.md`

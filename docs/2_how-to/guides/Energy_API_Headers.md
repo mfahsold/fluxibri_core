@@ -1,3 +1,9 @@
+---
+title: "Energy API Headers"
+summary: "Energy API Headers documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # # Overview
 
 This guide defines custom HTTP headers for Fluxibri's energy-aware
@@ -411,5 +417,5 @@ energy_priority_latency_vs_efficiency{priority}
 -   IANA HTTP Field Name Registry:
     https://www.iana.org/assignments/http-fields/
 -   Fluxibri Architecture:
-    `docs/4_explanation/architecture/Multi_Backend_Strategy.md`
+    `../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md`
 -   Green Computing Standards: Wikipedia (power efficiency benchmarks)

@@ -1,3 +1,9 @@
+---
+title: "Backend Routing Strategy (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # Backend Routing & Multi-Model Architecture
 
 # # Executive Summary

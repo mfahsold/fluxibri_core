@@ -1,3 +1,9 @@
+---
+title: "Legacy Code Archiving - Execution Summary"
+summary: "Summary of legacy v1 cleanup and documentation archiving for Fluxibri."
+updated: 2025-12-19
+---
+
 # Legacy Code Archiving - Execution Summary
 
 **Date:** 2025-12-19
@@ -78,6 +84,15 @@
 
 ### Updated Files
 1. **README.md** - Rewritten to focus on v2 stack
+
+### 5. Additional Documentation Archive (2025-12-19)
+**Location:** `archive/docs/`
+
+- ✅ Tutorials archived: `arm64_quickstart`, `complete_setup_guide`, `cline_quickstart`, `cline_complete_setup`
+- ✅ Llama/LocalAI guides archived: `LlamaCPP_Setup`, `ARM64_LlamaServer_Setup`, `Llama_Submodule`, `LocalAI_Backend_Integration_Guide`, `LOCALAI_INTEGRATION_DEEP_DIVE`, `LOCALAI_VERSION_UPDATE_PROCEDURE`, `LocalAI_vs_Ollama_CPU_Optimization`
+- ✅ Multi-backend docs archived: `Multi_Backend_Quick_Start`, `Multi_Backend_Usage`, `Backend_Routing_Strategy`, `HTTP_BACKEND_ORCHESTRATION_STRATEGY`, `Multi_Backend_Strategy`, `Multi_Backend_Implementation_Summary`
+- ✅ Architecture docs archived: `Fluxibri_LocalAI_Ollama_Architecture`, `Fluxibri_LocalAI_Ollama_Implementation_Steps`, `FLUXIBRI_LOCALAI_INJECTION_GUIDE`, `LocalAI_Integration_Architecture`
+- ✅ Quickref archived: `LOCALAI_OLLAMA_QUICKREF` (script)
    - ✅ Automated bootstrap instructions
    - ✅ Clear deployment architecture (K3s + Exo)
    - ✅ Removed references to legacy LocalAI/Ollama/llama.cpp workers

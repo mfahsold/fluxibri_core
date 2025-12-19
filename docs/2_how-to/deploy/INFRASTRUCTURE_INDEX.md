@@ -1,3 +1,9 @@
+---
+title: "INFRASTRUCTURE INDEX"
+summary: "INFRASTRUCTURE INDEX documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # Fluxibri Infrastructure Documentation Index
 
 **Last Updated**: 2025-11-09
@@ -285,7 +291,7 @@ Custom dashboards:
 ### **Technical Guides**
 - [`Config_Pattern_Comparison.md`](../../2_how-to/guides/Config_Pattern_Comparison.md)
 - [`GPU_Offload_Adreno_OpenCL_Fix.md`](../../2_how-to/guides/GPU_Offload_Adreno_OpenCL_Fix.md)
-- [`Multi_Backend_Strategy.md`](../../4_explanation/architecture/Multi_Backend_Strategy.md)
+- [`Multi_Backend_Strategy.md`](../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md)
 
 ### **Audit Reports**
 - [`INFRASTRUCTURE_AUDIT_2025_11_09.md`](../../../INFRASTRUCTURE_AUDIT_2025_11_09.md) - Complete analysis

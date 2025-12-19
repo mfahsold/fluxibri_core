@@ -1,7 +1,7 @@
 ---
 title: "Specialized Models Integration"
 summary: Guide for using Code Generation, OCR, and Image Generation models in Fluxibri
-updated: 2025-10-28
+updated: 2025-12-19
 ---
 
 # Specialized Models Integration
@@ -448,7 +448,7 @@ curl -s http://localhost:8100/energy/telemetry | jq '.current_power_w'
 
 - [Energy-Aware Routing Architecture](../architecture/Energy_Aware_Routing.md)
 - [Open Web UI Integration](../../how-to/deploy/OPEN_WEBUI_KubeAI_Configuration.md)
-- [Model Selection Strategy](../architecture/Multi_Backend_Strategy.md)
+- [Model Selection Strategy](../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md)
 - [Prometheus Metrics Guide](../guides/Prometheus_Metrics.md)
 
 ## Changelog

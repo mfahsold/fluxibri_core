@@ -1,3 +1,9 @@
+---
+title: "LocalAI Integration Architecture (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # ollama Integration Architecture
 
 # # 🎯 Executive Summary

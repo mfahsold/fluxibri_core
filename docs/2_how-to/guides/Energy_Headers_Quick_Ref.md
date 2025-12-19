@@ -1,3 +1,9 @@
+---
+title: "Energy Headers Quick Ref"
+summary: "Energy Headers Quick Ref documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # # Quick Start
 
 # ## Minimal Energy Budget (Client)
@@ -364,6 +370,6 @@ export LOG_LEVEL=debug
 
 -   **Full Spec**: `docs/2_how-to/guides/Energy_API_Headers.md`
 -   **Architecture**:
-    `docs/4_explanation/architecture/Multi_Backend_Strategy.md`
+    `../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md`
 -   **HTTP RFC**: [RFC 7231](https://httpwg.org/specs/rfc7231.html)
 -   **Backend Selection**: `pkg/orchestrator/backend_selector.go`

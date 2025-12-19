@@ -1,3 +1,9 @@
+---
+title: "Multi Backend Implementation Summary (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # Multi-Backend Implementation Summary
 
 # # What Was Implemented

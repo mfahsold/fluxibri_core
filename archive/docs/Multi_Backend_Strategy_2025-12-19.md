@@ -1,3 +1,9 @@
+---
+title: "Multi Backend Strategy (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # Multi-Backend Inference Strategy for Fluxibri
 
 # # Executive Summary

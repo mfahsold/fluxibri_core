@@ -1,3 +1,9 @@
+---
+title: "Changelog"
+summary: "Project change history for Fluxibri."
+updated: 2025-12-19
+---
+
 # Changelog
 
 *Feathered scribes track each shimmer of progress.*
@@ -10,6 +16,9 @@ All notable changes to this project will be documented in this file.
     - Increased `raptor-mini` KubeAI Model resourceProfile from `cpu-light:1` to `pi5-cpu:2` to improve throughput and reduce long-completion timeouts; increased `maxReplicas` and `scaleDownDelaySeconds` to keep pods warm during follow-up requests.
 
 # # Unreleased
+
+- **Docs: Archive legacy v1 backend guides** (2025-12-19)
+    - Moved LocalAI/Ollama/llama.cpp tutorials, guides, and architecture notes into `archive/docs/` with date suffixes and updated references.
 
 - **Infra: Grafana sidecar reload cleanup** (2025-12-19)
     - Set `REQ_SKIP_INIT=false` via `deploy/k3s/core/monitoring/values.tmpl.yaml` so sidecars trigger Grafana reloads without post-upgrade patches.
@@ -514,7 +523,7 @@ All notable changes to this project will be documented in this file.
 -   Config: Added canonical `KUBEAI_ENDPOINT` / `OPENAI_API_BASE_URL`
     (production) and Petals swarm env vars to `.env` / `.env.example`,
     marking legacy LLMD/Ollama settings as deprecated.
--   Docs: Updated `docs/technical/guides/HTTP_BACKEND_ORCHESTRATION_STRATEGY.md`
+-   Docs: Updated `archive/docs/HTTP_BACKEND_ORCHESTRATION_STRATEGY_2025-12-19.md`
     and `docs/technical/guides/Model_Name_Mapping.md` to state that
     KubeAI (production) and Petals (experimental) are the only supported
     inference backends.

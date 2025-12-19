@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Documentation Hub"
 summary: "Official documentation for the Fluxibri project"
-updated: 2025-12-17
+updated: 2025-12-19
 ---
 
 # Fluxibri Documentation Hub
@@ -13,7 +13,7 @@ Welcome to the official documentation for **Fluxibri**, the distributed, energy-
 If you are new to Fluxibri, start here:
 
 1.  **[Quickstart (TL;DR)](1_tutorials/quickstart_tldr.txt)**: Get up and running in minutes.
-2.  **[Complete Setup Guide](1_tutorials/complete_setup_guide.md)**: Detailed installation instructions.
+2.  **[Complete Setup Guide (Archived)](../archive/docs/complete_setup_guide_2025-12-19.md)**: Legacy v1 installation instructions.
 
 ## 📖 Browse by Type
 

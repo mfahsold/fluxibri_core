@@ -1,3 +1,9 @@
+---
+title: "LlamaCPP Setup (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 *A nimble hummingbird lines up the build steps before taking flight.*
 
 This guide explains how to build the `llama.cpp` library and configure

@@ -1,9 +1,15 @@
+---
+title: "Build Best Practices"
+summary: "Build Best Practices documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 *A nimble hummingbird stitches branches across architectures.*
 
 This guide summarises best practices for producing cross-platform
 binaries and container images. Use it alongside
 [Multi_Arch_Build.md](Multi_Arch_Build.md) and
-[LlamaCPP_Setup.md](LlamaCPP_Setup.md).
+[LlamaCPP_Setup.md](../../archive/docs/LlamaCPP_Setup_2025-12-19.md).
 
 # # Buildx entitlements
 

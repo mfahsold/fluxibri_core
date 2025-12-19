@@ -1,3 +1,9 @@
+---
+title: "Worker Node Setup"
+summary: "Worker Node Setup documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # Worker Node Setup
 
 A hummingbird readies its roost, shaping a worker from simple parts.
@@ -213,7 +219,7 @@ scripts/setup_llama_cpp.sh
 
 `scripts/setup_llama_cpp.sh` compiles `libllama.a`. For arm64 builds
 follow the [LlamaCPP Setup
-guide](LlamaCPP_Setup.md#cross-compiling-to-arm64). Rerun the script
+guide](../../../archive/docs/LlamaCPP_Setup_2025-12-19.md#cross-compiling-to-arm64). Rerun the script
 whenever the archive has been deleted.
 
 # ## Quickstart snippet

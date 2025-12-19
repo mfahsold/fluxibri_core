@@ -1,3 +1,9 @@
+---
+title: "ARM64 LlamaServer Setup (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # # ARM64 llama-server Setup Guide
 
 # ## Overview

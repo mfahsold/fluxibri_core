@@ -1,7 +1,7 @@
 ---
 title: "Multi-Backend Integration Testing Guide"
 summary: Automated testing for multi-backend orchestration with detailed logging and validation
-updated: 2025-10-07
+updated: 2025-12-19
 ---
 
 # Multi-Backend Integration Testing
@@ -320,7 +320,7 @@ Add to `.github/workflows/ci.yml`:
 
 ## References
 
-- **Architecture**: `docs/technical/architecture/Multi_Backend_Strategy.md`
+- **Architecture**: `../../archive/docs/Multi_Backend_Strategy_2025-12-19.md`
 - **Backend Adapter Interface**: `pkg/worker/backend_adapter/interface.go`
 - **Backend Selector**: `pkg/backendselector/selector.go`
 - **vLLM Documentation**: https://docs.vllm.ai/

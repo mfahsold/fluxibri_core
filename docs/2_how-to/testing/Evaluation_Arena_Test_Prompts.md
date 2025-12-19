@@ -1,7 +1,7 @@
 ---
 title: "Evaluation Arena Test Prompts for Fluxibri"
 summary: Curated test prompts to compare KubeAI tier quality (micro vs small vs big) plus optional Petals fallbacks.
-updated: 2025-11-11
+updated: 2025-12-19
 ---
 
 # Evaluation Arena Test Prompts for Fluxibri
@@ -371,7 +371,7 @@ kubectl port-forward -n kubeai-system svc/open-webui 3000:8080
 ## References
 
 - **Open WebUI Arena Docs:** https://docs.openwebui.com/features/
-- **Fluxibri Tier Logic:** `docs/4_explanation/architecture/Multi_Backend_Strategy.md`
+- **Fluxibri Tier Logic:** `../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md`
 - **RLHF Monitoring:** `scripts/monitor_rlhf_feedback.sh`
 - **Quick Wins Guide:** `docs/7_archive/work_logs/Open_WebUI_Quick_Wins_Phase_1_5.md`
 

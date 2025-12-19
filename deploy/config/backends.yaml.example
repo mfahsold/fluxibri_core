@@ -1,6 +1,6 @@
 # Fluxibri Multi-Backend Configuration
 # This file defines all available inference backends for dynamic orchestration
-# Reference: docs/technical/architecture/Multi_Backend_Strategy.md
+# Reference: archive/docs/Multi_Backend_Strategy_2025-12-19.md
 
 backends:
   # ============================================================================

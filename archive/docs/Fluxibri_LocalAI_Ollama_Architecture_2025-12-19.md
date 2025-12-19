@@ -1,3 +1,9 @@
+---
+title: "Fluxibri LocalAI Ollama Architecture (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # Fluxibri ollama + Ollama Architecture
 
 # # 1. Motivation and Scope

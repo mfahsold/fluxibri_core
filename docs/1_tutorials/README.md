@@ -1,7 +1,7 @@
 ---
 title: "Tutorials"
 summary: Step-by-step learning guides for getting started with Fluxibri
-updated: 2025-11-27
+updated: 2025-12-19
 ---
 
 # Tutorials
@@ -11,10 +11,13 @@ Learning-oriented guides that take you through a series of steps to complete a p
 ## Available Tutorials
 
 - [Quick Start TL;DR](./quickstart_tldr.md) - 5-minute quick start
-- [Complete Setup Guide](./complete_setup_guide.md) - Full walkthrough for setting up Fluxibri
-- [ARM64 Quick Start](./arm64_quickstart.md) - Quick start guide for ARM64 systems
-- [Cline Quick Start](./cline_quickstart.md) - Getting started with Cline integration
-- [Cline Complete Setup](./cline_complete_setup.md) - Complete Cline setup guide
+
+## Archived Tutorials
+
+- [Complete Setup Guide (Archived)](../../archive/docs/complete_setup_guide_2025-12-19.md) - v1 KubeAI/Petals setup flow
+- [ARM64 Quick Start (Archived)](../../archive/docs/arm64_quickstart_2025-12-19.md) - llama.cpp-based ARM64 walkthrough
+- [Cline Quick Start (Archived)](../../archive/docs/cline_quickstart_2025-12-19.md) - legacy KubeAI gateway setup
+- [Cline Complete Setup (Archived)](../../archive/docs/cline_complete_setup_2025-12-19.md) - legacy KubeAI gateway setup
 
 ## Tutorial Structure
 

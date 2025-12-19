@@ -1,3 +1,9 @@
+---
+title: "Energy Aware Open Source Integration"
+summary: "Energy Aware Open Source Integration documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # Energy-Aware Open Source Integration Blueprint
 
 # # Executive Summary
@@ -14,7 +20,7 @@ while:
 -   Establishing an OpenUI-powered control surface that surfaces model
     health, energy budgets, and automation hooks in one place.
 -   Preserving the multi-backend abstraction documented in
-    `docs/4_explanation/architecture/Multi_Backend_Strategy.md` so future
+    `../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md` so future
     engines (e.g., OpenEMS-integrated targets) can be added without
     churn.
 
@@ -294,7 +300,7 @@ flowchart LR
 
 # # References
 
--   `docs/4_explanation/architecture/Multi_Backend_Strategy.md` -
+-   `../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md` -
     foundational multi-backend design.
 -   `docs/4_explanation/architecture/Worker_Architecture_Status.md` - worker
     lifecycle details relevant to scheduler changes.

@@ -1,3 +1,9 @@
+---
+title: "Troubleshooting"
+summary: "Troubleshooting documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # Troubleshooting
 
 When a hummingbird wobbles mid-flight, we trace every feather. This
@@ -414,7 +420,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 -   **`undefined reference to 'ggml_*'`** -- the static library wasn't
     built. Use `nm -u libllama.a` to check for missing symbols. Then
     follow the [Debugging unresolved ggml
-    symbols](LlamaCPP_Setup.md#debugging-unresolved-ggml-symbols)
+    symbols](../../../archive/docs/LlamaCPP_Setup_2025-12-19.md#debugging-unresolved-ggml-symbols)
     section and reload the environment: Run the setup and reload the
     environment:
 
@@ -431,7 +437,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 -   **`ggml_backend_cpu_repack_buffer_type` not found** -- the symbol is
     missing in both `libggml-cpu.a` and `libllama.a`. Rebuild with
     `scripts/setup_llama_cpp.sh --force` and reload
-    `local_env/llama_env.sh`. See [LlamaCPP Setup](LlamaCPP_Setup.md)
+    `local_env/llama_env.sh`. See [LlamaCPP Setup](../../../archive/docs/LlamaCPP_Setup_2025-12-19.md)
     for the full sequence.
 
 -   **`quantize_row_*` not found** -- the library was built without

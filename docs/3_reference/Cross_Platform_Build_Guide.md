@@ -1,3 +1,9 @@
+---
+title: "Cross Platform Build Guide"
+summary: "Cross Platform Build Guide documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # Cross-Platform Build Guide
 
 # # Overview
@@ -209,7 +215,7 @@ When creating new scripts that need architecture detection:
 -   ThinkPad T14s Gen 6, Raspberry Pi 5, Apple Silicon
 -   Official llama.cpp Docker images **not available** for ARM64
 -   Must build llama-server locally (see
-    `docs/2_how-to/guides/ARM64_LlamaServer_Setup.md`)
+    `../../archive/docs/ARM64_LlamaServer_Setup_2025-12-19.md`)
 -   SIMD support: NEON (4× speedup vs scalar)
 -   LTO disabled by default due to upstream crashes
 
@@ -268,7 +274,7 @@ VERBOSE=1 ./scripts/quickstart.sh
 -   Main implementation: `scripts/lib/common.sh` (`flux_detect_arch()`)
 -   Used by: `tui_preflight.sh`, `check_prereqs.sh`, `test_quick.sh`,
     `setup_llama_cpp.sh`
--   Related docs: `ARM64_LlamaServer_Setup.md`, `Troubleshooting.md`
+-   Related docs: `../../archive/docs/ARM64_LlamaServer_Setup_2025-12-19.md`, `Troubleshooting.md`
 -   Changelog: "Robust Cross-Platform Architecture Detection"
     (2025-10-04)
 

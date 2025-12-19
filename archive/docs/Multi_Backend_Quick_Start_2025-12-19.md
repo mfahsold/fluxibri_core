@@ -1,3 +1,9 @@
+---
+title: "Multi Backend Quick Start (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # Multi-Backend Quick Start
 
 **Consolidated: Backend selection guide has been migrated to operational

@@ -1,3 +1,9 @@
+---
+title: "FLUXIBRI LOCALAI INJECTION GUIDE (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # # 🎯 Executive Summary
 
 Fluxibri **injects its orchestration logic** into the inference pipeline

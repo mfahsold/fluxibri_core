@@ -1,3 +1,9 @@
+---
+title: "Fluxi Build Workflow"
+summary: "Fluxi Build Workflow documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 *A humble hummingbird ushers us in.*
 
 # Fluxi Build Workflow
@@ -102,7 +108,7 @@ quick:
 
 Populate these paths in your shell or add them to `.env` so both
 `pre-commit` and `fluxibri build` reuse the same cache. The optional
-[LlamaCPP Setup](LlamaCPP_Setup.md) explains how the `.stamp` mechanism
+[LlamaCPP Setup](../../../archive/docs/LlamaCPP_Setup_2025-12-19.md) explains how the `.stamp` mechanism
 skips a rebuild of `llama.cpp`. The helper always includes the k‑quant
 kernels. Use `--no-lto` (or `LLAMA_LTO=0`) if link time optimisation
 breaks the build. See [tests guide](../../tests/README.md) and

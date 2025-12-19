@@ -1,3 +1,9 @@
+---
+title: "HTTP BACKEND ORCHESTRATION STRATEGY (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 > **Status (2025-11-11):** Fluxibri now supports only two inference
 > backends:
 > **KubeAI** (production-grade distributed vLLM) and **Petals** (energy-aware experimental swarm).

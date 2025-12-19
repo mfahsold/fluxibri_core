@@ -1,3 +1,9 @@
+---
+title: "System Requirements"
+summary: "System Requirements documentation for Fluxibri."
+updated: 2025-12-19
+---
+
 # System Requirements
 
 Follow this checklist to prepare a brand new Ubuntu or macOS machine for
@@ -244,7 +250,7 @@ libraries whenever an `aarch64-linux-gnu-gcc` toolchain is installed.
 The file selects the correct cross compiler so your binaries link
 against the ARM64 build and acts as a simple placeholder for upcoming
 native builds. Follow the [LlamaCPP
-Setup](LlamaCPP_Setup.md#cross-compiling-to-arm64) guide for the
+Setup](../../archive/docs/LlamaCPP_Setup_2025-12-19.md#cross-compiling-to-arm64) guide for the
 detailed steps.
 
 **Takeaway:** install the cross compiler to reuse your x86_64 host for

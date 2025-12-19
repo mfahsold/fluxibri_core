@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Documentation"
 summary: Central hub for Fluxibri docs (sovereign, energy-aware AI stack with Open WebUI/n8n and Exo).
-updated: 2025-12-17
+updated: 2025-12-19
 ---
 
 # Fluxibri Documentation
@@ -13,7 +13,7 @@ Welcome to the Fluxibri documentation. We follow the [Diátaxis](https://diataxi
 ### [1. Tutorials](1_tutorials/)
 **Learning-oriented**: Step-by-step lessons to get you started.
 - [Quickstart (TL;DR)](1_tutorials/quickstart_tldr.md)
-- [Complete Setup Guide](1_tutorials/complete_setup_guide.md)
+- [Complete Setup Guide (Archived)](../archive/docs/complete_setup_guide_2025-12-19.md)
 
 ### [2. How-To Guides](2_how-to/)
 **Problem-oriented**: Practical steps to solve specific problems.

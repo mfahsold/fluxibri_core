@@ -52,7 +52,7 @@ guidance_nvidia() {
   printf '5. Enable persistence mode for server deployments: sudo nvidia-smi -pm 1\n'
   printf '\nFluxibri docs:\n'
   printf '  • docs/technical/guides/GPU_Auto_Detection.md (NVIDIA notes)\n'
-  printf '  • docs/technical/architecture/Multi_Backend_Strategy.md (CUDA section)\n'
+  printf '  • archive/docs/Multi_Backend_Strategy_2025-12-19.md (CUDA section)\n'
   print_footer
 }
 
@@ -65,7 +65,7 @@ guidance_amd() {
   printf '5. Rebuild llama.cpp with HIP support when targeting ROCm.\n'
   printf '\nFluxibri docs:\n'
   printf '  • docs/technical/guides/GPU_Auto_Detection.md (AMD notes)\n'
-  printf '  • docs/technical/architecture/Multi_Backend_Strategy.md (ROCm notes)\n'
+  printf '  • archive/docs/Multi_Backend_Strategy_2025-12-19.md (ROCm notes)\n'
   print_footer
 }
 
@@ -77,7 +77,7 @@ guidance_mali() {
   printf '4. Prefer Mesa Panfrost drivers on modern Linux distributions when available.\n'
   printf '\nFluxibri docs:\n'
   printf '  • docs/technical/guides/GPU_Acceleration_ARM64.md\n'
-  printf '  • docs/technical/guides/LocalAI_vs_Ollama_CPU_Optimization.md (ARM notes)\n'
+  printf '  • archive/docs/LocalAI_vs_Ollama_CPU_Optimization_2025-12-19.md (ARM notes)\n'
   print_footer
 }
 
@@ -89,7 +89,7 @@ guidance_adreno() {
   printf '4. Build llama.cpp with GGML_VULKAN=ON and appropriate Adreno flags.\n'
   printf '\nFluxibri docs:\n'
   printf '  • docs/technical/guides/GPU_Auto_Detection.md (Adreno section)\n'
-  printf '  • docs/technical/architecture/Multi_Backend_Strategy.md (Vulkan coverage)\n'
+  printf '  • archive/docs/Multi_Backend_Strategy_2025-12-19.md (Vulkan coverage)\n'
   print_footer
 }
 

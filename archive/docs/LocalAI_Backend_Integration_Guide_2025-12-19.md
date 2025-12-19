@@ -1,3 +1,9 @@
+---
+title: "LocalAI Backend Integration Guide (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 > **Relevance assessment (2025-10-23):** Canonical reference for current
 > backend workflow; keep active and expand with adapter lifecycles as
 > needed.

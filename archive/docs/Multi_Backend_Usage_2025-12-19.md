@@ -1,3 +1,9 @@
+---
+title: "Multi Backend Usage (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # Multi-Backend Inference Implementation
 
 Fluxibri now supports multiple inference backends that can be selected

@@ -1,3 +1,9 @@
+---
+title: "LOCALAI VERSION UPDATE PROCEDURE (Archived)"
+summary: "Archived legacy Fluxibri v1 documentation."
+updated: 2025-12-19
+---
+
 # # Update Strategy: Safe & Tested
 
 # ## Current Setup
