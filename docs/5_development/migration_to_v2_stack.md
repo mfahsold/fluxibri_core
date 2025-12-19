@@ -55,5 +55,8 @@ This document outlines the step-by-step migration strategy to move Fluxibri from
 ## 4. Next Steps
 
 1.  [x] Create `deploy/k3s/exo` manifests.
-2.  [ ] Create `deploy/k3s/core/monitoring/kepler` manifests.
-3.  [ ] Start coding the LanceDB integration in `pkg/retriever`.
+2.  [x] Create `deploy/k3s/core/monitoring/kepler` manifests.
+3.  [x] Create Netbird/zrok setup scripts and docs.
+4.  [ ] Complete LanceDB integration in `pkg/retriever`.
+5.  [ ] Execute Netbird installation on all nodes.
+6.  [ ] Configure zrok token and enable public share.

@@ -94,9 +94,13 @@ value := os.Getenv("MY_VAR")
 - **Tekton**: `tekton-builds` namespace
 
 ### Backend Selection
-- **Default**: Ollama HTTP backend
-- **KubeAI**: Kubernetes-native inference (production)
-- **Petals**: Distributed P2P inference (experimental)
+- **Exo**: Distributed inference engine (primary, replaces KubeAI/Ollama)
+- **LanceDB**: Embedded vector store (replaces Warp-Core)
+- **Kepler**: eBPF-based energy monitoring (replaces Honey Badger)
+
+### Networking
+- **Netbird**: Private mesh network (replaces Tailscale/Headscale)
+- **zrok**: Public ingress for secure sharing
 
 ## Key Directories
 
@@ -104,24 +108,14 @@ value := os.Getenv("MY_VAR")
 | -------------------- | ------------------------ |
 | `cmd/`               | Service binaries         |
 | `pkg/`               | Core libraries           |
-| `deploy/compose/`    | Docker Compose stack     |
 | `deploy/k3s/`        | Kubernetes manifests     |
-| `deploy/k3s/tekton/` | CI/CD pipelines          |
+| `deploy/k3s/exo/`    | Exo inference stack      |
+| `deploy/k3s/zrok/`   | Public ingress stack     |
 | `docs/`              | Documentation (Diátaxis) |
-| `kubeai/`            | KubeAI fork (submodule)  |
-| `scripts/archive/`   | Deprecated code          |
 
 ## Submodules
 
-Only one submodule is maintained:
-
-- **kubeai/** - Fluxibri-customized fork of KubeAI for distributed inference
-
-Removed submodules (Dec 2025):
-
-- ~~third_party/llama.cpp~~ - CGO workers deprecated, using Ollama HTTP
-- ~~third_party/llm-d~~ - Replaced by KubeAI
-- ~~third_party/bitnet~~ - Experimental, not production-ready
+- **kubeai/** - Legacy/Reference (being replaced by Exo)
 
 ## Code Quality
 
@@ -135,18 +129,19 @@ Removed submodules (Dec 2025):
 ### Useful Commands
 
 ```bash
+# Deploy Stack Components
+make deploy-core      # Monitoring, Networking, Storage
+make deploy-exo       # Inference Stack
+make deploy-kepler    # Energy Monitoring
+make deploy-zrok      # Public Ingress
+make deploy-apps-core # Open WebUI, n8n
+
 # Check cluster
 kubectl get nodes
 kubectl get pods -A
 
-# Registry contents
-curl -s http://192.168.1.12:5000/v2/_catalog | jq
-
-# Service logs
-kubectl logs -n <namespace> deployment/<name> -f
-
-# Build status
-kubectl get taskrun -n tekton-builds
+# Registry contents (TLS enabled)
+curl -k https://registry.fluxibri.lan/v2/_catalog | jq
 ```
 
 ### Common Issues

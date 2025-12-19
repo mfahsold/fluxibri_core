@@ -32,67 +32,43 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 
 ---
 
-## 🚀 Quick Start (TL;DR)
+## 🧩 Architecture Snapshot
+
+```text
+Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
+                                   │
+                                   ▼
+                            Exo Distributed Inference
+                            (P2P Ring across nodes)
+                                   │
+                                   ▼
+                 Models (Llama 3.2, Mistral) on GPU/CPU/NPU
+```
+
+**Supporting services**: Retriever (LanceDB), Kepler (Energy Monitoring), Netbird (Mesh Network), zrok (Public Ingress).
+
+**Cluster nodes** (Dec 2025): Control plane (Pi 5), GPU worker (AMD 7900 XTX), Jetson worker, ARM64 workers.
+
+---
+
+## 🚀 Quick Start (v2 Stack)
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
-cp .env.example .env && touch .env.local     # set KUBEAI_ENDPOINT, API keys
-./scripts/quickstart.sh                      # smart rebuild
-./fluxibri up --non-interactive              # start stack
-curl -s http://localhost:8100/v1/models      # verify OpenAI proxy (KubeAI)
+
+# 1. Deploy Core Infrastructure
+make deploy-core
+
+# 2. Deploy Inference & Monitoring
+make deploy-exo
+make deploy-kepler
+
+# 3. Deploy Applications
+make deploy-apps-core
 ```
 
-Need more detail? Jump to the [Complete Setup Guide](docs/how-to/quickstart/COMPLETE_SETUP_GUIDE.md).
-
----
-
-## 📂 Repository Structure
-
-```text
-fluxibri_core/
-├── cmd/                    # Service binaries (api_server, orchestrator, retriever, axera-worker)
-├── pkg/                    # Core Go libraries (energy, scheduler, warpstore, config)
-├── docs/                   # Documentation (Diátaxis framework)
-│   ├── 1_tutorials/        # Learning-oriented guides
-│   ├── 2_how-to/           # Task-oriented guides (deploy, ops, troubleshoot)
-│   ├── 3_reference/        # API and config reference
-│   ├── 4_explanation/      # Conceptual documentation
-│   ├── 5_development/      # Developer guides, research
-│   ├── 6_business/         # Business docs, product specs
-│   └── 7_archive/          # Archived documentation
-├── deploy/                 # Deployment configurations
-│   ├── k3s/                # Kubernetes manifests (production)
-│   ├── compose/            # Docker Compose (development)
-│   └── helm/               # Helm charts
-├── kubeai/                 # KubeAI fork (submodule)
-├── products/               # Product-specific documentation
-├── integrations/           # Third-party integration guides
-├── scripts/                # Build, deploy, and utility scripts
-└── infra/                  # Infrastructure (Dockerfiles, Ansible)
-```
-
----
-
-## 🧩 Architecture Snapshot
-
-```text
-Clients (Open WebUI, n8n, CLI) ──► API Server (8100)
-                                   │
-                                   ▼ gRPC
-                            Orchestrator (9000)
-                            │             │
-                            │             └──► Petals Swarm (optional)
-                            ▼
-                 KubeAI Gateway (https://kubeai.fluxibri.lan/openai/v1)
-                      ├─ Ollama models (GPU: AMD RX 7900 XTX, NVIDIA Jetson)
-                      ├─ CPU models (Raspberry Pi 5, ARM64 workers)
-                      └─ Axera NPU (edge inference)
-```
-
-**Supporting services**: Retriever (Warp-Core), Redis registry, Prometheus/Grafana, SearxNG search.
-
-**Cluster nodes** (Dec 2025): Control plane (Pi 5), GPU worker (AMD 7900 XTX), Jetson worker, ARM64 workers.
+See [Migration to v2 Stack](docs/5_development/migration_to_v2_stack.md) for details.
 
 ---
 

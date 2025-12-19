@@ -9,62 +9,49 @@ Use this as a concise, project-specific cheat sheet for AI assistants working in
 
 ## Architecture (Essential Mental Model)
 
-**Service Topology**: Orchestrator (job routing) ← HTTP Backends (Ollama) → Retriever (Warp-Core index) ← Latent Reasoner (activation steering) + Redis (state backbone) + SearxNG (web research).
+**Service Topology**: Orchestrator (job routing) ← Exo (Distributed Inference) → Retriever (LanceDB) ← Kepler (Energy Monitoring) + Netbird (Mesh Network).
 
-**CRITICAL: Backend Architecture Reality Check** (October 2025):
-- **ACTUAL STATE**: HTTP-only backend architecture (Ollama)
-  - `FLUXIBRI_BACKEND=ollama` (default) → HTTP Ollama API
-  - **ARCHIVED**: CGO llama.cpp workers (see `scripts/archive/deprecated_2025_10_21/cgo_workers/`)
-- **Common Pitfall**: Don't assume CGO bindings exist. Fluxibri uses HTTP backends exclusively in Phase 1.
+**CRITICAL: Backend Architecture Reality Check** (December 2025):
+- **ACTUAL STATE**: Exo Distributed Inference (v2 Stack)
+  - `FLUXIBRI_BACKEND=exo` (default) → Exo OpenAI-compatible API
+  - **ARCHIVED**: KubeAI/Ollama (Legacy Phase 1)
+- **Networking**: Netbird (Private Mesh) + zrok (Public Ingress).
 - **Backends**:
-  - Ollama: Whisper (voice), Mistral 7B (small/big workers)
-  - Ollama: TinyLlama 1.1B (pico/micro workers)
+  - Exo: Llama 3.2, Mistral, etc. distributed across nodes.
 
-**Warp-Core Pipeline** (50-80% token reduction):
-- Embeddings are compressed and indexed for fast retrieval. Residuals are stored as MP4 frames for GPU-accelerated decoding.
-- See `pkg/warpstore/store.go` for the core logic.
-
-**Data Flow Critical Path** (HTTP-only architecture):
+**Data Flow Critical Path** (v2 Stack):
 ```
-User Query → API (8100) → Orchestrator (9000) → Backend Router
+User Query → Open WebUI → Exo API (ClusterIP) → Exo Nodes (Distributed)
                                                   ↓
                                            ┌─────────┐
-                                           │ Ollama  │
-                                           │ (11434) │
+                                           │ Models  │
+                                           │ (P2P)   │
                                            └─────────┘
-                                                  ↓
-                                           Models in /models
-Orchestrator → Retriever (9001) → Warp-Core index
-Orchestrator → Redis (6379) → Job queue, backend registry
 ```
 
 ## Critical Developer Workflows
 
-Fluxibri runs as a **K3s cluster** providing LLM APIs and backend services. Users interact via **Open WebUI** (`https://chat.fluxibri.de`) or direct API calls.
+Fluxibri runs as a **K3s cluster** providing LLM APIs and backend services. Users interact via **Open WebUI** (`https://openwebui.fluxibri.lan` or zrok share).
 
-**Building with Tekton (CI/CD):**
+**Deployment (Make & Kustomize):**
 ```bash
-# Start build
-kubectl create -f deploy/k3s/tekton/taskruns/<service>-taskrun.yaml
+# Deploy Core Stack
+make deploy-core
 
-# Monitor
-kubectl get taskrun -n tekton-builds -w
+# Deploy Inference & Monitoring
+make deploy-exo
+make deploy-kepler
 
-# Deploy (GPU services need scale 0→1 due to single GPU)
-kubectl scale deployment <name> -n <namespace> --replicas=0
-sleep 5
-kubectl scale deployment <name> -n <namespace> --replicas=1
+# Deploy Apps
+make deploy-apps-core
 ```
 
 **Testing APIs:**
 ```bash
-# KubeAI OpenAI-compatible API
-curl -X POST https://kubeai.fluxibri.de/openai/v1/chat/completions \
+# Exo OpenAI-compatible API (Internal)
+curl -X POST http://exo-api.kubeai-system.svc.cluster.local:80/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello"}]}'
-
-# Check available models
-curl https://kubeai.fluxibri.de/openai/v1/models
 ```
 
 **Test Infrastructure**:
