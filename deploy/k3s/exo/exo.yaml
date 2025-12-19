@@ -53,6 +53,15 @@ spec:
       - name: exo
         image: 192.168.1.12:5000/exo:latest
         imagePullPolicy: Always
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
         command: ["python", "-m", "exo.main"]
         args:
         - "--disable-tui"
@@ -104,10 +113,6 @@ spec:
             memory: 6Gi
           limits:
             memory: 12Gi
-        securityContext:
-          runAsUser: 1000
-          runAsGroup: 1000
-          runAsNonRoot: true
         # Health check disabled initially until we confirm endpoint
         # readinessProbe:
         #   httpGet:
@@ -123,14 +128,17 @@ spec:
         #   initialDelaySeconds: 90
         #   periodSeconds: 20
         #   timeoutSeconds: 5
-        volumeMounts:
-        - name: models
-          mountPath: /models
       volumes:
       - name: models
         hostPath:
           path: /var/lib/exo-models
           type: DirectoryOrCreate
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
 ---
 apiVersion: v1
 kind: Service
