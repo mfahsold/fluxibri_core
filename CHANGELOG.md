@@ -22,10 +22,12 @@ All notable changes to this project will be documented in this file.
     - Archived legacy tests: `tests/multibackend`, `tests/llmd_cascade_integration_test.go`.
     - Archived legacy Go packages: `pkg/honeybadger` (legacy error reporting), `pkg/warpstore` (legacy storage).
 
-- **Code: Archive legacy worker stack** (2025-12-19)
-    - Archived legacy worker binaries: `worker_big`, `worker_small`, `worker_micro`, `worker_pico`, `worker_voice`, `axera-worker`.
-    - Archived legacy worker packages: `pkg/multinode`, `pkg/worker`, `pkg/workerbase`, `pkg/workerregistry`.
-    - Archived legacy scripts: `scripts/petals`, `scripts/pulsar2`.
+- **Code: Archive legacy binaries and packages (Batch 3)** (2025-12-19)
+    - Archived legacy binaries: `cmd/axera_*` (backend, benchmark, tools), `cmd/warp*` (ingest, analysis), `cmd/worker_*` (legacy Phase 1 workers).
+    - Archived legacy packages: `pkg/axera`, `pkg/warpanalysis`, `pkg/warpmcp`, `pkg/voiceworker`.
+
+- **Code: Archive legacy orchestrator logic (Batch 4)** (2025-12-19)
+    - Archived legacy orchestrator components: `pkg/orchestrator/worker_cascade` (legacy worker tier logic), `pkg/backends/bridge.go` (legacy llm_service adapter).
 
 - **Docs: Archive legacy v1 backend guides** (2025-12-19)
     - Moved LocalAI/Ollama/llama.cpp tutorials, guides, and architecture notes into `archive/docs/` with date suffixes and updated references.

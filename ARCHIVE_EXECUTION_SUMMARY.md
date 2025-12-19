@@ -60,23 +60,24 @@ updated: 2025-12-19
 - ✅ `pkg/honeybadger/` -> `archive/pkg/honeybadger_2025-12-19`
 - ✅ `pkg/warpstore/` -> `archive/pkg/warpstore_2025-12-19`
 
-### 6. Legacy Worker Stack (Batch 3)
-**Location:** `archive/cmd/`, `archive/pkg/`, `archive/scripts/`
+### 6. Legacy Binaries & Packages (Batch 3)
+**Location:** `archive/cmd/`, `archive/pkg/`
 
-- ✅ `cmd/worker_big/` -> `archive/cmd/worker_big_2025-12-19`
-- ✅ `cmd/worker_small/` -> `archive/cmd/worker_small_2025-12-19`
-- ✅ `cmd/worker_micro/` -> `archive/cmd/worker_micro_2025-12-19`
-- ✅ `cmd/worker_pico/` -> `archive/cmd/worker_pico_2025-12-19`
-- ✅ `cmd/worker_voice/` -> `archive/cmd/worker_voice_2025-12-19`
-- ✅ `cmd/axera-worker/` -> `archive/cmd/axera-worker_2025-12-19`
-- ✅ `pkg/multinode/` -> `archive/pkg/multinode_2025-12-19`
-- ✅ `pkg/worker/` -> `archive/pkg/worker_2025-12-19`
-- ✅ `pkg/workerbase/` -> `archive/pkg/workerbase_2025-12-19`
-- ✅ `pkg/workerregistry/` -> `archive/pkg/workerregistry_2025-12-19`
-- ✅ `scripts/petals/` -> `archive/scripts/petals_2025-12-19`
-- ✅ `scripts/pulsar2/` -> `archive/scripts/pulsar2_2025-12-19`
-- ✅ `scripts/pulsar2_compile.sh` -> `archive/scripts/pulsar2_compile_2025-12-19.sh`
-- ✅ `tests/multinode_integration_test.go` -> `archive/tests/multinode_integration_test_2025-12-19/multinode_integration_test.go`
+- ✅ `cmd/axera_*` -> `archive/cmd/axera_*_2025-12-19` (9 directories)
+- ✅ `cmd/warp*` -> `archive/cmd/warp*_2025-12-19` (6 directories)
+- ✅ `cmd/worker_*` -> `archive/cmd/worker_*_2025-12-19` (5 directories)
+- ✅ `pkg/axera/` -> `archive/pkg/axera_2025-12-19`
+- ✅ `pkg/warpanalysis/` -> `archive/pkg/warpanalysis_2025-12-19`
+- ✅ `pkg/warpmcp/` -> `archive/pkg/warpmcp_2025-12-19`
+- ✅ `pkg/voiceworker/` -> `archive/pkg/voiceworker_2025-12-19`
+
+### 7. Legacy Orchestrator Logic (Batch 4)
+**Location:** `archive/pkg/orchestrator/`, `archive/pkg/backends/`
+
+- ✅ `pkg/orchestrator/worker_cascade.go` -> `archive/pkg/orchestrator/worker_cascade_2025-12-19.go`
+- ✅ `pkg/orchestrator/worker_cascade/` -> `archive/pkg/orchestrator/worker_cascade_2025-12-19`
+- ✅ `pkg/orchestrator/backend_selector_test.go.backup` -> `archive/pkg/orchestrator/backend_selector_test_2025-12-19.go.backup`
+- ✅ `pkg/backends/bridge.go` -> `archive/pkg/backends/bridge_2025-12-19.go`
 
 - ✅ `docs/2_how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
 - ✅ `docs/2_how-to/integrate/backend-selection.md`
