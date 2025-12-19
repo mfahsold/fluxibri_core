@@ -1,0 +1,26 @@
+---
+apiVersion: tekton.dev/v1
+kind: TaskRun
+metadata:
+  generateName: exo-build-
+  namespace: tekton-builds
+spec:
+  taskRef:
+    name: clone-and-build-secure
+  params:
+    - name: repo-url
+      value: https://github.com/mfahsold/fluxibri_core.git
+    - name: revision
+      value: main
+    - name: image
+      value: 192.168.1.12:5000/exo:latest
+    - name: dockerfile
+      value: ./deploy/k3s/exo/Dockerfile
+    - name: context
+      value: ./
+  podTemplate:
+    nodeSelector:
+      kubernetes.io/hostname: codeai-fluxibriserver
+    securityContext:
+      runAsUser: 0
+      runAsNonRoot: false

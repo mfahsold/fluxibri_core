@@ -1,0 +1,73 @@
+---
+# Secure Combined git-clone + kaniko-build Task
+# Uses registry CA cert for secure push
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: clone-and-build-secure
+  namespace: tekton-builds
+spec:
+  description: Clone git repo and build image with Kaniko securely
+  params:
+    - name: repo-url
+      description: Git repository URL
+      type: string
+    - name: revision
+      description: Git branch/tag/SHA
+      type: string
+      default: main
+    - name: image
+      description: Image reference to push
+      type: string
+    - name: dockerfile
+      description: Path to Dockerfile
+      type: string
+      default: ./Dockerfile
+    - name: context
+      description: Build context path
+      type: string
+      default: ./
+  results:
+    - name: commit
+      description: Git commit SHA
+    - name: digest
+      description: Image digest
+  steps:
+    - name: clone
+      image: alpine/git:2.43.0
+      script: |
+        #!/bin/sh
+        set -eu
+        cd /workspace/source
+        git clone --depth 1 --branch $(params.revision) $(params.repo-url) .
+        COMMIT=$(git rev-parse HEAD)
+        echo -n "${COMMIT}" > $(results.commit.path)
+        echo "Cloned $(params.repo-url) @ ${COMMIT}"
+        ls -la
+      volumeMounts:
+        - name: source
+          mountPath: /workspace/source
+    - name: build
+      image: gcr.io/kaniko-project/executor:v1.23.2
+      args:
+        - --dockerfile=$(params.dockerfile)
+        - --context=/workspace/source/$(params.context)
+        - --destination=$(params.image)
+        - --digest-file=$(results.digest.path)
+        - --cache=true
+        - --verbosity=info
+        # No --insecure or --skip-tls-verify
+      securityContext:
+        runAsUser: 0
+      volumeMounts:
+        - name: source
+          mountPath: /workspace/source
+        - name: registry-ca
+          mountPath: /kaniko/ssl/certs/
+          readOnly: true
+  volumes:
+    - name: source
+      emptyDir: {}
+    - name: registry-ca
+      secret:
+        secretName: registry-ca
