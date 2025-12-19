@@ -17,6 +17,16 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Code: Archive legacy scripts and packages** (2025-12-19)
+    - Archived legacy scripts: `setup_bitnet.sh`, `build_llama_examples.sh`, `llama_vulkan_run.sh`.
+    - Archived legacy tests: `tests/multibackend`, `tests/llmd_cascade_integration_test.go`.
+    - Archived legacy Go packages: `pkg/honeybadger` (legacy error reporting), `pkg/warpstore` (legacy storage).
+
+- **Code: Archive legacy worker stack** (2025-12-19)
+    - Archived legacy worker binaries: `worker_big`, `worker_small`, `worker_micro`, `worker_pico`, `worker_voice`, `axera-worker`.
+    - Archived legacy worker packages: `pkg/multinode`, `pkg/worker`, `pkg/workerbase`, `pkg/workerregistry`.
+    - Archived legacy scripts: `scripts/petals`, `scripts/pulsar2`.
+
 - **Docs: Archive legacy v1 backend guides** (2025-12-19)
     - Moved LocalAI/Ollama/llama.cpp tutorials, guides, and architecture notes into `archive/docs/` with date suffixes and updated references.
 

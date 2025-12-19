@@ -48,6 +48,36 @@ updated: 2025-12-19
 
 - ✅ `docs/2_how-to/deploy/HYBRID_WORKER_README.md`
 - ✅ `docs/2_how-to/deploy/HYBRID_WORKER_TESTING_GUIDE.md`
+
+### 5. Legacy Scripts & Tests (Batch 2)
+**Location:** `archive/scripts/`, `archive/tests/`, `archive/pkg/`
+
+- ✅ `scripts/setup/setup_bitnet.sh` -> `archive/scripts/setup/setup_bitnet_2025-12-19.sh`
+- ✅ `scripts/build/build_llama_examples.sh` -> `archive/scripts/build/build_llama_examples_2025-12-19.sh`
+- ✅ `scripts/inference/llama_vulkan_run.sh` -> `archive/scripts/inference/llama_vulkan_run_2025-12-19.sh`
+- ✅ `tests/multibackend/` -> `archive/tests/multibackend_2025-12-19`
+- ✅ `tests/llmd_cascade_integration_test.go` -> `archive/tests/llmd_cascade_integration_test_2025-12-19.go`
+- ✅ `pkg/honeybadger/` -> `archive/pkg/honeybadger_2025-12-19`
+- ✅ `pkg/warpstore/` -> `archive/pkg/warpstore_2025-12-19`
+
+### 6. Legacy Worker Stack (Batch 3)
+**Location:** `archive/cmd/`, `archive/pkg/`, `archive/scripts/`
+
+- ✅ `cmd/worker_big/` -> `archive/cmd/worker_big_2025-12-19`
+- ✅ `cmd/worker_small/` -> `archive/cmd/worker_small_2025-12-19`
+- ✅ `cmd/worker_micro/` -> `archive/cmd/worker_micro_2025-12-19`
+- ✅ `cmd/worker_pico/` -> `archive/cmd/worker_pico_2025-12-19`
+- ✅ `cmd/worker_voice/` -> `archive/cmd/worker_voice_2025-12-19`
+- ✅ `cmd/axera-worker/` -> `archive/cmd/axera-worker_2025-12-19`
+- ✅ `pkg/multinode/` -> `archive/pkg/multinode_2025-12-19`
+- ✅ `pkg/worker/` -> `archive/pkg/worker_2025-12-19`
+- ✅ `pkg/workerbase/` -> `archive/pkg/workerbase_2025-12-19`
+- ✅ `pkg/workerregistry/` -> `archive/pkg/workerregistry_2025-12-19`
+- ✅ `scripts/petals/` -> `archive/scripts/petals_2025-12-19`
+- ✅ `scripts/pulsar2/` -> `archive/scripts/pulsar2_2025-12-19`
+- ✅ `scripts/pulsar2_compile.sh` -> `archive/scripts/pulsar2_compile_2025-12-19.sh`
+- ✅ `tests/multinode_integration_test.go` -> `archive/tests/multinode_integration_test_2025-12-19/multinode_integration_test.go`
+
 - ✅ `docs/2_how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
 - ✅ `docs/2_how-to/integrate/backend-selection.md`
 - ✅ `docs/2_how-to/deploy/setup-workflows.md`
