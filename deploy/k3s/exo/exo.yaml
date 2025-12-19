@@ -51,8 +51,8 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:stable-5f18fae-torch2
-        imagePullPolicy: IfNotPresent
+        image: 192.168.1.12:5000/exo:latest
+        imagePullPolicy: Always
         command: ["python", "-m", "exo.main"]
         args:
         - "--disable-tui"
