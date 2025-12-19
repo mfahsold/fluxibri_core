@@ -23,7 +23,8 @@ spec:
       containers:
       - name: zrok
         image: openziti/zrok:latest
-        command: ["zrok", "share", "public", "http://open-webui.kubeai-system.svc.cluster.local:8080", "--backend-mode", "proxy", "--headless"]
+        command: ["/bin/bash", "-c"]
+        args: ["zrok enable $ZROK_ENABLE_TOKEN --headless && zrok share public http://splash-screen.kubeai-system.svc.cluster.local:80 --backend-mode proxy --headless"]
         env:
         - name: ZROK_ENABLE_TOKEN
           valueFrom:

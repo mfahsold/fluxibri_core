@@ -12,8 +12,9 @@ This document is the **single source of truth** for AI/LLM agents contributing t
 
 ### Before Every Change
 1. Run `make precommit` before committing
-2. Update `CHANGELOG.md` under `[Unreleased]`
-3. Update relevant documentation
+2. Run `scripts/ops/audit_gdpr.sh` to verify compliance
+3. Update `CHANGELOG.md` under `[Unreleased]`
+4. Update relevant documentation
 
 ### Tests
 - Code changes: `make test` (or `make test-quick` for docs-only)
