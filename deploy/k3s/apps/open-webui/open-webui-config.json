@@ -1,7 +1,7 @@
 {
   "enable_openai_api": true,
   "enable_ollama_api": false,
-  "openai_api_base_url": "https://kubeai.fluxibri.lan/openai/v1",
+  "openai_api_base_url": "http://exo-api.kubeai-system.svc.cluster.local:80/v1",
   "openai_api_key": "not-used",
   "web_search_enabled": true,
   "web_search_engine": "searxng",

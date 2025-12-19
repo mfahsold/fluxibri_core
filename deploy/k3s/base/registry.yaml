@@ -23,12 +23,24 @@ spec:
           env:
             - name: REGISTRY_HTTP_ADDR
               value: "0.0.0.0:5000"
+            - name: REGISTRY_HTTP_TLS_CERTIFICATE
+              value: "/certs/registry.crt"
+            - name: REGISTRY_HTTP_TLS_KEY
+              value: "/certs/registry.key"
           volumeMounts:
             - name: registry-data
               mountPath: /var/lib/registry
+            - name: certs
+              mountPath: /certs
+              readOnly: true
       volumes:
         - name: registry-data
-          emptyDir: {}
+          hostPath:
+            path: /var/lib/registry
+            type: DirectoryOrCreate
+        - name: certs
+          secret:
+            secretName: registry-tls
 ---
 apiVersion: v1
 kind: Service

@@ -18,6 +18,11 @@ data:
   N8N_BINARY_DATA_MODE: "s3"
   N8N_AWS_S3_ENDPOINT: "http://minio.kubeai-system.svc.cluster.local:9000"
   N8N_AWS_S3_BUCKET: "automation-binaries"
+  
+  # AI Service Configuration (Exo)
+  OPENAI_BASE_URL: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
+  # Note: n8n usually configures credentials in the UI, but this env var 
+  # can be used by custom nodes or HTTP requests.
 
 ---
 apiVersion: v1

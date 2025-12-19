@@ -38,8 +38,8 @@ deploy-apps-core: ## Deploy core applications (open-webui, n8n, qdrant, shared-s
 	@echo "${GREEN}Deploying core applications...${RESET}"
 	kubectl apply -f ./apps/shared-storage/
 	kubectl apply -f ./apps/qdrant/
-	kubectl apply -f ./apps/open-webui/
-	kubectl apply -f ./apps/n8n/
+	kubectl apply -k ./apps/open-webui/
+	kubectl apply -k ./apps/n8n/
 
 deploy-apps-optional: ## Deploy optional applications (comfyui, searxng, dashboard, etc.)
 	@echo "${GREEN}Deploying optional applications...${RESET}"
@@ -60,10 +60,20 @@ deploy-kubeai: ## Deploy KubeAI (Helm-based; models applied separately)
 
 deploy-exo: ## Deploy Exo (primary inference stack)
 	@echo "${GREEN}Deploying Exo...${RESET}"
-	@../../scripts/ops/deploy_exo.sh
+	kubectl apply -k ./exo/
 	@echo "${GREEN}✓ Exo deployed${RESET}"
 
-deploy-all: deploy-core deploy-apps-core deploy-exo ## Deploy everything (core only)
+deploy-kepler: ## Deploy Kepler (energy monitoring)
+	@echo "${GREEN}Deploying Kepler...${RESET}"
+	kubectl apply -k ./core/monitoring/kepler/
+	@echo "${GREEN}✓ Kepler deployed${RESET}"
+
+deploy-zrok: ## Deploy zrok (public ingress)
+	@echo "${GREEN}Deploying zrok...${RESET}"
+	kubectl apply -k ./zrok/
+	@echo "${GREEN}✓ zrok deployed${RESET}"
+
+deploy-all: deploy-core deploy-apps-core deploy-exo deploy-kepler deploy-zrok ## Deploy everything (core only)
 	@echo "${GREEN}✓ Full deployment complete${RESET}"
 
 ## GPU Commands
