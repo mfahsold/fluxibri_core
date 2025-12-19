@@ -83,6 +83,42 @@ LLVMCompiler._fluxibri_patched = True
     _append_block(target, marker, block)
 
 
+def patch_tinygrad_clang() -> None:
+    marker = "Fluxibri tinygrad clang aarch64 flags"
+    target = SITE_PACKAGES / "tinygrad" / "runtime" / "ops_clang.py"
+    if not target.exists():
+        return
+    block = f"""
+
+# {marker}: avoid -march=native on arm64/aarch64 clang.
+try:
+    import platform as _platform
+    if _platform.machine() in ("aarch64", "arm64"):
+        _orig_clang_init = ClangCompiler.__init__
+
+        def _patched_clang_init(self, cachekey="compile_clang", args=None, objdump_tool="objdump"):
+            # Default to no -march on arm; clang doesn't accept -march=native here.
+            if args is None:
+                args = []
+            _orig_clang_init(self, cachekey=cachekey, args=args, objdump_tool=objdump_tool)
+
+        ClangCompiler.__init__ = _patched_clang_init
+
+        def _patched_clangjit_compile(self, src: str) -> bytes:
+            target = 'x86_64' if sys.platform == 'win32' else _platform.machine()
+            args = [f'--target={{target}}-none-unknown-elf', '-O2', '-fPIC', '-ffreestanding', '-fno-math-errno', '-nostdlib']
+            arch_args = ['-ffixed-x18'] if _platform.machine() == 'arm64' else []
+            obj = subprocess.check_output(['clang', '-c', '-x', 'c', *args, *arch_args, '-', '-o', '-'], input=src.encode('utf-8'))
+            return jit_loader(obj)
+
+        ClangJITCompiler.compile = _patched_clangjit_compile
+except Exception:
+    pass
+"""
+    _append_block(target, marker, block)
+
+
 if __name__ == "__main__":
     patch_sitecustomize()
     patch_tinygrad()
+    patch_tinygrad_clang()

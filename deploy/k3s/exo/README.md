@@ -13,7 +13,7 @@ Exo provides distributed inference across multiple Kubernetes nodes using automa
 ## Current Version
 
 - **Exo Commit**: `5f18faec1758ffa79d6db1d463b4b8bca211a0a8` (stable, multi-arch)
-- **Container Tag**: `192.168.1.12:5000/exo:stable-5f18fae`
+- **Container Tag**: `192.168.1.12:5000/exo:stable-5f18fae-torch2`
 - **Base Image**:
   - AMD64: `python:3.12-slim-bookworm`
   - ARM64: `python:3.11-slim-bookworm`
@@ -29,9 +29,9 @@ kubectl apply -k deploy/k3s/exo/
 ### Build (Multi-Arch)
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/exo:stable-5f18fae \
+  -t 192.168.1.12:5000/exo:stable-5f18fae-torch2 \
   -f deploy/k3s/exo/Dockerfile .
-docker push 192.168.1.12:5000/exo:stable-5f18fae
+docker push 192.168.1.12:5000/exo:stable-5f18fae-torch2
 ```
 If the build fails on ARM64 for `pyamdgpuinfo`, ensure the base stage includes `libdrm-dev` and `pkg-config` (added in the Dockerfile).
 

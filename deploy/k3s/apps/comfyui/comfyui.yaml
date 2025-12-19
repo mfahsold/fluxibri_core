@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: comfyui
-        image: 192.168.1.12:5000/fluxibri/comfyui:v1
+        image: 192.168.1.12:5000/fluxibri/comfyui:rocm
         imagePullPolicy: Always
         ports:
         - containerPort: 8188

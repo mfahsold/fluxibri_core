@@ -26,8 +26,12 @@ All notable changes to this project will be documented in this file.
     - Added build-essential, python3-dev, libdrm-dev, and pkg-config to the Exo Dockerfile so ARM64 builds succeed (pyamdgpuinfo compile), and aligned EXO_REF with the pinned commit.
     - Documented the multi-arch build/push steps and current tag/commit in `deploy/k3s/exo/README.md`; removed kustomize commonLabels to keep the DaemonSet selector stable for future applies.
 - **Infra: Exo runtime torch support + multi-arch scheduling** (2025-12-19)
-    - Added torch CPU wheels and OpenBLAS/OMP libs to the Exo image to unblock model loading on both amd64 and arm64; keeps llvmlite per-arch.
+    - Added torch CPU wheels and OpenBLAS/OMP libs to the Exo image to unblock model loading on both amd64 and arm64; keeps llvmlite per-arch (tagged `exo:stable-5f18fae-torch2`).
     - Re-enabled arm64 scheduling in the DaemonSet (nodeSelector removed) so models can distribute across AMD + ARM once the new image is deployed.
+- **Infra: Exo gRPC port pinning** (2025-12-19)
+    - Pinned the Exo gRPC node port to 50051 and exposed it via hostNetwork to avoid random ephemeral ports during peer discovery.
+- **Infra: Exo tinygrad ARM clang fix** (2025-12-19)
+    - Patched tinygrad's clang JIT on arm64/aarch64 to avoid `-march=native` so shard compilation succeeds during distributed inference.
 - **Infra: Exo ingress hardening** (2025-12-19)
     - Disabled the optional Traefik timeout middleware by default to avoid CRD apply failures on clusters without `traefik.containo.us/v1alpha1`; annotation is now opt-in once the CRD is present.
 

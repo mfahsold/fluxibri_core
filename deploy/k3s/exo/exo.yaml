@@ -51,13 +51,15 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:stable-5f18fae
+        image: 192.168.1.12:5000/exo:stable-5f18fae-torch2
         imagePullPolicy: IfNotPresent
         command: ["python", "-m", "exo.main"]
         args:
         - "--disable-tui"
         - "--chatgpt-api-port"
         - "52415"
+        - "--node-port"
+        - "50051"
         - "--discovery-module"
         - "udp"
         - "--listen-port"
@@ -71,6 +73,8 @@ spec:
           value: /models/exo
         - name: HF_HOME
           value: /models/huggingface
+        - name: HF_TRUST_REMOTE_CODE
+          value: "1"
         - name: TRANSFORMERS_CACHE
           value: /models/huggingface
         - name: PYTHONUNBUFFERED
@@ -87,6 +91,9 @@ spec:
         - containerPort: 52415
           name: http
           hostPort: 52415
+        - containerPort: 50051
+          name: grpc
+          hostPort: 50051
         - containerPort: 5678
           name: discovery
           hostPort: 5678
