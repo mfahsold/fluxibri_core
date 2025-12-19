@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Infra: Grafana sidecar reload cleanup** (2025-12-19)
+    - Set `REQ_SKIP_INIT=false` via `deploy/k3s/core/monitoring/values.tmpl.yaml` so sidecars trigger Grafana reloads without post-upgrade patches.
+    - Removed imperative Grafana patching from `scripts/utils/monitoring_sync.sh` and dropped unused datasource env vars to keep a single source of truth.
+
 - **BREAKING: Exo v2 Migration** (2025-12-19)
     - **Migrated Exo to latest upstream** (`4da00432`, Dec 18 2025, +247 commits)
         - **Breaking Change**: Python 3.13+ now required (was 3.11/3.12)

@@ -155,12 +155,12 @@
       },
       "targets": [
         {
-          "expr": "jetson_gpu_usage",
+          "expr": "jetson_gpu_usage_percent",
           "legendFormat": "Jetson GPU",
           "refId": "A"
         },
         {
-          "expr": "rocm_gpu_utilization",
+          "expr": "gpu_gfx_activity",
           "legendFormat": "AMD GPU",
           "refId": "B"
         }

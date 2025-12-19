@@ -53,15 +53,15 @@ spec:
       hostNetwork: true
       containers:
       - name: kepler-exporter
-        image: quay.io/sustainable_computing_io/kepler:release-0.7.11
+        image: quay.io/sustainable_computing_io/kepler:release-0.7.12
         imagePullPolicy: Always
         args:
         - "-address"
         - "0.0.0.0:9102"
-        - "-enable-gpu=false"
-        - "-enable-cgroup-id=false"
-        - "-expose-hardware-counter-metrics=false"
-        - "-enable-msr=false"
+        - "-enable-gpu=true"
+        - "-enable-cgroup-id=true"
+        - "-expose-hardware-counter-metrics=true"
+        - "-enable-msr=true"
         ports:
         - containerPort: 9102
           name: http
@@ -89,3 +89,34 @@ spec:
       - name: cgroup
         hostPath:
           path: /sys/fs/cgroup
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kepler-exporter
+  namespace: kepler
+  labels:
+    app: kepler
+spec:
+  clusterIP: None
+  selector:
+    app: kepler
+  ports:
+  - port: 9102
+    targetPort: 9102
+    name: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kepler-exporter
+  namespace: kepler
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: kepler
+  endpoints:
+  - port: http
+    interval: 15s

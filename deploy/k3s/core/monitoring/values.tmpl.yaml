@@ -14,6 +14,30 @@ prometheusOperator:
     enabled: ${FLUXIBRI_MON_OPERATOR_WEBHOOKS_ENABLED}
   kubeletService:
     enabled: ${FLUXIBRI_MON_OPERATOR_KUBELET_SERVICE_ENABLED}
+  # Resource limits for operator pod
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  # Schedule on service/control nodes
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node.fluxibri.dev/tier
+                operator: In
+                values:
+                  - services
+                  - control
+  tolerations:
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
 
 prometheus:
   prometheusSpec:
@@ -64,6 +88,22 @@ grafana:
     nodePort: ${FLUXIBRI_MON_GRAFANA_SERVICE_NODEPORT}
   ingress:
     enabled: ${FLUXIBRI_MON_GRAFANA_INGRESS_ENABLED}
+  # Scheduling: Let scheduler decide, but tolerate taints
+  affinity: {}
+  tolerations:
+    - key: fluxibri.dev/deny-models
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+    - key: node.kubernetes.io/disk-pressure
+      operator: Exists
+      effect: NoSchedule
+    - key: amd.com/gpu
+      operator: Exists
+      effect: NoSchedule
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
   sidecar:
     dashboards:
       enabled: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_ENABLED}
@@ -73,7 +113,12 @@ grafana:
       defaultFolderName: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_FOLDER}
       label: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_LABEL}
       labelValue: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DASH_LABEL_VALUE}
+      env:
+        REQ_SKIP_INIT: "false"
     datasources:
       enabled: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_ENABLED}
       label: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_LABEL}
       labelValue: ${FLUXIBRI_MON_GRAFANA_SIDECAR_DS_LABEL_VALUE}
+      env:
+        HEALTH_PORT: "8081"
+        REQ_SKIP_INIT: "false"
