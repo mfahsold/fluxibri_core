@@ -3,9 +3,6 @@ kind: Kustomization
 
 resources:
   - exo.yaml
+  - ingress-exo.yaml
 
 namespace: kubeai-system
-
-commonLabels:
-  app.kubernetes.io/part-of: fluxibri-v2
-  app.kubernetes.io/managed-by: kustomize

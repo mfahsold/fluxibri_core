@@ -47,7 +47,10 @@ spec:
         - name: POSTGRES_USER
           value: netbird
         - name: POSTGRES_PASSWORD
-          value: netbird-secret-change-me  # TODO: Use Secret in production
+          valueFrom:
+            secretKeyRef:
+              name: netbird-db-secret
+              key: password
         ports:
         - containerPort: 5432
         volumeMounts:

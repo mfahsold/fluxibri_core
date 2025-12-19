@@ -1,41 +1,92 @@
----
-title: "Exo Deployment (K3s)"
-summary: "Run the Exo distributed inference daemonset and expose its ChatGPT-compatible API."
-updated: 2025-12-17
----
+# Exo Distributed Inference
 
-## Overview
+Exo provides distributed inference across multiple Kubernetes nodes using automatic device discovery and model sharding.
 
-- **Namespace:** `kubeai-system`
-- **DaemonSet:** `exo-node`
-- **Service:** `exo-api` (ClusterIP)
-- **API base:** `http://exo-api.kubeai-system.svc.cluster.local/v1`
-- **Model cache:** hostPath at `/var/lib/exo-models` mounted to `/models` (per-node cache)
+## Architecture
 
-## Deploy
+- **DaemonSet**: Runs on all K3s nodes for distributed compute
+- **UDP Discovery**: Port 5678 for automatic peer discovery
+- **ChatGPT-compatible API**: Port 52415 (OpenAI-compatible)
+- **Automatic Sharding**: Models are automatically sharded across available nodes
+- **Inference Engine**: TinyGrad (CPU/GPU support)
 
+## Current Version
+
+- **Exo Commit**: `5f18faec1758ffa79d6db1d463b4b8bca211a0a8` (stable, multi-arch)
+- **Container Tag**: `192.168.1.12:5000/exo:stable-5f18fae`
+- **Base Image**:
+  - AMD64: `python:3.12-slim-bookworm`
+  - ARM64: `python:3.11-slim-bookworm`
+- **Note:** Upstream `4da00432` (Dec 18 2025) requires Python 3.13+ and rust-backed `exo-pyo3-bindings`; we are pinned to the last stable commit while upstream publishes multi-arch binaries.
+
+## Deployment
+
+### Full Production Deployment
 ```bash
-docker build -f deploy/k3s/exo/Dockerfile -t 192.168.1.12:5000/exo:latest .
-docker push 192.168.1.12:5000/exo:latest
-
-kubectl apply -f deploy/k3s/exo/exo.yaml
-kubectl -n kubeai-system rollout status ds/exo-node
+kubectl apply -k deploy/k3s/exo/
 ```
 
-## Verify
-
+### Build (Multi-Arch)
 ```bash
-kubectl -n kubeai-system get pods -l app=exo -o wide
-curl -s http://exo-api.kubeai-system.svc.cluster.local/v1/models | jq
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t 192.168.1.12:5000/exo:stable-5f18fae \
+  -f deploy/k3s/exo/Dockerfile .
+docker push 192.168.1.12:5000/exo:stable-5f18fae
+```
+If the build fails on ARM64 for `pyamdgpuinfo`, ensure the base stage includes `libdrm-dev` and `pkg-config` (added in the Dockerfile).
+
+### Staging Test (Single Node)
+```bash
+kubectl apply -f deploy/k3s/exo/exo-test.yaml
+kubectl logs -n kubeai-system -l app=exo-test -f
 ```
 
-## Notes
+## API Usage
 
-- The DaemonSet uses a hostPath cache so each node maintains its own shard store; Exo syncs shards over the P2P mesh.
-- The init container ensures `/models/exo` and `/models/huggingface` are writable by the `exo` user (uid 1000).
-- The bundled Dockerfile adds `clang` + `llvmlite` (pinned for Tinygrad compatibility), a `sitecustomize` shim for deprecated `initialize()`/legacy pass-manager symbols, and a tinygrad LLVM pass-manager fallback.
-- Memory defaults assume Tinygrad-backed models; 12Gi limits are recommended for 1B models to avoid OOMKills.
-- Discovery defaults to UDP (`--discovery-module udp`) on port `5678`. In clustered K3s environments, you may need Netbird or manual discovery if UDP broadcast is restricted.
-- The manifest currently targets `amd64` nodes only; build/push a multi-arch image before widening scheduling.
-- Adjust inference engine and ports in `deploy/k3s/exo/exo.yaml` (`--inference-engine`, `--chatgpt-api-port`).
-- Keep the shared model cache RWX so Exo can reuse downloads across nodes.
+### List Models
+```bash
+curl http://exo-api.kubeai-system/v1/models
+```
+
+### Chat Completion
+```bash
+curl -X POST http://exo-api.kubeai-system/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mlx-community/gemma-2b-it-4bit",
+    "messages": [
+      {"role": "user", "content": "Explain quantum computing in simple terms"}
+    ],
+    "max_tokens": 500
+  }'
+```
+
+## Troubleshooting
+
+### Check Pod Status
+```bash
+kubectl get pods -n kubeai-system -l app=exo
+```
+
+### View Logs
+```bash
+kubectl logs -n kubeai-system -l app=exo --tail=100
+```
+
+### Test Discovery
+```bash
+kubectl logs -n kubeai-system -l app=exo | grep -i "discovered peer"
+```
+
+## Migration from KubeAI
+
+1. Deploy Exo: `kubectl apply -k deploy/k3s/exo/`
+2. Test API: Verify endpoints work
+3. Update Open-WebUI: Point to `http://exo-api/v1`
+4. Scale down KubeAI: `kubectl scale deployment kubeai --replicas=0`
+5. Validate: Test inference via Open-WebUI
+6. Cleanup: Remove KubeAI resources after validation period
+
+## References
+
+- **Exo GitHub**: https://github.com/exo-explore/exo

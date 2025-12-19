@@ -8,20 +8,30 @@ FROM ${BASE_IMAGE_ARM64} AS base-arm64
 ARG TARGETARCH
 FROM base-${TARGETARCH}
 
-ARG EXO_REF
+# Re-declare ARGs after FROM for this stage
+ARG TARGETARCH
+ARG EXO_REF=5f18faec1758ffa79d6db1d463b4b8bca211a0a8
 ARG LLVMLITE_VERSION_AMD64=0.45.0
 ARG LLVMLITE_VERSION_ARM64=0.43.0
+ARG TORCH_VERSION=2.3.1
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
     ca-certificates \
     clang \
     git \
+    libdrm-dev \
     libgl1 \
     libglib2.0-0 \
+    libopenblas-dev \
+    libomp-dev \
+    pkg-config \
+    python3-dev \
   && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 1000 exo
@@ -38,6 +48,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
       *) echo "Unsupported arch: ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
   && python -m pip install --no-cache-dir "llvmlite==${llvmlite_ver}" \
+  && python -m pip install --no-cache-dir "torch==${TORCH_VERSION}" --extra-index-url "${TORCH_INDEX_URL}" \
   && python -m pip install --no-cache-dir -e .
 
 COPY deploy/k3s/exo/patches /opt/exo/patches

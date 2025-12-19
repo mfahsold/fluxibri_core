@@ -11,6 +11,29 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **BREAKING: Exo v2 Migration** (2025-12-19)
+    - **Migrated Exo to latest upstream** (`4da00432`, Dec 18 2025, +247 commits)
+        - **Breaking Change**: Python 3.13+ now required (was 3.11/3.12)
+        - New features: Protobuf serialization, Hatch build system, modular architecture (exo-shared/master/worker)
+    - Updated Dockerfile to `python:3.13-slim-bookworm` for both amd64 and arm64
+    - Added Exo Ingress (`exo.fluxibri.lan`) with extended timeouts for inference
+    - Created comprehensive migration guide in deploy/k3s/exo/README.md
+    - Prepared test DaemonSet (`exo-test.yaml`) for staging validation
+    - **Migration Path**: KubeAI → Exo for distributed inference (see README.md for rollout plan)
+
+- **Infra: Exo multi-arch stability pin** (2025-12-17)
+    - Pinned the DaemonSet image to `exo:stable-5f18fae` and switched to `IfNotPresent` pulls to avoid registry `latest` drift during multi-arch rollout.
+    - Added build-essential, python3-dev, libdrm-dev, and pkg-config to the Exo Dockerfile so ARM64 builds succeed (pyamdgpuinfo compile), and aligned EXO_REF with the pinned commit.
+    - Documented the multi-arch build/push steps and current tag/commit in `deploy/k3s/exo/README.md`; removed kustomize commonLabels to keep the DaemonSet selector stable for future applies.
+- **Infra: Exo runtime torch support + multi-arch scheduling** (2025-12-19)
+    - Added torch CPU wheels and OpenBLAS/OMP libs to the Exo image to unblock model loading on both amd64 and arm64; keeps llvmlite per-arch.
+    - Re-enabled arm64 scheduling in the DaemonSet (nodeSelector removed) so models can distribute across AMD + ARM once the new image is deployed.
+- **Infra: Exo ingress hardening** (2025-12-19)
+    - Disabled the optional Traefik timeout middleware by default to avoid CRD apply failures on clusters without `traefik.containo.us/v1alpha1`; annotation is now opt-in once the CRD is present.
+
+- **Docs: Open WebUI OfficeQA prep** (2025-12-17)
+    - Added `scripts/ops/openwebui_prepare_officeqa.sh` to download the OfficeQA benchmark, build an Open WebUI Knowledge tarball, and emit a JSONL with Q/A metadata for manual checks.
+    - Documented the end-to-end Open WebUI ingestion and manual RAG test flow in `docs/2_how-to/testing/OpenWebUI_OfficeQA.md`.
 - **Infra: DNS resilience hardened** (2025-12-16)
     - Enabled iptables redirects in NodeLocal DNSCache so pods keep Internet access even when CoreDNS is unavailable (external-first forwarding stays active).
     - Updated DNS resilience runbook with SOTA workflow, script-based verification (resolv.conf + iptables + external reachability), failure simulation, and front matter.

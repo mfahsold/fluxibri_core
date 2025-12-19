@@ -12,7 +12,7 @@ We're building the **future of responsible AI infrastructure** at the convergenc
 2. **🌱 Carbon-aware Computing**: Industry standard (Microsoft, Google, Meta) achieving 15-50% emissions reduction
 3. **🧠 Reasoning-over-Size**: DeepSeek-R1 proves test-time compute scales better than model parameters
 
-Fluxibri is the **only open-source platform** that combines energy-aware scheduling, self-hosted mesh networking (Headscale), and dual-tier inference (KubeAI production + Petals swarm) in a single integrated stack.
+Fluxibri is the **only open-source platform** that combines energy-aware scheduling, self-hosted mesh networking (Netbird), and dual-tier inference (Exo distributed + KubeAI production) in a single integrated stack.
 
 **Read more**:
 - [📄 Business Concept (DE)](docs/6_business/Fluxibri_Concept.md) - Vision, mission, market positioning
@@ -94,7 +94,8 @@ See [Migration to v2 Stack](docs/5_development/migration_to_v2_stack.md) for det
 
 - **100% Self-Hosted**: Zero SaaS dependencies, all data stays in your infrastructure
 - **GDPR-Ready**: Built-in compliance, no US CLOUD Act exposure
-- **Headscale Mesh VPN**: Self-hosted WireGuard control plane (zero trust networking)
+- **Netbird Mesh VPN**: Self-hosted WireGuard control plane (zero trust networking)
+- **zrok Ingress**: Secure public sharing without open ports
 
 ### 🌱 Sustainability & Energy
 

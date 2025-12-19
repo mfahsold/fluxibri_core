@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: zrok-configmap-updater
+  namespace: kubeai-system
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: zrok-configmap-updater-binding
+  namespace: kubeai-system
+subjects:
+- kind: ServiceAccount
+  name: default # zrok runs as default in zrok namespace? No, we need to check.
+  namespace: zrok
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: zrok-configmap-updater

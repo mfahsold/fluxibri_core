@@ -27,9 +27,7 @@ spec:
       securityContext:
         fsGroup: 1000
 
-      # Optional: pin to specific architectures via nodeSelector if needed.
-      nodeSelector:
-        kubernetes.io/arch: amd64
+      # Deploy on all architectures (amd64 + arm64)
 
       # Tolerations for special nodes
       tolerations:
@@ -53,8 +51,8 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:latest
-        imagePullPolicy: Always
+        image: 192.168.1.12:5000/exo:stable-5f18fae
+        imagePullPolicy: IfNotPresent
         command: ["python", "-m", "exo.main"]
         args:
         - "--disable-tui"

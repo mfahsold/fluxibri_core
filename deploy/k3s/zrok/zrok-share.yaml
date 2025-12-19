@@ -23,16 +23,28 @@ spec:
       containers:
       - name: zrok
         image: openziti/zrok:latest
-        command: ["/bin/bash", "-c"]
-        args: ["zrok enable $ZROK_ENABLE_TOKEN --headless && zrok share public http://splash-screen.kubeai-system.svc.cluster.local:80 --backend-mode proxy --headless"]
+        command: ["/bin/bash", "/scripts/start-shares.sh"]
         env:
-        - name: ZROK_ENABLE_TOKEN
+        - name: ZROK_TOKEN # Script uses ZROK_TOKEN
           valueFrom:
             secretKeyRef:
               name: zrok-secret
               key: ZROK_ENABLE_TOKEN
         - name: ZROK_API_ENDPOINT
-          value: "https://api.zrok.io" # Or your self-hosted endpoint
+          value: "https://api.zrok.io"
+        volumeMounts:
+        - name: script-volume
+          mountPath: /scripts
+        - name: zrok-data
+          mountPath: /root/.zrok
+      volumes:
+      - name: script-volume
+        configMap:
+          name: zrok-multi-share-script
+          defaultMode: 0755
+      - name: zrok-data
+        persistentVolumeClaim:
+          claimName: zrok-data
 ---
 apiVersion: v1
 kind: Secret
