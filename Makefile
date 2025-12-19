@@ -198,8 +198,7 @@ test-onnx:
 build: deps check-llama-if-needed build-only
 
 build-only:
-       CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-       go build -ldflags "-s -w" ./cmd/...
+	go build -ldflags "-s -w" ./cmd/...
 
 precommit:
 	pre-commit run --files $(shell git ls-files)
@@ -341,6 +340,23 @@ tui-quick:
 	fi
 bootstrap: ## Only checks & minimal prep (no global installs)
 	./scripts/doctor.sh
+
+bootstrap-cluster: ## Bootstrap K3s cluster with v2 stack (control plane)
+	@echo "▶ Bootstrapping Fluxibri v2 cluster (control plane + apps)"
+	sudo ./scripts/bootstrap_cluster.sh --control-plane
+
+bootstrap-worker: ## Join K3s cluster as worker node (requires SERVER_URL and TOKEN env vars)
+	@echo "▶ Joining cluster as worker node"
+	@if [ -z "$$SERVER_URL" ] || [ -z "$$TOKEN" ]; then \
+		echo "Error: Set SERVER_URL and TOKEN environment variables"; \
+		echo "Example: SERVER_URL=https://192.168.1.12:6443 TOKEN=K10xxx... make bootstrap-worker"; \
+		exit 1; \
+	fi
+	sudo ./scripts/bootstrap_cluster.sh --worker --server-url "$$SERVER_URL" --token "$$TOKEN"
+
+deploy-v2: ## Deploy v2 stack to existing K3s cluster
+	@echo "▶ Deploying Fluxibri v2 stack to existing cluster"
+	./scripts/bootstrap_cluster.sh --skip-k3s
 
 doctor: ## Run doctor checks
 	./scripts/doctor.sh

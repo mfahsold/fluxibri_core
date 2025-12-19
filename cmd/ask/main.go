@@ -133,7 +133,7 @@ func queryOrchestrator(ctx context.Context, query string, backend string, verbos
 }
 
 func printHelp() {
-	fmt.Println(`
+	fmt.Print(`
 Commands:
   exit, quit, q  - Exit interactive mode
   verbose        - Toggle verbose output
