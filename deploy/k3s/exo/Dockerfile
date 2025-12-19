@@ -30,9 +30,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libopenblas-dev \
     libomp-dev \
+    ocl-icd-opencl-dev \
+    opencl-headers \
+    clinfo \
     pkg-config \
     python3-dev \
   && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /etc/OpenCL/vendors && \
+    echo "libnvidia-opencl.so.1" > /etc/OpenCL/vendors/nvidia.icd
 
 RUN useradd --create-home --uid 1000 exo
 WORKDIR /opt/exo

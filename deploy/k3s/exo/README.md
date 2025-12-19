@@ -48,6 +48,39 @@ kubectl logs -n kubeai-system -l app=exo-test -f
 curl http://exo-api.kubeai-system/v1/models
 ```
 
+## Hardware Acceleration (Experimental)
+
+To enable GPU support on non-Apple hardware, the container includes OpenCL and is compatible with host-mounted drivers.
+
+**NVIDIA Jetson (CUDA):**
+Ensure the NVIDIA Container Runtime is configured. TinyGrad will auto-detect CUDA if `libcuda.so.1` is available.
+```yaml
+resources:
+  limits:
+    nvidia.com/gpu: 1
+```
+
+**AMD GPU (OpenCL/HIP):**
+Mount the DRI devices and ROCm paths.
+```yaml
+securityContext:
+  privileged: true # Simplest way to access /dev/kfd
+volumeMounts:
+  - mountPath: /dev/dri
+    name: dev-dri
+  - mountPath: /dev/kfd
+    name: dev-kfd
+```
+
+## Tips & Tricks (DevOps)
+
+### Performance & Networking
+- **Mac-First Optimization**: Exo is heavily optimized for Apple Silicon (MLX) and Thunderbolt networking. On Linux clusters, ensure high-bandwidth links (10GbE+) for optimal tensor parallelism.
+- **Host Networking**: K3s deployments often require `hostNetwork: true` to facilitate proper peer discovery via UDP/5678 and direct hardware access.
+- **Linux Limitations**: As of late 2025, Exo on Linux primarily targets CPU inference. CUDA support is experimental. For heavy GPU workloads on Linux/NVIDIA, consider keeping KubeAI/vLLM as a fallback until Exo's CUDA support matures.
+- **Model Partitioning**: Exo uses "Topology-Aware Auto Parallelism". Ensure your nodes have accurate resource reporting so the scheduler can split models effectively based on VRAM and link speed.
+
+
 ### Chat Completion
 ```bash
 curl -X POST http://exo-api.kubeai-system/v1/chat/completions \

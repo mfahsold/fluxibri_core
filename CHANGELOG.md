@@ -29,6 +29,18 @@ All notable changes to this project will be documented in this file.
 - **Code: Archive legacy orchestrator logic (Batch 4)** (2025-12-19)
     - Archived legacy orchestrator components: `pkg/orchestrator/worker_cascade` (legacy worker tier logic), `pkg/backends/bridge.go` (legacy llm_service adapter).
 
+- **Code: Archive legacy build and model tools (Batch 5)** (2025-12-19)
+    - Archived legacy packages: `pkg/backendselector` (legacy routing), `pkg/llm_pool` (legacy pool), `pkg/modelpull` (legacy GGUF downloader), `pkg/gguf` (legacy parser), `pkg/ragnarok` (legacy benchmark), `pkg/builder` (legacy build coordinator).
+    - Archived legacy binaries: `cmd/build_coordinator` (legacy distributed builder).
+
+- **Code: Archive legacy storage and discovery (Batch 6)** (2025-12-19)
+    - Archived legacy packages: `pkg/memvid` (legacy video-based storage), `pkg/discovery` (legacy Redis-based discovery).
+    - Archived legacy directories: `local_env` (legacy shell scripts), `local_tools` (legacy whisper tools).
+
+- **Code: Archive legacy internal components (Batch 7)** (2025-12-19)
+    - Archived legacy internal package: `internal/axera` (legacy backend implementation).
+    - Archived legacy compose file: `deploy/compose/docker-compose.axera-worker.yml`.
+
 - **Docs: Archive legacy v1 backend guides** (2025-12-19)
     - Moved LocalAI/Ollama/llama.cpp tutorials, guides, and architecture notes into `archive/docs/` with date suffixes and updated references.
 

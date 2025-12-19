@@ -79,6 +79,31 @@ updated: 2025-12-19
 - ✅ `pkg/orchestrator/backend_selector_test.go.backup` -> `archive/pkg/orchestrator/backend_selector_test_2025-12-19.go.backup`
 - ✅ `pkg/backends/bridge.go` -> `archive/pkg/backends/bridge_2025-12-19.go`
 
+### 8. Legacy Build & Model Tools (Batch 5)
+**Location:** `archive/pkg/`, `archive/cmd/`
+
+- ✅ `pkg/backendselector/` -> `archive/pkg/backendselector_2025-12-19`
+- ✅ `pkg/llm_pool/` -> `archive/pkg/llm_pool_2025-12-19`
+- ✅ `pkg/modelpull/` -> `archive/pkg/modelpull_2025-12-19`
+- ✅ `pkg/gguf/` -> `archive/pkg/gguf_2025-12-19`
+- ✅ `pkg/ragnarok/` -> `archive/pkg/ragnarok_2025-12-19`
+- ✅ `pkg/builder/` -> `archive/pkg/builder_2025-12-19`
+- ✅ `cmd/build_coordinator/` -> `archive/cmd/build_coordinator_2025-12-19`
+
+### 9. Legacy Storage & Discovery (Batch 6)
+**Location:** `archive/pkg/`, `archive/local_env/`, `archive/local_tools/`
+
+- ✅ `pkg/memvid/` -> `archive/pkg/memvid_2025-12-19`
+- ✅ `pkg/discovery/` -> `archive/pkg/discovery_2025-12-19`
+- ✅ `local_env/` -> `archive/local_env_2025-12-19`
+- ✅ `local_tools/` -> `archive/local_tools_2025-12-19`
+
+### 10. Legacy Internal Components (Batch 7)
+**Location:** `archive/internal/`, `archive/deploy/compose/`
+
+- ✅ `internal/axera/` -> `archive/internal/axera_2025-12-19`
+- ✅ `deploy/compose/docker-compose.axera-worker.yml` -> `archive/deploy/compose/docker-compose.axera-worker_2025-12-19.yml`
+
 - ✅ `docs/2_how-to/deploy/Fluxibri_Axera_Hybrid_Worker.md`
 - ✅ `docs/2_how-to/integrate/backend-selection.md`
 - ✅ `docs/2_how-to/deploy/setup-workflows.md`
