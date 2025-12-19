@@ -53,6 +53,13 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: fluxibri
+
+  - name: exo-cluster-dashboard
+    files:
+      - exo-cluster-dashboard.json
+    options:
+      labels:
+        grafana_dashboard: fluxibri
   
   - name: inference-benchmarks-dashboard
     files:

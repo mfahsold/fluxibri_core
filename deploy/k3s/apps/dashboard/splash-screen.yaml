@@ -84,9 +84,14 @@ metadata:
   name: splash-screen
   namespace: kubeai-system
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    cert-manager.io/cluster-issuer: selfsigned-issuer
 spec:
   ingressClassName: traefik
+  tls:
+  - hosts:
+    - fluxibri.lan
+    secretName: splash-screen-tls
   rules:
   - host: fluxibri.lan
     http:
