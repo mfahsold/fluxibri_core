@@ -25,16 +25,7 @@ fmt:
 vet:
 	go vet ./...
 
-# Conditionally check for llama.cpp libraries only if the backend requires them.
-# This prevents build failures when using HTTP-only backends like ollama.
-ifneq ($(FLUXIBRI_BACKEND),llama.cpp)
-check-llama-if-needed:
-	@echo "↺ Skipping llama.cpp check (FLUXIBRI_BACKEND is not 'llama.cpp')"
-else
-check-llama-if-needed: check-llama
-endif
-
-test: deps check-llama-if-needed test-quick
+test: test-quick
 
 # Default quick test packages focus on library code; override via env.
 QUICK_TEST_PACKAGES ?= \
@@ -95,17 +86,7 @@ test-quick:
 	mkdir -p logs; \
 	date -u '+%Y-%m-%dT%H:%M:%SZ' > "$$STAMP"
 
-# Like test-quick but focuses on CGO-gated packages to exercise those paths
-# without pulling in the entire suite (keeps flakiness and time low).
-CGO_QUICK_PACKAGES=\
-	./pkg/simpleworker \
-	./cmd/worker_small \
-	./cmd/worker_micro
-
-test-quick-cgo:
-	echo "▶ go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)"; \
-	CGO_ENABLED=1 NO_DOTENV=1 \
-		go test -count=1 $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(CGO_QUICK_PACKAGES)
+# Legacy CGO tests removed - archived in archive/legacy_v1_cleanup_20251219/
 
 test-quick-core:
 	echo "▶ go test $${QUICK_TEST_TAGS:+-tags $${QUICK_TEST_TAGS}} $${QUICK_TEST_FLAGS} $(QUICK_TEST_CORE_PACKAGES)"; \
@@ -117,15 +98,7 @@ test-only:
 	echo "▶ go test -count=1 $$PACKAGES"; \
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test -count=1 $$PACKAGES
 
-test-smoke: check-llama-if-needed
-	@echo "Running smoke tests..."
-	@if [ "$(shell bash -c 'source .env && echo $$FLUXIBRI_BACKEND')" = "llama.cpp" ]; then \
-		echo "▶ Running CGO smoke tests for llama.cpp backend..."; \
-		RUN_DEVSTACK_TESTS=1 RUN_SMOKE_TESTS=1 CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-			go test -count=1 -tags smoke -v ./tests -run Smoke; \
-	else \
-		echo "↺ Skipping CGO-dependent smoke tests (FLUXIBRI_BACKEND is not 'llama.cpp')"; \
-	fi
+# Legacy smoke tests removed - archived in archive/legacy_v1_cleanup_20251219/
 
 # Run integration tests (may include CGO dependencies)
 test-integration:
@@ -138,8 +111,8 @@ test-integration:
 		go test -tags integration -count=1 $$PKGS; \
 	fi
 
-# Run all tests (unit + integration + smoke)
-test-all: test-quick test-integration test-smoke
+# Run all tests (unit + integration)
+test-all: test-quick test-integration
 
 # Protobuf generation
 .PHONY: proto
@@ -195,7 +168,7 @@ test-onnx:
 		echo "   Install with: sudo ./scripts/install_onnxruntime.sh 1.22.0"; \
 	fi
 
-build: deps check-llama-if-needed build-only
+build: build-only
 
 build-only:
 	go build -ldflags "-s -w" ./cmd/...
@@ -235,8 +208,7 @@ kustomize-lint:
 # Local Test Helpers
 # -------------------------------
 
-test-binding:
-	go test ./tests -run TestLoadAndFree
+# Legacy test-binding removed - archived in archive/legacy_v1_cleanup_20251219/
 
 static:
 	@echo "Running static checks (will skip pkg/llm_service if 'llama' pkg-config not found)..."
@@ -250,18 +222,9 @@ static:
 orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
-smoke:
-	@echo "Running smoke tests..."
-	@if [ "$(shell bash -c 'source .env && echo $$FLUXIBRI_BACKEND')" = "llama.cpp" ]; then \
-		echo "▶ Running CGO smoke tests for llama.cpp backend..."; \
-		bash scripts/run_smoke_tests.sh --verbose; \
-	else \
-		echo "↺ Skipping CGO-dependent smoke tests (FLUXIBRI_BACKEND is not 'llama.cpp')"; \
-	fi
+# Legacy smoke target removed - archived in archive/legacy_v1_cleanup_20251219/
 
-# Ensure libllama.a and CGO flags are present
-check-llama:
-	bash scripts/check_llama_env.sh
+# Legacy check-llama removed - archived in archive/legacy_v1_cleanup_20251219/
 
 check-prereqs:
 	bash scripts/checks/check_prereqs.sh
@@ -271,51 +234,16 @@ devstack:
 	./fluxibri devstack --build
 
 # -------------------------------
-# Llama.cpp / Bindings
+# Legacy llama.cpp / CGO removed
+# Archived in: archive/legacy_v1_cleanup_20251219/
 # -------------------------------
 
-ARCH := $(shell go env GOARCH)
-LLAMA_CACHE := build/libllama.a
-
-third_party/llama.cpp/build/$(ARCH)/libllama.a:
-	@set -e; \
-	cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) \
-		-DLLAMA_BUILD_TESTS=OFF \
-		-DBUILD_SHARED_LIBS=OFF && \
-	if cmake --build third_party/llama.cpp/build/$(ARCH) --config Release --parallel $(shell nproc); then \
-	mkdir -p $(dir $(LLAMA_CACHE)); \
-	cp third_party/llama.cpp/build/$(ARCH)/libllama.a $(LLAMA_CACHE); \
-	else \
-		rm -f $(LLAMA_CACHE); \
-		exit 1; \
-	fi
-
-bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
-
-# -------------------------------
-# Komplett-Pipeline
-# -------------------------------
-
-GO_CFLAGS  = -I$(CURDIR)/third_party/llama.cpp
-GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
--l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
--lcurl -lm -pthread -lstdc++ -fopenmp -lgomp
-
-.PHONY: deps clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test test-quick test-integration test-smoke test-all cover cover-quick build precommit bindings
-
-deps:
-	@if [ ! -d third_party/llama.cpp ]; then \
-	echo "▶ fetching llama.cpp" >&2; \
-	bash scripts/setup_llama_cpp.sh --arch $(ARCH); \
-	else \
-	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a; \
-	fi
+.PHONY: clean all static orchestrator-tests check-prereqs fmt vet test test-quick test-integration test-all cover cover-quick build precommit
 
 clean:
-	rm -rf third_party/llama.cpp/build
-	rm -f $(LLAMA_CACHE)
+	rm -rf logs/*.out build/
 
-all: deps check-llama bindings build-only test-only
+all: build-only test-quick
 
 # -------------------------------
 # TUI helpers

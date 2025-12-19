@@ -51,40 +51,61 @@ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
 
 ---
 
-## 🚀 Quick Start (v2 Stack)
+## 🚀 Quick Start (Automated Bootstrap)
+
+**Fresh installation** (installs K3s + full v2 stack):
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 
-# 1. Deploy Core Infrastructure
-make deploy-core
-
-# 2. Deploy Inference & Monitoring
-make deploy-exo
-make deploy-kepler
-
-# 3. Deploy Applications
-make deploy-apps-core
+# One-command installation (control plane + apps)
+sudo make bootstrap-cluster
 ```
 
-See [Migration to v2 Stack](docs/5_development/migration_to_v2_stack.md) for details.
+**Existing K3s cluster** (deploy apps only):
+
+```bash
+make deploy-v2
+```
+
+**Add worker nodes**:
+
+```bash
+# Use join command from control plane output
+SERVER_URL=https://192.168.1.12:6443 \
+TOKEN=K10abc...xyz \
+sudo make bootstrap-worker
+```
+
+**What gets deployed**:
+- ✅ **Exo** - Distributed P2P inference (DaemonSet across nodes)
+- ✅ **Open WebUI** - Chat interface at `http://openwebui.fluxibri.lan`
+- ✅ **n8n** - Workflow automation at `http://n8n.fluxibri.lan`
+- ✅ **ComfyUI** - Image generation at `http://comfyui.fluxibri.lan`
+- ✅ **Monitoring** - Prometheus & Grafana at `http://grafana.fluxibri.lan`
+
+See [Bootstrap Automation Summary](BOOTSTRAP_AUTOMATION_SUMMARY.md) for full details.
 
 ---
 
-## 📦 Deployment Options
+## 📦 Deployment Architecture
 
-### Local (Docker Compose)
+### Production (K3s + Exo) - Recommended
 
-- Use `./scripts/quickstart.sh` + `./fluxibri up`.
-- Default stack: API server, orchestrator, retriever, Open WebUI, Redis.
-- Redirects OpenAI traffic to the configured `KUBEAI_ENDPOINT`.
+**v2 Stack** - Modern distributed inference on K3s:
+- **Exo** for distributed P2P inference (replaces legacy llama.cpp workers)
+- **Kustomize** for declarative K8s manifests
+- **Traefik** ingress with automatic TLS
+- **Prometheus/Grafana** monitoring
+- See [K3s Deployment Guide](deploy/k3s/README.md) and [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)
 
-### Production (K3s + KubeAI)
+### Local Development (Docker Compose)
 
-- Follow [K3s Quick Reference](docs/2_how-to/deploy/KubeAI_Quick_Reference.md).
-- Includes KubeAI operator, Traefik ingress, and Prometheus/Grafana.
-- See [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) for current deployment status.
+Lightweight local stack for development:
+- Docker Compose configs in `deploy/compose/`
+- Suitable for testing and development
+- Production deployments should use K3s
 
 ---
 
@@ -103,11 +124,12 @@ See [Migration to v2 Stack](docs/5_development/migration_to_v2_stack.md) for det
 - **Carbon Intensity APIs**: Real-time grid data (Electricity Maps, WattTime)
 - **15-50% Emissions Reduction**: Proven by Microsoft/UBS carbon-aware computing research
 
-### 🧠 Advanced Inference
+### 🧠 Distributed Inference
 
-- **Reasoning Model Support**: DeepSeek-R1, OpenAI o1-compatible test-time compute
-- **Cascade Orchestration**: Micro → Small → Big → Reasoning tiers with automatic routing
-- **Dual-Backend**: KubeAI (production stable) + Petals swarm (experimental, volunteer compute)
+- **Exo P2P Inference**: Distributed model inference across cluster nodes without central coordination
+- **Model Support**: Llama 3.2, Mistral, Qwen, and other popular open models
+- **Multi-Architecture**: GPU (AMD/NVIDIA), CPU, and NPU (Axera) support
+- **Automatic Load Balancing**: Work distributed across available nodes via P2P ring
 
 ### 📚 Modern RAG
 
