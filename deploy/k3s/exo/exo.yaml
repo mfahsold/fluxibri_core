@@ -13,7 +13,7 @@ spec:
   updateStrategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 1
+      maxUnavailable: 100%
   template:
     metadata:
       labels:
@@ -87,7 +87,9 @@ spec:
         - name: PYTHONUNBUFFERED
           value: "1"
         - name: TINYGRAD_DEBUG
-          value: "1"
+          value: "0"
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
         - name: NODE_NAME
           valueFrom:
             fieldRef:
@@ -110,9 +112,10 @@ spec:
         resources:
           requests:
             cpu: "500m"
-            memory: 4Gi
+            memory: 2Gi
           limits:
-            memory: 15Gi
+            cpu: "4000m"
+            memory: 8Gi
         # Health check disabled initially until we confirm endpoint
         # readinessProbe:
         #   httpGet:

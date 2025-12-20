@@ -3,8 +3,8 @@ import time
 import json
 import threading
 
-API_URL = "http://10.43.137.17:80/v1/chat/completions"
-MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
+API_URL = "http://192.168.1.16:52415/v1/chat/completions"
+MODEL = "llama-3.1-8b"
 
 prompts = [
     "Explain quantum computing in simple terms."
@@ -20,7 +20,7 @@ def send_request(prompt, run_id):
     start_time = time.time()
     try:
         print(f"[{run_id}] Sending request: '{prompt[:30]}...'")
-        response = requests.post(API_URL, json=payload, timeout=120)
+        response = requests.post(API_URL, json=payload, timeout=300)
         duration = time.time() - start_time
         
         if response.status_code == 200:

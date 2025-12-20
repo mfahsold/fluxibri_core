@@ -1,0 +1,71 @@
+{
+  "api_url": "http://192.168.1.16:52415/v1/chat/completions",
+  "model": "llama-3.2-1b",
+  "timestamp": 1766228179.2748873,
+  "results": [
+    {
+      "prompt": "What is 2+2?...",
+      "success": false,
+      "duration": 0.902076244354248,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "prompt": "Define AI....",
+      "success": false,
+      "duration": 0.0040132999420166016,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "HTTPConnectionPool(host='192.168.1.16', port=52415): Max retries exceeded with url: /v1/chat/complet"
+    },
+    {
+      "prompt": "Name a color....",
+      "success": false,
+      "duration": 0.0041964054107666016,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "HTTPConnectionPool(host='192.168.1.16', port=52415): Max retries exceeded with url: /v1/chat/complet"
+    },
+    {
+      "prompt": "Explain quantum computing in simple terms....",
+      "success": false,
+      "duration": 0.004590272903442383,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "HTTPConnectionPool(host='192.168.1.16', port=52415): Max retries exceeded with url: /v1/chat/complet"
+    },
+    {
+      "prompt": "What are the main differences between Python and J...",
+      "success": false,
+      "duration": 0.004610776901245117,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "HTTPConnectionPool(host='192.168.1.16', port=52415): Max retries exceeded with url: /v1/chat/complet"
+    },
+    {
+      "prompt": "Explain quantum computing in simple terms....",
+      "success": false,
+      "duration": 0.004656076431274414,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "HTTPConnectionPool(host='192.168.1.16', port=52415): Max retries exceeded with url: /v1/chat/complet"
+    },
+    {
+      "prompt": "What are the main differences between Python and J...",
+      "success": false,
+      "duration": 0.005355358123779297,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "HTTPConnectionPool(host='192.168.1.16', port=52415): Max retries exceeded with url: /v1/chat/complet"
+    },
+    {
+      "prompt": "Describe the water cycle....",
+      "success": false,
+      "duration": 0.00431513786315918,
+      "tokens": 0,
+      "tokens_per_second": null,
+      "error": "HTTPConnectionPool(host='192.168.1.16', port=52415): Max retries exceeded with url: /v1/chat/complet"
+    }
+  ]
+}
