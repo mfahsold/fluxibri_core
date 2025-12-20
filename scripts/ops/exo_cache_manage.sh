@@ -90,13 +90,22 @@ fi
 
 case "${CMD}" in
   progress)
-    curl -s "${EXO_API_URL}/v1/download/progress" | python3 - <<'PY'
-import json, sys
+    EXO_PROGRESS_JSON=$(curl -s "${EXO_API_URL}/v1/download/progress" || true)
+    EXO_PROGRESS_JSON="${EXO_PROGRESS_JSON}" python3 - <<'PY'
+import json
+import os
+
+raw = os.environ.get("EXO_PROGRESS_JSON", "")
+if not raw:
+    print("no progress data")
+    raise SystemExit(0)
+
 try:
-    data = json.load(sys.stdin)
+    data = json.loads(raw)
 except json.JSONDecodeError:
     print("no progress data")
     raise SystemExit(0)
+
 for node_id, event in data.items():
     shard = event.get("shard", {})
     model = shard.get("model_id", "?")
@@ -110,7 +119,7 @@ PY
   list)
     for pod in ${PODS}; do
       echo "### ${pod}"
-      kubectl -n "${NAMESPACE}" exec "${pod}" -- env EXO_HOME="${EXO_HOME}" python - <<'PY'
+      kubectl -n "${NAMESPACE}" exec -i "${pod}" -- env EXO_HOME="${EXO_HOME}" python - <<'PY'
 import os
 from pathlib import Path
 
@@ -145,7 +154,7 @@ PY
     fi
     for pod in ${PODS}; do
       echo "### ${pod}"
-      kubectl -n "${NAMESPACE}" exec "${pod}" -- env MODEL_ID="${MODEL_ID}" python - <<'PY'
+      kubectl -n "${NAMESPACE}" exec -i "${pod}" -- env MODEL_ID="${MODEL_ID}" python - <<'PY'
 import asyncio
 import os
 from exo.download.new_shard_download import delete_model
@@ -161,7 +170,7 @@ PY
   prune-partials)
     for pod in ${PODS}; do
       echo "### ${pod}"
-      kubectl -n "${NAMESPACE}" exec "${pod}" -- env EXO_HOME="${EXO_HOME}" PRUNE_DAYS="${PRUNE_DAYS}" python - <<'PY'
+      kubectl -n "${NAMESPACE}" exec -i "${pod}" -- env EXO_HOME="${EXO_HOME}" PRUNE_DAYS="${PRUNE_DAYS}" python - <<'PY'
 import os
 import time
 from pathlib import Path

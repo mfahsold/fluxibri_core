@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
     - Added `scripts/ops/exo_model_preflight.sh` to flag non-shardable models before download.
     - Added `deploy/k3s/exo/exo-noshard.yaml` for single-node inference of non-shardable models.
     - Added `scripts/ops/exo_cache_manage.sh` and persisted Exo temp cache via `TMPDIR` for more reliable downloads.
+    - Fixed cache tooling progress/list exec handling for pod stdin and JSON parsing.
 
 - **Code: Archive legacy scripts and packages** (2025-12-19)
     - Archived legacy scripts: `setup_bitnet.sh`, `build_llama_examples.sh`, `llama_vulkan_run.sh`.
