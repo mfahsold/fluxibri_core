@@ -1,7 +1,7 @@
 ---
 title: "Exo Quick Reference"
 summary: "Deploy and operate Exo as Fluxibri's primary distributed inference engine on K3s."
-updated: 2025-12-17
+updated: 2025-12-20
 ---
 
 # Exo Quick Reference
@@ -46,6 +46,40 @@ Configured in `deploy/k3s/exo/exo.yaml`:
 - `--inference-engine tinygrad`
 - `EXO_HOME=/models/exo` (per-node cache under `/var/lib/exo-models`)
 - `HF_HOME=/models/huggingface`
+- `TMPDIR=/models/exo/tmp` (persist Exo temp cache between restarts)
+
+## Shardability Preflight
+
+Check whether a model can shard (has `model.safetensors.index.json`) before triggering downloads:
+
+```bash
+scripts/ops/exo_model_preflight.sh llama-3.2-1b llama-3.2-3b
+```
+
+## Non-Shardable Models (Single Node)
+
+For models without an index file, use the single-node deployment to avoid full
+model copies on every node:
+
+```bash
+kubectl apply -f deploy/k3s/exo/exo-noshard.yaml
+```
+
+Endpoint:
+
+- **Cluster DNS**: `http://exo-noshard-api.kubeai-system.svc.cluster.local:80/v1`
+- **Cache Path**: `/models/exo-noshard` on the selected node
+
+## Cache Management
+
+Use the cache utility to inspect and clean local caches:
+
+```bash
+scripts/ops/exo_cache_manage.sh progress
+scripts/ops/exo_cache_manage.sh list
+scripts/ops/exo_cache_manage.sh delete llama-3.2-1b
+scripts/ops/exo_cache_manage.sh prune-partials --days 3
+```
 
 ## Discovery Notes
 

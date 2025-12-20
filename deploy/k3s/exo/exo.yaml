@@ -42,7 +42,7 @@ spec:
         - /bin/sh
         - -c
         - >
-          mkdir -p /models/exo /models/huggingface &&
+          mkdir -p /models/exo /models/exo/tmp /models/huggingface &&
           chown -R 1000:1000 /models &&
           chmod -R u+rwX,g+rwX /models
         volumeMounts:
@@ -84,6 +84,8 @@ spec:
           value: "1"
         - name: TRANSFORMERS_CACHE
           value: /models/huggingface
+        - name: TMPDIR
+          value: /models/exo/tmp
         - name: PYTHONUNBUFFERED
           value: "1"
         - name: TINYGRAD_DEBUG

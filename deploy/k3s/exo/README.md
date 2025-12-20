@@ -1,3 +1,9 @@
+---
+title: "Exo Distributed Inference"
+summary: "Deploy and operate Exo in the Fluxibri K3s cluster."
+updated: 2025-12-20
+---
+
 # Exo Distributed Inference
 
 Exo provides distributed inference across multiple Kubernetes nodes using automatic device discovery and model sharding.
@@ -79,6 +85,37 @@ volumeMounts:
 - **Host Networking**: K3s deployments often require `hostNetwork: true` to facilitate proper peer discovery via UDP/5678 and direct hardware access.
 - **Linux Limitations**: As of late 2025, Exo on Linux primarily targets CPU inference. CUDA support is experimental. For heavy GPU workloads on Linux/NVIDIA, consider keeping KubeAI/vLLM as a fallback until Exo's CUDA support matures.
 - **Model Partitioning**: Exo uses "Topology-Aware Auto Parallelism". Ensure your nodes have accurate resource reporting so the scheduler can split models effectively based on VRAM and link speed.
+
+## Shardability Preflight
+
+Before downloading, validate if a model can shard (index file available):
+
+```bash
+scripts/ops/exo_model_preflight.sh llama-3.2-1b llama-3.2-3b
+```
+
+## Non-Shardable Models (Single Node)
+
+If a model does not provide `model.safetensors.index.json`, use the single-node
+deployment to avoid full model copies on every node:
+
+```bash
+kubectl apply -f deploy/k3s/exo/exo-noshard.yaml
+```
+
+Endpoint:
+
+- **Cluster DNS**: `http://exo-noshard-api.kubeai-system.svc.cluster.local:80/v1`
+- **Cache Path**: `/models/exo-noshard` on the selected node
+
+## Cache Management
+
+```bash
+scripts/ops/exo_cache_manage.sh progress
+scripts/ops/exo_cache_manage.sh list
+scripts/ops/exo_cache_manage.sh delete llama-3.2-1b
+scripts/ops/exo_cache_manage.sh prune-partials --days 3
+```
 
 
 ### Chat Completion

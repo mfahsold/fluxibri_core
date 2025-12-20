@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Project change history for Fluxibri."
-updated: 2025-12-19
+updated: 2025-12-20
 ---
 
 # Changelog
@@ -16,6 +16,11 @@ All notable changes to this project will be documented in this file.
     - Increased `raptor-mini` KubeAI Model resourceProfile from `cpu-light:1` to `pi5-cpu:2` to improve throughput and reduce long-completion timeouts; increased `maxReplicas` and `scaleDownDelaySeconds` to keep pods warm during follow-up requests.
 
 # # Unreleased
+
+- **Infra: Exo shardability preflight + single-node deployment** (2025-12-20)
+    - Added `scripts/ops/exo_model_preflight.sh` to flag non-shardable models before download.
+    - Added `deploy/k3s/exo/exo-noshard.yaml` for single-node inference of non-shardable models.
+    - Added `scripts/ops/exo_cache_manage.sh` and persisted Exo temp cache via `TMPDIR` for more reliable downloads.
 
 - **Code: Archive legacy scripts and packages** (2025-12-19)
     - Archived legacy scripts: `setup_bitnet.sh`, `build_llama_examples.sh`, `llama_vulkan_run.sh`.
