@@ -118,7 +118,38 @@ except Exception:
     _append_block(target, marker, block)
 
 
+def patch_exo_device_capabilities() -> None:
+    marker = "Fluxibri Exo nvml fallback"
+    block = f"""
+# {marker}: fall back to CPU capabilities when NVML is missing.
+try:
+    import exo.topology.device_capabilities as _dc
+    _orig_linux_device_capabilities = _dc.linux_device_capabilities
+
+    async def _patched_linux_device_capabilities():
+        try:
+            return await _orig_linux_device_capabilities()
+        except Exception as e:
+            if "nvml" in str(e).lower() or e.__class__.__name__.startswith("NVMLError"):
+                import psutil
+                from tinygrad import Device
+                return _dc.DeviceCapabilities(
+                    model=f"Linux Box (Device: {{Device.DEFAULT}})",
+                    chip=f"Unknown Chip (Device: {{Device.DEFAULT}})",
+                    memory=psutil.virtual_memory().total // 2**20,
+                    flops=_dc.DeviceFlops(fp32=0, fp16=0, int8=0),
+                )
+            raise
+
+    _dc.linux_device_capabilities = _patched_linux_device_capabilities
+except Exception:
+    pass
+"""
+    _append_block(SITE_PACKAGES / "sitecustomize.py", marker, block)
+
+
 if __name__ == "__main__":
     patch_sitecustomize()
     patch_tinygrad()
     patch_tinygrad_clang()
+    patch_exo_device_capabilities()

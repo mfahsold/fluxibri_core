@@ -17,6 +17,12 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Infra: Exo GPU/OpenCL enablement + probe tooling** (2025-12-20)
+    - Baked ROCm OpenCL runtime (6.2) into the Exo image on amd64, exposed firmware via `/lib/firmware` hostPath, and set `LD_LIBRARY_PATH` so OpenCL devices initialize before CPU fallback.
+    - Added `scripts/ops/exo_gpu_probe.sh` to report tinygrad default/available devices and OpenCL platforms per Exo pod (sharded + noshard).
+    - Documented GPU readiness checks and updated manifests to keep GPU mounts consistent across DaemonSet and single-node deployments.
+    - Added CUDA/Jetson library mounts (`/usr/local/cuda`, `/usr/lib/aarch64-linux-gnu/tegra`) to Exo manifests and image `LD_LIBRARY_PATH` so Jetson nodes can serve inference via CUDA/GPU.
+
 - **Infra: Exo shardability preflight + single-node deployment** (2025-12-20)
     - Added `scripts/ops/exo_model_preflight.sh` to flag non-shardable models before download.
     - Added `deploy/k3s/exo/exo-noshard.yaml` for single-node inference of non-shardable models.

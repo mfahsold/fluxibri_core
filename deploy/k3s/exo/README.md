@@ -19,9 +19,9 @@ Exo provides distributed inference across multiple Kubernetes nodes using automa
 ## Current Version
 
 - **Exo Commit**: `5f18faec1758ffa79d6db1d463b4b8bca211a0a8` (stable, multi-arch)
-- **Container Tag**: `192.168.1.12:5000/exo:stable-5f18fae-torch2`
+- **Container Tag**: `192.168.1.12:5000/exo:latest` (ROCm OpenCL baked for amd64)
 - **Base Image**:
-  - AMD64: `python:3.12-slim-bookworm`
+  - AMD64: `python:3.12-slim-bookworm` + `rocm-opencl-runtime` (6.2)
   - ARM64: `python:3.11-slim-bookworm`
 - **Note:** Upstream `4da00432` (Dec 18 2025) requires Python 3.13+ and rust-backed `exo-pyo3-bindings`; we are pinned to the last stable commit while upstream publishes multi-arch binaries.
 
@@ -35,9 +35,9 @@ kubectl apply -k deploy/k3s/exo/
 ### Build (Multi-Arch)
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/exo:stable-5f18fae-torch2 \
+  -t 192.168.1.12:5000/exo:latest \
   -f deploy/k3s/exo/Dockerfile .
-docker push 192.168.1.12:5000/exo:stable-5f18fae-torch2
+docker push 192.168.1.12:5000/exo:latest
 ```
 If the build fails on ARM64 for `pyamdgpuinfo`, ensure the base stage includes `libdrm-dev` and `pkg-config` (added in the Dockerfile).
 
@@ -56,27 +56,44 @@ curl http://exo-api.kubeai-system/v1/models
 
 ## Hardware Acceleration (Experimental)
 
-To enable GPU support on non-Apple hardware, the container includes OpenCL and is compatible with host-mounted drivers.
+TinyGrad orders devices as `METAL, AMD, NV, CUDA, GPU, CLANG…` and will pick the
+first device that successfully initializes. The image now includes the ROCm
+OpenCL runtime (amd64) plus `LD_LIBRARY_PATH=/opt/rocm/lib:/opt/rocm/lib64` so
+AMD GPUs expose an OpenCL platform by default; other nodes fall back to CPU.
 
-**NVIDIA Jetson (CUDA):**
-Ensure the NVIDIA Container Runtime is configured. TinyGrad will auto-detect CUDA if `libcuda.so.1` is available.
-```yaml
-resources:
-  limits:
-    nvidia.com/gpu: 1
+**Readiness check (per pod):**
+```bash
+scripts/ops/exo_gpu_probe.sh          # DaemonSet pods
+scripts/ops/exo_gpu_probe.sh --noshard
 ```
 
-**AMD GPU (OpenCL/HIP):**
-Mount the DRI devices and ROCm paths.
+**Mounts required (already in manifests):**
 ```yaml
-securityContext:
-  privileged: true # Simplest way to access /dev/kfd
-volumeMounts:
-  - mountPath: /dev/dri
-    name: dev-dri
-  - mountPath: /dev/kfd
-    name: dev-kfd
+- name: dev-dri
+  hostPath:
+    path: /dev/dri
+- name: dev-kfd
+  hostPath:
+    path: /dev/kfd
+- name: firmware
+  hostPath:
+    path: /lib/firmware
+    type: Directory
+- name: cuda-libs          # Jetson/NVIDIA CUDA libs
+  hostPath:
+    path: /usr/local/cuda
+    type: DirectoryOrCreate
+- name: tegra-libs         # Jetson-specific libs
+  hostPath:
+    path: /usr/lib/aarch64-linux-gnu/tegra
+    type: DirectoryOrCreate
 ```
+
+**NVIDIA Jetson / CUDA:**
+- Keep the NVIDIA Container Runtime enabled so `libcuda.so.1` is mounted.
+- Default pods bind-mount `/usr/local/cuda` and `/usr/lib/aarch64-linux-gnu/tegra`
+  read-only. Ensure these paths exist on the Jetson node and contain CUDA libs.
+- Re-run `scripts/ops/exo_gpu_probe.sh` to confirm Device=`GPU`/`CUDA`.
 
 ## Tips & Tricks (DevOps)
 

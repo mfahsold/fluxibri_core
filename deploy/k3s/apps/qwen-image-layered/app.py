@@ -11,8 +11,8 @@ import tempfile
 
 MAX_SEED = np.iinfo(np.int32).max
 
-pipeline = QwenImageLayeredPipeline.from_pretrained("Qwen/Qwen-Image-Layered")
-pipeline = pipeline.to("cuda", torch.bfloat16)
+pipeline = QwenImageLayeredPipeline.from_pretrained("Qwen/Qwen-Image-Layered", torch_dtype=torch.bfloat16)
+pipeline = pipeline.to("cuda")
 pipeline.set_progress_bar_config(disable=None)
 
 def imagelist_to_pptx(img_files):

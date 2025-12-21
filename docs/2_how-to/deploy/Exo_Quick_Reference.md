@@ -48,6 +48,19 @@ Configured in `deploy/k3s/exo/exo.yaml`:
 - `HF_HOME=/models/huggingface`
 - `TMPDIR=/models/exo/tmp` (persist Exo temp cache between restarts)
 
+## GPU Readiness (TinyGrad)
+
+- The image includes the ROCm OpenCL runtime on amd64 and keeps `/dev/dri`, `/dev/kfd`, and `/lib/firmware` mounted so AMD GPUs expose an OpenCL platform by default.
+- TinyGrad auto-selects the first available device in order `METAL, AMD, NV, CUDA, GPU, CLANG…` and will fall back to CPU when GPUs are unavailable.
+- Check device detection per pod:
+```bash
+scripts/ops/exo_gpu_probe.sh          # DaemonSet (distributed)
+scripts/ops/exo_gpu_probe.sh --noshard # Single-node deployment
+```
+- Jetson/NVIDIA: Pods mount `/usr/local/cuda` and `/usr/lib/aarch64-linux-gnu/tegra`
+  read-only; ensure these paths exist on the Jetson node (NVIDIA runtime enabled)
+  and re-run the probe to see `CUDA/GPU` as default.
+
 ## Shardability Preflight
 
 Check whether a model can shard (has `model.safetensors.index.json`) before triggering downloads:
@@ -90,6 +103,6 @@ Netbird) or use manual discovery in a patched manifest.
 ## Storage + Arch Notes
 
 - The DaemonSet uses a hostPath cache so each node owns its local shard store.
-- The current manifest targets `amd64` nodes only; widen scheduling after you publish a multi-arch image.
+- The image is multi-arch; AMD64 nodes bake ROCm OpenCL, ARM64/Jetson nodes rely on the host CUDA/OpenCL runtime to be mounted by the container runtime.
 - Tinygrad-backed chat completions require `clang` + a compatible `llvmlite` inside the Exo image, plus shims/fallbacks for deprecated `initialize()` and pass-manager APIs (see `deploy/k3s/exo/Dockerfile`).
 - Increase memory limits if pods OOM during model load (12Gi recommended for 1B Tinygrad runs).

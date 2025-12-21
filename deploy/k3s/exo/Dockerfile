@@ -1,4 +1,5 @@
 ARG EXO_REF=5f18faec1758ffa79d6db1d463b4b8bca211a0a8
+ARG ROCM_VERSION=6.0
 ARG BASE_IMAGE_AMD64=python:3.12-slim-bookworm
 ARG BASE_IMAGE_ARM64=python:3.11-slim-bookworm
 
@@ -11,6 +12,7 @@ FROM base-${TARGETARCH}
 # Re-declare ARGs after FROM for this stage
 ARG TARGETARCH
 ARG EXO_REF=5f18faec1758ffa79d6db1d463b4b8bca211a0a8
+ARG ROCM_VERSION=6.0
 ARG LLVMLITE_VERSION_AMD64=0.45.0
 ARG LLVMLITE_VERSION_ARM64=0.43.0
 ARG TORCH_VERSION=2.3.1
@@ -24,6 +26,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
     clang \
+    curl \
+    gnupg \
     git \
     libdrm-dev \
     libgl1 \
@@ -36,6 +40,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     python3-dev \
   && rm -rf /var/lib/apt/lists/*
+
+# ROCm OpenCL runtime (amd64 only) so tinygrad's GPU/OpenCL backend can prefer the AMD GPU.
+RUN if [ "${TARGETARCH}" = "amd64" ]; then \
+      echo "deb [arch=amd64] https://repo.radeon.com/rocm/apt/${ROCM_VERSION}/ ubuntu main" > /etc/apt/sources.list.d/rocm.list && \
+      curl -fsSL https://repo.radeon.com/rocm/rocm.gpg.key | gpg --dearmor -o /etc/apt/trusted.gpg.d/rocm.gpg && \
+      apt-get update && \
+      apt-get install -y --no-install-recommends rocm-opencl-runtime rocminfo hip-runtime-amd && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
 
 RUN mkdir -p /etc/OpenCL/vendors && \
     echo "libnvidia-opencl.so.1" > /etc/OpenCL/vendors/nvidia.icd
@@ -61,4 +74,6 @@ COPY deploy/k3s/exo/patches /opt/exo/patches
 RUN python /opt/exo/patches/apply_patches.py
 
 USER exo
+ENV ROCM_PATH=/opt/rocm \
+    LD_LIBRARY_PATH=/opt/rocm/lib:/opt/rocm/lib64:/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra
 CMD ["python", "-m", "exo.main"]
