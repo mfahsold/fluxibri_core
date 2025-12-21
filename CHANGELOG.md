@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Project change history for Fluxibri."
-updated: 2025-12-20
+updated: 2025-12-21
 ---
 
 # Changelog
@@ -16,6 +16,17 @@ All notable changes to this project will be documented in this file.
     - Increased `raptor-mini` KubeAI Model resourceProfile from `cpu-light:1` to `pi5-cpu:2` to improve throughput and reduce long-completion timeouts; increased `maxReplicas` and `scaleDownDelaySeconds` to keep pods warm during follow-up requests.
 
 # # Unreleased
+
+- **UI: Splash screen control board + service toggles** (2025-12-21)
+    - Replaced the splash screen deployment with an nginx + ConfigMap-backed control board that surfaces copy-to-clipboard commands for Exo sharded/noshard and the Qwen Layered UI, plus GPU/pod health checks.
+    - Documented the enable/disable flow, GPU checks, and Qwen Layered UI access in `docs/2_how-to/ops/Service_Toggles_GPU_Qwen_UI.md`.
+    - Service now serves on container port 80 (targetPort updated) with the new HTML delivered from the tracked ConfigMap.
+
+- **Infra: Cluster disk cleanup + EXO cache runbook** (2025-12-21)
+    - Pruned stale containerd layers on `codeai-fluxibriserver`, `codeaijetson-desktop`, and `pi-worker-1`, dropping content stores to ~5.9G/0.8G/1.3G and leaving all EXO DaemonSet pods Running.
+    - Captured the cleanup workflow, remaining bottlenecks (model cache duplication, Wi-Fi paths, GUI CPU contention), and validation steps in `docs/2_how-to/ops/Containerd_Prune_and_EXO_Cache_Management.md`.
+    - Added a weekly maintenance CronJob (`deploy/k3s/core/maintenance/image-prune-prepull-cron.yaml`) to prune unused images and pre-pull EXO/OpenWebUI/KubeAI images.
+    - Provisioned RWX NFS-backed PVC `shared-models-cache` (192.168.1.16:/mnt/nfs-models) and updated EXO DaemonSets/Deployment/Test to mount it; installed `nfs-common` on all nodes.
 
 - **Infra: Exo GPU/OpenCL enablement + probe tooling** (2025-12-20)
     - Baked ROCm OpenCL runtime (6.2) into the Exo image on amd64, exposed firmware via `/lib/firmware` hostPath, and set `LD_LIBRARY_PATH` so OpenCL devices initialize before CPU fallback.

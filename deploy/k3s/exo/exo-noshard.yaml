@@ -119,9 +119,8 @@ spec:
 
       volumes:
       - name: models
-        hostPath:
-          path: /var/lib/exo-models
-          type: DirectoryOrCreate
+        persistentVolumeClaim:
+          claimName: shared-models-cache
       - name: dev-dri
         hostPath:
           path: /dev/dri

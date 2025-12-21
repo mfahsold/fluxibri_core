@@ -26,8 +26,8 @@ spec:
       nodeSelector:
         kubernetes.io/hostname: codeai-fluxibriserver
 
-      hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
+      hostNetwork: false
+      dnsPolicy: ClusterFirst
 
       securityContext:
         fsGroup: 1000
@@ -53,8 +53,8 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:v2-4da0043
-        imagePullPolicy: Always
+        image: 192.168.1.12:5000/exo:latest
+        imagePullPolicy: IfNotPresent
         command: ["python", "-m", "exo.main"]
         args:
         - "--disable-tui"
@@ -88,10 +88,8 @@ spec:
         ports:
         - containerPort: 52415
           name: http
-          hostPort: 52415
         - containerPort: 5678
           name: discovery
-          hostPort: 5678
           protocol: UDP
         resources:
           requests:
@@ -108,6 +106,5 @@ spec:
           mountPath: /models
       volumes:
       - name: models
-        hostPath:
-          path: /var/lib/exo-models
-          type: DirectoryOrCreate
+        persistentVolumeClaim:
+          claimName: shared-models-cache

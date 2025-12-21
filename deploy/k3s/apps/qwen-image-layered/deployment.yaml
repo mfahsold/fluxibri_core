@@ -35,9 +35,9 @@ spec:
         resources:
           requests:
             cpu: "2"
-            memory: "24Gi"
+            memory: "20Gi"
           limits:
-            memory: "40Gi"
+            memory: "30Gi"
             amd.com/gpu: 1
         securityContext:
           privileged: true
