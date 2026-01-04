@@ -17,6 +17,39 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Ops: Bare Metal Cluster Optimization Framework** (2026-01-04)
+    - Created comprehensive bare metal optimization framework to maximize performance and minimize power consumption.
+    - Added `scripts/ops/bare-metal-optimization.sh` implementing 6 optimization strategies:
+      * CPU Isolation: Reserve CPUs for K3s system services, enable kubelet static CPU Manager
+      * K3s Control Plane tuning: Optimize etcd quota/compaction, APIServer concurrency, Scheduler parameters
+      * Power Management: Configure idle C-states, CPU frequency scaling governors with persistence via systemd
+      * Network Stack tuning: TCP/IP buffer optimization for low-latency, high-throughput communication
+      * Container Runtime optimization: containerd discard_unpacked_layers, metrics configuration
+      * Hardware-specific tuning: Raspberry Pi (device tree overlays, gpu_mem), Jetson (nvpmodel MAXN, jetson_clocks), AMD GPU (performance mode), x86 (NUMA awareness)
+    - Added `scripts/ops/bare-metal-monitoring.sh` with comprehensive performance measurement:
+      * CPU Performance benchmarks (sysbench)
+      * Memory throughput testing
+      * Network latency measurement (ICMP, cross-node)
+      * Thermal status monitoring (hardware-specific)
+      * K3s resource utilization tracking
+      * Before/after performance comparison
+      * Full health check and reporting
+    - Added `scripts/ops/config/bare-metal-optimization.conf` with 100+ configurable parameters for all optimization strategies.
+    - Added comprehensive documentation:
+      * `docs/3_reference/Bare_Metal_Optimization_Guide.md` - Full technical reference with architecture, strategies, benchmarks, ROI analysis
+      * `docs/2_how-to/Bare_Metal_Optimization_Quick_Start.md` - 5-step implementation guide with validation checklist, troubleshooting
+    - Expected improvements: +15-40% CPU performance, -10-30% idle power consumption, <2ms network latency, stable thermal < 85°C
+    - Integration with existing library modules (bash_utils.sh, cluster_config.sh, node_operations.sh) for DRY code reuse.
+
+- **Ops: OS Optimization automation for all cluster nodes** (2026-01-04)
+    - Added `scripts/ops/check_os_optimization.sh` to automatically check all 7 cluster nodes against SOTA (State-of-the-Art) Best Practices for OS/kernel parameters.
+    - Added `scripts/ops/apply_os_optimizations.sh` to automatically apply hardware-specific optimizations (Raspberry Pi 5, AMD RX 7900 XTX GPU, Jetson Orin Nano, x86_64 desktop/laptop).
+    - Added `--reboot-all` option to apply script for safe cluster-wide reboot with correct node-specific usernames (fixes codeaijetson@192.168.1.15).
+    - Created comprehensive documentation `docs/2_how-to/OS_Optimization_Guide.md` with hardware-specific tuning guides, monitoring commands, and troubleshooting.
+    - Generated cluster-wide optimization status report `CLUSTER_OS_OPTIMIZATION_STATUS.md` showing current config and expected performance improvements (+10-100% depending on node).
+    - Key optimizations: CPU governors, GPU power profiles, kernel parameters, network buffer tuning, memory management (huge pages, swappiness), I/O schedulers.
+    - All optimizations based on official documentation (Raspberry Pi Foundation, NVIDIA Jetson Developer Guide, Arch/Gentoo AMDGPU Wiki).
+
 - **UI: Splash screen control board + service toggles** (2025-12-21)
     - Replaced the splash screen deployment with an nginx + ConfigMap-backed control board that surfaces copy-to-clipboard commands for Exo sharded/noshard and the Qwen Layered UI, plus GPU/pod health checks.
     - Documented the enable/disable flow, GPU checks, and Qwen Layered UI access in `docs/2_how-to/ops/Service_Toggles_GPU_Qwen_UI.md`.
