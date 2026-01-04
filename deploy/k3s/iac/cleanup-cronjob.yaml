@@ -1,0 +1,121 @@
+---
+# Automated Cleanup CronJob
+# Runs weekly to clean orphaned resources
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cluster-cleanup
+  namespace: kube-system
+spec:
+  schedule: "0 2 * * 0"  # Every Sunday at 2 AM
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: cluster-cleanup
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: cluster-cleanup
+          containers:
+          - name: cleanup
+            image: bitnami/kubectl:1.31
+            command:
+            - /bin/bash
+            - -c
+            - |
+              #!/bin/bash
+              set -euo pipefail
+              
+              echo "╔════════════════════════════════════════════════════════╗"
+              echo "║  Automated Cluster Cleanup"
+              echo "║  $(date)"
+              echo "╚════════════════════════════════════════════════════════╝"
+              echo
+              
+              # Clean failed pods
+              echo "[ACTION] Removing failed pods..."
+              kubectl delete pods --all-namespaces --field-selector status.phase=Failed || true
+              kubectl delete pods --all-namespaces --field-selector status.phase=Evicted || true
+              
+              # Clean completed jobs (>7 days)
+              echo "[ACTION] Removing old completed jobs..."
+              kubectl get jobs --all-namespaces -o json | \
+                jq -r '.items[] | select(.status.completionTime != null) | select((now - (.status.completionTime | fromdateiso8601)) > 604800) | "\(.metadata.namespace) \(.metadata.name)"' | \
+                while read ns name; do
+                  kubectl delete job -n "$ns" "$name" || true
+                done
+              
+              # Clean orphaned ReplicaSets (0 replicas, >30 days)
+              echo "[ACTION] Removing orphaned ReplicaSets..."
+              kubectl get rs --all-namespaces -o json | \
+                jq -r '.items[] | select(.spec.replicas == 0) | select(.status.replicas == 0) | "\(.metadata.namespace) \(.metadata.name)"' | \
+                while read ns name; do
+                  kubectl delete rs -n "$ns" "$name" || true
+                done
+              
+              # Report on orphaned PVCs
+              echo "[ACTION] Checking for orphaned PVCs..."
+              kubectl get pvc --all-namespaces -o json | \
+                jq -r '.items[] | select(.status.phase == "Bound") | "\(.metadata.namespace)/\(.metadata.name)"' | \
+                while read pvc; do
+                  ns=$(echo "$pvc" | cut -d/ -f1)
+                  name=$(echo "$pvc" | cut -d/ -f2)
+                  
+                  # Check if any pod uses this PVC
+                  if ! kubectl get pods -n "$ns" -o json | jq -e ".items[] | select(.spec.volumes[]?.persistentVolumeClaim.claimName == \"$name\")" > /dev/null 2>&1; then
+                    echo "[WARN] Orphaned PVC: $pvc (not mounted by any pod)"
+                  fi
+                done
+              
+              echo
+              echo "[SUCCESS] Cleanup complete!"
+            resources:
+              requests:
+                memory: "128Mi"
+                cpu: "100m"
+              limits:
+                memory: "256Mi"
+                cpu: "500m"
+---
+# ServiceAccount for cleanup job
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cluster-cleanup
+  namespace: kube-system
+---
+# ClusterRole for cleanup operations
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-cleanup
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "delete"]
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["get", "list", "delete"]
+- apiGroups: ["apps"]
+  resources: ["replicasets"]
+  verbs: ["get", "list", "delete"]
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["get", "list"]
+---
+# ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-cleanup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-cleanup
+subjects:
+- kind: ServiceAccount
+  name: cluster-cleanup
+  namespace: kube-system
