@@ -257,3 +257,5 @@ scripts/test/check_llama_env
 
 # Root-level test files
 /test_*.py
+*.iso
+SHA256SUMS
