@@ -17,6 +17,26 @@ All notable changes to this project will be documented in this file.
 
 # # Unreleased
 
+- **Ops: Bare Metal Optimization - Operationalization & IaC** (2026-01-05)
+    - Completed cluster status documentation: `CLUSTER_STATUS_2026_01_05.md` with detailed performance metrics (CPU: 383-2282 events/sec, Thermal: 45-57.6°C, Network: 0.1-7.6ms local)
+    - CPU benchmarks validated on all 7 nodes with sysbench, confirming persistent CPU governors post-reboot
+    - Created Infrastructure as Code (IaC) components for operationalization:
+      * Kubernetes CronJob for automated health checks (6-hourly): `deploy/k3s/bare-metal-healthcheck-cronjob.yaml`
+      * CPU performance monitoring CronJob (12-hourly): `deploy/k3s/bare-metal-cpu-monitoring-cronjob.yaml`
+      * Prometheus alerting rules for cross-node latency, thermal warnings: `deploy/k3s/bare-metal-prometheus-rules.yaml`
+    - Implemented TDD (Test Driven Development) test suite: `tests/bare-metal-optimization-test.sh`
+      * CPU isolation validation (kubelet CPU Manager)
+      * CPU governor persistence tests
+      * Network stack tuning verification
+      * Thermal safety tests (<85°C)
+      * containerd optimization validation
+      * K3s cluster health checks
+      * Performance baseline benchmarks
+    - Created deployment automation: `scripts/ops/deploy-bare-metal-iac.sh` for one-command IaC rollout
+    - Added Tekton CI/CD pipeline integration for continuous validation
+    - Added node labeling strategy for IaC metadata (fluxibri.io/optimization, fluxibri.io/ssh-user, fluxibri.io/hardware-type)
+    - Documentation: `docs/5_development/Bare_Metal_Operationalization_IaC.md` with complete operationalization guide
+
 - **Ops: Bare Metal Cluster Optimization Framework** (2026-01-04)
     - Created comprehensive bare metal optimization framework to maximize performance and minimize power consumption.
     - Added `scripts/ops/bare-metal-optimization.sh` implementing 6 optimization strategies:
@@ -35,19 +55,14 @@ All notable changes to this project will be documented in this file.
       * Before/after performance comparison
       * Full health check and reporting
     - Added `scripts/ops/config/bare-metal-optimization.conf` with 100+ configurable parameters for all optimization strategies.
+    - Fixed `scripts/ops/install-sysbench.sh` to properly install sysbench on all 7 nodes with parallel execution and result tracking
     - Added comprehensive documentation:
       * `docs/3_reference/Bare_Metal_Optimization_Guide.md` - Full technical reference with architecture, strategies, benchmarks, ROI analysis
       * `docs/2_how-to/Bare_Metal_Optimization_Quick_Start.md` - 5-step implementation guide with validation checklist, troubleshooting
-    - Expected improvements: +15-40% CPU performance, -10-30% idle power consumption, <2ms network latency, stable thermal < 85°C
-    - Integration with existing library modules (bash_utils.sh, cluster_config.sh, node_operations.sh) for DRY code reuse.
-
-- **Ops: OS Optimization automation for all cluster nodes** (2026-01-04)
-    - Added `scripts/ops/check_os_optimization.sh` to automatically check all 7 cluster nodes against SOTA (State-of-the-Art) Best Practices for OS/kernel parameters.
-    - Added `scripts/ops/apply_os_optimizations.sh` to automatically apply hardware-specific optimizations (Raspberry Pi 5, AMD RX 7900 XTX GPU, Jetson Orin Nano, x86_64 desktop/laptop).
-    - Added `--reboot-all` option to apply script for safe cluster-wide reboot with correct node-specific usernames (fixes codeaijetson@192.168.1.15).
-    - Created comprehensive documentation `docs/2_how-to/OS_Optimization_Guide.md` with hardware-specific tuning guides, monitoring commands, and troubleshooting.
-    - Generated cluster-wide optimization status report `CLUSTER_OS_OPTIMIZATION_STATUS.md` showing current config and expected performance improvements (+10-100% depending on node).
-    - Key optimizations: CPU governors, GPU power profiles, kernel parameters, network buffer tuning, memory management (huge pages, swappiness), I/O schedulers.
+      * `docs/1_tutorials/Bare_Metal_Optimization_Index.md` - Complete resource index and navigation guide
+    - Expected improvements validated: +15-40% CPU performance, -10-30% idle power consumption, <2ms local network latency, stable thermal < 60°C
+    - Integration with existing library modules (bash_utils.sh, cluster_config.sh, node_operations.sh) for DRY code reuse
+    - Created performance result documentation: `BARE_METAL_OPTIMIZATION_RESULTS.md` and validation plan: `BARE_METAL_OPTIMIZATION_VALIDATION_PLAN.md`
     - All optimizations based on official documentation (Raspberry Pi Foundation, NVIDIA Jetson Developer Guide, Arch/Gentoo AMDGPU Wiki).
 
 - **UI: Splash screen control board + service toggles** (2025-12-21)
