@@ -1,7 +1,8 @@
 # Fluxibri Cluster - Current State Documentation
 
-**Last Updated:** 2025-12-17
-**Cluster Version:** K3s v1.33.6+k3s1
+**Last Updated:** 2026-01-04
+**Cluster Version:** K3s v1.34.3+k3s1 (control plane + 3 workers), v1.33.6+k3s1 (2 workers)
+**Status:** 7 nodes total (6 active + 1 drained), Laptop joined successfully
 
 ---
 
@@ -9,14 +10,15 @@
 
 ### Nodes
 
-| Node | Role | IP | Status | CPU | RAM | GPU | OS |
-|------|------|-----|--------|-----|-----|-----|-----|
-| **raspillm8850** | Control Plane/Master | 192.168.1.12 | Ready | 4 | 16GB | - | Debian 13 (6.12.47) |
-| **codeai-fluxibriserver** | Worker | 192.168.1.16 | Ready | 8 | 47GB | AMD RX 7900 XTX | Ubuntu 24.04 (6.14.0) |
-| **codeaijetson-desktop** | Worker | 192.168.1.15 | Ready | 6 | 7.4GB | NVIDIA Jetson | Ubuntu 22.04 (5.15.148) |
-| **codeai-worker-amd64** | Worker | 192.168.1.37 | Ready | 4 | 15GB | - | Ubuntu 24.04 (6.14.0) |
-| **matthias-thinkpad-t14s-gen-6** | Worker | 192.168.1.238 | NotReady | 12 | 30GB | - | Ubuntu 25.10 (6.17.1) |
-| **pi-worker-1** | Worker | 192.168.1.17 | Ready | 4 | 16GB | - | Debian 13 (6.12.47) |
+| Node | Role | IP | Status | SSH User | CPU | RAM | GPU | OS |
+|------|------|-----|--------|----------|-----|-----|-----|-----|
+| **raspillm8850** | Control Plane/Master | 192.168.1.12 | Ready | codeai | 4 | 16GB | - | Debian 13 (6.12.47) |
+| **codeai-fluxibriserver** | Worker | 192.168.1.16 | Ready | codeai | 8 | 47GB | AMD RX 7900 XTX | Ubuntu 24.04 (6.14.0) |
+| **codeaijetson-desktop** | Worker | 192.168.1.15 | Ready | codeaijetson | 6 | 7.4GB | NVIDIA Jetson | Ubuntu 22.04 (5.15.148) |
+| **codeai-worker-amd64** | Worker (Drained) | 192.168.1.37 | SchedulingDisabled | codeai | 4 | 15GB | - | Ubuntu 24.04 (6.14.0) |
+| **codeai-esprimo-q958** | Worker | 192.168.1.157 | Ready | codeai | 8 | 31GB | - | Ubuntu 24.04 (6.14.0) |
+| **codeai-thinkpad-t14s-gen-6** | Worker | 192.168.1.237 | Ready | codeai | 12 | 29GB | - | Ubuntu 25.10 (6.17.0-qcom-x1e) |
+| **pi-worker-1** | Worker | 192.168.1.17 | Ready | codeai | 4 | 16GB | - | Debian 13 (6.12.47) |
 
 ### GPU Resources
 
