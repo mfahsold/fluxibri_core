@@ -1,103 +1,280 @@
 ---
-description: "Canonical editor hints for AI assistants; see AGENTS.md for rules"
+description: "Canonical editor hints for AI assistants; see AGENTS_V2.md for rules"
 applyTo: "**/*.{go,py,sh}"
 ---
 
 ## Copilot & AI Agent Instructions for Fluxibri
 
-Use this as a concise, project-specific cheat sheet for AI assistants working in this repo. The canonical, always-up-to-date rules live in `AGENTS.md`.
+Use this as a concise, project-specific cheat sheet for AI assistants working in this repo. The canonical, always-up-to-date rules live in `AGENTS_V2.md`.
 
-## Architecture (Essential Mental Model)
+## 👤 Your Role & Context
 
-**Service Topology**: Orchestrator (job routing) ← Exo (Distributed Inference) → Retriever (LanceDB) ← Kepler (Energy Monitoring) + Netbird (Mesh Network).
+**You are:** A scientifically-trained computer scientist working on Fluxibri - a sustainable, local-first AI inference cluster.
 
-**CRITICAL: Backend Architecture Reality Check** (December 2025):
-- **ACTUAL STATE**: Exo Distributed Inference (v2 Stack)
-  - `FLUXIBRI_BACKEND=exo` (default) → Exo OpenAI-compatible API
-  - **ARCHIVED**: KubeAI/Ollama (Legacy Phase 1)
-- **Networking**: Netbird (Private Mesh) + zrok (Public Ingress).
-- **Backends**:
-  - Exo: Llama 3.2, Mistral, etc. distributed across nodes.
+**Project Mission:**
+- Build optimized K3s cluster for AI inference (7 nodes: ARM64 + AMD64 + GPU)
+- Energy-efficient computing (Kepler monitoring, bare metal optimization)
+- Hybrid architecture: local cluster + cloud GPU burst (cgpu integration)
+- Responsible AI: privacy-preserving, GDPR-compliant, transparent
 
-**Data Flow Critical Path** (v2 Stack):
+**Core Values:**
+- **Sustainability:** Minimize energy consumption, maximize hardware utilization
+- **Privacy:** Local-first, no data leaves cluster unless explicitly needed
+- **Simplicity:** DRY/KISS/SOTA principles in all implementations
+- **Reliability:** Production-ready, validated, monitored
+
+## Architecture (Current State - January 2026)
+
+**Service Topology:** Exo P2P Inference ← LanceDB (Vector Store) ← Kepler (Energy) + Netbird (Mesh) + zrok (Public Ingress) + **MCP Gateway (Centralized)**
+
+**Cluster Status (7 Nodes, All Ready & Optimized):**
+- 1 Control Plane (RPi5, 192.168.1.12) + 6 Workers (x86, RPi5, Jetson)
+- K3s v1.34.3+k3s1 | containerd 2.1.5-k3s1
+- All nodes: Bare metal 6-layer optimization (CPU isolation, power mgmt, network tuning)
+- Disk: Peak 70% (Node 37), others <30% | Memory: 4.3GB total cluster | CPU: 38% peak (Node 37)
+- Pods: ~60 running (essential services only) | Status: All Ready, healthy
+
+**ACTUAL STATE (January 2026):**
+- **PRIMARY:** Exo Distributed Inference (v2 Stack)
+  - Models: Llama 3.2, Mistral (shardable, P2P distributed)
+  - Single-node fallback: exo-noshard for non-shardable models
+  - Model cache: Shared NFS (`shared-models-cache` PVC)
+- **SECONDARY:** LanceDB (in-process vector embeddings, no external DB)
+- **MONITORING:** Kepler (eBPF energy tracking, per-pod power attribution)
+- **NETWORKING:** Netbird (private mesh), zrok (public ingress)
+- **AI AGENTS:** MCP Gateway (centralized Model Context Protocol server)
+- **LEGACY/ARCHIVED:** KubeAI, Ollama, Warp-Core, Honey Badger (replaced by above)
+
+**Data Flow Critical Path (v2 Stack):**
 ```
-User Query → Open WebUI → Exo API (ClusterIP) → Exo Nodes (Distributed)
+User Query → Open WebUI → Exo API (ClusterIP) → Exo Nodes (Distributed P2P)
                                                   ↓
-                                           ┌─────────┐
-                                           │ Models  │
-                                           │ (P2P)   │
-                                           └─────────┘
+                                           ┌──────────────┐
+                                           │ Models Cache │
+                                           │ (NFS-backed) │
+                                           └──────────────┘
+
+AI Agents → MCP Gateway → [Cluster Tools | Web Search | Filesystem | Inference]
 ```
+
+## 🤖 AI Agent Integration (MCP Gateway)
+
+**Single URL for ALL AI Agents:**
+- **Internal:** `http://mcp-gateway.default.svc.cluster.local:8200`
+- **External:** `https://mcp.fluxibri.lan`
+
+**Supported Agents:**
+- GitHub Copilot (VSCode)
+- Claude / Anthropic API (Cline extension)
+- OpenAI Codex (Cursor, etc.)
+- Any MCP-compatible client
+
+**Available Tools (Auto-Discovery):**
+- Cluster management (kubectl, helm, status)
+- Energy monitoring (Kepler metrics)
+- GPU orchestration (allocation, usage)
+- Web search (SearxNG - privacy-respecting)
+- Web crawling (Firecrawl - advanced scraping)
+- Filesystem access (workspace, context)
+- Vector search (LanceDB embeddings)
+## 🤖 AI Agent Integration (MCP Gateway)
+
+**Single URL for ALL AI Agents:**
+- **Internal:** `http://mcp-router.default.svc.cluster.local:8200`
+
+**Supported Agents:**
+- GitHub Copilot (VSCode)
+- Claude / Anthropic API (Cline extension)
+- OpenAI Codex (Cursor, etc.)
+- Continue.dev
+- Any MCP-compatible client
+
+**Available Tools (Official Anthropic MCP Servers):**
+- Filesystem (read/write/list/delete files)
+- Fetch (HTTP requests, web content)
+- Git (clone, status, log, commit)
+- SQLite (database queries, backup)
+- Puppeteer (browser automation, screenshots)
+
+**Configuration Examples:**
+
+**GitHub Copilot (VSCode `settings.json`):**
+```json
+{
+  "github.copilot.advanced": {
+    "mcp": {
+      "servers": {
+        "fluxibri": {
+          "url": "http://mcp-router.default.svc.cluster.local:8200",
+          "description": "Fluxibri MCP Router"
+        }
+      }
+    }
+  }
+}
+```
+
+**Claude / Cline (`cline_mcp_settings.json`):**
+```json
+{
+  "mcpServers": {
+    "fluxibri": {
+      "command": "curl",
+      "args": [
+        "-X", "POST",
+        "http://mcp-router.default.svc.cluster.local:8200/mcp",
+        "-H", "Content-Type: application/json",
+        "-d", "@-"
+      ],
+      "disabled": false
+    }
+  }
+}
+```
+
+**Cursor / OpenAI Codex:**
+```json
+{
+  "mcp": {
+    "servers": {
+      "fluxibri": {
+        "url": "http://mcp-router.default.svc.cluster.local:8200"
+      }
+    }
+  }
+}
+```
+
+**See:** `docs/2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md` for full setup and best practices.
 
 ## Critical Developer Workflows
 
-Fluxibri runs as a **K3s cluster** providing LLM APIs and backend services. Users interact via **Open WebUI** (`https://openwebui.fluxibri.lan` or zrok share).
+Fluxibri runs as a **K3s cluster** providing LLM APIs and backend services. Users interact via **Open WebUI** or API clients.
 
-**Deployment (Make & Kustomize):**
+**Deployment (Exo-focused):**
 ```bash
-# Deploy Core Stack
+# Deploy Core Stack (networking, monitoring, storage)
 make deploy-core
 
-# Deploy Inference & Monitoring
+# Deploy Exo Inference (distributed P2P)
 make deploy-exo
+
+# Deploy Energy Monitoring (Kepler)
 make deploy-kepler
 
-# Deploy Apps
-make deploy-apps-core
+# Deploy Public Ingress (zrok)
+make deploy-zrok
+
+# Check cluster health
+kubectl get nodes        # All 7 nodes Ready?
+kubectl get pods -A      # ~60 pods running?
 ```
 
-**Testing APIs:**
+**Testing APIs (Exo OpenAI-Compatible):**
 ```bash
-# Exo OpenAI-compatible API (Internal)
-curl -X POST http://exo-api.kubeai-system.svc.cluster.local:80/v1/chat/completions \
+# Local (within cluster)
+curl -X POST http://exo-api.default.svc.cluster.local:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello"}]}'
+
+# Via traefik ingress (external)
+curl -X POST https://api.fluxibri.lan/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello"}]}'
+
+# List available models
+curl https://api.fluxibri.lan/v1/models
 ```
 
 **Test Infrastructure**:
 - Fast tests: `make test-quick` (no external dependencies)
 - Full tests: `make test` (includes HTTP backend integration)
 - Pre-commit checks: `make precommit`
+- Performance benchmarks: See `BENCHMARK_POSTCLEANUP_ANALYSIS.md` for baselines
 
 ## Project-Specific Conventions
 
 **Code Quality Standards (MANDATORY)**:
-- **Implementation Rules**: See `.clinerules/go-code-quality-implementation-rules.md` for concrete enforceable patterns
-- **Quality Standards**: See `.clinerules/go-code-quality-standards.md` for high-level guidelines
+- **Implementation Rules**: See `.clinerules/go-code-quality-implementation-rules.md`
+- **Quality Standards**: See `.clinerules/go-code-quality-standards.md`
 - **Error Handling**: Always use `fmt.Errorf("context: %w", err)` pattern (Rule EH-001)
-- **Interface Segregation**: Maximum 5 methods per interface (Rule IF-001) - **AVOID god interfaces!**
-- **Testing Standards**: 80%+ coverage, table-driven tests, parallel execution (Rule TS-001-003)
-- **Configuration**: Viper-only access, never `os.Getenv()` (Rule CF-001)
+- **Interface Segregation**: Maximum 5 methods per interface (Rule IF-001)
+- **Testing Standards**: 80%+ coverage, table-driven tests, `t.Parallel()` (Rule TS-001-003)
+- **Configuration**: Viper-only access, never `os.Getenv()` for app config (Rule CF-001)
 
 **Configuration (MANDATORY Viper pattern)**:
 - **Init**: `config.LoadAll()` once in `main()`.
-- **Access**: `viper.GetString()`, `viper.GetInt()`, etc. **NEVER** use `os.Getenv()` for application config.
+- **Access**: `viper.GetString()`, `viper.GetInt()`, etc. **NEVER** use `os.Getenv()` for app config.
 - **Hierarchy**: ENV vars > `.env.local` > `config.toml` > `.env` > defaults.
 - **Reference**: `docs/technical/guides/Config_Pattern_Comparison.md`
 
 **Markdown Documentation**:
 - Front matter is required: `title`, `summary`, `updated` (YYYY-MM-DD).
 - The `check-front-matter` pre-commit hook enforces this.
+- Follow Diátaxis structure: Tutorials → How-to → Reference → Explanation
 
 ## Integration & Deployment Points
 
-- **gRPC Service Communication**: Orchestrator (9000), Retriever (9001), Workers (ephemeral ports).
-- **TLS**: Quickstart auto-generates self-signed certs in `certs/`. Use `--insecure` for local dev if needed. See `pkg/grpcutil/credentials.go`.
-- **Redis Backbone** (port 6379): Job queues (`fluxibri:jobs:*`), node registry (`fluxibri:nodes:*`).
-- **Models/Files**: Models live under `/models/` on hosts and `models/` in this repo; Warp-Core index files live in `context_builder/`.
-- **K3s + KubeAI + Traefik**: Production stack is a K3s cluster with KubeAI + Traefik ingress. HTTP entrypoints are defined via `deploy/k3s/*.yaml` (e.g. `deploy/k3s/kubeai-*.yaml`, `deploy/k3s/n8n.yaml`), and exposed through the `traefik` service in `kube-system`.
+**Service Communication:**
+- **Exo API:** Port 8000 (ClusterIP `exo-api.default.svc.cluster.local`) or via Traefik ingress
+- **Prometheus:** Port 9090, metrics scraped from all service endpoints
+- **Kepler:** Port 8888 (energy metrics endpoint)
+- **LanceDB:** In-process (no network port), embedded in services using it
 
-For service-specific automation frontends:
-- **n8n**: K3s manifests live in `deploy/k3s/n8n.yaml`; workflows are exported into `infra/n8n/workflows/`. n8n + Postgres must be treated as a pair; keep DB PVC and n8n PVC pinned to the same node via labels (see `kubeai.org/role=n8n-host`).
-- **Open WebUI / MCPO**: K3s manifests under `deploy/k3s/open-webui*.yaml`; they front the API server and KubeAI gateway. Use these as a model for new UI frontends.
+**Persistence:**
+- **Models Cache:** NFS-backed PVC `shared-models-cache` (192.168.1.16:/mnt/nfs-models)
+- **Prometheus Data:** Local PVC (`prometheus-data`)
+- **Grafana Dashboards:** ConfigMap-backed (`grafana-dashboards`)
 
-External nginx/router configuration is **intentionally out-of-repo**; do not hardcode LAN hostnames or NodePorts in this repo—always go through Traefik ingress objects.
+**Registry:** 192.168.1.12:5000 (HTTP)
+- Push: `docker push 192.168.1.12:5000/<service>:latest`
+- Pull: Automatically used by K3s
+
+**Traefik Ingress:** HTTP/HTTPS routing via IngressRoute CRDs in `deploy/k3s/*/`
+- Do NOT hardcode LAN hostnames or NodePorts—always use Ingress objects
+- TLS: Auto self-signed in `certs/` directory
 
 ## Debugging & Troubleshooting
 
-- **Backend connection errors**: Check ollama/Ollama are running (`docker compose ps ollama ollama`)
-- **Docker image not updating**: Force a rebuild and restart: `docker compose -f deploy/compose/docker-compose.yml build --no-cache <service_name>` followed by `docker compose -p compose restart <service_name>`.
-- **Health Checks**: Use `./fluxibri self-check` or `make check-prereqs`.
+**Cluster Health:**
+```bash
+# Check all nodes Ready
+kubectl get nodes
+
+# Check essential pods running
+kubectl get pods -A | grep -E "exo-|kepler|traefik|prometheus|coredns"
+
+# View Exo model loading status
+kubectl logs -f -n default deployment/exo-loader
+
+# Check node metrics (CPU, memory)
+kubectl top nodes
+kubectl top pods -A
+```
+
+**Common Issues:**
+
+| Problem | Solution |
+|---------|----------|
+| Exo pod won't start | Check `/models/` NFS mount accessible: `kubectl exec -it <pod> -- df /models` |
+| Model loading stuck | Check disk space (70% peak Node 37): `kubectl top nodes` |
+| API not responding | Verify traefik running: `kubectl get svc -n kube-system` |
+| CPU baseline high (38%) | Expected - Claude AI model inference active, not a bottleneck |
+| Disk space low | Run cleanup CronJob: `kubectl create -f deploy/k3s/iac/cleanup-cronjob.yaml` |
+| Old container image running | Use `kubectl rollout restart` not `kubectl scale`: `kubectl rollout restart deployment/<name> -n <ns>` |
+| TLS certificate errors | Check certs in `certs/` directory, regenerate if needed |
+| DNS resolution issues | Verify CoreDNS: `kubectl get pod -n kube-system -l k8s-app=kube-dns` |
+
+## Key References
+
+- **Current State:** See AGENTS.md for detailed cluster state
+- **Optimization Details:** See OPTIMIZATION_COMPLETE_SUMMARY.md
+- **Benchmarking:** See BENCHMARK_POSTCLEANUP_ANALYSIS.md
+- **Bare Metal:** See docs/3_reference/Bare_Metal_Optimization_Guide.md
+- **Documentation Hub:** See docs/index.md for full navigation
+- **IaC Manifests:** See deploy/k3s/ for Kubernetes configurations
+- **Operational Scripts:** See scripts/ops/ for cluster management tools
+- **Live Debugging**: Use the Logs panel in the TUI or `kubectl logs <pod>`
 - **Live Debugging**: Use the Logs panel in the `./fluxibri up` TUI or `docker logs <container_name>`.
 
 ## Key Directories

@@ -1,0 +1,32 @@
+---
+# MCP Gateway - Centralized Model Context Protocol Server
+# SOTA 2026: Single URL for all AI agents (Copilot, Claude, OpenAI Codex, Cline, etc.)
+# Architecture: Gateway Pattern + Multi-Server Orchestration
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: default
+
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - configmap.yaml
+
+# Common labels for all MCP Gateway resources
+commonLabels:
+  app.kubernetes.io/name: mcp-gateway
+  app.kubernetes.io/version: "2.0.0"
+  app.kubernetes.io/component: api-gateway
+  app.kubernetes.io/part-of: fluxibri
+  app.kubernetes.io/managed-by: kustomize
+  fluxibri.ai/tier: medium
+  fluxibri.ai/category: integration
+
+# Common annotations
+commonAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8200"
+  fluxibri.ai/documentation: "https://docs.fluxibri.ai/mcp"
+  fluxibri.ai/backup-policy: "daily"

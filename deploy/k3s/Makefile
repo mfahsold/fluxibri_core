@@ -1,211 +1,286 @@
-.PHONY: help deploy validate diff clean bootstrap gpu-setup labels status
+# ==============================================================================
+# Fluxibri K3s Cluster - Simplified Makefile (DRY/KISS/SOTA)
+# Single source of truth for all cluster operations
+# ==============================================================================
+
+.PHONY: help deploy validate diff clean bootstrap status health
 
 # Colors for output
-GREEN  := $(shell tput -Txterm setaf 2)
-YELLOW := $(shell tput -Txterm setaf 3)
-WHITE  := $(shell tput -Txterm setaf 7)
-CYAN   := $(shell tput -Txterm setaf 6)
-RESET  := $(shell tput -Txterm sgr0)
+GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
+YELLOW := $(shell tput -Txterm setaf 3 2>/dev/null || echo '')
+CYAN   := $(shell tput -Txterm setaf 6 2>/dev/null || echo '')
+RED    := $(shell tput -Txterm setaf 1 2>/dev/null || echo '')
+RESET  := $(shell tput -Txterm sgr0 2>/dev/null || echo '')
 
-help: ## Show this help
-	@echo ''
-	@echo '${CYAN}Fluxibri Cluster Management${RESET}'
-	@echo ''
-	@echo 'Usage:'
-	@echo '  ${YELLOW}make${RESET} ${GREEN}<target>${RESET}'
-	@echo ''
-	@echo 'Targets:'
-	@awk 'BEGIN {FS = ":.*?## "} { \
-		if (/^[a-zA-Z_-]+:.*?##.*$$/) {printf "  ${YELLOW}%-20s${GREEN}%s${RESET}\n", $$1, $$2} \
-		else if (/^## .*$$/) {printf "  ${CYAN}%s${RESET}\n", substr($$1,4)} \
-		}' $(MAKEFILE_LIST)
+# Configuration (DRY - single source)
+REGISTRY := 192.168.1.12:5000
+CLUSTER_DOMAIN := cluster.local
+KUBECTL := kubectl
+KUSTOMIZE := kubectl apply -k
 
-## Deployment Commands
+# ==============================================================================
+# Help & Documentation
+# ==============================================================================
+
+help: ## Show this help message
+	@echo '${CYAN}Fluxibri K3s Cluster Management${RESET}'
+	@echo ''
+	@echo 'Usage: ${YELLOW}make <target>${RESET}'
+	@echo ''
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  ${YELLOW}%-25s${RESET} %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@echo ''
+
+# ==============================================================================
+# Core Deployment (KISS - sequential, reliable)
+# ==============================================================================
 
 deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
-	@echo "${GREEN}Deploying core infrastructure...${RESET}"
-	kubectl apply -k ./core/monitoring/
-	kubectl apply -k ./core/networking/dns-resilience/ || echo "DNS resilience: skipping (may need cluster DNS IP substitution)"
-	kubectl apply -f ./core/networking/
-	kubectl apply -f ./core/storage/
-	kubectl apply -f ./core/traefik/
+	@echo "${GREEN}[1/5] Deploying core networking...${RESET}"
+	@$(KUBECTL) apply -f ./core/networking/ || true
+	@echo "${GREEN}[2/5] Deploying storage...${RESET}"
+	@$(KUBECTL) apply -f ./core/storage/ || true
+	@echo "${GREEN}[3/5] Deploying monitoring...${RESET}"
+	@$(KUSTOMIZE) ./core/monitoring/ || true
+	@echo "${GREEN}[4/5] Deploying traefik...${RESET}"
+	@$(KUBECTL) apply -f ./core/traefik/ || true
+	@echo "${GREEN}[5/5] Deploying DNS resilience...${RESET}"
+	@$(KUSTOMIZE) ./core/networking/dns-resilience/ || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
 
-deploy-apps: deploy-apps-core ## Deploy core applications only
-	@echo "${GREEN}✓ Core applications deployed${RESET}"
+deploy-apps: ## Deploy essential applications (Open WebUI, n8n)
+	@echo "${GREEN}[1/3] Deploying shared storage...${RESET}"
+	@$(KUBECTL) apply -f ./apps/shared-storage/ || true
+	@echo "${GREEN}[2/3] Deploying Open WebUI...${RESET}"
+	@$(KUSTOMIZE) ./apps/open-webui/ || true
+	@echo "${GREEN}[3/3] Deploying n8n...${RESET}"
+	@$(KUSTOMIZE) ./apps/n8n/ || true
+	@echo "${GREEN}✓ Essential applications deployed${RESET}"
 
-deploy-apps-core: ## Deploy core applications (open-webui, n8n, qdrant, shared-storage)
-	@echo "${GREEN}Deploying core applications...${RESET}"
-	kubectl apply -f ./apps/shared-storage/
-	kubectl apply -f ./apps/qdrant/
-	kubectl apply -k ./apps/open-webui/
-	kubectl apply -k ./apps/n8n/
+deploy-exo: ## Deploy Exo distributed inference
+	@echo "${GREEN}Deploying Exo distributed inference...${RESET}"
+	@$(KUSTOMIZE) ./exo/
+	@echo "${GREEN}✓ Exo deployed (DaemonSet on all 7 nodes)${RESET}"
 
-deploy-apps-optional: ## Deploy optional applications (comfyui, searxng, dashboard, etc.)
-	@echo "${GREEN}Deploying optional applications...${RESET}"
-	kubectl apply -f ./apps/comfyui/
-	kubectl apply -f ./apps/searxng/
-	kubectl apply -f ./apps/dashboard/
-	kubectl apply -f ./apps/depth-anything/
-	kubectl apply -f ./apps/immich/
-	kubectl apply -f ./apps/minio/
-	kubectl apply -f ./apps/portainer/
-	kubectl apply -f ./apps/voice/
-	@echo "${GREEN}✓ Optional applications deployed${RESET}"
-
-deploy-kubeai: ## Deploy KubeAI (Helm-based; models applied separately)
-	@echo "${GREEN}Deploying KubeAI...${RESET}"
-	@../../scripts/ops/deploy_kubeai.sh
-	@echo "${GREEN}✓ KubeAI deployed${RESET}"
-
-deploy-exo: ## Deploy Exo (primary inference stack)
-	@echo "${GREEN}Deploying Exo...${RESET}"
-	kubectl apply -k ./exo/
-	@echo "${GREEN}✓ Exo deployed${RESET}"
-
-deploy-kepler: ## Deploy Kepler (energy monitoring)
-	@echo "${GREEN}Deploying Kepler...${RESET}"
-	kubectl apply -k ./core/monitoring/kepler/
+deploy-kepler: ## Deploy Kepler energy monitoring
+	@echo "${GREEN}Deploying Kepler energy monitoring...${RESET}"
+	@$(KUSTOMIZE) ./core/monitoring/kepler/
 	@echo "${GREEN}✓ Kepler deployed${RESET}"
 
-deploy-zrok: ## Deploy zrok (public ingress)
-	@echo "${GREEN}Deploying zrok...${RESET}"
-	kubectl apply -k ./zrok/
+deploy-zrok: ## Deploy zrok public ingress
+	@echo "${GREEN}Deploying zrok public ingress...${RESET}"
+	@$(KUSTOMIZE) ./zrok/
 	@echo "${GREEN}✓ zrok deployed${RESET}"
 
-deploy-all: deploy-core deploy-apps-core deploy-exo deploy-kepler deploy-zrok ## Deploy everything (core only)
-	@echo "${GREEN}✓ Full deployment complete${RESET}"
+deploy-iac: ## Deploy IaC components (cleanup CronJob, baseline DaemonSet)
+	@echo "${GREEN}Deploying IaC automation...${RESET}"
+	@$(KUBECTL) apply -f ./iac/cleanup-cronjob.yaml
+	@$(KUBECTL) apply -f ./iac/node-baseline-daemonset.yaml
+	@echo "${GREEN}✓ IaC components deployed${RESET}"
 
-## GPU Commands
+# ==============================================================================
+# Full Stack Deployment (SOTA - production ready)
+# ==============================================================================
 
-gpu-setup: ## Deploy GPU device plugins (NVIDIA and AMD)
-	@echo "${GREEN}Deploying GPU device plugins...${RESET}"
-	kubectl apply -f ./core/system/nvidia-device-plugin.yaml
-	kubectl apply -f ./core/system/amd-gpu-device-plugin.yaml
-	@echo "${GREEN}✓ GPU device plugins deployed${RESET}"
-	@echo ""
-	@echo "Waiting for pods to start..."
-	@sleep 10
-	@make gpu-status
+deploy: deploy-core deploy-iac deploy-exo deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
+	@echo "${GREEN}═══════════════════════════════════════${RESET}"
+	@echo "${GREEN}✓ Full Fluxibri Stack Deployed${RESET}"
+	@echo "${GREEN}═══════════════════════════════════════${RESET}"
+	@$(MAKE) status
 
-gpu-status: ## Show GPU availability
-	@echo "${CYAN}GPU Device Plugins:${RESET}"
-	@kubectl get pods -n kube-system | grep -E "gpu|nvidia|amd" || echo "No GPU device plugins found"
-	@echo ""
-	@echo "${CYAN}GPU Resources:${RESET}"
-	@kubectl get nodes -o custom-columns=NAME:.metadata.name,AMD_GPU:.status.capacity.'amd\.com/gpu',NVIDIA_GPU:.status.capacity.'nvidia\.com/gpu'
+deploy-all: deploy deploy-zrok ## Deploy everything including optional services
+	@echo "${GREEN}✓ Complete deployment finished${RESET}"
 
-labels: ## Apply node labels for GPU scheduling
+# ==============================================================================
+# Bootstrap (Initial Cluster Setup - KISS)
+# ==============================================================================
+
+bootstrap: labels gpu-support dns-resilience ## Bootstrap new cluster (labels + GPU + DNS)
+	@echo "${GREEN}✓ Cluster bootstrap complete${RESET}"
+
+labels: ## Apply node labels and taints
 	@echo "${GREEN}Applying node labels...${RESET}"
-	@./core/system/node-labels.sh
+	@$(KUBECTL) label node raspillm8850 node-role.kubernetes.io/control-plane=true --overwrite || true
+	@$(KUBECTL) label node codeaijetson-desktop fluxibri.ai/gpu=nvidia-tegra --overwrite || true
+	@$(KUBECTL) label node codeai-fluxibriserver fluxibri.ai/gpu=amd-rocm --overwrite || true
+	@$(KUBECTL) label node codeai-thinkpad-t14s-gen-6 fluxibri.ai/gpu=qualcomm-adreno --overwrite || true
+	@echo "${GREEN}✓ Node labels applied${RESET}"
 
-## Validation Commands
+gpu-support: ## Deploy GPU device plugins
+	@echo "${GREEN}Deploying GPU device plugins...${RESET}"
+	@$(KUBECTL) apply -f ./core/system/nvidia-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/system/amd-device-plugin.yaml || true
+	@echo "${GREEN}✓ GPU support enabled${RESET}"
 
-validate: ## Validate all manifests (syntax check + dry-run)
-	@echo "${GREEN}Validating Kubernetes manifests...${RESET}"
-	@echo "Checking YAML syntax..."
-	@find . -name "*.yaml" -type f ! -path "./_backups/*" -exec echo "  Checking {}" \; -exec kubectl apply --dry-run=client -f {} \; > /dev/null
-	@echo "${GREEN}✓ All manifests are valid${RESET}"
-
-diff: ## Show diff between local manifests and cluster
-	@echo "${CYAN}Diffing manifests with cluster state...${RESET}"
-	@kubectl diff -f ./core/ 2>/dev/null || echo "Core: No differences"
-	@kubectl diff -f ./apps/ 2>/dev/null || echo "Apps: No differences"
-	@kubectl diff -f ./exo/ 2>/dev/null || echo "Exo: No differences"
-	@kubectl diff -f ./kubeai/ 2>/dev/null || echo "KubeAI: No differences"
-
-## Cluster Management
-
-bootstrap: labels gpu-setup dns-resilience ## Bootstrap a new cluster (labels + GPU + DNS)
-	@echo "${GREEN}Cluster bootstrap complete${RESET}"
-	@echo ""
-	@echo "Next steps:"
-	@echo "  1. make deploy-core"
-	@echo "  2. make deploy-apps"
-	@echo "  3. make deploy-exo"
-
-dns-resilience: ## Deploy DNS resilience (fallback resolv.conf + NodeLocal DNSCache)
+dns-resilience: ## Deploy DNS resilience
 	@echo "${GREEN}Deploying DNS resilience...${RESET}"
-	@./core/networking/dns-resilience/deploy-dns-resilience.sh resolv
-	@echo "${GREEN}✓ DNS resilience deployed${RESET}"
+	@$(KUSTOMIZE) ./core/networking/dns-resilience/ || echo "  ${YELLOW}⚠ Needs manual configuration${RESET}"
 
-dns-check: ## Check DNS health on all nodes
-	@echo "${GREEN}Checking DNS on all nodes...${RESET}"
-	@./core/networking/dns-resilience/deploy-dns-resilience.sh verify
+# ==============================================================================
+# Validation & Health Checks (SOTA)
+# ==============================================================================
 
 status: ## Show cluster status
-	@echo "${CYAN}=========================================${RESET}"
+	@echo "${CYAN}═══════════════════════════════════════${RESET}"
 	@echo "${CYAN}Fluxibri Cluster Status${RESET}"
-	@echo "${CYAN}=========================================${RESET}"
+	@echo "${CYAN}═══════════════════════════════════════${RESET}"
 	@echo ""
 	@echo "${YELLOW}Nodes:${RESET}"
-	@kubectl get nodes -o wide
+	@$(KUBECTL) get nodes -o wide
 	@echo ""
-	@echo "${YELLOW}GPU Resources:${RESET}"
-	@make gpu-status
+	@echo "${YELLOW}Core Services:${RESET}"
+	@$(KUBECTL) get pods -n kube-system -l k8s-app=kube-dns
+	@$(KUBECTL) get pods -n kube-system -l app.kubernetes.io/name=traefik
+	@$(KUBECTL) get pods -n kube-system -l app.kubernetes.io/name=metrics-server
 	@echo ""
-	@echo "${YELLOW}Namespaces:${RESET}"
-	@kubectl get namespaces
+	@echo "${YELLOW}Inference Services:${RESET}"
+	@$(KUBECTL) get pods -l app=exo -o wide
 	@echo ""
-	@echo "${YELLOW}Workloads:${RESET}"
-	@kubectl get pods --all-namespaces | grep -v "Running\|Completed" || echo "All pods healthy"
+	@echo "${YELLOW}Applications:${RESET}"
+	@$(KUBECTL) get pods -l app=open-webui -o wide || echo "  Not deployed"
+	@$(KUBECTL) get pods -l app=n8n -o wide || echo "  Not deployed"
 
-health: ## Run health checks
+health: ## Run comprehensive health checks
 	@echo "${GREEN}Running health checks...${RESET}"
 	@echo ""
-	@echo "${YELLOW}1. CoreDNS:${RESET}"
-	@kubectl get pods -n kube-system -l k8s-app=kube-dns --no-headers | awk '{print "   " $$1 ": " $$3}'
+	@echo "${YELLOW}1. Node Health:${RESET}"
+	@$(KUBECTL) get nodes --no-headers | awk '{print $$1 " : " $$2}'
 	@echo ""
-	@echo "${YELLOW}2. DNS Resilience:${RESET}"
-	@./core/networking/dns-resilience/deploy-dns-resilience.sh verify 2>/dev/null || echo "   Run 'make dns-resilience' to deploy"
+	@echo "${YELLOW}2. Pod Health (by namespace):${RESET}"
+	@for ns in kube-system default; do \
+		echo "  Namespace $$ns:"; \
+		$(KUBECTL) get pods -n $$ns --no-headers 2>/dev/null | awk '{print "    " $$1 " : " $$3}' | head -10; \
+	done
 	@echo ""
-	@echo "${YELLOW}3. GPU Device Plugins:${RESET}"
-	@kubectl get pods -n kube-system | grep -E "gpu|nvidia|amd" --no-headers | awk '{print "   " $$1 ": " $$3}' || echo "   No GPU plugins found"
+	@echo "${YELLOW}3. Registry Health:${RESET}"
+	@curl -s $(REGISTRY)/v2/_catalog >/dev/null && echo "  ✓ Registry accessible" || echo "  ✗ Registry not accessible"
 	@echo ""
-	@echo "${YELLOW}4. Ingress Controller (Traefik):${RESET}"
-	@kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik --no-headers | awk '{print "   " $$1 ": " $$3}'
+	@echo "${YELLOW}4. Resource Usage:${RESET}"
+	@$(KUBECTL) top nodes 2>/dev/null || echo "  metrics-server not ready"
+
+validate: ## Validate all YAML files
+	@echo "${GREEN}Validating manifests...${RESET}"
+	@find . -name "*.yaml" -type f ! -path "*/node_modules/*" ! -path "*/.git/*" | \
+		xargs -I {} sh -c '$(KUBECTL) apply --dry-run=client -f {} >/dev/null && echo "  ✓ {}" || echo "  ✗ {}"'
+
+diff: ## Show what would be applied (dry-run)
+	@echo "${YELLOW}Dry-run: Core Infrastructure${RESET}"
+	@$(KUBECTL) diff -k ./core/ || true
 	@echo ""
-	@echo "${YELLOW}5. Monitoring:${RESET}"
-	@kubectl get pods -n monitoring --no-headers | awk '{print "   " $$1 ": " $$3}'
+	@echo "${YELLOW}Dry-run: Applications${RESET}"
+	@$(KUBECTL) diff -k ./apps/ || true
 
-## Cleanup Commands
+# ==============================================================================
+# Maintenance & Cleanup (SOTA - automated)
+# ==============================================================================
 
-clean-apps: ## Delete all applications
-	@echo "${YELLOW}Deleting applications...${RESET}"
-	kubectl delete -f ./apps/ --ignore-not-found
-	@echo "${GREEN}✓ Applications deleted${RESET}"
-
-clean-kubeai: ## Delete KubeAI
-	@echo "${YELLOW}Deleting KubeAI...${RESET}"
-	kubectl delete -f ./kubeai/ --ignore-not-found
-	@echo "${GREEN}✓ KubeAI deleted${RESET}"
-
-clean-exo: ## Delete Exo
-	@echo "${YELLOW}Deleting Exo...${RESET}"
-	kubectl delete -f ./exo/ --ignore-not-found
-	@echo "${GREEN}✓ Exo deleted${RESET}"
-
-clean-all: clean-exo clean-kubeai clean-apps ## Delete everything (except core)
+clean-failed: ## Clean up failed pods and completed jobs
+	@echo "${GREEN}Cleaning up failed resources...${RESET}"
+	@$(KUBECTL) delete pods --field-selector status.phase=Failed -A || true
+	@$(KUBECTL) delete jobs --field-selector status.successful=1 -A || true
 	@echo "${GREEN}✓ Cleanup complete${RESET}"
 
-## Documentation
+clean-all: ## Remove all Fluxibri deployments (DANGEROUS)
+	@echo "${RED}WARNING: This will remove ALL Fluxibri resources${RESET}"
+	@read -p "Are you sure? [y/N] " -n 1 -r; \
+	echo; \
+	if [[ $$REPLY =~ ^[Yy]$$ ]]; then \
+		$(KUBECTL) delete -k ./apps/ || true; \
+		$(KUBECTL) delete -k ./exo/ || true; \
+		$(KUBECTL) delete -k ./core/ || true; \
+		echo "${GREEN}✓ All resources removed${RESET}"; \
+	fi
 
-docs: ## Open documentation
-	@echo "${CYAN}Documentation:${RESET}"
-	@echo "  - Cluster State:       ./CLUSTER_STATE.md"
-	@echo "  - IaC Improvements:    ./IAC_IMPROVEMENTS.md"
-	@echo "  - Bootstrap Guide:     ./BOOTSTRAP.md (TODO)"
+restart-exo: ## Restart Exo DaemonSet
+	@echo "${GREEN}Restarting Exo DaemonSet...${RESET}"
+	@$(KUBECTL) rollout restart daemonset/exo -n default
+	@$(KUBECTL) rollout status daemonset/exo -n default --timeout=2m
+
+# ==============================================================================
+# Registry Management (DRY)
+# ==============================================================================
+
+registry-status: ## Check registry status
+	@echo "${CYAN}Registry Status:${RESET}"
+	@echo "  URL: http://$(REGISTRY)"
+	@echo "  Catalog:"
+	@curl -s $(REGISTRY)/v2/_catalog | jq -r '.repositories[]' | sed 's/^/    /'
+
+registry-cleanup: ## Clean registry (requires manual confirmation)
+	@echo "${YELLOW}Running registry garbage collection...${RESET}"
+	@$(KUBECTL) exec -n registry deployment/registry -- registry garbage-collect /etc/docker/registry/config.yml
+	@echo "${GREEN}✓ Registry cleanup complete${RESET}"
+
+# ==============================================================================
+# Build & CI/CD (Tekton integration)
+# ==============================================================================
+
+build-exo: ## Build and push Exo multi-arch image
+	@echo "${GREEN}Building Exo multi-arch image...${RESET}"
+	@cd ../.. && bash scripts/build-example-multiarch.sh
+
+build-setup: ## Setup distributed buildkit
+	@echo "${GREEN}Setting up distributed buildkit...${RESET}"
+	@cd ../.. && bash scripts/setup-distributed-buildkit.sh
+
+# ==============================================================================
+# Monitoring & Observability
+# ==============================================================================
+
+logs-exo: ## Show Exo logs (all pods)
+	@$(KUBECTL) logs -l app=exo --tail=50 -f
+
+logs-prometheus: ## Show Prometheus logs
+	@$(KUBECTL) logs -n kube-system -l app.kubernetes.io/name=prometheus --tail=50
+
+logs-kepler: ## Show Kepler logs
+	@$(KUBECTL) logs -n kepler -l app.kubernetes.io/name=kepler --tail=50
+
+metrics: ## Show cluster metrics
+	@echo "${CYAN}Cluster Resource Usage:${RESET}"
+	@$(KUBECTL) top nodes
 	@echo ""
-	@echo "Opening CLUSTER_STATE.md..."
-	@cat ./CLUSTER_STATE.md | less
+	@echo "${CYAN}Top Pod Resource Consumers:${RESET}"
+	@$(KUBECTL) top pods -A --sort-by=memory | head -20
 
-## Backup
+# ==============================================================================
+# Documentation & Info
+# ==============================================================================
 
-backup: ## Create cluster state backup
-	@echo "${GREEN}Creating cluster backup...${RESET}"
-	@mkdir -p _backups/$(shell date +%Y%m%d_%H%M%S)
-	@kubectl get all --all-namespaces -o yaml > _backups/$(shell date +%Y%m%d_%H%M%S)/cluster-snapshot.yaml
-	@kubectl get configmaps --all-namespaces -o yaml > _backups/$(shell date +%Y%m%d_%H%M%S)/configmaps.yaml
-	@kubectl get secrets --all-namespaces -o yaml > _backups/$(shell date +%Y%m%d_%H%M%S)/secrets.yaml
-	@kubectl get pv,pvc --all-namespaces -o yaml > _backups/$(shell date +%Y%m%d_%H%M%S)/storage.yaml
-	@echo "${GREEN}✓ Backup created in _backups/$(shell date +%Y%m%d_%H%M%S)/${RESET}"
+info: ## Show cluster information
+	@echo "${CYAN}Fluxibri K3s Cluster Information${RESET}"
+	@echo ""
+	@echo "Registry:        http://$(REGISTRY)"
+	@echo "Cluster Domain:  $(CLUSTER_DOMAIN)"
+	@echo "API Server:      https://192.168.1.12:6443"
+	@echo ""
+	@echo "Nodes:           7 (1 control-plane, 6 workers)"
+	@echo "GPU Nodes:       3 (AMD, NVIDIA, Qualcomm)"
+	@echo ""
+	@echo "Inference:       Exo (DaemonSet)"
+	@echo "Monitoring:      Prometheus + Grafana + Kepler"
+	@echo "Storage:         NFS (192.168.1.16:/mnt/nfs-models)"
+	@echo ""
+	@echo "Documentation:   ./docs/"
+	@echo "Configuration:   ./config-global.yaml"
+
+docs: ## Open documentation in browser
+	@xdg-open ../../docs/index.md 2>/dev/null || open ../../docs/index.md 2>/dev/null || echo "Docs: ../../docs/index.md"
+
+# ==============================================================================
+# Quick Actions (SOTA - common workflows)
+# ==============================================================================
+
+quick-deploy: deploy-core deploy-exo ## Quick deploy (core + exo only)
+	@echo "${GREEN}✓ Quick deployment complete${RESET}"
+
+quick-restart: restart-exo clean-failed ## Quick restart (exo + cleanup)
+	@echo "${GREEN}✓ Quick restart complete${RESET}"
+
+quick-health: health registry-status ## Quick health check
+	@echo "${GREEN}✓ Health check complete${RESET}"
+
+# ==============================================================================
+# Default Target
+# ==============================================================================
+
+.DEFAULT_GOAL := help

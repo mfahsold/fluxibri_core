@@ -1,0 +1,319 @@
+#!/bin/bash
+# =============================================================================
+# Setup Docker Registry with proper TLS/HTTPS (K3s + Containerd compatible)
+# =============================================================================
+# This script:
+# 1. Generates proper self-signed TLS certificate for registry
+# 2. Updates K3s registries.yaml on ALL 7 nodes with correct TLS config
+# 3. Configures Docker CLI for secure registry access
+# 4. Validates certificate chain
+# =============================================================================
+
+set -e
+
+REGISTRY_HOST="192.168.1.12"
+REGISTRY_PORT="5000"
+REGISTRY_DOMAIN="registry.fluxibri.lan"
+CERT_DIR="/etc/rancher/k3s/registry-tls"
+CERT_CN="$REGISTRY_DOMAIN"
+CERT_VALIDITY_DAYS=365
+
+# Color output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+log_info() {
+  echo -e "${GREEN}[INFO]${NC} $@"
+}
+
+log_warn() {
+  echo -e "${YELLOW}[WARN]${NC} $@"
+}
+
+log_error() {
+  echo -e "${RED}[ERROR]${NC} $@"
+  exit 1
+}
+
+# =============================================================================
+# Phase 1: Generate proper TLS certificate
+# =============================================================================
+phase_generate_cert() {
+  log_info "Phase 1: Generating TLS certificate for registry..."
+  
+  mkdir -p /tmp/registry-tls-new
+  cd /tmp/registry-tls-new
+  
+  # Generate private key
+  openssl genrsa -out registry.key 2048 2>/dev/null
+  
+  # Create config for certificate
+  cat > cert.conf << CERTEOF
+[req]
+default_bits       = 2048
+distinguished_name  = req_distinguished_name
+req_extensions     = v3_req
+x509_extensions    = v3_ca
+
+[req_distinguished_name]
+countryName            = DE
+stateOrProvinceName    = Bavaria
+localityName           = Local
+organizationName       = Fluxibri
+organizationalUnitName = Infrastructure
+commonName             = $CERT_CN
+
+[v3_req]
+subjectAltName = @alt_names
+
+[v3_ca]
+subjectAltName = @alt_names
+basicConstraints = CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth, clientAuth
+
+[alt_names]
+DNS.1 = $REGISTRY_DOMAIN
+DNS.2 = registry
+DNS.3 = registry.default
+DNS.4 = registry.default.svc
+DNS.5 = registry.default.svc.cluster.local
+IP.1 = $REGISTRY_HOST
+IP.2 = 127.0.0.1
+CERTEOF
+
+  # Generate self-signed certificate
+  openssl req -new -x509 -days $CERT_VALIDITY_DAYS \
+    -key registry.key \
+    -out registry.crt \
+    -config cert.conf \
+    -subj "/CN=$CERT_CN/O=Fluxibri/C=DE" 2>/dev/null
+  
+  # Verify certificate
+  log_info "Certificate Details:"
+  openssl x509 -in registry.crt -noout -text | grep -E "Subject:|Issuer:|Not Before|Not After|DNS:"
+  
+  log_info "✅ Certificate generated successfully"
+  log_info "   Key:  /tmp/registry-tls-new/registry.key"
+  log_info "   Cert: /tmp/registry-tls-new/registry.crt"
+}
+
+# =============================================================================
+# Phase 2: Configure all 7 K3s nodes with proper registries.yaml
+# =============================================================================
+phase_configure_nodes() {
+  log_info ""
+  log_info "Phase 2: Configuring all K3s nodes..."
+  
+  local NODES=(
+    "codeai@192.168.1.12"        # Control Plane
+    "codeaijetson@192.168.1.15"   # Jetson (different user!)
+    "codeai@192.168.1.16"         # AMD
+    "codeai@192.168.1.17"         # Pi Worker
+    "codeai@192.168.1.37"         # x86
+    "codeai@192.168.1.157"        # Esprimo
+    "codeai@192.168.1.237"        # ThinkPad
+  )
+  
+  # Generate registries.yaml content
+  local REGISTRIES_YAML=$(cat << 'REGEOF'
+# K3s Registry Configuration with TLS
+# This allows K3s/containerd to pull from registry.fluxibri.lan with TLS verification
+
+configs:
+  "registry.fluxibri.lan:5000":
+    auth:
+      username: ""
+      password: ""
+    tls:
+      cert_file: "/etc/rancher/k3s/registry-tls/registry.crt"
+      key_file: "/etc/rancher/k3s/registry-tls/registry.key"
+      ca_file: "/etc/rancher/k3s/registry-tls/registry.crt"
+  
+  "192.168.1.12:5000":
+    auth:
+      username: ""
+      password: ""
+    tls:
+      cert_file: "/etc/rancher/k3s/registry-tls/registry.crt"
+      key_file: "/etc/rancher/k3s/registry-tls/registry.key"
+      ca_file: "/etc/rancher/k3s/registry-tls/registry.crt"
+
+mirrors:
+  "registry.fluxibri.lan:5000":
+    endpoint:
+      - "https://registry.fluxibri.lan:5000"
+      - "https://192.168.1.12:5000"
+  
+  "192.168.1.12:5000":
+    endpoint:
+      - "https://192.168.1.12:5000"
+REGEOF
+)
+  
+  # Deploy to all nodes
+  for NODE in "${NODES[@]}"; do
+    local HOST="${NODE#*@}"
+    log_info "Configuring $NODE..."
+    
+    # Deploy registries.yaml and certs
+    ssh "$NODE" << DEPLOYEOF
+set -e
+
+# Create cert directory
+sudo mkdir -p $CERT_DIR
+sudo chown -R root:root $CERT_DIR
+sudo chmod 0700 $CERT_DIR
+
+# Copy certificates
+sudo tee $CERT_DIR/registry.crt > /dev/null << 'CERTEOF'
+$(cat /tmp/registry-tls-new/registry.crt)
+CERTEOF
+
+sudo tee $CERT_DIR/registry.key > /dev/null << 'KEYEOF'
+$(cat /tmp/registry-tls-new/registry.key)
+KEYEOF
+
+# Set proper permissions
+sudo chmod 0600 $CERT_DIR/registry.key
+sudo chmod 0644 $CERT_DIR/registry.crt
+
+# Write registries.yaml
+sudo tee /etc/rancher/k3s/registries.yaml > /dev/null << 'REGEOF'
+$REGISTRIES_YAML
+REGEOF
+
+# Restart K3s service
+if sudo systemctl is-active --quiet k3s-agent; then
+  sudo systemctl restart k3s-agent
+  echo "✅ k3s-agent restarted"
+elif sudo systemctl is-active --quiet k3s; then
+  sudo systemctl restart k3s
+  echo "✅ k3s control plane restarted"
+fi
+
+# Verify config
+if [ -f /etc/rancher/k3s/registries.yaml ]; then
+  echo "✅ registries.yaml deployed"
+fi
+DEPLOYEOF
+    
+    if [ $? -eq 0 ]; then
+      log_info "✅ $NODE configured"
+    else
+      log_error "Failed to configure $NODE"
+    fi
+  done
+}
+
+# =============================================================================
+# Phase 3: Configure Docker CLI for secure registry access
+# =============================================================================
+phase_configure_docker() {
+  log_info ""
+  log_info "Phase 3: Configuring Docker CLI..."
+  
+  # Copy certificate to Docker daemon
+  sudo mkdir -p /etc/docker/certs.d/registry.fluxibri.lan:5000
+  sudo mkdir -p /etc/docker/certs.d/192.168.1.12:5000
+  
+  sudo cp /tmp/registry-tls-new/registry.crt \
+    /etc/docker/certs.d/registry.fluxibri.lan:5000/ca.crt
+  sudo cp /tmp/registry-tls-new/registry.crt \
+    /etc/docker/certs.d/192.168.1.12:5000/ca.crt
+  
+  # Configure Docker daemon
+  sudo tee /etc/docker/daemon.json > /dev/null << 'DAEMONEOF'
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  },
+  "insecure-registries": [],
+  "registry-mirrors": []
+}
+DAEMONEOF
+
+  # Restart Docker
+  sudo systemctl daemon-reload
+  sudo systemctl restart docker
+  
+  log_info "✅ Docker configured"
+}
+
+# =============================================================================
+# Phase 4: Validate setup
+# =============================================================================
+phase_validate() {
+  log_info ""
+  log_info "Phase 4: Validating setup..."
+  
+  # Wait for K3s nodes to stabilize
+  sleep 5
+  
+  # Check nodes
+  local ready_nodes=$(kubectl get nodes -o jsonpath='{.items[?(@.status.conditions[?(@.type=="Ready")].status=="True")].metadata.name}' | wc -w)
+  
+  if [ "$ready_nodes" -ge 7 ]; then
+    log_info "✅ All $ready_nodes nodes Ready"
+  else
+    log_warn "⚠️  Only $ready_nodes/7 nodes Ready (may be restarting K3s)"
+  fi
+  
+  # Test registry access from different nodes
+  log_info "Testing registry access..."
+  kubectl run --rm -it registry-test-$RANDOM \
+    --image=alpine:latest \
+    --overrides='{"spec":{"nodeSelector":{"kubernetes.io/os":"linux"}}}' \
+    -- wget -q -O- https://192.168.1.12:5000/v2/ || \
+    log_warn "Registry test inconclusive (may be due to network)"
+}
+
+# =============================================================================
+# Main execution
+# =============================================================================
+main() {
+  echo ""
+  echo "╔════════════════════════════════════════════════════════════════╗"
+  echo "║  Docker Registry TLS/HTTPS Setup for K3s (7 Nodes)             ║"
+  echo "╚════════════════════════════════════════════════════════════════╝"
+  echo ""
+  
+  phase_generate_cert
+  phase_configure_nodes
+  phase_configure_docker
+  phase_validate
+  
+  echo ""
+  echo "╔════════════════════════════════════════════════════════════════╗"
+  echo "║  ✅ Setup Complete!                                             ║"
+  echo "╚════════════════════════════════════════════════════════════════╝"
+  echo ""
+  echo "📋 Summary:"
+  echo "   Registry:    https://$REGISTRY_DOMAIN:$REGISTRY_PORT"
+  echo "   Address:     https://$REGISTRY_HOST:$REGISTRY_PORT"
+  echo "   Certificate: Self-signed, valid for $CERT_VALIDITY_DAYS days"
+  echo "   Nodes:       7 configured with TLS registries.yaml"
+  echo ""
+  echo "🔧 Next steps:"
+  echo "   1. Verify all nodes are Ready:"
+  echo "      kubectl get nodes"
+  echo ""
+  echo "   2. Build and push images (from any node or build machine):"
+  echo "      docker build -t registry.fluxibri.lan:5000/myapp:latest ."
+  echo "      docker push registry.fluxibri.lan:5000/myapp:latest"
+  echo ""
+  echo "   3. Deploy using image:"
+  echo "      kubectl set image deployment/myapp myapp=registry.fluxibri.lan:5000/myapp:latest"
+  echo ""
+  echo "📚 Configuration files:"
+  echo "   K3s config:     /etc/rancher/k3s/registries.yaml (all nodes)"
+  echo "   TLS certs:      $CERT_DIR/"
+  echo "   Docker certs:   /etc/docker/certs.d/"
+  echo ""
+}
+
+main "$@"

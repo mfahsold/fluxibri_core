@@ -1,0 +1,41 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9606"
+spec:
+  type: ClusterIP
+  sessionAffinity: ClientIP  # Sticky sessions for MCP connections
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 3600  # 1 hour
+  ports:
+  - name: http
+    port: 8200
+    targetPort: 8200
+    protocol: TCP
+  - name: metrics
+    port: 9606
+    targetPort: 9606
+    protocol: TCP
+  selector:
+    app: mcp-gateway
+
+---
+# Headless service for StatefulSet (if needed for persistent connections)
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway-headless
+spec:
+  clusterIP: None
+  ports:
+  - name: http
+    port: 8200
+    targetPort: 8200
+    protocol: TCP
+  selector:
+    app: mcp-gateway

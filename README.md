@@ -28,7 +28,8 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | ⚡ Quick Start | [docs/1_tutorials/quickstart_tldr.md](docs/1_tutorials/quickstart_tldr.md) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
 | 🛠 Complete Setup | [docs/2_how-to/quickstart/](docs/2_how-to/quickstart/) |
-| 📡 Cluster Status | [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) |
+| 📡 Cluster Status | [OPTIMIZATION_COMPLETE_SUMMARY.md](OPTIMIZATION_COMPLETE_SUMMARY.md) |
+| 🔧 Cluster Rules | [AGENTS.md](AGENTS.md) |
 
 ---
 
@@ -47,7 +48,12 @@ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
 
 **Supporting services**: Retriever (LanceDB), Kepler (Energy Monitoring), Netbird (Mesh Network), zrok (Public Ingress).
 
-**Cluster nodes** (Dec 2025): Control plane (Pi 5), GPU worker (AMD 7900 XTX), Jetson worker, ARM64 workers.
+**Cluster nodes** (Jan 2026 - HEALTHY): 
+- 1 Control Plane (Pi 5, 192.168.1.12) 
+- 6 Workers: x86 Desktop, x86 Laptop, x86-64 Desktop, GPU Station, Pi 5, Jetson Orin
+- **Status:** All 7 nodes Ready, optimized for bare metal, essential services only (~60 pods)
+- **Disk:** Peak 70% (Node 37), others <30% | **Memory:** 4.3GB cluster-wide | **CPU:** 38% baseline (expected)
+- **Performance:** No critical bottlenecks identified, 248GB freed during optimization
 
 ---
 
@@ -66,7 +72,9 @@ sudo make bootstrap-cluster
 **Existing K3s cluster** (deploy apps only):
 
 ```bash
-make deploy-v2
+make deploy-core      # Networking, monitoring, storage
+make deploy-exo       # Inference stack
+make deploy-kepler    # Energy monitoring
 ```
 
 **Add worker nodes**:
@@ -80,12 +88,13 @@ sudo make bootstrap-worker
 
 **What gets deployed**:
 - ✅ **Exo** - Distributed P2P inference (DaemonSet across nodes)
-- ✅ **Open WebUI** - Chat interface at `http://openwebui.fluxibri.lan`
-- ✅ **n8n** - Workflow automation at `http://n8n.fluxibri.lan`
-- ✅ **ComfyUI** - Image generation at `http://comfyui.fluxibri.lan`
-- ✅ **Monitoring** - Prometheus & Grafana at `http://grafana.fluxibri.lan`
+- ✅ **Open WebUI** - Chat interface
+- ✅ **n8n** - Workflow automation
+- ✅ **Monitoring** - Prometheus & Grafana
+- ✅ **Kepler** - Energy monitoring per pod
+- ✅ **Netbird** - Private mesh network
 
-See [Bootstrap Automation Summary](BOOTSTRAP_AUTOMATION_SUMMARY.md) for full details.
+See [Agent Guidelines](AGENTS.md) for full deployment details.
 
 ---
 

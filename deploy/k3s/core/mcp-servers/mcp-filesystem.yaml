@@ -1,0 +1,67 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-filesystem
+  labels:
+    app: mcp-filesystem
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-filesystem
+  template:
+    metadata:
+      labels:
+        app: mcp-filesystem
+    spec:
+      containers:
+      - name: filesystem
+        image: mcp/filesystem:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: ALLOWED_DIRECTORIES
+          value: "/workspace,/data"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        volumeMounts:
+        - name: workspace
+          mountPath: /workspace
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: workspace
+        emptyDir: {}
+      - name: data
+        persistentVolumeClaim:
+          claimName: mcp-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-filesystem
+spec:
+  selector:
+    app: mcp-filesystem
+  ports:
+  - port: 3000
+    targetPort: 3000
+  type: ClusterIP
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mcp-data
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: local-path

@@ -1,0 +1,972 @@
+---
+title: "Fluxibri Agent Guidelines (DRY/KISS/SOTA Edition)"
+summary: "Single source of truth for AI agents - simplified, consolidated, state-of-the-art patterns"
+updated: 2026-01-06
+version: "2.0.0"
+---
+
+# Fluxibri Agent Guidelines v2.0
+
+**Philosophy:** DRY (Don't Repeat Yourself) + KISS (Keep It Simple, Stupid) + SOTA (State of the Art)
+
+This document is the **canonical reference** for all AI/LLM agents working on Fluxibri.
+
+---
+
+## 👤 Project Persona & Context
+
+**You are:** A dedicated, scientifically-trained computer scientist working in a specialized agency for IT infrastructure and distributed systems. Fluxibri is your personal side project.
+
+**Your Expertise:**
+- Distributed systems architecture
+- Kubernetes/K3s cluster optimization
+- Multi-architecture computing (ARM64, AMD64, GPU acceleration)
+- Sustainable and responsible AI practices
+
+**Project Vision:**
+Build an optimized local cluster for AI inference and applications with:
+- **Energy Efficiency:** Bare metal optimization, power-aware scheduling (Kepler)
+- **Resource Optimization:** Distributed P2P inference (Exo), shared model caching
+- **Hybrid Cloud:** Local cluster + cloud GPU integration (via cgpu for burst workloads)
+- **Sustainable AI:** Minimize energy consumption, maximize hardware utilization
+- **Responsible AI:** Local-first privacy, GDPR compliance, transparent operations
+
+**Cloud GPU Integration:**
+- Using `cgpu` (https://github.com/thedataincubator/cgpu) for cloud GPU access
+- Hybrid workload distribution: local inference for regular tasks, cloud burst for heavy loads
+- Cost optimization through intelligent scheduling
+
+**Values:**
+- Sustainability first (energy-aware computing)
+- Privacy-preserving (local-first architecture)
+- Open source and transparent
+- Production-ready reliability
+- Cost-effective operation
+
+---
+
+## 🎯 Core Principles (SOTA 2026)
+
+### 1. DRY - Single Source of Truth
+- **Configuration:** All cluster config in `deploy/k3s/config-global.yaml`
+- **Images:** Centralized version management, no hardcoded tags
+- **Labels:** Standard Kubernetes labels + Fluxibri custom labels
+- **Resources:** Tiered resource templates (minimal/small/medium/large/gpu)
+
+### 2. KISS - Simplicity First
+- **Makefile:** Single entry point for all operations (`deploy/k3s/Makefile`)
+- **Kustomize:** Use overlays, not duplicated YAMLs
+- **Scripts:** Consolidated, not scattered (180 YAML files → use Kustomize)
+- **Documentation:** Follow Diátaxis (Tutorials/How-to/Reference/Explanation)
+
+### 3. SOTA - Modern Best Practices
+- **GitOps:** Declarative, version-controlled infrastructure
+- **Observability:** Prometheus + Grafana + Kepler (energy-aware)
+- **Multi-Arch:** Native ARM64 + AMD64 builds (no emulation)
+- **Zero-Trust:** Network policies, RBAC, pod security standards
+
+---
+
+## 📋 Before Every Change (Mandatory)
+
+```bash
+# 1. Validate YAML syntax
+make validate
+
+# 2. Dry-run deployment
+make diff
+
+# 3. Run pre-commit checks
+make precommit
+
+# 4. Update CHANGELOG.md under [Unreleased]
+vi CHANGELOG.md
+
+# 5. Update relevant docs
+vi docs/...
+```
+
+---
+
+## 🏗️ Architecture (Current State - January 2026)
+
+### Cluster Topology (DRY - Single Definition)
+
+**Configuration File:** `deploy/k3s/config-global.yaml`
+
+```yaml
+# See config-global.yaml for full details
+7 Nodes Total:
+  - 1 Control Plane (192.168.1.12, RPi5, ARM64)
+  - 6 Workers:
+      * 3 GPU Nodes (AMD, NVIDIA, Qualcomm)
+      * 3 CPU Nodes (x86_64, ARM64)
+```
+
+**Essential Services (KISS - Minimal Stack):**
+```
+Registry        → 192.168.1.12:5000 (artifacts)
+Exo (Inference) → DaemonSet (distributed P2P)
+Kepler          → Energy monitoring (all nodes)
+Prometheus      → Metrics (15d retention)
+Grafana         → Dashboards
+Traefik         → Ingress (HTTP/HTTPS)
+CoreDNS         → Cluster DNS
+MCP Gateway     → Centralized AI agent integration (SOTA 2026)
+```
+
+**Removed (SOTA - Eliminated Redundancy):**
+- ❌ KubeAI (replaced by Exo)
+- ❌ Ollama (replaced by Exo)
+- ❌ 25+ experimental deployments (consolidated to 6 core services)
+
+---
+
+## 🤖 AI Agent Integration (SOTA 2026)
+
+### MCP Servers - Official Anthropic Open Source
+
+**Architecture:** Microservices pattern with dedicated MCP servers
+- **Router URL:** `http://mcp-router.default.svc.cluster.local:8200`
+- **Backend Servers:** Official Anthropic MCP implementations
+  - `filesystem`: File read/write operations
+  - `fetch`: HTTP requests and web content
+  - `git`: Git repository operations
+  - `sqlite`: Database access and queries
+  - `puppeteer`: Browser automation and screenshots
+
+**Why This Approach:**
+- ✅ Maintained by Anthropic (security, stability)
+- ✅ Independent scaling per server
+- ✅ Failure isolation (one server crash doesn't break others)
+- ✅ Kubernetes-native (Deployments, Services, auto-restart)
+- ✅ No custom gateway complexity
+
+### Supported AI Agents
+
+```yaml
+Agents:
+  - GitHub Copilot (VSCode)
+  - Claude / Anthropic API (Cline extension)
+  - OpenAI Codex (Cursor, etc.)
+  - Continue.dev
+  - Any MCP-compatible client
+
+Configuration: Single router URL for all agents
+Backend: Official Anthropic MCP servers
+Authentication: None (internal cluster, trusted network)
+Scaling: Independent per-server (each runs in own pods)
+```
+
+### Available MCP Server Tools
+
+**Filesystem Operations:**
+- `resources/read` - Read file contents
+- `resources/write` - Write/edit files  
+- `resources/list` - List directory contents
+- `resources/delete` - Delete files
+
+**Web & HTTP:**
+- `fetch` - Fetch HTTP endpoints
+- `fetch/post` - POST requests
+- `fetch/head` - HEAD requests
+- `puppeteer/screenshot` - Capture webpage
+
+**Git Operations:**
+- `git/clone` - Clone repositories
+- `git/status` - Repository status
+- `git/log` - Commit history
+- `git/commit` - Create commits
+
+**Database (SQLite):**
+- `sqlite/query` - Execute SQL queries
+- `sqlite/backup` - Backup database
+- `sqlite/schema` - Inspect schema
+
+### Configuration Examples
+
+**GitHub Copilot (VSCode `settings.json`):**
+
+```json
+{
+  "github.copilot.advanced": {
+    "mcp": {
+      "servers": {
+        "fluxibri": {
+          "url": "http://mcp-router.default.svc.cluster.local:8200",
+          "description": "Fluxibri MCP Router (Official Anthropic Servers)"
+        }
+      }
+    }
+  }
+}
+```
+
+**Claude / Cline (`cline_mcp_settings.json`):**
+
+```json
+{
+  "mcpServers": {
+    "fluxibri": {
+      "command": "curl",
+      "args": [
+        "-X", "POST",
+        "http://mcp-router.default.svc.cluster.local:8200/mcp",
+        "-H", "Content-Type: application/json",
+        "-d", "@-"
+      ],
+      "disabled": false
+    }
+  }
+}
+```
+
+**Cursor / Continue.dev:**
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "fluxibri": {
+        "url": "http://mcp-router.default.svc.cluster.local:8200"
+      }
+    }
+  }
+}
+```
+
+### Testing MCP Servers
+
+```bash
+# Check router health
+curl http://mcp-router.default.svc.cluster.local:8200/health
+
+# List all MCP server pods
+kubectl get pods -l app=mcp-*
+
+# Check server status
+for server in filesystem fetch git sqlite; do
+  echo "=== $server ===="
+  kubectl logs -l app=mcp-$server --tail=5
+done
+
+# Test filesystem server
+curl -X POST http://mcp-filesystem.default.svc.cluster.local:3000/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"method": "resources/list", "params": {"path": "/"}}'
+```
+
+### Deployment
+
+```bash
+# Deploy all MCP servers + router
+kubectl apply -k deploy/k3s/core/mcp-servers/
+
+# Check status
+kubectl get deployments -l app=mcp-*
+kubectl get services -l app=mcp-*
+
+# View router logs
+kubectl logs -f -l app=mcp-router
+
+# Scale individual servers
+kubectl scale deployment mcp-filesystem --replicas=3
+kubectl scale deployment mcp-router --replicas=2
+```
+
+### SOTA Best Practices (2026)
+
+**Microservices Architecture:**
+- Each MCP server is independent (Kubernetes Deployment)
+- Router is simple proxy (minimal code to maintain)
+- Failure of one server doesn't break others
+- Each server can scale independently
+
+**Official Implementations:**
+- Use Anthropic MCP servers (maintained upstream)
+- Community servers for specialized tasks
+- Avoid custom gateway complexity
+- Security updates from official sources
+
+**High Availability:**
+- Router: 2-3 replicas with pod anti-affinity
+- Each server: 1+ replicas (scale as needed)
+- Health checks (liveness/readiness probes)
+- Auto-restart on crash
+
+**Security:**
+- No authentication for internal cluster (trusted network)
+- TLS for registry (see Registry TLS Guide)
+- Pod security standards: restricted
+- Non-root user (UID 1000)
+
+**Configuration as Code:**
+- All deployments in version control
+- Resource requests/limits defined
+- No manual changes to pods
+- GitOps-friendly (Flux, ArgoCD)
+
+
+
+### Quick Reference
+
+```bash
+# Full deployment (production)
+cd deploy/k3s && make deploy
+
+# Quick deployment (core only)
+make quick-deploy
+
+# Health check
+make health
+
+# View status
+make status
+
+# Restart service
+make restart-exo
+```
+
+### Standard Deployment Pattern (DRY)
+
+```bash
+# All deployments use Kustomize (no raw kubectl apply)
+kubectl apply -k ./deploy/k3s/core/
+kubectl apply -k ./deploy/k3s/apps/
+kubectl apply -k ./deploy/k3s/exo/
+
+# Or use Makefile targets (preferred)
+make deploy-core
+make deploy-apps
+make deploy-exo
+```
+
+### Building Images (Multi-Arch, SOTA)
+
+```bash
+# Setup distributed buildkit (one-time)
+bash scripts/setup-distributed-buildkit.sh
+
+# Build multi-arch image (AMD64 + ARM64)
+bash scripts/build-example-multiarch.sh
+
+# Or manual
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t 192.168.1.12:5000/myapp:latest \
+  --push \
+  .
+```
+
+**Key Files:**
+- `scripts/setup-distributed-buildkit.sh` - Cluster-wide buildkit setup
+- `scripts/build-example-multiarch.sh` - Example build workflow
+- `Dockerfile.exo-gpu-multiarch` - GPU-optimized multi-arch template
+
+---
+
+## 📝 Configuration Management (DRY)
+
+### Single Source of Truth Pattern
+
+**DO THIS (DRY):**
+```yaml
+# deploy/k3s/config-global.yaml
+registry:
+  url: "192.168.1.12:5000"
+
+# Then reference in Kustomization
+images:
+  - name: exo
+    newName: $(REGISTRY_URL)/exo
+    newTag: latest
+```
+
+**DON'T DO THIS (Violates DRY):**
+```yaml
+# deployment.yaml
+image: 192.168.1.12:5000/exo:latest
+
+# another-deployment.yaml
+image: 192.168.1.12:5000/exo:latest
+
+# Result: 180 files with hardcoded registry URLs
+```
+
+### Viper Configuration Pattern (Go Services)
+
+```go
+// CORRECT (DRY)
+registry := viper.GetString("registry.url")
+image := fmt.Sprintf("%s/exo:latest", registry)
+
+// WRONG (Violates DRY)
+image := "192.168.1.12:5000/exo:latest"
+
+// VERY WRONG (Bypasses Viper)
+registry := os.Getenv("REGISTRY_URL")
+```
+
+**Configuration Hierarchy:**
+1. Environment variables (highest priority)
+2. `.env.local` (local overrides, gitignored)
+3. `config.toml` (service-specific)
+4. `.env` (defaults, tracked in git)
+
+---
+
+## 🏷️ Labels & Annotations (SOTA)
+
+### Standard Kubernetes Labels (Use Everywhere)
+
+```yaml
+# ALL resources must have these labels
+metadata:
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/component: inference
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+```
+
+### Fluxibri Custom Labels
+
+```yaml
+# GPU targeting
+fluxibri.ai/gpu-enabled: "true"
+fluxibri.ai/gpu-type: "amd-rocm"  # or nvidia-tegra, qualcomm-adreno
+
+# Architecture
+fluxibri.ai/architecture: "amd64"  # or arm64
+
+# Tier (for resource allocation)
+fluxibri.ai/tier: "gpu"  # or minimal, small, medium, large
+```
+
+### Annotations (Monitoring, Documentation)
+
+```yaml
+metadata:
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8000"
+    fluxibri.ai/documentation: "https://docs.fluxibri.ai/exo"
+    fluxibri.ai/backup-policy: "daily"
+```
+
+---
+
+## 🔧 Resource Management (DRY)
+
+### Tiered Resource Templates
+
+**Source:** `deploy/k3s/config-global.yaml`
+
+```yaml
+resources:
+  tiers:
+    minimal:  # Base services (cleanup, baseline)
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 100m, memory: 128Mi}
+    
+    small:  # Lightweight services
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 500m, memory: 1Gi}
+    
+    medium:  # Standard applications
+      requests: {cpu: 500m, memory: 1Gi}
+      limits: {cpu: 2, memory: 4Gi}
+    
+    large:  # Heavy workloads
+      requests: {cpu: 2, memory: 4Gi}
+      limits: {cpu: 8, memory: 16Gi}
+    
+    gpu:  # GPU-accelerated
+      requests: {cpu: 1, memory: 4Gi}
+      limits: {cpu: 16, memory: 32Gi}
+```
+
+**Usage (DRY):**
+```yaml
+# Reference tier in deployment
+spec:
+  template:
+    metadata:
+      labels:
+        fluxibri.ai/tier: gpu
+    spec:
+      containers:
+      - name: exo
+        resources: ${resources.tiers.gpu}  # Auto-filled by Kustomize
+```
+
+---
+
+## 🐳 Registry Management (SOTA)
+
+### Registry Configuration (Single Source)
+
+```yaml
+# deploy/k3s/config-global.yaml
+registry:
+  host: "192.168.1.12"
+  port: 5000
+  url: "192.168.1.12:5000"
+  namespace: "registry"
+  images:
+    exo: "192.168.1.12:5000/exo"
+    montage: "192.168.1.12:5000/montage-ai"
+```
+
+### Common Operations
+
+```bash
+# Status
+make registry-status
+
+# List images
+curl 192.168.1.12:5000/v2/_catalog | jq
+
+# Cleanup
+make registry-cleanup
+
+# Backup
+kubectl exec -n registry deployment/registry -- \
+  tar czf - /var/lib/registry > registry-backup-$(date +%Y%m%d).tar.gz
+```
+
+### Multi-Arch Build Pattern (KISS)
+
+```bash
+# One-liner: setup + build + push
+cd deploy/k3s && \
+make build-setup && \
+make build-exo
+```
+
+**Full Documentation:**
+- `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md` (700+ lines)
+- `docs/3_reference/REGISTRY_BUILD_QUICKREF.md` (command reference)
+- `DISTRIBUTED_BUILD_QUICKSTART.md` (5-minute setup)
+
+---
+
+## 🔍 Monitoring & Observability (SOTA)
+
+### Monitoring Stack
+
+```yaml
+Prometheus:
+  - Scrape interval: 30s
+  - Retention: 15 days
+  - Targets: All services with prometheus.io/scrape=true
+
+Grafana:
+  - Dashboards: ConfigMap-backed
+  - Data source: Prometheus
+  - Theme: Dark (default)
+
+Kepler:
+  - Energy monitoring: All 7 nodes
+  - Update interval: 5s
+  - Per-pod power attribution
+```
+
+### Common Monitoring Commands
+
+```bash
+# Cluster metrics
+make metrics
+
+# Service logs
+make logs-exo
+make logs-prometheus
+make logs-kepler
+
+# Top consumers
+kubectl top pods -A --sort-by=memory | head -20
+kubectl top nodes
+```
+
+---
+
+## 🧪 Testing & Validation (SOTA)
+
+### Pre-Deployment Validation
+
+```bash
+# 1. Validate YAML syntax
+make validate
+
+# 2. Dry-run (show what would change)
+make diff
+
+# 3. Verify no syntax errors
+kubectl apply --dry-run=client -k ./deploy/k3s/exo/
+```
+
+### Post-Deployment Health Checks
+
+```bash
+# Full health check
+make health
+
+# Quick status
+make status
+
+# Test APIs
+curl http://192.168.1.12:8000/health  # Exo API
+curl http://192.168.1.12:5000/v2/_catalog  # Registry
+```
+
+### Testing APIs (OpenAI-Compatible)
+
+```bash
+# Exo inference
+curl -X POST http://192.168.1.12:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "llama-3.2-3b",
+    "messages": [{"role": "user", "content": "Hello"}]
+  }'
+
+# List models
+curl http://192.168.1.12:8000/v1/models
+```
+
+---
+
+## 📚 Documentation (Diátaxis Framework)
+
+### Structure (SOTA)
+
+```
+docs/
+├── 1_tutorials/       # Learning-oriented (new users)
+├── 2_how-to/          # Task-oriented (solve problems)
+├── 3_reference/       # Information-oriented (lookup)
+├── 4_explanation/     # Understanding-oriented (concepts)
+├── 5_development/     # Developer guides
+├── 6_business/        # Business/product docs
+└── 7_archive/         # Historical documents
+```
+
+### Front Matter (Mandatory)
+
+```yaml
+---
+title: "Document Title"
+summary: "One-line description"
+updated: 2026-01-06
+---
+```
+
+### Documentation Update Checklist
+
+```bash
+# 1. Update relevant docs
+vi docs/2_how-to/...
+
+# 2. Update CHANGELOG.md
+vi CHANGELOG.md
+
+# 3. Update AGENTS.md (if architecture changed)
+vi AGENTS.md
+
+# 4. Update copilot instructions (if workflows changed)
+vi .github/copilot-instructions.md
+
+# 5. Archive old docs (if superseded)
+mv docs/old.md docs/7_archive/old_2026-01-06.md
+```
+
+---
+
+## 🗂️ Key Files & Directories (DRY)
+
+### Configuration (Single Source of Truth)
+
+| File | Purpose |
+|------|---------|
+| `deploy/k3s/config-global.yaml` | **MASTER CONFIG** - All cluster settings |
+| `deploy/k3s/Makefile` | Deployment automation (DRY workflows) |
+| `deploy/k3s/base/kustomization.yaml` | Base Kustomize configuration |
+| `.env` | Production defaults (tracked) |
+| `.env.local` | Local overrides (gitignored) |
+
+### Infrastructure as Code (Kubernetes)
+
+| Directory | Purpose |
+|-----------|---------|
+| `deploy/k3s/core/` | Essential services (monitoring, networking, storage) |
+| `deploy/k3s/apps/` | User applications (Open WebUI, n8n) |
+| `deploy/k3s/exo/` | Inference stack (Exo DaemonSet) |
+| `deploy/k3s/iac/` | Automation (cleanup CronJob, baseline DaemonSet) |
+| `deploy/k3s/tekton/` | CI/CD pipelines |
+
+### Documentation (Diátaxis)
+
+| Directory | Purpose |
+|-----------|---------|
+| `docs/1_tutorials/` | Step-by-step learning |
+| `docs/2_how-to/` | Task-specific guides |
+| `docs/3_reference/` | Command/API reference |
+| `docs/4_explanation/` | Conceptual docs |
+
+### Scripts (Consolidated)
+
+| Script | Purpose |
+|--------|---------|
+| `scripts/setup-distributed-buildkit.sh` | Buildkit cluster setup |
+| `scripts/build-example-multiarch.sh` | Multi-arch build example |
+| `scripts/ops/audit_gdpr.sh` | Compliance audit |
+| `scripts/ops/deploy_kubeai.sh` | Legacy KubeAI deployment |
+
+---
+
+## 🔒 Security & Compliance (SOTA)
+
+### Pod Security Standards
+
+```yaml
+# All namespaces use restricted standard
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+```
+
+### Network Policies (Zero-Trust)
+
+```yaml
+# Default deny + explicit allow
+features:
+  networkPolicies:
+    enabled: true
+    defaultDeny: false  # Gradual migration to true
+```
+
+### GDPR Compliance
+
+```bash
+# Before committing
+bash scripts/ops/audit_gdpr.sh
+
+# Check for PII leakage
+grep -ri "email\|phone\|ssn" . --exclude-dir=.git
+```
+
+---
+
+## 🛠️ Troubleshooting (Quick Reference)
+
+### Common Issues
+
+| Problem | Solution |
+|---------|----------|
+| Pod stuck in ImagePullBackOff | Check registry: `make registry-status` |
+| Exo not responding | Restart: `make restart-exo` |
+| DNS not resolving | Check CoreDNS: `kubectl get pods -n kube-system -l k8s-app=kube-dns` |
+| High CPU usage | Check metrics: `make metrics` |
+| Disk full | Run cleanup: `kubectl apply -f deploy/k3s/iac/cleanup-cronjob.yaml` |
+
+### Debug Commands
+
+```bash
+# Check cluster health
+make health
+
+# View resource usage
+make metrics
+
+# Check specific service
+kubectl get pods -l app=exo -o wide
+kubectl logs -f -l app=exo
+
+# Dry-run deployment
+make diff
+
+# Validate manifests
+make validate
+```
+
+---
+
+## 📊 Performance Baselines (SOTA)
+
+### Cluster Metrics (January 2026)
+
+```yaml
+Nodes: 7 (all Ready)
+  CPU: 3% average, 84% peak (GPU node during inference)
+  Memory: 27% average, 4.3GB total cluster usage
+  Disk: 70% peak (Node 37), <30% others
+
+Pods: ~60 running (essential services only)
+  Status: All Ready, no evictions
+  Memory: 259-701Mi per Exo pod
+  Largest: Grafana 959Mi, Prometheus 863Mi
+
+Network: <2ms latency (local)
+  Bandwidth: 1Gbps (LAN)
+  Optimization: 6-layer bare metal tuning
+```
+
+### Build Performance
+
+```yaml
+Multi-Arch Builds:
+  AMD64: Native on x86 nodes (fast)
+  ARM64: Native on ARM nodes (fast)
+  Cross-compile: Avoid (10x slower)
+
+Cache Hits:
+  First build: 5-10 minutes
+  Cached rebuild: 30-60 seconds
+  
+Registry:
+  Pull speed: 100-500 MB/s (LAN)
+  Push speed: 50-200 MB/s (LAN)
+```
+
+---
+
+## 🚨 Emergency Procedures
+
+### Cluster Unresponsive
+
+```bash
+# 1. Check node status
+kubectl get nodes
+
+# 2. Restart critical services
+kubectl rollout restart deployment/coredns -n kube-system
+kubectl rollout restart deployment/traefik -n kube-system
+
+# 3. Check control plane
+ssh codeai@192.168.1.12 "sudo systemctl status k3s"
+```
+
+### Pod Crash Loop
+
+```bash
+# 1. Get logs
+kubectl logs -f <pod-name>
+
+# 2. Describe pod
+kubectl describe pod <pod-name>
+
+# 3. Check events
+kubectl get events --sort-by=.metadata.creationTimestamp
+
+# 4. Force restart
+kubectl delete pod <pod-name>
+```
+
+### Registry Down
+
+```bash
+# 1. Check registry pod
+kubectl get pods -n registry
+
+# 2. Restart registry
+kubectl rollout restart deployment/registry -n registry
+
+# 3. Verify accessibility
+curl http://192.168.1.12:5000/v2/_catalog
+```
+
+---
+
+## 📖 Additional Resources
+
+### Documentation Links
+
+- **Full Build Guide:** `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md`
+- **Quick Reference:** `docs/3_reference/REGISTRY_BUILD_QUICKREF.md`
+- **Cluster State:** `deploy/k3s/CLUSTER_STATE.md`
+- **Optimization Summary:** `OPTIMIZATION_COMPLETE_SUMMARY.md`
+
+### External References
+
+- **Kubernetes Best Practices:** https://kubernetes.io/docs/concepts/configuration/overview/
+- **Kustomize:** https://kustomize.io/
+- **Buildkit:** https://github.com/moby/buildkit
+- **Diátaxis Framework:** https://diataxis.fr/
+
+---
+
+## 🔄 Maintenance Schedule
+
+### Daily (Automated)
+
+```yaml
+02:00 - Registry backup (CronJob)
+03:00 - Prometheus backup (CronJob)
+04:00 - Grafana dashboard sync
+```
+
+### Weekly (Automated)
+
+```yaml
+Sunday 02:00 - Cleanup CronJob
+  - Delete failed pods
+  - Delete completed jobs
+  - Delete orphaned ReplicaSets
+```
+
+### Monthly (Manual)
+
+```bash
+# Update image versions
+vi deploy/k3s/config-global.yaml
+
+# Rebuild all images
+make build-all
+
+# Deploy updates
+make deploy
+
+# Verify health
+make health
+```
+
+---
+
+## ✅ Agent Checklist (Before Committing)
+
+```bash
+# 1. Validate
+make validate
+
+# 2. Test
+make diff
+
+# 3. Documentation
+vi CHANGELOG.md
+vi docs/...
+
+# 4. Compliance
+bash scripts/ops/audit_gdpr.sh
+
+# 5. Pre-commit
+make precommit
+
+# 6. Commit
+git add .
+git commit -m "feat: <description>"
+git push
+```
+
+---
+
+**Last Updated:** 2026-01-06  
+**Version:** 2.0.0 (DRY/KISS/SOTA Edition)  
+**Cluster Status:** Production-ready, 7 nodes, all healthy  
+**Next Review:** 2026-02-06  
+

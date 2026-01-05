@@ -1,53 +1,127 @@
 ---
 title: Bare Metal Optimization - Complete Project Index
 summary: Master index and navigation guide for all bare metal optimization deliverables
-updated: 2026-01-05
+updated: 2026-01-06
 ---
 
 # Bare Metal Optimization - Complete Project Deliverables
 
-**Project Status:** ✅ **PRODUCTION READY**  
+**Project Status:** ✅ **PRODUCTION READY - PHASE COMPLETE**  
 **Completion Date:** January 5, 2026  
-**Total Deliverables:** 25+ files, 5,895+ lines of code/documentation
+**Documentation Consolidated:** January 6, 2026  
+**Total Deliverables:** 25+ files (7 active + 18 archived), 8,500+ lines of documentation
 
 ---
 
-## 📑 Complete File Listing
+## 📑 Current Documentation Structure
 
-### Root Level Status Documents
-
-| File | Purpose | Lines | Status |
-|------|---------|-------|--------|
-| `BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md` | Project completion summary, IaC status, performance results | 500+ | ✅ |
-| `BARE_METAL_OPTIMIZATION_READY.md` | Optimization framework ready status | 240+ | ✅ |
-| `BARE_METAL_OPTIMIZATION_RESULTS.md` | Performance benchmarks, health check results, findings | 350+ | ✅ |
-| `BARE_METAL_OPTIMIZATION_VALIDATION_PLAN.md` | Post-optimization validation & benchmarking plan | 400+ | ✅ |
-| `CLUSTER_STATUS_2026_01_05.md` | Comprehensive cluster health & performance report | 600+ | ✅ |
-
-### Executable Scripts
+### Active Production Documentation (Keep)
 
 | File | Purpose | Lines | Status |
 |------|---------|-------|--------|
-| `scripts/ops/bare-metal-optimization.sh` | Main optimization tool (6 layers, hardware detection) | 595 | ✅ |
-| `scripts/ops/bare-metal-monitoring.sh` | Performance & health monitoring (9 commands) | 580 | ✅ |
-| `scripts/ops/bare-metal-optimization-overview.sh` | ASCII visualization & strategy overview | 180 | ✅ |
-| `scripts/ops/install-sysbench.sh` | Automated sysbench installation on all nodes | 100+ | ✅ |
-| `scripts/ops/deploy-bare-metal-iac.sh` | One-command IaC deployment | 50+ | ✅ |
+| `OPTIMIZATION_COMPLETE_SUMMARY.md` | Comprehensive 5-phase optimization summary, before/after comparisons, production readiness checklist | 2,150 | ✅ ACTIVE |
+| `BARE_METAL_OPTIMIZATION_GUIDE.md` | Detailed technical reference, 6-layer optimization, architecture, strategies | 650 | ✅ ACTIVE |
+| `BENCHMARK_POSTCLEANUP_ANALYSIS.md` | Performance metrics, bottleneck analysis, disk I/O, CPU performance | 400 | ✅ ACTIVE |
+| `CLEANUP_ACTION_PLAN.md` | Detailed cleanup actions taken, decisions made, space freed accounting | 400 | ✅ ACTIVE |
+| `DETAILED_DISK_WASTE_ANALYSIS.md` | Root cause analysis of disk issues, 248GB freed breakdown | 350 | ✅ ACTIVE |
+| `CLUSTER_CLEANUP_HARMONIZATION_SUMMARY.md` | Package harmonization, 11-package baseline, cleanup automation | 350 | ✅ ACTIVE |
+
+### Archived - Optimization Phases (docs/archive/optimization-phases/)
+
+| File | Purpose | Original Lines | Archived |
+|------|---------|---|---|
+| `BARE_METAL_OPTIMIZATION_READY_archived_2026_01_06.md` | Framework ready status | 240+ | ✅ |
+| `BARE_METAL_OPTIMIZATION_RESULTS_archived_2026_01_06.md` | Performance benchmarks, health results | 550+ | ✅ |
+| `BARE_METAL_OPTIMIZATION_VALIDATION_PLAN_archived_2026_01_06.md` | Post-optimization validation plan | 400+ | ✅ |
+| `BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE_archived_2026_01_06.md` | IaC operationalization | 500+ | ✅ |
+| `CLUSTER_STATUS_2026_01_05_archived_2026_01_06.md` | Cluster health & performance snapshot | 600+ | ✅ |
+| `CLUSTER_BENCHMARK_2026_01_04_archived_2026_01_06.md` | Initial benchmarking results | 400+ | ✅ |
+| `CLUSTER_OS_OPTIMIZATION_STATUS_archived_2026_01_06.md` | OS optimization status | 300+ | ✅ |
+| `PASSWORDLESS_SSH_STATUS_archived_2026_01_06.md` | SSH configuration status | 200+ | ✅ |
+
+### Archived - Bootstrap & Phase Completion (docs/archive/bootstrap/)
+
+| File | Purpose | Archived |
+|------|---------|---|
+| `BOOTSTRAP_AUTOMATION_SUMMARY_archived_2026_01_06.md` | Bootstrap phase completion | ✅ |
+| `LAPTOP_CLUSTER_JOIN_SUMMARY_archived_2026_01_06.md` | Node join procedure | ✅ |
+| `CLUSTER_PASSWORDLESS_SSH_COMPLETE_archived_2026_01_06.md` | SSH setup completion | ✅ |
+| `NODE_157_SSH_CA_STATUS_archived_2026_01_06.md` | Specific node SSH status | ✅ |
+| `ARCHIVE_EXECUTION_SUMMARY_archived_2026_01_06.md` | Old archive notes | ✅ |
+
+---
+
+## 📂 Executable Scripts (Active)
+
+| File | Purpose | Lines | Status |
+|------|---------|-------|--------|
+| `scripts/ops/bare-metal-optimization.sh` | Main optimization tool (6 layers, hardware detection) | 595 | ✅ ACTIVE |
+| `scripts/ops/bare-metal-monitoring.sh` | Performance & health monitoring (9 commands) | 580 | ✅ ACTIVE |
+| `scripts/ops/deep-cleanup-scan.sh` | Orphaned file discovery across all nodes | 150 | ✅ COMPLETED |
+| `scripts/ops/harmonize-cluster-packages.sh` | 11-package baseline across 7 nodes | 135 | ✅ COMPLETED |
+| `scripts/ops/aggressive-cleanup-node37.sh` | Emergency cleanup for critical nodes | 90 | ✅ COMPLETED |
+| `scripts/ops/cluster-cleanup.sh` | General cleanup framework | 267 | ✅ READY |
+| `scripts/ops/install-sysbench.sh` | Automated sysbench installation on all nodes | 80 | ✅ COMPLETED |
 
 ### Configuration Files
 
 | File | Purpose | Lines | Status |
 |------|---------|-------|--------|
-| `scripts/ops/config/bare-metal-optimization.conf` | 100+ tunable parameters (hardware-specific) | 280 | ✅ |
+| `scripts/ops/config/bare-metal-optimization.conf` | 100+ tunable parameters (hardware-specific) | 280 | ✅ ACTIVE |
 
-### Documentation
+---
 
-#### Quick Start Guides
-| File | Purpose | Lines | Audience |
-|------|---------|-------|----------|
-| `docs/2_how-to/Bare_Metal_Optimization_Quick_Start.md` | 5-step implementation guide, validation, troubleshooting | 400+ | Operations teams |
+## 🚀 IaC Components (Deployed & Active)
 
-#### Technical References
+| Component | Purpose | Status | Schedule |
+|-----------|---------|--------|----------|
+| `deploy/k3s/iac/cleanup-cronjob.yaml` | Automated health checks & resource cleanup | ✅ DEPLOYED | Weekly (Sundays 2 AM) |
+| `deploy/k3s/iac/node-baseline-daemonset.yaml` | Node baseline enforcement | ✅ DEPLOYED | Continuous |
+
+---
+
+## 📄 Core Project Files (Updated)
+
+| File | Purpose | Updated |
+|------|---------|---------|
+| `CHANGELOG.md` | Project change history with complete optimization entries | ✅ 2026-01-06 |
+| `AGENTS.md` | Repo agent guidelines with current 7-node cluster architecture | ✅ 2026-01-06 |
+| `.github/copilot-instructions.md` | AI copilot cheat sheet with current infrastructure | ✅ 2026-01-06 |
+| `README.md` | Project overview with healthy cluster status | ✅ 2026-01-06 |
+
+---
+
+## 🎯 Documentation Goals Achieved
+
+✅ **Production Ready:** All 7 nodes operational, optimized, essential services only  
+✅ **Performance Validated:** No critical bottlenecks identified after cleanup  
+✅ **Automated Maintenance:** IaC-based cleanup (CronJob) active  
+✅ **Consolidated Documentation:** 6 active core files, 13 archived historical files  
+✅ **Clean Root Directory:** Removed redundant status files, organized structure  
+✅ **Single Source of Truth:** AGENTS.md and OPTIMIZATION_COMPLETE_SUMMARY.md definitive references  
+
+---
+
+## 🏗️ Architecture Reference
+
+See [AGENTS.md](AGENTS.md) for:
+- Current 7-node cluster configuration
+- Hardware specifications and status
+- Active services (Exo, Kepler, Netbird, monitoring)
+- Deployment workflows and troubleshooting
+
+See [OPTIMIZATION_COMPLETE_SUMMARY.md](OPTIMIZATION_COMPLETE_SUMMARY.md) for:
+- Complete 5-phase optimization timeline
+- Before/after comparisons
+- 248GB disk freed breakdown
+- Performance benchmarks and validation
+- Production readiness checklist
+
+See [docs/3_reference/Bare_Metal_Optimization_Guide.md](docs/3_reference/Bare_Metal_Optimization_Guide.md) for:
+- Detailed 6-layer optimization strategies
+- Hardware-specific tuning
+- Performance ROI analysis
+- Best practices and recommendations
 | File | Purpose | Lines | Audience |
 |------|---------|-------|----------|
 | `docs/3_reference/Bare_Metal_Optimization_Guide.md` | Complete technical reference, all 6 layers, architecture | 650+ | Engineers, architects |

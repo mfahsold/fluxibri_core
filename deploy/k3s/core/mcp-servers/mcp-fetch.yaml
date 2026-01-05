@@ -1,0 +1,41 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-fetch
+  labels:
+    app: mcp-fetch
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-fetch
+  template:
+    metadata:
+      labels:
+        app: mcp-fetch
+    spec:
+      containers:
+      - name: fetch
+        image: mcp/fetch:latest
+        ports:
+        - containerPort: 3001
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-fetch
+spec:
+  selector:
+    app: mcp-fetch
+  ports:
+  - port: 3001
+    targetPort: 3001
+  type: ClusterIP

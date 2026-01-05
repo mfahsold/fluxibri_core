@@ -1,0 +1,135 @@
+---
+# Base Kustomization - DRY principle applied
+# Single source for all common configurations
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# =============================================================================
+# Namespace (default for all resources unless overridden)
+# =============================================================================
+namespace: default
+
+# =============================================================================
+# Common Labels (applied to ALL resources automatically)
+# =============================================================================
+commonLabels:
+  app.kubernetes.io/part-of: fluxibri
+  app.kubernetes.io/managed-by: kustomize
+  fluxibri.ai/project: core
+
+# =============================================================================
+# Common Annotations (applied to ALL resources)
+# =============================================================================
+commonAnnotations:
+  fluxibri.ai/documentation: "https://fluxibri.ai/docs"
+  fluxibri.ai/repository: "https://github.com/fluxibri/core"
+
+# =============================================================================
+# Image Transformations (DRY - centralized image management)
+# =============================================================================
+images:
+  # Replace all alpine images with specific version
+  - name: alpine
+    newTag: "3.19"
+  
+  # Replace all busybox images
+  - name: busybox
+    newTag: "1.36"
+  
+  # Local registry images
+  - name: exo
+    newName: 192.168.1.12:5000/exo
+    newTag: latest
+  
+  - name: montage-ai
+    newName: 192.168.1.12:5000/montage-ai
+    newTag: latest
+
+# =============================================================================
+# ConfigMap Generator (KISS - generate from files/literals)
+# =============================================================================
+configMapGenerator:
+  - name: cluster-config
+    literals:
+      - REGISTRY_URL=192.168.1.12:5000
+      - CLUSTER_DOMAIN=cluster.local
+      - API_SERVER=https://192.168.1.12:6443
+      - NFS_SERVER=192.168.1.16
+      - NFS_PATH=/mnt/nfs-models
+    behavior: create
+
+# =============================================================================
+# Resource Replacements (SOTA - strategic merge patches)
+# =============================================================================
+patches:
+  # Apply minimal resource defaults to all Deployments
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+  
+  # Add imagePullPolicy to all containers
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+  
+  # Add restart policy
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/spec/restartPolicy
+        value: Always
+
+# =============================================================================
+# Replacements (Variable substitution across resources)
+# =============================================================================
+replacements:
+  # Replace registry URL everywhere
+  - source:
+      kind: ConfigMap
+      name: cluster-config
+      fieldPath: data.REGISTRY_URL
+    targets:
+      - select:
+          kind: Deployment
+        fieldPaths:
+          - spec.template.spec.containers.*.image
+        options:
+          delimiter: "/"
+          index: 0
+
+# =============================================================================
+# Generators (for secrets, configmaps)
+# =============================================================================
+generatorOptions:
+  disableNameSuffixHash: false
+  labels:
+    fluxibri.ai/generated: "true"
+  annotations:
+    fluxibri.ai/generator: "kustomize"
+
+# =============================================================================
+# Build Options
+# =============================================================================
+buildMetadata:
+  - originAnnotations
+  - transformerAnnotations
+
+# Load order matters - base resources first
+#resources:
+#  - ./namespaces.yaml
+#  - ./core/
+#  - ./apps/
