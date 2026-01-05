@@ -1,9 +1,1 @@
-apiVersion: 1
-datasources:
-  - name: Loki Audit
-    type: loki
-    access: proxy
-    uid: loki-audit
-    url: http://loki-audit.kube-system.svc.cluster.local:3100
-    isDefault: false
-    editable: false
+# Deprecated: moved to deploy/k3s/core/monitoring/audit/loki-audit-datasource.yaml

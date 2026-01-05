@@ -15,13 +15,6 @@ configMapGenerator:
     options:
       labels:
         grafana_datasource: fluxibri
-
-  - name: loki-audit-datasource
-    files:
-      - provisioning/datasources/loki-audit.yaml
-    options:
-      labels:
-        grafana_datasource: fluxibri
   
   # Hardware Monitoring Dashboard
   - name: node-resources-dashboard
@@ -49,13 +42,6 @@ configMapGenerator:
   - name: redis-backend-dashboard
     files:
       - redis-backend-dashboard.json
-    options:
-      labels:
-        grafana_dashboard: fluxibri
-
-  - name: audit-logs-dashboard
-    files:
-      - audit-logs-dashboard.json
     options:
       labels:
         grafana_dashboard: fluxibri
@@ -91,5 +77,5 @@ configMapGenerator:
         grafana_dashboard: fluxibri
 
 resources:
-  - audit-alerts.yaml
+  - audit
 

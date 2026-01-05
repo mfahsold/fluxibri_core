@@ -1,5 +1,5 @@
 # Fluxibri Feature Comparison Matrix
-**Updated:** 2026-01-05
+**Updated:** 2026-01-05 (refreshed audit observability & alerts)
 **Competitors:** Ollama, KubeAI, vLLM, AWS SageMaker
 
 ---
@@ -48,7 +48,7 @@
 | **Energy-Aware Scheduling (Per-Pod Power Tracking)** | ✅ ✅ UNIQUE - Kepler eBPF integration | ❌ No power metrics | ❌ No energy tracking | ❌ No power metrics | ❌ AWS metrics (not per-pod) |
 | **Prometheus Metrics Export** | ✅ 30s scrape, 15d retention | ❌ No metrics endpoint | ✅ Operator metrics | ⚠️ Custom Prometheus exporter needed | ✅ CloudWatch metrics |
 | **Pre-built Dashboards (Grafana)** | ✅ GPU utilization, energy, latency | ❌ No dashboards | ⚠️ Community dashboards | ❌ Manual dashboard creation | ✅ CloudWatch dashboards |
-| **Audit Logging (CIS 1.2.22 Compliant)** | ✅ Loki + Promtail, 15d retention | ❌ No audit logs | ⚠️ Kubernetes audit (if enabled) | ❌ No audit trail | ✅ CloudTrail + CloudWatch Logs |
+| **Audit Logging (CIS 1.2.22 Compliant)** | ✅ Loki + Promtail, 15d retention, Grafana dashboard + alerts | ❌ No audit logs | ⚠️ Kubernetes audit (if enabled) | ❌ No audit trail | ✅ CloudTrail + CloudWatch Logs |
 | **Distributed Tracing (OpenTelemetry)** | 🔄 Q2 2026, Jaeger integration | ❌ No tracing | ❌ No tracing | ❌ No tracing | ⚠️ AWS X-Ray (limited) |
 
 ### AI Agents & MCP (Weight: HIGH)
