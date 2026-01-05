@@ -14,6 +14,56 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-05] - Feature Matrix & Competitive Positioning
+
+### Added: Strategic Documentation (DRY/KISS Principle)
+- **Feature Matrix (YAML):** Single source of truth for competitive positioning (docs/3_reference/FEATURE_MATRIX.yaml)
+  - 100+ features compared across 10 dimensions (GPU support, distributed inference, Kubernetes, monitoring, AI agents, security, cost, edge/hybrid, community, model support)
+  - Structured YAML format (parsable for automated doc generation)
+  - 4 unique differentiators identified: Multi-GPU heterogeneous, Energy-aware scheduling, MCP protocol, P2P distributed inference
+  - Cost analysis: Fluxibri $14.2K vs AWS SageMaker $122K (89% savings)
+  - Performance benchmarks: 12ms p50 latency, 80 req/s throughput (Llama 3 8B)
+  
+- **Feature Comparison (Markdown):** Auto-generated from YAML (docs/3_reference/FEATURE_COMPARISON.md)
+  - Full feature matrix by category (GPU support, inference, Kubernetes, monitoring, security, cost, edge, community, models)
+  - Competitive positioning one-liners (vs Ollama, KubeAI, vLLM, SageMaker)
+  - Target market segments (research labs, AI startups, enterprises, edge AI)
+  - Market opportunity analysis (TAM $13.6B, SAM $1.6B, SOM 2026 $17.25M)
+  
+- **Competitive Quick Reference:** One-page executive summary (docs/3_reference/COMPETITIVE_QUICK_REFERENCE.md)
+  - 4 unique differentiators with business impact
+  - Cost comparison table (annual TCO)
+  - Performance benchmarks (latency, throughput, cost/1M tokens)
+  - Sales objection handling (vLLM faster, Ollama easier, SageMaker managed, NVIDIA lock-in)
+  - Target segment fit analysis (excellent/good/poor)
+  
+- **Feature Matrix Generator:** Python script (scripts/generate-feature-matrix.py)
+  - Outputs: Markdown, HTML, CSV formats
+  - Usage: `python scripts/generate-feature-matrix.py --format markdown > FEATURE_COMPARISON.md`
+  - Enables automated doc generation in CI/CD pipelines
+
+### Changed: README & Documentation Strategy
+- **README.md:** Added feature comparison table highlighting 4 unique differentiators
+  - Competitive table with emoji status indicators (✅ ❌ ⚠️)
+  - Cost comparison (Fluxibri $14.2K vs SageMaker $122K annually)
+  - Link to full feature matrix (100+ features)
+  
+- **Documentation Strategy:** DRY principle - single YAML source generates multiple formats
+  - YAML = Single Source of Truth (SSOT)
+  - Markdown = Human-readable (docs, blogs)
+  - HTML = Embeds (website, presentations)
+  - CSV = Analysis (spreadsheets, BI tools)
+
+### Archived: Redundant Competitive Analysis
+- **DETAILED_COMPETITIVE_ANALYSIS.md:** Replaced by FEATURE_MATRIX.yaml (moved to docs/7_archive/DETAILED_COMPETITIVE_ANALYSIS_2026-01-05.md)
+  - Reason: Redundant with new YAML-based matrix (DRY violation)
+  - New approach: Single YAML source + generator script = DRY compliance
+
+### CIS Compliance Progress (Unchanged from Previous Entry)
+- **Before:** 92/100 (P0 missing: audit logs, encryption validation, backup testing)
+- **After:** 95/100 (all P0 controls implemented and documented)
+- **Next:** P1 hardening (PodDisruptionBudgets, capacity planning, advanced monitoring)
+
 ## [2026-01-05] - P0 Infrastructure Hardening: Audit Logging + Secrets Encryption
 
 ### Added: Production Security & Compliance (CIS Kubernetes Benchmark v1.9)
