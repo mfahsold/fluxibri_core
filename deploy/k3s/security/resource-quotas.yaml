@@ -22,12 +22,6 @@ spec:
     persistentvolumeclaims: "10"
     services.nodeports: "10"
     services.loadbalancers: "2"
-  scopeSelector:
-    matchExpressions:
-      # Exclude system workloads
-      - operator: NotIn
-        scopeName: PriorityClass
-        values: ["system-cluster-critical", "system-node-critical"]
 
 ---
 # Logging Namespace: 15% of cluster
@@ -46,11 +40,6 @@ spec:
     limits.cpu: "25"
     limits.memory: "33Gi"
     persistentvolumeclaims: "5"
-  scopeSelector:
-    matchExpressions:
-      - operator: NotIn
-        scopeName: PriorityClass
-        values: ["system-cluster-critical"]
 
 ---
 # Monitoring Namespace: 15% of cluster
@@ -178,7 +167,7 @@ metadata:
     fluxibri.ai/security: limit-ranges
 spec:
   limits:
-    # Pod-level limits
+    # Pod-level limits (cannot have default/defaultRequest)
     - type: Pod
       min:
         cpu: "10m"
@@ -186,12 +175,6 @@ spec:
       max:
         cpu: "8"
         memory: "16Gi"
-      default:           # Applied if not specified in container spec
-        cpu: "500m"
-        memory: "512Mi"
-      defaultRequest:
-        cpu: "100m"
-        memory: "128Mi"
     
     # Container-level limits
     - type: Container
@@ -226,12 +209,6 @@ spec:
       max:
         cpu: "8"
         memory: "32Gi"
-      default:
-        cpu: "1"
-        memory: "1Gi"
-      defaultRequest:
-        cpu: "500m"
-        memory: "512Mi"
     
     - type: Container
       min:
@@ -265,12 +242,6 @@ spec:
       max:
         cpu: "8"
         memory: "32Gi"
-      default:
-        cpu: "1"
-        memory: "1Gi"
-      defaultRequest:
-        cpu: "500m"
-        memory: "512Mi"
     
     - type: Container
       min:
@@ -304,12 +275,6 @@ spec:
       max:
         cpu: "12"
         memory: "32Gi"
-      default:
-        cpu: "2"
-        memory: "4Gi"
-      defaultRequest:
-        cpu: "1"
-        memory: "2Gi"
     
     - type: Container
       min:
@@ -343,12 +308,6 @@ spec:
       max:
         cpu: "4"
         memory: "4Gi"
-      default:
-        cpu: "200m"
-        memory: "256Mi"
-      defaultRequest:
-        cpu: "100m"
-        memory: "128Mi"
     
     - type: Container
       min:
@@ -382,12 +341,6 @@ spec:
       max:
         cpu: "4"
         memory: "8Gi"
-      default:
-        cpu: "500m"
-        memory: "1Gi"
-      defaultRequest:
-        cpu: "250m"
-        memory: "512Mi"
     
     - type: Container
       min:

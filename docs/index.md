@@ -24,6 +24,12 @@ If you are new to Fluxibri, start here:
 | **[Reference](3_reference/)** | **Look it up**. APIs, CLI commands, and configuration specs. |
 | **[Explanation](4_explanation/)** | **Understand why**. Architecture, design choices, and concepts. |
 
+## 🎯 Popular Guides
+
+- **[Application Deployment Guide](2_how-to/deploy/Application_Deployment_Guide.md)** - Deploy apps with frontend access via Traefik Ingress
+- **[Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)** - Production-ready security configuration
+- **[Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)** - CPU/memory optimization strategies
+
 ## 🤝 For Contributors & Partners
 
 - **[Development](5_development/)**: Contributing guidelines, testing, and architecture plans.

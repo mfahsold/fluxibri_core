@@ -6,15 +6,8 @@
 # ============================================================
 # Flux System: Scoped Role (not cluster-admin)
 # Purpose: Deploy/reconcile resources in flux-system namespace only
+# NOTE: flux-system ServiceAccount already exists, we only define the role
 # ============================================================
-
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: flux-system
-  namespace: flux-system
-  labels:
-    fluxibri.ai/security: rbac-least-privilege
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
