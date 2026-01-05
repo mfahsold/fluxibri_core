@@ -342,3 +342,30 @@ DEFAULT_GO_PACKAGES := $(shell scripts/checks/go_changed_packages.sh 2>/dev/null
 ifeq ($(strip $(DEFAULT_GO_PACKAGES)),)
 DEFAULT_GO_PACKAGES := ./...
 endif
+
+# -------------------------------
+# Documentation & Feature Matrix
+# -------------------------------
+
+.PHONY: docs-feature-matrix docs-feature-matrix-html docs-feature-matrix-csv docs-competitive-quickref docs-all-formats
+
+docs-feature-matrix: ## Generate feature comparison matrix (Markdown)
+	@echo "📊 Generating feature comparison matrix (Markdown)..."
+	python3 scripts/generate-feature-matrix.py --format markdown > docs/3_reference/FEATURE_COMPARISON.md
+	@echo "✅ Generated: docs/3_reference/FEATURE_COMPARISON.md"
+
+docs-feature-matrix-html: ## Generate feature comparison matrix (HTML)
+	@echo "📊 Generating feature comparison matrix (HTML)..."
+	python3 scripts/generate-feature-matrix.py --format html > docs/3_reference/FEATURE_COMPARISON.html
+	@echo "✅ Generated: docs/3_reference/FEATURE_COMPARISON.html"
+
+docs-feature-matrix-csv: ## Generate feature comparison matrix (CSV)
+	@echo "📊 Generating feature comparison matrix (CSV)..."
+	python3 scripts/generate-feature-matrix.py --format csv > docs/3_reference/FEATURE_COMPARISON.csv
+	@echo "✅ Generated: docs/3_reference/FEATURE_COMPARISON.csv"
+
+docs-competitive-quickref: ## Open competitive quick reference (exec summary)
+	@less docs/3_reference/COMPETITIVE_QUICK_REFERENCE.md
+
+docs-all-formats: docs-feature-matrix docs-feature-matrix-html docs-feature-matrix-csv ## Generate all feature matrix formats
+	@echo "✅ All formats generated (Markdown, HTML, CSV)"
