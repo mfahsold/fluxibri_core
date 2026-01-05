@@ -105,20 +105,22 @@ vi docs/...
 
 **Essential Services (KISS - Minimal Stack):**
 ```
-Registry        → 192.168.1.12:5000 (artifacts)
+Registry        → 192.168.1.12:5000 (artifacts, TLS)
 Exo (Inference) → DaemonSet (distributed P2P)
 Kepler          → Energy monitoring (all nodes)
 Prometheus      → Metrics (15d retention)
 Grafana         → Dashboards
 Traefik         → Ingress (HTTP/HTTPS)
 CoreDNS         → Cluster DNS
-MCP Gateway     → Centralized AI agent integration (SOTA 2026)
+MCP Servers     → AI agent integration (5 servers: filesystem, fetch, git, sqlite, router)
 ```
 
 **Removed (SOTA - Eliminated Redundancy):**
 - ❌ KubeAI (replaced by Exo)
 - ❌ Ollama (replaced by Exo)
-- ❌ 25+ experimental deployments (consolidated to 6 core services)
+- ❌ MCP Gateway (replaced by direct stdio transport)
+- ❌ MCP Puppeteer (disabled - needs keepalive fix)
+- ❌ 25+ experimental deployments (consolidated to core services)
 
 ---
 
@@ -160,20 +162,29 @@ MCP Gateway     → Centralized AI agent integration (SOTA 2026)
 
 ## 🤖 AI Agent Integration (SOTA 2026)
 
-### MCP Servers - Official Anthropic Open Source
+### MCP Servers - Official Anthropic Open Source (Updated 2026-01-06)
 
 **Architecture:** Kubernetes-native microservices with stdio transport
 - **Connection:** Direct `kubectl exec -i` from AI agents to pods
 - **Transport:** stdio (stdin/stdout JSON-RPC)
 - **Protocol:** MCP v1.x (Official Anthropic specification)
-- **Backend Servers:** Official Anthropic MCP implementations (v0.6.3)
-  - `filesystem`: File read/write operations
-  - `fetch`: HTTP requests and web content
-  - `git`: Git repository operations
-  - `sqlite`: Database access and queries
-  - `puppeteer`: Browser automation and screenshots
+- **Backend Servers:** Official Anthropic MCP implementations
+  - Python servers: `python-servers-0.6.2` (fetch, git)
+  - TypeScript servers: `typescript-servers-0.6.2` (filesystem)
 
-**Deployment status (Jan 2026):** Filesystem (2 replicas), Fetch (3), Git (2) running via deploy/k3s/core/mcp-servers/ (kustomize). Multi-arch images built with deploy/k3s/core/mcp-servers/build-all-mcp-servers.sh and pushed to 192.168.1.12:5000/fluxibri/*.
+**Deployment Status (2026-01-06 - OPERATIONAL):**
+- ✅ **mcp-filesystem** (2/2 pods): 14 file operation tools (read, write, edit, list, search)
+- ✅ **mcp-fetch** (3/3 pods): HTTP GET/POST/HEAD requests, web content fetching
+- ✅ **mcp-git** (2/2 pods): Clone, status, log, commit operations
+- ✅ **mcp-router** (2/2 pods): Stdio proxy for advanced routing
+- ✅ **mcp-sqlite** (1/1 pod): Database queries and schema inspection
+- ❌ **mcp-puppeteer** (0 pods): Disabled - needs stdin keepalive fix (exits with code 0)
+- ❌ **mcp-gateway** (0 pods): Legacy HTTP gateway - deprecated in favor of stdio
+
+**Multi-Arch Build:** All servers built for linux/amd64 + linux/arm64 via BuildKit
+- Images: `192.168.1.12:5000/fluxibri/mcp-{filesystem,fetch,git}:latest`
+- Build script: `deploy/k3s/core/mcp-servers/build-all-mcp-servers.sh`
+- Registry: TLS-enabled with CA-signed certificates
 
 **Why stdio instead of HTTP:**
 - ✅ MCP protocol is **designed for stdio** (JSON-RPC over pipes)

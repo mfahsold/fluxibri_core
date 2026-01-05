@@ -1,0 +1,54 @@
+{
+  "mcp": {
+    "servers": {
+      "fluxibri-filesystem": {
+        "command": "kubectl",
+        "args": [
+          "exec",
+          "-i",
+          "deployment/mcp-filesystem",
+          "--",
+          "node",
+          "dist/index.js",
+          "/workspace"
+        ]
+      },
+      "fluxibri-fetch": {
+        "command": "kubectl",
+        "args": [
+          "exec",
+          "-i",
+          "deployment/mcp-fetch",
+          "--",
+          "python",
+          "-m",
+          "mcp_server_fetch"
+        ]
+      },
+      "fluxibri-git": {
+        "command": "kubectl",
+        "args": [
+          "exec",
+          "-i",
+          "deployment/mcp-git",
+          "--",
+          "python",
+          "-m",
+          "mcp_server_git"
+        ]
+      },
+      "fluxibri-sqlite": {
+        "command": "kubectl",
+        "args": [
+          "exec",
+          "-i",
+          "deployment/mcp-sqlite",
+          "--",
+          "python",
+          "-m",
+          "mcp_server_sqlite"
+        ]
+      }
+    }
+  }
+}

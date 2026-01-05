@@ -21,7 +21,26 @@ All notable changes to this project will be documented in this file.
   - Python servers (fetch, git): `python-servers-0.6.2`
   - TypeScript servers (filesystem): `typescript-servers-0.6.2`
 - Root cause: Anthropic MCP repository uses separate tags for Python vs TypeScript implementations
-- Impact: Unblocks deployment of remaining 6 MCP servers (filesystem, fetch, git, sqlite, puppeteer, router)
+- Impact: Unblocked deployment of remaining 6 MCP servers (filesystem, fetch, git, sqlite, puppeteer, router)
+
+### Added
+- **VS Code MCP Integration:** Complete configuration files for:
+  - GitHub Copilot (`examples/vscode-copilot-mcp-config.json`)
+  - Claude/Cline (`examples/cline_mcp_settings.json`)
+  - Cursor/Codex (`examples/cursor-mcp-config.json`)
+- **Documentation:** Comprehensive integration guide at `docs/2_how-to/deploy/VS_Code_MCP_Integration.md`
+- **Test Script:** `deploy/k3s/core/mcp-servers/test-integration.sh` for MCP server validation
+
+### Deployed
+- **mcp-filesystem:** 2 replicas, 14 file operation tools (multi-arch: amd64+arm64)
+- **mcp-fetch:** 3 replicas, HTTP/web content tools
+- **mcp-git:** 2 replicas, git repository operations
+- **mcp-sqlite:** 1 replica, database queries
+- **mcp-router:** 2 replicas, stdio proxy
+
+### Removed
+- **mcp-gateway:** Scaled to 0 (legacy HTTP gateway deprecated in favor of stdio transport)
+- **mcp-puppeteer:** Scaled to 0 (needs stdin keepalive fix, exits with code 0)
 
 ## [2026-01-06] - Multi-Architecture Exo Support (AMD64 + ARM64)
 
