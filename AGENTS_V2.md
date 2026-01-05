@@ -122,6 +122,18 @@ MCP Gateway     → Centralized AI agent integration (SOTA 2026)
 
 ---
 
+## 📊 Operational Baseline (January 2026)
+
+- Cluster footprint: ~60 pods, lean stack only (registry, traefik, coredns, exo, monitoring, kepler, registry, tekton, netbird).
+- Storage: Crisis resolved; ~248GB freed across nodes; all nodes healthy, control-plane (192.168.1.12) at ~62% (monitor headroom).
+- Maintenance: Weekly cleanup CronJob and node baseline DaemonSet deployed (deploy/k3s/iac/cleanup-cronjob.yaml, deploy/k3s/iac/node-baseline-daemonset.yaml); deep-scan and harmonize scripts in scripts/ops/ for manual runs.
+- Maintenance scripts: Use scripts/ops/deep-cleanup-scan.sh for forensic disk scans and scripts/ops/harmonize-cluster-packages.sh for package baseline; avoid new one-off scripts.
+- Performance: CPU/mem/disk benchmarks within expected ranges (see OPTIMIZATION_COMPLETE baseline now reflected here); no critical bottlenecks.
+- Security: Hardening module applied (deploy/k3s/security/*); audit logging requires control-plane systemd edit with kube-apiserver args (see docs/3_reference/K3S_HARDENING_GUIDE.md#step-2-enable-k3s-audit-logging).
+- DRY/KISS: Single-source config in deploy/k3s/config-global.yaml; consolidated deploy/k3s/Makefile is the entry point for deploy/build/health.
+
+---
+
 ## 🤖 AI Agent Integration (SOTA 2026)
 
 ### MCP Servers - Official Anthropic Open Source
@@ -136,6 +148,8 @@ MCP Gateway     → Centralized AI agent integration (SOTA 2026)
   - `git`: Git repository operations
   - `sqlite`: Database access and queries
   - `puppeteer`: Browser automation and screenshots
+
+**Deployment status (Jan 2026):** Filesystem (2 replicas), Fetch (3), Git (2) running via deploy/k3s/core/mcp-servers/ (kustomize). Multi-arch images built with deploy/k3s/core/mcp-servers/build-all-mcp-servers.sh and pushed to 192.168.1.12:5000/fluxibri/*.
 
 **Why stdio instead of HTTP:**
 - ✅ MCP protocol is **designed for stdio** (JSON-RPC over pipes)
@@ -697,6 +711,10 @@ vi AGENTS.md
 
 # 4. Update copilot instructions (if workflows changed)
 vi .github/copilot-instructions.md
+
+# 5. Keep single-source docs only
+#    - Canonical locations: see docs/5_development/Documentation_Sources.md
+#    - Fold ad-hoc status markdown into the canonical doc; archive superseded files under docs/7_archive/ with a date suffix.
 
 # 5. Archive old docs (if superseded)
 mv docs/old.md docs/7_archive/old_2026-01-06.md

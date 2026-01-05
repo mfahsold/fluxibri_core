@@ -10,6 +10,8 @@ updated: 2026-01-06
 **Source:** Official Anthropic MCP Servers Repository
 **Servers:** Filesystem, Fetch, Git (3 core servers for Fluxibri cluster)
 
+**Current deployment (Jan 2026):** Filesystem (2 replicas), Fetch (3), Git (2) in namespace `mcp-servers`; images built multi-arch with `deploy/k3s/core/mcp-servers/build-all-mcp-servers.sh` and pushed to `192.168.1.12:5000/fluxibri/*`.
+
 ## Quick Start
 
 ```bash
@@ -36,6 +38,8 @@ kubectl get svc -n mcp-servers
 | **Filesystem** | TypeScript/Node.js | 3000 | 2 | Secure file system operations |
 | **Fetch** | Python 3.11 | 5000 | 3 | Web content fetching & markdown conversion |
 | **Git** | Python 3.11 | 5001 | 2 | Git repository operations |
+
+Resource requests/limits (current): Filesystem (100m/256Mi req, 500m/1Gi limit), Fetch (200m/512Mi req, 1000m/2Gi limit), Git (300m/512Mi req, 1500m/2Gi limit); see deploy/k3s/core/mcp-servers/*.yaml.
 
 ### Namespace & RBAC
 

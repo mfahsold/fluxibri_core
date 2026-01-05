@@ -6,6 +6,7 @@ applyTo: "**/*.{go,py,sh}"
 ## Copilot & AI Agent Instructions for Fluxibri
 
 Use this as a concise, project-specific cheat sheet for AI assistants working in this repo. The canonical, always-up-to-date rules live in `AGENTS_V2.md`.
+Single source of truth for docs: see `docs/5_development/Documentation_Sources.md`; fold ad-hoc status markdown into the canonical doc and archive superseded files under `docs/7_archive/` with a date suffix.
 
 ## 👤 Your Role & Context
 

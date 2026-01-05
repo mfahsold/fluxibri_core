@@ -434,10 +434,10 @@ kubectl apply -f deploy/k3s/security/rbac-restricted.yaml
 
 ### Step 2: Enable K3s Audit Logging
 
-**On control-plane node** (raspillm8850):
+**On the control-plane node (192.168.1.12):**
 ```bash
 # 1. Create audit policy
-sudo tee /etc/rancher/k3s/audit-policy.yaml > /dev/null <<'EOF'
+sudo tee /etc/rancher/k3s/kubernetes-audit-policy.yaml > /dev/null <<'EOF'
 apiVersion: audit.k8s.io/v1
 kind: Policy
 rules:
@@ -448,18 +448,22 @@ rules:
   - level: Metadata
 EOF
 
-# 2. Edit K3s config
-sudo vi /etc/rancher/k3s/k3s.yaml
-# Add under server section:
-# audit-policy-file: /etc/rancher/k3s/audit-policy.yaml
-# audit-log-path: /var/log/k3s-audit.log
-# audit-log-maxage: 30
+# 2. Add kube-apiserver flags to k3s systemd unit
+sudo vi /etc/systemd/system/k3s.service
+# Append after '--write-kubeconfig-mode' '644':
+# --kube-apiserver-arg=audit-policy-file=/etc/rancher/k3s/kubernetes-audit-policy.yaml \
+# --kube-apiserver-arg=audit-log-path=/var/log/kubernetes/audit.log \
+# --kube-apiserver-arg=audit-log-maxage=15 \
+# --kube-apiserver-arg=audit-log-maxbackup=10 \
+# --kube-apiserver-arg=audit-log-maxsize=100
 
-# 3. Restart K3s
+# 3. Reload systemd and restart K3s
+sudo systemctl daemon-reload
 sudo systemctl restart k3s
 
-# 4. Verify
-tail -f /var/log/k3s-audit.log | jq '.'
+# 4. Verify logs are written
+sudo tail -f /var/log/kubernetes/audit.log | head
+# Expect JSON with "apiVersion":"audit.k8s.io/v1"
 ```
 
 ### Step 3: Enable Secrets Encryption (Optional - High Security)
