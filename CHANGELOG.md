@@ -40,23 +40,30 @@ All notable changes to this project will be documented in this file.
   - Auto-refresh: 10s, last 1 hour window
   - Tags: mcp, fluxibri, ai-agents
 
-### Removed: Aggressive Repository Cleanup (17+ Items Archived)
-- **pkg/ subdirectories:** `pkg/apifetcher`, `pkg/contexttree` → `archive/pkg_unused_2026-01-06/`
-  - Reason: 0-1 references only (self-imports), cmd counterparts already archived
-  
-- **infra/ systemd services:** 5 files → `archive/infra_unused_2026-01-06/`
-  - `context-builder.service`, `hardware-inventory.{cron,service,timer}`, `hardware.yaml`
-  - Reason: cmd/context_builder, cmd/hardware-inventory archived in previous session
+### Removed: Aggressive Repository Cleanup (46+ Items Archived/Deleted)
 
-- **scripts/ for deleted services:** 7 items → `scripts/archive/deleted_services_2026-01-06/`
-  - `scripts/kubeai/` directory (4 files), `scripts/k3s/install_tekton.sh`
-  - `scripts/cluster/cleanup_kubeai_orphans.sh`, `scripts/ops/deploy_kubeai.sh`
-  - `scripts/ops/verify_*_kubeai*.sh` (3 scripts)
-  - Reason: kubeai-system, tekton-builds namespaces deleted
+**Cluster Namespaces Deleted (6 total):**
+- `flux-system` (GitOps controllers, 6 deployments scaled to 0)
+- `cert-manager` (3 deployments, replaced by TLS)
+- `headscale` (VPN not in use)
+- `zrok` (inactive deployment)
+- `tekton-builds` (empty namespace)
+- `kubeai-system` (7 exo-node pods, replaced by exo in default)
 
-- **docs/ experimental design:** `docs/4_explanation/architecture/HETEROGENEOUS_SWARM_DESIGN.md`
-  - Moved to: `docs/7_archive/HETEROGENEOUS_SWARM_DESIGN_2025-11-10.md`
-  - Reason: 14+ references to deleted kubeai-system namespace, vLLM (replaced by Exo)
+**Cluster Deployments Deleted (10+):**
+- `monitoring/kube-prometheus-stack-grafana`, `operator` (old stack, replaced)
+- `default/searxng`, `qwen-image-layered` (0 replicas, unused)
+- 24 failed pods removed (ImagePullBackOff, Init errors, orphaned svclb)
+
+**Repository Items Archived:**
+- **pkg/ subdirectories:** `pkg/apifetcher`, `pkg/contexttree` → `archive/pkg_unused_2026-01-06/` (0-1 references)
+- **cmd/ services:** 9 unused → `archive/cmd_unused_2026-01-06/` (no cluster deployments)
+  - apifetcher, ask, context_builder, context_ingest, embed_server, hardware-monitor, hardware_inventory, retriever, voice_service
+- **cmd/experimental/:** 15 experimental subprojects → `archive/experimental_2026-01-06/`
+- **deploy/k3s/ directories:** 7 archived → `docs/7_archive/` (flux-system, zrok, kubeai, tekton, registry-secure, debug, experimental)
+- **infra/ systemd services:** 5 files → `archive/infra_unused_2026-01-06/` (context-builder, hardware-inventory)
+- **scripts/ for deleted services:** 7 items → `scripts/archive/deleted_services_2026-01-06/` (kubeai, tekton)
+- **docs/ experimental design:** 1 doc → `docs/7_archive/HETEROGENEOUS_SWARM_DESIGN_2025-11-10.md` (14+ kubeai-system refs)
 
 ### Fixed: third_party References (Pending Cleanup)
 - **Audit Results:** 199 references to deleted `third_party/` directory
