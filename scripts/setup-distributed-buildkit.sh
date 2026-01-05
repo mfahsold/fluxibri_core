@@ -12,9 +12,9 @@ echo "║     Fluxibri Distributed Buildkit Setup (All Nodes)            ║"
 echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
 
-# Node configuration: IP:hostname:primary-arch:secondary-arch
+# Node configuration: IP:hostname[:ssh-user]:platforms
 declare -A NODES=(
-  ["192.168.1.15"]="jetson-builder:arm64"
+  ["192.168.1.15"]="jetson-builder:codeaijetson:arm64"
   ["192.168.1.16"]="amd-gpu-builder:amd64"
   ["192.168.1.237"]="laptop-builder:amd64,arm64"
   ["192.168.1.37"]="x86-builder:amd64"
@@ -39,12 +39,19 @@ echo "[2/5] Installing buildkit on all nodes..."
 for ip in "${!NODES[@]}"; do
   host_info="${NODES[$ip]}"
   hostname="${host_info%%:*}"
-  arch="${host_info#*:}"
+  remainder="${host_info#*:}"
+  ssh_user="${remainder%%:*}"
+  if [[ "$remainder" == *":"*"" ]]; then
+    arch="${remainder#*:}"
+  else
+    ssh_user="codeai"
+    arch="$remainder"
+  fi
   
   echo ""
   echo "  Installing on $hostname ($ip, arch: $arch)..."
   
-  ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no codeai@$ip << 'EOF' 2>/dev/null || echo "  ⚠️  Installation failed, continuing..."
+  ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no ${ssh_user}@$ip << EOF 2>/dev/null || echo "  ⚠️  Installation failed, continuing..."
     # Determine architecture
     ARCH=$(uname -m)
     if [ "$ARCH" = "aarch64" ]; then
@@ -72,6 +79,23 @@ for ip in "${!NODES[@]}"; do
     fi
     
     echo "    ✅ buildkit installed ($(buildctl version))"
+
+    # Ensure buildkitd is running and socket is reachable
+    if ! getent group docker >/dev/null; then
+      sudo groupadd docker >/dev/null 2>&1 || true
+    fi
+    sudo usermod -aG docker ${ssh_user} >/dev/null 2>&1 || true
+
+    sudo pkill -f "buildkitd" >/dev/null 2>&1 || true
+    sudo mkdir -p /run/buildkit
+    sudo sh -c 'nohup buildkitd --addr unix:///run/buildkit/buildkitd.sock --group docker >/var/log/buildkitd.log 2>&1 &'
+    sleep 1
+    if [ ! -S /run/buildkit/buildkitd.sock ]; then
+      echo "    ⚠️  buildkitd socket missing after start attempt"
+    else
+      sudo chgrp docker /run/buildkit/buildkitd.sock >/dev/null 2>&1 || true
+      sudo chmod 660 /run/buildkit/buildkitd.sock >/dev/null 2>&1 || true
+    fi
 EOF
 done
 
@@ -88,7 +112,14 @@ FIRST_NODE=true
 for ip in "${!NODES[@]}"; do
   host_info="${NODES[$ip]}"
   hostname="${host_info%%:*}"
-  platforms="${host_info#*:}"
+  remainder="${host_info#*:}"
+  ssh_user="${remainder%%:*}"
+  if [[ "$remainder" == *":"*"" ]]; then
+    platforms="${remainder#*:}"
+  else
+    ssh_user="codeai"
+    platforms="$remainder"
+  fi
   
   echo "  Adding $hostname ($ip) with platforms: $platforms..."
   
@@ -96,8 +127,7 @@ for ip in "${!NODES[@]}"; do
     docker buildx create \
       --name distributed-builder \
       --node "$hostname" \
-      --buildkitd-flags "--allow-insecure-entitlement security.insecure" \
-      ssh://codeai@${ip}:22 \
+      ssh://${ssh_user}@${ip}:22 \
       --platform "linux/$platforms" \
       2>/dev/null || echo "  ⚠️  Could not add as primary node"
     FIRST_NODE=false
@@ -106,8 +136,7 @@ for ip in "${!NODES[@]}"; do
       --name distributed-builder \
       --append \
       --node "$hostname" \
-      --buildkitd-flags "--allow-insecure-entitlement security.insecure" \
-      ssh://codeai@${ip}:22 \
+      ssh://${ssh_user}@${ip}:22 \
       --platform "linux/$platforms" \
       2>/dev/null || echo "  ⚠️  Could not add as secondary node"
   fi

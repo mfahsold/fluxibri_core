@@ -15,6 +15,27 @@ updated: 2026-01-06
 
 ---
 
+## Quickstart (humans & AI agents)
+
+1) Ensure SSH access to all builders (key-based). Node tuple format now supports optional SSH user: `IP:hostname[:ssh-user]:platforms`.
+2) Edit `scripts/setup-distributed-buildkit.sh` if you need non-default SSH users (e.g., jetson uses `codeaijetson`).
+3) Run setup and capture logs:
+  ```bash
+  bash scripts/setup-distributed-buildkit.sh | tee output/logs/distributed-buildkit-setup.log
+  ```
+4) Validate builder health:
+  ```bash
+  docker buildx ls
+  docker buildx inspect distributed-builder --bootstrap
+  curl -s http://192.168.1.12:5000/v2/_catalog
+  ```
+5) Build/push multi-arch:
+  ```bash
+  docker buildx build --platform linux/amd64,linux/arm64 \
+    -t 192.168.1.12:5000/<image>:latest --push .
+  ```
+6) If a node shows “waiting for connection”, re-run the setup; the script now restarts buildkitd, fixes socket perms, and adds SSH users to the docker group.
+
 ## Architecture Overview
 
 ```
