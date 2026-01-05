@@ -1,0 +1,146 @@
+---
+# Pod Security Standards (PSS) Enforcement
+# Kubernetes native replacement for PSPs (deprecated in K8s 1.25+)
+# Reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+
+# Default: Enforce "restricted" policy cluster-wide
+# Override per-namespace as needed for legacy workloads
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    fluxibri.ai/component: core
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: latest
+  annotations:
+    description: "Default namespace - restricted pod security policy"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-public
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-node-lease
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Logging namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: logging
+  labels:
+    fluxibri.ai/component: observability
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Monitoring namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    fluxibri.ai/component: observability
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Secrets namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: secrets
+  labels:
+    fluxibri.ai/component: security
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Registry namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: registry
+  labels:
+    fluxibri.ai/component: infrastructure
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Exo (Inference) namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: exo
+  labels:
+    fluxibri.ai/component: inference
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# MCP namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp
+  labels:
+    fluxibri.ai/component: ai-agents
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Montage-AI namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: montage-ai
+  labels:
+    fluxibri.ai/component: applications
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Apps namespace: enforce strict security
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apps
+  labels:
+    fluxibri.ai/component: applications
+    fluxibri.ai/security: pss-enforced
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
