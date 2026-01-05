@@ -14,6 +14,73 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-05] - P0 Infrastructure Hardening: Audit Logging + Secrets Encryption
+
+### Added: Production Security & Compliance (CIS Kubernetes Benchmark v1.9)
+- **Kubernetes Audit Logging (CIS 1.2.22):** `deploy/k3s/core/audit/`
+  - Complete audit policy (16 rules covering secrets, RBAC, pods, deployments)
+  - Loki backend for centralized log aggregation (15-day retention)
+  - Promtail DaemonSet for log shipping (control plane node only)
+  - Audit log levels: RequestResponse (secrets), Request (workloads), Metadata (read-ops)
+  - Coverage: Authentication, authorization, resource modifications, kubectl exec/attach
+  
+- **Secrets Encryption Verification (CIS 1.2.35):** `scripts/ops/verify-secrets-encryption.sh`
+  - Automated etcd encryption validation (checks if secrets stored encrypted)
+  - K3s v1.34+ encryption detection (default enabled)
+  - Test secret creation + etcd plaintext check
+  - Key rotation procedure documentation
+  - Manual verification commands for deep inspection
+  
+- **Audit Logging Setup Automation:** `scripts/ops/enable-k3s-audit-logging.sh`
+  - Deploy Loki audit backend (StatefulSet + 10Gi PVC)
+  - Copy audit policy to control plane node
+  - Configure K3s API server flags (--kube-apiserver-arg=audit-*)
+  - Deploy Promtail log shipper (DaemonSet on control plane)
+  - Validation checklist (Loki queries, Grafana dashboard)
+
+### Documentation: Security Reference Guides
+- **Secrets Encryption Guide:** `docs/3_reference/Secrets_Encryption_Guide.md`
+  - K3s default encryption (v1.34+) explanation
+  - Explicit EncryptionConfiguration for advanced control
+  - Key rotation procedure (annual + emergency)
+  - etcd backup security best practices
+  - Compliance checklists (CIS 1.2.35, NSA/CISA hardening)
+  - Troubleshooting guide (plaintext detection, key rotation issues)
+
+### Planning: Content Strategy & Blog Outlines
+- **Blog Post #1 Outline:** `docs/6_business/blog-drafts/01-why-we-built-fluxibri.md`
+  - Target: 2,000 words, publish Week 5 (January 15, 2026)
+  - Structure: Problem (AWS cost $122K/year) → Solutions evaluated (Ollama, KubeAI, vLLM) → Fluxibri architecture → Results (89% cost savings, 7x latency improvement)
+  - SEO keywords: "distributed inference kubernetes", "multi-GPU orchestration", "Ollama alternative"
+  - Target audience: AI/ML engineers, startup CTOs, research lab directors
+  - Publishing checklist: Fact-check benchmarks, peer review, social media assets
+  
+- **Q1 2026 Roadmap:** `docs/6_business/Q1_2026_INFRASTRUCTURE_CONTENT_ROADMAP.md`
+  - Phase 1 (Weeks 1-4): Infrastructure stabilization (P0/P1/P2 priorities)
+  - Phase 2 (Weeks 5-8): Content strategy (3 blogs, 2 videos, 3 conference CFPs)
+  - Phase 3 (Weeks 5-8): Competitive analysis (feature matrix, positioning map)
+  - 4 parallel tracks: Infrastructure, Content, Community, Product
+  - Success metrics: 95/100 CIS score, 1,000 GitHub stars, cgpu integration
+
+- **Competitive Analysis:** `docs/6_business/DETAILED_COMPETITIVE_ANALYSIS.md`
+  - Deep-dive: Ollama, KubeAI, vLLM, AWS SageMaker (strengths, weaknesses, battle scenarios)
+  - Market segmentation: Research labs, startups, enterprises, edge/IoT ($1.6B SAM)
+  - Positioning map: Fluxibri = High performance + Low cost + Multi-GPU heterogeneity
+  - Strategic responses per competitor (Ollama: "for teams", KubeAI: co-exist, vLLM: integrate)
+  - Market trends: Multi-GPU adoption, AI agents, edge AI, cost sensitivity post-bubble
+
+### Changed: Todo List Management
+- Implemented todo tracking for P0 infrastructure hardening (6 tasks)
+- Parallel tracking: Infrastructure (P0/P1) + Content planning (Blog #1/#2/#3)
+- Status: Audit logging (completed), Secrets encryption (in-progress), Backup testing (not-started)
+
+### Progress: CIS Kubernetes Benchmark Compliance
+- **Before:** 92/100 (P0 missing: audit logs, backup testing, encryption validation)
+- **After P0 completion (estimated):** 95/100 (audit logs deployed, encryption verified)
+- **Remaining:** Backup restoration testing (P0), PodDisruptionBudgets (P1), capacity planning (P1)
+
+---
+
 ## [2026-01-06] - Developer Deployment Guide + Hetzner Backup + CI/CD Automation
 
 ### Added: Developer-Focused Deployment Documentation
