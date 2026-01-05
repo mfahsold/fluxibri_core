@@ -28,6 +28,9 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         fsGroup: 10001
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: loki
         image: grafana/loki:2.9.3
@@ -37,11 +40,18 @@ spec:
         - name: http
           containerPort: 3100
           protocol: TCP
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
         volumeMounts:
         - name: config
           mountPath: /etc/loki
         - name: storage
           mountPath: /loki
+        - name: wal
+          mountPath: /wal
         resources:
           requests:
             cpu: 100m
@@ -66,6 +76,8 @@ spec:
       - name: storage
         persistentVolumeClaim:
           claimName: audit-logs
+      - name: wal
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
