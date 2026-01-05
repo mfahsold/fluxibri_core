@@ -26,6 +26,12 @@ registry:
     comfyui: "192.168.1.12:5000/comfyui"
     n8n: "192.168.1.12:5000/n8n"
     openwebui: "192.168.1.12:5000/open-webui"
+    # MCP Servers (Official Anthropic)
+    mcp_filesystem: "192.168.1.12:5000/fluxibri/mcp-filesystem"
+    mcp_fetch: "192.168.1.12:5000/fluxibri/mcp-fetch"
+    mcp_git: "192.168.1.12:5000/fluxibri/mcp-git"
+    mcp_sqlite: "192.168.1.12:5000/fluxibri/mcp-sqlite"
+    mcp_puppeteer: "192.168.1.12:5000/fluxibri/mcp-puppeteer"
 
 # =============================================================================
 # Cluster Network Configuration (SINGLE SOURCE OF TRUTH)
@@ -75,6 +81,22 @@ cluster:
   clusterDomain: "cluster.local"
   serviceCIDR: "10.43.0.0/16"
   podCIDR: "10.42.0.0/16"
+  
+  # Service ports (SOTA - canonical port assignments)
+  services:
+    mcp:
+      router: 8200
+      filesystem: 3000
+      fetch: 5000
+      git: 5001
+      sqlite: 3003
+      puppeteer: 3004
+    exo:
+      api: 8000
+      metrics: 9090
+    prometheus: 9090
+    grafana: 3000
+    kepler: 8888
 
 # =============================================================================
 # Resource Defaults (DRY - consistent across all services)

@@ -126,21 +126,23 @@ MCP Gateway     → Centralized AI agent integration (SOTA 2026)
 
 ### MCP Servers - Official Anthropic Open Source
 
-**Architecture:** Microservices pattern with dedicated MCP servers
-- **Router URL:** `http://mcp-router.default.svc.cluster.local:8200`
-- **Backend Servers:** Official Anthropic MCP implementations
+**Architecture:** Kubernetes-native microservices with stdio transport
+- **Connection:** Direct `kubectl exec -i` from AI agents to pods
+- **Transport:** stdio (stdin/stdout JSON-RPC)
+- **Protocol:** MCP v1.x (Official Anthropic specification)
+- **Backend Servers:** Official Anthropic MCP implementations (v0.6.3)
   - `filesystem`: File read/write operations
   - `fetch`: HTTP requests and web content
   - `git`: Git repository operations
   - `sqlite`: Database access and queries
   - `puppeteer`: Browser automation and screenshots
 
-**Why This Approach:**
-- ✅ Maintained by Anthropic (security, stability)
-- ✅ Independent scaling per server
-- ✅ Failure isolation (one server crash doesn't break others)
-- ✅ Kubernetes-native (Deployments, Services, auto-restart)
-- ✅ No custom gateway complexity
+**Why stdio instead of HTTP:**
+- ✅ MCP protocol is **designed for stdio** (JSON-RPC over pipes)
+- ✅ Native transport - no HTTP translation layer needed
+- ✅ Simple, fast, reliable - leverages existing kubectl
+- ✅ Kubernetes-native - no custom gateway maintenance
+- ❌ HTTP wrappers add complexity, latency, protocol mismatch
 
 ### Supported AI Agents
 
@@ -192,9 +194,20 @@ Scaling: Independent per-server (each runs in own pods)
   "github.copilot.advanced": {
     "mcp": {
       "servers": {
-        "fluxibri": {
-          "url": "http://mcp-router.default.svc.cluster.local:8200",
-          "description": "Fluxibri MCP Router (Official Anthropic Servers)"
+        "fluxibri-filesystem": {
+          "command": "kubectl",
+          "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"],
+          "description": "Fluxibri filesystem access (workspace)"
+        },
+        "fluxibri-fetch": {
+          "command": "kubectl",
+          "args": ["exec", "-i", "deployment/mcp-fetch", "--", "python", "-m", "mcp_server_fetch"],
+          "description": "Fluxibri web fetch"
+        },
+        "fluxibri-git": {
+          "command": "kubectl",
+          "args": ["exec", "-i", "deployment/mcp-git", "--", "python", "-m", "mcp_server_git"],
+          "description": "Fluxibri git operations"
         }
       }
     }
@@ -207,15 +220,17 @@ Scaling: Independent per-server (each runs in own pods)
 ```json
 {
   "mcpServers": {
-    "fluxibri": {
-      "command": "curl",
-      "args": [
-        "-X", "POST",
-        "http://mcp-router.default.svc.cluster.local:8200/mcp",
-        "-H", "Content-Type: application/json",
-        "-d", "@-"
-      ],
-      "disabled": false
+    "fluxibri-filesystem": {
+      "command": "kubectl",
+      "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"]
+    },
+    "fluxibri-fetch": {
+      "command": "kubectl",
+      "args": ["exec", "-i", "deployment/mcp-fetch", "--", "python", "-m", "mcp_server_fetch"]
+    },
+    "fluxibri-git": {
+      "command": "kubectl",
+      "args": ["exec", "-i", "deployment/mcp-git", "--", "python", "-m", "mcp_server_git"]
     }
   }
 }
@@ -227,8 +242,9 @@ Scaling: Independent per-server (each runs in own pods)
 {
   "mcp": {
     "servers": {
-      "fluxibri": {
-        "url": "http://mcp-router.default.svc.cluster.local:8200"
+      "fluxibri-filesystem": {
+        "command": "kubectl",
+        "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"]
       }
     }
   }
@@ -238,22 +254,27 @@ Scaling: Independent per-server (each runs in own pods)
 ### Testing MCP Servers
 
 ```bash
-# Check router health
+# Check router health (informational only)
 curl http://mcp-router.default.svc.cluster.local:8200/health
+# Output: {"status":"healthy","backends":["filesystem","fetch","git","sqlite","puppeteer"]}
 
 # List all MCP server pods
-kubectl get pods -l app=mcp-*
+kubectl get pods -l fluxibri.ai/component=mcp
 
-# Check server status
-for server in filesystem fetch git sqlite; do
-  echo "=== $server ===="
-  kubectl logs -l app=mcp-$server --tail=5
-done
+# Manual stdio test (filesystem)
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
+  kubectl exec -i deployment/mcp-filesystem -- node dist/index.js /workspace
 
-# Test filesystem server
-curl -X POST http://mcp-filesystem.default.svc.cluster.local:3000/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"method": "resources/list", "params": {"path": "/"}}'
+# Manual stdio test (fetch)
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
+  kubectl exec -i deployment/mcp-fetch -- python -m mcp_server_fetch
+
+# Manual stdio test (git)
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
+  kubectl exec -i deployment/mcp-git -- python -m mcp_server_git
+
+# Smoke tests (automated)
+make -C deploy/k3s mcp-test
 ```
 
 ### Deployment

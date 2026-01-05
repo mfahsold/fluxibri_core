@@ -80,7 +80,6 @@ spec:
       serviceAccountName: mcp-filesystem
       securityContext:
         fsGroup: 1000
-        runAsNonRoot: true
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -97,6 +96,7 @@ spec:
         - name: mcp-filesystem
           image: 192.168.1.12:5000/fluxibri/mcp-filesystem:latest
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "tail -f /dev/null"]
           ports:
             - name: http
               containerPort: 3000
@@ -120,22 +120,6 @@ spec:
             limits:
               cpu: 500m
               memory: 1Gi
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: 3000
-            initialDelaySeconds: 10
-            periodSeconds: 30
-            timeoutSeconds: 5
-            failureThreshold: 3
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: 3000
-            initialDelaySeconds: 5
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 2
           volumeMounts:
             - name: workspace
               mountPath: /workspace

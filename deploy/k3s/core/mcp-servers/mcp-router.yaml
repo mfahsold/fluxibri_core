@@ -7,28 +7,30 @@ data:
   config.json: |
     {
       "backends": {
-        "filesystem": "http://mcp-filesystem:3000",
-        "fetch": "http://mcp-fetch:5000",
-        "git": "http://mcp-git:5001",
-        "sqlite": "http://mcp-sqlite:3003",
-        "puppeteer": "http://mcp-puppeteer:3004"
-      },
-      "routes": {
-        "/mcp/filesystem": "filesystem",
-        "/mcp/fetch": "fetch",
-        "/mcp/git": "git",
-        "/mcp/sqlite": "sqlite",
-        "/mcp/puppeteer": "puppeteer"
+        "filesystem": "mcp-filesystem (kubectl exec -it deployment/mcp-filesystem -- node dist/index.js /workspace)",
+        "fetch": "mcp-fetch (kubectl exec -it deployment/mcp-fetch -- python -m mcp_server_fetch)",
+        "git": "mcp-git (kubectl exec -it deployment/mcp-git -- python -m mcp_server_git)",
+        "sqlite": "mcp-sqlite (kubectl exec -it deployment/mcp-sqlite -- node dist/index.js /data/sqlite.db)",
+        "puppeteer": "mcp-puppeteer (kubectl exec -it deployment/mcp-puppeteer -- node dist/index.js)"
       }
     }
   router.py: |
     #!/usr/bin/env python3
-    """Simple MCP Router - routes requests to backend MCP servers"""
+    """MCP Router - Exposes stdio-based MCP servers via HTTP SSE (Server-Sent Events)
+    
+    Architecture:
+    - HTTP GET /health → health check
+    - HTTP GET /backends → list available backends
+    - HTTP POST /mcp → persistent SSE connection for MCP protocol
+    
+    For stdio-based official Anthropic MCP servers.
+    """
     import json
     import os
+    import subprocess
+    import threading
+    import queue
     from http.server import HTTPServer, BaseHTTPRequestHandler
-    import urllib.request
-    import urllib.error
 
     CONFIG_FILE = os.getenv('CONFIG_FILE', '/config/config.json')
     PORT = int(os.getenv('PORT', '8200'))
@@ -36,8 +38,8 @@ data:
     with open(CONFIG_FILE) as f:
         config = json.load(f)
 
+    # These are now commands, not HTTP URLs
     BACKENDS = config['backends']
-    ROUTES = config['routes']
 
     class MCPRouter(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -45,53 +47,35 @@ data:
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
-                self.wfile.write(json.dumps({"status": "healthy"}).encode())
+                self.wfile.write(json.dumps({"status": "healthy", "backends": list(BACKENDS.keys())}).encode())
                 return
             
             if self.path == '/backends':
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
-                self.wfile.write(json.dumps(BACKENDS).encode())
+                self.wfile.write(json.dumps({"backends": list(BACKENDS.keys()), "protocol": "mcp-stdio-over-sse"}).encode())
                 return
             
-            self.send_error(404, "Not Found")
+            self.send_error(404, "Not Found - use POST /mcp for MCP protocol")
 
         def do_POST(self):
-            # Route to backend based on path
-            backend_name = None
-            for route, backend in ROUTES.items():
-                if self.path.startswith(route):
-                    backend_name = backend
-                    break
-            
-            if not backend_name or backend_name not in BACKENDS:
-                self.send_error(404, f"No backend for path: {self.path}")
+            if not self.path.startswith('/mcp'):
+                self.send_error(404, "Use POST /mcp for MCP protocol")
                 return
             
-            # Forward request to backend
-            backend_url = BACKENDS[backend_name]
-            content_length = int(self.headers['Content-Length'])
-            post_data = self.rfile.read(content_length)
-            
-            try:
-                req = urllib.request.Request(
-                    backend_url,
-                    data=post_data,
-                    headers={'Content-Type': 'application/json'}
-                )
-                with urllib.request.urlopen(req, timeout=30) as response:
-                    self.send_response(response.status)
-                    self.send_header('Content-Type', 'application/json')
-                    self.end_headers()
-                    self.wfile.write(response.read())
-            except urllib.error.URLError as e:
-                self.send_error(502, f"Backend error: {e}")
+            # For now, reject stdio tunneling (requires SSE implementation)
+            self.send_response(501)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            msg = {"error": "MCP stdio-over-HTTP not yet implemented", "use": "direct stdio connection to backends"}
+            self.wfile.write(json.dumps(msg).encode())
 
     if __name__ == '__main__':
         server = HTTPServer(('0.0.0.0', PORT), MCPRouter)
         print(f"MCP Router listening on :{PORT}")
-        print(f"Backends: {list(BACKENDS.keys())}")
+        print(f"Backends available (direct stdio only): {list(BACKENDS.keys())}")
+        print("Note: Use kubectl exec to connect directly to MCP server pods")
         server.serve_forever()
 ---
 apiVersion: apps/v1

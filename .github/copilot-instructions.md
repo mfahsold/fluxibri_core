@@ -104,9 +104,10 @@ AI Agents → MCP Gateway → [Cluster Tools | Web Search | Filesystem | Inferen
   "github.copilot.advanced": {
     "mcp": {
       "servers": {
-        "fluxibri": {
-          "url": "http://mcp-router.default.svc.cluster.local:8200",
-          "description": "Fluxibri MCP Router"
+        "fluxibri-filesystem": {
+          "command": "kubectl",
+          "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"],
+          "description": "Fluxibri filesystem access"
         }
       }
     }
@@ -118,14 +119,9 @@ AI Agents → MCP Gateway → [Cluster Tools | Web Search | Filesystem | Inferen
 ```json
 {
   "mcpServers": {
-    "fluxibri": {
-      "command": "curl",
-      "args": [
-        "-X", "POST",
-        "http://mcp-router.default.svc.cluster.local:8200/mcp",
-        "-H", "Content-Type: application/json",
-        "-d", "@-"
-      ],
+    "fluxibri-filesystem": {
+      "command": "kubectl",
+      "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"],
       "disabled": false
     }
   }
@@ -137,8 +133,9 @@ AI Agents → MCP Gateway → [Cluster Tools | Web Search | Filesystem | Inferen
 {
   "mcp": {
     "servers": {
-      "fluxibri": {
-        "url": "http://mcp-router.default.svc.cluster.local:8200"
+      "fluxibri-filesystem": {
+        "command": "kubectl",
+        "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"]
       }
     }
   }

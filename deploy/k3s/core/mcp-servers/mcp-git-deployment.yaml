@@ -76,8 +76,8 @@ type: Opaque
 data:
   # Placeholder SSH private key - base64 encoded
   # To set actual SSH key: kubectl create secret generic mcp-git-credentials --from-file=ssh_key=~/.ssh/id_rsa -n default --dry-run=client -o yaml | kubectl apply -f -
-  ssh_key: "IyBQbGFjZWhvbGRlciAtIFNTSCBrZXkgYmFzZTY0IGVuY29kZWQgd2lsbCBiZSBzZXQgdmlhIGt1YmVjdGwgY3JlYXRlIHNlY3JldAo="
-  ssh_known_hosts: "Z2l0aHViLmNvbSBzc2gtcnNhIEFBQUFCM05..."
+  ssh_key: "cGxhY2Vob2xkZXI="
+  ssh_known_hosts: "cGxhY2Vob2xkZXI="
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -112,7 +112,6 @@ spec:
       serviceAccountName: mcp-git
       securityContext:
         fsGroup: 1000
-        runAsNonRoot: true
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -149,6 +148,7 @@ spec:
         - name: mcp-git
           image: 192.168.1.12:5000/fluxibri/mcp-git:latest
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "sleep infinity"]
           ports:
             - name: http
               containerPort: 5001
@@ -195,20 +195,16 @@ spec:
                 - python
                 - -c
                 - "import sys; sys.exit(0)"
-            initialDelaySeconds: 10
+            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 2
-          volumeMounts:
-            - name: workspace
-              mountPath: /workspace
-            - name: git-home
-              mountPath: /home/mcp
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
-            readOnlyRootFilesystem: false
+            runAsNonRoot: true
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
             capabilities:
               drop:
                 - ALL
