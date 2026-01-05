@@ -1,0 +1,21 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: kube-system
+
+resources:
+  - audit-log-volume.yaml
+  - loki-audit-backend.yaml
+
+configMapGenerator:
+  - name: kubernetes-audit-policy
+    files:
+      - kubernetes-audit-policy.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: audit-logging
+      app.kubernetes.io/part-of: fluxibri
+      app.kubernetes.io/managed-by: kustomize
+      fluxibri.ai/component: security
