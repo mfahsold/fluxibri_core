@@ -6,10 +6,5 @@ metadata:
   name: montage-ai
   namespace: montage-ai
 spec:
-  # Local insecure registry
-  image: 192.168.1.16:30500/montage-ai
-  interval: 1m
-  # Allow insecure HTTP registry
-  insecure: true
-  # Suspend scanning during maintenance
-  # suspend: false
+  # Correct registry URL (from config-global.yaml: registry.url)
+  image: 192.168.1.12:5000/montage-ai

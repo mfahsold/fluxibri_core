@@ -1,0 +1,20 @@
+---
+# Kustomize Patch: Fix Registry URL for Fluxibri Cluster
+# This patch overrides the incorrect registry URL without modifying upstream files
+# Issue: montage-ai uses 192.168.1.16:30500 instead of cluster standard 192.168.1.12:5000
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: montage-ai-web
+  namespace: montage-ai
+spec:
+  template:
+    spec:
+      containers:
+      - name: montage-ai
+        # Override image URL to use correct registry
+        # Upstream uses: 192.168.1.16:30500/montage-ai:latest
+        # Cluster standard: 192.168.1.12:5000/montage-ai:latest
+        image: 192.168.1.12:5000/montage-ai:latest
+        imagePullPolicy: IfNotPresent

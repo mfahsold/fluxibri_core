@@ -34,7 +34,7 @@ spec:
       restartPolicy: Always
       containers:
       - name: PLACEHOLDER_NAME
-        image: 192.168.1.12:5000/PLACEHOLDER_NAME:latest
+        image: $(REGISTRY_URL)CEHOLDER_NAME:latest
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080
@@ -225,31 +225,45 @@ data:
 
 ---
 # =============================================================================
-# Template 7: Ingress (Traefik)
+# Template 7: Ingress (Traefik with TLS)
 # =============================================================================
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: PLACEHOLDER_NAME
+  namespace: PLACEHOLDER_NAMESPACE
   labels:
     app.kubernetes.io/name: PLACEHOLDER_NAME
+    app.kubernetes.io/component: ingress
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    # Standard Kubernetes annotations
+    kubernetes.io/ingress.class: traefik
+    # Traefik-specific settings
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
+    # Timeout settings (5 minutes for long-running requests)
+    traefik.ingress.kubernetes.io/router.middlewares: default-timeout@kubernetescrd
+    # Prometheus monitoring
+    prometheus.io/probe: "true"
+    prometheus.io/path: "/health"
+    # Documentation
+    fluxibri.ai/documentation: "https://docs.fluxibri.ai/$(PLACEHOLDER_NAME)"
 spec:
   ingressClassName: traefik
+  tls:
+  - hosts:
+    - $(PLACEHOLDER_HOSTNAME)  # e.g., grafana.fluxibri.lan
+    secretName: fluxibri-wildcard-tls
   rules:
-  - host: PLACEHOLDER_NAME.fluxibri.lan
+  - host: $(PLACEHOLDER_HOSTNAME)
     http:
       paths:
       - path: /
         pathType: Prefix
         backend:
           service:
-            name: PLACEHOLDER_NAME
+            name: PLACEHOLDER_SERVICE_NAME
             port:
-              number: 8080
-  tls:
-  - hosts:
-    - PLACEHOLDER_NAME.fluxibri.lan
-    secretName: fluxibri-tls
+              number: PLACEHOLDER_PORT

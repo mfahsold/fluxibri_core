@@ -76,6 +76,7 @@ Build an optimized local cluster for AI inference and applications with:
 - Duplicate RBAC, ConfigMaps, Services across similar deployments
 - Keep experimental deployments in production directories
 - Duplicate documentation across multiple files
+- **Modify upstream deployment files directly** (will be overwritten)
 
 **✅ DO:**
 - Use Kustomize base + overlays for deployment variants
@@ -83,6 +84,30 @@ Build an optimized local cluster for AI inference and applications with:
 - Extract common patterns into base templates
 - Archive experiments to `archive/` directory
 - Consolidate docs, maintain single source per topic
+- **Use Kustomize patches for external integrations** (non-invasive)
+
+### 5. External Integration Pattern (SOTA 2026)
+
+When integrating external projects (e.g., montage-ai, customer apps):
+
+**Pattern: Non-Invasive Kustomize Patches**
+```yaml
+# kustomization.yaml
+images:
+  - name: upstream-registry.com/app  # Match upstream
+    newName: 192.168.1.12:5000/app   # Override to cluster standard
+
+patchesStrategicMerge:
+  - patches/fix-config.yaml           # Override incorrect values
+```
+
+**Benefits:**
+- ✅ Upstream files remain unmodified
+- ✅ External team can update freely
+- ✅ Cluster-specific fixes applied at deploy time
+- ✅ No merge conflicts on updates
+
+**See:** `deploy/k3s/montage-ai/` for reference implementation
 
 ---
 

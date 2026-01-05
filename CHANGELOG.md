@@ -14,6 +14,43 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06] - DRY Refactoring Wave 2: Ingress & Configuration Consolidation
+
+### Added
+- **External Integration Pattern (SOTA 2026):** Non-invasive Kustomize patches
+  - Created `deploy/k3s/montage-ai/patches/fix-registry-url.yaml`
+  - Pattern allows external teams to maintain their configs
+  - Cluster-specific overrides applied at deploy time (no merge conflicts)
+  - Documented in `AGENTS.md` § External Integration Pattern
+- **Feedback Document:** `FLUXIBRI_INTEGRATION_FEEDBACK.md` for external teams
+  - Clear issue descriptions with root cause analysis
+  - Recommended fixes and alternatives
+  - Environment-specific Kustomize overlay examples
+
+### Archived
+- **Duplicate Ingress Files (5 total):**
+  - Grafana: `ingress-grafana.yaml`, `ingress-grafana-nginx.yaml` (kept `monitoring-ingress.yaml`)
+  - Open WebUI: `open-webui-nginx-ingress.yaml` (kept Traefik-based `ingress-openwebui.yaml`)
+  - Legacy configs: `Makefile.old` → `docs/7_archive/legacy_makefiles_2026-01-06/`
+
+### Refactored
+- **Config Centralization:**
+  - Added `cluster.hostnames` section to `config-global.yaml` (10+ service DNS mappings)
+  - Added `deployments.replicas` defaults (single: 1, ha: 2, scaled: 3, daemonset: null)
+  - Removed hardcoded IPs from `base/templates.yaml` (3 occurrences → ConfigMap refs)
+- **Ingress Template Enhancement:**
+  - New Template 7 with standard labels, Prometheus annotations, TLS support
+  - Uses `$(PLACEHOLDER_HOSTNAME)` from config-global.yaml
+  - Timeout middleware, documentation links, monitoring probes
+- **DRY Metrics:**
+  - Before: 5 ingress files + hardcoded values in 3+ templates
+  - After: 2 canonical ingress files + reusable template + single config source
+  - Maintainability: 1 config change vs 8+ file updates
+
+### Documentation
+- Created `archive/ingress_consolidation_2026-01-06/README.md` with migration guide
+- Updated `config-global.yaml` with 70+ new DRY configuration values
+
 ## [2026-01-06] - DRY Refactoring & Configuration Consolidation
 
 ### Archived
