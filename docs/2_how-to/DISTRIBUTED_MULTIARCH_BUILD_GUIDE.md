@@ -18,6 +18,14 @@ updated: 2026-01-06
 ## Quickstart (humans & AI agents)
 
 1) Ensure SSH access to all builders (key-based). Node tuple format now supports optional SSH user: `IP:hostname[:ssh-user]:platforms`.
+   - Example (current cluster):
+     - 192.168.1.37 → x86-builder (codeai)
+     - 192.168.1.16 → amd-gpu-builder (codeai)
+     - 192.168.1.157 → esprimo-builder (codeai)
+     - 192.168.1.237 → laptop-builder (codeai)
+     - 192.168.1.17 → pi5-builder (codeai)
+     - 192.168.1.15 → jetson-builder (codeaijetson)
+     - 192.168.1.12 → control-plane-builder (codeai)
 2) Edit `scripts/setup-distributed-buildkit.sh` if you need non-default SSH users (e.g., jetson uses `codeaijetson`).
 3) Run setup and capture logs:
   ```bash
@@ -57,6 +65,14 @@ updated: 2026-01-06
   done
   ```
 - If only amd64 is needed, high load on the first amd64 node is expected; parallelize by splitting targets into separate buildx invocations.
+
+### Enforce native builders (current cluster state)
+- x86 binfmt for arm64 has been removed on 192.168.1.37 and 192.168.1.16, so arm64 layers schedule to ARM nodes (Pi/Jetson/control-plane).
+- Verify platforms reported per node:
+  ```bash
+  docker buildx ls
+  ```
+- If you re-enable binfmt later, rerun the uninstall commands above before multi-arch builds to keep ARM work native.
 
 ## Architecture Overview
 
