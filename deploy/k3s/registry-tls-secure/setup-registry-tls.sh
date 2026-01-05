@@ -3,7 +3,7 @@
 # Setup Docker Registry with proper TLS/HTTPS (K3s + Containerd compatible)
 # =============================================================================
 # This script:
-# 1. Generates proper self-signed TLS certificate for registry
+# 1. Generates a dedicated CA and signs a server certificate (proper X.509)
 # 2. Updates K3s registries.yaml on ALL 7 nodes with correct TLS config
 # 3. Configures Docker CLI for secure registry access
 # 4. Validates certificate chain
@@ -38,19 +38,18 @@ log_error() {
 }
 
 # =============================================================================
-# Phase 1: Generate proper TLS certificate
+# Phase 1: Generate CA + server TLS certificate
 # =============================================================================
 phase_generate_cert() {
-  log_info "Phase 1: Generating TLS certificate for registry..."
+  log_info "Phase 1: Generating CA + TLS certificate for registry..."
   
   mkdir -p /tmp/registry-tls-new
   cd /tmp/registry-tls-new
   
-  # Generate private key
-  openssl genrsa -out registry.key 2048 2>/dev/null
-  
-  # Create config for certificate
-  cat > cert.conf << CERTEOF
+  # Generate CA private key and certificate
+  openssl genrsa -out ca.key 4096 2>/dev/null
+
+  cat > ca.conf << CAEOF
 [req]
 default_bits       = 2048
 distinguished_name  = req_distinguished_name
@@ -65,14 +64,48 @@ organizationName       = Fluxibri
 organizationalUnitName = Infrastructure
 commonName             = $CERT_CN
 
-[v3_req]
-subjectAltName = @alt_names
-
 [v3_ca]
+basicConstraints = CA:TRUE
+keyUsage = keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always,issuer:always
+extendedKeyUsage = serverAuth, clientAuth
+CAEOF
+
+  openssl req -x509 -new -nodes -key ca.key -sha256 -days $CERT_VALIDITY_DAYS \
+    -out ca.crt -config ca.conf -subj "/CN=Fluxibri Registry CA/O=Fluxibri/C=DE" 2>/dev/null
+
+  # Generate server key
+  openssl genrsa -out registry.key 2048 2>/dev/null
+
+  # Create config for server certificate
+  cat > cert.conf << CERTEOF
+[req]
+default_bits       = 2048
+distinguished_name  = req_distinguished_name
+req_extensions     = v3_req
+
+[req_distinguished_name]
+countryName            = DE
+stateOrProvinceName    = Bavaria
+localityName           = Local
+organizationName       = Fluxibri
+organizationalUnitName = Infrastructure
+commonName             = $CERT_CN
+
+[v3_req]
 subjectAltName = @alt_names
 basicConstraints = CA:FALSE
 keyUsage = digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth, clientAuth
+
+[v3_server]
+subjectAltName = @alt_names
+basicConstraints = CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth, clientAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
 
 [alt_names]
 DNS.1 = $REGISTRY_DOMAIN
@@ -84,20 +117,19 @@ IP.1 = $REGISTRY_HOST
 IP.2 = 127.0.0.1
 CERTEOF
 
-  # Generate self-signed certificate
-  openssl req -new -x509 -days $CERT_VALIDITY_DAYS \
-    -key registry.key \
-    -out registry.crt \
-    -config cert.conf \
-    -subj "/CN=$CERT_CN/O=Fluxibri/C=DE" 2>/dev/null
+  # Generate CSR and sign with CA
+  openssl req -new -key registry.key -out registry.csr -config cert.conf -subj "/CN=$CERT_CN/O=Fluxibri/C=DE" 2>/dev/null
+  openssl x509 -req -in registry.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+    -out registry.crt -days $CERT_VALIDITY_DAYS -sha256 -extensions v3_server -extfile cert.conf 2>/dev/null
   
   # Verify certificate
   log_info "Certificate Details:"
   openssl x509 -in registry.crt -noout -text | grep -E "Subject:|Issuer:|Not Before|Not After|DNS:"
   
   log_info "✅ Certificate generated successfully"
-  log_info "   Key:  /tmp/registry-tls-new/registry.key"
-  log_info "   Cert: /tmp/registry-tls-new/registry.crt"
+  log_info "   CA:    /tmp/registry-tls-new/ca.crt"
+  log_info "   Key:   /tmp/registry-tls-new/registry.key"
+  log_info "   Cert:  /tmp/registry-tls-new/registry.crt"
 }
 
 # =============================================================================
@@ -124,22 +156,12 @@ phase_configure_nodes() {
 
 configs:
   "registry.fluxibri.lan:5000":
-    auth:
-      username: ""
-      password: ""
     tls:
-      cert_file: "/etc/rancher/k3s/registry-tls/registry.crt"
-      key_file: "/etc/rancher/k3s/registry-tls/registry.key"
-      ca_file: "/etc/rancher/k3s/registry-tls/registry.crt"
+      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
   
   "192.168.1.12:5000":
-    auth:
-      username: ""
-      password: ""
     tls:
-      cert_file: "/etc/rancher/k3s/registry-tls/registry.crt"
-      key_file: "/etc/rancher/k3s/registry-tls/registry.key"
-      ca_file: "/etc/rancher/k3s/registry-tls/registry.crt"
+      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
 
 mirrors:
   "registry.fluxibri.lan:5000":
@@ -168,6 +190,10 @@ sudo chown -R root:root $CERT_DIR
 sudo chmod 0700 $CERT_DIR
 
 # Copy certificates
+sudo tee $CERT_DIR/ca.crt > /dev/null << 'CAEOF'
+$(cat /tmp/registry-tls-new/ca.crt)
+CAEOF
+
 sudo tee $CERT_DIR/registry.crt > /dev/null << 'CERTEOF'
 $(cat /tmp/registry-tls-new/registry.crt)
 CERTEOF
@@ -178,7 +204,7 @@ KEYEOF
 
 # Set proper permissions
 sudo chmod 0600 $CERT_DIR/registry.key
-sudo chmod 0644 $CERT_DIR/registry.crt
+sudo chmod 0644 $CERT_DIR/registry.crt $CERT_DIR/ca.crt
 
 # Write registries.yaml
 sudo tee /etc/rancher/k3s/registries.yaml > /dev/null << 'REGEOF'
@@ -218,10 +244,10 @@ phase_configure_docker() {
   # Copy certificate to Docker daemon
   sudo mkdir -p /etc/docker/certs.d/registry.fluxibri.lan:5000
   sudo mkdir -p /etc/docker/certs.d/192.168.1.12:5000
-  
-  sudo cp /tmp/registry-tls-new/registry.crt \
+
+  sudo cp /tmp/registry-tls-new/ca.crt \
     /etc/docker/certs.d/registry.fluxibri.lan:5000/ca.crt
-  sudo cp /tmp/registry-tls-new/registry.crt \
+  sudo cp /tmp/registry-tls-new/ca.crt \
     /etc/docker/certs.d/192.168.1.12:5000/ca.crt
   
   # Configure Docker daemon
@@ -295,7 +321,7 @@ main() {
   echo "📋 Summary:"
   echo "   Registry:    https://$REGISTRY_DOMAIN:$REGISTRY_PORT"
   echo "   Address:     https://$REGISTRY_HOST:$REGISTRY_PORT"
-  echo "   Certificate: Self-signed, valid for $CERT_VALIDITY_DAYS days"
+  echo "   Certificate: CA-signed (local CA), valid for $CERT_VALIDITY_DAYS days"
   echo "   Nodes:       7 configured with TLS registries.yaml"
   echo ""
   echo "🔧 Next steps:"

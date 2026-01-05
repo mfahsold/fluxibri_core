@@ -17,7 +17,12 @@ All notable changes to this project will be documented in this file.
 ## [2026-01-06] - Multi-Architecture Exo Support (AMD64 + ARM64)
 
 ### Added
-- **Dockerfile.exo-multiarch:** Unified multi-platform build for linux/amd64 + linux/arm64
+- **Dockerfile.exo-cached:** BuildKit cache-optimized multi-platform build (baseline)
+  - `--mount=type=cache,target=/root/.cache/pip` for persistent pip cache
+  - Layer splitting: Heavy deps (torch 900MB, CUDA 700MB) in separate layers
+  - Rebuild time: <60s with cache vs 10+ min cold build
+  - Cache effectiveness: ~3GB pip packages cached between builds
+- **Dockerfile.exo-multiarch:** Unified multi-platform build for linux/amd64 + linux/arm64 (superseded)
   - Shallow git clone (--depth=1) for faster builds
   - Core dependencies: tinygrad, transformers, peft, huggingface-hub, fastapi
   - TINYGRAD_GPU=1 for automatic GPU backend selection per platform

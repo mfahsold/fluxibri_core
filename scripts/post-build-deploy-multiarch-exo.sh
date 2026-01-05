@@ -16,11 +16,16 @@ NAMESPACE="kubeai-system"
 
 # Step 1: Verify build completed
 echo "Step 1: Checking build log for completion..."
-if tail -10 /tmp/exo-multiarch-build.log | grep -q "pushed manifest"; then
+LOG_FILE=$(ls -t /tmp/exo-build-cached-*.log 2>/dev/null | head -1)
+if [[ -z "$LOG_FILE" ]]; then
+    LOG_FILE="/tmp/exo-build-cached-latest.log"  # Fallback
+fi
+
+if tail -10 "$LOG_FILE" | grep -q "pushed manifest"; then
     echo "  ✅ Build completed successfully"
 else
     echo "  ⚠️  Build status unclear. Last 5 lines:"
-    tail -5 /tmp/exo-multiarch-build.log | sed 's/^/     /'
+    tail -5 "$LOG_FILE" | sed 's/^/     /'
     echo ""
     read -p "  Continue anyway? (y/n) " -n 1 -r
     echo

@@ -1,0 +1,51 @@
+# Multi-arch Exo with BuildKit cache optimization
+# Platforms: linux/amd64, linux/arm64
+# Build: docker buildx build --platform linux/amd64,linux/arm64 -t 192.168.1.12:5000/exo:cached -f Dockerfile.exo-cached --push .
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Layer 1: System dependencies (rarely changes)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+# Layer 2: Clone exo (changes on upstream updates)
+RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
+
+# Layer 3: Upgrade pip (cacheable, separate from deps)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip
+
+# Layer 4: Heavy dependencies (torch, CUDA) - cache these!
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+    torch \
+    transformers \
+    accelerate \
+    peft
+
+# Layer 5: Lighter dependencies (separate for faster rebuilds)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+    tinygrad \
+    huggingface-hub \
+    aiohttp \
+    fastapi \
+    uvicorn \
+    pydantic \
+    && echo "✓ Core deps installed"
+
+# Config
+ENV PYTHONUNBUFFERED=1
+ENV TINYGRAD_GPU=1
+ENV HF_HOME=/models/huggingface
+
+EXPOSE 8000 8001 9090 52415
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD python -c "import sys; import exo; print('✓ Exo OK'); sys.exit(0)" || exit 1
+
+# Default: run exo node
+CMD ["python", "-m", "exo.node"]
