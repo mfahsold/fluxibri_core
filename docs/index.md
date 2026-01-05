@@ -27,6 +27,7 @@ If you are new to Fluxibri, start here:
 ## 🎯 Popular Guides
 
 - **[Application Deployment Guide](2_how-to/deploy/Application_Deployment_Guide.md)** - Deploy apps with frontend access via Traefik Ingress
+- **[Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)** - ✅ 92/100 CIS Kubernetes Benchmark compliance
 - **[Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)** - Production-ready security configuration
 - **[Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)** - CPU/memory optimization strategies
 

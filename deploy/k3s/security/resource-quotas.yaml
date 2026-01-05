@@ -134,7 +134,7 @@ spec:
     services: "10"
 
 ---
-# Montage-AI Namespace: 5% of cluster
+# Montage-AI Namespace: 15% of cluster (increased for production deployment)
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -144,12 +144,12 @@ metadata:
     fluxibri.ai/security: resource-quotas
 spec:
   hard:
-    pods: "20"
-    requests.cpu: "4.15"
-    requests.memory: "5.5Gi"
-    limits.cpu: "8"
-    limits.memory: "11Gi"
-    persistentvolumeclaims: "3"
+    pods: "30"
+    requests.cpu: "12.45"
+    requests.memory: "16.5Gi"
+    limits.cpu: "25"
+    limits.memory: "33Gi"
+    persistentvolumeclaims: "10"
 
 ---
 # ============================================================
