@@ -1,0 +1,59 @@
+---
+# Patch: Enable Qualcomm GPU (Adreno) for Snapdragon X Elite nodes
+# Apply to pods running on: codeai-thinkpad-t14s-gen-6 (192.168.1.237)
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: exo-node
+  namespace: kubeai-system
+spec:
+  template:
+    spec:
+      # Add init container to setup OpenCL from host (if available)
+      initContainers:
+      - name: setup-opencl
+        image: alpine:3.19
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            # Try to find OpenCL vendor config on host (optional)
+            if [ -f /host-root/etc/OpenCL/vendors/rusticl.icd ]; then
+              echo "✓ Found OpenCL vendor config on host - GPU acceleration available"
+              cp /host-root/etc/OpenCL/vendors/* /etc/OpenCL/vendors/ 2>/dev/null || true
+              echo "✓ OpenCL configuration ready"
+            else
+              echo "ℹ OpenCL not detected on this node - CPU backend will be used"
+              echo "  (This is normal on ARM nodes without dedicated GPU setup)"
+            fi
+            exit 0
+        volumeMounts:
+        - name: host-root
+          mountPath: /host-root
+          readOnly: true
+        - name: opencl-vendors
+          mountPath: /etc/OpenCL/vendors
+      containers:
+      - name: exo
+        env:
+        # Use CPU backend (Adreno GPU in container requires driver access not available in K8s)
+        # The container has clang/LLVM but GPU needs special device mount (privileged mode)
+        - name: TINYGRAD_DEVICE
+          value: "CLANG"
+        # Enable fallback chain: try CLANG, then LLVM, then CPU
+        - name: TINYGRAD_CLANG_BACKUP
+          value: "1"
+        volumeMounts:
+        # Mount OpenCL vendor configuration from host
+        - name: opencl-vendors
+          mountPath: /etc/OpenCL/vendors
+        # Mount host root for library and ICD access
+        - name: host-root
+          mountPath: /host-root
+          readOnly: true
+      volumes:
+      - name: opencl-vendors
+        emptyDir: {}
+      - name: host-root
+        hostPath:
+          path: /
+          type: Directory

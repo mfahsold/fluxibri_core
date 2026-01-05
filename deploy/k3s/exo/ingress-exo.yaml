@@ -5,13 +5,23 @@ metadata:
   name: exo-api
   namespace: kubeai-system
   labels:
-    app: exo
-    app.kubernetes.io/part-of: fluxibri-v2
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/component: ingress
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
   annotations:
+    # Traefik routing
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    # Optional: add a timeout middleware once Traefik CRD is installed
-    # traefik.ingress.kubernetes.io/router.middlewares: kubeai-system-timeout@kubernetescrd
+    
+    # Middleware chain: timeout -> rate limiting -> buffering
+    traefik.ingress.kubernetes.io/router.middlewares: kubeai-system-inference-timeout@kubernetescrd,kubeai-system-ratelimit@kubernetescrd,kubeai-system-buffering@kubernetescrd
+    
+    # Fluxibri metadata
+    fluxibri.ai/description: "OpenAI-compatible inference API for distributed LLM execution"
+    fluxibri.ai/documentation: "https://docs.fluxibri.ai/exo"
+    fluxibri.ai/backup-policy: "none"  # Stateless service
 spec:
   ingressClassName: traefik
   tls:
@@ -29,3 +39,54 @@ spec:
             name: exo-api
             port:
               number: 80
+---
+# Traefik Middleware: Inference Request Timeout
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: inference-timeout
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: middleware
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  # Use ResponseHeaders to set timeout hints
+  headers:
+    customRequestHeaders:
+      X-Request-Timeout: "300"
+  # Note: Actual timeout is controlled via Service annotations
+  # or Traefik dynamic configuration
+---
+# Traefik Middleware: Rate Limiting
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: ratelimit
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: middleware
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  rateLimit:
+    average: 100
+    period: 1m
+    burst: 50
+---
+# Traefik Middleware: Request Buffering
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: buffering
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: middleware
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  buffering:
+    maxRequestBodyBytes: 104857600  # 100MB
+    memRequestBodyBytes: 10485760   # 10MB
+    maxResponseBodyBytes: 104857600  # 100MB
+    memResponseBodyBytes: 10485760   # 10MB

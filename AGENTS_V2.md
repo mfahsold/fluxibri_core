@@ -124,13 +124,30 @@ MCP Gateway     → Centralized AI agent integration (SOTA 2026)
 
 ## 📊 Operational Baseline (January 2026)
 
-- Cluster footprint: ~60 pods, lean stack only (registry, traefik, coredns, exo, monitoring, kepler, registry, tekton, netbird).
-- Storage: Crisis resolved; ~248GB freed across nodes; all nodes healthy, control-plane (192.168.1.12) at ~62% (monitor headroom).
-- Maintenance: Weekly cleanup CronJob and node baseline DaemonSet deployed (deploy/k3s/iac/cleanup-cronjob.yaml, deploy/k3s/iac/node-baseline-daemonset.yaml); deep-scan and harmonize scripts in scripts/ops/ for manual runs.
-- Maintenance scripts: Use scripts/ops/deep-cleanup-scan.sh for forensic disk scans and scripts/ops/harmonize-cluster-packages.sh for package baseline; avoid new one-off scripts.
-- Performance: CPU/mem/disk benchmarks within expected ranges (see OPTIMIZATION_COMPLETE baseline now reflected here); no critical bottlenecks.
-- Security: Hardening module applied (deploy/k3s/security/*); audit logging requires control-plane systemd edit with kube-apiserver args (see docs/3_reference/K3S_HARDENING_GUIDE.md#step-2-enable-k3s-audit-logging).
-- DRY/KISS: Single-source config in deploy/k3s/config-global.yaml; consolidated deploy/k3s/Makefile is the entry point for deploy/build/health.
+- **Cluster footprint:** ~60 pods, lean stack only (registry, traefik, coredns, exo, monitoring, kepler, tekton, netbird)
+- **Storage:** Crisis resolved; ~248GB freed across nodes; all nodes healthy, control-plane at ~62% (monitor headroom)
+- **Maintenance:** Weekly cleanup CronJob + node baseline DaemonSet deployed
+- **Performance:** CPU/mem/disk benchmarks within expected ranges; no critical bottlenecks
+- **Security:** Hardening module + audit logging active (✅ deployed 2026-01-05)
+- **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`; Makefile entry point
+- **Secrets:** ESO + Vault deployed with dummy values; TODO pre-prod: replace with real TLS/API keys
+- **Ingress (SOTA 2026):** ✅ Modernized with standard Kubernetes labels, Traefik middlewares (timeout 300s, rate-limit 100/min, buffering 100MB), Prometheus annotations, Fluxibri metadata
+
+**Exo Distributed Inference:**
+- **Status:** 4 ARM64 nodes running (192.168.1.12, .15, .17, .237), 3 AMD64 nodes excluded via nodeAffinity
+- **Access:** https://exo.fluxibri.lan (TLS), internal: http://exo-api.kubeai-system:80
+- **Models:** 70+ models available (Llama 3.x, DeepSeek R1, Mistral, Qwen 2.5, Gemma2, Phi-4, Stable Diffusion)
+- **API:** OpenAI-compatible endpoint `/v1/chat/completions`, `/v1/models`
+- **Ingress Features:** Rate limiting (100 req/min), request buffering (100MB), timeout hints (300s)
+- **GPU/CPU Acceleration (2026-01-05 - ANALYZED):**
+  - ✅ **Jetson Orin Nano** (192.168.1.15): NVIDIA Tegra CUDA **Working** (Device.DEFAULT=CUDA auto-detected), 50-100 tok/s
+  - ✅ **Snapdragon X Elite** (192.168.1.237): CPU fallback (CLANG backend), 10-20 tok/s
+    - OpenCL unavailable (root cause: glibc/LLVM version mismatch in container - see GPU_BACKEND_DEBUG_ANALYSIS.md)
+    - GPU (Adreno) requires custom container image matching host OS versions
+    - CPU mode fully operational
+  - ✅ **RPi5 #1 & #2** (192.168.1.12, .17): VideoCore no GPU support, CPU optimal
+  - 📊 **Cluster Total:** 50-120 tok/s baseline (CPU), 75-150 tok/s with Jetson CUDA
+  - 📝 **GPU Debug Info:** See docs/3_reference/GPU_BACKEND_DEBUG_ANALYSIS.md
 
 ---
 

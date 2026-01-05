@@ -27,7 +27,16 @@ spec:
       securityContext:
         fsGroup: 1000
 
-      # Deploy on all architectures (amd64 + arm64)
+      # Deploy only on ARM64 nodes (AMD64 build pending ROCm fix)
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/arch
+                operator: In
+                values:
+                - arm64
 
       # Tolerations for special nodes
       tolerations:
@@ -51,7 +60,7 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:latest
+        image: 192.168.1.12:5000/exo:arm64
         imagePullPolicy: Always
         securityContext:
           privileged: true
@@ -172,6 +181,19 @@ kind: Service
 metadata:
   name: exo-api
   namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+    fluxibri.ai/tier: large
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8000"
+    prometheus.io/path: "/metrics"
+    fluxibri.ai/description: "Exo distributed inference API service"
+    fluxibri.ai/documentation: "https://github.com/exo-explore/exo"
 spec:
   selector:
     app: exo

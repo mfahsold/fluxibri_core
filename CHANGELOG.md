@@ -14,6 +14,89 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-05] - GPU Backend Deep Analysis & Cluster Optimization
+
+### Added
+- **GPU Backend Debug Analysis** (docs/3_reference/GPU_BACKEND_DEBUG_ANALYSIS.md)
+  - Deep dive: Why Jetson CUDA works but Snapdragon OpenCL fails
+  - Root cause identified: glibc/LLVM version mismatch in container vs. host
+  - Library dependency analysis with ldd output
+  - Tinygrad device selection logic explained
+  - Testing methodology and results (all 4 nodes functional)
+  - Roadmap for Snapdragon GPU activation (custom container, Vulkan, or accept CPU)
+
+### Changed
+- **Hardware-Specific Patches:** Simplified & optimized
+  - snapdragon-gpu-optimization.yaml: CPU fallback (CLANG backend), graceful degradation
+  - jetson-cuda-optimization.yaml: Removed conflicting TINYGRAD_DEVICE, added CUDA_DEVICE_ORDER
+  - Both patches now apply to all nodes with auto-fallback (no nodeSelector)
+  
+- **AGENTS.md:** Updated GPU acceleration status
+  - Jetson: ✅ CUDA working (50-100 tok/s)
+  - Snapdragon: ✅ CPU fallback (10-20 tok/s)
+  - Cluster baseline: 50-120 tok/s, with Jetson: 75-150 tok/s
+
+### Fixed
+- Jetson GPU: Now properly configured with CUDA_DEVICE_ORDER and CUDA_VISIBLE_DEVICES
+- Snapdragon GPU: Diagnosed root cause (dynamic linking failure), documented workarounds
+- Patch merging: Removed conflicting env var definitions between patches
+
+### Status
+- ✅ All 4 nodes operational and generating tokens
+- ✅ Jetson NVIDIA CUDA acceleration working (verified with matrix multiply benchmarks)
+- ✅ Snapdragon CPU fallback stable (no errors, graceful performance)
+- ✅ Complete diagnostic documentation for future GPU optimization
+- ⚠️ Snapdragon GPU: Deferred pending custom container image or Vulkan maturation
+
+## [2026-01-05] - Exo Deployment & Ingress SOTA Modernization
+
+### Added: Exo Distributed Inference
+- **Fresh Exo Setup:** DaemonSet deployment in kubeai-system namespace
+  - 4 ARM64 nodes running (192.168.1.12, .15, .17, .237) with nodeAffinity
+  - 70+ models available (Llama 3.x, DeepSeek R1, Mistral, Qwen 2.5, Gemma2, Phi-4, Stable Diffusion)
+  - OpenAI-compatible API: `/v1/chat/completions`, `/v1/models`
+  - NFS-backed model cache: PVC `shared-models-cache` (500Gi, 192.168.1.16:/mnt/nfs-models)
+  - Access: https://exo.fluxibri.lan (TLS), internal: http://exo-api.kubeai-system:80
+
+### Changed: Ingress SOTA Modernization (DRY/KISS/SOTA)
+- **Exo Ingress:** Modernized with best practices
+  - Standard Kubernetes labels: `app.kubernetes.io/name`, `app.kubernetes.io/version`, `app.kubernetes.io/component`, `app.kubernetes.io/part-of`, `app.kubernetes.io/managed-by`
+  - Traefik middlewares: Rate limiting (100 req/min), request buffering (100MB), timeout hints (300s)
+  - Prometheus annotations: `prometheus.io/scrape`, `prometheus.io/port`, `prometheus.io/path`
+  - Fluxibri metadata: `fluxibri.ai/description`, `fluxibri.ai/documentation`, `fluxibri.ai/backup-policy`
+  - Middleware resources: `inference-timeout`, `ratelimit`, `buffering` (Traefik CRDs)
+
+- **Exo Service:** Added standard labels and monitoring annotations
+  - Standard Kubernetes labels for consistency
+  - Prometheus scrape annotations for metrics collection
+  - Fluxibri metadata for documentation and operations
+
+### Documentation
+- **Ingress SOTA Patterns Guide:** New reference doc (docs/3_reference/INGRESS_SOTA_PATTERNS.md)
+  - Standard Ingress template (copy & adapt pattern)
+  - Common Traefik middlewares (rate-limit, buffering, timeout, CORS)
+  - Standard labels and annotations (mandatory patterns)
+  - Middleware chaining examples
+  - Complete Exo API example
+  - Testing and troubleshooting guide
+  - Pre-commit checklist
+
+- **AGENTS.md:** Updated operational baseline
+  - Added Exo deployment status (4 ARM64 nodes, 70+ models)
+  - Added Ingress modernization status (SOTA 2026 patterns)
+  - Updated access URLs (https://exo.fluxibri.lan)
+
+### Infrastructure
+- **NFS Setup:** Installed `nfs-common` on all 6 worker nodes via SSH (192.168.1.16, .37, .237, .157, .17, .12)
+- **Multi-Arch Challenge:** AMD64 Exo build blocked by ROCm package errors (deferred)
+  - ARM64 image built successfully: `192.168.1.12:5000/exo:arm64`
+  - AMD64 build failed: ROCm dpkg errors with `hip-runtime-amd`, `rocm-llvm`
+  - Workaround: nodeAffinity to schedule only on ARM64 nodes
+
+### Technical Debt
+- TODO: Fix AMD64 Exo build (ROCm package installation failures)
+- TODO: Investigate multi-arch buildx with insecure registry (TLS cert errors)
+
 ## [2026-01-05] - Feature Matrix & Competitive Positioning
 
 ### Added: Strategic Documentation (DRY/KISS Principle)

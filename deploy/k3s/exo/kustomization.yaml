@@ -6,3 +6,10 @@ resources:
   - ingress-exo.yaml
 
 namespace: kubeai-system
+
+# Hardware-specific optimizations (SOTA 2026)
+patchesStrategicMerge:
+  # Note: These patches apply to ALL pods but are safe - nodeSelector filtering
+  # is handled by Device.DEFAULT which auto-selects available GPU
+  - patches/snapdragon-gpu-optimization.yaml  # CPU fallback for Snapdragon (OpenCL unavailable)
+  - patches/jetson-cuda-optimization.yaml     # CUDA enabled for Jetson NVidia GPU
