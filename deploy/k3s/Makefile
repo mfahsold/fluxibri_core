@@ -267,6 +267,57 @@ docs: ## Open documentation in browser
 	@xdg-open ../../docs/index.md 2>/dev/null || open ../../docs/index.md 2>/dev/null || echo "Docs: ../../docs/index.md"
 
 # ==============================================================================
+# MCP Servers (Anthropic Official)
+# ==============================================================================
+
+MCP_SCRIPT := ./core/mcp-servers/build-all-mcp-servers.sh
+MCP_KUSTOMIZE := ./core/mcp-servers/
+
+mcp-build: ## Build multi-arch MCP images (filesystem, fetch, git)
+	@echo "${GREEN}Building MCP servers (multi-arch: amd64, arm64)...${RESET}"
+	@DOCKER_CLI_PLUGIN_EXTRA_DIRS=$$HOME/.docker/cli-plugins bash $(MCP_SCRIPT)
+	@echo "${GREEN}✓ MCP images built and pushed to $(REGISTRY)${RESET}"
+
+mcp-deploy: ## Deploy MCP servers to cluster
+	@echo "${GREEN}Deploying MCP servers (router + 3 backends)...${RESET}"
+	@$(KUBECTL) apply -k $(MCP_KUSTOMIZE)
+	@echo "${GREEN}Waiting for pods to be ready...${RESET}"
+	@$(KUBECTL) rollout status deployment/mcp-router -n default --timeout=2m || true
+	@for srv in mcp-filesystem mcp-fetch mcp-git; do \
+		$(KUBECTL) rollout status deployment/$$srv -n default --timeout=2m 2>/dev/null || true; \
+	done
+	@echo "${GREEN}✓ MCP servers deployed${RESET}"
+
+mcp-health: ## Check MCP server health
+	@echo "${CYAN}MCP Server Health${RESET}"
+	@echo "${YELLOW}Pods:${RESET}"
+	@$(KUBECTL) get pods -l app=mcp-router,app=mcp-filesystem,app=mcp-fetch,app=mcp-git -o wide || echo "  No MCP pods found"
+	@echo ""
+	@echo "${YELLOW}Router Service:${RESET}"
+	@$(KUBECTL) get svc mcp-router --no-headers 2>/dev/null || echo "  Service not found"
+	@echo ""
+	@echo "${YELLOW}Router Health Endpoint:${RESET}"
+	@$(KUBECTL) exec -it deployment/mcp-router --namespace=default -- curl -s http://localhost:8200/health 2>/dev/null || echo "  (run manually: kubectl exec -it deployment/mcp-router -- curl http://localhost:8200/health)"
+
+mcp-logs: ## Stream MCP router logs (use MCP_POD=<name> to specify)
+	@if [ -z "$(MCP_POD)" ]; then \
+		echo "${YELLOW}Streaming mcp-router logs (specify MCP_POD=<name> for others):${RESET}"; \
+		$(KUBECTL) logs -f deployment/mcp-router --namespace=default --tail=50; \
+	else \
+		echo "${YELLOW}Streaming $(MCP_POD) logs:${RESET}"; \
+		$(KUBECTL) logs -f deployment/$(MCP_POD) --namespace=default --tail=50; \
+	fi
+
+mcp-test: ## Run MCP smoke tests (filesystem, fetch, git)
+	@echo "${GREEN}Running MCP smoke tests...${RESET}"
+	@bash ./core/mcp-servers/smoke-tests.sh || echo "${RED}✗ Tests failed - check logs above${RESET}"
+
+mcp-clean: ## Delete all MCP deployments
+	@echo "${YELLOW}Deleting MCP servers...${RESET}"
+	@$(KUBECTL) delete -k $(MCP_KUSTOMIZE) --ignore-not-found=true
+	@echo "${GREEN}✓ MCP servers removed${RESET}"
+
+# ==============================================================================
 # Quick Actions (SOTA - common workflows)
 # ==============================================================================
 

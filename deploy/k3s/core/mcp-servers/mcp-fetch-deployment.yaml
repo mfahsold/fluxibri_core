@@ -5,7 +5,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: mcp-fetch
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-fetch
     app.kubernetes.io/component: mcp-server
@@ -34,13 +34,13 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: mcp-fetch
-    namespace: mcp-servers
+    namespace: default
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: mcp-fetch-config
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-fetch
 data:
@@ -59,7 +59,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mcp-fetch
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-fetch
     app.kubernetes.io/component: mcp-server
@@ -166,7 +166,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: mcp-fetch
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-fetch
     app.kubernetes.io/component: mcp-server
@@ -184,7 +184,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: mcp-fetch-headless
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-fetch
 spec:
@@ -200,7 +200,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: mcp-fetch
-  namespace: mcp-servers
+  namespace: default
 spec:
   minAvailable: 1
   selector:

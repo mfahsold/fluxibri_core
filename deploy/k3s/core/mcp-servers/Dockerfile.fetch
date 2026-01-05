@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 # Clone official Anthropic MCP repo
-RUN git clone --depth 1 https://github.com/modelcontextprotocol/servers.git . && \
+RUN git clone --depth 1 --branch v0.6.3 https://github.com/modelcontextprotocol/servers.git . && \
     cd src/fetch && \
     pip install --no-cache-dir -e .
 

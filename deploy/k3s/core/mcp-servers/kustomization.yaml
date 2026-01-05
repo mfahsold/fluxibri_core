@@ -3,8 +3,9 @@ kind: Kustomization
 
 # Official Anthropic MCP Servers - SOTA Configuration
 # Updated 2026-01-06: Filesystem, Fetch, Git servers with full production manifests
+# Namespace: default (canonical for primary cluster services)
 
-namespace: mcp-servers
+namespace: default
 
 resources:
   - mcp-namespace.yaml

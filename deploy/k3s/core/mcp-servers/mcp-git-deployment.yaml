@@ -5,7 +5,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: mcp-git
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-git
     app.kubernetes.io/component: mcp-server
@@ -39,13 +39,13 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: mcp-git
-    namespace: mcp-servers
+    namespace: default
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: mcp-git-config
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-git
 data:
@@ -69,22 +69,21 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: mcp-git-credentials
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-git
 type: Opaque
 data:
-  # Placeholder SSH private key (should be replaced with actual key)
-  # Generate: ssh-keygen -t ed25519 -N "" -f ./git-ssh-key
-  # Then: base64 < git-ssh-key | base64 -w0
-  ssh_key: "LS0tLS1CRUdJTiBFTkNSWVBURUQgUFJJVkFURSBLRVktLS0tLQoKU2hvdWxkIGJlIHJlcGxhY2VkIHdpdGggYWN0dWFsIFNTSCBrZXkgdmlhIGt1YmVjdGwgY3JlYXRlIHNlY3JldAotLS0tLUVORCBFTkNSWVBURUQgUFJJVkFURSBLRVktLS0tLQo="
+  # Placeholder SSH private key - base64 encoded
+  # To set actual SSH key: kubectl create secret generic mcp-git-credentials --from-file=ssh_key=~/.ssh/id_rsa -n default --dry-run=client -o yaml | kubectl apply -f -
+  ssh_key: "IyBQbGFjZWhvbGRlciAtIFNTSCBrZXkgYmFzZTY0IGVuY29kZWQgd2lsbCBiZSBzZXQgdmlhIGt1YmVjdGwgY3JlYXRlIHNlY3JldAo="
   ssh_known_hosts: "Z2l0aHViLmNvbSBzc2gtcnNhIEFBQUFCM05..."
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mcp-git
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-git
     app.kubernetes.io/component: mcp-server
@@ -229,7 +228,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: mcp-git
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-git
     app.kubernetes.io/component: mcp-server
@@ -247,7 +246,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: mcp-git-headless
-  namespace: mcp-servers
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-git
 spec:
