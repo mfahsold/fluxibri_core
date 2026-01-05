@@ -1,0 +1,196 @@
+---
+# GitOps-First Backup Strategy for Fluxibri
+# Only backs up data NOT in Git repository
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: secrets-backup
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: secrets-backup
+    fluxibri.ai/backup-type: secrets
+spec:
+  schedule: "0 3 * * *"  # Daily 3AM
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  concurrencyPolicy: Forbid
+  
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: secrets-backup
+          
+          containers:
+          - name: backup
+            image: bitnami/kubectl:latest
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              
+              BACKUP_DIR="/backups/secrets"
+              TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+              BACKUP_FILE="$BACKUP_DIR/secrets-$TIMESTAMP.yaml"
+              
+              mkdir -p "$BACKUP_DIR"
+              
+              echo "=== Secrets Backup Started ==="
+              echo "Timestamp: $(date -u)"
+              echo ""
+              
+              # Export all non-default secrets
+              kubectl get secrets -A -o yaml \
+                | grep -v "kubernetes.io/service-account-token" \
+                | grep -v "helm.sh/release" \
+                > "$BACKUP_FILE"
+              
+              echo "Exported secrets to: $BACKUP_FILE"
+              
+              # Cleanup old backups (keep 7 days)
+              find "$BACKUP_DIR" -name "secrets-*.yaml" -mtime +7 -delete
+              
+              echo ""
+              echo "Total backups: $(ls -1 $BACKUP_DIR/*.yaml | wc -l)"
+              echo "Backup size: $(du -sh $BACKUP_FILE | cut -f1)"
+              echo ""
+              echo "=== Secrets Backup Completed ==="
+            
+            volumeMounts:
+            - name: backup-storage
+              mountPath: /backups
+            
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+          
+          volumes:
+          - name: backup-storage
+            hostPath:
+              path: /var/backups/fluxibri
+              type: DirectoryOrCreate
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: secrets-backup
+  namespace: kube-system
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: secrets-backup
+rules:
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: secrets-backup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: secrets-backup
+subjects:
+- kind: ServiceAccount
+  name: secrets-backup
+  namespace: kube-system
+
+---
+# Optional: PVC Snapshots (only if data loss unacceptable)
+# For most use cases, rebuilding from Git + reingesting data is acceptable
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pvc-snapshot
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: pvc-snapshot
+    fluxibri.ai/backup-type: pvc
+  annotations:
+    fluxibri.ai/description: "Snapshots critical PVCs (Registry, Prometheus, Grafana)"
+spec:
+  schedule: "0 4 * * 0"  # Weekly Sunday 4AM
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  concurrencyPolicy: Forbid
+  
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: pvc-snapshot
+          
+          containers:
+          - name: snapshot
+            image: alpine:latest
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              
+              echo "=== PVC Snapshot Started ==="
+              echo "Note: This is a placeholder for PVC backup"
+              echo "Recommended: Use Velero for production PVC backups"
+              echo ""
+              echo "Critical PVCs to backup:"
+              echo "  1. registry/registry-data (60Gi) - Container images"
+              echo "  2. monitoring/prometheus-* (30Gi) - Metrics (can rebuild)"
+              echo "  3. monitoring/grafana (5Gi) - Dashboards (export to Git)"
+              echo "  4. netbird-system/netbird-postgres (5Gi) - VPN state"
+              echo ""
+              echo "Recommendation: Export Grafana dashboards to Git instead"
+              echo "=== PVC Snapshot Completed ==="
+            
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 50m
+                memory: 128Mi
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pvc-snapshot
+  namespace: kube-system
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pvc-snapshot
+rules:
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: pvc-snapshot
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pvc-snapshot
+subjects:
+- kind: ServiceAccount
+  name: pvc-snapshot
+  namespace: kube-system

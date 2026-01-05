@@ -1,0 +1,244 @@
+#!/bin/bash
+# docs/2_how-to/deploy/DEVELOPER_CHEATSHEET.txt
+# Quick reference for common Fluxibri developer workflows
+
+================================================================================
+FLUXIBRI DEVELOPER CHEAT SHEET (SOTA 2026)
+================================================================================
+
+1️⃣  INITIAL SETUP (First Time)
+────────────────────────────────────────────────────────────────────────────
+bash scripts/setup-developer-environment.sh
+source ~/.bashrc
+kubectl cluster-info
+
+2️⃣  BUILD MULTI-ARCH IMAGE
+────────────────────────────────────────────────────────────────────────────
+# Native compilation (ARM64 + AMD64, parallel)
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t 192.168.1.12:5000/myapp:1.0.0 \
+  --push .
+
+# Load locally (dev testing)
+docker buildx build \
+  --load \
+  -t myapp:dev .
+
+3️⃣  DEPLOY APPLICATION
+────────────────────────────────────────────────────────────────────────────
+# Update image version in manifests
+vi deploy/k3s/apps/myapp/base/kustomization.yaml
+
+# Apply to production
+kubectl apply -k deploy/k3s/apps/myapp/overlays/production
+
+# Watch rollout
+kubectl rollout status deployment/myapp -n apps -w
+
+# Rollback if needed
+kubectl rollout undo deployment/myapp -n apps
+
+4️⃣  VIEW LOGS & DEBUG
+────────────────────────────────────────────────────────────────────────────
+# Logs (real-time)
+k logs -f deployment/myapp -n apps
+
+# Describe pod
+k describe pod <pod-name> -n apps
+
+# Execute shell
+k exec -it <pod-name> -n apps -- /bin/sh
+
+# Port forward (local testing)
+k port-forward svc/myapp -n apps 8000:8000
+curl http://localhost:8000/health
+
+5️⃣  COMMON KUBECTL ALIASES
+────────────────────────────────────────────────────────────────────────────
+k           = kubectl
+kctx        = kubectl config use-context
+kns         = kubectl config set-context --current --namespace
+kp          = kubectl get pods -o wide
+kd          = kubectl describe
+kl          = kubectl logs -f
+kex         = kubectl exec -it
+krr         = kubectl rollout restart
+kdel        = kubectl delete
+
+# Examples:
+k get nodes
+kp -n apps                  # List pods in apps namespace
+kd pod <name> -n apps       # Describe pod
+kl deployment/myapp -n apps # View logs
+kex pod/<name> -n apps -- /bin/sh
+
+6️⃣  CLUSTER HEALTH
+────────────────────────────────────────────────────────────────────────────
+# Node status
+k get nodes -o wide
+
+# Pod status
+k get pods -A
+
+# Resource usage
+k top nodes
+k top pods -n apps
+
+# Network policies
+k get networkpolicies -n apps
+
+# Resource quotas
+k describe quota -n apps
+
+7️⃣  GIT WORKFLOW
+────────────────────────────────────────────────────────────────────────────
+# Code changes
+git add -A
+git commit -m "feat: description of change"
+git push origin main
+
+# Tag release
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin --tags
+
+# View history
+git log --oneline -10
+git diff HEAD~1
+
+8️⃣  REGISTRY OPERATIONS
+────────────────────────────────────────────────────────────────────────────
+# List images in registry
+curl http://192.168.1.12:5000/v2/_catalog | jq
+
+# Check specific image
+curl -I http://192.168.1.12:5000/v2/myapp/manifests/1.0.0
+
+# Clean old images
+# (Manual via admin)
+
+9️⃣  TROUBLESHOOTING
+────────────────────────────────────────────────────────────────────────────
+Problem: Image pull error
+  → Check registry: curl http://192.168.1.12:5000/v2/_catalog
+  → Check image exists: docker images | grep myapp
+
+Problem: Pod won't start
+  → Check events: k describe pod <name> -n apps
+  → Check logs: kl deployment/myapp -n apps
+  → Check resources: k top pods -n apps
+
+Problem: Build failure
+  → Check buildkit pods: k get pods -n kube-system -l app=buildkit
+  → View buildkit logs: k logs -f deployment/buildkit-amd64 -n kube-system
+  → Rebuild without cache: docker buildx build --no-cache .
+
+Problem: Deployment stuck
+  → Check rollout status: kubectl rollout status deployment/myapp -n apps
+  → Check pod status: k get pods -n apps
+  → Force restart: krr deployment/myapp -n apps
+
+🔟  MONITORING & METRICS
+────────────────────────────────────────────────────────────────────────────
+# Prometheus
+https://prometheus.fluxibri.lan
+Query: container_cpu_usage_seconds_total{pod="myapp"}
+
+# Grafana
+https://grafana.fluxibri.lan
+Dashboard: Kubernetes Cluster
+
+# Pod resource usage
+k top pod -n apps -l app=myapp
+
+# Prometheus metrics from pod
+k port-forward svc/myapp -n apps 8000:8000
+curl http://localhost:8000/metrics
+
+1️⃣1️⃣  CLUSTER INFORMATION
+────────────────────────────────────────────────────────────────────────────
+Control Plane:        192.168.1.12 (Pi 5)
+Kubernetes Version:   v1.34.3+k3s1
+Nodes:                7 (ARM64 + AMD64 + GPU)
+Container Runtime:    containerd 2.1.5
+Registry:             192.168.1.12:5000
+Ingress Controller:   Traefik
+Monitoring:           Prometheus + Grafana
+Distributed Build:    Buildkit (TCP: 1234)
+
+1️⃣2️⃣  USEFUL LINKS
+────────────────────────────────────────────────────────────────────────────
+Deployment Guide:        docs/2_how-to/deploy/Developer_Deployment_Guide.md
+Application Guide:       docs/2_how-to/deploy/Application_Deployment_Guide.md
+Build Guide:             docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md
+Production Audit:        docs/5_development/PRODUCTION_READINESS_AUDIT.md
+Quick Reference:         ~/.fluxibri-dev-notes.md
+
+1️⃣3️⃣  EMERGENCY PROCEDURES
+────────────────────────────────────────────────────────────────────────────
+Cluster unresponsive:
+  → SSH to control plane: ssh codeai@192.168.1.12
+  → Check K3s: sudo systemctl status k3s
+  → Restart: sudo systemctl restart k3s
+
+Pod crash loop:
+  → Get error: k logs pod/<name> -n apps
+  → Debug: k debug pod/<name> -n apps -it -- /bin/bash
+  → Rollback: kubectl rollout undo deployment/myapp -n apps
+
+Cluster recovery (from Git):
+  → Reinstall K3s on control plane
+  → Join worker nodes
+  → Apply manifests: kubectl apply -k deploy/k3s/core/
+  → Restore secrets: kubectl apply -f /mnt/fluxibri-backup/secrets-*.yaml
+
+================================================================================
+DEVELOPER WORKFLOW EXAMPLE (Complete)
+================================================================================
+
+# 1. Make code changes
+vi cmd/myapp/main.go
+
+# 2. Commit to Git
+git add -A
+git commit -m "feat: add new endpoint"
+git push origin main
+
+# 3. Update version in manifests
+vi deploy/k3s/apps/myapp/base/kustomization.yaml
+# Change: newTag: "2.0.0"
+
+# 4. Build multi-arch image (all platforms, 2-5 min)
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t 192.168.1.12:5000/myapp:2.0.0 \
+  --push .
+
+# 5. Deploy to cluster (zero-downtime)
+kubectl apply -k deploy/k3s/apps/myapp/overlays/production
+
+# 6. Verify
+kubectl rollout status deployment/myapp -n apps -w
+curl https://myapp.fluxibri.lan/health
+
+# 7. Monitor
+k logs -f deployment/myapp -n apps
+k top pod -n apps -l app=myapp
+
+# ✅ Done! Version 2.0.0 is live.
+
+================================================================================
+NOTES
+================================================================================
+
+• All code → Git (private GitHub repo)
+• All manifests → Kustomize (deploy/k3s/)
+• All images → Private registry (192.168.1.12:5000)
+• Multi-arch builds: AUTOMATIC (no manual architecture selection)
+• Deployments: Zero-downtime rolling updates
+• Health checks: REQUIRED for all services (startup, liveness, readiness)
+• Resource limits: REQUIRED (prevent noisy neighbor)
+• RBAC: Least-privilege ServiceAccounts per service
+• Secrets: Kubernetes Secret resource (not hardcoded)
+
+================================================================================

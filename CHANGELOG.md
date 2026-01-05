@@ -14,6 +14,55 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06] - Developer Deployment Guide + Hetzner Backup + CI/CD Automation
+
+### Added: Developer-Focused Deployment Documentation
+- **Developer Deployment Guide:** `docs/2_how-to/deploy/Developer_Deployment_Guide.md` (500+ lines)
+  - Complete workflow: kubeconfig setup → distributed build → deployment → verification
+  - Multi-arch build strategies (native compilation on ARM64 + AMD64)
+  - Kustomize patterns for DRY manifests (base + overlays)
+  - Blue-green, canary, and rolling update deployment patterns
+  - SOTA compliance checklist (security, reliability, operations, observability)
+  - Advanced troubleshooting guide (build failures, deployment issues, registry problems)
+
+- **Developer Environment Setup Script:** `scripts/setup-developer-environment.sh`
+  - One-command setup for new developers
+  - Automatic kubeconfig, buildx, Docker, kubectl, Git configuration
+  - Quick reference card generation (~/.fluxibri-dev-notes.md)
+  - Cluster health verification
+
+### Added: Hetzner Cloud Backup Integration
+- **Hetzner Backup Documentation:** `docs/5_development/HETZNER_BACKUP_INTEGRATION.md`
+  - Minimal backup strategy: 25Gi (only irreplaceable data)
+  - Cost: €5-7/month for 40Gi Hetzner volume
+  - Backup script + CronJob for automated daily snapshots
+  - Disaster recovery procedure (GitOps + Hetzner = 45 min RTO)
+  - 10-day retention policy with automatic cleanup
+
+- **Hetzner Setup Script:** `scripts/ops/setup-hetzner-backup.sh`
+  - Automated hcloud CLI configuration
+  - Volume creation and mounting
+  - CronJob deployment
+  - Restore procedure testing
+
+### Added: GitHub Actions CI/CD Pipeline
+- **GitHub Actions Workflow:** `.github/workflows/build-deploy.yml`
+  - Automated testing on every push
+  - Multi-arch image build (distributed buildkit)
+  - Push to private registry
+  - Automatic deployment with health checks
+  - Slack notifications
+
+- **CI/CD Documentation:** `docs/2_how-to/deploy/GitHub_Actions_CI_CD.md`
+  - Workflow setup with GitHub Secrets
+  - Optional GitOps integration (Flux CD)
+  - Troubleshooting guide
+
+### Updated: Documentation Index
+- Reorganized `docs/index.md` with developer/operator sections
+- Added links to new deployment guides
+- Clear next-steps for new team members
+
 ## [2026-01-06] - Deep Repository Cleanup + Market Strategy + Observability
 
 ### Added: Business Strategy & Market Positioning
