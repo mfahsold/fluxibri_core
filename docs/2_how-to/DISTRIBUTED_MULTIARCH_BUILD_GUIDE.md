@@ -36,6 +36,28 @@ updated: 2026-01-06
   ```
 6) If a node shows “waiting for connection”, re-run the setup; the script now restarts buildkitd, fixes socket perms, and adds SSH users to the docker group.
 
+### Canonical DX path (fast, balanced)
+- Use the distributed builder explicitly: `docker buildx use distributed-builder`.
+- Avoid x86 emulating ARM: remove binfmt arm64 on x86 nodes so ARM work goes to ARM nodes:
+  ```bash
+  ssh codeai@192.168.1.37 'docker run --rm --privileged tonistiigi/binfmt --uninstall arm64'
+  ssh codeai@192.168.1.16 'docker run --rm --privileged tonistiigi/binfmt --uninstall arm64'
+  ```
+- Then build multi-arch to force scheduling across architectures:
+  ```bash
+  docker buildx build --builder distributed-builder \
+    --platform linux/amd64,linux/arm64 \
+    -t 192.168.1.12:5000/<image>:latest --push .
+  ```
+- Monitor node load quickly (humans or agents):
+  ```bash
+  for ip in 192.168.1.37 192.168.1.16 192.168.1.157 192.168.1.237 192.168.1.17 192.168.1.15 192.168.1.12; do
+    user=codeai; [ "$ip" = "192.168.1.15" ] && user=codeaijetson
+    ssh $user@$ip 'uptime; ps -C buildkitd -o pid,pcpu,pmem,cmd'
+  done
+  ```
+- If only amd64 is needed, high load on the first amd64 node is expected; parallelize by splitting targets into separate buildx invocations.
+
 ## Architecture Overview
 
 ```
