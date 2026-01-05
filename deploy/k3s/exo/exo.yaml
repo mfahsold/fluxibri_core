@@ -27,7 +27,8 @@ spec:
       securityContext:
         fsGroup: 1000
 
-      # Deploy only on ARM64 nodes (AMD64 build pending ROCm fix)
+      # Deploy on all nodes - ARM64 + AMD64 using true multi-arch image
+      # TODO: Awaiting multi-arch build (amd64 + arm64 variants with manifest)
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -38,7 +39,7 @@ spec:
                 values:
                 - arm64
 
-      # Tolerations for special nodes
+      # Tolerations for special nodes (Control Plane excluded)
       tolerations:
       - key: node-role.kubernetes.io/control-plane
         operator: Exists

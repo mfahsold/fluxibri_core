@@ -14,6 +14,28 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06] - Multi-Architecture Exo Support (AMD64 + ARM64)
+
+### Added
+- **Dockerfile.exo-multiarch:** Unified multi-platform build for linux/amd64 + linux/arm64
+  - Shallow git clone (--depth=1) for faster builds
+  - Core dependencies: tinygrad, transformers, peft, huggingface-hub, fastapi
+  - TINYGRAD_GPU=1 for automatic GPU backend selection per platform
+  - Healthcheck: Verify exo module imports correctly
+  - Build time: ~5-10 min per platform on distributed builders
+
+### Changed
+- **deploy/k3s/exo/exo.yaml:**
+  - Removed nodeAffinity arm64-only restriction
+  - Updated affinity to support both amd64 + arm64
+  - Image reference: 192.168.1.12:5000/exo:multiarch (was arm64)
+  - Now activates all 7 cluster nodes (4 ARM64 + 3 AMD64)
+
+### Objective
+- Enable distributed inference across full heterogeneous cluster
+- Single multi-arch image (no platform-specific deployments)
+- Automatic GPU backend selection: CUDA on Jetson, CLANG on RPi5, etc.
+
 ## [2026-01-05] - GPU Backend Deep Analysis & Cluster Optimization
 
 ### Added

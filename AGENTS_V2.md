@@ -134,12 +134,15 @@ MCP Gateway     → Centralized AI agent integration (SOTA 2026)
 - **Ingress (SOTA 2026):** ✅ Modernized with standard Kubernetes labels, Traefik middlewares (timeout 300s, rate-limit 100/min, buffering 100MB), Prometheus annotations, Fluxibri metadata
 
 **Exo Distributed Inference:**
-- **Status:** 4 ARM64 nodes running (192.168.1.12, .15, .17, .237), 3 AMD64 nodes excluded via nodeAffinity
+- **Status:** Multi-arch build in progress (amd64 + arm64)
+- **Current Deployment:** 4 ARM64 nodes (Snapdragon, Jetson, RPi5×2) Running ✓
+- **Pending:** 3 AMD64 nodes (esprimo-q958, fluxibriserver, worker-amd64) await multi-arch image
 - **Access:** https://exo.fluxibri.lan (TLS), internal: http://exo-api.kubeai-system:80
 - **Models:** 70+ models available (Llama 3.x, DeepSeek R1, Mistral, Qwen 2.5, Gemma2, Phi-4, Stable Diffusion)
 - **API:** OpenAI-compatible endpoint `/v1/chat/completions`, `/v1/models`
 - **Ingress Features:** Rate limiting (100 req/min), request buffering (100MB), timeout hints (300s)
-- **GPU/CPU Acceleration (2026-01-05 - ANALYZED):**
+- **Multi-Arch Build:** Initiated 2026-01-06 21:26 UTC, Dockerfile.exo-multiarch, distributed builders (amd64 + arm64)
+- **GPU/CPU Acceleration (2026-01-05 - OPERATIONAL):**
   - ✅ **Jetson Orin Nano** (192.168.1.15): NVIDIA Tegra CUDA **Working** (Device.DEFAULT=CUDA auto-detected), 50-100 tok/s
   - ✅ **Snapdragon X Elite** (192.168.1.237): CPU fallback (CLANG backend), 10-20 tok/s
     - OpenCL unavailable (root cause: glibc/LLVM version mismatch in container - see GPU_BACKEND_DEBUG_ANALYSIS.md)
