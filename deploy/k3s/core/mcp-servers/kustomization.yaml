@@ -7,26 +7,21 @@ kind: Kustomization
 namespace: mcp-servers
 
 resources:
-  # SOTA Official Anthropic Implementations (New - Phase 3)
+  - mcp-namespace.yaml
   - mcp-filesystem-deployment.yaml
   - mcp-fetch-deployment.yaml
   - mcp-git-deployment.yaml
-  # Legacy/Experimental (Phase 1-2, kept for reference)
-  - mcp-filesystem.yaml
-  - mcp-fetch.yaml
-  - mcp-git.yaml
   - mcp-sqlite.yaml
   - mcp-puppeteer.yaml
   - mcp-router.yaml
 
-# Common labels applied to all resources
-commonLabels:
-  app.kubernetes.io/part-of: fluxibri
-  app.kubernetes.io/managed-by: kustomize
-  fluxibri.ai/component: mcp
-  fluxibri.ai/version: "2026-01-06"
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: fluxibri
+      app.kubernetes.io/managed-by: kustomize
+      fluxibri.ai/component: mcp
+      fluxibri.ai/version: "2026-01-06"
 
-# Common annotations
 commonAnnotations:
   documentation: "https://docs.fluxibri.ai/mcp-servers"
   source: "https://github.com/modelcontextprotocol/servers"
@@ -48,21 +43,6 @@ replicas:
     count: 3
   - name: mcp-git
     count: 2
-
-# Validation rules
-validationRules:
-  - name: "Enforce resource requests/limits"
-    matchResources:
-      resources:
-        kinds:
-          - Pod
-    validation:
-      message: "CPU and memory limits are required for all containers"
-      rule: |
-        object.spec.containers.all(container,
-          container.resources.requests.cpu != null &&
-          container.resources.limits.cpu != null
-        )
 
 # Legacy labels (for backward compatibility)
 labels:

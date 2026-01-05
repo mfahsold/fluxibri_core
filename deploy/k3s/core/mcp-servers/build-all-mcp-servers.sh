@@ -11,6 +11,7 @@ NAMESPACE="fluxibri"
 VERSION="${VERSION:-latest}"
 PLATFORMS="linux/amd64,linux/arm64"
 BUILDKIT_PROGRESS="${BUILDKIT_PROGRESS:-plain}"
+BUILDKIT_CONFIG="${BUILDKIT_CONFIG:-$(git rev-parse --show-toplevel)/buildkitd.toml}"
 
 # Color output
 RED='\033[0;31m'
@@ -57,12 +58,16 @@ validate_prerequisites() {
 ensure_builder() {
   log_info "Ensuring buildkit builder..."
   
-  if ! docker buildx ls | grep -q fluxibri-builder; then
-    log_info "Creating fluxibri-builder..."
-    docker buildx create --name fluxibri-builder \
-      --platform linux/amd64,linux/arm64 \
-      --use || true
+  # Always recreate builder to ensure config (insecure registry) is applied
+  if docker buildx ls | grep -q fluxibri-builder; then
+    docker buildx rm fluxibri-builder >/dev/null 2>&1 || true
   fi
+
+  log_info "Creating fluxibri-builder (config: ${BUILDKIT_CONFIG}, CA-backed TLS)..."
+  docker buildx create --name fluxibri-builder \
+    --platform linux/amd64,linux/arm64 \
+    --config "${BUILDKIT_CONFIG}" \
+    --use || true
   
   docker buildx use fluxibri-builder
   log_success "Builder ready"

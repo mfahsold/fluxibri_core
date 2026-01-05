@@ -23,9 +23,9 @@ WORKDIR /app
 COPY --from=builder /app/src/filesystem/dist ./dist
 COPY --from=builder /app/src/filesystem/package*.json ./
 
-# Install production dependencies only
-RUN npm install --production && \
-    npm cache clean --force
+# Install production dependencies only (skip lifecycle scripts to avoid dev-only build steps)
+RUN npm install --omit=dev --ignore-scripts && \
+  npm cache clean --force
 
 # Create non-root user for security
 RUN addgroup -S mcp && adduser -S mcp -G mcp

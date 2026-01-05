@@ -1,3 +1,2 @@
 [registry."192.168.1.12:5000"]
-  http = true
-  insecure = true
+  ca = ["/etc/docker/certs.d/192.168.1.12:5000/ca.crt"]

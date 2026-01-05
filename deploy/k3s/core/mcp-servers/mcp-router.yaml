@@ -8,8 +8,8 @@ data:
     {
       "backends": {
         "filesystem": "http://mcp-filesystem:3000",
-        "fetch": "http://mcp-fetch:3001",
-        "git": "http://mcp-git:3002",
+        "fetch": "http://mcp-fetch:5000",
+        "git": "http://mcp-git:5001",
         "sqlite": "http://mcp-sqlite:3003",
         "puppeteer": "http://mcp-puppeteer:3004"
       },
@@ -128,6 +128,12 @@ spec:
           limits:
             cpu: 500m
             memory: 512Mi
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
         volumeMounts:
         - name: config
           mountPath: /config
