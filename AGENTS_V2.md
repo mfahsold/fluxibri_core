@@ -52,18 +52,37 @@ Build an optimized local cluster for AI inference and applications with:
 - **Images:** Centralized version management, no hardcoded tags
 - **Labels:** Standard Kubernetes labels + Fluxibri custom labels
 - **Resources:** Tiered resource templates (minimal/small/medium/large/gpu)
+- **Deployments:** Base templates + Kustomize overlays, not duplicate YAMLs
+- **Registry:** Reference `config-global.yaml`, never hardcode `192.168.1.12:5000`
 
 ### 2. KISS - Simplicity First
 - **Makefile:** Single entry point for all operations (`deploy/k3s/Makefile`)
 - **Kustomize:** Use overlays, not duplicated YAMLs
 - **Scripts:** Consolidated, not scattered (180 YAML files → use Kustomize)
 - **Documentation:** Follow Diátaxis (Tutorials/How-to/Reference/Explanation)
+- **Avoid Duplication:** Archive experimental variants, use single canonical deployment
 
 ### 3. SOTA - Modern Best Practices
 - **GitOps:** Declarative, version-controlled infrastructure
 - **Observability:** Prometheus + Grafana + Kepler (energy-aware)
 - **Multi-Arch:** Native ARM64 + AMD64 builds (no emulation)
 - **Zero-Trust:** Network policies, RBAC, pod security standards
+
+### 4. Anti-Patterns to Avoid (DRY Violations)
+
+**❌ DON'T:**
+- Create 3 separate deployment files for CPU/GPU/Jetson variants
+- Hardcode registry URLs in deployment manifests
+- Duplicate RBAC, ConfigMaps, Services across similar deployments
+- Keep experimental deployments in production directories
+- Duplicate documentation across multiple files
+
+**✅ DO:**
+- Use Kustomize base + overlays for deployment variants
+- Reference `images` in kustomization.yaml, not hardcoded in YAML
+- Extract common patterns into base templates
+- Archive experiments to `archive/` directory
+- Consolidate docs, maintain single source per topic
 
 ---
 

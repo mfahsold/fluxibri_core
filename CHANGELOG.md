@@ -14,6 +14,24 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06] - DRY Refactoring & Configuration Consolidation
+
+### Archived
+- **ComfyUI Variants:** 6 duplicate deployment files → single canonical deployment
+  - Moved to `archive/deploy_comfyui_variants_2026-01-06/`
+  - Files: comfyui-jetson-{fixed,gpu-privileged,gpu-runtimeclass}, comfyui-keda-deployment, comfyui-scale-to-zero{,-hybrid}
+
+### Refactored
+- **MCP Servers:** Created Kustomize base + overlays pattern (51% YAML reduction)
+  - Base template: `deploy/k3s/core/mcp-servers/base/mcp-server-template.yaml` (~200 lines)
+  - Overlays: `overlays/{filesystem,fetch,git}/` (~30 lines each)
+  - Before: ~600 lines across 3 files | After: ~290 lines total
+- **Registry References:** All images now use Kustomize transformers (single source: config-global.yaml)
+
+### Added
+- **DRY Principles Section** in AGENTS.md with anti-patterns and best practices
+- **Documentation:** MCP server Kustomize guide (`deploy/k3s/core/mcp-servers/base/README.md`)
+
 ## [2026-01-05] - MCP Server Version Fix
 
 ### Fixed
