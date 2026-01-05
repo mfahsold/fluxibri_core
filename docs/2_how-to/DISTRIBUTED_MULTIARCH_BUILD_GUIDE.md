@@ -74,6 +74,47 @@ updated: 2026-01-06
   ```
 - If you re-enable binfmt later, rerun the uninstall commands above before multi-arch builds to keep ARM work native.
 
+### Montage-AI build context (external repo)
+- The Montage-AI source/Dockerfile is not in this workspace; make sure the repo is available on the build host (e.g., `/home/codeai/montage-ai`) or set `IMAGE_NAME=montage-ai DOCKERFILE=<path>` and run the build from the project root.
+- You can reuse the generic multi-arch script with overrides:
+  ```bash
+  IMAGE_NAME=montage-ai DOCKERFILE=Dockerfile \
+    bash scripts/build-example-multiarch.sh latest
+  ```
+
+### Service manifests (kept in each project)
+- In jedem Projekt-Repo eine kleine Datei `service.build.yaml` o.ä. mit:
+  ```yaml
+  service: <name>
+  registry: 192.168.1.12:5000
+  dockerfile: Dockerfile
+  platforms: linux/amd64,linux/arm64
+  builder: distributed-builder
+  imageTag: latest
+  buildArgs: []
+  provenance: false
+  sbom: false
+  ```
+- Beispiel im Wurzel-Repo: `service.build.yaml` für das fluxibri-core Image nutzt den Root-`Dockerfile` und den Registry-Default 192.168.1.12:5000.
+- Build-Aufruf aus dem Projekt-Repo:
+  ```bash
+  ../../scripts/build.sh --manifest service.build.yaml
+  # Overrides weiterhin möglich, z.B. VERSION=... PLATFORMS=...
+  ```
+
+### Preflight-Checks vor dem Bauen
+- Schneller Healthcheck: `make preflight-build BUILD_MANIFEST=service.build.yaml`
+- Alternativ direkt: `bash scripts/checks/build_preflight.sh --manifest service.build.yaml`
+- Prüft Manifest-Schlüssel (service, registry, dockerfile, platforms), Dockerfile-Existenz, Registry-Reachability und Buildx-Builder (`distributed-builder` per Default).
+
+### Unified build wrapper (low-friction)
+- For any service (including external checkouts) use:
+  ```bash
+  ./scripts/build.sh <image-name> \
+    VERSION=<tag> PLATFORMS=linux/amd64,linux/arm64 DOCKERFILE=<path>
+  ```
+- Defaults: registry 192.168.1.12:5000, builder `distributed-builder`, platforms amd64+arm64, dockerfile `Dockerfile`.
+
 ## Architecture Overview
 
 ```

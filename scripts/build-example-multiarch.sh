@@ -6,7 +6,7 @@ set -e
 
 # Configuration
 REGISTRY="192.168.1.12:5000"
-IMAGE_NAME="exo"
+IMAGE_NAME="${IMAGE_NAME:-exo}"
 VERSION="${1:-latest}"
 PLATFORMS="linux/amd64,linux/arm64"
 DOCKERFILE="${2:-Dockerfile.exo-gpu-multiarch}"

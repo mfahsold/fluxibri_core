@@ -78,6 +78,15 @@ kubectl port-forward svc/monitoring-grafana 3000:80 -n monitoring
 
 Navigate to `http://localhost:3000` (admin user + password) and confirm the node/orchestrator/retriever/redis/inference dashboards show recent panels.
 
+2. Audit logs dashboard (Loki):
+  - Added datasource `Loki Audit` and dashboard `Kubernetes Audit Logs` (sidecar-sync via ConfigMap). Ensure Loki is running (`loki-audit` svc in kube-system) and promtail is shipping audit logs.
+  - Quick check: port-forward Grafana and open the dashboard to see events and Forbidden counters. Datasource UID: `loki-audit`.
+
+3. Alerting (audit):
+  - PrometheusRule `audit-alerts` is applied via kustomization (monitoring ns).
+  - Alerts: `AuditForbiddenSpike`, `AuditAnonymousRequests`, `AuditSecretAccessHigh`. Tune thresholds in `deploy/k3s/core/monitoring/audit-alerts.yaml`.
+  - Alertmanager remains opt-in (`FLUXIBRI_MON_ALERTMANAGER_ENABLED=true` in .env.local) if you want notifications instead of just firing in Prometheus.
+
 2. Check that all node-exporter pods are Running across the cluster:
 
 ```bash

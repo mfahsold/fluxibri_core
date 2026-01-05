@@ -228,6 +228,12 @@ orchestrator-tests:
 
 check-prereqs:
 	bash scripts/checks/check_prereqs.sh
+
+BUILD_MANIFEST ?=
+preflight-build:
+	@echo "▶ Preflight build (manifest: $(BUILD_MANIFEST))"
+	@MANIFEST="$(BUILD_MANIFEST)" bash scripts/checks/build_preflight.sh $(if $(BUILD_MANIFEST),--manifest $(BUILD_MANIFEST),)
+
 tui-preflight:
 	scripts/checks/tui_preflight.sh
 devstack:
@@ -238,7 +244,7 @@ devstack:
 # Archived in: archive/legacy_v1_cleanup_20251219/
 # -------------------------------
 
-.PHONY: clean all static orchestrator-tests check-prereqs fmt vet test test-quick test-integration test-all cover cover-quick build precommit
+.PHONY: clean all static orchestrator-tests check-prereqs preflight-build fmt vet test test-quick test-integration test-all cover cover-quick build precommit
 
 clean:
 	rm -rf logs/*.out build/
