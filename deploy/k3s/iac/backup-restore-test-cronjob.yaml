@@ -15,6 +15,54 @@
 #   - Success: Logs to Loki, metrics to Prometheus
 #   - Failure: AlertManager webhook → Discord/Slack
 
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-hetzner-backups
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: hetzner-backups-pv
+  labels:
+    app.kubernetes.io/name: backup-restore-test
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  capacity:
+    storage: 1Ti
+  accessModes:
+  - ReadOnlyMany
+  storageClassName: local-hetzner-backups
+  persistentVolumeReclaimPolicy: Retain
+  local:
+    path: /mnt/hetzner-backups
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: node-role.kubernetes.io/control-plane
+          operator: In
+          values: ["true"]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hetzner-backups-pvc
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: backup-restore-test
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  accessModes:
+  - ReadOnlyMany
+  storageClassName: local-hetzner-backups
+  resources:
+    requests:
+      storage: 1Ti
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -58,6 +106,11 @@ spec:
           
           serviceAccountName: backup-restore-test
           
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          
           # Run on control plane node (has Hetzner volume mounted)
           nodeSelector:
             node-role.kubernetes.io/control-plane: "true"
@@ -71,6 +124,14 @@ spec:
           containers:
           - name: test-restore
             image: bitnami/kubectl:1.29
+            securityContext:
+              runAsUser: 1001
+              runAsGroup: 1001
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+              seccompProfile:
+                type: RuntimeDefault
             command: ["/bin/bash"]
             args:
             - -c
@@ -228,9 +289,8 @@ spec:
           
           volumes:
           - name: backups
-            hostPath:
-              path: /mnt/hetzner-backups
-              type: Directory
+            persistentVolumeClaim:
+              claimName: hetzner-backups-pvc
 ---
 apiVersion: v1
 kind: ServiceAccount

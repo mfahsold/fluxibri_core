@@ -1,0 +1,61 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "security:recommended"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 5am on sunday"],
+  "prHourlyLimit": 2,
+  "prConcurrentLimit": 8,
+  "rebaseWhen": "conflicted",
+  "pinDigests": true,
+  "dependencyDashboard": true,
+  "ignorePaths": [
+    "archive/**",
+    "docs/7_archive/**",
+    "models/**",
+    "data/**",
+    "output/**"
+  ],
+  "enabledManagers": ["gomod", "dockerfile", "pip_requirements", "github-actions"],
+  "packageRules": [
+    {
+      "matchManagers": ["gomod"],
+      "groupName": "go modules (minor+patch)",
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "go modules (major)",
+      "automerge": false
+    },
+    {
+      "matchManagers": ["pip_requirements"],
+      "groupName": "python requirements",
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "groupName": "docker base images",
+      "pinDigests": true,
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "matchPackagePatterns": ["^k3s", "^kubernetes", "^helm"],
+      "groupName": "kubernetes toolchain",
+      "matchManagers": ["dockerfile", "pip_requirements", "gomod"],
+      "separateMinorPatch": true
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security", "automated"]
+  }
+}

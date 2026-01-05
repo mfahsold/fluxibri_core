@@ -290,6 +290,18 @@ doctor: ## Run doctor checks
 	./scripts/doctor.sh
 
 # -------------------------------
+# Dependency Health (DRY/SOTA)
+# -------------------------------
+
+.PHONY: deps-audit deps-outdated
+
+deps-audit: ## Run dependency vulnerability audits (Go + Python)
+	@bash scripts/ops/deps_audit.sh
+
+deps-outdated: ## List available dependency updates (Go + Python)
+	@MODE=outdated bash scripts/ops/deps_audit.sh
+
+# -------------------------------
 # Axera asset automation
 # -------------------------------
 

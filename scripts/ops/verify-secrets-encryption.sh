@@ -142,8 +142,8 @@ echo ""
 
 # Test 4: Check K3s version (encryption enabled by default in v1.34+)
 echo ">>> Test 4: Check K3s version (encryption defaults)..."
-K3S_VERSION=$(kubectl version --short 2>/dev/null | grep Server | awk '{print $3}')
-echo "K3s Version: ${K3S_VERSION}"
+K3S_VERSION=$(kubectl version --output=json 2>/dev/null | grep -Po '"gitVersion"\s*:\s*"\K[^\"]+' || true)
+echo "K3s Version: ${K3S_VERSION:-unknown}"
 
 if [[ "${K3S_VERSION}" =~ ^v1\.(3[4-9]|[4-9][0-9]) ]]; then
   echo "✅ K3s version supports default encryption (v1.34+)"
