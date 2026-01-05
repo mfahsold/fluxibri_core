@@ -160,6 +160,9 @@ class MCPSearchServer {
 
   start() {
     process.stdin.setEncoding('utf8');
+    process.stdin.resume();
+    // Keep process alive even if stdin closes
+    setInterval(() => {}, 60 * 60 * 1000);
     
     let buffer = '';
     
@@ -181,10 +184,6 @@ class MCPSearchServer {
           console.error('Error processing request:', error);
         }
       }
-    });
-    
-    process.stdin.on('end', () => {
-      process.exit(0);
     });
     
     console.error('MCP Search Server started (SearxNG backend)');
