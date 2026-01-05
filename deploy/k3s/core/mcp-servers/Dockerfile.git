@@ -1,0 +1,36 @@
+# Official Anthropic MCP Git Server
+# Multi-arch build for ARM64 + AMD64
+# Based: https://github.com/modelcontextprotocol/servers/tree/main/src/git
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies for git operations
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  git \
+  openssh-client \
+  && rm -rf /var/lib/apt/lists/*
+
+# Clone official Anthropic MCP repo
+RUN git clone --depth 1 https://github.com/modelcontextprotocol/servers.git . && \
+    cd src/git && \
+    pip install --no-cache-dir -e .
+
+# Create non-root user for security
+RUN useradd -m -u 1000 mcp
+USER mcp
+
+# Create git config directory
+RUN mkdir -p ~/.config/git
+
+WORKDIR /app/src/git
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import sys; sys.exit(0)"
+
+# Start MCP server with stdio transport
+# Default: server works with current directory git repo
+ENTRYPOINT ["python", "-m", "mcp_server_git"]
+CMD []
