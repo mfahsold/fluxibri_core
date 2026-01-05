@@ -14,6 +14,15 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-05] - MCP Server Version Fix
+
+### Fixed
+- **MCP server Dockerfiles:** Corrected git clone tags from non-existent `v0.6.3` to:
+  - Python servers (fetch, git): `python-servers-0.6.2`
+  - TypeScript servers (filesystem): `typescript-servers-0.6.2`
+- Root cause: Anthropic MCP repository uses separate tags for Python vs TypeScript implementations
+- Impact: Unblocks deployment of remaining 6 MCP servers (filesystem, fetch, git, sqlite, puppeteer, router)
+
 ## [2026-01-06] - Multi-Architecture Exo Support (AMD64 + ARM64)
 
 ### Added

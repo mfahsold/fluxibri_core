@@ -10,7 +10,7 @@ WORKDIR /app
 RUN apk add --no-cache git python3 make g++
 
 # Clone official Anthropic MCP repo at stable version
-RUN git clone --depth 1 --branch v0.6.3 https://github.com/modelcontextprotocol/servers.git . && \
+RUN git clone --depth 1 --branch typescript-servers-0.6.2 https://github.com/modelcontextprotocol/servers.git . && \
     cd src/filesystem && \
     npm install && \
     npm run build
