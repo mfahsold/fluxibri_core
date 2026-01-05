@@ -112,6 +112,8 @@ spec:
           env:
             - name: LOG_LEVEL
               value: "info"
+            - name: LOG_FORMAT
+              value: "json"
             - name: MCP_SERVER_NAME
               value: "fetch"
             - name: PYTHONUNBUFFERED

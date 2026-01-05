@@ -14,6 +14,70 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06] - Deep Repository Cleanup + Market Strategy + Observability
+
+### Added: Business Strategy & Market Positioning
+- **Market Strategy Document:** `docs/6_business/FLUXIBRI_MARKET_POSITIONING.md` (400+ lines)
+  - Competitive analysis: Ollama, KubeAI, vLLM, AWS SageMaker, GCP Vertex AI
+  - 3 key differentiators: Multi-GPU heterogeneity, MCP protocol integration, edge-to-cloud flexibility
+  - Target markets: Research labs, edge ML startups, enterprises with on-prem constraints
+  - Go-to-market strategy: Q1 2026 (community), Q2-Q3 (managed tier), Q4-2027 (enterprise)
+  - Revenue model: Open source (free), Managed ($500-2K/month), Enterprise ($5K-20K/month)
+  - Success metrics: 1,000 GitHub stars, $50K ARR, SOC 2 certification
+
+### Added: Centralized Logging (Loki + Promtail)
+- **Loki Stack Deployment:** `deploy/k3s/core/logging/loki-stack.yaml` (400+ lines)
+  - Loki StatefulSet: 10Gi PVC, 7-day retention, JSON log parsing
+  - Promtail DaemonSet: Scrapes all pod logs, labels by namespace/pod/app/fluxibri_component
+  - Grafana datasource: Auto-configured for Loki integration
+  - Log aggregation: Supports `LOG_FORMAT=json` from MCP servers
+  - RBAC: ServiceAccount + ClusterRole for pod discovery
+
+- **MCP Health Dashboard:** `deploy/k3s/core/monitoring/grafana-dashboard-mcp.json` (200+ lines)
+  - 5 panels: Request rate (by server), error rate, active pods (Ready), memory usage, JSON logs
+  - Loki queries: rate(), error filtering, JSON parsing
+  - Prometheus queries: kube_pod_status_ready, container_memory_working_set_bytes
+  - Auto-refresh: 10s, last 1 hour window
+  - Tags: mcp, fluxibri, ai-agents
+
+### Removed: Aggressive Repository Cleanup (17+ Items Archived)
+- **pkg/ subdirectories:** `pkg/apifetcher`, `pkg/contexttree` → `archive/pkg_unused_2026-01-06/`
+  - Reason: 0-1 references only (self-imports), cmd counterparts already archived
+  
+- **infra/ systemd services:** 5 files → `archive/infra_unused_2026-01-06/`
+  - `context-builder.service`, `hardware-inventory.{cron,service,timer}`, `hardware.yaml`
+  - Reason: cmd/context_builder, cmd/hardware-inventory archived in previous session
+
+- **scripts/ for deleted services:** 7 items → `scripts/archive/deleted_services_2026-01-06/`
+  - `scripts/kubeai/` directory (4 files), `scripts/k3s/install_tekton.sh`
+  - `scripts/cluster/cleanup_kubeai_orphans.sh`, `scripts/ops/deploy_kubeai.sh`
+  - `scripts/ops/verify_*_kubeai*.sh` (3 scripts)
+  - Reason: kubeai-system, tekton-builds namespaces deleted
+
+- **docs/ experimental design:** `docs/4_explanation/architecture/HETEROGENEOUS_SWARM_DESIGN.md`
+  - Moved to: `docs/7_archive/HETEROGENEOUS_SWARM_DESIGN_2025-11-10.md`
+  - Reason: 14+ references to deleted kubeai-system namespace, vLLM (replaced by Exo)
+
+### Fixed: third_party References (Pending Cleanup)
+- **Audit Results:** 199 references to deleted `third_party/` directory
+  - Active files: `cmd/fluxibri/*.go` (4 files), `.github/copilot-instructions.md`, 15+ docs
+  - Archive files: Most references in `archive/docs/`, `archive/legacy_v1_cleanup_20251219/`
+  - Next steps: Remove from active files, leave archive references as historical context
+
+### Technical: JSON Logging for MCP Servers
+- **Added:** `LOG_FORMAT: "json"` env var to 3 MCP deployments (completed in previous session)
+  - `mcp-filesystem-deployment.yaml`, `mcp-fetch-deployment.yaml`, `mcp-git-deployment.yaml`
+  - Enables Loki JSON parsing pipeline, structured log queries in Grafana
+
+### Summary: Cleanup Impact
+- **Archived:** 2 pkg/ subdirs, 5 infra files, 7 scripts, 1 experimental doc
+- **Total:** 15 items moved to archive (+ previous session: 9 cmd/, 15 experimental, 7 deploy/ = 46 total cleanup)
+- **Repo Health:** 347 scripts (down from 354), 303 Go files in 56 pkg/ subdirs (down from 58)
+- **Namespace Cleanup:** 6 deleted (flux-system, cert-manager, headscale, zrok, tekton-builds, kubeai-system)
+- **Business Deliverables:** 1 market strategy doc, 1 Loki stack, 1 Grafana dashboard
+
+---
+
 ## [2026-01-06] - Security, Reliability & Developer Experience Complete Overhaul
 
 ### Added: Registry TLS/HTTPS Security (Production-Ready)

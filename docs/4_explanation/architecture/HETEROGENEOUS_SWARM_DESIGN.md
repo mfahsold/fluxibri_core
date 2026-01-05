@@ -27,7 +27,7 @@ We'll implement a **three-tier inference system**:
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                    USER REQUEST LAYER                            │
-│  OpenWebUI → KubeAI Router → Select inference strategy          │
+│  OpenWebUI → Exo API → Select inference strategy                │
 └────────────┬────────────────────────────────────────────────────┘
              │
     ┌────────┴────────┬──────────────────┬─────────────────┐
@@ -35,15 +35,15 @@ We'll implement a **three-tier inference system**:
     ▼                 ▼                  ▼                 ▼
 ┌────────┐      ┌──────────┐      ┌──────────┐     ┌──────────┐
 │ Tier 1 │      │ Tier 2   │      │ Tier 3   │     │ Tier 4   │
-│ vLLM   │      │ Petals   │      │ FlexGen  │     │ Ollama   │
+│ Exo    │      │ Petals   │      │ FlexGen  │     │ Ollama   │
 │ (Fast) │      │ (Large)  │      │ (Memory  │     │ (CPU)    │
-│        │      │          │      │  Offload)│     │          │
+│ P2P    │      │          │      │  Offload)│     │          │
 └────────┘      └──────────┘      └──────────┘     └──────────┘
 │               │                  │                 │
 ▼               ▼                  ▼                 ▼
-RTX 4090      All nodes        FluxibriServer      Pi nodes
+All GPUs      All nodes        FluxibriServer      Pi nodes
 7-34B         70B+ models      34-70B single       1-7B
-GPU only      CPU+GPU+NPU      GPU+CPU+SSD         CPU only
+Distributed   CPU+GPU+NPU      GPU+CPU+SSD         CPU only
 <100ms        500-2000ms       200-500ms           1-3s
 ```
 
