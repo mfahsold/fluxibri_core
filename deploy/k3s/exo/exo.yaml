@@ -27,8 +27,10 @@ spec:
       securityContext:
         fsGroup: 1000
 
-      # Deploy on all nodes - ARM64 + AMD64 using true multi-arch image
-      # TODO: Awaiting multi-arch build (amd64 + arm64 variants with manifest)
+      # Deploy strategy: Use native builds for each architecture
+      # ARM64 nodes (4): raspillm8850, pi-worker-1, codeai-thinkpad-t14s-gen-6, codeaijetson-desktop
+      # AMD64 nodes (3): codeai-esprimo-q958, codeai-fluxibriserver, codeai-worker-amd64
+      # Temporarily deploy only to matching architecture while building both images
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -38,8 +40,6 @@ spec:
                 operator: In
                 values:
                 - arm64
-
-      # Tolerations for special nodes (Control Plane excluded)
       tolerations:
       - key: node-role.kubernetes.io/control-plane
         operator: Exists
@@ -61,7 +61,7 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:arm64
+        image: 192.168.1.12:5000/exo:prod-arm64-offline-20260106
         imagePullPolicy: Always
         securityContext:
           privileged: true
@@ -155,6 +155,9 @@ spec:
         #   periodSeconds: 20
         #   timeoutSeconds: 5
       volumes:
+      - name: harmony-cache
+        emptyDir:
+          sizeLimit: 1Gi
       - name: models
         persistentVolumeClaim:
           claimName: shared-models-cache

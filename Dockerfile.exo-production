@@ -72,15 +72,31 @@ RUN maturin build -m rust/exo_pyo3_bindings/Cargo.toml --release \
     && pip install --no-cache-dir target/wheels/*.whl
 
 ## Prefetch OpenAI Harmony vocab during build to avoid runtime egress
-# Non-fatal: if offline during build, continue without failing
+# Cache the vocab file permanently in the image at a known location
 RUN python - <<'PY'
+import os
 try:
     from openai_harmony import load_harmony_encoding, HarmonyEncodingName
-    load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
-    print("[build] Prefetched Harmony encoding: HARMONY_GPT_OSS")
+    # Force load to populate ~/.cache/openai-harmony
+    enc = load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
+    cache_dir = os.path.expanduser('~/.cache/openai-harmony')
+    if os.path.exists(cache_dir):
+        print(f"[build] Harmony cached at: {cache_dir}")
+        # List cached files
+        for root, dirs, files in os.walk(cache_dir):
+            for f in files:
+                print(f"  - {os.path.join(root, f)}")
+    else:
+        print(f"[build][WARN] Cache dir not found: {cache_dir}")
 except Exception as e:
-    print("[build][WARN] Harmony prefetch skipped:", e)
+    print(f"[build][WARN] Harmony prefetch failed (non-fatal): {type(e).__name__}: {e}")
 PY
+
+# Copy cached Harmony vocab to /opt/exo for persistence (optional: if needed for layer caching)
+RUN if [ -d /root/.cache/openai-harmony ]; then \
+    cp -r /root/.cache/openai-harmony /opt/exo/.harmony-cache && \
+    echo "[build] Copied Harmony cache to image"; \
+    fi || echo "[build] No Harmony cache to copy"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

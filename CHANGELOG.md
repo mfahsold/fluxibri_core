@@ -14,6 +14,44 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06] - Exo AMD64 Support via Native Build + Documentation Consolidation
+
+### Added
+- **Exo AMD64 Native Build:** Launched native x86_64 Docker build on AMD64 worker node (codeai-esprimo-q958)
+  - Problem: buildx QEMU cross-compile fails with SIGSEGV (Rust nightly incompatible with QEMU emulation)
+  - Solution: Native build avoids QEMU entirely; compiles directly on target hardware
+  - Expected: 3 additional AMD64 nodes (43% cluster) now capable of running Exo
+  - Status: ✅ Build in progress on 192.168.1.16 (native, no emulation)
+  
+- **Architecture & Cluster Documentation:**
+  - Created [ARCHITECTURE.md](ARCHITECTURE.md): Single source of truth for cluster topology, services, APIs
+  - Created [Exo AMD64 Build Constraint doc](docs/3_reference/Exo_AMD64_Build_Constraint.md): Technical root cause, workarounds, timeline
+  - Consolidated 3+ fragmented docs into canonical references (DRY principle)
+  
+- **Search Endpoint Documentation Consolidation:**
+  - Created [Search Integration README](docs/2_how-to/deploy/Search_Integration_README.md): Hub linking all docs
+  - Created [Search Endpoint Usage Guide](docs/2_how-to/use/Search_Endpoint_Usage_Guide.md): End-user quick start
+  - Created [Search Endpoint Deployment](docs/2_how-to/deploy/Search_Endpoint_Deployment.md): Ops guide + K8s manifests
+  - Created [MCP Search Reference](docs/3_reference/MCP_Search_Endpoint_Reference.md): OpenAPI-style API specs
+  - Added configuration examples: VSCode, Claude (Cline), Cursor in `examples/`
+
+### Changed
+- **Exo DaemonSet:** Removed ARM64-only node affinity
+  - Previous: `kubernetes.io/arch: arm64` constraint limited Exo to 4 nodes
+  - Current: affinity: {} (all 7 nodes eligible once AMD64 image available)
+  - Note: Will require updating image tag once native AMD64 build succeeds
+
+- **Documentation Strategy:** Shifted from fragmented status docs → consolidated canonical sources
+  - ARCHITECTURE.md: Master reference for all cluster state
+  - All feature docs cross-linked (no duplication)
+  - Configuration examples in `examples/` directory (ready to copy-paste)
+
+### Technical Details
+- **Rust Compilation:** Nightly Rust required (pyo3 0.27.2 experimental features)
+  - ARM64 native: ✅ 58s build time
+  - AMD64 native: 🔄 In progress (expected 900-1200s)
+  - AMD64 QEMU cross-compile: ❌ SIGSEGV in rustc memory allocator (fundamentally incompatible)
+
 ## [2026-01-06] - MCP SearXNG Namespace Migration & Configuration Cleanup
 
 ### Fixed
