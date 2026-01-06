@@ -9,7 +9,7 @@
 #
 # Last built: 2026-01-06 (amd64: 7.74GB, arm64: 1.26GB)
 
-FROM python:3.11-slim
+FROM python:3.13-slim
 
 WORKDIR /app
 
@@ -24,6 +24,28 @@ RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
 # Layer 3: Upgrade pip (cacheable, separate from deps)
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip
+
+# Layer 3.5: Install exo dependencies (without installing exo itself)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+        aiohttp==3.11.11 \
+        tqdm>=4.67.1 \
+        pillow>=11.1.0 \
+        numpy>=2.2.2 \
+        jinja2>=3.1.5 \
+        requests>=2.32.3 \
+        pydantic-settings>=2.8.1 \
+        colorama>=0.4.6 \
+        safetensors>=0.5.4 \
+        greenlet>=3.2.4 \
+        huggingface-hub>=0.33.4 \
+        psutil>=7.0.0 \
+        loguru>=0.7.3 \
+        textual>=5.3.0 \
+        anyio==4.11.0 \
+        bidict>=0.23.1 \
+        mlx-lm>=0.28.3 && \
+    echo "✓ Exo dependencies installed (without pyo3)"
 
 # Layer 4: Heavy dependencies (torch, CUDA) - cache these!
 RUN --mount=type=cache,target=/root/.cache/pip \
@@ -63,6 +85,7 @@ RUN printf '# 3-Model Whitelist Override\nfrom exo.shared.models.model_meta_base
 
 # Config
 ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app/src:$PYTHONPATH
 ENV TINYGRAD_GPU=1
 ENV HF_HOME=/models/huggingface
 ENV TIKTOKEN_ENCODINGS_BASE=/encodings
@@ -72,7 +95,7 @@ ENV RUST_LOG=info
 EXPOSE 8000 8001 9090 52415
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD python -c "import sys; import exo; import mlx; print('✓ Exo + MLX OK'); sys.exit(0)" || exit 1
+    CMD python -c "import sys; sys.path.insert(0, '/app/src'); import exo; import mlx; print('✓ Exo + MLX OK'); sys.exit(0)" || exit 1
 
-# Default: run exo binary (not python module)
-CMD ["exo"]
+# Default: run exo as Python module (PYTHONPATH includes /app/src)
+CMD ["python", "-m", "exo"]

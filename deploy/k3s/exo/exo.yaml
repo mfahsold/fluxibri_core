@@ -71,7 +71,8 @@ spec:
         - name: tegra-libs
           mountPath: /usr/lib/aarch64-linux-gnu/tegra
           readOnly: true
-        command: ["exo"]
+        workingDir: /app
+        command: ["python", "-m", "exo"]
         args:
         - "--api-port"
         - "52415"
@@ -88,6 +89,8 @@ spec:
           value: /models/exo/tmp
         - name: PYTHONUNBUFFERED
           value: "1"
+        - name: PYTHONPATH
+          value: "/app/src"
         - name: TINYGRAD_DEBUG
           value: "0"
         - name: HSA_OVERRIDE_GFX_VERSION
