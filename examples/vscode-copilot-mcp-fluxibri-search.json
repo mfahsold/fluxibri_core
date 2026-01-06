@@ -1,0 +1,48 @@
+{
+  "github.copilot.advanced": {
+    "mcp": {
+      "servers": {
+        "fluxibri-search": {
+          "command": "kubectl",
+          "args": [
+            "exec", "-i",
+            "deployment/mcp-searxng",
+            "--",
+            "python3", "/app/mcp-searxng-server.py"
+          ],
+          "description": "Fluxibri web search (SearXNG) - private, local, no tracking"
+        },
+        "fluxibri-filesystem": {
+          "command": "kubectl",
+          "args": [
+            "exec", "-i",
+            "deployment/mcp-filesystem",
+            "--",
+            "node", "dist/index.js", "/workspace"
+          ],
+          "description": "Fluxibri workspace filesystem access"
+        },
+        "fluxibri-fetch": {
+          "command": "kubectl",
+          "args": [
+            "exec", "-i",
+            "deployment/mcp-fetch",
+            "--",
+            "python", "-m", "mcp_server_fetch"
+          ],
+          "description": "Fluxibri web fetch (HTTP client)"
+        },
+        "fluxibri-git": {
+          "command": "kubectl",
+          "args": [
+            "exec", "-i",
+            "deployment/mcp-git",
+            "--",
+            "python", "-m", "mcp_server_git"
+          ],
+          "description": "Fluxibri git operations"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "mcp": {
+    "servers": {
+      "fluxibri-search": {
+        "command": "kubectl",
+        "args": [
+          "exec", "-i",
+          "deployment/mcp-searxng",
+          "--",
+          "python3", "/app/mcp-searxng-server.py"
+        ]
+      },
+      "fluxibri-filesystem": {
+        "command": "kubectl",
+        "args": [
+          "exec", "-i",
+          "deployment/mcp-filesystem",
+          "--",
+          "node", "dist/index.js", "/workspace"
+        ]
+      },
+      "fluxibri-fetch": {
+        "command": "kubectl",
+        "args": [
+          "exec", "-i",
+          "deployment/mcp-fetch",
+          "--",
+          "python", "-m", "mcp_server_fetch"
+        ]
+      }
+    }
+  }
+}

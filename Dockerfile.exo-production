@@ -10,7 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git ca-certificates build-essential curl pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Rust (nightly per Exo README) + maturin for PyO3 builds
+# Install Rust (nightly required - pyo3 0.27.2 uses experimental-async features) + maturin for PyO3 builds
+# Note: Build ARM64 natively only; nightly crashes under QEMU emulation during AMD64 cross-compilation
 ENV RUSTUP_HOME=/root/.rustup \
     CARGO_HOME=/root/.cargo \
     PATH=/root/.cargo/bin:${PATH}
@@ -69,6 +70,17 @@ RUN pip install --no-cache-dir -e . --no-deps
 # Use maturin build + pip install (not develop) since we're in system Python, not a venv
 RUN maturin build -m rust/exo_pyo3_bindings/Cargo.toml --release \
     && pip install --no-cache-dir target/wheels/*.whl
+
+## Prefetch OpenAI Harmony vocab during build to avoid runtime egress
+# Non-fatal: if offline during build, continue without failing
+RUN python - <<'PY'
+try:
+    from openai_harmony import load_harmony_encoding, HarmonyEncodingName
+    load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
+    print("[build] Prefetched Harmony encoding: HARMONY_GPT_OSS")
+except Exception as e:
+    print("[build][WARN] Harmony prefetch skipped:", e)
+PY
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
