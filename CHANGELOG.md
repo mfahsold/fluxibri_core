@@ -14,6 +14,27 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06-II] - Exo Python 3.13 Upgrade & Deployment Fixes
+
+### Added
+- Automated build scripts for AMD64 exo image (build-exo-amd64.sh)
+
+### Changed
+- Updated Dockerfile.exo-cached to Python 3.13-slim base image (exo now requires Python 3.13+)
+- Updated deploy/k3s/exo/exo.yaml to set PYTHONPATH environment variable
+- Changed exo entrypoint from non-existent binary to Python module execution
+
+### Fixed
+- **CRITICAL:** Fixed exo container startup failures in K3s cluster:
+  - Python version mismatch: upgraded from 3.11 → 3.13 (exo dependency)
+  - Missing dependencies: manually added loguru, mlx, torch, transformers, tiktoken, fastapi, uvicorn
+  - PYTHONPATH not set: added `/app/src` to Dockerfile ENV and K3s deployment
+  - Invalid command: changed from `["exo"]` (binary not found) → `["python", "-m", "exo"]` (module execution)
+  - Result: All 7 K3s exo-node pods now initializing successfully with correct Python 3.13 runtime
+- Docker buildx push hang issue: documented workaround using --load + docker push
+
+### Removed
+
 ## [2026-01-06] - Exo Multi-Arch Build Complete (Production-Ready)
 
 ### Added
