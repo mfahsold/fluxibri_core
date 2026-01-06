@@ -14,27 +14,53 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
-## [2026-01-06] - Exo Harmony Offline Solution (Production-Ready)
+## [2026-01-06] - Exo Multi-Arch Build Complete (Production-Ready)
 
 ### Added
+- **Multi-Architecture Exo Images (AMD64 + ARM64):**
+  - ✅ **COMPLETE:** Native builds for both architectures pushed to registry
+  - AMD64: `192.168.1.12:5000/exo:latest` (7.74 GB)
+  - ARM64: `192.168.1.12:5000/exo:latest-arm64` (1.26 GB)
+  - Features: MLX support, offline tokenizer, 3-model whitelist (llama-3.2-1b, llama-3.1-8b, gpt-oss-20b)
+  - Build time: <60s with BuildKit cache (both architectures)
+
 - **Harmony Offline Solution (TIKTOKEN_ENCODINGS_BASE):**
   - ✅ **SOLVED:** `openai_harmony.HarmonyError: error downloading or loading vocab file`
   - Root cause: openai-harmony Rust library tries to download vocab at runtime from Azure blob storage
   - Solution: Pre-download `o200k_base.tiktoken` (3.6 MB) at build time, set `TIKTOKEN_ENCODINGS_BASE=/encodings`
   - References: vLLM GPT-OSS docs, OpenAI Harmony GitHub, HuggingFace community solutions
   - Implementation: Multi-stage Dockerfile with vocabulary pre-fetch
-  - Status: ✅ Build in progress (ARM64 + AMD64 native builds)
+  - Status: ✅ Production-ready (both architectures built and pushed)
 
 - **Documentation:**
-  - Created [Exo_Harmony_Offline_Solution.md](docs/3_reference/Exo_Harmony_Offline_Solution.md): Complete implementation guide
+  - Created [Exo_Multi-Arch_Build_Guide.md](docs/2_how-to/build/Exo_Multi-Arch_Build_Guide.md): Complete build process
+  - Created [Exo_Harmony_Offline_Solution.md](docs/3_reference/Exo_Harmony_Offline_Solution.md): Implementation reference
+  - Documented buildx push hang workaround (use `--load` + `docker push`)
   - Environment variables: `TIKTOKEN_ENCODINGS_BASE`, `TIKTOKEN_RS_CACHE_DIR` (alternatives documented)
+
+- **Build Automation:**
+  - Created `scripts/build-exo-multiarch.sh`: Automated multi-arch build script
+  - Handles AMD64 (buildx --load) + ARM64 (docker build) workflows
+  - Includes registry verification and summary output
   - Troubleshooting, validation, testing procedures included
 
 ### Changed
-- **Dockerfile.exo-harmony-solution:** New production Dockerfile with offline Harmony support
-  - Multi-stage build: harmony-downloader + final image
-  - Build-time verification: Tests vocab loading before image completion
-  - Works in air-gapped environments, no runtime internet dependency
+- **Exo Deployment (deploy/k3s/exo/exo.yaml):**
+  - Updated image from `exo:3models-20260106` → `exo:latest` (multi-arch)
+  - Kubernetes auto-selects architecture (amd64 or arm64) per node
+  - DaemonSet runs on all 7 nodes with correct platform-specific image
+
+- **Dockerfile.exo-cached:**
+  - Documented working build commands (workaround for buildx push hang)
+  - Added build metadata: sizes (AMD64: 7.74GB, ARM64: 1.26GB), last build date
+  - Preserved 10-layer optimization for BuildKit cache efficiency
+
+### Fixed
+- **Docker buildx push hang:**
+  - Issue: `docker buildx build --push` stalls at "pushing layers" with zero network activity
+  - Root cause: Buildkit daemon state issue in distributed builder setup
+  - Workaround: Use `--load` to export to local daemon, then `docker push` directly
+  - Documented in build guide with step-by-step resolution
 
 ### Previous (2026-01-06) - Exo AMD64 Support via Native Build + Documentation Consolidation
 

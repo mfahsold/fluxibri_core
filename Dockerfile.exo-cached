@@ -1,6 +1,13 @@
 # Multi-arch Exo with BuildKit cache optimization
 # Platforms: linux/amd64, linux/arm64
-# Build: docker buildx build --platform linux/amd64,linux/arm64 -t 192.168.1.12:5000/exo:cached -f Dockerfile.exo-cached --push .
+# 
+# Build separately (workaround for buildx push hang):
+#   docker build --file Dockerfile.exo-cached --tag 192.168.1.12:5000/exo:latest --platform linux/amd64 .
+#   docker push 192.168.1.12:5000/exo:latest
+#   docker build --file Dockerfile.exo-cached --tag 192.168.1.12:5000/exo:latest-arm64 --platform linux/arm64 .
+#   docker push 192.168.1.12:5000/exo:latest-arm64
+#
+# Last built: 2026-01-06 (amd64: 7.74GB, arm64: 1.26GB)
 
 FROM python:3.11-slim
 
