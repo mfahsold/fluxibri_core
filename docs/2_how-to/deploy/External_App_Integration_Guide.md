@@ -1,3 +1,46 @@
+## Exo Prewarm (Reduce Cold Starts)
+
+- Purpose: Ensure at least one serving instance per model so OpenAI-compatible calls don’t return 404 on first request.
+- Apply once (idempotent):
+
+```bash
+kubectl apply -f deploy/k3s/exo/exo-prewarm-job.yaml
+kubectl -n kubeai-system logs job/exo-prewarm -f
+```
+
+- Adjust models by editing `deploy/k3s/exo/exo-prewarm-job.yaml` env `MODELS`.
+- For self-signed TLS over ingress, prefer internal ClusterIP `exo-api.kubeai-system` as used in the job.
+
+Tip: For CI smoke tests, use `scripts/exo-smoke.sh` to list models and run a tiny chat with retries.
+
+## Logging & Troubleshooting (SOTA)
+
+- Traefik JSON access logs are enabled; sensitive headers are redacted. Correlate requests by host/path/status and `X-Request-Id` when present.
+- Central logs are shipped to Loki via Promtail with CRI normalization. Exo logs enrich labels with `level` and (when present) `model_id`.
+
+Example LogQL (Grafana → Explore → Loki):
+
+```logql
+# 1) Exo warnings/errors
+{namespace="kubeai-system", app="exo"} |= "WARNING" or |= "ERROR"
+
+# 2) No-instance errors
+{namespace="kubeai-system", app="exo"} |= "No instance found"
+
+# 3) Filter by extracted model_id
+{namespace="kubeai-system", app="exo", model_id!=""}
+
+# 4) Traefik requests to Exo ingress (JSON fields available)
+{namespace="kube-system", container="traefik"} | json | request_host="exo.fluxibri.lan"
+
+# 5) 4xx on chat completions
+{namespace="kube-system", container="traefik"} | json | request_host="exo.fluxibri.lan" | status >= 400 and path=~"/v1/chat/completions"
+```
+
+Operational Hints:
+- Prefer in-cluster Service `exo-api.kubeai-system` for automation to bypass self-signed TLS.
+- Use the prewarm Job to eliminate first-call 404s, especially for larger models.
+
 ---
 title: "External Application Integration Guide"
 summary: "Best practices for integrating external applications into Fluxibri cluster"

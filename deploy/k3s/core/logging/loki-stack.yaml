@@ -206,18 +206,42 @@ data:
           - source_labels: [__meta_kubernetes_pod_label_fluxibri_ai_component]
             target_label: fluxibri_component
         
-        # Parse JSON logs if LOG_FORMAT=json
+        # Normalize and enrich logs
         pipeline_stages:
+          # Strip CRI timestamps/levels to get clean message
+          - cri: {}
+          # Try JSON parse (apps with structured logs)
           - json:
-              expressions:
-                level: level
-                message: message
-                timestamp: timestamp
-          - labels:
-              level:
+            expressions:
+            level: level
+            msg: message
+            ts: timestamp
+          # continue on failure (non-JSON lines)
+          drop_malformed: true
           - timestamp:
-              source: timestamp
-              format: RFC3339Nano
+            source: ts
+            format: RFC3339Nano
+            action_on_failure: skip
+          - labels:
+            level:
+          # Exo log pattern: [ time | LEVEL ] message
+          - match:
+            selector: '{namespace="kubeai-system", app="exo"}'
+            stages:
+            - regex:
+              expression: '^\s*\[[^|]+\|\s*(?P<level>[A-Z]+)\s*\]\s*(?P<msg>.*)$'
+            - labels:
+              level:
+            - replace:
+              expression: '^\s*\[[^\]]+\]\s*'
+              replace: ''
+            - output:
+              source: msg
+            - regex:
+              expression: 'model_id=\'*([^\']+)\''
+              source: msg
+            - labels:
+              model_id:
 ---
 apiVersion: apps/v1
 kind: DaemonSet

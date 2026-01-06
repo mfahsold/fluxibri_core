@@ -33,6 +33,13 @@ spec:
           - --providers.kubernetesingress.ingressclass=traefik
           - --api.dashboard=true
           - --accesslog=true
+          - --accesslog.format=json
+          - --accesslog.fields.defaultmode=keep
+          - --accesslog.fields.headers.defaultmode=drop
+          - --accesslog.fields.headers.names.X-Request-Id=keep
+          - --accesslog.fields.headers.names.X-Forwarded-For=keep
+          - --accesslog.fields.headers.names.Authorization=redact
+          - --accesslog.fields.headers.names.Cookie=redact
           - --log.level=INFO
         ports:
           - name: web

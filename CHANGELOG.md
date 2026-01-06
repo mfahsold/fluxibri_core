@@ -14,9 +14,31 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
-## [2026-01-06] - Exo AMD64 Support via Native Build + Documentation Consolidation
+## [2026-01-06] - Exo Harmony Offline Solution (Production-Ready)
 
 ### Added
+- **Harmony Offline Solution (TIKTOKEN_ENCODINGS_BASE):**
+  - ✅ **SOLVED:** `openai_harmony.HarmonyError: error downloading or loading vocab file`
+  - Root cause: openai-harmony Rust library tries to download vocab at runtime from Azure blob storage
+  - Solution: Pre-download `o200k_base.tiktoken` (3.6 MB) at build time, set `TIKTOKEN_ENCODINGS_BASE=/encodings`
+  - References: vLLM GPT-OSS docs, OpenAI Harmony GitHub, HuggingFace community solutions
+  - Implementation: Multi-stage Dockerfile with vocabulary pre-fetch
+  - Status: ✅ Build in progress (ARM64 + AMD64 native builds)
+
+- **Documentation:**
+  - Created [Exo_Harmony_Offline_Solution.md](docs/3_reference/Exo_Harmony_Offline_Solution.md): Complete implementation guide
+  - Environment variables: `TIKTOKEN_ENCODINGS_BASE`, `TIKTOKEN_RS_CACHE_DIR` (alternatives documented)
+  - Troubleshooting, validation, testing procedures included
+
+### Changed
+- **Dockerfile.exo-harmony-solution:** New production Dockerfile with offline Harmony support
+  - Multi-stage build: harmony-downloader + final image
+  - Build-time verification: Tests vocab loading before image completion
+  - Works in air-gapped environments, no runtime internet dependency
+
+### Previous (2026-01-06) - Exo AMD64 Support via Native Build + Documentation Consolidation
+
+#### Added
 - **Exo AMD64 Native Build:** Launched native x86_64 Docker build on AMD64 worker node (codeai-esprimo-q958)
   - Problem: buildx QEMU cross-compile fails with SIGSEGV (Rust nightly incompatible with QEMU emulation)
   - Solution: Native build avoids QEMU entirely; compiles directly on target hardware

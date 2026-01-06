@@ -26,7 +26,15 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     accelerate \
     peft
 
-# Layer 5: Lighter dependencies (separate for faster rebuilds)
+# Layer 5: MLX for inference (required on Linux - installs CPU variant)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+    "mlx[cpu]>=0.30.1" \
+    "mlx-lm>=0.28.3" \
+    "tiktoken>=0.12.0" \
+    && echo "✓ MLX installed"
+
+# Layer 6: Lighter dependencies (separate for faster rebuilds)
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install \
     tinygrad \
@@ -37,15 +45,27 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pydantic \
     && echo "✓ Core deps installed"
 
+# Layer 7: Install tiktoken encodings offline (for Harmony tokenizer)
+RUN mkdir -p /encodings && \
+    python -c "import urllib.request; urllib.request.urlretrieve('https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken', '/encodings/o200k_base.tiktoken')" && \
+    echo "✓ Tokenizer encodings cached"
+
+# Layer 8: Override model_cards to whitelist only 3 models
+RUN printf '# 3-Model Whitelist Override\nfrom exo.shared.models.model_meta_base import model_cards_base\n\nmodel_cards = {\n  "llama-3.2-1b": model_cards_base["llama-3.2-1b"],\n  "llama-3.1-8b": model_cards_base["llama-3.1-8b"],\n  "gpt-oss-20b": model_cards_base["gpt-oss-20b"],\n}\n' > /app/src/exo/shared/models/model_meta.py && \
+    echo "✓ 3-model whitelist configured"
+
 # Config
 ENV PYTHONUNBUFFERED=1
 ENV TINYGRAD_GPU=1
 ENV HF_HOME=/models/huggingface
+ENV TIKTOKEN_ENCODINGS_BASE=/encodings
+ENV DASHBOARD_DIR=/app/dashboard
+ENV RUST_LOG=info
 
 EXPOSE 8000 8001 9090 52415
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD python -c "import sys; import exo; print('✓ Exo OK'); sys.exit(0)" || exit 1
+    CMD python -c "import sys; import exo; import mlx; print('✓ Exo + MLX OK'); sys.exit(0)" || exit 1
 
-# Default: run exo node
-CMD ["python", "-m", "exo.node"]
+# Default: run exo binary (not python module)
+CMD ["exo"]

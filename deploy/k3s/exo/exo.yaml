@@ -27,19 +27,7 @@ spec:
       securityContext:
         fsGroup: 1000
 
-      # Deploy strategy: Use native builds for each architecture
-      # ARM64 nodes (4): raspillm8850, pi-worker-1, codeai-thinkpad-t14s-gen-6, codeaijetson-desktop
-      # AMD64 nodes (3): codeai-esprimo-q958, codeai-fluxibriserver, codeai-worker-amd64
-      # Temporarily deploy only to matching architecture while building both images
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-            - matchExpressions:
-              - key: kubernetes.io/arch
-                operator: In
-                values:
-                - arm64
+      # Multi-arch cluster: schedule on all nodes (no arch affinity)
       tolerations:
       - key: node-role.kubernetes.io/control-plane
         operator: Exists
@@ -61,7 +49,7 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:prod-arm64-offline-20260106
+        image: 192.168.1.12:5000/exo:3models-20260106
         imagePullPolicy: Always
         securityContext:
           privileged: true
@@ -83,19 +71,10 @@ spec:
         - name: tegra-libs
           mountPath: /usr/lib/aarch64-linux-gnu/tegra
           readOnly: true
-        command: ["python", "-m", "exo.main"]
+        command: ["exo"]
         args:
-        - "--disable-tui"
-        - "--chatgpt-api-port"
+        - "--api-port"
         - "52415"
-        - "--node-port"
-        - "50051"
-        - "--discovery-module"
-        - "udp"
-        - "--listen-port"
-        - "5678"
-        - "--broadcast-port"
-        - "5678"
         env:
         - name: EXO_HOME
           value: /models/exo
@@ -113,6 +92,12 @@ spec:
           value: "0"
         - name: HSA_OVERRIDE_GFX_VERSION
           value: "11.0.0"
+        - name: TIKTOKEN_ENCODINGS_BASE
+          value: /encodings
+        - name: DASHBOARD_DIR
+          value: /opt/exo/dashboard
+        - name: RUST_LOG
+          value: info
         - name: NODE_NAME
           valueFrom:
             fieldRef:
