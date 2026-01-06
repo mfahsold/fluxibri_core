@@ -2,7 +2,7 @@
 """
 MCP Server for SearXNG - Local Web Search Integration
 Enables AI agents to perform private web searches using locally-hosted SearXNG
-Protocol: Model Context Protocol (MCP) over stdio
+Protocol: Model Context Protocol (MCP) over stdio  
 """
 
 import asyncio
@@ -10,7 +10,8 @@ import httpx
 import logging
 import sys
 from mcp.server import Server
-from mcp.types import Tool, TextContent, ToolResult
+from mcp.server.stdio import stdio_server
+from mcp.types import Tool, TextContent
 
 # Configure logging
 logging.basicConfig(
@@ -21,7 +22,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # SearXNG Configuration
-SEARXNG_HOST = "http://searxng.search.svc.cluster.local:8888"
+# Using local service name (same namespace)
+SEARXNG_HOST = "http://searxng"
 SEARXNG_TIMEOUT = 30
 
 
@@ -69,34 +71,28 @@ def create_app():
         ]
     
     @server.call_tool()
-    async def call_tool(name: str, arguments: dict) -> ToolResult:
+    async def call_tool(name: str, arguments: dict):
         """Handle tool calls"""
-        if name == "web_search":
-            return await handle_web_search(arguments)
-        elif name == "search_health":
-            return await handle_search_health(arguments)
-        else:
-            return ToolResult(
-                content=[TextContent(type="text", text=f"Unknown tool: {name}")],
-                is_error=True,
-            )
+        try:
+            if name == "web_search":
+                return await handle_web_search(arguments)
+            elif name == "search_health":
+                return await handle_search_health(arguments)
+            else:
+                return [TextContent(type="text", text=f"Unknown tool: {name}")]
+        except Exception as e:
+            logger.error(f"Tool error: {str(e)}", exc_info=True)
+            return [TextContent(type="text", text=f"Error: {str(e)}")]
     
     return server
 
 
-async def handle_web_search(arguments: dict) -> ToolResult:
+async def handle_web_search(arguments: dict):
     """Perform web search using SearXNG"""
     try:
         query = arguments.get("query", "").strip()
         if not query:
-            return ToolResult(
-                content=[
-                    TextContent(
-                        type="text", text="Error: query parameter is required"
-                    )
-                ],
-                is_error=True,
-            )
+            return [TextContent(type="text", text="Error: query parameter is required")]
         
         lang = arguments.get("lang", "en")
         safesearch = arguments.get("safesearch", 0)
@@ -135,20 +131,14 @@ async def handle_web_search(arguments: dict) -> ToolResult:
                 lines.append("")
             text = "\n".join(lines)
         
-        return ToolResult(
-            content=[TextContent(type="text", text=text)],
-            is_error=False,
-        )
+        return [TextContent(type="text", text=text)]
         
     except Exception as e:
         logger.error(f"Search error: {str(e)}", exc_info=True)
-        return ToolResult(
-            content=[TextContent(type="text", text=f"Search error: {str(e)}")],
-            is_error=True,
-        )
+        return [TextContent(type="text", text=f"Search error: {str(e)}")]
 
 
-async def handle_search_health(arguments: dict) -> ToolResult:
+async def handle_search_health(arguments: dict):
     """Check SearXNG health status"""
     try:
         async with httpx.AsyncClient(timeout=5) as client:
@@ -163,17 +153,11 @@ async def handle_search_health(arguments: dict) -> ToolResult:
 - **Threads**: {data.get('threads', 'N/A')}
 - **Engines**: {len(data.get('engines', []))} configured
 """
-        return ToolResult(
-            content=[TextContent(type="text", text=text)],
-            is_error=False,
-        )
+        return [TextContent(type="text", text=text)]
         
     except Exception as e:
         logger.error(f"Health check error: {str(e)}", exc_info=True)
-        return ToolResult(
-            content=[TextContent(type="text", text=f"SearXNG unavailable: {str(e)}")],
-            is_error=True,
-        )
+        return [TextContent(type="text", text=f"SearXNG unavailable: {str(e)}")]
 
 
 async def main():
@@ -182,9 +166,11 @@ async def main():
     logger.info(f"SearXNG endpoint: {SEARXNG_HOST}")
     
     server = create_app()
-    async with server:
+    
+    # Use stdio_server to handle stdin/stdout properly
+    async with stdio_server() as (read_stream, write_stream):
         logger.info("MCP Server ready (listening on stdio)")
-        await server.wait_for_shutdown()
+        await server.run(read_stream, write_stream, server.create_initialization_options())
 
 
 if __name__ == "__main__":

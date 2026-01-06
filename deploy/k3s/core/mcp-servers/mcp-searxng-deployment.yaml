@@ -5,7 +5,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: mcp-searxng
-  namespace: default
+  namespace: search
   labels:
     app.kubernetes.io/name: mcp-searxng
     app.kubernetes.io/component: mcp-server
@@ -28,6 +28,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: mcp-searxng
+  namespace: search
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -35,13 +36,13 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: mcp-searxng
-    namespace: default
+    namespace: search
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mcp-searxng
-  namespace: default
+  namespace: search
   labels:
     app.kubernetes.io/name: mcp-searxng
     app.kubernetes.io/version: "1.0.0"
@@ -73,14 +74,14 @@ spec:
       containers:
       - name: mcp-searxng
         image: 192.168.1.12:5000/fluxibri/mcp-searxng:latest
-        imagePullPolicy: IfNotPresent
+        imagePullPolicy: Always
         ports:
         - name: stdio
           containerPort: 8080
           protocol: TCP
         env:
         - name: SEARXNG_URL
-          value: "http://searxng.search.svc.cluster.local:8888"
+          value: "http://searxng"
         - name: SEARXNG_TIMEOUT
           value: "30"
         - name: LOG_LEVEL
@@ -97,7 +98,7 @@ spec:
             command:
             - python
             - -c
-            - "import httpx; httpx.get('http://searxng.search.svc.cluster.local:8888/status', timeout=5)"
+            - import httpx; httpx.get('http://searxng/status', timeout=5)
           initialDelaySeconds: 20
           periodSeconds: 30
           timeoutSeconds: 5
@@ -128,7 +129,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: mcp-searxng
-  namespace: default
+  namespace: search
   labels:
     app.kubernetes.io/name: mcp-searxng
     app.kubernetes.io/component: mcp-server

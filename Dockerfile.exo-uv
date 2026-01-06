@@ -1,0 +1,32 @@
+# Multi-arch Exo build using UV package manager
+# Platforms: linux/amd64, linux/arm64
+# Build: docker buildx build --platform linux/amd64,linux/arm64 -t 192.168.1.12:5000/exo:multiarch -f Dockerfile.exo-uv .
+
+FROM ghcr.io/astral-sh/uv:python3.13-alpine
+
+# Install git and Rust
+RUN apk add --no-cache git build-base rust cargo
+
+WORKDIR /app
+
+# Clone Exo repo
+RUN git clone --depth=1 https://github.com/exo-explore/exo.git . && \
+    git log --oneline | head -1
+
+# Install using UV (handles workspace + Rust bindings)
+RUN uv sync --no-dev
+
+# Config
+ENV PYTHONUNBUFFERED=1 \
+    TINYGRAD_GPU=1 \
+    HF_HOME=/models/huggingface \
+    PATH="/app/.venv/bin:${PATH}"
+
+EXPOSE 8000 8001 9090 52415 50051 5678
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD python -c "import exo; print('✓ Exo OK'); sys.exit(0)" || exit 1
+
+# Default: run exo
+CMD ["python", "-m", "exo.main"]

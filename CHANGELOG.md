@@ -14,6 +14,21 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-06] - MCP SearXNG Namespace Migration & Configuration Cleanup
+
+### Fixed
+- **MCP SearXNG Deployment:** Migrated to `search` namespace for same-namespace connectivity
+  - Cross-namespace pod-to-service communication was broken (DNS + direct IP failed)
+  - Co-located MCP-SearXNG pods with SearXNG in `search` namespace
+  - Fixed 3x `namespace: default` declarations in deployment YAML (lines 8, 39, 133)
+  - ✅ Connectivity verified: HTTP 200 from MCP pod to `http://searxng/`
+- **MCP Configuration Cleanup:**
+  - Fixed VSCode mcp.json: Removed duplicate `fluxibri/searxng-mcp` root entry
+  - Corrected command structure: Changed `command_args` to `args` (proper MCP format)
+  - Updated deployment environment: `SEARXNG_URL=http://searxng` (localhost service)
+  - Fixed liveness probe: Changed from FQDN to localhost `http://searxng/status`
+  - ✅ Final deployment: 2/2 pods READY, HTTP 200 connectivity
+
 ## [2026-01-06] - DRY Refactoring Wave 2: Ingress & Configuration Consolidation + MCP SearXNG
 
 ### Added
@@ -26,14 +41,23 @@ All notable changes to this project will be documented in this file.
   - Clear issue descriptions with root cause analysis
   - Recommended fixes and alternatives
   - Environment-specific Kustomize overlay examples
-- **MCP SearXNG Server:** Enable local web search in AI agents
-  - Python MCP server implementation (`mcp-searxng-server.py`, 240 lines)
-  - Tools: `web_search` (privacy-preserving local search), `search_health` (service status)
+- **MCP SearXNG Server:** ✅ Enable local web search in AI agents (OPERATIONAL)
+  - Python MCP server implementation (`mcp-searxng-server.py`, ~180 lines)
+  - Tools: `web_search` (query+lang+safesearch filters), `search_health` (uptime/engines/threads)
+  - Uses official `mcp.server.stdio.stdio_server` for proper async stream handling
   - Multi-arch Dockerfile (`Dockerfile.searxng`, linux/amd64 + linux/arm64)
-  - Kubernetes deployment with HA (`mcp-searxng-deployment.yaml`, 2-replica setup)
-  - Build script: `build-searxng.sh` (automated docker buildx)
-  - Setup guide: `MCP_SEARXNG_SETUP.md` (50+ lines, VSCode/Cline configuration)
+  - Container CMD: `tail -f /dev/null` (K8s pattern - accessed via `kubectl exec -i`)
+  - Kubernetes deployment: 2-replica HA, pod anti-affinity, RBAC (ServiceAccount + ClusterRole)
+  - Liveness probe: SearXNG /status endpoint check (30s interval)
+  - Readiness probe: Python sanity check (10s interval)
+  - Resource limits: 50m/128Mi (request), 200m/512Mi (limit)
+  - Service: `searxng.search.svc.cluster.local:80` (fixed port from initial 8888 error)
+  - Build script: `build-searxng.sh` (automated docker buildx multi-platform)
+  - Setup guide: `MCP_SEARXNG_SETUP.md` (200+ lines, VSCode/Cline configuration examples)
   - Integrated into MCP stack: `kustomization.yaml` resources + image transformers
+  - **Access Pattern:** `kubectl exec -i deployment/mcp-searxng -- python3 /app/mcp-searxng-server.py`
+  - **Tested:** Initialization, tools/list, proper JSON-RPC responses
+  - **Status:** Pods Running 1/1, MCP protocol working, ready for Copilot integration
 
 ### Archived
 - **Duplicate Ingress Files (5 total):**

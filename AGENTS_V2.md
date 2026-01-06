@@ -220,6 +220,7 @@ MCP Servers     → AI agent integration (5 servers: filesystem, fetch, git, sql
 - ✅ **mcp-filesystem** (2/2 pods): 14 file operation tools (read, write, edit, list, search)
 - ✅ **mcp-fetch** (3/3 pods): HTTP GET/POST/HEAD requests, web content fetching
 - ✅ **mcp-git** (2/2 pods): Clone, status, log, commit operations
+- ✅ **mcp-searxng** (2/2 pods): Local web search (query+filters), service health checks
 - ✅ **mcp-router** (2/2 pods): Stdio proxy for advanced routing
 - ✅ **mcp-sqlite** (1/1 pod): Database queries and schema inspection
 - ❌ **mcp-puppeteer** (0 pods): Disabled - needs stdin keepalive fix (exits with code 0)
@@ -267,6 +268,10 @@ Scaling: Independent per-server (each runs in own pods)
 - `fetch/head` - HEAD requests
 - `puppeteer/screenshot` - Capture webpage
 
+**Web Search (SearXNG):**
+- `web_search` - Privacy-preserving local search (query+lang+safesearch filters)
+- `search_health` - Check SearXNG status (uptime, engines, threads)
+
 **Git Operations:**
 - `git/clone` - Clone repositories
 - `git/status` - Repository status
@@ -301,6 +306,11 @@ Scaling: Independent per-server (each runs in own pods)
           "command": "kubectl",
           "args": ["exec", "-i", "deployment/mcp-git", "--", "python", "-m", "mcp_server_git"],
           "description": "Fluxibri git operations"
+        },
+        "fluxibri-searxng": {
+          "command": "kubectl",
+          "args": ["exec", "-i", "deployment/mcp-searxng", "--", "python3", "/app/mcp-searxng-server.py"],
+          "description": "Fluxibri web search (SearXNG)"
         }
       }
     }
@@ -324,6 +334,10 @@ Scaling: Independent per-server (each runs in own pods)
     "fluxibri-git": {
       "command": "kubectl",
       "args": ["exec", "-i", "deployment/mcp-git", "--", "python", "-m", "mcp_server_git"]
+    },
+    "fluxibri-searxng": {
+      "command": "kubectl",
+      "args": ["exec", "-i", "deployment/mcp-searxng", "--", "python3", "/app/mcp-searxng-server.py"]
     }
   }
 }
