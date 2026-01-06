@@ -46,7 +46,8 @@ RUN cd /opt/exo && pip install --no-cache-dir --upgrade pip && \
 
 # Set working directory and environment
 WORKDIR /opt/exo
-ENV PYTHONUNBUFFERED=1 \
+ENV PYTHONPATH="/opt:${PYTHONPATH}" \
+    PYTHONUNBUFFERED=1 \
     TINYGRAD_GPU=1 \
     HF_HOME=/models/huggingface
 
