@@ -1,0 +1,29 @@
+# MCP Server for SearXNG
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install MCP SDK and dependencies
+RUN pip install --no-cache-dir \
+    mcp \
+    httpx \
+    pydantic
+
+# Copy MCP server code
+COPY mcp-searxng-server.py /app/
+
+# Create non-root user
+RUN useradd -m -u 1000 mcp
+USER mcp
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import httpx; httpx.get('http://searxng.search.svc.cluster.local:8888/status', timeout=5)" || exit 1
+
+# Start MCP server with stdio transport
+ENTRYPOINT ["python", "/app/mcp-searxng-server.py"]

@@ -12,6 +12,7 @@ resources:
   - mcp-filesystem-deployment.yaml
   - mcp-fetch-deployment.yaml
   - mcp-git-deployment.yaml
+  - mcp-searxng-deployment.yaml
   - mcp-sqlite.yaml
   - mcp-puppeteer.yaml
   - mcp-router.yaml
@@ -34,6 +35,8 @@ images:
   - name: 192.168.1.12:5000/fluxibri/mcp-fetch
     newTag: latest
   - name: 192.168.1.12:5000/fluxibri/mcp-git
+    newTag: latest
+  - name: 192.168.1.12:5000/fluxibri/mcp-searxng
     newTag: latest
 
 # Replica overrides per deployment

@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
-## [2026-01-06] - DRY Refactoring Wave 2: Ingress & Configuration Consolidation
+## [2026-01-06] - DRY Refactoring Wave 2: Ingress & Configuration Consolidation + MCP SearXNG
 
 ### Added
 - **External Integration Pattern (SOTA 2026):** Non-invasive Kustomize patches
@@ -26,6 +26,14 @@ All notable changes to this project will be documented in this file.
   - Clear issue descriptions with root cause analysis
   - Recommended fixes and alternatives
   - Environment-specific Kustomize overlay examples
+- **MCP SearXNG Server:** Enable local web search in AI agents
+  - Python MCP server implementation (`mcp-searxng-server.py`, 240 lines)
+  - Tools: `web_search` (privacy-preserving local search), `search_health` (service status)
+  - Multi-arch Dockerfile (`Dockerfile.searxng`, linux/amd64 + linux/arm64)
+  - Kubernetes deployment with HA (`mcp-searxng-deployment.yaml`, 2-replica setup)
+  - Build script: `build-searxng.sh` (automated docker buildx)
+  - Setup guide: `MCP_SEARXNG_SETUP.md` (50+ lines, VSCode/Cline configuration)
+  - Integrated into MCP stack: `kustomization.yaml` resources + image transformers
 
 ### Archived
 - **Duplicate Ingress Files (5 total):**

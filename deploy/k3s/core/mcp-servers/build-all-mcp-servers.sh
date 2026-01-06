@@ -1,7 +1,7 @@
 #!/bin/bash
 # Official Anthropic MCP Servers - Multi-arch build script
 # SOTA Build Practices: Parallel builds, layer caching, signed images
-# Builds: filesystem (TS), fetch (Py), git (Py)
+# Builds: filesystem (TS), fetch (Py), git (Py), searxng (Py)
 
 set -euo pipefail
 
