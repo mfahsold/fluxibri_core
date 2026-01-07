@@ -1,0 +1,185 @@
+---
+# Exo Distributed Inference - Lean Python-based Deployment
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: exo
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: exo-entrypoint
+  namespace: exo
+data:
+  entrypoint.sh: |
+    #!/bin/bash
+    set -e
+    
+    # Install uv if not present
+    if ! command -v uv &> /dev/null; then
+      echo "Installing uv..."
+      curl -LsSf https://astral.sh/uv/install.sh | sh
+      export PATH="$HOME/.local/bin:$PATH"
+    fi
+    
+    # Clone Exo repo if not present
+    if [ ! -d "/workspace/exo" ]; then
+      echo "Cloning Exo repository..."
+      git clone https://github.com/exo-explore/exo /workspace/exo
+      cd /workspace/exo
+    else
+      cd /workspace/exo
+    fi
+    
+    # Install dependencies
+    echo "Installing Exo dependencies..."
+    uv sync --no-cache 2>&1 | tail -20 || true
+    
+    # Run exo
+    echo "Starting Exo API server on 0.0.0.0:52415"
+    uv run exo
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: exo-workspace
+  namespace: exo
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: exo-node
+  namespace: exo
+  labels:
+    app: exo
+    version: v1
+spec:
+  serviceName: exo
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exo
+  template:
+    metadata:
+      labels:
+        app: exo
+        fluxibri.ai/component: exo
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+      - name: exo
+        image: python:3.11
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/bash", "-c"]
+        args: 
+        - |
+          set -e
+          apt-get update && apt-get install -y git curl build-essential && apt-get clean
+          bash /entrypoint/entrypoint.sh
+        ports:
+        - name: api
+          containerPort: 52415
+          protocol: TCP
+        env:
+        - name: HOME
+          value: "/workspace"
+        - name: PATH
+          value: "/workspace/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        - name: EXO_HOST
+          value: "0.0.0.0"
+        - name: EXO_PORT
+          value: "52415"
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: 4
+            memory: 8Gi
+        volumeMounts:
+        - name: workspace
+          mountPath: /workspace
+        - name: entrypoint
+          mountPath: /entrypoint
+        - name: git-config
+          mountPath: /root/.gitconfig
+          subPath: gitconfig
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: api
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: api
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+      volumes:
+      - name: entrypoint
+        configMap:
+          name: exo-entrypoint
+          defaultMode: 0755
+      - name: git-config
+        configMap:
+          name: git-config
+      - name: workspace
+        persistentVolumeClaim:
+          claimName: exo-workspace
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: git-config
+  namespace: exo
+data:
+  gitconfig: |
+    [safe]
+        directory = *
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo
+  namespace: exo
+  labels:
+    app: exo
+spec:
+  type: ClusterIP
+  ports:
+  - port: 52415
+    targetPort: api
+    protocol: TCP
+    name: api
+  selector:
+    app: exo
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: exo-api
+  namespace: exo
+spec:
+  rules:
+  - host: exo.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: exo
+            port:
+              number: 52415

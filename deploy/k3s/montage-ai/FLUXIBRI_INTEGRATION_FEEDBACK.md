@@ -1,16 +1,18 @@
 ---
 title: "Montage-AI Fluxibri Integration Feedback"
-summary: "Build/deploy feedback for montage-ai team - registry configuration issues"
-updated: 2026-01-06
+summary: "Build/deploy feedback for montage-ai team - registry configuration issues and solutions"
+updated: 2026-01-07
+status: "RESOLVED - Documented & Scripts Updated"
 ---
 
 # Montage-AI Fluxibri Integration Feedback
 
-## 🐛 Issue: Incorrect Registry URL
+## ✅ Issue: Incorrect Registry URL (RESOLVED)
 
-**Status:** Fixed via Kustomize patch (workaround)  
+**Status:** Fixed via Kustomize patch + Developer Guide published  
 **Priority:** Medium  
-**Impact:** Image pull failures, build/deploy issues
+**Impact:** Image pull failures, build/deploy issues  
+**Resolution Date:** 2026-01-07
 
 ### Problem Description
 
@@ -91,7 +93,47 @@ registry:
   url: "192.168.1.12:5000"  # Can be overridden per environment
 ```
 
-### Alternative: Environment-Specific Kustomize Overlays
+### Quick Start for Montage-AI Team (Updated 2026-01-07)
+
+**Option 1: Use Fluxibri Build Infrastructure (Recommended)**
+
+```bash
+# 1. Set Fluxibri registry as target
+export REGISTRY=192.168.1.12:5000
+export IMAGE_NAME=montage-ai
+
+# 2. Build using Fluxibri's distributed builders
+# (from montage-ai project directory)
+docker buildx build --builder distributed-builder \
+  --platform linux/amd64,linux/arm64 \
+  -t $REGISTRY/$IMAGE_NAME:latest \
+  --push .
+
+# 3. Deploy automatically pulls from correct registry
+kubectl apply -k /path/to/fluxibri_core/deploy/k3s/montage-ai/
+```
+
+**Option 2: Update Your Deployment Files**
+
+```yaml
+# Update your deployment.yaml to use environment variable
+containers:
+- name: montage-ai
+  image: ${REGISTRY:-192.168.1.12:5000}/montage-ai:latest
+```
+
+Or use Kustomize overlays:
+```yaml
+# kustomization.yaml
+images:
+  - name: montage-ai
+    newName: 192.168.1.12:5000/montage-ai
+    newTag: latest
+```
+
+**Full Documentation:** See `docs/2_how-to/build/Distributed_Build_Deploy_Guide.md` § External Project Integration
+
+---
 
 If you support multiple clusters, use Kustomize overlays:
 
@@ -121,11 +163,35 @@ kubectl kustomize deploy/k3s/montage-ai/ | grep -A 5 "image:"
 curl http://192.168.1.12:5000/v2/_catalog
 ```
 
-### References
+### References & Documentation (Updated 2026-01-07)
 
+- **✨ NEW: Distributed Build & Deploy Guide:** `docs/2_how-to/build/Distributed_Build_Deploy_Guide.md` (650+ lines)
+  - Step-by-step build instructions with environment variables
+  - Registry configuration best practices
+  - Troubleshooting guide for common issues
+  - Developer workflows for external projects
 - **Fluxibri Registry Config:** `deploy/k3s/config-global.yaml` § registry
 - **DRY Principles:** `AGENTS.md` § Core Principles § DRY
+- **Updated Build Script:** `scripts/build-example-multiarch.sh` (v2 - with better error messages)
 - **Kustomize Best Practices:** https://kubectl.docs.kubernetes.io/references/kustomize/
+
+### What Changed (2026-01-07)
+
+**1. Comprehensive Developer Guide Published**
+   - Clear documentation of cluster standard: `192.168.1.12:5000`
+   - Environment variable configuration (`REGISTRY`, `FLUXIBRI_REGISTRY`)
+   - Step-by-step troubleshooting for registry issues
+
+**2. Build Scripts Enhanced**
+   - Added registry validation with clear error messages
+   - Support for environment variable overrides
+   - Better feedback when registry URL is wrong
+   - Automatic detection of incorrect registry configuration
+
+**3. Example External Project Workflow**
+   - Documented in new guide under "Workflow 3: External Project Integration"
+   - Shows exactly how to build Montage-AI (or any external project) for Fluxibri
+   - Includes environment setup and deployment steps
 
 ### Contact
 

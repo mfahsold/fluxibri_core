@@ -1,139 +1,222 @@
 #!/bin/bash
 # build-example-multiarch.sh
-# Example: Build exo with GPU support for AMD64 + ARM64
+# Example: Build images with GPU support for AMD64 + ARM64
+# Usage: IMAGE_NAME=myapp DOCKERFILE=Dockerfile bash build-example-multiarch.sh latest
 
 set -e
 
-# Configuration
-REGISTRY="192.168.1.12:5000"
+# Configuration (Environment variable overrides)
+REGISTRY="${REGISTRY:-192.168.1.12:5000}"
+FLUXIBRI_REGISTRY="${FLUXIBRI_REGISTRY:-$REGISTRY}"
 IMAGE_NAME="${IMAGE_NAME:-exo}"
 VERSION="${1:-latest}"
-PLATFORMS="linux/amd64,linux/arm64"
-DOCKERFILE="${2:-Dockerfile.exo-gpu-multiarch}"
+PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
+DOCKERFILE="${DOCKERFILE:-${2:-Dockerfile.exo-gpu-multiarch}}"
 
-IMAGE="${REGISTRY}/${IMAGE_NAME}:${VERSION}"
-BUILDCACHE="${REGISTRY}/${IMAGE_NAME}:buildcache"
+IMAGE="${FLUXIBRI_REGISTRY}/${IMAGE_NAME}:${VERSION}"
+BUILDCACHE="${FLUXIBRI_CACHE_REF:-${FLUXIBRI_REGISTRY}/${IMAGE_NAME}:buildcache}"
 
 echo "╔════════════════════════════════════════════════════════════════╗"
-echo "║         Multi-Architecture Build Example: $IMAGE_NAME                  ║"
+echo "║    Fluxibri Multi-Architecture Build: $IMAGE_NAME"
 echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
 echo "Configuration:"
-echo "  Registry:    $REGISTRY"
-echo "  Image:       $IMAGE"
-echo "  Platforms:   $PLATFORMS"
-echo "  Dockerfile:  $DOCKERFILE"
-echo "  Build cache: $BUILDCACHE"
+echo "  Registry:       $FLUXIBRI_REGISTRY"
+echo "  Image:          $IMAGE"
+echo "  Platforms:      $PLATFORMS"
+echo "  Dockerfile:     $DOCKERFILE"
+echo "  Build cache:    $BUILDCACHE"
+echo "  Builder:        ${BUILDER:-distributed-builder}"
+echo ""
+echo "Environment Variables (override defaults):"
+echo "  REGISTRY / FLUXIBRI_REGISTRY: Registry URL"
+echo "  IMAGE_NAME:     Image name (default: exo)"
+echo "  PLATFORMS:      Target platforms (default: linux/amd64,linux/arm64)"
+echo "  DOCKERFILE:     Dockerfile path"
+echo "  BUILDER:        Buildx builder name (default: distributed-builder)"
 echo ""
 
 # Step 1: Verify builder is available
-echo "[1/6] Verifying distributed builder..."
-if ! docker buildx inspect distributed-builder &>/dev/null; then
-    echo "❌ ERROR: 'distributed-builder' not found"
-    echo "   Run: bash scripts/setup-distributed-buildkit.sh"
+BUILDER_NAME="${BUILDER:-distributed-builder}"
+echo "[1/7] Verifying builder '$BUILDER_NAME'..."
+if ! docker buildx inspect "$BUILDER_NAME" &>/dev/null; then
+    echo "❌ ERROR: Builder '$BUILDER_NAME' not found"
+    echo ""
+    echo "   Setup Instructions:"
+    echo "   1. Run: bash scripts/setup-distributed-buildkit.sh"
+    echo "   2. Verify: docker buildx ls"
+    echo "   3. Set BUILDER env var if using custom builder name"
+    echo ""
     exit 1
 fi
-echo "✅ Builder available"
+echo "✅ Builder '$BUILDER_NAME' available"
+
+# Show builder nodes
+echo "   Builder nodes:"
+docker buildx inspect "$BUILDER_NAME" 2>/dev/null | grep -E "Node:|Platform:" | sed 's/^/     /'
 
 # Step 2: Verify registry accessibility
 echo ""
-echo "[2/6] Verifying registry accessibility..."
-if curl -s "$REGISTRY/v2/_catalog" &>/dev/null; then
-    echo "✅ Registry accessible at $REGISTRY"
+echo "[2/7] Verifying registry accessibility..."
+if curl -s -m 5 "http://$FLUXIBRI_REGISTRY/v2/_catalog" &>/dev/null; then
+    echo "✅ Registry accessible at $FLUXIBRI_REGISTRY"
+    IMAGE_COUNT=$(curl -s "http://$FLUXIBRI_REGISTRY/v2/_catalog" | jq -r '.repositories | length' 2>/dev/null || echo "?")
+    echo "   Images in registry: $IMAGE_COUNT"
 else
-    echo "⚠️  WARNING: Registry not accessible at $REGISTRY"
-    echo "   This may cause push to fail"
-fi
-
-# Step 3: Validate Dockerfile
-echo ""
-echo "[3/6] Validating Dockerfile..."
-if [ ! -f "$DOCKERFILE" ]; then
-    echo "❌ ERROR: Dockerfile not found: $DOCKERFILE"
+    echo "❌ ERROR: Registry not accessible at $FLUXIBRI_REGISTRY"
+    echo ""
+    echo "   Troubleshooting:"
+    echo "   1. Verify registry is running: kubectl get pods -n registry"
+    echo "   2. Check connectivity: curl -s http://$FLUXIBRI_REGISTRY/v2/_catalog"
+    echo "   3. Verify correct registry URL in config-global.yaml"
+    echo ""
+    echo "   Current registry: $FLUXIBRI_REGISTRY"
+    echo "   Expected: 192.168.1.12:5000 (cluster standard)"
+    echo ""
     exit 1
 fi
-echo "✅ Dockerfile found"
 
-# Step 4: Check for required files
+# Step 3: Validate build context
 echo ""
-echo "[4/6] Checking for required files..."
-REQUIRED_FILES=("requirements.txt" "setup.py")
-MISSING_FILES=0
-for file in "${REQUIRED_FILES[@]}"; do
+echo "[3/7] Validating build context..."
+if [ ! -f "$DOCKERFILE" ]; then
+    echo "❌ ERROR: Dockerfile not found: $DOCKERFILE"
+    echo ""
+    echo "   Available Dockerfiles:"
+    find . -maxdepth 2 -name "Dockerfile*" -type f | sed 's/^/     /'
+    echo ""
+    echo "   Set DOCKERFILE environment variable to specify custom Dockerfile"
+    echo ""
+    exit 1
+fi
+echo "✅ Dockerfile found: $DOCKERFILE"
+
+# Step 4: Check for common dependency files (informational only)
+echo ""
+echo "[4/7] Checking build dependencies..."
+COMMON_FILES=("requirements.txt" "setup.py" "pyproject.toml" "package.json" "go.mod" "Cargo.toml")
+FOUND_FILES=0
+for file in "${COMMON_FILES[@]}"; do
     if [ -f "$file" ]; then
-        echo "  ✅ $file"
-    else
-        echo "  ⚠️  $file not found (may be needed)"
-        MISSING_FILES=$((MISSING_FILES + 1))
+        echo "  ✅ $file found"
+        FOUND_FILES=$((FOUND_FILES + 1))
     fi
 done
 
-# Step 5: Build image
+if [ $FOUND_FILES -eq 0 ]; then
+    echo "  ⚠️  No common dependency files found (this may be intentional)"
+fi
+
+# Step 5: Check cache
 echo ""
-echo "[5/6] Building multi-architecture image..."
+echo "[5/7] Checking build cache..."
+if curl -s "http://$FLUXIBRI_REGISTRY/v2/${IMAGE_NAME}/tags/list" | jq -e '.tags[] | select(. == "buildcache")' &>/dev/null; then
+    echo "✅ Build cache available (rebuild will be faster)"
+else
+    echo "⚠️  No build cache found (first build may take longer)"
+fi
+
+# Step 6: Build image
+echo ""
+echo "[6/7] Building multi-architecture image..."
+echo "      Target platforms: $PLATFORMS"
 echo "      This may take several minutes on first build..."
 echo ""
 
+# Build command with standard options
 BUILD_CMD="docker buildx build \
+  --builder ${BUILDER:-distributed-builder} \
   --platform $PLATFORMS \
   -t $IMAGE \
-  -t ${REGISTRY}/${IMAGE_NAME}:latest \
   --cache-from type=registry,ref=$BUILDCACHE \
   --cache-to type=registry,ref=$BUILDCACHE,mode=max \
   --push \
   --progress=plain \
   -f $DOCKERFILE"
 
-# Add build args if needed
+# Add custom build args if specified
 if [ -n "$BUILD_ARGS" ]; then
+    echo "   Adding custom build args: $BUILD_ARGS"
     BUILD_CMD="$BUILD_CMD $BUILD_ARGS"
 fi
 
 BUILD_CMD="$BUILD_CMD ."
 
-# Execute build
+# Show command for debugging
+echo "   Build command:"
+echo "   $BUILD_CMD" | sed 's/ --/\n     --/g'
+echo ""
+
+# Execute build with timing
+BUILD_START=$(date +%s)
 if eval "$BUILD_CMD"; then
+    BUILD_END=$(date +%s)
+    BUILD_DURATION=$((BUILD_END - BUILD_START))
     echo ""
-    echo "✅ Build successful!"
+    echo "✅ Build successful! (took ${BUILD_DURATION}s)"
 else
+    BUILD_END=$(date +%s)
+    BUILD_DURATION=$((BUILD_END - BUILD_START))
     echo ""
-    echo "❌ Build failed. Check error messages above."
+    echo "❌ Build failed after ${BUILD_DURATION}s"
+    echo ""
+    echo "   Common issues:"
+    echo "   1. Builder nodes unreachable: ssh codeai@192.168.1.12 'echo OK'"
+    echo "   2. Registry full: curl http://$FLUXIBRI_REGISTRY/v2/_catalog"
+    echo "   3. Dependency errors: Check Dockerfile for missing packages"
+    echo ""
+    echo "   Debug with:"
+    echo "   docker buildx build --builder ${BUILDER:-distributed-builder} --platform $PLATFORMS -f $DOCKERFILE --progress=plain ."
+    echo ""
     exit 1
 fi
 
-# Step 6: Inspect result
+# Step 7: Verify image in registry
 echo ""
-echo "[6/6] Inspecting final image..."
-echo ""
+echo "[7/7] Verifying image in registry..."
+sleep 2  # Give registry time to sync
 
-docker buildx imagetools inspect $IMAGE
+if curl -s "http://$FLUXIBRI_REGISTRY/v2/${IMAGE_NAME}/tags/list" | jq -e '.tags' &>/dev/null; then
+    echo "✅ Image available in registry"
+    echo ""
+    echo "   Available tags:"
+    curl -s "http://$FLUXIBRI_REGISTRY/v2/${IMAGE_NAME}/tags/list" | jq -r '.tags[]' | sed 's/^/     /'
+    echo ""
+    
+    # Verify multi-arch manifest
+    echo "   Multi-arch manifest:"
+    docker buildx imagetools inspect "$IMAGE" 2>/dev/null | grep -E "Name:|MediaType:|Platform:" | sed 's/^/     /' || echo "     (unable to inspect)"
+else
+    echo "⚠️  Could not verify image in registry (may need to wait for sync)"
+fi
 
-# Summary
 echo ""
-echo "╔════════════════════════════════════════════════════════════════╗"
-echo "║                 ✅ Build Complete!                             ║"
-echo "╚════════════════════════════════════════════════════════════════╝"
+echo "═══════════════════════════════════════════════════════════════"
+echo "✅ BUILD COMPLETE"
+echo "═══════════════════════════════════════════════════════════════"
 echo ""
 echo "Image Details:"
-echo "  Full name: $IMAGE"
-echo "  Registry:  $REGISTRY"
+echo "  Name:       $IMAGE"
+echo "  Registry:   $FLUXIBRI_REGISTRY"
+echo "  Platforms:  $PLATFORMS"
+echo "  Duration:   ${BUILD_DURATION}s"
 echo ""
-echo "Verify image in registry:"
-echo "  curl $REGISTRY/v2/${IMAGE_NAME}/manifests/$VERSION"
+echo "Next Steps:"
 echo ""
-echo "Next steps:"
+echo "  1. Verify multi-arch manifest:"
+echo "     docker buildx imagetools inspect $IMAGE"
 echo ""
-echo "1. Test on different platforms:"
-echo "   docker run --rm --platform linux/amd64 $IMAGE --version"
-echo "   docker run --rm --platform linux/arm64 $IMAGE --version"
+echo "  2. Deploy to cluster (via Kustomize - recommended):"
+echo "     kubectl apply -k deploy/k3s/${IMAGE_NAME}/"
 echo ""
-echo "2. Deploy to K3s:"
-echo "   kubectl set image deployment/exo exo=$IMAGE -n default"
+echo "  3. Or update existing deployment:"
+echo "     kubectl set image deployment/${IMAGE_NAME} ${IMAGE_NAME}=$IMAGE"
 echo ""
-echo "3. Monitor deployment:"
-echo "   kubectl rollout status deployment/exo -n default"
+echo "  4. Monitor rollout:"
+echo "     kubectl rollout status deployment/${IMAGE_NAME}"
 echo ""
-
-# Cache statistics
-echo "Build Cache Statistics:"
-docker buildx du | tail -10
+echo "  5. Verify pods on both architectures:"
+echo "     kubectl get pods -l app=${IMAGE_NAME} -o wide"
+echo ""
+echo "Documentation: docs/2_how-to/build/Distributed_Build_Deploy_Guide.md"
+echo ""
