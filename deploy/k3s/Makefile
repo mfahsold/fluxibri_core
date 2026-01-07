@@ -13,7 +13,9 @@ RED    := $(shell tput -Txterm setaf 1 2>/dev/null || echo '')
 RESET  := $(shell tput -Txterm sgr0 2>/dev/null || echo '')
 
 # Configuration (DRY - single source)
-REGISTRY := 192.168.1.12:5000
+# Prefer TLS registry DNS; keep IP for fallback HTTP checks
+REGISTRY_TLS ?= registry.fluxibri.lan:5000
+REGISTRY_IP  ?= 192.168.1.12:5000
 CLUSTER_DOMAIN := cluster.local
 KUBECTL := kubectl
 KUSTOMIZE := kubectl apply -k
@@ -181,7 +183,12 @@ health: ## Run comprehensive health checks
 	done
 	@echo ""
 	@echo "${YELLOW}3. Registry Health:${RESET}"
-	@curl -s $(REGISTRY)/v2/_catalog >/dev/null && echo "  ✓ Registry accessible" || echo "  ✗ Registry not accessible"
+	@echo "  - HTTP (IP):  http://$(REGISTRY_IP)"
+	@curl -s --max-time 3 http://$(REGISTRY_IP)/v2/_catalog >/dev/null \
+		&& echo "    ✓ Catalog reachable" || echo "    ✗ Cannot reach catalog"
+	@echo "  - HTTPS (DNS): https://$(REGISTRY_TLS)"
+	@curl -s --max-time 3 https://$(REGISTRY_TLS)/v2/ >/dev/null 2>&1 \
+		&& echo "    ✓ TLS endpoint reachable" || echo "    ✗ TLS endpoint not reachable (check CA)"
 	@echo ""
 	@echo "${YELLOW}4. Resource Usage:${RESET}"
 	@$(KUBECTL) top nodes 2>/dev/null || echo "  metrics-server not ready"
@@ -228,11 +235,15 @@ restart-exo: ## Restart Exo DaemonSet
 # Registry Management (DRY)
 # ==============================================================================
 
-registry-status: ## Check registry status
+registry-status: ## Check registry status (HTTP+HTTPS)
 	@echo "${CYAN}Registry Status:${RESET}"
-	@echo "  URL: http://$(REGISTRY)"
-	@echo "  Catalog:"
-	@curl -s $(REGISTRY)/v2/_catalog | jq -r '.repositories[]' | sed 's/^/    /'
+	@echo "  HTTP (IP):  http://$(REGISTRY_IP)"
+	@echo "  HTTPS (DNS): https://$(REGISTRY_TLS)"
+	@echo "  Catalog (HTTP on IP):"
+	@curl -s http://$(REGISTRY_IP)/v2/_catalog | jq -r '.repositories[]' 2>/dev/null | sed 's/^/    /' || echo "    (no repositories or unreachable)"
+	@echo "  TLS Probe:"
+	@curl -s --max-time 3 https://$(REGISTRY_TLS)/v2/ >/dev/null 2>&1 \
+		&& echo "    ✓ TLS OK" || echo "    ✗ TLS failed (install CA on builder and nodes)"
 
 registry-cleanup: ## Clean registry (requires manual confirmation)
 	@echo "${YELLOW}Running registry garbage collection...${RESET}"

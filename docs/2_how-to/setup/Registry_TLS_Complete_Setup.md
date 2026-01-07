@@ -6,6 +6,10 @@ updated: 2026-01-05
 
 # Docker Registry TLS/HTTPS Setup
 
+> Note: This document is superseded by the canonical guide
+> [Registry TLS & Distributed Multi-Arch Build Guide](../deploy/Registry_TLS_Distributed_Build_Guide.md).
+> Prefer the canonical guide for the latest, single-source instructions. Keep this page for background details.
+
 ## Problem Statement
 
 **The Core Issue:**

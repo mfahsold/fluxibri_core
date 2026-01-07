@@ -124,3 +124,33 @@ else
   echo -e "${RED}✗ Some tests failed - check logs above${NC}"
   exit 1
 fi
+
+# Optional: stdio tools/list probes (best-effort)
+echo ""
+echo -e "${YELLOW}Additional stdio probes (tools/list)${NC}"
+
+jsonrpc='{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+if kubectl get deploy/mcp-filesystem -n "$NAMESPACE" >/dev/null 2>&1; then
+  if kubectl exec -i deployment/mcp-filesystem -n "$NAMESPACE" -- node dist/index.js /workspace <<< "$jsonrpc" 2>/dev/null | head -n1 | grep -q 'jsonrpc'; then
+    log_pass "mcp-filesystem responded to tools/list"
+  else
+    log_fail "mcp-filesystem did not respond to tools/list"
+  fi
+fi
+
+if kubectl get deploy/mcp-fetch -n "$NAMESPACE" >/dev/null 2>&1; then
+  if kubectl exec -i deployment/mcp-fetch -n "$NAMESPACE" -- python -m mcp_server_fetch <<< "$jsonrpc" 2>/dev/null | head -n1 | grep -q 'jsonrpc'; then
+    log_pass "mcp-fetch responded to tools/list"
+  else
+    log_fail "mcp-fetch did not respond to tools/list"
+  fi
+fi
+
+if kubectl get deploy/mcp-git -n "$NAMESPACE" >/dev/null 2>&1; then
+  if kubectl exec -i deployment/mcp-git -n "$NAMESPACE" -- python -m mcp_server_git <<< "$jsonrpc" 2>/dev/null | head -n1 | grep -q 'jsonrpc'; then
+    log_pass "mcp-git responded to tools/list"
+  else
+    log_fail "mcp-git did not respond to tools/list"
+  fi
+fi

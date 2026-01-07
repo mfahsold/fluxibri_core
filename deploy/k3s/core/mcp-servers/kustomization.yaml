@@ -14,7 +14,6 @@ resources:
   - mcp-git-deployment.yaml
   - mcp-searxng-deployment.yaml
   - mcp-sqlite.yaml
-  - mcp-puppeteer.yaml
   - mcp-router.yaml
 
 labels:
@@ -27,6 +26,7 @@ labels:
 commonAnnotations:
   documentation: "https://docs.fluxibri.ai/mcp-servers"
   source: "https://github.com/modelcontextprotocol/servers"
+  note.puppeteer: "Puppeteer server disabled (stdin keepalive issue); manifest excluded from resources."
 
 # Image updates - registry and version management
 images:

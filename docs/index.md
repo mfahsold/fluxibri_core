@@ -30,6 +30,20 @@ For manual setup or deeper understanding, follow this sequence:
 4. **Deploy Exo:** [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md) (includes kube-context guard + smoke tests)
 5. **Validate:** `make -C deploy/k3s smoke-exo` or run [scripts/exo-smoke.sh](../scripts/exo-smoke.sh) directly
 
+### DX Quick Commands (MCP + Registry)
+
+```bash
+# Validate registry endpoints (HTTP+HTTPS) with hints
+make registry-smoke && make registry-status
+
+# Build & push multi-arch MCP images to local registry
+make build-mcp-all   # uses deploy/k3s/core/mcp-servers/build.hcl
+
+# Deploy MCP servers and run health checks
+make mcp-deploy
+make -C deploy/k3s mcp-health   # or: make mcp-smoke
+```
+
 ## 📖 Browse by Type
 
 | Section | Description |
@@ -47,7 +61,9 @@ For manual setup or deeper understanding, follow this sequence:
 - Deployment choices: [Deployment Modes](2_how-to/deploy/Deployment_Modes.md)
 - Registry trust + distributed build: [Registry TLS & Distributed Multi-Arch Build Guide](2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md)
 
+
 ### Operators
+
 - Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)
 - Production audit: [Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)
 - Resource tuning: [Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)

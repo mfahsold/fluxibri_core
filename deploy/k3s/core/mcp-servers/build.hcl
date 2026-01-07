@@ -10,14 +10,12 @@ variable "VERSION" {
   default = "latest"
 }
 
-variable "PLATFORMS" {
-  default = ["linux/amd64", "linux/arm64"]
-}
+// NOTE: Override platforms via CLI: --set *.platform=linux/amd64,linux/arm64
 
 target "common" {
   context    = "."
   output     = ["type=registry"]
-  platforms  = PLATFORMS
+  platforms  = ["linux/amd64", "linux/arm64"]
   pull       = true
 }
 

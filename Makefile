@@ -9,6 +9,10 @@ GOPATH := $(shell go env GOPATH)
 	export PATH := $(PATH):$(GOPATH)/bin
 .DEFAULT_GOAL := all
 
+# Registry defaults for developer DX (align with deploy/k3s)
+REGISTRY_TLS ?= registry.fluxibri.lan:5000
+REGISTRY_IP  ?= 192.168.1.12:5000
+
 	KUSTOMIZE ?= kustomize
 	KUSTOMIZE_FLAGS ?= --load-restrictor=LoadRestrictionsNone
 	KUBECONFORM ?= kubeconform
@@ -211,18 +215,51 @@ kustomize-lint:
 MCP_REGISTRY ?= 192.168.1.12:5000
 MCP_NAMESPACE ?= fluxibri
 MCP_VERSION ?= latest
-MCP_PLATFORMS ?= linux/amd64,linux/arm64
+MCP_BUILDER ?= insecure-multiarch
 
 .PHONY: build-mcp-all mcp-smoke
 
+MCP_PLATFORMS ?= linux/amd64,linux/arm64
 build-mcp-all:
+	@echo "Using builder: $(MCP_BUILDER)"
+	@docker buildx use $(MCP_BUILDER) || true
 	@echo "Building MCP servers (multi-arch) to $(MCP_REGISTRY)/$(MCP_NAMESPACE) version $(MCP_VERSION)"
-	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) PLATFORMS=$(MCP_PLATFORMS) \
+	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
 		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl --push
 
 mcp-smoke:
 	@echo "Running MCP smoke tests (namespace $(MCP_NAMESPACE))"
 	@MCP_NAMESPACE=$(MCP_NAMESPACE) bash deploy/k3s/core/mcp-servers/smoke-tests.sh
+
+.PHONY: build-mcp-filesystem build-mcp-fetch build-mcp-git build-mcp-searxng
+
+build-mcp-filesystem:
+	@echo "Using builder: $(MCP_BUILDER)"
+	@docker buildx use $(MCP_BUILDER) || true
+	@echo "Building mcp-filesystem => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
+	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
+		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-filesystem --push
+
+build-mcp-fetch:
+	@echo "Using builder: $(MCP_BUILDER)"
+	@docker buildx use $(MCP_BUILDER) || true
+	@echo "Building mcp-fetch => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
+	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
+		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-fetch --push
+
+build-mcp-git:
+	@echo "Using builder: $(MCP_BUILDER)"
+	@docker buildx use $(MCP_BUILDER) || true
+	@echo "Building mcp-git => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
+	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
+		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-git --push
+
+build-mcp-searxng:
+	@echo "Using builder: $(MCP_BUILDER)"
+	@docker buildx use $(MCP_BUILDER) || true
+	@echo "Building mcp-searxng => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
+	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
+		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-searxng --push
 	
 # -------------------------------
 # Local Test Helpers
@@ -292,6 +329,15 @@ tui-quick:
 	else \
 		go run ./cmd/fluxibri up --preflight --quick; \
 	fi
+registry-smoke: ## Developer-friendly registry smoke test (HTTP+HTTPS)
+	@REGISTRY_IP=$(REGISTRY_IP) REGISTRY_TLS=$(REGISTRY_TLS) bash scripts/ops/registry_smoke.sh
+
+registry-status: ## Cluster registry status (proxy to deploy/k3s)
+	@$(MAKE) -C deploy/k3s registry-status
+
+.PHONY: mcp-deploy
+mcp-deploy: ## Deploy MCP servers via Kustomize (router + backends)
+	@$(MAKE) -C deploy/k3s mcp-deploy
 bootstrap: ## Only checks & minimal prep (no global installs)
 	./scripts/doctor.sh
 
