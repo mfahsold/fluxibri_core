@@ -79,12 +79,14 @@ git filter-repo --invert-paths --path '.env.local.backup_before_ip_fix_20251203'
 
 ⚠️ **KRITISCH**: Alle exponierten Secrets MÜSSEN rotiert werden!
 
-| Secret                    | Aktion                                    | Status |
-| ------------------------- | ----------------------------------------- | ------ |
-| `HF_TOKEN`                | Neuen Token generieren auf huggingface.co | ⏳ TODO |
-| `REDIS_PASSWORD`          | Neues Passwort setzen                     | ⏳ TODO |
-| `N8N_DB_PASSWORD`         | Neues Passwort in Postgres + n8n          | ⏳ TODO |
-| `N8N_BASIC_AUTH_PASSWORD` | Neues Passwort setzen                     | ⏳ TODO |
+**See:** [SECRETS_CLEANUP_ACTION_PLAN.md](../../../SECRETS_CLEANUP_ACTION_PLAN.md) for detailed implementation guide with all command snippets and step-by-step actions.
+
+### Tracked TODOs
+
+- Neuen HF_TOKEN auf huggingface.co generieren (⏳ IN PROGRESS)
+- REDIS_PASSWORD rotieren (⏳ IN PROGRESS)
+- N8N_DB_PASSWORD rotieren (⏳ IN PROGRESS)
+- N8N_BASIC_AUTH_PASSWORD rotieren (⏳ IN PROGRESS)
 
 ## Pre-Commit Hook für Zukunft
 
