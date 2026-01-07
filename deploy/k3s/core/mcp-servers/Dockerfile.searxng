@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir \
     pydantic
 
 # Copy MCP server code
-COPY mcp-searxng-server.py /app/
+COPY deploy/k3s/core/mcp-servers/mcp-searxng-server.py /app/mcp-searxng-server.py
 
 # Create non-root user
 RUN useradd -m -u 1000 mcp
