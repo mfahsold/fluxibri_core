@@ -117,6 +117,31 @@ curl -s http://192.168.1.12:5000/v2/_catalog | jq '.repositories'
 - Config: `buildkitd.toml` (mounted into BuildKit container)
 - Registry: HTTP-only (no TLS), configured with `http = true`
 
+### 3b. Allow the Local HTTP Registry on Every Node
+
+**Pattern:** Preload the canonical `registries.yaml`, then restart k3s services once per node.
+
+```bash
+# Install config on control-plane
+sudo install -D -m 0644 deploy/k3s/core/system/registries.yaml /etc/rancher/k3s/registries.yaml
+sudo systemctl restart k3s
+
+# Workers (including Jetson)
+sudo systemctl restart k3s-agent
+```
+
+**Why This Matters:**
+
+- ✅ Avoids `http: server gave HTTP response to HTTPS client` for 192.168.1.12:5000
+- ✅ Keeps BuildKit cache import/export working
+- ✅ Single source of truth: [deploy/k3s/core/system/registries.yaml](deploy/k3s/core/system/registries.yaml)
+
+**Automation:** Run the helper to push config + restart across all nodes:
+
+```bash
+scripts/ops/push-registries.sh
+```
+
 ---
 
 ### 4. Monitor & Debug

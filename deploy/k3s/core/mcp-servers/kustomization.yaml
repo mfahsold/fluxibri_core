@@ -22,6 +22,8 @@ labels:
       app.kubernetes.io/managed-by: kustomize
       fluxibri.ai/component: mcp
       fluxibri.ai/version: "2026-01-06"
+  - pairs:
+      fluxibri.ai/mcp: "true"
 
 commonAnnotations:
   documentation: "https://docs.fluxibri.ai/mcp-servers"
@@ -47,8 +49,3 @@ replicas:
     count: 3
   - name: mcp-git
     count: 2
-
-# Legacy labels (for backward compatibility)
-labels:
-  - pairs:
-      fluxibri.ai/mcp: "true"
