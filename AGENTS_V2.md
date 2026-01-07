@@ -443,6 +443,8 @@ kubectl scale deployment mcp-router --replicas=2
 
 ### Quick Reference
 
+> **⚡ Fast Commands:** See [`docs/2_how-to/dev/DX_Quick_Reference.md`](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste kubectl/deploy/build patterns.
+
 ```bash
 # Full deployment (production)
 cd deploy/k3s && make deploy
@@ -458,6 +460,58 @@ make status
 
 # Restart service
 make restart-exo
+```
+
+### Kubectl Remote Access (Canonical DX Pattern)
+
+**Problem:** K3s uses self-signed certificates. Remote kubectl fails with TLS errors.
+
+**Solution (SOTA 2026):**
+
+```bash
+# Fetch fresh kubeconfig with insecure-skip-tls-verify
+ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/192.168.1.12/g' | \
+  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
+  > ~/.kube/config
+
+# Verify
+kubectl cluster-info
+kubectl get nodes  # All 7 nodes should be Ready
+```
+
+**Why This Pattern?**
+
+- ✅ Standard for self-signed K3s in trusted LANs
+- ✅ No manual CA installation on every machine
+- ✅ Works across all 7 nodes (script available: `/tmp/update-kubeconfig-all-nodes.sh`)
+- ✅ Fresh credentials on every fetch (no stale certs)
+
+**Cluster-Wide Deployment:**
+
+```bash
+# Update all 7 nodes (automated script)
+bash /tmp/update-kubeconfig-all-nodes.sh
+```
+
+**Node Usernames:**
+
+- 6 nodes: `codeai` (control-plane, workers, Pi)
+- 1 node: `codeaijetson` (Jetson Orin Nano at 192.168.1.15)
+
+**DO NOT:**
+
+- ❌ Use SSH to deploy (defeats DX, not scalable)
+- ❌ Hardcode certificate-authority-data (breaks on cert rotation)
+- ❌ Skip this setup (breaks all kubectl commands)
+
+**The canonical deployment workflow is:**
+
+```bash
+# From ANY machine with kubeconfig (not just control-plane)
+kubectl apply -k deploy/k3s/core/
+kubectl apply -k deploy/k3s/apps/
+kubectl get pods -A
 ```
 
 ### Standard Deployment Pattern (DRY)

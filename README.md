@@ -28,9 +28,13 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | ⚡ Quick Start | [docs/1_tutorials/quickstart_tldr.md](docs/1_tutorials/quickstart_tldr.md) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
 | 🛠 Complete Setup | [docs/2_how-to/quickstart/](docs/2_how-to/quickstart/) |
+| ⚡ **DX Quick Reference** | **[docs/2_how-to/dev/DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) - kubectl/deploy patterns (LLMs + humans)** |
 | 🔒 Registry TLS + Distributed Build | [docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md](docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md) |
 | 📡 Cluster Status | [OPTIMIZATION_COMPLETE_SUMMARY.md](OPTIMIZATION_COMPLETE_SUMMARY.md) |
-| 🔧 Cluster Rules | [AGENTS.md](AGENTS.md) |
+| 🤖 Agent Guidelines (DRY) | [AGENTS_V2.md](AGENTS_V2.md) |
+| 🔧 Legacy Cluster Rules | [AGENTS.md](AGENTS.md) (superseded by AGENTS_V2) |
+
+> **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS_V2.md](AGENTS_V2.md) for complete architecture/workflows, and [DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste commands.
 
 ---
 

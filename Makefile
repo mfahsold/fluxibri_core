@@ -216,13 +216,35 @@ MCP_REGISTRY ?= 192.168.1.12:5000
 MCP_NAMESPACE ?= fluxibri
 MCP_VERSION ?= latest
 MCP_BUILDER ?= insecure-multiarch
+MCP_BUILDKIT_CONFIG ?= buildkitd.toml
+MCP_BUILDER_NETWORK ?= host
 
-.PHONY: build-mcp-all mcp-smoke
+.PHONY: mcp-builder-ensure build-mcp-all mcp-smoke
+
+mcp-builder-ensure:
+	@set -euo pipefail; \
+	if docker buildx inspect "$(MCP_BUILDER)" >/dev/null 2>&1; then \
+		echo "↺ buildx builder exists: $(MCP_BUILDER)"; \
+		docker buildx use "$(MCP_BUILDER)" >/dev/null; \
+		exit 0; \
+	fi; \
+	echo "▶ Creating buildx builder $(MCP_BUILDER) (config: $(MCP_BUILDKIT_CONFIG), network: $(MCP_BUILDER_NETWORK))"; \
+	if [ ! -f "$(MCP_BUILDKIT_CONFIG)" ]; then \
+		echo "error: missing $(MCP_BUILDKIT_CONFIG)" >&2; \
+		exit 1; \
+	fi; \
+	docker buildx create \
+		--name "$(MCP_BUILDER)" \
+		--driver docker-container \
+		--driver-opt "network=$(MCP_BUILDER_NETWORK)" \
+		--config "$(MCP_BUILDKIT_CONFIG)" \
+		--use >/dev/null; \
+	docker buildx inspect "$(MCP_BUILDER)" --bootstrap >/dev/null; \
+	echo "✅ buildx builder ready: $(MCP_BUILDER)"
 
 MCP_PLATFORMS ?= linux/amd64,linux/arm64
 build-mcp-all:
-	@echo "Using builder: $(MCP_BUILDER)"
-	@docker buildx use $(MCP_BUILDER) || true
+	@$(MAKE) mcp-builder-ensure
 	@echo "Building MCP servers (multi-arch) to $(MCP_REGISTRY)/$(MCP_NAMESPACE) version $(MCP_VERSION)"
 	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
 		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl --push
@@ -234,29 +256,25 @@ mcp-smoke:
 .PHONY: build-mcp-filesystem build-mcp-fetch build-mcp-git build-mcp-searxng
 
 build-mcp-filesystem:
-	@echo "Using builder: $(MCP_BUILDER)"
-	@docker buildx use $(MCP_BUILDER) || true
+	@$(MAKE) mcp-builder-ensure
 	@echo "Building mcp-filesystem => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
 	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
 		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-filesystem --push
 
 build-mcp-fetch:
-	@echo "Using builder: $(MCP_BUILDER)"
-	@docker buildx use $(MCP_BUILDER) || true
+	@$(MAKE) mcp-builder-ensure
 	@echo "Building mcp-fetch => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
 	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
 		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-fetch --push
 
 build-mcp-git:
-	@echo "Using builder: $(MCP_BUILDER)"
-	@docker buildx use $(MCP_BUILDER) || true
+	@$(MAKE) mcp-builder-ensure
 	@echo "Building mcp-git => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
 	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
 		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-git --push
 
 build-mcp-searxng:
-	@echo "Using builder: $(MCP_BUILDER)"
-	@docker buildx use $(MCP_BUILDER) || true
+	@$(MAKE) mcp-builder-ensure
 	@echo "Building mcp-searxng => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
 	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
 		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-searxng --push

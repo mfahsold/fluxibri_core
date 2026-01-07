@@ -1,12 +1,17 @@
 ---
-description: "Canonical editor hints for AI assistants; see AGENTS_V2.md for rules"
+description: "Quick reference for AI assistants - see AGENTS_V2.md for complete rules"
 applyTo: "**/*.{go,py,sh}"
 ---
 
-## Copilot & AI Agent Instructions for Fluxibri
+# Quick Reference: Agent Instructions
 
-Use this as a concise, project-specific cheat sheet for AI assistants working in this repo. The canonical, always-up-to-date rules live in `AGENTS_V2.md`.
-Single source of truth for docs: see `docs/5_development/Documentation_Sources.md`; fold ad-hoc status markdown into the canonical doc and archive superseded files under `docs/7_archive/` with a date suffix.
+> **📖 CANONICAL SOURCES:**
+> - **DX Commands:** [`docs/2_how-to/dev/DX_Quick_Reference.md`](../docs/2_how-to/dev/DX_Quick_Reference.md) - kubectl, deploy, build patterns
+> - **Architecture & Workflows:** [`AGENTS_V2.md`](../AGENTS_V2.md) - complete rules, SOTA patterns, cluster state
+> 
+> This file provides only **project-specific code quality reminders**. When in doubt, consult the canonical sources above.
+
+**Documentation Strategy:** See `docs/5_development/Documentation_Sources.md` for canonical sources; archive superseded files under `docs/7_archive/` with date suffix.
 
 ## 👤 Your Role & Context
 
@@ -24,130 +29,57 @@ Single source of truth for docs: see `docs/5_development/Documentation_Sources.m
 - **Simplicity:** DRY/KISS/SOTA principles in all implementations
 - **Reliability:** Production-ready, validated, monitored
 
-## Architecture (Current State - January 2026)
+## 🏗️ Architecture Quick Reference
 
-**Service Topology:** Exo P2P Inference ← LanceDB (Vector Store) ← Kepler (Energy) + Netbird (Mesh) + zrok (Public Ingress) + **MCP Gateway (Centralized)**
+> **⚠️ For current cluster state, architecture diagrams, and complete service topology, see [`AGENTS_V2.md`](../AGENTS_V2.md).**
 
-**Cluster Status (7 Nodes, All Ready & Optimized):**
-- 1 Control Plane (RPi5, 192.168.1.12) + 6 Workers (x86, RPi5, Jetson)
-- K3s v1.34.3+k3s1 | containerd 2.1.5-k3s1
-- All nodes: Bare metal 6-layer optimization (CPU isolation, power mgmt, network tuning)
-- Disk: Peak 70% (Node 37), others <30% | Memory: 4.3GB total cluster | CPU: 38% peak (Node 37)
-- Pods: ~60 running (essential services only) | Status: All Ready, healthy
+**Core Services (January 2026):**
+- **Inference:** Exo P2P distributed (7-node DaemonSet)
+- **Monitoring:** Kepler (energy), Prometheus, Grafana
+- **Networking:** Netbird (mesh), zrok (public ingress), Traefik (internal)
+- **AI Agents:** MCP servers (stdio transport, not HTTP gateway)
+- **Registry:** 192.168.1.12:5000 (HTTP), registry.fluxibri.lan:5000 (TLS)
 
-**ACTUAL STATE (January 2026):**
-- **PRIMARY:** Exo Distributed Inference (v2 Stack)
-  - Models: Llama 3.2, Mistral (shardable, P2P distributed)
-  - Single-node fallback: exo-noshard for non-shardable models
-  - Model cache: Shared NFS (`shared-models-cache` PVC)
-- **SECONDARY:** LanceDB (in-process vector embeddings, no external DB)
-- **MONITORING:** Kepler (eBPF energy tracking, per-pod power attribution)
-- **NETWORKING:** Netbird (private mesh), zrok (public ingress)
-- **AI AGENTS:** MCP Gateway (centralized Model Context Protocol server)
-- **LEGACY/ARCHIVED:** KubeAI, Ollama, Warp-Core, Honey Badger (replaced by above)
+**Build Pattern:**
+- Multi-arch via Docker Buildx + Bake (`buildkitd.toml` for HTTP registry)
+- Kustomize for deployment variants (no duplicate YAMLs)
 
-**Data Flow Critical Path (v2 Stack):**
-```
-User Query → Open WebUI → Exo API (ClusterIP) → Exo Nodes (Distributed P2P)
-                                                  ↓
-                                           ┌──────────────┐
-                                           │ Models Cache │
-                                           │ (NFS-backed) │
-                                           └──────────────┘
+## 🤖 AI Agent Integration (MCP Servers)
 
-AI Agents → MCP Gateway → [Cluster Tools | Web Search | Filesystem | Inference]
-```
+> **📖 COMPLETE SETUP:** See `AGENTS_V2.md` section "AI Agent Integration (SOTA 2026)" for:
+> - Full configuration examples (Copilot, Claude, Cursor, Continue.dev)
+> - Available tools (filesystem, fetch, git, searxng, sqlite)
+> - Deployment instructions and smoke tests
 
-## 🤖 AI Agent Integration (MCP Gateway)
-
-**Single URL for ALL AI Agents:**
-- **Internal:** `http://mcp-gateway.default.svc.cluster.local:8200`
-- **External:** `https://mcp.fluxibri.lan`
-
-**Supported Agents:**
-- GitHub Copilot (VSCode)
-- Claude / Anthropic API (Cline extension)
-- OpenAI Codex (Cursor, etc.)
-- Any MCP-compatible client
-
-**Available Tools (Auto-Discovery):**
-- Cluster management (kubectl, helm, status)
-- Energy monitoring (Kepler metrics)
-- GPU orchestration (allocation, usage)
-- Web search (SearxNG - privacy-respecting)
-- Web crawling (Firecrawl - advanced scraping)
-- Filesystem access (workspace, context)
-- Vector search (LanceDB embeddings)
-## 🤖 AI Agent Integration (MCP Gateway)
-
-**Single URL for ALL AI Agents:**
-- **Internal:** `http://mcp-router.default.svc.cluster.local:8200`
-
-**Supported Agents:**
-- GitHub Copilot (VSCode)
-- Claude / Anthropic API (Cline extension)
-- OpenAI Codex (Cursor, etc.)
-- Continue.dev
-- Any MCP-compatible client
-
-**Available Tools (Official Anthropic MCP Servers):**
-- Filesystem (read/write/list/delete files)
-- Fetch (HTTP requests, web content)
-- Git (clone, status, log, commit)
-- SQLite (database queries, backup)
-- Puppeteer (browser automation, screenshots)
-
-**Configuration Examples:**
-
-**GitHub Copilot (VSCode `settings.json`):**
-```json
-{
-  "github.copilot.advanced": {
-    "mcp": {
-      "servers": {
-        "fluxibri-filesystem": {
-          "command": "kubectl",
-          "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"],
-          "description": "Fluxibri filesystem access"
-        }
-      }
-    }
-  }
-}
-```
-
-**Claude / Cline (`cline_mcp_settings.json`):**
-```json
-{
-  "mcpServers": {
-    "fluxibri-filesystem": {
-      "command": "kubectl",
-      "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"],
-      "disabled": false
-    }
-  }
-}
-```
-
-**Cursor / OpenAI Codex:**
-```json
-{
-  "mcp": {
-    "servers": {
-      "fluxibri-filesystem": {
-        "command": "kubectl",
-        "args": ["exec", "-i", "deployment/mcp-filesystem", "--", "node", "dist/index.js", "/workspace"]
-      }
-    }
-  }
-}
-```
-
-**See:** `docs/2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md` for full setup and best practices.
+**Quick Facts:**
+- **Transport:** stdio via `kubectl exec -i` (NOT HTTP gateway)
+- **Servers:** filesystem (Node), fetch/git (Python), searxng (Python), sqlite
+- **Example:**
+  ```bash
+  echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
+    kubectl exec -i deployment/mcp-filesystem -- node dist/index.js /workspace
+  ```
 
 ## Critical Developer Workflows
 
 Fluxibri runs as a **K3s cluster** providing LLM APIs and backend services. Users interact via **Open WebUI** or API clients.
+
+**Kubectl Access (Canonical DX):**
+```bash
+# Fetch fresh kubeconfig from control-plane
+ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/192.168.1.12/g' | \
+  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
+  > ~/.kube/config
+
+# Verify cluster access
+kubectl cluster-info
+kubectl get nodes  # Should show all 7 nodes Ready
+```
+
+**Why `insecure-skip-tls-verify`?** K3s uses self-signed certs. This is standard practice for trusted LANs (see AGENTS_V2.md).
+
+**DO NOT use SSH to deploy!** The canonical way is `kubectl apply -k ...` from any machine with kubeconfig.
 
 **Deployment (Exo-focused):**
 ```bash
@@ -265,7 +197,7 @@ kubectl top pods -A
 
 ## Key References
 
-- **Current State:** See AGENTS.md for detailed cluster state
+- **Current State:** See AGENTS_V2.md for detailed cluster state
 - **Optimization Details:** See OPTIMIZATION_COMPLETE_SUMMARY.md
 - **Benchmarking:** See BENCHMARK_POSTCLEANUP_ANALYSIS.md
 - **Bare Metal:** See docs/3_reference/Bare_Metal_Optimization_Guide.md
@@ -373,4 +305,4 @@ kubectl get nodes
 - `docs/how-to/deploy/KubeAI_CPU_Worker_Setup.md` - CPU-only worker deployment
 - `docs/how-to/deploy/KubeAI_Quick_Reference.md` - Common commands and troubleshooting
 
-If something here seems off or missing for your task, check `AGENTS.md` and `README.md`, then file a short doc fix PR.
+If something here seems off or missing for your task, check `AGENTS_V2.md` and `README.md`, then file a short doc fix PR.
