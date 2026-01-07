@@ -782,7 +782,7 @@ alias kx='kubectl exec -it'
 
 ## Related Documentation
 
-- [Distributed Multi-Arch Build Guide](DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+- [Distributed Multi-Arch Build Guide](Multi_Arch_Build_Complete_Reference.md)
 - [Security Hardening Guide](../../5_development/SECURITY_HARDENING_GUIDE.md)
 - [Resource Management](../../5_development/RESOURCE_MANAGEMENT_AUDIT.md)
 - [Networking Guide](../../3_reference/Networking_Architecture.md)

@@ -531,7 +531,7 @@ export WEB_RESEARCH_AUTO_APPROVE=1- ✅ Answer covers **applications** (real-wor
 
 - **Comprehensive Plan**: `docs/5_development/plans/Interactive_WebResearch_UX_Plan.md` (18,000+ words, complete implementation guide)   - Confidence threshold: 0.9 (very high bar)
 
-- **UX Flows**: `docs/2_how-to/guides/Ask_UX_User_Experience_Flows.md` (User Flow 8: Interactive Web Research)
+- **UX Flows**: `docs/2_how-to/../4_explanation/ux/User_Experience_Flows.md` (User Flow 8: Interactive Web Research)
 
 - **Investigation**: `INVESTIGATION_warp_webresearch_2025-10-20.md` (Background research, current behavior analysis)2. User sees:
 

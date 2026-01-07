@@ -1025,7 +1025,7 @@ curl https://prometheus.fluxibri.lan -k  # Check metrics
 
 **Documentation:**
 - Registry Configuration: `docs/3_reference/REGISTRY_BUILD_QUICKREF.md`
-- Buildkit Deep Dive: `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md`
+- Buildkit Deep Dive: `docs/3_reference/Multi_Arch_Build_Complete_Reference.md`
 - Application Deployment: `docs/2_how-to/deploy/Application_Deployment_Guide.md`
 - Production Readiness: `docs/5_development/PRODUCTION_READINESS_AUDIT.md`
 

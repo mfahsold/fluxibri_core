@@ -633,7 +633,7 @@ docker buildx ls
 ### Related Guides
 
 - `docs/3_reference/REGISTRY_BUILD_QUICKREF.md` - Quick reference commands
-- `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md` - In-depth build guide
+- `docs/3_reference/Multi_Arch_Build_Complete_Reference.md` - In-depth build guide
 - `DISTRIBUTED_BUILD_QUICKSTART.md` - 5-minute quickstart
 - `AGENTS.md` - Full architecture documentation
 

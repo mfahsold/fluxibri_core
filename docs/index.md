@@ -26,7 +26,7 @@ For manual setup or deeper understanding, follow this sequence:
 
 1. **Onboard:** [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
 2. **Choose a deployment mode:** [Deployment Modes](2_how-to/deploy/Deployment_Modes.md) (local Docker, local K3s, remote cluster)
-3. **Build images:** [Distributed Multi-Arch Build Guide](2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+3. **Build images:** [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
 4. **Deploy Exo:** [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md) (includes kube-context guard + smoke tests)
 5. **Validate:** `make -C deploy/k3s smoke-exo` or run [scripts/exo-smoke.sh](../scripts/exo-smoke.sh) directly
 
@@ -42,7 +42,7 @@ For manual setup or deeper understanding, follow this sequence:
 ## 🎯 Popular Guides
 
 ### Developers (DX flow)
-- Build + Deploy: [Distributed Multi-Arch Build Guide](2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+- Build + Deploy: [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
 - Exo rollout: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
 - Deployment choices: [Deployment Modes](2_how-to/deploy/Deployment_Modes.md)
 

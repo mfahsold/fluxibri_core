@@ -64,6 +64,6 @@ make -C deploy/k3s deploy
 
 ## Related Docs
 
-- Multi-arch builds: docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md
+- Multi-arch builds: docs/3_reference/Multi_Arch_Build_Complete_Reference.md
 - Exo deployment details: docs/2_how-to/deploy/Exo_Deployment_Guide.md
 - Registry CA setup: docs/2_how-to/setup/Registry_TLS_Complete_Setup.md

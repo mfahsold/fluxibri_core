@@ -98,7 +98,7 @@ docker buildx build \
 | `scripts/setup-distributed-buildkit.sh` | One-command distributed buildkit setup |
 | `scripts/build-example-multiarch.sh` | Example multi-arch build execution |
 | `Dockerfile.exo-gpu-multiarch` | Multi-platform GPU-accelerated Dockerfile |
-| `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md` | Complete build guide (700+ lines) |
+| `docs/3_reference/Multi_Arch_Build_Complete_Reference.md` | Complete build guide (700+ lines) |
 | `docs/3_reference/REGISTRY_BUILD_QUICKREF.md` | Command reference & troubleshooting |
 
 ---
@@ -236,14 +236,14 @@ ssh codeai@192.168.1.15 "docker run --rm 192.168.1.12:5000/myapp:latest"
 
 1. **Setup:** `bash scripts/setup-distributed-buildkit.sh`
 2. **Build Example:** `bash scripts/build-example-multiarch.sh`
-3. **Read Guide:** `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md`
+3. **Read Guide:** `docs/3_reference/Multi_Arch_Build_Complete_Reference.md`
 4. **Deploy:** Update K3s deployments to use registry images
 
 ---
 
 ## See Also
 
-- [Complete Build Guide](../2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+- [Complete Build Guide](../3_reference/Multi_Arch_Build_Complete_Reference.md)
 - [Command Reference](../3_reference/REGISTRY_BUILD_QUICKREF.md)
 - [K3s Cluster Status](./CLUSTER_STATE.md)
 - [GPU/NPU Hardware Details](./GPU_NPU_ANALYSIS.md)

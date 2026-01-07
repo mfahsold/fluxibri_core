@@ -534,6 +534,6 @@ curl http://192.168.1.12:5000/v2/ && echo "Registry is healthy"
 
 ## See Also
 
-- [Distributed Multi-Architecture Build Guide](./docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+- [Distributed Multi-Architecture Build Guide](./docs/3_reference/Multi_Arch_Build_Complete_Reference.md)
 - [Registry & Build Quick Reference](./docs/3_reference/REGISTRY_BUILD_QUICKREF.md)
 - [Official Docker Registry Documentation](https://docs.docker.com/registry/)

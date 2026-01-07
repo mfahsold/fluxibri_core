@@ -251,7 +251,7 @@ Key variables that affect command behavior:
 -   **[Troubleshooting
     Guide](../guides/Troubleshooting_Consolidated.md)** - Common issues
     and solutions
--   **[Environment Variables](../guides/Environment.md)** - Complete
+-   **[Environment Variables](../../3_reference/Environment_Variables_Complete.md)** - Complete
     environment reference
 
 ------------------------------------------------------------------------
