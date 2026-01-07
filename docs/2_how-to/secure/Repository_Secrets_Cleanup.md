@@ -1,18 +1,37 @@
 ---
 title: "Repository Secrets Cleanup Guide"
 summary: "Anleitung zur Entfernung von Secrets aus der Git-History vor Public Release"
-updated: 2025-12-03
+updated: 2026-01-08
 ---
 
 Vor dem Public Release müssen alle Secrets aus der Git-History entfernt werden.
 
-## Gefundene Secrets (Stand: 2025-12-03)
+## 🔐 Quick Start
 
-| Datei                               | Secret-Typen                    | Status       |
-| ----------------------------------- | ------------------------------- | ------------ |
-| `.env.local.backup_2025_11_09`      | HF_TOKEN, REDIS_PASSWORD, N8N_* | ⚠️ In History |
-| `.env.local.backup_before_ip_fix_*` | Potentiell weitere              | ⚠️ In History |
-| `docs/7_archive/*/.env.*`           | Legacy Fragmente                | Prüfen       |
+**For automated secrets rotation:**
+
+```bash
+# Use the official rotation script (recommended)
+./scripts/security/rotate-secrets.sh --dry-run  # Test first
+./scripts/security/rotate-secrets.sh             # Execute
+
+# See: scripts/security/README.md for comprehensive documentation
+```
+
+**For detailed planning and tracking:**
+
+- **[SECRETS_CLEANUP_ACTION_PLAN.md](../../../SECRETS_CLEANUP_ACTION_PLAN.md)** - Comprehensive implementation guide
+- **[scripts/security/](../../../scripts/security/)** - Automation scripts and tools
+
+---
+
+## Gefundene Secrets (Stand: 2026-01-08)
+
+| Datei                                | Secret-Typen                    | Status         |
+| ------------------------------------ | ------------------------------- | -------------- |
+| `.env.local.backup_2025_11_09`       | HF_TOKEN, REDIS_PASSWORD, N8N_* | ⚠️ In History  |
+| `.env.local.backup_before_ip_fix_*`  | Potentiell weitere              | ⚠️ In History  |
+| `docs/7_archive/*/.env.*`            | Legacy Fragmente                | Prüfen         |
 
 ## Methode 1: BFG Repo-Cleaner (Empfohlen)
 
@@ -79,14 +98,25 @@ git filter-repo --invert-paths --path '.env.local.backup_before_ip_fix_20251203'
 
 ⚠️ **KRITISCH**: Alle exponierten Secrets MÜSSEN rotiert werden!
 
+**Automation:** Use `./scripts/security/rotate-secrets.sh` for assisted rotation (see [scripts/security/README.md](../../../scripts/security/README.md))
+
 **See:** [SECRETS_CLEANUP_ACTION_PLAN.md](../../../SECRETS_CLEANUP_ACTION_PLAN.md) for detailed implementation guide with all command snippets and step-by-step actions.
 
-### Tracked TODOs
+### Tracked TODOs (Status: 2026-01-08)
 
-- Neuen HF_TOKEN auf huggingface.co generieren (⏳ IN PROGRESS)
-- REDIS_PASSWORD rotieren (⏳ IN PROGRESS)
-- N8N_DB_PASSWORD rotieren (⏳ IN PROGRESS)
-- N8N_BASIC_AUTH_PASSWORD rotieren (⏳ IN PROGRESS)
+| Secret                       | Action Required                          | Status              | Tools Available               |
+| ---------------------------- | ---------------------------------------- | ------------------- | ----------------------------- |
+| `HF_TOKEN`                   | Generate new token on huggingface.co     | ⏳ READY (manual)   | [Action Plan](../../../SECRETS_CLEANUP_ACTION_PLAN.md#step-1-generate-hf_token-manual-5-min) |
+| `REDIS_PASSWORD`             | Rotate password in cluster               | ⏳ READY (script)   | [rotate-secrets.sh](../../../scripts/security/rotate-secrets.sh) |
+| `N8N_DB_PASSWORD`            | Rotate password in Postgres + n8n        | ⏳ READY (script)   | [rotate-secrets.sh](../../../scripts/security/rotate-secrets.sh) |
+| `N8N_BASIC_AUTH_PASSWORD`    | Rotate password for n8n UI               | ⏳ READY (script)   | [rotate-secrets.sh](../../../scripts/security/rotate-secrets.sh) |
+
+**Next Steps:**
+
+1. Run: `./scripts/security/rotate-secrets.sh --dry-run` to test
+2. Run: `./scripts/security/rotate-secrets.sh` to execute (interactive confirmation)
+3. Save all generated passwords in secure storage (Vault, ESO, 1Password)
+4. Update this file: Change all "⏳ READY" to "✅ DONE (2026-01-XX)"
 
 ## Pre-Commit Hook für Zukunft
 
