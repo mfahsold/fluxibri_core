@@ -76,6 +76,10 @@ spec:
         args:
         - "--api-port"
         - "52415"
+        - "--discovery-module"
+        - "udp"
+        - "--discovery-timeout"
+        - "30"
         env:
         - name: EXO_HOME
           value: /models/exo
@@ -190,7 +194,29 @@ spec:
   selector:
     app: exo
   ports:
-  - port: 80
-    targetPort: http
-    name: http
+  - port: 52415
+    targetPort: 52415
+    name: api
   type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo-discovery
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: discovery
+spec:
+  clusterIP: None  # Headless service for DNS-based discovery
+  selector:
+    app: exo
+  ports:
+  - port: 5678
+    targetPort: 5678
+    protocol: UDP
+    name: discovery
+  - port: 50051
+    targetPort: 50051
+    protocol: TCP
+    name: grpc

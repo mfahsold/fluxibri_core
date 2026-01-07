@@ -180,13 +180,15 @@ MCP Servers     → AI agent integration (5 servers: filesystem, fetch, git, sql
 - **Ingress (SOTA 2026):** ✅ Modernized with standard Kubernetes labels, Traefik middlewares (timeout 300s, rate-limit 100/min, buffering 100MB), Prometheus annotations, Fluxibri metadata
 
 **Exo Distributed Inference:**
-- **Status:** Multi-arch build with BuildKit cache optimization (amd64 + arm64)
-- **Current Deployment:** 4 ARM64 nodes (Snapdragon, Jetson, RPi5×2) Running ✓
-- **Pending:** 3 AMD64 nodes (esprimo-q958, fluxibriserver, worker-amd64) await cached image
-- **Access:** https://exo.fluxibri.lan (TLS), internal: http://exo-api.kubeai-system:80
-- **Models:** 70+ models available (Llama 3.x, DeepSeek R1, Mistral, Qwen 2.5, Gemma2, Phi-4, Stable Diffusion)
+- **Status:** Deployed 6/7 nodes (AMD64: 3/3 Running, ARM64: 3/4 Running - 1 evicted on control-plane)
+- **Critical Issue (2026-01-07):** ❌ **P2P Discovery Broken** - Nodes run in isolated mode, cannot find peers
+  - Symptom: `/place_instance` returns 200 OK, but instances never start
+  - Root cause: `hostNetwork: true` + UDP discovery incompatible in K3s multi-node
+  - Impact: Inference requests return `404 "No instance found for model"`
+  - Workaround pending: Manual peer discovery or StatefulSet with headless service
+- **Access:** API reachable at `http://exo-api.kubeai-system.svc.cluster.local:52415`
+- **Models:** 30+ models listed (Llama 3.x, DeepSeek R1, Qwen 3, GPT-OSS, GLM 4.5)
 - **API:** OpenAI-compatible endpoint `/v1/chat/completions`, `/v1/models`
-- **Ingress Features:** Rate limiting (100 req/min), request buffering (100MB), timeout hints (300s)
 - **Build:** Dockerfile.exo-cached (SOTA 2026)
   - Layer splitting: Heavy deps (torch 900MB, CUDA 700MB) in separate layers  
   - BuildKit cache mounts: `--mount=type=cache,target=/root/.cache/pip`
@@ -200,6 +202,7 @@ MCP Servers     → AI agent integration (5 servers: filesystem, fetch, git, sql
     - CPU mode fully operational
   - ✅ **RPi5 #1 & #2** (192.168.1.12, .17): VideoCore no GPU support, CPU optimal
   - 📊 **Cluster Total:** 50-120 tok/s baseline (CPU), 75-150 tok/s with Jetson CUDA
+  - ❌ **Current Status (2026-01-07):** Inference not functional due to P2P discovery issue (see above)
   - 📝 **GPU Debug Info:** See docs/3_reference/GPU_BACKEND_DEBUG_ANALYSIS.md
 
 ---

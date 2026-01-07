@@ -1,0 +1,305 @@
+---
+# Exo StatefulSet Deployment - SOTA 2026
+# Based on official exo libp2p architecture + Kubernetes best practices
+#
+# Key improvements over DaemonSet approach:
+# 1. Stable network identities (exo-0, exo-1, etc.) for DNS-based discovery
+# 2. Headless service provides DNS records for each pod (exo-0.exo-headless)
+# 3. No hostNetwork required - uses cluster networking + libp2p mDNS
+# 4. Predictable pod names enable static peer list configuration
+# 5. PodAntiAffinity spreads pods across nodes automatically
+#
+# References:
+# - https://github.com/exo-explore/exo (official repo)
+# - rust/networking/src/discovery.rs (libp2p mDNS implementation)
+# - rust/networking/src/swarm.rs (TCP transport + gossipsub)
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo-headless
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: discovery
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  clusterIP: None  # Headless service - no ClusterIP, direct pod DNS
+  selector:
+    app: exo
+  ports:
+  - port: 50051
+    targetPort: 50051
+    protocol: TCP
+    name: grpc
+  - port: 5678
+    targetPort: 5678
+    protocol: UDP
+    name: discovery-udp
+  - port: 5678
+    targetPort: 5678
+    protocol: TCP
+    name: discovery-tcp
+  # Enable DNS-based service discovery
+  publishNotReadyAddresses: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo-api
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  selector:
+    app: exo
+  ports:
+  - port: 80
+    targetPort: 52415
+    protocol: TCP
+    name: http
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: exo
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: inference
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  serviceName: exo-headless
+  replicas: 6  # Adjust to match cluster size (exclude control-plane if needed)
+  selector:
+    matchLabels:
+      app: exo
+  
+  # Parallel updates for faster rollout
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 2
+  
+  # Pods get stable identities: exo-0, exo-1, exo-2, ...
+  podManagementPolicy: Parallel
+  
+  template:
+    metadata:
+      labels:
+        app: exo
+        app.kubernetes.io/name: exo
+        app.kubernetes.io/component: inference
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "52415"
+        prometheus.io/path: "/metrics"
+    spec:
+      # Spread pods across nodes for better resource distribution
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - exo
+              topologyKey: kubernetes.io/hostname
+      
+      # Allow scheduling on control-plane if needed
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: "OnRootMismatch"
+      
+      initContainers:
+      - name: init-model-cache
+        image: alpine:3.19
+        command:
+        - /bin/sh
+        - -c
+        - |
+          mkdir -p /models/exo /models/exo/tmp /models/huggingface
+          chown -R 1000:1000 /models
+          chmod -R u+rwX,g+rwX /models
+          echo "Model cache initialized for $(hostname)"
+        volumeMounts:
+        - name: models
+          mountPath: /models
+      
+      containers:
+      - name: exo
+        image: 192.168.1.12:5000/exo:latest
+        imagePullPolicy: Always
+        
+        securityContext:
+          privileged: true
+          runAsUser: 0
+          runAsGroup: 0
+        
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+        - name: firmware
+          mountPath: /lib/firmware
+          readOnly: true
+        - name: cuda-libs
+          mountPath: /usr/local/cuda
+          readOnly: true
+        - name: tegra-libs
+          mountPath: /usr/lib/aarch64-linux-gnu/tegra
+          readOnly: true
+        
+        workingDir: /app
+        command: ["python", "-m", "exo"]
+        args:
+        - "--api-port"
+        - "52415"
+        # No discovery args - let libp2p mDNS handle it automatically
+        # Exo's rust/networking discovers peers via mDNS + gossipsub
+        
+        env:
+        - name: EXO_HOME
+          value: /models/exo
+        - name: HF_HOME
+          value: /models/huggingface
+        - name: HF_TRUST_REMOTE_CODE
+          value: "1"
+        - name: TRANSFORMERS_CACHE
+          value: /models/huggingface
+        - name: TMPDIR
+          value: /models/exo/tmp
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: PYTHONPATH
+          value: "/app/src"
+        
+        # Exo environment tuning
+        - name: TINYGRAD_DEBUG
+          value: "0"
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        
+        # Rust libp2p logging
+        - name: RUST_LOG
+          value: "info,networking=debug,libp2p_mdns=debug"
+        
+        # Kubernetes metadata for cluster awareness
+        - name: HOSTNAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        
+        # DNS-based peer discovery (for manual fallback if needed)
+        # Format: exo-0.exo-headless.kubeai-system.svc.cluster.local
+        - name: EXO_CLUSTER_PEERS
+          value: "exo-0.exo-headless.kubeai-system.svc.cluster.local:50051,exo-1.exo-headless.kubeai-system.svc.cluster.local:50051,exo-2.exo-headless.kubeai-system.svc.cluster.local:50051,exo-3.exo-headless.kubeai-system.svc.cluster.local:50051,exo-4.exo-headless.kubeai-system.svc.cluster.local:50051,exo-5.exo-headless.kubeai-system.svc.cluster.local:50051"
+        
+        ports:
+        - containerPort: 52415
+          name: http
+          protocol: TCP
+        - containerPort: 50051
+          name: grpc
+          protocol: TCP
+        - containerPort: 5678
+          name: discovery
+          protocol: UDP
+        
+        resources:
+          requests:
+            cpu: "500m"
+            memory: 2Gi
+          limits:
+            cpu: "4000m"
+            memory: 8Gi
+        
+        # Health checks
+        readinessProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        livenessProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 5
+      
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: shared-models-cache
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+          type: DirectoryOrCreate
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+          type: DirectoryOrCreate
+      - name: firmware
+        hostPath:
+          path: /lib/firmware
+          type: Directory
+      - name: cuda-libs
+        hostPath:
+          path: /usr/local/cuda
+          type: DirectoryOrCreate
+      - name: tegra-libs
+        hostPath:
+          path: /usr/lib/aarch64-linux-gnu/tegra
+          type: DirectoryOrCreate
+---
+# Prometheus ServiceMonitor (optional - if using Prometheus Operator)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: exo
+  namespace: kubeai-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: exo
+      app.kubernetes.io/component: api
+  endpoints:
+  - port: http
+    interval: 30s
+    path: /metrics
