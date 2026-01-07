@@ -3,6 +3,11 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# Defaults for SearXNG connectivity (cross-namespace FQDN)
+ENV SEARXNG_HOST="http://searxng.search.svc.cluster.local" \
+  SEARXNG_TIMEOUT="30" \
+  LOG_LEVEL="INFO"
+
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
@@ -23,7 +28,13 @@ USER mcp
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python -c "import httpx; httpx.get('http://searxng.search.svc.cluster.local/status', timeout=5)" || exit 1
+  CMD python - <<'PY' || exit 1
+import os
+import httpx
+
+host = os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')
+httpx.get(f"{host}/status", timeout=5)
+PY
 
 # For stdio MCP servers in K8s, keep container alive  
 # (Server is accessed via kubectl exec -i, not as standalone daemon)

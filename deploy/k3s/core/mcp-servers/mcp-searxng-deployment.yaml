@@ -5,7 +5,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: mcp-searxng
-  namespace: search
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-searxng
     app.kubernetes.io/component: mcp-server
@@ -18,7 +18,7 @@ metadata:
   labels:
     app.kubernetes.io/name: mcp-searxng
 rules:
-  # Access to SearXNG config
+  # Access to SearXNG service discovery
   - apiGroups: [""]
     resources: ["services"]
     verbs: ["get"]
@@ -28,7 +28,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: mcp-searxng
-  namespace: search
+  namespace: default
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -36,13 +36,13 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: mcp-searxng
-    namespace: search
+    namespace: default
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mcp-searxng
-  namespace: search
+  namespace: default
   labels:
     app.kubernetes.io/name: mcp-searxng
     app.kubernetes.io/version: "1.0.0"
@@ -80,6 +80,292 @@ spec:
           containerPort: 8080
           protocol: TCP
         env:
+        - name: SEARXNG_HOST
+          value: "http://searxng.search.svc.cluster.local"
+        - name: SEARXNG_TIMEOUT
+          value: "30"
+        - name: LOG_LEVEL
+          value: "INFO"
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "200m"
+            memory: "512Mi"
+        livenessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os, httpx; httpx.get(f"{os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')}/status", timeout=5)
+          initialDelaySeconds: 20
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "import sys; sys.exit(0)"
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - mcp-searxng
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-searxng
+  namespace: default
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+    app.kubernetes.io/component: mcp-server
+spec:
+  type: ClusterIP
+  selector:
+    app: mcp-searxng
+  ports:
+  - name: stdio
+    port: 8080
+    targetPort: 8080
+    protocol: TCP---
+# MCP SearXNG Server - Private Local Search Integration
+# Enables AI agents to search locally without external API dependencies
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-searxng
+  namespace: default
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+    app.kubernetes.io/component: mcp-server
+    app.kubernetes.io/part-of: fluxibri
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-searxng
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+rules:
+  # Access to SearXNG service discovery
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get"]
+    resourceNames: ["searxng"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-searxng
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-searxng
+subjects:
+  - kind: ServiceAccount
+    name: mcp-searxng
+    namespace: default
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-searxng
+  namespace: default
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/component: mcp-server
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+    fluxibri.ai/tier: small
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: mcp-searxng
+  template:
+    metadata:
+      labels:
+        app: mcp-searxng
+        app.kubernetes.io/name: mcp-searxng
+      annotations:
+        prometheus.io/scrape: "false"
+        fluxibri.ai/documentation: "https://docs.fluxibri.ai/mcp-searxng"
+    spec:
+      serviceAccountName: mcp-searxng
+      restartPolicy: Always
+      containers:
+      - name: mcp-searxng
+        image: 192.168.1.12:5000/fluxibri/mcp-searxng:latest
+        imagePullPolicy: Always
+        ports:
+        - name: stdio
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: SEARXNG_HOST
+          value: "http://searxng.search.svc.cluster.local"
+        - name: SEARXNG_TIMEOUT
+          value: "30"
+        - name: LOG_LEVEL
+          value: "INFO"
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "200m"
+            memory: "512Mi"
+        livenessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os, httpx; httpx.get(f"{os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')}/status", timeout=5)
+          initialDelaySeconds: 20
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "import sys; sys.exit(0)"
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 3
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - mcp-searxng
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-searxng
+  namespace: default
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+    app.kubernetes.io/component: mcp-server
+spec:
+  type: ClusterIP
+  selector:
+    app: mcp-searxng
+  ports:
+  - name: stdio
+    port: 8080
+    targetPort: 8080
+    protocol: TCP---
+# MCP SearXNG Server - Private Local Search Integration
+# Enables AI agents to search locally without external API dependencies
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-searxng
+  namespace: search
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+    app.kubernetes.io/component: mcp-server
+    app.kubernetes.io/part-of: fluxibri
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-searxng
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+rules:
+  # Access to SearXNG config
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get"]
+    resourceNames: ["searxng"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-searxng
+  namespace: search
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-searxng
+subjects:
+  - kind: ServiceAccount
+    name: mcp-searxng
+    namespace: search
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-searxng
+  namespace: default
+  labels:
+    app.kubernetes.io/name: mcp-searxng
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/component: mcp-server
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+    fluxibri.ai/tier: small
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: mcp-searxng
+  template:
+    metadata:
+      labels:
+        app: mcp-searxng
+        app.kubernetes.io/name: mcp-searxng
+      annotations:
+        prometheus.io/scrape: "false"
+        fluxibri.ai/documentation: "https://docs.fluxibri.ai/mcp-searxng"
+    spec:
+      serviceAccountName: mcp-searxng
+      restartPolicy: Always
+          - name: SEARXNG_HOST
+            value: "http://searxng.default.svc.cluster.local"
+        image: 192.168.1.12:5000/fluxibri/mcp-searxng:latest
+        imagePullPolicy: Always
+        ports:
+        - name: stdio
+          containerPort: 8080
+          protocol: TCP
+        env:
         - name: SEARXNG_URL
           value: "http://searxng"
         - name: SEARXNG_TIMEOUT
@@ -98,7 +384,7 @@ spec:
             command:
             - python
             - -c
-            - import httpx; httpx.get('http://searxng/status', timeout=5)
+            - import os, httpx; httpx.get(f"{os.getenv('SEARXNG_HOST', 'http://searxng.default.svc.cluster.local')}/status", timeout=5)
           initialDelaySeconds: 20
           periodSeconds: 30
           timeoutSeconds: 5

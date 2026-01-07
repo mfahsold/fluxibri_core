@@ -8,23 +8,24 @@ Protocol: Model Context Protocol (MCP) over stdio
 import asyncio
 import httpx
 import logging
+import os
 import sys
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
+# SearXNG Configuration (defaults to cross-namespace FQDN)
+SEARXNG_HOST = os.getenv("SEARXNG_HOST", "http://searxng.search.svc.cluster.local")
+SEARXNG_TIMEOUT = int(os.getenv("SEARXNG_TIMEOUT", "30"))
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
+    level=LOG_LEVEL,
     format='[%(asctime)s] %(name)s - %(levelname)s - %(message)s',
     stream=sys.stderr
 )
 logger = logging.getLogger(__name__)
-
-# SearXNG Configuration
-# Using local service name (same namespace)
-SEARXNG_HOST = "http://searxng"
-SEARXNG_TIMEOUT = 30
 
 
 def create_app():
