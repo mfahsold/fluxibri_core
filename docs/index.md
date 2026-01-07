@@ -10,7 +10,19 @@ Welcome to the official documentation for **Fluxibri**, the distributed, energy-
 
 ## 🚀 Getting Started (DX Path)
 
-Follow this sequence for a clean onboarding → build → deploy → validate experience:
+### Quick Start (2 minutes)
+
+```bash
+# Automated onboarding + setup
+bash scripts/dev-quickstart.sh
+
+# Deploy to cluster
+make -C deploy/k3s dev-deploy
+```
+
+### Full Onboarding Path
+
+For manual setup or deeper understanding, follow this sequence:
 
 1. **Onboard:** [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
 2. **Choose a deployment mode:** [Deployment Modes](2_how-to/deploy/Deployment_Modes.md) (local Docker, local K3s, remote cluster)

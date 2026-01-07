@@ -85,23 +85,31 @@ updated: 2026-01-07
     ```
   - If the registry CA is not installed, keep the temporary insecure output flag: `--output=type=registry,registry.insecure=true,name=${REGISTRY}/<image>:amd64`.
 
-  ### Buildx driver fallback (docker driver or plain docker)
+### Canonical env names (for downstream automation)
 
-  - If the Buildx container driver is unavailable (corporate kernel policy, no buildkitd), fall back to the docker driver for single-arch builds:
-    ```bash
-    docker buildx create --use --driver docker --name local-docker || docker buildx use local-docker
-    docker buildx build --builder local-docker --platform linux/amd64 \
-      -t ${REGISTRY}/<image>:amd64 \
-      -f Dockerfile.exo-cached \
-      --load .
-    docker push ${REGISTRY}/<image>:amd64
-    ```
-  - If Buildx itself is missing, use plain docker for single-arch dev loops:
-    ```bash
-    docker build -t ${REGISTRY}/<image>:amd64 -f Dockerfile.exo-cached .
-    docker push ${REGISTRY}/<image>:amd64
-    ```
-  - For production multi-arch images, prefer the distributed Buildx builder; the docker driver fallback is intentionally single-arch.
+These are the standard envs for projects that hook into the shared BuildKit and registry cache.
+
+- `FLUXIBRI_BUILDX_ENDPOINT`: Remote BuildKit endpoint (use `tcp://` or `ssh://`, e.g., `tcp://192.168.1.12:1234` or `ssh://codeai@192.168.1.12`).
+- `FLUXIBRI_REGISTRY`: Registry host (default `192.168.1.12:5000`). Mirrors `REGISTRY` above.
+- `FLUXIBRI_CACHE_REF`: Registry cache reference (default `${FLUXIBRI_REGISTRY}/${IMAGE_NAME:-exo}:cache`).
+
+Example harness for downstream scripts:
+```bash
+export FLUXIBRI_REGISTRY=${FLUXIBRI_REGISTRY:-192.168.1.12:5000}
+export FLUXIBRI_CACHE_REF=${FLUXIBRI_CACHE_REF:-${FLUXIBRI_REGISTRY}/${IMAGE_NAME:-exo}:cache}
+
+if [ -n "${FLUXIBRI_BUILDX_ENDPOINT:-}" ]; then
+  docker buildx create --name fluxibri-remote --driver remote "${FLUXIBRI_BUILDX_ENDPOINT}" --use 2>/dev/null || docker buildx use fluxibri-remote
+fi
+
+docker buildx build \
+  --platform linux/amd64 \
+  -t ${FLUXIBRI_REGISTRY}/${IMAGE_NAME:-exo}:amd64 \
+  -f Dockerfile.exo-cached \
+  --cache-to type=registry,ref=${FLUXIBRI_CACHE_REF},mode=max \
+  --cache-from type=registry,ref=${FLUXIBRI_CACHE_REF} \
+  --push .
+```
 
 ### Canonical DX path (fast, balanced)
 - Use the distributed builder explicitly: `docker buildx use distributed-builder`.

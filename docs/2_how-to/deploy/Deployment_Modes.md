@@ -52,6 +52,10 @@ make -C deploy/k3s deploy
 
 - Context guard: expects `https://192.168.1.12:6443` by default. Override with `KUBE_GUARD_EXPECT_SERVER=<url>` or bypass with `SKIP_KUBE_GUARD=1` (not recommended).
 - Smoke tests: set `SMOKE_API_URL` if you need a different ingress (e.g., `http://exo-api.default.svc.cluster.local:8000` from inside the cluster) and `SMOKE_INSECURE=1` if you rely on self-signed TLS.
+- Canonical BuildKit/registry envs for downstream automation:
+  - `FLUXIBRI_BUILDX_ENDPOINT` (remote BuildKit tcp/ssh endpoint, e.g., `tcp://192.168.1.12:1234`)
+  - `FLUXIBRI_REGISTRY` (defaults to `192.168.1.12:5000`)
+  - `FLUXIBRI_CACHE_REF` (defaults to `${FLUXIBRI_REGISTRY}/${IMAGE_NAME:-exo}:cache`)
 
 ## Registry & Build Notes
 

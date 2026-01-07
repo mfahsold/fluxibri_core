@@ -3,7 +3,7 @@
 # Single source of truth for all cluster operations
 # ==============================================================================
 
-.PHONY: help deploy validate diff clean bootstrap status health predeploy kube-guard smoke-exo
+.PHONY: help deploy validate diff clean bootstrap status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -365,3 +365,18 @@ quick-health: health registry-status ## Quick health check
 # ==============================================================================
 
 .DEFAULT_GOAL := help
+
+# ==============================================================================
+# Developer Quickstart (DX)
+# ==============================================================================
+
+quickstart: ## 🚀 One-command developer onboarding
+	@bash ../../scripts/dev-quickstart.sh
+
+dev-setup: quickstart ## Alias for quickstart
+
+dev-check: health status ## Quick health + status check
+	@echo "${GREEN}✓ Cluster healthy${RESET}"
+
+dev-deploy: predeploy quick-deploy smoke-exo ## Deploy with guard + smoke test
+	@echo "${GREEN}✓ Development deploy complete${RESET}"

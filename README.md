@@ -57,7 +57,30 @@ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
 
 ---
 
-## 🚀 Quick Start (Automated Bootstrap)
+## 🚀 Quick Start
+
+### For Developers (2 minutes)
+
+```bash
+# Clone & automated onboarding
+git clone git@github.com:fluxibri/fluxibri_core.git
+cd fluxibri_core
+bash scripts/dev-quickstart.sh
+
+# Deploy with guard + smoke test
+make -C deploy/k3s dev-deploy
+```
+
+**Quickstart checks:**
+✅ Prerequisites (docker, kubectl, make, git)  
+✅ Kubernetes access  
+✅ Registry CA trust  
+✅ Environment template  
+✅ Distributed builder setup
+
+See [Developer Onboarding](docs/2_how-to/dev/Developer_Onboarding.md) for details.
+
+### For Operators (Fresh Install)
 
 **Fresh installation** (installs K3s + full v2 stack):
 

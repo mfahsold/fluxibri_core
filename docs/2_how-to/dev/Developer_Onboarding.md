@@ -17,6 +17,26 @@ This guide gets a new developer from zero to shipping: repo access, auth tokens 
 
 Optional (recommended): VS Code + GitHub Copilot, MCP servers per AGENTS.md.
 
+## Quick Start (Automated)
+
+```bash
+# One-command onboarding (checks prereqs, offers setup)
+bash scripts/dev-quickstart.sh
+
+# Or via Makefile
+make -C deploy/k3s quickstart
+```
+
+The quickstart script will:
+- Check prerequisites (docker, kubectl, make, git)
+- Verify Kubernetes cluster access
+- Check registry CA trust status
+- Create .env.local from template
+- Offer to set up distributed builder
+- Show next steps
+
+For manual setup or troubleshooting, continue below.
+
 ## 1) Repository Access
 
 - Git access uses SSH. Add your public key to your GitHub account.
