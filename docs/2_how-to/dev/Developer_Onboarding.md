@@ -1,7 +1,7 @@
 ---
 title: "Developer Onboarding"
 summary: "End-to-end access, tokens, secure registry trust, distributed build, and deploy"
-updated: 2026-01-07
+updated: 2026-01-08
 ---
 
 # Developer Onboarding (Fluxibri)
@@ -69,6 +69,7 @@ Recommended scopes: `repo`, `read:packages`. Store tokens in your OS keychain or
 Cluster access is your gateway to deploying code. K3s uses self-signed certificates, which would normally require manual CA installation on every machine—a painful process that breaks on cert rotation.
 
 The canonical solution is to use `insecure-skip-tls-verify: true` in kubeconfig. This is:
+
 - ✅ **Standard practice** for self-signed K3s clusters in trusted LANs (documented in AGENTS_V2.md)
 - ✅ **Zero friction** — works across all 7 cluster nodes without CA installation
 - ✅ **Maintainable** — no manual cert management, survives K3s cert rotation
@@ -116,42 +117,55 @@ If you do not yet have the CA, use the documented temporary fallback during buil
 
 Reference: docs/2_how-to/setup/Registry_TLS_Complete_Setup.md
 
-## 5) Distributed BuildKit (multi-arch)
+## 5) Distributed BuildKit (Multi-Arch) — The Pattern
 
-Set up the distributed builder across reachable nodes:
+**Quick Setup:** See [DX_Quick_Reference section 3](DX_Quick_Reference.md#3-build-multi-arch-images).
+
+### Why Distributed BuildKit?
+
+Single-machine builds are **slow for multi-arch** (cross-compilation is 10x slower). Distributed BuildKit uses native builders on ARM64 and AMD64 nodes for fast, parallel builds:
+
+- ✅ **AMD64 nodes** build `linux/amd64` natively (fast)
+- ✅ **ARM64 nodes** build `linux/arm64` natively (fast)  
+- ✅ **Both architectures** in parallel (~5 min total, vs 10+ min cross-compile)
+- ✅ **Cache shared** across cluster nodes via local registry
+
+### One-Time Setup
 
 ```bash
+# Setup distributed builder (creates buildkit across cluster nodes)
 bash scripts/setup-distributed-buildkit.sh
+
+# Verify
 docker buildx inspect --bootstrap
 ```
 
 You should see AMD64 and ARM64 platforms across several nodes. If some nodes are offline, the script skips them; you can rerun any time.
 
-## 6) Build Images (multi-arch)
-
-Fast path for the Exo service (per-arch tags):
+### Build Multi-Arch Images
 
 ```bash
-# AMD64 build and push (verified if CA installed; otherwise insecure fallback)
-docker buildx build --builder distributed-builder \
-  --platform linux/amd64 \
-  -t 192.168.1.12:5000/exo:v2-stdout-amd64-fix \
-  -f Dockerfile.exo-cached \
-  --output=type=registry,registry.insecure=true,name=192.168.1.12:5000/exo:v2-stdout-amd64-fix .
-
-# ARM64 build and push
-docker buildx build --builder distributed-builder \
-  --platform linux/arm64 \
-  -t 192.168.1.12:5000/exo:v2-fixed-arm64 \
-  -f Dockerfile.exo-cached \
-  --output=type=registry,registry.insecure=true,name=192.168.1.12:5000/exo:v2-fixed-arm64 .
+# Build + push to local registry (both architectures)
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t 192.168.1.12:5000/exo:latest \
+  --push \
+  .
 ```
 
-If the registry CA is trusted, replace the `--output=…registry.insecure=true…` with `--push`.
+**With Registry Insecurity Flag** (until CA is installed):
 
-Helper: scripts/build-exo-multiarch.sh
+```bash
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t 192.168.1.12:5000/exo:latest \
+  --output=type=registry,registry.insecure=true \
+  .
+```
 
-## 7) Deployment to K3s
+**Reference:** [DX_Quick_Reference section 3](DX_Quick_Reference.md#3-build-multi-arch-images) has the setup script and build patterns. See also [Distributed_Build_Deploy_Guide.md](../build/Distributed_Build_Deploy_Guide.md) for comprehensive workflows.
+
+## 6) Deployment to K3s
 
 Update the running DaemonSets to new image tags and watch rollout:
 
@@ -172,7 +186,7 @@ See also: docs/2_how-to/deploy/Exo_Deployment_Guide.md
 
 Deployment modes (local Docker, local K3s, remote cluster): docs/2_how-to/deploy/Deployment_Modes.md
 
-## 8) VS Code + Copilot (optional)
+## 7) VS Code + Copilot (optional)
 
 - Install GitHub Copilot and configure MCP servers as in AGENTS.md.
 - Recommended settings sync and workspace settings in docs/2_how-to/setup/VSCode_GitHub_SettingsSync_Guide.md
