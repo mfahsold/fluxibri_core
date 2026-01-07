@@ -62,51 +62,42 @@ Recommended scopes: `repo`, `read:packages`. Store tokens in your OS keychain or
 
 ## 3) Cluster Access (kubeconfig) — The Canonical Way
 
-**Problem:** K3s uses self-signed certificates. Remote kubectl fails with `x509: certificate signed by unknown authority`.
+**Quick Pattern:** See [DX_Quick_Reference section 1](DX_Quick_Reference.md#1-kubectl-access-any-node--cluster) for one-liner setup.
 
-**Solution:** Configure kubeconfig with `insecure-skip-tls-verify: true` (standard for self-signed K3s clusters).
+### Why This Matters for Onboarding
 
-### Automated Setup (Recommended)
+Cluster access is your gateway to deploying code. K3s uses self-signed certificates, which would normally require manual CA installation on every machine—a painful process that breaks on cert rotation.
+
+The canonical solution is to use `insecure-skip-tls-verify: true` in kubeconfig. This is:
+- ✅ **Standard practice** for self-signed K3s clusters in trusted LANs (documented in AGENTS_V2.md)
+- ✅ **Zero friction** — works across all 7 cluster nodes without CA installation
+- ✅ **Maintainable** — no manual cert management, survives K3s cert rotation
+- ⚠️ Only suitable for trusted networks (private LAN)
+
+### First-Time Setup
 
 ```bash
-# Fetch fresh kubeconfig from control-plane
-ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' > /tmp/k3s.yaml
-
-# Configure for remote access with TLS skip
-sed 's/127.0.0.1/192.168.1.12/g' /tmp/k3s.yaml | \
+# One-liner: fetch + configure + verify
+ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/192.168.1.12/g' | \
   sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
   > ~/.kube/config
 
-# Verify cluster access
-kubectl cluster-info
-kubectl get nodes
+kubectl cluster-info  # Should show cluster info
+kubectl get nodes     # Should show all 7 nodes as Ready
 ```
 
-### What This Does
+### Cluster-Wide Access
 
-1. **Fetches fresh credentials** from K3s control-plane (always up-to-date)
-2. **Replaces `127.0.0.1` with LAN IP** (`192.168.1.12:6443`) for remote access
-3. **Adds `insecure-skip-tls-verify: true`** to bypass self-signed cert validation
-4. **Backs up existing config** (automatic timestamped backup)
-
-### Why `insecure-skip-tls-verify`?
-
-- ✅ **Standard practice** for self-signed K3s clusters in trusted LANs
-- ✅ **Documented in AGENTS_V2.md** as canonical DX pattern
-- ✅ **No manual CA installation** required on every developer machine
-- ⚠️ Only use in trusted networks (private LAN, VPN)
-
-### Cluster-Wide Deployment
-
-To configure kubectl on all 7 cluster nodes:
+If you need to configure kubectl on all 7 cluster nodes:
 
 ```bash
 bash /tmp/update-kubeconfig-all-nodes.sh
 ```
 
-**Note:** Jetson node uses username `codeaijetson`, all others use `codeai`.
+Note: Jetson node uses username `codeaijetson`, all others use `codeai`.
 
-**Alternative (Not Recommended):** Installing self-signed CA system-wide requires `sudo` on every machine and breaks on cert rotation. Use `insecure-skip-tls-verify` instead.
+**Reference:** [DX_Quick_Reference section 1](DX_Quick_Reference.md#1-kubectl-access-any-node--cluster) has the exact commands and explains the sed transformations.
 
 See also: AGENTS_V2.md section "Deployment Workflows".
 
