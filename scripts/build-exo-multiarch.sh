@@ -1,3 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# build-exo-multiarch.sh
+# Convenience wrapper to build/push Exo images for amd64 and arm64 using the distributed builder.
+
+REGISTRY=${REGISTRY:-192.168.1.12:5000}
+IMAGE=${IMAGE:-exo}
+AMD_TAG=${AMD_TAG:-v2-stdout-amd64-fix}
+ARM_TAG=${ARM_TAG:-v2-fixed-arm64}
+DOCKERFILE=${DOCKERFILE:-Dockerfile.exo-cached}
+BUILDER=${BUILDER:-distributed-builder}
+
+echo "Builder:    $BUILDER"
+echo "Registry:   $REGISTRY"
+echo "Image:      $IMAGE"
+echo "AMD64 tag:  $AMD_TAG"
+echo "ARM64 tag:  $ARM_TAG"
+echo "Dockerfile: $DOCKERFILE"
+echo ""
+
+build_push() {
+  local platform=$1
+  local tag=$2
+  local ref="$REGISTRY/$IMAGE:$tag"
+  echo "\n=== Building $ref for $platform ==="
+  if docker buildx build --help | grep -q "registry.insecure"; then
+    docker buildx build \
+      --builder "$BUILDER" \
+      --platform "$platform" \
+      -t "$ref" \
+      -f "$DOCKERFILE" \
+      --output=type=registry,registry.insecure=true,name="$ref" .
+  else
+    docker buildx build \
+      --builder "$BUILDER" \
+      --platform "$platform" \
+      -t "$ref" \
+      -f "$DOCKERFILE" \
+      --push .
+  fi
+}
+
+build_push linux/amd64 "$AMD_TAG"
+build_push linux/arm64 "$ARM_TAG"
+
+echo "\n✓ Builds complete. Results:"
+echo "  - $REGISTRY/$IMAGE:$AMD_TAG (amd64)"
+echo "  - $REGISTRY/$IMAGE:$ARM_TAG (arm64)"
 #!/bin/bash
 # Exo Multi-Architecture Build Script
 # Usage: ./scripts/build-exo-multiarch.sh [tag]

@@ -1,7 +1,7 @@
 ---
 title: "Distributed Multi-Architecture Build Guide"
-summary: "Complete guide for distributed ARM/AMD/x86 builds across K3s cluster using Docker and Buildkit"
-updated: 2026-01-06
+summary: "Complete guide for distributed ARM/AMD/x86 builds across K3s using Docker Buildx + BuildKit with secure registry trust"
+updated: 2026-01-07
 ---
 
 # Distributed Multi-Architecture Build Guide
@@ -14,6 +14,12 @@ updated: 2026-01-06
 - **x86/x86_64:** Legacy servers
 
 ---
+
+## What changed (2026-01-07)
+
+- Builder repair: use only reachable nodes; script restarts `buildkitd` with correct socket perms.
+- Self-signed registry: added secure CA trust workflow and a temporary buildx fallback output for verified pushes.
+- Exo image fix: patched Python 3.13 multiprocessing start method in `Dockerfile.exo-cached`.
 
 ## Quickstart (humans & AI agents)
 
@@ -37,10 +43,27 @@ updated: 2026-01-06
   docker buildx inspect distributed-builder --bootstrap
   curl -s http://192.168.1.12:5000/v2/_catalog
   ```
-5) Build/push multi-arch:
+5) Registry trust (recommended):
+   - Install the self-signed CA on your machine so pushes are fully verified. See docs/2_how-to/setup/Registry_TLS_Complete_Setup.md.
+   - If not yet possible, use the temporary output fallback shown below during builds.
+6) Build/push images:
   ```bash
-  docker buildx build --platform linux/amd64,linux/arm64 \
-    -t 192.168.1.12:5000/<image>:latest --push .
+  # Per-arch (preferred with arch-split DaemonSets)
+  docker buildx build --builder distributed-builder \
+    --platform linux/amd64 \
+    -t 192.168.1.12:5000/<image>:amd64 \
+    --push .
+
+  docker buildx build --builder distributed-builder \
+    --platform linux/arm64 \
+    -t 192.168.1.12:5000/<image>:arm64 \
+    --push .
+
+  # Temporary fallback if CA not installed yet (insecure registry output)
+  docker buildx build --builder distributed-builder \
+    --platform linux/amd64 \
+    -t 192.168.1.12:5000/<image>:amd64 \
+    --output=type=registry,registry.insecure=true,name=192.168.1.12:5000/<image>:amd64 .
   ```
 6) If a node shows “waiting for connection”, re-run the setup; the script now restarts buildkitd, fixes socket perms, and adds SSH users to the docker group.
 
@@ -102,7 +125,7 @@ updated: 2026-01-06
   # Overrides weiterhin möglich, z.B. VERSION=... PLATFORMS=...
   ```
 
-### Preflight-Checks vor dem Bauen
+### Preflight checks before building
 - Schneller Healthcheck: `make preflight-build BUILD_MANIFEST=service.build.yaml`
 - Alternativ direkt: `bash scripts/checks/build_preflight.sh --manifest service.build.yaml`
 - Prüft Manifest-Schlüssel (service, registry, dockerfile, platforms), Dockerfile-Existenz, Registry-Reachability und Buildx-Builder (`distributed-builder` per Default).
