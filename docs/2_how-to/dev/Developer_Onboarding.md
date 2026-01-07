@@ -117,6 +117,8 @@ curl -s http://exo-api.default.svc.cluster.local:8000/v1/models | jq
 
 See also: docs/2_how-to/deploy/Exo_Deployment_Guide.md
 
+Deployment modes (local Docker, local K3s, remote cluster): docs/2_how-to/deploy/Deployment_Modes.md
+
 ## 8) VS Code + Copilot (optional)
 
 - Install GitHub Copilot and configure MCP servers as in AGENTS.md.

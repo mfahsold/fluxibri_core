@@ -67,6 +67,42 @@ updated: 2026-01-07
   ```
 6) If a node shows “waiting for connection”, re-run the setup; the script now restarts buildkitd, fixes socket perms, and adds SSH users to the docker group.
 
+  ### Registry/env shortcuts
+
+  - Export a few defaults to shorten commands:
+    ```bash
+    export REGISTRY=${REGISTRY:-192.168.1.12:5000}
+    export BUILDER=${BUILDER:-distributed-builder}
+    export BUILD_DRIVER=${BUILD_DRIVER:-docker-container}
+    ```
+  - Then build using variables (per-arch):
+    ```bash
+    docker buildx build --builder "$BUILDER" \
+      --platform linux/amd64 \
+      -t ${REGISTRY}/<image>:amd64 \
+      -f Dockerfile.exo-cached \
+      --push .
+    ```
+  - If the registry CA is not installed, keep the temporary insecure output flag: `--output=type=registry,registry.insecure=true,name=${REGISTRY}/<image>:amd64`.
+
+  ### Buildx driver fallback (docker driver or plain docker)
+
+  - If the Buildx container driver is unavailable (corporate kernel policy, no buildkitd), fall back to the docker driver for single-arch builds:
+    ```bash
+    docker buildx create --use --driver docker --name local-docker || docker buildx use local-docker
+    docker buildx build --builder local-docker --platform linux/amd64 \
+      -t ${REGISTRY}/<image>:amd64 \
+      -f Dockerfile.exo-cached \
+      --load .
+    docker push ${REGISTRY}/<image>:amd64
+    ```
+  - If Buildx itself is missing, use plain docker for single-arch dev loops:
+    ```bash
+    docker build -t ${REGISTRY}/<image>:amd64 -f Dockerfile.exo-cached .
+    docker push ${REGISTRY}/<image>:amd64
+    ```
+  - For production multi-arch images, prefer the distributed Buildx builder; the docker driver fallback is intentionally single-arch.
+
 ### Canonical DX path (fast, balanced)
 - Use the distributed builder explicitly: `docker buildx use distributed-builder`.
 - Avoid x86 emulating ARM: remove binfmt arm64 on x86 nodes so ARM work goes to ARM nodes:

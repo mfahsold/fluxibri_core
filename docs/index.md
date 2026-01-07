@@ -1,19 +1,22 @@
 ---
 title: "Fluxibri Documentation Hub"
-summary: "Official documentation for the Fluxibri project"
-updated: 2025-12-19
+summary: "Official documentation and DX flow for Fluxibri"
+updated: 2026-01-07
 ---
 
 # Fluxibri Documentation Hub
 
 Welcome to the official documentation for **Fluxibri**, the distributed, energy-aware AI platform.
 
-## 🚀 Getting Started
+## 🚀 Getting Started (DX Path)
 
-If you are new to Fluxibri, start here:
+Follow this sequence for a clean onboarding → build → deploy → validate experience:
 
-1.  **[Quickstart (TL;DR)](1_tutorials/quickstart_tldr.txt)**: Get up and running in minutes.
-2.  **[Complete Setup Guide (Archived)](../archive/docs/complete_setup_guide_2025-12-19.md)**: Legacy v1 installation instructions.
+1. **Onboard:** [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
+2. **Choose a deployment mode:** [Deployment Modes](2_how-to/deploy/Deployment_Modes.md) (local Docker, local K3s, remote cluster)
+3. **Build images:** [Distributed Multi-Arch Build Guide](2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+4. **Deploy Exo:** [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md) (includes kube-context guard + smoke tests)
+5. **Validate:** `make -C deploy/k3s smoke-exo` or run [scripts/exo-smoke.sh](../scripts/exo-smoke.sh) directly
 
 ## 📖 Browse by Type
 
@@ -26,16 +29,15 @@ If you are new to Fluxibri, start here:
 
 ## 🎯 Popular Guides
 
-### For Developers
-- **[Developer Deployment Guide](2_how-to/deploy/Developer_Deployment_Guide.md)** - 📘 Complete workflow: build multi-arch images → deploy to K3s cluster (SOTA 2026)
-- **[Distributed Multi-Arch Build Guide](2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)** - 🔨 Setup buildkit cluster for native compilation (no emulation)
-- **[Application Deployment Guide](2_how-to/deploy/Application_Deployment_Guide.md)** - Deploy apps with frontend access via Traefik Ingress
+### Developers (DX flow)
+- Build + Deploy: [Distributed Multi-Arch Build Guide](2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+- Exo rollout: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
+- Deployment choices: [Deployment Modes](2_how-to/deploy/Deployment_Modes.md)
 
-### For Operators
-- **[Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)** - ✅ 92/100 CIS Kubernetes Benchmark compliance
-- **[Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)** - Production-ready security configuration
-- **[Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)** - CPU/memory optimization strategies
-- **[Hetzner Backup Integration](5_development/HETZNER_BACKUP_INTEGRATION.md)** - Backup to Hetzner Cloud (€5-7/month)
+### Operators
+- Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)
+- Production audit: [Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)
+- Resource tuning: [Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)
 
 ## 🤝 For Contributors & Partners
 
@@ -44,7 +46,7 @@ If you are new to Fluxibri, start here:
 
 ## 📦 Archives
 
-- **[Archive](7_archive/)**: Historical reports and deprecated docs.
+- **[Archive](7_archive/)**: Historical reports and deprecated docs (including status snapshots; see docs/7_archive/status/).
 
 ## 🧭 Additional Navigation
 

@@ -12,7 +12,8 @@ updated: 2026-01-05
 
 ## Rules
 - Do not create new status markdown files outside these canonicals. Extend the canonical doc that matches the topic instead.
-- For temporary runbooks or status dumps, move them to docs/7_archive/ with a date suffix once the work completes.
+- For temporary runbooks or status dumps, move them to docs/7_archive/ with a date suffix once the work completes (e.g., docs/7_archive/status/README_STATUS_2026-01-07.md).
+- Keep status pointers minimal: use README_STATUS.md only as a redirect to AGENTS.md + docs/index.md; archive any detailed snapshot.
 - Prefer a single living doc per topic (e.g., monitoring, secrets, build). Fold duplicates back into the canonical.
 - Shell scripts: keep only supported IaC/ops scripts in scripts/ or deploy/k3s/. Remove or archive one-off helpers once replaced.
 

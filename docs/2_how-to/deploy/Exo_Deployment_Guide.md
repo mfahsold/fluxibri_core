@@ -8,6 +8,9 @@ updated: 2026-01-07
 
 This guide covers image builds, updating Kubernetes DaemonSets, health checks, and common troubleshooting for the Exo distributed inference stack.
 
+- Deployment modes overview: docs/2_how-to/deploy/Deployment_Modes.md
+- Default deploy targets now run a kube-context guard and a post-deploy Exo smoke test (see below for env toggles).
+
 ## Build & Tags
 
 We maintain split DaemonSets per architecture. Build and tag images per-arch:
@@ -29,6 +32,18 @@ docker buildx build --builder distributed-builder \
 ```
 
 If the registry CA is not yet installed locally, use the documented temporary fallback output format (`registry.insecure=true`). Prefer CA trust for production.
+
+### Preflight guard (kube context)
+
+All deploy targets in deploy/k3s run `predeploy` first. By default the guard expects the API server at `https://192.168.1.12:6443`. Override or bypass:
+
+```bash
+# Point guard at a different API server (e.g., local k3s)
+KUBE_GUARD_EXPECT_SERVER=https://127.0.0.1:6443 make -C deploy/k3s deploy
+
+# Skip guard (not recommended)
+SKIP_KUBE_GUARD=1 make -C deploy/k3s deploy
+```
 
 ## Update DaemonSets
 
@@ -56,6 +71,20 @@ curl -s http://exo-api.default.svc.cluster.local:8000/v1/models | jq
 ```
 
 Expected: JSON with available models.
+
+### Automated smoke test
+
+- `make -C deploy/k3s deploy` and `quick-deploy` automatically run `smoke-exo` unless `SKIP_SMOKE=1`.
+- Configure the target API and TLS mode:
+  ```bash
+  SMOKE_API_URL=https://api.fluxibri.lan SMOKE_INSECURE=1 make -C deploy/k3s deploy
+  ```
+- Run manually anytime:
+  ```bash
+  make -C deploy/k3s smoke-exo
+  # or directly
+  API_URL=http://exo-api.default.svc.cluster.local:8000 bash scripts/exo-smoke.sh
+  ```
 
 ## Troubleshooting
 

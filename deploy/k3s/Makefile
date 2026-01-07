@@ -3,7 +3,7 @@
 # Single source of truth for all cluster operations
 # ==============================================================================
 
-.PHONY: help deploy validate diff clean bootstrap status health
+.PHONY: help deploy validate diff clean bootstrap status health predeploy kube-guard smoke-exo
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -17,6 +17,13 @@ REGISTRY := 192.168.1.12:5000
 CLUSTER_DOMAIN := cluster.local
 KUBECTL := kubectl
 KUSTOMIZE := kubectl apply -k
+ROOT := $(abspath ../..)
+KUBE_GUARD_SCRIPT := $(ROOT)/scripts/checks/kubecontext_guard.sh
+EXO_SMOKE_SCRIPT := $(ROOT)/scripts/exo-smoke.sh
+SMOKE_API_URL ?= https://api.fluxibri.lan
+SMOKE_MODEL ?= llama-3.2-1b
+SMOKE_TIMEOUT ?= 45
+SMOKE_INSECURE ?= 0
 
 # ==============================================================================
 # Help & Documentation
@@ -29,6 +36,27 @@ help: ## Show this help message
 	@echo ''
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  ${YELLOW}%-25s${RESET} %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo ''
+
+# ==============================================================================
+# Preflight (Context Guard + Smoke Tests)
+# ==============================================================================
+
+predeploy: kube-guard ## Validate kube-context before mutating the cluster
+
+kube-guard:
+	@if [ "${SKIP_KUBE_GUARD}" = "1" ]; then \
+		echo "${YELLOW}Skipping kubecontext guard (SKIP_KUBE_GUARD=1)${RESET}"; \
+	else \
+		bash $(KUBE_GUARD_SCRIPT); \
+	fi
+
+smoke-exo: ## Run Exo API smoke test (OpenAI-compatible endpoints)
+	@if [ "${SKIP_SMOKE}" = "1" ]; then \
+		echo "${YELLOW}Skipping Exo smoke test (SKIP_SMOKE=1)${RESET}"; \
+	else \
+		echo "${GREEN}Running Exo smoke test against ${SMOKE_API_URL}...${RESET}"; \
+		API_URL=$(SMOKE_API_URL) MODEL=$(SMOKE_MODEL) TIMEOUT=$(SMOKE_TIMEOUT) INSECURE=$(SMOKE_INSECURE) bash $(EXO_SMOKE_SCRIPT); \
+	fi
 
 # ==============================================================================
 # Core Deployment (KISS - sequential, reliable)
@@ -81,11 +109,12 @@ deploy-iac: ## Deploy IaC components (cleanup CronJob, baseline DaemonSet)
 # Full Stack Deployment (SOTA - production ready)
 # ==============================================================================
 
-deploy: deploy-core deploy-iac deploy-exo deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
+deploy: predeploy deploy-core deploy-iac deploy-exo deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@echo "${GREEN}✓ Full Fluxibri Stack Deployed${RESET}"
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@$(MAKE) status
+	@$(MAKE) smoke-exo
 
 deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 	@echo "${GREEN}✓ Complete deployment finished${RESET}"
@@ -321,8 +350,9 @@ mcp-clean: ## Delete all MCP deployments
 # Quick Actions (SOTA - common workflows)
 # ==============================================================================
 
-quick-deploy: deploy-core deploy-exo ## Quick deploy (core + exo only)
+quick-deploy: predeploy deploy-core deploy-exo ## Quick deploy (core + exo only)
 	@echo "${GREEN}✓ Quick deployment complete${RESET}"
+	@$(MAKE) smoke-exo
 
 quick-restart: restart-exo clean-failed ## Quick restart (exo + cleanup)
 	@echo "${GREEN}✓ Quick restart complete${RESET}"
