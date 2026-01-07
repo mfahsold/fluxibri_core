@@ -1,12 +1,12 @@
 ---
 title: "Registry TLS & Distributed Multi-Arch Build Guide"
 summary: "Complete guide for CA-based TLS registry setup and distributed multi-arch image builds in Fluxibri cluster"
-updated: 2026-01-05
+updated: 2026-01-07
 ---
 
 # Registry TLS & Distributed Multi-Arch Build Guide
 
-**Last Updated:** 2026-01-05  
+**Last Updated:** 2026-01-07  
 **Status:** ✅ Production (SOTA 2026)  
 **Cluster:** Fluxibri K3s (7 nodes: ARM64 + AMD64 + GPU)
 
@@ -94,7 +94,15 @@ sudo env SSH_AUTH_SOCK=$SSH_AUTH_SOCK bash deploy/k3s/registry-tls-secure/setup-
 # 2. Verify all nodes Ready
 kubectl get nodes  # 7/7 Ready
 
-# 3. Build + push multi-arch image
+# 3. Build + push multi-arch image (DRY via bake/Makefile)
+# Either use the generic bake file (works for any Dockerfile):
+DOCKER_BUILDKIT=1 REGISTRY=192.168.1.12:5000 NAMESPACE=fluxibri VERSION=latest \
+  docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl \
+  --set *.platform=linux/amd64,linux/arm64 \
+  --set *.tags=192.168.1.12:5000/fluxibri/${target}:latest \
+  --push
+
+# Or a single-image build:
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
   -t 192.168.1.12:5000/myapp:latest \
@@ -103,6 +111,9 @@ docker buildx build \
 
 # 4. Deploy to cluster
 kubectl set image deployment/myapp myapp=192.168.1.12:5000/myapp:latest
+
+# 5. Smoke test (recommended)
+make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
 ```
 
 **That's it!** No manual cert distribution, no insecure flags, no workarounds.
@@ -118,7 +129,8 @@ kubectl set image deployment/myapp myapp=192.168.1.12:5000/myapp:latest
 **What it does:**
 
 1. **Generate CA:**
-   ```bash
+
+  ```bash
    openssl genrsa -out ca.key 4096
    openssl req -x509 -new -nodes -key ca.key -sha256 -days 365 \
      -out ca.crt \
@@ -126,8 +138,9 @@ kubectl set image deployment/myapp myapp=192.168.1.12:5000/myapp:latest
      -subj "/CN=Fluxibri Registry CA/O=Fluxibri/C=DE"
    ```
 
-2. **Generate Server Cert:**
-   ```bash
+1. **Generate Server Cert:**
+
+  ```bash
    openssl genrsa -out registry.key 2048
    openssl req -new -key registry.key -out registry.csr -config cert.conf
    openssl x509 -req -in registry.csr -CA ca.crt -CAkey ca.key \
@@ -135,8 +148,9 @@ kubectl set image deployment/myapp myapp=192.168.1.12:5000/myapp:latest
      -extensions v3_server -extfile cert.conf
    ```
 
-3. **Validate:**
-   ```bash
+1. **Validate:**
+
+  ```bash
    openssl verify -CAfile ca.crt registry.crt
    # registry.crt: OK
    ```
@@ -162,19 +176,22 @@ kubectl set image deployment/myapp myapp=192.168.1.12:5000/myapp:latest
 **What it does for each node:**
 
 1. **Create cert directory:**
-   ```bash
+
+  ```bash
    sudo mkdir -p /etc/rancher/k3s/registry-tls
    sudo chmod 0700 /etc/rancher/k3s/registry-tls
    ```
 
-2. **Copy CA cert:**
-   ```bash
+1. **Copy CA cert:**
+
+  ```bash
    sudo cp ca.crt /etc/rancher/k3s/registry-tls/ca.crt
    sudo chmod 0644 /etc/rancher/k3s/registry-tls/ca.crt
    ```
 
-3. **Write `registries.yaml`:**
-   ```yaml
+1. **Write `registries.yaml`:**
+
+  ```yaml
    # /etc/rancher/k3s/registries.yaml
    configs:
      "192.168.1.12:5000":
@@ -187,19 +204,22 @@ kubectl set image deployment/myapp myapp=192.168.1.12:5000/myapp:latest
          - "https://192.168.1.12:5000"
    ```
 
-4. **Restart K3s:**
-   ```bash
+1. **Restart K3s:**
+
+  ```bash
    sudo systemctl restart k3s-agent  # Workers
    sudo systemctl restart k3s         # Control plane
    ```
 
-5. **Configure Docker CLI:**
-   ```bash
+1. **Configure Docker CLI:**
+
+  ```bash
    sudo mkdir -p /etc/docker/certs.d/192.168.1.12:5000
    sudo cp ca.crt /etc/docker/certs.d/192.168.1.12:5000/ca.crt
    ```
 
 **Nodes Deployed:**
+
 - `codeai@192.168.1.12` (Control Plane, RPi5)
 - `codeaijetson@192.168.1.15` (Jetson Orin Nano)
 - `codeai@192.168.1.16` (AMD64 worker)

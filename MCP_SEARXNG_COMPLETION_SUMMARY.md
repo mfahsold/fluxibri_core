@@ -1,52 +1,17 @@
 ---
-title: "MCP SearXNG Server - Implementation Complete"
-summary: "Privacy-preserving local web search integration for AI agents - OPERATIONAL"
-updated: 2026-01-06
-status: "✅ COMPLETE & TESTED"
+title: "MCP SearXNG Completion (Pointer)"
+summary: "This file is deprecated. See canonical docs; historical note archived."
+updated: 2026-01-07
 ---
 
-# MCP SearXNG Server - Deployment Summary
+This summary has been archived under:
 
-## 🎯 Mission Accomplished
+- docs/7_archive/mcp/MCP_SEARXNG_COMPLETION_SUMMARY_2026-01-07.md
 
-**Objective:** Enable AI agents (GitHub Copilot, Claude, Cursor, Continue.dev) to perform privacy-preserving web searches using locally-hosted SearXNG.
+Canonical documentation:
 
-**Status:** ✅ **OPERATIONAL** - All pods Running 1/1, MCP protocol working, ready for Copilot integration.
-
----
-
-## 📊 Implementation Details
-
-### Server Architecture
-
-- **Protocol:** Model Context Protocol (MCP) v1.x over stdio transport
-- **Language:** Python 3.11 (~180 lines of code)
-- **SDK:** Official Anthropic `mcp` package (v1.25.0)
-- **Transport:** `mcp.server.stdio.stdio_server()` for proper async stream handling
-
-### Tools Exposed
-
-1. **`web_search`** - Privacy-preserving local web search
-   - Parameters: `query` (required), `lang` (default: 'en'), `safesearch` (0-2, default: 0)
-   - Returns: Top 10 results formatted as markdown (title, URL, snippet)
-   - Timeout: 30 seconds per search
-
-2. **`search_health`** - SearXNG service health check
-   - Returns: Uptime, thread count, number of configured engines
-   - Used by liveness probe
-
-### Kubernetes Deployment
-
-- **Replicas:** 2 (HA setup with pod anti-affinity)
-- **Multi-Arch:** linux/amd64 + linux/arm64 (via docker buildx)
-- **Image:** `192.168.1.12:5000/fluxibri/mcp-searxng:latest`
-- **Registry:** Cluster-local TLS registry with CA-signed certificates
-- **Resource Limits:** 50m/128Mi (request), 200m/512Mi (limit)
-- **RBAC:** ServiceAccount + ClusterRole for K8s API access
-
-### Container Strategy
-
-**Challenge:** MCP servers need to stay alive for `kubectl exec -i` access, but stdio_server exits after EOF.
+- MCP deployment/build: docs/2_how-to/deploy/MCP_Multiarch_Deployment.md
+- Registry TLS + distributed build: docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md
 
 **Solution:** 
 - Container CMD: `tail -f /dev/null` (keeps container alive indefinitely)

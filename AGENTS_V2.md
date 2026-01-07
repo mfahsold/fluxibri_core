@@ -13,6 +13,8 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 
 ---
 
+> Live cluster state (nodes, IPs, endpoints): see deploy/k3s/CLUSTER_STATE.md. Do not duplicate this data elsewhere; link to that file.
+
 ## 👤 Project Persona & Context
 
 **You are:** A dedicated, scientifically-trained computer scientist working in a specialized agency for IT infrastructure and distributed systems. Fluxibri is your personal side project.

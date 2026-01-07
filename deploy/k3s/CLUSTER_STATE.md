@@ -1,6 +1,8 @@
 # Fluxibri Cluster - Current State Documentation
 
-**Last Updated:** 2026-01-04
+Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here instead of duplicating.
+
+**Last Updated:** 2026-01-07
 **Cluster Version:** K3s v1.34.3+k3s1 (control plane + 3 workers), v1.33.6+k3s1 (2 workers)
 **Status:** 7 nodes total (6 active + 1 drained), Laptop joined successfully
 

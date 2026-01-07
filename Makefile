@@ -203,6 +203,26 @@ kustomize-lint:
 		fi; \
 		rm $$MANIFEST; \
 	done
+
+# -------------------------------
+# MCP multi-arch builds (local registry)
+# -------------------------------
+
+MCP_REGISTRY ?= 192.168.1.12:5000
+MCP_NAMESPACE ?= fluxibri
+MCP_VERSION ?= latest
+MCP_PLATFORMS ?= linux/amd64,linux/arm64
+
+.PHONY: build-mcp-all mcp-smoke
+
+build-mcp-all:
+	@echo "Building MCP servers (multi-arch) to $(MCP_REGISTRY)/$(MCP_NAMESPACE) version $(MCP_VERSION)"
+	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) PLATFORMS=$(MCP_PLATFORMS) \
+		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl --push
+
+mcp-smoke:
+	@echo "Running MCP smoke tests (namespace $(MCP_NAMESPACE))"
+	@MCP_NAMESPACE=$(MCP_NAMESPACE) bash deploy/k3s/core/mcp-servers/smoke-tests.sh
 	
 # -------------------------------
 # Local Test Helpers

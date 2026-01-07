@@ -6,7 +6,7 @@ updated: 2026-01-07
 
 This runbook captures the exact sequence we executed to recover the cluster after a storage saturation event on the control-plane triggered cert rotation and cascading failures.
 
-Note: Keep source-of-truth docs DRY. For architecture and standards, see [AGENTS.md](../../AGENTS.md) and [docs/index.md](../index.md).
+Note: Keep source-of-truth docs DRY. For architecture and standards, see [AGENTS.md](../../AGENTS.md) and [docs/index.md](../index.md). For live node IPs/endpoints, always refer to [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md).
 
 Symptoms
 
@@ -67,6 +67,18 @@ Automation (Hardening)
     export CONTROL_PLANE_IP=192.168.1.12
     export K3S_TOKEN="<paste node-token from control-plane>"
     bash /path/to/worker_rejoin.sh
+    ```
+
+- Batch rejoin all workers from your workstation:
+  - Script: [scripts/ops/batch_rejoin_all.sh](../../scripts/ops/batch_rejoin_all.sh)
+  - Usage:
+
+    ```bash
+    bash scripts/ops/batch_rejoin_all.sh
+    # or override defaults
+    CONTROL_PLANE_IP=192.168.1.12 CP_USER=codeai \
+      NODES="codeai@192.168.1.16 codeai@192.168.1.37 codeai@192.168.1.157 codeai@192.168.1.17 codeai@192.168.1.237 codeaijetson@192.168.1.15" \
+      bash scripts/ops/batch_rejoin_all.sh
     ```
 
 Current Status (2026-01-07)

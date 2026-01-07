@@ -6,6 +6,8 @@ updated: 2026-01-05
 
 ## Canonical sources (use these first)
 - AGENTS.md — cluster architecture, workflows, agent rules, baseline ops/perf state.
+- deploy/k3s/CLUSTER_STATE.md — live cluster state (nodes, IPs, endpoints). Link here; do not duplicate.
+- deploy/k3s/config-global.yaml — central registry/API/NFS settings. Reference values from here.
 - CHANGELOG.md — shipped changes.
 - docs/index.md — navigation root for Diátaxis docs.
 - docs/5_development/* — active developer guides (e.g., Vault/ESO, build, IaC).
@@ -16,6 +18,10 @@ updated: 2026-01-05
 - Keep status pointers minimal: use README_STATUS.md only as a redirect to AGENTS.md + docs/index.md; archive any detailed snapshot.
 - Prefer a single living doc per topic (e.g., monitoring, secrets, build). Fold duplicates back into the canonical.
 - Shell scripts: keep only supported IaC/ops scripts in scripts/ or deploy/k3s/. Remove or archive one-off helpers once replaced.
+
+### Specific duplication to avoid
+- Node IP lists and roles: keep only in deploy/k3s/CLUSTER_STATE.md; elsewhere link to it.
+- Registry/API URLs: reference deploy/k3s/config-global.yaml; avoid hardcoding in docs and examples unless necessary for clarity.
 
 ## Archiving procedure
 - Move obsolete markdown to docs/7_archive/<name>_YYYY-MM-DD.md.

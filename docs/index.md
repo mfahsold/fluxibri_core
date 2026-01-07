@@ -45,6 +45,7 @@ For manual setup or deeper understanding, follow this sequence:
 - Build + Deploy: [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
 - Exo rollout: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
 - Deployment choices: [Deployment Modes](2_how-to/deploy/Deployment_Modes.md)
+- Registry trust + distributed build: [Registry TLS & Distributed Multi-Arch Build Guide](2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md)
 
 ### Operators
 - Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)
