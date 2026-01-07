@@ -13,6 +13,23 @@ VERSION="${1:-latest}"
 PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
 DOCKERFILE="${DOCKERFILE:-${2:-Dockerfile.exo-gpu-multiarch}}"
 
+# ⚠️  CRITICAL: Validate registry URL
+CLUSTER_REGISTRY="192.168.1.12:5000"
+if [ "$FLUXIBRI_REGISTRY" != "$CLUSTER_REGISTRY" ]; then
+    echo "❌ ERROR: Invalid registry URL"
+    echo ""
+    echo "   Your registry: $FLUXIBRI_REGISTRY"
+    echo "   Cluster expects: $CLUSTER_REGISTRY"
+    echo ""
+    echo "   Fix: export REGISTRY=$CLUSTER_REGISTRY"
+    echo "        export FLUXIBRI_REGISTRY=$CLUSTER_REGISTRY"
+    echo ""
+    echo "   For external projects (Montage-AI), see:"
+    echo "   docs/2_how-to/build/Quick_Start_Guide.md"
+    echo ""
+    exit 1
+fi
+
 IMAGE="${FLUXIBRI_REGISTRY}/${IMAGE_NAME}:${VERSION}"
 BUILDCACHE="${FLUXIBRI_CACHE_REF:-${FLUXIBRI_REGISTRY}/${IMAGE_NAME}:buildcache}"
 
@@ -36,9 +53,28 @@ echo "  DOCKERFILE:     Dockerfile path"
 echo "  BUILDER:        Buildx builder name (default: distributed-builder)"
 echo ""
 
-# Step 1: Verify builder is available
+# Step 1: Verify registry is reachable
+echo "[1/8] Verifying registry '$FLUXIBRI_REGISTRY'..."
+if ! curl -sf "http://$FLUXIBRI_REGISTRY/v2/_catalog" > /dev/null 2>&1; then
+    echo "⚠️  WARNING: Registry not reachable (may be offline)"
+    echo ""
+    echo "   Registry: $FLUXIBRI_REGISTRY"
+    echo "   Status: Connection refused or timeout"
+    echo ""
+    echo "   Check:"
+    echo "   1. Registry running: kubectl get pods -n registry"
+    echo "   2. Network access: curl http://$FLUXIBRI_REGISTRY/v2/_catalog"
+    echo ""
+    echo "   Continuing anyway (may fail during push)..."
+    echo ""
+    sleep 2
+else
+    echo "✅ Registry reachable"
+fi
+
+# Step 2: Verify builder is available
 BUILDER_NAME="${BUILDER:-distributed-builder}"
-echo "[1/7] Verifying builder '$BUILDER_NAME'..."
+echo "[2/8] Verifying builder '$BUILDER_NAME'..."
 if ! docker buildx inspect "$BUILDER_NAME" &>/dev/null; then
     echo "❌ ERROR: Builder '$BUILDER_NAME' not found"
     echo ""
