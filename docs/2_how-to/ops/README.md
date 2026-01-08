@@ -234,6 +234,25 @@ kubectl api-resources  # List all resource types
 
 ---
 
+## 🤖 Inference & AI Workloads
+
+### "Choose between vLLM and Exo for inference"
+→ **[LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md)** ⭐ Decision matrix + architecture
+
+### "Deploy production inference (vLLM)"
+→ [vLLM Distributed Sharding Deployment](../exo/vLLM_Distributed_Sharding_Deployment.md)
+
+### "Deploy experimental inference (Exo)"
+→ [Exo Quick Reference](../deploy/Exo_Quick_Reference.md)
+
+### "Check inference performance"
+```bash
+kubectl logs -f deployment/vllm-ray-head  # vLLM logs
+kubectl logs -f daemonset/exo  # Exo logs
+```
+
+---
+
 ## 📋 By Use Case
 
 ### "I'm Setting Up a New Cluster"
@@ -247,6 +266,12 @@ kubectl api-resources  # List all resource types
 2. [Private Registry Configuration](../setup/Private_Registry_Configuration.md) - Build image
 3. [Kubernetes Deployment Workflow](Kubernetes_Deployment_Workflow.md) - Deploy
 4. [Service Troubleshooting Quick Start](Service_Troubleshooting_Quick_Start.md) - Verify
+
+### "I'm Deploying Inference Workloads"
+1. **[LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md)** - Choose vLLM vs. Exo
+2. [vLLM Quick Start](../exo/Phase_2b_vLLM_Sharding_Ready.md) - Production deployment
+3. [Exo Deployment Guide](../deploy/Exo_Deployment_Guide.md) - Experimental deployment
+4. Monitor with [Kepler Energy Monitoring](Kepler_Energy_Monitoring_Guide.md)
 
 ### "I'm Monitoring & Scaling"
 1. [Metrics Monitoring Quick Start](Metrics_Monitoring_Quick_Start.md) - Setup monitoring

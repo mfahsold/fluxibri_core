@@ -6,6 +6,9 @@ updated: 2026-01-08
 
 # Phase 2b: vLLM Distributed Sharding - Ready to Deploy
 
+> **📖 For comprehensive vLLM vs. Exo architecture comparison, see [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md).**  
+> This guide focuses on vLLM-specific deployment steps.
+
 ## Status: ✅ READY FOR PRODUCTION
 
 All Phase 2b redesigned components are now complete and ready for deployment. This resolves the RWO storage blocker by implementing a production-grade sharding architecture using vLLM + Ray orchestration with NFS provisioner.

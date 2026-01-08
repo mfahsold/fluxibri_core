@@ -93,6 +93,7 @@ We organize docs into **6 types** for clarity:
 - [Configuration Options](3_reference/configuration/Config_Reference.md)
 - [Performance Baseline](3_reference/PERFORMANCE_BASELINE.md)
 - [Kubernetes Labels & Annotations](3_reference/K8s_Labels_Reference.md)
+- **[LLM Inference Stack Guide](3_reference/LLM_Inference_Stack_Guide.md)** ⭐ vLLM vs. Exo comparison
 
 ### 4️⃣ Explanation
 
