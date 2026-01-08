@@ -327,4 +327,4 @@ data:
 kind: ConfigMap
 metadata:
   name: exo-node-patch
-  namespace: kubeai-system
+  namespace: exo-system

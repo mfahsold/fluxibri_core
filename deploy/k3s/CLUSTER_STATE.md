@@ -2,9 +2,9 @@
 
 Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here instead of duplicating.
 
-**Last Updated:** 2026-01-07
-**Cluster Version:** K3s v1.34.3+k3s1 (control plane + 3 workers), v1.33.6+k3s1 (2 workers)
-**Status:** 7 nodes total (6 active + 1 drained), Laptop joined successfully
+**Last Updated:** 2026-01-08
+**Cluster Version:** K3s v1.34.3+k3s1 (control plane + 4 workers), v1.33.6+k3s1 (2 workers)
+**Status:** 8 nodes total (6 Ready + 1 NotReady + 1 drained), new CPU worker 192.168.1.240 added
 
 ---
 
@@ -15,12 +15,13 @@ Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here 
 | Node | Role | IP | Status | SSH User | CPU | RAM | GPU | OS |
 |------|------|-----|--------|----------|-----|-----|-----|-----|
 | **raspillm8850** | Control Plane/Master | 192.168.1.12 | Ready | codeai | 4 | 16GB | - | Debian 13 (6.12.47) |
-| **codeai-fluxibriserver** | Worker | 192.168.1.16 | Ready | codeai | 8 | 47GB | AMD RX 7900 XTX | Ubuntu 24.04 (6.14.0) |
+| **codeai-fluxibriserver** | Worker | 192.168.1.16 | NotReady (fTPM BIOS) | codeai | 8 | 47GB | AMD RX 7900 XTX | Ubuntu 24.04 (6.14.0) |
 | **codeaijetson-desktop** | Worker | 192.168.1.15 | Ready | codeaijetson | 6 | 7.4GB | NVIDIA Jetson | Ubuntu 22.04 (5.15.148) |
 | **codeai-worker-amd64** | Worker (Drained) | 192.168.1.37 | SchedulingDisabled | codeai | 4 | 15GB | - | Ubuntu 24.04 (6.14.0) |
 | **codeai-esprimo-q958** | Worker | 192.168.1.157 | Ready | codeai | 8 | 31GB | - | Ubuntu 24.04 (6.14.0) |
 | **codeai-thinkpad-t14s-gen-6** | Worker | 192.168.1.237 | Ready | codeai | 12 | 29GB | - | Ubuntu 25.10 (6.17.0-qcom-x1e) |
 | **pi-worker-1** | Worker | 192.168.1.17 | Ready | codeai | 4 | 16GB | - | Debian 13 (6.12.47) |
+| **codeai** | Worker | 192.168.1.240 | Ready | codeai | 12 | 16GB | - | Ubuntu 24.04 (6.14.0) |
 
 ### GPU Resources
 
@@ -74,6 +75,7 @@ monitoring        - Prometheus, Grafana
 - **SMB Storage:** Available for shared storage
 - **Jetson SSD Storage:** Local SSD on Jetson node
 - **Axera Models Storage:** Dedicated storage for Axera models
+- **Local SSD (codeai):** `/mnt/local-ssd1` (ext4, 1.8TB), StorageClass `local-ssd1` (no-provisioner), PV `pv-local-ssd1` (1800Gi) bound to node `codeai`
 
 #### Monitoring Stack
 
@@ -189,6 +191,7 @@ NodeHosts: |
   192.168.1.17 pi-worker-1
   192.168.1.37 codeai-worker-amd64
   192.168.1.237 matthias-thinkpad-t14s-gen-6 matthias-ThinkPad-T14s-Gen-6
+   192.168.1.240 codeai
 ```
 
 ### Node Labels
@@ -202,6 +205,7 @@ kubectl label node codeaijetson-desktop accelerator=nvidia
 
 # Additional labels
 codeai-fluxibriserver: capability=high-perf, device=server, node.fluxibri.dev/tier=services
+codeai: fluxibri.ai/gpu-enabled=false, fluxibri.ai/tier=cpu
 ```
 
 ---
