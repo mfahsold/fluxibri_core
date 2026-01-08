@@ -56,7 +56,7 @@ spec:
       
       containers:
       - name: vllm
-        image: vllm/vllm-openai:v0.6.3.post1  # Latest production vLLM
+        image: 192.168.1.12:5000/fluxibri/vllm:v0.6.3.post1  # Multi-arch: amd64 (ROCm), arm64 (Jetson CUDA + T14s CPU)
         imagePullPolicy: IfNotPresent
         
         ports:
