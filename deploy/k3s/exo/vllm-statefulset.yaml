@@ -10,7 +10,7 @@ metadata:
     fluxibri.ai/architecture: heterogeneous-sharding
     fluxibri.ai/tier: gpu
 spec:
-  serviceName: exo-vllm-headless
+  serviceName: exo-vllm-api
   replicas: 6
   selector:
     matchLabels:
@@ -132,7 +132,7 @@ spec:
           failureThreshold: 2
           
         volumeMounts:
-        - name: models-cache
+        - name: models-shared
           mountPath: /models
           readOnly: false
         - name: config
@@ -149,14 +149,8 @@ spec:
       - name: cache
         emptyDir:
           sizeLimit: 10Gi
+      - name: models-shared
+        persistentVolumeClaim:
+          claimName: exo-models-cache
           
-  volumeClaimTemplates:
-  - metadata:
-      name: models-cache
-    spec:
-      accessModes:
-      - ReadWriteMany  # RWX enables all 6 pods to share model cache
-      storageClassName: nfs-exo
-      resources:
-        requests:
-          storage: 500Gi
+        
