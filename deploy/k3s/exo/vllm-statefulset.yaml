@@ -11,7 +11,7 @@ metadata:
     fluxibri.ai/tier: gpu
 spec:
   serviceName: exo-vllm-api
-  replicas: 6
+  replicas: 3  # 3 GPU nodes (AMD, NVIDIA Jetson, Adreno)
   selector:
     matchLabels:
       app: exo-vllm
@@ -32,6 +32,14 @@ spec:
         
     spec:
       affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/gpu-enabled
+                operator: In
+                values:
+                - "true"
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
           - weight: 100
@@ -61,7 +69,7 @@ spec:
           
         env:
         - name: CUDA_VISIBLE_DEVICES
-          value: "0,1,2,3"  # Use first 4 GPUs per node (TP=4)
+          value: "0"  # Use first GPU only per pod
         - name: VLLM_HOST_IP
           valueFrom:
             fieldRef:
@@ -71,11 +79,11 @@ spec:
         - name: VLLM_GPU_MEMORY_UTILIZATION
           value: "0.95"
         - name: MODEL_NAME
-          value: "meta-llama/Llama-2-70b-chat-hf"
+          value: "meta-llama/Llama-2-7b-chat-hf"  # Smaller model for single GPU
         - name: TENSOR_PARALLEL_SIZE
-          value: "4"
+          value: "1"  # Single GPU per pod
         - name: PIPELINE_PARALLEL_SIZE
-          value: "6"
+          value: "1"  # No pipeline parallelism needed
         - name: HF_TOKEN
           valueFrom:
             secretKeyRef:
@@ -105,13 +113,12 @@ spec:
             
         resources:
           requests:
-            memory: "16Gi"
-            cpu: "4"
-            nvidia.com/gpu: "4"  # Request 4 GPUs per pod
+            memory: "4Gi"
+            cpu: "1"
+            # No nvidia.com/gpu - using host GPUs directly
           limits:
-            memory: "32Gi"
-            cpu: "8"
-            nvidia.com/gpu: "4"
+            memory: "8Gi"
+            cpu: "2"
             
         livenessProbe:
           httpGet:
@@ -149,8 +156,19 @@ spec:
       - name: cache
         emptyDir:
           sizeLimit: 10Gi
-      - name: models-shared
-        persistentVolumeClaim:
-          claimName: exo-models-cache
+  
+  # Per-pod persistent storage for models (local-path, RWO)
+  volumeClaimTemplates:
+  - metadata:
+      name: models-shared
+      labels:
+        app: exo-vllm
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      storageClassName: local-path
+      resources:
+        requests:
+          storage: 100Gi  # Per-pod model storage
           
         

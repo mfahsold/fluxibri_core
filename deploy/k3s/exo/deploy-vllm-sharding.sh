@@ -10,28 +10,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "╔════════════════════════════════════════════════════════════════╗"
 echo "║     vLLM Distributed Inference Deployment (Phase 2b)           ║"
-echo "║     Tensor Parallel + Pipeline Parallel Sharding               ║"
+echo "║     Local-Path Storage (Per-Pod PVCs)                          ║"
 echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
 
 # Step 1: Prerequisites check
-echo "[1/6] Checking prerequisites..."
+echo "[1/5] Checking prerequisites..."
 kubectl cluster-info > /dev/null 2>&1 || { echo "ERROR: kubectl not accessible"; exit 1; }
-helm version > /dev/null 2>&1 || { echo "ERROR: helm not installed"; exit 1; }
 echo "✓ Prerequisites OK"
 echo ""
 
-# Step 2: NFS provisioner setup
-echo "[2/6] Setting up NFS provisioner..."
+# Step 2: Storage setup (local-path)
+echo "[2/5] Setting up storage..."
 cd "$SCRIPT_DIR"
-bash nfs-provisioner-setup.sh > /tmp/nfs-setup.log 2>&1
-echo "✓ NFS provisioner deployed"
-echo "  Storage class: nfs-exo"
-echo "  PVC: exo-models-cache (500Gi, RWX)"
+bash nfs-provisioner-setup.sh > /tmp/storage-setup.log 2>&1
+echo "✓ Local-path storage configured"
+echo "  Storage class: local-path (K3s built-in)"
+echo "  Per-pod PVC: 100Gi"
 echo ""
 
 # Step 3: HuggingFace token secret
-echo "[3/6] Creating HuggingFace token secret..."
+echo "[3/5] Creating HuggingFace token secret..."
 if [ -z "$HF_TOKEN" ]; then
   echo "  ⚠ HF_TOKEN not set. If deploying Llama models, set:"
   echo "    export HF_TOKEN='hf_xxxxx...'"
@@ -49,7 +48,7 @@ fi
 echo ""
 
 # Step 4: Deploy vLLM manifests
-echo "[4/6] Deploying vLLM StatefulSet..."
+echo "[4/5] Deploying vLLM StatefulSet..."
 kubectl apply -f vllm-ray-config.yaml \
   -f vllm-statefulset.yaml \
   -f vllm-services.yaml > /tmp/vllm-deploy.log 2>&1
@@ -57,7 +56,7 @@ echo "✓ Manifests deployed"
 echo ""
 
 # Step 5: Wait for pods to be ready
-echo "[5/6] Waiting for pods to start (this may take 5-10 minutes)..."
+echo "[5/5] Waiting for pods to start (this may take 5-10 minutes)..."
 echo "  Monitoring: exo-vllm-0 through exo-vllm-5"
 echo ""
 
@@ -118,13 +117,14 @@ echo "╚═══════════════════════�
 echo ""
 echo "vLLM Configuration:"
 echo "  Replicas: 6 pods (1 per worker node)"
+echo "  Storage: local-path (100Gi per pod)"
 echo "  Tensor Parallel (TP): 4 (per node GPU count)"
 echo "  Pipeline Parallel (PP): 6 (number of nodes)"
 echo "  Model: meta-llama/Llama-2-70b-chat-hf"
 echo ""
 echo "Cluster Status:"
 kubectl get pods -n $NAMESPACE -l app=exo-vllm --no-headers | wc -l | xargs echo "  Running pods:"
-kubectl get pvc -n $NAMESPACE exo-models-cache -o jsonpath='{.status.phase}' | xargs echo "  Storage status:"
+kubectl get pvc -n $NAMESPACE --no-headers | wc -l | xargs echo "  PVCs created:"
 echo ""
 echo "Next Steps:"
 echo "  1. Monitor model loading:"
