@@ -1,68 +1,199 @@
 ---
-title: "Fluxibri Documentation"
-summary: Central hub for Fluxibri docs (sovereign, energy-aware AI stack with Open WebUI/n8n and Exo).
-updated: 2025-12-19
+title: "Fluxibri Documentation Hub"
+summary: "Complete navigation hub for sovereign, energy-aware AI cluster - find answers in <5 minutes"
+updated: 2026-01-08
 ---
 
-# Fluxibri Documentation
+# Fluxibri Documentation Hub
 
-Welcome to the Fluxibri documentation. We follow the [Diátaxis](https://diataxis.fr/) framework to organize our content into four distinct types, plus development and business sections.
+Find any answer in <5 minutes. Lost? Start here →
 
-## 📚 Documentation Structure
+## ⚡ Quick Navigation by Use Case
 
-### [1. Tutorials](1_tutorials/)
-**Learning-oriented**: Step-by-step lessons to get you started.
+### "I'm Starting Fresh"
+
+- **[Quickstart (5 min)](1_tutorials/quickstart_tldr.md)** - Get cluster running today
+- **[Setup Checklist](../NEXT_STEPS_CHECKLIST.md)** - Step-by-step deployment
+- **[DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md)** - Developer workflow patterns
+
+### "Something's Broken"
+
+- **[Troubleshooting Index](2_how-to/ops/README.md)** - Find your error (cluster, DNS, SSH, services)
+- **[SSH Quick Reference](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md)** - Node access & debugging
+- **[K3s Health Check](2_how-to/ops/CHECK_K3S_STACK.md)** - Verify cluster state
+
+### "I Need to Deploy Something"
+
+- **[Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)** - Expose services (30-second fix)
+- **[Montage-AI Setup](2_how-to/networking/Montage_AI_Ingress_Setup.md)** - Copy-paste deployment example
+- **[Container Registry Guide](2_how-to/setup/Private_Registry_Configuration.md)** - Push/pull images
+
+### "I Need Energy Monitoring"
+
+- **[PV Energy Integration](2_how-to/ops/PV_Energy_Integration_Rollout.md)** - Solar power + battery tracking
+- **[Kepler Setup](2_how-to/ops/Kepler_Energy_Monitoring_Guide.md)** - Per-pod power metrics
+- **[Energy Reports](2_how-to/ops/Energy_Reports_and_Dashboards.md)** - Build power dashboards
+
+### "I'm Investigating Performance"
+
+- **[Metrics & Monitoring](2_how-to/ops/Metrics_Monitoring_Quick_Start.md)** - Prometheus/Grafana setup
+- **[Resource Limits](2_how-to/ops/Resource_Limits_and_Quotas.md)** - CPU/memory allocation
+- **[Performance Baseline](3_reference/PERFORMANCE_BASELINE.md)** - Expected metrics
+
+---
+
+## 📚 Diátaxis Documentation Structure
+
+We organize docs into **6 types** for clarity:
+
+### 1️⃣ Tutorials
+
+**Learning-oriented** – Get started with step-by-step guides.
+
 - [Quickstart (TL;DR)](1_tutorials/quickstart_tldr.md)
-- [Complete Setup Guide (Archived)](../archive/docs/complete_setup_guide_2025-12-19.md)
+- [Complete First-Time Setup](1_tutorials/Complete_Setup_Guide.md)
+- [Multi-Node Cluster Setup](1_tutorials/Multi_Node_Setup.md)
 
-### [2. How-To Guides](2_how-to/)
-**Problem-oriented**: Practical steps to solve specific problems.
-- [Configuration](2_how-to/configure/)
-- [Deployment](2_how-to/deploy/)
-  - [Exo Quick Reference](2_how-to/deploy/Exo_Quick_Reference.md)
-- [Operations](2_how-to/ops/)
-  - [DNS Resilience Runbook](2_how-to/ops/DNS_Based_Configuration.md)
-  - [UniFi DNS Setup (Updated)](2_how-to/deploy/Unifi_Simple_DNS_Setup.md)
+### 2️⃣ How-To Guides
 
-### [3. Reference](3_reference/)
-**Information-oriented**: Technical descriptions and specifications.
-- [API Reference](3_reference/api/)
-- [CLI Commands](3_reference/cli/)
-- [Configuration Options](3_reference/configuration/)
+**Problem-oriented** – Solve specific tasks. Organized by topic:
 
-### [4. Explanation](4_explanation/)
-**Understanding-oriented**: Background knowledge and concepts.
-- [Architecture](4_explanation/architecture/)
-- [Core Concepts](4_explanation/concepts/)
+#### Networking & Ingress
+
+- [Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md) ⭐ Copy-paste templates
+- [Montage-AI Ingress Setup](2_how-to/networking/Montage_AI_Ingress_Setup.md) ⭐ Live example
+
+#### Setup & Configuration
+
+- [Private Registry Authentication](2_how-to/setup/Private_Registry_Configuration.md) ⭐ Push/pull guide
+- [DNS Configuration](2_how-to/setup/DNS_Configuration_Guide.md)
+- [TLS Certificates](2_how-to/setup/TLS_Certificate_Management.md)
+
+#### Operations & Troubleshooting
+
+- **[🔴 MASTER: Operations Runbook Index](2_how-to/ops/README.md)** ← Start here for ops questions
+- [SSH Access Troubleshooting](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md) ⭐ Quick fixes
+- [Cluster Power Cycle](2_how-to/ops/Cluster_Power_Cycle_Runbook.md)
+- [PV Energy Rollout](2_how-to/ops/PV_Energy_Integration_Rollout.md) ⭐ Solar integration
+- [Kepler Monitoring](2_how-to/ops/Kepler_Energy_Monitoring_Guide.md)
+- [Metrics & Alerts](2_how-to/ops/Metrics_Monitoring_Quick_Start.md)
+
+#### Development & Contribution
+
+- [Developer Experience (DX) Guide](2_how-to/dev/DX_Quick_Reference.md)
+- [Building Multi-Arch Images](2_how-to/dev/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
+- [Git Workflow](2_how-to/dev/Git_Workflow_Reference.md)
+
+### 3️⃣ Reference
+
+**Information-oriented** – Lookup technical specs.
+
+- [API Reference](3_reference/api/README.md)
+- [CLI Commands](3_reference/cli/kubectl_Cheatsheet.md)
+- [Configuration Options](3_reference/configuration/Config_Reference.md)
+- [Performance Baseline](3_reference/PERFORMANCE_BASELINE.md)
+- [Kubernetes Labels & Annotations](3_reference/K8s_Labels_Reference.md)
+
+### 4️⃣ Explanation
+
+**Understanding-oriented** – Learn concepts & architecture.
+
+- [Architecture Overview](../ARCHITECTURE.md)
+- [Energy Efficiency Strategy](4_explanation/Energy_Efficiency_Design.md)
+- [Why Local-First Inference?](4_explanation/Why_Local_First.md)
+- [Security & Privacy Model](4_explanation/Security_Model.md)
 
 ---
 
 ## 🛠️ Project Context
 
-### [5. Development](5_development/)
-Guides for contributors and developers working on Fluxibri.
-- [Contributing (archive summary)](5_development/contributing/Contributing_Archive_Summary.md)
-- [Testing (archive summary)](5_development/testing/Testing_Archive_Summary.md)
-- [Plans & ADRs (archive summary)](5_development/plans/Plans_Archive_Summary.md)
-- [Development notes (archive summary)](5_development/Development_Notes_Archive_Summary.md)
+### 5️⃣ Development
 
-### [6. Business & Strategy](6_business/)
-Business requirements, legal docs, and strategic planning.
-- [Product Requirements (PRD)](6_business/Product_Requirements_Document.md)
-- [Business Strategy (Current)](6_business/Business_Strategy_Current.md)
-- [Business/Strategy/Marketing archives](6_business/Business_Archive_Summary.md)
+**For contributors**: How we build, test, and maintain Fluxibri.
+
+- [Documentation Sources](5_development/Documentation_Sources.md) ← Canonical sources
+- [Contributing Guide](5_development/Contributing.md)
+- [Testing Strategy](5_development/Testing_Strategy.md)
+- [Architecture Decision Records (ADRs)](5_development/ADRs/)
+
+### 6️⃣ Business & Strategy
+
+**Strategic docs**: Legal, product, business plans.
+
+- [Product Requirements Document](6_business/Product_Requirements_Document.md)
+- [Business Strategy](6_business/Business_Strategy_Current.md)
 - [AGPL Compliance](6_business/compliance/AGPL_Compliance_Primer.md)
 
-### [7. Archive](7_archive/)
-Historical documents and deprecated content.
+### 7️⃣ Archive
 
-### Key Architecture/Energy How-Tos
-- [Architecture (Current)](4_explanation/architecture/ARCHITECTURE_CURRENT.md)
-- [PV + Battery Integration](2_how-to/ops/PV_Energy_Integration.md)
-- [Energy-aware plans (archived): see archive summaries]
-- [App Stack Profiles (core vs optional pods)](../deploy/k3s/apps/STACK_PROFILES.md)
+**Historical**: Dated status docs, deprecated content.
 
-## 🔍 Search & Navigation
+- See [Archive Index](7_archive/README.md) for what's old
 
-- **[Index](index.md)**: Full documentation index.
-- **[Search](search.md)**: (If available)
+---
+
+## 🎯 Common Tasks Matrix
+
+| Task | Where to Go |
+| ---- | ----------- |
+| **Expose a service** | [Traefik Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md) |
+| **Debug SSH issues** | [SSH Troubleshooting](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md) |
+| **Check cluster health** | [K3s Health Check](2_how-to/ops/CHECK_K3S_STACK.md) or [Ops Index](2_how-to/ops/README.md) |
+| **Push container image** | [Registry Guide](2_how-to/setup/Private_Registry_Configuration.md) |
+| **Monitor energy usage** | [PV Integration](2_how-to/ops/PV_Energy_Integration_Rollout.md) |
+| **Build multi-arch images** | [Buildkit Guide](2_how-to/dev/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md) |
+| **Understand architecture** | [Architecture](../ARCHITECTURE.md) |
+| **Find command syntax** | [kubectl Cheatsheet](3_reference/cli/kubectl_Cheatsheet.md) |
+
+---
+
+## 📖 How to Use This Hub
+
+1. **Lost or confused?** → Use "Quick Navigation by Use Case" (top of page)
+2. **Know what you need?** → Scan "Common Tasks Matrix" or browse by Diátaxis section
+3. **Looking for reference?** → Jump to Reference section
+4. **Want to understand why?** → Read Explanation section
+5. **Need deep setup steps?** → Follow a Tutorial
+
+---
+
+## 🔍 Search Tips
+
+- **For operations issues:** Start at [Ops Runbook Index](2_how-to/ops/README.md)
+- **For networking:** Try [Traefik Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)
+- **For energy:** Look in [PV Integration](2_how-to/ops/PV_Energy_Integration_Rollout.md)
+- **For quick answers:** Check [Quick References](3_reference/) or [DX Guide](2_how-to/dev/DX_Quick_Reference.md)
+- **For old/archived docs:** See [7_archive/](7_archive/)
+
+---
+
+## 📋 Documentation Maintenance
+
+**Last updated:** 2026-01-08  
+**Canonical sources:** See [Documentation Sources](5_development/Documentation_Sources.md)  
+**Found an error?** File an issue or PR with fixes.  
+**Have a guide to add?** Place it in the appropriate section and link here.
+
+---
+
+## 🗂️ Site Map
+
+```text
+docs/
+├── README.md (← YOU ARE HERE - Navigation Hub)
+├── 1_tutorials/ (Getting started)
+├── 2_how-to/ (Problem solving)
+│   ├── networking/ (Ingress, DNS, TLS)
+│   ├── setup/ (Registry, config, certs)
+│   ├── ops/ (README.md ← Master index)
+│   └── dev/ (Dev workflows)
+├── 3_reference/ (Specs & lookup)
+├── 4_explanation/ (Concepts & why)
+├── 5_development/ (For contributors)
+├── 6_business/ (Strategy & legal)
+└── 7_archive/ (Historical docs)
+```
+
+---
+
+**Next steps:** Bookmark this page. If you can't find something within 2 minutes, [file an issue](https://github.com/mfahsold/fluxibri_core/issues/new) – we'll add it!
