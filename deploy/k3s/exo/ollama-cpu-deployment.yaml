@@ -41,6 +41,8 @@ spec:
         env:
         - name: OLLAMA_MODELS
           value: /models
+        - name: OLLAMA_NOPRUNE
+          value: "1"
         - name: OLLAMA_KEEP_ALIVE
           value: "5m"  # Keep model in memory for 5 min of inactivity
         - name: OLLAMA_LOAD_TIMEOUT
@@ -78,8 +80,9 @@ spec:
           mountPath: /root/.ollama
       volumes:
       - name: models
-        persistentVolumeClaim:
-          claimName: models-shared-exo-vllm-0
+        hostPath:
+          path: /mnt/local-ssd1/ollama-models
+          type: DirectoryOrCreate
       - name: cache
         emptyDir:
           sizeLimit: 5Gi
@@ -142,23 +145,17 @@ spec:
         - -c
         - |
           set -e
-          echo "Waiting for Ollama service to be ready..."
-          for i in {1..30}; do
-            if curl -s http://ollama-cpu:11434 > /dev/null; then
-              echo "Ollama service is ready!"
-              break
-            fi
-            echo "Waiting... ($i/30)"
-            sleep 2
-          done
+          echo "Starting model pre-pull without daemon dependency..."
           
           echo "Pulling TinyLlama model..."
           ollama pull tinyllama
           
           echo "Model ready for inference!"
         env:
-        - name: OLLAMA_HOST
-          value: "http://ollama-cpu:11434"
+        - name: OLLAMA_MODELS
+          value: /models
+        - name: OLLAMA_NOPRUNE
+          value: "1"
         resources:
           requests:
             memory: "512Mi"
@@ -171,5 +168,6 @@ spec:
           mountPath: /models
       volumes:
       - name: models
-        persistentVolumeClaim:
-          claimName: models-shared-exo-vllm-0
+        hostPath:
+          path: /mnt/local-ssd1/ollama-models
+          type: DirectoryOrCreate
