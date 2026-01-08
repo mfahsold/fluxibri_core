@@ -98,11 +98,11 @@ spec:
             command:
             - python
             - -c
-            - import os, httpx; httpx.get(f"{os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')}/status", timeout=5)
-          initialDelaySeconds: 20
-          periodSeconds: 30
-          timeoutSeconds: 5
-          failureThreshold: 3
+            - import os, httpx; httpx.get(f"{os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')}/status", timeout=10)
+          initialDelaySeconds: 30
+          periodSeconds: 60
+          timeoutSeconds: 15
+          failureThreshold: 5
         readinessProbe:
           exec:
             command:
@@ -113,6 +113,12 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 3
       affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
           - weight: 100

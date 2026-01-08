@@ -201,6 +201,56 @@ Import dashboard ID `fluxibri-cluster-audit` (to be created) for visualization.
 
 ---
 
+## Scripts Index (Curated)
+
+This section provides a categorized index of shell scripts to aid cleanup and discovery. Counts reflect current repository state.
+
+## Categories (counts)
+
+- Ops (75): operations, audits, backups, power scripts
+- Setup (21): environment, GPU, toolchain installers
+- Deploy (9): service/app deployment helpers
+- Fix (4): targeted fixes (power, bluetooth, stack)
+- System (7): low-level node utilities (swap, NFS, net)
+- Utils (40): helpers (dashboards, timing, datasets, GPU probes)
+- Validate (2): environment and prerequisites checks
+- Monitor (6): Grafana/Prometheus workflows, benchmark monitors
+- Cluster (9): cluster-level actions (join/apply/configure)
+- K3s (10): K3s install/config, secrets, model prefetch
+
+## Highlights
+
+- Power management:
+  - scripts/ops/cluster-power-down.sh – drain workers, optional scale-down
+  - scripts/ops/cluster-power-up.sh – wait Ready, uncordon, optional scale-up
+- Build & registry:
+  - scripts/setup/setup_buildx_builder.sh – buildx builder setup
+  - scripts/setup-distributed-buildkit.sh – distributed buildkit initialization
+  - scripts/generate_registry_certs.sh – registry TLS cert management
+- Monitoring:
+  - scripts/monitor/import_grafana_dashboards.sh – import dashboards
+  - scripts/utils/prometheus_deploy_alerts.sh – alerts provisioning
+
+## Cleanup Plan (proposed)
+
+- Phase 1 – Index & Status (this file):
+  - Tag scripts at top with `# STATUS: PROD|LEGACY|EXPERIMENTAL` (non-invasive)
+  - Create `scripts/STATUS_GUIDE.md` with tagging criteria
+- Phase 2 – Consolidate & Archive:
+  - Merge duplicate helpers; move superseded to `scripts/archive/`
+  - Keep only one canonical path per operation (DRY)
+- Phase 3 – CI & Docs Integration:
+  - Reference canonical scripts from docs and Makefile targets
+  - Add minimal smoke tests for critical scripts (ops, k3s)
+
+## Next Actions
+
+- Inventory complete; ready to add status headers and `STATUS_GUIDE.md`.
+- Suggest starting with `ops/`, `setup/`, and `utils/` (largest impact areas).
+
+
+---
+
 ## 🛠️ Troubleshooting
 
 ### Common Issues
