@@ -18,7 +18,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: exo-headless
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app.kubernetes.io/name: exo
     app.kubernetes.io/component: discovery
@@ -47,7 +47,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: exo-api
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app.kubernetes.io/name: exo
     app.kubernetes.io/component: api
@@ -66,7 +66,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: exo
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app.kubernetes.io/name: exo
     app.kubernetes.io/component: inference
@@ -290,7 +290,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: exo
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app.kubernetes.io/name: exo
     app.kubernetes.io/component: monitoring

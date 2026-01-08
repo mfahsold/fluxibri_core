@@ -5,7 +5,7 @@ resources:
   - exo.yaml
   - ingress-exo.yaml
 
-namespace: kubeai-system
+namespace: exo-system
 
 # Hardware-specific optimizations (SOTA 2026)
 patchesStrategicMerge:

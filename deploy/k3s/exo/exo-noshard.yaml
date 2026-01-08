@@ -4,7 +4,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: exo-noshard
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app: exo-noshard
     component: inference-single
@@ -144,7 +144,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: exo-noshard-api
-  namespace: kubeai-system
+  namespace: exo-system
 spec:
   selector:
     app: exo-noshard
