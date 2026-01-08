@@ -4,6 +4,9 @@ kind: Kustomization
 resources:
   - exo.yaml
   - ingress-exo.yaml
+  - vllm-ray-config.yaml
+  - vllm-statefulset.yaml
+  - vllm-services.yaml
 
 namespace: exo-system
 

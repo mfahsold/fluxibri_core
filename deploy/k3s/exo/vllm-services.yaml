@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo-vllm-api
+  namespace: exo-system
+  labels:
+    app: exo-vllm
+    component: api
+spec:
+  type: ClusterIP
+  clusterIP: None  # Headless service for StatefulSet
+  selector:
+    app: exo-vllm
+  ports:
+  - port: 8000
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: prometheus
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo-vllm-frontend
+  namespace: exo-system
+  labels:
+    app: exo-vllm
+    component: api-frontend
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8000"
+spec:
+  type: LoadBalancer
+  selector:
+    app: exo-vllm
+  ports:
+  - port: 8000
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 3600
