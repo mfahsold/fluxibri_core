@@ -149,63 +149,78 @@ vi docs/...
       * 3 CPU Nodes (x86_64, ARM64)
 ```
 
-**Essential Services (KISS - Minimal Stack):**
+**Currently Deployed Services (January 2026):**
 ```
-Registry        → 192.168.1.12:5000 (artifacts, TLS)
-Exo (Inference) → DaemonSet (distributed P2P)
-Kepler          → Energy monitoring (all nodes)
-Prometheus      → Metrics (15d retention)
-Grafana         → Dashboards
-Traefik         → Ingress (HTTP/HTTPS)
-CoreDNS         → Cluster DNS
-MCP Servers     → AI agent integration (5 servers: filesystem, fetch, git, sqlite, router)
+Core Infrastructure:
+  Registry        → 192.168.1.12:5000 (artifacts, HTTP)
+  CoreDNS         → Cluster DNS
+  metrics-server  → Resource metrics
+  local-path-prov → Dynamic PV provisioning
+
+AI Agent Integration:
+  MCP Servers     → 6 servers (filesystem, fetch, git, searxng, sqlite, router)
+  
+Support Services:
+  SearXNG         → Privacy-preserving web search (search namespace)
+  Host Baseline   → DaemonSet (resource monitoring on all 7 nodes)
+  
+Customer Projects:
+  Montage-ai      → Customer deployment (montage-ai namespace)
+  pxltshirt       → Customer deployment (pxltshirt namespace)
 ```
 
-**Removed (SOTA - Eliminated Redundancy):**
-- ❌ KubeAI (replaced by Exo)
-- ❌ Ollama (replaced by Exo)
+**Planned but Not Yet Deployed:**
+- ⏳ Exo (Inference) → P2P discovery issue, needs architecture redesign
+- ⏳ Prometheus/Grafana → Requires Operator CRDs installation
+- ⏳ Kepler → Energy monitoring (waiting for Prometheus stack)
+- ⏳ Traefik → Using K3s default ingress currently
+- ⏳ Tekton → CI/CD pipelines (future)
+- ⏳ Netbird → Mesh networking (future)
+
+**Previously Removed:**
+- ❌ KubeAI (experimental, replaced by planned Exo)
+- ❌ Ollama (replaced by planned Exo)
 - ❌ MCP Gateway (replaced by direct stdio transport)
-- ❌ MCP Puppeteer (disabled - needs keepalive fix)
-- ❌ 25+ experimental deployments (consolidated to core services)
+- ❌ MCP Puppeteer (disabled - needs stdin keepalive fix)
 
 ---
 
-## 📊 Operational Baseline (January 2026)
+## 📊 Operational Baseline (January 2026 - ACTUAL STATE)
 
-- **Cluster footprint:** ~60 pods, lean stack only (registry, traefik, coredns, exo, monitoring, kepler, tekton, netbird)
-- **Storage:** Crisis resolved; ~248GB freed across nodes; all nodes healthy, control-plane at ~62% (monitor headroom)
-- **Maintenance:** Weekly cleanup CronJob + node baseline DaemonSet deployed
-- **Performance:** CPU/mem/disk benchmarks within expected ranges; no critical bottlenecks
-- **Security:** Hardening module + audit logging active (✅ deployed 2026-01-05)
-- **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`; Makefile entry point
-- **Secrets:** ESO + Vault deployed with dummy values; TODO pre-prod: replace with real TLS/API keys
-- **Ingress (SOTA 2026):** ✅ Modernized with standard Kubernetes labels, Traefik middlewares (timeout 300s, rate-limit 100/min, buffering 100MB), Prometheus annotations, Fluxibri metadata
+- **Cluster footprint:** ~44 pods (minimal stack: registry, coredns, MCP servers, host baseline)
+- **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers)
+- **Namespaces:** 8 total (default, kube-system, registry, search, montage-ai, pxltshirt, kube-public, kube-node-lease)
+- **Storage:** All nodes healthy, control-plane at ~62% disk usage
+- **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
+- **Performance:** CPU/mem/disk within normal ranges; no bottlenecks identified
+- **Security:** Basic pod security, secrets rotation automation ready (Priority 2 complete)
+- **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`
+- **AI Integration:** MCP servers operational (filesystem, fetch, git, searxng, sqlite, router)
 
-**Exo Distributed Inference:**
-- **Status:** Deployed 6/7 nodes (AMD64: 3/3 Running, ARM64: 3/4 Running - 1 evicted on control-plane)
-- **Critical Issue (2026-01-07):** ❌ **P2P Discovery Broken** - Nodes run in isolated mode, cannot find peers
-  - Symptom: `/place_instance` returns 200 OK, but instances never start
-  - Root cause: `hostNetwork: true` + UDP discovery incompatible in K3s multi-node
-  - Impact: Inference requests return `404 "No instance found for model"`
-  - Workaround pending: Manual peer discovery or StatefulSet with headless service
-- **Access:** API reachable at `http://exo-api.kubeai-system.svc.cluster.local:52415`
-- **Models:** 30+ models listed (Llama 3.x, DeepSeek R1, Qwen 3, GPT-OSS, GLM 4.5)
-- **API:** OpenAI-compatible endpoint `/v1/chat/completions`, `/v1/models`
-- **Build:** Dockerfile.exo-cached (SOTA 2026)
-  - Layer splitting: Heavy deps (torch 900MB, CUDA 700MB) in separate layers  
-  - BuildKit cache mounts: `--mount=type=cache,target=/root/.cache/pip`
-  - Rebuild time: <60s with cache (vs 10+ min cold build)
-  - ARM64: 7s rebuild | AMD64: 2-3 min first build, <60s cached rebuild
-- **GPU/CPU Acceleration (2026-01-05 - OPERATIONAL):**
-  - ✅ **Jetson Orin Nano** (192.168.1.15): NVIDIA Tegra CUDA **Working** (Device.DEFAULT=CUDA auto-detected), 50-100 tok/s
-  - ✅ **Snapdragon X Elite** (192.168.1.237): CPU fallback (CLANG backend), 10-20 tok/s
-    - OpenCL unavailable (root cause: glibc/LLVM version mismatch in container - see GPU_BACKEND_DEBUG_ANALYSIS.md)
-    - GPU (Adreno) requires custom container image matching host OS versions
-    - CPU mode fully operational
-  - ✅ **RPi5 #1 & #2** (192.168.1.12, .17): VideoCore no GPU support, CPU optimal
-  - 📊 **Cluster Total:** 50-120 tok/s baseline (CPU), 75-150 tok/s with Jetson CUDA
-  - ❌ **Current Status (2026-01-07):** Inference not functional due to P2P discovery issue (see above)
-  - 📝 **GPU Debug Info:** See docs/3_reference/GPU_BACKEND_DEBUG_ANALYSIS.md
+**Exo Distributed Inference (PLANNED - NOT DEPLOYED):**
+
+- **Status:** ❌ **NOT DEPLOYED** (removed due to P2P discovery issues)
+- **Last Deployment Attempt (2026-01-07):**
+  - P2P Discovery broken: `hostNetwork: true` + UDP incompatible in K3s multi-node
+  - Pods removed after failed troubleshooting
+  - Architecture needs redesign before re-deployment
+- **Available Manifests:** `deploy/k3s/exo/`
+  - `exo.yaml` - DaemonSet (P2P mode - currently broken)
+  - `exo-statefulset.yaml` - StatefulSet with headless service (untested)
+  - `exo-noshard.yaml` - Single pod standalone (recommended for testing)
+- **Build Assets Ready:**
+  - Dockerfile.exo-cached (optimized multi-arch builds)
+  - GPU support configured (Jetson CUDA, Snapdragon fallback)
+  - Model configs available (Llama 3.x, DeepSeek R1, etc.)
+- **Deployment Blockers:**
+  - ❌ Namespace `kubeai-system` does not exist (needs creation)
+  - ❌ ServiceMonitor CRDs missing (Prometheus Operator not installed)
+  - ❌ P2P architecture unresolved (needs StatefulSet testing or standalone mode)
+- **Recommended Path Forward:**
+  1. Deploy standalone Exo (single pod, no P2P) for testing
+  2. Use namespace `exo-system` (not kubeai-system)
+  3. Remove ServiceMonitor dependency (use basic /metrics)
+  4. Test with small model (llama-3.2-1b) before multi-node
 
 ---
 
