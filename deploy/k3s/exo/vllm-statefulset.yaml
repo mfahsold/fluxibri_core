@@ -79,7 +79,7 @@ spec:
         - name: VLLM_GPU_MEMORY_UTILIZATION
           value: "0.95"
         - name: MODEL_NAME
-          value: "meta-llama/Llama-2-7b-chat-hf"  # Smaller model for single GPU
+          value: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"  # Smallest model: 1.1B params, ~500MB
         - name: TENSOR_PARALLEL_SIZE
           value: "1"  # Single GPU per pod
         - name: PIPELINE_PARALLEL_SIZE
