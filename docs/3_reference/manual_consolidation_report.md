@@ -1,3 +1,9 @@
+---
+title: "Manual consolidation report"
+summary: "Report of manual consolidations: merged large duplicate docs into canonical files and archived originals."
+updated: 2026-01-09
+---
+
 # Manual consolidation report
 
 Applied consolidations (archived original -> appended to canonical and replaced with stub):
