@@ -238,7 +238,7 @@ kubectl logs -f deployment/mcp-filesystem
 ## 📚 Weiterführende Dokumentation
 
 - **MCP Protocol:** https://spec.modelcontextprotocol.io/
-- **Fluxibri Architecture:** `/home/codeai/fluxibri_core/AGENTS_V2.md`
+- **Fluxibri Architecture:** `/home/codeai/fluxibri_core/AGENTS.md`
 - **Build Guide:** `/home/codeai/fluxibri_core/docs/2_how-to/build/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md`
 - **Cluster State:** `/home/codeai/fluxibri_core/deploy/k3s/CLUSTER_STATE.md`
 

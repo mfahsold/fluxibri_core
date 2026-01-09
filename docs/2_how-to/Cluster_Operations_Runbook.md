@@ -572,7 +572,7 @@ kubectl get nodes
 | Topic | Document |
 |-------|----------|
 | Quick reference commands | [DX Quick Reference](../dev/DX_Quick_Reference.md) |
-| Architecture overview | [AGENTS_V2.md](../../AGENTS_V2.md) |
+| Architecture overview | [AGENTS.md](../../AGENTS.md) |
 | Monitoring setup | [Prometheus & Grafana](ops/Metrics_Monitoring_Quick_Start.md) |
 | Energy monitoring | [Kepler Energy Guide](../4_explanation/Energy_Efficiency_Design.md) |
 | Build & deploy | [Build Guide](../3_reference/Multi_Arch_Build_Complete_Reference.md) |

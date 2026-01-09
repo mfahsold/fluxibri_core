@@ -140,7 +140,7 @@ git push --force
 
 - **[SECRETS_CLEANUP_ACTION_PLAN.md](../../SECRETS_CLEANUP_ACTION_PLAN.md)** - Comprehensive action plan
 - **[Repository_Secrets_Cleanup.md](../../docs/2_how-to/secure/Repository_Secrets_Cleanup.md)** - Cleanup guide
-- **[AGENTS_V2.md](../../AGENTS_V2.md)** - Security best practices
+- **[AGENTS.md](../../AGENTS.md)** - Security best practices
 
 ---
 

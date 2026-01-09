@@ -12,7 +12,7 @@ updated: 2026-01-09
 
 ## Recommendations (per-file)
 - AGENTS.md: archive (move content + stub) — root file marked moved/stub
-- AGENTS_V2.md: keep (review content) — substantial root doc - review if live
+- AGENTS.md: keep (review content) — substantial root doc - review if live
 - ARCHITECTURE.md: keep (review content) — substantial root doc - review if live
 - BARE_METAL_OPTIMIZATION_FILE_INDEX.md: archive (move content + stub) — root file marked moved/stub
 - BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md: archive (move content + stub) — root file marked moved/stub

@@ -316,4 +316,4 @@ args:
 ---
 
 **Last updated:** 2026-01-08  
-**Unified inference guide** - For current architecture, see [AGENTS_V2.md](../../AGENTS_V2.md)
+- **Unified inference guide** - For current architecture, see [AGENTS.md](../../AGENTS.md)

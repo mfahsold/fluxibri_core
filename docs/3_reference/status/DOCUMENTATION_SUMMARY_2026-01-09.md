@@ -82,7 +82,7 @@ updated: 2026-01-09
 | Daily commands | DX_Quick_Reference.md | ✅ Existing |
 | Complete build guide | BUILD_AND_DEPLOY.md | ✅ NEW |
 | First-time setup | Developer_Onboarding.md | ✅ Updated |
-| Architecture | AGENTS_V2.md | ✅ Existing |
+| Architecture | AGENTS.md | ✅ Existing |
 | Quick wins roadmap | Low_Hanging_Fruits_Analysis_2026.md | ✅ Updated |
 | MCP deployment | MCP_SOTA_Open_Source_Deployment.md | ✅ Existing |
 | Postgres MCP | MCP_POSTGRES_SERVER_DEPLOYMENT.md | ✅ NEW |

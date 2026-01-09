@@ -21,9 +21,9 @@ updated: 2026-01-08
 - ⚠️ **Archive overflow:** docs/7_archive/ has 30+ items, many undated and unclear
 
 ### Repository Structure Issues
-- **Root clutter:** `AGENTS.md`, `AGENTS_V2.md`, `QUICK_REFERENCE.md`, `FULL_STACK_DEPLOYMENT_PLAN.md`, etc.
+- **Root clutter:** `AGENTS.md`, `AGENTS.md`, `QUICK_REFERENCE.md`, `FULL_STACK_DEPLOYMENT_PLAN.md`, etc.
   - Many are drafts, planning docs, or superseded by newer versions
-  - Unclear which is canonical (e.g., both `AGENTS.md` and `AGENTS_V2.md` exist)
+  - Unclear which is canonical (e.g., both `AGENTS.md` and `AGENTS.md` exist)
 - **Documentation duplication:** Multiple guides for same topic (e.g., 3 deployment guides)
 - **Archive naming inconsistency:** Some dated (`*_2026-01-06.md`), some not
 - **Missing indexes:** Hard to navigate docs/7_archive/ - no master index
@@ -230,7 +230,7 @@ kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
 ```
 /root/
 ├── README.md               ← Project overview (copy from docs/README.md)
-├── AGENTS_V2.md            ← Canonical agent guidelines (KEEP - master reference)
+├── AGENTS.md            ← Canonical agent guidelines (KEEP - master reference)
 ├── .github/copilot-instructions.md  ← Quick reference for Copilot (already good)
 ├── LICENSE
 ├── NOTICE
@@ -256,9 +256,9 @@ Examples:
 | File | Keep? | Rationale | New Location |
 |------|-------|-----------|--------------|
 | README.md | ✅ Keep | Project entry point | Root (canonical) |
-| AGENTS_V2.md | ✅ Keep | Master agent guidelines | Root (read frequently) |
+| AGENTS.md | ✅ Keep | Master agent guidelines | Root (read frequently) |
 | AGENTS.md | ❌ Archive | v1 superseded by V2 | docs/7_archive/AGENTS_v1_2025-12-15.md |
-| QUICK_REFERENCE.md | ❌ Archive | Content merged into AGENTS_V2.md | docs/7_archive/QUICK_REFERENCE_2026-01-06.md |
+| QUICK_REFERENCE.md | ❌ Archive | Content merged into AGENTS.md | docs/7_archive/QUICK_REFERENCE_2026-01-06.md |
 | FULL_STACK_DEPLOYMENT_PLAN.md | ❌ Archive | Planning doc, superseded | docs/7_archive/DEPLOYMENT_PLANS_2026-01-08/ |
 | ARCHITECTURE.md | ? | Check if technical | docs/4_explanation/Architecture.md |
 | FEATURES.md | ❌ Archive | Product/marketing → business docs | docs/6_business/FEATURES.md |
@@ -369,7 +369,7 @@ This makes it easy to find what you need in <5 minutes.
 → docs/2_how-to/troubleshoot/ → Search by symptom
 
 ### "I need to understand architecture"
-→ AGENTS_V2.md (cluster topology) → docs/4_explanation/ (concepts)
+→ AGENTS.md (cluster topology) → docs/4_explanation/ (concepts)
 
 ### "I'm looking for command reference"
 → .github/copilot-instructions.md OR docs/3_reference/
@@ -427,7 +427,7 @@ This makes it easy to find what you need in <5 minutes.
 
 | Topic | Canonical Source | Why There |
 |-------|------------------|-----------|
-| Cluster topology | AGENTS_V2.md | Read every session |
+| Cluster topology | AGENTS.md | Read every session |
 | Quick commands | .github/copilot-instructions.md | Copy-paste friendly |
 | Deployment steps | docs/2_how-to/deploy/ | Organized by service |
 | API specs | docs/3_reference/ | Lookup reference |

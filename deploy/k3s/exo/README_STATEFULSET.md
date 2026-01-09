@@ -343,7 +343,7 @@ resources:
 - **Libp2p Docs**: https://docs.libp2p.io/
 - **Kubernetes StatefulSet**: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
 - **Headless Services**: https://kubernetes.io/docs/concepts/services-networking/service/#headless-services
-- **AGENTS_V2.md**: Current cluster state and best practices
+- **AGENTS.md**: Current cluster state and best practices
 
 ## FAQ
 

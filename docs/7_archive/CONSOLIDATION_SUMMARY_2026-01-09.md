@@ -18,7 +18,7 @@ completed_date: 2026-01-09
 **Goal:** Single source of truth for each topic, eliminate duplication
 
 **Achieved:**
-- **[AGENTS_V2.md](../../AGENTS_V2.md)** - Canonical architecture & workflows (2026-01-06)
+- **[AGENTS.md](../../AGENTS.md)** - Canonical architecture & workflows (2026-01-06)
 - **[DX_Quick_Reference.md](../../docs/2_how-to/dev/DX_Quick_Reference.md)** - Developer commands & patterns (2026-01-07)
 - **[GPU_INFERENCE_DEPLOYMENT.md](../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)** - GPU inference deployment (2026-01-09)
 - **[DEPLOYMENT_SYSTEM_OVERVIEW.md](../../docs/2_how-to/deploy/DEPLOYMENT_SYSTEM_OVERVIEW.md)** - System architecture (2026-01-06)
@@ -44,7 +44,7 @@ docs/7_archive/deployment_guides_legacy_2026-01-09/
 ├── Axera_Benchmark_Matrix.md (experimental hardware)
 ├── Depth_Anything_V3_Helm_Setup.md (customer project)
 ├── Fluxibri_Platform_Services_Overview.md (superseded)
-├── K3s_Best_Practices.md (see AGENTS_V2.md)
+├── K3s_Best_Practices.md (see AGENTS.md)
 ├── K3s_GitOps_Guide.md (experimental)
 ├── K3s_Production_Deployment_Guide.md (superseded)
 ├── K3s_Worker_Node_Setup.md (superseded)
@@ -107,7 +107,7 @@ scripts/archive/deprecated_2026_01_09/
 ## 🔗 Key Results
 
 ### For AI Agents (Copilot, Claude, Cursor)
-- **Start here:** [AGENTS_V2.md](../../AGENTS_V2.md) - All architecture & workflows
+- **Start here:** [AGENTS.md](../../AGENTS.md) - All architecture & workflows
 - **Copy-paste commands:** [DX_Quick_Reference.md](../../docs/2_how-to/dev/DX_Quick_Reference.md)
 - **GPU deployment:** [GPU_INFERENCE_DEPLOYMENT.md](../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
 

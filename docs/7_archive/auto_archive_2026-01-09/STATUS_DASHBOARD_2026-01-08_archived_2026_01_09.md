@@ -170,7 +170,7 @@ curl -X POST http://localhost:8000/v1/chat/completions \
 ### Active Development
 - **vllm-statefulset.yaml** → Ready to deploy (awaiting build)
 - **deploy-vllm-sharding.sh** → Updated with multi-arch reference
-- **AGENTS_V2.md** → Ready for Phase 2b completion update
+- **AGENTS.md** → Ready for Phase 2b completion update
 
 ### Reference Guides (Created Today)
 - **KUBERNETES_PRODUCTION_BEST_PRACTICES_2026.md** → 400+ lines, SOTA patterns
@@ -225,7 +225,7 @@ curl -X POST http://localhost:8000/v1/chat/completions \
 **Best Practices:**
 - Kubernetes: [KUBERNETES_PRODUCTION_BEST_PRACTICES_2026.md](../5_development/KUBERNETES_PRODUCTION_BEST_PRACTICES_2026.md)
 - vLLM deployment: [Multi_Architecture_vLLM_Deployment.md](../2_how-to/deploy/Multi_Architecture_vLLM_Deployment.md)
-- Fluxibri principles: [AGENTS_V2.md](../../AGENTS_V2.md)
+- Fluxibri principles: [AGENTS.md](../../AGENTS.md)
 
 ---
 
@@ -266,7 +266,7 @@ curl -X POST http://localhost:8000/v1/chat/completions \
 
 **After validation (same day):**
 1. Commit Phase 2b completion: `git commit -m "feat: Phase 2b vLLM multi-arch deployment complete"`
-2. Update AGENTS_V2.md with Phase 2b completion status
+2. Update AGENTS.md with Phase 2b completion status
 3. Begin Phase 3 planning (no immediate action required)
 
 **Week of Jan 15:**

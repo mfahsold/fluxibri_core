@@ -7,7 +7,7 @@ archived: true
 
 ## Cluster Status — 2026-01-05 (Archived)
 
-This document is a historical snapshot of cluster health and performance captured on 2026-01-05. It has been archived per the project's Archive Policy and may contain broken links. For active cluster status and current operational guidance, see `AGENTS_V2.md` and `BARE_METAL_OPTIMIZATION_FILE_INDEX.md`.
+This document is a historical snapshot of cluster health and performance captured on 2026-01-05. It has been archived per the project's Archive Policy and may contain broken links. For active cluster status and current operational guidance, see `AGENTS.md` and `BARE_METAL_OPTIMIZATION_FILE_INDEX.md`.
 
 ## Summary (high-level)
 

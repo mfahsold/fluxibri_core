@@ -8,7 +8,7 @@ timeline: "2-3 days implementation"
 
 # Full Stack Deployment Plan 2026
 
-**Purpose:** Systematic deployment of monitoring, observability, and inference services to match AGENTS_V2.md vision.
+**Purpose:** Systematic deployment of monitoring, observability, and inference services to match AGENTS.md vision.
 
 **Context:** Current cluster runs full monitoring stack (88 pods). Kepler, Prometheus, Grafana operational. Documentation updated to reflect reality.
 
@@ -544,7 +544,7 @@ kubectl top nodes
 
 ### Documentation ✅
 
-- [ ] AGENTS_V2.md updated (services marked "Deployed")
+- [ ] AGENTS.md updated (services marked "Deployed")
 - [ ] Operational baseline updated (pod count, namespaces)
 - [ ] Grafana dashboards documented
 - [ ] Troubleshooting guide updated

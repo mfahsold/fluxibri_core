@@ -19,7 +19,7 @@ updated: 2026-01-08
 | **First time setting up?** | → [Developer Onboarding](Developer_Onboarding.md) (30 min) |
 | **Need quick commands?** | → [DX Quick Reference](DX_Quick_Reference.md) (copy-paste ready) |
 | **Working on laptop with full cluster?** | → [Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md) |
-| **Understanding architecture?** | → [AGENTS_V2.md](../../../AGENTS_V2.md) (cluster state) |
+| **Understanding architecture?** | → [AGENTS.md](../../../AGENTS.md) (cluster state) |
 | **Building & deploying?** | → [Build & Deploy Guide](../build/README.md) |
 
 ---
@@ -50,7 +50,7 @@ updated: 2026-01-08
 
 ### 🏗️ Architecture & Best Practices
 
-4. **[AGENTS_V2.md](../../../AGENTS_V2.md)** — Canonical architecture reference
+4. **[AGENTS.md](../../../AGENTS.md)** — Canonical architecture reference
    - Cluster topology (7 nodes)
    - Service endpoints
    - DRY/KISS/SOTA principles
@@ -71,7 +71,7 @@ updated: 2026-01-08
 2. **Try:** [DX Quick Reference](DX_Quick_Reference.md) one-liners (10 min)
 3. **Build:** Follow [Build & Deploy Guide](../build/README.md) (15 min)
 4. **Deploy:** Test your first deployment (10 min)
-5. **Explore:** [AGENTS_V2.md](../../../AGENTS_V2.md) for architecture (optional)
+5. **Explore:** [AGENTS.md](../../../AGENTS.md) for architecture (optional)
 
 ### For Experienced Developers
 
@@ -106,11 +106,11 @@ updated: 2026-01-08
 
 This README is the **single entry point** for developer workflows. Key points:
 
-- **DRY Principle:** All docs link to canonical sources (DX_Quick_Reference, AGENTS_V2.md)
+- **DRY Principle:** All docs link to canonical sources (DX_Quick_Reference, AGENTS.md)
 - **Fast Access:** Decision trees guide users to correct doc in <30s
 - **Onboarding:** Developer_Onboarding.md is the only step-by-step guide
 - **Commands:** DX_Quick_Reference.md has all copy-paste patterns
-- **Architecture:** AGENTS_V2.md is the single source of truth
+- **Architecture:** AGENTS.md is the single source of truth
 
 ---
 
@@ -118,7 +118,7 @@ This README is the **single entry point** for developer workflows. Key points:
 
 - **Documentation Issues:** Link to GitHub issues in commits/PRs
 - **DX Improvements:** Propose changes to this hub via pull request
-- **Missing Content:** Check [AGENTS_V2.md](../../../AGENTS_V2.md) first, then ask
+- **Missing Content:** Check [AGENTS.md](../../../AGENTS.md) first, then ask
 
 ---
 

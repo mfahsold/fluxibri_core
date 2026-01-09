@@ -159,7 +159,7 @@ make mcp-build  # Baut alle Server multi-arch
 ## 📚 Dokumentation
 
 - **Setup Guide:** [MCP_Developer_Setup.md](./MCP_Developer_Setup.md)
-- **Architecture:** [/home/codeai/fluxibri_core/AGENTS_V2.md](../../../AGENTS_V2.md)
+- **Architecture:** [/home/codeai/fluxibri_core/AGENTS.md](../../../AGENTS.md)
 - **Build Guide:** [DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md](../build/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
 - **Cluster State:** [/home/codeai/fluxibri_core/deploy/k3s/CLUSTER_STATE.md](../../../deploy/k3s/CLUSTER_STATE.md)
 

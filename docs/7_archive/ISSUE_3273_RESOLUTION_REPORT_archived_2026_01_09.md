@@ -113,12 +113,12 @@ grep -rE "192\.168\.1\.16:30500" --include="*.{sh,md,yaml}" \
 #### 5. Exo Status klären
 
 **Problem:**
-- AGENTS_V2.md: "PLANNED - NOT DEPLOYED"
+- AGENTS.md: "PLANNED - NOT DEPLOYED"
 - deploy/k3s/exo/: Manifests exist (exo.yaml, exo-statefulset.yaml, exo-noshard.yaml)
 - Confusion about actual deployment status
 
 **Resolution:**
-- ✅ Updated AGENTS_V2.md (line 178):
+- ✅ Updated AGENTS.md (line 178):
   * **Before:** "PLANNED - NOT DEPLOYED"
   * **After:** "⚠️ EXPERIMENTAL (manifests available at deploy/k3s/exo/, P2P discovery issues in multi-node K3s)"
 - ✅ Clarified deployment blockers:
@@ -231,7 +231,7 @@ grep -rE "192\.168\.1\.16:30500" --include="*.{sh,md,yaml}" \
 - **CHANGELOG:** CHANGELOG.md (entry [2026-01-09-IV])
 - **New Guide:** docs/3_reference/Image_Tagging_Strategy.md
 - **Cluster State:** deploy/k3s/CLUSTER_STATE.md (SSH users documented)
-- **AGENTS:** AGENTS_V2.md (Exo status clarified)
+- **AGENTS:** AGENTS.md (Exo status clarified)
 
 ---
 

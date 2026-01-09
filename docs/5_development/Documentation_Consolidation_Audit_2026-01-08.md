@@ -23,10 +23,10 @@ This causes:
 ### CATEGORY A: Canonical References (KEEP in root, with disclaimers)
 | File | Purpose | Keep? | Notes |
 |------|---------|-------|-------|
-| **AGENTS_V2.md** | Agent guidelines (LLM-specific) | ✅ YES | Canonical; link from docs/README.md |
+| **AGENTS.md** | Agent guidelines (LLM-specific) | ✅ YES | Canonical; link from docs/README.md |
 | **CHANGELOG.md** | Version history | ✅ YES | Auto-generated; use gitlog instead |
 | **README.md** | Project overview | ✅ YES | Keep minimal; link to docs/ |
-| **ARCHITECTURE.md** | System design | ⚠️ MAYBE | Duplicate of AGENTS_V2.md? Check |
+| **ARCHITECTURE.md** | System design | ⚠️ MAYBE | Duplicate of AGENTS.md? Check |
 | **FEATURES.md** | Feature list | ✅ YES | Keep; make pretty |
 
 ### CATEGORY B: Planning/Status Documents (ARCHIVE to docs/7_archive/)
@@ -76,7 +76,7 @@ Result: 30 minutes lost navigating wrong docs
 
 **Current:** 22 root .md files = too many to scan  
 **Solution:** Separate concerns
-- Canonical docs (AGENTS_V2.md, README.md, FEATURES.md) → **Root**
+- Canonical docs (AGENTS.md, README.md, FEATURES.md) → **Root**
 - Planning/roadmaps (FULL_STACK_DEPLOYMENT_PLAN.md) → **docs/planning/**
 - Historical status → **docs/7_archive/** (with date suffix)
 
@@ -121,7 +121,7 @@ From GitHub issues:
 
 3. **Keep in Root** (clean set)
    - README.md (project intro)
-   - AGENTS_V2.md (for LLM agents)
+   - AGENTS.md (for LLM agents)
    - CHANGELOG.md (version history)
    - FEATURES.md (feature list)
    - FULL_STACK_DEPLOYMENT_PLAN.md (active roadmap)

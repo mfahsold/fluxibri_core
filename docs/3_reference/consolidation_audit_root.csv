@@ -1,6 +1,6 @@
 path,size,moved,status_marker,recommended_action,reason
 AGENTS.md,733,True,False,archive (move content + stub),root file marked moved/stub
-AGENTS_V2.md,31719,False,False,keep (review content),substantial root doc - review if live
+AGENTS.md,31719,False,False,keep (review content),substantial root doc - review if live
 ARCHITECTURE.md,16959,False,False,keep (review content),substantial root doc - review if live
 BARE_METAL_OPTIMIZATION_FILE_INDEX.md,18106,True,False,archive (move content + stub),root file marked moved/stub
 BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md,316,True,False,archive (move content + stub),root file marked moved/stub

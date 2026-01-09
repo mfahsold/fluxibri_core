@@ -329,7 +329,7 @@ updated: 2026-01-08
   - Keep for reference if needed
 
 - [ ] **Update documentation**
-  - File: `AGENTS_V2.md` → Mark Phase 2b complete
+  - File: `AGENTS.md` → Mark Phase 2b complete
   - File: `CHANGELOG.md` → Add vLLM deployment note
   - Commit: `git add -A && git commit -m "feat: deploy vLLM multi-arch TinyLlama"`
 

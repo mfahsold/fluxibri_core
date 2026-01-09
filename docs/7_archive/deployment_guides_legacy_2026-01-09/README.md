@@ -29,7 +29,7 @@ This directory contains deployment guides archived during the January 2026 docum
    - `Qdrant_Helm_Setup.md` - Vector DB not part of current stack
 
 4. **Consolidated Into SOTA Docs**
-   - `K3s_Best_Practices.md` → See `AGENTS_V2.md` (sections on SOTA practices)
+   - `K3s_Best_Practices.md` → See `AGENTS.md` (sections on SOTA practices)
    - `K3s_Worker_Quick_Start.md` → See `Raspberry_Pi_5_Quick_Setup.md` (current)
    - `Multinode_Quick_Reference.md` → See `DEPLOYMENT_SYSTEM_OVERVIEW.md` (current)
 
@@ -40,7 +40,7 @@ This directory contains deployment guides archived during the January 2026 docum
 | **GPU Inference** | [GPU_INFERENCE_DEPLOYMENT.md](../../2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) (2026-01-09) |
 | **MCP Deployment** | [MCP_Multiarch_Deployment.md](../../2_how-to/deploy/MCP_Multiarch_Deployment.md) (2026-01-07) |
 | **Deployment Overview** | [DEPLOYMENT_SYSTEM_OVERVIEW.md](../../2_how-to/deploy/DEPLOYMENT_SYSTEM_OVERVIEW.md) (2026-01-06) |
-| **Agent Guidelines** | [AGENTS_V2.md](../../../AGENTS_V2.md) (2026-01-06) |
+| **Agent Guidelines** | [AGENTS.md](../../../AGENTS.md) (2026-01-06) |
 | **Developer Workflows** | [DX_Quick_Reference.md](../../2_how-to/dev/DX_Quick_Reference.md) (2026-01-07) |
 | **Raspberry Pi Setup** | [Raspberry_Pi_5_Quick_Setup.md](../../2_how-to/deploy/Raspberry_Pi_5_Quick_Setup.md) |
 
@@ -50,7 +50,7 @@ This directory contains deployment guides archived during the January 2026 docum
 - `Axera_Benchmark_Matrix.md` - NPU benchmarks (experimental)
 - `Depth_Anything_V3_Helm_Setup.md` - Customer project
 - `Fluxibri_Platform_Services_Overview.md` - Superseded by DEPLOYMENT_SYSTEM_OVERVIEW.md
-- `K3s_Best_Practices.md` - See AGENTS_V2.md for current best practices
+- `K3s_Best_Practices.md` - See AGENTS.md for current best practices
 - `K3s_GitOps_Guide.md` - Experimental, not core workflow
 - `K3s_Production_Deployment_Guide.md` - Superseded by GPU_INFERENCE_DEPLOYMENT.md
 - `K3s_Worker_Node_Setup.md` - Superseded by more specific guides

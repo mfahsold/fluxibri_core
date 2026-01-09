@@ -1,5 +1,5 @@
 ---
-description: "Quick reference for AI assistants - see AGENTS_V2.md for complete rules"
+description: "Quick reference for AI assistants - see AGENTS.md for complete rules"
 applyTo: "**/*.{go,py,sh}"
 ---
 
@@ -7,7 +7,7 @@ applyTo: "**/*.{go,py,sh}"
 
 > **📖 CANONICAL SOURCES:**
 > - **DX Commands:** [`docs/2_how-to/dev/DX_Quick_Reference.md`](../docs/2_how-to/dev/DX_Quick_Reference.md) - kubectl, deploy, build patterns
-> - **Architecture & Workflows:** [`AGENTS_V2.md`](../AGENTS_V2.md) - complete rules, SOTA patterns, cluster state
+> - **Architecture & Workflows:** [`AGENTS.md`](../AGENTS.md) - complete rules, SOTA patterns, cluster state
 > 
 > This file provides only **project-specific code quality reminders**. When in doubt, consult the canonical sources above.
 
@@ -31,7 +31,7 @@ applyTo: "**/*.{go,py,sh}"
 
 ## 🏗️ Architecture Quick Reference
 
-> **⚠️ For current cluster state, architecture diagrams, and complete service topology, see [`AGENTS_V2.md`](../AGENTS_V2.md).**
+> **⚠️ For current cluster state, architecture diagrams, and complete service topology, see [`AGENTS.md`](../AGENTS.md).**
 
 **Core Services (January 2026):**
 - **Inference:** Exo P2P distributed (7-node DaemonSet)
@@ -46,7 +46,7 @@ applyTo: "**/*.{go,py,sh}"
 
 ## 🤖 AI Agent Integration (MCP Servers)
 
-> **📖 COMPLETE SETUP:** See `AGENTS_V2.md` section "AI Agent Integration (SOTA 2026)" for:
+> **📖 COMPLETE SETUP:** See `AGENTS.md` section "AI Agent Integration (SOTA 2026)" for:
 > - Full configuration examples (Copilot, Claude, Cursor, Continue.dev)
 > - Available tools (filesystem, fetch, git, searxng, sqlite)
 > - Deployment instructions and smoke tests
@@ -77,7 +77,7 @@ kubectl cluster-info
 kubectl get nodes  # Should show all 7 nodes Ready
 ```
 
-**Why `insecure-skip-tls-verify`?** K3s uses self-signed certs. This is standard practice for trusted LANs (see AGENTS_V2.md).
+**Why `insecure-skip-tls-verify`?** K3s uses self-signed certs. This is standard practice for trusted LANs (see AGENTS.md).
 
 **DO NOT use SSH to deploy!** The canonical way is `kubectl apply -k ...` from any machine with kubeconfig.
 
@@ -197,7 +197,7 @@ kubectl top pods -A
 
 ## Key References
 
-- **Current State:** See AGENTS_V2.md for detailed cluster state
+- **Current State:** See AGENTS.md for detailed cluster state
 - **Optimization Details:** See OPTIMIZATION_COMPLETE_SUMMARY.md
 - **Benchmarking:** See BENCHMARK_POSTCLEANUP_ANALYSIS.md
 - **Bare Metal:** See docs/3_reference/Bare_Metal_Optimization_Guide.md
@@ -305,4 +305,4 @@ kubectl get nodes
 - `docs/how-to/deploy/KubeAI_CPU_Worker_Setup.md` - CPU-only worker deployment
 - `docs/how-to/deploy/KubeAI_Quick_Reference.md` - Common commands and troubleshooting
 
-If something here seems off or missing for your task, check `AGENTS_V2.md` and `README.md`, then file a short doc fix PR.
+If something here seems off or missing for your task, check `AGENTS.md` and `README.md`, then file a short doc fix PR.

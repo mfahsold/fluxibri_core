@@ -142,7 +142,7 @@ Example Models Ready:
 ### Immediate (Day 2 Complete)
 - ✅ Keep Phase 2a standalone Exo running
 - ✅ Test inference API (small model prompt)
-- ✅ Update AGENTS_V2.md: mark Exo as "Phase 2a: Standalone ✅"
+- ✅ Update AGENTS.md: mark Exo as "Phase 2a: Standalone ✅"
 
 ### Short-term (After Day 3 complete)
 - [ ] Commit this document to docs/2_how-to/exo/

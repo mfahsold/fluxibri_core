@@ -24,10 +24,10 @@ kubectl get daemonset -A | grep kepler
 
 **Dokumentation - INKONSISTENT:**
 - ❌ AGENTS.md: "⏳ Kepler → Energy monitoring (waiting for Prometheus stack)"
-- ❌ AGENTS_V2.md: "⏳ Kepler → Energy monitoring (waiting for Prometheus stack)"
+- ❌ AGENTS.md: "⏳ Kepler → Energy monitoring (waiting for Prometheus stack)"
 - ✅ Low_Hanging_Fruits_Analysis_2026.md: "✅ Kepler DEPLOYED" (korrekt)
 
-**Korrektur:** Beide AGENTS.md + AGENTS_V2.md aktualisiert - Kepler deployed seit 45min
+**Korrektur:** Beide AGENTS.md + AGENTS.md aktualisiert - Kepler deployed seit 45min
 
 ---
 
@@ -43,7 +43,7 @@ kubectl get pods -n monitoring
 
 **Dokumentation - INKONSISTENT:**
 - ❌ AGENTS.md: "⏳ Prometheus/Grafana → Requires Operator CRDs installation"
-- ❌ AGENTS_V2.md: "⏳ Prometheus/Grafana → Requires Operator CRDs installation"
+- ❌ AGENTS.md: "⏳ Prometheus/Grafana → Requires Operator CRDs installation"
 - ❌ Low_Hanging_Fruits: "⏳ Geplant, Manifests vorhanden, blockiert Kepler"
 
 **Korrektur:** Alle 3 Docs aktualisiert - kube-prometheus-stack seit 8h operational
@@ -79,7 +79,7 @@ kubectl get pods -A --no-headers | wc -l
 
 **Dokumentation - INKONSISTENT:**
 - ❌ AGENTS.md: "~44 pods (minimal stack)"
-- ❌ AGENTS_V2.md: "~44 pods (minimal stack)"
+- ❌ AGENTS.md: "~44 pods (minimal stack)"
 - ❌ README.md: "~60 pods"
 - ❌ ARCHITECTURE.md: "~60 pods"
 - ❌ FEATURES.md: "~60 pods"
@@ -99,7 +99,7 @@ kubectl get namespaces --no-headers | wc -l
 
 **Dokumentation - INKONSISTENT:**
 - ❌ AGENTS.md: "8 total"
-- ❌ AGENTS_V2.md: "8 total"
+- ❌ AGENTS.md: "8 total"
 
 **Fehlende Namespaces in Docs:**
 - monitoring (Prometheus Operator)
@@ -153,7 +153,7 @@ kubectl get crd | grep servicemonitor
 
 ### Dokumente korrigiert: 9
 1. AGENTS.md (3 Inkonsistenzen)
-2. AGENTS_V2.md (3 Inkonsistenzen)
+2. AGENTS.md (3 Inkonsistenzen)
 3. Low_Hanging_Fruits_Analysis_2026.md (4 Inkonsistenzen)
 4. README.md (1 Inkonsistenz)
 5. ARCHITECTURE.md (1 Inkonsistenz)
@@ -177,7 +177,7 @@ kubectl get crd | grep servicemonitor
 1. **Fehlende Live-Verifikation:** Dokumentation basierte auf Annahmen, nicht auf `kubectl get` Fakten
 2. **Status-Drift:** Cluster entwickelte sich (Prometheus deployed), Docs nicht aktualisiert
 3. **Optimistisches Reporting:** MCP Postgres "COMPLETED" weil Image gebaut, aber nicht deployed
-4. **Copy-Paste-Inkonsistenz:** AGENTS.md und AGENTS_V2.md Duplikate → beide falsch
+4. **Copy-Paste-Inkonsistenz:** AGENTS.md und AGENTS.md Duplikate → beide falsch
 5. **Fehlende Single-Source:** Pod-Anzahl in 6+ Dokumenten dupliziert
 
 ---
@@ -216,7 +216,7 @@ Status: ✅ DEPLOYED (verified 2026-01-09 via kubectl)
 2. ✅ **Live-Verifikation ist Pflicht:** kubectl vor Dokumentation
 3. ✅ **DRY auch für Status:** Single-Source, nicht 6x duplizieren
 4. ✅ **"COMPLETED" ≠ "Image gebaut":** Deployment != Build
-5. ✅ **AGENTS.md + AGENTS_V2.md:** Duplikate sollten konsolidiert werden
+5. ✅ **AGENTS.md + AGENTS.md:** Duplikate sollten konsolidiert werden
 
 ---
 
@@ -225,7 +225,7 @@ Status: ✅ DEPLOYED (verified 2026-01-09 via kubectl)
 1. **Erstelle CLUSTER_STATE.md** als Single-Source für live Cluster-Zahlen
 2. **Automatisiere Status-Updates** via kubectl + script
 3. **Pre-commit Hook** für "verifiziere kubectl Fakten vor Commit"
-4. **Konsolidiere AGENTS.md + AGENTS_V2.md** (Duplikat entfernen)
+4. **Konsolidiere AGENTS.md + AGENTS.md** (Duplikat entfernen)
 
 ---
 

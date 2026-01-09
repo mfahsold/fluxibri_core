@@ -201,7 +201,7 @@ patches:
           limits: {cpu: 500m, memory: 1Gi}
 ```
 
-### 4. `AGENTS_V2.md` (6,000+ words)
+### 4. `AGENTS.md` (6,000+ words)
 
 **Purpose:** Comprehensive agent guidelines - DRY/KISS/SOTA edition
 
@@ -348,7 +348,7 @@ images:
 
 ### Phase 4: Documentation Overhaul ✅
 
-- Rewrote AGENTS.md → AGENTS_V2.md
+- Rewrote AGENTS.md → AGENTS.md
 - Created QUICK_REFERENCE.md
 - Updated copilot-instructions.md
 
@@ -381,7 +381,7 @@ images:
    - Archive old scripts to `archive/`
 
 3. **Documentation:**
-   - Migrate AGENTS.md → AGENTS_V2.md
+   - Migrate AGENTS.md → AGENTS.md
    - Update README.md with new workflows
    - Create migration guide for team
 
@@ -435,12 +435,12 @@ images:
 
 3. **.github/copilot-instructions.md**
    - Updated with DRY/KISS principles
-   - Reference to AGENTS_V2.md
+   - Reference to AGENTS.md
    - New configuration patterns
 
 ### New Files
 
-1. **AGENTS_V2.md** - Complete agent guidelines rewrite
+1. **AGENTS.md** - Complete agent guidelines rewrite
 2. **QUICK_REFERENCE.md** - One-page cheat sheet
 3. **config-global.yaml** - Master configuration
 4. **Makefile.new** - Simplified operations
@@ -481,7 +481,7 @@ images:
 ### What Worked Well
 
 1. **Incremental Approach:** Created new files instead of modifying existing → zero downtime
-2. **Documentation First:** Wrote AGENTS_V2.md before making changes → clear vision
+2. **Documentation First:** Wrote AGENTS.md before making changes → clear vision
 3. **Validation:** Extensive `kubectl apply --dry-run` → caught errors early
 4. **Single Source:** config-global.yaml as master → consistency guaranteed
 
@@ -506,7 +506,7 @@ images:
 ### Documentation
 
 - **Master Config:** `deploy/k3s/config-global.yaml`
-- **Agent Guide:** `AGENTS_V2.md`
+- **Agent Guide:** `AGENTS.md`
 - **Quick Ref:** `QUICK_REFERENCE.md`
 - **Makefile:** `deploy/k3s/Makefile.new`
 
@@ -520,13 +520,13 @@ make help
 make info
 
 # Docs
-xdg-open AGENTS_V2.md
+xdg-open AGENTS.md
 ```
 
 ### Contact
 
 - **Documentation Issues:** File issue in GitHub
-- **Configuration Questions:** See AGENTS_V2.md
+- **Configuration Questions:** See AGENTS.md
 - **Deployment Issues:** Check `make health`
 
 ---

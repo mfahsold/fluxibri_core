@@ -30,7 +30,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 
 | Purpose | Link |
 |--------|------|
-| **🤖 Agent Guidelines** | **[AGENTS_V2.md](AGENTS_V2.md)** - Canonical source (architecture, workflows, SOTA patterns) |
+| **🤖 Agent Guidelines** | **[AGENTS.md](AGENTS.md)** - Canonical source (architecture, workflows, SOTA patterns) |
 | **⚡ Developer Workflows** | **[DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md)** - Copy-paste kubectl/deploy patterns |
 | ⚡ Quick Start | [docs/1_tutorials/quickstart_tldr.md](docs/1_tutorials/quickstart_tldr.md) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
@@ -39,7 +39,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | 🚀 GPU Inference Deployment | [docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) |
 | 📡 Cluster Status | [Cluster Status & Health](deploy/k3s/CLUSTER_STATE.md) |
 
-> **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS_V2.md](AGENTS_V2.md) for complete architecture/workflows, and [DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste commands.
+> **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS.md](AGENTS.md) for complete architecture/workflows, and [DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste commands.
 
 ---
 
@@ -127,7 +127,7 @@ sudo make bootstrap-worker
 - ✅ **Kepler** - Energy monitoring per pod
 - ✅ **Netbird** - Private mesh network
 
-See [Agent Guidelines](AGENTS_V2.md) for full deployment details.
+See [Agent Guidelines](AGENTS.md) for full deployment details.
 
 ---
 
@@ -215,7 +215,7 @@ See [Market Positioning](docs/6_business/FLUXIBRI_MARKET_POSITIONING.md) for com
 ## 🧭 Documentation Navigation
 
 - [Docs Hub](docs/index.md) – canonical navigation
-- [Agent Guidelines](AGENTS_V2.md) – development rules and workflows
+- [Agent Guidelines](AGENTS.md) – development rules and workflows
 - [Cluster State](deploy/k3s/CLUSTER_STATE.md) – current infrastructure status
 
-Contributions must follow [AGENTS_V2.md](AGENTS_V2.md) (front matter, changelog updates, `make precommit`).
+Contributions must follow [AGENTS.md](AGENTS.md) (front matter, changelog updates, `make precommit`).

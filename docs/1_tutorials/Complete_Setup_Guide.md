@@ -18,7 +18,7 @@ All setup instructions (repository access, kubeconfig, registry, builds, deploym
 - **Full Onboarding:** [Developer Onboarding](../2_how-to/dev/Developer_Onboarding.md)
 - **Quick Commands:** [DX Quick Reference](../2_how-to/dev/DX_Quick_Reference.md)
 - **Build & Deploy:** [BUILD_AND_DEPLOY.md](../2_how-to/BUILD_AND_DEPLOY.md)
-- **Architecture:** [AGENTS_V2.md](../../AGENTS_V2.md)
+- **Architecture:** [AGENTS.md](../../AGENTS.md)
 
 ---
 

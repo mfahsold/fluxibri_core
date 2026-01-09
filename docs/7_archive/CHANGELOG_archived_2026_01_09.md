@@ -63,7 +63,7 @@ All notable changes to this project will be documented in this file.
   * **Klarstellung**: Upstream hat keinen Registry-Präfix, nicht "falsche Registry"
 
 ### Changed (🟢 Low Priority)
-- **Exo Status geklärt**: AGENTS_V2.md: "PLANNED" → "⚠️ EXPERIMENTAL (P2P discovery issues)"
+- **Exo Status geklärt**: AGENTS.md: "PLANNED" → "⚠️ EXPERIMENTAL (P2P discovery issues)"
   * Manifeste vorhanden in deploy/k3s/exo/ aber nicht für Production empfohlen
   * P2P-Architektur benötigt Redesign für multi-node K3s
 
@@ -77,18 +77,18 @@ All notable changes to this project will be documented in this file.
 ## [2026-01-09-III] - Dokumentations-Duplikate aufgelöst (DRY)
 
 ### Removed
-- **AGENTS.md** → docs/7_archive/AGENTS_2026-01-09.md (identisches Duplikat von AGENTS_V2.md)
+- **AGENTS.md** → docs/7_archive/AGENTS_2026-01-09.md (identisches Duplikat von AGENTS.md)
 - **QUICK_REFERENCE.md** → docs/7_archive/QUICK_REFERENCE_2026-01-09.md (ersetzt durch DX_Quick_Reference.md)
 - **FULL_STACK_DEPLOYMENT_PLAN.md** → docs/7_archive/FULL_STACK_DEPLOYMENT_PLAN_2026-01-09.md (veraltet, Prometheus/Grafana bereits deployed)
 
 ### Changed
-- **README.md, ARCHITECTURE.md**: Alle AGENTS.md Referenzen → AGENTS_V2.md (kanonisch)
-- **docs/DOCUMENTATION_REFACTORING_PLAN.md**: AGENTS_V2.md ist jetzt official canonical version
-- **docs/3_reference/LLM_Inference_Stack_Guide.md**: FULL_STACK_DEPLOYMENT_PLAN Referenz → AGENTS_V2.md
+- **README.md, ARCHITECTURE.md**: Alle AGENTS.md Referenzen → AGENTS.md (kanonisch)
+- **docs/DOCUMENTATION_REFACTORING_PLAN.md**: AGENTS.md ist jetzt official canonical version
+- **docs/3_reference/LLM_Inference_Stack_Guide.md**: FULL_STACK_DEPLOYMENT_PLAN Referenz → AGENTS.md
 
 ### Impact
 - **DRY Principle**: 3 Duplikate entfernt (AGENTS.md = 943 Zeilen, QUICK_REFERENCE.md = 307 Zeilen, FULL_STACK = 723 Zeilen)
-- **Single Source of Truth**: AGENTS_V2.md ist kanonische KI-Agent Dokumentation
+- **Single Source of Truth**: AGENTS.md ist kanonische KI-Agent Dokumentation
 - **Maintenance**: -30% Dokumentations-Wartungsaufwand (keine parallelen Updates mehr nötig)
 
 ## [2026-01-09-II] - Quick Wins Tier 1 COMPLETED + Documentation DX Overhaul
@@ -140,7 +140,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - **DRY Initiative (Canonical Sources):** Consolidated documentation to single sources of truth
-  - `AGENTS_V2.md` → Canonical architecture, workflows, SOTA patterns
+  - `AGENTS.md` → Canonical architecture, workflows, SOTA patterns
   - `DX_Quick_Reference.md` → Developer commands, kubectl patterns
   - `GPU_INFERENCE_DEPLOYMENT.md` → Canonical GPU inference deployment (2026-01-09)
   - Updated `README.md` to point to canonical sources

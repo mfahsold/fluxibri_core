@@ -8,7 +8,7 @@ updated: 2026-01-06
 
 **Configuration:** `deploy/k3s/config-global.yaml` (SINGLE SOURCE OF TRUTH)  
 **Makefile:** `deploy/k3s/Makefile` (ALL OPERATIONS)  
-**Documentation:** `AGENTS_V2.md` (CANONICAL GUIDE)
+**Documentation:** `AGENTS.md` (CANONICAL GUIDE)
 
 ---
 
@@ -181,7 +181,7 @@ kubectl get pods -n kepler
 |------|---------|
 | `deploy/k3s/config-global.yaml` | Master config (all settings) |
 | `deploy/k3s/Makefile` | All operations |
-| `AGENTS_V2.md` | Agent guidelines |
+| `AGENTS.md` | Agent guidelines |
 | `.github/copilot-instructions.md` | AI assistant rules |
 | `CHANGELOG.md` | Change history |
 
@@ -303,4 +303,4 @@ kubectl run debug --rm -it --image=alpine -- sh
 
 **Printed:** 2026-01-06  
 **Version:** DRY/KISS/SOTA Edition  
-**Keep with:** `AGENTS_V2.md`, `config-global.yaml`, `Makefile`
+**Keep with:** `AGENTS.md`, `config-global.yaml`, `Makefile`

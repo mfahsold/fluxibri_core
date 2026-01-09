@@ -16,7 +16,7 @@ This guide covers: repo access, kubectl setup, registry configuration, distribut
 > 
 > **🏗️ Build & Deploy:** See [BUILD_AND_DEPLOY.md](../BUILD_AND_DEPLOY.md) for complete build workflows.
 > 
-> **📖 Architecture:** See [AGENTS_V2.md](../../../AGENTS_V2.md) for cluster state and SOTA patterns.
+> **📖 Architecture:** See [AGENTS.md](../../../AGENTS.md) for cluster state and SOTA patterns.
 
 ## Prerequisites
 
@@ -76,7 +76,7 @@ Cluster access is your gateway to deploying code. K3s uses self-signed certifica
 
 The canonical solution is to use `insecure-skip-tls-verify: true` in kubeconfig. This is:
 
-- ✅ **Standard practice** for self-signed K3s clusters in trusted LANs (documented in AGENTS_V2.md)
+- ✅ **Standard practice** for self-signed K3s clusters in trusted LANs (documented in AGENTS.md)
 - ✅ **Zero friction** — works across all 7 cluster nodes without CA installation
 - ✅ **Maintainable** — no manual cert management, survives K3s cert rotation
 - ⚠️ Only suitable for trusted networks (private LAN)
@@ -106,7 +106,7 @@ Note: Jetson node uses username `codeaijetson`, all others use `codeai`.
 
 **Reference:** [DX_Quick_Reference section 1](DX_Quick_Reference.md#1-kubectl-access-any-node--cluster) has the exact commands and explains the sed transformations.
 
-See also: AGENTS_V2.md section "Deployment Workflows".
+See also: AGENTS.md section "Deployment Workflows".
 
 ## 4) Secure Registry Trust (TLS CA)
 

@@ -501,7 +501,7 @@ kubectl describe pod <pod-name> | grep -A 10 Events
 - **DX Quick Reference:** [docs/2_how-to/dev/DX_Quick_Reference.md](DX_Quick_Reference.md)
 - **MCP Deployment:** [docs/2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md](../setup/MCP_SOTA_Open_Source_Deployment.md)
 - **Registry Setup:** [docs/2_how-to/setup/Registry_TLS_Complete_Setup.md](../setup/Registry_TLS_Complete_Setup.md)
-- **Architecture:** [AGENTS_V2.md](../../../AGENTS_V2.md)
+- **Architecture:** [AGENTS.md](../../../AGENTS.md)
 - **Quick Wins:** [docs/3_reference/Low_Hanging_Fruits_Analysis_2026.md](../../3_reference/Low_Hanging_Fruits_Analysis_2026.md)
 
 ### Key Files

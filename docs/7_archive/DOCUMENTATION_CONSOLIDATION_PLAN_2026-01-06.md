@@ -252,7 +252,7 @@ updated: 2026-01-07
 
 ## Notes
 
-- **Not in scope:** AGENTS_V2.md, copilot-instructions.md (these are archival/reference, intentional duplication is okay for these)
+- **Not in scope:** AGENTS.md, copilot-instructions.md (these are archival/reference, intentional duplication is okay for these)
 - **Special case:** NextJS_Distributed_Build_Troubleshooting.md is specialized, keep separate
 - **Future:** Consider converting build/README.md to `docs/index.md` style (single source for all build docs)
 - **Links:** Use relative paths `[text](file.md#section)` for cross-repo linking

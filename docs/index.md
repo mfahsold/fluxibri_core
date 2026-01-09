@@ -12,7 +12,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 
 | Purpose | Document | Status |
 |---------|----------|--------|
-| **🤖 Agent Guidelines** | [AGENTS_V2.md](../AGENTS_V2.md) | ✅ Complete |
+| **🤖 Agent Guidelines** | [AGENTS.md](../AGENTS.md) | ✅ Complete |
 | **⚡ Developer Quick Ref** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | ✅ Complete |
 | **🏗️ Build & Deploy** | [BUILD_AND_DEPLOY.md](2_how-to/BUILD_AND_DEPLOY.md) | ✅ NEW (2026-01-09) |
 | **� Cluster Operations** | [Cluster_Operations_Runbook.md](2_how-to/Cluster_Operations_Runbook.md) | ✅ NEW (2026-01-09) |
@@ -21,7 +21,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 | **📡 MCP Deployment** | [MCP_SOTA_Open_Source_Deployment.md](2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md) | ✅ Complete |
 | **🗄️ MCP Postgres** | [MCP_POSTGRES_SERVER_DEPLOYMENT.md](3_reference/MCP_POSTGRES_SERVER_DEPLOYMENT.md) | ✅ NEW (2026-01-09) |
 
-> **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS_V2.md](../AGENTS_V2.md) for complete architecture and workflows
+> **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS.md](../AGENTS.md) for complete architecture and workflows
 
 > **For New Developers:** Start with [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) (15-minute setup)
 
@@ -69,7 +69,7 @@ make -C deploy/k3s dev-deploy
 ### Essential Guides for Your Role
 
 **🤖 AI Agent / LLM:**
-- Start with: [AGENTS_V2.md](../AGENTS_V2.md) (canonical architecture)
+- Start with: [AGENTS.md](../AGENTS.md) (canonical architecture)
 - Copy-paste commands: [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md)
 - GPU deployment: [GPU_INFERENCE_DEPLOYMENT.md](2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
 

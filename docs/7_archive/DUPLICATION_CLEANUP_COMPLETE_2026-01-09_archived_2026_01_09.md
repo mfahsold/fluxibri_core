@@ -15,12 +15,12 @@ status: "✅ COMPLETED"
 
 ## ✅ Aufgelöste Duplikate
 
-### 1. AGENTS.md → AGENTS_V2.md (Kanonisch)
+### 1. AGENTS.md → AGENTS.md (Kanonisch)
 
 **Problem:** Identische 943-Zeilen Duplikate
 
 ```bash
-diff -u AGENTS.md AGENTS_V2.md
+diff -u AGENTS.md AGENTS.md
 # (no output - completely identical)
 ```
 
@@ -66,7 +66,7 @@ kubectl get pods -n monitoring | grep -E "prometheus|grafana"
 
 **Lösung:**
 - ✅ FULL_STACK_DEPLOYMENT_PLAN.md → docs/7_archive/FULL_STACK_DEPLOYMENT_PLAN_2026-01-09.md
-- ✅ docs/3_reference/LLM_Inference_Stack_Guide.md: Referenz → AGENTS_V2.md
+- ✅ docs/3_reference/LLM_Inference_Stack_Guide.md: Referenz → AGENTS.md
 
 **Impact:** -723 Zeilen obsolete Planungsdokumente
 
@@ -76,9 +76,9 @@ kubectl get pods -n monitoring | grep -E "prometheus|grafana"
 
 | Datei | Zeilen | Status | Kanonische Alternative |
 |-------|--------|--------|------------------------|
-| AGENTS.md | 943 | ✅ Archiviert | AGENTS_V2.md |
+| AGENTS.md | 943 | ✅ Archiviert | AGENTS.md |
 | QUICK_REFERENCE.md | 307 | ✅ Archiviert | docs/2_how-to/dev/DX_Quick_Reference.md |
-| FULL_STACK_DEPLOYMENT_PLAN.md | 723 | ✅ Archiviert | AGENTS_V2.md (current state) |
+| FULL_STACK_DEPLOYMENT_PLAN.md | 723 | ✅ Archiviert | AGENTS.md (current state) |
 | **GESAMT** | **1,973** | **3 Duplikate** | **Single Sources** |
 
 **Maintenance-Reduktion:** ~30% (keine parallelen Updates mehr nötig)
@@ -90,14 +90,14 @@ kubectl get pods -n monitoring | grep -E "prometheus|grafana"
 ### Hierarchie (DRY-konform)
 
 ```
-1. AGENTS_V2.md (Root)
+1. AGENTS.md (Root)
    └─ Kanonische Architektur, Workflows, SOTA Patterns
    
 2. .github/copilot-instructions.md
-   └─ Quick reference (verweist auf AGENTS_V2.md)
+   └─ Quick reference (verweist auf AGENTS.md)
    
 3. docs/2_how-to/dev/DX_Quick_Reference.md
-   └─ Copy-paste Commands (verweist auf AGENTS_V2.md)
+   └─ Copy-paste Commands (verweist auf AGENTS.md)
    
 4. docs/2_how-to/dev/Developer_Onboarding.md (203 Zeilen)
    └─ Erste Schritte für neue Entwickler
@@ -116,7 +116,7 @@ kubectl get pods -n monitoring | grep -E "prometheus|grafana"
 Root-Markdown-Dateien (geprüft):
 ✅ README.md - Project overview (unique)
 ✅ CHANGELOG.md - Change history (unique)
-✅ AGENTS_V2.md - Canonical guide (kept)
+✅ AGENTS.md - Canonical guide (kept)
 ✅ ARCHITECTURE.md - Architecture docs (unique)
 ✅ FEATURES.md - Feature matrix (unique)
 ✅ BARE_METAL_OPTIMIZATION_FILE_INDEX.md - Index (unique)
@@ -135,7 +135,7 @@ Root-Markdown-Dateien (geprüft):
 ### 1. Duplikat-Identifikation
 ```bash
 # Exakte Duplikate
-diff -u AGENTS.md AGENTS_V2.md
+diff -u AGENTS.md AGENTS.md
 
 # Semantische Duplikate (Inhalt ähnlich, aber nicht identisch)
 wc -l file1.md file2.md
@@ -158,7 +158,7 @@ grep -B5 -A5 "AGENTS\.md" *.md
   {
     "filePath": "/path/to/file.md",
     "oldString": "context\n[AGENTS.md](AGENTS.md)\ncontext",
-    "newString": "context\n[AGENTS_V2.md](AGENTS_V2.md)\ncontext"
+    "newString": "context\n[AGENTS.md](AGENTS.md)\ncontext"
   }
 ]
 ```

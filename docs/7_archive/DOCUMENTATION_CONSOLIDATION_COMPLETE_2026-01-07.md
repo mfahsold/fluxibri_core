@@ -16,7 +16,7 @@ session: "Priority 1 Completion"
 
 **Primary Goal:** Reduce 150-200 lines of duplication across 6 documentation files by implementing DRY principle.
 
-**Result:** ✅ All duplication eliminated via canonical references to DX_Quick_Reference.md and AGENTS_V2.md.
+**Result:** ✅ All duplication eliminated via canonical references to DX_Quick_Reference.md and AGENTS.md.
 
 ---
 
@@ -124,13 +124,13 @@ session: "Priority 1 Completion"
    - First time setting up → Developer Onboarding (30 min)
    - Need quick commands → DX Quick Reference (copy-paste)
    - Working on laptop with cluster → Hybrid Laptop Workflow
-   - Understanding architecture → AGENTS_V2.md
+   - Understanding architecture → AGENTS.md
    - Building & deploying → Build & Deploy Guide
 
 2. **Documentation Structure:** 3 categories
    - Quick Start (First Time): Developer_Onboarding.md, DX_Quick_Reference.md
    - Development Patterns: HYBRID_LAPTOP_WORKFLOW.md
-   - Architecture & Best Practices: AGENTS_V2.md, Build guides
+   - Architecture & Best Practices: AGENTS.md, Build guides
 
 3. **Learning Path:** Recommended order for new vs experienced developers
    - New: Onboarding (30 min) → DX Quick Ref (10 min) → Build Guide (15 min) → First deploy (10 min)
@@ -177,7 +177,7 @@ session: "Priority 1 Completion"
 ### Repository Cleanup
 - **22 files archived** (consolidation docs, experimental Dockerfiles, one-off scripts)
 - **Root directory:** Cleaner, only active documentation remains
-- **Maintainability:** Single source of truth (DX_Quick_Reference.md, AGENTS_V2.md)
+- **Maintainability:** Single source of truth (DX_Quick_Reference.md, AGENTS.md)
 
 ---
 
@@ -185,7 +185,7 @@ session: "Priority 1 Completion"
 
 **Single Source of Truth:**
 - **Commands:** DX_Quick_Reference.md (kubectl, deploy, build patterns)
-- **Architecture:** AGENTS_V2.md (cluster state, services, SOTA patterns)
+- **Architecture:** AGENTS.md (cluster state, services, SOTA patterns)
 - **Entry Points:** dev/README.md (developer workflows), build/README.md (build workflows)
 
 **All guides now:**

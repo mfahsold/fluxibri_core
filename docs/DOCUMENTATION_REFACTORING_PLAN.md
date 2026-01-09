@@ -57,7 +57,7 @@ bash scripts/onboard.sh  # Automated setup
 **Operating?** See [OPERATE.md](docs/OPERATE.md)
 
 **Architecture & Concepts:** [ARCHITECTURE.md](ARCHITECTURE.md)  
-**AI Agents (Copilot/Claude):** [AGENTS_V2.md](../AGENTS_V2.md) ✅ CANONICAL
+**AI Agents (Copilot/Claude):** [AGENTS.md](../AGENTS.md) ✅ CANONICAL
 
 ---
 
@@ -67,7 +67,7 @@ Browse by use case: [docs/index.md](docs/index.md)
 ```
 
 **Changes:**
-- ✅ COMPLETED: `AGENTS.md` archived (AGENTS_V2.md is canonical)
+- ✅ COMPLETED: `AGENTS.md` archived (AGENTS.md is canonical)
 - ❌ DELETE: `docs/README.md` (redundant with docs/index.md)
 - ✅ KEEP: Clear 3-verb structure (Deploy, Develop, Operate)
 
@@ -233,7 +233,7 @@ fluxibri_core/
 
 **Day 3: Simplify Entry Point**
 - [ ] Rewrite `README.md` (3-verb structure)
-- [ ] Delete `AGENTS_V2.md` → fold into `AGENTS.md`
+- [ ] Delete `AGENTS.md` → fold into `AGENTS.md`
 - [ ] Delete `docs/README.md` (redundant)
 
 **Day 4: Automated Onboarding**
@@ -334,7 +334,7 @@ New Dev → README.md → docs/DEVELOP.md → scripts/onboard.sh → kubectl get
 
 **Top-Level:**
 ```
-❌ AGENTS_V2.md           → Fold into AGENTS.md
+❌ AGENTS.md           → Fold into AGENTS.md
 ❌ BARE_METAL_OPTIMIZATION_FILE_INDEX.md → Section in OPERATE.md
 ❌ DISTRIBUTED_INFERENCE_READY.md → Section in ARCHITECTURE.md
 ❌ FULL_STACK_DEPLOYMENT_PLAN.md → DEPLOY.md

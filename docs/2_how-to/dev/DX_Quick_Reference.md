@@ -393,7 +393,7 @@ kubectl top pod <pod-name>
 
 **For LLM Agents (prioritize in this order):**
 
-1. **AGENTS_V2.md** - Canonical source of truth (architecture, workflows, SOTA patterns)
+1. **AGENTS.md** - Canonical source of truth (architecture, workflows, SOTA patterns)
 2. **This file (DX_Quick_Reference.md)** - Quick commands, no fluff
 3. **.github/copilot-instructions.md** - Project-specific quick reference
 4. **docs/2_how-to/dev/Developer_Onboarding.md** - Step-by-step setup
@@ -403,7 +403,7 @@ kubectl top pod <pod-name>
 1. **README.md** - Project overview, quick links
 2. **docs/index.md** - Documentation hub
 3. **This file (DX_Quick_Reference.md)** - Fast command reference
-4. **AGENTS_V2.md** - Deep dive (when you need details)
+4. **AGENTS.md** - Deep dive (when you need details)
 
 ---
 
@@ -436,7 +436,7 @@ kubectl scale deployment mcp-filesystem --replicas=2
 
 - **Images:** `deploy/k3s/core/mcp-servers/kustomization.yaml`
 - **Config:** `deploy/k3s/config-global.yaml`
-- **Architecture:** `AGENTS_V2.md`
+- **Architecture:** `AGENTS.md`
 - **This guide:** Commands only, no architecture duplication
 
 ---
@@ -444,7 +444,7 @@ kubectl scale deployment mcp-filesystem --replicas=2
 ## 🔗 Related Documentation
 
 - **Full DX Guide:** `docs/2_how-to/dev/Developer_Onboarding.md`
-- **Architecture:** `AGENTS_V2.md`
+- **Architecture:** `AGENTS.md`
 - **Build System:** `docs/2_how-to/build/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md`
 - **Registry Setup:** `docs/2_how-to/setup/Registry_TLS_Complete_Setup.md`
 - **MCP Servers:** `docs/2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md`
