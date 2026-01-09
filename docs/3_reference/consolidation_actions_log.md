@@ -135,3 +135,8 @@ updated: 2026-01-09
 - ACTION (2026-01-09): 'DISTRIBUTED_INFERENCE_READY.md' moved to 'docs/3_reference/status/DISTRIBUTED_INFERENCE_READY_2026-01-08.md' and root file replaced with stub (content preserved).
 \n### Small reports & action plans review (2026-01-09)\n- Reviewed: ISSUE_3273_RESOLUTION_REPORT.md, SECRETS_CLEANUP_ACTION_PLAN.md, DUPLICATION_CLEANUP_COMPLETE_2026-01-09.md — all are redirect stubs pointing to archived copies under docs/7_archive/; recommendation: keep root stubs for link stability and historical discoverability (no further action).\n
 ### Root cleanup (2026-01-09)\n- Removed root stubs that pointed to archived copies under  to keep the repository root clean (files removed: BARE_METAL_OPTIMIZATION_FILE_INDEX.md, BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md, BARE_METAL_OPTIMIZATION_RESULTS.md, BARE_METAL_OPTIMIZATION_VALIDATION_PLAN.md, CLUSTER_STATUS_2026_01_05.md, DOCUMENTATION_CONSOLIDATION_PLAN.md, DOCUMENTATION_SUMMARY_2026-01-09.md, DUPLICATION_CLEANUP_COMPLETE_2026-01-09.md, DX_Quick_Reference.md, file.md, GPU_DEPLOYMENT_STATUS.md, INFERENCE_TEST_RESULTS.md, ISSUE_3273_RESOLUTION_REPORT.md, NEXT_STEPS_CHECKLIST.md, SECRETS_CLEANUP_ACTION_PLAN.md).
+
+### Root cleanup continuation (2026-01-09)
+- Moved CLUSTER_STATUS.md to docs/3_reference/status/ for centralized status tracking.
+- Moved FEATURES.md to docs/3_reference/features.md for reference organization.
+- Removed DISTRIBUTED_INFERENCE_READY.md, DOCUMENTATION_CONSISTENCY_AUDIT_2026-01-09.md, PHASE_3_COMPLETION_SUMMARY.txt from root (stubs removed to keep root clean, content preserved in status directory).
