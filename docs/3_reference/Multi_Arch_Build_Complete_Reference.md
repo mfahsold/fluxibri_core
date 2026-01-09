@@ -1,6 +1,7 @@
 ---
-title: "Multi_Arch_Build_Complete_Reference (redirect stub)
-"updated: 2026-01-09
+title: "Multi-Arch Build (redirect stub)"
+summary: "Redirect to canonical Distributed Multi-Architecture Build Guide."
+updated: 2026-01-09
 redirect: ../2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md
 ---
 

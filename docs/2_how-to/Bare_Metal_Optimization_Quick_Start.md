@@ -1,6 +1,7 @@
 ---
-title: "Bare_Metal_Optimization_Quick_Start (redirect stub)
-"updated: 2026-01-09
+title: "Bare Metal Optimization Quick Start (redirect stub)"
+summary: "Redirect to canonical Bare Metal Optimization Quick Start tutorial."
+updated: 2026-01-09
 redirect: ../1_tutorials/Bare_Metal_Optimization_Quick_Start.md
 ---
 

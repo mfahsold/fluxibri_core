@@ -1,6 +1,7 @@
 ---
-title: "Kubernetes_Architecture (redirect stub)
-"updated: 2026-01-09
+title: "Kubernetes Architecture (redirect stub)"
+summary: "Redirect to canonical cluster topology doc."
+updated: 2026-01-09
 redirect: CLUSTER_TOPOLOGY.md
 ---
 
