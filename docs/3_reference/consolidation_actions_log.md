@@ -10,6 +10,26 @@ updated: 2026-01-09
 
 ## Processed files
 
+### Root-level archival (2026-01-09)
+- ./AGENTS.md → archived to docs/7_archive/AGENTS_archived_2026_01_09.md
+- ./BARE_METAL_OPTIMIZATION_FILE_INDEX.md → archived to docs/7_archive/BARE_METAL_OPTIMIZATION_FILE_INDEX_archived_2026_01_09.md
+- ./BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md → archived to docs/7_archive/BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE_archived_2026_01_09.md
+- ./BARE_METAL_OPTIMIZATION_RESULTS.md → archived to docs/7_archive/BARE_METAL_OPTIMIZATION_RESULTS_archived_2026_01_09.md
+- ./BARE_METAL_OPTIMIZATION_VALIDATION_PLAN.md → archived to docs/7_archive/BARE_METAL_OPTIMIZATION_VALIDATION_PLAN_archived_2026_01_09.md
+- ./CHANGELOG.md → archived to docs/7_archive/CHANGELOG_archived_2026_01_09.md
+- ./CLUSTER_STATUS_2026_01_05.md → archived to docs/7_archive/CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md
+- ./DOCUMENTATION_CONSOLIDATION_PLAN.md → archived to docs/7_archive/DOCUMENTATION_CONSOLIDATION_PLAN_archived_2026_01_09.md
+- ./DOCUMENTATION_SUMMARY_2026-01-09.md → archived to docs/7_archive/DOCUMENTATION_SUMMARY_2026-01-09_archived_2026_01_09.md
+- ./DUPLICATION_CLEANUP_COMPLETE_2026-01-09.md → archived to docs/7_archive/DUPLICATION_CLEANUP_COMPLETE_2026-01-09_archived_2026_01_09.md
+- ./DX_Quick_Reference.md → archived to docs/7_archive/DX_Quick_Reference_archived_2026_01_09.md
+- ./GPU_DEPLOYMENT_STATUS.md → archived to docs/7_archive/GPU_DEPLOYMENT_STATUS_archived_2026_01_09.md
+- ./INFERENCE_TEST_RESULTS.md → archived to docs/7_archive/INFERENCE_TEST_RESULTS_archived_2026_01_09.md
+- ./ISSUE_3273_RESOLUTION_REPORT.md → archived to docs/7_archive/ISSUE_3273_RESOLUTION_REPORT_archived_2026_01_09.md
+- ./NEXT_STEPS_CHECKLIST.md → archived to docs/7_archive/NEXT_STEPS_CHECKLIST_archived_2026_01_09.md
+- ./SECRETS_CLEANUP_ACTION_PLAN.md → archived to docs/7_archive/SECRETS_CLEANUP_ACTION_PLAN_archived_2026_01_09.md
+- ./file.md → archived to docs/7_archive/file_archived_2026_01_09.md
+
+
 - ./docs/3_reference/generated/cli/fluxibri_self-check.md → archived to docs/7_archive/auto_archive_2026-01-09_consolidation/fluxibri_self-check.md_archived_2026-01-09.md (canonical: ./docs/3_reference/generated/cli/fluxibri_install.md, was_stub=False, lines=31)
 - ./docs/3_reference/generated/cli/fluxibri_api.md → archived to docs/7_archive/auto_archive_2026-01-09_consolidation/fluxibri_api.md_archived_2026-01-09.md (canonical: ./docs/3_reference/generated/cli/fluxibri_install.md, was_stub=False, lines=29)
 - ./docs/3_reference/generated/cli/fluxibri_energy_mode.md → archived to docs/7_archive/auto_archive_2026-01-09_consolidation/fluxibri_energy_mode.md_archived_2026-01-09.md (canonical: ./docs/3_reference/generated/cli/fluxibri_install.md, was_stub=False, lines=32)
