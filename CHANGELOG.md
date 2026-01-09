@@ -14,6 +14,33 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-09] - Documentation Consolidation & DRY Cleanup
+
+### Changed
+- **DRY Initiative (Canonical Sources):** Consolidated documentation to single sources of truth
+  - `AGENTS_V2.md` → Canonical architecture, workflows, SOTA patterns
+  - `DX_Quick_Reference.md` → Developer commands, kubectl patterns
+  - `GPU_INFERENCE_DEPLOYMENT.md` → Canonical GPU inference deployment (2026-01-09)
+  - Updated `README.md` to point to canonical sources
+  - Updated `docs/index.md` with role-based navigation and canonical source table
+
+### Removed (Archived for Historical Reference)
+- **16 Legacy Deployment Guides** → `docs/7_archive/deployment_guides_legacy_2026-01-09/`
+  - KubeAI-related: `Add_Second_Pi5_to_KubeAI_Cluster.md`, `OPEN_WEBUI_KubeAI_Configuration.md`
+  - Experimental K3s: `K3s_Best_Practices.md`, `K3s_GitOps_Guide.md`, `K3s_Production_Deployment_Guide.md`, etc.
+  - Outdated services: `Qdrant_Helm_Setup.md`, `Depth_Anything_V3_Helm_Setup.md`, `Axera_Benchmark_Matrix.md`
+  - *Reason:* Updated 2025-11, reference deprecated/experimental infrastructure; superseded by 2026-01 canonical sources
+  - Created `docs/7_archive/deployment_guides_legacy_2026-01-09/README.md` with consolidation guide
+
+- **Deprecated Scripts** → `scripts/archive/deprecated_2026_01_09/`
+  - `build-mcp-gateway.sh`, `build-mcp-gateway-remote.sh`
+  - *Reason:* MCP HTTP gateway replaced by Kubernetes stdio transport (SOTA 2026); direct `kubectl exec` now canonical
+
+### Fixed
+- Resolved 60+ markdown lint warnings in docs (table styling, list spacing)
+
+---
+
 ## [2026-01-06-II] - Exo Python 3.13 Upgrade & Deployment Fixes
 
 ### Added

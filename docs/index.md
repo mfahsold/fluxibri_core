@@ -1,17 +1,32 @@
 ---
 title: "Fluxibri Documentation Hub"
-summary: "Official documentation and DX flow for Fluxibri"
-updated: 2026-01-07
+summary: "Official documentation following DRY/KISS/SOTA principles (Diátaxis framework)"
+updated: 2026-01-09
 ---
 
 # Fluxibri Documentation Hub
 
 Welcome to the official documentation for **Fluxibri**, the distributed, energy-aware AI platform.
 
+## 🎯 Canonical Sources (Use These First)
+
+| Purpose | Document | Updated |
+|---------|----------|---------|
+| **🤖 Agent Guidelines** | [AGENTS_V2.md](../AGENTS_V2.md) | 2026-01-06 |
+| **⚡ Developer Workflows** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | 2026-01-07 |
+| **🚀 GPU Inference** | [GPU_INFERENCE_DEPLOYMENT.md](2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) | 2026-01-09 |
+| **🏗️ Deployment Overview** | [DEPLOYMENT_SYSTEM_OVERVIEW.md](2_how-to/deploy/DEPLOYMENT_SYSTEM_OVERVIEW.md) | 2026-01-06 |
+| **📡 MCP Deployment** | [MCP_Multiarch_Deployment.md](2_how-to/deploy/MCP_Multiarch_Deployment.md) | 2026-01-07 |
+
+> **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS_V2.md](../AGENTS_V2.md) for complete architecture and workflows
+
 ## 🚀 Getting Started (DX Path)
 
 ### Quick Start (2 minutes)
 
+For AI agents and developers: See **[DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md)** for canonical kubectl/deploy patterns.
+
+For manual setup:
 ```bash
 # Automated onboarding + setup
 bash scripts/dev-quickstart.sh
@@ -20,29 +35,29 @@ bash scripts/dev-quickstart.sh
 make -C deploy/k3s dev-deploy
 ```
 
-### Full Onboarding Path
+### Full Learning Path (Diátaxis Framework)
 
-For manual setup or deeper understanding, follow this sequence:
+1. **[Tutorials](1_tutorials/)** - Learn by doing (step-by-step lessons for beginners)
+2. **[How-To Guides](2_how-to/)** - Solve problems (recipes for specific tasks)
+3. **[Reference](3_reference/)** - Look it up (APIs, CLI commands, config specs)
+4. **[Explanation](4_explanation/)** - Understand why (architecture, design choices)
 
-1. **Onboard:** [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
-2. **Choose a deployment mode:** [Deployment Modes](2_how-to/deploy/Deployment_Modes.md) (local Docker, local K3s, remote cluster)
-3. **Build images:** [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
-4. **Deploy Exo:** [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md) (includes kube-context guard + smoke tests)
-5. **Validate:** `make -C deploy/k3s smoke-exo` or run [scripts/exo-smoke.sh](../scripts/exo-smoke.sh) directly
+### Essential Guides for Your Role
 
-### DX Quick Commands (MCP + Registry)
+**🤖 AI Agent / LLM:**
+- Start with: [AGENTS_V2.md](../AGENTS_V2.md) (canonical architecture)
+- Copy-paste commands: [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md)
+- GPU deployment: [GPU_INFERENCE_DEPLOYMENT.md](2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
 
-```bash
-# Validate registry endpoints (HTTP+HTTPS) with hints
-make registry-smoke && make registry-status
+**👨‍💻 Human Developer:**
+- Onboarding: [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
+- Build multi-arch: [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
+- Deploy Exo: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
 
-# Build & push multi-arch MCP images to local registry
-make build-mcp-all   # uses deploy/k3s/core/mcp-servers/build.hcl
-
-# Deploy MCP servers and run health checks
-make mcp-deploy
-make -C deploy/k3s mcp-health   # or: make mcp-smoke
-```
+**🧑‍💼 Operator:**
+- Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)
+- Production ready?: [Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)
+- Resource tuning: [Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)
 
 ## 📖 Browse by Type
 
