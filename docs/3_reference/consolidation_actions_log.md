@@ -140,3 +140,8 @@ updated: 2026-01-09
 - Moved CLUSTER_STATUS.md to docs/3_reference/status/ for centralized status tracking.
 - Moved FEATURES.md to docs/3_reference/features.md for reference organization.
 - Removed DISTRIBUTED_INFERENCE_READY.md, DOCUMENTATION_CONSISTENCY_AUDIT_2026-01-09.md, PHASE_3_COMPLETION_SUMMARY.txt from root (stubs removed to keep root clean, content preserved in status directory).
+
+### Scripts cleanup (2026-01-09)
+- Archived redundant wrapper scripts to scripts/archive/wrapper_scripts_2026-01-09/: setup_amd_rocm.sh, setup_nvidia_cuda.sh, setup_arm_mali.sh, setup_onnxruntime.sh, build_everything.sh, docker_build_and_push_all.sh, run_smoke_tests.sh, test_smoke.sh.
+- These were backwards compatibility wrappers delegating to unified scripts (setup_gpu_auto.sh, run_build.sh, run_tests.sh).
+- Retained main scripts and specialized implementations.
