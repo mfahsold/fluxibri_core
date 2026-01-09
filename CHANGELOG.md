@@ -14,6 +14,19 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-09-V] - Idempotent Cluster Bootstrap + Config-Driven Labels
+
+### Changed
+- **bootstrap_cluster.sh** now loads `deploy/k3s/config-global.yaml` (cluster domain + ingress hostnames) and supports `--config` override
+- **Node labeling** uses `scripts/ops/apply_node_labels_from_config.sh` (matches nodes by IP/name, applies Fluxibri GPU/arch labels)
+- **Makefile labels** target now reads from `config-global.yaml` instead of hardcoded node names
+- **config-global.yaml nodes** aligned to live node names/IPs and includes `codeai` (192.168.1.240)
+- **Labeling cleanup:** non-GPU nodes now remove stale `fluxibri.ai/gpu-type` label during apply
+
+### Impact
+- ✅ Hardware-agnostic bootstrap and labeling
+- ✅ Single source of truth for cluster domain/hostnames and node metadata
+
 ## [2026-01-09-IV] - Dokumentations-Inkonsistenzen behoben (Issue #3273)
 
 ### Changed (🔴 High Priority)

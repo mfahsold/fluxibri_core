@@ -235,19 +235,77 @@ status: "7/8 Nodes HEALTHY, 1 Critical Disk Issue"
 ## Recommendations
 
 ### Immediate (This Week)
-1. ✅ **Order 128GB SD Card for raspillm8850** - Critical
-2. ✅ **Document SD card upgrade procedure** - Backup/restore steps
-3. ✅ **Create GitHub Issue #3275** - Track control-plane disk issue
+1. ✅ **Migrate raspillm8850 to SSD-First Architecture** - CRITICAL [Issue #3275](https://github.com/mfahsold/fluxibri_core/issues/3275)
+   - Mount 512GB USB SSD at `/var/lib` (control-plane)
+   - Cost: ~$50-60 (NVMe USB SSD)
+   - Timeline: Week 1 (30 minutes downtime)
+   - Benefits: 10-100x faster I/O, scalable, reliable
+   - Reference: [SSD_First_Storage_Architecture.md](docs/3_reference/SSD_First_Storage_Architecture.md)
 
-### Short-Term (Next 2 Weeks)
-1. ⏳ **Deploy MCP Postgres** - Image built, K8s deployment pending
-2. ⏳ **Setup GitOps (Flux)** - Automated deployments
-3. ⏳ **Configure PVC cleanup CronJob** - Automated disk maintenance
+2. ✅ **Document SSD-First Storage Strategy** - COMPLETED
+   - Architectural Decision Record created
+   - Migration procedures documented
+   - Rollout strategy defined (3 weeks for all nodes)
+
+3. ✅ **Create GitHub Issue #3275** - COMPLETED
+   - Detailed problem analysis + solutions
+   - Hardware recommendations
+   - Implementation guide
+
+### Short-Term (Next 2-3 Weeks)
+1. ⏳ **Rollout SSD-First to GPU Workers** - Week 2
+   - codeai-esprimo-q958, codeaijetson-desktop, codeai-thinkpad-t14s-gen-6
+   - 256GB USB SSDs (~$30-40 each)
+   - Rolling updates (15 minutes downtime per node)
+
+2. ⏳ **Rollout SSD-First to CPU Workers** - Week 3-4
+   - codeai-worker-amd64, codeai-fluxibriserver, pi-worker-1
+   - 256GB USB SSDs (~$30-40 each)
+   - Rolling updates (15 minutes downtime per node)
+
+3. ⏳ **Deploy MCP Postgres** - After control-plane SSD migration
+   - Image built, K8s deployment pending
+   - Requires stable control-plane storage
+
+4. ⏳ **Setup GitOps (Flux)** - After infrastructure stable
+   - Automated deployments
+   - Infrastructure as code
+
+5. ⏳ **Configure PVC cleanup CronJob** - After SSD migrations
+   - Automated disk maintenance
+   - Weekly cleanup schedule
 
 ### Long-Term (1-2 Months)
 1. ⏳ **Migrate registry to dedicated node** - Offload control-plane
-2. ⏳ **Add Longhorn distributed storage** - Multi-node PV replication
+2. ⏳ **Add Longhorn distributed storage** - Multi-node PV replication (evaluate vs SSD-first)
 3. ⏳ **Implement cluster autoscaling** - Dynamic resource allocation
+
+---
+
+## Architectural Decisions
+
+### Decision: SSD-First Storage Architecture (2026-01-09)
+
+**Context:** 
+- raspillm8850 control-plane at 94% disk (58GB SD card)
+- Cleanup freed 29GB but still 94% (structural problem)
+- SD cards not designed for K3s workloads (heavy writes)
+
+**Decision:**
+- **SD Cards:** OS boot partition only (16-64GB sufficient)
+- **SSDs:** All data (/var/lib, PVs, logs) on USB 3.0+ SSDs
+- **Scope:** All 7 nodes (rolling updates over 3 weeks)
+
+**Rationale:**
+- 10-100x faster I/O (NVMe vs SD card)
+- Better reliability (SSD endurance >> SD card)
+- Scalable (easy to add larger SSDs)
+- Cost-effective ($40-60 per node, payback ~3 months)
+- Industry standard (production K3s uses separate storage)
+
+**Status:** Approved, implementation starting Week 1
+
+**Documentation:** [SSD_First_Storage_Architecture.md](docs/3_reference/SSD_First_Storage_Architecture.md)
 
 ---
 

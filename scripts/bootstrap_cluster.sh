@@ -16,6 +16,7 @@
 #   --skip-k3s         Skip K3s installation (cluster already exists)
 #   --skip-core        Skip core infrastructure deployment
 #   --skip-apps        Skip application deployment
+#   --config PATH      Override config-global.yaml path
 #   --dry-run          Show what would be done without executing
 #   --help             Show this help message
 #
@@ -51,6 +52,7 @@ SKIP_K3S=false
 SKIP_CORE=false
 SKIP_APPS=false
 DRY_RUN=false
+CONFIG_PATH=""
 
 # K3s configuration
 K3S_VERSION="${K3S_VERSION:-v1.33.6+k3s1}"
@@ -58,10 +60,19 @@ K3S_INSTALL_SCRIPT="https://get.k3s.io"
 KUBECONFIG_PATH="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
 
 # Cluster configuration
-CLUSTER_DOMAIN="fluxibri.lan"
-REGISTRY_HOST="192.168.1.12:5000"
+K3S_CLUSTER_DOMAIN="cluster.local"
+INGRESS_DOMAIN="fluxibri.lan"
+REGISTRY_URL="192.168.1.12:5000"
+HOSTNAME_OPENWEBUI=""
+HOSTNAME_N8N=""
+HOSTNAME_COMFYUI=""
+HOSTNAME_GRAFANA=""
+HOSTNAME_PROMETHEUS=""
+HOSTNAME_REGISTRY=""
 NAMESPACE_CORE="kubeai-system"
 NAMESPACE_MONITORING="monitoring"
+
+CONFIG_GLOBAL_LIB="$REPO_ROOT/scripts/ops/lib/config_global.sh"
 
 # =============================================================================
 # Logging & Utilities
@@ -154,6 +165,10 @@ parse_args() {
                 SKIP_APPS=true
                 shift
                 ;;
+            --config)
+                CONFIG_PATH="$2"
+                shift 2
+                ;;
             --dry-run)
                 DRY_RUN=true
                 shift
@@ -177,6 +192,69 @@ parse_args() {
     if [[ "$INSTALL_MODE" == "worker" ]] && [[ -z "$SERVER_URL" || -z "$JOIN_TOKEN" ]]; then
         log_error "Worker mode requires --server-url and --token"
         exit 1
+    fi
+}
+
+# =============================================================================
+# Config Loading (config-global.yaml)
+# =============================================================================
+
+load_config() {
+    local config_path="$CONFIG_PATH"
+
+    if [[ -z "$config_path" ]]; then
+        if [[ -f "$CONFIG_GLOBAL_LIB" ]]; then
+            # shellcheck source=/dev/null
+            source "$CONFIG_GLOBAL_LIB"
+            config_path="$(config_global_default_path)"
+        else
+            config_path="$REPO_ROOT/deploy/k3s/config-global.yaml"
+        fi
+    fi
+
+    if [[ -f "$CONFIG_GLOBAL_LIB" ]]; then
+        # shellcheck source=/dev/null
+        source "$CONFIG_GLOBAL_LIB"
+        if [[ -f "$config_path" ]]; then
+            local config_vars
+            if config_vars=$(config_global_export "$config_path"); then
+                eval "$config_vars"
+                log_info "Loaded config from $config_path"
+            else
+                log_warn "Failed to parse config-global.yaml (python3 missing?). Using defaults."
+            fi
+        else
+            log_warn "config-global.yaml not found at $config_path. Using defaults."
+        fi
+    else
+        log_warn "config_global.sh not found; using defaults."
+    fi
+
+    if [[ -z "$K3S_CLUSTER_DOMAIN" ]]; then
+        K3S_CLUSTER_DOMAIN="cluster.local"
+    fi
+
+    if [[ -z "$REGISTRY_URL" ]]; then
+        REGISTRY_URL="192.168.1.12:5000"
+    fi
+
+    if [[ -z "$HOSTNAME_OPENWEBUI" ]]; then
+        HOSTNAME_OPENWEBUI="openwebui.${INGRESS_DOMAIN}"
+    fi
+    if [[ -z "$HOSTNAME_N8N" ]]; then
+        HOSTNAME_N8N="n8n.${INGRESS_DOMAIN}"
+    fi
+    if [[ -z "$HOSTNAME_COMFYUI" ]]; then
+        HOSTNAME_COMFYUI="comfyui.${INGRESS_DOMAIN}"
+    fi
+    if [[ -z "$HOSTNAME_GRAFANA" ]]; then
+        HOSTNAME_GRAFANA="grafana.${INGRESS_DOMAIN}"
+    fi
+    if [[ -z "$HOSTNAME_PROMETHEUS" ]]; then
+        HOSTNAME_PROMETHEUS="prometheus.${INGRESS_DOMAIN}"
+    fi
+    if [[ -z "$HOSTNAME_REGISTRY" ]]; then
+        HOSTNAME_REGISTRY="registry.${INGRESS_DOMAIN}"
     fi
 }
 
@@ -238,7 +316,7 @@ install_k3s_control_plane() {
         sh -s - server
         --write-kubeconfig-mode 644
         --disable traefik  # We'll install via manifests for better control
-        --cluster-domain="$CLUSTER_DOMAIN"
+        --cluster-domain="$K3S_CLUSTER_DOMAIN"
         --node-name="$(hostname)"
     )
 
@@ -532,7 +610,7 @@ show_summary() {
 
 📊 Cluster Information:
    - Kubeconfig: $KUBECONFIG_PATH
-   - Domain: $CLUSTER_DOMAIN
+   - Cluster Domain: $K3S_CLUSTER_DOMAIN
    - Namespace: $NAMESPACE_CORE
 
 🚀 Deployed Services:
@@ -542,13 +620,13 @@ show_summary() {
    - ComfyUI (image generation)
 
 🔗 Access Points:
-   - Open WebUI:  http://openwebui.$CLUSTER_DOMAIN
-   - n8n:         http://n8n.$CLUSTER_DOMAIN
-   - ComfyUI:     http://comfyui.$CLUSTER_DOMAIN
-   - Grafana:     http://grafana.$CLUSTER_DOMAIN
+   - Open WebUI:  http://$HOSTNAME_OPENWEBUI
+   - n8n:         http://$HOSTNAME_N8N
+   - ComfyUI:     http://$HOSTNAME_COMFYUI
+   - Grafana:     http://$HOSTNAME_GRAFANA
 
 📋 Next Steps:
-   1. Configure DNS to point *.$CLUSTER_DOMAIN to your cluster ingress
+   1. Configure DNS for ingress hostnames (for example: $HOSTNAME_OPENWEBUI)
    2. Check pod status: kubectl get pods -n $NAMESPACE_CORE
    3. View logs: kubectl logs -n $NAMESPACE_CORE <pod-name>
    4. Access dashboards via the URLs above
@@ -583,6 +661,7 @@ EOF
 
 main() {
     parse_args "$@"
+    load_config
 
     log_info "╔══════════════════════════════════════════════════════════════╗"
     log_info "║        Fluxibri v2 Stack - Automated Installation           ║"

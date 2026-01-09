@@ -31,6 +31,7 @@ make validate
 - **Single source of truth:** `deploy/k3s/config-global.yaml` (registry, nodes, tiers). Update once, referenced everywhere.
 - **Kustomize-first:** Prefer `kubectl apply -k ...` for every component to keep applies idempotent on mixed arm64/amd64 nodes.
 - **DRY MCP stack:** Use `deploy/k3s/core/mcp-servers/kustomization.yaml` (legacy MCP YAMLs are archived in `core/mcp-servers/archive/`).
+- **Node labels:** `make labels` reads from `config-global.yaml` via `scripts/ops/apply_node_labels_from_config.sh` to stay hardware-agnostic.
 - **Validate before apply:** `kubectl apply -k <path> --dry-run=client` + `make validate` to catch drift.
 - **Archive instead of delete:** Move old manifests to `archive/` to avoid accidental apply while preserving history.
 

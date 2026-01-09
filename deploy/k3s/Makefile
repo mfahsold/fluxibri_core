@@ -22,6 +22,7 @@ KUSTOMIZE := kubectl apply -k
 ROOT := $(abspath ../..)
 KUBE_GUARD_SCRIPT := $(ROOT)/scripts/checks/kubecontext_guard.sh
 EXO_SMOKE_SCRIPT := $(ROOT)/scripts/exo-smoke.sh
+CONFIG_GLOBAL ?= ./config-global.yaml
 SMOKE_API_URL ?= https://api.fluxibri.lan
 SMOKE_MODEL ?= llama-3.2-1b
 SMOKE_TIMEOUT ?= 45
@@ -140,11 +141,8 @@ registries: ## Push registries.yaml to all nodes (requires access to nodes)
 	fi
 
 labels: ## Apply node labels and taints
-	@echo "${GREEN}Applying node labels...${RESET}"
-	@$(KUBECTL) label node raspillm8850 node-role.kubernetes.io/control-plane=true --overwrite || true
-	@$(KUBECTL) label node codeaijetson-desktop fluxibri.ai/gpu=nvidia-tegra --overwrite || true
-	@$(KUBECTL) label node codeai-fluxibriserver fluxibri.ai/gpu=amd-rocm --overwrite || true
-	@$(KUBECTL) label node codeai-thinkpad-t14s-gen-6 fluxibri.ai/gpu=qualcomm-adreno --overwrite || true
+	@echo "${GREEN}Applying node labels from $(CONFIG_GLOBAL)...${RESET}"
+	@bash $(ROOT)/scripts/ops/apply_node_labels_from_config.sh --config $(CONFIG_GLOBAL)
 	@echo "${GREEN}✓ Node labels applied${RESET}"
 
 gpu-support: ## Deploy GPU device plugins
