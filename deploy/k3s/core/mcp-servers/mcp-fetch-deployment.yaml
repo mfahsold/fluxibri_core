@@ -88,6 +88,8 @@ spec:
       serviceAccountName: mcp-fetch
       securityContext:
         fsGroup: 1000
+      nodeSelector:
+        fluxibri.ai/registry-ready: "true"
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

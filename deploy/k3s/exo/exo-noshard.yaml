@@ -20,7 +20,24 @@ spec:
         component: inference-single
     spec:
       nodeSelector:
-        kubernetes.io/hostname: codeai-fluxibriserver
+        fluxibri.ai/gpu-enabled: "true"
+      
+      tolerations:
+      - key: "gpu"
+        operator: "Exists"
+        effect: "NoSchedule"
+      
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/gpu-enabled
+                operator: In
+                values: ["true"]
+              - key: fluxibri.ai/gpu-type
+                operator: In
+                values: ["amd-rocm", "nvidia-tegra", "qualcomm-adreno"]
 
       securityContext:
         fsGroup: 1000

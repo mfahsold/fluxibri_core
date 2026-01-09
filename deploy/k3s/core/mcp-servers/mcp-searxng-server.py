@@ -143,19 +143,21 @@ async def handle_search_health(arguments: dict):
     """Check SearXNG health status"""
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            response = await client.get(f"{SEARXNG_HOST}/status")
+            response = await client.get(
+                f"{SEARXNG_HOST}/search",
+                params={"q": "healthcheck", "format": "json", "lang": "en", "safesearch": 0},
+            )
             response.raise_for_status()
             data = response.json()
-        
-        text = f"""# SearXNG Status ✓
 
-- **Status**: Healthy
-- **Uptime**: {data.get('uptime', 'N/A')}s
-- **Threads**: {data.get('threads', 'N/A')}
-- **Engines**: {len(data.get('engines', []))} configured
+        engines = len(data.get("results", []))
+        text = """# SearXNG Status ✓
+
+- **Status**: Healthy (search endpoint reachable)
+- **Sample results**: {engines} items returned
 """
         return [TextContent(type="text", text=text)]
-        
+
     except Exception as e:
         logger.error(f"Health check error: {str(e)}", exc_info=True)
         return [TextContent(type="text", text=f"SearXNG unavailable: {str(e)}")]

@@ -80,6 +80,8 @@ spec:
       serviceAccountName: mcp-filesystem
       securityContext:
         fsGroup: 1000
+      nodeSelector:
+        fluxibri.ai/registry-ready: "true"
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -132,7 +134,7 @@ spec:
         - name: workspace
           hostPath:
             path: /home/codeai/fluxibri_core
-            type: Directory
+            type: DirectoryOrCreate
         - name: shared-data
           hostPath:
             path: /tmp/mcp-data

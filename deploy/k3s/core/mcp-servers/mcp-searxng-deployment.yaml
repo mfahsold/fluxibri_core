@@ -71,6 +71,8 @@ spec:
     spec:
       serviceAccountName: mcp-searxng
       restartPolicy: Always
+      nodeSelector:
+        fluxibri.ai/registry-ready: "true"
       containers:
       - name: mcp-searxng
         image: 192.168.1.12:5000/fluxibri/mcp-searxng:latest
@@ -98,7 +100,16 @@ spec:
             command:
             - python
             - -c
-            - import os, httpx; httpx.get(f"{os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')}/status", timeout=10)
+            - |-
+              import os, httpx
+              host = os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')
+              params = {
+                  'q': 'healthcheck',
+                  'format': 'json',
+                  'lang': 'en',
+                  'safesearch': 0,
+              }
+              httpx.get(f"{host}/search", params=params, timeout=10).raise_for_status()
           initialDelaySeconds: 30
           periodSeconds: 60
           timeoutSeconds: 15

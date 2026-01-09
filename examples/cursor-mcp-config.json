@@ -48,6 +48,18 @@
           "-m",
           "mcp_server_sqlite"
         ]
+      },
+      "fluxibri-searxng": {
+        "command": "kubectl",
+        "args": [
+          "exec",
+          "-i",
+          "deployment/mcp-searxng",
+          "--",
+          "python3",
+          "/app/mcp-searxng-server.py"
+        ],
+        "description": "Fluxibri SearXNG - Private local web search (web_search, search_health)"
       }
     }
   }
