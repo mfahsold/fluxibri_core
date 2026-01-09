@@ -128,3 +128,7 @@ updated: 2026-01-09
 ### Documentation root review (2026-01-09)
 - `DOCUMENTATION_CONSISTENCY_AUDIT_2026-01-09.md` contains live audit findings and corrective actions; recommendation: **move to `docs/3_reference/status/`** (status docs area) and add a short root stub linking to the new location for discoverability.
 - `DOCUMENTATION_CONSOLIDATION_PLAN.md` & `DOCUMENTATION_SUMMARY_2026-01-09.md` are redirect stubs pointing to archived copies — keep stubs for link stability.
+
+- ACTION (2026-01-09):  moved to  and root copy archived as  (stub left at repo root for discoverability).
+- ACTION (2026-01-09): \ moved to \ and root copy archived as \ (stub left at repo root for discoverability).
+- ACTION (2026-01-09):  moved to  and root copy archived as  (stub left at repo root for discoverability).
