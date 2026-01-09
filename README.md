@@ -122,7 +122,7 @@ sudo make bootstrap-worker
 - ✅ **Kepler** - Energy monitoring per pod
 - ✅ **Netbird** - Private mesh network
 
-See [Agent Guidelines](AGENTS.md) for full deployment details.
+See [Agent Guidelines](AGENTS_V2.md) for full deployment details.
 
 ---
 
@@ -210,7 +210,7 @@ See [Business Concept](docs/6_business/Fluxibri_Concept.md) for complete service
 ## 🧭 Documentation Navigation
 
 - [Docs Hub](docs/index.md) – canonical navigation
-- [Agent Guidelines](AGENTS.md) – development rules and workflows
+- [Agent Guidelines](AGENTS_V2.md) – development rules and workflows
 - [Cluster State](deploy/k3s/CLUSTER_STATE.md) – current infrastructure status
 
-Contributions must follow [AGENTS.md](AGENTS.md) (front matter, changelog updates, `make precommit`).
+Contributions must follow [AGENTS_V2.md](AGENTS_V2.md) (front matter, changelog updates, `make precommit`).

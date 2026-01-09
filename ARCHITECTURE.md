@@ -266,7 +266,7 @@ http://192.168.1.237:52415/v1/models
 
 **Architects:**
 - **ARCHITECTURE.md** (this file) — Cluster topology, services, APIs
-- [AGENTS.md](AGENTS.md) — Agent guidelines, integration patterns
+- [AGENTS_V2.md](AGENTS_V2.md) — Agent guidelines, integration patterns
 - [CHANGELOG.md](CHANGELOG.md) — Version history and breaking changes
 
 ### Quick Reference

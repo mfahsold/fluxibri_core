@@ -57,7 +57,7 @@ bash scripts/onboard.sh  # Automated setup
 **Operating?** See [OPERATE.md](docs/OPERATE.md)
 
 **Architecture & Concepts:** [ARCHITECTURE.md](ARCHITECTURE.md)  
-**AI Agents (Copilot/Claude):** [AGENTS.md](AGENTS.md)
+**AI Agents (Copilot/Claude):** [AGENTS_V2.md](../AGENTS_V2.md) ✅ CANONICAL
 
 ---
 
@@ -67,7 +67,7 @@ Browse by use case: [docs/index.md](docs/index.md)
 ```
 
 **Changes:**
-- ❌ DELETE: `AGENTS_V2.md` (fold into AGENTS.md)
+- ✅ COMPLETED: `AGENTS.md` archived (AGENTS_V2.md is canonical)
 - ❌ DELETE: `docs/README.md` (redundant with docs/index.md)
 - ✅ KEEP: Clear 3-verb structure (Deploy, Develop, Operate)
 

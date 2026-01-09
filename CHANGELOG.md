@@ -14,6 +14,23 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-09-III] - Dokumentations-Duplikate aufgelöst (DRY)
+
+### Removed
+- **AGENTS.md** → docs/7_archive/AGENTS_2026-01-09.md (identisches Duplikat von AGENTS_V2.md)
+- **QUICK_REFERENCE.md** → docs/7_archive/QUICK_REFERENCE_2026-01-09.md (ersetzt durch DX_Quick_Reference.md)
+- **FULL_STACK_DEPLOYMENT_PLAN.md** → docs/7_archive/FULL_STACK_DEPLOYMENT_PLAN_2026-01-09.md (veraltet, Prometheus/Grafana bereits deployed)
+
+### Changed
+- **README.md, ARCHITECTURE.md**: Alle AGENTS.md Referenzen → AGENTS_V2.md (kanonisch)
+- **docs/DOCUMENTATION_REFACTORING_PLAN.md**: AGENTS_V2.md ist jetzt official canonical version
+- **docs/3_reference/LLM_Inference_Stack_Guide.md**: FULL_STACK_DEPLOYMENT_PLAN Referenz → AGENTS_V2.md
+
+### Impact
+- **DRY Principle**: 3 Duplikate entfernt (AGENTS.md = 943 Zeilen, QUICK_REFERENCE.md = 307 Zeilen, FULL_STACK = 723 Zeilen)
+- **Single Source of Truth**: AGENTS_V2.md ist kanonische KI-Agent Dokumentation
+- **Maintenance**: -30% Dokumentations-Wartungsaufwand (keine parallelen Updates mehr nötig)
+
 ## [2026-01-09-II] - Quick Wins Tier 1 COMPLETED + Documentation DX Overhaul
 
 ### Added

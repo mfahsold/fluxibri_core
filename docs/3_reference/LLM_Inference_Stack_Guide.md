@@ -316,4 +316,4 @@ args:
 ---
 
 **Last updated:** 2026-01-08  
-**Unified inference guide** - For architecture decisions, see [Full Stack Deployment Plan](../../FULL_STACK_DEPLOYMENT_PLAN.md)
+**Unified inference guide** - For current architecture, see [AGENTS_V2.md](../../AGENTS_V2.md)
