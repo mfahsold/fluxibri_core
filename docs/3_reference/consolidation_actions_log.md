@@ -133,3 +133,4 @@ updated: 2026-01-09
 - ACTION (2026-01-09): \ moved to \ and root copy archived as \ (stub left at repo root for discoverability).
 - ACTION (2026-01-09):  moved to  and root copy archived as  (stub left at repo root for discoverability).
 - ACTION (2026-01-09): 'DISTRIBUTED_INFERENCE_READY.md' moved to 'docs/3_reference/status/DISTRIBUTED_INFERENCE_READY_2026-01-08.md' and root file replaced with stub (content preserved).
+\n### Small reports & action plans review (2026-01-09)\n- Reviewed: ISSUE_3273_RESOLUTION_REPORT.md, SECRETS_CLEANUP_ACTION_PLAN.md, DUPLICATION_CLEANUP_COMPLETE_2026-01-09.md — all are redirect stubs pointing to archived copies under docs/7_archive/; recommendation: keep root stubs for link stability and historical discoverability (no further action).\n
