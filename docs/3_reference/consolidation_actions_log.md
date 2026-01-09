@@ -113,3 +113,5 @@ updated: 2026-01-09
 
 ### Cluster audit archival (2026-01-09)
 - ./CLUSTER_AUDIT_RESULTS_2026-01-09.md → archived to docs/7_archive/status/CLUSTER_AUDIT_RESULTS_2026-01-09_archived_2026_01_09.md (short status added to docs/3_reference/status/CLUSTER_AUDIT_SUMMARY_2026-01-09.md)
+- ./CLUSTER_STATUS_2026_01_05.md → promoted to `CLUSTER_STATUS.md` (root canonical cluster status; historical snapshot kept in docs/7_archive/)
+- ./CHANGELOG.md → restored from archive as the canonical changelog in root (full changelog copied from docs/7_archive/CHANGELOG_archived_2026_01_09.md)
