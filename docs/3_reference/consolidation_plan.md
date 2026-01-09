@@ -1,9 +1,15 @@
+---
+title: "Consolidation plan for duplicate-title groups"
+summary: "Proposed canonical files and actions to consolidate duplicate-title groups."
+updated: 2026-01-09
+---
+
 # Consolidation plan for duplicate-title groups
 
 This file lists duplicate title groups and a proposed canonical file for each.
 Follow-up actions: pick canonical, merge unique content into canonical, archive duplicates with a stub.
 
-## ## Options
+## Options
 **Proposed canonical:** `./docs/3_reference/generated/cli/fluxibri_install.md`
 
 **Files:**
@@ -64,7 +70,7 @@ Follow-up actions: pick canonical, merge unique content into canonical, archive 
 
 **Action:** Merge unique content from duplicates into canonical, then replace duplicates with a short stub redirecting to the canonical.
 
-## # Overview
+## Overview
 **Proposed canonical:** `./docs/2_how-to/guides/FluxiCollab.md`
 
 **Files:**

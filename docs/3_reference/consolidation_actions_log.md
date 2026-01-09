@@ -1,3 +1,9 @@
+---
+title: "Consolidation actions log (auto-applied)"
+summary: "Log of auto-applied consolidation actions (archived duplicates and stub replacements)."
+updated: 2026-01-09
+---
+
 # Consolidation actions log (auto-applied)
 
 **Timestamp:** 2026-01-09T19:53:20.357738Z

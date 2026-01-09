@@ -1,3 +1,9 @@
+---
+title: "Auto-created stubs report"
+summary: "List of placeholder stubs auto-generated to satisfy unresolved internal links."
+updated: 2026-01-09
+---
+
 # Auto-created stubs report
 
 Created 28 stubs
