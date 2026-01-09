@@ -34,7 +34,7 @@ updated: 2026-01-06
 | `BARE_METAL_OPTIMIZATION_RESULTS_archived_2026_01_06.md` | Performance benchmarks, health results | 550+ | ✅ |
 | `BARE_METAL_OPTIMIZATION_VALIDATION_PLAN_archived_2026_01_06.md` | Post-optimization validation plan | 400+ | ✅ |
 | `BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE_archived_2026_01_06.md` | IaC operationalization | 500+ | ✅ |
-| `CLUSTER_STATUS_2026_01_05_archived_2026_01_06.md` | Cluster health & performance snapshot | 600+ | ✅ |
+| `CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md` | Cluster health & performance snapshot | 600+ | ✅ |
 | `CLUSTER_BENCHMARK_2026_01_04_archived_2026_01_06.md` | Initial benchmarking results | 400+ | ✅ |
 | `CLUSTER_OS_OPTIMIZATION_STATUS_archived_2026_01_06.md` | OS optimization status | 300+ | ✅ |
 | `PASSWORDLESS_SSH_STATUS_archived_2026_01_06.md` | SSH configuration status | 200+ | ✅ |
@@ -159,7 +159,7 @@ See [docs/3_reference/Bare_Metal_Optimization_Guide.md](docs/3_reference/Bare_Me
 
 ### For Operations/SREs
 1. **Start Here:** [Quick Start Guide](docs/2_how-to/Bare_Metal_Optimization_Quick_Start.md)
-2. **Monitor Status:** [Cluster Status Report](CLUSTER_STATUS_2026_01_05.md)
+2. **Monitor Status:** [Cluster Status Report](docs/7_archive/CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md)
 3. **Deploy:** `bash scripts/ops/deploy-bare-metal-iac.sh`
 4. **Check Health:** `bash scripts/ops/bare-metal-monitoring.sh health-check`
 
@@ -177,7 +177,7 @@ See [docs/3_reference/Bare_Metal_Optimization_Guide.md](docs/3_reference/Bare_Me
 
 ### For Project Managers/Stakeholders
 1. **Executive Summary:** [Operationalization Complete](BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md)
-2. **Project Status:** [Cluster Status Report](CLUSTER_STATUS_2026_01_05.md)
+2. **Project Status:** [Cluster Status Report](docs/7_archive/CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md)
 3. **Performance Results:** [Performance Results](BARE_METAL_OPTIMIZATION_RESULTS.md)
 
 ---
@@ -374,7 +374,7 @@ Operational Hours:    Automated monitoring saves ~10 hours/month
 **Network Optimization**
 - Reference: [Technical Guide - Layer 4](docs/3_reference/Bare_Metal_Optimization_Guide.md#network-stack)
 - Monitoring: [bare-metal-monitoring.sh - network-latency](scripts/ops/bare-metal-monitoring.sh#L280)
-- Status: [Cluster Status - Network Performance](CLUSTER_STATUS_2026_01_05.md#network-performance)
+- Status: [Cluster Status - Network Performance](docs/7_archive/CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md#network-performance)
 
 **Monitoring & Alerts**
 - IaC: [Operationalization Guide - CronJobs](docs/5_development/Bare_Metal_Operationalization_IaC.md#cronjobs)
@@ -406,7 +406,7 @@ Operational Hours:    Automated monitoring saves ~10 hours/month
 
 ### Pre-Deployment
 - [ ] Read documentation appropriate for your role
-- [ ] Review cluster status: [Cluster Status Report](CLUSTER_STATUS_2026_01_05.md)
+- [ ] Review cluster status: [Cluster Status Report](docs/7_archive/CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md)
 - [ ] Understand optimization layers: [Technical Guide](docs/3_reference/Bare_Metal_Optimization_Guide.md)
 
 ### Deployment
@@ -456,7 +456,7 @@ Operational Hours:    Automated monitoring saves ~10 hours/month
 | Technical details | Reference Guide | `docs/3_reference/Bare_Metal_...` |
 | Navigation | Complete Index | `docs/1_tutorials/Bare_Metal_...` |
 | Monitoring | CronJob logs | `kubectl logs -n kube-system` |
-| Performance | Status Report | `CLUSTER_STATUS_2026_01_05.md` |
+| Performance | Status Report | `docs/7_archive/CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md` |
 | IaC Help | Operationalization | `docs/5_development/Bare_Metal_...` |
 
 ---

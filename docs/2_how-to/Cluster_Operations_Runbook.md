@@ -14,11 +14,11 @@ updated: 2026-01-09
 
 **New to Fluxibri cluster operations?** Start here:
 
-1. [Canonical Developer Experience (DX)](../dev/DX_Quick_Reference.md) - `kubectl` access, deploy patterns
-2. [Cluster Architecture Overview](../../4_explanation/Architecture.md) - Understand what you're managing
+1. [Canonical Developer Experience (DX)](dev/DX_Quick_Reference.md) - `kubectl` access, deploy patterns
+2. [Cluster Architecture Overview](../ARCHITECTURE.md) - Understand what you're managing
 3. [Monitoring & Health Checks](#-health-checks--monitoring) (section below) - Know what healthy looks like
 
-**For onboarding:** See [Developer Onboarding Guide](../dev/Developer_Onboarding.md)
+**For onboarding:** See [Developer Onboarding Guide](dev/Developer_Onboarding.md)
 
 ---
 
@@ -135,7 +135,7 @@ kubectl describe nodes | grep -A 5 "Allocated resources"
 **If resource usage is high:**
 - See [Resource Exhaustion](#resource-exhaustion) for remediation
 - Check for new workloads that weren't there yesterday
-- Review [Capacity Planning Guide](../4_explanation/Capacity_Planning.md)
+- Review [Performance Baseline & Capacity Planning](../3_reference/PERFORMANCE_BASELINE.md)
 
 ### Kepler Energy Monitoring
 
@@ -572,12 +572,12 @@ kubectl get nodes
 | Topic | Document |
 |-------|----------|
 | Quick reference commands | [DX Quick Reference](../dev/DX_Quick_Reference.md) |
-| Architecture overview | [AGENTS_V2.md](../../../AGENTS_V2.md) |
-| Monitoring setup | [Prometheus & Grafana](../DISTRIBUTED_MONITORING_SETUP.md) |
-| Energy monitoring | [Kepler Energy Guide](../4_explanation/Energy_Efficiency.md) |
-| Build & deploy | [Build Guide](../DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md) |
-| Troubleshooting | [Troubleshooting Guide](../TROUBLESHOOTING.md) |
-| Cluster state | [CLUSTER_STATE.md](../../../deploy/k3s/CLUSTER_STATE.md) |
+| Architecture overview | [AGENTS_V2.md](../../AGENTS_V2.md) |
+| Monitoring setup | [Prometheus & Grafana](ops/Metrics_Monitoring_Quick_Start.md) |
+| Energy monitoring | [Kepler Energy Guide](../4_explanation/Energy_Efficiency_Design.md) |
+| Build & deploy | [Build Guide](../3_reference/Multi_Arch_Build_Complete_Reference.md) |
+| Troubleshooting | [Troubleshooting Guide](ops/Service_Troubleshooting_Quick_Start.md) |
+| Cluster state | [CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
 
 ---
 

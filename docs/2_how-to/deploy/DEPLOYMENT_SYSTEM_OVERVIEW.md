@@ -250,9 +250,9 @@ docs/5_development/
 4. Review: [SOTA Compliance Checklist](docs/2_how-to/deploy/Developer_Deployment_Guide.md#phase-8-sota-compliance-checklist)
 
 **For DevOps/SRE:**
-1. Review: [Production Readiness Audit](docs/5_development/PRODUCTION_READINESS_AUDIT.md)
+1. Review: [Production Readiness Audit](../../5_development/PRODUCTION_READINESS_AUDIT.md)
 2. Implement: [Hetzner Backup Integration](docs/5_development/HETZNER_BACKUP_INTEGRATION.md)
-3. Monitor: [Resource Management Audit](docs/5_development/RESOURCE_MANAGEMENT_AUDIT.md)
+3. Monitor: [Resource Management Audit](../../5_development/RESOURCE_MANAGEMENT_AUDIT.md)
 
 **For CI/CD Engineers:**
 1. Setup: [GitHub Actions CI/CD](docs/2_how-to/deploy/GitHub_Actions_CI_CD.md)

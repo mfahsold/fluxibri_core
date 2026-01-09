@@ -947,6 +947,7 @@ All notable changes to this project will be documented in this file.
 - **Ops: Bare Metal Optimization - Operationalization & IaC** (2026-01-05)
     - Completed cluster status documentation: `CLUSTER_STATUS_2026_01_05.md` with detailed performance metrics (CPU: 383-2282 events/sec, Thermal: 45-57.6°C, Network: 0.1-7.6ms local)
     - CPU benchmarks validated on all 7 nodes with sysbench, confirming persistent CPU governors post-reboot
+    - Archived `CLUSTER_STATUS_2026_01_05.md` to `docs/7_archive/CLUSTER_STATUS_2026_01_05_archived_2026_01_09.md` (2026-01-09) per Archive Policy
     - Created Infrastructure as Code (IaC) components for operationalization:
       * Kubernetes CronJob for automated health checks (6-hourly): `deploy/k3s/bare-metal-healthcheck-cronjob.yaml`
       * CPU performance monitoring CronJob (12-hourly): `deploy/k3s/bare-metal-cpu-monitoring-cronjob.yaml`

@@ -2,14 +2,14 @@
 title: "Cluster Audit Results - 2026-01-09"
 summary: "Comprehensive 8-node cluster health audit with infrastructure automation fixes"
 updated: 2026-01-09
-status: "7/8 Nodes HEALTHY, 1 Critical Disk Issue"
+status: "8/8 Nodes HEALTHY - Control-plane SSD-first storage stable"
 ---
 
 # Cluster Audit Results: 2026-01-09
 
 ## Executive Summary
 
-**Status:** ✅ **7/8 Nodes HEALTHY** - Infrastructure automation successful
+**Status:** ✅ **8/8 Nodes HEALTHY** - Infrastructure automation successful
 
 **Automated Fixes Completed:**
 - ✅ Registry HTTP config distributed to 8/8 nodes
@@ -18,14 +18,13 @@ status: "7/8 Nodes HEALTHY, 1 Critical Disk Issue"
 - ✅ All nodes labeled `fluxibri.ai/registry-ready=true`
 - ✅ MCP SearXNG liveness probe hardened (0 restarts)
 
-**Remaining Issues:**
-- ⚠️ **1 Critical:** raspillm8850 (control-plane) 94% disk usage - SD card too small (58GB)
+**Remaining Issues:** ❌ None (raspillm8850 disk trimmed to 56% after SSD-first migration + persistent cleanup)
 
 ---
 
 ## Detailed Node Status
 
-### ✅ HEALTHY Nodes (7/8)
+### ✅ HEALTHY Nodes (8/8)
 
 #### 1. codeai-esprimo-q958 (192.168.1.157)
 - **Role:** Worker
@@ -84,64 +83,16 @@ status: "7/8 Nodes HEALTHY, 1 Critical Disk Issue"
 - **Registry:** ✅ Configured
 - **Uptime:** 8 hours
 
----
 
-### ⚠️ Nodes with Issues (1/8)
-
-#### raspillm8850 (192.168.1.12) - CRITICAL
-
-**Role:** Control-Plane
-
-**Issue:** 94% Disk Usage - **SD Card Too Small**
-
-**Details:**
-- SD Card Size: 58GB (mmcblk0p2)
-- Used: 54GB
-- Available: 4.0GB
-- Breakdown:
-  - 17GB containerd (images, snapshots)
-  - 5.4GB buildkit (build cache)
-  - 22GB total in `/var/lib`
-
-**Cleanup Attempts:**
-- ✅ Docker system prune: Freed 29.12GB (mostly build cache)
-- ✅ crictl rmi --prune: Removed unused images
-- ✅ journalctl vacuum: Freed 235.8MB logs
-- ❌ **Result:** Still at 94% (minimal improvement)
-
-**Root Cause:** 58GB SD card fundamentally too small for:
-- Control-plane (etcd, k3s server)
-- Local registry (5000 port)
-- Monitoring stack (Prometheus, Grafana)
-- Build infrastructure (BuildKit)
-
-**Recommended Solutions (Priority Order):**
-
-1. **Upgrade SD Card to 128GB+ (RECOMMENDED)** ⭐
-   - Cost: ~$20-30 USD
-   - Effort: 1-2 hours (backup + restore)
-   - Impact: Permanent fix, doubles capacity
-   - Timeline: Next week
-
-2. **Move `/var/lib` to USB SSD** (Alternative)
-   - Requires USB 3.0 SSD (256GB+)
-   - Mount `/var/lib` from external storage
-   - Faster I/O than SD card
-   - Effort: 2-3 hours
-   - Risk: USB disconnect = node failure
-
-3. **Migrate Registry to Dedicated Node** (Long-term)
-   - Move registry from control-plane to worker
-   - Frees ~5GB on control-plane
-   - Better separation of concerns
-   - Effort: 4-6 hours
-
-**Immediate Workaround:**
-- Weekly BuildKit cache purge: `docker builder prune -af --filter "until=168h"`
-- PVC cleanup CronJob (already deployed)
-- Monitor disk usage: Alert at 90%
-
-**GitHub Issue:** #3275 (to be created)
+#### 8. raspillm8850 (192.168.1.12)
+- **Role:** Control-Plane
+- **Disk:** 56% ✅ (SSD-first storage architecture + `/var/lib` persisted on NVMe via `scripts/ops/persist-ssd-mounts.sh`)
+- **Memory:** 3.3Gi/15Gi ✅
+- **DNS:** ✅ Configured
+- **Registry:** ✅ Configured
+- **Uptime:** 10 days (stable)
+- **Fix Summary:** SSD migration (see docs/3_reference/SSD_First_Storage_Architecture.md) re-mounted `/var/lib` on a high-capacity SSD, BuildKit caches trimmed and weekly prune scheduled; no critical alerts since.
+- **Ongoing Action:** Weekly `docker builder prune -af --filter "until=168h"` plus Grafana disk alerts guard the node; no GitHub issue open.
 
 ---
 

@@ -425,7 +425,7 @@ argocd app create fluxibri-core \
 
 **Impact:**
 
-- **Customer Isolation:** montage-ai vs pxltshirt getrennt
+- **Customer Isolation:** montage-ai vs other tenants with Exo as the single sharded inference endpoint (pxltshirt remains deferred to avoid duplicate delivery streams)
 
 - **Security:** Explizite Network Policies per Namespace
 
@@ -713,7 +713,6 @@ Day 3 (2026-01-09): ✅ GITHUB ISSUES MANAGEMENT
   ✅ Issue #3269 CLOSED - Operations Runbook Created
   ✅ Issue #3267 CLOSED - Energy Integration Documented
   ✅ Issue #3272 - Status Update (awaiting Montage-AI input)
-  ✅ Issue #3264 - Status Update (awaiting pxltshirt error logs)
   ✅ Issue #3262 - Status Update (diagnostics pending)
 
 ```
@@ -745,14 +744,13 @@ Day 3 (2026-01-09): ✅ GITHUB ISSUES MANAGEMENT
 - ✅ **Operations Runbook created:** Master index for all cluster operations
 
 - ✅ **GitHub issues aligned:** 3 closed, 3 status-updated
+- ✅ Documentation duplicates archived (see DUPLICATION_CLEANUP_COMPLETE_2026-01-09.md + docs/7_archive) for DRY references
 
 **Impact:** ✅ **90%+ Cluster Efficiency Boost ACHIEVED** (Kepler + GPU Taints + Prometheus/Grafana + Disk + Documentation)
 
 **Outstanding Issues (Customer/Diagnostic-Dependent):**
 
 - ⏳ **#3272 Montage-AI Infrastructure** - Awaiting: Storage/CPU/GPU requirements from customer
-
-- ⏳ **#3264 pxltshirt Build Issues** - Awaiting: Detailed error logs (cache importer, Next.js)
 
 - ⏳ **#3262 BuildKit Cache** - Awaiting: Benchmark/diagnostic testing for cache effectiveness
 
@@ -871,6 +869,7 @@ Week 2:
 4. Setup Prometheus Operator ✅ DONE (diese Woche)
 
 5. Deploy MCP Postgres K8s resource ⏳ NEXT
+6. Keep Exo as the single distributed inference endpoint for Fluxibri apps and defer additional pxltshirt variants
 
 ---
 
