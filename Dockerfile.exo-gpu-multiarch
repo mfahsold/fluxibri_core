@@ -1,0 +1,151 @@
+# Multi-arch Exo with GPU support (ROCm + CUDA)
+# Platforms: linux/amd64 (ROCm), linux/arm64 (NVIDIA Jetson CUDA)
+# 
+# Build with buildx:
+#   docker buildx build --file Dockerfile.exo-gpu-multiarch \
+#     --platform linux/amd64,linux/arm64 \
+#     --tag 192.168.1.12:5000/fluxibri/exo-gpu:latest \
+#     --push .
+#
+# Created: 2026-01-09
+
+# Base stage: Common for all architectures
+FROM python:3.13-slim AS base
+
+WORKDIR /app
+
+# System dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ca-certificates curl build-essential && \
+    rm -rf /var/lib/apt/lists/*
+
+# Clone exo
+RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
+
+# Upgrade pip
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip
+
+# Install base dependencies (common for CPU and GPU)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+        aiohttp==3.11.11 \
+        tqdm>=4.67.1 \
+        pillow>=11.1.0 \
+        numpy>=2.2.2 \
+        jinja2>=3.1.5 \
+        requests>=2.32.3 \
+        pydantic-settings>=2.8.1 \
+        colorama>=0.4.6 \
+        safetensors>=0.5.4 \
+        greenlet>=3.2.4 \
+        huggingface-hub>=0.33.4 \
+        psutil>=7.0.0 \
+        loguru>=0.7.3 \
+        textual>=5.3.0 \
+        anyio==4.11.0 \
+        bidict>=0.23.1 \
+        transformers \
+        accelerate \
+        peft \
+        tinygrad \
+        fastapi \
+        uvicorn \
+        pydantic
+
+# AMD64 ROCm stage
+FROM base AS amd64-gpu
+
+# Install ROCm-enabled PyTorch
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.2
+
+# ROCm environment
+ENV ROCM_PATH=/opt/rocm
+ENV HSA_OVERRIDE_GFX_VERSION=11.0.0
+ENV TINYGRAD_GPU=1
+
+# ARM64 CUDA stage (NVIDIA Jetson)
+FROM base AS arm64-gpu
+
+# Install CUDA-enabled PyTorch for Jetson (aarch64)
+# Note: Use PyTorch prebuilt wheels for Jetson
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+
+# CUDA environment
+ENV CUDA_HOME=/usr/local/cuda
+ENV PATH="${CUDA_HOME}/bin:${PATH}"
+ENV LD_LIBRARY_PATH="${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}"
+ENV TINYGRAD_GPU=1
+
+# Final stage: Merge and finalize
+FROM ${TARGETARCH}-gpu AS final
+
+# Install MLX (CPU fallback for non-Apple Silicon)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+    "mlx[cpu]>=0.30.1" \
+    "mlx-lm>=0.28.3" \
+    "tiktoken>=0.12.0"
+
+# Install tiktoken encodings offline
+RUN mkdir -p /encodings && \
+    python -c "import urllib.request; urllib.request.urlretrieve('https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken', '/encodings/o200k_base.tiktoken')"
+
+# Install Rust toolchain for pyo3 bindings
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Build and install pyo3 bindings
+RUN --mount=type=cache,target=/root/.cargo/registry \
+    --mount=type=cache,target=/root/.cargo/git \
+    --mount=type=cache,target=/app/rust/exo_pyo3_bindings/target \
+    pip install maturin && \
+    cd /app/rust/exo_pyo3_bindings && \
+    maturin build --release --out /tmp/wheels && \
+    pip install /tmp/wheels/*.whl
+
+# Install exo package
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -e .
+
+# Patch multiprocessing context bug (Python 3.13 compatibility)
+RUN python - <<'PY'
+from pathlib import Path
+
+path = Path("/app/src/exo/main.py")
+data = path.read_text()
+needle = 'mp.set_start_method("spawn")'
+replacement = (
+    'if mp.get_start_method(allow_none=True) != "spawn":\n'
+    '        try:\n'
+    '            mp.set_start_method("spawn")\n'
+    '        except RuntimeError:\n'
+    '            pass  # Context already set\n'
+)
+
+if needle in data:
+    path.write_text(data.replace(needle, replacement))
+    print("Multiprocessing context fix applied")
+else:
+    print("No set_start_method call found; no patch applied")
+PY
+
+# Environment configuration
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app/src
+ENV LOGURU_LEVEL=INFO
+ENV LOGURU_FORMAT="<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>"
+ENV EXO_LOG=/dev/stdout
+ENV HF_HOME=/models/huggingface
+ENV TIKTOKEN_ENCODINGS_BASE=/encodings
+ENV DASHBOARD_DIR=/app/dashboard
+ENV RUST_LOG=info
+
+EXPOSE 8000 8001 9090 52415
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD python -c "import sys; sys.path.insert(0, '/app/src'); import exo; import mlx; print('✓ Exo + MLX OK'); sys.exit(0)" || exit 1
+
+CMD ["python", "-m", "exo", "-vv"]
