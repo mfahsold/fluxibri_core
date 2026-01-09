@@ -4,11 +4,9 @@ summary: "Quick reference for configuring GitHub Copilot with Fluxibri MCP serve
 updated: 2026-01-09
 ---
 
-# GitHub Copilot — Fluxibri integration
+## GitHub Copilot — Fluxibri integration
 
-This file is a concise, root-level copy of our Copilot configuration guidance to improve discoverability for newcomers and operators.
-
-> Canonical source: `.github/copilot-instructions.md` (kept up-to-date). Use that file for full configuration details and examples.
+This file is a concise, root-level copy of our Copilot configuration guidance to improve discoverability for newcomers and operators. It follows DRY: for full examples see `.github/copilot-instructions.md`.
 
 ## Quick setup (VS Code)
 
@@ -30,6 +28,30 @@ This file is a concise, root-level copy of our Copilot configuration guidance to
   }
 }
 ```
+
+## Smoke test
+
+- Manual stdio smoke test: ensure the MCP server is reachable via `kubectl exec` and responds to JSON-RPC:
+
+```bash
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
+  kubectl exec -i deployment/mcp-filesystem -- node dist/index.js /workspace
+```
+
+- Quick Copilot smoke: open a file in a workspace inside VSCode and ask Copilot to complete or explain a function; if workspace-aware completions appear, connectivity is working.
+
+## Troubleshooting & common errors
+
+- No suggestions / disconnected: Verify `kubectl exec` works (see manual stdio smoke test). Ensure VSCode Copilot extension has the MCP server registered under `github.copilot.advanced.mcp` and points to the correct `deployment/mcp-filesystem`.
+- Permission or kubeconfig errors: Ensure your kubeconfig is valid and has permissions for `exec`; use the canonical kubeconfig fetch: `ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | sed ... > ~/.kube/config`.
+- Extension not installing: `code --install-extension GitHub.copilot` and restart VSCode.
+- If the manual stdio test returns errors, inspect router logs: `kubectl logs -l app=mcp-router` and filesystem server logs: `kubectl logs -l app=mcp-filesystem`.
+
+## Useful commands
+
+- Install Copilot extension: `code --install-extension GitHub.copilot`
+- Manual stdio test (see above): `kubectl exec` + JSON-RPC example
+
 
 ## Useful links
 

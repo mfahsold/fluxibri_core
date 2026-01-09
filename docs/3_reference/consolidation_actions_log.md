@@ -119,3 +119,5 @@ updated: 2026-01-09
 ### Agent instruction additions (2026-01-09)
 - ./COPILOT_INSTRUCTIONS.md → added root-level quick reference (canonical: `.github/copilot-instructions.md`).
 - ./CLAUDE_INSTRUCTIONS.md → added root-level quick reference (canonical: `docs/2_how-to/integrate/Claude_Router_Setup.md`).
+- ./COPILOT_INSTRUCTIONS.md → expanded with smoke tests and troubleshooting bullets (2026-01-09).
+- ./AGENTS.md, ./docs/index.md → added discoverability pointers to root quickrefs (2026-01-09).

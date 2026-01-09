@@ -21,7 +21,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 | **📡 MCP Deployment** | [MCP_SOTA_Open_Source_Deployment.md](2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md) | ✅ Complete |
 | **🗄️ MCP Postgres** | [MCP_POSTGRES_SERVER_DEPLOYMENT.md](3_reference/MCP_POSTGRES_SERVER_DEPLOYMENT.md) | ✅ NEW (2026-01-09) |
 
-> **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS.md](../AGENTS.md) for complete architecture and workflows
+> **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS.md](../AGENTS.md) for complete architecture and workflows — for immediate agent setup see `COPILOT_INSTRUCTIONS.md` and `CLAUDE_INSTRUCTIONS.md` (root quickrefs).
 
 > **For New Developers:** Start with [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) (15-minute setup)
 

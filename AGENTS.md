@@ -281,6 +281,8 @@ Configuration: Single router URL for all agents
 Backend: Official Anthropic MCP servers
 Authentication: None (internal cluster, trusted network)
 Scaling: Independent per-server (each runs in own pods)
+
+**Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `COPILOT_INSTRUCTIONS.md` (GitHub Copilot) and `CLAUDE_INSTRUCTIONS.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/Claude_Router_Setup.md`.
 ```
 
 ### Available MCP Server Tools

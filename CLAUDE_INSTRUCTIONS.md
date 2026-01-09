@@ -4,7 +4,7 @@ summary: "Quick reference for configuring Anthropic Claude (Cline) with Fluxibri
 updated: 2026-01-09
 ---
 
-# Claude / Cline — Fluxibri integration
+## Claude / Cline — Fluxibri integration
 
 This file summarizes our Claude-specific guidance and points to the canonical how-to for router setup and Cline configuration.
 
@@ -22,7 +22,7 @@ npm install -g @musistudio/claude-code-router
 
 - Cline (Claude VS Code extension) MCP settings location:
 
-```
+```text
 ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json
 ```
 
