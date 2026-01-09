@@ -157,6 +157,7 @@ All notable changes to this project will be documented in this file.
 - **Deprecated Scripts** → `scripts/archive/deprecated_2026_01_09/`
   - `build-mcp-gateway.sh`, `build-mcp-gateway-remote.sh`
   - *Reason:* MCP HTTP gateway replaced by Kubernetes stdio transport (SOTA 2026); direct `kubectl exec` now canonical
+- **Cluster Audit 2025-12-15** → `docs/7_archive/CLUSTER_AUDIT_2025-12-15_archived_2026_01_09.md` (archived - superseded by `CLUSTER_AUDIT_RESULTS_2026-01-09.md`)
 
 ### Fixed
 - Resolved 60+ markdown lint warnings in docs (table styling, list spacing)

@@ -186,7 +186,7 @@ status: "8/8 Nodes HEALTHY - Control-plane SSD-first storage stable"
 ## Recommendations
 
 ### Immediate (This Week)
-1. ✅ **Migrate raspillm8850 to SSD-First Architecture** - CRITICAL [Issue #3275](https://github.com/mfahsold/fluxibri_core/issues/3275)
+1. ✅ **Migrate raspillm8850 to SSD-First Architecture** (Issue #3275)
    - Mount 512GB USB SSD at `/var/lib` (control-plane)
    - Cost: ~$50-60 (NVMe USB SSD)
    - Timeline: Week 1 (30 minutes downtime)

@@ -1,15 +1,13 @@
 ---
-title: "Fluxibri Cluster Audit"
-summary: "Vollständige Analyse des K3s Clusters mit Empfehlungen zur Optimierung"
-updated: 2025-12-15
+title: "Fluxibri Cluster Audit (moved)"
+summary: "This audit has been archived. For the latest audit results see CLUSTER_AUDIT_RESULTS_2026-01-09.md"
+updated: 2026-01-09
 ---
 
-# Fluxibri Cluster Audit - 15. Dezember 2025
+This audit was archived and moved to `docs/7_archive/CLUSTER_AUDIT_2025-12-15_archived_2026_01_09.md` per the project's archive policy.
 
-## 1. Node Inventar
+For the most recent cluster audit results see: `CLUSTER_AUDIT_RESULTS_2026-01-09.md`.
 
-| Node                             | IP            | Status     | CPU | RAM  | GPU                    | Arch  | Rolle               |
-| -------------------------------- | ------------- | ---------- | --- | ---- | ---------------------- | ----- | ------------------- |
 | **raspillm8850**                 | 192.168.1.12  | ✅ Ready    | 4   | 16GB | -                      | arm64 | **Control Plane**   |
 | **pi-worker-1**                  | 192.168.1.17  | ✅ Ready    | 4   | 16GB | -                      | arm64 | Worker              |
 | **codeaijetson-desktop**         | 192.168.1.15  | ✅ Ready    | 6   | 8GB  | Jetson (8GB)           | arm64 | Worker (Jetson)     |
