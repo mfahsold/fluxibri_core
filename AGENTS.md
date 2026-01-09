@@ -11,6 +11,8 @@ version: "2.0.0"
 
 This document is the **canonical reference** for all AI/LLM agents working on Fluxibri.
 
+**Architecture:** For conceptual diagrams and cluster topology snapshots, see `ARCHITECTURE.md` (kept as a core document alongside `README.md`).
+
 ---
 
 > Live cluster state (nodes, IPs, endpoints): see deploy/k3s/CLUSTER_STATE.md. Do not duplicate this data elsewhere; link to that file.

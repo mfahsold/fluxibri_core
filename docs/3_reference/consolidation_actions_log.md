@@ -29,6 +29,10 @@ updated: 2026-01-09
 - ./SECRETS_CLEANUP_ACTION_PLAN.md → archived to docs/7_archive/SECRETS_CLEANUP_ACTION_PLAN_archived_2026_01_09.md
 - ./file.md → archived to docs/7_archive/file_archived_2026_01_09.md
 
+### ARCHITECTURE.md — retained as core document (2026-01-09)
+- Decision: Keep `ARCHITECTURE.md` in root as a core document (same status as `README.md`) and link to it from `AGENTS.md` and `README.md` to improve discoverability.
+- Rationale: `ARCHITECTURE.md` contains canonical conceptual diagrams and cluster topology useful for operators and architects.
+
 
 - ./docs/3_reference/generated/cli/fluxibri_self-check.md → archived to docs/7_archive/auto_archive_2026-01-09_consolidation/fluxibri_self-check.md_archived_2026-01-09.md (canonical: ./docs/3_reference/generated/cli/fluxibri_install.md, was_stub=False, lines=31)
 - ./docs/3_reference/generated/cli/fluxibri_api.md → archived to docs/7_archive/auto_archive_2026-01-09_consolidation/fluxibri_api.md_archived_2026-01-09.md (canonical: ./docs/3_reference/generated/cli/fluxibri_install.md, was_stub=False, lines=29)
