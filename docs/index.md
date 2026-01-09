@@ -15,7 +15,8 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 | **🤖 Agent Guidelines** | [AGENTS_V2.md](../AGENTS_V2.md) | ✅ Complete |
 | **⚡ Developer Quick Ref** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | ✅ Complete |
 | **🏗️ Build & Deploy** | [BUILD_AND_DEPLOY.md](2_how-to/BUILD_AND_DEPLOY.md) | ✅ NEW (2026-01-09) |
-| **👤 Developer Onboarding** | [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) | ✅ Updated |
+| **� Cluster Operations** | [Cluster_Operations_Runbook.md](2_how-to/Cluster_Operations_Runbook.md) | ✅ NEW (2026-01-09) |
+| **�👤 Developer Onboarding** | [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) | ✅ Updated |
 | **🚀 Quick Wins Roadmap** | [Low_Hanging_Fruits_Analysis_2026.md](3_reference/Low_Hanging_Fruits_Analysis_2026.md) | ✅ Updated |
 | **📡 MCP Deployment** | [MCP_SOTA_Open_Source_Deployment.md](2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md) | ✅ Complete |
 | **🗄️ MCP Postgres** | [MCP_POSTGRES_SERVER_DEPLOYMENT.md](3_reference/MCP_POSTGRES_SERVER_DEPLOYMENT.md) | ✅ NEW (2026-01-09) |
@@ -43,10 +44,18 @@ kubectl apply -k deploy/k3s/core/
 ```
 
 **Next:** See [BUILD_AND_DEPLOY.md](2_how-to/BUILD_AND_DEPLOY.md) for complete workflows.
-# Automated onboarding + setup
-bash scripts/dev-quickstart.sh
 
-# Deploy to cluster
+## 🚀 Common Tasks
+
+### Automated onboarding + setup
+
+```bash
+bash scripts/dev-quickstart.sh
+```
+
+### Deploy to cluster
+
+```bash
 make -C deploy/k3s dev-deploy
 ```
 
