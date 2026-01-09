@@ -22,17 +22,6 @@ prometheusOperator:
     requests:
       cpu: 100m
       memory: 128Mi
-  # Schedule on service/control nodes
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: node.fluxibri.dev/tier
-                operator: In
-                values:
-                  - services
-                  - control
   tolerations:
     - key: fluxibri.dev/deny-models
       operator: Equal

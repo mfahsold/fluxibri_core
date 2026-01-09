@@ -13,6 +13,7 @@ namespace: kube-system
 resources:
   - nodelocaldns.yaml
   - coredns-custom-config.yaml
+  - kube-dns-upstream.yaml
 
 configMapGenerator:
   - name: dns-resilience-scripts

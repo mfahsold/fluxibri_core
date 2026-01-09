@@ -259,7 +259,7 @@ imageVersions:
   python: "3.11-slim"
   
   # Tools
-  kubectl: "bitnami/kubectl:1.31"
+  kubectl: "192.168.1.12:5000/fluxibri/kubectl:v1.31.1"
   git: "alpine/git:2.43.0"
   kaniko: "gcr.io/kaniko-project/executor:v1.23.2"
   

@@ -15,9 +15,9 @@ We're building the **future of responsible AI infrastructure** at the convergenc
 Fluxibri is the **only open-source platform** that combines energy-aware scheduling, self-hosted mesh networking (Netbird), and dual-tier inference (Exo distributed + KubeAI production) in a single integrated stack.
 
 **Read more**:
-- [📄 Business Concept (DE)](docs/6_business/Fluxibri_Concept.md) - Vision, mission, market positioning
+- [📄 Market Positioning](docs/6_business/FLUXIBRI_MARKET_POSITIONING.md) - Vision, mission, competitive landscape
 - [📋 Product Requirements (EN)](docs/6_business/Product_Requirements_Document.md) - Technical vision, roadmap
-- [🔬 Research Summary 2025](docs/5_development/RESEARCH_SUMMARY_2025.md) - State-of-the-art validation
+- [🔬 Market Research 2026](docs/6_business/MARKET_RESEARCH_2026-01.md) - State-of-the-art validation
 
 ---
 
@@ -32,7 +32,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | 🛠 Complete Setup | [docs/2_how-to/quickstart/](docs/2_how-to/quickstart/) |
 | 🔒 Registry TLS + Distributed Build | [docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md](docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md) |
 | 🚀 GPU Inference Deployment | [docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) |
-| 📡 Cluster Status | [OPTIMIZATION_COMPLETE_SUMMARY.md](OPTIMIZATION_COMPLETE_SUMMARY.md) |
+| 📡 Cluster Status | [Cluster Status & Health](deploy/k3s/CLUSTER_STATE.md) |
 
 > **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS_V2.md](AGENTS_V2.md) for complete architecture/workflows, and [DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste commands.
 
@@ -203,7 +203,7 @@ Fluxibri serves **three customer segments** with tailored approaches:
 | **[Assisted Setup](products/assisted-setup/)** | IT teams needing guidance | 2-3 weeks | Consulting (€800-1,400/day) |
 | **[Turnkey](products/turnkey/)** | Organizations without IT resources | Fully managed | Fixed-price projects |
 
-See [Business Concept](docs/6_business/Fluxibri_Concept.md) for complete service descriptions.
+See [Market Positioning](docs/6_business/FLUXIBRI_MARKET_POSITIONING.md) for complete service descriptions.
 
 ---
 

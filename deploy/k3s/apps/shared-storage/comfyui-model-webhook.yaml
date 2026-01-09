@@ -254,6 +254,10 @@ spec:
     spec:
       nodeSelector:
         kubernetes.io/hostname: codeaijetson-desktop
+      tolerations:
+      - key: "gpu"
+        operator: "Exists"
+        effect: "NoSchedule"
       containers:
       - name: webhook
         image: python:3.11-slim

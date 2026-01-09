@@ -7,16 +7,10 @@ metadata:
   name: coredns-custom
   namespace: kube-system
 data:
-  fluxibri.override: |
-    # Add custom host entries for fluxibri.lan domain
-    hosts {
-        192.168.1.16 openwebui.fluxibri.lan
-        192.168.1.16 grafana.fluxibri.lan
-        192.168.1.16 searxng.fluxibri.lan
-        192.168.1.16 kubeai.fluxibri.lan
-        192.168.1.16 n8n.fluxibri.lan
-        192.168.1.16 comfyui.fluxibri.lan
-        192.168.1.16 mcpo.fluxibri.lan
-        192.168.1.16 fluxibri.lan
-        fallthrough
+  resilience.override: |
+    # External DNS forwarders with health checks (keeps CoreDNS resilient).
+    forward . 8.8.8.8 1.1.1.1 192.168.1.1 {
+        policy sequential
+        health_check 10s
+        max_fails 3
     }

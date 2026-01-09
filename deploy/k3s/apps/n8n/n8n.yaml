@@ -23,6 +23,8 @@ metadata:
   namespace: kubeai-system
   labels:
     app: postgres-n8n
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/part-of: fluxibri-v2
     component: database
 spec:
   replicas: 1
@@ -31,12 +33,24 @@ spec:
   selector:
     matchLabels:
       app: postgres-n8n
+      app.kubernetes.io/managed-by: kustomize
+      app.kubernetes.io/part-of: fluxibri-v2
   template:
     metadata:
       labels:
         app: postgres-n8n
+        app.kubernetes.io/managed-by: kustomize
+        app.kubernetes.io/part-of: fluxibri-v2
         component: database
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/gpu-enabled
+                operator: In
+                values: ["false"]
       containers:
       - name: postgres
         image: postgres:15-alpine
@@ -94,18 +108,32 @@ metadata:
   namespace: kubeai-system
   labels:
     app: n8n
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/part-of: fluxibri-v2
     component: workflow-engine
 spec:
   replicas: 1
   selector:
     matchLabels:
       app: n8n
+      app.kubernetes.io/managed-by: kustomize
+      app.kubernetes.io/part-of: fluxibri-v2
   template:
     metadata:
       labels:
         app: n8n
+        app.kubernetes.io/managed-by: kustomize
+        app.kubernetes.io/part-of: fluxibri-v2
         component: workflow-engine
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/gpu-enabled
+                operator: In
+                values: ["false"]
       containers:
       - name: n8n
         image: n8nio/n8n:latest
@@ -163,4 +191,3 @@ spec:
   resources:
     requests:
       storage: 5Gi
-
