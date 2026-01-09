@@ -56,9 +56,9 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # AMD64 ROCm stage
 FROM base AS amd64-gpu
 
-# Install ROCm-enabled PyTorch
+# Install ROCm-enabled PyTorch (torchaudio not needed for inference)
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/rocm6.2
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/rocm6.2
 
 # ROCm environment
 ENV ROCM_PATH=/opt/rocm
@@ -69,9 +69,9 @@ ENV TINYGRAD_GPU=1
 FROM base AS arm64-gpu
 
 # Install CUDA-enabled PyTorch for Jetson (aarch64)
-# Note: Use PyTorch prebuilt wheels for Jetson
+# Note: torchaudio unavailable in cu121 wheels; Exo only needs torch + transformers
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 
 # CUDA environment
 ENV CUDA_HOME=/usr/local/cuda
