@@ -8,7 +8,7 @@ worker processes each job. It runs on port `9000` by default, retrieves
 context from the [Retriever](Retriever.md) service, assembles the prompt
 and then queues the work in Redis. The amount of context it asks for is
 controlled by the `CTX_TOP_K` environment variable. See
-[Environment.md](Environment.md) for a list of all orchestrator
+[Environment Variables](../../3_reference/Environment_Variables_Complete.md) for a list of all orchestrator
 variables.
 
 The retriever now reports its availability via the gRPC health service

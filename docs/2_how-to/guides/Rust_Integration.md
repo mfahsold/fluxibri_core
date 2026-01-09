@@ -6,7 +6,7 @@ compiled binary or link Rust code directly via cgo.
 
 The overall workflow is shown in the [Quickstart
 section](../../README.md#quickstart), and [Environment
-Variables](Environment.md) lists the relevant variables.
+Variables](../../3_reference/Environment_Variables_Complete.md) lists the relevant variables.
 
 # # 1. Call the binary
 

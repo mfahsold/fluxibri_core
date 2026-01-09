@@ -452,7 +452,7 @@ go install golang.org/x/perf/cmd/benchstat@latest
 -   [Common Commands](CommonCommands.md) - Quick command reference
 -   [Troubleshooting Guide](Troubleshooting.md) - Issue resolution
 -   [Warp-Core Performance](Warp_Core_Performance.md) - GPU optimization
--   [Environment Variables](../reference/Environment_Variables.md) -
+-   [Environment Variables](../../3_reference/Environment_Variables_Complete.md) -
     Config reference
 -   [CONTRIBUTING.md](../../CONTRIBUTING.md) - Contribution guidelines
 

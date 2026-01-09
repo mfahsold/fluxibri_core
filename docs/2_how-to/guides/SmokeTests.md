@@ -6,7 +6,7 @@ These smoke tests assume that the setup from the [Quickstart
 section](../../README.md#quickstart) or [CLI
 Quickstart](CLI_Quickstart.md) completed successfully. Start the local
 services before running these checks. The required environment variables
-are listed in [Environment.md](Environment.md). You can run the sequence
+are listed in [Environment Variables](../../3_reference/Environment_Variables_Complete.md). You can run the sequence
 below manually or execute `scripts/run_smoke_tests.sh` to automate it.
 The script already prints each command. A convenient Makefile target
 wraps the script:
@@ -17,7 +17,7 @@ make smoke
 
 `make smoke` stops immediately when any step returns a non-zero status.
 As described in [Smoke Test
-Variables](Environment.md#smoke-test-variables), set `RUN_SMOKE_TESTS=1`
+Variables](../../3_reference/Environment_Variables_Complete.md#smoke-test-variables), set `RUN_SMOKE_TESTS=1`
 before `devstack` to run the same checks automatically. The steps verify
 the most important components without running the full test suite.
 

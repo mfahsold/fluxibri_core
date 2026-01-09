@@ -365,7 +365,7 @@ export WARP_ENERGY_BUDGET=250 # Watts (desktop GPUs)
 -   [GPU Abstraction
     Layer](../4_explanation/concepts/GPU_Abstraction_Layer.md)
 -   [Environment Variables
-    Reference](../3_reference/Environment_Variables.md)
+    Reference](../../3_reference/Environment_Variables_Complete.md)
 -   [Quickstart Installation
     Guide](../dev/Developer_Onboarding.md)
 

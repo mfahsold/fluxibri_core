@@ -105,7 +105,7 @@ echo 'vm.overcommit_memory = 1' | sudo tee -a /etc/sysctl.conf
 sudo sysctl -w vm.overcommit_memory=1
 ```
 
-See [Environment](Environment.md#redis) for variable details. -
+See [Environment Variables](../../3_reference/Environment_Variables_Complete.md#redis) for variable details. -
 **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python`
 build** → arm flags leaked into x86 builds. Pull the latest base image
 or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64. - **Odd container
@@ -155,7 +155,7 @@ avoids leaking host variables.
     when `SMALL_MODEL_PATH` or related files are absent.
 
 -   **worker exits immediately** → ensure `SMALL_MODEL_PATH` or
-    `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
+    `BIG_MODEL_PATH` is configured; see [Environment Variables](../../3_reference/Environment_Variables_Complete.md).
 
 -   **worker fails with Phi‑1.5** → rebuild the bindings with
     `scripts/setup_llama_cpp.sh` to pull the latest `llama.cpp` sources.

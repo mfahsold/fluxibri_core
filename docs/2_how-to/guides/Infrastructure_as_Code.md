@@ -456,7 +456,7 @@ docker_compose up -d
 - [Configuration Pattern Comparison](Config_Pattern_Comparison.md) - Viper vs os.Getenv
 - [Build Configuration](Build_Configuration.md) - MAKE_JOBS and CMAKE_BUILD_PARALLEL_LEVEL
 - [Docker Compose Services](../../how-to/deploy/Docker_Compose_Services.md) - Service definitions
-- [Environment Variables Reference](../reference/Environment_Variables.md) - Complete variable list
+- [Environment Variables Reference](../../3_reference/Environment_Variables_Complete.md) - Complete variable list
 
 ## Changelog
 

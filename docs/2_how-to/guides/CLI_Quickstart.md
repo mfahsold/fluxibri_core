@@ -464,7 +464,7 @@ go build -tags llama -o menu ./cmd/menu
 ```
 
 For an overview of additional environment variables see
-[Environment](Environment.md). The guide [Go and ko
+[Environment Variables](../../3_reference/Environment_Variables_Complete.md). The guide [Go and ko
 Setup](Go_Ko_Setup.md) explains how to install the toolchain and
 configure cross compilation. When you want to compare prebuilt images
 with local builds, consult the [Complete Setup

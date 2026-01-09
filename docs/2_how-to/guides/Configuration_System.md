@@ -363,6 +363,6 @@ When adding new configuration options:
 
 -   [Viper Configuration Enhancement
     Plan](Viper_Configuration_Enhancement_Plan.md)
--   [Environment Variables Guide](Environment.md)
+-   [Environment Variables Guide](../../3_reference/Environment_Variables_Complete.md)
 -   [Configuration Examples](../../pkg/config/example_usage.go)
 -   [Configuration Tests](../../pkg/config/types_test.go)

@@ -41,7 +41,7 @@ Technical reference information including APIs, configuration options, CLI comma
 ## Key Documents
 
 - [Codebase Configuration Inventory](./CODEBASE_CONFIGURATION_INVENTORY.md)
-- [Environment Variables](./Environment_Variables.md)
+- [Environment Variables](./Environment_Variables_Complete.md)
 - [Build Configuration](./Build_Configuration.md)
 - [System Requirements](./System_Requirements.md)
 - [Error Codes Reference](./Error_Codes_Reference.md)

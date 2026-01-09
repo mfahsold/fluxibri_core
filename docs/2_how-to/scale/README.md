@@ -86,7 +86,7 @@ scaling strategies for Fluxibri deployments.
 -   [Problem Diagnosis](../troubleshoot/problem-diagnosis.md) - Debug
     performance issues
 -   [Configuration
-    Reference](../../../3_reference/Environment_Variables.md) -
+    Reference](../../3_reference/Environment_Variables_Complete.md) -
     All tuning parameters
 -   [System
     Architecture](../../../4_explanation/concepts/highlevelarchitecture.md) -

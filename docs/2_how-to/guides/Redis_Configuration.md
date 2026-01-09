@@ -720,7 +720,7 @@ find "$BACKUP_DIR" -name "dump-*.rdb" -mtime +7 -delete
 # # See Also
 
 -   [Environment Variables
-    Reference](../reference/Environment_Variables.md#redis-configuration) -
+    Reference](../../3_reference/Environment_Variables_Complete.md#redis-configuration) -
     Complete Redis variable list
 -   [Developer Onboarding](../dev/Developer_Onboarding.md) -
     Initial Redis setup

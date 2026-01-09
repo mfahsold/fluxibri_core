@@ -553,7 +553,7 @@ export HF_ENDPOINT=https://hf-mirror.com
 -   [Developer Onboarding](../dev/Developer_Onboarding.md) -
     Initial setup
 -   [Environment Variables
-    Reference](../reference/Environment_Variables.md) - Complete
+    Reference](../../3_reference/Environment_Variables_Complete.md) - Complete
     variable list
 -   [Model Candidate Shortlist](Model_Candidate_Shortlist.md) -
     Evaluated models by tier

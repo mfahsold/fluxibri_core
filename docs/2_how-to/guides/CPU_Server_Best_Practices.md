@@ -19,5 +19,5 @@ hardware.
     flow and service health.
 -   Monitor CPU usage with `top` or `htop` during the tests to catch
     overload early.
--   See [Smoke Test Variables](Environment.md#smoke-test-variables) to
+-   See [Smoke Test Variables](../../3_reference/Environment_Variables_Complete.md#smoke-test-variables) to
     trigger the same checks automatically during `devstack`.

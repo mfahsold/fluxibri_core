@@ -11,7 +11,7 @@ A hummingbird readies its roost, shaping a worker from simple parts.
 > **Note**: Clone instructions and the minimal setup live in the
 > [Quickstart section](../../README.md#quickstart) of the repository
 > README. All configuration variables referenced here are listed in
-> [Environment Variables](Environment.md).
+> [Environment Variables](../../3_reference/Environment_Variables_Complete.md).
 
 This guide assumes a Linux host running systemd. The same instructions
 apply to laptops and Raspberry Pis alike. One of our workers runs

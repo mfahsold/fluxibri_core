@@ -310,7 +310,7 @@ data - Update Grafana dashboards
 -   [System
     Architecture](../../../4_explanation/concepts/highlevelarchitecture.md)
 -   [Configuration
-    Reference](../../../3_reference/Environment_Variables.md)
+    Reference](../../3_reference/Environment_Variables_Complete.md)
 
 ------------------------------------------------------------------------
 

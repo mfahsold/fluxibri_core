@@ -306,7 +306,7 @@ export COMPOSE_PROFILES=single,monitoring
 -   [Deployment Setup Overview](../concepts/DeploymentSetup.md)
 -   [Troubleshooting Guide](Troubleshooting.md)
 -   [Environment Variables
-    Reference](../reference/Environment_Variables.md)
+    Reference](../../3_reference/Environment_Variables_Complete.md)
 
 # # Support
 

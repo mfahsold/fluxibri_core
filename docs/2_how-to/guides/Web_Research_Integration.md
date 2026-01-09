@@ -301,7 +301,7 @@ WEB_RESEARCH_DEBUG=true
 ```
 
 > **Full Configuration**: See [Environment Variables
-> Reference](../../reference/Environment_Variables.md) for complete
+> Reference](../../3_reference/Environment_Variables_Complete.md) for complete
 > FLUXIBRI_LOG_LEVEL options and other logging settings.
 
 # # Advanced Topics
