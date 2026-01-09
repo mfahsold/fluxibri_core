@@ -121,3 +121,10 @@ updated: 2026-01-09
 - ./CLAUDE_INSTRUCTIONS.md → added root-level quick reference (canonical: `docs/2_how-to/integrate/Claude_Router_Setup.md`).
 - ./COPILOT_INSTRUCTIONS.md → expanded with smoke tests and troubleshooting bullets (2026-01-09).
 - ./AGENTS.md, ./docs/index.md → added discoverability pointers to root quickrefs (2026-01-09).
+
+### BARE_METAL group review (2026-01-09)
+- Reviewed `BARE_METAL_OPTIMIZATION_FILE_INDEX.md`, `BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md`, `BARE_METAL_OPTIMIZATION_RESULTS.md`, `BARE_METAL_OPTIMIZATION_VALIDATION_PLAN.md` — all are already redirect stubs pointing to archived copies under `docs/7_archive/` (no further action recommended; leaving stubs in place for link stability).
+
+### Documentation root review (2026-01-09)
+- `DOCUMENTATION_CONSISTENCY_AUDIT_2026-01-09.md` contains live audit findings and corrective actions; recommendation: **move to `docs/3_reference/status/`** (status docs area) and add a short root stub linking to the new location for discoverability.
+- `DOCUMENTATION_CONSOLIDATION_PLAN.md` & `DOCUMENTATION_SUMMARY_2026-01-09.md` are redirect stubs pointing to archived copies — keep stubs for link stability.
