@@ -1,0 +1,22 @@
+# Patch: Target GPU nodes for exo-gpu deployment
+# Applies node selector and tolerations specific to GPU hardware
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exo-gpu
+  namespace: exo-system
+spec:
+  template:
+    spec:
+      # Override: Target specific GPU node
+      nodeSelector:
+        kubernetes.io/hostname: codeai-fluxibriserver  # AMD GPU node
+        # Alternative for Jetson: kubernetes.io/hostname: codeaijetson-desktop
+      
+      # Add GPU taint tolerations
+      tolerations:
+      - key: gpu
+        operator: Equal
+        value: "true"
+        effect: NoSchedule
+        tolerationSeconds: 3600

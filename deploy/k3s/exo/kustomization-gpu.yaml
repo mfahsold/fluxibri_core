@@ -1,0 +1,73 @@
+# Kustomization for Exo GPU Deployment
+# Combines CPU (Ollama bootstrap) + GPU (Exo inference) stack
+# Clean multi-tier deployment: CPU fallback + GPU acceleration
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: exo-system
+
+metadata:
+  name: exo-deployment
+  annotations:
+    description: "GPU inference stack (Exo) with CPU bootstrap (Ollama)"
+    tier: "production"
+
+# Common labels applied to all resources
+commonLabels:
+  app.kubernetes.io/part-of: fluxibri
+  app.kubernetes.io/managed-by: kustomize
+
+# Images - centralized, easy to update
+images:
+- name: ollama
+  newName: ollama/ollama
+  newTag: latest
+
+- name: exo-gpu
+  newName: 192.168.1.12:5000/fluxibri/exo-gpu
+  newTag: latest
+
+# Resource scaling
+replicas:
+- name: exo-gpu
+  count: 1
+
+# Overlay strategy: base + GPU-specific patches
+bases:
+  - ./base  # Generic deployment structure
+
+patchesStrategicMerge:
+# GPU node targeting for exo-gpu deployment
+  - patches/exo-gpu-nodeselect.yaml
+
+# Configuration overrides
+configMapGenerator:
+- name: exo-config
+  literals:
+  - EXO_LISTEN_ADDR=0.0.0.0:8000
+  - EXO_LOG_LEVEL=INFO
+  - MODEL_CACHE_DIR=/models
+  - TINYGRAD_GPU=1
+  annotations:
+    description: "Exo inference server configuration"
+
+# Resources
+resources:
+  - exo-gpu-deployment.yaml
+
+# Ordering: apply exo-gpu after namespace and storage
+sortOptions:
+  order: fifo
+
+# Generated manifests reference
+vars:
+- name: REGISTRY_URL
+  objref:
+    kind: ConfigMap
+    name: registry-config
+    apiVersion: v1
+  fieldref:
+    fieldpath: data.url
+  options:
+    delimiter: '/'

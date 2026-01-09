@@ -94,6 +94,10 @@ spec:
       
       terminationGracePeriodSeconds: 30
       serviceAccountName: exo-gpu
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
       
       # Shared model cache volume (NFS)
       volumes:
@@ -184,7 +188,8 @@ spec:
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: false
-          runAsNonRoot: false  # GPU access may require root
+          runAsNonRoot: false  # GPU access requires root
+          runAsUser: 0
           capabilities:
             drop:
             - ALL
