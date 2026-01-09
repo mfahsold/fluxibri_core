@@ -1,8 +1,7 @@
 ---
-title: "file (stub)"
+title: "file (moved)"
+summary: "This page was moved to docs/7_archive/file_archived_2026_01_09.md"
 updated: 2026-01-09
-summary: "Auto-generated stub: missing target referenced by existing docs. Please replace with canonical content or update links."
 ---
 
-This page is a placeholder created automatically to satisfy incoming links.
-Please either create the content here or update linking documents to point to a canonical document.
+This document has been moved to `docs/7_archive/file_archived_2026_01_09.md` for historical reference.
