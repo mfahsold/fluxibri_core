@@ -1,13 +1,14 @@
 ---
-title: "---"
+title: "Dev Up Workflow"
+summary: "Redirect to the consolidated Developer Onboarding guide"
 updated: 2026-01-09
 ---
 
-# ---
-# title: "Dev Up Workflow (Archive Pointer)"
-# summary: Redirect to the consolidated Fluxibri setup instructions.
-# updated: 2026-01-09
-# ---
+# Dev Up Workflow → Developer Onboarding
+
+**This document has been merged into the consolidated [Developer Onboarding](../dev/Developer_Onboarding.md).**
+
+
 
 # Dev Up Workflow → Developer Onboarding
 

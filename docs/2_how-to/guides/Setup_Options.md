@@ -1,13 +1,14 @@
 ---
-title: "---"
+title: "Setup Options"
+summary: "Redirect to the consolidated Developer Onboarding guide"
 updated: 2026-01-09
 ---
 
-# ---
-# title: "Setup Options (Archive Pointer)"
-# summary: Redirect to the consolidated Fluxibri setup instructions.
-# updated: 2026-01-09
-# ---
+# Setup Options → Developer Onboarding
+
+**This document has moved into the consolidated [Developer Onboarding](../dev/Developer_Onboarding.md).**
+
+
 
 # Setup Options → Developer Onboarding
 
