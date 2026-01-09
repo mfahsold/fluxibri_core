@@ -204,7 +204,7 @@ All notable changes to this project will be documented in this file.
   - Status: ✅ Production-ready (both architectures built and pushed)
 
 - **Documentation:**
-  - Created [Exo_Multi-Arch_Build_Guide.md](docs/2_how-to/build/Exo_Multi-Arch_Build_Guide.md): Complete build process
+  - Created [Exo_Multi-Arch_Build_Guide.md](archive/docs/Exo_Multi-Arch_Build_Guide.md): Complete build process
   - Created [Exo_Harmony_Offline_Solution.md](docs/3_reference/Exo_Harmony_Offline_Solution.md): Implementation reference
   - Documented buildx push hang workaround (use `--load` + `docker push`)
   - Environment variables: `TIKTOKEN_ENCODINGS_BASE`, `TIKTOKEN_RS_CACHE_DIR` (alternatives documented)

@@ -13,4 +13,4 @@ Key concepts:
 - Carbon intensity × Power = Carbon footprint
 - Scheduler rules to prefer nodes with lower carbon intensity or higher efficiency for a given workload
 
-See [Kepler Energy Monitoring Guide](../2_how-to/ops/Kepler_Energy_Monitoring_Guide.md).
+See [Kepler Energy Monitoring Guide](../docs/2_how-to/ops/Kepler_Energy_Monitoring_Guide.md).

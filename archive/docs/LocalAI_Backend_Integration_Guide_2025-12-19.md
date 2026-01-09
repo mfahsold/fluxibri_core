@@ -497,7 +497,7 @@ ollama:
 -   [Multi-Backend Strategy](./Multi_Backend_Strategy.md) - Architecture
     overview
 -   [Energy-Aware
-    Integration](./Energy_Aware_Open_Source_Integration.md) -
+    Integration](../../docs/4_explanation/architecture/Energy_Aware_Open_Source_Integration.md) -
     Sustainability design
 -   [Backend Selection](../../pkg/orchestrator/README.md) - Intelligent
     routing

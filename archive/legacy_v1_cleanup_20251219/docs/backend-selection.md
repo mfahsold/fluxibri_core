@@ -451,7 +451,7 @@ high-performance backends as needed.*
 
 -   **[System Scaling](../../scale/performance-tuning.md)** - Optimize
     resource allocation
--   **[Monitoring Setup](../monitor/health-dashboard.md)** - Track
+-   **[Monitoring Setup](../../../docs/2_how-to/monitor/health-dashboard.md)** - Track
     backend performance
 -   **[Configuration Management](../../configure/)** - Advanced
     parameter tuning`</content>`{=html}

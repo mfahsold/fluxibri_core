@@ -81,9 +81,9 @@ updated: 2026-01-08
   # Development & DX
   
   **What's your role?**
-  - New developer (first setup) → [Developer_Onboarding.md](Developer_Onboarding.md)
+  - New developer (first setup) → [Developer_Onboarding.md](docs/2_how-to/dev/Developer_Onboarding.md)
   - Quick reference (commands) → [DX_Quick_Reference.md](DX_Quick_Reference.md)
-  - Multi-machine developer → [HYBRID_LAPTOP_WORKFLOW.md](HYBRID_LAPTOP_WORKFLOW.md)
+  - Multi-machine developer → [HYBRID_LAPTOP_WORKFLOW.md](docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md)
   
   [etc...]
   ```

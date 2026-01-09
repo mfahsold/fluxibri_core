@@ -16,7 +16,7 @@ teams:
 # # Operational Backend Guides
 
 -   **[Backend
-    Selection](../../how-to/integrate/backend-selection.md)** - Complete
+    Selection](../legacy_v1_cleanup_20251219/docs/backend-selection.md)** - Complete
     backend configuration workflow with hardware assessment, multiple
     backend options (llama.cpp default, vLLM high-performance, SGLang
     structured output), performance comparison, troubleshooting, and

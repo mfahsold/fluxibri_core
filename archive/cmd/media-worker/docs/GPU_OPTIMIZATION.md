@@ -225,5 +225,5 @@ docker logs -f $(docker ps -q --filter ancestor=fluxibri-video-editor:latest)
 ## Siehe auch
 
 - [README.md](./README.md) - Hauptdokumentation
-- [check_gpu.sh](./scripts/check_gpu.sh) - GPU-Diagnose-Script
-- [edit.sh](./edit.sh) - Simple CLI
+- [check_gpu.sh](../scripts/check_gpu.sh) - GPU-Diagnose-Script
+- [edit.sh](../edit.sh) - Simple CLI

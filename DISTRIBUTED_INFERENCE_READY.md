@@ -408,7 +408,7 @@ kubectl label nodes codeaijetson-desktop fluxibri.ai/gpu-type=nvidia-tegra --ove
 - [Ollama Model Library](https://ollama.com/library)
 - [Speculative Decoding Paper](https://arxiv.org/abs/2211.17192)
 - [Fluxibri Architecture](../README.md)
-- [Distributed Inference Deployment Guide](./Distributed_Inference_Deployment.md)
+- [Distributed Inference Deployment Guide](docs/2_how-to/deploy/Distributed_Inference_Deployment.md)
 
 ---
 
