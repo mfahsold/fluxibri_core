@@ -1,0 +1,19 @@
+name: Documentation checks
+
+on: [pull_request, push]
+
+jobs:
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      - name: Run link check (threshold 300)
+        run: |
+          python3 scripts/docs/link_check.py
+      - name: Check front-matter
+        run: |
+          python3 scripts/docs/frontmatter_check.py
