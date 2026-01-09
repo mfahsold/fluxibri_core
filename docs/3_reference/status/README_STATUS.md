@@ -19,3 +19,5 @@ This folder contains current status documents. Keep status docs concise (1-2 pag
 - Always place status documents in `docs/3_reference/status/`.
 - Archive older snapshots to `docs/7_archive/status/` with `_archived_YYYY_MM_DD` suffix and replace the root file with a short redirect stub.
 - For long-running projects, use a single `TODO_BACKLOG.md` in `docs/3_reference/status/` to track outstanding items and a `CHANGELOG.md` for status changes.
+
+- Cluster Audit (2026-01-09) summary: [CLUSTER_AUDIT_SUMMARY_2026-01-09.md](CLUSTER_AUDIT_SUMMARY_2026-01-09.md)

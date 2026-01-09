@@ -106,3 +106,6 @@ updated: 2026-01-09
 - ('Protocol Documentation', './docs/3_reference/generated/grpc/grpc_api.md', 'too-large', 436)
 - ('Bare Metal Optimization Quick Start', './docs/2_how-to/Bare_Metal_Optimization_Quick_Start.md', 'too-large', 444)
 - ('Distributed Multi-Architecture Build Guide', './docs/3_reference/Multi_Arch_Build_Complete_Reference.md', 'too-large', 826)
+
+### Cluster audit archival (2026-01-09)
+- ./CLUSTER_AUDIT_RESULTS_2026-01-09.md → archived to docs/7_archive/status/CLUSTER_AUDIT_RESULTS_2026-01-09_archived_2026_01_09.md (short status added to docs/3_reference/status/CLUSTER_AUDIT_SUMMARY_2026-01-09.md)

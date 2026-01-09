@@ -30,3 +30,8 @@ This single backlog consolidates outstanding tasks referenced from status docume
 - Use labels `status/backlog` and `status/priority` when creating issues from backlog items.
 
 - When an item is done, add a short note to `docs/3_reference/status/CHANGELOG.md` and remove it from this TODO.
+
+- Infra: SSD rollout for GPU workers (owner: infra) — Estimate: 2-3h
+- Infra: SSD rollout for CPU workers (owner: infra) — Estimate: 2-3h
+- Infra: PVC cleanup CronJob (owner: infra) — Estimate: 1h
+- Infra: Migrate registry to dedicated node (owner: infra/ops) — Est: 4h (proposal)
