@@ -139,14 +139,7 @@ cd fluxibri_core/products/self-service
 
 ### 3. Follow Installation Guide
 
-See [installation-guide/](./installation-guide/) for step-by-step instructions:
-
-1. **[Planning](./installation-guide/01-planning.md)** - Size hardware, plan network
-2. **[Preparation](./installation-guide/02-preparation.md)** - Provision nodes, base config
-3. **[Kubernetes Setup](./installation-guide/03-kubernetes.md)** - Deploy K3s cluster
-4. **[Fluxibri Installation](./installation-guide/04-fluxibri.md)** - Deploy core services
-5. **[Applications](./installation-guide/05-applications.md)** - Install Open WebUI, n8n, etc.
-6. **[Validation](./installation-guide/06-validation.md)** - Test and verify system
+For a complete, canonical setup and step-by-step installation, see the [Complete Setup Guide](docs/1_tutorials/Complete_Setup_Guide.md). This covers planning, preparation, K3s setup, Fluxibri installation, application setup, and validation.
 
 ### 4. Deploy with Scripts
 

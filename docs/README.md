@@ -1,12 +1,15 @@
 ---
-title: "Fluxibri Documentation Hub"
-summary: "Complete navigation hub for sovereign, energy-aware AI cluster - find answers in <5 minutes"
-updated: 2026-01-08
+title: "Fluxibri Documentation Hub (Redirect)"
+summary: "Redirect to canonical Docs Hub at docs/index.md"
+updated: 2026-01-09
+redirect: index.md
 ---
 
 # Fluxibri Documentation Hub
 
-Find any answer in <5 minutes. Lost? Start here →
+This page has moved to the canonical documentation hub: [Docs Hub](index.md).
+
+The navigation and full content live in `docs/index.md`. Historical versions were archived during the consolidation and are available via the [Archive Index](7_archive/README.md). If you rely on a particular link that no longer exists here, open an issue so we can restore or provide a targeted redirect.
 
 ## ⚡ Quick Navigation by Use Case
 

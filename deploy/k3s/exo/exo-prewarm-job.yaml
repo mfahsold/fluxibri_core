@@ -3,7 +3,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: exo-prewarm
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app.kubernetes.io/name: exo
     app.kubernetes.io/component: prewarm
@@ -26,7 +26,7 @@ spec:
         imagePullPolicy: IfNotPresent
         env:
         - name: API
-          value: "http://exo-api.kubeai-system.svc.cluster.local:52415"
+          value: "http://exo-api.exo-system.svc.cluster.local:52415"
         - name: MODELS
           value: "llama-3.2-1b llama-3.1-8b gpt-oss-20b"
         - name: TIMEOUT

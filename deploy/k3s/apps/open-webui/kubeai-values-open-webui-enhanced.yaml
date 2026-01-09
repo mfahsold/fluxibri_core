@@ -39,7 +39,7 @@ open-webui:
 
   # Core OpenAI API Configuration (Exo Integration)
   enableOpenaiApi: true
-  openaiBaseApiUrl: http://exo-api.kubeai-system.svc.cluster.local:80/v1
+  openaiBaseApiUrl: http://exo-api.exo-system.svc.cluster.local:52415/v1
   openaiBaseApiUrls: []
 
   # Disable Ollama (using Exo distributed inference instead)
@@ -92,9 +92,9 @@ open-webui:
       value: "600"  # 10 min for long responses
     # NOTE: Duplicate keys removed (now using Exo endpoints)
     # - name: OPENAI_API_BASE_URL
-    #   value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
+    #   value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
     # - name: OPENAI_BASE_API_URL
-    #   value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
+    #   value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
 
     # ========== Defaults (Updated for big worker offline) ==========
     # Temporarily excluding models that require GPU worker: llama3-2-3b, qwen2-5-coder-7b
@@ -160,7 +160,7 @@ open-webui:
     - name: RAG_EMBEDDING_ENGINE
       value: "openai"
     - name: RAG_OPENAI_API_BASE_URL
-      value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
+      value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
     - name: RAG_EMBEDDING_MODEL
       value: "nomic-embed-text"  # Via Exo distributed inference
     - name: RAG_TOP_K

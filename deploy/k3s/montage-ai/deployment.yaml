@@ -49,19 +49,16 @@ spec:
           value: "/data/output"
         - name: ASSETS_DIR
           value: "/data/assets"
-        # === LLM Configuration (KubeAI) ===
-        # OpenAI-compatible API (recommended)
+        # === LLM Configuration (Exo) ===
+        # OpenAI-compatible API
         - name: OPENAI_API_BASE
-          value: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+          value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
         - name: OPENAI_MODEL
           value: "gemma3-4b"  # Fast text generation for Creative Director
         - name: OPENAI_VISION_MODEL
           value: "moondream2"  # For frame/scene analysis
         - name: LLM_TIMEOUT_SECONDS
           value: "120"
-        # Legacy Ollama endpoint (for backwards compatibility)
-        - name: OLLAMA_HOST
-          value: "http://ollama.kubeai-system.svc.cluster.local:11434"
         # === Processing settings ===
         - name: VERBOSE
           value: "true"

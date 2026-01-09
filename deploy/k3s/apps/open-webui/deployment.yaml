@@ -23,7 +23,7 @@ spec:
         - containerPort: 8080
         env:
         - name: OPENAI_API_BASE_URL
-          value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
+          value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
         - name: OPENAI_API_KEY
           value: "sk-no-key-required"
         - name: WEBUI_SECRET_KEY

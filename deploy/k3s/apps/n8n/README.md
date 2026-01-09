@@ -28,9 +28,9 @@ kubectl apply -f deploy/k3s/apps/n8n/
 ## Integration with Fluxibri
 
 n8n can access the Exo distributed inference API internally via:
-- **URL**: `http://exo-api.kubeai-system.svc.cluster.local:80/v1`
+- **URL**: `http://exo-api.exo-system.svc.cluster.local:52415/v1`
 - **API Key**: (Not required for internal cluster access)
-- **Models**: See available models via `http://exo-api.kubeai-system.svc.cluster.local:80/v1/models`
+- **Models**: See available models via `http://exo-api.exo-system.svc.cluster.local:52415/v1/models`
 
 For workflow integration:
 1. Use the **HTTP Request** node in n8n

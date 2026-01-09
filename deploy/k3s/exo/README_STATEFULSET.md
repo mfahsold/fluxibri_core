@@ -69,9 +69,9 @@ spec:
 **DNS Resolution:**
 ```bash
 # Each pod gets a DNS name
-exo-0.exo-headless.kubeai-system.svc.cluster.local → 10.42.0.10
-exo-1.exo-headless.kubeai-system.svc.cluster.local → 10.42.1.15
-exo-2.exo-headless.kubeai-system.svc.cluster.local → 10.42.2.20
+exo-0.exo-headless.exo-system.svc.cluster.local → 10.42.0.10
+exo-1.exo-headless.exo-system.svc.cluster.local → 10.42.1.15
+exo-2.exo-headless.exo-system.svc.cluster.local → 10.42.2.20
 ```
 
 ### 2. Libp2p mDNS Discovery (Automatic)
@@ -135,14 +135,14 @@ updateStrategy:
 kubectl apply -f deploy/k3s/exo/exo-statefulset.yaml
 
 # Wait for all pods to be Running
-kubectl -n kubeai-system rollout status statefulset/exo
+kubectl -n exo-system rollout status statefulset/exo
 ```
 
 ### 2. Verify Pod Distribution
 
 ```bash
 # Check which nodes pods are running on
-kubectl -n kubeai-system get pods -l app=exo -o wide
+kubectl -n exo-system get pods -l app=exo -o wide
 
 # Expected output: pods spread across different nodes
 NAME    READY   STATUS    RESTARTS   NODE
@@ -158,7 +158,7 @@ exo-5   1/1     Running   0          node-gpu-2
 
 ```bash
 # Check logs for peer discovery
-kubectl -n kubeai-system logs exo-0 | grep -i "discover\|peer\|connection"
+kubectl -n exo-system logs exo-0 | grep -i "discover\|peer\|connection"
 
 # Expected output:
 # INFO: mDNS discovered a new peer: 12D3KooW... on /ip4/10.42.1.15/tcp/50051
@@ -166,7 +166,7 @@ kubectl -n kubeai-system logs exo-0 | grep -i "discover\|peer\|connection"
 # INFO: Topology updated: 6 nodes discovered
 
 # Query API to see cluster topology
-kubectl -n kubeai-system exec exo-0 -- \
+kubectl -n exo-system exec exo-0 -- \
   curl -s http://localhost:52415/state | jq '.nodeProfiles | keys | length'
 
 # Expected: 6 (all pods in cluster)
@@ -176,11 +176,11 @@ kubectl -n kubeai-system exec exo-0 -- \
 
 ```bash
 # List available models (should show 30+ models)
-kubectl -n kubeai-system exec exo-0 -- \
+kubectl -n exo-system exec exo-0 -- \
   curl -s http://localhost:52415/v1/models | jq '.data | length'
 
 # Create instance (auto-placement across nodes)
-kubectl -n kubeai-system exec exo-0 -- \
+kubectl -n exo-system exec exo-0 -- \
   curl -X POST http://localhost:52415/place_instance \
     -H "Content-Type: application/json" \
     -d '{
@@ -190,7 +190,7 @@ kubectl -n kubeai-system exec exo-0 -- \
     }'
 
 # Wait 10-15s for instance to start, then test inference
-kubectl -n kubeai-system exec exo-0 -- \
+kubectl -n exo-system exec exo-0 -- \
   curl -X POST http://localhost:52415/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d '{
@@ -204,10 +204,10 @@ kubectl -n kubeai-system exec exo-0 -- \
 
 ```bash
 # Scale up to 10 replicas
-kubectl -n kubeai-system scale statefulset exo --replicas=10
+kubectl -n exo-system scale statefulset exo --replicas=10
 
 # Scale down to 4 replicas
-kubectl -n kubeai-system scale statefulset exo --replicas=4
+kubectl -n exo-system scale statefulset exo --replicas=4
 
 # Note: StatefulSet scales up sequentially (exo-6, exo-7, ...)
 #       and scales down in reverse (exo-9, exo-8, ...)
@@ -219,7 +219,7 @@ kubectl -n kubeai-system scale statefulset exo --replicas=4
 
 ```bash
 # Check events
-kubectl -n kubeai-system describe statefulset exo
+kubectl -n exo-system describe statefulset exo
 
 # Common causes:
 # 1. Insufficient resources (CPU/memory)
@@ -231,28 +231,28 @@ kubectl -n kubeai-system describe statefulset exo
 
 ```bash
 # 1. Check if libp2p is listening
-kubectl -n kubeai-system exec exo-0 -- netstat -ulnp | grep 5678
+kubectl -n exo-system exec exo-0 -- netstat -ulnp | grep 5678
 
 # 2. Test DNS resolution between pods
-kubectl -n kubeai-system exec exo-0 -- \
-  nslookup exo-1.exo-headless.kubeai-system.svc.cluster.local
+kubectl -n exo-system exec exo-0 -- \
+  nslookup exo-1.exo-headless.exo-system.svc.cluster.local
 
 # 3. Check mDNS logs
-kubectl -n kubeai-system logs exo-0 | grep -i mdns
+kubectl -n exo-system logs exo-0 | grep -i mdns
 
 # 4. Verify no network policies blocking traffic
-kubectl -n kubeai-system get networkpolicies
+kubectl -n exo-system get networkpolicies
 ```
 
 ### Inference requests return 404
 
 ```bash
 # 1. Check if instance is actually created
-kubectl -n kubeai-system exec exo-0 -- \
+kubectl -n exo-system exec exo-0 -- \
   curl -s http://localhost:52415/state | jq '.instances'
 
 # 2. If empty, place instance first
-kubectl -n kubeai-system exec exo-0 -- \
+kubectl -n exo-system exec exo-0 -- \
   curl -X POST http://localhost:52415/place_instance \
     -H "Content-Type: application/json" \
     -d '{"model_id": "llama-3.2-1b", "sharding": "Pipeline", "instance_meta": "MlxRing"}'
@@ -266,7 +266,7 @@ kubectl -n kubeai-system exec exo-0 -- \
 
 ```bash
 # Scrape endpoint
-curl http://exo-api.kubeai-system/metrics
+curl http://exo-api.exo-system.svc.cluster.local:52415/metrics
 
 # Key metrics:
 # - exo_inference_tokens_per_second
@@ -283,21 +283,21 @@ Import dashboard from `deploy/dashboards/exo-cluster.json`
 
 ```bash
 # 1. Scale down old DaemonSet
-kubectl -n kubeai-system scale daemonset exo-node --replicas=0
+kubectl -n exo-system scale daemonset exo-node --replicas=0
 
 # 2. Delete old DaemonSet (keeps PVC)
-kubectl -n kubeai-system delete daemonset exo-node
+kubectl -n exo-system delete daemonset exo-node
 
 # 3. Deploy StatefulSet
 kubectl apply -f deploy/k3s/exo/exo-statefulset.yaml
 
 # 4. Verify new pods running
-kubectl -n kubeai-system get pods -l app=exo
+kubectl -n exo-system get pods -l app=exo
 
 # 5. Test inference (see above)
 
 # 6. Delete old services (if any)
-kubectl -n kubeai-system delete svc exo-discovery
+kubectl -n exo-system delete svc exo-discovery
 ```
 
 ## Advanced Configuration

@@ -124,11 +124,6 @@ kubectl apply -f deploy/k3s/exo/exo-gpu-deployment.yaml
 kubectl apply -f deploy/k3s/exo/exo-statefulset.yaml
 ```
 
-### CPU-Only Testing
-```bash
-kubectl apply -f deploy/k3s/exo/ollama-cpu-deployment.yaml
-```
-
 ## Troubleshooting
 
 ### Pod Won't Start: ImagePullBackOff

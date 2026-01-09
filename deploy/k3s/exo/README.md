@@ -50,14 +50,14 @@ If the build fails on ARM64 for `pyamdgpuinfo`, ensure the base stage includes `
 ### Staging Test (Single Node)
 ```bash
 kubectl apply -f deploy/k3s/exo/exo-test.yaml
-kubectl logs -n kubeai-system -l app=exo-test -f
+kubectl logs -n exo-system -l app=exo-test -f
 ```
 
 ## API Usage
 
 ### List Models
 ```bash
-curl http://exo-api.kubeai-system/v1/models
+curl http://exo-api.exo-system.svc.cluster.local:52415/v1/models
 ```
 
 ## Hardware Acceleration (Experimental)
@@ -128,7 +128,7 @@ kubectl apply -f deploy/k3s/exo/exo-noshard.yaml
 
 Endpoint:
 
-- **Cluster DNS**: `http://exo-noshard-api.kubeai-system.svc.cluster.local:80/v1`
+- **Cluster DNS**: `http://exo-noshard-api.exo-system.svc.cluster.local:80/v1`
 - **Cache Path**: `/models/exo-noshard` on the selected node
 
 ## Cache Management
@@ -143,7 +143,7 @@ scripts/ops/exo_cache_manage.sh prune-partials --days 3
 
 ### Chat Completion
 ```bash
-curl -X POST http://exo-api.kubeai-system/v1/chat/completions \
+curl -X POST http://exo-api.exo-system/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "mlx-community/gemma-2b-it-4bit",
@@ -158,17 +158,17 @@ curl -X POST http://exo-api.kubeai-system/v1/chat/completions \
 
 ### Check Pod Status
 ```bash
-kubectl get pods -n kubeai-system -l app=exo
+kubectl get pods -n exo-system -l app=exo
 ```
 
 ### View Logs
 ```bash
-kubectl logs -n kubeai-system -l app=exo --tail=100
+kubectl logs -n exo-system -l app=exo --tail=100
 ```
 
 ### Test Discovery
 ```bash
-kubectl logs -n kubeai-system -l app=exo | grep -i "discovered peer"
+kubectl logs -n exo-system -l app=exo | grep -i "discovered peer"
 ```
 
 ## Migration from KubeAI

@@ -19,7 +19,7 @@ To migrate Montage-AI to the v2 stack with Exo:
 
    # NEW (Exo):
    - name: AI_API_ENDPOINT
-     value: "http://exo-api.kubeai-system.svc.cluster.local:80/v1"
+     value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
    ```
 
 2. **Update Documentation**:

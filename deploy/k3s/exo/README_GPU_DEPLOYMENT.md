@@ -44,7 +44,6 @@ deploy/k3s/exo/
 │
 ├── build-exo-gpu-multiarch.sh         ✅ PRIMARY - multi-arch build script
 ├── build-vllm-multiarch.sh            (vLLM alternative)
-├── test-ollama-inference.sh           (CPU inference testing)
 └── pvc-*.yaml, ingress-*.yaml, etc.   (storage & networking)
 ```
 

@@ -15,8 +15,8 @@ updated: 2026-01-08
 - ✅ **Completed Priority 2:** Secrets cleanup & automation (3 scripts, pre-commit hook)
 
 **What We Planned (Completed This Session):**
-- ✅ Documentation consolidation (completed - see [DOCUMENTATION_CONSOLIDATION_COMPLETE.md](./DOCUMENTATION_CONSOLIDATION_COMPLETE.md))
-- ✅ Secrets cleanup & rotation (completed - see [PRIORITY_2_COMPLETION_SUMMARY.md](./PRIORITY_2_COMPLETION_SUMMARY.md))
+- ✅ Documentation consolidation (completed - see [DOCUMENTATION_CONSOLIDATION_COMPLETE.md](./docs/7_archive/DOCUMENTATION_CONSOLIDATION_COMPLETE_2026-01-07.md))
+- ✅ Secrets cleanup & rotation (completed - see [PRIORITY_2_COMPLETION_SUMMARY (archived)](docs/7_archive/PRIORITY_2_COMPLETION_SUMMARY_2026-01-07.md))
 
 ---
 
@@ -24,7 +24,7 @@ updated: 2026-01-08
 
 **Objective:** Eliminate 150-200 lines of duplication per DRY principle
 
-**Reference:** [DOCUMENTATION_CONSOLIDATION_PLAN.md](./DOCUMENTATION_CONSOLIDATION_PLAN.md)
+**Reference:** [DOCUMENTATION_CONSOLIDATION_PLAN (archived)](docs/7_archive/DOCUMENTATION_CONSOLIDATION_PLAN_2026-01-06.md)
 
 ### Phase 1: Refactor Developer_Onboarding.md (30 min)
 - [ ] Open `docs/2_how-to/dev/Developer_Onboarding.md`
@@ -48,8 +48,8 @@ updated: 2026-01-08
   ```markdown
   **What's your use case?**
   - Quick 3-min start → [Quick Start](#quick-start) below
-  - Complete guide → [Distributed_Build_Deploy_Guide.md](Distributed_Build_Deploy_Guide.md)
-  - Next.js specific issues → [NextJS_Distributed_Build_Troubleshooting.md](NextJS_Distributed_Build_Troubleshooting.md)
+  - Complete guide → [Distributed Build & Deploy Guide](docs/2_how-to/build/Distributed_Build_Deploy_Guide.md)
+  - Next.js specific issues → [NextJS Distributed Build Troubleshooting](docs/2_how-to/build/NextJS_Distributed_Build_Troubleshooting.md)
   ```
 - [ ] Expand "Help & Resources" section with links
 - [ ] Update front matter: `updated: 2026-01-XX`
@@ -238,7 +238,7 @@ All 4 secrets are rotation-ready via automated tools. See [PRIORITY_2_COMPLETION
 
 - **Consolidation Plan:** [DOCUMENTATION_CONSOLIDATION_PLAN.md](./DOCUMENTATION_CONSOLIDATION_PLAN.md)
 - **Secrets Plan:** [SECRETS_CLEANUP_ACTION_PLAN.md](./SECRETS_CLEANUP_ACTION_PLAN.md)
-- **Session Summary:** [SESSION_2026_01_07_SUMMARY.md](./SESSION_2026_01_07_SUMMARY.md)
+- **Session Summary:** [SESSION_2026_01_07_SUMMARY (archived)](docs/7_archive/SESSION_2026_01_07_SUMMARY_2026-01-07.md)
 - **DX Quick Reference:** [docs/2_how-to/dev/DX_Quick_Reference.md](./docs/2_how-to/dev/DX_Quick_Reference.md)
 - **Registry Fix Commit:** fcc7dece9
 
