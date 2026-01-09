@@ -1,10 +1,7 @@
 ---
-title: "README (stub)"
-updated: 2026-01-09
-summary: "Auto-created stub to satisfy internal links (please replace or point to canonical doc)."
+title: "README (redirect stub)
+"updated: 2026-01-09
+redirect: ./archive/consolidation_status_docs/README.md
 ---
 
-This page was referenced by 3 docs and was missing from the repository.
-Please consolidate the content into the canonical doc or archive and update links.
-
-See the [Archive Policy](../3_reference/ARCHIVE_POLICY.md) for archiving guidance.
+This page was merged/archived. See [README.md](./archive/consolidation_status_docs/README.md) for the canonical content.

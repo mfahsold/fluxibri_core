@@ -1,10 +1,7 @@
 ---
-title: "Agent Guidelines (Redirect)"
-summary: "This document redirects to AGENTS_V2.md"
-updated: 2026-01-09
-redirect: AGENTS_V2.md
+title: "AGENTS (redirect stub)
+"updated: 2026-01-09
+redirect: ./AGENTS.md
 ---
 
-# Agent Guidelines (Redirect)
-
-This document has moved. See [AGENTS_V2.md](../AGENTS_V2.md).
+This page was merged/archived. See [AGENTS.md](./AGENTS.md) for the canonical content.

@@ -1,7 +1,7 @@
 ---
-title: "README.md (moved)"
-summary: "This page was archived. See the archive copy."
-updated: 2026-01-09
+title: "README (redirect stub)
+"updated: 2026-01-09
+redirect: ./archive/experimental_2026-01-06/search_endpoint/README.md
 ---
 
-This document has been archived and moved to `docs/7_archive/auto_archive_2026-01-09/README_archived_2026_01_09.md`.
+This page was merged/archived. See [README.md](./archive/experimental_2026-01-06/search_endpoint/README.md) for the canonical content.
