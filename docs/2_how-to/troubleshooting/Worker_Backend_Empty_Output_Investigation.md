@@ -1,3 +1,8 @@
+---
+title: "Worker Backend Empty Output Investigation"
+updated: 2026-01-09
+---
+
 # Worker Backend Empty Output Investigation
 
 # # Problem Statement

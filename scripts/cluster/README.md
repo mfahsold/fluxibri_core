@@ -1,3 +1,8 @@
+---
+title: "Cluster Management Scripts"
+updated: 2026-01-09
+---
+
 # Cluster Management Scripts
 
 This directory contains scripts and configuration for managing the Fluxibri K3s cluster.

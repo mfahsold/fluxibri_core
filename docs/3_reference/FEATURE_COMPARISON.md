@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Feature Comparison Matrix"
+updated: 2026-01-09
+---
+
 # Fluxibri Feature Comparison Matrix
 **Updated:** 2026-01-05 (refreshed audit observability & alerts)
 **Competitors:** Ollama, KubeAI, vLLM, AWS SageMaker

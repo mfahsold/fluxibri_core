@@ -1,3 +1,8 @@
+---
+title: "Web Research Integration Guide"
+updated: 2026-01-09
+---
+
 # Web Research Integration Guide
 
 Fluxibri includes integrated web research capabilities via SearxNG and

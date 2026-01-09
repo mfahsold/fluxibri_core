@@ -1,3 +1,8 @@
+---
+title: "ComfyUI Multi-Backend Setup"
+updated: 2026-01-09
+---
+
 # ComfyUI Multi-Backend Setup
 
 This configuration allows ComfyUI to run on different hardware backends:

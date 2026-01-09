@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 *A quick flutter guides us to the right compressor.*
 
 The `scripts/convert-static-textures.mjs` helper wraps `toktx` so static

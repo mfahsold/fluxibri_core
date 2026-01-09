@@ -1,3 +1,8 @@
+---
+title: "Samba Share Setup"
+updated: 2026-01-09
+---
+
 # Samba Share Setup
 
 *Our hummingbird pecks at a shiny new perch, ready to share its

@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_completion_bash.md## fluxibri completion bash
 
 Generate bash completion

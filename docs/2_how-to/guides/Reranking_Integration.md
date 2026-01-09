@@ -1,3 +1,8 @@
+---
+title: "Reranking Integration Guide"
+updated: 2026-01-09
+---
+
 # Reranking Integration Guide
 
 Fluxibri implements multiple reranking strategies to improve retrieval

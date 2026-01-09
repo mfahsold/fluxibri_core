@@ -1,3 +1,8 @@
+---
+title: "# Error Codes Reference"
+updated: 2026-01-09
+---
+
 # # Error Codes Reference
 
 **Document Purpose**: Complete catalog of error types, classification,

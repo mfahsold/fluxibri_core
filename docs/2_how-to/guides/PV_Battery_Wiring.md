@@ -1,3 +1,8 @@
+---
+title: "Local PV and Battery Wiring"
+updated: 2026-01-09
+---
+
 *A humble hummingbird ushers us in.*
 
 # Local PV and Battery Wiring

@@ -1,3 +1,8 @@
+---
+title: "Fluxi Process"
+updated: 2026-01-09
+---
+
 # Fluxi Process
 
 A hummingbird never lifts off without a quick wing check. This guide

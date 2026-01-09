@@ -1,3 +1,8 @@
+---
+title: "Script Atlas"
+updated: 2026-01-09
+---
+
 *A hummingbird hovers high to chart the grove before diving in.*
 
 # Script Atlas

@@ -1,3 +1,8 @@
+---
+title: "Latent Model ONNX Export"
+updated: 2026-01-09
+---
+
 # Latent Model ONNX Export
 
 # # Overview

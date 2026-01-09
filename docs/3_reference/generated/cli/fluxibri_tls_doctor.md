@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_tls_doctor.md## fluxibri tls doctor
 
 Inspect TLS configuration and connectivity

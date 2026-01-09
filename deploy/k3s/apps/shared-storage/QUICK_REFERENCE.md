@@ -1,3 +1,8 @@
+---
+title: "ComfyUI Model Management - Quick Reference"
+updated: 2026-01-09
+---
+
 # ComfyUI Model Management - Quick Reference
 
 ## 🚨 Current Issue

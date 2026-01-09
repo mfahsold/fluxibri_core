@@ -1,3 +1,8 @@
+---
+title: "Exo GPU Deployment Guide"
+updated: 2026-01-09
+---
+
 # Exo GPU Deployment Guide
 
 ## Status: ✅ Production Ready

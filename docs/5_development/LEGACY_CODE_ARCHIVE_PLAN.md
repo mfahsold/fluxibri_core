@@ -1,3 +1,8 @@
+---
+title: "Legacy Code Archive Plan - Fluxibri v2 Migration"
+updated: 2026-01-09
+---
+
 # Legacy Code Archive Plan - Fluxibri v2 Migration
 
 **Date:** 2025-12-19

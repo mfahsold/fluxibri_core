@@ -1,3 +1,8 @@
+---
+title: "# Prerequisites"
+updated: 2026-01-09
+---
+
 A swift hummingbird darts between code blocks, eager to help with every
 keystroke.
 

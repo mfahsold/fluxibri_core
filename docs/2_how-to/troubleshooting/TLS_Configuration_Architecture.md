@@ -1,3 +1,8 @@
+---
+title: "TLS Configuration Architecture & Flow Analysis"
+updated: 2026-01-09
+---
+
 # TLS Configuration Architecture & Flow Analysis
 
 # # Problem Statement

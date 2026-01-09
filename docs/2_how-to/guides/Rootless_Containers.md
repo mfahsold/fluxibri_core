@@ -1,3 +1,8 @@
+---
+title: "Rootless container basics"
+updated: 2026-01-09
+---
+
 *A humble hummingbird ushers us in.*
 
 # Rootless container basics

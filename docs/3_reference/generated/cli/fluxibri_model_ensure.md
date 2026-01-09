@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_model_ensure.md## fluxibri model ensure
 
 Ensure models from .env or MODELS_FILE exist locally

@@ -1,3 +1,8 @@
+---
+title: "Systemd Services"
+updated: 2026-01-09
+---
+
 *A swift bird keeps our daemons poised to soar.*
 
 # Systemd Services

@@ -1,3 +1,8 @@
+---
+title: "CLI Citations Feature"
+updated: 2026-01-09
+---
+
 # CLI Citations Feature
 
 # # Overview

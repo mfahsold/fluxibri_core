@@ -1,3 +1,8 @@
+---
+title: "FluxShare Best Practices"
+updated: 2026-01-09
+---
+
 # FluxShare Best Practices
 
 *A nimble hummingbird never lingers on a single bloom. Your network

@@ -1,3 +1,8 @@
+---
+title: "n8n Workflow Automation"
+updated: 2026-01-09
+---
+
 # n8n Workflow Automation
 
 This directory contains the manifests for deploying **n8n**, a workflow automation tool that integrates with Fluxibri's AI capabilities.

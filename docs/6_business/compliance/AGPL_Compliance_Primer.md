@@ -1,3 +1,8 @@
+---
+title: "# Key obligations"
+updated: 2026-01-09
+---
+
 *A considerate hummingbird keeps every wingbeat accountable.*
 
 Fluxibri ships under the **GNU Affero General Public License

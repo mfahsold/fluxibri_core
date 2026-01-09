@@ -1,3 +1,8 @@
+---
+title: "Typography Implementation Cookbook"
+updated: 2026-01-09
+---
+
 # Typography Implementation Cookbook
 
 This cookbook turns the Global Typography Guidelines into concrete steps

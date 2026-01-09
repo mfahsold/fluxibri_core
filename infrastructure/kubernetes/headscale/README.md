@@ -1,3 +1,8 @@
+---
+title: "Headscale Deployment for Fluxibri"
+updated: 2026-01-09
+---
+
 # Headscale Deployment for Fluxibri
 
 **Self-hosted, Open-Source coordination server for WireGuard mesh networking**

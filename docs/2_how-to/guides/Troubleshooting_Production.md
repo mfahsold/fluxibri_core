@@ -1,3 +1,8 @@
+---
+title: "# Production Troubleshooting Guide"
+updated: 2026-01-09
+---
+
 # # Production Troubleshooting Guide
 
 **Document Purpose**: Comprehensive troubleshooting procedures for

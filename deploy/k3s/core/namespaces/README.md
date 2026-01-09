@@ -1,3 +1,8 @@
+---
+title: "Namespaces overlay (optional)"
+updated: 2026-01-09
+---
+
 # Namespaces overlay (optional)
 
 Purpose: stage all namespaces before core/apps deploys. Add manifests here and reference them in `kustomization.yaml`.

@@ -1,3 +1,8 @@
+---
+title: "Architecture"
+updated: 2026-01-09
+---
+
 # Architecture
 
 *Wings align to structure the airflow.*

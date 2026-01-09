@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 ## Brief overview
 This guideline focuses on Go code quality standards for Fluxibri, a complex AI/ML distributed system. It combines Google Go Style Guide recommendations with modern Go 1.23+ features and best practices for high-reliability production systems. These rules emphasize maintainability, observability, and performance optimization for AI/ML pipelines.
 

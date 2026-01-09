@@ -1,5 +1,6 @@
 ---
 title: "Current Migration Status - 2025-12-17"
+updated: 2026-01-09
 summary: Snapshot of Exo migration progress and cluster state
 date: 2025-12-17
 ---

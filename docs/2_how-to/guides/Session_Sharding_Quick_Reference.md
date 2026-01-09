@@ -1,3 +1,8 @@
+---
+title: "Session Sharding Quick Reference"
+updated: 2026-01-09
+---
+
 # Session Sharding Quick Reference
 
 # # Installation

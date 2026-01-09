@@ -1,3 +1,8 @@
+---
+title: "MCP Integration Guide for End Users"
+updated: 2026-01-09
+---
+
 # MCP Integration Guide for End Users
 
 ## Overview

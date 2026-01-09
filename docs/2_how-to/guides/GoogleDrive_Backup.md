@@ -1,3 +1,8 @@
+---
+title: "Google Drive Backup"
+updated: 2026-01-09
+---
+
 # Google Drive Backup
 
 Although Fluxibri emphasises an offline-first workflow, you may keep an

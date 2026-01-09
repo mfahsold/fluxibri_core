@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Energy-aware Scheduler"
+updated: 2026-01-09
+---
+
 # Fluxibri Energy-aware Scheduler
 
 **Unsere Eigenentwicklung für CO₂-optimierte KI-Workload-Verteilung**

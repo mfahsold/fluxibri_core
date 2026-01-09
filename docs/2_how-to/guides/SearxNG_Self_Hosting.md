@@ -1,3 +1,8 @@
+---
+title: "SearxNG Self-Hosting for Fluxibri"
+updated: 2026-01-09
+---
+
 # SearxNG Self-Hosting for Fluxibri
 
 # # Quick Start (Docker Compose)

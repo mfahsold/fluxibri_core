@@ -1,3 +1,8 @@
+---
+title: "Cobra Redis Overview → Redis Configuration Guide"
+updated: 2026-01-09
+---
+
 # Cobra Redis Overview → Redis Configuration Guide
 
 **This document has been merged into the comprehensive [Redis

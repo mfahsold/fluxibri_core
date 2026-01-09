@@ -1,3 +1,8 @@
+---
+title: "ARM64 Docker Buildx Workaround"
+updated: 2026-01-09
+---
+
 # ARM64 Docker Buildx Workaround
 
 # # Problem

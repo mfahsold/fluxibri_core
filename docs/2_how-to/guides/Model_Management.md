@@ -1,3 +1,8 @@
+---
+title: "Model Management Guide"
+updated: 2026-01-09
+---
+
 # Model Management Guide
 
 This comprehensive guide covers model selection, downloading,

@@ -1,3 +1,8 @@
+---
+title: "Qwen-Image-Layered Deployment"
+updated: 2026-01-09
+---
+
 # Qwen-Image-Layered Deployment
 
 This application runs the [Qwen-Image-Layered](https://github.com/QwenLM/Qwen-Image-Layered) model using a Gradio interface.

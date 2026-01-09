@@ -1,3 +1,8 @@
+---
+title: "# 1. Architecture Overview"
+updated: 2026-01-09
+---
+
 *A patient hummingbird charts every wingbeat before the hover begins.*
 
 Takeaway: This guide captures the full kiosk stack---from Pi-hosted

@@ -1,3 +1,8 @@
+---
+title: "Self-hosted runner guidance"
+updated: 2026-01-09
+---
+
 # Self-hosted runner guidance
 
 For heavy builds (C libraries, image builds, model downloads) we

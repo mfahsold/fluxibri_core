@@ -1,3 +1,8 @@
+---
+title: "FAQ - Häufig gestellte Fragen an TransLog GmbH"
+updated: 2026-01-09
+---
+
 # FAQ - Häufig gestellte Fragen an TransLog GmbH
 
 ## Allgemeine Fragen

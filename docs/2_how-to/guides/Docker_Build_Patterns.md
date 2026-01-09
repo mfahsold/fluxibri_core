@@ -1,3 +1,8 @@
+---
+title: "Docker Build Patterns"
+updated: 2026-01-09
+---
+
 # Docker Build Patterns
 
 This guide documents the canonical Dockerfile patterns used in Fluxibri,

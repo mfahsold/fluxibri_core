@@ -1,3 +1,8 @@
+---
+title: "# Executive Summary"
+updated: 2026-01-09
+---
+
 # # Executive Summary
 
 The Fluxibri orchestrator **controls distributed inference through a

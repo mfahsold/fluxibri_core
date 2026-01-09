@@ -1,3 +1,8 @@
+---
+title: "ComfyUI Deployment & Integration Guide"
+updated: 2026-01-09
+---
+
 # ComfyUI Deployment & Integration Guide
 
 **Status**: 🟢 Production-Ready (GPU-required)

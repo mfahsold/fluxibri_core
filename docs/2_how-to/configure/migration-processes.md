@@ -1,3 +1,8 @@
+---
+title: "Configuration Migration Processes"
+updated: 2026-01-09
+---
+
 # Configuration Migration Processes
 
 *Comprehensive operational workflows for configuration changes,

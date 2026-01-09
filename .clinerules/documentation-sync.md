@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 ## Brief overview
 This set of guidelines focuses on maintaining synchronization between root documentation and the actual codebase, specifically for this complex distributed AI inference project. It emphasizes proactive updates to prevent documentation drift that could confuse developers or users.
 

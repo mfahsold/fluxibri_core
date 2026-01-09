@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_dev-down.md## fluxibri dev-down
 
 Gracefully stop Dev Up processes and cleanup

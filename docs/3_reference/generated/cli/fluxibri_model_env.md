@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_model_env.md## fluxibri model env
 
 Manage models defined in .env (use --download to fetch)

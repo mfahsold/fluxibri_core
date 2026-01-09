@@ -1,3 +1,8 @@
+---
+title: "GPU Acceleration on ARM64 (Adreno)"
+updated: 2026-01-09
+---
+
 # GPU Acceleration on ARM64 (Adreno)
 
 This guide covers GPU acceleration for Fluxibri on ARM64 devices with

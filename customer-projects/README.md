@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Kundenprojekte"
+updated: 2026-01-09
+---
+
 # Fluxibri Kundenprojekte
 
 Dieses Verzeichnis dient der Verwaltung von Kundenprojekten und Referenz-Installationen.

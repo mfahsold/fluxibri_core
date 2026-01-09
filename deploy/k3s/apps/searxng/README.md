@@ -1,3 +1,8 @@
+---
+title: "SearxNG Helm Chart for Fluxibri"
+updated: 2026-01-09
+---
+
 # SearxNG Helm Chart for Fluxibri
 
 Optimized SearxNG deployment for Kubernetes with intelligent search integration.

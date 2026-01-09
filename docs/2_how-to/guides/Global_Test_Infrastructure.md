@@ -1,3 +1,8 @@
+---
+title: "Global Test Infrastructure Pattern"
+updated: 2026-01-09
+---
+
 # Global Test Infrastructure Pattern
 
 # # Overview

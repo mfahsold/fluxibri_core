@@ -1,3 +1,8 @@
+---
+title: "Exo GPU Inference - Deployment Reference"
+updated: 2026-01-09
+---
+
 # Exo GPU Inference - Deployment Reference
 
 **Status**: ✅ Production Ready (2026-01-09)

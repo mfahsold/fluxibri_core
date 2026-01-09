@@ -1,3 +1,8 @@
+---
+title: "Setup Decision Tree"
+updated: 2026-01-09
+---
+
 # Setup Decision Tree
 
 **Consolidated: This setup decision tree has been migrated to

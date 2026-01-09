@@ -1,3 +1,8 @@
+---
+title: "Development Principles"
+updated: 2026-01-09
+---
+
 # Development Principles
 
 This project follows a few simple rules to keep the codebase robust and

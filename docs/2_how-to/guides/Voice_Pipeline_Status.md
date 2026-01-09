@@ -1,3 +1,8 @@
+---
+title: "# Voice Pipeline Snapshot"
+updated: 2026-01-09
+---
+
 *A shimmering hum threads readiness lights through the canopy.*
 
 # # Voice Pipeline Snapshot

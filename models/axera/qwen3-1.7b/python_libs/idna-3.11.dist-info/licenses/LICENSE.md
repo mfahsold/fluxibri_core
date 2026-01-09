@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 BSD 3-Clause License
 
 Copyright (c) 2013-2025, Kim Davies and contributors.

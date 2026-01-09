@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_flight_dump.md## fluxibri flight dump
 
 Write flight recorder trace to file

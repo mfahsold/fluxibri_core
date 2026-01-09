@@ -1,3 +1,8 @@
+---
+title: "# Quick Start: 3 Phases (6-8 Weeks)"
+updated: 2026-01-09
+---
+
 # # Quick Start: 3 Phases (6-8 Weeks)
 
     Phase 1: Foundation (Week 1-2)

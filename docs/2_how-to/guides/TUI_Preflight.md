@@ -1,3 +1,8 @@
+---
+title: "TUI Preflight"
+updated: 2026-01-09
+---
+
 *A hummingbird smooths its feathers before the sprint.*
 
 # TUI Preflight

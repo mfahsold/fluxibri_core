@@ -1,3 +1,8 @@
+---
+title: "K3s Integration"
+updated: 2026-01-09
+---
+
 # K3s Integration
 
 K3s is a small and certified Kubernetes distribution optimised for edge

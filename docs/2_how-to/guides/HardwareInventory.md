@@ -1,3 +1,8 @@
+---
+title: "Hardware Inventory"
+updated: 2026-01-09
+---
+
 # Hardware Inventory
 
 This page serves as the **single point of truth** for hardware and

@@ -1,3 +1,8 @@
+---
+title: "# 1. Audience & scope"
+updated: 2026-01-09
+---
+
 *A steady cadence keeps kiosk and mobile voices in sync.*
 
 # # 1. Audience & scope

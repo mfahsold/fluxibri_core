@@ -1,3 +1,8 @@
+---
+title: "Optimized System Prompts for RAG Web Search"
+updated: 2026-01-09
+---
+
 # Optimized System Prompts for RAG Web Search
 
 ## Overview

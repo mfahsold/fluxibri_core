@@ -1,3 +1,8 @@
+---
+title: "n8n Smart LLM Router - KubeAI Integration"
+updated: 2026-01-09
+---
+
 # n8n Smart LLM Router - KubeAI Integration
 
 ## Overview

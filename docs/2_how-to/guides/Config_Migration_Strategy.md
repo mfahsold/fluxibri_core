@@ -1,3 +1,8 @@
+---
+title: "# Config Migration Strategy"
+updated: 2026-01-09
+---
+
 # # Config Migration Strategy
 
 # ## Current State (Before Migration)

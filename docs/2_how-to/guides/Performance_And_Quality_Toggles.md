@@ -1,3 +1,8 @@
+---
+title: "Performance and Quality Toggles"
+updated: 2026-01-09
+---
+
 # Performance and Quality Toggles
 
 These switches help you tune context management, retrieval quality, and

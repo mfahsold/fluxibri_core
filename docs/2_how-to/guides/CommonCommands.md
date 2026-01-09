@@ -1,3 +1,8 @@
+---
+title: "Common Commands"
+updated: 2026-01-09
+---
+
 # Common Commands
 
 *Frequently used Fluxibri CLI commands and development workflows*

@@ -1,3 +1,8 @@
+---
+title: "Documentation Build Guide"
+updated: 2026-01-09
+---
+
 # Documentation Build Guide
 
 Fluxibri's documentation uses **MkDocs Material**. The source files live

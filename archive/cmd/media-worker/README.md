@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Video Editor - AI-Powered Video Montage Creator"
+updated: 2026-01-09
+---
+
 # Fluxibri Video Editor - AI-Powered Video Montage Creator
 
 **Version:** 0.2.2 (GPU Detection + Parallel Processing)

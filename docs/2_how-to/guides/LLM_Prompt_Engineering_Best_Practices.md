@@ -1,3 +1,8 @@
+---
+title: "LLM Prompt Engineering Best Practices"
+updated: 2026-01-09
+---
+
 # LLM Prompt Engineering Best Practices
 
 # # Executive Summary

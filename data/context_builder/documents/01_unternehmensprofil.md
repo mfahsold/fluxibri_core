@@ -1,3 +1,8 @@
+---
+title: "TransLog GmbH - Company Profile"
+updated: 2026-01-09
+---
+
 # TransLog GmbH - Company Profile
 
 ## About Us

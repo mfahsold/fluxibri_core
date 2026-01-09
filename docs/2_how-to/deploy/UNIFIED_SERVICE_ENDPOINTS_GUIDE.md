@@ -1,3 +1,8 @@
+---
+title: "Unified Service Endpoints Guide"
+updated: 2026-01-09
+---
+
 # Unified Service Endpoints Guide
 
 **Status**: ✅ Comprehensive endpoint consolidation for Open WebUI, n8n, ComfyUI, KubeAI

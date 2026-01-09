@@ -1,3 +1,8 @@
+---
+title: "TUI Stack Management"
+updated: 2026-01-09
+---
+
 # TUI Stack Management
 
 The Fluxibri TUI provides integrated stack management, allowing you to

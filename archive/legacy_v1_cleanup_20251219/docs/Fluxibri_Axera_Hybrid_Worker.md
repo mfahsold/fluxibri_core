@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Hybrid Worker Integration: AX8850 NPU Primary + llama.cpp Fallback"
+updated: 2026-01-09
+---
+
 # Fluxibri Hybrid Worker Integration: AX8850 NPU Primary + llama.cpp Fallback
 
 # # Overview

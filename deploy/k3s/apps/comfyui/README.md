@@ -1,3 +1,8 @@
+---
+title: "ComfyUI Deployment (SOTA Scale-to-Zero)"
+updated: 2026-01-09
+---
+
 # ComfyUI Deployment (SOTA Scale-to-Zero)
 
 This directory contains the manifests for deploying ComfyUI with advanced **Scale-to-Zero** capabilities using KEDA (Kubernetes Event-driven Autoscaling).

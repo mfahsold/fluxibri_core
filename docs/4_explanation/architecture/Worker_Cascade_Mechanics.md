@@ -1,3 +1,8 @@
+---
+title: "Worker Cascade Mechanics -- Deep Dive"
+updated: 2026-01-09
+---
+
 # Worker Cascade Mechanics -- Deep Dive
 
 # # 🎯 Executive Summary

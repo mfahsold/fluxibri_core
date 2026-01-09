@@ -1,3 +1,8 @@
+---
+title: "Quickstart vs `fluxibri up --quick`"
+updated: 2026-01-09
+---
+
 # Quickstart vs `fluxibri up --quick`
 
 This short guide explains the intended division of responsibilities

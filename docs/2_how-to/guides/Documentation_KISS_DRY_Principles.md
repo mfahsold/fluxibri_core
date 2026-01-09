@@ -1,3 +1,8 @@
+---
+title: "📘 Purpose"
+updated: 2026-01-09
+---
+
 # 📘 Purpose
 
 These principles translate the Fluxibri engineering philosophy---**Keep

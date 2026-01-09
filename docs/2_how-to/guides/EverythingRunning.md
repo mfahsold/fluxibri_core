@@ -1,3 +1,8 @@
+---
+title: "Everything Running"
+updated: 2026-01-09
+---
+
 # Everything Running
 
 > **Note**: These steps are covered in detail in the [Quickstart

@@ -1,3 +1,8 @@
+---
+title: "Git LFS Tips"
+updated: 2026-01-09
+---
+
 # Git LFS Tips
 
 When working with large model weights you may notice that editors or Git

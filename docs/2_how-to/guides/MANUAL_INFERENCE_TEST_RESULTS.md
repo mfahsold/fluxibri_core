@@ -1,3 +1,8 @@
+---
+title: "Manual Inference Test - 2025-10-27"
+updated: 2026-01-09
+---
+
 # Manual Inference Test - 2025-10-27
 
 # # Current Status

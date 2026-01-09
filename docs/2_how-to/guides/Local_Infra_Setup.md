@@ -1,3 +1,8 @@
+---
+title: "Local Infrastructure Setup"
+updated: 2026-01-09
+---
+
 # Local Infrastructure Setup
 
 *A curious hummingbird loops around your equipment, eager for a sturdy

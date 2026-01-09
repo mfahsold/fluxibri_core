@@ -1,3 +1,8 @@
+---
+title: "Development Testing & Benchmarking Guide"
+updated: 2026-01-09
+---
+
 # Development Testing & Benchmarking Guide
 
 This guide covers the comprehensive testing and benchmarking suite for

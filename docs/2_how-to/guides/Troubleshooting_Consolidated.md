@@ -1,3 +1,8 @@
+---
+title: "Troubleshooting Consolidated"
+updated: 2026-01-09
+---
+
 # Troubleshooting Consolidated
 
 **Consolidated: Troubleshooting guide has been reorganized into

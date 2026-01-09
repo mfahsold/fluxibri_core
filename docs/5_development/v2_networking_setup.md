@@ -1,3 +1,8 @@
+---
+title: "v2 Networking Setup: Netbird + zrok"
+updated: 2026-01-09
+---
+
 # v2 Networking Setup: Netbird + zrok
 
 **Date:** 2025-12-17

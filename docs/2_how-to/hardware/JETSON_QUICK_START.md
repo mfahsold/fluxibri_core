@@ -1,3 +1,8 @@
+---
+title: "NVIDIA Jetson K3s Integration - Quick Start Guide"
+updated: 2026-01-09
+---
+
 # NVIDIA Jetson K3s Integration - Quick Start Guide
 
 **🚀 Start Here**: This is the executive action plan. See `JETSON_K3S_INTEGRATION_PLAN.md` for detailed documentation.

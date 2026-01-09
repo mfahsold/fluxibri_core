@@ -1,3 +1,8 @@
+---
+title: "Go and ko Setup"
+updated: 2026-01-09
+---
+
 # Go and ko Setup
 
 This guide summarises how to install the Go toolchain and the

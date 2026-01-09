@@ -1,3 +1,8 @@
+---
+title: "Web Research Configuration"
+updated: 2026-01-09
+---
+
 # Web Research Configuration
 
 # # Overview

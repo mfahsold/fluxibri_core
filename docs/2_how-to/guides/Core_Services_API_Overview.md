@@ -1,3 +1,8 @@
+---
+title: "# Introduction"
+updated: 2026-01-09
+---
+
 # # Introduction
 
 This document provides a high-level overview of the gRPC interfaces for

@@ -1,3 +1,8 @@
+---
+title: "Docker Compose Migration Guide"
+updated: 2026-01-09
+---
+
 # Docker Compose Migration Guide
 
 # # Overview

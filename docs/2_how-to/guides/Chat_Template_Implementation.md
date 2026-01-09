@@ -1,3 +1,8 @@
+---
+title: "Chat Template Implementation Guide"
+updated: 2026-01-09
+---
+
 # Chat Template Implementation Guide
 
 # # Problem Statement

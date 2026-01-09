@@ -1,3 +1,8 @@
+---
+title: "Fluxibri at a glance"
+updated: 2026-01-09
+---
+
 # Fluxibri at a glance
 
 Fluxibri is a local-first LLM stack backed by quantized open models that

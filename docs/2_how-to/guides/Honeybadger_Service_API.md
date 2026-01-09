@@ -1,3 +1,8 @@
+---
+title: "# Overview"
+updated: 2026-01-09
+---
+
 # # Overview
 
 The Honeybadger service (also known as the `HoneyNegotiator`) is a

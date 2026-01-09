@@ -1,3 +1,8 @@
+---
+title: "Health Monitoring Dashboard"
+updated: 2026-01-09
+---
+
 # Health Monitoring Dashboard
 
 *Monitor Fluxibri system health, performance metrics, and service status

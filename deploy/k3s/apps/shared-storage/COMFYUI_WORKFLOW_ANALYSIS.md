@@ -1,3 +1,8 @@
+---
+title: "ComfyUI Workflow Loading & Model Validation"
+updated: 2026-01-09
+---
+
 # ComfyUI Workflow Loading & Model Validation
 
 ## Research Findings: Was passiert beim Template-Öffnen

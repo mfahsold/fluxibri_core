@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Produkte"
+updated: 2026-01-09
+---
+
 # Fluxibri Produkte
 
 Dieses Verzeichnis enthält alle kundenorientierten Produkte und Service-Delivery-Pakete.

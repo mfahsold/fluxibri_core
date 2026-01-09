@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Interface Documentation"
+updated: 2026-01-09
+---
+
 Hummingbird wings sketch contracts in air; interfaces sing in sync.
 
 # Fluxibri Interface Documentation

@@ -1,3 +1,8 @@
+---
+title: "TUI Logging & Resilience"
+updated: 2026-01-09
+---
+
 # TUI Logging & Resilience
 
 A hummingbird remembers every wingbeat. Our TUIs now keep transcripts

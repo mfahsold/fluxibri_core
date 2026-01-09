@@ -1,3 +1,8 @@
+---
+title: "Cross-Compile Go with xgo"
+updated: 2026-01-09
+---
+
 *A humble hummingbird ushers us in.*
 
 # Cross-Compile Go with xgo

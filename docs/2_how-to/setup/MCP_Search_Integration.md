@@ -1,3 +1,8 @@
+---
+title: "Fluxibri MCP Search Integration - SOTA 2026"
+updated: 2026-01-09
+---
+
 # Fluxibri MCP Search Integration - SOTA 2026
 
 ## Architecture

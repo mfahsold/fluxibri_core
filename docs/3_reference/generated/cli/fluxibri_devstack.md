@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_devstack.md## fluxibri devstack
 
 Run prerequisite checks and start the dev stack

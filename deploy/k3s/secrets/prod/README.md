@@ -1,3 +1,8 @@
+---
+title: "Prod Secrets (SOPS + age)"
+updated: 2026-01-09
+---
+
 # Prod Secrets (SOPS + age)
 
 Flow:

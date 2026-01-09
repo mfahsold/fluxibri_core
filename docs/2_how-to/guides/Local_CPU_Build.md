@@ -1,3 +1,8 @@
+---
+title: "Local CPU Build"
+updated: 2026-01-09
+---
+
 # Local CPU Build
 
 Fluttering like a hummingbird ready for takeoff, your workstation can

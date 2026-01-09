@@ -1,3 +1,8 @@
+---
+title: "Latent Reasoning System Guide"
+updated: 2026-01-09
+---
+
 # Latent Reasoning System Guide
 
 Fluxibri implements a latent reasoning system that uses activation

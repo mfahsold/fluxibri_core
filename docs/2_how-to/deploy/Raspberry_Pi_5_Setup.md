@@ -1,3 +1,8 @@
+---
+title: "Raspberry Pi 5 System Setup Guide"
+updated: 2026-01-09
+---
+
 # Raspberry Pi 5 System Setup Guide
 
 This guide documents the complete system setup and optimization process

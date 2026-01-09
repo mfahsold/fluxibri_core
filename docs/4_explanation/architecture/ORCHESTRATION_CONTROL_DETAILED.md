@@ -1,3 +1,8 @@
+---
+title: "# The Core Question"
+updated: 2026-01-09
+---
+
 # # The Core Question
 
 > "Ich habe jetzt noch nicht 100% verstanden wie die Fluxibri

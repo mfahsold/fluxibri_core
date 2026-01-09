@@ -1,3 +1,8 @@
+---
+title: "# Ubuntu 22.04+"
+updated: 2026-01-09
+---
+
 *A quick flutter preps our toolkit.*
 
 This short guide lists the commands needed to install the essential

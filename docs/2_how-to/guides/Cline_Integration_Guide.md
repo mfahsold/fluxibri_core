@@ -1,3 +1,8 @@
+---
+title: "Cline Integration Guide"
+updated: 2026-01-09
+---
+
 # Cline Integration Guide
 
 *Cline greets Fluxibri; we provide the hand shake.*

@@ -1,3 +1,8 @@
+---
+title: "Latency Logging Best Practices for Fluxibri"
+updated: 2026-01-09
+---
+
 # Latency Logging Best Practices for Fluxibri
 
 # # Overview

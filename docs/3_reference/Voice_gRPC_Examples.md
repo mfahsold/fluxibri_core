@@ -1,3 +1,8 @@
+---
+title: "# Go: TranscribeStream (duplex STT)"
+updated: 2026-01-09
+---
+
 This page complements the generated gRPC reference with working snippets
 you can adapt quickly.
 

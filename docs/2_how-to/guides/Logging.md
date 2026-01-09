@@ -1,3 +1,8 @@
+---
+title: "Logging"
+updated: 2026-01-09
+---
+
 # Logging
 
 Fluxibri uses a zap logger that writes to stdout and `logs/fluxi.log` by

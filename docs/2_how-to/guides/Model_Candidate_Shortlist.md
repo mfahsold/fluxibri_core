@@ -1,3 +1,8 @@
+---
+title: "Model Candidate Shortlist (Q4 2025)"
+updated: 2026-01-09
+---
+
 # Model Candidate Shortlist (Q4 2025)
 
 Die folgende Tabelle fasst 50 aktuelle Open-Source-Modelle zusammen,

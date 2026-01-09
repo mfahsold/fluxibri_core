@@ -1,3 +1,8 @@
+---
+title: "Ask Command Intelligent UX - DRY Approach"
+updated: 2026-01-09
+---
+
 # Ask Command Intelligent UX - DRY Approach
 
 # # 🎯 Executive Summary

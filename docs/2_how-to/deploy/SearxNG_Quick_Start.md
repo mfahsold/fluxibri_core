@@ -1,3 +1,8 @@
+---
+title: "SearxNG Quick Start Guide"
+updated: 2026-01-09
+---
+
 # SearxNG Quick Start Guide
 
 ## Overview

@@ -1,3 +1,8 @@
+---
+title: "LLM-Friendly Documentation"
+updated: 2026-01-09
+---
+
 # LLM-Friendly Documentation
 
 This guide collects ideas on how we can prepare the project materials so

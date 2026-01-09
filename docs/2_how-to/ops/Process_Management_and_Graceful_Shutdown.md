@@ -1,3 +1,8 @@
+---
+title: "Process Management and Graceful Shutdown Analysis"
+updated: 2026-01-09
+---
+
 # Process Management and Graceful Shutdown Analysis
 
 # # Executive Summary

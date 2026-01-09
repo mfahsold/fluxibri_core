@@ -1,3 +1,8 @@
+---
+title: "Distributed Setup"
+updated: 2026-01-09
+---
+
 # Distributed Setup
 
 *A nimble hummingbird flits between machines, eager to share its cache.*

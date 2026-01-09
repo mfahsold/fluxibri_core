@@ -1,3 +1,8 @@
+---
+title: "Network Basics"
+updated: 2026-01-09
+---
+
 # Network Basics
 
 This short guide introduces fundamental networking concepts and shows

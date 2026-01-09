@@ -1,3 +1,8 @@
+---
+title: "NCSA Open Source License"
+updated: 2026-01-09
+---
+
 **This software is dual-licensed under the The University of Illinois/NCSA
 Open Source License (NCSA) and The 3-Clause BSD License**
 

@@ -1,3 +1,8 @@
+---
+title: "# Roo Code extension"
+updated: 2026-01-09
+---
+
 *A hummingbird zips between your windows, syncing focus and flow.*
 
 This guide collects practical ways to make "vibe coding" sessions

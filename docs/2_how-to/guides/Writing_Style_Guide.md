@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Writing Style Guide"
+updated: 2026-01-09
+---
+
 *A humble hummingbird ushers us in.*
 
 # Fluxibri Writing Style Guide

@@ -1,3 +1,8 @@
+---
+title: "Solar Integration for Energy-aware Scheduler"
+updated: 2026-01-09
+---
+
 # Solar Integration for Energy-aware Scheduler
 
 **Zweck**: Integration von Solaranlagen für das Energy-aware Scheduling

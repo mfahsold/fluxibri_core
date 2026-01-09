@@ -1,3 +1,8 @@
+---
+title: "Setup Workflow Selection"
+updated: 2026-01-09
+---
+
 # Setup Workflow Selection
 
 *Decision tree to choose the right Fluxibri setup path for your

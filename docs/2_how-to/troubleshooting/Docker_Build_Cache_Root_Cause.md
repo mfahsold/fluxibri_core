@@ -1,3 +1,8 @@
+---
+title: "Docker Build Cache Root Cause Analysis"
+updated: 2026-01-09
+---
+
 # Docker Build Cache Root Cause Analysis
 
 # # TL;DR - The Real Problem

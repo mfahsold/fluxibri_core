@@ -1,3 +1,8 @@
+---
+title: "ComfyUI Automatic Model Download - Implementation Guide"
+updated: 2026-01-09
+---
+
 # ComfyUI Automatic Model Download - Implementation Guide
 
 ## Übersicht

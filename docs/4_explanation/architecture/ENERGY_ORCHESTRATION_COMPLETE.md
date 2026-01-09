@@ -1,3 +1,8 @@
+---
+title: "# Executive Summary: Single Energy-Aware Endpoint"
+updated: 2026-01-09
+---
+
 # # Executive Summary: Single Energy-Aware Endpoint
 
 **Ziel**: Ein einzelner OpenAI-kompatible Endpunkt, der:

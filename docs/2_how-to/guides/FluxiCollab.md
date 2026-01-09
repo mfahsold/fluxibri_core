@@ -1,3 +1,8 @@
+---
+title: "# Overview"
+updated: 2026-01-09
+---
+
 *A bright hum echoes across the network.*
 
 FluxiCollab lets workers share short text updates without a full message

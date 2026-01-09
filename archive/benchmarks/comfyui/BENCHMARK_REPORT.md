@@ -1,5 +1,6 @@
 ---
 title: "ComfyUI KEDA Autoscaling Benchmark Report"
+updated: 2026-01-09
 date: 2025-11-13
 ---
 

@@ -1,3 +1,8 @@
+---
+title: "Multi-Node Architecture for Fluxibri"
+updated: 2026-01-09
+---
+
 # Multi-Node Architecture for Fluxibri
 
 # # Overview

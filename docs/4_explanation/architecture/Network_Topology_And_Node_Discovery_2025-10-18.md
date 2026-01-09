@@ -1,3 +1,8 @@
+---
+title: "Network Topology & Node Discovery Architecture"
+updated: 2026-01-09
+---
+
 # Network Topology & Node Discovery Architecture
 
 # # Executive Summary

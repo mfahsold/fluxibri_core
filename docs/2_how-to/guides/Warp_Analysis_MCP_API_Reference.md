@@ -1,3 +1,8 @@
+---
+title: "Warp-Core Analysis MCP - API Reference"
+updated: 2026-01-09
+---
+
 # Warp-Core Analysis MCP - API Reference
 
 # # Overview

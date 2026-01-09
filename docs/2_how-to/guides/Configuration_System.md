@@ -1,3 +1,8 @@
+---
+title: "Configuration System"
+updated: 2026-01-09
+---
+
 # Configuration System
 
 *A well-configured hummingbird finds the best currents.*

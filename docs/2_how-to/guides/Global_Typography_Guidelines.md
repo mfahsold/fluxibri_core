@@ -1,3 +1,8 @@
+---
+title: "Global Typography Guidelines"
+updated: 2026-01-09
+---
+
 *A small hummingbird balances grace and clarity in each letterform.*
 
 # Global Typography Guidelines

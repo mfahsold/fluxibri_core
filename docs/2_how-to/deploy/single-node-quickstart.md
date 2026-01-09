@@ -1,3 +1,8 @@
+---
+title: "Single Node Quick Setup"
+updated: 2026-01-09
+---
+
 # Single Node Quick Setup
 
 *Get a working Fluxibri instance on one machine in under 30 minutes*

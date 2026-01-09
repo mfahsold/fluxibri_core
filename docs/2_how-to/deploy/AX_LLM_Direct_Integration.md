@@ -1,3 +1,8 @@
+---
+title: "# Why Use ax-llm Directly?"
+updated: 2026-01-09
+---
+
 **Status:** ✅ Ready for implementation **Architecture:** Go backend
 selector → ax-llm API (NPU) or llama.cpp HTTP (CPU fallback)
 **Integration Path:** 2-3 hours (clone → build → test → deploy)

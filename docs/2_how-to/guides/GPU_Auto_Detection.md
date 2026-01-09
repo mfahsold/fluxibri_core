@@ -1,3 +1,8 @@
+---
+title: "GPU Auto-Detection and Setup"
+updated: 2026-01-09
+---
+
 # GPU Auto-Detection and Setup
 
 # # Overview

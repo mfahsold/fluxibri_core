@@ -1,3 +1,8 @@
+---
+title: "# Steps"
+updated: 2026-01-09
+---
+
 A curious hummingbird flits from page to page, gathering snippets for
 the perfect answer.
 

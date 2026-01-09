@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Video Editor v0.2.0 - Implementation Documentation"
+updated: 2026-01-09
+---
+
 # Fluxibri Video Editor v0.2.0 - Implementation Documentation
 
 **Version:** 0.2.0 (Natural Language Control + Timeline Export)

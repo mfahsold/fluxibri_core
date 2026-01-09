@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Centralized Model Management System"
+updated: 2026-01-09
+---
+
 # Fluxibri Centralized Model Management System
 
 ## Overview

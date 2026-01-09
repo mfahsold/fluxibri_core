@@ -1,3 +1,8 @@
+---
+title: "Security Best Practices"
+updated: 2026-01-09
+---
+
 # Security Best Practices
 
 A vigilant hummingbird spots every gap before danger takes flight.

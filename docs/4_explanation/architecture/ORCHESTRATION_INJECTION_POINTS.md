@@ -1,3 +1,8 @@
+---
+title: "# 🎯 Core Architecture"
+updated: 2026-01-09
+---
+
 # # 🎯 Core Architecture
 
 Fluxibri uses a two-layer architecture:

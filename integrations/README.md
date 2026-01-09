@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Integrationen"
+updated: 2026-01-09
+---
+
 # Fluxibri Integrationen
 
 Dieses Verzeichnis enthält alle Integrations-Dokumentationen, Konfigurationen und Deployment-Guides für:

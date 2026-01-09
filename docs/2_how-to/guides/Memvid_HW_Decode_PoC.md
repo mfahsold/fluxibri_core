@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 This guide describes a minimal, vendor-specific proof of concept that
 opens a video with FFmpeg's C API, initializes a CUDA
 `AVHWDeviceContext`, and decodes frames into device-resident surfaces

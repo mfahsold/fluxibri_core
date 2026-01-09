@@ -1,3 +1,8 @@
+---
+title: "Scaling and Performance Optimization"
+updated: 2026-01-09
+---
+
 # Scaling and Performance Optimization
 
 *Scale Fluxibri infrastructure for higher performance, capacity, and

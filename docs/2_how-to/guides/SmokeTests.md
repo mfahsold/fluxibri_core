@@ -1,3 +1,8 @@
+---
+title: "Manual Smoke Tests"
+updated: 2026-01-09
+---
+
 *A hummingbird flutters to verify the basics.*
 
 # Manual Smoke Tests

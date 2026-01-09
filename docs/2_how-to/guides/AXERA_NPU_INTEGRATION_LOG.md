@@ -1,3 +1,8 @@
+---
+title: "Axera NPU Worker Integration Log"
+updated: 2026-01-09
+---
+
 
 # Axera NPU Worker Integration Log
 

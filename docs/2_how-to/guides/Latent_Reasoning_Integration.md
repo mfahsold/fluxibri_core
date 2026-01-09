@@ -1,3 +1,8 @@
+---
+title: "Latent Space Computing Integration"
+updated: 2026-01-09
+---
+
 # Latent Space Computing Integration
 
 # # Overview

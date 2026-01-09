@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Core - Comprehensive Configuration Inventory"
+updated: 2026-01-09
+---
+
 # Fluxibri Core - Comprehensive Configuration Inventory
 **Generated**: 2025-11-09  
 **Scope**: Complete codebase analysis for Open WebUI, n8n, ComfyUI, KubeAI integration

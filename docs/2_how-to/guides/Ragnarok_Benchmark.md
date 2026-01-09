@@ -1,3 +1,8 @@
+---
+title: "Ragnar`\u0`{=tex}0f6k Benchmark"
+updated: 2026-01-09
+---
+
 *A humble hummingbird ushers us in.*
 
 # Ragnar`\u0`{=tex}0f6k Benchmark

@@ -1,3 +1,8 @@
+---
+title: "Local registry in the LAN"
+updated: 2026-01-09
+---
+
 # Local registry in the LAN
 
 Running your own registry avoids external services. The provided Compose

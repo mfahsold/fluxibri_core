@@ -1,3 +1,8 @@
+---
+title: "Warp-Core Analysis MCP Tool User Guide"
+updated: 2026-01-09
+---
+
 # Warp-Core Analysis MCP Tool User Guide
 
 **Warp-Core Analysis MCP** is a gRPC-based service that exposes three

@@ -1,3 +1,8 @@
+---
+title: "# Logging"
+updated: 2026-01-09
+---
+
 *A hummingbird hovers over quiet chips, ensuring every flutter is
 recorded.*
 

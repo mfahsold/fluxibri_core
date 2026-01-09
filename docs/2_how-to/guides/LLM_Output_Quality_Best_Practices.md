@@ -1,3 +1,8 @@
+---
+title: "LLM Output Quality Best Practices"
+updated: 2026-01-09
+---
+
 # LLM Output Quality Best Practices
 
 **Research Date**: 2025-10-12 **Status**: Research complete,

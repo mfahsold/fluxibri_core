@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 ## Brief overview
 This set of guidelines captures the successful approach to systematic codebase modernization through incremental, high-impact quality improvements. Applicable to Go projects focused on long-term maintainability and team productivity.
 

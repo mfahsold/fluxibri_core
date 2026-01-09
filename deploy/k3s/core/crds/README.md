@@ -1,3 +1,8 @@
+---
+title: "CRDs overlay (optional)"
+updated: 2026-01-09
+---
+
 # CRDs overlay (optional)
 
 Purpose: stage CRDs (e.g., Prometheus Operator, Tekton, ESO) before core/apps deploys.

@@ -1,3 +1,8 @@
+---
+title: "Node Registry"
+updated: 2026-01-09
+---
+
 # Node Registry
 
 The orchestrator keeps a roster of workers so it can route jobs to the

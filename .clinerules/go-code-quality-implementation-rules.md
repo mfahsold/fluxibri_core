@@ -1,3 +1,8 @@
+---
+title: ".golangci.yml - REQUIRED configuration"
+updated: 2026-01-09
+---
+
 ## Brief overview
 Concrete implementation rules for immediate application based on Go code quality standards. These rules define specific patterns that must be followed in Fluxibri codebase, with clear enforcement mechanisms and examples.
 

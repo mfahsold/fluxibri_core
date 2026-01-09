@@ -1,3 +1,8 @@
+---
+title: "Open WebUI Configuration Guide"
+updated: 2026-01-09
+---
+
 # Open WebUI Configuration Guide
 
 **Status**: Phase 1 Complete - Community Best Practices Implemented

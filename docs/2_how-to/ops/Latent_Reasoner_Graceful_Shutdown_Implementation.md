@@ -1,3 +1,8 @@
+---
+title: "Latent Reasoner Graceful Shutdown - Implementation Guide"
+updated: 2026-01-09
+---
+
 # Latent Reasoner Graceful Shutdown - Implementation Guide
 
 **Priority**: 🔴 **CRITICAL** - Must fix before production

@@ -1,3 +1,8 @@
+---
+title: "API Documentation"
+updated: 2026-01-09
+---
+
 # API Documentation
 
 *A hummingbird documents the flows between services.*

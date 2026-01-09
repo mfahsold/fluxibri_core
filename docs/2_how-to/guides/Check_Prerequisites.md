@@ -1,3 +1,8 @@
+---
+title: "or"
+updated: 2026-01-09
+---
+
 *A nimble hum checks that our tools are in place.*
 
 `config.CheckPrerequisites` confirms the compiled `llama.cpp` archives

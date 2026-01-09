@@ -1,3 +1,8 @@
+---
+title: "Warp-Core Performance Guide"
+updated: 2026-01-09
+---
+
 # Warp-Core Performance Guide
 
 This guide covers the performance characteristics of Fluxibri's

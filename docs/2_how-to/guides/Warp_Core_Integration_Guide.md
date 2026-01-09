@@ -1,3 +1,8 @@
+---
+title: "# 1. Goals"
+updated: 2026-01-09
+---
+
 *A focused hover lays out every glide path before Warp-Core goes live.*
 
 # # 1. Goals

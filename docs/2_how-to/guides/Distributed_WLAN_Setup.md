@@ -1,3 +1,8 @@
+---
+title: "Distributed WLAN Setup"
+updated: 2026-01-09
+---
+
 # Distributed WLAN Setup
 
 *A nimble flutter joins each worker across the air.*

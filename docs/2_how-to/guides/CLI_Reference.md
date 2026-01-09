@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 Full command reference with flags:
 docs/3_reference/generated/cli/README.md
 

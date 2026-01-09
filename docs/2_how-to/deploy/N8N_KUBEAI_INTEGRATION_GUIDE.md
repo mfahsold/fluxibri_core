@@ -1,3 +1,8 @@
+---
+title: "n8n + KubeAI Integration Guide"
+updated: 2026-01-09
+---
+
 # n8n + KubeAI Integration Guide
 
 **Status**: ✅ Production-Ready

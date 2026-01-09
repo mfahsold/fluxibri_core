@@ -1,3 +1,8 @@
+---
+title: "LLM8850 Axera NPU - Startup & Troubleshooting Guide"
+updated: 2026-01-09
+---
+
 # LLM8850 Axera NPU - Startup & Troubleshooting Guide
 
 # # ✅ Current Status Summary

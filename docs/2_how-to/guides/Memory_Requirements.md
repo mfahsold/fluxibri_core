@@ -1,3 +1,8 @@
+---
+title: "# Worker tiers"
+updated: 2026-01-09
+---
+
 *A small beat of wings keeps our nodes aloft.*
 
 # # Worker tiers

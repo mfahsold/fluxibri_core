@@ -1,3 +1,8 @@
+---
+title: "Doc Server Navigation Options"
+updated: 2026-01-09
+---
+
 # Doc Server Navigation Options
 
 a hummingbird hum introduces a navigation tree. The sidebar shows all

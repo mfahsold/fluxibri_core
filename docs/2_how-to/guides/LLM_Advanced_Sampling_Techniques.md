@@ -1,3 +1,8 @@
+---
+title: "Advanced LLM Sampling Techniques for Quality Optimization"
+updated: 2026-01-09
+---
+
 # Advanced LLM Sampling Techniques for Quality Optimization
 
 # # Executive Summary

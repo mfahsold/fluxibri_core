@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Cluster - Current State Documentation"
+updated: 2026-01-09
+---
+
 # Fluxibri Cluster - Current State Documentation
 
 Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here instead of duplicating.

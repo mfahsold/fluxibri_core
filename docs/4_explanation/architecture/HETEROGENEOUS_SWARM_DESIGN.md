@@ -1,3 +1,8 @@
+---
+title: "Heterogeneous Distributed Inference Swarm Design"
+updated: 2026-01-09
+---
+
 # Heterogeneous Distributed Inference Swarm Design
 
 **Date:** 2025-11-10

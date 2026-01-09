@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 Pre-pull scripts
 ================
 

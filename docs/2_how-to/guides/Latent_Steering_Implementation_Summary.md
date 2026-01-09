@@ -1,3 +1,8 @@
+---
+title: "Latent Steering Implementation Summary"
+updated: 2026-01-09
+---
+
 # Latent Steering Implementation Summary
 
 # # Overview

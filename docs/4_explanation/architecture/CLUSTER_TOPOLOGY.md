@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Cluster Architecture (Canonical)"
+updated: 2026-01-09
+---
+
 # Fluxibri Cluster Architecture (Canonical)
 
 **Last Updated:** 2025-11-19

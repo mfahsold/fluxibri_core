@@ -1,3 +1,8 @@
+---
+title: "Production-Ready Distributed Inference Strategy"
+updated: 2026-01-09
+---
+
 # Production-Ready Distributed Inference Strategy
 
 **Date:** 2025-11-10

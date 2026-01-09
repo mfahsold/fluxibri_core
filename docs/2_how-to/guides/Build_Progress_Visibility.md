@@ -1,3 +1,8 @@
+---
+title: "# Problem"
+updated: 2026-01-09
+---
+
 # # Problem
 
 During builds via `quickstart.sh`, users only saw a simple timer

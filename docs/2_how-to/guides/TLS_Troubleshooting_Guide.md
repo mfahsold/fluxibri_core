@@ -1,3 +1,8 @@
+---
+title: "TLS/mTLS Troubleshooting Guide"
+updated: 2026-01-09
+---
+
 # TLS/mTLS Troubleshooting Guide
 
 This guide helps diagnose and fix TLS/mTLS connection issues in Fluxibri

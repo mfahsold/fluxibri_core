@@ -1,3 +1,8 @@
+---
+title: "SSH Connectivity Verification"
+updated: 2026-01-09
+---
+
 # SSH Connectivity Verification
 
 ## Individual SSH Commands to Test Each Node

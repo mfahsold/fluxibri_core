@@ -1,3 +1,8 @@
+---
+title: "Coordinator Recovery Guide"
+updated: 2026-01-09
+---
+
 # Coordinator Recovery Guide
 
 **Device**: Raspberry Pi 5 (Coordinator)

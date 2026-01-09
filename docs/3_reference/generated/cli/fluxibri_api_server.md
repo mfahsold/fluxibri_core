@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_api_server.md## fluxibri api server
 
 Run the OpenAI-compatible API server

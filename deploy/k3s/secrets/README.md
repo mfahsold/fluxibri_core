@@ -1,3 +1,8 @@
+---
+title: "Secrets Layout (Dev now, Prod with SOPS+age)"
+updated: 2026-01-09
+---
+
 # Secrets Layout (Dev now, Prod with SOPS+age)
 
 ## Dev Flow (now)

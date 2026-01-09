@@ -1,3 +1,8 @@
+---
+title: "Distributed Cluster Quickstart"
+updated: 2026-01-09
+---
+
 # Distributed Cluster Quickstart
 
 This guide shows how to run Fluxibri across multiple machines using the

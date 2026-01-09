@@ -1,5 +1,6 @@
 ---
 title: "Montage-AI Deployment Automation Guide"
+updated: 2026-01-09
 summary: "Complete GitOps automation with Flux, Tekton, and Git SHA tagging"
 date: 2025-12-04
 ---

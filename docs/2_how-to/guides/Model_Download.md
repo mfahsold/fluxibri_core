@@ -1,3 +1,8 @@
+---
+title: "Model Download → Model Management Guide"
+updated: 2026-01-09
+---
+
 # Model Download → Model Management Guide
 
 **This document has been merged into the comprehensive [Model Management

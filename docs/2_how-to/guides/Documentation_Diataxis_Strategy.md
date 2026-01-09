@@ -1,3 +1,8 @@
+---
+title: "Documentation Diátaxis Strategy for Fluxibri"
+updated: 2026-01-09
+---
+
 # Documentation Diátaxis Strategy for Fluxibri
 
 Based on research into the Diátaxis documentation framework, this

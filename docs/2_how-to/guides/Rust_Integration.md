@@ -1,3 +1,8 @@
+---
+title: "Integrating Rust code into the Go stack"
+updated: 2026-01-09
+---
+
 # Integrating Rust code into the Go stack
 
 Fluxibri mostly uses Go, but experimental features like the Memvid

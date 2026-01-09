@@ -1,3 +1,8 @@
+---
+title: "Cline - Fluxibri Integration Guide (2025)"
+updated: 2026-01-09
+---
+
 # Cline - Fluxibri Integration Guide (2025)
 
 This guide provides a complete setup for using Fluxibri's LLM-D endpoint with Cline (Roo Code) in VS Code.

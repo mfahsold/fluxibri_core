@@ -1,3 +1,8 @@
+---
+title: "# AX8850 NPU Quick Start Guide"
+updated: 2026-01-09
+---
+
 # # AX8850 NPU Quick Start Guide
 
 **Status:** ✅ AX8850 NPU **DETECTED** on Raspberry Pi 5 - Device ID:

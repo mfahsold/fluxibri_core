@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_api_chat.md## fluxibri api chat
 
 Send a chat prompt via the API server

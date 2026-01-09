@@ -1,3 +1,8 @@
+---
+title: "Pkgconfig Generation Pattern (DRY/KISS)"
+updated: 2026-01-09
+---
+
 # Pkgconfig Generation Pattern (DRY/KISS)
 
 # # Overview

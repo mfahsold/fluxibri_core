@@ -1,3 +1,8 @@
+---
+title: "Post-Clone Installation Optimization Guide"
+updated: 2026-01-09
+---
+
 # Post-Clone Installation Optimization Guide
 
 This document captures the complete analysis and optimization of the

@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Core"
+updated: 2026-01-09
+---
+
 # Fluxibri Core
 
 **Sovereign, Sustainable, Distributed AI Infrastructure**

@@ -1,3 +1,8 @@
+---
+title: "Advanced Go Maintainability Patterns 2025"
+updated: 2026-01-09
+---
+
 # Advanced Go Maintainability Patterns 2025
 
 # # Executive Summary

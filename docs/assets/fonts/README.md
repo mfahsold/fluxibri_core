@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 This folder hosts the locally served Noto fonts in WOFF2 format.
 
 -   Families: Noto Sans (UI/body), Noto Serif Display (H1--H3), Noto

@@ -1,3 +1,8 @@
+---
+title: "Git Repository Cleanup"
+updated: 2026-01-09
+---
+
 # Git Repository Cleanup
 
 The following steps help keep a local clone lean and avoid confusing

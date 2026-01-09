@@ -1,3 +1,8 @@
+---
+title: "# Understanding Error Classification"
+updated: 2026-01-09
+---
+
 # # Understanding Error Classification
 
 **Document Purpose**: Comprehensive explanation of Fluxibri's error

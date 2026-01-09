@@ -1,3 +1,8 @@
+---
+title: "Betriebshandbuch - Auszug Disposition"
+updated: 2026-01-09
+---
+
 # Betriebshandbuch - Auszug Disposition
 
 ## 3. Auftragsabwicklung und Tourenplanung

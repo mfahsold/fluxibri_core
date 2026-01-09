@@ -1,3 +1,8 @@
+---
+title: "Docker Cleanup and Reset"
+updated: 2026-01-09
+---
+
 # Docker Cleanup and Reset
 
 These commands complement the setup in the [Quickstart

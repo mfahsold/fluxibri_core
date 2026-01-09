@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_dev-up.md## fluxibri dev-up
 
 Start Redis and worker processes

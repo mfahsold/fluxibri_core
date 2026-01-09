@@ -1,3 +1,8 @@
+---
+title: "TLS Quick Reference Card"
+updated: 2026-01-09
+---
+
 # TLS Quick Reference Card
 
 # # Certificate Roles

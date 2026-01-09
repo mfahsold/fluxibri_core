@@ -1,3 +1,8 @@
+---
+title: "# LLM8850 Axera NPU Hardware Analysis & Commands"
+updated: 2026-01-09
+---
+
 # # LLM8850 Axera NPU Hardware Analysis & Commands
 
 # # Quick Reference

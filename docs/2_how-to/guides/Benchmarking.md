@@ -1,3 +1,8 @@
+---
+title: "# Usage"
+updated: 2026-01-09
+---
+
 A short flutter tells us how swiftly each worker responds. The
 `benchmark_tokens.sh` script sends a sample prompt through the
 orchestrator and records tokens per second, the time to the first token

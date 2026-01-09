@@ -1,3 +1,8 @@
+---
+title: "Service Integration Troubleshooting Guide"
+updated: 2026-01-09
+---
+
 # Service Integration Troubleshooting Guide
 
 **Status**: ✅ Comprehensive troubleshooting reference

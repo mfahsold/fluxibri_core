@@ -1,3 +1,8 @@
+---
+title: "Planner/Critic + Web Research Enablement"
+updated: 2026-01-09
+---
+
 # Planner/Critic + Web Research Enablement
 
 This guide walks you through enabling the Planner/Preprocessor by

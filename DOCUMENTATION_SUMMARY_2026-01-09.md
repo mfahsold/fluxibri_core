@@ -1,3 +1,8 @@
+---
+title: "Documentation Improvements - January 9, 2026"
+updated: 2026-01-09
+---
+
 # Documentation Improvements - January 9, 2026
 
 ## ✅ Completed Tasks

@@ -1,3 +1,8 @@
+---
+title: "Prometheus Stack Deployment Guide (K3s)"
+updated: 2026-01-09
+---
+
 # Prometheus Stack Deployment Guide (K3s)
 
 **Status**: Infrastructure as Code - Complete ✅

@@ -1,3 +1,8 @@
+---
+title: "ComfyUI Benchmark Results - Important Note"
+updated: 2026-01-09
+---
+
 # ComfyUI Benchmark Results - Important Note
 
 ## ⚠️ Current Status: API Validation Only

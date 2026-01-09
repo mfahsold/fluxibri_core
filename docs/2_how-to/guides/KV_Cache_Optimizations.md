@@ -1,3 +1,8 @@
+---
+title: "# Example memory usage"
+updated: 2026-01-09
+---
+
 *A hummingbird settles, conserving each flutter.*
 
 When `ENABLE_KV_CACHE=1` the simple worker loads the model once and

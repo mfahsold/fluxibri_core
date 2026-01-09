@@ -1,3 +1,8 @@
+---
+title: "Multi-Arch Build"
+updated: 2026-01-09
+---
+
 *A swift hummingbird beats its wings across architectures.*
 
 # Multi-Arch Build

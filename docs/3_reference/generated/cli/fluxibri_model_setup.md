@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_model_setup.md## fluxibri model setup
 
 Run interactive setup and optionally fetch weights

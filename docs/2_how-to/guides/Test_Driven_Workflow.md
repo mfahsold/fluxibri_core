@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 *A restless hummingbird fails fast before soaring high.*
 
 Fluxibri relies on a strict test-driven rhythm. Every change starts with

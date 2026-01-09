@@ -1,3 +1,8 @@
+---
+title: "1) Exo warnings/errors"
+updated: 2026-01-09
+---
+
 ## Exo Prewarm (Reduce Cold Starts)
 
 - Purpose: Ensure at least one serving instance per model so OpenAI-compatible calls don’t return 404 on first request.

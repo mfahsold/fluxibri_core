@@ -1,3 +1,8 @@
+---
+title: "# Execution Plan: ax-llm Integration"
+updated: 2026-01-09
+---
+
 # # Execution Plan: ax-llm Integration
 
 # ## Overview

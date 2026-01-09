@@ -1,3 +1,8 @@
+---
+title: "Redis Configuration Guide"
+updated: 2026-01-09
+---
+
 # Redis Configuration Guide
 
 This comprehensive guide covers Redis installation, configuration,

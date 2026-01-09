@@ -1,3 +1,8 @@
+---
+title: "Metadata & Multi-Stage Refinement Quick Start"
+updated: 2026-01-09
+---
+
 # Metadata & Multi-Stage Refinement Quick Start
 
 # # 🎯 What's New

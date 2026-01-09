@@ -1,3 +1,8 @@
+---
+title: "NVIDIA Jetson K3s Integration Plan"
+updated: 2026-01-09
+---
+
 # NVIDIA Jetson K3s Integration Plan
 
 **Status**: 🔵 Planning Phase

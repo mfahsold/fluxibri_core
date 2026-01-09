@@ -1,3 +1,8 @@
+---
+title: "Parallel Orchestration & Neural Synthesis"
+updated: 2026-01-09
+---
+
 # Parallel Orchestration & Neural Synthesis
 
 # # Implementation Summary

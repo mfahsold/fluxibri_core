@@ -1,3 +1,8 @@
+---
+title: "# Persistent gRPC channels"
+updated: 2026-01-09
+---
+
 *A nimble hum carries each packet across the canopy.*
 
 This guide lists practical steps to keep Fluxibri responsive on a small

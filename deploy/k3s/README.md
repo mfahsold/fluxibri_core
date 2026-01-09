@@ -1,3 +1,8 @@
+---
+title: "Fluxibri K3s Cluster - Infrastructure as Code"
+updated: 2026-01-09
+---
+
 # Fluxibri K3s Cluster - Infrastructure as Code
 
 This directory contains the Infrastructure as Code (IaC) configuration for the Fluxibri K3s cluster.

@@ -1,3 +1,8 @@
+---
+title: "Latent Space Computing Strategy: Two-Stage Reasoning Pipeline"
+updated: 2026-01-09
+---
+
 # Latent Space Computing Strategy: Two-Stage Reasoning Pipeline
 
 # # Overview

@@ -1,3 +1,8 @@
+---
+title: "Multi-Arch Build with a Local Registry"
+updated: 2026-01-09
+---
+
 *A nimble hummingbird loops across architectures.*
 
 > **Note**: This page remains for reference only. Use

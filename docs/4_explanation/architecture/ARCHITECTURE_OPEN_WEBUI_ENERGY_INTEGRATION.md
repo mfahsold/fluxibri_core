@@ -1,3 +1,8 @@
+---
+title: "Open WebUI + Energy-Aware Backend Selection Architecture"
+updated: 2026-01-09
+---
+
 # Open WebUI + Energy-Aware Backend Selection Architecture
 
 # # Executive Summary

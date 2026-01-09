@@ -1,3 +1,8 @@
+---
+title: "ONNX Runtime Upgrade Guide"
+updated: 2026-01-09
+---
+
 # ONNX Runtime Upgrade Guide
 
 This guide documents the process of upgrading ONNX Runtime to fix API

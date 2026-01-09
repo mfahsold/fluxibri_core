@@ -1,3 +1,8 @@
+---
+title: "Testing the Enhanced Worker Cascade"
+updated: 2026-01-09
+---
+
 # Testing the Enhanced Worker Cascade
 
 # # 🎯 What Changed

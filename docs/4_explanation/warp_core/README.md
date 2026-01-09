@@ -1,3 +1,8 @@
+---
+title: "# Quick Links"
+updated: 2026-01-09
+---
+
 A concise hub for Warp-Core documentation. Use this page to navigate the
 concept notes and guides without hunting through folders.
 

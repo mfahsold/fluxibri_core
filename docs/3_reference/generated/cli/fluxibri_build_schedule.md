@@ -1,3 +1,8 @@
+---
+title: "## Options"
+updated: 2026-01-09
+---
+
 docs/3_reference/generated/cli/fluxibri_build_schedule.md## fluxibri build schedule
 
 Schedule a build via the coordinator

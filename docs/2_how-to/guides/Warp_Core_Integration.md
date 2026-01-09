@@ -1,3 +1,8 @@
+---
+title: "Warp-Core Integration Guide"
+updated: 2026-01-09
+---
+
 # Warp-Core Integration Guide
 
 This guide provides comprehensive instructions for integrating and using

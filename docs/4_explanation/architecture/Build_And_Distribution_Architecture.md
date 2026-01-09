@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 A hummingbird maps the currents; caches are its thermals.
 
 This document describes Fluxibri's build and distribution path: how

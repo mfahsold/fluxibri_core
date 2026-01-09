@@ -1,3 +1,8 @@
+---
+title: "LLM Emulator How-To"
+updated: 2026-01-09
+---
+
 # LLM Emulator How-To
 
 *A tiny hummingbird peers into a virtual nest.*

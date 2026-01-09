@@ -1,3 +1,8 @@
+---
+title: "Developer Onboarding Findings & Fixes# Developer Onboarding Findings & Fixes"
+updated: 2026-01-09
+---
+
 ------------------------------------------------------------------------
 
 title: "Developer Onboarding Findings & Fixes"title: "Developer

@@ -1,3 +1,8 @@
+---
+title: "# Raspberry Pi 5 Quick Setup Cheat Sheet"
+updated: 2026-01-09
+---
+
 # # Raspberry Pi 5 Quick Setup Cheat Sheet
 
 **One-liner deployment script for fresh Raspberry Pi 5 OS

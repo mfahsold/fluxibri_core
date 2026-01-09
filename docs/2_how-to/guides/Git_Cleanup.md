@@ -1,3 +1,8 @@
+---
+title: "Git Cleanup"
+updated: 2026-01-09
+---
+
 # Git Cleanup
 
 A hummingbird sweeps old twigs from its nest with quick flicks. In the

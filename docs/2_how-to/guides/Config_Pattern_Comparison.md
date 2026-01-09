@@ -1,3 +1,8 @@
+---
+title: "# Config Pattern Comparison: Before vs After"
+updated: 2026-01-09
+---
+
 title: "Config Pattern Comparison" summary: Before/After comparison of
 old vs new config patterns updated: 2025-10-20 ---
 

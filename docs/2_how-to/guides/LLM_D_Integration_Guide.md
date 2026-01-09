@@ -1,3 +1,8 @@
+---
+title: "llm-d Integration Guide for Fluxibri"
+updated: 2026-01-09
+---
+
 # llm-d Integration Guide for Fluxibri
 
 **Version**: v0.1.0 (Phase 2 - Kubernetes Production) **Architecture**:

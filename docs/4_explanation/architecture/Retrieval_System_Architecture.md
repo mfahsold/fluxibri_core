@@ -1,3 +1,8 @@
+---
+title: "Retrieval System Architecture & Quality Measurement"
+updated: 2026-01-09
+---
+
 # Retrieval System Architecture & Quality Measurement
 
 # # Executive Summary

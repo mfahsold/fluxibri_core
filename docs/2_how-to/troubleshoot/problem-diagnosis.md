@@ -1,3 +1,8 @@
+---
+title: "Problem Diagnosis"
+updated: 2026-01-09
+---
+
 # Problem Diagnosis
 
 *Systematic debugging and resolution workflows for Fluxibri*

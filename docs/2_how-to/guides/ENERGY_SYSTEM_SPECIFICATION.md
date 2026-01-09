@@ -1,3 +1,8 @@
+---
+title: "# 🎯 Das Gesamtziel"
+updated: 2026-01-09
+---
+
 # # 🎯 Das Gesamtziel
 
 Ein **einzelner OpenAI-kompatibler Endpunkt** (Port 8100) der:

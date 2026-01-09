@@ -1,3 +1,8 @@
+---
+title: "Open WebUI Local Setup Guide"
+updated: 2026-01-09
+---
+
 # Open WebUI Local Setup Guide
 
 **Audience:** Developers and power users running Fluxibri locally (no

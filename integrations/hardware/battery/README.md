@@ -1,3 +1,8 @@
+---
+title: "Battery Management System Integration"
+updated: 2026-01-09
+---
+
 # Battery Management System Integration
 
 **Zweck**: Integration von Batteriespeichern für optimiertes Energy-aware Scheduling

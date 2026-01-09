@@ -1,3 +1,8 @@
+---
+title: "Montage-AI - Migration to Exo Backend"
+updated: 2026-01-09
+---
+
 # Montage-AI - Migration to Exo Backend
 
 ## Status: Pending Migration

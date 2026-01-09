@@ -1,3 +1,8 @@
+---
+title: "# Hybrid Worker Testing Guide"
+updated: 2026-01-09
+---
+
 # # Hybrid Worker Testing Guide
 
 This guide walks through testing the Fluxibri hybrid worker architecture

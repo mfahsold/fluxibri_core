@@ -1,3 +1,8 @@
+---
+title: "Bubble Tea TUI Integration"
+updated: 2026-01-09
+---
+
 # Bubble Tea TUI Integration
 
 A hummingbird hovers; swift wings, clear rhythm. Our TUIs follow the

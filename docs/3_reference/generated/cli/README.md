@@ -1,3 +1,8 @@
+---
+title: ""
+updated: 2026-01-09
+---
+
 Static CLI reference pages live here. Automated CLI doc generation has been removed.
 
 - Start at `fluxibri.md` for the root command overview.

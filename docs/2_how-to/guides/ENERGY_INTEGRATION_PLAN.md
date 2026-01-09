@@ -1,3 +1,8 @@
+---
+title: "# Problem Statement"
+updated: 2026-01-09
+---
+
 # # Problem Statement
 
 **Current State**: Energy-aware backend selection code exists

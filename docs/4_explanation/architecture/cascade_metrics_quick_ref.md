@@ -1,3 +1,8 @@
+---
+title: "Worker Cascade Metrics - Quick Reference"
+updated: 2026-01-09
+---
+
 # Worker Cascade Metrics - Quick Reference
 
 # # 🎯 Trigger Matrix

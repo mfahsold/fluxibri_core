@@ -1,3 +1,8 @@
+---
+title: "Fluxibri Command Reference"
+updated: 2026-01-09
+---
+
 # Fluxibri Command Reference
 
 *A single hummingbird's guide to all commands.*

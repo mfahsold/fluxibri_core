@@ -1,3 +1,8 @@
+---
+title: "Kubernetes Deployment Manifests"
+updated: 2026-01-09
+---
+
 # Kubernetes Deployment Manifests
 
 This directory contains Kubernetes manifests for deploying Fluxibri services.

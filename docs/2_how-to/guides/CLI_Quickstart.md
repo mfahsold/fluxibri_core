@@ -1,3 +1,8 @@
+---
+title: "CLI Quickstart"
+updated: 2026-01-09
+---
+
 *A humble hummingbird ushers us in.*
 
 # CLI Quickstart
