@@ -1,12 +1,14 @@
 ---
 title: "Protocol Documentation"
 updated: 2026-01-09
+canonical: true
 ---
+
 
 # Protocol Documentation
 <a name="top"></a>
 
-# # Table of Contents
+## Table of Contents
 
 - [fluxibri/orchestrator/grpc_api.proto](#fluxibri_orchestrator_grpc_api-proto)
     - [APICallRequest](#fluxibri-orchestrator-APICallRequest)

@@ -1,3 +1,9 @@
+---
+title: "Triage Missing Links"
+summary: "Triage of remaining missing internal links with suggested actions and candidate files."
+updated: 2026-01-09
+---
+
 # Triage Missing Links
 
 Total missing link references: 287

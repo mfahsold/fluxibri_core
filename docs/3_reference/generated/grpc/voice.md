@@ -1,12 +1,14 @@
 ---
 title: "Protocol Documentation"
 updated: 2026-01-09
+canonical: true
 ---
+
 
 # Protocol Documentation
 <a name="top"></a>
 
-# # Table of Contents
+## Table of Contents
 
 - [fluxibri/voice/voice.proto](#fluxibri_voice_voice-proto)
     - [AudioBlob](#fluxibri-voice-AudioBlob)

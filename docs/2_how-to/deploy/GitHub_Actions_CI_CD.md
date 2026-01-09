@@ -183,6 +183,32 @@ jobs:
 
 ---
 
+## Cost controls & self-hosted runners
+
+To minimize GitHub-hosted runner costs, prefer running heavy workflows on self-hosted runners (your own cluster or VM) and limit automatic runs on non-main branches.
+
+- Register self-hosted runners: `Settings → Actions → Runners` (add runners with labels: `self-hosted`, `linux`, `x64`).
+- Update workflows to use `runs-on: [self-hosted, linux, x64]`, add `concurrency` groups and `workflow_dispatch` triggers for manual runs. Limit automatic triggers to `main` for heavy jobs.
+- Add guards so PRs do not automatically run expensive jobs (for example, use job-level `if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'`).
+- Example concurrency snippet to cancel duplicate runs:
+
+```yaml
+concurrency:
+  group: build-deploy-${{ github.ref }}
+  cancel-in-progress: true
+```
+
+- Organization billing controls: set Actions usage policy and spending limits under Organization Settings → Billing → Actions. If you are an org admin I can prepare and apply the exact org-level policy (this requires admin permissions).
+
+- Quick policy recommendations:
+  - Restrict automatic GitHub-hosted runs for non-main branches.
+  - Prefer `workflow_dispatch` for expensive workflows and run them manually or on self-hosted runners.
+  - Add small, fast PR checks and move heavier integration/build steps to `main` or to scheduled runs.
+
+If you want, I can also prepare a self-hosted runner setup script and a short runbook for your team.
+
+---
+
 ## Usage
 
 Just push to main:
