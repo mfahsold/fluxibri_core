@@ -1,0 +1,7 @@
+---
+title: "Phase 3: MCP Servers - Implementation Complete (moved)"
+summary: "This page was moved to docs/3_reference/status/PHASE_3_COMPLETION_SUMMARY.txt"
+updated: 2026-01-09
+---
+
+This document has been moved to `docs/3_reference/status/PHASE_3_COMPLETION_SUMMARY.txt` and archived there for the canonical status snapshot.
