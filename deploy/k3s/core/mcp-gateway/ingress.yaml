@@ -42,7 +42,7 @@ spec:
   - hosts:
     - mcp.fluxibri.lan
     - mcp-gateway.fluxibri.external
-    secretName: fluxibri-tls
+    secretName: fluxibri-wildcard-tls
 
 ---
 # Traefik Middleware: CORS for MCP Gateway

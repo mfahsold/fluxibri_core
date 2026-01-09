@@ -1,6 +1,0 @@
-apiVersion: v2
-name: depth-anything-v3
-version: 0.1.0
-description: Helm chart for deploying the Depth-Anything v3 microservice (FastAPI/Gradio) on K3s.
-type: application
-appVersion: "3.0.0"

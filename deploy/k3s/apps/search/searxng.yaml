@@ -246,7 +246,7 @@ spec:
     - name: search-ratelimit
     - name: search-headers
   tls:
-    secretName: fluxibri-tls
+    secretName: fluxibri-wildcard-tls
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
