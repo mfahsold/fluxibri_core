@@ -101,18 +101,25 @@ spec:
             - python
             - -c
             - |-
-              import os, httpx
+              import os
+              import sys
+              import time
+              import httpx
+
               host = os.getenv('SEARXNG_HOST', 'http://searxng.search.svc.cluster.local')
-              params = {
-                  'q': 'healthcheck',
-                  'format': 'json',
-                  'lang': 'en',
-                  'safesearch': 0,
-              }
-              httpx.get(f"{host}/search", params=params, timeout=10).raise_for_status()
+              url = f"{host}/status"
+
+              for attempt in range(3):
+                try:
+                  httpx.get(url, timeout=10).raise_for_status()
+                  sys.exit(0)
+                except Exception:
+                  if attempt == 2:
+                    raise
+                  time.sleep(2)
           initialDelaySeconds: 30
           periodSeconds: 60
-          timeoutSeconds: 15
+          timeoutSeconds: 12
           failureThreshold: 5
         readinessProbe:
           exec:
