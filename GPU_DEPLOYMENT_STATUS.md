@@ -1,7 +1,7 @@
 ---
-title: "GPU Deployment Status (moved)"
-summary: "This status document was moved to docs/3_reference/status/GPU_DEPLOYMENT_STATUS.md"
+title: "GPU Deployment Status (moved) (moved)"
+summary: "This page was moved to docs/7_archive/GPU_DEPLOYMENT_STATUS_archived_2026_01_09.md for historical reference"
 updated: 2026-01-09
 ---
 
-This status file was moved to `docs/3_reference/status/GPU_DEPLOYMENT_STATUS.md`. See the canonical status folder for the active status.
+This document has been moved to the archive folder for canonical historical reference. See the archive copy: [docs/7_archive/GPU_DEPLOYMENT_STATUS_archived_2026_01_09.md](docs/7_archive/GPU_DEPLOYMENT_STATUS_archived_2026_01_09.md).

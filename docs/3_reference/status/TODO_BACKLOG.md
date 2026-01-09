@@ -16,6 +16,9 @@ This single backlog consolidates outstanding tasks referenced from status docume
 - PHASE 3: Prometheus metrics + Grafana dashboards (owner: monitoring)
 - Documentation: Merge `docs/index.md` with new structure (owner: docs)
 - Documentation: Finish `BUILD_AND_DEPLOY.md` validation (owner: docs)
+- Inference: Implement model deployment strategy (local registry / offline pull) to avoid digest mismatch failures (owner: infra)
+- Inference: Uncordon or reprovision `codeai-fluxibriserver` after BIOS fix (owner: infra)
+- Inference: Decide whether to keep live test status page or use archived snapshots and a short active status (owner: ops/docs)
 
 ### Notes
 
