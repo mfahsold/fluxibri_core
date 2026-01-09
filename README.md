@@ -40,7 +40,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | 🚀 GPU Inference Deployment | [docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) |
 | 📡 Cluster Status | [Cluster Status & Health](deploy/k3s/CLUSTER_STATE.md) |
 
-> **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS.md](AGENTS.md) for complete architecture/workflows, and [DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste commands.
+> **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS.md](AGENTS.md) for architecture/workflows, [COPILOT_INSTRUCTIONS.md](COPILOT_INSTRUCTIONS.md) and [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) for agent-specific quick setup, and [DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste commands.
 
 ---
 
