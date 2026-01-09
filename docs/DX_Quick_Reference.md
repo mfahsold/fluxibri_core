@@ -1,9 +1,8 @@
 ---
-title: "DX Quick Reference (Redirect)"
-summary: "Redirect to canonical developer quick reference"
-updated: 2026-01-09
+title: "DX_Quick_Reference (redirect stub)
+"updated: 2026-01-09
+redirect: 2_how-to/DX_Quick_Reference.md
 ---
 
-# DX Quick Reference
-
-Moved to [2_how-to/dev/DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md).
+This page was consolidated into [DX_Quick_Reference.md](2_how-to/DX_Quick_Reference.md).
+Please see the canonical file for up-to-date content.
