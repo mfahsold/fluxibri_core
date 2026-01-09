@@ -1,34 +1,37 @@
 ---
 title: "Inference Architecture & Sharding Strategy"
-summary: "How vLLM distributed inference works on Fluxibri's heterogeneous GPU cluster"
-updated: 2026-01-08
+summary: "Generalized distributed inference framework for Fluxibri's heterogeneous cluster"
+updated: 2026-01-09
 ---
 
 # Inference Architecture & Sharding Strategy
 
-**Current Phase:** 2b (Multi-Architecture Inference)  
-**Setup:** 3-node heterogeneous GPU cluster (AMD64 ROCm, ARM64 Jetson CUDA, ARM64 T14s CPU-only)  
-**Model:** TinyLlama-1.1B (fits entirely on single GPU)  
-**Deployment Pattern:** Replicated inference (not sharded)
+**Architecture:** Generalized, backend-agnostic inference framework (DRY principles)  
+**Current Backends:** Ollama (CPU, operational) | vLLM (GPU, planned) | Exo (P2P, experimental)  
+**Setup:** 7-node heterogeneous cluster (3 GPU nodes + 4 CPU nodes)  
+**Models:** Small (0.5B-7B CPU) | Medium (7B-13B GPU) | Large (13B+ sharded)  
+**Deployment Pattern:** Kustomize base + overlays for each backend
 
 ---
 
 ## 🎯 Quick Summary
 
-**Current Setup: NOT Sharding**
+**Generalized Framework Architecture**
 ```
-Client Request
+Client Request (OpenAI-compatible API)
     ↓
-K8s Service (exo-vllm-api, port 8000)
+K8s Service (inference-backend, port 11434/8000)
     ↓
-Load Balancer (round-robin across 3 pods)
+Load Balancer (round-robin/session-based)
     ↓
-    ├─→ exo-vllm-0 (Pod on AMD64)     [Complete TinyLlama model]
-    ├─→ exo-vllm-1 (Pod on Jetson)    [Complete TinyLlama model]
-    └─→ exo-vllm-2 (Pod on T14s)      [Complete TinyLlama model]
-    
-Each pod: Independent, self-contained inference engine
-No communication between pods for a single request
+    ├─→ Backend: Ollama (CPU nodes)     [qwen2.5:0.5b, qwen2.5:7b-instruct]
+    ├─→ Backend: vLLM (GPU nodes)       [Llama-3.1-8B, Mistral-7B]
+    └─→ Backend: Exo (P2P GPU cluster)  [Distributed sharding]
+
+DRY Architecture:
+- Base templates: deploy/k3s/base/inference/
+- Backend overlays: deploy/k3s/exo/ollama-*, vllm-*, exo-*
+- Unified tooling: preload-inference-models.sh, test-inference-backend.sh
 ```
 
 ---
@@ -546,7 +549,199 @@ Client requests:
 
 ---
 
+## 🏛️ Generalized Inference Framework (DRY Architecture)
+
+### Design Principles
+
+**DRY (Don't Repeat Yourself):**
+
+- Single source of truth for deployment patterns
+- Base templates + Kustomize overlays for backend-specific config
+- Shared resource tier definitions across all backends
+- Unified tooling for model preload and testing
+
+**Backend Flexibility:**
+
+- Ollama: Fast CPU inference, OpenAI-compatible API
+- vLLM: GPU-optimized, high throughput, sharding support
+- Exo: P2P distributed inference (experimental)
+- Future: LocalAI, llama.cpp, custom backends
+
+### Framework Structure
+
+```text
+deploy/k3s/
+├── base/
+│   └── inference/
+│       ├── kustomization.yaml      # Base for all backends
+│       ├── deployment.yaml         # Generic deployment template
+│       └── base-config.yaml        # Common labels, resources, probes
+├── exo/
+│   ├── ollama-cpu-deployment.yaml  # Ollama overlay (uses base)
+│   ├── vllm-statefulset.yaml      # vLLM overlay (GPU)
+│   └── exo-noshard.yaml            # Exo overlay (P2P)
+└── config-global.yaml              # Cluster-wide configuration
+
+scripts/ops/
+├── preload-inference-models.sh     # Backend-agnostic model loader
+├── test-inference-backend.sh       # Unified smoke tests
+└── fix-ollama-blob-integrity.sh    # Auto-repair for corrupted downloads
+```
+
+### Base Template Usage
+
+**Base Deployment** (`deploy/k3s/base/inference/deployment.yaml`):
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-backend
+spec:
+  template:
+    spec:
+      containers:
+      - name: backend
+        image: placeholder/inference:latest  # Override in overlay
+        env:
+        - name: MODEL_PATH
+          value: /models
+        volumeMounts:
+        - name: models
+          mountPath: /models
+      volumes:
+      - name: models
+        emptyDir: {}  # Override with hostPath/PVC in overlay
+```
+
+**Ollama Overlay** (patches base):
+
+```yaml
+# deploy/k3s/exo/ollama-cpu-deployment.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+bases:
+- ../../base/inference
+
+patchesStrategicMerge:
+- |-
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: inference-backend
+  spec:
+    template:
+      spec:
+        nodeName: codeai  # Pin to CPU node
+        containers:
+        - name: backend
+          image: ollama/ollama:latest
+          env:
+          - name: OLLAMA_MODELS
+            value: /models
+          - name: OLLAMA_NOPRUNE
+            value: "1"
+        volumes:
+        - name: models
+          hostPath:
+            path: /mnt/local-ssd1/ollama-models
+            type: DirectoryOrCreate
+```
+
+### Unified Tooling
+
+**Preload Models** (any backend):
+
+```bash
+# Ollama (default)
+scripts/ops/preload-inference-models.sh --backend ollama --deployment ollama-cpu
+
+# vLLM
+scripts/ops/preload-inference-models.sh --backend vllm --deployment vllm-gpu \
+  --models "meta-llama/Llama-3.1-8B,mistralai/Mistral-7B"
+
+# Custom model list
+scripts/ops/preload-inference-models.sh --config models.txt
+```
+
+**Run Tests** (any backend):
+
+```bash
+# Ollama
+scripts/ops/test-inference-backend.sh --backend ollama
+
+# vLLM
+scripts/ops/test-inference-backend.sh --backend vllm --deployment vllm-gpu
+
+# Custom prompt
+scripts/ops/test-inference-backend.sh --prompt "Summarize this article..." --tokens 256
+```
+
+### Resource Tier System
+
+All backends share standardized resource tiers (defined in `base-config.yaml`):
+
+```yaml
+resources:
+  minimal:    # Utility pods
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {cpu: 500m, memory: 2Gi}
+  
+  small:      # Small models (0.5B-1B)
+    requests: {cpu: 500m, memory: 2Gi}
+    limits: {cpu: 2, memory: 8Gi}
+  
+  medium:     # Medium models (3B-7B)
+    requests: {cpu: 2, memory: 4Gi}
+    limits: {cpu: 8, memory: 16Gi}
+  
+  large-cpu:  # Large CPU models (7B-13B)
+    requests: {cpu: 4, memory: 8Gi}
+    limits: {cpu: 16, memory: 32Gi}
+  
+  gpu-enabled: # GPU inference
+    requests: {cpu: 1, memory: 4Gi}
+    limits: {cpu: 16, memory: 64Gi}
+```
+
+### Backend Selection Matrix
+
+| Model Size | Hardware    | Backend     | Config                                |
+|------------|-------------|-------------|---------------------------------------|
+| 0.5B-1B    | CPU         | Ollama      | `ollama-cpu` on codeai node           |
+| 1B-7B      | CPU         | Ollama      | `ollama-cpu` with 8Gi+ RAM node       |
+| 3B-13B     | GPU         | Ollama/vLLM | `ollama-gpu` or `vllm-gpu` single node|
+| 13B-70B    | Multi-GPU   | vLLM        | Tensor parallel (`TP=2-4`)            |
+| 70B+       | GPU Cluster | Exo         | P2P sharding across all GPU nodes     |
+
+### Migration Path
+
+**Phase 1 (Current):** Ollama CPU baseline
+
+- ✅ Deployment persisted with hostPath storage
+- ✅ Models: qwen2.5:0.5b, qwen2.5:7b-instruct
+- ✅ Smoke tests passing on small model
+- ⚠️ Memory-bound for 7B (needs higher-RAM node)
+
+**Phase 2 (Next):** GPU node recovery + vLLM
+
+- 🔧 Fix fluxibriserver BIOS (GPU node blocked)
+- 🔧 Deploy vLLM StatefulSet on GPU nodes
+- 🔧 Test multi-arch builds (AMD64 ROCm, ARM64 Jetson)
+- 🔧 Benchmark CPU vs GPU performance baseline
+
+**Phase 3 (Future):** Distributed sharding
+
+- 📋 Enable tensor parallelism (vLLM TP=3 across GPU nodes)
+- 📋 Deploy Exo P2P for dynamic sharding
+- 📋 Compare replication vs sharding throughput
+- 📋 Production load balancing strategy
+
+---
+
 **References:**
+
 - [vLLM Distributed Inference](https://docs.vllm.ai/en/latest/serving/distributed_serving.html)
 - [Ray Distributed Framework](https://docs.ray.io/)
 - [Llama 2 Technical Paper](https://arxiv.org/abs/2307.09288)

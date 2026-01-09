@@ -5,11 +5,11 @@ NAMESPACE="exo-system"
 DEPLOY="ollama-cpu"
 # Curated set of larger models to stage locally (safe, commonly used)
 MODELS=(
-  "llama3.2:3b-instruct"
-  "llama3.1:8b-instruct"
+  "llama3.2:3b"
+  "llama3.1:8b"
   "qwen2.5:7b-instruct"
-  "mistral:7b-instruct-v0.2"
-  "phi3:mini-4k-instruct"
+  "mistral:7b-instruct"
+  "phi3:mini"
 )
 
 info() { echo -e "\033[1;34m[info]\033[0m $*"; }

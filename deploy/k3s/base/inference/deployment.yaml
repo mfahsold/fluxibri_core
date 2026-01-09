@@ -1,0 +1,73 @@
+---
+# Generic Inference Deployment Template
+# Backend-agnostic base for Ollama, vLLM, Exo, etc.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-backend
+  labels:
+    app.kubernetes.io/name: inference
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # Model storage requires exclusive access
+  selector:
+    matchLabels:
+      app: inference
+      tier: backend
+  template:
+    metadata:
+      labels:
+        app: inference
+        tier: backend
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: backend
+        # Override image in overlay
+        image: placeholder/inference:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 11434
+          protocol: TCP
+        env:
+        - name: MODEL_PATH
+          value: /models
+        resources:
+          requests:
+            memory: 2Gi
+            cpu: 2
+          limits:
+            memory: 8Gi
+            cpu: 8
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: cache
+          mountPath: /cache
+      volumes:
+      - name: models
+        emptyDir: {}
+      - name: cache
+        emptyDir:
+          sizeLimit: 5Gi
+---
+# Generic Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-backend
+  labels:
+    app: inference
+spec:
+  type: ClusterIP
+  selector:
+    app: inference
+    tier: backend
+  ports:
+  - name: http
+    port: 11434
+    targetPort: 11434
+    protocol: TCP
