@@ -267,18 +267,18 @@ Add CA certificate to Docker's trusted certificates:
 
 ```bash
 # Copy CA certificate
-sudo mkdir -p /etc/docker/certs.d/192.168.1.16:30500
-sudo cp /tmp/registry-certs/ca.crt /etc/docker/certs.d/192.168.1.16:30500/ca.crt
+sudo mkdir -p /etc/docker/certs.d/192.168.1.12:5000
+sudo cp /tmp/registry-certs/ca.crt /etc/docker/certs.d/192.168.1.12:5000/ca.crt
 
 # Test access
-docker pull 192.168.1.16:30500/test-image:latest
+docker pull 192.168.1.12:5000/test-image:latest
 ```
 
 Alternatively, configure as insecure registry in `/etc/docker/daemon.json`:
 
 ```json
 {
-  "insecure-registries": ["192.168.1.16:30500"]
+  "insecure-registries": ["192.168.1.12:5000"]
 }
 ```
 
@@ -290,11 +290,11 @@ For K3s nodes to trust the registry, create `/etc/rancher/k3s/registries.yaml`:
 
 ```yaml
 mirrors:
-  "192.168.1.16:30500":
+  "192.168.1.12:5000":
     endpoint:
-      - "https://192.168.1.16:30500"
+      - "https://192.168.1.12:5000"
 configs:
-  "192.168.1.16:30500":
+  "192.168.1.12:5000":
     tls:
       ca_file: "/etc/rancher/k3s/registry-ca.crt"
 ```
@@ -344,7 +344,7 @@ spec:
 
 ```bash
 # With CA certificate
-curl --cacert /tmp/registry-certs/ca.crt https://192.168.1.16:30500/v2/_catalog
+curl --cacert /tmp/registry-certs/ca.crt https://192.168.1.12:5000/v2/_catalog
 
 # Expected: {"repositories":["image1","image2"]}
 ```
@@ -361,12 +361,12 @@ kubectl run -it --rm debug --image=curlimages/curl -- \
 
 ```bash
 # Tag and push an image
-docker tag alpine:latest 192.168.1.16:30500/alpine:test
-docker push 192.168.1.16:30500/alpine:test
+docker tag alpine:latest 192.168.1.12:5000/alpine:test
+docker push 192.168.1.12:5000/alpine:test
 
 # Verify
 curl --cacert /tmp/registry-certs/ca.crt \
-  https://192.168.1.16:30500/v2/alpine/tags/list
+  https://192.168.1.12:5000/v2/alpine/tags/list
 ```
 
 ## Troubleshooting

@@ -6,6 +6,7 @@ set -e
 
 # Registry configuration
 REGISTRY_HOST="192.168.1.16:30500"
+REGISTRY_HOST="192.168.1.12:5000"
 REGISTRY_INTERNAL="registry.registry.svc.cluster.local:5000"
 CA_CERT_PATH="/tmp/registry-certs/ca.crt"
 

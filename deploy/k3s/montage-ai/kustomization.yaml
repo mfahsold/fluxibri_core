@@ -14,11 +14,7 @@ patchesStrategicMerge:
   - patches/fix-registry-url.yaml
 
 # DRY: Map any registry URL to cluster standard
-# This handles both upstream variations and ensures consistency
 images:
-  - name: 192.168.1.16:30500/montage-ai  # Upstream uses wrong registry
-    newName: 192.168.1.12:5000/montage-ai  # Cluster standard
-    newTag: latest
   - name: montage-ai  # Also handle bare image name
     newName: 192.168.1.12:5000/montage-ai
     newTag: latest

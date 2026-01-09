@@ -4,7 +4,7 @@ set -euo pipefail
 
 MANIFEST="${MANIFEST:-}"
 REGISTRY="${REGISTRY:-192.168.1.12:5000}"
-BUILDER="${BUILDER:-distributed-builder}"
+BUILDER="${BUILDER:-insecure-multiarch}"
 DOCKERFILE_OVERRIDE="${DOCKERFILE:-}"
 
 usage() {
@@ -25,7 +25,7 @@ load_manifest() {
     val="${val# }"
     case "$key" in
       registry) [[ "$REGISTRY" = "192.168.1.12:5000" ]] && REGISTRY="$val" ;;
-      builder)  [[ "$BUILDER" = "distributed-builder" ]] && BUILDER="$val" ;;
+      builder)  [[ "$BUILDER" = "insecure-multiarch" ]] && BUILDER="$val" ;;
       dockerfile) [[ -z "$DOCKERFILE_OVERRIDE" && -z "$DOCKERFILE" ]] && DOCKERFILE_OVERRIDE="$val" ;;
     esac
   done < <(grep -v '^#' "$mf" | grep -E '.+:')

@@ -35,7 +35,7 @@ The montage-ai deployment manifests reference the wrong container registry:
 
 **Current (Incorrect):**
 ```yaml
-image: 192.168.1.16:30500/montage-ai:latest
+image: montage-ai:latest  # No registry prefix in upstream
 ```
 
 **Expected (Cluster Standard):**
@@ -76,8 +76,8 @@ spec:
 And in `kustomization.yaml`:
 ```yaml
 images:
-  - name: 192.168.1.16:30500/montage-ai
-    newName: 192.168.1.12:5000/montage-ai
+  - name: montage-ai  # Match upstream
+    newName: 192.168.1.12:5000/montage-ai  # Add cluster registry
     newTag: latest
 ```
 
@@ -119,7 +119,7 @@ export IMAGE_NAME=montage-ai
 
 # 2. Build using Fluxibri's distributed builders
 # (from montage-ai project directory)
-docker buildx build --builder distributed-builder \
+docker buildx build --builder insecure-multiarch \
   --platform linux/amd64,linux/arm64 \
   -t $REGISTRY/$IMAGE_NAME:latest \
   --push .

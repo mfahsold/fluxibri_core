@@ -22,14 +22,14 @@ We maintain split DaemonSets per architecture. Build and tag images per-arch:
 # AMD64
 docker buildx build --builder distributed-builder \
   --platform linux/amd64 \
-  -t 192.168.1.12:5000/exo:v2-stdout-amd64-fix \
+  -t 192.168.1.12:5000/exo:amd64 \
   -f Dockerfile.exo-cached \
   --push
 
 # ARM64
 docker buildx build --builder distributed-builder \
   --platform linux/arm64 \
-  -t 192.168.1.12:5000/exo:v2-fixed-arm64 \
+  -t 192.168.1.12:5000/exo:arm64 \
   -f Dockerfile.exo-cached \
   --push
 ```

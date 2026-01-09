@@ -14,6 +14,35 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-09-IV] - Dokumentations-Inkonsistenzen behoben (Issue #3273)
+
+### Changed (🔴 High Priority)
+- **Builder-Namen vereinheitlicht**: `distributed-builder` → `insecure-multiarch` in allen aktiven Dateien
+  * scripts/build-example-multiarch.sh (5 Vorkommen)
+  * scripts/build.sh (4 Vorkommen)
+  * scripts/checks/build_preflight.sh (2 Vorkommen)
+  * docs/2_how-to/deploy/Exo_Deployment_Guide.md (2 Vorkommen)
+  * deploy/k3s/montage-ai/FLUXIBRI_INTEGRATION_FEEDBACK.md (1 Vorkommen)
+  * **Kanonischer Name**: `insecure-multiarch` (matches BUILD_AND_DEPLOY.md, setup scripts)
+- **Registry-URLs bereinigt**: `192.168.1.16:30500` → `192.168.1.12:5000` (cluster standard)
+  * deploy/k3s/montage-ai/kustomization.yaml (veralteter Eintrag entfernt)
+  * deploy/k3s/montage-ai/FLUXIBRI_INTEGRATION_FEEDBACK.md (3 Vorkommen)
+  * docs/2_how-to/ops/Container_Registry_TLS_Setup.md (8 Vorkommen)
+  * scripts/cluster/configure_registry_tls.sh (1 Vorkommen)
+  * **Klarstellung**: Upstream hat keinen Registry-Präfix, nicht "falsche Registry"
+
+### Changed (🟢 Low Priority)
+- **Exo Status geklärt**: AGENTS_V2.md: "PLANNED" → "⚠️ EXPERIMENTAL (P2P discovery issues)"
+  * Manifeste vorhanden in deploy/k3s/exo/ aber nicht für Production empfohlen
+  * P2P-Architektur benötigt Redesign für multi-node K3s
+
+### Impact
+- ✅ **Konsistenz**: 0 Inkonsistenzen in aktiven Dateien (grep-verified)
+- ✅ **Klarheit**: Builder-Name eindeutig dokumentiert (insecure-multiarch)
+- ✅ **Standard-Konformität**: Alle Registry-URLs verwenden config-global.yaml (192.168.1.12:5000)
+- ✅ **Transparenz**: Exo Status klar als experimental markiert
+- **Quelle**: GitHub Issue #3273 (Documentation Review: Inkonsistenzen, Lücken, Verbesserungsvorschläge)
+
 ## [2026-01-09-III] - Dokumentations-Duplikate aufgelöst (DRY)
 
 ### Removed

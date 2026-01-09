@@ -175,7 +175,8 @@ Customer Projects:
 ```
 
 **Planned but Not Yet Deployed:**
-- ⏳ Exo (Inference) → P2P discovery issue, needs architecture redesign
+
+- ⏳ Exo (Inference) → ⚠️ EXPERIMENTAL (manifests available at deploy/k3s/exo/, P2P discovery issues in multi-node K3s)
 - ⏳ Traefik → Using K3s default ingress currently
 - ⏳ Tekton → CI/CD pipelines (future)
 - ⏳ Netbird → Mesh networking (future)

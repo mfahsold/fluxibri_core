@@ -2,7 +2,7 @@
 
 Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here instead of duplicating.
 
-**Last Updated:** 2026-01-08
+**Last Updated:** 2026-01-09
 **Cluster Version:** K3s v1.34.3+k3s1 (control plane + 4 workers), v1.33.6+k3s1 (2 workers)
 **Status:** 8 nodes total (6 Ready + 1 NotReady + 1 drained), new CPU worker 192.168.1.240 added
 

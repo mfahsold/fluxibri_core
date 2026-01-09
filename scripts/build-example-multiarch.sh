@@ -43,14 +43,14 @@ echo "  Image:          $IMAGE"
 echo "  Platforms:      $PLATFORMS"
 echo "  Dockerfile:     $DOCKERFILE"
 echo "  Build cache:    $BUILDCACHE"
-echo "  Builder:        ${BUILDER:-distributed-builder}"
+echo "  Builder:        ${BUILDER:-insecure-multiarch}"
 echo ""
 echo "Environment Variables (override defaults):"
 echo "  REGISTRY / FLUXIBRI_REGISTRY: Registry URL"
 echo "  IMAGE_NAME:     Image name (default: exo)"
 echo "  PLATFORMS:      Target platforms (default: linux/amd64,linux/arm64)"
 echo "  DOCKERFILE:     Dockerfile path"
-echo "  BUILDER:        Buildx builder name (default: distributed-builder)"
+echo "  BUILDER:        Buildx builder name (default: insecure-multiarch)"
 echo ""
 
 # Step 1: Verify registry is reachable
@@ -73,7 +73,7 @@ else
 fi
 
 # Step 2: Verify builder is available
-BUILDER_NAME="${BUILDER:-distributed-builder}"
+BUILDER_NAME="${BUILDER:-insecure-multiarch}"
 echo "[2/8] Verifying builder '$BUILDER_NAME'..."
 if ! docker buildx inspect "$BUILDER_NAME" &>/dev/null; then
     echo "❌ ERROR: Builder '$BUILDER_NAME' not found"
@@ -161,7 +161,7 @@ echo ""
 
 # Build command with standard options
 BUILD_CMD="docker buildx build \
-  --builder ${BUILDER:-distributed-builder} \
+    --builder ${BUILDER:-insecure-multiarch} \
   --platform $PLATFORMS \
   -t $IMAGE \
   --cache-from type=registry,ref=$BUILDCACHE \
@@ -202,7 +202,7 @@ else
     echo "   3. Dependency errors: Check Dockerfile for missing packages"
     echo ""
     echo "   Debug with:"
-    echo "   docker buildx build --builder ${BUILDER:-distributed-builder} --platform $PLATFORMS -f $DOCKERFILE --progress=plain ."
+    echo "   docker buildx build --builder ${BUILDER:-insecure-multiarch} --platform $PLATFORMS -f $DOCKERFILE --progress=plain ."
     echo ""
     exit 1
 fi

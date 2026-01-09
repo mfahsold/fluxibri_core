@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build.sh - Unified multi-arch build wrapper using distributed-builder
+# build.sh - Unified multi-arch build wrapper using insecure-multiarch builder
 set -euo pipefail
 
 REGISTRY="${REGISTRY:-192.168.1.12:5000}"
@@ -7,7 +7,7 @@ IMAGE_NAME=""
 VERSION="${VERSION:-latest}"
 PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
 DOCKERFILE="${DOCKERFILE:-Dockerfile}"
-BUILDER="${BUILDER:-distributed-builder}"
+BUILDER="${BUILDER:-insecure-multiarch}"
 BUILD_ARGS_STR="${BUILD_ARGS:-}"
 MANIFEST=""
 PROVENANCE="${PROVENANCE:-}"  # set to 1 to enable
@@ -21,7 +21,7 @@ Options (env or inline):
   VERSION=<tag>                Image tag (default: latest)
   PLATFORMS=linux/amd64,...    Platform list (default: amd64,arm64)
   DOCKERFILE=path              Dockerfile path (default: Dockerfile)
-  BUILDER=distributed-builder  Buildx builder (default)
+  BUILDER=insecure-multiarch  Buildx builder (default)
   BUILD_ARGS="--build-arg FOO=bar"  Extra build args
   MANIFEST=path.yaml           Optional service manifest to preload values
   PROVENANCE=1 SBOM=1          Enable provenance/SBOM (if supported)
@@ -40,7 +40,7 @@ load_manifest() {
       registry)   [[ -z "$REGISTRY" || "$REGISTRY" = "192.168.1.12:5000" ]] && REGISTRY="$val" ;;
       dockerfile) [[ "$DOCKERFILE" = "Dockerfile" ]] && DOCKERFILE="$val" ;;
       platforms)  [[ "$PLATFORMS" = "linux/amd64,linux/arm64" ]] && PLATFORMS="$val" ;;
-      builder)    [[ "$BUILDER" = "distributed-builder" ]] && BUILDER="$val" ;;
+      builder)    [[ "$BUILDER" = "insecure-multiarch" ]] && BUILDER="$val" ;;
       imageTag)   [[ "$VERSION" = "latest" ]] && VERSION="$val" ;;
       buildArgs)  [[ -z "$BUILD_ARGS_STR" ]] && BUILD_ARGS_STR="$val" ;;
       provenance) [[ -z "$PROVENANCE" ]] && PROVENANCE="$val" ;;
