@@ -554,7 +554,7 @@ issues were found.
 
 If you only need the bare essentials to spin up Fluxibri, start with the
 following snippet. It mirrors the [Quickstart
-section](../../README.md#quickstart) and pulls directly from
+section](../../1_tutorials/quickstart_tldr.md) and pulls directly from
 `../snippets/quickstart_commands.md` so all guides stay consistent:
 
 ``` bash

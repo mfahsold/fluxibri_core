@@ -34,7 +34,7 @@ SMALL_MODEL_REPO = "my-org/tiny-model"
 MICRO_MODEL_REPO = "my-org/micro-model"
 ```
 
-> **Note**: The [Quickstart section](../../README.md#quickstart) now
+> **Note**: The [Quickstart section](../../1_tutorials/quickstart_tldr.md) now
 > relies on `fluxibri devstack --build` to download the weights
 > automatically. Run `./fluxibri model env` manually whenever you change
 > the repo IDs or want to prefetch weights without rebuilding.

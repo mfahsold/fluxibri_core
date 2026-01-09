@@ -9,7 +9,7 @@ updated: 2025-12-19
 A hummingbird readies its roost, shaping a worker from simple parts.
 
 > **Note**: Clone instructions and the minimal setup live in the
-> [Quickstart section](../../README.md#quickstart) of the repository
+> [Quickstart section](../../1_tutorials/quickstart_tldr.md) of the repository
 > README. All configuration variables referenced here are listed in
 > [Environment Variables](../../3_reference/Environment_Variables_Complete.md).
 
@@ -226,7 +226,7 @@ whenever the archive has been deleted.
 
 *A gentle wingbeat hints at the simpler path.*
 
-See the [Quickstart](../../README.md#quickstart) for a minimal snippet
+See the [Quickstart](../../1_tutorials/quickstart_tldr.md) for a minimal snippet
 that prepares `llama.cpp` (built with `-DGGML_K_QUANTS=ON`) and exports
 the CGO variables:
 

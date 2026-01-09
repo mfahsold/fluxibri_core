@@ -12,7 +12,7 @@ MacBook Pro.
 > `ko build` succeed.
 
 These steps complement the [Quickstart
-section](../../README.md#quickstart) and explain the Go/ko toolchain in
+section](../../1_tutorials/quickstart_tldr.md) and explain the Go/ko toolchain in
 detail.
 
 # # 1. Install Go
@@ -173,7 +173,7 @@ the script whenever the archive is missing.
 
 *A short flutter points to the ready-made instructions.*
 
-See the [Quickstart](../../README.md#quickstart) for the full snippet
+See the [Quickstart](../../1_tutorials/quickstart_tldr.md) for the full snippet
 that prepares `llama.cpp` (built with `-DGGML_K_QUANTS=ON`) and loads
 the environment. Running
 
@@ -243,4 +243,4 @@ snapd system key:
 `bash   sudo apt install xdelta3   sudo systemctl stop snapd   sudo mv /var/lib/snapd/system-key /var/lib/snapd/system-key.bak   sudo snap install core --classic   sudo systemctl restart snapd`
 
 Once Go and `ko` are ready, continue with the [Quickstart
-section](../../README.md#quickstart) to build and run the stack.
+section](../../1_tutorials/quickstart_tldr.md) to build and run the stack.

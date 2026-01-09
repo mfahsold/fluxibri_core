@@ -423,5 +423,5 @@ ssh codeai@192.168.1.15 "docker system prune -a -f --filter 'until=72h'"
 ## See Also
 
 - [Distributed Multi-Architecture Build Guide](Multi_Arch_Build_Complete_Reference.md)
-- [K3s Deployment Guide](./deploy/k3s/README.md)
+<!-- K3s deployment guide - see deploy/k3s/ directory for Kustomize-based deployments -->
 - [Registry Security Setup](./docs/2_how-to/TLS_Setup.md)

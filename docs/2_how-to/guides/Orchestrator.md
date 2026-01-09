@@ -1,6 +1,6 @@
 # Orchestrator
 
-See the [Quickstart section](../../README.md#quickstart) for commands
+See the [Quickstart section](../../1_tutorials/quickstart_tldr.md) for commands
 that bring up the orchestrator as part of the development stack.
 
 The **orchestrator** exposes several gRPC services and decides which

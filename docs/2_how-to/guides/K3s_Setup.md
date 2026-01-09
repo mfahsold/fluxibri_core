@@ -5,7 +5,7 @@ devices. It bundles containerd and CoreDNS in a single binary and starts
 with minimal overhead.
 
 Note: Image builds and startup steps are covered in the [Quickstart
-section](../../README.md#quickstart).
+section](../../1_tutorials/quickstart_tldr.md).
 
 # # Installation
 

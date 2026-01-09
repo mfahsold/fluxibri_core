@@ -5,7 +5,7 @@ in the `docs/` directory.
 
 Other guides are listed in the [README](README.md) file in this folder.
 Before running the build, skim the [Quickstart
-section](../../README.md#quickstart) so your environment is ready.
+section](../../1_tutorials/quickstart_tldr.md) so your environment is ready.
 
 # # Prerequisites
 

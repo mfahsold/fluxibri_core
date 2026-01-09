@@ -4,7 +4,7 @@
 
 This guide explains how to run Fluxibri's ARM builds through the QEMU
 emulator. It pairs with the short tip in the main
-[README](../../../README.md#cross-platform-builds).
+[README](../../1_tutorials/quickstart_tldr.md).
 
 # # Launch the emulator
 

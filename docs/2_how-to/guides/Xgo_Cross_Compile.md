@@ -9,7 +9,7 @@ it easy to produce `arm64` binaries on an `amd64` machine without
 installing a full cross toolchain locally.
 
 Note: Once the binaries are built, continue with the [Quickstart
-section](../../README.md#quickstart) to run the stack.
+section](../../1_tutorials/quickstart_tldr.md) to run the stack.
 
 # # 1. Install xgo
 

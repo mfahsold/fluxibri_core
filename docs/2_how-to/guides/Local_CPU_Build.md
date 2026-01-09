@@ -25,7 +25,7 @@ environment and launch the services directly.
 
 *A gentle breeze simplifies the journey.*
 
-Check the [Quickstart](../../README.md#quickstart) for the full snippet.
+Check the [Quickstart](../../1_tutorials/quickstart_tldr.md) for the full snippet.
 The helper compiles llama.cpp with `-DGGML_K_QUANTS=ON`. After building
 the library you can run:
 

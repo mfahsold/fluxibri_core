@@ -18,7 +18,7 @@ Find any answer in <5 minutes. Lost? Start here →
 
 ### "Something's Broken"
 
-- **[Troubleshooting Index](2_how-to/ops/README.md)** - Find your error (cluster, DNS, SSH, services)
+- **[Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)** - Find your error (cluster, DNS, SSH, services)
 - **[SSH Quick Reference](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md)** - Node access & debugging
 - **[K3s Health Check](2_how-to/ops/CHECK_K3S_STACK.md)** - Verify cluster state
 
@@ -71,7 +71,7 @@ We organize docs into **6 types** for clarity:
 
 #### Operations & Troubleshooting
 
-- **[🔴 MASTER: Operations Runbook Index](2_how-to/ops/README.md)** ← Start here for ops questions
+- **[🔴 MASTER: Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)** ← Start here for ops questions
 - [SSH Access Troubleshooting](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md) ⭐ Quick fixes
 - [Cluster Power Cycle](2_how-to/ops/Cluster_Power_Cycle_Runbook.md)
 - [PV Energy Rollout](2_how-to/ops/PV_Energy_Integration_Rollout.md) ⭐ Solar integration
@@ -88,7 +88,7 @@ We organize docs into **6 types** for clarity:
 
 **Information-oriented** – Lookup technical specs.
 
-- [API Reference](3_reference/api/README.md)
+
 - [CLI Commands](3_reference/cli/kubectl_Cheatsheet.md)
 - [Configuration Options](3_reference/configuration/Config_Reference.md)
 - [Performance Baseline](3_reference/PERFORMANCE_BASELINE.md)
@@ -139,7 +139,7 @@ We organize docs into **6 types** for clarity:
 | ---- | ----------- |
 | **Expose a service** | [Traefik Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md) |
 | **Debug SSH issues** | [SSH Troubleshooting](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md) |
-| **Check cluster health** | [K3s Health Check](2_how-to/ops/CHECK_K3S_STACK.md) or [Ops Index](2_how-to/ops/README.md) |
+| **Check cluster health** | [K3s Health Check](2_how-to/ops/CHECK_K3S_STACK.md) or [Ops Runbook](2_how-to/Cluster_Operations_Runbook.md) |
 | **Push container image** | [Registry Guide](2_how-to/setup/Private_Registry_Configuration.md) |
 | **Monitor energy usage** | [PV Integration](2_how-to/ops/PV_Energy_Integration_Rollout.md) |
 | **Build multi-arch images** | [Buildkit Guide](2_how-to/dev/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md) |
@@ -160,7 +160,7 @@ We organize docs into **6 types** for clarity:
 
 ## 🔍 Search Tips
 
-- **For operations issues:** Start at [Ops Runbook Index](2_how-to/ops/README.md)
+- **For operations issues:** Start at [Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)
 - **For networking:** Try [Traefik Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)
 - **For energy:** Look in [PV Integration](2_how-to/ops/PV_Energy_Integration_Rollout.md)
 - **For quick answers:** Check [Quick References](3_reference/) or [DX Guide](2_how-to/dev/DX_Quick_Reference.md)

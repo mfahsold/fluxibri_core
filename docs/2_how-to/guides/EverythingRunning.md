@@ -1,7 +1,7 @@
 # Everything Running
 
 > **Note**: These steps are covered in detail in the [Quickstart
-> section](../../README.md#quickstart). Run the helper to build
+> section](../../1_tutorials/quickstart_tldr.md). Run the helper to build
 > everything and start the stack: `./fluxibri up`. Pass `-v` for
 > developer logs or `--trace` to capture every command. Stop the
 > services with `./fluxibri down`. By default the command keeps the

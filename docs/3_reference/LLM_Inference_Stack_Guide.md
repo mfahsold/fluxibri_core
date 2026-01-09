@@ -309,7 +309,7 @@ args:
 - [Exo Discord](https://discord.gg/exo-community)
 
 ### Fluxibri Guides
-- [Operations Index](../2_how-to/ops/README.md)
+- [Cluster Operations Runbook](../2_how-to/Cluster_Operations_Runbook.md)
 - [Documentation Hub](../README.md)
 - [Developer Quick Reference](../2_how-to/dev/DX_Quick_Reference.md)
 

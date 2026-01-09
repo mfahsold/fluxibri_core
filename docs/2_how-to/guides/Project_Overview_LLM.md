@@ -9,7 +9,7 @@ Streams still coordinate jobs between lightweight microservices, and the
 gRPC API streams tokens with sub‑5 ms latency on a LAN.
 
 > **Note**: For hands-on steps, see the [Quickstart
-> section](../../README.md#quickstart) and [README](README.md) in this
+> section](../../1_tutorials/quickstart_tldr.md) and [README](README.md) in this
 > folder.
 
 The [Energy Manager](../concepts/EnergyManager.md) evaluates PV output

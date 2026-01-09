@@ -512,7 +512,7 @@ ls -la scripts/setup_*_*.sh
 
 # # Related Documentation
 
--   [Quickstart Guide](../../README.md#quickstart) - Initial setup
+-   [Quickstart Guide](../../1_tutorials/quickstart_tldr.md) - Initial setup
 -   [Docker Compose Migration](Docker_Compose_Migration.md) - Profile
     system
 -   [GPU Auto-Detection](GPU_Auto_Detection.md) - Hardware detection

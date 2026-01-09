@@ -4,7 +4,7 @@ Running your own registry avoids external services. The provided Compose
 file `docker-compose.registry.yml` launches `registry:2` and stores data
 in the `./registry-data` folder:
 
-See the [Quickstart section](../../README.md#quickstart) for the overall
+See the [Quickstart section](../../1_tutorials/quickstart_tldr.md) for the overall
 build-and-run sequence.
 
 Compose V2 no longer requires a top-level `version` entry, so the
@@ -445,7 +445,7 @@ If any step fails the script prints a warning so you can quickly see if
 the Docker daemon on the target machine is reachable.
 
 Once the registry is running, proceed with the [Quickstart
-section](../../README.md#quickstart) to build and start the stack. If
+section](../../1_tutorials/quickstart_tldr.md) to build and start the stack. If
 you previously mixed `docker` and `sudo docker`, stick to one. Prefer
 adding your user to the `docker` group and re-login:
 

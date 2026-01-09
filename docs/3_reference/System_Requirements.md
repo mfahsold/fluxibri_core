@@ -336,4 +336,4 @@ permission errors, missing tools and how to restore the `llama.cpp`
 sources.
 
 Once the required tools are installed, continue with the [Quickstart
-section](../../README.md#quickstart) to build and run the stack.
+quickstart guide](../../docs/1_tutorials/quickstart_tldr.md) to build and run the stack.

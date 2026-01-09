@@ -5,7 +5,7 @@ vector store also offer a Rust implementation. We can either call a
 compiled binary or link Rust code directly via cgo.
 
 The overall workflow is shown in the [Quickstart
-section](../../README.md#quickstart), and [Environment
+section](../../1_tutorials/quickstart_tldr.md), and [Environment
 Variables](../../3_reference/Environment_Variables_Complete.md) lists the relevant variables.
 
 # # 1. Call the binary

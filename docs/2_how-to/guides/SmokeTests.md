@@ -3,7 +3,7 @@
 # Manual Smoke Tests
 
 These smoke tests assume that the setup from the [Quickstart
-section](../../README.md#quickstart) or [CLI
+section](../../1_tutorials/quickstart_tldr.md) or [CLI
 Quickstart](CLI_Quickstart.md) completed successfully. Start the local
 services before running these checks. The required environment variables
 are listed in [Environment Variables](../../3_reference/Environment_Variables_Complete.md). You can run the sequence

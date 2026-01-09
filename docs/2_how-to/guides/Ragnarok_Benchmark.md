@@ -8,7 +8,7 @@ benchmark expects a JSONL dataset containing query, answer and
 prediction fields.
 
 This benchmark assumes the stack was started via the [Quickstart
-section](../../README.md#quickstart).
+section](../../1_tutorials/quickstart_tldr.md).
 
 ``` bash
 go run ./cmd/ragnarok -dataset path/to/samples.jsonl
