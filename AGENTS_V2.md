@@ -160,6 +160,11 @@ Core Infrastructure:
 AI Agent Integration:
   MCP Servers     → 6 servers (filesystem, fetch, git, searxng, sqlite, router)
   
+Observability:
+  Prometheus      → kube-prometheus-stack (monitoring namespace)
+  Grafana         → Dashboards + Alerting (monitoring namespace)
+  Kepler          → Energy monitoring DaemonSet (kepler-system, 3 AMD64 nodes)
+  
 Support Services:
   SearXNG         → Privacy-preserving web search (search namespace)
   Host Baseline   → DaemonSet (resource monitoring on all 7 nodes)
@@ -171,8 +176,6 @@ Customer Projects:
 
 **Planned but Not Yet Deployed:**
 - ⏳ Exo (Inference) → P2P discovery issue, needs architecture redesign
-- ⏳ Prometheus/Grafana → Requires Operator CRDs installation
-- ⏳ Kepler → Energy monitoring (waiting for Prometheus stack)
 - ⏳ Traefik → Using K3s default ingress currently
 - ⏳ Tekton → CI/CD pipelines (future)
 - ⏳ Netbird → Mesh networking (future)
@@ -187,11 +190,12 @@ Customer Projects:
 
 ## 📊 Operational Baseline (January 2026 - ACTUAL STATE)
 
-- **Cluster footprint:** ~44 pods (minimal stack: registry, coredns, MCP servers, host baseline)
+- **Cluster footprint:** ~88 pods (full stack: registry, coredns, MCP servers, monitoring, kepler)
 - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers)
-- **Namespaces:** 8 total (default, kube-system, registry, search, montage-ai, pxltshirt, kube-public, kube-node-lease)
+- **Namespaces:** 14 total (default, kube-system, registry, search, montage-ai, pxltshirt, monitoring, kepler, kepler-system, exo-system, kubeai-system, gpu-operator-resources, kube-public, kube-node-lease)
 - **Storage:** All nodes healthy, control-plane at ~62% disk usage
 - **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
+- **Observability:** Prometheus Operator + Grafana + Kepler deployed (monitoring stack operational)
 - **Performance:** CPU/mem/disk within normal ranges; no bottlenecks identified
 - **Security:** Basic pod security, secrets rotation automation ready (Priority 2 complete)
 - **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`
@@ -213,8 +217,8 @@ Customer Projects:
   - GPU support configured (Jetson CUDA, Snapdragon fallback)
   - Model configs available (Llama 3.x, DeepSeek R1, etc.)
 - **Deployment Blockers:**
-  - ❌ Namespace `kubeai-system` does not exist (needs creation)
-  - ❌ ServiceMonitor CRDs missing (Prometheus Operator not installed)
+  - ✅ Namespace `kubeai-system` exists (created)
+  - ✅ ServiceMonitor CRDs available (Prometheus Operator installed)
   - ❌ P2P architecture unresolved (needs StatefulSet testing or standalone mode)
 - **Recommended Path Forward:**
   1. Deploy standalone Exo (single pod, no P2P) for testing

@@ -137,7 +137,7 @@ updated: 2026-01-06
 ### Services Running
 
 ```
-✅ ~60 pods total
+✅ ~88 pods total (with monitoring)
 ├─ exo-node (4/4 ARM64) → Inference
 ├─ mcp-* (11/11) → Model Context Protocol
 ├─ prometheus (1/1) → Metrics

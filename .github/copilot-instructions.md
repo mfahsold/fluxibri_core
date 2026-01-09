@@ -97,7 +97,7 @@ make deploy-zrok
 
 # Check cluster health
 kubectl get nodes        # All 7 nodes Ready?
-kubectl get pods -A      # ~60 pods running?
+kubectl get pods -A      # ~88 pods running?
 ```
 
 **Testing APIs (Exo OpenAI-Compatible):**

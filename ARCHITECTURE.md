@@ -144,7 +144,7 @@ Current Usage (Jan 2026):
 | **mcp-searxng** | default | 2/2 | ✅ Running | Web search (stdio MCP) |
 | **searxng** | search | 1/1 | ✅ Running | Search engine backend |
 
-**Total:** ~60 pods running, all healthy ✅
+**Total:** ~88 pods running (full stack with monitoring), all healthy ✅
 
 ---
 
