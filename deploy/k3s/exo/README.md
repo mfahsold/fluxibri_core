@@ -8,7 +8,7 @@ updated: 2026-01-08
 
 **⚠️ CANONICAL SOURCES:**
 - **GPU Deployment Guide**: [README_GPU_DEPLOYMENT.md](README_GPU_DEPLOYMENT.md)
-- **Full GPU Deployment**: [../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
+- **Full GPU Deployment**: [../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](../../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
 - **Hardware Optimization**: [HARDWARE_OPTIMIZATION_GUIDE.md](HARDWARE_OPTIMIZATION_GUIDE.md)
 - **For current cluster state**: See [AGENTS_V2.md](../../AGENTS_V2.md#-operational-baseline-january-2026---actual-state)
 

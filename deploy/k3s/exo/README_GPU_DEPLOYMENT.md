@@ -338,4 +338,4 @@ configuration:
 
 **Last Updated**: 2026-01-09  
 **Status**: ✅ Production Ready  
-**Canonical Guide**: [GPU_INFERENCE_DEPLOYMENT.md](../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
+**Canonical Guide**: [GPU_INFERENCE_DEPLOYMENT.md](../../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)

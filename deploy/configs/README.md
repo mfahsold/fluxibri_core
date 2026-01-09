@@ -41,7 +41,7 @@ timeout 0
 **Customization:**
 - Set `REDIS_CONF=/path/to/custom.conf` to override
 - Must use absolute path or prefix with `./` for Docker volume mounts
-- See [Redis Configuration Guide](../../docs/technical/guides/Redis_Configuration.md)
+- See [Redis Configuration Guide](../../docs/2_how-to/guides/Redis_Configuration.md)
 
 ---
 
@@ -67,7 +67,7 @@ timeout 0
 **Customization:**
 - Add new services by extending the `static_configs` list with the service name and metrics port.
 - Adjust retention (`PROMETHEUS_RETENTION`) or host port (`PROMETHEUS_HOST_PORT`) via environment variables before launching the monitoring profile.
-- See the [Monitoring Guide](../../docs/technical/guides/Monitoring.md) for dashboard integration.
+- See the [Monitoring Guide](../../docs/2_how-to/guides/Monitoring.md) for dashboard integration.
 
 ### Grafana provisioning
 Provisioning files live under `deploy/grafana/provisioning/`:
@@ -105,7 +105,7 @@ scrape_configs:
 - Update `__path__` pattern to match your log locations
 - Add additional scrape configs for new services
 - Configure log filtering/parsing pipelines
-- See [Logging Guide](../../docs/technical/guides/Logging.md)
+- See [Logging Guide](../../docs/2_how-to/guides/Logging.md)
 
 ---
 
@@ -170,9 +170,9 @@ Volume mount paths in `deploy/compose/docker-compose.yml` updated accordingly.
 ## Related Documentation
 
 - [Docker Compose Migration Guide](../../docs/technical/guides/Docker_Compose_Migration.md)
-- [Redis Configuration](../../docs/technical/guides/Redis_Configuration.md)
-- [Monitoring Guide](../../docs/technical/guides/Monitoring.md)
-- [Logging Guide](../../docs/technical/guides/Logging.md)
+- [Redis Configuration](../../docs/2_how-to/guides/Redis_Configuration.md)
+- [Monitoring Guide](../../docs/2_how-to/guides/Monitoring.md)
+- [Logging Guide](../../docs/2_how-to/guides/Logging.md)
 - [Common Commands](../../docs/technical/guides/CommonCommands.md)
 
 ## See Also

@@ -17,7 +17,7 @@ All environment variable documentation is now in the comprehensive reference gui
 
 - **Complete Reference:** [Environment_Variables_Complete.md](Environment_Variables_Complete.md)
 - **Configuration System:** [../../2_how-to/guides/Configuration_System.md](../../2_how-to/guides/Configuration_System.md)
-- **Developer Onboarding:** [../../2_how-to/dev/Developer_Onboarding.md](../../2_how-to/dev/Developer_Onboarding.md)
+- **Developer Onboarding:** [../../2_how-to/dev/Developer_Onboarding.md](../2_how-to/dev/Developer_Onboarding.md)
 
 ---
 

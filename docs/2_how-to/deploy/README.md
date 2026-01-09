@@ -53,7 +53,7 @@ Welcome! This directory contains everything you need to build, deploy, and opera
 | **[Application Deployment Guide](Application_Deployment_Guide.md)** | Deep dive into app deployment patterns | 20 min |
 | **[GitHub Actions CI/CD](GitHub_Actions_CI_CD.md)** | Automated build & deployment pipeline | 15 min |
 | **[Deployment System Overview](DEPLOYMENT_SYSTEM_OVERVIEW.md)** | Executive summary & architecture | 10 min |
-| **[Hetzner Backup Integration](../5_development/HETZNER_BACKUP_INTEGRATION.md)** | Backup & disaster recovery | 10 min |
+| **[Hetzner Backup Integration](../../5_development/HETZNER_BACKUP_INTEGRATION.md)** | Backup & disaster recovery | 10 min |
 
 ---
 
@@ -275,7 +275,7 @@ kubectl rollout status deployment/myapp -n apps -w
 
 1. **New developers:** Follow [Developer Deployment Guide](Developer_Deployment_Guide.md)
 2. **Teams:** Setup [GitHub Actions CI/CD](GitHub_Actions_CI_CD.md)
-3. **Operations:** Setup [Hetzner Backups](../5_development/HETZNER_BACKUP_INTEGRATION.md)
+3. **Operations:** Setup [Hetzner Backups](../../5_development/HETZNER_BACKUP_INTEGRATION.md)
 4. **Reference:** Bookmark [Developer Cheat Sheet](DEVELOPER_CHEATSHEET.txt)
 
 ---

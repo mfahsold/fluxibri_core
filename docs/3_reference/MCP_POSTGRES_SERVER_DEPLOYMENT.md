@@ -8,7 +8,7 @@ updated: 2026-01-09
 
 ## Overview
 
-**Quick Win #3** from [Low_Hanging_Fruits_Analysis_2026.md](../../Low_Hanging_Fruits_Analysis_2026.md) has been completed successfully.
+**Quick Win #3** from [Low_Hanging_Fruits_Analysis_2026.md](Low_Hanging_Fruits_Analysis_2026.md) has been completed successfully.
 
 Deployed a fully functional MCP PostgreSQL server that enables AI agents to discover, connect to, and query PostgreSQL databases through the Model Context Protocol.
 
@@ -278,7 +278,7 @@ npx @modelcontextprotocol/inspector kubectl run -i --rm \
 - **Official MCP Spec:** https://modelcontextprotocol.io/
 - **PostgreSQL MCP Server:** https://github.com/ahmedmustahid/postgres-mcp-server
 - **MCP Servers Reference:** https://github.com/modelcontextprotocol/servers
-- **Project Quick Wins Analysis:** [Low_Hanging_Fruits_Analysis_2026.md](../../Low_Hanging_Fruits_Analysis_2026.md)
+- **Project Quick Wins Analysis:** [Low_Hanging_Fruits_Analysis_2026.md](Low_Hanging_Fruits_Analysis_2026.md)
 
 ---
 

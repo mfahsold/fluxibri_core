@@ -165,7 +165,7 @@ echo "192.168.1.12 montage-ai.fluxibri.lan" >> /etc/hosts
 curl -k https://montage-ai.fluxibri.lan/health
 ```
 
-**Fix (Production):** See [TLS Certificate Management](../3_reference/TLS_Certificate_Management.md)
+**Fix (Production):** See [TLS Certificate Management](../setup/TLS_Certificate_Management.md)
 
 1. **Apply Ingress** (use Option 1 above)
 2. **Test Access** (see Verify Deployment section)
@@ -177,8 +177,8 @@ curl -k https://montage-ai.fluxibri.lan/health
 ## 🔗 Related
 
 - [Traefik Ingress Quick Start](./Traefik_Ingress_Quick_Start.md) - Detailed guide
-- [DNS Configuration](./DNS_Based_Configuration.md) - Setup wildcard DNS
-- [Container Registry Behind Traefik](./Container_Registry_TLS_Setup.md) - Registry ingress
+- [DNS Configuration](../ops/DNS_Based_Configuration.md) - Setup wildcard DNS
+- [Container Registry Behind Traefik](../ops/Container_Registry_TLS_Setup.md) - Registry ingress
 
 ---
 

@@ -9,11 +9,11 @@ redirect: ../3_reference/Environment_Variables_Complete.md
 
 **⚠️ This document has been consolidated into Environment Variables Complete.**
 
-**New Location:** [Environment Variables Complete Reference](../3_reference/Environment_Variables_Complete.md)
+**New Location:** [Environment Variables Complete Reference](../../3_reference/Environment_Variables_Complete.md)
 
 ## Quick Links
 
-- **Complete Reference:** [Environment Variables Complete](../3_reference/Environment_Variables_Complete.md)
+- **Complete Reference:** [Environment Variables Complete](../../3_reference/Environment_Variables_Complete.md)
 - **Configuration System:** [Configuration System Guide](../2_how-to/guides/Configuration_System.md)
 
 ---

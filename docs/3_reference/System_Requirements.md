@@ -275,7 +275,7 @@ The helper verifies prerequisites and replaces the old
 Now the environment is ready. See the [Complete Setup
 Guide](../../2_how-to/dev/Developer_Onboarding.md#2-github-tokens-pat--token-flow) for more details.
 If you plan to build on multiple machines, follow [Worker Node
-Setup](Worker_Node_Setup.md) to configure additional nodes and join the
+Setup](../2_how-to/guides/Worker_Node_Setup.md) to configure additional nodes and join the
 Buildx builder. The [quick worker
 preparation](Worker_Node_Setup.md#quick-worker-prep) explains which
 commands run on the workers or the build host and how to reserve an IP

@@ -45,7 +45,7 @@ updated: 2026-01-06
 | Document | Purpose | Lines |
 |----------|---------|-------|
 | [Developer Deployment Guide](docs/2_how-to/deploy/Developer_Deployment_Guide.md) | Complete workflow: setup → build → deploy → verify | 500+ |
-| [Hetzner Backup Integration](docs/5_development/HETZNER_BACKUP_INTEGRATION.md) | Backup strategy, setup, restore procedures | 350+ |
+| [Hetzner Backup Integration](../../5_development/HETZNER_BACKUP_INTEGRATION.md) | Backup strategy, setup, restore procedures | 350+ |
 | [GitHub Actions CI/CD](docs/2_how-to/deploy/GitHub_Actions_CI_CD.md) | Automated testing and deployment pipeline | 200+ |
 
 ---
@@ -251,7 +251,7 @@ docs/5_development/
 
 **For DevOps/SRE:**
 1. Review: [Production Readiness Audit](../../5_development/PRODUCTION_READINESS_AUDIT.md)
-2. Implement: [Hetzner Backup Integration](docs/5_development/HETZNER_BACKUP_INTEGRATION.md)
+2. Implement: [Hetzner Backup Integration](../../5_development/HETZNER_BACKUP_INTEGRATION.md)
 3. Monitor: [Resource Management Audit](../../5_development/RESOURCE_MANAGEMENT_AUDIT.md)
 
 **For CI/CD Engineers:**
