@@ -132,6 +132,8 @@ vi CHANGELOG.md
 vi docs/...
 ```
 
+> Note: For status reports and operational snapshots, follow the Status policy documented in `docs/3_reference/status/AGENT_INSTRUCTIONS.md` — agents and bots must place active status files in `docs/3_reference/status/` and archive snapshots to `docs/7_archive/status/`.
+
 ---
 
 ## 🏗️ Architecture (Current State - January 2026)
