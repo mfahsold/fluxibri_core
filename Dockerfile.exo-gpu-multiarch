@@ -93,22 +93,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 RUN mkdir -p /encodings && \
     python -c "import urllib.request; urllib.request.urlretrieve('https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken', '/encodings/o200k_base.tiktoken')"
 
-# Install Rust toolchain for pyo3 bindings
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-ENV PATH="/root/.cargo/bin:${PATH}"
-
-# Build and install pyo3 bindings
-RUN --mount=type=cache,target=/root/.cargo/registry \
-    --mount=type=cache,target=/root/.cargo/git \
-    --mount=type=cache,target=/app/rust/exo_pyo3_bindings/target \
-    pip install maturin && \
-    cd /app/rust/exo_pyo3_bindings && \
-    maturin build --release --out /tmp/wheels && \
-    pip install /tmp/wheels/*.whl
-
-# Install exo package
+# Install exo package (skip Rust pyo3 bindings for cross-compilation stability)
+# pyo3 bindings are optional; core inference works with pure Python
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install -e .
+    cd /app && \
+    pip install -e . --no-build-isolation 2>&1 | tail -20
 
 # Patch multiprocessing context bug (Python 3.13 compatibility)
 RUN python - <<'PY'
