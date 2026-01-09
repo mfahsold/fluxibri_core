@@ -273,7 +273,7 @@ The helper verifies prerequisites and replaces the old
 `scripts/dev_stack.sh` shell script.
 
 Now the environment is ready. See the [Complete Setup
-Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-2-clone--environment-5-min) for more details.
+Guide](../../2_how-to/dev/Developer_Onboarding.md#2-github-tokens-pat--token-flow) for more details.
 If you plan to build on multiple machines, follow [Worker Node
 Setup](Worker_Node_Setup.md) to configure additional nodes and join the
 Buildx builder. The [quick worker

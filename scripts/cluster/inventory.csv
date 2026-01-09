@@ -1,7 +1,9 @@
 ip,user,role,hostname_hint,labels
-192.168.1.12,codeai,master,raspillm8850,node-role.kubernetes.io/control-plane=true,arch=arm64,device=pi5
-192.168.1.238,matthias,worker,matthias-thinkpad-t14s-gen-6,node-role.kubernetes.io/worker=true,arch=amd64,device=laptop
-192.168.1.16,codeai,worker,codeai-fluxibriserver,node-role.kubernetes.io/worker=true,arch=amd64,device=server,capability=high-perf
-192.168.1.17,codeai,worker,pi-worker-1,node-role.kubernetes.io/worker=true,arch=arm64,device=pi5
-192.168.1.15,codeaijetson,worker,codeaijetson-desktop,node-role.kubernetes.io/worker=true,arch=arm64,device=jetson,accelerator=nvidia
-192.168.1.37,codeai,worker,codeai-worker-amd64,node-role.kubernetes.io/worker=true,arch=amd64,device=laptop
+192.168.1.12,codeai,master,raspillm8850,node-role.kubernetes.io/control-plane=true,fluxibri.ai/architecture=arm64,fluxibri.ai/gpu-enabled=false
+192.168.1.15,codeaijetson,worker,codeaijetson-desktop,fluxibri.ai/architecture=arm64,fluxibri.ai/gpu-enabled=true,fluxibri.ai/gpu-type=nvidia-tegra
+192.168.1.16,codeai,worker,codeai-fluxibriserver,fluxibri.ai/architecture=amd64,fluxibri.ai/gpu-enabled=true,fluxibri.ai/gpu-type=amd-rocm
+192.168.1.17,codeai,worker,pi-worker-1,fluxibri.ai/architecture=arm64,fluxibri.ai/gpu-enabled=false
+192.168.1.37,codeai,worker,codeai-worker-amd64,fluxibri.ai/architecture=amd64,fluxibri.ai/gpu-enabled=false
+192.168.1.157,codeai,worker,codeai-esprimo-q958,fluxibri.ai/architecture=amd64,fluxibri.ai/gpu-enabled=false
+192.168.1.237,codeai,worker,codeai-thinkpad-t14s-gen-6,fluxibri.ai/architecture=arm64,fluxibri.ai/gpu-enabled=true,fluxibri.ai/gpu-type=qualcomm-adreno
+192.168.1.240,codeai,worker,codeai,fluxibri.ai/architecture=amd64,fluxibri.ai/gpu-enabled=false

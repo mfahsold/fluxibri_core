@@ -22,6 +22,9 @@ All notable changes to this project will be documented in this file.
 - **Makefile labels** target now reads from `config-global.yaml` instead of hardcoded node names
 - **config-global.yaml nodes** aligned to live node names/IPs and includes `codeai` (192.168.1.240)
 - **Labeling cleanup:** non-GPU nodes now remove stale `fluxibri.ai/gpu-type` label during apply
+- **config-global.yaml nodes** now include `user` for inventory generation
+- **Cluster inventory generator:** `scripts/cluster/generate_inventory_from_config.sh` (writes `scripts/cluster/inventory.csv`)
+- **Cluster ops config:** added `codeai` node to `scripts/ops/lib/cluster_config.sh`
 
 ### Impact
 - ✅ Hardware-agnostic bootstrap and labeling

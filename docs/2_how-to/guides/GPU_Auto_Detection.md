@@ -367,7 +367,7 @@ export WARP_ENERGY_BUDGET=250 # Watts (desktop GPUs)
 -   [Environment Variables
     Reference](../3_reference/Environment_Variables.md)
 -   [Quickstart Installation
-    Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
+    Guide](../dev/Developer_Onboarding.md)
 
 # # References
 

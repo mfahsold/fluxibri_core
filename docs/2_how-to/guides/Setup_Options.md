@@ -1,25 +1,23 @@
 # ---
 # title: "Setup Options (Archive Pointer)"
 # summary: Redirect to the consolidated Fluxibri setup instructions.
-# updated: 2025-10-30
+# updated: 2026-01-09
 # ---
 
-# Setup Options → Complete Setup Guide
+# Setup Options → Developer Onboarding
 
-**This document has moved into the consolidated [Complete Setup Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md).**
+**This document has moved into the consolidated [Developer Onboarding](../dev/Developer_Onboarding.md).**
 
 # # Quick Links
 
 -   **Full Installation Guide**:
-    [Complete Setup Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md)
--   **Setup Options Section**:
-    [Complete Setup Guide – Phase 2](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-2-clone--environment-5-min)
--   **Prebuilt Images**:
-    [Complete Setup Guide – Optional Packages](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#hugging-face-token-setup-quick-fix)
--   **Building from Source**:
-    [Complete Setup Guide – Phase 3](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack)
--   **Container Registry Options**:
-    [Complete Setup Guide – Phase 3 Notes](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack)
+    [Developer Onboarding](../dev/Developer_Onboarding.md)
+-   **Cluster Access**:
+    [Developer Onboarding – Cluster Access](../dev/Developer_Onboarding.md#3-cluster-access-kubeconfig--the-canonical-way)
+-   **Build Setup**:
+    [Developer Onboarding – Multi-Arch Builds](../dev/Developer_Onboarding.md#5-multi-arch-image-builds)
+-   **DX Quick Reference**:
+    [DX_Quick_Reference.md](../dev/DX_Quick_Reference.md)
 
 # # What Was Moved
 

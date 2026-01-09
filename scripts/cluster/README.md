@@ -9,11 +9,11 @@ This directory contains scripts and configuration for managing the Fluxibri K3s 
 
 ## Usage
 
-1.  **Update Inventory**: Edit `inventory.csv` to add or modify nodes.
+1.  **Update Inventory**: Edit `deploy/k3s/config-global.yaml` or `inventory.csv`.
     ```csv
-    ip,user,role,hostname_hint
-    192.168.1.12,codeai,master,raspiLlm8850
-    192.168.1.16,codeai,worker,fluxibri-server
+    ip,user,role,hostname_hint,labels
+    192.168.1.12,codeai,master,raspillm8850,node-role.kubernetes.io/control-plane=true,fluxibri.ai/architecture=arm64,fluxibri.ai/gpu-enabled=false
+    192.168.1.16,codeai,worker,codeai-fluxibriserver,fluxibri.ai/architecture=amd64,fluxibri.ai/gpu-enabled=true,fluxibri.ai/gpu-type=amd-rocm
     ...
     ```
 
@@ -21,6 +21,14 @@ This directory contains scripts and configuration for managing the Fluxibri K3s 
     ```bash
     ./scripts/cluster/apply_cluster.sh
     ```
+
+### Generate inventory from config-global.yaml (recommended)
+
+Use the generator to keep `inventory.csv` in sync with `deploy/k3s/config-global.yaml`:
+
+```bash
+./scripts/cluster/generate_inventory_from_config.sh
+```
 
 ## Prerequisites
 

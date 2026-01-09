@@ -7,14 +7,14 @@ targets developers who want to experiment with the orchestrator and
 workers.
 
 For a step‑by‑step installation see the [Complete Setup
-Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-3-bring-up-the-stack).
+Guide](../dev/Developer_Onboarding.md#6-deploy-to-kubernetes).
 
 *A nostalgic wingbeat:* Use `fluxibri` as the primary CLI.
 `fluxibri devstack` replaces the old `scripts/dev_stack.sh` helper.
 
 If you already have container images available, you can skip most build
 steps. See the [Complete Setup
-Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-2-clone--environment-5-min) for a comparison
+Guide](../dev/Developer_Onboarding.md#2-github-tokens-pat--token-flow) for a comparison
 of prebuilt versus source build workflows.
 
 # # Migration notes (older commands)
@@ -468,7 +468,7 @@ For an overview of additional environment variables see
 Setup](Go_Ko_Setup.md) explains how to install the toolchain and
 configure cross compilation. When you want to compare prebuilt images
 with local builds, consult the [Complete Setup
-Guide](../../how-to/quickstart/COMPLETE_SETUP_GUIDE.md#-phase-2-clone--environment-5-min). Our [Development
+Guide](../dev/Developer_Onboarding.md#2-github-tokens-pat--token-flow). Our [Development
 Principles](Development_Principles.md) describe why the scripts print
 detailed build steps.
 

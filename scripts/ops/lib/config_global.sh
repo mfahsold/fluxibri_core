@@ -193,3 +193,91 @@ for node in nodes:
     print(f"{name}|{ip}|{arch}|{role}|{gpu}")
 PY
 }
+
+config_global_nodes_full() {
+    local config_path="${1:-$(config_global_default_path)}"
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        return 1
+    fi
+
+    python3 - "$config_path" <<'PY'
+import sys
+
+path = sys.argv[1]
+text = ""
+try:
+    with open(path, "r", encoding="utf-8") as fh:
+        text = fh.read()
+except Exception:
+    sys.exit(0)
+
+def clean(value):
+    if value is None:
+        return ""
+    return str(value).strip().strip('"').strip("'")
+
+data = None
+try:
+    import yaml  # type: ignore
+except Exception:
+    yaml = None
+
+nodes = []
+
+if yaml is not None:
+    try:
+        parsed = yaml.safe_load(text) or {}
+        cluster = parsed.get("cluster", {}) if isinstance(parsed, dict) else {}
+        nodes = cluster.get("nodes", []) if isinstance(cluster, dict) else []
+    except Exception:
+        nodes = []
+
+if not nodes:
+    in_cluster = False
+    in_nodes = False
+    current = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            in_cluster = stripped.startswith("cluster:")
+            in_nodes = False
+            continue
+        if in_cluster:
+            if indent == 2 and stripped.startswith("nodes:"):
+                in_nodes = True
+                continue
+            if in_nodes:
+                if indent == 4 and stripped.startswith("-"):
+                    if current:
+                        nodes.append(current)
+                    current = {}
+                    rest = stripped[1:].strip()
+                    if rest and ":" in rest:
+                        key, value = rest.split(":", 1)
+                        current[key.strip()] = clean(value)
+                    continue
+                if indent == 6 and ":" in stripped and current is not None:
+                    key, value = stripped.split(":", 1)
+                    current[key.strip()] = clean(value)
+                    continue
+                if indent <= 2 and current:
+                    nodes.append(current)
+                    current = None
+                    in_nodes = False
+    if current:
+        nodes.append(current)
+
+for node in nodes:
+    name = clean(node.get("name", ""))
+    ip = clean(node.get("ip", ""))
+    arch = clean(node.get("arch", ""))
+    role = clean(node.get("role", ""))
+    gpu = clean(node.get("gpu", ""))
+    user = clean(node.get("user", ""))
+    print(f"{name}|{ip}|{arch}|{role}|{gpu}|{user}")
+PY
+}

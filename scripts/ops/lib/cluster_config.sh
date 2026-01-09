@@ -25,6 +25,7 @@ declare -gA CLUSTER_NODES=(
     ["192.168.1.157"]="codeai-esprimo-q958:codeai:x86-desktop:worker:performance"
     ["192.168.1.237"]="codeai-thinkpad-t14s-gen-6:codeai:x86-laptop:worker:schedutil"
     ["192.168.1.17"]="pi-worker-1:codeai:raspberry-pi5:worker:performance"
+    ["192.168.1.240"]="codeai:codeai:x86-desktop:worker:performance"
 )
 
 # ============================================================================
