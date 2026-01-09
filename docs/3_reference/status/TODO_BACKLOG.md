@@ -15,6 +15,11 @@ This single backlog consolidates outstanding tasks referenced from status docume
 - PHASE 3: Integration testing with AI agents (owner: ops)
 - PHASE 3: Prometheus metrics + Grafana dashboards (owner: monitoring)
 - Documentation: Merge `docs/index.md` with new structure (owner: docs)
+- Docs: Create `service.build.yaml` example for montage-ai (owner: docs) — Effort: 1-2h
+- Docs: Create `docs/2_how-to/deploy/Flux_Automation_Template.md` from montage-ai example (owner: docs) — Effort: 2-3h
+- Docs: Add `docs/3_reference/Environment_Variables.md` for canonical FLUXIBRI_* env vars (owner: docs) — Effort: 30m
+- Docs: Add one-liner `make setup-builder` to DX quick-ref and `docs/3_reference/Multi_Arch_Build.md` (owner: docs) — Effort: 30m
+
 - Documentation: Finish `BUILD_AND_DEPLOY.md` validation (owner: docs)
 - Inference: Implement model deployment strategy (local registry / offline pull) to avoid digest mismatch failures (owner: infra)
 - Inference: Uncordon or reprovision `codeai-fluxibriserver` after BIOS fix (owner: infra)
