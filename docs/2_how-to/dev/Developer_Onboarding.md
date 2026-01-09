@@ -1,16 +1,22 @@
 ---
 title: "Developer Onboarding"
-summary: "End-to-end access, tokens, secure registry trust, distributed build, and deploy"
-updated: 2026-01-08
+summary: "Get from zero to deployed service in 15 minutes - complete setup guide"
+updated: 2026-01-09
 ---
 
 # Developer Onboarding (Fluxibri)
 
-This guide gets a new developer from zero to shipping: repo access, auth tokens and SSH keys, local tooling, secure registry trust, distributed multi-arch builds, and Kubernetes deployment. Follow in order.
+**Goal:** From zero to deployed service in 15 minutes.
 
-> **⚡ Quick Start:** See [DX_Quick_Reference.md](DX_Quick_Reference.md) for fast command patterns (copy-paste ready).
+**Status:** ✅ Production-ready onboarding workflow
+
+This guide covers: repo access, kubectl setup, registry configuration, distributed multi-arch builds, and Kubernetes deployment.
+
+> **⚡ Quick Reference:** See [DX_Quick_Reference.md](DX_Quick_Reference.md) for copy-paste commands.
 > 
-> **📖 Architecture:** See [AGENTS_V2.md](../../../AGENTS_V2.md) for cluster state, services, SOTA patterns.
+> **🏗️ Build & Deploy:** See [BUILD_AND_DEPLOY.md](../BUILD_AND_DEPLOY.md) for complete build workflows.
+> 
+> **📖 Architecture:** See [AGENTS_V2.md](../../../AGENTS_V2.md) for cluster state and SOTA patterns.
 
 ## Prerequisites
 

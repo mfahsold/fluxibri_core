@@ -1,0 +1,90 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mcp-postgres-credentials
+  namespace: default
+type: Opaque
+stringData:
+  username: mcp
+  password: mcpDevPassword123
+  database: fluxibri
+  host: postgres-postgresql.default.svc.cluster.local
+  port: "5432"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-postgres
+  namespace: default
+  labels:
+    app: mcp-postgres
+    app.kubernetes.io/name: mcp-postgres
+    app.kubernetes.io/component: mcp-server
+    app.kubernetes.io/part-of: fluxibri
+    fluxibri.ai/component: mcp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-postgres
+  template:
+    metadata:
+      labels:
+        app: mcp-postgres
+        fluxibri.ai/component: mcp
+    spec:
+      nodeSelector:
+        fluxibri.ai/registry-ready: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 9999
+        fsGroup: 9999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: mcp-postgres
+        image: 192.168.1.12:5000/fluxibri/mcp-postgres:latest
+        imagePullPolicy: Always
+        env:
+        - name: POSTGRES_HOST
+          valueFrom:
+            secretKeyRef:
+              name: mcp-postgres-credentials
+              key: host
+        - name: POSTGRES_PORT
+          valueFrom:
+            secretKeyRef:
+              name: mcp-postgres-credentials
+              key: port
+        - name: POSTGRES_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: mcp-postgres-credentials
+              key: database
+        - name: POSTGRES_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mcp-postgres-credentials
+              key: username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mcp-postgres-credentials
+              key: password
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 1Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        # No liveness/readiness probes for stdio MCP servers - they exit gracefully
+        # when stdin closes (which is expected behavior, not a failure)
+      restartPolicy: OnFailure

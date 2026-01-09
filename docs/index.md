@@ -6,28 +6,43 @@ updated: 2026-01-09
 
 # Fluxibri Documentation Hub
 
-Welcome to the official documentation for **Fluxibri**, the distributed, energy-aware AI platform.
+Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 
-## 🎯 Canonical Sources (Use These First)
+## 🎯 Canonical Sources (Single Source of Truth)
 
-| Purpose | Document | Updated |
-|---------|----------|---------|
-| **🤖 Agent Guidelines** | [AGENTS_V2.md](../AGENTS_V2.md) | 2026-01-06 |
-| **⚡ Developer Workflows** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | 2026-01-07 |
-| **🚀 GPU Inference** | [GPU_INFERENCE_DEPLOYMENT.md](2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) | 2026-01-09 |
-| **🏗️ Deployment Overview** | [DEPLOYMENT_SYSTEM_OVERVIEW.md](2_how-to/deploy/DEPLOYMENT_SYSTEM_OVERVIEW.md) | 2026-01-06 |
-| **📡 MCP Deployment** | [MCP_Multiarch_Deployment.md](2_how-to/deploy/MCP_Multiarch_Deployment.md) | 2026-01-07 |
+| Purpose | Document | Status |
+|---------|----------|--------|
+| **🤖 Agent Guidelines** | [AGENTS_V2.md](../AGENTS_V2.md) | ✅ Complete |
+| **⚡ Developer Quick Ref** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | ✅ Complete |
+| **🏗️ Build & Deploy** | [BUILD_AND_DEPLOY.md](2_how-to/BUILD_AND_DEPLOY.md) | ✅ NEW (2026-01-09) |
+| **👤 Developer Onboarding** | [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) | ✅ Updated |
+| **🚀 Quick Wins Roadmap** | [Low_Hanging_Fruits_Analysis_2026.md](3_reference/Low_Hanging_Fruits_Analysis_2026.md) | ✅ Updated |
+| **📡 MCP Deployment** | [MCP_SOTA_Open_Source_Deployment.md](2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md) | ✅ Complete |
+| **🗄️ MCP Postgres** | [MCP_POSTGRES_SERVER_DEPLOYMENT.md](3_reference/MCP_POSTGRES_SERVER_DEPLOYMENT.md) | ✅ NEW (2026-01-09) |
 
 > **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS_V2.md](../AGENTS_V2.md) for complete architecture and workflows
 
-## 🚀 Getting Started (DX Path)
+> **For New Developers:** Start with [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) (15-minute setup)
 
-### Quick Start (2 minutes)
+## 🚀 Getting Started
 
-For AI agents and developers: See **[DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md)** for canonical kubectl/deploy patterns.
+### Quick Start (Copy-Paste)
 
-For manual setup:
 ```bash
+# 1. Configure kubectl (one-time)
+ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/192.168.1.12/g' | \
+  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
+  > ~/.kube/config
+
+# 2. Verify cluster access
+kubectl get nodes  # 7 nodes Ready
+
+# 3. Deploy services
+kubectl apply -k deploy/k3s/core/
+```
+
+**Next:** See [BUILD_AND_DEPLOY.md](2_how-to/BUILD_AND_DEPLOY.md) for complete workflows.
 # Automated onboarding + setup
 bash scripts/dev-quickstart.sh
 
