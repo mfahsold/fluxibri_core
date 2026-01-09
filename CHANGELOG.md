@@ -1,6 +1,6 @@
 ---
-title: "Changelog (moved)"
-summary: "This page was moved to docs/7_archive/CHANGELOG_archived_2026_01_09.md for historical reference"
+title: "Changelog"
+summary: "Canonical changelog for Fluxibri Core — keep this in root"
 updated: 2026-01-09
 ---
 
