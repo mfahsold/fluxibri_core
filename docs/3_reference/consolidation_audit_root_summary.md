@@ -1,3 +1,9 @@
+---
+title: "Consolidation Audit - Root Files"
+summary: "Summary of recommended actions for root-level markdown files"
+updated: 2026-01-09
+---
+
 # Root Consolidation Audit Summary
 
 - Root markdown files scanned: 24
