@@ -107,7 +107,7 @@ spec:
       
       containers:
       - name: exo
-        image: 192.168.1.12:5000/fluxibri/exo-gpu:latest
+        image: 192.168.1.12:5000/fluxibri/exo-gpu:v1
         imagePullPolicy: Always
         
         ports:
