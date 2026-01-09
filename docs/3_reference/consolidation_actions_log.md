@@ -132,3 +132,4 @@ updated: 2026-01-09
 - ACTION (2026-01-09):  moved to  and root copy archived as  (stub left at repo root for discoverability).
 - ACTION (2026-01-09): \ moved to \ and root copy archived as \ (stub left at repo root for discoverability).
 - ACTION (2026-01-09):  moved to  and root copy archived as  (stub left at repo root for discoverability).
+- ACTION (2026-01-09): 'DISTRIBUTED_INFERENCE_READY.md' moved to 'docs/3_reference/status/DISTRIBUTED_INFERENCE_READY_2026-01-08.md' and root file replaced with stub (content preserved).
