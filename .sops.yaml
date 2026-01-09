@@ -1,4 +1,7 @@
 creation_rules:
+  - path_regex: deploy/k3s/secrets/prod/.*\.(ya?ml)$
+    encrypted_regex: '^(data|stringData|auths)$'
+    age: age1mtf68kxn6cwkgryh59p8xwj37kgs76ysznhq5cpzwe0ju5ws2p0sp0mqlw
   - path_regex: \.yaml$
     encrypted_regex: '^(data|stringData)$'
     age: age1mtf68kxn6cwkgryh59p8xwj37kgs76ysznhq5cpzwe0ju5ws2p0sp0mqlw

@@ -3,7 +3,7 @@
 # Single source of truth for all cluster operations
 # ==============================================================================
 
-.PHONY: help deploy validate diff clean bootstrap status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy
+.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -128,6 +128,17 @@ deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 bootstrap: labels gpu-support dns-resilience ## Bootstrap new cluster (labels + GPU + DNS)
 	@echo "${GREEN}✓ Cluster bootstrap complete${RESET}"
 
+bootstrap-full: registries labels gpu-support namespaces-crds deploy-core deploy-iac deploy-exo deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, labels, GPU, core/apps, dev secrets)
+	@echo "${GREEN}✓ Full bootstrap (dev flow) complete${RESET}"
+
+registries: ## Push registries.yaml to all nodes (requires access to nodes)
+	@echo "${GREEN}Distributing registries.yaml to all nodes...${RESET}"
+	@if [ -x ../../scripts/ops/push-registries.sh ]; then \
+		bash ../../scripts/ops/push-registries.sh; \
+	else \
+		echo "${YELLOW}scripts/ops/push-registries.sh not found or not executable; skipped${RESET}"; \
+	fi
+
 labels: ## Apply node labels and taints
 	@echo "${GREEN}Applying node labels...${RESET}"
 	@$(KUBECTL) label node raspillm8850 node-role.kubernetes.io/control-plane=true --overwrite || true
@@ -145,6 +156,36 @@ gpu-support: ## Deploy GPU device plugins
 dns-resilience: ## Deploy DNS resilience
 	@echo "${GREEN}Deploying DNS resilience...${RESET}"
 	@$(KUSTOMIZE) ./core/networking/dns-resilience/ || echo "  ${YELLOW}⚠ Needs manual configuration${RESET}"
+
+namespaces-crds: ## Apply namespaces and CRDs (skips if overlays are absent)
+	@echo "${GREEN}Applying namespaces (if present)...${RESET}"
+	@$(KUSTOMIZE) ./core/namespaces/ || echo "  ${YELLOW}⚠ namespaces overlay missing or skipped${RESET}"
+	@echo "${GREEN}Applying CRDs (if present)...${RESET}"
+	@$(KUSTOMIZE) ./core/crds/ || echo "  ${YELLOW}⚠ CRDs overlay missing or skipped${RESET}"
+
+secrets-apply-dev: ## Apply gitignored dev secrets from deploy/k3s/secrets/dev
+	@echo "${GREEN}Applying dev secrets from ./secrets/dev (gitignored)...${RESET}"
+	@DEV_SECRETS=$$(find ./secrets/dev -maxdepth 1 -type f \( -name "*.yaml" -o -name "*.yml" \) ! -name "*.sample" ! -name "*.tmpl" ! -name "*.template" 2>/dev/null); \
+	if [ -z "$$DEV_SECRETS" ]; then \
+		echo "  ${YELLOW}No dev secrets found (place files in deploy/k3s/secrets/dev)${RESET}"; \
+	else \
+		for f in $$DEV_SECRETS; do \
+			echo "  Applying $$f"; \
+			$(KUBECTL) apply -f $$f || exit 1; \
+		done; \
+	fi
+
+secrets-apply-prod: ## Apply SOPS+age encrypted prod secrets from deploy/k3s/secrets/prod
+	@echo "${GREEN}Applying prod secrets via sops (requires SOPS_AGE_KEY_FILE)...${RESET}"
+	@PROD_SECRETS=$$(find ./secrets/prod -maxdepth 1 -type f \( -name "*.yaml" -o -name "*.yml" \) ! -name "*.sample" ! -name "*.tmpl" ! -name "*.template" 2>/dev/null); \
+	if [ -z "$$PROD_SECRETS" ]; then \
+		echo "  ${YELLOW}No prod secrets found (place encrypted files in deploy/k3s/secrets/prod)${RESET}"; \
+	else \
+		for f in $$PROD_SECRETS; do \
+			echo "  Decrypt+apply $$f"; \
+			sops -d $$f | $(KUBECTL) apply -f - || exit 1; \
+		done; \
+	fi
 
 # ==============================================================================
 # Validation & Health Checks (SOTA)
