@@ -145,3 +145,8 @@ updated: 2026-01-09
 - Archived redundant wrapper scripts to scripts/archive/wrapper_scripts_2026-01-09/: setup_amd_rocm.sh, setup_nvidia_cuda.sh, setup_arm_mali.sh, setup_onnxruntime.sh, build_everything.sh, docker_build_and_push_all.sh, run_smoke_tests.sh, test_smoke.sh.
 - These were backwards compatibility wrappers delegating to unified scripts (setup_gpu_auto.sh, run_build.sh, run_tests.sh).
 - Retained main scripts and specialized implementations.
+
+### Tests cleanup (2026-01-09)
+- Archived redundant test_runner.sh to scripts/archive/test_scripts_2026-01-09/.
+- test_runner.sh was a simple category-based runner, superseded by consolidated run_tests.sh.
+- Retained specialized test scripts (integration, multi-backend, service tests, demos) as they serve different purposes.
