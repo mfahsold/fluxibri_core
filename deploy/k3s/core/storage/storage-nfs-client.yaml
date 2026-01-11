@@ -1,0 +1,13 @@
+---
+# General-purpose NFS Storage Class for shared storage
+# Uses the main NFS server at 192.168.1.16:/mnt/nfs-models
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: nfs-client
+provisioner: k8s-sigs.io/nfs-subdir-external-provisioner
+allowVolumeExpansion: true
+parameters:
+  archiveOnDelete: "true"
+reclaimPolicy: Delete
+volumeBindingMode: Immediate

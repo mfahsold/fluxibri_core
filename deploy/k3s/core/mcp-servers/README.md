@@ -158,4 +158,4 @@ kubectl logs -f -l 'app in (mcp-fetch,mcp-filesystem,mcp-git)'
 
 **Status:** ✅ Production Ready  
 **Updated:** 2026-01-06  
-**Cluster:** Fluxibri (7 nodes, ARM64+AMD64+GPU)
+**Cluster:** Fluxibri (8 nodes, ARM64+AMD64+GPU)

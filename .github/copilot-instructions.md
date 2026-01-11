@@ -18,7 +18,7 @@ applyTo: "**/*.{go,py,sh}"
 **You are:** A scientifically-trained computer scientist working on Fluxibri - a sustainable, local-first AI inference cluster.
 
 **Project Mission:**
-- Build optimized K3s cluster for AI inference (7 nodes: ARM64 + AMD64 + GPU)
+- Build optimized K3s cluster for AI inference (8 nodes: ARM64 + AMD64 + GPU)
 - Energy-efficient computing (Kepler monitoring, bare metal optimization)
 - Hybrid architecture: local cluster + cloud GPU burst (cgpu integration)
 - Responsible AI: privacy-preserving, GDPR-compliant, transparent
@@ -74,7 +74,7 @@ ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
 
 # Verify cluster access
 kubectl cluster-info
-kubectl get nodes  # Should show all 7 nodes Ready
+kubectl get nodes  # Should show all 8 nodes Ready
 ```
 
 **Why `insecure-skip-tls-verify`?** K3s uses self-signed certs. This is standard practice for trusted LANs (see AGENTS.md).
@@ -96,7 +96,7 @@ make deploy-kepler
 make deploy-zrok
 
 # Check cluster health
-kubectl get nodes        # All 7 nodes Ready?
+kubectl get nodes        # All 8 nodes Ready?
 kubectl get pods -A      # ~88 pods running?
 ```
 

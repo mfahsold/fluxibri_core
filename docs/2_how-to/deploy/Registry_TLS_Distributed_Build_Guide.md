@@ -8,7 +8,7 @@ updated: 2026-01-07
 
 **Last Updated:** 2026-01-07  
 **Status:** ✅ Production (SOTA 2026)  
-**Cluster:** Fluxibri K3s (7 nodes: ARM64 + AMD64 + GPU)
+**Cluster:** Fluxibri K3s (8 nodes: ARM64 + AMD64 + GPU)
 
 ---
 
@@ -17,7 +17,7 @@ updated: 2026-01-07
 This guide covers the **state-of-the-art (SOTA) 2026** approach for:
 
 1. **CA-Based TLS Registry:** Self-signed CA with proper X.509 certificate chains
-2. **Node Trust Distribution:** Automated deployment of CA trust to all 7 K3s nodes
+2. **Node Trust Distribution:** Automated deployment of CA trust to all 8 K3s nodes
 3. **PSS Security:** Pod Security Standards (restricted) compliance for registry
 4. **Multi-Arch Builds:** Distributed BuildKit for native ARM64 + AMD64 images
 5. **Developer Experience:** Single-command workflows with automatic trust
@@ -92,7 +92,7 @@ cd /home/codeai/fluxibri_core
 sudo env SSH_AUTH_SOCK=$SSH_AUTH_SOCK bash deploy/k3s/registry-tls-secure/setup-registry-tls.sh
 
 # 2. Verify all nodes Ready
-kubectl get nodes  # 7/7 Ready
+kubectl get nodes  # 8/8 Ready
 
 # 3. Build + push multi-arch image (DRY via bake/Makefile)
 # Either use the generic bake file (works for any Dockerfile):

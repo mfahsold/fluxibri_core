@@ -86,7 +86,7 @@ curl https://myapp.fluxibri.lan/health
 ### Multi-Arch Builds (Distributed Buildkit)
 
 ```
-Your Dev Machine → K3s Cluster (7 nodes) → Private Registry
+Your Dev Machine → K3s Cluster (8 nodes) → Private Registry
                    ├─ buildkit-amd64 (native)
                    └─ buildkit-arm64 (native)
                    → Result: 2-5 min (vs 30+ with emulation)
@@ -94,7 +94,7 @@ Your Dev Machine → K3s Cluster (7 nodes) → Private Registry
 
 **Why distributed builds?**
 - ✅ 10x faster (native compilation, no emulation)
-- ✅ Parallel compilation on all 7 nodes
+- ✅ Parallel compilation on all 8 nodes
 - ✅ Automatic manifest generation
 - ✅ SOTA standard for multi-arch support
 

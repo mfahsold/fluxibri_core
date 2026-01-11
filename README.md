@@ -61,8 +61,8 @@ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
 
 **Cluster nodes** (Jan 2026 - HEALTHY): 
 - 1 Control Plane (Pi 5, 192.168.1.12) 
-- 6 Workers: x86 Desktop, x86 Laptop, x86-64 Desktop, GPU Station, Pi 5, Jetson Orin
-- **Status:** All 7 nodes Ready, optimized for bare metal, full monitoring stack (~88 pods)
+- 8 Workers: x86 Desktop, x86 Laptop, x86-64 Desktop, GPU Station, Pi 5, Jetson Orin, AMD64 Worker, ThinkPad T14s
+- **Status:** 8 nodes total (all Ready), optimized for bare metal, full monitoring stack (~88 pods)
 - **Disk:** Peak 70% (Node 37), others <30% | **Memory:** 4.3GB cluster-wide | **CPU:** 38% baseline (expected)
 - **Performance:** No critical bottlenecks identified, 248GB freed during optimization
 

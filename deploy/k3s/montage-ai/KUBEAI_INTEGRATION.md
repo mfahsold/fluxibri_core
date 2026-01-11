@@ -1,16 +1,16 @@
 ---
-title: "KubeAI LLM Integration für Montage-AI"
-summary: "Anleitung zur Nutzung der KubeAI Modelle im Fluxibri Cluster"
-updated: 2025-12-04
+title: "Exo LLM Integration für Montage-AI"
+summary: "Anleitung zur Nutzung der Exo Modelle im Fluxibri Cluster"
+updated: 2026-01-06
 ---
 
-# KubeAI LLM Integration für Montage-AI
+# Exo LLM Integration für Montage-AI
 
 ## 🎯 Übersicht
 
 Das Fluxibri Cluster stellt mehrere LLM-Modelle über eine **OpenAI-kompatible API** bereit. Montage-AI kann diese für den "Creative Director" und andere KI-Features nutzen.
 
-## 📊 Verfügbare Modelle (Stand: Dezember 2025)
+## 📊 Verfügbare Modelle (Stand: Januar 2026)
 
 | Modell                | Zweck                     | Nodes           | Latenz | Empfehlung                |
 | --------------------- | ------------------------- | --------------- | ------ | ------------------------- |
@@ -25,21 +25,15 @@ Das Fluxibri Cluster stellt mehrere LLM-Modelle über eine **OpenAI-kompatible A
 ### Internes Cluster (aus Pods)
 
 ```yaml
-# OpenAI-kompatibel
-OPENAI_API_BASE: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
-
-# Ollama-kompatibel (Legacy)
-OLLAMA_HOST: "http://ollama.kubeai-system.svc.cluster.local:11434"
+OPENAI_API_BASE: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
 ```
 
 ### Externes Netzwerk
 
 ```bash
-# Via Ingress
-https://kubeai.fluxibri.de/openai/v1
+https://api.fluxibri.lan/v1
 
-# Via LAN (direkt)
-http://kubeai.fluxibri.lan/openai/v1
+http://192.168.1.12:52415/v1
 ```
 
 ## ⚙️ Konfiguration für Montage-AI
@@ -50,15 +44,11 @@ In `deployment.yaml` ändern:
 
 ```yaml
 env:
-  # NEU: KubeAI OpenAI-kompatibel
+  # NEU: Exo OpenAI-kompatibel
   - name: OPENAI_API_BASE
-    value: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+    value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
   - name: OPENAI_MODEL
     value: "gemma3-4b"  # Schnell für Creative Director
-  
-  # LEGACY: Ollama (falls benötigt)
-  - name: OLLAMA_HOST
-    value: "http://ollama.kubeai-system.svc.cluster.local:11434"
 ```
 
 ### Option 2: ConfigMap (empfohlen für Flexibilität)
@@ -72,7 +62,7 @@ metadata:
 data:
   # Primäres Modell für Creative Director
   LLM_MODEL: "gemma3-4b"
-  LLM_API_BASE: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+  LLM_API_BASE: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
   
   # Fallback Modelle
   LLM_VISION_MODEL: "moondream2"
@@ -90,15 +80,13 @@ data:
 ```python
 from openai import OpenAI
 
-# Initialisierung
 client = OpenAI(
     base_url=os.environ.get("OPENAI_API_BASE", 
-                            "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"),
-    api_key="not-needed",  # KubeAI braucht keinen API-Key
+                            "http://exo-api.exo-system.svc.cluster.local:52415/v1"),
+    api_key="not-needed",  # Exo braucht keinen API-Key
     timeout=120.0  # Wichtig für größere Modelle
 )
 
-# Creative Director Prompt
 def get_creative_suggestion(video_description: str) -> str:
     response = client.chat.completions.create(
         model=os.environ.get("OPENAI_MODEL", "gemma3-4b"),
@@ -141,11 +129,9 @@ def analyze_frame(image_path: str) -> str:
 ### Aus dem Cluster (kubectl exec)
 
 ```bash
-# In einen Pod einloggen
 kubectl exec -it -n montage-ai deploy/montage-ai-web -- bash
 
-# Test-Request
-curl -s http://kubeai.kubeai-system.svc.cluster.local/openai/v1/chat/completions \
+curl -s http://exo-api.exo-system.svc.cluster.local:52415/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"gemma3-4b","messages":[{"role":"user","content":"Hallo!"}],"max_tokens":20}' | jq
 ```
@@ -153,7 +139,7 @@ curl -s http://kubeai.kubeai-system.svc.cluster.local/openai/v1/chat/completions
 ### Von außerhalb (LAN)
 
 ```bash
-curl -s http://kubeai.fluxibri.lan/openai/v1/chat/completions \
+curl -s https://api.fluxibri.lan/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"gemma3-4b","messages":[{"role":"user","content":"Hallo!"}],"max_tokens":20}' | jq
 ```
@@ -161,7 +147,7 @@ curl -s http://kubeai.fluxibri.lan/openai/v1/chat/completions \
 ### Modelle auflisten
 
 ```bash
-curl -s http://kubeai.fluxibri.lan/openai/v1/models | jq '.data[].id'
+curl -s https://api.fluxibri.lan/v1/models | jq '.data[].id'
 ```
 
 ## 📈 Performance-Tipps
@@ -177,14 +163,12 @@ curl -s http://kubeai.fluxibri.lan/openai/v1/models | jq '.data[].id'
 ### "Connection refused"
 
 ```bash
-# Prüfe ob KubeAI läuft
-kubectl get pods -n kubeai-system | grep kubeai
+kubectl get pods -n exo-system | grep exo
 ```
 
 ### Timeout bei großen Modellen
 
 ```python
-# Erhöhe Timeout
 client = OpenAI(
     base_url="...",
     timeout=180.0  # 3 Minuten für qwen2-5-32b
@@ -194,11 +178,9 @@ client = OpenAI(
 ### Modell nicht verfügbar
 
 ```bash
-# Prüfe Modell-Status
-kubectl get models -n kubeai-system
+kubectl get pods -n exo-system | grep exo
 
-# Starte Modell manuell
-kubectl scale model gemma3-4b -n kubeai-system --replicas=1
+kubectl logs -f deployment/exo-noshard -n exo-system
 ```
 
 ## 📋 Deployment Checklist
@@ -206,11 +188,11 @@ kubectl scale model gemma3-4b -n kubeai-system --replicas=1
 - [ ] `OPENAI_API_BASE` in deployment.yaml gesetzt
 - [ ] `OPENAI_MODEL` konfiguriert (default: `gemma3-4b`)
 - [ ] Timeouts auf mind. 60s erhöht
-- [ ] NetworkPolicy erlaubt Zugriff auf `kubeai-system` Namespace
+- [ ] NetworkPolicy erlaubt Zugriff auf `exo-system` Namespace
 - [ ] Test-Request aus dem Pod erfolgreich
 
 ## 🔗 Weiterführende Dokumentation
 
-- [KubeAI Quick Reference](../kubeai/README.md)
+- [Exo Inference Guide](../../docs/2_how-to/dev/DX_Quick_Reference.md)
 - [Montage-AI Deployment Guide](./DEPLOYMENT_AUTOMATION_GUIDE.md)
 - [GPU Acceleration Requirements](../../docs/5_development/montage-ai/GPU_ACCELERATION_REQUIREMENTS.md)

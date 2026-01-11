@@ -1,12 +1,23 @@
 ---
-title: "Worker Node Setup"
-summary: "Worker Node Setup documentation for Fluxibri."
-updated: 2025-12-19
+title: "Worker Node Setup (ARCHIVED - Outdated Network Configuration)"
+summary: "This document contains outdated network configuration (192.168.2.x IPs) and should not be used. See CLUSTER_STATE.md for current node information."
+updated: 2026-01-11
+status: "ARCHIVED - Do not use"
 ---
 
-# Worker Node Setup
+# ⚠️ ARCHIVED DOCUMENT
 
-A hummingbird readies its roost, shaping a worker from simple parts.
+**This document contains outdated network configuration and should not be used.**
+
+- **Current Network:** 192.168.1.x (not 192.168.2.x)
+- **Current Nodes:** See `deploy/k3s/CLUSTER_STATE.md`
+- **Status:** Archived on 2026-01-11 due to network reconfiguration
+
+For current setup instructions, see the canonical documentation in `docs/2_how-to/dev/`.
+
+---
+
+<!-- Original content below - kept for historical reference only -->
 
 > **Note**: Clone instructions and the minimal setup live in the
 > [Quickstart section](../../1_tutorials/quickstart_tldr.md) of the repository

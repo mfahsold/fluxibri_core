@@ -316,7 +316,7 @@ To add new checks to the audit script:
 3. Use `check()` for critical checks (fail on error)
 4. Use `check_warn()` for informational checks
 5. Update `TOTAL_CHECKS` counter
-6. Test on all 7 nodes
+6. Test on all 8 nodes
 7. Document in this README
 
 Example:
@@ -330,4 +330,4 @@ check "$node" "Python3 installed" "python3 --version && echo OK" "OK"
 **Last Updated**: 2026-01-05  
 **Maintainer**: Fluxibri Operations Team  
 **Status**: Production Ready  
-**Tested On**: 7 nodes (ARM64, AMD64, various Ubuntu/Debian versions)
+**Tested On**: 8 nodes (ARM64, AMD64, various Ubuntu/Debian versions)

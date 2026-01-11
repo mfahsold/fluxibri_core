@@ -1,0 +1,43 @@
+---
+# Storage Quotas per Namespace
+# Begrenzt Storage-Nutzung pro Namespace
+
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: default
+spec:
+  hard:
+    persistentvolumeclaims: "20"
+    requests.storage: "2Ti"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: exo-system
+spec:
+  hard:
+    persistentvolumeclaims: "10"
+    requests.storage: "1Ti"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: kubeai-system
+spec:
+  hard:
+    persistentvolumeclaims: "10"
+    requests.storage: "1Ti"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: montage-ai
+spec:
+  hard:
+    persistentvolumeclaims: "5"
+    requests.storage: "200Gi"

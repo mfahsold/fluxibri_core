@@ -20,9 +20,8 @@ deploy/k8s/
 │   ├── api-server.yaml      # API Server Deployment + Service
 │   └── retriever.yaml       # Retriever Deployment + Service
 ├── backends/
-│   ├── vllm.yaml            # vLLM StatefulSet + Service (GPU)
-│   ├── ollama.yaml         # ollama Deployment + Service
-│   └── ollama.yaml          # Ollama Deployment + Service
+│   ├── exo.yaml             # Exo DaemonSet + Service (distributed inference)
+│   └── vllm.yaml            # vLLM StatefulSet + Service (GPU)
 ├── shared/
 │   ├── redis.yaml           # Redis StatefulSet + PVC
 │   └── embed-server.yaml    # Embed Server Deployment
@@ -50,9 +49,8 @@ kubectl apply -f shared/
 # Deploy core services
 kubectl apply -f core/
 
-# Deploy backends (CPU-only)
-kubectl apply -f backends/ollama.yaml
-kubectl apply -f backends/ollama.yaml
+# Deploy backends (distributed inference)
+kubectl apply -f backends/exo.yaml
 
 # Deploy backends (GPU - requires NVIDIA nodes)
 kubectl apply -f backends/vllm.yaml
@@ -116,8 +114,8 @@ Adjust in individual manifests as needed.
 # Scale API server
 kubectl scale deployment api-server -n fluxibri-system --replicas=3
 
-# Scale ollama backend
-kubectl scale deployment ollama -n fluxibri-system --replicas=2
+# Scale exo backend
+kubectl scale daemonset exo-node -n exo-system --replicas=4
 ```
 
 ### Auto-Scaling (HPA)

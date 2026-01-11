@@ -22,7 +22,7 @@ Based on recent configuration files and grep analysis:
 | Node | Current IP | Device | Role | Status |
 |------|------------|--------|------|--------|
 | **raspillm8850** | `192.168.1.12` | Raspberry Pi 5 | K3s Control Plane + Master | ✅ Active |
-| **pi-worker-1** | `192.168.1.220` | Raspberry Pi 5 | K3s Worker | ✅ Active |
+| **pi-worker-1** | `192.168.1.17` | Raspberry Pi 5 | K3s Worker | ✅ Active |
 | **codeai-fluxibriserver** | `192.168.1.215` | Custom x86 Server | K3s LLM Worker (AMD RX 7900 XT) | ✅ Active |
 | **codeaijetson-desktop** | `192.168.1.155` | Jetson Orin | ARM GPU Worker | ⚠️ Not in K3s |
 | **ThinkPad X1** | `192.168.1.37` | ThinkPad X1 Carbon | Management Workstation | ✅ Active |

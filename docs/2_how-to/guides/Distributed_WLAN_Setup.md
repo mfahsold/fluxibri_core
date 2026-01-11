@@ -1,11 +1,23 @@
 ---
-title: "Distributed WLAN Setup"
-updated: 2026-01-09
+title: "Distributed WLAN Setup (ARCHIVED - Outdated Network Configuration)"
+summary: "This document contains outdated network configuration (192.168.2.x IPs) and should not be used."
+updated: 2026-01-11
+status: "ARCHIVED - Do not use"
 ---
 
-# Distributed WLAN Setup
+# ⚠️ ARCHIVED DOCUMENT
 
-*A nimble flutter joins each worker across the air.*
+**This document contains outdated network configuration and should not be used.**
+
+- **Current Network:** 192.168.1.x (not 192.168.2.x)
+- **Current Nodes:** See `deploy/k3s/CLUSTER_STATE.md`
+- **Status:** Archived on 2026-01-11 due to network reconfiguration
+
+For current networking setup, see the canonical documentation.
+
+---
+
+<!-- Original content below - kept for historical reference only -->
 
 This guide describes how to register nodes on a wireless network, assign
 static IPs and mount the shared model cache over SMB or NFS. The

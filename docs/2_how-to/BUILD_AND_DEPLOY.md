@@ -22,7 +22,7 @@ ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
   > ~/.kube/config
 
 # 2. Verify cluster access
-kubectl get nodes  # Should show 7 nodes Ready
+kubectl get nodes  # Should show 8 nodes Ready
 
 # 3. Deploy core services
 kubectl apply -k deploy/k3s/core/
@@ -539,7 +539,7 @@ curl http://192.168.1.12:5000/v2/IMAGE/tags/list
 
 **Last Updated:** 2026-01-09  
 **Status:** ✅ Production-ready  
-**Cluster:** 7 nodes (192.168.1.12 control-plane)  
+**Cluster:** 8 nodes (192.168.1.12 control-plane)  
 **Registry:** 192.168.1.12:5000 (HTTP)  
 
 **Next:** See [DX_Quick_Reference.md](DX_Quick_Reference.md) for advanced workflows

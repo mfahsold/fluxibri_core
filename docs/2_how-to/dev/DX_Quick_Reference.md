@@ -39,13 +39,13 @@ ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
 **Cluster-Wide Deployment:**
 
 ```bash
-# Update all 7 nodes at once (automated)
+# Update all 8 nodes at once (automated)
 bash /tmp/update-kubeconfig-all-nodes.sh
 ```
 
 **Node Credentials:**
 
-- Control-plane + 5 workers: `codeai@192.168.1.{12,16,17,37,157,237}`
+- Control-plane + 7 workers: `codeai@192.168.1.{12,16,17,37,157,237,240}`
 - Jetson Orin Nano: `codeaijetson@192.168.1.15`
 
 ---
@@ -243,7 +243,7 @@ ssh codeai@192.168.1.15 "kubectl apply -f /tmp/deployment.yaml"
 
 - Bypasses Kubernetes orchestration
 - No rollout management, no health checks
-- Requires manual coordination across 7 nodes
+- Requires manual coordination across 8 nodes
 - Not GitOps-friendly, not declarative
 
 **Do This Instead:**
@@ -314,7 +314,7 @@ images:
 # All nodes Ready?
 kubectl get nodes
 
-# Expected output: 7 nodes, all Ready
+# Expected output: 8 nodes, all Ready
 # - raspillm8850 (control-plane)
 # - codeai-worker-amd64, codeai-fluxibriserver, pi-worker-1
 # - codeai-esprimo-q958, codeai-thinkpad-t14s-gen-6

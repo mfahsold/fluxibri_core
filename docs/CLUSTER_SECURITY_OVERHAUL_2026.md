@@ -51,7 +51,7 @@ Four-phase deployment:
    - 2048-bit RSA, 365-day validity
    - Full certificate chain with proper extensions
 
-2. **Deploy K3s registries.yaml to All 7 Nodes**
+2. **Deploy K3s registries.yaml to All 8 Nodes**
    ```yaml
    configs:
      "registry.fluxibri.lan:5000":
@@ -94,7 +94,7 @@ Covers:
 - 1-year validity with renewal procedure documented
 
 ✅ **Consistent TLS Configuration**
-- Same certificate on all 7 nodes
+- Same certificate on all 8 nodes
 - K3s and Docker CLI both configured
 - No workarounds or insecure-skip-verify
 
@@ -467,7 +467,7 @@ curl http://mcp-router.default.svc.cluster.local:8200/health
 ### Registry Setup
 - ✅ `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` (250+ lines)
   - Certificate generation
-  - K3s node configuration (all 7 nodes)
+  - K3s node configuration (all 8 nodes)
   - Docker CLI setup
   - Validation
 
@@ -549,7 +549,7 @@ curl http://mcp-router.default.svc.cluster.local:8200/health
 
 **K3s Version:** v1.34.3+k3s1 (all nodes)  
 **containerd:** 2.1.5-k3s1 (all nodes)  
-**Cluster Health:** ✅ All 7 nodes Ready
+**Cluster Health:** ✅ All 8 nodes Ready
 
 ### Files Created/Modified
 
@@ -601,7 +601,7 @@ curl http://mcp-router.default.svc.cluster.local:8200/health
 - Security best practices built-in
 
 ✅ **Scalable Architecture**
-- Works for 7 nodes today
+- Works for 8 nodes today
 - Scales to 50+ nodes tomorrow
 - Clear onboarding for new nodes
 - Consistent baseline ensures predictability

@@ -77,7 +77,7 @@ Cluster access is your gateway to deploying code. K3s uses self-signed certifica
 The canonical solution is to use `insecure-skip-tls-verify: true` in kubeconfig. This is:
 
 - ✅ **Standard practice** for self-signed K3s clusters in trusted LANs (documented in AGENTS.md)
-- ✅ **Zero friction** — works across all 7 cluster nodes without CA installation
+- ✅ **Zero friction** — works across all 8 cluster nodes without CA installation
 - ✅ **Maintainable** — no manual cert management, survives K3s cert rotation
 - ⚠️ Only suitable for trusted networks (private LAN)
 
@@ -91,12 +91,12 @@ ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
   > ~/.kube/config
 
 kubectl cluster-info  # Should show cluster info
-kubectl get nodes     # Should show all 7 nodes as Ready
+kubectl get nodes     # Should show all 8 nodes as Ready
 ```
 
 ### Cluster-Wide Access
 
-If you need to configure kubectl on all 7 cluster nodes:
+If you need to configure kubectl on all 8 cluster nodes:
 
 ```bash
 bash /tmp/update-kubeconfig-all-nodes.sh
@@ -107,6 +107,21 @@ Note: Jetson node uses username `codeaijetson`, all others use `codeai`.
 **Reference:** [DX_Quick_Reference section 1](DX_Quick_Reference.md#1-kubectl-access-any-node--cluster) has the exact commands and explains the sed transformations.
 
 See also: AGENTS.md section "Deployment Workflows".
+
+## 3.5) Cluster Harmonization (Automated)
+
+**Status:** ✅ Complete - All 8 nodes fully harmonized
+
+The cluster maintains consistent configuration across all nodes through automated harmonization:
+
+- **Passwordless SSH:** Shared SSH keys distributed to all nodes
+- **Passwordless Sudo:** NOPASSWD sudo for all users (automation-friendly)
+- **Baseline Packages:** Identical system packages on all nodes (curl, git, htop, jq, etc.)
+- **Automated Updates:** Daily CronJob handles system updates and health checks
+
+**For cluster administrators:** See [CLUSTER_STATE.md](../../../deploy/k3s/CLUSTER_STATE.md) for complete harmonization details.
+
+---
 
 ## 4) Secure Registry Trust (TLS CA)
 

@@ -220,33 +220,40 @@ annotations:
 # Storage Configuration (DRY - centralized PVC settings)
 # =============================================================================
 storage:
-  # Storage classes
+  # Available Storage Classes (deployed in cluster)
   classes:
-    default: "local-path"
-    nfs: "nfs-client"
-    fast: "local-path"  # SSD on GPU nodes
-  
+    default: "local-path"        # K3s built-in, local node storage
+    local: "local-path"          # Alias for local-path
+    nfs: "nfs-client"            # NFS shared storage (192.168.1.16:/mnt/nfs-models)
+    nfs-exo: "nfs-exo"           # NFS for Exo models (192.168.1.12:/mnt/nfs-exo-models)
+    fast: "local-ssd1"           # SSD storage on GPU nodes
+    montage: "montage-local"     # Local SSD for montage-ai
+
   # Common PVC templates
   pvc:
     models:
       storageClass: "nfs-client"
       size: "500Gi"
       accessMode: "ReadWriteMany"
-    
+
     data:
       storageClass: "local-path"
       size: "100Gi"
       accessMode: "ReadWriteOnce"
-    
+
     cache:
       storageClass: "local-path"
       size: "50Gi"
       accessMode: "ReadWriteOnce"
 
-  # NFS server
+  # NFS servers
   nfs:
-    server: "192.168.1.16"
-    path: "/mnt/nfs-models"
+    main:
+      server: "192.168.1.16"
+      path: "/mnt/nfs-models"
+    exo:
+      server: "192.168.1.12"
+      path: "/mnt/nfs-exo-models"
 
 # =============================================================================
 # Image Versions (SINGLE SOURCE OF TRUTH - update once, apply everywhere)

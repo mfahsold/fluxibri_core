@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri Architecture & Cluster State"
-summary: "Single source of truth: 7-node K3s cluster, Exo v0.3.0 distributed inference, MCP servers, monitoring stack"
+summary: "Single source of truth: 8-node K3s cluster, Exo v0.3.0 distributed inference, MCP servers, monitoring stack"
 updated: 2026-01-06
 version: "1.0.0"
 ---
@@ -11,13 +11,13 @@ version: "1.0.0"
 
 **Last Updated:** 2026-01-06  
 **Status:** Production-ready (4/4 ARM64 Exo nodes Running; 3/3 AMD64 nodes awaiting nightly Rust fix)  
-**Cluster:** 7 nodes (1 CP + 6 workers), K3s 1.34.3, containerd 2.1.5
+**Cluster:** 8 nodes (1 CP + 7 workers), K3s 1.34.3, containerd 2.1.5
 
 ---
 
 ## 📊 Cluster Topology
 
-### Physical Layout (7 Nodes)
+### Physical Layout (8 Nodes)
 
 | Hostname | Role | Arch | IP | OS | Status | Exo |
 |----------|------|------|----|----|--------|-----|
@@ -25,9 +25,10 @@ version: "1.0.0"
 | **pi-worker-1** | Worker | ARM64 | 192.168.1.17 | Debian 13 | Ready ✅ | ✅ Running |
 | **codeai-thinkpad-t14s-gen-6** | Worker | ARM64 | 192.168.1.237 | Ubuntu 24.04 | Ready ✅ | ✅ Running |
 | **codeaijetson-desktop** | Worker | ARM64 | 192.168.1.15 | Ubuntu 22.04 | Ready ✅ | ✅ Running |
-| **codeai-esprimo-q958** | Worker | AMD64 | 192.168.1.16 | Ubuntu 24.04 | Ready ✅ | ❌ Excluded* |
-| **codeai-fluxibriserver** | Worker | AMD64 | 192.168.1.11 | Ubuntu 24.04 | Ready ✅ | ❌ Excluded* |
-| **codeai-worker-amd64** | Worker | AMD64 | 192.168.1.37 | Ubuntu 24.04 | Ready ✅ | ❌ Excluded* |
+| **codeai-esprimo-q958** | Worker | AMD64 | 192.168.1.157 | Ubuntu 24.04 | Ready ✅ | ❌ Excluded* |
+| **codeai-fluxibriserver** | Worker | AMD64 | 192.168.1.16 | Ubuntu 24.04 | NotReady | ❌ Excluded* |
+| **codeai-worker-amd64** | Worker | AMD64 | 192.168.1.37 | Ubuntu 24.04 | SchedulingDisabled | ❌ Excluded* |
+| **codeai** | Worker | AMD64 | 192.168.1.240 | Ubuntu 24.04 | Ready ✅ | ❌ Excluded* |
 
 **\* AMD64 nodes excluded from Exo due to Rust nightly QEMU build limitation (see [Exo AMD64 Constraint](docs/3_reference/Exo_AMD64_Build_Constraint.md))**
 
@@ -51,7 +52,7 @@ Current Usage (Jan 2026):
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                      K3s Cluster (7 nodes)                       │
+│                      K3s Cluster (8 nodes)                       │
 │                                                                   │
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │ Service Mesh (Networking)                               │    │
@@ -130,12 +131,12 @@ Current Usage (Jan 2026):
 
 | Service | Namespace | Replicas | Status | Purpose |
 |---------|-----------|----------|--------|---------|
-| **exo-node** | kubeai-system | 4/4 | ✅ Running | Distributed inference (ARM64 only) |
-| **exo-api** | kubeai-system | 4/4 | ✅ Running | OpenAI-compatible API endpoint |
+| **exo-node** | exo-system | 4/4 | ✅ Running | Distributed inference (ARM64 only) |
+| **exo-api** | exo-system | 4/4 | ✅ Running | OpenAI-compatible API endpoint |
 | **traefik** | kube-system | 2/2 | ✅ Running | Ingress controller (TLS, routing) |
 | **prometheus** | monitoring | 1/1 | ✅ Running | Metrics collection (15d retention) |
 | **grafana** | monitoring | 1/1 | ✅ Running | Dashboards (CPU, RAM, energy) |
-| **kepler** | kepler | 7/7 | ✅ Running | Energy monitoring (all nodes) |
+| **kepler** | kepler | 8/8 | ✅ Running | Energy monitoring (all nodes) |
 | **coredns** | kube-system | 2/2 | ✅ Running | Cluster DNS |
 | **registry** | registry | 1/1 | ✅ Running | Private Docker registry (TLS) |
 | **mcp-filesystem** | default | 2/2 | ✅ Running | File operations (stdio MCP) |
@@ -154,8 +155,8 @@ Current Usage (Jan 2026):
 
 **Internal (ClusterIP):**
 ```
-http://exo-api.kubeai-system:80/v1/chat/completions
-http://exo-api.kubeai-system:80/v1/models
+http://exo-api.exo-system:80/v1/chat/completions
+http://exo-api.exo-system:80/v1/models
 ```
 
 **Via Traefik Ingress:**
@@ -191,7 +192,7 @@ http://192.168.1.237:52415/v1/models
 - [`Dockerfile.exo-production`](Dockerfile.exo-production): Rust nightly + PyO3 bindings + Harmony vocab prefetch
 - Build: `docker buildx build --platform linux/arm64 -t 192.168.1.12:5000/exo:prod-arm64-harmony-20260106 -f Dockerfile.exo-production .`
 - Push: Automatic to private registry
-- Rollout: `kubectl set image daemonset/exo-node exo=192.168.1.12:5000/exo:prod-arm64-harmony-20260106 -n kubeai-system`
+- Rollout: `kubectl set image daemonset/exo-node exo=192.168.1.12:5000/exo:prod-arm64-harmony-20260106 -n exo-system`
 
 **Kubernetes Manifests (GitOps):**
 - DaemonSet: [`deploy/k3s/exo/exo.yaml`](deploy/k3s/exo/exo.yaml) (node affinity: `kubernetes.io/arch: arm64`)
@@ -294,12 +295,12 @@ docker buildx build --platform linux/arm64 \
   --push .
 
 # Deploy to cluster
-kubectl set image daemonset/exo-node -n kubeai-system \
+kubectl set image daemonset/exo-node -n exo-system \
   exo=192.168.1.12:5000/exo:prod-arm64-YYYYMMDD
 
 # Verify
-kubectl get pods -n kubeai-system -l app=exo -o wide
-kubectl logs -n kubeai-system -l app=exo --tail=50
+kubectl get pods -n exo-system -l app=exo -o wide
+kubectl logs -n exo-system -l app=exo --tail=50
 ```
 
 ### Test Exo API
@@ -322,14 +323,14 @@ curl -X POST http://192.168.1.237:52415/v1/chat/completions \
 
 ```bash
 # Check pod status
-kubectl describe pod exo-node-xxxxx -n kubeai-system
+kubectl describe pod exo-node-xxxxx -n exo-system
 
 # View logs
-kubectl logs exo-node-xxxxx -n kubeai-system --all-containers=true
+kubectl logs exo-node-xxxxx -n exo-system --all-containers=true
 
 # Check node health
 kubectl top nodes
-kubectl top pods -n kubeai-system -l app=exo
+kubectl top pods -n exo-system -l app=exo
 ```
 
 ---
@@ -340,7 +341,7 @@ kubectl top pods -n kubeai-system -l app=exo
 
 | Item | Status | Impact | Timeline |
 |------|--------|--------|----------|
-| **AMD64 Exo Support** | ❌ Blocked | 3/7 nodes (43%) cannot run Exo | TBD (awaiting Rust nightly QEMU fix or Exo stable Rust support) |
+| **AMD64 Exo Support** | ❌ Blocked | 3/8 nodes (38%) cannot run Exo | TBD (awaiting Rust nightly QEMU fix or Exo stable Rust support) |
 | **GPU Acceleration (AMD64)** | ❌ N/A | No GPU on AMD64 worker nodes | N/A |
 | **Stable Rust Build** | ❌ Not available | Exo pyo3 0.27.2 requires nightly | Depends on upstream (Exo, pyo3) |
 | **Harmony Vocab Offline** | ⚠️ Workaround | Prefetch at build; runtime cache via EmptyDir | Acceptable (first inference downloads, subsequent cached) |
@@ -362,7 +363,7 @@ kubectl top pods -n kubeai-system -l app=exo
 → Check: `kubectl logs exo-node-xxx --all-containers=true` (look for Harmony vocab errors)
 
 **Issue:** API returning 500 errors
-→ Check: `kubectl get pods -n kubeai-system -l app=exo` (ensure all 4/4 Running)
+→ Check: `kubectl get pods -n exo-system -l app=exo` (ensure all 4/4 Running)
 
 **Issue:** Search endpoints not recognized in AI editor
 → Check: MCP server pod status `kubectl get pods -l app=mcp-searxng`
@@ -378,7 +379,7 @@ kubectl top pods -n kubeai-system -l app=exo
 # All-in-one cluster health
 kubectl get nodes -o wide && \
 echo "---" && \
-kubectl get pods -n kubeai-system -l app=exo && \
+kubectl get pods -n exo-system -l app=exo && \
 echo "---" && \
 kubectl get pods -l app=mcp-searxng && \
 echo "---" && \
@@ -387,7 +388,7 @@ curl -s http://192.168.1.237:52415/v1/models | jq '.data | length'
 
 **Expected Output:**
 ```
-7 nodes (all Ready)
+8 nodes (all Ready)
 4 exo-node pods (all Running)
 2 mcp-searxng pods (all Running)
 73 (available models)

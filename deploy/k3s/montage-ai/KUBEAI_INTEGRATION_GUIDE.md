@@ -1,12 +1,12 @@
 ---
-title: "KubeAI Integration Guide für Montage-AI"
-summary: "Konzeptionelle Anleitung für das montage-ai Team zur Integration mit KubeAI"
-updated: 2025-12-04
+title: "Exo Integration Guide für Montage-AI"
+summary: "Konzeptionelle Anleitung für das montage-ai Team zur Integration mit Exo"
+updated: 2026-01-06
 ---
 
 ## Übersicht
 
-Dieses Dokument beschreibt die konzeptionelle Integration von montage-ai mit der KubeAI-Infrastruktur. Es richtet sich an das Entwicklerteam und enthält Implementierungshinweise für die LLM-Integration.
+Dieses Dokument beschreibt die konzeptionelle Integration von montage-ai mit der Exo-Infrastruktur. Es richtet sich an das Entwicklerteam und enthält Implementierungshinweise für die LLM-Integration.
 
 ## Architektur
 
@@ -15,7 +15,7 @@ Dieses Dokument beschreibt die konzeptionelle Integration von montage-ai mit der
 │                         montage-ai Pod                               │
 │  ┌─────────────────────────────────────────────────────────────┐    │
 │  │  creative_director.py                                        │    │
-│  │    ├── OpenAI-compatible API (Priority 1) ◄── KubeAI         │    │
+│  │    ├── OpenAI-compatible API (Priority 1) ◄── Exo             │    │
 │  │    ├── Google AI Direct (Priority 2)                         │    │
 │  │    ├── cgpu serve (Priority 3)                               │    │
 │  │    └── Ollama local (Fallback)                               │    │
@@ -25,10 +25,10 @@ Dieses Dokument beschreibt die konzeptionelle Integration von montage-ai mit der
                         Kubernetes Cluster Network                  │
                                                                     │
 ┌───────────────────────────────────────────────────────────────────▼─┐
-│                     kubeai-system Namespace                          │
+│                     exo-system Namespace                            │
 │  ┌─────────────────────────────────────────────────────────────┐    │
-│  │  KubeAI Gateway (kubeai.kubeai-system.svc.cluster.local)    │    │
-│  │    └── /openai/v1/chat/completions                          │    │
+│  │  Exo API Gateway (exo-api.exo-system.svc.cluster.local)     │    │
+│  │    └── /v1/chat/completions                                 │    │
 │  └───────────────────────────────────────────────────────────▼─┘    │
 │                                                                │     │
 │  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐│     │
@@ -56,9 +56,9 @@ Dieses Dokument beschreibt die konzeptionelle Integration von montage-ai mit der
 # In deployment.yaml
 env:
   - name: OPENAI_API_BASE
-    value: "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+    value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
   - name: OPENAI_API_KEY
-    value: "not-needed"  # KubeAI ignoriert API Keys
+    value: "not-needed"  # Exo ignoriert API Keys
   - name: OPENAI_MODEL
     value: "gemma3-4b"   # Default Text-Model
   - name: OPENAI_VISION_MODEL
@@ -73,7 +73,7 @@ Der aktuelle Code unterstützt bereits OpenAI-kompatible APIs als Priority 1:
 
 ```python
 # Backend priority (bereits implementiert):
-# 1. OPENAI_API_BASE (KubeAI) ← Wird verwendet!
+# 1. OPENAI_API_BASE (Exo) ← Wird verwendet!
 # 2. GOOGLE_API_KEY (direct)
 # 3. CGPU_ENABLED (cgpu serve)  
 # 4. OLLAMA_HOST (local fallback)
@@ -87,7 +87,7 @@ Der aktuelle Code unterstützt bereits OpenAI-kompatible APIs als Priority 1:
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://kubeai.kubeai-system.svc.cluster.local/openai/v1",
+    base_url="http://exo-api.exo-system.svc.cluster.local:52415/v1",
     api_key="not-needed"
 )
 
@@ -247,7 +247,7 @@ AUSGABE-FORMAT:
 
 ### Bereits erledigt (Infra-Team)
 
-- [x] KubeAI Gateway deployed und erreichbar
+- [x] Exo API deployed und erreichbar
 - [x] gemma3-4b Model (2 Replicas, fast)
 - [x] moondream2 Model (3 Replicas, Vision)
 - [x] qwen2-5-32b Model (1 Replica, complex tasks)
@@ -304,10 +304,10 @@ def analyze_frame(image_base64: str) -> dict:
 
 ```bash
 # Cluster-intern (aus montage-ai Pod)
-KUBEAI_URL="http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
+EXO_URL="http://exo-api.exo-system.svc.cluster.local:52415/v1"
 
 # Extern (für lokales Testing)
-KUBEAI_URL="http://kubeai.192.168.1.12.nip.io/openai/v1"
+EXO_URL="https://api.fluxibri.lan/v1"
 
 # Verfügbare Endpunkte
 GET  /models                    # Liste aller Models
@@ -320,14 +320,14 @@ POST /completions               # Legacy Completions API
 ### Model antwortet nicht
 
 ```bash
-# Check ob Model ready ist
-kubectl get models -n kubeai-system
+# Check ob Exo ready ist
+kubectl get pods -n exo-system | grep exo
 
 # Check Pod Status
-kubectl get pods -n kubeai-system | grep <model-name>
+kubectl get pods -n exo-system | grep exo
 
 # Logs prüfen
-kubectl logs -n kubeai-system deployment/model-<name> --tail=50
+kubectl logs -n exo-system deployment/exo-noshard --tail=50
 ```
 
 ### Timeout bei komplexen Prompts
@@ -403,7 +403,7 @@ async def analyze_clips_batch(clips: list, max_concurrent: int = 3):
 
 ## Kontakt und Support
 
-- **Infra-Team**: Fragen zu KubeAI, Cluster, Models
+- **Infra-Team**: Fragen zu Exo, Cluster, Models
 - **Slack**: #fluxibri-infra
 - **Monitoring**: Grafana Dashboard
 

@@ -8,13 +8,13 @@ updated: 2026-01-06
 
 ## Executive Summary
 
-**Status:** ❌ **3 of 7 cluster nodes (43%) cannot run Exo**
+**Status:** ❌ **3 of 8 cluster nodes (38%) cannot run Exo**
 
 **Root Cause:** Exo requires Rust nightly (pyo3 0.27.2 experimental features); nightly Rust crashes during cross-compilation under QEMU emulation
 
 **Affected Nodes:**
-- codeai-esprimo-q958 (192.168.1.16)
-- codeai-fluxibriserver (192.168.1.11)
+- codeai-esprimo-q958 (192.168.1.157)
+- codeai-fluxibriserver (192.168.1.16)
 - codeai-worker-amd64 (192.168.1.37)
 
 **Current Solution:** ARM64-only deployment (4/4 ARM64 nodes running Exo); AMD64 nodes idle

@@ -79,7 +79,8 @@ kubectl set image deployment/$IMAGE_NAME $IMAGE_NAME=$REGISTRY/$IMAGE_NAME:lates
 │  ├─ 192.168.1.16  (AMD GPU)        - AMD64, ROCm            │
 │  ├─ 192.168.1.37  (x86 Desktop)    - AMD64                  │
 │  ├─ 192.168.1.157 (Esprimo)        - AMD64                  │
-│  └─ 192.168.1.237 (Snapdragon)     - ARM64, Adreno          │
+│  ├─ 192.168.1.237 (Snapdragon)     - ARM64, Adreno          │
+│  └─ 192.168.1.240 (AMD64 Worker)   - AMD64                  │
 │                                                               │
 └─────────────────────────────────────────────────────────────┘
 ```

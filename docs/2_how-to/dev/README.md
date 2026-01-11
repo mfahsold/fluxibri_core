@@ -51,7 +51,7 @@ updated: 2026-01-08
 ### 🏗️ Architecture & Best Practices
 
 4. **[AGENTS.md](../../../AGENTS.md)** — Canonical architecture reference
-   - Cluster topology (7 nodes)
+   - Cluster topology (8 nodes)
    - Service endpoints
    - DRY/KISS/SOTA principles
    - MCP server integration

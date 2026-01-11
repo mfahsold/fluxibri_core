@@ -18,16 +18,18 @@ This document is the **Single Source of Truth** for the Fluxibri cluster archite
 
 The cluster consists of **6 physical nodes** connected via a Unifi network (`192.168.1.0/24`).
 
-| Hostname                  | IP Address      | Role       | Hardware       | Architecture | Labels                                                  | Status   |
-| :------------------------ | :-------------- | :--------- | :------------- | :----------- | :------------------------------------------------------ | :------- |
-| **raspillm8850**          | `192.168.1.11`  | **Master** | Raspberry Pi 5 | `arm64`      | `tier=control-plane`, `pool=pi`                         | ✅ Ready  |
-| **codeaijetson-desktop**  | `192.168.1.15`  | Worker     | NVIDIA Jetson  | `arm64`      | `tier=inference`, `pool=edge-gpu`, `accelerator=jetson` | ✅ Ready  |
-| **codeai-fluxibriserver** | `192.168.1.16`  | Worker     | CPU/GPU Server | `amd64`      | `tier=inference`, `pool=server`, `accelerator=cuda`     | ✅ Ready  |
-| **pi-worker-1**           | `192.168.1.17`  | Worker     | Raspberry Pi   | `arm64`      | `tier=services`, `pool=pi`                              | ✅ Ready  |
-| **codeai-worker-amd64**   | `192.168.1.37`  | Worker     | Generic x86    | `amd64`      | `tier=inference`, `pool=server`, `accelerator=cpu`      | ✅ Ready  |
-| **matthias-thinkpad**     | `192.168.1.237` | **Hybrid** | ThinkPad T14s  | `amd64`      | `tier=dev`, `pool=laptop`                               | 🔄 Hybrid |
+| Hostname | IP Address | Role | Hardware | Architecture | Labels | Status |
+| -------- | ---------- | ---- | -------- | ------------ | ------ | ------ |
+| raspillm8850 | 192.168.1.12 | Master | Raspberry Pi 5 | arm64 | tier=control-plane, pool=pi | ✅ Ready |
+| codeaijetson-desktop | 192.168.1.15 | Worker | NVIDIA Jetson | arm64 | tier=inference, pool=edge-gpu, accelerator=jetson | ✅ Ready |
+| codeai-fluxibriserver | 192.168.1.16 | Worker | CPU/GPU Server | amd64 | tier=inference, pool=server, accelerator=cuda | ✅ Ready |
+| pi-worker-1 | 192.168.1.17 | Worker | Raspberry Pi | arm64 | tier=services, pool=pi | ✅ Ready |
+| codeai-worker-amd64 | 192.168.1.37 | Worker | Generic x86 | amd64 | tier=inference, pool=server, accelerator=cpu | ✅ Ready |
+| codeai-esprimo-q958 | 192.168.1.157 | Worker | Esprimo Q958 | amd64 | tier=inference, pool=server, accelerator=cpu | ✅ Ready |
+| codeai-thinkpad-t14s-gen-6 | 192.168.1.237 | Worker | ThinkPad T14s | arm64 | tier=dev, pool=laptop | ✅ Ready |
+| codeai | 192.168.1.240 | Worker | AMD64 Worker | amd64 | tier=inference, pool=server, accelerator=cpu | ✅ Ready |
 
-> **Note:** The node `matthias-thinkpad` operates in **Hybrid Mode**. It switches between "Cluster Worker" and "Local Master" roles depending on location. See `docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md`.
+> **Note:** All nodes operate in dedicated cluster mode. No hybrid laptop configurations currently active.
 
 > **Note:** The node `codeai-services-laptop` (old master name) has been deleted and should not appear in listings.
 
@@ -53,13 +55,13 @@ To add a new node to this cluster:
 
 1.  **Get the Join Token from Master:**
     ```bash
-    ssh codeai@192.168.1.11 'sudo cat /var/lib/rancher/k3s/server/node-token'
+    ssh codeai@192.168.1.12 'sudo cat /var/lib/rancher/k3s/server/node-token'
     ```
 
 2.  **Install K3s Agent on New Node:**
     ```bash
     # Replace <TOKEN> and <NEW_NODE_IP>
-    ssh codeai@<NEW_NODE_IP> "curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.11:6443 K3S_TOKEN='<TOKEN>' sh -"
+    ssh codeai@<NEW_NODE_IP> "curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.12:6443 K3S_TOKEN='<TOKEN>' sh -"
     ```
 
 3.  **Label the Node:**
@@ -91,7 +93,7 @@ We use a strict labeling schema to control workload scheduling:
 node-name: raspillm8850
 token: [REDACTED]
 tls-san:
-  - 192.168.1.11
+  - 192.168.1.12
 node-label:
   - node.fluxibri.dev/tier=control-plane
   - node.fluxibri.dev/pool=pi

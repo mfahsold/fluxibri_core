@@ -1,0 +1,69 @@
+---
+# NFS Volume Backup CronJob
+# Automatische Backups der NFS Shares
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nfs-backup-cronjob
+  namespace: default
+spec:
+  schedule: "0 2 * * *"  # Täglich um 02:00 Uhr
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: nfs-backup
+            image: alpine:latest
+            command:
+            - /bin/sh
+            - -c
+            - |
+              # NFS Models Backup
+              echo "Starting NFS backup..."
+              mkdir -p /backup/nfs-models
+              tar czf /backup/nfs-models-$(date +%Y%m%d-%H%M%S).tar.gz -C /mnt/nfs-models .
+              echo "NFS models backup completed"
+
+              # NFS Exo Models Backup
+              mkdir -p /backup/nfs-exo-models
+              tar czf /backup/nfs-exo-models-$(date +%Y%m%d-%H%M%S).tar.gz -C /mnt/nfs-exo-models .
+              echo "NFS exo models backup completed"
+
+              # Cleanup old backups (keep last 7 days)
+              find /backup -name "*.tar.gz" -mtime +7 -delete
+              echo "Old backups cleaned up"
+            volumeMounts:
+            - name: nfs-models
+              mountPath: /mnt/nfs-models
+            - name: nfs-exo-models
+              mountPath: /mnt/nfs-exo-models
+            - name: backup-storage
+              mountPath: /backup
+          volumes:
+          - name: nfs-models
+            nfs:
+              server: 192.168.1.16
+              path: /mnt/nfs-models
+          - name: nfs-exo-models
+            nfs:
+              server: 192.168.1.12
+              path: /mnt/nfs-exo-models
+          - name: backup-storage
+            persistentVolumeClaim:
+              claimName: backup-storage-pvc
+          restartPolicy: OnFailure
+---
+# PVC für Backup Storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-storage-pvc
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 100Gi

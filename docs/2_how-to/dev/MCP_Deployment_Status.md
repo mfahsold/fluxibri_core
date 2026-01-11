@@ -7,7 +7,7 @@ updated: 2026-01-09
 # MCP Server Deployment Status
 
 **Stand:** 2026-01-09 12:52 UTC  
-**Cluster:** Fluxibri K3s (7 nodes, 192.168.1.12)
+**Cluster:** Fluxibri K3s (8 nodes, 192.168.1.12)
 
 ---
 
@@ -64,7 +64,7 @@ hostPath type check failed: /home/codeai/fluxibri_core is not a directory
 
 1. **Kubeconfig prüfen:**
    ```bash
-   kubectl get nodes  # 7 nodes Ready
+   kubectl get nodes  # 8 nodes Ready
    ```
 
 2. **MCP Status prüfen:**
