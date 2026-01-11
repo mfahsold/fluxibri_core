@@ -180,7 +180,7 @@ Customer Projects:
 
 **Planned but Not Yet Deployed:**
 
-- ⏳ Exo (Inference) → ⚠️ EXPERIMENTAL (manifests available at deploy/k3s/exo/, P2P discovery issues in multi-node K3s)
+- ⏳ Exo (Inference) → ⚠️ PARTIAL (non-sharded `exo-noshard` pod running, but distributed `exo-node` DaemonSet cannot schedule)
 - ⏳ Traefik → Using K3s default ingress currently
 - ⏳ Tekton → CI/CD pipelines (future)
 - ⏳ Netbird → Mesh networking (future)
@@ -206,30 +206,32 @@ Customer Projects:
 - **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`
 - **AI Integration:** MCP servers operational (filesystem, fetch, git, searxng, sqlite, router)
 
-**Exo Distributed Inference (PLANNED - NOT DEPLOYED):**
+**Exo Distributed Inference (Partial deployment):**
 
-- **Status:** ❌ **NOT DEPLOYED** (removed due to P2P discovery issues)
-- **Last Deployment Attempt (2026-01-07):**
-  - P2P Discovery broken: `hostNetwork: true` + UDP incompatible in K3s multi-node
-  - Pods removed after failed troubleshooting
-  - Architecture needs redesign before re-deployment
+- **Status:** ⚠️ **PARTIAL** (single-node `exo-noshard` Deployment running; distributed `exo-node` DaemonSet unschedulable)
+- **Current Cluster Observations:**
+  - `exo-noshard-5f94bd47b9-5c2qs` (Deployment `exo-noshard`, namespace `exo-system`) is `1/1 Running` for ~2d21h on `codeai-fluxibriserver`.
+- `exo-node` DaemonSet (namespace `exo-system`) reports `Desired: 5`, `Current: 0`, `Ready: 0`; `kubectl describe daemonset exo-node -n exo-system` shows repeated events: `pods "...-xxx" is forbidden: violates PodSecurity "baseline:latest": hostNetwork=true, hostPath volumes (dev-dri, dev-kfd, firmware, cuda-libs, tegra-libs), hostPorts (52415, 50051, 5678), privileged requirement`.
+- Standard `exo-system` resources exist and the shared PVC `shared-models-cache` is bound, so the pods can start once PodSecurity constraints are relaxed or the manifest is rewritten.
+- Secure registry (NodePort 30500) is still unreachable and kubelet keeps failing TLS handshakes (`http: server gave HTTP response to HTTPS client`). The helper `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` now rebuilds the CA + NAT rules via a python3 helper that rewrites nft/iptables for both `tcp/5000` and 30500 before restarting k3s/docker, but host-level firewalls may still drop NodePort traffic.
 - **Available Manifests:** `deploy/k3s/exo/`
-  - `exo.yaml` - DaemonSet (P2P mode - currently broken)
+  - `exo.yaml` - DaemonSet (P2P mode - blocked by PodSecurity enforcement)
   - `exo-statefulset.yaml` - StatefulSet with headless service (untested)
-  - `exo-noshard.yaml` - Single pod standalone (recommended for testing)
+  - `exo-noshard.yaml` - Single pod standalone (currently running)
 - **Build Assets Ready:**
   - Dockerfile.exo-cached (optimized multi-arch builds)
   - GPU support configured (Jetson CUDA, Snapdragon fallback)
   - Model configs available (Llama 3.x, DeepSeek R1, etc.)
 - **Deployment Blockers:**
-  - ✅ Namespace `kubeai-system` exists (created)
+  - ✅ Namespace `exo-system` exists and uses baseline PodSecurity (standard policy for Fluxibri workloads)
   - ✅ ServiceMonitor CRDs available (Prometheus Operator installed)
-  - ❌ P2P architecture unresolved (needs StatefulSet testing or standalone mode)
+  - ❌ PodSecurity `baseline:latest` denies the daemonset because it requires hostNetwork, hostPath, hostPort, and privileged features; no `exo-node` pod ever schedules.
+  - ❌ P2P discovery and sharding still pending until the DaemonSet is allowed to use the required host namespaces, or a PodSecurity-compliant variant is authored.
 - **Recommended Path Forward:**
-  1. Deploy standalone Exo (single pod, no P2P) for testing
-  2. Use namespace `exo-system` (not kubeai-system)
-  3. Remove ServiceMonitor dependency (use basic /metrics)
-  4. Test with small model (llama-3.2-1b) before multi-node
+  1. Keep `exo-noshard` as the supported single-node inference endpoint (namespace `exo-system`) while debugging the DaemonSet.
+  2. Evaluate moving `exo-node` into a namespace or policy that permits the required host namespaces/hostPorts/hostPaths, or refactor the manifest to drop hostNetwork and use PodSecurity-friendly alternatives.
+  3. Continue to test small models such as `llama-3.2-1b` through `exo-noshard` and gather metrics.
+  4. Revisit distributed sharding (statefulset or daemonset) once PodSecurity constraints are satisfied and UDP discovery works on multi-node K3s.
 
 ---
 
@@ -1186,4 +1188,3 @@ git push
 **Version:** 2.0.0 (DRY/KISS/SOTA Edition)  
 **Cluster Status:** Production-ready, 7 nodes, all healthy  
 **Next Review:** 2026-02-06  
-

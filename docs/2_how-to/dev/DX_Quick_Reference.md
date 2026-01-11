@@ -142,6 +142,30 @@ sudo systemctl restart k3s-agent
 scripts/ops/push-registries.sh
 ```
 
+## Secure Registry & Distributed Exo Workflow
+
+### Trust the TLS registry
+- Run `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` whenever you add a worker or rekey the cluster: it now executes a `python3` helper that rebuilds the CA, rewrites `/etc/rancher/k3s/registries.yaml`, and pushes nft/iptables rules for both `tcp/5000` and NodePort `30500` before restarting K3s/docker on every node so the NAT bridge stays in sync.
+- After the script runs, verify the NodePort proxy via `curl -vk https://192.168.1.12:30500/v2/_catalog`; if the handshake still refuses (today the command times out and the helper’s `registry-test` pod logs only “Trying 192.168.1.12:30500” before the pod is killed) inspect `sudo nft list chain ip nat {PREROUTING,OUTPUT}` and the filter chains (`sudo nft list chain ip filter` or the `KUBE-EXTERNAL-SERVICES` entries) for any drop on `tcp/30500` before assuming backend health.
+- The CA and certs live under `/etc/rancher/k3s/registry-tls/` on each node and are consumed by both containerd and the Docker CLI, so you do not need to manually copy them to every dev workstation.
+
+### Build & deploy Exo
+- Build the multi-arch Exo image the same way you build other services: `make -C deploy/k3s build-exo` (the Makefile orchestrates `docker buildx build` + push to `192.168.1.12:5000/exo:latest`).
+- Deploy the distributed/sharded inference stack via `make -C deploy/k3s deploy-exo` or `kubectl apply -k deploy/k3s/exo/`. Exo is gated by the secure registry plus the status page; check [docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md](../../docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md) before scaling the DaemonSet.
+- If Exo cannot pull the image, inspect kubelet events for TLS handshake failures (`x509: certificate signed by unknown authority` / `connect: connection refused`). Those same events explain why current `exo-node-*` pods remain in `ImagePullBackOff`.
+
+### Running Exo services & accessing inference
+- Watch `kubectl get pods -n kubeai-system -l app.kubernetes.io/name=exo`. `exo-node` DaemonSet pods should eventually report `Ready`; until they do, `exo-noshard` remains the public API fallback.
+- Control the cache with `scripts/ops/exo_cache_manage.sh` (progress, list, delete) and drop into an Exo pod with `kubectl exec -n kubeai-system -it $(kubectl get pod -n kubeai-system -l app=exo-noshard -o jsonpath='{.items[0].metadata.name}') -- /bin/sh`.
+- Survey hardware by running `scripts/ops/exo_gpu_probe.sh` (add `--noshard` for the fallback pod) and ensure each GPU node exposes the expected `tinygrad` device.
+- Access the inference API at `http://exo-api.kubeai-system.svc.cluster.local:52415/v1/models` or `curl http://exo-api.exo-system.svc.cluster.local:52415/v1/chat/completions` while pipelines remain behind `exo-noshard`.
+
+### Debugging the `ZMQError('Operation not supported')` crash
+- If the `exo-vllm` StatefulSet keeps CrashLooping, capture the previous logs (`kubectl logs -n kubeai-system exo-vllm-0 --previous`) to read the full `TypeError: unsupported operand type(s) for *: 'NoneType' and 'int'` stack trace inside `vllm.worker.cpu_worker.get_cache_block_size`. Compare the versions of `pyzmq`/`uvloop` via `kubectl run --rm -i --namespace=kubeai-system python -- py -m pip show pyzmq uvloop` and pin/patch what the container ships until the `ZMQError` loop disappears and port 8000 stays up.
+- Document the findings in the status doc (see above) so the next developer sees the same root cause and the mitigation steps that kept the distributed inference gated.
+
+# This section keeps the cluster DX clean by centralizing the registry trust, Exo build/deploy path, service observability, and the ZMQ debugging playbook you'll need before everyone can enjoy sharded inference.
+
 ---
 
 ### 4. Monitor & Debug

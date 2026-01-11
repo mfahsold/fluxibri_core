@@ -174,6 +174,11 @@ mirrors:
       - "https://192.168.1.12:5000"
 REGEOF
 )
+
+  local CLUSTER_IP
+  CLUSTER_IP=$(kubectl get svc registry -n registry -o jsonpath='{.spec.clusterIP}')
+  local NODE_PORT
+  NODE_PORT=$(kubectl get svc registry -n registry -o jsonpath='{.spec.ports[0].nodePort}')
   
   # Deploy to all nodes
   for NODE in "${NODES[@]}"; do
@@ -211,27 +216,78 @@ sudo tee /etc/rancher/k3s/registries.yaml > /dev/null << 'REGEOF'
 $REGISTRIES_YAML
 REGEOF
 
-# Restart K3s service
+DEPLOYEOF
+    
+    if [ $? -eq 0 ]; then
+      ensure_nat_rules_on_node "$NODE" "$CLUSTER_IP" "$NODE_PORT" "$REGISTRY_PORT"
+      restart_k3s_services_on_node "$NODE"
+      log_info "✅ $NODE configured"
+    else
+      log_error "Failed to configure $NODE"
+    fi
+  done
+}
+
+ensure_nat_rules_on_node() {
+  local node="$1"
+  local cluster_ip="$2"
+  local node_port="$3"
+  local registry_port="$4"
+
+  python3 - "$cluster_ip" "$registry_port" "$node_port" <<'PY' | ssh "$node" bash -s
+import sys
+cluster_ip, registry_port, node_port = sys.argv[1:]
+script = f"""set -euo pipefail
+CLUSTER_IP={cluster_ip}
+REGISTRY_PORT={registry_port}
+NODE_PORT={node_port}
+
+if command -v nft >/dev/null 2>&1; then
+  if ! sudo nft list table ip nat >/dev/null 2>&1; then
+    sudo nft add table ip nat >/dev/null 2>&1 || true
+  fi
+  for chain in PREROUTING OUTPUT; do
+    for port in "$REGISTRY_PORT" "$NODE_PORT"; do
+      rule="tcp dport $port dnat to $CLUSTER_IP:$REGISTRY_PORT"
+      if ! sudo nft list chain ip nat "$chain" 2>/dev/null | grep -F "$rule" >/dev/null; then
+        sudo nft add rule ip nat "$chain" tcp dport "$port" dnat to "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
+      fi
+    done
+  done
+else
+  for chain in PREROUTING OUTPUT; do
+    for port in "$REGISTRY_PORT" "$NODE_PORT"; do
+      if ! sudo iptables -t nat -C "$chain" -p tcp --dport "$port" \
+        -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" 2>/dev/null; then
+        sudo iptables -t nat -A "$chain" -p tcp --dport "$port" \
+          -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
+      fi
+    done
+  done
+fi
+"""
+print(script)
+PY
+}
+
+restart_k3s_services_on_node() {
+  local node="$1"
+  ssh "$node" <<'RESTART_EOF'
 if sudo systemctl is-active --quiet k3s-agent; then
   sudo systemctl restart k3s-agent
   echo "✅ k3s-agent restarted"
 elif sudo systemctl is-active --quiet k3s; then
   sudo systemctl restart k3s
   echo "✅ k3s control plane restarted"
+else
+  echo "⚠ No k3s service found"
 fi
-
-# Verify config
 if [ -f /etc/rancher/k3s/registries.yaml ]; then
-  echo "✅ registries.yaml deployed"
+  echo "✅ registries.yaml present"
+else
+  echo "⚠ registries.yaml missing"
 fi
-DEPLOYEOF
-    
-    if [ $? -eq 0 ]; then
-      log_info "✅ $NODE configured"
-    else
-      log_error "Failed to configure $NODE"
-    fi
-  done
+RESTART_EOF
 }
 
 # =============================================================================

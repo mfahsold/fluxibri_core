@@ -1,7 +1,7 @@
 ---
 title: "Exo Distributed Inference"
 summary: "Deploy and operate Exo in the Fluxibri K3s cluster."
-updated: 2026-01-08
+updated: 2026-01-17
 ---
 
 # Exo Distributed Inference (Deployment Status)
@@ -11,8 +11,23 @@ updated: 2026-01-08
 - **Full GPU Deployment**: [../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](../../../docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
 - **Hardware Optimization**: [HARDWARE_OPTIMIZATION_GUIDE.md](HARDWARE_OPTIMIZATION_GUIDE.md)
 - **For current cluster state**: See [AGENTS.md](../../AGENTS.md#-operational-baseline-january-2026---actual-state)
+- **Operational snapshot**: [docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md](../../docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md)
 
 Exo provides distributed inference across multiple Kubernetes nodes using automatic device discovery and model sharding.
+
+## Deployment Status (current observation)
+
+- `exo-noshard` is still the only stable pod (`1/1 Running` on `codeai-fluxibriserver`) and serves inference while the distributed shards remain offline.
+- Each `exo-node-*` pod hits `ImagePullBackOff`: kubelet reports `http: server gave HTTP response to HTTPS client` for `192.168.1.12:5000/exo:latest` despite relying on `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` to emit a CA, populate `/etc/rancher/k3s/registries.yaml`, and install the NAT rules that rewrite `tcp/5000` → registry ClusterIP. The helper restarts the k3s services, but the nftables backend removes the NAT jump so the TLS handshake never completes and the NodePort stays unreachable.
+- `exo-vllm-0` continues to crash with `RuntimeError: Engine process failed to start` and `zmq.error.ZMQError('Operation not supported')`, so the runtime never opens port `8000` and readiness fails even if image pulls eventually succeed.
+- Pod security / host networking constraints still apply, but the two blockers above must be resolved before we revisit them.
+
+Until those blockers are cleared, keep routing inference traffic through `exo-noshard` and follow the short-term actions in [docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md](../../docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md) for next checkpoints.
+
+### Immediate remediation actions
+1. Modify `setup-registry-tls.sh` (or add a companion script) so it configures the NAT with native `nft` syntax or `ip route add local` instead of relying on legacy `iptables -t nat` commands, rerun the helper, and re-test `curl -vk https://192.168.1.12:30500/v2/_catalog` from every worker until TLS handshakes succeed without HTTP→HTTPS downgrade logs.
+2. When the secure registry is reachable, redeploy the `exo-node` DaemonSet and `exo-vllm` StatefulSet so kubelet can pull `192.168.1.12:5000/exo:latest`; verify the pods progress beyond `ImagePullBackOff`.
+3. Capture the `exo-vllm-0` logs, inspect the `pyzmq`/`uvloop` versions via `kubectl run --rm -i --namespace=kubeai-system python -- py -m pip show pyzmq uvloop`, and apply any dependency patch or configuration tweak that eliminates `zmq.error.ZMQError('Operation not supported')`.
 
 ## Architecture
 

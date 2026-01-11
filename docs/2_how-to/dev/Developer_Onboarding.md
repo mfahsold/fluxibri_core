@@ -110,18 +110,30 @@ See also: AGENTS.md section "Deployment Workflows".
 
 ## 4) Secure Registry Trust (TLS CA)
 
-The private registry runs at `192.168.1.12:5000` with a self-signed CA. Configure Docker to trust it:
+The private registry runs at `registry.fluxibri.lan:5000` with a local CA and NodePort proxy. Trust it by running the canonical helper:
 
 ```bash
-sudo mkdir -p /etc/docker/certs.d/192.168.1.12:5000
-sudo cp certs/ca.crt /etc/docker/certs.d/192.168.1.12:5000/ca.crt
-sudo systemctl restart docker
-curl -s https://192.168.1.12:5000/v2/_catalog || true
+bash deploy/k3s/registry-tls-secure/setup-registry-tls.sh
 ```
 
-If you do not yet have the CA, use the documented temporary fallback during builds (`registry.insecure=true`). Prefer installing the CA to keep pushes/pulls fully verified.
+The script:
+
+- Generates a dedicated CA + server certificate for `registry.fluxibri.lan` / `192.168.1.12`.
+- Rewrites `/etc/rancher/k3s/registries.yaml` on every node and copies the CA into each `/etc/docker/certs.d/...`.
+- Executes a `python3` helper that re-emits nft/iptables NAT rules for both `tcp/5000` and NodePort `30500` so K3s always rewrites NodePort traffic to the registry ClusterIP before restarting k3s/docker.
+
+After the helper runs, verify the NodePort proxy:
+
+```bash
+curl -vk https://192.168.1.12:30500/v2/_catalog
+```
+
+If the connection still refuses (today the command simply hangs on “Trying 192.168.1.12:30500” and the helper’s `registry-test` pod exits with “Connection refused”), besides checking `sudo nft list chain ip nat {PREROUTING,OUTPUT}` also inspect `sudo nft list chain ip filter` or K3s’ `KUBE-EXTERNAL-SERVICES` chain for `tcp/30500` drops before assuming the registry itself is broken.
+
+The CA/certs now live under `/etc/rancher/k3s/registry-tls/` on each node, so no additional action is needed on developer laptops. For temporary builds without TLS, fall back to `registry.insecure=true`, but run the helper before you deploy stable workloads.
 
 Reference: docs/2_how-to/setup/Registry_TLS_Complete_Setup.md
+See also: docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md for why `exo-node` pods currently need the secure registry before normal sharding can resume and why `exo-vllm` now logs cache/ZMQ errors.
 
 ## 5) Distributed BuildKit (Multi-Arch) — The Pattern
 

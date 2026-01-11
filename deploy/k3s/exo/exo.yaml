@@ -151,8 +151,9 @@ spec:
         emptyDir:
           sizeLimit: 1Gi
       - name: models
-        persistentVolumeClaim:
-          claimName: shared-models-cache
+        hostPath:
+          path: /var/lib/exo-models
+          type: DirectoryOrCreate
       - name: dev-dri
         hostPath:
           path: /dev/dri

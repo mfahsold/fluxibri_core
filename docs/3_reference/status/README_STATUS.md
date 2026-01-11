@@ -13,6 +13,7 @@ This folder contains current status documents. Keep status docs concise (1-2 pag
 - `GPU_DEPLOYMENT_STATUS.md` — GPU deployment progress and outstanding tasks
 - `PHASE_3_COMPLETION_SUMMARY.txt` — Phase 3 MCP Servers completion details
 - `DOCUMENTATION_SUMMARY_2026-01-09.md` — Documentation improvements and metrics
+- `DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md` — Current blockers for Exo sharding (registry TLS, iptables, ZMQ)
 
 ### Guidance
 

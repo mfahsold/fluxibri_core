@@ -79,17 +79,19 @@ kubectl get nodes  # Should show 7 nodes Ready
 
 **Full docs:** [DX_Quick_Reference.md](DX_Quick_Reference.md#1-kubectl-access-any-node--cluster)
 
-### Registry Trust (Optional but Recommended)
+### Registry Trust (Recommended)
 
 ```bash
-# Option A: Use HTTP registry (works without TLS)
-export REGISTRY=192.168.1.12:5000
+# Preferred: run the TLS helper once per node list change
+bash deploy/k3s/registry-tls-secure/setup-registry-tls.sh
 
-# Option B: Install TLS certs (for HTTPS registry)
-# See: docs/2_how-to/setup/Registry_TLS_Complete_Setup.md
+# Verify NodePort proxy after the helper finishes
+curl -vk https://192.168.1.12:30500/v2/_catalog
 ```
 
-**For now:** Use HTTP registry (Option A). TLS setup is optional.
+- The helper emits the CA, rewrites `/etc/rancher/k3s/registries.yaml`, and installs the NAT redirect so `192.168.1.12:5000` points to the NodePort/ClusterIP. Today the curl command still times out while `registry-test` pods log “Trying 192.168.1.12:30500” before being killed, so when that happens inspect `sudo nft list chain ip nat {PREROUTING,OUTPUT}` **and** `sudo nft list chain ip filter` (or the `KUBE-EXTERNAL-SERVICES` chain) for dropped `tcp/30500` packets before you assume the registry pod is unhealthy.
+- Note: The CA/certs end up in `/etc/rancher/k3s/registry-tls/` and `/etc/docker/certs.d/...`, so you only need to run the helper from one machine per node. Developers can still set `registry.insecure=true` while experimenting, but revert to the helper before shipping.
+- See docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md for why the secure registry handshake is blocking the distributed Exo DaemonSet and vLLM StatefulSet today.
 
 ### Builder Setup (One-Time)
 
@@ -253,7 +255,14 @@ EOF
 
 **Cleanup:** `kubectl delete deployment,service,ingress myservice`
 
----
+### Exo sharded inference (special case)
+
+- Exo is our distributed inference DaemonSet/StatefulSet. Always confirm the secure registry NodePort is reachable before scaling it, e.g. `curl -vk https://192.168.1.12:30500/v2/_catalog`. The helper (`bash deploy/k3s/registry-tls-secure/setup-registry-tls.sh`) now runs a `python3` snippet that re-issues the CA, resyncs `/etc/rancher/k3s/registries.yaml`, and re-applies nft/iptables rules for both `tcp/5000` and NodePort `30500` before restarting k3s/docker; rerun it whenever certificates or netfilter rules change.
+- If `curl` still times out or `kubectl describe pod exo-node-*` shows `http: server gave HTTP response to HTTPS client`, inspect host firewalls and the NAT (`sudo nft list chain ip nat PREROUTING | grep 30500`) because connection refusal still prevents kubelet from seeing `192.168.1.12:5000/exo:latest`.
+- Monitor [docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md](../../docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md) whenever you deploy Exo. It now documents the updated NAT helper, the NodePort reachability gap, and the new `vllm.worker.cpu_worker` cache `TypeError` plus `zmq.error.ZMQError('Operation not supported')` that are preventing the StatefulSet pod from staying ready.
+- Deploy Exo via `make -C deploy/k3s deploy-exo` or `kubectl apply -k deploy/k3s/exo/`, then watch `kubectl get pods -n kubeai-system -l app=exo`. Until the `exo-node` pods leave `ImagePullBackOff`, the public inference endpoint remains `exo-noshard`.
+- If the `exo-vllm` pod crashloops, capture its log (`kubectl logs -n kubeai-system exo-vllm-0`) and inspect `pyzmq`/`uvloop` with a debug pod (`kubectl run --rm -i --namespace=kubeai-system python -- py -m pip show pyzmq uvloop`), then pin or patch the dependency so the `ZMQError` disappears before scaling to multiple replicas.
+- Keep the new [Cluster Scope & Roadmap](Cluster_Roadmap.md) handy so you understand the blockers, NodePort proof, and vLLM failure path before taking next steps.
 
 ## 4. Test & Iterate (30 sec)
 
