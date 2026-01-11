@@ -115,6 +115,14 @@ DNS.4 = registry.default.svc
 DNS.5 = registry.default.svc.cluster.local
 IP.1 = $REGISTRY_HOST
 IP.2 = 127.0.0.1
+IP.3 = 192.168.1.15
+IP.4 = 192.168.1.16
+IP.5 = 192.168.1.17
+IP.6 = 192.168.1.37
+IP.7 = 192.168.1.157
+IP.8 = 192.168.1.237
+IP.9 = 10.42.0.0
+IP.10 = 10.43.0.0
 CERTEOF
 
   # Generate CSR and sign with CA
@@ -158,8 +166,12 @@ configs:
   "registry.fluxibri.lan:5000":
     tls:
       ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
-  
+
   "192.168.1.12:5000":
+    tls:
+      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
+
+  "192.168.1.12:30500":
     tls:
       ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
 
@@ -168,10 +180,14 @@ mirrors:
     endpoint:
       - "https://registry.fluxibri.lan:5000"
       - "https://192.168.1.12:5000"
-  
+
   "192.168.1.12:5000":
     endpoint:
       - "https://192.168.1.12:5000"
+
+  "192.168.1.12:30500":
+    endpoint:
+      - "https://192.168.1.12:30500"
 REGEOF
 )
 
@@ -185,6 +201,7 @@ REGEOF
     local HOST="${NODE#*@}"
     log_info "Configuring $NODE..."
     
+    set +e
     # Deploy registries.yaml and certs
     ssh "$NODE" << DEPLOYEOF
 set -e
@@ -217,13 +234,15 @@ $REGISTRIES_YAML
 REGEOF
 
 DEPLOYEOF
+    EXIT_CODE=$?
+    set -e
     
-    if [ $? -eq 0 ]; then
+    if [ $EXIT_CODE -eq 0 ]; then
       ensure_nat_rules_on_node "$NODE" "$CLUSTER_IP" "$NODE_PORT" "$REGISTRY_PORT"
       restart_k3s_services_on_node "$NODE"
       log_info "✅ $NODE configured"
     else
-      log_error "Failed to configure $NODE"
+      log_warn "⚠ Unable to configure $NODE (ssh failed with exit code $EXIT_CODE)"
     fi
   done
 }
@@ -234,40 +253,58 @@ ensure_nat_rules_on_node() {
   local node_port="$3"
   local registry_port="$4"
 
-  python3 - "$cluster_ip" "$registry_port" "$node_port" <<'PY' | ssh "$node" bash -s
-import sys
-cluster_ip, registry_port, node_port = sys.argv[1:]
-script = f"""set -euo pipefail
-CLUSTER_IP={cluster_ip}
-REGISTRY_PORT={registry_port}
-NODE_PORT={node_port}
+  ssh "$node" CLUSTER_IP="$cluster_ip" NODE_PORT="$node_port" \
+    REGISTRY_PORT="$registry_port" bash -s <<'EOF'
+set -euo pipefail
+
+sudo sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 
 if command -v nft >/dev/null 2>&1; then
-  if ! sudo nft list table ip nat >/dev/null 2>&1; then
-    sudo nft add table ip nat >/dev/null 2>&1 || true
+  sudo nft list table ip nat >/dev/null 2>&1 || sudo nft add table ip nat >/dev/null 2>&1 || true
+
+  if ! sudo nft list chain ip nat PREROUTING >/dev/null 2>&1; then
+    sudo nft add chain ip nat PREROUTING '{ type nat hook prerouting priority dstnat; policy accept; }' >/dev/null 2>&1 || true
   fi
-  for chain in PREROUTING OUTPUT; do
-    for port in "$REGISTRY_PORT" "$NODE_PORT"; do
-      rule="tcp dport $port dnat to $CLUSTER_IP:$REGISTRY_PORT"
-      if ! sudo nft list chain ip nat "$chain" 2>/dev/null | grep -F "$rule" >/dev/null; then
-        sudo nft add rule ip nat "$chain" tcp dport "$port" dnat to "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
-      fi
-    done
+  if ! sudo nft list chain ip nat OUTPUT >/dev/null 2>&1; then
+    sudo nft add chain ip nat OUTPUT '{ type nat hook output priority dstnat; policy accept; }' >/dev/null 2>&1 || true
+  fi
+
+  for port in "$REGISTRY_PORT" "$NODE_PORT"; do
+    rule="tcp dport $port dnat to $CLUSTER_IP:$REGISTRY_PORT"
+    if ! sudo nft list chain ip nat PREROUTING 2>/dev/null | grep -F "$rule" >/dev/null 2>&1; then
+      sudo nft insert rule ip nat PREROUTING tcp dport "$port" dnat to "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
+    fi
+    if ! sudo nft list chain ip nat OUTPUT 2>/dev/null | grep -F "$rule" >/dev/null 2>&1; then
+      sudo nft insert rule ip nat OUTPUT tcp dport "$port" dnat to "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
+    fi
   done
+
+  if ! sudo nft list chain ip filter INPUT >/dev/null 2>&1; then
+    sudo nft add chain ip filter INPUT '{ type filter hook input priority 0; policy accept; }' >/dev/null 2>&1 || true
+  fi
+
+  if ! sudo nft list chain ip filter INPUT 2>/dev/null | grep -F "tcp dport $NODE_PORT counter accept" >/dev/null 2>&1; then
+    sudo nft insert rule ip filter INPUT position 0 tcp dport "$NODE_PORT" counter accept >/dev/null 2>&1 || true
+  fi
 else
-  for chain in PREROUTING OUTPUT; do
-    for port in "$REGISTRY_PORT" "$NODE_PORT"; do
-      if ! sudo iptables -t nat -C "$chain" -p tcp --dport "$port" \
-        -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" 2>/dev/null; then
-        sudo iptables -t nat -A "$chain" -p tcp --dport "$port" \
-          -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
-      fi
-    done
+  for port in "$REGISTRY_PORT" "$NODE_PORT"; do
+    if ! sudo iptables -t nat -C PREROUTING -p tcp --dport "$port" \
+      -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" 2>/dev/null; then
+      sudo iptables -t nat -A PREROUTING -p tcp --dport "$port" \
+        -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
+    fi
+    if ! sudo iptables -t nat -C OUTPUT -p tcp --dport "$port" \
+      -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" 2>/dev/null; then
+      sudo iptables -t nat -A OUTPUT -p tcp --dport "$port" \
+        -j DNAT --to-destination "$CLUSTER_IP:$REGISTRY_PORT" >/dev/null 2>&1 || true
+    fi
   done
+
+  if ! sudo iptables -C INPUT -p tcp --dport "$NODE_PORT" -j ACCEPT 2>/dev/null; then
+    sudo iptables -I INPUT -p tcp --dport "$NODE_PORT" -j ACCEPT >/dev/null 2>&1 || true
+  fi
 fi
-"""
-print(script)
-PY
+EOF
 }
 
 restart_k3s_services_on_node() {

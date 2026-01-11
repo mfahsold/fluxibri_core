@@ -41,7 +41,7 @@ spec:
         - name: REGISTRY_HTTP_TLS_KEY
           value: /certs/tls.key
         - name: REGISTRY_HTTP_ADDR
-          value: :5000
+          value: 0.0.0.0:5000
         volumeMounts:
         - name: registry-tls
           mountPath: /certs

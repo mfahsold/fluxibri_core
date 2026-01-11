@@ -17,17 +17,22 @@ Exo provides distributed inference across multiple Kubernetes nodes using automa
 
 ## Deployment Status (current observation)
 
-- `exo-noshard` is still the only stable pod (`1/1 Running` on `codeai-fluxibriserver`) and serves inference while the distributed shards remain offline.
-- Each `exo-node-*` pod hits `ImagePullBackOff`: kubelet reports `http: server gave HTTP response to HTTPS client` for `192.168.1.12:5000/exo:latest` despite relying on `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` to emit a CA, populate `/etc/rancher/k3s/registries.yaml`, and install the NAT rules that rewrite `tcp/5000` → registry ClusterIP. The helper restarts the k3s services, but the nftables backend removes the NAT jump so the TLS handshake never completes and the NodePort stays unreachable.
-- `exo-vllm-0` continues to crash with `RuntimeError: Engine process failed to start` and `zmq.error.ZMQError('Operation not supported')`, so the runtime never opens port `8000` and readiness fails even if image pulls eventually succeed.
-- Pod security / host networking constraints still apply, but the two blockers above must be resolved before we revisit them.
+- `exo-noshard` is still the only stable pod (`1/1 Running` on `codeai-fluxibriserver`) and continues to serve inference while every distributed node remains offline.
+- `exo-node-*` pods remain in `ImagePullBackOff` because the secure registry never responds on the NodePort or ClusterIP: `curl -vk https://192.168.1.12:30500/v2/_catalog` now simply times out, `curl -vk https://10.43.105.169:5000/v2/_catalog` from inside the cluster immediately returns `Connection refused`, and a `kubectl run --rm -it curl-test ... curl https://192.168.1.12:30500/v2/_catalog` pod sees the same refusal before TLS negotiates. `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` was rerun, but Phase 4 still emits the jsonpath warning, the injected `registry-test` pod cannot connect, and the newly created registry pod keeps failing the HTTPS readiness/liveness probes (`dial tcp <pod-ip>:5000: connect: connection refused`), so the service IP never becomes reachable.
+- `exo-vllm-0` continues to CrashLoop because vLLM still logs `hf_overrides=None` while trying to calculate cache dimensions (`TypeError: unsupported operand type(s) for *: 'NoneType' and 'int'` inside `CPUCacheEngine`), and the downstream `ZMQError('Operation not supported')` flood persists. The manifest now injects the HuggingFace overrides JSON, but the CLI is still ignoring the flag so the cache macros never resolve.
+- Pod security / host networking constraints still apply, but the three blockers above must be resolved before we revisit them.
 
-Until those blockers are cleared, keep routing inference traffic through `exo-noshard` and follow the short-term actions in [docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md](../../docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md) for next checkpoints.
+Until those blockers are cleared, keep routing inference traffic through `exo-noshard` and follow the short-term actions in [docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-02-01.md](../../docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-02-01.md) for next checkpoints.
 
 ### Immediate remediation actions
-1. Modify `setup-registry-tls.sh` (or add a companion script) so it configures the NAT with native `nft` syntax or `ip route add local` instead of relying on legacy `iptables -t nat` commands, rerun the helper, and re-test `curl -vk https://192.168.1.12:30500/v2/_catalog` from every worker until TLS handshakes succeed without HTTP→HTTPS downgrade logs.
-2. When the secure registry is reachable, redeploy the `exo-node` DaemonSet and `exo-vllm` StatefulSet so kubelet can pull `192.168.1.12:5000/exo:latest`; verify the pods progress beyond `ImagePullBackOff`.
-3. Capture the `exo-vllm-0` logs, inspect the `pyzmq`/`uvloop` versions via `kubectl run --rm -i --namespace=kubeai-system python -- py -m pip show pyzmq uvloop`, and apply any dependency patch or configuration tweak that eliminates `zmq.error.ZMQError('Operation not supported')`.
+1. Rerun `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` now that it rebuilds the nft PREROUTING/OUTPUT DNAT rules, enforces `net.ipv4.ip_forward=1`, and inserts an INPUT filter accept for `tcp/30500`; re-test `curl -vk https://192.168.1.12:30500/v2/_catalog` locally and from a `kubectl run ... curl` pod until the NodePort stops refusing TCP connections.
+2. When the secure registry responds, rebuild/push the Exo image (`make -C deploy/k3s build-exo`) and reapply the stack (`kubectl apply -k deploy/k3s/exo/` or `make -C deploy/k3s deploy-exo`) so the `exo-node-*` DaemonSet pods can pull `192.168.1.12:5000/exo:latest`; verify the pods transition out of `ImagePullBackOff`.
+3. After the StatefulSet restarts, confirm the `--hf-overrides` JSON lets `exo-vllm-0` compute its cache dimensions by tailing `kubectl logs -n exo-system exo-vllm-0 --tail=200` and verifying port 8000 stays ready instead of crashing with `ZMQError('Operation not supported')`.
+
+### Current blockers
+1. Registry pod readiness never becomes `True` because HTTPS probes to `:5000` are rejected, so NodePort and ClusterIP stays unreachable.
+2. `exo-node-*` cannot pull the multi-arch Exo image until the TLS registry opens on both `192.168.1.12:30500` and the ClusterIP.
+3. `exo-vllm-0` still ignores the `--hf-overrides` flag/JSON, so the cache layer aborts with `TypeError` → `ZMQError` on every startup.
 
 ## Architecture
 

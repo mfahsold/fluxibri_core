@@ -52,7 +52,7 @@ spec:
               protocol: TCP
           env:
             - name: REGISTRY_HTTP_ADDR
-              value: ":5000"
+              value: "0.0.0.0:5000"
             - name: REGISTRY_HTTP_TLS_CERTIFICATE
               value: "/certs/tls.crt"
             - name: REGISTRY_HTTP_TLS_KEY
@@ -80,19 +80,21 @@ spec:
               drop:
                 - ALL
           livenessProbe:
-            httpGet:
-              path: /v2/
-              port: 5000
-              scheme: HTTPS
-            initialDelaySeconds: 30
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - /bin/busybox wget --no-check-certificate -qO- https://127.0.0.1:5000/v2/ >/dev/null
+            initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
-            httpGet:
-              path: /v2/
-              port: 5000
-              scheme: HTTPS
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - /bin/busybox wget --no-check-certificate -qO- https://127.0.0.1:5000/v2/ >/dev/null
             initialDelaySeconds: 5
             periodSeconds: 5
             timeoutSeconds: 3
@@ -116,14 +118,16 @@ metadata:
     app.kubernetes.io/name: registry
     app.kubernetes.io/component: registry
 spec:
-  type: ClusterIP
+  type: NodePort
   selector:
     app: registry
   ports:
     - name: registry
       port: 5000
       targetPort: 5000
+      nodePort: 30500
       protocol: TCP
+  externalTrafficPolicy: Cluster
 ---
 # Registry PVC (Local Path Provisioner)
 apiVersion: v1

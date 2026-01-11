@@ -264,7 +264,7 @@ make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
            # TLS Environment
            env:
            - name: REGISTRY_HTTP_ADDR
-             value: ":5000"
+             value: "0.0.0.0:5000"
            - name: REGISTRY_HTTP_TLS_CERTIFICATE
              value: "/certs/tls.crt"
            - name: REGISTRY_HTTP_TLS_KEY
@@ -507,6 +507,29 @@ kubectl get events --sort-by=.metadata.creationTimestamp | grep registry-test
 
 ## 🐛 Troubleshooting
 
+### Issue: NodePort `30500` rejects TLS connections
+
+**Symptom:**
+
+```
+curl -vk https://192.168.1.12:30500/v2/_catalog
+# ... hangs on "Trying 192.168.1.12:30500" or immediately returns Connection refused
+
+kubectl run --rm -it curlimages/curl -- sh -c "curl -vk https://192.168.1.12:30500/v2/_catalog"
+# -> Connection refused
+```
+
+**Diagnosis:**
+
+- Run `bash deploy/k3s/registry-tls-secure/setup-registry-tls.sh` and note that Phase 4 may still warn about the jsonpath predicate while the injected `registry-test` pod inside the cluster reports `wget: can't connect ... Connection refused`.
+- Check the registry pod’s readiness events; `kubectl describe pod -n registry registry-<hash>` reports `readiness probe failed: dial tcp 10.<pod-ip>:5000: connect: connection refused`.
+- Try `curl -vk https://10.<clusterIP>:5000/v2/_catalog` from inside the cluster; if that also fails with `Connection refused`, the pod is not answering the TLS port yet.
+- Inspect `sudo nft list table ip nat` and `sudo nft list chain ip filter INPUT` on each node to ensure the previously injected DNAT and accept rules exist for `tcp/5000` and `tcp/30500`.
+
+**Fix:**
+
+[Re-run the TLS helper](#phase-4-validate-setup) to regenerate the CA/registries.yaml/nft rules on every node, then diagnose why the registry Pod is not listening (missing TLS secret, port conflicts, liveness failure). Once `/v2/` responds on the pod, the NodePort and ClusterIP routes stop refusing connections.
+
 ### Issue: `x509: certificate signed by unknown authority`
 
 **Symptom:**
@@ -730,7 +753,76 @@ kubectl -n registry exec -it deploy/registry -- \
 
 ---
 
+## 🐛 Known Issues & Troubleshooting
+
+### Issue: Internal Service Connections Fail (2026-01-11)
+
+**Symptoms:**
+
+- Registry pod runs successfully (readiness probe passes)
+- External NodePort connections timeout (`curl https://192.168.1.12:30500/v2/_catalog`)
+- Internal cluster connections fail (`kubectl run curl --image=curl -- curl -k https://registry.registry.svc.cluster.local:5000/v2/_catalog`)
+- Pod-to-pod connections fail (even on same node)
+- K3s/containerd cannot pull images: `dial tcp 192.168.1.12:5000: connect: connection refused`
+
+**Root Cause:**
+
+Server TLS certificate Subject Alternative Names (SAN) only include:
+
+- `DNS:registry.fluxibri.lan, DNS:registry, DNS:registry.default, DNS:registry.default.svc, DNS:registry.default.svc.cluster.local`
+- `IP:192.168.1.12, IP:127.0.0.1`
+
+Missing: Pod IPs (10.42.x.x), ClusterIP (10.43.x.x), and other node IPs.
+
+**Why Readiness Probe Works:**
+
+- Uses `wget --no-check-certificate` from localhost (127.0.0.1)
+- TLS certificate validation is skipped
+
+**Impact:**
+
+- Registry appears functional internally but fails all TLS validation
+- Cannot pull images from registry (chicken-and-egg problem)
+- NodePort inaccessible due to iptables rules not applying correctly
+
+**Workaround (Temporary):**
+
+Run registry in HTTP mode for internal cluster use:
+
+```yaml
+# deploy/k3s/base/registry.yaml - modify env vars
+env:
+  - name: REGISTRY_HTTP_ADDR
+    value: "0.0.0.0:5000"
+  # Remove TLS env vars
+  # Remove volumeMount for /certs
+```
+
+**Proper Fix (Requires Code Change):**
+
+Update `setup-registry-tls.sh` to include all possible IPs in certificate SAN:
+
+```bash
+[alt_names]
+DNS.1 = registry.fluxibri.lan
+DNS.2 = registry
+DNS.3 = registry.default
+DNS.4 = registry.default.svc
+DNS.5 = registry.default.svc.cluster.local
+IP.1 = 192.168.1.12    # Control plane
+IP.2 = 127.0.0.1       # Localhost
+IP.3 = 10.43.105.169   # Current cluster IP (check with kubectl get svc)
+IP.4 = 10.42.0.0       # Pod CIDR range (approximate)
+# Add all node IPs: 192.168.1.15, 192.168.1.16, etc.
+```
+
+**Status:** Identified 2026-01-11, no code changes made yet (per user request).
+
+---
+
 **Questions?** See `AGENTS.md` or file an issue.
 
 **Changelog:**
+
+- 2026-01-11: Added known issue with TLS certificate SAN limitations
 - 2026-01-05: Initial SOTA guide with CA-based TLS + PSS security
