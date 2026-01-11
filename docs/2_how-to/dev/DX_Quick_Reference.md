@@ -117,7 +117,52 @@ curl -s http://192.168.1.12:5000/v2/_catalog | jq '.repositories'
 - Config: `buildkitd.toml` (mounted into BuildKit container)
 - Registry: HTTP-only (no TLS), configured with `http = true`
 
-### 3b. Allow the Local HTTP Registry on Every Node
+### 3b. Push Images to Registry
+
+**Pattern:** Port-forward to registry pod + insecure localhost registry
+
+```bash
+# Build and tag image
+docker build -f Dockerfile.cluster-maintenance -t localhost:5000/fluxibri/cluster-maintenance:latest .
+
+# Add localhost to insecure registries (temporary workaround for port-forward issues)
+echo '{"insecure-registries": ["localhost:5000"]}' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
+
+# Start port-forward to registry pod
+kubectl port-forward -n registry deployment/registry 5000:5000 &
+
+# Push image
+docker push localhost:5000/fluxibri/cluster-maintenance:latest
+
+# Verify push
+kubectl exec -n registry deployment/registry -- ls /var/lib/registry/docker/registry/v2/repositories/fluxibri/
+```
+
+**Why This Works:**
+
+- ✅ Port-forward bypasses NodePort connectivity issues
+- ✅ Insecure registry allows localhost pushes with TLS registry
+- ✅ Direct pod access ensures reliability
+- ✅ Images stored in cluster registry for cronjob pulls
+
+**Secure Alternative (when NodePort works):**
+
+```bash
+# Tag for NodePort
+docker tag localhost:5000/fluxibri/cluster-maintenance:latest 192.168.1.12:30500/fluxibri/cluster-maintenance:latest
+
+# Push directly to NodePort
+docker push 192.168.1.12:30500/fluxibri/cluster-maintenance:latest
+```
+
+**Troubleshooting:**
+
+- If port-forward fails: Check pod status `kubectl get pods -n registry`
+- If push fails: Verify port-forward is running `netstat -tlnp | grep 5000`
+- Certificate issues: Registry cert includes all node IPs + localhost
+
+### 3c. Allow the Local HTTP Registry on Every Node
 
 **Pattern:** Preload the canonical `registries.yaml`, then restart k3s services once per node.
 
