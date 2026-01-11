@@ -21,6 +21,7 @@ ALL_NODES=(
   "192.168.1.17:codeai"
   "192.168.1.15:codeaijetson"
   "192.168.1.12:codeai"
+  "192.168.1.240:codeai"
 )
 
 # Baseline packages (minimal common denominator)

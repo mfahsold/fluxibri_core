@@ -1,13 +1,38 @@
 ---
-title: Cluster Cleanup & Harmonization Summary
-summary: Comprehensive cleanup results and IaC operationalization
+title: Cluster Cleanup & Harmonization Summary (ARCHIVED)
+summary: Comprehensive cleanup results and IaC operationalization - SUPERSEDED
 updated: 2026-01-05
+status: archived
+superseded_by: CLUSTER_STATE.md (2026-01-11)
 ---
 
-# Cluster Cleanup & Harmonization Summary
+# ⚠️ ARCHIVED: Cluster Cleanup & Harmonization Summary
 
-**Date:** January 5, 2026  
-**Operation:** Deep cleanup, package harmonization, IaC operationalization
+**⚠️ STATUS: ARCHIVED - DO NOT USE**
+
+**Archived Date:** January 11, 2026  
+**Superseded By:** `deploy/k3s/CLUSTER_STATE.md` (Cluster Harmonization section)  
+**Reason:** Partial harmonization replaced by comprehensive cluster harmonization
+
+**Original Operation:** Deep cleanup, package harmonization, IaC operationalization  
+**Current Status:** All operations completed and integrated into live cluster state
+
+---
+
+## Archive Notice
+
+This document represents an intermediate step in cluster harmonization. The final, comprehensive harmonization completed on 2026-01-11 includes:
+
+- ✅ Passwordless SSH across all 8 nodes
+- ✅ Passwordless sudo configuration
+- ✅ Automated CronJob for daily maintenance
+- ✅ Complete IaC operationalization
+
+**For current cluster harmonization status, see:** `deploy/k3s/CLUSTER_STATE.md`
+
+---
+
+## Original Content (Preserved for Historical Reference)
 
 ---
 

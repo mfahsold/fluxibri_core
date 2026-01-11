@@ -7,9 +7,10 @@ updated: 2026-01-09
 
 Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here instead of duplicating.
 
-**Last Updated:** 2026-01-09
+**Last Updated:** 2026-01-11
 **Cluster Version:** K3s v1.34.3+k3s1 (control plane + 4 workers), v1.33.6+k3s1 (2 workers)
-**Status:** 8 nodes total (6 Ready + 1 NotReady + 1 drained), new CPU worker 192.168.1.240 added
+**Status:** 8 nodes total (7 Ready + 1 drained), fully harmonized cluster
+**Harmonization:** Complete - passwordless SSH/sudo, baseline packages, automated updates
 
 ---
 
@@ -57,6 +58,47 @@ All nodes configured with fallback DNS via `/etc/rancher/k3s/resolv.conf`:
 - Tertiary: 192.168.1.1 (Router)
 
 See: `deploy/k3s/core/networking/dns-resilience/`
+
+---
+
+## 🔧 Cluster Harmonization (2026-01-11)
+
+### Overview
+All 8 cluster nodes are fully harmonized with consistent configuration, packages, and automation.
+
+### Authentication
+- **Passwordless SSH:** Configured across all nodes using shared SSH keys
+- **Passwordless Sudo:** All users have NOPASSWD sudo access for automation
+- **SSH Key:** RSA 4096-bit, fingerprint: SHA256:oMQ0EqaQ2tdxWOaICieOmrVra8pU+Ze6qjMH3ZtsuE0
+
+### Baseline Packages
+All nodes have identical baseline packages installed:
+- **System Tools:** curl, wget, git, jq, htop, iotop, sysstat, sysbench
+- **Networking:** net-tools, iperf3
+- **Stress Testing:** stress-ng
+- **Docker:** Removed (K3s compatibility)
+
+### Automation
+- **Daily Updates:** Automated system package updates via CronJob
+- **Health Monitoring:** Continuous cluster health checks
+- **Configuration Drift:** Automatic harmonization enforcement
+
+### Scripts
+- `scripts/ops/setup-passwordless-ssh.sh` - SSH key distribution
+- `scripts/ops/harmonize-cluster-packages.sh` - Package harmonization
+- `scripts/ops/update-system-packages.sh` - Automated updates
+- `scripts/ops/configure-passwordless-sudo.sh` - Sudo configuration
+
+### CronJob Automation
+Daily maintenance runs automatically:
+```yaml
+# deploy/k3s/iac/cluster-maintenance-cronjob.yaml
+schedule: "0 2 * * *"  # Daily at 2 AM
+jobs:
+  - system-updates
+  - package-harmonization
+  - health-checks
+```
 
 ---
 
