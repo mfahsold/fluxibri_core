@@ -182,7 +182,7 @@ kubectl exec -n kubeai-system <jetson-pod> -- \
 
 ```bash
 # On Jetson node
-ssh codeai@192.168.1.15 "sudo tegrastats"
+ssh codeaijetson@192.168.1.15 "sudo tegrastats"
 ```
 
 ### GPU Utilization (Snapdragon)
