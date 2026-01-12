@@ -57,8 +57,12 @@ echo ""
 
 # Step 1: Verify registry is reachable
 echo "[1/8] Verifying registry '$FLUXIBRI_REGISTRY'..."
-if ! curl -sf "http://$FLUXIBRI_REGISTRY/v2/_catalog" > /dev/null 2>&1; then
-    echo "⚠️  WARNING: Registry not reachable (may be offline)"
+# Use enhanced healthcheck with retries (if available)
+HEALTH_CHECK_SCRIPT="$(cd "$(dirname "$0")" && pwd)/registry-healthcheck.sh"
+if bash "$HEALTH_CHECK_SCRIPT" --wait 10 --timeout 5 >/dev/null 2>&1; then
+    echo "✅ Registry reachable"
+else
+    echo "⚠️  WARNING: Registry not reachable (after retries)"
     echo ""
     echo "   Registry: $FLUXIBRI_REGISTRY"
     echo "   Status: Connection refused or timeout"
@@ -66,12 +70,11 @@ if ! curl -sf "http://$FLUXIBRI_REGISTRY/v2/_catalog" > /dev/null 2>&1; then
     echo "   Check:"
     echo "   1. Registry running: kubectl get pods -n registry"
     echo "   2. Network access: curl http://$FLUXIBRI_REGISTRY/v2/_catalog"
+    echo "   3. Run healthcheck manually: $HEALTH_CHECK_SCRIPT --wait 10 --json"
     echo ""
     echo "   Continuing anyway (may fail during push)..."
     echo ""
     sleep 2
-else
-    echo "✅ Registry reachable"
 fi
 
 # Step 2: Verify builder is available
