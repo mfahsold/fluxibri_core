@@ -1,4 +1,3 @@
-
 package energy
 
 import (

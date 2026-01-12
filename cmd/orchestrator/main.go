@@ -35,6 +35,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
 
+	honeypb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/apifetcher"
 	"github.com/mfahsold/fluxibri_core/pkg/backchannel"
@@ -52,7 +53,6 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestratorpkg "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/registry"
-	honeypb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
 	"github.com/spf13/viper"
 )
 
@@ -367,7 +367,7 @@ func RunE() error {
 					Domain:   config.MDNSDomain(),
 					Host:     mdnsHost,
 					Port:     portNum,
-					IPs:      ipCandidates,
+					IPs:      ipStrings(ipCandidates),
 					Text: map[string]string{
 						"role":     "orchestrator",
 						"instance": config.ServiceInstanceTag(),
@@ -431,7 +431,10 @@ func RunE() error {
 	}
 	if serviceRegistry != nil && serviceInstanceID != "" {
 		dCtx, cancel := context.WithTimeout(context.Background(), config.ServiceRegistryDiscoverTimeout())
-		if err := serviceRegistry.Deregister(dCtx, discovery.ServiceOrchestrator, serviceInstanceID); err != nil {
+		if err := serviceRegistry.Deregister(dCtx, discovery.Instance{
+			Service: discovery.ServiceOrchestrator,
+			ID:      serviceInstanceID,
+		}); err != nil {
 			logging.Logger.Sugar().Warnw("service registry deregistration failed", "instance", serviceInstanceID, "error", err)
 		} else {
 			logging.Logger.Sugar().Infow("deregistered orchestrator service instance", "instance", serviceInstanceID)

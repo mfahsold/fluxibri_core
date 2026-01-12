@@ -2,6 +2,7 @@ package energy
 
 import (
 	"context"
+	"math"
 	"math/rand"
 	"testing"
 	"time"
@@ -41,9 +42,9 @@ func TestEnergySignalSimulator(t *testing.T) {
 		{
 			name:           "night_grid_only",
 			scenario:       "Night, no solar, low battery, grid fallback",
-			solarW:         0.0,   // No solar
-			batteryPct:     25.0,  // Low battery
-			gridPriceEUR:   0.40,  // High grid price
+			solarW:         0.0,  // No solar
+			batteryPct:     25.0, // Low battery
+			gridPriceEUR:   0.40, // High grid price
 			expectedMode:   "eco",
 			expectedBudget: 200.0, // Minimal workload
 		},
@@ -71,19 +72,19 @@ func TestEnergySignalSimulator(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Initialize BudgetCalculator with test thresholds
 			bc := &BudgetCalculator{
-				SolarUsableRatio:     0.8,  // 80% for AI, 20% household
-				BatteryMinLevel:      0.20, // 20% reserve
-				BatteryDischargeRate: 1200, // Max 1.2kW discharge
-				GridCheapThreshold:   0.15, // < 15ct/kWh = cheap
+				SolarUsableRatio:       0.8,  // 80% for AI, 20% household
+				BatteryMinLevel:        0.20, // 20% reserve
+				BatteryDischargeRate:   1200, // Max 1.2kW discharge
+				GridCheapThreshold:     0.15, // < 15ct/kWh = cheap
 				GridExpensiveThreshold: 0.30, // > 30ct/kWh = expensive
 			}
 
 			// Simulate energy status
 			status := &EnergyStatus{
-				SolarGeneration:  tt.solarW,
-				BatteryLevel:     tt.batteryPct,
-				GridPrice:        tt.gridPriceEUR,
-				Timestamp:        time.Now(),
+				SolarGeneration: tt.solarW,
+				BatteryLevel:    tt.batteryPct,
+				GridPrice:       tt.gridPriceEUR,
+				Timestamp:       time.Now(),
 			}
 
 			// Calculate available power budget
@@ -137,10 +138,10 @@ func TestEnergySignalRealisticTimeSeries(t *testing.T) {
 	}
 
 	bc := &BudgetCalculator{
-		SolarUsableRatio:     0.8,
-		BatteryMinLevel:      0.20,
-		BatteryDischargeRate: 1200,
-		GridCheapThreshold:   0.15,
+		SolarUsableRatio:       0.8,
+		BatteryMinLevel:        0.20,
+		BatteryDischargeRate:   1200,
+		GridCheapThreshold:     0.15,
 		GridExpensiveThreshold: 0.30,
 	}
 
@@ -275,22 +276,19 @@ func BenchmarkEnergySignalProcessing(b *testing.B) {
 
 // TestEnergySignalIntegration validates end-to-end telemetry → scheduler flow.
 func TestEnergySignalIntegration(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
 	// Create telemetry manager
 	telemetry := NewTelemetry(100 * time.Millisecond)
 
 	// Register mock solar source
 	solarSource := &MockSolarSource{generation: 3500.0}
-	telemetry.RegisterSource("solar", solarSource)
+	telemetry.RegisterSource(solarSource)
 
 	// Register mock battery source
 	batterySource := &MockBatterySource{level: 80.0}
-	telemetry.RegisterSource("battery", batterySource)
+	telemetry.RegisterSource(batterySource)
 
 	// Start telemetry
-	if err := telemetry.Start(ctx); err != nil {
+	if err := telemetry.Start(); err != nil {
 		t.Fatalf("Failed to start telemetry: %v", err)
 	}
 	defer telemetry.Stop()
@@ -319,9 +317,9 @@ type MockSolarSource struct {
 }
 
 func (s *MockSolarSource) Name() string { return "solar" }
-func (s *MockSolarSource) Poll(ctx context.Context) (Signal, error) {
+func (s *MockSolarSource) GetSignal(ctx context.Context) (Signal, error) {
 	return Signal{
-		Type:      "solar",
+		Source:    "solar",
 		Value:     s.generation,
 		Unit:      "watts",
 		Timestamp: time.Now(),
@@ -334,9 +332,9 @@ type MockBatterySource struct {
 }
 
 func (s *MockBatterySource) Name() string { return "battery" }
-func (s *MockBatterySource) Poll(ctx context.Context) (Signal, error) {
+func (s *MockBatterySource) GetSignal(ctx context.Context) (Signal, error) {
 	return Signal{
-		Type:      "battery",
+		Source:    "battery",
 		Value:     s.level,
 		Unit:      "percentage",
 		Timestamp: time.Now(),

@@ -22,7 +22,7 @@ func TestLLMServiceLinks(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup Build Environment")
-	RequireLlamaEnv(t)
+	// RequireLlamaEnv(t) // Commented out - llama library archived
 	logger.SectionEnd("Setup Build Environment")
 
 	logger.SectionStart("Compile LLM Service Package")

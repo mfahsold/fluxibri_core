@@ -52,35 +52,22 @@ func (s *stubHealthClient) Watch(context.Context, *healthpb.HealthCheckRequest, 
 	return nil, status.Error(codes.Unimplemented, "not implemented")
 }
 
-type stubLLMClient struct {
+type stubOrchestratorClient struct {
 	pingErr error
 }
 
-func (s *stubLLMClient) Ping(ctx context.Context, in *pb.PingRequest, opts ...grpc.CallOption) (*pb.PingReply, error) {
+func (s *stubOrchestratorClient) Ask(context.Context, *pb.QueryRequest, ...grpc.CallOption) (*pb.QueryResponse, error) {
 	if s.pingErr != nil {
 		return nil, s.pingErr
 	}
-	return &pb.PingReply{Msg: "pong"}, nil
+	return &pb.QueryResponse{}, nil
 }
 
-func (s *stubLLMClient) Generate(context.Context, *llmpb.LLMRequest, ...grpc.CallOption) (*llmpb.LLMResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "not implemented")
-}
-
-func (s *stubLLMClient) GenerateStream(context.Context, *llmpb.LLMRequest, ...grpc.CallOption) (pb.LLMService_GenerateStreamClient, error) {
-	return nil, status.Error(codes.Unimplemented, "not implemented")
-}
-
-func (s *stubLLMClient) Transcribe(context.Context, *pb.TranscribeRequest, ...grpc.CallOption) (*pb.TranscribeResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "not implemented")
-}
-
-func (s *stubLLMClient) WakeWorker(context.Context, *pb.WakeWorkerRequest, ...grpc.CallOption) (*pb.WakeWorkerReply, error) {
-	return nil, status.Error(codes.Unimplemented, "not implemented")
-}
-
-func (s *stubLLMClient) SetEnergyMode(context.Context, *pb.SetEnergyModeRequest, ...grpc.CallOption) (*pb.SetEnergyModeReply, error) {
-	return nil, status.Error(codes.Unimplemented, "not implemented")
+func (s *stubOrchestratorClient) AskLLMD(context.Context, *pb.QueryRequest, ...grpc.CallOption) (*pb.QueryResponse, error) {
+	if s.pingErr != nil {
+		return nil, s.pingErr
+	}
+	return &pb.QueryResponse{}, nil
 }
 
 type stubNodeRegistryClient struct {
@@ -140,8 +127,8 @@ func TestMonitorCheckOnceSuccess(t *testing.T) {
 	m.retrFactory = func(ctx context.Context, addr string) (healthpb.HealthClient, *grpc.ClientConn, error) {
 		return &stubHealthClient{}, nil, nil
 	}
-	m.orchFactory = func(ctx context.Context, addr string) (llmpb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
-		return &stubLLMClient{}, &stubNodeRegistryClient{}, nil, nil
+	m.orchFactory = func(ctx context.Context, addr string) (pb.OrchestratorClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
+		return &stubOrchestratorClient{}, &stubNodeRegistryClient{}, nil, nil
 	}
 
 	m.checkOnce()
@@ -181,8 +168,8 @@ func TestMonitorCheckOnceFailures(t *testing.T) {
 	m.retrFactory = func(ctx context.Context, addr string) (healthpb.HealthClient, *grpc.ClientConn, error) {
 		return &stubHealthClient{err: errors.New("rpc failed")}, nil, nil
 	}
-	m.orchFactory = func(ctx context.Context, addr string) (llmpb.LLMServiceClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
-		return &stubLLMClient{pingErr: errors.New("no route")}, &stubNodeRegistryClient{}, nil, nil
+	m.orchFactory = func(ctx context.Context, addr string) (pb.OrchestratorClient, pb.NodeRegistryClient, *grpc.ClientConn, error) {
+		return &stubOrchestratorClient{pingErr: errors.New("no route")}, &stubNodeRegistryClient{}, nil, nil
 	}
 
 	m.checkOnce()

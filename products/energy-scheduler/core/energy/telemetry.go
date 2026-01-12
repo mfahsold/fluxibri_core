@@ -1,4 +1,3 @@
-
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -37,8 +36,10 @@ type Signal struct {
 type EnergyStatus struct {
 	SolarGeneration  float64           `json:"solar_generation_w"`
 	BatteryPercent   float64           `json:"battery_percent"`
+	BatteryLevel     float64           `json:"battery_level"`
 	BatteryAvailable float64           `json:"battery_available_mwh"`
 	ElectricityPrice float64           `json:"electricity_price_eur_kwh"`
+	GridPrice        float64           `json:"grid_price_eur_kwh"`
 	HardwareStatus   map[string]string `json:"hardware_status"`
 	CurrentTier      string            `json:"current_tier"`
 	CurrentMode      string            `json:"current_mode"`

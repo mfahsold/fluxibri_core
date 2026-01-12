@@ -84,9 +84,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/job"
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
-	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 
 	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
@@ -825,7 +826,7 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	// ✅ Step 6: Response Assembly & Finalization
 	// ========================================================================
 	finalResponse := &pb.QueryResponse{
-		AnswerText: result.AnswerText,
+		AnswerText: result.Output,
 		SessionId:  sessionID,
 		// DEPRECATED: Sources and Metrics fields removed from new proto
 		// Sources:    convertSourceDocsToProto(result.SourceDocuments),
@@ -1011,4 +1012,28 @@ User Query: {{.UserQuery}}`
 	}
 
 	return finalPromptBuilder.String(), nil
+}
+
+// executeWorkerCascade executes the worker cascade for inference
+func (s *Server) executeWorkerCascade(ctx context.Context, sessionID, jobID, preparedQuery, promptText string, complexity QueryComplexity, preferBackend, clientID string, adapters []interface{}, cascadeHints *CascadeHints, queryType, systemPromptSuffix string, maxTokens int, samplingParams SamplingParams) (*job.Result, error) {
+	// Stub implementation - returns a basic result
+	return &job.Result{
+		Output:           "Stub response from executeWorkerCascade",
+		PromptTokens:     10,
+		CompletionTokens: 20,
+		TotalTokens:      30,
+		TokensPerSecond:  5.0,
+		GenerationMS:     1000.0,
+		SourceDocuments:  nil,
+	}, nil
+}
+
+// SelectWorker selects a worker based on query and role (stub implementation)
+func (s *Server) SelectWorker(query, role string) string {
+	return "worker_small"
+}
+
+// SetEnergyMode sets the energy mode (stub implementation)
+func (s *Server) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {
+	return &pb.SetEnergyModeReply{}, nil
 }

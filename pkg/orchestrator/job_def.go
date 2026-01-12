@@ -1,8 +1,8 @@
 package orchestrator
 
-// job represents a unit of work for the worker cascade.
+// cascadeJob represents a unit of work for the worker cascade.
 // It matches the struct expected by worker_cascade.go.
-type job struct {
+type cascadeJob struct {
 	JobID              string
 	Prompt             string
 	Timeout            int

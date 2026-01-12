@@ -14,6 +14,20 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-11-VII] - HTTP Registry + ClusterIP Image Pulls
+
+### Changed
+- **Registry configuration** switched from TLS to HTTP-only for simplicity (no certificates needed)
+- **Image references** updated to use ClusterIP `10.43.105.169:5000` for internal pod pulls instead of NodePort
+- **Registries.yaml** updated across all nodes to allow HTTP pulls with `tls: {}` config
+- **CronJob images** now reference ClusterIP for reliable internal access
+- **Documentation** consolidated registry information in AGENTS.md, removed duplication from DX guide
+
+### Impact
+- ✅ Pods can reliably pull images internally without external network dependencies
+- ✅ Simplified registry setup (no TLS certificate management)
+- ✅ Reduced documentation duplication while maintaining single source of truth
+
 ## [2026-01-09-VI] - Cluster Stabilization + Exo-Only Inference
 
 ### Changed

@@ -86,13 +86,13 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 	llmservice "github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/memvid"
 	"github.com/mfahsold/fluxibri_core/pkg/metrics"
-	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 )
 
 // Service exposes a RediSearch index via gRPC.

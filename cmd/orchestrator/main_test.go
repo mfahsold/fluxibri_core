@@ -20,9 +20,9 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
-	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -72,7 +72,8 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
-	pb.RegisterLLMServiceServer(s, srv)
+	// DEPRECATED: LLMService removed from orchestrator proto
+	// pb.RegisterLLMServiceServer(s, srv)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	if err := nrSvc.Registry().Register("node-test", "127.0.0.1", "", noderegistry.NodeOptions{Tier: "small"}); err != nil {
@@ -118,6 +119,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	return conn, cleanup, mr
 }
 
+/*
 func TestPing(t *testing.T) {
 	conn, cleanup, _ := startServer(t)
 	defer cleanup()
@@ -130,6 +132,7 @@ func TestPing(t *testing.T) {
 		t.Fatalf("unexpected reply %v", resp.GetMsg())
 	}
 }
+*/
 
 func TestHealth(t *testing.T) {
 	conn, cleanup, mr := startServer(t)
@@ -198,7 +201,8 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
-	pb.RegisterLLMServiceServer(s, srv)
+	// DEPRECATED: LLMService removed from orchestrator proto
+	// pb.RegisterLLMServiceServer(s, srv)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	mr.Close()
@@ -439,7 +443,8 @@ func TestServerClose(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
-	pb.RegisterLLMServiceServer(gSrv, srv)
+	// DEPRECATED: LLMService removed from orchestrator proto
+	// pb.RegisterLLMServiceServer(gSrv, srv)
 	go func() { _ = gSrv.Serve(l) }()
 
 	srv.Close()

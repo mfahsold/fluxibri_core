@@ -1,4 +1,3 @@
-
 // SPDX-FileCopyrightText: 2025 The Fluxibri Authors
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -15,7 +14,12 @@ import (
 
 // BudgetCalculator computes available power budget based on energy signals
 type BudgetCalculator struct {
-	profileRegistry *PowerProfileRegistry
+	profileRegistry        *PowerProfileRegistry
+	SolarUsableRatio       float64
+	BatteryMinLevel        float64
+	BatteryDischargeRate   float64
+	GridCheapThreshold     float64
+	GridExpensiveThreshold float64
 }
 
 // NewBudgetCalculator creates a new calculator with power profiles

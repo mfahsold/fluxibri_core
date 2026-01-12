@@ -25,7 +25,7 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}
-	RequireLlamaLib(t)
+	// RequireLlamaLib(t) // Commented out - llama library archived
 	testhelpers.UnsetAliases(t)
 
 	repoRoot, err := filepath.Abs("..")

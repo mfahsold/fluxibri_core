@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
-	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 )
 
 // TestWarpBackendCreation tests Warp-Core backend creation and functionality

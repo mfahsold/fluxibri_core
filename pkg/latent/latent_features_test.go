@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
+	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
 	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 )
 
 func TestPanelBuilderIntegratesQuestionContextsAndStoresPanel(t *testing.T) {

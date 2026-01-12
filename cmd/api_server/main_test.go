@@ -34,19 +34,19 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// Combined stub for both LLMService (legacy) and Orchestrator (new)
+// Combined stub for Orchestrator (new)
 type llmStub struct {
-	pb.UnimplementedLLMServiceServer
 	pb.UnimplementedOrchestratorServer
 }
 
-func (llmStub) Generate(context.Context, *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-	return &pb.GenerateResponse{OutputText: "stub"}, nil
-}
+// DEPRECATED: LLMService removed
+// func (llmStub) Generate(context.Context, *pb.GenerateRequest) (*pb.GenerateResponse, error) {
+// 	return &pb.GenerateResponse{OutputText: "stub"}, nil
+// }
 
-func (llmStub) GenerateStream(*pb.GenerateRequest, pb.LLMService_GenerateStreamServer) error {
-	return nil
-}
+// func (llmStub) GenerateStream(*pb.GenerateRequest, pb.LLMService_GenerateStreamServer) error {
+// 	return nil
+// }
 
 // Orchestrator.Ask implementation: routes any query to generic response
 func (llmStub) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -70,34 +70,34 @@ func (llmStub) ConfirmWebResearch(ctx context.Context, req *pb.ConfirmWebResearc
 
 // Combined stub for streaming + orchestrator support
 type llmStreamStub struct {
-	pb.UnimplementedLLMServiceServer
 	pb.UnimplementedOrchestratorServer
 }
 
 var streamCalled int32
 
-func (llmStreamStub) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-	return &pb.GenerateResponse{OutputText: "unused"}, nil
-}
+// DEPRECATED: LLMService removed
+// func (llmStreamStub) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
+// 	return &pb.GenerateResponse{OutputText: "unused"}, nil
+// }
 
-func (llmStreamStub) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-	atomic.AddInt32(&streamCalled, 1)
-	// Emit two content chunks and then EOS
-	if err := stream.Send(&pb.GenerateResponse{OutputText: "Hi"}); err != nil {
-		return err
-	}
-	time.Sleep(20 * time.Millisecond)
-	if err := stream.Send(&pb.GenerateResponse{OutputText: "!"}); err != nil {
-		return err
-	}
-	time.Sleep(20 * time.Millisecond)
-	if err := stream.Send(&pb.GenerateResponse{Eos: true}); err != nil {
-		return err
-	}
-	// Keep the stream open briefly to allow client to consume
-	time.Sleep(20 * time.Millisecond)
-	return nil
-}
+// func (llmStreamStub) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
+// 	atomic.AddInt32(&streamCalled, 1)
+// 	// Emit two content chunks and then EOS
+// 	if err := stream.Send(&pb.GenerateResponse{OutputText: "Hi"}); err != nil {
+// 		return err
+// 	}
+// 	time.Sleep(20 * time.Millisecond)
+// 	if err := stream.Send(&pb.GenerateResponse{OutputText: "!"}); err != nil {
+// 		return err
+// 	}
+// 	time.Sleep(20 * time.Millisecond)
+// 	if err := stream.Send(&pb.GenerateResponse{Eos: true}); err != nil {
+// 		return err
+// 	}
+// 	// Keep the stream open briefly to allow client to consume
+// 	time.Sleep(20 * time.Millisecond)
+// 	return nil
+// }
 
 // Orchestrator.Ask implementation for streaming
 func (llmStreamStub) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -155,7 +155,8 @@ func startLLMStub(t *testing.T) (string, func()) {
 	}
 	gSrv := grpc.NewServer()
 	stub := llmStub{}
-	pb.RegisterLLMServiceServer(gSrv, stub)
+	// DEPRECATED: LLMService removed
+	// pb.RegisterLLMServiceServer(gSrv, stub)
 	pb.RegisterOrchestratorServer(gSrv, stub)
 	return lis.Addr().String(), serveGRPC(t, gSrv, lis)
 }
@@ -168,7 +169,8 @@ func startLLMStreamStub(t *testing.T) (string, func()) {
 	}
 	gSrv := grpc.NewServer()
 	stub := llmStreamStub{}
-	pb.RegisterLLMServiceServer(gSrv, stub)
+	// DEPRECATED: LLMService removed
+	// pb.RegisterLLMServiceServer(gSrv, stub)
 	pb.RegisterOrchestratorServer(gSrv, stub)
 	return lis.Addr().String(), serveGRPC(t, gSrv, lis)
 }
@@ -962,33 +964,33 @@ func TestRFC7807_EmptyMessages(t *testing.T) {
 
 // Mock server for testing context lifetime in streaming
 type slowStreamingServer struct {
-	pb.UnimplementedLLMServiceServer
 	pb.UnimplementedOrchestratorServer
 }
 
-func (s *slowStreamingServer) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-	return &pb.GenerateResponse{OutputText: "Hello World!"}, nil
-}
+// DEPRECATED: LLMService removed
+// func (s *slowStreamingServer) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
+// 	return &pb.GenerateResponse{OutputText: "Hello World!"}, nil
+// }
 
-func (s *slowStreamingServer) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-	// Simulate 3 tokens with delays: "Hello", " World", "!"
-	if err := stream.Send(&pb.GenerateResponse{OutputText: "Hello"}); err != nil {
-		return err
-	}
-	time.Sleep(100 * time.Millisecond)
+// func (s *slowStreamingServer) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
+// 	// Simulate 3 tokens with delays: "Hello", " World", "!"
+// 	if err := stream.Send(&pb.GenerateResponse{OutputText: "Hello"}); err != nil {
+// 		return err
+// 	}
+// 	time.Sleep(100 * time.Millisecond)
 
-	if err := stream.Send(&pb.GenerateResponse{OutputText: " World"}); err != nil {
-		return err
-	}
-	time.Sleep(100 * time.Millisecond)
+// 	if err := stream.Send(&pb.GenerateResponse{OutputText: " World"}); err != nil {
+// 		return err
+// 	}
+// 	time.Sleep(100 * time.Millisecond)
 
-	if err := stream.Send(&pb.GenerateResponse{OutputText: "!"}); err != nil {
-		return err
-	}
+// 	if err := stream.Send(&pb.GenerateResponse{OutputText: "!"}); err != nil {
+// 		return err
+// 	}
 
-	// Final EOS
-	return stream.Send(&pb.GenerateResponse{Eos: true})
-}
+// 	// Final EOS
+// 	return stream.Send(&pb.GenerateResponse{Eos: true})
+// }
 
 // Implement required interface methods
 func (s *slowStreamingServer) Ask(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
@@ -1011,7 +1013,8 @@ func startSlowStreamingStub(t *testing.T) (string, func()) {
 	}
 	gSrv := grpc.NewServer()
 	stub := &slowStreamingServer{}
-	pb.RegisterLLMServiceServer(gSrv, stub)
+	// DEPRECATED: LLMService removed
+	// pb.RegisterLLMServiceServer(gSrv, stub)
 	pb.RegisterOrchestratorServer(gSrv, stub)
 	return lis.Addr().String(), serveGRPC(t, gSrv, lis)
 }

@@ -62,7 +62,8 @@ func DetermineOrchestratorEndpoint(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("mdns orchestrator host: %w", err)
 	}
-	bestPort, err := entry.BestPort(port)
+	portInt, _ := strconv.Atoi(port) // Already validated above
+	bestPort, err := entry.BestPort(portInt)
 	if err != nil {
 		return "", fmt.Errorf("mdns orchestrator port: %w", err)
 	}

@@ -53,16 +53,9 @@ spec:
           env:
             - name: REGISTRY_HTTP_ADDR
               value: "0.0.0.0:5000"
-            - name: REGISTRY_HTTP_TLS_CERTIFICATE
-              value: "/certs/tls.crt"
-            - name: REGISTRY_HTTP_TLS_KEY
-              value: "/certs/tls.key"
           volumeMounts:
             - name: registry-storage
               mountPath: /var/lib/registry
-            - name: registry-tls
-              mountPath: /certs
-              readOnly: true
           resources:
             requests:
               cpu: 100m
@@ -84,7 +77,7 @@ spec:
               command:
                 - /bin/sh
                 - -c
-                - /bin/busybox wget --no-check-certificate -qO- https://127.0.0.1:5000/v2/ >/dev/null
+                - /bin/busybox wget -qO- http://127.0.0.1:5000/v2/ >/dev/null
             initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 5
@@ -94,7 +87,7 @@ spec:
               command:
                 - /bin/sh
                 - -c
-                - /bin/busybox wget --no-check-certificate -qO- https://127.0.0.1:5000/v2/ >/dev/null
+                - /bin/busybox wget -qO- http://127.0.0.1:5000/v2/ >/dev/null
             initialDelaySeconds: 5
             periodSeconds: 5
             timeoutSeconds: 3
@@ -103,9 +96,6 @@ spec:
         - name: registry-storage
           persistentVolumeClaim:
             claimName: registry-pvc
-        - name: registry-tls
-          secret:
-            secretName: registry-tls
 ---
 # Registry Service
 apiVersion: v1

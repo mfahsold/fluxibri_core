@@ -2,6 +2,10 @@ version: "2"
 
 run:
   timeout: 5m
+  skip-dirs:
+    - ^archive$
+    - ^third_party$
+    - ^site$
 
 linters:
   enable:

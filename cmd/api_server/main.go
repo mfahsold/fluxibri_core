@@ -1079,7 +1079,7 @@ func RunE() error {
 		}
 		if serviceRegistry != nil && serviceInstanceID != "" {
 			dCtx, cancel := context.WithTimeout(context.Background(), config.ServiceRegistryDiscoverTimeout())
-			if err := serviceRegistry.Deregister(dCtx, "api_server", serviceInstanceID); err != nil {
+			if err := serviceRegistry.Deregister(dCtx, discovery.Instance{Service: "api_server", ID: serviceInstanceID}); err != nil {
 				logging.Logger.Sugar().Warnw("service registry deregistration failed", "service", "api_server", "instance", serviceInstanceID, "error", err)
 			} else {
 				logging.Logger.Sugar().Infow("deregistered api_server service instance", "service", "api_server", "instance", serviceInstanceID)

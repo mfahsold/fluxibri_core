@@ -22,7 +22,7 @@ func TestPhiModelLoads(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup Test Environment")
-	RequireLlamaEnv(t)
+	// RequireLlamaEnv(t) // Commented out - llama library archived
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Skip("unable to resolve repository root")

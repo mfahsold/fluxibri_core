@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
+	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
 	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
-	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
 )
 
 const (

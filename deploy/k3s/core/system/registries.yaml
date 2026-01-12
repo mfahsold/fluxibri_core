@@ -1,11 +1,10 @@
 mirrors:
+  "10.43.105.169:5000":
+    endpoint:
+      - "http://10.43.105.169:5000"
   "192.168.1.12:5000":
     endpoint:
       - "http://192.168.1.12:5000"
   "localhost:5000":
     endpoint:
       - "http://192.168.1.12:5000"
-configs:
-  "192.168.1.12:5000":
-    tls:
-      insecure_skip_verify: true

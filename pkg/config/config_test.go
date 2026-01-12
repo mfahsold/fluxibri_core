@@ -395,7 +395,7 @@ func TestWebResearchOptionsDefaults(t *testing.T) {
 		os.Unsetenv("SEARXNG_FALLBACKS")
 	})
 	Load()
-	opts := WebResearchOptions()
+	opts := GetWebResearchOptions()
 	if opts.UserAgent == "" {
 		t.Fatal("user agent should have default")
 	}
@@ -451,7 +451,7 @@ func TestWebResearchOptionsOverrides(t *testing.T) {
 	t.Setenv("WEB_RESEARCH_ENABLE_PII_FILTER", "1")
 	t.Setenv("WEB_RESEARCH_ENABLE_MODERATION", "true")
 	Load()
-	opts := WebResearchOptions()
+	opts := GetWebResearchOptions()
 	if opts.UserAgent != "FluxiTest/0.1" {
 		t.Fatalf("user agent %s", opts.UserAgent)
 	}

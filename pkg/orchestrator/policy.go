@@ -7,7 +7,7 @@ package orchestrator
 import (
 	"strings"
 
-	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	sched "github.com/mfahsold/fluxibri_core/products/energy-scheduler/core/scheduler"
 )
 

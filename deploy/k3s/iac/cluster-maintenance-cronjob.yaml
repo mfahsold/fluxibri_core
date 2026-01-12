@@ -16,7 +16,7 @@ spec:
           serviceAccountName: cluster-maintenance-sa
           containers:
           - name: cluster-maintenance
-            image: 192.168.1.12:5000/fluxibri/cluster-maintenance:latest
+            image: 10.43.105.169:5000/fluxibri/cluster-maintenance:latest
             command:
             - /bin/bash
             - -c

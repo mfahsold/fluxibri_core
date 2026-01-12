@@ -129,11 +129,11 @@ func runInsertBenchmark(cfg BenchmarkConfig) (*BenchmarkResult, error) {
 
 		// Update PCA
 		if useFD {
-			if err := pcaFD.Update(emb); err != nil {
+			if _, err := pcaFD.Transform(emb); err != nil {
 				return nil, fmt.Errorf("pca update: %w", err)
 			}
 		} else {
-			if err := pcaOja.Update(emb); err != nil {
+			if _, err := pcaOja.Transform(emb); err != nil {
 				return nil, fmt.Errorf("pca update: %w", err)
 			}
 		}
@@ -179,7 +179,7 @@ func runInsertBenchmark(cfg BenchmarkConfig) (*BenchmarkResult, error) {
 	// Get stats
 	driftEvents := int64(0)
 	if useFD {
-		statsMap := pcaFD.Stats().(map[string]any)
+		statsMap := pcaFD.Stats()
 		if ojaStats, ok := statsMap["oja"].(warpstore.StreamingPCAStats); ok {
 			driftEvents = ojaStats.DriftEvents
 		}
@@ -235,9 +235,9 @@ func runQueryBenchmark(cfg BenchmarkConfig) (*BenchmarkResult, error) {
 		}
 		var err error
 		if useFD {
-			err = pcaFD.Update(corpus[i])
+			_, err = pcaFD.Transform(corpus[i])
 		} else {
-			err = pcaOja.Update(corpus[i])
+			_, err = pcaOja.Transform(corpus[i])
 		}
 		if err != nil {
 			return nil, fmt.Errorf("pca update: %w", err)

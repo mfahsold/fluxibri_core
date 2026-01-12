@@ -261,6 +261,29 @@ type LocalSearchConfig struct {
 	Port    int  `mapstructure:"port" validate:"min=1,max=65535" env:"SEARCH_ENDPOINT_PORT"`
 }
 
+// WebResearchOptions contains web research options derived from configuration
+type WebResearchOptions struct {
+	UserAgent             string
+	CacheTTL              time.Duration
+	MaxParallelFetches    int
+	MaxSnippetsPerRequest int
+	BraveEndpoint         string
+	BraveAPIKey           string
+	SearxEndpoint         string
+	SearxAPIKey           string
+	DomainAllowlist       []string
+	DomainDenylist        []string
+	EnablePIIFilter       bool
+	EnableModeration      bool
+	RerankProvider        string
+	RerankEndpoint        string
+	SearxFallbacks        []string
+	AllowRobotsBypass     bool
+	FreshnessDefault      string
+	DefaultLang           string
+	DefaultCountry        string
+}
+
 // BackendConfig represents a single inference backend configuration
 type BackendConfig struct {
 	Name                   string   `mapstructure:"name" yaml:"name" validate:"required"`

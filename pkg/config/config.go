@@ -2439,3 +2439,28 @@ func WorkerSmallBackend() string {
 func WorkerBigBackend() string {
 	return viper.GetString("WORKER_BIG_BACKEND")
 }
+
+// GetWebResearchOptions returns web research options from configuration
+func GetWebResearchOptions() WebResearchOptions {
+	return WebResearchOptions{
+		UserAgent:             viper.GetString("WEB_RESEARCH_USER_AGENT"),
+		CacheTTL:              viper.GetDuration("WEB_RESEARCH_CACHE_TTL"),
+		MaxParallelFetches:    viper.GetInt("WEB_RESEARCH_MAX_PARALLEL_FETCHES"),
+		MaxSnippetsPerRequest: viper.GetInt("WEB_RESEARCH_MAX_SNIPPETS"),
+		BraveEndpoint:         viper.GetString("BRAVE_ENDPOINT"),
+		BraveAPIKey:           viper.GetString("BRAVE_API_KEY"),
+		SearxEndpoint:         viper.GetString("SEARXNG_ENDPOINT"),
+		SearxAPIKey:           viper.GetString("SEARXNG_API_KEY"),
+		DomainAllowlist:       viper.GetStringSlice("WEB_RESEARCH_DOMAIN_ALLOWLIST"),
+		DomainDenylist:        viper.GetStringSlice("WEB_RESEARCH_DOMAIN_DENYLIST"),
+		EnablePIIFilter:       viper.GetBool("WEB_RESEARCH_ENABLE_PII_FILTER"),
+		EnableModeration:      viper.GetBool("WEB_RESEARCH_ENABLE_MODERATION"),
+		RerankProvider:        viper.GetString("WEB_RESEARCH_RERANK_PROVIDER"),
+		RerankEndpoint:        viper.GetString("WEB_RESEARCH_RERANK_ENDPOINT"),
+		SearxFallbacks:        viper.GetStringSlice("SEARXNG_FALLBACKS"),
+		AllowRobotsBypass:     viper.GetBool("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS"),
+		FreshnessDefault:      viper.GetString("WEB_RESEARCH_FRESHNESS_DEFAULT"),
+		DefaultLang:           viper.GetString("WEB_RESEARCH_DEFAULT_LANG"),
+		DefaultCountry:        viper.GetString("WEB_RESEARCH_DEFAULT_COUNTRY"),
+	}
+}

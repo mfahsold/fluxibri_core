@@ -162,24 +162,17 @@ docker push 192.168.1.12:30500/fluxibri/cluster-maintenance:latest
 - If push fails: Verify port-forward is running `netstat -tlnp | grep 5000`
 - Certificate issues: Registry cert includes all node IPs + localhost
 
-### 3c. Allow the Local HTTP Registry on Every Node
+### 3c. Configure HTTP Registry Access
 
-**Pattern:** Preload the canonical `registries.yaml`, then restart k3s services once per node.
+**Pattern:** Update registries.yaml for HTTP access, then restart k3s services.
 
-```bash
-# Install config on control-plane
-sudo install -D -m 0644 deploy/k3s/core/system/registries.yaml /etc/rancher/k3s/registries.yaml
-sudo systemctl restart k3s
+**For Internal Pod Access:**
+- Use ClusterIP: `10.43.105.169:5000/fluxibri/image:latest`
+- Configured via `deploy/k3s/core/system/registries.yaml`
 
-# Workers (including Jetson)
-sudo systemctl restart k3s-agent
-```
-
-**Why This Matters:**
-
-- ✅ Avoids `http: server gave HTTP response to HTTPS client` for 192.168.1.12:5000
-- ✅ Keeps BuildKit cache import/export working
-- ✅ Single source of truth: [deploy/k3s/core/system/registries.yaml](deploy/k3s/core/system/registries.yaml)
+**For External Access:**
+- Use NodePort: `192.168.1.12:5000/fluxibri/image:latest`
+- Port-forward for pushes when NodePort blocked
 
 **Automation:** Run the helper to push config + restart across all nodes:
 
@@ -187,17 +180,7 @@ sudo systemctl restart k3s-agent
 scripts/ops/push-registries.sh
 ```
 
-## Secure Registry & Distributed Exo Workflow
-
-### Trust the TLS registry
-- Run `deploy/k3s/registry-tls-secure/setup-registry-tls.sh` whenever you add a worker or rekey the cluster: it now executes a `python3` helper that rebuilds the CA, rewrites `/etc/rancher/k3s/registries.yaml`, pushes nft/iptables rules for both `tcp/5000` and NodePort `30500`, enforces `net.ipv4.ip_forward=1`, and re-applies an INPUT filter accept for `tcp/30500` before restarting K3s/docker so the NAT bridge stays in sync.
-- After the script runs, verify the NodePort proxy from both the control plane and a cluster pod (`curl -vk https://192.168.1.12:30500/v2/_catalog` locally and `kubectl run --rm -it curlimages/curl -- sh -c "curl -vk https://192.168.1.12:30500/v2/_catalog"` inside). Today the helper still reports a `jsonpath` validation warning and the `registry-test` pod timed out, and both the local `curl` and the pod command either hang on `Trying 192.168.1.12:30500` or immediately return `Connection refused`, so rerun the helper/watch the `nft chain ip filter INPUT` rule for `tcp/30500` after each reboot before declaring the registry ready.
-- While the helper rewrites the NAT rules, the TLS proxy still refuses connections because the registry pod never becomes Ready (readiness/liveness fail with `dial tcp <pod-ip>:5000: connect: connection refused`). That also prevents the ClusterIP (`https://10.43.105.169:5000/v2/_catalog`) from answering. Use `kubectl describe pod -n registry registry-<hash>` to capture the probe failures, inspect `kubectl logs -n registry registry-<hash> --previous` for TLS startup reports, and keep the status doc updated so the next dev sees the same blockers (`docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-02-01.md`).
-- The CA and certs live under `/etc/rancher/k3s/registry-tls/` on each node and are consumed by both containerd and the Docker CLI, so you do not need to manually copy them to every dev workstation.
-
-### Build & deploy Exo
-- Build the multi-arch Exo image the same way you build other services: `make -C deploy/k3s build-exo` (the Makefile orchestrates `docker buildx build` + push to `192.168.1.12:5000/exo:latest`).
-- Deploy the distributed/sharded inference stack via `make -C deploy/k3s deploy-exo` or `kubectl apply -k deploy/k3s/exo/`. Exo is gated by the secure registry plus the status page; check [docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md](../../docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md) before scaling the DaemonSet.
+**Full Registry Documentation:** See [AGENTS.md](../../AGENTS.md#🐳-registry-management-sota) for complete registry configuration and operations.
 - If Exo cannot pull the image, inspect kubelet events for TLS handshake failures (`x509: certificate signed by unknown authority` / `connect: connection refused`). Those same events explain why current `exo-node-*` pods remain in `ImagePullBackOff`.
 
 ### Running Exo services & accessing inference
@@ -524,5 +507,5 @@ kubectl scale deployment mcp-filesystem --replicas=2
 
 **Last Updated:** 2026-01-07  
 **Cluster:** 7 nodes (192.168.1.12 control-plane)  
-**Registry:** 192.168.1.12:5000 (HTTP)  
+**Registry:** 192.168.1.12:30500 (HTTP)  
 **Status:** ✅ Production-ready, kubectl working on all nodes

@@ -34,12 +34,12 @@ import (
 	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
 	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
 	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
-	"github.com/mfahsold/fluxibri_core/pkg/warpstore/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
@@ -50,7 +50,7 @@ import (
 
 	"github.com/spf13/viper"
 
-	honeybadgerpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger"
+	honeybadgerpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
 	"golang.org/x/term"
 
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
@@ -3798,15 +3798,12 @@ func RunE() error {
 				dest = args[1]
 			}
 			want, _ := cmd.Flags().GetString("sha256")
-			var progressFn func(int64, int64)
+			var progressFn func(float64)
 			if !quiet {
-				progressFn = func(n, total int64) {
-					if total > 0 {
-						pct := int(float64(n) * 100 / float64(total))
-						_, _ = fmt.Fprintf(os.Stdout, "\r%3d%%", pct)
-						if n >= total {
-							fmt.Println()
-						}
+				progressFn = func(pct float64) {
+					_, _ = fmt.Fprintf(os.Stdout, "\r%3.0f%%", pct)
+					if pct >= 100 {
+						fmt.Println()
 					}
 				}
 			}

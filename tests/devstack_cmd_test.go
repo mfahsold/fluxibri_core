@@ -26,7 +26,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}
-	RequireLlamaLib(t)
+	// RequireLlamaLib(t) // Commented out - llama library archived
 	repoRoot := config.RepoRoot()
 	testutil.AssertTrue(t, repoRoot != "", "repository root must resolve")
 	var err error
@@ -111,7 +111,7 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
 		t.Skip("devstack tests disabled")
 	}
-	RequireLlamaLib(t)
+	// RequireLlamaLib(t) // Commented out - llama library archived
 	repoRoot := config.RepoRoot()
 	testutil.AssertTrue(t, repoRoot != "", "repository root must resolve")
 	var err error

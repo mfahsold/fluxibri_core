@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Agent Guidelines (DRY/KISS/SOTA Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, state-of-the-art patterns"
-updated: 2026-01-06
+updated: 2026-01-11
 version: "2.0.0"
 ---
 
@@ -722,16 +722,39 @@ spec:
 
 ### Registry Configuration (Single Source)
 
+**HTTP Registry (January 2026):**
+- **External Access:** `192.168.1.12:5000` (NodePort, HTTP only)
+- **Internal Access:** `10.43.105.169:5000` (ClusterIP, for pod image pulls)
+- **Namespace:** `registry`
+- **Authentication:** None (trusted LAN)
+- **TLS:** Disabled (plain HTTP for simplicity)
+
 ```yaml
-# deploy/k3s/config-global.yaml
-registry:
-  host: "192.168.1.12"
-  port: 5000
-  url: "192.168.1.12:5000"
-  namespace: "registry"
-  images:
-    exo: "192.168.1.12:5000/exo"
-    montage: "192.168.1.12:5000/montage-ai"
+# deploy/k3s/core/system/registries.yaml (canonical config)
+mirrors:
+  "10.43.105.169:5000":    # ClusterIP for internal pulls
+    endpoint:
+      - "http://10.43.105.169:5000"
+  "192.168.1.12:5000":    # NodePort for external access
+    endpoint:
+      - "http://192.168.1.12:5000"
+  "localhost:5000":       # Port-forward access
+    endpoint:
+      - "http://192.168.1.12:5000"
+```
+
+### Image Reference Pattern (DRY)
+
+**For CronJobs & Internal Services:**
+```yaml
+# Use ClusterIP for reliable internal pulls
+image: 10.43.105.169:5000/fluxibri/cluster-maintenance:latest
+```
+
+**For External Builds/Pushes:**
+```yaml
+# Use NodePort for external access
+image: 192.168.1.12:5000/fluxibri/myapp:latest
 ```
 
 ### Common Operations
@@ -740,8 +763,13 @@ registry:
 # Status
 make registry-status
 
-# List images
-curl 192.168.1.12:5000/v2/_catalog | jq
+# List images (external)
+curl http://192.168.1.12:5000/v2/_catalog | jq
+
+# Push via port-forward (when NodePort blocked)
+kubectl port-forward -n registry deployment/registry 9999:5000 &
+docker tag myapp:latest localhost:9999/fluxibri/myapp:latest
+docker push localhost:9999/fluxibri/myapp:latest
 
 # Cleanup
 make registry-cleanup

@@ -44,7 +44,7 @@ Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here 
 ### Networking
 
 - **Control Plane:** 192.168.1.12:6443
-- **Registry:** 192.168.1.12:5000 (HTTP)
+- **Registry:** 192.168.1.12:30500 (HTTP)
 - **Load Balancer IPs:** 192.168.1.12, 192.168.1.15, 192.168.1.16, 192.168.1.17, 192.168.1.37
 - **Ingress Controller:** Traefik (LoadBalancer)
 - **DNS:** CoreDNS with resilient fallback configuration
