@@ -6,9 +6,9 @@ updated: 2026-01-05
 
 # K3s Cluster Hardening Guide
 
-**Status:** Production-Ready Implementation  
-**Cluster:** Fluxibri K3s v1.34.3+k3s1, 7 nodes, heterogeneous architecture  
-**Scope:** Security, resource management, compliance, observability  
+**Status:** Production-Ready Implementation
+**Cluster:** Fluxibri K3s v1.34.3+k3s1, 7 nodes, heterogeneous architecture
+**Scope:** Security, resource management, compliance, observability
 
 ---
 
@@ -22,12 +22,12 @@ This guide provides state-of-the-art security hardening for K3s clusters, specif
 
 ### Key Achievements
 
-✅ **Pod Security Standards** - Restricted policy enforced cluster-wide  
-✅ **Resource Quotas & Limits** - Fair resource sharing across namespaces  
-✅ **Network Policies** - Zero-trust networking with explicit allow rules  
-✅ **RBAC Least Privilege** - Service accounts scoped to minimum permissions  
-✅ **Audit Logging** - Comprehensive K3s API audit trail  
-✅ **Secrets Encryption** - etcd encryption at rest (AES-GCM)  
+✅ **Pod Security Standards** - Restricted policy enforced cluster-wide
+✅ **Resource Quotas & Limits** - Fair resource sharing across namespaces
+✅ **Network Policies** - Zero-trust networking with explicit allow rules
+✅ **RBAC Least Privilege** - Service accounts scoped to minimum permissions
+✅ **Audit Logging** - Comprehensive K3s API audit trail
+✅ **Secrets Encryption** - etcd encryption at rest (AES-GCM)
 
 ---
 
@@ -75,7 +75,7 @@ This guide provides state-of-the-art security hardening for K3s clusters, specif
 
 ### 1. Pod Security Standards (SOTA Replacement for PSPs)
 
-**What it does:**  
+**What it does:**
 Kubernetes-native policy framework replacing deprecated PodSecurityPolicies.
 Three levels: `privileged` (no restrictions), `baseline` (common exploits blocked), `restricted` (hardened).
 
@@ -114,10 +114,10 @@ kubectl run privileged-test --image=nginx --privileged  # Error: violates restri
 
 ### 2. Resource Quotas & Limit Ranges
 
-**What it does:**  
+**What it does:**
 Prevents resource exhaustion, noisy neighbor problems, and DoS attacks.
 
-**Resource Quotas:** Limit total namespace resource usage  
+**Resource Quotas:** Limit total namespace resource usage
 **Limit Ranges:** Set min/max and defaults per container/pod
 
 **Fluxibri Allocation (100% cluster = 83 CPU, 110 GB RAM):**
@@ -160,7 +160,7 @@ kubectl top pods -A --sort-by=memory
 
 ### 3. Network Policies (Zero-Trust)
 
-**What it does:**  
+**What it does:**
 Default-deny all traffic + explicit allow rules per workload.
 Prevents lateral movement, data exfiltration, and malicious pod-to-pod communication.
 
@@ -199,7 +199,7 @@ Ensure all critical communication paths have corresponding allow rules.
 
 ### 4. RBAC: Least Privilege Service Accounts
 
-**What it does:**  
+**What it does:**
 Limits what Kubernetes services can do via RBAC roles.
 Prevents privilege escalation if a service account is compromised.
 
@@ -239,7 +239,7 @@ kubectl --as=system:serviceaccount:flux-system:flux-system get secrets -A  # Sho
 
 ### 5. Audit Logging (Compliance & Forensics)
 
-**What it does:**  
+**What it does:**
 Logs all API server calls (who did what, when).
 Essential for compliance (GDPR, SOC 2), forensics, and security audits.
 
@@ -264,13 +264,13 @@ rules:
       - RequestReceived
     resources: ["secrets", "clusterroles", "clusterrolebindings"]
     namespaces: ["*"]
-  
+
   # Authentication failures
   - level: Metadata
     omitStages:
       - RequestReceived
     userGroups: ["system:unauthenticated"]
-  
+
   # All other requests: log at Metadata level
   - level: Metadata
     omitStages:
@@ -315,7 +315,7 @@ cat /var/log/k3s-audit.log | jq 'select(.user.username=="system:anonymous")'
 
 ### 6. Secrets Encryption at Rest
 
-**What it does:**  
+**What it does:**
 Encrypts secrets in etcd database using AES-GCM.
 Prevents anyone with etcd access from reading plaintext secrets.
 
@@ -376,7 +376,7 @@ kubectl get secret my-secret -o yaml  # Works normally
 
 ### 7. Admission Controllers (Future: Kyverno)
 
-**What it does:**  
+**What it does:**
 Validates/mutates resources before they're stored in etcd.
 Enforces organizational policies (registry whitelist, label requirements, etc.).
 
@@ -747,6 +747,6 @@ diff benchmark-20251015.json benchmark-20260105.json
 
 ---
 
-**Last Updated:** 2026-01-05  
-**Next Review:** 2026-02-05  
-**Owner:** Infrastructure Team  
+**Last Updated:** 2026-01-05
+**Next Review:** 2026-02-05
+**Owner:** Infrastructure Team

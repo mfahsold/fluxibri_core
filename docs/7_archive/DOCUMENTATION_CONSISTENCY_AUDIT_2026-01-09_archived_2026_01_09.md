@@ -155,7 +155,7 @@ kubectl get crd | grep servicemonitor
 9. (DOCUMENTATION_SUMMARY_2026-01-09.md - enthielt veraltete Zahlen)
 
 ### Zeilen geändert: ~50
-### Kritikalität: **HOCH** 
+### Kritikalität: **HOCH**
 - User-facing Docs (README, AGENTS) enthielten komplett falsche Cluster-Status
 - Quick Wins Roadmap behauptete "COMPLETED" für nicht-deployten Service (MCP Postgres)
 - Pod/Namespace-Zahlen um 50-75% falsch (44 vs. 88 pods)
@@ -221,7 +221,7 @@ Status: ✅ DEPLOYED (verified 2026-01-09 via kubectl)
 
 ---
 
-**Dokumentiert:** 2026-01-09  
-**Durchgeführt von:** GitHub Copilot (User-Request: Inkonsistenzen bereinigen)  
-**Methode:** Live kubectl verification + fuzzy grep search  
+**Dokumentiert:** 2026-01-09
+**Durchgeführt von:** GitHub Copilot (User-Request: Inkonsistenzen bereinigen)
+**Methode:** Live kubectl verification + fuzzy grep search
 **Status:** ✅ COMPLETED - Alle Inkonsistenzen korrigiert

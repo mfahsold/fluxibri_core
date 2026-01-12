@@ -6,8 +6,8 @@ updated: 2026-01-06
 
 # Fluxibri Quick Reference Card
 
-**Configuration:** `deploy/k3s/config-global.yaml` (SINGLE SOURCE OF TRUTH)  
-**Makefile:** `deploy/k3s/Makefile` (ALL OPERATIONS)  
+**Configuration:** `deploy/k3s/config-global.yaml` (SINGLE SOURCE OF TRUTH)
+**Makefile:** `deploy/k3s/Makefile` (ALL OPERATIONS)
 **Documentation:** `AGENTS.md` (CANONICAL GUIDE)
 
 ---
@@ -301,6 +301,6 @@ kubectl run debug --rm -it --image=alpine -- sh
 
 ---
 
-**Printed:** 2026-01-06  
-**Version:** DRY/KISS/SOTA Edition  
+**Printed:** 2026-01-06
+**Version:** DRY/KISS/SOTA Edition
 **Keep with:** `AGENTS.md`, `config-global.yaml`, `Makefile`

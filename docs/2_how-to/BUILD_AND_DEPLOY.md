@@ -6,8 +6,8 @@ updated: 2026-01-09
 
 # Build & Deployment Guide
 
-**Status:** ✅ Production-ready  
-**Audience:** Developers, DevOps, AI agents  
+**Status:** ✅ Production-ready
+**Audience:** Developers, DevOps, AI agents
 **Prerequisites:** kubectl access, Docker buildx
 
 ---
@@ -537,9 +537,9 @@ curl http://192.168.1.12:5000/v2/IMAGE/tags/list
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Status:** ✅ Production-ready  
-**Cluster:** 8 nodes (192.168.1.12 control-plane)  
-**Registry:** 192.168.1.12:5000 (HTTP)  
+**Last Updated:** 2026-01-09
+**Status:** ✅ Production-ready
+**Cluster:** 8 nodes (192.168.1.12 control-plane)
+**Registry:** 192.168.1.12:5000 (HTTP)
 
 **Next:** See [DX_Quick_Reference.md](DX_Quick_Reference.md) for advanced workflows

@@ -347,20 +347,20 @@ resources:
 
 ## FAQ
 
-**Q: Why not use Netbird mesh network?**  
+**Q: Why not use Netbird mesh network?**
 A: Exo's libp2p mDNS works natively in Kubernetes. Adding an overlay network is unnecessary complexity.
 
-**Q: Can I use this with external nodes (outside K3s)?**  
+**Q: Can I use this with external nodes (outside K3s)?**
 A: Yes, but you'll need to expose ports and provide manual peer list via `EXO_CLUSTER_PEERS`.
 
-**Q: How does this compare to KubeAI?**  
+**Q: How does this compare to KubeAI?**
 A: Exo is P2P distributed inference (sharding across nodes). KubeAI is centralized model serving. Different use cases.
 
-**Q: What about multi-architecture (ARM64 + AMD64)?**  
+**Q: What about multi-architecture (ARM64 + AMD64)?**
 A: StatefulSet works with heterogeneous clusters. Use `nodeSelector` or `affinity` to target specific architectures if needed.
 
 ---
 
-**Last Updated:** 2026-01-07  
-**Author:** Fluxibri AI Team  
+**Last Updated:** 2026-01-07
+**Author:** Fluxibri AI Team
 **Status:** Production-ready ✅

@@ -38,6 +38,6 @@ This file describes the canonical policy for archiving documentation so that the
 
 ---
 
-If you'd like, I can now:  
-- Move a selected set of obsolete files into `docs/7_archive/` (I recommend starting with the top referenced missing files), or  
+If you'd like, I can now:
+- Move a selected set of obsolete files into `docs/7_archive/` (I recommend starting with the top referenced missing files), or
 - Generate a short PR summary listing candidate files for archival and the proposed canonical destination for each.

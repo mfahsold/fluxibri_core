@@ -18,7 +18,7 @@ Currently, Exo supports automatic sharding only for models with `model.safetenso
 ## Acceptance Criteria
 
 - [ ] **Auto-Detect Topology:** Measure VRAM/RAM on all nodes + network latency matrix
-- [ ] **Partition Algorithm:** 
+- [ ] **Partition Algorithm:**
   - Input: Model size (layers), available nodes (capabilities manifest)
   - Output: Partition plan (e.g., layers 0-23 → Node A, 24-47 → Node B, 48-71 → Node C)
   - Constraint: Minimize cross-node traffic (group attention + MLP layers)

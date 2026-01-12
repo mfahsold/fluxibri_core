@@ -6,7 +6,7 @@ updated: 2026-01-09
 
 # MCP Server Deployment Status
 
-**Stand:** 2026-01-09 12:52 UTC  
+**Stand:** 2026-01-09 12:52 UTC
 **Cluster:** Fluxibri K3s (8 nodes, 192.168.1.12)
 
 ---
@@ -33,7 +33,7 @@ updated: 2026-01-09
 
 **Problem:** Pod auf Node `codeai-esprimo-q958` kann nicht starten:
 ```
-Warning  FailedMount  MountVolume.SetUp failed for volume "workspace" : 
+Warning  FailedMount  MountVolume.SetUp failed for volume "workspace" :
 hostPath type check failed: /home/codeai/fluxibri_core is not a directory
 ```
 
@@ -175,5 +175,5 @@ Bei Fragen/Problemen:
 
 ---
 
-**Deployment erfolgreich!** 🎉  
+**Deployment erfolgreich!** 🎉
 Devs können jetzt alle 5 MCP Server nutzen (fetch, git, searxng, router, sqlite).

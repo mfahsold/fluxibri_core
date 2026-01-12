@@ -86,7 +86,7 @@ missing, and provided a concrete implementation plan.
   **Architecture Docs**    ORCHESTRATOR_CONTROL_FLOW.md        800             ✅ Complete
 
   **Orchestration          ORCHESTRATION_CONTROL_DETAILED.md   600             ✅ Complete
-  Details**                                                                    
+  Details**
   ----------------------------------------------------------------------------------------------
 
 # ## ❌ What's Missing (Integration Gaps)
@@ -95,20 +95,20 @@ missing, and provided a concrete implementation plan.
   Gap              Current State        What's Needed                  File                                 Priority
   ---------------- -------------------- ------------------------------ ------------------------------------ -------------
   **HTTP Header    Headers not read     parseEnergyHeaders() function  cmd/api_server/main.go               🔴 HIGH
-  Parsing**                                                                                                 
+  Parsing**
 
   **Proto Fields** QueryRequest missing Add 4 fields (budget, mode,    proto/grpc_api.proto                 🔴 HIGH
-                   energy               sla, priority)                                                      
+                   energy               sla, priority)
 
   **Orchestrator   selectWorkerTier()   Extract energy from request →  pkg/orchestrator/server.go           🔴 HIGH
-  Integration**    ignores energy       pass to tier selection                                              
+  Integration**    ignores energy       pass to tier selection
 
   **Energy-Aware   Not implemented      selectWorkerTierWithEnergy()   pkg/orchestrator/server.go           🔴 HIGH
-  Tier Selection**                      function                                                            
+  Tier Selection**                      function
 
   **Cascade Energy Cascade doesn't      Pass energy options to         pkg/orchestrator/worker_cascade.go   🟡 MEDIUM
-  Control**        check budget         cascade, adjust confidence                                          
-                                        ceiling                                                             
+  Control**        check budget         cascade, adjust confidence
+                                        ceiling
   -----------------------------------------------------------------------------------------------------------------------
 
 # ## 📊 Current Architecture (What Works Today)
@@ -306,18 +306,18 @@ Follow `ENERGY_INTEGRATION_PLAN.md`:
   Need                Document                            Time
   ------------------- ----------------------------------- -------------------
   **Understand        ORCHESTRATION_CONTROL_DETAILED.md   15 min
-  control flow**                                          
+  control flow**
 
   **Understand        ORCHESTRATOR_CONTROL_FLOW.md        20 min
-  cascade**                                               
+  cascade**
 
   **Implement         ENERGY_INTEGRATION_PLAN.md          30 min + 6.5 hours
-  integration**                                           
+  integration**
 
   **HTTP standards**  Energy_API_Headers.md               10 min
 
   **Developer         Energy_Headers_Quick_Ref.md         5 min
-  copy-paste**                                            
+  copy-paste**
   ---------------------------------------------------------------------------
 
 ------------------------------------------------------------------------

@@ -69,7 +69,7 @@ CI/CD:
 
 **Goal:** Install Prometheus Operator + Prometheus + Grafana + Kepler
 
-**Why First:** 
+**Why First:**
 - Provides ServiceMonitor CRDs (required by Exo and other services)
 - Essential observability for debugging deployment issues
 - Kepler energy monitoring = sustainability core value
@@ -113,7 +113,7 @@ kubectl port-forward -n monitoring svc/prometheus-operator-grafana 3000:80
 # Visit http://localhost:3000 (admin/prom-operator)
 ```
 
-**Expected Result:** 
+**Expected Result:**
 - Prometheus scraping metrics from all nodes/pods
 - Grafana accessible with default dashboards
 - ServiceMonitor CRDs available for Exo deployment
@@ -716,7 +716,7 @@ kubectl rollout restart deployment/prometheus-operator-grafana -n monitoring
 
 ---
 
-**Created:** 2026-01-07  
-**Author:** Fluxibri DevOps  
-**Status:** Ready for execution (Day 1 start)  
+**Created:** 2026-01-07
+**Author:** Fluxibri DevOps
+**Status:** Ready for execution (Day 1 start)
 **Estimated Completion:** 2026-01-10 (3 days)

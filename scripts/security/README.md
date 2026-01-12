@@ -222,6 +222,6 @@ Use `./rotate-secrets.sh --dry-run` to test before production execution.
 
 ---
 
-**Maintainer:** Fluxibri Core Team  
-**Last Updated:** 2026-01-08  
+**Maintainer:** Fluxibri Core Team
+**Last Updated:** 2026-01-08
 **Status:** ✅ Production-ready

@@ -59,8 +59,8 @@ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
 
 **Supporting services**: Retriever (LanceDB), Kepler (Energy Monitoring), Netbird (Mesh Network), zrok (Public Ingress).
 
-**Cluster nodes** (Jan 2026 - HEALTHY): 
-- 1 Control Plane (Pi 5, 192.168.1.12) 
+**Cluster nodes** (Jan 2026 - HEALTHY):
+- 1 Control Plane (Pi 5, 192.168.1.12)
 - 8 Workers: x86 Desktop, x86 Laptop, x86-64 Desktop, GPU Station, Pi 5, Jetson Orin, AMD64 Worker, ThinkPad T14s
 - **Status:** 8 nodes total (all Ready), optimized for bare metal, full monitoring stack (~88 pods)
 - **Disk:** Peak 70% (Node 37), others <30% | **Memory:** 4.3GB cluster-wide | **CPU:** 38% baseline (expected)
@@ -83,10 +83,10 @@ make -C deploy/k3s dev-deploy
 ```
 
 **Quickstart checks:**
-✅ Prerequisites (docker, kubectl, make, git)  
-✅ Kubernetes access  
-✅ Registry CA trust  
-✅ Environment template  
+✅ Prerequisites (docker, kubectl, make, git)
+✅ Kubernetes access
+✅ Registry CA trust
+✅ Environment template
 ✅ Distributed builder setup
 
 See [Developer Onboarding](docs/2_how-to/dev/Developer_Onboarding.md) for details.

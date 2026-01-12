@@ -6,7 +6,7 @@ updated: 2026-01-08
 
 # Traefik Ingress Quick Start
 
-**Problem:** Your pod runs fine, but `app.fluxibri.lan` returns "no available server"  
+**Problem:** Your pod runs fine, but `app.fluxibri.lan` returns "no available server"
 **Solution:** Create an Ingress resource (2 minutes)
 
 ---
@@ -173,7 +173,7 @@ spec:
 
 ### ❌ Problem: "Connection refused"
 
-**Likely cause:** Service not exposed  
+**Likely cause:** Service not exposed
 **Fix:**
 
 ```bash
@@ -189,7 +189,7 @@ kubectl get pods -n <namespace>
 
 ### ❌ Problem: "503 Service Unavailable"
 
-**Likely cause:** Port mismatch or pod not ready  
+**Likely cause:** Port mismatch or pod not ready
 **Fix:**
 
 ```bash
@@ -205,7 +205,7 @@ kubectl describe ingress <ingress-name> -n <namespace>
 
 ### ❌ Problem: "no available server"
 
-**Likely cause:** Ingress rule exists but Traefik can't route  
+**Likely cause:** Ingress rule exists but Traefik can't route
 **Fix:**
 
 ```bash

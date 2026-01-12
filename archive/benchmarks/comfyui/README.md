@@ -39,7 +39,7 @@ Our benchmark scripts sent **simplified API requests** to test autoscaling, but 
    ```bash
    # Add to /etc/hosts:
    echo "192.168.1.13 comfyui.fluxibri.lan" | sudo tee -a /etc/hosts
-   
+
    # Open in browser:
    xdg-open http://192.168.1.13/
    # Or: http://comfyui.fluxibri.lan/
@@ -65,9 +65,9 @@ Our benchmark scripts sent **simplified API requests** to test autoscaling, but 
    ```bash
    # Copy from ComfyUI pod to local machine
    POD_NAME=$(kubectl get pods -n kubeai-system -l app=comfyui -o jsonpath='{.items[0].metadata.name}')
-   
+
    kubectl exec -n kubeai-system $POD_NAME -- ls -la /workspace/ComfyUI/output/
-   
+
    # Copy images to local directory
    kubectl cp kubeai-system/$POD_NAME:/workspace/ComfyUI/output/ \
      ./benchmark_results/comfyui/images/
@@ -165,9 +165,9 @@ This proves the infrastructure works end-to-end without requiring complex workfl
 
 ---
 
-**Summary:** 
+**Summary:**
 - ✅ KEDA autoscaling: **FULLY VALIDATED**
-- ✅ API responsiveness: **FULLY VALIDATED**  
+- ✅ API responsiveness: **FULLY VALIDATED**
 - ⚠️ Actual image generation: **REQUIRES MANUAL WORKFLOW EXECUTION VIA WEB UI**
 
 The infrastructure is production-ready for autoscaling. Image generation works but requires proper workflow setup through ComfyUI's web interface.

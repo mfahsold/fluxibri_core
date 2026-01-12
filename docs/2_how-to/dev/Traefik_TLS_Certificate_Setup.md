@@ -343,16 +343,16 @@ git add . && git commit -m "docs: Update TLS certificate after renewal (valid Ja
 
 ### Risks Mitigated
 
-✅ **Encrypted in transit** - TLS prevents man-in-the-middle attacks on LAN  
-✅ **Trusted network** - Self-signed acceptable for internal .lan domain  
-✅ **Private keys protected** - Stored in Kubernetes Secrets with RBAC  
-✅ **No external exposure** - .lan domain not routable externally  
+✅ **Encrypted in transit** - TLS prevents man-in-the-middle attacks on LAN
+✅ **Trusted network** - Self-signed acceptable for internal .lan domain
+✅ **Private keys protected** - Stored in Kubernetes Secrets with RBAC
+✅ **No external exposure** - .lan domain not routable externally
 
 ### Risks Remaining
 
-⚠️ **No certificate verification** - Self-signed, so client must trust issuer  
-⚠️ **Certificate revocation** - Manual renewal process (no OCSP)  
-⚠️ **Key rotation** - Requires manual intervention annually  
+⚠️ **No certificate verification** - Self-signed, so client must trust issuer
+⚠️ **Certificate revocation** - Manual renewal process (no OCSP)
+⚠️ **Key rotation** - Requires manual intervention annually
 
 ### Recommendations
 
@@ -436,7 +436,7 @@ certs/
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Next Review:** 2026-02-09  
-**Certificate Expiration:** Jan 9 2027  
+**Last Updated:** 2026-01-09
+**Next Review:** 2026-02-09
+**Certificate Expiration:** Jan 9 2027
 **Renewal Deadline:** Dec 9 2026

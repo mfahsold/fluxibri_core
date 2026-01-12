@@ -11,7 +11,7 @@ Core idea: A self-hosted, energy-aware AI stack built on K3s + **Exo** (distribu
 ## 1. Component Map
 
 - **Frontend/Automation:** Open WebUI (primary UI), n8n (workflows), optional ComfyUI (multimodal).
-- **API & Orchestration:** Fluxibri API server + orchestrator (routes OpenAI-compatible `/v1/*` via Exo).  
+- **API & Orchestration:** Fluxibri API server + orchestrator (routes OpenAI-compatible `/v1/*` via Exo).
 - **Inference:** **Exo** DaemonSet for distributed P2P inference across multi-GPU heterogeneous cluster (NVIDIA CUDA/ROCm, AMD ROCm, Qualcomm Adreno, Apple Metal).
 - **Models:** Shared `/models` RWX cache (NFS) with prefetch jobs; dynamic model availability per node.
 - **Retrieval:** LanceDB (in-process vector embeddings); roadmap to hybrid (dense + sparse) and contextual chunking; GraphRAG future.
@@ -30,14 +30,14 @@ Core idea: A self-hosted, energy-aware AI stack built on K3s + **Exo** (distribu
 
 ## 3. Dynamic Hardware & Model Availability
 
-- Nodes can join/leave; KubeAI/Orchestrator should refresh model availability per node.  
+- Nodes can join/leave; KubeAI/Orchestrator should refresh model availability per node.
 - Big-tier GPU models use scale-to-zero (`0→1→0`) to avoid idle VRAM burn; document operational pattern.
 - Shared cache prevents duplicate downloads; prefetch jobs warm `/models` before enabling deployments.
 
 ## 4. Energy-Aware Operation
 
-- Telemetry polls PV/battery/grid price (see `docs/2_how-to/ops/PV_Energy_Integration.md`).  
-- API server exposes `/api/v1/energy/status|stream`.  
+- Telemetry polls PV/battery/grid price (see `docs/2_how-to/ops/PV_Energy_Integration.md`).
+- API server exposes `/api/v1/energy/status|stream`.
 - Scheduler roadmap: annotate nodes with energy cost, delay batch jobs to green windows, and adjust big-tier scaling based on budget.
 
 ## 5. Current vs Roadmap

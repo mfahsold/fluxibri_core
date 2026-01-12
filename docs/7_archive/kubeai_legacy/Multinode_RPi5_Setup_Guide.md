@@ -6,8 +6,8 @@ updated: 2025-11-04
 
 # Multi-Node Deployment: Raspberry Pi 5 + Workers
 
-> **⚠️ SECURITY NOTE**: This guide contains **actual K3s join tokens and configuration** for development/testing.  
-> **CRITICAL**: Rotate all tokens, passwords, and keys before production deployment!  
+> **⚠️ SECURITY NOTE**: This guide contains **actual K3s join tokens and configuration** for development/testing.
+> **CRITICAL**: Rotate all tokens, passwords, and keys before production deployment!
 > See `docs/transfer.md` for current credentials (gitignored, not committed to public repos).
 
 ## 📚 Related Guides
@@ -671,7 +671,7 @@ ENABLE_EMBED_SERVER=0                                 # Don't run embed server o
 EOF
 ```
 
-**CRITICAL**: 
+**CRITICAL**:
 - Use **SAME** `REDIS_PASSWORD` as RPi5
 - Update `HF_TOKEN` with your actual token
 - Adjust paths to match your laptop home directory

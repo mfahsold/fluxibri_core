@@ -327,7 +327,7 @@ check "$node" "Python3 installed" "python3 --version && echo OK" "OK"
 
 ---
 
-**Last Updated**: 2026-01-05  
-**Maintainer**: Fluxibri Operations Team  
-**Status**: Production Ready  
+**Last Updated**: 2026-01-05
+**Maintainer**: Fluxibri Operations Team
+**Status**: Production Ready
 **Tested On**: 8 nodes (ARM64, AMD64, various Ubuntu/Debian versions)

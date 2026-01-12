@@ -398,12 +398,12 @@ func TestSelectWorker(t *testing.T) {
   Metric          Before          After         Improvement
   --------------- --------------- ------------- -------------------------
   Test duration   120+ seconds    0.02s         **6000×** faster
-                  (timeout)                     
+                  (timeout)
 
   Hangs           5 tests         0 tests       **100%** eliminated
 
   Resource usage  9 miniredis     1 instance    **89%** reduction
-                  instances                     
+                  instances
 
   Test isolation  ❌ Flaky        ✅ Reliable   **Stable**
   -----------------------------------------------------------------------

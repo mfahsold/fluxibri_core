@@ -208,7 +208,7 @@ Q: "What are privacy concerns with cloud AI services?"
 Requests:
   CPU: 50m
   Memory: 128Mi
-  
+
 Limits:
   CPU: 200m
   Memory: 512Mi
@@ -293,6 +293,6 @@ kubectl rollout restart deployment/mcp-searxng
 
 ---
 
-**Maintained by:** Fluxibri Core Team  
-**Status:** Production-ready  
+**Maintained by:** Fluxibri Core Team
+**Status:** Production-ready
 **Last Updated:** 2026-01-06

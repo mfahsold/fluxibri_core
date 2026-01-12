@@ -181,7 +181,7 @@ bash scripts/setup-developer-environment.sh
 # 6. Verifies cluster health
 ```
 
-**Time:** 5 minutes  
+**Time:** 5 minutes
 **Output:** `~/.fluxibri-dev-notes.md` (quick reference)
 
 ### `scripts/ops/setup-hetzner-backup.sh`
@@ -198,8 +198,8 @@ bash scripts/ops/setup-hetzner-backup.sh
 # 5. Tests backup procedure
 ```
 
-**Time:** 10 minutes  
-**Cost:** €5-7/month  
+**Time:** 10 minutes
+**Cost:** €5-7/month
 **Retention:** 10 days
 
 ---
@@ -280,6 +280,6 @@ kubectl rollout status deployment/myapp -n apps -w
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready ✅  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready ✅
 **Standards:** SOTA 2026 (K3s 1.34+, Kustomize, buildkit, GitOps)

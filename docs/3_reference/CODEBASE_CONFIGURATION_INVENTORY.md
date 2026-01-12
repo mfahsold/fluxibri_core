@@ -4,7 +4,7 @@ updated: 2026-01-09
 ---
 
 # Fluxibri Core - Comprehensive Configuration Inventory
-**Generated**: 2025-11-09  
+**Generated**: 2025-11-09
 **Scope**: Complete codebase analysis for Open WebUI, n8n, ComfyUI, KubeAI integration
 
 ---
@@ -241,7 +241,7 @@ open-webui:
 /home/codeai/fluxibri_core/deploy/k3s/n8n.yaml               (Complete K3s manifest)
 /home/codeai/fluxibri_core/.env.example                       (Lines 45-51)
 /home/codeai/fluxibri_core/.env                               (Lines 45-51)
-/home/codeai/fluxibri_core/.env.local                         (Lines 120-131) 
+/home/codeai/fluxibri_core/.env.local                         (Lines 120-131)
 docs/2_how-to/n8n_*.md              (3 guides)
 ```
 
@@ -378,21 +378,21 @@ ComfyUI Base URL: http://comfyui.kubeai-system.svc.cluster.local:8188
 ```bash
 KUBEAI_ENDPOINT=http://localhost:8080
 ```
-**Context**: Development default (Docker Compose single-host)  
+**Context**: Development default (Docker Compose single-host)
 **Issue**: Localhost unreachable from K3s pods
 
 #### Location 2: .env.local (Line 78)
 ```bash
 KUBEAI_ENDPOINT=https://kubeai.fluxibri.lan
 ```
-**Context**: K3s production (Ingress-based)  
+**Context**: K3s production (Ingress-based)
 **Issue**: Different from example, machine-specific
 
 #### Location 3: openwebui-config-seed.json (Line 6)
 ```json
 "base_url": "http://kubeai.kubeai-system.svc.cluster.local/openai/v1"
 ```
-**Context**: Declarative seed consumed by the Open WebUI Kustomize base  
+**Context**: Declarative seed consumed by the Open WebUI Kustomize base
 **Issue**: Cluster-local URL is correct for pods, but overlays should eventually template it from `environments/<env>/values.yaml`
 
 > Legacy note: `deploy/configs/open-webui-config.json` remains for docker-compose workflows but is no longer applied in K3s.
@@ -401,7 +401,7 @@ KUBEAI_ENDPOINT=https://kubeai.fluxibri.lan
 ```yaml
 OPENAI_API_BASE_URL: "http://api_server:8100/v1"
 ```
-**Context**: Phase 1 integration (direct to API server)  
+**Context**: Phase 1 integration (direct to API server)
 **Issue**: Bypasses KubeAI Gateway
 
 #### Location 5: Ingress Rules
@@ -409,7 +409,7 @@ OPENAI_API_BASE_URL: "http://api_server:8100/v1"
 # ingress-kubeai.yaml - Backend service: kubeai, port 80
 # ingress-openwebui.yaml - References kubeai.fluxibri.lan
 ```
-**Context**: Traefik routing rules  
+**Context**: Traefik routing rules
 **Issue**: Hard dependency on ingress
 
 ### Service Discovery Mechanism
@@ -479,5 +479,5 @@ docker-compose: Environment variables
 
 ---
 
-**Report generated**: 2025-11-09  
+**Report generated**: 2025-11-09
 **Updated**: 2025-11-17 (trimmed to KubeAI/Open WebUI/n8n/ComfyUI scope)

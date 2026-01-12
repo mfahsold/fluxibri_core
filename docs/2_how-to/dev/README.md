@@ -122,6 +122,6 @@ This README is the **single entry point** for developer workflows. Key points:
 
 ---
 
-**Last Updated:** 2026-01-08  
-**Maintainer:** Fluxibri Core Team  
+**Last Updated:** 2026-01-08
+**Maintainer:** Fluxibri Core Team
 **Status:** ✅ Production-ready

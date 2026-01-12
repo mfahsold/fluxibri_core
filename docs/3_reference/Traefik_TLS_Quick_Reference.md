@@ -286,12 +286,12 @@ kubectl rollout restart deployment/traefik -n kube-system
 
 ## Support
 
-**For setup issues:** See `Traefik_TLS_Certificate_Setup.md` Troubleshooting section  
-**For renewal help:** Use Annual Renewal steps above  
+**For setup issues:** See `Traefik_TLS_Certificate_Setup.md` Troubleshooting section
+**For renewal help:** Use Annual Renewal steps above
 **For emergencies:** Use Emergency Procedures section
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Certificate Valid Until:** Jan 9, 2027  
+**Last Updated:** 2026-01-09
+**Certificate Valid Until:** Jan 9, 2027
 **Next Renewal:** Dec 2026

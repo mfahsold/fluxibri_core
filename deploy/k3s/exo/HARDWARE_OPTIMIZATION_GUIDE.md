@@ -234,6 +234,6 @@ time curl -s http://<node-ip>:52415/v1/chat/completions \
 
 ---
 
-**Last Updated:** 2026-01-05  
-**Status:** Jetson optimal, Snapdragon needs QCOM patch  
+**Last Updated:** 2026-01-05
+**Status:** Jetson optimal, Snapdragon needs QCOM patch
 **Next Action:** Apply Kustomize patches and benchmark

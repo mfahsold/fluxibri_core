@@ -86,7 +86,7 @@ spacing for hierarchy.
                                                    footnotes
 
      Code Noto Sans                 0.875      400 Inline code and blocks
-          Mono/Roboto                              
+          Mono/Roboto
   ---------------------------------------------------------------------------
 
 Responsive note: On small screens, step headings down by one interval

@@ -231,7 +231,7 @@ kubectl get pods -n kubeai-system | grep qwen
 
 **After routing** (60% simple, 20% code, 20% complex):
 - 600 × 7B × 150 = 630K
-- 200 × 7B × 200 = 280K  
+- 200 × 7B × 200 = 280K
 - 200 × 14B × 300 = 840K
 - **Total: 1.75M token-params (37% reduction)**
 

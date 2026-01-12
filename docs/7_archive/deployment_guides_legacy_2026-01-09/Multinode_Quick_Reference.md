@@ -6,7 +6,7 @@ updated: 2025-11-04
 
 # Multi-Node Quick Reference Card
 
-> **⚠️ DEVELOPMENT CREDENTIALS**: This guide contains actual K3s tokens and configuration.  
+> **⚠️ DEVELOPMENT CREDENTIALS**: This guide contains actual K3s tokens and configuration.
 > **CRITICAL**: Rotate all credentials before production! See [docs/transfer.md](../../transfer.md).
 
 ## Network Topology (Current Setup - 2025-11-04)

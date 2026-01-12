@@ -12,7 +12,7 @@ updated: 2026-01-09
 Aufträge gehen bei TransLog über folgende Kanäle ein:
 
 1. **Email** (disposition@translog-erfurt.de) - 60% der Aufträge
-2. **Telefon** (+49 361 555 7891) - 30% der Aufträge  
+2. **Telefon** (+49 361 555 7891) - 30% der Aufträge
 3. **Kundenportal** (für Rahmenvertrags-Kunden) - 10% der Aufträge
 
 **Reaktionszeiten**:
@@ -47,10 +47,10 @@ Vor Auftragsannahme MUSS geprüft werden:
 
 **Tagesablauf Disposition**:
 
-07:00 - 08:00: Kontrolle laufender Touren, Statusupdates der Fahrer  
-08:00 - 12:00: Planung neuer Aufträge, Angebotserstellung  
-12:00 - 13:00: Mittagspause (besetzt durch Springer)  
-13:00 - 16:00: Tourenoptimierung für Folgetag, Kundenabstimmung  
+07:00 - 08:00: Kontrolle laufender Touren, Statusupdates der Fahrer
+08:00 - 12:00: Planung neuer Aufträge, Angebotserstellung
+12:00 - 13:00: Mittagspause (besetzt durch Springer)
+13:00 - 16:00: Tourenoptimierung für Folgetag, Kundenabstimmung
 16:00 - 17:00: Reporting, Übergabe an Spätschicht (falls erforderlich)
 
 ### 3.4 Kommunikation mit Fahrern
@@ -115,7 +115,7 @@ ing bei Besonderheiten
 
 **Temperaturbereiche**:
 - Standard: +15°C bis +25°C
-- Kühlware: +2°C bis +8°C  
+- Kühlware: +2°C bis +8°C
 - Raumtemperatur, kontrolliert: +15°C bis +25°C
 
 ### 4.2 Gefahrgut (ADR)

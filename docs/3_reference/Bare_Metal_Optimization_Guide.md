@@ -82,7 +82,7 @@ kubectl get pods -n kube-system -o wide
 kube-apiserver-arg:
   - "max-requests-inflight=500"        # Up from default 400
   - "max-mutating-requests-inflight=250"  # Up from default 200
-  
+
 etcd-arg:
   - "quota-backend-bytes=8589934592"   # 8GB (up from default 2GB)
   - "auto-compaction-retention=1h"     # Aggressive cleanup
@@ -157,7 +157,7 @@ net.ipv4.tcp_keepalive_intvl=15
 ```toml
 [plugins."io.containerd.grpc.v1.cri"]
   discard_unpacked_layers = true  # Free disk space
-  
+
 [plugins."io.containerd.monitor.cgroups"]
   no_prometheus_metrics = false   # Enable for monitoring
 ```

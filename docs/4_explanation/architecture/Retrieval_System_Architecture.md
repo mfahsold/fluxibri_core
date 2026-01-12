@@ -414,27 +414,27 @@ recall, 5-15W power
   Component       SPOF Type    Impact         Probability    Mitigation         Priority
   --------------- ------------ -------------- -------------- ------------------ ----------
   **Retriever     Service      No local       Medium         Multi-instance +   **P0**
-  (9001)**                     knowledge,                    HAProxy            
-                               web-only                                         
-                               fallback                                         
+  (9001)**                     knowledge,                    HAProxy
+                               web-only
+                               fallback
 
   **Redis         Data Store   Session loss,  High           Redis Sentinel (3+ **P0**
-  (6379)**                     job queue                     nodes)             
-                               failure                                          
+  (6379)**                     job queue                     nodes)
+                               failure
 
   **Embed Server  Service      No query       Medium         Fallback embed     **P1**
-  (8095)**                     embeddings,                   endpoint           
-                               retrieval                                        
-                               fails                                            
+  (8095)**                     embeddings,                   endpoint
+                               retrieval
+                               fails
 
   **Web           External API No web         Low            Multi-provider     **P2**
-  Research**                   augmentation                  (SearxNG + Brave)  
-                               (graceful)                                       
+  Research**                   augmentation                  (SearxNG + Brave)
+                               (graceful)
 
   **Reranking**   Service      Quality        Low            Multi-provider     **P2**
-                               degradation                   fallback           
-                               (overlap                                         
-                               fallback)                                        
+                               degradation                   fallback
+                               (overlap
+                               fallback)
   ----------------------------------------------------------------------------------------
 
 ------------------------------------------------------------------------
@@ -742,8 +742,8 @@ failure) - **Graceful**: Yes (still generates answer)
   Effectiveness**                                                                  (arXiv:1911.04683)
 
   **Reranking Quality       reranking_position_delta_total{direction}   improved   \-
-  Delta**                                                               \>         
-                                                                        degraded   
+  Delta**                                                               \>
+                                                                        degraded
 
   **Reranking Latency**     reranking_duration_seconds{provider}        \<200ms    \-
 
@@ -754,13 +754,13 @@ failure) - **Graceful**: Yes (still generates answer)
   **Relevance Score**       retrieval_relevance_score{source}           Mean \>0.6 \-
 
   **Citation Utilization**  answer_citations_total{source}              \>50%      \-
-                                                                        usage      
+                                                                        usage
 
   **Self-RAG Accuracy**     selfrag_skip_retrieval_total{query_type}    \>90%      Self-RAG
                                                                         correct    (arXiv:2310.11511)
 
   **Reranking Score         reranking_score_delta                       +0.1-0.3   \-
-  Improvement**                                                                    
+  Improvement**
   --------------------------------------------------------------------------------------------------------
 
 **Coverage**: 11 metrics cover 95% of quality dimensions (precision,

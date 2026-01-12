@@ -296,6 +296,6 @@ Add completion timestamp and references.
 
 ---
 
-**Owner:** AI Agent  
-**Status:** CREATED (2026-01-07)  
+**Owner:** AI Agent
+**Status:** CREATED (2026-01-07)
 **Next Review:** After token generation is complete

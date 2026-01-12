@@ -138,7 +138,7 @@ kubectl get ingress montage-ai -n montage-ai -o yaml | grep -A 5 "status"
 
 ### Service Port Mismatch
 
-**Symptom:** Connection refused  
+**Symptom:** Connection refused
 **Fix:** Verify service port matches Ingress backend port
 
 ```bash
@@ -148,7 +148,7 @@ kubectl get svc montage-ai -n montage-ai -o jsonpath='{.spec.ports[0].targetPort
 
 ### DNS Not Resolving
 
-**Symptom:** curl: Could not resolve host montage-ai.fluxibri.lan  
+**Symptom:** curl: Could not resolve host montage-ai.fluxibri.lan
 **Fix:** Add to `/etc/hosts` (on your local machine):
 
 ```bash
@@ -158,7 +158,7 @@ echo "192.168.1.12 montage-ai.fluxibri.lan" >> /etc/hosts
 
 ### HTTPS Certificate Error
 
-**Symptom:** `curl: (60) SSL certificate problem`  
+**Symptom:** `curl: (60) SSL certificate problem`
 **Fix (Testing Only):** Skip certificate verification
 
 ```bash
@@ -198,6 +198,6 @@ kubectl edit ingress montage-ai -n montage-ai
 
 ---
 
-**Status:** Production-ready  
-**Tested:** 2026-01-08 on 7-node K3s cluster  
+**Status:** Production-ready
+**Tested:** 2026-01-08 on 7-node K3s cluster
 **Support:** Check Traefik logs if issues: `kubectl logs -n kube-system deployment/traefik -f`

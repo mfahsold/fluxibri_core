@@ -98,7 +98,7 @@ The Creative Director understands natural language and maps it to editing parame
 ### Direct Style Keywords (Instant - no LLM needed)
 ```bash
 "Edit like Hitchcock"           → hitchcock template
-"Fast MTV style"                → mtv template  
+"Fast MTV style"                → mtv template
 "Wes Anderson whimsical"        → wes_anderson template
 "Documentary realism"           → documentary template
 "Michael Bay action"            → action template

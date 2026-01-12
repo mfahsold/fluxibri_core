@@ -317,5 +317,5 @@ kubectl logs -f daemonset/exo  # Exo logs
 
 ---
 
-**Last updated:** 2026-01-08  
+**Last updated:** 2026-01-08
 **Master index for all operations** - If something's missing, [file an issue](https://github.com/mfahsold/fluxibri_core/issues/new)!

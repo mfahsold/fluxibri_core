@@ -12,10 +12,10 @@ updated: 2026-01-08
 
 ## 🎯 What You'll Achieve
 
-✅ Monitor solar panel output in real-time  
-✅ Track battery state of charge (SoC)  
-✅ Schedule workloads based on available solar power  
-✅ Visualize energy usage per pod (via Kepler)  
+✅ Monitor solar panel output in real-time
+✅ Track battery state of charge (SoC)
+✅ Schedule workloads based on available solar power
+✅ Visualize energy usage per pod (via Kepler)
 ✅ Create Grafana dashboards for energy analytics
 
 ---
@@ -150,10 +150,10 @@ data:
         try:
             resp = requests.get(f"http://{POWERWALL_IP}/api/meters/aggregates", timeout=5)
             data = resp.json()
-            
+
             pv_power.set(data['solar']['instant_power'])
             grid_power.set(data['site']['instant_power'])
-            
+
             resp_soc = requests.get(f"http://{POWERWALL_IP}/api/system_status/soc", timeout=5)
             battery_soc.set(resp_soc.json()['percentage'])
         except Exception as e:
@@ -226,7 +226,7 @@ data:
       - targets: ['pv-exporter.monitoring.svc:9602']
         labels:
           source: 'pv-system'
-    
+
     - job_name: 'kepler'
       kubernetes_sd_configs:
       - role: pod
@@ -548,5 +548,5 @@ kubectl port-forward -n monitoring svc/prometheus-k8s 9090:9090
 
 ---
 
-**Last updated:** 2026-01-08  
+**Last updated:** 2026-01-08
 **PV energy integration for sustainable AI** - For architecture context, see [Energy Efficiency Design](../../4_explanation/Energy_Efficiency_Design.md)

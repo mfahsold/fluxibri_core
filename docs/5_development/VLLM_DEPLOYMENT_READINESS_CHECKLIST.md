@@ -6,8 +6,8 @@ updated: 2026-01-08
 
 # vLLM Multi-Arch Deployment Readiness Checklist
 
-**Status:** Build in progress (ETA 15-25 min remaining)  
-**Target Model:** TinyLlama-1.1B-Chat-v1.0  
+**Status:** Build in progress (ETA 15-25 min remaining)
+**Target Model:** TinyLlama-1.1B-Chat-v1.0
 **Target Nodes:** 3 heterogeneous (AMD64 ROCm, ARM64 Jetson CUDA, ARM64 T14s CPU-only)
 
 ---
@@ -390,6 +390,6 @@ kubectl apply -f deploy/k3s/exo/vllm-statefulset.yaml.backup
 
 ---
 
-**Next Step:** Monitor build completion, then proceed with deployment.  
+**Next Step:** Monitor build completion, then proceed with deployment.
 **Estimated Time to Full Operational:** ~45 min (build) + 10 min (deployment + validation) = 55 min total
 

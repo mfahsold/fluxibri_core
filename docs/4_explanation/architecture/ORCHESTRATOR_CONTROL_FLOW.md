@@ -709,7 +709,7 @@ message CompletionResponse {
                                                 Complexity                            reasoning
 
   Confidence       answer_quality.go            Response text     confidence          Assess quality
-  Measurement                                                     \[0.0-1.0\]         
+  Measurement                                                     \[0.0-1.0\]
 
   Escalation       worker_cascade.go            confidence +      escalate? (bool)    Decide if
   Decision                                      threshold                             higher tier

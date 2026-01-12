@@ -282,12 +282,12 @@ args:
   - --device=cpu              # Force CPU backend (critical!)
   - --dtype=float16           # FP16 precision (faster than FP32 on modern CPUs)
   - --enforce-eager           # Disable CUDA graph (not available on CPU)
-  
+
   # Performance tuning
   - --max-model-len=2048      # Context window (lower = less RAM, faster)
   - --max-num-seqs=4          # Batch size (4-8 for CPU, higher = more latency)
   - --block-size=16           # KV cache block size (default 16)
-  
+
   # Model loading
   - --trust-remote-code       # Allow custom HF model code (needed for some models)
   - --download-dir=/models    # Model cache directory (persistent volume recommended)

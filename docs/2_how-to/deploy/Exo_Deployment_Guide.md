@@ -6,7 +6,7 @@ updated: 2026-01-08
 
 # Exo Deployment Guide (K3s)
 
-> **📖 For comprehensive vLLM vs. Exo comparison and decision guidance, see [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md).**  
+> **📖 For comprehensive vLLM vs. Exo comparison and decision guidance, see [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md).**
 > This guide focuses on Exo build/deployment operations.
 
 This guide covers image builds, updating Kubernetes DaemonSets, health checks, and common troubleshooting for the Exo distributed inference stack.

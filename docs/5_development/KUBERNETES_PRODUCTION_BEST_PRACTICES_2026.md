@@ -81,7 +81,7 @@ spec:
   containers:
   - name: app
     image: myapp:1.0.0
-    
+
     # Restart pod if health check fails
     livenessProbe:
       httpGet:
@@ -91,7 +91,7 @@ spec:
       periodSeconds: 10
       failureThreshold: 3
       timeoutSeconds: 5
-    
+
     # Don't send traffic until ready
     readinessProbe:
       httpGet:
@@ -101,7 +101,7 @@ spec:
       periodSeconds: 5
       failureThreshold: 2
       timeoutSeconds: 3
-    
+
     # Give app time to start before liveness checks
     startupProbe:
       httpGet:
@@ -139,7 +139,7 @@ spec:
         add:
         - NET_BIND_SERVICE  # Only if needed
       readOnlyRootFilesystem: true
-    
+
     # ✅ Writable tmpfs for application
     volumeMounts:
     - name: tmp
@@ -229,7 +229,7 @@ spec:
       annotations:
         summary: "High error rate (>5%)"
         runbook_url: "https://wiki.company.com/runbooks/high-error-rate"
-    
+
     - alert: PodRestarting
       expr: rate(kube_pod_container_status_restarts_total[1h]) > 0
       for: 10m
@@ -582,6 +582,6 @@ kubectl describe node <node-name> | grep -A 20 "Allocated resources"
 
 ---
 
-**Last Updated:** 2026-01-08  
-**Source:** Kubernetes official docs + Fluxibri lessons learned  
+**Last Updated:** 2026-01-08
+**Source:** Kubernetes official docs + Fluxibri lessons learned
 **Status:** Production-ready patterns

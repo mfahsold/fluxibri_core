@@ -41,7 +41,7 @@ und optimiert die Verarbeitung entsprechend.
 🔍 Fluxibri Video Editor - GPU Capability Check
 
 === DRI Devices ===
-   Found: by-path card1 renderD128 
+   Found: by-path card1 renderD128
 
 === Vulkan Check ===
    ✅ GPU: Adreno X1-85

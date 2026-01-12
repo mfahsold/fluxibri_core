@@ -166,7 +166,7 @@ Der Fluxibri K3s Cluster wurde auf State-of-the-Art (SOTA) Best Practices für O
 ./scripts/ops/apply_os_optimizations.sh
 
 # 4. Reboot (nach Bestätigung)
-for ip in 192.168.1.{12,16,15,37,157,237,17}; do 
+for ip in 192.168.1.{12,16,15,37,157,237,17}; do
     ssh codeai@$ip 'sudo reboot'
 done
 ```

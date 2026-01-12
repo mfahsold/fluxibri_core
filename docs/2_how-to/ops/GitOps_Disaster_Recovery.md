@@ -39,7 +39,7 @@ deploy/k3s/
 ## What's NOT in Git (Needs Backup)
 
 ### 1. Secrets (15 total)
-**Backup:** Daily export to encrypted file  
+**Backup:** Daily export to encrypted file
 **Recovery Time:** 5 minutes (restore from backup)
 
 ```bash
@@ -51,7 +51,7 @@ kubectl apply -f /backups/secrets-20260106.yaml
 ```
 
 ### 2. Registry Images (60Gi)
-**Backup:** Optional (can rebuild from source)  
+**Backup:** Optional (can rebuild from source)
 **Recovery Time:** 2 hours (rebuild multi-arch images)
 
 **Option A: No Backup (Rebuild from Source)**
@@ -70,12 +70,12 @@ kubectl exec -n registry deployment/registry -- \
 ```
 
 ### 3. Prometheus Metrics (30Gi)
-**Backup:** None (ephemeral, rebuild over time)  
-**Recovery Time:** 0 (start fresh)  
+**Backup:** None (ephemeral, rebuild over time)
+**Recovery Time:** 0 (start fresh)
 **Data Loss:** Acceptable (metrics rebuild over 15 days)
 
 ### 4. Grafana Dashboards (5Gi)
-**Backup:** Export to Git (RECOMMENDED)  
+**Backup:** Export to Git (RECOMMENDED)
 **Recovery Time:** 5 minutes
 
 ```bash
@@ -89,7 +89,7 @@ git push
 ```
 
 ### 5. Netbird VPN State (5Gi)
-**Backup:** Database dump  
+**Backup:** Database dump
 **Recovery Time:** 10 minutes
 
 ```bash
@@ -232,22 +232,22 @@ kubectl logs -n kube-system job/secrets-backup-<timestamp>
 ## What We Don't Back Up (By Design)
 
 ### 1. Prometheus Metrics (30Gi)
-**Reason:** Ephemeral, rebuilds over time  
-**Acceptable Loss:** 15 days of metrics history  
+**Reason:** Ephemeral, rebuilds over time
+**Acceptable Loss:** 15 days of metrics history
 **Recovery:** Fresh Prometheus starts scraping immediately
 
 ### 2. Loki Logs (10Gi)
-**Reason:** Logs are for troubleshooting, not long-term storage  
-**Acceptable Loss:** 7 days of logs  
+**Reason:** Logs are for troubleshooting, not long-term storage
+**Acceptable Loss:** 7 days of logs
 **Recovery:** Promtail restarts log collection
 
 ### 3. Pod State, Node Registrations
-**Reason:** Kubernetes manages this automatically  
+**Reason:** Kubernetes manages this automatically
 **Acceptable Loss:** None (auto-recovery)
 
 ### 4. Container Images (60Gi)
-**Reason:** Rebuildable from Git in 2 hours  
-**Acceptable Loss:** Build time  
+**Reason:** Rebuildable from Git in 2 hours
+**Acceptable Loss:** Build time
 **Alternative:** Backup registry PVC if rebuild time unacceptable
 
 ---
@@ -305,11 +305,11 @@ Cons: Egress costs, complexity
 
 ## Key Insights (GitOps Approach)
 
-✅ **Cluster is disposable** - Full rebuild in 60 minutes  
-✅ **Git is source of truth** - 95% of cluster config  
-✅ **Minimal backup footprint** - Only 15 secrets + optional PVCs  
-✅ **Fast recovery** - No massive etcd restores  
-✅ **Testable** - DR drills don't affect production  
+✅ **Cluster is disposable** - Full rebuild in 60 minutes
+✅ **Git is source of truth** - 95% of cluster config
+✅ **Minimal backup footprint** - Only 15 secrets + optional PVCs
+✅ **Fast recovery** - No massive etcd restores
+✅ **Testable** - DR drills don't affect production
 
 ❌ **Don't backup:**
 - Deployments, Services, Ingress (in Git)
@@ -350,15 +350,15 @@ Cons: Egress costs, complexity
 
 ## Emergency Contacts
 
-**Cluster Admin:** codeai@fluxibri.lan  
-**Git Repository:** https://github.com/yourorg/fluxibri_core (private)  
-**Backup Location:** /var/backups/fluxibri/ (control plane node)  
+**Cluster Admin:** codeai@fluxibri.lan
+**Git Repository:** https://github.com/yourorg/fluxibri_core (private)
+**Backup Location:** /var/backups/fluxibri/ (control plane node)
 
-**Recovery Hotline:** Document this internally  
+**Recovery Hotline:** Document this internally
 **Escalation:** Document your escalation path
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Tested:** Not yet (schedule first DR drill)  
+**Last Updated:** 2026-01-06
+**Tested:** Not yet (schedule first DR drill)
 **Next Review:** 2026-02-06

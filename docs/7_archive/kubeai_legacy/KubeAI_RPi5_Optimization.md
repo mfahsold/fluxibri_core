@@ -6,7 +6,7 @@ updated: 2025-11-04
 
 This guide documents best practices for preparing a Raspberry Pi 5 (16 GB RAM) as a CPU worker within the Fluxibri/KubeAI stack. The focus is on reliable inference for quantized 7 B models (e.g., Mistral, Qwen) and consistent integration with the existing automation and monitoring profiles.
 
-> **Note**  
+> **Note**
 > These steps assume SSH access with sudo privileges. Always back up your configuration before applying kernel or firmware updates.
 
 ## 1. Base System Preparation

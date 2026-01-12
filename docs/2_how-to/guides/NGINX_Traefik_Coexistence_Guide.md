@@ -49,8 +49,8 @@ spec:
 
 ### 1. Traefik Ingress (Pre-Existing)
 
-**Service Type**: NodePort  
-**Ports**: HTTP=30551, HTTPS=31838  
+**Service Type**: NodePort
+**Ports**: HTTP=30551, HTTPS=31838
 **IngressClass**: `traefik`
 
 ```bash
@@ -61,9 +61,9 @@ kubectl get svc -n kube-system traefik
 
 ### 2. NGINX Ingress (New Installation)
 
-**Service Type**: LoadBalancer  
-**External IP**: 192.168.1.12 (shared with Traefik)  
-**Ports**: HTTP=80→31200, HTTPS=443→30832  
+**Service Type**: LoadBalancer
+**External IP**: 192.168.1.12 (shared with Traefik)
+**Ports**: HTTP=80→31200, HTTPS=443→30832
 **IngressClass**: `nginx`
 
 **Installation** (Helm):
@@ -488,6 +488,6 @@ If Traefik adds ExternalName support in the future, migration is straightforward
 
 ---
 
-**Document Status**: Production  
-**Last Updated**: 2025-11-13  
+**Document Status**: Production
+**Last Updated**: 2025-11-13
 **Maintainer**: Fluxibri Infrastructure Team

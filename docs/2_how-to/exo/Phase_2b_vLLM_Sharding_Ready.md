@@ -6,7 +6,7 @@ updated: 2026-01-08
 
 # Phase 2b: vLLM Distributed Sharding - Ready to Deploy
 
-> **📖 For comprehensive vLLM vs. Exo architecture comparison, see [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md).**  
+> **📖 For comprehensive vLLM vs. Exo architecture comparison, see [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md).**
 > This guide focuses on vLLM-specific deployment steps.
 
 ## Status: ✅ READY FOR PRODUCTION

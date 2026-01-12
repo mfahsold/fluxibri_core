@@ -285,6 +285,6 @@ kubectl apply -k .
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Source:** GitHub Issue #3273 (Documentation Review)  
+**Last Updated:** 2026-01-09
+**Source:** GitHub Issue #3273 (Documentation Review)
 **Status:** ✅ Canonical standard established

@@ -102,7 +102,7 @@ Processing (sequential per pod):
 Pod-0: Request 1 (2s) → Request 4 (2s) → Request 7 (2s) ... → Request 19 (2s)
        Total: 7 requests × 2s = 14 seconds
 Pod-1: Request 2 (4s) → Request 5 (4s) → Request 8 (4s) ... → Request 20 (4s)
-       Total: 7 requests × 4s = 28 seconds  
+       Total: 7 requests × 4s = 28 seconds
 Pod-2: Request 3 (10s) → Request 6 (10s) → Request 9 (10s) ... → Request 18 (10s)
        Total: 7 requests × 10s = 70 seconds
 

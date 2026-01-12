@@ -20,7 +20,7 @@ GitHub Actions Workflow
     ├─ 2. Build multi-arch image (via buildkit)
     ├─ 3. Push to registry (192.168.1.12:5000)
     └─ 4. Deploy to cluster (kubectl apply)
-    
+
 Result: Production deployment in 5-10 minutes
 ```
 
@@ -75,15 +75,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
-    
+
     - uses: actions/setup-go@v4
       with:
         go-version: '1.23'
-    
+
     - name: Run tests
       run: |
         go test -v -race -coverprofile=coverage.out ./...
-    
+
     - name: Upload coverage
       uses: actions/upload-artifact@v3
       with:
@@ -93,17 +93,17 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
-    
+
     steps:
     - uses: actions/checkout@v4
-    
+
     # Setup buildx with remote driver
     - uses: docker/setup-buildx-action@v3
       with:
         driver: remote
         endpoint: tcp://192.168.1.12:1234
         buildkitd-flags: --allow-insecure-entitlement security.insecure
-    
+
     # Build multi-arch image
     - name: Build and push multi-arch image
       uses: docker/build-push-action@v5
@@ -121,34 +121,34 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    
+
     steps:
     - uses: actions/checkout@v4
-    
+
     # Setup kubectl with kubeconfig secret
     - name: Setup kubeconfig
       run: |
         mkdir -p $HOME/.kube
         echo "${{ secrets.KUBECONFIG_B64 }}" | base64 -d > $HOME/.kube/config
         chmod 600 $HOME/.kube/config
-    
+
     # Update image tag in manifests
     - name: Update image tag
       run: |
         cd deploy/k3s/apps/myapp/base
         kustomize edit set image \
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-    
+
     # Apply manifests
     - name: Deploy to cluster
       run: |
         kubectl apply -k deploy/k3s/apps/myapp/overlays/production
-    
+
     # Wait for rollout
     - name: Wait for rollout
       run: |
         kubectl rollout status deployment/myapp -n apps --timeout=5m
-    
+
     # Health check
     - name: Health check
       run: |
@@ -159,7 +159,7 @@ jobs:
     if: always()
     needs: [test, build, deploy]
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Slack notification
       uses: slackapi/slack-github-action@v1

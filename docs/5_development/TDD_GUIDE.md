@@ -17,14 +17,14 @@ updated: 2026-01-05
 // pkg/config/loader_test.go
 func TestLoadConfig_MissingFile(t *testing.T) {
     t.Parallel()
-    
+
     // Arrange
     tmpDir := t.TempDir()
     configPath := filepath.Join(tmpDir, "nonexistent.toml")
-    
+
     // Act
     err := LoadConfig(configPath)
-    
+
     // Assert
     if err == nil {
         t.Fatal("Expected error for missing config file, got nil")
@@ -67,19 +67,19 @@ func LoadConfig(path string) (*Config, error) {
     if err := validatePath(path); err != nil {
         return nil, fmt.Errorf("config validation: %w", err)
     }
-    
+
     // Read file
     data, err := os.ReadFile(path)
     if err != nil {
         return nil, fmt.Errorf("read config: %w", err)
     }
-    
+
     // Parse config
     cfg := &Config{}
     if err := toml.Unmarshal(data, cfg); err != nil {
         return nil, fmt.Errorf("parse config: %w", err)
     }
-    
+
     return cfg, nil
 }
 
@@ -146,7 +146,7 @@ go tool cover -func=coverage.out | grep total | awk '{print $3}' | \
 ```go
 func TestValidateConfig(t *testing.T) {
     t.Parallel()
-    
+
     tests := []struct {
         name    string
         config  *Config
@@ -171,17 +171,17 @@ func TestValidateConfig(t *testing.T) {
             errMsg:  "port out of range",
         },
     }
-    
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             t.Parallel()
-            
+
             err := ValidateConfig(tt.config)
-            
+
             if (err != nil) != tt.wantErr {
                 t.Errorf("ValidateConfig() error = %v, wantErr %v", err, tt.wantErr)
             }
-            
+
             if tt.wantErr && !strings.Contains(err.Error(), tt.errMsg) {
                 t.Errorf("Expected error message '%s', got: %v", tt.errMsg, err)
             }
@@ -194,7 +194,7 @@ func TestValidateConfig(t *testing.T) {
 ```go
 func TestParallelExample(t *testing.T) {
     t.Parallel() // ← CRITICAL: Enables parallel execution
-    
+
     // Test implementation...
 }
 ```
@@ -206,23 +206,23 @@ func TestParallelExample(t *testing.T) {
 // testhelpers/fixtures.go
 func NewTestConfig(t *testing.T, opts ...ConfigOption) *Config {
     t.Helper() // ← Mark as helper (cleaner stack traces)
-    
+
     cfg := &Config{
         Port: 8080,
         Host: "localhost",
         Timeout: 30 * time.Second,
     }
-    
+
     for _, opt := range opts {
         opt(cfg)
     }
-    
+
     return cfg
 }
 
 // Example usage in test
 func TestWithFixture(t *testing.T) {
-    cfg := testhelpers.NewTestConfig(t, 
+    cfg := testhelpers.NewTestConfig(t,
         WithPort(9000),
         WithTimeout(60 * time.Second),
     )
@@ -323,7 +323,7 @@ func TestWithMock(t *testing.T) {
             return nil, errors.New("not found")
         },
     }
-    
+
     // Test with mock...
 }
 ```
@@ -370,16 +370,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
-      
+
       - name: Run tests
         run: |
           go test ./... -v -race -coverprofile=coverage.out
-      
+
       - name: Check coverage
         run: |
           COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
@@ -388,7 +388,7 @@ jobs:
             echo "❌ Coverage below 80%"
             exit 1
           fi
-      
+
       - name: Upload coverage
         uses: codecov/codecov-action@v4
         with:
@@ -489,8 +489,8 @@ make test
 
 ---
 
-**Last Updated:** 2026-01-05  
-**Maintainer:** Fluxibri Core Team  
+**Last Updated:** 2026-01-05
+**Maintainer:** Fluxibri Core Team
 **References:**
 - [Go Testing Package](https://pkg.go.dev/testing)
 - [Test Coverage Tools](https://go.dev/blog/cover)

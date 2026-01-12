@@ -6,7 +6,7 @@ updated: 2026-01-05
 
 # IaC & Operationalization - Bare Metal Optimization
 
-**Status:** Ready for Production Deployment  
+**Status:** Ready for Production Deployment
 **Components:** Kubernetes CronJobs, Helm Charts, TDD Tests
 
 ---
@@ -39,76 +39,76 @@ data:
     #!/bin/bash
     # Bare Metal Health Check CronJob
     # Runs every 6 hours to validate optimization status
-    
+
     set -e
     TIMESTAMP=$(date +%Y%m%d_%H%M%S)
     LOG_FILE="/var/log/bare-metal-healthcheck_${TIMESTAMP}.log"
-    
+
     # Color codes
     GREEN='\033[0;32m'
     YELLOW='\033[1;33m'
     RED='\033[0;31m'
     NC='\033[0m'
-    
+
     log_info() { echo -e "${GREEN}[INFO]${NC} $*" | tee -a "$LOG_FILE"; }
     log_warn() { echo -e "${YELLOW}[WARN]${NC} $*" | tee -a "$LOG_FILE"; }
     log_error() { echo -e "${RED}[ERROR]${NC} $*" | tee -a "$LOG_FILE"; }
-    
+
     echo "=== Bare Metal Health Check ===" | tee "$LOG_FILE"
     echo "Timestamp: $(date)" | tee -a "$LOG_FILE"
     echo
-    
+
     # Check node count
     READY_NODES=$(kubectl get nodes --no-headers | grep -c "Ready" || echo "0")
     TOTAL_NODES=$(kubectl get nodes --no-headers | wc -l)
-    
+
     if [ "$READY_NODES" -eq "$TOTAL_NODES" ]; then
       log_info "All nodes Ready: $READY_NODES/$TOTAL_NODES"
     else
       log_error "Not all nodes Ready: $READY_NODES/$TOTAL_NODES"
     fi
-    
+
     # Check pod count
     TOTAL_PODS=$(kubectl get pods -A --no-headers | wc -l)
     FAILED_PODS=$(kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded --no-headers | wc -l)
-    
+
     log_info "Pods: $TOTAL_PODS running"
     if [ "$FAILED_PODS" -gt 0 ]; then
       log_warn "Failed pods: $FAILED_PODS"
     fi
-    
+
     # Check CPU governors on all nodes
     echo | tee -a "$LOG_FILE"
     echo "=== CPU Governor Status ===" | tee -a "$LOG_FILE"
-    
+
     for node_name in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
       node_ip=$(kubectl get node "$node_name" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
-      
+
       # Get node SSH user from labels (if available)
       user=$(kubectl get node "$node_name" -o jsonpath='{.metadata.labels.fluxibri\.io/ssh-user}' 2>/dev/null || echo "codeai")
-      
+
       # Check governor
       governor=$(ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "$user@$node_ip" \
         "cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo 'N/A'" 2>/dev/null || echo "OFFLINE")
-      
+
       if [ "$governor" = "OFFLINE" ]; then
         log_error "$node_name ($node_ip): OFFLINE"
       else
         log_info "$node_name ($node_ip): Governor=$governor"
       fi
     done
-    
+
     # Check thermal status
     echo | tee -a "$LOG_FILE"
     echo "=== Thermal Status ===" | tee -a "$LOG_FILE"
-    
+
     for node_name in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
       node_ip=$(kubectl get node "$node_name" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
       user=$(kubectl get node "$node_name" -o jsonpath='{.metadata.labels.fluxibri\.io/ssh-user}' 2>/dev/null || echo "codeai")
-      
+
       temp=$(ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "$user@$node_ip" \
         "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | awk '{print \$1/1000}' || echo '0'" 2>/dev/null || echo "OFFLINE")
-      
+
       if [ "$temp" != "OFFLINE" ] && [ "$temp" != "0" ]; then
         if (( $(echo "$temp < 85" | bc -l) )); then
           log_info "$node_name: ${temp}°C (safe)"
@@ -117,7 +117,7 @@ data:
         fi
       fi
     done
-    
+
     echo | tee -a "$LOG_FILE"
     echo "Health check completed at $(date)" | tee -a "$LOG_FILE"
 
@@ -241,15 +241,15 @@ spec:
             - -c
             - |
               # CPU Performance Monitoring
-              echo "=== CPU Performance Monitoring $(date) ===" 
-              
+              echo "=== CPU Performance Monitoring $(date) ==="
+
               for node in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
                 node_ip=$(kubectl get node "$node" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
                 user=$(kubectl get node "$node" -o jsonpath='{.metadata.labels.fluxibri\.io/ssh-user}' 2>/dev/null || echo "codeai")
-                
+
                 events_per_sec=$(ssh -o ConnectTimeout=5 "$user@$node_ip" \
                   "sysbench cpu --cpu-max-prime=20000 run 2>/dev/null | grep 'events per second' | awk '{print \$4}'" 2>/dev/null || echo "N/A")
-                
+
                 echo "$node ($node_ip): $events_per_sec events/sec"
               done
           restartPolicy: OnFailure
@@ -344,7 +344,7 @@ spec:
       annotations:
         summary: "High cross-node latency detected"
         description: "Cross-node latency exceeds 2ms on {{ $labels.node }}"
-    
+
     - alert: BareMetal_HighThermalTemp
       expr: node_hwmon_temp_celsius > 80
       for: 2m
@@ -353,7 +353,7 @@ spec:
       annotations:
         summary: "High thermal temperature"
         description: "{{ $labels.node }} thermal: {{ $value }}°C"
-    
+
     - alert: BareMetal_CPUGovernorChanged
       expr: changes(node_cpu_governor_mode[5m]) > 0
       labels:
@@ -414,11 +414,11 @@ test_case "CPU Isolation - Kubelet CPU Manager"
 for ip in 192.168.1.{37,237,157,16,17,15,12}; do
   user="codeai"
   [ "$ip" = "192.168.1.15" ] && user="codeaijetson"
-  
+
   # Check if CPU manager policy is set
   result=$(ssh -o ConnectTimeout=5 "$user@$ip" \
     "grep 'cpuManagerPolicy.*static' /etc/kubernetes/kubelet.conf 2>/dev/null" || echo "MISSING")
-  
+
   [ "$result" != "MISSING" ] && echo "  ✓ $ip: CPU Manager enabled"
 done
 
@@ -430,10 +430,10 @@ test_case "Power Management - CPU Governors"
 for ip in 192.168.1.{37,237,157,16,17,15,12}; do
   user="codeai"
   [ "$ip" = "192.168.1.15" ] && user="codeaijetson"
-  
+
   governor=$(ssh -o ConnectTimeout=5 "$user@$ip" \
     "cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null" || echo "MISSING")
-  
+
   assert_true "[ '$governor' != 'MISSING' ]" "$ip: Governor persisted"
 done
 
@@ -445,10 +445,10 @@ test_case "Network Stack Optimization"
 for ip in 192.168.1.{37,237,157,16,17,15,12}; do
   user="codeai"
   [ "$ip" = "192.168.1.15" ] && user="codeaijetson"
-  
+
   netdev_backlog=$(ssh -o ConnectTimeout=5 "$user@$ip" \
     "sysctl -n net.core.netdev_max_backlog 2>/dev/null" || echo "0")
-  
+
   assert_equals "$netdev_backlog" "65536" "$ip: netdev_max_backlog = 65536"
 done
 
@@ -460,10 +460,10 @@ test_case "Thermal Management"
 for ip in 192.168.1.{17,15,12}; do
   user="codeai"
   [ "$ip" = "192.168.1.15" ] && user="codeaijetson"
-  
+
   temp=$(ssh -o ConnectTimeout=5 "$user@$ip" \
     "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | awk '{print \$1/1000}'" || echo "999")
-  
+
   assert_true "[ \$(echo \"$temp < 85\" | bc -l) -eq 1 ]" "$ip: Temperature < 85°C"
 done
 
@@ -475,11 +475,11 @@ test_case "containerd Optimization"
 for ip in 192.168.1.{37,237,157,16,17,15,12}; do
   user="codeai"
   [ "$ip" = "192.168.1.15" ] && user="codeaijetson"
-  
+
   # Check if containerd config has optimizations
   result=$(ssh -o ConnectTimeout=5 "$user@$ip" \
     "grep 'discard_unpacked_layers' /etc/containerd/config.toml 2>/dev/null" || echo "MISSING")
-  
+
   [ "$result" != "MISSING" ] && echo "  ✓ $ip: containerd optimized"
 done
 
@@ -504,10 +504,10 @@ echo "  Measuring CPU performance on all nodes..."
 for ip in 192.168.1.{37,237,157,16,17,15,12}; do
   user="codeai"
   [ "$ip" = "192.168.1.15" ] && user="codeaijetson"
-  
+
   events=$(ssh -o ConnectTimeout=5 "$user@$ip" \
     "sysbench cpu --cpu-max-prime=20000 run 2>/dev/null | grep 'events per second' | awk '{print \$4}'" || echo "0")
-  
+
   assert_true "[ \$(echo \"$events > 300\" | bc -l) -eq 1 ]" "$ip: CPU events/sec > 300"
 done
 

@@ -26,7 +26,7 @@ scaling strategies for Fluxibri deployments.
   Optimization](gpu-optimization.md)**   utilization           efficiency
 
   **[Storage                             Optimize storage      Faster I/O, better caching
-  Optimization](storage-tuning.md)**     performance           
+  Optimization](storage-tuning.md)**     performance
   ----------------------------------------------------------------------------------------------
 
 # # Performance Areas

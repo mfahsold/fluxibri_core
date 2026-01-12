@@ -6,9 +6,9 @@ updated: 2026-01-04
 
 # Laptop Cluster Join - Successful Completion
 
-**Date:** 2026-01-04  
-**Time:** 22:19 CET  
-**Node:** codeai-ThinkPad-T14s-Gen-6 (192.168.1.237)  
+**Date:** 2026-01-04
+**Time:** 22:19 CET
+**Node:** codeai-ThinkPad-T14s-Gen-6 (192.168.1.237)
 **Status:** ✅ Ready and Active in Cluster
 
 ---
@@ -99,7 +99,7 @@ sudo iperf3 -s -D -B 192.168.1.237 --logfile /var/log/iperf3-server.log
 
 ### Node Status
 ```
-NAME                       STATUS   ROLES   AGE    VERSION        INTERNAL-IP   
+NAME                       STATUS   ROLES   AGE    VERSION        INTERNAL-IP
 codeai-thinkpad-t14s-gen-6 Ready    <none>  110s   v1.34.3+k3s1   192.168.1.237
 ```
 

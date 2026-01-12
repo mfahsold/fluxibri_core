@@ -33,13 +33,13 @@ capabilities:
         - sve           # Scalable Vector Extension (optional)
       base_frequency_mhz: 3400
       turbo_frequency_mhz: 4200
-      
+
     memory:
       total_gb: 32
       type: "LPDDR5X"
       bandwidth_gbps: 136  # Memory bandwidth
       ecc_enabled: false
-      
+
     gpu:
       - vendor: qualcomm
         model: "Adreno X1-85"
@@ -54,7 +54,7 @@ capabilities:
         driver_version: "v615.0"
         opencl_version: "3.0"
         vulkan_version: "1.3"
-        
+
     storage:
       - type: nvme
         capacity_gb: 1000
@@ -63,7 +63,7 @@ capabilities:
         iops_read: 1000000
         iops_write: 1000000
         mount_path: /models
-        
+
     network:
       - interface: wlP4p1s0
         type: wifi  # ethernet, wifi, infiniband, rdma
@@ -73,7 +73,7 @@ capabilities:
         features:
           - tcp_offload
           - checksum_offload
-          
+
   inference_engines:
     - name: exo
       version: "0.0.1"
@@ -89,13 +89,13 @@ capabilities:
       specializations:
         - mobile_optimized
         - unified_memory
-        
+
     - name: onnxruntime
       version: "1.17.0"
       providers:
         - cpu
         - qnn  # Qualcomm Neural Network SDK
-      
+
   energy_telemetry:
     sources:
       - type: battery
@@ -109,7 +109,7 @@ capabilities:
       - type: gpu_smi
         available: true
         command: "qualcomm-gpu-stats"
-        
+
   availability:
     max_power_watts: 65  # TDP + peripherals
     idle_power_watts: 8
@@ -299,7 +299,7 @@ Exo supports automatic sharding if `model.safetensors.index.json` exists:
 
 **Acceptance Criteria:**
 1. **Auto-Detect Topology:** Measure VRAM/RAM on all nodes, network latency matrix
-2. **Partition Algorithm:** 
+2. **Partition Algorithm:**
    - Input: Model size, layer count, available nodes
    - Output: Partition plan (layers 0-15 → Node A, 16-31 → Node B)
    - Constraint: Minimize cross-node traffic (group attention layers)
@@ -388,7 +388,7 @@ ping -c 100 192.168.1.12 | tail -1 | awk '{print $4}' | cut -d/ -f4
 curl -k https://control-plane:6443/api/v1/nodes \
   -H "Authorization: Bearer fake-token" \
   -X POST -d '{"kind":"Node","metadata":{"name":"evil-node"}}'
-  
+
 # Expect: 401 Unauthorized
 ```
 

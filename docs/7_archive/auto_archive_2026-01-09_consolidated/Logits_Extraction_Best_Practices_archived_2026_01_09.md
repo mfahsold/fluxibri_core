@@ -252,14 +252,14 @@ Typical test results (Qwen2.5-Coder-3B):
 def evaluate_prompts(prompts: List[str], vocab_size: int) -> List[np.ndarray]:
     """Evaluate multiple prompts and return their next-token logits."""
     results = []
-    
+
     for prompt in prompts:
         llm.reset()  # ← CRITICAL for each prompt
         tokens = llm.tokenize(prompt.encode())
         llm.eval(tokens)
         logits = llm.scores[len(tokens) - 1]
         results.append(logits)
-    
+
     return results
 ```
 
@@ -268,33 +268,33 @@ def evaluate_prompts(prompts: List[str], vocab_size: int) -> List[np.ndarray]:
 ```python
 def get_next_logits_safe(llm, tokens: List[int], vocab_size: int) -> Optional[np.ndarray]:
     """Extract next-token logits with comprehensive error handling."""
-    
+
     if not tokens:
         logger.error("Empty token list")
         return None
-    
+
     try:
         llm.reset()  # Reset state
         llm.eval(tokens)
-        
+
         # Validate
         if llm.scores is None or llm.scores.shape[0] == 0:
             logger.error("Model did not compute scores")
             return None
-        
+
         position = len(tokens) - 1
         if position >= llm.scores.shape[0]:
             logger.error(f"Position {position} out of bounds")
             return None
-        
+
         logits = llm.scores[position]
-        
+
         # Validate logits
         if np.all(logits == 0):
             logger.warning("All logits are zero - model may not have logits_all=True")
-        
+
         return logits
-        
+
     except Exception as e:
         logger.error(f"Error extracting logits: {e}")
         return None
@@ -310,21 +310,21 @@ class TokenEvaluator:
             n_ctx=2048,
             logits_all=True,  # ← CRITICAL
         )
-    
+
     def evaluate_next_token(self, prompt: str, next_token_id: int) -> float:
         """Get probability of specific next token."""
         tokens = self.llm.tokenize(prompt.encode())
         self.llm.reset()
         self.llm.eval(tokens)
-        
+
         logits = self.llm.scores[len(tokens) - 1]
         next_token_logit = logits[next_token_id]
-        
+
         # Convert to probability
         logits_shifted = logits - np.max(logits)
         exp_logits = np.exp(np.clip(logits_shifted, -500, 500))
         prob = np.exp(next_token_logit) / np.sum(exp_logits)
-        
+
         return prob
 ```
 

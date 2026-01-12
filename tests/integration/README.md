@@ -159,7 +159,7 @@ backends:
     endpoint: http://localhost:8081
     hardware: CPU
     energy_profile: low
-    
+
   - name: vllm_gpu
     type: vllm
     endpoint: http://localhost:8000

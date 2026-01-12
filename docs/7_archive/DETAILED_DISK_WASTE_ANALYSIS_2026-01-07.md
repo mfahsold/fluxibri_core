@@ -6,7 +6,7 @@ updated: 2026-01-05
 
 # Detailed Disk Waste Analysis - All Nodes
 
-**Date:** January 5, 2026  
+**Date:** January 5, 2026
 **Analysis Type:** Manual SSH-based audit of top data consumers
 
 ---
@@ -77,7 +77,7 @@ du -sh /var/lib/* | sort -rh | head -15
 
 **Current:** Control plane should stay <50%
 
-**Recommendation:** 
+**Recommendation:**
 - Monitor closely
 - Run cleanup CronJob to keep free space >100GB
 - Consider offloading non-critical workloads

@@ -6,8 +6,8 @@ updated: 2026-01-06
 
 # Application Deployment Guide
 
-**Target Audience:** Developers deploying applications to Fluxibri cluster  
-**Prerequisites:** kubectl access, application containerized  
+**Target Audience:** Developers deploying applications to Fluxibri cluster
+**Prerequisites:** kubectl access, application containerized
 **Estimated Time:** 15-30 minutes per application
 
 ---
@@ -123,7 +123,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         fsGroup: 1000
-      
+
       # Pod anti-affinity (spread across nodes)
       affinity:
         podAntiAffinity:
@@ -137,12 +137,12 @@ spec:
                   values:
                   - my-webapp
               topologyKey: kubernetes.io/hostname
-      
+
       containers:
       - name: webapp
         image: 192.168.1.12:5000/my-webapp:v1.0.0
         imagePullPolicy: Always
-        
+
         ports:
         - name: http
           containerPort: 8080
@@ -150,7 +150,7 @@ spec:
         - name: metrics
           containerPort: 9090
           protocol: TCP
-        
+
         # Resource limits (required by LimitRange)
         resources:
           requests:
@@ -159,7 +159,7 @@ spec:
           limits:
             cpu: 1
             memory: 1Gi
-        
+
         # Health checks
         livenessProbe:
           httpGet:
@@ -169,7 +169,7 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 3
-        
+
         readinessProbe:
           httpGet:
             path: /ready
@@ -178,7 +178,7 @@ spec:
           periodSeconds: 5
           timeoutSeconds: 3
           failureThreshold: 2
-        
+
         # Environment variables
         env:
         - name: APP_ENV
@@ -187,7 +187,7 @@ spec:
           value: "info"
         - name: METRICS_PORT
           value: "9090"
-        
+
         # Security context (container-level)
         securityContext:
           allowPrivilegeEscalation: false
@@ -195,14 +195,14 @@ spec:
             drop:
             - ALL
           readOnlyRootFilesystem: true
-        
+
         # Volume mounts (if needed)
         volumeMounts:
         - name: tmp
           mountPath: /tmp
         - name: cache
           mountPath: /app/cache
-      
+
       volumes:
       - name: tmp
         emptyDir: {}
@@ -278,10 +278,10 @@ metadata:
     # Traefik-specific annotations
     traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    
+
     # Security headers
     traefik.ingress.kubernetes.io/router.middlewares: default-security-headers@kubernetescrd
-    
+
     # Rate limiting (optional)
     traefik.ingress.kubernetes.io/router.middlewares: default-rate-limit@kubernetescrd
 spec:
@@ -298,7 +298,7 @@ spec:
             name: my-webapp
             port:
               number: 80
-  
+
   # Alternative: nip.io (wildcard DNS for any IP)
   - host: my-webapp.192.168.1.12.nip.io
     http:
@@ -310,7 +310,7 @@ spec:
             name: my-webapp
             port:
               number: 80
-  
+
   tls:
   - hosts:
     - my-webapp.fluxibri.lan
@@ -789,6 +789,6 @@ alias kx='kubectl exec -it'
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Maintained By:** Fluxibri DevOps Team  
+**Last Updated:** 2026-01-06
+**Maintained By:** Fluxibri DevOps Team
 **Feedback:** Create issue or PR in GitHub repository

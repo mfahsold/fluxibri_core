@@ -21,5 +21,5 @@ All environment variable documentation is now in the comprehensive reference gui
 
 ---
 
-**Last Updated:** 2026-01-09  
+**Last Updated:** 2026-01-09
 **Status:** 🔗 Redirect to Environment_Variables_Complete.md

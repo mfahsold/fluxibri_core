@@ -21,7 +21,7 @@ traditional vector stores.
                                               cache         reduction**
 
   Top-K Search  O(D log N)                    O(log N) on   **D× speedup**
-                                              1D            
+                                              1D
 
   Fine          O(K×D)                        O(K×3) +      **D/3×
   Reranking                                   optional GPU  speedup**

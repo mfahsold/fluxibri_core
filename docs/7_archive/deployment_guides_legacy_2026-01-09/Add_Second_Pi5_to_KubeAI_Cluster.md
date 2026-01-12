@@ -7,8 +7,8 @@ status: "COMPLETED ✅ - pi-worker-1 successfully added on 2025-11-04"
 
 # Add Second Raspberry Pi 5 to KubeAI Cluster
 
-> **✅ STATUS: COMPLETED - 2025-11-04**  
-> This guide was successfully executed. The second Pi 5 (`pi-worker-1` @ 192.168.1.220) is now running as a K3s worker node.  
+> **✅ STATUS: COMPLETED - 2025-11-04**
+> This guide was successfully executed. The second Pi 5 (`pi-worker-1` @ 192.168.1.220) is now running as a K3s worker node.
 > See [`Pi_Worker_1_Setup_Summary.md`](./Pi_Worker_1_Setup_Summary.md) for the actual implementation details.
 
 This guide shows how to add a **second Raspberry Pi 5** to your existing K3s cluster running KubeAI for distributed CPU/NPU-based LLM inference.
@@ -183,7 +183,7 @@ sudo cat /var/lib/rancher/k3s/server/node-token
 # K10a1b2c3d4e5f6g7h8i9j0::server:1234567890abcdef1234567890abcdef
 ```
 
-**IMPORTANT**: 
+**IMPORTANT**:
 - Copy this **entire token** (including `::server:` part)
 - Keep it secure - anyone with this token can join your cluster
 - Token is stored at: `/var/lib/rancher/k3s/server/node-token`
@@ -565,7 +565,7 @@ After successfully adding the second Pi 5:
        -d '{"model":"qwen2-5-0-5b-ollama","messages":[{"role":"user","content":"Hello '${i}'"}]}' &
    done
    wait
-   
+
    # Check which nodes handled the load
    kubectl top pods -n kubeai-system
    ```

@@ -6,7 +6,7 @@ updated: 2025-10-28
 
 # Port Configuration - Quick Reference
 
-**Issue**: Open WebUI already running on port 3000  
+**Issue**: Open WebUI already running on port 3000
 **Solution**: Grafana runs on port 3001 instead
 
 ---
@@ -139,5 +139,5 @@ bash scripts/grafana_import_dashboard.sh
 
 ---
 
-**Last Updated**: 2025-10-28  
+**Last Updated**: 2025-10-28
 **Port Configuration**: Grafana on 3001 (Open WebUI on 3000)

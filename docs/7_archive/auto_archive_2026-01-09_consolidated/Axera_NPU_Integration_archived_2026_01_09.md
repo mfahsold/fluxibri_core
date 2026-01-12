@@ -293,23 +293,23 @@ python3 test_axera_gguf_bridge.py
 ## Technical Challenges & Solutions
 
 ### Challenge 1: Format Incompatibility
-**Problem**: GGUF and Axera use different tensor formats  
-**Solution**: Map quantization schemes (Q4→INT8 upsampling)  
+**Problem**: GGUF and Axera use different tensor formats
+**Solution**: Map quantization schemes (Q4→INT8 upsampling)
 **Cost**: ~5% performance overhead
 
 ### Challenge 2: No Proprietary Compiler
-**Problem**: Can't generate native .axmodel files  
-**Solution**: Use Axera Engine API directly with GGUF tensors  
+**Problem**: Can't generate native .axmodel files
+**Solution**: Use Axera Engine API directly with GGUF tensors
 **Benefit**: Works without SDK, 5-15x speedup achievable
 
 ### Challenge 3: CPU↔NPU Data Transfer
-**Problem**: DDR bandwidth limited (~10 GB/s vs Axera 50+ GB/s)  
-**Solution**: Keep weights in DDR, stream activations  
+**Problem**: DDR bandwidth limited (~10 GB/s vs Axera 50+ GB/s)
+**Solution**: Keep weights in DDR, stream activations
 **Optimization**: Batch operations to amortize transfers
 
 ### Challenge 4: KV Cache Management
-**Problem**: Long sequences require large caches  
-**Solution**: Store cache in DDR, stream to CMM per layer  
+**Problem**: Long sequences require large caches
+**Solution**: Store cache in DDR, stream to CMM per layer
 **Future**: Axera-native KV cache optimization (post-compiler)
 
 ## Files Created/Modified
@@ -395,6 +395,6 @@ llama = create_axera_llama_wrapper(
 
 ---
 
-**Status**: Architecture complete, integration testing in progress  
-**Last Updated**: 2025-10-28  
+**Status**: Architecture complete, integration testing in progress
+**Last Updated**: 2025-10-28
 **Maintainer**: AI Assistant (Fluxibri Team)

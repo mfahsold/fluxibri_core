@@ -6,8 +6,8 @@ updated: 2026-01-04
 
 # Cluster Passwordless SSH & Security Hardening
 
-**Completion Date:** 2026-01-04 22:45 CET  
-**Status:** ✅ COMPLETED (6/7 nodes)  
+**Completion Date:** 2026-01-04 22:45 CET
+**Status:** ✅ COMPLETED (6/7 nodes)
 **Target Achieved:** Passwordless SSH and sudo on all accessible worker nodes
 
 ---
@@ -150,10 +150,10 @@ ansible-playbook -i inventory.ini cluster-update.yml
 Each Node:
   ~/.step/certs/
     └── ssh_user_ca_key.pub
-  
+
   /etc/ssh/ca/
     └── user_ca.pub
-  
+
   /etc/sudoers.d/
     └── codeai-nopasswd
 ```
@@ -282,5 +282,5 @@ The remaining node (192.168.1.157) can be configured manually when SSH connectiv
 
 ---
 
-**Created:** 2026-01-04  
+**Created:** 2026-01-04
 **Last Updated:** 2026-01-04 22:45 CET

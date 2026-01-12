@@ -35,15 +35,15 @@ characteristics.
   Tier          Token Range          Use Case         Output Estimate
   ------------- -------------------- ---------------- --------------------------
   **Simple**    \< 100               FAQ, factual     30-80 tokens
-                                     lookup, single   
-                                     fact             
+                                     lookup, single
+                                     fact
 
   **Medium**    100-500              Summarization,   100-200 tokens
-                                     analysis, RAG    
+                                     analysis, RAG
 
   **Complex**   500+                 Generation,      200-500+ tokens
-                                     multi-step       
-                                     reasoning        
+                                     multi-step
+                                     reasoning
   ------------------------------------------------------------------------------
 
 **Example Classification**:

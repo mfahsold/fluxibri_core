@@ -391,7 +391,7 @@ The MCP servers are designed to work with the MCP Router (deployed in phase 1):
 
 ```yaml
 # MCP Router → MCP Servers routing
-Client (Copilot/Claude) 
+Client (Copilot/Claude)
   → MCP Router (port 8200)
     → Filesystem Server (port 3000)
     → Fetch Server (port 5000)
@@ -495,7 +495,7 @@ Before running in production, verify:
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Phase:** 3 (MCP Server Integration - SOTA)  
-**Status:** Production-Ready  
+**Last Updated:** 2026-01-06
+**Phase:** 3 (MCP Server Integration - SOTA)
+**Status:** Production-Ready
 **Maintainer:** Fluxibri Engineering

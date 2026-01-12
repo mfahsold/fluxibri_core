@@ -11,9 +11,9 @@ status: "outline"
 
 # Blog Post #1: Why We Built Fluxibri
 
-**Target Publication:** Week 5 (January 15, 2026)  
-**Word Count:** 2,000 words  
-**Format:** Medium, Dev.to, Fluxibri blog  
+**Target Publication:** Week 5 (January 15, 2026)
+**Word Count:** 2,000 words
+**Format:** Medium, Dev.to, Fluxibri blog
 **SEO Focus:** "distributed inference", "multi-GPU Kubernetes", "Ollama alternative"
 
 ---

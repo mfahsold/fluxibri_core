@@ -92,16 +92,16 @@ kubectl get pods -n monitoring | grep -E "prometheus|grafana"
 ```
 1. AGENTS.md (Root)
    └─ Kanonische Architektur, Workflows, SOTA Patterns
-   
+
 2. .github/copilot-instructions.md
    └─ Quick reference (verweist auf AGENTS.md)
-   
+
 3. docs/2_how-to/dev/DX_Quick_Reference.md
    └─ Copy-paste Commands (verweist auf AGENTS.md)
-   
+
 4. docs/2_how-to/dev/Developer_Onboarding.md (203 Zeilen)
    └─ Erste Schritte für neue Entwickler
-   
+
 5. docs/2_how-to/dev/Developer_Workflow_DRY.md (635 Zeilen)
    └─ Vollständiger Workflow-Guide
 ```
@@ -193,7 +193,7 @@ mv FILE.md docs/7_archive/FILE_YYYY-MM-DD.md
 
 ---
 
-**Durchgeführt:** 2026-01-09  
-**Methodik:** Systematische grep-Suche + diff-Vergleich + Archivierung  
-**Ergebnis:** ✅ 3 Duplikate aufgelöst, -1973 Zeilen Maintenance-Overhead  
+**Durchgeführt:** 2026-01-09
+**Methodik:** Systematische grep-Suche + diff-Vergleich + Archivierung
+**Ergebnis:** ✅ 3 Duplikate aufgelöst, -1973 Zeilen Maintenance-Overhead
 **Next Steps:** DRY Prinzip auf weitere Bereiche ausweiten (siehe DOCUMENTATION_REFACTORING_PLAN.md)

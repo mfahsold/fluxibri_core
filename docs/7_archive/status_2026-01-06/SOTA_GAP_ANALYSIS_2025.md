@@ -143,7 +143,7 @@ This document analyzes the Fluxibri KI-Lab cluster deployment against State-of-t
      ```python
      # /functions/n8n_create_ticket.py
      import requests
-     
+
      def pipe(body):
          webhook_url = "https://n8n.fluxibri.lan/webhook/create-ticket"
          response = requests.post(webhook_url, json=body)
@@ -505,7 +505,7 @@ flannel-backend: host-gw
        --set configuration.backupStorageLocation[0].bucket=fluxibri-backups \
        --set configuration.backupStorageLocation[0].provider=aws \
        --set credentials.secretContents.cloud="[default]\naws_access_key_id=...\naws_secret_access_key=..."
-     
+
      # Schedule daily backups
      velero schedule create daily --schedule="@daily" --ttl 168h
      ```

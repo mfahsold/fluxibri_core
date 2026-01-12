@@ -13,7 +13,7 @@ This guide walks you through adding a **second Raspberry Pi** as a worker node t
 - **Coordinator Node (Pi 5)**: Already running K3s v1.33.5 with Istio
 - **Worker Node (Pi 2)**: Fresh Raspberry Pi with Ubuntu/Raspberry Pi OS
 - **Network**: Both Pi's on same LAN with static IPs
-- **Hardware**: 
+- **Hardware**:
   - Pi 5 Coordinator: 192.168.1.12 (example - use your actual IP)
   - Pi 2 Worker: 192.168.1.14 (example - assign new static IP)
 

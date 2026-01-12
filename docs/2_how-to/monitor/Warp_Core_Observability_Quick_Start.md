@@ -6,8 +6,8 @@ updated: 2025-10-28
 
 # Warp-Core Observability Quick Start
 
-**Goal**: Deploy monitoring infrastructure for adaptive epsilon + PQ cache optimizations  
-**Time Required**: 15-30 minutes  
+**Goal**: Deploy monitoring infrastructure for adaptive epsilon + PQ cache optimizations
+**Time Required**: 15-30 minutes
 **Prerequisites**: Docker Compose OR Kubernetes
 
 ---
@@ -358,10 +358,10 @@ After observability is deployed:
    ```bash
    # Increase capacity
    export WARP_PQ_CACHE_CAPACITY=512
-   
+
    # Restart stack
    ./fluxibri down && ./fluxibri up
-   
+
    # Re-measure after 24h
    ```
 
@@ -386,6 +386,6 @@ After observability is deployed:
 
 ---
 
-**Last Updated**: 2025-10-28  
-**Status**: Production-ready observability stack  
+**Last Updated**: 2025-10-28
+**Status**: Production-ready observability stack
 **Support**: See troubleshooting section or open issue

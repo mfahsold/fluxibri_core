@@ -7,8 +7,8 @@ status: DRAFT
 
 # Fluxibri Production Architecture
 
-**Version**: 0.1.0 (KubeAI Integration Era)  
-**Updated**: 2025-11-04  
+**Version**: 0.1.0 (KubeAI Integration Era)
+**Updated**: 2025-11-04
 **Supersedes**: All "llm-d" references (deprecated October 2025)
 
 ## Executive Summary
@@ -170,22 +170,22 @@ services:
     environment:
       REDIS_URL: "redis://redis:6379/0"
       ORCHESTRATOR_ADDR: "0.0.0.0:9000"
-  
+
   retriever:
     image: localhost:5000/fluxibri-retriever:${TAG}
     environment:
       ORCHESTRATOR_ADDR: "orchestrator:9000"
-  
+
   ollama:
     image: ollama/ollama:latest
     ports:
       - "11434:11434"
-  
+
   redis:
     image: redis:7-alpine
     ports:
       - "6379:6379"
-  
+
   open_webui:
     image: ghcr.io/open-webui/open-webui:main
     environment:
@@ -628,13 +628,13 @@ spec:
 
 ### 8.1 Research Papers
 
-- **KubeAI Prefix-Aware Load Balancing**: [https://www.kubeai.org/blog/2025/02/26/llm-load-balancing-at-scale-chwbl/](https://www.kubeai.org/blog/2025/02/26/llm-load-balancing-at-scale-chwbl/)  
+- **KubeAI Prefix-Aware Load Balancing**: [https://www.kubeai.org/blog/2025/02/26/llm-load-balancing-at-scale-chwbl/](https://www.kubeai.org/blog/2025/02/26/llm-load-balancing-at-scale-chwbl/)
   *Key Finding*: 29-69% TTFT improvement vs random load balancing (kube-proxy)
 
-- **vLLM PagedAttention**: [https://arxiv.org/abs/2309.06180](https://arxiv.org/abs/2309.06180)  
+- **vLLM PagedAttention**: [https://arxiv.org/abs/2309.06180](https://arxiv.org/abs/2309.06180)
   *Key Finding*: 24× higher throughput than FasterTransformer via continuous batching
 
-- **Ray Serve Model Composition**: [https://www.anyscale.com/blog/serving-ml-models-in-production-common-patterns](https://www.anyscale.com/blog/serving-ml-models-in-production-common-patterns)  
+- **Ray Serve Model Composition**: [https://www.anyscale.com/blog/serving-ml-models-in-production-common-patterns](https://www.anyscale.com/blog/serving-ml-models-in-production-common-patterns)
   *Key Finding*: Programmable routing reduces microservices complexity
 
 ### 8.2 Competitive Analysis Sources

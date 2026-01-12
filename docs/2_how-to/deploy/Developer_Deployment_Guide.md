@@ -6,8 +6,8 @@ updated: 2026-01-05
 
 # Developer Deployment & Multi-Arch Build Guide
 
-**Audience:** Backend developers deploying Fluxibri services  
-**Scope:** Local development → K3s cluster deployment with multi-arch builds  
+**Audience:** Backend developers deploying Fluxibri services
+**Scope:** Local development → K3s cluster deployment with multi-arch builds
 **Standards:** SOTA 2026 (GitOps, Kustomize, distributed buildkit, RBAC-aware)
 
 ---
@@ -851,7 +851,7 @@ kubectl patch service myapp -p '{"spec":{"selector":{"version":"blue"}}}'
 kubectl patch virtualservice myapp -p '
 {
   "spec": {
-    "hosts": [{"weight": 90, "subset": "v1.0.0"}, 
+    "hosts": [{"weight": 90, "subset": "v1.0.0"},
               {"weight": 10, "subset": "v1.1.0"}]
   }
 }'
@@ -863,7 +863,7 @@ kubectl logs -f -n apps deployment/myapp-v1.1.0
 kubectl patch virtualservice myapp -p '
 {
   "spec": {
-    "hosts": [{"weight": 0, "subset": "v1.0.0"}, 
+    "hosts": [{"weight": 0, "subset": "v1.0.0"},
               {"weight": 100, "subset": "v1.1.0"}]
   }
 }'

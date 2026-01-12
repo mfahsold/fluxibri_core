@@ -31,32 +31,32 @@ the operational guardrails that were validated in the core repository.
   RPC / Endpoint                 Direction         Purpose           Core request fields
   ------------------------------ ----------------- ----------------- -----------------------------------------------------------------------------------------------------------------------------------------------
   `TranscribeAudio`              unary → unary     Offline STT for   `audio`, `conversation_id`, `language_hint`, `source`, `agent_id`, `mime_type`, `metadata`
-                                                   whole WAV blobs   
+                                                   whole WAV blobs
 
   `SynthesizeSpeech`             unary → unary     Offline TTS to    `text`, `language`, `voice`, `sample_rate_hz`
-                                                   WAV blobs         
+                                                   WAV blobs
 
   `ProcessVoiceOrder`            unary → unary     Full kiosk        `audio`, `enable_tts`, `conversation_id`, `language_hint`, `session_id`, `source`, `agent_id`, `metadata`
-                                                   pipeline (STT →   
-                                                   parse → optional  
-                                                   LLM/TTS)          
+                                                   pipeline (STT →
+                                                   parse → optional
+                                                   LLM/TTS)
 
   `TranscribeStream`             bidirectional     Low-latency       `AudioChunk { data, seq, last, sample_rate_hz, channels, conversation_id, session_id, language_hint, source, agent_id, mime_type, metadata }`
-                                 stream            streaming STT     
+                                 stream            streaming STT
 
   `SynthesizeStream`             unary → stream    Streaming TTS     `text`, `language`, `voice`, `sample_rate_hz`
-                                                   audio (WAV        
-                                                   chunks)           
+                                                   audio (WAV
+                                                   chunks)
 
   `WakeEvents`                   unary → stream    Wake telemetry    `since_last`
-                                                   feed              
+                                                   feed
 
   `NegotiateWebRTC`              unary → unary     SDP negotiation   `sdp`, `source`, `agent_id`, `mime_type`, `metadata`, `conversation_id`, `session_id`
-                                                   when gRPC is the  
-                                                   signaling path    
+                                                   when gRPC is the
+                                                   signaling path
 
   HTTP                           POST → JSON       Alternate WebRTC  `sdp`, optional bearer token (`VOICE_SIGNAL_TOKEN`)
-  `/api/v1/voice/webrtc/offer`                     signaling bridge  
+  `/api/v1/voice/webrtc/offer`                     signaling bridge
   ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 **Note:** All new metadata fields are optional; existing clients remain
@@ -219,7 +219,7 @@ unary request---let the server assign and echo it.
   `InvalidArgument`       Missing audio bytes,    Validate payload
                           unsupported             locally; fail fast in
                           `mime_type`, malformed  UI
-                          SDP                     
+                          SDP
 
   `FailedPrecondition`    Models not loaded,      Surface maintenance
                           WebRTC disabled, TURN   banner; hit `/health`

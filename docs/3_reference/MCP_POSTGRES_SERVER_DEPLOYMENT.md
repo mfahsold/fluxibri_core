@@ -284,9 +284,9 @@ npx @modelcontextprotocol/inspector kubectl run -i --rm \
 
 **Status:** ✅ **COMPLETED & PRODUCTION-READY**
 
-**Build Performance:** 66.9s initial, 0.7s cached rebuild  
-**Image Size:** ~68MB (multi-arch, no external dependencies)  
-**Deployment Method:** `kubectl run` ephemeral pods via MCP stdio transport  
+**Build Performance:** 66.9s initial, 0.7s cached rebuild
+**Image Size:** ~68MB (multi-arch, no external dependencies)
+**Deployment Method:** `kubectl run` ephemeral pods via MCP stdio transport
 **Last Updated:** 2026-01-09 14:20 UTC
 
 **Next:** Deploy mcp-memory server for persistent context + mcp-kubernetes for cluster operations

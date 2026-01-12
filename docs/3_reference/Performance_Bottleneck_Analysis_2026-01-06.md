@@ -324,7 +324,7 @@ docker buildx build --cache-from type=registry,ref=192.168.1.12:5000/exo:cache
 2. ✅ Control-plane data auf SSD → SD card wear reduzieren
 3. ✅ Pip wheel cache aktivieren → builds 95% schneller
 
-**Expected Impact**: 
+**Expected Impact**:
 - CPU: Von 6 idle nodes auf 0-1 idle nodes
 - Build time: Von 570s → 30-60s für Layer 14
 - SD card lifetime: +2-3 Jahre

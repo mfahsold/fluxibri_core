@@ -31,7 +31,7 @@ updated: 2026-01-05
 # Requirement: All cluster operations logged (who, what, when)
 # For: GDPR compliance, insider threat detection, incident response
 
-TODO: 
+TODO:
 - [ ] Create /etc/rancher/k3s/audit-policy.yaml (400 lines)
   ├─ Log all API calls (except health, metrics)
   ├─ Redact secrets/passwords
@@ -371,7 +371,7 @@ Time to Production         5 min       2 min      30 min      15 min     1 day
      KubeAI │ ╱
               │╱
               ├────────────────────────────► LOW COST
-              │  
+              │
           Ollama
               │
          LOW PERFORMANCE
@@ -418,7 +418,7 @@ Fluxibri Response:
 2. Partnership: Support Ollama model format (compatibility)
 3. Migration: Easy upgrade path: Ollama localhost → Fluxibri cluster
 4. Content: "From Ollama to Production" blog post (growth SEO)
-5. Features: 
+5. Features:
    - Model library (Hugging Face integration)
    - Easy migration tools (export Ollama → Fluxibri format)
 
@@ -435,12 +435,12 @@ Analysis:
 
 Fluxibri Response:
 ─────────────────────────
-1. Differentiation: 
+1. Differentiation:
    - Multi-GPU first (not NVIDIA + others bolted on)
    - Energy awareness (Kepler, per-pod metrics)
    - MCP agent integration (they have REST API)
 
-2. Partnership potential: 
+2. Partnership potential:
    - Contribute to KubeAI (multi-GPU scheduling)
    - Integrate with their operator
    - Avoid NIH syndrome
@@ -468,7 +468,7 @@ Fluxibri Response:
 3. Target different use case:
    - vLLM: Single high-throughput deployment (SaaS API)
    - Fluxibri: Multi-node, multi-GPU, flexible workloads
-   
+
 4. Content: "vLLM on Kubernetes: When to use Fluxibri vs. vLLM"
 
 Opportunity: vLLM maintainers might use Fluxibri for testing across GPUs
@@ -634,6 +634,6 @@ MARKET OPPORTUNITY:
 
 ---
 
-**Prepared by:** Fluxibri Team  
-**Status:** Proposal (awaiting direction)  
+**Prepared by:** Fluxibri Team
+**Status:** Proposal (awaiting direction)
 **Next Review:** 2026-01-12

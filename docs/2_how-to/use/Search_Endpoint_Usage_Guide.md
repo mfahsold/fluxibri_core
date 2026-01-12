@@ -48,7 +48,7 @@ kubectl get pods -n default -l app=mcp-searxng -o wide
         "fluxibri-search": {
           "command": "kubectl",
           "args": [
-            "exec", "-i", "deployment/mcp-searxng", 
+            "exec", "-i", "deployment/mcp-searxng",
             "--", "python3", "/app/mcp-searxng-server.py"
           ],
           "description": "Fluxibri web search (SearXNG)"
@@ -319,12 +319,12 @@ print('Available tools:', tools)
 
 ## Privacy & Security
 
-✅ **All queries stay local** — No data sent to external services  
-✅ **No user tracking** — SearXNG doesn't track IPs or queries  
-✅ **GDPR compliant** — No personal data collection  
-✅ **Rate limited** — 100 req/min per client (Traefik middleware)  
-✅ **Pod isolation** — Non-root user (UID 1000), dropped capabilities  
-✅ **Encrypted traffic** — TLS for external Ingress  
+✅ **All queries stay local** — No data sent to external services
+✅ **No user tracking** — SearXNG doesn't track IPs or queries
+✅ **GDPR compliant** — No personal data collection
+✅ **Rate limited** — 100 req/min per client (Traefik middleware)
+✅ **Pod isolation** — Non-root user (UID 1000), dropped capabilities
+✅ **Encrypted traffic** — TLS for external Ingress
 
 ---
 
@@ -362,6 +362,6 @@ resources:
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready
 **Maintainer:** Fluxibri Core Team

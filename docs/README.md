@@ -173,9 +173,9 @@ We organize docs into **6 types** for clarity:
 
 ## 📋 Documentation Maintenance
 
-**Last updated:** 2026-01-08  
-**Canonical sources:** See [Documentation Sources](5_development/Documentation_Sources.md)  
-**Found an error?** File an issue or PR with fixes.  
+**Last updated:** 2026-01-08
+**Canonical sources:** See [Documentation Sources](5_development/Documentation_Sources.md)
+**Found an error?** File an issue or PR with fixes.
 **Have a guide to add?** Place it in the appropriate section and link here.
 
 ---

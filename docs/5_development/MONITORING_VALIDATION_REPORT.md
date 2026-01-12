@@ -6,9 +6,9 @@ updated: 2026-01-06
 
 # Monitoring & Observability Validation Report
 
-**Date:** 2026-01-06  
-**Cluster:** 7-node K3s production  
-**Monitoring Stack:** Kube-Prometheus + Grafana + Kepler + Loki  
+**Date:** 2026-01-06
+**Cluster:** 7-node K3s production
+**Monitoring Stack:** Kube-Prometheus + Grafana + Kepler + Loki
 
 ---
 
@@ -40,8 +40,8 @@ NAMESPACE    NAME                               VERSION   READY
 monitoring   kube-prometheus-stack-prometheus   v3.7.3    1/1
 ```
 
-**Version:** 3.7.3 (mature, stable)  
-**Persistence:** PVC-backed (persistent across restarts)  
+**Version:** 3.7.3 (mature, stable)
+**Persistence:** PVC-backed (persistent across restarts)
 **Retention:** 15 days (configured in `kube-prometheus-values.yaml`)
 
 ### Prometheus Instance Configuration
@@ -343,14 +343,14 @@ route:
   group_wait: 10s
   group_interval: 10s
   repeat_interval: 12h
-  
+
   routes:
     # Critical alerts → Pagerduty + Slack
     - match:
         severity: critical
       receiver: 'critical-notifications'
       continue: true
-    
+
     # Warnings → Slack only
     - match:
         severity: warning
@@ -738,6 +738,6 @@ spec:
 
 ---
 
-**Prepared by:** Fluxibri Monitoring Team  
-**Review Status:** ✅ Approved  
+**Prepared by:** Fluxibri Monitoring Team
+**Review Status:** ✅ Approved
 **Applicable Standards:** Kubernetes Metrics, OpenMetrics, TSDB Best Practices

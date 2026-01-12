@@ -30,7 +30,7 @@ updated: 2026-01-09
 ### Solution: SSD-First Architecture
 
 **Principle:**
-> **SD Card = Boot + OS**  
+> **SD Card = Boot + OS**
 > **SSD = Everything else (/var/lib, /var/log, PVs, databases)**
 
 **Benefits:**
@@ -212,19 +212,19 @@ watch -n 60 'df -h /var/lib'
 ## Cluster-Wide Rollout Strategy
 
 ### Phase 1: Control-Plane (Priority)
-**Node:** raspillm8850 (192.168.1.12)  
-**Why:** Critical 94% disk, blocks cluster growth  
-**Timeline:** Week 1  
+**Node:** raspillm8850 (192.168.1.12)
+**Why:** Critical 94% disk, blocks cluster growth
+**Timeline:** Week 1
 **Downtime:** 30 minutes (maintenance window)
 
 ### Phase 2: GPU Workers (High I/O)
-**Nodes:** 
+**Nodes:**
 - codeai-esprimo-q958 (192.168.1.157, AMD GPU)
 - codeaijetson-desktop (192.168.1.15, NVIDIA Jetson - eMMC already fast)
 - codeai-thinkpad-t14s-gen-6 (192.168.1.240, Qualcomm Adreno)
 
-**Why:** GPU workloads have heavy container pulls, model caching  
-**Timeline:** Week 2  
+**Why:** GPU workloads have heavy container pulls, model caching
+**Timeline:** Week 2
 **Downtime:** 15 minutes per node (rolling update)
 
 ### Phase 3: CPU Workers (Standard)
@@ -233,8 +233,8 @@ watch -n 60 'df -h /var/lib'
 - codeai-fluxibriserver (192.168.1.37)
 - pi-worker-1 (192.168.1.17)
 
-**Why:** Lower priority, lower I/O, but still benefits from SSD  
-**Timeline:** Week 3-4  
+**Why:** Lower priority, lower I/O, but still benefits from SSD
+**Timeline:** Week 3-4
 **Downtime:** 15 minutes per node (rolling update)
 
 ---
@@ -422,7 +422,7 @@ watch -n 60 'df -h /var/lib'
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Status:** Architectural Decision Record  
-**Author:** @mfahsold  
+**Last Updated:** 2026-01-09
+**Status:** Architectural Decision Record
+**Author:** @mfahsold
 **Applies To:** All Fluxibri nodes (7 active + future expansion)

@@ -6,8 +6,8 @@ updated: 2025-10-28
 
 # Warp-Core Metrics Dashboard Guide
 
-**Purpose**: Configure observability for Warp-Core low-hanging fruit optimizations (Phase 14)  
-**Target Audience**: SRE, DevOps, Performance Engineers  
+**Purpose**: Configure observability for Warp-Core low-hanging fruit optimizations (Phase 14)
+**Target Audience**: SRE, DevOps, Performance Engineers
 **Metrics Available**: Adaptive epsilon (hot/cold ranges), PQ cache (hit rate, evictions)
 
 ---
@@ -188,14 +188,14 @@ groups:
           summary: "PQ cache hit rate below 70% on {{ $labels.store }}"
           description: |
             Current hit rate: {{ $value | humanizePercentage }}
-            
+
             Impact: Queries hitting DRAM instead of L1 cache (~100× slower)
-            
+
             Remediation:
             1. Check current capacity: `WARP_PQ_CACHE_CAPACITY`
             2. Increase to 512 or 1024 centroids
             3. Monitor hit rate improvement
-            
+
             Query to investigate:
             ```
             warp_pq_cache_hits_total{store="{{ $labels.store }}"} /
@@ -219,9 +219,9 @@ groups:
           summary: "PQ cache eviction rate >100/sec on {{ $labels.store }}"
           description: |
             Current eviction rate: {{ $value | printf "%.1f" }}/sec
-            
+
             Impact: Cache thrashing → reduced hit rate → slower queries
-            
+
             Remediation:
             1. Check cache capacity: `warp_pq_cache_capacity`
             2. Increase by 2× (e.g., 256 → 512)
@@ -245,11 +245,11 @@ groups:
           summary: "Adaptive epsilon not providing benefit on {{ $labels.store }}"
           description: |
             Hot/Cold ratio: {{ $value | printf "%.2f" }}:1 (target: >2:1)
-            
+
             Likely causes:
             - Uniform query distribution (no hot spots)
             - Threshold too aggressive (too many hot ranges)
-            
+
             Remediation:
             1. Check query distribution (should be Zipfian/power-law)
             2. Disable adaptive: `WARP_Y_INDEX_ADAPTIVE_EPSILON=false`
@@ -271,12 +271,12 @@ groups:
           summary: "Adaptive epsilon hasn't adapted in 10min on {{ $labels.store }}"
           description: |
             Time since last update: {{ $value | humanizeDuration }}
-            
+
             Likely causes:
             - Low query rate (<100 queries/10min)
             - Adaptation disabled
             - Internal error
-            
+
             Remediation:
             1. Check query load: Is the store receiving queries?
             2. Check logs for errors in adaptive epsilon module
@@ -407,6 +407,6 @@ WARP_PQ_CACHE_CAPACITY=256 go test -bench=BenchmarkQuery -benchtime=1000x \
 
 ---
 
-**Last Updated**: 2025-10-28  
-**Metrics Version**: v1.0 (Phase 14 low-hanging fruits)  
+**Last Updated**: 2025-10-28
+**Metrics Version**: v1.0 (Phase 14 low-hanging fruits)
 **Next Review**: After 1 week of production data collection

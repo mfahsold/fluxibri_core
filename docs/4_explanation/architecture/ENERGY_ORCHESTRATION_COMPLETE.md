@@ -1047,16 +1047,16 @@ response.json().then(data => {
                                             Headers                Orchestrator
 
   **Energy Signals**    Sammelt             Solar/Preis/Hardware   EnergyBudget
-                        Energiedaten        APIs                   
+                        Energiedaten        APIs
 
   **Optimizer**         Berechnet           Signals + Heuristiken  Priority + Mode
-                        Energiebudget                              
+                        Energiebudget
 
   **Tier Selection**    Wählt Worker-Größe  Komplexität + Budget + Tier
                                             Hardware               (micro/small/big)
 
   **Cascade Executor**  Führt Inferenz aus  Tier + Backend +       Ergebnis + Energie
-                                            Energy                 
+                                            Energy
 
   **Backend Router**    Wählt Hardware      Tier + Verfügbarkeit   HTTP/gRPC Backend
 

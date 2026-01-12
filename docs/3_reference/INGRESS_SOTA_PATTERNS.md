@@ -30,10 +30,10 @@ metadata:
     # Traefik routing (HTTPS-only recommended)
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    
+
     # Optional: Middleware chain (comma-separated)
     traefik.ingress.kubernetes.io/router.middlewares: <namespace>-<middleware1>@kubernetescrd,<namespace>-<middleware2>@kubernetescrd
-    
+
     # Fluxibri metadata (recommended)
     fluxibri.ai/description: "<service description>"
     fluxibri.ai/documentation: "https://docs.fluxibri.ai/<path>"
@@ -195,12 +195,12 @@ annotations:
   # Traefik (required for routing)
   traefik.ingress.kubernetes.io/router.entrypoints: websecure
   traefik.ingress.kubernetes.io/router.tls: "true"
-  
+
   # Fluxibri metadata (highly recommended)
   fluxibri.ai/description: "<one-line service description>"
   fluxibri.ai/documentation: "https://docs.fluxibri.ai/<path>"
   fluxibri.ai/backup-policy: "daily|weekly|monthly|none"
-  
+
   # Prometheus (if service exposes metrics)
   prometheus.io/scrape: "true"
   prometheus.io/port: "<metrics-port>"
@@ -250,13 +250,13 @@ metadata:
     # Traefik routing
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    
+
     # Middleware chain
     traefik.ingress.kubernetes.io/router.middlewares: |
       kubeai-system-inference-timeout@kubernetescrd,
       kubeai-system-ratelimit@kubernetescrd,
       kubeai-system-buffering@kubernetescrd
-    
+
     # Fluxibri metadata
     fluxibri.ai/description: "OpenAI-compatible inference API for distributed LLM execution"
     fluxibri.ai/documentation: "https://docs.fluxibri.ai/exo"
@@ -391,6 +391,6 @@ spec:
 
 ---
 
-**Last Updated:** 2026-01-05  
-**Maintained By:** Fluxibri Core Team  
+**Last Updated:** 2026-01-05
+**Maintained By:** Fluxibri Core Team
 **Status:** Production-Ready (SOTA 2026)

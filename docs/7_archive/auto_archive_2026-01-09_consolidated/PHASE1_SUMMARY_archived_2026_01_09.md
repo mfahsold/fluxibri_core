@@ -20,18 +20,18 @@ Implemented **grammar-based constrained decoding** with **few-shot prompting** t
 2. **Few-Shot Prompting** (`pkg/orchestrator/server.go`)
    ```
    Answer with only the number:
-   
+
    Q: 5 + 3
    A: 8
-   
+
    Q: 12 * 4
    A: 48
-   
+
    Q: 20 - 7
    A: 13
-   
+
    Q: What is 7 * 8?
-   A: 
+   A:
    ```
 
 3. **Reduced max_tokens** (`pkg/orchestrator/query_classifier.go`)
@@ -107,7 +107,7 @@ INFERENCE_COMPLETE: duration_ms=2215 completion_tokens=2
    # Option 1: Gemma-2B-IT (same size, instruction-tuned)
    huggingface-cli download google/gemma-2b-it \
      --local-dir /models/gemma-2b-it
-   
+
    # Option 2: Qwen2.5-3B-Instruct (better math, slightly larger)
    huggingface-cli download Qwen/Qwen2.5-3B-Instruct \
      --local-dir /models/qwen2.5-3b-instruct
@@ -117,7 +117,7 @@ INFERENCE_COMPLETE: duration_ms=2215 completion_tokens=2
    ```bash
    # For Gemma-2B-IT
    WORKER_MICRO_MODEL=/models/gemma-2b-it/gemma-2b-it.gguf
-   
+
    # OR for Qwen2.5-3B
    WORKER_MICRO_MODEL=/models/qwen2.5-3b-instruct/qwen2.5-3b-instruct.gguf
    ```
@@ -152,12 +152,12 @@ INFERENCE_COMPLETE: duration_ms=2215 completion_tokens=2
 1. Add CoT prompting:
    ```
    Let's solve this step-by-step:
-   
+
    Q: What is 7 * 8?
-   
+
    Step 1: Identify the operation (multiplication)
    Step 2: Multiply 7 × 8 = 56
-   
+
    Final Answer: 56
    ```
 

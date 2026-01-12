@@ -18,5 +18,5 @@ redirect: ../3_reference/Environment_Variables_Complete.md
 
 ---
 
-**Last Updated:** 2026-01-09  
+**Last Updated:** 2026-01-09
 **Status:** 🔗 Redirect to Environment_Variables_Complete.md

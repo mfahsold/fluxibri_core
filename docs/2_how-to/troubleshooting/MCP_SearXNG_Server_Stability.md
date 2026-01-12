@@ -266,9 +266,9 @@ Track:
 
 ---
 
-**Status:** ✅ **RESOLVED** (2026-01-08)  
-**Fix:** Increased liveness probe tolerance (30s delay, 60s period, 15s timeout, 5 failures)  
-**Expected Stability:** >24 hours uptime, 0 restarts  
+**Status:** ✅ **RESOLVED** (2026-01-08)
+**Fix:** Increased liveness probe tolerance (30s delay, 60s period, 15s timeout, 5 failures)
+**Expected Stability:** >24 hours uptime, 0 restarts
 
-**Last Updated:** 2026-01-08  
+**Last Updated:** 2026-01-08
 **Next Review:** Monitor for 48 hours; if stable, mark as permanent fix

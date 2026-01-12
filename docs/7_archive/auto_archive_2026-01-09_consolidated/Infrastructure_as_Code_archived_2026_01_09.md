@@ -110,7 +110,7 @@ TAG=${TAG:-local}
 FLUXIBRI_BACKEND=${FLUXIBRI_BACKEND:-ollama}
 EOF
   fi
-  
+
   # Execute with --env-file
   docker compose \
     --env-file "${ENV_COMPOSE_FILE}" \

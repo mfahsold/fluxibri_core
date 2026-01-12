@@ -216,37 +216,37 @@ import time
 
 def monitor_performance_and_hardware():
     """Monitor if CPU or NPU is active"""
-    
+
     process = psutil.Process()
-    
+
     print("Starting inference...")
-    
+
     # Monitor for 30 seconds
     for i in range(30):
         # CPU metrics
         cpu_percent = psutil.cpu_percent(interval=0.1, percpu=True)
         proc_cpu = process.cpu_percent()
-        
+
         # Memory
         mem = process.memory_info()
-        
+
         # Thermal if NPU active, it might have separate thermal zone
         try:
             with open('/sys/class/thermal/thermal_zone0/temp') as f:
                 temp = int(f.read()) / 1000
         except:
             temp = 0
-        
+
         # System calls (would show NPU activity)
         proc_stat = process.cpu_num()
-        
+
         print(f"\n[{i}s] CPU: {proc_cpu:.1f}% | Memory: {mem.rss/1024**2:.0f}MB | Temp: {temp:.1f}C | CPU#{proc_stat}")
-        
+
         if proc_cpu > 90:
             print("  ⚠️ High CPU - likely CPU-only mode")
         elif proc_cpu < 30 and temp > 50:
             print("  ⚡ Low CPU but high temp - likely NPU active")
-        
+
         time.sleep(1)
 ```
 
@@ -274,18 +274,18 @@ def monitor_performance_and_hardware():
   Architecture: aarch64 (ARM 64-bit)
   Processors: 4 cores
   Model: Unknown
-  
+
 🔋 HARDWARE:
   ✅ Multiple thermal zones (CPU + possible NPU)
   ✅ 64-bit ARM (typical for Axera)
   ❌ No /dev/axera-npu device
   ❌ No axera kernel modules loaded
-  
+
 ⚡ PERFORMANCE (Current):
   Tokens/sec: 2.71 (CPU-only range)
   Latency: 369ms/token
   CPU usage: 89% average (fully loaded)
-  
+
 ✅ VERDICT: CPU-only mode active
           (NPU hardware likely available but not utilized)
 ```
@@ -334,15 +334,15 @@ import psutil
 def benchmark(llm, name, max_tokens=100):
     """Benchmark with monitoring"""
     prompt = "Explain machine learning in 100 words"
-    
+
     proc = psutil.Process()
     start = time.time()
-    
+
     response = llm(prompt, max_tokens=max_tokens)
-    
+
     elapsed = time.time() - start
     tokens = response['usage']['completion_tokens']
-    
+
     speed = tokens / elapsed
     print(f"\n{name}:")
     print(f"  Time: {elapsed:.2f}s")

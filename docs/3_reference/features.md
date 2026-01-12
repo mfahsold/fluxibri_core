@@ -6,8 +6,8 @@ updated: 2026-01-06
 
 # Fluxibri Features & Current Status
 
-**Cluster:** 7 nodes (1 CP + 6 workers), K3s 1.34.3  
-**Status:** Production-ready + 🔄 Active AMD64 expansion  
+**Cluster:** 7 nodes (1 CP + 6 workers), K3s 1.34.3
+**Status:** Production-ready + 🔄 Active AMD64 expansion
 **Last Update:** 2026-01-06
 
 ---
@@ -254,6 +254,6 @@ curl http://192.168.1.237:52415/v1/chat/completions \
 
 ---
 
-**Status:** 4/7 nodes active (57%), AMD64 expansion in progress  
+**Status:** 4/7 nodes active (57%), AMD64 expansion in progress
 **Next Update:** Upon AMD64 build completion (~30 min from start)
 

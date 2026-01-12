@@ -178,6 +178,6 @@ ssh codeai@192.168.1.16 "tail -5 /tmp/exo-build-amd64.log"
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Cluster Status:** 4/7 nodes active (57%), AMD64 expansion underway  
+**Last Updated:** 2026-01-06
+**Cluster Status:** 4/7 nodes active (57%), AMD64 expansion underway
 **Next Review:** Upon AMD64 build completion

@@ -286,6 +286,6 @@ kubectl rollout status daemonset/exo-node -n kubeai-system
 
 ---
 
-**Build Status:** Running (as of 2026-01-06 21:26 UTC)  
-**Expected Completion:** ~21:35-21:40 UTC  
+**Build Status:** Running (as of 2026-01-06 21:26 UTC)
+**Expected Completion:** ~21:35-21:40 UTC
 **Next Steps:** Execute this checklist immediately upon build completion

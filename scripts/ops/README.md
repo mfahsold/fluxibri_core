@@ -6,7 +6,7 @@ updated: 2026-01-09
 Pre-pull scripts
 ================
 
-This folder contains operational scripts used during development and testing. 
+This folder contains operational scripts used during development and testing.
 
 prepull-models.sh
 -----------------

@@ -6,8 +6,8 @@ updated: 2025-10-28
 
 # System Optimization for Kubernetes Cluster
 
-**Date**: October 28, 2025  
-**Issue**: System instability during first kind cluster deployment attempt  
+**Date**: October 28, 2025
+**Issue**: System instability during first kind cluster deployment attempt
 **Solution**: Increase swap space from 4GB to 16GB
 
 ---
@@ -200,6 +200,6 @@ free -h
 
 ---
 
-**Last Updated**: 2025-10-28  
-**Applied By**: AI Assistant  
+**Last Updated**: 2025-10-28
+**Applied By**: AI Assistant
 **Validated By**: System status checks (free -h, swapon --show)

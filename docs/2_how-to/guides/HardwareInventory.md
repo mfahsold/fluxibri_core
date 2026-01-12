@@ -75,22 +75,22 @@ you prefer cron jobs. The tool stores the JSON output under
   ------------------------------------------- ------------ ---------- ---------- ---------- ---------- ----------------
   codeai-x1                                   Intel(R)     2 physical 15 GiB     476.9 GB   Intel HD   172.20.10.8,
                                               Core(TM)     / 4                   NVMe       Graphics   172.17.0.1
-                                              i7-7500U CPU threads                          620        
-                                              @ 2.70GHz                                                
+                                              i7-7500U CPU threads                          620
+                                              @ 2.70GHz
 
   raspberrypi                                 ARM          4 physical 15 GiB     60.1 GB    N/A        192.168.2.127,
                                               Cortex-A76   / 4                   SSD                   172.17.0.1
-                                                           threads                                     
+                                                           threads
 
   fluxibri_core-312MacBook-Pro-von-Matthias   Intel(R)     2 physical 8 GiB      251 GB SSD Intel Iris 192.168.2.107
-                                              Core(TM)     / 4                              Graphics   
-                                              i5-6267U CPU threads                          550        
-                                              @ 2.90GHz                                                
+                                              Core(TM)     / 4                              Graphics
+                                              i5-6267U CPU threads                          550
+                                              @ 2.90GHz
 
   t14sllmworker                               AMD Ryzen 5  6 physical 30 GiB     476.9 GB   Radeon     192.168.2.118,
                                               PRO 7540U w/ / 12                  NVMe       740M       172.17.0.1
-                                              Radeon 740M  threads                                     
-                                              Graphics                                                 
+                                              Radeon 740M  threads
+                                              Graphics
   ---------------------------------------------------------------------------------------------------------------------
 
 The MacBook Pro runs macOS 12.7.6. *Add additional nodes below this

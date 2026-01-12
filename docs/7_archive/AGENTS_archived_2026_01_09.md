@@ -21,5 +21,5 @@ All agent guidelines, architecture details, and workflows are now maintained in 
 
 ---
 
-**Last Updated:** 2026-01-09  
+**Last Updated:** 2026-01-09
 **Status:** 🔗 Redirect to AGENTS.md

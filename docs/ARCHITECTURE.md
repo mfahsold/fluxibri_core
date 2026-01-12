@@ -21,5 +21,5 @@ All architecture details, cluster topology, service descriptions, and system wor
 
 ---
 
-**Last Updated:** 2026-01-09  
+**Last Updated:** 2026-01-09
 **Status:** 🔗 Redirect to AGENTS.md

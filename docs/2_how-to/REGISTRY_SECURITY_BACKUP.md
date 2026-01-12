@@ -6,7 +6,7 @@ updated: 2026-01-06
 
 # Registry Security & Backup Guide
 
-**Current Status:** Registry running on LoadBalancer, open access (no authentication)  
+**Current Status:** Registry running on LoadBalancer, open access (no authentication)
 **Recommendation:** For production, implement authentication and TLS
 
 ---
@@ -251,16 +251,16 @@ CERT_PATH="certs/registry.crt"
 # Copy certificate to all nodes
 for ip in 192.168.1.{12,15,16,17,37,157,237}; do
   scp $CERT_PATH codeai@$ip:/tmp/registry.crt
-  
+
   ssh codeai@$ip << EOF
     # Add to system trust store
     sudo cp /tmp/registry.crt /usr/local/share/ca-certificates/registry.crt
     sudo update-ca-certificates
-    
+
     # Add to Docker daemon
     sudo mkdir -p /etc/docker/certs.d/$REGISTRY_HOST:5443
     sudo cp /tmp/registry.crt /etc/docker/certs.d/$REGISTRY_HOST:5443/ca.crt
-    
+
     # Restart Docker
     sudo systemctl restart docker
 EOF

@@ -392,13 +392,13 @@ Section 1)
   Metric          Before (Unoptimized)      After (Optimized)     Improvement
   --------------- ------------------------- --------------------- ---------------
   **First-token   20-25s                    8-10s                 **60% faster**
-  latency**                                                       
+  latency**
 
   **Prompt size** 799 tokens                \~300 tokens          **62% smaller**
 
   **Cascade       Frequent                  None                  **100% fixed**
-  timeout                                                         
-  errors**                                                        
+  timeout
+  errors**
 
   **Token         Not visible               Real-time             **UX
   streaming**                                                     improvement**

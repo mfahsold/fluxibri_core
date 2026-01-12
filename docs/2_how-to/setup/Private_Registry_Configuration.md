@@ -12,10 +12,10 @@ updated: 2026-01-08
 
 ## 🎯 What You'll Get
 
-✅ Push Docker images to your cluster registry  
-✅ Pull images from registry in K3s pods  
-✅ Manage registry authentication  
-✅ Monitor registry storage  
+✅ Push Docker images to your cluster registry
+✅ Pull images from registry in K3s pods
+✅ Manage registry authentication
+✅ Monitor registry storage
 ✅ Backup registry data
 
 ---
@@ -44,10 +44,10 @@ kubectl get pods -l app=my-app
 
 ## 🐳 Registry Overview
 
-**Location:** `192.168.1.12:5000` (Control Plane)  
-**Protocol:** HTTP (self-signed TLS not enabled for simplicity)  
-**Storage:** Docker Registry v2 (open source)  
-**Capacity:** All available disk space on control plane  
+**Location:** `192.168.1.12:5000` (Control Plane)
+**Protocol:** HTTP (self-signed TLS not enabled for simplicity)
+**Storage:** Docker Registry v2 (open source)
+**Capacity:** All available disk space on control plane
 **Status:** ✅ Running (`kubectl get pods -n registry`)
 
 ---
@@ -388,5 +388,5 @@ docker push 192.168.1.12:5000/my-app:v1
 
 ---
 
-**Last updated:** 2026-01-08  
+**Last updated:** 2026-01-08
 **Private registry for local images** - For large-scale setups, consider Docker Registry Auth Plugin

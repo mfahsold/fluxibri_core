@@ -747,15 +747,15 @@ go test -v -run TestEnergyAwareOrchestration ./...
   Risk                      Mitigation
   ------------------------- ---------------------------------------------
   Energy signals            Graceful fallback to environment defaults
-  unavailable               
+  unavailable
 
   Parsing errors in headers Log warnings, continue with defaults
 
   Strict mode too           User can override via env var
-  restrictive               
+  restrictive
 
   Cascade blocking          Return best attempt, log reason
-  escalation                
+  escalation
 
   Backend unavailable       Fallback to next preferred worker
   -----------------------------------------------------------------------

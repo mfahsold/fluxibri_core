@@ -61,7 +61,7 @@ Each server is a separate Kubernetes Pod/Service, orchestrated through **MCP Rou
     │  FS    │ │ Fetch  │ │  Git   │ │ Sqlite │
     │ Server │ │ Server │ │ Server │ │ Server │
     └────────┘ └────────┘ └────────┘ └────────┘
-    
+
 Each MCP Server:
 - Independent container
 - K3s Deployment + Service
@@ -240,20 +240,20 @@ class MCPRouter:
     def __init__(self):
         self.servers = SERVERS
         self.session = None
-    
+
     async def start(self):
         self.session = aiohttp.ClientSession()
-    
+
     async def stop(self):
         if self.session:
             await self.session.close()
-    
+
     async def handle_request(self, request):
         """Route MCP request to appropriate server"""
         try:
             body = await request.json()
             method = body.get("method", "")
-            
+
             # Determine target server based on method
             if method.startswith("resources/"):
                 target = self.servers["filesystem"]
@@ -268,12 +268,12 @@ class MCPRouter:
                     {"error": f"Unknown method: {method}"},
                     status=400
                 )
-            
+
             # Forward request
             async with self.session.post(target, json=body) as resp:
                 result = await resp.json()
                 return web.json_response(result)
-        
+
         except Exception as e:
             return web.json_response(
                 {"error": str(e)},

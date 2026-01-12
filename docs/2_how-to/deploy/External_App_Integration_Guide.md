@@ -152,7 +152,7 @@ images:
   - name: upstream-registry.example.com/app
     newName: 192.168.1.12:5000/app  # From config-global.yaml
     newTag: latest
-  
+
   # Handle multiple upstream variations
   - name: app  # Bare name
     newName: 192.168.1.12:5000/app
@@ -416,7 +416,7 @@ kubectl kustomize external-app/ --load-restrictor=none | grep -A 20 "kind: Deplo
 
 ---
 
-**Maintained by:** Fluxibri Core Team  
-**Last Updated:** 2026-01-06  
-**Version:** 1.0.0  
+**Maintained by:** Fluxibri Core Team
+**Last Updated:** 2026-01-06
+**Version:** 1.0.0
 **Status:** Production-ready pattern

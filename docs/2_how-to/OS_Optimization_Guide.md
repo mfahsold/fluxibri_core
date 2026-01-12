@@ -25,7 +25,7 @@ Dieses Dokument beschreibt die State-of-the-Art (SOTA) Best Practices für OS-Op
 ./scripts/ops/apply_os_optimizations.sh
 
 # 4. Nodes neu starten (nach Bestätigung)
-for ip in 192.168.1.{12,16,15,37,157,237,17}; do 
+for ip in 192.168.1.{12,16,15,37,157,237,17}; do
     ssh codeai@$ip 'sudo reboot'
 done
 ```

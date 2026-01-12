@@ -7,8 +7,8 @@ status: "in-progress"
 
 # Traefik TLS Certificate Setup - Implementation Plan
 
-**Date:** 2026-01-09  
-**Objective:** Establish production-grade TLS certificate infrastructure for Traefik  
+**Date:** 2026-01-09
+**Objective:** Establish production-grade TLS certificate infrastructure for Traefik
 **Scope:** *.fluxibri.lan wildcard certificate
 
 ---

@@ -155,7 +155,7 @@ docker buildx build \
   .
 ```
 
-**First build:** 5-10 minutes (downloads base images)  
+**First build:** 5-10 minutes (downloads base images)
 **Cached rebuild:** 30-60 seconds (uses BuildKit cache)
 
 ### Pattern C: Per-Arch Split (GPU-specific)
@@ -379,7 +379,7 @@ kubectl describe pod <pod-name>
    ```bash
    # Deploy to all nodes
    bash scripts/ops/push-registries.sh
-   
+
    # Restart k3s services
    ssh codeai@<node-ip> 'sudo systemctl restart k3s-agent'
    ```
@@ -388,7 +388,7 @@ kubectl describe pod <pod-name>
    ```bash
    # List images in registry
    curl http://192.168.1.12:5000/v2/_catalog | jq
-   
+
    # Check specific image
    curl http://192.168.1.12:5000/v2/myservice/tags/list | jq
    ```
@@ -413,7 +413,7 @@ kubectl describe pod <pod-name>
    ```bash
    # Example: mcp-filesystem needs /home/codeai/fluxibri_core
    ssh codeai@<node-ip> 'mkdir -p /home/codeai/fluxibri_core'
-   
+
    # Or use PVC instead of hostPath
    ```
 
@@ -421,7 +421,7 @@ kubectl describe pod <pod-name>
    ```bash
    # Check node labels
    kubectl get nodes --show-labels | grep gpu
-   
+
    # Fix deployment nodeSelector
    vi deploy/k3s/apps/myservice/deployment.yaml
    ```
@@ -529,7 +529,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 FROM base AS amd64
 RUN pip install torch --index-url https://download.pytorch.org/whl/rocm6.0
 
-FROM base AS arm64  
+FROM base AS arm64
 RUN pip install torch  # ARM CPU-only
 
 # Final stage (auto-selects amd64 or arm64)
@@ -574,9 +574,9 @@ spec:
         "myservice-mcp": {
           "command": "kubectl",
           "args": [
-            "exec", "-i", 
-            "deployment/myservice-mcp", 
-            "--", 
+            "exec", "-i",
+            "deployment/myservice-mcp",
+            "--",
             "python", "-m", "mcp_server_myservice"
           ]
         }
@@ -639,6 +639,6 @@ kubectl delete deployment,service,ingress <service>
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Authors:** Fluxibri DevOps Team  
+**Last Updated:** 2026-01-09
+**Authors:** Fluxibri DevOps Team
 **Status:** ✅ Production-ready, tested on 7-node cluster

@@ -89,7 +89,7 @@ echo "Next run: try llama-gpu-adreno for 3.5 tokens/mW"
                                                                   latency/throughput/efficiency   latency)
 
   `X-Energy-Telemetry-Opt`   `both`                               Control response telemetry      No (default: both)
-                                                                  verbosity                       
+                                                                  verbosity
   -------------------------------------------------------------------------------------------------------------------
 
 # ## X-Energy-Budget Modes
@@ -221,13 +221,13 @@ Hint for next query: try llama-gpu-adreno (3.5 tokens/mW, 40% better)
   Scenario         Backend        Avg Power         TTFT      Budget
   ---------------- -------------- ----------------- --------- ------------
   Small query (50  llama-cpu      100 mW            1 sec     5,000 mW·s
-  tokens)                                                     
+  tokens)
 
   Medium query     llama-cpu      100 mW            2.5 sec   50,000 mW·s
-  (256 tokens)                                                
+  (256 tokens)
 
   Large query      llama-gpu      1000 mW           5 sec     250,000 mW·s
-  (1024 tokens)                                               
+  (1024 tokens)
   ------------------------------------------------------------------------
 
 # ## Calculator

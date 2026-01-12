@@ -505,7 +505,7 @@ kubectl scale deployment mcp-filesystem --replicas=2
 
 ---
 
-**Last Updated:** 2026-01-07  
-**Cluster:** 7 nodes (192.168.1.12 control-plane)  
-**Registry:** 192.168.1.12:30500 (HTTP)  
+**Last Updated:** 2026-01-07
+**Cluster:** 7 nodes (192.168.1.12 control-plane)
+**Registry:** 192.168.1.12:30500 (HTTP)
 **Status:** ✅ Production-ready, kubectl working on all nodes

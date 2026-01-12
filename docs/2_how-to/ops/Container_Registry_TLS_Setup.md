@@ -134,9 +134,9 @@ openssl x509 -in tls.crt -noout -text | grep -A2 "Subject Alternative Name"
 
 Expected output:
 ```
-X509v3 Subject Alternative Name: 
-    DNS:registry.local, DNS:registry, DNS:registry.registry.svc, 
-    DNS:registry.registry.svc.cluster.local, DNS:localhost, 
+X509v3 Subject Alternative Name:
+    DNS:registry.local, DNS:registry, DNS:registry.registry.svc,
+    DNS:registry.registry.svc.cluster.local, DNS:localhost,
     IP Address:192.168.1.16, IP Address:192.168.1.12, ...
 ```
 

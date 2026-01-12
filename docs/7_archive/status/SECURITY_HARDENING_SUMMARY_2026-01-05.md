@@ -19,8 +19,8 @@ updated: 2026-01-05
 - ✅ **Validation Suite** - 13 automated security checks + manual test cases
 - ✅ **Deployment Automation** - Interactive deployment script with dry-run support
 
-**Status:** Production-ready for immediate deployment  
-**Git Commit:** `51ef831a3` (feat: comprehensive K3s security hardening)  
+**Status:** Production-ready for immediate deployment
+**Git Commit:** `51ef831a3` (feat: comprehensive K3s security hardening)
 **Testing:** Validation suite passes on current cluster state
 
 ---
@@ -84,7 +84,7 @@ updated: 2026-01-05
 
 **Namespaces Protected:**
 ```
-default, kube-system, kube-public, kube-node-lease, logging, monitoring, 
+default, kube-system, kube-public, kube-node-lease, logging, monitoring,
 secrets, registry, exo, mcp, montage-ai, apps
 ```
 
@@ -188,11 +188,11 @@ rules:
   # High-confidence issues
   - level: RequestResponse
     resources: ["secrets", "clusterroles", "clusterrolebindings"]
-  
+
   # Auth failures
   - level: Metadata
     userGroups: ["system:unauthenticated"]
-  
+
   # All others
   - level: Metadata
 ```
@@ -526,7 +526,7 @@ Author: Fluxibri Security Team
 Date:   2026-01-05
 
     feat: comprehensive K3s security hardening (PSS, quotas, network policies, RBAC)
-    
+
     - Pod Security Standards (restricted) on 9 namespaces
     - Resource Quotas (8 namespaces, 100% cluster allocation)
     - Limit Ranges (per-container defaults/limits)
@@ -535,7 +535,7 @@ Date:   2026-01-05
     - Comprehensive 700-line hardening guide
     - Automated deployment script with dry-run
     - 13-check validation suite
-    
+
     deploy/k3s/security/ contains production-ready manifests
     docs/3_reference/K3S_HARDENING_GUIDE.md contains detailed implementation guide
 ```
@@ -593,12 +593,12 @@ less docs/3_reference/K3S_HARDENING_GUIDE.md
 
 ---
 
-**Status:** ✅ **PRODUCTION-READY**  
-**Ready to Deploy:** YES  
-**Testing:** Comprehensive validation suite included  
-**Documentation:** 1100+ lines of implementation guides  
+**Status:** ✅ **PRODUCTION-READY**
+**Ready to Deploy:** YES
+**Testing:** Comprehensive validation suite included
+**Documentation:** 1100+ lines of implementation guides
 
 ---
 
-*Generated: 2026-01-05*  
-*Commit: 51ef831a3*  
+*Generated: 2026-01-05*
+*Commit: 51ef831a3*

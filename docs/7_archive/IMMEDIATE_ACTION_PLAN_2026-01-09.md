@@ -8,8 +8,8 @@ updated: 2026-01-06
 
 ## Phase 1: Registry TLS Deployment (THIS WEEK)
 
-**Goal:** Proper HTTPS registry accessible to all 7 K3s nodes  
-**Duration:** 5-10 minutes execution + waiting for K3s restarts  
+**Goal:** Proper HTTPS registry accessible to all 7 K3s nodes
+**Duration:** 5-10 minutes execution + waiting for K3s restarts
 **Risk:** Low (idempotent, can re-run if issues)
 
 ### Step 1.1: Execute Registry TLS Setup Script
@@ -66,8 +66,8 @@ kubectl run --rm -it test-pull --image=192.168.1.12:5000/myimage:latest sh
 
 ## Phase 2: Node Baseline Framework (NEXT WEEK)
 
-**Goal:** Establish consistent baseline across all 7 nodes  
-**Duration:** 2-3 hours initial setup + 5 min daily validation  
+**Goal:** Establish consistent baseline across all 7 nodes
+**Duration:** 2-3 hours initial setup + 5 min daily validation
 **Risk:** Low-Medium (non-destructive audits, optional corrections)
 
 ### Step 2.1: Create Bootstrap Script
@@ -124,13 +124,13 @@ NODES=(
 
 for NODE in "${NODES[@]}"; do
   echo "Checking $NODE..."
-  
+
   # Check user account
   ssh "$NODE" "id codeai &>/dev/null && echo '✅ codeai' || echo '❌ codeai missing'"
-  
+
   # Check docker
   ssh "$NODE" "docker --version | grep -q Docker && echo '✅ docker' || echo '❌ docker missing'"
-  
+
   # Check K3s version
   ssh "$NODE" "kubectl version --short | grep -q v1.34 && echo '✅ K3s v1.34' || echo '⚠️  K3s differs'"
 done
@@ -167,8 +167,8 @@ crontab -l
 
 ## Phase 3: MCP Server Deployment (NEXT WEEK)
 
-**Goal:** Deploy official Anthropic MCP servers to K3s  
-**Duration:** 10-15 minutes  
+**Goal:** Deploy official Anthropic MCP servers to K3s
+**Duration:** 10-15 minutes
 **Risk:** Low (no existing MCP gateway to replace, new deployment)
 
 ### Step 3.1: Create MCP Server Deployments
@@ -261,8 +261,8 @@ curl -X POST http://mcp-router.default.svc.cluster.local:8200/mcp \
 
 ## Phase 4: Documentation & Integration (THIS WEEK)
 
-**Goal:** Ensure all documentation is current and integrated  
-**Duration:** 2-3 hours  
+**Goal:** Ensure all documentation is current and integrated
+**Duration:** 2-3 hours
 **Risk:** None (documentation only)
 
 ### Step 4.1: Update README Links
@@ -441,7 +441,7 @@ See detailed troubleshooting in:
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Next Review:** After Phase 1 completion  
+**Last Updated:** 2026-01-06
+**Next Review:** After Phase 1 completion
 **Owner:** Infrastructure team
 

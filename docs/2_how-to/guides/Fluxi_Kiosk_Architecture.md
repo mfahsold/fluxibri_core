@@ -25,21 +25,21 @@ offline continuity.
   Component                  Function                Runtime
   -------------------------- ----------------------- ---------------------
   Kiosk UI (SvelteKit)       Push-to-talk ordering   Raspberry Pi browser
-                             UI and cart management  
+                             UI and cart management
 
   Mobile Queue UI            Guest ticket view with  Raspberry Pi browser
-                             SSE updates             
+                             SSE updates
 
   Go Orchestrator            Menu logic, queue,      Raspberry Pi (Go)
-                             SQLite edge DB,         
-                             REST/gRPC               
+                             SQLite edge DB,
+                             REST/gRPC
 
   Voice Service              Whisper STT, Silero     Raspberry Pi (Go +
                              VAD, LibreTranslate,    binaries)
-                             Piper                   
+                             Piper
 
   Fluxibri Cloud (optional)  Remote STT/TTS          Fluxibri cluster
-                             workloads via gRPC      
+                             workloads via gRPC
 
   SQLite Edge DB             Orders, sales, KPIs     Raspberry Pi
                                                      filesystem

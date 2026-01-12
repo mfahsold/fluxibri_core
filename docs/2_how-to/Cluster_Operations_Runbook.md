@@ -590,7 +590,7 @@ kubectl get nodes
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Cluster Version:** K3s v1.34.3+k3s1  
-**Nodes:** 8 (1 control-plane, 7 workers)  
+**Last Updated:** 2026-01-09
+**Cluster Version:** K3s v1.34.3+k3s1
+**Nodes:** 8 (1 control-plane, 7 workers)
 **Status:** ✅ Production Ready

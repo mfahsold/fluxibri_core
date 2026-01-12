@@ -83,21 +83,21 @@ import (
 
 func main() {
 	modelPath := os.Args[1]
-	
+
 	// Load model
 	loader := axera.NewGGUFLoader(modelPath)
 	if err := loader.Load(); err != nil {
 		fmt.Printf("❌ Load failed: %v\n", err)
 		os.Exit(1)
 	}
-	
+
 	header := loader.Header()
 	fmt.Printf("✓ Model loaded successfully\n")
 	fmt.Printf("  Architecture: %s\n", header.Architecture)
 	fmt.Printf("  Model type: %s\n", header.ModelType)
 	fmt.Printf("  Tensor count: %d\n", loader.TensorCount())
 	fmt.Printf("  Size: %.2f GB\n", float64(header.FileSize)/1e9)
-	
+
 	// List first 20 tensors
 	fmt.Printf("\n  Tensors (first 20):\n")
 	tensors := loader.Tensors()
@@ -106,15 +106,15 @@ func main() {
 		if count >= 20 {
 			break
 		}
-		fmt.Printf("    - %s: shape=%v, dtype=%s, elements=%d\n", 
+		fmt.Printf("    - %s: shape=%v, dtype=%s, elements=%d\n",
 			name, tensor.Shape, tensor.DataType, tensor.ElementCount)
 		count++
 	}
-	
+
 	if loader.TensorCount() > 20 {
 		fmt.Printf("    ... and %d more tensors\n", loader.TensorCount()-20)
 	}
-	
+
 	loader.Close()
 	fmt.Println("\n✓ Test passed")
 }
@@ -151,37 +151,37 @@ import (
 
 func main() {
 	modelPath := os.Args[1]
-	
+
 	loader := axera.NewGGUFLoader(modelPath)
 	if err := loader.Load(); err != nil {
 		fmt.Printf("❌ Load failed: %v\n", err)
 		os.Exit(1)
 	}
-	
+
 	tensors := loader.Tensors()
-	
+
 	fmt.Println("Tensor Integrity Check:")
 	fmt.Printf("  Total tensors: %d\n", len(tensors))
-	
+
 	// Group by data type
 	dtypeCount := make(map[string]int)
 	totalElements := int64(0)
 	totalBytes := int64(0)
-	
+
 	for _, tensor := range tensors {
 		dtypeCount[tensor.DataType]++
 		totalElements += tensor.ElementCount
 		totalBytes += tensor.ByteSize
 	}
-	
+
 	fmt.Println("\n  By data type:")
 	for dtype, count := range dtypeCount {
 		fmt.Printf("    %s: %d tensors\n", dtype, count)
 	}
-	
+
 	fmt.Printf("\n  Total elements: %d (%.2e)\n", totalElements, float64(totalElements))
 	fmt.Printf("  Total size: %.2f GB\n", float64(totalBytes)/1e9)
-	
+
 	loader.Close()
 	fmt.Println("\n✓ Integrity check passed")
 }
@@ -207,16 +207,16 @@ import (
 
 func main() {
 	fmt.Println("Testing Engine Initialization...")
-	
+
 	engine, err := axera.NewEngineController()
 	if err != nil {
 		fmt.Printf("❌ Engine init failed: %v\n", err)
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	fmt.Println("✓ Engine initialized successfully")
-	
+
 	// Get status
 	status, err := engine.GetStatus()
 	if err != nil {
@@ -224,7 +224,7 @@ func main() {
 	} else {
 		fmt.Printf("✓ Engine status: %d\n", status)
 	}
-	
+
 	fmt.Println("✓ Test passed")
 }
 EOF
@@ -245,14 +245,14 @@ import (
 
 func main() {
 	fmt.Println("Testing NPU Memory Operations...")
-	
+
 	engine, err := axera.NewEngineController()
 	if err != nil {
 		fmt.Printf("❌ Engine init failed: %v\n", err)
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	// Test 1: Allocate memory
 	fmt.Println("\n1. Testing memory allocation...")
 	allocSize := int64(1024 * 1024) // 1MB
@@ -262,20 +262,20 @@ func main() {
 		return
 	}
 	fmt.Printf("✓ Allocated %d bytes at address 0x%x\n", allocSize, addr)
-	
+
 	// Test 2: Copy to NPU
 	fmt.Println("\n2. Testing copy to NPU...")
 	testData := make([]byte, 256)
 	for i := range testData {
 		testData[i] = byte(i % 256)
 	}
-	
+
 	if err := engine.CopyToNPU(addr, testData); err != nil {
 		fmt.Printf("❌ Copy to NPU failed: %v\n", err)
 		return
 	}
 	fmt.Printf("✓ Copied %d bytes to NPU\n", len(testData))
-	
+
 	// Test 3: Copy from NPU
 	fmt.Println("\n3. Testing copy from NPU...")
 	retrieved := make([]byte, 256)
@@ -284,7 +284,7 @@ func main() {
 		return
 	}
 	fmt.Printf("✓ Copied %d bytes from NPU\n", len(retrieved))
-	
+
 	// Test 4: Verify data integrity
 	fmt.Println("\n4. Verifying data integrity...")
 	match := true
@@ -295,11 +295,11 @@ func main() {
 			break
 		}
 	}
-	
+
 	if match {
 		fmt.Println("✓ Data integrity verified (256 bytes round-trip successful)")
 	}
-	
+
 	// Test 5: Free memory
 	fmt.Println("\n5. Testing memory free...")
 	if err := engine.FreeNPUMemory(addr); err != nil {
@@ -307,7 +307,7 @@ func main() {
 		return
 	}
 	fmt.Println("✓ Memory freed successfully")
-	
+
 	fmt.Println("\n✓ All memory tests passed")
 }
 EOF
@@ -328,14 +328,14 @@ import (
 
 func main() {
 	fmt.Println("Testing Batch Processing...")
-	
+
 	engine, err := axera.NewEngineController()
 	if err != nil {
 		fmt.Printf("❌ Engine init failed: %v\n", err)
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	// Create NPU batch
 	batch := &axera.NPUBatch{
 		Size:        1,
@@ -345,13 +345,13 @@ func main() {
 		StreamID:    0,
 		Flags:       0,
 	}
-	
+
 	fmt.Printf("Batch info:\n")
 	fmt.Printf("  Size: %d\n", batch.Size)
 	fmt.Printf("  Max seq length: %d\n", batch.MaxSeqLen)
 	fmt.Printf("  Token IDs: %v\n", batch.TokenIDs)
 	fmt.Printf("  Sequence ID: %d\n", batch.SequenceID)
-	
+
 	fmt.Println("\n✓ Batch created successfully")
 }
 EOF
@@ -376,7 +376,7 @@ import (
 
 func main() {
 	fmt.Println("Testing Inference Session...")
-	
+
 	// Initialize engine
 	engine, err := axera.NewEngineController()
 	if err != nil {
@@ -384,7 +384,7 @@ func main() {
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	// Create inference request
 	req := axera.InferenceRequest{
 		ModelID:           "mistral-7b",
@@ -398,14 +398,14 @@ func main() {
 		EnableStreaming:   true,
 		SequenceID:        1,
 	}
-	
+
 	fmt.Println("✓ Created inference request")
 	fmt.Printf("  Model: %s\n", req.ModelID)
 	fmt.Printf("  Input tokens: %v\n", req.InputTokens)
 	fmt.Printf("  Max tokens: %d\n", req.MaxTokens)
-	fmt.Printf("  Sampling: temp=%.2f, top_p=%.2f, top_k=%d\n", 
+	fmt.Printf("  Sampling: temp=%.2f, top_p=%.2f, top_k=%d\n",
 		req.Temperature, req.TopP, req.TopK)
-	
+
 	// Create session
 	session, err := axera.NewInferenceSession("test_session", req, engine)
 	if err != nil {
@@ -413,12 +413,12 @@ func main() {
 		return
 	}
 	defer session.Close()
-	
+
 	fmt.Println("\n✓ Session created successfully")
-	
+
 	// Get session info
 	fmt.Printf("  Session ID: %s\n", session.SessionID)
-	
+
 	fmt.Println("\n✓ Session test passed")
 }
 EOF
@@ -439,14 +439,14 @@ import (
 
 func main() {
 	fmt.Println("Testing Token Generation with Streaming...")
-	
+
 	engine, err := axera.NewEngineController()
 	if err != nil {
 		fmt.Printf("❌ Engine init failed: %v\n", err)
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	req := axera.InferenceRequest{
 		ModelID:           "mistral-7b",
 		InputTokens:       []int32{1, 2, 3},
@@ -459,40 +459,40 @@ func main() {
 		EnableStreaming:   true,
 		SequenceID:        1,
 	}
-	
+
 	session, err := axera.NewInferenceSession("gen_session", req, engine)
 	if err != nil {
 		fmt.Printf("❌ Session failed: %v\n", err)
 		return
 	}
 	defer session.Close()
-	
+
 	fmt.Println("Generating tokens with streaming callback...")
 	fmt.Println("\nTokens:")
-	
+
 	tokenCount := 0
 	err = session.GenerateSequence(req.InputTokens, func(resp *axera.InferenceResponse) error {
 		if resp.IsEndOfSequence {
 			fmt.Printf("\n✓ Generation complete\n")
 			return nil
 		}
-		
+
 		tokenCount++
-		fmt.Printf("  [%2d] ID=%5d | Prob=%.4f | Pos=%4d\n", 
+		fmt.Printf("  [%2d] ID=%5d | Prob=%.4f | Pos=%4d\n",
 			tokenCount, resp.TokenID, resp.Probability, resp.Position)
-		
+
 		if tokenCount >= req.MaxTokens {
 			return nil
 		}
-		
+
 		return nil
 	})
-	
+
 	if err != nil {
 		fmt.Printf("❌ Generation failed: %v\n", err)
 		return
 	}
-	
+
 	fmt.Printf("\nTotal tokens generated: %d\n", tokenCount)
 	fmt.Println("✓ Token generation test passed")
 }
@@ -519,21 +519,21 @@ import (
 
 func main() {
 	fmt.Println("Testing Temperature Scaling...")
-	
+
 	// Test logits: [1.0, 2.0, 3.0, 0.5]
 	logits := []float32{1.0, 2.0, 3.0, 0.5}
 	temperatures := []float32{0.1, 0.5, 1.0, 2.0, 10.0}
-	
+
 	for _, temp := range temperatures {
 		fmt.Printf("\nTemperature: %.1f\n", temp)
 		fmt.Println("  Logits → Probabilities:")
-		
+
 		// Apply temperature
 		scaledLogits := make([]float32, len(logits))
 		for i, l := range logits {
 			scaledLogits[i] = l / temp
 		}
-		
+
 		// Softmax
 		maxLogit := scaledLogits[0]
 		for _, l := range scaledLogits {
@@ -541,18 +541,18 @@ func main() {
 				maxLogit = l
 			}
 		}
-		
+
 		var expSum float32
 		for _, l := range scaledLogits {
 			expSum += float32(math.Exp(float64(l - maxLogit)))
 		}
-		
+
 		for i, l := range scaledLogits {
 			prob := float32(math.Exp(float64(l-maxLogit))) / expSum
 			fmt.Printf("    [%d] %.4f → %.4f\n", i, logits[i], prob)
 		}
 	}
-	
+
 	fmt.Println("\n✓ Temperature scaling test passed")
 }
 EOF
@@ -578,24 +578,24 @@ type prob struct {
 
 func main() {
 	fmt.Println("Testing Top-K Filtering...")
-	
+
 	logits := []float32{0.1, 2.5, 1.0, 3.2, 0.5, 1.8}
 	k := 3
-	
+
 	fmt.Printf("Logits: %v\n", logits)
 	fmt.Printf("K: %d\n\n", k)
-	
+
 	// Create indexed probabilities
 	probs := make([]prob, len(logits))
 	for i, l := range logits {
 		probs[i] = prob{idx: i, value: l}
 	}
-	
+
 	// Sort by value descending
 	sort.Slice(probs, func(i, j int) bool {
 		return probs[i].value > probs[j].value
 	})
-	
+
 	fmt.Println("Sorted by logit (descending):")
 	for i := 0; i < len(probs); i++ {
 		marker := ""
@@ -604,12 +604,12 @@ func main() {
 		}
 		fmt.Printf("  [%d] idx=%d, logit=%.2f%s\n", i, probs[i].idx, probs[i].value, marker)
 	}
-	
+
 	// Mask out non-top-k
 	fmt.Printf("\nAfter Top-K masking:\n")
 	fmt.Printf("  Allowed indices: %v\n", []int{probs[0].idx, probs[1].idx, probs[2].idx})
 	fmt.Printf("  Masked indices: %v\n", []int{probs[3].idx, probs[4].idx, probs[5].idx})
-	
+
 	fmt.Println("\n✓ Top-K filtering test passed")
 }
 EOF
@@ -635,14 +635,14 @@ import (
 
 func main() {
 	fmt.Println("Benchmarking Token Generation Speed...")
-	
+
 	engine, err := axera.NewEngineController()
 	if err != nil {
 		fmt.Printf("❌ Engine init failed: %v\n", err)
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	req := axera.InferenceRequest{
 		ModelID:           "mistral-7b",
 		InputTokens:       []int32{1, 2, 3},
@@ -652,36 +652,36 @@ func main() {
 		ContextWindowSize: 4096,
 		KVCacheLimit:      1 << 30,
 	}
-	
+
 	session, err := axera.NewInferenceSession("bench", req, engine)
 	if err != nil {
 		fmt.Printf("❌ Session failed: %v\n", err)
 		return
 	}
 	defer session.Close()
-	
+
 	// Warm up
 	fmt.Println("Warming up...")
 	session.GenerateSequence(req.InputTokens, func(resp *axera.InferenceResponse) error {
 		return nil
 	})
-	
+
 	// Benchmark
 	fmt.Println("Running benchmark (100 tokens)...")
 	start := time.Now()
 	tokenCount := 0
-	
+
 	session.GenerateSequence(req.InputTokens, func(resp *axera.InferenceResponse) error {
 		if !resp.IsEndOfSequence {
 			tokenCount++
 		}
 		return nil
 	})
-	
+
 	duration := time.Since(start)
 	tokensPerSec := float64(tokenCount) / duration.Seconds()
 	msPerToken := duration.Seconds() * 1000 / float64(tokenCount)
-	
+
 	fmt.Println("\n📊 Benchmark Results:")
 	fmt.Printf("  Tokens generated: %d\n", tokenCount)
 	fmt.Printf("  Total time: %.3fs\n", duration.Seconds())
@@ -707,28 +707,28 @@ import (
 
 func main() {
 	fmt.Println("Benchmarking Memory Usage...")
-	
+
 	runtime.ReadMemStats
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	fmt.Printf("Initial Heap: %.2f MB\n", float64(m.HeapAlloc)/1e6)
-	
+
 	engine, err := axera.NewEngineController()
 	if err != nil {
 		fmt.Printf("❌ Engine init failed: %v\n", err)
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	runtime.ReadMemStats(&m)
 	fmt.Printf("After Engine Init: %.2f MB\n", float64(m.HeapAlloc)/1e6)
-	
+
 	// Allocate NPU memory
 	addr, _ := engine.AllocateNPUMemory(10 * 1024 * 1024) // 10MB
-	
+
 	runtime.ReadMemStats(&m)
 	fmt.Printf("After NPU Allocation (10MB): %.2f MB\n", float64(m.HeapAlloc)/1e6)
-	
+
 	// Create session
 	req := axera.InferenceRequest{
 		ModelID:     "mistral-7b",
@@ -736,18 +736,18 @@ func main() {
 		MaxTokens:   50,
 		KVCacheLimit: 1 << 30,
 	}
-	
+
 	session, _ := axera.NewInferenceSession("bench", req, engine)
-	
+
 	runtime.ReadMemStats(&m)
 	fmt.Printf("After Session Creation: %.2f MB\n", float64(m.HeapAlloc)/1e6)
-	
+
 	session.Close()
 	engine.FreeNPUMemory(addr)
-	
+
 	runtime.ReadMemStats(&m)
 	fmt.Printf("After Cleanup: %.2f MB\n", float64(m.HeapAlloc)/1e6)
-	
+
 	fmt.Println("\n✓ Memory benchmark completed")
 }
 EOF

@@ -380,15 +380,15 @@ such as Redis start automatically through `depends_on`:
   `worker_big`     Larger worker for models requiring more RAM  `worker_big`, `redis`
 
   `orchestrator`   Only the orchestrator API without any        `orchestrator`, `redis`
-                   workers                                      
+                   workers
 
   `retriever`      Retrieval service for context building       `retriever`, `redis`
 
   `redis`          Standalone Redis instance for external       `redis`
-                   clients                                      
+                   clients
 
   `llama_server`   Exposes the llama.cpp server for GGUF models `llama_server`
-                   over HTTP                                    
+                   over HTTP
 
   `go`             Experimental Go implementations              `go_worker_big`,
                                                                 `go_context_builder`,

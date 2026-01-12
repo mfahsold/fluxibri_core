@@ -177,7 +177,7 @@ curl http://exo-api.exo-system.svc:8000/v1/models
    ```bash
    # Full deployment
    bash deploy/k3s/exo/deploy-vllm-sharding.sh
-   
+
    # Manual steps (if preferred)
    bash deploy/k3s/exo/nfs-provisioner-setup.sh
    kubectl apply -f deploy/k3s/exo/vllm-ray-config.yaml
@@ -315,5 +315,5 @@ args:
 
 ---
 
-**Last updated:** 2026-01-08  
+**Last updated:** 2026-01-08
 - **Unified inference guide** - For current architecture, see [AGENTS.md](../../AGENTS.md)

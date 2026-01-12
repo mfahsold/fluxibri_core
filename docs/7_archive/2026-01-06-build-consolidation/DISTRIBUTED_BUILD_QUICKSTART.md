@@ -250,6 +250,6 @@ ssh codeai@192.168.1.15 "docker run --rm 192.168.1.12:5000/myapp:latest"
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Registry Status:** ✅ Available at http://192.168.1.12:5000  
-**Buildkit Setup:** 🔄 Ready to deploy  
+**Last Updated:** 2026-01-06
+**Registry Status:** ✅ Available at http://192.168.1.12:5000
+**Buildkit Setup:** 🔄 Ready to deploy

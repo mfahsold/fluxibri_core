@@ -424,7 +424,7 @@ plan
   Proto Fields       4 fields             8 fields (+ energy)
 
   Complexity         ✅ Implemented       ✅ Same
-  Analysis                                
+  Analysis
 
   Tier Selection     Complexity-only      Complexity + Energy budget
 
@@ -531,7 +531,7 @@ result, err := executeWorkerCascade(ctx, query, workerTier, hints, selectionOpts
                     complexity                                                decomposition needed
 
   **Layer 2**       Map complexity server.go:selectWorkerTier()               Choose model size
-                    to tier                                                   
+                    to tier
 
   **Layer 3**       Execute &      worker_cascade.go:executeWorkerCascade()   Monitor confidence,
                     escalate                                                  escalate if needed

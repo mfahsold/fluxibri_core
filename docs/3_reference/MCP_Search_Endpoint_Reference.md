@@ -137,7 +137,7 @@ Search error: SearXNG service unavailable
 
 #### `query` (string, required)
 - **Description:** The search query
-- **Examples:** 
+- **Examples:**
   - `"sustainable computing"`
   - `"machine learning algorithms"`
   - `"Kubernetes upgrade path 1.33 to 1.34"`
@@ -472,6 +472,6 @@ mcp_searxng_health_status
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready
 **Maintainer:** Fluxibri Core Team

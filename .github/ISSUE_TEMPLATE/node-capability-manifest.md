@@ -49,7 +49,7 @@ detect_cpu() {
     arch=$(uname -m)
     cores=$(nproc)
     features=$(grep -m1 ^flags /proc/cpuinfo | cut -d: -f2 | tr ' ' '\n' | sort -u | tr '\n' ',' | sed 's/,$//')
-    
+
     cat <<EOF
 cpu:
   architecture: $arch
@@ -157,27 +157,27 @@ func FilterNodesByCapability(nodes []Node, req WorkloadRequirements) []Node {
         if err != nil {
             continue  // Skip nodes without capability manifest
         }
-        
+
         // Check memory
         if caps.Hardware.Memory.TotalGB < req.MinMemoryGB {
             continue
         }
-        
+
         // Check GPU requirement
         if req.RequiresGPU && len(caps.Hardware.GPU) == 0 {
             continue
         }
-        
+
         // Check quantization support
         if !supportsQuantization(caps.InferenceEngines, req.Quantization) {
             continue
         }
-        
+
         // Check network latency (if topology available)
         if latency := getNetworkLatency(node.ID); latency > req.MaxNetworkLatency {
             continue
         }
-        
+
         filtered = append(filtered, node)
     }
     return filtered

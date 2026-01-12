@@ -40,7 +40,7 @@ nodeAffinity: kubernetes.io/arch = amd64
 image: 192.168.1.12:5000/exo:amd64  # TODO: Build this
 ```
 
-**Pros:** Simple, works immediately after building AMD64 variant  
+**Pros:** Simple, works immediately after building AMD64 variant
 **Cons:** Two deployments, two images to maintain
 
 ### 🔄 Recommended Solution (Medium-term)
@@ -59,7 +59,7 @@ docker buildx build \
 # K8s scheduler automatically selects correct layer per node
 ```
 
-**Pros:** Single image, single deployment, K8s handles selection  
+**Pros:** Single image, single deployment, K8s handles selection
 **Cons:** Longer build time (~15-20 min), requires working distributed buildkit
 
 **Build time breakdown:**
@@ -79,7 +79,7 @@ EXPOSE 8000 8001 9090 52415
 ENTRYPOINT ["/usr/local/bin/exo"]
 ```
 
-**Pros:** Tiny images, instant deploy  
+**Pros:** Tiny images, instant deploy
 **Cons:** Need to maintain binary builds, loses modularity
 
 ---
@@ -116,8 +116,8 @@ docker build -t 192.168.1.12:5000/exo:amd64 -f Dockerfile.exo-multiarch .
 docker push 192.168.1.12:5000/exo:amd64
 ```
 
-**Time:** ~10 min  
-**Pros:** Simple, immediate  
+**Time:** ~10 min
+**Pros:** Simple, immediate
 **Cons:** One-node build slower than distributed
 
 ### Option B: Distributed Multi-Arch Build (Recommended)
@@ -138,8 +138,8 @@ docker buildx build \
   .
 ```
 
-**Time:** ~12 min (distributed)  
-**Pros:** Parallel builds, proper multi-arch manifest  
+**Time:** ~12 min (distributed)
+**Pros:** Parallel builds, proper multi-arch manifest
 **Cons:** Requires working buildkit (see deploy/k3s/buildkit/ for setup)
 
 ### Option C: Pre-Built AMD64 Binary
@@ -157,8 +157,8 @@ COPY exo-python-amd64 /usr/local/bin/python
 ...
 ```
 
-**Time:** ~5 min (compile once, deploy everywhere)  
-**Pros:** Tiny image size, fast deploy  
+**Time:** ~5 min (compile once, deploy everywhere)
+**Pros:** Tiny image size, fast deploy
 **Cons:** Python binary coupling, updates harder
 
 ---
@@ -287,5 +287,5 @@ kubectl apply -f deploy/k3s/exo/exo.yaml  # With nodeAffinity: arm64 reverted
 
 ---
 
-**Last Updated:** 2026-01-06  
+**Last Updated:** 2026-01-06
 **Status:** In Progress - Awaiting multi-arch build completion

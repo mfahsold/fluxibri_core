@@ -10,11 +10,11 @@ updated: 2026-01-07
 
 **Goal:** Consolidate 6 build/dev documentation files per DRY principle, eliminating duplication while maintaining accessibility.
 
-**Scope:** 
+**Scope:**
 - `docs/2_how-to/dev/` (4 files)
 - `docs/2_how-to/build/` (2 files)
 
-**Estimated Impact:** 
+**Estimated Impact:**
 - Reduce 6 files → 3-4 focused files
 - Single source of truth for each topic
 - Faster maintenance and updates
@@ -130,9 +130,9 @@ updated: 2026-01-07
 3. Example refactor (Section 3 — Cluster Access):
    ```markdown
    ## 3) Cluster Access (kubeconfig) — The Canonical Way
-   
+
    **Problem & Solution:** See [DX_Quick_Reference section 1](DX_Quick_Reference.md#1-kubectl-access-any-node--cluster)
-   
+
    **Why this matters for onboarding:**
    - [explanation of importance]
    - [mention cluster-wide setup if relevant]
@@ -259,6 +259,6 @@ updated: 2026-01-07
 
 ---
 
-**Status:** Ready for implementation  
-**Owner:** AI Agent  
+**Status:** Ready for implementation
+**Owner:** AI Agent
 **Updated:** 2026-01-07

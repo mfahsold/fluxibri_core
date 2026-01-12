@@ -9,8 +9,8 @@ version: "1.0.0"
 
 > Note: Live cluster state (nodes, IPs, endpoints) is maintained in deploy/k3s/CLUSTER_STATE.md. This document focuses on conceptual architecture; do not use it as a status source.
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready (4/4 ARM64 Exo nodes Running; 3/3 AMD64 nodes awaiting nightly Rust fix)  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready (4/4 ARM64 Exo nodes Running; 3/3 AMD64 nodes awaiting nightly Rust fix)
 **Cluster:** 8 nodes (1 CP + 7 workers), K3s 1.34.3, containerd 2.1.5
 
 ---
@@ -396,6 +396,6 @@ curl -s http://192.168.1.237:52415/v1/models | jq '.data | length'
 
 ---
 
-**Last Sync:** 2026-01-06 (Exo rollout: 4/4 ARM64 nodes ✅, AMD64 constraint documented)  
-**Next Review:** 2026-02-06  
+**Last Sync:** 2026-01-06 (Exo rollout: 4/4 ARM64 nodes ✅, AMD64 constraint documented)
+**Next Review:** 2026-02-06
 **Maintainer:** Fluxibri Core Team

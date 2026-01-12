@@ -821,19 +821,19 @@ func (pb *PromptBuilder) Build() string {
   Test Case        Baseline        Target       Success Criteria
   ---------------- --------------- ------------ ---------------------------
   **Math           30%             70%+         CoT + task-specific prompt
-  Reasoning**                                   
+  Reasoning**
 
   **RAG with 10    42% (middle)    70%+         Attention-aware reordering
-  docs**                                        
+  docs**
 
   **Code           Variable        Consistent   Code-specific system prompt
-  Generation**                                  
+  Generation**
 
   **Factual QA**   Good            Excellent    RAG system prompt (no
                                                 hallucination)
 
   **Few-Shot       60%             85%+         3-5 examples
-  Extraction**                                  
+  Extraction**
   -------------------------------------------------------------------------
 
 # ## Benchmarking
@@ -861,20 +861,20 @@ Rollout winner
   Technique              Use Case     Expected Improvement  Implementation Complexity
   ---------------------- ------------ --------------------- ---------------------------
   **Task-Specific System All tasks    +15-25%               Low (1-2 hours)
-  Prompt**                                                  
+  Prompt**
 
   **Chain-of-Thought**   Reasoning,   +30-50%               Low (2-3 hours)
-                         math,                              
-                         analysis                           
+                         math,
+                         analysis
 
   **Context Reordering** RAG with \>5 +20-30%               Medium (2-3 hours)
-                         docs                               
+                         docs
 
   **Few-Shot Examples**  Structured   +20-40%               Medium (3-4 hours)
-                         extraction                         
+                         extraction
 
   **Output Format        JSON, lists, +25-40% consistency   Low (embedded in prompts)
-  Specs**                code                               
+  Specs**                code
   -------------------------------------------------------------------------------------
 
 # ## Common Pitfalls

@@ -74,7 +74,7 @@ Result: 30 minutes lost navigating wrong docs
 
 ### Problem 2: Status Docs Clutter
 
-**Current:** 22 root .md files = too many to scan  
+**Current:** 22 root .md files = too many to scan
 **Solution:** Separate concerns
 - Canonical docs (AGENTS.md, README.md, FEATURES.md) → **Root**
 - Planning/roadmaps (FULL_STACK_DEPLOYMENT_PLAN.md) → **docs/planning/**
@@ -214,6 +214,6 @@ Users: <5min to find answer
 
 ---
 
-**Status:** Plan created  
-**Next:** Execute Phase 1 & 2 immediately  
+**Status:** Plan created
+**Next:** Execute Phase 1 & 2 immediately
 **Estimated effort:** 4-5 hours for full consolidation

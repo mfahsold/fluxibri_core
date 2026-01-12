@@ -7,7 +7,7 @@ reason: "Documentation consolidation to DRY/KISS principles; these guides refere
 
 # Legacy Deployment Guides Archive
 
-**Archived:** 2026-01-09  
+**Archived:** 2026-01-09
 **Reason:** Documentation consolidation and DRY principle enforcement
 
 This directory contains deployment guides archived during the January 2026 documentation cleanup. These guides were written in late 2025 and reference infrastructure that has since been replaced, consolidated, or determined to be experimental.
@@ -80,5 +80,5 @@ git mv docs/7_archive/deployment_guides_legacy_2026-01-09/FILENAME.md docs/2_how
 
 ---
 
-**Archive Created:** 2026-01-09  
+**Archive Created:** 2026-01-09
 **DRY/KISS Initiative:** Consolidating documentation to single sources of truth

@@ -134,12 +134,12 @@ spec:
       - name: searxng
         image: mcp-searxng:latest
         imagePullPolicy: Always
-        
+
         ports:
         - containerPort: 3000
           name: mcp
           protocol: TCP
-        
+
         env:
         - name: SEARXNG_HOST
           value: "http://searxng"  # Service in search namespace
@@ -147,7 +147,7 @@ spec:
           value: "30"              # Seconds
         - name: MCP_LOG_LEVEL
           value: "INFO"
-        
+
         resources:
           requests:
             cpu: 100m
@@ -155,7 +155,7 @@ spec:
           limits:
             cpu: 500m
             memory: 1Gi
-        
+
         livenessProbe:
           exec:
             command:
@@ -166,7 +166,7 @@ spec:
           periodSeconds: 30
           timeoutSeconds: 5
           failureThreshold: 3
-        
+
         readinessProbe:
           exec:
             command:
@@ -177,7 +177,7 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 2
-        
+
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
@@ -187,12 +187,12 @@ spec:
             - ALL
             add:
             - NET_BIND_SERVICE
-        
+
         volumeMounts:
         - name: config
           mountPath: /app
           readOnly: true
-      
+
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -205,9 +205,9 @@ spec:
                   values:
                   - mcp-searxng
               topologyKey: kubernetes.io/hostname
-      
+
       terminationGracePeriodSeconds: 30
-      
+
       volumes:
       - name: config
         configMap:
@@ -525,12 +525,12 @@ kubectl exec -it -n search deployment/searxng -- \
 
 ## Best Practices
 
-✅ **Run 2+ replicas** for high availability  
-✅ **Set resource limits** to prevent OOMKill  
-✅ **Use readiness probes** to detect failures  
-✅ **Log all requests** for debugging (set MCP_LOG_LEVEL=DEBUG)  
-✅ **Monitor latency** with Prometheus metrics  
-✅ **Enable pod anti-affinity** to spread across nodes  
+✅ **Run 2+ replicas** for high availability
+✅ **Set resource limits** to prevent OOMKill
+✅ **Use readiness probes** to detect failures
+✅ **Log all requests** for debugging (set MCP_LOG_LEVEL=DEBUG)
+✅ **Monitor latency** with Prometheus metrics
+✅ **Enable pod anti-affinity** to spread across nodes
 
 ---
 
@@ -544,6 +544,6 @@ kubectl exec -it -n search deployment/searxng -- \
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready
 **Maintainer:** Fluxibri Core Team

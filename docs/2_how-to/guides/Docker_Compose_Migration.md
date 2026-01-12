@@ -94,14 +94,14 @@ docker compose \
   Profile                Services                 Use Case
   ---------------------- ------------------------ ------------------------
   `controller`           orchestrator,            Orchestration layer only
-                         api_server, redis,       
-                         llama_server             
+                         api_server, redis,
+                         llama_server
 
   `single`               All core services +      Complete development
                          workers                  stack
 
   `workers`              worker_small,            Worker services only
-                         worker_micro, worker_big 
+                         worker_micro, worker_big
 
   `demo`                 model-server             Demo inference server
 

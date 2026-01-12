@@ -13,9 +13,9 @@ updated: 2026-01-09
 This guide covers: repo access, kubectl setup, registry configuration, distributed multi-arch builds, and Kubernetes deployment.
 
 > **⚡ Quick Reference:** See [DX_Quick_Reference.md](DX_Quick_Reference.md) for copy-paste commands.
-> 
+>
 > **🏗️ Build & Deploy:** See [BUILD_AND_DEPLOY.md](../BUILD_AND_DEPLOY.md) for complete build workflows.
-> 
+>
 > **📖 Architecture:** See [AGENTS.md](../../../AGENTS.md) for cluster state and SOTA patterns.
 
 ## Prerequisites
@@ -159,7 +159,7 @@ See also: docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md for
 Single-machine builds are **slow for multi-arch** (cross-compilation is 10x slower). Distributed BuildKit uses native builders on ARM64 and AMD64 nodes for fast, parallel builds:
 
 - ✅ **AMD64 nodes** build `linux/amd64` natively (fast)
-- ✅ **ARM64 nodes** build `linux/arm64` natively (fast)  
+- ✅ **ARM64 nodes** build `linux/arm64` natively (fast)
 - ✅ **Both architectures** in parallel (~5 min total, vs 10+ min cross-compile)
 - ✅ **Cache shared** across cluster nodes via local registry
 

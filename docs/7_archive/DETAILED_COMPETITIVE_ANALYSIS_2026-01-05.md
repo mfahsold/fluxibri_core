@@ -6,7 +6,7 @@ updated: 2026-01-05
 
 # Competitor Analysis & Market Strategy
 
-**Purpose:** Understand competitive landscape, identify differentiation, plan market entry  
+**Purpose:** Understand competitive landscape, identify differentiation, plan market entry
 **Audience:** Product team, marketing, strategic planning
 
 ---
@@ -244,8 +244,8 @@ Strategic Response (Fluxibri):
 
 ### Segment A: Research & Academia
 
-**Market Size:** ~10,000 organizations globally (labs, universities)  
-**Budget:** $0 - $50K/year (cost-sensitive)  
+**Market Size:** ~10,000 organizations globally (labs, universities)
+**Budget:** $0 - $50K/year (cost-sensitive)
 **Pain Points:** No cloud budget, need flexibility, must be GDPR compliant
 
 **Fluxibri Fit:**
@@ -270,8 +270,8 @@ Strategic Response (Fluxibri):
 
 ### Segment B: Startups (Series A/B)
 
-**Market Size:** ~5,000 AI/ML startups globally  
-**Budget:** $100K - $1M/year (growth mindset)  
+**Market Size:** ~5,000 AI/ML startups globally
+**Budget:** $100K - $1M/year (growth mindset)
 **Pain Points:** Cost of cloud AI APIs, want control, need to scale
 
 **Fluxibri Fit:**
@@ -296,8 +296,8 @@ Strategic Response (Fluxibri):
 
 ### Segment C: Enterprise (F500 Finance, Healthcare)
 
-**Market Size:** ~2,000 enterprises globally  
-**Budget:** $5M+ /year (compliance-driven)  
+**Market Size:** ~2,000 enterprises globally
+**Budget:** $5M+ /year (compliance-driven)
 **Pain Points:** Data sovereignty, compliance (HIPAA, GDPR, PCI), vendor lock-in
 
 **Fluxibri Fit:**
@@ -323,8 +323,8 @@ Strategic Response (Fluxibri):
 
 ### Segment D: Edge/IoT Startups
 
-**Market Size:** ~3,000 robotics, IoT, autonomous vehicle startups  
-**Budget:** $50K - $500K/year (hardware-focused)  
+**Market Size:** ~3,000 robotics, IoT, autonomous vehicle startups
+**Budget:** $50K - $500K/year (hardware-focused)
 **Pain Points:** Need edge inference (latency), offline-capable, diverse hardware
 
 **Fluxibri Fit:**
@@ -361,7 +361,7 @@ Strategic Response (Fluxibri):
 1. **Content:** "Ollama vs. Fluxibri on Kubernetes" (honest comparison)
    - Ollama: Simple, single-GPU focus, growing K8s support
    - Fluxibri: Complex, multi-GPU, energy-aware from day 1
-   
+
 2. **Partnership:** Contribute to Ollama K8s work (don't compete, collaborate)
    - Help them scale better
    - They focus on community, we focus on enterprise/research
@@ -512,7 +512,7 @@ MARKET POSITIONING:
       KubeAI ╱
            │
            ├────────────────────────► LOW COST
-           │  
+           │
        Ollama
            │
       LOW PERFORMANCE
@@ -530,7 +530,7 @@ COMPETITIVE ADVANTAGES (in order of importance):
 
 MARKET OPPORTUNITIES:
 - Research labs (Harvard, MIT, Stanford) - multi-GPU testing
-- AI startups (Series A/B) - cost control + differentiation  
+- AI startups (Series A/B) - cost control + differentiation
 - Enterprises (privacy-constrained) - on-prem + compliance
 - Edge AI startups (robotics, IoT) - local inference + scaling
 

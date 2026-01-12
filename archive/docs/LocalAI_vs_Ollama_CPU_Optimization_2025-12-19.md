@@ -20,7 +20,7 @@ festgestellt:
                                backend)               support)
 
   **Kleine Modelle**           ✅ Empfohlen           ✅ Empfohlen (0.5B-1.1B)
-                               (0.5B-1.1B)            
+                               (0.5B-1.1B)
 
   **Response-Latenz (CPU)**    3-5 Sekunden/50 Tokens 14+ Sekunden/50 Tokens
 

@@ -97,20 +97,20 @@ for {
     }
     if !metaDone && metaCh != nil {
         cases = append(cases, reflect.SelectCase{
-            Dir: reflect.SelectRecv, 
+            Dir: reflect.SelectRecv,
             Chan: reflect.ValueOf(metaCh),
         })
     }
     // Add all active stream channels
     for _, sub := range activeStreams {
         cases = append(cases, reflect.SelectCase{
-            Dir: reflect.SelectRecv, 
+            Dir: reflect.SelectRecv,
             Chan: reflect.ValueOf(sub.Channel()),
         })
     }
-    
+
     chosen, recv, recvOK := reflect.Select(cases)
-    
+
     switch chosen {
     case 0: // ctx.Done()
         // Close all streams and return accumulated text
@@ -119,32 +119,32 @@ for {
         }
         out <- streamOutcome{text: globalBuffer.String(), err: ctx.Err()}
         return
-        
+
     case 1: // metaCh (new tier announced)
         if !recvOK {
             // No more tier escalations - drain active streams
             metaDone = true
             continue
         }
-        
+
         meta := recv.Interface().(hudAnnounce)
-        
+
         // Visual separator between tiers (Cursor AI UX pattern)
         if globalBuffer.Len() > 0 {
-            fmt.Fprintf(os.Stderr, "\n[STREAM] ━━━ Tier Escalation: %s → %s ━━━\n", 
+            fmt.Fprintf(os.Stderr, "\n[STREAM] ━━━ Tier Escalation: %s → %s ━━━\n",
                        currentTier, meta.Queue)
             fmt.Println() // Newline in output
         }
         currentTier = meta.Queue
-        
+
         // Subscribe to new tier's stream (DON'T close old ones)
         streamChannel := "stream:" + meta.AttemptJobID
         sub := rdb.Subscribe(ctx, streamChannel)
-        
+
         // Add to active pool (keep old streams alive)
         activeStreams = append(activeStreams, sub)
         streamIDs = append(streamIDs, meta.AttemptJobID)
-        
+
     default: // Token from any active stream
         if !recvOK {
             // Stream closed - remove from pool
@@ -152,7 +152,7 @@ for {
             _ = activeStreams[streamIdx].Close()
             activeStreams = append(activeStreams[:streamIdx], activeStreams[streamIdx+1:]...)
             streamIDs = append(streamIDs[:streamIdx], streamIDs[streamIdx+1:]...)
-            
+
             // If no more streams and metadata done, return
             if len(activeStreams) == 0 && metaDone {
                 out <- streamOutcome{text: globalBuffer.String()}
@@ -160,7 +160,7 @@ for {
             }
             continue
         }
-        
+
         // Token received - accumulate and display
         msg := recv.Interface().(*redis.Message)
         payload := msg.Payload
@@ -248,13 +248,13 @@ import (
 # [STREAM] Subscribing to stream:xxx-attempt1 (tier micro)
 # [STREAM] ✓ First token received (tier micro)
 # Quantum computing uses quantum bits... [partial answer]
-# 
+#
 # [STREAM] ━━━ Tier Escalation: micro → small ━━━
-# 
+#
 # [STREAM] Subscribing to stream:xxx-attempt2 (tier small)
 # [STREAM] ✓ First token received (tier small)
 # [Continued detailed explanation with examples]
-# 
+#
 # 📊 Performance:
 #    Tokens: 500
 #    Speed: 40 tokens/sec

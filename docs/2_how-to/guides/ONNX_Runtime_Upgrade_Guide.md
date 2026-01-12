@@ -32,7 +32,7 @@ Ubuntu repositories).
 
   ------------------------------------------------------------------------
   onnxruntime_go Version Required ONNX Runtime C   Minimum Runtime Version
-                         API                       
+                         API
   ---------------------- ------------------------- -----------------------
   v1.21.0 (latest)       v22                       1.22.0
 

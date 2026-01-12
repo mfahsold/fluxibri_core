@@ -92,7 +92,7 @@ watch kubectl get pods -n exo-system -l app=ollama-gpu -o wide
 
 # Expected:
 # ollama-gpu-<jetson>         1/1   Running   0   5m   10.42.X.X   codeaijetson-desktop
-# ollama-gpu-<fluxibriserver> 1/1   Running   0   5m   10.42.X.X   codeai-fluxibriserver  
+# ollama-gpu-<fluxibriserver> 1/1   Running   0   5m   10.42.X.X   codeai-fluxibriserver
 # ollama-gpu-<t14s>           1/1   Running   0   5m   10.42.X.X   codeai-thinkpad-t14s-gen-6
 ```
 
@@ -442,6 +442,6 @@ Storage: ~30GB used (2%), 1.7TB available
 
 ---
 
-**Last Updated:** 2026-01-08 19:05 UTC  
-**Status:** Ready for Phase 4 deployment (pending fluxibriserver recovery)  
+**Last Updated:** 2026-01-08 19:05 UTC
+**Status:** Ready for Phase 4 deployment (pending fluxibriserver recovery)
 **Confidence:** ⭐⭐⭐⭐⭐ (5/5) - Infrastructure proven, only hardware reset needed

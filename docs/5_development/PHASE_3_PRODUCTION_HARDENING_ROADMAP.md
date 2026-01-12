@@ -6,8 +6,8 @@ updated: 2026-01-08
 
 # Phase 3 Production Hardening Roadmap
 
-**Timeline:** January 15 - February 15, 2026 (4 weeks)  
-**Predecessor:** Phase 2b (vLLM multi-arch deployment)  
+**Timeline:** January 15 - February 15, 2026 (4 weeks)
+**Predecessor:** Phase 2b (vLLM multi-arch deployment)
 **Deliverables:** Production-grade K3s cluster with monitoring, backup, disaster recovery
 
 ---
@@ -115,13 +115,13 @@ route:
   group_wait: 10s
   group_interval: 10s
   repeat_interval: 24h
-  
+
   routes:
   - match:
       severity: critical
     receiver: 'slack-critical'
     continue: true
-  
+
   - match:
       severity: warning
     receiver: 'slack-default'
@@ -154,7 +154,7 @@ spec:
   - name: kubernetes.rules
     interval: 30s
     rules:
-    
+
     # Critical: Node not ready
     - alert: NodeNotReady
       expr: kube_node_status_condition{condition="Ready",status="true"} == 0
@@ -162,7 +162,7 @@ spec:
       annotations:
         summary: "Node {{ $labels.node }} not ready"
         runbook_url: "https://wiki.fluxibri.ai/runbooks/node-not-ready"
-    
+
     # Warning: High memory usage
     - alert: HighMemoryUsage
       expr: |
@@ -170,7 +170,7 @@ spec:
       for: 10m
       annotations:
         summary: "High memory usage on {{ $labels.node }}: {{ $value }}%"
-    
+
     # Warning: High disk usage
     - alert: HighDiskUsage
       expr: |
@@ -178,7 +178,7 @@ spec:
       for: 10m
       annotations:
         summary: "High disk usage on {{ $labels.device }}: {{ $value }}%"
-    
+
     # Critical: Pod restart loop
     - alert: PodRestartingTooOften
       expr: |
@@ -187,7 +187,7 @@ spec:
       annotations:
         summary: "Pod {{ $labels.pod }} restarting frequently"
         description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value }} times in the last hour"
-    
+
     # Warning: vLLM inference latency high
     - alert: VLLMInferenceLatencyHigh
       expr: |
@@ -196,7 +196,7 @@ spec:
       annotations:
         summary: "vLLM 95th percentile latency > 10s"
         description: "Inference may be slow, check GPU utilization"
-    
+
     # Critical: vLLM pod error rate high
     - alert: VLLMErrorRateHigh
       expr: |
@@ -457,7 +457,7 @@ metadata:
 spec:
   # Caches DNS queries, reduces load on CoreDNS
   # Falls back to CoreDNS if local cache fails
-  
+
 # 2. External DNS upstreams (fallback to 8.8.8.8, 1.1.1.1)
 # In CoreDNS ConfigMap:
 upstream 8.8.8.8:53 1.1.1.1:53
@@ -861,12 +861,12 @@ kubectl delete pod -n exo-system exo-vllm-0
 
 **By Feb 15, 2026:**
 
-✅ **Observability:** Real-time monitoring of all cluster components, custom dashboards for vLLM  
-✅ **Reliability:** 99.9% uptime, automated failover, zero-downtime updates  
-✅ **Backup:** Daily automated backups, <10 min restore, monthly test passed  
-✅ **Security:** Pod Security Standards, Network Policies (at least ingress), RBAC, encrypted secrets  
-✅ **Documentation:** Runbooks for incident response, scaling, upgrades, troubleshooting  
-✅ **Performance:** Measured baselines, bottlenecks identified, capacity plan created  
+✅ **Observability:** Real-time monitoring of all cluster components, custom dashboards for vLLM
+✅ **Reliability:** 99.9% uptime, automated failover, zero-downtime updates
+✅ **Backup:** Daily automated backups, <10 min restore, monthly test passed
+✅ **Security:** Pod Security Standards, Network Policies (at least ingress), RBAC, encrypted secrets
+✅ **Documentation:** Runbooks for incident response, scaling, upgrades, troubleshooting
+✅ **Performance:** Measured baselines, bottlenecks identified, capacity plan created
 
 **Outcome:** Production-grade K3s cluster ready for enterprise workloads
 

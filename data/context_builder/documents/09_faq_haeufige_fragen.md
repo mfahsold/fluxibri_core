@@ -36,8 +36,8 @@ Ja, für ADR-Transporte (Gefahrgut) haben wir geschulte Fahrer und zugelassene F
 Wir verfügen über 3.500 m² Lagerfläche in Erfurt. Davon sind ca. 2.800 m² für Palettenlagerung (1.200 Stellplätze) und 700 m² für Blockware ausgelegt.
 
 ### Was kostet die Lagerung?
-Einlagerung: 25 EUR/Palette (einmalig)  
-Lagermiete: 8,50 EUR/Palette/Monat  
+Einlagerung: 25 EUR/Palette (einmalig)
+Lagermiete: 8,50 EUR/Palette/Monat
 Auslagerung: 15 EUR/Palette (einmalig)
 
 Ab 50 Paletten-Stellplätzen mit 12-Monats-Vertrag: 7,20 EUR/Palette/Monat.
@@ -54,8 +54,8 @@ Ja, nach vorheriger Terminvereinbarung gerne. Kontakt: Thomas Wagner (Lagerleitu
 Ja, der Mindestauftragswert beträgt 60 EUR netto. Bei Unterschreitung wird ein Aufschlag von 25 EUR erhoben.
 
 ### Wie sind die Zahlungsbedingungen?
-Stammkunden: 14 Tage netto  
-Neukunden: Vorkasse oder Zahlung bei Lieferung  
+Stammkunden: 14 Tage netto
+Neukunden: Vorkasse oder Zahlung bei Lieferung
 Ab Auftragsvolumen > 5.000 EUR/Monat: individuelle Konditionen möglich
 
 ### Gibt es Mengenrabatte?
@@ -109,11 +109,11 @@ Schäden werden umgehend dokumentiert (Fotos!) und binnen 24h der Versicherung g
 
 Weitere Fragen? Kontaktieren Sie uns:
 
-**Hauptnummer**: +49 361 555 7890  
-**Email**: info@translog-erfurt.de  
-**Disposition**: disposition@translog-erfurt.de, +49 361 555 7891  
+**Hauptnummer**: +49 361 555 7890
+**Email**: info@translog-erfurt.de
+**Disposition**: disposition@translog-erfurt.de, +49 361 555 7891
 **Lager**: lager@translog-erfurt.de, +49 361 555 7892
 
-**Öffnungszeiten Büro**:  
-Mo-Fr: 07:00 - 17:00 Uhr  
+**Öffnungszeiten Büro**:
+Mo-Fr: 07:00 - 17:00 Uhr
 Sa: Nach Vereinbarung

@@ -22,5 +22,5 @@ All setup instructions (repository access, kubeconfig, registry, builds, deploym
 
 ---
 
-**Last Updated:** 2026-01-09  
+**Last Updated:** 2026-01-09
 **Status:** 🔗 Redirect to Developer_Onboarding.md

@@ -88,19 +88,19 @@ roadmap - Python extraction scripts (Appendix D)
   Component              File                                     Purpose                  Status
   ---------------------- ---------------------------------------- ------------------------ ----------------
   **Vector Loader**      `pkg/orchestrator/latent_reasoner.go`    Load                     ✅ Complete
-                                                                  .bin/.npy/.safetensors   
-                                                                  vectors                  
+                                                                  .bin/.npy/.safetensors
+                                                                  vectors
 
   **Policy Engine**      `pkg/orchestrator/latent_reasoner.go`    Generate steering advice ✅ Complete
-                                                                  (layer range, gain)      
+                                                                  (layer range, gain)
 
   **Extraction Script**  `scripts/extract_cot_vector.py`          Extract CoT vectors from ✅ Complete
-                                                                  models                   
+                                                                  models
 
   **gRPC Protocol**      `proto/fluxibri/llm/llm.proto`           SteeringVector message   ✅ Complete
 
   **Worker Integration** `pkg/llm_service/steering_bindings.go`   Apply cvec via llama.cpp ✅ Complete
-                                                                  API                      
+                                                                  API
 
   **E2E Testing**        (pending)                                Integration test         ⏸️ Pending
   ---------------------------------------------------------------------------------------------------------

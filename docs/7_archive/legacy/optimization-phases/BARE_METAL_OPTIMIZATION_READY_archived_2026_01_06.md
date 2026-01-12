@@ -489,6 +489,6 @@ bash scripts/ops/bare-metal-optimization.sh
 
 ---
 
-**Status:** ✅ Ready for Production  
-**Last Updated:** 2026-01-04  
+**Status:** ✅ Ready for Production
+**Last Updated:** 2026-01-04
 **Tested On:** Fluxibri K3s Cluster (7 nodes)

@@ -63,11 +63,11 @@ data:
   # Primäres Modell für Creative Director
   LLM_MODEL: "gemma3-4b"
   LLM_API_BASE: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
-  
+
   # Fallback Modelle
   LLM_VISION_MODEL: "moondream2"
   LLM_LARGE_MODEL: "qwen2-5-32b"  # On-Demand für komplexe Aufgaben
-  
+
   # Timeouts (wichtig!)
   LLM_TIMEOUT_SECONDS: "120"
   LLM_MAX_RETRIES: "3"
@@ -81,7 +81,7 @@ data:
 from openai import OpenAI
 
 client = OpenAI(
-    base_url=os.environ.get("OPENAI_API_BASE", 
+    base_url=os.environ.get("OPENAI_API_BASE",
                             "http://exo-api.exo-system.svc.cluster.local:52415/v1"),
     api_key="not-needed",  # Exo braucht keinen API-Key
     timeout=120.0  # Wichtig für größere Modelle
@@ -109,7 +109,7 @@ def analyze_frame(image_path: str) -> str:
     """Analysiert einen Video-Frame mit moondream2."""
     with open(image_path, "rb") as f:
         image_data = base64.b64encode(f.read()).decode()
-    
+
     response = client.chat.completions.create(
         model="moondream2",  # Vision-fähig!
         messages=[{

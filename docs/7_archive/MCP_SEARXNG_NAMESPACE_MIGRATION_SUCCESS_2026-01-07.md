@@ -6,9 +6,9 @@ updated: 2026-01-06
 
 # MCP SearXNG Namespace Migration - Success Summary
 
-**Date:** 2026-01-06  
-**Status:** ✅ RESOLVED  
-**Issue:** Cross-namespace pod-to-service communication failure  
+**Date:** 2026-01-06
+**Status:** ✅ RESOLVED
+**Issue:** Cross-namespace pod-to-service communication failure
 **Solution:** Migrate MCP-SearXNG to `search` namespace (same as SearXNG)
 
 ## Problem Statement

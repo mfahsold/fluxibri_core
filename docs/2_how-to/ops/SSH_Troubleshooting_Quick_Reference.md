@@ -319,5 +319,5 @@ Then: `ssh cp` instead of `ssh -i ~/.ssh/id_rsa codeai@192.168.1.12`
 
 ---
 
-**Last updated:** 2026-01-08  
+**Last updated:** 2026-01-08
 **Quick reference for SSH access** - If still stuck, check [Operations Index](README.md)

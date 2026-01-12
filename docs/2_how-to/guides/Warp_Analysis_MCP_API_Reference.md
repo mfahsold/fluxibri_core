@@ -564,7 +564,7 @@ grpcurl -plaintext -d '{
   `cannot be empty`       Empty list          Provide at least one item
 
   `must be positive`      k \<= 0 or target   Use positive values
-                          \<= 0               
+                          \<= 0
 
   `cannot access store`   File not found      Verify store path
 

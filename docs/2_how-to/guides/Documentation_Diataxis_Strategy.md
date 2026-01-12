@@ -197,20 +197,20 @@ Explanation: "Vector storage partitioning strategies and trade-offs"
   Quickstart guides various           tutorials                  High
 
   Setup             guides/           how-to/setup               High
-  instructions                                                   
+  instructions
 
   API documentation reference/        reference/api              High
 
   Configuration     guides/           how-to/deploy              Medium
-  guides                                                         
+  guides
 
   Architecture docs architecture/     explanation/architecture   Medium
 
   Performance       performance/      explanation/performance    Low
-  analysis                                                       
+  analysis
 
   Bug reports/fixes various           archive or                 Low
-                                      how-to/troubleshoot        
+                                      how-to/troubleshoot
   ---------------------------------------------------------------------------------
 
 # ## URL Preservation Strategy

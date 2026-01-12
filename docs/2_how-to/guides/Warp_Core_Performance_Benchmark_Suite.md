@@ -6,8 +6,8 @@ updated: 2025-10-28
 
 # Warp-Core Performance Benchmark Suite
 
-**Purpose**: Measure impact of low-hanging fruit optimizations (Phase 14)  
-**Optimizations Tested**: PQ cache warmup, Adaptive epsilon (Sig2Model)  
+**Purpose**: Measure impact of low-hanging fruit optimizations (Phase 14)
+**Optimizations Tested**: PQ cache warmup, Adaptive epsilon (Sig2Model)
 **Target Audience**: Performance engineers, SRE, ML researchers
 
 ---
@@ -50,26 +50,26 @@ for CAPACITY in 0 64 128 256 512 1024; do
     echo "========================================" | tee -a "$RESULTS_FILE"
     echo "Testing WARP_PQ_CACHE_CAPACITY=$CAPACITY" | tee -a "$RESULTS_FILE"
     echo "========================================" | tee -a "$RESULTS_FILE"
-    
+
     # Set capacity
     export WARP_PQ_CACHE_CAPACITY=$CAPACITY
-    
+
     # Run benchmarks
     echo "" >> "$RESULTS_FILE"
     echo "--- Compression Ratio Benchmark ---" >> "$RESULTS_FILE"
     go test -bench=BenchmarkPQCompressionRatio -benchmem -benchtime=10s \
         ./pkg/warpstore/compress/ 2>&1 | tee -a "$RESULTS_FILE"
-    
+
     echo "" >> "$RESULTS_FILE"
     echo "--- Distance Table Benchmark ---" >> "$RESULTS_FILE"
     go test -bench=BenchmarkPQDistanceTables -benchmem -benchtime=10s \
         ./pkg/warpstore/compress/ 2>&1 | tee -a "$RESULTS_FILE"
-    
+
     echo "" >> "$RESULTS_FILE"
     echo "--- End-to-End Query Benchmark ---" >> "$RESULTS_FILE"
     go test -bench=BenchmarkQuery -benchmem -benchtime=1000x \
         ./pkg/warpstore/ 2>&1 | tee -a "$RESULTS_FILE"
-    
+
     # Extract hit rate from logs (if available)
     echo "" >> "$RESULTS_FILE"
     echo "--- Cache Stats ---" >> "$RESULTS_FILE"
@@ -80,9 +80,9 @@ for CAPACITY in 0 64 128 256 512 1024; do
     else
         echo "Cache disabled (capacity=0)" >> "$RESULTS_FILE"
     fi
-    
+
     echo "" >> "$RESULTS_FILE"
-    
+
     # Sleep to let system stabilize
     sleep 2
 done
@@ -290,28 +290,28 @@ CONFIGS=(
 
 for config in "${CONFIGS[@]}"; do
     read PQ_CACHE ADAPTIVE <<< "$config"
-    
+
     echo "========================================" | tee -a "$RESULTS_FILE"
     echo "Config: PQ_CACHE=$PQ_CACHE, ADAPTIVE=$ADAPTIVE" | tee -a "$RESULTS_FILE"
     echo "========================================" | tee -a "$RESULTS_FILE"
-    
+
     # Set environment
     if [ "$PQ_CACHE" = "ENABLED" ]; then
         export WARP_PQ_CACHE_CAPACITY=256
     else
         export WARP_PQ_CACHE_CAPACITY=0
     fi
-    
+
     if [ "$ADAPTIVE" = "ENABLED" ]; then
         export WARP_Y_INDEX_ADAPTIVE_EPSILON=true
     else
         export WARP_Y_INDEX_ADAPTIVE_EPSILON=false
     fi
-    
+
     # Run benchmark
     go test -bench=BenchmarkQuery -benchmem -benchtime=1000x \
         ./pkg/warpstore/ 2>&1 | tee -a "$RESULTS_FILE"
-    
+
     echo "" >> "$RESULTS_FILE"
 done
 
@@ -482,6 +482,6 @@ export WARP_Y_INDEX_ADAPTIVE_EPSILON=true
 
 ---
 
-**Last Updated**: 2025-10-28  
-**Benchmark Version**: v1.0 (Phase 14 low-hanging fruits)  
+**Last Updated**: 2025-10-28
+**Benchmark Version**: v1.0 (Phase 14 low-hanging fruits)
 **Next Review**: After production deployment (1 week of metrics)

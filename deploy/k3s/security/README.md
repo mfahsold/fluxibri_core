@@ -17,8 +17,8 @@ Production-grade security controls for Fluxibri K3s cluster.
 - Network Policies - Zero-trust networking (Deny All + explicit Allow)
 - RBAC - Least privilege service account permissions
 
-**Status:** ✅ Production-ready  
-**Test Coverage:** 13 comprehensive validation checks  
+**Status:** ✅ Production-ready
+**Test Coverage:** 13 comprehensive validation checks
 **Manual Setup Required:** K3s audit logging + secrets encryption
 
 ---
@@ -205,7 +205,7 @@ spec:
    ```bash
    # Watch quota usage
    watch 'kubectl describe quota default-quota -n default'
-   
+
    # Check for policy violations
    kubectl get events --sort-by='.lastTimestamp'
    ```
@@ -401,5 +401,5 @@ increase(apiserver_audit_event_total{verb="get",response_code="403"}[5m])
 
 ---
 
-**Last Updated:** 2026-01-05  
+**Last Updated:** 2026-01-05
 **Owner:** Infrastructure Team

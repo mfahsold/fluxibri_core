@@ -1,6 +1,6 @@
 # Session Status: Multi-Architecture Exo Rollout
 
-**Date:** 2026-01-06  
+**Date:** 2026-01-06
 **Status:** ✏️ **IN PROGRESS - Multi-arch build running**
 
 ## Objective
@@ -183,6 +183,6 @@ kubectl apply -k deploy/k3s/exo-arm64/
 
 ---
 
-**Last Updated:** 2026-01-06 21:26 UTC  
-**Next Sync:** Build completion check in ~10 min  
+**Last Updated:** 2026-01-06 21:26 UTC
+**Next Sync:** Build completion check in ~10 min
 **Owner:** AI Agent (Copilot)

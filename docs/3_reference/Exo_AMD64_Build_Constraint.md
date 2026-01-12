@@ -406,8 +406,8 @@ This works because native compilation (no QEMU). Effort: 10-15 min + artifact re
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Author:** Fluxibri Engineering Team  
-**Status:** Documented constraint + 3 feasible solutions  
+**Last Updated:** 2026-01-06
+**Author:** Fluxibri Engineering Team
+**Status:** Documented constraint + 3 feasible solutions
 **Decision:** Awaiting ops decision on timeframe (Option 1 vs Option 2 vs keep current)
 

@@ -25,28 +25,28 @@ review (30+ minutes)
   Issue               Priority      Time to Fix       Frequency      Automation
   ------------------- ------------- ----------------- -------------- ----------------
   **Stack won't       🔴 Critical   5-15 min          Daily          Partial
-  start**                                                            
+  start**
 
   **API timeout       🟡 High       10-20 min         Hourly         Yes
-  errors**                                                           
+  errors**
 
   **Memory/resource   🟡 High       15-30 min         Weekly         No
-  leaks**                                                            
+  leaks**
 
   **Circuit breaker   🟡 High       5-10 min          Daily          Yes
-  open**                                                             
+  open**
 
   **Model loading     🔴 Critical   10-20 min         Weekly         Partial
-  failures**                                                         
+  failures**
 
   **Network           🟡 High       5-15 min          Daily          Yes
-  connectivity**                                                     
+  connectivity**
 
   **Configuration     🟡 High       10-15 min         Weekly         Yes
-  errors**                                                           
+  errors**
 
   **Performance       🟢 Medium     20-40 min         Monthly        Partial
-  degradation**                                                      
+  degradation**
   -----------------------------------------------------------------------------------
 
 ------------------------------------------------------------------------

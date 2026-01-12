@@ -22,9 +22,9 @@ This document surveys the latest techniques for distributed AI inference on hete
 
 ### 1.1 Tensor Parallelism (Single Node, Multi-GPU)
 
-**When:** Multiple GPUs on same machine (PCIe/NVLink)  
-**Latency:** < 10µs inter-GPU  
-**Requirement:** High-bandwidth interconnect (NVLink 600 GB/s, PCIe 5.0 128 GB/s)  
+**When:** Multiple GPUs on same machine (PCIe/NVLink)
+**Latency:** < 10µs inter-GPU
+**Requirement:** High-bandwidth interconnect (NVLink 600 GB/s, PCIe 5.0 128 GB/s)
 **Best For:** Large models (70B+) on single server
 
 **Example:** vLLM on 4x A100 (80GB each)
@@ -48,9 +48,9 @@ vllm serve meta-llama/Llama-3-70b \
 
 ### 1.2 Pipeline Parallelism (Multi-Node, Sequential Layers)
 
-**When:** Multiple nodes with GPUs, moderate bandwidth network  
-**Latency:** 1-5ms per layer hop  
-**Requirement:** 1+ Gbps network, preferably 10 Gbps  
+**When:** Multiple nodes with GPUs, moderate bandwidth network
+**Latency:** 1-5ms per layer hop
+**Requirement:** 1+ Gbps network, preferably 10 Gbps
 **Best For:** Long-running batch jobs, training
 
 **Example:** DeepSpeed Pipeline Parallelism
@@ -76,9 +76,9 @@ model = PipelineModule(layers=model_layers,
 
 ### 1.3 Peer-to-Peer Model Sharding (Exo)
 
-**When:** Heterogeneous consumer devices (Laptops, Pis, phones)  
-**Latency:** 50-200ms TTFT (first token), then streaming  
-**Requirement:** 100+ Mbps network, automatic shard discovery  
+**When:** Heterogeneous consumer devices (Laptops, Pis, phones)
+**Latency:** 50-200ms TTFT (first token), then streaming
+**Requirement:** 100+ Mbps network, automatic shard discovery
 **Best For:** Collaborative inference across consumer hardware
 
 **How Exo Works:**
@@ -115,9 +115,9 @@ curl http://localhost:8080/v1/chat/completions \
 
 ### 1.4 Memory Offloading (FlexGen, ZeRO)
 
-**When:** Single node, limited VRAM, large model  
-**Latency:** 200-500ms TTFT (disk latency)  
-**Requirement:** Fast SSD (NVMe), 32+ GB RAM  
+**When:** Single node, limited VRAM, large model
+**Latency:** 200-500ms TTFT (disk latency)
+**Requirement:** Fast SSD (NVMe), 32+ GB RAM
 **Best For:** Running 70B models on 24GB GPU
 
 **How FlexGen Works:**
@@ -147,9 +147,9 @@ python -m flexgen.flex_opt \
 
 ### 1.5 Speculative Decoding (Draft Model Acceleration)
 
-**When:** Any inference setup, low latency critical  
-**Latency Reduction:** 2-3x faster (30ms → 10ms per token)  
-**Requirement:** Small draft model (1-7B) + target model (70B)  
+**When:** Any inference setup, low latency critical
+**Latency Reduction:** 2-3x faster (30ms → 10ms per token)
+**Requirement:** Small draft model (1-7B) + target model (70B)
 **Best For:** Real-time chat, edge devices
 
 **How Speculative Decoding Works:**
@@ -182,7 +182,7 @@ vllm serve meta-llama/Llama-3-70b \
 
 ### 2.1 Unified Memory Architecture (Apple Silicon, Qualcomm)
 
-**Advantage:** CPU and GPU share same physical RAM (no PCIe copy overhead)  
+**Advantage:** CPU and GPU share same physical RAM (no PCIe copy overhead)
 **Example:** Mac Mini M2 (16GB unified memory)
 
 **Implications:**
@@ -219,7 +219,7 @@ python convert-hf-to-gguf.py meta-llama/Llama-3-8B --outtype q4_0
 
 ### 2.3 Context Window Optimization (Ring Attention)
 
-**Problem:** Long contexts (128k+ tokens) exceed VRAM  
+**Problem:** Long contexts (128k+ tokens) exceed VRAM
 **Solution:** Split context across multiple GPUs/nodes, pass attention in ring topology
 
 **How Ring Attention Works:**
@@ -369,5 +369,5 @@ Based on this research, the following tasks are critical:
 
 ---
 
-*Last updated: 2026-01-04*  
+*Last updated: 2026-01-04*
 *Maintainer: Fluxibri Research Team*

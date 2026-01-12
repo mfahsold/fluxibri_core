@@ -11,7 +11,7 @@ version: "1.0.0"
 
 **Issue:** `openai_harmony.HarmonyError: error downloading or loading vocab file`
 
-**Root Cause:** 
+**Root Cause:**
 - The `openai-harmony` library (Rust-compiled Python bindings) attempts to download vocabulary files from Azure blob storage at runtime
 - URL: `https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken`
 - File size: 3.6 MB (3,613,922 bytes)
@@ -343,6 +343,6 @@ This guide follows Fluxibri project licensing (see LICENSE file).
 
 ---
 
-**Status:** ✅ Production-ready (2026-01-06)  
-**Tested:** ARM64 (RPi5, Snapdragon, Jetson) + AMD64 (x86_64 workers)  
+**Status:** ✅ Production-ready (2026-01-06)
+**Tested:** ARM64 (RPi5, Snapdragon, Jetson) + AMD64 (x86_64 workers)
 **Cluster:** 7 nodes, all Running

@@ -237,7 +237,7 @@ status: "8/8 Nodes HEALTHY - Control-plane SSD-first storage stable"
 
 ### Decision: SSD-First Storage Architecture (2026-01-09)
 
-**Context:** 
+**Context:**
 - raspillm8850 control-plane at 94% disk (58GB SD card)
 - Cleanup freed 29GB but still 94% (structural problem)
 - SD cards not designed for K3s workloads (heavy writes)
@@ -276,7 +276,7 @@ status: "8/8 Nodes HEALTHY - Control-plane SSD-first storage stable"
 
 ---
 
-**Last Updated:** 2026-01-09 17:40:48  
-**Audited Nodes:** 8/8  
-**Audit Tool:** `scripts/ops/audit-cluster-nodes.sh`  
+**Last Updated:** 2026-01-09 17:40:48
+**Audited Nodes:** 8/8
+**Audit Tool:** `scripts/ops/audit-cluster-nodes.sh`
 **Automation Status:** 90% Complete (7/8 nodes fully automated)

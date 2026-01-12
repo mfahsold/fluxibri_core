@@ -377,6 +377,6 @@ deploy/k3s/
 
 ---
 
-**Date:** 2026-01-06  
-**Author:** AI Agent (Claude Sonnet 4.5)  
+**Date:** 2026-01-06
+**Author:** AI Agent (Claude Sonnet 4.5)
 **Review:** Ready for team review and deployment testing

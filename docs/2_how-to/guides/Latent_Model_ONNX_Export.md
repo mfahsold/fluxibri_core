@@ -284,7 +284,7 @@ PyTorch 2.8.0, ONNX Runtime 1.23.0, Go 1.25
 
   -------------------------------------------------------------------------------------
   Backend      Hardware   Latency     Latency     Throughput   Load     Model Size
-                          (avg)       (p95)                    Time     
+                          (avg)       (p95)                    Time
   ------------ ---------- ----------- ----------- ------------ -------- ---------------
   **ONNX       ARM64      **163 ms**  **216 ms**  **6.1        1.2s     189 MB
   (CPU)**                                         req/s**               (quantized)
@@ -297,19 +297,19 @@ PyTorch 2.8.0, ONNX Runtime 1.23.0, Go 1.25
 
   ----------------------------------------------------------------------------------
   Backend             Mode         Latency      Throughput   Memory/op   Allocs/op
-                                   (avg)                                 
+                                   (avg)
   ------------------- ------------ ------------ ------------ ----------- -----------
   **ONNX Runtime**    Sequential   **68.0 ms**  **14.7       2.66 MB     445
-                                                req/s**                  
+                                                req/s**
 
   **ONNX Runtime**    Parallel     **54.0 ms**  **18.5       2.66 MB     445
-                                                req/s**                  
+                                                req/s**
 
   **PerceiverLite**   Sequential   **20.8 µs**  **48,000     35 KB       34
-                                                req/s**                  
+                                                req/s**
 
   **PerceiverLite**   Parallel     **10.2 µs**  **97,800     35 KB       34
-                                                req/s**                  
+                                                req/s**
   ----------------------------------------------------------------------------------
 
 *Note: PerceiverLite is a lightweight heuristic-based fallback (no

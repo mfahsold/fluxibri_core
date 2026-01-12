@@ -147,18 +147,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup .env from template
         run: |
           cp .env.example .env
           echo "HF_TOKEN=hf_test_dummy_token" >> .env
-      
+
       - name: Verify prepare-only works
         run: ./scripts/quickstart.sh --prepare-only
-      
+
       - name: Check .env.local was created
         run: test -f .env.local
-      
+
       - name: Verify no secrets in .env
         run: |
           if grep -E "hf_[A-Za-z0-9]{30,}" .env; then

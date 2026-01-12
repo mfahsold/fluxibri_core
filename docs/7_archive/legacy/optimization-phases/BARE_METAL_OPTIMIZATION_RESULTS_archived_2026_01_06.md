@@ -6,15 +6,15 @@ updated: 2026-01-04
 
 # Bare Metal Optimization - Performance Results
 
-**Date:** January 4, 2026  
-**Execution Time:** ~2 hours (optimization + reboot + validation)  
+**Date:** January 4, 2026
+**Execution Time:** ~2 hours (optimization + reboot + validation)
 **Cluster Status:** ✅ All 7 nodes operational and optimized
 
 ---
 
 ## Executive Summary
 
-Bare metal optimization successfully applied to all 7 nodes in the K3s cluster. All optimization layers (CPU isolation, power management, network stack, containerd, hardware-specific tuning) are operational. Cluster came back online cleanly after reboot with persistent configurations. 
+Bare metal optimization successfully applied to all 7 nodes in the K3s cluster. All optimization layers (CPU isolation, power management, network stack, containerd, hardware-specific tuning) are operational. Cluster came back online cleanly after reboot with persistent configurations.
 
 **Status:** ✅ Production-Ready
 
@@ -107,7 +107,7 @@ bash bare-metal-monitoring.sh cpu-perf
 
 **Finding:** Network optimization helped baseline latency, but cross-node variance suggests external network factors (not bare metal OS tuning).
 
-**Recommendation:** 
+**Recommendation:**
 1. Check network interface status on high-variance nodes
 2. Verify WiFi vs Ethernet connectivity
 3. Monitor during actual workload execution
@@ -167,8 +167,8 @@ Pi Worker (RPi5):      57.6°C ✅ Good
 ## Issues & Recommendations
 
 ### 🔴 Issue 1: sysbench Not Installed
-**Severity:** Medium  
-**Impact:** Cannot measure CPU performance improvements  
+**Severity:** Medium
+**Impact:** Cannot measure CPU performance improvements
 **Solution:**
 ```bash
 # Install on all nodes
@@ -183,8 +183,8 @@ bash bare-metal-monitoring.sh cpu-perf
 ```
 
 ### 🟡 Issue 2: High Cross-Node Network Latency
-**Severity:** Medium  
-**Impact:** May affect distributed workloads  
+**Severity:** Medium
+**Impact:** May affect distributed workloads
 **Observations:**
 - Local network latency: Excellent (0.1-7.6ms)
 - Cross-node latency: High variance (up to 120ms peaks)
@@ -217,8 +217,8 @@ bash bare-metal-monitoring.sh cpu-perf
    ```
 
 ### 🟢 Issue 3: Thermal Readings Format
-**Severity:** Low  
-**Impact:** Minor formatting issue in output  
+**Severity:** Low
+**Impact:** Minor formatting issue in output
 **Note:** Thermal readings showing in slightly different formats (e.g., "57.1'C°C", "45,406°C"). These are parsing issues in the monitoring script, not actual problems.
 
 ---
@@ -236,18 +236,18 @@ bash bare-metal-monitoring.sh cpu-perf
 
 ### Confirmed Improvements
 
-✅ **CPU Governor Persistence:** Optimization settings survive reboot  
-✅ **Thermal Stability:** All nodes <60°C under current load  
-✅ **Cluster Stability:** Zero node failures, clean reboot cycle  
-✅ **Control Plane Performance:** K3s responsive with 61 pods  
-✅ **Local Network:** <10ms latency on local subnet  
+✅ **CPU Governor Persistence:** Optimization settings survive reboot
+✅ **Thermal Stability:** All nodes <60°C under current load
+✅ **Cluster Stability:** Zero node failures, clean reboot cycle
+✅ **Control Plane Performance:** K3s responsive with 61 pods
+✅ **Local Network:** <10ms latency on local subnet
 
 ### Items Requiring Validation
 
-⏳ **CPU Performance:** Need to install sysbench on all nodes  
-⏳ **Cross-Node Latency:** Investigate high variance, may be network infrastructure  
-⏳ **Sustained Load:** Test with actual workloads vs idle/light load  
-⏳ **Power Consumption:** Measure actual watts before/after with wattmeter  
+⏳ **CPU Performance:** Need to install sysbench on all nodes
+⏳ **Cross-Node Latency:** Investigate high variance, may be network infrastructure
+⏳ **Sustained Load:** Test with actual workloads vs idle/light load
+⏳ **Power Consumption:** Measure actual watts before/after with wattmeter
 
 ---
 

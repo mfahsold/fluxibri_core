@@ -75,7 +75,7 @@ Der aktuelle Code unterstützt bereits OpenAI-kompatible APIs als Priority 1:
 # Backend priority (bereits implementiert):
 # 1. OPENAI_API_BASE (Exo) ← Wird verwendet!
 # 2. GOOGLE_API_KEY (direct)
-# 3. CGPU_ENABLED (cgpu serve)  
+# 3. CGPU_ENABLED (cgpu serve)
 # 4. OLLAMA_HOST (local fallback)
 
 # Wird automatisch erkannt wenn OPENAI_API_BASE + OPENAI_MODEL gesetzt

@@ -9,8 +9,8 @@ updated: 2025-12-01
 The media worker / Fluxibri Video Editor was extracted from this repository on 2025-12-01 and now lives in the standalone `montage-ai` repo.
 
 ## Where the code lives now
-- Active development: `montage-ai` (local path: `/home/matthias/montage-ai`, repo root).  
-- Archived snapshot here: `archive/cmd/media-worker/` plus `archive/scripts/run_media_worker.sh`.  
+- Active development: `montage-ai` (local path: `/home/matthias/montage-ai`, repo root).
+- Archived snapshot here: `archive/cmd/media-worker/` plus `archive/scripts/run_media_worker.sh`.
 - Legacy integration plan retained as `docs/7_archive/Media_Worker_Integration_Plan.md`.
 
 ## Impact on Fluxibri cluster

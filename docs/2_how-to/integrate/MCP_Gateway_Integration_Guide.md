@@ -76,7 +76,7 @@ curl http://mcp-gateway.default.svc.cluster.local:8200/openapi.json | jq
 
 ### GitHub Copilot (VSCode)
 
-**Location:** `~/.config/Code/User/settings.json` (Linux)  
+**Location:** `~/.config/Code/User/settings.json` (Linux)
 **Location:** `%APPDATA%\Code\User\settings.json` (Windows)
 
 ```json
@@ -336,7 +336,7 @@ kubectl rollout restart deployment/mcp-gateway
    ```bash
    # From your machine
    curl http://mcp-gateway.default.svc.cluster.local:8200/health
-   
+
    # If fails, check DNS resolution
    nslookup mcp-gateway.default.svc.cluster.local
    ```
@@ -398,13 +398,13 @@ kubectl get configmap mcp-gateway-config -o yaml | grep -A 20 searxng
    ```bash
    # Edit config
    kubectl edit configmap mcp-gateway-config
-   
+
    # Example: increase inference limit
    # "inference": {
    #   "requests_per_minute": 50,  # was 20
    #   "requests_per_hour": 500     # was 200
    # }
-   
+
    # Restart gateway
    kubectl rollout restart deployment/mcp-gateway
    ```
@@ -534,7 +534,7 @@ securityContext:
    ```bash
    # Check Redis status
    kubectl get svc redis
-   
+
    # Gateway auto-uses Redis if available
    ```
 
@@ -566,14 +566,14 @@ See `deploy/k3s/core/mcp-gateway/configmap.yaml` for full configuration.
     "rate_limiting": true,   // Per-tool limits
     "caching": true          // Redis caching
   },
-  
+
   "servers": {
     "fluxibri-core": {
       "enabled": true,
       "priority": 1  // Higher = queried first
     }
   },
-  
+
   "rate_limits": {
     "default": {
       "requests_per_minute": 100

@@ -36,7 +36,7 @@ These ELF executables should NEVER be in version control:
 
 **Impact**:
 - Repository clone is slow (downloads all binary history)
-- GitHub storage quota consumed unnecessarily  
+- GitHub storage quota consumed unnecessarily
 - Binary conflicts during merges
 - Security risk (binaries may contain embedded secrets/paths)
 
@@ -331,7 +331,7 @@ kubectl run test --image=ghcr.io/mfahsold/fluxibri-orchestrator:latest --rm -it 
 
 ## Summary
 
-**Current State**: 
+**Current State**:
 - ❌ 184MB binaries in git
 - ❌ No ghcr.io usage despite docs mentioning it
 - ✅ Well-structured .gitignore

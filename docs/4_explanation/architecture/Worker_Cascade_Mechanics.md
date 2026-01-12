@@ -22,20 +22,20 @@ preserved across tiers, so escalations never discard useful work.
   Trigger          Condition                                                Action       Preserve Context
   ---------------- -------------------------------------------------------- ------------ ---------------------------
   **Confidence**   `answer_confidence < complexity.ConfidenceThreshold()`   Escalate to  ✅ Yes
-                   and `tier != "big"`                                      the next     
-                                                                            tier         
+                   and `tier != "big"`                                      the next
+                                                                            tier
 
   **Timeout**      Worker runtime exceeds `complexity.TimeoutSeconds()`     Escalate to  ✅ Yes (if output exists)
-                                                                            the next     
-                                                                            tier         
+                                                                            the next
+                                                                            tier
 
   **Enqueue        Redis enqueue fails and `tier != "big"`                  Escalate to  ❌ No -- job must be
   failure**                                                                 the next     rebuilt
-                                                                            tier         
+                                                                            tier
 
   **Terminal       Current tier is `"big"`                                  Return       N/A
-  tier**                                                                    latest       
-                                                                            answer       
+  tier**                                                                    latest
+                                                                            answer
   ------------------------------------------------------------------------------------------------------------------
 
 Confidence thresholds and timeouts are derived from empirical latency

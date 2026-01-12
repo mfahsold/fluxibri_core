@@ -22,7 +22,7 @@ updated: 2026-01-09
   Hardware                GPU with vendor drivers     Detect via
                           (NVIDIA CUDA ≥12, Intel     `nvidia-smi`, `vainfo`,
                           oneVPL/QSV, AMD AMF) or     or `qsvinfo`.
-                          CPU-only fallback           
+                          CPU-only fallback
 
   OS deps                 FFmpeg ≥6 with hwaccel      Quickstart now installs
                           support, pkg-config         FFmpeg; add
@@ -30,13 +30,13 @@ updated: 2026-01-09
                           nvJPEG/cuFFT                Debian/Ubuntu.
 
   Go build tags           SIMD/CGO tags enabled as    See §3.
-                          needed                      
+                          needed
 
   Environment             `.env` entries              Keep RedisSearch
                           `CTX_STORE=warp`,           available until rollout
                           `WARP_MP4_ENABLED=1`,       gates pass.
-                          `MEMVID_ENERGY_MONITOR=1`   
-                          for telemetry               
+                          `MEMVID_ENERGY_MONITOR=1`
+                          for telemetry
   ---------------------------------------------------------------------------
 
 # # 3. Build Modes and Tags
@@ -45,28 +45,28 @@ updated: 2026-01-09
   Tag                     Purpose                 Platform
   ----------------------- ----------------------- -----------------------
   *(default)*             Pure Go fallback        Any
-                          (unrolled L2/SAD,       
-                          ffmpeg CLI via exec)    
+                          (unrolled L2/SAD,
+                          ffmpeg CLI via exec)
 
   `memvid_simd`           SSE2 kernels for SAD/L2 amd64 with SSE2 (all
                                                   modern x86)
 
   `memvid_avx2`           AVX2 kernels for SAD/L2 amd64 (GOAMD64≥v3)
-                          (highest throughput)    
+                          (highest throughput)
 
   `memvid_neon`           ARM64 NEON kernels      arm64
 
   `memvid_cuda`           CUDA zero-copy decode   NVIDIA GPUs
-                          probe                   
-                          (`memvid_hwprobe`)      
+                          probe
+                          (`memvid_hwprobe`)
 
   `memvid_vaapi`          VAAPI zero-copy decode  Intel/AMD iGPUs
-                          probe                   
+                          probe
 
   `memvid_qsv`            Quick Sync decode probe Intel QSV
 
   `memvid_npp`            CUDA NPP distance       NVIDIA GPUs
-  *(planned)*             kernels                 
+  *(planned)*             kernels
   -----------------------------------------------------------------------
 
 **Examples**

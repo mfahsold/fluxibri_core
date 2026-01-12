@@ -48,13 +48,13 @@ const (
   ------------- --------------- ------------------ --------------- ------------------
   **🔄          ✅ Yes          Opens after        "Service        Network timeout,
   Retryable**                   failures           temporarily     503 errors
-                                                   unavailable"    
+                                                   unavailable"
 
   **❌ Fatal**  ❌ No           Opens immediately  "Invalid        400 Bad Request,
                                                    request"        404 Not Found
 
   **⏹️          ❌ No           No effect          "Operation      context.Canceled
-  Cancelled**                                      cancelled"      
+  Cancelled**                                      cancelled"
 
   **⏱️ Rate     ✅ Yes (30s     Opens after        "Too many       429 Too Many
   Limited**     backoff)        failures           requests"       Requests

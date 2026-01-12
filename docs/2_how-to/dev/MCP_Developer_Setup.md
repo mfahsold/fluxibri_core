@@ -277,6 +277,6 @@ Bei Problemen:
 3. Dokumentation: `/home/codeai/fluxibri_core/docs/`
 4. Kontaktiere Team: #fluxibri-support
 
-**Letzte Aktualisierung:** 2026-01-09  
-**Cluster Version:** K3s v1.28+  
+**Letzte Aktualisierung:** 2026-01-09
+**Cluster Version:** K3s v1.28+
 **MCP Server Status:** ✅ Production-ready (5 Server multi-arch deployed)

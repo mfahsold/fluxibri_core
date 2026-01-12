@@ -14,8 +14,8 @@ Comprehensive redesign of the Fluxibri K3s cluster addressing **three critical a
 2. ✅ **Consistency:** Unified node baseline with standardized user accounts and tools
 3. ✅ **Developer Experience:** Official Anthropic MCP servers for seamless AI agent integration
 
-**Timeline:** January 5-6, 2026  
-**Impact:** Production-ready infrastructure for 7-node cluster  
+**Timeline:** January 5-6, 2026
+**Impact:** Production-ready infrastructure for 7-node cluster
 **Status:** Complete - Ready for deployment
 
 ---
@@ -151,7 +151,7 @@ Covers:
      - codeai (UID 1000): Primary admin/developer
      - fluxibri-svc (UID 2000): Service account (future)
      - root (UID 0): System admin
-   
+
    Exceptions (Documented):
      - Node 192.168.1.15 (Jetson): codeaijetson (default Ubuntu image)
        → Migration plan: Create codeai, migrate primary work
@@ -166,11 +166,11 @@ Covers:
      - docker.io
      - kubectl (via K3s)
      - prometheus-client node-exporter
-   
+
    GPU-Specific:
      - nvidia-cuda-toolkit (NVIDIA nodes)
      - rocm (AMD nodes)
-   
+
    Installation: Configuration-driven (not per-node commands)
    ```
 
@@ -180,17 +180,17 @@ Covers:
    cluster:
      domain: fluxibri.lan
      registry: registry.fluxibri.lan:5000
-   
+
    node:
      timezone: Europe/Berlin
      ntp_servers: [0.debian.pool.ntp.org, 1.debian.pool.ntp.org]
-   
+
    users:
      primary:
        name: codeai
        uid: 1000
        sudoers_rule: "%sudo ALL=(ALL) NOPASSWD:ALL"
-   
+
    software:
      versions:
        k3s: v1.34.3+k3s1
@@ -201,7 +201,7 @@ Covers:
    ```bash
    # Single command to bootstrap new node
    make -C deploy/k3s add-node NODE_IP=192.168.1.250
-   
+
    # Or manually:
    bash scripts/bootstrap-node.sh 192.168.1.250 codeai
    ```
@@ -217,7 +217,7 @@ Covers:
    ```bash
    # Daily consistency check
    make -C deploy/k3s validate-baseline
-   
+
    # Output:
    # ✅ Node 192.168.1.12:  codeai user exists, docker installed, K3s v1.34.3
    # ⚠️  Node 192.168.1.15:  codeaijetson account (expected), timezone differs
@@ -304,7 +304,7 @@ Custom MCP Gateway:
      │    │    │    │
      ▼    ▼    ▼    ▼
    FS   Fetch Git SQLite
-   
+
 Each is separate Kubernetes Deployment:
 - Independent container
 - Can restart independently
@@ -547,8 +547,8 @@ curl http://mcp-router.default.svc.cluster.local:8200/health
 | Esprimo | 192.168.1.157 | Ubuntu | codeai | Ready |
 | ThinkPad | 192.168.1.237 | Ubuntu | codeai | Ready |
 
-**K3s Version:** v1.34.3+k3s1 (all nodes)  
-**containerd:** 2.1.5-k3s1 (all nodes)  
+**K3s Version:** v1.34.3+k3s1 (all nodes)
+**containerd:** 2.1.5-k3s1 (all nodes)
 **Cluster Health:** ✅ All 8 nodes Ready
 
 ### Files Created/Modified
@@ -655,7 +655,7 @@ Planned for next phase:
 
 ---
 
-**Created:** January 5-6, 2026  
-**Status:** Complete & Ready for Deployment  
+**Created:** January 5-6, 2026
+**Status:** Complete & Ready for Deployment
 **Next Action:** Execute registry TLS setup script
 

@@ -6,7 +6,7 @@ updated: 2026-01-08
 
 # Exo Quick Reference
 
-> **📖 For comprehensive vLLM vs. Exo comparison and decision guidance, see [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md).**  
+> **📖 For comprehensive vLLM vs. Exo comparison and decision guidance, see [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md).**
 > This guide focuses on Exo operational commands.
 
 Exo is Fluxibri's primary inference engine (per PRD). This guide covers the

@@ -141,16 +141,16 @@ Fluxibri supports **5 LLM backends**, selected via `FLUXIBRI_BACKEND`:
   ------------------ ----------------- ------------ ------------ -------------------
   **llama-server**   **DEFAULT** -     1× model     +10-30ms     **Best** (parallel
   (HTTP)             Multi-worker      (shared)     HTTP         slots, batching)
-                     deployments                                 
+                     deployments
 
   **llama.cpp**      Single-worker,    1× model per **Lowest**   Good
   (native CGO)       low-latency       worker                    (single-threaded)
 
   **ONNX**           ARM64 INT8        Lower than   Medium       Good (XNNPACK)
-                     quantized         GGUF                      
+                     quantized         GGUF
 
   **BitNet**         Experimental      **Lowest**   Medium       Medium
-                     1.58-bit          (200MB)                   
+                     1.58-bit          (200MB)
 
   **vLLM**           GPU inference     Highest      Low (GPU)    **Highest**
                      (CUDA)                                      (continuous
@@ -425,13 +425,13 @@ lookup (FAQ-style)
   ------------------ ---------------- ---------------- ---------------------
   **rrf**            **1-2ms**        Good             **DEFAULT** - fast,
   (Reciprocal Rank                                     no model
-  Fusion)                                              
+  Fusion)
 
   **overlap** (Token \<1ms            Fair             Development/testing
-  Overlap)                                             
+  Overlap)
 
   **onnx**           50-100ms         **Best**         Production (with GPU)
-  (Cross-Encoder)                                      
+  (Cross-Encoder)
 
   **llama-server**   100-500ms        Very Good        Fallback when ONNX
                                                        unavailable
@@ -652,7 +652,7 @@ docker compose restart worker_micro worker_small worker_big
   Component        Primary Backend       Fallback       Configuration
   ---------------- --------------------- -------------- -------------------------------------
   **LLM            llama-server (HTTP)   llama.cpp      `FLUXIBRI_BACKEND=llama-server`
-  Generation**                           (CGO)          
+  Generation**                           (CGO)
 
   **Embeddings**   embed_server (ONNX)   llama-server   `EMBED_GRPC_ADDR=embed_server:8125`
 

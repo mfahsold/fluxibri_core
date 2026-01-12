@@ -170,7 +170,7 @@ deploy/k3s/tekton/           # CI/CD pipelines - unused in current setup
 deploy/k3s/flux-system/      # GitOps - not currently used
 ```
 
-**Justification**: 
+**Justification**:
 - **Immich**: Listed as "CrashLoopBackOff (optional service, not core)" in BASE_SERVICES_STATUS.md
 - **Tekton**: CI/CD experimentation, not actively used
 - **Flux**: GitOps approach not adopted (using manual kubectl apply)

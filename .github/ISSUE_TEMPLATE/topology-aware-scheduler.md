@@ -74,19 +74,19 @@ type TopologyDetector struct {
 // ProbeLatency measures RTT between two nodes via gRPC health check
 func (t *TopologyDetector) ProbeLatency(ctx context.Context, nodeA, nodeB string) (time.Duration, error) {
     start := time.Now()
-    
+
     // Call health check on nodeB from nodeA
     _, err := t.client.Check(ctx, &pb.HealthCheckRequest{Service: "orchestrator"})
     if err != nil {
         return 0, err
     }
-    
+
     rtt := time.Since(start)
-    
+
     // Store in Redis
     key := fmt.Sprintf("topology:latency:%s:%s", nodeA, nodeB)
     t.registry.Set(ctx, key, rtt.Microseconds(), 1*time.Hour)  // 1h TTL
-    
+
     return rtt, nil
 }
 
@@ -105,7 +105,7 @@ func ClassifyTier(rtt time.Duration) NetworkTier {
 // GetLatencyMatrix builds full NxN latency matrix for all nodes
 func (t *TopologyDetector) GetLatencyMatrix(ctx context.Context, nodes []string) (map[string]map[string]time.Duration, error) {
     matrix := make(map[string]map[string]time.Duration)
-    
+
     for _, nodeA := range nodes {
         matrix[nodeA] = make(map[string]time.Duration)
         for _, nodeB := range nodes {
@@ -113,7 +113,7 @@ func (t *TopologyDetector) GetLatencyMatrix(ctx context.Context, nodes []string)
                 matrix[nodeA][nodeB] = 0
                 continue
             }
-            
+
             // Check cache first
             key := fmt.Sprintf("topology:latency:%s:%s", nodeA, nodeB)
             cachedUs, err := t.registry.Get(ctx, key).Int64()
@@ -121,7 +121,7 @@ func (t *TopologyDetector) GetLatencyMatrix(ctx context.Context, nodes []string)
                 matrix[nodeA][nodeB] = time.Duration(cachedUs) * time.Microsecond
                 continue
             }
-            
+
             // Probe if not cached
             rtt, err := t.ProbeLatency(ctx, nodeA, nodeB)
             if err != nil {
@@ -130,7 +130,7 @@ func (t *TopologyDetector) GetLatencyMatrix(ctx context.Context, nodes []string)
             matrix[nodeA][nodeB] = rtt
         }
     }
-    
+
     return matrix, nil
 }
 ```
@@ -150,11 +150,11 @@ CONTROL_PLANE="192.168.1.12"
 
 for node in $(kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}'); do
     echo "Probing $node..."
-    
+
     # Measure RTT via gRPC health check (or fallback to ping)
     rtt_us=$(grpcurl -plaintext -d '{"service":"orchestrator"}' \
         $node:9000 grpc.health.v1.Health/Check 2>&1 | grep -oP 'time=\K[0-9]+' || echo "2000")
-    
+
     # Classify tier
     if [ "$rtt_us" -lt 200 ]; then
         tier="fast-lan"
@@ -163,11 +163,11 @@ for node in $(kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.typ
     else
         tier="wan"
     fi
-    
+
     # Label node
     node_name=$(kubectl get nodes -o jsonpath="{.items[?(@.status.addresses[0].address==\"$node\")].metadata.name}")
     kubectl label node "$node_name" "network.fluxibri.io/tier=$tier" --overwrite
-    
+
     echo "✅ Labeled $node_name: tier=$tier (RTT=${rtt_us}µs)"
 done
 ```
@@ -188,7 +188,7 @@ func (s *TopologyAwareScheduler) SelectNodes(ctx context.Context, req WorkloadRe
     if err != nil {
         return nil, err
     }
-    
+
     // Check network tier requirement
     if req.DistributedInference {
         // Distributed inference requires Tier 1+ (< 200µs)
@@ -202,19 +202,19 @@ func (s *TopologyAwareScheduler) SelectNodes(ctx context.Context, req WorkloadRe
                 filtered = append(filtered, nodeID)
             }
         }
-        
+
         if len(filtered) == 0 {
             return nil, fmt.Errorf("no nodes with sufficient network tier (requires fast-lan, < 200µs)")
         }
-        
+
         candidates = filtered
     }
-    
+
     // Prefer same-zone nodes (Kubernetes topology hint)
     if len(candidates) > 1 {
         candidates = preferSameZone(candidates)
     }
-    
+
     return candidates, nil
 }
 
@@ -226,7 +226,7 @@ func preferSameZone(nodes []string) []string {
         zone := getNodeZone(nodeID)
         zones[zone] = append(zones[zone], nodeID)
     }
-    
+
     // Find largest zone
     var maxZone string
     var maxCount int
@@ -236,7 +236,7 @@ func preferSameZone(nodes []string) []string {
             maxCount = len(nodeList)
         }
     }
-    
+
     return zones[maxZone]
 }
 ```
@@ -264,12 +264,12 @@ func TestSchedulerRejectsSlowNetwork(t *testing.T) {
     req := WorkloadRequirements{
         DistributedInference: true,  // Requires Tier 1 (< 200µs)
     }
-    
+
     // Mock topology: All nodes on WiFi (Tier 2, 2ms latency)
     scheduler := NewTopologyAwareScheduler(mockTopology)
-    
+
     nodes, err := scheduler.SelectNodes(context.Background(), req)
-    
+
     // Expect: No suitable nodes
     assert.Error(t, err)
     assert.Contains(t, err.Error(), "insufficient network tier")

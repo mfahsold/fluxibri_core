@@ -110,13 +110,13 @@ packages:
 cluster:
   domain: fluxibri.lan
   registry: registry.fluxibri.lan:5000
-  
+
 node:
   timezone: Europe/Berlin
   ntp_servers:
     - 0.debian.pool.ntp.org
     - 1.debian.pool.ntp.org
-  
+
 users:
   primary:
     name: codeai

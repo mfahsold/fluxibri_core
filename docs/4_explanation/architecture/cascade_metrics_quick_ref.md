@@ -11,17 +11,17 @@ updated: 2026-01-09
   Trigger Type        Condition                       Action        Preserve Context?
   ------------------- ------------------------------- ------------- -------------------------
   **Confidence**      `answer_conf < threshold` AND   Escalate to   ✅ Yes (partial answer)
-                      `tier != "big"`                 next tier     
+                      `tier != "big"`                 next tier
 
   **Timeout**         Worker exceeds                  Escalate to   ✅ Yes (if any output)
-                      `complexity.TimeoutSeconds()`   next tier     
+                      `complexity.TimeoutSeconds()`   next tier
 
   **Enqueue Fail**    Job enqueue error AND           Escalate to   ❌ No
-                      `tier != "big"`                 next tier     
+                      `tier != "big"`                 next tier
 
   **Terminal**        Current tier is `"big"`         Return result N/A
-                                                      (no           
-                                                      escalation)   
+                                                      (no
+                                                      escalation)
   -------------------------------------------------------------------------------------------
 
 # # 📊 Confidence Thresholds

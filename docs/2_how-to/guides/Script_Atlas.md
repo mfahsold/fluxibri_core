@@ -25,7 +25,7 @@ sketches the path toward a leaner toolkit.
 
   `scripts/quickstart/prepare.sh`                 Prepare phase: load env,      Orchestrator                   Warns about voice/web deps without
                                                   surface missing deps, update                                 auto-installing.
-                                                  defaults                                                     
+                                                  defaults
 
   `scripts/quickstart/build.sh`                   Build phase: rebuild llama +  Orchestrator                   Respects `--with-redis`,
                                                   CLI when stale                                               `--skip-llama`, `--skip-cli`.
@@ -41,7 +41,7 @@ sketches the path toward a leaner toolkit.
 
   `scripts/bootstrap/setup_llama_cpp.sh`          Build/install llama.cpp       `bootstrap/quickstart.sh`,     Exports selected LTO/OpenMP flags
                                                   archives & pkg-config data    `build/build_everything.sh`,   via shared lib helpers.
-                                                                                manual                         
+                                                                                manual
 
   `scripts/bootstrap/setup_whisper_mini.sh`       Download Whisper.cpp binary + `bootstrap/quickstart.sh`      Sets
                                                   small GGML model; write       (guided), manual               WHISPER_BIN/WHISPER_MODEL_PATH and
@@ -54,7 +54,7 @@ sketches the path toward a leaner toolkit.
 
   `scripts/setup_fluxibri.sh`                     Convenience wrapper to build  power users; calls             Duplicates parts of
                                                   images and launch dev stack   `build/build_everything.sh`,   quickstart/devstack pipeline.
-                                                                                `ops/start_redis_stack.sh`     
+                                                                                `ops/start_redis_stack.sh`
 
   `scripts/checks/tui_preflight.sh`               Minimal preflight for the TUI Developers before              Read-only check; provisioning
                                                   (verify artefacts, optional   `fluxibri up`                  lives in Quickstart.
@@ -70,8 +70,8 @@ sketches the path toward a leaner toolkit.
 
   `scripts/build/buildx.sh`                       Configure Docker Buildx       `build/build_everything.sh`,   Consolidated version/node/setup
                                                   driver & cache                manual                         helpers into one entry point.
-                                                  (`check_buildx_version.sh`,                                  
-                                                  etc. now wrap this)                                          
+                                                  (`check_buildx_version.sh`,
+                                                  etc. now wrap this)
 
   `scripts/bootstrap/setup_mkdocs.sh`             Install MkDocs env            `build/run_doc_server.sh`      Similar pattern to other setup
                                                                                                                scripts.
@@ -80,7 +80,7 @@ sketches the path toward a leaner toolkit.
                                                   Runtime dependencies                                         llama.
 
   `scripts/ops/setup_tls.sh`                      Generate TLS assets for local devops flows                   Self-signed cert helper.
-                                                  stack                                                        
+                                                  stack
 
   `scripts/bootstrap/install_cross_compiler.sh`   Apt-based install of cross    cross builds, llama/bitnet     Largely referenced by arm build
                                                   compilers                     setup                          instructions.
@@ -148,7 +148,7 @@ required.
 
   ------------------------------------------------------------------------------------------------------------------------------------
   Script                                         Responsibility                    Invoked by /      Notes
-                                                                                   Depends on        
+                                                                                   Depends on
   ---------------------------------------------- --------------------------------- ----------------- ---------------------------------
   `scripts/build/run_build.sh`                   Consolidated build orchestrator   CLI, CI,          Subcommands (`quickstart`,
                                                  (quickstart phases + docker bake) `install_stack`   `build`, `docker`) replace ad-hoc
@@ -174,7 +174,7 @@ required.
                                                  (`run_tests.sh extended-smoke`)   stage             during transition.
 
   `scripts/extras/run_vllm_benchmark.sh`         Benchmark alt backend             manual            Requires curl/jq/bc.
-                                                                                   experiments       
+                                                                                   experiments
 
   `scripts/checks/staticcheck.sh`                Invoke staticcheck                pre-commit        Supports `--exclude` flag.
 
@@ -208,7 +208,7 @@ the number of bespoke wrappers.
   -------------------------------------- ----------------- ---------------------------- ------------------------------
   `scripts/ops/start_redis_stack.sh`     Launch Redis      `bootstrap/quickstart.sh`,   Uses shared redis helpers;
                                          container or      devstack flows               root wrapper preserved.
-                                         system service                                 
+                                         system service
 
   `scripts/ops/wait_for_redis.sh`        Health-check      quickstart, tests, ops       Shares logging pattern with
                                          Redis endpoint                                 other waiters.
@@ -221,14 +221,14 @@ the number of bespoke wrappers.
 
   `scripts/ops/cleanup_registry.sh`      Remove local      manual                       Single-purpose; candidate for
                                          Docker registry                                ops bucket.
-                                         data                                           
+                                         data
 
   `scripts/ops/collect_env_info.sh`      Gather            support                      Consumes other helpers.
-                                         environment                                    
-                                         diagnostics                                    
+                                         environment
+                                         diagnostics
 
   `scripts/ops/chaos_monkey.sh`          Kill random       experiments                  Useful for resilience drills.
-                                         worker processes                               
+                                         worker processes
 
   `scripts/debug_compose.sh`             Debug Docker      ops                          Co-located with devstack
                                          Compose stacks                                 tooling.
@@ -237,14 +237,14 @@ the number of bespoke wrappers.
                                          configs                                        runtime fallback.
 
   `scripts/ops/mount_model_cache.sh`     Bind model cache  ops                          Works alongside devstack.
-                                         volumes                                        
+                                         volumes
 
   `scripts/ops/network.sh`               Network           support                      Provides `check` and `watch`
                                          reachability                                   subcommands with shared
                                          monitoring                                     logging.
-                                         (`net_check.sh` /                              
-                                         `net_watch.sh`                                 
-                                         wrappers)                                      
+                                         (`net_check.sh` /
+                                         `net_watch.sh`
+                                         wrappers)
 
   `scripts/ops/nfs_heal.sh`              Heal NFS mounts   ops experiments              Rare use.
 
@@ -252,23 +252,23 @@ the number of bespoke wrappers.
                                          rotation                                       fallback.
 
   `scripts/reset_repo_keep_models.sh`    Reset git repo    support                      Danger script; needs gating.
-                                         without models                                 
+                                         without models
 
   `scripts/ops/raspi_sync.sh`            Deploy assets to  ops                          Candidate for
                                          Raspberry Pi                                   hardware-specific folder.
 
   `scripts/ops/setup_conky.sh`           Install/start     ops                          Optional desktop telemetry.
-                                         Conky monitor                                  
+                                         Conky monitor
 
   `scripts/ops/setup_fluxibri.sh`        Build images and  ops                          Wraps
                                          start dev stack                                `fluxibri build`/`devstack`.
 
   `scripts/ops/setup_tls.sh`             Generate local    ops                          Self-signed cert helper.
-                                         TLS certs                                      
+                                         TLS certs
 
   `scripts/ops/wait_for_docker.sh`       Wait for Docker   support                      Used by other ops scripts.
-                                         daemon                                         
-                                         availability                                   
+                                         daemon
+                                         availability
   --------------------------------------------------------------------------------------------------------------------
 
 **Takeaway:** Runtime helpers overlap heavily; centralising Redis,
@@ -281,7 +281,7 @@ will clarify responsibilities.
 
   --------------------------------------------------------------------------------------------------------------------------
   Script                                          Responsibility        Invoked by /       Notes
-                                                                        Depends on         
+                                                                        Depends on
   ----------------------------------------------- --------------------- ------------------ ---------------------------------
   `scripts/health/check-system-health.sh`         Unified               developers,        Replaces `doctor.sh`,
                                                   env/code/dependency   support            `code-health-check.sh`,
@@ -300,10 +300,10 @@ will clarify responsibilities.
                                                   updates                                  dev_precommit.
 
   `scripts/checks/check_front_matter.sh`          Validate Markdown     pre-commit         Already generic.
-                                                  front matter                             
+                                                  front matter
 
   `scripts/checks/check_env_docs.sh`              Ensure env docs up to pre-commit         Works with docs.
-                                                  date                                     
+                                                  date
 
   `scripts/checks/check_llama_env.sh`             Verify llama          quickstart         Wraps the Go checker and rebuilds
                                                   artifacts             fallback, tests    on failure.
@@ -321,7 +321,7 @@ will clarify responsibilities.
   `scripts/checks/staticcheck.sh`                 Invoke staticcheck    pre-commit         Supports optional `--exclude`.
 
   `scripts/checks/shell_checklist.sh`             Guided env            support            Wraps check_prereqs.
-                                                  verification                             
+                                                  verification
 
   `scripts/checks/dev_check.sh`                   Quick health check    manual             Runs Redis smoke, tool checks,
                                                   harness                                  short Go suite.
@@ -330,12 +330,12 @@ will clarify responsibilities.
                                                                                            tools/.
 
   `scripts/testbin`                               Test harness for go   go tooling         Might merge into go helpers.
-                                                  test env                                 
+                                                  test env
 
   `scripts/extras/git_cleanup_and_rebase.sh`      Git hygiene script    developers         Should be optional extras.
 
   `scripts/checks/dev_precommit.sh`               Aggregates            developers         Lives across diagnostics/build.
-                                                  formatting/lints                         
+                                                  formatting/lints
   --------------------------------------------------------------------------------------------------------------------------
 
 **Takeaway:** Diagnostics scripts mostly revolve around a few primitives
@@ -348,22 +348,22 @@ into reusable libraries will shrink the surface area.
 
   ------------------------------------------------------------------------------------------------------
   Script                                   Responsibility    Invoked by /      Notes
-                                                             Depends on        
+                                                             Depends on
   ---------------------------------------- ----------------- ----------------- -------------------------
   `scripts/extras/fetch_datasets.sh`       Download          research          Lives in extras; keeps
                                            benchmark                           local samples in sync.
-                                           datasets                            
+                                           datasets
 
   `scripts/extras/benchmark_tokens.sh`     Measure worker    ops/benchmarks    Wraps
                                            throughput via                      `cmd/benchmark_tokens`.
-                                           gRPC                                
+                                           gRPC
 
   `scripts/extras/run_vllm_benchmark.sh`   Benchmark a vLLM  experiments       Requires curl/jq/bc;
                                            HTTP endpoint                       reports tokens/sec.
 
   `scripts/extras/run_small_model.sh`      Launch llama-cli  manual            Helpful smoke test for
                                            with the small                      local builds.
-                                           model                               
+                                           model
 
   `scripts/convert-static-textures.mjs`    Convert UI assets UI pipeline       Node-based; unique
                                                                                runtime.

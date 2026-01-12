@@ -24,9 +24,9 @@ status: "CLOSED - All fixes deployed, documentation published"
 
 ## ✅ Issue: Incorrect Registry URL (RESOLVED)
 
-**Status:** Fixed via Kustomize patch + Developer Guide published  
-**Priority:** Medium  
-**Impact:** Image pull failures, build/deploy issues  
+**Status:** Fixed via Kustomize patch + Developer Guide published
+**Priority:** Medium
+**Impact:** Image pull failures, build/deploy issues
 **Resolution Date:** 2026-01-07
 
 ### Problem Description

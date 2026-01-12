@@ -6,9 +6,9 @@ updated: 2026-01-06
 
 # Resource Management Audit Report
 
-**Date:** 2026-01-06  
-**Cluster:** 7-node K3s production  
-**Status:** ✅ Actively Monitored & Enforced  
+**Date:** 2026-01-06
+**Cluster:** 7-node K3s production
+**Status:** ✅ Actively Monitored & Enforced
 
 ---
 
@@ -16,7 +16,7 @@ updated: 2026-01-06
 
 The Fluxibri cluster employs **3-layer resource management**:
 1. **Namespace quotas** - Maximum resource allocation per namespace
-2. **Pod limits** - Min/max CPU & memory per container  
+2. **Pod limits** - Min/max CPU & memory per container
 3. **Node capacity** - Physical hardware constraints
 
 **Current State:**
@@ -188,7 +188,7 @@ NAMESPACE   NAME        MIN AVAILABLE   ALLOWED DISRUPTIONS
 default     mcp-fetch   1               2 replicas
 ```
 
-**Meaning:** MCP Fetch service requires minimum 1 pod available at all times. 
+**Meaning:** MCP Fetch service requires minimum 1 pod available at all times.
 - Maximum 2 pods can be disrupted simultaneously.
 - Prevents accidental cascade failures during rolling restarts.
 
@@ -255,7 +255,7 @@ BestEffort QoS (no requests/limits):
    kubectl set resources daemonset kepler-exporter -n kepler \
      --requests=cpu=20m,memory=64Mi \
      --limits=cpu=100m,memory=256Mi
-   
+
    # Device plugins
    kubectl set resources daemonset nvidia-device-plugin-daemonset -n kube-system \
      --requests=cpu=50m,memory=64Mi \
@@ -409,6 +409,6 @@ make validate && make diff && make health
 
 ---
 
-**Prepared by:** Fluxibri Security Team  
-**Review Status:** ✅ Approved  
+**Prepared by:** Fluxibri Security Team
+**Review Status:** ✅ Approved
 **Applicable Standards:** Kubernetes best practices, CIS Kubernetes Benchmark

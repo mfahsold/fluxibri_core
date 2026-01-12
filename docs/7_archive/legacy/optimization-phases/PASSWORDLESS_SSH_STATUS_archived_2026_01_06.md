@@ -6,8 +6,8 @@ updated: 2026-01-04
 
 # Passwordless SSH Cluster Configuration
 
-**Status:** 85% Complete (6 of 7 nodes configured)  
-**Date:** 2026-01-04  
+**Status:** 85% Complete (6 of 7 nodes configured)
+**Date:** 2026-01-04
 **Target:** Passwordless SSH authentication across all worker nodes using SSH CA certificates
 
 ---
@@ -46,7 +46,7 @@ ssh codeai@192.168.1.16 'grep TrustedUserCAKeys /etc/ssh/sshd_config'
 **codeai-esprimo-q958** (192.168.1.157)
 - **Issue:** SSH key synchronization failure between control plane and this node
 - **Status:** Awaiting manual configuration or key exchange setup
-- **Next Steps:** 
+- **Next Steps:**
   1. Manually configure SSH CA keys via direct connection
   2. Or reset SSH authorized_keys on 157
   3. Re-run configuration script with fresh credentials

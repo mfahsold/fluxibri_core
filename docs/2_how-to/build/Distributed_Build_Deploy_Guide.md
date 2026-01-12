@@ -6,7 +6,7 @@ updated: 2026-01-08
 
 # Distributed Build & Deploy Guide
 
-**For:** Developers, DevOps Engineers, AI Agents  
+**For:** Developers, DevOps Engineers, AI Agents
 **Goal:** Build Docker images for multiple architectures (ARM64, AMD64) and deploy them reliably to the Fluxibri K3s cluster.
 
 ---
@@ -170,7 +170,7 @@ bash scripts/setup-distributed-buildkit.sh
 docker buildx ls
 # Expected output:
 # NAME/NODE             DRIVER/ENDPOINT             STATUS   PLATFORMS
-# distributed-builder   docker-container                     
+# distributed-builder   docker-container
 #   jetson-builder      ssh://codeai@192.168.1.15   running  linux/arm64
 #   pi5-builder         ssh://codeai@192.168.1.17   running  linux/arm64
 #   amd-gpu-builder     ssh://codeai@192.168.1.16   running  linux/amd64
@@ -331,7 +331,7 @@ curl http://localhost:8080/health
 **Symptoms:**
 ```
 Error: ErrImagePull
-  Failed to pull image "192.168.1.16:30500/myapp:latest": 
+  Failed to pull image "192.168.1.16:30500/myapp:latest":
   connection refused
 ```
 
@@ -615,6 +615,6 @@ kubectl apply -k /home/codeai/fluxibri_core/deploy/k3s/$IMAGE_NAME/
 
 ---
 
-**Last Updated:** 2026-01-07  
-**Version:** 1.0.0  
+**Last Updated:** 2026-01-07
+**Version:** 1.0.0
 **Status:** Production Ready ✅

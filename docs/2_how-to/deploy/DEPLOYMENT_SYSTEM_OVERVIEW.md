@@ -148,7 +148,7 @@ Development               Build                      Deploy
 1. Code change     →  2. Multi-arch build    →  3. Deploy
    git commit             docker buildx           kubectl apply
    git push               (2-5 min)                (zero-downtime)
-                                                    
+
 2. Manifest update  →  4. Automated test    →  5. Verify
    vi kustomization      GitHub Actions         kubectl rollout
    git commit            (unit + integration)    health check
@@ -303,7 +303,7 @@ docs/5_development/
 
 ---
 
-**Standards:** SOTA 2026 (Kubernetes 1.34+, Kustomize, buildkit, GitOps)  
-**Cluster:** K3s v1.34.3, 7 nodes, multi-arch (ARM64 + AMD64 + GPU)  
-**Last Updated:** 2026-01-06  
+**Standards:** SOTA 2026 (Kubernetes 1.34+, Kustomize, buildkit, GitOps)
+**Cluster:** K3s v1.34.3, 7 nodes, multi-arch (ARM64 + AMD64 + GPU)
+**Last Updated:** 2026-01-06
 **Status:** Production-ready ✅

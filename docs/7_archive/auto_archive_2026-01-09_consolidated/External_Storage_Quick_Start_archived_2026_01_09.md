@@ -86,11 +86,11 @@ ls -lh /mnt/fluxibri/fluxibri/models/
 ```
 
 ## Success Criteria
-✅ SD card usage drops below 60%  
-✅ External drive mounted at `/mnt/fluxibri`  
-✅ Docker using `/mnt/fluxibri/fluxibri/docker`  
-✅ Models download to external drive  
-✅ Stack deploys successfully  
+✅ SD card usage drops below 60%
+✅ External drive mounted at `/mnt/fluxibri`
+✅ Docker using `/mnt/fluxibri/fluxibri/docker`
+✅ Models download to external drive
+✅ Stack deploys successfully
 
 ## Full Details
 See `docs/7_archive/deprecated_plans/External_Storage_Setup_Plan.md` for:

@@ -34,7 +34,7 @@ kubectl patch statefulset open-webui -n kubeai-system --type='json' -p='[
 kubectl set env statefulset/open-webui -n kubeai-system MODELS_CACHE_TTL=300
 ```
 
-**Impact:** 
+**Impact:**
 - ✅ Model dropdown loads instantly
 - ✅ Reduces API calls to KubeAI
 - ⚠️ New models take up to 5 minutes to appear

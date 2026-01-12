@@ -486,12 +486,12 @@ kubectl delete pvc exo-models-cache -n exo-system
 - **Kubernetes GPU Support**: https://kubernetes.io/docs/tasks/manage-gpus/
 - **MLX Framework**: https://ml-explore.github.io/mlx/
 - **Deployment Manifests**: `deploy/k3s/exo/`
-- **Related Guides**: 
+- **Related Guides**:
   - [HARDWARE_OPTIMIZATION_GUIDE.md](../../k3s/exo/HARDWARE_OPTIMIZATION_GUIDE.md)
   - [Exo Architecture](../explanation/INFERENCE_ARCHITECTURE_AND_SHARDING.md)
 
 ---
 
-**Last Updated**: 2026-01-09  
-**Status**: ✅ Production Ready  
+**Last Updated**: 2026-01-09
+**Status**: ✅ Production Ready
 **Build Version**: v1 (Multi-arch amd64+arm64)

@@ -54,7 +54,7 @@ python3 cmd/axera_gguf_inference.py \
 # [INFO] Loading GGUF model: ~/models/tinyllama-1b.gguf
 # [INFO] ✅ Model loaded successfully
 # [INFO] Inference: What is machine learning in one sentence?
-# 
+#
 # Machine learning is a field of artificial intelligence that...
 ```
 

@@ -131,7 +131,7 @@ This script sets up:
 ### Second Machine Setup
 
 ```
-1. VSCode installed  
+1. VSCode installed
 2. Sign in with GitHub (Accounts button)
 3. Choose "Replace Local" to pull synced settings
 4. Extensions auto-install from sync
@@ -168,7 +168,7 @@ Some settings are **machine-specific** and should NOT sync:
   "python.defaultInterpreterPath": "/usr/bin/python3",      // Path varies per machine
   "go.lintOnSave": "package",                                 // May vary
   "shellformat.path": "/usr/local/bin/shfmt",                // Path varies
-  
+
   // ✅ SAFE TO SYNC (machine-agnostic)
   "editor.fontSize": 13,
   "editor.formatOnSave": true,
@@ -399,7 +399,7 @@ Creates/Updates:
   • ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json
   • ~/.cursor/config.json
   • ~/.continue/config.json
-  
+
 Backs up existing:
   • *.backup files with timestamp
 
@@ -411,23 +411,23 @@ MCP Gateway URL:
 
 ## FAQ
 
-**Q: What if I use multiple GitHub accounts?**  
+**Q: What if I use multiple GitHub accounts?**
 A: Settings Sync tied to one GitHub account. To switch:
 1. Turn off sync
 2. Sign out (Accounts → Sign out)
 3. Sign in with different account
 4. Choose "Merge" or "Replace"
 
-**Q: Can I sync across Stable and Insiders?**  
+**Q: Can I sync across Stable and Insiders?**
 A: Yes, but can cause incompatibilities. Insiders > Stable in version, so if Insiders settings aren't understood by Stable, sync auto-disables on Stable.
 
-**Q: Does it sync Devcontainer settings?**  
+**Q: Does it sync Devcontainer settings?**
 A: No, remote connections (SSH, devcontainer, WSL) don't sync extensions/settings. You need to configure them separately in the container.
 
-**Q: Can I use an existing GitHub Gist instead?**  
+**Q: Can I use an existing GitHub Gist instead?**
 A: No. VSCode Settings Sync uses Microsoft's servers, not GitHub Gists. The old "Settings Sync" extension used Gists but is now deprecated.
 
-**Q: How do I exclude a single setting?**  
+**Q: How do I exclude a single setting?**
 A: Cmd+Shift+P → "Settings Sync: Configure" → toggle off specific settings.
 
 ---

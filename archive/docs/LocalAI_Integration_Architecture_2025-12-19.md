@@ -52,18 +52,18 @@ transcription (Whisper) - Image generation (Stable Diffusion)
   Backend        GPU Support      CPU    Use Case          Fluxibri Tier
   -------------- ---------------- ------ ----------------- --------------------
   llama.cpp      CUDA, ROCm,      ✅     General LLM       micro, small, big
-                 Vulkan, Metal                             
+                 Vulkan, Metal
 
   vLLM           CUDA, ROCm       ❌     High-throughput   big (GPU)
 
   transformers   CUDA, ROCm,      ✅     HuggingFace       small, big
-                 Intel                   models            
+                 Intel                   models
 
   MLX            Metal            ❌     Apple Silicon     N/A
-                 (M1/M2/M3+)                               
+                 (M1/M2/M3+)
 
   Ollama         Via llama.cpp    ✅     Quick CPU         pico, micro
-                                         inference         
+                                         inference
   -----------------------------------------------------------------------------
 
 **Decision**: Use ollama for **worker_small** and **worker_big**

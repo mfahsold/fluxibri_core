@@ -348,7 +348,7 @@ mirrors:
   registry.k8s.io:
   quay.io:
   gcr.io:
-  
+
   # Private registry (Zot)
   "registry.internal.fluxibri.local":
     endpoint:
@@ -359,7 +359,7 @@ configs:
   "*.internal.fluxibri.local":
     tls:
       ca_file: "/etc/rancher/k3s/fluxibri-ca.crt"
-  
+
   # Specific config for Zot registry
   "zot.registry.svc.cluster.local:5000":
     tls:

@@ -46,7 +46,7 @@ kubectl port-forward svc/prometheus -n monitoring 9090:9090
 kubectl port-forward svc/grafana -n monitoring 3000:3000
 ```
 
-**Why:** 
+**Why:**
 - Real-time visibility into cluster metrics
 - Early warning for resource exhaustion
 - Performance baselines for multi-arch comparison
@@ -71,7 +71,7 @@ kubectl apply -f deploy/k3s/core/kepler/
 kubectl logs -f -n kepler daemonset/kepler
 ```
 
-**Why:** 
+**Why:**
 - Track actual energy consumption per workload
 - Validate sustainability claims
 - Identify power-hungry services
@@ -116,7 +116,7 @@ df -h /models  # On each node
 ```
 
 **Risk:** Model downloads (5-15GB) + recompilation on node failure
-**Solution:** 
+**Solution:**
 - Shared NFS cache: /mnt/nfs-models (192.168.1.16:/mnt/nfs-models)
 - Local node cache: 100Gi per-pod via local-path provisioner
 - Model pull parallelization across 3 nodes (first pod triggers download, others use cached)
@@ -176,7 +176,7 @@ livenessProbe:
     port: 8000
   initialDelaySeconds: 30
   periodSeconds: 10
-  
+
 readinessProbe:
   httpGet:
     path: /ready
@@ -436,15 +436,15 @@ This makes it easy to find what you need in <5 minutes.
 
 ## Common Mistakes to Avoid
 
-❌ **DON'T:** Link to docs/7_archive/ from active docs (link to canonical instead)  
-❌ **DON'T:** Duplicate content (link to canonical doc instead)  
-❌ **DON'T:** Keep multiple versions of same doc (archive old, keep new)  
-❌ **DON'T:** Forget to update frontmatter (`title`, `summary`, `updated`)  
+❌ **DON'T:** Link to docs/7_archive/ from active docs (link to canonical instead)
+❌ **DON'T:** Duplicate content (link to canonical doc instead)
+❌ **DON'T:** Keep multiple versions of same doc (archive old, keep new)
+❌ **DON'T:** Forget to update frontmatter (`title`, `summary`, `updated`)
 
-✅ **DO:** Use short stubs that point to canonical docs  
-✅ **DO:** Archive status reports with date suffix  
-✅ **DO:** Link between related docs (e.g., troubleshooting → deployment guide)  
-✅ **DO:** Keep docs close to code (e.g., deploy/k3s/README.md for IaC)  
+✅ **DO:** Use short stubs that point to canonical docs
+✅ **DO:** Archive status reports with date suffix
+✅ **DO:** Link between related docs (e.g., troubleshooting → deployment guide)
+✅ **DO:** Keep docs close to code (e.g., deploy/k3s/README.md for IaC)
 
 ---
 
@@ -492,7 +492,7 @@ See docs/5_development/DOCUMENTATION_STRUCTURE_AND_NAVIGATION.md for current doc
 ## Categories
 
 - **deployment-plans/** – Planning docs and proposals
-- **status-reports/** – Completion reports and weekly summaries  
+- **status-reports/** – Completion reports and weekly summaries
 - **migrations/** – Migration guides (completed projects)
 - **legacy-kubeai/** – Pre-K3s architecture
 - **build-consolidation/** – Build system evolution
@@ -576,7 +576,7 @@ Week 3+ (Jan 22 onwards):
 
 ---
 
-**Last Updated:** 2026-01-08  
-**Status:** Recommended for Phase 3 (after multi-arch vLLM deployment)  
-**Estimated Implementation Time:** 3-4 weeks  
+**Last Updated:** 2026-01-08
+**Status:** Recommended for Phase 3 (after multi-arch vLLM deployment)
+**Estimated Implementation Time:** 3-4 weeks
 **Impact:** Production-grade reliability + maintainable codebase

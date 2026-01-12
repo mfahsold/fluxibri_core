@@ -133,7 +133,7 @@ spec:
       type: array
       default: []
       description: Build arguments (--build-arg format)
-  
+
   workspaces:
     - name: ssh-credentials
       description: SSH credentials for git clone
@@ -144,21 +144,21 @@ spec:
       script: |
         #!/bin/sh
         set -ex
-        
+
         # SSH Setup
         mkdir -p ~/.ssh
         cp $(workspaces.ssh-credentials.path)/ssh-privatekey ~/.ssh/id_ed25519
         chmod 600 ~/.ssh/id_ed25519
-        
+
         if [ -f "$(workspaces.ssh-credentials.path)/known_hosts" ]; then
           cp $(workspaces.ssh-credentials.path)/known_hosts ~/.ssh/known_hosts
         else
           ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
         fi
-        
+
         # Clone
         git clone --depth 1 --branch $(params.revision) $(params.repo-url) /workspace/source
-        
+
         echo "Cloned $(params.repo-url) at revision $(params.revision)"
         ls -la /workspace/source
       volumeMounts:

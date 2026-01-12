@@ -456,8 +456,8 @@ WEBUI_SESSION_COOKIE_SAME_SITE=lax   # CSRF protection
                                                 answer
 
   "Write a short   1.5                0.95      Creative, diverse output
-  story about a                                 
-  robot"                                        
+  story about a
+  robot"
 
   "Explain Python  0.7                0.9       Balanced, clear
   decorators"                                   explanation

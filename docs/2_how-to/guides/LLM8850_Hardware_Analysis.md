@@ -53,16 +53,16 @@ curl -X POST http://127.0.0.1:8000/api/chat \
   Chip         LLM Support    Max Context    Performance    SDK Requirement
   ------------ -------------- -------------- -------------- -------------------
   **AX650A**   Qwen, SmolLM2, 2048-2559      10.57 tok/s    ≥ v3.6.2
-               MiniCPM,                                     
-               Llama3                                       
+               MiniCPM,
+               Llama3
 
   **AX650N**   Qwen, SmolLM2, 2048-2559      10.57 tok/s    ≥ v3.6.2
-               MiniCPM,                                     
-               Llama3                                       
+               MiniCPM,
+               Llama3
 
   **AX8850**   Qwen, SmolLM2, 2048-2559      10.57 tok/s    ≥ v3.6.2
-               MiniCPM,                                     
-               Llama3                                       
+               MiniCPM,
+               Llama3
 
   AX630C       Qwen, Llama3   2048           \~6-8 tok/s    ≥ v3.0.0
   -----------------------------------------------------------------------------
@@ -636,7 +636,7 @@ python3 cmd/axera_inference.py --host 192.168.1.100 --mode test
   Backend          Speed        Latency          Power        Notes
   ---------------- ------------ ---------------- ------------ -------------
   Axera NPU        **10.57      95 ms/token      \~10W        **Optimal**
-  (llm8850)        tok/s**                                    
+  (llm8850)        tok/s**
 
   CPU (Vulkan GPU) 1.72 tok/s   580 ms/token     \~8W         Current setup
 

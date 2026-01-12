@@ -19,12 +19,12 @@ Web Search Engines (Google, DDG, Bing, etc.)
 
 ## Features
 
-✅ **Privacy-First Search:** SearxNG aggregates results without tracking  
-✅ **Multi-Engine:** Google, DuckDuckGo, Bing, Wikipedia, GitHub, Stack Overflow, arXiv, PyPI  
-✅ **High Availability:** 2 SearxNG replicas + 3 MCP search replicas  
-✅ **Rate Limited:** 100 req/min per client (Traefik middleware)  
-✅ **Kubernetes-Native:** Full K8s deployment with proper scaling  
-✅ **MCP Protocol:** Official Anthropic stdio transport  
+✅ **Privacy-First Search:** SearxNG aggregates results without tracking
+✅ **Multi-Engine:** Google, DuckDuckGo, Bing, Wikipedia, GitHub, Stack Overflow, arXiv, PyPI
+✅ **High Availability:** 2 SearxNG replicas + 3 MCP search replicas
+✅ **Rate Limited:** 100 req/min per client (Traefik middleware)
+✅ **Kubernetes-Native:** Full K8s deployment with proper scaling
+✅ **MCP Protocol:** Official Anthropic stdio transport
 
 ## Deployment
 
@@ -210,7 +210,7 @@ data:
       max_page: 5          # Maximum pages to aggregate
       safe_search: 0       # 0=off, 1=moderate, 2=strict
       autocomplete: "google"
-    
+
     engines:
       - name: google
         weight: 1
@@ -317,11 +317,11 @@ spec:
 
 ## Security
 
-✅ **No tracking:** SearxNG doesn't log queries or IPs  
-✅ **Rate limiting:** 100 req/min via Traefik middleware  
-✅ **Non-root containers:** UID 1000, dropped capabilities  
-✅ **Network policies:** Pods only communicate via defined services  
-✅ **TLS ingress:** HTTPS only for external access  
+✅ **No tracking:** SearxNG doesn't log queries or IPs
+✅ **Rate limiting:** 100 req/min via Traefik middleware
+✅ **Non-root containers:** UID 1000, dropped capabilities
+✅ **Network policies:** Pods only communicate via defined services
+✅ **TLS ingress:** HTTPS only for external access
 
 ## Comparison to Alternatives
 
@@ -346,6 +346,6 @@ spec:
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready, deployed in Fluxibri cluster  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready, deployed in Fluxibri cluster
 **Access:** `kubectl` required for MCP stdio transport

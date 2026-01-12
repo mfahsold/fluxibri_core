@@ -6,10 +6,10 @@ updated: 2026-01-09
 
 # Inference Architecture & Sharding Strategy
 
-**Architecture:** Generalized, backend-agnostic inference framework (DRY principles)  
-**Current Backends:** Ollama (CPU, operational) | vLLM (GPU, planned) | Exo (P2P, experimental)  
-**Setup:** 7-node heterogeneous cluster (3 GPU nodes + 4 CPU nodes)  
-**Models:** Small (0.5B-7B CPU) | Medium (7B-13B GPU) | Large (13B+ sharded)  
+**Architecture:** Generalized, backend-agnostic inference framework (DRY principles)
+**Current Backends:** Ollama (CPU, operational) | vLLM (GPU, planned) | Exo (P2P, experimental)
+**Setup:** 7-node heterogeneous cluster (3 GPU nodes + 4 CPU nodes)
+**Models:** Small (0.5B-7B CPU) | Medium (7B-13B GPU) | Large (13B+ sharded)
 **Deployment Pattern:** Kustomize base + overlays for each backend
 
 ---
@@ -93,7 +93,7 @@ Request 1 → vLLM Distributed Executor
     ├─→ Pod-0 (AMD): Layers 0-7 (model split)
     ├─→ Pod-1 (Jetson): Layers 8-15 (model split)
     └─→ Pod-2 (T14s): Layers 16-23 (model split)
-    
+
     For each inference step:
     1. Pod-0 processes input → sends to Pod-1
     2. Pod-1 processes → sends to Pod-2
@@ -133,7 +133,7 @@ metadata:
 spec:
   serviceName: exo-vllm-api
   replicas: 3  # 3 GPU nodes
-  
+
   template:
     spec:
       affinity:
@@ -145,7 +145,7 @@ spec:
               - key: fluxibri.ai/gpu-enabled
                 operator: In
                 values: ["true"]
-        
+
         podAntiAffinity:
           # Spread pods across different physical nodes
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -176,7 +176,7 @@ containers:
     value: "1"  # No pipeline parallelism
   - name: MODEL_NAME
     value: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"  # Fits in single GPU
-  
+
   command:
   - python -m vllm.entrypoints.openai.api_server
     --model "${MODEL_NAME}"
@@ -429,10 +429,10 @@ Phase 3: Multi-model (TinyLlama + Llama-7B)
 env:
 - name: CUDA_VISIBLE_DEVICES
   value: "0"  # Use first (and only) GPU on each node
-  
+
 - name: VLLM_GPU_MEMORY_UTILIZATION
   value: "0.95"  # Use 95% of GPU memory (aggressive)
-  
+
 - name: RAY_MEMORY
   value: "16000000000"  # 16GB Ray memory (for future sharding)
 ```
@@ -442,13 +442,13 @@ env:
 ```yaml
 - name: --gpu-memory-utilization
   value: "0.95"  # Load as much of model as possible
-  
+
 - name: --enable-prefix-caching
   value: "true"  # Cache common prefixes (e.g., system prompts)
-  
+
 - name: --dtype
   value: "float16"  # Use 16-bit precision (half memory, same quality)
-  
+
 - name: --max-seq-len
   value: "4096"  # Max context length
 ```
@@ -539,13 +539,13 @@ Client requests:
 
 ## 📚 Key Concepts
 
-**Tensor Parallelism (TP):** Split model weights horizontally (across layers in parallel)  
-**Pipeline Parallelism (PP):** Split model vertically (split stages sequentially)  
-**Replication:** Load entire model on multiple nodes  
-**Distributed Executor:** vLLM's Ray-based coordinator for managing sharded inference  
-**AllReduce:** Synchronize gradients/activations across distributed GPUs  
-**Prefix Caching:** Reuse computation for repeated prompt prefixes  
-**Continuous Batching:** Don't wait for batch to fill, start processing immediately  
+**Tensor Parallelism (TP):** Split model weights horizontally (across layers in parallel)
+**Pipeline Parallelism (PP):** Split model vertically (split stages sequentially)
+**Replication:** Load entire model on multiple nodes
+**Distributed Executor:** vLLM's Ray-based coordinator for managing sharded inference
+**AllReduce:** Synchronize gradients/activations across distributed GPUs
+**Prefix Caching:** Reuse computation for repeated prompt prefixes
+**Continuous Batching:** Don't wait for batch to fill, start processing immediately
 
 ---
 
@@ -687,19 +687,19 @@ resources:
   minimal:    # Utility pods
     requests: {cpu: 100m, memory: 512Mi}
     limits: {cpu: 500m, memory: 2Gi}
-  
+
   small:      # Small models (0.5B-1B)
     requests: {cpu: 500m, memory: 2Gi}
     limits: {cpu: 2, memory: 8Gi}
-  
+
   medium:     # Medium models (3B-7B)
     requests: {cpu: 2, memory: 4Gi}
     limits: {cpu: 8, memory: 16Gi}
-  
+
   large-cpu:  # Large CPU models (7B-13B)
     requests: {cpu: 4, memory: 8Gi}
     limits: {cpu: 16, memory: 32Gi}
-  
+
   gpu-enabled: # GPU inference
     requests: {cpu: 1, memory: 4Gi}
     limits: {cpu: 16, memory: 64Gi}

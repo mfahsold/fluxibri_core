@@ -266,20 +266,20 @@ dependencies better?"
   **Deduplication**   None            Semantic        ✅ -30% redundancy
 
   **Confidence**      None            Per-insight     ✅ Transparent
-                                      labels          
+                                      labels
 
   **Source            Vague           Explicit        ✅ Traceable
-  Attribution**                       (latent_N,      
-                                      warp_ID, web_N) 
+  Attribution**                       (latent_N,
+                                      warp_ID, web_N)
 
   **Quality Score**   N/A             0.80-0.81/1.0   ✅ Quantified
 
   **Keywords**        None            Top 5 per       ✅ Scannable
-                                      insight         
+                                      insight
 
   **Evidence**        Buried          Separate        ✅ Clear
-                                      section,        
-                                      truncated       
+                                      section,
+                                      truncated
   -----------------------------------------------------------------------------
 
 # # 🐛 Known Limitations

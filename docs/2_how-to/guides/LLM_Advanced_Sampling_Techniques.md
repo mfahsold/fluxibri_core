@@ -230,7 +230,7 @@ encouraging topic diversity
                                                               structure
 
   `presence_penalty`      Additive offset    Topic diversity  Moderate
-                          (-0.5)                              
+                          (-0.5)
 
   `frequency_penalty`     Scaled by count    Overused words   **No
                           (-0.1×n)                            limit** - can
@@ -541,22 +541,22 @@ orders, verify behavior matches expectations
   Test Case     Configuration                  Expected Result     Success Criteria
   ------------- ------------------------------ ------------------- --------------------
   **Tail Token  `min_p=0.05, temp=1.0`         No nonsense tokens  Coherence \> 90%
-  Removal**                                                        
+  Removal**
 
   **Long-Form   `mirostat_mode=2, tau=8.0`     Stable perplexity   No confusion trap
-  Coherence**                                                      
+  Coherence**
 
   **Word        `frequency_penalty=0.1`        Diverse vocabulary  Unique word % \> 70%
-  Variety**                                                        
+  Variety**
 
   **Topic       `presence_penalty=0.5`         Multiple themes     Topic switches \> 3
-  Diversity**                                                      
+  Diversity**
 
   **Creative    `dynatemp_low=0.5, high=1.2`   Varied creativity   Subjective quality
-  Writing**                                                        
+  Writing**
 
   **Sampler     `temp_last=1`                  Correct application Log inspection
-  Order**                                                          
+  Order**
   -------------------------------------------------------------------------------------
 
 # ## Benchmarking

@@ -10,9 +10,9 @@ updated: 2026-01-07
 
 ### Issue #1: Montage-AI Registry URL Mismatch
 
-**Status:** ✅ CLOSED  
-**Reporter:** Montage-AI team  
-**Impact:** Build/deploy failures due to incorrect registry URL  
+**Status:** ✅ CLOSED
+**Reporter:** Montage-AI team
+**Impact:** Build/deploy failures due to incorrect registry URL
 **Documented in:** `deploy/k3s/montage-ai/FLUXIBRI_INTEGRATION_FEEDBACK.md`
 
 **Resolution:**
@@ -56,7 +56,7 @@ Created:
 
 ### Issue #2: Exo Distributed Inference Not Working
 
-**Status:** ⏸️ DEFERRED (focus on build infrastructure first)  
+**Status:** ⏸️ DEFERRED (focus on build infrastructure first)
 **Documented in:** `EXO_CRITICAL_ISSUES_2026-01-06.md`
 
 **Current Status:**
@@ -166,8 +166,8 @@ Use this for new projects (e.g., customer-projects, integrations):
 
 ---
 
-**Resolved By:** GitHub Copilot + Cline (AI pair programming)  
-**Closed Date:** 2026-01-07  
+**Resolved By:** GitHub Copilot + Cline (AI pair programming)
+**Closed Date:** 2026-01-07
 **References:**
 - Montage-AI Feedback: `deploy/k3s/montage-ai/FLUXIBRI_INTEGRATION_FEEDBACK.md`
 - Quick Start: `docs/2_how-to/build/Quick_Start_Guide.md`

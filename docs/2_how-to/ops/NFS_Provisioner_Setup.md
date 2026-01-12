@@ -10,7 +10,7 @@ updated: 2026-01-09
 
 ## Current NFS Configuration
 
-**NFS Server:** 192.168.1.16 (codeai-worker-amd64)  
+**NFS Server:** 192.168.1.16 (codeai-worker-amd64)
 **Mount:** `/mnt/nfs-models`
 
 **PVC:** `shared-models-cache` (default namespace)

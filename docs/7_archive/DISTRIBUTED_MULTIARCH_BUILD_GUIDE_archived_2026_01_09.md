@@ -255,31 +255,31 @@ NODES=(
 
 for node_info in "${NODES[@]}"; do
   IFS=":" read -r IP HOSTNAME ARCH <<< "$node_info"
-  
+
   echo "=== Installing Buildkit on $HOSTNAME ($IP) - $ARCH ==="
-  
+
   ssh -o ConnectTimeout=5 codeai@$IP << 'EOF'
     # Install buildkit binary
     export BUILDKIT_VERSION=v0.13.2
     export ARCH=$(uname -m)
-    
+
     if [ "$ARCH" = "aarch64" ]; then
       export BUILDKIT_ARCH="arm64"
     else
       export BUILDKIT_ARCH="amd64"
     fi
-    
+
     cd /tmp
     wget -q https://github.com/moby/buildkit/releases/download/$BUILDKIT_VERSION/buildkit-$BUILDKIT_VERSION.linux-$BUILDKIT_ARCH.tar.gz
     sudo tar xzf buildkit-$BUILDKIT_VERSION.linux-$BUILDKIT_ARCH.tar.gz -C /usr/local
-    
+
     # Start buildkitd daemon
     sudo systemctl restart buildkit || sudo buildkitd --allow-insecure-entitlement security.insecure &
-    
+
     # Configure Docker to use buildkit
     echo 'export DOCKER_BUILDKIT=1' >> ~/.bashrc
     echo 'export BUILDKIT_HOST=unix:///run/buildkit/buildkitd.sock' >> ~/.bashrc
-    
+
     # Verify
     buildctl du
 EOF
@@ -535,7 +535,7 @@ spec:
   - name: registry-url
     type: string
     default: "192.168.1.12:5000"
-  
+
   tasks:
   - name: buildkit-multiarch
     taskRef:
@@ -577,7 +577,7 @@ spec:
     default: "true"
   - name: cache
     default: "true"
-  
+
   steps:
   - name: buildx-build
     image: docker:dind
@@ -589,30 +589,30 @@ spec:
     script: |
       #!/bin/bash
       set -e
-      
+
       # Setup buildx
       docker buildx create --use --driver docker-container
-      
+
       # Build command
       BUILD_CMD="docker buildx build \
         --platform $(params.platforms) \
         -t $(params.image) \
         -f $(params.dockerfile)"
-      
+
       if [ "$(params.push)" = "true" ]; then
         BUILD_CMD="$BUILD_CMD --push"
       fi
-      
+
       if [ "$(params.cache)" = "true" ]; then
         BUILD_CMD="$BUILD_CMD \
           --cache-from type=registry,ref=$(params.image):buildcache \
           --cache-to type=registry,ref=$(params.image):buildcache,mode=max"
       fi
-      
+
       BUILD_CMD="$BUILD_CMD ."
-      
+
       eval "$BUILD_CMD"
-      
+
       # Inspect result
       docker buildx imagetools inspect $(params.image)
 ```
@@ -647,7 +647,7 @@ ARG BUILDKIT_INLINE_CACHE=1
 FROM base as arm64-stage
 RUN apt-get install arm64-tools
 
-FROM base as amd64-stage  
+FROM base as amd64-stage
 RUN apt-get install amd64-tools
 
 # Merge results
@@ -1081,31 +1081,31 @@ NODES=(
 
 for node_info in "${NODES[@]}"; do
   IFS=":" read -r IP HOSTNAME ARCH <<< "$node_info"
-  
+
   echo "=== Installing Buildkit on $HOSTNAME ($IP) - $ARCH ==="
-  
+
   ssh -o ConnectTimeout=5 codeai@$IP << 'EOF'
     # Install buildkit binary
     export BUILDKIT_VERSION=v0.13.2
     export ARCH=$(uname -m)
-    
+
     if [ "$ARCH" = "aarch64" ]; then
       export BUILDKIT_ARCH="arm64"
     else
       export BUILDKIT_ARCH="amd64"
     fi
-    
+
     cd /tmp
     wget -q https://github.com/moby/buildkit/releases/download/$BUILDKIT_VERSION/buildkit-$BUILDKIT_VERSION.linux-$BUILDKIT_ARCH.tar.gz
     sudo tar xzf buildkit-$BUILDKIT_VERSION.linux-$BUILDKIT_ARCH.tar.gz -C /usr/local
-    
+
     # Start buildkitd daemon
     sudo systemctl restart buildkit || sudo buildkitd --allow-insecure-entitlement security.insecure &
-    
+
     # Configure Docker to use buildkit
     echo 'export DOCKER_BUILDKIT=1' >> ~/.bashrc
     echo 'export BUILDKIT_HOST=unix:///run/buildkit/buildkitd.sock' >> ~/.bashrc
-    
+
     # Verify
     buildctl du
 EOF
@@ -1361,7 +1361,7 @@ spec:
   - name: registry-url
     type: string
     default: "192.168.1.12:5000"
-  
+
   tasks:
   - name: buildkit-multiarch
     taskRef:
@@ -1403,7 +1403,7 @@ spec:
     default: "true"
   - name: cache
     default: "true"
-  
+
   steps:
   - name: buildx-build
     image: docker:dind
@@ -1415,30 +1415,30 @@ spec:
     script: |
       #!/bin/bash
       set -e
-      
+
       # Setup buildx
       docker buildx create --use --driver docker-container
-      
+
       # Build command
       BUILD_CMD="docker buildx build \
         --platform $(params.platforms) \
         -t $(params.image) \
         -f $(params.dockerfile)"
-      
+
       if [ "$(params.push)" = "true" ]; then
         BUILD_CMD="$BUILD_CMD --push"
       fi
-      
+
       if [ "$(params.cache)" = "true" ]; then
         BUILD_CMD="$BUILD_CMD \
           --cache-from type=registry,ref=$(params.image):buildcache \
           --cache-to type=registry,ref=$(params.image):buildcache,mode=max"
       fi
-      
+
       BUILD_CMD="$BUILD_CMD ."
-      
+
       eval "$BUILD_CMD"
-      
+
       # Inspect result
       docker buildx imagetools inspect $(params.image)
 ```
@@ -1473,7 +1473,7 @@ ARG BUILDKIT_INLINE_CACHE=1
 FROM base as arm64-stage
 RUN apt-get install arm64-tools
 
-FROM base as amd64-stage  
+FROM base as amd64-stage
 RUN apt-get install amd64-tools
 
 # Merge results

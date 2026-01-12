@@ -91,7 +91,7 @@ resources:
           keys:
             - name: key1
               secret: 3xKj8fH2pL9qR7sT1vW5yZ4aB6cD8eF0gH2iJ4kL6mN8oP0qR2sT4uV6wX8yZ0aB
-      
+
       # Fallback: identity provider (plaintext, for migration)
       # Remove after all secrets re-encrypted
       - identity: {}

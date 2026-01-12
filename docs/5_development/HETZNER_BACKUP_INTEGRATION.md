@@ -6,9 +6,9 @@ updated: 2026-01-06
 
 # Fluxibri + Hetzner Cloud Backup Integration
 
-**Strategy:** Backup ONLY critical non-Git data to Hetzner Cloud  
-**Total Size:** 25Gi (secrets + registry latest + databases)  
-**Volume:** 40Gi Hetzner Cloud Volume (covers 1.5x with rotation)  
+**Strategy:** Backup ONLY critical non-Git data to Hetzner Cloud
+**Total Size:** 25Gi (secrets + registry latest + databases)
+**Volume:** 40Gi Hetzner Cloud Volume (covers 1.5x with rotation)
 **Cost:** ~€5-7/month per 40Gi volume
 
 ---
@@ -233,44 +233,44 @@ metadata:
 spec:
   schedule: "0 3 * * *"  # Daily 3 AM
   concurrencyPolicy: Forbid
-  
+
   jobTemplate:
     spec:
       template:
         spec:
           nodeSelector:
             node-role.kubernetes.io/control-plane: "true"
-          
+
           restartPolicy: OnFailure
-          
+
           containers:
           - name: backup
             image: bitnami/kubectl:latest
-            
+
             command:
             - /bin/sh
             - -c
             - |
               #!/bin/sh
               set -e
-              
+
               BACKUP_DIR="/mnt/fluxibri-backup"
               BACKUP_DATE=$(date +%Y%m%d-%H%M%S)
-              
+
               echo "Starting Hetzner backup: $BACKUP_DATE"
-              
+
               # Backup Secrets
               kubectl get secrets -A -o yaml > "$BACKUP_DIR/secrets-$BACKUP_DATE.yaml"
-              
+
               # Cleanup old backups (keep 10 days)
               find "$BACKUP_DIR" -maxdepth 1 -mtime +10 -exec rm -rf {} \;
-              
+
               echo "Backup completed: $BACKUP_DATE"
-            
+
             volumeMounts:
             - name: backup-volume
               mountPath: /mnt/fluxibri-backup
-          
+
           volumes:
           - name: backup-volume
             hostPath:
@@ -358,10 +358,10 @@ kubectl apply -k deploy/k3s/apps/montage-ai/
 
 ## Summary
 
-✅ **Minimal backup:** 25Gi (only irreplaceable data)  
-✅ **Cost-effective:** ~€5/month on Hetzner  
-✅ **Fast recovery:** GitOps + Hetzner = full cluster in 30 min  
-✅ **Simple management:** Automated CronJob, hcloud CLI  
+✅ **Minimal backup:** 25Gi (only irreplaceable data)
+✅ **Cost-effective:** ~€5/month on Hetzner
+✅ **Fast recovery:** GitOps + Hetzner = full cluster in 30 min
+✅ **Simple management:** Automated CronJob, hcloud CLI
 ✅ **DRY principle:** Everything else recovered from Git
 
 ---

@@ -42,7 +42,7 @@ func main() {
 		return
 	}
 	fmt.Printf("✓ Loaded: %d tensors, %.2f GB\n", loader.TensorCount(), float64(loader.Header().FileSize)/1e9)
-	
+
 	// Show first 10 tensors
 	count := 0
 	for name, t := range loader.Tensors() {
@@ -71,7 +71,7 @@ func main() {
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	// Test memory allocation
 	addr, err := engine.AllocateNPUMemory(1024 * 1024)
 	if err != nil {
@@ -79,7 +79,7 @@ func main() {
 		return
 	}
 	fmt.Printf("✓ Allocated 1MB at 0x%x\n", addr)
-	
+
 	// Test copy to NPU
 	data := make([]byte, 256)
 	for i := range data {
@@ -90,7 +90,7 @@ func main() {
 		return
 	}
 	fmt.Println("✓ Copied to NPU")
-	
+
 	// Test copy from NPU
 	retrieved := make([]byte, 256)
 	if err := engine.CopyFromNPU(retrieved, addr); err != nil {
@@ -98,7 +98,7 @@ func main() {
 		return
 	}
 	fmt.Println("✓ Copied from NPU")
-	
+
 	// Verify data integrity
 	match := true
 	for i := range data {
@@ -110,7 +110,7 @@ func main() {
 	if match {
 		fmt.Println("✓ Data integrity verified")
 	}
-	
+
 	// Free memory
 	if err := engine.FreeNPUMemory(addr); err != nil {
 		fmt.Printf("FAIL: %v\n", err)
@@ -137,7 +137,7 @@ func main() {
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	req := axera.InferenceRequest{
 		ModelID:           "mistral-7b",
 		InputTokens:       []int32{1, 2, 3},
@@ -150,14 +150,14 @@ func main() {
 		EnableStreaming:   true,
 		SequenceID:        1,
 	}
-	
+
 	session, err := axera.NewInferenceSession("test_session", req, engine)
 	if err != nil {
 		fmt.Printf("FAIL: %v\n", err)
 		return
 	}
 	defer session.Close()
-	
+
 	fmt.Println("Generating tokens:")
 	tokenCount := 0
 	err = session.GenerateSequence(req.InputTokens, func(resp *axera.InferenceResponse) error {
@@ -165,11 +165,11 @@ func main() {
 			return nil
 		}
 		tokenCount++
-		fmt.Printf("  [%2d] ID=%5d, Prob=%.4f, Pos=%4d\n", 
+		fmt.Printf("  [%2d] ID=%5d, Prob=%.4f, Pos=%4d\n",
 			tokenCount, resp.TokenID, resp.Probability, resp.Position)
 		return nil
 	})
-	
+
 	if err != nil {
 		fmt.Printf("FAIL: %v\n", err)
 		return
@@ -191,18 +191,18 @@ import (
 func main() {
 	logits := []float32{1.0, 2.0, 3.0, 0.5}
 	temperatures := []float32{0.1, 0.5, 1.0, 2.0, 10.0}
-	
+
 	fmt.Println("Temperature scaling test:")
 	for _, temp := range temperatures {
 		fmt.Printf("\nTemperature: %.1f\n", temp)
 		fmt.Println("  Logits → Scaled logits:")
-		
+
 		for i, logit := range logits {
 			scaled := logit / temp
 			fmt.Printf("    [%d] %.2f / %.1f = %.4f\n", i, logit, temp, scaled)
 		}
 	}
-	
+
 	fmt.Println("\n✓ Temperature scaling works correctly")
 }
 EOTEST
@@ -224,21 +224,21 @@ type prob struct {
 func main() {
 	logits := []float32{0.1, 2.5, 1.0, 3.2, 0.5, 1.8}
 	k := 3
-	
+
 	fmt.Printf("Logits: %v\n", logits)
 	fmt.Printf("K: %d\n\n", k)
-	
+
 	// Create indexed probabilities
 	probs := make([]prob, len(logits))
 	for i, l := range logits {
 		probs[i] = prob{idx: i, value: l}
 	}
-	
+
 	// Sort by value descending
 	sort.Slice(probs, func(i, j int) bool {
 		return probs[i].value > probs[j].value
 	})
-	
+
 	fmt.Println("Sorted (descending):")
 	for i := 0; i < len(probs); i++ {
 		inTopK := ""
@@ -247,7 +247,7 @@ func main() {
 		}
 		fmt.Printf("  [%d] idx=%d, logit=%.2f%s\n", i, probs[i].idx, probs[i].value, inTopK)
 	}
-	
+
 	fmt.Println("\n✓ Top-K filtering test passed")
 }
 EOTEST
@@ -265,14 +265,14 @@ import (
 )
 func main() {
 	fmt.Println("Benchmarking token generation speed...")
-	
+
 	engine, err := axera.NewEngineController()
 	if err != nil {
 		fmt.Printf("FAIL: %v\n", err)
 		return
 	}
 	defer engine.Shutdown()
-	
+
 	req := axera.InferenceRequest{
 		ModelID:           "mistral-7b",
 		InputTokens:       []int32{1, 2, 3},
@@ -282,29 +282,29 @@ func main() {
 		ContextWindowSize: 4096,
 		KVCacheLimit:      1 << 30,
 	}
-	
+
 	session, err := axera.NewInferenceSession("bench", req, engine)
 	if err != nil {
 		fmt.Printf("FAIL: %v\n", err)
 		return
 	}
 	defer session.Close()
-	
+
 	fmt.Println("Running benchmark...")
 	start := time.Now()
 	tokenCount := 0
-	
+
 	session.GenerateSequence(req.InputTokens, func(resp *axera.InferenceResponse) error {
 		if !resp.IsEndOfSequence {
 			tokenCount++
 		}
 		return nil
 	})
-	
+
 	duration := time.Since(start)
 	tokensPerSec := float64(tokenCount) / duration.Seconds()
 	msPerToken := duration.Seconds() * 1000 / float64(tokenCount)
-	
+
 	fmt.Printf("\n✓ Benchmark Results:\n")
 	fmt.Printf("  Tokens: %d\n", tokenCount)
 	fmt.Printf("  Duration: %.3fs\n", duration.Seconds())

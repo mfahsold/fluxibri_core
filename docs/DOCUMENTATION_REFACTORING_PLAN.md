@@ -9,7 +9,7 @@ status: "Proposed - Needs Review"
 
 ## 🎯 Ziel
 
-**Von:** 595 Markdown-Dateien, 3 Index-Dateien, unklare Entry Points  
+**Von:** 595 Markdown-Dateien, 3 Index-Dateien, unklare Entry Points
 **Nach:** ~50 essenzielle Docs, 1 klarer Entry Point, DRY-konform
 
 **Philosophie:** Ein neuer Dev sollte in **5 Minuten produktiv** sein, nicht nach 2 Stunden Dokumentations-Archäologie.
@@ -52,11 +52,11 @@ cd fluxibri_core
 bash scripts/onboard.sh  # Automated setup
 ```
 
-**Deploying?** See [DEPLOY.md](docs/DEPLOY.md)  
-**Developing?** See [DEVELOP.md](docs/DEVELOP.md)  
+**Deploying?** See [DEPLOY.md](docs/DEPLOY.md)
+**Developing?** See [DEVELOP.md](docs/DEVELOP.md)
 **Operating?** See [OPERATE.md](docs/OPERATE.md)
 
-**Architecture & Concepts:** [ARCHITECTURE.md](ARCHITECTURE.md)  
+**Architecture & Concepts:** [ARCHITECTURE.md](ARCHITECTURE.md)
 **AI Agents (Copilot/Claude):** [AGENTS.md](../AGENTS.md) ✅ CANONICAL
 
 ---
@@ -309,7 +309,7 @@ New Dev → README.md → docs/DEVELOP.md → scripts/onboard.sh → kubectl get
 ## ⚠️ Risks & Mitigation
 
 ### Risk: Breaking Existing Workflows
-**Mitigation:** 
+**Mitigation:**
 - Keep old docs in `7_archive/` with redirects
 - Gradual migration (3 weeks)
 - Announce in Slack/Email before changes
@@ -398,7 +398,7 @@ New Dev → README.md → docs/DEVELOP.md → scripts/onboard.sh → kubectl get
 
 ---
 
-**Last Updated:** 2026-01-09  
-**Status:** Proposal - Needs Review  
-**Impact:** High (affects all developers)  
+**Last Updated:** 2026-01-09
+**Status:** Proposal - Needs Review
+**Impact:** High (affects all developers)
 **Effort:** 3 weeks (gradual migration)

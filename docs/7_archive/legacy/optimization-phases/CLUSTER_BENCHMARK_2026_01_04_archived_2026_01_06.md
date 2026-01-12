@@ -87,10 +87,10 @@ Write: 16.3 MiB/s (17.1 MB/s), 4169 IOPS (avg)
 - Control plane → Workers: < 200ms
 - No obvious network bottlenecks observed
 
-**Recommendation:** 
+**Recommendation:**
 ```bash
 # Install iperf3 on all nodes
-for node in 192.168.1.{12,15,16,17,37,157}; do 
+for node in 192.168.1.{12,15,16,17,37,157}; do
   ssh codeai@$node 'sudo apt-get install -y iperf3'
 done
 
@@ -198,7 +198,7 @@ kubectl cordon codeai-worker-amd64
    ```bash
    # Control plane
    ssh raspillm8850 'sudo apt install smartmontools iperf3'
-   
+
    # All workers
    for node in 192.168.1.{15,16,17,37,157}; do
      ssh codeai@$node 'sudo apt install iperf3'
@@ -254,7 +254,7 @@ kubectl top pods -A --sort-by=cpu
 
 ## Conclusion
 
-The cluster is **functionally healthy** with one critical exception: `codeai-worker-amd64` is saturated by desktop applications and cannot serve cluster workloads. 
+The cluster is **functionally healthy** with one critical exception: `codeai-worker-amd64` is saturated by desktop applications and cannot serve cluster workloads.
 
 **Key Findings:**
 - ✅ Control plane disk I/O stable post-fsck

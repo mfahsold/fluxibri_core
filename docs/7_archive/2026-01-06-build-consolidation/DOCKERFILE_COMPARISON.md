@@ -65,7 +65,7 @@ bash scripts/build-exo-cached-reference.sh
 
 ### Rebuild (With Cache)
 - **Dockerfile.exo-multiarch:** 10-12 minutes (NO CACHE - full rebuild every time!)
-- **Dockerfile.exo-cached:** 
+- **Dockerfile.exo-cached:**
   - ARM64: 7 seconds (tiny deps only, no torch needed)
   - AMD64: 30-60 seconds (cache hits on torch/CUDA, only new deps downloaded)
 
@@ -155,6 +155,6 @@ tail -f "$LOG"
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready, all deployment scripts updated  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready, all deployment scripts updated
 **Recommendation:** Use `Dockerfile.exo-cached` for all new builds

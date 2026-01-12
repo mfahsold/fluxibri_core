@@ -6,7 +6,7 @@ updated: 2026-01-04
 
 # Node 157 (codeai-esprimo-q958) - SSH CA Configuration Status
 
-**Date:** 2026-01-04  
+**Date:** 2026-01-04
 **Status:** ✅ Partially Configured (85% complete)
 
 ---
@@ -117,9 +117,9 @@ sudo visudo
 
 Once Option 1 or Option 2 is completed:
 
-✅ SSH certificate-based authentication enabled  
-✅ Node 157 joins the 6 other fully-configured nodes  
-✅ Can use passwordless sudo: `ssh codeai@192.168.1.157 'sudo systemctl status k3s'`  
+✅ SSH certificate-based authentication enabled
+✅ Node 157 joins the 6 other fully-configured nodes
+✅ Can use passwordless sudo: `ssh codeai@192.168.1.157 'sudo systemctl status k3s'`
 ✅ No password prompts for cluster operations
 
 ---
@@ -138,7 +138,7 @@ Once Option 1 or Option 2 is completed:
 
 ## Security Impact
 
-**Current:** Node 157 is secure but requires password for sudo operations  
+**Current:** Node 157 is secure but requires password for sudo operations
 **After Completion:** Node 157 will have full passwordless SSH & sudo security hardening, matching the 6 other fully-configured nodes
 
 ---

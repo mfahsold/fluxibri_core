@@ -241,12 +241,12 @@ All notable changes to this project will be documented in this file.
   - Solution: Native build avoids QEMU entirely; compiles directly on target hardware
   - Expected: 3 additional AMD64 nodes (43% cluster) now capable of running Exo
   - Status: ✅ Build in progress on 192.168.1.16 (native, no emulation)
-  
+
 - **Architecture & Cluster Documentation:**
   - Created [ARCHITECTURE.md](ARCHITECTURE.md): Single source of truth for cluster topology, services, APIs
   - Created [Exo AMD64 Build Constraint doc](docs/3_reference/Exo_AMD64_Build_Constraint.md): Technical root cause, workarounds, timeline
   - Consolidated 3+ fragmented docs into canonical references (DRY principle)
-  
+
 - **Search Endpoint Documentation Consolidation:**
   - Created [Search Integration README](docs/2_how-to/deploy/Search_Integration_README.md): Hub linking all docs
   - Created [Search Endpoint Usage Guide](docs/2_how-to/use/Search_Endpoint_Usage_Guide.md): End-user quick start
@@ -429,7 +429,7 @@ All notable changes to this project will be documented in this file.
   - snapdragon-gpu-optimization.yaml: CPU fallback (CLANG backend), graceful degradation
   - jetson-cuda-optimization.yaml: Removed conflicting TINYGRAD_DEVICE, added CUDA_DEVICE_ORDER
   - Both patches now apply to all nodes with auto-fallback (no nodeSelector)
-  
+
 - **AGENTS.md:** Updated GPU acceleration status
   - Jetson: ✅ CUDA working (50-100 tok/s)
   - Snapdragon: ✅ CPU fallback (10-20 tok/s)
@@ -505,20 +505,20 @@ All notable changes to this project will be documented in this file.
   - 4 unique differentiators identified: Multi-GPU heterogeneous, Energy-aware scheduling, MCP protocol, P2P distributed inference
   - Cost analysis: Fluxibri $14.2K vs AWS SageMaker $122K (89% savings)
   - Performance benchmarks: 12ms p50 latency, 80 req/s throughput (Llama 3 8B)
-  
+
 - **Feature Comparison (Markdown):** Auto-generated from YAML (docs/3_reference/FEATURE_COMPARISON.md)
   - Full feature matrix by category (GPU support, inference, Kubernetes, monitoring, security, cost, edge, community, models)
   - Competitive positioning one-liners (vs Ollama, KubeAI, vLLM, SageMaker)
   - Target market segments (research labs, AI startups, enterprises, edge AI)
   - Market opportunity analysis (TAM $13.6B, SAM $1.6B, SOM 2026 $17.25M)
-  
+
 - **Competitive Quick Reference:** One-page executive summary (docs/3_reference/COMPETITIVE_QUICK_REFERENCE.md)
   - 4 unique differentiators with business impact
   - Cost comparison table (annual TCO)
   - Performance benchmarks (latency, throughput, cost/1M tokens)
   - Sales objection handling (vLLM faster, Ollama easier, SageMaker managed, NVIDIA lock-in)
   - Target segment fit analysis (excellent/good/poor)
-  
+
 - **Feature Matrix Generator:** Python script (scripts/generate-feature-matrix.py)
   - Outputs: Markdown, HTML, CSV formats
   - Usage: `python scripts/generate-feature-matrix.py --format markdown > FEATURE_COMPARISON.md`
@@ -529,7 +529,7 @@ All notable changes to this project will be documented in this file.
   - Competitive table with emoji status indicators (✅ ❌ ⚠️)
   - Cost comparison (Fluxibri $14.2K vs SageMaker $122K annually)
   - Link to full feature matrix (100+ features)
-  
+
 - **Documentation Strategy:** DRY principle - single YAML source generates multiple formats
   - YAML = Single Source of Truth (SSOT)
   - Markdown = Human-readable (docs, blogs)
@@ -555,14 +555,14 @@ All notable changes to this project will be documented in this file.
   - Promtail DaemonSet for log shipping (control plane node only)
   - Audit log levels: RequestResponse (secrets), Request (workloads), Metadata (read-ops)
   - Coverage: Authentication, authorization, resource modifications, kubectl exec/attach
-  
+
 - **Secrets Encryption Verification (CIS 1.2.35):** `scripts/ops/verify-secrets-encryption.sh`
   - Automated etcd encryption validation (checks if secrets stored encrypted)
   - K3s v1.34+ encryption detection (default enabled)
   - Test secret creation + etcd plaintext check
   - Key rotation procedure documentation
   - Manual verification commands for deep inspection
-  
+
 - **Audit Logging Setup Automation:** `scripts/ops/enable-k3s-audit-logging.sh`
   - Deploy Loki audit backend (StatefulSet + 10Gi PVC)
   - Copy audit policy to control plane node
@@ -586,7 +586,7 @@ All notable changes to this project will be documented in this file.
   - SEO keywords: "distributed inference kubernetes", "multi-GPU orchestration", "Ollama alternative"
   - Target audience: AI/ML engineers, startup CTOs, research lab directors
   - Publishing checklist: Fact-check benchmarks, peer review, social media assets
-  
+
 - **Q1 2026 Roadmap:** `docs/6_business/Q1_2026_INFRASTRUCTURE_CONTENT_ROADMAP.md`
   - Phase 1 (Weeks 1-4): Infrastructure stabilization (P0/P1/P2 priorities)
   - Phase 2 (Weeks 5-8): Content strategy (3 blogs, 2 videos, 3 conference CFPs)

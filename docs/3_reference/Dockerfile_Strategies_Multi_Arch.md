@@ -20,8 +20,8 @@ This reference documents tested strategies and pitfalls.
 
 ## Strategy 1: Debian-Based Python (Recommended)
 
-**Best for:** Most Python applications, complex dependencies  
-**Compatibility:** AMD64 ✅, ARM64 ✅  
+**Best for:** Most Python applications, complex dependencies
+**Compatibility:** AMD64 ✅, ARM64 ✅
 **Build time:** ~3-5 minutes (cached)
 
 ```dockerfile
@@ -73,8 +73,8 @@ CMD ["python", "-m", "app.main"]
 
 ## Strategy 2: Alpine Linux (Minimal)
 
-**Best for:** Lightweight services, no heavy dependencies  
-**Compatibility:** AMD64 ✅, ARM64 ✅ (with caveats)  
+**Best for:** Lightweight services, no heavy dependencies
+**Compatibility:** AMD64 ✅, ARM64 ✅ (with caveats)
 **Build time:** ~1-2 minutes
 
 ```dockerfile
@@ -116,8 +116,8 @@ CMD ["python", "-m", "app.main"]
 
 ## Strategy 3: Multi-Stage Build (Production)
 
-**Best for:** Minimal final images, complex builds  
-**Compatibility:** AMD64 ✅, ARM64 ✅  
+**Best for:** Minimal final images, complex builds
+**Compatibility:** AMD64 ✅, ARM64 ✅
 **Build time:** ~3-5 minutes
 
 ```dockerfile
@@ -181,8 +181,8 @@ CMD ["python", "-m", "app.main"]
 
 ## Strategy 4: Python + C/Rust (Complex)
 
-**Best for:** Applications with Rust/C extensions (exo, torch, etc.)  
-**Compatibility:** AMD64 ⚠️, ARM64 ⚠️ (requires Rust compiler)  
+**Best for:** Applications with Rust/C extensions (exo, torch, etc.)
+**Compatibility:** AMD64 ⚠️, ARM64 ⚠️ (requires Rust compiler)
 **Build time:** 10-15+ minutes
 
 ### Approach A: Rust Compilation in Image (NOT RECOMMENDED)

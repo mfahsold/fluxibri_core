@@ -1222,8 +1222,8 @@ logs remain concise.
 
   `FLUXIBRI_LOADENV_DIR`     Path to the `cmd/loadenv` directory that also
 
-  contains                   
-  `local_env/llama_env.sh`   
+  contains
+  `local_env/llama_env.sh`
 
   `GO_BINARY`                Path to the go executable (default `go`)
 

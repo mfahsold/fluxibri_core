@@ -8,7 +8,7 @@ applyTo: "**/*.{go,py,sh}"
 > **📖 CANONICAL SOURCES:**
 > - **DX Commands:** [`docs/2_how-to/dev/DX_Quick_Reference.md`](../docs/2_how-to/dev/DX_Quick_Reference.md) - kubectl, deploy, build patterns
 > - **Architecture & Workflows:** [`AGENTS.md`](../AGENTS.md) - complete rules, SOTA patterns, cluster state
-> 
+>
 > This file provides only **project-specific code quality reminders**. When in doubt, consult the canonical sources above.
 
 **Documentation Strategy:** See `docs/5_development/Documentation_Sources.md` for canonical sources; archive superseded files under `docs/7_archive/` with date suffix.

@@ -56,7 +56,7 @@ Result publishing 5. Error handling, retries
 
   -------------------------------------------------------------------------------------------------------------
   Worker         Binary Path                  Implementation         Status   Redis         Notes
-                                                                              Integration   
+                                                                              Integration
   -------------- ---------------------------- ---------------------- -------- ------------- -------------------
   worker_micro   `cmd/worker_micro/main.go`   `simpleworker.Run()`   ✅ Prod  ✅ Yes        Custom latent setup
 

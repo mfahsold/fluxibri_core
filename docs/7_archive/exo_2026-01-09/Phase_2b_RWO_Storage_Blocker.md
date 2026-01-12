@@ -22,8 +22,8 @@ Events:
   Normal  SuccessfulCreate    statefulset-controller  create Pod exo-1 successful
   ...
   (pods created but stuck in Init:0/1 - PVC not mounting to exo-1...exo-5)
-  
-Used By:  exo-0, exo-1, exo-2, exo-3, exo-4, exo-5, exo-noshard-* 
+
+Used By:  exo-0, exo-1, exo-2, exo-3, exo-4, exo-5, exo-noshard-*
 AccessModes: RWO (ReadWriteOnce - INCOMPATIBLE)
 ```
 
@@ -157,6 +157,6 @@ Example Models Ready:
 
 ---
 
-**Last Updated:** 2026-01-08  
-**Status:** Phase 2a viable, Phase 2b blocked on PVC strategy  
+**Last Updated:** 2026-01-08
+**Status:** Phase 2a viable, Phase 2b blocked on PVC strategy
 **Next Review:** After Day 3 (Ingress/TLS) complete

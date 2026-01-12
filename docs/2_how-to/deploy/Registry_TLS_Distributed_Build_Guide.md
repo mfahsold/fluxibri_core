@@ -6,8 +6,8 @@ updated: 2026-01-07
 
 # Registry TLS & Distributed Multi-Arch Build Guide
 
-**Last Updated:** 2026-01-07  
-**Status:** ✅ Production (SOTA 2026)  
+**Last Updated:** 2026-01-07
+**Status:** ✅ Production (SOTA 2026)
 **Cluster:** Fluxibri K3s (8 nodes: ARM64 + AMD64 + GPU)
 
 ---
@@ -197,7 +197,7 @@ make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
      "192.168.1.12:5000":
        tls:
          ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
-   
+
    mirrors:
      "192.168.1.12:5000":
        endpoint:
@@ -256,11 +256,11 @@ make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
            fsGroup: 1000
            seccompProfile:
              type: RuntimeDefault
-         
+
          containers:
          - name: registry
            image: registry:2
-           
+
            # TLS Environment
            env:
            - name: REGISTRY_HTTP_ADDR
@@ -269,7 +269,7 @@ make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
              value: "/certs/tls.crt"
            - name: REGISTRY_HTTP_TLS_KEY
              value: "/certs/tls.key"
-           
+
            # Volume Mounts
            volumeMounts:
            - name: registry-storage
@@ -277,7 +277,7 @@ make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
            - name: registry-tls
              mountPath: /certs
              readOnly: true
-           
+
            # Container Security Context
            securityContext:
              allowPrivilegeEscalation: false
@@ -288,7 +288,7 @@ make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
              capabilities:
                drop:
                - ALL
-           
+
            # Health Checks
            livenessProbe:
              httpGet:
@@ -300,7 +300,7 @@ make mcp-smoke MCP_NAMESPACE=default  # example health gate for MCP servers
                path: /v2/
                port: 5000
                scheme: HTTPS
-         
+
          volumes:
          - name: registry-storage
            persistentVolumeClaim:

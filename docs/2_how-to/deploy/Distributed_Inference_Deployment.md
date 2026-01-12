@@ -10,7 +10,7 @@ updated: 2026-01-08
 
 This phase deploys vLLM across heterogeneous GPU nodes with CPU fallback, enabling:
 - **Multi-GPU sharding**: Tensor parallelism across NVIDIA Jetson, AMD ROCm, Qualcomm Adreno
-- **CPU inference**: TinyLlama 1.1B baseline on CPU-only nodes  
+- **CPU inference**: TinyLlama 1.1B baseline on CPU-only nodes
 - **Shared model cache**: Local NFS PVC for model weights
 - **Ray-based coordination**: Distributed parameter server via Ray actors
 - **Load balancing**: Headless ClusterIP API service with LoadBalancer frontend
@@ -489,6 +489,6 @@ kubectl exec -n exo-system exo-vllm-0 -- du -sh /models/*
 
 ---
 
-**Last Updated**: 2026-01-08  
-**Cluster Status**: CPU vLLM bootstrap deployed; GPU shards pending node recovery  
+**Last Updated**: 2026-01-08
+**Cluster Status**: CPU vLLM bootstrap deployed; GPU shards pending node recovery
 **Next Milestone**: Test CPU inference endpoints, then deploy GPU shards

@@ -278,6 +278,6 @@ kubectl exec -n exo-system <pod> -- rm -rf /models/*
 
 ---
 
-**Last Updated**: 2026-01-16  
-**Build Version**: SHA256:1828e1f0...  
+**Last Updated**: 2026-01-16
+**Build Version**: SHA256:1828e1f0...
 **Status**: ✅ Ready for Production

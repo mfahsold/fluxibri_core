@@ -169,12 +169,12 @@ pypi, npm, docker, news
 
 ## 🔒 Security & Privacy
 
-✅ **All queries stay local** — No egress to external APIs  
-✅ **No user tracking** — SearXNG doesn't track IPs or queries  
-✅ **GDPR compliant** — No personal data collection  
-✅ **Rate limited** — 100 req/min per client  
-✅ **Non-root pods** — UID 1000, dropped capabilities  
-✅ **TLS enabled** — HTTPS for external access  
+✅ **All queries stay local** — No egress to external APIs
+✅ **No user tracking** — SearXNG doesn't track IPs or queries
+✅ **GDPR compliant** — No personal data collection
+✅ **Rate limited** — 100 req/min per client
+✅ **Non-root pods** — UID 1000, dropped capabilities
+✅ **TLS enabled** — HTTPS for external access
 
 ---
 
@@ -212,8 +212,8 @@ A: Per pod: 100 req/min. Scale horizontally by increasing `replicas` in the depl
 
 ## 📞 Support
 
-**Issue:** Pod crashes → Check [Deployment guide § Troubleshooting](./Search_Endpoint_Deployment.md#troubleshooting)  
-**Issue:** No search results → Check [Usage guide § Troubleshooting](../use/Search_Endpoint_Usage_Guide.md#troubleshooting)  
+**Issue:** Pod crashes → Check [Deployment guide § Troubleshooting](./Search_Endpoint_Deployment.md#troubleshooting)
+**Issue:** No search results → Check [Usage guide § Troubleshooting](../use/Search_Endpoint_Usage_Guide.md#troubleshooting)
 **Issue:** Tool not recognized → Check [Reference § Error Handling](../../3_reference/MCP_Search_Endpoint_Reference.md#error-handling)
 
 ---
@@ -228,8 +228,8 @@ A: Per pod: 100 req/min. Scale horizontally by increasing `replicas` in the depl
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Status:** Production-ready  
+**Last Updated:** 2026-01-06
+**Status:** Production-ready
 **Maintainer:** Fluxibri Core Team
 
 ---

@@ -163,16 +163,16 @@ Core Infrastructure:
 
 AI Agent Integration:
   MCP Servers     → 6 servers (filesystem, fetch, git, searxng, sqlite, router)
-  
+
 Observability:
   Prometheus      → kube-prometheus-stack (monitoring namespace)
   Grafana         → Dashboards + Alerting (monitoring namespace)
   Kepler          → Energy monitoring DaemonSet (kepler-system, 3 AMD64 nodes)
-  
+
 Support Services:
   SearXNG         → Privacy-preserving web search (search namespace)
   Host Baseline   → DaemonSet (resource monitoring on all 7 nodes)
-  
+
 Customer Projects:
   Montage-ai      → Customer deployment (montage-ai namespace)
   pxltshirt       → Customer deployment (pxltshirt namespace)
@@ -291,7 +291,7 @@ Scaling: Independent per-server (each runs in own pods)
 
 **Filesystem Operations:**
 - `resources/read` - Read file contents
-- `resources/write` - Write/edit files  
+- `resources/write` - Write/edit files
 - `resources/list` - List directory contents
 - `resources/delete` - Delete files
 
@@ -684,19 +684,19 @@ resources:
     minimal:  # Base services (cleanup, baseline)
       requests: {cpu: 10m, memory: 32Mi}
       limits: {cpu: 100m, memory: 128Mi}
-    
+
     small:  # Lightweight services
       requests: {cpu: 100m, memory: 256Mi}
       limits: {cpu: 500m, memory: 1Gi}
-    
+
     medium:  # Standard applications
       requests: {cpu: 500m, memory: 1Gi}
       limits: {cpu: 2, memory: 4Gi}
-    
+
     large:  # Heavy workloads
       requests: {cpu: 2, memory: 4Gi}
       limits: {cpu: 8, memory: 16Gi}
-    
+
     gpu:  # GPU-accelerated
       requests: {cpu: 1, memory: 4Gi}
       limits: {cpu: 16, memory: 32Gi}
@@ -1075,7 +1075,7 @@ Multi-Arch Builds:
 Cache Hits:
   First build: 5-10 minutes
   Cached rebuild: 30-60 seconds
-  
+
 Registry:
   Pull speed: 100-500 MB/s (LAN)
   Push speed: 50-200 MB/s (LAN)
@@ -1212,7 +1212,7 @@ git push
 
 ---
 
-**Last Updated:** 2026-01-06  
-**Version:** 2.0.0 (DRY/KISS/SOTA Edition)  
-**Cluster Status:** Production-ready, 7 nodes, all healthy  
-**Next Review:** 2026-02-06  
+**Last Updated:** 2026-01-06
+**Version:** 2.0.0 (DRY/KISS/SOTA Edition)
+**Cluster Status:** Production-ready, 7 nodes, all healthy
+**Next Review:** 2026-02-06

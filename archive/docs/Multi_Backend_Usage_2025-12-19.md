@@ -237,21 +237,21 @@ From research and internal testing:
   Backend      Latency (ms) Throughput (TPS)  Energy Efficiency  GPU Required
   ------------ ------------ ----------------- ------------------ -------------
   llama.cpp    120          15                ⭐⭐⭐⭐           No
-  (CPU)                                                          
+  (CPU)
 
   llama.cpp    50           35                ⭐⭐⭐⭐           Optional
-  (Vulkan)                                                       
+  (Vulkan)
 
   vLLM (CUDA)  35           60                ⭐⭐⭐             Yes
 
   SGLang       30           224               ⭐⭐⭐             Yes
-  (CUDA)                                                         
+  (CUDA)
 
   PowerInfer   45           75                ⭐⭐⭐⭐           Partial
-  (Hybrid)                                                       
+  (Hybrid)
 
   Bitnet.cpp   80           25                ⭐⭐⭐⭐⭐         No
-  (CPU)                                                          
+  (CPU)
   ----------------------------------------------------------------------------
 
 *Benchmarked on RTX 4090 (GPU) and Ryzen 9 7950X (CPU)*

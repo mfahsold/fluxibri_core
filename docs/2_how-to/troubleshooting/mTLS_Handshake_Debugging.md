@@ -83,7 +83,7 @@ updated: 2025-10-30
 openssl x509 -in certs/worker.crt -noout -dates
 # Expected: notBefore/notAfter dates in valid range
 
-# Server certificate  
+# Server certificate
 openssl x509 -in certs/orchestrator.crt -noout -dates
 
 # CA certificate

@@ -8,8 +8,8 @@ Fluxibri ships first-class observability: every service exposes a Prometheus end
 
 ## Exporter Setup
 
-- Set `PROM_PORT` per process. Each binary calls `metrics.Start(":"+config.PrometheusPort(), nil)` and binds the HTTP exporter to that port. The Docker Compose file assigns dedicated ports (`orchestrator:9600`, `api_server:9601`, `retriever:9602`, `latentreasoner:9603`, `embed_server:9604`, `status_api:9605`, `mcp_gateway:9606`).  
-- Leave tests at `PROM_PORT=0` to request an ephemeral port; the exporter is idempotent so repeated calls do not collide.  
+- Set `PROM_PORT` per process. Each binary calls `metrics.Start(":"+config.PrometheusPort(), nil)` and binds the HTTP exporter to that port. The Docker Compose file assigns dedicated ports (`orchestrator:9600`, `api_server:9601`, `retriever:9602`, `latentreasoner:9603`, `embed_server:9604`, `status_api:9605`, `mcp_gateway:9606`).
+- Leave tests at `PROM_PORT=0` to request an ephemeral port; the exporter is idempotent so repeated calls do not collide.
 - On shutdown, every service invokes `metrics.Stop()` to drain the HTTP server gracefully. This keeps Prometheus from reporting stale series during restarts.
 
 ## Docker Compose Profile
@@ -26,17 +26,17 @@ The `prometheus` service mounts `deploy/configs/prometheus.yml` and the energy a
 
 Grafana best practices (see Grafana Docs → Administration → Provisioning, November 2025) recommend provisioning data sources and dashboards via `/etc/grafana/provisioning`. We follow that guidance:
 
-- `deploy/grafana/provisioning/datasources/prometheus.yaml` defines a default Prometheus data source (`uid: fluxibri-prom`).  
-- `deploy/grafana/provisioning/dashboards/fluxibri.yaml` watches `/var/lib/grafana/dashboards` and refreshes every 30 seconds.  
+- `deploy/grafana/provisioning/datasources/prometheus.yaml` defines a default Prometheus data source (`uid: fluxibri-prom`).
+- `deploy/grafana/provisioning/dashboards/fluxibri.yaml` watches `/var/lib/grafana/dashboards` and refreshes every 30 seconds.
 - Dashboards are stored in `deploy/dashboards/`. Grafana loads them automatically when the container starts.
 
 ## Cluster Dashboard
 
 `deploy/dashboards/fluxibri_cluster_overview.json` is the canonical “single pane” for all services. It includes:
 
-- Service availability (`up` metric) with one line per service.  
-- CPU seconds, RSS memory, and goroutine counts filtered by the `$service` template variable.  
-- Orchestrator job throughput and Redis exporter health.  
+- Service availability (`up` metric) with one line per service.
+- CPU seconds, RSS memory, and goroutine counts filtered by the `$service` template variable.
+- Orchestrator job throughput and Redis exporter health.
 - A refresh interval of 30 seconds to balance latency vs. load.
 
 After `docker compose --profile monitoring up`, open `http://localhost:${GRAFANA_HOST_PORT:-3001}` and log in with your configured admin credentials. The dashboard appears under the **Fluxibri** folder.
@@ -63,8 +63,8 @@ Older dashboards in `infra/monitoring/*.json` are kept for reference but conside
 
 ## Advanced Metrics
 
-- `memvid_compactions_total` and `memvid_operation_duration_seconds{operation="compact"}` continue to highlight vector-store churn. Review them when troubleshooting retrieval skew.  
-- Latent reasoning emits panel persistence metrics (`latent_panel_persist_duration_seconds`, `latent_panel_hydrate_total`) for debugging Warp-Core integration.  
+- `memvid_compactions_total` and `memvid_operation_duration_seconds{operation="compact"}` continue to highlight vector-store churn. Review them when troubleshooting retrieval skew.
+- Latent reasoning emits panel persistence metrics (`latent_panel_persist_duration_seconds`, `latent_panel_hydrate_total`) for debugging Warp-Core integration.
 - Structured logging can still ship to Loki: set `LOG_FORMAT=json` for services where log aggregation matters.
 
 ## Desktop & Auxiliary Views

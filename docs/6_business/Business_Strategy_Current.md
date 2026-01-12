@@ -14,8 +14,8 @@ updated: 2025-12-16
 
 ## Target segments
 
-1) **Mid-size orgs with data residency needs** (EU/GDPR, CLOUD Act avoidance) running on mixed CPU/GPU edge hardware.  
-2) **Energy-sensitive operators** (community PV, co-ops, labs) wanting to align compute with solar/battery windows.  
+1) **Mid-size orgs with data residency needs** (EU/GDPR, CLOUD Act avoidance) running on mixed CPU/GPU edge hardware.
+2) **Energy-sensitive operators** (community PV, co-ops, labs) wanting to align compute with solar/battery windows.
 3) **Automation-first teams**: want Open WebUI for prompt UX plus n8n for workflows (back-office, RAG agents, ETL).
 
 ## Offer/solution
@@ -26,7 +26,7 @@ updated: 2025-12-16
 
 ## Go-to-market (GTM)
 
-- **Proof points**: fast local RAG demo, reasoning model support (DeepSeek/Qwen), Open WebUI + n8n automation flows.  
+- **Proof points**: fast local RAG demo, reasoning model support (DeepSeek/Qwen), Open WebUI + n8n automation flows.
 - **Bundles**:
   - Starter (CPU + micro/small models, RAG demo, Open WebUI + n8n).
   - Performance (GPU node, big tier models, energy-aware scaling pattern).

@@ -32,7 +32,7 @@ All 4 cluster nodes **successfully run inference**, but with different accelerat
 
 #### Step 1: Verify Host-side OpenCL
 ```bash
-ssh codeai@192.168.1.237 "clinfo" 
+ssh codeai@192.168.1.237 "clinfo"
 # SUCCESS: Adreno X1-85 detected, OpenCL 3.0 (rusticl platform) working
 ```
 
@@ -116,7 +116,7 @@ Qualcomm OpenCL:
 # Tinygrad tries backends in this order:
 backends_to_try = [
     "NV" (NVIDIA),
-    "AMD", 
+    "AMD",
     "QCOM" (Qualcomm),
     "CUDA",
     "GPU",
