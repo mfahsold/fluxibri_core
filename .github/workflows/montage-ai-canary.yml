@@ -1,0 +1,34 @@
+name: 'Montage AI - Canary Deploy (manual)'
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: |
+          docker build -t ghcr.io/${{ github.repository_owner }}/montage-ai:${{ github.sha }} .
+      - name: Log in to GHCR
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_PAT }}
+      - name: Push to GHCR
+        run: |
+          docker push ghcr.io/${{ github.repository_owner }}/montage-ai:${{ github.sha }}
+
+  deploy-canary:
+    runs-on: ubuntu-latest
+    needs: [build-and-push]
+    steps:
+      - name: Deploy to cluster
+        env:
+          KUBECONFIG: ${{ secrets.KUBECONFIG }}
+        run: |
+          # Placeholder: apply canary k8s manifest that references ghcr image
+          kubectl apply -f k8s/canary-montage-ai.yaml
+          kubectl rollout status deployment/montage-ai-canary -n montage
