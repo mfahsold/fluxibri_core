@@ -14,6 +14,17 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-13-I] - Infrastructure Repair (Node .157 & Registry)
+
+### Fixed
+- **Node Connectivity:** Resolved TCP packet drop issue on node `192.168.1.157` (codeai-thinkpad-t14s-gen-6) via kernel networking stack reset (reboot).
+- **Registry TLS:** Restored trust chain by updating `registry-tls` secret with correct certs from control plane; verified with `curl` and `crictl pull`.
+- **Cluster Health:** All 8 nodes confirmed READY; Workloads (`mcp-searxng`, `exo-node`) restarted and pulling images successfully.
+
+### Impact
+- ✅ Full cluster capacity restored (all nodes participating in overlay network).
+- ✅ Trusted registry pulls enabled for secure operations.
+
 ## [2026-01-11-VII] - HTTP Registry + ClusterIP Image Pulls
 
 ### Changed
