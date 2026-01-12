@@ -218,6 +218,54 @@ docker buildx imagetools create \
 
 ```bash
 # Check image exists in registry
+# Example:
+# curl -s http://$FLUXIBRI_REGISTRY/v2/${IMAGE_NAME}/tags/list | jq
+```
+
+**Post-build verification**
+
+After pushing a multi-arch image, verify the manifest contains the expected platforms using the helper script:
+
+```bash
+# Verify default platforms (linux/amd64 + linux/arm64)
+./scripts/verify-multiarch.sh $REGISTRY/$IMAGE_NAME:latest
+
+# Or specify platforms explicitly
+./scripts/verify-multiarch.sh $REGISTRY/$IMAGE_NAME:latest linux/amd64,linux/arm64
+```
+
+This script is also run in CI against a known public multi-arch image to validate `imagetools` availability.
+
+
+#### Registry Cache Importer (HTTP vs HTTPS)
+
+When using a local, internal registry, some cluster registries are HTTP‑only (no TLS), while buildx's cache importer expects an HTTPS endpoint. If the registry does not support HTTPS you will see errors like:
+
+```
+failed to configure registry cache importer: failed to do request: Head "https://10.43.173.243:5000/v2/...": http: server gave HTTP response to HTTPS client
+```
+
+To avoid build failures, we now detect HTTPS support automatically in `scripts/build-example-multiarch.sh` and disable registry cache import/export when the registry is HTTP‑only.
+
+Quick checklist:
+
+- Prefer using the ClusterIP (internal) `10.43.173.243:5000` for distributed push access.
+- If your registry is HTTP-only, the build script will run without `--cache-from/--cache-to`; builds continue, but first builds take longer.
+- Use `scripts/registry-healthcheck.sh` to verify both NodePort and ClusterIP endpoints.
+- For CI, run the included smoke test `scripts/ci/smoke-distributed-build.sh` which verifies registry reachability and does a short local build to validate the builder.
+
+Example (manual check):
+
+```bash
+# Check HTTPS support
+if curl -s --head --max-time 5 "https://$FLUXIBRI_REGISTRY/v2/_catalog" >/dev/null 2>&1; then
+  echo "Registry supports HTTPS"
+else
+  echo "Registry is HTTP-only, cache importer disabled"
+fi
+```
+
+Troubleshooting steps for the "HTTP response to HTTPS client" error are in the Troubleshooting section below.
 curl -s http://192.168.1.12:5000/v2/myapp/tags/list | jq
 
 # Inspect multi-arch manifest

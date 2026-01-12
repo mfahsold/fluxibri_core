@@ -1,0 +1,37 @@
+name: CI Smoke - Distributed Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  smoke-build:
+    name: Smoke: Distributed Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Install deps
+        run: |
+          sudo apt-get update && sudo apt-get install -y curl jq
+
+      - name: Run smoke distributed build
+        run: |
+          chmod +x scripts/registry-healthcheck.sh scripts/ci/smoke-distributed-build.sh
+          export FLUXIBRI_REGISTRY="${{ secrets.FLUXIBRI_REGISTRY }}"
+          export CLUSTERIP_REGISTRY="${{ secrets.CLUSTERIP_REGISTRY }}"
+          : "${FLUXIBRI_REGISTRY:=192.168.1.12:30500}"
+          : "${CLUSTERIP_REGISTRY:=10.43.173.243:5000}"
+          export BUILDER=distributed-builder
+          ./scripts/ci/smoke-distributed-build.sh
+
+      - name: Verify imagetools (public multi-arch image)
+        run: |
+          chmod +x scripts/verify-multiarch.sh
+          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64

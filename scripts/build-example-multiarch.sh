@@ -15,14 +15,16 @@ DOCKERFILE="${DOCKERFILE:-${2:-Dockerfile.exo-gpu-multiarch}}"
 
 # ⚠️  CRITICAL: Validate registry URL
 CLUSTER_REGISTRY="192.168.1.12:30500"
-if [ "$FLUXIBRI_REGISTRY" != "$CLUSTER_REGISTRY" ]; then
+CLUSTER_REGISTRY_CLUSTERIP="10.43.173.243:5000"
+if [ "$FLUXIBRI_REGISTRY" != "$CLUSTER_REGISTRY" ] && [ "$FLUXIBRI_REGISTRY" != "$CLUSTER_REGISTRY_CLUSTERIP" ]; then
     echo "❌ ERROR: Invalid registry URL"
     echo ""
     echo "   Your registry: $FLUXIBRI_REGISTRY"
-    echo "   Cluster expects: $CLUSTER_REGISTRY"
+    echo "   Cluster expects: $CLUSTER_REGISTRY or $CLUSTER_REGISTRY_CLUSTERIP"
     echo ""
     echo "   Fix: export REGISTRY=$CLUSTER_REGISTRY"
     echo "        export FLUXIBRI_REGISTRY=$CLUSTER_REGISTRY"
+    echo "        (or use ClusterIP for distributed builds)"
     echo ""
     echo "   For external projects (Montage-AI), see:"
     echo "   docs/2_how-to/build/Quick_Start_Guide.md"
@@ -152,6 +154,17 @@ else
     echo "⚠️  No build cache found (first build may take longer)"
 fi
 
+# Detect HTTPS support for registry cache importer (some internal registries are HTTP-only)
+echo ""
+echo "[5b/7] Checking registry HTTPS support for cache importer..."
+if curl -s --head --max-time 5 "https://$FLUXIBRI_REGISTRY/v2/_catalog" >/dev/null 2>&1; then
+    echo "✅ Registry supports HTTPS; enabling registry cache import/export"
+    CACHE_ARGS="--cache-from type=registry,ref=$BUILDCACHE --cache-to type=registry,ref=$BUILDCACHE,mode=max"
+else
+    echo "⚠️ Registry does not support HTTPS (HTTP-only). Disabling registry cache import/export to avoid buildx HTTPS errors."
+    CACHE_ARGS=""
+fi
+
 # Step 6: Build image
 echo ""
 echo "[6/7] Building multi-architecture image..."
@@ -164,8 +177,7 @@ BUILD_CMD="docker buildx build \
     --builder ${BUILDER:-insecure-multiarch} \
   --platform $PLATFORMS \
   -t $IMAGE \
-  --cache-from type=registry,ref=$BUILDCACHE \
-  --cache-to type=registry,ref=$BUILDCACHE,mode=max \
+  $CACHE_ARGS \
   --push \
   --progress=plain \
   -f $DOCKERFILE"
@@ -222,6 +234,15 @@ if curl -s "http://$FLUXIBRI_REGISTRY/v2/${IMAGE_NAME}/tags/list" | jq -e '.tags
     # Verify multi-arch manifest
     echo "   Multi-arch manifest:"
     docker buildx imagetools inspect "$IMAGE" 2>/dev/null | grep -E "Name:|MediaType:|Platform:" | sed 's/^/     /' || echo "     (unable to inspect)"
+
+    # Optional post-build verification (set VERIFY_POSTBUILD=1 to enable)
+    if [ "${VERIFY_POSTBUILD:-0}" = "1" ]; then
+        echo "[7b/7] Running post-build multi-arch verification..."
+        if ! bash "$(dirname "$0")/verify-multiarch.sh" "$IMAGE" "$PLATFORMS"; then
+            echo "❌ Post-build verification failed for $IMAGE"
+            exit 1
+        fi
+    fi
 else
     echo "⚠️  Could not verify image in registry (may need to wait for sync)"
 fi
