@@ -17,15 +17,20 @@ Prerequisites
 1) Build multi-arch image and push (example)
 
 ```bash
-# Example: build for amd64 + arm64 and push to local registry
+# Example: build for amd64 + arm64 and push to local registry (preferred)
+# If 30500 is blocked on some hosts, the repo exposes a fallback NodePort (30501)
+# Use the helper to detect which NodePort works from your host:
+#   scripts/ops/registry-fallback.sh
+
+# Build + push (example - run from a machine with network access to the registry):
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
   --push \
   -t 192.168.1.12:5000/myorg/myapp:canary \
   .
 
-# Quick verification
-curl "https://192.168.1.12:30500/v2/_catalog" --cacert /tmp/registry-ca.crt | jq
+# Quick verification (replace port with the preferred NodePort if needed)
+curl "https://192.168.1.12:30500/v2/_catalog" --cacert /etc/rancher/k3s/registry-ca.crt | jq
 ```
 
 2) Create imagePullSecret (if registry requires auth)
