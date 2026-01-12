@@ -212,7 +212,7 @@ curl http://192.168.1.12:5000/v2/_catalog
 ### Build hangs or fails
 ```bash
 # Check buildkit logs on node
-ssh codeai@192.168.1.15 "docker logs -f buildkit"
+ssh codeaijetson@192.168.1.15 "docker logs -f buildkit"
 
 # Monitor builder
 docker buildx inspect distributed-builder --verbose
@@ -227,7 +227,7 @@ docker buildx build --progress=plain -t test:latest .
 docker buildx imagetools inspect 192.168.1.12:5000/myapp:latest
 
 # Test directly on node
-ssh codeai@192.168.1.15 "docker run --rm 192.168.1.12:5000/myapp:latest"
+ssh codeaijetson@192.168.1.15 "docker run --rm 192.168.1.12:5000/myapp:latest"
 ```
 
 ---
