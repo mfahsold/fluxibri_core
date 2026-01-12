@@ -13,3 +13,4 @@ This directory contains historical documentation, deprecated guides, and old sta
 - **[Benchmarks](benchmarks/)**: Old performance benchmarks.
 - **[Status](status/)**: Historical status reports and daily logs.
 - **[Tests](tests/)**: Old test reports and superseded test plans.
+- **[Auto Archive (2026-01-09)](auto_archive_2026-01-09/)**: Consolidated and auto-archived docs created on 2026-01-09. See `manual/` and `consolidation/` subfolders for grouped snapshots.
