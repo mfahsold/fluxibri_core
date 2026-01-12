@@ -1,10 +1,12 @@
 ---
 title: "ARM64 QuickStart"
-summary: "ARM64 QuickStart documentation for Fluxibri."
+summary: "ARM64 QuickStart documentation for Fluxibri. (Specialized hardware guide)"
 updated: 2025-12-19
 ---
 
 # 🚀 Fluxibri ARM64 Quick Start
+
+> Note: This guide is *hardware-specific*. New developers should start with the "Developer Quickstart" (3–5 minutes): `../dev/Developer_Quickstart.md`, then return here for ARM64-specific instructions and troubleshooting.
 
 # # Prerequisites Verified ✅
 

@@ -35,7 +35,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | **⚡ Developer Workflows** | **[DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md)** - Copy-paste kubectl/deploy patterns |
 | ⚡ Quick Start | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
-| 🛠 Complete Setup | [docs/2_how-to/quickstart/](docs/2_how-to/quickstart/) |
+| 🛠 Complete Setup | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
 | 🔒 Registry TLS + Distributed Build | [docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md](docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md) |
 | 🚀 GPU Inference Deployment | [docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) |
 | 📡 Cluster Status | [Cluster Status & Health](deploy/k3s/CLUSTER_STATE.md) |

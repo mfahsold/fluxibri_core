@@ -793,7 +793,7 @@ make build-exo
 **Full Documentation:**
 - `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md` (700+ lines)
 - `docs/3_reference/REGISTRY_BUILD_QUICKREF.md` (command reference)
-- `DISTRIBUTED_BUILD_QUICKSTART.md` (5-minute setup)
+- `docs/2_how-to/build/Docker_BuildKit_Multi_Arch_Registry_Guide.md` (recommended 5-minute setup)
 
 ---
 

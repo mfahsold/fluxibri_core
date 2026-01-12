@@ -1,6 +1,7 @@
 ---
-title: ""
-updated: 2026-01-09
+title: "Quickstart (Redirect)"
+updated: 2026-01-12
+redirect: ../2_how-to/dev/Developer_Quickstart.md
 ---
 
 correctly╔══════════════════════════════════════════════════════════════════════════════╗

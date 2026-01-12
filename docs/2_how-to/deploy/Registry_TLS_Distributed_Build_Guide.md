@@ -677,7 +677,7 @@ docker buildx ls
 
 - `docs/3_reference/REGISTRY_BUILD_QUICKREF.md` - Quick reference commands
 - `docs/3_reference/Multi_Arch_Build_Complete_Reference.md` - In-depth build guide
-- `DISTRIBUTED_BUILD_QUICKSTART.md` - 5-minute quickstart
+- **See:** `docs/2_how-to/build/Docker_BuildKit_Multi_Arch_Registry_Guide.md` — canonical distributed build & registry guide (5-minute quickstart content included)
 - `AGENTS.md` - Full architecture documentation
 
 ### Upstream References
