@@ -31,7 +31,13 @@ jobs:
       - name: Verify imagetools (public multi-arch image)
         run: |
           chmod +x scripts/verify-multiarch.sh
-          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64
+          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64 | tee verify-output-registry.txt
+
+      - name: Upload verify output
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-output-registry
+          path: verify-output-registry.txt
 
   smoke-ephemeral:
     name: "Smoke: Ephemeral Registry Build"
@@ -58,7 +64,13 @@ jobs:
       - name: Verify imagetools (public multi-arch image)
         run: |
           chmod +x scripts/verify-multiarch.sh
-          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64
+          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64 | tee verify-output-smoke-ephemeral.txt
+
+      - name: Upload verify output
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-output-smoke-ephemeral
+          path: verify-output-smoke-ephemeral.txt
 
   smoke-build:
     name: "Smoke: Distributed Build"
@@ -87,4 +99,10 @@ jobs:
       - name: Verify imagetools (public multi-arch image)
         run: |
           chmod +x scripts/verify-multiarch.sh
-          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64
+          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64 | tee verify-output-smoke-build.txt
+
+      - name: Upload verify output
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-output-smoke-build
+          path: verify-output-smoke-build.txt
