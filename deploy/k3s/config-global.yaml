@@ -9,8 +9,8 @@
 registry:
   # Primary registry for all cluster images
   host: "192.168.1.12"
-  port: 5000
-  url: "192.168.1.12:5000"
+  port: 30500
+  url: "192.168.1.12:30500"
   
   # Alternative access (LoadBalancer NodePort)
   nodePort: 30500
