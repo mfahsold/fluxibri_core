@@ -9,15 +9,16 @@
 #
 # Created: 2026-01-09
 
-# Base stage: Common for all architectures
-FROM python:3.13-slim AS base
-
-WORKDIR /app
-
-# System dependencies
+# Base deps stage: Cache apt packages
+FROM python:3.13-slim AS base-deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git ca-certificates curl build-essential && \
     rm -rf /var/lib/apt/lists/*
+
+# Base stage: Common for all architectures
+FROM base-deps AS base
+
+WORKDIR /app
 
 # Clone exo
 RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
