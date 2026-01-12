@@ -310,8 +310,7 @@ kubectl get pods -n kube-system -l name=nvidia-device-plugin-ds
 kubectl logs -n kube-system -l name=nvidia-device-plugin-ds
 ```
 
-**Solutions:**
-1. Verify GPU present: `ssh codeai@192.168.1.15 'nvidia-smi'`
+**Solutions:**1. Verify GPU present: `ssh codeaijetson@192.168.1.15 'nvidia-smi'`
 2. Restart device plugin: `kubectl delete pod -n kube-system -l name=nvidia-device-plugin-ds`
 3. Check node labels: `kubectl get node codeaijetson-desktop -o yaml | grep gpu`
 
@@ -332,7 +331,7 @@ kubectl describe pod -n exo-system ollama-gpu-jetson-xxx | tail -20
 
 **Solutions:**
 1. Check registry: `curl http://192.168.1.12:5000/v2/_catalog`
-2. Manual pull: `ssh codeai@192.168.1.15 'docker pull 192.168.1.12:5000/fluxibri/ollama-gpu:latest'`
+2. Manual pull: `ssh codeaijetson@192.168.1.15 'docker pull 192.168.1.12:5000/fluxibri/ollama-gpu:latest'`
 3. Rebuild image: `bash deploy/k3s/exo/build-ollama-gpu-multiarch.sh`
 
 ---

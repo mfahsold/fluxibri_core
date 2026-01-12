@@ -268,7 +268,7 @@ kubectl get pods -l app=mcp-filesystem
 ```bash
 # DON'T DO THIS:
 ssh codeai@192.168.1.37 "docker restart mcp-filesystem"
-ssh codeai@192.168.1.15 "kubectl apply -f /tmp/deployment.yaml"
+ssh codeaijetson@192.168.1.15 "kubectl apply -f /tmp/deployment.yaml"
 ```
 
 **Why It's Bad:**

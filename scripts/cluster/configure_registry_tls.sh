@@ -15,7 +15,7 @@ NODES=(
     "codeai@192.168.1.12"    # raspillm8850 (control plane)
     "codeai@192.168.1.16"    # codeai-fluxibriserver
     "codeai@192.168.1.37"    # codeai-worker-amd64
-    "codeai@192.168.1.15"    # codeaijetson-desktop
+    "codeaijetson@192.168.1.15"    # codeaijetson-desktop
     "matthias@192.168.1.238" # matthias-thinkpad-t14s-gen-6
     "codeai@192.168.1.17"    # pi-worker-1
 )

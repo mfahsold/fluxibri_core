@@ -239,16 +239,16 @@ curl -I http://192.168.1.12:5000/v2/myapp/manifests/latest
 
 ```bash
 # Verify buildkit installed on specific node
-ssh codeai@192.168.1.15 "buildctl version"
+ssh codeaijetson@192.168.1.15 "buildctl version"
 
 # Check docker on node
-ssh codeai@192.168.1.15 "docker images | wc -l"
+ssh codeaijetson@192.168.1.15 "docker images | wc -l"
 
 # Test buildkit on node
-ssh codeai@192.168.1.15 "buildkitd &"
+ssh codeaijetson@192.168.1.15 "buildkitd &"
 
 # Check buildkit daemon
-ssh codeai@192.168.1.15 "ps aux | grep buildkit"
+ssh codeaijetson@192.168.1.15 "ps aux | grep buildkit"
 ```
 
 ### Debug Build Issues
@@ -381,9 +381,9 @@ docker buildx build \
 
 # Build native on ARM (not emulated)
 # ARM images build on Jetson/Pi native (not on amd64)
-ssh codeai@192.168.1.15 "cd ~/myapp && docker build -t myapp:arm64 ."
-ssh codeai@192.168.1.15 "docker tag myapp:arm64 192.168.1.12:5000/myapp:arm64"
-ssh codeai@192.168.1.15 "docker push 192.168.1.12:5000/myapp:arm64"
+ssh codeaijetson@192.168.1.15 "cd ~/myapp && docker build -t myapp:arm64 ."
+ssh codeaijetson@192.168.1.15 "docker tag myapp:arm64 192.168.1.12:5000/myapp:arm64"
+ssh codeaijetson@192.168.1.15 "docker push 192.168.1.12:5000/myapp:arm64"
 
 # Create manifest list
 docker manifest create 192.168.1.12:5000/myapp:latest \

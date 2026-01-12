@@ -47,7 +47,7 @@ curl http://192.168.1.12:5000/v2/_catalog | jq .
 
 # Verify all nodes accessible via SSH
 ssh codeai@192.168.1.16 "uname -m"  # AMD64 ROCm
-ssh codeai@192.168.1.15 "uname -m"  # ARM64 Jetson
+ssh codeaijetson@192.168.1.15 "uname -m"  # ARM64 Jetson
 ssh codeai@192.168.1.237 "uname -m" # ARM64 T14s
 ```
 
