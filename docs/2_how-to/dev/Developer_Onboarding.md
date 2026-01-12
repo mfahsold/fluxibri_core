@@ -6,17 +6,23 @@ updated: 2026-01-09
 
 # Developer Onboarding (Fluxibri)
 
+**Quick path:** If you want to get started immediately, use the concise Quickstart (3–5 minutes): [Developer Quickstart](Developer_Quickstart.md) — it contains the exact commands you need to build, push, and deploy.
+
 **Goal:** From zero to deployed service in 15 minutes.
 
 **Status:** ✅ Production-ready onboarding workflow
 
-This guide covers: repo access, kubectl setup, registry configuration, distributed multi-arch builds, and Kubernetes deployment.
+This guide covers: repo access, kubeconfig setup, registry configuration, distributed multi-arch builds, and Kubernetes deployment.
 
 > **⚡ Quick Reference:** See [DX_Quick_Reference.md](DX_Quick_Reference.md) for copy-paste commands.
 >
 > **🏗️ Build & Deploy:** See [BUILD_AND_DEPLOY.md](../BUILD_AND_DEPLOY.md) for complete build workflows.
 >
 > **📖 Architecture:** See [AGENTS.md](../../../AGENTS.md) for cluster state and SOTA patterns.
+
+---
+
+**Note about consolidation:** We have consolidated multiple onboarding/quickstart docs to reduce confusion. Legacy quickstarts have been archived (see the Documentation Refactor Status at `docs/3_reference/status/DOCUMENTATION_REFACTORING_PROGRESS.md`).
 
 ## Prerequisites
 
