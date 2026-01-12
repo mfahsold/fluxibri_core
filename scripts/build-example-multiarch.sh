@@ -14,7 +14,7 @@ PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
 DOCKERFILE="${DOCKERFILE:-${2:-Dockerfile.exo-gpu-multiarch}}"
 
 # ⚠️  CRITICAL: Validate registry URL
-CLUSTER_REGISTRY="192.168.1.12:5000"
+CLUSTER_REGISTRY="192.168.1.12:30500"
 if [ "$FLUXIBRI_REGISTRY" != "$CLUSTER_REGISTRY" ]; then
     echo "❌ ERROR: Invalid registry URL"
     echo ""
