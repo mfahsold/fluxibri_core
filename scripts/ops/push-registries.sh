@@ -6,7 +6,7 @@ set -euo pipefail
 
 REG_FILE="${REG_FILE:-$(dirname "$0")/../../deploy/k3s/core/system/registries.yaml}"
 CONTROL_PLANE_HOSTS=(${CONTROL_PLANE_HOSTS:-"codeai@192.168.1.12"})
-WORKER_HOSTS=(${WORKER_HOSTS:-"codeai@192.168.1.16" "codeai@192.168.1.17" "codeai@192.168.1.37" "codeai@192.168.1.157" "codeai@192.168.1.237"})
+WORKER_HOSTS=(${WORKER_HOSTS:-"codeai@192.168.1.16" "codeai@192.168.1.17" "codeai@192.168.1.37" "codeai@192.168.1.157" "codeai@192.168.1.237" "codeai@192.168.1.240"})
 JETSON_HOSTS=(${JETSON_HOSTS:-"codeaijetson@192.168.1.15"})
 
 if [[ ! -f "$REG_FILE" ]]; then
@@ -20,6 +20,18 @@ sync_host() {
   echo "[INFO] Updating $host (service=$service)"
   scp -q "$REG_FILE" "$host:/tmp/registries.yaml"
   ssh -q "$host" "sudo install -D -m 0644 /tmp/registries.yaml /etc/rancher/k3s/registries.yaml && sudo systemctl restart $service"
+  
+  # Also update Docker daemon.json for buildx
+  ssh -q "$host" "sudo bash -c 'cat > /etc/docker/daemon.json << EOF
+{
+  \"insecure-registries\": [
+    \"192.168.1.12:5000\",
+    \"192.168.1.12:30500\",
+    \"192.168.1.16:30500\"
+  ]
+}
+EOF' || echo '[WARN] Failed to update daemon.json on $host'"
+  ssh -q "$host" "sudo systemctl restart docker 2>/dev/null || echo '[WARN] Failed to restart docker on $host'"
 }
 
 for host in "${CONTROL_PLANE_HOSTS[@]}"; do

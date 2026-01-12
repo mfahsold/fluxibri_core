@@ -23,25 +23,24 @@ WORKDIR /app
 # Clone exo
 RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
 
-# Install uv for faster pip installs
+# Upgrade pip
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --upgrade pip uv
+    pip install --upgrade pip
 
-# Upgrade pip and install uv
+# Upgrade pip
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --upgrade pip uv
+    pip install --upgrade pip
 
-# Install base dependencies (common for CPU and GPU) using uv
+# Install base dependencies (common for CPU and GPU)
 RUN --mount=type=cache,target=/root/.cache/pip \
-    --mount=type=cache,target=/root/.cache/uv \
-    uv pip install --system \
+    pip install \
         aiohttp==3.11.11 \
         tqdm>=4.67.1 \
         pillow>=11.1.0 \
         numpy>=2.2.2 \
         jinja2>=3.1.5 \
         requests>=2.32.3 \
-        pydantic-settings>=2.8.1 \
+        pydantic-settings>=2.4.0 \
         colorama>=0.4.6 \
         safetensors>=0.5.4 \
         greenlet>=3.2.4 \
