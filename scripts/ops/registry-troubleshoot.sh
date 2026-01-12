@@ -11,7 +11,11 @@ mkdir -p "$OUTDIR"
 echo "[check] registry: $REGISTRY"
 echo "registry: $REGISTRY" > "$OUTDIR/summary.txt"
 
-# Basic HTTP/HTTPS checks
+# Use the registry-healthcheck for endpoint checks (JSON)
+echo "== registry-healthcheck (json) ==" > "$OUTDIR/healthcheck.json"
+FLUXIBRI_REGISTRY="$REGISTRY" CLUSTERIP_REGISTRY="$REGISTRY" bash "$(cd "$(dirname "$0")/../" && pwd)/registry-healthcheck.sh" --json --timeout 5 | tee "$OUTDIR/healthcheck.json"
+
+# Also keep quick raw curls for debug
 echo "== curl http ==" > "$OUTDIR/curl_http.txt"
 curl -v --max-time 5 "http://$REGISTRY/v2/_catalog" &>> "$OUTDIR/curl_http.txt" || true
 
