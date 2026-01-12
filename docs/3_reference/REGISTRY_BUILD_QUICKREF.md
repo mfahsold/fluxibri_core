@@ -399,10 +399,10 @@ docker manifest push 192.168.1.12:5000/myapp:latest
 docker buildx du
 
 # Node docker resource usage
-ssh codeai@192.168.1.15 "docker system df"
+ssh codeaijetson@192.168.1.15 "docker system df"
 
 # Clean up unused resources on node
-ssh codeai@192.168.1.15 "docker system prune -a -f --filter 'until=72h'"
+ssh codeaijetson@192.168.1.15 "docker system prune -a -f --filter 'until=72h'"
 ```
 
 ---
