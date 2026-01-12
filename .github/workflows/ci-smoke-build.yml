@@ -7,8 +7,61 @@ on:
     branches: [ main ]
 
 jobs:
+  registry-ephemeral:
+    name: Ephemeral Registry (smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
+        options: '--health-cmd "curl -fsS http://localhost:5000/v2/_catalog || exit 1" --health-interval=5s --health-timeout=2s --health-retries=10'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y curl jq
+
+      - name: Wait for ephemeral registry
+        run: |
+          chmod +x scripts/registry-healthcheck.sh
+          FLUXIBRI_REGISTRY=localhost:5000 ./scripts/registry-healthcheck.sh --wait 10 --timeout 2
+
+      - name: Verify imagetools (public multi-arch image)
+        run: |
+          chmod +x scripts/verify-multiarch.sh
+          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64
+
+  smoke-ephemeral:
+    name: "Smoke: Ephemeral Registry Build"
+    runs-on: ubuntu-latest
+    needs: [registry-ephemeral]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y curl jq
+
+      - name: Run smoke distributed build (ephemeral)
+        run: |
+          chmod +x scripts/registry-healthcheck.sh scripts/ci/smoke-distributed-build.sh
+          export FLUXIBRI_REGISTRY=localhost:5000
+          export CLUSTERIP_REGISTRY=localhost:5000
+          export BUILDER=distributed-builder
+          ./scripts/ci/smoke-distributed-build.sh
+
+      - name: Verify imagetools (public multi-arch image)
+        run: |
+          chmod +x scripts/verify-multiarch.sh
+          ./scripts/verify-multiarch.sh docker.io/library/alpine:3.18 linux/amd64,linux/arm64
+
   smoke-build:
-    name: Smoke: Distributed Build
+    name: "Smoke: Distributed Build"
     runs-on: ubuntu-latest
 
     steps:
