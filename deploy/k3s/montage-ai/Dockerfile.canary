@@ -2,6 +2,6 @@
 FROM alpine:3.18
 LABEL maintainer="fluxibri"
 RUN apk add --no-cache bash curl
-COPY ./healthcheck.sh /usr/local/bin/healthcheck.sh
+COPY deploy/k3s/montage-ai/healthcheck.sh /usr/local/bin/healthcheck.sh
 HEALTHCHECK --interval=10s --timeout=3s CMD /usr/local/bin/healthcheck.sh || exit 1
 CMD ["/bin/sh","-c","while true; do sleep 3600; done"]
