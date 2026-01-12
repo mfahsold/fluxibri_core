@@ -1,10 +1,24 @@
+# K3s Registry Configuration (TLS Enabled)
+# Mirrors 192.168.1.12:5000 to the secure NodePort 30500
+
+configs:
+  "192.168.1.12:5000":
+    tls:
+      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
+  "192.168.1.12:30500":
+    tls:
+      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
+  "registry.fluxibri.lan:5000":
+    tls:
+      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
+
 mirrors:
-  "10.43.173.243:5000":
+  "192.168.1.12:5000":
     endpoint:
-      - "http://10.43.173.243:5000"
+      - "https://192.168.1.12:30500"
   "192.168.1.12:30500":
     endpoint:
-      - "http://192.168.1.12:30500"
-  "localhost:5000":
+      - "https://192.168.1.12:30500"
+  "registry.fluxibri.lan:5000":
     endpoint:
-      - "http://192.168.1.12:30500"
+      - "https://192.168.1.12:30500"
