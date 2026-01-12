@@ -33,7 +33,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | **🤖 Agent Guidelines** | **[AGENTS.md](AGENTS.md)** - Canonical source (architecture, workflows, SOTA patterns) |
 | **🏗 Architecture & Cluster State** | [ARCHITECTURE.md](ARCHITECTURE.md) — Conceptual diagrams & topology |
 | **⚡ Developer Workflows** | **[DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md)** - Copy-paste kubectl/deploy patterns |
-| ⚡ Quick Start | [docs/1_tutorials/quickstart_tldr.md](docs/1_tutorials/quickstart_tldr.md) |
+| ⚡ Quick Start | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
 | 🛠 Complete Setup | [docs/2_how-to/quickstart/](docs/2_how-to/quickstart/) |
 | 🔒 Registry TLS + Distributed Build | [docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md](docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md) |

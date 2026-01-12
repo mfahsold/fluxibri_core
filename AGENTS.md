@@ -237,6 +237,8 @@ Customer Projects:
 
 ## 🤖 AI Agent Integration (SOTA 2026)
 
+> New developers using agents: start with the Developer Quickstart (3–5 minutes) at `docs/2_how-to/dev/Developer_Quickstart.md` and then follow `AGENTS.md` for agent-specific setup and MCP server configuration.
+
 ### MCP Servers - Official Anthropic Open Source (Updated 2026-01-06)
 
 **Architecture:** Kubernetes-native microservices with stdio transport

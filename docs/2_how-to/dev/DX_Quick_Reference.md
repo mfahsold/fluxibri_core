@@ -16,7 +16,11 @@ updated: 2026-01-07
 
 ## 🎯 The Canonical Way
 
+> New developers: start with the compact Developer Quickstart (3–5 minutes) — `docs/2_how-to/dev/Developer_Quickstart.md`. It contains the exact commands you need to build, push, and deploy. For the full onboarding and rationale see `Developer_Onboarding.md`.
+
 ### 1. Kubectl Access (ANY Node → Cluster)
+
+> Build note: For distributed multi-arch builds we detect HTTP-only registries and automatically disable buildx registry cache import/export to avoid HTTPS importer errors. See `scripts/build-example-multiarch.sh`, `scripts/registry-healthcheck.sh`, and `scripts/ci/smoke-distributed-build.sh` for details.
 
 **Pattern:** Fresh kubeconfig with `insecure-skip-tls-verify`
 
