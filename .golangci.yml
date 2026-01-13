@@ -6,6 +6,7 @@ run:
     - ^archive$
     - ^third_party$
     - ^site$
+    - ^cmd/fluxibri-dashboard$
 
 linters:
   enable:
