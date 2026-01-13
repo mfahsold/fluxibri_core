@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core — keep this in root"
-updated: 2026-01-09
+updated: 2026-01-13
 ---
 
 # Changelog
@@ -13,6 +13,27 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## [2026-01-13-II] - Distributed Builds & Documentation Cleanup
+
+### Changed
+- **Registry:** Reverted to HTTP-only on port 30500 (KISS: no TLS complexity)
+- **buildkitd.toml:** Updated to use `http = true` for plain HTTP registry
+- **Distributed Builder:** 4-node `fluxibri` builder now functional (local, cp, gpu, worker)
+- **AGENTS.md:** Added hardcoded values elimination guidance (Section 5)
+- **AGENTS.md:** Added programming style principles to persona
+- **README.md:** Added "Programming Style & Code Quality" section
+
+### Documentation Cleanup
+- **Archived:** `Developer_Build_Quickstart.md` (content duplicated in other guides)
+- **Archived:** `Registry_TLS_Distributed_Build_Guide.md` (TLS no longer used)
+- **Updated:** `Developer_Onboarding.md` - Removed TLS section, updated to HTTP-only
+- **Updated:** `Registry_TLS_Distributed_Build_Guide.md` - Now redirect to HTTP guide
+
+### Impact
+- ✅ Multi-arch builds work end-to-end (amd64 + arm64 → manifest merge)
+- ✅ Reduced documentation duplication (2 files archived)
+- ✅ TLS-related confusion eliminated from developer docs
 
 ## [2026-01-13-I] - Infrastructure Repair (Node .157 & Registry)
 

@@ -129,32 +129,24 @@ The cluster maintains consistent configuration across all nodes through automate
 
 ---
 
-## 4) Secure Registry Trust (TLS CA)
+## 4) Registry Access (HTTP-only)
 
-The private registry runs at `registry.fluxibri.lan:5000` with a local CA and NodePort proxy. Trust it by running the canonical helper:
+> **Stand 2026-01-13:** Die Registry verwendet **HTTP-only** (kein TLS). Keine Zertifikate nötig.
 
-```bash
-bash deploy/k3s/registry-tls-secure/setup-registry-tls.sh
-```
+Die private Registry ist erreichbar unter:
 
-The script:
+| Zugriff | URL | Verwendung |
+|---------|-----|------------|
+| **Extern** | `http://192.168.1.12:30500` | Dev-Maschine Builds/Pushes |
+| **Intern (K8s)** | `http://10.43.173.243:5000` | Pod Image-Pulls |
 
-- Generates a dedicated CA + server certificate for `registry.fluxibri.lan` / `192.168.1.12`.
-- Rewrites `/etc/rancher/k3s/registries.yaml` on every node and copies the CA into each `/etc/docker/certs.d/...`.
-- Executes a `python3` helper that re-emits nft/iptables NAT rules for both `tcp/5000` and NodePort `30500` so K3s always rewrites NodePort traffic to the registry ClusterIP before restarting k3s/docker.
-
-After the helper runs, verify the NodePort proxy:
+**Verifizieren:**
 
 ```bash
-curl -vk https://192.168.1.12:30500/v2/_catalog
+curl http://192.168.1.12:30500/v2/_catalog | jq
 ```
 
-If the connection still refuses (today the command simply hangs on “Trying 192.168.1.12:30500” and the helper’s `registry-test` pod exits with “Connection refused”), besides checking `sudo nft list chain ip nat {PREROUTING,OUTPUT}` also inspect `sudo nft list chain ip filter` or K3s’ `KUBE-EXTERNAL-SERVICES` chain for `tcp/30500` drops before assuming the registry itself is broken.
-
-The CA/certs now live under `/etc/rancher/k3s/registry-tls/` on each node, so no additional action is needed on developer laptops. For temporary builds without TLS, fall back to `registry.insecure=true`, but run the helper before you deploy stable workloads.
-
-Reference: docs/2_how-to/setup/Registry_TLS_Complete_Setup.md
-See also: docs/3_reference/status/DISTRIBUTED_INFERENCE_STATUS_2026-01-17.md for why `exo-node` pods currently need the secure registry before normal sharding can resume and why `exo-vllm` now logs cache/ZMQ errors.
+**Reference:** [REGISTRY_BUILD_QUICKREF.md](../../3_reference/REGISTRY_BUILD_QUICKREF.md)
 
 ## 5) Distributed BuildKit (Multi-Arch) — The Pattern
 
@@ -186,23 +178,14 @@ You should see AMD64 and ARM64 platforms across several nodes. If some nodes are
 ```bash
 # Build + push to local registry (both architectures)
 docker buildx build \
+  --builder fluxibri \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/exo:latest \
+  -t 192.168.1.12:30500/exo:latest \
   --push \
   .
 ```
 
-**With Registry Insecurity Flag** (until CA is installed):
-
-```bash
-docker buildx build \
-  --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/exo:latest \
-  --output=type=registry,registry.insecure=true \
-  .
-```
-
-**Reference:** [DX_Quick_Reference section 3](DX_Quick_Reference.md#3-build-multi-arch-images) has the setup script and build patterns. See also [Distributed_Build_Deploy_Guide.md](../build/Distributed_Build_Deploy_Guide.md) for comprehensive workflows.
+**Reference:** [DX_Quick_Reference section 3](DX_Quick_Reference.md#3-build-multi-arch-images) has the setup script and build patterns.
 
 ## 6) Deployment to K3s
 
