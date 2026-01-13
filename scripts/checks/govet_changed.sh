@@ -37,6 +37,11 @@ for dir in "${!file_groups[@]}"; do
     continue
   fi
   files_in_dir=(${file_groups["$dir"]})
+  # Skip the nested fluxibri-dashboard module (it is a separate Go module)
+  if [[ "$dir" =~ (^|/)(cmd/fluxibri-dashboard)(/|$) ]]; then
+    echo "DEBUG: Skipping nested module for vet: $dir" >&2
+    continue
+  fi
   echo "Running go vet on package: $dir" >&2
   go vet "./$dir"
 done

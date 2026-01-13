@@ -27,7 +27,9 @@ fmt:
 	goimports -w $$(go list ./... | grep -v /third_party/)
 
 vet:
-	go vet ./...
+	@# Exclude nested modules that are managed separately (e.g., cmd/fluxibri-dashboard)
+	@PKGS=$(shell go list ./... | grep -v -E '(^|/)cmd/fluxibri-dashboard$$' || true); \
+	if [ -z "$$PKGS" ]; then echo "No packages to vet"; else go vet $$PKGS; fi
 
 test: test-quick
 
