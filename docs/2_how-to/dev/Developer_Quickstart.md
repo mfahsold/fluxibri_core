@@ -36,42 +36,35 @@ kubectl get nodes  # should show cluster nodes Ready
 
 3) Verify registry & build environment
 
-```bash
-# Quick check
-curl -s http://192.168.1.12:30500/v2/_catalog | jq
-# Optional: run the included healthcheck
-scripts/registry-healthcheck.sh --wait 5 --json
-```
+See the canonical build quickstart for parameterized examples and deploy snippets:
 
-4) One-command quickstart (automated)
+- `docs/2_how-to/dev/Developer_Build_Quickstart.md` (build, push, deploy examples)
+
+
+1. One-command quickstart (automated)
 
 ```bash
 # Runs checks and offers optional setup steps for builders and .env
 bash scripts/dev-quickstart.sh
 ```
 
-5) Build + deploy (fast path)
+1. Build + deploy (fast path)
 
-```bash
-export REGISTRY=192.168.1.12:30500
-export IMAGE_NAME=myapp
-# Build locally for your arch and load (fast development loop)
-docker buildx build --platform linux/amd64 -f Dockerfile -t ${REGISTRY}/${IMAGE_NAME}:dev --load .
-# Or full multi-arch (uses distributed builder)
-docker buildx build --builder distributed-builder --platform linux/amd64,linux/arm64 -t ${REGISTRY}/${IMAGE_NAME}:latest --push .
+Please use the canonical build quickstart for concrete commands rather than duplicating examples here:
 
-# Update deployment
-kubectl set image deployment/${IMAGE_NAME} ${IMAGE_NAME}=${REGISTRY}/${IMAGE_NAME}:latest
-kubectl rollout status deployment/${IMAGE_NAME}
-```
+- `docs/2_how-to/dev/Developer_Build_Quickstart.md` (copy/paste safe examples for build, push, deploy)
 
-6) Helpful commands
+If you need a short reminder: set `REGISTRY_HOST`/`REGISTRY_PORT_*` and follow the Build Quickstart for the full flow.
+
+1. Helpful commands
 
 - Run unit tests: `make test-quick`
 - Run linter: `make precommit`
 - Build smoke test (CI): `./scripts/ci/smoke-distributed-build.sh`
 
+
 Where to go next (details):
+
 - Build & Deploy workflows: `docs/2_how-to/BUILD_AND_DEPLOY.md`
 - Troubleshooting / Registry TLS: `docs/2_how-to/setup/Registry_TLS_Complete_Setup.md`
 - Developer Onboarding (full guide): `docs/2_how-to/dev/Developer_Onboarding.md`

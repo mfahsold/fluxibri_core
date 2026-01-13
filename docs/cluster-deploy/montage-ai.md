@@ -59,7 +59,7 @@ ssh user@<NODE_IP> "sudo ctr -n=k8s.io images import /tmp/montage-ai-${TAG}.tar"
 
 - If you approve fallbacks, we will open a PR to add a `k8s-canary` workflow and a small helper action to optionally push to GHCR. The workflow will read `deploy/config.env` or environment overrides for registry targets.
 
-- We have added a local check script `scripts/checks/check_registry_literals_changed.sh` that detects newly introduced hardcoded registry literals in changed files; we can include this in CI/pre-commit as a gate to prevent new hardcoded examples.
+- We have added a local check script `scripts/checks/check_registry_literals_changed.sh` and a CI wrapper `scripts/checks/check_registry_literals_repo.sh` that detect newly introduced hardcoded registry literals in changed files. These are **integrated** into the Tekton `k8s-canary` pipeline via the `check-registry-literals` Task and should be included as a gate to prevent new hardcoded examples (the Task runs early and fails the pipeline on violations).
 
 ## Requests for infra owners
 
