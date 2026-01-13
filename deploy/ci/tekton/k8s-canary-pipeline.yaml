@@ -21,6 +21,9 @@ spec:
       type: string
       default: "montage-ai"
   tasks:
+    - name: check-registry-literals
+      taskRef:
+        name: check-registry-literals
     - name: check-registry
       taskSpec:
         steps:
