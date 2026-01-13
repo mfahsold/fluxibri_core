@@ -20,6 +20,10 @@ spec:
       description: Dockerfile path
       default: Dockerfile
       type: string
+    - name: INSECURE
+      description: "Allow insecure registry"
+      type: string
+      default: "false"
   results:
     - name: images
       description: Space-separated list of pushed per-arch images
@@ -32,8 +36,21 @@ spec:
   steps:
     - name: build-amd64
       image: gcr.io/kaniko-project/executor:v1.21.1
-      command: ["/kaniko/executor"]
-      args: ["--dockerfile=$(workspaces.source.path)/$(params.DOCKERFILE)", "--context=dir://$(workspaces.source.path)/$(params.CONTEXT)", "--destination=$(params.IMAGE)-amd64", "--verbosity=info"]
+      resources:
+        limits:
+          cpu: 8
+          memory: 16Gi
+        requests:
+          cpu: 2
+          memory: 4Gi
+      script: |
+        #!/busybox/sh
+        set -e
+        EXTRA_FLAGS=""
+        if [ "$(params.INSECURE)" = "true" ]; then
+          EXTRA_FLAGS="--insecure --insecure-pull --skip-tls-verify"
+        fi
+        /kaniko/executor           --dockerfile=$(workspaces.source.path)/$(params.DOCKERFILE)           --context=dir://$(workspaces.source.path)/$(params.CONTEXT)           --destination=$(params.IMAGE)-amd64           --verbosity=info           $EXTRA_FLAGS
       env:
         - name: DOCKER_CONFIG
           value: "$(workspaces.dockerconfig.path)"
@@ -44,8 +61,21 @@ spec:
         echo "$(params.IMAGE)-amd64" >> "$(workspaces.source.path)/.kaniko_pushed" || true
     - name: build-arm64
       image: gcr.io/kaniko-project/executor:v1.21.1
-      command: ["/kaniko/executor"]
-      args: ["--dockerfile=$(workspaces.source.path)/$(params.DOCKERFILE)", "--context=dir://$(workspaces.source.path)/$(params.CONTEXT)", "--destination=$(params.IMAGE)-arm64", "--verbosity=info", "--platform=linux/arm64"]
+      resources:
+        limits:
+          cpu: 8
+          memory: 16Gi
+        requests:
+          cpu: 2
+          memory: 4Gi
+      script: |
+        #!/busybox/sh
+        set -e
+        EXTRA_FLAGS=""
+        if [ "$(params.INSECURE)" = "true" ]; then
+          EXTRA_FLAGS="--insecure --insecure-pull --skip-tls-verify"
+        fi
+        /kaniko/executor           --dockerfile=$(workspaces.source.path)/$(params.DOCKERFILE)           --context=dir://$(workspaces.source.path)/$(params.CONTEXT)           --destination=$(params.IMAGE)-arm64           --verbosity=info           --platform=linux/arm64           $EXTRA_FLAGS
       env:
         - name: DOCKER_CONFIG
           value: "$(workspaces.dockerconfig.path)"

@@ -13,22 +13,43 @@ spec:
     - name: DOCKERFILE
       description: Dockerfile path
       default: "Dockerfile"
+    - name: INSECURE
+      description: "Allow insecure registry"
+      type: string
+      default: "false"
   workspaces:
     - name: source
+  results:
+    - name: IMAGE_DIGEST
+      description: The built image digest
+    - name: image
+      description: The built image reference
   steps:
     - name: kaniko
       image: gcr.io/kaniko-project/executor:v1.21.1
+      resources:
+        limits:
+          cpu: 8
+          memory: 16Gi
+        requests:
+          cpu: 2
+          memory: 4Gi
       script: |
         #!/busybox/sh
-        echo "Building and pushing ${IMAGE}"
+        set -e
+        EXTRA_FLAGS=""
+        if [ "$(params.INSECURE)" = "true" ]; then
+          EXTRA_FLAGS="--insecure --insecure-pull --skip-tls-verify"
+        fi
+
+        echo "Building $(params.IMAGE)..."
+        
         /kaniko/executor \
-          --dockerfile=${DOCKERFILE} \
-          --context=${CONTEXT} \
-          --destination=${IMAGE} \
+          --dockerfile=$(params.DOCKERFILE) \
+          --context=$(params.CONTEXT) \
+          --destination=$(params.IMAGE) \
+          --digest-file=$(results.IMAGE_DIGEST.path) \
           --verbosity=info \
-          --insecure \
-          --insecure-pull \
-          --skip-tls-verify
-  results:
-    - name: image
-      description: The built image reference
+          $EXTRA_FLAGS
+        
+        echo -n "$(params.IMAGE)" > $(results.image.path)

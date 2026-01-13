@@ -38,6 +38,12 @@ kubectl get pipelineruns -n ci
 kubectl logs -n ci -f -l tekton.dev/pipelineRun=<run-name> --all-containers
 ```
 
+**Note on Performance:** 
+Build tasks (`kaniko-fallback`, `build-and-push-kaniko`) are configured with **High Performance** tier resources:
+*   **Requests:** 2 CPU / 4Gi Memory (Guaranteed)
+*   **Limits:** 8 CPU / 16Gi Memory (Burst)
+This ensures fast multi-arch builds but requires healthy worker nodes. If you see OOMKilled pods, check your Dockerfile efficiency.
+
 ---
 
 ## 2. Infrastructure Basics

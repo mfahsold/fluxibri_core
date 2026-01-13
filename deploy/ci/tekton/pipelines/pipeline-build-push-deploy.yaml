@@ -13,6 +13,9 @@ spec:
       description: image to build (registry/repo:tag)
     - name: MANIFEST_DIR
       default: ./deploy/overlays/ci
+    - name: INSECURE
+      description: "Allow insecure registry"
+      default: "false"
   workspaces:
     - name: source
     - name: kubeconfig
@@ -49,6 +52,8 @@ spec:
       params:
         - name: IMAGE
           value: $(params.IMAGE)
+        - name: INSECURE
+          value: $(params.INSECURE)
       workspaces:
         - name: source
           workspace: source
@@ -60,6 +65,10 @@ spec:
       params:
         - name: MANIFEST_DIR
           value: $(params.MANIFEST_DIR)
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: IMAGE_DIGEST
+          value: $(tasks.build-and-push.results.IMAGE_DIGEST)
       workspaces:
         - name: source
           workspace: source
