@@ -3,14 +3,8 @@ kind: Kustomization
 
 resources:
   - deployment.yaml
-  - open-webui-nginx-ingress.yaml
+  - ingress-openwebui.yaml
   - pvc.yaml
-  # Note: The main deployment might be managed via Helm or other files.
-  # Checking if there is a deployment manifest.
-  # If kubeai-values-open-webui-enhanced.yaml is used with Helm, we might not include it here directly as a resource unless we render it.
-  # But looking at the file list, there is no deployment.yaml.
-  # Wait, the user might be using Helm for Open WebUI.
-  # Let's check if there is a deployment file.
 
 namespace: kubeai-system
 
