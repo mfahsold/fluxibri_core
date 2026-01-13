@@ -64,18 +64,30 @@ func (bc *BudgetCalculator) CalculateAvailablePower(signals *EnergyStatus) float
 			availablePower, solar)
 	}
 
-	// 2. Battery contribution (convert mWh to Watts, assume query takes ~1 minute)
+	// 2. Battery contribution (two sources):
+	//  - batteryAvail (if the inverter provides available energy in mWh)
+	//  - BatteryDischargeRate (configurable discharge capability)
+	batteryContribution := 0.0
 	if batteryAvail > 0 {
 		// batteryAvail is in mWh (milliwatt-hours)
 		// Convert to Watts available for 1 minute: (mWh * 1000) / 60
 		batteryPowerPerMinute := (batteryAvail * 1000) / 60.0
-		// Conservative: use max 10% of available battery power per query
-		batteryContribution := batteryPowerPerMinute * 0.1
-		availablePower += batteryContribution
-
-		logging.Logger.Sugar().Debugf("Battery contribution: %.2fW (10%% of %.2fW available)",
+		// Conservative: use max 10% of available battery power per interval
+		batteryContribution = batteryPowerPerMinute * 0.1
+		logging.Logger.Sugar().Debugf("Battery contribution (from mWh): %.2fW (10%% of %.2fW available)",
 			batteryContribution, batteryPowerPerMinute)
 	}
+
+	// If a discharge rate is configured, allow a sustained contribution scaled by battery percent
+	if bc.BatteryDischargeRate > 0 && batteryPct > 0 {
+		dc := bc.BatteryDischargeRate * (batteryPct / 100.0)
+		if dc > batteryContribution {
+			batteryContribution = dc
+		}
+		logging.Logger.Sugar().Debugf("Battery contribution (from discharge rate): %.2fW (pct %.1f%%)", dc, batteryPct)
+	}
+
+	availablePower += batteryContribution
 
 	// 3. Battery level constraints (protect battery health)
 	if batteryPct > 0 {
@@ -86,34 +98,46 @@ func (bc *BudgetCalculator) CalculateAvailablePower(signals *EnergyStatus) float
 			logging.Logger.Sugar().Warnf("Battery critical (%.1f%%), limiting to 10W", batteryPct)
 
 		case batteryPct < 40:
-			// Low: restrict to eco mode (max 20W)
-			availablePower = math.Min(availablePower, 20)
-			logging.Logger.Sugar().Infof("Battery low (%.1f%%), limiting to 20W", batteryPct)
+			// Low: restrict to conservative battery use (max 200W)
+			availablePower = math.Min(availablePower, 200)
+			logging.Logger.Sugar().Infof("Battery low (%.1f%%), limiting to 200W", batteryPct)
 
 		case batteryPct < 60:
-			// Medium: balanced mode (max 50W)
-			availablePower = math.Min(availablePower, 50)
-			logging.Logger.Sugar().Debugf("Battery medium (%.1f%%), limiting to 50W", batteryPct)
+			// Medium: balanced battery use (max 800W)
+			availablePower = math.Min(availablePower, 800)
+			logging.Logger.Sugar().Debugf("Battery medium (%.1f%%), limiting to 800W", batteryPct)
 		}
 	}
 
-	// 4. Electricity price constraints (€/kWh)
+	// 4. Electricity price constraints (€/kWh) — apply only to grid portion
 	if price > 0 {
+		// Determine an allowed grid contribution based on price bands
+		gridCap := math.Inf(1)
 		switch {
 		case price > 0.60:
-			// Very expensive: emergency eco (max 15W)
-			availablePower = math.Min(availablePower, 15)
-			logging.Logger.Sugar().Warnf("Electricity very expensive (%.3f €/kWh), limiting to 15W", price)
-
+			gridCap = 15
 		case price > 0.45:
-			// Expensive: eco mode (max 30W)
-			availablePower = math.Min(availablePower, 30)
-			logging.Logger.Sugar().Infof("Electricity expensive (%.3f €/kWh), limiting to 30W", price)
-
+			gridCap = 30
 		case price > 0.30:
-			// Moderate: balanced mode (max 80W)
-			availablePower = math.Min(availablePower, 80)
-			logging.Logger.Sugar().Debugf("Electricity moderate (%.3f €/kWh), limiting to 80W", price)
+			gridCap = 80
+		case price < bc.GridCheapThreshold && bc.GridCheapThreshold > 0:
+			// Cheap grid: allow large grid-backed workloads (e.g., 2kW)
+			gridCap = 2000
+		}
+
+		// Compute current non-grid portion (solar + batteryContribution)
+		nonGrid := solar*0.8 + batteryContribution
+		if nonGrid < 0 {
+			nonGrid = 0
+		}
+
+		// If availablePower exceeds nonGrid, the excess is grid-backed and must be capped
+		if availablePower > nonGrid {
+			excess := availablePower - nonGrid
+			if excess > gridCap {
+				availablePower = nonGrid + gridCap
+				logging.Logger.Sugar().Infof("Capping grid-backed portion to %.2fW due to price %.3f €/kWh", gridCap, price)
+			}
 		}
 	}
 
