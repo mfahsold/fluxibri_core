@@ -203,7 +203,9 @@ func (t *Telemetry) pollSources() {
 			updatedStatus.SolarGeneration = signal.Value
 			updated = true
 		case "battery":
+			// Support both BatteryPercent and BatteryLevel for different sources
 			updatedStatus.BatteryPercent = signal.Value
+			updatedStatus.BatteryLevel = signal.Value
 			if raw, ok := signal.Metadata["available_mwh"]; ok {
 				if val, err := strconv.ParseFloat(raw, 64); err == nil {
 					updatedStatus.BatteryAvailable = val
@@ -211,7 +213,9 @@ func (t *Telemetry) pollSources() {
 			}
 			updated = true
 		case "price":
+			// Set both price fields for compatibility
 			updatedStatus.ElectricityPrice = signal.Value
+			updatedStatus.GridPrice = signal.Value
 			updated = true
 		}
 

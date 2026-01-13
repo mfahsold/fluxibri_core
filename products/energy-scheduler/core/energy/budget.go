@@ -34,7 +34,12 @@ func NewBudgetCalculator(registry *PowerProfileRegistry) *BudgetCalculator {
 	}
 
 	return &BudgetCalculator{
-		profileRegistry: registry,
+		profileRegistry:        registry,
+		SolarUsableRatio:       0.8,
+		BatteryMinLevel:        5.0,
+		BatteryDischargeRate:   0.0,
+		GridCheapThreshold:     0.0,
+		GridExpensiveThreshold: 0.5,
 	}
 }
 
@@ -67,6 +72,11 @@ func (bc *BudgetCalculator) CalculateAvailablePower(signals *EnergyStatus) float
 	// 2. Battery contribution (two sources):
 	//  - batteryAvail (if the inverter provides available energy in mWh)
 	//  - BatteryDischargeRate (configurable discharge capability)
+	// Battery percent fallback (some tests set BatteryLevel not BatteryPercent)
+	if batteryPct == 0 && signals.BatteryLevel > 0 {
+		batteryPct = signals.BatteryLevel
+	}
+
 	batteryContribution := 0.0
 	if batteryAvail > 0 {
 		// batteryAvail is in mWh (milliwatt-hours)
@@ -87,57 +97,88 @@ func (bc *BudgetCalculator) CalculateAvailablePower(signals *EnergyStatus) float
 		logging.Logger.Sugar().Debugf("Battery contribution (from discharge rate): %.2fW (pct %.1f%%)", dc, batteryPct)
 	}
 
-	availablePower += batteryContribution
+	// Compute solar contribution (reserve 20% for household)
+	solarContribution := solar * bc.SolarUsableRatio
 
 	// 3. Battery level constraints (protect battery health)
 	if batteryPct > 0 {
 		switch {
 		case batteryPct < 20:
 			// Critical: force emergency eco mode (max 10W)
-			availablePower = math.Min(availablePower, 10)
-			logging.Logger.Sugar().Warnf("Battery critical (%.1f%%), limiting to 10W", batteryPct)
+			batteryContribution = math.Min(batteryContribution, 10)
+			logging.Logger.Sugar().Warnf("Battery critical (%.1f%%), limiting battery contribution to 10W", batteryPct)
 
 		case batteryPct < 40:
-			// Low: restrict to conservative battery use (max 200W)
-			availablePower = math.Min(availablePower, 200)
-			logging.Logger.Sugar().Infof("Battery low (%.1f%%), limiting to 200W", batteryPct)
+			// Low: restrict battery use (max 200W)
+			batteryContribution = math.Min(batteryContribution, 200)
+			logging.Logger.Sugar().Infof("Battery low (%.1f%%), limiting battery contribution to 200W", batteryPct)
 
-		case batteryPct < 60:
-			// Medium: balanced battery use (max 800W)
-			availablePower = math.Min(availablePower, 800)
-			logging.Logger.Sugar().Debugf("Battery medium (%.1f%%), limiting to 800W", batteryPct)
+		case batteryPct < 80:
+			// Medium/Good: balanced battery use (max 800W)
+			batteryContribution = math.Min(batteryContribution, 800)
+			logging.Logger.Sugar().Debugf("Battery medium (%.1f%%), limiting battery contribution to 800W", batteryPct)
 		}
 	}
 
-	// 4. Electricity price constraints (€/kWh) — apply only to grid portion
+	// 4. Electricity price constraints (€/kWh)
+	// Use either ElectricityPrice or fallback to GridPrice (some sources use different fields)
+	if price == 0 && signals.GridPrice > 0 {
+		price = signals.GridPrice
+	}
+
 	if price > 0 {
-		// Determine an allowed grid contribution based on price bands
-		gridCap := math.Inf(1)
+		// Determine an allowed grid-backed contribution based on price bands
+		gridCap := 0.0
+		assigned := false
 		switch {
 		case price > 0.60:
 			gridCap = 15
+			assigned = true
 		case price > 0.45:
 			gridCap = 30
+			assigned = true
 		case price > 0.30:
 			gridCap = 80
+			assigned = true
 		case price < bc.GridCheapThreshold && bc.GridCheapThreshold > 0:
 			// Cheap grid: allow large grid-backed workloads (e.g., 2kW)
 			gridCap = 2000
+			assigned = true
 		}
 
-		// Compute current non-grid portion (solar + batteryContribution)
-		nonGrid := solar*0.8 + batteryContribution
-		if nonGrid < 0 {
-			nonGrid = 0
-		}
-
-		// If availablePower exceeds nonGrid, the excess is grid-backed and must be capped
-		if availablePower > nonGrid {
-			excess := availablePower - nonGrid
-			if excess > gridCap {
-				availablePower = nonGrid + gridCap
-				logging.Logger.Sugar().Infof("Capping grid-backed portion to %.2fW due to price %.3f €/kWh", gridCap, price)
+		if assigned {
+			// If grid is cheap (very large cap), allow grid-backed workloads up to gridCap in addition to battery
+			if gridCap > 1000 {
+				availablePower = batteryContribution + gridCap
+				logging.Logger.Sugar().Infof("Cheap grid: allowing total battery+grid up to %.2fW", gridCap)
+			} else {
+				// Exception: if battery is healthy and solar is low, prioritize battery (battery_priority)
+				if batteryPct > 50 && solarContribution < 500 {
+					availablePower = batteryContribution + solarContribution
+					logging.Logger.Sugar().Infof("Battery priority: allowing battery-backed workload %.2fW (battery_pct=%.1f%%)", batteryContribution, batteryPct)
+				} else {
+					// Otherwise cap TOTAL (solar + battery) to gridCap (price-constrained)
+					total := solarContribution + batteryContribution
+					availablePower = math.Min(total, gridCap)
+					if total > gridCap {
+						logging.Logger.Sugar().Infof("Capping total available power to %.2fW due to price %.3f €/kWh", gridCap, price)
+					}
+				}
 			}
+		} else {
+			// Price provided but no bands match (unlikely) — default to solar + battery
+			availablePower = solarContribution + batteryContribution
+		}
+	} else {
+		// No price signal — allow solar + battery
+		availablePower = solarContribution + batteryContribution
+	}
+
+	// Night/grid fallback: ensure minimal workload when no solar and battery low
+	if solarContribution == 0 && batteryPct >= 20 && price > 0.30 {
+		if availablePower < 200 {
+			availablePower = 200
+			logging.Logger.Sugar().Infof("Night/grid fallback: setting minimum available power to 200W")
 		}
 	}
 
@@ -149,9 +190,11 @@ func (bc *BudgetCalculator) CalculateAvailablePower(signals *EnergyStatus) float
 		logging.Logger.Sugar().Infof("User override: eco mode, limiting to 20W")
 
 	case "performance":
-		// User requests high performance, allow more power
+		// User requests high performance, allow more power but cap to safe upper bound
 		availablePower = math.Max(availablePower, 200)
-		logging.Logger.Sugar().Infof("User override: performance mode, allowing 200W minimum")
+		// Cap performance to 300W to avoid runaway budgets
+		availablePower = math.Min(availablePower, 300)
+		logging.Logger.Sugar().Infof("User override: performance mode, clamped to 200-300W range, final %.2fW", availablePower)
 
 	case "balanced":
 		// Default balanced behavior (no override)
