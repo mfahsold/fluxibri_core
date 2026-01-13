@@ -238,7 +238,7 @@ NVIDIA Jetson CUDA 12.1 (codeaijetson-desktop):
   llama-3.2-3b: 60-80 tok/s (ARM64 reduced throughput)
   phi-3-mini:   90-120 tok/s
 
-CPU Fallback (codeai Ollama):
+CPU Fallback (Exo CPU mode):
   qwen2.5:0.5b: 60-80 tok/s (tested: 74 tok/s)
 ```
 

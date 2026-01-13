@@ -235,7 +235,9 @@ kubectl port-forward -n monitoring alertmanager-kube-prometheus-alertmanager-0 9
 
 ### Adding Custom Service Monitors
 
-Create a **ServiceMonitor** for application metrics (e.g., vLLM, KubeAI):
+Create a **ServiceMonitor** for application metrics (e.g., Exo inference):
+
+> **Note:** The `kubeai-system` namespace is still used for AI workloads (Exo, Open WebUI) though KubeAI itself has been replaced by Exo.
 
 ```yaml
 # deploy/k3s/vllm-servicemonitor.yaml
@@ -308,12 +310,14 @@ spec:
 
 ### Create Custom Dashboard
 
-**Example: KubeAI vLLM Monitoring**
+**Example: Inference Monitoring Dashboard**
+
+> **Note:** This example shows vLLM metrics format. Exo exposes similar metrics via `/metrics` endpoint.
 
 ```json
 {
   "dashboard": {
-    "title": "KubeAI vLLM Metrics",
+    "title": "Inference Metrics",
     "panels": [
       {
         "title": "Time-To-First-Token (P95)",
@@ -433,8 +437,8 @@ kubectl logs -n monitoring kube-prometheus-stack-operator-xxx
 ## Related Documentation
 
 - Model-specific monitoring docs (TBD)
-- `deploy/k3s/kubeai-prometheus-rules.yaml`: Pre-built KubeAI alerts
 - `deploy/k3s/prometheus-stack-values.yaml`: Complete IaC configuration
+- **Exo Deployment:** See `docs/2_how-to/deploy/Exo_Deployment_Guide.md`
 
 ---
 

@@ -64,21 +64,19 @@ bash /tmp/update-kubeconfig-all-nodes.sh
 |-----------|---------|---------------|
 | `default` | General workloads | Ad-hoc deployments |
 | `registry` | Container registry | Registry deployment, PVC |
-| `kubeai-system` | AI inference (KubeAI, Open WebUI) | KubeAI, Open WebUI, exo-noshard |
-| `exo-system` | Exo distributed inference | exo-node DaemonSet, exo-api |
+| `kubeai-system` | AI inference (Exo, Open WebUI) | Exo DaemonSet, Open WebUI, n8n |
 | `montage-ai` | Montage AI services | montage-ai deployment, jobs |
 | `kube-system` | K3s system components | CoreDNS, Traefik, metrics-server |
 | `flux-system` | Flux GitOps (if enabled) | Flux controllers |
 
 **Namespace Selection Guide:**
-- **AI Inference:** Deploy to `kubeai-system` (KubeAI/OpenWebUI) or `exo-system` (Exo sharding)
+- **AI Inference:** Deploy to `kubeai-system` (Exo, Open WebUI, n8n)
 - **MCP Servers:** Deploy to `default` or create service-specific namespace
 - **System Services:** Never modify `kube-system` directly
 
 ```bash
 # Quick namespace inspection
 kubectl get pods -n kubeai-system
-kubectl get pods -n exo-system
 kubectl get pods -n registry
 ```
 
