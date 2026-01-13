@@ -74,7 +74,7 @@ spec:
       image: ubuntu:22.04
       workingDir: /workspace/source
       script: |
-        set -euo pipefail
+        set -eu
         apt-get update -y >/dev/null
         apt-get install -y --no-install-recommends git grep >/dev/null
         git fetch origin $(params.revision) || true
