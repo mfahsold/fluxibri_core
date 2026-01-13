@@ -59,6 +59,13 @@ repos:
         entry: scripts/checks/check_env_docs.sh
         language: script
         pass_filenames: false
+      - id: check-registry-literals
+        name: check registry literals
+        entry: scripts/checks/check_registry_literals_changed.sh
+        language: script
+        pass_filenames: true
+        types: [file]
+        exclude: ^(third_party/|site/|archive/|scripts/archive/)
       - id: go-work-sync
         name: go-work-sync
         entry: go work sync
