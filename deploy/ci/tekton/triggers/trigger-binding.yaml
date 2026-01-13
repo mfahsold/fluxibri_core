@@ -1,0 +1,15 @@
+apiVersion: triggers.tekton.dev/v1alpha1
+kind: TriggerBinding
+metadata:
+  name: github-push-binding
+  namespace: ci
+spec:
+  params:
+    - name: gitrevision
+      value: "$(body.head_commit.id)"
+    - name: gitrepositoryurl
+      value: "$(body.repository.clone_url)"
+    - name: gitref
+      value: "$(body.ref)"
+    - name: author
+      value: "$(body.head_commit.author.name)"
