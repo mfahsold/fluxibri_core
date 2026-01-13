@@ -1,0 +1,66 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: buildx-multiarch
+  namespace: ci
+spec:
+  params:
+    - name: IMAGE
+      description: Fully-qualified image name (registry/repo:tag)
+      type: string
+    - name: PLATFORMS
+      description: Comma-separated platforms (linux/amd64,linux/arm64)
+      default: "linux/amd64,linux/arm64"
+      type: string
+    - name: CONTEXT
+      description: Build context path
+      default: .
+      type: string
+    - name: BUILDKIT_BUILDER
+      description: Buildx builder name (optional)
+      default: ""
+      type: string
+  results:
+    - name: built
+      description: 'true if multi-arch image was built and pushed'
+    - name: image
+      description: 'image reference pushed'
+  workspaces:
+    - name: source
+  steps:
+    - name: build
+      image: moby/buildkit:buildx
+      script: |
+        set -eu
+        IMAGE="$(params.IMAGE)"
+        PLATFORMS="$(params.PLATFORMS)"
+        CONTEXT="$(params.CONTEXT)"
+        BUILDER="$(params.BUILDKIT_BUILDER)"
+
+        echo "Starting buildx multi-arch build: $IMAGE for $PLATFORMS"
+        # Try to run buildx; if it fails, record built=false but exit 0 so pipeline can continue
+        set +e
+        if [ -n "$BUILDER" ]; then
+          docker buildx use "$BUILDER" || true
+        fi
+        docker buildx version >/dev/null 2>&1
+        rc=$?
+        if [ $rc -ne 0 ]; then
+          echo "buildx not available or builder not reachable (rc=$rc)"
+          echo -n "false" > /tekton/results/built
+          echo -n "$IMAGE" > /tekton/results/image
+          exit 0
+        fi
+
+        docker buildx build --platform "$PLATFORMS" --push -t "$IMAGE" "$CONTEXT"
+        rc=$?
+        if [ $rc -eq 0 ]; then
+          echo "true" > /tekton/results/built
+          echo -n "$IMAGE" > /tekton/results/image
+        else
+          echo "buildx build failed with rc=$rc"
+          echo -n "false" > /tekton/results/built
+          echo -n "$IMAGE" > /tekton/results/image
+        fi
+        set -e
+

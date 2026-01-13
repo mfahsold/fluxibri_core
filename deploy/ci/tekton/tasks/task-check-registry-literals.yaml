@@ -1,0 +1,18 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: check-registry-literals
+spec:
+  workspaces:
+    - name: source
+  steps:
+    - name: run-check
+      image: alpine:3.18
+      script: |
+        #!/bin/sh
+        set -eux
+        if [ -f "$(workspaces.source.path)/scripts/checks/check_registry_literals_changed.sh" ]; then
+          bash "$(workspaces.source.path)/scripts/checks/check_registry_literals_changed.sh"
+        else
+          echo "No registry-literals check script found, skipping"
+        fi

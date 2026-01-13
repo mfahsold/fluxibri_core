@@ -1,0 +1,56 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: build-push-deploy-pipeline
+  namespace: ci
+spec:
+  params:
+    - name: IMAGE
+      description: image to build (registry/repo:tag)
+    - name: MANIFEST_DIR
+      default: ./deploy/overlays/ci
+  workspaces:
+    - name: source
+    - name: kubeconfig
+  tasks:
+    - name: test-lint
+      taskRef:
+        name: test-and-lint
+      workspaces:
+        - name: source
+          workspace: source
+    - name: build-and-push
+      taskRef:
+        name: build-and-push-kaniko
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+      workspaces:
+        - name: source
+          workspace: source
+    - name: deploy
+      runAfter:
+        - build-and-push
+      taskRef:
+        name: deploy-kubectl
+      params:
+        - name: MANIFEST_DIR
+          value: $(params.MANIFEST_DIR)
+      workspaces:
+        - name: source
+          workspace: source
+        - name: kubeconfig
+          workspace: kubeconfig
+    - name: smoke-test
+      runAfter:
+        - deploy
+      taskRef:
+        name: smoke-test
+    - name: report-success
+      runAfter:
+        - smoke-test
+      taskRef:
+        name: github-status
+      params:
+        - name: STATE
+          value: success

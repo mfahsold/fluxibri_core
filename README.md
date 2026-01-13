@@ -36,6 +36,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | **🏗 Architecture & Cluster State** | [ARCHITECTURE.md](ARCHITECTURE.md) — Conceptual diagrams & topology |
 | **⚡ Developer Workflows** | **[DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md)** - Copy-paste kubectl/deploy patterns |
 | ⚡ Quick Start | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
+| **Deployment (canonical)** | **[Canonical Deployment: Build & Release (Buildx + BuildKit)](docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** - the single authoritative deployment path (EN) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
 | 🛠 Complete Setup | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
 | 🔧 Registry & Distributed Build | [REGISTRY_BUILD_QUICKREF.md](docs/3_reference/REGISTRY_BUILD_QUICKREF.md) |

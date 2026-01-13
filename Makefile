@@ -293,6 +293,34 @@ copy-secret:
 	fi; \
 	./scripts/ops/copy-secret-to-namespaces.sh --secret "$(SECRET)" --from "$(FROM_NS)" --to "$(TO_NS)"
 
+# -------------------------------
+# Tekton install & smoke helpers
+# -------------------------------
+
+.PHONY: tekton-install-tasks tekton-install-pipeline tekton-install-triggers tekton-install-all tekton-smoke
+
+tekton-install-tasks:
+	@echo "▶ Apply Tekton Tasks"
+	kubectl -n ci apply -f deploy/ci/tekton/tasks/
+
+tekton-install-pipeline:
+	@echo "▶ Apply Tekton Pipelines"
+	kubectl -n ci apply -f deploy/ci/tekton/pipelines/
+
+tekton-install-triggers:
+	@echo "▶ Apply Tekton Triggers (bindings/templates/eventlisteners)"
+	kubectl -n ci apply -f deploy/ci/tekton/triggers/
+
+tekton-install-all: tekton-install-tasks tekton-install-pipeline tekton-install-triggers
+	@echo "▶ Tekton resources applied"
+
+tekton-smoke:
+	@echo "▶ Smoke-test: port-forward listener and send test payload"
+	@kubectl -n ci port-forward svc/el-github-build-listener 8080:8080 >/dev/null 2>&1 & \
+	PID=$$!; sleep 1; \
+	./scripts/ci/trigger_pipeline_via_webhook.sh http://localhost:8080/ "$${WEBHOOK_SECRET:-}" examples/ci/payloads/push.json || true; \
+	kill $$PID || true
+
 # Build and push the energy_manager image to the local registry
 build-energy-manager:
 	@echo "▶ Building energy_manager image"; \

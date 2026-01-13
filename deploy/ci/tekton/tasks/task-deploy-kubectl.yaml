@@ -1,0 +1,27 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: deploy-kubectl
+  namespace: ci
+spec:
+  params:
+    - name: MANIFEST_DIR
+      description: Directory with k8s manifests (kustomize/helm output)
+      default: $(workspaces.source.path)
+    - name: KUBE_CONTEXT
+      description: kubeconfig context name (optional)
+      default: ""
+  workspaces:
+    - name: source
+    - name: kubeconfig
+  steps:
+    - name: apply
+      image: bitnami/kubectl:1.30
+      script: |
+        set -e
+        echo "Applying manifests from $(params.MANIFEST_DIR)"
+        if [ -n "$(params.KUBE_CONTEXT)" ]; then
+          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config --context=$(params.KUBE_CONTEXT) apply -k $(params.MANIFEST_DIR)
+        else
+          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config apply -k $(params.MANIFEST_DIR)
+        fi

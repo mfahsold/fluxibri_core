@@ -1,0 +1,37 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: kaniko-fallback
+  namespace: ci
+spec:
+  params:
+    - name: IMAGE
+      description: Fully-qualified image name (registry/repo:tag)
+      type: string
+    - name: PLATFORM
+      description: single platform/arch, e.g., linux/amd64 or linux/arm64
+      default: "linux/amd64"
+      type: string
+    - name: CONTEXT
+      description: build context path
+      default: .
+      type: string
+    - name: DOCKERFILE
+      description: Dockerfile path
+      default: Dockerfile
+      type: string
+  results:
+    - name: image
+      description: pushed image reference
+  workspaces:
+    - name: source
+  steps:
+    - name: build-and-push
+      image: gcr.io/kaniko-project/executor:latest
+      script: |
+        set -eux
+        echo "Kaniko fallback building $(params.IMAGE) for $(params.PLATFORM)"
+        # Kaniko doesn't support cross-arch builds out of the box; this assumes the node
+        # running the task matches the target arch. Prefer running this Task on matching nodes.
+        /kaniko/executor --dockerfile=$(params.DOCKERFILE) --context=$(params.CONTEXT) --destination=$(params.IMAGE) --verbosity=info
+        echo -n "$(params.IMAGE)" > /tekton/results/image

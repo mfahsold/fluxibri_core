@@ -1,0 +1,27 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: build-and-push-kaniko
+  namespace: ci
+spec:
+  params:
+    - name: IMAGE
+      description: Fully-qualified image name (registry/repo:tag)
+    - name: CONTEXT
+      description: Build context (workspace path)
+      default: "$(workspaces.source.path)"
+    - name: DOCKERFILE
+      description: Dockerfile path
+      default: "Dockerfile"
+  workspaces:
+    - name: source
+  steps:
+    - name: kaniko
+      image: gcr.io/kaniko-project/executor:latest
+      script: |
+        #!/busybox/sh
+        echo "Building and pushing ${IMAGE}"
+        /kaniko/executor --dockerfile=${DOCKERFILE} --context=${CONTEXT} --destination=${IMAGE} --verbosity=info
+  results:
+    - name: image
+      description: The built image reference

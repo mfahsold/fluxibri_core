@@ -1,0 +1,84 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: buildx-multiarch-pipeline
+  namespace: ci
+spec:
+  params:
+    - name: IMAGE
+      description: Fully-qualified image name (registry/repo:tag)
+      type: string
+    - name: PLATFORMS
+      description: Comma-separated platforms
+      default: "linux/amd64,linux/arm64"
+      type: string
+    - name: CONTEXT
+      default: .
+      type: string
+  workspaces:
+    - name: source
+    - name: kubeconfig
+  tasks:
+    - name: test-lint
+      taskRef:
+        name: test-and-lint
+      workspaces:
+        - name: source
+          workspace: source
+    - name: buildx
+      taskRef:
+        name: buildx-multiarch
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: PLATFORMS
+          value: $(params.PLATFORMS)
+        - name: CONTEXT
+          value: $(params.CONTEXT)
+      workspaces:
+        - name: source
+          workspace: source
+    - name: fallback-kaniko
+      runAfter:
+        - buildx
+      when:
+        - input: "$(tasks.buildx.results.built)"
+          operator: in
+          values: ["false"]
+      taskRef:
+        name: kaniko-fallback
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: CONTEXT
+          value: $(params.CONTEXT)
+      workspaces:
+        - name: source
+          workspace: source
+    - name: deploy
+      runAfter:
+        - buildx
+        - fallback-kaniko
+      taskRef:
+        name: deploy-kubectl
+      params:
+        - name: MANIFEST_DIR
+          value: ./deploy/overlays/ci
+      workspaces:
+        - name: source
+          workspace: source
+        - name: kubeconfig
+          workspace: kubeconfig
+    - name: smoke-test
+      runAfter:
+        - deploy
+      taskRef:
+        name: smoke-test
+    - name: report-success
+      runAfter:
+        - smoke-test
+      taskRef:
+        name: github-status
+      params:
+        - name: STATE
+          value: success

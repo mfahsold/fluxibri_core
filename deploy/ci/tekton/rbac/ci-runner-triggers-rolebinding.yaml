@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-runner-triggers-rolebinding
+  namespace: ci
+subjects:
+  - kind: ServiceAccount
+    name: ci-runner
+    namespace: ci
+roleRef:
+  kind: Role
+  name: ci-runner-triggers-role
+  apiGroup: rbac.authorization.k8s.io
