@@ -49,6 +49,11 @@ kubectl logs -n ci -f -l tekton.dev/pipelineRun=<run-name> --all-containers
     *   Run: `bash scripts/ops/push-registries.sh`
     *   This forces all nodes to trust the insecure local registry.
 
+### Repository Cloning (Private Repo)
+*   **Method:** SSH
+*   **Key:** `~/.ssh/id_rsa` (Host) -> `github-ssh-key` (Secret in `ci` namespace)
+*   **Git URL:** `git@github.com:mfahsold/fluxibri_core.git`
+
 ### Storage (Where data lives)
 *   **StorageClass:** `local-path`
 *   **How to use:** Just requests a PVC with `storageClassName: local-path`. It will be provisioned on the node running the pod.

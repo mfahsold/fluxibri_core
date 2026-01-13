@@ -15,7 +15,7 @@ applyTo: "**/*.{go,py,sh}"
 
 ## Start here ✅
 - Read `AGENTS.md` first (canonical architecture/workflows).
-- Use `docs/2_how-to/dev/DX_Quick_Reference.md` for copy-paste commands.
+- Use `docs/2_how-to/dev/Developer_One_Stop_Guide.md` for build/deploy workflow.
 - Common Make targets: `make test-quick`, `make test`, `make precommit`, `make deploy-core`, `make deploy-exo`.
 
 ## Quick context & principles
@@ -114,7 +114,7 @@ curl https://api.fluxibri.lan/v1/models
 
 ## Useful refs & files 📁
 - `AGENTS.md` — canonical agent & architecture guidance
-- `docs/2_how-to/dev/DX_Quick_Reference.md` — copy-paste commands
+- `docs/2_how-to/dev/Developer_One_Stop_Guide.md` — simplified developer workflow
 - `.clinerules/` — code & test rules
 - `deploy/k3s/` — Kubernetes manifests and overlays
 - `Makefile` — common build/test/deploy targets

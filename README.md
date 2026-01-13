@@ -34,13 +34,13 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 |--------|------|
 | **🤖 Agent Guidelines** | **[AGENTS.md](AGENTS.md)** - Canonical source (architecture, workflows, SOTA patterns) |
 | **🏗 Architecture & Cluster State** | [ARCHITECTURE.md](ARCHITECTURE.md) — Conceptual diagrams & topology |
-| **⚡ Developer Workflows** | **[DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md)** - Copy-paste kubectl/deploy patterns |
-| ⚡ Quick Start | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
-| **Deployment (canonical)** | **[Canonical Deployment: Build & Release (Buildx + BuildKit)](docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** - the single authoritative deployment path (EN) |
+| **⚡ Developer One-Stop Guide** | **[Developer_One_Stop_Guide.md](docs/2_how-to/dev/Developer_One_Stop_Guide.md)** - The only guide you need for building/deploying. |
+| ⚡ Quick Start | [Developer_One_Stop_Guide.md](docs/2_how-to/dev/Developer_One_Stop_Guide.md) |
+| **Deployment (canonical)** | **[Local_CI_Registry_Concept.md](docs/4_explanation/Local_CI_Registry_Concept.md)** - Why we use Local Registry + Tekton. |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
 |  Cluster Status | [Cluster Status & Health](deploy/k3s/CLUSTER_STATE.md) |
 
-> **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS.md](AGENTS.md) for architecture/workflows, [COPILOT_INSTRUCTIONS.md](COPILOT_INSTRUCTIONS.md) and [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) for agent-specific quick setup, and [DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste commands.
+> **For AI Agents (Copilot, Claude, Cursor):** See [AGENTS.md](AGENTS.md) for architecture/workflows, [COPILOT_INSTRUCTIONS.md](COPILOT_INSTRUCTIONS.md) and [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) for agent-specific quick setup, and [Developer_One_Stop_Guide.md](docs/2_how-to/dev/Developer_One_Stop_Guide.md) for copy-paste commands.
 
 ---
 
