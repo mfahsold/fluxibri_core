@@ -59,6 +59,8 @@ ssh user@<NODE_IP> "sudo ctr -n=k8s.io images import /tmp/montage-ai-${TAG}.tar"
 
 - If you approve fallbacks, we will open a PR to add a `k8s-canary` workflow and a small helper action to optionally push to GHCR. The workflow will read `deploy/config.env` or environment overrides for registry targets.
 
+- We have added a local check script `scripts/checks/check_registry_literals_changed.sh` that detects newly introduced hardcoded registry literals in changed files; we can include this in CI/pre-commit as a gate to prevent new hardcoded examples.
+
 ## Requests for infra owners
 
 - Confirm whether registry `192.168.1.12` should be reachable from CI builders, and if so, provide connection/credential details and the preferred secret storage mechanism.
