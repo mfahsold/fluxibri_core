@@ -9,6 +9,8 @@ updated: 2026-01-13
 
 Fluxibri enables organizations to run production-grade AI services **completely self-hosted** — no cloud dependencies, full GDPR compliance, and carbon-aware scheduling that aligns compute with renewable energy.
 
+> NOTE: On 2026-01-13 this repository was pruned to an energy-first subset focused on energy signals control, PV/battery display, dynamic pricing and cluster steering. Archived components (product variants, exo manifests and other non-essential subsystems) are available under `docs/7_archive/pruned-2026-01-13/` and remain recoverable from git history.
+
 ## 🌍 Vision
 
 We're building the **future of responsible AI infrastructure** at the convergence of three critical trends:

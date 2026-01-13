@@ -45,6 +45,8 @@ Vollständige Implementation vor Ort durch Fluxibri-Team.
 ## 🔋 Energy-aware Scheduler (Eigenentwicklung)
 
 ### [Energy Scheduler](./energy-scheduler/)
+
+> NOTE: On 2026-01-13 this repository was pruned to an energy-first subset. Several product folders (assisted-setup, self-service, turnkey) and exo deployment manifests were archived to `docs/7_archive/pruned-2026-01-13/`. See the archive for removed components and migration notes.
 **USP von Fluxibri**: Intelligentes, energiebewusstes Workload-Scheduling
 
 Unsere proprietäre Lösung für CO₂-optimierte KI-Workload-Verteilung:

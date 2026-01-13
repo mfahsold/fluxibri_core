@@ -7,6 +7,8 @@ version: "2.0.0"
 
 # Fluxibri Agent Guidelines v2.0
 
+> NOTE: On 2026-01-13 the repository was intentionally pruned to focus on energy-first functionality (energy signals control, PV/battery display, dynamic pricing & cluster steering). Archived assets and removed components are available under `docs/7_archive/pruned-2026-01-13/`.
+
 **Philosophy:** DRY (Don't Repeat Yourself) + KISS (Keep It Simple, Stupid) + SOTA (State of the Art)
 
 This document is the **canonical reference** for all AI/LLM agents working on Fluxibri.
