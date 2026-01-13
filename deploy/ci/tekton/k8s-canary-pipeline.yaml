@@ -29,6 +29,8 @@ spec:
       workspaces:
         - name: source
           workspace: source
+        - name: ssh
+          workspace: ssh
     - name: check-registry
       taskSpec:
         steps:
