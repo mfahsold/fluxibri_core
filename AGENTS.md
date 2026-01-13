@@ -13,7 +13,10 @@ version: "2.0.0"
 
 This document is the **canonical reference** for all AI/LLM agents working on Fluxibri.
 
-**Architecture:** For conceptual diagrams and cluster topology snapshots, see `ARCHITECTURE.md` (kept as a core document alongside `README.md`).
+**Core Documentation Paths:**
+*   **Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
+*   **Dev Guide:** `docs/dev/Developer_One_Stop_Guide.md` (Process & Commands)
+*   **Architecture:** For conceptual diagrams and cluster topology snapshots, see `ARCHITECTURE.md` (kept as a core document alongside `README.md`).
 
 ---
 

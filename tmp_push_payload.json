@@ -1,0 +1,10 @@
+{
+  "ref": "refs/heads/main",
+  "head_commit": {
+    "id": "6f15b2926136cecbd88a090b5d91742840cefa94",
+    "committer": { "username": "codeai" }
+  },
+  "repository": {
+    "clone_url": "https://github.com/mfahsold/fluxibri_core.git"
+  }
+}

@@ -5,6 +5,10 @@ metadata:
   namespace: ci
 spec:
   params:
+    - name: gitrepositoryurl
+      type: string
+    - name: gitrevision
+      type: string
     - name: IMAGE
       description: image to build (registry/repo:tag)
     - name: MANIFEST_DIR
@@ -12,16 +16,36 @@ spec:
   workspaces:
     - name: source
     - name: kubeconfig
+    - name: ssh-directory
+      optional: true
   tasks:
+    - name: fetch-repository
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: output
+          workspace: source
+        - name: ssh-directory
+          workspace: ssh-directory
+      params:
+        - name: url
+          value: $(params.gitrepositoryurl)
+        - name: revision
+          value: $(params.gitrevision)
     - name: test-lint
+      runAfter:
+        - fetch-repository
       taskRef:
         name: test-and-lint
       workspaces:
         - name: source
           workspace: source
     - name: build-and-push
+      runAfter:
+        - fetch-repository
       taskRef:
         name: build-and-push-kaniko
+
       params:
         - name: IMAGE
           value: $(params.IMAGE)
