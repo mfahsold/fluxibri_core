@@ -36,16 +36,10 @@ kubectl get nodes  # should show cluster nodes Ready
 
 3) Verify registry & build environment
 
-```bash
-# Quick check
-# Use environment variables for registry access (examples):
-export REGISTRY_HOST=${REGISTRY_HOST:-192.168.1.12}
-export REGISTRY_PORT_NODE=${REGISTRY_PORT_NODE:-30500}
+See the canonical build quickstart for parameterized examples and deploy snippets:
 
-curl -s "http://${REGISTRY_HOST}:${REGISTRY_PORT_NODE}/v2/_catalog" | jq
-# Optional: run the included healthcheck
-scripts/registry-healthcheck.sh --wait 5 --json
-```
+- `docs/2_how-to/dev/Developer_Build_Quickstart.md` (build, push, deploy examples)
+
 
 1. One-command quickstart (automated)
 
@@ -56,19 +50,11 @@ bash scripts/dev-quickstart.sh
 
 1. Build + deploy (fast path)
 
-```bash
-# Use parameterized registry value (example)
-export REGISTRY_URL="${REGISTRY_HOST:-192.168.1.12}:${REGISTRY_PORT_NODE:-30500}"
-export IMAGE_NAME=myapp
-# Build locally for your arch and load (fast development loop)
-docker buildx build --platform linux/amd64 -f Dockerfile -t ${REGISTRY_URL}/${IMAGE_NAME}:dev --load .
-# Or full multi-arch (uses distributed builder)
-docker buildx build --builder distributed-builder --platform linux/amd64,linux/arm64 -t ${REGISTRY_URL}/${IMAGE_NAME}:latest --push .
+Please use the canonical build quickstart for concrete commands rather than duplicating examples here:
 
-# Update deployment
-kubectl set image deployment/${IMAGE_NAME} ${IMAGE_NAME}=${REGISTRY_URL}/${IMAGE_NAME}:latest
-kubectl rollout status deployment/${IMAGE_NAME}
-```
+- `docs/2_how-to/dev/Developer_Build_Quickstart.md` (copy/paste safe examples for build, push, deploy)
+
+If you need a short reminder: set `REGISTRY_HOST`/`REGISTRY_PORT_*` and follow the Build Quickstart for the full flow.
 
 1. Helpful commands
 
