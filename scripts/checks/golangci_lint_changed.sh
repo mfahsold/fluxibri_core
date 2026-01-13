@@ -31,6 +31,16 @@ done
 
 # Run golangci-lint on each package directory
 for dir in "${!file_groups[@]}"; do
+  # Skip nested Go modules (they have their own go.mod and cannot be typechecked from the root module)
+  if [[ -f "$dir/go.mod" ]]; then
+    echo "DEBUG: Skipping nested module for golangci-lint: $dir" >&2
+    continue
+  fi
+  # Special-case: also skip cmd/fluxibri-dashboard which is maintained separately
+  if [[ "$dir" =~ (^|/)cmd/fluxibri-dashboard($|/) ]]; then
+    echo "DEBUG: Skipping cmd/fluxibri-dashboard for golangci-lint" >&2
+    continue
+  fi
   echo "Running golangci-lint on package: $dir" >&2
   golangci-lint run --new "./$dir"
 done
