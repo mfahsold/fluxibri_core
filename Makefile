@@ -296,7 +296,7 @@ copy-secret:
 # Build and push the energy_manager image to the local registry
 build-energy-manager:
 	@echo "▶ Building energy_manager image"; \
-	DOCKER_BUILDKIT=1 REGISTRY=$(REGISTRY_IP) TAG=$${TAG:-latest} docker buildx bake -f deploy/config/docker-bake.hcl energy_manager --set "tags=[${REGISTRY_IP}/fluxibri-energy_manager:$${TAG:-latest}]" --push
+	DOCKER_BUILDKIT=1 REGISTRY=$(REGISTRY_IP) TAG=$${TAG:-latest} docker buildx bake -f deploy/config/docker-bake.hcl energy_manager --push
 
 # Deploy the energy_manager to a namespace (default: energy)
 deploy-energy-manager:
@@ -307,6 +307,11 @@ deploy-energy-manager:
 energy-dummy-feed:
 	@echo "▶ Posting dummy energy signals to API"; \
 	./scripts/ops/energy_dummy_feed.sh $(API_URL)
+
+# Build and push a dummy energy_manager image for smoke tests
+build-energy-manager-dummy:
+	@echo "▶ Building energy_manager (dummy) image"; \
+	DOCKER_BUILDKIT=1 REGISTRY=$(REGISTRY_IP) TAG=$${TAG:-latest} docker buildx bake -f deploy/config/docker-bake.hcl energy_manager_stub --push
 
 
 # Legacy test-binding removed - archived in archive/legacy_v1_cleanup_20251219/
