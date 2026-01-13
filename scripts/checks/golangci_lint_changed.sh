@@ -29,6 +29,13 @@ for file in "${filtered_files[@]}"; do
   fi
 done
 
+# Default performance tweaks
+GOLANGCI_CACHE_DIR="${GOLANGCI_CACHE_DIR:-$HOME/.cache/golangci-lint}"
+GOLANGCI_CONCURRENCY="${GOLANGCI_CONCURRENCY:-$(nproc 2>/dev/null || echo 4)}"
+GOLANGCI_TIMEOUT="${GOLANGCI_TIMEOUT:-2m}"
+# Optional: comma-separated list of linters to disable for fast local runs
+SKIP_LINTERS="${SKIP_LINTERS:-}"  # e.g., "gocyclo,goconst"
+
 # Run golangci-lint on each package directory
 for dir in "${!file_groups[@]}"; do
   # Skip nested Go modules (they have their own go.mod and cannot be typechecked from the root module)
@@ -41,6 +48,17 @@ for dir in "${!file_groups[@]}"; do
     echo "DEBUG: Skipping cmd/fluxibri-dashboard for golangci-lint" >&2
     continue
   fi
+
   echo "Running golangci-lint on package: $dir" >&2
-  golangci-lint run --new "./$dir"
+
+  flags=(--new --timeout "$GOLANGCI_TIMEOUT" --concurrency "$GOLANGCI_CONCURRENCY" --cache-dir "$GOLANGCI_CACHE_DIR")
+  if [[ -n "$SKIP_LINTERS" ]]; then
+    IFS=',' read -ra skiparr <<< "$SKIP_LINTERS"
+    for l in "${skiparr[@]}"; do
+      flags+=(--disable "$l")
+    done
+  fi
+
+  # Run
+  golangci-lint run "./$dir" "${flags[@]}"
 done
