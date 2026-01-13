@@ -1,0 +1,35 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: evaluate-fallback
+  namespace: ci
+spec:
+  params:
+    - name: CHECK_AVAILABLE
+      description: 'value of $(tasks.check-buildkit.results.available)'
+      type: string
+      default: "false"
+    - name: BUILT_RESULT
+      description: 'value of $(tasks.buildx.results.built) - may be empty if buildx was skipped'
+      type: string
+      default: ""
+  results:
+    - name: need_fallback
+      description: '"true" if Kaniko fallback should run'
+  steps:
+    - name: decide
+      image: busybox
+      script: |
+        set -e
+        echo "CHECK_AVAILABLE='$(params.CHECK_AVAILABLE)' BUILT_RESULT='$(params.BUILT_RESULT)'"
+        # If builder not available -> need fallback
+        if [ "$(params.CHECK_AVAILABLE)" != "true" ]; then
+          echo -n "true" > /tekton/results/need_fallback
+          exit 0
+        fi
+        # If builder available but buildx didn't build -> fallback
+        if [ -z "$(params.BUILT_RESULT)" ] || [ "$(params.BUILT_RESULT)" != "true" ]; then
+          echo -n "true" > /tekton/results/need_fallback
+        else
+          echo -n "false" > /tekton/results/need_fallback
+        fi

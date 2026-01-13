@@ -14,14 +14,29 @@ spec:
   workspaces:
     - name: source
     - name: kubeconfig
+  results:
+    - name: deployed
+      description: "applied|skipped"
   steps:
     - name: apply
-      image: bitnami/kubectl:1.30
+      image: lachlanevenson/k8s-kubectl:v1.25.4
       script: |
         set -e
-        echo "Applying manifests from $(params.MANIFEST_DIR)"
-        if [ -n "$(params.KUBE_CONTEXT)" ]; then
-          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config --context=$(params.KUBE_CONTEXT) apply -k $(params.MANIFEST_DIR)
-        else
-          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config apply -k $(params.MANIFEST_DIR)
+        MANIFEST_DIR="$(params.MANIFEST_DIR)"
+        # If MANIFEST_DIR is not an absolute path, assume it's relative to the source workspace
+        case "$MANIFEST_DIR" in
+          /*) WORKDIR="$MANIFEST_DIR" ;;
+          *) WORKDIR="$(workspaces.source.path)/${MANIFEST_DIR#./}" ;;
+        esac
+        echo "Applying manifests from $WORKDIR"
+        if [ ! -d "$WORKDIR" ]; then
+          echo "No manifests found at $WORKDIR; skipping deploy"
+          echo -n "skipped" > /tekton/results/deployed
+          exit 0
         fi
+        if [ -n "$(params.KUBE_CONTEXT)" ]; then
+          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config --context=$(params.KUBE_CONTEXT) apply -k "$WORKDIR"
+        else
+          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config apply -k "$WORKDIR"
+        fi
+        echo -n "applied" > /tekton/results/deployed

@@ -29,7 +29,7 @@ spec:
     - name: source
   steps:
     - name: build
-      image: moby/buildkit:buildx
+      image: moby/buildkit:buildx-stable-1
       script: |
         set -eu
         IMAGE="$(params.IMAGE)"
@@ -37,30 +37,47 @@ spec:
         CONTEXT="$(params.CONTEXT)"
         BUILDER="$(params.BUILDKIT_BUILDER)"
 
-        echo "Starting buildx multi-arch build: $IMAGE for $PLATFORMS"
-        # Try to run buildx; if it fails, record built=false but exit 0 so pipeline can continue
+        echo "Starting multi-arch build (preferred: buildctl -> docker buildx fallback): $IMAGE for $PLATFORMS"
         set +e
-        if [ -n "$BUILDER" ]; then
-          docker buildx use "$BUILDER" || true
-        fi
-        docker buildx version >/dev/null 2>&1
-        rc=$?
-        if [ $rc -ne 0 ]; then
-          echo "buildx not available or builder not reachable (rc=$rc)"
-          echo -n "false" > /tekton/results/built
-          echo -n "$IMAGE" > /tekton/results/image
-          exit 0
+        # Prefer buildctl (BuildKit); requires builder address in BUILDKIT_BUILDER (e.g., tcp://host:1234)
+        if command -v buildctl >/dev/null 2>&1; then
+          echo "Using buildctl"
+          if [ -n "$BUILDER" ]; then
+            buildctl --addr "$BUILDER" build --frontend dockerfile.v0 --local context="$CONTEXT" --local dockerfile="$CONTEXT" --output type=image,name="$IMAGE",push=true --opt platform="$PLATFORMS"
+            rc=$?
+          else
+            # Try local buildctl (may fail if no builder)
+            buildctl build --frontend dockerfile.v0 --local context="$CONTEXT" --local dockerfile="$CONTEXT" --output type=image,name="$IMAGE",push=true --opt platform="$PLATFORMS"
+            rc=$?
+          fi
+          if [ $rc -eq 0 ]; then
+            echo -n "true" > /tekton/results/built
+            echo -n "$IMAGE" > /tekton/results/image
+            exit 0
+          else
+            echo "buildctl build failed with rc=$rc"
+          fi
         fi
 
-        docker buildx build --platform "$PLATFORMS" --push -t "$IMAGE" "$CONTEXT"
-        rc=$?
-        if [ $rc -eq 0 ]; then
-          echo "true" > /tekton/results/built
-          echo -n "$IMAGE" > /tekton/results/image
-        else
-          echo "buildx build failed with rc=$rc"
-          echo -n "false" > /tekton/results/built
-          echo -n "$IMAGE" > /tekton/results/image
+        # Fallback to docker buildx if available
+        if command -v docker >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then
+          echo "Using docker buildx"
+          if [ -n "$BUILDER" ]; then
+            docker buildx use "$BUILDER" || true
+          fi
+          docker buildx build --platform "$PLATFORMS" --push -t "$IMAGE" "$CONTEXT"
+          rc=$?
+          if [ $rc -eq 0 ]; then
+            echo -n "true" > /tekton/results/built
+            echo -n "$IMAGE" > /tekton/results/image
+            exit 0
+          else
+            echo "docker buildx build failed with rc=$rc"
+          fi
         fi
+
+        echo "No suitable build tool available; marking built=false"
+        echo -n "false" > /tekton/results/built
+        echo -n "$IMAGE" > /tekton/results/image
         set -e
 

@@ -1,0 +1,27 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: preflight-check
+  namespace: ci
+spec:
+  results:
+    - name: ok
+      description: 'true if all checks passed'
+  steps:
+    - name: check-images
+      # Use an image with a POSIX shell and skopeo available so the script can run reliably
+      image: quay.io/skopeo/stable:v1.21.0
+      script: |
+        set -e
+        IMAGES="moby/buildkit:buildx-stable-1 gcr.io/kaniko-project/executor:v1.21.1 lachlanevenson/k8s-kubectl:v1.25.4"
+        for img in $IMAGES; do
+          echo "Checking image: $img"
+          if skopeo inspect "docker://$img" >/dev/null 2>&1; then
+            echo "$img OK"
+          else
+            echo "Image not found or registry unreachable: $img"
+            echo -n "false" > /tekton/results/ok
+            exit 0
+          fi
+        done
+        echo -n "true" > /tekton/results/ok

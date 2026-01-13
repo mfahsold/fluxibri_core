@@ -1,0 +1,31 @@
+apiVersion: tekton.dev/v1beta1
+kind: TaskRun
+metadata:
+  name: kaniko-fallback-smoke
+  namespace: ci
+spec:
+  taskRef:
+    name: kaniko-fallback
+  params:
+    - name: IMAGE
+      value: mfahsold/fluxibri_core:canary-manual-fallback
+    - name: PLATFORMS
+      value: linux/amd64,linux/arm64
+    - name: DOCKERFILE
+      value: Dockerfile
+    - name: CONTEXT
+      value: .
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        metadata:
+          name: kaniko-fallback-source-pvc
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 1Gi
+    - name: dockerconfig
+      secret:
+        secretName: ci-registry-dockercfg
+  timeout: 20m

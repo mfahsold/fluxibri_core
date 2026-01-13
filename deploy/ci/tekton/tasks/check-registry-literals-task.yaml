@@ -17,7 +17,7 @@ spec:
     - name: ssh
   steps:
     - name: clone
-      image: alpine/git:latest
+      image: alpine/git:v2.52.0
       script: |
         set -e
         echo "Preparing to clone repo $(params.repoUrl) @ $(params.revision)"

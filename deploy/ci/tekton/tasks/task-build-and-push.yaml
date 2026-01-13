@@ -17,7 +17,7 @@ spec:
     - name: source
   steps:
     - name: kaniko
-      image: gcr.io/kaniko-project/executor:latest
+      image: gcr.io/kaniko-project/executor:v1.21.1
       script: |
         #!/busybox/sh
         set -eux

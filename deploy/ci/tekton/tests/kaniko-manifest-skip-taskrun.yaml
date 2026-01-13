@@ -1,0 +1,16 @@
+apiVersion: tekton.dev/v1beta1
+kind: TaskRun
+metadata:
+  name: kaniko-manifest-skip-smoke
+  namespace: ci
+spec:
+  taskRef:
+    name: kaniko-manifest
+  params:
+    - name: IMAGE
+      value: mfahsold/fluxibri_core:canary-manual-skip
+    - name: PLATFORMS
+      value: linux/amd64,linux/arm64
+    - name: FAIL_IF_MANIFEST_MISSING
+      value: "false"
+  timeout: 10m

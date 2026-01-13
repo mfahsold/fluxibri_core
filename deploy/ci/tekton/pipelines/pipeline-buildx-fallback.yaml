@@ -18,6 +18,8 @@ spec:
   workspaces:
     - name: source
     - name: kubeconfig
+    - name: dockerconfig
+      description: Optional workspace with docker credentials (mount of .docker/config.json)
   tasks:
     - name: test-lint
       taskRef:
@@ -25,7 +27,24 @@ spec:
       workspaces:
         - name: source
           workspace: source
+    - name: preflight
+      taskRef:
+        name: preflight-check
+    - name: check-buildkit
+      runAfter:
+        - preflight
+      taskRef:
+        name: check-buildkit
+      params:
+        - name: BUILDKIT_BUILDER
+          value: ""
     - name: buildx
+      runAfter:
+        - check-buildkit
+      when:
+        - input: "$(tasks.check-buildkit.results.available)"
+          operator: in
+          values: ["true"]
       taskRef:
         name: buildx-multiarch
       params:
@@ -38,13 +57,21 @@ spec:
       workspaces:
         - name: source
           workspace: source
+    - name: evaluate-fallback
+      runAfter:
+        - check-buildkit
+      taskRef:
+        name: evaluate-fallback
+      params:
+        - name: CHECK_AVAILABLE
+          value: "$(tasks.check-buildkit.results.available)"
     - name: fallback-kaniko
       runAfter:
-        - buildx
+        - evaluate-fallback
       when:
-        - input: "$(tasks.buildx.results.built)"
+        - input: "$(tasks.evaluate-fallback.results.need_fallback)"
           operator: in
-          values: ["false"]
+          values: ["true"]
       taskRef:
         name: kaniko-fallback
       params:
@@ -55,10 +82,30 @@ spec:
       workspaces:
         - name: source
           workspace: source
+        - name: dockerconfig
+          workspace: dockerconfig
+    - name: kaniko-manifest
+      runAfter:
+        - fallback-kaniko
+      when:
+        - input: "$(tasks.evaluate-fallback.results.need_fallback)"
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: kaniko-manifest
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: PLATFORMS
+          value: $(params.PLATFORMS)
+      workspaces:
+        - name: dockerconfig
+          workspace: dockerconfig
     - name: deploy
       runAfter:
         - buildx
         - fallback-kaniko
+        - kaniko-manifest
       taskRef:
         name: deploy-kubectl
       params:
