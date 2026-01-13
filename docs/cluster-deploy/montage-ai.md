@@ -4,14 +4,34 @@ This runbook documents steps to deploy a canary of `montage-ai` into the cluster
 
 ## Quick verification
 
-1. Check registry reachability from build host:
+1. Check registry reachability from build host (use placeholders or environment variables):
 
 ```bash
+# Set canonical registry variables (examples):
+export REGISTRY_HOST=${REGISTRY_HOST:-192.168.1.12}
+export REGISTRY_PORT_NODE=${REGISTRY_PORT_NODE:-30500}   # NodePort (external)
+export REGISTRY_PORT_CLUSTER=${REGISTRY_PORT_CLUSTER:-5000} # ClusterIP (internal)
+
 # Basic TCP/HTTP check (example):
-./scripts/check-registry.py 192.168.1.12 --ports 30500,5000
+./scripts/check-registry.py "$REGISTRY_HOST" --ports "$REGISTRY_PORT_NODE,$REGISTRY_PORT_CLUSTER"
 ```
 
-2. If registry requires authentication, please provide the preferred secret storage (GitHub Actions secret name, Vault path, or k8s secret) and the canonical registry URL and port.
+1. If registry requires authentication, please provide the preferred secret storage (GitHub Actions secret name, Vault path, or k8s secret).
+
+```bash
+# Example: recommended CI -> GitHub Actions secrets, then create a k8s pull secret for image pulls
+# (replace values or reference GH Actions secrets in workflow)
+kubectl create secret docker-registry regcred \
+  --docker-server="${REGISTRY_HOST}:${REGISTRY_PORT_NODE}" \
+  --docker-username="${REGISTRY_USER}" \
+  --docker-password="${REGISTRY_PASSWORD}" \
+  --docker-email="${REGISTRY_EMAIL}" \
+  -n montage-ai
+```
+
+Suggested secret names for CI: `REGISTRY_URL`, `REGISTRY_USERNAME`, `REGISTRY_PASSWORD`, `REGISTRY_EMAIL`.
+
+> Recommendation: prefer GitHub Actions secrets for CI workflows and SealedSecrets/Vault for long-term cluster-managed credentials (adjust per infra policy).
 
 ## Short-term fallback: Node image import (no registry)
 
@@ -50,4 +70,4 @@ ssh user@<NODE_IP> "sudo ctr -n=k8s.io images import /tmp/montage-ai-${TAG}.tar"
 
 ---
 
-If you want, I can follow up with a PR that adds this runbook to the docs and a small set of automation templates (GHCR push + k8s canary deploy)."}】
+If you want, I can follow up with a PR that adds this runbook to the docs and a small set of automation templates (GHCR push + k8s canary deploy).
