@@ -26,14 +26,22 @@ spec:
         if [ -d "/workspace/ssh" ]; then
           echo "Found SSH secret workspace at /workspace/ssh. Installing into /tekton/home/.ssh"
           mkdir -p /tekton/home/.ssh
-          # Copy files from mounted secret if available
-          cp -a /workspace/ssh/* /tekton/home/.ssh/ || true
-          # If copying did not populate files, try extracting secret via kubectl (requires RBAC)
+          # If possible, create symlinks to mounted secret files (more reliable than cp)
+          if [ -f /workspace/ssh/id_rsa ]; then ln -sf /workspace/ssh/id_rsa /tekton/home/.ssh/id_rsa || true; fi
+          if [ -f /workspace/ssh/known_hosts ]; then ln -sf /workspace/ssh/known_hosts /tekton/home/.ssh/known_hosts || true; fi
+          # Fall back to copying entire directory if symlinks didn't appear to work
+          if [ ! -f /tekton/home/.ssh/id_rsa ] || [ ! -f /tekton/home/.ssh/known_hosts ]; then
+            cp -a /workspace/ssh/* /tekton/home/.ssh/ || true
+          fi
+          # If copying did not populate files, try extracting secret via kubectl (requires RBAC and kubectl in image)
           if [ ! -f /tekton/home/.ssh/id_rsa ] || [ ! -f /tekton/home/.ssh/known_hosts ]; then
             echo "Some SSH files missing from mounted secret; attempting to extract via kubectl"
             set +e
-            kubectl -n ci get secret git-deploy-key -o jsonpath='{.data.id_rsa}' | base64 -d > /tekton/home/.ssh/id_rsa 2>/dev/null
-            kubectl -n ci get secret git-deploy-key -o jsonpath='{.data.known_hosts}' | base64 -d > /tekton/home/.ssh/known_hosts 2>/dev/null
+            # Only attempt if kubectl is available
+            if command -v kubectl >/dev/null 2>&1; then
+              kubectl -n ci get secret git-deploy-key -o jsonpath='{.data.id_rsa}' | base64 -d > /tekton/home/.ssh/id_rsa 2>/dev/null || true
+              kubectl -n ci get secret git-deploy-key -o jsonpath='{.data.known_hosts}' | base64 -d > /tekton/home/.ssh/known_hosts 2>/dev/null || true
+            fi
             set -e
           fi
           chmod 700 /tekton/home/.ssh || true
