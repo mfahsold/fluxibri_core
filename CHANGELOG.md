@@ -25,6 +25,8 @@ All notable changes to this project will be documented in this file.
 
 - **Codebase:** Stabilized Go imports by redirecting raw `proto/` references to generated `internal/gen/proto/go/` packages.
 - **Cleanup:** Mass-archived 27+ legacy/outdated deployment documents to `docs/7_archive/deployment_outdated_2026-01-13/`.
+- **Cleanup:** Consolidated `tests/` and `scripts/` directories, moving hundreds of legacy benchmarks, experimental tests, and one-off operations scripts to `archive/`.
+- **Cleanup:** Removed root-level clutter (ISO images, logs, Redundant Dockerfiles) to `archive/`.
 - **Cleanup:** Archived broken/experimental packages (`parallel_orchestrator.go`, `warpstore`) to `archive/` to ensure `go mod tidy` and Docker builds succeed.
 - **Dockerfile:** Optimized with multi-stage builds, `golang:1.24-alpine` base, and mandatory `build-base` for CGO reliability.
 

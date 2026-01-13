@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-ffmpeg -loglevel error -nostdin -f lavfi -i color=c=white:s=1x1 \
-       -frames:v 1 -f png - 2>/dev/null

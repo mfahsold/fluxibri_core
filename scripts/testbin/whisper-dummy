@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# Minimal replacement for whisper.cpp during tests.
-# Emits a deterministic transcript and ignores all parameters.
-echo "hello from whisper"

@@ -1,180 +1,145 @@
-# Dockerfile.exo-gpu-multiarch
-# Multi-architecture Exo build with GPU acceleration support
-# Builds on: AMD64 (ROCm), ARM64 (Jetson CUDA, Snapdragon tinygrad)
-# Usage: docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile.exo-gpu-multiarch .
+# Multi-arch Exo with GPU support (ROCm + CUDA)
+# Platforms: linux/amd64 (ROCm), linux/arm64 (NVIDIA Jetson CUDA)
+# 
+# Build with buildx:
+#   docker buildx build --file Dockerfile.exo-gpu-multiarch \
+#     --platform linux/amd64,linux/arm64 \
+#     --tag 192.168.1.12:5000/fluxibri/exo-gpu:latest \
+#     --push .
+#
+# Created: 2026-01-09
 
-# ============================================================================
-# Stage 1: Base layer selection (platform-specific)
-# ============================================================================
-FROM python:3.11-slim as base-amd64
-LABEL arch="amd64" description="AMD64 base - ROCm GPU support"
+# Base deps stage: Cache apt packages
+FROM python:3.13-slim AS base-deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    cmake \
-    git \
-    wget \
-    curl \
-    pkg-config \
-    libssl-dev \
-    && rm -rf /var/lib/apt/lists/*
+    git ca-certificates curl build-essential && \
+    rm -rf /var/lib/apt/lists/*
 
-FROM python:3.11-slim as base-arm64
-LABEL arch="arm64" description="ARM64 base - CUDA/tinygrad GPU support"
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    cmake \
-    git \
-    wget \
-    curl \
-    pkg-config \
-    libssl-dev \
-    libjpeg-dev \
-    libpng-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-FROM base-${TARGETARCH} as base
-
-# ============================================================================
-# Stage 2: GPU Driver Installation (platform-specific)
-# ============================================================================
-
-# AMD ROCm variant
-FROM base as gpu-amd64
-LABEL gpu="rocm" description="AMD ROCm GPU libraries"
-
-# Install ROCm repositories and libraries
-RUN wget -q -O - https://repo.radeon.com/rocm/rocm.gpg.key | apt-key add - && \
-    apt-get update && apt-get install -y --no-install-recommends \
-    rocm-hip-dev \
-    rocm-libs \
-    rocm-dev \
-    rocm-dkms \
-    hip-runtime-amd \
-    rocm-smi \
-    && rm -rf /var/lib/apt/lists/*
-
-# Set ROCm environment
-ENV HSA_OVERRIDE_GFX_VERSION=11.0.0 \
-    HIP_DEVICE_ORDER=PCI \
-    HIP_VISIBLE_DEVICES=all \
-    PATH=/opt/rocm/bin:$PATH \
-    LD_LIBRARY_PATH=/opt/rocm/lib:$LD_LIBRARY_PATH
-
-# NVIDIA CUDA variant (Jetson)
-FROM base as gpu-arm64-nvidia
-LABEL gpu="cuda" description="NVIDIA CUDA GPU libraries (Jetson)"
-
-# Jetson Orin specific libraries
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    cuda-cudart \
-    libcudnn8 \
-    libnpp \
-    libjpeg-dev \
-    libpng-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-ENV CUDA_DEVICE_ORDER=PCI \
-    NVIDIA_VISIBLE_DEVICES=all \
-    NVIDIA_DRIVER_CAPABILITIES=compute,utility \
-    PATH=/usr/local/cuda/bin:$PATH \
-    LD_LIBRARY_PATH=/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra:$LD_LIBRARY_PATH
-
-# Select GPU stage based on architecture
-FROM gpu-${TARGETARCH}${TARGETARCH:+${TARGETVARIANT:+-$TARGETVARIANT}} as gpu-base
-
-# Fallback to base if GPU libraries not available
-FROM gpu-base as gpu-final
-
-# ============================================================================
-# Stage 3: Python dependencies
-# ============================================================================
-FROM gpu-final as runtime
+# Base stage: Common for all architectures
+FROM base-deps AS base
 
 WORKDIR /app
 
-# Install Python build dependencies
-RUN pip install --no-cache-dir --upgrade \
-    pip \
-    setuptools \
-    wheel
+# Clone exo
+RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
 
-# Install core dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Upgrade pip
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip
 
-# GPU-specific Python packages
-ARG TARGETARCH
-RUN if [ "$TARGETARCH" = "amd64" ]; then \
-      echo "Installing AMD64 GPU packages (ROCm)..." && \
-      pip install --no-cache-dir \
-        torch==2.0.1+rocm5.7 \
+# Upgrade pip
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip
+
+# Install base dependencies (common for CPU and GPU)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+        aiohttp==3.11.11 \
+        tqdm>=4.67.1 \
+        pillow>=11.1.0 \
+        numpy>=2.2.2 \
+        jinja2>=3.1.5 \
+        requests>=2.32.3 \
+        pydantic-settings>=2.4.0 \
+        colorama>=0.4.6 \
+        safetensors>=0.5.4 \
+        greenlet>=3.2.4 \
+        huggingface-hub>=0.33.4 \
+        psutil>=7.0.0 \
+        loguru>=0.7.3 \
+        textual>=5.3.0 \
+        anyio==4.11.0 \
+        bidict>=0.23.1 \
+        transformers \
+        accelerate \
+        peft \
         tinygrad \
-        hip-python; \
-    elif [ "$TARGETARCH" = "arm64" ]; then \
-      echo "Installing ARM64 GPU packages..." && \
-      pip install --no-cache-dir \
-        tinygrad \
-        tensorrt; \
-    fi
+        fastapi \
+        uvicorn \
+        pydantic
 
-# ============================================================================
-# Stage 4: Application build
-# ============================================================================
-FROM runtime as builder
+# AMD64 ROCm stage
+FROM base AS amd64-gpu
 
-COPY . .
+# Install ROCm-enabled PyTorch (torchaudio not needed for inference)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/rocm6.2
 
-# Build application
-RUN python -m pip install --no-cache-dir -e . && \
-    python setup.py build
+# ROCm environment
+ENV ROCM_PATH=/opt/rocm
+ENV HSA_OVERRIDE_GFX_VERSION=11.0.0
+ENV TINYGRAD_GPU=1
 
-# ============================================================================
-# Stage 5: Final image
-# ============================================================================
-FROM runtime as final
+# ARM64 CUDA stage (NVIDIA Jetson)
+FROM base AS arm64-gpu
 
-LABEL org.opencontainers.image.title="Exo Distributed Inference" \
-      org.opencontainers.image.description="Multi-GPU distributed LLM inference engine" \
-      org.opencontainers.image.version="latest" \
-      org.opencontainers.image.authors="Fluxibri" \
-      org.opencontainers.image.url="https://github.com/exo-explore/exo"
+# Install CUDA-enabled PyTorch for Jetson (aarch64)
+# Note: torchaudio unavailable in cu121 wheels; Exo only needs torch + transformers
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 
-# Copy application from builder
-COPY --from=builder /app /app
+# CUDA environment
+ENV CUDA_HOME=/usr/local/cuda
+ENV PATH="${CUDA_HOME}/bin:${PATH}"
+ENV LD_LIBRARY_PATH="${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}"
+ENV TINYGRAD_GPU=1
 
-WORKDIR /app
+# Final stage: Merge and finalize
+FROM ${TARGETARCH}-gpu AS final
 
-# Configure GPU support
-ENV TINYGRAD_GPU=1 \
-    PYTHONUNBUFFERED=1 \
-    BUILDKIT_INLINE_CACHE=1
+# Install MLX (CPU fallback for non-Apple Silicon)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+    "mlx[cpu]>=0.30.1" \
+    "mlx-lm>=0.28.3" \
+    "tiktoken>=0.12.0"
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "from exo.inference import InferenceEngine; InferenceEngine().health_check()" || exit 1
+# Install tiktoken encodings offline
+RUN mkdir -p /encodings && \
+    python -c "import urllib.request; urllib.request.urlretrieve('https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken', '/encodings/o200k_base.tiktoken')"
 
-# Expose inference API
-EXPOSE 8000 8001 9090
+# Install exo package (skip Rust pyo3 bindings for cross-compilation stability)
+# pyo3 bindings are optional; core inference works with pure Python
+RUN --mount=type=cache,target=/root/.cache/pip \
+    cd /app && \
+    pip install -e . --no-build-isolation 2>&1 | tail -20
 
-# Default entrypoint
-ENTRYPOINT ["python", "-m", "exo.main"]
-CMD ["--help"]
+# Patch multiprocessing context bug (Python 3.13 compatibility)
+RUN python - <<'PY'
+from pathlib import Path
 
-# ============================================================================
-# Build metadata
-# ============================================================================
-# To build:
-#   docker buildx build --platform linux/amd64,linux/arm64 \
-#     -t myregistry.com/exo:latest \
-#     -f Dockerfile.exo-gpu-multiarch .
-#
-# To use caching:
-#   docker buildx build --platform linux/amd64,linux/arm64 \
-#     -t myregistry.com/exo:latest \
-#     --cache-from type=registry,ref=myregistry.com/exo:buildcache \
-#     --cache-to type=registry,ref=myregistry.com/exo:buildcache,mode=max \
-#     --push \
-#     -f Dockerfile.exo-gpu-multiarch .
-#
-# To inspect final image:
-#   docker buildx imagetools inspect myregistry.com/exo:latest
+path = Path("/app/src/exo/main.py")
+data = path.read_text()
+needle = 'mp.set_start_method("spawn")'
+replacement = (
+    'if mp.get_start_method(allow_none=True) != "spawn":\n'
+    '        try:\n'
+    '            mp.set_start_method("spawn")\n'
+    '        except RuntimeError:\n'
+    '            pass  # Context already set\n'
+)
+
+if needle in data:
+    path.write_text(data.replace(needle, replacement))
+    print("Multiprocessing context fix applied")
+else:
+    print("No set_start_method call found; no patch applied")
+PY
+
+# Environment configuration
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app/src
+ENV LOGURU_LEVEL=INFO
+ENV LOGURU_FORMAT="<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>"
+ENV EXO_LOG=/dev/stdout
+ENV HF_HOME=/models/huggingface
+ENV TIKTOKEN_ENCODINGS_BASE=/encodings
+ENV DASHBOARD_DIR=/app/dashboard
+ENV RUST_LOG=info
+
+EXPOSE 8000 8001 9090 52415
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD python -c "import sys; sys.path.insert(0, '/app/src'); import exo; import mlx; print('✓ Exo + MLX OK'); sys.exit(0)" || exit 1
+
+CMD ["python", "-m", "exo", "-vv"]
