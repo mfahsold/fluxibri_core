@@ -10,6 +10,9 @@ spec:
   workspaces:
     - name: source
       emptyDir: {}
+    - name: ssh
+      secret:
+        secretName: git-deploy-key
   params:
     - name: IMAGE_NAME
       value: montage-ai

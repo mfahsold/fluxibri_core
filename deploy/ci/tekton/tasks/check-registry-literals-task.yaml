@@ -14,14 +14,44 @@ spec:
       default: "main"
   workspaces:
     - name: source
+    - name: ssh
   steps:
     - name: clone
-      image: alpine/git:2.40.0
+      image: alpine/git:latest
       script: |
         set -e
-        echo "Cloning repo $(params.repoUrl) @ $(params.revision)"
-        rm -rf /workspace/source || true
-        git clone --depth 1 --branch $(params.revision) $(params.repoUrl) /workspace/source
+        echo "Preparing to clone repo $(params.repoUrl) @ $(params.revision)"
+
+        # If an ssh workspace was provided (mounted secrets), install into a temporary .ssh
+        if [ -d "/workspace/ssh" ]; then
+          echo "Found SSH secret workspace at /workspace/ssh. Installing into /tekton/home/.ssh"
+          mkdir -p /tekton/home/.ssh
+          cp -a /workspace/ssh/* /tekton/home/.ssh/ || true
+          chmod 700 /tekton/home/.ssh || true
+          chmod 600 /tekton/home/.ssh/* || true
+          # Ensure known_hosts exists for host verification or use SSH default
+          if [ -f /tekton/home/.ssh/known_hosts ]; then
+            echo "Using provided known_hosts"
+          else
+            echo "No known_hosts provided; disabling strict host key checking for this run"
+            echo -e "Host github.com\n\tStrictHostKeyChecking no" > /tekton/home/.ssh/config
+            chmod 600 /tekton/home/.ssh/config
+          fi
+          export GIT_SSH_COMMAND="ssh -o UserKnownHostsFile=/tekton/home/.ssh/known_hosts -i /tekton/home/.ssh/id_rsa -F /dev/null"
+          # Convert https URL to git@ssh style if applicable
+          if echo "$(params.repoUrl)" | grep -q "^https://github.com/"; then
+            REPO_SSH=$(echo "$(params.repoUrl)" | sed -E 's#https://github.com/(.+)#git@github.com:\1#')
+          else
+            REPO_SSH="$(params.repoUrl)"
+          fi
+          echo "Cloning via SSH: $REPO_SSH"
+          rm -rf /workspace/source || true
+          git clone --depth 1 --branch $(params.revision) "$REPO_SSH" /workspace/source
+        else
+          echo "No SSH workspace provided, cloning via URL: $(params.repoUrl)"
+          rm -rf /workspace/source || true
+          git clone --depth 1 --branch $(params.revision) $(params.repoUrl) /workspace/source
+        fi
     - name: check
       image: ubuntu:22.04
       workingDir: /workspace/source
