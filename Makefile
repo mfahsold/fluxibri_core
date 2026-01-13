@@ -285,6 +285,30 @@ build-mcp-searxng:
 # Local Test Helpers
 # -------------------------------
 
+# Copy a secret into multiple namespaces (reuses existing kubectl patterns)
+copy-secret:
+	@echo "▶ Copy secret"; \
+	if [ -z "$(SECRET)" ] || [ -z "$(FROM_NS)" ] || [ -z "$(TO_NS)" ]; then \
+		echo "Usage: make copy-secret SECRET=<name> FROM_NS=<ns> TO_NS=ns1,ns2" && exit 1; \
+	fi; \
+	./scripts/ops/copy-secret-to-namespaces.sh --secret "$(SECRET)" --from "$(FROM_NS)" --to "$(TO_NS)"
+
+# Build and push the energy_manager image to the local registry
+build-energy-manager:
+	@echo "▶ Building energy_manager image"; \
+	DOCKER_BUILDKIT=1 REGISTRY=$(REGISTRY_IP) TAG=$${TAG:-latest} docker buildx bake -f deploy/config/docker-bake.hcl energy_manager --set "tags=[${REGISTRY_IP}/fluxibri-energy_manager:$${TAG:-latest}]" --push
+
+# Deploy the energy_manager to a namespace (default: energy)
+deploy-energy-manager:
+	@echo "▶ Deploying energy_manager to ${NAMESPACE:-energy}"; \
+	./scripts/ops/deploy-energy-manager.sh --image ${REGISTRY_IP}/fluxibri-energy_manager:$${TAG:-latest} --namespace ${NAMESPACE:-energy}
+
+# Send dummy energy signals to API server
+energy-dummy-feed:
+	@echo "▶ Posting dummy energy signals to API"; \
+	./scripts/ops/energy_dummy_feed.sh $(API_URL)
+
+
 # Legacy test-binding removed - archived in archive/legacy_v1_cleanup_20251219/
 
 static:
