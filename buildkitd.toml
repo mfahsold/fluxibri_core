@@ -1,5 +1,25 @@
+# Fluxibri Buildkit Configuration
+# SOTA 2026 - Single source of truth for distributed builds
+#
+# Usage: docker buildx create --config buildkitd.toml --name fluxibri
+#
+# Registry uses plain HTTP on NodePort 30500 (simpler for private cluster)
+# http=true forces HTTP instead of HTTPS
+# Reference: https://docs.docker.com/build/buildkit/toml-configuration/
+
+# Allow host networking for builds
+insecure-entitlements = ["network.host", "security.insecure"]
+
+# Primary registry - plain HTTP (no TLS complexity)
 [registry."192.168.1.12:30500"]
-  # Plain HTTP registry endpoint (no TLS)
   http = true
-  # Allow insecure access (no cert verification / no HTTPS)
-  insecure = true
+
+# Any node IP works (NodePort)
+[registry."192.168.1.16:30500"]
+  http = true
+
+[registry."192.168.1.17:30500"]
+  http = true
+
+[registry."192.168.1.37:30500"]
+  http = true

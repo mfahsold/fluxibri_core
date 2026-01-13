@@ -47,6 +47,15 @@ Build an optimized local cluster for AI inference and applications with:
 - Production-ready reliability
 - Cost-effective operation
 
+**Programming Style & Code Quality:**
+- **DRY (Don't Repeat Yourself):** Extract common patterns, use templates, avoid duplication
+- **KISS (Keep It Simple, Stupid):** Prefer simple solutions over clever ones
+- **YAGNI (You Aren't Gonna Need It):** Don't build for hypothetical futures
+- **Clean Code:** Self-documenting names, small functions, single responsibility
+- **Configuration over Code:** Use config files, environment variables, not hardcoded values
+- **Fail Fast:** Validate early, report errors clearly, don't hide failures
+- **Idempotent Operations:** Scripts and deployments should be safe to run multiple times
+
 ---
 
 ## 🎯 Core Principles (SOTA 2026)
@@ -90,7 +99,60 @@ Build an optimized local cluster for AI inference and applications with:
 - Consolidate docs, maintain single source per topic
 - **Use Kustomize patches for external integrations** (non-invasive)
 
-### 5. External Integration Pattern (SOTA 2026)
+### 5. CRITICAL: Avoid Hardcoded Values
+
+**Hardcoded values are FORBIDDEN.** They create maintenance nightmares, break portability, and violate DRY.
+
+**❌ NEVER hardcode:**
+```yaml
+# BAD - hardcoded registry URL
+image: 192.168.1.12:5000/exo:latest
+
+# BAD - hardcoded IP addresses
+host: 192.168.1.16
+
+# BAD - hardcoded ports
+nodePort: 30500
+
+# BAD - hardcoded usernames
+user: codeai@192.168.1.12
+```
+
+**✅ ALWAYS use configuration:**
+```yaml
+# GOOD - reference config-global.yaml
+image: ${REGISTRY_URL}/exo:${EXO_VERSION}
+
+# GOOD - use Kustomize images transformer
+images:
+  - name: exo
+    newName: $(REGISTRY_URL)/exo
+
+# GOOD - use variables/ConfigMaps
+env:
+  - name: REGISTRY_URL
+    valueFrom:
+      configMapKeyRef:
+        name: cluster-config
+        key: registry.url
+```
+
+**Where configuration lives:**
+| Value Type | Source |
+|------------|--------|
+| Registry URL | `deploy/k3s/config-global.yaml` → `registry.url` |
+| Image Tags | `kustomization.yaml` → `images:` |
+| Node IPs | `deploy/k3s/CLUSTER_STATE.md` (reference, never hardcode) |
+| SSH Users | `~/.ssh/config` or scripts with variables |
+| Ports | Service definitions, never hardcoded in apps |
+
+**Why this matters:**
+- Cluster IPs may change (DHCP, new hardware)
+- Registry ports may change (NodePort allocation)
+- Usernames differ per node (codeai vs codeaijetson)
+- Hardcoded values break when copied to new clusters
+
+### 6. External Integration Pattern (SOTA 2026)
 
 When integrating external projects (e.g., montage-ai, customer apps):
 
@@ -146,11 +208,12 @@ vi docs/...
 
 ```yaml
 # See config-global.yaml for full details
-7 Nodes Total:
-  - 1 Control Plane (192.168.1.12, RPi5, ARM64)
-  - 6 Workers:
-      * 3 GPU Nodes (AMD, NVIDIA, Qualcomm)
-      * 3 CPU Nodes (x86_64, ARM64)
+8 Nodes Total:
+  - 1 Control Plane (RPi5, ARM64)
+  - 7 Workers:
+      * 3 GPU Nodes (AMD ROCm, NVIDIA Tegra, Qualcomm Adreno)
+      * 4 CPU Nodes (x86_64, ARM64)
+# Live IPs/status: see deploy/k3s/CLUSTER_STATE.md (never hardcode IPs!)
 ```
 
 **Currently Deployed Services (January 2026):**

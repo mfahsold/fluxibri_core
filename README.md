@@ -213,6 +213,52 @@ See [Market Positioning](docs/6_business/FLUXIBRI_MARKET_POSITIONING.md) for com
 
 ---
 
+## 🎨 Programming Style & Code Quality
+
+Fluxibri follows strict coding principles to maintain quality and portability:
+
+### Core Principles
+
+| Principle | Description |
+|-----------|-------------|
+| **DRY** | Don't Repeat Yourself - extract common patterns, use templates |
+| **KISS** | Keep It Simple - prefer simple solutions over clever ones |
+| **YAGNI** | You Aren't Gonna Need It - don't build for hypothetical futures |
+
+### Hardcoded Values are FORBIDDEN
+
+```yaml
+# ❌ NEVER do this
+image: 192.168.1.12:5000/exo:latest
+host: 192.168.1.16
+
+# ✅ ALWAYS do this
+image: ${REGISTRY_URL}/exo:${VERSION}
+# Or use Kustomize images transformer
+```
+
+**Why?** Hardcoded IPs, ports, and usernames break when:
+- Hardware changes (new node, different IP)
+- Cluster is replicated (dev/staging/prod)
+- Someone else uses your code
+
+**Where to put configuration:**
+- `deploy/k3s/config-global.yaml` - Cluster-wide settings
+- `kustomization.yaml` - Image references
+- Environment variables - Runtime configuration
+- `~/.ssh/config` - SSH settings (not in code!)
+
+### Code Style
+
+- **Self-documenting names**: `getNodeStatus()` not `gns()`
+- **Small functions**: One responsibility per function
+- **Fail fast**: Validate early, report errors clearly
+- **Idempotent**: Scripts safe to run multiple times
+
+See [AGENTS.md](AGENTS.md) for complete guidelines.
+
+---
+
 ## 🧭 Documentation Navigation
 
 - [Docs Hub](docs/index.md) – canonical navigation

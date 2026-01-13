@@ -43,6 +43,10 @@ spec:
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      tolerations:
+        - key: "gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
       containers:
         - name: registry
           image: registry:2
