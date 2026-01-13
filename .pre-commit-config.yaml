@@ -76,6 +76,13 @@ repos:
         entry: make kustomize-lint
         language: system
         pass_filenames: false
+      - id: check-registry-literals
+        name: check registry literals
+        entry: scripts/checks/check_registry_literals_changed.sh
+        language: system
+        pass_filenames: true
+        types: [file]
+        exclude: ^(third_party/|site/|archive/|scripts/archive/)
 
   # Secret Detection - prevents committing secrets
   - repo: https://github.com/gitleaks/gitleaks
