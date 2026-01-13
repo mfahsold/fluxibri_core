@@ -62,16 +62,61 @@ All developers and automation must use this process; other deployment methods ex
         secret:
           secretName: ci-kubeconfig
       - name: dockerconfig
+        configMap:
+          name: docker-config
+      - name: git-ssh
         secret:
-          secretName: ci-registry-dockercfg
+          secretName: github-ssh-key
   EOF
   ```
 
 ## Required secrets & config
 
-- `ci-kubeconfig` (kubeconfig secret for deploy task)
-- `ci-registry-dockercfg` (dockerconfigjson for Kaniko/Buildx to push)
-- BuildKit: ensure distributed builder is installed (see `deploy/k3s/Makefile` target `build-setup` and `scripts/setup-distributed-buildkit.sh`)
+### 1. Registry Credentials (`docker-config`)
+
+The pipeline (specifically Kaniko and Buildx) requires authentication to push to the registry.
+Create a **ConfigMap** (or Secret) named `docker-config` in the `ci` namespace containing your `config.json`:
+
+```bash
+kubectl -n ci create configmap docker-config --from-file=config.json=$HOME/.docker/config.json
+```
+
+*Note: Previous documentation referred to `ci-registry-dockercfg`. We recommend `docker-config` to match the pipeline workspace name.*
+
+### 2. Git SSH Key (`github-ssh-key`)
+
+For private repositories, the `git-clone` task requires an SSH key.
+Create a **Secret** named `github-ssh-key` in the `ci` namespace:
+
+```bash
+kubectl -n ci create secret generic github-ssh-key \
+  --from-file=id_rsa=$HOME/.ssh/id_rsa \
+  --from-file=known_hosts=$HOME/.ssh/known_hosts
+```
+
+### 3. Cluster Privileges for Deployment
+
+The `deploy` task uses the `default` ServiceAccount in the `ci` namespace. To allow it to manage resources (Deployments, Services, etc.) across the cluster, you must bind it to an appropriate role (e.g., `cluster-admin` for full access):
+
+```bash
+kubectl create clusterrolebinding ci-deployer-admin \
+  --clusterrole=cluster-admin \
+  --serviceaccount=ci:default
+```
+
+### 4. BuildKit Builder
+
+Ensure the distributed builder is available. See `scripts/setup-distributed-buildkit.sh`.
+
+## Registry Addressing
+
+Fluxibri uses a split-horizon DNS/IP approach for the registry:
+
+- **External / CI Push (NodePort):** `192.168.1.12:30500`
+  Use this address in your PipelineRuns (`IMAGE` param) so Kaniko/Buildx can push from outside/inside the mesh effectively.
+
+- **Internal / Cluster Pull (ClusterIP):** `10.43.173.243:5000` (or `registry.registry.svc:5000`)
+  Use this address in your Kubernetes manifests (`image:` field) for efficiency and to avoid hair-pinning issues.
 
 ## Verification
 
