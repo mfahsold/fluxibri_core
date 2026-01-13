@@ -1,0 +1,20 @@
+apiVersion: tekton.dev/v1beta1
+kind: PipelineRun
+metadata:
+  name: k8s-canary-run-example
+  namespace: ci
+spec:
+  serviceAccountName: ci-runner
+  pipelineRef:
+    name: k8s-canary
+  params:
+    - name: IMAGE_NAME
+      value: montage-ai
+    - name: REGISTRY_HOST
+      value: "192.168.1.12"
+    - name: REGISTRY_PORT
+      value: "30500"
+    - name: TAG
+      value: "canary"
+    - name: NAMESPACE
+      value: "montage-ai"
