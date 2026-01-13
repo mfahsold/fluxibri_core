@@ -36,17 +36,34 @@ update_host() {
     UPGRADES=\$(apt list --upgradable 2>/dev/null | grep -c 'upgradable from' || echo '0')
     SECURITY=\$(apt list --upgradable 2>/dev/null | grep -c '\[security\]' || echo '0')
 
+    TOOLS=\"tcpdump dnsutils net-tools jq curl git htop iotop sysstat ncdu fwupd ufw\"
+    echo \"[INSTALL] Ensuring Tools are installed: \$TOOLS\"
+    sudo apt install -y \$TOOLS
+
     if [ \"\$UPGRADES\" -gt 0 ] 2>/dev/null; then
       echo \"[UPDATE] Found \$UPGRADES packages to upgrade (\$SECURITY security updates)\"
-      echo '[UPDATE] Running apt upgrade...'
-      sudo apt upgrade -y -qq
+      echo '[UPDATE] Running apt dist-upgrade...'
+      sudo apt dist-upgrade -y
       echo '[UPDATE] Running apt autoremove...'
-      sudo apt autoremove -y -qq
+      sudo apt autoremove -y
       echo '[UPDATE] Running apt autoclean...'
-      sudo apt autoclean -qq
+      sudo apt autoclean
       echo \"[UPDATE] ✅ $host updated successfully\"
 
+      # Check for Firmware Updates
+      if command -v fwupdmgr &>/dev/null; then
+          echo '[FIRMWARE] Checking for firmware updates...'
+          sudo fwupdmgr refresh --force 2>/dev/null || true
+          if sudo fwupdmgr get-updates &>/dev/null; then
+             echo '[FIRMWARE] Installing available updates...'
+             sudo fwupdmgr update -y 2>/dev/null || echo '[FIRMWARE] Update failed or required interaction'
+          else
+             echo '[FIRMWARE] No firmware updates found.'
+          fi
+      fi
+
       # Check if reboot is required
+
       if [ -f /var/run/reboot-required ]; then
         echo '[UPDATE] Reboot required after kernel/security updates'
         echo '[UPDATE] Scheduling reboot in 10 seconds...'
