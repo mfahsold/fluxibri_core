@@ -7,6 +7,8 @@ resources:
   - deployment.yaml
   - service-ingress.yaml
   - network-policy.yaml
+  - pvc.yaml
+  - job-gpu-validation.yaml
 
 # Patches for upstream integration (non-invasive fixes)
 # Allows external teams to maintain their own configs

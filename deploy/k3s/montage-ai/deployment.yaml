@@ -21,11 +21,22 @@ spec:
         app.kubernetes.io/name: montage-ai
         app.kubernetes.io/component: web-ui
     spec:
-      # Target AMD GPU node for video encoding/upscaling
-      # PVs are bound to this node
-      nodeSelector:
-        accelerator: amd-gpu
-        tier: render
+      # Hybrid scheduling: Prefer Jetson Orin (GPU), fallback to CPU
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: gpu
+                operator: In
+                values: [nvidia-orin]
+          # Also avoid control plane (required)
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
       containers:
       - name: montage-ai
         # Flux Image Automation will update this tag automatically
@@ -118,17 +129,3 @@ spec:
       - name: assets
         persistentVolumeClaim:
           claimName: montage-ai-assets
----
-# Output PVC (if not exists)
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: montage-ai-output
-  namespace: montage-ai
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: local-path
-  resources:
-    requests:
-      storage: 100Gi

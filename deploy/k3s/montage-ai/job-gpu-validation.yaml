@@ -1,0 +1,51 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: montage-ai-gpu-validation
+  namespace: montage-ai
+  labels:
+    app.kubernetes.io/name: montage-ai
+    app.kubernetes.io/component: validation
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      # Target nodes with GPUs (Jetson Orin preferred)
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: gpu
+                operator: In
+                values: [nvidia-orin]
+      containers:
+      - name: validation
+        image: jrottenberg/ffmpeg:6.0-nvidia  # Use an image with hardware accel support if possible, or standard
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            echo "=== GPU Validation Started ===";
+            echo "Node: $HOSTNAME";
+            
+            echo "\n--- Checking available accelerators ---";
+            ffmpeg -hwaccels || echo "ffmpeg command failed";
+            
+            echo "\n--- Checking device nodes ---";
+            ls -la /dev/dri || echo "No /dev/dri found";
+            ls -la /dev/nvidia* || echo "No /dev/nvidia* found";
+            
+            echo "\n--- Running transcode test (software fallback check) ---";
+            ffmpeg -f lavfi -i testsrc=duration=5:size=1280x720:rate=30 -c:v libx264 -t 5 -f null - && echo "Software transcode: OK" || echo "Software transcode: FAILED";
+            
+            echo "=== Validation Complete ===";
+        volumeMounts:
+          - mountPath: /dev/dri
+            name: dev-dri
+            readOnly: true
+      volumes:
+        - name: dev-dri
+          hostPath:
+            path: /dev/dri
+            type: DirectoryOrCreate
