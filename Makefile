@@ -321,7 +321,7 @@ tekton-smoke:
 	./scripts/ci/trigger_pipeline_via_webhook.sh http://localhost:8080/ "$${WEBHOOK_SECRET:-}" examples/ci/payloads/push.json || true; \
 	kill $$PID || true
 
-# Build and push the energy_manager image to the local registry
+# Build and push the energy_manager image to the local registry (using dummy implementation for now)
 build-energy-manager:
 	@echo "▶ Building energy_manager image"; \
 	DOCKER_BUILDKIT=1 REGISTRY=$(REGISTRY_IP) TAG=$${TAG:-latest} docker buildx bake -f deploy/config/docker-bake.hcl energy_manager --push
@@ -333,13 +333,6 @@ deploy-energy-manager:
 
 # Send dummy energy signals to API server
 energy-dummy-feed:
-	@echo "▶ Posting dummy energy signals to API"; \
-	./scripts/ops/energy_dummy_feed.sh $(API_URL)
-
-# Build and push a dummy energy_manager image for smoke tests
-build-energy-manager-dummy:
-	@echo "▶ Building energy_manager (dummy) image"; \
-	DOCKER_BUILDKIT=1 REGISTRY=$(REGISTRY_IP) TAG=$${TAG:-latest} docker buildx bake -f deploy/config/docker-bake.hcl energy_manager_stub --push
 
 
 # Legacy test-binding removed - archived in archive/legacy_v1_cleanup_20251219/

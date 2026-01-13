@@ -16,12 +16,12 @@ mirrors:
   # Primary registry reference - routes to ClusterIP
   "192.168.1.12:5000":
     endpoint:
-      - "https://10.43.173.243:5000"
+      - "http://10.43.173.243:5000"
   # NodePort reference - also routes to ClusterIP internally
   "192.168.1.12:30500":
     endpoint:
-      - "https://10.43.173.243:5000"
+      - "http://10.43.173.243:5000"
   # DNS name reference
   "registry.fluxibri.lan:5000":
     endpoint:
-      - "https://10.43.173.243:5000"
+      - "http://10.43.173.243:5000"

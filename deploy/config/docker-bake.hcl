@@ -228,16 +228,6 @@ target "energy_manager" {
   provenance = PROVENANCE == "true"
 }
 
-target "energy_manager_stub" {
-  inherits   = ["base"]
-  dockerfile = "infra/docker/energy_manager_dummy/Dockerfile"
-  context    = "."
-  tags       = ["${REGISTRY}/fluxibri-energy_manager:${TAG}"]
-  platforms  = ["linux/amd64","linux/arm64"]
-  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
-  provenance = PROVENANCE == "true"
-}
-
 target "api_server" {
   cache-from = concat(
     ["type=local,src=${CACHE_DIR}/api_server"],
