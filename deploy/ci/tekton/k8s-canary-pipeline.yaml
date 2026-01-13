@@ -20,10 +20,15 @@ spec:
     - name: NAMESPACE
       type: string
       default: "montage-ai"
+  workspaces:
+    - name: source
   tasks:
     - name: check-registry-literals
       taskRef:
         name: check-registry-literals
+      workspaces:
+        - name: source
+          workspace: source
     - name: check-registry
       taskSpec:
         steps:

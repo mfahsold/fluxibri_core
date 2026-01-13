@@ -5,15 +5,32 @@ metadata:
   annotations:
     description: "Check changed files for hard-coded registry literals and fail early if found."
 spec:
+  params:
+    - name: repoUrl
+      type: string
+      default: "https://github.com/mfahsold/fluxibri_core.git"
+    - name: revision
+      type: string
+      default: "main"
+  workspaces:
+    - name: source
   steps:
+    - name: clone
+      image: alpine/git:2.40.0
+      script: |
+        set -e
+        echo "Cloning repo $(params.repoUrl) @ $(params.revision)"
+        rm -rf /workspace/source || true
+        git clone --depth 1 --branch $(params.revision) $(params.repoUrl) /workspace/source
     - name: check
       image: ubuntu:22.04
+      workingDir: /workspace/source
       script: |
         set -euo pipefail
         apt-get update -y >/dev/null
         apt-get install -y --no-install-recommends git grep >/dev/null
-        git fetch origin main || true
-        CHANGED=$(git diff --name-only origin/main...HEAD || git diff --name-only HEAD^..HEAD || true)
+        git fetch origin $(params.revision) || true
+        CHANGED=$(git diff --name-only origin/$(params.revision)...HEAD || git diff --name-only HEAD^..HEAD || true)
         if [ -z "$CHANGED" ]; then
           echo "No changed files to check"; exit 0
         fi

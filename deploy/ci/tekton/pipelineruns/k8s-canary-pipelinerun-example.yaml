@@ -7,6 +7,9 @@ spec:
   serviceAccountName: ci-runner
   pipelineRef:
     name: k8s-canary
+  workspaces:
+    - name: source
+      emptyDir: {}
   params:
     - name: IMAGE_NAME
       value: montage-ai
