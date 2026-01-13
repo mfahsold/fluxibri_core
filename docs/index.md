@@ -37,7 +37,7 @@ ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
   > ~/.kube/config
 
 # 2. Verify cluster access
-kubectl get nodes  # 7 nodes Ready
+kubectl get nodes  # 8 nodes Ready
 
 # 3. Deploy services
 kubectl apply -k deploy/k3s/core/
@@ -75,7 +75,7 @@ make -C deploy/k3s dev-deploy
 
 **👨‍💻 Human Developer:**
 - Onboarding: [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
-- Build multi-arch: [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
+- Build multi-arch: [Registry TLS & Distributed Build Guide](2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md)
 - Deploy Exo: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
 
 **🧑‍💼 Operator:**

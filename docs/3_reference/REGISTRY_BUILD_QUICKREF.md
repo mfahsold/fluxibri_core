@@ -1,7 +1,7 @@
 ---
 title: "Registry & Distributed Build Quick Reference"
 summary: "Quick commands for registry and distributed multi-architecture builds"
-updated: 2026-01-06
+updated: 2026-01-13
 ---
 
 # Registry & Distributed Build Quick Reference
@@ -409,19 +409,21 @@ ssh codeaijetson@192.168.1.15 "docker system prune -a -f --filter 'until=72h'"
 
 ## Registry Endpoints (Reference)
 
-| Component | URL | Port |
-|-----------|-----|------|
-| Registry (HTTP) | http://192.168.1.12:5000 | 5000 |
-| Registry (via NodePort) | http://192.168.1.12:30500 | 30500 |
-| Registry (any node) | http://192.168.1.{12,15,16,17,37,157,237}:5000 | 5000 |
-| Catalog API | http://192.168.1.12:5000/v2/_catalog | GET |
-| Image Tags | http://192.168.1.12:5000/v2/<repo>/tags/list | GET |
-| Manifest | http://192.168.1.12:5000/v2/<repo>/manifests/<ref> | GET/HEAD |
+| Component | URL | Port | Usage |
+|-----------|-----|------|-------|
+| Registry (External HTTP) | http://192.168.1.12:5000 | 5000 | Dev machine builds/pushes |
+| Registry (ClusterIP) | https://10.43.173.243:5000 | 5000 | K3s internal image pulls |
+| Catalog API | http://192.168.1.12:5000/v2/_catalog | GET | List all repositories |
+| Image Tags | http://192.168.1.12:5000/v2/\<repo\>/tags/list | GET | List image tags |
+| Manifest | http://192.168.1.12:5000/v2/\<repo\>/manifests/\<ref\> | GET/HEAD | Image metadata |
+
+> **Note (2026-01-13):** K3s nodes use ClusterIP (10.43.173.243:5000) internally to avoid
+> hairpin NAT issues. External dev machines use HTTP on 192.168.1.12:5000.
+> See `deploy/k3s/core/system/registries.yaml` for current node configuration.
 
 ---
 
 ## See Also
 
-- [Distributed Multi-Architecture Build Guide](Multi_Arch_Build_Complete_Reference.md)
-<!-- K3s deployment guide - see deploy/k3s/ directory for Kustomize-based deployments -->
-- [Registry Security Setup](./docs/2_how-to/TLS_Setup.md)
+- [Registry TLS & Distributed Build Guide](../2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md) - Complete setup guide
+- [DX Quick Reference](../2_how-to/dev/DX_Quick_Reference.md) - Developer workflows

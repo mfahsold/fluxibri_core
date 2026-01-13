@@ -1,7 +1,7 @@
 ---
 title: "Developer Experience Quick Reference"
 summary: "Canonical DX patterns for Fluxibri - optimized for LLMs and humans"
-updated: 2026-01-07
+updated: 2026-01-13
 ---
 
 # Developer Experience Quick Reference
@@ -51,6 +51,32 @@ bash /tmp/update-kubeconfig-all-nodes.sh
 
 - Control-plane + 7 workers: `codeai@192.168.1.{12,16,17,37,157,237,240}`
 - Jetson Orin Nano: `codeaijetson@192.168.1.15`
+
+---
+
+### Kubernetes Namespaces
+
+| Namespace | Purpose | Key Resources |
+|-----------|---------|---------------|
+| `default` | General workloads | Ad-hoc deployments |
+| `registry` | Container registry | Registry deployment, PVC |
+| `kubeai-system` | AI inference (KubeAI, Open WebUI) | KubeAI, Open WebUI, exo-noshard |
+| `exo-system` | Exo distributed inference | exo-node DaemonSet, exo-api |
+| `montage-ai` | Montage AI services | montage-ai deployment, jobs |
+| `kube-system` | K3s system components | CoreDNS, Traefik, metrics-server |
+| `flux-system` | Flux GitOps (if enabled) | Flux controllers |
+
+**Namespace Selection Guide:**
+- **AI Inference:** Deploy to `kubeai-system` (KubeAI/OpenWebUI) or `exo-system` (Exo sharding)
+- **MCP Servers:** Deploy to `default` or create service-specific namespace
+- **System Services:** Never modify `kube-system` directly
+
+```bash
+# Quick namespace inspection
+kubectl get pods -n kubeai-system
+kubectl get pods -n exo-system
+kubectl get pods -n registry
+```
 
 ---
 
