@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-01-09
+updated: 2026-01-13
 ---
 
 # Fluxibri Core
@@ -36,7 +36,7 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 | ⚡ Quick Start | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
 | 📚 Full Docs Hub | [docs/index.md](docs/index.md) |
 | 🛠 Complete Setup | [Developer Quickstart](docs/2_how-to/dev/Developer_Quickstart.md) |
-| 🔒 Registry TLS + Distributed Build | [docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md](docs/2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md) |
+| 🔧 Registry & Distributed Build | [REGISTRY_BUILD_QUICKREF.md](docs/3_reference/REGISTRY_BUILD_QUICKREF.md) |
 | 🚀 GPU Inference Deployment | [docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md](docs/2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md) |
 | 📡 Cluster Status | [Cluster Status & Health](deploy/k3s/CLUSTER_STATE.md) |
 
@@ -60,11 +60,17 @@ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
 **Supporting services**: Retriever (LanceDB), Kepler (Energy Monitoring), Netbird (Mesh Network), zrok (Public Ingress).
 
 **Cluster nodes** (Jan 2026 - HEALTHY):
-- 1 Control Plane (Pi 5, 192.168.1.12)
-- 8 Workers: x86 Desktop, x86 Laptop, x86-64 Desktop, GPU Station, Pi 5, Jetson Orin, AMD64 Worker, ThinkPad T14s
-- **Status:** 8 nodes total (all Ready), optimized for bare metal, full monitoring stack (~88 pods)
-- **Disk:** Peak 70% (Node 37), others <30% | **Memory:** 4.3GB cluster-wide | **CPU:** 38% baseline (expected)
-- **Performance:** No critical bottlenecks identified, 248GB freed during optimization
+
+| Role | Nodes | Architecture |
+|------|-------|--------------|
+| Control Plane | 1 (RPi5) | ARM64 |
+| GPU Workers | 2 (AMD ROCm, NVIDIA Tegra) | AMD64, ARM64 |
+| CPU Workers | 5 (RPi5, Snapdragon, x86) | Mixed |
+
+- **Status:** 8 nodes total (all Ready), K3s v1.34.3
+- **Live Details:** See [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) for IPs, hostnames, resources
+
+> **Hinweis:** Node-IPs und Hostnames sind NICHT hardcoded - siehe CLUSTER_STATE.md für aktuelle Werte.
 
 ---
 
@@ -84,8 +90,8 @@ make -C deploy/k3s dev-deploy
 
 **Quickstart checks:**
 ✅ Prerequisites (docker, kubectl, make, git)
-✅ Kubernetes access
-✅ Registry CA trust
+✅ Kubernetes access (kubeconfig)
+✅ Registry access (HTTP, no TLS)
 ✅ Environment template
 ✅ Distributed builder setup
 
@@ -114,11 +120,15 @@ make deploy-kepler    # Energy monitoring
 **Add worker nodes**:
 
 ```bash
-# Use join command from control plane output
-SERVER_URL=https://192.168.1.12:6443 \
-TOKEN=K10abc...xyz \
-sudo make bootstrap-worker
+# Get join token from control plane (see CLUSTER_STATE.md for IP)
+ssh user@<control-plane-ip> 'sudo cat /var/lib/rancher/k3s/server/node-token'
+
+# On new worker node
+curl -sfL https://get.k3s.io | K3S_URL=https://<control-plane-ip>:6443 \
+  K3S_TOKEN=<token> sh -
 ```
+
+> **Hinweis:** Ersetze `<control-plane-ip>` mit dem Wert aus CLUSTER_STATE.md
 
 **What gets deployed**:
 - ✅ **Exo** - Distributed P2P inference (DaemonSet across nodes)

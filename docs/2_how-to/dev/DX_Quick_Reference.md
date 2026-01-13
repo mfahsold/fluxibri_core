@@ -12,6 +12,10 @@ updated: 2026-01-13
 
 **Philosophy:** DRY, KISS, SOTA - no SSH workarounds, no manual certificate juggling.
 
+> **⚠️ IP-Adressen in Beispielen:** Die IPs in diesem Dokument (z.B. `192.168.1.12`) sind
+> Beispiele aus dem aktuellen Cluster. Für aktuelle Werte siehe immer
+> **[CLUSTER_STATE.md](../../../deploy/k3s/CLUSTER_STATE.md)** als Single Source of Truth.
+
 ---
 
 ## 🎯 The Canonical Way

@@ -8,6 +8,9 @@ updated: 2026-01-12
 
 This page is the canonical fast path for new developers who want to run, build and deploy code to the Fluxibri cluster.
 
+> **⚠️ IP-Adressen:** Die IPs in Beispielen (z.B. `192.168.1.12`) stammen aus dem aktuellen Cluster.
+> Für aktuelle Werte siehe **[CLUSTER_STATE.md](../../../deploy/k3s/CLUSTER_STATE.md)**.
+
 Prerequisites (short):
 - A Linux workstation (Debian/Ubuntu recommended)
 - Docker 24+, `docker buildx` enabled

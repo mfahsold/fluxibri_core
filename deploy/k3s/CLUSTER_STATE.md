@@ -1,13 +1,16 @@
 ---
 title: "Fluxibri Cluster - Current State Documentation"
-updated: 2026-01-09
+updated: 2026-01-13
 ---
 
 # Fluxibri Cluster - Current State Documentation
 
 Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here instead of duplicating.
 
-**Last Updated:** 2026-01-11
+> **⚠️ WICHTIG:** Diese Datei ist die einzige Quelle für Cluster-IPs und Hostnames.
+> Hardcode diese Werte NIEMALS in anderen Dokumenten oder Code!
+
+**Last Updated:** 2026-01-13
 **Cluster Version:** K3s v1.34.3+k3s1 (all nodes)
 **Status:** 8 nodes total (all Ready), fully harmonized cluster
 **Harmonization:** Complete - passwordless SSH/sudo, baseline packages, automated updates
@@ -44,7 +47,8 @@ Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here 
 ### Networking
 
 - **Control Plane:** 192.168.1.12:6443
-- **Registry:** 192.168.1.12:30500 (HTTP)
+- **Registry (extern):** `http://192.168.1.12:30500` (HTTP-only, kein TLS seit 2026-01-13)
+- **Registry (intern):** `http://10.43.173.243:5000` (ClusterIP für Pod-Pulls)
 - **Load Balancer IPs:** 192.168.1.12, 192.168.1.15, 192.168.1.16, 192.168.1.17, 192.168.1.37
 - **Ingress Controller:** Traefik (LoadBalancer)
 - **DNS:** CoreDNS with resilient fallback configuration
