@@ -1,0 +1,108 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: axera-worker-build-context
+  namespace: default
+data:
+  Dockerfile: |
+    # Multi-stage build for axera-worker (ARM64 native)
+    FROM golang:1.24-bullseye AS builder
+    WORKDIR /src
+    COPY go.mod go.sum ./
+    RUN go mod download
+    COPY . .
+    RUN CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
+        go build -trimpath -ldflags="-s -w" -o /out/axera-worker ./cmd/axera-worker
+
+    FROM debian:12-slim
+    RUN apt-get update && \
+        apt-get install -y --no-install-recommends \
+          python3 \
+          python3-venv \
+          python3-requests \
+          ca-certificates \
+          libgomp1 \
+        && rm -rf /var/lib/apt/lists/*
+    
+    WORKDIR /opt/axera-worker
+    COPY --from=builder /out/axera-worker /usr/local/bin/axera-worker
+    COPY cmd/axera-worker/entrypoint.sh /entrypoint.sh
+    RUN chmod +x /entrypoint.sh /usr/local/bin/axera-worker
+    
+    EXPOSE 8084 8085
+    ENTRYPOINT ["/entrypoint.sh"]
+    CMD ["axera-worker"]
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: build-axera-worker
+  namespace: default
+spec:
+  ttlSecondsAfterFinished: 3600  # Cleanup after 1 hour
+  template:
+    spec:
+      # Schedule on coordinator (has registry access)
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      
+      # Use hostPath for Docker socket (buildah alternative: use Kaniko)
+      volumes:
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+            type: Socket
+        - name: repo
+          hostPath:
+            path: /home/codeai/fluxibri_core
+            type: Directory
+      
+      containers:
+        - name: builder
+          image: docker:27-cli  # Lightweight Docker CLI
+          workingDir: /workspace
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              echo "🔨 Building axera-worker in K3s cluster..."
+              
+              REGISTRY=192.168.1.12:5000
+              TAG=3b532c836-axera-tokenizer
+              IMAGE=${REGISTRY}/fluxibri-axera-worker:${TAG}
+              
+              # Build natively on ARM64 node
+              docker build --platform linux/arm64/v8 \
+                -f cmd/axera-worker/Dockerfile \
+                -t ${IMAGE} \
+                .
+              
+              echo "🚀 Pushing to registry..."
+              docker push ${IMAGE}
+              
+              echo "✅ Build complete: ${IMAGE}"
+              docker images | grep axera-worker
+          
+          volumeMounts:
+            - name: docker-sock
+              mountPath: /var/run/docker.sock
+            - name: repo
+              mountPath: /workspace
+          
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "4Gi"
+              cpu: "4"
+      
+      restartPolicy: Never
+  backoffLimit: 2

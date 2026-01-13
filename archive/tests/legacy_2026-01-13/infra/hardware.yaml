@@ -1,0 +1,15 @@
+w1:
+    cores: 4
+    memory_gb: 8
+w2:
+    cores: 4
+    memory_gb: 8
+worker_cli:
+    cores: 4
+    memory_gb: 8
+worker_keepalive:
+    cores: 4
+    memory_gb: 8
+worker_micro:
+    cores: 4
+    memory_gb: 8

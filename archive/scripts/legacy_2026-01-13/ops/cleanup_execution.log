@@ -1,0 +1,392 @@
+╔══════════════════════════════════════════════════════════╗
+║  Executing Targeted Cleanup
+║  Based on comprehensive scan results
+╚══════════════════════════════════════════════════════════╝
+
+[PHASE 1] Pruning Container Images (Est. savings: 10-50GB)
+────────────────────────────────────────────────────────────
+[ACTION] Pruning images on critical nodes...
+[ACTION] Node 192.168.1.16...
+Deleted: ghcr.io/tektoncd/pipeline/webhook-d4749e605405422fd87700164e31b2d1@sha256:c326a2f5c4988abcfd67b5a8edd5525da2110f2b8d3f6c50c27f8d25a721e566
+E0105 00:22:22.934127   14009 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:414104855e2cd7f7a5532d9df6b7a44528da4d7230a3017b6c96121379affb1f"
+E0105 00:22:22.934101   14009 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:aef55bb249156a28c5c2e1e10510b1191c125b4ef68fc45684b3877234bf643a"
+E0105 00:22:22.934139   14009 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:a0f13e03398379ea4281d2d27923d917cc94b19cb5c75e96bae0c7f65617f33c"
+E0105 00:22:22.934102   14009 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:f5d931c442a349ee79ca67cc6886aed55e8ac75600cc4b98ea31b41b0fdde80c"
+[✓] Pruned images on 192.168.1.16
+[ACTION] Node 192.168.1.12...
+Deleted: ghcr.io/tektoncd/pipeline/entrypoint-bff0a22da108bc2f16c818c97641a296@sha256:255ea8fadab1481fbd1e562d9ac7d4008cd9515de5f952647c8959028c8990a0
+E0105 00:22:25.299373   11729 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:26c487d151246287be83bdbef83cd6bf80674163c4c47c15824f11340c7d4a81"
+E0105 00:22:25.299449   11729 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:e08f4d9d2e6ede8185064c13b41f8eeee95b609c0ca93b6fe7509fe527c907cf"
+E0105 00:22:25.299481   11729 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:cf53313a7163f80a491b22b21b96defdc1bb0afcca1af4ef4529a181e5578db0"
+E0105 00:22:25.299487   11729 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:1f81f15fdc87431b9bc60b8d1a3d3523d3647966dcc4a8573df98876d8ffc07f"
+[✓] Pruned images on 192.168.1.12
+[ACTION] Node 192.168.1.15...
+E0105 00:22:27.988174   36800 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:82e597b6fa304a7b9c648a5d5b2fbdf01eaed9e6339a4b87588c49bb2fda8f95"
+E0105 00:22:27.988269   36800 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:f158bbab8a08091caf322a6fb5f7d62fde92abb54636d5646bca3d9fa88cb85a"
+E0105 00:22:27.988227   36800 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:eb782b13d17f65b257c937e36e969a4821a2ce6fff5e848a39a9ad80d177534a"
+E0105 00:22:27.988245   36800 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:82c58a5c5b738fd9ffc8fe6bcc0a9467360abfab015b7ae70384563e895b68ff"
+E0105 00:22:27.988195   36800 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:d358cb9fd684ca4b943bc64e7e8540a85a9fda76cc0ed2c1ee0b26f10049d2d6"
+[✓] Pruned images on 192.168.1.15
+[ACTION] Node 192.168.1.17...
+E0105 00:22:30.387593    8270 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:bc6c1e09a843da7191a25631adb08537bdcf0ee8c188bcb55ca8b51039272809"
+E0105 00:22:30.387653    8270 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:9740564c4d67d573a59c239f9b0e1d7f3b04e673f384c98a6bba4426dfe2cb58"
+E0105 00:22:30.387660    8270 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:e981783cf6962609b510a25a0cef56401df0482ddb0a2ad7982e31f3c826535f"
+E0105 00:22:30.387595    8270 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:09dc8b2d289c6699e0a7e55b5a227774cb807aa73be0c23b9003c591cd66c983"
+E0105 00:22:30.387637    8270 log.go:32] "RemoveImage from image service failed" err="rpc error: code = DeadlineExceeded desc = context deadline exceeded" image="sha256:eade5be814e817df411f138aa7711c3f81595185eb54b3257fd19f6c4966b285"
+[✓] Pruned images on 192.168.1.17
+
+[PHASE 2] Removing Old/Unused ConfigMaps
+────────────────────────────────────────────────────────────
+[ACTION] Cleaning up old dashboard ConfigMaps...
+configmap "kube-prometheus-stack-cluster-total" deleted from monitoring namespace
+configmap "kube-prometheus-stack-grafana-overview" deleted from monitoring namespace
+configmap "kube-prometheus-stack-k8s-coredns" deleted from monitoring namespace
+configmap "kube-prometheus-stack-namespace-by-pod" deleted from monitoring namespace
+configmap "kube-prometheus-stack-namespace-by-workload" deleted from monitoring namespace
+configmap "kube-prometheus-stack-node-cluster-rsrc-use" deleted from monitoring namespace
+configmap "kube-prometheus-stack-node-rsrc-use" deleted from monitoring namespace
+configmap "kube-prometheus-stack-pod-total" deleted from monitoring namespace
+configmap "kube-prometheus-stack-workload-total" deleted from monitoring namespace
+[✓] Cleaned monitoring ConfigMaps
+configmap "cert-manager" deleted from cert-manager namespace
+configmap "cert-manager-webhook" deleted from cert-manager namespace
+[✓] Cleaned cert-manager ConfigMaps
+
+[PHASE 3] Docker Cleanup on Node 192.168.1.37 (131GB Docker data)
+────────────────────────────────────────────────────────────
+[⚠] Node 192.168.1.37 has 131GB in /var/lib/docker
+[INFO] Stopping and cleaning Docker containers/images...
+[INFO] Stopping Docker containers...
+4682414ca2a2
+bccdf8058fac
+02445fc9e3ed
+a64eef98b43e
+cd806744cac0
+6fab6e8df3c9
+05537137bee3
+c3e424236039
+4482c2ad5d20
+bb626bb99309
+[INFO] Removing Docker containers...
+4682414ca2a2
+bccdf8058fac
+02445fc9e3ed
+a64eef98b43e
+cd806744cac0
+6fab6e8df3c9
+05537137bee3
+c3e424236039
+4482c2ad5d20
+bb626bb99309
+[INFO] Removing Docker images...
+Untagged: montage-ai:latest
+Deleted: sha256:468b9613be11e11710d55c48261ed288a00630aaca0b7fcebff1748dae5ec008
+Deleted: sha256:1dc0991e10ba0c797e4a110e65f239d343f15fc433b5c657954e492f30281b20
+Deleted: sha256:5647d074a71c0b107dd741080ac81f12cacddc17444343c562d3acaaa5785b50
+Deleted: sha256:fd74fa9add4caaa428d27b5112332ad506147744ca7510a2dc6a7b0aaed5d1a9
+Deleted: sha256:f7cc21f37cd0d4c8a9440118a8b3ffd85ebb5fd64dca71c8034090ce52d016da
+Deleted: sha256:26b018cf389b9ff508584ce3cf7fc1d8b46cbc8e354833cc4bc769f16045ef24
+Deleted: sha256:55a5896278d26ebf25e98707b0f2f9f358918a4751fcb7e7a5557f95e592bd00
+Deleted: sha256:ee77046c96f3ec8a290d7ec68203021040df5ce322912101054780090850adfc
+Deleted: sha256:2fdd69a07abc6d9ddd79172608c5d66908ea66f73d330946117514de6ed13335
+Deleted: sha256:08e05f5daed75e41d33c00327de14cc32c9dab53cea3dc1da55433a8b88cd539
+Deleted: sha256:de15d15604be05cd06ebbccc3190b4b0b35e066d47fc8e624df6b2398f43d621
+Deleted: sha256:080c8ab784072c31bd85ad2400c7c835dd48d9279721aadeca949ac9bd0abaf0
+Deleted: sha256:bd5d2197ac788680a089542f0462200b551b2e0a8a0b08d9130daf6d1c09baa8
+Deleted: sha256:2069790761a23085d8ae39a6e9f443ee8771b28594d65157e49e1047c304915e
+Deleted: sha256:5826915a493d3e2dc42004deb038a8b49304afee2a6e86fe8ae60ccc97757afb
+Deleted: sha256:9e9e769b0e79e36bbcc3bf2b1b6d0384b3474f8f6d692865ea9615b7a8dfabc7
+Deleted: sha256:79347c34fd4d5542f60eec31db35623c80f0e88d4ed655e6a7af76733cd1e5f1
+Deleted: sha256:886de965f6a81f69e43800c73b3c15021b948c30d211ca8b6b5c52dc910e443f
+Deleted: sha256:8c9ae478b2a9a47144c45c96dfb81efb90049c495191ed3c4e140cd41910639e
+Untagged: ghcr.io/mfahsold/montage-ai:latest
+Deleted: sha256:1eeac676a0d791953be8ef02152932220c7f394675f0aa87aa72b78e20c4a517
+Deleted: sha256:85c3261ea6bdc2ab5c407f2057d1f48297a5d4a48d1662c396104eaff1cab1db
+Deleted: sha256:6f22083d4c6964848fd8b0ea19d1b6a07a51d94da47e0bcc4d3b37079373bcfa
+Deleted: sha256:7fb0543c1fb0b169fff620e937b97a4d3e77e5afb18041bd95d75fafeaa2fcc8
+Deleted: sha256:ab73a53e38db081e44b0ddf76368bec12fb5d17ffad3620f22c48563cf5b24bb
+Untagged: 192.168.1.12:5000/montage-ai:latest
+Untagged: 192.168.1.12:5000/montage-ai@sha256:60a7ffbbfc4b8ab935b2836ab849995362ea7a141a83ef295f3a1c3f8ee95ba8
+Deleted: sha256:e981783cf6962609b510a25a0cef56401df0482ddb0a2ad7982e31f3c826535f
+Untagged: 192.168.1.12:5000/montage-ai@sha256:92103296a3db41531706670faa773e1e4ebd7e53bd7d2b6eb41b0c0ffb85f8fd
+Deleted: sha256:8d9d1a1f43f0db3c7300b0dcbce87ad6f00da7793e0f8b44ad314038c3fc0eca
+Untagged: 192.168.1.12:5000/montage-ai@sha256:c3acb5b9e855bf9ac0b855bc0dd93843dccf4e0269c95c3ab074862e3f905c86
+Deleted: sha256:76eb75a4215ebba5cab381ca0b3189914267aa67b70e277e66a8f7f8de94d8ae
+Untagged: 192.168.1.12:5000/montage-ai@sha256:756d23f8e804bee8d3fdf48d44d60880442c0980ce11b3597015af4dc545bed1
+Deleted: sha256:f158bbab8a08091caf322a6fb5f7d62fde92abb54636d5646bca3d9fa88cb85a
+Untagged: 192.168.1.12:5000/montage-ai@sha256:adca4948bb0e81005b16279b874df8b3d6abde7aab7b308a3be5633d8202fa5f
+Deleted: sha256:5792e0caa34b473a3a911cb9fe232af7ed644a37d36a7610e945e324468071a0
+Deleted: sha256:b4ce24631a8628ff2064bcf89325e31ce69f8add93ed043a74f56f797dcca6a1
+Deleted: sha256:31c1833e7447048e7a6c07a4a332ed42075b54a33ee08a900d671d0e60d3e7cf
+Deleted: sha256:d3769f48ccbbdaa1c7f441191e4ce49e29e0905ac3dbd0f3320b54c6806ebe47
+Deleted: sha256:17870b340c02436a819a054ee92d13470ce10a2b0930b9d71bfdd108b73cfcaa
+Deleted: sha256:4a003de1cdad3bc77f01c9e23fcc4479ca79f5c46f863a314842ef2e91a5f501
+Untagged: ghcr.io/mfahsold/montage-ai@sha256:122f8b9a599f7bbc1650d710c4b63aa75afb1f5100550517bbe1ebf6b4486007
+Deleted: sha256:034ba01477280422c35f1f7a6ae8982be990dfb147cdc5acfe480726e54bc3b8
+Untagged: ghcr.io/mfahsold/montage-ai@sha256:ae76c4130957100ce36279519103c8daae67303021a9c67f4d650e6b879d37d3
+Deleted: sha256:1ef9661bac434324ec5312d37b0987f48b8276cf656a883eea5693b3b6d91963
+Untagged: ghcr.io/mfahsold/montage-ai@sha256:a65d7c445d152b06c9e21a227e6c6cd138b5d7486a3f61576307bd20965bd98c
+Deleted: sha256:589e694677c84650a1bcd5d586846048617d2cb5c2fd35d2165db7fd17bed77b
+Deleted: sha256:c99d4195fa38e33200e4248711b86986579628658ce386157283f5453058ce1d
+Deleted: sha256:054d61c27e5e8204d282df7c4d259a2dcd8b73dffbabf61133307cc417b38813
+Deleted: sha256:ddf2d75087bd0b9db6733d9cba455144f19729cb9117bda6824d8151b7d6ae20
+Deleted: sha256:809d9398f438984383366f68329e194b78160379865c2b4a3d4c08d64b426f83
+Deleted: sha256:1f2b4bf4c7c565c1761d207c27c8c2f8673a36b8f999d6e758f41148bcccb076
+Deleted: sha256:2950a61701cb7d36da01dbdf699ebf8cb801adb9eca4845cb75b7393e05bba72
+Deleted: sha256:bb42691531c0ae7ab1e925e9c5f2ca33ff5a4cd965503e1fd718be3913a4c486
+Deleted: sha256:7ef3c91ac45f659971efd21db55b5677c115b6eed6f8719d98b481dec71f6e60
+Deleted: sha256:f263f46b2ef68f78729cfb7609db2911a4fffdde0b208d28b783b7a965b70442
+Deleted: sha256:fe334623a8a079a27bf1b202712f09d6925179cd4ed0097fa64914a8535d16c8
+Deleted: sha256:c53138ddda63ad1518c69ca34dbc42c041fbb876be233d84239049ed1fd666e3
+Deleted: sha256:0c6927f0ee4c523babd48fd816e9e87d2dc7fa097ed008b7a17493d0126f6582
+Deleted: sha256:6dd2b606b3fcfb6321e5a931ca36152a80498c7a3145521e16429e18e2af3b1d
+Deleted: sha256:acbc76dd20760d26afa38c631f9483908582a7854982c717ea33854825781660
+Deleted: sha256:d065306c7eb8db3e197009ccbdaadf257235caa9a41d299a44626ebb9534fde7
+Deleted: sha256:79d5a505a7a069597d2d8c85c1143a72a3c282a5b91e08546e31305a73eb990a
+Deleted: sha256:41bffd0eceebe996511ed6ab264d7639febe63d6a1015e0d18e825e1eed1cd40
+Deleted: sha256:d069438a75ebfe005029de00ec5b687e836b8527d5f84297a41b813b840e1f90
+Deleted: sha256:3cbe1945ebe1ee26a2ecadc3375038dc4248acc153ed7c95980a38113edf9744
+Untagged: 192.168.1.12:5000/pxltshirt-worker:latest
+Untagged: 192.168.1.12:5000/pxltshirt-worker@sha256:867662360f8d1ed43e9b36af5b2e367a4500076b772fa2ea4a5decbf4225789a
+Deleted: sha256:9b3908e9b58cad39f4d57f8b05ea9ebd9b509cb7502c3c7bebed9d6235df52cb
+Untagged: 192.168.1.12:5000/pxltshirt:latest
+Untagged: 192.168.1.12:5000/pxltshirt@sha256:b6b8ff60b1266eca430a8264bad4ada2abfe63f5fd73f5e8f39bf8b89301fc6f
+Deleted: sha256:fef2a888c607d59b315302e0e3351556a359102ad7be16f208fb85d31d4c47cf
+Untagged: 192.168.1.12:5000/pxltshirt-worker@sha256:1c423a060ee6ea31a4485e0943f181a0602b02bbad10a97ae83563bc399dcefc
+Deleted: sha256:6a9e1bfeb860d3fa9d7e594ea1aacc76f183497acf2190f445d0b858ec6a75b9
+Untagged: 192.168.1.12:5000/pxltshirt@sha256:4e4266858954e902712bbf987f3ac329c281cffd99247181904b5745e687c229
+Deleted: sha256:c199bf8964629cedf947deec7e02d2d40c80ca8dfdae31690a47c80b91dbd022
+Untagged: 192.168.1.12:5000/pxltshirt-worker@sha256:b8348586800d24ed521dd269a43df649786f3bcd3281eb992f88ec33bc7cc5a4
+Deleted: sha256:f4fcb0a63e9eecd96a87d31720e8bc21d7fa2de9f4bf6f827c3e3c67a8cfd4f0
+Untagged: 192.168.1.12:5000/pxltshirt@sha256:51ecf45ec8943ec852c8b4131a087dfc430cb5dc1ddd3e92c04b2a9cc253aec4
+Deleted: sha256:95bfcfb36a103f228a9166a34ffb5ff3a3504fcbdf1032339941f19bb7cd9a7f
+Deleted: sha256:68ee9634ef71ef5d1af2643a27a07eaabbf4f2afd5816e76b13611ecdcca228f
+Untagged: 192.168.1.12:5000/montage-ai@sha256:df9b3e08711a5f4a9074865bc80c0df8fe31330582b727966f24c9e85663faa4
+Deleted: sha256:d8ef62720627edd410ff60538d373b52adec6e5fad092e08b21c272f65f562f2
+Untagged: 192.168.1.12:5000/montage-ai@sha256:061f4d3947e1ecb36c3e0a4583821c171ee345dc72f8bce5e75216210322e291
+Deleted: sha256:f7e3b8acd2a3e557201218083fc7ff1b2467a250bdc8cbb13ee66ebdc0b8fc8d
+Untagged: 192.168.1.12:5000/montage-ai@sha256:c074c12266860910adf369cc6d2c4657cd8fbd3412f599fe5b825489b5699f23
+Deleted: sha256:d72d1d49d8fa6747d2294157e7f083b41509fcee7a8794d4118377792b33bb20
+Untagged: 192.168.1.12:5000/montage-ai@sha256:75e8f040b0dcc6fe8c55b4b21753ac9f6692a13045f1cb8f1a8a135cfa9338fd
+Deleted: sha256:b0e51b370ea3d8f646c50e08a4aa1265dd79f12098c2a8548e6adecca2dbc5a7
+Untagged: 192.168.1.12:5000/montage-ai@sha256:5603e59aee6ac7aed30ddb8fbdc0ef55f044e007dd1fccde3404e5c9196b4cff
+Deleted: sha256:45b0fe30685e5d4362cfa652e036f18122174f098879acf63e71862a90441e83
+Untagged: 192.168.1.12:5000/montage-ai@sha256:33bb32fb99e82d385a675489f85c918eea11eadc53eb58c5021239d08b2a65dc
+Deleted: sha256:de8aa3b21255c3e707099830279e649edbd1689957f14400fa7bb43dfe4d97e7
+Deleted: sha256:2f711080efc6b8f1734b6e027136b8380825ef37cea466004de4d3ebb65479b5
+Untagged: 192.168.1.12:5000/montage-ai:arm64
+Untagged: 192.168.1.12:5000/montage-ai@sha256:5486a8b59aaaa556276765d20fec097a28bcb510d5f1aea6d7c3a1951e40b7f8
+Deleted: sha256:eb782b13d17f65b257c937e36e969a4821a2ce6fff5e848a39a9ad80d177534a
+Deleted: sha256:b0f79c972ddf2503f6964fc3d887f9bd3f466b98aa6699ddc36a3a0a722c216f
+Deleted: sha256:6942b9bf017e7283b84f41f75dc39a812058bc42563c90ee827c095c11d44a10
+Deleted: sha256:6749fed6a5db8fd8ac5e7e4847bfa01ff9941edc386af6ba1f0e586ad0354520
+Deleted: sha256:a5ba0fe3b7ff8ff758694ea2edefd4bf176f74a39c604d445dff831aeaf33292
+Untagged: 192.168.1.12:5000/montage-ai:amd64
+Untagged: 192.168.1.12:5000/montage-ai@sha256:827007f7681e196127ed0374a595a2b375f4737fb1e6b7a25051f9581d67391d
+Deleted: sha256:cb35e1fcb1f08a80e4163494c908868b09c0dbd52c3f835d5f684a7568d0c7c3
+Untagged: 192.168.1.12:5000/montage-ai@sha256:b3ac8d84ff4db1c596f597b87faa11299fe902f226dea5ef2f81597f6aab6fb4
+Deleted: sha256:d358cb9fd684ca4b943bc64e7e8540a85a9fda76cc0ed2c1ee0b26f10049d2d6
+Deleted: sha256:128d460b7d6aa4ae8922332b3ae219b5821097e06871e7d5b4947f9275f1be19
+Deleted: sha256:da494076502587ea57ed176ca70bf70871c47ec8be02a137641b32f80368f1b1
+Deleted: sha256:cd46fd496f7e820e0e658923e068ff65b3cec71efe6b35d5bd7ed23928054493
+Deleted: sha256:967246e4487b88d6bbc7044759c1171c01eaa8ce20999d46b1047b182e8dea0d
+Deleted: sha256:d39037ffa763f2e46396043c34dd92150ff522843900d38e617f2c3b08ecff58
+Deleted: sha256:70899b9dc2c00c127de2763fbd977560505884db412b3049e4337475ca5c6af8
+Deleted: sha256:8d3604bcb041ca2d32d3ec093c1815b559f86f4f6181204b24f98e233b01afbb
+Deleted: sha256:3109574b70cfad2ea6fdb7cf758d5010e7c04775d554cb71b5bbcdb4cc52e4a2
+Deleted: sha256:962e82bfb063a6420379465aded0806add72be754bebe49e5d5dcc115035e6bb
+Deleted: sha256:daee008163874e82b7d78f3c7e5113fe731fd8f6459cecbaeeb58afc61082352
+Deleted: sha256:a14c753f34eb8b0e06d13c4321ec1da9bf6a34589f8264df67418794b4e39553
+Deleted: sha256:2a4cc9aad4ffb5561b27c3264145da9eddf210b89b982f312e1e7a93631b682d
+Deleted: sha256:b3c175e179c4f2afc039382a9d763db09f1fe1900a6c6fe1f7a839bb99314e4f
+Deleted: sha256:4d8d2b72a858395266dce15f3b90beb8288a1a21e08a15f08412307aadf17203
+Deleted: sha256:66a307619b8c32f57cf19fc334bb43ba2d3cfdda26f19dfc6e87b49b73e41be9
+Untagged: 192.168.1.12:5000/montage-ai@sha256:699de1a5f93c646c37071b23315cd3a7b750f2f635cde65ad582e942ea76458f
+Deleted: sha256:34b1598b4d12f378b2300cfc53de43710dd1babe21011609fcbd8c5e3f025f34
+Untagged: 192.168.1.12:5000/montage-ai@sha256:cc9c7fad6d84c89deba96ae919c48371056c20bfcb980e18da4035f6347ec653
+Deleted: sha256:ec6205e64f0c31492c958ffe8649350fe848768813bbecdf5affe78e78e458e2
+Untagged: 192.168.1.12:5000/montage-ai@sha256:6f05d64776c3ed0806aff32654cb28dfdac874ec16d156f7150f759d15dc4387
+Deleted: sha256:40867626eeb087d8af9b87031af84cf4ebc41987d224b0e707fc3125335df605
+Untagged: 192.168.1.12:5000/montage-ai@sha256:bc8e1818a69ae9ffb1ba5075f04ef49c8cd7a6572142d09a62b6c0d01df2436f
+Deleted: sha256:10461d2a548af7faa2c9c76e927ba2564fbdf4540c4409fdb15de585eca9ddf0
+Untagged: 192.168.1.12:5000/montage-ai@sha256:7e5cc4ebe7a8d16afcd96bce34b4d4f3a301f76701c5e5d623cced8f2d186ec4
+Deleted: sha256:ef2c3b6db6c651e9b36f7f7f0240a4b701a6fa793ebbffb3af680af7be07cbc1
+Untagged: 192.168.1.12:5000/montage-ai@sha256:3b65acddb2839b35f235b64f67f62112dd29fb9ed6ceea8fa33b51d4bfd4ea94
+Deleted: sha256:539b0ed5afa2aadc429c58c88c9326801430f18ead95c2cb538f1531237aad71
+Deleted: sha256:b34c55fc924376f6337df1d8382e514ac6a59e5d14d7ed379c806491e8e46b35
+Untagged: 192.168.1.12:5000/pxltshirt-worker@sha256:9e7b79a3bca85e792b639f269e169c6f3c5a96cc8a84a1d59760f752d115713c
+Deleted: sha256:da2319a4cb7d90eeda73a33d706154c7b278277c5f791184659fd6d6b1967a2a
+Untagged: 192.168.1.12:5000/montage-ai@sha256:30e83e8867d24f602e878143688ed86fde14f095edaa70d8c401136a115b353e
+Deleted: sha256:7af9b04d56b0f5f5b8f78f77409d6356c667ab709f5bc2fc029d7fa470d66f38
+Untagged: 192.168.1.12:5000/montage-ai@sha256:93788ac45dc6a2e3fd81bf739e17fc86a457fc35b0904f73a94abaab52707341
+Deleted: sha256:98503dd0a541b1b50b88b5096a09b52d91b831c789769fc1d57e66bc72640125
+Untagged: 192.168.1.12:5000/montage-ai@sha256:2225d3e6b6185e69ba87b2d0605b1c226680053a1c2d7c570d5a6a5fc5287fa0
+Deleted: sha256:5d2bb5e170bcef4a813e04dc0f81a281f55c2a5ae90ec1a3de5d5fb9907e1e00
+Untagged: 192.168.1.12:5000/montage-ai@sha256:6bb0bebd191d4e6cba55873c80cede3afcbdfb547371d80b2976f3d30e190f66
+Deleted: sha256:c8701abe75bf1993c2c43e1e034bfd9a443dd3388dc8498239819e32dc0fbf29
+Untagged: 192.168.1.12:5000/montage-ai@sha256:0414cefe8ef35425c2308302c86e33a8f6c8a3ddb2a8e0909ee7355a64159ee5
+Deleted: sha256:b296970877327f6104f9741945cd350705d75db6e829f4bc1f5151fb651f47c5
+Untagged: montage-ai:test
+Deleted: sha256:fd6a9f0ba073b6c2decf783eab059716cc3dfc1c7ea3b497aa536ccea39befc1
+Deleted: sha256:08fe007da7feb279b88ff5188c3dca6f662b3f57a4f0ea18094fc2ce24942eed
+Deleted: sha256:05c86dbba2897aa7d035e6769c5f48e87522b4563bd4f01c5a22f11c2af0f8da
+Deleted: sha256:a703a333ac2961939176b57350aed57b9aff32c30750ca1a77bbb73b76d2ae88
+Deleted: sha256:a2d942518268fd957a1bccb2f4de3ed7dfde43d0bca2f4e9398d74e97c593b5c
+Deleted: sha256:fd1b95dfb15ac9c69c3e96e95272db934de08e18bac6485c6dccebff5b62d5b8
+Deleted: sha256:3beb99aa915120c75441eae5b70006f54be79b8c06b22b44719d21606a871fbe
+Deleted: sha256:7b920949b5912863d39b473deb3ae5dc8e86b5265c10cc78bc1eac8f425e6084
+Untagged: montage-ai-web-ui:latest
+Deleted: sha256:14b21632e9196ea31e22cd04001db1e725760ddc23ecfa4baebe645efa294eff
+Deleted: sha256:63603c22b1e7832f461a42d55fb8ee8f2a203bfb5609161a6a05300d103fd8fb
+Deleted: sha256:10950d1b0830c7995331ca1b2e6b1a86083840b6fc635ccbf48cea3081a4dc7d
+Deleted: sha256:d00fa4ee80487d714d0ee4eedd9d8cc841cd8487b86c0e02ed07f8691dce77bb
+Deleted: sha256:4027b160ac20d6964dfff3ec260864ba75357c00308bcc437a864f362298d148
+Deleted: sha256:96cd60cbf603380853612d53d49ba120c4cc996d76ce122f93be8ecd7a3321e6
+Deleted: sha256:dd04745b7bba1e9cfa1853cf869b3769f1bce0691218b5c3c959ea1cf75aa3d8
+Deleted: sha256:7b9f7706866832196605accc4b561f757fa5f8782fa1bfc2f17b48485174ef8c
+Deleted: sha256:5f0ea88061c54a8ffef054c4b7c6e74adae8f1dc87bb1ae5d8988d5d7754f0d9
+Deleted: sha256:22b5e990fc65d18dd0881438d4d4e4fc8988d3a985b99ef42e0bcf74692b11e5
+Deleted: sha256:25bdf0372c0bd9c4c384ab961fbdc39ffbc543e216469eda98597de4811e502e
+Deleted: sha256:ec0c28196aa618cdd3947ac815a526e3f720e0033afb314fac6244f523daf4f6
+Deleted: sha256:3860dd9ba839406d7e252d421ad1444cee382a5f1ce21196bf3a6e000195171d
+Untagged: mfahsold_web:local
+Deleted: sha256:b0e964d76c41a9d1737adf8427bab7e0e934bbb94044eb34829fb42b0354b3db
+Deleted: sha256:ea69dce1db56bbbedef2b7fe386fc25553479c9a90a1d18ddaf56b8c094efb93
+Untagged: pxltshirt_app:latest
+Deleted: sha256:0dced51a70321b27d619df9f996e5d80e6b5807f9a5885cc4aab2b1b0606099a
+Deleted: sha256:cf2158f97e6d472203ee7aef16052458324f86734082c1662e6806ff4bc0093c
+Deleted: sha256:ad1a31c8bfc0299b5e926e1b1e0712013f6611cc0d4e6a08f51e26e37219993f
+Untagged: pxltshirt_worker:latest
+Deleted: sha256:d3070a69e79a47ed9f98e06ee5f112024ccb81657170ae41971c2b3cc8bf5ae0
+Deleted: sha256:0220fcc2db7fdf906207b28caa3add4a299328234dda934460315f9d1c05c007
+Deleted: sha256:44ed483ea2a81c1506ffe71575ee2db1bde968b96a61393b78627f808a81db42
+Deleted: sha256:82ee7b0ebc21dce7607a945391b4e1be7cb38756b055404f23f3d08186794012
+Deleted: sha256:60b9ba3ffe062fec33a5b24f358462d72806569a0e37267d3076e0fb30b22b34
+Deleted: sha256:2e7d1909ab0cf19042a8ff4afcccb0e22ffe2b3896f623ef569bae568f13b9ee
+Deleted: sha256:78b1d8445ce7f35581cf3a2ec94586478e7db1d861dfc9f55bad151e10774678
+Deleted: sha256:6307e278d5728141b30a9d649b664e40cbcd00f20c04e3ac7d4b3fd4bdacfe86
+Deleted: sha256:eb00af5be892b62f55a71c9b3020ce2aa9532b071ac3caccd1bc43fbea0d97d7
+Deleted: sha256:1d8bc25743b3724b341451892d4c40c92800621812a7eda3591a07ca5c520204
+Deleted: sha256:630870330925344456798bbb1db873f39f0b29d9b77c2707983e5950dc370e9e
+Deleted: sha256:2baa3fa7b6e2a10b936936f81ae012f7e8afa4eb371075ede1bdf3bdbbec85bb
+Deleted: sha256:c18c935d3d828322289681f8445bdfe70d5ea95688fdca4b880f41df0f11f5a3
+Deleted: sha256:1b80f5c9a8af6c595b3f1bed551314264bcdd85abbf8699d4fc33c54e8e70645
+Deleted: sha256:849ea05cc197f11d17b0166c7c3b02ddeaf5be7b58979d197e1ab6e3c071bdee
+Deleted: sha256:9c573d91a4b312ac7efb424d722a80d631e7bd092e9cc913424b1ab83f3fc5cb
+Deleted: sha256:feb7ddec6aef7191a3c3771f908690aae8abf277f24a7e2ccca38465fdd3fef7
+Deleted: sha256:6d366a801610f8b3fd24038632d148e0f6844b6fe49db80a28bfede3deb0ec04
+Deleted: sha256:46a48087ccb81d8f52b0e7cfa08a5a235cec4cd2372499fc97881884a2998930
+Deleted: sha256:fa504e3a681a58afc7d6e93e0be7fd7cfc8780fe9f690e191b4929c4f9e0620f
+Deleted: sha256:30d3daa47be53bb68b55ff7e9cc33e0015f0ca52adf84efbc043f681d29a3ce3
+Deleted: sha256:949a88f56c3ec380408de7fede2071e557eaaa7a762098a7712f19e129e2dca6
+Deleted: sha256:98655387a5775977ac8ef71ba051f0032a3ba647bca5d5576d2495579fbe8c7e
+Deleted: sha256:691ed9b495d972ce9349b5aef0c71ab17e3db6ac01006722af0a55f038bc9f98
+Deleted: sha256:4568bc4eb1f24906333e02cc4e33929bfca812490e2080ac6d084cf886ad023f
+Deleted: sha256:d3bf72f78176615349bad04816bf40bfd2c3b85da4a5bc81f6ed8f95b23af539
+Deleted: sha256:41c7f7cb5b121e0ea661834c0f2e78d88ef7d95db9e6d764c3af43d7ed1e1939
+Deleted: sha256:389164969fb086bad77cf768208c7654f3740a4dd0d0fcc1567b162504e167f6
+Deleted: sha256:52eba3732515789e36de28f36b360f36c2e39fb41b1303eeb28c128e188081f4
+Deleted: sha256:31733b2c87dbdcce95cfcabed844d34bb3780c7828f63f708e6e8b89eb22b8af
+Deleted: sha256:300c68d846fbc6a7a8783f3ed8871d7e2489301ad1cd4fb5d6855983e5650dd9
+Deleted: sha256:602f1043f4ee4cbfc18c9f97c701052616cafacdfef82f7273a02986a3209f91
+Deleted: sha256:580ab3cf61025b01dcc93af19c0c71fb24ba252b4766350acf6e8cf2a4456573
+Deleted: sha256:0dcfc5d2154b499f399b42073ceb70f50a75db9f776611c188612f246e89e6ba
+Untagged: postgres:15-alpine
+Untagged: postgres@sha256:b3968e348b48f1198cc6de6611d055dbad91cd561b7990c406c3fc28d7095b21
+Deleted: sha256:36a937f48ac758aef4bb5254440933c81fc970f6dbf9f96b87542b4dda7e7b6b
+Deleted: sha256:5a41bbebc705b454e8f7fbac089fb6f44888822d065ab408eca0184aabf41453
+Deleted: sha256:4f7c2f7571f24f547256abafe11e6cb6d87c5c419e5314e3b3033af97fc7d267
+Deleted: sha256:526427b1a7d632a63ec9b8a4ce91ea41fba557ce4bd60025fe709539d62aac73
+Deleted: sha256:ba8658860f56697c06ba4753c84790d2983fc78a05a378345c5912aa5a1bfe7b
+Deleted: sha256:7f32a00b099de56f91c74a4308a350c2c6df323f45a6d4797769f66d3802a32c
+Deleted: sha256:52301f09a6f9848d022ac15ec673f65b683499050528d783e292f8808e05b217
+Deleted: sha256:6935d0789d13e6abff7d61225d8a5d6ef997c8ef5212bd7930d64d99859fb463
+Deleted: sha256:f91999bb5023182361ffc9956e113aad31396c3d49cd7f3060a48bf499ddfb51
+Deleted: sha256:ef92c0afaf39e56e4f1d86062593fd369be3f0c2fd7ac1547548885d049148ea
+Deleted: sha256:dc13049aaf9e5578a148163fef75c00a29eb2ee5438d26d3e34c88fb28113eda
+Untagged: moby/buildkit:buildx-stable-1
+Untagged: moby/buildkit@sha256:de10faf919fc71ba4eb1dd7bd6449566d012b0c9436b1c61bfee21d621b009aa
+Deleted: sha256:fe0990fb85c4586aaa94e599905b75a2676664f065f29bea67ebcd5b2fe88acb
+Deleted: sha256:6b35fb8a20fabcd75edb73ef7e64287ac2340b946fdca250bd85cf9c9d895805
+Deleted: sha256:28ebba3f243ca70ea1bfea1888fcc525f3e5b31f61f3b99b658408177e9a7552
+Deleted: sha256:8a9fd6f1cfd21858d5ddefad03aa9398357d31dedc4b2dc1b99df69c7c0bdba3
+Deleted: sha256:55f26261952873ad233f32c6ab93ad7fdb95a868f819a24888e5714bbc05f0de
+Untagged: redis:alpine
+Untagged: redis@sha256:6cbef353e480a8a6e7f10ec545f13d7d3fa85a212cdcc5ffaf5a1c818b9d3798
+Deleted: sha256:778c3ea605c2c786ad6f7b9efe50c065903b1b4c7a4f5b2c6d76507b01402470
+Deleted: sha256:25086003984e6d4b3d1d14a3385bb3818a0f98b4fbd243e1e0d6973bb77e3bca
+Deleted: sha256:57c5c1e58f1b717c7427993004133c4fc60f760b7a774c9db824fb5d4f84d405
+Deleted: sha256:7c85c79efd57a69147a19fec59e0bffdc586ac5214107f43dc5ba606c0ef590c
+Deleted: sha256:04a8d9c54ec697488c326c1220c23adf5b26a87906182a9301a9539f9eec154e
+Deleted: sha256:2a705665535c2ed8f4e3501c302159f6552a0e740cfb4e1b087fed40b2d046eb
+Deleted: sha256:fc653158f678eed120adfcfedf748f77faa35801fe75abf50f5c73cc6eff5387
+Deleted: sha256:256f393e029fa2063d8c93720da36a74a032bed3355a2bc3e313ad12f8bde9d1
+Untagged: moby/buildkit@sha256:79cc6476ab1a3371c9afd8b44e7c55610057c43e18d9b39b68e2b0c2475cc1b6
+Deleted: sha256:9403964920cf47f1485e730dd88257e2cb810832909c58c0e6c49e7e99d7a68e
+Deleted: sha256:c79ad017385092eea7fa08fdf78ce61c64ff594f47f393208a4ba1ed1cbb0455
+Deleted: sha256:8dfd8df5e56c35ac6991e58bb863633fecaa66eb2ab81683741f7d8804943238
+Deleted: sha256:4528a8457e650e271aae560691ded3631a08f2a45f8029a9c377b715ff2443d7
+Deleted: sha256:d171eac01b01dcbf9574f5bc7fee8101402c2dfcd1572de8804b95c302051a32
+Untagged: moby/buildkit@sha256:6eceb8971ce4fceb3daca562832642706238b7eea72941fcf9896c93c3c4a53e
+Deleted: sha256:ea1737f76f8c276e68138fdd053eb06a2c09704fa4a7a843db7801ba705e1f70
+Deleted: sha256:86d5e4a45b6beaf99816f8cc984a8534583ccd1cc71d087e7f8b11aab9882113
+Deleted: sha256:42613692962b7ed2f9796bdf793a3ada5539931450a5d2e762b05c69ac51d563
+Deleted: sha256:894b7a5949f4f8f934bcd2c26cde8779c90add58a0a8d7ac22f8eba7e721084b
+Deleted: sha256:8ca0d44086589c856924011a94f1e68747849b3a834c2738b0dd1d59e66e147d
+Deleted: sha256:418dccb7d85a63a6aa574439840f7a6fa6fd2321b3e2394568a317735e867d35
+Untagged: registry:2
+Untagged: registry@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+Deleted: sha256:26b2eb03618e749084668eaff68cff8f81dda12d06ac641be7a6398b82a6f25b
+Deleted: sha256:d0d58372b64cbe0bd8c1300a76f4a2a29ceac9c24878064778170f3cc6b6958c
+Deleted: sha256:ad7b5fa2063c245cce8b9b07820829f1c394651e3b73b6966866f2dacf36bdda
+Deleted: sha256:78eca7e96340d3410d2e4292098c1e496976add50025c9a6e6e45617397cb19c
+Deleted: sha256:d0983639fe984f22d91f298ea9594c0fffe62210427db91fa891b83b92dd6b84
+Deleted: sha256:f44f286046d9443b2aeb895c0e1f4e688698247427bca4d15112c8e3432a803e
+[INFO] Pruning Docker system...
+Deleted Networks:
+pxltshirt_default
+montage-ai_default
+kind
+fluxibri_core_default
+
+Deleted Volumes:
+f6ce94d96fb57ce96e8d2c1ea351d954eb504bf00e09bef9d68bbbb6cb84dd12
+55a21517cd9ca4691cd79481f4419ef6b8b8ff613118edb9af6a483b5e3e69c7
+4932c7e796310aa78a3f83919401215fdf69cda749147bce55a5dec881baa04e
+599def0d73fa617b2d4c936df1b0565a55af3199645c1b023cd8e9e19147afbe
+4aeb750899661d27b22abda8519bde0f2e4cccb29c46dd1b16174a17363fc799
+98e1d4d082f76efd812cd1f4e2dc69548aeb40e846c42fa868348e2141678b1e
+8805499f37d78d66b3a56796f2ba254ce943ac927f9fab5d68b2ca2c3938a700
+b49d5552fb7085a2004d2a685c6f7c48dfd6c2e7dafdaf54b2601f3b524e45cf
+b9cf3c140b5b542aebb33a4527a7d77ba57ef9c1cdbf9a4ac8cf2043838ee2ef
+f2a4f265ae4d744c315786e89b3f25e7000d98c01ea5bd35128afd6c2a841d64
+1eb23a472bb966f74209ea82ea178dbd4e02d0d29bc50dd8d9cefb5013959ce2
+73c8e0cdb062c7c973d3b036ae0c5c5f0472e3ca97db161316b83c097c8f8156
+a6167e1f2369fe4d518c9b96e04d0dad3f8524806fe9e3a08c5e6b96a8585dbb
+10fb83157381421bcf99e2b4fddf980f8fe7a9f498cf0c4b76cb8013fa9c75a4
+239619d90240b520e979dec112b002ff72f41ef1b9d5b4b6ca79cd2d5194088b
+2678ea247cd54e08b806c24afbf1475f466b75b3c31fed4531dd74a014ea508b
+e593268101e1331fcea08bdc669958b4a2bd55e1b569e68e43a80ec7689d27c1
+2e2eb8ada778cec8b2c8a5a0c98a3c4e7e0ec26a8180ca1253728c07b7ce3855
+9055a9519c1d3fc9fd17c1ac14f8ed02f03b96a6444cfd592c8d7c22745f03a3
+9147342c355b29b85d4e59fd4ab37112d84fac4c9d3302df7bc4368b6b25707a
+
+Deleted Images:
+untagged: 127.0.0.1:5000/montage-ai@sha256:7a644572a6b853e080baa9c374af9f86b3d749a9bc4625f0af89c643323fab69
+untagged: 192.168.1.37:5000/montage-ai:latest
+deleted: sha256:571f5ebeed0b24d5f3aaf9a5545a5cb3a937f9ad03151b6342472a0479c72ae8
+untagged: 192.168.1.12:5000/pxltshirt-worker@sha256:2f090c712be83d6deaeba6d919b81bfeb567592014f8fbda0d87c1fe41b3a74b
+untagged: pxltshirt-worker:latest
+deleted: sha256:a87a0ffe24b76217ecbedae0b7bd496cc1724ec00d15fa676e77fa53d4584e84
+untagged: 192.168.1.12:5000/pxltshirt@sha256:5d5a7877e8b5cad56ca87858950e9e48983187c0a9dd51e666574ee497f9181b
+untagged: pxltshirt:test
+deleted: sha256:baf0a1812b7f092833a0f1709bfb55f5768e83994fafa284bfc51e4276e3ecaa
+untagged: 192.168.1.12:5000/pxltshirt@sha256:9c53ad2d4cb291ccb7ebfe92906ec0dd6eceb14027eebae8b3275558544a2964
+untagged: pxltshirt:latest
+deleted: sha256:3741a5ae8943b08e5b232aab0ebefce6e49d039a3a82277470424acc350c5b15
+untagged: 127.0.0.1:5000/montage-ai:latest
+untagged: 127.0.0.1:5000/montage-ai@sha256:d2bf320c4fdaad934b4108c3155df28785746cd7920495a28410630cef4de4bc
+untagged: 192.168.1.12:5000/montage-ai@sha256:d2bf320c4fdaad934b4108c3155df28785746cd7920495a28410630cef4de4bc
+untagged: registry.registry.svc.cluster.local:5000/montage-ai:latest
+deleted: sha256:4a1a26a04aa952d948b40ab1db4712d9f5abead0075f6c9aaa9d8b4250a59c96
+

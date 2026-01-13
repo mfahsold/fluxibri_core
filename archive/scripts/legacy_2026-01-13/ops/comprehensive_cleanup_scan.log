@@ -1,0 +1,189 @@
+╔══════════════════════════════════════════════════════════╗
+║  Comprehensive Cluster Cleanup
+║  Finding orphaned resources and old artifacts
+╚══════════════════════════════════════════════════════════╝
+
+[⚠] DRY RUN MODE - No changes will be made
+
+[PHASE 1] Pod Cleanup
+────────────────────────────────────────────────────────────
+[ACTION] Finding failed pods...
+[ACTION] Finding pods in Unknown state...
+[ACTION] Finding evicted pods...
+[ACTION] Finding old completed pods (>7 days)...
+
+[PHASE 2] Job & CronJob Cleanup
+────────────────────────────────────────────────────────────
+[ACTION] Finding completed jobs...
+[ACTION] Finding failed jobs (>1 day)...
+
+[PHASE 3] Orphaned PVC Detection
+────────────────────────────────────────────────────────────
+[ACTION] Finding PVCs not mounted by any pod...
+[⚠] Orphaned PVC: headscale/headscale-data-pvc (5Gi)
+[⚠] Orphaned PVC: headscale/headscale-db-pvc (10Gi)
+[⚠] Orphaned PVC: kubeai-system/axera-models (20Gi)
+[⚠] Orphaned PVC: kubeai-system/comfyui-data (10Gi)
+[⚠] Orphaned PVC: kubeai-system/letta-data (10Gi)
+[⚠] Orphaned PVC: kubeai-system/open-webui-data (10Gi)
+[⚠] Orphaned PVC: kubeai-system/postgres-n8n-pvc (5Gi)
+[⚠] Orphaned PVC: monitoring/kube-prometheus-stack-grafana (5Gi)
+[⚠] Orphaned PVC: monitoring/prometheus-monitoring-kube-prometheus-prometheus-db-prometheus-monitoring-kube-prometheus-prometheus-0 (20Gi)
+[⚠] Orphaned PVC: registry/registry-data (50Gi)
+[⚠] Orphaned PVC: tekton-pipelines/build-workspace-pvc (5Gi)
+[⚠] Orphaned PVC: zrok/zrok-data (1Gi)
+
+[PHASE 4] Unused ConfigMaps & Secrets
+────────────────────────────────────────────────────────────
+[ACTION] Finding unused ConfigMaps...
+[INFO] Unused ConfigMap: cert-manager/cert-manager (created: 2025-11-22T12:34:23Z)
+[INFO] Unused ConfigMap: cert-manager/cert-manager-webhook (created: 2025-11-22T12:34:23Z)
+[INFO] Unused ConfigMap: default/searxng-config (created: 2025-11-22T13:25:27Z)
+[INFO] Unused ConfigMap: headscale/headscale-acl (created: 2025-11-28T10:30:40Z)
+[INFO] Unused ConfigMap: headscale/headscale-config (created: 2025-11-28T10:30:40Z)
+[INFO] Unused ConfigMap: kube-system/chart-content-traefik (created: 2025-11-22T11:45:13Z)
+[INFO] Unused ConfigMap: kube-system/chart-content-traefik-crd (created: 2025-11-22T11:45:13Z)
+[INFO] Unused ConfigMap: kube-system/cluster-dns (created: 2025-11-22T11:45:10Z)
+[INFO] Unused ConfigMap: kube-system/extension-apiserver-authentication (created: 2025-11-22T11:45:07Z)
+[INFO] Unused ConfigMap: kube-system/kube-apiserver-legacy-service-account-token-tracking (created: 2025-11-22T11:45:07Z)
+[INFO] Unused ConfigMap: kubeai-system/exo-node-patch (created: 2025-12-19T23:07:46Z)
+[INFO] Unused ConfigMap: kubeai-system/kubeai-autoscaler-state (created: 2025-12-16T21:45:11Z)
+[INFO] Unused ConfigMap: kubeai-system/kubeai-config (created: 2025-12-16T21:45:11Z)
+[INFO] Unused ConfigMap: kubeai-system/n8n-config (created: 2025-12-17T16:54:18Z)
+[INFO] Unused ConfigMap: kubeai-system/splash-screen-html (created: 2025-12-19T10:11:13Z)
+[INFO] Unused ConfigMap: monitoring/exo-cluster-dashboard (created: 2025-12-19T16:41:35Z)
+[INFO] Unused ConfigMap: monitoring/fluxibri-grafana-dashboard (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/fluxibri-grafana-datasource (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/grafana-import-script (created: 2025-12-19T17:41:35Z)
+[INFO] Unused ConfigMap: monitoring/inference-benchmarks-dashboard (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-cluster-total (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-grafana (created: 2025-11-22T13:11:26Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-grafana-config-dashboards (created: 2025-11-22T13:11:26Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-grafana-datasource (created: 2025-11-22T13:11:26Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-grafana-overview (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-coredns (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-resources-cluster (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-resources-multicluster (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-resources-namespace (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-resources-node (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-resources-pod (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-resources-workload (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-k8s-resources-workloads-namespace (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-kubelet (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-namespace-by-pod (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-namespace-by-workload (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-node-cluster-rsrc-use (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-node-rsrc-use (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-nodes (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-nodes-aix (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-nodes-darwin (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-persistentvolumesusage (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-pod-total (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-prometheus (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/kube-prometheus-stack-workload-total (created: 2025-11-22T13:13:29Z)
+[INFO] Unused ConfigMap: monitoring/monitoring-kube-prometheus-grafana-datasource (created: 2025-12-19T18:14:22Z)
+[INFO] Unused ConfigMap: monitoring/node-resources-dashboard (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/orchestrator-health-dashboard (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/pod-monitoring-dashboard (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/redis-backend-dashboard (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/retriever-performance-dashboard (created: 2025-11-22T12:33:43Z)
+[INFO] Unused ConfigMap: monitoring/vllm-sota-dashboard (created: 2025-12-19T17:41:53Z)
+[INFO] Unused ConfigMap: netbird-system/netbird-management-config (created: 2025-12-19T10:38:34Z)
+[INFO] Unused ConfigMap: registry/local-registry-ca (created: 2025-12-02T17:40:21Z)
+[INFO] Unused ConfigMap: registry/registry-config (created: 2025-12-01T20:14:21Z)
+[INFO] Unused ConfigMap: registry/registry-config-files (created: 2025-12-01T20:26:16Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/bundleresolver-config (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/cluster-resolver-config (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/config-leader-election-resolvers (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/config-logging (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/config-observability (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/git-resolver-config (created: 2025-12-19T20:54:48Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/http-resolver-config (created: 2025-12-19T20:54:48Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/hubresolver-config (created: 2025-12-19T20:54:48Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/resolver-cache-config (created: 2025-12-19T20:54:49Z)
+[INFO] Unused ConfigMap: tekton-pipelines-resolvers/resolvers-feature-flags (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-defaults (created: 2025-12-03T12:12:21Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-events (created: 2025-12-03T12:12:21Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-leader-election-controller (created: 2025-12-03T12:12:21Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-leader-election-events (created: 2025-12-03T12:12:21Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-leader-election-webhook (created: 2025-12-03T12:12:21Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-observability (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-spire (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-tracing (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines/config-wait-exponential-backoff (created: 2025-12-03T12:12:22Z)
+[INFO] Unused ConfigMap: tekton-pipelines/feature-flags (created: 2025-12-03T12:12:21Z)
+[INFO] Unused ConfigMap: tekton-pipelines/pipelines-info (created: 2025-12-03T12:12:21Z)
+[INFO] Unused ConfigMap: zrok/zrok-multi-share-script (created: 2025-12-19T10:42:16Z)
+
+[PHASE 5] Container Runtime Cleanup
+────────────────────────────────────────────────────────────
+[ACTION] Checking node 192.168.1.157...
+[INFO]   → 192.168.1.157: 13 container images
+[INFO]   → 192.168.1.157: 9 pod directories
+[ACTION] Checking node 192.168.1.16...
+[INFO]   → 192.168.1.16: 84 container images
+[INFO]   → 192.168.1.16: 12 pod directories
+[ACTION] Checking node 192.168.1.237...
+[INFO]   → 192.168.1.237: 10 container images
+[INFO]   → 192.168.1.237: 7 pod directories
+[ACTION] Checking node 192.168.1.37...
+[INFO]   → 192.168.1.37: 7 container images
+[INFO]   → 192.168.1.37: 7 pod directories
+[ACTION] Checking node 192.168.1.15...
+[INFO]   → 192.168.1.15: 32 container images
+[INFO]   → 192.168.1.15: 9 pod directories
+[ACTION] Checking node 192.168.1.17...
+[INFO]   → 192.168.1.17: 30 container images
+[INFO]   → 192.168.1.17: 7 pod directories
+[ACTION] Checking node 192.168.1.12...
+[INFO]   → 192.168.1.12: 48 container images
+[INFO]   → 192.168.1.12: 16 pod directories
+
+[PHASE 6] Orphaned Pod Directories
+────────────────────────────────────────────────────────────
+[ACTION] Finding orphaned pod directories on nodes...
+[ACTION] Checking 192.168.1.157...
+[✓]   → No orphaned directories on 192.168.1.157
+[ACTION] Checking 192.168.1.16...
+[✓]   → No orphaned directories on 192.168.1.16
+[ACTION] Checking 192.168.1.237...
+[✓]   → No orphaned directories on 192.168.1.237
+[ACTION] Checking 192.168.1.37...
+[✓]   → No orphaned directories on 192.168.1.37
+[ACTION] Checking 192.168.1.15...
+[✓]   → No orphaned directories on 192.168.1.15
+[ACTION] Checking 192.168.1.17...
+[✓]   → No orphaned directories on 192.168.1.17
+[ACTION] Checking 192.168.1.12...
+[✓]   → No orphaned directories on 192.168.1.12
+
+[PHASE 7] Dangling Volume Mounts
+────────────────────────────────────────────────────────────
+[ACTION] Checking dangling mounts on 192.168.1.157...
+[ACTION] Checking dangling mounts on 192.168.1.16...
+[ACTION] Checking dangling mounts on 192.168.1.237...
+[ACTION] Checking dangling mounts on 192.168.1.37...
+[ACTION] Checking dangling mounts on 192.168.1.15...
+[ACTION] Checking dangling mounts on 192.168.1.17...
+[ACTION] Checking dangling mounts on 192.168.1.12...
+
+╔══════════════════════════════════════════════════════════╗
+║  Cleanup Summary
+╚══════════════════════════════════════════════════════════╝
+
+[INFO] Current cluster state:
+  Pods:
+     12     0/1
+     39     1/1
+      8     2/2
+      1     3/3
+  PVCs:
+    Total: 16
+  Jobs:
+No resources found
+    Total: 0
+
+[✓] Cleanup scan complete!
+
+[INFO] To execute cleanup, run:
+[INFO]   DRY_RUN=false bash comprehensive-cleanup.sh

@@ -1,0 +1,12 @@
+[INFO] ╔════════════════════════════════════════════════════════╗
+[INFO] ║  Deep Cleanup Scan - Orphaned Files & Waste
+[INFO] ╚════════════════════════════════════════════════════════╝
+
+
+[INFO] ═══════════════════════════════════════════════════════
+[INFO]   Deep Scan: 192.168.1.37 (codeai)
+[INFO] ═══════════════════════════════════════════════════════
+[ACTION] Disk usage overview...
+/dev/mapper/ubuntu--vg-ubuntu--lv  466G  319G  123G  73% /
+
+[ACTION] Large directories (>1GB)...

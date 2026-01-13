@@ -1,0 +1,144 @@
+╔═════════════════════════════════════════════════════════════╗
+║  COMPREHENSIVE CLUSTER BENCHMARK SUITE                     ║
+║  (After cleanup & optimization)                            ║
+╚═════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════
+  NODE: 192.168.1.37 (Worker-x86)
+═══════════════════════════════════════════════════════════
+
+[1/4] CPU Performance (30s max-prime test)...
+╔═════════════════════════════════════════════════════════════╗
+║  COMPREHENSIVE CLUSTER BENCHMARK SUITE                     ║
+║  (After cleanup & optimization)                            ║
+╚═════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════
+  NODE: 192.168.1.37 (Worker-x86)
+═══════════════════════════════════════════════════════════
+
+[1/4] CPU Performance (30s max-prime test)...
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+    total time:                          10.0013s
+         min:                                    2.26
+         avg:                                    2.97
+         max:                                   12.88
+    events (avg/stddev):           3366.0000/0.00
+    execution time (avg/stddev):   9.9955/0.00
+[2/4] Memory Performance (read/write)...
+  total size: 2048MiB
+    total time:                          0.1462s
+    total number of events:              2048
+[3/4] Disk I/O Performance...
+  ✓ I/O test complete
+[4/4] Network Latency...
+rtt min/avg/max/mdev = 5.243/6.085/6.696/0.615 ms
+
+
+═══════════════════════════════════════════════════════════
+  NODE: 192.168.1.237 (ThinkPad-x86)
+═══════════════════════════════════════════════════════════
+
+[1/4] CPU Performance (30s max-prime test)...
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+    total time:                          10.0023s
+         min:                                    0.24
+         avg:                                    0.24
+         max:                                    0.49
+    events (avg/stddev):           41775.0000/0.00
+    execution time (avg/stddev):   9.9965/0.00
+[2/4] Memory Performance (read/write)...
+  total size: 2048MiB
+    total time:                          0.0553s
+    total number of events:              2048
+[3/4] Disk I/O Performance...
+  ✓ I/O test complete
+[4/4] Network Latency...
+rtt min/avg/max/mdev = 4.910/5.910/6.526/0.713 ms
+
+
+═══════════════════════════════════════════════════════════
+  NODE: 192.168.1.157 (esprimo-x86)
+═══════════════════════════════════════════════════════════
+
+[1/4] CPU Performance (30s max-prime test)...
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+    total time:                          10.0015s
+         min:                                    2.14
+         avg:                                    2.22
+         max:                                    4.30
+    events (avg/stddev):           4500.0000/0.00
+    execution time (avg/stddev):   10.0005/0.00
+[2/4] Memory Performance (read/write)...
+  total size: 2048MiB
+    total time:                          0.1050s
+    total number of events:              2048
+[3/4] Disk I/O Performance...
+  ✓ I/O test complete
+[4/4] Network Latency...
+rtt min/avg/max/mdev = 4.001/4.577/4.866/0.407 ms
+
+
+═══════════════════════════════════════════════════════════
+  NODE: 192.168.1.16 (GPU-Station)
+═══════════════════════════════════════════════════════════
+
+[1/4] CPU Performance (30s max-prime test)...
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+    total time:                          10.0003s
+         min:                                    0.43
+         avg:                                    0.44
+         max:                                    0.66
+    events (avg/stddev):           22980.0000/0.00
+    execution time (avg/stddev):   9.9985/0.00
+[2/4] Memory Performance (read/write)...
+  total size: 2048MiB
+    total time:                          0.0509s
+    total number of events:              2048
+[3/4] Disk I/O Performance...
+  ✓ I/O test complete
+[4/4] Network Latency...
+rtt min/avg/max/mdev = 5.086/5.222/5.480/0.182 ms
+
+
+═══════════════════════════════════════════════════════════
+  NODE: 192.168.1.17 (RPi5-Worker)
+═══════════════════════════════════════════════════════════
+
+[1/4] CPU Performance (30s max-prime test)...
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+    total time:                          10.0001s
+         min:                                    0.98
+         avg:                                    0.99
+         max:                                    2.64
+    events (avg/stddev):           10148.0000/0.00
+    execution time (avg/stddev):   9.9979/0.00
+[2/4] Memory Performance (read/write)...
+  total size: 2048MiB
+    total time:                          0.1682s
+    total number of events:              2048
+[3/4] Disk I/O Performance...
+  ✓ I/O test complete
+[4/4] Network Latency...
+rtt min/avg/max/mdev = 3.899/5.562/7.594/1.530 ms
+
+
+═══════════════════════════════════════════════════════════
+  NODE: 192.168.1.15 (Jetson-ARM)
+═══════════════════════════════════════════════════════════
+
+[1/4] CPU Performance (30s max-prime test)...
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+This system has been minimized by removing packages and content that are
+To restore this content, you can run the 'unminimize' command.
+    total time:                          10.0009s
+         min:                                    1.51
+         avg:                                    1.52
+         max:                                    1.56
+    events (avg/stddev):           6592.0000/0.00
+    execution time (avg/stddev):   9.9988/0.00
+[2/4] Memory Performance (read/write)...
+  total size: 2048MiB
+    total time:                          0.1697s
+    total number of events:              2048
+[3/4] Disk I/O Performance...

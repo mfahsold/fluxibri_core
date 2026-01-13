@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+exec ffmpeg -loglevel error -nostdin \
+    -f lavfi -i color=c=white:s=2x2:d=0.01 \
+    -frames:v 1 -vcodec png -f image2pipe - 2>/dev/null

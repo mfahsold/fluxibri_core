@@ -1,0 +1,155 @@
+🔨 Building GPU-optimized Exo image...
+   Registry: 192.168.1.12:5000
+   Image: fluxibri/exo-gpu:latest
+   Platforms: linux/amd64,linux/arm64
+   Dockerfile: Dockerfile.exo-gpu-multiarch
+#0 building with "insecure-multiarch" instance using docker-container driver
+
+#1 [internal] load build definition from Dockerfile.exo-gpu-multiarch
+#1 transferring dockerfile: 4.48kB done
+#1 DONE 0.0s
+
+#2 [linux/amd64 internal] load metadata for docker.io/library/python:3.13-slim
+#2 ...
+
+#3 [linux/arm64 internal] load metadata for docker.io/library/python:3.13-slim
+#3 DONE 0.8s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 1.51kB done
+#4 DONE 0.0s
+
+#2 [linux/amd64 internal] load metadata for docker.io/library/python:3.13-slim
+#2 DONE 0.8s
+
+#5 [linux/arm64 base 1/6] FROM docker.io/library/python:3.13-slim@sha256:1f3781f578e17958f55ada96c0a827bf279a11e10d6a458ecb8bde667afbb669
+#5 resolve docker.io/library/python:3.13-slim@sha256:1f3781f578e17958f55ada96c0a827bf279a11e10d6a458ecb8bde667afbb669 done
+#5 DONE 0.0s
+
+#6 [linux/amd64 base 1/6] FROM docker.io/library/python:3.13-slim@sha256:1f3781f578e17958f55ada96c0a827bf279a11e10d6a458ecb8bde667afbb669
+#6 resolve docker.io/library/python:3.13-slim@sha256:1f3781f578e17958f55ada96c0a827bf279a11e10d6a458ecb8bde667afbb669 done
+#6 DONE 0.0s
+
+#7 [linux/amd64 base 4/6] RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
+#7 CACHED
+
+#8 [linux/amd64 base 2/6] WORKDIR /app
+#8 CACHED
+
+#9 [linux/amd64 base 5/6] RUN --mount=type=cache,target=/root/.cache/pip     pip install --upgrade pip
+#9 CACHED
+
+#10 [linux/amd64 final 1/4] RUN --mount=type=cache,target=/root/.cache/pip     pip install     "mlx[cpu]>=0.30.1"     "mlx-lm>=0.28.3"     "tiktoken>=0.12.0"
+#10 CACHED
+
+#11 [linux/amd64 amd64-gpu 1/1] RUN --mount=type=cache,target=/root/.cache/pip     pip install torch torchvision --index-url https://download.pytorch.org/whl/rocm6.2
+#11 CACHED
+
+#12 [linux/amd64 base 6/6] RUN --mount=type=cache,target=/root/.cache/pip     pip install         aiohttp==3.11.11         tqdm>=4.67.1         pillow>=11.1.0         numpy>=2.2.2         jinja2>=3.1.5         requests>=2.32.3         pydantic-settings>=2.8.1         colorama>=0.4.6         safetensors>=0.5.4         greenlet>=3.2.4         huggingface-hub>=0.33.4         psutil>=7.0.0         loguru>=0.7.3         textual>=5.3.0         anyio==4.11.0         bidict>=0.23.1         transformers         accelerate         peft         tinygrad         fastapi         uvicorn         pydantic
+#12 CACHED
+
+#13 [linux/amd64 base 3/6] RUN apt-get update && apt-get install -y --no-install-recommends     git ca-certificates curl build-essential &&     rm -rf /var/lib/apt/lists/*
+#13 CACHED
+
+#14 [linux/amd64 final 2/4] RUN mkdir -p /encodings &&     python -c "import urllib.request; urllib.request.urlretrieve('https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken', '/encodings/o200k_base.tiktoken')"
+#14 CACHED
+
+#15 [linux/arm64 base 6/6] RUN --mount=type=cache,target=/root/.cache/pip     pip install         aiohttp==3.11.11         tqdm>=4.67.1         pillow>=11.1.0         numpy>=2.2.2         jinja2>=3.1.5         requests>=2.32.3         pydantic-settings>=2.8.1         colorama>=0.4.6         safetensors>=0.5.4         greenlet>=3.2.4         huggingface-hub>=0.33.4         psutil>=7.0.0         loguru>=0.7.3         textual>=5.3.0         anyio==4.11.0         bidict>=0.23.1         transformers         accelerate         peft         tinygrad         fastapi         uvicorn         pydantic
+#15 CACHED
+
+#16 [linux/arm64 base 2/6] WORKDIR /app
+#16 CACHED
+
+#17 [linux/arm64 base 3/6] RUN apt-get update && apt-get install -y --no-install-recommends     git ca-certificates curl build-essential &&     rm -rf /var/lib/apt/lists/*
+#17 CACHED
+
+#18 [linux/arm64 arm64-gpu 1/1] RUN --mount=type=cache,target=/root/.cache/pip     pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+#18 CACHED
+
+#19 [linux/arm64 base 5/6] RUN --mount=type=cache,target=/root/.cache/pip     pip install --upgrade pip
+#19 CACHED
+
+#20 [linux/arm64 base 4/6] RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
+#20 CACHED
+
+#21 [linux/arm64 final 1/4] RUN --mount=type=cache,target=/root/.cache/pip     pip install     "mlx[cpu]>=0.30.1"     "mlx-lm>=0.28.3"     "tiktoken>=0.12.0"
+#21 CACHED
+
+#22 [linux/arm64 final 2/4] RUN mkdir -p /encodings &&     python -c "import urllib.request; urllib.request.urlretrieve('https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken', '/encodings/o200k_base.tiktoken')"
+#22 CACHED
+
+#23 [linux/arm64 final 3/4] RUN --mount=type=cache,target=/root/.cache/pip     cd /app &&     pip install -e . --no-build-isolation 2>&1 | tail -20
+#23 0.330     ^
+#23 0.330   File "/usr/local/lib/python3.13/site-packages/pip/_internal/distributions/sdist.py", line 59, in prepare_distribution_metadata
+#23 0.330     self.req.editable_sanity_check()
+#23 0.330     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+#23 0.330   File "/usr/local/lib/python3.13/site-packages/pip/_internal/req/req_install.py", line 501, in editable_sanity_check
+#23 0.330     if self.editable and not self.supports_pyproject_editable:
+#23 0.330                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+#23 0.330   File "/usr/local/lib/python3.13/functools.py", line 1025, in __get__
+#23 0.330     val = self.func(instance)
+#23 0.330   File "/usr/local/lib/python3.13/site-packages/pip/_internal/req/req_install.py", line 237, in supports_pyproject_editable
+#23 0.330     return "build_editable" in self.pep517_backend._supported_features()
+#23 0.330                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+#23 0.330   File "/usr/local/lib/python3.13/site-packages/pip/_vendor/pyproject_hooks/_impl.py", line 180, in _supported_features
+#23 0.330     return self._call_hook("_supported_features", {})
+#23 0.330            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+#23 0.330   File "/usr/local/lib/python3.13/site-packages/pip/_vendor/pyproject_hooks/_impl.py", line 402, in _call_hook
+#23 0.330     raise BackendUnavailable(
+#23 0.330     ...<4 lines>...
+#23 0.330     )
+#23 0.330 pip._vendor.pyproject_hooks._impl.BackendUnavailable: Cannot import 'uv_build'
+#23 DONE 0.3s
+
+#24 [linux/arm64 final 4/4] RUN python - <<'PY'
+#24 0.048 Multiprocessing context fix applied
+#24 DONE 0.1s
+
+#25 [linux/amd64 final 3/4] RUN --mount=type=cache,target=/root/.cache/pip     cd /app &&     pip install -e . --no-build-isolation 2>&1 | tail -20
+#25 3.233     ^
+#25 3.233   File "/usr/local/lib/python3.13/site-packages/pip/_internal/distributions/sdist.py", line 59, in prepare_distribution_metadata
+#25 3.233     self.req.editable_sanity_check()
+#25 3.233     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+#25 3.233   File "/usr/local/lib/python3.13/site-packages/pip/_internal/req/req_install.py", line 501, in editable_sanity_check
+#25 3.233     if self.editable and not self.supports_pyproject_editable:
+#25 3.233                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+#25 3.233   File "/usr/local/lib/python3.13/functools.py", line 1025, in __get__
+#25 3.233     val = self.func(instance)
+#25 3.233   File "/usr/local/lib/python3.13/site-packages/pip/_internal/req/req_install.py", line 237, in supports_pyproject_editable
+#25 3.233     return "build_editable" in self.pep517_backend._supported_features()
+#25 3.233                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+#25 3.233   File "/usr/local/lib/python3.13/site-packages/pip/_vendor/pyproject_hooks/_impl.py", line 180, in _supported_features
+#25 3.233     return self._call_hook("_supported_features", {})
+#25 3.233            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+#25 3.233   File "/usr/local/lib/python3.13/site-packages/pip/_vendor/pyproject_hooks/_impl.py", line 402, in _call_hook
+#25 3.233     raise BackendUnavailable(
+#25 3.233     ...<4 lines>...
+#25 3.233     )
+#25 3.233 pip._vendor.pyproject_hooks._impl.BackendUnavailable: Cannot import 'uv_build'
+#25 DONE 3.3s
+
+#26 [linux/amd64 final 4/4] RUN python - <<'PY'
+#26 0.353 Multiprocessing context fix applied
+#26 DONE 0.4s
+
+#27 exporting to image
+#27 exporting layers
+#27 exporting layers 162.4s done
+#27 exporting manifest sha256:9317caf31816fc422adfdd74e333605c8dbe57e79c3dcf3e74ae2484007cf9d3 done
+#27 exporting config sha256:77418689c1c6ec14b94f0464a288feed6e70f5766d09ed9e863c1d9766993163 done
+#27 exporting attestation manifest sha256:913891ce22441e186040074d787a0d694d190bf21fa57017ae4fb281d8a39efb done
+#27 exporting manifest sha256:b7bab365ea0333bce79b2f815c0fdb5ad777867f51a5fbe68087e06c5f4ee4cf done
+#27 exporting config sha256:827f968498aefd7b3f1d0022738238399e20ae9482ef33d7641497e6c0d7fd13 done
+#27 exporting attestation manifest sha256:9b602f2a5fa216ecc7a27fb8e1a8bf0630aa636b6eaeff116a60acb85beeabb0 done
+#27 exporting manifest list sha256:1828e1f03f5526f26bcbb21428c405050e9c4642e06e592b7f95a56c4719ed55 done
+#27 pushing layers
+#27 pushing layers 881.5s done
+#27 pushing manifest for 192.168.1.12:5000/fluxibri/exo-gpu:latest@sha256:1828e1f03f5526f26bcbb21428c405050e9c4642e06e592b7f95a56c4719ed55
+#27 pushing manifest for 192.168.1.12:5000/fluxibri/exo-gpu:latest@sha256:1828e1f03f5526f26bcbb21428c405050e9c4642e06e592b7f95a56c4719ed55 0.1s done
+#27 DONE 1044.1s
+✅ Multi-arch GPU image built: 192.168.1.12:5000/fluxibri/exo-gpu:latest
+   Platforms: linux/amd64,linux/arm64
+
+Next steps:
+  1. Deploy to GPU nodes: kubectl apply -k deploy/k3s/exo/
+  2. Verify GPU access: kubectl logs -l app=exo -n exo-system

@@ -1,0 +1,15 @@
+cases:
+  - name: company_profile
+    query: "Was steht im Unternehmensprofil von Fluxibri?"
+    top_k: 5
+    min_docs: 1
+    expect_any:
+      - "Unternehmensprofil"
+      - "Fluxibri GmbH"
+  - name: incident_report
+    query: "Berichte über den Vorfall 2024-027 im Lager."
+    top_k: 5
+    min_docs: 1
+    expect_any:
+      - "Incident Report Lager 2024 027"
+      - "Sicherheitsinspektion"

@@ -1,0 +1,10 @@
+# Build manifest for the fluxibri-core image
+service: fluxibri-core
+registry: 192.168.1.12:5000
+dockerfile: Dockerfile
+platforms: linux/amd64,linux/arm64
+builder: distributed-builder
+imageTag: latest
+buildArgs: ""
+provenance: ""
+sbom: ""

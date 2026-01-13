@@ -1,0 +1,21 @@
+[0;34m[INFO][0m ╔════════════════════════════════════════════════════════╗
+[0;34m[INFO][0m ║  Fluxibri Cluster Cleanup
+[0;34m[INFO][0m ║  Disk Space Management & Optimization
+[0;34m[INFO][0m ╚════════════════════════════════════════════════════════╝
+
+[⚠] DRY RUN MODE - No changes will be made
+
+[0;34m[INFO][0m Cleaning Kubernetes resources...
+[0;35m[ACTION][0m Removing failed pods...
+pod "apply-k3s-agent-on-codeaijetson-desktop-with-5bf541562d69-szq27" deleted from system-upgrade namespace
+No resources found
+[0;35m[ACTION][0m Removing completed jobs...
+job.batch "helm-install-traefik" deleted from kube-system namespace
+job.batch "helm-install-traefik-crd" deleted from kube-system namespace
+job.batch "image-prune-prepull-29439480" deleted from kubeai-system namespace
+job.batch "image-prune-prepull-29449560" deleted from kubeai-system namespace
+job.batch "model-storage-init" deleted from kubeai-system namespace
+job.batch "registry-write-config" deleted from registry namespace
+job.batch "restart-k3s-agent-fluxibriserver" deleted from registry namespace
+[0;35m[ACTION][0m Checking for pending PVCs...
+Error from server (BadRequest): Unable to find "/v1, Resource=persistentvolumeclaims" that match label selector "", field selector "status.phase=Pending": "status.phase" is not a known field selector: only "metadata.name", "metadata.namespace"

@@ -1,0 +1,17 @@
+{
+  "title": "Sample Session",
+  "turns": [
+    {
+      "answer": "Fluxibri uses Warp-Core for retrieval [DOC-1]. Sources: DOC-1, DOC-2",
+      "cited_docs": ["DOC-1"],
+      "expected_docs": ["DOC-1", "DOC-2"],
+      "expected_facts": ["Fluxibri uses Warp-Core for retrieval"]
+    },
+    {
+      "answer": "The orchestrator verifies answers [DOC-2]. Sources: DOC-2",
+      "cited_docs": ["DOC-2", "DOC-3"],
+      "expected_docs": ["DOC-2"],
+      "expected_facts": ["orchestrator verifies answers"]
+    }
+  ]
+}
