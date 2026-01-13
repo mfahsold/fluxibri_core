@@ -1,0 +1,55 @@
+---
+# HorizontalPodAutoscaler for ComfyUI Scale-to-Zero
+# Purpose: Scale ComfyUI deployment 0→1 based on CPU usage
+# Preserves existing PVCs (models, output, custom-nodes)
+# Requires: metrics-server (built-in with K3s)
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: comfyui-hpa
+  namespace: kubeai-system
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: comfyui
+  
+  minReplicas: 0   # ✅ SCALE-TO-ZERO: GPU freed when idle (K8s 1.18+)
+  maxReplicas: 1   # Single GPU constraint
+  
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 900  # Wait 15 min before scale-down
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 0    # Scale up immediately
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 15
+  
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 50  # Scale up if CPU >50%
+
+---
+# NOTE: To enable scale-from-zero, ensure ComfyUI deployment has CPU requests:
+# spec:
+#   template:
+#     spec:
+#       containers:
+#       - name: comfyui
+#         resources:
+#           requests:
+#             cpu: "1"
+#             memory: "4Gi"
+#           limits:
+#             amd.com/gpu: "1"

@@ -18,7 +18,7 @@ spec:
       description: '"true" if Kaniko fallback should run'
   steps:
     - name: decide
-      image: busybox
+      image: busybox:1.36
       script: |
         set -e
         echo "CHECK_AVAILABLE='$(params.CHECK_AVAILABLE)' BUILT_RESULT='$(params.BUILT_RESULT)'"

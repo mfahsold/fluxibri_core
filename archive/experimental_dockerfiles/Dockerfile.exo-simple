@@ -1,0 +1,61 @@
+# Dockerfile.exo-simple
+# Minimal Exo build for multi-architecture (amd64 + arm64)
+# Build: docker buildx build --platform linux/amd64,linux/arm64 -t 192.168.1.12:5000/exo:multiarch -f Dockerfile.exo-simple .
+
+FROM python:3.11-slim
+
+# Install build essentials (non-interactive)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    wget \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create app directory
+WORKDIR /app
+
+# Clone Exo repo
+RUN git clone --depth 1 https://github.com/exo-explore/exo.git . && \
+    git log --oneline | head -1
+
+# Install Python dependencies
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir \
+    tinygrad \
+    transformers \
+    peft \
+    huggingface-hub \
+    aiohttp \
+    fastapi \
+    uvicorn \
+    pydantic \
+    datasets \
+    requests \
+    asyncio \
+    numpy
+
+# Install Exo
+RUN pip install --no-cache-dir -e .
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1 \
+    TINYGRAD_GPU=1 \
+    HF_HOME=/models/huggingface \
+    TRANSFORMERS_CACHE=/models/huggingface
+
+# Create model directories
+RUN mkdir -p /models/exo /models/huggingface && \
+    chmod -R 755 /models
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import exo; print('OK')" || exit 1
+
+# Expose ports
+EXPOSE 8000 8001 9090 52415
+
+# Default command
+ENTRYPOINT ["python", "-m", "exo.main"]
+CMD ["--help"]

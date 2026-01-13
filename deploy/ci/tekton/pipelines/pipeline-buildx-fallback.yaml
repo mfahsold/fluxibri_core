@@ -5,6 +5,13 @@ metadata:
   namespace: ci
 spec:
   params:
+    - name: REPO_URL
+      description: Git repository URL
+      type: string
+    - name: REVISION
+      description: Git revision (branch, tag, sha)
+      default: "main"
+      type: string
     - name: IMAGE
       description: Fully-qualified image name (registry/repo:tag)
       type: string
@@ -20,14 +27,33 @@ spec:
     - name: kubeconfig
     - name: dockerconfig
       description: Optional workspace with docker credentials (mount of .docker/config.json)
+    - name: git-ssh
+      description: Optional SSH key for git clone
   tasks:
+    - name: fetch-repository
+      taskRef:
+        name: git-clone
+      params:
+        - name: url
+          value: $(params.REPO_URL)
+        - name: revision
+          value: $(params.REVISION)
+      workspaces:
+        - name: output
+          workspace: source
+        - name: ssh-directory
+          workspace: git-ssh
     - name: test-lint
+      runAfter:
+        - fetch-repository
       taskRef:
         name: test-and-lint
       workspaces:
         - name: source
           workspace: source
     - name: preflight
+      runAfter:
+        - fetch-repository
       taskRef:
         name: preflight-check
     - name: check-buildkit

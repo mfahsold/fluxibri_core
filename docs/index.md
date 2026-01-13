@@ -14,12 +14,11 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 |---------|----------|--------|
 | **🤖 Agent Guidelines** | [AGENTS.md](../AGENTS.md) | ✅ Complete |
 | **⚡ Developer Quick Ref** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | ✅ Complete |
-| **🏗️ Build & Deploy** | [BUILD_AND_DEPLOY.md](2_how-to/BUILD_AND_DEPLOY.md) | ✅ NEW (2026-01-09) |
-| **� Cluster Operations** | [Cluster_Operations_Runbook.md](2_how-to/Cluster_Operations_Runbook.md) | ✅ NEW (2026-01-09) |
-| **�👤 Developer Onboarding** | [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) | ✅ Updated |
-| **🚀 Quick Wins Roadmap** | [Low_Hanging_Fruits_Analysis_2026.md](3_reference/Low_Hanging_Fruits_Analysis_2026.md) | ✅ Updated |
-| **📡 MCP Deployment** | [MCP_SOTA_Open_Source_Deployment.md](2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md) | ✅ Complete |
-| **🗄️ MCP Postgres** | [MCP_POSTGRES_SERVER_DEPLOYMENT.md](3_reference/MCP_POSTGRES_SERVER_DEPLOYMENT.md) | ✅ NEW (2026-01-09) |
+| **🏗️ Build & Deploy** | [deploy/CANONICAL_DEPLOYMENT.md](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) | ✅ CANONICAL (2026-01-13) |
+| **🛠️ Cluster Operations** | [Cluster_Operations_Runbook.md](2_how-to/Cluster_Operations_Runbook.md) | ✅ Complete |
+| **👤 Developer Onboarding** | [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) | ✅ Updated |
+| **🚀 Quick Wins Roadmap** | [3_reference/Low_Hanging_Fruits_Analysis_2026.md](3_reference/Low_Hanging_Fruits_Analysis_2026.md) | ✅ Updated |
+| **📡 MCP Deployment** | [setup/MCP_SOTA_Open_Source_Deployment.md](2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md) | ✅ Complete |
 
 > **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS.md](../AGENTS.md) for complete architecture and workflows — for immediate agent setup see `COPILOT_INSTRUCTIONS.md` and `CLAUDE_INSTRUCTIONS.md` (root quickrefs).
 
@@ -43,7 +42,7 @@ kubectl get nodes  # 8 nodes Ready
 kubectl apply -k deploy/k3s/core/
 ```
 
-**Next:** See [BUILD_AND_DEPLOY.md](2_how-to/BUILD_AND_DEPLOY.md) for complete workflows.
+**Next:** See [CANONICAL_DEPLOYMENT.md](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) for complete workflows.
 
 ## 🚀 Common Tasks
 
@@ -75,8 +74,7 @@ make -C deploy/k3s dev-deploy
 
 **👨‍💻 Human Developer:**
 - Onboarding: [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
-- Build multi-arch: [Registry TLS & Distributed Build Guide](2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md)
-- Deploy Exo: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
+- Build & Deploy: [Canonical Deployment](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)
 
 **🧑‍💼 Operator:**
 - Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)

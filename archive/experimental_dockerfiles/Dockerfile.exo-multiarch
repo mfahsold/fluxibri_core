@@ -1,0 +1,77 @@
+# Multi-arch Exo wrapper (fast build)
+# Platforms: linux/amd64, linux/arm64
+# Build: docker buildx build --platform linux/amd64,linux/arm64 -t 192.168.1.12:5000/exo:multiarch -f Dockerfile.exo-multiarch .
+
+FROM python:3.13-slim
+
+WORKDIR /app
+
+# Install minimal deps + Rust (for exo-pyo3-bindings)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ca-certificates curl build-essential && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install Rust (for pyo3 bindings)
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Clone exo (shallow, faster)
+RUN git clone --depth=1 https://github.com/exo-explore/exo.git . 2>&1 | tail -2
+
+# Install core dependencies
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir \
+    tinygrad \
+    transformers \
+    peft \
+    huggingface-hub \
+    aiohttp \
+    fastapi \
+    uvicorn \
+    pydantic \
+    datasets \
+    requests \
+    asyncio \
+    numpy \
+    aiofiles \
+    types-aiofiles \
+    typeguard \
+    base58 \
+    cryptography \
+    aiosqlite \
+    protobuf \
+    rich \
+    rustworkx \
+    sqlmodel \
+    sqlalchemy[asyncio] \
+    greenlet \
+    loguru \
+    textual \
+    anyio==4.11.0 \
+    bidict \
+    mlx \
+    mlx-lm \
+    tiktoken \
+    hypercorn \
+    openai-harmony \
+    && echo "✓ Core deps installed"
+
+# Build Rust bindings
+WORKDIR /app/rust/exo_pyo3_bindings
+RUN cargo build --release && \
+    cp target/release/libexo_pyo3_bindings.so /usr/local/lib/python3.13/site-packages/
+
+WORKDIR /app
+
+# Config
+ENV PYTHONUNBUFFERED=1
+ENV TINYGRAD_GPU=1
+ENV HF_HOME=/models/huggingface
+
+EXPOSE 8000 8001 9090 52415
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD python -c "import sys; import exo; print('✓ Exo OK'); sys.exit(0)" || exit 1
+
+# Default: run exo node
+CMD ["python", "-m", "exo.node"]

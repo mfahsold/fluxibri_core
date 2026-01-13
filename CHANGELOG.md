@@ -14,9 +14,29 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-01-13-III] - Codebase Stabilization & Canonical CI/CD
+
+### Added
+
+- **Tekton CI:** Implemented optimized in-cluster CI pipeline with shallow clone (`--depth 1`) support for fast checkout of 3GB+ repo.
+- **Tekton CI:** Multi-arch build pipeline with Buildx + Kaniko fallback logic for robust image generation.
+
+### Changed
+
+- **Codebase:** Stabilized Go imports by redirecting raw `proto/` references to generated `internal/gen/proto/go/` packages.
+- **Cleanup:** Mass-archived 27+ legacy/outdated deployment documents to `docs/7_archive/deployment_outdated_2026-01-13/`.
+- **Cleanup:** Archived broken/experimental packages (`parallel_orchestrator.go`, `warpstore`) to `archive/` to ensure `go mod tidy` and Docker builds succeed.
+- **Dockerfile:** Optimized with multi-stage builds, `golang:1.24-alpine` base, and mandatory `build-base` for CGO reliability.
+
+### Fixed
+
+- **Go Mod:** Fixed dependency chain and tidied `go.mod` after removing unreachable unreachable packages.
+- **Gitignore:** Updated to preserve archival structure while ignoring heavy artifacts.
+
 ## [2026-01-13-II] - Distributed Builds & Documentation Cleanup
 
 ### Changed
+
 - **Registry:** Reverted to HTTP-only on port 30500 (KISS: no TLS complexity)
 - **buildkitd.toml:** Updated to use `http = true` for plain HTTP registry
 - **Distributed Builder:** 4-node `fluxibri` builder now functional (local, cp, gpu, worker)
@@ -25,12 +45,14 @@ All notable changes to this project will be documented in this file.
 - **README.md:** Added "Programming Style & Code Quality" section
 
 ### Documentation Cleanup
+
 - **Archived:** `Developer_Build_Quickstart.md` (content duplicated in other guides)
 - **Archived:** `Registry_TLS_Distributed_Build_Guide.md` (TLS no longer used)
 - **Updated:** `Developer_Onboarding.md` - Removed TLS section, updated to HTTP-only
 - **Updated:** `Registry_TLS_Distributed_Build_Guide.md` - Now redirect to HTTP guide
 
 ### Impact
+
 - ✅ Multi-arch builds work end-to-end (amd64 + arm64 → manifest merge)
 - ✅ Reduced documentation duplication (2 files archived)
 - ✅ TLS-related confusion eliminated from developer docs
@@ -38,11 +60,13 @@ All notable changes to this project will be documented in this file.
 ## [2026-01-13-I] - Infrastructure Repair (Node .157 & Registry)
 
 ### Fixed
+
 - **Node Connectivity:** Resolved TCP packet drop issue on node `192.168.1.157` (codeai-thinkpad-t14s-gen-6) via kernel networking stack reset (reboot).
 - **Registry TLS:** Restored trust chain by updating `registry-tls` secret with correct certs from control plane; verified with `curl` and `crictl pull`.
 - **Cluster Health:** All 8 nodes confirmed READY; Workloads (`mcp-searxng`, `exo-node`) restarted and pulling images successfully.
 
 ### Impact
+
 - ✅ Full cluster capacity restored (all nodes participating in overlay network).
 - ✅ Trusted registry pulls enabled for secure operations.
 

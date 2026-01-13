@@ -9,6 +9,7 @@ This directory contains the Infrastructure as Code (IaC) configuration for the F
 
 ## 📚 Documentation
 
+- **[Canonical Deployment: Build & Release](../../docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** — **BUILD PIPELINE START HERE**
 - **[CLUSTER_STATE.md](./CLUSTER_STATE.md)** - Current cluster state and configuration
 - **[IAC_IMPROVEMENTS.md](./IAC_IMPROVEMENTS.md)** - IaC improvements and recommendations
 

@@ -30,43 +30,38 @@ spec:
     - name: dockerconfig
       description: 'Optional secret-mounted workspace for docker credentials'
   steps:
-    - name: build-and-push-per-arch
+    - name: build-amd64
       image: gcr.io/kaniko-project/executor:v1.21.1
+      command: ["/kaniko/executor"]
+      args: ["--dockerfile=$(workspaces.source.path)/$(params.DOCKERFILE)", "--context=dir://$(workspaces.source.path)/$(params.CONTEXT)", "--destination=$(params.IMAGE)-amd64", "--verbosity=info"]
+      env:
+        - name: DOCKER_CONFIG
+          value: "$(workspaces.dockerconfig.path)"
+    - name: mark-amd64
+      image: alpine:3.18
       script: |
-        set -eux
-        IMAGE="$(params.IMAGE)"
-        PLATFORMS="$(params.PLATFORMS)"
-        PUSHED=""
-        RETRIES=3
-        BACKOFF=2
-        # If docker creds provided, ensure kaniko uses them
-        if [ -f "$(workspaces.dockerconfig.path)/.docker/config.json" ]; then
-          export DOCKER_CONFIG="$(workspaces.dockerconfig.path)"
-        fi
-        for p in $(echo "$PLATFORMS" | tr ',' ' '); do
-          arch=$(echo "$p" | sed -e 's|.*/||' -e 's|[^a-z0-9_-]||g')
-          TARGET="$IMAGE-$arch"
-          echo "Attempting Kaniko build for platform $p -> $TARGET"
-          attempt=1
-          while [ $attempt -le $RETRIES ]; do
-            echo "Kaniko attempt $attempt/$RETRIES for $TARGET"
-            if /kaniko/executor --dockerfile=$(params.DOCKERFILE) --context=$(params.CONTEXT) --destination=$TARGET --verbosity=info >/tmp/kaniko-$arch.log 2>&1; then
-              echo "Pushed $TARGET"
-              PUSHED="$PUSHED $TARGET"
-              break
-            else
-              echo "Kaniko build failed for $p on attempt $attempt (see /tmp/kaniko-$arch.log)"
-              if [ $attempt -lt $RETRIES ]; then
-                sleep_seconds=$((BACKOFF ** attempt))
-                echo "Retrying after ${sleep_seconds}s"
-                sleep $sleep_seconds
-              fi
-            fi
-            attempt=$((attempt+1))
-          done
-        done
-        if [ -n "$PUSHED" ]; then
-          echo -n "$PUSHED" > /tekton/results/images
+        set -e
+        echo "$(params.IMAGE)-amd64" >> "$(workspaces.source.path)/.kaniko_pushed" || true
+    - name: build-arm64
+      image: gcr.io/kaniko-project/executor:v1.21.1
+      command: ["/kaniko/executor"]
+      args: ["--dockerfile=$(workspaces.source.path)/$(params.DOCKERFILE)", "--context=dir://$(workspaces.source.path)/$(params.CONTEXT)", "--destination=$(params.IMAGE)-arm64", "--verbosity=info", "--platform=linux/arm64"]
+      env:
+        - name: DOCKER_CONFIG
+          value: "$(workspaces.dockerconfig.path)"
+    - name: mark-arm64
+      image: alpine:3.18
+      script: |
+        set -e
+        echo "$(params.IMAGE)-arm64" >> "$(workspaces.source.path)/.kaniko_pushed" || true
+    - name: finalize
+      image: alpine:3.18
+      script: |
+        set -e
+        PUSHED_FILE="$(workspaces.source.path)/.kaniko_pushed"
+        if [ -f "$PUSHED_FILE" ]; then
+          IMAGES=$(cat "$PUSHED_FILE" | tr '\n' ' ' | sed -e 's/^ //; s/ $//')
+          echo -n "$IMAGES" > /tekton/results/images
           echo -n "true" > /tekton/results/any_pushed
         else
           echo -n "" > /tekton/results/images

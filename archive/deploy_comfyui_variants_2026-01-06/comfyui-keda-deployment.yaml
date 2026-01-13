@@ -1,0 +1,228 @@
+---
+# ComfyUI Service (required for KEDA HTTP Add-on)
+apiVersion: v1
+kind: Service
+metadata:
+  name: comfyui
+  namespace: kubeai-system
+  labels:
+    app: comfyui
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8188
+    targetPort: web
+    protocol: TCP
+    name: web
+  selector:
+    app: comfyui
+
+---
+# ComfyUI Deployment with KEDA HTTP Autoscaling
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comfyui
+  namespace: kubeai-system
+  labels:
+    app: comfyui
+    component: image-generation
+spec:
+  replicas: 0  # KEDA will manage replicas
+  selector:
+    matchLabels:
+      app: comfyui
+  template:
+    metadata:
+      labels:
+        app: comfyui
+        component: image-generation
+    spec:
+      # LOW PRIORITY: LLM models can preempt ComfyUI
+      priorityClassName: gpu-low-priority
+
+      # Schedule on GPU node
+      nodeSelector:
+        gpu-type: amd-rdna3
+        kubeai.org/device: amd-gpu
+
+      # Tolerate GPU taint
+      tolerations:
+      - key: "amd.com/gpu"
+        operator: "Equal"
+        value: "present"
+        effect: "NoSchedule"
+
+      containers:
+      - name: comfyui
+        # ✅ Tested on AMD RX 6000/7000+ with ROCm 6.4+
+        image: corundex/comfyui-rocm:latest
+        imagePullPolicy: Always
+
+        env:
+        # AMD GPU configuration for RX 7900 XT (gfx1100 = RDNA3)
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        - name: ROCR_VISIBLE_DEVICES
+          value: "0"
+        - name: HIP_VISIBLE_DEVICES
+          value: "0"
+        - name: GPU_DEVICE_ORDINAL
+          value: "0"
+        # ComfyUI configuration
+        - name: CLI_ARGS
+          value: "--listen 0.0.0.0 --port 8188"
+
+        ports:
+        - containerPort: 8188
+          name: web
+          protocol: TCP
+
+        resources:
+          requests:
+            cpu: "2"
+            memory: "8Gi"
+            amd.com/gpu: "1"
+          limits:
+            cpu: "4"
+            memory: "16Gi"
+            amd.com/gpu: "1"
+
+        volumeMounts:
+        - name: models
+          mountPath: /workspace/ComfyUI/models
+        - name: output
+          mountPath: /workspace/ComfyUI/output
+        - name: custom-nodes
+          mountPath: /workspace/ComfyUI/custom_nodes
+        # Required for ROCm GPU access
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+
+        # Health checks
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8188
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8188
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: comfyui-models
+      - name: output
+        persistentVolumeClaim:
+          claimName: comfyui-output
+      - name: custom-nodes
+        persistentVolumeClaim:
+          claimName: comfyui-custom-nodes
+      # ROCm GPU device access
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+
+---
+# KEDA HTTPScaledObject for HTTP-based Autoscaling
+apiVersion: http.keda.sh/v1alpha1
+kind: HTTPScaledObject
+metadata:
+  name: comfyui-http-scaler
+  namespace: kubeai-system
+spec:
+  # IMPORTANT: Host mapping for KEDA interceptor routing
+  hosts:
+  - comfyui.fluxibri.lan
+
+  # Target deployment (using correct 'name' field)
+  scaleTargetRef:
+    name: comfyui      # Name of the deployment to scale
+    service: comfyui   # Service to route traffic through
+    port: 8188         # Port to route to
+
+  # Scaling configuration
+  replicas:
+    min: 0  # Scale to zero when idle
+    max: 1  # Single GPU, only 1 replica possible
+
+  # Scale down after 5 minutes of inactivity
+  scaledownPeriod: 300
+
+  # Scaling metrics
+  scalingMetric:
+    requestRate:
+      targetValue: 1  # Scale up on first request
+      window: "1m"
+
+---
+# IMPORTANT: ExternalName Service for cross-namespace routing to KEDA Interceptor
+# NGINX Ingress Controller allows referencing ExternalName services (Traefik blocks this)
+# This service acts as a proxy to keda-add-ons-http-interceptor-proxy in keda namespace
+apiVersion: v1
+kind: Service
+metadata:
+  name: keda-interceptor-proxy
+  namespace: kubeai-system
+spec:
+  type: ExternalName
+  externalName: keda-add-ons-http-interceptor-proxy.keda.svc.cluster.local
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+
+---
+# ComfyUI Ingress (via KEDA HTTP Interceptor + NGINX)
+# CRITICAL: Uses NGINX Ingress Controller which allows ExternalName services
+# Routes: NGINX → keda-interceptor-proxy (ExternalName) → KEDA Interceptor (keda ns) → ComfyUI Service
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: comfyui
+  namespace: kubeai-system
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    # NGINX-specific timeout annotations for long image generation
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    # WebSocket support for ComfyUI real-time updates
+    nginx.ingress.kubernetes.io/websocket-services: "comfyui"
+    # Enable CORS for web UI access
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+spec:
+  ingressClassName: nginx  # NGINX Ingress Controller (not Traefik)
+  tls:
+  - hosts:
+    - comfyui.fluxibri.lan
+    secretName: comfyui-nginx-tls  # Different secret to avoid conflicts
+  rules:
+  - host: comfyui.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            # Points to ExternalName service in same namespace
+            # ExternalName service proxies to KEDA interceptor in keda namespace
+            name: keda-interceptor-proxy
+            port:
+              number: 8080

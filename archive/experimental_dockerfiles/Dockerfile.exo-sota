@@ -1,0 +1,82 @@
+# Exo Python - SOTA Dockerfile für K3s Deployment
+# Plattformen: linux/amd64, linux/arm64
+# 
+# Build:
+#   docker buildx build --file Dockerfile.exo-sota --tag 192.168.1.12:5000/exo:latest --platform linux/amd64,linux/arm64 --push .
+#
+# SingleArch (fallback):
+#   docker build --file Dockerfile.exo-sota -t 192.168.1.12:5000/exo:latest-amd64 --platform linux/amd64 .
+#   docker push 192.168.1.12:5000/exo:latest-amd64
+
+FROM python:3.11-slim as builder
+
+WORKDIR /build
+
+# Installiere Build-Dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ca-certificates curl build-essential \
+    libc6-dev libssl-dev && \
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Clone exo repo
+RUN git clone --depth=1 --branch main https://github.com/exo-explore/exo.git . && \
+    git log --oneline | head -5
+
+# Build pyo3 Bindings mit maturin
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip maturin setuptools wheel && \
+    maturin develop -m python/bindings/exo_pyo3_bindings 2>&1 | tail -20
+
+# Installiere alle Python Dependencies
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install \
+        aiohttp==3.11.11 \
+        tqdm>=4.67.1 \
+        pillow>=11.1.0 \
+        numpy>=2.2.2 \
+        jinja2>=3.1.5 \
+        requests>=2.32.3 \
+        pydantic-settings>=2.8.1 \
+        colorama>=0.4.6 \
+        safetensors>=0.5.4 \
+        greenlet>=3.2.4 \
+        huggingface-hub>=0.33.4 \
+        psutil>=7.0.0 \
+        loguru>=0.7.3 \
+        textual>=5.3.0 \
+        anyio==4.11.0 \
+        bidict>=0.23.1 \
+        grpcio>=1.62.3 \
+        grpcio-tools>=1.62.3 \
+        cryptography>=42.0.0 && \
+    pip show exo_pyo3_bindings && echo "✓ pyo3 bindings installed"
+
+# Production Image
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Runtime Dependencies only
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl && \
+    rm -rf /var/lib/apt/lists/*
+
+# Copy from builder
+COPY --from=builder /build /app
+COPY --from=builder /root/.local /root/.local
+
+ENV PATH="/root/.local/bin:${PATH}" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:52415/health 2>/dev/null || exit 1
+
+EXPOSE 52415/tcp 50051/tcp 5678/udp
+
+ENTRYPOINT ["python", "-m", "exo"]
+CMD ["--api-port", "52415"]

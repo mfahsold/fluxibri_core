@@ -8,7 +8,7 @@ spec:
     - name: source
   steps:
     - name: run-tests
-      image: python:3.11-slim
+      image: python:3.11-slim-bookworm
       script: |
         set -e
         cd $(workspaces.source.path)

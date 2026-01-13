@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	embeddingpb "github.com/mfahsold/fluxibri_core/proto/fluxibri/embedding"
+	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
 	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
