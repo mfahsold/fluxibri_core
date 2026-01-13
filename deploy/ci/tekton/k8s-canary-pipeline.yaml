@@ -22,6 +22,7 @@ spec:
       default: "montage-ai"
   workspaces:
     - name: source
+    - name: ssh
   tasks:
     - name: check-registry-literals
       taskRef:
