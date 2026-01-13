@@ -3,13 +3,9 @@ description: "Quick reference for AI assistants - see AGENTS.md for complete rul
 applyTo: "**/*.{go,py,sh}"
 ---
 
-# Quick Reference: Agent Instructions
+# Copilot Quick Reference (Fluxibri Core)
 
-> **📖 CANONICAL SOURCES:**
-> - **DX Commands:** [`docs/2_how-to/dev/DX_Quick_Reference.md`](../docs/2_how-to/dev/DX_Quick_Reference.md) - kubectl, deploy, build patterns
-> - **Architecture & Workflows:** [`AGENTS.md`](../AGENTS.md) - complete rules, SOTA patterns, cluster state
->
-> This file provides only **project-specific code quality reminders**. When in doubt, consult the canonical sources above.
+> Short, task-focused guidance to be immediately productive. For architecture, policies, and canonical workflows, read `AGENTS.md` (root).
 
 **Documentation Strategy:** See `docs/5_development/Documentation_Sources.md` for canonical sources; archive superseded files under `docs/7_archive/` with date suffix.
 
@@ -17,61 +13,23 @@ applyTo: "**/*.{go,py,sh}"
 
 **You are:** A scientifically-trained computer scientist working on Fluxibri - a sustainable, local-first AI inference cluster.
 
-**Project Mission:**
-- Build optimized K3s cluster for AI inference (8 nodes: ARM64 + AMD64 + GPU)
-- Energy-efficient computing (Kepler monitoring, bare metal optimization)
-- Hybrid architecture: local cluster + cloud GPU burst (cgpu integration)
-- Responsible AI: privacy-preserving, GDPR-compliant, transparent
+## Start here ✅
+- Read `AGENTS.md` first (canonical architecture/workflows).
+- Use `docs/2_how-to/dev/DX_Quick_Reference.md` for copy-paste commands.
+- Common Make targets: `make test-quick`, `make test`, `make precommit`, `make deploy-core`, `make deploy-exo`.
 
-**Core Values:**
-- **Sustainability:** Minimize energy consumption, maximize hardware utilization
-- **Privacy:** Local-first, no data leaves cluster unless explicitly needed
-- **Simplicity:** DRY/KISS/SOTA principles in all implementations
-- **Reliability:** Production-ready, validated, monitored
+## Quick context & principles
+- No hardcoded IPs/ports/credentials — use centralized config (see AGENTS.md).
+- Use Viper for configuration (`config.LoadAll()` then `viper.Get*()`); never `os.Getenv()`.
+- Follow `.clinerules/*` for coding & tests (table-driven, `t.Parallel()` where safe).
 
-## 🏗️ Architecture Quick Reference
-
-> **⚠️ For current cluster state, architecture diagrams, and complete service topology, see [`AGENTS.md`](../AGENTS.md).**
-
-**Core Services (January 2026):**
-- **Inference:** Exo P2P distributed (7-node DaemonSet)
-- **Monitoring:** Kepler (energy), Prometheus, Grafana
-- **Networking:** Netbird (mesh), zrok (public ingress), Traefik (internal)
-- **AI Agents:** MCP servers (stdio transport, not HTTP gateway)
-- **Registry:** 192.168.1.12:5000 (HTTP), registry.fluxibri.lan:5000 (TLS)
-
-**Build Pattern:**
-- Multi-arch via Docker Buildx + Bake (`buildkitd.toml` for HTTP registry)
-- Kustomize for deployment variants (no duplicate YAMLs)
-
-## 🤖 AI Agent Integration (MCP Servers)
-
-> **📖 COMPLETE SETUP:** See `AGENTS.md` section "AI Agent Integration (SOTA 2026)" for:
-> - Full configuration examples (Copilot, Claude, Cursor, Continue.dev)
-> - Available tools (filesystem, fetch, git, searxng, sqlite)
-> - Deployment instructions and smoke tests
-
-**Quick Facts:**
-- **Transport:** stdio via `kubectl exec -i` (NOT HTTP gateway)
-- **Servers:** filesystem (Node), fetch/git (Python), searxng (Python), sqlite
-- **Example:**
+## MCP servers (fast access)
+- MCP servers are available in-cluster; access via `kubectl exec -i` and standard JSON-RPC.
+- Example: list tools in the filesystem MCP
   ```bash
   echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
     kubectl exec -i deployment/mcp-filesystem -- node dist/index.js /workspace
   ```
-
-## Critical Developer Workflows
-
-Fluxibri runs as a **K3s cluster** providing LLM APIs and backend services. Users interact via **Open WebUI** or API clients.
-
-**Kubectl Access (Canonical DX):**
-```bash
-# Fetch fresh kubeconfig from control-plane
-ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/192.168.1.12/g' | \
-  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
-  > ~/.kube/config
-
 # Verify cluster access
 kubectl cluster-info
 kubectl get nodes  # Should show all 8 nodes Ready
@@ -143,82 +101,31 @@ curl https://api.fluxibri.lan/v1/models
 - The `check-front-matter` pre-commit hook enforces this.
 - Follow Diátaxis structure: Tutorials → How-to → Reference → Explanation
 
-## Integration & Deployment Points
+## Build & Deploy patterns 🚀
+- Builds: multi-arch via Buildx/Bake (see `buildkitd.toml` and `deploy/k3s/Makefile`).
+- Deploy: use `kubectl apply -k <kustomize-dir>` or the Make targets (`make deploy-core`, `make deploy-exo`).
+- Registry: `192.168.1.12:5000` is the canonical push/pull endpoint; use port-forward when NodePort is blocked.
+- Ingress: use Traefik/IngressRoute rather than hardcoding NodePorts or host IPs.
 
-**Service Communication:**
-- **Exo API:** Port 8000 (ClusterIP `exo-api.default.svc.cluster.local`) or via Traefik ingress
-- **Prometheus:** Port 9090, metrics scraped from all service endpoints
-- **Kepler:** Port 8888 (energy metrics endpoint)
-- **LanceDB:** In-process (no network port), embedded in services using it
+## Debugging & Quick fixes 🩺
+- Inspect resources: `kubectl get pods -A`, `kubectl describe pod <pod>`, `kubectl logs -f <pod>`.
+- Exec checks: `kubectl exec -it <pod> -- /bin/sh` and verify mounts (e.g., `df /models`).
+- Tests & checks: `make test-quick`, `make test`, `make precommit`, `make validate`.
 
-**Persistence:**
-- **Models Cache:** NFS-backed PVC `shared-models-cache` (192.168.1.16:/mnt/nfs-models)
-- **Prometheus Data:** Local PVC (`prometheus-data`)
-- **Grafana Dashboards:** ConfigMap-backed (`grafana-dashboards`)
+## Useful refs & files 📁
+- `AGENTS.md` — canonical agent & architecture guidance
+- `docs/2_how-to/dev/DX_Quick_Reference.md` — copy-paste commands
+- `.clinerules/` — code & test rules
+- `deploy/k3s/` — Kubernetes manifests and overlays
+- `Makefile` — common build/test/deploy targets
 
-**Registry:** 192.168.1.12:5000 (HTTP)
-- Push: `docker push 192.168.1.12:5000/<service>:latest`
-- Pull: Automatically used by K3s
+## Escalation & ownership ⚠️
+- Cluster infra, PodSecurity, or registry TLS changes: open an issue and tag maintainers; **do not modify cluster policies directly**.
+- Secrets/credentials: never commit to repo; use existing secret management.
 
-**Traefik Ingress:** HTTP/HTTPS routing via IngressRoute CRDs in `deploy/k3s/*/`
-- Do NOT hardcode LAN hostnames or NodePorts—always use Ingress objects
-- TLS: Auto self-signed in `certs/` directory
+---
+Short on detail? Tell me which area (tests, MCP examples, specific Make targets) and I’ll add a short snippet or example.
 
-## Debugging & Troubleshooting
-
-**Cluster Health:**
-```bash
-# Check all nodes Ready
-kubectl get nodes
-
-# Check essential pods running
-kubectl get pods -A | grep -E "exo-|kepler|traefik|prometheus|coredns"
-
-# View Exo model loading status
-kubectl logs -f -n default deployment/exo-loader
-
-# Check node metrics (CPU, memory)
-kubectl top nodes
-kubectl top pods -A
-```
-
-**Common Issues:**
-
-| Problem | Solution |
-|---------|----------|
-| Exo pod won't start | Check `/models/` NFS mount accessible: `kubectl exec -it <pod> -- df /models` |
-| Model loading stuck | Check disk space (70% peak Node 37): `kubectl top nodes` |
-| API not responding | Verify traefik running: `kubectl get svc -n kube-system` |
-| CPU baseline high (38%) | Expected - Claude AI model inference active, not a bottleneck |
-| Disk space low | Run cleanup CronJob: `kubectl create -f deploy/k3s/iac/cleanup-cronjob.yaml` |
-| Old container image running | Use `kubectl rollout restart` not `kubectl scale`: `kubectl rollout restart deployment/<name> -n <ns>` |
-| TLS certificate errors | Check certs in `certs/` directory, regenerate if needed |
-| DNS resolution issues | Verify CoreDNS: `kubectl get pod -n kube-system -l k8s-app=kube-dns` |
-
-## Key References
-
-- **Current State:** See AGENTS.md for detailed cluster state
-- **Optimization Details:** See OPTIMIZATION_COMPLETE_SUMMARY.md
-- **Benchmarking:** See BENCHMARK_POSTCLEANUP_ANALYSIS.md
-- **Bare Metal:** See docs/3_reference/Bare_Metal_Optimization_Guide.md
-- **Documentation Hub:** See docs/index.md for full navigation
-- **IaC Manifests:** See deploy/k3s/ for Kubernetes configurations
-- **Operational Scripts:** See scripts/ops/ for cluster management tools
-- **Live Debugging**: Use the Logs panel in the TUI or `kubectl logs <pod>`
-- **Live Debugging**: Use the Logs panel in the `./fluxibri up` TUI or `docker logs <container_name>`.
-
-## Key Directories
-
-- `cmd/`: All service binaries.
-- `pkg/`: Core libraries (`warpstore`, `orchestrator`, `config`).
-- `kubeai/`: KubeAI fork (only active submodule).
-- `scripts/`: Build, test, and setup scripts.
-- `deploy/compose/`: Docker Compose stack definitions.
-- `deploy/k3s/`: Kubernetes manifests (production).
-- `scripts/archive/`: Deprecated code (CGO workers, legacy patterns).
-- `docs/2_how-to/deploy/`: Deployment guides.
-
-**Removed** (Dec 2025): `third_party/llama.cpp`, `third_party/llm-d`, `third_party/bitnet` - replaced by HTTP backends (Ollama, KubeAI).
 
 ## Multi-Node Deployment (Quick Reference)
 
