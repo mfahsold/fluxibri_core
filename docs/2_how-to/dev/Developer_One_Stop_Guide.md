@@ -43,11 +43,20 @@ kubectl logs -n ci -f -l tekton.dev/pipelineRun=<run-name> --all-containers
 ## 2. Infrastructure Basics
 
 ### Registry (Where images live)
-*   **Internal URL:** `192.168.1.12:5000` (HTTP)
+*   **Internal URL (CI):** `10.43.173.243:5000` (Use this in Tekton/BuildKit to avoid timeouts)
+*   **Internal URL (Node):** `192.168.1.12:5000` (HTTP)
 *   **Why HTTP?** See `docs/4_explanation/Local_CI_Registry_Concept.md`
 *   **Troubleshooting:** If you see `ImagePullBackOff` or `x509: certificate signed by unknown authority`:
     *   Run: `bash scripts/ops/push-registries.sh`
     *   This forces all nodes to trust the insecure local registry.
+
+### Kustomize: Important Note
+When defining image overrides in `kustomization.yaml`, the `name` field **must exactly match** the image reference in your `deployment.yaml`.
+*   **Wrong:** Deployment has `my-app:latest`, Kustomization has `name: my-app`.
+*   **Right:** Deployment has `my-app`, Kustomization has `name: my-app`.
+*   **Right:** Deployment has `example.com/app:v1`, Kustomization has `name: example.com/app`.
+
+If they don't match, Kustomize ignores the override (silently!) and your specialized image won't be deployed.
 
 ### Repository Cloning (Private Repo)
 *   **Method:** SSH

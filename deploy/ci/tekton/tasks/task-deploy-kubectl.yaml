@@ -36,7 +36,10 @@ spec:
         fi
         if [ -n "$(params.KUBE_CONTEXT)" ]; then
           kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config --context=$(params.KUBE_CONTEXT) apply -k "$WORKDIR"
-        else
+        elif [ -f "$(workspaces.kubeconfig.path)/config" ]; then
           kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config apply -k "$WORKDIR"
+        else
+          echo "No kubeconfig found in workspace, using In-Cluster ServiceAccount..."
+          kubectl apply -k "$WORKDIR"
         fi
         echo -n "applied" > /tekton/results/deployed

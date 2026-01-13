@@ -21,7 +21,14 @@ spec:
       script: |
         #!/busybox/sh
         echo "Building and pushing ${IMAGE}"
-        /kaniko/executor --dockerfile=${DOCKERFILE} --context=${CONTEXT} --destination=${IMAGE} --verbosity=info
+        /kaniko/executor \
+          --dockerfile=${DOCKERFILE} \
+          --context=${CONTEXT} \
+          --destination=${IMAGE} \
+          --verbosity=info \
+          --insecure \
+          --insecure-pull \
+          --skip-tls-verify
   results:
     - name: image
       description: The built image reference
