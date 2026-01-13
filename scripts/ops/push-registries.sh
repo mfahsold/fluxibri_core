@@ -21,8 +21,9 @@ sync_host() {
   scp -q "$REG_FILE" "$host:/tmp/registries.yaml"
   ssh -q "$host" "sudo install -D -m 0644 /tmp/registries.yaml /etc/rancher/k3s/registries.yaml && sudo systemctl restart $service"
   
-  # Also update Docker daemon.json for buildx
-  ssh -q "$host" "sudo bash -c 'cat > /etc/docker/daemon.json << EOF
+  # Also update Docker daemon.json for buildx, if Docker is installed
+  if ssh -q "$host" "command -v docker >/dev/null 2>&1"; then
+    ssh -q "$host" "sudo bash -c 'mkdir -p /etc/docker && cat > /etc/docker/daemon.json << EOF
 {
   \"insecure-registries\": [
     \"192.168.1.12:5000\",
@@ -30,8 +31,11 @@ sync_host() {
     \"192.168.1.16:30500\"
   ]
 }
-EOF' || echo '[WARN] Failed to update daemon.json on $host'"
-  ssh -q "$host" "sudo systemctl restart docker 2>/dev/null || echo '[WARN] Failed to restart docker on $host'"
+EOF'"
+    ssh -q "$host" "sudo systemctl restart docker 2>/dev/null || echo '[WARN] Failed to restart docker on $host'"
+  else
+    echo "[INFO] Docker not found on $host, skipping daemon.json update"
+  fi
 }
 
 for host in "${CONTROL_PLANE_HOSTS[@]}"; do

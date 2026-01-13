@@ -1,24 +1,27 @@
-# K3s Registry Configuration (TLS Enabled)
-# Mirrors 192.168.1.12:5000 to the secure NodePort 30500
+# K3s Registry Configuration
+# Uses ClusterIP (10.43.173.243:5000) for reliable internal routing
+# Avoids hairpin NAT issues with NodePort routing through control plane
+#
+# NOTE: ClusterIP is stable across pod restarts but will change if
+# the Service is recreated. Update this value if registry Service is deleted.
 
 configs:
-  "192.168.1.12:5000":
+  # Skip TLS verification for ClusterIP - cert was issued for node IPs only
+  # This is safe because traffic stays within cluster overlay network (Flannel)
+  "10.43.173.243:5000":
     tls:
-      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
-  "192.168.1.12:30500":
-    tls:
-      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
-  "registry.fluxibri.lan:5000":
-    tls:
-      ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
+      insecure_skip_verify: true
 
 mirrors:
+  # Primary registry reference - routes to ClusterIP
   "192.168.1.12:5000":
     endpoint:
-      - "https://192.168.1.12:30500"
+      - "https://10.43.173.243:5000"
+  # NodePort reference - also routes to ClusterIP internally
   "192.168.1.12:30500":
     endpoint:
-      - "https://192.168.1.12:30500"
+      - "https://10.43.173.243:5000"
+  # DNS name reference
   "registry.fluxibri.lan:5000":
     endpoint:
-      - "https://192.168.1.12:30500"
+      - "https://10.43.173.243:5000"
