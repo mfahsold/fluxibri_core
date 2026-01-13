@@ -225,7 +225,10 @@ Fluxibri follows strict coding principles to maintain quality and portability:
 | **KISS** | Keep It Simple - prefer simple solutions over clever ones |
 | **YAGNI** | You Aren't Gonna Need It - don't build for hypothetical futures |
 
-### Hardcoded Values are FORBIDDEN
+### 🚨 Hardcoded Values: VERBOTEN & AKTIV ELIMINIEREN
+
+> **Pflicht für Menschen & KI-Agents:** Wenn du hardcoded values findest,
+> ersetze sie sofort - auch wenn es nicht Teil deiner Aufgabe ist!
 
 ```yaml
 # ❌ NEVER do this
@@ -241,6 +244,8 @@ image: ${REGISTRY_URL}/exo:${VERSION}
 - Hardware changes (new node, different IP)
 - Cluster is replicated (dev/staging/prod)
 - Someone else uses your code
+
+**Aktive Eliminierung:** Jeder hardcoded value ist technische Schuld. Finde und ersetze sie proaktiv!
 
 **Where to put configuration:**
 - `deploy/k3s/config-global.yaml` - Cluster-wide settings

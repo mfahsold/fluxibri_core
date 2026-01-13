@@ -56,6 +56,12 @@ Build an optimized local cluster for AI inference and applications with:
 - **Fail Fast:** Validate early, report errors clearly, don't hide failures
 - **Idempotent Operations:** Scripts and deployments should be safe to run multiple times
 
+> **⚠️ WICHTIG für Menschen und KI-Agents:**
+> **Hardcoded values sind STRIKT VERBOTEN und müssen aktiv eliminiert werden!**
+> Wenn du beim Arbeiten am Code hardcoded IPs, Ports, Pfade oder Credentials findest,
+> ist es deine Pflicht, diese durch Konfiguration zu ersetzen - auch wenn es nicht
+> Teil deiner eigentlichen Aufgabe ist. Jeder hardcoded value ist technische Schuld.
+
 ---
 
 ## 🎯 Core Principles (SOTA 2026)
@@ -99,9 +105,16 @@ Build an optimized local cluster for AI inference and applications with:
 - Consolidate docs, maintain single source per topic
 - **Use Kustomize patches for external integrations** (non-invasive)
 
-### 5. CRITICAL: Avoid Hardcoded Values
+### 5. 🚨 CRITICAL: Eliminate Hardcoded Values
 
-**Hardcoded values are FORBIDDEN.** They create maintenance nightmares, break portability, and violate DRY.
+**Hardcoded values are FORBIDDEN and must be ACTIVELY ELIMINATED.**
+
+> **Pflicht für alle (Menschen & KI-Agents):**
+> Wenn du beim Arbeiten hardcoded values findest - ersetze sie sofort durch Konfiguration,
+> auch wenn es nicht Teil deiner Aufgabe ist. Dies ist keine optionale Verbesserung,
+> sondern eine Kernpflicht. Hardcoded values sind technische Schuld, die das Projekt beschädigt.
+
+They create maintenance nightmares, break portability, and violate DRY.
 
 **❌ NEVER hardcode:**
 ```yaml
