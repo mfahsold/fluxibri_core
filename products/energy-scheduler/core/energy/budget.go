@@ -60,6 +60,11 @@ func (bc *BudgetCalculator) CalculateAvailablePower(signals *EnergyStatus) float
 	price := signals.ElectricityPrice
 	mode := signals.CurrentMode
 
+	// Record cluster overhead from Kepler
+	if signals.ClusterPowerWatts > 0 {
+		logging.Logger.Sugar().Infof("Current cluster power drain: %.2fW", signals.ClusterPowerWatts)
+	}
+
 	var availablePower float64
 
 	// 1. Solar generation (use up to 80% for inference, reserve 20% for household)

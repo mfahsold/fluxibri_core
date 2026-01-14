@@ -16,7 +16,7 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 **Core Documentation Paths:**
 *   **Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
 *   **Dev Guide:** `docs/dev/Developer_One_Stop_Guide.md` (Process & Commands)
-*   **Architecture:** For conceptual diagrams and cluster topology snapshots, see `ARCHITECTURE.md` (kept as a core document alongside `README.md`).
+*   **Architecture:** For conceptual diagrams, see `docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md`. For live cluster state, see `deploy/k3s/CLUSTER_STATE.md`.
 
 ---
 
@@ -244,6 +244,7 @@ Core Infrastructure:
 
 AI Agent Integration:
   MCP Servers     → 6 servers (filesystem, fetch, git, searxng, sqlite, router)
+  Energy Steering → Real-time cluster control loop integrated using Kepler metrics
 
 Observability:
   Prometheus      → kube-prometheus-stack (monitoring namespace)

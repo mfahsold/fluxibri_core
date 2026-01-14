@@ -11,42 +11,45 @@ Understanding-oriented documentation that explains concepts, architecture, and d
 ## Categories
 
 ### 🏛️ [Architecture](./architecture/)
+
 Architectural explanations and system design:
-- [Current Architecture](./architecture/ARCHITECTURE_CURRENT.md)
-- KubeAI integration
-- Petals swarm architecture
-- Cascade orchestration
-- Production-ready distributed inference
+
+- [Conceptual Architecture](./architecture/ARCHITECTURE_CONCEPTUAL.md)
+- Energy-aware orchestration
+- Multi-arch distributed inference
+- Security and networking models
 
 ### 💡 [Concepts](./concepts/)
+
 Core concepts and ideas:
+
 - Single Source of Truth
-- Energy-aware scheduling
-- Adaptive retrieval
-- Latent reasoning
-- Distributed inference
+- Distributed P2P Inference
+- Local-First Privacy
+- Carbon-Aware Scheduling
 
 ### 🤔 [Design Decisions](./design_decisions/)
+
 Why we made specific technical choices:
-- KubeAI over llm-d
-- Markdown documentation
-- Cascade strategy
-- Technology selections
+
+- Exo over KubeAI (P2P efficiency)
+- Stdio MCP over HTTP
+- ClusterIP Registry for Reliability
 
 ### ⚖️ [Comparisons](./comparisons/)
+
 How Fluxibri compares to alternatives:
+
 - Fluxibri vs Ollama
-- Fluxibri vs vLLM
-- Fluxibri vs Ray Serve
+- Local Cluster vs Cloud GPU
 
 ## Philosophy
 
 Fluxibri is designed around these core principles:
-- **Production-Ready**: Battle-tested components (KubeAI)
-- **Distributed**: Leverage multiple compute nodes
-- **OpenAI-Compatible**: Standard API interface
-- **Observable**: Built-in monitoring and metrics
-- **Energy-Aware**: Optimize for power efficiency
+
+- **Sustainability-First**: Focus on energy metrics and steering.
+- **Production-Ready**: Battle-tested components (Exo, K3s).
+- **Sovereign**: No mandatory cloud dependencies.
 
 ## Related Documentation
 

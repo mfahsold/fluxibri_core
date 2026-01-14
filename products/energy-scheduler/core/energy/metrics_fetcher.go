@@ -18,6 +18,7 @@ type metricsFetcher struct {
 	client      *http.Client
 	endpoint    string
 	priceURL    string
+	keplerURL   string
 	authToken   string
 	basicUser   string
 	basicPass   string
@@ -38,6 +39,7 @@ type metricsFetcher struct {
 type metricsFetcherConfig struct {
 	Endpoint         string
 	PriceURL         string
+	KeplerURL        string
 	AuthToken        string
 	BasicUser        string
 	BasicPass        string
@@ -70,6 +72,7 @@ func newMetricsFetcher(cfg metricsFetcherConfig) (*metricsFetcher, error) {
 		},
 		endpoint:    cfg.Endpoint,
 		priceURL:    cfg.PriceURL,
+		keplerURL:   cfg.KeplerURL,
 		authToken:   strings.TrimSpace(cfg.AuthToken),
 		basicUser:   cfg.BasicUser,
 		basicPass:   cfg.BasicPass,
@@ -117,6 +120,11 @@ func (f *metricsFetcher) Battery(ctx context.Context) (float64, float64, error) 
 func (f *metricsFetcher) Price(ctx context.Context) (float64, error) {
 	status, err := f.ensure(ctx)
 	return status.ElectricityPrice, err
+}
+
+func (f *metricsFetcher) ClusterPower(ctx context.Context) (float64, error) {
+	status, err := f.ensure(ctx)
+	return status.ClusterPowerWatts, err
 }
 
 func (f *metricsFetcher) ensure(ctx context.Context) (EnergyStatus, error) {
@@ -199,8 +207,43 @@ func (f *metricsFetcher) fetch(ctx context.Context) (EnergyStatus, error) {
 		}
 	}
 
+	if f.keplerURL != "" {
+		// Example query for total cluster power in Watts
+		query := "sum(rate(kepler_node_platform_joules_total[1m]))"
+		u := fmt.Sprintf("%s/api/v1/query?query=%s", f.keplerURL, strings.ReplaceAll(query, "[", "%5B"))
+		u = strings.ReplaceAll(u, "]", "%5D")
+
+		if data, err := f.doRequest(ctx, u); err == nil {
+			if val, ok := f.extractPromValue(data); ok {
+				status.ClusterPowerWatts = val
+			}
+		}
+	}
+
 	status.Timestamp = time.Now()
 	return status, aggregateErr
+}
+
+func (f *metricsFetcher) extractPromValue(data map[string]any) (float64, bool) {
+	// Parse Prometheus Instant Query response:
+	// data.result[0].value[1]
+	d, ok := data["data"].(map[string]any)
+	if !ok {
+		return 0, false
+	}
+	results, ok := d["result"].([]any)
+	if !ok || len(results) == 0 {
+		return 0, false
+	}
+	res, ok := results[0].(map[string]any)
+	if !ok {
+		return 0, false
+	}
+	valPair, ok := res["value"].([]any)
+	if !ok || len(valPair) < 2 {
+		return 0, false
+	}
+	return toFloat(valPair[1])
 }
 
 func (f *metricsFetcher) doRequest(ctx context.Context, url string) (map[string]any, error) {

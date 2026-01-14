@@ -11,7 +11,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 ## 🎯 Canonical Sources (Single Source of Truth)
 
 | Purpose | Document | Status |
-|---------|----------|--------|
+| :--- | :--- | :--- |
 | **🤖 Agent Guidelines** | [AGENTS.md](../AGENTS.md) | ✅ Complete |
 | **⚡ Developer Quick Ref** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | ✅ Complete |
 | **🏗️ Build & Deploy** | [deploy/CANONICAL_DEPLOYMENT.md](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) | ✅ CANONICAL (2026-01-13) |
@@ -49,7 +49,7 @@ kubectl apply -k deploy/k3s/core/
 ### Automated onboarding + setup
 
 ```bash
-bash scripts/dev-quickstart.sh
+bash scripts/bootstrap/quickstart.sh
 ```
 
 ### Deploy to cluster
@@ -68,15 +68,18 @@ make -C deploy/k3s dev-deploy
 ### Essential Guides for Your Role
 
 **🤖 AI Agent / LLM:**
+
 - Start with: [AGENTS.md](../AGENTS.md) (canonical architecture)
 - Copy-paste commands: [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md)
 - GPU deployment: [GPU_INFERENCE_DEPLOYMENT.md](2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
 
 **👨‍💻 Human Developer:**
+
 - Onboarding: [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
 - Build & Deploy: [Canonical Deployment](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)
 
 **🧑‍💼 Operator:**
+
 - Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)
 - Production ready?: [Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)
 - Resource tuning: [Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)
@@ -93,6 +96,7 @@ make -C deploy/k3s dev-deploy
 ## 🎯 Popular Guides
 
 ### Developers (DX flow)
+
 - Build + Deploy: [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
 - Exo rollout: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
 - Deployment choices: [Deployment Modes](2_how-to/deploy/Deployment_Modes.md)

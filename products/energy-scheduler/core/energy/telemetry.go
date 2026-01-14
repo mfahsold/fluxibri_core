@@ -43,6 +43,7 @@ type EnergyStatus struct {
 	HardwareStatus   map[string]string `json:"hardware_status"`
 	CurrentTier      string            `json:"current_tier"`
 	CurrentMode      string            `json:"current_mode"`
+	ClusterPowerWatts float64          `json:"cluster_power_w"`
 	EnergyBudget     float64           `json:"energy_budget_mws"`
 	Timestamp        time.Time         `json:"timestamp"`
 }
@@ -217,6 +218,9 @@ func (t *Telemetry) pollSources() {
 			updatedStatus.ElectricityPrice = signal.Value
 			updatedStatus.GridPrice = signal.Value
 			updated = true
+		case "cluster_power":
+			updatedStatus.ClusterPowerWatts = signal.Value
+			updated = true
 		}
 
 		for _, ch := range subscribers[name] {
@@ -358,6 +362,38 @@ func (p *PriceSource) GetSignal(ctx context.Context) (Signal, error) {
 	}, nil
 }
 
+// ClusterPowerSource implements SignalSource for cluster power metrics from Kepler
+type ClusterPowerSource struct {
+	getFunc func(ctx context.Context) (float64, error)
+}
+
+// NewClusterPowerSource creates a new cluster power signal source
+func NewClusterPowerSource(getFunc func(ctx context.Context) (float64, error)) *ClusterPowerSource {
+	return &ClusterPowerSource{getFunc: getFunc}
+}
+
+// Name returns the source identifier
+func (c *ClusterPowerSource) Name() string { return "cluster_power" }
+
+// GetSignal retrieves current cluster power draw
+func (c *ClusterPowerSource) GetSignal(ctx context.Context) (Signal, error) {
+	if c.getFunc == nil {
+		return Signal{}, fmt.Errorf("no fetcher available")
+	}
+
+	val, err := c.getFunc(ctx)
+	if err != nil {
+		return Signal{}, err
+	}
+
+	return Signal{
+		Source:    "cluster_power",
+		Value:     val,
+		Unit:      "W",
+		Timestamp: time.Now(),
+	}, nil
+}
+
 // GlobalTelemetry is the singleton instance
 var GlobalTelemetry *Telemetry
 
@@ -388,6 +424,7 @@ func InitGlobalTelemetry() error {
 	cfg := metricsFetcherConfig{
 		Endpoint:         strings.TrimSpace(viper.GetString("ENERGY_ENDPOINT")),
 		PriceURL:         strings.TrimSpace(viper.GetString("ENG_TARIFF_URL")),
+		KeplerURL:        strings.TrimSpace(viper.GetString("ENERGY_KEPLER_URL")),
 		AuthToken:        strings.TrimSpace(viper.GetString("ENERGY_ENDPOINT_TOKEN")),
 		BasicUser:        strings.TrimSpace(viper.GetString("ENERGY_ENDPOINT_USERNAME")),
 		BasicPass:        viper.GetString("ENERGY_ENDPOINT_PASSWORD"),
@@ -405,6 +442,7 @@ func InitGlobalTelemetry() error {
 		GlobalTelemetry.RegisterSource(NewSolarSource(nil))
 		GlobalTelemetry.RegisterSource(NewBatterySource(nil))
 		GlobalTelemetry.RegisterSource(NewPriceSource(nil))
+		GlobalTelemetry.RegisterSource(NewClusterPowerSource(nil))
 	} else {
 		fetcher.withUpdateHook(func(status EnergyStatus) {
 			GlobalTelemetry.UpdateStatus(status)
@@ -412,6 +450,7 @@ func InitGlobalTelemetry() error {
 		GlobalTelemetry.RegisterSource(NewSolarSource(fetcher.Solar))
 		GlobalTelemetry.RegisterSource(NewBatterySource(fetcher.Battery))
 		GlobalTelemetry.RegisterSource(NewPriceSource(fetcher.Price))
+		GlobalTelemetry.RegisterSource(NewClusterPowerSource(fetcher.ClusterPower))
 	}
 
 	if err := GlobalTelemetry.Start(); err != nil {

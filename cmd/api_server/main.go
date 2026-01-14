@@ -342,6 +342,10 @@ func RunE() error {
 		} else {
 			energyHandler = energy.NewSSEHandler(energy.GlobalTelemetry)
 			logging.Logger.Sugar().Infof("Energy telemetry initialized")
+
+			// Start steering controller
+			steering := energy.NewSteeringController(energy.GlobalTelemetry, nil)
+			go steering.Start(context.Background())
 		}
 	}
 
