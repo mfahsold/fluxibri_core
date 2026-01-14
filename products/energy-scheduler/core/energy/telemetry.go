@@ -34,18 +34,18 @@ type Signal struct {
 
 // EnergyStatus represents aggregated current energy state
 type EnergyStatus struct {
-	SolarGeneration  float64           `json:"solar_generation_w"`
-	BatteryPercent   float64           `json:"battery_percent"`
-	BatteryLevel     float64           `json:"battery_level"`
-	BatteryAvailable float64           `json:"battery_available_mwh"`
-	ElectricityPrice float64           `json:"electricity_price_eur_kwh"`
-	GridPrice        float64           `json:"grid_price_eur_kwh"`
-	HardwareStatus   map[string]string `json:"hardware_status"`
-	CurrentTier      string            `json:"current_tier"`
-	CurrentMode      string            `json:"current_mode"`
-	ClusterPowerWatts float64          `json:"cluster_power_w"`
-	EnergyBudget     float64           `json:"energy_budget_mws"`
-	Timestamp        time.Time         `json:"timestamp"`
+	SolarGeneration   float64           `json:"solar_generation_w"`
+	BatteryPercent    float64           `json:"battery_percent"`
+	BatteryLevel      float64           `json:"battery_level"`
+	BatteryAvailable  float64           `json:"battery_available_mwh"`
+	ElectricityPrice  float64           `json:"electricity_price_eur_kwh"`
+	GridPrice         float64           `json:"grid_price_eur_kwh"`
+	HardwareStatus    map[string]string `json:"hardware_status"`
+	CurrentTier       string            `json:"current_tier"`
+	CurrentMode       string            `json:"current_mode"`
+	ClusterPowerWatts float64           `json:"cluster_power_w"`
+	EnergyBudget      float64           `json:"energy_budget_mws"`
+	Timestamp         time.Time         `json:"timestamp"`
 }
 
 // Telemetry manages real-time energy signal streaming

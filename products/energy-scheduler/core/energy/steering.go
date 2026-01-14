@@ -13,7 +13,7 @@ import (
 
 // SteeringController manages cluster state based on energy signals
 type SteeringController struct {
-	telemetry *Telemetry
+	telemetry  *Telemetry
 	calculator *BudgetCalculator
 	stopChan   chan struct{}
 }
@@ -33,7 +33,7 @@ func NewSteeringController(telemetry *Telemetry, calculator *BudgetCalculator) *
 // Start runs the steering control loop
 func (s *SteeringController) Start(ctx context.Context) {
 	logging.Logger.Sugar().Info("Energy steering controller started")
-	
+
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 
@@ -62,11 +62,11 @@ func (s *SteeringController) step() {
 	// Log steering advice
 	if actual > budget {
 		excess := actual - budget
-		logging.Logger.Sugar().Warnf("ENERGY EXCEEDED: Cluster using %.2fW but budget is only %.2fW (Excess: %.2fW). ADVICE: Scale down non-critical workloads.", 
+		logging.Logger.Sugar().Warnf("ENERGY EXCEEDED: Cluster using %.2fW but budget is only %.2fW (Excess: %.2fW). ADVICE: Scale down non-critical workloads.",
 			actual, budget, excess)
-	} else if actual < budget * 0.5 {
+	} else if actual < budget*0.5 {
 		headroom := budget - actual
-		logging.Logger.Sugar().Infof("ENERGY HEADROOM: Cluster using %.2fW with budget of %.2fW (Headroom: %.2fW). ADVICE: Good time for batch jobs or high-performance models.", 
+		logging.Logger.Sugar().Infof("ENERGY HEADROOM: Cluster using %.2fW with budget of %.2fW (Headroom: %.2fW). ADVICE: Good time for batch jobs or high-performance models.",
 			actual, budget, headroom)
 	} else {
 		logging.Logger.Sugar().Infof("ENERGY BALANCED: Cluster using %.2fW within budget of %.2fW.", actual, budget)
