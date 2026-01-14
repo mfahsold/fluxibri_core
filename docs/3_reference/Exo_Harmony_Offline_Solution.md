@@ -90,7 +90,7 @@ spec:
     spec:
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:harmony-solution-20260106
+        image: registry.registry.svc.cluster.local:5000/exo:harmony-solution-20260106
         env:
         - name: TIKTOKEN_ENCODINGS_BASE
           value: "/encodings"  # Already set in Dockerfile, but can override
@@ -228,7 +228,7 @@ export TIKTOKEN_ENCODINGS_BASE=/encodings
 
 ```bash
 docker build --no-cache \
-  -t 192.168.1.12:5000/exo:harmony-solution-arm64 \
+  -t registry.registry.svc.cluster.local:5000/exo:harmony-solution-arm64 \
   -f Dockerfile.exo-harmony-solution \
   .
 ```
@@ -243,10 +243,10 @@ ssh codeai@192.168.1.16 'bash -s' <<'SSH'
 cd /tmp && rm -rf exo-build && mkdir exo-build && cd exo-build
 git clone --depth=1 https://github.com/exo-explore/exo.git .
 docker build --no-cache \
-  -t 192.168.1.12:5000/exo:harmony-solution-amd64 \
+  -t registry.registry.svc.cluster.local:5000/exo:harmony-solution-amd64 \
   -f Dockerfile.exo-harmony-solution \
   .
-docker push 192.168.1.12:5000/exo:harmony-solution-amd64
+docker push registry.registry.svc.cluster.local:5000/exo:harmony-solution-amd64
 SSH
 ```
 
@@ -260,7 +260,7 @@ docker buildx build \
   --builder distributed-builder \
   --no-cache \
   --push \
-  -t 192.168.1.12:5000/exo:harmony-solution-multiarch \
+  -t registry.registry.svc.cluster.local:5000/exo:harmony-solution-multiarch \
   -f Dockerfile.exo-harmony-solution \
   .
 ```
@@ -271,7 +271,7 @@ docker buildx build \
 
 ```bash
 kubectl set image daemonset/exo-node \
-  exo=192.168.1.12:5000/exo:harmony-solution-20260106 \
+  exo=registry.registry.svc.cluster.local:5000/exo:harmony-solution-20260106 \
   -n kubeai-system
 ```
 

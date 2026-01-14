@@ -152,7 +152,7 @@ docker buildx create --name multi-builder \
 # 4. Build native (no QEMU)
 docker buildx build --platform linux/amd64 \
   --builder multi-builder \
-  -t 192.168.1.12:5000/exo:prod-amd64 \
+  -t registry.registry.svc.cluster.local:5000/exo:prod-amd64 \
   -f Dockerfile.exo-production \
   --push .
 ```
@@ -367,8 +367,8 @@ ssh codeai@192.168.1.16
 # Clone Exo source + build locally
 git clone https://github.com/exo-explore/exo.git
 cd exo
-docker build -t 192.168.1.12:5000/exo:prod-amd64 -f Dockerfile.exo-production .
-docker push 192.168.1.12:5000/exo:prod-amd64
+docker build -t registry.registry.svc.cluster.local:5000/exo:prod-amd64 -f Dockerfile.exo-production .
+docker push registry.registry.svc.cluster.local:5000/exo:prod-amd64
 ```
 
 This works because native compilation (no QEMU). Effort: 10-15 min + artifact registry access.

@@ -15,7 +15,7 @@ spec:
     - name: gitrevision
       value: "6f15b2926136cecbd88a090b5d91742840cefa94"
     - name: IMAGE
-      value: "192.168.1.12:30500/fluxibri-energy_manager:latest"
+      value: "registry.registry.svc.cluster.local:5000/fluxibri-energy_manager:latest"
   workspaces:
     - name: source
       persistentVolumeClaim:

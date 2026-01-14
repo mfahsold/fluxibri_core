@@ -4,7 +4,7 @@ set -euo pipefail
 # Deploy a simple energy_manager Deployment and Service to the cluster
 # Usage: scripts/ops/deploy-energy-manager.sh --image REGISTRY/fluxibri-energy_manager:TAG --namespace energy --replicas 1 --dry-run
 
-IMAGE="${1:-${REGISTRY_IP:-192.168.1.12:5000}/fluxibri-energy_manager:latest}"
+IMAGE="${1:-${REGISTRY_IP:-registry.registry.svc.cluster.local:5000}/fluxibri-energy_manager:latest}"
 NAMESPACE="${2:-energy}"
 REPLICAS=${3:-1}
 DRY_RUN=0

@@ -2,11 +2,11 @@ service: montage-ai
 repo: /home/codeai/montage-ai  # Path to external checkout (update if different)
 dockerfile: Dockerfile          # Relative to repo root
 platforms: linux/amd64,linux/arm64
-registry: 192.168.1.12:5000
+registry: registry.registry.svc.cluster.local:5000
 builder: distributed-builder
 notes: |
   Ensure the repo is present on the build host. Run from the repo root:
     IMAGE_NAME=montage-ai DOCKERFILE=Dockerfile \
       PLATFORMS="linux/amd64,linux/arm64" \
-      REGISTRY=192.168.1.12:5000 \
+      REGISTRY=registry.registry.svc.cluster.local:5000 \
       ../../scripts/build.sh montage-ai

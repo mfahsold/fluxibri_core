@@ -32,7 +32,7 @@ updated: 2026-01-09
 2. **Multi-Architecture Build**
    - Built for linux/amd64 + linux/arm64
    - Using BuildKit with cache optimization
-   - Images: `192.168.1.12:5000/fluxibri/mcp-*:latest`
+   - Images: `registry.registry.svc.cluster.local:5000/fluxibri/mcp-*:latest`
 
 3. **VS Code Integration**
    - Configs created for Copilot, Cline, Cursor

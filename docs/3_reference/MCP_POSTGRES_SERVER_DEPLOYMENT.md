@@ -30,7 +30,7 @@ Deployed a fully functional MCP PostgreSQL server that enables AI agents to disc
 ### Container Image
 
 ```
-Image: 192.168.1.12:5000/fluxibri/mcp-postgres:latest
+Image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest
 Size: ~68MB (amd64), ~65MB (arm64)
 Build Time: 66.9s (initial), 0.7s (cached rebuild)
 Registry: Local insecure HTTP registry
@@ -65,7 +65,7 @@ Copy the MCP server config from [examples/mcp-postgres-vscode-config.json](../..
           "command": "kubectl",
           "args": [
             "run", "-i", "--rm",
-            "--image=192.168.1.12:5000/fluxibri/mcp-postgres:latest",
+            "--image=registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest",
             "--env=POSTGRES_HOST=postgres-postgresql.default.svc.cluster.local",
             "--env=POSTGRES_PORT=5432",
             "--env=POSTGRES_DATABASE=fluxibri",
@@ -90,7 +90,7 @@ Copy the MCP server config from [examples/mcp-postgres-vscode-config.json](../..
       "command": "kubectl",
       "args": [
         "run", "-i", "--rm",
-        "--image=192.168.1.12:5000/fluxibri/mcp-postgres:latest",
+        "--image=registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest",
         "--env=POSTGRES_HOST=postgres-postgresql.default.svc.cluster.local",
         "--env=POSTGRES_PORT=5432",
         "--env=POSTGRES_DATABASE=fluxibri",
@@ -108,7 +108,7 @@ Copy the MCP server config from [examples/mcp-postgres-vscode-config.json](../..
 
 ```bash
 # Manual test (interactive MCP protocol)
-kubectl run -it --rm --image=192.168.1.12:5000/fluxibri/mcp-postgres:latest \
+kubectl run -it --rm --image=registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest \
   --env=POSTGRES_HOST=postgres-postgresql \
   --env=POSTGRES_PORT=5432 \
   --env=POSTGRES_DATABASE=fluxibri \
@@ -152,7 +152,7 @@ Located at: [deploy/k3s/core/mcp-servers/Dockerfile.postgres](../../deploy/k3s/c
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  --push -t 192.168.1.12:5000/fluxibri/mcp-postgres:latest \
+  --push -t registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest \
   -f deploy/k3s/core/mcp-servers/Dockerfile.postgres \
   /home/codeai/fluxibri_core
 ```
@@ -255,10 +255,10 @@ kubectl run --rm -it test-pg --image=postgres:15 -- \
 ### Image Pull Issues
 ```bash
 # Check registry is accessible
-curl http://192.168.1.12:5000/v2/_catalog
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
 
 # Verify multi-arch images exist
-curl http://192.168.1.12:5000/v2/fluxibri/mcp-postgres/manifests/latest | jq '.manifests'
+curl http://registry.registry.svc.cluster.local:5000/v2/fluxibri/mcp-postgres/manifests/latest | jq '.manifests'
 ```
 
 ### MCP Protocol Issues
@@ -266,7 +266,7 @@ curl http://192.168.1.12:5000/v2/fluxibri/mcp-postgres/manifests/latest | jq '.m
 # Test MCP server directly with MCP Inspector
 npm install -g @modelcontextprotocol/inspector
 npx @modelcontextprotocol/inspector kubectl run -i --rm \
-  --image=192.168.1.12:5000/fluxibri/mcp-postgres:latest \
+  --image=registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest \
   --env=POSTGRES_HOST=postgres-postgresql \
   --env=POSTGRES_PASSWORD=mcpDevPassword123 \
   mcp-test -- \

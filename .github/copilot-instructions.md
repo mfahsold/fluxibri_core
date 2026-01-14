@@ -104,7 +104,7 @@ curl https://api.fluxibri.lan/v1/models
 ## Build & Deploy patterns 🚀
 - Builds: multi-arch via Buildx/Bake (see `buildkitd.toml` and `deploy/k3s/Makefile`).
 - Deploy: use `kubectl apply -k <kustomize-dir>` or the Make targets (`make deploy-core`, `make deploy-exo`).
-- Registry: `192.168.1.12:5000` is the canonical push/pull endpoint; use port-forward when NodePort is blocked.
+- Registry: `registry.registry.svc.cluster.local:5000` is the canonical push/pull endpoint; use port-forward when NodePort is blocked.
 - Ingress: use Traefik/IngressRoute rather than hardcoding NodePorts or host IPs.
 
 ## Debugging & Quick fixes 🩺

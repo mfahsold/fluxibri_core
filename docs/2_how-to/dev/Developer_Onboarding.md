@@ -137,13 +137,13 @@ Die private Registry ist erreichbar unter:
 
 | Zugriff | URL | Verwendung |
 |---------|-----|------------|
-| **Extern** | `http://192.168.1.12:30500` | Dev-Maschine Builds/Pushes |
+| **Extern** | `http://registry.registry.svc.cluster.local:5000` | Dev-Maschine Builds/Pushes |
 | **Intern (K8s)** | `http://10.43.173.243:5000` | Pod Image-Pulls |
 
 **Verifizieren:**
 
 ```bash
-curl http://192.168.1.12:30500/v2/_catalog | jq
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq
 ```
 
 **Reference:** [REGISTRY_BUILD_QUICKREF.md](../../3_reference/REGISTRY_BUILD_QUICKREF.md)
@@ -180,7 +180,7 @@ You should see AMD64 and ARM64 platforms across several nodes. If some nodes are
 docker buildx build \
   --builder fluxibri \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:30500/exo:latest \
+  -t registry.registry.svc.cluster.local:5000/exo:latest \
   --push \
   .
 ```
@@ -192,8 +192,8 @@ docker buildx build \
 Update the running DaemonSets to new image tags and watch rollout:
 
 ```bash
-kubectl set image ds/exo-cluster-amd64 -n kubeai-system exo=192.168.1.12:5000/exo:v2-stdout-amd64-fix
-kubectl set image ds/exo-cluster-arm64 -n kubeai-system exo=192.168.1.12:5000/exo:v2-fixed-arm64
+kubectl set image ds/exo-cluster-amd64 -n kubeai-system exo=registry.registry.svc.cluster.local:5000/exo:v2-stdout-amd64-fix
+kubectl set image ds/exo-cluster-arm64 -n kubeai-system exo=registry.registry.svc.cluster.local:5000/exo:v2-fixed-arm64
 kubectl rollout status ds/exo-cluster-amd64 -n kubeai-system
 kubectl rollout status ds/exo-cluster-arm64 -n kubeai-system
 ```

@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - rbac.yaml
   - resourcequota.yaml
+  - storage.yaml

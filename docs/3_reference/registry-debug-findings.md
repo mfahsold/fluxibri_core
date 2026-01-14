@@ -8,7 +8,7 @@
 Node .157 was unable to reach the registry (or any TCP service) via the K3s overlay network (VXLAN).
 - **Symptoms:**
   - `curl 10.42.1.69` (Registry Pod) -> Time out.
-  - `curl 192.168.1.12:30500` (NodePort) -> Time out.
+  - `curl registry.registry.svc.cluster.local:5000` (NodePort) -> Time out.
   - `ping` (ICMP) -> WORKED.
   - TCP dump showed TX packets being dropped on the physical interface when encapsulated.
 

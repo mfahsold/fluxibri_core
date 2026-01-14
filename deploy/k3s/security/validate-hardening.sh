@@ -144,7 +144,7 @@ PUBLIC_IMAGES=$(kubectl get pods -A -o jsonpath='{.items[*].spec.containers[*].i
 if [[ $PUBLIC_IMAGES -eq 0 ]]; then
     pass "No public registry images found"
 else
-    warn "$PUBLIC_IMAGES pods using public registries (should use private registry: 192.168.1.12:5000)"
+    warn "$PUBLIC_IMAGES pods using public registries (should use private registry: registry.registry.svc.cluster.local:5000)"
 fi
 
 # ============================================================

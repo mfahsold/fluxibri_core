@@ -365,7 +365,7 @@ spec:
     spec:
       containers:
       - name: router
-        image: 192.168.1.12:5000/inference-router:latest
+        image: registry.registry.svc.cluster.local:5000/inference-router:latest
         ports:
         - containerPort: 8000
         env:

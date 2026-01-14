@@ -117,7 +117,7 @@ Current Usage (Jan 2026):
 │  │ Core Infrastructure (K3s, Networking, Storage)          │    │
 │  │                                                           │    │
 │  │  • CoreDNS: Cluster DNS                                 │    │
-│  │  • Registry: Private (192.168.1.12:5000, TLS)           │    │
+│  │  • Registry: Private (registry.registry.svc.cluster.local:5000, TLS)           │    │
 │  │  • PersistentVolumes: NFS (models cache, data)          │    │
 │  │  • Pod Security: Restricted, RBAC enabled               │    │
 │  │  • Network Policies: Zero-trust (gradual enablement)    │    │
@@ -190,9 +190,9 @@ http://192.168.1.237:52415/v1/models
 
 **Single Dockerfile for Exo (ARM64 only):**
 - [`Dockerfile.exo-production`](Dockerfile.exo-production): Rust nightly + PyO3 bindings + Harmony vocab prefetch
-- Build: `docker buildx build --platform linux/arm64 -t 192.168.1.12:5000/exo:prod-arm64-harmony-20260106 -f Dockerfile.exo-production .`
+- Build: `docker buildx build --platform linux/arm64 -t registry.registry.svc.cluster.local:5000/exo:prod-arm64-harmony-20260106 -f Dockerfile.exo-production .`
 - Push: Automatic to private registry
-- Rollout: `kubectl set image daemonset/exo-node exo=192.168.1.12:5000/exo:prod-arm64-harmony-20260106 -n exo-system`
+- Rollout: `kubectl set image daemonset/exo-node exo=registry.registry.svc.cluster.local:5000/exo:prod-arm64-harmony-20260106 -n exo-system`
 
 **Kubernetes Manifests (GitOps):**
 - DaemonSet: [`deploy/k3s/exo/exo.yaml`](deploy/k3s/exo/exo.yaml) (node affinity: `kubernetes.io/arch: arm64`)
@@ -290,13 +290,13 @@ http://192.168.1.237:52415/v1/models
 ```bash
 # Build new image (ARM64 only)
 docker buildx build --platform linux/arm64 \
-  -t 192.168.1.12:5000/exo:prod-arm64-YYYYMMDD \
+  -t registry.registry.svc.cluster.local:5000/exo:prod-arm64-YYYYMMDD \
   -f Dockerfile.exo-production \
   --push .
 
 # Deploy to cluster
 kubectl set image daemonset/exo-node -n exo-system \
-  exo=192.168.1.12:5000/exo:prod-arm64-YYYYMMDD
+  exo=registry.registry.svc.cluster.local:5000/exo:prod-arm64-YYYYMMDD
 
 # Verify
 kubectl get pods -n exo-system -l app=exo -o wide

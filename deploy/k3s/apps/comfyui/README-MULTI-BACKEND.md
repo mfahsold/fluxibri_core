@@ -51,15 +51,15 @@ This configuration allows ComfyUI to run on different hardware backends:
 cd /home/matthias/fluxibri_core/deploy/k3s/apps/comfyui
 
 # Build CPU image
-docker build -f Dockerfile.cpu -t 192.168.1.12:5000/fluxibri/comfyui:cpu .
-docker push 192.168.1.12:5000/fluxibri/comfyui:cpu
+docker build -f Dockerfile.cpu -t registry.registry.svc.cluster.local:5000/fluxibri/comfyui:cpu .
+docker push registry.registry.svc.cluster.local:5000/fluxibri/comfyui:cpu
 
 # Build AMD image
-docker build -f Dockerfile.amd -t 192.168.1.12:5000/fluxibri/comfyui:amd .
-docker push 192.168.1.12:5000/fluxibri/comfyui:amd
+docker build -f Dockerfile.amd -t registry.registry.svc.cluster.local:5000/fluxibri/comfyui:amd .
+docker push registry.registry.svc.cluster.local:5000/fluxibri/comfyui:amd
 
 # Jetson image already exists:
-# 192.168.1.12:5000/fluxibri/comfyui:v1
+# registry.registry.svc.cluster.local:5000/fluxibri/comfyui:v1
 ```
 
 ### 2. **Delete Old Deployment**

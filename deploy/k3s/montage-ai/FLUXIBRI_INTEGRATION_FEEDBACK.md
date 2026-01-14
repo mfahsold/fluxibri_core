@@ -17,7 +17,7 @@ status: "CLOSED - All fixes deployed, documentation published"
 
 **External teams can now:**
 - Follow [Quick Start Guide](../../../docs/2_how-to/build/Quick_Start_Guide.md) (5 minutes)
-- Use environment variables (`REGISTRY=192.168.1.12:5000`)
+- Use environment variables (`REGISTRY=registry.registry.svc.cluster.local:5000`)
 - Get instant error feedback if registry URL is wrong
 
 ---
@@ -40,7 +40,7 @@ image: montage-ai:latest  # No registry prefix in upstream
 
 **Expected (Cluster Standard):**
 ```yaml
-image: 192.168.1.12:5000/montage-ai:latest
+image: registry.registry.svc.cluster.local:5000/montage-ai:latest
 ```
 
 ### Files Affected
@@ -52,7 +52,7 @@ image: 192.168.1.12:5000/montage-ai:latest
 ### Root Cause
 
 - Registry URL `192.168.1.16:30500` appears to be from a different environment
-- Fluxibri cluster standard is `192.168.1.12:5000` (defined in `config-global.yaml`)
+- Fluxibri cluster standard is `registry.registry.svc.cluster.local:5000` (defined in `config-global.yaml`)
 - This violates DRY principle and causes deployment failures
 
 ### Current Workaround (Fluxibri Side)
@@ -70,14 +70,14 @@ spec:
     spec:
       containers:
       - name: montage-ai
-        image: 192.168.1.12:5000/montage-ai:latest
+        image: registry.registry.svc.cluster.local:5000/montage-ai:latest
 ```
 
 And in `kustomization.yaml`:
 ```yaml
 images:
   - name: montage-ai  # Match upstream
-    newName: 192.168.1.12:5000/montage-ai  # Add cluster registry
+    newName: registry.registry.svc.cluster.local:5000/montage-ai  # Add cluster registry
     newTag: latest
 ```
 
@@ -90,14 +90,14 @@ Please update the following files in your next build:
 containers:
 - name: montage-ai
   # Use environment variable or config for registry URL
-  image: ${REGISTRY_URL:-192.168.1.12:5000}/montage-ai:latest
+  image: ${REGISTRY_URL:-registry.registry.svc.cluster.local:5000}/montage-ai:latest
 ```
 
 #### 2. `flux-automation/imagerepository.yaml`
 ```yaml
 spec:
   # Use cluster-standard registry
-  image: 192.168.1.12:5000/montage-ai
+  image: registry.registry.svc.cluster.local:5000/montage-ai
 ```
 
 #### 3. Make registry URL configurable
@@ -105,7 +105,7 @@ Consider adding to your deployment config:
 ```yaml
 # values.yaml or config
 registry:
-  url: "192.168.1.12:5000"  # Can be overridden per environment
+  url: "registry.registry.svc.cluster.local:5000"  # Can be overridden per environment
 ```
 
 ### Quick Start for Montage-AI Team (Updated 2026-01-07)
@@ -114,7 +114,7 @@ registry:
 
 ```bash
 # 1. Set Fluxibri registry as target
-export REGISTRY=192.168.1.12:5000
+export REGISTRY=registry.registry.svc.cluster.local:5000
 export IMAGE_NAME=montage-ai
 
 # 2. Build using Fluxibri's distributed builders
@@ -134,7 +134,7 @@ kubectl apply -k /path/to/fluxibri_core/deploy/k3s/montage-ai/
 # Update your deployment.yaml to use environment variable
 containers:
 - name: montage-ai
-  image: ${REGISTRY:-192.168.1.12:5000}/montage-ai:latest
+  image: ${REGISTRY:-registry.registry.svc.cluster.local:5000}/montage-ai:latest
 ```
 
 Or use Kustomize overlays:
@@ -142,7 +142,7 @@ Or use Kustomize overlays:
 # kustomization.yaml
 images:
   - name: montage-ai
-    newName: 192.168.1.12:5000/montage-ai
+    newName: registry.registry.svc.cluster.local:5000/montage-ai
     newTag: latest
 ```
 
@@ -159,7 +159,7 @@ deploy/k3s/montage-ai/
 │   └── kustomization.yaml
 └── overlays/
     ├── fluxibri/
-    │   └── kustomization.yaml (registry: 192.168.1.12:5000)
+    │   └── kustomization.yaml (registry: registry.registry.svc.cluster.local:5000)
     └── production/
         └── kustomization.yaml (registry: your-prod-registry)
 ```
@@ -169,13 +169,13 @@ deploy/k3s/montage-ai/
 After fixing, verify with:
 ```bash
 # Test image pull
-kubectl run test-montage --image=192.168.1.12:5000/montage-ai:latest --dry-run=client
+kubectl run test-montage --image=registry.registry.svc.cluster.local:5000/montage-ai:latest --dry-run=client
 
 # Verify Kustomize output
 kubectl kustomize deploy/k3s/montage-ai/ | grep -A 5 "image:"
 
 # Check cluster access
-curl http://192.168.1.12:5000/v2/_catalog
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
 ```
 
 ### References & Documentation (Updated 2026-01-07)
@@ -193,7 +193,7 @@ curl http://192.168.1.12:5000/v2/_catalog
 ### What Changed (2026-01-07)
 
 **1. Comprehensive Developer Guide Published**
-   - Clear documentation of cluster standard: `192.168.1.12:5000`
+   - Clear documentation of cluster standard: `registry.registry.svc.cluster.local:5000`
    - Environment variable configuration (`REGISTRY`, `FLUXIBRI_REGISTRY`)
    - Step-by-step troubleshooting for registry issues
 

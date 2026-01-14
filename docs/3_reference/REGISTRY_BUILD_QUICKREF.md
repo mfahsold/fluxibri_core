@@ -12,13 +12,13 @@ updated: 2026-01-13
 
 ```bash
 # View all repositories
-curl http://192.168.1.12:5000/v2/_catalog | jq
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq
 
 # View image tags in repository
-curl http://192.168.1.12:5000/v2/<repo>/tags/list | jq
+curl http://registry.registry.svc.cluster.local:5000/v2/<repo>/tags/list | jq
 
 # Test registry connectivity
-curl -I http://192.168.1.12:5000/v2/_catalog
+curl -I http://registry.registry.svc.cluster.local:5000/v2/_catalog
 
 # View registry pod status
 kubectl get pods -n registry -o wide
@@ -45,7 +45,7 @@ kubectl exec -n registry deployment/registry -- \
 kubectl exec -n registry deployment/registry -- du -sh /var/lib/registry
 
 # Remove specific image manifest
-curl -X DELETE http://192.168.1.12:5000/v2/<image>/manifests/<digest>
+curl -X DELETE http://registry.registry.svc.cluster.local:5000/v2/<image>/manifests/<digest>
 ```
 
 ---
@@ -83,16 +83,16 @@ docker build -t myimage:latest .
 # Multi-platform build with push to registry
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:latest \
+  -t registry.registry.svc.cluster.local:5000/myapp:latest \
   --push \
   .
 
 # Build with caching (faster on subsequent builds)
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:latest \
-  --cache-from type=registry,ref=192.168.1.12:5000/myapp:buildcache \
-  --cache-to type=registry,ref=192.168.1.12:5000/myapp:buildcache,mode=max \
+  -t registry.registry.svc.cluster.local:5000/myapp:latest \
+  --cache-from type=registry,ref=registry.registry.svc.cluster.local:5000/myapp:buildcache \
+  --cache-to type=registry,ref=registry.registry.svc.cluster.local:5000/myapp:buildcache,mode=max \
   --push \
   .
 
@@ -118,7 +118,7 @@ docker buildx build \
 docker buildx du
 
 # Inspect final image manifests
-docker buildx imagetools inspect 192.168.1.12:5000/myapp:latest
+docker buildx imagetools inspect registry.registry.svc.cluster.local:5000/myapp:latest
 
 # Show build progress (verbose)
 docker buildx build --progress=plain -t myapp:latest .
@@ -154,21 +154,21 @@ docker run --rm -v buildkit-state:/root -w /root \
 # AMD64 only (GPU x86 workers + control plane)
 docker buildx build \
   --platform linux/amd64 \
-  -t 192.168.1.12:5000/app-amd64:latest \
+  -t registry.registry.svc.cluster.local:5000/app-amd64:latest \
   --push \
   .
 
 # ARM64 only (Jetson + RPi5 + Snapdragon)
 docker buildx build \
   --platform linux/arm64 \
-  -t 192.168.1.12:5000/app-arm64:latest \
+  -t registry.registry.svc.cluster.local:5000/app-arm64:latest \
   --push \
   .
 
 # All supported platforms
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/app:latest \
+  -t registry.registry.svc.cluster.local:5000/app:latest \
   --push \
   .
 ```
@@ -181,7 +181,7 @@ docker buildx build \
   --platform linux/amd64,linux/arm64 \
   --build-arg ROCM_ENABLE=1 \
   --build-arg CUDA_ENABLE=1 \
-  -t 192.168.1.12:5000/app-gpu:latest \
+  -t registry.registry.svc.cluster.local:5000/app-gpu:latest \
   --push \
   -f Dockerfile.gpu \
   .
@@ -192,7 +192,7 @@ docker buildx build \
   --build-arg VERSION=1.2.3 \
   --build-arg BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ') \
   --build-arg VCS_REF=$(git rev-parse --short HEAD) \
-  -t 192.168.1.12:5000/app:1.2.3 \
+  -t registry.registry.svc.cluster.local:5000/app:1.2.3 \
   --push \
   .
 ```
@@ -202,17 +202,17 @@ docker buildx build \
 ```bash
 # Test on AMD64
 docker run --rm --platform linux/amd64 \
-  192.168.1.12:5000/myapp:latest \
+  registry.registry.svc.cluster.local:5000/myapp:latest \
   --version
 
 # Test on ARM64 (Jetson/Pi)
 docker run --rm --platform linux/arm64 \
-  192.168.1.12:5000/myapp:latest \
+  registry.registry.svc.cluster.local:5000/myapp:latest \
   --version
 
 # Run interactive shell
 docker run --rm -it --platform linux/arm64 \
-  192.168.1.12:5000/myapp:latest \
+  registry.registry.svc.cluster.local:5000/myapp:latest \
   /bin/bash
 ```
 
@@ -224,15 +224,15 @@ docker run --rm -it --platform linux/arm64 \
 
 ```bash
 # List all images in registry
-curl http://192.168.1.12:5000/v2/_catalog | jq '.repositories | sort'
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq '.repositories | sort'
 
 # Check image digest
-curl -s http://192.168.1.12:5000/v2/exo/manifests/latest \
+curl -s http://registry.registry.svc.cluster.local:5000/v2/exo/manifests/latest \
   -H "Accept: application/vnd.docker.distribution.manifest.v2+json" \
   | jq '.config.digest'
 
 # Verify image exists in registry
-curl -I http://192.168.1.12:5000/v2/myapp/manifests/latest
+curl -I http://registry.registry.svc.cluster.local:5000/v2/myapp/manifests/latest
 ```
 
 ### Check Node Builder Status
@@ -296,12 +296,12 @@ docker buildx inspect --bootstrap
 # Build exo GPU image and deploy to K3s
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/exo-gpu:latest \
-  --cache-from type=registry,ref=192.168.1.12:5000/exo-gpu:buildcache \
-  --cache-to type=registry,ref=192.168.1.12:5000/exo-gpu:buildcache,mode=max \
+  -t registry.registry.svc.cluster.local:5000/exo-gpu:latest \
+  --cache-from type=registry,ref=registry.registry.svc.cluster.local:5000/exo-gpu:buildcache \
+  --cache-to type=registry,ref=registry.registry.svc.cluster.local:5000/exo-gpu:buildcache,mode=max \
   --push \
   -f Dockerfile.exo-gpu-multiarch . && \
-kubectl set image daemonset/exo exo=192.168.1.12:5000/exo-gpu:latest -n default
+kubectl set image daemonset/exo exo=registry.registry.svc.cluster.local:5000/exo-gpu:latest -n default
 ```
 
 ---
@@ -323,7 +323,7 @@ spec:
     name: buildx
   params:
   - name: image
-    value: "192.168.1.12:5000/exo-gpu:latest"
+    value: "registry.registry.svc.cluster.local:5000/exo-gpu:latest"
   - name: platforms
     value: "linux/amd64,linux/arm64"
   - name: dockerfile
@@ -360,7 +360,7 @@ jobs:
       with:
         platforms: linux/amd64,linux/arm64
         push: true
-        tags: 192.168.1.12:5000/myapp:latest
+        tags: registry.registry.svc.cluster.local:5000/myapp:latest
 ```
 
 ---
@@ -373,23 +373,23 @@ jobs:
 # Use BuildKit inline cache (fastest)
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  --cache-from type=registry,ref=192.168.1.12:5000/app:buildcache \
-  --cache-to type=registry,ref=192.168.1.12:5000/app:buildcache,mode=max \
+  --cache-from type=registry,ref=registry.registry.svc.cluster.local:5000/app:buildcache \
+  --cache-to type=registry,ref=registry.registry.svc.cluster.local:5000/app:buildcache,mode=max \
   --push \
-  -t 192.168.1.12:5000/app:latest \
+  -t registry.registry.svc.cluster.local:5000/app:latest \
   .
 
 # Build native on ARM (not emulated)
 # ARM images build on Jetson/Pi native (not on amd64)
 ssh codeaijetson@192.168.1.15 "cd ~/myapp && docker build -t myapp:arm64 ."
-ssh codeaijetson@192.168.1.15 "docker tag myapp:arm64 192.168.1.12:5000/myapp:arm64"
-ssh codeaijetson@192.168.1.15 "docker push 192.168.1.12:5000/myapp:arm64"
+ssh codeaijetson@192.168.1.15 "docker tag myapp:arm64 registry.registry.svc.cluster.local:5000/myapp:arm64"
+ssh codeaijetson@192.168.1.15 "docker push registry.registry.svc.cluster.local:5000/myapp:arm64"
 
 # Create manifest list
-docker manifest create 192.168.1.12:5000/myapp:latest \
-  192.168.1.12:5000/myapp:amd64 \
-  192.168.1.12:5000/myapp:arm64
-docker manifest push 192.168.1.12:5000/myapp:latest
+docker manifest create registry.registry.svc.cluster.local:5000/myapp:latest \
+  registry.registry.svc.cluster.local:5000/myapp:amd64 \
+  registry.registry.svc.cluster.local:5000/myapp:arm64
+docker manifest push registry.registry.svc.cluster.local:5000/myapp:latest
 ```
 
 ### Monitor Resource Usage
@@ -411,14 +411,14 @@ ssh codeaijetson@192.168.1.15 "docker system prune -a -f --filter 'until=72h'"
 
 | Component | URL | Port | Usage |
 |-----------|-----|------|-------|
-| Registry (External HTTP) | http://192.168.1.12:5000 | 5000 | Dev machine builds/pushes |
+| Registry (External HTTP) | http://registry.registry.svc.cluster.local:5000 | 5000 | Dev machine builds/pushes |
 | Registry (ClusterIP) | https://10.43.173.243:5000 | 5000 | K3s internal image pulls |
-| Catalog API | http://192.168.1.12:5000/v2/_catalog | GET | List all repositories |
-| Image Tags | http://192.168.1.12:5000/v2/\<repo\>/tags/list | GET | List image tags |
-| Manifest | http://192.168.1.12:5000/v2/\<repo\>/manifests/\<ref\> | GET/HEAD | Image metadata |
+| Catalog API | http://registry.registry.svc.cluster.local:5000/v2/_catalog | GET | List all repositories |
+| Image Tags | http://registry.registry.svc.cluster.local:5000/v2/\<repo\>/tags/list | GET | List image tags |
+| Manifest | http://registry.registry.svc.cluster.local:5000/v2/\<repo\>/manifests/\<ref\> | GET/HEAD | Image metadata |
 
 > **Note (2026-01-13):** K3s nodes use ClusterIP (10.43.173.243:5000) internally to avoid
-> hairpin NAT issues. External dev machines use HTTP on 192.168.1.12:5000.
+> hairpin NAT issues. External dev machines use HTTP on registry.registry.svc.cluster.local:5000.
 > See `deploy/k3s/core/system/registries.yaml` for current node configuration.
 
 ---

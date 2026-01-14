@@ -63,7 +63,7 @@ Kubernetes Cluster: 7 nodes, all Ready
 ### Docker Image
 ```
 Name: fluxibri/exo-gpu
-Registry: 192.168.1.12:5000
+Registry: registry.registry.svc.cluster.local:5000
 Tags: latest, v1
 Size: 2.5 GB (multi-arch manifest index)
 Platforms:
@@ -218,7 +218,7 @@ kubectl get svc -n exo-system exo-gpu
 kubectl get nodes -L fluxibri.ai/gpu-enabled,kubernetes.io/arch
 
 # Check image in registry
-curl -s http://192.168.1.12:5000/v2/fluxibri/exo-gpu/tags/list | jq
+curl -s http://registry.registry.svc.cluster.local:5000/v2/fluxibri/exo-gpu/tags/list | jq
 ```
 
 ### Logs & Debugging

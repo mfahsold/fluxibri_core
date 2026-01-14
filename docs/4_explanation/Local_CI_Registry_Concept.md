@@ -15,7 +15,7 @@ We work with massive AI models (Gigabytes in size). Using a cloud registry (like
 
 **The Canonical Solution:**
 We host our own **Local Registry** inside the cluster.
-*   **Address:** `192.168.1.12:5000` (LAN) or `10.43.x.x` (Internal Cluster)
+*   **Address:** `registry.registry.svc.cluster.local:5000` (LAN) or `10.43.x.x` (Internal Cluster)
 *   **Protocol:** HTTP (Not HTTPS)
 
 **Why HTTP (Insecure)?**
@@ -23,7 +23,7 @@ We host our own **Local Registry** inside the cluster.
 *   **Fast:** No encryption overhead needed for trusted local traffic.
 
 **How we make it work:**
-Since Docker defaults to requiring secure HTTPS, we must explicitly tell every node in the cluster "It's okay to trust `192.168.1.12:5000` via HTTP".
+Since Docker defaults to requiring secure HTTPS, we must explicitly tell every node in the cluster "It's okay to trust `registry.registry.svc.cluster.local:5000` via HTTP".
 *   **The Mechanism:** We deploy a `registries.yaml` config file to every node using the script `scripts/ops/push-registries.sh`. This ensures all nodes (RPis, Laptops, Jetson) strictly use the HTTP path and don't get stuck trying to do a secure handshake (which causes `ImagePullBackOff` errors).
 
 ---
@@ -77,7 +77,7 @@ We want to keep the cluster **secure and isolated**. Opening tunnels creates a p
 
 | Feature | The "Canonical Way" | Why? |
 | :--- | :--- | :--- |
-| **Registry** | Local HTTP (`192.168.1.12:5000`) | Speed, Simplicity (No TLS headaches). |
+| **Registry** | Local HTTP (`registry.registry.svc.cluster.local:5000`) | Speed, Simplicity (No TLS headaches). |
 | **Config** | `registries.yaml` pushed to all nodes | Prevents connection errors (`server gave HTTP response to HTTPS client`). |
 | **Build System**| Tekton (In-Cluster) | Can reach local registry; Native multi-arch builds. |
 | **Trigger** | Manual `kubectl create -f manual_pipelinerun.yaml` | Network Security (No inbound tunnels needed). |

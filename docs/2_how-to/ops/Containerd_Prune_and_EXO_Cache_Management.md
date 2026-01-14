@@ -31,7 +31,7 @@ kubectl debug node/<node> --image=busybox -- chroot /host /usr/local/bin/k3s ctr
 
 Notes:
 - `--all` removes unused images; necessary to reclaim space.
-- Pods will re-pull images on next start. Keep the local registry reachable (`http://192.168.1.12:5000`).
+- Pods will re-pull images on next start. Keep the local registry reachable (`http://registry.registry.svc.cluster.local:5000`).
 
 ## Check disk and cache sizes
 
@@ -54,7 +54,7 @@ Do this only when the node can afford to re-fetch models.
 ## Recurring maintenance (cron)
 - A weekly maintenance CronJob is available at `deploy/k3s/core/maintenance/image-prune-prepull-cron.yaml`.
 - It runs on `codeai-fluxibriserver` Mondays at 03:00, pruning unused images and pre-pulling hot images:
-  - `192.168.1.12:5000/exo:latest`
+  - `registry.registry.svc.cluster.local:5000/exo:latest`
   - `ghcr.io/open-webui/open-webui:main`
   - `ghcr.io/kubeai-project/kubeai:v0.22.1`
 - Apply when ready:

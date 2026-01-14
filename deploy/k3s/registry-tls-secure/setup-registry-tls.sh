@@ -165,11 +165,11 @@ configs:
     tls:
       ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
 
-  "192.168.1.12:5000":
+  "registry.registry.svc.cluster.local:5000":
     tls:
       ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
 
-  "192.168.1.12:30500":
+  "registry.registry.svc.cluster.local:5000":
     tls:
       ca_file: "/etc/rancher/k3s/registry-tls/ca.crt"
 
@@ -177,15 +177,15 @@ mirrors:
   "registry.fluxibri.lan:5000":
     endpoint:
       - "https://registry.fluxibri.lan:5000"
-      - "https://192.168.1.12:5000"
+      - "https://registry.registry.svc.cluster.local:5000"
 
-  "192.168.1.12:5000":
+  "registry.registry.svc.cluster.local:5000":
     endpoint:
-      - "https://192.168.1.12:5000"
+      - "https://registry.registry.svc.cluster.local:5000"
 
-  "192.168.1.12:30500":
+  "registry.registry.svc.cluster.local:5000":
     endpoint:
-      - "https://192.168.1.12:30500"
+      - "https://registry.registry.svc.cluster.local:5000"
 REGEOF
 )
 
@@ -334,12 +334,12 @@ phase_configure_docker() {
   
   # Copy certificate to Docker daemon
   sudo mkdir -p /etc/docker/certs.d/registry.fluxibri.lan:5000
-  sudo mkdir -p /etc/docker/certs.d/192.168.1.12:5000
+  sudo mkdir -p /etc/docker/certs.d/registry.registry.svc.cluster.local:5000
 
   sudo cp /tmp/registry-tls-new/ca.crt \
     /etc/docker/certs.d/registry.fluxibri.lan:5000/ca.crt
   sudo cp /tmp/registry-tls-new/ca.crt \
-    /etc/docker/certs.d/192.168.1.12:5000/ca.crt
+    /etc/docker/certs.d/registry.registry.svc.cluster.local:5000/ca.crt
   
   # Configure Docker daemon
   sudo tee /etc/docker/daemon.json > /dev/null << 'DAEMONEOF'
@@ -385,7 +385,7 @@ phase_validate() {
   kubectl run --rm -it registry-test-$RANDOM \
     --image=alpine:latest \
     --overrides='{"spec":{"nodeSelector":{"kubernetes.io/os":"linux"}}}' \
-    -- wget -q -O- https://192.168.1.12:5000/v2/ || \
+    -- wget -q -O- https://registry.registry.svc.cluster.local:5000/v2/ || \
     log_warn "Registry test inconclusive (may be due to network)"
 }
 

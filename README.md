@@ -242,7 +242,7 @@ Fluxibri follows strict coding principles to maintain quality and portability:
 
 ```yaml
 # ❌ NEVER do this
-image: 192.168.1.12:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/exo:latest
 host: 192.168.1.16
 
 # ✅ ALWAYS do this

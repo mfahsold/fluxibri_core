@@ -499,7 +499,7 @@ cd /home/codeai/fluxibri_core/deploy/compose
 docker-compose config | grep "image:" | sort -u
 
 # Start all services (skipping orchestrator)
-# Note: Will need to work around REGISTRY=192.168.1.12:5000 issue
+# Note: Will need to work around REGISTRY=registry.registry.svc.cluster.local:5000 issue
 ```
 
 ---

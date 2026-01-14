@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-REGISTRY="${REGISTRY:-192.168.1.12:5000}"
+REGISTRY="${REGISTRY:-registry.registry.svc.cluster.local:5000}"
 NAMESPACE="fluxibri"
 IMAGE_NAME="mcp-searxng"
 VERSION="${VERSION:-latest}"

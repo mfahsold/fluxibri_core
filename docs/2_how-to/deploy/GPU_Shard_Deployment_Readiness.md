@@ -330,8 +330,8 @@ kubectl describe pod -n exo-system ollama-gpu-jetson-xxx | tail -20
 ```
 
 **Solutions:**
-1. Check registry: `curl http://192.168.1.12:5000/v2/_catalog`
-2. Manual pull: `ssh codeaijetson@192.168.1.15 'docker pull 192.168.1.12:5000/fluxibri/ollama-gpu:latest'`
+1. Check registry: `curl http://registry.registry.svc.cluster.local:5000/v2/_catalog`
+2. Manual pull: `ssh codeaijetson@192.168.1.15 'docker pull registry.registry.svc.cluster.local:5000/fluxibri/ollama-gpu:latest'`
 3. Rebuild image: `bash deploy/k3s/exo/build-ollama-gpu-multiarch.sh`
 
 ---

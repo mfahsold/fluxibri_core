@@ -18,9 +18,9 @@ updated: 2026-01-09
 
 | Environment | Tag Format | Example | Use Case |
 |-------------|-----------|---------|----------|
-| **Development** | `:latest` | `192.168.1.12:5000/exo:latest` | Fast iteration, local testing |
-| **Staging** | `:GITSHA` | `192.168.1.12:5000/exo:abc1234` | Traceability, rollback capability |
-| **Production** | `:vMAJOR.MINOR.PATCH` | `192.168.1.12:5000/exo:v1.2.3` | Stable releases, SemVer versioning |
+| **Development** | `:latest` | `registry.registry.svc.cluster.local:5000/exo:latest` | Fast iteration, local testing |
+| **Staging** | `:GITSHA` | `registry.registry.svc.cluster.local:5000/exo:abc1234` | Traceability, rollback capability |
+| **Production** | `:vMAJOR.MINOR.PATCH` | `registry.registry.svc.cluster.local:5000/exo:v1.2.3` | Stable releases, SemVer versioning |
 
 ---
 
@@ -35,7 +35,7 @@ updated: 2026-01-09
 ```bash
 docker buildx build --builder insecure-multiarch \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:latest \
+  -t registry.registry.svc.cluster.local:5000/myapp:latest \
   --push .
 ```
 
@@ -44,7 +44,7 @@ docker buildx build --builder insecure-multiarch \
 # kustomization.yaml
 images:
   - name: myapp
-    newName: 192.168.1.12:5000/myapp
+    newName: registry.registry.svc.cluster.local:5000/myapp
     newTag: latest
 ```
 
@@ -72,7 +72,7 @@ images:
 GIT_SHA=$(git rev-parse --short HEAD)
 docker buildx build --builder insecure-multiarch \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:${GIT_SHA} \
+  -t registry.registry.svc.cluster.local:5000/myapp:${GIT_SHA} \
   --push .
 ```
 
@@ -81,7 +81,7 @@ docker buildx build --builder insecure-multiarch \
 # kustomization.yaml
 images:
   - name: myapp
-    newName: 192.168.1.12:5000/myapp
+    newName: registry.registry.svc.cluster.local:5000/myapp
     newTag: abc1234  # Git SHA
 ```
 
@@ -109,9 +109,9 @@ images:
 VERSION="v1.2.3"
 docker buildx build --builder insecure-multiarch \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:${VERSION} \
-  -t 192.168.1.12:5000/myapp:v1.2 \
-  -t 192.168.1.12:5000/myapp:v1 \
+  -t registry.registry.svc.cluster.local:5000/myapp:${VERSION} \
+  -t registry.registry.svc.cluster.local:5000/myapp:v1.2 \
+  -t registry.registry.svc.cluster.local:5000/myapp:v1 \
   --push .
 ```
 
@@ -120,7 +120,7 @@ docker buildx build --builder insecure-multiarch \
 # kustomization.yaml
 images:
   - name: myapp
-    newName: 192.168.1.12:5000/myapp
+    newName: registry.registry.svc.cluster.local:5000/myapp
     newTag: v1.2.3
 ```
 
@@ -148,7 +148,7 @@ metadata:
   name: myapp
   namespace: flux-system
 spec:
-  image: 192.168.1.12:5000/myapp
+  image: registry.registry.svc.cluster.local:5000/myapp
   interval: 1m
   insecure: true
 ```
@@ -202,7 +202,7 @@ spec:
 ```yaml
 images:
   - name: myapp
-    newName: 192.168.1.12:5000/myapp
+    newName: registry.registry.svc.cluster.local:5000/myapp
     newTag: abc1234 # {"$imagepolicy": "flux-system:myapp"}
 ```
 
@@ -225,7 +225,7 @@ make build-myapp TAG=$GIT_SHA
 
 # Update kustomization
 cd deploy/k3s/apps/myapp
-kustomize edit set image myapp=192.168.1.12:5000/myapp:$GIT_SHA
+kustomize edit set image myapp=registry.registry.svc.cluster.local:5000/myapp:$GIT_SHA
 kubectl apply -k .
 ```
 
@@ -240,7 +240,7 @@ make build-myapp TAG=v1.2.3
 
 # Update kustomization
 cd deploy/k3s/apps/myapp
-kustomize edit set image myapp=192.168.1.12:5000/myapp:v1.2.3
+kustomize edit set image myapp=registry.registry.svc.cluster.local:5000/myapp:v1.2.3
 kubectl apply -k .
 ```
 
@@ -265,13 +265,13 @@ kubectl apply -k .
 
 ## 8. Registry Configuration
 
-**Cluster Standard:** `192.168.1.12:5000` (see `config-global.yaml`)
+**Cluster Standard:** `registry.registry.svc.cluster.local:5000` (see `config-global.yaml`)
 
 **Builder:** `insecure-multiarch` (distributed BuildKit cluster)
 
 **Multi-Arch:** All production images built for `linux/amd64,linux/arm64`
 
-**Cache:** `192.168.1.12:5000/buildcache` (BuildKit inline cache)
+**Cache:** `registry.registry.svc.cluster.local:5000/buildcache` (BuildKit inline cache)
 
 ---
 

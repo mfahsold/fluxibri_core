@@ -67,7 +67,7 @@ This guide documents **SOTA 2026 patterns** for integrating external application
 ### Problem: Upstream Configuration Mismatch
 
 External projects often have environment-specific values:
-- Wrong registry URLs (`their-registry.com` vs `192.168.1.12:5000`)
+- Wrong registry URLs (`their-registry.com` vs `registry.registry.svc.cluster.local:5000`)
 - Different resource limits
 - Missing cluster-specific labels
 - Non-standard port numbers
@@ -78,7 +78,7 @@ External projects often have environment-specific values:
 # Don't do this!
 vim external-app/deployment.yaml
 # Change: image: their-registry.com/app:latest
-# To: image: 192.168.1.12:5000/app:latest
+# To: image: registry.registry.svc.cluster.local:5000/app:latest
 git commit -m "Fix registry URL"
 
 # Problem: Next upstream update overwrites your changes!
@@ -104,7 +104,7 @@ patchesStrategicMerge:
 # Image URL transformation
 images:
   - name: their-registry.com/app
-    newName: 192.168.1.12:5000/app
+    newName: registry.registry.svc.cluster.local:5000/app
     newTag: latest
 ```
 
@@ -123,7 +123,7 @@ spec:
         imagePullPolicy: IfNotPresent
         env:
         - name: REGISTRY_URL
-          value: "192.168.1.12:5000"
+          value: "registry.registry.svc.cluster.local:5000"
 ```
 
 **Benefits:**
@@ -150,12 +150,12 @@ spec:
 # Always use Kustomize image transformer
 images:
   - name: upstream-registry.example.com/app
-    newName: 192.168.1.12:5000/app  # From config-global.yaml
+    newName: registry.registry.svc.cluster.local:5000/app  # From config-global.yaml
     newTag: latest
 
   # Handle multiple upstream variations
   - name: app  # Bare name
-    newName: 192.168.1.12:5000/app
+    newName: registry.registry.svc.cluster.local:5000/app
 ```
 
 ### Labels & Annotations
@@ -243,7 +243,7 @@ kubectl describe pod external-app-xxx | grep -A 5 "Image:"
 ```bash
 # Update config-global.yaml (e.g., new registry URL)
 vim deploy/k3s/config-global.yaml
-# registry.url: "192.168.1.12:5000" → "new-registry:5000"
+# registry.url: "registry.registry.svc.cluster.local:5000" → "new-registry:5000"
 
 # All apps using image transformers update automatically
 make deploy
@@ -267,7 +267,7 @@ image: 192.168.1.16:30500/montage-ai:latest  # Wrong!
 # montage-ai/kustomization.yaml
 images:
   - name: 192.168.1.16:30500/montage-ai  # Match upstream wrong URL
-    newName: 192.168.1.12:5000/montage-ai  # Cluster standard
+    newName: registry.registry.svc.cluster.local:5000/montage-ai  # Cluster standard
     newTag: latest
 
 patchesStrategicMerge:
@@ -285,7 +285,7 @@ spec:
     spec:
       containers:
       - name: montage-ai
-        image: 192.168.1.12:5000/montage-ai:latest
+        image: registry.registry.svc.cluster.local:5000/montage-ai:latest
         imagePullPolicy: IfNotPresent
 ```
 
@@ -400,8 +400,8 @@ kubectl kustomize external-app/ | grep "image:" | sort -u
 kubectl kustomize --enable-alpha-plugins external-app/ 2>&1 | less
 
 # Verify newName format
-# Correct: 192.168.1.12:5000/app
-# Wrong: 192.168.1.12:5000/app:latest (tag in newName)
+# Correct: registry.registry.svc.cluster.local:5000/app
+# Wrong: registry.registry.svc.cluster.local:5000/app:latest (tag in newName)
 ```
 
 ### Multiple Patches Conflict

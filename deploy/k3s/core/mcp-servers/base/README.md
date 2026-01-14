@@ -51,7 +51,7 @@ Each MCP server uses a **Kustomize overlay** to customize the base:
 
 ```yaml
 images:
-  - newName: 192.168.1.12:5000/fluxibri/mcp-filesystem
+  - newName: registry.registry.svc.cluster.local:5000/fluxibri/mcp-filesystem
 
 patches:
   - command: ["node", "dist/index.js", "/workspace"]
@@ -63,7 +63,7 @@ patches:
 
 ```yaml
 images:
-  - newName: 192.168.1.12:5000/fluxibri/mcp-fetch
+  - newName: registry.registry.svc.cluster.local:5000/fluxibri/mcp-fetch
 
 replicas: 3  # Scaled up for HTTP requests
 
@@ -95,7 +95,7 @@ kubectl apply -k .
      - ../../base
    nameSuffix: -myserver
    images:
-     - newName: 192.168.1.12:5000/fluxibri/mcp-myserver
+     - newName: registry.registry.svc.cluster.local:5000/fluxibri/mcp-myserver
    patches:
      - target:
          kind: Deployment
@@ -138,10 +138,10 @@ All images reference the **global registry** via Kustomize transformation:
 ```yaml
 # config-global.yaml (single source of truth)
 registry:
-  url: "192.168.1.12:5000"
+  url: "registry.registry.svc.cluster.local:5000"
   images:
-    mcp_filesystem: "192.168.1.12:5000/fluxibri/mcp-filesystem"
-    mcp_fetch: "192.168.1.12:5000/fluxibri/mcp-fetch"
+    mcp_filesystem: "registry.registry.svc.cluster.local:5000/fluxibri/mcp-filesystem"
+    mcp_fetch: "registry.registry.svc.cluster.local:5000/fluxibri/mcp-fetch"
 ```
 
 ## Testing

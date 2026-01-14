@@ -172,7 +172,7 @@ bash scripts/build-example-multiarch.sh exo v2.0.0
 bash scripts/build-example-multiarch.sh montage-ai v2.0.0
 
 # Verify images in registry
-curl http://192.168.1.12:5000/v2/_catalog
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
 ```
 
 #### Step 5: Verify Cluster Health (10 minutes)

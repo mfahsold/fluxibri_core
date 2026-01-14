@@ -10,8 +10,9 @@ GOPATH := $(shell go env GOPATH)
 .DEFAULT_GOAL := all
 
 # Registry defaults for developer DX (align with deploy/k3s)
-REGISTRY_TLS ?= registry.fluxibri.lan:5000
-REGISTRY_IP  ?= 192.168.1.12:5000
+REGISTRY_TLS ?= registry.registry.svc.cluster.local:5000
+REGISTRY_DNS ?= registry.registry.svc.cluster.local:5000
+REGISTRY_IP  ?= registry.registry.svc.cluster.local:5000
 
 	KUSTOMIZE ?= kustomize
 	KUSTOMIZE_FLAGS ?= --load-restrictor=LoadRestrictionsNone
@@ -214,7 +215,7 @@ kustomize-lint:
 # MCP multi-arch builds (local registry)
 # -------------------------------
 
-MCP_REGISTRY ?= 192.168.1.12:5000
+MCP_REGISTRY ?= registry.registry.svc.cluster.local:5000
 MCP_NAMESPACE ?= fluxibri
 MCP_VERSION ?= latest
 MCP_BUILDER ?= insecure-multiarch

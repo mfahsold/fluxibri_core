@@ -386,7 +386,7 @@ spec:
     spec:
       containers:
       - name: searxng
-        image: 192.168.1.12:5000/fluxibri/mcp-searxng:latest
+        image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-searxng:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 3000

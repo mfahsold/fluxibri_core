@@ -6,7 +6,7 @@
 set -euo pipefail
 
 # Configuration
-REGISTRY="${REGISTRY:-192.168.1.12:5000}"
+REGISTRY="${REGISTRY:-registry.registry.svc.cluster.local:5000}"
 NAMESPACE="fluxibri"
 VERSION="${VERSION:-latest}"
 PLATFORMS="linux/amd64,linux/arm64"

@@ -123,10 +123,10 @@ kubectl logs -f -l 'app in (mcp-fetch,mcp-git)'
 Alle MCP Server sind als multi-arch Images (linux/amd64 + linux/arm64) gebaut und in Registry verfügbar:
 
 ```bash
-192.168.1.12:5000/fluxibri/mcp-filesystem:latest  ✓
-192.168.1.12:5000/fluxibri/mcp-fetch:latest       ✓
-192.168.1.12:5000/fluxibri/mcp-git:latest         ✓
-192.168.1.12:5000/fluxibri/mcp-searxng:latest     ✓
+registry.registry.svc.cluster.local:5000/fluxibri/mcp-filesystem:latest  ✓
+registry.registry.svc.cluster.local:5000/fluxibri/mcp-fetch:latest       ✓
+registry.registry.svc.cluster.local:5000/fluxibri/mcp-git:latest         ✓
+registry.registry.svc.cluster.local:5000/fluxibri/mcp-searxng:latest     ✓
 ```
 
 **Builder:** fluxibri-builder (BuildKit mit TLS + registries.yaml)

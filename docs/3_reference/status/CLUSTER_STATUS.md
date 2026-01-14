@@ -16,8 +16,8 @@ status: "8/8 Nodes HEALTHY"
 - Monitoring: Prometheus & Grafana operational
 - Energy monitoring: Kepler DaemonSet (AMD64 nodes)
 - Registry:
-  - Internal: `192.168.1.12:5000` (ClusterIP access)
-  - External/NodePort: `192.168.1.12:30500` (HTTPS, fully verified)
+  - Internal: `registry.registry.svc.cluster.local:5000` (ClusterIP access)
+  - External/NodePort: `registry.registry.svc.cluster.local:5000` (HTTPS, fully verified)
 
 ## Recent Incidents
 - **2026-01-13:** Node 192.168.1.157 lost connectivity to overlay network (TCP drop). Resolved via kernel stack reset and registry secret update.

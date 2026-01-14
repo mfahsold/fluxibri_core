@@ -77,7 +77,7 @@ Build an optimized local cluster for AI inference and applications with:
 - **Labels:** Standard Kubernetes labels + Fluxibri custom labels
 - **Resources:** Tiered resource templates (minimal/small/medium/large/gpu)
 - **Deployments:** Base templates + Kustomize overlays, not duplicate YAMLs
-- **Registry:** Reference `config-global.yaml`, never hardcode `192.168.1.12:5000`
+- **Registry:** Reference `config-global.yaml`, never hardcode `registry.registry.svc.cluster.local:5000`
 
 ### 2. KISS - Simplicity First
 - **Makefile:** Single entry point for all operations (`deploy/k3s/Makefile`)
@@ -124,7 +124,7 @@ They create maintenance nightmares, break portability, and violate DRY.
 **❌ NEVER hardcode:**
 ```yaml
 # BAD - hardcoded registry URL
-image: 192.168.1.12:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/exo:latest
 
 # BAD - hardcoded IP addresses
 host: 192.168.1.16
@@ -179,7 +179,7 @@ When integrating external projects (e.g., montage-ai, customer apps):
 # kustomization.yaml
 images:
   - name: upstream-registry.com/app  # Match upstream
-    newName: 192.168.1.12:5000/app   # Override to cluster standard
+    newName: registry.registry.svc.cluster.local:5000/app   # Override to cluster standard
 
 patchesStrategicMerge:
   - patches/fix-config.yaml           # Override incorrect values
@@ -237,7 +237,7 @@ vi docs/...
 **Currently Deployed Services (January 2026):**
 ```
 Core Infrastructure:
-  Registry        → 192.168.1.12:5000 (artifacts, HTTP)
+  Registry        → registry.registry.svc.cluster.local:5000 (artifacts, HTTP)
   CoreDNS         → Cluster DNS
   metrics-server  → Resource metrics
   local-path-prov → Dynamic PV provisioning
@@ -341,7 +341,7 @@ Customer Projects:
 - ❌ **mcp-gateway** (0 pods): Legacy HTTP gateway - deprecated in favor of stdio
 
 **Multi-Arch Build:** All servers built for linux/amd64 + linux/arm64 via BuildKit
-- Images: `192.168.1.12:5000/fluxibri/mcp-{filesystem,fetch,git}:latest`
+- Images: `registry.registry.svc.cluster.local:5000/fluxibri/mcp-{filesystem,fetch,git}:latest`
 - Build script: `deploy/k3s/core/mcp-servers/build-all-mcp-servers.sh`
 - Registry: TLS-enabled with CA-signed certificates
 
@@ -651,7 +651,7 @@ bash scripts/build-example-multiarch.sh
 # Or manual
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:latest \
+  -t registry.registry.svc.cluster.local:5000/myapp:latest \
   --push \
   .
 ```
@@ -671,7 +671,7 @@ docker buildx build \
 ```yaml
 # deploy/k3s/config-global.yaml
 registry:
-  url: "192.168.1.12:5000"
+  url: "registry.registry.svc.cluster.local:5000"
 
 # Then reference in Kustomization
 images:
@@ -683,10 +683,10 @@ images:
 **DON'T DO THIS (Violates DRY):**
 ```yaml
 # deployment.yaml
-image: 192.168.1.12:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/exo:latest
 
 # another-deployment.yaml
-image: 192.168.1.12:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/exo:latest
 
 # Result: 180 files with hardcoded registry URLs
 ```
@@ -699,7 +699,7 @@ registry := viper.GetString("registry.url")
 image := fmt.Sprintf("%s/exo:latest", registry)
 
 // WRONG (Violates DRY)
-image := "192.168.1.12:5000/exo:latest"
+image := "registry.registry.svc.cluster.local:5000/exo:latest"
 
 // VERY WRONG (Bypasses Viper)
 registry := os.Getenv("REGISTRY_URL")
@@ -806,8 +806,8 @@ spec:
 ### Registry Configuration (Single Source)
 
 **HTTP Registry (January 2026):**
-- **External Access:** `192.168.1.12:5000` (NodePort, HTTP only)
-- **Internal Access:** `10.43.105.169:5000` (ClusterIP, for pod image pulls)
+- **External Access:** `registry.registry.svc.cluster.local:5000` (NodePort, HTTP only)
+- **Internal Access:** `registry.registry.svc.cluster.local:5000` (ClusterIP, for pod image pulls)
 - **Namespace:** `registry`
 - **Authentication:** None (trusted LAN)
 - **TLS:** Disabled (plain HTTP for simplicity)
@@ -815,15 +815,15 @@ spec:
 ```yaml
 # deploy/k3s/core/system/registries.yaml (canonical config)
 mirrors:
-  "10.43.105.169:5000":    # ClusterIP for internal pulls
+  "registry.registry.svc.cluster.local:5000":    # ClusterIP for internal pulls
     endpoint:
-      - "http://10.43.105.169:5000"
-  "192.168.1.12:5000":    # NodePort for external access
+      - "http://registry.registry.svc.cluster.local:5000"
+  "registry.registry.svc.cluster.local:5000":    # NodePort for external access
     endpoint:
-      - "http://192.168.1.12:5000"
+      - "http://registry.registry.svc.cluster.local:5000"
   "localhost:5000":       # Port-forward access
     endpoint:
-      - "http://192.168.1.12:5000"
+      - "http://registry.registry.svc.cluster.local:5000"
 ```
 
 ### Image Reference Pattern (DRY)
@@ -831,13 +831,13 @@ mirrors:
 **For CronJobs & Internal Services:**
 ```yaml
 # Use ClusterIP for reliable internal pulls
-image: 10.43.105.169:5000/fluxibri/cluster-maintenance:latest
+image: registry.registry.svc.cluster.local:5000/fluxibri/cluster-maintenance:latest
 ```
 
 **For External Builds/Pushes:**
 ```yaml
 # Use NodePort for external access
-image: 192.168.1.12:5000/fluxibri/myapp:latest
+image: registry.registry.svc.cluster.local:5000/fluxibri/myapp:latest
 ```
 
 ### Common Operations
@@ -847,7 +847,7 @@ image: 192.168.1.12:5000/fluxibri/myapp:latest
 make registry-status
 
 # List images (external)
-curl http://192.168.1.12:5000/v2/_catalog | jq
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq
 
 # Push via port-forward (when NodePort blocked)
 kubectl port-forward -n registry deployment/registry 9999:5000 &
@@ -943,7 +943,7 @@ make status
 
 # Test APIs
 curl http://192.168.1.12:8000/health  # Exo API
-curl http://192.168.1.12:5000/v2/_catalog  # Registry
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog  # Registry
 ```
 
 ### Testing APIs (OpenAI-Compatible)
@@ -1208,7 +1208,7 @@ kubectl get pods -n registry
 kubectl rollout restart deployment/registry -n registry
 
 # 3. Verify accessibility
-curl http://192.168.1.12:5000/v2/_catalog
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
 ```
 
 ---

@@ -9,7 +9,7 @@ This application runs the [Qwen-Image-Layered](https://github.com/QwenLM/Qwen-Im
 
 ## Deployment Details
 
-- **Image**: `192.168.1.12:5000/qwen-image-layered:latest`
+- **Image**: `registry.registry.svc.cluster.local:5000/qwen-image-layered:latest`
 - **Node**: `codeai-fluxibriserver` (AMD GPU)
 - **Port**: 7869 (Service port 80)
 - **Model Cache**: `/var/lib/exo-models/huggingface` (Host Path)

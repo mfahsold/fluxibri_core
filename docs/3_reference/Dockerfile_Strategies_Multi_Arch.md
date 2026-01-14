@@ -434,14 +434,14 @@ docker run --rm myapp:test env | grep PYTHON
 
 ```bash
 # Check manifest structure
-docker manifest inspect 192.168.1.12:5000/myapp:latest
+docker manifest inspect registry.registry.svc.cluster.local:5000/myapp:latest
 
 # Pull specific architecture
-docker pull --platform linux/amd64 192.168.1.12:5000/myapp:latest
-docker pull --platform linux/arm64 192.168.1.12:5000/myapp:latest
+docker pull --platform linux/amd64 registry.registry.svc.cluster.local:5000/myapp:latest
+docker pull --platform linux/arm64 registry.registry.svc.cluster.local:5000/myapp:latest
 
 # Compare sizes
-docker image inspect 192.168.1.12:5000/myapp:latest | jq '.Size'
+docker image inspect registry.registry.svc.cluster.local:5000/myapp:latest | jq '.Size'
 ```
 
 ---

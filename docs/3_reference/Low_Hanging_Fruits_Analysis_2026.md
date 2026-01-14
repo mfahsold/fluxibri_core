@@ -187,7 +187,7 @@ spec:
 
 ### 3. 🗄️ MCP PostgreSQL Server **[IMAGE READY ⏳]**
 
-**Status:** 🔧 **IMAGE BUILT** - Multi-arch Docker image fertig (192.168.1.12:5000/fluxibri/mcp-postgres:latest), aber NICHT als Kubernetes Deployment deployed. Nur kubectl run pattern dokumentiert.
+**Status:** 🔧 **IMAGE BUILT** - Multi-arch Docker image fertig (registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest), aber NICHT als Kubernetes Deployment deployed. Nur kubectl run pattern dokumentiert.
 
 **Impact:**
 
@@ -225,7 +225,7 @@ EOF
 # Multi-arch build
 docker buildx build --platform linux/amd64,linux/arm64 \
   --builder fluxibri-builder \
-  -t 192.168.1.12:5000/fluxibri/mcp-postgres:latest \
+  -t registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest \
   --push -f Dockerfile.postgres .
 
 # Deployment
@@ -249,7 +249,7 @@ spec:
     spec:
       containers:
       - name: mcp-postgres
-        image: 192.168.1.12:5000/fluxibri/mcp-postgres:latest
+        image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest
         env:
         - name: POSTGRES_HOST
           value: postgres.default.svc.cluster.local
@@ -637,10 +637,10 @@ charts/
 
 # Publish
 helm package charts/fluxibri-mcp
-helm push fluxibri-mcp-1.0.0.tgz oci://192.168.1.12:5000/charts
+helm push fluxibri-mcp-1.0.0.tgz oci://registry.registry.svc.cluster.local:5000/charts
 
 # Usage
-helm install my-mcp oci://192.168.1.12:5000/charts/fluxibri-mcp \
+helm install my-mcp oci://registry.registry.svc.cluster.local:5000/charts/fluxibri-mcp \
   --namespace default \
   --set replicas=3
 

@@ -1,6 +1,6 @@
 ---
 title: "Private Registry Configuration"
-summary: "Complete guide to pushing/pulling container images to private registry (192.168.1.12:5000)"
+summary: "Complete guide to pushing/pulling container images to private registry (registry.registry.svc.cluster.local:5000)"
 updated: 2026-01-08
 ---
 
@@ -27,14 +27,14 @@ updated: 2026-01-08
 docker build -t my-app:v1 .
 
 # 2. Tag for registry
-docker tag my-app:v1 192.168.1.12:5000/my-app:v1
+docker tag my-app:v1 registry.registry.svc.cluster.local:5000/my-app:v1
 
 # 3. Push to registry
-docker push 192.168.1.12:5000/my-app:v1
+docker push registry.registry.svc.cluster.local:5000/my-app:v1
 
 # 4. Deploy in K3s
 kubectl set image deployment/my-app \
-  my-app=192.168.1.12:5000/my-app:v1
+  my-app=registry.registry.svc.cluster.local:5000/my-app:v1
 
 # Verify it's running
 kubectl get pods -l app=my-app
@@ -44,7 +44,7 @@ kubectl get pods -l app=my-app
 
 ## 🐳 Registry Overview
 
-**Location:** `192.168.1.12:5000` (Control Plane)
+**Location:** `registry.registry.svc.cluster.local:5000` (Control Plane)
 **Protocol:** HTTP (self-signed TLS not enabled for simplicity)
 **Storage:** Docker Registry v2 (open source)
 **Capacity:** All available disk space on control plane
@@ -97,9 +97,9 @@ sudo cat /etc/rancher/k3s/registries.yaml
 
 # Expected output:
 mirrors:
-  "192.168.1.12:5000":
+  "registry.registry.svc.cluster.local:5000":
     endpoint:
-      - "http://192.168.1.12:5000"
+      - "http://registry.registry.svc.cluster.local:5000"
 ```
 
 ---
@@ -113,10 +113,10 @@ mirrors:
 docker build -t my-app:v1.0.0 .
 
 # 2. Tag it for registry
-docker tag my-app:v1.0.0 192.168.1.12:5000/my-app:v1.0.0
+docker tag my-app:v1.0.0 registry.registry.svc.cluster.local:5000/my-app:v1.0.0
 
 # 3. Push to registry
-docker push 192.168.1.12:5000/my-app:v1.0.0
+docker push registry.registry.svc.cluster.local:5000/my-app:v1.0.0
 
 # Verify push succeeded
 docker images | grep 192.168.1.12
@@ -125,8 +125,8 @@ docker images | grep 192.168.1.12
 ### Build & Push in One Command
 
 ```bash
-docker build -t 192.168.1.12:5000/my-app:v1.0.0 .
-docker push 192.168.1.12:5000/my-app:v1.0.0
+docker build -t registry.registry.svc.cluster.local:5000/my-app:v1.0.0 .
+docker push registry.registry.svc.cluster.local:5000/my-app:v1.0.0
 ```
 
 ### Multi-Arch Build & Push (For ARM/AMD64)
@@ -135,7 +135,7 @@ docker push 192.168.1.12:5000/my-app:v1.0.0
 # Requires Docker Buildx (included in Docker Desktop)
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/my-app:v1.0.0 \
+  -t registry.registry.svc.cluster.local:5000/my-app:v1.0.0 \
   --push \
   .
 ```
@@ -151,7 +151,7 @@ docker buildx build \
 spec:
   containers:
   - name: my-app
-    image: 192.168.1.12:5000/my-app:v1.0.0
+    image: registry.registry.svc.cluster.local:5000/my-app:v1.0.0
     imagePullPolicy: Always  # Always fetch fresh image
 ```
 
@@ -166,11 +166,11 @@ kubectl get pods
 
 ```bash
 # Pull locally (on control plane or node)
-docker pull 192.168.1.12:5000/my-app:v1.0.0
+docker pull registry.registry.svc.cluster.local:5000/my-app:v1.0.0
 
 # Verify
 docker images | grep my-app
-docker run -it 192.168.1.12:5000/my-app:v1.0.0 /bin/sh
+docker run -it registry.registry.svc.cluster.local:5000/my-app:v1.0.0 /bin/sh
 ```
 
 ---
@@ -181,7 +181,7 @@ docker run -it 192.168.1.12:5000/my-app:v1.0.0 /bin/sh
 
 ```bash
 # All repositories
-curl -s http://192.168.1.12:5000/v2/_catalog | jq '.repositories'
+curl -s http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq '.repositories'
 
 # Example output:
 # [
@@ -194,7 +194,7 @@ curl -s http://192.168.1.12:5000/v2/_catalog | jq '.repositories'
 ### List Tags for an Image
 
 ```bash
-curl -s http://192.168.1.12:5000/v2/my-app/tags/list | jq '.tags'
+curl -s http://registry.registry.svc.cluster.local:5000/v2/my-app/tags/list | jq '.tags'
 
 # Example output:
 # [
@@ -207,7 +207,7 @@ curl -s http://192.168.1.12:5000/v2/my-app/tags/list | jq '.tags'
 ### Check Image Size
 
 ```bash
-curl -s http://192.168.1.12:5000/v2/_catalog | jq .
+curl -s http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq .
 # Shows manifest info (for advanced analysis)
 ```
 
@@ -216,7 +216,7 @@ curl -s http://192.168.1.12:5000/v2/_catalog | jq .
 ```bash
 # Enable deletion in registry config (if needed)
 # Then delete by digest:
-curl -X DELETE http://192.168.1.12:5000/v2/my-app/manifests/<digest>
+curl -X DELETE http://registry.registry.svc.cluster.local:5000/v2/my-app/manifests/<digest>
 
 # Note: Digest format is SHA256:abcd1234...
 ```
@@ -270,7 +270,7 @@ tar xzf registry-backup-20260108.tar.gz -C /var/lib/
 **Check if registry is running:**
 
 ```bash
-curl -s http://192.168.1.12:5000/v2/
+curl -s http://registry.registry.svc.cluster.local:5000/v2/
 # Should return empty JSON object {}
 
 # If connection fails, registry might be down:
@@ -294,7 +294,7 @@ docker build -t my-app:test .
 docker run -it my-app:test /bin/sh
 
 # If it works locally, try pushing again:
-docker push 192.168.1.12:5000/my-app:test
+docker push registry.registry.svc.cluster.local:5000/my-app:test
 ```
 
 ### Pull Fails: "ImagePullBackOff" in K3s
@@ -306,7 +306,7 @@ docker push 192.168.1.12:5000/my-app:test
 kubectl run -it test-pull --image=curlimages/curl -- sh
 
 # Inside pod:
-curl -s http://192.168.1.12:5000/v2/_catalog
+curl -s http://registry.registry.svc.cluster.local:5000/v2/_catalog
 
 # If this fails, registries.yaml might not be configured on worker node
 ```
@@ -317,9 +317,9 @@ curl -s http://192.168.1.12:5000/v2/_catalog
 # On each worker, add registry config:
 sudo tee /etc/rancher/k3s/registries.yaml << EOF
 mirrors:
-  "192.168.1.12:5000":
+  "registry.registry.svc.cluster.local:5000":
     endpoint:
-      - "http://192.168.1.12:5000"
+      - "http://registry.registry.svc.cluster.local:5000"
 EOF
 
 # Restart K3s agent
@@ -345,7 +345,7 @@ iperf3 -c 192.168.1.12  # Test speed
 ```bash
 # Build with compression
 docker build -t my-app:v1 --compress .
-docker push 192.168.1.12:5000/my-app:v1
+docker push registry.registry.svc.cluster.local:5000/my-app:v1
 ```
 
 ---
@@ -354,11 +354,11 @@ docker push 192.168.1.12:5000/my-app:v1
 
 | Task | Command |
 | ---- | ------- |
-| List all images | `curl http://192.168.1.12:5000/v2/_catalog \| jq` |
-| List image tags | `curl http://192.168.1.12:5000/v2/<image>/tags/list \| jq` |
-| Push image | `docker push 192.168.1.12:5000/<image>:<tag>` |
-| Pull image | `docker pull 192.168.1.12:5000/<image>:<tag>` |
-| Check health | `curl http://192.168.1.12:5000/v2/` |
+| List all images | `curl http://registry.registry.svc.cluster.local:5000/v2/_catalog \| jq` |
+| List image tags | `curl http://registry.registry.svc.cluster.local:5000/v2/<image>/tags/list \| jq` |
+| Push image | `docker push registry.registry.svc.cluster.local:5000/<image>:<tag>` |
+| Pull image | `docker pull registry.registry.svc.cluster.local:5000/<image>:<tag>` |
+| Check health | `curl http://registry.registry.svc.cluster.local:5000/v2/` |
 | Check disk usage | `ssh codeai@192.168.1.12 "du -sh /var/lib/registry"` |
 | Cleanup old layers | `kubectl exec -n registry deployment/registry -- registry garbage-collect /etc/docker/registry/config.yml` |
 | Restart registry | `kubectl rollout restart deployment/registry -n registry` |

@@ -1,5 +1,5 @@
 variable "REGISTRY" {
-  default = "192.168.1.12:5000"
+  default = "registry.registry.svc.cluster.local:5000"
 }
 
 variable "NAMESPACE" {

@@ -47,7 +47,7 @@ kubectl apply -f deploy/k3s/apps/search/searxng.yaml
 docker buildx build \
   --builder secure-multiarch \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/fluxibri/mcp-search:latest \
+  -t registry.registry.svc.cluster.local:5000/fluxibri/mcp-search:latest \
   -f Dockerfile.mcp-search \
   --push \
   .

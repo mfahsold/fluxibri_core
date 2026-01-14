@@ -9,7 +9,7 @@ set -euo pipefail
 REPO_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$REPO_ROOT"
 
-FLUXIBRI_REGISTRY=${FLUXIBRI_REGISTRY:-192.168.1.12:30500}
+FLUXIBRI_REGISTRY=${FLUXIBRI_REGISTRY:-registry.registry.svc.cluster.local:5000}
 CLUSTERIP_REGISTRY=${CLUSTERIP_REGISTRY:-10.43.173.243:5000}
 BUILDER=${BUILDER:-distributed-builder}
 SMOKE_DOCKERFILE="scripts/ci/Smoke.Dockerfile"

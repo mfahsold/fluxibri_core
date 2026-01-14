@@ -111,12 +111,12 @@ echo "2️⃣  Backing up Registry (latest tags)..."
 mkdir -p "$BACKUP_DIR/registry-$BACKUP_DATE"
 
 # Export latest image layers only
-for repo in $(curl -s http://192.168.1.12:5000/v2/_catalog | jq -r '.repositories[]' | head -10); do
-    latest_tag=$(curl -s http://192.168.1.12:5000/v2/$repo/tags/list | jq -r '.tags[] | select(. == "latest")' | head -1)
+for repo in $(curl -s http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq -r '.repositories[]' | head -10); do
+    latest_tag=$(curl -s http://registry.registry.svc.cluster.local:5000/v2/$repo/tags/list | jq -r '.tags[] | select(. == "latest")' | head -1)
     if [ -n "$latest_tag" ]; then
         echo "   Exporting: $repo:$latest_tag"
-        docker pull 192.168.1.12:5000/$repo:$latest_tag
-        docker save 192.168.1.12:5000/$repo:$latest_tag | gzip > "$BACKUP_DIR/registry-$BACKUP_DATE/$repo-latest.tar.gz"
+        docker pull registry.registry.svc.cluster.local:5000/$repo:$latest_tag
+        docker save registry.registry.svc.cluster.local:5000/$repo:$latest_tag | gzip > "$BACKUP_DIR/registry-$BACKUP_DATE/$repo-latest.tar.gz"
     fi
 done
 
@@ -187,7 +187,7 @@ echo "2️⃣  Restoring Registry Images..."
 for image in "$BACKUP_DIR/registry-$RESTORE_DATE"/*.tar.gz; do
     if [ -f "$image" ]; then
         docker load -i "$image"
-        docker push 192.168.1.12:5000/$(basename "$image" .tar.gz):latest
+        docker push registry.registry.svc.cluster.local:5000/$(basename "$image" .tar.gz):latest
     fi
 done
 
@@ -214,7 +214,7 @@ echo "✅ Restore completed"
 echo ""
 echo "Next steps:"
 echo "  1. Verify secrets: kubectl get secrets -A"
-echo "  2. Verify registry: curl http://192.168.1.12:5000/v2/_catalog"
+echo "  2. Verify registry: curl http://registry.registry.svc.cluster.local:5000/v2/_catalog"
 echo "  3. Restart Montage AI: kubectl rollout restart deployment/montage-ai-web -n montage-ai"
 echo "  4. Check application: curl https://montage.fluxibri.lan"
 ```

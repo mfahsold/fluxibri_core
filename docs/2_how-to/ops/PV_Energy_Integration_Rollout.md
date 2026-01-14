@@ -410,7 +410,7 @@ spec:
                 - solar
       containers:
       - name: vllm
-        image: 192.168.1.12:5000/exo-vllm:latest
+        image: registry.registry.svc.cluster.local:5000/exo-vllm:latest
 EOF
 
 kubectl apply -f energy-aware-deployment.yaml

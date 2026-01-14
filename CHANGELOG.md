@@ -76,7 +76,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - **Registry configuration** switched from TLS to HTTP-only for simplicity (no certificates needed)
-- **Image references** updated to use ClusterIP `10.43.105.169:5000` for internal pod pulls instead of NodePort
+- **Image references** updated to use ClusterIP `registry.registry.svc.cluster.local:5000` for internal pod pulls instead of NodePort
 - **Registries.yaml** updated across all nodes to allow HTTP pulls with `tls: {}` config
 - **CronJob images** now reference ClusterIP for reliable internal access
 - **Documentation** consolidated registry information in AGENTS.md, removed duplication from DX guide
@@ -91,7 +91,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - **Node baseline DaemonSet** installs missing packages via host chroot (adds `nfs-common`) and uses higher resource limits for apt operations
 - **Monitoring stack** consolidated to the `monitoring` Helm release; operator affinity removed to allow scheduling on non-GPU nodes
-- **Cleanup CronJob** now uses local registry image `192.168.1.12:5000/fluxibri/kubectl:v1.31.1` (config-global updated)
+- **Cleanup CronJob** now uses local registry image `registry.registry.svc.cluster.local:5000/fluxibri/kubectl:v1.31.1` (config-global updated)
 - **n8n scheduling** pinned to non-GPU nodes (`fluxibri.ai/gpu-enabled=false`) and labels aligned with the existing selector set
 - **Exo-only inference** cleanup: removed Ollama CPU deployment + test script; updated Exo kustomization/docs and app configs to target `exo-api.exo-system:52415`
 - **Montage AI** now points to Exo OpenAI-compatible API and drops legacy Ollama env var

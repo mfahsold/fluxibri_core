@@ -17,7 +17,7 @@ kubectl cluster-info
 # Native compilation (ARM64 + AMD64, parallel)
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:1.0.0 \
+  -t registry.registry.svc.cluster.local:5000/myapp:1.0.0 \
   --push .
 
 # Load locally (dev testing)
@@ -109,10 +109,10 @@ git diff HEAD~1
 8️⃣  REGISTRY OPERATIONS
 ────────────────────────────────────────────────────────────────────────────
 # List images in registry
-curl http://192.168.1.12:5000/v2/_catalog | jq
+curl http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq
 
 # Check specific image
-curl -I http://192.168.1.12:5000/v2/myapp/manifests/1.0.0
+curl -I http://registry.registry.svc.cluster.local:5000/v2/myapp/manifests/1.0.0
 
 # Clean old images
 # (Manual via admin)
@@ -120,7 +120,7 @@ curl -I http://192.168.1.12:5000/v2/myapp/manifests/1.0.0
 9️⃣  TROUBLESHOOTING
 ────────────────────────────────────────────────────────────────────────────
 Problem: Image pull error
-  → Check registry: curl http://192.168.1.12:5000/v2/_catalog
+  → Check registry: curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
   → Check image exists: docker images | grep myapp
 
 Problem: Pod won't start
@@ -161,7 +161,7 @@ Control Plane:        192.168.1.12 (Pi 5)
 Kubernetes Version:   v1.34.3+k3s1
 Nodes:                7 (ARM64 + AMD64 + GPU)
 Container Runtime:    containerd 2.1.5
-Registry:             192.168.1.12:5000
+Registry:             registry.registry.svc.cluster.local:5000
 Ingress Controller:   Traefik
 Monitoring:           Prometheus + Grafana
 Distributed Build:    Buildkit (TCP: 1234)
@@ -211,7 +211,7 @@ vi deploy/k3s/apps/myapp/base/kustomization.yaml
 # 4. Build multi-arch image (all platforms, 2-5 min)
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t 192.168.1.12:5000/myapp:2.0.0 \
+  -t registry.registry.svc.cluster.local:5000/myapp:2.0.0 \
   --push .
 
 # 5. Deploy to cluster (zero-downtime)
@@ -233,7 +233,7 @@ NOTES
 
 • All code → Git (private GitHub repo)
 • All manifests → Kustomize (deploy/k3s/)
-• All images → Private registry (192.168.1.12:5000)
+• All images → Private registry (registry.registry.svc.cluster.local:5000)
 • Multi-arch builds: AUTOMATIC (no manual architecture selection)
 • Deployments: Zero-downtime rolling updates
 • Health checks: REQUIRED for all services (startup, liveness, readiness)

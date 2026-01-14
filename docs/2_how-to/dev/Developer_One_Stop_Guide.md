@@ -50,7 +50,7 @@ This ensures fast multi-arch builds but requires healthy worker nodes. If you se
 
 ### Registry (Where images live)
 *   **Internal URL (CI):** `10.43.173.243:5000` (Use this in Tekton/BuildKit to avoid timeouts)
-*   **Internal URL (Node):** `192.168.1.12:5000` (HTTP)
+*   **Internal URL (Node):** `registry.registry.svc.cluster.local:5000` (HTTP)
 *   **Why HTTP?** See `docs/4_explanation/Local_CI_Registry_Concept.md`
 *   **Troubleshooting:** If you see `ImagePullBackOff` or `x509: certificate signed by unknown authority`:
     *   Run: `bash scripts/ops/push-registries.sh`

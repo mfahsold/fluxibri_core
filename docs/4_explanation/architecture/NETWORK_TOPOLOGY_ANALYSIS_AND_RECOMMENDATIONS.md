@@ -62,7 +62,7 @@ worker_big:
 
 **Registry Configuration**:
 - ✅ Docker Compose: Uses `localhost:5000` (correct for containerized services)
-- ❌ Old docs: Reference `192.168.1.12:5000` (should be `localhost:5000` for Docker)
+- ❌ Old docs: Reference `registry.registry.svc.cluster.local:5000` (should be `localhost:5000` for Docker)
 
 **Redis Endpoints**:
 - ✅ Current: Service names in Docker (`redis:6379`)

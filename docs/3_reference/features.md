@@ -155,7 +155,7 @@ updated: 2026-01-06
 | **Exo AMD64 native** | 🔄 In progress | codeai-esprimo-q958 (192.168.1.16) | ~10-15 min |
 
 Once complete:
-1. Image pushed to registry: `192.168.1.12:5000/exo:prod-amd64-native-20260106`
+1. Image pushed to registry: `registry.registry.svc.cluster.local:5000/exo:prod-amd64-native-20260106`
 2. DaemonSet updated (no affinity constraint)
 3. Pods deploy to all 7 nodes
 4. **7/7 Exo nodes online** ✅
@@ -241,7 +241,7 @@ ssh codeai@192.168.1.16 "tail -20 /tmp/exo-build-amd64.log"
 ### Deploy AMD64 Build (Once Ready)
 ```bash
 kubectl set image daemonset/exo-node -n kubeai-system \
-  exo=192.168.1.12:5000/exo:prod-amd64-native-20260106
+  exo=registry.registry.svc.cluster.local:5000/exo:prod-amd64-native-20260106
 kubectl rollout status daemonset/exo-node -n kubeai-system
 ```
 

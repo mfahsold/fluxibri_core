@@ -15,7 +15,7 @@ RESET  := $(shell tput -Txterm sgr0 2>/dev/null || echo '')
 # Configuration (DRY - single source)
 # Prefer TLS registry DNS; keep IP for fallback HTTP checks
 REGISTRY_TLS ?= registry.fluxibri.lan:5000
-REGISTRY_IP  ?= 192.168.1.12:30500
+REGISTRY_IP  ?= registry.registry.svc.cluster.local:5000
 CLUSTER_DOMAIN := cluster.local
 KUBECTL := kubectl
 KUSTOMIZE := kubectl apply -k

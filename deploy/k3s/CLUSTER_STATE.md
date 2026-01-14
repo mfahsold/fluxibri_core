@@ -47,7 +47,7 @@ Single Source of Truth for nodes, IPs, and endpoints. Other docs must link here 
 ### Networking
 
 - **Control Plane:** 192.168.1.12:6443
-- **Registry (extern):** `http://192.168.1.12:30500` (HTTP-only, kein TLS seit 2026-01-13)
+- **Registry (extern):** `http://registry.registry.svc.cluster.local:5000` (HTTP-only, kein TLS seit 2026-01-13)
 - **Registry (intern):** `http://10.43.173.243:5000` (ClusterIP für Pod-Pulls)
 - **Load Balancer IPs:** 192.168.1.12, 192.168.1.15, 192.168.1.16, 192.168.1.17, 192.168.1.37
 - **Ingress Controller:** Traefik (LoadBalancer)

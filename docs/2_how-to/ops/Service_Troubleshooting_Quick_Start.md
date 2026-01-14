@@ -43,7 +43,7 @@ kubectl delete pod <pod-name>  # StatefulSet/Deployment will recreate
 
 ```bash
 # Check image exists in registry
-curl -s http://192.168.1.12:5000/v2/_catalog | jq | grep <image-name>
+curl -s http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq | grep <image-name>
 
 # Verify pull secret
 kubectl get secret -n <namespace> | grep regcred

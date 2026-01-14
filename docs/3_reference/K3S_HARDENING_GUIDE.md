@@ -383,7 +383,7 @@ Enforces organizational policies (registry whitelist, label requirements, etc.).
 **Planned Kyverno Policies:**
 ```yaml
 # 1. Only allow images from private registry
-- imageRegistry: 192.168.1.12:5000
+- imageRegistry: registry.registry.svc.cluster.local:5000
 
 # 2. Require standard labels
 - requiredLabels:
@@ -664,7 +664,7 @@ docker run --rm --net host aquasec/kube-bench:latest benchmark --targets node,po
 |-------|-------|----------|
 | Pod fails to schedule | No namespace/quota labels | Add PSS labels: `kubectl label ns mynamespace pod-security.kubernetes.io/enforce=restricted` |
 | Network connectivity broken | Deny-all policy too strict | Review NetworkPolicy rules, add explicit allow for critical paths |
-| Pod in ImagePullBackOff | Image not from allowed registry | Update image to use `192.168.1.12:5000/...` |
+| Pod in ImagePullBackOff | Image not from allowed registry | Update image to use `registry.registry.svc.cluster.local:5000/...` |
 | Deployment exceeds quota | Resource usage > quota | Increase quota or scale down replicas |
 | RBAC "Forbidden" error | Service account lacks permission | Check RBAC role and add needed permissions |
 

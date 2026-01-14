@@ -204,7 +204,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --no-cache-dir torch transformers
 
 # Buildkit flag beim build:
-docker buildx build --cache-from type=registry,ref=192.168.1.12:5000/exo:cache
+docker buildx build --cache-from type=registry,ref=registry.registry.svc.cluster.local:5000/exo:cache
 ```
 
 **Benefit**: Pip wheels werden zwischen builds gecached

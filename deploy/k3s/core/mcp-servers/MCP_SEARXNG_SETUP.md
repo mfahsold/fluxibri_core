@@ -53,7 +53,7 @@ cd deploy/k3s/core/mcp-servers/
 
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  --tag 192.168.1.12:5000/fluxibri/mcp-searxng:latest \
+  --tag registry.registry.svc.cluster.local:5000/fluxibri/mcp-searxng:latest \
   --file Dockerfile.searxng \
   --push \
   .

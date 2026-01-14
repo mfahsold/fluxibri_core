@@ -9,10 +9,10 @@ configs:
   "10.43.173.243:5000":
     tls:
       insecure_skip_verify: true
-  "10.43.105.169:5000":
+  "registry.registry.svc.cluster.local:5000":
     tls:
       insecure_skip_verify: true
-  "registry.registry.svc.cluster.local:5000":
+  "registry.fluxibri.lan:5000":
     tls:
       insecure_skip_verify: true
   "192.168.1.12:5000":
@@ -23,23 +23,18 @@ configs:
       insecure_skip_verify: true
 
 mirrors:
-  # Primary registry reference - routes to ClusterIP
-  "192.168.1.12:5000":
+  "registry.registry.svc.cluster.local:5000":
     endpoint:
       - "http://10.43.173.243:5000"
-  # NodePort reference - also routes to ClusterIP internally
-  "192.168.1.12:30500":
-    endpoint:
-      - "http://10.43.173.243:5000"
-  # Legacy IP reference
-  "10.43.105.169:5000":
-    endpoint:
-      - "http://10.43.173.243:5000"
-  # DNS name reference
   "registry.fluxibri.lan:5000":
     endpoint:
       - "http://10.43.173.243:5000"
-  # K8s Internal DNS reference
-  "registry.registry.svc.cluster.local:5000":
+  "192.168.1.12:5000":
+    endpoint:
+      - "http://10.43.173.243:5000"
+  "192.168.1.12:30500":
+    endpoint:
+      - "http://10.43.173.243:5000"
+  "10.43.105.169:5000":
     endpoint:
       - "http://10.43.173.243:5000"
