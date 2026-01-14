@@ -31,11 +31,11 @@ commonAnnotations:
 
 # Image updates - registry and version management
 images:
-  - name: 192.168.1.12:5000/fluxibri/mcp-filesystem
+  - name: registry.registry.svc.cluster.local:5000/fluxibri/mcp-filesystem
     newTag: latest
-  - name: 192.168.1.12:5000/fluxibri/mcp-fetch
+  - name: registry.registry.svc.cluster.local:5000/fluxibri/mcp-fetch
     newTag: latest
-  - name: 192.168.1.12:5000/fluxibri/mcp-git
+  - name: registry.registry.svc.cluster.local:5000/fluxibri/mcp-git
     newTag: latest
 
 # Replica overrides per deployment

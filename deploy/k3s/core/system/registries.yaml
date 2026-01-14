@@ -6,9 +6,19 @@
 # the Service is recreated. Update this value if registry Service is deleted.
 
 configs:
-  # Skip TLS verification for ClusterIP - cert was issued for node IPs only
-  # This is safe because traffic stays within cluster overlay network (Flannel)
   "10.43.173.243:5000":
+    tls:
+      insecure_skip_verify: true
+  "10.43.105.169:5000":
+    tls:
+      insecure_skip_verify: true
+  "registry.registry.svc.cluster.local:5000":
+    tls:
+      insecure_skip_verify: true
+  "192.168.1.12:5000":
+    tls:
+      insecure_skip_verify: true
+  "192.168.1.12:30500":
     tls:
       insecure_skip_verify: true
 
@@ -21,7 +31,15 @@ mirrors:
   "192.168.1.12:30500":
     endpoint:
       - "http://10.43.173.243:5000"
+  # Legacy IP reference
+  "10.43.105.169:5000":
+    endpoint:
+      - "http://10.43.173.243:5000"
   # DNS name reference
   "registry.fluxibri.lan:5000":
+    endpoint:
+      - "http://10.43.173.243:5000"
+  # K8s Internal DNS reference
+  "registry.registry.svc.cluster.local:5000":
     endpoint:
       - "http://10.43.173.243:5000"

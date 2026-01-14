@@ -104,7 +104,7 @@ spec:
                 topologyKey: kubernetes.io/hostname
       containers:
         - name: mcp-fetch
-          image: 192.168.1.12:5000/fluxibri/mcp-fetch:latest
+          image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-fetch:latest
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c", "sleep infinity"]
           ports:

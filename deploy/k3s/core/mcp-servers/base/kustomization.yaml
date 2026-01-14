@@ -17,7 +17,7 @@ commonLabels:
 # Images configuration (replaced by overlays)
 images:
   - name: REGISTRY_PLACEHOLDER
-    newName: 192.168.1.12:5000/fluxibri
+    newName: registry.registry.svc.cluster.local:5000/fluxibri
 
 # ConfigMap generator for common settings
 configMapGenerator:

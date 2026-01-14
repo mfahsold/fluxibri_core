@@ -21,7 +21,7 @@ spec:
           serviceAccountName: cluster-cleanup
           containers:
           - name: cleanup
-            image: 192.168.1.12:5000/fluxibri/kubectl:v1.31.1
+            image: registry.registry.svc.cluster.local:5000/fluxibri/kubectl:v1.31.1
             command:
             - /bin/bash
             - -c

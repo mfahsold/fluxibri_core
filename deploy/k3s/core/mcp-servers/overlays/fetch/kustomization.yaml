@@ -12,7 +12,7 @@ nameSuffix: -fetch
 
 images:
   - name: REGISTRY_PLACEHOLDER
-    newName: 192.168.1.12:5000/fluxibri/mcp-fetch
+    newName: registry.registry.svc.cluster.local:5000/fluxibri/mcp-fetch
     newTag: latest
 
 replicas:

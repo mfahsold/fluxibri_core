@@ -18,6 +18,6 @@ patchesStrategicMerge:
 # DRY: Map any registry URL to cluster standard
 images:
   - name: montage-ai  # Also handle bare image name
-    newName: 192.168.1.12:5000/montage-ai
+    newName: registry.registry.svc.cluster.local:5000/montage-ai
     newTag: latest
 

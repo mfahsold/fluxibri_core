@@ -96,7 +96,7 @@ spec:
         fluxibri.ai/gpu-enabled: "true"
       containers:
       - name: PLACEHOLDER_NAME
-        image: 192.168.1.12:5000/PLACEHOLDER_NAME:latest
+        image: registry.registry.svc.cluster.local:5000/PLACEHOLDER_NAME:latest
         env:
         # AMD ROCm
         - name: HSA_OVERRIDE_GFX_VERSION
@@ -158,7 +158,7 @@ spec:
       hostNetwork: false
       containers:
       - name: PLACEHOLDER_NAME
-        image: 192.168.1.12:5000/PLACEHOLDER_NAME:latest
+        image: registry.registry.svc.cluster.local:5000/PLACEHOLDER_NAME:latest
         resources:
           requests:
             cpu: "10m"
@@ -217,7 +217,7 @@ metadata:
   labels:
     app.kubernetes.io/name: PLACEHOLDER_NAME
 data:
-  REGISTRY_URL: "192.168.1.12:5000"
+  REGISTRY_URL: "registry.registry.svc.cluster.local:5000"
   CLUSTER_DOMAIN: "cluster.local"
   API_SERVER: "https://192.168.1.12:6443"
   NFS_SERVER: "192.168.1.16"

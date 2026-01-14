@@ -10,7 +10,7 @@ registry:
   # Primary registry for all cluster images
   host: "192.168.1.12"
   port: 30500
-  url: "192.168.1.12:30500"
+  url: "registry.registry.svc.cluster.local:5000"
   
   # Alternative access (LoadBalancer NodePort)
   nodePort: 30500
@@ -20,18 +20,18 @@ registry:
   
   # Common image prefixes (DRY - use these everywhere)
   images:
-    exo: "192.168.1.12:5000/exo"
-    montage: "192.168.1.12:5000/montage-ai"
-    axera: "192.168.1.12:5000/fluxibri-axera-worker"
-    comfyui: "192.168.1.12:5000/comfyui"
-    n8n: "192.168.1.12:5000/n8n"
-    openwebui: "192.168.1.12:5000/open-webui"
+    exo: "registry.registry.svc.cluster.local:5000/exo"
+    montage: "registry.registry.svc.cluster.local:5000/montage-ai"
+    axera: "registry.registry.svc.cluster.local:5000/fluxibri-axera-worker"
+    comfyui: "registry.registry.svc.cluster.local:5000/comfyui"
+    n8n: "registry.registry.svc.cluster.local:5000/n8n"
+    openwebui: "registry.registry.svc.cluster.local:5000/open-webui"
     # MCP Servers (Official Anthropic)
-    mcp_filesystem: "192.168.1.12:5000/fluxibri/mcp-filesystem"
-    mcp_fetch: "192.168.1.12:5000/fluxibri/mcp-fetch"
-    mcp_git: "192.168.1.12:5000/fluxibri/mcp-git"
-    mcp_sqlite: "192.168.1.12:5000/fluxibri/mcp-sqlite"
-    mcp_puppeteer: "192.168.1.12:5000/fluxibri/mcp-puppeteer"
+    mcp_filesystem: "registry.registry.svc.cluster.local:5000/fluxibri/mcp-filesystem"
+    mcp_fetch: "registry.registry.svc.cluster.local:5000/fluxibri/mcp-fetch"
+    mcp_git: "registry.registry.svc.cluster.local:5000/fluxibri/mcp-git"
+    mcp_sqlite: "registry.registry.svc.cluster.local:5000/fluxibri/mcp-sqlite"
+    mcp_puppeteer: "registry.registry.svc.cluster.local:5000/fluxibri/mcp-puppeteer"
 
 # =============================================================================
 # Cluster Network Configuration (SINGLE SOURCE OF TRUTH)
@@ -266,14 +266,14 @@ imageVersions:
   python: "3.11-slim"
   
   # Tools
-  kubectl: "192.168.1.12:5000/fluxibri/kubectl:v1.31.1"
+  kubectl: "registry.registry.svc.cluster.local:5000/fluxibri/kubectl:v1.31.1"
   git: "alpine/git:2.43.0"
   kaniko: "gcr.io/kaniko-project/executor:v1.23.2"
   
   # AI/ML backends
   ollama: "ollama/ollama:0.11.11"
   vllm: "vllm/vllm-openai:v0.6.6"
-  exo: "192.168.1.12:5000/exo:latest"
+  exo: "registry.registry.svc.cluster.local:5000/exo:latest"
   
   # Applications
   openwebui: "ghcr.io/open-webui/open-webui:main"
