@@ -39,5 +39,5 @@ metadata:
   namespace: montage-ai
 spec:
   hard:
-    persistentvolumeclaims: "5"
-    requests.storage: "200Gi"
+    persistentvolumeclaims: "10"
+    requests.storage: "1Ti"

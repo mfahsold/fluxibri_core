@@ -163,11 +163,11 @@ INFO:     API server starting on 0.0.0.0:8000
 ### Testing API Endpoints
 
 ```bash
-# Test model listing
-curl http://192.168.1.12:8000/v1/models
+# Test model listing (LAN Ingress)
+curl https://exo.fluxibri.lan/v1/models
 
-# Test chat completions
-curl -X POST http://192.168.1.12:8000/v1/chat/completions \
+# Test chat completions (Internal Service)
+curl -X POST http://exo-api.exo-system.svc.cluster.local:52415/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "llama-3.2-3b",

@@ -15,14 +15,21 @@ spec:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
           - weight: 100
-            nodeSelectorTerms:
-            - matchExpressions:
+            preference:
+              matchExpressions:
               - key: gpu
                 operator: In
                 values: [nvidia-orin]
       containers:
       - name: validation
-        image: jrottenberg/ffmpeg:6.0-nvidia  # Use an image with hardware accel support if possible, or standard
+        image: jrottenberg/ffmpeg:6.0-nvidia
+        resources:
+          requests:
+            cpu: 500m
+            memory: 512Mi
+          limits:
+            cpu: "2"
+            memory: 2Gi
         command: ["/bin/sh", "-c"]
         args:
           - |

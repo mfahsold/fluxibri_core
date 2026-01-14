@@ -8,7 +8,7 @@
             "run",
             "-i",
             "--rm",
-            "--image=192.168.1.12:5000/fluxibri/mcp-postgres:latest",
+            "--image=registry.registry.svc.cluster.local:5000/fluxibri/mcp-postgres:latest",
             "--restart=Never",
             "--env=POSTGRES_HOST=postgres-postgresql.default.svc.cluster.local",
             "--env=POSTGRES_PORT=5432",

@@ -31,9 +31,7 @@ OPENAI_API_BASE: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
 ### Externes Netzwerk
 
 ```bash
-https://api.fluxibri.lan/v1
-
-http://192.168.1.12:52415/v1
+https://exo.fluxibri.lan/v1
 ```
 
 ## ⚙️ Konfiguration für Montage-AI

@@ -26,8 +26,8 @@ spec:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
           - weight: 100
-            nodeSelectorTerms:
-            - matchExpressions:
+            preference:
+              matchExpressions:
               - key: gpu
                 operator: In
                 values: [nvidia-orin]
@@ -37,17 +37,19 @@ spec:
             - matchExpressions:
               - key: node-role.kubernetes.io/control-plane
                 operator: DoesNotExist
+      nodeSelector:
+        kubernetes.io/arch: amd64
       containers:
       - name: montage-ai
         # Flux Image Automation will update this tag automatically
         # {"$imagepolicy": "montage-ai:montage-ai"}
-        image: 192.168.1.16:30500/montage-ai:latest
+        image: montage-ai:latest
         imagePullPolicy: Always
         # Web UI entrypoint
         command: ["python", "-u", "-m", "montage_ai.web_ui.app"]
         ports:
         - name: http
-          containerPort: 5000
+          containerPort: 8080
           protocol: TCP
         env:
         - name: FLASK_ENV
@@ -87,14 +89,18 @@ spec:
         - name: CUT_STYLE
           value: "dynamic"
         volumeMounts:
-        - name: input
+        - name: montage-data
           mountPath: /data/input
-        - name: music
+          subPath: input
+        - name: montage-data
           mountPath: /data/music
-        - name: output
+          subPath: music
+        - name: montage-data
           mountPath: /data/output
-        - name: assets
+          subPath: output
+        - name: montage-data
           mountPath: /data/assets
+          subPath: assets
         resources:
           requests:
             memory: "4Gi"
@@ -105,27 +111,18 @@ spec:
         livenessProbe:
           httpGet:
             path: /api/status
-            port: 5000
+            port: 8080
           initialDelaySeconds: 30
           periodSeconds: 30
           timeoutSeconds: 10
         readinessProbe:
           httpGet:
             path: /api/status
-            port: 5000
+            port: 8080
           initialDelaySeconds: 10
           periodSeconds: 10
           timeoutSeconds: 5
       volumes:
-      - name: input
+      - name: montage-data
         persistentVolumeClaim:
-          claimName: montage-ai-input
-      - name: music
-        persistentVolumeClaim:
-          claimName: montage-ai-music
-      - name: output
-        persistentVolumeClaim:
-          claimName: montage-ai-output
-      - name: assets
-        persistentVolumeClaim:
-          claimName: montage-ai-assets
+          claimName: montage-ai-data

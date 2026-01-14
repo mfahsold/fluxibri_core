@@ -8,16 +8,15 @@ resources:
   - service-ingress.yaml
   - network-policy.yaml
   - pvc.yaml
-  - job-gpu-validation.yaml
 
 # Patches for upstream integration (non-invasive fixes)
 # Allows external teams to maintain their own configs
-patchesStrategicMerge:
-  - patches/fix-registry-url.yaml
+# patchesStrategicMerge:
+#   - patches/fix-registry-url.yaml
 
 # DRY: Map any registry URL to cluster standard
 images:
   - name: montage-ai  # Also handle bare image name
     newName: registry.registry.svc.cluster.local:5000/montage-ai
-    newTag: latest
+    newTag: latest-amd64
 

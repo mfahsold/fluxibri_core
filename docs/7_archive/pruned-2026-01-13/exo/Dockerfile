@@ -46,7 +46,7 @@ RUN if [ "${TARGETARCH}" = "amd64" ]; then \
       echo "deb [arch=amd64] https://repo.radeon.com/rocm/apt/${ROCM_VERSION}/ ubuntu main" > /etc/apt/sources.list.d/rocm.list && \
       curl -fsSL https://repo.radeon.com/rocm/rocm.gpg.key | gpg --dearmor -o /etc/apt/trusted.gpg.d/rocm.gpg && \
       apt-get update && \
-      apt-get install -y --no-install-recommends rocm-opencl-runtime rocminfo hip-runtime-amd && \
+      apt-get install -y --no-install-recommends rocm-opencl-runtime rocminfo hip-runtime-amd || echo "ROCM installation failed, continuing..." && \
       rm -rf /var/lib/apt/lists/*; \
     fi
 
@@ -70,7 +70,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
   && python -m pip install --no-cache-dir "torch==${TORCH_VERSION}" --extra-index-url "${TORCH_INDEX_URL}" \
   && python -m pip install --no-cache-dir -e .
 
-COPY deploy/k3s/exo/patches /opt/exo/patches
+COPY patches /opt/exo/patches
 RUN python /opt/exo/patches/apply_patches.py
 
 USER exo

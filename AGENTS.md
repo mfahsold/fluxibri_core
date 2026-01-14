@@ -144,7 +144,7 @@ image: ${REGISTRY_URL}/exo:${EXO_VERSION}
 # GOOD - use Kustomize images transformer
 images:
   - name: exo
-    newName: $(REGISTRY_URL)/exo
+    newName: registry.registry.svc.cluster.local:5000/exo
 
 # GOOD - use variables/ConfigMaps
 env:
@@ -942,7 +942,7 @@ make health
 make status
 
 # Test APIs
-curl http://192.168.1.12:8000/health  # Exo API
+curl http://exo-api.exo-system.svc.cluster.local:52415/health  # Exo API
 curl http://registry.registry.svc.cluster.local:5000/v2/_catalog  # Registry
 ```
 
@@ -950,7 +950,7 @@ curl http://registry.registry.svc.cluster.local:5000/v2/_catalog  # Registry
 
 ```bash
 # Exo inference
-curl -X POST http://192.168.1.12:8000/v1/chat/completions \
+curl -X POST http://exo-api.exo-system.svc.cluster.local:52415/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "llama-3.2-3b",
@@ -958,7 +958,7 @@ curl -X POST http://192.168.1.12:8000/v1/chat/completions \
   }'
 
 # List models
-curl http://192.168.1.12:8000/v1/models
+curl http://exo-api.exo-system.svc.cluster.local:52415/v1/models
 ```
 
 ---
