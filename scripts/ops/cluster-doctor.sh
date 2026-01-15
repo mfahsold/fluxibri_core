@@ -100,10 +100,16 @@ check_pods() {
 check_registry() {
     section "Registry Health"
 
+    # Registry endpoint configuration
+    # <CONTROL_PLANE_IP> - Replace with your control plane node IP (e.g., 192.168.1.12)
+    # <REGISTRY_NODEPORT> - Replace with your registry NodePort (default: 30500)
+    local REGISTRY_HOST="${CONTROL_PLANE_IP:-<CONTROL_PLANE_IP>}"
+    local REGISTRY_PORT="${REGISTRY_NODEPORT:-30500}"
+
     # Try internal service
-    if curl -s --max-time 3 http://192.168.1.12:30500/v2/_catalog >/dev/null 2>&1; then
-        ok "Registry reachable via NodePort (192.168.1.12:30500)"
-        local images=$(curl -s http://192.168.1.12:30500/v2/_catalog 2>/dev/null | jq -r '.repositories | length' 2>/dev/null || echo "?")
+    if curl -s --max-time 3 "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" >/dev/null 2>&1; then
+        ok "Registry reachable via NodePort (${REGISTRY_HOST}:${REGISTRY_PORT})"
+        local images=$(curl -s "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" 2>/dev/null | jq -r '.repositories | length' 2>/dev/null || echo "?")
         info "$images images in registry"
     else
         error "Registry NOT reachable via NodePort"

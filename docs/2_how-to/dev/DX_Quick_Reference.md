@@ -99,7 +99,7 @@ tkn pipelinerun logs <name> -f -n ci
 
 ```bash
 # List images in registry
-curl -s http://192.168.1.12:30500/v2/_catalog | jq
+curl -s http://<CONTROL_PLANE_IP>:30500/v2/_catalog | jq
 
 # Push image to registry
 docker tag myimage:latest registry.registry.svc.cluster.local:5000/myimage:latest
@@ -124,7 +124,7 @@ docker push registry.registry.svc.cluster.local:5000/myimage:latest
 make registry-status
 
 # Check if image exists
-curl -s http://192.168.1.12:30500/v2/<image>/tags/list | jq
+curl -s http://<CONTROL_PLANE_IP>:30500/v2/<image>/tags/list | jq
 
 # Port-forward registry if needed
 make pf NS=registry SVC=registry PORT=5000:5000

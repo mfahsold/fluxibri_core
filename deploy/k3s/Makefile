@@ -13,8 +13,8 @@ RED    := $(shell tput -Txterm setaf 1 2>/dev/null || echo '')
 RESET  := $(shell tput -Txterm sgr0 2>/dev/null || echo '')
 
 # Configuration (DRY - single source)
-# Prefer TLS registry DNS; keep IP for fallback HTTP checks
-REGISTRY_TLS ?= registry.fluxibri.lan:5000
+# Set these via environment variables or config-global.yaml
+REGISTRY_TLS ?= $(shell cat config-global.yaml 2>/dev/null | grep -A1 'registry:' | grep host | awk '{print $$2}' | tr -d '"'):5000
 REGISTRY_IP  ?= registry.registry.svc.cluster.local:5000
 CLUSTER_DOMAIN := cluster.local
 KUBECTL := kubectl
@@ -23,7 +23,8 @@ ROOT := $(abspath ../..)
 KUBE_GUARD_SCRIPT := $(ROOT)/scripts/checks/kubecontext_guard.sh
 EXO_SMOKE_SCRIPT := $(ROOT)/scripts/exo-smoke.sh
 CONFIG_GLOBAL ?= ./config-global.yaml
-SMOKE_API_URL ?= https://api.fluxibri.lan
+# Set SMOKE_API_URL to your cluster's API endpoint
+SMOKE_API_URL ?= $(shell cat config-global.yaml 2>/dev/null | grep -A1 'hostnames:' | grep exo | awk '{print $$2}' | tr -d '"' || echo "")
 SMOKE_MODEL ?= llama-3.2-1b
 SMOKE_TIMEOUT ?= 45
 SMOKE_INSECURE ?= 0
@@ -328,16 +329,12 @@ metrics: ## Show cluster metrics
 info: ## Show cluster information
 	@echo "${CYAN}Fluxibri K3s Cluster Information${RESET}"
 	@echo ""
-	@echo "Registry:        http://$(REGISTRY)"
+	@echo "Registry:        $(REGISTRY_IP)"
 	@echo "Cluster Domain:  $(CLUSTER_DOMAIN)"
-	@echo "API Server:      https://192.168.1.12:6443"
-	@echo ""
-	@echo "Nodes:           7 (1 control-plane, 6 workers)"
-	@echo "GPU Nodes:       3 (AMD, NVIDIA, Qualcomm)"
+	@echo "API Server:      (see config-global.yaml)"
 	@echo ""
 	@echo "Inference:       Exo (DaemonSet)"
 	@echo "Monitoring:      Prometheus + Grafana + Kepler"
-	@echo "Storage:         NFS (192.168.1.16:/mnt/nfs-models)"
 	@echo ""
 	@echo "Documentation:   ./docs/"
 	@echo "Configuration:   ./config-global.yaml"

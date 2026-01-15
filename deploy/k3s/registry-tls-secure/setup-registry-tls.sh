@@ -11,9 +11,10 @@
 
 set -e
 
-REGISTRY_HOST="192.168.1.12"
-REGISTRY_PORT="5000"
-REGISTRY_DOMAIN="registry.fluxibri.lan"
+# Configure these for your environment
+REGISTRY_HOST="${REGISTRY_HOST:-<CONTROL_PLANE_IP>}"
+REGISTRY_PORT="${REGISTRY_PORT:-5000}"
+REGISTRY_DOMAIN="${REGISTRY_DOMAIN:-registry.example.lan}"
 CERT_DIR="/etc/rancher/k3s/registry-tls"
 CERT_CN="$REGISTRY_DOMAIN"
 CERT_VALIDITY_DAYS=365
@@ -115,12 +116,9 @@ DNS.4 = registry.default.svc
 DNS.5 = registry.default.svc.cluster.local
 IP.1 = $REGISTRY_HOST
 IP.2 = 127.0.0.1
-IP.3 = 192.168.1.15
-IP.4 = 192.168.1.16
-IP.5 = 192.168.1.17
-IP.6 = 192.168.1.37
-IP.7 = 192.168.1.157
-IP.8 = 192.168.1.237
+# Add your worker node IPs here
+# IP.3 = <WORKER_1_IP>
+# IP.4 = <WORKER_2_IP>
 CERTEOF
 
   # Generate CSR and sign with CA
@@ -145,14 +143,11 @@ phase_configure_nodes() {
   log_info ""
   log_info "Phase 2: Configuring all K3s nodes..."
   
+  # Configure your cluster nodes here
   local NODES=(
-    "codeai@192.168.1.12"        # Control Plane
-    "codeaijetson@192.168.1.15"   # Jetson (different user!)
-    "codeai@192.168.1.16"         # AMD
-    "codeai@192.168.1.17"         # Pi Worker
-    "codeai@192.168.1.37"         # x86
-    "codeai@192.168.1.157"        # Esprimo
-    "codeai@192.168.1.237"        # ThinkPad
+    "<user>@<CONTROL_PLANE_IP>"   # Control Plane
+    "<user>@<WORKER_1_IP>"         # Worker 1
+    "<user>@<WORKER_2_IP>"         # Worker 2
   )
   
   # Generate registries.yaml content

@@ -12,7 +12,7 @@ spec:
       default: "$(params.registry-host):$(params.registry-port)"
     - name: registry-host
       type: string
-      default: "192.168.1.12"
+      default: ""  # Set to your registry host IP
     - name: registry-port
       type: string
       default: "30500"

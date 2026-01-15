@@ -157,7 +157,7 @@ curl http://localhost:8000/metrics
 
 1️⃣1️⃣  CLUSTER INFORMATION
 ────────────────────────────────────────────────────────────────────────────
-Control Plane:        192.168.1.12 (Pi 5)
+Control Plane:        <CONTROL_PLANE_IP> (Pi 5)
 Kubernetes Version:   v1.34.3+k3s1
 Nodes:                7 (ARM64 + AMD64 + GPU)
 Container Runtime:    containerd 2.1.5
@@ -177,7 +177,7 @@ Quick Reference:         ~/.fluxibri-dev-notes.md
 1️⃣3️⃣  EMERGENCY PROCEDURES
 ────────────────────────────────────────────────────────────────────────────
 Cluster unresponsive:
-  → SSH to control plane: ssh codeai@192.168.1.12
+  → SSH to control plane: ssh codeai@<CONTROL_PLANE_IP>
   → Check K3s: sudo systemctl status k3s
   → Restart: sudo systemctl restart k3s
 

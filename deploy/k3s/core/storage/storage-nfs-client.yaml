@@ -1,6 +1,6 @@
 ---
 # General-purpose NFS Storage Class for shared storage
-# Uses the main NFS server at 192.168.1.16:/mnt/nfs-models
+# Configure NFS server in config-global.yaml
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:

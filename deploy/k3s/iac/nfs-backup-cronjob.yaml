@@ -43,11 +43,11 @@ spec:
           volumes:
           - name: nfs-models
             nfs:
-              server: 192.168.1.16
+              server: <NFS_SERVER_IP>
               path: /mnt/nfs-models
           - name: nfs-exo-models
             nfs:
-              server: 192.168.1.12
+              server: <CONTROL_PLANE_IP>
               path: /mnt/nfs-exo-models
           - name: backup-storage
             persistentVolumeClaim:

@@ -434,7 +434,7 @@ kubectl apply -f deploy/k3s/security/rbac-restricted.yaml
 
 ### Step 2: Enable K3s Audit Logging
 
-**On the control-plane node (192.168.1.12):**
+**On the control-plane node (<CONTROL_PLANE_IP>):**
 ```bash
 # 1. Create audit policy
 sudo tee /etc/rancher/k3s/kubernetes-audit-policy.yaml > /dev/null <<'EOF'

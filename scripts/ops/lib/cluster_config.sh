@@ -10,22 +10,33 @@
 # ============================================================================
 # CLUSTER NODE CONFIGURATION
 # Format: IP:HOSTNAME:USER:HARDWARE_TYPE:ROLE:CPU_GOVERNOR
+#
+# IMPORTANT: Replace placeholder IPs with your actual cluster node IPs
+# <CONTROL_PLANE_IP> - Control plane node IP
+# <NFS_SERVER_IP>    - NFS/Storage server IP
+# <CLUSTER_NODE_IP>  - Worker node IPs
+#
+# Example: ["192.168.1.12"]="hostname:user:hw-type:role:governor"
 # ============================================================================
 
 declare -gA CLUSTER_NODES=(
     # Control Plane
-    ["192.168.1.12"]="raspillm8850:codeai:raspberry-pi5:control-plane:performance"
-    
+    # Replace <CONTROL_PLANE_IP> with your control plane IP (e.g., 192.168.1.12)
+    ["<CONTROL_PLANE_IP>"]="<hostname>:<user>:raspberry-pi5:control-plane:performance"
+
     # GPU/Inference Workers
-    ["192.168.1.16"]="codeai-fluxibriserver:codeai:amd-gpu-workstation:worker:performance"
-    ["192.168.1.15"]="codeaijetson-desktop:codeaijetson:jetson-orin-nano:worker:performance"
-    
+    # Replace <NFS_SERVER_IP> with your NFS/GPU server IP (e.g., 192.168.1.16)
+    ["<NFS_SERVER_IP>"]="<hostname>:<user>:amd-gpu-workstation:worker:performance"
+    # Replace <CLUSTER_NODE_IP> with your worker node IPs
+    ["<CLUSTER_NODE_IP>"]="<hostname>:<user>:jetson-orin-nano:worker:performance"
+
     # Regular Workers
-    ["192.168.1.37"]="codeai-worker-amd64:codeai:x86-desktop:worker:performance"
-    ["192.168.1.157"]="codeai-esprimo-q958:codeai:x86-desktop:worker:performance"
-    ["192.168.1.237"]="codeai-thinkpad-t14s-gen-6:codeai:x86-laptop:worker:schedutil"
-    ["192.168.1.17"]="pi-worker-1:codeai:raspberry-pi5:worker:performance"
-    ["192.168.1.240"]="codeai:codeai:x86-desktop:worker:performance"
+    # Add your worker nodes below with their IPs
+    ["<CLUSTER_NODE_IP>"]="<hostname>:<user>:x86-desktop:worker:performance"
+    ["<CLUSTER_NODE_IP>"]="<hostname>:<user>:x86-desktop:worker:performance"
+    ["<CLUSTER_NODE_IP>"]="<hostname>:<user>:x86-laptop:worker:schedutil"
+    ["<CLUSTER_NODE_IP>"]="<hostname>:<user>:raspberry-pi5:worker:performance"
+    ["<CLUSTER_NODE_IP>"]="<hostname>:<user>:x86-desktop:worker:performance"
 )
 
 # ============================================================================

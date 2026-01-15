@@ -74,7 +74,7 @@ data:
         loop
         bind 169.254.20.10
         # RESILIENCE: Forward to external DNS first, then cluster DNS
-        forward . 8.8.8.8 1.1.1.1 192.168.1.1 {
+        forward . 8.8.8.8 1.1.1.1 <GATEWAY_IP> {
                 policy sequential
                 health_check 5s
         }

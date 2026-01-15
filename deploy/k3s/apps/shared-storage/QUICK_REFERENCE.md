@@ -11,7 +11,7 @@ updated: 2026-01-09
 
 ### Fix Now:
 ```bash
-ssh 192.168.1.15
+ssh <CLUSTER_NODE_IP>
 sudo systemctl restart k3s-agent
 kubectl get nodes -w  # Wait for Ready
 ```
@@ -33,7 +33,7 @@ kubectl get nodes -w  # Wait for Ready
 ## 🗂️ Storage Architecture
 
 ```
-NFS Server: 192.168.1.16:/mnt/nfs-models (500Gi)
+NFS Server: <NFS_SERVER_IP>:/mnt/nfs-models (500Gi)
     ↓ (mounted in all pods)
 /app/models/
 ├── checkpoints/    # Stable Diffusion models
@@ -138,4 +138,4 @@ curl -X POST -k https://models.fluxibri.lan/api/models/check \
 
 **Last Updated**: 2025-11-24 20:05 CET
 **Blocker**: Jetson node connectivity
-**Action Required**: Restart k3s-agent on 192.168.1.15
+**Action Required**: Restart k3s-agent on <CLUSTER_NODE_IP>

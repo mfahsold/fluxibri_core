@@ -12,12 +12,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Node list - update as needed
-CONTROL_PLANE="192.168.1.12"
+CONTROL_PLANE="<CONTROL_PLANE_IP>"
 WORKER_NODES=(
-    "192.168.1.15"  # Jetson
-    "192.168.1.16"  # FluxibriServer (AMD GPU)
-    "192.168.1.17"  # Pi Worker
-    "192.168.1.37"  # ThinkPad
+    "<CLUSTER_NODE_IP>"  # Jetson
+    "<NFS_SERVER_IP>"  # FluxibriServer (AMD GPU)
+    "<CLUSTER_NODE_IP>"  # Pi Worker
+    "<CLUSTER_NODE_IP>"  # ThinkPad
 )
 
 ALL_NODES=("$CONTROL_PLANE" "${WORKER_NODES[@]}")

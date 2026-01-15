@@ -582,7 +582,8 @@ make restart-exo
 
 ```bash
 # Fetch fresh kubeconfig with insecure-skip-tls-verify
-# Replace <user> and <control-plane-ip> with your actual values
+# Replace <user> with your SSH username (e.g., codeai)
+# Replace <control-plane-ip> with your control plane IP (e.g., from CLUSTER_STATE.md)
 ssh <user>@<control-plane-ip> 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
   sed 's/127.0.0.1/<control-plane-ip>/g' | \
   sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
@@ -1182,6 +1183,8 @@ kubectl rollout restart deployment/coredns -n kube-system
 kubectl rollout restart deployment/traefik -n kube-system
 
 # 3. Check control plane
+# Replace <user> with your SSH username (e.g., codeai)
+# Replace <control-plane-ip> with your control plane IP (see CLUSTER_STATE.md)
 ssh <user>@<control-plane-ip> "sudo systemctl status k3s"
 ```
 

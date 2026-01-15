@@ -119,10 +119,13 @@ make deploy-kepler    # Energy monitoring
 **Add worker nodes**:
 
 ```bash
-# Get join token from control plane (see CLUSTER_STATE.md for IP)
-ssh user@<control-plane-ip> 'sudo cat /var/lib/rancher/k3s/server/node-token'
+# Get join token from control plane
+# Replace <user> with your SSH username (e.g., codeai)
+# Replace <control-plane-ip> with your control plane IP (see CLUSTER_STATE.md)
+ssh <user>@<control-plane-ip> 'sudo cat /var/lib/rancher/k3s/server/node-token'
 
 # On new worker node
+# Replace <control-plane-ip> with your control plane IP
 curl -sfL https://get.k3s.io | K3S_URL=https://<control-plane-ip>:6443 \
   K3S_TOKEN=<token> sh -
 ```

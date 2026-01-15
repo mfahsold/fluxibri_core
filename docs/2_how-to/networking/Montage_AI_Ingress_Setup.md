@@ -87,8 +87,8 @@ EOF
 kubectl get ingress -n montage-ai
 
 # Expected output:
-# NAME          CLASS     HOSTS                          ADDRESS      PORTS   AGE
-# montage-ai    traefik   montage-ai.fluxibri.lan       192.168.1.12 80      10s
+# NAME          CLASS     HOSTS                          ADDRESS             PORTS   AGE
+# montage-ai    traefik   montage-ai.fluxibri.lan       <CONTROL_PLANE_IP>  80      10s
 
 # Check ingress details
 kubectl describe ingress montage-ai -n montage-ai
@@ -153,7 +153,7 @@ kubectl get svc montage-ai -n montage-ai -o jsonpath='{.spec.ports[0].targetPort
 
 ```bash
 # Linux/Mac
-echo "192.168.1.12 montage-ai.fluxibri.lan" >> /etc/hosts
+echo "<CONTROL_PLANE_IP> montage-ai.fluxibri.lan" >> /etc/hosts
 ```
 
 ### HTTPS Certificate Error

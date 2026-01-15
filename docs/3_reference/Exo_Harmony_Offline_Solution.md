@@ -239,7 +239,7 @@ Build time: ~10-15 minutes
 
 ```bash
 # Build on AMD64 worker node (avoid QEMU emulation)
-ssh codeai@192.168.1.16 'bash -s' <<'SSH'
+ssh <user>@<NFS_SERVER_IP> 'bash -s' <<'SSH'
 cd /tmp && rm -rf exo-build && mkdir exo-build && cd exo-build
 git clone --depth=1 https://github.com/exo-explore/exo.git .
 docker build --no-cache \

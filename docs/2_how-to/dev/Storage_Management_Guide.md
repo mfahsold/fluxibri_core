@@ -13,8 +13,8 @@ updated: 2026-01-11
 | Storage Class | Provisioner | Purpose | Access | Server/Path |
 |---------------|-------------|---------|--------|-------------|
 | `local-path` (default) | rancher.io/local-path | Local node storage | RWO | Node-local |
-| `nfs-client` | k8s-sigs.io/nfs-subdir-external-provisioner | Shared NFS storage | RWX | 192.168.1.16:/mnt/nfs-models |
-| `nfs-exo` | k8s-sigs.io/nfs-subdir-external-provisioner | Exo model storage | RWX | 192.168.1.12:/mnt/nfs-exo-models |
+| `nfs-client` | k8s-sigs.io/nfs-subdir-external-provisioner | Shared NFS storage | RWX | <NFS_SERVER_IP>:/mnt/nfs-models |
+| `nfs-exo` | k8s-sigs.io/nfs-subdir-external-provisioner | Exo model storage | RWX | <CONTROL_PLANE_IP>:/mnt/nfs-exo-models |
 | `local-ssd1` | kubernetes.io/no-provisioner | SSD storage on GPU nodes | RWO | Node-local SSD |
 | `montage-local` | kubernetes.io/no-provisioner | Local SSD for montage-ai | RWO | Node-local SSD |
 
@@ -102,8 +102,8 @@ kubectl get pvc -A
 kubectl get pvc -A -o custom-columns=NAME:.metadata.name,NAMESPACE:.metadata.namespace,STORAGECLASS:.spec.storageClassName,SIZE:.spec.resources.requests.storage,STATUS:.status.phase
 
 # NFS server disk usage (if accessible)
-ssh codeai@192.168.1.16 "df -h /mnt/nfs-models"
-ssh codeai@192.168.1.12 "df -h /mnt/nfs-exo-models"
+ssh <user>@<NFS_SERVER_IP> "df -h /mnt/nfs-models"
+ssh <user>@<CONTROL_PLANE_IP> "df -h /mnt/nfs-exo-models"
 ```
 
 ## Best Practices
@@ -139,10 +139,10 @@ kubectl logs -n kube-system deployment/nfs-client-subdir-external-provisioner
 **NFS Mount Issues:**
 ```bash
 # Test NFS connectivity
-showmount -e 192.168.1.16
+showmount -e <NFS_SERVER_IP>
 
 # Check NFS server
-ssh codeai@192.168.1.16 "systemctl status nfs-server"
+ssh <user>@<NFS_SERVER_IP> "systemctl status nfs-server"
 ```
 
 **Permission Issues:**
@@ -151,7 +151,7 @@ ssh codeai@192.168.1.16 "systemctl status nfs-server"
 kubectl exec -it <pod> -- ls -la /data
 
 # Verify NFS exports
-ssh codeai@192.168.1.16 "cat /etc/exports"
+ssh <user>@<NFS_SERVER_IP> "cat /etc/exports"
 ```
 
 ## Migration Guide

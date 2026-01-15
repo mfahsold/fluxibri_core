@@ -24,7 +24,7 @@ Fluxibri stellt **5 Model Context Protocol (MCP) Server** bereit, die direkt von
 
 ## ✅ Voraussetzungen
 
-1. **kubectl konfiguriert:** Zugriff auf Fluxibri K3s Cluster (192.168.1.12)
+1. **kubectl konfiguriert:** Zugriff auf Fluxibri K3s Cluster (<CONTROL_PLANE_IP>)
    ```bash
    kubectl get nodes  # Sollte 7 nodes zeigen
    ```
@@ -194,8 +194,8 @@ sudo snap install kubectl --classic
 
 **Lösung:** kubeconfig aktualisieren:
 ```bash
-ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/192.168.1.12/g' | \
+ssh <user>@<CONTROL_PLANE_IP> 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/<CONTROL_PLANE_IP>/g' | \
   sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
   > ~/.kube/config
 

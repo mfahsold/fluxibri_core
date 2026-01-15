@@ -75,7 +75,7 @@ If they don't match, Kustomize ignores the override (silently!) and your special
 
 ### Networking (How to reach apps)
 *   **ClusterIP:** Stable internal IP.
-*   **NodePort:** Open a port on `192.168.1.12` (e.g., 30500). Use sparingly.
+*   **NodePort:** Open a port on `<CONTROL_PLANE_IP>` (e.g., 30500). Use sparingly.
 *   **Ingress:** (Future standard). Currently, most apps use NodePort or raw ClusterIP.
 
 ---

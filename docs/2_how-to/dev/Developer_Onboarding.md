@@ -91,8 +91,8 @@ The canonical solution is to use `insecure-skip-tls-verify: true` in kubeconfig.
 
 ```bash
 # One-liner: fetch + configure + verify
-ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/192.168.1.12/g' | \
+ssh <user>@<CONTROL_PLANE_IP> 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/<CONTROL_PLANE_IP>/g' | \
   sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
   > ~/.kube/config
 

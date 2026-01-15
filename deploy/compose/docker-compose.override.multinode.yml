@@ -11,7 +11,7 @@ version: '3.8'
 #   docker compose -f docker-compose.yml -f docker-compose.override.multinode.yml up -d
 #
 # Created: 2025-10-19
-# Coordinator IP: 192.168.2.113
+# Coordinator IP: <HOST_IP>
 # =============================================================================
 
 services:
@@ -48,7 +48,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD}"
       
       # Advertise public IP to service registry (CRITICAL for multi-node)
-      ORCHESTRATOR_ADVERTISE_ADDR: "${ORCHESTRATOR_ADVERTISE_ADDR:-192.168.2.113:9000}"
+      ORCHESTRATOR_ADVERTISE_ADDR: "${ORCHESTRATOR_ADVERTISE_ADDR:-<HOST_IP>:9000}"
       
       # Enable service discovery for multi-node
       SERVICE_REGISTRY_ENABLED: "1"
@@ -78,7 +78,7 @@ services:
   worker_micro:
     environment:
       # Worker advertises public IP for health checks (CRITICAL)
-      WORKER_MICRO_ADDR: "${WORKER_MICRO_ADDR:-192.168.2.113:8081}"
+      WORKER_MICRO_ADDR: "${WORKER_MICRO_ADDR:-<HOST_IP>:8081}"
       
       # Service registry enabled for auto-registration
       SERVICE_REGISTRY_ENABLED: "1"
@@ -96,7 +96,7 @@ services:
   worker_small:
     environment:
       # Worker advertises public IP
-      WORKER_SMALL_ADDR: "${WORKER_SMALL_ADDR:-192.168.2.113:8082}"
+      WORKER_SMALL_ADDR: "${WORKER_SMALL_ADDR:-<HOST_IP>:8082}"
       SERVICE_REGISTRY_ENABLED: "1"
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
       REDIS_PASSWORD: "${REDIS_PASSWORD}"
@@ -104,7 +104,7 @@ services:
   worker_big:
     environment:
       # Worker advertises public IP
-      WORKER_BIG_ADDR: "${WORKER_BIG_ADDR:-192.168.2.113:8083}"
+      WORKER_BIG_ADDR: "${WORKER_BIG_ADDR:-<HOST_IP>:8083}"
       SERVICE_REGISTRY_ENABLED: "1"
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
       REDIS_PASSWORD: "${REDIS_PASSWORD}"

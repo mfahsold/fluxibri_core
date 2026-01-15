@@ -7,7 +7,7 @@ updated: 2026-01-09
 # MCP Server Deployment Status
 
 **Stand:** 2026-01-09 12:52 UTC
-**Cluster:** Fluxibri K3s (8 nodes, 192.168.1.12)
+**Cluster:** Fluxibri K3s (8 nodes, <CONTROL_PLANE_IP>)
 
 ---
 

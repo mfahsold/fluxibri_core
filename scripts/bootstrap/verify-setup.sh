@@ -66,7 +66,12 @@ check "Traefik running" "kubectl get pods -n kube-system -l app.kubernetes.io/na
 # Registry Access
 section "Registry Access"
 check "Registry service exists" "kubectl get svc -n registry registry"
-if curl -s --max-time 5 http://192.168.1.12:30500/v2/_catalog >/dev/null 2>&1; then
+# Registry endpoint configuration
+# <CONTROL_PLANE_IP> - Replace with your control plane node IP
+# <REGISTRY_NODEPORT> - Replace with your registry NodePort (default: 30500)
+REGISTRY_HOST="${CONTROL_PLANE_IP:-<CONTROL_PLANE_IP>}"
+REGISTRY_PORT="${REGISTRY_NODEPORT:-30500}"
+if curl -s --max-time 5 "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" >/dev/null 2>&1; then
     echo -e "  ${GREEN}✓${NC} Registry reachable via NodePort"
     ((CHECKS_PASSED++))
 else

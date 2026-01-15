@@ -152,7 +152,7 @@ updated: 2026-01-06
 
 | Build | Status | Node | ETA |
 |-------|--------|------|-----|
-| **Exo AMD64 native** | 🔄 In progress | codeai-esprimo-q958 (192.168.1.16) | ~10-15 min |
+| **Exo AMD64 native** | 🔄 In progress | codeai-esprimo-q958 (<NFS_SERVER_IP>) | ~10-15 min |
 
 Once complete:
 1. Image pushed to registry: `registry.registry.svc.cluster.local:5000/exo:prod-amd64-native-20260106`
@@ -230,12 +230,12 @@ Once complete:
 ```bash
 kubectl get nodes -L kubernetes.io/arch
 kubectl get pods -A --no-headers | wc -l
-curl http://192.168.1.237:52415/v1/models | jq '.data | length'
+curl http://<EXO_API_IP>:52415/v1/models | jq '.data | length'
 ```
 
 ### Monitor AMD64 Build
 ```bash
-ssh codeai@192.168.1.16 "tail -20 /tmp/exo-build-amd64.log"
+ssh <user>@<NFS_SERVER_IP> "tail -20 /tmp/exo-build-amd64.log"
 ```
 
 ### Deploy AMD64 Build (Once Ready)
@@ -247,7 +247,7 @@ kubectl rollout status daemonset/exo-node -n kubeai-system
 
 ### Test Exo API
 ```bash
-curl http://192.168.1.237:52415/v1/chat/completions \
+curl http://<EXO_API_IP>:52415/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello"}]}'
 ```

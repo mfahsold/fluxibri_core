@@ -81,9 +81,9 @@ sudo bash scripts/audit-cluster-consistency.sh --fix
 ╚════════════════════════════════════════════════════════════════╝
 
 [INFO] Phase 1: Checking node availability...
-[✓] 192.168.1.12: SSH accessible
-[✓] 192.168.1.15: SSH accessible
-[✓] 192.168.1.16: SSH accessible
+[✓] <CONTROL_PLANE_IP>: SSH accessible
+[✓] <NODE_IP>: SSH accessible
+[✓] <NFS_SERVER_IP>: SSH accessible
 ...
 
 Audit Summary:
@@ -258,16 +258,16 @@ This section provides a categorized index of shell scripts to aid cleanup and di
 **Issue: SSH connection refused**
 ```bash
 # Check SSH service on node
-ssh codeai@192.168.1.37 'systemctl status sshd'
+ssh codeai@<NODE_IP> 'systemctl status sshd'
 
 # Verify SSH keys
-ssh-copy-id codeai@192.168.1.37
+ssh-copy-id codeai@<NODE_IP>
 ```
 
 **Issue: User codeai not found**
 ```bash
 # Bootstrap the node
-sudo bash scripts/bootstrap-node.sh --node-ip 192.168.1.37
+sudo bash scripts/bootstrap-node.sh --node-ip <NODE_IP>
 ```
 
 **Issue: Registry TLS failures**
@@ -276,14 +276,14 @@ sudo bash scripts/bootstrap-node.sh --node-ip 192.168.1.37
 bash deploy/k3s/registry-tls-secure/setup-registry-tls.sh
 
 # Verify from node
-ssh codeai@192.168.1.37 'curl -k https://registry.fluxibri.lan:5000/v2/'
+ssh codeai@<NODE_IP> 'curl -k https://registry.fluxibri.lan:5000/v2/'
 ```
 
 **Issue: Disk space warnings**
 ```bash
 # Clean up on specific node
-ssh codeai@192.168.1.37 'sudo k3s crictl rmi --prune'
-ssh codeai@192.168.1.37 'sudo docker system prune -a --volumes -f'
+ssh codeai@<NODE_IP> 'sudo k3s crictl rmi --prune'
+ssh codeai@<NODE_IP> 'sudo docker system prune -a --volumes -f'
 ```
 
 ---

@@ -55,7 +55,7 @@ kubectl get pods -l app=my-app
 ## 📋 Prerequisites
 
 - Docker CLI installed on your machine
-- Network access to 192.168.1.12 (wired or VPN)
+- Network access to <CONTROL_PLANE_IP> (wired or VPN)
 - Kubeconfig configured for K3s access
 
 ---
@@ -229,7 +229,7 @@ curl -X DELETE http://registry.registry.svc.cluster.local:5000/v2/my-app/manifes
 
 ```bash
 # SSH to control plane
-ssh codeai@192.168.1.12
+ssh <user>@<CONTROL_PLANE_IP>
 
 # Check registry storage
 du -sh /var/lib/registry
@@ -253,7 +253,7 @@ kubectl exec -n registry deployment/registry -- \
 
 ```bash
 # Backup to local machine
-ssh codeai@192.168.1.12 \
+ssh <user>@<CONTROL_PLANE_IP> \
   "tar czf - /var/lib/registry" \
   > registry-backup-$(date +%Y%m%d).tar.gz
 
@@ -332,11 +332,11 @@ sudo systemctl restart k3s-agent
 
 ```bash
 # Measure bandwidth
-ssh codeai@192.168.1.12
+ssh <user>@<CONTROL_PLANE_IP>
 iperf3 -s  # Start server
 
 # On your machine
-iperf3 -c 192.168.1.12  # Test speed
+iperf3 -c <CONTROL_PLANE_IP>  # Test speed
 # Should see 100+ Mbps (gigabit LAN)
 ```
 
@@ -359,7 +359,7 @@ docker push registry.registry.svc.cluster.local:5000/my-app:v1
 | Push image | `docker push registry.registry.svc.cluster.local:5000/<image>:<tag>` |
 | Pull image | `docker pull registry.registry.svc.cluster.local:5000/<image>:<tag>` |
 | Check health | `curl http://registry.registry.svc.cluster.local:5000/v2/` |
-| Check disk usage | `ssh codeai@192.168.1.12 "du -sh /var/lib/registry"` |
+| Check disk usage | `ssh <user>@<CONTROL_PLANE_IP> "du -sh /var/lib/registry"` |
 | Cleanup old layers | `kubectl exec -n registry deployment/registry -- registry garbage-collect /etc/docker/registry/config.yml` |
 | Restart registry | `kubectl rollout restart deployment/registry -n registry` |
 

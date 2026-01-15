@@ -17,7 +17,7 @@ spec:
     - name: IMAGE_NAME
       value: montage-ai
     - name: REGISTRY_HOST
-      value: "192.168.1.12"
+      value: "<REGISTRY_HOST_IP>"
     - name: REGISTRY_PORT
       value: "30500"
     - name: TAG

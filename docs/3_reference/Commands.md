@@ -209,7 +209,7 @@ Automated diagnosis and fix suggestions for common problems.
 
   `--role workers`        Run worker services              `./fluxibri up --role workers`
 
-  `--controller <host>`   Specify controller host          `./fluxibri up --role workers --controller 192.168.1.100`
+  `--controller <host>`   Specify controller host          `./fluxibri up --role workers --controller <CONTROLLER_IP>`
   --------------------------------------------------------------------------------------------------------------------
 
 # # Environment Variables

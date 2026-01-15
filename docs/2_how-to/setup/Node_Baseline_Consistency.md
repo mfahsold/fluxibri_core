@@ -30,7 +30,7 @@ updated: 2026-01-05
 
 | Node | IP | Account | Reason |
 |------|----|---------|----|
-| Jetson (GPU) | 192.168.1.15 | `codeaijetson` | Ubuntu ARM image default |
+| Jetson (GPU) | <JETSON_NODE_IP> | `codeaijetson` | Ubuntu ARM image default |
 
 **Decision:** Create `codeai` on Jetson, migrate primary work to `codeai`.
 
@@ -42,8 +42,8 @@ ssh-keygen -t ed25519 -f ~/.ssh/fluxibri-cluster \
   -C "fluxibri-cluster@$(date +%Y-%m-%d)" -N ""
 
 # Distribute public key to all nodes
-for node in 192.168.1.{12,15,16,17,37,157,237}; do
-  ssh-copy-id -i ~/.ssh/fluxibri-cluster.pub codeai@$node
+for node in <CONTROL_PLANE_IP> <JETSON_NODE_IP> <NFS_SERVER_IP> <WORKER_NODE_IPS>; do
+  ssh-copy-id -i ~/.ssh/fluxibri-cluster.pub <user>@$node
 done
 
 # Or via script (create next)
@@ -82,9 +82,9 @@ GPU-Specific (Selective Nodes):
 **Never:** Individual per-node commands
 ```bash
 # ❌ WRONG
-ssh 192.168.1.12 sudo apt install -y curl
-ssh 192.168.1.15 sudo apt install -y curl
-ssh 192.168.1.16 sudo apt install -y curl
+ssh <CONTROL_PLANE_IP> sudo apt install -y curl
+ssh <JETSON_NODE_IP> sudo apt install -y curl
+ssh <NFS_SERVER_IP> sudo apt install -y curl
 ```
 
 **Instead:** Configuration-driven approach
@@ -145,9 +145,9 @@ Script to verify all nodes match baseline:
 deploy/k3s/node-baseline/validate-node-baseline.sh
 
 # Output:
-# ✅ Node 192.168.1.12:  codeai user exists, docker installed, K3s v1.34.3
-# ⚠️  Node 192.168.1.15:  codeaijetson account (expected), timezone differs
-# ❌ Node 192.168.1.16:   jq missing, docker version old
+# ✅ Node <CONTROL_PLANE_IP>:  codeai user exists, docker installed, K3s v1.34.3
+# ⚠️  Node <JETSON_NODE_IP>:  codeaijetson account (expected), timezone differs
+# ❌ Node <NFS_SERVER_IP>:   jq missing, docker version old
 ```
 
 ## 4. Node Onboarding Automation (Bootstrap)
@@ -195,8 +195,8 @@ EOF
 
 # Phase 4: Join K3s cluster
 echo "[4/5] Joining K3s cluster..."
-K3S_TOKEN=$(ssh codeai@192.168.1.12 "sudo cat /var/lib/rancher/k3s/server/node-token")
-K3S_URL="https://192.168.1.12:6443"
+K3S_TOKEN=$(ssh <user>@<CONTROL_PLANE_IP> "sudo cat /var/lib/rancher/k3s/server/node-token")
+K3S_URL="https://<CONTROL_PLANE_IP>:6443"
 ssh "$NODE_USER@$NODE_IP" << EOF
 curl -sfL https://get.k3s.io | \
   K3S_URL=$K3S_URL \
@@ -246,8 +246,8 @@ check_docker() {
   fi
 }
 
-for node in 192.168.1.{12,15,16,17,37,157,237}; do
-  ssh codeai@$node "$(declare -f check_user_account check_docker); check_user_account $node; check_docker $node" 2>/dev/null
+for node in <CONTROL_PLANE_IP> <JETSON_NODE_IP> <NFS_SERVER_IP> <WORKER_NODE_IPS>; do
+  ssh <user>@$node "$(declare -f check_user_account check_docker); check_user_account $node; check_docker $node" 2>/dev/null
 done
 
 # Output results

@@ -120,7 +120,7 @@ energy:
     battery:
       enabled: true
       provider: tesla_powerwall
-      ip: 192.168.1.100
+      ip: <BATTERY_IP>
       password: YOUR_PASSWORD
 
     grid:

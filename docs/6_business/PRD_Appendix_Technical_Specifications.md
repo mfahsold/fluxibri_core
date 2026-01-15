@@ -364,7 +364,7 @@ assert_equals "$(detect_gpu_vendor)" "qualcomm"
 assert_greater_than "$(detect_vram_mb)" 0
 
 # Test network tier
-assert_less_than "$(measure_rtt localhost 192.168.1.12)" 2000  # < 2ms
+assert_less_than "$(measure_rtt localhost <CONTROL_PLANE_IP>)" 2000  # < 2ms
 ```
 
 ### 6.2 Network Performance Tests
@@ -373,10 +373,10 @@ assert_less_than "$(measure_rtt localhost 192.168.1.12)" 2000  # < 2ms
 
 ```bash
 # Benchmark bandwidth (requires iperf3 server on control plane)
-iperf3 -c 192.168.1.12 -t 10 -J | jq '.end.sum_received.bits_per_second'
+iperf3 -c <CONTROL_PLANE_IP> -t 10 -J | jq '.end.sum_received.bits_per_second'
 
 # Measure jitter
-ping -c 100 192.168.1.12 | tail -1 | awk '{print $4}' | cut -d/ -f4
+ping -c 100 <CONTROL_PLANE_IP> | tail -1 | awk '{print $4}' | cut -d/ -f4
 ```
 
 ### 6.3 Secure Join Simulation

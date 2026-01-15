@@ -1,6 +1,7 @@
 ---
 # NFS Provisioner for general-purpose nfs-client Storage Class
-# Uses main NFS server at 192.168.1.16:/mnt/nfs-models
+# Replace <NFS_SERVER_IP> with your NFS server IP address
+# Replace /mnt/nfs-models with your NFS export path
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -56,7 +57,7 @@ spec:
           image: registry.k8s.io/sig-storage/nfs-subdir-external-provisioner:v4.0.2
           env:
             - name: NFS_SERVER
-              value: "192.168.1.16"
+              value: "<NFS_SERVER_IP>"
             - name: NFS_PATH
               value: "/mnt/nfs-models"
             - name: PROVISIONER_NAME
@@ -67,5 +68,5 @@ spec:
       volumes:
         - name: nfs-client-root
           nfs:
-            server: 192.168.1.16
+            server: <NFS_SERVER_IP>
             path: /mnt/nfs-models

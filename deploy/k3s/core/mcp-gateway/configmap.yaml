@@ -44,7 +44,7 @@ data:
           "command": "node",
           "args": ["/app/servers/fluxibri-core/index.js"],
           "env": {
-            "CLUSTER_API": "https://192.168.1.12:6443",
+            "CLUSTER_API": "https://kubernetes.default.svc.cluster.local:443",
             "KEPLER_API": "http://kepler.default.svc.cluster.local:8888",
             "PROMETHEUS_API": "http://prometheus.default.svc.cluster.local:9090"
           },

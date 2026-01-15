@@ -15,7 +15,7 @@ nameserver 8.8.8.8
 nameserver 1.1.1.1
 
 # Local router DNS (LAN resolution)
-nameserver 192.168.1.1
+nameserver <GATEWAY_IP>
 
 # Search domain
 search lan

@@ -13,9 +13,9 @@ updated: 2026-01-06
 **Root Cause:** Exo requires Rust nightly (pyo3 0.27.2 experimental features); nightly Rust crashes during cross-compilation under QEMU emulation
 
 **Affected Nodes:**
-- codeai-esprimo-q958 (192.168.1.157)
-- codeai-fluxibriserver (192.168.1.16)
-- codeai-worker-amd64 (192.168.1.37)
+- codeai-esprimo-q958 (<AMD64_NODE_1_IP>)
+- codeai-fluxibriserver (<NFS_SERVER_IP>)
+- codeai-worker-amd64 (<AMD64_NODE_2_IP>)
 
 **Current Solution:** ARM64-only deployment (4/4 ARM64 nodes running Exo); AMD64 nodes idle
 
@@ -313,7 +313,7 @@ kubectl create configmap buildkit-amd64 \
   -n kube-system
 
 # Stage Dockerfile on AMD64 node
-ssh codeai@192.168.1.16 "mkdir -p /tmp/build && cat > Dockerfile"
+ssh <user>@<NFS_SERVER_IP> "mkdir -p /tmp/build && cat > Dockerfile"
 ```
 
 ---
@@ -362,7 +362,7 @@ Stable Rust doesn't have these features. Exo is pinned to this version of pyo3. 
 
 ```bash
 # SSH to AMD64 node
-ssh codeai@192.168.1.16
+ssh <user>@<NFS_SERVER_IP>
 
 # Clone Exo source + build locally
 git clone https://github.com/exo-explore/exo.git

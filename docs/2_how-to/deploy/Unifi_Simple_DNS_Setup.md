@@ -7,7 +7,7 @@ updated: 2025-12-16
 ## Überblick (was zählt)
 
 - `.lan` statt `.local` (keine mDNS-Konflikte).
-- Traefik LB: `192.168.1.12` (entspricht `fluxibri.lan`).
+- Traefik LB: `<CONTROL_PLANE_IP>` (entspricht `fluxibri.lan`).
 - DNS-Resilienz: Host-Fallback + NodeLocal (iptables on) + CoreDNS Healthchecks; siehe `deploy/k3s/core/networking/dns-resilience/README.md`.
 
 **Services**
@@ -21,14 +21,14 @@ updated: 2025-12-16
 `/etc/hosts` oder Windows `hosts` einmalig setzen:
 
 ```
-192.168.1.12 fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan
+<CONTROL_PLANE_IP> fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan
 ```
 
 ## Netzwerkweit (UniFi)
 
 ### Option A: Local DNS Record pro Hostname (UniFi 7.2+)
 1. UniFi Network öffnen → **Clients** → Kubernetes-Node auswählen.
-2. **Fixed IP Address**: `192.168.1.12` aktivieren.
+2. **Fixed IP Address**: `<CONTROL_PLANE_IP>` aktivieren.
 3. **Local DNS Record**: pro Hostname anlegen (`fluxibri`, `openwebui`, `n8n`, `searxng`, `grafana`).
 4. Speichern → per `ping fluxibri.lan` testen.
 
@@ -36,34 +36,34 @@ updated: 2025-12-16
 1. **Settings** → **DNS** oder **System > Advanced > DNS** oder **Profiles > DNS Records** (abhängig von Version/Modell).
 2. Typ `A` anlegen:
    ```
-   fluxibri.lan                192.168.1.12
-   openwebui.fluxibri.lan      192.168.1.12
-   n8n.fluxibri.lan            192.168.1.12
-   searxng.fluxibri.lan        192.168.1.12
-   grafana.fluxibri.lan        192.168.1.12
+   fluxibri.lan                <CONTROL_PLANE_IP>
+   openwebui.fluxibri.lan      <CONTROL_PLANE_IP>
+   n8n.fluxibri.lan            <CONTROL_PLANE_IP>
+   searxng.fluxibri.lan        <CONTROL_PLANE_IP>
+   grafana.fluxibri.lan        <CONTROL_PLANE_IP>
    ```
-3. Speichern, dann `dig fluxibri.lan @192.168.1.1`.
+3. Speichern, dann `dig fluxibri.lan @<ROUTER_IP>`.
 
 ## Alternative: Pi-hole als DNS für alle Geräte
 1. Pi-hole installieren (Raspberry Pi oder Docker).
 2. In Pi-hole → **Local DNS Records**:
    ```
-   192.168.1.12 fluxibri.lan
-   192.168.1.12 openwebui.fluxibri.lan
-   192.168.1.12 n8n.fluxibri.lan
-   192.168.1.12 searxng.fluxibri.lan
-   192.168.1.12 grafana.fluxibri.lan
+   <CONTROL_PLANE_IP> fluxibri.lan
+   <CONTROL_PLANE_IP> openwebui.fluxibri.lan
+   <CONTROL_PLANE_IP> n8n.fluxibri.lan
+   <CONTROL_PLANE_IP> searxng.fluxibri.lan
+   <CONTROL_PLANE_IP> grafana.fluxibri.lan
    ```
 3. In UniFi → **Settings > Networks > <dein LAN> > DHCP DNS Server** → Pi-hole-IP setzen.
 
 ## Mobile Geräte
-- Android ohne Root: DNS-Changer-App oder direkt `http://192.168.1.12`.
-- iOS: Direkt `http://192.168.1.12` bookmarken; Splash verlinkt alle Services.
+- Android ohne Root: DNS-Changer-App oder direkt `http://<CONTROL_PLANE_IP>`.
+- iOS: Direkt `http://<CONTROL_PLANE_IP>` bookmarken; Splash verlinkt alle Services.
 
 ## Verifikation
 ```bash
 ping -c1 fluxibri.lan
-dig fluxibri.lan @192.168.1.1    # falls UniFi DNS aktiv
+dig fluxibri.lan @<ROUTER_IP>    # falls UniFi DNS aktiv
 curl -I http://fluxibri.lan
 ```
 
@@ -106,7 +106,7 @@ http://fluxibri.lan
 
 2. **Alternative**: Nutze die IP direkt:
    ```bash
-   curl http://192.168.1.12
+   curl http://<CONTROL_PLANE_IP>
    ```
 
 ### Services zeigen 404
@@ -121,7 +121,7 @@ Alle sollten `.lan` Domains zeigen.
 
 ### Auf Handy funktioniert es nicht
 
-Das ist normal - verwende **`http://192.168.1.12`** stattdessen.
+Das ist normal - verwende **`http://<CONTROL_PLANE_IP>`** stattdessen.
 Die Splash-Page zeigt alle Service-Links.
 
 ---
@@ -130,9 +130,9 @@ Die Splash-Page zeigt alle Service-Links.
 
 **Minimale Konfiguration:**
 
-1. In UniFi: raspillm8850 → Fixed IP `192.168.1.12` + DNS Record `fluxibri`
+1. In UniFi: raspillm8850 → Fixed IP `<CONTROL_PLANE_IP>` + DNS Record `fluxibri`
 2. Auf PCs: `/etc/hosts` Einträge hinzufügen
-3. Auf Handys: `http://192.168.1.12` als Bookmark
+3. Auf Handys: `http://<CONTROL_PLANE_IP>` als Bookmark
 
 **Fertig!** 🎉
 
@@ -162,5 +162,5 @@ kubectl get svc traefik -n kube-system
 curl http://fluxibri.lan
 ```
 
-Wenn `curl http://192.168.1.12` funktioniert aber die Domains nicht → DNS Problem
+Wenn `curl http://<CONTROL_PLANE_IP>` funktioniert aber die Domains nicht → DNS Problem
 Wenn gar nichts funktioniert → Kubernetes/Ingress Problem

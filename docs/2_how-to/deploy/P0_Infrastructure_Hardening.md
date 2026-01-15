@@ -11,7 +11,7 @@ updated: 2026-01-05
 **Timeline:** Week 1-2 (5-10 hours total)
 
 **Prerequisites:**
-- SSH access to control plane node (192.168.1.12)
+- SSH access to control plane node (<CONTROL_PLANE_IP>)
 - kubectl configured
 - sudo privileges on control plane
 
@@ -57,7 +57,7 @@ bash scripts/ops/enable-k3s-audit-logging.sh
 
 1. SSH to control plane:
    ```bash
-   ssh codeai@192.168.1.12
+   ssh codeai@<CONTROL_PLANE_IP>
    ```
 
 2. Edit K3s service:
@@ -211,7 +211,7 @@ See detailed guide: [docs/3_reference/Secrets_Encryption_Guide.md](../3_referenc
 
 2. Create encryption config on control plane:
    ```bash
-   ssh codeai@192.168.1.12
+   ssh codeai@<CONTROL_PLANE_IP>
    sudo vi /etc/rancher/k3s/encryption-config.yaml
    ```
 
@@ -359,7 +359,7 @@ After completing all three phases:
   - [ ] Loki queryable: `curl http://loki-audit.kube-system:3100/loki/api/v1/query -G --data-urlencode 'query={job="kubernetes-audit"}'`
 
 - [ ] **Secrets Encryption:**
-  - [ ] K3s encryption flag enabled: `ssh codeai@192.168.1.12 "sudo systemctl cat k3s | grep secrets-encryption"`
+  - [ ] K3s encryption flag enabled: `ssh codeai@<CONTROL_PLANE_IP> "sudo systemctl cat k3s | grep secrets-encryption"`
   - [ ] Test secret encrypted: `bash scripts/ops/verify-secrets-encryption.sh` passes
   - [ ] Encryption config documented: `docs/3_reference/Secrets_Encryption_Guide.md` exists
 
@@ -461,7 +461,7 @@ kubectl patch storageclass local-path -p '{"metadata":{"annotations":{"storagecl
 kubectl logs -n kube-system -l app=promtail-audit
 
 # Verify audit log file accessible
-ssh codeai@192.168.1.12 "sudo ls -lh /var/log/kubernetes/audit.log"
+ssh codeai@<CONTROL_PLANE_IP> "sudo ls -lh /var/log/kubernetes/audit.log"
 
 # Check Promtail volume mount
 kubectl get daemonset promtail-audit -n kube-system -o yaml | grep -A5 volumeMounts
@@ -476,7 +476,7 @@ kubectl get daemonset promtail-audit -n kube-system -o yaml | grep -A5 volumeMou
 **Solution:**
 ```bash
 # Verify Hetzner volume mounted
-ssh codeai@192.168.1.12 "df -h | grep hetzner"
+ssh codeai@<CONTROL_PLANE_IP> "df -h | grep hetzner"
 
 # Check backup CronJob ran
 kubectl get cronjobs -n kube-system

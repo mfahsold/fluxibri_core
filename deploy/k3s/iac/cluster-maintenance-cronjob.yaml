@@ -68,9 +68,10 @@ data:
     # Update system packages on all cluster nodes
     # Handles security updates and regular package updates
 
-    CONTROL_PLANE_HOSTS=("codeai@192.168.1.12")
-    WORKER_HOSTS=("codeai@192.168.1.16" "codeai@192.168.1.17" "codeai@192.168.1.37" "codeai@192.168.1.157" "codeai@192.168.1.237" "codeai@192.168.1.240")
-    JETSON_HOSTS=("codeaijetson@192.168.1.15")
+    # Configure these with your cluster node IPs
+    CONTROL_PLANE_HOSTS=("<user>@<CONTROL_PLANE_IP>")
+    WORKER_HOSTS=("<user>@<WORKER_1_IP>" "<user>@<WORKER_2_IP>")
+    JETSON_HOSTS=("<user>@<JETSON_NODE_IP>")
 
     log_info() { echo "[INFO] $*"; }
     log_success() { echo "[✓] $*"; }
@@ -154,16 +155,11 @@ data:
     log_success() { echo "[✓] $*"; }
     log_warn() { echo "[⚠] $*"; }
 
-    # All nodes
+    # All nodes - configure with your cluster node IPs in format IP:USER
     ALL_NODES=(
-      "192.168.1.37:codeai"
-      "192.168.1.237:codeai"
-      "192.168.1.157:codeai"
-      "192.168.1.16:codeai"
-      "192.168.1.17:codeai"
-      "192.168.1.15:codeaijetson"
-      "192.168.1.12:codeai"
-      "192.168.1.240:codeai"
+      "<CONTROL_PLANE_IP>:<user>"
+      "<WORKER_1_IP>:<user>"
+      "<WORKER_2_IP>:<user>"
     )
 
     # Baseline packages (minimal common denominator)

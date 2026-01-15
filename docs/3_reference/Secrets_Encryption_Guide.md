@@ -44,7 +44,7 @@ k3s server --secrets-encryption
 
 **Verification:**
 ```bash
-ssh codeai@192.168.1.12 "sudo systemctl cat k3s | grep secrets-encryption"
+ssh <user>@<CONTROL_PLANE_IP> "sudo systemctl cat k3s | grep secrets-encryption"
 ```
 
 Expected output:
@@ -172,7 +172,7 @@ bash scripts/ops/verify-secrets-encryption.sh
 kubectl create secret generic encryption-test --from-literal=value=plaintext123
 
 # Access etcd directly
-ssh codeai@192.168.1.12
+ssh <user>@<CONTROL_PLANE_IP>
 sudo ETCDCTL_API=3 etcdctl \
   --cacert=/var/lib/rancher/k3s/server/tls/etcd/server-ca.crt \
   --cert=/var/lib/rancher/k3s/server/tls/etcd/server-client.crt \

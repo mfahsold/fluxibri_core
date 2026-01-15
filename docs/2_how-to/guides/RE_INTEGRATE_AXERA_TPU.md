@@ -10,7 +10,7 @@ If the Axera HAT was previously disabled software-wise, follow these steps to re
 
 ## 1. Enable Hardware Interface
 
-On the control plane node (`raspillm8850` / `192.168.1.12`):
+On the control plane node (`raspillm8850` / `<CONTROL_PLANE_IP>`):
 
 1. Edit `/boot/firmware/config.txt`:
 
@@ -135,12 +135,12 @@ Um direkt weiterzumachen, sind folgende Befehle relevant:
 
 **Tokenizer Bridge prüfen:**
 ```bash
-ssh codeai@192.168.1.12 "pgrep -f axera_hybrid_server.py || nohup python3 /home/codeai/ax-llm/axera_hybrid_server.py > tokenizer.log 2>&1 &"
+ssh <user>@<CONTROL_PLANE_IP> "pgrep -f axera_hybrid_server.py || nohup python3 /home/codeai/ax-llm/axera_hybrid_server.py > tokenizer.log 2>&1 &"
 ```
 
 **Inference Server starten (mit absoluten Pfaden):**
 ```bash
-ssh codeai@192.168.1.12 "cd /home/codeai/ax-llm/build && ./main_api \
+ssh <user>@<CONTROL_PLANE_IP> "cd /home/codeai/ax-llm/build && ./main_api \
 --axmodel_num 40 \
 --template_filename_axmodel /home/codeai/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_dec_%d.axmodel \
 --filename_post_axmodel /home/codeai/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_post.axmodel \

@@ -13,7 +13,7 @@ spec:
       default: "canary"
     - name: REGISTRY_HOST
       type: string
-      default: "192.168.1.12"
+      default: ""  # Set to your registry host IP
     - name: REGISTRY_PORT
       type: string
       default: "30500"

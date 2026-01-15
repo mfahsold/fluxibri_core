@@ -63,7 +63,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- **Node Connectivity:** Resolved TCP packet drop issue on node `192.168.1.157` (codeai-thinkpad-t14s-gen-6) via kernel networking stack reset (reboot).
+- **Node Connectivity:** Resolved TCP packet drop issue on node `<NODE_IP>` (codeai-thinkpad-t14s-gen-6) via kernel networking stack reset (reboot).
 - **Registry TLS:** Restored trust chain by updating `registry-tls` secret with correct certs from control plane; verified with `curl` and `crictl pull`.
 - **Cluster Health:** All 8 nodes confirmed READY; Workloads (`mcp-searxng`, `exo-node`) restarted and pulling images successfully.
 

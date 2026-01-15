@@ -17,7 +17,7 @@ This system provides intelligent, centralized model management for all AI servic
 ```
 ┌─────────────────────────────────────────────────────┐
 │         NFS Shared Storage (500Gi)                  │
-│  192.168.1.16:/mnt/nfs-models                       │
+│  <NFS_SERVER_IP>:/mnt/nfs-models                       │
 │  ├── comfyui/     (SD models)                       │
 │  ├── openwebui/   (LLM models)                      │
 │  ├── n8n/         (AI node models)                  │

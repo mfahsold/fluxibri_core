@@ -84,7 +84,7 @@ metadata:
 # KubeAI Model Gateway Ingress
 # =============================================================================
 # Routes: /kubeai → KubeAI gateway service (port 8080)
-# DNS: kubeai.fluxibri.lan (or cubeai.192.168.1.12.nip.io for no-DNS)
+# DNS: kubeai.fluxibri.lan (or cubeai.<CONTROL_PLANE_IP>.nip.io for no-DNS)
 # Purpose: OpenAI-compatible API for model inference
 #
 apiVersion: networking.k8s.io/v1
@@ -115,7 +115,7 @@ spec:
   # tls:
   # - hosts:
   #   - kubeai.fluxibri.lan
-  #   - kubeai.192.168.1.12.nip.io  # Fallback: IP-based DNS (no CoreDNS required)
+  #   - kubeai.<CONTROL_PLANE_IP>.nip.io  # Fallback: IP-based DNS (no CoreDNS required)
   #   secretName: kubeai-tls  # Auto-created by cert-manager
 
   rules:
@@ -132,7 +132,7 @@ spec:
               number: 80  # KubeAI gateway port
 
   # Fallback IP-based routing (nip.io: no DNS required)
-  - host: kubeai.192.168.1.12.nip.io
+  - host: kubeai.<CONTROL_PLANE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -170,7 +170,7 @@ spec:
   tls:
   - hosts:
     - prometheus.fluxibri.lan
-    - prometheus.192.168.1.12.nip.io
+    - prometheus.<CONTROL_PLANE_IP>.nip.io
     secretName: prometheus-tls
 
   rules:
@@ -185,7 +185,7 @@ spec:
             port:
               number: 9090
 
-  - host: prometheus.192.168.1.12.nip.io
+  - host: prometheus.<CONTROL_PLANE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -226,9 +226,9 @@ spec:
   tls:
   - hosts:
     - grafana.fluxibri.lan
-    - grafana.192.168.1.16.nip.io
-    - grafana.192.168.1.237.nip.io
-    - grafana.192.168.1.12.nip.io
+    - grafana.<NFS_SERVER_IP>.nip.io
+    - grafana.<CLUSTER_NODE_IP>.nip.io
+    - grafana.<CONTROL_PLANE_IP>.nip.io
     secretName: grafana-tls
 
   rules:
@@ -244,7 +244,7 @@ spec:
               number: 80
 
   # Worker Node 1 (codeai-fluxibriserver)
-  - host: grafana.192.168.1.16.nip.io
+  - host: grafana.<NFS_SERVER_IP>.nip.io
     http:
       paths:
       - path: /
@@ -256,7 +256,7 @@ spec:
               number: 80
 
   # Worker Node 2 (matthias-thinkpad)
-  - host: grafana.192.168.1.237.nip.io
+  - host: grafana.<CLUSTER_NODE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -268,7 +268,7 @@ spec:
               number: 80
 
   # Master Node (raspillm8850) - Note: Requires svclb on master
-  - host: grafana.192.168.1.12.nip.io
+  - host: grafana.<CONTROL_PLANE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -307,7 +307,7 @@ spec:
   tls:
   - hosts:
     - alertmanager.fluxibri.lan
-    - alertmanager.192.168.1.12.nip.io
+    - alertmanager.<CONTROL_PLANE_IP>.nip.io
     secretName: alertmanager-tls
 
   rules:
@@ -322,7 +322,7 @@ spec:
             port:
               number: 9093
 
-  - host: alertmanager.192.168.1.12.nip.io
+  - host: alertmanager.<CONTROL_PLANE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -360,7 +360,7 @@ spec:
   tls:
   - hosts:
     - openwebui.fluxibri.lan
-    - openwebui.192.168.1.12.nip.io
+    - openwebui.<CONTROL_PLANE_IP>.nip.io
     secretName: openwebui-tls
 
   rules:
@@ -375,7 +375,7 @@ spec:
             port:
               number: 8080
 
-  - host: openwebui.192.168.1.12.nip.io
+  - host: openwebui.<CONTROL_PLANE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -413,7 +413,7 @@ spec:
   tls:
   - hosts:
     - searxng.fluxibri.lan
-    - searxng.192.168.1.12.nip.io
+    - searxng.<CONTROL_PLANE_IP>.nip.io
     secretName: searxng-tls
 
   rules:
@@ -428,7 +428,7 @@ spec:
             port:
               number: 8080
 
-  - host: searxng.192.168.1.12.nip.io
+  - host: searxng.<CONTROL_PLANE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -466,7 +466,7 @@ spec:
   tls:
   - hosts:
     - n8n.fluxibri.lan
-    - n8n.192.168.1.12.nip.io
+    - n8n.<CONTROL_PLANE_IP>.nip.io
     secretName: n8n-tls
 
   rules:
@@ -481,7 +481,7 @@ spec:
             port:
               number: 5678
 
-  - host: n8n.192.168.1.12.nip.io
+  - host: n8n.<CONTROL_PLANE_IP>.nip.io
     http:
       paths:
       - path: /
@@ -584,14 +584,14 @@ spec:
 # Reference: deploy/k3s/coredns-custom.yaml
 #
 # Summary of DNS resolution:
-#   kubeai.fluxibri.lan      → 192.168.1.12 (K3s Traefik)
-#   prometheus.fluxibri.lan  → 192.168.1.12
-#   grafana.fluxibri.lan     → 192.168.1.12
-#   openwebui.fluxibri.lan   → 192.168.1.12
-#   searxng.fluxibri.lan     → 192.168.1.12
+#   kubeai.fluxibri.lan      → <CONTROL_PLANE_IP> (K3s Traefik)
+#   prometheus.fluxibri.lan  → <CONTROL_PLANE_IP>
+#   grafana.fluxibri.lan     → <CONTROL_PLANE_IP>
+#   openwebui.fluxibri.lan   → <CONTROL_PLANE_IP>
+#   searxng.fluxibri.lan     → <CONTROL_PLANE_IP>
 #
 # Fallback (no CoreDNS): Use nip.io IP-based DNS
-#   kubeai.192.168.1.12.nip.io → 192.168.1.12 (automatically resolves)
+#   kubeai.<CONTROL_PLANE_IP>.nip.io → <CONTROL_PLANE_IP> (automatically resolves)
 
 ---
 # =============================================================================
@@ -613,7 +613,7 @@ spec:
 #    kubectl get ingressclass
 #
 # 5. Access services:
-#    HTTP (no TLS): http://kubeai.192.168.1.12.nip.io/
+#    HTTP (no TLS): http://kubeai.<CONTROL_PLANE_IP>.nip.io/
 #    HTTPS (with cert-manager): https://kubeai.fluxibri.lan/
 #
 # TROUBLESHOOTING:
@@ -623,7 +623,7 @@ spec:
 #   → Check service exists: kubectl get svc kubeai-gateway -n kubeai-system
 #
 # Issue: DNS resolution fails
-#   → Use nip.io fallback: ping kubeai.192.168.1.12.nip.io
+#   → Use nip.io fallback: ping kubeai.<CONTROL_PLANE_IP>.nip.io
 #   → Check CoreDNS config: kubectl edit configmap coredns -n kube-system
 #
 # Issue: TLS certificate not issued

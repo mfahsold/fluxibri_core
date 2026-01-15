@@ -101,7 +101,7 @@ kubectl -n tekton-pipelines get pr -l tekton.dev/pipeline=build-with-git-sha
 
 **Expected Output:**
 ```
-IMAGE_SHA_TAG: 192.168.1.16:30500/montage-ai:abc1234
+IMAGE_SHA_TAG: <NFS_SERVER_IP>:30500/montage-ai:abc1234
 IMAGE_DIGEST: sha256:...
 GIT_COMMIT: abc1234567890...
 ```
@@ -132,7 +132,7 @@ NAME                                           LAST SCAN   TAGS
 imagerepository.image.toolkit.fluxcd.io/...   1m          abc1234, def5678, ...
 
 NAME                                        LATEST IMAGE
-imagepolicy.image.toolkit.fluxcd.io/...     192.168.1.16:30500/montage-ai:abc1234
+imagepolicy.image.toolkit.fluxcd.io/...     <NFS_SERVER_IP>:30500/montage-ai:abc1234
 
 NAME                                                  LAST RUN
 imageupdateautomation.image.toolkit.fluxcd.io/...    2025-12-04T12:00:00Z
@@ -182,7 +182,7 @@ git push origin main
 2. **Tekton builds image:**
    ```
    - Git SHA: abc1234
-   - Image: 192.168.1.16:30500/montage-ai:abc1234
+   - Image: <NFS_SERVER_IP>:30500/montage-ai:abc1234
    - Cached layers reused → Build time: 2-5 min (vs 10-15 min)
    ```
 3. **Flux detects new image:**
@@ -342,7 +342,7 @@ curl -X POST https://flux.fluxibri.lan/hook/montage-ai/<id>/<token> \
 
 ```bash
 # Sign images with Cosign
-cosign sign --key cosign.key 192.168.1.16:30500/montage-ai:abc1234
+cosign sign --key cosign.key <NFS_SERVER_IP>:30500/montage-ai:abc1234
 
 # Verify in deployment
 kubectl patch deploy montage-ai-web -n montage-ai --type='json' \

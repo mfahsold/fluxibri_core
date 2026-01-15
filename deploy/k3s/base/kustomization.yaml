@@ -55,8 +55,9 @@ configMapGenerator:
       - REGISTRY_URL=registry.registry.svc.cluster.local:5000
       - CLUSTER_DOMAIN=cluster.local
       - API_SERVER=https://kubernetes.default.svc.cluster.local:443
-      - NFS_SERVER=192.168.1.16
-      - NFS_PATH=/mnt/nfs-models
+      # Configure NFS in config-global.yaml
+      # - NFS_SERVER=<your-nfs-server-ip>
+      # - NFS_PATH=/mnt/nfs-models
     behavior: create
 
 # =============================================================================

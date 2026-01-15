@@ -1,7 +1,7 @@
 ---
 # PersistentVolumeClaim for Kubernetes Audit Logs
 # Storage: 10Gi (15 days retention, ~700MB/day estimated)
-# Backed by local storage on control plane node (192.168.1.12)
+# Backed by local storage on control plane node
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

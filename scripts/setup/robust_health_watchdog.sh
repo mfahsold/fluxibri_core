@@ -4,7 +4,10 @@
 
 set -euo pipefail
 
-MASTER_IP="192.168.1.12"
+# Control Plane IP Configuration
+# <CONTROL_PLANE_IP> - Replace with your control plane node IP (e.g., 192.168.1.12)
+# Set via environment variable or replace the placeholder below
+MASTER_IP="${CONTROL_PLANE_IP:-<CONTROL_PLANE_IP>}"
 NODES_IP_FILE="/etc/fluxibri/cluster_ips.conf"
 HOSTS_FILE="/etc/hosts"
 TAG="[FLUXIBRI-WATCHDOG]"
@@ -15,7 +18,8 @@ mkdir -p /etc/fluxibri
 # Seed cluster IPs from CLUSTER_STATE if missing
 if [[ ! -f "$NODES_IP_FILE" ]]; then
   echo "MASTER=$MASTER_IP" > "$NODES_IP_FILE"
-  echo "REGISTRY=192.168.1.12" >> "$NODES_IP_FILE"
+  # Registry typically runs on control plane or dedicated node
+  echo "REGISTRY=${REGISTRY_IP:-$MASTER_IP}" >> "$NODES_IP_FILE"
 fi
 
 check_master() {

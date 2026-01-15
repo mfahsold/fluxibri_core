@@ -7,7 +7,7 @@ updated: 2025-12-16
 # DNS Resilience for K3s Cluster
 
 ## Zielbild (SOTA)
-- **Host-Fallback**: `/etc/rancher/k3s/resolv.conf` zeigt immer auf externe Resolver (8.8.8.8, 1.1.1.1, 192.168.1.1) → Nodes behalten Internet auch wenn CoreDNS tot ist.
+- **Host-Fallback**: `/etc/rancher/k3s/resolv.conf` zeigt immer auf externe Resolver (8.8.8.8, 1.1.1.1, <GATEWAY_IP>) → Nodes behalten Internet auch wenn CoreDNS tot ist.
 - **NodeLocal DNSCache**: Läuft auf jeder Node, *iptables-redirects eingeschaltet*, forwardet `.` zuerst nach extern und erst dann zum Cluster-DNS → Pods verlieren Internet nicht mehr, wenn CoreDNS hängt.
 - **CoreDNS Custom**: Zusätzlicher Upstream-Forward mit Health-Checks → CoreDNS selbst fällt bei Upstream-Problemen weich nach außen.
 - **Keine DNS-Hijacks**: Keine LoadBalancer-Services auf Port 53 ohne dedizierte IP; `coredns-external` bleibt gelöscht.
@@ -51,7 +51,7 @@ kubectl -n kube-system scale deploy coredns --replicas=2  # wieder hochfahren
 ## Quick Fix (akut)
 ```bash
 # Host-Fallback sofort setzen
-echo -e 'nameserver 8.8.8.8\nnameserver 1.1.1.1\nnameserver 192.168.1.1' | sudo tee /etc/rancher/k3s/resolv.conf
+echo -e 'nameserver 8.8.8.8\nnameserver 1.1.1.1\nnameserver <GATEWAY_IP>' | sudo tee /etc/rancher/k3s/resolv.conf
 
 # Falls ein LB Port 53 hijackt:
 kubectl delete svc coredns-external -n kube-system

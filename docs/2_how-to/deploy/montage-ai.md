@@ -63,7 +63,7 @@ ssh user@<NODE_IP> "sudo ctr -n=k8s.io images import /tmp/montage-ai-${TAG}.tar"
 
 ## Requests for infra owners
 
-- Confirm whether registry `192.168.1.12` should be reachable from CI builders, and if so, provide connection/credential details and the preferred secret storage mechanism.
+- Confirm whether registry `<CONTROL_PLANE_IP>` should be reachable from CI builders, and if so, provide connection/credential details and the preferred secret storage mechanism.
 - If registry cannot be activated, confirm acceptance of the node import or GHCR fallback approach and provide a node list and SSH access policy.
 
 ## References

@@ -7,15 +7,21 @@ SSH_OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=5"
 
 # Node Definitions: "IP|USER|ROLE"
 # Role: server (k3s) or agent (k3s-agent)
+#
+# IMPORTANT: Replace placeholder IPs with your actual cluster node IPs
+# <CONTROL_PLANE_IP> - Control plane node (e.g., 192.168.1.12)
+# <CLUSTER_NODE_IP>  - Worker node IPs in your cluster
+#
+# Example configuration (customize for your environment):
 NODES=(
-    "192.168.1.12|codeai|server"           # raspillm8850 (Control Plane)
-    "192.168.1.15|codeaijetson|agent"      # codeaijetson-desktop
-    "192.168.1.16|codeai|agent"            # codeai-fluxibriserver
-    "192.168.1.17|codeai|agent"            # pi-worker-1
-    "192.168.1.37|codeai|agent"            # codeai-worker-amd64
-    "192.168.1.157|codeai|agent"           # codeai-esprimo-q958
-    "192.168.1.237|codeai|agent"           # codeai-thinkpad-t14s-gen-6
-    "192.168.1.240|codeai|agent"           # codeai
+    "<CONTROL_PLANE_IP>|<user>|server"     # Control Plane node
+    "<CLUSTER_NODE_IP>|<user>|agent"       # GPU worker (e.g., Jetson)
+    "<NFS_SERVER_IP>|<user>|agent"         # NFS/Storage server
+    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
+    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
+    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
+    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
+    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
 )
 
 # Relative path adjustment if running from root
