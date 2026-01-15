@@ -419,10 +419,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 
 -   **`undefined reference to 'ggml_*'`** -- the static library wasn't
     built. Use `nm -u libllama.a` to check for missing symbols. Then
-    follow the [Debugging unresolved ggml
-    symbols](../../../archive/docs/LlamaCPP_Setup_2025-12-19.md#debugging-unresolved-ggml-symbols)
-    section and reload the environment: Run the setup and reload the
-    environment:
+    run the setup and reload the environment:
 
     ``` bash
     scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
@@ -437,8 +434,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 -   **`ggml_backend_cpu_repack_buffer_type` not found** -- the symbol is
     missing in both `libggml-cpu.a` and `libllama.a`. Rebuild with
     `scripts/setup_llama_cpp.sh --force` and reload
-    `local_env/llama_env.sh`. See [LlamaCPP Setup](../../../archive/docs/LlamaCPP_Setup_2025-12-19.md)
-    for the full sequence.
+    `local_env/llama_env.sh`.
 
 -   **`quantize_row_*` not found** -- the library was built without
     k-quants. `scripts/check_llama_env.sh` reports the same. Verify with

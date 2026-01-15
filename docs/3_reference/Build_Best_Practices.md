@@ -8,8 +8,7 @@ updated: 2025-12-19
 
 This guide summarises best practices for producing cross-platform
 binaries and container images. Use it alongside
-[Multi_Arch_Build.md](Multi_Arch_Build.md) and
-[LlamaCPP_Setup.md](../../archive/docs/LlamaCPP_Setup_2025-12-19.md).
+[Multi_Arch_Build.md](../2_how-to/guides/Multi_Arch_Build.md).
 
 # # Buildx entitlements
 

@@ -107,9 +107,8 @@ quick:
   `CACHE_DIR`    Directory for Buildx layers and local images
 
 Populate these paths in your shell or add them to `.env` so both
-`pre-commit` and `fluxibri build` reuse the same cache. The optional
-[LlamaCPP Setup](../../../archive/docs/LlamaCPP_Setup_2025-12-19.md) explains how the `.stamp` mechanism
-skips a rebuild of `llama.cpp`. The helper always includes the k‑quant
+`pre-commit` and `fluxibri build` reuse the same cache. The helper's `.stamp` mechanism skips a rebuild of `llama.cpp` when unchanged.
+The helper always includes the k‑quant
 kernels. Use `--no-lto` (or `LLAMA_LTO=0`) if link time optimisation
 breaks the build. See [tests guide](../../tests/README.md) and
 [Precommit Hooks](Precommit_Hooks.md) for more background on caching

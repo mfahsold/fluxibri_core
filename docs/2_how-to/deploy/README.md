@@ -1,21 +1,22 @@
 ---
-title: "Deployment Guides README"
-summary: "Quick index of all Fluxibri deployment documentation"
-updated: 2026-01-13
+title: "Deployment Guides"
+summary: "Fluxibri deployment documentation"
+updated: 2026-01-15
 ---
 
 # Deployment Guides
 
-Welcome! This directory contains the authoritative deployment documentation for Fluxibri.
+## Primary Documentation
 
-## 📍 Primary Source
+- **[Canonical Deployment](CANONICAL_DEPLOYMENT.md)** — Build and release guide (Buildx + BuildKit)
 
-- **[Canonical Deployment: Build & Release (Buildx + BuildKit)](CANONICAL_DEPLOYMENT.md)** — **USE THIS** for all build and deployment tasks.
+## Quick Start
 
-## 📍 Fallbacks (Emergency Use Only)
+```bash
+cd deploy/k3s
+make verify          # Check environment
+make cluster-doctor  # Health check
+make help            # All commands
+```
 
-- **[Kaniko Fallback Strategy](CANONICAL_DEPLOYMENT.md#fallback)** — Referenced within the canonical guide.
-
----
-
-> NOTE: Legacy and redundant guides have been archived to `docs/7_archive/deployment_outdated_2026-01-13/`.
+Historical docs preserved on branch: `archive/docs-7_archive-2026-01`

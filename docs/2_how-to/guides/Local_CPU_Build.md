@@ -103,8 +103,7 @@ Set `FLUXIBRI_BACKEND=llama.cpp` to use the local backend. Run
 # # 5. Build and Launch
 
 `scripts/quickstart.sh` builds `fluxibri` automatically. For custom or
-cross‑compiled binaries see the [Onboarding
-Overview](../../onboarding/README.md), then run:
+cross‑compiled binaries, run:
 
 ``` bash
 ./fluxibri devstack --build
