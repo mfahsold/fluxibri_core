@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed, energy-aware AI infrastructure.
-updated: 2025-12-16
+updated: 2026-01-15
 ---
 
 ## 1. Executive Summary
@@ -106,7 +106,7 @@ The Fluxibri stack is built on five pillars:
 - [x] **Tailscale Mesh:** Zero Trust networking via Tailscale SaaS (Headscale as future self-hosted option).
 - [ ] **Basic RAG:** End-to-end document chat with standard embeddings and contextual chunking.
 
-### Phase 2: Intelligence & Efficiency (Q1 2026)
+### Phase 2: Intelligence & Efficiency
 
 *Goal: Smarter Models, Greener Compute.*
 
@@ -114,7 +114,7 @@ The Fluxibri stack is built on five pillars:
 - [ ] **Contextual Retrieval:** Upgrade indexing pipeline.
 - [ ] **Honey Badger:** First version of solar-aware scheduling with local solar + grid signals; expose status to API/UI.
 
-### Phase 3: Advanced Capabilities (Q2 2026)
+### Phase 3: Advanced Capabilities
 
 *Goal: Multimodal & Agentic.*
 
