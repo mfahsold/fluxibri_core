@@ -133,7 +133,7 @@ host: 192.168.1.16
 nodePort: 30500
 
 # BAD - hardcoded usernames
-user: codeai@192.168.1.12
+user: myuser@192.168.1.x
 ```
 
 **✅ ALWAYS use configuration:**
@@ -582,14 +582,15 @@ make restart-exo
 
 ```bash
 # Fetch fresh kubeconfig with insecure-skip-tls-verify
-ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/192.168.1.12/g' | \
+# Replace <user> and <control-plane-ip> with your actual values
+ssh <user>@<control-plane-ip> 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/<control-plane-ip>/g' | \
   sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
   > ~/.kube/config
 
 # Verify
 kubectl cluster-info
-kubectl get nodes  # All 7 nodes should be Ready
+kubectl get nodes  # All nodes should be Ready
 ```
 
 **Why This Pattern?**
@@ -608,8 +609,9 @@ bash /tmp/update-kubeconfig-all-nodes.sh
 
 **Node Usernames:**
 
-- 6 nodes: `codeai` (control-plane, workers, Pi)
-- 1 node: `codeaijetson` (Jetson Orin Nano at 192.168.1.15)
+Configure your SSH usernames in your environment. Example setup:
+- Control plane and workers: Use consistent username across nodes
+- GPU nodes (e.g., Jetson): May have different username
 
 **DO NOT:**
 
@@ -1180,7 +1182,7 @@ kubectl rollout restart deployment/coredns -n kube-system
 kubectl rollout restart deployment/traefik -n kube-system
 
 # 3. Check control plane
-ssh codeai@192.168.1.12 "sudo systemctl status k3s"
+ssh <user>@<control-plane-ip> "sudo systemctl status k3s"
 ```
 
 ### Pod Crash Loop
