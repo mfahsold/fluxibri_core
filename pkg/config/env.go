@@ -749,7 +749,7 @@ var defaults = map[string]string{
 	"ENERGY_TELEMETRY_CACHE":            "5s",
 	"ENERGY_TELEMETRY_HTTP_TIMEOUT":     "3s",
 	"ENERGY_MODE":                       "eco",
-	"ENERGY_ENDPOINT":                   "http://homeassistant.local:8123/api",
+	"ENERGY_ENDPOINT":                   "", // Set for your energy monitoring API (e.g. Home Assistant)
 	"ENERGY_ENDPOINT_TOKEN":             "",
 	"ENERGY_ENDPOINT_USERNAME":          "",
 	"ENERGY_ENDPOINT_PASSWORD":          "",

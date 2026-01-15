@@ -476,7 +476,7 @@ func Load() {
 	viper.SetDefault("MODEL_CATALOG_KUBECONFIG", "")
 	viper.SetDefault("MODEL_CATALOG_NAMESPACES", []string{"kubeai-system"})
 	viper.SetDefault("MODEL_CATALOG_CACHE_TTL", "30s")
-	viper.SetDefault("KUBEAI_ENDPOINT", "https://kubeai.fluxibri.lan/openai/v1")
+	viper.SetDefault("KUBEAI_ENDPOINT", "") // Set via KUBEAI_ENDPOINT env var, e.g. https://kubeai.example.com/openai/v1
 	viper.SetDefault("KUBEAI_API_KEY", "")
 
 	// =========================================================================
@@ -649,7 +649,7 @@ func Load() {
 
 	// Energy scheduler defaults
 	viper.SetDefault("ENERGY_MODE", "eco")
-	viper.SetDefault("ENERGY_ENDPOINT", "http://homeassistant.local:8123/api")
+	viper.SetDefault("ENERGY_ENDPOINT", "") // Set via ENERGY_ENDPOINT env var for Home Assistant or other energy API
 	viper.SetDefault("ENERGY_ENDPOINT_TOKEN", "")
 	viper.SetDefault("ENERGY_ENDPOINT_USERNAME", "")
 	viper.SetDefault("ENERGY_ENDPOINT_PASSWORD", "")
