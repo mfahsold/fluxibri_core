@@ -1,0 +1,56 @@
+# Tekton PipelineRun for building Montage-AI with Intel QSV support
+# Fixes GitHub Issue #3299: Intel QSV Broken (-9 MFX_ERR_DEVICE_FAILED)
+#
+# This PipelineRun builds the montage-ai image with the QSV-enabled Dockerfile
+# that includes: intel-media-va-driver-non-free, libmfx1, libvpl2
+#
+# Usage:
+#   kubectl create -f deploy/ci/tekton/pipelineruns/montage-ai-qsv-pipelinerun.yaml
+#
+# Monitor:
+#   tkn pipelinerun logs montage-ai-qsv-build -f
+#   kubectl get pipelineruns -n ci
+#
+apiVersion: tekton.dev/v1beta1
+kind: PipelineRun
+metadata:
+  generateName: montage-ai-qsv-build-
+  namespace: ci
+  labels:
+    app: montage-ai
+    purpose: qsv-fix
+    issue: "3299"
+spec:
+  pipelineRef:
+    name: buildx-multiarch-pipeline
+  params:
+    - name: REPO_URL
+      value: "https://github.com/mfahsold/montage-ai.git"
+    - name: REVISION
+      value: "main"
+    - name: IMAGE
+      value: "registry.registry.svc.cluster.local:5000/montage-ai:qsv-fix-v2"
+    # Build only for amd64 since QSV is Intel-specific (x86 only)
+    - name: PLATFORMS
+      value: "linux/amd64"
+    - name: CONTEXT
+      value: "."
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+    - name: kubeconfig
+      secret:
+        secretName: ci-kubeconfig
+    - name: dockerconfig
+      secret:
+        secretName: kaniko-docker-config
+    - name: git-ssh
+      emptyDir: {}
+  # Timeout for the entire pipeline (includes clone, build, push, deploy)
+  timeout: "30m"

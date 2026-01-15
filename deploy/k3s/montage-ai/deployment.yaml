@@ -1,6 +1,8 @@
 ---
 # Montage-AI Web UI Deployment
-# Deploys to AMD GPU node for hardware-accelerated video processing
+# Deploys to x86 worker nodes with Intel QSV hardware acceleration
+# Requires: intel-media-va-driver-non-free, libmfx1, libvpl2 in container image
+# See Dockerfile.qsv for building a QSV-enabled image (fixes issue #3299)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -42,16 +44,25 @@ spec:
       containers:
       - name: montage-ai
         # Flux Image Automation will update this tag automatically
-        # {"$imagepolicy": "montage-ai:montage-ai"}
-        image: montage-ai:latest
+        # {"\": "montage-ai:montage-ai"}
+        image: registry.registry.svc.cluster.local:5000/montage-ai:qsv-fix-v2
         imagePullPolicy: Always
         # Web UI entrypoint
         command: ["python", "-u", "-m", "montage_ai.web_ui.app"]
+        securityContext:
+          privileged: true # Required for QSV /dev/dri access
         ports:
         - name: http
           containerPort: 8080
           protocol: TCP
         env:
+        # === Intel QSV Hardware Acceleration ===
+        # Use iHD driver for Intel Quick Sync Video (required for QSV)
+        - name: LIBVA_DRIVER_NAME
+          value: "iHD"
+        # Specify the render device for MFX session initialization
+        - name: MFX_IMPL_DEVICE
+          value: "/dev/dri/renderD128"
         - name: FLASK_ENV
           value: "production"
         - name: INPUT_DIR
@@ -89,6 +100,8 @@ spec:
         - name: CUT_STYLE
           value: "dynamic"
         volumeMounts:
+        - name: dev-dri
+          mountPath: /dev/dri
         - name: montage-data
           mountPath: /data/input
           subPath: input
@@ -98,16 +111,13 @@ spec:
         - name: montage-data
           mountPath: /data/output
           subPath: output
-        - name: montage-data
-          mountPath: /data/assets
-          subPath: assets
         resources:
           requests:
-            memory: "4Gi"
             cpu: "1"
+            memory: "2Gi"
           limits:
-            memory: "16Gi"
             cpu: "4"
+            memory: "8Gi"
         livenessProbe:
           httpGet:
             path: /api/status
@@ -123,6 +133,9 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 5
       volumes:
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
       - name: montage-data
         persistentVolumeClaim:
           claimName: montage-ai-data

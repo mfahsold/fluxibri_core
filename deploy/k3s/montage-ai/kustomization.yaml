@@ -15,8 +15,9 @@ resources:
 #   - patches/fix-registry-url.yaml
 
 # DRY: Map any registry URL to cluster standard
+# Image with Intel QSV support (fixes issue #3299)
 images:
   - name: montage-ai  # Also handle bare image name
     newName: registry.registry.svc.cluster.local:5000/montage-ai
-    newTag: latest-amd64
+    newTag: qsv-fix-v2
 
