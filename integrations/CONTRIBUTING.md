@@ -1,6 +1,7 @@
 ---
 title: "CONTRIBUTING (moved)"
-summary: "This page was moved to docs/2_how-to/guides/CONTRIBUTING.md"
-updated: 2026-01-09
+summary: "This page was moved to the repository root"
+updated: 2026-01-15
+---
 
-See the canonical contribution guide: [CONTRIBUTING](../docs/2_how-to/guides/CONTRIBUTING.md).
+See the canonical contribution guide: [CONTRIBUTING.md](../CONTRIBUTING.md).
