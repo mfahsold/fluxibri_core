@@ -58,12 +58,38 @@ spec:
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:latest
+        image: ${REGISTRY_HOST:-registry.fluxibri.lan}:5000/exo:latest
         imagePullPolicy: Always
         securityContext:
           privileged: true
           runAsUser: 0
           runAsGroup: 0
+
+        # Health probes for stability
+        startupProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 30
+
+        readinessProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          failureThreshold: 3
+
+        livenessProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          failureThreshold: 5
+
         volumeMounts:
         - name: models
           mountPath: /models

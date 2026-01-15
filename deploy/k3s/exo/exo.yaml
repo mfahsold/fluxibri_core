@@ -1,11 +1,28 @@
+---
+# =============================================================================
+# Exo Distributed Inference - Stable DaemonSet Configuration
+# =============================================================================
+# Runs on ALL nodes for P2P distributed inference
+# Heterogeneous GPU support: AMD ROCm, NVIDIA CUDA, CPU fallback
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: exo-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/part-of: fluxibri
+---
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: exo-node
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app: exo
-    component: distributed-inference
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: distributed-inference
+    app.kubernetes.io/part-of: fluxibri
 spec:
   selector:
     matchLabels:
@@ -13,74 +30,104 @@ spec:
   updateStrategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 100%
+      maxUnavailable: 1  # Rolling update one node at a time for stability
   template:
     metadata:
       labels:
         app: exo
-        component: distributed-inference
+        app.kubernetes.io/name: exo
+        app.kubernetes.io/component: distributed-inference
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "52415"
+        prometheus.io/path: "/metrics"
     spec:
-      # Host network for UDP discovery
+      # Host network required for UDP discovery between nodes
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
+
+      # Restart policy for stability
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
 
       securityContext:
         fsGroup: 1000
 
-      # Multi-arch cluster: schedule on all nodes (no arch affinity)
+      # Run on all nodes including control plane
       tolerations:
       - key: node-role.kubernetes.io/control-plane
         operator: Exists
         effect: NoSchedule
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      # Tolerate GPU taints
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: amd.com/gpu
+        operator: Exists
+        effect: NoSchedule
 
       initContainers:
+      # Init container: Setup model cache directories
       - name: init-model-cache
         image: alpine:3.19
         command:
         - /bin/sh
         - -c
-        - >
-          mkdir -p /models/exo /models/exo/tmp /models/huggingface &&
-          chown -R 1000:1000 /models &&
-          chmod -R u+rwX,g+rwX /models
+        - |
+          set -e
+          echo "[init] Creating model cache directories..."
+          mkdir -p /models/exo /models/exo/tmp /models/huggingface
+          chown -R 1000:1000 /models
+          chmod -R 755 /models
+          echo "[init] Model cache ready at /models"
+          # Show available space
+          df -h /models
         volumeMounts:
         - name: models
           mountPath: /models
+        resources:
+          requests:
+            cpu: "10m"
+            memory: "32Mi"
+          limits:
+            cpu: "100m"
+            memory: "64Mi"
 
       containers:
       - name: exo
-        image: 192.168.1.12:5000/exo:latest
+        image: registry.registry.svc.cluster.local:5000/exo:latest
         imagePullPolicy: Always
+
+        # Privileged for GPU access
         securityContext:
           privileged: true
           runAsUser: 0
           runAsGroup: 0
-        volumeMounts:
-        - name: models
-          mountPath: /models
-        - name: dev-dri
-          mountPath: /dev/dri
-        - name: dev-kfd
-          mountPath: /dev/kfd
-        - name: firmware
-          mountPath: /lib/firmware
-          readOnly: true
-        - name: cuda-libs
-          mountPath: /usr/local/cuda
-          readOnly: true
-        - name: tegra-libs
-          mountPath: /usr/lib/aarch64-linux-gnu/tegra
-          readOnly: true
+
         workingDir: /app
-        command: ["python", "-m", "exo"]
+        command: ["python", "-m", "exo.main"]
         args:
-        - "--api-port"
+        - "--disable-tui"
+        - "--chatgpt-api-port"
         - "52415"
+        - "--node-port"
+        - "50051"
         - "--discovery-module"
         - "udp"
+        - "--listen-port"
+        - "5678"
+        - "--broadcast-port"
+        - "5678"
         - "--discovery-timeout"
-        - "30"
+        - "60"
+        - "--wait-for-peers"
+        - "0"
+
         env:
+        # Model cache paths
         - name: EXO_HOME
           value: /models/exo
         - name: HF_HOME
@@ -91,20 +138,20 @@ spec:
           value: /models/huggingface
         - name: TMPDIR
           value: /models/exo/tmp
+
+        # Python settings
         - name: PYTHONUNBUFFERED
           value: "1"
         - name: PYTHONPATH
           value: "/app/src"
+
+        # GPU/Backend settings (auto-detect)
         - name: TINYGRAD_DEBUG
-          value: "0"
+          value: "1"  # Enable debug for troubleshooting
         - name: HSA_OVERRIDE_GFX_VERSION
-          value: "11.0.0"
-        - name: TIKTOKEN_ENCODINGS_BASE
-          value: /encodings
-        - name: DASHBOARD_DIR
-          value: /opt/exo/dashboard
-        - name: RUST_LOG
-          value: info
+          value: "11.0.0"  # AMD ROCm compatibility
+
+        # Node identification
         - name: NODE_NAME
           valueFrom:
             fieldRef:
@@ -113,57 +160,101 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: status.podIP
+        - name: HOST_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+
         ports:
         - containerPort: 52415
-          name: http
+          name: api
           hostPort: 52415
+          protocol: TCP
         - containerPort: 50051
           name: grpc
           hostPort: 50051
+          protocol: TCP
         - containerPort: 5678
           name: discovery
           hostPort: 5678
           protocol: UDP
+
+        # Resource limits - generous for model loading
         resources:
           requests:
             cpu: "500m"
-            memory: 2Gi
+            memory: 4Gi
           limits:
-            cpu: "4000m"
-            memory: 8Gi
-        # Health check disabled initially until we confirm endpoint
-        # readinessProbe:
-        #   httpGet:
-        #     path: /health
-        #     port: http
-        #   initialDelaySeconds: 30
-        #   periodSeconds: 10
-        #   timeoutSeconds: 5
-        # livenessProbe:
-        #   httpGet:
-        #     path: /health
-        #     port: http
-        #   initialDelaySeconds: 90
-        #   periodSeconds: 20
-        #   timeoutSeconds: 5
+            cpu: "8"
+            memory: 24Gi  # Allow for larger models
+
+        # Health probes for stability
+        startupProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 30  # 5 minutes to start up
+          successThreshold: 1
+
+        readinessProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 3
+          successThreshold: 1
+
+        livenessProbe:
+          httpGet:
+            path: /v1/models
+            port: 52415
+          initialDelaySeconds: 120  # Wait for model loading
+          periodSeconds: 30
+          timeoutSeconds: 15
+          failureThreshold: 5  # Tolerant - restart only after repeated failures
+          successThreshold: 1
+
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        # GPU device mounts
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+        # NVIDIA/Tegra mounts (optional)
+        - name: cuda-libs
+          mountPath: /usr/local/cuda
+          readOnly: true
+        - name: tegra-libs
+          mountPath: /usr/lib/aarch64-linux-gnu/tegra
+          readOnly: true
+        # AMD firmware
+        - name: firmware
+          mountPath: /lib/firmware
+          readOnly: true
+
       volumes:
-      - name: harmony-cache
-        emptyDir:
-          sizeLimit: 1Gi
+      # Model cache - persistent per node
       - name: models
         hostPath:
           path: /var/lib/exo-models
           type: DirectoryOrCreate
+      # GPU devices
       - name: dev-dri
         hostPath:
           path: /dev/dri
+          type: DirectoryOrCreate
       - name: dev-kfd
         hostPath:
           path: /dev/kfd
-      - name: firmware
-        hostPath:
-          path: /lib/firmware
-          type: Directory
+          type: DirectoryOrCreate
+      # NVIDIA CUDA (Jetson/Tegra)
       - name: cuda-libs
         hostPath:
           path: /usr/local/cuda
@@ -172,25 +263,28 @@ spec:
         hostPath:
           path: /usr/lib/aarch64-linux-gnu/tegra
           type: DirectoryOrCreate
+      # AMD firmware for ROCm
+      - name: firmware
+        hostPath:
+          path: /lib/firmware
+          type: DirectoryOrCreate
+
 ---
+# =============================================================================
+# Exo API Service - ClusterIP for internal access
+# =============================================================================
 apiVersion: v1
 kind: Service
 metadata:
   name: exo-api
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app.kubernetes.io/name: exo
-    app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/component: api
     app.kubernetes.io/part-of: fluxibri
-    app.kubernetes.io/managed-by: kustomize
-    fluxibri.ai/tier: large
   annotations:
     prometheus.io/scrape: "true"
-    prometheus.io/port: "8000"
-    prometheus.io/path: "/metrics"
-    fluxibri.ai/description: "Exo distributed inference API service"
-    fluxibri.ai/documentation: "https://github.com/exo-explore/exo"
+    prometheus.io/port: "52415"
 spec:
   selector:
     app: exo
@@ -198,18 +292,27 @@ spec:
   - port: 52415
     targetPort: 52415
     name: api
+    protocol: TCP
+  - port: 50051
+    targetPort: 50051
+    name: grpc
+    protocol: TCP
   type: ClusterIP
+
 ---
+# =============================================================================
+# Exo Discovery Service - Headless for P2P discovery
+# =============================================================================
 apiVersion: v1
 kind: Service
 metadata:
   name: exo-discovery
-  namespace: kubeai-system
+  namespace: exo-system
   labels:
     app.kubernetes.io/name: exo
     app.kubernetes.io/component: discovery
 spec:
-  clusterIP: None  # Headless service for DNS-based discovery
+  clusterIP: None  # Headless for DNS-based discovery
   selector:
     app: exo
   ports:
@@ -221,3 +324,18 @@ spec:
     targetPort: 50051
     protocol: TCP
     name: grpc
+
+---
+# =============================================================================
+# PodDisruptionBudget - Ensure minimum availability
+# =============================================================================
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: exo-pdb
+  namespace: exo-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: exo

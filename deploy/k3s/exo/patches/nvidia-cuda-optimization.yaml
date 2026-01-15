@@ -1,0 +1,41 @@
+---
+# =============================================================================
+# NVIDIA CUDA/Tegra Optimization Patch
+# =============================================================================
+# Applied to Exo DaemonSet pods running on NVIDIA GPU nodes
+# Supports: Jetson Orin, RTX GPUs, Tesla/A100, etc.
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: exo-node
+  namespace: exo-system
+spec:
+  template:
+    spec:
+      containers:
+      - name: exo
+        env:
+        # CUDA device settings
+        - name: CUDA_VISIBLE_DEVICES
+          value: "0"
+        - name: NVIDIA_VISIBLE_DEVICES
+          value: "all"
+        - name: NVIDIA_DRIVER_CAPABILITIES
+          value: "compute,utility"
+        # CUDA memory management
+        - name: TF_FORCE_GPU_ALLOW_GROWTH
+          value: "true"
+        - name: CUDA_DEVICE_ORDER
+          value: "PCI_BUS_ID"
+        # Tinygrad backend selection
+        - name: TINYGRAD_DEVICE
+          value: "CUDA"  # Force CUDA backend
+        # Tegra-specific (Jetson)
+        - name: TEGRA_DEVICE
+          value: "/dev/nvhost-gpu"
+        # cuDNN settings for stability
+        - name: CUDNN_LOGINFO_DBG
+          value: "0"
+        - name: CUDNN_LOGDEST_DBG
+          value: "/dev/null"

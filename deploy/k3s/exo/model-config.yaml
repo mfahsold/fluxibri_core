@@ -1,0 +1,171 @@
+---
+# =============================================================================
+# Exo Model Configuration
+# =============================================================================
+# Supported models and their requirements for heterogeneous cluster
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: exo-model-config
+  namespace: exo-system
+  labels:
+    app.kubernetes.io/name: exo
+    app.kubernetes.io/component: config
+data:
+  # ==========================================================================
+  # Supported Models - Tested on Fluxibri heterogeneous cluster
+  # ==========================================================================
+  # Format: model_id: "min_memory_gb|shardable|backends|notes"
+  # Backends: tinygrad, mlx, llama.cpp
+  # ==========================================================================
+
+  models.yaml: |
+    # Small LLMs (1-3B) - Run on any node including ARM64
+    small_llms:
+      - id: "llama-3.2-1b"
+        memory_gb: 4
+        shardable: true
+        backends: ["tinygrad", "mlx"]
+        notes: "Recommended starter model"
+
+      - id: "llama-3.2-3b"
+        memory_gb: 8
+        shardable: true
+        backends: ["tinygrad", "mlx"]
+        notes: "Good balance of quality/speed"
+
+      - id: "qwen2.5-1.5b"
+        memory_gb: 4
+        shardable: true
+        backends: ["tinygrad"]
+        notes: "Fast, multilingual"
+
+      - id: "phi-3-mini-4k"
+        memory_gb: 6
+        shardable: true
+        backends: ["tinygrad", "mlx"]
+        notes: "Microsoft, good reasoning"
+
+    # Medium LLMs (7-13B) - Require GPU or sharding
+    medium_llms:
+      - id: "llama-3.1-8b"
+        memory_gb: 16
+        shardable: true
+        backends: ["tinygrad", "mlx"]
+        notes: "Production quality"
+
+      - id: "mistral-7b"
+        memory_gb: 14
+        shardable: true
+        backends: ["tinygrad", "mlx"]
+        notes: "Fast, efficient"
+
+      - id: "gemma-2-9b"
+        memory_gb: 18
+        shardable: true
+        backends: ["tinygrad"]
+        notes: "Google, good coding"
+
+    # Large LLMs (20B+) - Require multi-node sharding
+    large_llms:
+      - id: "llama-3.1-70b"
+        memory_gb: 140
+        shardable: true
+        backends: ["tinygrad"]
+        notes: "Requires full cluster, distributed sharding"
+
+      - id: "qwen2.5-32b"
+        memory_gb: 64
+        shardable: true
+        backends: ["tinygrad"]
+        notes: "Excellent quality, needs 3+ GPU nodes"
+
+    # Vision/Multimodal Models
+    vision_models:
+      - id: "llava-1.5-7b"
+        memory_gb: 16
+        shardable: false
+        backends: ["tinygrad"]
+        notes: "Vision-language, image understanding"
+
+      - id: "llava-phi-3-mini"
+        memory_gb: 8
+        shardable: false
+        backends: ["tinygrad"]
+        notes: "Lightweight vision model"
+
+      - id: "moondream2"
+        memory_gb: 4
+        shardable: false
+        backends: ["tinygrad"]
+        notes: "Tiny vision model, ARM64 compatible"
+
+    # Code Models
+    code_models:
+      - id: "deepseek-coder-6.7b"
+        memory_gb: 14
+        shardable: true
+        backends: ["tinygrad"]
+        notes: "Excellent code generation"
+
+      - id: "codellama-7b"
+        memory_gb: 14
+        shardable: true
+        backends: ["tinygrad", "mlx"]
+        notes: "Meta code model"
+
+  # ==========================================================================
+  # Recommended Models per Node Type
+  # ==========================================================================
+  node-recommendations.yaml: |
+    # AMD ROCm GPU nodes (high memory)
+    amd_rocm:
+      primary: ["llama-3.1-8b", "mistral-7b", "deepseek-coder-6.7b"]
+      fallback: ["llama-3.2-3b"]
+      notes: "Best for medium-large models, good compute"
+
+    # NVIDIA Jetson/Tegra nodes
+    nvidia_jetson:
+      primary: ["llama-3.2-3b", "phi-3-mini-4k", "moondream2"]
+      fallback: ["llama-3.2-1b"]
+      notes: "Memory limited, prioritize smaller models"
+
+    # ARM64 CPU-only (Raspberry Pi, etc.)
+    arm64_cpu:
+      primary: ["llama-3.2-1b", "qwen2.5-1.5b"]
+      fallback: []
+      notes: "CPU inference only, use for sharding participation"
+
+    # x86_64 CPU-only
+    x86_cpu:
+      primary: ["llama-3.2-3b", "phi-3-mini-4k"]
+      fallback: ["llama-3.2-1b"]
+      notes: "Better CPU performance than ARM"
+
+  # ==========================================================================
+  # Sharding Strategy
+  # ==========================================================================
+  sharding.yaml: |
+    # For models larger than single-node memory:
+    # 1. Exo automatically partitions model layers across discovered nodes
+    # 2. Each node holds a "shard" (contiguous slice of layers)
+    # 3. Activations (~4KB for Llama 3B) are passed between nodes
+    #
+    # Optimization tips:
+    # - Keep GPU nodes for compute-heavy first/last layers
+    # - Use CPU nodes for middle layers (memory-bound)
+    # - Network latency is the bottleneck, not bandwidth
+
+    strategies:
+      auto:
+        description: "Let Exo decide based on device capabilities"
+        use_when: "Default, works for most cases"
+
+      gpu_priority:
+        description: "Prioritize GPU nodes for larger shards"
+        use_when: "When GPU nodes have more memory"
+
+      balanced:
+        description: "Equal shard sizes across all nodes"
+        use_when: "Homogeneous cluster"
