@@ -1,6 +1,0 @@
-Configuration,Inserts_per_s,Insert_p50_us,Insert_p95_us,Insert_p99_us,Build_Time_s,Memory_MB,Index_Size_MB,Compression_Ratio,Drift_Events
-baseline,7224,135,143,149,1.384,9.769,9.769,1.0,10
-streaming_oja,7205,136,144,151,1.388,9.769,9.769,1.0,10
-oja_fd,7155,136,152,164,1.398,9.769,9.769,1.0,10
-full_optimization,7117,136,158,171,1.405,0.079,0.079,128.0,10
-large_scale_768d_50k,2453,401,462,480,20.39,0.390,0.390,384.0,50
