@@ -1,4 +1,4 @@
----
+****---
 title: "Re-integration of Axera LLM8850 TPU Accelerator"
 summary: "Guide to re-enabling and integrating the Axera NPU into the Fluxibri cluster"
 updated: 2026-01-15
@@ -84,6 +84,72 @@ curl http://127.0.0.1:12345/get_uid
    Look for `axera.com/gpu` or similar custom resource keys.
 
 3. Set `AXERA_ENABLE=1` in your `.env.local` to allow the Fluxibri orchestrator to route tasks to this chip.
+
+## Fortschrittsbericht & Projektplan (Stand: 15.01.2026)
+
+Die Re-Integration des Axera AX650N NPU-Beschleunigers für LLM-Inferenz ist weit fortgeschritten. Wir haben die Phase der Hardware-Anbindung und Basis-Initialisierung abgeschlossen und befinden uns nun in der Phase der Modell-Lade-Optimierung.
+
+### 1. Erreichte Meilensteine (Fortschrittsbericht)
+
+Wir haben signifikante Hürden bei der Hardware-Initialisierung und der Software-Infrastruktur überwunden:
+
+*   **Hybrid-Tokenizer-Bridge (`axera_hybrid_server.py`)**: 
+    *   Erfolgreiche Implementierung eines Flask-basierten Tokenizer-Servers.
+    *   Überbrückt die fehlende native Tokenisierung im C++ Binary durch Bereitstellung von Token-IDs via HTTP.
+    *   Unterstützt `get_uid`, `bos_id`, `eos_id` und `encode`/`decode` Endpunkte.
+*   **AXCL-Kontext-Management (Fix Error 83)**:
+    *   Das Problem "Thread hasn't binded any context yet" wurde gelöst.
+    *   `main_api.cpp` wurde so modifiziert, dass ein globaler Kontext in `main()` erstellt und in den Worker-Threads via `axclrtSetCurrentContext` gebunden wird.
+*   **Modell-Parameter-Kalibrierung**:
+    *   Identifikation der korrekten Geometrie für Qwen3-0.6B: `tokens_embed_num=151936`, `tokens_embed_size=1024` (Kalibriert auf Basis der 311MB Embedding-Datei).
+    *   Hardware-Targeting: Device 1 wurde als aktiver PCIe-Slot identifiziert (Device 0 ist "not connected").
+*   **System-Initialisierung**:
+    *   Implementierung der korrekten AXCL HAL-Startsequenz: `axclInit` -> `AXCL_SYS_Init` -> `AXCL_ENGINE_Init`.
+*   **Code-Integrität**:
+    *   Wiederherstellung und erfolgreiche Kompilierung der `main_api.cpp` nach Korruption während eines Patch-Versuchs.
+*   **Modell-Lokalisierung**:
+    *   Erfolgreiche Lokalisierung der Modell-Assets unter `/mnt/ssd/models/axera/qwen3-1.7b` und `/opt/m5stack/data/qwen3-0.6B-ax630c`.
+
+### 2. Aktuelle Blocker & Herausforderungen
+
+Der finale Blocker ist eine **Inkompatibilität auf Engine-Ebene**:
+
+1.  **Version Mismatch (Error 0x80010007)**: `AX_ENGINE_CreateHandle` schlägt fehl. Dies liegt daran, dass die verfügbaren Qwen3-Modelle mit einer neueren Version des Pulsar2-Compilers (v4.0+) erstellt wurden, als die auf dem System installierte AXCL-Runtime (v3.6.4) unterstützt.
+2.  **Hardware-Cross-Compile**: Das Modell in `/opt/m5stack` ist spezifisch für den `AX630C` Chip kompiliert, während die Hardware ein `AX650N` ist.
+
+### 3. Detaillierter Projektplan (Nächste Schritte)
+
+Wir folgen nun diesem strukturierten Ablauf, um die Inferenz produktiv zu schalten:
+
+| Stufe | Aktion | Ziel |
+| :--- | :--- | :--- |
+| **Schritt 1** | **SDK-Upgrade Research** | Prüfung, ob eine AXCL v4.0 Runtime für das AX650N PCIe-Board verfügbar ist, um die neuen Pulsar2-Modelle zu laden. |
+| **Schritt 2** | **Modell-Recompilation** | Falls kein SDK-Upgrade möglich ist: Re-Kompilierung der Qwen-Modelle mit Pulsar2 v3.6.4-kompatiblen Tools. |
+| **Schritt 3** | **Inferenz-Integration** | Durchführung von Test-Abfragen via `curl` an `localhost:8000/api/chat` zur Verifizierung der Antwort-Qualität, sobald das Modell lädt. |
+| **Schritt 4** | **Systemd-Härtung** | Erstellung finaler Unit-Files für `axera-inference` und `axera-tokenizer` mit Abhängigkeitsmanagement. |
+| **Schritt 5** | **Monitoring-Anbindung** | Einbindung der Axera-Metriken in das Fluxibri Grafana Dashboard. |
+
+### 4. Aktuelle Arbeits-Kommandos (Copy-Paste)
+
+Um direkt weiterzumachen, sind folgende Befehle relevant:
+
+**Tokenizer Bridge prüfen:**
+```bash
+ssh codeai@192.168.1.12 "pgrep -f axera_hybrid_server.py || nohup python3 /home/codeai/ax-llm/axera_hybrid_server.py > tokenizer.log 2>&1 &"
+```
+
+**Inference Server starten (mit absoluten Pfaden):**
+```bash
+ssh codeai@192.168.1.12 "cd /home/codeai/ax-llm/build && ./main_api \
+--axmodel_num 40 \
+--template_filename_axmodel /home/codeai/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_dec_%d.axmodel \
+--filename_post_axmodel /home/codeai/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_post.axmodel \
+--url_tokenizer_model http://127.0.0.1:8081 \
+--filename_tokens_embed /home/codeai/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_embed.bin \
+--tokens_embed_num 151936 \
+--tokens_embed_size 1024 \
+--devices 1"
+```
 
 ## 6. Testing
 
