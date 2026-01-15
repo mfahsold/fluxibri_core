@@ -65,7 +65,7 @@ kubectl describe pod -n <ns> <pod>
 
 # Image pull issues?
 make registry-status
-curl -s http://192.168.1.12:30500/v2/_catalog | jq
+curl -s http://<registry-ip>:30500/v2/_catalog | jq
 ```
 
 ## Next Steps
