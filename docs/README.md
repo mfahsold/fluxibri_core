@@ -122,10 +122,10 @@ We organize docs into **6 types** for clarity:
 
 ### 6️⃣ Business & Strategy
 
-**Strategic docs**: Legal, product, business plans.
+**Strategic docs**: Product vision, compliance, and public documentation.
 
 - [Product Requirements Document](6_business/Product_Requirements_Document.md)
-- [Business Strategy](6_business/Business_Strategy_Current.md)
+- [Technical Specifications](6_business/PRD_Appendix_Technical_Specifications.md)
 - [AGPL Compliance](6_business/compliance/AGPL_Compliance_Primer.md)
 
 ### 7️⃣ Archive

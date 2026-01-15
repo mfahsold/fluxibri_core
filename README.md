@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-01-13
+updated: 2026-01-15
 ---
 
 # Fluxibri Core
@@ -22,9 +22,8 @@ We're building the **future of responsible AI infrastructure** at the convergenc
 Fluxibri is the **only open-source platform** that combines energy-aware scheduling, self-hosted mesh networking (Netbird), and multi-architecture distributed inference (Exo) in a single integrated stack.
 
 **Read more**:
-- [📄 Market Positioning](docs/6_business/FLUXIBRI_MARKET_POSITIONING.md) - Vision, mission, competitive landscape
-- [📋 Product Requirements (EN)](docs/6_business/Product_Requirements_Document.md) - Technical vision, roadmap
-- [🔬 Market Research 2026](docs/6_business/MARKET_RESEARCH_2026-01.md) - State-of-the-art validation
+- [📋 Product Requirements](docs/6_business/Product_Requirements_Document.md) - Technical vision, architecture, and roadmap
+- [📄 Technical Specifications](docs/6_business/PRD_Appendix_Technical_Specifications.md) - Detailed technical requirements
 
 ---
 
@@ -219,7 +218,7 @@ Fluxibri serves **three customer segments** with tailored approaches:
 | **[Assisted Setup](products/assisted-setup/)** | IT teams needing guidance | 2-3 weeks | Consulting (€800-1,400/day) |
 | **[Turnkey](products/turnkey/)** | Organizations without IT resources | Fully managed | Fixed-price projects |
 
-See [Market Positioning](docs/6_business/FLUXIBRI_MARKET_POSITIONING.md) for complete service descriptions.
+See [Product Requirements](docs/6_business/Product_Requirements_Document.md) for complete product details.
 
 ---
 
