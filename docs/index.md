@@ -1,126 +1,61 @@
 ---
 title: "Fluxibri Documentation Hub"
-summary: "Official documentation following DRY/KISS/SOTA principles (Diátaxis framework)"
-updated: 2026-01-09
+summary: "Official documentation - DRY/KISS principles"
+updated: 2026-01-15
 ---
 
 # Fluxibri Documentation Hub
 
 Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 
-## 🎯 Canonical Sources (Single Source of Truth)
+## Quick Start
 
-| Purpose | Document | Status |
-| :--- | :--- | :--- |
-| **🤖 Agent Guidelines** | [AGENTS.md](../AGENTS.md) | ✅ Complete |
-| **⚡ Developer Quick Ref** | [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md) | ✅ Complete |
-| **🏗️ Build & Deploy** | [deploy/CANONICAL_DEPLOYMENT.md](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) | ✅ CANONICAL (2026-01-13) |
-| **🛠️ Cluster Operations** | [Cluster_Operations_Runbook.md](2_how-to/Cluster_Operations_Runbook.md) | ✅ Complete |
-| **👤 Developer Onboarding** | [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) | ✅ Updated |
-| **🚀 Quick Wins Roadmap** | [3_reference/Low_Hanging_Fruits_Analysis_2026.md](3_reference/Low_Hanging_Fruits_Analysis_2026.md) | ✅ Updated |
-| **📡 MCP Deployment** | [setup/MCP_SOTA_Open_Source_Deployment.md](2_how-to/setup/MCP_SOTA_Open_Source_Deployment.md) | ✅ Complete |
+| Goal | Guide |
+|------|-------|
+| **New Developer** | [Developer Quickstart](2_how-to/dev/Developer_Quickstart.md) (5 min) |
+| **Full Setup** | [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md) (15 min) |
+| **AI Agents** | [AGENTS.md](../AGENTS.md) |
+| **Operations** | [Cluster Operations](2_how-to/Cluster_Operations_Runbook.md) |
+| **Quick Reference** | [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) |
 
-> **For AI Agents (Copilot, Claude, Cursor):** Start with [AGENTS.md](../AGENTS.md) for complete architecture and workflows — for immediate agent setup see `COPILOT_INSTRUCTIONS.md` and `CLAUDE_INSTRUCTIONS.md` (root quickrefs).
-
-> **For New Developers:** Start with [Developer_Onboarding.md](2_how-to/dev/Developer_Onboarding.md) (15-minute setup)
-
-## 🚀 Getting Started
-
-### Quick Start (Copy-Paste)
+## Essential Commands
 
 ```bash
-# 1. Configure kubectl (one-time)
-ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/192.168.1.12/g' | \
-  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
-  > ~/.kube/config
-
-# 2. Verify cluster access
-kubectl get nodes  # 8 nodes Ready
-
-# 3. Deploy services
-kubectl apply -k deploy/k3s/core/
+cd deploy/k3s
+make verify          # Check environment
+make cluster-doctor  # Health check
+make help            # All commands
 ```
 
-**Next:** See [CANONICAL_DEPLOYMENT.md](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) for complete workflows.
+## Documentation Structure
 
-## 🚀 Common Tasks
+| Section | Purpose |
+|---------|---------|
+| **[Tutorials](1_tutorials/)** | Learn by doing - step-by-step lessons |
+| **[How-To Guides](2_how-to/)** | Solve problems - task recipes |
+| **[Reference](3_reference/)** | Look it up - APIs, CLI, config |
+| **[Explanation](4_explanation/)** | Understand why - architecture, concepts |
+| **[Development](5_development/)** | Contributing - testing, code standards |
+| **[Business](6_business/)** | Strategy - PRD, use cases |
 
-### Automated onboarding + setup
+## Key Guides by Role
 
-```bash
-bash scripts/bootstrap/quickstart.sh
-```
-
-### Deploy to cluster
-
-```bash
-make -C deploy/k3s dev-deploy
-```
-
-### Full Learning Path (Diátaxis Framework)
-
-1. **[Tutorials](1_tutorials/)** - Learn by doing (step-by-step lessons for beginners)
-2. **[How-To Guides](2_how-to/)** - Solve problems (recipes for specific tasks)
-3. **[Reference](3_reference/)** - Look it up (APIs, CLI commands, config specs)
-4. **[Explanation](4_explanation/)** - Understand why (architecture, design choices)
-
-### Essential Guides for Your Role
-
-**🤖 AI Agent / LLM:**
-
-- Start with: [AGENTS.md](../AGENTS.md) (canonical architecture)
-- Copy-paste commands: [DX_Quick_Reference.md](2_how-to/dev/DX_Quick_Reference.md)
-- GPU deployment: [GPU_INFERENCE_DEPLOYMENT.md](2_how-to/deploy/GPU_INFERENCE_DEPLOYMENT.md)
-
-**👨‍💻 Human Developer:**
-
-- Onboarding: [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
-- Build & Deploy: [Canonical Deployment](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)
-
-**🧑‍💼 Operator:**
-
-- Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)
-- Production ready?: [Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)
-- Resource tuning: [Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)
-
-## 📖 Browse by Type
-
-| Section | Description |
-| :--- | :--- |
-| **[Tutorials](1_tutorials/)** | **Learn by doing**. Step-by-step lessons for beginners. |
-| **[How-To Guides](2_how-to/)** | **Solve problems**. Recipes for specific tasks (Deploy, Configure, Monitor). |
-| **[Reference](3_reference/)** | **Look it up**. APIs, CLI commands, and configuration specs. |
-| **[Explanation](4_explanation/)** | **Understand why**. Architecture, design choices, and concepts. |
-
-## 🎯 Popular Guides
-
-### Developers (DX flow)
-
-- Build + Deploy: [Distributed Multi-Arch Build Guide](3_reference/Multi_Arch_Build_Complete_Reference.md)
-- Exo rollout: [Exo Deployment Guide](2_how-to/deploy/Exo_Deployment_Guide.md)
-- Deployment choices: [Deployment Modes](2_how-to/deploy/Deployment_Modes.md)
-- Registry trust + distributed build: [Registry TLS & Distributed Multi-Arch Build Guide](2_how-to/deploy/Registry_TLS_Distributed_Build_Guide.md)
-
+### Developers
+- [Developer Quickstart](2_how-to/dev/Developer_Quickstart.md)
+- [Build & Deploy](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)
+- [Multi-Arch Build](3_reference/Multi_Arch_Build_Complete_Reference.md)
 
 ### Operators
+- [Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)
+- [Security Hardening](5_development/SECURITY_HARDENING_GUIDE.md)
+- [Production Readiness](5_development/PRODUCTION_READINESS_AUDIT.md)
 
-- Security: [Security Hardening Guide](5_development/SECURITY_HARDENING_GUIDE.md)
-- Production audit: [Production Readiness Audit](5_development/PRODUCTION_READINESS_AUDIT.md)
-- Resource tuning: [Resource Management Audit](5_development/RESOURCE_MANAGEMENT_AUDIT.md)
+### AI Agents
+- [AGENTS.md](../AGENTS.md) - Complete architecture & workflows
+- [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) - Copy-paste commands
 
-## 🤝 For Contributors & Partners
+## Need Help?
 
-- **[Development](5_development/)**: Contributing guidelines, testing, and architecture plans.
-- **[Business & Strategy](6_business/)**: PRD, use cases, and legal information.
-
-## 📦 Archives
-
-- **[Archive](7_archive/)**: Historical reports and deprecated docs (including status snapshots; see docs/7_archive/status/).
-
-## 🧭 Additional Navigation
-
-- [CHANGELOG](../CHANGELOG.md)
-- [AGENTS.md](../AGENTS.md) – contributor guidelines
-
-Need something else? Use `rg <term> docs` in the repository or open an issue. Please mention `AGENTS.md` in PRs to confirm you followed the doc guidelines.
+- Run `make help` for all available commands
+- Run `make cluster-doctor` for health diagnostics
+- Historical docs archived on branch: `archive/docs-7_archive-2026-01`

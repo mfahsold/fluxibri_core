@@ -1,0 +1,191 @@
+---
+title: "Developer Experience (DX) Quick Reference"
+summary: "Essential commands for working with the Fluxibri cluster"
+updated: 2026-01-15
+---
+
+# Developer Experience Quick Reference
+
+One-page reference for common development tasks on the Fluxibri cluster.
+
+## Quick Start
+
+```bash
+# Verify your environment is set up correctly
+cd deploy/k3s
+make verify
+
+# Check cluster health
+make cluster-doctor
+
+# See all available commands
+make help
+```
+
+## Health & Diagnostics
+
+| Command | Description |
+|---------|-------------|
+| `make cluster-doctor` | 🩺 Comprehensive health check with issue detection |
+| `make doctor ARGS="--fix"` | Auto-repair common issues |
+| `make health` | Basic node and pod health |
+| `make status` | Detailed cluster status |
+| `make events` | Recent warnings/errors |
+| `make verify` | Verify dev environment setup |
+
+## Namespace & Pod Management
+
+| Command | Description |
+|---------|-------------|
+| `make ns` | List all namespaces with pod counts |
+| `make top-pods` | Show top resource consumers |
+| `make watch-pods` | Watch pods in real-time |
+| `make watch-pods NS=montage-ai` | Watch pods in specific namespace |
+
+## Debugging
+
+| Command | Description |
+|---------|-------------|
+| `make logs NS=<ns> APP=<app>` | Stream logs for a deployment |
+| `make shell NS=<ns> APP=<app>` | Open shell in a pod |
+| `make debug-pod NS=<ns>` | Launch debug pod with netshoot |
+| `make pf NS=<ns> SVC=<svc> PORT=<l:r>` | Port-forward a service |
+
+### Examples
+
+```bash
+# Stream montage-ai logs
+make logs NS=montage-ai APP=montage-ai-web
+
+# Open shell in a pod
+make shell NS=montage-ai APP=montage-ai-web
+
+# Port-forward registry
+make pf NS=registry SVC=registry PORT=5000:5000
+
+# Launch debug pod
+make debug-pod NS=default
+```
+
+## Deployment
+
+| Command | Description |
+|---------|-------------|
+| `make deploy` | Full stack deployment |
+| `make deploy-core` | Core infrastructure only |
+| `make deploy-apps` | Applications only |
+| `make deploy-montage-ai` | Deploy Montage-AI |
+| `make quick-deploy` | Quick deploy (core + exo) |
+
+## CI/CD (Tekton)
+
+```bash
+# Trigger a build
+kubectl create -f deploy/ci/tekton/pipelineruns/<pipeline>.yaml
+
+# Check pipeline status
+kubectl get pipelineruns -n ci
+
+# View pipeline logs
+tkn pipelinerun logs <name> -f -n ci
+```
+
+## Registry
+
+| Command | Description |
+|---------|-------------|
+| `make registry-status` | Check registry health |
+| `make registry-cleanup` | Garbage collect registry |
+
+```bash
+# List images in registry
+curl -s http://192.168.1.12:30500/v2/_catalog | jq
+
+# Push image to registry
+docker tag myimage:latest registry.registry.svc.cluster.local:5000/myimage:latest
+docker push registry.registry.svc.cluster.local:5000/myimage:latest
+```
+
+## Montage-AI Specific
+
+| Command | Description |
+|---------|-------------|
+| `make deploy-montage-ai` | Deploy Montage-AI |
+| `make montage-ai-status` | Check status & HW acceleration |
+| `make montage-ai-logs` | Stream logs |
+| `make montage-ai-hw-check` | Verify QSV hardware acceleration |
+
+## Common Troubleshooting
+
+### Pods not starting (ImagePullBackOff)
+
+```bash
+# Check registry connectivity
+make registry-status
+
+# Check if image exists
+curl -s http://192.168.1.12:30500/v2/<image>/tags/list | jq
+
+# Port-forward registry if needed
+make pf NS=registry SVC=registry PORT=5000:5000
+```
+
+### Pods crashing (CrashLoopBackOff)
+
+```bash
+# Check logs
+make logs NS=<namespace> APP=<app>
+
+# Check events
+kubectl describe pod -n <namespace> <pod-name>
+
+# Launch debug pod in same namespace
+make debug-pod NS=<namespace>
+```
+
+### Storage issues
+
+```bash
+# Check PV/PVC status
+kubectl get pv,pvc -A
+
+# Check storage classes
+kubectl get sc
+
+# Describe pending PVC
+kubectl describe pvc -n <namespace> <pvc-name>
+```
+
+## Environment Variables
+
+When running `make` commands with parameters:
+
+```bash
+# Format: make <target> PARAM=value
+make logs NS=montage-ai APP=montage-ai-web
+make pf NS=registry SVC=registry PORT=5000:5000
+make watch-pods NS=monitoring
+```
+
+## Useful kubectl Shortcuts
+
+```bash
+# All pods in a namespace
+kubectl get pods -n <namespace>
+
+# All resources in a namespace
+kubectl get all -n <namespace>
+
+# Describe a resource
+kubectl describe <type>/<name> -n <namespace>
+
+# Delete and recreate
+kubectl delete pod <name> -n <namespace>  # Pod will be recreated by deployment
+```
+
+---
+
+**Need more help?**
+- Run `make help` for full command list
+- Run `make cluster-doctor` for health diagnostics
+- Check `docs/2_how-to/Cluster_Operations_Runbook.md` for operations guide
