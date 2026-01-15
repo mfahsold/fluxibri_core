@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - exo.yaml
+  - ingress-exo.yaml
+
+namespace: kubeai-system
+
+# Image transformation - use local registry
+images:
+  - name: 192.168.1.12:5000/exo
+    newName: registry.registry.svc.cluster.local:5000/exo
+    newTag: latest
+
+# Hardware-specific optimizations (SOTA 2026)
+patches:
+  # Note: These patches apply to ALL pods but are safe - nodeSelector filtering
+  # is handled by Device.DEFAULT which auto-selects available GPU
+  - path: patches/snapdragon-gpu-optimization.yaml  # CPU fallback for Snapdragon (OpenCL unavailable)
+  - path: patches/jetson-cuda-optimization.yaml     # CUDA enabled for Jetson NVidia GPU

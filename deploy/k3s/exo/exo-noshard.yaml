@@ -1,0 +1,172 @@
+---
+# Single-node Exo deployment for non-shardable models
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exo-noshard
+  namespace: exo-system
+  labels:
+    app: exo-noshard
+    component: inference-single
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exo-noshard
+  template:
+    metadata:
+      labels:
+        app: exo-noshard
+        component: inference-single
+    spec:
+      nodeSelector:
+        fluxibri.ai/gpu-enabled: "true"
+      
+      tolerations:
+      - key: "gpu"
+        operator: "Exists"
+        effect: "NoSchedule"
+      
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/gpu-enabled
+                operator: In
+                values: ["true"]
+              - key: fluxibri.ai/gpu-type
+                operator: In
+                values: ["amd-rocm", "nvidia-tegra", "qualcomm-adreno"]
+
+      securityContext:
+        fsGroup: 1000
+
+      initContainers:
+      - name: init-model-cache
+        image: alpine:3.19
+        command:
+        - /bin/sh
+        - -c
+        - >
+          mkdir -p /models/exo-noshard /models/exo-noshard/tmp /models/huggingface &&
+          chown -R 1000:1000 /models &&
+          chmod -R u+rwX,g+rwX /models
+        volumeMounts:
+        - name: models
+          mountPath: /models
+
+      containers:
+      - name: exo
+        image: 192.168.1.12:5000/exo:latest
+        imagePullPolicy: Always
+        securityContext:
+          privileged: true
+          runAsUser: 0
+          runAsGroup: 0
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+        - name: firmware
+          mountPath: /lib/firmware
+          readOnly: true
+        - name: cuda-libs
+          mountPath: /usr/local/cuda
+          readOnly: true
+        - name: tegra-libs
+          mountPath: /usr/lib/aarch64-linux-gnu/tegra
+          readOnly: true
+        command: ["python", "-m", "exo.main"]
+        args:
+        - "--disable-tui"
+        - "--chatgpt-api-port"
+        - "52415"
+        - "--node-port"
+        - "50051"
+        - "--discovery-module"
+        - "udp"
+        - "--listen-port"
+        - "5678"
+        - "--broadcast-port"
+        - "5678"
+        env:
+        - name: EXO_HOME
+          value: /models/exo-noshard
+        - name: HF_HOME
+          value: /models/huggingface
+        - name: HF_TRUST_REMOTE_CODE
+          value: "1"
+        - name: TRANSFORMERS_CACHE
+          value: /models/huggingface
+        - name: TMPDIR
+          value: /models/exo-noshard/tmp
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: TINYGRAD_DEBUG
+          value: "0"
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        ports:
+        - containerPort: 52415
+          name: http
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 5678
+          name: discovery
+          protocol: UDP
+        resources:
+          requests:
+            cpu: "500m"
+            memory: 6Gi
+          limits:
+            cpu: "4000m"
+            memory: 12Gi
+
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: shared-models-cache
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+      - name: firmware
+        hostPath:
+          path: /lib/firmware
+          type: Directory
+      - name: cuda-libs
+        hostPath:
+          path: /usr/local/cuda
+          type: DirectoryOrCreate
+      - name: tegra-libs
+        hostPath:
+          path: /usr/lib/aarch64-linux-gnu/tegra
+          type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exo-noshard-api
+  namespace: exo-system
+spec:
+  selector:
+    app: exo-noshard
+  ports:
+  - port: 80
+    targetPort: http
+    name: http
+  type: ClusterIP

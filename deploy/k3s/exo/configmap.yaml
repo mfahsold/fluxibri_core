@@ -1,0 +1,330 @@
+apiVersion: v1
+data:
+  node.py: "import numpy as np\nimport json\nimport asyncio\nimport uuid\nimport time\nimport
+    traceback\nfrom typing import List, Dict, Optional, Tuple, Union, Set\nfrom exo.networking
+    import Discovery, PeerHandle, Server\nfrom exo.inference.inference_engine import
+    InferenceEngine, Shard\nfrom exo.topology.topology import Topology\nfrom exo.topology.device_capabilities
+    import device_capabilities, UNKNOWN_DEVICE_CAPABILITIES\nfrom exo.topology.partitioning_strategy
+    import Partition, PartitioningStrategy, map_partitions_to_shards\nfrom exo import
+    DEBUG\nfrom exo.helpers import AsyncCallbackSystem\nfrom exo.viz.topology_viz
+    import TopologyViz\nfrom exo.download.download_progress import RepoProgressEvent\nfrom
+    exo.inference.inference_engine import get_inference_engine, InferenceEngine\nfrom
+    exo.download.shard_download import ShardDownloader\n\nclass Node:\n  def __init__(\n
+    \   self,\n    _id: str,\n    server: Server,\n    inference_engine: InferenceEngine,\n
+    \   discovery: Discovery,\n    shard_downloader: ShardDownloader,\n    partitioning_strategy:
+    PartitioningStrategy = None,\n    max_generate_tokens: int = 1024,\n    default_sample_temperature:
+    float = 0.0,\n    topology_viz: Optional[TopologyViz] = None,\n  ):\n    self.id
+    = _id\n    self.inference_engine = inference_engine\n    self.server = server\n
+    \   self.discovery = discovery\n    self.shard_downloader = shard_downloader\n
+    \   self.partitioning_strategy = partitioning_strategy\n    self.peers: List[PeerHandle]
+    = {}\n    self.topology: Topology = Topology()\n    self.device_capabilities =
+    UNKNOWN_DEVICE_CAPABILITIES\n    self.buffered_token_output: Dict[str, Tuple[List[int],
+    bool]] = {}\n    self.buffered_logits: Dict[str, List[np.ndarray]] = {}\n    self.buffered_inputs:
+    Dict[str, List[np.ndarray]] = {}\n    self.buffered_partials: Dict[str, List[np.ndarray]]
+    = {}\n    self.checkpoints: Dict[str, Dict[str, int]] = {}\n    \n    self.max_generate_tokens
+    = max_generate_tokens\n    self.topology_viz = topology_viz\n    self.default_sample_temperature
+    = default_sample_temperature\n    self._on_token = AsyncCallbackSystem[str, Tuple[str,
+    List[int], bool]]()\n    self._on_opaque_status = AsyncCallbackSystem[str, Tuple[str,
+    str]]()\n    self._on_opaque_status.register(\"node_status\").on_next(self.on_node_status)\n
+    \   self.node_download_progress: Dict[str, RepoProgressEvent] = {}\n    self.topology_inference_engines_pool:
+    List[List[str]] = []\n    self.outstanding_requests = {}\n\n  async def start(self,
+    wait_for_peers: int = 0) -> None:\n    self.device_capabilities = await device_capabilities()\n
+    \   await self.server.start()\n    await self.discovery.start()\n    await self.update_peers(wait_for_peers)\n
+    \   await self.collect_topology(set())\n    if DEBUG >= 2: print(f\"Collected
+    topology: {self.topology}\")\n    asyncio.create_task(self.periodic_topology_collection(2.0))\n\n
+    \ async def stop(self) -> None:\n    await self.discovery.stop()\n    await self.server.stop()\n\n
+    \ def on_node_status(self, request_id, opaque_status):\n    try:\n      status_data
+    = json.loads(opaque_status)\n      status_type = status_data.get(\"type\", \"\")\n
+    \     if status_type == \"supported_inference_engines\":\n        node_id = status_data.get(\"node_id\")\n
+    \       engines = status_data.get(\"engines\", [])\n        self.topology_inference_engines_pool.append(engines)\n
+    \     elif status_type == \"node_status\":\n        if status_data.get(\"status\",
+    \"\").startswith(\"start_\"):\n          self.current_topology.active_node_id
+    = status_data.get(\"node_id\")\n        elif status_data.get(\"status\", \"\").startswith(\"end_\"):\n
+    \         if status_data.get(\"node_id\") == self.current_topology.active_node_id:\n
+    \           self.current_topology.active_node_id = None\n\n      download_progress
+    = None\n      if status_type == \"download_progress\":\n        if DEBUG >= 8:
+    print(f\"Download progress from {status_data.get('node_id')}: {status_data.get('progress')}\")\n
+    \       download_progress = RepoProgressEvent.from_dict(status_data.get('progress'))\n
+    \       self.node_download_progress[status_data.get('node_id')] = download_progress\n\n
+    \     if self.topology_viz:\n        self.topology_viz.update_visualization(self.topology,
+    self.partitioning_strategy.partition(self.topology), self.id, self.node_download_progress)\n
+    \   except Exception as e:\n      if DEBUG >= 1: print(f\"Error on_node_status:
+    {e}\")\n      if DEBUG >= 1: traceback.print_exc()\n\n  def get_supported_inference_engines(self):\n
+    \   supported_engine_names = []\n    if self.inference_engine.__class__.__name__
+    == 'MLXDynamicShardInferenceEngine':\n      supported_engine_names.append('mlx')\n
+    \     supported_engine_names.append('tinygrad')\n    else:\n      supported_engine_names.append('tinygrad')\n
+    \   return supported_engine_names\n\n  async def broadcast_supported_engines(self,
+    supported_engines_names: List[str]):\n    status_message = json.dumps({\"type\":
+    \"supported_inference_engines\", \"node_id\": self.id, \"engines\": supported_engines_names})\n
+    \   await self.broadcast_opaque_status(\"\", status_message)\n\n  def get_topology_inference_engines(self)
+    -> List[List[str]]:\n    return self.topology_inference_engines_pool\n  \n  token_count
+    = 0\n  first_token_time = 0\n  async def process_inference_result(\n    self,\n
+    \   shard,\n    result: np.ndarray,\n    request_id: Optional[str] = None,\n    inference_state:
+    Optional[dict] = None,\n  ):\n    if shard.model_id != 'stable-diffusion-2-1-base':\n
+    \     if request_id not in self.buffered_token_output:\n        self.buffered_token_output[request_id]
+    = ([], False)\n      is_finished = len(self.buffered_token_output[request_id][0])
+    >= self.max_generate_tokens\n      if shard.is_last_layer() and not is_finished:\n
+    \       token = await self.inference_engine.sample(result, temp=self.default_sample_temperature)\n
+    \       await self.inference_engine.ensure_shard(shard)\n        self.buffered_token_output[request_id][0].append(token.item())\n
+    \       is_finished = token.item() == self.inference_engine.tokenizer.eos_token_id
+    or is_finished or len(self.buffered_token_output[request_id][0]) >= self.max_generate_tokens\n
+    \       if DEBUG >= 2: print(f\"[{request_id}] result size: {result.size}, is
+    finished: {is_finished}, buffered tokens: {len(self.buffered_token_output[request_id][0])}\")\n
+    \       forward = token.reshape(1, -1)\n        intermediate_result = [self.buffered_token_output[request_id][0][-1]]\n
+    \     else:\n        forward = result\n    else:\n      await self.inference_engine.ensure_shard(shard)\n
+    \     is_finished = inference_state.get(\"is_finished\", False)\n      intermediate_result,
+    inference_state = self.handle_stable_diffusion(inference_state, result)\n      forward
+    = result\n    if shard.is_last_layer():\n      self.trigger_on_token_callbacks(request_id,
+    intermediate_result, is_finished)\n      asyncio.create_task(self.broadcast_result(request_id,
+    intermediate_result, is_finished))\n\n    if is_finished:\n      if shard.model_id
+    != 'stable-diffusion-2-1-base':\n        self.buffered_token_output[request_id]
+    = (self.buffered_token_output[request_id][0], True)\n      self.outstanding_requests.pop(request_id)\n
+    \   else:\n      self.outstanding_requests[request_id] = \"waiting\"\n      asyncio.create_task(self.forward_tensor(shard,
+    forward, request_id, self.get_partition_index(offset = 1), inference_state))\n\n
+    \   return  np.array(self.buffered_token_output[request_id][0]) if shard.model_id
+    != 'stable-diffusion-2-1-base' else intermediate_result\n\n\n  async def process_prompt(\n
+    \   self,\n    base_shard: Shard,\n    prompt: str,\n    request_id: Optional[str]
+    = None,\n    inference_state: Optional[dict] = {},\n  ) -> Optional[np.ndarray]:\n
+    \   shard = self.get_current_shard(base_shard)\n    start_time = time.perf_counter_ns()\n
+    \   asyncio.create_task(\n      self.broadcast_opaque_status(\n        request_id,\n
+    \       json.dumps({\n          \"type\": \"node_status\",\n          \"node_id\":
+    self.id,\n          \"status\": \"start_process_prompt\",\n          \"base_shard\":
+    base_shard.to_dict(),\n          \"shard\": shard.to_dict(),\n          \"prompt\":
+    prompt,\n          \"request_id\": request_id,\n        }),\n      )\n    )\n
+    \   start_time = time.perf_counter_ns()\n    resp = await self._process_prompt(base_shard,
+    prompt, request_id, inference_state)\n    end_time = time.perf_counter_ns()\n
+    \   elapsed_time_ns = end_time - start_time\n    asyncio.create_task(\n      self.broadcast_opaque_status(\n
+    \       request_id,\n        json.dumps({\n          \"type\": \"node_status\",\n
+    \         \"node_id\": self.id,\n          \"status\": \"end_process_prompt\",\n
+    \         \"base_shard\": base_shard.to_dict(),\n          \"shard\": shard.to_dict(),\n
+    \         \"prompt\": prompt,\n          \"request_id\": request_id,\n          \"elapsed_time_ns\":
+    elapsed_time_ns,\n        }),\n      )\n    )\n    if DEBUG >= 2: print(f\"[{request_id}]
+    process prompt: {base_shard=} {shard=} {prompt=} {elapsed_time_ns=}\")\n\n  async
+    def _process_prompt(self, base_shard: Shard, prompt: str, request_id: Optional[str]
+    = None, inference_state: Optional[dict] = None) -> Optional[np.ndarray]:\n    if
+    request_id is None:\n      request_id = str(uuid.uuid4())\n    shard = self.get_current_shard(base_shard)\n
+    \   if DEBUG >= 2: print(f\"[{request_id}] process prompt: {base_shard=} {shard=}
+    {prompt=}\")\n\n    if not shard.is_first_layer():\n      if DEBUG >= 2: print(f\"[{request_id}]
+    forwarding to next shard: {base_shard=} {shard=} {prompt=}\")\n      self.outstanding_requests[request_id]
+    = \"waiting\"\n      resp = await self.forward_prompt(shard, prompt, request_id,
+    0, inference_state)\n      return None\n    else:\n      self.outstanding_requests[request_id]
+    = \"processing\"\n      result, inference_state = await self.inference_engine.infer_prompt(request_id,
+    shard, prompt, inference_state)\n      ret = await self.process_inference_result(shard,
+    result, request_id, inference_state)\n      return result\n\n  async def enqueue_example(\n
+    \   self,\n    base_shard: Shard,\n    example: np.ndarray,\n    target: np.ndarray,
+    \n    length: np.ndarray,\n    request_id: Optional[str] = None,\n    train: bool
+    = False,\n  ):\n    shard = self.get_current_shard(base_shard)\n    if shard.is_first_layer():\n
+    \     loss = await self.process_example(shard, example, target, length, train,
+    request_id)\n      return loss\n    else:\n      if request_id is None:\n        request_id
+    = str(uuid.uuid4())\n      self.outstanding_requests[request_id] = \"waiting\"\n
+    \     loss = await self.forward_example(shard, example, target, length, train,
+    request_id, 0) \n    return loss\n\n  async def coordinate_save(\n    self,\n
+    \   base_shard: Shard,\n    iteration: int,\n    destination: str,\n  ):\n    shard
+    = self.get_current_shard(base_shard)\n    model = shard.model_id\n    sid = shard.__hash__()\n
+    \   path = f\"{destination}/{model}/{sid}-{iteration}.safetensors\"\n    self.outstanding_requests[f\"{sid}::{iteration}\"]
+    = \"Checking\"\n    if model not in self.checkpoints:\n      self.checkpoints[model]
+    = {}\n    if sid not in self.checkpoints[model]:\n      self.checkpoints[model][sid]
+    = []\n    if len(self.checkpoints[model][sid]) < 1 or self.checkpoints[model][sid][-1]
+    < iteration:\n      print(f\"Saving checkpoint to {path}\")\n      self.outstanding_requests[f\"{sid}::{iteration}\"]
+    = \"Saving\"\n      import os\n      os.makedirs(\"/\".join(path.split(\"/\")[:-1]),
+    exist_ok=True)\n      await self.inference_engine.save_checkpoint(shard, path)\n
+    \     self.checkpoints[model][sid] = sorted(self.checkpoints[model][sid] + [iteration])\n
+    \   self.outstanding_requests.pop(f\"{sid}::{iteration}\")\n\n  async def process_example(\n
+    \   self,\n    base_shard: Shard,\n    example: np.ndarray,\n    target: np.ndarray,
+    \n    length: np.ndarray,\n    train: bool = False,\n    request_id: Optional[str]
+    = None,\n  ):\n    shard = self.get_current_shard(base_shard)\n    asyncio.create_task(\n
+    \     self.broadcast_opaque_status(\n        request_id,\n        json.dumps({\n
+    \         \"type\": \"node_status\",\n          \"node_id\": self.id,\n          \"status\":
+    f\"start_{'train' if train else 'eval'}_example\",\n          \"base_shard\":
+    base_shard.to_dict(),\n          \"shard\": shard.to_dict(),\n          \"example_size\":
+    example.size,\n          \"example_shape\": example.shape,\n          \"request_id\":
+    request_id,\n        }),\n      )\n    )\n    start_time = time.perf_counter_ns()\n
+    \   resp = await self._process_example(shard, example, target, length, train,
+    request_id)\n    end_time = time.perf_counter_ns()\n    elapsed_time_ns = end_time
+    - start_time\n    asyncio.create_task(\n      self.broadcast_opaque_status(\n
+    \       request_id,\n        json.dumps({\n          \"type\": \"node_status\",\n
+    \         \"node_id\": self.id,\n          \"status\": f\"end_{'train' if train
+    else 'eval'}_example\",\n          \"base_shard\": base_shard.to_dict(),\n          \"shard\":
+    shard.to_dict(),\n          \"request_id\": request_id,\n          \"elapsed_time_ns\":
+    elapsed_time_ns,\n        }),\n      )\n    )\n    return resp\n\n  async def
+    _process_example(\n    self,\n    base_shard: Shard,\n    example: np.ndarray,\n
+    \   target: np.ndarray, \n    length: np.ndarray,\n    train: bool = False,\n
+    \   request_id: Optional[str] = None,\n  ) -> Optional[np.ndarray]:\n    if request_id
+    is None:\n      request_id = str(uuid.uuid4())\n    shard = self.get_current_shard(base_shard)\n
+    \   if DEBUG >= 1: print(f\"[{request_id}] process_example: {example.shape=}\")\n
+    \   try:\n      target = target.astype(int)\n      if train:\n        if shard.is_last_layer():\n
+    \         self.outstanding_requests[request_id] = \"training\"\n          loss,
+    grad = await self.inference_engine.train(request_id, shard, example, target, length)\n
+    \       else:\n          self.outstanding_requests[request_id] = \"preprocessing\"\n
+    \         step, _ = await self.inference_engine.infer_tensor(request_id, shard,
+    example)\n          self.outstanding_requests[request_id] = \"waiting\"\n          loss,
+    backgrad = await self.forward_example(shard, step, target, length, train, request_id,
+    self.get_partition_index(offset = 1))\n          self.outstanding_requests[request_id]
+    = \"training\"\n          partial_loss, grad = await self.inference_engine.train(request_id,
+    shard, example, backgrad, length, loss=\"back_gradient\")\n        self.outstanding_requests.pop(request_id)\n
+    \       if shard.is_first_layer():\n          return loss\n        else:\n          return
+    loss, grad\n      else:\n        if shard.is_last_layer():\n          self.outstanding_requests[request_id]
+    = \"evaluating\"\n          loss = await self.inference_engine.evaluate(request_id,
+    shard, example, target, length)\n        else:\n          self.outstanding_requests[request_id]
+    = \"preprocessing\"\n          step, _ = await self.inference_engine.infer_tensor(request_id,
+    shard, example)\n          self.outstanding_requests[request_id] = \"waiting\"\n
+    \         loss = await self.forward_example(shard, step, target, length, train,
+    request_id, self.get_partition_index(offset = 1))\n        self.outstanding_requests.pop(request_id)\n
+    \       return loss\n    except Exception as e:\n      self.outstanding_requests.pop(request_id)\n
+    \     print(f\"Error processing example for shard {shard}: {e}\")\n      traceback.print_exc()\n
+    \     return None\n        \n  async def process_tensor(\n    self,\n    base_shard:
+    Shard,\n    tensor: np.ndarray,\n    request_id: Optional[str] = None,\n    inference_state:
+    Optional[dict] = None,\n  ) -> Optional[np.ndarray]:\n    shard = self.get_current_shard(base_shard)\n
+    \   start_time = time.perf_counter_ns()\n    resp = await self._process_tensor(shard,
+    tensor, request_id, inference_state)\n    end_time = time.perf_counter_ns()\n
+    \   elapsed_time_ns = end_time - start_time\n    if DEBUG >= 2: print(f\"[{request_id}]
+    process_tensor: {base_shard=} {shard=} {tensor.size=} {tensor.shape=} {elapsed_time_ns=}\")\n\n
+    \ async def _process_tensor(\n    self,\n    base_shard: Shard,\n    tensor: np.ndarray,\n
+    \   request_id: Optional[str] = None,\n    inference_state: Optional[dict] = None,\n
+    \ ) -> Optional[np.ndarray]:\n    if request_id is None:\n      request_id = str(uuid.uuid4())\n
+    \   shard = self.get_current_shard(base_shard)\n\n    try:\n      self.outstanding_requests[request_id]
+    = \"processing\"\n      result, inference_state = await self.inference_engine.infer_tensor(request_id,
+    shard, tensor, inference_state)\n      ret = await self.process_inference_result(shard,
+    result, request_id, inference_state) \n      return ret\n    except Exception
+    as e:\n      self.outstanding_requests.pop(request_id)\n      print(f\"Error processing
+    tensor for shard {shard}: {e}\")\n      traceback.print_exc()\n  \n  async def
+    forward_example(\n    self,\n    base_shard: Shard,\n    step: np.ndarray,\n    target:
+    np.ndarray,\n    length: np.ndarray,\n    train: bool,\n    request_id: str,\n
+    \   target_index: int,\n  ) -> None:\n    if DEBUG >= 1: print(f\"target partition
+    index: {target_index}\")\n    target_id = self.partitioning_strategy.partition(self.topology)[target_index].node_id\n
+    \   target_shard = self.get_current_shard(base_shard, target_index)\n    if DEBUG
+    >= 2: print(f\"computed target from: {base_shard} {target_index}, {self.topology}.
+    target shard: {target_shard}\")\n    target_peer = next((p for p in self.peers
+    if p.id() == target_id), None)\n    if not target_peer:\n      raise ValueError(f\"peer
+    for {target_index} not found\")\n    if DEBUG >= 1: print(f\"sending example to
+    {target_peer.id()}: {step} => {target} ({length})\")\n    resp = await target_peer.send_example(target_shard,
+    step, target, length, request_id=request_id, train=train)\n    return resp\n\n
+    \ async def forward_prompt(\n    self,\n    base_shard: Shard,\n    prompt: str,\n
+    \   request_id: str,\n    target_index: int,\n    inference_state: Optional[dict]
+    = None,\n  ) -> None:\n    if DEBUG >= 1: print(f\"target partition index: {target_index}\")\n
+    \   target_id = self.partitioning_strategy.partition(self.topology)[target_index].node_id\n
+    \   next_shard = self.get_current_shard(base_shard, target_index)\n    if DEBUG
+    >= 2: print(f\"Computed target from: {base_shard} {target_index}, {self.topology}.
+    next shard: {next_shard}\")\n    if target_id == self.id:\n      await self.process_prompt(next_shard,
+    prompt, request_id, inference_state)\n    else:\n      target_peer = next((p for
+    p in self.peers if p.id() == target_id), None)\n      if not target_peer:\n        raise
+    ValueError(f\"Peer for {target_index} not found\")\n      if DEBUG >= 1: print(f\"Sending
+    prompt to {target_peer.id()}: {prompt}\")\n      await target_peer.send_prompt(next_shard,
+    prompt, request_id=request_id, inference_state=inference_state)\n  \n  async def
+    forward_tensor(\n    self,\n    base_shard: Shard,\n    tensor: np.ndarray,\n
+    \   request_id: str,\n    target_index: int,\n    inference_state: Optional[dict]
+    = None,\n  ) -> None:\n    if DEBUG >= 1: print(f\"target partition index: {target_index}\")\n
+    \   target_id = self.partitioning_strategy.partition(self.topology)[target_index].node_id\n
+    \   next_shard = self.get_current_shard(base_shard, target_index)\n    if DEBUG
+    >= 2: print(f\"Computed target from: {base_shard} {target_index}, {self.topology}.
+    target shard: {next_shard}\")\n    if target_id == self.id:\n      await self.process_tensor(next_shard,
+    tensor, request_id, inference_state)\n    else:\n      target_peer = next((p for
+    p in self.peers if p.id() == target_id), None)\n      if not target_peer:\n        raise
+    ValueError(f\"Peer for {target_index} not found\")\n      if DEBUG >= 1: print(f\"Sending
+    tensor to {target_peer.id()}: {tensor}\")\n      await target_peer.send_tensor(next_shard,
+    tensor, request_id=request_id, inference_state=inference_state)\n\n  def get_partition_index(self,
+    offset: int = 0):\n    if not self.partitioning_strategy:\n      if DEBUG >= 1:
+    print(\"No partitioning strategy found. Skipping forward.\")\n      return None\n
+    \   partitions = self.partitioning_strategy.partition(self.topology)\n    current_partition_index
+    = next((i for i, p in enumerate(partitions) if p.node_id == self.id), None)\n
+    \   if current_partition_index is None:\n      raise ValueError(f\"No current
+    partition found for node: {self.id}\")\n    return (current_partition_index +
+    offset) % len(partitions)\n\n  def get_current_shard(self, base_shard: Shard,
+    index: Optional[int] = None) -> Shard:\n    if index is None:\n      index = self.get_partition_index()\n
+    \   partitions = self.partitioning_strategy.partition(self.topology)\n    shards
+    = map_partitions_to_shards(partitions, base_shard.n_layers, base_shard.model_id)\n
+    \   return shards[index]\n\n  async def update_peers(self, wait_for_peers: int
+    = 0) -> bool:\n    next_peers = await self.discovery.discover_peers(wait_for_peers)\n
+    \   current_peer_ids = {peer.id() for peer in self.peers}\n    next_peer_ids =
+    {peer.id() for peer in next_peers}\n    peers_added = [peer for peer in next_peers
+    if peer.id() not in current_peer_ids]\n    peers_removed = [peer for peer in self.peers
+    if peer.id() not in next_peer_ids]\n    peers_updated = [peer for peer in next_peers
+    if peer.id() in current_peer_ids and any(p.addr() != peer.addr() for p in self.peers
+    if p.id() == peer.id())]\n    peers_unchanged = [peer for peer in next_peers if
+    peer.id() in current_peer_ids and all(p.addr() == peer.addr() for p in self.peers
+    if p.id() == peer.id())]\n    peers_to_disconnect = [peer for peer in peers_removed
+    if await peer.is_connected()]\n    peers_to_connect = [peer for peer in peers_added
+    + peers_updated + peers_unchanged if not await peer.is_connected()]\n\n    def
+    _pretty(peers: List[PeerHandle]) -> List[str]:\n      return [f\"{peer.id()}@{peer.addr()}\"
+    for peer in peers]\n\n    if DEBUG >= 2:\n      print(f\"update_peers: added={peers_added}
+    removed={peers_removed} updated={peers_updated} unchanged={peers_unchanged} to_disconnect={peers_to_disconnect}
+    to_connect={peers_to_connect}\")\n\n    async def disconnect_with_timeout(peer,
+    timeout=5):\n      try:\n        await asyncio.wait_for(peer.disconnect(), timeout)\n
+    \       return True\n      except Exception as e:\n        print(f\"Error disconnecting
+    peer {peer.id()}@{peer.addr()}: {e}\")\n        traceback.print_exc()\n        return
+    False\n\n    async def connect_with_timeout(peer, timeout=5):\n      try:\n        await
+    asyncio.wait_for(peer.connect(), timeout)\n        return True\n      except Exception
+    as e:\n        print(f\"Error connecting peer {peer.id()}@{peer.addr()}: {e}\")\n
+    \       traceback.print_exc()\n        return False\n\n    disconnect_results
+    = await asyncio.gather(*(disconnect_with_timeout(peer) for peer in peers_to_disconnect),
+    return_exceptions=True)\n    connect_results = await asyncio.gather(*(connect_with_timeout(peer)
+    for peer in peers_to_connect), return_exceptions=True)\n\n    successful_disconnects
+    = [peer for peer, result in zip(peers_to_disconnect, disconnect_results) if result
+    is True]\n    failed_disconnects = [peer for peer, result in zip(peers_to_disconnect,
+    disconnect_results) if result is False]\n    successful_connects = [peer for peer,
+    result in zip(peers_to_connect, connect_results) if result is True]\n    failed_connects
+    = [peer for peer, result in zip(peers_to_connect, connect_results) if result is
+    False]\n    if DEBUG >= 1:\n      if successful_disconnects: print(f\"Successfully
+    disconnected peers: {_pretty(successful_disconnects)}\")\n      if failed_disconnects:
+    print(f\"Failed to disconnect peers: {_pretty(failed_disconnects)}\")\n      if
+    successful_connects: print(f\"Successfully connected peers: {_pretty(successful_connects)}\")\n
+    \     if failed_connects: print(f\"Failed to connect peers: {_pretty(failed_connects)}\")\n\n
+    \   self.peers = next_peers\n    return len(peers_added) > 0 or len(peers_removed)
+    > 0 or len(peers_updated) > 0\n\n  async def select_best_inference_engine(self):\n
+    \   if self.inference_engine.__class__.__name__ == 'DummyInferenceEngine': return\n
+    \   supported_engines = self.get_supported_inference_engines()\n    await self.broadcast_supported_engines(supported_engines)\n
+    \   if len(self.get_topology_inference_engines()):\n      self.inference_engine
+    = get_inference_engine(supported_engines[0], self.shard_downloader)\n\n  async
+    def periodic_topology_collection(self, interval: int):\n    while True:\n      await
+    asyncio.sleep(interval)\n      try:\n        did_peers_change = await self.update_peers()\n
+    \       if DEBUG >= 2: print(f\"{did_peers_change=}\")\n        await self.collect_topology(set())\n
+    \       if did_peers_change:\n          await self.select_best_inference_engine()\n
+    \     except Exception as e:\n        print(f\"Error collecting topology: {e}\")\n
+    \       traceback.print_exc()\n\n  async def collect_topology(self, visited: set[str],
+    max_depth: int = 4) -> Topology:\n    next_topology = Topology()\n    next_topology.update_node(self.id,
+    self.device_capabilities)\n\n    if DEBUG >= 2: print(f\"Collecting topology {max_depth=}
+    {visited=}\")\n\n    prev_visited = visited.copy()\n    visited.add(self.id)\n
+    \   visited.update(p.id() for p in self.peers)\n\n    for peer in self.peers:\n
+    \     next_topology.update_node(peer.id(), peer.device_capabilities())\n      next_topology.add_edge(self.id,
+    peer.id(), peer.description())\n\n      if peer.id() in prev_visited:\n        continue\n\n
+    \     if max_depth <= 0:\n        if DEBUG >= 2: print(\"Max depth reached. Skipping...\")\n
+    \       continue\n\n      try:\n        other_topology = await asyncio.wait_for(peer.collect_topology(visited,
+    max_depth=max_depth - 1), timeout=30.0)\n        if DEBUG >= 2: print(f\"Collected
+    topology from: {peer.id()}: {other_topology}\")\n        next_topology.merge(peer.id(),
+    other_topology)\n      except Exception as e:\n        print(f\"Error collecting
+    topology from {peer.id()}: {e}\")\n        traceback.print_exc()\n\n    next_topology.active_node_id
+    = self.topology.active_node_id\n    self.topology = next_topology\n    if self.topology_viz:\n
+    \     self.topology_viz.update_visualization(self.topology, self.partitioning_strategy.partition(self.topology),
+    self.id)\n    return self.topology\n\n  @property\n  def on_token(self) -> AsyncCallbackSystem[str,
+    Tuple[str, List[int], bool]]:\n    return self._on_token\n\n  @property\n  def
+    on_opaque_status(self) -> AsyncCallbackSystem[str, Tuple[str, str]]:\n    return
+    self._on_opaque_status\n\n  def trigger_on_token_callbacks(self, request_id: str,
+    tokens: List[int], is_finished: bool) -> None:\n    if DEBUG >= 2: print(f\"Triggering
+    all on_token callbacks with {request_id=} {tokens=} {is_finished=}\")\n    self.on_token.trigger_all(request_id,
+    tokens, is_finished)\n  \n  async def broadcast_result(self, request_id: str,
+    result: List[int], is_finished: bool) -> None:\n    if DEBUG >= 2: print(f\"Broadcasting
+    result: {request_id=} {result=} {is_finished=}\")\n    async def send_result_to_peer(peer):\n
+    \     try:\n        await asyncio.wait_for(peer.send_result(request_id, result,
+    is_finished), timeout=60.0)\n      except asyncio.TimeoutError:\n        print(f\"Timeout
+    broadcasting result to {peer.id()}\")\n      except Exception as e:\n        print(f\"Error
+    broadcasting result to {peer.id()}: {e}\")\n        traceback.print_exc()\n\n
+    \   await asyncio.gather(*[send_result_to_peer(peer) for peer in self.peers],
+    return_exceptions=True)\n\n  async def broadcast_opaque_status(self, request_id:
+    str, status: str) -> None:\n    if DEBUG >= 8: print(f\"Broadcasting opaque status:
+    {request_id=} {status=}\")\n\n    async def send_status_to_peer(peer):\n      try:\n
+    \       await asyncio.wait_for(peer.send_opaque_status(request_id, status), timeout=60.0)\n
+    \     except asyncio.TimeoutError:\n        print(f\"Timeout sending opaque status
+    to {peer.id()}\")\n      except Exception as e:\n        print(f\"Error sending
+    opaque status to {peer.id()}: {e}\")\n        traceback.print_exc()\n\n    await
+    asyncio.gather(*[send_status_to_peer(peer) for peer in self.peers], return_exceptions=True)\n
+    \   # in the case of opaque status, we also want to receive our own opaque statuses\n
+    \   self.on_opaque_status.trigger_all(request_id, status)\n\n  @property\n  def
+    current_topology(self) -> Topology:\n    return self.topology\n\n  def handle_stable_diffusion(self,
+    inference_state, result):\n    if inference_state['is_step_finished']:\n      inference_state['step']+=1\n
+    \   progress = [inference_state['step'],inference_state['total_steps']]\n    intermediate_result
+    = result\n    if progress[0] == progress[1]:\n      intermediate_result = result\n
+    \   return intermediate_result, inference_state\n"
+kind: ConfigMap
+metadata:
+  name: exo-node-patch
+  namespace: exo-system
