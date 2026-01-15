@@ -1,0 +1,23 @@
+Boot from the Ubuntu 24.04.3 arm64 live USB that you prepared.
+
+Once the live session is running, open a terminal and run the following commands:
+
+1. Verify the downloaded Qualcomm image before decompressing:
+   cd ~/Downloads
+   sha256sum -c SHA256SUMS
+
+2. Decompress the raw image (keeps the .xz archive):
+   IMG=iot-qualcomm-dragonwing-classic-desktop-2404-x07-20251211.img
+   xz -T0 -d -k ${IMG}.xz
+
+3. Flash the raw image to the NVMe (replace /dev/nvme0n1 if you target a different device):
+   sudo dd if=~/Downloads/${IMG} of=/dev/nvme0n1 bs=4M status=progress conv=fsync
+   sudo sync
+
+4. Reboot into the newly written system, then verify the GPU driver load:
+   lsmod | grep -E 'kgsl|freedreno'
+   ls -l /dev/dri/renderD128
+   sudo apt update
+   sudo apt install -y mesa-utils
+   glxinfo | grep -i renderer
+   # Finally open brave://gpu and confirm the renderer is the Qualcomm stack.

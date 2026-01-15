@@ -24,11 +24,11 @@ spec:
       nodeSelector:
         kubernetes.io/hostname: raspillm8850
 
-      # Tolerate any taints (similar to nvidia plugin)
       tolerations:
-      - effect: NoSchedule
-        key: axera.com/npu
-        operator: Exists
+      - operator: Exists
+        effect: NoSchedule
+      - operator: Exists
+        effect: NoExecute
 
       priorityClassName: system-node-critical
 
@@ -36,7 +36,7 @@ spec:
 
       containers:
       - name: axera-device-plugin-ctr
-        image: localhost:5000/axera-device-plugin:latest
+        image: registry.registry.svc.cluster.local:5000/axera-device-plugin:latest
         imagePullPolicy: IfNotPresent
 
         securityContext:
