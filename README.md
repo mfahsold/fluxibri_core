@@ -9,8 +9,6 @@ updated: 2026-01-15
 
 Fluxibri enables organizations to run production-grade AI services **completely self-hosted** — no cloud dependencies, full GDPR compliance, and carbon-aware scheduling that aligns compute with renewable energy.
 
-> NOTE: On 2026-01-13 this repository was pruned to an energy-first subset focused on energy signals control, PV/battery display, dynamic pricing and cluster steering. Archived components (product variants, exo manifests and other non-essential subsystems) are available under `docs/7_archive/pruned-2026-01-13/` and remain recoverable from git history.
-
 ## 🌍 Vision
 
 We're building the **future of responsible AI infrastructure** at the convergence of three critical trends:
@@ -69,7 +67,7 @@ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
 - **Status:** 8 nodes total (all Ready), K3s v1.34.3
 - **Live Details:** See [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) for IPs, hostnames, resources
 
-> **Hinweis:** Node-IPs und Hostnames sind NICHT hardcoded - siehe CLUSTER_STATE.md für aktuelle Werte.
+> **Note:** Node IPs and hostnames are not hardcoded - see CLUSTER_STATE.md for current values.
 
 ---
 
@@ -130,7 +128,7 @@ curl -sfL https://get.k3s.io | K3S_URL=https://<control-plane-ip>:6443 \
   K3S_TOKEN=<token> sh -
 ```
 
-> **Hinweis:** Ersetze `<control-plane-ip>` mit dem Wert aus CLUSTER_STATE.md
+> **Note:** Replace `<control-plane-ip>` with the value from CLUSTER_STATE.md
 
 **What gets deployed**:
 - ✅ **Exo** - Distributed P2P inference (DaemonSet across nodes)
@@ -237,10 +235,10 @@ Fluxibri follows strict coding principles to maintain quality and portability:
 | **KISS** | Keep It Simple - prefer simple solutions over clever ones |
 | **YAGNI** | You Aren't Gonna Need It - don't build for hypothetical futures |
 
-### 🚨 Hardcoded Values: VERBOTEN & AKTIV ELIMINIEREN
+### 🚨 Hardcoded Values: FORBIDDEN
 
-> **Pflicht für Menschen & KI-Agents:** Wenn du hardcoded values findest,
-> ersetze sie sofort - auch wenn es nicht Teil deiner Aufgabe ist!
+> **Rule for humans & AI agents:** When you find hardcoded values,
+> replace them immediately - even if it's not part of your task!
 
 ```yaml
 # ❌ NEVER do this
@@ -257,7 +255,7 @@ image: ${REGISTRY_URL}/exo:${VERSION}
 - Cluster is replicated (dev/staging/prod)
 - Someone else uses your code
 
-**Aktive Eliminierung:** Jeder hardcoded value ist technische Schuld. Finde und ersetze sie proaktiv!
+**Active elimination:** Every hardcoded value is technical debt. Find and replace them proactively!
 
 **Where to put configuration:**
 - `deploy/k3s/config-global.yaml` - Cluster-wide settings
