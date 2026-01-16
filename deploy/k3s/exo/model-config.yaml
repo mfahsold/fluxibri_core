@@ -1,8 +1,9 @@
 ---
 # =============================================================================
-# Exo Model Configuration
+# EXO Model Configuration - Curated Selection
 # =============================================================================
-# Supported models and their requirements for heterogeneous cluster
+# 4 carefully selected models for the heterogeneous Fluxibri cluster
+# Access via filtered API: exo-filtered:8080 or NodePort 30416
 # =============================================================================
 apiVersion: v1
 kind: ConfigMap
@@ -13,159 +14,123 @@ metadata:
     app.kubernetes.io/name: exo
     app.kubernetes.io/component: config
 data:
-  # ==========================================================================
-  # Supported Models - Tested on Fluxibri heterogeneous cluster
-  # ==========================================================================
-  # Format: model_id: "min_memory_gb|shardable|backends|notes"
-  # Backends: tinygrad, mlx, llama.cpp
-  # ==========================================================================
-
   models.yaml: |
-    # Small LLMs (1-3B) - Run on any node including ARM64
-    small_llms:
+    # ==========================================================================
+    # Fluxibri EXO - Curated Model Selection (4 Models)
+    # ==========================================================================
+
+    selected_models:
+      # ------------------------------------------------------------------------
+      # 1. SMALL/TEST - Lightweight for quick tests
+      # ------------------------------------------------------------------------
       - id: "llama-3.2-1b"
+        category: small
+        parameters: "1B"
         memory_gb: 4
+        context_length: 131072
         shardable: true
-        backends: ["tinygrad", "mlx"]
-        notes: "Recommended starter model"
+        use_cases:
+          - Quick testing & prototyping
+          - Simple chat
+          - Low-latency responses
+          - Smoke tests
+        hardware:
+          min_ram_gb: 4
+          runs_on: "Any node (ARM64/x86/GPU)"
+        notes: "Meta's smallest Llama 3.2 - fast and efficient"
 
+      # ------------------------------------------------------------------------
+      # 2. GENERAL - Balanced instruction-following
+      # ------------------------------------------------------------------------
       - id: "llama-3.2-3b"
+        category: general
+        parameters: "3B"
         memory_gb: 8
+        context_length: 131072
         shardable: true
-        backends: ["tinygrad", "mlx"]
-        notes: "Good balance of quality/speed"
+        use_cases:
+          - General chat & assistance
+          - Code explanation
+          - Summarization
+          - Translation
+          - Instruction following
+        hardware:
+          min_ram_gb: 8
+          runs_on: "x86 node, Pi5 8GB+, or sharded"
+        notes: "Best quality/speed balance for everyday tasks"
 
-      - id: "qwen2.5-1.5b"
-        memory_gb: 4
+      # ------------------------------------------------------------------------
+      # 3. VISION - Image understanding
+      # ------------------------------------------------------------------------
+      - id: "llava-1.5-7b-hf"
+        category: vision
+        parameters: "7B"
+        memory_gb: 16
+        context_length: 4096
         shardable: true
-        backends: ["tinygrad"]
-        notes: "Fast, multilingual"
+        use_cases:
+          - Image description
+          - Visual Q&A
+          - Document/chart analysis
+          - Screenshot understanding
+          - OCR tasks
+        hardware:
+          min_ram_gb: 16
+          runs_on: "GPU node preferred, or sharded across 2+ nodes"
+        notes: "LLaVA 1.5 - proven VLM for image+text tasks"
 
-      - id: "phi-3-mini-4k"
-        memory_gb: 6
-        shardable: true
-        backends: ["tinygrad", "mlx"]
-        notes: "Microsoft, good reasoning"
-
-    # Medium LLMs (7-13B) - Require GPU or sharding
-    medium_llms:
+      # ------------------------------------------------------------------------
+      # 4. LARGE - Complex tasks (Swiss Army Knife)
+      # ------------------------------------------------------------------------
       - id: "llama-3.1-8b"
+        category: large
+        parameters: "8B"
         memory_gb: 16
+        context_length: 131072
         shardable: true
-        backends: ["tinygrad", "mlx"]
-        notes: "Production quality"
-
-      - id: "mistral-7b"
-        memory_gb: 14
-        shardable: true
-        backends: ["tinygrad", "mlx"]
-        notes: "Fast, efficient"
-
-      - id: "gemma-2-9b"
-        memory_gb: 18
-        shardable: true
-        backends: ["tinygrad"]
-        notes: "Google, good coding"
-
-    # Large LLMs (20B+) - Require multi-node sharding
-    large_llms:
-      - id: "llama-3.1-70b"
-        memory_gb: 140
-        shardable: true
-        backends: ["tinygrad"]
-        notes: "Requires full cluster, distributed sharding"
-
-      - id: "qwen2.5-32b"
-        memory_gb: 64
-        shardable: true
-        backends: ["tinygrad"]
-        notes: "Excellent quality, needs 3+ GPU nodes"
-
-    # Vision/Multimodal Models
-    vision_models:
-      - id: "llava-1.5-7b"
-        memory_gb: 16
-        shardable: false
-        backends: ["tinygrad"]
-        notes: "Vision-language, image understanding"
-
-      - id: "llava-phi-3-mini"
-        memory_gb: 8
-        shardable: false
-        backends: ["tinygrad"]
-        notes: "Lightweight vision model"
-
-      - id: "moondream2"
-        memory_gb: 4
-        shardable: false
-        backends: ["tinygrad"]
-        notes: "Tiny vision model, ARM64 compatible"
-
-    # Code Models
-    code_models:
-      - id: "deepseek-coder-6.7b"
-        memory_gb: 14
-        shardable: true
-        backends: ["tinygrad"]
-        notes: "Excellent code generation"
-
-      - id: "codellama-7b"
-        memory_gb: 14
-        shardable: true
-        backends: ["tinygrad", "mlx"]
-        notes: "Meta code model"
+        use_cases:
+          - Complex reasoning
+          - Code generation
+          - Multi-step analysis
+          - Research assistance
+          - Long-form content
+        hardware:
+          min_ram_gb: 16
+          runs_on: "GPU node or sharded across 2+ nodes"
+        notes: "Meta Llama 3.1 - production quality, 128K context"
 
   # ==========================================================================
-  # Recommended Models per Node Type
+  # API Endpoints
   # ==========================================================================
-  node-recommendations.yaml: |
-    # AMD ROCm GPU nodes (high memory)
-    amd_rocm:
-      primary: ["llama-3.1-8b", "mistral-7b", "deepseek-coder-6.7b"]
-      fallback: ["llama-3.2-3b"]
-      notes: "Best for medium-large models, good compute"
+  endpoints.yaml: |
+    # Filtered API (recommended - only 4 curated models)
+    filtered:
+      clusterip: "http://exo-filtered.exo-system.svc.cluster.local:8080"
+      nodeport: 30416
+      models: ["llama-3.2-1b", "llama-3.2-3b", "llava-1.5-7b-hf", "llama-3.1-8b"]
 
-    # NVIDIA Jetson/Tegra nodes
-    nvidia_jetson:
-      primary: ["llama-3.2-3b", "phi-3-mini-4k", "moondream2"]
-      fallback: ["llama-3.2-1b"]
-      notes: "Memory limited, prioritize smaller models"
-
-    # ARM64 CPU-only (Raspberry Pi, etc.)
-    arm64_cpu:
-      primary: ["llama-3.2-1b", "qwen2.5-1.5b"]
-      fallback: []
-      notes: "CPU inference only, use for sharding participation"
-
-    # x86_64 CPU-only
-    x86_cpu:
-      primary: ["llama-3.2-3b", "phi-3-mini-4k"]
-      fallback: ["llama-3.2-1b"]
-      notes: "Better CPU performance than ARM"
+    # Raw EXO API (all 73 models - for debugging)
+    raw:
+      clusterip: "http://exo-api.exo-system.svc.cluster.local:52415"
+      nodeport: 30415
+      models: "all"
 
   # ==========================================================================
-  # Sharding Strategy
+  # Usage Examples
   # ==========================================================================
-  sharding.yaml: |
-    # For models larger than single-node memory:
-    # 1. Exo automatically partitions model layers across discovered nodes
-    # 2. Each node holds a "shard" (contiguous slice of layers)
-    # 3. Activations (~4KB for Llama 3B) are passed between nodes
-    #
-    # Optimization tips:
-    # - Keep GPU nodes for compute-heavy first/last layers
-    # - Use CPU nodes for middle layers (memory-bound)
-    # - Network latency is the bottleneck, not bandwidth
+  examples.sh: |
+    #!/bin/bash
+    # Quick test with smallest model
+    curl -s http://localhost:30416/v1/chat/completions \
+      -H "Content-Type: application/json" \
+      -d '{"model": "llama-3.2-1b", "messages": [{"role": "user", "content": "Say hello"}], "max_tokens": 50}'
 
-    strategies:
-      auto:
-        description: "Let Exo decide based on device capabilities"
-        use_when: "Default, works for most cases"
+    # General chat
+    curl -s http://localhost:30416/v1/chat/completions \
+      -H "Content-Type: application/json" \
+      -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Explain containerization in 2 sentences"}]}'
 
-      gpu_priority:
-        description: "Prioritize GPU nodes for larger shards"
-        use_when: "When GPU nodes have more memory"
-
-      balanced:
-        description: "Equal shard sizes across all nodes"
-        use_when: "Homogeneous cluster"
+    # Complex task with larger model
+    curl -s http://localhost:30416/v1/chat/completions \
+      -H "Content-Type: application/json" \
+      -d '{"model": "llama-3.1-8b", "messages": [{"role": "user", "content": "Solve: 3x + 7 = 22. Show your work."}]}'

@@ -13,6 +13,7 @@ resources:
   - exo.yaml
   - ingress-exo.yaml
   - model-config.yaml
+  - model-filter-proxy.yaml
 
 # Common labels for all resources
 labels:
