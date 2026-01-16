@@ -61,11 +61,15 @@ spec:
       - key: node-role.kubernetes.io/master
         operator: Exists
         effect: NoSchedule
-      # Tolerate GPU taints
+      # Tolerate GPU taints (standard)
       - key: nvidia.com/gpu
         operator: Exists
         effect: NoSchedule
       - key: amd.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      # Tolerate custom GPU taints (fluxibri cluster)
+      - key: gpu
         operator: Exists
         effect: NoSchedule
 
@@ -99,7 +103,7 @@ spec:
       containers:
       - name: exo
         image: registry.registry.svc.cluster.local:5000/exo:latest
-        imagePullPolicy: Always
+        imagePullPolicy: IfNotPresent  # Use local image if available (helps with registry issues)
 
         # Privileged for GPU access
         securityContext:
@@ -253,7 +257,7 @@ spec:
       - name: dev-kfd
         hostPath:
           path: /dev/kfd
-          type: DirectoryOrCreate
+          type: ""  # CharDevice on AMD, may not exist on other nodes
       # NVIDIA CUDA (Jetson/Tegra)
       - name: cuda-libs
         hostPath:
