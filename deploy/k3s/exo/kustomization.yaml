@@ -22,8 +22,13 @@ labels:
       app.kubernetes.io/part-of: fluxibri
       app.kubernetes.io/managed-by: kustomize
 
-# Hardware-specific patches (applied to DaemonSet)
+# Patches (applied to DaemonSet)
 patches:
+  # Common tolerations for all nodes (control-plane, GPU, offline handling)
+  - path: patches/common-tolerations.yaml
+    target:
+      kind: DaemonSet
+      name: exo-node
   # AMD ROCm GPU optimization
   - path: patches/amd-rocm-optimization.yaml
     target:

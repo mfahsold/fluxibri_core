@@ -1,0 +1,64 @@
+---
+# =============================================================================
+# Common Tolerations Patch
+# =============================================================================
+# Centralized toleration config for all EXO DaemonSet pods
+# Edit this file to change cluster-wide toleration behavior
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: exo-node
+  namespace: exo-system
+spec:
+  template:
+    spec:
+      tolerations:
+      # Control plane / master nodes
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+
+      # GPU taints (standard Kubernetes device plugins)
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: amd.com/gpu
+        operator: Exists
+        effect: NoSchedule
+
+      # Custom GPU taints (fluxibri cluster)
+      - key: gpu
+        operator: Exists
+        effect: NoSchedule
+
+      # Node pressure conditions
+      - key: node.kubernetes.io/disk-pressure
+        operator: Exists
+        effect: NoSchedule
+      - key: node.kubernetes.io/memory-pressure
+        operator: Exists
+        effect: NoSchedule
+      - key: node.kubernetes.io/pid-pressure
+        operator: Exists
+        effect: NoSchedule
+      - key: node.kubernetes.io/unschedulable
+        operator: Exists
+        effect: NoSchedule
+      - key: node.kubernetes.io/network-unavailable
+        operator: Exists
+        effect: NoSchedule
+
+      # Node offline handling - evict pods after timeout (seconds)
+      # Without tolerationSeconds, K8s keeps pods "Running" indefinitely on dead nodes
+      - key: node.kubernetes.io/not-ready
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 60
+      - key: node.kubernetes.io/unreachable
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 60

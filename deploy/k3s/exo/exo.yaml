@@ -53,25 +53,7 @@ spec:
       securityContext:
         fsGroup: 1000
 
-      # Run on all nodes including control plane
-      tolerations:
-      - key: node-role.kubernetes.io/control-plane
-        operator: Exists
-        effect: NoSchedule
-      - key: node-role.kubernetes.io/master
-        operator: Exists
-        effect: NoSchedule
-      # Tolerate GPU taints (standard)
-      - key: nvidia.com/gpu
-        operator: Exists
-        effect: NoSchedule
-      - key: amd.com/gpu
-        operator: Exists
-        effect: NoSchedule
-      # Tolerate custom GPU taints (fluxibri cluster)
-      - key: gpu
-        operator: Exists
-        effect: NoSchedule
+      # Tolerations defined in patches/common-tolerations.yaml (DRY)
 
       initContainers:
       # Init container: Setup model cache directories
@@ -87,11 +69,17 @@ spec:
           chown -R 1000:1000 /models
           chmod -R 755 /models
           echo "[init] Model cache ready at /models"
+          # Create empty dashboard directory for API (bypasses dashboard build requirement)
+          mkdir -p /dashboard
+          echo '<!DOCTYPE html><html><body><h1>EXO API</h1><p>Dashboard not built. Use /v1/models endpoint.</p></body></html>' > /dashboard/index.html
+          echo "[init] Empty dashboard placeholder created"
           # Show available space
           df -h /models
         volumeMounts:
         - name: models
           mountPath: /models
+        - name: dashboard
+          mountPath: /dashboard
         resources:
           requests:
             cpu: "10m"
@@ -116,11 +104,18 @@ spec:
           runAsGroup: 0
 
         workingDir: /app
-        # Use Dockerfile's ENTRYPOINT (tini) and CMD (exo.main --no-api -v)
-        # tini handles PID 1 signal forwarding and zombie reaping
-        # Do NOT specify command/args - let Dockerfile's CMD work
+        # Override Dockerfile CMD to enable API
+        # tini (ENTRYPOINT) handles PID 1 signal forwarding
+        args:
+        - "python3"
+        - "-u"
+        - "-c"
+        - "import sys; sys.path.insert(0, '/app/src'); from exo.main import main; sys.argv = ['exo.main', '--api-port', '52415', '-v']; main()"
 
         env:
+        # Dashboard directory (placeholder created by init container)
+        - name: DASHBOARD_DIR
+          value: /dashboard
         # Model cache paths
         - name: EXO_HOME
           value: /models/exo
@@ -244,6 +239,9 @@ spec:
         volumeMounts:
         - name: models
           mountPath: /models
+        - name: dashboard
+          mountPath: /dashboard
+          readOnly: true
         # GPU device mounts
         - name: dev-dri
           mountPath: /dev/dri
@@ -262,6 +260,9 @@ spec:
           readOnly: true
 
       volumes:
+      # Empty dashboard placeholder (API without UI)
+      - name: dashboard
+        emptyDir: {}
       # Model cache - persistent per node
       - name: models
         hostPath:
