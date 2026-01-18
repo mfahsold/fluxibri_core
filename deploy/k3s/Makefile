@@ -133,13 +133,24 @@ bootstrap: labels gpu-support dns-resilience ## Bootstrap new cluster (labels + 
 bootstrap-full: registries labels gpu-support namespaces-crds deploy-core deploy-iac deploy-exo deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, labels, GPU, core/apps, dev secrets)
 	@echo "${GREEN}✓ Full bootstrap (dev flow) complete${RESET}"
 
-registries: ## Push registries.yaml to all nodes (requires access to nodes)
-	@echo "${GREEN}Distributing registries.yaml to all nodes...${RESET}"
-	@if [ -x ../../scripts/ops/push-registries.sh ]; then \
-		bash ../../scripts/ops/push-registries.sh; \
+registries: ## Deploy hosts.toml to all nodes (SOTA: bypasses K3s registries.yaml bug)
+	@echo "${GREEN}Deploying registry configuration to all nodes...${RESET}"
+	@echo "  ${YELLOW}NOTE: Using hosts.toml directly to bypass K3s HTTPS bug${RESET}"
+	@echo "  ${YELLOW}See: https://github.com/k3s-io/k3s/issues/11340${RESET}"
+	@if [ -x ../../scripts/ops/push-registry-config.sh ]; then \
+		bash ../../scripts/ops/push-registry-config.sh; \
 	else \
-		echo "${YELLOW}scripts/ops/push-registries.sh not found or not executable; skipped${RESET}"; \
+		echo "${RED}scripts/ops/push-registry-config.sh not found${RESET}"; \
+		exit 1; \
 	fi
+
+registries-check: ## Check registry configuration on all nodes
+	@echo "${GREEN}Checking registry configuration on all nodes...${RESET}"
+	@bash ../../scripts/ops/push-registry-config.sh --check
+
+registries-dry-run: ## Show what registry config would be deployed
+	@echo "${GREEN}Dry-run: Registry configuration deployment...${RESET}"
+	@bash ../../scripts/ops/push-registry-config.sh --dry-run
 
 labels: ## Apply node labels and taints
 	@echo "${GREEN}Applying node labels from $(CONFIG_GLOBAL)...${RESET}"

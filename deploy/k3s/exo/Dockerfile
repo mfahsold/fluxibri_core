@@ -27,6 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     build-essential \
     pkg-config \
+    tini \
     && rm -rf /var/lib/apt/lists/*
 
 # Install LLVM/Clang separately (large packages that expand significantly during install)
@@ -101,8 +102,11 @@ RUN pip install --no-cache-dir \
     protobuf>=4.0.0 \
     grpcio>=1.60.0 \
     cryptography>=41.0.0 \
-    rustworkx>=0.15.0 \
-    hypercorn>=0.17.0
+    rustworkx>=0.17.0 \
+    hypercorn>=0.18.0 \
+    httpx>=0.28.0 \
+    openai-harmony>=0.0.8 \
+    filelock>=3.18.0
 
 # Build and install Exo with Rust bindings using uv (workspace-aware)
 # Step 1: Build the exo_pyo3_bindings wheel from the workspace
@@ -167,6 +171,27 @@ for path in glob.glob("/app/**/channels.py", recursive=True):
         break
 PY
 
+# Patch resource limit bug - EXO tries to set FD limit to 65535 which fails in containers
+# when hard limit is lower. Use min() to respect container limits.
+RUN python - <<'PY'
+from pathlib import Path
+import glob
+
+# Find main.py and fix the resource limit
+for path in glob.glob("/app/**/main.py", recursive=True):
+    path = Path(path)
+    data = path.read_text()
+
+    # Look for the problematic line
+    needle = "resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft, 65535), hard))"
+    if needle in data:
+        # Replace with safe version that respects hard limits
+        replacement = "resource.setrlimit(resource.RLIMIT_NOFILE, (min(max(soft, 65535), hard), hard))"
+        path.write_text(data.replace(needle, replacement))
+        print(f"Patched resource limit in {path}")
+        break
+PY
+
 # Environment configuration
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/src:/app
@@ -186,4 +211,11 @@ EXPOSE 52415 50051 5678
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD python -c "import sys; sys.path.insert(0, '/app/src'); from exo.inference.tinygrad.inference import TinygradDynamicShardInferenceEngine; print('OK')" || exit 1
 
-CMD ["python", "-m", "exo.main", "--disable-tui"]
+# Use tini as init process to properly handle signals and zombie reaping
+# This is critical for running Python/Rust async processes in containers
+ENTRYPOINT ["/usr/bin/tini", "--"]
+
+# NOTE: We use python -c with explicit sys.argv instead of python -m exo.main
+# because containerd doesn't properly pass args when using -m module invocation.
+# This workaround sets sys.argv before calling main() which works in both Docker and containerd.
+CMD ["python3", "-u", "-c", "import sys; sys.path.insert(0, '/app/src'); from exo.main import main; sys.argv = ['exo.main', '--no-api', '-v']; main()"]

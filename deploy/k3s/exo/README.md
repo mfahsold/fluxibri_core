@@ -110,7 +110,20 @@ The Exo Docker image has specific build requirements:
 
 3. **Missing Rust bindings**: Exo now requires compiled `exo_pyo3_bindings` module. Solution: Install Rust nightly and maturin, use `maturin build --release --out dist/` then `pip install dist/*.whl` (note: `maturin develop` requires a virtualenv which Docker doesn't have).
 
-4. **Registry configuration drift**: Worker nodes had inconsistent registries.yaml (some using ClusterIP, some HTTPS). Solution: Deploy harmonized NodePort-based HTTP config to all workers.
+4. **Registry configuration drift**: Worker nodes had inconsistent registries.yaml (some using ClusterIP, some HTTPS). Solution: Deploy harmonized ClusterIP HTTP config to all workers.
+
+5. **Containerd module invocation bug**: `python -m exo.main` exits immediately with code 0 in K8s containerd but works in Docker. Root cause: containerd doesn't properly pass CLI args with `-m` module invocation. Solution: Use wrapper script with explicit `sys.argv`:
+   ```dockerfile
+   CMD ["python3", "-u", "-c", "import sys; sys.path.insert(0, '/app/src'); from exo.main import main; sys.argv = ['exo.main', '--no-api', '-v']; main()"]
+   ```
+
+6. **PID 1 signal handling**: Python/Rust async processes don't handle PID 1 responsibilities (SIGTERM, SIGCHLD). Solution: Use `tini` as init process:
+   ```dockerfile
+   RUN apt-get install -y tini
+   ENTRYPOINT ["/usr/bin/tini", "--"]
+   ```
+
+7. **Buildx cache issues**: ENTRYPOINT/CMD changes not picked up due to aggressive layer caching. Solution: Use `--no-cache` when modifying final Dockerfile layers, and **always verify pushed images**: `docker inspect <image> --format '{{json .Config.Entrypoint}} {{json .Config.Cmd}}'`
 
 ## Architecture
 
@@ -328,6 +341,30 @@ mirrors:
   "192.168.1.12:30500":
     endpoint:
       - "http://192.168.1.12:30500"
+```
+
+### Container Exits Immediately (Code 0, No Logs)
+
+**Symptoms**: Pod shows `Completed` or `CrashLoopBackOff` with exit code 0, no logs visible.
+
+**Root Cause**: Two issues combine:
+1. **PID 1 handling**: Python/Rust async processes don't implement proper PID 1 signal handling
+2. **Containerd module invocation**: `python -m module.name` doesn't properly pass CLI args in containerd
+
+**Verification**: Test the image directly with Docker:
+```bash
+docker run --rm -it <image> python -m exo.main --no-api -v
+# If this works but K8s doesn't, it's the containerd issue
+```
+
+**Solution**: The Dockerfile must use:
+```dockerfile
+# tini for PID 1 signal handling
+RUN apt-get install -y tini
+ENTRYPOINT ["/usr/bin/tini", "--"]
+
+# Wrapper script instead of -m module invocation
+CMD ["python3", "-u", "-c", "import sys; sys.path.insert(0, '/app/src'); from exo.main import main; sys.argv = ['exo.main', '--no-api', '-v']; main()"]
 ```
 
 ### Missing exo_pyo3_bindings Module

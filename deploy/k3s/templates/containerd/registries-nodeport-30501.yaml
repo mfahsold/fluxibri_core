@@ -1,0 +1,24 @@
+# K3s Registry Configuration
+# Uses NodePort 30501 (registry-alt) for nodes with flannel/ClusterIP issues
+# Port 30500 has connection issues from some nodes - use 30501 instead
+mirrors:
+  "10.43.173.243:5000":
+    endpoint:
+      - "http://192.168.1.12:30501"
+  "registry.registry.svc.cluster.local:5000":
+    endpoint:
+      - "http://192.168.1.12:30501"
+  "192.168.1.12:30501":
+    endpoint:
+      - "http://192.168.1.12:30501"
+  "192.168.1.12:30500":
+    endpoint:
+      - "http://192.168.1.12:30501"
+
+configs:
+  "10.43.173.243:5000":
+    tls:
+      insecure_skip_verify: true
+  "192.168.1.12:30501":
+    tls:
+      insecure_skip_verify: true

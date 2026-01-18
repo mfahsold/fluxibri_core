@@ -102,8 +102,12 @@ spec:
 
       containers:
       - name: exo
-        image: registry.registry.svc.cluster.local:5000/exo:tinygrad-0.12
-        imagePullPolicy: IfNotPresent  # Allow sideloading for disconnected nodes
+        image: 10.43.173.243:5000/exo:latest
+        imagePullPolicy: Always  # Force pull to get latest image with fixes
+
+        # Keep container attached to stdin (prevents early exit)
+        stdin: true
+        tty: true
 
         # Privileged for GPU access
         securityContext:
@@ -112,23 +116,9 @@ spec:
           runAsGroup: 0
 
         workingDir: /app
-        command: ["python", "-m", "exo.main"]
-        args:
-        - "--disable-tui"
-        - "--chatgpt-api-port"
-        - "52415"
-        - "--node-port"
-        - "50051"
-        - "--discovery-module"
-        - "udp"
-        - "--listen-port"
-        - "5678"
-        - "--broadcast-port"
-        - "5678"
-        - "--discovery-timeout"
-        - "60"
-        - "--wait-for-peers"
-        - "0"
+        # Use Dockerfile's ENTRYPOINT (tini) and CMD (exo.main --no-api -v)
+        # tini handles PID 1 signal forwarding and zombie reaping
+        # Do NOT specify command/args - let Dockerfile's CMD work
 
         env:
         # Model cache paths
@@ -148,6 +138,17 @@ spec:
           value: "1"
         - name: PYTHONPATH
           value: "/app/src"
+        - name: PYTHONFAULTHANDLER
+          value: "1"
+        # Rust backtrace for debugging
+        - name: RUST_BACKTRACE
+          value: "1"
+        # PyO3 GIL settings - try to help with thread initialization
+        - name: PYO3_NO_PYTHON
+          value: ""
+        # Try forcing single-threaded tokio runtime
+        - name: TOKIO_WORKER_THREADS
+          value: "1"
 
         # GPU/Backend settings (auto-detect)
         - name: TINYGRAD_DEBUG
@@ -198,36 +199,47 @@ spec:
             cpu: "8"
             memory: 24Gi  # Allow for larger models
 
-        # Health probes for stability
-        startupProbe:
-          httpGet:
-            path: /v1/models
-            port: 52415
-          initialDelaySeconds: 30
-          periodSeconds: 10
-          timeoutSeconds: 10
-          failureThreshold: 30  # 5 minutes to start up
-          successThreshold: 1
+        # Health probes disabled - API is disabled with --no-api
+        # TODO: Re-enable when dashboard is built and API is running
+        # startupProbe:
+        #   httpGet:
+        #     path: /v1/models
+        #     port: 52415
+        #   initialDelaySeconds: 30
+        #   periodSeconds: 10
+        #   timeoutSeconds: 10
+        #   failureThreshold: 30
+        #   successThreshold: 1
+        # readinessProbe:
+        #   httpGet:
+        #     path: /v1/models
+        #     port: 52415
+        #   initialDelaySeconds: 10
+        #   periodSeconds: 15
+        #   timeoutSeconds: 10
+        #   failureThreshold: 3
+        #   successThreshold: 1
+        # livenessProbe:
+        #   httpGet:
+        #     path: /v1/models
+        #     port: 52415
+        #   initialDelaySeconds: 120
+        #   periodSeconds: 30
+        #   timeoutSeconds: 15
+        #   failureThreshold: 5
+        #   successThreshold: 1
 
-        readinessProbe:
-          httpGet:
-            path: /v1/models
-            port: 52415
-          initialDelaySeconds: 10
-          periodSeconds: 15
-          timeoutSeconds: 10
-          failureThreshold: 3
-          successThreshold: 1
-
+        # Simple exec-based liveness probe (checks if Python is still running)
         livenessProbe:
-          httpGet:
-            path: /v1/models
-            port: 52415
-          initialDelaySeconds: 120  # Wait for model loading
+          exec:
+            command:
+            - pgrep
+            - -f
+            - exo.main
+          initialDelaySeconds: 60
           periodSeconds: 30
-          timeoutSeconds: 15
-          failureThreshold: 5  # Tolerant - restart only after repeated failures
-          successThreshold: 1
+          timeoutSeconds: 5
+          failureThreshold: 3
 
         volumeMounts:
         - name: models

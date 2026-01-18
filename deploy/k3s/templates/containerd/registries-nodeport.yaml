@@ -1,0 +1,24 @@
+# K3s Registry Configuration
+# Uses NodePort for nodes with flannel/ClusterIP issues
+#
+# This node cannot reach ClusterIP 10.43.173.243 due to flannel VXLAN issues.
+# Using NodePort (192.168.1.12:30500) as workaround.
+
+mirrors:
+  "10.43.173.243:5000":
+    endpoint:
+      - "http://192.168.1.12:30500"
+  "registry.registry.svc.cluster.local:5000":
+    endpoint:
+      - "http://192.168.1.12:30500"
+  "192.168.1.12:30500":
+    endpoint:
+      - "http://192.168.1.12:30500"
+
+configs:
+  "10.43.173.243:5000":
+    tls:
+      insecure_skip_verify: true
+  "192.168.1.12:30500":
+    tls:
+      insecure_skip_verify: true
