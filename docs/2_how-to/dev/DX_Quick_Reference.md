@@ -106,6 +106,51 @@ docker tag myimage:latest registry.registry.svc.cluster.local:5000/myimage:lates
 docker push registry.registry.svc.cluster.local:5000/myimage:latest
 ```
 
+## LLM / EXO Inference
+
+**Recommended Endpoint:** `http://<any-node>:30416/v1` (filtered API, 4 curated models)
+
+### Available Models
+
+| Model | Use Case |
+|-------|----------|
+| `llama-3.2-1b` | Quick tests, simple chat |
+| `llama-3.2-3b` | General tasks (recommended) |
+| `llava-1.5-7b-hf` | Image understanding |
+| `llama-3.1-8b` | Complex reasoning, code gen |
+
+### Quick Test
+
+```bash
+# List models
+curl -s http://localhost:30416/v1/models | jq '.data[].id'
+
+# Simple completion
+curl -s http://localhost:30416/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama-3.2-1b", "messages": [{"role": "user", "content": "Hello!"}]}'
+```
+
+### Python Integration
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://localhost:30416/v1", api_key="not-needed")
+response = client.chat.completions.create(
+    model="llama-3.2-3b",
+    messages=[{"role": "user", "content": "Explain Docker briefly"}]
+)
+print(response.choices[0].message.content)
+```
+
+### Cluster-Internal Access
+
+```
+http://exo-filtered.exo-system.svc.cluster.local:8080/v1
+```
+
+For full documentation: `deploy/k3s/exo/README.md`
+
 ## Montage-AI Specific
 
 | Command | Description |

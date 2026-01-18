@@ -1,0 +1,30 @@
+# Fluxibri Buildkit Configuration (Concrete)
+# Generated from CLUSTER_STATE.md - all node IPs for registry access
+insecure-entitlements = ["network.host", "security.insecure"]
+
+# Registry NodePort accessible from any cluster node
+[registry."192.168.1.12:30500"]
+  http = true
+
+[registry."192.168.1.15:30500"]
+  http = true
+
+[registry."192.168.1.16:30500"]
+  http = true
+
+[registry."192.168.1.17:30500"]
+  http = true
+
+[registry."192.168.1.37:30500"]
+  http = true
+
+[registry."192.168.1.240:30500"]
+  http = true
+
+# ClusterIP (stable internal routing - preferred for builds)
+[registry."10.43.173.243:5000"]
+  http = true
+
+# Internal cluster DNS
+[registry."registry.registry.svc.cluster.local:5000"]
+  http = true

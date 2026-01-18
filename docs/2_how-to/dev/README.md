@@ -18,6 +18,7 @@ updated: 2026-01-08
 | --- | --- |
 | **First time setting up?** | → [Developer Onboarding](Developer_Onboarding.md) (30 min) |
 | **Need quick commands?** | → [DX Quick Reference](DX_Quick_Reference.md) (copy-paste ready) |
+| **Using LLM inference?** | → [EXO README](../../../deploy/k3s/exo/README.md) (4 models, OpenAI-compatible API) |
 | **Working on laptop with full cluster?** | → [Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md) |
 | **Understanding architecture?** | → [AGENTS.md](../../../AGENTS.md) (cluster state) |
 | **Building & deploying?** | → [Build & Deploy Guide](../build/README.md) |

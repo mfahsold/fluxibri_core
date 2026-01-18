@@ -131,16 +131,16 @@ The cluster maintains consistent configuration across all nodes through automate
 
 ## 4) Registry Access (HTTP-only)
 
-> **Stand 2026-01-13:** Die Registry verwendet **HTTP-only** (kein TLS). Keine Zertifikate nötig.
+> **Note (2026-01-13):** The registry uses **HTTP-only** (no TLS). No certificates needed.
 
-Die private Registry ist erreichbar unter:
+The private registry is available at:
 
-| Zugriff | URL | Verwendung |
-|---------|-----|------------|
-| **Extern** | `http://registry.registry.svc.cluster.local:5000` | Dev-Maschine Builds/Pushes |
-| **Intern (K8s)** | `http://10.43.173.243:5000` | Pod Image-Pulls |
+| Access | URL | Usage |
+|--------|-----|-------|
+| **External** | `http://registry.registry.svc.cluster.local:5000` | Dev machine builds/pushes |
+| **Internal (K8s)** | `http://<registry-cluster-ip>:5000` | Pod image pulls |
 
-**Verifizieren:**
+**Verify:**
 
 ```bash
 curl http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq
@@ -189,24 +189,43 @@ docker buildx build \
 
 ## 6) Deployment to K3s
 
-Update the running DaemonSets to new image tags and watch rollout:
+### Deploy Using Makefile (Recommended)
 
 ```bash
-kubectl set image ds/exo-cluster-amd64 -n kubeai-system exo=registry.registry.svc.cluster.local:5000/exo:v2-stdout-amd64-fix
-kubectl set image ds/exo-cluster-arm64 -n kubeai-system exo=registry.registry.svc.cluster.local:5000/exo:v2-fixed-arm64
-kubectl rollout status ds/exo-cluster-amd64 -n kubeai-system
-kubectl rollout status ds/exo-cluster-arm64 -n kubeai-system
+cd deploy/k3s
+
+# Deploy EXO distributed inference
+make deploy-exo
+
+# Full stack deployment
+make deploy
 ```
 
-Readiness check (OpenAI-compatible):
+### Manual Deployment
 
 ```bash
-curl -s http://exo-api.default.svc.cluster.local:8000/v1/models | jq
+# Deploy EXO with kustomize
+kubectl apply -k deploy/k3s/exo/
+
+# Watch rollout
+kubectl -n exo-system get pods -w
 ```
 
-See also: docs/2_how-to/deploy/Exo_Deployment_Guide.md
+### Verify LLM Inference
 
-Deployment modes (local Docker, local K3s, remote cluster): docs/2_how-to/deploy/Deployment_Modes.md
+```bash
+# Check available models (filtered API - 4 curated models)
+curl -s http://localhost:30416/v1/models | jq '.data[].id'
+
+# Quick test
+curl -s http://localhost:30416/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama-3.2-1b", "messages": [{"role": "user", "content": "Hello!"}]}'
+```
+
+**Available Models:** `llama-3.2-1b`, `llama-3.2-3b`, `llava-1.5-7b-hf`, `llama-3.1-8b`
+
+See also: [EXO README](../../../deploy/k3s/exo/README.md) for full API documentation
 
 ## 7) VS Code + Copilot (optional)
 

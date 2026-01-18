@@ -102,8 +102,8 @@ spec:
 
       containers:
       - name: exo
-        image: registry.registry.svc.cluster.local:5000/exo:latest
-        imagePullPolicy: IfNotPresent  # Use local image if available (helps with registry issues)
+        image: registry.registry.svc.cluster.local:5000/exo:tinygrad-0.12
+        imagePullPolicy: IfNotPresent  # Allow sideloading for disconnected nodes
 
         # Privileged for GPU access
         securityContext:
@@ -154,6 +154,12 @@ spec:
           value: "1"  # Enable debug for troubleshooting
         - name: HSA_OVERRIDE_GFX_VERSION
           value: "11.0.0"  # AMD ROCm compatibility
+        
+        # Enable Experimental AMD RDNA3 Support (available in tinygrad-0.12)
+        - name: AMD
+          value: "1"
+        # - name: DEFAULT_FLOAT
+        #   value: "FLOAT16"  # Try default first, switch if needed
 
         # Node identification
         - name: NODE_NAME

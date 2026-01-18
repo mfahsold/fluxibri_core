@@ -1,72 +1,109 @@
-#!/bin/bash
-set -e
-
-# Configuration
-REGISTRIES_FILE="deploy/k3s/core/system/registries.yaml"
-SSH_OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=5"
-
-# Node Definitions: "IP|USER|ROLE"
-# Role: server (k3s) or agent (k3s-agent)
+#!/usr/bin/env bash
+# ==============================================================================
+# Push registries.yaml to all K3s cluster nodes
+# ==============================================================================
+# Distributes the containerd registry configuration to enable HTTP registry access
+# via ClusterIP for consistent image pulls across all nodes.
 #
-# IMPORTANT: Replace placeholder IPs with your actual cluster node IPs
-# <CONTROL_PLANE_IP> - Control plane node (e.g., 192.168.1.12)
-# <CLUSTER_NODE_IP>  - Worker node IPs in your cluster
+# Usage: ./push-registries.sh [--restart]
+#   --restart: Also restart k3s on each node to pick up the new config
 #
-# Example configuration (customize for your environment):
-NODES=(
-    "<CONTROL_PLANE_IP>|<user>|server"     # Control Plane node
-    "<CLUSTER_NODE_IP>|<user>|agent"       # GPU worker (e.g., Jetson)
-    "<NFS_SERVER_IP>|<user>|agent"         # NFS/Storage server
-    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
-    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
-    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
-    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
-    "<CLUSTER_NODE_IP>|<user>|agent"       # Worker node
-)
+# Prerequisites:
+#   - SSH access to all nodes (ssh-agent with keys loaded)
+#   - sudo access on all nodes (passwordless or agent)
+# ==============================================================================
 
-# Relative path adjustment if running from root
-if [ ! -f "$REGISTRIES_FILE" ]; then
-    # Try looking relative to script location if we are not in root
-    SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-    ROOT_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
-    REGISTRIES_FILE="$ROOT_DIR/deploy/k3s/core/system/registries.yaml"
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+REGISTRIES_SRC="${REPO_ROOT}/deploy/k3s/core/system/registries.yaml"
+REGISTRIES_DST="/etc/rancher/k3s/registries.yaml"
+
+# Colors
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+# Parse args
+RESTART_K3S=false
+if [[ "${1:-}" == "--restart" ]]; then
+    RESTART_K3S=true
 fi
 
-echo "🚀 Starting registry configuration rollout..."
-echo "📂 Source file: $REGISTRIES_FILE"
+echo -e "${GREEN}Fluxibri: Push registries.yaml to all nodes${NC}"
+echo "Source: ${REGISTRIES_SRC}"
+echo ""
 
-if [ ! -f "$REGISTRIES_FILE" ]; then
-    echo "❌ Error: Registry file not found at $REGISTRIES_FILE"
+# Verify source exists
+if [[ ! -f "${REGISTRIES_SRC}" ]]; then
+    echo -e "${RED}ERROR: ${REGISTRIES_SRC} not found${NC}"
     exit 1
 fi
 
-for node in "${NODES[@]}"; do
-    IFS='|' read -r IP USER ROLE <<< "$node"
-    
-    SERVICE_NAME="k3s-agent"
-    if [ "$ROLE" == "server" ]; then
-        SERVICE_NAME="k3s"
-    fi
+# Get all node IPs from kubectl
+echo "Fetching node list from cluster..."
+NODE_DATA=$(kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}')
 
-    echo "---------------------------------------------------"
-    echo "🖥️  Processing Node: $IP ($USER)"
-    
-    # 1. Copy File
-    echo "   📤 Copying registries.yaml..."
-    if scp $SSH_OPTS "$REGISTRIES_FILE" "${USER}@${IP}:/tmp/registries.yaml"; then
-        # 2. Move to destination and set permissions (requires sudo)
-        echo "   🔒 Installing to /etc/rancher/k3s/registries.yaml..."
-        ssh $SSH_OPTS "${USER}@${IP}" "sudo mkdir -p /etc/rancher/k3s && sudo mv /tmp/registries.yaml /etc/rancher/k3s/registries.yaml && sudo chown root:root /etc/rancher/k3s/registries.yaml && sudo chmod 0600 /etc/rancher/k3s/registries.yaml"
-        
-        # 3. Restart Service
-        echo "   🔄 Restarting ${SERVICE_NAME}..."
-        ssh $SSH_OPTS "${USER}@${IP}" "sudo systemctl restart ${SERVICE_NAME}"
-        
-        echo "   ✅ Success!"
+if [[ -z "${NODE_DATA}" ]]; then
+    echo -e "${RED}ERROR: Could not get node list from kubectl${NC}"
+    exit 1
+fi
+
+echo "Found nodes:"
+echo "${NODE_DATA}" | sed 's/^/  /'
+echo ""
+
+# Push to each node
+FAILED_NODES=()
+SUCCESS_NODES=()
+
+while IFS=' ' read -r NODE_NAME NODE_IP; do
+    [[ -z "${NODE_NAME}" ]] && continue
+
+    echo -e "${YELLOW}[${NODE_NAME}]${NC} ${NODE_IP}"
+
+    # Try to push via SSH
+    if ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "codeai@${NODE_IP}" "sudo mkdir -p /etc/rancher/k3s && cat > /tmp/registries.yaml && sudo mv /tmp/registries.yaml ${REGISTRIES_DST}" < "${REGISTRIES_SRC}" 2>/dev/null; then
+        echo -e "  ${GREEN}✓ Config pushed${NC}"
+
+        # Optionally restart k3s
+        if [[ "${RESTART_K3S}" == "true" ]]; then
+            echo "  Restarting k3s..."
+            if ssh -o ConnectTimeout=5 "codeai@${NODE_IP}" "sudo systemctl restart k3s 2>/dev/null || sudo systemctl restart k3s-agent 2>/dev/null" 2>/dev/null; then
+                echo -e "  ${GREEN}✓ k3s restarted${NC}"
+            else
+                echo -e "  ${YELLOW}⚠ Could not restart k3s (may need manual restart)${NC}"
+            fi
+        fi
+
+        SUCCESS_NODES+=("${NODE_NAME}")
     else
-        echo "   ❌ Failed to connect or copy to $IP"
+        echo -e "  ${RED}✗ Failed to push config${NC}"
+        FAILED_NODES+=("${NODE_NAME}")
     fi
-done
+done <<< "${NODE_DATA}"
 
-echo "---------------------------------------------------"
-echo "🎉 Rollout complete!"
+echo ""
+echo "═══════════════════════════════════════"
+echo -e "${GREEN}Success:${NC} ${#SUCCESS_NODES[@]} nodes"
+if [[ ${#FAILED_NODES[@]} -gt 0 ]]; then
+    echo -e "${RED}Failed:${NC} ${#FAILED_NODES[@]} nodes (${FAILED_NODES[*]})"
+    echo ""
+    echo "For failed nodes, manually copy the config:"
+    echo "  scp ${REGISTRIES_SRC} codeai@<NODE_IP>:/tmp/"
+    echo "  ssh codeai@<NODE_IP> 'sudo mv /tmp/registries.yaml ${REGISTRIES_DST}'"
+    if [[ "${RESTART_K3S}" != "true" ]]; then
+        echo ""
+        echo "Then restart k3s to apply:"
+        echo "  ssh codeai@<NODE_IP> 'sudo systemctl restart k3s-agent'"
+    fi
+fi
+
+if [[ "${RESTART_K3S}" != "true" && ${#SUCCESS_NODES[@]} -gt 0 ]]; then
+    echo ""
+    echo -e "${YELLOW}Note:${NC} Run with --restart to restart k3s on all nodes,"
+    echo "or manually restart to apply the new config:"
+    echo "  ./push-registries.sh --restart"
+fi

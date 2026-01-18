@@ -1,4 +1,4 @@
-****---
+---
 title: "Re-integration of Axera LLM8850 TPU Accelerator"
 summary: "Guide to re-enabling and integrating the Axera NPU into the Fluxibri cluster"
 updated: 2026-01-15
@@ -85,55 +85,55 @@ curl http://127.0.0.1:12345/get_uid
 
 3. Set `AXERA_ENABLE=1` in your `.env.local` to allow the Fluxibri orchestrator to route tasks to this chip.
 
-## Fortschrittsbericht & Projektplan (Stand: 15.01.2026)
+## Progress Report & Project Plan (as of 2026-01-15)
 
-Die Re-Integration des Axera AX650N NPU-Beschleunigers für LLM-Inferenz ist weit fortgeschritten. Wir haben die Phase der Hardware-Anbindung und Basis-Initialisierung abgeschlossen und befinden uns nun in der Phase der Modell-Lade-Optimierung.
+The re-integration of the Axera AX650N NPU accelerator for LLM inference is well advanced. We have completed the hardware connection and basic initialization phase and are now in the model loading optimization phase.
 
-### 1. Erreichte Meilensteine (Fortschrittsbericht)
+### 1. Achieved Milestones (Progress Report)
 
-Wir haben signifikante Hürden bei der Hardware-Initialisierung und der Software-Infrastruktur überwunden:
+We have overcome significant hurdles in hardware initialization and software infrastructure:
 
-*   **Hybrid-Tokenizer-Bridge (`axera_hybrid_server.py`)**: 
-    *   Erfolgreiche Implementierung eines Flask-basierten Tokenizer-Servers.
-    *   Überbrückt die fehlende native Tokenisierung im C++ Binary durch Bereitstellung von Token-IDs via HTTP.
-    *   Unterstützt `get_uid`, `bos_id`, `eos_id` und `encode`/`decode` Endpunkte.
-*   **AXCL-Kontext-Management (Fix Error 83)**:
-    *   Das Problem "Thread hasn't binded any context yet" wurde gelöst.
-    *   `main_api.cpp` wurde so modifiziert, dass ein globaler Kontext in `main()` erstellt und in den Worker-Threads via `axclrtSetCurrentContext` gebunden wird.
-*   **Modell-Parameter-Kalibrierung**:
-    *   Identifikation der korrekten Geometrie für Qwen3-0.6B: `tokens_embed_num=151936`, `tokens_embed_size=1024` (Kalibriert auf Basis der 311MB Embedding-Datei).
-    *   Hardware-Targeting: Device 1 wurde als aktiver PCIe-Slot identifiziert (Device 0 ist "not connected").
-*   **System-Initialisierung**:
-    *   Implementierung der korrekten AXCL HAL-Startsequenz: `axclInit` -> `AXCL_SYS_Init` -> `AXCL_ENGINE_Init`.
-*   **Code-Integrität**:
-    *   Wiederherstellung und erfolgreiche Kompilierung der `main_api.cpp` nach Korruption während eines Patch-Versuchs.
-*   **Modell-Lokalisierung**:
-    *   Erfolgreiche Lokalisierung der Modell-Assets unter `/mnt/ssd/models/axera/qwen3-1.7b` und `/opt/m5stack/data/qwen3-0.6B-ax630c`.
+*   **Hybrid Tokenizer Bridge (`axera_hybrid_server.py`)**:
+    *   Successfully implemented a Flask-based tokenizer server.
+    *   Bridges the missing native tokenization in the C++ binary by providing token IDs via HTTP.
+    *   Supports `get_uid`, `bos_id`, `eos_id` and `encode`/`decode` endpoints.
+*   **AXCL Context Management (Fix Error 83)**:
+    *   Resolved the "Thread hasn't binded any context yet" issue.
+    *   Modified `main_api.cpp` so that a global context is created in `main()` and bound in worker threads via `axclrtSetCurrentContext`.
+*   **Model Parameter Calibration**:
+    *   Identified correct geometry for Qwen3-0.6B: `tokens_embed_num=151936`, `tokens_embed_size=1024` (calibrated based on the 311MB embedding file).
+    *   Hardware targeting: Device 1 identified as the active PCIe slot (Device 0 is "not connected").
+*   **System Initialization**:
+    *   Implemented the correct AXCL HAL startup sequence: `axclInit` -> `AXCL_SYS_Init` -> `AXCL_ENGINE_Init`.
+*   **Code Integrity**:
+    *   Recovered and successfully compiled `main_api.cpp` after corruption during a patch attempt.
+*   **Model Localization**:
+    *   Successfully located model assets under `/mnt/ssd/models/axera/qwen3-1.7b` and `/opt/m5stack/data/qwen3-0.6B-ax630c`.
 
-### 2. Aktuelle Blocker & Herausforderungen
+### 2. Current Blockers & Challenges
 
-Der finale Blocker ist eine **Inkompatibilität auf Engine-Ebene**:
+The final blocker is an **engine-level incompatibility**:
 
-1.  **Version Mismatch (Error 0x80010007)**: `AX_ENGINE_CreateHandle` schlägt fehl. Dies liegt daran, dass die verfügbaren Qwen3-Modelle mit einer neueren Version des Pulsar2-Compilers (v4.0+) erstellt wurden, als die auf dem System installierte AXCL-Runtime (v3.6.4) unterstützt.
-2.  **Hardware-Cross-Compile**: Das Modell in `/opt/m5stack` ist spezifisch für den `AX630C` Chip kompiliert, während die Hardware ein `AX650N` ist.
+1.  **Version Mismatch (Error 0x80010007)**: `AX_ENGINE_CreateHandle` fails. This is because the available Qwen3 models were built with a newer version of the Pulsar2 compiler (v4.0+) than the AXCL runtime installed on the system (v3.6.4) supports.
+2.  **Hardware Cross-Compile**: The model in `/opt/m5stack` was compiled specifically for the `AX630C` chip, while the hardware is an `AX650N`.
 
-### 3. Detaillierter Projektplan (Nächste Schritte)
+### 3. Detailed Project Plan (Next Steps)
 
-Wir folgen nun diesem strukturierten Ablauf, um die Inferenz produktiv zu schalten:
+We now follow this structured process to bring inference into production:
 
-| Stufe | Aktion | Ziel |
+| Stage | Action | Goal |
 | :--- | :--- | :--- |
-| **Schritt 1** | **SDK-Upgrade Research** | Prüfung, ob eine AXCL v4.0 Runtime für das AX650N PCIe-Board verfügbar ist, um die neuen Pulsar2-Modelle zu laden. |
-| **Schritt 2** | **Modell-Recompilation** | Falls kein SDK-Upgrade möglich ist: Re-Kompilierung der Qwen-Modelle mit Pulsar2 v3.6.4-kompatiblen Tools. |
-| **Schritt 3** | **Inferenz-Integration** | Durchführung von Test-Abfragen via `curl` an `localhost:8000/api/chat` zur Verifizierung der Antwort-Qualität, sobald das Modell lädt. |
-| **Schritt 4** | **Systemd-Härtung** | Erstellung finaler Unit-Files für `axera-inference` und `axera-tokenizer` mit Abhängigkeitsmanagement. |
-| **Schritt 5** | **Monitoring-Anbindung** | Einbindung der Axera-Metriken in das Fluxibri Grafana Dashboard. |
+| **Step 1** | **SDK Upgrade Research** | Check if an AXCL v4.0 runtime for the AX650N PCIe board is available to load the new Pulsar2 models. |
+| **Step 2** | **Model Recompilation** | If no SDK upgrade is available: recompile the Qwen models with Pulsar2 v3.6.4-compatible tools. |
+| **Step 3** | **Inference Integration** | Run test queries via `curl` to `localhost:8000/api/chat` to verify response quality once the model loads. |
+| **Step 4** | **Systemd Hardening** | Create final unit files for `axera-inference` and `axera-tokenizer` with dependency management. |
+| **Step 5** | **Monitoring Integration** | Integrate Axera metrics into the Fluxibri Grafana dashboard. |
 
-### 4. Aktuelle Arbeits-Kommandos (Copy-Paste)
+### 4. Current Working Commands (Copy-Paste)
 
-Um direkt weiterzumachen, sind folgende Befehle relevant:
+To continue directly, the following commands are relevant:
 
-**Tokenizer Bridge prüfen:**
+**Check Tokenizer Bridge:**
 ```bash
 ssh <user>@<CONTROL_PLANE_IP> "pgrep -f axera_hybrid_server.py || nohup python3 /home/codeai/ax-llm/axera_hybrid_server.py > tokenizer.log 2>&1 &"
 ```

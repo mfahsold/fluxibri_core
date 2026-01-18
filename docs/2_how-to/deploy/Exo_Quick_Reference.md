@@ -1,7 +1,7 @@
 ---
 title: "Exo Quick Reference"
 summary: "Deploy and operate Exo as Fluxibri's primary distributed inference engine on K3s."
-updated: 2026-01-08
+updated: 2026-01-16
 ---
 
 # Exo Quick Reference
@@ -15,30 +15,58 @@ K3s deployment and operational checks for the cluster-wide Exo DaemonSet.
 ## Deploy
 
 ```bash
-./scripts/ops/deploy_exo.sh
-```
+# Recommended: via Makefile
+cd deploy/k3s && make deploy-exo
 
-Or apply the manifest directly:
-
-```bash
-kubectl apply -f deploy/k3s/exo/exo.yaml
-kubectl -n kubeai-system rollout status ds/exo-node
+# Or with kustomize
+kubectl apply -k deploy/k3s/exo/
 ```
 
 ## Verify
 
 ```bash
-kubectl -n kubeai-system get pods -l app=exo -o wide
-curl -s http://exo-api.kubeai-system.svc.cluster.local/v1/models | jq
+# Check pods (should be 7-8 running on worker nodes)
+kubectl -n exo-system get pods -l app.kubernetes.io/name=exo -o wide
+
+# Check filtered API (4 curated models)
+curl -s http://localhost:30416/v1/models | jq '.data[].id'
 ```
 
 ## Endpoints
 
-- **Cluster DNS**: `http://exo-api.kubeai-system.svc.cluster.local/v1`
-- **Ingress (recommended)**: `https://exo.fluxibri.lan/v1`
+### Filtered API (Recommended for Applications)
 
-Keep `EXO_ENDPOINT` as the single source of truth and derive `OPENAI_API_BASE_URL`
-and legacy aliases from it (`.env`/`.env.example` already do this).
+4 curated models: `llama-3.2-1b`, `llama-3.2-3b`, `llava-1.5-7b-hf`, `llama-3.1-8b`
+
+| Type | URL |
+|------|-----|
+| NodePort | `http://<any-node>:30416/v1` |
+| Cluster DNS | `http://exo-filtered.exo-system.svc.cluster.local:8080/v1` |
+
+### Raw EXO API (Debugging)
+
+| Type | URL |
+|------|-----|
+| NodePort | `http://<any-node>:30415/v1` |
+| Cluster DNS | `http://exo-api.exo-system.svc.cluster.local:52415/v1` |
+| Ingress | `https://exo.fluxibri.lan/v1` |
+
+## Quick Usage Examples
+
+```bash
+# List available models
+curl -s http://localhost:30416/v1/models | jq '.data[].id'
+
+# Simple chat (fastest model)
+curl -s http://localhost:30416/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama-3.2-1b", "messages": [{"role": "user", "content": "Hello!"}]}'
+
+# General task
+curl -s http://localhost:30416/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Explain Docker"}]}'
+```
 
 ## Config Defaults
 
@@ -64,6 +92,31 @@ scripts/ops/exo_gpu_probe.sh --noshard # Single-node deployment
   read-only; ensure these paths exist on the Jetson node (NVIDIA runtime enabled)
   and re-run the probe to see `CUDA/GPU` as default.
 
+### AMD RDNA 3 (RX 7900 XT/XTX) Status
+
+**Current Status** (as of 2026-01-16): Partially working, inference very slow
+
+- ✅ Device detected: `gfx1100` (RDNA 3)
+- ✅ Model loads successfully (llama-3.2-1b, 2.4GB)
+- ✅ JIT kernels execute ("jit execs 289 kernels")
+- ⚠️ **Inference extremely slow** (5+ minutes for single response)
+
+**Known Issues**:
+- Tinygrad's OpenCL backend is not optimized for RDNA 3
+- Tinygrad is developing a [native RDNA3 assembler](https://github.com/tinygrad/7900xtx) to bypass OpenCL
+- See [Phoronix: Tinygrad Sovereign Stack](https://www.phoronix.com/news/Tiny-Sovereign-Stack-AMD-Close)
+
+**Tested Optimizations (All Failed - Jan 2026)**:
+- Enable Tensor Cores: `TC=1` -> No improvement on OpenCL.
+- Use float16 weights: `DEFAULT_FLOAT=FLOAT16` -> No improvement or hangs.
+- Try experimental AMD backend: `AMD=1` -> Crashes due to missing python modules (`tinygrad.runtime.autogen.am`).
+
+**Conclusion**: Do not use Exo for production on RDNA 3 yet. Use vLLM or wait for bundled Tinygrad updates.
+
+**Requirements for RDNA 3 (when support arrives)**:
+- Linux kernel 6.10+ (6.14.0 recommended, critical RDNA3 fixes)
+- ROCm 6.1+ (older versions may cause hangs)
+
 ## Shardability Preflight
 
 Check whether a model can shard (has `model.safetensors.index.json`) before triggering downloads:
@@ -83,7 +136,7 @@ kubectl apply -f deploy/k3s/exo/exo-noshard.yaml
 
 Endpoint:
 
-- **Cluster DNS**: `http://exo-noshard-api.kubeai-system.svc.cluster.local:80/v1`
+- **Cluster DNS**: `http://exo-noshard-api.exo-system.svc.cluster.local:80/v1`
 - **Cache Path**: `/models/exo-noshard` on the selected node
 
 ## Cache Management
