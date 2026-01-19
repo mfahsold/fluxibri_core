@@ -112,7 +112,7 @@ spec:
         imagePullPolicy: Always
 
         # Run as RPC server (worker mode)
-        command: ["/app/llama-rpc-server"]
+        command: ["/app/rpc-server"]
         args:
         - "--host"
         - "0.0.0.0"

@@ -44,7 +44,7 @@ RUN cmake -B build \
     -DLLAMA_NATIVE=OFF \
     -DLLAMA_CURL=ON \
     -DCMAKE_BUILD_TYPE=Release \
-    && cmake --build build --target llama-server llama-rpc-server -j$(nproc)
+    && cmake --build build --target llama-server rpc-server -j$(nproc)
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime image
@@ -61,7 +61,7 @@ RUN apt-get update && apt-get install -y \
 
 # Copy binaries and shared libraries
 COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
-COPY --from=builder /build/llama.cpp/build/bin/llama-rpc-server /app/llama-rpc-server
+COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
 COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
 
 # Update library cache
@@ -87,6 +87,6 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
     CMD curl -f http://localhost:8080/health || exit 1
 
 # Default command (llama-server)
-# Override with /app/llama-rpc-server for worker mode
+# Override with /app/rpc-server for worker mode
 ENTRYPOINT ["/app/llama-server"]
 CMD ["--host", "0.0.0.0", "--port", "8080"]

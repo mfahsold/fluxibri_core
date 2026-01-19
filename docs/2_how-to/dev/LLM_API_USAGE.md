@@ -2,24 +2,25 @@
 
 Guide for using the local LLM inference API in the cluster.
 
-**Status: PRODUCTION** - 7/8 worker nodes operational.
+**Status: PRODUCTION** - Single-node inference operational.
 
-## API Endpoints
+## API Endpoint
 
-Each worker node runs an independent llama-server with OpenAI-compatible API:
+The LLM API is exposed via NodePort on all cluster nodes:
 
-| Node | Endpoint | Architecture |
-|------|----------|--------------|
-| codeai-fluxibriserver | `http://192.168.1.16:50051` | AMD64 |
-| codeai-worker-amd64 | `http://192.168.1.37:50051` | AMD64 |
-| codeaijetson-desktop | `http://192.168.1.15:50051` | ARM64 |
-| raspillm8850 | `http://192.168.1.12:50051` | ARM64 |
-| codeai | `http://192.168.1.240:50051` | AMD64 |
-| codeai-esprimo-q958 | `http://192.168.1.157:50051` | AMD64 |
-
-Set your preferred endpoint:
 ```bash
-export LLM_API="http://192.168.1.16:50051"
+# Primary endpoint (any node works)
+export LLM_API="http://192.168.1.16:30080"
+
+# Alternative nodes
+# http://192.168.1.37:30080  (codeai-worker-amd64)
+# http://192.168.1.240:30080 (codeai)
+```
+
+### Cluster-Internal Access
+```bash
+# Service DNS
+http://llama-rpc-api.llama-box-system.svc.cluster.local:8080
 ```
 
 ## Quick Test
@@ -88,7 +89,7 @@ from openai import OpenAI
 
 # Connect to any worker
 client = OpenAI(
-    base_url="http://192.168.1.16:50051/v1",
+    base_url="http://192.168.1.16:30080/v1",
     api_key="not-needed"
 )
 
@@ -148,7 +149,7 @@ Add to your `~/.bashrc`:
 
 ```bash
 # LLM API Endpoint (pick any worker)
-export LLM_API="http://192.168.1.16:50051"
+export LLM_API="http://192.168.1.16:30080"
 
 # Quick chat request
 llm() {
@@ -208,7 +209,7 @@ kubectl get pods -n llama-box-system -o wide
 kubectl logs -n llama-box-system -l app=llama-box
 
 # Check if worker is listening
-curl -s http://192.168.1.16:50051/health
+curl -s http://192.168.1.16:30080/health
 ```
 
 ### Model download issues

@@ -49,7 +49,7 @@ RUN cmake -B build \
     -DAMDGPU_TARGETS="gfx1100;gfx1030;gfx90a;gfx942" \
     -DLLAMA_CURL=OFF \
     -DCMAKE_BUILD_TYPE=Release \
-    && cmake --build build --target llama-server llama-rpc-server -j$(nproc)
+    && cmake --build build --target llama-server rpc-server -j$(nproc)
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime image with ROCm
@@ -66,7 +66,7 @@ RUN apt-get update && apt-get install -y \
 
 # Copy binaries and shared libraries
 COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
-COPY --from=builder /build/llama.cpp/build/bin/llama-rpc-server /app/llama-rpc-server
+COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
 COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
 
 # Update library cache
@@ -93,5 +93,5 @@ HEALTHCHECK NONE
 
 # Default: RPC worker mode for GPU nodes
 # Override entrypoint for coordinator mode
-ENTRYPOINT ["/app/llama-rpc-server"]
+ENTRYPOINT ["/app/rpc-server"]
 CMD ["--host", "0.0.0.0", "--port", "50052"]

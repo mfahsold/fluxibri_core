@@ -91,27 +91,25 @@ spec:
           apk add --no-cache bind-tools > /dev/null 2>&1
 
           # Wait for at least 2 workers (configurable)
-          MIN_WORKERS=${MIN_RPC_WORKERS:-2}
+          MIN_WORKERS="${MIN_RPC_WORKERS:-2}"
           MAX_WAIT=120
           WAITED=0
 
-          while [ $WAITED -lt $MAX_WAIT ]; do
+          while [ "$WAITED" -lt "$MAX_WAIT" ]; do
             # Query headless service for worker IPs
-            WORKERS=$(dig +short llama-rpc-workers.llama-box-system.svc.cluster.local A 2>/dev/null || true)
-            WORKER_COUNT=$(echo "$WORKERS" | grep -c '[0-9]' || echo "0")
+            WORKERS=$(dig +short llama-rpc-workers.llama-box-system.svc.cluster.local A 2>/dev/null | grep -E '^[0-9]+\.' || true)
+
+            if [ -n "$WORKERS" ]; then
+              WORKER_COUNT=$(echo "$WORKERS" | wc -l | tr -d ' ')
+            else
+              WORKER_COUNT=0
+            fi
 
             echo "[discover] Found $WORKER_COUNT RPC workers"
 
             if [ "$WORKER_COUNT" -ge "$MIN_WORKERS" ]; then
               # Build RPC endpoint list (host:port format)
-              RPC_ENDPOINTS=""
-              for ip in $WORKERS; do
-                if [ -n "$RPC_ENDPOINTS" ]; then
-                  RPC_ENDPOINTS="${RPC_ENDPOINTS},${ip}:50052"
-                else
-                  RPC_ENDPOINTS="${ip}:50052"
-                fi
-              done
+              RPC_ENDPOINTS=$(echo "$WORKERS" | sed 's/$/:50052/' | tr '\n' ',' | sed 's/,$//')
 
               echo "[discover] RPC endpoints: $RPC_ENDPOINTS"
               echo "$RPC_ENDPOINTS" > /shared/rpc-endpoints
@@ -126,16 +124,8 @@ spec:
           echo "[discover] Starting with available workers..."
 
           # Use whatever workers we found
-          RPC_ENDPOINTS=""
-          for ip in $WORKERS; do
-            if [ -n "$RPC_ENDPOINTS" ]; then
-              RPC_ENDPOINTS="${RPC_ENDPOINTS},${ip}:50052"
-            else
-              RPC_ENDPOINTS="${ip}:50052"
-            fi
-          done
-
-          if [ -n "$RPC_ENDPOINTS" ]; then
+          if [ -n "$WORKERS" ]; then
+            RPC_ENDPOINTS=$(echo "$WORKERS" | sed 's/$/:50052/' | tr '\n' ',' | sed 's/,$//')
             echo "$RPC_ENDPOINTS" > /shared/rpc-endpoints
           else
             echo "[discover] ERROR: No RPC workers found!"
@@ -170,15 +160,20 @@ spec:
           RPC_ENDPOINTS=$(cat /shared/rpc-endpoints)
           echo "[coordinator] Starting llama-server with RPC workers: $RPC_ENDPOINTS"
 
+          # Use local model file
+          MODEL_PATH="/models/qwen2-0.5b-instruct-q4_k_m.gguf"
+
+          # RPC distributed inference (experimental - known stability issues)
+          # Uncomment --rpc line when llama.cpp RPC becomes more stable
+          # See: https://github.com/ggml-org/llama.cpp/issues/11929
           exec /app/llama-server \
             --host 0.0.0.0 \
             --port 8080 \
-            --rpc "$RPC_ENDPOINTS" \
             --log-timestamps \
             --metrics \
             -ngl 99 \
-            --hf-repo "Qwen/Qwen2.5-1.5B-Instruct-GGUF" \
-            --hf-file "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+            -m "$MODEL_PATH"
+          # To enable distributed RPC, add: --rpc "$RPC_ENDPOINTS"
 
         env:
         - name: HF_HOME
