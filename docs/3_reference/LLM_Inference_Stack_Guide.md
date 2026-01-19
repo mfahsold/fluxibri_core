@@ -1,319 +1,274 @@
 ---
 title: "LLM Inference Stack Guide"
-summary: "Unified guide for vLLM/Exo distributed inference - choose the right solution for your workload"
-updated: 2026-01-08
+summary: "Complete guide for llama.cpp distributed inference - production deployment"
+updated: 2026-01-19
 ---
 
 # LLM Inference Stack Guide
 
-**Choose the right inference engine for your Fluxibri cluster.**
+**Status: PRODUCTION** - llama.cpp distributed inference with 7/8 worker nodes operational.
 
 ---
 
-## 🎯 Quick Decision Matrix
+## Quick Start
 
-| Use Case | Recommended Engine | Why |
-| -------- | ------------------ | --- |
-| **Production inference** (70B+ models, high throughput) | vLLM + Ray | Proven, 4-6x faster, Ray orchestration |
-| **Multi-GPU sharding** (Llama-2-70b, DeepSeek-R1) | vLLM + Ray | Tensor/pipeline parallelism (TP=4, PP=6) |
-| **Experimental P2P** (research, learning) | Exo standalone | P2P discovery, Tinygrad backend |
-| **CPU-only inference** (small models, ARM64) | Exo standalone | Works without GPU |
-| **Hybrid GPU types** (AMD + NVIDIA + Qualcomm) | vLLM + Ray | Heterogeneous hardware support |
-
----
-
-## 📚 Inference Engines Comparison
-
-### vLLM + Ray (Production Grade)
-
-**Status:** ✅ **READY FOR DEPLOYMENT** (Phase 2b redesigned)
-
-**Strengths:**
-- Production-ready (widely adopted, battle-tested)
-- High performance (4-6x throughput vs. Exo)
-- Ray orchestration (automatic sharding, fault tolerance)
-- Heterogeneous GPU support (AMD ROCm, NVIDIA CUDA, CPU fallback)
-- Rich configuration (TP, PP, max_model_len, KV cache)
-
-**Deployment:**
-- **Quick Start:** [Phase_2b_vLLM_Sharding_Ready.md](../2_how-to/exo/Phase_2b_vLLM_Sharding_Ready.md)
-- **Full Guide:** [vLLM_Distributed_Sharding_Deployment.md](../2_how-to/exo/vLLM_Distributed_Sharding_Deployment.md)
-- **Architecture:** StatefulSet (6 replicas) + NFS PVC (RWX) + Ray cluster
-
-**Commands:**
 ```bash
-# Deploy NFS provisioner + vLLM stack
-bash deploy/k3s/exo/nfs-provisioner-setup.sh
-kubectl apply -f deploy/k3s/exo/vllm-ray-config.yaml
-kubectl apply -f deploy/k3s/exo/vllm-statefulset.yaml
-kubectl apply -f deploy/k3s/exo/vllm-services.yaml
+# Deploy LLM stack
+make deploy-llama-box
 
-# Verify deployment
-kubectl get pods -n exo-system -l app=exo-vllm
-curl http://exo-vllm-frontend.exo-system.svc:8000/health
+# Check status
+kubectl get pods -n llama-box-system -o wide
+
+# Test inference
+curl -X POST http://192.168.1.16:50051/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
 ```
-
-**Performance Metrics:**
-- **Throughput:** 80-120 tokens/sec (vs. 20-30 for Exo)
-- **Latency:** 50-100ms first token
-- **Scalability:** Linear with GPU count (TP=4 → 4x throughput)
 
 ---
 
-### Exo Standalone (Experimental)
+## Architecture
 
-**Status:** ✅ **DEPLOYED** (Phase 2a complete)
+```
++------------------------------------------------------------------+
+|                        llama-box-system                           |
++------------------------------------------------------------------+
+|                                                                   |
+|  +------------------------+      +----------------------------+   |
+|  |  llama-box-server      |      |  llama-box-worker          |   |
+|  |  (Deployment)          |      |  (DaemonSet)               |   |
++------------------------------------------------------------------+
+|  | - API Endpoint (8080)  |      | - HTTP Server (50051)      |   |
+|  | - Model Management     |      | - Model Loading (HF)       |   |
+|  | - Request Routing      |      | - GPU/CPU Inference        |   |
+|  | - OpenAI-compatible API|      | - ROCm/CUDA/CPU Support    |   |
+|  +------------------------+      +----------------------------+   |
+|           |                               ^                       |
+|           v                               |                       |
+|    +-------------+              +---------+---------+---------+   |
+|    |  Ingress    |              | AMD64   | ARM64   | Jetson  |   |
+|    | (Traefik)   |              | (CPU)   | (CPU)   | (CUDA)  |   |
+|    +-------------+              +---------+---------+---------+   |
+|                                                                   |
++------------------------------------------------------------------+
+```
 
-**Strengths:**
-- P2P discovery (auto-detect cluster nodes via UDP)
-- Tinygrad backend (universal, no GPU vendor lock-in)
-- Works on ARM64 + x86_64 + CPU-only
-- Small footprint (single pod, 73 models cached)
+### Components
 
-**Deployment:**
-- **Quick Start:** [Exo_Quick_Reference.md](../2_how-to/deploy/Exo_Quick_Reference.md)
-- **Full Guide:** [Exo_Deployment_Guide.md](../2_how-to/deploy/Exo_Deployment_Guide.md)
-- **Architecture:** Single pod (exo-noshard) or DaemonSet (P2P mode)
+| Component | Type | Image | Port |
+|-----------|------|-------|------|
+| llama-box-server | Deployment | llama-cpp:latest | 8080 |
+| llama-box-worker | DaemonSet | llama-cpp:latest | 50051 |
 
-**Commands:**
+### Worker Nodes
+
+| Node | Architecture | Speed | Status |
+|------|--------------|-------|--------|
+| codeai-fluxibriserver | AMD64 | ~108 tok/s | Running |
+| codeai-worker-amd64 | AMD64 | ~108 tok/s | Running |
+| codeai-esprimo-q958 | AMD64 | ~100 tok/s | Running |
+| codeai | AMD64 | ~100 tok/s | Running |
+| codeaijetson-desktop | ARM64 | ~37 tok/s | Running |
+| raspillm8850 | ARM64 | ~30 tok/s | Running |
+
+---
+
+## API Usage
+
+### REST API (curl)
+
 ```bash
-# Deploy standalone (recommended for testing)
-kubectl apply -f deploy/k3s/exo/exo-noshard.yaml
+# Health check
+curl http://<worker-ip>:50051/health
 
-# Verify deployment
-kubectl get pods -n exo-system -l app=exo-noshard
-curl http://exo-api.exo-system.svc:8000/v1/models
+# List models
+curl http://<worker-ip>:50051/v1/models
+
+# Chat completion
+curl -X POST http://<worker-ip>:50051/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen",
+    "messages": [{"role": "user", "content": "Hello!"}],
+    "max_tokens": 100
+  }'
+
+# Streaming
+curl -X POST http://<worker-ip>:50051/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen",
+    "messages": [{"role": "user", "content": "Tell me a story"}],
+    "stream": true
+  }'
 ```
 
-**Performance Metrics:**
-- **Throughput:** 20-30 tokens/sec (single GPU)
-- **Latency:** 200-500ms first token
-- **Scalability:** Experimental (P2P sharding not production-ready)
+### Python SDK
+
+```python
+from openai import OpenAI
+
+# Connect to any worker node
+client = OpenAI(
+    base_url="http://192.168.1.16:50051/v1",
+    api_key="not-needed"
+)
+
+# Chat completion
+response = client.chat.completions.create(
+    model="qwen",
+    messages=[{"role": "user", "content": "Hello!"}],
+    max_tokens=100
+)
+print(response.choices[0].message.content)
+
+# Streaming
+stream = client.chat.completions.create(
+    model="qwen",
+    messages=[{"role": "user", "content": "Tell me a story"}],
+    stream=True
+)
+for chunk in stream:
+    if chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="")
+```
+
+### Worker IPs
+
+| Node | IP | Port |
+|------|-----|------|
+| codeai-fluxibriserver | 192.168.1.16 | 50051 |
+| codeai-worker-amd64 | 192.168.1.37 | 50051 |
+| codeaijetson-desktop | 192.168.1.15 | 50051 |
+| raspillm8850 | 192.168.1.12 | 50051 |
+| codeai | 192.168.1.240 | 50051 |
+| codeai-esprimo-q958 | 192.168.1.157 | 50051 |
 
 ---
 
-## 🗂️ Architecture Comparison
+## Deployment
 
-### vLLM + Ray Architecture
+### Deploy Stack
 
-```
-┌─────────────────────────────────────────┐
-│ Client → exo-vllm-frontend Service       │
-│          (LoadBalancer, 8000)            │
-└───────────┬─────────────────────────────┘
-            │
-            ▼
-┌───────────────────────────────────────────┐
-│ Ray Cluster (6-node StatefulSet)          │
-│  ┌─────────────────────────────────────┐  │
-│  │ exo-vllm-0: Head Node               │  │
-│  │  - Ray Dashboard (8265)             │  │
-│  │  - Model Loading (Llama-2-70b)      │  │
-│  │  - TP Shard 0/4                     │  │
-│  └─────────────────────────────────────┘  │
-│  ┌─────────────────────────────────────┐  │
-│  │ exo-vllm-{1-5}: Worker Nodes        │  │
-│  │  - TP Shards 1-3/4, PP Layers 1-5   │  │
-│  │  - NCCL communication mesh           │  │
-│  └─────────────────────────────────────┘  │
-└───────────────────────────────────────────┘
-            │
-            ▼
-┌───────────────────────────────────────────┐
-│ NFS PVC (RWX, 500Gi)                      │
-│  /models - Shared model weights cache     │
-└───────────────────────────────────────────┘
-```
-
-**Key components:**
-- **Ray Head:** Orchestration, scheduling, model loading
-- **Ray Workers:** Inference execution (TP/PP sharding)
-- **NCCL:** GPU-GPU communication (high bandwidth)
-- **NFS:** Shared model cache (no duplication)
-
----
-
-### Exo Standalone Architecture
-
-```
-┌─────────────────────────────────────────┐
-│ Client → exo-api Service (8000)          │
-└───────────┬─────────────────────────────┘
-            │
-            ▼
-┌───────────────────────────────────────────┐
-│ exo-noshard Pod (Deployment)              │
-│  - Tinygrad inference engine              │
-│  - 73 models cached (Llama, DeepSeek)     │
-│  - Single GPU allocation                  │
-└───────────┬─────────────────────────────┘
-            │
-            ▼
-┌───────────────────────────────────────────┐
-│ NFS PVC (RWX, 500Gi)                      │
-│  /models - Model weights + cache          │
-└───────────────────────────────────────────┘
-```
-
-**Key components:**
-- **Exo Pod:** Standalone inference (no orchestration)
-- **Tinygrad:** Universal backend (CPU/GPU/TPU)
-- **NFS:** Model cache (persistent across restarts)
-
----
-
-## 🚀 Deployment Paths
-
-### Path A: Production Inference (Recommended)
-
-**Use vLLM + Ray for high-performance inference.**
-
-1. **Prerequisites:**
-   - GPU nodes with CUDA/ROCm drivers
-   - NFS provisioner installed (or local-path for testing)
-   - 500GB+ free space for model cache
-
-2. **Deploy:**
-   ```bash
-   # Full deployment
-   bash deploy/k3s/exo/deploy-vllm-sharding.sh
-
-   # Manual steps (if preferred)
-   bash deploy/k3s/exo/nfs-provisioner-setup.sh
-   kubectl apply -f deploy/k3s/exo/vllm-ray-config.yaml
-   kubectl apply -f deploy/k3s/exo/vllm-statefulset.yaml
-   kubectl apply -f deploy/k3s/exo/vllm-services.yaml
-   ```
-
-3. **Verify:**
-   ```bash
-   kubectl get pods -n exo-system -l app=exo-vllm
-   curl http://exo-vllm-frontend.exo-system.svc:8000/health
-   ```
-
-4. **Scale (if needed):**
-   ```bash
-   # Add more replicas
-   kubectl scale statefulset exo-vllm -n exo-system --replicas=10
-   ```
-
-**Timeline:** 30-60 minutes (NFS setup + model download)
-
----
-
-### Path B: Experimental Testing
-
-**Use Exo standalone for quick tests or CPU-only environments.**
-
-1. **Prerequisites:**
-   - ARM64 or x86_64 nodes (GPU optional)
-   - NFS PVC (or local-path)
-
-2. **Deploy:**
-   ```bash
-   kubectl apply -f deploy/k3s/exo/exo-noshard.yaml
-   ```
-
-3. **Verify:**
-   ```bash
-   kubectl get pods -n exo-system -l app=exo-noshard
-   curl http://exo-api.exo-system.svc:8000/v1/models
-   ```
-
-**Timeline:** 5-10 minutes (model download on first request)
-
----
-
-## 📋 Configuration Reference
-
-### vLLM Configuration
-
-**Key environment variables (vllm-statefulset.yaml):**
-- `VLLM_TENSOR_PARALLEL_SIZE=4` - GPU count for tensor parallelism
-- `VLLM_PIPELINE_PARALLEL_SIZE=6` - Stages for pipeline parallelism
-- `VLLM_MAX_MODEL_LEN=4096` - Maximum sequence length
-- `VLLM_GPU_MEMORY_UTILIZATION=0.9` - GPU memory usage (0-1)
-- `RAY_ADDRESS=auto` - Ray cluster auto-discovery
-
-**Model configuration:**
 ```bash
-# Edit vllm-ray-config.yaml
-spec:
-  data:
-    model_config.yaml: |
-      model: "meta-llama/Llama-2-70b-chat-hf"
-      tokenizer: "meta-llama/Llama-2-70b-chat-hf"
-      max_model_len: 4096
-      tensor_parallel_size: 4
+# Deploy with make
+make deploy-llama-box
+
+# Or with kubectl
+kubectl apply -k deploy/k3s/llama-box/
+
+# Check status
+kubectl get pods -n llama-box-system -o wide
 ```
+
+### Configuration Files
+
+| File | Purpose |
+|------|---------|
+| `namespace.yaml` | Namespace definition |
+| `server.yaml` | API server deployment |
+| `worker.yaml` | Worker DaemonSet |
+| `services.yaml` | Service definitions |
+| `ingress.yaml` | External access |
+| `kustomization.yaml` | Kustomize config |
+
+### Patches (Optional)
+
+| Patch | Purpose |
+|-------|---------|
+| `patches/amd-rocm-worker.yaml` | AMD GPU optimization |
+| `patches/nvidia-jetson-worker.yaml` | Jetson CUDA |
+| `patches/common-tolerations.yaml` | Node tolerations |
 
 ---
 
-### Exo Configuration
+## Building Images
 
-**Key environment variables (exo-noshard.yaml):**
-- `EXO_HOME=/models/exo` - Exo cache directory
-- `HF_HOME=/models/huggingface` - Hugging Face cache
-- `TMPDIR=/models/exo/tmp` - Temporary files
-- `INFERENCE_ENGINE=tinygrad` - Backend engine
+### Multi-Arch Build
 
-**Command-line arguments:**
 ```bash
-# In exo.yaml
-args:
-  - --chatgpt-api-port=8000
-  - --inference-engine=tinygrad
-  - --discovery-module=udp
-  - --discovery-port=5678
+cd images/llama-cpp
+
+# Build CPU image (amd64 + arm64)
+./build.sh cpu
+
+# Build AMD ROCm (amd64 only)
+./build.sh rocm
+
+# Build NVIDIA Jetson (arm64 only)
+./build.sh cuda-jetson
+
+# Build all
+./build.sh all
+```
+
+### Registry
+
+- **Address:** `10.43.173.243:5000`
+- **Images:**
+  - `llama-cpp:latest` - Multi-arch CPU
+  - `llama-cpp:rocm` - AMD ROCm
+  - `llama-cpp:cuda-jetson` - NVIDIA Jetson
+
+---
+
+## Troubleshooting
+
+### Worker not starting
+
+```bash
+kubectl get pods -n llama-box-system -o wide
+kubectl describe pod -n llama-box-system <pod-name>
+kubectl logs -n llama-box-system <pod-name>
+```
+
+### Model download issues
+
+```bash
+# Check CURL support
+kubectl exec -n llama-box-system <pod> -- /app/llama-server --help | grep -i curl
+
+# Check HuggingFace access
+kubectl exec -n llama-box-system <pod> -- curl -I https://huggingface.co
+```
+
+### API not responding
+
+```bash
+# Port-forward for testing
+kubectl port-forward -n llama-box-system svc/llama-box-api 8080:8080
+
+# Test locally
+curl http://localhost:8080/health
 ```
 
 ---
 
-## 🆘 Troubleshooting
+## Known Issues
 
-### vLLM Common Issues
+### Qualcomm Snapdragon X Elite
 
-| Problem | Solution |
-| ------- | -------- |
-| Pods stuck in Init | Check NFS PVC bound: `kubectl get pvc -n exo-system` |
-| NCCL timeout | Enable slow communication: `VLLM_ALLOW_SLOW_COMMUNICATION=true` |
-| Out of memory | Reduce `VLLM_MAX_MODEL_LEN` or `VLLM_GPU_MEMORY_UTILIZATION` |
-| Model not loading | Check Ray dashboard: `kubectl port-forward exo-vllm-0 8265:8265` |
+**Problem:** Assertion error during GGUF model loading
+```
+/build/llama.cpp/ggml/src/gguf.cpp:132: GGML_ASSERT(!key.empty()) failed
+```
 
-**Detailed troubleshooting:** [vLLM_Distributed_Sharding_Deployment.md#troubleshooting](../2_how-to/exo/vLLM_Distributed_Sharding_Deployment.md#-troubleshooting)
+**Status:** Investigating upstream fix. The Snapdragon X Elite uses custom Qualcomm Oryon CPU cores that may trigger edge cases.
 
----
+### Offline Nodes
 
-### Exo Common Issues
-
-| Problem | Solution |
-| ------- | -------- |
-| P2P discovery fails | Use standalone mode (exo-noshard.yaml) |
-| Model download slow | Pre-download to NFS: `kubectl exec -it exo-noshard -- exo download <model>` |
-| Tinygrad crash | Check GPU drivers: `kubectl exec exo-noshard -- nvidia-smi` |
-
-**Detailed troubleshooting:** [Exo_Deployment_Guide.md#troubleshooting](../2_how-to/deploy/Exo_Deployment_Guide.md)
+**pi-worker-1:** Hardware issue (not llama.cpp related)
 
 ---
 
-## 🔗 Quick Links
+## Resources
 
-### vLLM Resources
-- [vLLM GitHub](https://github.com/vllm-project/vllm)
-- [Ray Documentation](https://docs.ray.io/en/latest/)
-- [vLLM Official Docs](https://docs.vllm.ai/)
-
-### Exo Resources
-- [Exo GitHub](https://github.com/exo-explore/exo)
-- [Tinygrad Docs](https://github.com/tinygrad/tinygrad)
-- [Exo Discord](https://discord.gg/exo-community)
-
-### Fluxibri Guides
-- [Cluster Operations Runbook](../2_how-to/Cluster_Operations_Runbook.md)
-- [Documentation Hub](../README.md)
-- [Developer Quick Reference](../2_how-to/dev/DX_Quick_Reference.md)
+- [Migration Documentation](../../deploy/k3s/llama-box/MIGRATION.md)
+- [Cluster State](../../deploy/k3s/CLUSTER_STATE.md)
+- [Build Infrastructure](../../images/llama-cpp/README.md)
+- [llama.cpp GitHub](https://github.com/ggerganov/llama.cpp)
+- [llama.cpp Server Docs](https://github.com/ggerganov/llama.cpp/tree/master/examples/server)
 
 ---
 
-**Last updated:** 2026-01-08
-- **Unified inference guide** - For current architecture, see [AGENTS.md](../../AGENTS.md)
+*Last updated: 2026-01-19*

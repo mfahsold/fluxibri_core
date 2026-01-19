@@ -40,12 +40,12 @@ Build an optimized local cluster for AI inference and applications with:
 - **Sustainable AI:** Minimize energy consumption, maximize hardware utilization
 - **Responsible AI:** Local-first privacy, GDPR compliance, transparent operations
 
-**LLM Inference Stack (Januar 2026):**
-- Migration von EXO zu **llama.cpp** abgeschlossen (EXO v0.3.0+ ist MLX-only/Apple Silicon)
-- **llama.cpp Server** (Deployment) - OpenAI-kompatible API
-- **llama.cpp Workers** (DaemonSet) - RPC-basierte Tensor-Berechnung auf GPU-Nodes
+**LLM Inference Stack (January 2026):**
+- Migration from EXO to **llama.cpp** completed (EXO v0.3.0+ is MLX-only/Apple Silicon)
+- **llama.cpp Server** (Deployment) - OpenAI-compatible API
+- **llama.cpp Workers** (DaemonSet) - RPC-based tensor computation on GPU nodes
 - **Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
-- Siehe `deploy/k3s/llama-box/MIGRATION.md` fuer Details
+- See `deploy/k3s/llama-box/MIGRATION.md` for details
 
 **Cloud GPU Integration:**
 - Using `cgpu` (https://github.com/thedataincubator/cgpu) for cloud GPU access
@@ -250,7 +250,7 @@ Core Infrastructure:
   local-path-prov → Dynamic PV provisioning
 
 LLM Inference (llama.cpp Stack):
-  llama-box-server → OpenAI-kompatible API (llama-box-system namespace)
+  llama-box-server → OpenAI-compatible API (llama-box-system namespace)
   llama-box-worker → RPC Worker DaemonSet auf GPU-Nodes (AMD ROCm, NVIDIA CUDA)
   Multi-arch Images → amd64 + arm64 via Docker Buildx Bake
 
@@ -300,30 +300,30 @@ Customer Projects:
 - **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`
 - **AI Integration:** MCP servers operational (filesystem, fetch, git, searxng, sqlite, router)
 
-**llama.cpp Distributed Inference (Januar 2026):**
+**llama.cpp Distributed Inference (January 2026):**
 
-- **Status:** ✅ **AKTIV** - Migration von EXO zu llama.cpp abgeschlossen
-- **Grund fuer Migration:** EXO v0.3.0+ ist MLX-only (Apple Silicon), nicht kompatibel mit unserem Cluster
-- **Architektur:**
-  - `llama-box-server` (Deployment) - OpenAI-kompatible API, zentraler Coordinator
-  - `llama-box-worker` (DaemonSet) - RPC-basierte Tensor-Berechnung auf GPU-Nodes
-- **Verfuegbare Manifests:** `deploy/k3s/llama-box/`
+- **Status:** ✅ **ACTIVE** - Migration from EXO to llama.cpp completed
+- **Reason for Migration:** EXO v0.3.0+ is MLX-only (Apple Silicon), incompatible with our cluster
+- **Architecture:**
+  - `llama-box-server` (Deployment) - OpenAI-compatible API, central coordinator
+  - `llama-box-worker` (DaemonSet) - RPC-based tensor computation on GPU nodes
+- **Available Manifests:** `deploy/k3s/llama-box/`
   - `server.yaml` - API Server Deployment
   - `worker.yaml` - RPC Worker DaemonSet
-  - `services.yaml` - ClusterIP und NodePort Services
+  - `services.yaml` - ClusterIP and NodePort Services
   - `ingress.yaml` - Traefik Ingress
-  - `patches/amd-rocm-worker.yaml` - AMD ROCm Optimierung
-  - `patches/common-tolerations.yaml` - GPU/Control-Plane Tolerations
+  - `patches/amd-rocm-worker.yaml` - AMD ROCm optimization
+  - `patches/common-tolerations.yaml` - GPU/Control-Plane tolerations
 - **Build Assets:** `images/llama-cpp/`
-  - `Dockerfile` - Base Image (CPU)
-  - `Dockerfile.rocm` - AMD ROCm Image
-  - `Dockerfile.cuda` - NVIDIA CUDA Image
-  - `build.hcl` - Docker Buildx Bake Konfiguration
-  - `build.sh` - Build-Script
-- **Bekannte Einschraenkungen:**
-  - ARM64-Bug in llama.cpp (Issue #13891) - temporaer nodeSelector auf amd64
-  - Betrifft: Jetson, Raspberry Pi, Snapdragon Nodes
-- **Dokumentation:** Siehe `deploy/k3s/llama-box/MIGRATION.md` fuer vollstaendige Details
+  - `Dockerfile` - Base image (CPU)
+  - `Dockerfile.rocm` - AMD ROCm image
+  - `Dockerfile.cuda` - NVIDIA CUDA image
+  - `build.hcl` - Docker Buildx Bake configuration
+  - `build.sh` - Build script
+- **Known Limitations:**
+  - ARM64 bug in llama.cpp (Issue #13891) - temporarily nodeSelector set to amd64
+  - Affects: Jetson, Raspberry Pi, Snapdragon nodes
+- **Documentation:** See `deploy/k3s/llama-box/MIGRATION.md` for complete details
 
 ---
 

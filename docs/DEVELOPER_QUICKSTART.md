@@ -1,25 +1,25 @@
 # Fluxibri Developer Quickstart
 
-Kurzanleitung fuer neue Entwickler zum Einstieg in das Multi-Arch Build-System.
+Quick guide for new developers to get started with the multi-arch build system.
 
-## Voraussetzungen
+## Prerequisites
 
-### Erforderlich
+### Required
 
-| Tool | Mindestversion | Pruefung |
-|------|---------------|----------|
+| Tool | Min Version | Check |
+|------|-------------|-------|
 | Docker | 24.0+ | `docker --version` |
 | Docker Buildx | 0.11+ | `docker buildx version` |
-| curl | beliebig | `curl --version` |
+| curl | any | `curl --version` |
 
-### Optional (fuer Cluster-Deployment)
+### Optional (for cluster deployment)
 
-| Tool | Zweck | Pruefung |
-|------|-------|----------|
-| kubectl | Kubernetes-Zugriff | `kubectl version --client` |
-| Cluster-Zugang | kubeconfig konfiguriert | `kubectl cluster-info` |
+| Tool | Purpose | Check |
+|------|---------|-------|
+| kubectl | Kubernetes access | `kubectl version --client` |
+| Cluster access | kubeconfig configured | `kubectl cluster-info` |
 
-### Installation (falls fehlend)
+### Installation (if missing)
 
 ```bash
 # Docker (Ubuntu/Debian)
@@ -33,144 +33,159 @@ sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
 
 ---
 
-## Schnellstart in 3 Schritten
+## Quickstart in 3 Steps
 
-### 1. Repository klonen und Umgebung einrichten
+### 1. Clone repository and set up environment
 
 ```bash
 git clone <repo-url> fluxibri_core
 cd fluxibri_core
 
-# Automatische Einrichtung der Build-Umgebung
+# Automatic build environment setup
 make dev-setup
 ```
 
-Das `dev-setup` Target:
-- Prueft Docker und buildx Verfuegbarkeit
-- Erstellt einen Multi-Arch Builder (`insecure-multiarch`)
-- Testet die Registry-Erreichbarkeit
-- Prueft die Cluster-Konnektivitaet
+The `dev-setup` target:
+- Checks Docker and buildx availability
+- Creates a multi-arch builder (`insecure-multiarch`)
+- Tests registry reachability
+- Checks cluster connectivity
 
-### 2. Umgebung verifizieren
+### 2. Verify environment
 
 ```bash
 make dev-check
 ```
 
-Erwartete Ausgabe bei korrekter Einrichtung:
+Expected output when correctly configured:
 ```
-Fluxibri Build-Umgebung Check
-------------------------------
+Fluxibri Build Environment Check
+---------------------------------
 Docker:     OK (Docker version 27.x.x)
 Buildx:     OK (v0.19.x)
 Builder:    OK (insecure-multiarch: linux/amd64 linux/arm64)
 Registry:   OK (192.168.1.12:30500)
 kubectl:    OK (context: default)
 
-Alles bereit fuer Multi-Arch Builds!
+Ready for multi-arch builds!
 ```
 
-### 3. Ersten Build ausfuehren
+### 3. Run first build
 
 ```bash
-# Einzelnen MCP-Server bauen
+# Build single MCP server
 make build-mcp-filesystem
 
-# Oder alle MCP-Server auf einmal
+# Or build all MCP servers at once
 make build-mcp-all
 ```
 
 ---
 
-## LLM Inference mit llama.cpp
+## LLM Inference with llama.cpp
 
-Die LLM Inference basiert auf **llama.cpp** (migriert von EXO im Januar 2026).
+**Status: PRODUCTION** - 7/8 worker nodes operational (January 2026).
 
-### Architektur
+### Architecture
 
-- **llama-box-server** (Deployment) - OpenAI-kompatible API
-- **llama-box-worker** (DaemonSet) - RPC Worker auf GPU-Nodes
+- **llama-box-worker** (DaemonSet) - Independent servers on each node
+- Each worker runs llama-server with OpenAI-compatible API on port 50051
+- Models downloaded automatically from HuggingFace
 
 ### Deployment
 
 ```bash
-# LLM Stack deployen
+# Deploy LLM stack
 make deploy-llama-box
 
-# Oder direkt mit kubectl
-kubectl apply -k deploy/k3s/llama-box/
+# Check status
+kubectl get pods -n llama-box-system -o wide
 ```
 
-### API testen
+### Test API
 
 ```bash
-# Health-Check
-curl http://llama-box-server.llama-box-system.svc.cluster.local:8080/health
-
-# Chat Completion
-curl -X POST http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+# Any worker node (direct access via host network)
+curl -X POST http://192.168.1.16:50051/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello!"}]}'
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
-### llama.cpp Images bauen
+### Worker Nodes
+
+| Node | IP | Status |
+|------|-----|--------|
+| codeai-fluxibriserver | 192.168.1.16:50051 | Running |
+| codeai-worker-amd64 | 192.168.1.37:50051 | Running |
+| codeaijetson-desktop | 192.168.1.15:50051 | Running |
+| raspillm8850 | 192.168.1.12:50051 | Running |
+
+### Python Usage
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://192.168.1.16:50051/v1", api_key="x")
+response = client.chat.completions.create(
+    model="qwen",
+    messages=[{"role": "user", "content": "Hello!"}]
+)
+print(response.choices[0].message.content)
+```
+
+### Build llama.cpp Images
 
 ```bash
-# Multi-arch Images bauen (AMD64 + ARM64)
 cd images/llama-cpp
-./build.sh
-
-# Verfuegbare Dockerfiles:
-# - Dockerfile       (CPU)
-# - Dockerfile.rocm  (AMD ROCm)
-# - Dockerfile.cuda  (NVIDIA CUDA)
+./build.sh cpu        # Multi-arch (amd64 + arm64)
+./build.sh rocm       # AMD ROCm
+./build.sh cuda-jetson # NVIDIA Jetson
 ```
 
-Siehe `deploy/k3s/llama-box/MIGRATION.md` fuer vollstaendige Details.
+See `deploy/k3s/llama-box/MIGRATION.md` for complete details.
 
 ---
 
-## Build-Konfiguration
+## Build Configuration
 
-### Umgebungsvariablen
+### Environment Variables
 
-Diese Variablen koennen ueberschrieben werden:
+These variables can be overridden:
 
-| Variable | Standard | Beschreibung |
-|----------|----------|--------------|
-| `DEV_REGISTRY_ENDPOINT` | `192.168.1.12:30500` | Registry NodePort-Adresse |
-| `DEV_BUILDER` | `insecure-multiarch` | Name des buildx Builders |
-| `MCP_REGISTRY` | `registry.registry.svc.cluster.local:5000` | Registry fuer MCP-Images |
-| `MCP_NAMESPACE` | `fluxibri` | Image-Namespace in Registry |
-| `MCP_VERSION` | `latest` | Image-Tag |
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DEV_REGISTRY_ENDPOINT` | `192.168.1.12:30500` | Registry NodePort address |
+| `DEV_BUILDER` | `insecure-multiarch` | Name of buildx builder |
+| `MCP_REGISTRY` | `registry.registry.svc.cluster.local:5000` | Registry for MCP images |
+| `MCP_NAMESPACE` | `fluxibri` | Image namespace in registry |
+| `MCP_VERSION` | `latest` | Image tag |
 
-### Beispiel: Andere Registry verwenden
+### Example: Use different registry
 
 ```bash
-# Lokale Registry auf anderem Port
+# Local registry on different port
 DEV_REGISTRY_ENDPOINT=localhost:5000 make dev-check
 
-# Build mit anderem Tag
+# Build with different tag
 MCP_VERSION=v1.2.3 make build-mcp-all
 ```
 
 ---
 
-## Haeufige Probleme und Loesungen
+## Common Issues and Solutions
 
-### Problem: "Builder nicht gefunden"
+### Issue: "Builder not found"
 
 **Symptom:**
 ```
-Builder:    FEHLT - fuehre 'make dev-setup' aus
+Builder:    MISSING - run 'make dev-setup'
 ```
 
-**Loesung:**
+**Solution:**
 ```bash
-# Builder neu erstellen
+# Recreate builder
 make dev-setup
 
-# Oder manuell:
+# Or manually:
 docker buildx create --name insecure-multiarch \
   --driver docker-container \
   --driver-opt network=host \
@@ -181,113 +196,113 @@ docker buildx inspect insecure-multiarch --bootstrap
 
 ---
 
-### Problem: "Registry nicht erreichbar"
+### Issue: "Registry not reachable"
 
 **Symptom:**
 ```
-Registry:   NICHT ERREICHBAR
+Registry:   NOT REACHABLE
 ```
 
-**Moegliche Ursachen und Loesungen:**
+**Possible causes and solutions:**
 
-1. **Cluster nicht gestartet:**
+1. **Cluster not started:**
    ```bash
-   # K3s Status pruefen
+   # Check K3s status
    sudo systemctl status k3s
 
-   # Registry-Pod pruefen
+   # Check registry pod
    kubectl get pods -n registry
    ```
 
-2. **Firewall blockiert NodePort:**
+2. **Firewall blocking NodePort:**
    ```bash
-   # Port 30500 freigeben
+   # Allow port 30500
    sudo ufw allow 30500/tcp
    ```
 
-3. **Falsche IP-Adresse:**
+3. **Wrong IP address:**
    ```bash
-   # Aktuelle Cluster-IPs ermitteln
+   # Get current cluster IPs
    kubectl get nodes -o wide
 
-   # Registry-Endpoint anpassen
-   DEV_REGISTRY_ENDPOINT=<NEUE_IP>:30500 make dev-check
+   # Adjust registry endpoint
+   DEV_REGISTRY_ENDPOINT=<NEW_IP>:30500 make dev-check
    ```
 
-4. **Port-Forwarding als Workaround:**
+4. **Port forwarding as workaround:**
    ```bash
-   # In separatem Terminal:
+   # In separate terminal:
    kubectl port-forward -n registry svc/registry 5000:5000
 
-   # Dann mit localhost testen:
+   # Then test with localhost:
    DEV_REGISTRY_ENDPOINT=localhost:5000 make dev-check
    ```
 
 ---
 
-### Problem: "Push schlaegt fehl (TLS/HTTP)"
+### Issue: "Push fails (TLS/HTTP)"
 
 **Symptom:**
 ```
 error pushing to registry: server gave HTTP response to HTTPS client
 ```
 
-**Loesung:**
+**Solution:**
 
-Die `buildkitd.concrete.toml` muss alle Registry-Endpunkte als HTTP markieren:
+The `buildkitd.concrete.toml` must mark all registry endpoints as HTTP:
 
 ```bash
-# Pruefen ob Konfiguration existiert
+# Check if config exists
 cat buildkitd.concrete.toml
 
-# Falls nicht vorhanden, aus Template erstellen:
+# If missing, create from template:
 cp buildkitd.toml buildkitd.concrete.toml
-# Dann IPs aus deploy/k3s/CLUSTER_STATE.md eintragen
+# Then add IPs from deploy/k3s/CLUSTER_STATE.md
 ```
 
 ---
 
-### Problem: "Plattform nicht unterstuetzt"
+### Issue: "Platform not supported"
 
 **Symptom:**
 ```
 ERROR: Multi-platform build is not supported
 ```
 
-**Loesung:**
+**Solution:**
 
-QEMU fuer Cross-Platform-Builds einrichten:
+Set up QEMU for cross-platform builds:
 ```bash
-# QEMU binfmt Handler installieren
+# Install QEMU binfmt handlers
 docker run --privileged --rm tonistiigi/binfmt --install all
 
-# Builder neu erstellen mit Bootstrap
+# Recreate builder with bootstrap
 docker buildx rm insecure-multiarch || true
 make dev-setup
 ```
 
 ---
 
-### Problem: "Build haengt bei Registry-Push"
+### Issue: "Build hangs at registry push"
 
-**Symptom:** Build bleibt bei "pushing layers" haengen
+**Symptom:** Build stalls at "pushing layers"
 
-**Loesungen:**
+**Solutions:**
 
-1. **Netzwerk-Timeout erhoehen:**
+1. **Increase network timeout:**
    ```bash
-   # In buildkitd.concrete.toml hinzufuegen:
+   # Add to buildkitd.concrete.toml:
    [registry."192.168.1.12:30500"]
      http = true
      insecure = true
    ```
 
-2. **Builder-Cache leeren:**
+2. **Clear builder cache:**
    ```bash
    docker buildx prune -f
    ```
 
-3. **Builder neu erstellen:**
+3. **Recreate builder:**
    ```bash
    docker buildx rm insecure-multiarch
    make dev-setup
@@ -295,74 +310,75 @@ make dev-setup
 
 ---
 
-## Diagnose-Befehle
+## Diagnostic Commands
 
 ```bash
-# Schnelle Statusuebersicht
+# Quick status overview
 make dev-check
 
-# Detaillierte Registry-Diagnose
+# Detailed registry diagnostics
 make dev-registry-check
 
-# Builder-Details anzeigen
+# Show builder details
 make dev-builder-check
 
-# Vollstaendiger Konnektivitaetstest
+# Full connectivity test
 make dev-connectivity-test
 
-# Cluster-weiter Health-Check
+# Cluster-wide health check
 ./scripts/ops/cluster-doctor.sh
 ```
 
 ---
 
-## Architektur-Uebersicht
+## Architecture Overview
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│  Entwickler-Maschine                                            │
-│  ┌───────────────┐    ┌──────────────────────────────────────┐ │
-│  │ make dev-setup│───>│ Docker Buildx (insecure-multiarch)   │ │
-│  └───────────────┘    │   - linux/amd64                      │ │
-│                       │   - linux/arm64                      │ │
-│                       └──────────────┬───────────────────────┘ │
-└──────────────────────────────────────┼─────────────────────────┘
-                                       │ Push via NodePort :30500
++------------------------------------------------------------------+
+|  Developer Machine                                                |
+|  +---------------+    +----------------------------------------+ |
+|  | make dev-setup|--->| Docker Buildx (insecure-multiarch)     | |
+|  +---------------+    |   - linux/amd64                        | |
+|                       |   - linux/arm64                        | |
+|                       +-------------------+--------------------+ |
++--------------------------------------|---------------------------+
+                                       | Push via NodePort :30500
                                        v
-┌─────────────────────────────────────────────────────────────────┐
-│  K3s Cluster                                                    │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │ Registry (namespace: registry)                            │  │
-│  │   ClusterIP: 10.43.x.x:5000                              │  │
-│  │   NodePort:  <NODE_IP>:30500                             │  │
-│  └──────────────────────────────────────────────────────────┘  │
-│                              │                                  │
-│                              v                                  │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐            │
-│  │ AMD64 Node  │  │ ARM64 Node  │  │ ARM64 Node  │            │
-│  │ (x86_64)    │  │ (aarch64)   │  │ (aarch64)   │            │
-│  └─────────────┘  └─────────────┘  └─────────────┘            │
-└─────────────────────────────────────────────────────────────────┘
++------------------------------------------------------------------+
+|  K3s Cluster                                                      |
+|  +------------------------------------------------------------+  |
+|  | Registry (namespace: registry)                              |  |
+|  |   ClusterIP: 10.43.x.x:5000                                |  |
+|  |   NodePort:  <NODE_IP>:30500                               |  |
+|  +------------------------------------------------------------+  |
+|                              |                                    |
+|                              v                                    |
+|  +-------------+  +-------------+  +-------------+              |
+|  | AMD64 Node  |  | ARM64 Node  |  | ARM64 Node  |              |
+|  | (x86_64)    |  | (aarch64)   |  | (aarch64)   |              |
+|  +-------------+  +-------------+  +-------------+              |
++------------------------------------------------------------------+
 ```
 
 ---
 
-## Weitere Ressourcen
+## Additional Resources
 
 - [Build and Distribution Architecture](4_explanation/architecture/Build_And_Distribution_Architecture.md)
 - [Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)
 - [Tekton CI/CD](../deploy/ci/tekton/README.md)
+- [LLM API Usage](2_how-to/dev/LLM_API_USAGE.md)
 
 ---
 
-## Schnellreferenz
+## Quick Reference
 
-| Befehl | Beschreibung |
-|--------|--------------|
-| `make dev-setup` | Vollstaendige Einrichtung |
-| `make dev-check` | Status pruefen |
-| `make build-mcp-all` | Alle MCP-Server bauen |
-| `make build-mcp-filesystem` | Einzelnen Server bauen |
-| `make mcp-smoke` | MCP Smoke-Tests |
-| `make dev-registry-check` | Registry diagnostizieren |
-| `make dev-builder-check` | Builder-Details |
+| Command | Description |
+|---------|-------------|
+| `make dev-setup` | Full environment setup |
+| `make dev-check` | Check status |
+| `make build-mcp-all` | Build all MCP servers |
+| `make build-mcp-filesystem` | Build single server |
+| `make mcp-smoke` | MCP smoke tests |
+| `make dev-registry-check` | Diagnose registry |
+| `make dev-builder-check` | Builder details |

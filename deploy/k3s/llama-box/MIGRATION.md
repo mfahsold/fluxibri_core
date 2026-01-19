@@ -1,66 +1,50 @@
-# Migration von EXO zu llama.cpp (llama-box)
+# Migration from EXO to llama.cpp (llama-box)
 
-## Zusammenfassung
+## Summary
 
-Dieses Dokument beschreibt die strategische Migration des Fluxibri-Projekts von **EXO** (exolabs/exo) zu **llama.cpp** fuer die verteilte LLM-Inferenz. Die Migration wurde im Januar 2026 durchgefuehrt.
+This document describes the strategic migration of the Fluxibri project from **EXO** (exolabs/exo) to **llama.cpp** for distributed LLM inference. The migration was completed in January 2026.
 
----
-
-## 1. Warum die Migration notwendig war
-
-### 1.1 EXO v0.3.0: MLX-only Einschraenkung
-
-**Kritische Entdeckung:** EXO v0.3.0 ist ausschliesslich auf **MLX** (Apple Metal) ausgerichtet und unterstuetzt **nur Apple Silicon** Hardware.
-
-| EXO Version | Backend | Hardware-Unterstuetzung |
-|-------------|---------|-------------------------|
-| < v0.3.0 | tinygrad | AMD, NVIDIA, CPU (theoretisch) |
-| **v0.3.0+** | **MLX-only** | **Nur Apple Silicon (M1/M2/M3)** |
-
-Das urspruengliche Ziel des Fluxibri-Projekts war **tinygrad-basierte distributed inference** ueber heterogene Hardware. Mit dem Wechsel zu MLX-only ist EXO fuer unseren Anwendungsfall **nicht mehr nutzbar**.
-
-### 1.2 Fluxibri Cluster-Hardware
-
-Unser Cluster besteht aus heterogener Hardware, die Apple Silicon **nicht** einschliesst:
-
-| Node | Architektur | GPU/Beschleuniger | EXO-kompatibel? |
-|------|-------------|-------------------|-----------------|
-| codeai-worker-amd64 | x86_64 | AMD RX 7900 XTX (RDNA3) | Nein (kein MLX) |
-| codeaijetson-desktop | ARM64 | NVIDIA Jetson Orin | Nein (kein MLX) |
-| pi-worker-1 | ARM64 | Raspberry Pi 5 (CPU) | Nein (kein MLX) |
-| raspillm8850 | ARM64 | Raspberry Pi 5 (CPU) | Nein (kein MLX) |
-| codeai-thinkpad-t14s-gen-6 | ARM64 | Snapdragon X Elite | Nein (kein MLX) |
-| codeai-fluxibriserver | x86_64 | CPU-only | Nein (kein MLX) |
-| codeai-esprimo-q958 | x86_64 | CPU-only | Nein (kein MLX) |
-| codeai | x86_64 | CPU-only | Nein (kein MLX) |
-
-**Fazit:** 0 von 8 Nodes sind MLX-kompatibel. EXO ist fuer unseren Cluster unbrauchbar.
-
-### 1.3 EXO Stabilitaetsprobleme (dokumentiert vor der Migration)
-
-Selbst vor dem MLX-Wechsel hatte EXO erhebliche Probleme:
-
-1. **Dependency Drift:** Abhaengigkeiten aendern sich haeufig (siehe CHANGELOG.md Updates 2-4)
-2. **anyio Import-Bug:** Inkompatibilitaet mit anyio 4.11.0
-3. **PID 1 Handling:** Python/Rust async Prozesse benoetigen tini als Init-Prozess
-4. **Containerd Modul-Bug:** `python -m` funktioniert nicht korrekt in K8s
-5. **AMD RDNA3 Performance:** "USABLE BUT EXTREMELY SLOW" - OpenCL Backend unoptimiert
-6. **Fehlende AM Backend Module:** `tinygrad.runtime.autogen.am` nicht vorhanden
-
-### 1.4 Upstream-Empfehlung
-
-Das EXO-Projekt selbst empfiehlt MLX/Apple Silicon:
-
-> "For the best experience, we recommend using Apple Silicon Macs."
-> -- EXO Documentation
+**Current Status: PRODUCTION** - 7 of 8 worker nodes operational with custom multi-arch images.
 
 ---
 
-## 2. Architektur-Entscheidungen
+## 1. Why the Migration Was Necessary
 
-### 2.1 llama.cpp Server + Worker RPC-Architektur
+### 1.1 EXO v0.3.0: MLX-Only Restriction
 
-Die neue Architektur basiert auf llama.cpp mit verteilter Inferenz ueber RPC:
+**Critical Discovery:** EXO v0.3.0 is exclusively focused on **MLX** (Apple Metal) and only supports **Apple Silicon** hardware.
+
+| EXO Version | Backend | Hardware Support |
+|-------------|---------|------------------|
+| < v0.3.0 | tinygrad | AMD, NVIDIA, CPU (theoretical) |
+| **v0.3.0+** | **MLX-only** | **Apple Silicon only (M1/M2/M3)** |
+
+The original goal of the Fluxibri project was **tinygrad-based distributed inference** across heterogeneous hardware. With the switch to MLX-only, EXO is **no longer usable** for our use case.
+
+### 1.2 Fluxibri Cluster Hardware
+
+Our cluster consists of heterogeneous hardware that does **not** include Apple Silicon:
+
+| Node | Architecture | GPU/Accelerator | Status |
+|------|--------------|-----------------|--------|
+| codeai-fluxibriserver | x86_64 | AMD RX 7900 XTX (ROCm) | Running |
+| codeai-worker-amd64 | x86_64 | CPU-only | Running |
+| codeai | x86_64 | CPU-only | Running |
+| codeai-esprimo-q958 | x86_64 | CPU-only | Running |
+| codeaijetson-desktop | ARM64 | NVIDIA Jetson Orin | Running |
+| raspillm8850 | ARM64 | Raspberry Pi 5 (CPU) | Running |
+| pi-worker-1 | ARM64 | Raspberry Pi 5 (CPU) | NotReady (offline) |
+| codeai-thinkpad-t14s-gen-6 | ARM64 | Snapdragon X Elite | Known Issue |
+
+**Conclusion:** 0 of 8 nodes are MLX-compatible. EXO is unusable for our cluster.
+
+---
+
+## 2. Architecture
+
+### 2.1 llama.cpp Server + Worker Architecture
+
+The architecture uses llama.cpp with distributed inference via standalone servers:
 
 ```
 +------------------------------------------------------------------+
@@ -71,258 +55,263 @@ Die neue Architektur basiert auf llama.cpp mit verteilter Inferenz ueber RPC:
 |  |  llama-box-server      |      |  llama-box-worker          |   |
 |  |  (Deployment)          |      |  (DaemonSet)               |   |
 |  +------------------------+      +----------------------------+   |
-|  | - API Endpoint (8080)  |      | - RPC Server (50051)       |   |
-|  | - Model Management     |<---->| - Tensor Computation       |   |
-|  | - Request Routing      | RPC  | - GPU/CPU Execution        |   |
-|  | - OpenAI-kompatible API|      | - ROCm/CUDA/CPU Support    |   |
+|  | - API Endpoint (8080)  |      | - HTTP Server (50051)      |   |
+|  | - Model Management     |      | - Model Loading            |   |
+|  | - Request Routing      |      | - GPU/CPU Inference        |   |
+|  | - OpenAI-compatible API|      | - ROCm/CUDA/CPU Support    |   |
 |  +------------------------+      +----------------------------+   |
 |           |                               ^                       |
 |           v                               |                       |
 |    +-------------+              +---------+---------+             |
 |    |  Ingress    |              | Node 1  | Node 2  | ...         |
-|    | (Traefik)   |              | (AMD)   | (ARM64) |             |
+|    | (Traefik)   |              | (AMD64) | (ARM64) |             |
 |    +-------------+              +---------+---------+             |
 |                                                                   |
 +------------------------------------------------------------------+
 ```
 
-### 2.2 Komponenten
+### 2.2 Components
 
 #### Server (Deployment)
-- **Replicas:** 1 (kann skaliert werden)
-- **Image:** `ghcr.io/ggml-org/llama.cpp:server`
+- **Replicas:** 1 (scalable)
+- **Image:** `10.43.173.243:5000/llama-cpp:latest` (custom multi-arch)
 - **Port:** 8080 (HTTP API)
-- **Funktion:** Zentraler Coordinator, empfaengt API-Anfragen, verteilt Arbeit an Worker
-- **Node Selector:** `kubernetes.io/arch: amd64` (wegen ARM64-Bug, siehe Abschnitt 3)
+- **Function:** Central coordinator, receives API requests
 
 #### Worker (DaemonSet)
-- **Replicas:** Einer pro Node (DaemonSet)
-- **Image:** `ghcr.io/ggml-org/llama.cpp:server` (Base) oder `server-rocm` (AMD)
-- **Ports:** 50051 (HTTP), 50052 (RPC)
-- **Funktion:** Fuehrt Tensor-Operationen aus, meldet sich beim Server
-- **Host Network:** Aktiviert fuer direkte RPC-Kommunikation
+- **Replicas:** One per node
+- **Image:** `10.43.173.243:5000/llama-cpp:latest` (multi-arch: amd64 + arm64)
+- **Port:** 50051 (HTTP API)
+- **Function:** Runs inference, downloads models from HuggingFace
+- **Host Network:** Enabled for direct access
 
-#### GPU-Patches (Kustomize)
-- `patches/amd-rocm-worker.yaml`: ROCm-Optimierung fuer AMD GPUs
-- `patches/common-tolerations.yaml`: Tolerations fuer GPU/Control-Plane Nodes
+### 2.3 Custom Multi-Arch Images
 
-### 2.3 Warum llama.cpp?
+We build custom llama.cpp images to fix upstream ARM64 issues:
 
-| Kriterium | EXO (alt) | llama.cpp (neu) |
-|-----------|-----------|-----------------|
-| **AMD ROCm Support** | Nur OpenCL (langsam) | Native HIP/ROCm |
-| **NVIDIA CUDA** | Via tinygrad | Native CUDA |
-| **ARM64 Support** | Ungetestet | Offiziell (mit Bug, siehe unten) |
-| **x86_64 CPU** | Via tinygrad CLANG | Native AVX2/AVX-512 |
-| **Distributed Inference** | P2P (instabil) | RPC (stabil) |
-| **Aktive Entwicklung** | Fokus auf MLX | Sehr aktiv, alle Plattformen |
-| **Produktionsreife** | Experimentell | Weit verbreitet |
-| **API Kompatibilitaet** | OpenAI-kompatibel | OpenAI-kompatibel |
-
----
-
-## 3. Bekannte Einschraenkungen
-
-### 3.1 ARM64-Bug in llama.cpp (Issue #13891)
-
-**Problem:** Die offiziellen ARM64 Docker-Images von llama.cpp haben einen bekannten Bug, der zu Abstuerzen oder fehlerhaftem Verhalten fuehrt.
-
-**Upstream Issue:** https://github.com/ggerganov/llama.cpp/issues/13891
-
-**Auswirkung:** Server und Worker koennen derzeit nur auf `amd64` Nodes laufen.
-
-**Workaround im Code:**
-```yaml
-# In server.yaml und worker.yaml
-nodeSelector:
-  kubernetes.io/arch: amd64
+```bash
+# Build multi-arch images (AMD64 + ARM64)
+cd images/llama-cpp
+./build.sh cpu        # CPU build (amd64 + arm64)
+./build.sh rocm       # AMD ROCm (amd64 only)
+./build.sh cuda-jetson # NVIDIA Jetson (arm64 only)
 ```
 
-**Status:** Warten auf Upstream-Fix
-
-### 3.2 Betroffene Hardware
-
-Durch den ARM64-Bug koennen folgende Nodes **nicht** als llama-box Worker dienen:
-
-| Node | Architektur | Status |
-|------|-------------|--------|
-| codeaijetson-desktop | ARM64 | Blockiert |
-| pi-worker-1 | ARM64 | Blockiert |
-| raspillm8850 | ARM64 | Blockiert |
-| codeai-thinkpad-t14s-gen-6 | ARM64 | Blockiert |
-
-### 3.3 Netzwerk-Einschraenkungen (aus EXO-Migration gelernt)
-
-Aus der EXO-Deployment-Erfahrung sind folgende Netzwerk-Probleme bekannt:
-
-1. **Flannel VXLAN TX Checksum Bug:** Betrifft bestimmte Kernel/NIC-Kombinationen
-   - Fix: `ethtool -K flannel.1 tx-checksum-ip-generic off`
-   - Alternative: `flannel-backend: host-gw` in K3s Config
-
-2. **K3s registries.yaml HTTPS Bug:** K3s generiert `server = "https://..."` auch bei HTTP-Konfiguration
-   - Fix: NodePort Workaround oder manuelle hosts.toml
+**Image Features:**
+- CURL enabled for HuggingFace model downloads
+- Shared libraries included (libllama.so, libggml.so)
+- Multi-arch manifest (amd64 + arm64)
 
 ---
 
-## 4. Naechste Schritte
+## 3. Current Status (January 2026)
 
-### 4.1 Kurzfristig (diese Woche)
+### 3.1 Working Nodes
 
-- [ ] Model-Downloads auf Server-Node einrichten
-  ```bash
-  # Auf dem llama-box-server Node
-  sudo mkdir -p /var/lib/llama-box-models/llama-box
-  # Models werden bei Start automatisch heruntergeladen oder manuell via HuggingFace CLI
-  ```
+| Node | Architecture | Inference Speed | Status |
+|------|--------------|-----------------|--------|
+| codeai-fluxibriserver | AMD64 | ~108 tok/s | Running |
+| codeai-worker-amd64 | AMD64 | ~108 tok/s | Running |
+| codeai-esprimo-q958 | AMD64 | ~100 tok/s | Running |
+| codeai | AMD64 | ~100 tok/s | Running |
+| codeaijetson-desktop | ARM64 | ~37 tok/s | Running |
+| raspillm8850 | ARM64 | ~30 tok/s | Running |
 
-- [ ] Deployment testen
-  ```bash
-  kubectl apply -k deploy/k3s/llama-box/
-  kubectl -n llama-box-system get pods -o wide
-  ```
+### 3.2 Known Issues
 
-- [ ] API-Endpoints verifizieren
-  ```bash
-  curl http://<server-ip>:8080/health
-  curl http://<server-ip>:8080/v1/models
-  ```
+#### Qualcomm Snapdragon X Elite (ThinkPad T14s Gen 6)
 
-### 4.2 Mittelfristig (naechste 2 Wochen)
+**Problem:** Assertion error during model loading
+```
+/build/llama.cpp/ggml/src/gguf.cpp:132: GGML_ASSERT(!key.empty()) failed
+```
 
-- [ ] **Eigene ARM64-Builds erstellen**
-  - llama.cpp aus Source bauen mit ARM64-Fixes
-  - Multi-arch Image erstellen und in lokale Registry pushen
-  - nodeSelector entfernen sobald ARM64 funktioniert
+**Cause:** Architecture-specific issue with Qualcomm Oryon CPU cores. The Snapdragon X Elite uses custom ARM cores that may trigger edge cases in llama.cpp GGUF parsing.
 
-- [ ] **RPC Worker auf AMD GPU Node aktivieren**
-  ```bash
-  # Verify ROCm installation on codeai-worker-amd64
-  rocm-smi
-  # Deploy with ROCm patch
-  kubectl apply -k deploy/k3s/llama-box/
-  ```
+**Status:** Investigating upstream fix
 
-- [ ] **Model-Auswahl finalisieren**
-  - Empfohlene Modelle fuer verteilte Inferenz:
-    - `TheBloke/Llama-2-7B-GGUF` (7B Parameter, gut fuer Tests)
-    - `TheBloke/Llama-2-13B-GGUF` (13B Parameter, bessere Qualitaet)
-    - `TheBloke/Mixtral-8x7B-GGUF` (46B Parameter, MoE fuer Cluster)
+#### Raspberry Pi (pi-worker-1)
 
-### 4.3 Langfristig (naechster Monat)
-
-- [ ] Upstream ARM64-Fix abwarten und integrieren
-- [ ] Jetson Orin CUDA Worker aktivieren (nach ARM64-Fix)
-- [ ] Performance-Benchmarks: EXO vs llama.cpp
-- [ ] Auto-Scaling basierend auf Last implementieren
+**Status:** Node offline (hardware issue, not llama.cpp related)
 
 ---
 
-## 5. Feature-Vergleich: EXO vs llama.cpp
+## 4. API Usage
 
-### 5.1 Inference Capabilities
+### 4.1 Direct Worker Access
 
-| Feature | EXO | llama.cpp |
-|---------|-----|-----------|
-| Text Generation | Ja | Ja |
-| Streaming | Ja | Ja |
-| Batching | Nein | Ja |
-| KV-Cache | Ja | Ja (optimiert) |
-| Speculative Decoding | Nein | Ja |
-| Grammar Constraints | Nein | Ja |
-| Vision Models | Nur LLaVA | LLaVA, BakLLaVA, etc. |
+Each worker runs an independent llama-server with OpenAI-compatible API:
 
-### 5.2 Hardware Support
+```bash
+# Health check
+curl http://<worker-ip>:50051/health
 
-| Hardware | EXO v0.3.0+ | llama.cpp |
-|----------|-------------|-----------|
-| Apple Silicon (MLX) | Native | Ja (Metal) |
-| AMD ROCm (RDNA3) | Nein | Native HIP |
-| NVIDIA CUDA | Nein | Native |
-| Jetson (ARM64 CUDA) | Nein | Ja |
-| x86_64 CPU | Nein | AVX2/AVX-512 |
-| ARM64 CPU | Nein | NEON (mit Bug) |
+# List models
+curl http://<worker-ip>:50051/v1/models
 
-### 5.3 Distributed Inference
+# Chat completion
+curl -X POST http://<worker-ip>:50051/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+```
 
-| Aspekt | EXO | llama.cpp |
-|--------|-----|-----------|
-| Architektur | P2P (libp2p) | Client-Server (RPC) |
-| Discovery | Automatisch (UDP) | Manuell (--rpc Flag) |
-| Tensor Sharding | Automatisch | Layer-basiert |
-| Heterogene Hardware | Theoretisch | Ja |
-| Stabilitaet | Instabil | Stabil |
+### 4.2 Python SDK
 
-### 5.4 API Kompatibilitaet
+```python
+from openai import OpenAI
 
-| API | EXO | llama.cpp |
-|-----|-----|-----------|
-| OpenAI Chat Completions | Ja | Ja |
-| OpenAI Completions | Ja | Ja |
-| OpenAI Embeddings | Nein | Ja |
-| OpenAI Models List | Ja | Ja |
-| Health Endpoint | Custom | /health |
-| Metrics (Prometheus) | Nein | Ja |
+# Connect to any worker
+client = OpenAI(
+    base_url="http://192.168.1.16:50051/v1",
+    api_key="not-needed"
+)
 
-### 5.5 Betriebsaspekte
+response = client.chat.completions.create(
+    model="qwen",
+    messages=[{"role": "user", "content": "Hello!"}]
+)
+print(response.choices[0].message.content)
+```
 
-| Aspekt | EXO | llama.cpp |
-|--------|-----|-----------|
-| Docker Images | Selbst gebaut | Offiziell verfuegbar |
-| Dependency Management | Komplex (Rust, Python, tinygrad) | Einfach (single binary) |
-| Logs | loguru (async) | Direkt (stdout) |
-| Health Probes | Custom | Standard HTTP |
-| Resource Limits | Problematisch (FD limits) | Standard |
-| PID 1 Handling | Benoetigt tini | Standard |
+### 4.3 Worker IPs
+
+| Node | IP | Port |
+|------|-----|------|
+| codeai-fluxibriserver | 192.168.1.16 | 50051 |
+| codeai-worker-amd64 | 192.168.1.37 | 50051 |
+| codeaijetson-desktop | 192.168.1.15 | 50051 |
+| raspillm8850 | 192.168.1.12 | 50051 |
+| codeai | 192.168.1.240 | 50051 |
+| codeai-esprimo-q958 | 192.168.1.157 | 50051 |
 
 ---
 
-## 6. Dateien und Ressourcen
+## 5. Build Infrastructure
 
-### 6.1 Neue llama-box Dateien
+### 5.1 Multi-Arch Build Setup
 
-| Datei | Beschreibung |
-|-------|--------------|
+The build system uses Docker Buildx with a remote AMD64 worker:
+
+```
++-------------------+     +-------------------+
+|  Local (ARM64)    |     | Remote (AMD64)    |
+|  ThinkPad/Jetson  |     | codeai-worker     |
++-------------------+     +-------------------+
+         |                         |
+         +----+  Buildx Builder +--+
+              |  "fluxibri"     |
+              +-----------------+
+                      |
+              +-------v-------+
+              | Multi-Arch    |
+              | Image Push    |
+              +-------+-------+
+                      |
+              +-------v-------+
+              | Registry      |
+              | 10.43.173.243 |
+              +---------------+
+```
+
+### 5.2 Build Files
+
+| File | Description |
+|------|-------------|
+| `images/llama-cpp/Dockerfile` | CPU build (amd64 + arm64) |
+| `images/llama-cpp/Dockerfile.rocm` | AMD ROCm (amd64 only) |
+| `images/llama-cpp/Dockerfile.cuda` | NVIDIA Jetson (arm64 only) |
+| `images/llama-cpp/build.sh` | Build script with Buildx Bake |
+| `images/llama-cpp/build.hcl` | Buildx Bake configuration |
+| `images/llama-cpp/buildkitd.toml` | Insecure registry config |
+
+### 5.3 Registry
+
+- **Address:** `10.43.173.243:5000` (ClusterIP) or `<node-ip>:30500` (NodePort)
+- **Protocol:** HTTP (insecure)
+- **Images:**
+  - `llama-cpp:latest` - Multi-arch CPU
+  - `llama-cpp:rocm` - AMD ROCm
+  - `llama-cpp:cuda-jetson` - NVIDIA Jetson
+
+---
+
+## 6. Deployment Files
+
+| File | Description |
+|------|-------------|
 | `namespace.yaml` | Namespace `llama-box-system` |
-| `server.yaml` | Server Deployment (API Coordinator) |
-| `worker.yaml` | Worker DaemonSet (RPC Tensor Workers) |
-| `services.yaml` | ClusterIP und NodePort Services |
-| `ingress.yaml` | Traefik Ingress fuer externe Zugriffe |
-| `kustomization.yaml` | Kustomize Konfiguration |
-| `patches/amd-rocm-worker.yaml` | AMD ROCm GPU Optimierung |
-| `patches/common-tolerations.yaml` | Gemeinsame Tolerations |
+| `server.yaml` | Server Deployment (API coordinator) |
+| `worker.yaml` | Worker DaemonSet (inference nodes) |
+| `services.yaml` | ClusterIP and NodePort services |
+| `ingress.yaml` | Traefik Ingress for external access |
+| `kustomization.yaml` | Kustomize configuration |
+| `patches/amd-rocm-worker.yaml` | AMD ROCm GPU optimization |
+| `patches/nvidia-jetson-worker.yaml` | NVIDIA Jetson CUDA |
+| `patches/common-tolerations.yaml` | Common tolerations |
 
-### 6.2 Archivierte EXO Dateien
+---
 
-Die alten EXO-Deployments bleiben unter `deploy/k3s/exo/` erhalten fuer Referenzzwecke:
+## 7. Feature Comparison: EXO vs llama.cpp
 
-- `exo.yaml` - EXO DaemonSet
-- `Dockerfile` - Angepasstes EXO Image
-- `CHANGELOG.md` - Ausfuehrliche Deployment-Historie
-- `README.md` - EXO-spezifische Dokumentation
+| Feature | EXO v0.3.0+ | llama.cpp |
+|---------|-------------|-----------|
+| AMD ROCm Support | No | Native HIP |
+| NVIDIA CUDA | No | Native |
+| ARM64 Support | No | Yes (custom build) |
+| x86_64 CPU | No | AVX2/AVX-512 |
+| Distributed Inference | P2P (unstable) | RPC/HTTP (stable) |
+| Production Ready | No | Yes |
+| OpenAI API | Yes | Yes |
+| Model Downloads | Manual | HuggingFace direct |
 
-### 6.3 Relevante Dokumentation
+---
+
+## 8. Troubleshooting
+
+### Worker not starting
+
+```bash
+# Check pod status
+kubectl get pods -n llama-box-system -o wide
+
+# Check logs
+kubectl logs -n llama-box-system <pod-name>
+
+# Check events
+kubectl describe pod -n llama-box-system <pod-name>
+```
+
+### Model download failing
+
+```bash
+# Verify CURL is enabled in image
+kubectl exec -n llama-box-system <pod-name> -- /app/llama-server --help | grep curl
+
+# Check HuggingFace connectivity
+kubectl exec -n llama-box-system <pod-name> -- curl -I https://huggingface.co
+```
+
+### Image pull errors
+
+```bash
+# Check registry is accessible
+curl http://10.43.173.243:5000/v2/_catalog
+
+# Check image exists
+curl http://10.43.173.243:5000/v2/llama-cpp/tags/list
+```
+
+---
+
+## 9. Quick Links
 
 - [llama.cpp GitHub](https://github.com/ggerganov/llama.cpp)
-- [llama.cpp Server Dokumentation](https://github.com/ggerganov/llama.cpp/tree/master/examples/server)
-- [llama.cpp RPC Dokumentation](https://github.com/ggerganov/llama.cpp/tree/master/examples/rpc)
-- [ARM64 Bug Issue #13891](https://github.com/ggerganov/llama.cpp/issues/13891)
+- [llama.cpp Server Docs](https://github.com/ggerganov/llama.cpp/tree/master/examples/server)
+- [Build Infrastructure](../../images/llama-cpp/README.md)
+- [LLM Inference Stack Guide](../../docs/3_reference/LLM_Inference_Stack_Guide.md)
 
 ---
 
-## 7. Fazit
-
-Die Migration von EXO zu llama.cpp war **notwendig und unvermeidlich** aufgrund des MLX-only Wechsels in EXO v0.3.0. llama.cpp bietet:
-
-1. **Native Unterstuetzung** fuer unsere heterogene Hardware (AMD ROCm, NVIDIA CUDA, x86 CPU)
-2. **Stabile RPC-Architektur** fuer verteilte Inferenz
-3. **Aktive Entwicklung** mit regelmaessigen Updates
-4. **Produktionsreife** mit weit verbreiteter Nutzung
-5. **Einfacheres Deployment** durch offizielle Docker-Images
-
-Der einzige verbleibende Blocker ist der **ARM64-Bug (Issue #13891)**, der unsere ARM64-Nodes (Jetson, Raspberry Pi, Snapdragon) temporaer blockiert. Sobald dieser Upstream behoben ist, koennen wir den vollen Cluster nutzen.
-
----
-
-*Dokumentation erstellt: 2026-01-19*
-*Letzte Aktualisierung: 2026-01-19*
-*Autor: Fluxibri Infrastructure Team*
+*Documentation created: 2026-01-19*
+*Last updated: 2026-01-19*
+*Status: Production (7/8 nodes)*

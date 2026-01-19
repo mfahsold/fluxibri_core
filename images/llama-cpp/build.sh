@@ -10,8 +10,12 @@
 #   ./build.sh rocm             # Build ROCm (amd64 only)
 #   ./build.sh cuda-jetson      # Build CUDA for Jetson (arm64 only)
 #   ./build.sh gpu              # Build all GPU targets
+#   ./build.sh rpc              # Build RPC-enabled (amd64 + arm64)
+#   ./build.sh rpc-rocm         # Build RPC + ROCm (amd64 only)
+#   ./build.sh rpc-all          # Build all RPC targets
 #   ./build.sh all              # Build all targets
 #   ./build.sh dev              # Local development build
+#   ./build.sh dev-rpc          # Local RPC development build
 #
 # Environment Variables:
 #   REGISTRY            - Container registry (default: 10.43.173.243:5000)
@@ -43,17 +47,33 @@ echo "ROCm Version:     ${ROCM_VERSION}"
 echo "CUDA Version:     ${CUDA_VERSION}"
 echo "============================================="
 
-# Ensure buildx builder exists with multi-platform support
+# Ensure buildx builder exists with multi-platform support and insecure registry config
+CONFIG_FILE="${SCRIPT_DIR}/buildkitd.toml"
+
 if ! docker buildx inspect "${BUILDER_NAME}" &>/dev/null; then
     echo "Creating buildx builder ${BUILDER_NAME}..."
+
+    # Create ARM64 node (local)
     docker buildx create \
         --name "${BUILDER_NAME}" \
         --driver docker-container \
-        --bootstrap \
-        --use
-else
-    docker buildx use "${BUILDER_NAME}"
+        --config "${CONFIG_FILE}" \
+        --platform linux/arm64 \
+        --bootstrap
+
+    # Append AMD64 node (remote worker)
+    if docker context inspect worker-amd64 &>/dev/null; then
+        echo "Adding AMD64 worker node..."
+        DOCKER_CONTEXT=worker-amd64 docker buildx create \
+            --name "${BUILDER_NAME}" \
+            --append \
+            --driver docker-container \
+            --config "${CONFIG_FILE}" \
+            --platform linux/amd64
+    fi
 fi
+
+docker buildx use "${BUILDER_NAME}"
 
 # Change to script directory for relative Dockerfile paths
 cd "${SCRIPT_DIR}"
@@ -63,7 +83,7 @@ echo ""
 echo "Starting build for target: ${TARGET}"
 echo ""
 
-if [[ "${TARGET}" == "dev" ]]; then
+if [[ "${TARGET}" == "dev" || "${TARGET}" == "dev-rpc" ]]; then
     # Development build - no push, local only
     docker buildx bake \
         -f build.hcl \

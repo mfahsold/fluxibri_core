@@ -2,6 +2,7 @@
 # llama.cpp Docker Buildx Bake Configuration
 # =============================================================================
 # Builds all variants: CPU (multi-arch), ROCm (AMD GPU), CUDA (Jetson)
+# RPC variants for distributed inference across multiple nodes
 # Usage: docker buildx bake -f build.hcl [target]
 # =============================================================================
 
@@ -32,11 +33,15 @@ group "default" {
 }
 
 group "all" {
-  targets = ["cpu", "rocm", "cuda-jetson"]
+  targets = ["cpu", "rocm", "cuda-jetson", "rpc", "rpc-rocm"]
 }
 
 group "gpu" {
   targets = ["rocm", "cuda-jetson"]
+}
+
+group "rpc-all" {
+  targets = ["rpc", "rpc-rocm"]
 }
 
 # -----------------------------------------------------------------------------
@@ -97,11 +102,62 @@ target "cuda-jetson" {
 }
 
 # -----------------------------------------------------------------------------
+# Target: RPC (Multi-Arch: AMD64 + ARM64) - Distributed Inference
+# -----------------------------------------------------------------------------
+# Includes both llama-server and llama-rpc-server binaries
+# Use for distributed inference with RPC workers
+target "rpc" {
+  dockerfile = "Dockerfile.rpc"
+  context    = "."
+  platforms  = ["linux/amd64", "linux/arm64"]
+
+  args = {
+    LLAMA_CPP_VERSION = "${LLAMA_CPP_VERSION}"
+  }
+
+  tags = [
+    "${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc",
+    "${REGISTRY}/llama-cpp:rpc"
+  ]
+}
+
+# -----------------------------------------------------------------------------
+# Target: RPC + ROCm (AMD64 only) - Distributed GPU Inference
+# -----------------------------------------------------------------------------
+# AMD GPU workers for distributed inference
+# Default entrypoint is rpc-server (worker mode)
+target "rpc-rocm" {
+  dockerfile = "Dockerfile.rpc-rocm"
+  context    = "."
+  platforms  = ["linux/amd64"]
+
+  args = {
+    LLAMA_CPP_VERSION = "${LLAMA_CPP_VERSION}"
+    ROCM_VERSION      = "${ROCM_VERSION}"
+  }
+
+  tags = [
+    "${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc-rocm",
+    "${REGISTRY}/llama-cpp:rpc-rocm"
+  ]
+}
+
+# -----------------------------------------------------------------------------
 # Target: Development (local build, no push)
 # -----------------------------------------------------------------------------
 target "dev" {
   inherits = ["cpu"]
   platforms = []  # Use native platform only
   tags = ["llama-cpp:dev"]
+  output = ["type=docker"]
+}
+
+# -----------------------------------------------------------------------------
+# Target: RPC Development (local build, no push)
+# -----------------------------------------------------------------------------
+target "dev-rpc" {
+  inherits = ["rpc"]
+  platforms = []  # Use native platform only
+  tags = ["llama-cpp:dev-rpc"]
   output = ["type=docker"]
 }

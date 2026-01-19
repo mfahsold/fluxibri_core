@@ -58,8 +58,12 @@ RUN apt-get update && apt-get install -y \
     rocblas \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy llama-server binary
+# Copy llama-server binary and shared libraries
 COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
+COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
+
+# Update library cache
+RUN ldconfig
 
 # Create non-root user with video group for GPU access
 RUN useradd -m -u 1000 -G video,render llama

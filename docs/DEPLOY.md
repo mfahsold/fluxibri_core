@@ -128,7 +128,7 @@ curl -X POST http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1/
   -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello!"}]}'
 ```
 
-Siehe `deploy/k3s/llama-box/MIGRATION.md` fuer vollstaendige Details.
+See `deploy/k3s/llama-box/MIGRATION.md` for complete details.
 
 ### Private Registry
 

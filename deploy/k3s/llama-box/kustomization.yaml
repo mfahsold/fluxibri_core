@@ -23,15 +23,15 @@ labels:
       app.kubernetes.io/part-of: fluxibri
       app.kubernetes.io/managed-by: kustomize
 
-# Patches for GPU optimization
+# Patches
 patches:
-  # AMD ROCm GPU optimization for workers
-  - path: patches/amd-rocm-worker.yaml
-    target:
-      kind: DaemonSet
-      name: llama-box-worker
   # Common tolerations (control-plane, GPU, offline handling)
   - path: patches/common-tolerations.yaml
     target:
       kind: DaemonSet
       name: llama-box-worker
+
+# NOTE: GPU-specific patches (amd-rocm-worker.yaml, nvidia-jetson-worker.yaml)
+# are NOT applied here because they add nodeSelector which restricts the DaemonSet.
+# For GPU optimization, create separate DaemonSets per GPU type.
+# Current setup: CPU inference on all nodes using multi-arch image.

@@ -53,18 +53,18 @@ Fundamental cluster services and infrastructure.
 - **`system/`**: Registry configs, GPU device plugins, node labels.
 
 ### `llama-box/`
-Der LLM Inference Stack (migriert von EXO zu llama.cpp, Januar 2026).
-- **`server.yaml`**: llama.cpp Server Deployment (OpenAI-kompatible API)
-- **`worker.yaml`**: llama.cpp Worker DaemonSet (RPC Tensor Workers)
-- **`services.yaml`**: ClusterIP und NodePort Services
-- **`ingress.yaml`**: Traefik Ingress fuer externe Zugriffe
-- **`patches/`**: Hardware-spezifische Patches (AMD ROCm, Tolerations)
-- **`MIGRATION.md`**: Vollstaendige Migrationsdokumentation
+The LLM inference stack (migrated from EXO to llama.cpp, January 2026).
+- **`server.yaml`**: llama.cpp Server Deployment (OpenAI-compatible API)
+- **`worker.yaml`**: llama.cpp Worker DaemonSet (RPC tensor workers)
+- **`services.yaml`**: ClusterIP and NodePort services
+- **`ingress.yaml`**: Traefik Ingress for external access
+- **`patches/`**: Hardware-specific patches (AMD ROCm, tolerations)
+- **`MIGRATION.md`**: Complete migration documentation
 
-### `exo/` (Archiviert)
-Alte EXO-Deployments (MLX-only seit v0.3.0, nicht kompatibel mit unserem Cluster).
-- Archiviert fuer Referenzzwecke
-- Siehe `llama-box/MIGRATION.md` fuer Migrationsdetails
+### `exo/` (Archived)
+Old EXO deployments (MLX-only since v0.3.0, incompatible with our cluster).
+- Archived for reference
+- See `llama-box/MIGRATION.md` for migration details
 
 ### `apps/`
 User-facing applications and tools.

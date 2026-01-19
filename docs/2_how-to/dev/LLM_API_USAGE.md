@@ -1,74 +1,114 @@
-# LLM API Nutzung (llama-box)
+# LLM API Usage (llama-box)
 
-Anleitung zur Nutzung der lokalen LLM-Inference API im Cluster.
+Guide for using the local LLM inference API in the cluster.
 
-## API Endpoint
+**Status: PRODUCTION** - 7/8 worker nodes operational.
 
-| Zugriff | Endpoint |
-|---------|----------|
-| Cluster-intern | `http://llama-box-api.llama-box-system.svc:8080` |
-| Extern (NodePort) | `http://<NODE_IP>:30080` |
+## API Endpoints
 
-Beispiel mit codeai-fluxibriserver:
+Each worker node runs an independent llama-server with OpenAI-compatible API:
+
+| Node | Endpoint | Architecture |
+|------|----------|--------------|
+| codeai-fluxibriserver | `http://192.168.1.16:50051` | AMD64 |
+| codeai-worker-amd64 | `http://192.168.1.37:50051` | AMD64 |
+| codeaijetson-desktop | `http://192.168.1.15:50051` | ARM64 |
+| raspillm8850 | `http://192.168.1.12:50051` | ARM64 |
+| codeai | `http://192.168.1.240:50051` | AMD64 |
+| codeai-esprimo-q958 | `http://192.168.1.157:50051` | AMD64 |
+
+Set your preferred endpoint:
 ```bash
-export LLM_API="http://192.168.1.16:30080"
+export LLM_API="http://192.168.1.16:50051"
 ```
 
-## Schnelltest
+## Quick Test
 
 ```bash
-# API-Status pruefen
+# Check API status
 curl -s $LLM_API/health
 
-# Verfuegbare Modelle auflisten
+# List available models
 curl -s $LLM_API/v1/models | jq
 ```
 
 ---
 
-## Chat Completions (OpenAI-kompatibel)
+## Chat Completions (OpenAI-compatible)
 
-### Einfache Anfrage
+### Simple Request
 
 ```bash
 curl -s $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "default",
+    "model": "qwen",
     "messages": [
-      {"role": "user", "content": "Erklaere mir Kubernetes in einem Satz."}
+      {"role": "user", "content": "Explain Kubernetes in one sentence."}
     ]
   }' | jq '.choices[0].message.content'
 ```
 
-### Mit System-Prompt
+### With System Prompt
 
 ```bash
 curl -s $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "default",
+    "model": "qwen",
     "messages": [
-      {"role": "system", "content": "Du bist ein hilfreicher Coding-Assistent."},
-      {"role": "user", "content": "Schreibe eine Python-Funktion die prüft ob eine Zahl prim ist."}
+      {"role": "system", "content": "You are a helpful coding assistant."},
+      {"role": "user", "content": "Write a Python function that checks if a number is prime."}
     ],
     "temperature": 0.7,
     "max_tokens": 500
   }' | jq -r '.choices[0].message.content'
 ```
 
-### Streaming-Antwort
+### Streaming Response
 
 ```bash
 curl -sN $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "default",
+    "model": "qwen",
     "messages": [
-      {"role": "user", "content": "Zaehle von 1 bis 10."}
+      {"role": "user", "content": "Count from 1 to 10."}
     ],
     "stream": true
   }'
+```
+
+---
+
+## Python SDK
+
+```python
+from openai import OpenAI
+
+# Connect to any worker
+client = OpenAI(
+    base_url="http://192.168.1.16:50051/v1",
+    api_key="not-needed"
+)
+
+# Chat completion
+response = client.chat.completions.create(
+    model="qwen",
+    messages=[{"role": "user", "content": "Hello!"}],
+    max_tokens=100
+)
+print(response.choices[0].message.content)
+
+# Streaming
+stream = client.chat.completions.create(
+    model="qwen",
+    messages=[{"role": "user", "content": "Tell me a story"}],
+    stream=True
+)
+for chunk in stream:
+    if chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="")
 ```
 
 ---
@@ -79,8 +119,8 @@ curl -sN $LLM_API/v1/chat/completions \
 curl -s $LLM_API/v1/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "default",
-    "prompt": "Die Hauptstadt von Deutschland ist",
+    "model": "qwen",
+    "prompt": "The capital of Germany is",
     "max_tokens": 50,
     "temperature": 0.0
   }' | jq -r '.choices[0].text'
@@ -88,71 +128,58 @@ curl -s $LLM_API/v1/completions \
 
 ---
 
-## Embeddings
+## Parameters
 
-```bash
-curl -s $LLM_API/v1/embeddings \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "default",
-    "input": "Das ist ein Beispieltext fuer Embeddings."
-  }' | jq '.data[0].embedding | length'
-```
-
----
-
-## Parameter
-
-| Parameter | Typ | Standard | Beschreibung |
-|-----------|-----|----------|--------------|
-| `model` | string | "default" | Modell-ID (meist "default" oder Modellname) |
-| `messages` | array | - | Chat-Verlauf mit role/content |
-| `temperature` | float | 0.8 | Kreativitaet (0.0 = deterministisch, 1.0+ = kreativ) |
-| `max_tokens` | int | -1 | Max. Ausgabe-Tokens (-1 = unbegrenzt) |
-| `top_p` | float | 0.95 | Nucleus Sampling |
-| `stream` | bool | false | Streaming-Ausgabe aktivieren |
-| `stop` | array | null | Stop-Sequenzen |
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `model` | string | - | Model name (e.g., "qwen") |
+| `messages` | array | - | Chat history with role/content |
+| `temperature` | float | 0.8 | Creativity (0.0 = deterministic) |
+| `max_tokens` | int | -1 | Max output tokens (-1 = unlimited) |
+| `top_p` | float | 0.95 | Nucleus sampling |
+| `stream` | bool | false | Enable streaming output |
+| `stop` | array | null | Stop sequences |
 
 ---
 
-## Bash-Funktionen fuer schnellen Zugriff
+## Bash Functions for Quick Access
 
-Fuege in deine `~/.bashrc` ein:
+Add to your `~/.bashrc`:
 
 ```bash
-# LLM API Endpoint
-export LLM_API="http://192.168.1.16:30080"
+# LLM API Endpoint (pick any worker)
+export LLM_API="http://192.168.1.16:50051"
 
-# Schnelle Chat-Anfrage
+# Quick chat request
 llm() {
   curl -s $LLM_API/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d "{
-      \"model\": \"default\",
+      \"model\": \"qwen\",
       \"messages\": [{\"role\": \"user\", \"content\": \"$*\"}]
     }" | jq -r '.choices[0].message.content'
 }
 
-# Streaming Chat
+# Streaming chat
 llms() {
   curl -sN $LLM_API/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d "{
-      \"model\": \"default\",
+      \"model\": \"qwen\",
       \"messages\": [{\"role\": \"user\", \"content\": \"$*\"}],
       \"stream\": true
     }" | grep -oP '(?<="content":")[^"]*' | tr -d '\n'
   echo
 }
 
-# Code-Assistent
+# Code assistant
 llmcode() {
   curl -s $LLM_API/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d "{
-      \"model\": \"default\",
+      \"model\": \"qwen\",
       \"messages\": [
-        {\"role\": \"system\", \"content\": \"Du bist ein erfahrener Software-Entwickler. Antworte praezise mit Code.\"},
+        {\"role\": \"system\", \"content\": \"You are an experienced software developer. Respond concisely with code.\"},
         {\"role\": \"user\", \"content\": \"$*\"}
       ],
       \"temperature\": 0.3
@@ -160,49 +187,51 @@ llmcode() {
 }
 ```
 
-Nutzung:
+Usage:
 ```bash
-llm "Was ist ein Kubernetes Pod?"
-llms "Zaehle von 1 bis 5"
-llmcode "Python: HTTP GET Request mit requests"
+llm "What is a Kubernetes Pod?"
+llms "Count from 1 to 5"
+llmcode "Python: HTTP GET request with requests library"
 ```
 
 ---
 
-## Fehlerbehebung
+## Troubleshooting
 
-### API nicht erreichbar
-
-```bash
-# Pod-Status pruefen
-kubectl get pods -n llama-box-system
-
-# Logs anzeigen
-kubectl logs -n llama-box-system -l app=llama-box,component=server
-
-# Service-Endpoints pruefen
-kubectl get endpoints -n llama-box-system llama-box-api
-```
-
-### Kein Modell geladen
-
-Die API antwortet, aber gibt leere Antworten:
-```bash
-# Server-Logs auf Modell-Ladefehler pruefen
-kubectl logs -n llama-box-system -l component=server | grep -i "model\|error"
-```
-
-### Langsame Antworten
+### API not reachable
 
 ```bash
-# GPU-Nutzung auf Worker-Nodes pruefen
-kubectl exec -n llama-box-system -it <worker-pod> -- nvidia-smi  # Jetson
-kubectl exec -n llama-box-system -it <worker-pod> -- rocm-smi   # AMD
+# Check pod status
+kubectl get pods -n llama-box-system -o wide
+
+# View logs
+kubectl logs -n llama-box-system -l app=llama-box
+
+# Check if worker is listening
+curl -s http://192.168.1.16:50051/health
 ```
+
+### Model download issues
+
+```bash
+# Check worker logs for download progress
+kubectl logs -n llama-box-system <worker-pod> | grep -i "download\|model"
+```
+
+### Slow responses
+
+Check which architecture you're using - ARM64 is slower than AMD64:
+
+| Architecture | Speed |
+|--------------|-------|
+| AMD64 (x86) | ~100-108 tok/s |
+| ARM64 (Jetson) | ~37 tok/s |
+| ARM64 (Pi) | ~30 tok/s |
 
 ---
 
-## Siehe auch
+## See Also
 
-- [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) - Build-Umgebung einrichten
-- [llama-box Deployment](../../../deploy/k3s/llama-box/) - Kubernetes-Manifeste
+- [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) - Build environment setup
+- [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md) - Full documentation
+- [llama-box Migration](../../../deploy/k3s/llama-box/MIGRATION.md) - Architecture details

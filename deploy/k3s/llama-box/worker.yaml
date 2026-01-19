@@ -83,7 +83,7 @@ spec:
         #   - patches/amd-rocm-worker.yaml (AMD ROCm)
         #   - patches/nvidia-jetson-worker.yaml (NVIDIA Jetson CUDA)
         image: 10.43.173.243:5000/llama-cpp:latest
-        imagePullPolicy: IfNotPresent
+        imagePullPolicy: Always
 
         # Standalone llama-server instance on each GPU node
         # True RPC mode requires custom build with rpc-server binary
@@ -95,6 +95,11 @@ spec:
         - "50051"
         - "--log-timestamps"
         - "--metrics"
+        # Download small model from HuggingFace for testing
+        - "--hf-repo"
+        - "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
+        - "--hf-file"
+        - "qwen2.5-0.5b-instruct-q4_k_m.gguf"
 
         # Privileged for GPU access
         securityContext:

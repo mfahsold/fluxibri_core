@@ -17,12 +17,13 @@ FROM ubuntu:22.04 AS builder
 ARG LLAMA_CPP_VERSION
 ARG TARGETARCH
 
-# Install build dependencies
+# Install build dependencies (including libcurl-dev for model downloads)
 RUN apt-get update && apt-get install -y \
     build-essential \
     cmake \
     git \
     curl \
+    libcurl4-openssl-dev \
     pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
@@ -36,11 +37,11 @@ WORKDIR /build/llama.cpp
 # Build with CPU optimizations
 # ARM64: NEON enabled by default
 # AMD64: AVX2/AVX-512 auto-detected
-# LLAMA_CURL=OFF: Model downloads via mounted volumes, not HTTP
+# LLAMA_CURL=ON: Enable model downloads from HuggingFace
 RUN cmake -B build \
     -DLLAMA_BUILD_SERVER=ON \
     -DLLAMA_NATIVE=OFF \
-    -DLLAMA_CURL=OFF \
+    -DLLAMA_CURL=ON \
     -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build --target llama-server -j$(nproc)
 
@@ -49,14 +50,20 @@ RUN cmake -B build \
 # -----------------------------------------------------------------------------
 FROM ubuntu:22.04 AS runtime
 
-# Install runtime dependencies
+# Install runtime dependencies (including libcurl for model downloads)
 RUN apt-get update && apt-get install -y \
     libgomp1 \
     curl \
+    libcurl4 \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy llama-server binary
+# Copy llama-server binary and shared libraries
 COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
+COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
+
+# Update library cache
+RUN ldconfig
 
 # Create non-root user
 RUN useradd -m -u 1000 llama

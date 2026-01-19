@@ -1,0 +1,11 @@
+# BuildKit configuration for Fluxibri cluster registry
+# Enables pushing to HTTP-only registry
+
+[registry."10.43.173.243:5000"]
+  http = true
+  insecure = true
+
+# Alternative registry addresses (if DNS changes)
+[registry."registry.registry.svc.cluster.local:5000"]
+  http = true
+  insecure = true
