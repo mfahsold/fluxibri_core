@@ -10,6 +10,8 @@ metadata:
     app: traefik-hostnet
 spec:
   replicas: 1
+  strategy:
+    type: Recreate  # Required for hostNetwork since ports can't be shared
   selector:
     matchLabels:
       app: traefik-hostnet
@@ -17,12 +19,18 @@ spec:
     metadata:
       labels:
         app: traefik-hostnet
+        app.kubernetes.io/name: traefik  # For NetworkPolicy compatibility
     spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       serviceAccountName: traefik
+      automountServiceAccountToken: true
       nodeSelector:
         node-role.kubernetes.io/control-plane: "true"
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       containers:
       - name: traefik
         image: traefik:v3.6.0

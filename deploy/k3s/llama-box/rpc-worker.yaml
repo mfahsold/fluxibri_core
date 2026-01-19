@@ -45,9 +45,10 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
 
-      # Run on AMD64 nodes for faster inference (configurable via nodeSelector)
-      nodeSelector:
-        kubernetes.io/arch: amd64
+      # Run on all nodes (multi-arch: amd64 + arm64)
+      # To restrict to specific arch, uncomment nodeSelector:
+      # nodeSelector:
+      #   kubernetes.io/arch: amd64
 
       terminationGracePeriodSeconds: 30
 
@@ -108,7 +109,7 @@ spec:
       containers:
       - name: rpc-server
         # RPC-enabled llama.cpp image
-        image: 10.43.173.243:5000/llama-cpp:rpc
+        image: 10.43.173.243:5000/llama-cpp:rpc-patched
         imagePullPolicy: Always
 
         # Run as RPC server (worker mode)

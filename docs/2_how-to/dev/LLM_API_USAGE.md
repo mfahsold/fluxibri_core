@@ -4,6 +4,19 @@ Guide for using the local LLM inference API in the cluster.
 
 **Status: PRODUCTION** - Single-node inference operational.
 
+## Architecture Overview
+
+The LLM stack uses **llama-box** (llama.cpp server) with an RPC-based architecture:
+
+- **Single-node mode (Stable)**: Each worker runs an independent llama-server instance
+- **RPC Distributed mode (Experimental)**: RPC coordinator distributes layers across RPC workers
+
+**Current Model**: Qwen 0.5B (`qwen2-0.5b-instruct-q4_k_m.gguf`)
+
+> **Note**: RPC distributed inference is experimental. A patch is in progress to replace
+> `GGML_ASSERT` crashes with graceful error handling for network failures. Single-node
+> inference is stable and recommended for production use.
+
 ## API Endpoint
 
 The LLM API is exposed via NodePort on all cluster nodes:
@@ -231,8 +244,30 @@ Check which architecture you're using - ARM64 is slower than AMD64:
 
 ---
 
+## RPC Distributed Mode (Experimental)
+
+For workloads requiring larger models than single-node memory allows:
+
+```bash
+# Deploy RPC stack
+kubectl apply -k deploy/k3s/llama-box/rpc/
+
+# Check coordinator status
+kubectl -n llama-box-system get pods -l component=rpc-coordinator
+
+# Check worker status
+kubectl -n llama-box-system get pods -l component=rpc-worker
+```
+
+**Important**: RPC distributed mode is under active development. A graceful error handling patch is being developed to replace `GGML_ASSERT` crashes with proper error codes when RPC workers become unreachable due to network failures.
+
+For detailed RPC testing instructions, see [RPC-TESTING.md](../../../deploy/k3s/llama-box/RPC-TESTING.md).
+
+---
+
 ## See Also
 
 - [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) - Build environment setup
 - [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md) - Full documentation
 - [llama-box Migration](../../../deploy/k3s/llama-box/MIGRATION.md) - Architecture details
+- [RPC Testing Guide](../../../deploy/k3s/llama-box/RPC-TESTING.md) - RPC distributed inference testing

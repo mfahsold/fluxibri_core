@@ -6,7 +6,9 @@ updated: 2026-01-19
 
 # LLM Inference Stack Guide
 
-**Status: PRODUCTION** - llama.cpp distributed inference with 7/8 worker nodes operational.
+**Status: PRODUCTION** - Single-node inference stable. RPC distributed mode experimental.
+
+**Current Model**: Qwen 0.5B (`qwen2-0.5b-instruct-q4_k_m.gguf`)
 
 ---
 
@@ -19,8 +21,13 @@ make deploy-llama-box
 # Check status
 kubectl get pods -n llama-box-system -o wide
 
-# Test inference
-curl -X POST http://192.168.1.16:50051/v1/chat/completions \
+# Test inference (NodePort)
+curl -X POST http://192.168.1.16:30080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+
+# Or via internal service
+curl -X POST http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
 ```
@@ -29,36 +36,90 @@ curl -X POST http://192.168.1.16:50051/v1/chat/completions \
 
 ## Architecture
 
+The llama-box system supports two modes of operation:
+
+### Single-Node Mode (Stable - Recommended for Production)
+
+Each worker runs an independent llama-server instance with the full model loaded.
+
 ```
 +------------------------------------------------------------------+
 |                        llama-box-system                           |
 +------------------------------------------------------------------+
 |                                                                   |
-|  +------------------------+      +----------------------------+   |
-|  |  llama-box-server      |      |  llama-box-worker          |   |
-|  |  (Deployment)          |      |  (DaemonSet)               |   |
-+------------------------------------------------------------------+
-|  | - API Endpoint (8080)  |      | - HTTP Server (50051)      |   |
-|  | - Model Management     |      | - Model Loading (HF)       |   |
-|  | - Request Routing      |      | - GPU/CPU Inference        |   |
-|  | - OpenAI-compatible API|      | - ROCm/CUDA/CPU Support    |   |
-|  +------------------------+      +----------------------------+   |
-|           |                               ^                       |
-|           v                               |                       |
-|    +-------------+              +---------+---------+---------+   |
-|    |  Ingress    |              | AMD64   | ARM64   | Jetson  |   |
-|    | (Traefik)   |              | (CPU)   | (CPU)   | (CUDA)  |   |
-|    +-------------+              +---------+---------+---------+   |
-|                                                                   |
+|  +----------------------------+     +--------------------------+  |
+|  |  llama-box-worker          |     |  NodePort Service        |  |
+|  |  (DaemonSet)               |     |  (30080 -> 8080)         |  |
+|  +----------------------------+     +--------------------------+  |
+|  | - HTTP Server (8080)       |              |                    |
+|  | - Full Model Loaded        |              v                    |
+|  | - GPU/CPU Inference        |     +-----------------------+     |
+|  | - ROCm/CUDA/CPU Support    |     | External Access       |     |
+|  +----------------------------+     | 192.168.1.16:30080    |     |
+|           ^                         +-----------------------+     |
+|           |                                                       |
+|  +--------+--------+---------+                                    |
+|  | AMD64  | ARM64  | Jetson  |                                    |
+|  | (CPU)  | (CPU)  | (CUDA)  |                                    |
+|  +--------+--------+---------+                                    |
 +------------------------------------------------------------------+
 ```
+
+### RPC Distributed Mode (Experimental)
+
+RPC coordinator distributes model layers across multiple RPC workers for larger models.
+
+```
++------------------------------------------------------------------+
+|                        llama-box-system (RPC)                     |
++------------------------------------------------------------------+
+|                                                                   |
+|  +----------------------------+     +--------------------------+  |
+|  |  RPC Coordinator           |     |  NodePort Service        |  |
+|  |  (Deployment)              |     |  (30080 -> 8080)         |  |
+|  +----------------------------+     +--------------------------+  |
+|  | - API Endpoint (8080)      |              |                    |
+|  | - Model Layer Distribution |              v                    |
+|  | - OpenAI-compatible API    |     +-----------------------+     |
+|  | - Connects to RPC Workers  |     | External Access       |     |
+|  +----------------------------+     | 192.168.1.16:30080    |     |
+|           |                         +-----------------------+     |
+|           | RPC (port 50052)                                      |
+|           v                                                       |
+|  +----------------------------+                                   |
+|  |  RPC Workers (DaemonSet)   |                                   |
+|  +----------------------------+                                   |
+|  | - RPC Server (50052)       |                                   |
+|  | - Layer Computation        |                                   |
+|  | - Memory Sharing           |                                   |
+|  +----------------------------+                                   |
+|           ^                                                       |
+|  +--------+--------+---------+                                    |
+|  | Worker1| Worker2| Worker3 |                                    |
+|  | (AMD64)| (AMD64)| (ARM64) |                                    |
+|  +--------+--------+---------+                                    |
++------------------------------------------------------------------+
+```
+
+> **Warning**: RPC distributed mode is experimental. A patch is in progress to replace
+> `GGML_ASSERT` crashes with graceful error handling for network failures. Use single-node
+> mode for production workloads.
+
+### API Endpoints
+
+| Endpoint | URL | Description |
+|----------|-----|-------------|
+| NodePort (external) | `http://192.168.1.16:30080/v1` | Access from any cluster node |
+| ClusterIP (internal) | `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080` | In-cluster access |
 
 ### Components
 
 | Component | Type | Image | Port |
 |-----------|------|-------|------|
-| llama-box-server | Deployment | llama-cpp:latest | 8080 |
-| llama-box-worker | DaemonSet | llama-cpp:latest | 50051 |
+| llama-rpc-api | Service | - | 8080 (internal), 30080 (NodePort) |
+| llama-box-worker | DaemonSet | llama-cpp:latest | 8080 |
+| llama-rpc-coordinator | Deployment | llama-cpp:rpc | 8080 (RPC mode) |
+| llama-rpc-worker | DaemonSet | llama-cpp:rpc | 50052 (RPC mode) |
 
 ### Worker Nodes
 
@@ -78,14 +139,17 @@ curl -X POST http://192.168.1.16:50051/v1/chat/completions \
 ### REST API (curl)
 
 ```bash
+# Set endpoint (NodePort - accessible from outside cluster)
+export LLM_API="http://192.168.1.16:30080"
+
 # Health check
-curl http://<worker-ip>:50051/health
+curl $LLM_API/health
 
 # List models
-curl http://<worker-ip>:50051/v1/models
+curl $LLM_API/v1/models
 
 # Chat completion
-curl -X POST http://<worker-ip>:50051/v1/chat/completions \
+curl -X POST $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "qwen",
@@ -94,7 +158,7 @@ curl -X POST http://<worker-ip>:50051/v1/chat/completions \
   }'
 
 # Streaming
-curl -X POST http://<worker-ip>:50051/v1/chat/completions \
+curl -X POST $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "qwen",
@@ -108,9 +172,9 @@ curl -X POST http://<worker-ip>:50051/v1/chat/completions \
 ```python
 from openai import OpenAI
 
-# Connect to any worker node
+# Connect via NodePort (external access)
 client = OpenAI(
-    base_url="http://192.168.1.16:50051/v1",
+    base_url="http://192.168.1.16:30080/v1",
     api_key="not-needed"
 )
 
@@ -133,16 +197,13 @@ for chunk in stream:
         print(chunk.choices[0].delta.content, end="")
 ```
 
-### Worker IPs
+### Access Points
 
-| Node | IP | Port |
-|------|-----|------|
-| codeai-fluxibriserver | 192.168.1.16 | 50051 |
-| codeai-worker-amd64 | 192.168.1.37 | 50051 |
-| codeaijetson-desktop | 192.168.1.15 | 50051 |
-| raspillm8850 | 192.168.1.12 | 50051 |
-| codeai | 192.168.1.240 | 50051 |
-| codeai-esprimo-q958 | 192.168.1.157 | 50051 |
+| Access Type | URL | Use Case |
+|-------------|-----|----------|
+| NodePort (external) | `http://192.168.1.16:30080` | External clients, development |
+| NodePort (alternative) | `http://192.168.1.37:30080` | Any cluster node works |
+| ClusterIP (internal) | `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080` | In-cluster pods |
 
 ---
 
@@ -244,7 +305,54 @@ curl http://localhost:8080/health
 
 ---
 
+## Switching Between Modes
+
+### Single-Node Mode (Default)
+
+```bash
+# Deploy single-node workers
+kubectl apply -k deploy/k3s/llama-box/
+
+# Verify workers are running
+kubectl get pods -n llama-box-system -l app=llama-box
+```
+
+### RPC Distributed Mode (Experimental)
+
+```bash
+# Deploy RPC stack (coordinator + workers)
+kubectl apply -k deploy/k3s/llama-box/rpc/
+
+# Verify RPC coordinator is running
+kubectl get pods -n llama-box-system -l component=rpc-coordinator
+
+# Verify RPC workers are running
+kubectl get pods -n llama-box-system -l component=rpc-worker
+```
+
+To switch back to single-node mode:
+
+```bash
+# Remove RPC deployment
+kubectl delete -k deploy/k3s/llama-box/rpc/
+
+# Deploy single-node
+kubectl apply -k deploy/k3s/llama-box/
+```
+
+---
+
 ## Known Issues
+
+### RPC Distributed Mode - Network Failure Crashes
+
+**Problem:** When an RPC worker becomes unreachable due to network issues, the coordinator crashes with `GGML_ASSERT` assertion failures instead of handling the error gracefully.
+
+**Impact:** RPC distributed mode is experimental and not recommended for production.
+
+**Status:** A patch is being developed to replace `GGML_ASSERT` crashes with graceful error handling that returns proper error codes when RPC workers become unreachable.
+
+**Workaround:** Use single-node mode for production workloads until the patch is complete.
 
 ### Qualcomm Snapdragon X Elite
 
@@ -264,6 +372,7 @@ curl http://localhost:8080/health
 ## Resources
 
 - [Migration Documentation](../../deploy/k3s/llama-box/MIGRATION.md)
+- [RPC Testing Guide](../../deploy/k3s/llama-box/RPC-TESTING.md)
 - [Cluster State](../../deploy/k3s/CLUSTER_STATE.md)
 - [Build Infrastructure](../../images/llama-cpp/README.md)
 - [llama.cpp GitHub](https://github.com/ggerganov/llama.cpp)

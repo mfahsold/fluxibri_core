@@ -4,7 +4,13 @@
 
 This document describes the strategic migration of the Fluxibri project from **EXO** (exolabs/exo) to **llama.cpp** for distributed LLM inference. The migration was completed in January 2026.
 
-**Current Status: PRODUCTION** - 7 of 8 worker nodes operational with custom multi-arch images.
+**Current Status: PRODUCTION** - Single-node inference stable. RPC distributed mode experimental.
+
+**Current Model**: Qwen 0.5B (`qwen2-0.5b-instruct-q4_k_m.gguf`)
+
+**API Endpoints**:
+- External (NodePort): `http://192.168.1.16:30080/v1`
+- Internal (ClusterIP): `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080`
 
 ---
 
@@ -42,50 +48,109 @@ Our cluster consists of heterogeneous hardware that does **not** include Apple S
 
 ## 2. Architecture
 
-### 2.1 llama.cpp Server + Worker Architecture
+The llama-box system supports two operational modes:
 
-The architecture uses llama.cpp with distributed inference via standalone servers:
+### 2.1 Single-Node Mode (Stable - Recommended for Production)
+
+Each worker runs an independent llama-server instance with the full model loaded.
 
 ```
 +------------------------------------------------------------------+
 |                        llama-box-system                           |
 +------------------------------------------------------------------+
 |                                                                   |
-|  +------------------------+      +----------------------------+   |
-|  |  llama-box-server      |      |  llama-box-worker          |   |
-|  |  (Deployment)          |      |  (DaemonSet)               |   |
-|  +------------------------+      +----------------------------+   |
-|  | - API Endpoint (8080)  |      | - HTTP Server (50051)      |   |
-|  | - Model Management     |      | - Model Loading            |   |
-|  | - Request Routing      |      | - GPU/CPU Inference        |   |
-|  | - OpenAI-compatible API|      | - ROCm/CUDA/CPU Support    |   |
-|  +------------------------+      +----------------------------+   |
-|           |                               ^                       |
-|           v                               |                       |
-|    +-------------+              +---------+---------+             |
-|    |  Ingress    |              | Node 1  | Node 2  | ...         |
-|    | (Traefik)   |              | (AMD64) | (ARM64) |             |
-|    +-------------+              +---------+---------+             |
-|                                                                   |
+|  +----------------------------+     +--------------------------+  |
+|  |  llama-box-worker          |     |  NodePort Service        |  |
+|  |  (DaemonSet)               |     |  (30080 -> 8080)         |  |
+|  +----------------------------+     +--------------------------+  |
+|  | - HTTP Server (8080)       |              |                    |
+|  | - Full Model Loaded        |              v                    |
+|  | - GPU/CPU Inference        |     +-----------------------+     |
+|  | - ROCm/CUDA/CPU Support    |     | External Access       |     |
+|  +----------------------------+     | 192.168.1.16:30080    |     |
+|           ^                         +-----------------------+     |
+|           |                                                       |
+|  +--------+--------+---------+                                    |
+|  | AMD64  | ARM64  | Jetson  |                                    |
+|  | (CPU)  | (CPU)  | (CUDA)  |                                    |
+|  +--------+--------+---------+                                    |
 +------------------------------------------------------------------+
 ```
 
-### 2.2 Components
+### 2.2 RPC Distributed Mode (Experimental)
 
-#### Server (Deployment)
-- **Replicas:** 1 (scalable)
-- **Image:** `10.43.173.243:5000/llama-cpp:latest` (custom multi-arch)
-- **Port:** 8080 (HTTP API)
-- **Function:** Central coordinator, receives API requests
+RPC coordinator distributes model layers across multiple RPC workers for larger models.
 
-#### Worker (DaemonSet)
-- **Replicas:** One per node
-- **Image:** `10.43.173.243:5000/llama-cpp:latest` (multi-arch: amd64 + arm64)
-- **Port:** 50051 (HTTP API)
-- **Function:** Runs inference, downloads models from HuggingFace
-- **Host Network:** Enabled for direct access
+```
++------------------------------------------------------------------+
+|                        llama-box-system (RPC)                     |
++------------------------------------------------------------------+
+|                                                                   |
+|  +----------------------------+     +--------------------------+  |
+|  |  RPC Coordinator           |     |  NodePort Service        |  |
+|  |  (Deployment)              |     |  (30080 -> 8080)         |  |
+|  +----------------------------+     +--------------------------+  |
+|  | - API Endpoint (8080)      |              |                    |
+|  | - Model Layer Distribution |              v                    |
+|  | - OpenAI-compatible API    |     +-----------------------+     |
+|  | - Connects to RPC Workers  |     | External Access       |     |
+|  +----------------------------+     | 192.168.1.16:30080    |     |
+|           |                         +-----------------------+     |
+|           | RPC (port 50052)                                      |
+|           v                                                       |
+|  +----------------------------+                                   |
+|  |  RPC Workers (DaemonSet)   |                                   |
+|  +----------------------------+                                   |
+|  | - RPC Server (50052)       |                                   |
+|  | - Layer Computation        |                                   |
+|  | - Memory Sharing           |                                   |
+|  +----------------------------+                                   |
+|           ^                                                       |
+|  +--------+--------+---------+                                    |
+|  | Worker1| Worker2| Worker3 |                                    |
+|  | (AMD64)| (AMD64)| (ARM64) |                                    |
+|  +--------+--------+---------+                                    |
++------------------------------------------------------------------+
+```
 
-### 2.3 Custom Multi-Arch Images
+> **Warning**: RPC distributed mode is experimental. A patch is in progress to replace
+> `GGML_ASSERT` crashes with graceful error handling for network failures. Use single-node
+> mode for production workloads.
+
+### 2.3 Components
+
+#### Single-Node Mode
+| Component | Type | Image | Port |
+|-----------|------|-------|------|
+| llama-rpc-api | Service | - | 8080 (internal), 30080 (NodePort) |
+| llama-box-worker | DaemonSet | llama-cpp:latest | 8080 |
+
+#### RPC Distributed Mode
+| Component | Type | Image | Port |
+|-----------|------|-------|------|
+| llama-rpc-api | Service | - | 8080 (internal), 30080 (NodePort) |
+| llama-rpc-coordinator | Deployment | llama-cpp:rpc | 8080 |
+| llama-rpc-worker | DaemonSet | llama-cpp:rpc | 50052 |
+
+### 2.4 Switching Between Modes
+
+**Deploy Single-Node Mode (Default)**:
+```bash
+kubectl apply -k deploy/k3s/llama-box/
+```
+
+**Deploy RPC Distributed Mode**:
+```bash
+kubectl apply -k deploy/k3s/llama-box/rpc/
+```
+
+**Switch from RPC to Single-Node**:
+```bash
+kubectl delete -k deploy/k3s/llama-box/rpc/
+kubectl apply -k deploy/k3s/llama-box/
+```
+
+### 2.5 Custom Multi-Arch Images
 
 We build custom llama.cpp images to fix upstream ARM64 issues:
 
@@ -119,6 +184,16 @@ cd images/llama-cpp
 
 ### 3.2 Known Issues
 
+#### RPC Distributed Mode - Network Failure Crashes
+
+**Problem:** When an RPC worker becomes unreachable due to network issues, the coordinator crashes with `GGML_ASSERT` assertion failures instead of handling the error gracefully.
+
+**Impact:** RPC distributed mode is experimental and not recommended for production.
+
+**Status:** A patch is being developed to replace `GGML_ASSERT` crashes with graceful error handling that returns proper error codes when RPC workers become unreachable.
+
+**Workaround:** Use single-node mode for production workloads until the patch is complete.
+
 #### Qualcomm Snapdragon X Elite (ThinkPad T14s Gen 6)
 
 **Problem:** Assertion error during model loading
@@ -138,31 +213,40 @@ cd images/llama-cpp
 
 ## 4. API Usage
 
-### 4.1 Direct Worker Access
+### 4.1 API Endpoints
 
-Each worker runs an independent llama-server with OpenAI-compatible API:
+| Access Type | URL | Use Case |
+|-------------|-----|----------|
+| NodePort (external) | `http://192.168.1.16:30080` | External clients, development |
+| NodePort (alternative) | `http://192.168.1.37:30080` | Any cluster node works |
+| ClusterIP (internal) | `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080` | In-cluster pods |
+
+### 4.2 REST API Examples
 
 ```bash
+# Set endpoint
+export LLM_API="http://192.168.1.16:30080"
+
 # Health check
-curl http://<worker-ip>:50051/health
+curl $LLM_API/health
 
 # List models
-curl http://<worker-ip>:50051/v1/models
+curl $LLM_API/v1/models
 
 # Chat completion
-curl -X POST http://<worker-ip>:50051/v1/chat/completions \
+curl -X POST $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
-### 4.2 Python SDK
+### 4.3 Python SDK
 
 ```python
 from openai import OpenAI
 
-# Connect to any worker
+# Connect via NodePort
 client = OpenAI(
-    base_url="http://192.168.1.16:50051/v1",
+    base_url="http://192.168.1.16:30080/v1",
     api_key="not-needed"
 )
 
@@ -172,17 +256,6 @@ response = client.chat.completions.create(
 )
 print(response.choices[0].message.content)
 ```
-
-### 4.3 Worker IPs
-
-| Node | IP | Port |
-|------|-----|------|
-| codeai-fluxibriserver | 192.168.1.16 | 50051 |
-| codeai-worker-amd64 | 192.168.1.37 | 50051 |
-| codeaijetson-desktop | 192.168.1.15 | 50051 |
-| raspillm8850 | 192.168.1.12 | 50051 |
-| codeai | 192.168.1.240 | 50051 |
-| codeai-esprimo-q958 | 192.168.1.157 | 50051 |
 
 ---
 
@@ -305,13 +378,14 @@ curl http://10.43.173.243:5000/v2/llama-cpp/tags/list
 
 ## 9. Quick Links
 
+- [RPC Testing Guide](./RPC-TESTING.md) - Testing distributed inference with RPC
+- [LLM Inference Stack Guide](../../docs/3_reference/LLM_Inference_Stack_Guide.md) - Full documentation
+- [Build Infrastructure](../../images/llama-cpp/README.md) - Container image builds
 - [llama.cpp GitHub](https://github.com/ggerganov/llama.cpp)
 - [llama.cpp Server Docs](https://github.com/ggerganov/llama.cpp/tree/master/examples/server)
-- [Build Infrastructure](../../images/llama-cpp/README.md)
-- [LLM Inference Stack Guide](../../docs/3_reference/LLM_Inference_Stack_Guide.md)
 
 ---
 
 *Documentation created: 2026-01-19*
 *Last updated: 2026-01-19*
-*Status: Production (7/8 nodes)*
+*Status: Single-node inference stable. RPC distributed experimental.*

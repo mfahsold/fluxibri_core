@@ -1,7 +1,7 @@
 ---
 title: "Montage-AI Ingress Configuration"
 summary: "Quick deploy: Get montage-ai accessible at montage-ai.fluxibri.lan"
-updated: 2026-01-08
+updated: 2026-01-19
 ---
 
 ## Problem Statement
@@ -16,6 +16,25 @@ curl http://montage-ai.fluxibri.lan/health
 ## Solution
 
 Apply an Ingress resource that tells Traefik how to route traffic to the montage-ai service.
+
+## Prerequisites
+
+**External Access Requirements:**
+
+1. **Traefik with hostNetwork:** For external access, deploy the `traefik-hostnet` deployment which exposes Traefik on the control plane's host network (ports 80/443):
+   ```bash
+   kubectl apply -f deploy/k3s/core/traefik/traefik-hostnetwork-deployment.yaml
+   ```
+
+2. **DNS Configuration:** Add `montage-ai.fluxibri.lan` to your DNS or hosts file pointing to the control plane IP (see [Unifi_Simple_DNS_Setup.md](../deploy/Unifi_Simple_DNS_Setup.md)):
+   ```bash
+   # Add to /etc/hosts
+   <CONTROL_PLANE_IP> montage-ai.fluxibri.lan
+   ```
+
+3. **Network Policy:** The montage-ai namespace includes a NetworkPolicy that allows traffic from:
+   - Traefik pods in kube-system with label `app.kubernetes.io/name: traefik`
+   - Control plane node IP for hostNetwork mode traffic
 
 ---
 

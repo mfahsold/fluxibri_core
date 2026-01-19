@@ -1,5 +1,6 @@
 ---
 # Allow Traefik Ingress Controller to reach montage-ai web pods
+# Supports both regular Traefik and traefik-hostnet (hostNetwork mode)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,6 +16,7 @@ spec:
   policyTypes:
   - Ingress
   ingress:
+  # Allow from regular Traefik pods in kube-system
   - from:
     - namespaceSelector:
         matchLabels:
@@ -22,6 +24,14 @@ spec:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: traefik
+    ports:
+    - protocol: TCP
+      port: 8080
+  # Allow from traefik-hostnet (hostNetwork mode - traffic comes from node IPs)
+  # Control plane: 192.168.1.12
+  - from:
+    - ipBlock:
+        cidr: 192.168.1.12/32
     ports:
     - protocol: TCP
       port: 8080

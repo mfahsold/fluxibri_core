@@ -1,0 +1,110 @@
+# =============================================================================
+# llama.cpp RPC Build with Error Handling Patch
+# =============================================================================
+# Builds llama.cpp with RPC support + graceful error handling fix
+# Author: Matthias Fahsold <mfahsold@googlemail.com>
+#
+# Patch: Replaces GGML_ASSERT crashes with graceful error handling
+# =============================================================================
+
+# Build arguments
+ARG LLAMA_CPP_VERSION=b5223
+ARG TARGETARCH
+
+# -----------------------------------------------------------------------------
+# Stage 1: Build llama.cpp with RPC support and patch
+# -----------------------------------------------------------------------------
+FROM ubuntu:22.04 AS builder
+
+ARG LLAMA_CPP_VERSION
+ARG TARGETARCH
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    curl \
+    libcurl4-openssl-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Clone llama.cpp at specified version
+WORKDIR /build
+RUN git clone --depth 1 --branch ${LLAMA_CPP_VERSION} \
+    https://github.com/ggerganov/llama.cpp.git
+
+WORKDIR /build/llama.cpp
+
+# =============================================================================
+# PATCH: Graceful error handling for RPC communication failures
+# Fixes: https://github.com/ggml-org/llama.cpp/issues/11929
+# =============================================================================
+# Replace GGML_ASSERT(status) crashes with graceful error handling
+# This prevents coordinator crashes when workers disconnect or timeout
+RUN sed -i \
+    -e '/static void ggml_backend_rpc_buffer_set_tensor/,/^}/ s/GGML_ASSERT(status);/if (!status) { GGML_LOG_ERROR("[RPC] set_tensor failed\\n"); return; }/' \
+    -e '/static void ggml_backend_rpc_buffer_get_tensor/,/^}/ s/GGML_ASSERT(status);/if (!status) { GGML_LOG_ERROR("[RPC] get_tensor failed\\n"); return; }/' \
+    -e '/static enum ggml_status ggml_backend_rpc_graph_compute/,/^}/ s/GGML_ASSERT(status);/if (!status) { GGML_LOG_ERROR("[RPC] graph_compute comm failed\\n"); return GGML_STATUS_FAILED; }/' \
+    ggml/src/ggml-rpc/ggml-rpc.cpp && \
+    echo "✓ RPC graceful error handling patch applied"
+
+# Build with CPU optimizations and RPC support
+RUN cmake -B build \
+    -DLLAMA_BUILD_SERVER=ON \
+    -DGGML_RPC=ON \
+    -DLLAMA_NATIVE=OFF \
+    -DLLAMA_CURL=ON \
+    -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --target llama-server rpc-server -j$(nproc)
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runtime image
+# -----------------------------------------------------------------------------
+FROM ubuntu:22.04 AS runtime
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libgomp1 \
+    curl \
+    libcurl4 \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy binaries
+COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
+COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
+# Copy all shared libraries
+COPY --from=builder /build/llama.cpp/build/bin/libllama.so /usr/lib/
+COPY --from=builder /build/llama.cpp/build/bin/libggml.so /usr/lib/
+COPY --from=builder /build/llama.cpp/build/bin/libggml-base.so /usr/lib/
+COPY --from=builder /build/llama.cpp/build/bin/libggml-cpu.so /usr/lib/
+COPY --from=builder /build/llama.cpp/build/bin/libggml-rpc.so /usr/lib/
+
+# Update library cache
+RUN ldconfig
+
+# Create non-root user
+RUN useradd -m -u 1000 llama
+RUN mkdir -p /models && chown llama:llama /models
+
+# Create RPC cache directory
+RUN mkdir -p /var/cache/llama-rpc && chown llama:llama /var/cache/llama-rpc
+
+WORKDIR /app
+USER llama
+
+# Label with patch info
+LABEL org.opencontainers.image.description="llama.cpp with RPC error handling patch"
+LABEL com.fluxibri.patch="rpc-graceful-error-handling"
+LABEL com.fluxibri.patch.author="Matthias Fahsold <mfahsold@googlemail.com>"
+
+# Expose ports
+EXPOSE 8080 50052
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/app/llama-server"]
+CMD ["--host", "0.0.0.0", "--port", "8080"]

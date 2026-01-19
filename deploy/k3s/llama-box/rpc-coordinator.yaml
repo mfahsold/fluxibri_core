@@ -148,7 +148,7 @@ spec:
       containers:
       - name: llama-server
         # RPC-enabled llama.cpp image
-        image: 10.43.173.243:5000/llama-cpp:rpc
+        image: 10.43.173.243:5000/llama-cpp:rpc-patched
         imagePullPolicy: Always
 
         # Start script reads RPC endpoints from init container
@@ -163,17 +163,15 @@ spec:
           # Use local model file
           MODEL_PATH="/models/qwen2-0.5b-instruct-q4_k_m.gguf"
 
-          # RPC distributed inference (experimental - known stability issues)
-          # Uncomment --rpc line when llama.cpp RPC becomes more stable
-          # See: https://github.com/ggml-org/llama.cpp/issues/11929
+          # RPC distributed inference with patched error handling
           exec /app/llama-server \
             --host 0.0.0.0 \
             --port 8080 \
             --log-timestamps \
             --metrics \
             -ngl 99 \
+            --rpc "$RPC_ENDPOINTS" \
             -m "$MODEL_PATH"
-          # To enable distributed RPC, add: --rpc "$RPC_ENDPOINTS"
 
         env:
         - name: HF_HOME

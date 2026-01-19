@@ -16,12 +16,13 @@ updated: 2025-12-16
 - `http://n8n.fluxibri.lan` (n8n)
 - `http://searxng.fluxibri.lan` (SearXNG)
 - `http://grafana.fluxibri.lan` (Grafana)
+- `http://montage-ai.fluxibri.lan` (Montage-AI Video Processing)
 
 ## Schnellster Weg (Single-Device)
 `/etc/hosts` oder Windows `hosts` einmalig setzen:
 
 ```
-<CONTROL_PLANE_IP> fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan
+<CONTROL_PLANE_IP> fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan montage-ai.fluxibri.lan
 ```
 
 ## Netzwerkweit (UniFi)
@@ -29,7 +30,7 @@ updated: 2025-12-16
 ### Option A: Local DNS Record pro Hostname (UniFi 7.2+)
 1. UniFi Network öffnen → **Clients** → Kubernetes-Node auswählen.
 2. **Fixed IP Address**: `<CONTROL_PLANE_IP>` aktivieren.
-3. **Local DNS Record**: pro Hostname anlegen (`fluxibri`, `openwebui`, `n8n`, `searxng`, `grafana`).
+3. **Local DNS Record**: pro Hostname anlegen (`fluxibri`, `openwebui`, `n8n`, `searxng`, `grafana`, `montage-ai`).
 4. Speichern → per `ping fluxibri.lan` testen.
 
 ### Option B: DNS Records (UniFi 8.2+, wenn Menü vorhanden)
@@ -41,6 +42,7 @@ updated: 2025-12-16
    n8n.fluxibri.lan            <CONTROL_PLANE_IP>
    searxng.fluxibri.lan        <CONTROL_PLANE_IP>
    grafana.fluxibri.lan        <CONTROL_PLANE_IP>
+   montage-ai.fluxibri.lan     <CONTROL_PLANE_IP>
    ```
 3. Speichern, dann `dig fluxibri.lan @<ROUTER_IP>`.
 
@@ -53,6 +55,7 @@ updated: 2025-12-16
    <CONTROL_PLANE_IP> n8n.fluxibri.lan
    <CONTROL_PLANE_IP> searxng.fluxibri.lan
    <CONTROL_PLANE_IP> grafana.fluxibri.lan
+   <CONTROL_PLANE_IP> montage-ai.fluxibri.lan
    ```
 3. In UniFi → **Settings > Networks > <dein LAN> > DHCP DNS Server** → Pi-hole-IP setzen.
 
