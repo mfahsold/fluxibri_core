@@ -6,7 +6,24 @@
 set -euo pipefail
 
 # Configuration
-REGISTRY="${REGISTRY:-registry.registry.svc.cluster.local:5000}"
+DEFAULT_REGISTRY="registry.registry.svc.cluster.local:5000"
+REGISTRY="${REGISTRY:-$DEFAULT_REGISTRY}"
+
+# Auto-detect accessible registry if default is not reachable (e.g. outside cluster)
+if [ "$REGISTRY" == "$DEFAULT_REGISTRY" ]; then
+    # Check if registry is actually reachable via HTTP (ping is unreliable due to /etc/hosts)
+    if ! curl -s --connect-timeout 1 "http://$REGISTRY/v2/" >/dev/null; then
+        if command -v kubectl &>/dev/null; then
+            # Try to find control plane IP or first node IP
+            NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)
+            if [ -n "$NODE_IP" ]; then
+                REGISTRY="$NODE_IP:30500"
+                echo -e "\033[0;34m[INFO]\033[0m Auto-detected reachable registry: $REGISTRY"
+            fi
+        fi
+    fi
+fi
+
 NAMESPACE="fluxibri"
 VERSION="${VERSION:-latest}"
 PLATFORMS="linux/amd64,linux/arm64"

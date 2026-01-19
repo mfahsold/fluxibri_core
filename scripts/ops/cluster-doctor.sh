@@ -103,7 +103,8 @@ check_registry() {
     # Registry endpoint configuration
     # <CONTROL_PLANE_IP> - Replace with your control plane node IP (e.g., 192.168.1.12)
     # <REGISTRY_NODEPORT> - Replace with your registry NodePort (default: 30500)
-    local REGISTRY_HOST="${CONTROL_PLANE_IP:-<CONTROL_PLANE_IP>}"
+    local DETECTED_IP=$(kubectl get nodes -o wide --no-headers 2>/dev/null | grep "control-plane" | awk '{print $6}' | head -n 1)
+    local REGISTRY_HOST="${CONTROL_PLANE_IP:-${DETECTED_IP:-<CONTROL_PLANE_IP>}}"
     local REGISTRY_PORT="${REGISTRY_NODEPORT:-30500}"
 
     # Try internal service

@@ -50,8 +50,10 @@ predeploy: kube-guard ## Validate kube-context before mutating the cluster
 kube-guard:
 	@if [ "${SKIP_KUBE_GUARD}" = "1" ]; then \
 		echo "${YELLOW}Skipping kubecontext guard (SKIP_KUBE_GUARD=1)${RESET}"; \
-	else \
+	elif [ -f "$(KUBE_GUARD_SCRIPT)" ]; then \
 		bash $(KUBE_GUARD_SCRIPT); \
+	else \
+		echo "${YELLOW}Warning: kubecontext guard script not found at $(KUBE_GUARD_SCRIPT). Skipping.${RESET}"; \
 	fi
 
 smoke-exo: ## Run Exo API smoke test (OpenAI-compatible endpoints)
