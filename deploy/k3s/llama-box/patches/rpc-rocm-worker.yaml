@@ -1,0 +1,82 @@
+---
+# =============================================================================
+# AMD ROCm GPU Patch for RPC Workers
+# =============================================================================
+# Applied to RPC worker DaemonSet pods running on AMD GPU nodes
+# Enables GPU-accelerated distributed inference
+#
+# Usage: Apply this patch via kustomization.yaml
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: llama-rpc-worker
+  namespace: llama-box-system
+spec:
+  template:
+    spec:
+      # Only run on AMD ROCm GPU nodes
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        fluxibri.ai/gpu-type: amd-rocm
+
+      containers:
+      - name: rpc-server
+        # ROCm + RPC enabled image
+        image: 10.43.173.243:5000/llama-cpp:rpc-rocm
+
+        # Privileged for GPU access
+        securityContext:
+          privileged: true
+          runAsUser: 0
+          runAsGroup: 0
+
+        env:
+        # AMD ROCm settings
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        - name: AMD_LOG_LEVEL
+          value: "1"
+        - name: HIP_VISIBLE_DEVICES
+          value: "0"
+        - name: GPU_MAX_ALLOC_PERCENT
+          value: "95"
+        - name: HSA_ENABLE_SDMA
+          value: "0"
+        - name: GGML_HIP_FORCE_ROCM
+          value: "1"
+        - name: HIP_FORCE_DEV_KERNARG
+          value: "1"
+
+        # Increased resources for GPU
+        resources:
+          requests:
+            cpu: "1"
+            memory: 8Gi
+          limits:
+            cpu: "16"
+            memory: 32Gi
+
+        # GPU device mounts
+        volumeMounts:
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+        - name: firmware
+          mountPath: /lib/firmware
+          readOnly: true
+
+      volumes:
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+          type: DirectoryOrCreate
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+          type: ""
+      - name: firmware
+        hostPath:
+          path: /lib/firmware
+          type: DirectoryOrCreate

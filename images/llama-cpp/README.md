@@ -20,8 +20,12 @@ Build infrastructure for llama.cpp images supporting AMD64 and ARM64 architectur
 | `rocm` | amd64 | AMD GPU (ROCm/HIP) |
 | `cuda-jetson` | arm64 | NVIDIA Jetson (CUDA) |
 | `gpu` | amd64, arm64 | All GPU variants |
-| `all` | amd64, arm64 | Everything |
+| `rpc` | amd64, arm64 | RPC-enabled (distributed inference) |
+| `rpc-rocm` | amd64 | RPC + AMD GPU |
+| `rpc-all` | amd64, arm64 | All RPC variants |
+| `all` | amd64, arm64 | Everything (including RPC) |
 | `dev` | local | Development build |
+| `dev-rpc` | local | RPC development build |
 
 ## Files
 
@@ -30,6 +34,8 @@ Build infrastructure for llama.cpp images supporting AMD64 and ARM64 architectur
 | `Dockerfile` | CPU build (multi-arch) |
 | `Dockerfile.rocm` | AMD ROCm build |
 | `Dockerfile.cuda` | NVIDIA Jetson build |
+| `Dockerfile.rpc` | RPC-enabled CPU build (multi-arch) |
+| `Dockerfile.rpc-rocm` | RPC + AMD ROCm build |
 | `build.sh` | Build script |
 | `build.hcl` | Buildx Bake config |
 | `buildkitd.toml` | Insecure registry config |
@@ -107,6 +113,74 @@ DOCKER_CONTEXT=worker-amd64 docker buildx create \
 - **Shared libraries:** libllama.so, libggml.so included
 - **Multi-arch manifest:** Single tag works on both amd64 and arm64
 - **Health check:** Built-in HTTP health endpoint
+- **RPC support:** Distributed inference across multiple nodes (rpc/rpc-rocm tags)
+
+## RPC Distributed Inference
+
+The RPC-enabled images (`rpc`, `rpc-rocm`) support distributed inference by sharding model layers across multiple nodes.
+
+### Architecture
+
+```
+                              +------------------+
+                              |    Coordinator   |
+                              |  llama-server    |
+                              |  --rpc flag      |
+                              +--------+---------+
+                                       |
+              +------------------------+------------------------+
+              |                        |                        |
+     +--------v--------+      +--------v--------+      +--------v--------+
+     |  RPC Worker 1   |      |  RPC Worker 2   |      |  RPC Worker N   |
+     | llama-rpc-server|      | llama-rpc-server|      | llama-rpc-server|
+     |    :50052       |      |    :50052       |      |    :50052       |
+     +--------+--------+      +--------+--------+      +--------+--------+
+              |                        |                        |
+         [GPU/CPU]                [GPU/CPU]                [GPU/CPU]
+```
+
+### Key Components
+
+| Component | Binary | Port | Description |
+|-----------|--------|------|-------------|
+| Coordinator | `llama-server` | 8080 | API endpoint, distributes layers to workers |
+| Worker | `llama-rpc-server` | 50052 | Exposes compute resources via RPC |
+
+### CMake Build Flags
+
+The RPC images are built with:
+
+```cmake
+-DGGML_RPC=ON          # Enable RPC backend
+-DLLAMA_BUILD_SERVER=ON # Build llama-server
+```
+
+### Usage
+
+**Worker node:**
+```bash
+/app/llama-rpc-server --host 0.0.0.0 --port 50052 -c
+```
+
+**Coordinator:**
+```bash
+/app/llama-server \
+  --host 0.0.0.0 \
+  --port 8080 \
+  --rpc "10.0.0.1:50052,10.0.0.2:50052" \
+  -ngl 99 \
+  --model /models/model.gguf
+```
+
+### Benefits
+
+- **Larger models:** Shard layers across nodes to fit models that exceed single-node memory
+- **Faster inference:** Parallel layer computation across workers
+- **Resource pooling:** Combine CPU/GPU resources from multiple nodes
+
+### Security Warning
+
+The RPC protocol is **NOT SECURE**. Never expose port 50052 outside the cluster.
 
 ## Usage in Kubernetes
 
@@ -155,6 +229,23 @@ Verify registry accessibility from K3s nodes:
 ```bash
 curl http://10.43.173.243:5000/v2/llama-cpp/tags/list
 ```
+
+## Kubernetes Deployment (RPC Mode)
+
+For distributed inference in Kubernetes, use the kustomize overlay:
+
+```bash
+# Deploy RPC infrastructure
+kubectl apply -k deploy/k3s/llama-box/rpc/
+
+# Check worker status
+kubectl -n llama-box-system get pods -l component=rpc-worker
+
+# Check coordinator status
+kubectl -n llama-box-system get pods -l component=rpc-coordinator
+```
+
+See `deploy/k3s/llama-box/RPC-TESTING.md` for detailed testing instructions.
 
 ---
 

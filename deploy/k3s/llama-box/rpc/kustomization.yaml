@@ -1,0 +1,59 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# =============================================================================
+# LLaMA Box RPC Mode - Distributed Inference Deployment
+# =============================================================================
+# Deploy with: kubectl apply -k deploy/k3s/llama-box/rpc/
+#
+# This deploys:
+#   - RPC workers (DaemonSet on AMD64 nodes)
+#   - RPC coordinator (llama-server with --rpc flag)
+#   - Headless service for worker discovery
+#   - NetworkPolicy for security
+#
+# Architecture:
+#   Client -> Ingress -> Coordinator:8080 --rpc--> Worker1:50052
+#                                         --rpc--> Worker2:50052
+# =============================================================================
+
+namespace: llama-box-system
+
+resources:
+  - ../namespace.yaml
+  - ../rpc-worker.yaml
+  - ../rpc-coordinator.yaml
+  - ../rpc-services.yaml
+  - ../ingress.yaml
+
+# Common labels for all RPC resources
+labels:
+  - pairs:
+      app.kubernetes.io/name: llama-box
+      app.kubernetes.io/part-of: fluxibri
+      app.kubernetes.io/managed-by: kustomize
+      app.kubernetes.io/mode: rpc
+
+# Patches for RPC-specific configurations
+patches:
+  # Update ingress to point to RPC coordinator service
+  - patch: |-
+      - op: replace
+        path: /spec/rules/0/http/paths/0/backend/service/name
+        value: llama-rpc-api
+    target:
+      kind: Ingress
+      name: llama-box-api
+  # Update NodePort service selector
+  - patch: |-
+      - op: replace
+        path: /spec/selector/component
+        value: rpc-coordinator
+    target:
+      kind: Service
+      name: llama-box-api-external
+
+# Images - can be overridden for different environments
+images:
+  - name: 10.43.173.243:5000/llama-cpp
+    newTag: rpc

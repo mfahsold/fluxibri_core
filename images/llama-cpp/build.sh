@@ -120,6 +120,23 @@ case "${TARGET}" in
         echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-cuda-jetson"
         echo "  ${REGISTRY}/llama-cpp:cuda-jetson"
         ;;
+    rpc)
+        echo "Images:"
+        echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc"
+        echo "  ${REGISTRY}/llama-cpp:rpc"
+        ;;
+    rpc-rocm)
+        echo "Images:"
+        echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc-rocm"
+        echo "  ${REGISTRY}/llama-cpp:rpc-rocm"
+        ;;
+    rpc-all)
+        echo "Images:"
+        echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc"
+        echo "  ${REGISTRY}/llama-cpp:rpc"
+        echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc-rocm"
+        echo "  ${REGISTRY}/llama-cpp:rpc-rocm"
+        ;;
     gpu)
         echo "Images:"
         echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rocm"
@@ -136,8 +153,15 @@ case "${TARGET}" in
         echo "  ${REGISTRY}/llama-cpp:rocm"
         echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-cuda-jetson"
         echo "  ${REGISTRY}/llama-cpp:cuda-jetson"
+        echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc"
+        echo "  ${REGISTRY}/llama-cpp:rpc"
+        echo "  ${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc-rocm"
+        echo "  ${REGISTRY}/llama-cpp:rpc-rocm"
         ;;
     dev)
         echo "Local image: llama-cpp:dev"
+        ;;
+    dev-rpc)
+        echo "Local image: llama-cpp:dev-rpc"
         ;;
 esac

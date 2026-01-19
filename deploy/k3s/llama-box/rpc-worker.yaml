@@ -1,0 +1,185 @@
+---
+# =============================================================================
+# LLaMA Box RPC Worker - Distributed Inference Worker Node
+# =============================================================================
+# DaemonSet running llama-rpc-server on worker nodes
+# Exposes compute resources (CPU/GPU) via RPC protocol for distributed inference
+# Coordinator (llama-server) connects via --rpc flag
+#
+# Architecture:
+#   [Coordinator] --rpc--> [RPC Worker 1] (node1:50052)
+#                 --rpc--> [RPC Worker 2] (node2:50052)
+#                 --rpc--> [RPC Worker N] (nodeN:50052)
+#
+# Model layers are distributed across workers based on available memory
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: llama-rpc-worker
+  namespace: llama-box-system
+  labels:
+    app: llama-box
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: rpc-worker
+spec:
+  selector:
+    matchLabels:
+      app: llama-box
+      component: rpc-worker
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: llama-box
+        component: rpc-worker
+        app.kubernetes.io/name: llama-box
+        app.kubernetes.io/component: rpc-worker
+      annotations:
+        prometheus.io/scrape: "false"
+    spec:
+      # Host network for direct RPC communication (low latency)
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+
+      # Run on AMD64 nodes for faster inference (configurable via nodeSelector)
+      nodeSelector:
+        kubernetes.io/arch: amd64
+
+      terminationGracePeriodSeconds: 30
+
+      securityContext:
+        fsGroup: 1000
+
+      # Tolerations for GPU nodes and control-plane
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      - key: gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: amd.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: node.kubernetes.io/not-ready
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 60
+      - key: node.kubernetes.io/unreachable
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 60
+
+      initContainers:
+      - name: init-rpc-cache
+        image: alpine:3.19
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          echo "[init] Creating RPC cache directory..."
+          mkdir -p /var/cache/llama-rpc
+          chown -R 1000:1000 /var/cache/llama-rpc
+          chmod -R 755 /var/cache/llama-rpc
+          echo "[init] RPC cache ready"
+          df -h /var/cache/llama-rpc
+        volumeMounts:
+        - name: rpc-cache
+          mountPath: /var/cache/llama-rpc
+        resources:
+          requests:
+            cpu: "10m"
+            memory: "32Mi"
+          limits:
+            cpu: "100m"
+            memory: "64Mi"
+
+      containers:
+      - name: rpc-server
+        # RPC-enabled llama.cpp image
+        image: 10.43.173.243:5000/llama-cpp:rpc
+        imagePullPolicy: Always
+
+        # Run as RPC server (worker mode)
+        command: ["/app/llama-rpc-server"]
+        args:
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "50052"
+        # Enable tensor caching to speed up model loading
+        - "-c"
+
+        # Run as root for GPU access (adjust for non-GPU workers)
+        securityContext:
+          privileged: false
+          runAsUser: 1000
+          runAsGroup: 1000
+
+        env:
+        # Node identification
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: HOST_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+
+        ports:
+        - containerPort: 50052
+          name: rpc
+          hostPort: 50052
+          protocol: TCP
+
+        resources:
+          requests:
+            cpu: "500m"
+            memory: 2Gi
+          limits:
+            cpu: "8"
+            memory: 16Gi
+
+        # RPC server has no HTTP health endpoint
+        # Use TCP socket check instead
+        livenessProbe:
+          tcpSocket:
+            port: 50052
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        readinessProbe:
+          tcpSocket:
+            port: 50052
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        volumeMounts:
+        - name: rpc-cache
+          mountPath: /var/cache/llama-rpc
+
+      volumes:
+      - name: rpc-cache
+        hostPath:
+          path: /var/cache/llama-rpc
+          type: DirectoryOrCreate
