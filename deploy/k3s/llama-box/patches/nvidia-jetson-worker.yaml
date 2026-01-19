@@ -1,0 +1,44 @@
+---
+# =============================================================================
+# NVIDIA Jetson GPU Optimization Patch for LLaMA Box Workers
+# =============================================================================
+# Applied to worker DaemonSet pods running on Jetson devices
+# Requires: NVIDIA Container Runtime, Jetson Linux (L4T)
+# Supported: Jetson Orin Nano, Orin NX, AGX Orin, Xavier
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: llama-box-worker
+  namespace: llama-box-system
+spec:
+  template:
+    spec:
+      # Only run on Jetson nodes (NVIDIA Tegra GPU)
+      nodeSelector:
+        fluxibri.ai/gpu-type: nvidia-tegra
+      containers:
+      - name: llama-rpc
+        # CUDA-enabled image for Jetson (ARM64)
+        image: 10.43.173.243:5000/llama-cpp:cuda-jetson
+        env:
+        # NVIDIA Jetson CUDA settings
+        - name: NVIDIA_VISIBLE_DEVICES
+          value: "all"
+        - name: NVIDIA_DRIVER_CAPABILITIES
+          value: "compute,utility"
+        # Offload all layers to GPU
+        - name: LLAMA_N_GPU_LAYERS
+          value: "999"
+        # Jetson memory optimization
+        - name: CUDA_VISIBLE_DEVICES
+          value: "0"
+        args:
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "50051"
+        - "--log-timestamps"
+        - "--metrics"
+        - "-ngl"
+        - "999"

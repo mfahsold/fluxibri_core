@@ -1,0 +1,203 @@
+---
+# =============================================================================
+# LLaMA Box Worker - RPC Server for Distributed Tensor Computation
+# =============================================================================
+# DaemonSet running on all GPU nodes
+# Provides RPC endpoint for server to offload tensor operations
+# Supports AMD ROCm, NVIDIA CUDA, and CPU fallback
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: llama-box-worker
+  namespace: llama-box-system
+  labels:
+    app: llama-box
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: worker
+spec:
+  selector:
+    matchLabels:
+      app: llama-box
+      component: worker
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: llama-box
+        component: worker
+        app.kubernetes.io/name: llama-box
+        app.kubernetes.io/component: worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "50052"
+    spec:
+      # Host network for direct RPC communication
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+
+      # No nodeSelector - runs on all nodes except control-plane (via tolerations)
+      # ARM64 supported via custom-built images (fixes upstream bug #13891)
+      # GPU-specific patches override image for ROCm/CUDA nodes
+
+      terminationGracePeriodSeconds: 30
+
+      securityContext:
+        fsGroup: 1000
+
+      # Tolerations defined in patches/common-tolerations.yaml (DRY)
+
+      initContainers:
+      - name: init-model-cache
+        image: alpine:3.19
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          echo "[init] Creating model cache directories..."
+          mkdir -p /models/llama-box /models/huggingface
+          chown -R 1000:1000 /models
+          chmod -R 755 /models
+          echo "[init] Model cache ready at /models"
+          df -h /models
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        resources:
+          requests:
+            cpu: "10m"
+            memory: "32Mi"
+          limits:
+            cpu: "100m"
+            memory: "64Mi"
+
+      containers:
+      - name: llama-rpc
+        # Custom-built llama.cpp image (fixes ARM64 bug #13891)
+        # Multi-arch: amd64 + arm64 (CPU)
+        # GPU variants applied via patches:
+        #   - patches/amd-rocm-worker.yaml (AMD ROCm)
+        #   - patches/nvidia-jetson-worker.yaml (NVIDIA Jetson CUDA)
+        image: 10.43.173.243:5000/llama-cpp:latest
+        imagePullPolicy: IfNotPresent
+
+        # Standalone llama-server instance on each GPU node
+        # True RPC mode requires custom build with rpc-server binary
+        # For now: independent servers, can be load-balanced
+        args:
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "50051"
+        - "--log-timestamps"
+        - "--metrics"
+
+        # Privileged for GPU access
+        securityContext:
+          privileged: true
+          runAsUser: 0
+          runAsGroup: 0
+
+        env:
+        - name: HF_HOME
+          value: /models/huggingface
+        - name: HF_HUB_CACHE
+          value: /models/huggingface
+        - name: LLAMA_CACHE
+          value: /models/llama-box
+        # Node identification
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: HOST_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+
+        ports:
+        - containerPort: 50051
+          name: rpc
+          hostPort: 50051
+          protocol: TCP
+        - containerPort: 50052
+          name: metrics
+          hostPort: 50052
+          protocol: TCP
+
+        resources:
+          requests:
+            cpu: "500m"
+            memory: 4Gi
+          limits:
+            cpu: "8"
+            memory: 24Gi
+
+        # HTTP health check (llama-server has /health endpoint)
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 50051
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 50051
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        # GPU device mounts
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+        # AMD firmware for ROCm
+        - name: firmware
+          mountPath: /lib/firmware
+          readOnly: true
+        # NVIDIA/CUDA mounts (optional)
+        - name: cuda-libs
+          mountPath: /usr/local/cuda
+          readOnly: true
+
+      volumes:
+      - name: models
+        hostPath:
+          path: /var/lib/llama-box-models
+          type: DirectoryOrCreate
+      # GPU devices (AMD)
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+          type: DirectoryOrCreate
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+          type: ""
+      # AMD firmware
+      - name: firmware
+        hostPath:
+          path: /lib/firmware
+          type: DirectoryOrCreate
+      # NVIDIA CUDA (optional)
+      - name: cuda-libs
+        hostPath:
+          path: /usr/local/cuda
+          type: DirectoryOrCreate

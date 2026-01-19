@@ -212,6 +212,184 @@ kustomize-lint:
 	done
 
 # -------------------------------
+# Developer Experience (Multi-Arch Builds)
+# -------------------------------
+
+# Default registry endpoint for dev checks (NodePort accessible from host)
+DEV_REGISTRY_ENDPOINT ?= 192.168.1.12:30500
+DEV_BUILDER ?= insecure-multiarch
+DEV_BUILDKIT_CONFIG ?= buildkitd.concrete.toml
+
+.PHONY: dev-setup dev-check dev-registry-check dev-builder-check dev-connectivity-test
+
+dev-setup: ## Vollstaendige Einrichtung der Multi-Arch Build-Umgebung
+	@echo ""
+	@echo "======================================================"
+	@echo "  Fluxibri Developer Setup - Multi-Arch Build"
+	@echo "======================================================"
+	@echo ""
+	@echo "[1/4] Pruefe Voraussetzungen..."
+	@command -v docker >/dev/null 2>&1 || { echo "FEHLER: Docker nicht installiert"; exit 1; }
+	@docker buildx version >/dev/null 2>&1 || { echo "FEHLER: docker buildx nicht verfuegbar"; exit 1; }
+	@echo "  OK: Docker und buildx verfuegbar"
+	@echo ""
+	@echo "[2/4] Erstelle/pruefe BuildKit Builder..."
+	@if docker buildx inspect "$(DEV_BUILDER)" >/dev/null 2>&1; then \
+		echo "  OK: Builder '$(DEV_BUILDER)' existiert bereits"; \
+		docker buildx use "$(DEV_BUILDER)" >/dev/null; \
+	else \
+		echo "  Erstelle neuen Builder '$(DEV_BUILDER)'..."; \
+		if [ ! -f "$(DEV_BUILDKIT_CONFIG)" ]; then \
+			echo "  WARNUNG: $(DEV_BUILDKIT_CONFIG) nicht gefunden"; \
+			echo "  Erstelle Builder ohne spezielle Konfiguration..."; \
+			docker buildx create \
+				--name "$(DEV_BUILDER)" \
+				--driver docker-container \
+				--driver-opt "network=host" \
+				--use >/dev/null; \
+		else \
+			docker buildx create \
+				--name "$(DEV_BUILDER)" \
+				--driver docker-container \
+				--driver-opt "network=host" \
+				--config "$(DEV_BUILDKIT_CONFIG)" \
+				--use >/dev/null; \
+		fi; \
+		docker buildx inspect "$(DEV_BUILDER)" --bootstrap >/dev/null; \
+		echo "  OK: Builder erstellt und gebootstrapped"; \
+	fi
+	@echo ""
+	@echo "[3/4] Pruefe Registry-Erreichbarkeit..."
+	@if curl -s --max-time 5 "http://$(DEV_REGISTRY_ENDPOINT)/v2/_catalog" >/dev/null 2>&1; then \
+		echo "  OK: Registry erreichbar ($(DEV_REGISTRY_ENDPOINT))"; \
+		IMAGES=$$(curl -s "http://$(DEV_REGISTRY_ENDPOINT)/v2/_catalog" 2>/dev/null | grep -o '"repositories":\[[^]]*\]' | grep -o '\[.*\]' | tr -d '[]"' | tr ',' '\n' | wc -l); \
+		echo "  Info: $$IMAGES Images in der Registry"; \
+	else \
+		echo "  WARNUNG: Registry nicht erreichbar via NodePort"; \
+		echo "  Pruefe Cluster-DNS..."; \
+		if kubectl get svc -n registry registry >/dev/null 2>&1; then \
+			echo "  Tipp: Registry laeuft im Cluster, aber NodePort nicht erreichbar"; \
+			echo "  Versuche: kubectl port-forward -n registry svc/registry 5000:5000"; \
+		else \
+			echo "  FEHLER: Registry-Service nicht gefunden"; \
+		fi; \
+	fi
+	@echo ""
+	@echo "[4/4] Pruefe Cluster-Konnektivitaet..."
+	@if command -v kubectl >/dev/null 2>&1 && kubectl cluster-info >/dev/null 2>&1; then \
+		NODES=$$(kubectl get nodes --no-headers 2>/dev/null | wc -l); \
+		READY=$$(kubectl get nodes --no-headers 2>/dev/null | grep -c " Ready" || echo 0); \
+		echo "  OK: Cluster erreichbar ($$READY/$$NODES Nodes ready)"; \
+	else \
+		echo "  WARNUNG: kubectl nicht konfiguriert oder Cluster nicht erreichbar"; \
+		echo "  Multi-Arch Builds funktionieren trotzdem lokal"; \
+	fi
+	@echo ""
+	@echo "======================================================"
+	@echo "  Setup abgeschlossen!"
+	@echo ""
+	@echo "  Naechste Schritte:"
+	@echo "    make build-mcp-all      # Alle MCP-Server bauen"
+	@echo "    make dev-check          # Umgebung erneut pruefen"
+	@echo "======================================================"
+	@echo ""
+
+dev-check: ## Schnellpruefung ob Build-Umgebung bereit ist
+	@echo ""
+	@echo "Fluxibri Build-Umgebung Check"
+	@echo "------------------------------"
+	@ERRORS=0; \
+	\
+	echo -n "Docker:     "; \
+	if command -v docker >/dev/null 2>&1; then \
+		echo "OK ($$(docker --version | head -c 30))"; \
+	else \
+		echo "FEHLT"; ERRORS=$$((ERRORS+1)); \
+	fi; \
+	\
+	echo -n "Buildx:     "; \
+	if docker buildx version >/dev/null 2>&1; then \
+		echo "OK ($$(docker buildx version 2>/dev/null | head -1 | cut -d' ' -f2))"; \
+	else \
+		echo "FEHLT"; ERRORS=$$((ERRORS+1)); \
+	fi; \
+	\
+	echo -n "Builder:    "; \
+	if docker buildx inspect "$(DEV_BUILDER)" >/dev/null 2>&1; then \
+		PLATFORMS=$$(docker buildx inspect "$(DEV_BUILDER)" 2>/dev/null | grep -o 'linux/[a-z0-9]*' | sort -u | tr '\n' ' '); \
+		echo "OK ($(DEV_BUILDER): $$PLATFORMS)"; \
+	else \
+		echo "FEHLT - fuehre 'make dev-setup' aus"; ERRORS=$$((ERRORS+1)); \
+	fi; \
+	\
+	echo -n "Registry:   "; \
+	if curl -s --max-time 3 "http://$(DEV_REGISTRY_ENDPOINT)/v2/_catalog" >/dev/null 2>&1; then \
+		echo "OK ($(DEV_REGISTRY_ENDPOINT))"; \
+	else \
+		echo "NICHT ERREICHBAR"; ERRORS=$$((ERRORS+1)); \
+	fi; \
+	\
+	echo -n "kubectl:    "; \
+	if command -v kubectl >/dev/null 2>&1 && kubectl cluster-info >/dev/null 2>&1; then \
+		CONTEXT=$$(kubectl config current-context 2>/dev/null || echo "unbekannt"); \
+		echo "OK (context: $$CONTEXT)"; \
+	else \
+		echo "NICHT VERBUNDEN (optional)"; \
+	fi; \
+	\
+	echo ""; \
+	if [ $$ERRORS -eq 0 ]; then \
+		echo "Alles bereit fuer Multi-Arch Builds!"; \
+	else \
+		echo "$$ERRORS Problem(e) gefunden. Fuehre 'make dev-setup' aus."; \
+		exit 1; \
+	fi
+
+dev-registry-check: ## Detaillierte Registry-Diagnose
+	@echo "Registry-Diagnose"
+	@echo "-----------------"
+	@echo ""
+	@echo "1. NodePort-Test ($(DEV_REGISTRY_ENDPOINT)):"
+	@if curl -s --max-time 5 "http://$(DEV_REGISTRY_ENDPOINT)/v2/_catalog" >/dev/null 2>&1; then \
+		echo "   OK - Registry antwortet"; \
+		echo "   Katalog: $$(curl -s "http://$(DEV_REGISTRY_ENDPOINT)/v2/_catalog" 2>/dev/null)"; \
+	else \
+		echo "   FEHLER - Keine Antwort"; \
+	fi
+	@echo ""
+	@echo "2. Cluster-interner DNS (registry.registry.svc.cluster.local:5000):"
+	@if kubectl run --rm -it --restart=Never --image=curlimages/curl:latest curl-test -- \
+		curl -s --max-time 5 "http://registry.registry.svc.cluster.local:5000/v2/_catalog" 2>/dev/null; then \
+		echo "   OK"; \
+	else \
+		echo "   Uebersprungen (kubectl nicht verfuegbar oder Test fehlgeschlagen)"; \
+	fi
+	@echo ""
+	@echo "3. Registry-Pod Status:"
+	@kubectl get pods -n registry -l app=registry 2>/dev/null || echo "   kubectl nicht verfuegbar"
+
+dev-builder-check: ## Zeigt Builder-Details und Plattformen
+	@echo "BuildKit Builder Details"
+	@echo "------------------------"
+	@docker buildx ls
+	@echo ""
+	@echo "Aktiver Builder ($(DEV_BUILDER)):"
+	@docker buildx inspect "$(DEV_BUILDER)" 2>/dev/null || echo "Builder nicht gefunden"
+
+dev-connectivity-test: ## Testet Netzwerk-Konnektivitaet fuer Builds
+	@echo "Konnektivitaetstest"
+	@echo "-------------------"
+	@echo ""
+	@echo "1. Registry via curl:"
+	@curl -v --max-time 5 "http://$(DEV_REGISTRY_ENDPOINT)/v2/" 2>&1 | head -20 || true
+	@echo ""
+	@echo "2. DNS-Aufloesung:"
+	@nslookup registry.registry.svc.cluster.local 2>/dev/null || echo "   DNS nicht auflösbar (normal ausserhalb des Clusters)"
+	@echo ""
+	@echo "3. Cluster-Nodes:"
+	@kubectl get nodes -o wide 2>/dev/null || echo "   kubectl nicht verfuegbar"
+
+# -------------------------------
 # MCP multi-arch builds (local registry)
 # -------------------------------
 

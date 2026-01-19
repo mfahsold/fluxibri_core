@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri K3s Cluster - Infrastructure as Code"
-updated: 2026-01-09
+updated: 2026-01-19
 ---
 
 # Fluxibri K3s Cluster - Infrastructure as Code
@@ -52,11 +52,19 @@ Fundamental cluster services and infrastructure.
 - **`networking/`**: DNS and networking configurations.
 - **`system/`**: Registry configs, GPU device plugins, node labels.
 
-### `kubeai/`
-The core AI inference engine.
-- **`models/`**: KubeAI Model Custom Resources (CRDs).
-- **`vllm/`**: vLLM specific configurations and dashboards.
-- **`litellm/`**: LiteLLM proxy configurations (if used).
+### `llama-box/`
+Der LLM Inference Stack (migriert von EXO zu llama.cpp, Januar 2026).
+- **`server.yaml`**: llama.cpp Server Deployment (OpenAI-kompatible API)
+- **`worker.yaml`**: llama.cpp Worker DaemonSet (RPC Tensor Workers)
+- **`services.yaml`**: ClusterIP und NodePort Services
+- **`ingress.yaml`**: Traefik Ingress fuer externe Zugriffe
+- **`patches/`**: Hardware-spezifische Patches (AMD ROCm, Tolerations)
+- **`MIGRATION.md`**: Vollstaendige Migrationsdokumentation
+
+### `exo/` (Archiviert)
+Alte EXO-Deployments (MLX-only seit v0.3.0, nicht kompatibel mit unserem Cluster).
+- Archiviert fuer Referenzzwecke
+- Siehe `llama-box/MIGRATION.md` fuer Migrationsdetails
 
 ### `apps/`
 User-facing applications and tools.
@@ -103,10 +111,10 @@ make labels
 ### With Makefile (Recommended)
 
 ```bash
-make deploy-core      # Deploy core infrastructure
-make deploy-apps      # Deploy applications
-make deploy-kubeai    # Deploy KubeAI
-make deploy-all       # Deploy everything
+make deploy-core       # Deploy core infrastructure
+make deploy-apps       # Deploy applications
+make deploy-llama-box  # Deploy LLM Inference (llama.cpp)
+make deploy-all        # Deploy everything
 ```
 
 ### Manual Deployment

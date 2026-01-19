@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-01-15
+updated: 2026-01-19
 ---
 
 # Fluxibri Core
@@ -17,7 +17,7 @@ We're building the **future of responsible AI infrastructure** at the convergenc
 2. **🌱 Carbon-aware Computing**: Industry standard (Microsoft, Google, Meta) achieving 15-50% emissions reduction
 3. **🧠 Reasoning-over-Size**: DeepSeek-R1 proves test-time compute scales better than model parameters
 
-Fluxibri is the **only open-source platform** that combines energy-aware scheduling, self-hosted mesh networking (Netbird), and multi-architecture distributed inference (Exo) in a single integrated stack.
+Fluxibri is the **only open-source platform** that combines energy-aware scheduling, self-hosted mesh networking (Netbird), and multi-architecture distributed inference (llama.cpp) in a single integrated stack.
 
 **Read more**:
 - [📋 Product Requirements](docs/6_business/Product_Requirements_Document.md) - Technical vision, architecture, and roadmap
@@ -44,27 +44,38 @@ Fluxibri is the **only open-source platform** that combines energy-aware schedul
 ## 🧩 Architecture Snapshot
 
 ```text
-Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)
-                                   │
-                                   ▼
-                            Exo Distributed Inference
-                            (P2P Ring across nodes)
-                                   │
-                                   ▼
-                 Models (Llama 3.2, Mistral) on GPU/CPU/NPU
+Clients (Open WebUI, n8n, CLI, curl) ──► llama.cpp Server (ClusterIP)
+                                              │
+                                              ▼
+                                   llama.cpp Distributed Inference
+                                   (Server + RPC Workers)
+                                              │
+                                              ▼
+                      Models (Llama 3.2, Mistral, Mixtral) on GPU/CPU
 ```
 
-**Supporting services**: Retriever (LanceDB), Kepler (Energy Monitoring), Netbird (Mesh Network), zrok (Public Ingress).
+**LLM Inference Stack:**
+- **llama.cpp Server** - OpenAI-kompatible API (Deployment)
+- **llama.cpp Workers** - RPC-basierte verteilte Tensor-Berechnung (DaemonSet auf GPU-Nodes)
+- **Multi-arch Images** - amd64 + arm64 via Docker Buildx Bake
+
+**Supporting services**: Kepler (Energy Monitoring), Netbird (Mesh Network), zrok (Public Ingress).
 
 **Cluster nodes** (Jan 2026 - HEALTHY):
 
-| Role | Nodes | Architecture |
-|------|-------|--------------|
-| Control Plane | 1 (RPi5) | ARM64 |
-| GPU Workers | 2 (AMD ROCm, NVIDIA Tegra) | AMD64, ARM64 |
-| CPU Workers | 5 (RPi5, Snapdragon, x86) | Mixed |
+| Role | Hostname | Architecture | GPU/Beschleuniger |
+|------|----------|--------------|-------------------|
+| Control Plane | raspillm8850 | ARM64 | - |
+| GPU Worker | codeai | AMD64 | AMD RX 7900 XTX (ROCm) |
+| GPU Worker | codeaijetson-desktop | ARM64 | NVIDIA Jetson Orin (CUDA) |
+| Worker | codeai-fluxibriserver | AMD64 | - |
+| Worker | codeai-esprimo-q958 | AMD64 | - |
+| Worker | codeai-worker-amd64 | AMD64 | - |
+| Worker | codeai-thinkpad-t14s-gen-6 | ARM64 | Snapdragon X Elite |
+| Worker | pi-worker-1 | ARM64 | - |
 
 - **Status:** 8 nodes total (all Ready), K3s v1.34.3
+- **Storage:** codeai: /var/lib/rancher/k3s/storage -> /mnt/local-ssd1/k3s-storage (2TB SSD)
 - **Live Details:** See [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) for IPs, hostnames, resources
 
 > **Note:** Node IPs and hostnames are not hardcoded - see CLUSTER_STATE.md for current values.
@@ -109,9 +120,9 @@ sudo make bootstrap-cluster
 **Existing K3s cluster** (deploy apps only):
 
 ```bash
-make deploy-core      # Networking, monitoring, storage
-make deploy-exo       # Inference stack
-make deploy-kepler    # Energy monitoring
+make deploy-core        # Networking, monitoring, storage
+make deploy-llama-box   # LLM Inference Stack (llama.cpp Server + Workers)
+make deploy-kepler      # Energy monitoring
 ```
 
 **Add worker nodes**:
@@ -131,7 +142,7 @@ curl -sfL https://get.k3s.io | K3S_URL=https://<control-plane-ip>:6443 \
 > **Note:** Replace `<control-plane-ip>` with the value from CLUSTER_STATE.md
 
 **What gets deployed**:
-- ✅ **Exo** - Distributed P2P inference (DaemonSet across nodes)
+- ✅ **llama.cpp** - Distributed inference (Server + RPC Workers auf GPU-Nodes)
 - ✅ **Open WebUI** - Chat interface
 - ✅ **n8n** - Workflow automation
 - ✅ **Monitoring** - Prometheus & Grafana
@@ -144,14 +155,16 @@ See [Agent Guidelines](AGENTS.md) for full deployment details.
 
 ## 📦 Deployment Architecture
 
-### Production (K3s + Exo) - Recommended
+### Production (K3s + llama.cpp) - Recommended
 
-**v2 Stack** - Modern distributed inference on K3s:
-- **Exo** for distributed P2P inference (replaces legacy llama.cpp workers)
-- **Kustomize** for declarative K8s manifests
+**v3 Stack** - Distributed inference mit llama.cpp auf K3s:
+- **llama.cpp Server** fuer OpenAI-kompatible API (Deployment)
+- **llama.cpp Workers** fuer RPC-basierte Tensor-Berechnung (DaemonSet auf GPU-Nodes)
+- **Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
+- **Kustomize** fuer declarative K8s manifests
 - **Traefik** ingress with automatic TLS
 - **Prometheus/Grafana** monitoring
-- See [K3s Deployment Guide](deploy/k3s/README.md) and [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)
+- Siehe [K3s Deployment Guide](deploy/k3s/README.md), [llama-box Migration](deploy/k3s/llama-box/MIGRATION.md), und [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)
 
 ### Local Development (Docker Compose)
 
@@ -171,7 +184,7 @@ Lightweight local stack for development:
 | **Multi-GPU Heterogeneous** (NVIDIA + AMD + Qualcomm on same cluster) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Energy-Aware Scheduling** (Per-pod power tracking with Kepler) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **MCP Protocol Integration** (Native GitHub Copilot, Claude agents) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **P2P Distributed Inference** (No central coordinator, gossip protocol) | ✅ | ❌ | ❌ | ⚠️ Partial | ❌ |
+| **Distributed RPC Inference** (llama.cpp Server + Workers) | ✅ | ❌ | ❌ | ⚠️ Partial | ❌ |
 
 **Cost Comparison** (100K requests/day, Llama 3 8B):
 - **Fluxibri:** $13K hardware + $1.2K electricity/year = **$14.2K total** ✅
@@ -195,10 +208,11 @@ Lightweight local stack for development:
 
 ### 🧠 Distributed Inference
 
-- **Exo P2P Inference**: Distributed model inference across cluster nodes without central coordination
-- **Model Sharding**: Llama 70B distributed across GPUs with Exo gossip protocol
-- **Multi-Architecture**: GPU (AMD/NVIDIA), CPU, and edge (Raspberry Pi, Jetson)
-- **Latency:** 12ms p50 (vs 85ms AWS SageMaker)
+- **llama.cpp RPC Inference**: Distributed model inference ueber Server + Worker Architektur
+- **Layer-basiertes Sharding**: Tensor-Operationen auf mehrere GPU-Nodes verteilt
+- **Multi-Architecture**: GPU (AMD ROCm, NVIDIA CUDA), CPU (AVX2/AVX-512)
+- **Hardware Support**: AMD RDNA3, NVIDIA Jetson, x86_64 CPU
+- **Latency:** ~2s fuer AMD GPU, ~4s fuer Jetson
 
 ### 📊 Observability & Operations
 

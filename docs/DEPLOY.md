@@ -1,7 +1,7 @@
 ---
 title: "Deploy to Fluxibri"
 summary: "The ONE canonical way to deploy your app to the cluster"
-updated: 2026-01-16
+updated: 2026-01-19
 ---
 
 # Deploy to Fluxibri
@@ -99,21 +99,36 @@ curl http://<node-ip>:<nodeport>/
 
 ## Using Cluster Services
 
-### LLM Inference (EXO)
+### LLM Inference (llama.cpp)
+
+Die LLM Inference basiert auf **llama.cpp** (migriert von EXO im Januar 2026).
 
 ```python
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://localhost:30416/v1",  # Or any node IP
-    api_key="not-needed"
+    base_url="http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1",
+    api_key="not-needed"  # llama.cpp benoetigt keinen API-Key
 )
 
 response = client.chat.completions.create(
-    model="llama-3.2-3b",  # Available: llama-3.2-1b, llama-3.2-3b, llama-3.1-8b, llava-1.5-7b-hf
+    model="llama-3.2-3b",
     messages=[{"role": "user", "content": "Hello!"}]
 )
 ```
+
+**CLI-Zugriff:**
+```bash
+# Health-Check
+curl http://llama-box-server.llama-box-system.svc.cluster.local:8080/health
+
+# Chat Completion
+curl -X POST http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama-3.2-3b", "messages": [{"role": "user", "content": "Hello!"}]}'
+```
+
+Siehe `deploy/k3s/llama-box/MIGRATION.md` fuer vollstaendige Details.
 
 ### Private Registry
 
@@ -149,7 +164,7 @@ curl http://$REGISTRY_NODEPORT/v2/_catalog | jq
 For advanced topics, see:
 - [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md) - Full setup guide
 - [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) - All commands
-- [EXO README](../deploy/k3s/exo/README.md) - LLM inference details
+- [llama-box Migration](../deploy/k3s/llama-box/MIGRATION.md) - LLM inference details
 
 ---
 
