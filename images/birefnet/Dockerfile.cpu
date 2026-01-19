@@ -6,7 +6,7 @@ FROM python:3.11-slim
 RUN pip install --no-cache-dir \
     torch torchvision --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir \
-    transformers pillow kornia huggingface_hub
+    transformers pillow kornia huggingface_hub einops timm
 
 # Use lighter model for CPU
 RUN python3 -c "from transformers import AutoModelForImageSegmentation; \

@@ -9,12 +9,14 @@ ARG BASE_IMAGE=rocm/pytorch:rocm6.2_ubuntu22.04_py3.10_pytorch_release_2.3.0
 
 FROM ${BASE_IMAGE}
 
-# Install minimal dependencies
+# Install dependencies
 RUN pip install --no-cache-dir \
     transformers \
     pillow \
     kornia \
-    huggingface_hub
+    huggingface_hub \
+    einops \
+    timm
 
 # Download model at build time (faster container startup)
 RUN python3 -c "from transformers import AutoModelForImageSegmentation; \
