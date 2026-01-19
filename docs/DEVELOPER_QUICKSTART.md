@@ -64,7 +64,7 @@ Fluxibri Build Environment Check
 Docker:     OK (Docker version 27.x.x)
 Buildx:     OK (v0.19.x)
 Builder:    OK (insecure-multiarch: linux/amd64 linux/arm64)
-Registry:   OK (192.168.1.12:30500)
+Registry:   OK (registry.container-registry.svc.cluster.local:5000)
 kubectl:    OK (context: default)
 
 Ready for multi-arch builds!
@@ -105,26 +105,34 @@ kubectl get pods -n llama-box-system -o wide
 ### Test API
 
 ```bash
-# Any worker node (direct access via host network)
-curl -X POST http://192.168.1.16:50051/v1/chat/completions \
+# Via ClusterIP service (recommended)
+curl -X POST http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+
+# Or via NodePort (any cluster node - use kubectl get nodes -o wide for IPs)
+curl -X POST http://<node-ip>:30080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
 ### Worker Nodes
 
-| Node | IP | Status |
-|------|-----|--------|
-| codeai-fluxibriserver | 192.168.1.16:50051 | Running |
-| codeai-worker-amd64 | 192.168.1.37:50051 | Running |
-| codeaijetson-desktop | 192.168.1.15:50051 | Running |
-| raspillm8850 | 192.168.1.12:50051 | Running |
+Check current worker status:
+```bash
+kubectl get pods -n llama-box-system -o wide
+```
 
 ### Python Usage
 
 ```python
+import os
 from openai import OpenAI
-client = OpenAI(base_url="http://192.168.1.16:50051/v1", api_key="x")
+# Use ClusterIP DNS (in-cluster) or set LLM_API_URL env var
+client = OpenAI(
+    base_url=os.getenv("LLM_API_URL", "http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1"),
+    api_key="not-needed"
+)
 response = client.chat.completions.create(
     model="qwen",
     messages=[{"role": "user", "content": "Hello!"}]
@@ -153,7 +161,7 @@ These variables can be overridden:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DEV_REGISTRY_ENDPOINT` | `192.168.1.12:30500` | Registry NodePort address |
+| `DEV_REGISTRY_ENDPOINT` | `<node-ip>:30500` | Registry NodePort address (use any cluster node IP) |
 | `DEV_BUILDER` | `insecure-multiarch` | Name of buildx builder |
 | `MCP_REGISTRY` | `registry.registry.svc.cluster.local:5000` | Registry for MCP images |
 | `MCP_NAMESPACE` | `fluxibri` | Image namespace in registry |
@@ -291,8 +299,8 @@ make dev-setup
 
 1. **Increase network timeout:**
    ```bash
-   # Add to buildkitd.concrete.toml:
-   [registry."192.168.1.12:30500"]
+   # Add to buildkitd.concrete.toml (replace <node-ip> with your cluster node):
+   [registry."<node-ip>:30500"]
      http = true
      insecure = true
    ```

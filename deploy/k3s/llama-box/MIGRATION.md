@@ -71,7 +71,7 @@ Each worker runs an independent llama-server instance with the full model loaded
 |  | - Full Model Loaded        |              v                    |
 |  | - GPU/CPU Inference        |     +-----------------------+     |
 |  | - ROCm/CUDA/CPU Support    |     | External Access       |     |
-|  +----------------------------+     | 192.168.1.16:30080    |     |
+|  +----------------------------+     | <node-ip>:30080       |     |
 |           ^                         +-----------------------+     |
 |           |                                                       |
 |  +--------+--------+---------+                                    |
@@ -98,7 +98,7 @@ RPC coordinator distributes model layers across multiple RPC workers for larger 
 |  | - Model Layer Distribution |              v                    |
 |  | - OpenAI-compatible API    |     +-----------------------+     |
 |  | - Connects to RPC Workers  |     | External Access       |     |
-|  +----------------------------+     | 192.168.1.16:30080    |     |
+|  +----------------------------+     | <node-ip>:30080       |     |
 |           |                         +-----------------------+     |
 |           | RPC (port 50052)                                      |
 |           v                                                       |
@@ -311,9 +311,9 @@ The build system uses Docker Buildx with a remote AMD64 worker:
               +-------+-------+
                       |
               +-------v-------+
-              | Registry      |
-              | 10.43.173.243 |
-              +---------------+
+              | Registry (ClusterIP)               |
+              | registry.container-registry.svc... |
+              +------------------------------------+
 ```
 
 ### 5.2 Build Files
