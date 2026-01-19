@@ -1,0 +1,20 @@
+# BiRefNet-HR Background Removal - CPU only (ARM64/x86_64)
+# Smaller, slower, but runs anywhere
+
+FROM python:3.11-slim
+
+RUN pip install --no-cache-dir \
+    torch torchvision --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir \
+    transformers pillow kornia huggingface_hub
+
+# Use lighter model for CPU
+RUN python3 -c "from transformers import AutoModelForImageSegmentation; \
+    AutoModelForImageSegmentation.from_pretrained('ZhengPeng7/BiRefNet', trust_remote_code=True)"
+
+COPY rmbg /usr/local/bin/rmbg
+RUN chmod +x /usr/local/bin/rmbg
+
+WORKDIR /data
+ENTRYPOINT ["/usr/local/bin/rmbg"]
+CMD ["--help"]
