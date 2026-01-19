@@ -90,10 +90,13 @@ spec:
           echo "[discover] Waiting for RPC workers to be ready..."
           apk add --no-cache bind-tools > /dev/null 2>&1
 
-          # Wait for at least 2 workers (configurable)
+          # Worker count limits (configurable)
           MIN_WORKERS="${MIN_RPC_WORKERS:-2}"
+          MAX_WORKERS="${MAX_RPC_WORKERS:-4}"
           MAX_WAIT=120
           WAITED=0
+
+          echo "[discover] Config: MIN=$MIN_WORKERS, MAX=$MAX_WORKERS"
 
           while [ "$WAITED" -lt "$MAX_WAIT" ]; do
             # Query headless service for worker IPs
@@ -108,6 +111,12 @@ spec:
             echo "[discover] Found $WORKER_COUNT RPC workers"
 
             if [ "$WORKER_COUNT" -ge "$MIN_WORKERS" ]; then
+              # Limit to MAX_WORKERS (too many causes graph_compute failures)
+              if [ "$WORKER_COUNT" -gt "$MAX_WORKERS" ]; then
+                echo "[discover] Limiting to $MAX_WORKERS workers (found $WORKER_COUNT)"
+                WORKERS=$(echo "$WORKERS" | head -n "$MAX_WORKERS")
+              fi
+
               # Build RPC endpoint list (host:port format)
               RPC_ENDPOINTS=$(echo "$WORKERS" | sed 's/$/:50052/' | tr '\n' ',' | sed 's/,$//')
 
@@ -134,6 +143,10 @@ spec:
         env:
         - name: MIN_RPC_WORKERS
           value: "2"
+        # Maximum 6 workers recommended for stable operation
+        # 7+ workers may hang during model loading due to RPC communication overhead
+        - name: MAX_RPC_WORKERS
+          value: "6"
         volumeMounts:
         - name: shared
           mountPath: /shared
@@ -148,7 +161,7 @@ spec:
       containers:
       - name: llama-server
         # RPC-enabled llama.cpp image
-        image: 10.43.173.243:5000/llama-cpp:rpc-patched
+        image: registry.container-registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
         imagePullPolicy: Always
 
         # Start script reads RPC endpoints from init container
@@ -210,7 +223,9 @@ spec:
           initialDelaySeconds: 30
           periodSeconds: 10
           timeoutSeconds: 5
-          failureThreshold: 30
+          # Increased for multi-RPC worker setups where model loading is slower
+          # 30 + (10 * 60) = 630 seconds = 10.5 minutes
+          failureThreshold: 60
 
         readinessProbe:
           httpGet:

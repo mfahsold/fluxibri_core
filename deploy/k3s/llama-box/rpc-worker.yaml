@@ -109,7 +109,7 @@ spec:
       containers:
       - name: rpc-server
         # RPC-enabled llama.cpp image
-        image: 10.43.173.243:5000/llama-cpp:rpc-patched
+        image: registry.container-registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
         imagePullPolicy: Always
 
         # Run as RPC server (worker mode)
@@ -157,23 +157,23 @@ spec:
             cpu: "8"
             memory: 16Gi
 
-        # RPC server has no HTTP health endpoint
-        # Use TCP socket check instead
-        livenessProbe:
-          tcpSocket:
-            port: 50052
-          initialDelaySeconds: 10
-          periodSeconds: 30
-          timeoutSeconds: 5
-          failureThreshold: 3
+        # IMPORTANT: RPC server is single-threaded and cannot accept new connections
+        # while serving a client. TCP probes will fail during active inference.
+        # Solution: Remove liveness probe (prevents Kubernetes from killing busy workers)
+        # and use very tolerant readiness probe.
+        #
+        # See: https://github.com/ggml-org/llama.cpp/issues/11929
+
+        # NO liveness probe - RPC server can be legitimately busy for minutes
+        # livenessProbe: <removed>
 
         readinessProbe:
           tcpSocket:
             port: 50052
-          initialDelaySeconds: 5
-          periodSeconds: 10
-          timeoutSeconds: 5
-          failureThreshold: 3
+          initialDelaySeconds: 10
+          periodSeconds: 60
+          timeoutSeconds: 30
+          failureThreshold: 10
 
         volumeMounts:
         - name: rpc-cache

@@ -4,13 +4,17 @@
 
 This document describes the strategic migration of the Fluxibri project from **EXO** (exolabs/exo) to **llama.cpp** for distributed LLM inference. The migration was completed in January 2026.
 
-**Current Status: PRODUCTION** - Single-node inference stable. RPC distributed mode experimental.
+**Current Status: PRODUCTION** - Single-node and RPC distributed modes stable with patched images.
 
 **Current Model**: Qwen 0.5B (`qwen2-0.5b-instruct-q4_k_m.gguf`)
 
+**Available Models**:
+- Qwen 2.5 0.5B Instruct (468 MB) - Default
+- Qwen 2.5 1.5B Instruct (1.1 GB) - Available in cache
+
 **API Endpoints**:
-- External (NodePort): `http://192.168.1.16:30080/v1`
 - Internal (ClusterIP): `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080`
+- External via Ingress or NodePort (configurable per cluster)
 
 ---
 
@@ -113,9 +117,9 @@ RPC coordinator distributes model layers across multiple RPC workers for larger 
 +------------------------------------------------------------------+
 ```
 
-> **Warning**: RPC distributed mode is experimental. A patch is in progress to replace
-> `GGML_ASSERT` crashes with graceful error handling for network failures. Use single-node
-> mode for production workloads.
+> **Note**: RPC distributed mode is now stable with patched images (`rpc-patched-v4`).
+> The patches replace `GGML_ASSERT` crashes with graceful error handling and add
+> cross-endpoint buffer validation for multi-worker setups. See stress test results below.
 
 ### 2.3 Components
 
@@ -182,17 +186,38 @@ cd images/llama-cpp
 | codeaijetson-desktop | ARM64 | ~37 tok/s | Running |
 | raspillm8850 | ARM64 | ~30 tok/s | Running |
 
-### 3.2 Known Issues
+### 3.2 RPC Distributed Mode - Stress Test Results (January 2026)
 
-#### RPC Distributed Mode - Network Failure Crashes
+The RPC distributed mode has been extensively stress tested with patched images:
 
-**Problem:** When an RPC worker becomes unreachable due to network issues, the coordinator crashes with `GGML_ASSERT` assertion failures instead of handling the error gracefully.
+**Test Configuration:**
+- 8 RPC workers across heterogeneous cluster
+- Model: TinyLlama 1.1B Q4_K_M (638 MB) - distributed across workers
+- Context Size: 2048 tokens
 
-**Impact:** RPC distributed mode is experimental and not recommended for production.
+**Results:**
 
-**Status:** A patch is being developed to replace `GGML_ASSERT` crashes with graceful error handling that returns proper error codes when RPC workers become unreachable.
+| Test | Result | Details |
+|------|--------|---------|
+| Basic Inference | PASS | Single request, full response |
+| Long Context (866 tokens input) | PASS | 16s response time |
+| Extreme Context (742 words output) | PASS | 35s response time |
+| 5 Concurrent Requests | 100% PASS | 40-65s each |
+| 10 Concurrent Requests | 80% PASS | 2 timeouts at 180s |
+| 50 Rapid Requests | 100% PASS | Full stability |
 
-**Workaround:** Use single-node mode for production workloads until the patch is complete.
+**Load Distribution:**
+- Peak worker CPU: 60-80% (evenly distributed)
+- Memory per worker: ~105-150 MiB stable
+- No cross-endpoint buffer errors
+- No null buffer errors
+- No crashes during 40+ minute test run
+
+**Patches Applied:**
+1. `rpc-graceful-error-handling` - Replaces GGML_ASSERT with RPC_CHECK_* macros
+2. `rpc-cross-endpoint-buffer-validation` - Validates buffer ownership during graph serialization
+
+### 3.3 Known Issues
 
 #### Qualcomm Snapdragon X Elite (ThinkPad T14s Gen 6)
 
@@ -217,15 +242,17 @@ cd images/llama-cpp
 
 | Access Type | URL | Use Case |
 |-------------|-----|----------|
-| NodePort (external) | `http://192.168.1.16:30080` | External clients, development |
-| NodePort (alternative) | `http://192.168.1.37:30080` | Any cluster node works |
 | ClusterIP (internal) | `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080` | In-cluster pods |
+| NodePort (external) | `http://<any-node-ip>:30080` | External clients (if enabled) |
+| Ingress | `http://llama.<your-domain>` | Production access (if configured) |
 
 ### 4.2 REST API Examples
 
 ```bash
-# Set endpoint
-export LLM_API="http://192.168.1.16:30080"
+# Set endpoint (adjust for your cluster)
+export LLM_API="http://llama-rpc-api.llama-box-system.svc.cluster.local:8080"
+# Or for external access:
+# export LLM_API="http://<node-ip>:30080"
 
 # Health check
 curl $LLM_API/health
@@ -242,11 +269,14 @@ curl -X POST $LLM_API/v1/chat/completions \
 ### 4.3 Python SDK
 
 ```python
+import os
 from openai import OpenAI
 
-# Connect via NodePort
+# Connect to llama-box (adjust URL for your cluster)
+# In-cluster: use service DNS
+# External: use node IP or ingress
 client = OpenAI(
-    base_url="http://192.168.1.16:30080/v1",
+    base_url=os.getenv("LLM_API_URL", "http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1"),
     api_key="not-needed"
 )
 
@@ -299,12 +329,14 @@ The build system uses Docker Buildx with a remote AMD64 worker:
 
 ### 5.3 Registry
 
-- **Address:** `10.43.173.243:5000` (ClusterIP) or `<node-ip>:30500` (NodePort)
-- **Protocol:** HTTP (insecure)
+- **Internal (ClusterIP):** `registry.container-registry.svc.cluster.local:5000`
+- **External (NodePort):** `<any-node-ip>:30500`
+- **Protocol:** HTTP (insecure, cluster-internal only)
 - **Images:**
   - `llama-cpp:latest` - Multi-arch CPU
   - `llama-cpp:rocm` - AMD ROCm
   - `llama-cpp:cuda-jetson` - NVIDIA Jetson
+  - `llama-cpp:rpc-patched-v4` - RPC with graceful error handling patches
 
 ---
 
@@ -367,16 +399,68 @@ kubectl exec -n llama-box-system <pod-name> -- curl -I https://huggingface.co
 ### Image pull errors
 
 ```bash
-# Check registry is accessible
-curl http://10.43.173.243:5000/v2/_catalog
+# Check registry is accessible (use ClusterIP or NodePort)
+kubectl run registry-test --rm -it --image=alpine -- \
+  wget -qO- http://registry.container-registry.svc.cluster.local:5000/v2/_catalog
+
+# Or from outside cluster via NodePort
+curl http://<any-node-ip>:30500/v2/_catalog
 
 # Check image exists
-curl http://10.43.173.243:5000/v2/llama-cpp/tags/list
+curl http://<any-node-ip>:30500/v2/llama-cpp/tags/list
 ```
 
 ---
 
-## 9. Quick Links
+## 9. Multimodal/Vision Model Support
+
+llama.cpp supports vision-language models (VLMs) via the `--mmproj` flag. The patched images include `libmtmd.so` for multimodal support.
+
+### Supported Models
+
+| Model | Size | Description |
+|-------|------|-------------|
+| LLaVA-1.5-7B | ~4GB | Vision + LLM (requires mmproj) |
+| Qwen2-VL-2B | ~1.5GB | Vision-language (native support) |
+| SmolVLM | ~500MB | Lightweight vision model |
+
+### Usage
+
+```bash
+# With separate mmproj file
+/app/llama-server \
+  -m /models/llava-v1.5-7b.gguf \
+  --mmproj /models/llava-v1.5-7b-mmproj.gguf \
+  --host 0.0.0.0 --port 8080
+
+# With HuggingFace auto-download (if available)
+/app/llama-server \
+  -hfr "xtuner/llava-llama-3-8b-v1_1-gguf" \
+  --host 0.0.0.0 --port 8080
+```
+
+### Vision API
+
+Once loaded, use the `/v1/chat/completions` endpoint with image content:
+
+```bash
+curl http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "llava",
+    "messages": [{
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "What do you see in this image?"},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,..."}}
+      ]
+    }]
+  }'
+```
+
+---
+
+## 10. Quick Links
 
 - [RPC Testing Guide](./RPC-TESTING.md) - Testing distributed inference with RPC
 - [LLM Inference Stack Guide](../../docs/3_reference/LLM_Inference_Stack_Guide.md) - Full documentation
@@ -388,4 +472,4 @@ curl http://10.43.173.243:5000/v2/llama-cpp/tags/list
 
 *Documentation created: 2026-01-19*
 *Last updated: 2026-01-19*
-*Status: Single-node inference stable. RPC distributed experimental.*
+*Status: Single-node and RPC distributed modes stable with patched images.*

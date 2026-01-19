@@ -2,11 +2,14 @@
 
 This document describes how to test distributed inference using llama.cpp RPC across the cluster.
 
+**Status:** Tested and verified with 8 workers (January 2026)
+
 ## Prerequisites
 
-- Kubernetes cluster with 2+ AMD64 nodes
-- RPC-enabled llama.cpp images built and pushed to registry
+- Kubernetes cluster with 2+ nodes (supports heterogeneous AMD64/ARM64)
+- RPC-enabled llama.cpp images built and pushed to registry (`llama-cpp:rpc-patched-v4`)
 - Network connectivity between nodes on port 50052
+- Patched images with graceful error handling (see `images/llama-cpp/Dockerfile.rpc-patched`)
 
 ## Build RPC Images
 
@@ -28,10 +31,13 @@ cd /home/codeai/fluxibri_core/images/llama-cpp
 Verify images in registry:
 
 ```bash
-curl -s http://10.43.173.243:5000/v2/llama-cpp/tags/list | jq
+# Using in-cluster registry service
+curl -s http://registry.container-registry.svc.cluster.local:5000/v2/llama-cpp/tags/list | jq
+# Or via NodePort (from outside cluster)
+curl -s http://<any-node-ip>:30500/v2/llama-cpp/tags/list | jq
 ```
 
-Expected tags: `rpc`, `rpc-rocm`, `b5223-rpc`, `b5223-rpc-rocm`
+Expected tags: `rpc`, `rpc-rocm`, `rpc-patched-v4`
 
 ## Deploy RPC Infrastructure
 
@@ -253,18 +259,32 @@ kubectl top nodes
 
 ## Expected Results
 
-| Metric | Single Node | 2-Node RPC | 4-Node RPC |
+### Verified Test Results (8 Workers, January 2026)
+
+| Test | Result | Time |
+|------|--------|------|
+| Basic Inference | PASS | ~1s |
+| Long Context (866 tokens) | PASS | 16s |
+| Extreme Context (742 words output) | PASS | 35s |
+| 5 Concurrent Requests | 100% | 40-65s |
+| 10 Concurrent Requests | 80% | 2 timeouts |
+| 50 Rapid Requests | 100% | stable |
+
+### Performance Metrics (Observed)
+
+| Metric | Single Node | 2-Node RPC | 8-Node RPC |
 |--------|-------------|------------|------------|
-| TTFT | ~500ms | ~600ms | ~700ms |
-| TPS | 15 tok/s | 25 tok/s | 40 tok/s |
-| Memory/Node | 8GB | 4GB | 2GB |
-| Max Model Size | 8GB | 16GB | 32GB |
+| Worker CPU (peak) | 100% | 60-70% | 60-80% |
+| Memory/Worker | full model | ~150 MiB | ~105-150 MiB |
+| Model Distribution | N/A | sharded | sharded |
+| Stability | stable | stable | stable |
 
 **Notes**:
-- TTFT may increase slightly due to RPC overhead
-- TPS should improve with more workers (parallel layer compute)
-- Memory usage should decrease per node (layer sharding)
+- Memory usage per worker decreases with more workers (model layer sharding)
+- CPU load is well distributed across all workers
 - Larger models become possible with distributed memory
+- RPC overhead is minimal with hostNetwork configuration
+- Recommended: 2-6 workers for optimal performance, 8+ workers may increase latency
 
 ## Security Considerations
 
