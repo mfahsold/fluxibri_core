@@ -24,4 +24,4 @@ spec:
           app.kubernetes.io/name: traefik
     ports:
     - protocol: TCP
-      port: 5000
+      port: 8080

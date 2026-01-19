@@ -308,10 +308,12 @@ registry-cleanup: ## Clean registry (requires manual confirmation)
 build-app: ## Build and push multi-arch image for any app (APP=name DOCKERFILE=path)
 	@if [ -z "$(APP)" ]; then echo "${RED}ERROR: APP required. Usage: make build-app APP=myapp DOCKERFILE=./Dockerfile${RESET}"; exit 1; fi
 	@DOCKERFILE=$${DOCKERFILE:-./Dockerfile}; \
+	BUILD_CONTEXT=$${BUILD_CONTEXT:-$$(dirname $$DOCKERFILE)}; \
 	REGISTRY=$$($(KUBECTL) get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}'):30500; \
-	echo "${GREEN}Building $(APP) for linux/amd64,linux/arm64...${RESET}"; \
+	echo "${GREEN}Building $(APP) for linux/amd64,linux/arm64 from context $$BUILD_CONTEXT...${RESET}"; \
 	docker buildx build --builder fluxibri --platform linux/amd64,linux/arm64 \
-		-t $$REGISTRY/$(APP):$${TAG:-latest} --push $$DOCKERFILE_DIR; \
+		-f $$DOCKERFILE \
+		-t $$REGISTRY/$(APP):$${TAG:-latest} --push $$BUILD_CONTEXT; \
 	echo "${GREEN}✓ $(APP) pushed to $$REGISTRY${RESET}"
 
 build-exo: ## Build and push Exo multi-arch image
