@@ -14,8 +14,12 @@ if [ "$REGISTRY" == "$DEFAULT_REGISTRY" ]; then
     # Check if registry is actually reachable via HTTP (ping is unreliable due to /etc/hosts)
     if ! curl -s --connect-timeout 1 "http://$REGISTRY/v2/" >/dev/null; then
         if command -v kubectl &>/dev/null; then
-            # Try to find control plane IP or first node IP
-            NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)
+            # Try to find control plane IP
+            NODE_IP=$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null)
+            if [ -z "$NODE_IP" ]; then
+                 # Fallback to any node
+                 NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)
+            fi
             if [ -n "$NODE_IP" ]; then
                 REGISTRY="$NODE_IP:30500"
                 echo -e "\033[0;34m[INFO]\033[0m Auto-detected reachable registry: $REGISTRY"
@@ -28,7 +32,13 @@ NAMESPACE="fluxibri"
 VERSION="${VERSION:-latest}"
 PLATFORMS="linux/amd64,linux/arm64"
 BUILDKIT_PROGRESS="${BUILDKIT_PROGRESS:-plain}"
-BUILDKIT_CONFIG="${BUILDKIT_CONFIG:-$(git rev-parse --show-toplevel)/buildkitd.toml}"
+REPO_ROOT=$(git rev-parse --show-toplevel)
+if [ -f "${REPO_ROOT}/buildkitd.concrete.toml" ]; then
+    DEFAULT_CONFIG="${REPO_ROOT}/buildkitd.concrete.toml"
+else
+    DEFAULT_CONFIG="${REPO_ROOT}/buildkitd.toml"
+fi
+BUILDKIT_CONFIG="${BUILDKIT_CONFIG:-$DEFAULT_CONFIG}"
 
 # Color output
 RED='\033[0;31m'
@@ -75,6 +85,14 @@ validate_prerequisites() {
 ensure_builder() {
   log_info "Ensuring buildkit builder..."
   
+  log_info "DEBUG: BUILDKIT_CONFIG path: ${BUILDKIT_CONFIG}"
+  if [ -f "${BUILDKIT_CONFIG}" ]; then
+      log_info "DEBUG: Config content:"
+      cat "${BUILDKIT_CONFIG}"
+  else
+      log_error "DEBUG: Config file NOT FOUND at ${BUILDKIT_CONFIG}"
+  fi
+
   # Always recreate builder to ensure config (insecure registry) is applied
   if docker buildx ls | grep -q fluxibri-builder; then
     docker buildx rm fluxibri-builder >/dev/null 2>&1 || true
@@ -98,6 +116,8 @@ build_image() {
   
   log_info "Building ${image_name}..."
   
+  log_info "DEBUG: Push target: ${REGISTRY}/${NAMESPACE}/${image_name}:${VERSION}"
+
   docker buildx build \
     --file "${dockerfile}" \
     --tag "${REGISTRY}/${NAMESPACE}/${image_name}:${VERSION}" \
