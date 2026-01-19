@@ -1,0 +1,270 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matthias Fahsold <mfahsold@googlemail.com>
+Date: Sun, 19 Jan 2026 21:00:00 +0100
+Subject: [PATCH] ggml-rpc: Add cross-endpoint buffer validation for
+ multi-worker distributed inference
+
+When using multiple RPC workers for distributed inference, tensors with
+buffers from Worker A can end up in graphs sent to Worker B. This causes
+"Null buffer for tensor passed to init_tensor function" errors because
+Worker B's buffers map doesn't contain Worker A's buffer pointers.
+
+Root Cause Chain:
+1. serialize_graph recursively adds ALL tensors via add_tensor
+2. serialize_tensor uses ctx->remote_ptr which is worker-specific
+3. deserialize_tensor on receiving worker can't find the pointer in its
+   buffers map
+4. Buffer is set to nullptr, causing errors in subsequent operations
+
+This patch adds endpoint tracking and validation to detect cross-worker
+buffer references BEFORE serialization, with clear error messages and
+graceful degradation:
+
+1. Add endpoint field to ggml_backend_rpc_buffer_context struct
+2. Store endpoint when creating buffer context during allocation
+3. Add ggml_backend_rpc_buffer_is_same_endpoint() validation helper
+4. Modify serialize_tensor to validate buffer ownership
+5. Modify add_tensor to track cross-endpoint warnings
+6. Modify serialize_graph to collect and report cross-endpoint issues
+7. Improve init_tensor error message to indicate likely cause
+8. Update ggml_backend_rpc_graph_compute to pass endpoint context
+
+Related: https://github.com/ggml-org/llama.cpp/discussions/15873
+Related: https://github.com/ggml-org/llama.cpp/issues/11929
+---
+ ggml/src/ggml-rpc/ggml-rpc.cpp | 180 +++++++++++++++++++++++++++------
+ 1 file changed, 150 insertions(+), 30 deletions(-)
+
+diff --git a/ggml/src/ggml-rpc/ggml-rpc.cpp b/ggml/src/ggml-rpc/ggml-rpc.cpp
+--- a/ggml/src/ggml-rpc/ggml-rpc.cpp
++++ b/ggml/src/ggml-rpc/ggml-rpc.cpp
+@@ -271,6 +271,7 @@ struct ggml_backend_rpc_buffer_context {
+     std::shared_ptr<socket_t> sock;
+     void * base_ptr;
+     uint64_t remote_ptr;
++    std::string endpoint;  // Track which endpoint owns this buffer
+ };
+
+ // Buffer type context
+@@ -575,6 +576,35 @@ static ggml_backend_buffer_type_t ggml_backend_rpc_device_get_buffer_type(ggml_b
+     return &rpc_ctx->buft;
+ }
+
++// =============================================================================
++// Cross-endpoint buffer validation helpers
++// =============================================================================
++
++// Check if a buffer belongs to the target endpoint
++static bool ggml_backend_rpc_buffer_is_same_endpoint(
++        ggml_backend_buffer_t buffer,
++        const std::string & target_endpoint) {
++    if (buffer == nullptr) {
++        return true;  // No buffer means no cross-endpoint issue
++    }
++    // Only validate RPC buffers - non-RPC buffers (CPU, etc.) are local
++    // and can be used with any endpoint
++    const char * name = ggml_backend_buffer_name(buffer);
++    if (name == nullptr || strstr(name, "RPC") == nullptr) {
++        return true;  // Not an RPC buffer, no endpoint tracking needed
++    }
++    ggml_backend_rpc_buffer_context * ctx =
++        (ggml_backend_rpc_buffer_context *) buffer->context;
++    if (ctx == nullptr || ctx->endpoint.empty()) {
++        return true;  // No context or endpoint info available
++    }
++    return ctx->endpoint == target_endpoint;
++}
++
++// =============================================================================
++// Tensor serialization with cross-endpoint validation
++// =============================================================================
+
+ // serialize tensor
+ struct rpc_tensor {
+@@ -588,7 +618,11 @@ struct rpc_tensor {
+     uint64_t data;
+ };
+
+-static void serialize_tensor(const ggml_tensor * tensor, rpc_tensor & result) {
++// Serialize tensor with optional cross-endpoint validation
++// Returns false if cross-endpoint buffer reference detected
++static bool serialize_tensor(const ggml_tensor * tensor, rpc_tensor & result,
++                            const std::string & target_endpoint,
++                            std::string * warning_msg = nullptr) {
+     result.name[0] = 0;
+     if (tensor->name[0] != 0) {
+         strncpy(result.name, tensor->name, sizeof(result.name) - 1);
+@@ -604,15 +638,40 @@ static void serialize_tensor(const ggml_tensor * tensor, rpc_tensor & result) {
+     result.view_offs = tensor->view_offs;
+     result.data = 0;
+     if (tensor->buffer) {
++        // Cross-endpoint validation
++        if (!ggml_backend_rpc_buffer_is_same_endpoint(tensor->buffer, target_endpoint)) {
++            if (warning_msg) {
++                ggml_backend_rpc_buffer_context * ctx =
++                    (ggml_backend_rpc_buffer_context *) tensor->buffer->context;
++                *warning_msg = std::string("Cross-endpoint buffer reference detected: tensor '")
++                    + (tensor->name[0] ? tensor->name : "(unnamed)")
++                    + "' has buffer from endpoint '" + (ctx ? ctx->endpoint : "unknown")
++                    + "' but graph is being sent to '" + target_endpoint + "'";
++            }
++            // Set buffer to 0 to signal server to skip this tensor
++            result.buffer = 0;
++            return false;
++        }
+         ggml_backend_rpc_buffer_context * ctx =
+             (ggml_backend_rpc_buffer_context *) tensor->buffer->context;
+-        result.buffer = ctx->remote_ptr;
++        result.buffer = ctx ? ctx->remote_ptr : 0;
+     } else {
+         result.buffer = 0;
+     }
++    return true;
+ }
+
+-static void add_tensor(ggml_cgraph * graph, ggml_tensor * tensor, std::unordered_set<ggml_tensor *> & visited, std::vector<rpc_tensor> & tensors) {
++// Overload for backward compatibility (no validation)
++static void serialize_tensor(const ggml_tensor * tensor, rpc_tensor & result) {
++    serialize_tensor(tensor, result, "", nullptr);
++}
++
++static void add_tensor(ggml_cgraph * graph, ggml_tensor * tensor,
++                      std::unordered_set<ggml_tensor *> & visited,
++                      std::vector<rpc_tensor> & tensors,
++                      const std::string & target_endpoint,
++                      std::vector<std::string> & cross_endpoint_warnings) {
+     if (visited.find(tensor) != visited.end()) {
+         return;
+     }
+@@ -620,28 +679,52 @@ static void add_tensor(ggml_cgraph * graph, ggml_tensor * tensor, std::unordered
+     auto index = tensors.size();
+     tensors.push_back({});
+     tensors[index].index = index;
+-    serialize_tensor(tensor, tensors[index]);
++    std::string warning;
++    if (!serialize_tensor(tensor, tensors[index], target_endpoint, &warning)) {
++        cross_endpoint_warnings.push_back(warning);
++    }
+     for (int i = 0; i < GGML_MAX_SRC; i++) {
+         if (tensor->src[i] != nullptr) {
+-            add_tensor(graph, tensor->src[i], visited, tensors);
++            add_tensor(graph, tensor->src[i], visited, tensors,
++                      target_endpoint, cross_endpoint_warnings);
+             tensors[index].src[i] = tensor->src[i]->index;
+         }
+     }
+     if (tensor->view_src != nullptr) {
+-        add_tensor(graph, tensor->view_src, visited, tensors);
++        add_tensor(graph, tensor->view_src, visited, tensors,
++                  target_endpoint, cross_endpoint_warnings);
+         tensors[index].view_src = tensor->view_src->index;
+     }
+ }
+
+-static void serialize_graph(uint32_t device, const ggml_cgraph * cgraph, std::vector<uint8_t> & output) {
++// Overload for backward compatibility
++static void add_tensor(ggml_cgraph * graph, ggml_tensor * tensor,
++                      std::unordered_set<ggml_tensor *> & visited,
++                      std::vector<rpc_tensor> & tensors) {
++    std::vector<std::string> dummy_warnings;
++    add_tensor(graph, tensor, visited, tensors, "", dummy_warnings);
++}
++
++// Serialize graph with cross-endpoint validation
++// Returns true if graph is clean (no cross-endpoint references)
++// Returns false and populates warnings if cross-endpoint references found
++static bool serialize_graph(uint32_t device, const ggml_cgraph * cgraph,
++                           std::vector<uint8_t> & output,
++                           const std::string & target_endpoint,
++                           std::vector<std::string> & cross_endpoint_warnings) {
+     std::vector<rpc_tensor> tensors;
+     std::unordered_set<ggml_tensor *> visited;
+     for (int i = 0; i < cgraph->n_nodes; i++) {
+-        add_tensor((ggml_cgraph *)cgraph, cgraph->nodes[i], visited, tensors);
++        add_tensor((ggml_cgraph *)cgraph, cgraph->nodes[i], visited, tensors,
++                  target_endpoint, cross_endpoint_warnings);
+     }
+     // serialization format:
+     // | device (4 bytes) | n_tensors (4 bytes) | n_nodes (4 bytes) | tensors | nodes |
+     uint32_t n_tensors = tensors.size();
+     uint32_t n_nodes = cgraph->n_nodes;
+@@ -659,6 +742,17 @@ static void serialize_graph(uint32_t device, const ggml_cgraph * cgraph, std::ve
+     for (int i = 0; i < cgraph->n_nodes; i++) {
+         memcpy(output.data() + offset + i * sizeof(int64_t), &cgraph->nodes[i]->index, sizeof(int64_t));
+     }
++    return cross_endpoint_warnings.empty();
++}
++
++// Overload for backward compatibility
++static void serialize_graph(uint32_t device, const ggml_cgraph * cgraph,
++                           std::vector<uint8_t> & output) {
++    std::vector<std::string> dummy_warnings;
++    serialize_graph(device, cgraph, output, "", dummy_warnings);
+ }
+
+ // Client-side RPC context
+@@ -718,6 +812,7 @@ static ggml_backend_buffer_t ggml_backend_rpc_buffer_type_alloc_buffer(ggml_back
+     ctx->sock = get_socket(buft_ctx->endpoint);
+     ctx->base_ptr = reinterpret_cast<void *>(response.remote_ptr);
+     ctx->remote_ptr = response.remote_ptr;
++    ctx->endpoint = buft_ctx->endpoint;  // Store endpoint for cross-endpoint validation
+     return ggml_backend_buffer_init(buft, ggml_backend_rpc_buffer_i, ctx, response.remote_size);
+ }
+
+@@ -868,17 +963,42 @@ static enum ggml_status ggml_backend_rpc_graph_compute(ggml_backend_t backend, g
+
+     GGML_ASSERT(cgraph->n_nodes > 0);
+     bool reuse = rpc_ctx->gc.is_cached(cgraph);
++    const std::string & target_endpoint = rpc_ctx->endpoint;
++
+     if (reuse) {
+         rpc_msg_graph_recompute_req request;
+         request.device = rpc_ctx->device;
+         auto sock = get_socket(rpc_ctx->endpoint);
+         bool status = send_rpc_cmd(sock, RPC_CMD_GRAPH_RECOMPUTE, &request, sizeof(request));
+         RPC_STATUS_ASSERT(status);
+     } else {
+         rpc_ctx->gc.add(cgraph);
+         std::vector<uint8_t> input;
+-        serialize_graph(rpc_ctx->device, cgraph, input);
++        std::vector<std::string> cross_endpoint_warnings;
++        bool clean = serialize_graph(rpc_ctx->device, cgraph, input,
++                                    target_endpoint, cross_endpoint_warnings);
++
++        // Log warnings for cross-endpoint buffer references
++        if (!clean) {
++            GGML_LOG_WARN("[%s] Cross-endpoint buffer references detected (%zu warnings):\n",
++                         __func__, cross_endpoint_warnings.size());
++            // Log first few warnings (don't spam logs)
++            size_t max_warnings = 5;
++            for (size_t i = 0; i < std::min(cross_endpoint_warnings.size(), max_warnings); i++) {
++                GGML_LOG_WARN("  - %s\n", cross_endpoint_warnings[i].c_str());
++            }
++            if (cross_endpoint_warnings.size() > max_warnings) {
++                GGML_LOG_WARN("  ... and %zu more warnings\n",
++                             cross_endpoint_warnings.size() - max_warnings);
++            }
++            GGML_LOG_WARN("[%s] This may cause 'Null buffer for tensor' errors on the server.\n"
++                         "  Ensure model layers are properly distributed across workers.\n",
++                         __func__);
++        }
++
+         auto sock = get_socket(rpc_ctx->endpoint);
+         bool status = send_rpc_cmd(sock, RPC_CMD_GRAPH_COMPUTE, input.data(), input.size());
+         RPC_STATUS_ASSERT(status);
+     }
+     return GGML_STATUS_SUCCESS;
+@@ -1316,7 +1436,10 @@ bool rpc_server::init_tensor(const rpc_msg_init_tensor_req & request) {
+     ggml_backend_buffer_t buffer = buffers[request.buffer];
+     if (buffer == nullptr) {
+-        GGML_LOG_ERROR("[%s] Null buffer for tensor '%s' passed to init_tensor function\n",
+-                       __func__, input.name);
++        GGML_LOG_ERROR("[%s] Null buffer for tensor '%s' (buffer ptr: 0x%" PRIx64 ").\n"
++                       "  This may indicate a cross-endpoint buffer reference - the tensor's\n"
++                       "  buffer was allocated on a different RPC worker than this one.\n"
++                       "  Ensure model layers are properly assigned to workers.\n",
++                       __func__, input.name, request.buffer);
+         return false;
+     }
+--
+2.43.0
