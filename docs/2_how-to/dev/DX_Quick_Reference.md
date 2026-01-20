@@ -76,6 +76,45 @@ make debug-pod NS=default
 | `make deploy-apps` | Applications only |
 | `make deploy-montage-ai` | Deploy Montage-AI |
 | `make quick-deploy` | Quick deploy (core + llama-box) |
+| `make deploy-watch SERVICE=<svc>` | Single-command observable deploy (build → rollout → tail logs → smoke). **Use this** for local DX. |
+
+### Recommended DX flow (single command)
+
+- Start a deploy and monitor it with one command (local developer):
+
+```bash
+# Build/apply, watch rollout, tail logs, run smoke (non-destructive dry-run available)
+cd deploy/k3s
+make deploy-watch SERVICE=montage-ai
+
+# One-command automation (build+deploy+watch) — preferred developer flow
+make deploy SERVICE=montage-ai WATCH=1
+
+# Machine-readable summary (useful for automation / scripts)
+./scripts/dev/deploy-watch.sh --service montage-ai --format json --no-deploy
+```
+
+- CI-friendly (non-interactive) pattern:
+
+```bash
+# CI: run wrapper in dry-run/watch mode (no cluster mutation)
+make dev-deploy SERVICE=montage-ai WATCH=1 NO_DEPLOY=1
+```
+### Dry-run tolerant mode & CI gates ✅
+- Use `NO_DEPLOY=1` (or `--no-deploy`) to run the full deploy/watch flow without mutating the cluster. In this mode the tooling is deliberately tolerant of workspace-only placeholders and optional artifacts:
+  - Ingress rules that contain placeholders like `<CONTROL_PLANE_IP>` are skipped for the dry-run (keeps CI/workspace runs green).
+  - Optional/archived dashboard assets are silent-skipped (see `monitoring/` README for how to opt in).
+- CI now runs a dedicated deploy-watch dry-run (see `.github/workflows/deploy-watch-dryrun.yml`). Additions to the repo that break dry-run behavior will fail the PR.
+- Anti-pattern guard: a lightweight check (`scripts/ci/check-rwo-replicas.sh`) will fail PRs that introduce `local-path` (RWO) PVCs used by controllers with `replicas > 1` — fix by switching to RWX storage or marking the manifest as node-affine.
+
+Example: run the full developer dry-run locally and get machine-readable output
+
+```bash
+# Non-destructive, CI-like validation + JSON summary
+make dev-deploy SERVICE=montage-ai WATCH=1 NO_DEPLOY=1 && ./scripts/dev/deploy-watch.sh --service montage-ai --format json --no-deploy
+```
+### Under the hood (DRY)
+- `make deploy-watch` reuses existing service-specific helpers when present (for example `montage-ai-status` and `montage-ai-logs`) and otherwise falls back to the canonical `kubectl` patterns used across the repo (`kubectl rollout status`, `kubectl logs`, existing smoke targets). This avoids duplication and keeps output consistent.
 
 ## CI/CD (Tekton)
 
