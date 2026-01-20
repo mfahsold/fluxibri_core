@@ -1,44 +1,47 @@
 ---
 title: "Claude (Cline) Instructions"
-summary: "Quick reference for configuring Anthropic Claude (Cline) with Fluxibri, including the Claude Code Router and example Cline settings."
-updated: 2026-01-09
+summary: "Quick reference for using Claude/Cline with Fluxibri's llama.cpp inference stack"
+updated: 2026-01-20
 ---
 
-## Claude / Cline — Fluxibri integration
+## Claude / Cline — Fluxibri Integration
 
-This file summarizes our Claude-specific guidance and points to the canonical how-to for router setup and Cline configuration.
+This file provides guidance for using Claude Code and Cline with Fluxibri.
 
-> Canonical sources: `docs/2_how-to/integrate/Claude_Router_Setup.md` and `docs/2_how-to/setup/VS_Code_MCP_Integration.md`.
+## Current LLM Stack
 
-## Quick setup highlights
+Fluxibri uses **llama.cpp** (llama-box) for inference:
+- **API Endpoint**: `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1`
+- **External**: Via NodePort `:30080` or Traefik ingress
 
-- Use the **Claude Code Router** (`ccr`) for local routing to Fluxibri models. Example installation:
+See [LLM_Inference_Stack_Guide.md](docs/3_reference/LLM_Inference_Stack_Guide.md) for details.
 
-```bash
-npm install -g @musistudio/claude-code-router
-```
+## Cline MCP Settings
 
-- Copy the example config (`examples/claude-router/fluxibri-config.json`) to `~/.claude-code-router/config.json` and edit providers (OpenRouter, Anthropic tiers) as needed.
-
-- Cline (Claude VS Code extension) MCP settings location:
+Cline (Claude VS Code extension) MCP settings location:
 
 ```text
 ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json
 ```
 
-Example Cline snippet is available in `examples/cline-mcp-fluxibri-search.json`.
+Example config available in `examples/cline-mcp-fluxibri-search.json`.
 
-## Troubleshooting & tips
+## Testing Local Inference
 
-- Ensure Node.js 20+ is available for `ccr`.
-- Use `/model fluxibri,llmd-coding` to test local model routing inside Claude Code.
+```bash
+# Test llama-box API
+curl http://<node-ip>:30080/v1/models
+curl -X POST http://<node-ip>:30080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello"}]}'
+```
 
-## Useful links
+## Useful Links
 
-- Full router setup: `docs/2_how-to/integrate/Claude_Router_Setup.md`
-- Cline / Cline MCP settings examples: `examples/cline-mcp-fluxibri-search.json`
-- Agent architecture: `AGENTS.md`
+- LLM Stack: [docs/3_reference/LLM_Inference_Stack_Guide.md](docs/3_reference/LLM_Inference_Stack_Guide.md)
+- Agent guidelines: [AGENTS.md](AGENTS.md)
+- Service endpoints: [docs/3_reference/Service_Endpoints.md](docs/3_reference/Service_Endpoints.md)
 
 ---
 
-If you'd like, I can also add a short troubleshooting checklist (Node version, config path, example smoke tests) to this file.
+*Note: Claude Code Router and KubeAI integration docs were archived (2026-01-20) when the LLM stack migrated to llama.cpp.*
