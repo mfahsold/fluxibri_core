@@ -291,7 +291,7 @@ Customer Projects:
 
 - **Cluster footprint:** ~88 pods (full stack: registry, coredns, MCP servers, monitoring, kepler)
 - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers)
-- **Namespaces:** 14 total (default, kube-system, registry, search, montage-ai, pxltshirt, monitoring, kepler, kepler-system, exo-system, kubeai-system, gpu-operator-resources, kube-public, kube-node-lease)
+- **Namespaces:** 13 total (default, kube-system, registry, search, montage-ai, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
 - **Storage:** All nodes healthy, control-plane at ~62% disk usage
 - **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
 - **Observability:** Prometheus Operator + Grafana + Kepler deployed (monitoring stack operational)

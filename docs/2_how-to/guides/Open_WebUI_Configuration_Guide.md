@@ -13,7 +13,7 @@ updated: 2026-01-09
 # # Overview
 
 This guide documents the production-ready configuration for Open WebUI
-integrated with Fluxibri's llm-d gateway. All parameters are based on
+integrated with Fluxibri's llama-box LLM backend. All parameters are based on
 **community-tested defaults** from the Open WebUI project.
 
 **Key Benefits**: - ✅ Sensible defaults matching Open WebUI best

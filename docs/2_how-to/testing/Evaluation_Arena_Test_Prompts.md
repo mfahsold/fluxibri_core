@@ -1,6 +1,6 @@
 ---
 title: "Evaluation Arena Test Prompts for Fluxibri"
-summary: Curated test prompts to compare KubeAI tier quality (micro vs small vs big) plus optional Petals fallbacks.
+summary: Curated test prompts to compare model tier quality (micro vs small vs big) in Open WebUI Arena.
 updated: 2025-12-19
 ---
 

@@ -8,7 +8,7 @@ updated: 2026-01-09
 Dieses Verzeichnis enthält alle Integrations-Dokumentationen, Konfigurationen und Deployment-Guides für:
 
 - **KI-Anwendungen** (Open WebUI, n8n, ComfyUI, SearXNG, MCP Gateway)
-- **KI-Backends** (KubeAI, vLLM, Ollama, Petals)
+- **KI-Backends** (llama.cpp/llama-box)
 - **Hardware** (NVIDIA GPUs, Axera NPUs, Solaranlagen, Batterien)
 
 ## 📦 Struktur
@@ -31,10 +31,10 @@ Inference-Engines und Model-Server:
 
 | Backend | Beschreibung | Status |
 |---------|--------------|--------|
-| [KubeAI](./backends/kubeai/) | Kubernetes-native Model Operator | ✅ Production |
-| [vLLM](./backends/vllm/) | High-Performance LLM Inference | ✅ Production |
-| [Ollama](./backends/ollama/) | Einfacher lokaler LLM Server | ✅ Production |
-| [Petals](./backends/petals/) | Distributed LLM Inference | 🧪 Experimental |
+| [llama-box](./backends/llama-box/) | llama.cpp distributed RPC inference | ✅ Production |
+
+**Archived backends** (replaced by llama.cpp in January 2026):
+- KubeAI, vLLM, Ollama, Petals → See `docs/7_archive/deprecated-2026-01-20/`
 
 ### [hardware/](./hardware/) - Hardware-Integrationen
 
