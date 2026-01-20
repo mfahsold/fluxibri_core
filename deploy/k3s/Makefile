@@ -60,16 +60,31 @@ kube-guard:
 
 # Preferred smoke for current LLM stack (llama.cpp / llama-box)
 smoke-llama-box: ## Run llama-box smoke test (OpenAI-compatible endpoint)
-	@if [ "${SKIP_SMOKE}" = "1" ]; then \
-		echo "${YELLOW}Skipping llama-box smoke test (SKIP_SMOKE=1)${RESET}"; \
+	@if [ "$(NO_DEPLOY)" = "1" ] || [ "${SKIP_SMOKE}" = "1" ]; then \
+		echo "${YELLOW}Skipping llama-box smoke (NO_DEPLOY or SKIP_SMOKE set)${RESET}"; exit 0; \
+	fi; \
+	@if [ -z "$(SMOKE_API_URL)" ] || echo "$(SMOKE_API_URL)" | grep -q "<"; then \
+		echo "${YELLOW}No valid SMOKE_API_URL configured (dry-run or placeholder) — skipping smoke${RESET}"; exit 0; \
+	fi; \
+	@if [ -x "${LLM_SMOKE_SCRIPT}" ]; then \
+		API_URL=$(SMOKE_API_URL) MODEL=$(SMOKE_MODEL) TIMEOUT=$(SMOKE_TIMEOUT) INSECURE=$(SMOKE_INSECURE) bash "${LLM_SMOKE_SCRIPT}"; \
 	else \
-		if [ -x "${LLM_SMOKE_SCRIPT}" ]; then \
-			API_URL=$(SMOKE_API_URL) MODEL=$(SMOKE_MODEL) TIMEOUT=$(SMOKE_TIMEOUT) INSECURE=$(SMOKE_INSECURE) bash "${LLM_SMOKE_SCRIPT}"; \
-		else \
-			echo "${GREEN}Checking llama-box HTTP endpoint ${SMOKE_API_URL} (basic smoke)...${RESET}"; \
-			curl -fsS --max-time 10 $(SMOKE_API_URL)/v1/models | jq -e '.data' >/dev/null && echo "llama-box: OK" || (echo "llama-box: unreachable or invalid response"; exit 2); \
-		fi; \
+		echo "${GREEN}Checking llama-box HTTP endpoint ${SMOKE_API_URL} (basic smoke)...${RESET}"; \
+		curl -fsS --max-time 10 $(SMOKE_API_URL)/v1/models | jq -e '.data' >/dev/null && echo "llama-box: OK" || (echo "llama-box: unreachable or invalid response"; exit 2); \
 	fi
+
+# ---------------------------------------------------------------------------
+# CI / repository safety checks (high-ROI)
+# ---------------------------------------------------------------------------
+.PHONY: ci-dryrun-checks check-rwo-replicas
+ci-dryrun-checks: check-rwo-replicas scripts-ci-deploy-watch
+	@echo "ci-dryrun-checks: OK"
+
+check-rwo-replicas: ## Fail if a manifest introduces local-path (RWO) for multi-replica controllers
+	@./scripts/ci/check-rwo-replicas.sh
+
+scripts-ci-deploy-watch: ## Run the local deploy-watch dry-run smoke (non-destructive)
+	@./scripts/ci/test-deploy-watch.sh
 
 # Backwards-compatible wrapper for older references to EXO smoke
 smoke-exo: ## DEPRECATED - compatibility wrapper to run LLM smoke
@@ -95,11 +110,18 @@ deploy-watch: ## Deploy a service and provide a single-stream observable (use SE
 
 deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	@echo "${GREEN}[1/5] Deploying core networking...${RESET}"
-	@$(KUBECTL) apply -f ./core/networking/ || true
+	@# In NO_DEPLOY / dry-run mode we must be tolerant of placeholder hostnames (e.g. <CONTROL_PLANE_IP>)
+	@if [ "$(NO_DEPLOY)" = "1" ] || [ -n "$(DRY_RUN)" ]; then \
+		echo "  ${YELLOW}NO_DEPLOY/DRY_RUN: building networking but skipping placeholder-laden Ingress rules${RESET}"; \
+		$(KUSTOMIZE) build ./core/networking | python3 ./scripts/ci/filter_out_placeholder_ingresses.py | $(KUBECTL) apply -f - || true; \
+	else \
+		$(KUBECTL) apply -f ./core/networking/ || true; \
+	fi
 	@echo "${GREEN}[2/5] Deploying storage...${RESET}"
 	@$(KUBECTL) apply -f ./core/storage/ || true
 	@echo "${GREEN}[3/5] Deploying monitoring...${RESET}"
-	@$(KUSTOMIZE) ./core/monitoring/ || true
+	@# Use a safe kustomize builder that tolerates missing optional assets (workspace / dry-run safe)
+	@python3 ./scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
 	@echo "${GREEN}[4/5] Deploying traefik...${RESET}"
 	@$(KUBECTL) apply -f ./core/traefik/ || true
 	@echo "${GREEN}[5/5] Deploying DNS resilience...${RESET}"
