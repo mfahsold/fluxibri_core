@@ -17,6 +17,7 @@ updated: 2026-01-08
 | Scenario | Next Step |
 | --- | --- |
 | **First time setting up?** | → [Developer Onboarding](Developer_Onboarding.md) (30 min) |
+| **Local dev (K3s + Registry)?** | → [Local Development Cheat Sheet](Local_Development_Cheat_Sheet.md) (1 page, copy-paste) |
 | **Need quick commands?** | → [DX Quick Reference](DX_Quick_Reference.md) (copy-paste ready) |
 | **Using LLM inference?** | → [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md) (llama.cpp/llama-box, OpenAI-compatible API) |
 | **Working on laptop with full cluster?** | → [Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md) |
@@ -35,7 +36,13 @@ updated: 2026-01-08
    - Distributed BuildKit
    - First deployment
 
-2. **[DX Quick Reference](DX_Quick_Reference.md)** — Fast command patterns
+2. **[Local Development Cheat Sheet](Local_Development_Cheat_Sheet.md)** — 1-page reference for local dev
+   - K3s + local registry setup (copy-paste)
+   - Build → push → deploy workflow
+   - Health checks & troubleshooting
+   - Pre-commit checklist
+
+3. **[DX Quick Reference](DX_Quick_Reference.md)** — Fast command patterns
    - Kubectl access (one-liner)
    - Deploy to cluster (declarative)
    - Build multi-arch images
@@ -69,10 +76,11 @@ updated: 2026-01-08
 ### For New Developers
 
 1. **Read:** [Developer Onboarding](Developer_Onboarding.md) (30 min)
-2. **Try:** [DX Quick Reference](DX_Quick_Reference.md) one-liners (10 min)
-3. **Build:** Follow [Build & Deploy Guide](../build/README.md) (15 min)
-4. **Deploy:** Test your first deployment (10 min)
-5. **Explore:** [AGENTS.md](../../../AGENTS.md) for architecture (optional)
+2. **Quick Setup:** [Local Development Cheat Sheet](Local_Development_Cheat_Sheet.md) (5 min, copy-paste)
+3. **Try:** [DX Quick Reference](DX_Quick_Reference.md) one-liners (10 min)
+4. **Build:** Follow [Build & Deploy Guide](../build/README.md) (15 min)
+5. **Deploy:** Test your first deployment (10 min)
+6. **Explore:** [AGENTS.md](../../../AGENTS.md) for architecture (optional)
 
 ### For Experienced Developers
 
@@ -123,6 +131,6 @@ This README is the **single entry point** for developer workflows. Key points:
 
 ---
 
-**Last Updated:** 2026-01-20
+**Last Updated:** 2026-01-20 (Added Local Development Cheat Sheet)
 **Maintainer:** Fluxibri Core Team
 **Status:** ✅ Production-ready
