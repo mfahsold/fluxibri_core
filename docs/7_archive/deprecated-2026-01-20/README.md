@@ -25,9 +25,33 @@ deprecated-2026-01-20/
 ├── llmd/                   # Legacy model naming/routing
 │   ├── Model_Name_Mapping.md
 │   └── Model_Tiers_OpenWebUI.md
-└── kubeai/                 # KubeAI gateway routing
-    └── Claude_Router_Setup.md
+├── kubeai/                 # KubeAI gateway routing
+│   └── Claude_Router_Setup.md
+└── scripts/                # Deprecated/unused scripts
+    ├── install/
+    │   └── install_n8n_router.sh    # References kubeai-system
+    ├── setup/
+    │   ├── robust_health_watchdog.sh # References exo-api
+    │   └── network_profiles.sh       # WiFi setup (not cluster-relevant)
+    ├── ops/
+    │   └── energy_dummy_feed.sh      # Experimental, unused
+    └── checks/
+        └── check_front_matter.sh     # Placeholder TODO, never implemented
 ```
+
+## Scripts Archival Summary
+
+| Script | Original Location | Reason for Archival |
+|--------|-------------------|---------------------|
+| `install_n8n_router.sh` | `scripts/install/` | References deprecated `kubeai-system` namespace |
+| `robust_health_watchdog.sh` | `scripts/setup/` | References deprecated `exo-api.fluxibri.lan` |
+| `network_profiles.sh` | `scripts/setup/` | WiFi/NetworkManager setup, not relevant for server cluster |
+| `energy_dummy_feed.sh` | `scripts/ops/` | Experimental energy signal testing, unused |
+| `check_front_matter.sh` | `scripts/checks/` | Placeholder TODO, never implemented |
+
+**Also removed (not archived):**
+- `scripts/install/install_go_local.sh` - Wrapper delegating to bootstrap version
+- `scripts/install/install_cross_compiler.sh` - Wrapper delegating to bootstrap version
 
 ## Current LLM Stack
 
