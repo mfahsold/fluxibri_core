@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
+	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
 	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
 	"github.com/mfahsold/fluxibri_core/pkg/logging"
-	embeddingpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/embedding"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
