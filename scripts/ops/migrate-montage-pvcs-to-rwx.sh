@@ -67,6 +67,13 @@ spec:
   - name: rsync
     image: alpine:3.18
     command: ["/bin/sh","-c","apk add --no-cache rsync && rsync -a /src/ /dst/"]
+    resources:
+      requests:
+        cpu: "50m"
+        memory: "64Mi"
+      limits:
+        cpu: "250m"
+        memory: "256Mi"
     volumeMounts:
     - name: src
       mountPath: /src
@@ -80,8 +87,10 @@ spec:
     persistentVolumeClaim:
       claimName: $newpvc
 EOF
+  # create the migration pod (respect namespace ResourceQuota by adding requests/limits)
   kubectl -n "$NAMESPACE" apply -f /tmp/migrate-pod.yaml
-  kubectl -n "$NAMESPACE" wait --for=condition=Succeeded pod/migrate-${pvc} --timeout=10m || { kubectl -n "$NAMESPACE" logs pod/migrate-${pvc} || true; echo "rsync failed"; exit 1; }
+  kubectl -n "$NAMESPACE" wait --for=condition=Ready pod/migrate-${pvc} --timeout=2m || true
+  kubectl -n "$NAMESPACE" exec migrate-${pvc} -- sh -c 'rsync -a /src/ /dst/' || { echo "rsync failed, dumping logs"; kubectl -n "$NAMESPACE" logs migrate-${pvc} || true; kubectl -n "$NAMESPACE" delete pod migrate-${pvc} --wait=true || true; exit 1; }
   kubectl -n "$NAMESPACE" delete pod/migrate-${pvc} --wait=true || true
   echo "  - Data copied to $newpvc. Next: patch Deployment/StatefulSet to use $newpvc and validate before deleting old PVC"
   echo "  - To finalize: kubectl -n $NAMESPACE patch deployment montage-ai-web --type='json' -p='[...replace volume name...]'"
