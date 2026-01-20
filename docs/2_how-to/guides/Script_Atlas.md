@@ -76,8 +76,8 @@ sketches the path toward a leaner toolkit.
   `scripts/bootstrap/setup_mkdocs.sh`             Install MkDocs env            `build/run_doc_server.sh`      Similar pattern to other setup
                                                                                                                scripts.
 
-  `scripts/bootstrap/setup_onnxruntime.sh`        Download/configure ONNX       manual, ORT backend enablement Shares env detection logic with
-                                                  Runtime dependencies                                         llama.
+  `scripts/install/install_onnxruntime.sh`        Download/configure ONNX       Docker builds, manual          Platform-aware with source build
+                                                  Runtime dependencies                                         fallback for ARM64.
 
   `scripts/ops/setup_tls.sh`                      Generate TLS assets for local devops flows                   Self-signed cert helper.
                                                   stack
