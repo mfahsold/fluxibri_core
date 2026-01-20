@@ -64,6 +64,14 @@ smoke-exo: ## Run Exo API smoke test (OpenAI-compatible endpoints)
 		API_URL=$(SMOKE_API_URL) MODEL=$(SMOKE_MODEL) TIMEOUT=$(SMOKE_TIMEOUT) INSECURE=$(SMOKE_INSECURE) bash $(EXO_SMOKE_SCRIPT); \
 	fi
 
+deploy-android-emulator: ## Deploy android-emulator (secure overlay)
+	@echo "${GREEN}Deploying android-emulator (secure overlay)...${RESET}"
+	@$(KUSTOMIZE) ./android-emulator/overlays/secure/
+
+smoke-android-emulator: deploy-android-emulator ## Run android-emulator smoke test
+	@echo "${GREEN}Running android-emulator smoke...${RESET}"
+	@./scripts/ops/android-emulator-smoke.sh 300 https://example.com
+
 # ==============================================================================
 # Core Deployment (KISS - sequential, reliable)
 # ==============================================================================

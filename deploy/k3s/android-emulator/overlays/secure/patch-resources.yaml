@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: android-emulator
+  namespace: android-emulator
+spec:
+  template:
+    spec:
+      serviceAccountName: android-emulator-smoke-sa
+      containers:
+        - name: emulator
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "4Gi"
+          imagePullPolicy: IfNotPresent

@@ -1,0 +1,8 @@
+# Kustomize base for android-emulator PoC
+resources:
+  - statefulset.yaml
+
+# Allow overlays to patch resources in this directory
+configMapGenerator: []
+secretGenerator: []
+images: []

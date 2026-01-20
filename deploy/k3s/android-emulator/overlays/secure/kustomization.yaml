@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - networkpolicy-allow-adb.yaml
+  - patch-serviceaccount.yaml
+
+patchesStrategicMerge:
+  - patch-resources.yaml
+  - patch-podsecurity.yaml
+
+# Recommended labels for production overlay (deprecated field used for widest compat)
+commonLabels:
+  fluxibri.ai/overlay: "android-emulator-secure"

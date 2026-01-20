@@ -9,6 +9,13 @@ NS="android-emulator"
 LABEL="app=android-emulator"
 TIMEOUT=${1:-300}   # seconds
 TARGET_URL=${2:-https://example.com}
+CI_MODE=${CI:-false}
+
+# ensure namespace exists (helpful for first-run)
+if ! kubectl get ns "$NS" >/dev/null 2>&1; then
+  echo "[smoke][info] namespace $NS not found — creating (temporary)"
+  kubectl create namespace "$NS" || true
+fi
 
 echo "[smoke] waiting up to ${TIMEOUT}s for emulator pod to be ready in ns=${NS}..."
 kubectl -n "$NS" wait --for=condition=ready pod -l "$LABEL" --timeout=${TIMEOUT}s

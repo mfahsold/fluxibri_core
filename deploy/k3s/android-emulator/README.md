@@ -14,11 +14,17 @@ How to deploy (quick)
 # 1. Ensure nodes are labelled (the PoC automation does this)
 kubectl label node <node> fluxibri.ai/android-emulator=true
 
-# 2. Deploy
+# 2a. (recommended) Deploy via kustomize overlay (adds NetworkPolicy, RBAC, resource limits)
+kubectl apply -k deploy/k3s/android-emulator/overlays/secure/
+
+# 2b. (legacy / PoC) Direct apply of the base manifest
 kubectl apply -f deploy/k3s/android-emulator/statefulset.yaml
 
 # 3. Smoke test (local helper)
-./scripts/ops/android-emulator-smoke.sh
+# - quick: ./scripts/ops/android-emulator-smoke.sh
+# - via Make (from deploy/k3s): make smoke-android-emulator
+make smoke-android-emulator
+
 
 Production TODOs
 ----------------
