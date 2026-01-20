@@ -14,7 +14,7 @@ This document is the **single source of truth** for all service endpoints, ports
 
 | Context | Endpoint | Notes |
 |---------|----------|-------|
-| **ClusterIP (in-cluster)** | `registry.container-registry.svc.cluster.local:5000` | Use from pods |
+| **ClusterIP (in-cluster)** | `registry.registry.svc.cluster.local:5000` | Use from pods |
 | **NodePort (external)** | `<node-ip>:30500` | Use from dev machines |
 | **Legacy alias** | `registry.registry.svc.cluster.local:5000` | Deprecated, use above |
 
@@ -60,7 +60,7 @@ client = OpenAI(
 
 | Namespace | Purpose |
 |-----------|---------|
-| `container-registry` | Docker registry |
+| `registry` | Docker registry |
 | `llama-box-system` | LLM inference workers |
 | `traefik-system` | Ingress controller |
 | `ci` | Tekton CI/CD |
