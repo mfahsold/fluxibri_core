@@ -200,12 +200,13 @@ kubectl logs -n kube-system -l app=nvidia-device-plugin
    - Manifest: `deploy/k3s/comfyui-jetson.yaml` (create)
    - Estimated time: 15 minutes
 
-2. **Deploy vLLM (GPU Inference)**
-   - Manifest: `deploy/k3s/vllm-jetson.yaml` (create)
+2. **Deploy llama.cpp RPC Server (GPU Inference)**
+   - Manifest: `deploy/k3s/llama-box/rpc-worker-jetson.yaml` (or use StatefulSet)
+   - Port: 50052 (gRPC) / 8000 (HTTP API)
    - Estimated time: 20 minutes
 
 3. **Deploy Backend Services**
-   - Deploy: api_server, redis, searxng, ollama
+   - Deploy: api_server, redis, searxng, llama-rpc-server
    - Estimated time: 45 minutes
 
 4. **Complete Integration Testing**

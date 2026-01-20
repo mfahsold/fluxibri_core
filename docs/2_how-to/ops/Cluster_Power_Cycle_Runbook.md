@@ -61,9 +61,11 @@ Applies to Open WebUI, n8n, KubeAI/Ollama, monitoring, registry, Tekton, etc. Ad
 Scale down everything that is not required for the Kubernetes control plane:
 
 ```bash
-kubectl -n kubeai-system scale deploy --all --replicas=0
-kubectl -n kubeai-system scale statefulset --all --replicas=0
+# Scale down inference stack (llama.cpp RPC workers)
+kubectl -n llama-box-system scale deploy --all --replicas=0
+kubectl -n llama-box-system scale statefulset --all --replicas=0
 
+# Scale down monitoring
 kubectl -n monitoring scale deploy --all --replicas=0
 kubectl -n monitoring scale statefulset --all --replicas=0
 
@@ -153,6 +155,11 @@ Or scale up manually (if you run without GitOps).
 ```bash
 bash scripts/checks/check_k3s_stack.sh
 kubectl get pods -A
-kubectl -n kubeai-system get models
-kubectl -n kubeai-system get deploy open-webui n8n || true
+
+# Check inference stack status
+kubectl -n llama-box-system get deploy,statefulset,pods || true
+
+# Check other services
+kubectl get pods -n search -o wide || true
+kubectl get pods -n default | grep -E "webui|immich|mcp|registry" || true
 ```

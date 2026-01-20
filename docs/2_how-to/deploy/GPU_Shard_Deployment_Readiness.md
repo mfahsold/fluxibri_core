@@ -13,9 +13,9 @@ updated: 2026-01-08
 ## Executive Summary
 
 **Current State:**
-- ✅ CPU inference operational (Ollama on codeai node)
+- ✅ CPU inference operational (llama.cpp RPC on codeai node)
 - ✅ GPU device plugins deployed (NVIDIA, AMD ROCm DaemonSets)
-- ✅ Multi-arch vLLM build infrastructure complete
+- ✅ Multi-arch llama.cpp RPC build infrastructure complete
 - ⏳ **BLOCKER:** fluxibriserver NotReady (BIOS fTPM reset required)
 
 **GPU Nodes Available:**
@@ -77,23 +77,23 @@ kubectl get nodes
 
 **Deployment:**
 ```bash
-# Option A: vLLM (if multi-arch build complete)
-kubectl apply -f deploy/k3s/llama-box/ (inference coordinator)
-kubectl scale statefulset exo-vllm --replicas=3 -n exo-system
+# Deploy llama.cpp RPC workers
+kubectl apply -f deploy/k3s/llama-box/
 
-# Option B: Ollama GPU (simpler, proven stable)
-kubectl apply -f deploy/k3s/llama-box/ (GPU workers)
+# Scale RPC workers to 3 replicas
+kubectl scale statefulset exo-rpc-worker --replicas=3 -n llama-box-system || \
+  kubectl scale deployment llama-rpc-server --replicas=3 -n llama-box-system
 ```
 
 **Monitoring:**
 ```bash
 # Watch pod deployment
-watch kubectl get pods -n exo-system -l app=ollama-gpu -o wide
+watch kubectl get pods -n llama-box-system -o wide
 
 # Expected:
-# ollama-gpu-<jetson>         1/1   Running   0   5m   10.42.X.X   codeaijetson-desktop
-# ollama-gpu-<fluxibriserver> 1/1   Running   0   5m   10.42.X.X   codeai-fluxibriserver
-# ollama-gpu-<t14s>           1/1   Running   0   5m   10.42.X.X   codeai-thinkpad-t14s-gen-6
+# llama-rpc-worker-0           1/1   Running   0   5m   10.42.X.X   codeaijetson-desktop
+# llama-rpc-worker-1           1/1   Running   0   5m   10.42.X.X   codeai-fluxibriserver
+# llama-rpc-worker-2           1/1   Running   0   5m   10.42.X.X   codeai-thinkpad-t14s-gen-6
 ```
 
 ---
@@ -118,9 +118,9 @@ Llama 3.1-70B:  ~140GB   (enterprise, requires multi-GPU sharding)
 **Recommended Initial Deployment:**
 ```bash
 # Deploy Llama 3.2-3B on each GPU node
-kubectl exec -n exo-system deploy/ollama-gpu-jetson -- ollama pull llama3.2:3b
-kubectl exec -n exo-system deploy/ollama-gpu-fluxibriserver -- ollama pull llama3.2:3b
-kubectl exec -n exo-system deploy/ollama-gpu-t14s -- ollama pull llama3.2:3b
+kubectl exec -n llama-box-system deploy/ollama-gpu-jetson -- ollama pull llama3.2:3b
+kubectl exec -n llama-box-system deploy/ollama-gpu-fluxibriserver -- ollama pull llama3.2:3b
+kubectl exec -n llama-box-system deploy/ollama-gpu-t14s -- ollama pull llama3.2:3b
 ```
 
 ---
@@ -165,14 +165,14 @@ kubectl describe nodes | grep -A10 "Allocated resources"
 ```bash
 for node in jetson fluxibriserver t14s; do
     echo "=== Node: $node ==="
-    kubectl exec -n exo-system deploy/ollama-gpu-$node -- ollama list
+    kubectl exec -n llama-box-system deploy/ollama-gpu-$node -- ollama list
 done
 ```
 
 **Test 3: GPU Inference Latency**
 ```bash
 # Port-forward to GPU node
-kubectl port-forward -n exo-system svc/ollama-gpu-frontend 11434:11434 &
+kubectl port-forward -n llama-box-system svc/ollama-gpu-frontend 11434:11434 &
 
 # Test inference with timing
 time curl -X POST http://localhost:11434/api/generate \
@@ -191,7 +191,7 @@ for i in {1..10}; do
 done
 
 # Monitor pod CPU/GPU usage
-kubectl top pods -n exo-system -l app=ollama-gpu
+kubectl top pods -n llama-box-system -l app=ollama-gpu
 ```
 
 ---
@@ -201,7 +201,7 @@ kubectl top pods -n exo-system -l app=ollama-gpu
 **Continuous Monitoring (Terminal 1):**
 ```bash
 # Live dashboard with 5s refresh
-bash scripts/monitor-cluster-resources.sh exo-system 5
+bash scripts/monitor-cluster-resources.sh llama-box-system 5
 ```
 
 **Quick Snapshot (Terminal 2):**
@@ -310,7 +310,8 @@ kubectl get pods -n kube-system -l name=nvidia-device-plugin-ds
 kubectl logs -n kube-system -l name=nvidia-device-plugin-ds
 ```
 
-**Solutions:**1. Verify GPU present: `ssh codeaijetson@192.168.1.15 'nvidia-smi'`
+**Solutions:**
+1. Verify GPU present: `ssh codeaijetson@192.168.1.15 'nvidia-smi'`
 2. Restart device plugin: `kubectl delete pod -n kube-system -l name=nvidia-device-plugin-ds`
 3. Check node labels: `kubectl get node codeaijetson-desktop -o yaml | grep gpu`
 
@@ -320,19 +321,19 @@ kubectl logs -n kube-system -l name=nvidia-device-plugin-ds
 
 **Symptoms:**
 ```bash
-kubectl get pods -n exo-system
-# ollama-gpu-jetson-xxx   0/1   ImagePullBackOff   0   5m
+kubectl get pods -n llama-box-system
+# llama-rpc-worker-0   0/1   ImagePullBackOff   0   5m
 ```
 
 **Diagnosis:**
 ```bash
-kubectl describe pod -n exo-system ollama-gpu-jetson-xxx | tail -20
+kubectl describe pod -n llama-box-system llama-rpc-worker-0 | tail -20
 ```
 
 **Solutions:**
 1. Check registry: `curl http://registry.registry.svc.cluster.local:5000/v2/_catalog`
-2. Manual pull: `ssh codeaijetson@192.168.1.15 'docker pull registry.registry.svc.cluster.local:5000/fluxibri/ollama-gpu:latest'`
-3. Rebuild image: `bash deploy/k3s/exo/build-ollama-gpu-multiarch.sh`
+2. Manual pull: `ssh worker@192.168.1.15 'docker pull registry.registry.svc.cluster.local:5000/fluxibri/llama-rpc-server:latest'`
+3. Rebuild image: `cd deploy/k3s/llama-box && docker buildx build -t llama-rpc-server:latest .`
 
 ---
 
@@ -340,14 +341,14 @@ kubectl describe pod -n exo-system ollama-gpu-jetson-xxx | tail -20
 
 **Symptoms:**
 ```bash
-kubectl top pods -n exo-system | grep ollama-gpu
+kubectl top pods -n llama-box-system | grep ollama-gpu
 # ollama-gpu-fluxibriserver   500m   11500Mi
 ```
 
 **Diagnosis:**
 ```bash
 # Check model size
-kubectl exec -n exo-system deploy/ollama-gpu-fluxibriserver -- ollama list
+kubectl exec -n llama-box-system deploy/ollama-gpu-fluxibriserver -- ollama list
 ```
 
 **Solutions:**

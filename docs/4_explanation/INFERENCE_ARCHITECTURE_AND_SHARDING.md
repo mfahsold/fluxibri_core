@@ -6,33 +6,44 @@ updated: 2026-01-09
 
 # Inference Architecture & Sharding Strategy
 
-**Architecture:** Generalized, backend-agnostic inference framework (DRY principles)
-**Current Backends:** Ollama (CPU, operational) | vLLM (GPU, planned) | Exo (P2P, experimental)
+⚠️ **STATUS: PARTIALLY DEPRECATED** - This document describes both current (✅ llama.cpp RPC) and historical (⚠️ Ollama, vLLM, Exo) implementations.
+
+**See:** [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md) for current deployment instructions.
+
+---
+
+**Current Architecture:** llama.cpp RPC with multi-worker distributed inference (DRY principles)
+**Active Backend:** llama.cpp RPC (CPU + GPU, multi-node sharding)
 **Setup:** 7-node heterogeneous cluster (3 GPU nodes + 4 CPU nodes)
-**Models:** Small (0.5B-7B CPU) | Medium (7B-13B GPU) | Large (13B+ sharded)
-**Deployment Pattern:** Kustomize base + overlays for each backend
+**Models:** Small (0.5B-7B CPU) | Medium (7B-13B GPU) | Large (13B+ RPC sharded)
+**Deployment Pattern:** Kustomize base + llama-box overlay
 
 ---
 
 ## 🎯 Quick Summary
 
-**Generalized Framework Architecture**
+**Current llama.cpp RPC Architecture**
 ```
 Client Request (OpenAI-compatible API)
     ↓
-K8s Service (inference-backend, port 11434/8000)
+K8s Service (exo-api.llama-box-system, port 8000)
     ↓
-Load Balancer (round-robin/session-based)
+Load Balancer (round-robin across RPC servers)
     ↓
-    ├─→ Backend: Ollama (CPU nodes)     [qwen2.5:0.5b, qwen2.5:7b-instruct]
-    ├─→ Backend: vLLM (GPU nodes)       [Llama-3.1-8B, Mistral-7B]
-    └─→ Backend: Exo (P2P GPU cluster)  [Distributed sharding]
+    ├─→ llama-rpc-server (CPU nodes)     [TinyLlama, Llama 3.2-1B]
+    ├─→ llama-rpc-server (GPU nodes)     [Llama 3.2-3B, Llama 3.2-7B]
+    └─→ llama-rpc-server (T14s)          [Llama 3.2-1B with NPU acceleration]
 
 DRY Architecture:
 - Base templates: deploy/k3s/base/inference/
-- Backend overlays: deploy/k3s/exo/ollama-*, vllm-*, exo-*
+- Current backend: deploy/k3s/llama-box/
 - Unified tooling: preload-inference-models.sh, test-inference-backend.sh
 ```
+
+**Historical Backends (Archived Jan 2026):**
+- **Ollama:** Replaced by llama.cpp RPC (see `/docs/7_archive/deprecated-2026-01-20/README.md`)
+- **vLLM:** Replaced by llama.cpp RPC workers
+- **Exo (P2P):** Experimental sharding replaced by RPC multi-worker approach
 
 ---
 
