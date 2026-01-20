@@ -18,12 +18,24 @@ This document is the **single source of truth** for all service endpoints, ports
 | **NodePort (external)** | `<node-ip>:30500` | Use from dev machines |
 | **Legacy alias** | `registry.registry.svc.cluster.local:5000` | Deprecated, use above |
 
-**Auto-detection pattern** (for scripts):
+**Getting the actual endpoint:**
 ```bash
-# Try known cluster nodes
-for node in 192.168.1.16 192.168.1.240 192.168.1.157 192.168.1.237; do
+# Option 1: From inside a pod (ClusterIP)
+REGISTRY_IP=$(kubectl get svc -n registry registry \
+  -o jsonpath='{.spec.clusterIP}')
+echo "Registry: http://${REGISTRY_IP}:5000"
+
+# Option 2: Get NodePort and any node's IP (from external machine)
+REGISTRY_NODEPORT=$(kubectl get svc -n registry registry \
+  -o jsonpath='{.spec.ports[0].nodePort}')
+NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+echo "Registry: http://${NODE_IP}:${REGISTRY_NODEPORT}"
+
+# Option 3: Auto-detect by trying all nodes
+for node in $(kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}'); do
     if curl -s --max-time 2 "http://${node}:30500/v2/_catalog" >/dev/null 2>&1; then
         REGISTRY="${node}:30500"
+        echo "Found registry at: $REGISTRY"
         break
     fi
 done

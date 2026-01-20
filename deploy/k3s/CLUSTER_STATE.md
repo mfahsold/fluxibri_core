@@ -61,10 +61,20 @@ kubectl get pods -n llama-box-system -o wide
 # View logs
 kubectl logs -n llama-box-system -l app=llama-box
 
-# Test API (any worker)
-curl -X POST http://192.168.1.16:50051/v1/chat/completions \
+# Get LLM API endpoint
+LLAMA_API=$(kubectl get svc -n llama-box-system llama-rpc-api \
+  -o jsonpath='{.spec.clusterIP}'):8080
+
+# Test API
+curl -X POST http://${LLAMA_API}/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"qwen","messages":[{"role":"user","content":"Hello"}]}'
+
+# Or access via NodePort from external machine
+# Get node IP: kubectl get nodes -o wide | grep <node-name>
+# LLAMA_NODEPORT=$(kubectl get svc -n llama-box-system llama-rpc-api \
+#   -o jsonpath='{.spec.ports[0].nodePort}')
+# curl http://<node-ip>:${LLAMA_NODEPORT}/health
 ```
 
 ### Known Issues
@@ -76,16 +86,25 @@ See `deploy/k3s/llama-box/MIGRATION.md` for complete details.
 
 ## Private Registry
 
-- **ClusterIP:** `10.43.173.243:5000`
-- **NodePort:** `<node-ip>:30500`
+- **DNS Name:** `registry.registry.svc.cluster.local:5000`
+- **ClusterIP:** Get via: `kubectl get svc -n registry registry`
+- **NodePort:** `<node-ip>:30500` (see `kubectl get svc -n registry registry`)
 - **Protocol:** HTTP (insecure)
 
 ```bash
-# List images
-curl http://10.43.173.243:5000/v2/_catalog | jq
+# Get current registry IP
+REGISTRY_IP=$(kubectl get svc -n registry registry \
+  -o jsonpath='{.spec.clusterIP}')
 
-# Check llama-cpp tags
-curl http://10.43.173.243:5000/v2/llama-cpp/tags/list | jq
+# List images
+curl http://${REGISTRY_IP}:5000/v2/_catalog | jq
+
+# Check available images
+curl http://${REGISTRY_IP}:5000/v2/_catalog | jq '.repositories[]'
+
+# Check specific image tags
+IMAGE=llama-cpp
+curl http://${REGISTRY_IP}:5000/v2/${IMAGE}/tags/list | jq
 ```
 
 ## Health Checks
