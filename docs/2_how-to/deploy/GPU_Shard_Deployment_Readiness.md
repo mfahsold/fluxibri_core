@@ -78,11 +78,11 @@ kubectl get nodes
 **Deployment:**
 ```bash
 # Option A: vLLM (if multi-arch build complete)
-kubectl apply -f deploy/k3s/exo/vllm-statefulset.yaml
+kubectl apply -f deploy/k3s/llama-box/ (inference coordinator)
 kubectl scale statefulset exo-vllm --replicas=3 -n exo-system
 
 # Option B: Ollama GPU (simpler, proven stable)
-kubectl apply -f deploy/k3s/exo/ollama-gpu-daemonset.yaml
+kubectl apply -f deploy/k3s/llama-box/ (GPU workers)
 ```
 
 **Monitoring:**

@@ -399,7 +399,7 @@ certs/
 - `deploy/k3s/apps/immich/ingress-immich.yaml`
 - `deploy/k3s/apps/open-webui/ingress-openwebui.yaml`
 - `deploy/k3s/apps/searxng/searxng.yaml` (IngressRoute)
-- `deploy/k3s/exo/ingress-exo.yaml`
+- `See deploy/k3s/llama-box/ for current LLM ingress configuration`
 - `deploy/k3s/core/mcp-gateway/ingress.yaml`
 
 ---

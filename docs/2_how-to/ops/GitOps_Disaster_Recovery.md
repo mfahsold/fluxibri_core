@@ -139,7 +139,7 @@ cd fluxibri_core
 kubectl apply -k deploy/k3s/security/       # Namespaces, RBAC, Quotas
 kubectl apply -k deploy/k3s/core/registry/  # Local registry first
 kubectl apply -k deploy/k3s/core/           # Monitoring, networking
-kubectl apply -k deploy/k3s/exo/            # Inference stack
+kubectl apply -k deploy/k3s/llama-box/      # LLM inference stack (llama.cpp/llama-box)
 kubectl apply -k deploy/k3s/apps/           # User applications
 
 # 3. Wait for critical services
@@ -263,7 +263,7 @@ kubectl delete all --all -A --force --grace-period=0
 # 2. Restore from Git
 kubectl apply -k deploy/k3s/security/
 kubectl apply -k deploy/k3s/core/
-kubectl apply -k deploy/k3s/exo/
+kubectl apply -k deploy/k3s/llama-box/
 kubectl apply -k deploy/k3s/apps/
 
 # 3. Restore secrets

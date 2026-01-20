@@ -293,7 +293,7 @@ Exo supports automatic sharding if `model.safetensors.index.json` exists:
 - **Shardable:** Llama 3.2 3B, Mistral 7B, DeepSeek-R1 14B
 - **Non-Shardable:** Custom GGUF models without index
 
-**Reference:** [deploy/k3s/exo/README.md](../../deploy/k3s/exo/README.md)
+**Reference:** [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md)
 
 ### 4.2 Requirements for Dynamic Partitioning
 
@@ -411,7 +411,7 @@ Before marking Dynamic Partitioning, Network SLAs, and Secure Join as "complete"
 ## 8. References
 
 - [Main PRD](Product_Requirements_Document.md)
-- [Exo Distributed Inference](../../deploy/k3s/exo/README.md)
+- [Exo Distributed Inference](../../deploy/k3s/llama-box/MIGRATION.md)
 - [Multinode Architecture](../../docs/4_explanation/architecture/Multinode_Architecture.md)
 - [Energy Scheduler](../../products/energy-scheduler/README.md)
 - [Heterogeneous Swarm Design](../../docs/4_explanation/architecture/HETEROGENEOUS_SWARM_DESIGN.md)

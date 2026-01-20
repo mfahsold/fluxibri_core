@@ -9,11 +9,11 @@ updated: 2026-01-09
 - Apply once (idempotent):
 
 ```bash
-kubectl apply -f deploy/k3s/exo/exo-prewarm-job.yaml
+kubectl apply -f deploy/k3s/llama-box/ (pre-warm job)
 kubectl -n kubeai-system logs job/exo-prewarm -f
 ```
 
-- Adjust models by editing `deploy/k3s/exo/exo-prewarm-job.yaml` env `MODELS`.
+- Adjust models by editing `deploy/k3s/llama-box/ (pre-warm job)` env `MODELS`.
 - For self-signed TLS over ingress, prefer internal ClusterIP `exo-api.kubeai-system` as used in the job.
 
 Tip: For CI smoke tests, use `scripts/exo-smoke.sh` to list models and run a tiny chat with retries.

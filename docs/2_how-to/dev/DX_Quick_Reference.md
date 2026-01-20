@@ -149,7 +149,7 @@ print(response.choices[0].message.content)
 http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
 ```
 
-For full documentation: `deploy/k3s/exo/README.md`
+For full documentation: See [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md)
 
 ## Montage-AI Specific
 
