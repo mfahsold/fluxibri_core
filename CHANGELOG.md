@@ -14,6 +14,31 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+### 2026-01-20 — Android emulator PoC (staging)
+
+#### Added
+
+- `deploy/k3s/android-emulator`: kustomize **base** + **secure** overlay (NetworkPolicy, ServiceAccount/RBAC, resource limits, pod‑security annotations) — PoC for running containerized Android emulators with adb exposed via ClusterIP.
+- `scripts/ops/android-emulator-smoke.sh` (improved): namespace auto‑create, adb‑race resilience, CI/IDEMPOTENT mode and clearer logging.
+- `deploy/k3s/Makefile` targets: `deploy-android-emulator`, `smoke-android-emulator` for DX convenience.
+- Optional CI smoke workflow: `.github/workflows/android-emulator-smoke.yml` (runs only when `KUBE_CONFIG` secret is present).
+
+#### Changed
+
+- Emulator runtime hardened for headless clusters: set `QT_QPA_PLATFORM=offscreen` and added a more tolerant readinessProbe to avoid X11/Qt failures in headless environments.
+- Documentation: `deploy/k3s/android-emulator/README.md` extended with deployment and hardening steps (node‑isolation, RBAC, PVC guidance).
+
+#### Fixed
+
+- Smoke test race conditions where `adb` or the emulator device were not yet responsive — smoke runner now waits and emits structured diagnostics on failure.
+- Live cluster: applied a targeted StatefulSet patch (env + readiness) to recover a stuck emulator pod (KVM acceleration was available; Qt plugin required offscreen mode).
+
+#### Impact
+
+- ✅ PoC deployed and verified in-cluster (adb device visible; smoke test passed).  
+- ⚠️ PoC image remains unapproved for production — replace with curated, SBOMed image before promoting to prod.  
+- ⚠️ Pod requires privileged access to `/dev/kvm` — keep on tainted/isolated nodes only.
+
 ## [2026-01-13-III] - Codebase Stabilization & Canonical CI/CD
 
 ### Added
