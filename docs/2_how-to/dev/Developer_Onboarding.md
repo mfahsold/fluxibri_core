@@ -1,7 +1,7 @@
 ---
 title: "Developer Onboarding"
 summary: "Get from zero to deployed service in 15 minutes - complete setup guide"
-updated: 2026-01-09
+updated: 2026-01-20
 ---
 
 # Developer Onboarding (Fluxibri)
@@ -180,7 +180,7 @@ You should see AMD64 and ARM64 platforms across several nodes. If some nodes are
 docker buildx build \
   --builder fluxibri \
   --platform linux/amd64,linux/arm64 \
-  -t registry.registry.svc.cluster.local:5000/exo:latest \
+  -t registry.registry.svc.cluster.local:5000/my-app:latest \
   --push \
   .
 ```
@@ -194,8 +194,11 @@ docker buildx build \
 ```bash
 cd deploy/k3s
 
-# Deploy EXO distributed inference
-make deploy-exo
+# Deploy core infrastructure (storage, networking, monitoring)
+make deploy-core
+
+# Deploy LLM stack (llama-cpp/llama-box)
+make deploy-llm
 
 # Full stack deployment
 make deploy
@@ -204,28 +207,28 @@ make deploy
 ### Manual Deployment
 
 ```bash
-# Deploy EXO with kustomize
-kubectl apply -k deploy/k3s/exo/
+# Deploy LLM inference with kustomize
+kubectl apply -k deploy/k3s/llama-box/
 
 # Watch rollout
-kubectl -n exo-system get pods -w
+kubectl -n llama-box-system get pods -w
 ```
 
 ### Verify LLM Inference
 
 ```bash
-# Check available models (filtered API - 4 curated models)
-curl -s http://localhost:30416/v1/models | jq '.data[].id'
+# Check available models
+curl -s http://localhost:30080/v1/models | jq '.data[].id'
 
 # Quick test
-curl -s http://localhost:30416/v1/chat/completions \
+curl -s http://localhost:30080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model": "llama-3.2-1b", "messages": [{"role": "user", "content": "Hello!"}]}'
+  -d '{"model": "qwen", "messages": [{"role": "user", "content": "Hello!"}]}'
 ```
 
-**Available Models:** `llama-3.2-1b`, `llama-3.2-3b`, `llava-1.5-7b-hf`, `llama-3.1-8b`
+**Current LLM Stack:** llama.cpp/llama-box with RPC distributed inference
 
-See also: [EXO README](../../../deploy/k3s/exo/README.md) for full API documentation
+See also: [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md) for full API documentation
 
 ## 7) VS Code + Copilot (optional)
 

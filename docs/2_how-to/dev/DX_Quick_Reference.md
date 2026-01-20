@@ -1,7 +1,7 @@
 ---
 title: "Developer Experience (DX) Quick Reference"
 summary: "Essential commands for working with the Fluxibri cluster"
-updated: 2026-01-15
+updated: 2026-01-20
 ---
 
 # Developer Experience Quick Reference
@@ -75,7 +75,7 @@ make debug-pod NS=default
 | `make deploy-core` | Core infrastructure only |
 | `make deploy-apps` | Applications only |
 | `make deploy-montage-ai` | Deploy Montage-AI |
-| `make quick-deploy` | Quick deploy (core + exo) |
+| `make quick-deploy` | Quick deploy (core + llama-box) |
 
 ## CI/CD (Tekton)
 
@@ -106,38 +106,38 @@ docker tag myimage:latest registry.registry.svc.cluster.local:5000/myimage:lates
 docker push registry.registry.svc.cluster.local:5000/myimage:latest
 ```
 
-## LLM / EXO Inference
+## LLM Inference (llama.cpp/llama-box)
 
-**Recommended Endpoint:** `http://<any-node>:30416/v1` (filtered API, 4 curated models)
+**Recommended Endpoint:** `http://<any-node>:30080/v1` (OpenAI-compatible API)
 
 ### Available Models
 
-| Model | Use Case |
-|-------|----------|
-| `llama-3.2-1b` | Quick tests, simple chat |
-| `llama-3.2-3b` | General tasks (recommended) |
-| `llava-1.5-7b-hf` | Image understanding |
-| `llama-3.1-8b` | Complex reasoning, code gen |
+Uses llama.cpp with RPC distributed inference. Check current models:
+```bash
+curl -s http://localhost:30080/v1/models | jq '.data[].id'
+```
+
+**Common models:** `qwen`, `qwen-coder`, `llama-3.2-3b`, `deepseek`, etc.
 
 ### Quick Test
 
 ```bash
 # List models
-curl -s http://localhost:30416/v1/models | jq '.data[].id'
+curl -s http://localhost:30080/v1/models | jq '.data[].id'
 
 # Simple completion
-curl -s http://localhost:30416/v1/chat/completions \
+curl -s http://localhost:30080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model": "llama-3.2-1b", "messages": [{"role": "user", "content": "Hello!"}]}'
+  -d '{"model": "qwen", "messages": [{"role": "user", "content": "Hello!"}]}'
 ```
 
 ### Python Integration
 
 ```python
 from openai import OpenAI
-client = OpenAI(base_url="http://localhost:30416/v1", api_key="not-needed")
+client = OpenAI(base_url="http://localhost:30080/v1", api_key="not-needed")
 response = client.chat.completions.create(
-    model="llama-3.2-3b",
+    model="qwen",
     messages=[{"role": "user", "content": "Explain Docker briefly"}]
 )
 print(response.choices[0].message.content)
@@ -146,7 +146,7 @@ print(response.choices[0].message.content)
 ### Cluster-Internal Access
 
 ```
-http://exo-filtered.exo-system.svc.cluster.local:8080/v1
+http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
 ```
 
 For full documentation: `deploy/k3s/exo/README.md`
