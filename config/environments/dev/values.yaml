@@ -1,7 +1,7 @@
 # Shared configuration values for the dev cluster overlay.
 openwebui:
-  defaultModel: llmd-coding
-  apiBase: https://kubeai-dev.fluxibri.lan/openai/v1
+  defaultModel: qwen
+  apiBase: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
   ingressHost: openwebui.fluxibri.lan
 n8n:
   executionsMode: queue
@@ -10,6 +10,6 @@ n8n:
 comfyui:
   ingressHost: comfyui.fluxibri.lan
   scaleToZero: true
-kubeai:
-  orchestratorAddr: orchestrator.kubeai-system.svc.cluster.local:9000
-  backend: ollama
+llm:
+  # llama.cpp/llama-box RPC distributed inference
+  apiEndpoint: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080

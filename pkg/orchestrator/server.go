@@ -197,10 +197,6 @@ type Server struct {
 	sessionMem      *sessionMemoryStore
 	verifyState     *verificationState
 	embeddingRouter *EmbeddingRouter
-
-	// Direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
-	localaiClient InferenceBackend // LocalAI client for direct inference (optional)
-	ollamaClient  InferenceBackend // Ollama client for direct inference (optional)
 }
 
 func (s *Server) currentMode() string {
@@ -407,51 +403,6 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 		}
 	}
 
-	// Initialize direct backend clients (added 2025-10-21, LocalAI/Ollama integration)
-	if config.LocalAIEnabled() {
-		localaiURL := config.LocalAIURL()
-		localaiModel := config.LocalAIModel()
-		localaiTimeout := config.LocalAITimeout()
-
-		if localaiClient, err := NewLocalAIClient(localaiURL, localaiModel, localaiTimeout); err != nil {
-			logging.Logger.Sugar().Warnf("⚠️ Failed to initialize LocalAI client: %v (continuing without LocalAI)", err)
-		} else {
-			s.localaiClient = localaiClient
-			logging.Logger.Sugar().Infof("✅ LocalAI client initialized: url=%s, model=%s, timeout=%v", localaiURL, localaiModel, localaiTimeout)
-		}
-	} else {
-		logging.Logger.Sugar().Info("ℹ️ LocalAI backend disabled (LOCALAI_ENABLED=false)")
-	}
-
-	if config.OllamaEnabled() {
-		ollamaURL := config.OllamaURL()
-		ollamaModel := config.OllamaModel()
-		ollamaTimeout := config.OllamaTimeout()
-
-		if ollamaClient, err := NewOllamaClient(ollamaURL, ollamaModel, ollamaTimeout); err != nil {
-			logging.Logger.Sugar().Warnf("⚠️ Failed to initialize Ollama client: %v (continuing without Ollama)", err)
-		} else {
-			s.ollamaClient = ollamaClient
-			logging.Logger.Sugar().Infof("✅ Ollama client initialized: url=%s, model=%s, timeout=%v", ollamaURL, ollamaModel, ollamaTimeout)
-		}
-	} else {
-		logging.Logger.Sugar().Info("ℹ️ Ollama backend disabled (OLLAMA_ENABLED=false)")
-	}
-
-	// llm-d Gateway clients initialization removed (Legacy/Archived)
-
-	// Register HTTP backends as virtual workers (added 2025-10-22, Phase 1b)
-	// This enables cascade routing to HTTP clients by registering them
-	// as pseudo-workers in the registry with tier information
-	initCtx := context.Background()
-	if err := s.registerHttpBackendWorkers(initCtx); err != nil {
-		logging.Logger.Sugar().Warnf("⚠️ Failed to register HTTP backend workers: %v (continuing without virtual workers)", err)
-	} else {
-		// Start heartbeat monitoring to keep virtual workers alive in registry
-		// Use background context that persists for server lifetime
-		go s.startHttpBackendHeartbeats(context.Background())
-	}
-
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
@@ -461,66 +412,6 @@ func NewServer(reg noderegistry.Registry, creds credentials.TransportCredentials
 	s.Mode.Store(profile)
 	s.poolCancel = metrics.ExportRedisPoolStats("orchestrator", rdb)
 	return s, nil
-}
-
-// getLLMDEndpoint returns the configured endpoint for the specified llm-d tier.
-
-// registerHttpBackendWorkers registers configured HTTP backends (LocalAI, Ollama)
-// as virtual workers in the node registry. This allows them to be discovered and
-// used by the worker cascade, even though they are not traditional gRPC workers.
-func (s *Server) registerHttpBackendWorkers(ctx context.Context) error {
-	if s.localaiClient != nil {
-		// Register LocalAI as a virtual worker using the correct Registry API
-		opts := noderegistry.NodeOptions{
-			Tier:     "small",
-			Backends: []string{"localai"},
-		}
-		if err := s.Registry.Register("http-localai-big", config.LocalAIURL(), "02:00:00:00:00:01", opts); err != nil {
-			return fmt.Errorf("failed to register localai virtual worker: %w", err)
-		}
-		logging.Logger.Sugar().Info("✅ Registered LocalAI as a virtual 'small' worker")
-	}
-	if s.ollamaClient != nil {
-		// Register Ollama as a virtual worker using the correct Registry API
-		opts := noderegistry.NodeOptions{
-			Tier:     "small",
-			Backends: []string{"ollama"},
-		}
-		if err := s.Registry.Register("http-ollama-small", config.OllamaURL(), "02:00:00:00:00:02", opts); err != nil {
-			return fmt.Errorf("failed to register ollama virtual worker: %w", err)
-		}
-		logging.Logger.Sugar().Info("✅ Registered Ollama as a virtual 'small' worker")
-	}
-	return nil
-}
-
-// startHttpBackendHeartbeats starts a background goroutine to periodically
-// send heartbeats for the virtual HTTP workers, keeping them alive in the registry.
-func (s *Server) startHttpBackendHeartbeats(ctx context.Context) {
-	ticker := time.NewTicker(config.CascadeHeartbeatInterval())
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			logging.Logger.Sugar().Info("Stopping HTTP backend heartbeats.")
-			return
-		case <-ticker.C:
-			// DEPRECATED: Registry.Heartbeat method removed in new API
-			// if s.localaiClient != nil {
-			// 	if err := s.Registry.Heartbeat(ctx, "http_localai_1"); err != nil {
-			// 		logging.Logger.Sugar().Warnw("Failed to send heartbeat for localai virtual worker", "error", err)
-			// 	}
-			// }
-			// if s.ollamaClient != nil {
-			// 	if err := s.Registry.Heartbeat(ctx, "http_ollama_1"); err != nil {
-			// 		logging.Logger.Sugar().Warnw("Failed to send heartbeat for ollama virtual worker", "error", err)
-			// 	}
-			// }
-			_ = s.localaiClient // Avoid unused variable warnings
-			_ = s.ollamaClient
-		}
-	}
 }
 
 // Close shuts down connections opened by the server.
@@ -541,7 +432,6 @@ func (s *Server) Close() {
 }
 
 // selectWorkerTier - Tier Selection Logic
-// Phase 1 Implementation (2025-10-22)
 // This function implements intelligent query complexity analysis to route queries
 // to the most appropriate worker tier (micro/small/big) based on:
 // - Query length (characters)
@@ -549,9 +439,9 @@ func (s *Server) Close() {
 // - Complexity flag from parallel orchestrator
 //
 // Tier assignment strategy:
-//   - Micro (score < 0.3): Simple queries → Ollama Pico (4-5s latency) - lightweight, fast
-//   - Small (0.3 ≤ score < 0.6): Medium queries → LocalAI Small (8-10s latency) - balanced
-//   - Big (score ≥ 0.6): Complex queries → LocalAI Big (15-20s latency) - high quality
+//   - Micro (score < 0.3): Simple queries - lightweight, fast
+//   - Small (0.3 ≤ score < 0.6): Medium queries - balanced
+//   - Big (score ≥ 0.6): Complex queries - high quality
 func (s *Server) selectWorkerTier(query string, isComplex bool) string {
 	decision := classifyQueryTier(query, isComplex)
 	tier := decision.Tier

@@ -39,176 +39,75 @@ backends:
     priority: 3
     notes: "Requires specialized Bitnet models, not compatible with standard GGUF"
 
-  - name: localai_cpu
-    type: localai
-    description: "LocalAI CPU runtime using the OpenAI-compatible REST API"
+  - name: llama_box_rpc
+    type: llama-cpp
+    description: "llama.cpp/llama-box with RPC distributed inference"
     models:
-      - llama-3.2-1b-instruct:q4_k_m
-      - phi-2
-      - gemma:2b
+      - qwen2.5-7b-instruct:q4_k_m
+      - qwen2.5-coder:7b-instruct
+      - llama-3.2-3b-instruct:q4_k_m
     hardware:
       cpu_cores: 4
-      memory_gb: 8
-      gpu: optional
-    exec:
-      kind: http
-      endpoint: http://localai:8080/v1
-      health: http://localai:8080/readyz
-      api_key_env: LOCALAI_API_KEY
-      request_timeout_ms: 60000
-    metrics:
-      avg_tokens_per_sec: 38.0
-      avg_latency_ms: 140.0
-      energy_per_token_mw: 160.0
-    features:
-      - openai_compatible
-      - function_calling
-      - embeddings
-    constraints:
-      air_gap: true
-      offline: true
-      license: MIT
-    priority: 6
-    notes: "Configure startup models through LOCALAI_STARTUP_MODEL/LOCALAI_EXTRA_ARGS or by placing YAML configs under /models."
-
-  - name: ollama_default
-    type: ollama
-    description: "Ollama REST service for curated and large-model deployments"
-    models:
-      - llama3:8b
-      - deepseek-r1:14b
-      - qwen2.5-coder:7b
-    hardware:
-      cpu_cores: 8
       memory_gb: 16
       gpu: optional
     exec:
       kind: http
-      endpoint: http://ollama:11434/api
-      health: http://ollama:11434/api/tags
+      endpoint: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
+      health: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/health
       request_timeout_ms: 60000
     metrics:
-      avg_tokens_per_sec: 55.0
-      avg_latency_ms: 110.0
-      energy_per_token_mw: 220.0
+      avg_tokens_per_sec: 50.0
+      avg_latency_ms: 100.0
+      energy_per_token_mw: 180.0
     features:
       - openai_compatible
-      - tool_search
-      - flash_attention
-    constraints:
-      air_gap: false
-      offline: true
-      license: MIT
-    priority: 7
-    notes: "Ensure models are pre-pulled via OLLAMA_MODELS or at runtime. Experimental Vulkan support (build from source)."
-
-  # ============================================================================
-  # GPU Backends (Standard datacenter/workstation)
-  # ============================================================================
-
-  - name: localai_vulkan
-    type: localai
-    description: "LocalAI with Vulkan backend for cross-vendor GPUs"
-    models:
-      - llama-3.2-3b-instruct:q4_k_m
-      - qwen2.5-7b-instruct:q4_k_m
-    hardware:
-      cpu_cores: 8
-      memory_gb: 16
-      gpu: required
-      vram_gb: 8
-    exec:
-      kind: http
-      endpoint: http://localai:8080/v1
-      health: http://localai:8080/readyz
-      api_key_env: LOCALAI_API_KEY
-      request_timeout_ms: 45000
-    metrics:
-      avg_tokens_per_sec: 70.0
-      avg_latency_ms: 80.0
-      energy_per_token_mw: 320.0
-    features:
-      - openai_compatible
-      - cuda_fallback
-      - tool_calls
+      - rpc_distribution
+      - multi_worker
+      - streaming
     constraints:
       air_gap: true
       offline: true
       license: MIT
     priority: 8
-    notes: "Launch with LOCALAI_IMAGE=localai/localai:latest-gpu-vulkan (or CUDA variants) and pass GPU devices via docker compose overrides."
+    notes: "Primary inference backend. Uses RPC workers for distributed inference across heterogeneous nodes."
 
-  - name: ollama_gpu
-    type: ollama
-    description: "Ollama GPU runtime leveraging Flash Attention and mixed precision"
+  # ============================================================================
+  # GPU Backends (Standard datacenter/workstation)
+  # ============================================================================
+
+  - name: llama_box_gpu
+    type: llama-cpp
+    description: "llama.cpp/llama-box with GPU acceleration (CUDA/ROCm)"
     models:
-      - gemma3:12b
-      - llama3.1:70b
-      - deepseek-v3:70b
+      - qwen2.5-14b-instruct:q4_k_m
+      - deepseek-r1:14b
+      - llama-3.1-8b-instruct
     hardware:
-      cpu_cores: 16
+      cpu_cores: 8
       memory_gb: 32
       gpu: required
-      vram_gb: 24
+      vram_gb: 16
     exec:
       kind: http
-      endpoint: http://ollama:11434/api
-      health: http://ollama:11434/api/tags
+      endpoint: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
+      health: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/health
       request_timeout_ms: 45000
     metrics:
       avg_tokens_per_sec: 120.0
       avg_latency_ms: 60.0
-      energy_per_token_mw: 420.0
+      energy_per_token_mw: 380.0
     features:
+      - openai_compatible
+      - cuda_support
+      - rocm_support
       - flash_attention
-      - tool_search
-      - function_calling
+      - streaming
     constraints:
-      air_gap: false
+      air_gap: true
       offline: true
       license: MIT
     priority: 9
-    notes: "Requires GPUs with >=24GB VRAM. Configure `num_gpu` in Ollama to manage memory; Vulkan support available when building from source."
-
-  - name: vllm_gpu
-    type: vllm
-    description: "High-throughput GPU inference with FlashInfer and paged attention"
-    models:
-      - meta-llama/Llama-3-8B-Instruct
-      - Qwen/Qwen2.5-7B-Instruct
-      - mistralai/Mistral-7B-Instruct-v0.3
-    hardware:
-      cpu_cores: 16
-      memory_gb: 32
-      gpu: required
-      vram_gb: 16
-      cuda_compute: "7.5+"
-    exec:
-      command: python
-      args:
-        - "-m"
-        - "vllm.entrypoints.openai.api_server"
-        - "--model"
-        - "{model}"
-        - "--tensor-parallel-size"
-        - "1"
-        - "--gpu-memory-utilization"
-        - "0.90"
-        - "--port"
-        - "8000"
-    metrics:
-      avg_tokens_per_sec: 180.0
-      avg_latency_ms: 45.0
-      energy_per_token_mw: 800.0
-    features:
-      - paged_attention
-      - flash_infer
-      - continuous_batching
-    constraints:
-      air_gap: false  # May download from HF Hub
-      offline: true   # Can run offline after download
-      license: Apache-2.0
-    priority: 9
+    notes: "GPU-accelerated inference using llama.cpp with CUDA or ROCm backend."
 
   - name: sglang_gpu
     type: sglang

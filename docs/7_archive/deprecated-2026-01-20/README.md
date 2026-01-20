@@ -14,6 +14,11 @@ This directory contains documentation, scripts, and deployment manifests for com
 | **llmd-\*** model names | Archived | Direct model names | Obsolete naming convention |
 | **Headscale** | Archived | Netbird + zrok | V2 "Elegant Stack" migration |
 | **N8N KubeAI Workflows** | Archived | - | KubeAI integration deprecated |
+| **LocalAI Go code** | Archived | llama.cpp | HTTP client replaced by llama-box API |
+| **Ollama Go code** | Archived | llama.cpp | HTTP client replaced by llama-box API |
+| **KubeAI provider** | Archived | llama.cpp | K8s CRD provider no longer needed |
+| **vLLM adapters** | Archived | llama.cpp | Backend adapters replaced by llama-box |
+| **Hardware integration docs** | Archived | - | References deprecated KubeAI/vLLM |
 
 ## Directory Structure
 
@@ -47,6 +52,24 @@ deprecated-2026-01-20/
 │   └── README.md
 ├── deploy-compose-archive/     # Old Docker Compose files
 │   └── docker-compose.*.yml
+├── go-code/                    # Deprecated Go code
+│   ├── localai/                # LocalAI HTTP client
+│   │   ├── localai_client.go
+│   │   ├── localai_client_test.go
+│   │   ├── localai_integration_test.go
+│   │   └── e2e_localai_test.go
+│   ├── ollama/                 # Ollama clients
+│   │   ├── inference_client.go # OllamaClient
+│   │   └── ollama.go           # Embedding service
+│   ├── kubeai/                 # KubeAI K8s provider
+│   │   ├── kubeai_provider.go
+│   │   └── kubeai_provider_test.go
+│   └── vllm/                   # vLLM adapters
+│       ├── backends-vllm/      # pkg/backends/vllm
+│       └── backend-vllm/       # pkg/backend/vllm (legacy)
+├── hardware/                   # Outdated hardware integration docs
+│   ├── axeranpuintegration.md  # KubeAI resource profiles for Axera NPU
+│   └── JETSON_K3S_INTEGRATION_PLAN.md  # KubeAI/vLLM Jetson plan
 └── scripts/                    # Deprecated/unused scripts
     ├── install/
     │   └── install_n8n_router.sh
@@ -77,6 +100,27 @@ deprecated-2026-01-20/
 **Also removed (not archived):**
 - `scripts/install/install_go_local.sh` - Wrapper delegating to bootstrap version
 - `scripts/install/install_cross_compiler.sh` - Wrapper delegating to bootstrap version
+
+## Go Code Archival Summary
+
+| Package | Original Location | Reason for Archival |
+|---------|-------------------|---------------------|
+| `localai_client.go` | `pkg/orchestrator/` | LocalAI HTTP client replaced by llama-box |
+| `inference_client.go` | `pkg/orchestrator/` | OllamaClient replaced by llama-box |
+| `ollama.go` | `pkg/embedding/` | Ollama embedding service replaced |
+| `kubeai_provider.go` | `pkg/modelcatalog/` | KubeAI K8s CRD provider no longer needed |
+| `vllm/adapter.go` | `pkg/backends/`, `pkg/backend/` | vLLM adapters replaced by llama-box |
+
+**Related code changes:**
+- `pkg/orchestrator/server.go` - Removed LocalAI/Ollama client initialization and virtual worker registration
+- `pkg/orchestrator/inference_backend.go` - Updated comments to reference llama.cpp/llama-box
+
+## Hardware Documentation Archival
+
+| Document | Reason for Archival |
+|----------|---------------------|
+| `axeranpuintegration.md` | Plan to extend KubeAI for Axera NPU (KubeAI deprecated) |
+| `JETSON_K3S_INTEGRATION_PLAN.md` | References KubeAI/vLLM deployment (both deprecated) |
 
 ## Current LLM Stack
 

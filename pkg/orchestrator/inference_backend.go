@@ -4,7 +4,7 @@
 
 // Package orchestrator provides backend abstraction for LLM inference services.
 //
-// This file defines the unified interface for all inference backends (LocalAI, Ollama, llama.cpp)
+// This file defines the unified interface for all inference backends (llama.cpp/llama-box)
 // enabling the orchestrator to route requests to appropriate backends based on worker capabilities,
 // energy profiles, and query requirements.
 
@@ -16,7 +16,7 @@ import (
 )
 
 // InferenceBackend provides a unified interface for all LLM inference backends.
-// Implementations include LocalAI (OpenAI-compatible), Ollama (custom API), and legacy llama.cpp (CGO).
+// The current implementation uses llama.cpp/llama-box with RPC distributed inference.
 //
 // Design Philosophy:
 //   - OpenAI-first: Primary API surface matches OpenAI's chat completions
@@ -26,7 +26,6 @@ import (
 //
 // Example Usage:
 //
-//	backend := NewLocalAIClient(url, model, timeout)
 //	req := GenerateRequest{
 //	    Prompt: "What is 2+2?",
 //	    MaxTokens: 100,
