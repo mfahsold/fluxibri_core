@@ -26,12 +26,25 @@ if [ -z "$POD" ]; then
 fi
 
 echo "[smoke] found pod: $POD — checking adb availability"
-# ensure adb server and device present inside pod
-kubectl -n "$NS" exec "$POD" -- adb devices --help >/dev/null 2>&1 || {
-  echo "[smoke][error] adb not available inside emulator pod" >&2
-  kubectl -n "$NS" logs "$POD" --tail=200 || true
+# wait for adb binary + server to be usable inside pod (avoid race with supervisord)
+end=$((SECONDS + 60))
+ADB_OK=0
+while [ $SECONDS -lt $end ]; do
+  if kubectl -n "$NS" exec "$POD" -- sh -c 'command -v adb >/dev/null 2>&1' >/dev/null 2>&1; then
+    # ensure adb responds
+    if kubectl -n "$NS" exec "$POD" -- adb devices -l >/dev/null 2>&1; then
+      ADB_OK=1
+      break
+    fi
+  fi
+  sleep 2
+done
+if [ $ADB_OK -ne 1 ]; then
+  echo "[smoke][error] adb not available inside emulator pod (timed out)" >&2
+  kubectl -n "$NS" logs "$POD" --tail=400 || true
   exit 3
-}
+fi
+echo "[smoke] adb available inside pod"
 
 # wait for device to report as online
 echo "[smoke] waiting for device to report as online (adb)"

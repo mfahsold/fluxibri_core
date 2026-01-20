@@ -17,3 +17,18 @@ spec:
               cpu: "2"
               memory: "4Gi"
           imagePullPolicy: IfNotPresent
+          env:
+            - name: QT_QPA_PLATFORM
+              value: "offscreen"
+            - name: ANDROID_EMULATOR_NO_WINDOW
+              value: "true"
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - "adb shell getprop sys.boot_completed | grep -m 1 \"1\""
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 30
+            timeoutSeconds: 10
