@@ -1,18 +1,24 @@
 ---
-title: ""
-updated: 2026-01-09
+title: "Operational Scripts"
+updated: 2026-01-20
 ---
 
-Pre-pull scripts
-================
+# Operational Scripts
 
-This folder contains operational scripts used during development and testing.
+This folder contains operational scripts for cluster management.
 
-prepull-models.sh
------------------
-Small helper script to pre-pull models to Ollama containers in the kubeai-system namespace to avoid cold-start latencies when KubeAI creates pods on demand.
+## Available Scripts
 
-Usage:
-  MODELS=("qwen2.5:3b-instruct-q4_K_M" "qwen2.5:7b-instruct") NAMESPACE=kubeai-system ./prepull-models.sh
+| Script | Purpose |
+|--------|---------|
+| `cluster-doctor.sh` | Diagnose cluster health issues |
+| `push-registries.sh` | Push registry config to all nodes |
+| `push-registry-config.sh` | Push single registry config |
+| `copy-secret-to-namespaces.sh` | Copy secrets across namespaces |
+| `deploy-energy-manager.sh` | Deploy energy management components |
+| `fix-nftables-dnat.sh` | Fix NFTables DNAT rules |
+| `audit_gdpr.sh` | GDPR compliance audit |
 
-It will iterate over Ollama pods and issue `ollama pull` for each model in MODELS.
+## Deprecated Scripts
+
+Scripts referencing KubeAI/Ollama/EXO have been archived to `docs/7_archive/deprecated-2026-01-20/scripts/`.

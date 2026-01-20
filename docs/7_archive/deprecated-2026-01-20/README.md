@@ -35,8 +35,11 @@ deprecated-2026-01-20/
     │   └── network_profiles.sh       # WiFi setup (not cluster-relevant)
     ├── ops/
     │   └── energy_dummy_feed.sh      # Experimental, unused
-    └── checks/
-        └── check_front_matter.sh     # Placeholder TODO, never implemented
+    ├── checks/
+    │   └── check_front_matter.sh     # Placeholder TODO, never implemented
+    ├── generate/
+    │   └── generate_runtime_env.sh   # Docker Compose env with Ollama/LocalAI refs
+    └── archive_legacy_code.sh        # Outdated archival script (mentions Exo as current)
 ```
 
 ## Scripts Archival Summary
@@ -48,6 +51,8 @@ deprecated-2026-01-20/
 | `network_profiles.sh` | `scripts/setup/` | WiFi/NetworkManager setup, not relevant for server cluster |
 | `energy_dummy_feed.sh` | `scripts/ops/` | Experimental energy signal testing, unused |
 | `check_front_matter.sh` | `scripts/checks/` | Placeholder TODO, never implemented |
+| `generate_runtime_env.sh` | `scripts/generate/` | Docker Compose env generator with Ollama/LocalAI refs |
+| `archive_legacy_code.sh` | `scripts/` | Outdated archival script (references Exo as current) |
 
 **Also removed (not archived):**
 - `scripts/install/install_go_local.sh` - Wrapper delegating to bootstrap version
