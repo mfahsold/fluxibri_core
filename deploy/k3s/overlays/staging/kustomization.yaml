@@ -3,7 +3,9 @@ kind: Kustomization
 
 resources:
   - ../../montage-ai
+  - pvcs.yaml
 
+# keep the PVC patch for compatibility with bases that include PVCs
 patchesStrategicMerge:
   - nfs-pvc-patch.yaml
 

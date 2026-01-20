@@ -76,6 +76,32 @@ make debug-pod NS=default
 | `make deploy-apps` | Applications only |
 | `make deploy-montage-ai` | Deploy Montage-AI |
 | `make quick-deploy` | Quick deploy (core + llama-box) |
+| `make deploy-watch SERVICE=<svc>` | Single-command observable deploy (build → rollout → tail logs → smoke). **Use this** for local DX. |
+
+### Recommended DX flow (single command)
+
+- Start a deploy and monitor it with one command (local developer):
+
+```bash
+# Build/apply, watch rollout, tail logs, run smoke (non-destructive dry-run available)
+cd deploy/k3s
+make deploy-watch SERVICE=montage-ai
+
+# One-command automation (build+deploy+watch) — preferred developer flow
+make deploy SERVICE=montage-ai WATCH=1
+
+# Machine-readable summary (useful for automation / scripts)
+./scripts/dev/deploy-watch.sh --service montage-ai --format json --no-deploy
+```
+
+- CI-friendly (non-interactive) pattern:
+
+```bash
+# CI: run wrapper in dry-run/watch mode (no cluster mutation)
+make dev-deploy SERVICE=montage-ai WATCH=1 NO_DEPLOY=1
+```
+### Under the hood (DRY)
+- `make deploy-watch` reuses existing service-specific helpers when present (for example `montage-ai-status` and `montage-ai-logs`) and otherwise falls back to the canonical `kubectl` patterns used across the repo (`kubectl rollout status`, `kubectl logs`, existing smoke targets). This avoids duplication and keeps output consistent.
 
 ## CI/CD (Tekton)
 

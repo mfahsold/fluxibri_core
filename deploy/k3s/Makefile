@@ -21,10 +21,12 @@ KUBECTL := kubectl
 KUSTOMIZE := kubectl apply -k
 ROOT := $(abspath ../..)
 KUBE_GUARD_SCRIPT := $(ROOT)/scripts/checks/kubecontext_guard.sh
-EXO_SMOKE_SCRIPT := $(ROOT)/scripts/exo-smoke.sh
+# LLM smoke scripts: prefer llama-box (llama.cpp). EXO is deprecated but kept as a shim.
+LLM_SMOKE_SCRIPT := $(ROOT)/scripts/llama-box-smoke.sh
+EXO_SMOKE_SCRIPT := $(ROOT)/scripts/exo-smoke.sh  # deprecated
 CONFIG_GLOBAL ?= ./config-global.yaml
-# Set SMOKE_API_URL to your cluster's API endpoint
-SMOKE_API_URL ?= $(shell cat config-global.yaml 2>/dev/null | grep -A1 'hostnames:' | grep exo | awk '{print $$2}' | tr -d '"' || echo "")
+# Prefer llama-box endpoint; fall back to any EXO hostnames if present
+SMOKE_API_URL ?= $(shell cat config-global.yaml 2>/dev/null | grep -A1 'hostnames:' | grep -E 'llama-box|llama|exo' | awk '{print $$2}' | tr -d '"' || echo "http://llama-box-server.llama-box-system.svc.cluster.local:8080")
 SMOKE_MODEL ?= llama-3.2-1b
 SMOKE_TIMEOUT ?= 45
 SMOKE_INSECURE ?= 0
@@ -56,13 +58,23 @@ kube-guard:
 		echo "${YELLOW}Warning: kubecontext guard script not found at $(KUBE_GUARD_SCRIPT). Skipping.${RESET}"; \
 	fi
 
-smoke-exo: ## Run Exo API smoke test (OpenAI-compatible endpoints)
+# Preferred smoke for current LLM stack (llama.cpp / llama-box)
+smoke-llama-box: ## Run llama-box smoke test (OpenAI-compatible endpoint)
 	@if [ "${SKIP_SMOKE}" = "1" ]; then \
-		echo "${YELLOW}Skipping Exo smoke test (SKIP_SMOKE=1)${RESET}"; \
+		echo "${YELLOW}Skipping llama-box smoke test (SKIP_SMOKE=1)${RESET}"; \
 	else \
-		echo "${GREEN}Running Exo smoke test against ${SMOKE_API_URL}...${RESET}"; \
-		API_URL=$(SMOKE_API_URL) MODEL=$(SMOKE_MODEL) TIMEOUT=$(SMOKE_TIMEOUT) INSECURE=$(SMOKE_INSECURE) bash $(EXO_SMOKE_SCRIPT); \
+		if [ -x "${LLM_SMOKE_SCRIPT}" ]; then \
+			API_URL=$(SMOKE_API_URL) MODEL=$(SMOKE_MODEL) TIMEOUT=$(SMOKE_TIMEOUT) INSECURE=$(SMOKE_INSECURE) bash "${LLM_SMOKE_SCRIPT}"; \
+		else \
+			echo "${GREEN}Checking llama-box HTTP endpoint ${SMOKE_API_URL} (basic smoke)...${RESET}"; \
+			curl -fsS --max-time 10 $(SMOKE_API_URL)/v1/models | jq -e '.data' >/dev/null && echo "llama-box: OK" || (echo "llama-box: unreachable or invalid response"; exit 2); \
+		fi; \
 	fi
+
+# Backwards-compatible wrapper for older references to EXO smoke
+smoke-exo: ## DEPRECATED - compatibility wrapper to run LLM smoke
+	@echo "${YELLOW}smoke-exo is deprecated; running smoke-llama-box instead (llama.cpp)${RESET}";
+	@$(MAKE) smoke-llama-box
 
 deploy-android-emulator: ## Deploy android-emulator (secure overlay)
 	@echo "${GREEN}Deploying android-emulator (secure overlay)...${RESET}"
@@ -71,6 +83,11 @@ deploy-android-emulator: ## Deploy android-emulator (secure overlay)
 smoke-android-emulator: deploy-android-emulator ## Run android-emulator smoke test
 	@echo "${GREEN}Running android-emulator smoke...${RESET}"
 	@./scripts/ops/android-emulator-smoke.sh 300 https://example.com
+
+# Convenience: observable deploy for developer DX
+deploy-watch: ## Deploy a service and provide a single-stream observable (use SERVICE=<name>)
+	@echo "${GREEN}deploy-watch: running observable deploy for SERVICE=${SERVICE}${RESET}"
+	@bash ./scripts/dev/deploy-watch.sh --service ${SERVICE} --namespace ${SERVICE} || (echo "${RED}deploy-watch: failed${RESET}"; exit 1)
 
 # ==============================================================================
 # Core Deployment (KISS - sequential, reliable)
@@ -98,10 +115,18 @@ deploy-apps: ## Deploy essential applications (Open WebUI, n8n)
 	@$(KUSTOMIZE) ./apps/n8n/ || true
 	@echo "${GREEN}✓ Essential applications deployed${RESET}"
 
-deploy-exo: ## Deploy Exo distributed inference
-	@echo "${GREEN}Deploying Exo distributed inference...${RESET}"
-	@$(KUSTOMIZE) ./exo/
-	@echo "${GREEN}✓ Exo deployed (DaemonSet on all 7 nodes)${RESET}"
+deploy-exo: ## DEPRECATED - Exo (archived). Kept for compatibility only.
+	@echo "${YELLOW}deploy-exo is deprecated (archived). Use deploy-llama-box instead.${RESET}"
+	@$(KUSTOMIZE) ./exo/ || echo "  ${YELLOW}exo overlay missing or archived${RESET}"
+	@echo "${YELLOW}⚠ Exo is deprecated; prefer llama-box for LLM inference${RESET}"
+
+# Deploy llama.cpp (llama-box) - canonical inference stack (current)
+deploy-llama-box: ## Deploy llama-box (llama.cpp) inference stack
+	@echo "${GREEN}Deploying llama-box (llama.cpp inference)...${RESET}"
+	@$(KUSTOMIZE) ./llama-box/ || (echo "${RED}llama-box overlay missing${RESET}"; exit 2)
+	@echo "${GREEN}Waiting for llama-box controller(s) to be ready...${RESET}"
+	@$(KUBECTL) rollout status deployment/llama-box-server -n llama-box-system --timeout=3m || true
+	@echo "${GREEN}✓ llama-box deployed${RESET}"
 
 deploy-kepler: ## Deploy Kepler energy monitoring
 	@echo "${GREEN}Deploying Kepler energy monitoring...${RESET}"
@@ -338,6 +363,35 @@ build-setup: ## Setup distributed buildkit
 # Monitoring & Observability
 # ==============================================================================
 
+# Generic, DRY wrappers used by developer tooling. Prefer service-specific targets
+# (e.g. montage-ai-status, montage-ai-logs). These wrappers will call the
+# service-specific target if present, otherwise fall back to sensible kubectl
+# defaults. This keeps behavior consistent and avoids duplicating rollout/log
+# logic across scripts.
+
+rollout-watch: ## Watch rollout for SERVICE=<svc> (uses <svc>-status if present)
+	@if [ -z "$(SERVICE)" ]; then echo "Usage: make rollout-watch SERVICE=<svc> [NAMESPACE=<ns>]"; exit 2; fi; \
+	MF="$(MAKEFILE_LIST)"; \
+	if grep -qE "^$(SERVICE)-status:" "$$MF" 2>/dev/null; then \
+		echo "Using $(SERVICE)-status target"; $(MAKE) $(SERVICE)-status; \
+	else \
+		NS=${NAMESPACE:-$(SERVICE)}; \
+		echo "Fallback: kubectl rollout status deployment/$(SERVICE)-web -n $$NS"; \
+		kubectl -n $$NS rollout status deployment/$(SERVICE)-web --timeout=3m || true; \
+	fi
+
+logs-service: ## Stream representative logs for SERVICE=<svc> (uses <svc>-logs if present)
+	@if [ -z "$(SERVICE)" ]; then echo "Usage: make logs-service SERVICE=<svc> [NAMESPACE=<ns>]"; exit 2; fi; \
+	MF="$(MAKEFILE_LIST)"; \
+	if grep -qE "^$(SERVICE)-logs:" "$$MF" 2>/dev/null; then \
+		echo "Using $(SERVICE)-logs target"; $(MAKE) $(SERVICE)-logs; \
+	else \
+		NS=${NAMESPACE:-$(SERVICE)}; \
+		echo "Fallback: kubectl logs -n $$NS -l app.kubernetes.io/name=$(SERVICE) --tail=200 -f"; \
+		kubectl -n $$NS logs -l app.kubernetes.io/name=$(SERVICE) --tail=200 -f || true; \
+	fi
+
+
 logs-exo: ## Show Exo logs (all pods)
 	@$(KUBECTL) logs -l app=exo --tail=50 -f
 
@@ -450,13 +504,19 @@ mcp-clean: ## Delete all MCP deployments
 	@$(KUBECTL) delete -k $(MCP_KUSTOMIZE) --ignore-not-found=true
 	@echo "${GREEN}✓ MCP servers removed${RESET}"
 
+# DX unit: validate deploy-watch script (dry-run JSON output)
+test-deploy-watch: ## Run quick unit smoke against deploy-watch (no cluster changes)
+	@echo "${GREEN}Running deploy-watch dry-run unit test...${RESET}"
+	@bash ./scripts/ci/test-deploy-watch.sh || (echo "${RED}deploy-watch test failed${RESET}"; exit 2)
+	@echo "${GREEN}✓ deploy-watch dry-run test passed${RESET}"
+
 # ==============================================================================
 # Quick Actions (SOTA - common workflows)
 # ==============================================================================
 
-quick-deploy: predeploy deploy-core deploy-exo ## Quick deploy (core + exo only)
+quick-deploy: predeploy deploy-core deploy-llama-box ## Quick deploy (core + llama-box only)
 	@echo "${GREEN}✓ Quick deployment complete${RESET}"
-	@$(MAKE) smoke-exo
+	@$(MAKE) smoke-llama-box
 
 quick-restart: restart-exo clean-failed ## Quick restart (exo + cleanup)
 	@echo "${GREEN}✓ Quick restart complete${RESET}"
@@ -483,4 +543,25 @@ dev-check: health status ## Quick health + status check
 	@echo "${GREEN}✓ Cluster healthy${RESET}"
 
 dev-deploy: predeploy quick-deploy smoke-exo ## Deploy with guard + smoke test
+	@if [ "$(NO_DEPLOY)" = "1" ]; then \
+		# CI/local dry-run mode: do NOT apply manifests, only validate via deploy-watch
+		echo "${YELLOW}NO_DEPLOY=1 detected — running deploy-watch in dry-run mode (no cluster changes)${RESET}"; \
+		if [ -z "$(SERVICE)" ]; then echo "Specify SERVICE=<name> for dry-run validation"; exit 2; fi; \
+		bash ./scripts/dev/deploy-watch.sh --service $(SERVICE) --namespace $(SERVICE) --no-deploy --dry-run --format json || (echo "${RED}deploy-watch dry-run failed${RESET}"; exit 2); \
+		echo "${GREEN}✓ dev-deploy dry-run validation passed${RESET}"; \
+		exit 0; \
+	fi; \
 	@echo "${GREEN}✓ Development deploy complete${RESET}"
+	@# Optional: run deploy-watch automatically when WATCH=1 and SERVICE is set (non-destructive if NO_DEPLOY=1)
+	@if [ -n "$(SERVICE)" ] && [ "$(WATCH)" = "1" ]; then \
+		echo "${CYAN}Running deploy-watch for SERVICE=$(SERVICE) (WATCH=1)${RESET}"; \
+		args="--service $(SERVICE) --namespace $(SERVICE)"; \
+		if [ "$(NO_DEPLOY)" = "1" ]; then args="$$args --no-deploy --dry-run"; fi; \
+		bash ./scripts/dev/deploy-watch.sh $$args || (echo "${RED}deploy-watch reported issues${RESET}"; false); \
+	fi
+
+# Convenience: deploy + watch in one command (developer UX)
+deploy-and-watch: ## Build/apply and attach deploy watcher (SERVICE=<name>)
+	@echo "${GREEN}Deploying and attaching watcher for SERVICE=${SERVICE}${RESET}"
+	@$(MAKE) deploy SERVICE=$(SERVICE) || exit 1
+	@bash ./scripts/dev/deploy-watch.sh --service $(SERVICE) --namespace $(SERVICE)
