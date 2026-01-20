@@ -9,37 +9,57 @@ This directory contains documentation, scripts, and deployment manifests for com
 | **EXO** | Archived | llama.cpp | EXO v0.3.0+ is MLX-only (Apple Silicon only) |
 | **KubeAI** | Archived | llama.cpp | Replaced by native llama.cpp RPC distribution |
 | **Ollama** | Archived | llama.cpp | Replaced by llama.cpp with OpenAI-compatible API |
+| **vLLM** | Archived | llama.cpp | Replaced by llama.cpp RPC workers |
 | **Petals** | Archived | llama.cpp | Never deployed, design-phase only |
 | **llmd-\*** model names | Archived | Direct model names | Obsolete naming convention |
+| **Headscale** | Archived | Netbird + zrok | V2 "Elegant Stack" migration |
+| **N8N KubeAI Workflows** | Archived | - | KubeAI integration deprecated |
 
 ## Directory Structure
 
 ```
 deprecated-2026-01-20/
-├── exo/                    # EXO distributed inference
-│   ├── deploy-k3s-exo/     # K8s manifests
-│   ├── *.sh                # Operational scripts
-│   └── *.md                # Documentation
-├── petals/                 # Petals swarm design (never deployed)
+├── exo/                        # EXO distributed inference
+│   ├── deploy-k3s-exo/         # K8s manifests
+│   ├── *.sh                    # Operational scripts
+│   └── *.md                    # Documentation
+├── petals/                     # Petals swarm design (never deployed)
 │   └── HETEROGENEOUS_SWARM_DESIGN.md
-├── llmd/                   # Legacy model naming/routing
+├── llmd/                       # Legacy model naming/routing
 │   ├── Model_Name_Mapping.md
 │   └── Model_Tiers_OpenWebUI.md
-├── kubeai/                 # KubeAI gateway routing
+├── kubeai/                     # KubeAI gateway routing
 │   └── Claude_Router_Setup.md
-└── scripts/                # Deprecated/unused scripts
+├── github-issue-templates/     # EXO/KubeAI issue templates
+│   ├── topology-aware-scheduler.md
+│   ├── dynamic-partitioning.md
+│   └── node-capability-manifest.md
+├── deploy-k3s-monitoring/      # vLLM/Ollama monitoring
+│   ├── vllm-podmonitor.yaml
+│   ├── ollama-metrics-svc.yaml
+│   └── ollama-servicemonitor.yaml
+├── infrastructure-headscale/   # Headscale VPN (replaced by Netbird)
+│   ├── base/
+│   └── README.md
+├── infra-n8n-workflows/        # KubeAI-integrated N8N workflows
+│   ├── smart-llm-router.json
+│   ├── n8n-kubeai-model-monitor.json
+│   └── README.md
+├── deploy-compose-archive/     # Old Docker Compose files
+│   └── docker-compose.*.yml
+└── scripts/                    # Deprecated/unused scripts
     ├── install/
-    │   └── install_n8n_router.sh    # References kubeai-system
+    │   └── install_n8n_router.sh
     ├── setup/
-    │   ├── robust_health_watchdog.sh # References exo-api
-    │   └── network_profiles.sh       # WiFi setup (not cluster-relevant)
+    │   ├── robust_health_watchdog.sh
+    │   └── network_profiles.sh
     ├── ops/
-    │   └── energy_dummy_feed.sh      # Experimental, unused
+    │   └── energy_dummy_feed.sh
     ├── checks/
-    │   └── check_front_matter.sh     # Placeholder TODO, never implemented
+    │   └── check_front_matter.sh
     ├── generate/
-    │   └── generate_runtime_env.sh   # Docker Compose env with Ollama/LocalAI refs
-    └── archive_legacy_code.sh        # Outdated archival script (mentions Exo as current)
+    │   └── generate_runtime_env.sh
+    └── archive_legacy_code.sh
 ```
 
 ## Scripts Archival Summary
