@@ -53,16 +53,19 @@ curl http://registry.container-registry.svc.cluster.local:5000/v2/_catalog
 ### 1.2 Build Environment Setup
 
 ```bash
-cd /home/codeai/fluxibri_core
+cd /path/to/fluxibri_core
 
 # Run environment check
 make dev-check
 
 # If builder missing, create it
 make dev-setup
+
+# Verify unified deploy script works
+./scripts/deploy.sh --help
 ```
 
-**Validation:** `make dev-check` shows all OK
+**Validation:** `make dev-check` shows all OK, deploy script lists available services
 
 ### 1.3 Label Worker Nodes
 
@@ -83,21 +86,19 @@ kubectl get nodes --show-labels
 ### 2.1 Build llama.cpp Images
 
 ```bash
-cd images/llama-cpp
+# Canonical method: unified deploy script (auto-detects registry)
+./scripts/deploy.sh llama-cpp cpu --build
 
-# Build CPU multi-arch image
-./build.sh cpu
-
-# If you have AMD GPU (ROCm)
-./build.sh rocm
-
-# If you have NVIDIA Jetson
-./build.sh cuda-jetson
+# Or for GPU variants:
+./scripts/deploy.sh llama-cpp rocm --build        # AMD GPU
+./scripts/deploy.sh llama-cpp cuda-jetson --build # NVIDIA Jetson
 ```
 
 **Validation:** Images appear in registry
 ```bash
-curl http://registry.container-registry.svc.cluster.local:5000/v2/llama-cpp/tags/list
+# Get a node IP first
+NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+curl http://${NODE_IP}:30500/v2/_catalog
 ```
 
 ### 2.2 Deploy LLM Stack

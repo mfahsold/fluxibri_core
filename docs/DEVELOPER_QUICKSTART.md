@@ -1,6 +1,25 @@
 # Fluxibri Developer Quickstart
 
-Quick guide for new developers to get started with the multi-arch build system.
+Quick guide for new developers to get started with the Fluxibri stack.
+
+## TL;DR - Deploy Any Service
+
+```bash
+# One command to build, push, and deploy any service
+./scripts/deploy.sh <service> [variant]
+
+# Examples:
+./scripts/deploy.sh birefnet cpu      # Build + push BiRefNet CPU
+./scripts/deploy.sh llama-cpp         # Build + push llama.cpp
+./scripts/deploy.sh montage-ai        # Build + push + deploy Montage-AI
+
+# Via Makefile:
+make deploy SERVICE=birefnet VARIANT=cpu
+```
+
+The deploy script auto-detects the registry endpoint from your cluster.
+
+---
 
 ## Prerequisites
 
@@ -70,15 +89,77 @@ kubectl:    OK (context: default)
 Ready for multi-arch builds!
 ```
 
-### 3. Run first build
+### 3. Deploy a service
 
 ```bash
-# Build single MCP server
-make build-mcp-filesystem
+# Canonical way: unified deploy script
+./scripts/deploy.sh birefnet cpu
 
-# Or build all MCP servers at once
-make build-mcp-all
+# Or via Makefile
+make deploy SERVICE=birefnet VARIANT=cpu
 ```
+
+The deploy script:
+- Auto-detects registry endpoint (NodePort)
+- Creates buildx builder if needed
+- Builds multi-arch images (or single-arch for ROCm)
+- Pushes to cluster registry
+- Applies k8s manifests (if present)
+
+---
+
+## Deploying Services (Canonical Method)
+
+### The Unified Deploy Command
+
+```bash
+./scripts/deploy.sh <service> [variant] [options]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--build` | Build and push only (no k8s apply) |
+| `--apply` | Deploy only (no build) |
+| `--smoke` | Run smoke test after deploy |
+| `--registry <endpoint>` | Override auto-detected registry |
+
+### Examples
+
+```bash
+# Full deploy (build + push + apply k8s manifests)
+./scripts/deploy.sh montage-ai
+
+# Build only - useful for image services without k8s manifests
+./scripts/deploy.sh birefnet cpu --build
+
+# Deploy only - apply existing manifests without rebuilding
+./scripts/deploy.sh llama-box --apply
+
+# List available services
+./scripts/deploy.sh --help
+```
+
+### Makefile Targets
+
+```bash
+make deploy SERVICE=<name> VARIANT=<variant>  # Full deploy
+make deploy-build SERVICE=<name>              # Build only
+make deploy-apply SERVICE=<name>              # Apply only
+make deploy-list                              # List services
+```
+
+### Service Discovery
+
+Services are auto-discovered from:
+- `images/<service>/` - Container images
+- `deploy/k3s/<service>/` - K8s deployments
+- `deploy/k3s/apps/<service>/` - Applications
+
+Each service can have:
+- `Dockerfile` / `Dockerfile.<variant>` - Image definition
+- `build.sh` - Custom build script (optional)
+- `kustomization.yaml` - K8s deployment (optional)
+- `smoke.sh` - Smoke test (optional)
 
 ---
 
@@ -381,12 +462,29 @@ make dev-connectivity-test
 
 ## Quick Reference
 
+### Service Deployment (Canonical)
+
+| Command | Description |
+|---------|-------------|
+| `./scripts/deploy.sh <svc>` | Deploy any service (auto-detect registry) |
+| `./scripts/deploy.sh <svc> --build` | Build and push only |
+| `./scripts/deploy.sh <svc> --apply` | Apply k8s manifests only |
+| `make deploy SERVICE=<svc>` | Makefile wrapper for deploy |
+| `make deploy-list` | List available services |
+
+### Environment Setup
+
 | Command | Description |
 |---------|-------------|
 | `make dev-setup` | Full environment setup |
-| `make dev-check` | Check status |
+| `make dev-check` | Check build environment status |
+| `make dev-registry-check` | Diagnose registry connectivity |
+| `make dev-builder-check` | Show buildx builder details |
+
+### Legacy Build Commands
+
+| Command | Description |
+|---------|-------------|
 | `make build-mcp-all` | Build all MCP servers |
-| `make build-mcp-filesystem` | Build single server |
+| `make build-mcp-filesystem` | Build single MCP server |
 | `make mcp-smoke` | MCP smoke tests |
-| `make dev-registry-check` | Diagnose registry |
-| `make dev-builder-check` | Builder details |

@@ -702,3 +702,44 @@ docs-competitive-quickref: ## Open competitive quick reference (exec summary)
 
 docs-all-formats: docs-feature-matrix docs-feature-matrix-html docs-feature-matrix-csv ## Generate all feature matrix formats
 	@echo "✅ All formats generated (Markdown, HTML, CSV)"
+
+# -------------------------------
+# Unified Service Deployment
+# -------------------------------
+# Single command to build + push + deploy any service
+# Registry auto-detected from cluster NodePort
+#
+# Usage:
+#   make deploy SERVICE=birefnet VARIANT=cpu
+#   make deploy SERVICE=llama-cpp
+#   make deploy-build SERVICE=birefnet VARIANT=cpu   # build only
+#   make deploy-apply SERVICE=montage-ai             # deploy only
+
+.PHONY: deploy deploy-build deploy-apply deploy-list
+
+deploy: ## Build, push, and deploy a service (SERVICE=name VARIANT=optional)
+	@if [ -z "$(SERVICE)" ]; then \
+		echo "Usage: make deploy SERVICE=<name> [VARIANT=<variant>]"; \
+		echo ""; \
+		./scripts/deploy.sh --help; \
+		exit 1; \
+	fi
+	./scripts/deploy.sh $(SERVICE) $(VARIANT)
+
+deploy-build: ## Build and push only (SERVICE=name VARIANT=optional)
+	@if [ -z "$(SERVICE)" ]; then echo "Usage: make deploy-build SERVICE=<name>"; exit 1; fi
+	./scripts/deploy.sh $(SERVICE) $(VARIANT) --build
+
+deploy-apply: ## Deploy only, no build (SERVICE=name)
+	@if [ -z "$(SERVICE)" ]; then echo "Usage: make deploy-apply SERVICE=<name>"; exit 1; fi
+	./scripts/deploy.sh $(SERVICE) --apply
+
+deploy-list: ## List available services for deployment
+	@echo "Available services:"
+	@echo ""
+	@for dir in images/*/ deploy/k3s/apps/*/; do \
+		[ -d "$$dir" ] || continue; \
+		name=$$(basename "$$dir"); \
+		[ "$$name" = "archive" ] && continue; \
+		echo "  - $$name"; \
+	done
