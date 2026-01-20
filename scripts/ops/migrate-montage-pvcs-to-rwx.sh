@@ -90,7 +90,14 @@ EOF
   # create the migration pod (respect namespace ResourceQuota by adding requests/limits)
   kubectl -n "$NAMESPACE" apply -f /tmp/migrate-pod.yaml
   kubectl -n "$NAMESPACE" wait --for=condition=Ready pod/migrate-${pvc} --timeout=2m || true
-  kubectl -n "$NAMESPACE" exec migrate-${pvc} -- sh -c 'rsync -a /src/ /dst/' || { echo "rsync failed, dumping logs"; kubectl -n "$NAMESPACE" logs migrate-${pvc} || true; kubectl -n "$NAMESPACE" delete pod migrate-${pvc} --wait=true || true; exit 1; }
+  # Prefer a tar-based copy (no external package required). Fall back to rsync if available.
+  if kubectl -n "$NAMESPACE" exec migrate-${pvc} -- sh -c 'command -v rsync >/dev/null 2>&1' >/dev/null 2>&1; then
+    kubectl -n "$NAMESPACE" exec migrate-${pvc} -- sh -c 'rsync -a /src/ /dst/' || {
+      echo "rsync failed, dumping logs"; kubectl -n "$NAMESPACE" logs migrate-${pvc} || true; kubectl -n "$NAMESPACE" delete pod migrate-${pvc} --wait=true || true; exit 1; }
+  else
+    kubectl -n "$NAMESPACE" exec migrate-${pvc} -- sh -c 'tar -C /src -cf - . | tar -C /dst -xf -' || {
+      echo "tar copy failed, dumping logs"; kubectl -n "$NAMESPACE" logs migrate-${pvc} || true; kubectl -n "$NAMESPACE" delete pod migrate-${pvc} --wait=true || true; exit 1; }
+  fi
   kubectl -n "$NAMESPACE" delete pod/migrate-${pvc} --wait=true || true
   echo "  - Data copied to $newpvc. Next: patch Deployment/StatefulSet to use $newpvc and validate before deleting old PVC"
   echo "  - To finalize: kubectl -n $NAMESPACE patch deployment montage-ai-web --type='json' -p='[...replace volume name...]'"
