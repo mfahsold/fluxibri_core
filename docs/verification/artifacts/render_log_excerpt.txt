@@ -1,0 +1,200 @@
+    result = builder.build()
+  File "/app/src/montage_ai/core/montage_builder.py", line 212, in build
+    self.analyze_assets()
+  File "/app/src/montage_ai/core/montage_builder.py", line 391, in analyze_assets
+    self._analyzer.detect_scenes(progress_callback=self.progress_callback)
+  File "/app/src/montage_ai/core/analysis_engine.py", line 454, in detect_scenes
+    for future in as_completed(futures):
+  File "/usr/local/lib/python3.10/concurrent/futures/_base.py", line 245, in as_completed
+    waiter.event.wait(wait_timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 607, in wait
+    signaled = self._cond.wait(timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 320, in wait
+    waiter.acquire()
+KeyboardInterrupt
+
+   [█████░░░░░░░░░░░░░░░]  25% [bunny_trailer.mp4] | CPU:0% RAM:133MB                              Process ForkProcess-1:
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/multiprocessing/process.py", line 314, in _bootstrap
+    self.run()
+  File "/usr/local/lib/python3.10/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/usr/local/lib/python3.10/concurrent/futures/process.py", line 240, in _process_worker
+    call_item = call_queue.get(block=True)
+  File "/usr/local/lib/python3.10/multiprocessing/queues.py", line 103, in get
+    res = self._recv_bytes()
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 216, in recv_bytes
+    buf = self._recv_bytes(maxlength)
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 414, in _recv_bytes
+    buf = self._recv(4)
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 379, in _recv
+    chunk = read(handle, remaining)
+KeyboardInterrupt
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/local/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/app/src/montage_ai/__main__.py", line 30, in <module>
+    main()
+  File "/app/src/montage_ai/editor.py", line 962, in main
+    create_montage(i)
+  File "/app/src/montage_ai/editor.py", line 886, in create_montage
+    result = builder.build()
+  File "/app/src/montage_ai/core/montage_builder.py", line 212, in build
+    self.analyze_assets()
+  File "/app/src/montage_ai/core/montage_builder.py", line 391, in analyze_assets
+    self._analyzer.detect_scenes(progress_callback=self.progress_callback)
+  File "/app/src/montage_ai/core/analysis_engine.py", line 454, in detect_scenes
+    for future in as_completed(futures):
+  File "/usr/local/lib/python3.10/concurrent/futures/_base.py", line 245, in as_completed
+    waiter.event.wait(wait_timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 607, in wait
+    signaled = self._cond.wait(timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 320, in wait
+    waiter.acquire()
+KeyboardInterrupt
+
+   [█████░░░░░░░░░░░░░░░]  25% [bunny_trailer.mp4]                                                 
+   [████░░░░░░░░░░░░░░░░]  20% [preview_input.mp4]                                                 
+   [████████░░░░░░░░░░░░]  40% [bunny_trailer.mp4]                                                 
+   [████████████░░░░░░░░]  60% [raw_F-CoZthcAJQ.mp4] | CPU:0% RAM:35MB                             
+   [████████████████░░░░]  80% [raw_AE2P0GkCvi8.mp4] | CPU:0% RAM:22MB                             Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/local/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/app/src/montage_ai/__main__.py", line 30, in <module>
+    main()
+  File "/app/src/montage_ai/editor.py", line 962, in main
+    create_montage(i)
+  File "/app/src/montage_ai/editor.py", line 886, in create_montage
+    result = builder.build()
+  File "/app/src/montage_ai/core/montage_builder.py", line 212, in build
+    self.analyze_assets()
+  File "/app/src/montage_ai/core/montage_builder.py", line 478, in analyze_assets
+    self._analyzer.detect_scenes(progress_callback=self.progress_callback)
+  File "/app/src/montage_ai/core/analysis_engine.py", line 454, in detect_scenes
+    for future in as_completed(futures):
+  File "/usr/local/lib/python3.10/concurrent/futures/_base.py", line 245, in as_completed
+    waiter.event.wait(wait_timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 607, in wait
+    signaled = self._cond.wait(timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 320, in wait
+    waiter.acquire()
+KeyboardInterrupt
+
+   [████░░░░░░░░░░░░░░░░]  20% [bunny_trailer.mp4]                                                 
+   [████████░░░░░░░░░░░░]  40% [preview_input.mp4]                                                 
+   [████░░░░░░░░░░░░░░░░]  20% [preview_input.mp4]                                                 
+   [████████░░░░░░░░░░░░]  40% [bunny_trailer.mp4] | CPU:0% RAM:134MB                              
+   [████░░░░░░░░░░░░░░░░]  20% [preview_input.mp4]                                                 
+   [████████░░░░░░░░░░░░]  40% [bunny_trailer.mp4] | CPU:0% RAM:134MB                              
+   [████████████░░░░░░░░]  60% [raw_F-CoZthcAJQ.mp4] | CPU:0% RAM:133MB                            
+   [████░░░░░░░░░░░░░░░░]  20% [bunny_trailer.mp4] | CPU:0% RAM:133MB                              
+   [████████░░░░░░░░░░░░]  40% [preview_input.mp4] | CPU:0% RAM:133MB                              
+   [████████████░░░░░░░░]  60% [raw_F-CoZthcAJQ.mp4] | CPU:0% RAM:80MB                             Process ForkProcess-4:
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/multiprocessing/process.py", line 314, in _bootstrap
+    self.run()
+  File "/usr/local/lib/python3.10/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/usr/local/lib/python3.10/concurrent/futures/process.py", line 240, in _process_worker
+    call_item = call_queue.get(block=True)
+  File "/usr/local/lib/python3.10/multiprocessing/queues.py", line 103, in get
+    res = self._recv_bytes()
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 216, in recv_bytes
+    buf = self._recv_bytes(maxlength)
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 414, in _recv_bytes
+    buf = self._recv(4)
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 379, in _recv
+    chunk = read(handle, remaining)
+KeyboardInterrupt
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/local/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/app/src/montage_ai/__main__.py", line 30, in <module>
+    main()
+  File "/app/src/montage_ai/editor.py", line 962, in main
+    create_montage(i)
+  File "/app/src/montage_ai/editor.py", line 886, in create_montage
+    result = builder.build()
+  File "/app/src/montage_ai/core/montage_builder.py", line 212, in build
+    self.analyze_assets()
+  File "/app/src/montage_ai/core/montage_builder.py", line 478, in analyze_assets
+    self._analyzer.detect_scenes(progress_callback=self.progress_callback)
+  File "/app/src/montage_ai/core/analysis_engine.py", line 454, in detect_scenes
+    for future in as_completed(futures):
+  File "/usr/local/lib/python3.10/concurrent/futures/_base.py", line 245, in as_completed
+    waiter.event.wait(wait_timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 607, in wait
+    signaled = self._cond.wait(timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 320, in wait
+    waiter.acquire()
+KeyboardInterrupt
+
+   [████████████░░░░░░░░]  60% [raw_F-CoZthcAJQ.mp4] | CPU:0% RAM:133MB                            
+   [████░░░░░░░░░░░░░░░░]  20% [bunny_trailer.mp4] | CPU:0% RAM:134MB                              
+   [████████░░░░░░░░░░░░]  40% [preview_input.mp4] | CPU:0% RAM:134MB                              Process ForkProcess-2:
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/multiprocessing/process.py", line 314, in _bootstrap
+    self.run()
+  File "/usr/local/lib/python3.10/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/usr/local/lib/python3.10/concurrent/futures/process.py", line 240, in _process_worker
+    call_item = call_queue.get(block=True)
+  File "/usr/local/lib/python3.10/multiprocessing/queues.py", line 103, in get
+    res = self._recv_bytes()
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 216, in recv_bytes
+    buf = self._recv_bytes(maxlength)
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 414, in _recv_bytes
+    buf = self._recv(4)
+  File "/usr/local/lib/python3.10/multiprocessing/connection.py", line 379, in _recv
+    chunk = read(handle, remaining)
+KeyboardInterrupt
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/local/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/app/src/montage_ai/__main__.py", line 30, in <module>
+    main()
+  File "/app/src/montage_ai/editor.py", line 962, in main
+    create_montage(i)
+  File "/app/src/montage_ai/editor.py", line 886, in create_montage
+    result = builder.build()
+  File "/app/src/montage_ai/core/montage_builder.py", line 212, in build
+    self.analyze_assets()
+  File "/app/src/montage_ai/core/montage_builder.py", line 478, in analyze_assets
+    self._analyzer.detect_scenes(progress_callback=self.progress_callback)
+  File "/app/src/montage_ai/core/analysis_engine.py", line 454, in detect_scenes
+    for future in as_completed(futures):
+  File "/usr/local/lib/python3.10/concurrent/futures/_base.py", line 245, in as_completed
+    waiter.event.wait(wait_timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 607, in wait
+    signaled = self._cond.wait(timeout)
+  File "/usr/local/lib/python3.10/threading.py", line 320, in wait
+    waiter.acquire()
+KeyboardInterrupt
+
+   [████████████████░░░░]  80% [raw_AE2P0GkCvi8.mp4] | CPU:0% RAM:18MB                             
+   [████████████████░░░░]  80% [raw_AE2P0GkCvi8.mp4] | CPU:0% RAM:17MB                             
+   [████████████████░░░░]  80% [raw_AE2P0GkCvi8.mp4] | CPU:0% RAM:18MB                             🎵 Analyzing beat structure of short_techno.wav...
+🎵 Analyzing energy levels of short_techno.wav...
+   🔍 Analyzing audio with FFmpeg (consolidated single-pass)...
+   ⚠️ Insufficient peaks detected, using volume heuristic fallback...
+   📊 FFmpeg heuristic: 140 BPM (mean vol: -8.1dB)
+   ⚡ Using FFmpeg for beat analysis (fast path)
+   Tempo: 140.0 BPM, Detected 71 beats.
+   📊 Track Duration: 30.0s (0.5 min)
+   📊 Sample Rate: 44100 Hz
+   📊 Beat Interval: 0.43s avg
+   ⚖️ Medium Tempo - balanced pacing
+   📊 Energy profile (legacy): 300 samples (RMS computed)
+   📊 Energy Stats: avg=0.43, max=1.00, min=0.00
+   📊 High Energy (>70%): 21.3% of track
+
+   [██░░░░░░░░░░░░░░░░░░]  10% [gallery_montage_20260121_142559_v1_viral.mp4] | CPU:0% RAM:136MB   
+   [████████████░░░░░░░░]  60% [gallery_montage_20260121_142559_v1_viral.mp4] | CPU:0% RAM:136MB   
