@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: montage-ai
+
+resources:
+  - ../../montage-ai
+
+# Minimal KISS overlay: prefer image transformer over a full container patch
+images:
+  - name: montage-ai
+    newTag: main-7ebbcbf
+
+patchesStrategicMerge:
+  - patches/env-patch.yaml
+  - patches/servicemonitor.yaml
+
+commonLabels:
+  fluxibri.ai/overlay: "dev"
