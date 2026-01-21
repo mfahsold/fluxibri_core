@@ -1,0 +1,25 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: montage-ai-preview-benchmark
+  namespace: montage-ai
+  labels:
+    app: montage-ai
+    job: preview-benchmark
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: preview-benchmark
+          image: bitnami/kubectl:1.27
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              BASE="http://montage-ai-web.montage-ai.svc.cluster.local:5000"
+              echo "Running preview benchmark against "
+              curl -sS /metrics | sed -n '1,200p' > /workspace/metrics.txt || true
+              echo done
+      serviceAccountName: default
+  backoffLimit: 1
