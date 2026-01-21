@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: montage-ai
+
+resources:
+  - ../../montage-ai
+  - servicemonitor.yaml
+
+# DEV overlay: Patch image to main-7ebbcbf for preview fast-path testing
+images:
+  - name: montage-ai
+    newName: registry.registry.svc.cluster.local:5000/montage-ai
+    newTag: main-7ebbcbf
+
+# Patches for DEV environment
+patchesStrategicMerge:
+  - patch-ffmpeg-hwaccel.yaml
+
+commonLabels:
+  fluxibri.ai/overlay: "dev-preview"
+  fluxibri.ai/purpose: "preview-fast-path-verification"

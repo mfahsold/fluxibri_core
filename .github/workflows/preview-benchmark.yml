@@ -1,0 +1,87 @@
+name: Montage-AI Preview Benchmark
+
+# Manual trigger workflow for running preview fast-path benchmarks
+# This workflow runs the preview-benchmark.sh script against a specified host
+# and uploads the results as artifacts for SLO verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Base URL for Montage-AI service (e.g., http://montage-ai.fluxibri.lan or http://192.168.1.x:8080)'
+        required: true
+        default: 'http://montage-ai.fluxibri.lan'
+      num_runs:
+        description: 'Number of benchmark iterations'
+        required: false
+        default: '10'
+      ffmpeg_hwaccel:
+        description: 'FFMPEG hardware acceleration mode (none, qsv, auto)'
+        required: false
+        default: 'none'
+
+jobs:
+  preview-benchmark:
+    name: Run Preview Benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests pytest pytest-benchmark
+
+      - name: Run preview benchmark
+        id: benchmark
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+          NUM_RUNS: ${{ github.event.inputs.num_runs }}
+          FFMPEG_HWACCEL: ${{ github.event.inputs.ffmpeg_hwaccel }}
+        run: |
+          chmod +x scripts/ci/preview-benchmark.sh
+          bash scripts/ci/preview-benchmark.sh
+      
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-benchmark-results-${{ github.run_id }}
+          path: |
+            benchmark-results.json
+            benchmark-summary.txt
+            metrics-snapshot.txt
+          retention-days: 30
+      
+      - name: Upload failure logs
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: preview-benchmark-logs-${{ github.run_id }}
+          path: |
+            benchmark-error.log
+            pod-logs.txt
+          retention-days: 30
+      
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const summary = fs.readFileSync('benchmark-summary.txt', 'utf8');
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `## Preview Benchmark Results\n\n\`\`\`\n${summary}\n\`\`\``
+            });

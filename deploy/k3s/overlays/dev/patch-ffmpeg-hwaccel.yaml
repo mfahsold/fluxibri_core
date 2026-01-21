@@ -1,0 +1,17 @@
+---
+# DEV Environment Patch: Set FFMPEG_HWACCEL=none for CI reproducibility
+# This ensures consistent preview benchmark results across different hardware
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: montage-ai-web
+  namespace: montage-ai
+spec:
+  template:
+    spec:
+      containers:
+      - name: montage-ai
+        env:
+        # Override hardware acceleration for deterministic CI benchmarks
+        - name: FFMPEG_HWACCEL
+          value: "none"

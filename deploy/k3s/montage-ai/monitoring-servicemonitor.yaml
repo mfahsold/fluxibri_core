@@ -1,0 +1,26 @@
+---
+# ServiceMonitor for Montage-AI /metrics endpoint
+# Can be optionally included in production deployments for observability
+# Used in DEV overlay for preview fast-path SLO verification
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: montage-ai-metrics
+  namespace: montage-ai
+  labels:
+    app.kubernetes.io/name: montage-ai
+    app.kubernetes.io/component: web-ui
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: montage-ai
+      app.kubernetes.io/component: web-ui
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+    scheme: http
+  namespaceSelector:
+    matchNames:
+    - montage-ai
