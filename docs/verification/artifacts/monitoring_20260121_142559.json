@@ -1,0 +1,27 @@
+{
+  "job_id": "20260121_142559",
+  "total_duration_s": 27.341991424560547,
+  "phase_times_ms": {
+    "initialization": 8863.375425338745,
+    "variant_1": 18444.765329360962
+  },
+  "kpis": {},
+  "feature_usage": {},
+  "decisions": [],
+  "metrics": {},
+  "events": [
+    {
+      "timestamp": "14:26:53.392",
+      "level": "METRIC",
+      "category": "resources",
+      "message": "Process: 0.1GB RAM, 0% CPU",
+      "data": {
+        "process_rss_gb": 0.13263320922851562,
+        "process_cpu_pct": 0.0,
+        "system_mem_pct": 78.4,
+        "system_available_gb": 3.321197509765625
+      },
+      "duration_ms": null
+    }
+  ]
+}
