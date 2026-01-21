@@ -8,9 +8,9 @@ resources:
   - servicemonitor.yaml
 
 # DEV overlay: Patch image to main-7ebbcbf for preview fast-path testing
+# Override the base kustomization's image transformation
 images:
-  - name: montage-ai
-    newName: registry.registry.svc.cluster.local:5000/montage-ai
+  - name: registry.registry.svc.cluster.local:5000/montage-ai
     newTag: main-7ebbcbf
 
 # Patches for DEV environment
