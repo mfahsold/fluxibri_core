@@ -105,6 +105,55 @@ make -C deploy/k3s dev-deploy
 
 See [Developer Onboarding](docs/2_how-to/dev/Developer_Onboarding.md) for details.
 
+### Developer stabilization & reproducible SLOs (new)
+
+When a dev deployment flaps or you need reproducible SLO artifacts, use the idempotent helper:
+
+```bash
+# mirror critical images, apply DEV overlay, run smoke and collect artifacts
+make dev-stabilize
+# or run directly
+./scripts/ci/dev-stabilize.sh --output ./artifacts/dev-stabilize-$(date -u +%Y%m%dT%H%M%SZ)
+```
+
+Where to find artifacts:
+- `docs/for-montage-ai/artifacts/` — example smoke artifacts
+- `artifacts/dev-stabilize-*` — per-run artifacts (timings, PromQL snapshots, pod logs)
+
+Removing the DEV-only amd64 pin:
+- The DEV pin is temporary and guarded by CI. When the app publishes a multi-arch manifest, remove the pin with the guarded patch: `deploy/k3s/overlays/dev/patches/remove-montage-pin.yaml` (we provide a draft PR and an automated guard to prevent accidental removals).
+
+---
+
+## Infrastructure maintenance & automated checks 🔧
+
+We added an opt‑in infra health CronJob and a set of ops scripts to make routine checks reproducible and scriptable. The checks are non‑destructive and safe to enable in production clusters.
+
+Quick operator commands
+
+- Registry NodePort check (host):
+  - `./scripts/ops/check-registry-nodeport.sh 127.0.0.1:30500`
+- svclb scheduling / hostPort collisions:
+  - `./scripts/ops/check-svclb-scheduling.sh`
+- Enable lightweight in‑cluster periodic checks (opt‑in):
+  - `kubectl -k deploy/k3s/iac/cronjobs/` (see `infra-healthcheck.yaml`)
+
+Automation notes
+- `deploy/k3s/iac/cronjobs/infra-healthcheck.yaml` is **disabled by default** (annotation `fluxibri.ai/infra-healthcheck-enabled: "false"`).
+- The CronJob writes a snapshot to `ConfigMap/infra-healthcheck-status` in `kube-system` for easy retrieval and attaching to PRs.
+
+Recommended follow-ups
+- Add a Prometheus rule / Grafana panel that surfaces infra-healthcheck failures.
+- Add a Tekton PipelineRun that exercises the registry push/mirror path as part of nightly CI.
+
+Find the full runbook in `docs/1_tutorials/INFRA_HEALTHCHECK.md`.
+
+Developer tips (DRY & reproducible):
+- Always run `scripts/ops/check-image-multiarch.sh <image>` before adding images to overlays.
+- Use the `images:` section in Kustomize or `$(REGISTRY_URL)` from `deploy/k3s/config-global.yaml` instead of hardcoding registry URLs.
+- For long-running SLO collection or load tests use `scripts/ci/load-preview.sh` and the probe metrics (prometheus) as the canonical source.
+
+
 ### For Operators (Fresh Install)
 
 **Fresh installation** (installs K3s + full v2 stack):
