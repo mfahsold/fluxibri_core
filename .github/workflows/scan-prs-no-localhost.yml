@@ -1,0 +1,80 @@
+name: 'infra: scan PRs for non-dev localhost:5000'
+
+on:
+  schedule:
+    - cron: '0 * * * *'   # hourly
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  scan-and-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node (for small helper)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Run PR scan and create fix (if needed)
+        uses: actions/github-script@v7
+        id: scan
+        with:
+          script: |
+            const fs = require('fs');
+            const exec = require('child_process').execSync;
+            const pr = context.payload.pull_request || {};
+            // Determine target refs to scan: current PR if present, else all open PRs (on schedule)
+            const prsToCheck = pr.number ? [pr.number] : (await github.rest.pulls.list({owner: context.repo.owner, repo: context.repo.repo, state: 'open'})).data.map(p=>p.number);
+            const offending = [];
+            for (const number of prsToCheck) {
+              const files = (await github.rest.pulls.listFiles({owner: context.repo.owner, repo: context.repo.repo, pull_number: number})).data;
+              const hits = files.filter(f=>f.filename.startsWith('deploy/k3s/') && f.status !== 'removed' )
+                            .filter(f=>{ try { const content = exec(`git show origin/${f.filename} 2>/dev/null || true`); return /localhost:5000/.test(content.toString()) } catch(e){ return false } });
+              if (hits.length) offending.push({pr: number, files: hits.map(f=>f.filename)});
+            }
+            if (offending.length === 0) {
+              console.log('No offending PRs found');
+              return {fixed: 0};
+            }
+            console.log('Found offending PRs:', offending);
+            // For each offending PR, create a fix- branch + PR with minimal edits
+            for (const item of offending) {
+              const prNumber = item.pr;
+              const branchName = `fix/no-localhost/pr-${prNumber}`;
+              // create branch from main
+              exec(`git fetch origin main --depth=1`);
+              exec(`git switch -c ${branchName} origin/main`);
+              // apply safe replacements for each file
+              for (const f of item.files) {
+                // if example file -> comment-out literal; else replace with REGISTRY placeholder
+                if (f.endsWith('.example') || f.includes('/docs/')) {
+                  exec(`git show origin/${prNumber}:${f} 2>/dev/null || true`);
+                }
+                // load file from PR head if available, else from origin/main
+                let txt = '';
+                try { txt = exec(`git show origin/${f}`).toString(); } catch(e) { try { txt = exec(`git show HEAD:${f}`).toString(); } catch(e2){ txt = ''; } }
+                if (!txt) continue;
+                let newtxt = txt.replace(/localhost:5000/g, '${REGISTRY:-registry.registry.svc.cluster.local:5000}');
+                // preserve dev-overlay localhost usages by not changing files under overlays/dev
+                if (f.includes('/overlays/dev/')) continue;
+                fs.writeFileSync(f, newtxt);
+                exec(`git add ${f}`);
+              }
+              // commit & push
+              exec(`git commit -m "fix(registry): replace non-dev localhost:5000 (PR ${prNumber})" || true`);
+              exec(`git push origin HEAD:${branchName}`);
+              // open PR
+              await github.rest.pulls.create({owner: context.repo.owner, repo: context.repo.repo, title: `[fix] remove non-dev localhost:5000 — PR ${prNumber}`, head: branchName, base: 'main', body: `Automated fix: replace non-dev \`localhost:5000\` with canonical \`REGISTRY\` placeholder for multi-node compatibility. This PR was created by an infra hygiene workflow and should be merged and backported as needed. Related: #${prNumber}`});
+              console.log('Created fix PR for', prNumber);
+            }
+            return {fixed: offending.length};
