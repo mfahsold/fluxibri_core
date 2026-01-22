@@ -11,32 +11,43 @@ updated: 2026-01-09
 ## 📁 Categories
 
 ### Operations
-- [Cluster Operations Runbook](Cluster_Operations_Runbook.md) - Master troubleshooting index
+
+- [Operations Master Index](ops/README.md) - Master troubleshooting and ops index
+- [K3s Health Check](ops/Infra_Health_Check.md)
+- [Bare Metal Optimization](ops/Bare_Metal_Optimization_Quick_Start.md)
 - [SSH Troubleshooting](ops/SSH_Troubleshooting_Quick_Reference.md)
-- [K3s Health Check](ops/CHECK_K3S_STACK.md)
-- [Cluster Power Cycle](ops/Cluster_Power_Cycle_Runbook.md)
+
+### Setup & Installation
+
+- [Multi-Node Setup](setup/Multi_Node_Setup.md) - Cluster expansion
+- [Private Registry](setup/Private_Registry_Configuration.md)
+- [DNS Configuration](setup/DNS_Configuration_Guide.md)
 
 ### Deployment
-- [Kubernetes Deployments](deploy/Kubernetes_Deployment.md)
-- [Application Deployment](deploy/Application_Deployment_Guide.md)
-- [System Overview](deploy/DEPLOYMENT_SYSTEM_OVERVIEW.md)
+
+- [Canonical Deployment Guide](deploy/CANONICAL_DEPLOYMENT.md) - The single definitive path
+- [Service Quickstarts](deploy/SERVICE_QUICKSTARTS.md) - SearXNG, Open WebUI, ComfyUI
+- [Service Endpoints](../../3_reference/Service_Endpoints.md) - URLs and Ports
 
 ### Networking
+
 - [Traefik Ingress](networking/Traefik_Ingress_Quick_Start.md)
 - [DNS Configuration](setup/DNS_Configuration_Guide.md)
 
 ### Development
+
 - [DX Quick Reference](dev/DX_Quick_Reference.md)
 - [Environment Setup](dev/Environment_Setup.md)
 - [Git Workflow](dev/Git_Workflow_Reference.md)
-- [Multi-Arch Build Guide](dev/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
 
 ### Setup
+
 - [Private Registry](setup/Private_Registry_Configuration.md)
 - [MCP Server Deployment](setup/MCP_SOTA_Open_Source_Deployment.md)
 - [TLS Certificate Setup](setup/Registry_TLS_Complete_Setup.md)
 
 ### Guides
+
 - [Configuration System](guides/Configuration_System.md)
 - [Model Management](guides/Model_Management.md)
 - [Smoke Tests](guides/SmokeTests.md)

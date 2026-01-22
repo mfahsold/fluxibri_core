@@ -272,4 +272,4 @@ kubectl delete pod <name> -n <namespace>  # Pod will be recreated by deployment
 **Need more help?**
 - Run `make help` for full command list
 - Run `make cluster-doctor` for health diagnostics
-- Check `docs/2_how-to/Cluster_Operations_Runbook.md` for operations guide
+- Check `docs/2_how-to/ops/README.md` for operations guide

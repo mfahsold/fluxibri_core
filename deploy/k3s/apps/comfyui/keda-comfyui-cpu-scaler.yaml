@@ -7,7 +7,7 @@ apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
   name: comfyui-cpu-scaler
-  namespace: kubeai-system
+  namespace: default
   labels:
     app: comfyui
     autoscaler: keda

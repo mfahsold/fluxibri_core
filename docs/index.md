@@ -15,15 +15,15 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 | **New Developer** | [Developer Quickstart](2_how-to/dev/Developer_Quickstart.md) (5 min) |
 | **Full Setup** | [Environment Setup](2_how-to/dev/Environment_Setup.md) (15 min) |
 | **AI Agents** | [AGENTS.md](../AGENTS.md) |
-| **Operations** | [Cluster Operations](2_how-to/Cluster_Operations_Runbook.md) |
+| **Operations** | [Cluster Operations](2_how-to/ops/README.md) |
 | **Quick Reference** | [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) |
 
 ## Essential Commands
 
 ```bash
 cd deploy/k3s
-make verify          # Check environment
-make cluster-doctor  # Health check
+make validate        # Validate manifests
+make health          # Comprehensive health check
 make help            # All commands
 ```
 
@@ -46,11 +46,17 @@ make help            # All commands
 - [Multi-Arch Build](3_reference/Multi_Arch_Build_Complete_Reference.md)
 
 ### Operators
-- [Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)
+
+- [Operations Master Index](2_how-to/ops/README.md)
 - [Security Hardening](5_development/SECURITY_HARDENING_GUIDE.md)
 - [Production Readiness](5_development/PRODUCTION_READINESS_AUDIT.md)
 
+### Services
+
+- [Service Quickstarts](2_how-to/deploy/SERVICE_QUICKSTARTS.md) (SearXNG, Open WebUI, ComfyUI)
+
 ### AI Agents
+
 - [AGENTS.md](../AGENTS.md) - Complete architecture & workflows
 - [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) - Copy-paste commands
 

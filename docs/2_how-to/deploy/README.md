@@ -8,15 +8,23 @@ updated: 2026-01-15
 
 ## Primary Documentation
 
-- **[Canonical Deployment](CANONICAL_DEPLOYMENT.md)** — Build and release guide (Buildx + BuildKit)
+- **[Canonical Deployment](CANONICAL_DEPLOYMENT.md)** — Build, Push, and Deploy (Unified script)
+- **[Service Endpoints](../../3_reference/Service_Endpoints.md)** — All cluster URLs and ports
 
-## Quick Start
+## Service Quick Starts
 
-```bash
-cd deploy/k3s
-make verify          # Check environment
-make cluster-doctor  # Health check
-make help            # All commands
-```
+- **[Service Deployment Quickstarts](SERVICE_QUICKSTARTS.md)** — SearXNG, Open WebUI, ComfyUI
+
+## Configuration
+
+- **[UniFi DNS Setup](Unifi_Simple_DNS_Setup.md)** — Local `.lan` resolution
+
+## Hardware Specifics
+
+- **[Hardware Guides](hardware/)** — Axera NPU, Raspberry Pi 5 setup
+
+## Operations
+
+- **[Service Integration Troubleshooting](../ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md)**
 
 Historical docs preserved on branch: `archive/docs-7_archive-2026-01`

@@ -94,6 +94,21 @@ client = OpenAI(
 
 ---
 
+## Application Ingress (Traefik)
+
+These endpoints are available when Traefik is operational and local DNS is configured.
+
+| Service | Local URL | Cluster IP |
+| :--- | :--- | :--- |
+| **Open WebUI** | `https://openwebui.fluxibri.lan` | `open-webui.default.svc` |
+| **n8n Automation** | `https://n8n.fluxibri.lan` | `n8n.default.svc` |
+| **SearXNG** | `https://search.fluxibri.lan` | `searxng.search.svc` |
+| **ComfyUI** | `https://comfyui.fluxibri.lan` | `comfyui.default.svc` |
+| **Grafana** | `https://grafana.fluxibri.lan` | `grafana.monitoring.svc` |
+| **Prometheus** | `https://prometheus.fluxibri.lan` | `prometheus.monitoring.svc` |
+
+---
+
 ## Environment Variables
 
 Use these environment variables to configure service discovery:

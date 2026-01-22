@@ -23,7 +23,7 @@ registry:
 
   # Common image prefixes (DRY - use these everywhere)
   images:
-    exo: "registry.registry.svc.cluster.local:5000/exo"
+    llama_box: "registry.registry.svc.cluster.local:5000/llama-box"
     axera: "registry.registry.svc.cluster.local:5000/fluxibri-axera-worker"
     comfyui: "registry.registry.svc.cluster.local:5000/comfyui"
     n8n: "registry.registry.svc.cluster.local:5000/n8n"
@@ -66,7 +66,7 @@ cluster:
 
   # DNS hostnames - replace with your domain
   hostnames:
-    exo: "exo.<YOUR_DOMAIN>"
+    llama_box: "llama-box.<YOUR_DOMAIN>"
     api: "api.<YOUR_DOMAIN>"
     openwebui: "openwebui.<YOUR_DOMAIN>"
     grafana: "grafana.<YOUR_DOMAIN>"
@@ -77,8 +77,8 @@ cluster:
 
   # Service ports (SOTA - canonical port assignments)
   services:
-    exo:
-      api: 8000
+    llama_box:
+      api: 8080
       metrics: 9090
     prometheus: 9090
     grafana: 3000

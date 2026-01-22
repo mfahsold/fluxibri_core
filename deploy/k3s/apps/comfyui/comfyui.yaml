@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: comfyui
-  namespace: kubeai-system
+  namespace: default
   labels:
     app: comfyui
 spec:
@@ -53,7 +53,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: comfyui
-  namespace: kubeai-system
+  namespace: default
 spec:
   type: ClusterIP
   ports:

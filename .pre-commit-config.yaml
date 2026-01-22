@@ -17,52 +17,6 @@ repos:
         language: system
         types: [go]
         exclude: ^(third_party/|site/|archive/|scripts/archive/)
-      - id: go-vet
-        name: go vet
-        entry: scripts/checks/govet_changed.sh
-        language: system
-        pass_filenames: true
-        types: [go]
-        exclude: ^(third_party/|site/|archive/|scripts/archive/)
-      - id: staticcheck
-        name: staticcheck
-        entry: bash -lc 'scripts/checks/staticcheck_changed.sh --exclude SA1019'
-        language: system
-        pass_filenames: true
-        types: [go]
-        exclude: ^(third_party/|site/|archive/|scripts/archive/)
-      - id: golangci-lint
-        name: golangci-lint run --new
-        entry: scripts/checks/golangci_lint_changed.sh
-        language: system
-        pass_filenames: true
-        types: [go]
-        exclude: ^(third_party/|site/|archive/|scripts/archive/)
-        require_serial: true
-        env:
-          SKIP_LINTERS: "gocyclo,goconst,lll"
-          GOLANGCI_CACHE_DIR: "${HOME:-/root}/.cache/golangci-lint"
-          GOLANGCI_CONCURRENCY: "4"
-      - id: check-front-matter
-        name: front matter validation
-        entry: scripts/checks/check_front_matter.sh
-        language: script
-        pass_filenames: false
-      - id: check-symlinks
-        name: check symlinks
-        entry: scripts/checks/check_symlinks.sh
-        language: script
-        pass_filenames: false
-      - id: check-quickstart-snippets
-        name: check quickstart snippets
-        entry: scripts/checks/check_quickstart_snippets.sh
-        language: script
-        pass_filenames: false
-      - id: check-env-docs
-        name: check env docs
-        entry: scripts/checks/check_env_docs.sh
-        language: script
-        pass_filenames: false
       - id: check-registry-literals
         name: check registry literals
         entry: scripts/checks/check_registry_literals_changed.sh

@@ -228,6 +228,54 @@ smoke_test() {
     fi
 }
 
+# Check service status
+# Check service status
+check_status() {
+    local service="$1"
+    log "Checking status for $service"
+
+    # 1. Fetch relevant controllers (Deployments, DaemonSets, StatefulSets)
+    local controller_info
+    controller_info=$(kubectl get deploy,ds,sts -l "app.kubernetes.io/name=$service" -A -o custom-columns=KIND:.kind,NAME:.metadata.name,NS:.metadata.namespace --no-headers 2>/dev/null || \
+                     kubectl get deploy,ds,sts -l "app=$service" -A -o custom-columns=KIND:.kind,NAME:.metadata.name,NS:.metadata.namespace --no-headers 2>/dev/null)
+
+    if [[ -z "$controller_info" ]]; then
+        warn "No controllers (Deployment, DaemonSet, StatefulSet) found with label app.kubernetes.io/name=$service or app=$service"
+        # Fallback to checking by name in common namespaces
+        local ns_list=("default" "kubeai-system" "llama-box-system" "registry" "monitoring" "search")
+        for ns in "${ns_list[@]}"; do
+            if kubectl get deploy "$service" -n "$ns" &>/dev/null; then
+                controller_info="Deployment $service $ns"
+                break
+            fi
+        done
+    fi
+
+    if [[ -z "$controller_info" ]]; then
+        warn "Could not find any controller for $service"
+    else
+        echo -e "${YELLOW}Controller(s) found:${NC}"
+        echo "$controller_info"
+        echo ""
+
+        while read -r kind name ns; do
+            [[ -z "$kind" ]] && continue
+            log "Watching rollout status for $kind/$name in $ns..."
+            kubectl rollout status "${kind,,}/$name" -n "$ns" --timeout=30s || warn "Rollout status check timed out or failed"
+        done <<< "$controller_info"
+    fi
+
+    echo ""
+    log "Current Pods:"
+    local pods
+    pods=$(kubectl get pods -l "app.kubernetes.io/name=$service" -A 2>/dev/null || kubectl get pods -l "app=$service" -A 2>/dev/null)
+    if [[ -n "$pods" ]]; then
+        echo "$pods"
+    else
+        warn "No pods found matching service name/labels."
+    fi
+}
+
 # Show usage
 usage() {
     cat <<EOF
@@ -245,6 +293,7 @@ Options:
   --apply     Deploy only (no build)
   --smoke     Run smoke test after deploy
   --registry  Override registry (default: auto-detect)
+  --status    Check service status only
   -h, --help  Show this help
 
 Examples:
@@ -279,11 +328,17 @@ main() {
     local do_build=true
     local do_deploy=true
     local do_smoke=false
+    local do_status=false
     local registry=""
 
     # Parse arguments
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --status)
+                do_status=true
+                do_build=false
+                do_deploy=false
+                ;;
             --build)
                 do_deploy=false
                 ;;
@@ -339,6 +394,10 @@ main() {
 
     if $do_smoke; then
         smoke_test "$service"
+    fi
+
+    if $do_status; then
+        check_status "$service"
     fi
 
     echo ""

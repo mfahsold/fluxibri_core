@@ -1,7 +1,7 @@
 {
   "enable_openai_api": true,
   "enable_ollama_api": false,
-  "openai_api_base_url": "http://exo-api.exo-system.svc.cluster.local:52415/v1",
+  "openai_api_base_url": "http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1",
   "openai_api_key": "not-used",
   "web_search_enabled": true,
   "web_search_engine": "searxng",

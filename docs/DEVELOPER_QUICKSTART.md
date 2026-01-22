@@ -96,7 +96,7 @@ Fluxibri Build Environment Check
 Docker:     OK (Docker version 27.x.x)
 Buildx:     OK (v0.19.x)
 Builder:    OK (insecure-multiarch: linux/amd64 linux/arm64)
-Registry:   OK (registry.container-registry.svc.cluster.local:5000)
+Registry:   OK (registry.registry.svc.cluster.local:5000)
 kubectl:    OK (context: default)
 
 Ready for multi-arch builds!

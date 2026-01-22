@@ -7,7 +7,7 @@ apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
   name: comfyui-scaler
-  namespace: kubeai-system
+  namespace: default
   labels:
     app: comfyui
     autoscaler: keda
@@ -71,7 +71,7 @@ apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
   name: comfyui-queue-scaler
-  namespace: kubeai-system
+  namespace: default
   labels:
     app: comfyui
     autoscaler: keda
@@ -103,7 +103,7 @@ apiVersion: keda.sh/v1alpha1
 kind: TriggerAuthentication
 metadata:
   name: keda-trigger-auth-prometheus
-  namespace: kubeai-system
+  namespace: default
 spec:
   secretTargetRef:
     - parameter: bearerToken

@@ -46,9 +46,9 @@ data:
             ping: http://open-webui.kubeai-system.svc.cluster.local:8080
         - Exo:
             icon: si-pytorch
-            href: http://exo-api.exo-system.svc.cluster.local:52415/v1
+            href: http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1
             description: Distributed Inference Engine
-            ping: http://exo-api.exo-system.svc.cluster.local:52415
+            ping: http://llama-box-server.llama-box-system.svc.cluster.local:8080
         - ComfyUI:
             icon: si-artstation
             href: https://comfyui.fluxibri.lan

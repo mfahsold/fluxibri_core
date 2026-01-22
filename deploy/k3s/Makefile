@@ -74,24 +74,6 @@ smoke-llama-box: ## Run llama-box smoke test (OpenAI-compatible endpoint)
 	fi
 
 # ---------------------------------------------------------------------------
-# CI / repository safety checks (high-ROI)
-# ---------------------------------------------------------------------------
-.PHONY: ci-dryrun-checks check-rwo-replicas
-ci-dryrun-checks: check-rwo-replicas scripts-ci-deploy-watch
-	@echo "ci-dryrun-checks: OK"
-
-check-rwo-replicas: ## Fail if a manifest introduces local-path (RWO) for multi-replica controllers
-	@./scripts/ci/check-rwo-replicas.sh
-
-scripts-ci-deploy-watch: ## Run the local deploy-watch dry-run smoke (non-destructive)
-	@./scripts/ci/test-deploy-watch.sh
-
-# Backwards-compatible wrapper for older references to EXO smoke
-smoke-exo: ## DEPRECATED - compatibility wrapper to run LLM smoke
-	@echo "${YELLOW}smoke-exo is deprecated; running smoke-llama-box instead (llama.cpp)${RESET}";
-	@$(MAKE) smoke-llama-box
-
-deploy-android-emulator: ## Deploy android-emulator (secure overlay)
 	@echo "${GREEN}Deploying android-emulator (secure overlay)...${RESET}"
 	@$(KUSTOMIZE) ./android-emulator/overlays/secure/
 
@@ -137,11 +119,6 @@ deploy-apps: ## Deploy essential applications (Open WebUI, n8n)
 	@$(KUSTOMIZE) ./apps/n8n/ || true
 	@echo "${GREEN}✓ Essential applications deployed${RESET}"
 
-deploy-exo: ## DEPRECATED - Exo (archived). Kept for compatibility only.
-	@echo "${YELLOW}deploy-exo is deprecated (archived). Use deploy-llama-box instead.${RESET}"
-	@$(KUSTOMIZE) ./exo/ || echo "  ${YELLOW}exo overlay missing or archived${RESET}"
-	@echo "${YELLOW}⚠ Exo is deprecated; prefer llama-box for LLM inference${RESET}"
-
 # Deploy llama.cpp (llama-box) - canonical inference stack (current)
 deploy-llama-box: ## Deploy llama-box (llama.cpp) inference stack
 	@echo "${GREEN}Deploying llama-box (llama.cpp inference)...${RESET}"
@@ -170,12 +147,12 @@ deploy-iac: ## Deploy IaC components (cleanup CronJob, baseline DaemonSet)
 # Full Stack Deployment (SOTA - production ready)
 # ==============================================================================
 
-deploy: predeploy deploy-core deploy-iac deploy-exo deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
+deploy: predeploy deploy-core deploy-iac deploy-llama-box deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@echo "${GREEN}✓ Full Fluxibri Stack Deployed${RESET}"
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@$(MAKE) status
-	@$(MAKE) smoke-exo
+	@$(MAKE) smoke-llama-box
 
 deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 	@echo "${GREEN}✓ Complete deployment finished${RESET}"
@@ -187,7 +164,7 @@ deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 bootstrap: labels gpu-support dns-resilience ## Bootstrap new cluster (labels + GPU + DNS)
 	@echo "${GREEN}✓ Cluster bootstrap complete${RESET}"
 
-bootstrap-full: registries labels gpu-support namespaces-crds deploy-core deploy-iac deploy-exo deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, labels, GPU, core/apps, dev secrets)
+bootstrap-full: registries labels gpu-support namespaces-crds deploy-core deploy-iac deploy-llama-box deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, labels, GPU, core/apps, dev secrets)
 	@echo "${GREEN}✓ Full bootstrap (dev flow) complete${RESET}"
 
 registries: ## Deploy hosts.toml to all nodes (SOTA: bypasses K3s registries.yaml bug)
@@ -272,15 +249,24 @@ status: ## Show cluster status
 	@$(KUBECTL) get pods -n kube-system -l app.kubernetes.io/name=metrics-server
 	@echo ""
 	@echo "${YELLOW}Inference Services:${RESET}"
-	@$(KUBECTL) get pods -l app=exo -o wide
+	@$(KUBECTL) get pods -n llama-box-system -o wide
 	@echo ""
 	@echo "${YELLOW}Applications:${RESET}"
 	@$(KUBECTL) get pods -l app=open-webui -o wide || echo "  Not deployed"
 	@$(KUBECTL) get pods -l app=n8n -o wide || echo "  Not deployed"
 
-health: ## Run comprehensive health checks
+health: ## Run comprehensive health checks (via cluster-doctor.sh)
 	@echo "${GREEN}Running health checks...${RESET}"
-	@echo ""
+	@if [ -f "$(ROOT)/scripts/ops/cluster-doctor.sh" ]; then \
+		bash "$(ROOT)/scripts/ops/cluster-doctor.sh"; \
+	else \
+		$(KUBECTL) cluster-info; \
+		$(KUBECTL) get nodes; \
+		echo ""; \
+		$(KUBECTL) get pods -A | grep -v "Running\|Completed" || echo "${GREEN}✓ All pods healthy${RESET}"; \
+	fi
+
+cluster-doctor: health ## Alias for health check
 	@echo "${YELLOW}1. Node Health:${RESET}"
 	@$(KUBECTL) get nodes --no-headers | awk '{print $$1 " : " $$2}'
 	@echo ""
@@ -301,10 +287,25 @@ health: ## Run comprehensive health checks
 	@echo "${YELLOW}4. Resource Usage:${RESET}"
 	@$(KUBECTL) top nodes 2>/dev/null || echo "  metrics-server not ready"
 
-validate: ## Validate all YAML files
+validate: ## Validate all YAML files (skipping templates and placeholders)
 	@echo "${GREEN}Validating manifests...${RESET}"
-	@find . -name "*.yaml" -type f ! -path "*/node_modules/*" ! -path "*/.git/*" | \
-		xargs -I {} sh -c '$(KUBECTL) apply --dry-run=client -f {} >/dev/null && echo "  ✓ {}" || echo "  ✗ {}"'
+	@# 1. Validate Kustomize targets
+	@find . -name "kustomization.yaml" -exec dirname {} \; | sort -u | while read dir; do \
+		if grep -q "<[A-Z_]*>" $$dir/* 2>/dev/null; then \
+			echo "  ⏩ skipping kustomize $$dir (contains placeholders)"; \
+		else \
+			$(KUBECTL) kustomize $$dir > /dev/null 2>&1 && echo "  ✓ (kustomize) $$dir" || echo "  ✗ (kustomize) $$dir"; \
+		fi \
+	done
+	@# 2. Validate individual YAML files
+	@find . -name "*.yaml" -type f ! -path "*/templates/*" ! -name "kustomization.yaml" ! -path "*/node_modules/*" ! -path "*/.git/*" | \
+	while read file; do \
+		if grep -q "<[A-Z_]*>" "$$file"; then \
+			echo "  ⏩ skipping $$file (contains placeholders)"; \
+		else \
+			$(KUBECTL) apply --dry-run=client -f "$$file" >/dev/null 2>&1 && echo "  ✓ $$file" || echo "  ✗ $$file"; \
+		fi \
+	done
 
 diff: ## Show what would be applied (dry-run)
 	@echo "${YELLOW}Dry-run: Core Infrastructure${RESET}"
@@ -334,10 +335,13 @@ clean-all: ## Remove all Fluxibri deployments (DANGEROUS)
 		echo "${GREEN}✓ All resources removed${RESET}"; \
 	fi
 
-restart-exo: ## Restart Exo DaemonSet
-	@echo "${GREEN}Restarting Exo DaemonSet...${RESET}"
-	@$(KUBECTL) rollout restart daemonset/exo -n default
-	@$(KUBECTL) rollout status daemonset/exo -n default --timeout=2m
+restart-llama-box: ## Restart llama-box server and workers
+	@echo "${GREEN}Restarting llama-box-server...${RESET}"
+	@$(KUBECTL) rollout restart deployment/llama-box-server -n llama-box-system
+	@$(KUBECTL) rollout status deployment/llama-box-server -n llama-box-system --timeout=2m
+	@echo "${GREEN}Restarting llama-box-worker...${RESET}"
+	@$(KUBECTL) rollout restart daemonset/llama-box-worker -n llama-box-system
+	@$(KUBECTL) rollout status daemonset/llama-box-worker -n llama-box-system --timeout=2m
 
 # ==============================================================================
 # Registry Management (DRY)

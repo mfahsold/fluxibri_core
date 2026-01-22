@@ -23,6 +23,7 @@ metadata:
   namespace: kubeai-system
   labels:
     app: postgres-n8n
+    app.kubernetes.io/name: postgres-n8n
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/part-of: fluxibri-v2
     component: database
@@ -33,12 +34,14 @@ spec:
   selector:
     matchLabels:
       app: postgres-n8n
+      app.kubernetes.io/name: postgres-n8n
       app.kubernetes.io/managed-by: kustomize
       app.kubernetes.io/part-of: fluxibri-v2
   template:
     metadata:
       labels:
         app: postgres-n8n
+        app.kubernetes.io/name: postgres-n8n
         app.kubernetes.io/managed-by: kustomize
         app.kubernetes.io/part-of: fluxibri-v2
         component: database
@@ -108,6 +111,7 @@ metadata:
   namespace: kubeai-system
   labels:
     app: n8n
+    app.kubernetes.io/name: n8n
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/part-of: fluxibri-v2
     component: workflow-engine
@@ -116,12 +120,14 @@ spec:
   selector:
     matchLabels:
       app: n8n
+      app.kubernetes.io/name: n8n
       app.kubernetes.io/managed-by: kustomize
       app.kubernetes.io/part-of: fluxibri-v2
   template:
     metadata:
       labels:
         app: n8n
+        app.kubernetes.io/name: n8n
         app.kubernetes.io/managed-by: kustomize
         app.kubernetes.io/part-of: fluxibri-v2
         component: workflow-engine
