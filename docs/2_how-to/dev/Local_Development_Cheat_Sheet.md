@@ -133,6 +133,17 @@ docker exec -it redis-stack redis-cli PING
 curl -fsS http://localhost:3000/api/status | jq .
 ```
 
+Preflight & DRY checklist (developer)
+
+- Preferred (single‑dev): run the local scanner & fix helper before pushing:
+  - `make scan-localhost`   # report non-dev `localhost:5000` usages in changed files
+  - `make fix-localhost`    # apply safe replacements to changed files (excludes overlays/dev)
+- CI: a manual GH Action is available for on-demand repo scans (Actions → "Scan PRs for non-dev localhost:5000 (manual)").
+- Quick fixes:
+  - Replace non-dev `localhost:5000` → `${REGISTRY:-registry.registry.svc.cluster.local:5000}` in k8s manifests
+  - Push local-only images via port-forward: `kubectl -n registry port-forward svc/registry 5000:5000 &` then `docker buildx build --push -t localhost:5000/<image> .`
+- DRY tip: if you find duplicated instructions in docs, create a short pointer to the canonical doc (see `.clinerules/DRY_GUIDELINES.md`).
+
 ---
 
 ## 🔧 Common Troubleshooting

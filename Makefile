@@ -240,6 +240,30 @@ kustomize-lint:
 		rm $$MANIFEST; \
 	done
 
+.PHONY: scan-localhost fix-localhost
+
+scan-localhost: ## Scan current branch (vs origin/main) for non-dev localhost:5000 usages
+	@echo "▶ scan-localhost: scanning deploy/k3s changes for localhost:5000 (non-dev)"
+	@git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' || true
+	@git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' | xargs -r -n1 grep -nH "localhost:5000" || echo "No non-dev localhost:5000 usages found in changed files."
+
+fix-localhost: ## Replace non-dev localhost:5000 -> ${REGISTRY:-registry.registry.svc.cluster.local:5000} in changed deploy/k3s files and commit (single-dev helper)
+	@echo "▶ fix-localhost: applying safe replacements to changed deploy/k3s files (excludes overlays/dev)";
+	@set -e; \
+	for f in $$(git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' || true); do \
+		case "$$f" in \*/overlays/dev/*) echo "skipping dev overlay: $$f" ;; \*) \
+			echo "patching: $$f"; sed -n '1,3p' $$f >/dev/null 2>&1 || true; \
+			sed -E "s#localhost:5000#${REGISTRY:-registry.registry.svc.cluster.local:5000}#g" "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f"; \
+			git add "$$f"; \
+		;; esac; \
+	done; \
+	@if git diff --cached --name-only | grep -q '^deploy/k3s/'; then \
+		git commit -m "fix(registry): replace non-dev localhost:5000 with REGISTRY placeholder" || true; \
+		echo "Committed replacements; review and push when ready."; \
+	else \
+		echo "No changes to commit."; \
+	fi
+
 # -------------------------------
 # Developer Experience (Multi-Arch Builds)
 # -------------------------------
