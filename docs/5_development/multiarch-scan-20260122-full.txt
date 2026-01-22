@@ -1,0 +1,17 @@
+Full multi-arch scan (generated) — 2026-01-22
+
+Notes:
+- The scan reports many placeholders and device-specific images (these are expected).
+- Actionable, non-placeholder single-arch images (operator/app teams should address):
+  - ghcr.io/mfahsold/montage-ai:main-5744b1f  (amd64-only)  <-- app: publish multi-arch
+  - bitnami/kubectl:1.29                         (inspect - may be single-arch)
+  - alpine:3.19 / alpine:latest                  (some manifests reported missing - verify mirrors)
+  - 10.43.173.243:5000/llama-cpp:*               (internal local images - ensure pushed per-arch)
+
+See the scan output in /tmp/multiarch-scan-final.txt on the runner for complete details.
+
+Recommendations:
+- App teams publish multi-arch manifests for release tags (buildx push).
+- Infra: add preflight gating that fails PRs introducing single-arch images into overlays.
+- Infra: optionally auto-mirror critical public images (policy decision required).
+

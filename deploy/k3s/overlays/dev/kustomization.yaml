@@ -15,6 +15,7 @@ patchesStrategicMerge:
   - patches/env-patch.yaml
   - patches/servicemonitor.yaml
   - patches/montage-web-node-affinity.yaml
+  - patches/patch-nodelocaldns-image.yaml
 
 commonLabels:
   fluxibri.ai/overlay: "dev"
