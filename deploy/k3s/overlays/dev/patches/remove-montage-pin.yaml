@@ -1,0 +1,10 @@
+# Revert patch to remove DEV-only amd64 pin for montage-ai-web.
+# This patch should only be merged when the montage image is multi-arch.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: montage-ai-web
+spec:
+  template:
+    spec:
+      nodeSelector: {}

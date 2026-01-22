@@ -1,0 +1,23 @@
+name: 'ci: guard remove montage amd64 pin'
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/k3s/overlays/dev/patches/remove-montage-pin.yaml'
+
+jobs:
+  check-montage-multiarch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check montage image is multi-arch
+        run: |
+          set -euo pipefail
+          IMG=$(grep -R "montage-ai" -n deploy/k3s | sed -n '1p' | awk -F: '{print $3}' | tr -d ' ') || true
+          if [ -z "$IMG" ]; then
+            echo "Cannot determine montage image from overlays; failing safe."; exit 1
+          fi
+          ./scripts/ops/check-image-multiarch.sh "$IMG" | tee check-montage-multiarch.txt
+          if grep -q "MISSING" check-montage-multiarch.txt; then
+            echo "montage image not multi-arch; do not merge"; exit 1
+          fi
