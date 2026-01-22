@@ -6,7 +6,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: comfyui-autodownload-node
-  namespace: kubeai-system
+  namespace: default
 data:
   __init__.py: |
     """

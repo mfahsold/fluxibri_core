@@ -6,7 +6,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: comfyui-webhook-config
-  namespace: kubeai-system
+  namespace: default
 data:
   webhook.py: |
     #!/usr/bin/env python3
@@ -239,7 +239,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: comfyui-webhook
-  namespace: kubeai-system
+  namespace: default
   labels:
     app: comfyui-webhook
 spec:
@@ -309,7 +309,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: comfyui-webhook
-  namespace: kubeai-system
+  namespace: default
 spec:
   type: ClusterIP
   ports:

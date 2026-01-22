@@ -5,7 +5,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: comfyui-router-config
-  namespace: kubeai-system
+  namespace: default
 data:
   router.py: |
     #!/usr/bin/env python3
@@ -202,7 +202,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: comfyui-router
-  namespace: kubeai-system
+  namespace: default
   labels:
     app: comfyui-router
 spec:
@@ -268,7 +268,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: comfyui-router
-  namespace: kubeai-system
+  namespace: default
 spec:
   type: ClusterIP
   ports:
