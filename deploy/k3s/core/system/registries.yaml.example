@@ -29,6 +29,10 @@ mirrors:
   "<CONTROL_PLANE_IP>:30500":
     endpoint:
       - "http://<REGISTRY_CLUSTERIP>:5000"
-  "localhost:5000":
-    endpoint:
-      - "http://<REGISTRY_CLUSTERIP>:5000"
+  # localhost:5000 (single-host testing). Avoid committing this into non-dev manifests.
+  # For multi-node clusters use `registry.registry.svc.cluster.local:5000` or set
+  # REGISTRY_HOST/REGISTRY_PORT before templating. Example localhost mapping belongs in the
+  # `deploy/k3s/overlays/dev` overlay only.
+  # "localhost:5000":
+  #   endpoint:
+  #     - "http://<REGISTRY_CLUSTERIP>:5000"

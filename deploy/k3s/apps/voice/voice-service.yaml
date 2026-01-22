@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: voice-service
-        image: localhost:5000/fluxibri-voice_service:latest
+        image: ${REGISTRY:-registry.registry.svc.cluster.local:5000}/fluxibri-voice_service:latest
         env:
         - name: VOICE_SERVICE_ADDR
           value: "0.0.0.0:59052"

@@ -72,7 +72,7 @@ echo "Registry Pod: $REGISTRY_POD"
 
 echo ""
 echo "Testing HTTPS endpoint..."
-if kubectl exec -n "$REGISTRY_NAMESPACE" "$REGISTRY_POD" -- curl -k https://localhost:5000/v2/ &>/dev/null; then
+if kubectl exec -n "$REGISTRY_NAMESPACE" "$REGISTRY_POD" -- curl -k "https://${REGISTRY:-registry.registry.svc.cluster.local:5000}/v2/" &>/dev/null; then
     echo "✅ Registry responding on HTTPS"
 else
     echo "⚠️  HTTPS test failed, check logs:"

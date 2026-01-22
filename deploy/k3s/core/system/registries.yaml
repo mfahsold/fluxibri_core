@@ -38,6 +38,6 @@ mirrors:
     endpoint:
       - "http://10.43.173.243:5000"
   # Localhost (for local testing) -> ClusterIP (HTTP)
-  "localhost:5000":
-    endpoint:
-      - "http://10.43.173.243:5000"
+  # NOTE: prefer the canonical cluster registry or set `REGISTRY` in your environment.
+  # If you need single-host testing, add a localhost mapping in the `deploy/k3s/overlays/dev`
+  # overlay instead of in this system-wide config (localhost breaks multi-node pulls).
