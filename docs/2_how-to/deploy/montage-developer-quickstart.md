@@ -47,6 +47,21 @@ Developer expectations
 - CI now rejects `localhost:5000` in *non‑dev* overlays — keep `localhost:5000` **only** for local-only docs/recipes or the `deploy/k3s/overlays/dev` overlay.
 - Attach artifacts from `./artifacts/montage-preview-*` to the PR and reference the SLO checks in the PR description.
 
+Quick triage & fixes (copy‑paste)
+- Check image multi-arch manifest:
+  - ./scripts/ops/check-image-multiarch.sh registry.registry.svc.cluster.local:5000/montage-ai:<tag>
+  - skopeo inspect --tls-verify=false docker://registry.registry.svc.cluster.local:5000/montage-ai:<tag>
+- Build & publish multi-arch (example):
+  - docker buildx build --platform linux/amd64,linux/arm64 -t ${REGISTRY:-registry.registry.svc.cluster.local:5000}/montage-ai:<tag> --push .
+- Push when NodePort is unreliable (port-forward):
+  - kubectl -n registry port-forward svc/registry 5000:5000 &
+  - docker buildx build --push -t localhost:5000/montage-ai:<tag> .
+- Fix non-dev localhost occurrences:
+  - git grep -n "localhost:5000" $(git diff --name-only origin/main...HEAD) || true
+  - Replace with `${REGISTRY:-registry.registry.svc.cluster.local:5000}` and reference `deploy/k3s/config-global.yaml` as the SST.
+
+If you need, run `make montage-preview TAG=<tag>` and attach `./artifacts/montage-preview-*/summary.txt` to the PR; reviewers will expect p50 < 8s, p95 < 30s.
+
 Troubleshooting
 
 - If the app fails on ARM: run `./scripts/ops/check-image-multiarch.sh <image>` locally and inspect manifest.
