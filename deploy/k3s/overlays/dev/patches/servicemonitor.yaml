@@ -1,0 +1,21 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: montage-ai-servicemonitor-dev
+  namespace: monitoring
+  labels:
+    release: monitoring
+    fluxibri.ai/overlay: "dev"
+spec:
+  namespaceSelector:
+    matchNames:
+      - montage-ai
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: montage-ai
+      app.kubernetes.io/component: web-ui
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      honorLabels: true

@@ -1,0 +1,11 @@
+# DEPRECATED: overlay previously used a container patch to set image.
+# We now use the kustomize `images:` transformer in `kustomization.yaml` (KISS).
+# Keeping this file as documentation to avoid accidental re-introduction.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: montage-ai-dev-image-patch-deprecated
+  namespace: montage-ai
+data:
+  note: "Image is set via overlay kustomization images: stanza. Remove this file when safe."

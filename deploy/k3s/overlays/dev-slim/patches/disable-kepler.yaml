@@ -1,0 +1,8 @@
+# Disable Kepler (energy monitoring) in DEV overlay — keeps production unchanged
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kepler
+  namespace: kepler-system
+spec:
+  replicas: 0
