@@ -30,20 +30,33 @@ err(){ echo "[ERROR] $*" >&2; }
 build_whitelist_from_config() {
   local cfg="$1"
   local -a wl=()
-  if command -v yq >/dev/null 2>&1 && [ -f "$cfg" ]; then
-    while IFS= read -r n; do wl+=("$n"); done < <(yq e '.cluster.nodes[] | select(.role=="control-plane") .name' "$cfg")
-  elif [ -f "$cfg" ]; then
-    # fallback: parse YAML for `name:` under `nodes:` (best-effort)
-    while IFS= read -r n; do wl+=("$n"); done < <(sed -n '/nodes:/,/^[^[:space:]]/p' "$cfg" | sed -n 's/^[[:space:]]*name:[[:space:]]*"\?\([^" ]*\)"\?/\1/p')
+  if [ -f "$cfg" ]; then
+    # 1) explicit maintenance.shutdown_whitelist (preferred)
+    if command -v yq >/dev/null 2>&1; then
+      if yq e '.maintenance.shutdown.shutdown_whitelist // .maintenance.shutdown_whitelist' "$cfg" >/dev/null 2>&1; then
+        while IFS= read -r n; do [ -n "$n" ] && wl+=("$n"); done < <(yq e '.maintenance.shutdown.shutdown_whitelist[] // .maintenance.shutdown_whitelist[]' "$cfg" 2>/dev/null || true)
+      fi
+    else
+      # best-effort YAML parse for the explicit key (fallback)
+      while IFS= read -r n; do [ -n "$n" ] && wl+=("$n"); done < <(sed -n '/shutdown_whitelist:/,/^[^[:space:]]/p' "$cfg" | sed -n 's/^[[:space:]]*-[[:space:]]*["'\'']\?\([^"'\'']*\).*/\1/p' || true)
+    fi
+    # 2) always include control-plane node names
+    if command -v yq >/dev/null 2>&1; then
+      while IFS= read -r n; do wl+=("$n"); done < <(yq e '.cluster.nodes[] | select(.role=="control-plane") .name' "$cfg" 2>/dev/null || true)
+    else
+      while IFS= read -r n; do wl+=("$n"); done < <(sed -n '/nodes:/,/^[^[:space:]]/p' "$cfg" | sed -n 's/^[[:space:]]*name:[[:space:]]*["'\'']\?\([^"'\'']*\).*/\1/p' || true)
+    fi
   fi
+
   # apply SHUTDOWN_WHITELIST env override (comma-separated)
   if [ -n "$SHUTDOWN_WHITELIST" ]; then
     IFS=',' read -r -a envwl <<< "$SHUTDOWN_WHITELIST"
     for e in "${envwl[@]}"; do wl+=("$e"); done
   fi
-  # dedupe
+
+  # dedupe & preserve order
   printf "%s\n" "${wl[@]}" | awk '!x[$0]++' || true
-}
+} 
 
 # Compute target nodes (use readarray so splitting is robust even with custom IFS)
 readarray -t ALL_NODES < <(kubectl get nodes -o jsonpath='{.items[*].metadata.name}' | tr ' ' '\n')
@@ -133,13 +146,47 @@ info "Targets to shutdown: ${TARGET_NODES[*]}"
 PLAN_FILE="$LOGDIR/shutdown-plan-$(date -u +%Y%m%dT%H%M%SZ).json"
 LOCK_FILE="$LOGDIR/shutdown.lock"
 
-# Emit plan immediately for inspection (dry-run)
-emit_plan || warn "emit_plan failed"
-# compute a stable plan hash and include it in the plan (prevents TOCTOU)
-PLAN_HASH=$(sha256sum "$PLAN_FILE" | awk '{print $1}')
-# inject plan_hash into the JSON (safe, plan was just written)
-python3 -c "import json,sys; p=json.load(open('$PLAN_FILE')); p['plan_hash']='$PLAN_HASH'; json.dump(p, open('$PLAN_FILE','w'), indent=2)" 2>/dev/null || true
-info "Plan hash: $PLAN_HASH"
+# If a specific plan file was provided, prefer it (explicit, race-free).
+if [ -n "${EXEC_PLAN_FILE:-}" ]; then
+  if [ ! -f "${EXEC_PLAN_FILE}" ]; then
+    err "EXEC_PLAN_FILE set but file not found: ${EXEC_PLAN_FILE}";
+    exit 2
+  fi
+  PLAN_FILE="${EXEC_PLAN_FILE}"
+  PLAN_HASH=$(sha256sum "$PLAN_FILE" | awk '{print $1}')
+  info "Using explicit plan file: $PLAN_FILE (hash: $PLAN_HASH)"
+  if [ -n "${EXEC_PLAN_HASH:-}" ] && [ "$PLAN_HASH" != "${EXEC_PLAN_HASH}" ]; then
+    err "EXEC_PLAN_HASH does not match provided EXEC_PLAN_FILE";
+    exit 2
+  fi
+elif [ "$DRY_RUN" = false ] && [ -n "${EXEC_PLAN_HASH:-}" ]; then
+  # prefer a matching existing plan file in $LOGDIR to avoid TOCTOU (timestamps change the hash).
+  found=""
+  for f in "$LOGDIR"/shutdown-plan-*.json; do
+    [ -f "$f" ] || continue
+    h=$(sha256sum "$f" | awk '{print $1}')
+    if [ "$h" = "${EXEC_PLAN_HASH}" ]; then
+      PLAN_FILE="$f"
+      PLAN_HASH="$h"
+      found=1
+      info "Reusing existing plan file: $PLAN_FILE"
+      break
+    fi
+  done
+  if [ -z "$found" ]; then
+    err "No matching plan file found in $LOGDIR for EXEC_PLAN_HASH=${EXEC_PLAN_HASH}";
+    err "Run 'make shutdown-cluster-prepare' on the machine that will execute the shutdown and provide the emitted plan_hash to EXEC_PLAN_HASH";
+    exit 2
+  fi
+else
+  # Emit plan immediately for inspection (dry-run)
+  emit_plan || warn "emit_plan failed"
+  # compute a stable plan hash and include it in the plan (prevents TOCTOU)
+  PLAN_HASH=$(sha256sum "$PLAN_FILE" | awk '{print $1}')
+  # inject plan_hash into the JSON (safe, plan was just written)
+  python3 -c "import json,sys; p=json.load(open('$PLAN_FILE')); p['plan_hash']='$PLAN_HASH'; json.dump(p, open('$PLAN_FILE','w'), indent=2)" 2>/dev/null || true
+  info "Plan hash: $PLAN_HASH"
+fi
 
 # write a local lockfile to prevent concurrent runs
 if [ -f "$LOCK_FILE" ]; then

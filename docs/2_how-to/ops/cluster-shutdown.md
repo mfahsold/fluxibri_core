@@ -65,6 +65,20 @@ This document describes the supported, safe, SSH-based cluster shutdown workflow
 
 You can emit non-destructive plans automatically (weekly) using a systemd timer. Example unit is provided at `deploy/k3s/iac/systemd/shutdown-plan.timer.example`. The timer only emits the plan (dry-run) — it does not perform any destructive action.
 
+### Configure the default shutdown whitelist (recommended)
+
+Add the nodes that should remain online to `deploy/k3s/config-global.yaml` under `maintenance.shutdown.shutdown_whitelist` (preferred) or `maintenance.shutdown_whitelist` (legacy key supported). Example (already present in `config-global.yaml.example`):
+
+```yaml
+maintenance:
+  shutdown:
+    shutdown_whitelist:
+      - "codeai-esprimo-q958"
+      - "codeai-thinkpad-t14s-gen-6"
+```
+
+When present the automation will always keep the listed nodes online (in addition to any `control-plane` nodes declared under `cluster.nodes`). This is the recommended DRY place to specify the two developer laptops + the control plane.
+
 ### Optional: Wake-on-LAN helper
 
 If your hardware supports Wake-on-LAN, you can add MAC addresses to an ops helper and use it to power nodes on remotely. The repository includes an example helper `scripts/ops/wake-on-lan.sh` (manual use only).

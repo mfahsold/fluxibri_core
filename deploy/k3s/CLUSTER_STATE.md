@@ -14,21 +14,35 @@ kubectl get pods -n llama-box-system
 
 | Role | Hostname | Architecture | GPU/Accelerator | Status |
 |------|----------|--------------|-----------------|--------|
-| Control Plane | raspillm8850 | ARM64 | - | Ready |
-| GPU Worker | codeai-fluxibriserver | AMD64 | AMD RX 7900 XTX (ROCm) | Ready |
-| GPU Worker | codeaijetson-desktop | ARM64 | NVIDIA Jetson Orin (CUDA) | Ready |
-| Worker | codeai | AMD64 | - | Ready |
-| Worker | codeai-esprimo-q958 | AMD64 | - | Ready |
-| Worker | codeai-worker-amd64 | AMD64 | - | Ready |
-| Worker | codeai-thinkpad-t14s-gen-6 | ARM64 | Snapdragon X Elite | Ready |
-| Worker | pi-worker-1 | ARM64 | - | NotReady |
+| Control Plane | raspillm8850 | ARM64 | - | Ready (192.168.1.12) |
+| GPU Worker | codeai-fluxibriserver | AMD64 | AMD RX 7900 XTX (ROCm) | Ready (192.168.1.16) |
+| GPU Worker | codeaijetson-desktop | ARM64 | NVIDIA Jetson Orin (CUDA) | Ready (192.168.1.15) |
+| Worker | codeai | AMD64 | - | Ready (192.168.1.240) |
+| Worker | codeai-esprimo-q958 | AMD64 | - | Ready (192.168.1.157) |
+| Worker | codeai-worker-amd64 | AMD64 | - | Ready (192.168.1.37) |
+| Worker | codeai-thinkpad-t14s-gen-6 | ARM64 | Snapdragon X Elite | Ready (192.168.1.237) |
+| Worker | pi-worker-1 | ARM64 | - | Ready (192.168.1.219) |
 
 **Note:** Do not hardcode IPs - use `kubectl get nodes -o wide` for current values.
 
-## Storage
+## Core Infrastructure
 
+### DNS (dnsmasq)
+- **Wildcard:** `*.fluxibri.lan` resolves to `192.168.1.12`
+- **Service:** `dnsmasq` in `kube-system`
+- **External Access:** NodePort `30053` (TCP/UDP)
+- **Internal:** Integrated with CoreDNS via custom forwarders.
+
+### Private Registry
+- **Local IP:** `192.168.1.12:30500` (NodePort)
+- **Cluster DNS:** `registry.registry.svc.cluster.local:5000`
+- **Images Mirrored:** `python:3.10-slim-bookworm`, `alpine:latest` (arm64).
+- **Status:** Operational.
+
+## Storage
+- **Default SC:** `local-path`
+- **Quota (montage-ai):** 1.5TiB / 16 PVCs (Ready for distributed rollout)
 - **codeai Node:** `/var/lib/rancher/k3s/storage` -> `/mnt/local-ssd1/k3s-storage` (2TB SSD)
-- **StorageClass:** `local-path` (automatic PV provisioning)
 
 ## LLM Inference Stack
 

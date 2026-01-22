@@ -81,6 +81,17 @@ cluster:
     grafana: 3000
     kepler: 8888
 
+# Maintenance defaults (single source of truth)
+# - Configure the nodes that must remain online during an automated shutdown.
+# - Prefer updating your real `deploy/k3s/config-global.yaml`; this example shows
+#   the recommended values for the two developer laptops + control-plane.
+maintenance:
+  shutdown:
+    # Nodes listed here will be kept online (in addition to any control-plane nodes)
+    shutdown_whitelist:
+      - "codeai-esprimo-q958"
+      - "codeai-thinkpad-t14s-gen-6"
+
 # =============================================================================
 # Storage Configuration (DRY - centralized PVC settings)
 # =============================================================================

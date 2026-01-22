@@ -36,11 +36,12 @@ plan=$(ls "$TMPDIR/logs"/shutdown-plan-*.json | tail -n1)
 phash=$(jq -r .plan_hash "$plan")
 if [ -z "$phash" ]; then echo "FAIL: no plan_hash" >&2; exit 2; fi
 
-# Now execute (non-destructive because NO_SSH=true) with matching EXEC_PLAN_HASH
-PATH="$TMPDIR:$PATH" EXEC_PLAN_HASH="$phash" CONFIRM=true NO_SSH=true DRY_RUN=false LOGDIR="$TMPDIR/logs" ./scripts/ops/safe-cluster-shutdown.sh >/dev/null 2>&1
+# Now execute (non-destructive because NO_SSH=true) using the exact plan file (race-free)
+PLANFILE="$plan"
+PATH="$TMPDIR:$PATH" EXEC_PLAN_FILE="$PLANFILE" EXEC_PLAN_HASH="$phash" CONFIRM=true NO_SSH=true DRY_RUN=false LOGDIR="$TMPDIR/logs" ./scripts/ops/safe-cluster-shutdown.sh >/dev/null 2>&1
 rc=$?
 if [ $rc -ne 0 ]; then
-  echo "FAIL: expected successful guarded execution (rc=$rc)" >&2; exit 3
+  echo "FAIL: expected successful guarded execution with EXEC_PLAN_FILE (rc=$rc)" >&2; exit 3
 fi
 
 echo "OK: execution guard allows run with matching EXEC_PLAN_HASH (NO_SSH)"

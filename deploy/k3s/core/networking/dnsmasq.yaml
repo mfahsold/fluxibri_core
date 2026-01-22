@@ -9,15 +9,15 @@ metadata:
 data:
   dnsmasq.conf: |
     # Disable DNS for localhost
-    bind-interfaces
     listen-address=0.0.0.0
+    listen-address=127.0.0.1
 
     # Set upstream DNS servers (Google DNS as fallback)
     server=8.8.8.8
     server=8.8.4.4
 
     # Wildcard DNS for fluxibri.lan domain
-    address=/fluxibri.lan/<CONTROL_PLANE_IP>
+    address=/fluxibri.lan/192.168.1.12
 
     # Cache settings
     cache-size=1000
@@ -50,9 +50,16 @@ spec:
       labels:
         app: dnsmasq
     spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
       containers:
       - name: dnsmasq
-        image: jpillora/dnsmasq:latest
+        image: 192.168.1.12:30500/alpine:latest
+        command: ["sh", "-c", "apk add --no-cache dnsmasq && dnsmasq -k --conf-file=/etc/dnsmasq.conf --log-queries --log-facility=-"]
         ports:
         - containerPort: 53
           name: dns-udp
@@ -77,16 +84,19 @@ spec:
             - sh
             - -c
             - "nslookup fluxibri.lan 127.0.0.1"
-          initialDelaySeconds: 10
-          periodSeconds: 10
+          initialDelaySeconds: 20
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 5
         readinessProbe:
           exec:
             command:
             - sh
             - -c
             - "nslookup fluxibri.lan 127.0.0.1"
-          initialDelaySeconds: 5
-          periodSeconds: 5
+          initialDelaySeconds: 10
+          periodSeconds: 20
+          timeoutSeconds: 5
       volumes:
       - name: config
         configMap:
@@ -101,16 +111,16 @@ metadata:
   labels:
     app: dnsmasq
 spec:
-  type: LoadBalancer
-  loadBalancerIP: <CONTROL_PLANE_IP>
-  externalTrafficPolicy: Local
+  type: NodePort
   ports:
   - port: 53
     targetPort: 53
+    nodePort: 30053
     protocol: UDP
     name: dns-udp
   - port: 53
     targetPort: 53
+    nodePort: 30053
     protocol: TCP
     name: dns-tcp
   selector:
