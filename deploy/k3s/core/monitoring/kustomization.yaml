@@ -11,18 +11,11 @@ generatorOptions:
 configMapGenerator:
   - name: fluxibri-grafana-datasource
     files:
-      - provisioning/datasources/fluxibri-prometheus.yaml
     options:
       labels:
         grafana_datasource: fluxibri
   
   # Hardware Monitoring Dashboard
-  - name: node-resources-dashboard
-    files:
-      - node-resources-dashboard.json
-    options:
-      labels:
-        grafana_dashboard: fluxibri
   
   # Service Monitoring Dashboards
   - name: orchestrator-health-dashboard
@@ -61,21 +54,14 @@ configMapGenerator:
       labels:
         grafana_dashboard: fluxibri
   
-  - name: inference-benchmarks-dashboard
-    files:
-      - inference-benchmarks-dashboard.json
-    options:
-      labels:
-        grafana_dashboard: fluxibri
   
   # Legacy Dashboard (KubeAI Overview)
-  - name: fluxibri-grafana-dashboard
-    files:
-      - fluxibri-kubeai-overview-dashboard.json
-    options:
-      labels:
-        grafana_dashboard: fluxibri
 
 resources:
   - audit
 
+  - grafana.yaml
+  - monitoring-ingress.yaml
+  - prometheus.yaml
+  - grafana.yaml
+  - monitoring-ingress.yaml

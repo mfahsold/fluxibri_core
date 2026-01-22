@@ -5,7 +5,7 @@ resources:
   - n8n.yaml
   - n8n-config.yaml
 
-namespace: kubeai-system
+namespace: llama-box-system
 
 commonLabels:
   app.kubernetes.io/part-of: fluxibri-v2

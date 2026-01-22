@@ -1,3 +1,0 @@
-# Legacy stub: Open WebUI pipelines PVC now lives under deploy/k3s/bases/openwebui.
-# Use deploy/k3s/bases/openwebui/open-webui-pipelines-pvc.yaml instead of this file.
-# This placeholder is kept only to point legacy docs/scripts at the canonical IaC location.

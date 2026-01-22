@@ -20,7 +20,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: postgres-n8n
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app: postgres-n8n
     app.kubernetes.io/name: postgres-n8n
@@ -95,7 +95,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: postgres-n8n
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   selector:
     app: postgres-n8n
@@ -108,7 +108,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: n8n
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app: n8n
     app.kubernetes.io/name: n8n
@@ -177,7 +177,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: n8n
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   selector:
     app: n8n
@@ -190,7 +190,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: postgres-n8n-pvc
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   accessModes:
     - ReadWriteOnce

@@ -10,7 +10,7 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: minio-root-credentials
-  namespace: kubeai-system
+  namespace: llama-box-system
 type: Opaque
 stringData:
   MINIO_ROOT_USER: minioadmin
@@ -20,7 +20,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: minio-storage
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app.kubernetes.io/name: minio
 spec:
@@ -35,7 +35,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: minio
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app.kubernetes.io/name: minio
 spec:
@@ -85,7 +85,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: minio
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app.kubernetes.io/name: minio
 spec:
@@ -103,7 +103,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: minio-ingress
-  namespace: kubeai-system
+  namespace: llama-box-system
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
 spec:

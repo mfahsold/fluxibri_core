@@ -3,6 +3,3 @@ kind: Kustomization
 resources:
   - pvc.yaml
   - comfyui.yaml
-  - comfyui-ingress.yaml
-  - keda-comfyui-scaler.yaml
-  - keda-comfyui-cpu-scaler.yaml

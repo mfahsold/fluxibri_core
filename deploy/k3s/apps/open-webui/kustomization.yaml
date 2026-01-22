@@ -6,7 +6,7 @@ resources:
   - ingress-openwebui.yaml
   - pvc.yaml
 
-namespace: kubeai-system
+namespace: llama-box-system
 
 commonLabels:
   app.kubernetes.io/part-of: fluxibri-v2
