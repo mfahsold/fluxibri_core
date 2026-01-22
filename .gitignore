@@ -259,3 +259,5 @@ scripts/test/check_llama_env
 /test_*.py
 *.iso
 SHA256SUMS
+# Local artifacts produced by dev/preview runs
+artifacts/
