@@ -195,6 +195,22 @@ dev-stabilize:
 	@echo "▶ dev-stabilize: mirror critical images, apply DEV overlay, run smoke"
 	@./scripts/ci/dev-stabilize.sh
 
+.PHONY: montage-preview
+montage-preview: ## Canonical developer preview flow for montage-ai (multi-arch check → mirror → deploy DEV overlay → smoke + collect)
+	@echo "▶ montage-preview: canonical preview flow"
+	@set -eu;
+	: ${TAG:=$(shell git rev-parse --short HEAD)};
+	IMAGE=${REGISTRY_DNS:-registry.registry.svc.cluster.local:5000}/montage-ai:${TAG};
+	echo "1/5: check image manifest for multi-arch: $$IMAGE";
+	bash scripts/ops/check-image-multiarch.sh "$$IMAGE" || echo "image appears single-arch";
+	echo "2/5: (optional) mirror image to internal registry for cluster pulls";
+	bash scripts/ops/mirror-multiarch.sh "$$IMAGE" || true;
+	echo "3/5: apply DEV overlay + dev-stabilize";
+	./scripts/ci/dev-stabilize.sh BASE_IMAGE="$$IMAGE" || true;
+	echo "4/5: run smoke + collect metrics (10 runs, default)";
+	./scripts/ci/preview-benchmark.sh BASE=http://127.0.0.1:8080 RUNS=10 --collect-metrics --output ./artifacts/montage-preview-$(shell date -u +%Y%m%dT%H%M%SZ) || true;
+	echo "5/5: artifacts in ./artifacts/ (attach to PR/Issue)";
+
 kustomize-build-prod:
 	@$(ENSURE_KUSTOMIZE_TOOLS)
 	@echo "▶ $(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/prod"
