@@ -105,7 +105,7 @@ deploy/k3s/security/
 
 **Location:** `pod-security-standards.yaml`
 
-**Applies to:** All 9 namespaces (default, kube-system, logging, monitoring, exo, mcp, registry, apps, montage-ai)
+**Applies to:** All 8 namespaces (default, kube-system, logging, monitoring, exo, mcp, registry, apps)
 
 **Policy:** `restricted` (blocks privileged containers, root, host networking, etc.)
 
@@ -135,7 +135,6 @@ metadata:
 | mcp | 10% | 8.3 | 11 GB |
 | registry | 5% | 4.15 | 5.5 GB |
 | apps | 10% | 8.3 | 11 GB |
-| montage-ai | 5% | 4.15 | 5.5 GB |
 
 **Limit Ranges Example:**
 ```yaml

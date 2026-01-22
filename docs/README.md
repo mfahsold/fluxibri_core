@@ -28,7 +28,7 @@ The navigation and full content live in `docs/index.md`. Historical versions wer
 ### "I Need to Deploy Something"
 
 - **[Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)** - Expose services (30-second fix)
-- **[Montage-AI Setup](2_how-to/networking/Montage_AI_Ingress_Setup.md)** - Copy-paste deployment example
+- **[Traefik Ingress](2_how-to/networking/Traefik_Ingress_Quick_Start.md)** - Expose services publicly
 - **[Container Registry Guide](2_how-to/setup/Private_Registry_Configuration.md)** - Push/pull images
 
 ### "I Need Energy Monitoring"
@@ -64,7 +64,7 @@ We organize docs into **6 types** for clarity:
 #### Networking & Ingress
 
 - [Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md) ⭐ Copy-paste templates
-- [Montage-AI Ingress Setup](2_how-to/networking/Montage_AI_Ingress_Setup.md) ⭐ Live example
+- [Traefik Ingress](2_how-to/networking/Traefik_Ingress_Quick_Start.md) ⭐ Live example
 
 #### Setup & Configuration
 

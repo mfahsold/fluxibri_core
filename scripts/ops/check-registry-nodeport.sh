@@ -30,5 +30,5 @@ Workarounds:
 - To mirror images from within cluster (works around host networking issues):
     kubectl -n registry run --rm -i --restart=Never mirror --image=quay.io/skopeo/stable -- /bin/sh -c "skopeo copy --all docker://SOURCE docker://DEST"
 
-See: deploy/k3s/config-global.yaml and docs/2_how-to/deploy/montage-developer-quickstart.md
+See: deploy/k3s/config-global.yaml and docs/2_how-to/dev/Developer_Quickstart.md
 EOF

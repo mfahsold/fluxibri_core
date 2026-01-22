@@ -86,7 +86,7 @@ check "python3 installed" "command -v python3" || true
 
 # Namespaces
 section "Project Namespaces"
-for ns in ci montage-ai monitoring registry; do
+for ns in ci pxltshirt monitoring registry; do
     check "Namespace $ns exists" "kubectl get ns $ns"
 done
 

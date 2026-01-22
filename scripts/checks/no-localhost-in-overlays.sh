@@ -17,7 +17,7 @@ done < <(git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' || true)
 
 if [ "$FOUND" -eq 1 ]; then
   echo "ERROR: 'localhost:5000' must not be used in non-dev overlays. Use registry.registry.svc.cluster.local:5000 or \
-  set REGISTRY in your environment. See docs/2_how-to/deploy/montage-developer-quickstart.md"
+  set REGISTRY in your environment. See docs/2_how-to/dev/Developer_Quickstart.md"
   exit 1
 fi
 

@@ -1,66 +1,3 @@
----
-title: "1) Exo warnings/errors"
-updated: 2026-01-09
----
-
-## Exo Prewarm (Reduce Cold Starts)
-
-- Purpose: Ensure at least one serving instance per model so OpenAI-compatible calls don’t return 404 on first request.
-- Apply once (idempotent):
-
-```bash
-kubectl apply -f deploy/k3s/llama-box/ (pre-warm job)
-kubectl -n kubeai-system logs job/exo-prewarm -f
-```
-
-- Adjust models by editing `deploy/k3s/llama-box/ (pre-warm job)` env `MODELS`.
-- For self-signed TLS over ingress, prefer internal ClusterIP `exo-api.kubeai-system` as used in the job.
-
-Tip: For CI smoke tests, use `scripts/exo-smoke.sh` to list models and run a tiny chat with retries.
-
-## Logging & Troubleshooting (SOTA)
-
-- Traefik JSON access logs are enabled; sensitive headers are redacted. Correlate requests by host/path/status and `X-Request-Id` when present.
-- Central logs are shipped to Loki via Promtail with CRI normalization. Exo logs enrich labels with `level` and (when present) `model_id`.
-
-Example LogQL (Grafana → Explore → Loki):
-
-```logql
-# 1) Exo warnings/errors
-{namespace="kubeai-system", app="exo"} |= "WARNING" or |= "ERROR"
-
-# 2) No-instance errors
-{namespace="kubeai-system", app="exo"} |= "No instance found"
-
-# 3) Filter by extracted model_id
-{namespace="kubeai-system", app="exo", model_id!=""}
-
-# 4) Traefik requests to Exo ingress (JSON fields available)
-{namespace="kube-system", container="traefik"} | json | request_host="exo.fluxibri.lan"
-
-# 5) 4xx on chat completions
-{namespace="kube-system", container="traefik"} | json | request_host="exo.fluxibri.lan" | status >= 400 and path=~"/v1/chat/completions"
-```
-
-Operational Hints:
-- Prefer in-cluster Service `exo-api.kubeai-system` for automation to bypass self-signed TLS.
-- Use the prewarm Job to eliminate first-call 404s, especially for larger models.
-
----
-title: "External Application Integration Guide"
-summary: "Best practices for integrating external applications into Fluxibri cluster"
-updated: 2026-01-06
----
-
-# External Application Integration Guide
-
-## Overview
-
-This guide documents **SOTA 2026 patterns** for integrating external applications (customer projects, partner apps, third-party services) into the Fluxibri K3s cluster.
-
-**Key Principle:** Non-invasive integration - external teams maintain full control of their manifests.
-
----
 
 ## 🎯 Integration Pattern (Kustomize Patches)
 
@@ -251,23 +188,23 @@ make deploy
 
 ---
 
-## 📖 Real-World Example: Montage-AI
+## 📖 Real-World Example: Project-X
 
 ### Issue Discovered
 
-Montage-AI deployment used wrong registry:
+Project-X deployment used a hardcoded external registry from a developer's machine:
 ```yaml
-# montage-ai/deployment.yaml (upstream)
-image: 192.168.1.16:30500/montage-ai:latest  # Wrong!
+# project-x/deployment.yaml (upstream)
+image: 192.168.1.16:30500/project-x:latest  # Wrong!
 ```
 
 ### Solution Implemented
 
 ```yaml
-# montage-ai/kustomization.yaml
+# project-x/kustomization.yaml
 images:
-  - name: 192.168.1.16:30500/montage-ai  # Match upstream wrong URL
-    newName: registry.registry.svc.cluster.local:5000/montage-ai  # Cluster standard
+  - name: 192.168.1.16:30500/project-x  # Match upstream wrong URL
+    newName: registry.registry.svc.cluster.local:5000/project-x  # Cluster standard
     newTag: latest
 
 patchesStrategicMerge:
@@ -275,17 +212,17 @@ patchesStrategicMerge:
 ```
 
 ```yaml
-# montage-ai/patches/fix-registry-url.yaml
+# project-x/patches/fix-registry-url.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: montage-ai-web
+  name: project-x-web
 spec:
   template:
     spec:
       containers:
-      - name: montage-ai
-        image: registry.registry.svc.cluster.local:5000/montage-ai:latest
+      - name: project-x
+        image: registry.registry.svc.cluster.local:5000/project-x:latest
         imagePullPolicy: IfNotPresent
 ```
 
@@ -298,7 +235,7 @@ Created `FLUXIBRI_INTEGRATION_FEEDBACK.md`:
 - Alternative approaches (environment variables, Kustomize overlays)
 - Testing instructions
 
-**Result:** Deployment works, montage-ai team can update freely, no conflicts.
+**Result:** Deployment works, Project-X team can update freely, no conflicts.
 
 ---
 
@@ -368,8 +305,7 @@ kubectl get deploy -n external-app external-app -o yaml | grep -A 10 "labels:"
 - **Kustomize Docs:** https://kubectl.docs.kubernetes.io/references/kustomize/
 - **Strategic Merge Patches:** https://kubectl.docs.kubernetes.io/references/kustomize/patches/
 - **Fluxibri Config:** `deploy/k3s/config-global.yaml`
-- **Example Implementation:** `deploy/k3s/montage-ai/`
-- **Feedback Template:** `deploy/k3s/montage-ai/FLUXIBRI_INTEGRATION_FEEDBACK.md`
+- **Example Implementation:** `customer-projects/pxltshirt/`
 - **AGENTS.md:** § External Integration Pattern
 
 ---

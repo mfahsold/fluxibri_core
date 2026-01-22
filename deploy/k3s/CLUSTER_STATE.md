@@ -41,7 +41,6 @@ kubectl get pods -n llama-box-system
 
 ## Storage
 - **Default SC:** `local-path`
-- **Quota (montage-ai):** 1.5TiB / 16 PVCs (Ready for distributed rollout)
 - **codeai Node:** `/var/lib/rancher/k3s/storage` -> `/mnt/local-ssd1/k3s-storage` (2TB SSD)
 
 ## LLM Inference Stack

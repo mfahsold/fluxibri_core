@@ -24,7 +24,7 @@ registry:
   # Common image prefixes (DRY - use these everywhere)
   images:
     exo: "registry.registry.svc.cluster.local:5000/exo"
-    montage: "registry.registry.svc.cluster.local:5000/montage-ai"
+    project: "registry.registry.svc.cluster.local:5000/pxltshirt"
     axera: "registry.registry.svc.cluster.local:5000/fluxibri-axera-worker"
     comfyui: "registry.registry.svc.cluster.local:5000/comfyui"
     n8n: "registry.registry.svc.cluster.local:5000/n8n"

@@ -31,7 +31,7 @@ redirect: ../../DEVELOPER_QUICKSTART.md
 # Examples:
 ./scripts/deploy.sh birefnet cpu      # Build + push BiRefNet
 ./scripts/deploy.sh llama-cpp         # Build + push llama.cpp
-./scripts/deploy.sh montage-ai        # Build + push + deploy
+./scripts/deploy.sh pxltshirt        # Build + push + deploy
 ```
 
 ---

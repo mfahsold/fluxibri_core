@@ -253,7 +253,7 @@ Options:
 Examples:
   $(basename "$0") birefnet cpu        # Build CPU variant
   $(basename "$0") llama-cpp --build   # Build only
-  $(basename "$0") montage-ai --apply  # Deploy only
+  $(basename "$0") pxltshirt --apply  # Deploy only
 
 Available services:
 EOF

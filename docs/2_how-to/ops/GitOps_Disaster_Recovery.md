@@ -59,7 +59,7 @@ kubectl apply -f /backups/secrets-20260106.yaml
 # Rebuild all images from Git
 cd /home/codeai/fluxibri_core
 bash scripts/build-example-multiarch.sh exo latest
-bash scripts/build-example-multiarch.sh montage-ai v2.0.0
+bash scripts/build-example-multiarch.sh pxltshirt v2.0.0
 ```
 
 **Option B: Backup Registry PVC**
@@ -169,7 +169,7 @@ cd /home/codeai/fluxibri_core
 
 # Rebuild critical images
 bash scripts/build-example-multiarch.sh exo v2.0.0
-bash scripts/build-example-multiarch.sh montage-ai v2.0.0
+bash scripts/build-example-multiarch.sh pxltshirt v2.0.0
 
 # Verify images in registry
 curl http://registry.registry.svc.cluster.local:5000/v2/_catalog

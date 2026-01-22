@@ -119,8 +119,7 @@ The deploy script:
 - Pushes to cluster registry
 - Applies k8s manifests (if present)
 
-### Montage — canonical preview (one-liner)
-- Quick check: `make montage-preview TAG=<git-sha>` — runs the repo preflight, multi-arch check, optional mirror, applies the `dev` overlay, runs smoke and saves artifacts. See `docs/2_how-to/deploy/montage-developer-quickstart.md` for full runbook.
+### Preview — canonical one-liner
 
 # Why use it
 - Enforces the DRY/registry policy and produces artifacts (timings, prober metrics, pod logs) suitable for PR review. The reusable GH workflow lets app teams call the exact same flow from their CI.

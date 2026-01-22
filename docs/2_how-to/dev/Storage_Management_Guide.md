@@ -16,7 +16,6 @@ updated: 2026-01-11
 | `nfs-client` | k8s-sigs.io/nfs-subdir-external-provisioner | Shared NFS storage | RWX | <NFS_SERVER_IP>:/mnt/nfs-models |
 | `nfs-exo` | k8s-sigs.io/nfs-subdir-external-provisioner | Exo model storage | RWX | <CONTROL_PLANE_IP>:/mnt/nfs-exo-models |
 | `local-ssd1` | kubernetes.io/no-provisioner | SSD storage on GPU nodes | RWO | Node-local SSD |
-| `montage-local` | kubernetes.io/no-provisioner | Local SSD for montage-ai | RWO | Node-local SSD |
 
 ## Usage Guidelines
 
@@ -44,8 +43,7 @@ updated: 2026-01-11
 - Temporary model caches for inference
 - Fast local storage for compute-intensive workloads
 
-**`montage-local`:**
-- Dedicated storage for montage-ai workloads
+- Dedicated storage for local-ssd workloads
 - Local SSD access for performance-critical operations
 
 ## PVC Templates (DRY)
@@ -116,7 +114,6 @@ ssh <user>@<CONTROL_PLANE_IP> "df -h /mnt/nfs-exo-models"
 ### Performance Considerations
 - Use `nfs-client` for shared data, `local-path` for temporary files
 - Reserve `nfs-exo` for Exo inference workloads
-- Use SSD classes (`local-ssd1`, `montage-local`) for performance-critical workloads
 
 ### Capacity Planning
 - Monitor NFS server disk usage regularly
