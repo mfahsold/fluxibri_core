@@ -92,7 +92,7 @@ A single `./scripts/deploy.sh` command that:
 # Examples:
 ./scripts/deploy.sh birefnet cpu     # Build + push BiRefNet CPU
 ./scripts/deploy.sh llama-cpp        # Build + push llama.cpp
-./scripts/deploy.sh montage-ai       # Build + push + deploy
+./scripts/deploy.sh pxltshirt       # Build + push + deploy
 ```
 
 ---

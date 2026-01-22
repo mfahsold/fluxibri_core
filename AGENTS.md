@@ -184,7 +184,7 @@ env:
 
 ### 6. External Integration Pattern (SOTA 2026)
 
-When integrating external projects (e.g., montage-ai, customer apps):
+When integrating external projects (e.g., customer apps):
 
 **Pattern: Non-Invasive Kustomize Patches**
 ```yaml
@@ -203,7 +203,7 @@ patchesStrategicMerge:
 - ✅ Cluster-specific fixes applied at deploy time
 - ✅ No merge conflicts on updates
 
-**See:** `deploy/k3s/montage-ai/` for reference implementation
+**See:** `customer-projects/` for reference implementation
 
 ---
 
@@ -273,7 +273,6 @@ Support Services:
   Host Baseline   → DaemonSet (resource monitoring on all 7 nodes)
 
 Customer Projects:
-  Montage-ai      → Customer deployment (montage-ai namespace)
   pxltshirt       → Customer deployment (pxltshirt namespace)
 ```
 
@@ -296,7 +295,7 @@ Customer Projects:
 
 - **Cluster footprint:** ~88 pods (full stack: registry, coredns, MCP servers, monitoring, kepler)
 - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers)
-- **Namespaces:** 13 total (default, kube-system, registry, search, montage-ai, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
+- **Namespaces:** 12 total (default, kube-system, registry, search, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
 - **Storage:** All nodes healthy, control-plane at ~62% disk usage
 - **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
 - **Observability:** Prometheus Operator + Grafana + Kepler deployed (monitoring stack operational)

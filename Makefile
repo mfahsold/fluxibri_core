@@ -195,25 +195,6 @@ dev-stabilize:
 	@echo "▶ dev-stabilize: mirror critical images, apply DEV overlay, run smoke"
 	@./scripts/ci/dev-stabilize.sh
 
-.PHONY: montage-preview
-montage-preview: ## Canonical developer preview flow for montage-ai (multi-arch check → mirror → deploy DEV overlay → smoke + collect)
-	@echo "▶ montage-preview: canonical preview flow"
-	@set -eu;
-	: ${TAG:=$(shell git rev-parse --short HEAD)};
-	IMAGE=${REGISTRY_DNS:-registry.registry.svc.cluster.local:5000}/montage-ai:${TAG};
-	# preflight: ensure no 'localhost:5000' leaked into non-dev overlays for changed files
-	@echo "0/5: check repo for localhost registry in non-dev overlays";
-	@if [ -x ./scripts/checks/no-localhost-in-overlays.sh ]; then ./scripts/checks/no-localhost-in-overlays.sh; else bash ./scripts/checks/no-localhost-in-overlays.sh; fi;
-	echo "1/5: check image manifest for multi-arch: $$IMAGE";
-	bash scripts/ops/check-image-multiarch.sh "$$IMAGE" || echo "image appears single-arch";
-	echo "2/5: (optional) mirror image to internal registry for cluster pulls";
-	bash scripts/ops/mirror-multiarch.sh "$$IMAGE" || true;
-	echo "3/5: apply DEV overlay + dev-stabilize";
-	./scripts/ci/dev-stabilize.sh BASE_IMAGE="$$IMAGE" || true;
-	echo "4/5: run smoke + collect metrics (10 runs, default)";
-	./scripts/ci/preview-benchmark.sh BASE=http://127.0.0.1:8080 RUNS=10 --collect-metrics --output ./artifacts/montage-preview-$(shell date -u +%Y%m%dT%H%M%SZ) || true;
-	echo "5/5: artifacts in ./artifacts/ (attach to PR/Issue)";
-
 .PHONY: check-no-localhost-registries
 check-no-localhost-registries: ## Fail if 'localhost:5000' appears in non-dev deploy overlays (preflight for CI/local runs)
 	@echo "▶ check-no-localhost-registries"
@@ -818,7 +799,7 @@ docs-all-formats: docs-feature-matrix docs-feature-matrix-html docs-feature-matr
 #   make deploy SERVICE=birefnet VARIANT=cpu
 #   make deploy SERVICE=llama-cpp
 #   make deploy-build SERVICE=birefnet VARIANT=cpu   # build only
-#   make deploy-apply SERVICE=montage-ai             # deploy only
+#   make deploy-apply SERVICE=pxltshirt             # deploy only
 
 .PHONY: deploy deploy-build deploy-apply deploy-list
 

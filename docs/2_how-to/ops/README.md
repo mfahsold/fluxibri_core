@@ -142,9 +142,6 @@ kubectl get pods -A -o jsonpath='{.items[*].spec.containers[*].image}' | tr ' ' 
 ### "Expose a service publicly (Traefik ingress)"
 → [Traefik Ingress Quick Start](../networking/Traefik_Ingress_Quick_Start.md)
 
-### "Setup DNS + HTTPS for a service"
-→ [Montage-AI Ingress Setup](../networking/Montage_AI_Ingress_Setup.md) - Live example
-
 ### "Check Ingress status"
 ```bash
 kubectl get ingress -A

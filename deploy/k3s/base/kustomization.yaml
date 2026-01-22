@@ -41,10 +41,6 @@ images:
   - name: exo
     newName: registry.registry.svc.cluster.local:5000/exo
     newTag: latest
-  
-  - name: montage-ai
-    newName: registry.registry.svc.cluster.local:5000/montage-ai
-    newTag: latest
 
 # =============================================================================
 # ConfigMap Generator (KISS - generate from files/literals)

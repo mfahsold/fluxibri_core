@@ -385,8 +385,7 @@ build-setup: ## Setup distributed buildkit
 # Monitoring & Observability
 # ==============================================================================
 
-# Generic, DRY wrappers used by developer tooling. Prefer service-specific targets
-# (e.g. montage-ai-status, montage-ai-logs). These wrappers will call the
+# Generic, DRY wrappers used by developer tooling. These wrappers will call the
 # service-specific target if present, otherwise fall back to sensible kubectl
 # defaults. This keeps behavior consistent and avoids duplicating rollout/log
 # logic across scripts.
@@ -449,31 +448,6 @@ info: ## Show cluster information
 
 docs: ## Open documentation in browser
 	@xdg-open ../../docs/index.md 2>/dev/null || open ../../docs/index.md 2>/dev/null || echo "Docs: ../../docs/index.md"
-
-# ==============================================================================
-# Montage-AI (Hardware-Accelerated Video Processing)
-# ==============================================================================
-
-deploy-montage-ai: predeploy ## Deploy Montage-AI with Intel QSV support
-	@echo "${GREEN}Deploying Montage-AI (Intel QSV enabled)...${RESET}"
-	@$(KUSTOMIZE) ./montage-ai/
-	@echo "${GREEN}Waiting for deployment to be ready...${RESET}"
-	@$(KUBECTL) rollout status deployment/montage-ai-web -n montage-ai --timeout=3m || true
-	@echo "${GREEN}✓ Montage-AI deployed${RESET}"
-
-montage-ai-status: ## Check Montage-AI deployment status
-	@echo "${CYAN}Montage-AI Status${RESET}"
-	@$(KUBECTL) get pods -n montage-ai -l app.kubernetes.io/name=montage-ai -o wide
-	@echo ""
-	@echo "${YELLOW}Hardware Acceleration:${RESET}"
-	@$(KUBECTL) exec -n montage-ai deployment/montage-ai-web -- vainfo 2>/dev/null | head -10 || echo "  (vainfo not available or pod not ready)"
-
-montage-ai-logs: ## Stream Montage-AI logs
-	@$(KUBECTL) logs -n montage-ai -l app.kubernetes.io/name=montage-ai --tail=100 -f
-
-montage-ai-hw-check: ## Run hardware acceleration check in Montage-AI pod
-	@echo "${GREEN}Running hardware acceleration check...${RESET}"
-	@$(KUBECTL) exec -n montage-ai deployment/montage-ai-web -- ./montage-ai.sh check-hw --verbose || echo "${YELLOW}Pod not ready or check failed${RESET}"
 
 # ==============================================================================
 # MCP Servers (Anthropic Official)

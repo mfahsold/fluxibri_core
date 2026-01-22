@@ -11,7 +11,7 @@ Quick guide for new developers to get started with the Fluxibri stack.
 # Examples:
 ./scripts/deploy.sh birefnet cpu      # Build + push BiRefNet CPU
 ./scripts/deploy.sh llama-cpp         # Build + push llama.cpp
-./scripts/deploy.sh montage-ai        # Build + push + deploy Montage-AI
+./scripts/deploy.sh pxltshirt        # Build + push + deploy Example Application
 
 # Via Makefile:
 make deploy SERVICE=birefnet VARIANT=cpu
@@ -146,7 +146,7 @@ The deploy script:
 
 ```bash
 # Full deploy (build + push + apply k8s manifests)
-./scripts/deploy.sh montage-ai
+./scripts/deploy.sh pxltshirt
 
 # Build only - useful for image services without k8s manifests
 ./scripts/deploy.sh birefnet cpu --build

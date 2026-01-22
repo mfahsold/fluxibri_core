@@ -23,7 +23,6 @@ updated: 2026-01-09
 
 ### Networking
 - [Traefik Ingress](networking/Traefik_Ingress_Quick_Start.md)
-- [Montage-AI Setup](networking/Montage_AI_Ingress_Setup.md)
 - [DNS Configuration](setup/DNS_Configuration_Guide.md)
 
 ### Development
