@@ -42,6 +42,10 @@ docker compose -f docker-compose.registry.yml up -d
 curl http://localhost:5000/v2/_catalog
 ```
 
+⚠️ CI policy: `localhost:5000` is allowed for local-only docs/recipes and for `deploy/k3s/overlays/dev` only. Any change that adds `localhost:5000` to non‑dev overlays will be rejected by CI — run `make check-no-localhost-registries` locally before pushing.
+
+If you see ImagePullBackOff on worker nodes, prefer pushing to the cluster registry (`registry.registry.svc.cluster.local:5000`) or use the port-forward fallback shown below.
+
 ### 4. Configure Buildx for Multi-Arch
 ```bash
 # Create buildx builder with network=host (required for pushing to localhost:5000)

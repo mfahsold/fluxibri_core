@@ -86,6 +86,11 @@ Build an optimized local cluster for AI inference and applications with:
 - **Deployments:** Base templates + Kustomize overlays, not duplicate YAMLs
 - **Registry:** Reference `config-global.yaml`, never hardcode `registry.registry.svc.cluster.local:5000`
 
+**DRY enforcement (agents & reviewers):**
+- Agents **must** prefer references over copies and point to the single source of truth (SST) when available. If a PR introduces duplication, the PR must either extract the SST or include a short justification plus a TODO to consolidate (maintainers will not accept long-term duplication).
+- CI enforcements: `check-no-hardcoded-registries.yml` (registry/IPs) and `check-doc-duplicates` (heuristic) will flag common DRY violations; reviewers must verify SST updates for non-trivial changes.
+- Agent behaviour: when asked to create or modify code/docs, agents should search for existing canonical location(s) and update them instead of creating copies; if none exists, agents should create an SST and add a doc note pointing to it.
+
 ### 2. KISS - Simplicity First
 - **Makefile:** Single entry point for all operations (`deploy/k3s/Makefile`)
 - **Kustomize:** Use overlays, not duplicated YAMLs

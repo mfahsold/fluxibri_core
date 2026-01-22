@@ -16,6 +16,7 @@ Describe the change and the image/tag being promoted:
 - [ ] Smoke: p50 < 8s, p95 < 30s (attach `summary.txt` from `preview-benchmark`).
 - [ ] Update `docs/for-montage-ai/preview-slo-canonical.md` if SLOs changed.
 - [ ] CI: `check-multiarch.yml` and `check-no-hardcoded-registries.yml` green.
+- [ ] CI preflight: no non‑dev overlays reference `localhost:5000` (run `make check-no-localhost-registries` locally).
 - [ ] Request review from `@montage-ai` team and `@infra-maintainers` (CODEOWNERS).
 
 ### Notes for reviewers

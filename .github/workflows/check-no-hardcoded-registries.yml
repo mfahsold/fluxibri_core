@@ -25,3 +25,9 @@ jobs:
             echo "Hardcoded registry or IPs found in overlays. Use kustomize images or ${REGISTRY_URL} from deploy/k3s/config-global.yaml"
             exit 1
           fi
+
+      - name: Check for 'localhost:5000' in non-dev overlays
+        run: |
+          # The dedicated script ignores files under deploy/k3s/overlays/dev
+          chmod +x ./scripts/checks/no-localhost-in-overlays.sh || true
+          ./scripts/checks/no-localhost-in-overlays.sh

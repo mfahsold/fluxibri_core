@@ -41,11 +41,14 @@ What the workflow does (short)
 - Runs `preview-benchmark.sh --collect-metrics` and uploads artifacts.
 
 Developer expectations
+
 - Always publish a multi‑arch image for preview tags (buildx + push).
 - Add `montage_time_to_preview_seconds_bucket` histogram in the app; infra prober is a temporary fallback.
+- CI now rejects `localhost:5000` in *non‑dev* overlays — keep `localhost:5000` **only** for local-only docs/recipes or the `deploy/k3s/overlays/dev` overlay.
 - Attach artifacts from `./artifacts/montage-preview-*` to the PR and reference the SLO checks in the PR description.
 
 Troubleshooting
+
 - If the app fails on ARM: run `./scripts/ops/check-image-multiarch.sh <image>` locally and inspect manifest.
 - If prober shows 5xx or 404: check `kubectl -n montage-ai get pods` and `kubectl -n montage-ai logs`.
 

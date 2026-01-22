@@ -201,6 +201,9 @@ montage-preview: ## Canonical developer preview flow for montage-ai (multi-arch 
 	@set -eu;
 	: ${TAG:=$(shell git rev-parse --short HEAD)};
 	IMAGE=${REGISTRY_DNS:-registry.registry.svc.cluster.local:5000}/montage-ai:${TAG};
+	# preflight: ensure no 'localhost:5000' leaked into non-dev overlays for changed files
+	@echo "0/5: check repo for localhost registry in non-dev overlays";
+	@if [ -x ./scripts/checks/no-localhost-in-overlays.sh ]; then ./scripts/checks/no-localhost-in-overlays.sh; else bash ./scripts/checks/no-localhost-in-overlays.sh; fi;
 	echo "1/5: check image manifest for multi-arch: $$IMAGE";
 	bash scripts/ops/check-image-multiarch.sh "$$IMAGE" || echo "image appears single-arch";
 	echo "2/5: (optional) mirror image to internal registry for cluster pulls";
@@ -210,6 +213,11 @@ montage-preview: ## Canonical developer preview flow for montage-ai (multi-arch 
 	echo "4/5: run smoke + collect metrics (10 runs, default)";
 	./scripts/ci/preview-benchmark.sh BASE=http://127.0.0.1:8080 RUNS=10 --collect-metrics --output ./artifacts/montage-preview-$(shell date -u +%Y%m%dT%H%M%SZ) || true;
 	echo "5/5: artifacts in ./artifacts/ (attach to PR/Issue)";
+
+.PHONY: check-no-localhost-registries
+check-no-localhost-registries: ## Fail if 'localhost:5000' appears in non-dev deploy overlays (preflight for CI/local runs)
+	@echo "▶ check-no-localhost-registries"
+	@bash ./scripts/checks/no-localhost-in-overlays.sh
 
 kustomize-build-prod:
 	@$(ENSURE_KUSTOMIZE_TOOLS)

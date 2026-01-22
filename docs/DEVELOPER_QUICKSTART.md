@@ -76,6 +76,19 @@ The `dev-setup` target:
 make dev-check
 ```
 
+Preflight checks
+
+- Run `make check-no-localhost-registries` to validate overlays changed in your branch do not reference `localhost:5000` outside the `dev` overlay. This same check runs in CI and will fail the PR if violated.
+- Quick fix: to find offending files run `git grep -n "localhost:5000" $(git diff --name-only origin/main...HEAD)` and move any non‑dev usages into `deploy/k3s/overlays/dev` or replace them with `registry.registry.svc.cluster.local:5000`.
+
+Example (port-forward fallback for local-only pushes):
+
+```bash
+# when NodePort is unreliable, push via port-forward
+kubectl -n registry port-forward svc/registry 5000:5000 &
+docker buildx build --push -t localhost:5000/myapp:dev .
+```
+
 Expected output when correctly configured:
 ```
 Fluxibri Build Environment Check

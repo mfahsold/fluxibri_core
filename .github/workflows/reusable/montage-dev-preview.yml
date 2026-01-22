@@ -46,6 +46,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: "Check: no localhost registry in non-dev overlays"
+        run: |
+          # ensure the repo check script is executable
+          chmod +x ./scripts/checks/no-localhost-in-overlays.sh || true
+          ./scripts/checks/no-localhost-in-overlays.sh
+
       - name: Set up QEMU and Docker Buildx
         uses: docker/setup-buildx-action@v2
 

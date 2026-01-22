@@ -23,6 +23,7 @@ applyTo: "**/*.{go,py,sh}"
 
 - No hardcoded IPs/ports/credentials — use centralized config (see AGENTS.md).
 - Use Viper for configuration (`config.LoadAll()` then `viper.Get*()`); never `os.Getenv()`.
+- **DRY requirement (agents):** search for an existing canonical location before creating new files or duplicating docs/configs. Prefer references to a single source of truth — see `.clinerules/DRY_GUIDELINES.md`.
 - Follow `.clinerules/*` for coding & tests (table-driven, `t.Parallel()` where safe).
 
 ## Current LLM Stack (January 2026)
