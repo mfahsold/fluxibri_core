@@ -249,20 +249,24 @@ scan-localhost: ## Scan current branch (vs origin/main) for non-dev localhost:50
 
 fix-localhost: ## Replace non-dev localhost:5000 -> ${REGISTRY:-registry.registry.svc.cluster.local:5000} in changed deploy/k3s files and commit (single-dev helper)
 	@echo "▶ fix-localhost: applying safe replacements to changed deploy/k3s files (excludes overlays/dev)";
-	@set -e; \
-	for f in $$(git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' || true); do \
-		case "$$f" in \*/overlays/dev/*) echo "skipping dev overlay: $$f" ;; \*) \
-			echo "patching: $$f"; sed -n '1,3p' $$f >/dev/null 2>&1 || true; \
-			sed -E "s#localhost:5000#${REGISTRY:-registry.registry.svc.cluster.local:5000}#g" "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f"; \
-			git add "$$f"; \
-		;; esac; \
-	done; \
-	@if git diff --cached --name-only | grep -q '^deploy/k3s/'; then \
-		git commit -m "fix(registry): replace non-dev localhost:5000 with REGISTRY placeholder" || true; \
-		echo "Committed replacements; review and push when ready."; \
-	else \
-		echo "No changes to commit."; \
-	fi
+	@bash -lc '\
+set -euo pipefail; \
+CHANGED=$$(git diff --name-only origin/main...HEAD | grep "^deploy/k3s/" || true); \
+if [ -z "$$CHANGED" ]; then echo "No changed deploy/k3s files in this branch."; exit 0; fi; \
+for f in $$CHANGED; do \
+  if printf "%s" "$$f" | grep -q "/overlays/dev/"; then \
+    echo "skipping dev overlay: $$f"; continue; \
+  fi; \
+  echo "patching: $$f"; \
+  sed -E "s#localhost:5000#${REGISTRY:-registry.registry.svc.cluster.local:5000}#g" "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f"; \
+  git add "$$f"; \
+done; \
+if git diff --cached --name-only | grep -q '^deploy/k3s/'; then \
+  git commit -m "fix(registry): replace non-dev localhost:5000 with REGISTRY placeholder" || true; \
+  echo "Committed replacements; review and push when ready."; \
+else \
+  echo "No changes to commit."; \
+fi'
 
 # -------------------------------
 # Developer Experience (Multi-Arch Builds)
