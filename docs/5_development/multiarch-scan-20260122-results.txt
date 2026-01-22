@@ -1,0 +1,36 @@
+Multi-arch scan (summary) — 2026-01-22
+
+How to reproduce:
+  grep -Rho "image:\s*\S\+" deploy/k3s | awk '{print $2}' | sort -u \
+    | xargs -n1 ./scripts/ops/check-image-multiarch.sh
+
+Key findings (operator-facing)
+- MISSING / action required:
+  - ghcr.io/mfahsold/montage-ai:main-5744b1f  <-- single-arch (amd64) — APP TEAM ACTION
+  - bitnami/kubectl:latest                    <-- manifest not found in registry (operator-only)
+
+- OK / mirrored or multi-arch present:
+  - registry.k8s.io/dns/k8s-dns-node-cache:1.23.1  (mirrored to internal registry)
+  - python:3.11-slim                                (mirrored)
+  - rancher/klipper-lb:v0.4.13                      (mirrored)
+  - most core infra images (prometheus/grafana/busybox/nginx) — multi-arch
+
+Immediate operator actions taken
+- Mirrored the DNS node-cache + python + klipper-lb into internal registry (localhost:5000).
+- Added DEV patch to use the mirrored `registry.k8s.io/dns/k8s-dns-node-cache:1.23.1`.
+- Short-term DEV mitigation: pinned `montage-ai-web` to `kubernetes.io/arch=amd64` (reversible).
+- Deployed an in-cluster prober + ServiceMonitor (DEV) to provide infra-level SLOs until app instrumentation arrives.
+
+Recommended next steps (who/what)
+- montage-ai (app): publish multi-arch manifests for release tags (buildx manifest push) OR provide an arm64 build; add histogram instrumentation for `montage_time_to_preview_seconds_bucket`.
+- infra: add `check-image-multiarch.sh` to app preflight CI and fail PRs that introduce single-arch images into overlays.
+- infra (ops): optionally automate mirroring of known-critical single-arch public images (policy decision).
+
+Attachments / artifacts
+- DEV patch: deploy/k3s/overlays/dev/patches/patch-nodelocaldns-image.yaml
+- Smoke artifacts: docs/for-montage-ai/artifacts/montage-preview-20260122/
+
+Raw scan (full output available on the runner): /tmp/multiarch-scan-full-*.txt
+
+
+

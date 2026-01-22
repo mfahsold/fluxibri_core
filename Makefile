@@ -190,6 +190,11 @@ kustomize-build-dev:
 	@echo "▶ $(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/dev"
 	@$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/dev
 
+.PHONY: dev-stabilize
+dev-stabilize:
+	@echo "▶ dev-stabilize: mirror critical images, apply DEV overlay, run smoke"
+	@./scripts/ci/dev-stabilize.sh
+
 kustomize-build-prod:
 	@$(ENSURE_KUSTOMIZE_TOOLS)
 	@echo "▶ $(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/prod"
