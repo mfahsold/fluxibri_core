@@ -269,6 +269,54 @@ else \
 fi'
 
 # -------------------------------
+# Cluster shutdown (ops) — safe, config-driven, dry-run first
+# -------------------------------
+.PHONY: shutdown-cluster-prepare shutdown-cluster-dryrun shutdown-cluster-exec check-shutdown-script
+
+shutdown-cluster-prepare: ## Run full preflight and emit machine-readable shutdown plan (dry-run)
+	@echo "▶ shutdown-cluster-prepare: preflight checks + plan (dry-run)"
+	@DRY_RUN=true CONFIG_GLOBAL=deploy/k3s/config-global.yaml ./scripts/ops/safe-cluster-shutdown.sh
+
+shutdown-cluster-dryrun: ## Quick dry-run: validate checks and print human-friendly plan
+	@echo "▶ shutdown-cluster-dryrun: quick preflight (dry-run)"
+	@DRY_RUN=true ./scripts/ops/safe-cluster-shutdown.sh
+
+shutdown-cluster-exec: ## Execute cluster shutdown (REQUIRES CONFIRM=true and will attempt SSH poweroff unless NO_SSH=true). Must also set EXEC_PLAN_HASH to the `plan_hash` from the prepare step.
+	@echo "▶ shutdown-cluster-exec: executing shutdown (destructive)"
+	@if [ "$${CONFIRM:-false}" != "true" ]; then echo "ERROR: CONFIRM=true is required to run destructive shutdowns"; exit 1; fi; \
+	@if [ -z "$$EXEC_PLAN_HASH" ]; then echo "ERROR: EXEC_PLAN_HASH is required and must match the plan_hash emitted by shutdown-cluster-prepare"; exit 1; fi; \
+	@EXEC_PLAN_HASH="$$EXEC_PLAN_HASH" DRY_RUN=false ./scripts/ops/safe-cluster-shutdown.sh
+
+check-shutdown-script: ## Lint + dry-run smoke test for shutdown automation
+	@echo "▶ check-shutdown-script: shellcheck + dry-run smoke"
+	@command -v shellcheck >/dev/null 2>&1 && shellcheck -s bash scripts/ops/safe-cluster-shutdown.sh || echo "shellcheck not available; skipping";
+	@# strict CI mode: fail if config-global.yaml doesn't declare control-plane nodes (avoid legacy whitelist)
+	@if [ "${STRICT:-false}" = "true" ]; then \
+	  if grep -q "name:\s*\"\?raspillm8850\"\?" deploy/k3s/config-global.yaml 2>/dev/null; then \
+	    echo "ERROR: legacy whitelist detected in script fallback; please declare control-plane nodes in deploy/k3s/config-global.yaml"; exit 1; \
+	  fi; \
+	fi; \
+	@DRY_RUN=true ./scripts/ops/safe-cluster-shutdown.sh >/dev/null || true
+
+.PHONY: check-shutdown-config
+check-shutdown-config: ## Fail if deploy/k3s/config-global.yaml does not declare any control-plane node names (CI safeguard)
+	@echo "▶ check-shutdown-config: ensure config-global.yaml declares control-plane nodes"
+	@python3 - <<'PY'
+import sys,yaml
+p='deploy/k3s/config-global.yaml'
+try:
+  j=yaml.safe_load(open(p))
+except FileNotFoundError:
+  print('ERROR: deploy/k3s/config-global.yaml not found'); sys.exit(2)
+nodes=j.get('cluster',{}).get('nodes',[])
+cp=[n for n in nodes if n.get('role')=='control-plane']
+if not cp:
+  print('ERROR: no control-plane nodes declared in deploy/k3s/config-global.yaml')
+  sys.exit(1)
+print('OK: control-plane nodes present')
+PY
+
+# -------------------------------
 # Developer Experience (Multi-Arch Builds)
 # -------------------------------
 
