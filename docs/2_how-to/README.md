@@ -27,7 +27,7 @@ updated: 2026-01-09
 
 ### Development
 - [DX Quick Reference](dev/DX_Quick_Reference.md)
-- [Developer Onboarding](dev/Developer_Onboarding.md)
+- [Environment Setup](dev/Environment_Setup.md)
 - [Git Workflow](dev/Git_Workflow_Reference.md)
 - [Multi-Arch Build Guide](dev/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md)
 

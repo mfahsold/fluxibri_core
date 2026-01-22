@@ -11,7 +11,7 @@ Fluxibri is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.
 ## Getting Started
 
 1. **Read the docs**: Start with [AGENTS.md](AGENTS.md) for architecture and workflows
-2. **Set up your environment**: Follow [Developer_One_Stop_Guide.md](docs/2_how-to/dev/Developer_One_Stop_Guide.md)
+2. **Set up your environment**: Follow [Developer_One_Stop_Guide.md](DEVELOPER_QUICKSTART.md)
 3. **Understand the codebase**: Review [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Development Setup

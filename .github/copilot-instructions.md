@@ -16,7 +16,7 @@ applyTo: "**/*.{go,py,sh}"
 ## Start here
 
 - Read `AGENTS.md` first (canonical architecture/workflows).
-- Use `docs/2_how-to/dev/Developer_One_Stop_Guide.md` for build/deploy workflow.
+- Use `DEVELOPER_QUICKSTART.md` for build/deploy workflow.
 - Common Make targets: `make test-quick`, `make test`, `make precommit`, `make deploy-core`.
 
 ## Quick context & principles
@@ -119,7 +119,7 @@ make precommit
 ## Useful refs & files
 
 - `AGENTS.md` — canonical agent & architecture guidance
-- `docs/2_how-to/dev/Developer_One_Stop_Guide.md` — simplified developer workflow
+- `DEVELOPER_QUICKSTART.md` — simplified developer workflow
 - `docs/3_reference/Service_Endpoints.md` — all service endpoints
 - `docs/3_reference/LLM_Inference_Stack_Guide.md` — LLM stack documentation
 - `.clinerules/` — code & test rules

@@ -70,6 +70,6 @@ export REDIS_URL=redis://$CONTROLLER_IP:6379/0
 
 ## Further Reading
 
-- [Developer Onboarding](../dev/Developer_Onboarding.md) - Complete setup
+- [Environment Setup](../dev/Environment_Setup.md) - Complete setup
 - [Environment Variables](../../3_reference/Environment_Variables_Complete.md) - All config options
 - [Distributed Cluster Quickstart](Distributed_Cluster_Quickstart.md) - Multi-node setup

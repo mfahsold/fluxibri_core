@@ -33,5 +33,5 @@ kubectl get nodes
 ```
 
 ## See also
-- [Developer Onboarding](../docs/2_how-to/dev/Developer_Onboarding.md)
+- [Environment Setup](../docs/2_how-to/dev/Environment_Setup.md)
 - [Cluster State](../deploy/k3s/CLUSTER_STATE.md)

@@ -35,13 +35,21 @@ BUILDKIT_CONFIG="${BUILDKIT_CONFIG:-$ROOT_DIR/buildkitd.toml}"
 detect_registry() {
     local registry=""
 
-    # Try NodePort on known cluster nodes
-    local nodes=(
-        "192.168.1.16"   # fluxibriserver (main)
-        "192.168.1.240"  # codeai
-        "192.168.1.157"  # esprimo
-        "192.168.1.237"  # thinkpad
-    )
+    # Try to detect via kubectl first, fallback to known cluster nodes if provided via env
+    local nodes=()
+    if [[ -n "${REGISTRY_HOSTS:-}" ]]; then
+        nodes+=(${REGISTRY_HOSTS//,/ })
+    fi
+
+    if command -v kubectl >/dev/null 2>&1 && kubectl cluster-info >/dev/null 2>&1; then
+        log "Detecting registry via nodes in cluster..."
+        local cluster_nodes
+        cluster_nodes=$(kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)
+        nodes+=($cluster_nodes)
+    fi
+
+    # Deduplicate nodes
+    nodes=($(echo "${nodes[@]}" | tr ' ' '\n' | sort -u | tr '\n' ' '))
 
     for node in "${nodes[@]}"; do
         if curl -s --max-time 2 "http://${node}:${REGISTRY_NODEPORT}/v2/_catalog" >/dev/null 2>&1; then
@@ -50,21 +58,10 @@ detect_registry() {
         fi
     done
 
-    # Fallback: try kubectl to get node IPs dynamically
-    if [[ -z "$registry" ]] && command -v kubectl &>/dev/null; then
-        local node_ips
-        node_ips=$(kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)
-        for ip in $node_ips; do
-            if curl -s --max-time 2 "http://${ip}:${REGISTRY_NODEPORT}/v2/_catalog" >/dev/null 2>&1; then
-                registry="${ip}:${REGISTRY_NODEPORT}"
-                break
-            fi
-        done
-    fi
-
     if [[ -z "$registry" ]]; then
         err "Could not detect registry. Ensure cluster is running and registry is accessible."
         err "Try: kubectl get svc -n registry"
+        err "Or set REGISTRY_HOSTS=ip1,ip2"
         exit 1
     fi
 

@@ -50,6 +50,6 @@ make dev-setup
 
 ## Further Reading
 
-- [Developer Onboarding](Developer_Onboarding.md) - Complete setup guide
+- [Environment Setup](Environment_Setup.md) - Complete setup guide
 - [DX Quick Reference](DX_Quick_Reference.md) - All make commands
 - [Service Endpoints](../../3_reference/Service_Endpoints.md) - Registry, API endpoints

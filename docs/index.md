@@ -13,7 +13,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 | Goal | Guide |
 |------|-------|
 | **New Developer** | [Developer Quickstart](2_how-to/dev/Developer_Quickstart.md) (5 min) |
-| **Full Setup** | [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md) (15 min) |
+| **Full Setup** | [Environment Setup](2_how-to/dev/Environment_Setup.md) (15 min) |
 | **AI Agents** | [AGENTS.md](../AGENTS.md) |
 | **Operations** | [Cluster Operations](2_how-to/Cluster_Operations_Runbook.md) |
 | **Quick Reference** | [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) |

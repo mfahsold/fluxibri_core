@@ -162,7 +162,7 @@ curl http://$REGISTRY_NODEPORT/v2/_catalog | jq
 ## Detailed Documentation
 
 For advanced topics, see:
-- [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md) - Full setup guide
+- [Environment Setup](2_how-to/dev/Environment_Setup.md) - Full setup guide
 - [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) - All commands
 - [llama-box Migration](../deploy/k3s/llama-box/MIGRATION.md) - LLM inference details
 

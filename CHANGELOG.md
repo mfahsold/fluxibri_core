@@ -75,7 +75,7 @@ All notable changes to this project will be documented in this file.
 
 - **Archived:** `Developer_Build_Quickstart.md` (content duplicated in other guides)
 - **Archived:** `Registry_TLS_Distributed_Build_Guide.md` (TLS no longer used)
-- **Updated:** `Developer_Onboarding.md` - Removed TLS section, updated to HTTP-only
+- **Updated:** `Environment_Setup.md` - Removed TLS section, updated to HTTP-only
 - **Updated:** `Registry_TLS_Distributed_Build_Guide.md` - Now redirect to HTTP guide
 
 ### Impact

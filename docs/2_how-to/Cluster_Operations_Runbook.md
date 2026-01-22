@@ -18,7 +18,7 @@ updated: 2026-01-09
 2. [Cluster Architecture Overview](../ARCHITECTURE.md) - Understand what you're managing
 3. [Monitoring & Health Checks](#-health-checks--monitoring) (section below) - Know what healthy looks like
 
-**For onboarding:** See [Developer Onboarding Guide](dev/Developer_Onboarding.md)
+**For onboarding:** See [Environment Setup Guide](dev/Environment_Setup.md)
 
 ---
 

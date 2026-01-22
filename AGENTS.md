@@ -15,7 +15,8 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 
 **Core Documentation Paths:**
 *   **Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
-*   **Dev Guide:** `docs/dev/Developer_One_Stop_Guide.md` (Process & Commands)
+*   **Dev Guide:** `DEVELOPER_QUICKSTART.md` (Main entry point)
+*   **Environment Setup:** `docs/2_how-to/dev/Environment_Setup.md`
 *   **Architecture:** For conceptual diagrams, see `docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md`. For live cluster state, see `deploy/k3s/CLUSTER_STATE.md`.
 
 ---

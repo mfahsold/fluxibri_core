@@ -106,7 +106,7 @@ else
     echo ""
     echo -e "${CYAN}  Troubleshooting:${NC}"
     echo -e "    - Run: make cluster-doctor"
-    echo -e "    - Check: docs/2_how-to/dev/Developer_Onboarding.md"
+    echo -e "    - Check: docs/2_how-to/dev/Environment_Setup.md"
 fi
 echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
 echo ""

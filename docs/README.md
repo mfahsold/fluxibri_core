@@ -54,7 +54,7 @@ We organize docs into **6 types** for clarity:
 **Learning-oriented** – Get started with step-by-step guides.
 
 - [Quickstart (TL;DR)](1_tutorials/quickstart_tldr.md)
-- [Complete First-Time Setup](1_tutorials/Complete_Setup_Guide.md) → [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
+- [Complete First-Time Setup](1_tutorials/Complete_Setup_Guide.md) → [Environment Setup](2_how-to/dev/Environment_Setup.md)
 - [Multi-Node Cluster Setup](1_tutorials/Multi_Node_Setup.md)
 
 ### 2️⃣ How-To Guides

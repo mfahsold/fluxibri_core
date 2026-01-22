@@ -727,7 +727,7 @@ find "$BACKUP_DIR" -name "dump-*.rdb" -mtime +7 -delete
 -   [Environment Variables
     Reference](../../3_reference/Environment_Variables_Complete.md#redis-configuration) -
     Complete Redis variable list
--   [Developer Onboarding](../dev/Developer_Onboarding.md) -
+-   [Environment Setup](../dev/Environment_Setup.md) -
     Initial Redis setup
 -   [System Requirements](System_Requirements.md) - Redis installation
     prerequisites

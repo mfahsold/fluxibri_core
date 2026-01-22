@@ -16,7 +16,7 @@ updated: 2026-01-08
 
 | Scenario | Next Step |
 | --- | --- |
-| **First time setting up?** | → [Developer Onboarding](Developer_Onboarding.md) (30 min) |
+| **First time setting up?** | → [Environment Setup](Environment_Setup.md) (30 min) |
 | **Local dev (K3s + Registry)?** | → [Local Development Cheat Sheet](Local_Development_Cheat_Sheet.md) (1 page, copy-paste) |
 | **Need quick commands?** | → [DX Quick Reference](DX_Quick_Reference.md) (copy-paste ready) |
 | **Using LLM inference?** | → [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md) (llama.cpp/llama-box, OpenAI-compatible API) |
@@ -28,29 +28,18 @@ updated: 2026-01-08
 
 ## 📚 Documentation Structure
 
-### 🚀 Quick Start (First Time)
+### 🚀 Quick Access
 
-1. **[Developer Onboarding](Developer_Onboarding.md)** — End-to-end setup guide
-   - Cluster access (kubeconfig)
-   - Registry trust (TLS CA)
-   - Distributed BuildKit
-   - First deployment
-
-2. **[Local Development Cheat Sheet](Local_Development_Cheat_Sheet.md)** — 1-page reference for local dev
-   - K3s + local registry setup (copy-paste)
-   - Build → push → deploy workflow
-   - Health checks & troubleshooting
-   - Pre-commit checklist
-
-3. **[DX Quick Reference](DX_Quick_Reference.md)** — Fast command patterns
-   - Kubectl access (one-liner)
-   - Deploy to cluster (declarative)
-   - Build multi-arch images
-   - Monitor & debug
+| Resource | Goal | Time |
+| :--- | :--- | :--- |
+| **[Developer Quickstart](../../../DEVELOPER_QUICKSTART.md)** | **Build & Deploy now** | 5 min |
+| **[Environment Setup](Environment_Setup.md)** | Initial workstation setup | 15 min |
+| **[DX Quick Reference](DX_Quick_Reference.md)** | Copy-paste command patterns | 1 min |
+| **[Advanced Workflows](Advanced_Build_Workflows.md)** | Advanced tasks (Tekton, infra) | 10 min |
 
 ### 🔧 Development Patterns
 
-3. **[Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md)** — Local + cluster development
+1. **[Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md)** — Local + cluster development
    - VS Code Remote-SSH patterns
    - GitHub Copilot integration
    - Local testing with kubectl
@@ -58,13 +47,13 @@ updated: 2026-01-08
 
 ### 🏗️ Architecture & Best Practices
 
-4. **[AGENTS.md](../../../AGENTS.md)** — Canonical architecture reference
+1. **[AGENTS.md](../../../AGENTS.md)** — Canonical architecture reference
    - Cluster topology (8 nodes)
    - Service endpoints
    - DRY/KISS/SOTA principles
    - MCP server integration
 
-5. **[Build & Deploy Guide](../build/README.md)** — Multi-arch builds
+2. **[Build & Deploy Guide](../build/README.md)** — Multi-arch builds
    - Distributed BuildKit setup
    - Registry configuration
    - Troubleshooting
@@ -75,7 +64,7 @@ updated: 2026-01-08
 
 ### For New Developers
 
-1. **Read:** [Developer Onboarding](Developer_Onboarding.md) (30 min)
+1. **Read:** [Environment Setup](Environment_Setup.md) (30 min)
 2. **Quick Setup:** [Local Development Cheat Sheet](Local_Development_Cheat_Sheet.md) (5 min, copy-paste)
 3. **Try:** [DX Quick Reference](DX_Quick_Reference.md) one-liners (10 min)
 4. **Build:** Follow [Build & Deploy Guide](../build/README.md) (15 min)
@@ -85,7 +74,7 @@ updated: 2026-01-08
 ### For Experienced Developers
 
 1. **Scan:** [DX Quick Reference](DX_Quick_Reference.md) (5 min)
-2. **Check:** [Developer Onboarding](Developer_Onboarding.md) for cluster specifics (10 min)
+2. **Check:** [Environment Setup](Environment_Setup.md) for cluster specifics (10 min)
 3. **Adapt:** [Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md) for your setup (10 min)
 
 ---
@@ -117,7 +106,7 @@ This README is the **single entry point** for developer workflows. Key points:
 
 - **DRY Principle:** All docs link to canonical sources (DX_Quick_Reference, AGENTS.md)
 - **Fast Access:** Decision trees guide users to correct doc in <30s
-- **Onboarding:** Developer_Onboarding.md is the only step-by-step guide
+- **Onboarding:** Environment_Setup.md is the only step-by-step guide
 - **Commands:** DX_Quick_Reference.md has all copy-paste patterns
 - **Architecture:** AGENTS.md is the single source of truth
 
