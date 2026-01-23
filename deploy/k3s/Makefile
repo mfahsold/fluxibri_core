@@ -3,7 +3,7 @@
 # Single source of truth for all cluster operations
 # ==============================================================================
 
-.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single
+.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy dev deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -195,6 +195,15 @@ deploy: predeploy deploy-core deploy-iac deploy-exo deploy-kepler deploy-apps ##
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@$(MAKE) status
 	@$(MAKE) smoke-exo
+
+dev: predeploy labels gpu-support deploy-core deploy-iac deploy-apps ## One-command dev bootstrap (INFERENCE_MODE=single|rpc)
+	@echo "${GREEN}Deploying developer stack (INFERENCE_MODE=${INFERENCE_MODE:-single})...${RESET}"
+	@if [ "${INFERENCE_MODE}" = "rpc" ]; then \
+		$(MAKE) deploy-llama-box-rpc; \
+	else \
+		$(MAKE) deploy-llama-box; \
+	fi
+	@echo "${GREEN}✓ Developer stack ready${RESET}"
 
 deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 	@echo "${GREEN}✓ Complete deployment finished${RESET}"

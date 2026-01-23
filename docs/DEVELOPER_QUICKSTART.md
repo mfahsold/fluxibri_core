@@ -21,6 +21,16 @@ The deploy script auto-detects the registry endpoint from your cluster.
 
 ---
 
+## TL;DR - One-Command Dev Cluster
+
+```bash
+# Single-node inference (default)
+make -C deploy/k3s dev
+
+# RPC distributed inference
+INFERENCE_MODE=rpc make -C deploy/k3s dev
+```
+
 ## Prerequisites
 
 ### Required
