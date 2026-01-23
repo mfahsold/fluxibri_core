@@ -24,4 +24,4 @@ kubectl get configmap coredns -n kube-system -o yaml
 ## 🔗 See Also
 
 - [DNS Resilience Runbook](../ops/DNS_Based_Configuration.md)
-- [Cluster Operations Runbook](../Cluster_Operations_Runbook.md)
+- [Cluster Operations Runbook](../ops/README.md)

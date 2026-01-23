@@ -19,32 +19,32 @@ updated: 2026-01-08
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: montage-ai
-  namespace: montage-ai
+  name: pxltshirt
+  namespace: pxltshirt
   annotations:
     kubernetes.io/ingress.class: traefik
 spec:
   rules:
-  - host: montage-ai.fluxibri.lan
+  - host: pxltshirt.fluxibri.lan
     http:
       paths:
       - path: /
         pathType: Prefix
         backend:
           service:
-            name: montage-ai
+            name: pxltshirt
             port:
-              number: 8080
+              number: 80
 ```
 
 ### 2. Verify It Works
 
 ```bash
 # Check ingress created
-kubectl get ingress -n montage-ai
+kubectl get ingress -n pxltshirt
 
 # Test access (from any machine on LAN)
-curl http://montage-ai.fluxibri.lan/health
+curl http://pxltshirt.fluxibri.lan/health
 ```
 
 That's it! Your service is now accessible.
@@ -71,7 +71,7 @@ kubectl -n kube-system get deployment traefik
 
 **How DNS works:**
 1. Router/DNS server: Wildcard entry `*.fluxibri.lan` → `192.168.1.12` (control-plane)
-2. Your machine: `montage-ai.fluxibri.lan` resolves to `192.168.1.12`
+2. Your machine: `pxltshirt.fluxibri.lan` resolves to `192.168.1.12`
 3. Traefik: Receives request on port 80, routes to matching `Ingress` rule
 
 **Current setup:**
@@ -214,10 +214,10 @@ kubectl describe ingress <ingress-name> -n <namespace>
 # Should show: Ingress Status with addresses
 
 # Check Traefik logs
-kubectl logs -n kube-system deployment/traefik | grep "montage"
+kubectl logs -n kube-system deployment/traefik | grep "ingress"
 
 # Test directly to pod (bypass ingress)
-POD_IP=$(kubectl get pods -n montage-ai -o jsonpath='{.items[0].status.podIP}')
+POD_IP=$(kubectl get pods -n pxltshirt -o jsonpath='{.items[0].status.podIP}')
 curl http://$POD_IP:8080/health
 ```
 
@@ -285,7 +285,7 @@ spec:
 
 | Service | Namespace | Service Port | Hostname | Status |
 |---------|-----------|--------------|----------|--------|
-| montage-ai | montage-ai | 8080 | montage-ai.fluxibri.lan | Needs Ingress ✗ |
+| pxltshirt | pxltshirt | 8080 | pxltshirt.fluxibri.lan | Needs Ingress ✗ |
 | exo-vllm-frontend | exo-system | 8000 | api.fluxibri.lan | Ready ✓ |
 | grafana | monitoring | 3000 | grafana.fluxibri.lan | Ready ✓ |
 | prometheus | monitoring | 9090 | prometheus.fluxibri.lan | Ready ✓ |

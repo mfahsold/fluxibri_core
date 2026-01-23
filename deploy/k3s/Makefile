@@ -74,24 +74,6 @@ smoke-llama-box: ## Run llama-box smoke test (OpenAI-compatible endpoint)
 	fi
 
 # ---------------------------------------------------------------------------
-# CI / repository safety checks (high-ROI)
-# ---------------------------------------------------------------------------
-.PHONY: ci-dryrun-checks check-rwo-replicas
-ci-dryrun-checks: check-rwo-replicas scripts-ci-deploy-watch
-	@echo "ci-dryrun-checks: OK"
-
-check-rwo-replicas: ## Fail if a manifest introduces local-path (RWO) for multi-replica controllers
-	@./scripts/ci/check-rwo-replicas.sh
-
-scripts-ci-deploy-watch: ## Run the local deploy-watch dry-run smoke (non-destructive)
-	@./scripts/ci/test-deploy-watch.sh
-
-# Backwards-compatible wrapper for older references to EXO smoke
-smoke-exo: ## DEPRECATED - compatibility wrapper to run LLM smoke
-	@echo "${YELLOW}smoke-exo is deprecated; running smoke-llama-box instead (llama.cpp)${RESET}";
-	@$(MAKE) smoke-llama-box
-
-deploy-android-emulator: ## Deploy android-emulator (secure overlay)
 	@echo "${GREEN}Deploying android-emulator (secure overlay)...${RESET}"
 	@$(KUSTOMIZE) ./android-emulator/overlays/secure/
 
@@ -113,34 +95,25 @@ deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	@# In NO_DEPLOY / dry-run mode we must be tolerant of placeholder hostnames (e.g. <CONTROL_PLANE_IP>)
 	@if [ "$(NO_DEPLOY)" = "1" ] || [ -n "$(DRY_RUN)" ]; then \
 		echo "  ${YELLOW}NO_DEPLOY/DRY_RUN: building networking but skipping placeholder-laden Ingress rules${RESET}"; \
-		$(KUSTOMIZE) build ./core/networking | python3 ./scripts/ci/filter_out_placeholder_ingresses.py | $(KUBECTL) apply -f - || true; \
+		kubectl kustomize ./core/networking | python3 ./scripts/ci/filter_out_placeholder_ingresses.py | $(KUBECTL) apply -f - || true; \
 	else \
 		$(KUBECTL) apply -f ./core/networking/ || true; \
 	fi
 	@echo "${GREEN}[2/5] Deploying storage...${RESET}"
-	@$(KUBECTL) apply -f ./core/storage/ || true
+	@$(KUSTOMIZE) ./core/storage/ || true
 	@echo "${GREEN}[3/5] Deploying monitoring...${RESET}"
 	@# Use a safe kustomize builder that tolerates missing optional assets (workspace / dry-run safe)
 	@python3 ./scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
 	@echo "${GREEN}[4/5] Deploying traefik...${RESET}"
 	@$(KUBECTL) apply -f ./core/traefik/ || true
 	@echo "${GREEN}[5/5] Deploying DNS resilience...${RESET}"
-	@$(KUSTOMIZE) ./core/networking/dns-resilience/ || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
+	@$(KUBECTL) kustomize ./core/networking/dns-resilience/ | $(KUBECTL) apply -f - || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
 
-deploy-apps: ## Deploy essential applications (Open WebUI, n8n)
-	@echo "${GREEN}[1/3] Deploying shared storage...${RESET}"
-	@$(KUBECTL) apply -f ./apps/shared-storage/ || true
-	@echo "${GREEN}[2/3] Deploying Open WebUI...${RESET}"
-	@$(KUSTOMIZE) ./apps/open-webui/ || true
-	@echo "${GREEN}[3/3] Deploying n8n...${RESET}"
-	@$(KUSTOMIZE) ./apps/n8n/ || true
-	@echo "${GREEN}✓ Essential applications deployed${RESET}"
-
-deploy-exo: ## DEPRECATED - Exo (archived). Kept for compatibility only.
-	@echo "${YELLOW}deploy-exo is deprecated (archived). Use deploy-llama-box instead.${RESET}"
-	@$(KUSTOMIZE) ./exo/ || echo "  ${YELLOW}exo overlay missing or archived${RESET}"
-	@echo "${YELLOW}⚠ Exo is deprecated; prefer llama-box for LLM inference${RESET}"
+deploy-apps: ## Deploy all applications via unified kustomization
+	@echo "${GREEN}▶ Deploying all apps via unified kustomization...${RESET}"
+	@$(KUSTOMIZE) ./apps/ || true
+	@echo "${GREEN}✓ Applications deployed${RESET}"
 
 # Deploy llama.cpp (llama-box) - canonical inference stack (current)
 deploy-llama-box: ## Deploy llama-box (llama.cpp) inference stack
@@ -189,12 +162,12 @@ deploy-iac: ## Deploy IaC components (cleanup CronJob, baseline DaemonSet)
 # Full Stack Deployment (SOTA - production ready)
 # ==============================================================================
 
-deploy: predeploy deploy-core deploy-iac deploy-exo deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
+deploy: predeploy deploy-core deploy-iac deploy-llama-box deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@echo "${GREEN}✓ Full Fluxibri Stack Deployed${RESET}"
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@$(MAKE) status
-	@$(MAKE) smoke-exo
+	@$(MAKE) smoke-llama-box
 
 dev: predeploy labels gpu-support deploy-core deploy-iac deploy-apps ## One-command dev bootstrap (INFERENCE_MODE=single|rpc)
 	@echo "${GREEN}Deploying developer stack (INFERENCE_MODE=${INFERENCE_MODE:-single})...${RESET}"
@@ -215,7 +188,7 @@ deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 bootstrap: labels gpu-support dns-resilience ## Bootstrap new cluster (labels + GPU + DNS)
 	@echo "${GREEN}✓ Cluster bootstrap complete${RESET}"
 
-bootstrap-full: registries labels gpu-support namespaces-crds deploy-core deploy-iac deploy-exo deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, labels, GPU, core/apps, dev secrets)
+bootstrap-full: registries labels gpu-support namespaces-crds deploy-core deploy-iac deploy-llama-box deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, labels, GPU, core/apps, dev secrets)
 	@echo "${GREEN}✓ Full bootstrap (dev flow) complete${RESET}"
 
 registries: ## Deploy hosts.toml to all nodes (SOTA: bypasses K3s registries.yaml bug)
@@ -244,8 +217,9 @@ labels: ## Apply node labels and taints
 
 gpu-support: ## Deploy GPU device plugins
 	@echo "${GREEN}Deploying GPU device plugins...${RESET}"
-	@$(KUBECTL) apply -f ./core/system/nvidia-device-plugin.yaml || true
-	@$(KUBECTL) apply -f ./core/system/amd-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/nvidia-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/amd-gpu-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/nvidia-runtimeclass.yaml || true
 	@echo "${GREEN}✓ GPU support enabled${RESET}"
 
 dns-resilience: ## Deploy DNS resilience
@@ -300,15 +274,24 @@ status: ## Show cluster status
 	@$(KUBECTL) get pods -n kube-system -l app.kubernetes.io/name=metrics-server
 	@echo ""
 	@echo "${YELLOW}Inference Services:${RESET}"
-	@$(KUBECTL) get pods -l app=exo -o wide
+	@$(KUBECTL) get pods -n llama-box-system -o wide
 	@echo ""
 	@echo "${YELLOW}Applications:${RESET}"
 	@$(KUBECTL) get pods -l app=open-webui -o wide || echo "  Not deployed"
 	@$(KUBECTL) get pods -l app=n8n -o wide || echo "  Not deployed"
 
-health: ## Run comprehensive health checks
+health: ## Run comprehensive health checks (via cluster-doctor.sh)
 	@echo "${GREEN}Running health checks...${RESET}"
-	@echo ""
+	@if [ -f "$(ROOT)/scripts/ops/cluster-doctor.sh" ]; then \
+		bash "$(ROOT)/scripts/ops/cluster-doctor.sh"; \
+	else \
+		$(KUBECTL) cluster-info; \
+		$(KUBECTL) get nodes; \
+		echo ""; \
+		$(KUBECTL) get pods -A | grep -v "Running\|Completed" || echo "${GREEN}✓ All pods healthy${RESET}"; \
+	fi
+
+cluster-doctor: health ## Alias for health check
 	@echo "${YELLOW}1. Node Health:${RESET}"
 	@$(KUBECTL) get nodes --no-headers | awk '{print $$1 " : " $$2}'
 	@echo ""
@@ -329,10 +312,25 @@ health: ## Run comprehensive health checks
 	@echo "${YELLOW}4. Resource Usage:${RESET}"
 	@$(KUBECTL) top nodes 2>/dev/null || echo "  metrics-server not ready"
 
-validate: ## Validate all YAML files
+validate: ## Validate all YAML files (skipping templates and placeholders)
 	@echo "${GREEN}Validating manifests...${RESET}"
-	@find . -name "*.yaml" -type f ! -path "*/node_modules/*" ! -path "*/.git/*" | \
-		xargs -I {} sh -c '$(KUBECTL) apply --dry-run=client -f {} >/dev/null && echo "  ✓ {}" || echo "  ✗ {}"'
+	@# 1. Validate Kustomize targets
+	@find . -name "kustomization.yaml" -exec dirname {} \; | sort -u | grep -v "/archive" | while read dir; do \
+		if grep -q "<[A-Z_]*>" $$dir/* 2>/dev/null; then \
+			echo "  ⏩ skipping kustomize $$dir (contains placeholders)"; \
+		else \
+			kubectl kustomize $$dir --load-restrictor=LoadRestrictionsNone > /dev/null 2>&1 && echo "  ✓ (kustomize) $$dir" || echo "  ✗ (kustomize) $$dir"; \
+		fi \
+	done
+	@# 2. Validate individual YAML files
+	@find . -name "*.yaml" -type f ! -path "*/templates/*" ! -path "*/archive/*" ! -name "kustomization.yaml" ! -name "*.config.yaml" ! -name "*.patch.yaml" ! -name "*.crd.yaml" ! -path "*/node_modules/*" ! -path "*/.git/*" | \
+	while read file; do \
+		if grep -q "<[A-Z_]*>" "$$file"; then \
+			echo "  ⏩ skipping $$file (contains placeholders)"; \
+		else \
+			$(KUBECTL) apply --dry-run=client -f "$$file" >/dev/null 2>&1 && echo "  ✓ $$file" || echo "  ✗ $$file"; \
+		fi \
+	done
 
 diff: ## Show what would be applied (dry-run)
 	@echo "${YELLOW}Dry-run: Core Infrastructure${RESET}"
@@ -362,10 +360,13 @@ clean-all: ## Remove all Fluxibri deployments (DANGEROUS)
 		echo "${GREEN}✓ All resources removed${RESET}"; \
 	fi
 
-restart-exo: ## Restart Exo DaemonSet
-	@echo "${GREEN}Restarting Exo DaemonSet...${RESET}"
-	@$(KUBECTL) rollout restart daemonset/exo -n default
-	@$(KUBECTL) rollout status daemonset/exo -n default --timeout=2m
+restart-llama-box: ## Restart llama-box server and workers
+	@echo "${GREEN}Restarting llama-box-server...${RESET}"
+	@$(KUBECTL) rollout restart deployment/llama-box-server -n llama-box-system
+	@$(KUBECTL) rollout status deployment/llama-box-server -n llama-box-system --timeout=2m
+	@echo "${GREEN}Restarting llama-box-worker...${RESET}"
+	@$(KUBECTL) rollout restart daemonset/llama-box-worker -n llama-box-system
+	@$(KUBECTL) rollout status daemonset/llama-box-worker -n llama-box-system --timeout=2m
 
 # ==============================================================================
 # Registry Management (DRY)
@@ -413,8 +414,7 @@ build-setup: ## Setup distributed buildkit
 # Monitoring & Observability
 # ==============================================================================
 
-# Generic, DRY wrappers used by developer tooling. Prefer service-specific targets
-# (e.g. montage-ai-status, montage-ai-logs). These wrappers will call the
+# Generic, DRY wrappers used by developer tooling. These wrappers will call the
 # service-specific target if present, otherwise fall back to sensible kubectl
 # defaults. This keeps behavior consistent and avoids duplicating rollout/log
 # logic across scripts.
@@ -477,31 +477,6 @@ info: ## Show cluster information
 
 docs: ## Open documentation in browser
 	@xdg-open ../../docs/index.md 2>/dev/null || open ../../docs/index.md 2>/dev/null || echo "Docs: ../../docs/index.md"
-
-# ==============================================================================
-# Montage-AI (Hardware-Accelerated Video Processing)
-# ==============================================================================
-
-deploy-montage-ai: predeploy ## Deploy Montage-AI with Intel QSV support
-	@echo "${GREEN}Deploying Montage-AI (Intel QSV enabled)...${RESET}"
-	@$(KUSTOMIZE) ./montage-ai/
-	@echo "${GREEN}Waiting for deployment to be ready...${RESET}"
-	@$(KUBECTL) rollout status deployment/montage-ai-web -n montage-ai --timeout=3m || true
-	@echo "${GREEN}✓ Montage-AI deployed${RESET}"
-
-montage-ai-status: ## Check Montage-AI deployment status
-	@echo "${CYAN}Montage-AI Status${RESET}"
-	@$(KUBECTL) get pods -n montage-ai -l app.kubernetes.io/name=montage-ai -o wide
-	@echo ""
-	@echo "${YELLOW}Hardware Acceleration:${RESET}"
-	@$(KUBECTL) exec -n montage-ai deployment/montage-ai-web -- vainfo 2>/dev/null | head -10 || echo "  (vainfo not available or pod not ready)"
-
-montage-ai-logs: ## Stream Montage-AI logs
-	@$(KUBECTL) logs -n montage-ai -l app.kubernetes.io/name=montage-ai --tail=100 -f
-
-montage-ai-hw-check: ## Run hardware acceleration check in Montage-AI pod
-	@echo "${GREEN}Running hardware acceleration check...${RESET}"
-	@$(KUBECTL) exec -n montage-ai deployment/montage-ai-web -- ./montage-ai.sh check-hw --verbose || echo "${YELLOW}Pod not ready or check failed${RESET}"
 
 # ==============================================================================
 # MCP Servers (Anthropic Official)

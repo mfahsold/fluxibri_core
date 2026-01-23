@@ -1,11 +1,11 @@
 ---
-title: "Developer Onboarding Findings & Fixes# Developer Onboarding Findings & Fixes"
+title: "Environment Setup Findings & Fixes# Environment Setup Findings & Fixes"
 updated: 2026-01-09
 ---
 
 ------------------------------------------------------------------------
 
-title: "Developer Onboarding Findings & Fixes"title: "Developer
+title: "Environment Setup Findings & Fixes"title: "Developer
 Onboarding Findings & Fixes"
 
 summary: "Documented issues found during quickstart.sh debugging and
@@ -16,7 +16,7 @@ updated: 2025-10-18updated: 2025-10-18
 
 ------------------------------------------------------------------------
 
-# Developer Onboarding Findings & Fixes# Developer Onboarding Findings & Fixes
+# Environment Setup Findings & Fixes# Environment Setup Findings & Fixes
 
 This document captures the issues discovered and fixed during the
 debugging of `quickstart.sh` to ensure smooth onboarding for new
@@ -364,7 +364,7 @@ make llama
 -   `scripts/quickstart/build.sh` - Optimized build parallelism
 -   `README.md` - Added comprehensive developer onboarding section
 
-# Developer Onboarding Findings & Fixes
+# Environment Setup Findings & Fixes
 
 This document captures the issues discovered and fixed during the
 debugging of `quickstart.sh` to ensure smooth onboarding for new

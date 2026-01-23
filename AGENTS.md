@@ -15,7 +15,8 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 
 **Core Documentation Paths:**
 *   **Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
-*   **Dev Guide:** `docs/dev/Developer_One_Stop_Guide.md` (Process & Commands)
+*   **Dev Guide:** `DEVELOPER_QUICKSTART.md` (Main entry point)
+*   **Environment Setup:** `docs/2_how-to/dev/Environment_Setup.md`
 *   **Architecture:** For conceptual diagrams, see `docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md`. For live cluster state, see `deploy/k3s/CLUSTER_STATE.md`.
 
 ---
@@ -86,6 +87,11 @@ Build an optimized local cluster for AI inference and applications with:
 - **Deployments:** Base templates + Kustomize overlays, not duplicate YAMLs
 - **Registry:** Reference `config-global.yaml`, never hardcode `registry.registry.svc.cluster.local:5000`
 
+**DRY enforcement (agents & reviewers):**
+- Agents **must** prefer references over copies and point to the single source of truth (SST) when available. If a PR introduces duplication, the PR must either extract the SST or include a short justification plus a TODO to consolidate (maintainers will not accept long-term duplication).
+- CI enforcements: `check-no-hardcoded-registries.yml` (registry/IPs) and `check-doc-duplicates` (heuristic) will flag common DRY violations; reviewers must verify SST updates for non-trivial changes.
+- Agent behaviour: when asked to create or modify code/docs, agents should search for existing canonical location(s) and update them instead of creating copies; if none exists, agents should create an SST and add a doc note pointing to it.
+
 ### 2. KISS - Simplicity First
 - **Makefile:** Single entry point for all operations (`deploy/k3s/Makefile`)
 - **Kustomize:** Use overlays, not duplicated YAMLs
@@ -131,7 +137,7 @@ They create maintenance nightmares, break portability, and violate DRY.
 **❌ NEVER hardcode:**
 ```yaml
 # BAD - hardcoded registry URL
-image: registry.registry.svc.cluster.local:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/llama-box:latest
 
 # BAD - hardcoded IP addresses
 host: 192.168.1.16
@@ -140,18 +146,18 @@ host: 192.168.1.16
 nodePort: 30500
 
 # BAD - hardcoded usernames
-user: myuser@192.168.1.x
+user: codeai@192.168.1.x
 ```
 
 **✅ ALWAYS use configuration:**
 ```yaml
 # GOOD - reference config-global.yaml
-image: ${REGISTRY_URL}/exo:${EXO_VERSION}
+image: ${REGISTRY_URL}/llama-box:${LLAMA_VERSION}
 
 # GOOD - use Kustomize images transformer
 images:
-  - name: exo
-    newName: registry.registry.svc.cluster.local:5000/exo
+  - name: llama-box
+    newName: registry.registry.svc.cluster.local:5000/llama-box
 
 # GOOD - use variables/ConfigMaps
 env:
@@ -179,7 +185,7 @@ env:
 
 ### 6. External Integration Pattern (SOTA 2026)
 
-When integrating external projects (e.g., montage-ai, customer apps):
+When integrating external projects (e.g., customer apps):
 
 **Pattern: Non-Invasive Kustomize Patches**
 ```yaml
@@ -198,7 +204,7 @@ patchesStrategicMerge:
 - ✅ Cluster-specific fixes applied at deploy time
 - ✅ No merge conflicts on updates
 
-**See:** `deploy/k3s/montage-ai/` for reference implementation
+**See:** `customer-projects/` for reference implementation
 
 ---
 
@@ -268,7 +274,6 @@ Support Services:
   Host Baseline   → DaemonSet (resource monitoring on all 7 nodes)
 
 Customer Projects:
-  Montage-ai      → Customer deployment (montage-ai namespace)
   pxltshirt       → Customer deployment (pxltshirt namespace)
 ```
 
@@ -284,6 +289,7 @@ Customer Projects:
 - ❌ Ollama (replaced by llama.cpp)
 - ❌ MCP Gateway (replaced by direct stdio transport)
 - ❌ MCP Puppeteer (disabled - needs stdin keepalive fix)
+- ❌ Redundant Docs (archived `docs/3_reference/features.md`, deleted `docs/DEPLOY.md` in Jan 2026)
 
 ---
 
@@ -291,7 +297,7 @@ Customer Projects:
 
 - **Cluster footprint:** ~88 pods (full stack: registry, coredns, MCP servers, monitoring, kepler)
 - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers)
-- **Namespaces:** 13 total (default, kube-system, registry, search, montage-ai, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
+- **Namespaces:** 12 total (default, kube-system, registry, search, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
 - **Storage:** All nodes healthy, control-plane at ~62% disk usage
 - **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
 - **Observability:** Prometheus Operator + Grafana + Kepler deployed (monitoring stack operational)
@@ -651,6 +657,9 @@ kubectl apply -k ./deploy/k3s/llama-box/
 make deploy-core
 make deploy-apps
 make deploy-llama-box
+
+# Canonical way to create a new service:
+./scripts/generate/new-app.sh <service-name>
 ```
 
 ### Building Images (Multi-Arch, SOTA)

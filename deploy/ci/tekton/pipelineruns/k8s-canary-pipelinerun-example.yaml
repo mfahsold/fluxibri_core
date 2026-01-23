@@ -15,7 +15,7 @@ spec:
         secretName: git-deploy-key
   params:
     - name: IMAGE_NAME
-      value: montage-ai
+      value: pxltshirt
     - name: REGISTRY_HOST
       value: "<REGISTRY_HOST_IP>"
     - name: REGISTRY_PORT
@@ -23,4 +23,4 @@ spec:
     - name: TAG
       value: "canary"
     - name: NAMESPACE
-      value: "montage-ai"
+      value: "pxltshirt"

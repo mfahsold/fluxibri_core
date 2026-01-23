@@ -98,16 +98,15 @@ check_pods() {
 
 # Check registry connectivity
 check_registry() {
-    section "Registry Health"
-
     # Registry endpoint configuration
-    # <CONTROL_PLANE_IP> - Replace with your control plane node IP (e.g., 192.168.1.12)
-    # <REGISTRY_NODEPORT> - Replace with your registry NodePort (default: 30500)
     local DETECTED_IP=$(kubectl get nodes -o wide --no-headers 2>/dev/null | grep "control-plane" | awk '{print $6}' | head -n 1)
     local REGISTRY_HOST="${CONTROL_PLANE_IP:-${DETECTED_IP:-<CONTROL_PLANE_IP>}}"
     local REGISTRY_PORT="${REGISTRY_NODEPORT:-30500}"
 
-    # Try internal service
+    if [[ "$REGISTRY_HOST" == "<CONTROL_PLANE_IP>" ]]; then
+        warn "Could not auto-detect Control Plane IP and none provided via CONTROL_PLANE_IP env."
+        return
+    fi
     if curl -s --max-time 3 "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" >/dev/null 2>&1; then
         ok "Registry reachable via NodePort (${REGISTRY_HOST}:${REGISTRY_PORT})"
         local images=$(curl -s "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" 2>/dev/null | jq -r '.repositories | length' 2>/dev/null || echo "?")

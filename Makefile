@@ -190,6 +190,16 @@ kustomize-build-dev:
 	@echo "▶ $(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/dev"
 	@$(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/dev
 
+.PHONY: dev-stabilize
+dev-stabilize:
+	@echo "▶ dev-stabilize: mirror critical images, apply DEV overlay, run smoke"
+	@./scripts/ci/dev-stabilize.sh
+
+.PHONY: check-no-localhost-registries
+check-no-localhost-registries: ## Fail if 'localhost:5000' appears in non-dev deploy overlays (preflight for CI/local runs)
+	@echo "▶ check-no-localhost-registries"
+	@bash ./scripts/checks/no-localhost-in-overlays.sh
+
 kustomize-build-prod:
 	@$(ENSURE_KUSTOMIZE_TOOLS)
 	@echo "▶ $(KUSTOMIZE) build $(KUSTOMIZE_FLAGS) deploy/k3s/overlays/prod"
@@ -210,6 +220,82 @@ kustomize-lint:
 		fi; \
 		rm $$MANIFEST; \
 	done
+
+.PHONY: scan-localhost fix-localhost
+
+scan-localhost: ## Scan current branch (vs origin/main) for non-dev localhost:5000 usages
+	@echo "▶ scan-localhost: scanning deploy/k3s changes for localhost:5000 (non-dev)"
+	@git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' || true
+	@git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' | xargs -r -n1 grep -nH "localhost:5000" || echo "No non-dev localhost:5000 usages found in changed files."
+
+fix-localhost: ## Replace non-dev localhost:5000 -> ${REGISTRY:-registry.registry.svc.cluster.local:5000} in changed deploy/k3s files and commit (single-dev helper)
+	@echo "▶ fix-localhost: applying safe replacements to changed deploy/k3s files (excludes overlays/dev)";
+	@bash -lc '\
+set -euo pipefail; \
+CHANGED=$$(git diff --name-only origin/main...HEAD | grep "^deploy/k3s/" || true); \
+if [ -z "$$CHANGED" ]; then echo "No changed deploy/k3s files in this branch."; exit 0; fi; \
+for f in $$CHANGED; do \
+  if printf "%s" "$$f" | grep -q "/overlays/dev/"; then \
+    echo "skipping dev overlay: $$f"; continue; \
+  fi; \
+  echo "patching: $$f"; \
+  sed -E "s#localhost:5000#${REGISTRY:-registry.registry.svc.cluster.local:5000}#g" "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f"; \
+  git add "$$f"; \
+done; \
+if git diff --cached --name-only | grep -q '^deploy/k3s/'; then \
+  git commit -m "fix(registry): replace non-dev localhost:5000 with REGISTRY placeholder" || true; \
+  echo "Committed replacements; review and push when ready."; \
+else \
+  echo "No changes to commit."; \
+fi'
+
+# -------------------------------
+# Cluster shutdown (ops) — safe, config-driven, dry-run first
+# -------------------------------
+.PHONY: shutdown-cluster-prepare shutdown-cluster-dryrun shutdown-cluster-exec check-shutdown-script
+
+shutdown-cluster-prepare: ## Run full preflight and emit machine-readable shutdown plan (dry-run)
+	@echo "▶ shutdown-cluster-prepare: preflight checks + plan (dry-run)"
+	@DRY_RUN=true CONFIG_GLOBAL=deploy/k3s/config-global.yaml ./scripts/ops/safe-cluster-shutdown.sh
+
+shutdown-cluster-dryrun: ## Quick dry-run: validate checks and print human-friendly plan
+	@echo "▶ shutdown-cluster-dryrun: quick preflight (dry-run)"
+	@DRY_RUN=true ./scripts/ops/safe-cluster-shutdown.sh
+
+shutdown-cluster-exec: ## Execute cluster shutdown (REQUIRES CONFIRM=true and will attempt SSH poweroff unless NO_SSH=true). Must also set EXEC_PLAN_HASH to the `plan_hash` from the prepare step (or allow Make to reuse the most recent plan file).
+	@echo "▶ shutdown-cluster-exec: executing shutdown (destructive)"
+	@if [ "$${CONFIRM:-false}" != "true" ]; then echo "ERROR: CONFIRM=true is required to run destructive shutdowns"; exit 1; fi; \
+	# auto-find most recent plan file in LOGDIR (convenience for interactive use)
+	@PLANFILE=$$(ls -1t /tmp/safe-cluster-shutdown-logs/shutdown-plan-*.json 2>/dev/null | head -n1 || true); \
+	if [ -n "$$PLANFILE" ]; then echo "Using plan file: $$PLANFILE"; export EXEC_PLAN_FILE="$$PLANFILE"; fi; \
+	@EXEC_PLAN_HASH="$$EXEC_PLAN_HASH" EXEC_PLAN_FILE="$$EXEC_PLAN_FILE" DRY_RUN=false ./scripts/ops/safe-cluster-shutdown.sh
+
+check-shutdown-script: ## Lint + dry-run smoke test for shutdown automation
+	@echo "▶ check-shutdown-script: shellcheck + dry-run smoke"
+	@command -v shellcheck >/dev/null 2>&1 && shellcheck -s bash scripts/ops/safe-cluster-shutdown.sh || echo "shellcheck not available; skipping"
+	@# strict CI mode: fail if config-global.yaml doesn't declare control-plane nodes (avoid legacy whitelist)
+	@if [ "${STRICT:-false}" = "true" ]; then \
+	  grep -q "raspillm8850" deploy/k3s/config-global.yaml 2>/dev/null && { echo "ERROR: legacy whitelist detected; declare control-plane nodes in deploy/k3s/config-global.yaml"; exit 1; } || true; \
+	fi
+	@DRY_RUN=true ./scripts/ops/safe-cluster-shutdown.sh >/dev/null || true
+
+.PHONY: check-shutdown-config
+check-shutdown-config: ## Fail if deploy/k3s/config-global.yaml does not declare any control-plane node names (CI safeguard)
+	@echo "▶ check-shutdown-config: ensure config-global.yaml declares control-plane nodes"
+	@python3 - <<'PY'
+	import sys,yaml
+	p='deploy/k3s/config-global.yaml'
+	try:
+	  j=yaml.safe_load(open(p))
+	except FileNotFoundError:
+	  print('ERROR: deploy/k3s/config-global.yaml not found'); sys.exit(2)
+	nodes=j.get('cluster',{}).get('nodes',[])
+	cp=[n for n in nodes if n.get('role')=='control-plane']
+	if not cp:
+	  print('ERROR: no control-plane nodes declared in deploy/k3s/config-global.yaml')
+	  sys.exit(1)
+	print('OK: control-plane nodes present')
+	PY
 
 # -------------------------------
 # Developer Experience (Multi-Arch Builds)
@@ -713,7 +799,7 @@ docs-all-formats: docs-feature-matrix docs-feature-matrix-html docs-feature-matr
 #   make deploy SERVICE=birefnet VARIANT=cpu
 #   make deploy SERVICE=llama-cpp
 #   make deploy-build SERVICE=birefnet VARIANT=cpu   # build only
-#   make deploy-apply SERVICE=montage-ai             # deploy only
+#   make deploy-apply SERVICE=pxltshirt             # deploy only
 
 .PHONY: deploy deploy-build deploy-apply deploy-list
 

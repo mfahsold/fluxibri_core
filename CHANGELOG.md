@@ -75,7 +75,7 @@ All notable changes to this project will be documented in this file.
 
 - **Archived:** `Developer_Build_Quickstart.md` (content duplicated in other guides)
 - **Archived:** `Registry_TLS_Distributed_Build_Guide.md` (TLS no longer used)
-- **Updated:** `Developer_Onboarding.md` - Removed TLS section, updated to HTTP-only
+- **Updated:** `Environment_Setup.md` - Removed TLS section, updated to HTTP-only
 - **Updated:** `Registry_TLS_Distributed_Build_Guide.md` - Now redirect to HTTP guide
 
 ### Impact
@@ -119,7 +119,7 @@ All notable changes to this project will be documented in this file.
 - **Cleanup CronJob** now uses local registry image `registry.registry.svc.cluster.local:5000/fluxibri/kubectl:v1.31.1` (config-global updated)
 - **n8n scheduling** pinned to non-GPU nodes (`fluxibri.ai/gpu-enabled=false`) and labels aligned with the existing selector set
 - **Exo-only inference** cleanup: removed Ollama CPU deployment + test script; updated Exo kustomization/docs and app configs to target `exo-api.exo-system:52415`
-- **Montage AI** now points to Exo OpenAI-compatible API and drops legacy Ollama env var
+- **pxltshirt** example deployment added
 
 ### Impact
 - ✅ Shared NFS storage mounts reliably (model storage init completes)

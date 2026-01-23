@@ -25,7 +25,7 @@ updated: 2026-01-09
 ```bash
 # Test any HTTPS endpoint
 curl -k https://search.fluxibri.lan/
-curl -k https://montage-ai.fluxibri.lan/
+curl -k https://pxltshirt.fluxibri.lan/
 curl -k https://mcp.fluxibri.lan/
 
 # Expected: HTTP 200 or appropriate service response

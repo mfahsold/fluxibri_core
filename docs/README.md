@@ -16,19 +16,19 @@ The navigation and full content live in `docs/index.md`. Historical versions wer
 ### "I'm Starting Fresh"
 
 - **[Quickstart (5 min)](1_tutorials/quickstart_tldr.md)** - Get cluster running today
-- **[Setup Checklist](../NEXT_STEPS_CHECKLIST.md)** - Step-by-step deployment
+- **[Environment Setup](2_how-to/dev/Environment_Setup.md)** - Step-by-step deployment
 - **[DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md)** - Developer workflow patterns
 
 ### "Something's Broken"
 
-- **[Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)** - Find your error (cluster, DNS, SSH, services)
-- **[SSH Quick Reference](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md)** - Node access & debugging
-- **[K3s Health Check](2_how-to/ops/CHECK_K3S_STACK.md)** - Verify cluster state
+- **[Operations Master Index](2_how-to/ops/README.md)** - Find your error (cluster, DNS, SSH, services)
+- [SSH Quick Reference](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md) - Node access & debugging
+- [Cluster Health Check Guide](2_how-to/ops/HEALTH_CHECK_GUIDE.md) - Verify cluster state
 
 ### "I Need to Deploy Something"
 
+- **[Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** - Build, Push, Deploy (One script)
 - **[Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)** - Expose services (30-second fix)
-- **[Montage-AI Setup](2_how-to/networking/Montage_AI_Ingress_Setup.md)** - Copy-paste deployment example
 - **[Container Registry Guide](2_how-to/setup/Private_Registry_Configuration.md)** - Push/pull images
 
 ### "I Need Energy Monitoring"
@@ -54,7 +54,7 @@ We organize docs into **6 types** for clarity:
 **Learning-oriented** – Get started with step-by-step guides.
 
 - [Quickstart (TL;DR)](1_tutorials/quickstart_tldr.md)
-- [Complete First-Time Setup](1_tutorials/Complete_Setup_Guide.md) → [Developer Onboarding](2_how-to/dev/Developer_Onboarding.md)
+- [Complete First-Time Setup](1_tutorials/Complete_Setup_Guide.md) → [Environment Setup](2_how-to/dev/Environment_Setup.md)
 - [Multi-Node Cluster Setup](1_tutorials/Multi_Node_Setup.md)
 
 ### 2️⃣ How-To Guides
@@ -64,19 +64,23 @@ We organize docs into **6 types** for clarity:
 #### Networking & Ingress
 
 - [Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md) ⭐ Copy-paste templates
-- [Montage-AI Ingress Setup](2_how-to/networking/Montage_AI_Ingress_Setup.md) ⭐ Live example
+
+#### Deployment & Build (Canonical)
+
+- [Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) ⭐ Unified build/deploy script
+- [Service Quickstarts](2_how-to/deploy/SERVICE_QUICKSTARTS.md) (SearXNG, Open WebUI, ComfyUI, etc.)
 
 #### Setup & Configuration
 
 - [Private Registry Authentication](2_how-to/setup/Private_Registry_Configuration.md) ⭐ Push/pull guide
-- [DNS Configuration](2_how-to/setup/DNS_Configuration_Guide.md)
-- [TLS Certificates](2_how-to/setup/TLS_Certificate_Management.md)
+- [DNS Configuration Guide](2_how-to/setup/DNS_Configuration_Guide.md)
+- [TLS Certificate Management](2_how-to/setup/TLS_Certificate_Management.md)
 
 #### Operations & Troubleshooting
 
-- **[🔴 MASTER: Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)** ← Start here for ops questions
+- **[🔴 MASTER: Operations Master Index](2_how-to/ops/README.md)** ← Start here for ops questions
 - [SSH Access Troubleshooting](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md) ⭐ Quick fixes
-- [Cluster Power Cycle](2_how-to/ops/Cluster_Power_Cycle_Runbook.md)
+- [Cluster Health Check Guide](2_how-to/ops/HEALTH_CHECK_GUIDE.md)
 - [PV Energy Rollout](2_how-to/ops/PV_Energy_Integration_Rollout.md) ⭐ Solar integration
 - [Kepler Monitoring](2_how-to/ops/Kepler_Energy_Monitoring_Guide.md)
 - [Metrics & Alerts](2_how-to/ops/Metrics_Monitoring_Quick_Start.md)
@@ -96,7 +100,7 @@ We organize docs into **6 types** for clarity:
 - [Configuration Options](3_reference/configuration/Config_Reference.md)
 - [Performance Baseline](3_reference/PERFORMANCE_BASELINE.md)
 - [Kubernetes Labels & Annotations](3_reference/K8s_Labels_Reference.md)
-- **[LLM Inference Stack Guide](3_reference/LLM_Inference_Stack_Guide.md)** ⭐ vLLM vs. Exo comparison
+- **[LLM Inference Stack Guide](3_reference/LLM_Inference_Stack_Guide.md)** ⭐ llama.cpp distributed RPC setup
 
 ### 4️⃣ Explanation
 
@@ -142,7 +146,7 @@ We organize docs into **6 types** for clarity:
 | ---- | ----------- |
 | **Expose a service** | [Traefik Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md) |
 | **Debug SSH issues** | [SSH Troubleshooting](2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md) |
-| **Check cluster health** | [K3s Health Check](2_how-to/ops/CHECK_K3S_STACK.md) or [Ops Runbook](2_how-to/Cluster_Operations_Runbook.md) |
+| **Check cluster health** | [K3s Health Check](2_how-to/ops/HEALTH_CHECK_GUIDE.md) or [Ops Runbook](2_how-to/ops/README.md) |
 | **Push container image** | [Registry Guide](2_how-to/setup/Private_Registry_Configuration.md) |
 | **Monitor energy usage** | [PV Integration](2_how-to/ops/PV_Energy_Integration_Rollout.md) |
 | **Build multi-arch images** | [Buildkit Guide](2_how-to/dev/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md) |
@@ -163,7 +167,7 @@ We organize docs into **6 types** for clarity:
 
 ## 🔍 Search Tips
 
-- **For operations issues:** Start at [Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)
+- **For operations issues:** Start at [Cluster Operations Runbook](2_how-to/ops/README.md)
 - **For networking:** Try [Traefik Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)
 - **For energy:** Look in [PV Integration](2_how-to/ops/PV_Energy_Integration_Rollout.md)
 - **For quick answers:** Check [Quick References](3_reference/) or [DX Guide](2_how-to/dev/DX_Quick_Reference.md)

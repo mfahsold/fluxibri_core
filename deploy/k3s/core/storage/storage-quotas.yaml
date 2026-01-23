@@ -16,7 +16,7 @@ apiVersion: v1
 kind: ResourceQuota
 metadata:
   name: storage-quota
-  namespace: exo-system
+  namespace: llama-box-system
 spec:
   hard:
     persistentvolumeclaims: "10"
@@ -26,18 +26,18 @@ apiVersion: v1
 kind: ResourceQuota
 metadata:
   name: storage-quota
-  namespace: kubeai-system
+  namespace: monitoring
 spec:
   hard:
     persistentvolumeclaims: "10"
-    requests.storage: "1Ti"
+    requests.storage: "500Gi"
 ---
 apiVersion: v1
 kind: ResourceQuota
 metadata:
   name: storage-quota
-  namespace: montage-ai
+  namespace: registry
 spec:
   hard:
-    persistentvolumeclaims: "10"
+    persistentvolumeclaims: "5"
     requests.storage: "1Ti"

@@ -86,7 +86,7 @@ check "python3 installed" "command -v python3" || true
 
 # Namespaces
 section "Project Namespaces"
-for ns in ci montage-ai monitoring registry; do
+for ns in ci pxltshirt monitoring registry; do
     check "Namespace $ns exists" "kubectl get ns $ns"
 done
 
@@ -106,7 +106,7 @@ else
     echo ""
     echo -e "${CYAN}  Troubleshooting:${NC}"
     echo -e "    - Run: make cluster-doctor"
-    echo -e "    - Check: docs/2_how-to/dev/Developer_Onboarding.md"
+    echo -e "    - Check: docs/2_how-to/dev/Environment_Setup.md"
 fi
 echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
 echo ""

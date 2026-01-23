@@ -42,6 +42,15 @@ spec:
       # No nodeSelector - runs on all nodes except control-plane (via tolerations)
       # ARM64 supported via custom-built images (fixes upstream bug #13891)
       # GPU-specific patches override image for ROCm/CUDA nodes
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values:
+                - codeai-thinkpad-t14s-gen-6
 
       terminationGracePeriodSeconds: 30
 
@@ -141,10 +150,10 @@ spec:
         resources:
           requests:
             cpu: "500m"
-            memory: 4Gi
+            memory: "2Gi"
           limits:
             cpu: "8"
-            memory: 24Gi
+            memory: "16Gi"
 
         # HTTP health check (llama-server has /health endpoint)
         livenessProbe:

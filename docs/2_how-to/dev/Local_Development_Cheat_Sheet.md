@@ -42,6 +42,10 @@ docker compose -f docker-compose.registry.yml up -d
 curl http://localhost:5000/v2/_catalog
 ```
 
+⚠️ CI policy: `localhost:5000` is allowed for local-only docs/recipes and for `deploy/k3s/overlays/dev` only. Any change that adds `localhost:5000` to non‑dev overlays will be rejected by CI — run `make check-no-localhost-registries` locally before pushing.
+
+If you see ImagePullBackOff on worker nodes, prefer pushing to the cluster registry (`registry.registry.svc.cluster.local:5000`) or use the port-forward fallback shown below.
+
 ### 4. Configure Buildx for Multi-Arch
 ```bash
 # Create buildx builder with network=host (required for pushing to localhost:5000)
@@ -79,19 +83,19 @@ EOF
 fluxibri build
 
 # or manually with buildx:
-# docker buildx build --push -t ${REGISTRY}/montage-ai:latest .
+# docker buildx build --push -t ${REGISTRY}/pxltshirt:latest .
 
 # 2. Deploy to K3s
 kubectl apply -f deploy/k3s/
 
 # or specific namespace:
-# kubectl apply -f deploy/k3s/montage-ai/ -n montage-ai
+# kubectl apply -f deploy/k3s/pxltshirt/ -n pxltshirt
 
 # 3. Watch rollout
-kubectl rollout status deployment/montage-ai-web -n montage-ai
+kubectl rollout status deployment/pxltshirt-web -n pxltshirt
 
 # 4. Check logs
-kubectl logs -n montage-ai deploy/montage-ai-web -c montage-ai --tail=50 -f
+kubectl logs -n pxltshirt deploy/pxltshirt-web -c pxltshirt --tail=50 -f
 ```
 
 ### Alternative: Using devstack (Local Compose)
@@ -116,8 +120,8 @@ kubectl get nodes -o wide
 kubectl get pods -A
 
 # Check specific namespace
-kubectl -n montage-ai get pods,deploy -o wide
-kubectl -n montage-ai describe pod <POD_NAME>
+kubectl -n pxltshirt get pods,deploy -o wide
+kubectl -n pxltshirt describe pod <POD_NAME>
 
 # Check registry
 curl http://localhost:5000/v2/_catalog | jq .
@@ -128,6 +132,17 @@ docker exec -it redis-stack redis-cli PING
 # Test service endpoint
 curl -fsS http://localhost:3000/api/status | jq .
 ```
+
+Preflight & DRY checklist (developer)
+
+- Preferred (single‑dev): run the local scanner & fix helper before pushing:
+  - `make scan-localhost`   # report non-dev `localhost:5000` usages in changed files
+  - `make fix-localhost`    # apply safe replacements to changed files (excludes overlays/dev)
+- CI: a manual GH Action is available for on-demand repo scans (Actions → "Scan PRs for non-dev localhost:5000 (manual)").
+- Quick fixes:
+  - Replace non-dev `localhost:5000` → `${REGISTRY:-registry.registry.svc.cluster.local:5000}` in k8s manifests
+  - Push local-only images via port-forward: `kubectl -n registry port-forward svc/registry 5000:5000 &` then `docker buildx build --push -t localhost:5000/<image> .`
+- DRY tip: if you find duplicated instructions in docs, create a short pointer to the canonical doc (see `.clinerules/DRY_GUIDELINES.md`).
 
 ---
 
@@ -170,13 +185,13 @@ sudo k3s kubectl get nodes  # wait until Ready
 curl http://localhost:5000/v2/_catalog | jq .
 
 # Verify image tag matches deployment
-kubectl get deployment -n montage-ai -o yaml | grep image:
+kubectl get deployment -n pxltshirt -o yaml | grep image:
 
 # Manual pull test
-docker pull localhost:5000/montage-ai:latest
+docker pull localhost:5000/pxltshirt:latest
 
 # Restart pod to retry pull
-kubectl delete pod -n montage-ai -l app=montage-ai
+kubectl delete pod -n pxltshirt -l app=pxltshirt
 ```
 
 ### NFS Mount Issues (Model Cache)
@@ -191,7 +206,7 @@ df -h /mnt/nfs/models
 touch /mnt/nfs/models/test.txt && rm /mnt/nfs/models/test.txt
 
 # Update deployment MODEL_CACHE env var if path changed
-kubectl set env deployment/montage-ai MODEL_CACHE=/mnt/nfs/models
+kubectl set env deployment/pxltshirt MODEL_CACHE=/mnt/nfs/models
 ```
 
 ---
@@ -214,7 +229,7 @@ kubectl apply -f deploy/k3s/
 curl -fsS http://localhost:3000/api/status | jq .
 
 # 5. Check logs for errors
-kubectl logs -n montage-ai deploy/montage-ai-web --tail=20
+kubectl logs -n pxltshirt deploy/pxltshirt-web --tail=20
 ```
 
 ---
@@ -243,7 +258,7 @@ docker buildx create --name llmbuilder --use --driver-opt network=host --driver-
 echo "✅ Local dev setup complete"
 
 # Dev loop (main workflow)
-fluxibri build && kubectl apply -f deploy/k3s/ && kubectl rollout status deployment/montage-ai-web
+fluxibri build && kubectl apply -f deploy/k3s/ && kubectl rollout status deployment/pxltshirt-web
 
 # Full health check
 echo "=== K3s ===" && kubectl get nodes && \

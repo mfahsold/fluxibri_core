@@ -13,16 +13,16 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 │              Fluxibri Distributed AI Stack (2026)               │
 ├─────────────────────────────────────────────────────────────────┤
 │  ┌─────────────────────────────────────────────────────────┐    │
-│  │ Clients (Open WebUI, n8n, CLI) ──► Exo API (ClusterIP)  │    │
+│  │ Clients (Open WebUI, n8n, CLI) ──► llama-box (C-IP)    │    │
 │  └─────────────────────────────────────────────────────────┘    │
 │                              │                                     │
 │                              ▼                                     │
 │  ┌─────────────────────────────────────────────────────────┐    │
-│  │ AI Cluster Operations (Exo P2P, Shared Model Cache)     │    │
+│  │ AI Cluster Operations (llama.cpp RPC, Model Caching)     │    │
 │  │                                                           │    │
-│  │  • Exo: Distributed sharded inference (Heterogeneous)    │    │
+│  │  • llama-box: Distributed RPC inference (Heterogeneous)  │    │
 │  │  • Models: Shared RWX NFS cache (/models)               │    │
-│  │  • Discovery: Netbird Mesh Networking                    │    │
+│  │  • Discovery: Internal ClusterDNS / static wiring        │    │
 │  │  • Scheduling: Energy-aware steering (Kepler-based)      │    │
 │  └─────────────────────────────────────────────────────────┘    │
 │                              ▲                                     │
@@ -31,7 +31,7 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 │  │ AI Agent Integration (MCP Servers via stdio)            │    │
 │  │                                                           │    │
 │  │  Transport: stdio (JSON-RPC over pipes)                 │    │
-│  │  Clients: VSCode Copilot, Claude (Cline), Cursor        │    │
+│  │  Clients: GitHub Copilot, Claude (Cline), Cursor        │    │
 │  └─────────────────────────────────────────────────────────┘    │
 │                              ▲                                     │
 │                              │                                     │
@@ -39,7 +39,7 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 │  │ Monitoring & Energy (Prometheus, Grafana, Kepler)       │    │
 │  │                                                           │    │
 │  │  • Prometheus: 15-day retention, all endpoints scraped   │    │
-│  │  • Grafana: Dashboards (CPU, RAM, disk, power)          │    │
+│  │  • Grafana: Dashboards (CPU, RAM, SLOs, power, Kepler)  │    │
 │  │  • Kepler: Per-pod energy tracking (eBPF)               │    │
 │  │  • Energy Steering: Real-time budget vs actual drain     │    │
 │  └─────────────────────────────────────────────────────────┘    │
@@ -48,9 +48,9 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │ Core Infrastructure (K3s, Networking, Storage)          │    │
 │  │                                                           │    │
-│  │  • CoreDNS: Cluster DNS                                 │    │
+│  │  • CoreDNS: Cluster DNS / dnsmasq (Wildcards)           │    │
 │  │  • Registry: Private (registry.registry.svc.cluster.local)│    │
-│  │  • PersistentVolumes: NFS (models cache, data)          │    │
+│  │  • PersistentVolumes: localsync / local-path / NFS      │    │
 │  │  • Security: Restricted PodSecurity, RBAC               │    │
 │  └─────────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────────┘
@@ -58,10 +58,10 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 
 ## 🏗️ Key Components
 
-- **Frontend/Automation:** Open WebUI (primary UI) and n8n (workflows) leverage the OpenAI-compatible Exo API.
-- **Inference Stack:** **Exo** provides distributed P2P inference across heterogeneous nodes (NVIDIA, AMD, Qualcomm, etc.), maximizing hardware utilization.
+- **Frontend/Automation:** Open WebUI (primary UI) and n8n (workflows) leverage the OpenAI-compatible **llama-box** API.
+- **Inference Stack:** **llama.cpp (llama-box)** provides distributed RPC inference across heterogeneous nodes (AMD ROCm, NVIDIA CUDA, CPU), maximizing hardware utilization.
 - **AI Agents:** Official Anthropic MCP servers are integrated as first-class services, enabling agents to interact with the environment via standardized tools.
-- **Energy Framework:** Kepler provides real-time power metrics, which are consumed by the **Energy Scheduler/Steering Controller** to align compute workloads with available energy budgets.
+- **Energy Framework:** Kepler provides real-time power metrics, which are consumed by the **Energy Steering Controller** to align compute workloads with available energy budgets.
 - **Observability:** A full Prometheus/Grafana stack monitors resources and energy consumption, ensuring transparent and efficient operations.
 
 ## 🔗 Related Documents

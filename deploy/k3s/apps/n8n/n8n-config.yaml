@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: n8n-config
-  namespace: kubeai-system
+  namespace: llama-box-system
 data:
   N8N_HOST: "n8n.fluxibri.lan"
   N8N_PORT: "5678"
@@ -20,7 +20,7 @@ data:
   N8N_AWS_S3_BUCKET: "automation-binaries"
   
   # AI Service Configuration (Exo)
-  OPENAI_BASE_URL: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
+  OPENAI_BASE_URL: "http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1"
   # Note: n8n usually configures credentials in the UI, but this env var 
   # can be used by custom nodes or HTTP requests.
 
@@ -29,7 +29,7 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: n8n-secret
-  namespace: kubeai-system
+  namespace: llama-box-system
 type: Opaque
 stringData:
   N8N_BASIC_AUTH_USER: "admin"

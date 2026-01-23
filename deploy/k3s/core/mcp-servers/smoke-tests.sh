@@ -70,7 +70,7 @@ fi
 
 # Test 4: Fetch server health
 log_test "Fetch server health"
-if kubectl exec -it deployment/mcp-fetch -n $NAMESPACE -- curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/health 2>/dev/null | grep -q "200"; then
+if kubectl exec -it deployment/mcp-fetch -n $NAMESPACE -- curl -s -o /dev/null -w "%{http_code}" "http://${REGISTRY:-registry.registry.svc.cluster.local:5000}/health" 2>/dev/null | grep -q "200"; then
   log_pass "Fetch /health returns 200"
 else
   log_fail "Fetch server unhealthy"

@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - nfs-client-provisioner.yaml
+  - storage-nfs-client.yaml
+  - storage-local.yaml
+  - nfs-models.yaml
+  - storage-axera-models.yaml
+  - storage-jetson-ssd.yaml
+  - storage-quotas.yaml
+  - storage-smb.yaml
+
+# Configuration patches to replace placeholders
+patches:
+  - target:
+      kind: Deployment
+      name: nfs-client-subdir-external-provisioner
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: "192.168.1.16"
+      - op: replace
+        path: /spec/template/spec/volumes/0/nfs/server
+        value: "192.168.1.16"
+  - target:
+      kind: PersistentVolume
+      name: nfs-models-pv
+    patch: |-
+      - op: replace
+        path: /spec/nfs/server
+        value: "192.168.1.16"

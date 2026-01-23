@@ -11,7 +11,7 @@ resources:
 configMapGenerator:
   - name: kubernetes-audit-policy
     files:
-      - kubernetes-audit-policy.yaml
+      - kubernetes-audit-policy.config.yaml
 
 labels:
   - pairs:

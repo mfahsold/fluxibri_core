@@ -40,7 +40,7 @@ make help
 | `make ns` | List all namespaces with pod counts |
 | `make top-pods` | Show top resource consumers |
 | `make watch-pods` | Watch pods in real-time |
-| `make watch-pods NS=montage-ai` | Watch pods in specific namespace |
+| `make watch-pods NS=pxltshirt` | Watch pods in specific namespace |
 
 ## Debugging
 
@@ -54,11 +54,11 @@ make help
 ### Examples
 
 ```bash
-# Stream montage-ai logs
-make logs NS=montage-ai APP=montage-ai-web
+# Stream pxltshirt logs
+make logs NS=pxltshirt APP=pxltshirt-web
 
 # Open shell in a pod
-make shell NS=montage-ai APP=montage-ai-web
+make shell NS=pxltshirt APP=pxltshirt-web
 
 # Port-forward registry
 make pf NS=registry SVC=registry PORT=5000:5000
@@ -74,7 +74,7 @@ make debug-pod NS=default
 | `make deploy` | Full stack deployment |
 | `make deploy-core` | Core infrastructure only |
 | `make deploy-apps` | Applications only |
-| `make deploy-montage-ai` | Deploy Montage-AI |
+| `make deploy-pxltshirt` | Deploy Example-App |
 | `make quick-deploy` | Quick deploy (core + llama-box) |
 | `make deploy-watch SERVICE=<svc>` | Single-command observable deploy (build → rollout → tail logs → smoke). **Use this** for local DX. |
 
@@ -85,20 +85,20 @@ make debug-pod NS=default
 ```bash
 # Build/apply, watch rollout, tail logs, run smoke (non-destructive dry-run available)
 cd deploy/k3s
-make deploy-watch SERVICE=montage-ai
+make deploy-watch SERVICE=pxltshirt
 
 # One-command automation (build+deploy+watch) — preferred developer flow
-make deploy SERVICE=montage-ai WATCH=1
+make deploy SERVICE=pxltshirt WATCH=1
 
 # Machine-readable summary (useful for automation / scripts)
-./scripts/dev/deploy-watch.sh --service montage-ai --format json --no-deploy
+./scripts/dev/deploy-watch.sh --service pxltshirt --format json --no-deploy
 ```
 
 - CI-friendly (non-interactive) pattern:
 
 ```bash
 # CI: run wrapper in dry-run/watch mode (no cluster mutation)
-make dev-deploy SERVICE=montage-ai WATCH=1 NO_DEPLOY=1
+make dev-deploy SERVICE=pxltshirt WATCH=1 NO_DEPLOY=1
 ```
 ### Dry-run tolerant mode & CI gates ✅
 - Use `NO_DEPLOY=1` (or `--no-deploy`) to run the full deploy/watch flow without mutating the cluster. In this mode the tooling is deliberately tolerant of workspace-only placeholders and optional artifacts:
@@ -111,10 +111,10 @@ Example: run the full developer dry-run locally and get machine-readable output
 
 ```bash
 # Non-destructive, CI-like validation + JSON summary
-make dev-deploy SERVICE=montage-ai WATCH=1 NO_DEPLOY=1 && ./scripts/dev/deploy-watch.sh --service montage-ai --format json --no-deploy
+make dev-deploy SERVICE=pxltshirt WATCH=1 NO_DEPLOY=1 && ./scripts/dev/deploy-watch.sh --service pxltshirt --format json --no-deploy
 ```
 ### Under the hood (DRY)
-- `make deploy-watch` reuses existing service-specific helpers when present (for example `montage-ai-status` and `montage-ai-logs`) and otherwise falls back to the canonical `kubectl` patterns used across the repo (`kubectl rollout status`, `kubectl logs`, existing smoke targets). This avoids duplication and keeps output consistent.
+- `make deploy-watch` reuses existing service-specific helpers when present (for example `pxltshirt-status` and `pxltshirt-logs`) and otherwise falls back to the canonical `kubectl` patterns used across the repo (`kubectl rollout status`, `kubectl logs`, existing smoke targets). This avoids duplication and keeps output consistent.
 
 ## CI/CD (Tekton)
 
@@ -190,14 +190,14 @@ http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
 
 For full documentation: See [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md)
 
-## Montage-AI Specific
+## Example-App Specific
 
 | Command | Description |
 |---------|-------------|
-| `make deploy-montage-ai` | Deploy Montage-AI |
-| `make montage-ai-status` | Check status & HW acceleration |
-| `make montage-ai-logs` | Stream logs |
-| `make montage-ai-hw-check` | Verify QSV hardware acceleration |
+| `make deploy-pxltshirt` | Deploy Example-App |
+| `make pxltshirt-status` | Check status & HW acceleration |
+| `make pxltshirt-logs` | Stream logs |
+| `make pxltshirt-hw-check` | Verify QSV hardware acceleration |
 
 ## Common Troubleshooting
 
@@ -246,7 +246,7 @@ When running `make` commands with parameters:
 
 ```bash
 # Format: make <target> PARAM=value
-make logs NS=montage-ai APP=montage-ai-web
+make logs NS=pxltshirt APP=pxltshirt-web
 make pf NS=registry SVC=registry PORT=5000:5000
 make watch-pods NS=monitoring
 ```
@@ -272,4 +272,4 @@ kubectl delete pod <name> -n <namespace>  # Pod will be recreated by deployment
 **Need more help?**
 - Run `make help` for full command list
 - Run `make cluster-doctor` for health diagnostics
-- Check `docs/2_how-to/Cluster_Operations_Runbook.md` for operations guide
+- Check `docs/2_how-to/ops/README.md` for operations guide

@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: splash-screen-html
-  namespace: kubeai-system
+  namespace: llama-box-system
 data:
   index.html: |
     <!DOCTYPE html>
@@ -174,16 +174,16 @@ data:
             </div>
             <p class="subtitle">Sharded Exo, single-node Exo, and Qwen UI can be flipped on/off quickly.</p>
             <div class="cmd">
-              <code>kubectl scale -n kubeai-system ds/exo --replicas=1   # enable sharded Exo
-              kubectl scale -n kubeai-system ds/exo --replicas=0   # disable</code>
-              <button class="copy" data-cmd="kubectl scale -n kubeai-system ds/exo --replicas=1
-              kubectl scale -n kubeai-system ds/exo --replicas=0">Copy</button>
+              <code>kubectl scale -n llama-box-system ds/llama-box-worker --replicas=1   # enable sharded Exo
+              kubectl scale -n llama-box-system ds/llama-box-worker --replicas=0   # disable</code>
+              <button class="copy" data-cmd="kubectl scale -n llama-box-system ds/llama-box-worker --replicas=1
+              kubectl scale -n llama-box-system ds/llama-box-worker --replicas=0">Copy</button>
             </div>
             <div class="cmd">
-              <code>kubectl scale -n kubeai-system deploy/exo-noshard --replicas=1   # single-node fallback
-              kubectl scale -n kubeai-system deploy/exo-noshard --replicas=0</code>
-              <button class="copy" data-cmd="kubectl scale -n kubeai-system deploy/exo-noshard --replicas=1
-              kubectl scale -n kubeai-system deploy/exo-noshard --replicas=0">Copy</button>
+              <code>kubectl scale -n llama-box-system deploy/llama-box-server --replicas=1   # single-node fallback
+              kubectl scale -n llama-box-system deploy/llama-box-server --replicas=0</code>
+              <button class="copy" data-cmd="kubectl scale -n llama-box-system deploy/llama-box-server --replicas=1
+              kubectl scale -n llama-box-system deploy/llama-box-server --replicas=0">Copy</button>
             </div>
             <div class="cmd">
               <code>kubectl scale -n default deploy/qwen-image-layered --replicas=1   # bring UI online
@@ -201,8 +201,8 @@ data:
             <p class="subtitle">Check GPU visibility and live usage from the cluster.</p>
             <ul class="list">
               <li class="cmd">
-                <code>scripts/ops/exo_gpu_probe.sh          # tinygrad devices per Exo pod</code>
-                <button class="copy" data-cmd="scripts/ops/exo_gpu_probe.sh">Copy</button>
+                <code>scripts/ops/llama_gpu_probe.sh          # tinygrad devices per llama-box pod</code>
+                <button class="copy" data-cmd="scripts/ops/llama_gpu_probe.sh">Copy</button>
               </li>
               <li class="cmd">
                 <code>kubectl top nodes --use-protocol-buffers
@@ -211,8 +211,8 @@ data:
                 kubectl top pods -A --use-protocol-buffers | head">Copy</button>
               </li>
               <li class="cmd">
-                <code>kubectl get pods -n kubeai-system -l app=exo -o wide</code>
-                <button class="copy" data-cmd="kubectl get pods -n kubeai-system -l app=exo -o wide">Copy</button>
+                <code>kubectl get pods -n llama-box-system -l app=llama-box -o wide</code>
+                <button class="copy" data-cmd="kubectl get pods -n llama-box-system -l app=llama-box -o wide">Copy</button>
               </li>
             </ul>
             <p class="subtitle">Dashboards: <a class="link" href="https://grafana.fluxibri.lan" target="_blank" rel="noreferrer">Grafana</a> (GPU & nodes), Traefik & k8s metrics.</p>
@@ -262,7 +262,7 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: splash-screen-sa
-  namespace: kubeai-system
+  namespace: llama-box-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -284,13 +284,13 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: splash-screen-sa
-  namespace: kubeai-system
+  namespace: llama-box-system
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: splash-screen
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app: splash-screen
 spec:
@@ -336,7 +336,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: splash-screen
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app: splash-screen
 spec:
@@ -353,7 +353,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: splash-screen
-  namespace: kubeai-system
+  namespace: llama-box-system
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
     cert-manager.io/cluster-issuer: selfsigned-issuer

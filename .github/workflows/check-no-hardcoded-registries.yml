@@ -1,0 +1,33 @@
+name: 'infra: ban hardcoded registries in overlays'
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/k3s/**'
+
+jobs:
+  no-hardcoded-registries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for hardcoded registry URLs
+        run: |
+          set -euo pipefail
+          # allowed exceptions (internal templates)
+          exclude='PLACEHOLDER|IMAGE_PLACEHOLDER|registry.registry.svc.cluster.local:5000'
+          FOUND=0
+          while IFS= read -r file; do
+            if grep -nH "registry\.[a-z0-9_.-]*:5000\|http://[0-9]" "$file" | grep -vE "$exclude"; then
+              FOUND=1
+            fi
+          done < <(git diff --name-only origin/main...HEAD | grep '^deploy/k3s/' || true)
+          if [ "$FOUND" -eq 1 ]; then
+            echo "Hardcoded registry or IPs found in overlays. Use kustomize images or ${REGISTRY_URL} from deploy/k3s/config-global.yaml"
+            exit 1
+          fi
+
+      - name: Check for 'localhost:5000' in non-dev overlays
+        run: |
+          # The dedicated script ignores files under deploy/k3s/overlays/dev
+          chmod +x ./scripts/checks/no-localhost-in-overlays.sh || true
+          ./scripts/checks/no-localhost-in-overlays.sh

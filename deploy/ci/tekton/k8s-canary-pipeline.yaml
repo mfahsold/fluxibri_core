@@ -19,7 +19,7 @@ spec:
       default: "30500"
     - name: NAMESPACE
       type: string
-      default: "montage-ai"
+      default: "pxltshirt"
   workspaces:
     - name: source
     - name: ssh

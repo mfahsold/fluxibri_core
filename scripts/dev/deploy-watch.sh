@@ -26,8 +26,8 @@ Usage: $(basename $0) --service <name> [--namespace <ns>] [--dry-run] [--no-depl
        $(basename $0) [--format=json] [--pr-status] [--tail-lines N]
 
 Examples:
-  ./scripts/dev/deploy-watch.sh --service montage-ai
-  ./scripts/dev/deploy-watch.sh --service montage-ai --format=json --pr-status
+  ./scripts/dev/deploy-watch.sh --service pxltshirt
+  ./scripts/dev/deploy-watch.sh --service pxltshirt --format=json --pr-status
 
 Options:
   --service NAME      Service name (required)

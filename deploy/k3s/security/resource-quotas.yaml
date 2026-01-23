@@ -134,24 +134,6 @@ spec:
     services: "10"
 
 ---
-# Montage-AI Namespace: 15% of cluster (increased for production deployment)
-apiVersion: v1
-kind: ResourceQuota
-metadata:
-  name: montage-quota
-  namespace: montage-ai
-  labels:
-    fluxibri.ai/security: resource-quotas
-spec:
-  hard:
-    pods: "30"
-    requests.cpu: "12.45"
-    requests.memory: "16.5Gi"
-    limits.cpu: "25"
-    limits.memory: "33Gi"
-    persistentvolumeclaims: "10"
-
----
 # ============================================================
 # Limit Ranges per Namespace
 # Reference: https://kubernetes.io/docs/concepts/policy/limit-range/
