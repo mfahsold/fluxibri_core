@@ -8,6 +8,9 @@ resources:
   - service-ingress.yaml
   - network-policy.yaml
   - pvc.yaml
+  - configmap.yaml
+  - render-job.yaml
+  - sync-job.yaml
 
 # Patches for upstream integration (non-invasive fixes)
 # Allows external teams to maintain their own configs

@@ -45,7 +45,7 @@ spec:
       - name: montage-ai
         # Flux Image Automation will update this tag automatically
         # {"\": "montage-ai:montage-ai"}
-        image: registry.registry.svc.cluster.local:5000/montage-ai:qsv-fix-v2
+        image: montage-ai
         imagePullPolicy: Always
         # Web UI entrypoint
         command: ["python", "-u", "-m", "montage_ai.web_ui.app"]
@@ -73,16 +73,18 @@ spec:
           value: "/data/output"
         - name: ASSETS_DIR
           value: "/data/assets"
-        # === LLM Configuration (Exo) ===
+        # === LLM Configuration (llama-box) ===
         # OpenAI-compatible API
         - name: OPENAI_API_BASE
-          value: "http://exo-api.exo-system.svc.cluster.local:52415/v1"
+          value: "http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1"
         - name: OPENAI_MODEL
-          value: "gemma3-4b"  # Fast text generation for Creative Director
+          value: "Qwen2.5-7B-Instruct-Q4_K_M.gguf"  # Fast text generation for Creative Director
         - name: OPENAI_VISION_MODEL
           value: "moondream2"  # For frame/scene analysis
         - name: LLM_TIMEOUT_SECONDS
           value: "120"
+        - name: OLLAMA_HOST
+          value: "http://llama-box-api.llama-box-system.svc.cluster.local:8080"
         # === Processing settings ===
         - name: VERBOSE
           value: "true"
@@ -102,15 +104,14 @@ spec:
         volumeMounts:
         - name: dev-dri
           mountPath: /dev/dri
-        - name: montage-data
+        - name: montage-input
           mountPath: /data/input
-          subPath: input
-        - name: montage-data
+        - name: montage-music
           mountPath: /data/music
-          subPath: music
-        - name: montage-data
+        - name: montage-output
           mountPath: /data/output
-          subPath: output
+        - name: montage-assets
+          mountPath: /data/assets
         resources:
           requests:
             cpu: "1"
@@ -136,6 +137,15 @@ spec:
       - name: dev-dri
         hostPath:
           path: /dev/dri
-      - name: montage-data
+      - name: montage-input
         persistentVolumeClaim:
-          claimName: montage-ai-data
+          claimName: montage-ai-input-nfs
+      - name: montage-music
+        persistentVolumeClaim:
+          claimName: montage-ai-music-nfs
+      - name: montage-output
+        persistentVolumeClaim:
+          claimName: montage-ai-output-nfs
+      - name: montage-assets
+        persistentVolumeClaim:
+          claimName: montage-ai-assets-nfs

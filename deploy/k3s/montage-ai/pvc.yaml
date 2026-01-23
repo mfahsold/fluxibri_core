@@ -2,7 +2,33 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: montage-ai-data
+  name: montage-ai-input-nfs
+  namespace: montage-ai
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: montage-ai-music-nfs
+  namespace: montage-ai
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: montage-ai-output-nfs
   namespace: montage-ai
 spec:
   accessModes:
@@ -11,4 +37,30 @@ spec:
   resources:
     requests:
       storage: 500Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: montage-ai-assets-nfs
+  namespace: montage-ai
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: montage-ai-local-data
+  namespace: montage-ai
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 200Gi
 

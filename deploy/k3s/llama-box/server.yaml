@@ -73,6 +73,38 @@ spec:
             cpu: "100m"
             memory: "64Mi"
 
+      - name: download-model
+        image: alpine:3.19
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          MODEL_DIR="/models/llama-box"
+          MODEL_FILE="Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+          # Valid HuggingFace URL for GGUF: https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+          MODEL_URL="https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/${MODEL_FILE}"
+
+          if [ -f "${MODEL_DIR}/${MODEL_FILE}" ]; then
+            echo "[init] Model ${MODEL_FILE} already exists. Skipping download."
+            exit 0
+          fi
+
+          echo "[init] Downloading model ${MODEL_FILE}..."
+          wget -q --show-progress --progress=dot:giga -O "${MODEL_DIR}/${MODEL_FILE}.tmp" "${MODEL_URL}"
+          mv "${MODEL_DIR}/${MODEL_FILE}.tmp" "${MODEL_DIR}/${MODEL_FILE}"
+          echo "[init] Download complete."
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+
       containers:
       - name: llama-server
         # Official llama.cpp server image (multi-arch: amd64/arm64)
@@ -84,6 +116,8 @@ spec:
         - "0.0.0.0"
         - "--port"
         - "8080"
+        - "--model"
+        - "/models/llama-box/Qwen2.5-7B-Instruct-Q4_K_M.gguf"
         # Model path - models downloaded to /models by init container or manual
         # RPC workers for distributed inference (format: host:port,host:port,...)
         # Workers discovered via DNS or node IPs

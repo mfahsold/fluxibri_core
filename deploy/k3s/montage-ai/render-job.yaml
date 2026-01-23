@@ -1,0 +1,233 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: montage-ai-render
+  namespace: montage-ai
+  labels:
+    app.kubernetes.io/name: montage-ai
+    app.kubernetes.io/component: renderer
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: montage-ai
+        app.kubernetes.io/component: renderer
+    spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+              - key: nvidia.com/gpu
+                operator: Exists
+          - weight: 90
+            preference:
+              matchExpressions:
+              - key: amd.com/gpu
+                operator: Exists
+      
+      initContainers:
+      - name: wait-for-nfs-ready
+        image: alpine:3.19
+        command:
+        - /bin/sh
+        - -c
+        - |
+          echo "Waiting for NFS Assets to be ready (.ready file)..."
+          until [ -f /data/input/.ready ]; do
+            echo "NFS not ready yet, sleeping 5s..."
+            sleep 5
+          done
+          echo "NFS Assets ready!"
+        volumeMounts:
+        - name: input
+          mountPath: /data/input
+          readOnly: true
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+
+      - name: cgpu-credentials-init
+        image: montage-ai
+        imagePullPolicy: IfNotPresent
+        command:
+        - bash
+        - -c
+        - |
+          mkdir -p /cgpu/state
+          if [ -f /cgpu-secrets/config.json ]; then
+            cp /cgpu-secrets/config.json /cgpu/config.json
+          fi
+          if [ -f /cgpu-secrets/session.json ]; then
+            cp /cgpu-secrets/session.json /cgpu/state/session.json
+          fi
+        volumeMounts:
+        - mountPath: /cgpu
+          name: cgpu-config
+        - mountPath: /cgpu-secrets
+          name: cgpu-secrets
+          readOnly: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+
+      containers:
+      - name: montage-ai
+        image: montage-ai
+        imagePullPolicy: IfNotPresent
+        command:
+        - /bin/bash
+        - -c
+        - |
+          apt-get update && apt-get install -y mesa-va-drivers libva-drm2
+          /app/montage-ai.sh run documentary --music /data/music/techno-nature/2022-03-16_-_Groovin_-_www.FesliyanStudios.com.mp3 --duration 30
+        env:
+        - name: USE_GPU
+          value: prefer
+        - name: VK_ICD_FILENAMES
+          value: /usr/share/vulkan/icd.d/radeon_icd.x86_64.json
+        - name: QUALITY_PROFILE
+          value: preview
+        - name: EXPORT_WIDTH
+          value: "640"
+        - name: EXPORT_HEIGHT
+          value: "360"
+        - name: UPSCALE
+          value: "false"
+        - name: STABILIZE
+          value: "false"
+        - name: CGPU_ENABLED
+          value: "true"
+        - name: CGPU_GPU_ENABLED
+          value: "true"
+        - name: CLEAN_AUDIO
+          value: "true"
+        - name: XDG_RUNTIME_DIR
+          value: /tmp
+        envFrom:
+        - configMapRef:
+            name: montage-ai-config
+        resources:
+          requests:
+            cpu: "2"
+            memory: 8Gi
+          limits:
+            cpu: "6"
+            memory: 24Gi
+        volumeMounts:
+        - mountPath: /data/input
+          name: input
+          readOnly: true
+        - mountPath: /data/music
+          name: music
+          readOnly: true
+        - mountPath: /data/assets
+          name: assets
+          readOnly: true
+        - mountPath: /data/output
+          name: output
+        - mountPath: /root/.config/cgpu
+          name: cgpu-config
+        - mountPath: /dev/dri
+          name: dev-dri
+          readOnly: true
+        - mountPath: /dev/shm
+          name: shm
+        - mountPath: /app/montage-ai.sh
+          name: script
+          subPath: montage-ai.sh
+        - mountPath: /app/src/montage_ai/segment_writer.py
+          name: patch-segment-writer
+          subPath: segment_writer.py
+        - mountPath: /app/src/montage_ai/core/clip_processor.py
+          name: patch-clip-processor
+          subPath: clip_processor.py
+        - mountPath: /app/src/montage_ai/core/analysis_engine.py
+          name: patch-analysis-engine
+          subPath: analysis_engine.py
+        - mountPath: /app/src/montage_ai/core/hardware.py
+          name: patch-hardware
+          subPath: hardware.py
+        - mountPath: /app/src/montage_ai/creative_director.py
+          name: patch-creative-director
+          subPath: creative_director.py
+        - mountPath: /app/src/montage_ai/proxy_generator.py
+          name: patch-proxy-generator
+          subPath: proxy_generator.py
+
+      restartPolicy: Never
+      imagePullSecrets:
+      - name: ghcr-pull
+      securityContext:
+        fsGroup: 992
+        runAsUser: 0
+        supplementalGroups:
+        - 44
+        - 992
+      
+      volumes:
+      - name: input
+        persistentVolumeClaim:
+          claimName: montage-ai-input-nfs
+      - name: music
+        persistentVolumeClaim:
+          claimName: montage-ai-music-nfs
+      - name: assets
+        persistentVolumeClaim:
+          claimName: montage-ai-assets-nfs
+      - name: output
+        persistentVolumeClaim:
+          claimName: montage-ai-output-nfs
+      - emptyDir: {}
+        name: cgpu-config
+      - name: cgpu-secrets
+        secret:
+          optional: true
+          secretName: cgpu-credentials
+          items:
+          - key: config.json
+            path: config.json
+          - key: session.json
+            path: session.json
+      - hostPath:
+          path: /dev/dri
+          type: DirectoryOrCreate
+        name: dev-dri
+      - emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+        name: shm
+      - configMap:
+          name: montage-ai-script
+          defaultMode: 0755
+        name: script
+      - configMap:
+          name: montage-ai-patch-segment-writer
+        name: patch-segment-writer
+      - configMap:
+          name: montage-ai-patch-clip-processor
+        name: patch-clip-processor
+      - configMap:
+          name: montage-ai-patch-analysis-engine
+        name: patch-analysis-engine
+      - configMap:
+          name: montage-ai-patch-hardware
+        name: patch-hardware
+      - configMap:
+          name: montage-ai-patch-creative-director
+        name: patch-creative-director
+      - configMap:
+          name: montage-ai-patch-proxy-generator
+        name: patch-proxy-generator
+  
+  ttlSecondsAfterFinished: 3600
