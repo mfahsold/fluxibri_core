@@ -10,7 +10,6 @@ kind: Kustomization
 namespace: llama-box-system
 
 resources:
-  - namespace.yaml
   - server.yaml
   - worker.yaml
   - services.yaml

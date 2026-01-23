@@ -57,7 +57,7 @@ spec:
           path: /dev/kfd
       - name: models
         hostPath:
-          path: /var/lib/exo-models
+          path: /var/lib/llama-models
           type: DirectoryOrCreate
 ---
 apiVersion: v1

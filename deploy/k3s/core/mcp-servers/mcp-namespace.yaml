@@ -1,9 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: mcp-servers
-  labels:
-    app.kubernetes.io/name: mcp-servers
-    app.kubernetes.io/part-of: fluxibri
-    app.kubernetes.io/managed-by: kustomize
-    fluxibri.ai/component: mcp

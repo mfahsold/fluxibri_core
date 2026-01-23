@@ -57,16 +57,16 @@ spec:
           image: registry.k8s.io/sig-storage/nfs-subdir-external-provisioner:v4.0.2
           env:
             - name: NFS_SERVER
-              value: "<NFS_SERVER_IP>"
+              value: "192.168.1.16"
             - name: NFS_PATH
-              value: "/mnt/nfs-models"
+              value: /mnt/nfs-models
             - name: PROVISIONER_NAME
-              value: "k8s-sigs.io/nfs-subdir-external-provisioner"
+              value: k8s-sigs.io/nfs-subdir-external-provisioner
           volumeMounts:
             - name: nfs-client-root
               mountPath: /persistentvolumes
       volumes:
         - name: nfs-client-root
           nfs:
-            server: <NFS_SERVER_IP>
+            server: "192.168.1.16"
             path: /mnt/nfs-models

@@ -141,10 +141,10 @@ spec:
         resources:
           requests:
             cpu: "500m"
-            memory: 4Gi
+            memory: "2Gi"
           limits:
             cpu: "8"
-            memory: 24Gi
+            memory: "16Gi"
 
         # HTTP health check (llama-server has /health endpoint)
         livenessProbe:

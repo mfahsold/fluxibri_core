@@ -1,11 +1,6 @@
 ---
 # Lean Grafana Deployment - Single Replica, Local Storage
 apiVersion: v1
-kind: Namespace
-metadata:
-  name: monitoring
----
-apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: grafana-data

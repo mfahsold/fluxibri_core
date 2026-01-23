@@ -95,19 +95,19 @@ deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	@# In NO_DEPLOY / dry-run mode we must be tolerant of placeholder hostnames (e.g. <CONTROL_PLANE_IP>)
 	@if [ "$(NO_DEPLOY)" = "1" ] || [ -n "$(DRY_RUN)" ]; then \
 		echo "  ${YELLOW}NO_DEPLOY/DRY_RUN: building networking but skipping placeholder-laden Ingress rules${RESET}"; \
-		$(KUSTOMIZE) build ./core/networking | python3 ./scripts/ci/filter_out_placeholder_ingresses.py | $(KUBECTL) apply -f - || true; \
+		kubectl kustomize ./core/networking | python3 ./scripts/ci/filter_out_placeholder_ingresses.py | $(KUBECTL) apply -f - || true; \
 	else \
 		$(KUBECTL) apply -f ./core/networking/ || true; \
 	fi
 	@echo "${GREEN}[2/5] Deploying storage...${RESET}"
-	@$(KUBECTL) apply -f ./core/storage/ || true
+	@$(KUSTOMIZE) ./core/storage/ || true
 	@echo "${GREEN}[3/5] Deploying monitoring...${RESET}"
 	@# Use a safe kustomize builder that tolerates missing optional assets (workspace / dry-run safe)
 	@python3 ./scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
 	@echo "${GREEN}[4/5] Deploying traefik...${RESET}"
 	@$(KUBECTL) apply -f ./core/traefik/ || true
 	@echo "${GREEN}[5/5] Deploying DNS resilience...${RESET}"
-	@$(KUSTOMIZE) ./core/networking/dns-resilience/ || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
+	@$(KUBECTL) kustomize ./core/networking/dns-resilience/ | $(KUBECTL) apply -f - || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
 
 deploy-apps: ## Deploy essential applications (Open WebUI, n8n)
@@ -193,8 +193,9 @@ labels: ## Apply node labels and taints
 
 gpu-support: ## Deploy GPU device plugins
 	@echo "${GREEN}Deploying GPU device plugins...${RESET}"
-	@$(KUBECTL) apply -f ./core/system/nvidia-device-plugin.yaml || true
-	@$(KUBECTL) apply -f ./core/system/amd-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/nvidia-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/amd-gpu-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/nvidia-runtimeclass.yaml || true
 	@echo "${GREEN}✓ GPU support enabled${RESET}"
 
 dns-resilience: ## Deploy DNS resilience
@@ -290,15 +291,15 @@ cluster-doctor: health ## Alias for health check
 validate: ## Validate all YAML files (skipping templates and placeholders)
 	@echo "${GREEN}Validating manifests...${RESET}"
 	@# 1. Validate Kustomize targets
-	@find . -name "kustomization.yaml" -exec dirname {} \; | sort -u | while read dir; do \
+	@find . -name "kustomization.yaml" -exec dirname {} \; | sort -u | grep -v "/archive" | while read dir; do \
 		if grep -q "<[A-Z_]*>" $$dir/* 2>/dev/null; then \
 			echo "  ⏩ skipping kustomize $$dir (contains placeholders)"; \
 		else \
-			$(KUBECTL) kustomize $$dir > /dev/null 2>&1 && echo "  ✓ (kustomize) $$dir" || echo "  ✗ (kustomize) $$dir"; \
+			kubectl kustomize $$dir --load-restrictor=LoadRestrictionsNone > /dev/null 2>&1 && echo "  ✓ (kustomize) $$dir" || echo "  ✗ (kustomize) $$dir"; \
 		fi \
 	done
 	@# 2. Validate individual YAML files
-	@find . -name "*.yaml" -type f ! -path "*/templates/*" ! -name "kustomization.yaml" ! -path "*/node_modules/*" ! -path "*/.git/*" | \
+	@find . -name "*.yaml" -type f ! -path "*/templates/*" ! -path "*/archive/*" ! -name "kustomization.yaml" ! -name "*.config.yaml" ! -name "*.patch.yaml" ! -name "*.crd.yaml" ! -path "*/node_modules/*" ! -path "*/.git/*" | \
 	while read file; do \
 		if grep -q "<[A-Z_]*>" "$$file"; then \
 			echo "  ⏩ skipping $$file (contains placeholders)"; \

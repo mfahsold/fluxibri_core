@@ -137,7 +137,7 @@ They create maintenance nightmares, break portability, and violate DRY.
 **❌ NEVER hardcode:**
 ```yaml
 # BAD - hardcoded registry URL
-image: registry.registry.svc.cluster.local:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/llama-box:latest
 
 # BAD - hardcoded IP addresses
 host: 192.168.1.16
@@ -146,18 +146,18 @@ host: 192.168.1.16
 nodePort: 30500
 
 # BAD - hardcoded usernames
-user: myuser@192.168.1.x
+user: codeai@192.168.1.x
 ```
 
 **✅ ALWAYS use configuration:**
 ```yaml
 # GOOD - reference config-global.yaml
-image: ${REGISTRY_URL}/exo:${EXO_VERSION}
+image: ${REGISTRY_URL}/llama-box:${LLAMA_VERSION}
 
 # GOOD - use Kustomize images transformer
 images:
-  - name: exo
-    newName: registry.registry.svc.cluster.local:5000/exo
+  - name: llama-box
+    newName: registry.registry.svc.cluster.local:5000/llama-box
 
 # GOOD - use variables/ConfigMaps
 env:
@@ -289,6 +289,7 @@ Customer Projects:
 - ❌ Ollama (replaced by llama.cpp)
 - ❌ MCP Gateway (replaced by direct stdio transport)
 - ❌ MCP Puppeteer (disabled - needs stdin keepalive fix)
+- ❌ Redundant Docs (archived `docs/3_reference/features.md`, deleted `docs/DEPLOY.md` in Jan 2026)
 
 ---
 

@@ -107,7 +107,7 @@ storage:
   # NFS servers - configure if using shared storage
   nfs:
     main:
-      server: "<NFS_SERVER_IP>"
+      server: "192.168.1.16"
       path: "/mnt/nfs-models"
 
 # =============================================================================

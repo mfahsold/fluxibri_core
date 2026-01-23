@@ -12,10 +12,11 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 
 | Goal | Guide |
 |------|-------|
-| **New Developer** | [Developer Quickstart](2_how-to/dev/Developer_Quickstart.md) (5 min) |
+| **New Developer** | [Developer Quickstart](../DEVELOPER_QUICKSTART.md) (5 min) |
+| **Deploying Apps** | [Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
 | **Full Setup** | [Environment Setup](2_how-to/dev/Environment_Setup.md) (15 min) |
 | **AI Agents** | [AGENTS.md](../AGENTS.md) |
-| **Operations** | [Cluster Operations](2_how-to/ops/README.md) |
+| **Operations** | [Cluster State](../deploy/k3s/CLUSTER_STATE.md) |
 | **Quick Reference** | [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) |
 
 ## Essential Commands
@@ -41,13 +42,15 @@ make help            # All commands
 ## Key Guides by Role
 
 ### Developers
-- [Developer Quickstart](2_how-to/dev/Developer_Quickstart.md)
+
+- [Developer Quickstart](../DEVELOPER_QUICKSTART.md)
 - [Build & Deploy](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)
 - [Multi-Arch Build](3_reference/Multi_Arch_Build_Complete_Reference.md)
 
 ### Operators
 
 - [Operations Master Index](2_how-to/ops/README.md)
+- [Cluster State](../deploy/k3s/CLUSTER_STATE.md)
 - [Security Hardening](5_development/SECURITY_HARDENING_GUIDE.md)
 - [Production Readiness](5_development/PRODUCTION_READINESS_AUDIT.md)
 

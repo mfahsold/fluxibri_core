@@ -36,10 +36,10 @@ spec:
         - name: shared-models
           mountPath: /app/models
           subPath: comfyui
-        # Mount Exo cache for potential model sharing (e.g. GGUF UNETs)
+        # Mount LLaMA Box cache for potential model sharing (e.g. GGUF UNETs)
         - name: shared-models
-          mountPath: /app/models/exo-cache
-          subPath: exo-cache
+          mountPath: /app/models/llama-box-cache
+          subPath: llama-box/cache
           readOnly: true
       volumes:
       - name: data
