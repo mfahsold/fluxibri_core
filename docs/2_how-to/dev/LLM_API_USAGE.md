@@ -221,8 +221,9 @@ kubectl get pods -n llama-box-system -o wide
 # View logs
 kubectl logs -n llama-box-system -l app=llama-box
 
-# Check if worker is listening
-curl -s http://192.168.1.16:30080/health
+# Check if the external NodePort is listening (use any cluster node IP)
+export LLM_API_URL="http://<node-ip>:30080"
+curl -s "$LLM_API_URL/health"
 ```
 
 ### Model download issues
@@ -249,8 +250,15 @@ Check which architecture you're using - ARM64 is slower than AMD64:
 For workloads requiring larger models than single-node memory allows:
 
 ```bash
-# Deploy RPC stack
+# Deploy RPC stack (recommended via Makefile)
+make deploy-llama-box-rpc
+
+# Or via Kustomize
 kubectl apply -k deploy/k3s/llama-box/rpc/
+
+# Switch between modes
+make switch-llama-box-rpc
+make switch-llama-box-single
 
 # Check coordinator status
 kubectl -n llama-box-system get pods -l component=rpc-coordinator

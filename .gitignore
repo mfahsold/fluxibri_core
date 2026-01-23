@@ -11,6 +11,7 @@ Thumbs.db
 !.vscode/tasks.json
 !.vscode/extensions.json
 !.vscode/launch.json
+.external/
 *.code-workspace
 *.swp
 *.swo
@@ -114,6 +115,9 @@ certs/
 *.agekey
 .sops.yaml
 .sops.env
+
+# Local workspace artifacts
+deploy/k3s/core/mcp-servers/mcp-searxng.yaml
 
 # Kubernetes Secrets
 deploy/k3s/secrets/*.yaml

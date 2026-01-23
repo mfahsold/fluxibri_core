@@ -179,6 +179,13 @@ Each service can have:
 # Deploy LLM stack
 make deploy-llama-box
 
+# Deploy RPC distributed stack (for sharded inference)
+make deploy-llama-box-rpc
+
+# Switch between modes
+make switch-llama-box-rpc
+make switch-llama-box-single
+
 # Check status
 kubectl get pods -n llama-box-system -o wide
 ```

@@ -3,7 +3,7 @@
 # Single source of truth for all cluster operations
 # ==============================================================================
 
-.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy
+.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -149,6 +149,25 @@ deploy-llama-box: ## Deploy llama-box (llama.cpp) inference stack
 	@echo "${GREEN}Waiting for llama-box controller(s) to be ready...${RESET}"
 	@$(KUBECTL) rollout status deployment/llama-box-server -n llama-box-system --timeout=3m || true
 	@echo "${GREEN}✓ llama-box deployed${RESET}"
+
+deploy-llama-box-rpc: ## Deploy llama-box RPC distributed inference stack
+	@echo "${GREEN}Deploying llama-box RPC (distributed inference)...${RESET}"
+	@$(KUSTOMIZE) ./llama-box/rpc/ || (echo "${RED}llama-box RPC overlay missing${RESET}"; exit 2)
+	@echo "${GREEN}Waiting for llama-box RPC coordinator...${RESET}"
+	@$(KUBECTL) rollout status deployment/llama-rpc-coordinator -n llama-box-system --timeout=3m || true
+	@echo "${GREEN}Waiting for llama-box RPC workers...${RESET}"
+	@$(KUBECTL) -n llama-box-system wait --for=condition=ready pod -l component=rpc-worker --timeout=3m || true
+	@echo "${GREEN}✓ llama-box RPC deployed${RESET}"
+
+switch-llama-box-rpc: ## Switch from single-node to RPC distributed inference
+	@echo "${GREEN}Switching llama-box to RPC mode...${RESET}"
+	@$(KUBECTL) delete -k ./llama-box/ || true
+	@$(MAKE) deploy-llama-box-rpc
+
+switch-llama-box-single: ## Switch from RPC distributed inference to single-node
+	@echo "${GREEN}Switching llama-box to single-node mode...${RESET}"
+	@$(KUBECTL) delete -k ./llama-box/rpc/ || true
+	@$(MAKE) deploy-llama-box
 
 deploy-kepler: ## Deploy Kepler energy monitoring
 	@echo "${GREEN}Deploying Kepler energy monitoring...${RESET}"
