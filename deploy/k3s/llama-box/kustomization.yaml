@@ -14,6 +14,7 @@ resources:
   - worker.yaml
   - services.yaml
   - ingress.yaml
+  - lb-service.yaml
 
 # Common labels for all resources
 labels:
@@ -26,6 +27,11 @@ labels:
 patches:
   # Common tolerations (control-plane, GPU, offline handling)
   - path: patches/common-tolerations.yaml
+    target:
+      kind: DaemonSet
+      name: llama-box-worker
+  # Qwen 2.5 1.5B Model Update
+  - path: patches/qwen-1.5b.yaml
     target:
       kind: DaemonSet
       name: llama-box-worker

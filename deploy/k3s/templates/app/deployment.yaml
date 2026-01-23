@@ -3,16 +3,19 @@ kind: Deployment
 metadata:
   name: APP_NAME
   labels:
-    app: APP_NAME
+    app.kubernetes.io/name: APP_NAME
+    app.kubernetes.io/part-of: fluxibri
+    fluxibri.ai/tier: small
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: APP_NAME
+      app.kubernetes.io/name: APP_NAME
   template:
     metadata:
       labels:
-        app: APP_NAME
+        app.kubernetes.io/name: APP_NAME
+        fluxibri.ai/tier: small
     spec:
       containers:
       - name: APP_NAME
@@ -21,19 +24,21 @@ spec:
         - containerPort: 8080
         resources:
           requests:
-            memory: "128Mi"
-            cpu: "100m"
+            cpu: 100m
+            memory: 256Mi
           limits:
-            memory: "512Mi"
-            cpu: "500m"
+            cpu: 500m
+            memory: 1Gi
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: APP_NAME
+  labels:
+    app.kubernetes.io/name: APP_NAME
 spec:
   selector:
-    app: APP_NAME
+    app.kubernetes.io/name: APP_NAME
   ports:
   - port: 80
     targetPort: 8080

@@ -110,14 +110,10 @@ deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	@$(KUBECTL) kustomize ./core/networking/dns-resilience/ | $(KUBECTL) apply -f - || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
 
-deploy-apps: ## Deploy essential applications (Open WebUI, n8n)
-	@echo "${GREEN}[1/3] Deploying shared storage...${RESET}"
-	@$(KUBECTL) apply -f ./apps/shared-storage/ || true
-	@echo "${GREEN}[2/3] Deploying Open WebUI...${RESET}"
-	@$(KUSTOMIZE) ./apps/open-webui/ || true
-	@echo "${GREEN}[3/3] Deploying n8n...${RESET}"
-	@$(KUSTOMIZE) ./apps/n8n/ || true
-	@echo "${GREEN}✓ Essential applications deployed${RESET}"
+deploy-apps: ## Deploy all applications via unified kustomization
+	@echo "${GREEN}▶ Deploying all apps via unified kustomization...${RESET}"
+	@$(KUSTOMIZE) ./apps/ || true
+	@echo "${GREEN}✓ Applications deployed${RESET}"
 
 # Deploy llama.cpp (llama-box) - canonical inference stack (current)
 deploy-llama-box: ## Deploy llama-box (llama.cpp) inference stack

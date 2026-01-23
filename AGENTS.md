@@ -657,6 +657,9 @@ kubectl apply -k ./deploy/k3s/llama-box/
 make deploy-core
 make deploy-apps
 make deploy-llama-box
+
+# Canonical way to create a new service:
+./scripts/generate/new-app.sh <service-name>
 ```
 
 ### Building Images (Multi-Arch, SOTA)
