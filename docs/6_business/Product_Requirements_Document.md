@@ -40,7 +40,7 @@ The Fluxibri stack is built on five pillars:
 
 ### 4.1 Inference & Reasoning
 
-*Context: The industry is shifting from simple "Chat" to "Reasoning" (System 2). DeepSeek-R1, Qwen 2.5-Math/Coder, and OpenAI o1 show test-time compute beats pure scale. Speculative decoding and multi-draft pipelines are now standard for latency wins.*
+*Context: The industry is shifting from simple "Chat" to "Reasoning" (System 2). DeepSeek-R1, [Model] 2.5-Math/Coder, and OpenAI o1 show test-time compute beats pure scale. Speculative decoding and multi-draft pipelines are now standard for latency wins.*
 
 **Requirements:**
 
@@ -110,7 +110,7 @@ The Fluxibri stack is built on five pillars:
 
 *Goal: Smarter Models, Greener Compute.*
 
-- [ ] **Reasoning Models:** Integrate DeepSeek-R1 / Qwen-Coder for complex tasks.
+- [ ] **Reasoning Models:** Integrate DeepSeek-R1 / [Model] for complex tasks.
 - [ ] **Contextual Retrieval:** Upgrade indexing pipeline.
 - [ ] **Honey Badger:** First version of solar-aware scheduling with local solar + grid signals; expose status to API/UI.
 

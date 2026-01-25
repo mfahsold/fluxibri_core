@@ -27,7 +27,7 @@ func TestLocalAIIntegration_Generate(t *testing.T) {
 	}
 
 	// Create client
-	client, err := NewLocalAIClient(localaiURL, "qwen3-0.6b", 30*time.Second)
+	client, err := NewLocalAIClient(localaiURL, "[Model]", 30*time.Second)
 	if err != nil {
 		t.Fatalf("NewLocalAIClient() failed: %v", err)
 	}
@@ -169,7 +169,7 @@ func TestLocalAIIntegration_Streaming(t *testing.T) {
 		localaiURL = "http://localhost:8080"
 	}
 
-	client, err := NewLocalAIClient(localaiURL, "qwen3-0.6b", 30*time.Second)
+	client, err := NewLocalAIClient(localaiURL, "[Model]", 30*time.Second)
 	if err != nil {
 		t.Fatalf("NewLocalAIClient() failed: %v", err)
 	}
@@ -245,7 +245,7 @@ func TestLocalAIIntegration_Capabilities(t *testing.T) {
 		localaiURL = "http://localhost:8080"
 	}
 
-	client, err := NewLocalAIClient(localaiURL, "qwen3-0.6b", 30*time.Second)
+	client, err := NewLocalAIClient(localaiURL, "[Model]", 30*time.Second)
 	if err != nil {
 		t.Fatalf("NewLocalAIClient() failed: %v", err)
 	}

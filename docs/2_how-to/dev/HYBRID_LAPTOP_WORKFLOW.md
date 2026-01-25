@@ -53,7 +53,7 @@ We provide a utility script to toggle between these states elegantly.
 
 ### Local Stack Profile
 The local stack uses a "lowered" profile suitable for 32GB RAM:
-*   **Models:** `qwen2.5:0.5b` (Micro), `qwen2.5:7b` (Small).
+*   **Models:** `[Model]:0.5b` (Micro), `[Model]:7b` (Small).
 *   **Embeddings:** `all-MiniLM-L6-v2` (Quantized).
 *   **UI:** Open WebUI (localhost:3000).
 *   **Excluded:** Heavy vLLM instances, monitoring stack (Prometheus/Grafana), automation (n8n).

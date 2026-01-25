@@ -18,12 +18,12 @@ Instead of building a custom AXCL wrapper from scratch, we leverage the
   **Test Coverage**      To build    Already proven
   **API Stability**      Uncertain   Production-grade
   **Performance**        Estimated   Real benchmarks (539ms TTFT)
-  **Model Support**      Limited     Qwen2.5, MiniCPM, Llama3
+  **Model Support**      Limited     [Model], MiniCPM, Llama3
   **Maintenance**        On us       AXERA-TECH maintains
   **Documentation**      Partial     Complete with examples
 
 **Example Performance** (from ax-llm repo): - Model:
-Qwen2.5-1.5B-Instruct - TTFT: \~539ms - Token Rate: 10.57-10.8 tok/s -
+[Model] - TTFT: \~539ms - Token Rate: 10.57-10.8 tok/s -
 Hardware: Raspberry Pi 5 + AX8850 NPU
 
 # # Architecture
@@ -109,7 +109,7 @@ bash scripts/deploy/setup_ax_llm_integration.sh
 ``` bash
 # Download ONNX model from Hugging Face
 # Recommended models (tested on AX8850):
-# - Qwen2.5-1.5B-Instruct
+# - [Model]
 # - MiniCPM-1.2B
 # - SmolLM2-360M
 
@@ -118,7 +118,7 @@ mkdir -p /home/<user>/fluxibri_core/models/ax_llm
 
 # Example (requires huggingface-hub):
 pip install huggingface-hub
-huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
+huggingface-cli download [Model]/[Model] \
   --include "*.onnx" \
   --local-dir /home/<user>/fluxibri_core/models/ax_llm
 ```
@@ -129,7 +129,7 @@ huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
 # Terminal 1: Start ax-llm API server
 cd /home/<user>/fluxibri_core
 bash scripts/deploy/start_ax_llm_server.sh \
-  models/ax_llm/qwen2.5-1.5b.onnx \
+  models/ax_llm/[Model] \
   8000 \
   2048
 
@@ -281,7 +281,7 @@ CIRCUIT_BREAKER_TIMEOUT=60
   Metric                   Target                   Notes
   ------------------------ ------------------------ ---------------------
   **TTFT (Time to First    250-400ms                ax-llm example: 539ms
-  Token)**                                          on Qwen2.5-1.5B
+  Token)**                                          on [Model]
 
   **Token Rate**           8-15 tok/s               Sustainable on AX8850
 
@@ -293,7 +293,7 @@ CIRCUIT_BREAKER_TIMEOUT=60
   **Context Window**       2048 tokens              Configurable,
                                                     trade-off with memory
 
-  **Model Size**           1-2B parameters          Qwen2.5-1.5B,
+  **Model Size**           1-2B parameters          [Model],
                                                     MiniCPM-1.2B tested
   -----------------------------------------------------------------------
 
@@ -323,7 +323,7 @@ CIRCUIT_BREAKER_TIMEOUT=60
     │   └── demo_hybrid_inference.py        (Existing)
     │
     ├── models/ax_llm/                      [NEW] ONNX model directory
-    │   └── qwen2.5-1.5b.onnx              (Example model)
+    │   └── [Model]              (Example model)
     │
     └── .env.local                          (Auto-updated with ax-llm config)
 
@@ -353,7 +353,7 @@ ps aux | grep main_api
 
 # If not running, start it manually:
 /opt/ax-llm/build/install/bin/main_api \
-  --model models/ax_llm/qwen2.5-1.5b.onnx \
+  --model models/ax_llm/[Model] \
   --port 8000
 
 # If starts but fails with model error:
@@ -387,7 +387,7 @@ curl -X POST http://localhost:8000/health \
 tail -f /var/log/ax_llm.log
 # or restart server with verbose output:
 /opt/ax-llm/build/install/bin/main_api \
-  --model models/ax_llm/qwen2.5-1.5b.onnx \
+  --model models/ax_llm/[Model] \
   --port 8000 --verbose
 ```
 
@@ -406,7 +406,7 @@ tail -f /var/log/ax_llm.log
 mkdir -p /home/<user>/fluxibri_core/models/ax_llm
 
 # Download model
-huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
+huggingface-cli download [Model]/[Model] \
   --local-dir /home/<user>/fluxibri_core/models/ax_llm
 
 # Verify
@@ -443,7 +443,7 @@ lspci | grep -i axera
 # ## Expected Performance (from ax-llm examples)
 
 **Hardware:** Raspberry Pi 5 (8GB RAM) + AX8850 NPU **Model:**
-Qwen2.5-1.5B-Instruct **Prompt:** "What is Python?"
+[Model] **Prompt:** "What is Python?"
 
   Metric                Value         Notes
   --------------------- ------------- ------------------------
@@ -506,7 +506,7 @@ Qwen2.5-1.5B-Instruct **Prompt:** "What is Python?"
 
 -   **ax-llm GitHub:** https://github.com/AXERA-TECH/ax-llm
 -   **AXCL SDK:** https://www.axera.com/en/download
--   **Supported Models:** Qwen, MiniCPM, Llama, SmolLM2, InternVL
+-   **Supported Models:** [Model], MiniCPM, Llama, SmolLM2, InternVL
 -   **Circuit Breaker Pattern:**
     https://en.wikipedia.org/wiki/Circuit_breaker_design_pattern
 -   **Fluxibri Architecture:** `/docs/4_explanation/architecture/`

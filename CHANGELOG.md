@@ -18,6 +18,10 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Canonical External Access Discovery: Added [scripts/ops/get-service-url.sh](scripts/ops/get-service-url.sh) to automatically detect and report URLs (Ingress, NodePort, LoadBalancer) for any service.
+- Automatic URL Reporting: Integrated discovery logic into [scripts/deploy.sh](scripts/deploy.sh) to provide immediate feedback after deployment.
+- Tiered Access in Makefile: Added `make get-url SERVICE=<name>` to [deploy/k3s/Makefile](deploy/k3s/Makefile).
+- Generalization of Inference App: Renamed `qwen-image-layered` to [inference-image-layered](deploy/k3s/apps/inference-image-layered) to maintain model neutrality.
 - Multi-Tier Model serving architecture:
     - [llama-box-api-eco](deploy/k3s/llama-box/server-eco.yaml): 0.5B model for energy-efficient tasks.
     - [llama-box-api-performance](deploy/k3s/llama-box/server-performance.yaml): 7B-VL model for multimodal tasks.

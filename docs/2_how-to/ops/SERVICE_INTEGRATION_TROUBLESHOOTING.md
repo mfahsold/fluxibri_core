@@ -88,8 +88,8 @@ kubectl exec -it <open-webui-pod> -- \
 # {
 #   "object": "list",
 #   "data": [
-#     {"id": "qwen2.5-7b", "object": "model"},
-#     {"id": "qwen2.5-14b", "object": "model"},
+#     {"id": "[Model]", "object": "model"},
+#     {"id": "[Model]", "object": "model"},
 #     ...
 #   ]
 # }
@@ -142,7 +142,7 @@ kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml
 **Fix**:
 ```bash
 # Option 1: Increase model resources
-kubectl patch deployment qwen2.5-7b -n kubeai-system --patch='{
+kubectl patch deployment [Model] -n kubeai-system --patch='{
   "spec": {
     "template": {
       "spec": {
@@ -161,10 +161,10 @@ kubectl patch deployment qwen2.5-7b -n kubeai-system --patch='{
 # In Open WebUI: Set max_tokens=200 (instead of 500)
 
 # Option 3: Use smaller model
-# Switch to qwen2.5:0.5b from qwen2.5-7b
+# Switch to [Model]:0.5b from [Model]
 
 # Option 4: Check if pod is still loading
-kubectl logs qwen2.5-7b -n kubeai-system | grep -i "loading\|loaded\|ready"
+kubectl logs [Model] -n kubeai-system | grep -i "loading\|loaded\|ready"
 # Wait for "Model loaded successfully" message
 ```
 
@@ -300,10 +300,10 @@ kubectl exec -it deployment/n8n -- \
 # Settings → 300s (5 minutes)
 
 # Option 3: Use faster model
-# "model": "qwen2.5-7b" instead of "qwen2.5-14b"
+# "model": "[Model]" instead of "[Model]"
 
 # Option 4: Scale model replicas
-kubectl scale deployment qwen2.5-7b --replicas=3 -n kubeai-system
+kubectl scale deployment [Model] --replicas=3 -n kubeai-system
 
 # Option 5: Check model pod resources
 kubectl get pod <model-pod> -o yaml | grep -A5 "resources:"

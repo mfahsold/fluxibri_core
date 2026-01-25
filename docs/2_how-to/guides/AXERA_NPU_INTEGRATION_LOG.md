@@ -12,10 +12,10 @@ This document consolidates the experiments, notes, and temporary files related t
 
 - **Objective**: Get the Axera NPU running in a standalone capacity.
 - **Key Activities**:
-  - Cloned the `AXERA-TECH/Qwen3-0.6B` and `Qwen3-1.7B` model repositories from Hugging Face.
+  - Cloned the `AXERA-TECH/[Model]` and `[Model]` model repositories from Hugging Face.
   - Installed `axclhost` drivers and DKMS modules via the M5Stack APT repository.
   - Verified NPU presence with `lspci` and driver status with `axcl-smi`.
-  - Successfully ran the `run_qwen3_0.6b_int8_ctx_axcl_aarch64.sh` script, confirming the NPU, tokenizer, and inference binary are functional.
+  - Successfully ran the `run_[Model]_0.6b_int8_ctx_axcl_aarch64.sh` script, confirming the NPU, tokenizer, and inference binary are functional.
   - Identified that the inference binary (`main_axcl_aarch64`) is an interactive shell, requiring programmatic `stdin`/`stdout` for integration.
 - **Outcome**: Confirmed a viable path for NPU inference. The hardware and low-level software stack are working correctly.
 
@@ -67,5 +67,5 @@ The following files were generated during the initial exploration phase and are 
 - `NPU_*.txt`
 - `NPU_*.sh`
 - `QWEN_*.md`
-- `qwen_quickstart.sh`
+- `[Model]_quickstart.sh`
 - `REAL_INFERENCE_INTEGRATION.md`

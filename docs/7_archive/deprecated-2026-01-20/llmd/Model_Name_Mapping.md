@@ -27,9 +27,9 @@ experimental swarm. This guide explains how client-facing names
 
 | **Client Model Name** | **Gateway Route** | **Env Variable** | **Default Backend Model (metadata)** | **Use Case** |
 |-----------------------|-------------------|------------------|--------------------------------------|--------------|
-| `llmd-micro` | `${KUBEAI_ENDPOINT}/llmd/micro` | `LLMD_MICRO_ENDPOINT` / `LLMD_MICRO_MODEL` | `qwen2.5:0.5b` | Fast, low-cost replies (≤8K context) |
-| `llmd-small` | `${KUBEAI_ENDPOINT}/llmd/small` | `LLMD_SMALL_ENDPOINT` / `LLMD_SMALL_MODEL` | `qwen2.5:7b` | Balanced quality (≤16K context) |
-| `llmd-big` | `${KUBEAI_ENDPOINT}/llmd/big` | `LLMD_BIG_ENDPOINT` / `LLMD_BIG_MODEL` | `qwen2.5:14b` | High quality/long reasoning (≤32K) |
+| `llmd-micro` | `${KUBEAI_ENDPOINT}/llmd/micro` | `LLMD_MICRO_ENDPOINT` / `LLMD_MICRO_MODEL` | `[Model]:0.5b` | Fast, low-cost replies (≤8K context) |
+| `llmd-small` | `${KUBEAI_ENDPOINT}/llmd/small` | `LLMD_SMALL_ENDPOINT` / `LLMD_SMALL_MODEL` | `[Model]:7b` | Balanced quality (≤16K context) |
+| `llmd-big` | `${KUBEAI_ENDPOINT}/llmd/big` | `LLMD_BIG_ENDPOINT` / `LLMD_BIG_MODEL` | `[Model]:14b` | High quality/long reasoning (≤32K) |
 | `llmd-coding` | `${KUBEAI_ENDPOINT}/llmd/coding` | `OLLAMA_CODING_MODEL` (metadata only) | `command-r:35b-instruct` | Coding + tool use (function calling) |
 | `llmd-ocr` | `${KUBEAI_ENDPOINT}/llmd/ocr` | `OLLAMA_OCR_MODEL` (metadata) | `llava:7b` | Multimodal/image-aware prompts |
 
@@ -87,13 +87,13 @@ KUBEAI_ENDPOINT=http://localhost:8100/v1
 OPENAI_API_BASE_URL=${KUBEAI_ENDPOINT}
 
 # Hint the orchestrator about the default queues/models (metadata only)
-LLMD_MICRO_MODEL="qwen2.5:0.5b"
-LLMD_SMALL_MODEL="qwen2.5:3b"
-LLMD_BIG_MODEL="qwen2.5:7b"
+LLMD_MICRO_MODEL="[Model]:0.5b"
+LLMD_SMALL_MODEL="[Model]:3b"
+LLMD_BIG_MODEL="[Model]:7b"
 LLMD_MICRO_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/micro"
 LLMD_SMALL_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/small"
 LLMD_BIG_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/big"
-OLLAMA_CODING_MODEL="qwen2.5-coder:7b-instruct"
+OLLAMA_CODING_MODEL="[Model]:7b-instruct"
 ```
 
 ### Production Setup (.env)
@@ -104,9 +104,9 @@ KUBEAI_ENDPOINT=https://kubeai.fluxibri.lan/openai/v1
 OPENAI_API_BASE_URL=${KUBEAI_ENDPOINT}
 
 # Queue metadata used for dashboards and logging
-LLMD_MICRO_MODEL="qwen2.5:3b"
-LLMD_SMALL_MODEL="qwen2.5:7b"
-LLMD_BIG_MODEL="qwen2.5:32b"
+LLMD_MICRO_MODEL="[Model]:3b"
+LLMD_SMALL_MODEL="[Model]:7b"
+LLMD_BIG_MODEL="[Model]:32b"
 LLMD_MICRO_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/micro"
 LLMD_SMALL_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/small"
 LLMD_BIG_ENDPOINT="${KUBEAI_ENDPOINT}/llmd/big"
@@ -142,7 +142,7 @@ PETALS_GATEWAY_URL="http://petals-gateway.fluxibri.lan"
 - `mixtral:8x7b-instruct` (high quality, 32K context)
 - `hermes-2-pro-mistral:7b` (lightweight, 32K context)
 
-DO NOT use `qwen2.5-coder:7b-instruct` for Cline - it **does not** support function calling.
+DO NOT use `[Model]:7b-instruct` for Cline - it **does not** support function calling.
 
 ---
 
@@ -153,13 +153,13 @@ DO NOT use `qwen2.5-coder:7b-instruct` for Cline - it **does not** support funct
 ```go
 switch modelName {
 case "llmd-micro":
-    return viper.GetString("LLMD_MICRO_MODEL") || "qwen2.5:0.5b"
+    return viper.GetString("LLMD_MICRO_MODEL") || "[Model]:0.5b"
 case "llmd-small":
-    return viper.GetString("LLMD_SMALL_MODEL") || "qwen2.5:7b"
+    return viper.GetString("LLMD_SMALL_MODEL") || "[Model]:7b"
 case "llmd-big":
-    return viper.GetString("LLMD_BIG_MODEL") || "qwen2.5:14b"
+    return viper.GetString("LLMD_BIG_MODEL") || "[Model]:14b"
 case "llmd-coding":
-    return viper.GetString("OLLAMA_CODING_MODEL") || "qwen2.5-coder:7b-instruct"
+    return viper.GetString("OLLAMA_CODING_MODEL") || "[Model]:7b-instruct"
 case "llmd-ocr":
     return viper.GetString("OLLAMA_OCR_MODEL") || "llava:7b"
 }
@@ -191,7 +191,7 @@ job.Model = "meta-llama/Llama-3.1-8B-Instruct"
 
 ### Problem: Cline shows "Invalid API Response" or "No tool use"
 
-**Cause**: Model does not support function calling (e.g., qwen2.5-coder)
+**Cause**: Model does not support function calling (e.g., [Model])
 
 **Solution**:
 ```bash
@@ -210,7 +210,7 @@ curl -s http://localhost:8100/v1/models | jq '.data[] | select(.id=="llmd-coding
 
 ### Problem: Model responses are too short (1-39 characters)
 
-**Cause**: Wrong model being used (e.g., `qwen2.5:0.5b` instead of `qwen2.5-coder:7b-instruct`)
+**Cause**: Wrong model being used (e.g., `[Model]:0.5b` instead of `[Model]:7b-instruct`)
 
 **Diagnosis**:
 ```bash
@@ -234,10 +234,10 @@ docker exec fluxibri-ollama-1 ollama list
 docker exec fluxibri-ollama-1 ollama list
 
 # Pull missing model
-docker exec fluxibri-ollama-1 ollama pull qwen2.5-coder:7b-instruct
+docker exec fluxibri-ollama-1 ollama pull [Model]:7b-instruct
 
 # Verify
-docker exec fluxibri-ollama-1 ollama list | grep qwen2.5-coder
+docker exec fluxibri-ollama-1 ollama list | grep [Model]
 ```
 
 ### Problem: Model override not working
@@ -250,11 +250,11 @@ docker logs fluxibri-api_server-1 | grep "model_requested"
 
 # Check if resolveModelName succeeds
 docker logs fluxibri-orchestrator-1 | grep "MODEL_SELECTION"
-# Expected: "resolved_model":"qwen2.5-coder:7b-instruct"
+# Expected: "resolved_model":"[Model]:7b-instruct"
 
 # Check if job receives model
 docker logs fluxibri-orchestrator-1 | grep "MODEL_OVERRIDE"
-# Expected: "model_override":"qwen2.5-coder:7b-instruct"
+# Expected: "model_override":"[Model]:7b-instruct"
 ```
 
 **Solution**: Check for typos in `.env.local` and rebuild images

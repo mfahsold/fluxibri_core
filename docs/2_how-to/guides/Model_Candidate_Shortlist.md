@@ -25,9 +25,9 @@ Benchmark + qualitative Sessionfahrten zu planen.
   google/gemma-2-2b-it                             2 B                      Multilingual     https://huggingface.co/google/gemma-2-2b-it
                                                                             chat
 
-  Qwen/Qwen2.5-1.5B-Instruct                       1.5 B                    EN/ZH assistant  https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+  [Model]/[Model]                       1.5 B                    EN/ZH assistant  https://huggingface.co/[Model]/[Model]
 
-  Qwen/Qwen2.5-1.5B-Chat                           1.5 B                    Chat tuned       https://huggingface.co/Qwen/Qwen2.5-1.5B-Chat
+  [Model]/[Model]                           1.5 B                    Chat tuned       https://huggingface.co/[Model]/[Model]
 
   microsoft/phi-2                                  2.7 B                    Logik &          https://huggingface.co/microsoft/phi-2
                                                                             Grundlagen
@@ -62,12 +62,12 @@ Benchmark + qualitative Sessionfahrten zu planen.
 
   mistralai/Mistral-Small-7B-Instruct-2409   7 B                      2024/25 Refresh https://huggingface.co/mistralai/Mistral-Small-7B-Instruct-2409
 
-  Qwen/Qwen2.5-7B-Instruct                   7 B                      Multilingual    https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+  [Model]/[Model]                   7 B                      Multilingual    https://huggingface.co/[Model]/[Model]
                                                                       assistant
 
-  Qwen/Qwen2.5-7B-Chat                       7 B                      Chat            https://huggingface.co/Qwen/Qwen2.5-7B-Chat
+  [Model]/[Model]                       7 B                      Chat            https://huggingface.co/[Model]/[Model]
 
-  Qwen/Qwen2.5-Coder-7B                      7 B                      Coding          https://huggingface.co/Qwen/Qwen2.5-Coder-7B
+  [Model]/[Model]                      7 B                      Coding          https://huggingface.co/[Model]/[Model]
 
   google/gemma-2-7b-it                       7 B                      Google Chat     https://huggingface.co/google/gemma-2-7b-it
 
@@ -103,11 +103,11 @@ Benchmark + qualitative Sessionfahrten zu planen.
 
   google/gemma-2-9b                     9 B                      Base                 https://huggingface.co/google/gemma-2-9b
 
-  Qwen/Qwen2.5-14B-Instruct             14 B                     Assistant            https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+  [Model]/[Model]             14 B                     Assistant            https://huggingface.co/[Model]/[Model]
 
-  Qwen/Qwen2.5-14B-Chat                 14 B                     Chat                 https://huggingface.co/Qwen/Qwen2.5-14B-Chat
+  [Model]/[Model]                 14 B                     Chat                 https://huggingface.co/[Model]/[Model]
 
-  Qwen/Qwen2.5-Coder-14B                14 B                     Coding               https://huggingface.co/Qwen/Qwen2.5-Coder-14B
+  [Model]/[Model]                14 B                     Coding               https://huggingface.co/[Model]/[Model]
 
   deepseek-ai/DeepSeek-V2-16B           16 B                     Reasoning            https://huggingface.co/deepseek-ai/DeepSeek-V2-16B
 
@@ -137,10 +137,10 @@ Benchmark + qualitative Sessionfahrten zu planen.
 
   google/gemma-2-27b                      27 B                     Base                https://huggingface.co/google/gemma-2-27b
 
-  Qwen/Qwen2.5-32B-Instruct               32 B                     High-capacity       https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
+  [Model]/[Model]               32 B                     High-capacity       https://huggingface.co/[Model]/[Model]
                                                                    assistant
 
-  Qwen/Qwen2.5-72B-Instruct               72 B                     Large assistant     https://huggingface.co/Qwen/Qwen2.5-72B-Instruct
+  [Model]/[Model]               72 B                     Large assistant     https://huggingface.co/[Model]/[Model]
 
   deepseek-ai/DeepSeek-V3                 37 B\*                   Reasoning/agentic   https://huggingface.co/deepseek-ai/DeepSeek-V3
 

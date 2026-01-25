@@ -9,7 +9,7 @@ This application runs the [Qwen-Image-Layered](https://github.com/QwenLM/Qwen-Im
 
 ## Deployment Details
 
-- **Image**: `registry.registry.svc.cluster.local:5000/qwen-image-layered:latest`
+- **Image**: `registry.registry.svc.cluster.local:5000/inference-image-layered:latest`
 - **Node**: `gpu-worker-amd` (AMD GPU)
 - **Port**: 7869 (Service port 80)
 - **Model Cache**: `/var/lib/llama-models/huggingface` (Host Path)
@@ -19,7 +19,7 @@ This application runs the [Qwen-Image-Layered](https://github.com/QwenLM/Qwen-Im
 To access the web interface:
 
 ```bash
-kubectl port-forward svc/qwen-image-layered 7869:80
+kubectl port-forward svc/inference-image-layered 7869:80
 ```
 
 Then open `http://localhost:7869` in your browser.

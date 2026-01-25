@@ -107,9 +107,9 @@ environment:
 Open WebUI automatically discovers models from Fluxibri's `/v1/models` endpoint:
 
 **Available Models** (from Fluxibri):
-- `llmd-micro` - Fast responses (Qwen2.5:0.5b)
-- `llmd-small` - Balanced (Qwen2.5:7b)
-- `llmd-big` - High quality (Qwen2.5:14b)
+- `llmd-micro` - Fast responses ([Small Model])
+- `llmd-small` - Balanced ([Balanced Model])
+- `llmd-big` - High quality ([High Quality Model])
 - `llmd-coding` - Code generation (Command-R:35b with function calling)
 - `llmd-ocr` - Vision tasks (LLaVA:7b)
 

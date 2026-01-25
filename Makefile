@@ -725,8 +725,8 @@ AXERA_STRICT ?=1
 axera-refresh:
 	@set -euo pipefail; \
 		if [ -z "$(AXERA_REMOTE)" ]; then echo "AXERA_REMOTE is required (e.g., <user>@<control-plane-ip>)" >&2; exit 1; fi; \
-		if [ -z "$(AXERA_BUNDLE)" ]; then echo "AXERA_BUNDLE is required (e.g., qwen3-0.6B-ax630c)" >&2; exit 1; fi; \
-		if [ -z "$(AXERA_MODEL)" ]; then echo "AXERA_MODEL is required (e.g., qwen3-0.6b)" >&2; exit 1; fi; \
+		if [ -z "$(AXERA_BUNDLE)" ]; then echo "AXERA_BUNDLE is required (e.g., [model-bundle])" >&2; exit 1; fi; \
+		if [ -z "$(AXERA_MODEL)" ]; then echo "AXERA_MODEL is required (e.g., [model-name])" >&2; exit 1; fi; \
 		ARGS=""; \
 		if [ -n "$(AXERA_REMOTE_ROOT)" ]; then ARGS="$$ARGS --remote-root $(AXERA_REMOTE_ROOT)"; fi; \
 		if [ -n "$(AXERA_COMPONENTS)" ]; then ARGS="$$ARGS --components $(AXERA_COMPONENTS)"; fi; \

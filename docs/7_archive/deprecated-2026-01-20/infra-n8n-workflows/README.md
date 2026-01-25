@@ -9,8 +9,8 @@ updated: 2026-01-09
 
 This workflow implements intelligent LLM routing based on query complexity, optimizing for:
 - **40% cost reduction** by using smaller models for simple queries
-- **2x faster responses** for simple/code queries (qwen-7b: ~1.5s TTFT)
-- **Better quality** for complex reasoning (qwen-14b)
+- **2x faster responses** for simple/code queries ([Model]: ~1.5s TTFT)
+- **Better quality** for complex reasoning ([Model])
 
 It now uses n8n's native **OpenAI Chat** node wired to the `KubeAI Local Models` credential that is pre-provisioned via `CREDENTIALS_OVERWRITE_DATA`. The previous raw HTTP Request node has been removed so the workflow automatically benefits from upstream n8n improvements (streaming, retries, metadata capture).
 
@@ -24,9 +24,9 @@ User Query → Complexity Analyzer → Model Router → KubeAI Endpoint → Resp
 
 | Query Type | Triggers | Model | Context | TTFT | Use Case |
 |------------|----------|-------|---------|------|----------|
-| **Simple** | `what is`, `who is`, `define`, `< 200 chars` | `qwen2-5-7b` | 16K | ~1.5s | Facts, definitions |
-| **Code** | `function`, `class`, `code`, `syntax`, `debug` | `qwen2-5-coder-7b` | 16K | ~1.8s | Programming help |
-| **Complex** | `explain`, `analyze`, `compare`, `> 500 chars` | `qwen2-5-14b-instruct` | 16K | ~3.2s | Deep reasoning |
+| **Simple** | `what is`, `who is`, `define`, `< 200 chars` | `[Model]` | 16K | ~1.5s | Facts, definitions |
+| **Code** | `function`, `class`, `code`, `syntax`, `debug` | `[Model]` | 16K | ~1.8s | Programming help |
+| **Complex** | `explain`, `analyze`, `compare`, `> 500 chars` | `[Model]` | 16K | ~3.2s | Deep reasoning |
 
 ## Installation
 
@@ -76,29 +76,29 @@ In n8n:
 
 ## Usage Examples
 
-### Simple Query (Routes to qwen-7b)
+### Simple Query (Routes to [Model])
 ```json
 {
   "query": "What is the capital of France?"
 }
 ```
-Expected: `complexity: "simple"`, `model: "qwen2-5-7b"`
+Expected: `complexity: "simple"`, `model: "[Model]"`
 
-### Code Query (Routes to qwen-coder-7b)
+### Code Query (Routes to [Model])
 ```json
 {
   "query": "Write a Python function to calculate fibonacci numbers"
 }
 ```
-Expected: `complexity: "code"`, `model: "qwen2-5-coder-7b"`
+Expected: `complexity: "code"`, `model: "[Model]"`
 
-### Complex Query (Routes to qwen-14b)
+### Complex Query (Routes to [Model])
 ```json
 {
   "query": "Explain the philosophical implications of artificial general intelligence and compare different ethical frameworks for AI alignment"
 }
 ```
-Expected: `complexity: "complex"`, `model: "qwen2-5-14b-instruct"`
+Expected: `complexity: "complex"`, `model: "[Model]"`
 
 ## Integration with Other Workflows
 
@@ -181,7 +181,7 @@ sum(rate(kubeai_request_tokens_total[5m])) by (model)
 Edit the "Analyze Complexity" node JavaScript:
 
 ```javascript
-// Make routing more aggressive (use qwen-14b less)
+// Make routing more aggressive (use [Model] less)
 const isComplex = query.length > 1000 || complexKeywords.some(...);
 
 // Add custom code patterns
@@ -191,9 +191,9 @@ const codeKeywords = [...existing, 'terraform', 'yaml', 'dockerfile'];
 ### Add Model Tiers
 
 ```javascript
-// Add "very complex" tier for qwen-32b (when available)
+// Add "very complex" tier for [Model] (when available)
 if (isVeryComplex) {
-  selectedModel = 'qwen2.5:32b-instruct';
+  selectedModel = '[Model]:32b-instruct';
   complexity = 'very_complex';
 }
 ```
@@ -206,7 +206,7 @@ if (isVeryComplex) {
 kubectl get models -n kubeai-system
 
 # Check model readiness
-kubectl get pods -n kubeai-system | grep qwen
+kubectl get pods -n kubeai-system | grep [Model]
 ```
 
 ### Timeout Errors
@@ -226,7 +226,7 @@ kubectl get pods -n kubeai-system | grep qwen
 
 ## Cost Savings Calculation
 
-**Before routing** (always using qwen-14b):
+**Before routing** (always using [Model]):
 - 1000 queries/day × 14B params × 200 tokens avg = 2.8M token-params
 
 **After routing** (60% simple, 20% code, 20% complex):

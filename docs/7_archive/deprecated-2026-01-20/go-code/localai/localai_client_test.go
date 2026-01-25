@@ -37,7 +37,7 @@ func TestNewLocalAIClient(t *testing.T) {
 		{
 			name:    "valid config with zero timeout (defaults to 30s)",
 			baseURL: "http://localhost:8080",
-			model:   "qwen3-0.6b",
+			model:   "[Model]",
 			timeout: 0,
 			wantErr: false,
 		},

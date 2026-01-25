@@ -125,11 +125,10 @@ deploy-llama: ## Deploy full llama-box model fleet (Eco, Performance, Distribute
 	@echo "${GREEN}Deploying llama-box model fleet...${RESET}"
 	@$(KUSTOMIZE) ./llama-box/ || (echo "${RED}llama-box overlay missing${RESET}"; exit 2)
 	@echo "${GREEN}Waiting for fleet deployments...${RESET}"
-	@$(KUBECTL) rollout status deployment/llama-box-server-eco -n llama-box-system --timeout=3m || true
-	@$(KUBECTL) rollout status deployment/llama-box-server-performance -n llama-box-system --timeout=3m || true
-	@$(KUBECTL) rollout status deployment/llama-box-server-distributed -n llama-box-system --timeout=3m || true
+	@$(KUBECTL) rollout status deployment/llama-box-eco -n llama-box-system --timeout=3m || true
+	@$(KUBECTL) rollout status deployment/llama-box-performance -n llama-box-system --timeout=3m || true
+	@$(KUBECTL) rollout status deployment/llama-box-distributed -n llama-box-system --timeout=3m || true
 	@echo "${GREEN}✓ llama-box fleet deployed${RESET}"
-
 deploy-llama-eco: ## Deploy only the Eco tier (0.5B CPU)
 	@echo "${GREEN}Deploying llama-box Eco tier...${RESET}"
 	@$(KUBECTL) apply -k ./llama-box/ -f ./llama-box/server-eco.yaml -f ./llama-box/services.yaml
@@ -296,6 +295,9 @@ status: ## Show cluster status
 	@echo ""
 	@echo "${YELLOW}Inference Services:${RESET}"
 	@$(KUBECTL) get pods -n llama-box-system -o wide
+
+get-url: ## Get the external URL for a service (use SERVICE=<name> [NS=<namespace>])
+	@bash $(ROOT)/scripts/ops/get-service-url.sh $(SERVICE) $(NS)
 	@echo ""
 	@echo "${YELLOW}Applications:${RESET}"
 

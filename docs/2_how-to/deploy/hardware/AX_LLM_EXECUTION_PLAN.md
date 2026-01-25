@@ -45,13 +45,13 @@ Creates test and startup scripts - Updates .env.local with configuration
 Option A: Using HuggingFace CLI
 
     pip install huggingface-hub
-    huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
+    huggingface-cli download [Model]/[Model] \
       --include "*.onnx" \
       --local-dir models/ax_llm
 
 Option B: Supported Models
 
--   Qwen2.5-1.5B (recommended)
+-   [Model] (recommended)
 -   MiniCPM-1.2B
 -   SmolLM2-360M
 -   Llama3 (if available in ONNX)
@@ -67,7 +67,7 @@ Option B: Supported Models
 # ## Step 3.1: Terminal 1 - Start ax-llm API Server
 
     bash scripts/deploy/start_ax_llm_server.sh \
-      models/ax_llm/qwen2.5-1.5b.onnx 8000 2048
+      models/ax_llm/[Model] 8000 2048
 
 Wait for output:
 
@@ -197,16 +197,16 @@ binaries with new backend - Runs quick smoke tests
     ps aux | grep main_api
 # If not running, start manually:
     /opt/ax-llm/build/install/bin/main_api \
-      --model models/ax_llm/qwen2.5-1.5b.onnx --port 8000
+      --model models/ax_llm/[Model] --port 8000
 
 # ## Issue: Model Not Found
 
-    Error: model path not found: models/ax_llm/qwen2.5-1.5b.onnx
+    Error: model path not found: models/ax_llm/[Model]
 
 **Solution:**
 
     mkdir -p models/ax_llm
-    huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
+    huggingface-cli download [Model]/[Model] \
       --local-dir models/ax_llm
     ls models/ax_llm/*.onnx
 

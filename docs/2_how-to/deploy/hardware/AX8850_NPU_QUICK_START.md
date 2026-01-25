@@ -30,7 +30,7 @@ Detection method: lspci ✅
     - Size: \~300 MB
     - Time: \~20 minutes to build
 3.  **ONNX Models** - Quantized models for AX8850
-    - Qwen2.5-1.5B-Instruct (RECOMMENDED)
+    - [Model] (RECOMMENDED)
     - MiniCPM-1.2B (ALTERNATIVE)
     - Source: https://huggingface.co/AXERA-TECH
 
@@ -85,11 +85,11 @@ make -j4
 mkdir -p ~/fluxibri_core/models/axera
 
 # Option A: Download from AXERA-TECH HuggingFace (RECOMMENDED)
-huggingface-cli download AXERA-TECH/Qwen2.5-1.5B-Instruct-ONNX \
-  --local-dir ~/fluxibri_core/models/axera/Qwen2.5-1.5B-Instruct
+huggingface-cli download AXERA-TECH/[Model] \
+  --local-dir ~/fluxibri_core/models/axera/[Model]
 
 # Option B: Or download manually
-# https://huggingface.co/AXERA-TECH/Qwen2.5-1.5B-Instruct-ONNX
+# https://huggingface.co/AXERA-TECH/[Model]
 
 # Verify download
 ls -lh ~/fluxibri_core/models/axera/
@@ -105,16 +105,16 @@ ls -lh ~/fluxibri_core/models/axera/
 # Run included test script
 python3 scripts/test/test_npu_simple.py
 
-# Output: Tests 2 models (Qwen2.5-1.5B, MiniCPM-1.2B) with 6 different prompts
+# Output: Tests 2 models ([Model], MiniCPM-1.2B) with 6 different prompts
 # Expected: ✅ ALL TESTS PASSED
 ```
 
-# ## Test 2: Direct CLI Test with Qwen2.5-1.5B
+# ## Test 2: Direct CLI Test with [Model]
 
 ``` bash
-# Simple inference with Qwen2.5-1.5B
+# Simple inference with [Model]
 ~/ax-llm/build/bin/ax_llm \
-  --model ~/fluxibri_core/models/axera/Qwen2.5-1.5B-Instruct/model.onnx \
+  --model ~/fluxibri_core/models/axera/[Model]/model.onnx \
   --prompt "What is machine learning?" \
   --max-tokens 100 \
   --temperature 0.7
@@ -131,19 +131,19 @@ Try these prompts to test different scenarios:
 ``` bash
 # Quick factual question
 ~/ax-llm/build/bin/ax_llm \
-  --model ~/fluxibri_core/models/axera/Qwen2.5-1.5B-Instruct/model.onnx \
+  --model ~/fluxibri_core/models/axera/[Model]/model.onnx \
   --prompt "What is the capital of France?" \
   --max-tokens 20
 
 # Explanation/reasoning
 ~/ax-llm/build/bin/ax_llm \
-  --model ~/fluxibri_core/models/axera/Qwen2.5-1.5B-Instruct/model.onnx \
+  --model ~/fluxibri_core/models/axera/[Model]/model.onnx \
   --prompt "Explain how photosynthesis works in simple terms." \
   --max-tokens 150
 
 # Code generation
 ~/ax-llm/build/bin/ax_llm \
-  --model ~/fluxibri_core/models/axera/Qwen2.5-1.5B-Instruct/model.onnx \
+  --model ~/fluxibri_core/models/axera/[Model]/model.onnx \
   --prompt "Write a Python function to calculate factorial." \
   --max-tokens 100
 ```
@@ -152,7 +152,7 @@ Try these prompts to test different scenarios:
 
 # # Performance Expectations
 
-# ## With Qwen2.5-1.5B on AX8850 NPU
+# ## With [Model] on AX8850 NPU
 
   Metric                           Expected
   -------------------------------- ----------------------------
@@ -217,7 +217,7 @@ make -j4
 
 ``` bash
 # Download model from HuggingFace
-huggingface-cli download AXERA-TECH/Qwen2.5-1.5B-Instruct-ONNX \
+huggingface-cli download AXERA-TECH/[Model] \
   --local-dir ~/fluxibri_core/models/axera/
 
 # Verify download
@@ -247,12 +247,12 @@ ls ~/fluxibri_core/models/axera/
     - `AXERA_ENABLE=1`
     - `AXCL_ROOT=/opt/axcl`
     - `AX_LLM_MODEL_DIR=/path/to/models/axera`
-    - `AX_LLM_DEFAULT_MODEL=Qwen2.5-1.5B-Instruct`
+    - `AX_LLM_DEFAULT_MODEL=[Model]`
 
 # ## Models Directory
 
     models/axera/
-    ├── Qwen2.5-1.5B-Instruct/
+    ├── [Model]/
     │   ├── config.json
     │   ├── model.onnx
     │   └── tokenizer.json
@@ -281,7 +281,7 @@ ls ~/fluxibri_core/models/axera/
 
 1.  Install AXCL SDK (30 min)
 2.  Build ax-llm (20 min)
-3.  Download Qwen2.5-1.5B model (10 min)
+3.  Download [Model] model (10 min)
 4.  Run smoke test (`python3 scripts/test/test_npu_simple.py`)
 5.  Test with different prompts
 6.  Verify performance benchmarks
@@ -307,7 +307,7 @@ export PATH=$PATH:~/ax-llm/build/bin
 
 ``` bash
 # Single prompt test
-ax_llm --model ~/fluxibri_core/models/axera/Qwen2.5-1.5B-Instruct/model.onnx \
+ax_llm --model ~/fluxibri_core/models/axera/[Model]/model.onnx \
        --prompt "What is AI?" \
        --max-tokens 50
 

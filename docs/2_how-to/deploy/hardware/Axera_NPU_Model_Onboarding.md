@@ -1,6 +1,6 @@
 ---
 title: "Axera NPU Model Onboarding"
-summary: "How we fetch, validate, containerize, and expose the Axera-packaged Qwen3 models inside the Fluxibri / KubeAI stack."
+summary: "How we fetch, validate, containerize, and expose the Axera-packaged [Model] models inside the Fluxibri / KubeAI stack."
 updated: 2025-12-17
 ---
 
@@ -19,10 +19,10 @@ updated: 2025-12-17
 2. Install the model bundle plus shared libraries:
 
    ```bash
-   sudo apt install lib-llm llm-model-qwen3-0.6b-ax630c
+   sudo apt install lib-llm llm-model-[Model]
    ```
 
-3. The package drops files under `/opt/m5stack/data/qwen3-0.6B-ax630c/` (axmodels + tokenizer) and `/opt/m5stack/share/` (runtime binaries) as documented by M5Stack.[^stackflow]
+3. The package drops files under `/opt/m5stack/data/[Model]/` (axmodels + tokenizer) and `/opt/m5stack/share/` (runtime binaries) as documented by M5Stack.[^stackflow]
 
 ## 2. Sync assets into the repo / PVC
 
@@ -33,8 +33,8 @@ The `axera-refresh` Make target wires the sync + validation scripts together so 
 ```bash
 make axera-refresh \
    AXERA_REMOTE=<user>@<CONTROL_PLANE_IP> \
-   AXERA_BUNDLE=qwen3-0.6B-ax630c \
-   AXERA_MODEL=qwen3-0.6b
+   AXERA_BUNDLE=[Model] \
+   AXERA_MODEL=[Model]
 ```
 
 ### Sync runtime libs (required)
@@ -43,7 +43,7 @@ Axera runtime libraries must be available under `/model/lib` inside the worker p
 Use the helper pod to pull the libs from the Axera node into the PVC:
 
 ```bash
-./scripts/models/sync_axera_runtime_libs.sh --model qwen3-4b
+./scripts/models/sync_axera_runtime_libs.sh --model [Model]
 ```
 
 This copies `libax*`, `libspdlog*`, and `libfmt*` from `/host/usr/lib/axcl` to
@@ -65,16 +65,16 @@ With the coordinator reachable as `<user>@<CONTROL_PLANE_IP>`, you can still mir
 
 ```bash
 # Axmodels (all 28 layers + post)
-rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/qwen3-0.6B-ax630c/qwen3_p128_l*_together.axmodel \
-  models/axera/qwen3-0.6b/axmodel/
-rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/qwen3-0.6B-ax630c/qwen3_post.axmodel \
-  models/axera/qwen3-0.6b/axmodel/
+rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/[Model]/[Model]_p128_l*_together.axmodel \
+  models/axera/[Model]/axmodel/
+rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/[Model]/[Model]_post.axmodel \
+  models/axera/[Model]/axmodel/
 
 # Embedding weights + tokenizer
-rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/qwen3-0.6B-ax630c/model.embed_tokens.weight.bfloat16.bin \
-  models/axera/qwen3-0.6b/weights/
-rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/qwen3-0.6B-ax630c/tokenizer/ \
-  models/axera/qwen3-0.6b/tokenizer/
+rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/[Model]/model.embed_tokens.weight.bfloat16.bin \
+  models/axera/[Model]/weights/
+rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/[Model]/tokenizer/ \
+  models/axera/[Model]/tokenizer/
 ```
 
 > Prefer automation whenever possible: the helper script `scripts/models/sync_axera_assets.sh`
@@ -83,8 +83,8 @@ rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/qwen3-0.6B-ax630c/tokenize
 > ```bash
 > ./scripts/models/sync_axera_assets.sh \
 >   --remote <user>@<CONTROL_PLANE_IP> \
->   --bundle qwen3-0.6B-ax630c \
->   --model qwen3-0.6b
+>   --bundle [Model] \
+>   --model [Model]
 > ```
 >
 > - Add `--dry-run` to confirm permissions before copying.
@@ -93,14 +93,14 @@ rsync -av <user>@<CONTROL_PLANE_IP>:/opt/m5stack/data/qwen3-0.6B-ax630c/tokenize
 
 Keep the `axmodel/`, `tokenizer/`, and `weights/` folders intact—KubeAI PVCs mount the same structure into the axera-worker pod.
 
-For >1B models (Qwen3-1.1B placeholder today) follow the same recipe using the Axera demo repos (e.g., `AXERA-TECH/Janus-Pro-1B.axera`) until an official Qwen package ships.[^janus]
+For >1B models ([Model] placeholder today) follow the same recipe using the Axera demo repos (e.g., `AXERA-TECH/Janus-Pro-1B.axera`) until an official [Model] package ships.[^janus]
 
 ### Quick health check
 
 After syncing, run the Axera asset validator to confirm every directory has the required payloads:
 
 ```bash
-make axera-validate AXERA_MODELS="qwen3-0.6b qwen3-1.7b" AXERA_STRICT=1
+make axera-validate AXERA_MODELS="[Model] [Model]" AXERA_STRICT=1
 ```
 
 
@@ -113,18 +113,18 @@ make axera-validate AXERA_MODELS="qwen3-0.6b qwen3-1.7b" AXERA_STRICT=1
 1. Start the tokenizer server provided in the Axera demo repo:
 
    ```bash
-   cd /mnt/fluxibri/fluxibri/models/Qwen3-0.6B
-   nohup python3 qwen3_tokenizer_uid.py --host 0.0.0.0 --port 12345 \
+   cd /mnt/fluxibri/fluxibri/models/[Model]
+   nohup python3 [Model]_tokenizer_uid.py --host 0.0.0.0 --port 12345 \
      > /tmp/tokenizer_uid.log 2>&1 &
    ```
 
 2. Drive the Axera runtime over stdin to keep an audit trail:
 
    ```bash
-   cd /mnt/fluxibri/fluxibri/models/Qwen3-0.6B
+   cd /mnt/fluxibri/fluxibri/models/[Model]
    printf "Write a haiku about Fluxibri\nq\n" \
-     | ./run_qwen3_0.6b_int8_ctx_axcl_aarch64.sh \
-     > /tmp/qwen3_0.6b_run.log 2>&1
+     | ./run_[Model]_0.6b_int8_ctx_axcl_aarch64.sh \
+     > /tmp/[Model]_0.6b_run.log 2>&1
    ```
 
 3. Confirm TTFT / throughput from the log (latest run):
@@ -147,9 +147,9 @@ the pod.
    read-only via PVC):
 
    ```text
-   models/axera/qwen3-1.7b/lib/libax_engine.so
-   models/axera/qwen3-1.7b/lib/libax_sys.so
-   models/axera/qwen3-1.7b/lib/libax_interpreter.so
+   models/axera/[Model]/lib/libax_engine.so
+   models/axera/[Model]/lib/libax_sys.so
+   models/axera/[Model]/lib/libax_interpreter.so
    ```
 
    > Store any additional `.so` files from `/opt/m5stack/share/` in the same
@@ -225,19 +225,19 @@ the pod.
 
    The PVC uses `local-path` storage and will bind on the Axera node once a model
    pod is scheduled there. Keep the directory populated with the files you
-   synced in step 2 (e.g., `models/axera/qwen3-0.6b/axmodel/...`).
+   synced in step 2 (e.g., `models/axera/[Model]/axmodel/...`).
 3. Apply the model CRs (resource profiles are already in the Helm values):
 
    ```bash
    kubectl apply -f deploy/k3s/kubeai/kubeai-axera-models.yaml
-   kubectl apply -f deploy/k3s/kubeai/models/qwen3-4b-axera.yaml
+   kubectl apply -f deploy/k3s/kubeai/models/[Model]
    ```
 
-   The manifests register the Axera-backed models (`qwen3-axera-1-7b`, `qwen3-axera-4b`) behind the `axera-npu` profiles. Both CRDs inject the AXERA_* env vars so the container can find axmodels, weights, tokenizer, and runtime libraries. Scale `qwen3-axera-1-7b` to `replicas: 1` once the image is published:
+   The manifests register the Axera-backed models (`[Model]`, `[Model]`) behind the `axera-npu` profiles. Both CRDs inject the AXERA_* env vars so the container can find axmodels, weights, tokenizer, and runtime libraries. Scale `[Model]` to `replicas: 1` once the image is published:
 
    ```bash
-   kubectl patch model qwen3-axera-1-7b -n kubeai-system --type merge -p '{"spec":{"replicas":1}}'
-   kubectl logs -f -n kubeai-system -l kubernetes.io/model=qwen3-axera-1-7b
+   kubectl patch model [Model] -n kubeai-system --type merge -p '{"spec":{"replicas":1}}'
+   kubectl logs -f -n kubeai-system -l kubernetes.io/model=[Model]
    ```
 
 
@@ -249,7 +249,7 @@ the pod.
    curl -s http://kubeai.kubeai-system.svc.cluster.local/openai/v1/chat/completions \
      -H "Content-Type: application/json" \
      -d '{
-           "model": "qwen3-axera-1-7b",
+           "model": "[Model]",
            "messages": [{"role": "user", "content": "Why does Fluxibri care about Axera NPUs?"}]
          }' | jq '.choices[0].message.content'
    ```
@@ -276,7 +276,7 @@ The helper script `scripts/kubeai/axera_stack.sh` (exposed via `make axera-kubea
 make axera-kubeai AXERA_CMD=deploy
 
 # Scale the 1.7B worker up and wait for readiness
-make axera-kubeai AXERA_CMD=scale-up AXERA_MODEL=qwen3-axera-1-7b
+make axera-kubeai AXERA_CMD=scale-up AXERA_MODEL=[Model]
 
 # Inspect status and stream logs when debugging
 make axera-kubeai AXERA_CMD=status
@@ -294,8 +294,8 @@ As soon as a model scales back to `replicas=1`, capture a short benchmark run an
 
 ```bash
 make axera-kubeai AXERA_CMD=benchmark \
-   AXERA_ARGS="--endpoint http://kubeai.kubeai-system.svc.cluster.local/openai/v1 --iterations 3 --output-log logs/ops/axera/qwen3-axera-1-7b.jsonl" \
-   AXERA_MODEL=qwen3-axera-1-7b
+   AXERA_ARGS="--endpoint http://kubeai.kubeai-system.svc.cluster.local/openai/v1 --iterations 3 --output-log logs/ops/axera/[Model]" \
+   AXERA_MODEL=[Model]
 ```
 
 - The `--output-log` flag appends a JSON line per run (timestamp, avg latency, P95, throughput) so the ops journal stays structured—use `jq` to diff between days instead of parsing ANSI boxes.
@@ -327,7 +327,7 @@ Once runners can reach the cluster endpoint, add a lightweight job (GitHub Actio
 ```yaml
 - name: Axera benchmark
    env:
-      AXERA_MODEL: qwen3-axera-1-7b
+      AXERA_MODEL: [Model]
       KUBEAI_ENDPOINT: https://kubeai.example.com/v1
       KUBEAI_API_KEY: ${{ secrets.KUBEAI_TOKEN }}
    run: |
@@ -340,6 +340,6 @@ Once runners can reach the cluster endpoint, add a lightweight job (GitHub Actio
 
 ## References
 
-[^stackflow]: M5Stack StackFlow documentation, “Qwen3-0.6B” (apt repo, context length, install command). <https://docs.m5stack.com/en/stackflow/models/qwen3-0.6b>
+[^stackflow]: M5Stack StackFlow documentation, “[Model]” (apt repo, context length, install command). <https://docs.m5stack.com/en/stackflow/models/[Model]>
 [^janus]: AXERA-TECH, “Janus-Pro-1B.axera” README (example of >1B Axera packaging and runtime workflow). <https://github.com/AXERA-TECH/Janus-Pro-1B.axera>
 [^hf-cache]: Hugging Face, “Transformers installation” (cache precedence & offline guidance). <https://huggingface.co/docs/transformers/main/en/installation>

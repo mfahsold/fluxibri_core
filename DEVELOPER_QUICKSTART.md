@@ -241,6 +241,18 @@ make switch-llama-box-single
 kubectl get pods -n llama-box-system -o wide
 ```
 
+### Accessing Service UIs (Issue 3329)
+
+To discover the external URL for any deployed service (e.g., Montage-AI, SearXNG):
+
+```bash
+# Discover canonical URL
+./scripts/ops/get-service-url.sh <service-name> [namespace]
+
+# Example
+./scripts/ops/get-service-url.sh montage-ai-web montage-ai
+```
+
 ### Model Selection (DRY)
 
 Model inventory is runtime state. Do **not** hardcode model names in docs or apps.

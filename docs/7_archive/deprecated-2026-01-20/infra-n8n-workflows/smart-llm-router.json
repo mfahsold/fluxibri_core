@@ -11,7 +11,7 @@
     },
     {
       "parameters": {
-        "content": "=**Smart LLM Router**\\n\\nAnalyzes incoming queries and routes to optimal model using the native OpenAI node.\\n- **qwen-7b**: Fast responses (< 2s TTFT)\\n- **qwen-coder-7b**: Code-focused queries\\n- **qwen-14b**: Complex reasoning tasks\\n\\nInput query: {{ $json.query }}\\nDetected complexity: {{ $json.complexity }}\\nRouted to: {{ $json.selected_model }}",
+        "content": "=**Smart LLM Router**\\n\\nAnalyzes incoming queries and routes to optimal model using the native OpenAI node.\\n- **[Model]**: Fast responses (< 2s TTFT)\\n- **[Model]**: Code-focused queries\\n- **[Model]**: Complex reasoning tasks\\n\\nInput query: {{ $json.query }}\\nDetected complexity: {{ $json.complexity }}\\nRouted to: {{ $json.selected_model }}",
         "height": 220,
         "width": 420
       },
@@ -41,7 +41,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Smart LLM Router - minimal routing before native OpenAI call\\nconst query = $input.item.json.query || '';\\n\\nlet complexity = 'balanced';\\nif (query.length > 1000) complexity = 'complex';\\nelse if (query.length < 200) complexity = 'simple';\\n\\nconst keyword = query.toLowerCase();\\nconst isCode = /function|class|def|import|console\\.log|kubectl/.test(keyword);\\nconst selectedModel = isCode ? 'qwen2-5-coder-7b' : (complexity === 'complex' ? 'qwen2-5-14b' : 'qwen2-5-7b');\\n\\nreturn { query, complexity, selected_model: selectedModel };"
+        "jsCode": "// Smart LLM Router - minimal routing before native OpenAI call\\nconst query = $input.item.json.query || '';\\n\\nlet complexity = 'balanced';\\nif (query.length > 1000) complexity = 'complex';\\nelse if (query.length < 200) complexity = 'simple';\\n\\nconst keyword = query.toLowerCase();\\nconst isCode = /function|class|def|import|console\\.log|kubectl/.test(keyword);\\nconst selectedModel = isCode ? '[Model]' : (complexity === 'complex' ? '[Model]' : '[Model]');\\n\\nreturn { query, complexity, selected_model: selectedModel };"
       },
       "id": "e5f6a7b8-c9d0-1234-ef12-345678901234",
       "name": "Analyze Complexity",

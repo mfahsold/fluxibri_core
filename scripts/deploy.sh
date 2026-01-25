@@ -395,6 +395,16 @@ main() {
 
     if $do_deploy; then
         deploy_service "$service"
+        # Print access URL (Issue 3329)
+        if [[ -f "$SCRIPT_DIR/ops/get-service-url.sh" ]]; then
+            # We try common names for the main UI service
+            # 1. service-name-web
+            # 2. service-name
+            echo ""
+            "$SCRIPT_DIR/ops/get-service-url.sh" "${service}-web" "$service" 2>/dev/null || \
+            "$SCRIPT_DIR/ops/get-service-url.sh" "$service" "$service" 2>/dev/null || \
+            "$SCRIPT_DIR/ops/get-service-url.sh" "$service" "default" 2>/dev/null || true
+        fi
     fi
 
     if $do_smoke; then

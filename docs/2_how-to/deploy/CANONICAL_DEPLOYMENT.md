@@ -99,6 +99,46 @@ This section is the **developer checklist** for making a service deployable with
 
 Choose at least one of these canonical locations:
 
+- `images/<service>/` (for pure image definitions)
+- `deploy/k3s/apps/<service>/` (for application deployments)
+- `deploy/k3s/<service>/` (for infrastructure components)
+
+### B) Accessing the Service (Issue 3329)
+
+To ensure a consistent developer experience, use the canonical discovery script to find your service's URL:
+
+```bash
+# General syntax
+./scripts/ops/get-service-url.sh <service-name> [namespace]
+
+# Example: Get URL for Montage-AI
+./scripts/ops/get-service-url.sh montage-ai-web montage-ai
+```
+
+The script will detect:
+
+1. **Ingress**: If a hostname is defined (e.g., `montage-ai.local`).
+2. **NodePort**: If no ingress exists, it falls back to the NodePort on the control plane IP.
+3. **LoadBalancer**: If an external IP is assigned.
+
+---
+
+## 🌐 One Canonical Access Method
+
+If your service has an Ingress but you cannot reach the hostname, follow these steps:
+
+1. **Local DNS**: Add the IP to your `/etc/hosts`:
+
+   ```text
+   <CONTROL_PLANE_IP>  montage-ai.local  searxng.fluxibri.lan
+   ```
+
+2. **Wildcard (SST)**: The cluster's `dnsmasq` serves `*.fluxibri.lan` pointing to the control plane. Point your system DNS to `<CONTROL_PLANE_IP>:30053` or use a local forwarder.
+
+---
+
+## 🏷️ Labels & Resource Tiers
+
 - **Image-only:** `images/<service>/` with `Dockerfile` (or `Dockerfile.<variant>`)
 - **App deployment:** `deploy/k3s/apps/<service>/kustomization.yaml`
 - **Infra component:** `deploy/k3s/<service>/kustomization.yaml`

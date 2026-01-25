@@ -85,7 +85,7 @@ cd /home/<user>/fluxibri_core
   Satisfaction Rate: 71.11%
 
 📈 Model Performance:
-  Model: qwen2-5-0-5b-ollama
+  Model: [Model]
     Total: 28 | Avg Rating: 7.5/10 | 👍 22 | 👎 6
   Model: tinyllama-1-1b-ollama
     Total: 17 | Avg Rating: 5.8/10 | 👍 10 | 👎 7
@@ -123,7 +123,7 @@ cd /home/<user>/fluxibri_core
     "user_id": "user_789",
     "timestamp": "2025-11-04 16:15:30",
     "rating": 8,
-    "content": "{\"model\": \"qwen2-5-0-5b-ollama\", \"text\": \"Explain Docker\"}",
+    "content": "{\"model\": \"[Model]", \"text\": \"Explain Docker\"}",
     "role": "assistant"
   },
   {
@@ -199,12 +199,12 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 | Model                           | Avg Rating | Interpretation                        |
 | ------------------------------- | ---------- | ------------------------------------- |
 | `tinyllama-1-1b-ollama` (micro) | 5.8/10     | ⚠️ Low (use for simple queries only)   |
-| `qwen2-5-0-5b-ollama` (small)   | 7.5/10     | ✅ Good (balanced quality/speed)       |
+| `[Model]` (small)   | 7.5/10     | ✅ Good (balanced quality/speed)       |
 | `mistral-7b` (big - future)     | 9.0/10     | ✅ Excellent (use for complex queries) |
 
 **Insights:**
 - Micro tier (tinyllama): 5.8/10 → OK for simple facts, struggles with complexity
-- Small tier (qwen2-5): 7.5/10 → Good balance, handles most queries well
+- Small tier ([Model]): 7.5/10 → Good balance, handles most queries well
 - **Action:** Tune tier selection to escalate earlier from micro to small
 
 ---

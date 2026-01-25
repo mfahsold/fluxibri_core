@@ -11,12 +11,12 @@ updated: 2025-11-13
 ### Fixed
 
 - **Model Name Mismatch**: Corrected model names to match KubeAI CRD format
-  - **Problem**: Workflow used Ollama-style names (`qwen2.5:7b-instruct`) instead of KubeAI model names
-  - **Root Cause**: KubeAI Model CRDs use hyphenated names (`qwen2-5-7b`, not `qwen2.5:7b-instruct`)
+  - **Problem**: Workflow used Ollama-style names (`[Model]:7b-instruct`) instead of KubeAI model names
+  - **Root Cause**: KubeAI Model CRDs use hyphenated names (`[Model]`, not `[Model]:7b-instruct`)
   - **Solution**: Updated JavaScript routing logic with correct model names:
-    - `qwen2.5:7b-instruct` → `qwen2-5-7b`
-    - `qwen2.5-coder:7b-instruct` → `qwen2-5-coder-7b`
-    - `qwen2.5:14b-instruct` → `qwen2-5-14b-instruct`
+    - `[Model]:7b-instruct` → `[Model]`
+    - `[Model]:7b-instruct` → `[Model]`
+    - `[Model]:14b-instruct` → `[Model]`
   - **Impact**: Workflow now successfully routes to existing KubeAI models
 
 ## [1.0.1] - 2025-11-13
@@ -41,7 +41,7 @@ updated: 2025-11-13
 - Initial release of Smart LLM Router workflow
 - Complexity-based routing logic (simple/code/complex)
 - Integration with KubeAI OpenAI-compatible endpoint
-- Support for 3 models: qwen2.5:7b, qwen2.5-coder:7b, qwen2.5:14b
+- Support for 3 models: [Model]:7b, [Model]:7b, [Model]:14b
 - JavaScript-based complexity analyzer with pattern matching
 - Comprehensive documentation and installation guide
 

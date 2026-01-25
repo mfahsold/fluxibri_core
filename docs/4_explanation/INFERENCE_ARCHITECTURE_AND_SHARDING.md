@@ -731,7 +731,7 @@ resources:
 **Phase 1 (Current):** Ollama CPU baseline
 
 - ✅ Deployment persisted with hostPath storage
-- ✅ Models: qwen2.5:0.5b, qwen2.5:7b-instruct
+- ✅ Models: [Micro Model], [Balanced Model]
 - ✅ Smoke tests passing on small model
 - ⚠️ Memory-bound for 7B (needs higher-RAM node)
 

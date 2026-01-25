@@ -28,7 +28,7 @@ func TestEntryFromUnstructured(t *testing.T) {
 	u.Object = map[string]any{
 		"spec": map[string]any{
 			"engine": "ollama",
-			"url":    "ollama://qwen2.5:0.5b",
+			"url":    "ollama://[Model]:0.5b",
 			"features": []any{
 				"TextGeneration",
 			},

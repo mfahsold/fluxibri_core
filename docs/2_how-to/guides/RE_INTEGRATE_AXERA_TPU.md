@@ -101,20 +101,20 @@ We have overcome significant hurdles in hardware initialization and software inf
     *   Resolved the "Thread hasn't binded any context yet" issue.
     *   Modified `main_api.cpp` so that a global context is created in `main()` and bound in worker threads via `axclrtSetCurrentContext`.
 *   **Model Parameter Calibration**:
-    *   Identified correct geometry for Qwen3-0.6B: `tokens_embed_num=151936`, `tokens_embed_size=1024` (calibrated based on the 311MB embedding file).
+    *   Identified correct geometry for [Model]: `tokens_embed_num=151936`, `tokens_embed_size=1024` (calibrated based on the 311MB embedding file).
     *   Hardware targeting: Device 1 identified as the active PCIe slot (Device 0 is "not connected").
 *   **System Initialization**:
     *   Implemented the correct AXCL HAL startup sequence: `axclInit` -> `AXCL_SYS_Init` -> `AXCL_ENGINE_Init`.
 *   **Code Integrity**:
     *   Recovered and successfully compiled `main_api.cpp` after corruption during a patch attempt.
 *   **Model Localization**:
-    *   Successfully located model assets under `/mnt/ssd/models/axera/qwen3-1.7b` and `/opt/m5stack/data/qwen3-0.6B-ax630c`.
+    *   Successfully located model assets under `/mnt/ssd/models/axera/[Model]` and `/opt/m5stack/data/[Model]`.
 
 ### 2. Current Blockers & Challenges
 
 The final blocker is an **engine-level incompatibility**:
 
-1.  **Version Mismatch (Error 0x80010007)**: `AX_ENGINE_CreateHandle` fails. This is because the available Qwen3 models were built with a newer version of the Pulsar2 compiler (v4.0+) than the AXCL runtime installed on the system (v3.6.4) supports.
+1.  **Version Mismatch (Error 0x80010007)**: `AX_ENGINE_CreateHandle` fails. This is because the available [Model] models were built with a newer version of the Pulsar2 compiler (v4.0+) than the AXCL runtime installed on the system (v3.6.4) supports.
 2.  **Hardware Cross-Compile**: The model in `/opt/m5stack` was compiled specifically for the `AX630C` chip, while the hardware is an `AX650N`.
 
 ### 3. Detailed Project Plan (Next Steps)
@@ -124,7 +124,7 @@ We now follow this structured process to bring inference into production:
 | Stage | Action | Goal |
 | :--- | :--- | :--- |
 | **Step 1** | **SDK Upgrade Research** | Check if an AXCL v4.0 runtime for the AX650N PCIe board is available to load the new Pulsar2 models. |
-| **Step 2** | **Model Recompilation** | If no SDK upgrade is available: recompile the Qwen models with Pulsar2 v3.6.4-compatible tools. |
+| **Step 2** | **Model Recompilation** | If no SDK upgrade is available: recompile the [Model] models with Pulsar2 v3.6.4-compatible tools. |
 | **Step 3** | **Inference Integration** | Run test queries via `curl` to `localhost:8000/api/chat` to verify response quality once the model loads. |
 | **Step 4** | **Systemd Hardening** | Create final unit files for `axera-inference` and `axera-tokenizer` with dependency management. |
 | **Step 5** | **Monitoring Integration** | Integrate Axera metrics into the Fluxibri Grafana dashboard. |
@@ -142,10 +142,10 @@ ssh <user>@<CONTROL_PLANE_IP> "pgrep -f axera_hybrid_server.py || nohup python3 
 ```bash
 ssh <user>@<CONTROL_PLANE_IP> "cd /home/<user>/ax-llm/build && ./main_api \
 --axmodel_num 40 \
---template_filename_axmodel /home/<user>/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_dec_%d.axmodel \
---filename_post_axmodel /home/<user>/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_post.axmodel \
+--template_filename_axmodel /home/<user>/ax-llm/models/[Model]/axmodel/[Model]_5_0_6b_p96_l40_v2_d1024_dec_%d.axmodel \
+--filename_post_axmodel /home/<user>/ax-llm/models/[Model]/axmodel/[Model]_5_0_6b_p96_l40_v2_d1024_post.axmodel \
 --url_tokenizer_model http://127.0.0.1:8081 \
---filename_tokens_embed /home/<user>/ax-llm/models/qwen3-0b6/axmodel/qwen2_5_0_6b_p96_l40_v2_d1024_embed.bin \
+--filename_tokens_embed /home/<user>/ax-llm/models/[Model]/axmodel/[Model]_5_0_6b_p96_l40_v2_d1024_embed.bin \
 --tokens_embed_num 151936 \
 --tokens_embed_size 1024 \
 --devices 1"

@@ -37,7 +37,7 @@ docker inspect fluxibri-orchestrator-1 \
   grep OLLAMA_CODING_MODEL
 
 # Expected output:
-# OLLAMA_CODING_MODEL=qwen2.5-coder-cline
+# OLLAMA_CODING_MODEL=[Model]
 ```
 
 ### ❌ WRONG: Common Mistakes
@@ -53,7 +53,7 @@ docker exec fluxibri-orchestrator-1 env | grep OLLAMA
 
 # ❌ DON'T: Hardcode values in docker-compose.yml
 environment:
-  OLLAMA_CODING_MODEL: "qwen2.5-coder:7b"  # Violates DRY principle!
+  OLLAMA_CODING_MODEL: "[Model]:7b"  # Violates DRY principle!
 # Problem: Creates duplicate sources of truth, .env changes ignored
 ```
 
@@ -73,13 +73,13 @@ Docker Compose does **NOT** detect changes to `env_file` content. Environment va
 
 ```bash
 # Edit .env.local (machine-specific override)
-echo 'OLLAMA_CODING_MODEL=qwen2.5-coder-cline  # 128k context for Cline' >> .env.local
+echo 'OLLAMA_CODING_MODEL=[Model]  # 128k context for Cline' >> .env.local
 echo 'OLLAMA_CODING_TIMEOUT=300s  # 5 minutes for large prompts' >> .env.local
 
 # Reload orchestrator and API server
 ./scripts/reload_config.sh orchestrator api_server
 
-# Verify (should show qwen2.5-coder-cline)
+# Verify (should show [Model])
 docker inspect fluxibri-orchestrator-1 \
   --format='{{range .Config.Env}}{{println .}}{{end}}' | \
   grep OLLAMA_CODING

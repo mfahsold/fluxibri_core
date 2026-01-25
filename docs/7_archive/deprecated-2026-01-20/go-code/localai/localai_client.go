@@ -26,7 +26,7 @@ import (
 // Uses /v1/chat/completions endpoint with SSE streaming support.
 type LocalAIClient struct {
 	baseURL         string        // Base URL (e.g., "http://localai:8080")
-	modelName       string        // Model name (e.g., "gpt-3.5-turbo", "qwen3-0.6b")
+	modelName       string        // Model name (e.g., "gpt-3.5-turbo", "[Model]")
 	timeout         time.Duration // Request timeout for non-streaming requests
 	httpClient      *http.Client  // HTTP client with timeout for regular requests
 	streamingClient *http.Client  // HTTP client without timeout for long-running streams

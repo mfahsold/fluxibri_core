@@ -51,13 +51,13 @@ quality and performance.
                                                                             extended context
                                                                             experiments
 
-  Qwen2.5‑7B Instruct     7B              32K                  Apache 2.0   Multilingual
+  [Model]‑7B Instruct     7B              32K                  Apache 2.0   Multilingual
                                                                             assistant with
                                                                             32K context
                                                                             (German, English,
                                                                             more)
 
-  Qwen2.5-Coder‑7B        7B              32K                  Apache 2.0   Coding-focused
+  [Model]‑7B        7B              32K                  Apache 2.0   Coding-focused
   Instruct                                                                  reasoning for
                                                                             refactors and
                                                                             codegen
@@ -83,15 +83,15 @@ quality and performance.
     general-purpose production baseline
 -   **Extended / benchmarking**: Meta-Llama‑3.1‑8B Instruct -- evaluates
     long-context and quality improvements
--   **Multilingual**: Qwen2.5‑7B Instruct -- 32K context with strong
+-   **Multilingual**: [Model]‑7B Instruct -- 32K context with strong
     German/English coverage
--   **Coding**: Qwen2.5-Coder‑7B + DeepSeek-Coder‑6.7B -- complementary
+-   **Coding**: [Model]‑7B + DeepSeek-Coder‑6.7B -- complementary
     reasoning styles for code work
 -   **Context builder**: MiniLM‑L6‑v2 (33M) - Fast embeddings
 
 Weights are sourced from curated GGUF conversions on Hugging Face.
 `.env.example` ships with ready-to-use repositories for TinyLlama,
-Phi‑3.5, Mistral‑7B, Meta-Llama‑3.1‑8B, Qwen2.5 (assistant + coder),
+Phi‑3.5, Mistral‑7B, Meta-Llama‑3.1‑8B, [Model] (assistant + coder),
 DeepSeek-Coder‑6.7B, and Gemma‑2‑9B.
 
 **Takeaway**: With these sizes you can host a full stack on commodity
@@ -216,8 +216,8 @@ SMALL_MODEL_REPO=lm-kit/phi-3.5-mini-3.8b-instruct-gguf
 BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
 # Optional extras shipped in .env.example
 LLAMA31_MODEL_REPO=bartowski/Meta-Llama-3.1-8B-Instruct-GGUF
-QWEN25_MODEL_REPO=bartowski/Qwen2.5-7B-Instruct-GGUF
-CODER_MODEL_REPO=bartowski/Qwen2.5-Coder-7B-Instruct-GGUF
+QWEN25_MODEL_REPO=bartowski/[Model]
+CODER_MODEL_REPO=bartowski/[Model]
 CODER_ALT_MODEL_REPO=TheBloke/deepseek-coder-6.7B-instruct-GGUF
 
 # Model file paths (auto-populated by download)
@@ -225,8 +225,8 @@ MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_
 SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
 BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf
 # LLAMA31_MODEL_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
-# QWEN25_MODEL_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct/Qwen2.5-7B-Instruct-Q4_K_M.gguf
-# CODER_MODEL_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
+# QWEN25_MODEL_PATH=${MODEL_CACHE}/[Model]/[Model]_K_M.gguf
+# CODER_MODEL_PATH=${MODEL_CACHE}/[Model]/[Model]_K_M.gguf
 # CODER_ALT_MODEL_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct/deepseek-coder-6.7b-instruct.Q4_K_M.gguf
 ```
 
@@ -240,8 +240,8 @@ MICRO_PATH=${MODEL_CACHE}/tinyllama-1.1b-chat
 PHI3_PATH=${MODEL_CACHE}/phi-3.5-mini-instruct
 MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2
 LLAMA31_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct
-QWEN25_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct
-QWEN25_CODER_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct
+QWEN25_PATH=${MODEL_CACHE}/[Model]
+QWEN25_CODER_PATH=${MODEL_CACHE}/[Model]
 DEEPSEEK_CODER_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct
 ```
 
@@ -324,7 +324,7 @@ Best for: Ultra-low resource environments, Raspberry Pi, quick tests
 
   google/gemma-2-2b-it                 2B                         Multilingual support
 
-  Qwen/Qwen2.5-1.5B-Instruct           1.5B                       EN/ZH assistant
+  [Model]/[Model]           1.5B                       EN/ZH assistant
 
   microsoft/phi-2                      2.7B                       Strong reasoning
 
@@ -342,7 +342,7 @@ Best for: Balanced performance, general-purpose workloads
   ------------------------------------ ------------ -----------------------------
   meta-llama/Llama-3.1-8B-Instruct     8B           Excellent general assistant
   mistralai/Mistral-7B-Instruct-v0.3   7B           Proven allrounder
-  Qwen/Qwen2.5-7B-Instruct             7B           Multilingual capabilities
+  [Model]/[Model]             7B           Multilingual capabilities
   google/gemma-2-7b-it                 7B           Google's chat model
   microsoft/Phi-3.5-mini-instruct      3.8B         Efficient assistant
 
@@ -358,7 +358,7 @@ Best for: High-quality inference, sufficient RAM available
   meta-llama/Llama-3.1-13B-Instruct     13B                        Strong general
                                                                    capabilities
 
-  Qwen/Qwen2.5-14B-Instruct             14B                        Multilingual powerhouse
+  [Model]/[Model]             14B                        Multilingual powerhouse
 
   deepseek-ai/DeepSeek-R1-Distill-14B   14B                        Reasoning-focused
   -------------------------------------------------------------------------------------------
@@ -373,7 +373,7 @@ Best for: Maximum quality, GPU or high-end CPU
   Model                                  Parameters   Highlights
   -------------------------------------- ------------ --------------------------
   meta-llama/Llama-3.1-70B-Instruct      70B          State-of-the-art quality
-  Qwen/Qwen2.5-72B-Instruct              72B          Multilingual flagship
+  [Model]/[Model]              72B          Multilingual flagship
   mistralai/Mixtral-8x7B-Instruct-v0.1   8x7B MoE     Mixture of experts
 
 **Recommended**: `meta-llama/Llama-3.1-70B-Instruct` (requires

@@ -186,10 +186,10 @@ data:
               kubectl scale -n llama-box-system deploy/llama-box-server --replicas=0">Copy</button>
             </div>
             <div class="cmd">
-              <code>kubectl scale -n default deploy/qwen-image-layered --replicas=1   # bring UI online
-              kubectl scale -n default deploy/qwen-image-layered --replicas=0</code>
-              <button class="copy" data-cmd="kubectl scale -n default deploy/qwen-image-layered --replicas=1
-              kubectl scale -n default deploy/qwen-image-layered --replicas=0">Copy</button>
+              <code>kubectl scale -n default deploy/inference-image-layered --replicas=1   # bring UI online
+              kubectl scale -n default deploy/inference-image-layered --replicas=0</code>
+              <button class="copy" data-cmd="kubectl scale -n default deploy/inference-image-layered --replicas=1
+              kubectl scale -n default deploy/inference-image-layered --replicas=0">Copy</button>
             </div>
           </div>
 
@@ -225,15 +225,15 @@ data:
             </div>
             <p class="subtitle">Forward the UI locally and verify the rollout before sending traffic.</p>
             <div class="cmd">
-              <code>kubectl -n default port-forward svc/qwen-image-layered 7869:80</code>
-              <button class="copy" data-cmd="kubectl -n default port-forward svc/qwen-image-layered 7869:80">Copy</button>
+              <code>kubectl -n default port-forward svc/inference-image-layered 7869:80</code>
+              <button class="copy" data-cmd="kubectl -n default port-forward svc/inference-image-layered 7869:80">Copy</button>
             </div>
             <div class="cmd">
-              <code>kubectl get pods -n default -l app=qwen-image-layered -o wide</code>
-              <button class="copy" data-cmd="kubectl get pods -n default -l app=qwen-image-layered -o wide">Copy</button>
+              <code>kubectl get pods -n default -l app=inference-image-layered -o wide</code>
+              <button class="copy" data-cmd="kubectl get pods -n default -l app=inference-image-layered -o wide">Copy</button>
             </div>
             <p class="subtitle">Then open <strong>http://localhost:7869</strong> in your browser.</p>
-            <p class="subtitle">If the UI is stale, restart it: <code>kubectl rollout restart deploy/qwen-image-layered -n default</code></p>
+            <p class="subtitle">If the UI is stale, restart it: <code>kubectl rollout restart deploy/inference-image-layered -n default</code></p>
           </div>
         </section>
 

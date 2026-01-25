@@ -7,7 +7,7 @@ updated: 2025-12-19
 # Evaluation Arena Test Prompts for Fluxibri
 
 **Purpose:** Compare model quality across Fluxibri's distributed tiers
-**Models:** qwen2-5-0-5b-ollama (small/micro) vs tinyllama-1-1b-ollama (micro)
+**Models:** [Micro Model] (small/micro) vs tinyllama-1-1b-ollama (micro)
 **Access:** Admin Panel → Workspace → Arena
 
 ---
@@ -281,7 +281,7 @@ Result: Need "big" tier for these queries ⚠️
 - ❌ Complex reasoning
 - ❌ Detailed code examples
 
-**Small Tier (qwen2-5-0-5b):**
+**Small Tier ([Model]):**
 - ✅ Technical explanations (3-5s latency)
 - ✅ Code with error handling
 - ✅ Multi-step reasoning
@@ -340,7 +340,7 @@ After Arena testing, cross-reference with RLHF ratings:
 
 1. **Document Results:** Update tier selection logic in orchestrator
 2. **Tune Thresholds:** Adjust query complexity classifier
-3. **Implement Big Tier:** Deploy mistral-7b or qwen2-72b
+3. **Implement Big Tier:** Deploy mistral-7b or [Ultra Model]
 4. **Re-test:** Validate improvements with new Arena tests
 
 ---

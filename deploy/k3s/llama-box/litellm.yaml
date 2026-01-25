@@ -8,7 +8,7 @@ data:
     model_list:
       - model_name: fluxibri-model
         litellm_params:
-          model: openai/qwen2.5-32b
+          model: openai/distributed
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
         model_info:
@@ -16,12 +16,12 @@ data:
           priority: 1
       - model_name: fluxibri-big
         litellm_params:
-          model: openai/qwen2.5-32b
+          model: openai/distributed
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
       - model_name: fluxibri-model
         litellm_params:
-          model: openai/qwen2.5-7b
+          model: openai/performance
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
         model_info:
@@ -29,12 +29,12 @@ data:
           priority: 2
       - model_name: fluxibri-small
         litellm_params:
-          model: openai/qwen2.5-7b
+          model: openai/performance
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
       - model_name: fluxibri-model
         litellm_params:
-          model: openai/qwen2.5-1.5b
+          model: openai/eco
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
         model_info:
@@ -42,7 +42,7 @@ data:
           priority: 3
       - model_name: fluxibri-micro
         litellm_params:
-          model: openai/qwen2.5-1.5b
+          model: openai/eco
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
 

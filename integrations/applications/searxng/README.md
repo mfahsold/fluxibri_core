@@ -234,7 +234,7 @@ context = "\n\n".join(snippets)
 # 3. Send to Fluxibri AI
 fluxibri_url = "http://fluxibri-api:8000/v1/chat/completions"
 ai_response = requests.post(fluxibri_url, json={
-    "model": "qwen-2.5-7b",
+    "model": "[Performance Model]",
     "messages": [
         {"role": "system", "content": "Summarize search results concisely."},
         {"role": "user", "content": f"Search results for 'GDPR compliance 2025':\n{context}\n\nSummary:"}

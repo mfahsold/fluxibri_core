@@ -482,8 +482,8 @@ BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.
 
 # Optional extras mirrored in .env.example
 # LLAMA31_MODEL_PATH=${MODEL_CACHE}/meta-llama-3.1-8b-instruct/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
-# QWEN25_MODEL_PATH=${MODEL_CACHE}/qwen2.5-7b-instruct/Qwen2.5-7B-Instruct-Q4_K_M.gguf
-# CODER_MODEL_PATH=${MODEL_CACHE}/qwen2.5-coder-7b-instruct/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
+# QWEN25_MODEL_PATH=${MODEL_CACHE}/[Model]/[Model]_K_M.gguf
+# CODER_MODEL_PATH=${MODEL_CACHE}/[Model]/[Model]_K_M.gguf
 # CODER_ALT_MODEL_PATH=${MODEL_CACHE}/deepseek-coder-6.7b-instruct/deepseek-coder-6.7b-instruct.Q4_K_M.gguf
 ```
 
@@ -507,7 +507,7 @@ go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, B
 *A quick wingbeat checks the architecture.* Run the verify command again
 after fetching the Phi-3.5 and Mistral weights so both baseline tiers
 are confirmed. The GGUF inspector now accepts the full curated set
-(TinyLlama, Phi-3.5, Mistral, Llama 3.1, Qwen, DeepSeek Coder, Gemma 2).
+(TinyLlama, Phi-3.5, Mistral, Llama 3.1, [Model], DeepSeek Coder, Gemma 2).
 Takeaway: verify your micro weights right after the download.
 
 See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps

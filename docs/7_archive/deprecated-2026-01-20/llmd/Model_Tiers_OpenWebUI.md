@@ -20,9 +20,9 @@ These are implemented as `Model` CRDs in the `kubeai-system` namespace.
 
 The logical IDs map to Ollama models as follows:
 
-- `llmd-micro`  → `ollama://qwen2.5:0.5b`
-- `llmd-small`  → `ollama://qwen2.5:7b`
-- `llmd-big`    → `ollama://qwen2.5-coder:7b`
+- `llmd-micro`  → `ollama://[Model]:0.5b`
+- `llmd-small`  → `ollama://[Model]:7b`
+- `llmd-big`    → `ollama://[Model]:7b`
 
 They are defined in:
 

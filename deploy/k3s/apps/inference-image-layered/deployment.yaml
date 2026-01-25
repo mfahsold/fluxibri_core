@@ -1,27 +1,27 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: qwen-image-layered
+  name: inference-image-layered
   namespace: default
   labels:
-    app: qwen-image-layered
+    app: inference-image-layered
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: qwen-image-layered
+      app: inference-image-layered
   template:
     metadata:
       labels:
-        app: qwen-image-layered
+        app: inference-image-layered
     spec:
       nodeSelector:
         kubernetes.io/hostname: gpu-worker-amd
       containers:
       - name: app
-        image: registry.registry.svc.cluster.local:5000/qwen-image-layered:latest
+        image: registry.registry.svc.cluster.local:5000/inference-image-layered:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 7869
@@ -63,11 +63,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: qwen-image-layered
+  name: inference-image-layered
   namespace: default
 spec:
   selector:
-    app: qwen-image-layered
+    app: inference-image-layered
   ports:
   - port: 80
     targetPort: 7869

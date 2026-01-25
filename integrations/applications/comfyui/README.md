@@ -139,7 +139,7 @@ ComfyUI can call **Fluxibri's OpenAI-compatible API** for text generation (e.g.,
    - **Body**:
      ```json
      {
-       "model": "qwen-2.5-7b",
+       "model": "[Performance Model]",
        "messages": [{"role": "user", "content": "Generate a Stable Diffusion prompt for: futuristic cityscape"}],
        "max_tokens": 100
      }

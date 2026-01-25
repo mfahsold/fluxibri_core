@@ -239,16 +239,16 @@ kubectl delete pod axera-npu-test
 Now that the NPU is a Kubernetes resource, you can request it in your model deployments:
 
 ```yaml
-# deploy/k3s/kubeai/models/qwen3-axera-npu.yaml
+# deploy/k3s/kubeai/models/[Model]
 apiVersion: kubeai.org/v1
 kind: Model
 metadata:
-  name: qwen3-0.6b-axera
+  name: [Model]
   namespace: kubeai-system
 spec:
   features: [TextGeneration]
   owner: AXERA-TECH
-  url: hf://AXERA-TECH/Qwen3-0.6B-axera
+  url: hf://AXERA-TECH/[Model]
   engine: axera-worker
   resourceProfile: axera-npu
   minReplicas: 1

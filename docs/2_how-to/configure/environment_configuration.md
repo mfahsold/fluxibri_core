@@ -79,9 +79,9 @@ Use **EXACTLY 2 .env files** (+ 1 template):
   ORCHESTRATOR_ADDR=localhost:9000
 
   # Model Configuration
-  LLMD_MICRO_MODEL=qwen2.5:0.5b
-  LLMD_SMALL_MODEL=qwen2.5:7b
-  LLMD_BIG_MODEL=qwen2.5:14b
+  LLMD_MICRO_MODEL=[Model]:0.5b
+  LLMD_SMALL_MODEL=[Model]:7b
+  LLMD_BIG_MODEL=[Model]:14b
   ```
 
 #### .env.local (Local Overrides)

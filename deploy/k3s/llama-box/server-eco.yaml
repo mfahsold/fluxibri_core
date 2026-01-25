@@ -2,7 +2,8 @@
 # =============================================================================
 # LLaMA Box Server (Eco Tier) - Fast, Low-Resource Inference
 # =============================================================================
-# Serves Qwen 2.5 0.5B Instruct (CPU-only, local)
+# Serves the selected Eco-tier model (CPU-only, local)
+# Default: Qwen 2.5 0.5B Instruct
 # Use for simple classifications and energy-constrained tasks
 # =============================================================================
 apiVersion: apps/v1
@@ -19,7 +20,7 @@ spec:
   selector:
     matchLabels:
       app: llama-box
-      component: eco-server
+      tier: eco
   template:
     metadata:
       labels:

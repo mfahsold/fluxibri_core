@@ -125,7 +125,7 @@ python -m flexgen.flex_opt \
 **Hardware:** Pi workers
 **Latency:** 1-3s TTFT
 **Use cases:** Offline inference, edge devices
-**Status:** ✅ Already deployed (qwen2-5-0-5b-ollama)
+**Status:** ✅ Already deployed ([Model])
 
 ---
 
@@ -337,7 +337,7 @@ data:
     tiers:
       vllm:
         endpoint: http://kubeai.kubeai-system.svc.cluster.local
-        models: ["qwen2.5-7b", "llama-3-8b", "codellama-13b"]
+        models: ["[Model]", "llama-3-8b", "codellama-13b"]
       petals:
         dht_prefix: llama-70b-fluxibri
         initial_peers:
@@ -345,7 +345,7 @@ data:
         models: ["llama-2-70b-chat", "falcon-180b"]
       ollama:
         endpoint: http://ollama.kubeai-system.svc.cluster.local:11434
-        models: ["qwen2.5-0.5b", "tinyllama-1.1b"]
+        models: ["[Model]", "tinyllama-1.1b"]
 
 ---
 apiVersion: apps/v1
@@ -637,7 +637,7 @@ ssh jetson-user@<JETSON_IP>5 "tegrastats"
 
 | Use Case | Recommended Tier | Rationale |
 |----------|------------------|-----------|
-| Production chat (Qwen-7B) | vLLM | <100ms latency required |
+| Production chat ([Model]) | vLLM | <100ms latency required |
 | Code completion (CodeLlama-13B) | vLLM | Fast iteration |
 | Complex reasoning (Llama-70B) | Petals | Only way to run 70B |
 | Research experiments | Petals | Can try any model size |

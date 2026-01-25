@@ -183,7 +183,7 @@ wireshark /tmp/mtls_handshake.pcap
 ```bash
 # Working: Direct Ollama (no TLS)
 curl http://localhost:11434/api/generate -d '{
-  "model": "qwen2.5-coder-cline",
+  "model": "[Model]",
   "prompt": "test"
 }'
 
@@ -329,7 +329,7 @@ While debugging, use **direct Ollama API**:
 ```bash
 # API endpoint (no authentication)
 curl http://localhost:11434/api/generate -d '{
-  "model": "qwen2.5-coder-cline",
+  "model": "[Model]",
   "prompt": "Write a Python factorial function",
   "stream": false
 }' | jq -r '.response'

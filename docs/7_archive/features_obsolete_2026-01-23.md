@@ -20,7 +20,7 @@ updated: 2026-01-06
 |---------|--------|----------|-------|
 | **Distributed P2P Models** | ✅ | 4/4 ARM64 nodes | Multi-node model sharding |
 | **OpenAI-Compatible API** | ✅ | All nodes | HTTP/REST `/v1/chat/completions` |
-| **73+ Models** | ✅ | Ready to load | Llama 3.x, Mistral, DeepSeek, Gemma, Phi, Qwen, etc. |
+| **73+ Models** | ✅ | Ready to load | Llama 3.x, Mistral, DeepSeek, Gemma, Phi, [Model], etc. |
 | **Model Caching** | ✅ | NFS-backed PVC | Shared across nodes |
 | **GPU Acceleration** | ✅ | Jetson Orin only | NVIDIA Tegra CUDA (50-150 tok/s with GPU) |
 | **CPU Inference** | ✅ | All nodes | Fallback for non-GPU nodes (10-50 tok/s) |

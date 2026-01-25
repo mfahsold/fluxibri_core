@@ -2,7 +2,8 @@
 # =============================================================================
 # LLaMA Box Server (Performance Tier) - Vision-Capable Inference
 # =============================================================================
-# Serves Qwen 2.5 7B VL Instruct (Multimodal)
+# Serves the selected Performance-tier model (Multimodal)
+# Default: Qwen 2.5 7B VL Instruct
 # Optimized for GPU nodes (ROCm/CUDA/Jetson)
 # =============================================================================
 apiVersion: apps/v1
@@ -19,7 +20,7 @@ spec:
   selector:
     matchLabels:
       app: llama-box
-      component: performance-server
+      tier: performance
   template:
     metadata:
       labels:

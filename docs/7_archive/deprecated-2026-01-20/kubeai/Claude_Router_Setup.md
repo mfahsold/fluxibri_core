@@ -46,7 +46,7 @@ The sample config (`examples/claude-router/fluxibri-config.json`) ships with thr
 | --- | --- | --- |
 | `fluxibri` | Routes to the KubeAI OpenAI-compatible gateway so `llmd-coding`, `llmd-small`, `llmd-big`, and `llmd-micro` stay available through the same endpoint used by Open WebUI / n8n. Uses the `maxtoken` transformer to enforce a 32 k token budget that aligns with Fluxibri’s cascade defaults. |
 | `openrouter` | Surfaces Anthropic’s Sonnet 4.5 / Opus 4.1 / Haiku 4.5 offerings for long reasoning chains or `/plan` mode. Uses the upstream `openrouter` transformer to translate Claude Code payloads.[^2][^4] |
-| `ollama` | Keeps one-click access to locally pulled models like `command-r:35b-instruct` or `qwen2.5-coder:7b-instruct`, matching the models declared in `.env`. Useful for offline work or low-latency background tasks. |
+| `ollama` | Keeps one-click access to locally pulled models like `command-r:35b-instruct` or `[Model]:7b-instruct`, matching the models declared in `.env`. Useful for offline work or low-latency background tasks. |
 
 Routing defaults:
 

@@ -28,7 +28,7 @@ import (
 // with proper error handling, timeout management, and context cancellation support.
 type OllamaClient struct {
 	baseURL    string        // Base URL for Ollama service (e.g., http://ollama:11434)
-	modelName  string        // Model to use for inference (e.g., qwen2.5:0.5b)
+	modelName  string        // Model to use for inference (e.g., [Model]:0.5b)
 	timeout    time.Duration // Request timeout
 	httpClient *http.Client  // Reusable HTTP client with connection pooling
 }
@@ -60,7 +60,7 @@ type OllamaGenerateResponse struct {
 //
 // Parameters:
 //   - baseURL: Ollama service URL (e.g., "http://ollama:11434")
-//   - modelName: Model to use (e.g., "qwen2.5:0.5b")
+//   - modelName: Model to use (e.g., "[Model]:0.5b")
 //   - timeout: Request timeout (recommended: 10s for CPU inference)
 //
 // Returns:

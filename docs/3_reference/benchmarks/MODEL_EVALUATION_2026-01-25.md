@@ -1,6 +1,6 @@
 ---
 title: "Model Fleet Evaluation: Complex Reasoning Task"
-summary: "Comparative analysis of Qwen 2.5 (0.5B, 1.5B, 7B, 32B) on Kademlia DHT mathematics"
+summary: "Comparative analysis of [Model] 2.5 (0.5B, 1.5B, 7B, 32B) on Kademlia DHT mathematics"
 updated: 2026-01-25
 ---
 
@@ -19,10 +19,10 @@ As part of the infrastructure stabilization and energy steering rollout, we cond
 
 | Model Tier | Type | Reaction Pattern | Reason |
 | :--- | :--- | :--- | :--- |
-| **Eco (0.5B)** | Qwen 2.5 0.5B | **Speed: ⚡ / Accuracy: ❌** | Generic summary of DHTs. Hallucinated the mathematical proof entirely or gave a circular definition. Failed to connect the metric to hardware heterogeneity. |
-| **Balanced (1.5B)** | Qwen 2.5 1.5B | **Speed: 🚀 / Accuracy: 🔍** | Correctly identified Kademlia and XOR. Stated the property but struggled with the formal proof ($x \oplus z = (x \oplus y) \oplus (y \oplus z)$). Good instruction following for the "trade-offs" section. |
-| **Performance (7B)** | Qwen 2.5 7B VL | **Speed: ✅ / Accuracy: ⭐** | High-quality reasoning. Explained the "unidirectional" property of XOR and mentioned its benefit for caching. Successfully linked compute capability to node ID bucket stability. |
-| **Distributed (32B)** | Qwen 2.5 32B | **Speed: 🐢 / Accuracy: 🏆** | Deep architectural insight. Provided the formal proof: $d(x, z) = (x \oplus y) \oplus (y \oplus z) \le (x \oplus y) + (y \oplus z)$. Analyzed how node churn (typical in low-power clusters) is mitigated by the XOR metric's stability. |
+| **Eco (0.5B)** | [Model] 2.5 0.5B | **Speed: ⚡ / Accuracy: ❌** | Generic summary of DHTs. Hallucinated the mathematical proof entirely or gave a circular definition. Failed to connect the metric to hardware heterogeneity. |
+| **Balanced (1.5B)** | [Model] 2.5 1.5B | **Speed: 🚀 / Accuracy: 🔍** | Correctly identified Kademlia and XOR. Stated the property but struggled with the formal proof ($x \oplus z = (x \oplus y) \oplus (y \oplus z)$). Good instruction following for the "trade-offs" section. |
+| **Performance (7B)** | [Model] 2.5 7B VL | **Speed: ✅ / Accuracy: ⭐** | High-quality reasoning. Explained the "unidirectional" property of XOR and mentioned its benefit for caching. Successfully linked compute capability to node ID bucket stability. |
+| **Distributed (32B)** | [Model] 2.5 32B | **Speed: 🐢 / Accuracy: 🏆** | Deep architectural insight. Provided the formal proof: $d(x, z) = (x \oplus y) \oplus (y \oplus z) \le (x \oplus y) + (y \oplus z)$. Analyzed how node churn (typical in low-power clusters) is mitigated by the XOR metric's stability. |
 
 ---
 
