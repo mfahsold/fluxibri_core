@@ -43,7 +43,7 @@ The cluster maintains consistent configuration across all nodes through automate
 | :--- | :--- | :--- |
 | **Registry** | `http://registry.registry.svc.cluster.local:5000` | Dev machine builds/pushes |
 | **K3s API** | `https://<CONTROL_PLANE_IP>:6443` | kubectl access |
-| **LLM API** | `http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1` | OpenAI-compatible inference |
+| **LLM API** | `http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1` | OpenAI-compatible inference |
 
 ---
 

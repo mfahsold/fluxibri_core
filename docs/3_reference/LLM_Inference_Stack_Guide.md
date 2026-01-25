@@ -41,7 +41,7 @@ This document serves as a pointer to the authoritative LLM inference stack docum
 
 ```bash
 # Discover in-cluster endpoint
-LLM_API_HOST=$(kubectl get svc -n llama-box-system llama-rpc-api -o jsonpath='{.spec.clusterIP}:{.spec.ports[0].port}')
+LLM_API_HOST=$(kubectl get svc -n llama-box-system llama-box-api -o jsonpath='{.spec.clusterIP}:{.spec.ports[0].port}')
 curl "http://${LLM_API_HOST}/health"
 curl "http://${LLM_API_HOST}/v1/models" | jq '.data[] | .id'
 ```

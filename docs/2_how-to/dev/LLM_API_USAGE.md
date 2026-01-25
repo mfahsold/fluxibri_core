@@ -253,7 +253,7 @@ kubectl logs -n llama-box-system -l app=llama-box
 
 # Check if the external NodePort is listening (discover dynamically)
 NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-NODE_PORT=$(kubectl get svc -n llama-box-system llama-rpc-api -o jsonpath='{.spec.ports[0].nodePort}')
+NODE_PORT=$(kubectl get svc -n llama-box-system llama-box-api-distributed -o jsonpath='{.spec.ports[0].nodePort}')
 curl -s "http://${NODE_IP}:${NODE_PORT}/health"
 ```
 

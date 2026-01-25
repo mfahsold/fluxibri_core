@@ -15,7 +15,7 @@ The navigation and full content live in `docs/index.md`. Historical versions wer
 
 ### "I'm Starting Fresh"
 
-- **[Quickstart (5 min)](1_tutorials/quickstart_tldr.md)** - Get cluster running today
+- **[Developer Quickstart (5 min)](../DEVELOPER_QUICKSTART.md)** - Get cluster running today
 - **[Environment Setup](2_how-to/dev/Environment_Setup.md)** - Step-by-step deployment
 - **[DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md)** - Developer workflow patterns
 
@@ -28,7 +28,7 @@ The navigation and full content live in `docs/index.md`. Historical versions wer
 ### "I Need to Deploy Something"
 
 - **[Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** - Build, Push, Deploy (One script)
-- **Montage-AI clean deploy:** `deploy/k3s/build-and-push.sh` → `deploy/k3s/deploy.sh dev`
+- **Unified deploy script:** `./scripts/deploy.sh <service-name>`
 - **[Montage-AI DEV Slim Runbook](2_how-to/deploy/dev-slim.md)** - Minimal DEV overlay
 - **[Montage-AI Preview SLO Runbook](2_how-to/deploy/montage-preview-slo.md)** - Verification steps
 - **[Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)** - Expose services (30-second fix)

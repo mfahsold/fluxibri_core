@@ -17,7 +17,6 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 | **Full Setup** | [Environment Setup](2_how-to/dev/Environment_Setup.md) (15 min) |
 | **AI Agents** | [AGENTS.md](../AGENTS.md) |
 | **Operations** | [Cluster State](../deploy/k3s/CLUSTER_STATE.md) |
-| **Quick Reference** | [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) |
 
 ## Essential Commands
 
@@ -61,7 +60,6 @@ make help            # All commands
 ### AI Agents
 
 - [AGENTS.md](../AGENTS.md) - Complete architecture & workflows
-- [DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md) - Copy-paste commands
 
 ## Need Help?
 
