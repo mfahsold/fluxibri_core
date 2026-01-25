@@ -1,0 +1,19 @@
+{
+  "title": "Fluxibri Scheduler",
+  "panels": [
+    {
+      "type": "time_series",
+      "title": "Tasks Scheduled",
+      "targets": [
+        {"expr": "sum by(scheduler) (scheduler_tasks_total)", "legendFormat": "{{scheduler}}"}
+      ]
+    },
+    {
+      "type": "time_series",
+      "title": "Task Duration",
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(scheduler_task_duration_seconds_bucket[5m])) by (le, scheduler))", "legendFormat": "p95"}
+      ]
+    }
+  ]
+}

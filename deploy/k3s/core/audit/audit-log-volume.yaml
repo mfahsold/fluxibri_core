@@ -1,0 +1,20 @@
+---
+# PersistentVolumeClaim for Kubernetes Audit Logs
+# Storage: 10Gi (15 days retention, ~700MB/day estimated)
+# Backed by local storage on control plane node
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: audit-logs
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: audit-logs
+    app.kubernetes.io/part-of: fluxibri
+    fluxibri.ai/component: security
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: local-path  # K3s default storage class

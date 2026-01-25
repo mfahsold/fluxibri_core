@@ -1,0 +1,5 @@
+name: fluxibri-minimal
+
+# Minimal llm-d stack entry point. Service definitions live under deploy/compose/.
+include:
+  - path: ./deploy/compose/docker-compose.minimal.yml

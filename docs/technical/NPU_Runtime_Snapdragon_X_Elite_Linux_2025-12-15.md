@@ -1,0 +1,84 @@
+---
+title: "Snapdragon X Elite NPU Runtime on Linux (Status)"
+summary: "What is realistically available on Ubuntu ARM64 today, and where a usable NPU runtime would come from"
+updated: 2025-12-15
+---
+
+## Goal
+
+Enable practical ML inference on the Snapdragon X Elite NPU (Hexagon/HTP) from Linux (Ubuntu ARM64).
+
+## What we can already see on the machine
+
+- DSPs are up via `remoteproc` (ADSP/CDSP running) and the kernel exposes FastRPC device nodes (e.g. `/dev/fastrpc-adsp`, `/dev/fastrpc-cdsp`).
+- Those device nodes are currently `root:root` with restrictive permissions, so normal-user processes cannot talk to them without udev rules.
+
+This proves “DSP plumbing exists”, but **it is not yet an ML runtime**.
+
+## What “NPU runtime” actually means here
+
+For Snapdragon NPUs, a usable inference stack typically needs Qualcomm’s user-space runtime libraries and toolchain (QNN / QAIRT) to compile/optimize graphs and to talk to the HTP backend.
+
+- ONNX Runtime’s QNN Execution Provider explicitly requires the Qualcomm AI Engine Direct / QAIRT (QNN) SDK for source builds.
+  - Docs: [QNN Execution Provider](https://onnxruntime.ai/docs/execution-providers/QNN-ExecutionProvider.html)
+  - Build docs: [Build ORT with QNN EP](https://onnxruntime.ai/docs/build/eps.html#qnn)
+  - QNN SDK download entry point referenced by ORT: [Qualcomm AI Engine Direct (QAIRT/QNN)](https://qpm.qualcomm.com/main/tools/details/qualcomm_ai_engine_direct)
+
+## Reality check: what’s supported where (as of 2025-12)
+
+### ONNX Runtime QNN EP
+
+- Prebuilt packages are described as **Windows-only** (e.g. `onnxruntime-qnn` / `Microsoft.ML.OnnxRuntime.QNN`).
+- Source build instructions list:
+  - Windows (x86_64 / Arm64)
+  - Linux (**x86_64**)
+  - Android cross-build
+
+Implication: **there is no documented, supported “Linux arm64” path for ORT QNN EP**. On an Ubuntu ARM64 Snapdragon X Elite device, you should assume NPU inference via ORT QNN EP is currently not a “just install/run” workflow.
+
+### `hexagonrpcd` / `libhexagonrpc` (Ubuntu/Debian)
+
+Ubuntu and Debian ship open-source plumbing for FastRPC:
+
+- `hexagonrpcd`: “Daemon to communicate with Qualcomm DSPs”
+  - Ubuntu: <https://packages.ubuntu.com/questing/hexagonrpcd>
+- `libhexagonrpc0.3`: “Implementation of the FastRPC protocol — shared library”
+  - Ubuntu: <http://packages.ubuntu.com/questing/libhexagonrpc0.3>
+  - Debian: <https://packages.debian.org/sid/libhexagonrpc0.3>
+- Upstream implementation / context:
+  - <https://github.com/linux-msm/hexagonrpc>
+
+What this is good for:
+
+- Talking to DSP services that already exist on the remote side.
+- Serving required files/firmware-style assets to DSPs (HexagonFS concept).
+
+What this is **not**:
+
+- A general-purpose ML inference runtime for the Hexagon HTP/NPU.
+
+## Practical options (recommended)
+
+1. If “NPU inference now” is the priority: use Windows-on-ARM on the device (or a Windows environment) and use the supported QNN/ORT tooling there.
+2. If “Linux now” is the priority: treat NPU as **not yet available**, and use CPU + GPU (Turnip/Vulkan) acceleration where possible.
+3. As a Linux stepping stone: install/test `hexagonrpcd` to validate that user-space can actually talk to FastRPC cleanly on this kernel/device. This validates the DSP communication path, but it does not magically provide the ML stack.
+
+## Next experiments (low risk)
+
+On Ubuntu 25.10 (questing), the packages exist (arm64 builds are provided). The next verification step is:
+
+- Run the local smoke test script first: `./scripts/npu/hexagonrpc_smoketest.sh` (and then `sudo ./scripts/npu/hexagonrpc_smoketest.sh`).
+
+```bash
+sudo apt update
+sudo apt install -y hexagonrpcd libhexagonrpc0.3
+```
+
+### What to expect after install
+
+- `hexagonrpcd` should start as a systemd service.
+- udev typically adjusts `/dev/fastrpc-*` to be group-owned by `fastrpc` with mode `0660`.
+  - Add your user to that group for non-root access: `sudo usermod -aG fastrpc $USER` (then log out/in).
+- It’s common to see log lines about missing Android-style files (e.g. `/vendor/etc/sensors/...` or `oemconfig.so`). That usually affects sensor-related DSP services and is not automatically “NPU inference”.
+
+If you want, I can drive a minimal “FastRPC smoke test” plan next (still separate from ML inference).

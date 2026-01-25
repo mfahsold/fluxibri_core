@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comfyui
+  namespace: default
+  labels:
+    app: comfyui
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: comfyui
+  template:
+    metadata:
+      labels:
+        app: comfyui
+    spec:
+      containers:
+      - name: comfyui
+        image: registry.registry.svc.cluster.local:5000/fluxibri/comfyui:rocm
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8188
+          name: http
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"
+        volumeMounts:
+        - name: data
+          mountPath: /app/output
+          subPath: output
+        - name: shared-models
+          mountPath: /app/models
+          subPath: comfyui
+        # Mount LLaMA Box cache for potential model sharing (e.g. GGUF UNETs)
+        - name: shared-models
+          mountPath: /app/models/llama-box-cache
+          subPath: llama-box/cache
+          readOnly: true
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: comfyui-data
+      - name: shared-models
+        persistentVolumeClaim:
+          claimName: shared-models-cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: comfyui
+  namespace: default
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8188
+    protocol: TCP
+    name: http
+  selector:
+    app: comfyui

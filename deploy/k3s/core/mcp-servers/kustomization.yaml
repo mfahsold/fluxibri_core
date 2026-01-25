@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Official Anthropic MCP Servers - SOTA Configuration
+# Updated 2026-01-06: Filesystem, Fetch, Git servers with full production manifests
+# Namespace: default (canonical for primary cluster services)
+
+namespace: default
+
+resources:
+  - mcp-filesystem-deployment.yaml
+  - mcp-fetch-deployment.yaml
+  - mcp-git-deployment.yaml
+  - mcp-sqlite.yaml
+  - mcp-router.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: fluxibri
+      app.kubernetes.io/managed-by: kustomize
+      fluxibri.ai/component: mcp
+      fluxibri.ai/version: "2026-01-06"
+  - pairs:
+      fluxibri.ai/mcp: "true"
+
+commonAnnotations:
+  documentation: "https://docs.fluxibri.ai/mcp-servers"
+  source: "https://github.com/modelcontextprotocol/servers"
+  note.puppeteer: "Puppeteer server disabled (stdin keepalive issue); manifest excluded from resources."
+
+# Replica overrides per deployment
+replicas:
+  - name: mcp-filesystem
+    count: 2
+  - name: mcp-fetch
+    count: 3
+  - name: mcp-git
+    count: 2

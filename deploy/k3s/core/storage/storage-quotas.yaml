@@ -1,0 +1,43 @@
+---
+# Storage Quotas per Namespace
+# Begrenzt Storage-Nutzung pro Namespace
+
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: default
+spec:
+  hard:
+    persistentvolumeclaims: "20"
+    requests.storage: "2Ti"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: llama-box-system
+spec:
+  hard:
+    persistentvolumeclaims: "10"
+    requests.storage: "1Ti"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: monitoring
+spec:
+  hard:
+    persistentvolumeclaims: "10"
+    requests.storage: "500Gi"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: registry
+spec:
+  hard:
+    persistentvolumeclaims: "5"
+    requests.storage: "1Ti"

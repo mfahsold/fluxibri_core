@@ -1,0 +1,38 @@
+apiVersion: triggers.tekton.dev/v1alpha1
+kind: EventListener
+metadata:
+  name: github-build-listener
+  namespace: ci
+spec:
+  serviceAccountName: ci-runner
+  triggers:
+    - name: github-build
+      interceptors:
+        - ref:
+            name: github
+          params:
+            - name: secretRef
+              value:
+                secretName: github-webhook-secret
+                secretKey: secret
+            - name: eventTypes
+              value: ["push", "pull_request"]
+      bindings:
+        - ref: github-build-binding
+      template:
+        ref: github-build-template
+---
+# expose
+apiVersion: v1
+kind: Service
+metadata:
+  name: el-github-build-listener
+  namespace: ci
+spec:
+  selector:
+    eventlistener: github-build-listener
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080
+  type: ClusterIP

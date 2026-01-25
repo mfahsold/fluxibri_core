@@ -1,0 +1,96 @@
+---
+# Job to initialize the model directory structure
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: model-storage-init
+  namespace: llama-box-system
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: setup
+        image: busybox:latest
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          echo "Setting up model directory structure..."
+
+          # ComfyUI directories
+          mkdir -p /models/comfyui/checkpoints
+          mkdir -p /models/comfyui/clip
+          mkdir -p /models/comfyui/clip_vision
+          mkdir -p /models/comfyui/configs
+          mkdir -p /models/comfyui/controlnet
+          mkdir -p /models/comfyui/diffusion_models
+          mkdir -p /models/comfyui/embeddings
+          mkdir -p /models/comfyui/gligen
+          mkdir -p /models/comfyui/hypernetworks
+          mkdir -p /models/comfyui/loras
+          mkdir -p /models/comfyui/photomaker
+          mkdir -p /models/comfyui/style_models
+          mkdir -p /models/comfyui/unet
+          mkdir -p /models/comfyui/upscale_models
+          mkdir -p /models/comfyui/vae
+          mkdir -p /models/comfyui/vae_approx
+
+          # OpenWebUI directories
+          mkdir -p /models/openwebui/models
+          mkdir -p /models/openwebui/cache
+
+          # n8n directories
+          mkdir -p /models/n8n/models
+          mkdir -p /models/n8n/cache
+
+          # Shared directories (models used by multiple services)
+          mkdir -p /models/shared/llm
+          mkdir -p /models/shared/embeddings
+          mkdir -p /models/shared/vision
+
+          # LLaMA Box / llama-cpp cache directories
+          mkdir -p /models/llama-box/cache
+          mkdir -p /models/huggingface
+
+          # GGUF (llama.cpp / ggml)
+          mkdir -p /models/gguf/llm
+
+          # Make shared dirs writable for future pods (NFS often enforces permissions strictly)
+          chmod -R a+rwx /models/gguf /models/llama-box /models/huggingface || true
+
+          # Metadata directory for model manager
+          mkdir -p /models/metadata
+
+          # Create a README
+          cat > /models/README.md << 'EOF'
+          # Fluxibri Model Storage
+
+          This is the centralized model storage for all AI services in the Fluxibri cluster.
+
+          ## Structure:
+          - comfyui/: ComfyUI-specific models (checkpoints, LoRAs, VAE, etc.)
+          - openwebui/: OpenWebUI LLM models
+          - n8n/: n8n AI node models
+          - shared/: Models shared across multiple services
+          - llama-box/: LLaMA Box shard/cache directory
+          - huggingface/: Hugging Face cache for tooling
+          - gguf/: GGUF models for llama.cpp / ggml (LLMs)
+          - metadata/: Model metadata and download tracking
+
+          ## Backend Routing:
+          - Models < 8GB: Jetson NVIDIA GPU (7.6GB VRAM)
+          - Models >= 8GB: AMD GPU Backend (16GB+ VRAM)
+
+          ## Managed by:
+          - Model Manager Service (automatic download and routing)
+          EOF
+
+          echo "Directory structure created successfully!"
+          ls -la /models/
+        volumeMounts:
+        - name: models
+          mountPath: /models
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: shared-models-cache

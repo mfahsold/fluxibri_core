@@ -1,0 +1,11 @@
+---
+# =============================================================================
+# LLaMA Box Namespace
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/part-of: fluxibri

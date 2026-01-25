@@ -1,0 +1,280 @@
+// File: proto/grpc_api.proto
+
+syntax = "proto3";
+package fluxibri.orchestrator;
+option go_package = "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator;orchestratorpb";
+
+// Request from the client to the orchestrator
+message QueryRequest {
+  string session_id = 1;   // user session ID for memory purposes
+  string query_text = 2;   // user question
+  int32 top_k = 3;         // number of context documents requested
+  int32 max_tokens = 4;    // maximum tokens in response (0=auto, 50-4096 range)
+  string mode = 5;         // response mode: auto|fast|comprehensive|expert
+  bool interactive_web_research = 6;  // opt-in for two-stage interactive flow (default: false, backward compatible)
+  EnergySignals energy_signals = 7;    // live energy telemetry attached to the request (optional)
+  
+  // Model selection (optional, added 2025-10-28 for Cline integration)
+  // When set, overrides tier-based model selection with explicit model name.
+  // Supported formats:
+  //   - OpenAI-style: "llmd-micro", "llmd-small", "llmd-big", "llmd-coding", "llmd-ocr"
+  //   - Direct Ollama: "qwen2.5:0.5b", "qwen2.5-coder:7b-instruct", "llava:7b"
+  //   - HuggingFace: "meta-llama/Llama-3.1-8B-Instruct"
+  // When empty/unset, falls back to tier-based selection (TierMicro/Small/Big).
+  // See docs/technical/guides/Model_Name_Mapping.md for complete mapping reference.
+  string model_name = 13;
+}
+
+// Response from the orchestrator to the client
+message QueryResponse {
+  string answer_text = 1;               // final LLM answer
+  repeated Document retrieved_docs = 2; // optional return of document context
+  string session_id = 3;                // session id associated with this answer
+  int32 total_tokens = 4;               // total tokens generated in the response
+  double tokens_per_second = 5;         // generation speed (tokens/sec)
+  int64 generation_time_ms = 6;         // total generation time in milliseconds
+  
+  // Interactive web research fields (populated only when interactive_web_research=true)
+  string preview_answer = 7;            // brief local-only answer (Stage 1)
+  float coverage = 8;                   // coverage score 0.0-1.0 (Stage 1)
+  repeated string web_opportunities = 9; // what web research could add (Stage 1)
+  bool recommend_web_research = 10;     // system recommendation (Stage 1)
+  string coverage_explanation = 11;     // human-readable coverage label (Stage 1)
+  int32 stage = 12;                     // 0=non-interactive, 1=preview, 2=final
+}
+
+// Structure of a document (context)
+message Document {
+  string doc_id = 1;      // document ID or source
+  string content = 2;     // text snippet
+  string metadata = 3;    // metadata (e.g. title, score, optional)
+}
+
+// EnergySignals carries live energy telemetry for orchestration decisions.
+message EnergySignals {
+  double solar_generation_w = 1;
+  double battery_percent = 2;
+  double battery_available_mwh = 3;
+  double electricity_price_eur_kwh = 4;
+  map<string, string> hardware_status = 5;
+  string current_tier = 6;
+  string current_mode = 7;
+  double energy_budget_mws = 8;
+}
+
+// Orchestrator service definition
+service Orchestrator {
+  // Ask processes a query through the full orchestrator pipeline, including
+  // retrieval, latent reasoning, and worker cascade.
+  rpc Ask(QueryRequest) returns (QueryResponse);
+
+  // AskLLMD processes a query exclusively through the llm-d distributed inference
+  // stack. It does not fall back to other backends. This is intended for clients
+  // that specifically require the distributed backend.
+  rpc AskLLMD(QueryRequest) returns (QueryResponse);
+}
+
+// User decision for Stage 2 web research (reuses session_id from Stage 1)
+message ConfirmWebResearchRequest {
+  string session_id = 1;  // session ID from Stage 1 preview
+  bool approved = 2;      // user decision (true=web research, false=use preview)
+}
+
+// Retriever service definition for internal use
+service Retriever {
+  rpc Retrieve(RetrievalRequest) returns (RetrievalResponse);
+}
+
+message RetrievalRequest {
+  string query_text = 1;
+  int32 top_k = 2;
+}
+
+message FallbackTrace {
+  string reason = 1;
+  string from_backend = 2;
+  string to_backend = 3;
+  int64 timestamp_ns = 4;
+}
+
+message EnergyHint {
+  string mode = 1;
+  double joules = 2;
+  string detail = 3;
+  uint32 refinement = 4;
+  bool fallback_used = 5;
+  repeated FallbackTrace fallbacks = 6;
+}
+
+message RetrievalResponse {
+  repeated Document results = 1;
+  EnergyHint energy = 2;
+}
+
+// Worker service definition for internal use by the orchestrator
+service Worker {
+  rpc Process(InferenceRequest) returns (InferenceResult);
+}
+
+message InferenceRequest {
+  string model = 1;
+  string prompt = 2;
+}
+
+message InferenceResult {
+  string content = 1;
+}
+
+// ------------------------------------------------------------------
+//  Utility RPCs
+// ------------------------------------------------------------------
+
+message PingRequest {}
+
+message PingReply {
+  string msg = 1;
+}
+
+message WakeWorkerRequest {
+  string ip = 1;
+  string mac = 2;
+}
+
+message WakeWorkerReply {
+  bool awake = 1;
+}
+
+message SetEnergyModeRequest {
+  string mode = 1;
+}
+
+message SetEnergyModeReply {
+  bool ok = 1;
+}
+
+// ------------------------------------------------------------------
+//  Backchannel RPC
+// ------------------------------------------------------------------
+
+message BackchannelRequest {
+  string job_id = 1;      // reference to the running job
+  string query_text = 2;  // text for another retrieval step
+  int32 top_k = 3;        // number of requested documents
+}
+
+message BackchannelResponse {
+  string job_id = 1;              // mirrors the request
+  repeated Document results = 2;  // fresh context snippets
+}
+
+service BackchannelService {
+  rpc Backchannel(stream BackchannelRequest)
+      returns (stream BackchannelResponse);
+}
+
+// ------------------------------------------------------------------
+//  Node Registry RPC
+// ------------------------------------------------------------------
+
+message NodeInfo {
+  string name = 1;
+  string ip = 2;
+  string mac = 3;
+  string tier = 4;
+  repeated string models = 5;
+  bool warm_cache = 6;
+  repeated string backends = 7;
+}
+
+message RegisterNodeRequest {
+  string name = 1;
+  string ip = 2;
+  string mac = 3;
+  string tier = 4;
+  repeated string models = 5;
+  bool warm_cache = 6;
+  repeated string backends = 7;
+  string zone = 8; // Availability zone for zone-aware routing (e.g., "zone-1", "us-east-1a")
+}
+
+message RegisterNodeReply {
+  bool ok = 1;
+}
+
+message ListNodesRequest {}
+
+message ListNodesReply {
+  repeated NodeInfo nodes = 1;
+}
+
+message NodeHeartbeatRequest {
+  string name = 1;
+}
+
+message NodeHeartbeatReply {
+  bool ok = 1;
+}
+
+message HardwareInfo {
+  int32 cores = 1;
+  int32 memory_gb = 2;
+  bool has_gpu = 3;
+}
+
+message UpdateHardwareInfoRequest {
+  string name = 1;
+  HardwareInfo info = 2;
+}
+
+message GetHardwareInfoRequest {
+  string name = 1;
+}
+
+message ListHardwareInfoRequest {}
+
+message ListHardwareInfoReply {
+  map<string, HardwareInfo> info = 1;
+}
+
+message DeleteNodeRequest {
+  string name = 1;
+}
+
+message DeleteNodeReply {
+  bool ok = 1;
+}
+
+message ActiveSinceRequest {
+  // return nodes with a heartbeat not older than this many seconds
+  int64 seconds = 1;
+}
+
+service NodeRegistry {
+  rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
+  rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
+  rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
+  rpc ActiveSince(ActiveSinceRequest) returns (ListNodesReply);
+  rpc UpdateHardwareInfo(UpdateHardwareInfoRequest) returns (NodeHeartbeatReply);
+  rpc GetHardwareInfo(GetHardwareInfoRequest) returns (HardwareInfo);
+  rpc ListHardwareInfo(ListHardwareInfoRequest) returns (ListHardwareInfoReply);
+  rpc DeleteNode(DeleteNodeRequest) returns (DeleteNodeReply);
+}
+
+// ------------------------------------------------------------------
+//  API Fetcher RPC
+// ------------------------------------------------------------------
+
+message APICallRequest {
+  string url = 1;           // full URL to request
+  string method = 2;        // HTTP method, default GET
+  map<string, string> headers = 3; // optional headers
+}
+
+message APICallResponse {
+  int32 status = 1; // HTTP status code
+  bytes body = 2;   // response body
+}
+
+service APIFetcher {
+  rpc Fetch(APICallRequest) returns (APICallResponse);
+}

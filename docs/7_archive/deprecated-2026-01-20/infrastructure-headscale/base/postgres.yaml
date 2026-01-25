@@ -1,0 +1,103 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: headscale-db-credentials
+  namespace: headscale
+type: Opaque
+stringData:
+  POSTGRES_USER: headscale
+  POSTGRES_PASSWORD: "EeWQgeDRkCsw1y+DReqckLD9sSK8mD+j9Imp8OXkxk0="
+  POSTGRES_DB: headscale
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: headscale-db-pvc
+  namespace: headscale
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: local-path  # K3s default
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: headscale-db
+  namespace: headscale
+  labels:
+    app: headscale-db
+spec:
+  serviceName: headscale-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: headscale-db
+  template:
+    metadata:
+      labels:
+        app: headscale-db
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:16-alpine
+        ports:
+        - containerPort: 5432
+          name: postgres
+        envFrom:
+        - secretRef:
+            name: headscale-db-credentials
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+          subPath: postgres  # Avoid conflicts with postgres init
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - headscale
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - headscale
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: headscale-db-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: headscale-db
+  namespace: headscale
+  labels:
+    app: headscale-db
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5432
+    targetPort: 5432
+    protocol: TCP
+    name: postgres
+  selector:
+    app: headscale-db

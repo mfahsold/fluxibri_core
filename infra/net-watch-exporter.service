@@ -1,0 +1,7 @@
+[Unit]
+Description=Summarise net_watch log into Prometheus metrics
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fluxibri/bin/net_watch_exporter --file=/opt/fluxibri/logs/net_watch.log --out=/opt/fluxibri/metrics/net_watch.prom
+

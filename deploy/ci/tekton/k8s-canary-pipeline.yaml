@@ -1,0 +1,74 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: k8s-canary
+  annotations:
+    description: "Canary pipeline for building, pushing and deploying a canary image to the cluster. Parameterized for REGISTRY_HOST/PORT so docs/teams can avoid hardcoded values."
+spec:
+  params:
+    - name: IMAGE_NAME
+      type: string
+    - name: TAG
+      type: string
+      default: "canary"
+    - name: REGISTRY_HOST
+      type: string
+      default: ""  # Set to your registry host IP
+    - name: REGISTRY_PORT
+      type: string
+      default: "30500"
+    - name: NAMESPACE
+      type: string
+      default: "pxltshirt"
+  workspaces:
+    - name: source
+    - name: ssh
+  tasks:
+    - name: check-registry-literals
+      taskRef:
+        name: check-registry-literals
+      workspaces:
+        - name: source
+          workspace: source
+        - name: ssh
+          workspace: ssh
+    - name: check-registry
+      taskSpec:
+        steps:
+          - name: check
+            image: curlimages/curl:8.1.2
+            script: |
+              set -e
+              echo "Checking registry: $(params.REGISTRY_HOST):$(params.REGISTRY_PORT)"
+              curl -sf "http://$(params.REGISTRY_HOST):$(params.REGISTRY_PORT)/v2/_catalog" || (echo "registry unreachable" && exit 1)
+    - name: build-and-push
+      taskSpec:
+        steps:
+          - name: build
+            image: moby/buildkit:buildx-stable-1
+            script: |
+              set -e
+              REGISTRY=$(params.REGISTRY_HOST):$(params.REGISTRY_PORT)
+              echo "Building ${REGISTRY}/${IMAGE_NAME}:$(params.TAG)"
+              docker buildx build --platform linux/amd64,linux/arm64 --push -t ${REGISTRY}/$(params.IMAGE_NAME):$(params.TAG) .
+    - name: deploy-canary
+      runAfter: [build-and-push]
+      taskSpec:
+        steps:
+          - name: kubectl-deploy
+            image: lachlanevenson/k8s-kubectl:v1.25.4
+            script: |
+              set -e
+              REGISTRY=$(params.REGISTRY_HOST):$(params.REGISTRY_PORT)
+              kubectl -n $(params.NAMESPACE) set image deployment/$(params.IMAGE_NAME) $(params.IMAGE_NAME)=${REGISTRY}/$(params.IMAGE_NAME):$(params.TAG)
+              kubectl -n $(params.NAMESPACE) rollout status deployment/$(params.IMAGE_NAME)
+    - name: smoke-test
+      runAfter: [deploy-canary]
+      taskSpec:
+        steps:
+          - name: smoke
+            image: curlimages/curl:8.1.2
+            script: |
+              set -e
+              # Simple readiness probe - customize per app
+              curl -sfS http://$(params.IMAGE_NAME).$(params.NAMESPACE).svc.cluster.local:80/api/status || (echo "smoke test failed" && exit 1)

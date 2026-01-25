@@ -1,0 +1,89 @@
+{
+  "// ============================================": "",
+  "// CLINE + FLUXIBRI LLM-D CONFIGURATION": "",
+  "// Ready to use - Copy & Paste into VS Code User Settings": "",
+  "// ============================================": "",
+
+  "cline.customProviders": [
+    {
+      "name": "Fluxibri llm-d",
+      "provider": "openai-compatible",
+      "baseUrl": "http://localhost:8100/v1",
+      "apiKey": "dummy",
+      "models": [
+        {
+          "name": "llmd-coding",
+          "description": "⚡ Coding Model (Qwen2.5-Coder-7B) - 131K context",
+          "contextWindow": 131072,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-big",
+          "description": "🧠 Complex Analysis (Mistral-7B) - 32K context",
+          "contextWindow": 32768,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-small",
+          "description": "⚖️ Balanced (TinyLlama-1.1B) - 16K context",
+          "contextWindow": 16384,
+          "maxTokens": 2048
+        },
+        {
+          "name": "llmd-micro",
+          "description": "⚡ Ultra-fast (Qwen2.5-0.5B) - 8K context",
+          "contextWindow": 8192,
+          "maxTokens": 1024
+        },
+        {
+          "name": "llmd-ocr",
+          "description": "👁️ Vision & OCR (LLaVA-7B) - 16K context",
+          "contextWindow": 16384,
+          "maxTokens": 2048
+        }
+      ],
+      "defaultModel": "llmd-coding",
+      "contextWindow": 131072,
+      "maxTokens": 4096,
+      "temperature": 0.3,
+      "supportsStreaming": true,
+      "customHeaders": {
+        "X-Energy-Budget-Mode": "balanced"
+      }
+    }
+  ],
+
+  "cline.defaultModel": "llmd-coding",
+  "cline.autoApprove": false,
+  "cline.showDiff": true,
+
+  "// ============================================": "",
+  "// ENERGY MODE PRESETS (choose one)": "",
+  "// ============================================": "",
+
+  "// ECO MODE (uncomment to activate)": "",
+  "// \"customHeaders\": {": "",
+  "//   \"X-Energy-Budget-Mode\": \"eco\",": "",
+  "//   \"X-Energy-Battery\": \"{\\\"percent\\\": 20}\",": "",
+  "//   \"X-Energy-Price\": \"{\\\"eur_kwh\\\": 0.60}\"": "",
+  "// }": "",
+
+  "// BALANCED MODE (default - already active)": "",
+  "// \"customHeaders\": {": "",
+  "//   \"X-Energy-Budget-Mode\": \"balanced\"": "",
+  "// }": "",
+
+  "// PERFORMANCE MODE (uncomment to activate)": "",
+  "// \"customHeaders\": {": "",
+  "//   \"X-Energy-Budget-Mode\": \"performance\",": "",
+  "//   \"X-Energy-Solar\": \"{\\\"generation_w\\\": 2500}\",": "",
+  "//   \"X-Energy-Battery\": \"{\\\"percent\\\": 85}\"": "",
+  "// }": "",
+
+  "// SOLAR PEAK MODE (uncomment to activate)": "",
+  "// \"customHeaders\": {": "",
+  "//   \"X-Energy-Solar\": \"{\\\"generation_w\\\": 2000}\",": "",
+  "//   \"X-Energy-Battery\": \"{\\\"percent\\\": 70}\",": "",
+  "//   \"X-Energy-Price\": \"{\\\"eur_kwh\\\": 0.18}\"": "",
+  "// }": ""
+}

@@ -1,0 +1,33 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: solar-aware-scaler
+  namespace: fluxibri-inference
+spec:
+  scaleTargetRef:
+    name: fluxibri-worker-big
+  minReplicaCount: 0  # Scale to zero when no solar power
+  maxReplicaCount: 5
+  triggers:
+  - type: metrics-api
+    metadata:
+      targetValue: "100" # Target 100 watts surplus per replica
+      url: "http://homeassistant.local:8123/api/states/sensor.solar_surplus_watts"
+      valueLocation: "state"
+      method: "GET"
+      authModes: "bearer"
+  authenticationRef:
+    name: keda-homeassistant-auth
+
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: keda-homeassistant-auth
+  namespace: fluxibri-inference
+spec:
+  secretTargetRef:
+  - parameter: Authorization
+    name: homeassistant-secrets
+    key: token
+    # Header format: "Bearer <token>"

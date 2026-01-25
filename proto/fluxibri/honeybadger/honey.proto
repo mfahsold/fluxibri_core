@@ -1,0 +1,27 @@
+syntax = "proto3";
+package fluxibri.honeybadger;
+option go_package = "github.com/<user>/fluxibri_core/proto/fluxibri/honeybadger;honeybadgerpb";
+
+message Bid {
+  string worker_id = 1;
+  double energy_j = 2;
+  double latency_ms = 3;
+  double quality = 4;
+}
+
+message Decision {
+  bool granted = 1;
+}
+
+message UpdateBudgetRequest {
+  double budget = 1;
+}
+
+message UpdateBudgetReply {
+  bool ok = 1;
+}
+
+service HoneyNegotiator {
+  rpc SubmitBid(Bid) returns (Decision);
+  rpc UpdateBudget(UpdateBudgetRequest) returns (UpdateBudgetReply);
+}

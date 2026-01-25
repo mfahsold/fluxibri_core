@@ -1,0 +1,84 @@
+# =============================================================================
+# llama.cpp ROCm Build (AMD64 only)
+# =============================================================================
+# GPU-accelerated build for AMD GPUs using ROCm
+# Targets: AMD Radeon RX 7900 XTX, MI300, etc.
+# =============================================================================
+
+# Build arguments
+ARG LLAMA_CPP_VERSION=b5223
+ARG ROCM_VERSION=6.0
+
+# -----------------------------------------------------------------------------
+# Stage 1: Build llama.cpp with ROCm support
+# -----------------------------------------------------------------------------
+FROM rocm/dev-ubuntu-22.04:${ROCM_VERSION} AS builder
+
+ARG LLAMA_CPP_VERSION
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    curl \
+    pkg-config \
+    hipblas \
+    rocblas \
+    && rm -rf /var/lib/apt/lists/*
+
+# Clone llama.cpp at specified version
+WORKDIR /build
+RUN git clone --depth 1 --branch ${LLAMA_CPP_VERSION} \
+    https://github.com/ggerganov/llama.cpp.git
+
+WORKDIR /build/llama.cpp
+
+# Build with ROCm/HIP support
+# GGML_HIP enables AMD GPU acceleration
+# LLAMA_CURL=OFF: Model downloads via mounted volumes, not HTTP
+RUN cmake -B build \
+    -DLLAMA_BUILD_SERVER=ON \
+    -DGGML_HIP=ON \
+    -DAMDGPU_TARGETS="gfx1100;gfx1030;gfx90a;gfx942" \
+    -DLLAMA_CURL=OFF \
+    -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --target llama-server -j$(nproc)
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runtime image with ROCm
+# -----------------------------------------------------------------------------
+FROM rocm/dev-ubuntu-22.04:${ROCM_VERSION} AS runtime
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libgomp1 \
+    curl \
+    hipblas \
+    rocblas \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy llama-server binary and shared libraries
+COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
+COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
+
+# Update library cache
+RUN ldconfig
+
+# Create non-root user with video group for GPU access
+RUN useradd -m -u 1000 -G video,render llama
+RUN mkdir -p /models && chown llama:llama /models
+
+WORKDIR /app
+USER llama
+
+# Expose server port
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+# Default command
+ENTRYPOINT ["/app/llama-server"]
+CMD ["--host", "0.0.0.0", "--port", "8080"]

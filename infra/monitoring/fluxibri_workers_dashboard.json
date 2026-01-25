@@ -1,0 +1,49 @@
+{
+  "title": "Fluxibri Workers",
+  "panels": [
+    {
+      "type": "time_series",
+      "title": "Jobs Processed",
+      "targets": [
+        {"expr": "sum by(worker) (worker_jobs_total)", "legendFormat": "{{worker}}"}
+      ]
+    },
+    {
+      "type": "time_series",
+      "title": "Average Job Duration",
+      "targets": [
+        {"expr": "rate(worker_job_duration_seconds_sum[1m]) / rate(worker_job_duration_seconds_count[1m])", "legendFormat": "{{worker}}"}
+      ]
+    },
+    {
+      "type": "time_series",
+      "title": "Warp-Core Y Variance Ratio",
+      "targets": [
+        {"expr": "warp_pca_explained_variance_ratio{component=\"y\"}", "legendFormat": "Y"}
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": 0},
+              {"color": "orange", "value": 0.9},
+              {"color": "green", "value": 0.95}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "time_series",
+      "title": "Retriever Fallback Rate",
+      "targets": [
+        {"expr": "sum by(from_backend, to_backend) (rate(retriever_backend_fallback_total[5m]))", "legendFormat": "{{from_backend}} → {{to_backend}}"}
+      ]
+    }
+  ],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1
+}

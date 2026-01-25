@@ -1,0 +1,46 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# =============================================================================
+# LLaMA Box Distributed Inference - Kustomize Configuration
+# =============================================================================
+# Deploy with: kubectl apply -k deploy/k3s/llama-box/
+# =============================================================================
+
+namespace: llama-box-system
+
+resources:
+  - server-eco.yaml
+  - server-performance.yaml
+  - server-distributed.yaml
+  - worker.yaml
+  - services.yaml
+  - ingress.yaml
+  - lb-service.yaml
+  - litellm.yaml
+  - keda.yaml
+
+# Common labels for all resources
+labels:
+  - pairs:
+      app.kubernetes.io/name: llama-box
+      app.kubernetes.io/part-of: fluxibri
+      app.kubernetes.io/managed-by: kustomize
+
+# Patches
+patches:
+  # Common tolerations (control-plane, GPU, offline handling)
+  - path: patches/common-tolerations.yaml
+    target:
+      kind: DaemonSet
+      name: llama-box-worker
+  # Qwen 2.5 32B RPC Model Update
+  - path: patches/qwen-32b.yaml
+    target:
+      kind: DaemonSet
+      name: llama-box-worker
+
+# NOTE: GPU-specific patches (amd-rocm-worker.yaml, nvidia-jetson-worker.yaml)
+# are NOT applied here because they add nodeSelector which restricts the DaemonSet.
+# For GPU optimization, create separate DaemonSets per GPU type.
+# Current setup: CPU inference on all nodes using multi-arch image.

@@ -1,0 +1,218 @@
+---
+# =============================================================================
+# LLaMA Box Server - Central Coordinator for Distributed Inference
+# =============================================================================
+# Handles API requests and coordinates inference across worker nodes
+# Uses RPC to distribute tensor computation to workers
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama-box-distributed
+  namespace: llama-box-system
+  labels:
+    app: llama-box
+    tier: distributed
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: distributed-server
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: llama-box
+      tier: distributed
+      component: distributed-server
+  template:
+    metadata:
+      labels:
+        app: llama-box
+        tier: distributed
+        component: distributed-server
+        app.kubernetes.io/name: llama-box
+        app.kubernetes.io/component: distributed-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      # Run on node with model cache
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        fluxibri.ai/model-cache: "true"
+
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      - key: gpu
+        operator: Exists
+        effect: NoSchedule
+
+      terminationGracePeriodSeconds: 60
+
+      initContainers:
+      - name: init-model-cache
+        image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          echo "[init] Creating model cache directories..."
+          mkdir -p /models/llama-box /models/huggingface
+          chown -R 1000:1000 /models
+          chmod -R 755 /models
+          echo "[init] Model cache ready at /models"
+          df -h /models
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        resources:
+          requests:
+            cpu: "10m"
+            memory: "32Mi"
+          limits:
+            cpu: "100m"
+            memory: "64Mi"
+
+      - name: download-model
+        image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          MODEL_DIR="/models/llama-box"
+          # Check for shard 1 of 9
+          MODEL_FILE="qwen2.5-32b-instruct-q8_0-00001-of-00009.gguf"
+          
+          if [ -f "${MODEL_DIR}/${MODEL_FILE}" ]; then
+            echo "[init] Model shards already exist. Skipping."
+            exit 0
+          fi
+
+          echo "[init] Performance model (32B) shards not found!"
+          echo "[init] Please ensure all 9 shards are present in ${MODEL_DIR}"
+          exit 1
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+
+      containers:
+      - name: llama-server
+        # Use custom-built llama.cpp image with RPC support enabled (pinned to working digest)
+        image: registry.registry.svc.cluster.local:5000/llama-cpp@sha256:bb06e71e08b7cd6cc3b2be784fffd1aff5d1c3653c4e3fce5d7f70e11fca01a4
+        imagePullPolicy: IfNotPresent
+
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          # Discover RPC workers via headless service
+          echo "[server] Waiting for RPC workers..."
+          until getent hosts llama-box-workers.llama-box-system.svc.cluster.local > /dev/null; do
+            sleep 2
+          done
+          
+          # Construct comma-separated list of worker-ip:50051
+              # Wait for workers to stabilize
+              echo "[server] Found first worker, waiting 30s to ensure all 6+ workers are balanced..."
+              sleep 30
+
+              WORKERS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1":50051"}' | sort -u | paste -sd "," -)
+              echo "[server] Found RPC workers: $WORKERS"
+
+              echo "[server] Starting llama-server with 32B model and RPC (all workers distributed)..."
+              exec /app/llama-server \
+                --host 0.0.0.0 \
+                --port 8080 \
+                --model /models/llama-box/qwen2.5-32b-instruct-q8_0-00001-of-00009.gguf \
+                --rpc "$WORKERS" \
+                --log-timestamps \
+                --metrics \
+                --ctx-size 4096 \
+                --batch-size 128 \
+                --ubatch-size 64 \
+                --threads 8
+        env:
+        - name: HF_HOME
+          value: /models/huggingface
+        - name: HF_HUB_CACHE
+          value: /models/huggingface
+        - name: LLAMA_CACHE
+          value: /models/llama-box
+        # Node identification
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        - containerPort: 8081
+          name: metrics
+          protocol: TCP
+
+        resources:
+          requests:
+            cpu: "2"
+            memory: "512Mi"
+          limits:
+            cpu: "8"
+            memory: "48Gi"
+
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 500 # Allow 5000 seconds (~83 min) for 32GB model load over mixed LAN
+
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 10
+
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 10
+
+        volumeMounts:
+        - name: models
+          mountPath: /models
+
+      volumes:
+      - name: models
+        hostPath:
+          path: /var/lib/llama-box-models
+          type: DirectoryOrCreate

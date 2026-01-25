@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: montage-ai
+
+resources:
+  - ../../montage-ai
+
+# Dev-slim: minimal, reversible changes for a developer-first cluster
+# - single-replica monitoring
+# - pin svclb to dedicated nodes (avoid hostPort collisions)
+# - reduced retention / scrape cardinality (operator should still own production settings)
+
+images:
+  - name: montage-ai
+    newTag: main-7ebbcbf
+
+patchesStrategicMerge:
+#  - patches/svclb-pin.yaml
+  - patches/env-patch.yaml
+
+commonLabels:
+  fluxibri.ai/overlay: "dev-slim"

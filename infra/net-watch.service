@@ -1,0 +1,6 @@
+[Unit]
+Description=Log connectivity to router and NFS server
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fluxibri/scripts/net_watch.sh

@@ -1,0 +1,89 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: build-push-deploy-pipeline
+  namespace: ci
+spec:
+  params:
+    - name: gitrepositoryurl
+      type: string
+    - name: gitrevision
+      type: string
+    - name: IMAGE
+      description: image to build (registry/repo:tag)
+    - name: MANIFEST_DIR
+      default: ./deploy/overlays/ci
+    - name: INSECURE
+      description: "Allow insecure registry"
+      default: "false"
+  workspaces:
+    - name: source
+    - name: kubeconfig
+    - name: ssh-directory
+      optional: true
+  tasks:
+    - name: fetch-repository
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: output
+          workspace: source
+        - name: ssh-directory
+          workspace: ssh-directory
+      params:
+        - name: url
+          value: $(params.gitrepositoryurl)
+        - name: revision
+          value: $(params.gitrevision)
+    - name: test-lint
+      runAfter:
+        - fetch-repository
+      taskRef:
+        name: test-and-lint
+      workspaces:
+        - name: source
+          workspace: source
+    - name: build-and-push
+      runAfter:
+        - fetch-repository
+      taskRef:
+        name: build-and-push-kaniko
+
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: INSECURE
+          value: $(params.INSECURE)
+      workspaces:
+        - name: source
+          workspace: source
+    - name: deploy
+      runAfter:
+        - build-and-push
+      taskRef:
+        name: deploy-kubectl
+      params:
+        - name: MANIFEST_DIR
+          value: $(params.MANIFEST_DIR)
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: IMAGE_DIGEST
+          value: $(tasks.build-and-push.results.IMAGE_DIGEST)
+      workspaces:
+        - name: source
+          workspace: source
+        - name: kubeconfig
+          workspace: kubeconfig
+    - name: smoke-test
+      runAfter:
+        - deploy
+      taskRef:
+        name: smoke-test
+    - name: report-success
+      runAfter:
+        - smoke-test
+      taskRef:
+        name: github-status
+      params:
+        - name: STATE
+          value: success

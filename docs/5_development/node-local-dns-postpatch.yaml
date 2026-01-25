@@ -1,0 +1,18 @@
+# Captured node-local-dns daemonset after patching to mirrored image
+# (used for audit in PR)
+
+```yaml
+# kubectl -n kube-system get daemonset node-local-dns -o yaml
+# (excerpt)
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-local-dns
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+      - name: node-cache
+        image: localhost:5000/registry.k8s.io/dns/k8s-dns-node-cache:1.23.1
+```

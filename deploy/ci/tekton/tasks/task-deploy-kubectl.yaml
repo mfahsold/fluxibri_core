@@ -1,0 +1,72 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: deploy-kubectl
+  namespace: ci
+spec:
+  params:
+    - name: MANIFEST_DIR
+      description: Directory with k8s manifests (kustomize/helm output)
+      default: $(workspaces.source.path)
+    - name: KUBE_CONTEXT
+      description: kubeconfig context name (optional)
+      default: ""
+    - name: IMAGE
+      description: "Image reference to update (registry/repo:tag)"
+      default: ""
+    - name: IMAGE_DIGEST
+      description: "Image digest to set (sha256:...)"
+      default: ""
+  workspaces:
+    - name: source
+    - name: kubeconfig
+  results:
+    - name: deployed
+      description: "applied|skipped"
+  steps:
+    - name: set-digest
+      image: registry.k8s.io/kustomize/kustomize:v5.0.0
+      script: |
+        set -e
+        if [ -n "$(params.IMAGE_DIGEST)" ] && [ -n "$(params.IMAGE)" ]; then
+           MANIFEST_DIR="$(params.MANIFEST_DIR)"
+           case "$MANIFEST_DIR" in
+             /*) WORKDIR="$MANIFEST_DIR" ;;
+             *) WORKDIR="$(workspaces.source.path)/${MANIFEST_DIR#./}" ;;
+           esac
+           
+           if [ -d "$WORKDIR" ]; then
+             echo "Updating image $(params.IMAGE) to digest $(params.IMAGE_DIGEST) in $WORKDIR"
+             cd "$WORKDIR"
+             # kustomize edit set image name=image@digest
+             # We use the provided IMAGE as the 'name' key.
+             # Note: This requires the kustomization.yaml to have a matching 'name' in images list.
+             kustomize edit set image $(params.IMAGE)=$(params.IMAGE)@$(params.IMAGE_DIGEST)
+             cat kustomization.yaml
+           fi
+        fi
+    - name: apply
+      image: lachlanevenson/k8s-kubectl:v1.25.4
+      script: |
+        set -e
+        MANIFEST_DIR="$(params.MANIFEST_DIR)"
+        # If MANIFEST_DIR is not an absolute path, assume it's relative to the source workspace
+        case "$MANIFEST_DIR" in
+          /*) WORKDIR="$MANIFEST_DIR" ;;
+          *) WORKDIR="$(workspaces.source.path)/${MANIFEST_DIR#./}" ;;
+        esac
+        echo "Applying manifests from $WORKDIR"
+        if [ ! -d "$WORKDIR" ]; then
+          echo "No manifests found at $WORKDIR; skipping deploy"
+          echo -n "skipped" > /tekton/results/deployed
+          exit 0
+        fi
+        if [ -n "$(params.KUBE_CONTEXT)" ]; then
+          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config --context=$(params.KUBE_CONTEXT) apply -k "$WORKDIR"
+        elif [ -f "$(workspaces.kubeconfig.path)/config" ]; then
+          kubectl --kubeconfig=$(workspaces.kubeconfig.path)/config apply -k "$WORKDIR"
+        else
+          echo "No kubeconfig found in workspace, using In-Cluster ServiceAccount..."
+          kubectl apply -k "$WORKDIR"
+        fi
+        echo -n "applied" > /tekton/results/deployed

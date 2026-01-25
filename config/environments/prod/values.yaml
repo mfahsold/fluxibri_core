@@ -1,0 +1,15 @@
+# Shared configuration values for the production overlay.
+openwebui:
+  defaultModel: qwen
+  apiBase: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
+  ingressHost: openwebui.fluxibri.lan
+n8n:
+  executionsMode: queue
+  redisUrl: redis://redis:6379/0
+  webhookBaseUrl: https://n8n.fluxibri.lan
+comfyui:
+  ingressHost: comfyui.fluxibri.lan
+  scaleToZero: true
+llm:
+  # llama.cpp/llama-box RPC distributed inference
+  apiEndpoint: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080

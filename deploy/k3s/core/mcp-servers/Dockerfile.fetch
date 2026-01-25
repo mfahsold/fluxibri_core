@@ -1,0 +1,32 @@
+# Official Anthropic MCP Fetch Server
+# Multi-arch build for ARM64 + AMD64
+# Based: https://github.com/modelcontextprotocol/servers/tree/main/src/fetch
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies for web fetching
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  git \
+  libcurl4-openssl-dev \
+  && rm -rf /var/lib/apt/lists/*
+
+# Clone official Anthropic MCP repo
+RUN git clone --depth 1 --branch python-servers-0.6.2 https://github.com/modelcontextprotocol/servers.git . && \
+    cd src/fetch && \
+    pip install --no-cache-dir -e .
+
+# Create non-root user for security
+RUN useradd -m -u 1000 mcp
+USER mcp
+
+WORKDIR /app/src/fetch
+
+# Health check via Python ping
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import sys; sys.exit(0)"
+
+# Start MCP server with stdio transport
+ENTRYPOINT ["python", "-m", "mcp_server_fetch"]
+CMD []

@@ -1,0 +1,9 @@
+- name: micro
+  src: TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+  path: /fluxibri-models/tinyllama-1.1b-chat/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+- name: small
+  src: lm-kit/phi-3.5-mini-3.8b-instruct-gguf
+  path: /fluxibri-models/phi-3.5-mini-instruct/Phi-3.5-mini-Instruct-Q4_K_M.gguf
+- name: big
+  src: TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+  path: /fluxibri-models/mistral-7b-instruct-v0.2/mistral-7b-instruct-v0.2.Q4_K_M.gguf

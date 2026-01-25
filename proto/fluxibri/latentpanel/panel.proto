@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package fluxibri.latentpanel;
+
+option go_package = "github.com/<user>/fluxibri_core/proto/fluxibri/latentpanel;latentpanelpb";
+
+// LatentPanelOps provides ultra-fast operations on session-scoped vector panels
+// for latent space computing. All operations are CPU-only, stateless, and optimized
+// for ~100μs-1ms latency.
+service LatentPanelOps {
+  rpc BuildPanel(BuildPanelRequest) returns (BuildPanelReply) {}
+  rpc Summarize(SummarizeRequest) returns (SummarizeReply) {}
+  rpc Project(ProjectRequest) returns (ProjectReply) {}
+  rpc Export(ExportRequest) returns (ExportReply) {}
+  rpc KNN(KNNRequest) returns (KNNReply) {}
+  rpc Cluster(ClusterRequest) returns (ClusterReply) {}
+  rpc Analogize(AnalogizeRequest) returns (AnalogizeReply) {}
+}
+
+// BuildPanelRequest creates/updates a latent panel for a session
+message BuildPanelRequest {
+  string session_id = 1;
+  string question   = 2;
+  int32  top_k      = 3;
+  int32  panel_size = 4;
+  int32  vector_dim = 5;
+  repeated Vector vectors = 6;  // Optional: explicit vectors to add
+  BuildMode mode = 7;
+}
+
+enum BuildMode {
+  BUILD_MODE_UNSPECIFIED = 0;
+  BUILD_MODE_REPLACE = 1;    // Replace entire panel
+  BUILD_MODE_APPEND = 2;     // Append to existing panel
+  BUILD_MODE_MERGE = 3;      // Merge and deduplicate
+}
+
+message BuildPanelReply {
+  bool  ok          = 1;
+  int32 panel_size  = 2;
+  int32 vector_dim  = 3;
+  string error      = 4;
+  float memory_kb = 5;
+  float build_time_ms = 6;
+}
+
+// SummarizeRequest compresses a panel via clustering
+message SummarizeRequest {
+  string session_id = 1;
+  int32  k          = 2;
+}
+
+message Vector {
+  repeated float values = 1; // float32
+  string id = 2;
+  map<string, string> metadata = 3;
+}
+
+message SummarizeReply {
+  repeated Vector vectors    = 1;
+  int32  panel_size          = 2;
+  int32  vector_dim          = 3;
+  int32 original_size = 4;
+  float compression_ratio = 5;
+  float summarize_time_ms = 6;
+}
+
+// ProjectRequest applies dimensionality reduction
+message ProjectRequest {
+  string session_id = 1;
+  int32 target_dims = 2;   // Target dimensionality
+  ProjectMethod method = 3;
+  bytes projection_matrix = 4; // Optional pre-computed matrix
+}
+
+enum ProjectMethod {
+  PROJECT_METHOD_UNSPECIFIED = 0;
+  PROJECT_METHOD_JL_RANDOM = 1;  // Johnson-Lindenstrauss random projection
+  PROJECT_METHOD_PCA = 2;        // Principal Component Analysis
+}
+
+message ProjectReply {
+  repeated Vector projected = 1;
+  int32 original_dims = 2;
+  int32 new_dims = 3;
+  float distortion_bound = 4; // JL distortion guarantee
+  float project_time_ms = 5;
+  string error = 6;
+}
+
+// ExportRequest retrieves panel state
+message ExportRequest {
+  string session_id = 1;
+  bool include_metadata = 2;
+}
+
+message ExportReply {
+  repeated Vector vectors = 1;
+  PanelMetadata metadata = 2;
+}
+
+// KNNRequest searches for nearest neighbors
+message KNNRequest {
+  string session_id = 1;
+  Vector query = 2;
+  int32 k = 3;
+  DistanceMetric metric = 4;
+}
+
+enum DistanceMetric {
+  DISTANCE_METRIC_UNSPECIFIED = 0;
+  DISTANCE_METRIC_L2 = 1;
+  DISTANCE_METRIC_COSINE = 2;
+  DISTANCE_METRIC_DOT = 3;
+}
+
+message KNNReply {
+  repeated VectorWithDistance neighbors = 1;
+  float search_time_ms = 2;
+}
+
+// ClusterRequest runs k-means
+message ClusterRequest {
+  string session_id = 1;
+  int32 k = 2;
+  int32 max_iterations = 3;
+  float tolerance = 4;
+}
+
+message ClusterReply {
+  repeated Vector centroids = 1;
+  repeated int32 assignments = 2;
+  float inertia = 3;
+  int32 iterations = 4;
+  float cluster_time_ms = 5;
+}
+
+message AnalogizeRequest {
+  string session_id = 1;
+  Vector base_a = 2;
+  Vector base_b = 3;
+  Vector query_c = 4;
+  DistanceMetric metric = 5;
+  int32 k = 6;
+}
+
+message AnalogizeReply {
+  Vector result = 1;
+  repeated VectorWithDistance neighbors = 2;
+  float solve_time_ms = 3;
+}
+
+// Common types
+
+message VectorWithDistance {
+  Vector vector = 1;
+  float distance = 2;
+  int32 index = 3;
+}
+
+message PanelMetadata {
+  string session_id = 1;
+  int32 size = 2;
+  int32 dims = 3;
+  int64 created_at = 4;
+  int64 updated_at = 5;
+  float memory_kb = 6;
+  int64 access_count = 7;
+}

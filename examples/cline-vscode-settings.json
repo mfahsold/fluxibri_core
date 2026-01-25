@@ -1,0 +1,52 @@
+{
+  "cline.customProviders": [
+    {
+      "name": "Fluxibri llm-d (Direct Endpoint)",
+      "provider": "openai-compatible",
+      "baseUrl": "http://localhost:8100/v1",
+      "apiKey": "dummy",
+      "models": [
+        {
+          "name": "llmd-coding",
+          "description": "⚡ Energy-Aware Coding Model (Qwen2.5-Coder-7B) - 131K context",
+          "contextWindow": 131072,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-big",
+          "description": "High-quality model for complex analysis (Mistral-7B)",
+          "contextWindow": 32768,
+          "maxTokens": 4096
+        },
+        {
+          "name": "llmd-small",
+          "description": "Balanced model for general tasks (TinyLlama-1.1B)",
+          "contextWindow": 16384,
+          "maxTokens": 2048
+        },
+        {
+          "name": "llmd-micro",
+          "description": "Ultra-fast micro model (Qwen2.5-0.5B)",
+          "contextWindow": 8192,
+          "maxTokens": 1024
+        },
+        {
+          "name": "llmd-ocr",
+          "description": "Multimodal OCR & Vision (LLaVA-7B)",
+          "contextWindow": 16384,
+          "maxTokens": 2048
+        }
+      ],
+      "defaultModel": "llmd-coding",
+      "contextWindow": 131072,
+      "maxTokens": 4096,
+      "temperature": 0.3,
+      "supportsStreaming": true,
+      "customHeaders": {
+        "X-Energy-Budget-Mode": "balanced"
+      }
+    }
+  ],
+  "cline.defaultModel": "llmd-coding",
+  "_comment": "VS Code Settings: Paste this into .vscode/settings.json or User Settings (Ctrl+,)"
+}

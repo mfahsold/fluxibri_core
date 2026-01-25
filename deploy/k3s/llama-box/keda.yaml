@@ -1,0 +1,19 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: llama-box-performance-energy-scaler
+  namespace: llama-box-system
+spec:
+  scaleTargetRef:
+    name: llama-box-performance
+  minReplicaCount: 0 # Fallback to eco when energy is low
+  maxReplicaCount: 1
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc.cluster.local:9090
+        metricName: fluxibri_energy_profile_active
+        query: |
+          # Scale to 1 if energy profile is Performance (1), otherwise 0
+          max(fluxibri_energy_profile_active)
+        threshold: '0.9'

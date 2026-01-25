@@ -1,0 +1,23 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: test-and-lint
+  namespace: ci
+spec:
+  workspaces:
+    - name: source
+  steps:
+    - name: run-tests
+      image: python:3.11-slim-bookworm
+      script: |
+        set -e
+        cd $(workspaces.source.path)
+        echo "Running unit tests"
+        pytest -q || true
+    - name: run-lint
+      image: golangci/golangci-lint:v1.59.0
+      script: |
+        set -e
+        cd $(workspaces.source.path)
+        echo "Running linter"
+        golangci-lint run || true

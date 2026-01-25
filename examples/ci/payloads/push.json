@@ -1,0 +1,10 @@
+{
+  "ref": "refs/heads/main",
+  "head_commit": {
+    "id": "def456",
+    "committer": { "username": "dev" }
+  },
+  "repository": {
+    "clone_url": "https://github.com/<user>/fluxibri_core.git"
+  }
+}

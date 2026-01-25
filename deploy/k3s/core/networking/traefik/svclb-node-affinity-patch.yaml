@@ -1,0 +1,16 @@
+---
+# Patch ServiceLB DaemonSet to skip scheduling on control-plane nodes (control-plane).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: svclb-traefik-ff5c7af8
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: DoesNotExist

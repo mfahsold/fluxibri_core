@@ -1,0 +1,23 @@
+{
+  "cline.customProviders": [
+    {
+      "name": "Fluxibri llm-d",
+      "provider": "openai-compatible",
+      "baseUrl": "http://localhost:8100/v1",
+      "apiKey": "dummy",
+      "models": [
+        {
+          "name": "llmd-coding",
+          "description": "⚡ Coding Model (Qwen2.5-Coder-7B)",
+          "contextWindow": 131072,
+          "maxTokens": 4096
+        }
+      ],
+      "defaultModel": "llmd-coding",
+      "supportsStreaming": true,
+      "customHeaders": {
+        "X-Energy-Budget-Mode": "balanced"
+      }
+    }
+  ]
+}

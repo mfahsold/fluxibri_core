@@ -1,0 +1,58 @@
+---
+# NFS Volume Backup CronJob
+# Automatische Backups der NFS Shares
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nfs-backup-cronjob
+  namespace: default
+spec:
+  schedule: "0 2 * * *"  # Täglich um 02:00 Uhr
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: nfs-backup
+            image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+            command:
+            - /bin/sh
+            - -c
+            - |
+              # NFS Models Backup
+              echo "Starting NFS backup..."
+              mkdir -p /backup/nfs-models
+              tar czf /backup/nfs-models-$(date +%Y%m%d-%H%M%S).tar.gz -C /mnt/nfs-models .
+              echo "NFS models backup completed"
+
+              # Cleanup old backups (keep last 7 days)
+              find /backup -name "*.tar.gz" -mtime +7 -delete
+              echo "Old backups cleaned up"
+            volumeMounts:
+            - name: nfs-models
+              mountPath: /mnt/nfs-models
+            - name: backup-storage
+              mountPath: /backup
+          volumes:
+          - name: nfs-models
+            nfs:
+              server: <NFS_SERVER_IP>
+              path: /mnt/nfs-models
+          - name: backup-storage
+            persistentVolumeClaim:
+              claimName: backup-storage-pvc
+          restartPolicy: OnFailure
+---
+# PVC für Backup Storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-storage-pvc
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 100Gi

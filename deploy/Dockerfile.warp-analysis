@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2025 The Fluxibri Authors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Build stage
+FROM golang:1.25-alpine AS builder
+
+RUN apk add --no-cache git ca-certificates tzdata
+
+WORKDIR /build
+
+# Copy go mod files
+COPY go.mod go.sum ./
+
+# Download dependencies
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Build the MCP server
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o warp-analysis-mcp ./cmd/warp-analysis-mcp
+
+# Runtime stage
+FROM alpine:latest
+
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+
+# Copy binary from builder
+COPY --from=builder /build/warp-analysis-mcp .
+
+# Copy competitor data and documentation
+COPY deploy/competitor-data.json .
+COPY docs/technical/performance/ ./docs/performance/
+COPY docs/technical/concepts/Warp_Core*.md ./docs/concepts/
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+  CMD test -f /app/warp-analysis-mcp || exit 1
+
+# Run the server
+EXPOSE 9095 9096
+
+ENV LOG_LEVEL=info
+ENV WARP_ANALYSIS_GRPC_PORT=9095
+ENV WARP_ANALYSIS_METRICS_PORT=9096
+
+ENTRYPOINT ["/app/warp-analysis-mcp"]

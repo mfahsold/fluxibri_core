@@ -1,0 +1,75 @@
+---
+# =============================================================================
+# LLaMA Box API Ingress - Traefik Configuration
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: llama-box-api
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: ingress
+    app.kubernetes.io/part-of: fluxibri
+  annotations:
+    # Traefik routing
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # Long timeout for inference requests
+    traefik.ingress.kubernetes.io/router.middlewares: llama-box-system-inference-timeout@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - llm.fluxibri.lan
+    secretName: fluxibri-wildcard-tls
+  rules:
+  - host: llm.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: llama-box-api
+            port:
+              number: 8080
+
+---
+# =============================================================================
+# Traefik Middleware: Inference Timeout (5 minutes)
+# =============================================================================
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: inference-timeout
+  namespace: llama-box-system
+spec:
+  headers:
+    customRequestHeaders:
+      X-Request-Timeout: "300"
+    customResponseHeaders:
+      X-Served-By: "fluxibri-llama-box"
+
+---
+# =============================================================================
+# NodePort Service for External Access (fallback)
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-api-external
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: api-external
+spec:
+  selector:
+    app: llama-box
+    component: server
+  ports:
+  - port: 8080
+    targetPort: 8080
+    nodePort: 30080
+    name: http
+  type: NodePort

@@ -1,0 +1,139 @@
+---
+# dnsmasq for wildcard DNS resolution of *.fluxibri.lan
+# This allows all subdomains to resolve to the cluster IP
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dnsmasq-config
+  namespace: kube-system
+data:
+  dnsmasq.conf: |
+    # Disable DNS for localhost
+    listen-address=0.0.0.0
+    listen-address=127.0.0.1
+
+    # Set upstream DNS servers (Google DNS as fallback)
+    server=8.8.8.8
+    server=8.8.4.4
+
+    # Wildcard DNS for fluxibri.lan domain
+    address=/fluxibri.lan/${CONTROL_PLANE_IP}
+
+    # Cache settings
+    cache-size=1000
+
+    # Logging
+    log-queries
+    log-facility=/var/log/dnsmasq.log
+
+    # Don't read /etc/hosts
+    no-hosts
+
+    # Don't read /etc/resolv.conf
+    no-resolv
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dnsmasq
+  namespace: kube-system
+  labels:
+    app: dnsmasq
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dnsmasq
+  template:
+    metadata:
+      labels:
+        app: dnsmasq
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
+      containers:
+      - name: dnsmasq
+        image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+        command: ["sh", "-c", "apk add --no-cache dnsmasq gettext && envsubst < /etc/dnsmasq.conf.template > /tmp/dnsmasq.conf && dnsmasq -k --conf-file=/tmp/dnsmasq.conf --log-queries --log-facility=-"]
+        env:
+        - name: CONTROL_PLANE_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        ports:
+        - containerPort: 53
+          name: dns-udp
+          protocol: UDP
+        - containerPort: 53
+          name: dns-tcp
+          protocol: TCP
+        volumeMounts:
+        - name: config
+          mountPath: /etc/dnsmasq.conf.template
+          subPath: dnsmasq.conf
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 100m
+            memory: 128Mi
+        livenessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - "nslookup fluxibri.lan 127.0.0.1"
+          initialDelaySeconds: 20
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 5
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - "nslookup fluxibri.lan 127.0.0.1"
+          initialDelaySeconds: 10
+          periodSeconds: 20
+          timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: dnsmasq-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dnsmasq
+  namespace: kube-system
+  labels:
+    app: dnsmasq
+spec:
+  type: NodePort
+  ports:
+  - port: 53
+    targetPort: 53
+    nodePort: 30053
+    protocol: UDP
+    name: dns-udp
+  - port: 53
+    targetPort: 53
+    nodePort: 30053
+    protocol: TCP
+    name: dns-tcp
+  selector:
+    app: dnsmasq

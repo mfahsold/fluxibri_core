@@ -1,0 +1,127 @@
+version: '3.8'
+
+# =============================================================================
+# Multi-Node Deployment Overrides
+# =============================================================================
+# This file is used for multi-node deployment configuration.
+# It overrides docker-compose.yml to expose services to the network.
+#
+# Usage:
+#   source .env.multinode
+#   docker compose -f docker-compose.yml -f docker-compose.override.multinode.yml up -d
+#
+# Created: 2025-10-19
+# Coordinator IP: <HOST_IP>
+# =============================================================================
+
+services:
+  redis:
+    ports:
+      # CHANGED: Bind to all interfaces (0.0.0.0) for network accessibility
+      # Single-node: 127.0.0.1:6379:6379 (localhost only)
+      # Multi-node: 0.0.0.0:6379:6379 (network accessible)
+      - "${REDIS_BIND_HOST:-0.0.0.0}:${REDIS_PORT:-6379}:6379"
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD}
+      --bind 0.0.0.0
+      --maxmemory 2gb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+    environment:
+      REDIS_ARGS: "--requirepass ${REDIS_PASSWORD}"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  orchestrator:
+    ports:
+      # CHANGED: Bind to all interfaces for remote worker connections
+      - "${ORCHESTRATOR_BIND_HOST:-0.0.0.0}:${ORCHESTRATOR_GRPC_PORT:-9000}:9000"
+    environment:
+      # Override Redis connection with password
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      
+      # Advertise public IP to service registry (CRITICAL for multi-node)
+      ORCHESTRATOR_ADVERTISE_ADDR: "${ORCHESTRATOR_ADVERTISE_ADDR:-<HOST_IP>:9000}"
+      
+      # Enable service discovery for multi-node
+      SERVICE_REGISTRY_ENABLED: "1"
+      SERVICE_REGISTRY_TTL_SEC: "${SERVICE_REGISTRY_TTL_SEC:-30}"
+      SERVICE_REGISTRY_HEARTBEAT_INTERVAL_SEC: "${SERVICE_REGISTRY_HEARTBEAT_INTERVAL_SEC:-10}"
+      
+      # TLS configuration (paths inside container)
+      GRPC_CERT_FILE: "/app/certs/orchestrator.crt"
+      GRPC_KEY_FILE: "/app/certs/orchestrator.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+      TLS_CERT: "/app/certs/worker.crt"
+      TLS_KEY: "/app/certs/worker.key"
+
+  api_server:
+    ports:
+      # CHANGED: Bind to all interfaces for remote client connections
+      - "${API_SERVER_BIND_HOST:-0.0.0.0}:${API_SERVER_PORT:-8100}:8100"
+    environment:
+      # API server uses service registry to find orchestrator
+      SERVICE_REGISTRY_ENABLED: "1"
+      SERVICE_REGISTRY_DISCOVER_TIMEOUT_SEC: "${SERVICE_REGISTRY_DISCOVER_TIMEOUT_SEC:-2}"
+      
+      # Redis connection with password
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+
+  worker_micro:
+    environment:
+      # Worker advertises public IP for health checks (CRITICAL)
+      WORKER_MICRO_ADDR: "${WORKER_MICRO_ADDR:-<HOST_IP>:8081}"
+      
+      # Service registry enabled for auto-registration
+      SERVICE_REGISTRY_ENABLED: "1"
+      SERVICE_REGISTRY_TTL_SEC: "${SERVICE_REGISTRY_TTL_SEC:-30}"
+      
+      # Redis connection with password
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      
+      # TLS configuration
+      GRPC_CERT_FILE: "/app/certs/worker.crt"
+      GRPC_KEY_FILE: "/app/certs/worker.key"
+      GRPC_CA_FILE: "/app/certs/ca.crt"
+
+  worker_small:
+    environment:
+      # Worker advertises public IP
+      WORKER_SMALL_ADDR: "${WORKER_SMALL_ADDR:-<HOST_IP>:8082}"
+      SERVICE_REGISTRY_ENABLED: "1"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+
+  worker_big:
+    environment:
+      # Worker advertises public IP
+      WORKER_BIG_ADDR: "${WORKER_BIG_ADDR:-<HOST_IP>:8083}"
+      SERVICE_REGISTRY_ENABLED: "1"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+
+  retriever:
+    environment:
+      # Retriever connects to Redis with password
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+
+  latentreasoner:
+    environment:
+      # Latent reasoner connects to Redis with password
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+
+  embed_server:
+    environment:
+      # Embedding server (no Redis dependency, but include for consistency)
+      SERVICE_REGISTRY_ENABLED: "0"  # Embed server doesn't register

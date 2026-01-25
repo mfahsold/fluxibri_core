@@ -1,0 +1,94 @@
+/* Global type system: Noto Sans (body), Noto Serif Display (headings), Noto Sans Mono (code) */
+/* Local hosting: scripts/bootstrap/get_fonts.sh writes assets/css/fonts.css with @font-face rules. */
+
+:root {
+  /* Brand colors */
+  --bg-start: #0b0d16;
+  --bg-end: #242834;
+  --accent: #1BA7A6;
+  --magenta: #E600D5;
+  --highlight: #FFD447;
+  --text: #F5F5F1;
+
+  /* Typography tokens */
+  --font-sans: "Noto Sans Local", "Noto Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif Display Local", "Noto Serif Display", "Noto Serif", Georgia, serif;
+  --font-mono: "Noto Sans Mono Local", "Noto Sans Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fs-base: 16px;  /* body */
+  --lh-body: 1.6;
+  --lh-head: 1.2;
+}
+
+body {
+  background: linear-gradient(180deg, var(--bg-start), var(--bg-end));
+  color: var(--text);
+  font: 400 var(--fs-base)/var(--lh-body) var(--font-sans);
+  font-kerning: normal;
+  font-optical-sizing: auto; /* use opsz axis when available */
+  background-size: 400% 400%;
+  animation: gradientShift 20s ease infinite;
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0 0;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline; /* keep underlines per accessibility guidance */
+  text-underline-offset: 2px;
+  text-decoration-thickness: 0.08em;
+}
+
+a:hover { color: var(--magenta); }
+
+header .bg-near-black {
+  background: linear-gradient(90deg, #0b0d16, #242834);
+}
+
+nav a {
+  color: var(--accent);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: var(--lh-head);
+  letter-spacing: -0.005em;
+  /* brand accent: gradient ink effect on headings */
+  background: linear-gradient(90deg, var(--accent), var(--magenta));
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+h4, h5, h6 {
+  font-family: var(--font-sans);
+}
+
+a:focus {
+  outline: 2px solid var(--highlight);
+  border-radius: 2px;
+}
+
+nav a.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Enlarge logo text so the name pops */
+.md-header__title .md-header__topic:first-child .md-ellipsis {
+  font-size: 1.2em;
+  font-weight: 700;
+}
+
+/* Code and preformatted blocks */
+code, pre { font-family: var(--font-mono); font-size: 0.875rem; }
+pre { background: rgba(255,255,255,0.05); padding: .5rem .75rem; border-radius: 4px; overflow: auto; }

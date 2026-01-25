@@ -1,0 +1,11 @@
+apiVersion: 1
+datasources:
+  - name: Fluxibri Prometheus
+    type: prometheus
+    access: proxy
+    uid: fluxibri-prom
+    url: http://prometheus-operated.monitoring.svc.cluster.local:9090
+    isDefault: false
+    editable: false
+    jsonData:
+      httpMethod: GET

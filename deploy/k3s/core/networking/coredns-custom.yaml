@@ -1,0 +1,16 @@
+---
+# CoreDNS customization for *.fluxibri.lan domain
+# This adds custom hosts without breaking internet DNS resolution
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  resilience.override: |
+    # External DNS forwarders with health checks (keeps CoreDNS resilient).
+    forward . 8.8.8.8 1.1.1.1 <GATEWAY_IP> {
+        policy sequential
+        health_check 10s
+        max_fails 3
+    }

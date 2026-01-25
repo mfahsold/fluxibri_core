@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen-image-layered
+  namespace: default
+  labels:
+    app: qwen-image-layered
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: qwen-image-layered
+  template:
+    metadata:
+      labels:
+        app: qwen-image-layered
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: gpu-worker-amd
+      containers:
+      - name: app
+        image: registry.registry.svc.cluster.local:5000/qwen-image-layered:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 7869
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        - name: HF_HOME
+          value: "/models/huggingface"
+        resources:
+          requests:
+            cpu: "2"
+            memory: "20Gi"
+          limits:
+            memory: "30Gi"
+            amd.com/gpu: 1
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+        - name: models
+          mountPath: /models
+      volumes:
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+      - name: models
+        hostPath:
+          path: /var/lib/llama-models
+          type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen-image-layered
+  namespace: default
+spec:
+  selector:
+    app: qwen-image-layered
+  ports:
+  - port: 80
+    targetPort: 7869
+  type: ClusterIP

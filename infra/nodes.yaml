@@ -1,0 +1,53 @@
+```yaml
+context_builder:
+    ip: 127.0.0.4
+    mac: 2C:CF:67:E3:FA:BA
+energy_manager:
+    ip: 127.0.0.5
+    mac: "00:11:22:33:44:55"
+orchestrator:
+    ip: 127.0.0.1
+    mac: 00:28:F8:A6:F4:50
+raspberrypi5:
+    ip: "<CONTROL_PLANE_IP>"
+    mac: ""
+worker_big:
+    ip: "<WORKER_BIG_IP>"
+    mac: ""
+    tier: big
+worker_small:
+    ip: "127.0.0.2"
+    mac: ""
+    tier: small
+    models:
+        - google/gemma-2b
+
+laptop-worker:
+    ip: "<LAPTOP_IP>"
+    mac: ""
+    tier: small
+    note: "Local laptop node"
+
+```
+context_builder:
+    ip: 127.0.0.4
+    mac: 2C:CF:67:E3:FA:BA
+energy_manager:
+    ip: 127.0.0.5
+    mac: "00:11:22:33:44:55"
+orchestrator:
+    ip: 127.0.0.1
+    mac: 00:28:F8:A6:F4:50
+raspberrypi5:
+    ip: <IP>
+    mac: ""
+worker_big:
+    ip: <IP>
+    mac: 58:CD:C9:72:57:B5
+    tier: big
+worker_small:
+    ip: 127.0.0.2
+    mac: 54:E1:AD:0C:06:BE
+    tier: small
+    models:
+        - google/gemma-2b

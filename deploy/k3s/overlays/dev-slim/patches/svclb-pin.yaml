@@ -1,0 +1,18 @@
+# In DEV we disable cluster-wide svclb by default to avoid hostPort collisions.
+# To enable for local dev-only testing label a node with: `kubectl label node <node> fluxibri.ai/dev-svclb=true`
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: svclb-dnsmasq-c4f6f0e1
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      # No nodes will be selected by default in DEV (prevents hostPort conflicts)
+      nodeSelector:
+        fluxibri.ai/dev-svclb: "true"
+      containers:
+      - name: lb-udp-53
+        image: registry.registry.svc.cluster.local:5000/rancher/klipper-lb:v0.4.13
+      - name: lb-tcp-53
+        image: registry.registry.svc.cluster.local:5000/rancher/klipper-lb:v0.4.13

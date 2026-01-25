@@ -1,0 +1,647 @@
+# Fluxibri Developer Quickstart
+
+Quick guide for new developers to get started with the Fluxibri stack.
+
+## TL;DR - Deploy Any Service
+
+```bash
+# One command to build, push, and deploy any service
+./scripts/deploy.sh <service> [variant]
+
+# Examples:
+./scripts/deploy.sh birefnet cpu      # Build + push BiRefNet CPU
+./scripts/deploy.sh llama-cpp         # Build + push llama.cpp
+./scripts/deploy.sh pxltshirt        # Build + push + deploy Example Application
+
+# Via Makefile:
+make deploy SERVICE=birefnet VARIANT=cpu
+```
+
+The deploy script auto-detects the registry endpoint from your cluster.
+
+---
+
+## TL;DR - One-Command Dev Cluster
+
+```bash
+# Standard fleet (Eco + Performance + Distributed)
+make -C deploy/k3s dev
+
+# Specific tier only (for local testing)
+make -C deploy/k3s deploy-llama-eco
+```
+
+## Inference Model Fleet
+
+Fluxibri multi-tier model architecture allows you to target different services based on your task complexity and energy budget:
+
+| Tier | Service DNS | Port | Use Case |
+| :--- | :--- | :--- | :--- |
+| **Eco** | `llama-box-api-eco` | 8080 | Classification, simple extraction (0.5B) |
+| **Performance** | `llama-box-api-performance` | 8080 | Vision, fast standard logic (7B-VL) |
+| **Distributed** | `llama-box-api-distributed` | 8080 | Sharded deep reasoning (32B) |
+
+For complete documentation on choosing a tier, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-to/dev/LLM_API_USAGE.md).
+
+## Prerequisites
+
+### Required
+
+| Tool | Min Version | Check |
+| :--- | :--- | :--- |
+| Docker | 24.0+ | `docker --version` |
+| Docker Buildx | 0.11+ | `docker buildx version` |
+| curl | any | `curl --version` |
+
+### Optional (for cluster deployment)
+
+| Tool | Purpose | Check |
+| :--- | :--- | :--- |
+| kubectl | Kubernetes access | `kubectl version --client` |
+| Cluster access | kubeconfig configured | `kubectl cluster-info` |
+
+### Installation (if missing)
+
+```bash
+# Docker (Ubuntu/Debian)
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
+
+# kubectl
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+```
+
+---
+
+## Quickstart in 3 Steps
+
+### 1. Clone repository and set up environment
+
+```bash
+git clone <repo-url> fluxibri_core
+cd fluxibri_core
+
+# Automatic build environment setup
+make dev-setup
+```
+
+The `dev-setup` target:
+
+- Checks Docker and buildx availability
+- Creates the canonical multi-arch builder (`fluxibri`)
+- Configures remote nodes for native AMD64/ARM64 builds
+- Tests registry reachability
+- Checks cluster connectivity
+
+### 2. Verify environment
+
+```bash
+make dev-check
+```
+
+Preflight checks
+
+- Run `make check-no-localhost-registries` to validate overlays changed in your branch do not reference `localhost:5000` outside the `dev` overlay. This same check runs in CI and will fail the PR if violated.
+- Quick fix: to find offending files run `git grep -n "localhost:5000" $(git diff --name-only origin/main...HEAD)` and move any non‑dev usages into `deploy/k3s/overlays/dev` or replace them with `registry.registry.svc.cluster.local:5000`.
+
+Example (port-forward fallback for local-only pushes):
+
+```bash
+# when NodePort is unreliable, push via port-forward
+kubectl -n registry port-forward svc/registry 5000:5000 &
+docker buildx build --push -t localhost:5000/myapp:dev .
+```
+
+Expected output when correctly configured:
+
+```text
+Fluxibri Build Environment Check
+---------------------------------
+Docker:     OK (Docker version 28.x.x)
+Buildx:     OK (v0.14.x)
+Builder:    OK (fluxibri: linux/amd64 linux/arm64)
+Registry:   OK (<CONTROL_PLANE_IP>:30500)
+kubectl:    OK (context: default)
+
+Ready for multi-arch builds!
+```
+
+### 3. Deploy a service
+
+```bash
+# Canonical way: unified deploy script
+./scripts/deploy.sh birefnet cpu
+
+# Or via Makefile
+make deploy SERVICE=birefnet VARIANT=cpu
+```
+
+The deploy script:
+
+- Auto-detects registry endpoint (NodePort)
+- Creates buildx builder if needed
+- Builds multi-arch images (or single-arch for ROCm)
+- Pushes to cluster registry
+- Applies k8s manifests (if present)
+
+### Preview — canonical one-liner
+
+- Enforces the DRY/registry policy and produces artifacts (timings, prober metrics, pod logs) suitable for PR review. The reusable GH workflow lets app teams call the exact same flow from their CI.
+
+---
+
+## Deploying Services (Canonical Method)
+
+### The Unified Deploy Command
+
+```bash
+./scripts/deploy.sh <service> [variant] [options]
+```
+
+| Option | Description |
+| :--- | :--- |
+| `--build` | Build and push only (no k8s apply) |
+| `--apply` | Deploy only (no build) |
+| `--smoke` | Run smoke test after deploy |
+| `--registry <endpoint>` | Override auto-detected registry |
+
+### Examples
+
+```bash
+# Full deploy (build + push + apply k8s manifests)
+./scripts/deploy.sh pxltshirt
+
+# Build only - useful for image services without k8s manifests
+./scripts/deploy.sh birefnet cpu --build
+
+# Deploy only - apply existing manifests without rebuilding
+./scripts/deploy.sh llama-box --apply
+
+# List available services
+./scripts/deploy.sh --help
+```
+
+### Makefile Targets
+
+```bash
+make deploy SERVICE=<name> VARIANT=<variant>  # Full deploy
+make deploy-build SERVICE=<name>              # Build only
+make deploy-apply SERVICE=<name>              # Apply only
+make deploy-list                              # List services
+```
+
+### Service Discovery
+
+Services are auto-discovered from:
+
+- `images/<service>/` - Container images
+- `deploy/k3s/<service>/` - K8s deployments
+- `deploy/k3s/apps/<service>/` - Applications
+
+Each service can have:
+
+- `Dockerfile` / `Dockerfile.<variant>` - Image definition
+- `build.sh` - Custom build script (optional)
+- `kustomization.yaml` - K8s deployment (optional)
+- `smoke.sh` - Smoke test (optional)
+
+---
+
+## LLM Inference with llama.cpp
+
+**Status: PRODUCTION** - 7/8 worker nodes operational (January 2026).
+
+### Architecture
+
+- **llama-box-worker** (DaemonSet) - Independent servers on each node
+- Each worker runs llama-server with OpenAI-compatible API on port 50051
+- Models downloaded automatically from HuggingFace
+
+### Deployment
+
+```bash
+# Deploy LLM stack
+make deploy-llama-box
+
+# Deploy RPC distributed stack (for sharded inference)
+make deploy-llama-box-rpc
+
+# Switch between modes
+make switch-llama-box-rpc
+make switch-llama-box-single
+
+# Check status
+kubectl get pods -n llama-box-system -o wide
+```
+
+### Test API
+
+```bash
+# Via ClusterIP service (recommended - use the tier that matches your task)
+# Distributed Tier (High Reasoning)
+curl -X POST http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+
+# Eco Tier (Fast/Energy-Efficient)
+curl -X POST http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+```
+
+### Worker Nodes
+
+Check current worker status:
+
+```bash
+kubectl get pods -n llama-box-system -o wide
+```
+
+### Python Usage
+
+```python
+import os
+from openai import OpenAI
+
+# Use ClusterIP DNS (in-cluster) or set LLM_API_URL env var
+# Recommendation: Use llama-box-api-distributed for reasoning or -eco for fast tasks
+client = OpenAI(
+    base_url=os.getenv("LLM_API_URL", "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1"),
+    api_key="not-needed"
+)
+
+response = client.chat.completions.create(
+    model="qwen",
+    messages=[{"role": "user", "content": "Hello!"}]
+)
+
+print(response.choices[0].message.content)
+```
+
+### Build llama.cpp Images
+
+```bash
+cd images/llama-cpp
+./build.sh cpu        # Multi-arch (amd64 + arm64)
+./build.sh rocm       # AMD ROCm
+./build.sh cuda-jetson # NVIDIA Jetson
+```
+
+See `deploy/k3s/llama-box/MIGRATION.md` for complete details.
+
+---
+
+## Build Configuration
+
+### Environment Variables
+
+These variables can be overridden:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DEV_REGISTRY_ENDPOINT` | `<node-ip>:30500` | Registry NodePort address (use any cluster node IP) |
+| `DEV_BUILDER` | `fluxibri` | Name of buildx builder |
+| `MCP_REGISTRY` | `registry.registry.svc.cluster.local:5000` | Registry for MCP images |
+| `MCP_NAMESPACE` | `fluxibri` | Image namespace in registry |
+| `MCP_VERSION` | `latest` | Image tag |
+
+### Example: Use different registry
+
+```bash
+# Local registry on different port
+DEV_REGISTRY_ENDPOINT=localhost:5000 make dev-check
+
+# Build with different tag
+MCP_VERSION=v1.2.3 make build-mcp-all
+```
+
+---
+
+## Common Issues and Solutions
+
+### Issue: "Builder not found"
+
+**Symptom:**
+
+```text
+Builder:    MISSING - run 'make dev-setup'
+```
+
+**Solution:**
+
+```bash
+# Recreate builder
+make dev-setup
+
+# Or manually:
+docker buildx create --name fluxibri \
+  --driver docker-container \
+  --driver-opt network=host \
+  --config buildkitd.concrete.toml \
+  --use
+docker buildx inspect fluxibri --bootstrap
+```
+
+---
+
+### Issue: "Registry not reachable"
+
+**Symptom:**
+
+```text
+Registry:   NOT REACHABLE
+```
+
+**Possible causes and solutions:**
+
+1. **Cluster not started:**
+
+   ```bash
+   # Check K3s status
+   sudo systemctl status k3s
+
+   # Check registry pod
+   kubectl get pods -n registry
+   ```
+
+2. **Firewall blocking NodePort:**
+
+   ```bash
+   # Allow port 30500
+   sudo ufw allow 30500/tcp
+   ```
+
+3. **Wrong IP address:**
+
+   ```bash
+   # Get current cluster IPs
+   kubectl get nodes -o wide
+
+   # Adjust registry endpoint
+   DEV_REGISTRY_ENDPOINT=<NEW_IP>:30500 make dev-check
+   ```
+
+4. **Port forwarding as workaround:**
+
+   ```bash
+   # In separate terminal:
+   kubectl port-forward -n registry svc/registry 5000:5000
+
+   # Then test with localhost:
+   DEV_REGISTRY_ENDPOINT=localhost:5000 make dev-check
+   ```
+
+---
+
+### Issue: "Push fails (TLS/HTTP)"
+
+**Symptom:**
+
+```text
+error pushing to registry: server gave HTTP response to HTTPS client
+```
+
+**Solution:**
+
+The `buildkitd.concrete.toml` must mark all registry endpoints as HTTP:
+
+```bash
+# Check if config exists
+cat buildkitd.concrete.toml
+
+# If missing, create from template:
+cp buildkitd.toml buildkitd.concrete.toml
+# Then add IPs from deploy/k3s/CLUSTER_STATE.md
+```
+
+---
+
+### Issue: "Platform not supported"
+
+**Symptom:**
+
+```text
+ERROR: Multi-platform build is not supported
+```
+
+**Solution:**
+
+Set up QEMU for cross-platform builds:
+
+```bash
+# Install QEMU binfmt handlers
+docker run --privileged --rm tonistiigi/binfmt --install all
+
+# Recreate builder with bootstrap
+docker buildx rm fluxibri || true
+make dev-setup
+```
+
+---
+
+### Issue: "Build hangs at registry push"
+
+**Symptom:** Build stalls at "pushing layers"
+
+**Solutions:**
+
+1. **Increase network timeout:**
+
+   ```bash
+   # Add to buildkitd.concrete.toml (replace <node-ip> with your cluster node):
+   [registry."<node-ip>:30500"]
+     http = true
+     insecure = true
+   ```
+
+2. **Clear builder cache:**
+
+   ```bash
+   docker buildx prune -f
+   ```
+
+3. **Recreate builder:**
+
+   ```bash
+   docker buildx rm fluxibri
+   make dev-setup
+   ```
+
+---
+
+## Diagnostic Commands
+
+```bash
+# Quick status overview
+make dev-check
+
+# Detailed registry diagnostics
+make dev-registry-check
+
+# Show builder details
+make dev-builder-check
+
+# Full connectivity test
+make dev-connectivity-test
+
+# Cluster-wide health check
+./scripts/ops/cluster-doctor.sh
+```
+
+---
+
+## Architecture Overview
+
+```text
++------------------------------------------------------------------+
+|  Developer Machine                                                |
+|  +---------------+    +----------------------------------------+ |
+|  | make dev-setup|--->| Docker Buildx (fluxibri)               | |
+|  +---------------+    |   - linux/amd64                        | |
+|                       |   - linux/arm64                        | |
+|                       +-------------------+--------------------+ |
++--------------------------------------|---------------------------+
+                                       | Push via NodePort :30500
+                                       v
++------------------------------------------------------------------+
+|  K3s Cluster                                                      |
+|  +------------------------------------------------------------+  |
+|  | Registry (namespace: registry)                              |  |
+|  |   ClusterIP: 10.43.x.x:5000                                |  |
+|  |   NodePort:  <NODE_IP>:30500                               |  |
+|  +------------------------------------------------------------+  |
+|                              |                                    |
+|                              v                                    |
+|  +-------------+  +-------------+  +-------------+              |
+|  | AMD64 Node  |  | ARM64 Node  |  | ARM64 Node  |              |
+|  | (x86_64)    |  | (aarch64)   |  | (aarch64)   |              |
+|  +-------------+  +-------------+  +-------------+              |
++------------------------------------------------------------------+
+```
+
+---
+
+## Cluster Access (kubeconfig)
+
+The cluster uses self-signed certificates. To avoid SSL issues on remote workstations, we skip TLS verification for the local context.
+
+### Fetch kubeconfig
+
+Replace `<user>` and `<IP>` with your details from [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md).
+
+```bash
+# Example: replace <user>@<IP> with <user>@<CONTROL_PLANE_IP>
+ssh <user>@<CONTROL_PLANE_IP> 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/<CONTROL_PLANE_IP>/g' | \
+  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
+  > ~/.kube/config
+
+# Verify
+kubectl get nodes
+```
+
+---
+
+## Registry CA Trust
+
+If your builds fail with "TLS handshake error" or "unsigned certificate", you may need to force the registry configuration:
+
+```bash
+# Automatically propagates registry config to all nodes
+bash scripts/ops/push-registries.sh
+```
+
+---
+
+## Common Operations
+
+### Namespace & Pod Management
+
+| Command | Description |
+| :--- | :--- |
+| `kubectl get ns` | List all namespaces |
+| `kubectl top pods -A --sort-by=memory \| head -20` | Top resource consumers |
+| `kubectl get pods -A -o wide` | List pods across namespaces |
+| `kubectl get pods -n <ns> -o wide` | List pods in a specific namespace |
+
+### Debugging
+
+| Command | Description |
+| :--- | :--- |
+| `kubectl logs -n <ns> -l app=<app> -f` | Stream logs for a deployment |
+| `kubectl exec -n <ns> -it <pod> -- /bin/sh` | Open shell in a pod |
+| `kubectl run -n <ns> netshoot --rm -it --image nicolaka/netshoot -- /bin/sh` | Launch debug pod |
+| `kubectl port-forward -n <ns> svc/<svc> <l:r>` | Port-forward a service |
+
+### Debugging Examples
+
+```bash
+# Stream pxltshirt logs
+kubectl logs -n pxltshirt -l app=pxltshirt-web -f
+
+# Open shell in a pod
+kubectl exec -n pxltshirt -it <pod> -- /bin/sh
+
+# Port-forward registry
+kubectl port-forward -n registry svc/registry 5000:5000
+
+# Launch debug pod
+kubectl run -n default netshoot --rm -it --image nicolaka/netshoot -- /bin/sh
+```
+
+---
+
+## Cluster Services (Access + Config)
+
+Use Service DNS for in-cluster access. For external access, use port-forwarding or NodePort discovery.
+
+| Service | Namespace | In-cluster access | Config source |
+| :--- | :--- | :--- | :--- |
+| **LLM Eco** | llama-box-system | `http://llama-box-api-eco.llama-box-system.svc:8080` | `deploy/k3s/llama-box/` |
+| **LLM Performance** | llama-box-system | `http://llama-box-api-performance.llama-box-system.svc:8080` | `deploy/k3s/llama-box/` |
+| **LLM Distributed** | llama-box-system | `http://llama-box-api-distributed.llama-box-system.svc:8080` | `deploy/k3s/llama-box/` |
+| **SearXNG** | search | `http://searxng.search.svc:8080` | `deploy/k3s/apps/search/` |
+| **Grafana** | monitoring | `http://monitoring-grafana.monitoring.svc:80` | `deploy/k3s/monitoring/` |
+| **Prometheus** | monitoring | `http://monitoring-...-prometheus.monitoring.svc:9090` | `deploy/k3s/monitoring/` |
+| **MCP Router** | default | `http://mcp-router.default.svc:8200` | `deploy/k3s/core/mcp-servers/` |
+
+---
+
+## Additional Resources
+
+- [Build and Distribution Architecture](4_explanation/architecture/Build_And_Distribution_Architecture.md)
+- [Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)
+- [Tekton CI/CD](../deploy/ci/tekton/README.md)
+- [LLM API Usage](2_how-to/dev/LLM_API_USAGE.md)
+
+---
+
+## Quick Reference
+
+### Service Deployment (Canonical)
+
+| Command | Description |
+| :--- | :--- |
+| `./scripts/deploy.sh <svc>` | Deploy any service (auto-detect registry) |
+| `./scripts/deploy.sh <svc> --build` | Build and push only |
+| `./scripts/deploy.sh <svc> --apply` | Apply k8s manifests only |
+| `make deploy SERVICE=<svc>` | Makefile wrapper for deploy |
+| `make deploy-list` | List available services |
+
+### Environment Setup
+
+| Command | Description |
+| :--- | :--- |
+| `make dev-setup` | Full environment setup |
+| `make dev-check` | Check build environment status |
+| `make dev-registry-check` | Diagnose registry connectivity |
+| `make dev-builder-check` | Show buildx builder details |
+
+### Legacy Build Commands
+
+| Command | Description |
+| :--- | :--- |
+| `make build-mcp-all` | Build all MCP servers |
+| `make build-mcp-filesystem` | Build single MCP server |
+| `make mcp-smoke` | MCP smoke tests |

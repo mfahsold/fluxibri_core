@@ -1,0 +1,328 @@
+# Fluxibri Multi-Backend Configuration
+# This file defines all available inference backends for dynamic orchestration
+# Reference: archive/docs/Multi_Backend_Strategy_2025-12-19.md
+
+backends:
+  # ============================================================================
+  # CPU Backends (Edge devices, air-gap, low power)
+  # ============================================================================
+  
+  - name: bitnet_cpu
+    type: bitnetcpp
+    description: "Ultra-efficient 1-bit ternary models for extreme low power"
+    models:
+      - bitnet_b1_58-3B
+    hardware:
+      cpu_cores: 8
+      memory_gb: 4
+      gpu: none
+      cpu_features:
+        - AVX2
+    exec:
+      command: ./run_inference
+      args:
+        - "-m"
+        - "{model}"
+        - "-p"
+        - "{prompt}"
+        - "-n"
+        - "{max_tokens}"
+    metrics:
+      avg_tokens_per_sec: 75.0
+      avg_latency_ms: 95.0
+      energy_per_token_mw: 80.0
+    constraints:
+      air_gap: true
+      offline: true
+      license: MIT
+      model_format: bitnet_ternary
+    priority: 3
+    notes: "Requires specialized Bitnet models, not compatible with standard GGUF"
+
+  - name: llama_box_rpc
+    type: llama-cpp
+    description: "llama.cpp/llama-box with RPC distributed inference"
+    models:
+      - qwen2.5-7b-instruct:q4_k_m
+      - qwen2.5-coder:7b-instruct
+      - llama-3.2-3b-instruct:q4_k_m
+    hardware:
+      cpu_cores: 4
+      memory_gb: 16
+      gpu: optional
+    exec:
+      kind: http
+      endpoint: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
+      health: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/health
+      request_timeout_ms: 60000
+    metrics:
+      avg_tokens_per_sec: 50.0
+      avg_latency_ms: 100.0
+      energy_per_token_mw: 180.0
+    features:
+      - openai_compatible
+      - rpc_distribution
+      - multi_worker
+      - streaming
+    constraints:
+      air_gap: true
+      offline: true
+      license: MIT
+    priority: 8
+    notes: "Primary inference backend. Uses RPC workers for distributed inference across heterogeneous nodes."
+
+  # ============================================================================
+  # GPU Backends (Standard datacenter/workstation)
+  # ============================================================================
+
+  - name: llama_box_gpu
+    type: llama-cpp
+    description: "llama.cpp/llama-box with GPU acceleration (CUDA/ROCm)"
+    models:
+      - qwen2.5-14b-instruct:q4_k_m
+      - deepseek-r1:14b
+      - llama-3.1-8b-instruct
+    hardware:
+      cpu_cores: 8
+      memory_gb: 32
+      gpu: required
+      vram_gb: 16
+    exec:
+      kind: http
+      endpoint: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/v1
+      health: http://llama-rpc-api.llama-box-system.svc.cluster.local:8080/health
+      request_timeout_ms: 45000
+    metrics:
+      avg_tokens_per_sec: 120.0
+      avg_latency_ms: 60.0
+      energy_per_token_mw: 380.0
+    features:
+      - openai_compatible
+      - cuda_support
+      - rocm_support
+      - flash_attention
+      - streaming
+    constraints:
+      air_gap: true
+      offline: true
+      license: MIT
+    priority: 9
+    notes: "GPU-accelerated inference using llama.cpp with CUDA or ROCm backend."
+
+  - name: sglang_gpu
+    type: sglang
+    description: "Structured generation with RadixAttention and compressed FSMs"
+    models:
+      - meta-llama/Llama-3-8B-Instruct
+      - meta-llama/Llama-3-70B-Instruct
+    hardware:
+      cpu_cores: 16
+      memory_gb: 64
+      gpu: required
+      vram_gb: 24
+      cuda_compute: "8.0+"
+    exec:
+      command: python
+      args:
+        - "-m"
+        - "sglang.launch_server"
+        - "--model-path"
+        - "{model}"
+        - "--port"
+        - "30000"
+        - "--mem-fraction-static"
+        - "0.85"
+    metrics:
+      avg_tokens_per_sec: 220.0
+      avg_latency_ms: 38.0
+      energy_per_token_mw: 950.0
+    features:
+      - structured_output
+      - radix_attention
+      - speculative_execution
+      - compressed_fsm
+      - json_schema
+    constraints:
+      air_gap: false
+      offline: true
+      license: Apache-2.0
+    priority: 10  # Highest for structured tasks
+
+  # ============================================================================
+  # Hybrid & Specialized Backends
+  # ============================================================================
+
+  - name: powerinfer_local
+    type: powerinfer
+    description: "Hybrid CPU-GPU for consumer hardware (hot/cold neuron split)"
+    models:
+      - ReluLLaMA-7B-PowerInfer-GGUF
+      - ReluLLaMA-13B-PowerInfer-GGUF
+    hardware:
+      cpu_cores: 8
+      memory_gb: 16
+      gpu: optional  # RTX 3060+ recommended
+      vram_gb: 8
+      cuda_compute: "7.5+"
+    exec:
+      command: ./powerinfer-server
+      args:
+        - "--model"
+        - "{model}"
+        - "--vram-budget"
+        - "8192"
+        - "--port"
+        - "8082"
+    metrics:
+      avg_tokens_per_sec: 95.0
+      avg_latency_ms: 85.0
+      energy_per_token_mw: 320.0
+    features:
+      - hybrid_inference
+      - hot_cold_split
+      - adaptive_offloading
+    constraints:
+      air_gap: true
+      offline: true
+      license: MIT
+    priority: 6
+    notes: "Requires PowerInfer-specific models with neuron activation profiles"
+
+  - name: tokasaurus_gpu
+    type: tokasaurus
+    description: "Prefix-sharing and async TP for extreme throughput (multi-GPU)"
+    models:
+      - meta-llama/Llama-3-70B-Instruct
+      - Qwen/Qwen2.5-72B-Instruct
+    hardware:
+      cpu_cores: 32
+      memory_gb: 128
+      gpu: required
+      gpu_count: 4
+      vram_gb: 80
+      cuda_compute: "8.0+"
+      interconnect: NVLink
+    exec:
+      command: tokasaurus-server
+      args:
+        - "--model"
+        - "{model}"
+        - "--tp"
+        - "4"
+        - "--enable-prefix-caching"
+        - "--async-pipeline"
+        - "--port"
+        - "8083"
+    metrics:
+      avg_tokens_per_sec: 420.0
+      avg_latency_ms: 28.0
+      energy_per_token_mw: 2400.0
+    features:
+      - prefix_sharing
+      - async_tensor_parallel
+      - dynamic_batching
+      - low_cpu_overhead
+    constraints:
+      air_gap: false
+      offline: true
+      license: Apache-2.0
+    priority: 8
+    notes: "Best for batch workloads with shared prefixes (code generation, multi-turn RAG)"
+
+# ============================================================================
+# Selection Heuristics (embedded in BackendSelector logic)
+# ============================================================================
+selection_rules:
+  # Voice mode: minimize latency
+  voice_mode:
+    max_latency_ms: 80
+    preferred_backends:
+      - llama_cpp_small
+      - llama_cpp_gpu
+    
+  # Structured output: prefer SGLang
+  structured_output:
+    required_features:
+      - structured_output
+    preferred_backends:
+      - sglang_gpu
+    
+  # Air-gap deployment: only local backends
+  air_gap:
+    constraint: air_gap = true
+    preferred_backends:
+      - llama_cpp_small
+      - llama_cpp_gpu
+      - powerinfer_local
+      - bitnet_cpu
+    
+  # Energy budget constraints (solar kiosk, battery-powered)
+  energy_constrained:
+    max_energy_per_token_mw: 200
+    preferred_backends:
+      - bitnet_cpu
+      - llama_cpp_small
+      - powerinfer_local
+    
+  # High throughput batch processing
+  high_throughput:
+    min_tokens_per_sec: 150
+    preferred_backends:
+      - tokasaurus_gpu
+      - sglang_gpu
+      - vllm_gpu
+    
+  # Complexity-based default routing
+  complexity_routing:
+    simple:  # 0.0 - 0.3
+      - llama_cpp_small
+      - bitnet_cpu
+    medium:  # 0.3 - 0.7
+      - vllm_gpu
+      - llama_cpp_gpu
+    complex:  # 0.7 - 1.0
+      - sglang_gpu
+      - tokasaurus_gpu
+      - vllm_gpu
+
+# ============================================================================
+# Fallback Chains (if primary backend fails or low confidence)
+# ============================================================================
+fallback_chains:
+  llama_cpp_small:
+    - llama_cpp_gpu
+    - vllm_gpu
+  
+  vllm_gpu:
+    - sglang_gpu
+    - tokasaurus_gpu
+  
+  sglang_gpu:
+    - vllm_gpu
+    - llama_cpp_gpu
+  
+  powerinfer_local:
+    - llama_cpp_gpu
+    - vllm_gpu
+  
+  tokasaurus_gpu:
+    - sglang_gpu
+    - vllm_gpu
+
+# ============================================================================
+# Monitoring & Telemetry
+# ============================================================================
+monitoring:
+  metrics_interval_sec: 30
+  health_check_interval_sec: 60
+  
+  # Export metrics to Prometheus (optional)
+  prometheus:
+    enabled: false
+    port: 9090
+  
+  # Log backend selection decisions
+  selection_logging:
+    enabled: true
+    log_level: info
+    include_reasoning: true

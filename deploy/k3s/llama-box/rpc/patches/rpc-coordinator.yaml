@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama-box-server
+spec:
+  template:
+    spec:
+      containers:
+      - name: llama-server
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        command: ["/bin/sh", "-c"]
+        args:
+        - >-
+          exec /app/llama-server
+          --host 0.0.0.0
+          --port 8080
+          -m "${MODEL_PATH}"
+          ${MODEL_MMPROJ:+--mmproj "${MODEL_MMPROJ}"}
+          --embeddings
+          --rpc "${RPC_WORKERS}"
+          --log-timestamps
+          --metrics
+          --threads 8
+          --ctx-size 4096
+        envFrom:
+        - configMapRef:
+            name: llama-box-rpc-config
+        livenessProbe: null
+        readinessProbe: null
+        startupProbe: null
+        resources:
+          requests:
+            cpu: "2"
+            memory: "4Gi"
+          limits:
+            cpu: "4"
+            memory: "8Gi"

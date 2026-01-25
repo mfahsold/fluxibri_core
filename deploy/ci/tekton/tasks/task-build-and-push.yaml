@@ -1,0 +1,27 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: build-and-push
+spec:
+  params:
+    - name: registry
+      type: string
+    - name: image
+      type: string
+    - name: tag
+      type: string
+    - name: context
+      type: string
+      default: "."
+  workspaces:
+    - name: source
+  steps:
+    - name: kaniko
+      image: gcr.io/kaniko-project/executor:v1.21.1
+      script: |
+        #!/busybox/sh
+        set -eux
+        /kaniko/executor --context=$(workspaces.source.path)/$(params.context) \
+          --dockerfile=$(workspaces.source.path)/$(params.context)/Dockerfile \
+          --destination=$(params.registry)/$(params.image):$(params.tag) \
+          --skip-tls-verify

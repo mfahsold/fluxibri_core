@@ -1,0 +1,79 @@
+{
+  "github.copilot.advanced": {
+    "mcp": {
+      "servers": {
+        "fluxibri-filesystem": {
+          "command": "kubectl",
+          "args": [
+            "exec",
+            "-i",
+            "deployment/mcp-filesystem",
+            "--",
+            "node",
+            "dist/index.js",
+            "/workspace"
+          ],
+          "description": "Fluxibri Filesystem - Read/write/edit files on cluster (14 tools)",
+          "disabled": false
+        },
+        "fluxibri-fetch": {
+          "command": "kubectl",
+          "args": [
+            "exec",
+            "-i",
+            "deployment/mcp-fetch",
+            "--",
+            "python",
+            "-m",
+            "mcp_server_fetch"
+          ],
+          "description": "Fluxibri Fetch - HTTP requests and web content retrieval",
+          "disabled": false
+        },
+        "fluxibri-git": {
+          "command": "kubectl",
+          "args": [
+            "exec",
+            "-i",
+            "deployment/mcp-git",
+            "--",
+            "python",
+            "-m",
+            "mcp_server_git"
+          ],
+          "description": "Fluxibri Git - Clone, status, log, commit operations",
+          "disabled": false
+        },
+        "fluxibri-searxng": {
+          "command": "kubectl",
+          "args": [
+            "exec",
+            "-i",
+            "deployment/mcp-searxng",
+            "--",
+            "python3",
+            "/app/mcp-searxng-server.py"
+          ],
+          "description": "Fluxibri SearXNG - Private local web search (web_search, search_health)",
+          "disabled": false
+        },
+        "fluxibri-sqlite": {
+          "command": "kubectl",
+          "args": [
+            "exec",
+            "-i",
+            "deployment/mcp-sqlite",
+            "--",
+            "python",
+            "-m",
+            "mcp_server_sqlite",
+            "--db-path",
+            "/data/app.db"
+          ],
+          "description": "Fluxibri SQLite - Database queries and schema inspection",
+          "disabled": false
+        }
+      }
+    }
+  }
+}

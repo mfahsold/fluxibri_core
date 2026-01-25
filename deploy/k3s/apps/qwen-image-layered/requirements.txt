@@ -1,0 +1,9 @@
+python-pptx
+gradio
+transformers>=4.51.3
+accelerate
+protobuf
+sentencepiece
+scipy
+numpy
+pillow

@@ -1,0 +1,3 @@
+# Models directory for Docker Compose
+# Use MODEL_CACHE environment variable to map your external models directory here
+# Example: MODEL_CACHE=/path/to/your/models docker compose up

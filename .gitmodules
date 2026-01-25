@@ -1,0 +1,3 @@
+[submodule "kubeai"]
+	path = kubeai
+	url = https://github.com/<user>/kubeai.git

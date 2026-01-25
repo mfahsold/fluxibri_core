@@ -1,0 +1,35 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: check-buildkit
+  namespace: ci
+spec:
+  params:
+    - name: BUILDKIT_BUILDER
+      type: string
+      default: ""
+      description: Builder address (e.g., tcp://buildkitd:1234)
+  results:
+    - name: available
+      description: '"true" if buildctl or buildx is available and reachable'
+  steps:
+    - name: check
+      image: moby/buildkit:buildx-stable-1
+      script: |
+        set -e
+        AVAILABLE="false"
+        if [ -n "$(params.BUILDKIT_BUILDER)" ]; then
+          if buildctl --addr "$(params.BUILDKIT_BUILDER)" debug workers >/dev/null 2>&1; then
+            AVAILABLE="true"
+          fi
+        fi
+        if [ "$AVAILABLE" != "true" ]; then
+          if buildctl debug workers >/dev/null 2>&1; then
+            AVAILABLE="true"
+          fi
+        fi
+        if [ "$AVAILABLE" = "true" ]; then
+          echo -n "true" > /tekton/results/available
+        else
+          echo -n "false" > /tekton/results/available
+        fi

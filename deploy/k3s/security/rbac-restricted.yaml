@@ -1,0 +1,309 @@
+---
+# RBAC Restrictions: Least Privilege Principle
+# Scope cluster-admin roles to minimum necessary services
+# Reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac-good-practices/
+
+# ============================================================
+# Flux System: Scoped Role (not cluster-admin)
+# Purpose: Deploy/reconcile resources in flux-system namespace only
+# NOTE: flux-system ServiceAccount already exists, we only define the role
+# ============================================================
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flux-system-reconciler
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+rules:
+  # Deployments
+  - apiGroups: ["apps"]
+    resources: ["deployments", "daemonsets", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  
+  # ConfigMaps, Secrets
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  
+  # Services
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  
+  # Namespaces (read-only)
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+  
+  # Helm releases
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  
+  # GitRepository (Flux source)
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources: ["gitrepositories"]
+    verbs: ["get", "list", "watch"]
+  
+  # Kustomization (Flux kustomize controller)
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-system-reconciler
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flux-system-reconciler
+subjects:
+  - kind: ServiceAccount
+    name: flux-system
+    namespace: flux-system
+
+---
+# ============================================================
+# Traefik Ingress Controller: Scoped Role
+# Purpose: Manage Ingress/IngressRoute resources
+# ============================================================
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: traefik-ingress-controller
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+rules:
+  # Ingress
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch"]
+  
+  # IngressRoute (Traefik CRD)
+  - apiGroups: ["traefik.io"]
+    resources: ["ingressroutes", "ingressroutes/status"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  
+  # Services
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
+  
+  # Endpoints
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "list", "watch"]
+  
+  # Secrets (TLS certificates)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch"]
+  
+  # Middleware (Traefik CRD)
+  - apiGroups: ["traefik.io"]
+    resources: ["middlewares", "middlewaretcps"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: traefik-ingress-controller
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: traefik-ingress-controller
+subjects:
+  - kind: ServiceAccount
+    name: traefik
+    namespace: kube-system
+
+---
+# ============================================================
+# Prometheus: Scoped Role for Metric Collection
+# Purpose: List pods, services for scraping metrics
+# ============================================================
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus-scraper
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+rules:
+  # Pods (for service discovery)
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  
+  # Nodes
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  
+  # Services
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
+  
+  # Endpoints
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "list", "watch"]
+  
+  # ConfigMaps (for Prometheus config)
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus-scraper
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus-scraper
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: monitoring
+
+---
+# ============================================================
+# Promtail: Scoped Role for Log Collection
+# Purpose: List pods for log discovery
+# ============================================================
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: promtail-log-collector
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+rules:
+  # Pods (for log discovery)
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  
+  # Pod logs (actual reading)
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  
+  # Nodes
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: promtail-log-collector
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: promtail-log-collector
+subjects:
+  - kind: ServiceAccount
+    name: promtail
+    namespace: logging
+
+---
+# ============================================================
+# Kepler (Energy Monitoring): Scoped Role
+# Purpose: List pods, nodes for energy attribution
+# ============================================================
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kepler-energy-monitor
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+rules:
+  # Pods
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  
+  # Nodes
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  
+  # Container stats (for power attribution)
+  - apiGroups: [""]
+    resources: ["stats"]
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kepler-energy-monitor
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kepler-energy-monitor
+subjects:
+  - kind: ServiceAccount
+    name: kepler
+    namespace: monitoring
+
+---
+# ============================================================
+# Default Service Account: Deny All Permissions
+# Prevents pod escape using default SA
+# ============================================================
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: default
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: default-deny-all
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+rules: []  # Empty = no permissions
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: default-deny-all
+  labels:
+    fluxibri.ai/security: rbac-least-privilege
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: default-deny-all
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: default

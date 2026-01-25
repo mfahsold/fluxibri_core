@@ -1,0 +1,9 @@
+[Unit]
+Description=Fluxibri Conky Exporter
+
+[Service]
+ExecStart=/usr/local/bin/conky_exporter
+Environment=CONKY_METRICS_FILE=/tmp/fluxi_metrics.json
+
+[Install]
+WantedBy=default.target

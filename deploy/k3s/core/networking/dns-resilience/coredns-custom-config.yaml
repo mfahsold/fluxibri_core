@@ -1,0 +1,21 @@
+# CoreDNS Custom Configuration for Resilience
+# Adds external DNS fallback and health checks
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/component: dns
+    app.kubernetes.io/part-of: fluxibri
+data:
+  # Custom Corefile snippet - gets included by CoreDNS
+  # This adds resilient forwarding with health checks
+  resilience.override: |
+    # External DNS forwarders with health checks (keeps CoreDNS resilient).
+    forward . 8.8.8.8 1.1.1.1 <GATEWAY_IP> {
+        policy sequential
+        health_check 10s
+        max_fails 3
+    }

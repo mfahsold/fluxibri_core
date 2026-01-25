@@ -1,0 +1,25 @@
+path,size,moved,status_marker,recommended_action,reason
+AGENTS.md,733,True,False,archive (move content + stub),root file marked moved/stub
+AGENTS.md,31719,False,False,keep (review content),substantial root doc - review if live
+ARCHITECTURE.md,16959,False,False,keep (review content),substantial root doc - review if live
+BARE_METAL_OPTIMIZATION_FILE_INDEX.md,18106,True,False,archive (move content + stub),root file marked moved/stub
+BARE_METAL_OPTIMIZATION_OPERATIONALIZATION_COMPLETE.md,316,True,False,archive (move content + stub),root file marked moved/stub
+BARE_METAL_OPTIMIZATION_RESULTS.md,276,True,False,archive (move content + stub),root file marked moved/stub
+BARE_METAL_OPTIMIZATION_VALIDATION_PLAN.md,292,True,False,archive (move content + stub),root file marked moved/stub
+CHANGELOG.md,122155,True,False,archive (move content + stub),root file marked moved/stub
+CLUSTER_AUDIT_RESULTS_2026-01-09.md,9473,False,False,keep (review content),substantial root doc - review if live
+CLUSTER_STATUS_2026_01_05.md,474,True,False,archive (move content + stub),root file marked moved/stub
+DISTRIBUTED_INFERENCE_READY.md,11372,False,False,keep (review content),substantial root doc - review if live
+DOCUMENTATION_CONSISTENCY_AUDIT_2026-01-09.md,6728,False,False,keep (review content),substantial root doc - review if live
+DOCUMENTATION_CONSOLIDATION_PLAN.md,290,True,False,archive (move content + stub),root file marked moved/stub
+DOCUMENTATION_SUMMARY_2026-01-09.md,341,True,False,archive (move content + stub),root file marked moved/stub
+DUPLICATION_CLEANUP_COMPLETE_2026-01-09.md,285,True,False,archive (move content + stub),root file marked moved/stub
+DX_Quick_Reference.md,243,True,False,archive (move content + stub),root file marked moved/stub
+FEATURES.md,8089,False,False,keep (review content),substantial root doc - review if live
+GPU_DEPLOYMENT_STATUS.md,299,True,False,archive (move content + stub),root file marked moved/stub
+INFERENCE_TEST_RESULTS.md,258,True,False,archive (move content + stub),root file marked moved/stub
+ISSUE_3273_RESOLUTION_REPORT.md,9746,True,True,archive (move content + stub),root file marked moved/stub
+NEXT_STEPS_CHECKLIST.md,9020,True,False,archive (move content + stub),root file marked moved/stub
+README.md,8915,False,False,keep (review content),substantial root doc - review if live
+SECRETS_CLEANUP_ACTION_PLAN.md,413,True,False,archive (move content + stub),root file marked moved/stub
+file.md,231,True,False,archive (move content + stub),root file marked moved/stub

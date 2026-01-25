@@ -1,0 +1,161 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: <developer> <email>
+Date: Sun, 19 Jan 2026 17:00:00 +0100
+Subject: [PATCH] ggml-rpc: Add graceful error handling for graph compute
+ operations
+
+The current RPC implementation crashes the server with GGML_ASSERT when
+ggml_backend_graph_compute returns a non-success status. This causes
+distributed inference setups to fail completely when a single worker
+encounters a temporary error (memory pressure, backend issues, etc.).
+
+This patch:
+1. Replaces GGML_ASSERT with graceful error logging
+2. Adds response messages for RPC_CMD_GRAPH_COMPUTE and RPC_CMD_GRAPH_RECOMPUTE
+3. Propagates ggml_status back to the client
+4. Allows clients to handle errors appropriately (retry, failover, etc.)
+
+Fixes: https://github.com/ggml-org/llama.cpp/issues/11929
+Fixes: https://github.com/gpustack/gpustack/issues/1178
+---
+ ggml/src/ggml-rpc/ggml-rpc.cpp | 85 +++++++++++++++++++++++-----------
+ 1 file changed, 58 insertions(+), 27 deletions(-)
+
+diff --git a/ggml/src/ggml-rpc/ggml-rpc.cpp b/ggml/src/ggml-rpc/ggml-rpc.cpp
+--- a/ggml/src/ggml-rpc/ggml-rpc.cpp
++++ b/ggml/src/ggml-rpc/ggml-rpc.cpp
+@@ -219,6 +219,16 @@ struct rpc_msg_graph_recompute_req {
+     uint32_t device;
+ };
+
++// Response structs for graph compute operations
++struct rpc_msg_graph_compute_rsp {
++    int32_t status;  // ggml_status
++};
++
++struct rpc_msg_graph_recompute_rsp {
++    int32_t status;  // ggml_status
++};
++
+ #pragma pack(pop)
+
+ // RPC data structures
+@@ -868,17 +878,27 @@ static enum ggml_status ggml_backend_rpc_graph_compute(ggml_backend_t backend, g
+
+     GGML_ASSERT(cgraph->n_nodes > 0);
+     bool reuse = rpc_ctx->gc.is_cached(cgraph);
++
+     if (reuse) {
+         rpc_msg_graph_recompute_req request;
+         request.device = rpc_ctx->device;
+         auto sock = get_socket(rpc_ctx->endpoint);
+-        bool status = send_rpc_cmd(sock, RPC_CMD_GRAPH_RECOMPUTE, &request, sizeof(request));
+-        RPC_STATUS_ASSERT(status);
++        rpc_msg_graph_recompute_rsp response;
++        bool comm_status = send_rpc_cmd(sock, RPC_CMD_GRAPH_RECOMPUTE, &request, sizeof(request),
++                                        &response, sizeof(response));
++        RPC_STATUS_ASSERT(comm_status);
++        return (enum ggml_status)response.status;
+     } else {
+         rpc_ctx->gc.add(cgraph);
+         std::vector<uint8_t> input;
+         serialize_graph(rpc_ctx->device, cgraph, input);
+         auto sock = get_socket(rpc_ctx->endpoint);
+-        bool status = send_rpc_cmd(sock, RPC_CMD_GRAPH_COMPUTE, input.data(), input.size());
+-        RPC_STATUS_ASSERT(status);
++        rpc_msg_graph_compute_rsp response;
++        bool comm_status = send_rpc_cmd(sock, RPC_CMD_GRAPH_COMPUTE, input.data(), input.size(),
++                                        &response, sizeof(response));
++        RPC_STATUS_ASSERT(comm_status);
++        return (enum ggml_status)response.status;
+     }
+-    return GGML_STATUS_SUCCESS;
+ }
+
+@@ -1002,8 +1022,10 @@ public:
+     bool set_tensor_hash(const rpc_msg_set_tensor_hash_req & request, rpc_msg_set_tensor_hash_rsp & response);
+     bool get_tensor(const rpc_msg_get_tensor_req & request, std::vector<uint8_t> & response);
+     bool copy_tensor(const rpc_msg_copy_tensor_req & request, rpc_msg_copy_tensor_rsp & response);
+-    bool graph_compute(const std::vector<uint8_t> & input);
+-    bool graph_recompute(const rpc_msg_graph_recompute_req & request);
++    bool graph_compute(const std::vector<uint8_t> & input, rpc_msg_graph_compute_rsp & response);
++    bool graph_recompute(const rpc_msg_graph_recompute_req & request, rpc_msg_graph_recompute_rsp & response);
+     bool init_tensor(const rpc_msg_init_tensor_req & request);
+     bool get_alloc_size(const rpc_msg_get_alloc_size_req & request, rpc_msg_get_alloc_size_rsp & response);
+     bool get_device_memory(const rpc_msg_get_device_memory_req & request, rpc_msg_get_device_memory_rsp & response);
+@@ -1536,24 +1558,30 @@ bool rpc_server::copy_tensor(const rpc_msg_copy_tensor_req & request, rpc_msg_co
+     return true;
+ }
+
+-bool rpc_server::graph_compute(const std::vector<uint8_t> & input) {
++bool rpc_server::graph_compute(const std::vector<uint8_t> & input, rpc_msg_graph_compute_rsp & response) {
+     // ... (parsing code unchanged) ...
+
+     ggml_status status = ggml_backend_graph_compute(backends[device], graph);
+-    GGML_ASSERT(status == GGML_STATUS_SUCCESS && "Unsuccessful graph computations are not supported with RPC");
++    if (status != GGML_STATUS_SUCCESS) {
++        GGML_LOG_ERROR("[%s] graph compute failed with status %d (%s)\n",
++                       __func__, status, ggml_status_to_string(status));
++    }
++    response.status = status;
+     stored_graphs[device].ctx_ptr.swap(ctx_ptr);
+     stored_graphs[device].graph = graph;
+     return true;
+ }
+
+-bool rpc_server::graph_recompute(const rpc_msg_graph_recompute_req & request) {
++bool rpc_server::graph_recompute(const rpc_msg_graph_recompute_req & request, rpc_msg_graph_recompute_rsp & response) {
+     uint32_t device = request.device;
+     if (device >= backends.size()) {
++        response.status = GGML_STATUS_FAILED;
+         return false;
+     }
+     if (stored_graphs[device].graph == nullptr) {
++        response.status = GGML_STATUS_FAILED;
+         return false;
+     }
+     ggml_cgraph * graph = stored_graphs[device].graph;
+     LOG_DBG("[%s] device: %u\n", __func__, device);
+     ggml_status status = ggml_backend_graph_compute(backends[device], graph);
+-    GGML_ASSERT(status == GGML_STATUS_SUCCESS && "Unsuccessful graph computations are not supported with RPC");
++    if (status != GGML_STATUS_SUCCESS) {
++        GGML_LOG_ERROR("[%s] graph recompute failed with status %d (%s)\n",
++                       __func__, status, ggml_status_to_string(status));
++    }
++    response.status = status;
+     return true;
+ }
+
+@@ -1787,18 +1815,24 @@ static void process_requests(int sockfd, rpc_server & server) {
+             case RPC_CMD_GRAPH_COMPUTE: {
+                 std::vector<uint8_t> input;
+                 if (!recv_msg(sockfd, input)) {
+                     return;
+                 }
+-                if (!server.graph_compute(input)) {
++                rpc_msg_graph_compute_rsp response;
++                if (!server.graph_compute(input, response)) {
++                    return;
++                }
++                if (!send_msg(sockfd, &response, sizeof(response))) {
+                     return;
+                 }
+                 break;
+             }
+             case RPC_CMD_GRAPH_RECOMPUTE: {
+                 rpc_msg_graph_recompute_req request;
+                 if (!recv_msg(sockfd, &request, sizeof(request))) {
+                     return;
+                 }
+-                if (!server.graph_recompute(request)) {
++                rpc_msg_graph_recompute_rsp response;
++                if (!server.graph_recompute(request, response)) {
++                    return;
++                }
++                if (!send_msg(sockfd, &response, sizeof(response))) {
+                     return;
+                 }
+                 break;
+             }
+--
+2.43.0

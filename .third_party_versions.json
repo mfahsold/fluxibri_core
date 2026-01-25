@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "last_checked": "2025-10-12T16:07:18Z",
+  "dependencies": {
+    "llama.cpp": {
+      "type": "git_submodule",
+      "repo": "https://github.com/ggerganov/llama.cpp",
+      "current_version": "b6743",
+      "current_commit": "3df2244d",
+      "latest_stable": "b6700",
+      "update_available": false,
+      "last_updated": "2025-10-12",
+      "update_policy": "stable_releases_only",
+      "version_pattern": "^b[0-9]+$",
+      "rebuild_required": [
+        "llama_libs",
+        "fluxibri_workers",
+        "llama_server_image"
+      ],
+      "compatibility_tests": [
+        "tests/llama_cpp_compat_test.go"
+      ],
+      "notes": "Stable release tags follow b#### pattern. Always use latest b-tagged release."
+    },
+    "bitnet": {
+      "type": "git_submodule",
+      "repo": "https://github.com/microsoft/BitNet",
+      "current_version": "main",
+      "current_commit": "unknown",
+      "latest_stable": "main",
+      "update_available": false,
+      "last_updated": "2024-08-01",
+      "update_policy": "experimental",
+      "version_pattern": "main",
+      "rebuild_required": [
+        "bitnet_libs"
+      ],
+      "compatibility_tests": [],
+      "notes": "Experimental backend. No stable releases. Pin to tested commits only."
+    },
+    "go_modules": {
+      "type": "go_modules",
+      "current_version": "2025-10-06",
+      "latest_stable": "2025-10-06",
+      "update_available": false,
+      "last_updated": "2025-10-06",
+      "update_policy": "go_get_latest",
+      "update_command": "go get -u ./... && go mod tidy",
+      "compatibility_tests": [
+        "go build ./cmd/fluxibri"
+      ],
+      "critical_packages": [
+        "github.com/spf13/viper@v1.21.0",
+        "github.com/redis/go-redis/v9@v9.14.0",
+        "google.golang.org/grpc@v1.76.0",
+        "github.com/prometheus/client_golang@v1.23.2",
+        "golang.org/x/crypto@v0.42.0",
+        "golang.org/x/net@v0.44.0"
+      ],
+      "notes": "Updated 40+ packages on 2025-10-06. Build validation successful. Full test suite requires sudo (use 'go build' for automated checks)."
+    },
+    "docker_base_images": {
+      "type": "docker_base",
+      "images": {
+        "debian": {
+          "current": "debian:12-slim",
+          "latest": "debian:12-slim",
+          "update_policy": "manual",
+          "notes": "Base image for all services. Update quarterly after security review."
+        },
+        "golang": {
+          "current": "golang:1.25-bookworm",
+          "latest": "golang:1.25-bookworm",
+          "update_policy": "minor_releases",
+          "notes": "Go version must match go.mod version. Update after Go team validation."
+        },
+        "redis": {
+          "current": "redis/redis-stack-server:latest",
+          "latest": "redis/redis-stack-server:latest",
+          "update_policy": "auto",
+          "notes": "Redis Stack with RediSearch. Always use :latest for feature parity."
+        }
+      }
+    }
+  },
+  "update_schedule": {
+    "llama.cpp": "weekly",
+    "bitnet": "monthly",
+    "go_modules": "weekly",
+    "docker_base_images": "monthly"
+  },
+  "rollback_policy": {
+    "automatic": true,
+    "criteria": [
+      "test_failures",
+      "build_errors",
+      "runtime_crashes"
+    ],
+    "max_rollback_attempts": 3,
+    "notification_channels": [
+      "logs/third_party_updates.log",
+      "CHANGELOG.md"
+    ]
+  }
+}

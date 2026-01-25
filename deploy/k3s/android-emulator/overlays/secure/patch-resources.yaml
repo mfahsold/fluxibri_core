@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: android-emulator
+  namespace: android-emulator
+spec:
+  template:
+    spec:
+      serviceAccountName: android-emulator-smoke-sa
+      containers:
+        - name: emulator
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "4Gi"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: QT_QPA_PLATFORM
+              value: "offscreen"
+            - name: ANDROID_EMULATOR_NO_WINDOW
+              value: "true"
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - "adb shell getprop sys.boot_completed | grep -m 1 \"1\""
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 30
+            timeoutSeconds: 10

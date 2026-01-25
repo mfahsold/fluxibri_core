@@ -1,0 +1,269 @@
+---
+# Common Deployment Templates (DRY)
+# Use these via Kustomize components
+
+# =============================================================================
+# Template 1: Standard Deployment with Resource Tier
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: PLACEHOLDER_NAME
+  labels:
+    app.kubernetes.io/name: PLACEHOLDER_NAME
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/component: application
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+    fluxibri.ai/tier: PLACEHOLDER_TIER  # minimal, small, medium, large, gpu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: PLACEHOLDER_NAME
+  template:
+    metadata:
+      labels:
+        app: PLACEHOLDER_NAME
+        app.kubernetes.io/name: PLACEHOLDER_NAME
+        fluxibri.ai/tier: PLACEHOLDER_TIER
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      restartPolicy: Always
+      containers:
+      - name: PLACEHOLDER_NAME
+        image: $(REGISTRY_URL)CEHOLDER_NAME:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        resources:
+          # Auto-filled by tier label via Kustomize patch
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+
+---
+# =============================================================================
+# Template 2: GPU-Enabled Deployment
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: PLACEHOLDER_NAME-gpu
+  labels:
+    app.kubernetes.io/name: PLACEHOLDER_NAME
+    fluxibri.ai/gpu-enabled: "true"
+    fluxibri.ai/tier: gpu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: PLACEHOLDER_NAME
+  template:
+    metadata:
+      labels:
+        app: PLACEHOLDER_NAME
+        fluxibri.ai/gpu-enabled: "true"
+    spec:
+      nodeSelector:
+        fluxibri.ai/gpu-enabled: "true"
+      containers:
+      - name: PLACEHOLDER_NAME
+        image: registry.registry.svc.cluster.local:5000/PLACEHOLDER_NAME:latest
+        env:
+        # AMD ROCm
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        - name: HIP_DEVICE_ORDER
+          value: "PCI"
+        - name: HIP_VISIBLE_DEVICES
+          value: "all"
+        # NVIDIA CUDA
+        - name: CUDA_DEVICE_ORDER
+          value: "PCI"
+        - name: NVIDIA_VISIBLE_DEVICES
+          value: "all"
+        # Qualcomm Adreno (tinygrad)
+        - name: TINYGRAD_GPU
+          value: "1"
+        resources:
+          requests:
+            cpu: "1"
+            memory: "4Gi"
+          limits:
+            cpu: "16"
+            memory: "32Gi"
+        volumeMounts:
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: dev-kfd
+          mountPath: /dev/kfd
+      volumes:
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+
+---
+# =============================================================================
+# Template 3: DaemonSet (runs on all nodes)
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: PLACEHOLDER_NAME
+  labels:
+    app.kubernetes.io/name: PLACEHOLDER_NAME
+    app.kubernetes.io/component: daemon
+spec:
+  selector:
+    matchLabels:
+      app: PLACEHOLDER_NAME
+  template:
+    metadata:
+      labels:
+        app: PLACEHOLDER_NAME
+      annotations:
+        prometheus.io/scrape: "true"
+    spec:
+      hostNetwork: false
+      containers:
+      - name: PLACEHOLDER_NAME
+        image: registry.registry.svc.cluster.local:5000/PLACEHOLDER_NAME:latest
+        resources:
+          requests:
+            cpu: "10m"
+            memory: "32Mi"
+          limits:
+            cpu: "100m"
+            memory: "128Mi"
+
+---
+# =============================================================================
+# Template 4: Service (standard)
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: PLACEHOLDER_NAME
+  labels:
+    app.kubernetes.io/name: PLACEHOLDER_NAME
+spec:
+  type: ClusterIP
+  selector:
+    app: PLACEHOLDER_NAME
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+
+---
+# =============================================================================
+# Template 5: PVC with NFS (shared model storage)
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: PLACEHOLDER_NAME-models
+  labels:
+    app.kubernetes.io/name: PLACEHOLDER_NAME
+    fluxibri.ai/storage-type: models
+spec:
+  accessModes:
+  - ReadWriteMany
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 500Gi
+
+---
+# =============================================================================
+# Template 6: ConfigMap with cluster config
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: PLACEHOLDER_NAME-config
+  labels:
+    app.kubernetes.io/name: PLACEHOLDER_NAME
+data:
+  REGISTRY_URL: "registry.registry.svc.cluster.local:5000"
+  CLUSTER_DOMAIN: "cluster.local"
+  API_SERVER: "https://kubernetes.default.svc.cluster.local:443"
+  NFS_SERVER: "<NFS_SERVER_IP>"
+  NFS_PATH: "/mnt/nfs-models"
+
+---
+# =============================================================================
+# Template 7: Ingress (Traefik with TLS)
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: PLACEHOLDER_NAME
+  namespace: PLACEHOLDER_NAMESPACE
+  labels:
+    app.kubernetes.io/name: PLACEHOLDER_NAME
+    app.kubernetes.io/component: ingress
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+  annotations:
+    # Standard Kubernetes annotations
+    kubernetes.io/ingress.class: traefik
+    # Traefik-specific settings
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # Timeout settings (5 minutes for long-running requests)
+    traefik.ingress.kubernetes.io/router.middlewares: default-timeout@kubernetescrd
+    # Prometheus monitoring
+    prometheus.io/probe: "true"
+    prometheus.io/path: "/health"
+    # Documentation
+    fluxibri.ai/documentation: "https://docs.fluxibri.ai/$(PLACEHOLDER_NAME)"
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - $(PLACEHOLDER_HOSTNAME)  # e.g., grafana.fluxibri.lan
+    secretName: fluxibri-wildcard-tls
+  rules:
+  - host: $(PLACEHOLDER_HOSTNAME)
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: PLACEHOLDER_SERVICE_NAME
+            port:
+              number: PLACEHOLDER_PORT

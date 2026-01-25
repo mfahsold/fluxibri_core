@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: montage-ai-config
+  namespace: montage-ai
+data:
+  CGPU_ENABLED: "true"
+  CGPU_HOST: cgpu-server
+  CGPU_PORT: "8080"
+  CUT_STYLE: dynamic
+  ENHANCE: "false"
+  # Point to llama-box coordinator
+  OPENAI_API_BASE: "http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1"
+  OLLAMA_HOST: "http://llama-box-api.llama-box-system.svc.cluster.local:8080"
+  PREVIEW_MAX_FILES: "50"
+  PREVIEW_MAX_INPUT_SIZE_MB: "10000"
+  STABILIZE: "false"
+  UPSCALE: "false"
+  LLM_TIMEOUT_SECONDS: "120"

@@ -1,0 +1,92 @@
+# =============================================================================
+# llama.cpp RPC Build (Multi-Arch: AMD64 + ARM64)
+# =============================================================================
+# Builds llama.cpp with RPC support for distributed inference
+# Includes both rpc-server (worker) and llama-server (coordinator)
+# =============================================================================
+
+# Build arguments
+ARG LLAMA_CPP_VERSION=b5223
+ARG TARGETARCH
+
+# -----------------------------------------------------------------------------
+# Stage 1: Build llama.cpp with RPC support
+# -----------------------------------------------------------------------------
+FROM ubuntu:22.04 AS builder
+
+ARG LLAMA_CPP_VERSION
+ARG TARGETARCH
+
+# Install build dependencies (including libcurl-dev for model downloads)
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    curl \
+    libcurl4-openssl-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Clone llama.cpp at specified version
+WORKDIR /build
+RUN git clone --depth 1 --branch ${LLAMA_CPP_VERSION} \
+    https://github.com/ggerganov/llama.cpp.git
+
+WORKDIR /build/llama.cpp
+
+# Build with CPU optimizations and RPC support
+# GGML_RPC=ON: Enable RPC backend for distributed inference
+# LLAMA_CURL=ON: Enable model downloads from HuggingFace
+# Builds both llama-server and rpc-server binaries
+RUN cmake -B build \
+    -DLLAMA_BUILD_SERVER=ON \
+    -DGGML_RPC=ON \
+    -DLLAMA_NATIVE=OFF \
+    -DLLAMA_CURL=ON \
+    -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --target llama-server rpc-server -j$(nproc)
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runtime image
+# -----------------------------------------------------------------------------
+FROM ubuntu:22.04 AS runtime
+
+# Install runtime dependencies (including libcurl for model downloads)
+RUN apt-get update && apt-get install -y \
+    libgomp1 \
+    curl \
+    libcurl4 \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy binaries and shared libraries
+COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
+COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
+COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
+
+# Update library cache
+RUN ldconfig
+
+# Create non-root user
+RUN useradd -m -u 1000 llama
+RUN mkdir -p /models && chown llama:llama /models
+
+# Create RPC cache directory
+RUN mkdir -p /var/cache/llama-rpc && chown llama:llama /var/cache/llama-rpc
+
+WORKDIR /app
+USER llama
+
+# Expose ports
+# 8080: llama-server HTTP API
+# 50052: rpc-server default port
+EXPOSE 8080 50052
+
+# Health check for llama-server mode
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+# Default command (llama-server)
+# Override with /app/rpc-server for worker mode
+ENTRYPOINT ["/app/llama-server"]
+CMD ["--host", "0.0.0.0", "--port", "8080"]

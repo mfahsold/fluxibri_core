@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" font-family="Inter, Arial, sans-serif">
+  <defs>
+    <style>
+      .box { fill: #f5f7fa; stroke: #1BA7A6; stroke-width: 2; rx: 8; ry: 8; }
+      .title { font-size: 16px; font-weight: 600; fill: #0b3d3c; }
+      .label { font-size: 13px; fill: #0b3d3c; }
+      .arrow { stroke: #5a6b7b; stroke-width: 2; marker-end: url(#arrowhead); fill: none; }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#5a6b7b" />
+    </marker>
+  </defs>
+
+  <!-- Orchestrator -->
+  <rect x="365" y="200" width="170" height="70" class="box"/>
+  <text x="450" y="240" text-anchor="middle" class="title">Orchestrator</text>
+
+  <!-- Retriever -->
+  <rect x="80" y="200" width="170" height="70" class="box"/>
+  <text x="165" y="230" text-anchor="middle" class="title">Retriever</text>
+  <text x="165" y="250" text-anchor="middle" class="label">Warp‑Core / Index</text>
+
+  <!-- Energy Manager -->
+  <rect x="365" y="320" width="170" height="70" class="box"/>
+  <text x="450" y="360" text-anchor="middle" class="title">Energy Manager</text>
+  <text x="450" y="380" text-anchor="middle" class="label">budgets, policy</text>
+
+  <!-- Workers -->
+  <rect x="680" y="140" width="170" height="70" class="box"/>
+  <text x="765" y="170" text-anchor="middle" class="title">Worker Small</text>
+  <text x="765" y="190" text-anchor="middle" class="label">micro / CPU</text>
+
+  <rect x="680" y="260" width="170" height="70" class="box"/>
+  <text x="765" y="290" text-anchor="middle" class="title">Worker Big</text>
+  <text x="765" y="310" text-anchor="middle" class="label">GPU / heavy</text>
+
+  <!-- Kiosk / Clients -->
+  <rect x="365" y="40" width="170" height="70" class="box"/>
+  <text x="450" y="80" text-anchor="middle" class="title">Kiosk / Clients</text>
+  <text x="450" y="100" text-anchor="middle" class="label">API / WebRTC</text>
+
+  <!-- Arrows -->
+  <line x1="250" y1="235" x2="365" y2="235" class="arrow"/>
+  <line x1="450" y1="110" x2="450" y2="200" class="arrow"/>
+  <line x1="535" y1="235" x2="680" y2="175" class="arrow"/>
+  <line x1="535" y1="235" x2="680" y2="295" class="arrow"/>
+  <line x1="450" y1="270" x2="450" y2="320" class="arrow"/>
+
+  <!-- Legend -->
+  <text x="30" y="495" class="label">Fluxibri Architecture Overview — Orchestrator routes requests to workers, consults Retriever and Energy Manager; Kiosk/clients connect via API/WebRTC.</text>
+</svg>

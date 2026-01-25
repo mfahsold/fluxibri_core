@@ -1,0 +1,30 @@
+---
+title: "Deployment Guides"
+summary: "Fluxibri deployment documentation"
+updated: 2026-01-15
+---
+
+# Deployment Guides
+
+## Primary Documentation
+
+- **[Canonical Deployment](CANONICAL_DEPLOYMENT.md)** — Build, Push, and Deploy (Unified script)
+- **[Service Endpoints](../../3_reference/Service_Endpoints.md)** — All cluster URLs and ports
+
+## Service Quick Starts
+
+- **[Service Deployment Quickstarts](SERVICE_QUICKSTARTS.md)** — SearXNG, Open WebUI, ComfyUI
+
+## Configuration
+
+- **[UniFi DNS Setup](Unifi_Simple_DNS_Setup.md)** — Local `.lan` resolution
+
+## Hardware Specifics
+
+- **[Hardware Guides](hardware/)** — Axera NPU, Raspberry Pi 5 setup
+
+## Operations
+
+- **[Service Integration Troubleshooting](../ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md)**
+
+Historical docs preserved on branch: `archive/docs-7_archive-2026-01`

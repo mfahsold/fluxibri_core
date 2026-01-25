@@ -1,0 +1,13 @@
+ci:full:
+  - any:
+      - 'Dockerfile'
+      - 'docker-*.yml'
+      - 'deploy/**'
+      - 'infra/**'
+      - 'third_party/**'
+      - '**/*_test.go' # broaden when smoke/integration detected
+      - 'pkg/llm_service/**'
+      - 'pkg/voice/**'
+      - 'cmd/**'
+      - 'Makefile'
+      - 'scripts/**'

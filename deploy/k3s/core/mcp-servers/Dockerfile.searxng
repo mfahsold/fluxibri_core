@@ -1,0 +1,35 @@
+# MCP Server for SearXNG
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Defaults for SearXNG connectivity (cross-namespace FQDN)
+ENV SEARXNG_HOST="http://searxng.search.svc.cluster.local" \
+  SEARXNG_TIMEOUT="30" \
+  LOG_LEVEL="INFO"
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install MCP SDK and dependencies
+RUN pip install --no-cache-dir \
+    mcp \
+    httpx \
+    pydantic
+
+# Copy MCP server code
+COPY mcp-searxng-server.py /app/mcp-searxng-server.py
+
+# Create non-root user
+RUN useradd -m -u 1000 mcp
+USER mcp
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import os, httpx; host=os.getenv('SEARXNG_HOST','http://searxng.search.svc.cluster.local'); httpx.get(host + '/status', timeout=5)" || exit 1
+
+# For stdio MCP servers in K8s, keep container alive  
+# (Server is accessed via kubectl exec -i, not as standalone daemon)
+CMD ["tail", "-f", "/dev/null"]

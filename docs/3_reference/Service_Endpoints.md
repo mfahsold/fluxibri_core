@@ -1,0 +1,172 @@
+---
+title: "Service Endpoints Reference"
+summary: "Canonical service endpoints and configuration constants for Fluxibri cluster"
+updated: 2026-01-20
+---
+
+# Service Endpoints Reference
+
+This document is the **single source of truth** for all service endpoints, ports, and configuration constants used throughout the Fluxibri cluster.
+
+---
+
+## Container Registry
+
+| Context | Endpoint | Notes |
+| :--- | :--- | :--- |
+| **ClusterIP (in-cluster)** | `registry.registry.svc.cluster.local:5000` | Use from pods |
+| **NodePort (external)** | `<node-ip>:30500` | Use from dev machines |
+| **Legacy alias** | `registry.registry.svc.cluster.local:5000` | Deprecated, use above |
+
+**Getting the actual endpoint:**
+```bash
+# Option 1: From inside a pod (ClusterIP)
+REGISTRY_IP=$(kubectl get svc -n registry registry \
+  -o jsonpath='{.spec.clusterIP}')
+echo "Registry: http://${REGISTRY_IP}:5000"
+
+# Option 2: Get NodePort and any node's IP (from external machine)
+REGISTRY_NODEPORT=$(kubectl get svc -n registry registry \
+  -o jsonpath='{.spec.ports[0].nodePort}')
+NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+echo "Registry: http://${NODE_IP}:${REGISTRY_NODEPORT}"
+
+# Option 3: Auto-detect by trying all nodes
+for node in $(kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}'); do
+    if curl -s --max-time 2 "http://${node}:30500/v2/_catalog" >/dev/null 2>&1; then
+        REGISTRY="${node}:30500"
+        echo "Found registry at: $REGISTRY"
+        break
+    fi
+done
+```
+
+---
+
+## LLM Inference (llama-box Fleet)
+
+| Context | Endpoint | Notes |
+| :--- | :--- | :--- |
+| **Eco Tier** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | 0.5B CPU Model |
+| **Performance Tier** | `llama-box-api-performance.llama-box-system.svc.cluster.local:8080` | 7B-VL Vision Model |
+| **Distributed Tier** | `llama-box-api-distributed.llama-box-system.svc.cluster.local:8080` | 32B Reasoning Model |
+| **NodePort (Eco)** | `<node-ip>:30081` | External access |
+| **NodePort (Perf)** | `<node-ip>:30082` | External access |
+| **NodePort (Dist)** | `<node-ip>:30083` | External access |
+| **Legacy Endpoint** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | Alias to Eco |
+
+**OpenAI-compatible API paths:**
+
+- Health: `GET /health`
+- Models: `GET /v1/models`
+- Chat: `POST /v1/chat/completions`
+
+**Go/Python usage:**
+
+```python
+# Targeting the Performance (Vision) tier
+from openai import OpenAI
+client = OpenAI(
+    base_url="http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080/v1",
+    api_key="not-needed"
+)
+```
+
+---
+
+## Kubernetes Namespaces
+
+| Namespace | Purpose |
+| :--- | :--- |
+| `registry` | Docker registry |
+| `llama-box-system` | LLM inference workers |
+| `traefik-system` | Ingress controller |
+| `ci` | Tekton CI/CD |
+| `monitoring` | Prometheus/Grafana |
+
+---
+
+## Common Ports
+
+| Port | Service | Protocol |
+| :--- | :--- | :--- |
+| 5000 | Registry ClusterIP | HTTP |
+| 30500 | Registry NodePort | HTTP |
+| 8080 | LLM API ClusterIP | HTTP |
+| 30080 | LLM API NodePort | HTTP |
+| 50051 | RPC Worker | gRPC |
+| 443 | Traefik HTTPS | HTTPS |
+| 80 | Traefik HTTP | HTTP |
+
+---
+
+## Application Ingress (Traefik)
+
+These endpoints are available when Traefik is operational and local DNS is configured.
+
+| Service | Local URL | Cluster IP |
+| :--- | :--- | :--- |
+| **Open WebUI** | `https://openwebui.fluxibri.lan` | `open-webui.default.svc` |
+| **n8n Automation** | `https://n8n.fluxibri.lan` | `n8n.default.svc` |
+| **SearXNG** | `https://search.fluxibri.lan` | `searxng.search.svc` |
+| **ComfyUI** | `https://comfyui.fluxibri.lan` | `comfyui.default.svc` |
+| **Grafana** | `https://grafana.fluxibri.lan` | `grafana.monitoring.svc` |
+| **Prometheus** | `https://prometheus.fluxibri.lan` | `prometheus.monitoring.svc` |
+
+---
+
+## Environment Variables
+
+Use these environment variables to configure service discovery:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `REGISTRY_ENDPOINT` | Auto-detected | Registry push endpoint |
+| `REGISTRY_NODEPORT` | `30500` | Registry NodePort |
+| `LLM_API_URL` | `http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1` | LLM API base URL |
+
+---
+
+## BuildKit Configuration
+
+For pushing to the local HTTP registry, configure `buildkitd.toml`:
+
+```toml
+[registry."<node-ip>:30500"]
+  http = true
+  insecure = true
+```
+
+See `buildkitd.concrete.toml` for current cluster configuration.
+
+---
+
+## Quick Reference Commands
+
+```bash
+# Check registry
+curl http://<node-ip>:30500/v2/_catalog
+
+# List registry images
+curl http://<node-ip>:30500/v2/<image>/tags/list
+
+# Test LLM API health
+curl http://<node-ip>:30080/health
+
+# Test LLM inference
+curl -X POST http://<node-ip>:30080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+```
+
+---
+
+## Related Documentation
+
+- [Local CI/CD & Registry Architecture](../4_explanation/Local_CI_Registry_Concept.md)
+- [Developer Quickstart](../DEVELOPER_QUICKSTART.md)
+- [Day-1 Deployment SOP](../1_tutorials/Day1_Deployment_SOP.md)
+
+---
+
+*Last updated: 2026-01-20*

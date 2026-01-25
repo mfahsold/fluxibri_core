@@ -1,0 +1,129 @@
+---
+# =============================================================================
+# LLaMA Box API Services - Multi-Tier Access
+# =============================================================================
+
+# Eco Tier (0.5B, CPU)
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-api-eco
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: api-eco
+spec:
+  selector:
+    app: llama-box
+    component: eco-server
+  ports:
+  - port: 8080
+    targetPort: 8080
+    name: http
+
+---
+# Performance Tier (7B-VL, GPU)
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-api-performance
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: api-performance
+spec:
+  selector:
+    app: llama-box
+    component: performance-server
+  ports:
+  - port: 8080
+    targetPort: 8080
+    name: http
+
+---
+# Distributed Tier (32B, RPC)
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-api-distributed
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: api-distributed
+spec:
+  selector:
+    app: llama-box
+    component: distributed-server
+  ports:
+  - port: 8080
+    targetPort: 8080
+    name: http
+  - port: 8081
+    targetPort: 8081
+    name: metrics
+
+---
+# Legacy/Default Service (points to Distributed for backward compatibility)
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-api
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    app: llama-box
+    component: distributed-server
+  ports:
+  - port: 8080
+    targetPort: 8080
+    name: http
+
+---
+# =============================================================================
+# LLaMA Box Workers - Headless Service for RPC discovery
+# =============================================================================
+# Enables server to discover workers via DNS:
+#   llama-box-workers.llama-box-system.svc.cluster.local
+# Each worker pod gets a DNS record for RPC connection
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-workers
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: workers
+spec:
+  clusterIP: None  # Headless for DNS-based discovery
+  selector:
+    app: llama-box
+    component: worker
+  ports:
+  - port: 50051
+    targetPort: 50051
+    name: rpc
+    protocol: TCP
+  - port: 50052
+    targetPort: 50052
+    name: metrics
+    protocol: TCP
+
+---
+# =============================================================================
+# PodDisruptionBudget - Ensure minimum worker availability
+# =============================================================================
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: llama-box-worker-pdb
+  namespace: llama-box-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: llama-box
+      component: worker

@@ -1,0 +1,157 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: buildx-multiarch-pipeline
+  namespace: ci
+spec:
+  params:
+    - name: REPO_URL
+      description: Git repository URL
+      type: string
+    - name: REVISION
+      description: Git revision (branch, tag, sha)
+      default: "main"
+      type: string
+    - name: IMAGE
+      description: Fully-qualified image name (registry/repo:tag)
+      type: string
+    - name: PLATFORMS
+      description: Comma-separated platforms
+      default: "linux/amd64,linux/arm64"
+      type: string
+    - name: CONTEXT
+      default: .
+      type: string
+  workspaces:
+    - name: source
+    - name: kubeconfig
+    - name: dockerconfig
+      description: Optional workspace with docker credentials (mount of .docker/config.json)
+    - name: git-ssh
+      description: Optional SSH key for git clone
+  tasks:
+    - name: fetch-repository
+      taskRef:
+        name: git-clone
+      params:
+        - name: url
+          value: $(params.REPO_URL)
+        - name: revision
+          value: $(params.REVISION)
+      workspaces:
+        - name: output
+          workspace: source
+        - name: ssh-directory
+          workspace: git-ssh
+    - name: test-lint
+      runAfter:
+        - fetch-repository
+      taskRef:
+        name: test-and-lint
+      workspaces:
+        - name: source
+          workspace: source
+    - name: preflight
+      runAfter:
+        - fetch-repository
+      taskRef:
+        name: preflight-check
+    - name: check-buildkit
+      runAfter:
+        - preflight
+      taskRef:
+        name: check-buildkit
+      params:
+        - name: BUILDKIT_BUILDER
+          value: ""
+    - name: buildx
+      runAfter:
+        - check-buildkit
+      when:
+        - input: "$(tasks.check-buildkit.results.available)"
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: buildx-multiarch
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: PLATFORMS
+          value: $(params.PLATFORMS)
+        - name: CONTEXT
+          value: $(params.CONTEXT)
+      workspaces:
+        - name: source
+          workspace: source
+    - name: evaluate-fallback
+      runAfter:
+        - check-buildkit
+      taskRef:
+        name: evaluate-fallback
+      params:
+        - name: CHECK_AVAILABLE
+          value: "$(tasks.check-buildkit.results.available)"
+    - name: fallback-kaniko
+      runAfter:
+        - evaluate-fallback
+      when:
+        - input: "$(tasks.evaluate-fallback.results.need_fallback)"
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: kaniko-fallback
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: CONTEXT
+          value: $(params.CONTEXT)
+      workspaces:
+        - name: source
+          workspace: source
+        - name: dockerconfig
+          workspace: dockerconfig
+    - name: kaniko-manifest
+      runAfter:
+        - fallback-kaniko
+      when:
+        - input: "$(tasks.evaluate-fallback.results.need_fallback)"
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: kaniko-manifest
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+        - name: PLATFORMS
+          value: $(params.PLATFORMS)
+      workspaces:
+        - name: dockerconfig
+          workspace: dockerconfig
+    - name: deploy
+      runAfter:
+        - buildx
+        - fallback-kaniko
+        - kaniko-manifest
+      taskRef:
+        name: deploy-kubectl
+      params:
+        - name: MANIFEST_DIR
+          value: ./deploy/overlays/ci
+      workspaces:
+        - name: source
+          workspace: source
+        - name: kubeconfig
+          workspace: kubeconfig
+    - name: smoke-test
+      runAfter:
+        - deploy
+      taskRef:
+        name: smoke-test
+    - name: report-success
+      runAfter:
+        - smoke-test
+      taskRef:
+        name: github-status
+      params:
+        - name: STATE
+          value: success

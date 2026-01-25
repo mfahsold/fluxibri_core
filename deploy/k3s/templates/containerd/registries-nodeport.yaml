@@ -1,0 +1,23 @@
+# K3s Registry Configuration
+# Uses NodePort for nodes with network/ClusterIP issues
+#
+# Replace <REGISTRY_CLUSTER_IP> and <CONTROL_PLANE_IP> with your cluster values.
+
+mirrors:
+  "<REGISTRY_CLUSTER_IP>:5000":
+    endpoint:
+      - "http://<CONTROL_PLANE_IP>:30500"
+  "registry.registry.svc.cluster.local:5000":
+    endpoint:
+      - "http://<CONTROL_PLANE_IP>:30500"
+  "<CONTROL_PLANE_IP>:30500":
+    endpoint:
+      - "http://<CONTROL_PLANE_IP>:30500"
+
+configs:
+  "<REGISTRY_CLUSTER_IP>:5000":
+    tls:
+      insecure_skip_verify: true
+  "<CONTROL_PLANE_IP>:30500":
+    tls:
+      insecure_skip_verify: true

@@ -1,0 +1,326 @@
+{
+  "dashboard": {
+    "title": "Warp-Core Performance Monitoring",
+    "tags": ["warp-core", "performance", "optimization"],
+    "timezone": "browser",
+    "schemaVersion": 38,
+    "version": 1,
+    "refresh": "30s",
+    "panels": [
+      {
+        "id": 1,
+        "type": "timeseries",
+        "title": "Y-Index Range Classification (Adaptive Epsilon)",
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "warp_adaptive_epsilon_hot_ranges{store=~\"$store\"}",
+            "legendFormat": "Hot Ranges (tight ε)",
+            "refId": "A"
+          },
+          {
+            "expr": "warp_adaptive_epsilon_cold_ranges{store=~\"$store\"}",
+            "legendFormat": "Cold Ranges (loose ε)",
+            "refId": "B"
+          },
+          {
+            "expr": "warp_adaptive_epsilon_total_ranges{store=~\"$store\"}",
+            "legendFormat": "Total Ranges",
+            "refId": "C"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "lineWidth": 2,
+              "fillOpacity": 10,
+              "showPoints": "never"
+            },
+            "unit": "short"
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "Hot Ranges (tight ε)" },
+              "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }]
+            },
+            {
+              "matcher": { "id": "byName", "options": "Cold Ranges (loose ε)" },
+              "properties": [{ "id": "color", "value": { "fixedColor": "blue", "mode": "fixed" } }]
+            }
+          ]
+        },
+        "options": {
+          "tooltip": { "mode": "multi" },
+          "legend": { "displayMode": "list", "placement": "bottom" }
+        },
+        "description": "Hot ranges get tight epsilon bounds (faster search), cold ranges get loose bounds (memory efficient). Target: 10% hot for Zipfian workloads."
+      },
+      {
+        "id": 2,
+        "type": "bargauge",
+        "title": "Hot vs Cold Query Load",
+        "gridPos": { "x": 12, "y": 0, "w": 6, "h": 8 },
+        "targets": [
+          {
+            "expr": "warp_adaptive_epsilon_avg_hot_hits{store=~\"$store\"}",
+            "legendFormat": "Hot Range Avg Hits",
+            "refId": "A"
+          },
+          {
+            "expr": "warp_adaptive_epsilon_avg_cold_hits{store=~\"$store\"}",
+            "legendFormat": "Cold Range Avg Hits",
+            "refId": "B"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "thresholds" },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "value": 0, "color": "red" },
+                { "value": 10, "color": "yellow" },
+                { "value": 50, "color": "green" }
+              ]
+            },
+            "unit": "short",
+            "min": 0
+          }
+        },
+        "options": {
+          "orientation": "horizontal",
+          "displayMode": "gradient",
+          "showUnfilled": true
+        },
+        "description": "Hot ranges should have significantly more hits than cold ranges. If ratio < 2:1, consider disabling adaptive epsilon."
+      },
+      {
+        "id": 3,
+        "type": "gauge",
+        "title": "PQ Cache Hit Rate",
+        "gridPos": { "x": 18, "y": 0, "w": 6, "h": 8 },
+        "targets": [
+          {
+            "expr": "warp_pq_cache_hit_rate{store=~\"$store\"}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "thresholds" },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "value": 0, "color": "red" },
+                { "value": 0.6, "color": "orange" },
+                { "value": 0.7, "color": "yellow" },
+                { "value": 0.8, "color": "green" }
+              ]
+            },
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "options": {
+          "showThresholdLabels": true,
+          "showThresholdMarkers": true
+        },
+        "description": "Target: >70% hit rate. If below, increase WARP_PQ_CACHE_CAPACITY (default: 256)."
+      },
+      {
+        "id": 4,
+        "type": "timeseries",
+        "title": "PQ Cache Utilization",
+        "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "warp_pq_cache_size{store=~\"$store\"}",
+            "legendFormat": "Current Size",
+            "refId": "A"
+          },
+          {
+            "expr": "warp_pq_cache_capacity{store=~\"$store\"}",
+            "legendFormat": "Configured Capacity",
+            "refId": "B"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "lineWidth": 2,
+              "fillOpacity": 30,
+              "showPoints": "never",
+              "lineStyle": { "fill": "solid" }
+            },
+            "unit": "short"
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "Configured Capacity" },
+              "properties": [
+                { "id": "custom.lineStyle", "value": { "dash": [10, 5], "fill": "dash" } },
+                { "id": "custom.fillOpacity", "value": 0 }
+              ]
+            }
+          ]
+        },
+        "options": {
+          "tooltip": { "mode": "multi" },
+          "legend": { "displayMode": "list", "placement": "bottom" }
+        },
+        "description": "Cache fills to capacity quickly. If never reaches capacity, cache is oversized."
+      },
+      {
+        "id": 5,
+        "type": "timeseries",
+        "title": "PQ Cache Evictions per Second",
+        "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "rate(warp_pq_cache_evictions_total{store=~\"$store\"}[5m])",
+            "legendFormat": "Evictions/sec",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "thresholds" },
+            "custom": {
+              "lineWidth": 2,
+              "fillOpacity": 20,
+              "showPoints": "never"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "value": 0, "color": "green" },
+                { "value": 50, "color": "yellow" },
+                { "value": 100, "color": "orange" },
+                { "value": 1000, "color": "red" }
+              ]
+            },
+            "unit": "ops"
+          }
+        },
+        "options": {
+          "tooltip": { "mode": "single" },
+          "legend": { "displayMode": "list", "placement": "bottom" }
+        },
+        "description": "High eviction rate (>100/sec) indicates cache thrashing. Consider increasing capacity."
+      },
+      {
+        "id": 6,
+        "type": "stat",
+        "title": "Adaptive Epsilon Adaptation Lag",
+        "gridPos": { "x": 0, "y": 16, "w": 8, "h": 4 },
+        "targets": [
+          {
+            "expr": "time() - warp_adaptive_epsilon_last_update_timestamp{store=~\"$store\"}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "thresholds" },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "value": 0, "color": "green" },
+                { "value": 60, "color": "yellow" },
+                { "value": 300, "color": "orange" },
+                { "value": 600, "color": "red" }
+              ]
+            },
+            "unit": "s"
+          }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "textMode": "auto"
+        },
+        "description": "Time since last adaptation. Normal: <60s (1000 queries). Alert if >600s (stalled)."
+      },
+      {
+        "id": 7,
+        "type": "stat",
+        "title": "PQ Cache Hits (Total)",
+        "gridPos": { "x": 8, "y": 16, "w": 8, "h": 4 },
+        "targets": [
+          {
+            "expr": "warp_pq_cache_hits_total{store=~\"$store\"}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "palette-classic" },
+            "unit": "short"
+          }
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "textMode": "auto"
+        },
+        "description": "Cumulative cache hits since process start."
+      },
+      {
+        "id": 8,
+        "type": "stat",
+        "title": "PQ Cache Misses (Total)",
+        "gridPos": { "x": 16, "y": 16, "w": 8, "h": 4 },
+        "targets": [
+          {
+            "expr": "warp_pq_cache_misses_total{store=~\"$store\"}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "palette-classic" },
+            "unit": "short"
+          }
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "textMode": "auto"
+        },
+        "description": "Cumulative cache misses since process start."
+      }
+    ],
+    "templating": {
+      "list": [
+        {
+          "name": "store",
+          "type": "query",
+          "query": "label_values(warp_pq_cache_hit_rate, store)",
+          "datasource": "Prometheus",
+          "refresh": 1,
+          "regex": "",
+          "sort": 1,
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "annotations": {
+      "list": [
+        {
+          "name": "Cache Capacity Changes",
+          "datasource": "Prometheus",
+          "expr": "changes(warp_pq_cache_capacity{store=~\"$store\"}[1m]) > 0",
+          "titleFormat": "Cache capacity changed",
+          "tagKeys": "store",
+          "textFormat": "New capacity: {{ value }}",
+          "enable": true
+        }
+      ]
+    }
+  }
+}

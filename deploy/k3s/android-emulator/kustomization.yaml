@@ -1,0 +1,15 @@
+# Kustomize base for android-emulator PoC
+resources:
+  - statefulset.yaml
+
+# Allow overlays to patch resources in this directory
+configMapGenerator: []
+secretGenerator: []
+images:
+  # Configure the emulator image via kustomize images transformer so it can be
+  # replaced by CI or production registries without editing the StatefulSet.
+  # Default points to the upstream PoC image; owners should replace with a
+  # curated image and add provenance in the overlay's README.
+  - name: budtmo/docker-android
+    newName: budtmo/docker-android
+    newTag: emulator_11.0

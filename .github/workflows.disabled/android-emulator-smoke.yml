@@ -1,0 +1,27 @@
+name: Android Emulator smoke (optional)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'deploy/k3s/android-emulator/**'
+      - 'scripts/ops/android-emulator-smoke.sh'
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.KUBE_CONFIG != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+      - name: Configure KUBECONFIG
+        run: |
+          echo "$KUBE_CONFIG" > $HOME/.kube/config
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+      - name: Deploy android-emulator overlay (secure)
+        run: kubectl apply -k deploy/k3s/android-emulator/overlays/secure/
+      - name: Wait & run smoke test
+        run: ./scripts/ops/android-emulator-smoke.sh 300 https://example.com

@@ -1,0 +1,15 @@
+[Unit]
+Description=Axera tokenizer service (Fluxibri)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/<user>/fluxibri_core
+ExecStart=/usr/bin/env bash -c 'exec python3 /home/<user>/fluxibri_core/cmd/axera_inference.py --start-tokenizer'
+Restart=on-failure
+RestartSec=5s
+StandardOutput=append:/var/log/axera/tokenizer.log
+StandardError=append:/var/log/axera/tokenizer.log
+
+[Install]
+WantedBy=multi-user.target

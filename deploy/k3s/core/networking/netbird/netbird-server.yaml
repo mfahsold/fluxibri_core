@@ -1,0 +1,287 @@
+---
+# Netbird Server - Management & Signaling for Mesh VPN
+# This enables Exo multi-node discovery in K3s clusters where UDP broadcast is restricted
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netbird-system
+
+---
+# PostgreSQL Database for Netbird Server
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: netbird-postgres-pvc
+  namespace: netbird-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: local-path
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netbird-postgres
+  namespace: netbird-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: netbird-postgres
+  template:
+    metadata:
+      labels:
+        app: netbird-postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_DB
+          value: netbird
+        - name: POSTGRES_USER
+          value: netbird
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: netbird-db-secret
+              key: password
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql/data
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: netbird-postgres-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netbird-postgres
+  namespace: netbird-system
+spec:
+  selector:
+    app: netbird-postgres
+  ports:
+  - port: 5432
+    targetPort: 5432
+  clusterIP: None  # Headless service
+
+---
+# Netbird Management Server
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: netbird-management-config
+  namespace: netbird-system
+data:
+  management.json: |
+    {
+      "Stuns": [
+        {
+          "Proto": "udp",
+          "URI": "stun:stun.l.google.com:19302"
+        }
+      ],
+      "TURNConfig": {
+        "Turns": [],
+        "TimeBasedCredentials": false
+      },
+      "Signal": {
+        "Proto": "http",
+        "URI": "netbird-signal:10000"
+      },
+      "Datadir": "/var/lib/netbird",
+      "HttpConfig": {
+        "Address": "0.0.0.0:80"
+      },
+      "IdpManagerConfig": {
+        "ManagerType": "none"
+      },
+      "DeviceAuthorizationFlow": {
+        "Provider": "none"
+      },
+      "PKCEAuthorizationFlow": {
+        "Provider": "none"
+      },
+      "StoreConfig": {
+        "Engine": "postgres"
+      }
+    }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netbird-management
+  namespace: netbird-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: netbird-management
+  template:
+    metadata:
+      labels:
+        app: netbird-management
+    spec:
+      containers:
+      - name: management
+        image: netbirdio/management:latest
+        env:
+        - name: NETBIRD_STORE_ENGINE
+          value: postgres
+        - name: NETBIRD_STORE_ENGINE_POSTGRES_DSN
+          value: "postgresql://netbird:netbird-secret-change-me@netbird-postgres:5432/netbird?sslmode=disable"
+        - name: NETBIRD_HTTP_API_ENDPOINT
+          value: "http://0.0.0.0:80"
+        - name: NETBIRD_MGMT_API_ADDRESS
+          value: "0.0.0.0:80"
+        - name: NETBIRD_SIGNAL_ENDPOINT
+          value: "http://netbird-signal:10000"
+        - name: NETBIRD_AUTH_OIDC_CONFIGURATION_ENDPOINT
+          value: ""  # Disable OIDC for internal use
+        - name: NETBIRD_IDP
+          value: "none"
+        ports:
+        - name: http
+          containerPort: 80
+        - name: grpc
+          containerPort: 33073
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/netbird
+        - name: config
+          mountPath: /etc/netbird
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /api/status
+            port: 80
+          initialDelaySeconds: 30
+          periodSeconds: 10
+      volumes:
+      - name: data
+        emptyDir: {}
+      - name: config
+        configMap:
+          name: netbird-management-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netbird-management
+  namespace: netbird-system
+spec:
+  selector:
+    app: netbird-management
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+  - name: grpc
+    port: 33073
+    targetPort: 33073
+  type: ClusterIP
+
+---
+# Netbird Signal Server (WebRTC Signaling)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netbird-signal
+  namespace: netbird-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: netbird-signal
+  template:
+    metadata:
+      labels:
+        app: netbird-signal
+    spec:
+      containers:
+      - name: signal
+        image: netbirdio/signal:latest
+        ports:
+        - name: http
+          containerPort: 10000
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 10000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netbird-signal
+  namespace: netbird-system
+spec:
+  selector:
+    app: netbird-signal
+  ports:
+  - name: http
+    port: 10000
+    targetPort: 10000
+  type: ClusterIP
+
+---
+# Ingress for Netbird Management (optional, for external client management)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: netbird-management
+  namespace: netbird-system
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - netbird.fluxibri.lan  # Change to your domain
+    secretName: netbird-tls
+  rules:
+  - host: netbird.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: netbird-management
+            port:
+              number: 80

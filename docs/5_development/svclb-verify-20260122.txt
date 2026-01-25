@@ -1,0 +1,21 @@
+svclb / node-local-dns verification excerpt — 2026-01-22
+
+Summary:
+- node-local-dns DaemonSet: pods are Running across available nodes (sample below).
+- svclb-dnsmasq: not running cluster-wide in DEV (No resources found) — expected for DEV overlay; use `dev-slim` or pin nodes to enable.
+
+node-local-dns (sample):
+- node-local-dns-2nnww  -> node: pi-worker-1 (<IP>)  (Running)
+- node-local-dns-5chsn  -> node: jetson-worker (<JETSON_IP>) (Running)
+- node-local-dns-7n9vr  -> node: cpu-worker-1 (<JETSON_IP>7) (Running)
+- node-local-dns-gkq7s  -> node: laptop-worker (<WORKER_T14S_IP>) (Running)
+- node-local-dns-h5k7x  -> node: gpu-worker-amd (<NFS_SERVER_IP>) (Running)
+- node-local-dns-p8f5p  -> node: worker-amd64 (<WORKER_AMD64_IP>) (Running)
+- node-local-dns-qjdpd  -> node: control-plane (<CONTROL_PLANE_IP>) (Running)
+
+Operator note:
+- To enable svclb on a small set of dev nodes:
+  kubectl label node <node1> fluxibri.ai/dev-svclb=true
+  sudo ./scripts/ops/assign-svclb-nodes.sh <node1> <node2>
+
+

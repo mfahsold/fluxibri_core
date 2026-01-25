@@ -1,0 +1,43 @@
+---
+# HostPath-backed PV/PVC that exposes /home/<user>/fluxibri_core/models/axera
+# to any pod that mounts the "axera-models" claim. This directory holds the
+# unpacked Axera Qwen3 model assets synced from the coordinator.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: axera-models-pv
+  labels:
+    app: axera-models
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - control-plane
+  hostPath:
+    path: /mnt/fluxibri/models/axera
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: axera-models
+  namespace: kubeai-system
+  labels:
+    app: axera-models
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+  volumeName: axera-models-pv
+  storageClassName: ""
