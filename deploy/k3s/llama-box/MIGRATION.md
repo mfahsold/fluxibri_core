@@ -10,9 +10,9 @@ This document describes the strategic migration of the Fluxibri project from **E
 
 | Tier | Model | Service Endpoint | Mode |
 | ---- | ----- | ---------------- | ---- |
-| **Eco** | Qwen 2.5 0.5B | `llama-box-api-eco` | Single-node (CPU) |
-| **Performance** | Qwen 2.5 7B VL | `llama-box-api-performance` | Single-node (GPU/Multimodal) |
-| **Distributed** | Qwen 2.5 32B | `llama-box-api-distributed` | RPC Distributed (Heterogeneous) |
+| **Eco** | [Small Model] | `llama-box-api-eco` | Single-node (CPU) |
+| **Performance** | [Vision Model] | `llama-box-api-performance` | Single-node (GPU/Multimodal) |
+| **Distributed** | [Large Model] | `llama-box-api-distributed` | RPC Distributed (Heterogeneous) |
 
 **Legacy Support**: `llama-box-api` (Service) remains as a default pointer to the Distributed tier for backward compatibility.
 
@@ -460,7 +460,7 @@ llama.cpp supports vision-language models (VLMs) via the `--mmproj` flag. The pa
 | Model | Size | Description |
 | ----- | ---- | ----------- |
 | LLaVA-1.5-7B | ~4GB | Vision + LLM (requires mmproj) |
-| Qwen2-VL-2B | ~1.5GB | Vision-language (native support) |
+| [Vision Model] | ~1.5GB | Vision-language (native support) |
 | SmolVLM | ~500MB | Lightweight vision model |
 
 ### Usage
