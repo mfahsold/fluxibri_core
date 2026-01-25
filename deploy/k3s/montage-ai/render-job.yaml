@@ -124,6 +124,7 @@ spec:
           limits:
             cpu: "6"
             memory: 24Gi
+            amd.com/gpu: 1
         volumeMounts:
         - mountPath: /data/input
           name: input

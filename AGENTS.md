@@ -752,9 +752,14 @@ metadata:
 ### Fluxibri Custom Labels
 
 ```yaml
-# GPU targeting
+# GPU targeting (Standard Labels)
 fluxibri.ai/gpu-enabled: "true"
 fluxibri.ai/gpu-type: "amd-rocm"  # or nvidia-tegra, qualcomm-adreno
+
+# Canonical Resource Keys (Standardized)
+# Use these in resources.limits to ensure proper device plugin allocation
+amd.com/gpu: 1
+nvidia.com/gpu: 1
 
 # Architecture
 fluxibri.ai/architecture: "amd64"  # or arm64

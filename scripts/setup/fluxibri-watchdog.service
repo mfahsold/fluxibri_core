@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/bash /home/<user>/fluxibri_core/scripts/setup/robust_health_watchdog.sh
+ExecStart=/usr/bin/bash /home/codeai/fluxibri_core/scripts/setup/robust_health_watchdog.sh
 Restart=always
 RestartSec=10
 StandardOutput=journal

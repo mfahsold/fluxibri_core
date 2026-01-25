@@ -33,6 +33,9 @@ spec:
         # Jetson memory optimization
         - name: CUDA_VISIBLE_DEVICES
           value: "0"
+        resources:
+          limits:
+            nvidia.com/gpu: 1
         args:
         - "--host"
         - "0.0.0.0"

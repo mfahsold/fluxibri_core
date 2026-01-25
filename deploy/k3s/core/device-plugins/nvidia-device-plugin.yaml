@@ -19,7 +19,7 @@ spec:
         operator: Exists
         effect: NoSchedule
       nodeSelector:
-        accelerator: nvidia
+        fluxibri.ai/gpu-type: nvidia-tegra
       priorityClassName: "system-node-critical"
       containers:
       - image: nvcr.io/nvidia/k8s-device-plugin:v0.14.1
