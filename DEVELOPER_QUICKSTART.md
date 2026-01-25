@@ -1,3 +1,9 @@
+---
+title: "Developer Quickstart"
+summary: "Quick guide for new developers to get started with the Fluxibri stack"
+updated: 2026-01-25
+---
+
 # Fluxibri Developer Quickstart
 
 Quick guide for new developers to get started with the Fluxibri stack.
@@ -235,19 +241,26 @@ make switch-llama-box-single
 kubectl get pods -n llama-box-system -o wide
 ```
 
+### Model Selection (DRY)
+
+Model inventory is runtime state. Do **not** hardcode model names in docs or apps.
+Query the API instead:
+
+```bash
+# Get available models
+curl -s http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/models | jq '.data[].id'
+```
+
 ### Test API
 
 ```bash
-# Via ClusterIP service (recommended - use the tier that matches your task)
-# Distributed Tier (High Reasoning)
+# 1. Discover the active model
+export OPENAI_MODEL=$(curl -s http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/models | jq -r '.data[0].id')
+
+# 2. Call the API (Distributed Tier - High Reasoning)
 curl -X POST http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
-
-# Eco Tier (Fast/Energy-Efficient)
-curl -X POST http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+  -d "{\"model\":\"$OPENAI_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello!\"}]}"
 ```
 
 ### Worker Nodes
@@ -262,17 +275,23 @@ kubectl get pods -n llama-box-system -o wide
 
 ```python
 import os
+import requests
 from openai import OpenAI
 
-# Use ClusterIP DNS (in-cluster) or set LLM_API_URL env var
-# Recommendation: Use llama-box-api-distributed for reasoning or -eco for fast tasks
-client = OpenAI(
-    base_url=os.getenv("LLM_API_URL", "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1"),
-    api_key="not-needed"
-)
+# 1. Setup API endpoint
+api_url = os.getenv("LLM_API_URL", "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1")
+
+# 2. Discover model (DRY)
+try:
+    models = requests.get(f"{api_url}/models").json()
+    model_name = models["data"][0]["id"]
+except Exception:
+    model_name = "default" # Fallback if API not yet ready
+
+client = OpenAI(base_url=api_url, api_key="not-needed")
 
 response = client.chat.completions.create(
-    model="qwen",
+    model=model_name,
     messages=[{"role": "user", "content": "Hello!"}]
 )
 

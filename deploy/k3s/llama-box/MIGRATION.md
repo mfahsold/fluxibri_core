@@ -286,7 +286,7 @@ curl $LLM_API/v1/models
 # Chat completion
 curl -X POST $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+  -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
 ### 4.3 Python SDK
@@ -304,7 +304,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="qwen",
+    model="<model-id>",
     messages=[{"role": "user", "content": "Hello!"}]
 )
 print(response.choices[0].message.content)

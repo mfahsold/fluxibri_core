@@ -36,8 +36,17 @@ def test_connection():
         print(f"✗ Connection failed: {e}")
         return False
 
-def chat_completion(messages: List[Dict], model: str = "qwen"):
+def chat_completion(messages: List[Dict], model: str = None):
     """Run a simple chat completion."""
+    
+    # Discover model if not specified (DRY)
+    if not model:
+        try:
+            models = requests.get(f"{API_BASE_URL}/models").json()
+            model = models["data"][0]["id"]
+        except Exception:
+            model = "default"
+            
     print(f"\n▶ Prompting model: {model}...")
     
     payload = {

@@ -153,10 +153,11 @@ curl http://<node-ip>:30500/v2/<image>/tags/list
 # Test LLM API health
 curl http://<node-ip>:30080/health
 
-# Test LLM inference
+# Test LLM inference (Discover model first)
+# export OPENAI_MODEL=$(curl -s http://<node-ip>:30080/v1/models | jq -r '.data[0].id')
 curl -X POST http://<node-ip>:30080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello!"}]}'
+  -d "{\"model\":\"<model-id>\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello!\"}]}"
 ```
 
 ---

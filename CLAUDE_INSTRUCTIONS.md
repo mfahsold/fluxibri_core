@@ -33,7 +33,7 @@ Example config available in `examples/cline-mcp-fluxibri-search.json`.
 curl http://<node-ip>:30080/v1/models
 curl -X POST http://<node-ip>:30080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
 ## Useful Links

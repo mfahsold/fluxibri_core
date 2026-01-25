@@ -81,7 +81,7 @@ LLAMA_API=$(kubectl get svc -n llama-box-system llama-box-api-distributed \
 # Test API
 curl -X POST http://${LLAMA_API}/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello"}]}'
 
 # Or access via NodePort from external machine
 # Get node IP: kubectl get nodes -o wide | grep <node-name>

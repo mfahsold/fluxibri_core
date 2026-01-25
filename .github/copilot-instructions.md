@@ -45,7 +45,7 @@ curl http://<node-ip>:30080/v1/models
 # Chat completion
 curl -X POST http://<node-ip>:30080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen","messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
 **Documentation:** See [LLM_Inference_Stack_Guide.md](../docs/3_reference/LLM_Inference_Stack_Guide.md)

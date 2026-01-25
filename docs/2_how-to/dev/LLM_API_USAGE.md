@@ -77,7 +77,7 @@ The Performance tier supports the OpenAI-compatible vision format:
 curl -s $LLM_API_PERF/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "performance-vl",
+    "model": "<model-id>",
     "messages": [
       {
         "role": "user",
@@ -98,7 +98,7 @@ Use this for complex analysis or planning tasks:
 curl -s $LLM_API_DIST/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "distributed-32b",
+    "model": "<model-id>",
     "messages": [
       {"role": "user", "content": "Conduct a qualitative audit of the Kademlia routing logic."}
     ],
@@ -112,7 +112,7 @@ curl -s $LLM_API_DIST/v1/chat/completions \
 curl -sN $LLM_API/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "qwen",
+    "model": "<model-id>",
     "messages": [
       {"role": "user", "content": "Count from 1 to 10."}
     ],
@@ -133,9 +133,12 @@ client = OpenAI(
   api_key="not-needed"
 )
 
-# Chat completion
+# Chat completion (Discover model - DRY)
+models = requests.get(f"{os.environ['LLM_API']}/v1/models").json()
+model_id = models["data"][0]["id"]
+
 response = client.chat.completions.create(
-    model="qwen",
+    model=model_id,
     messages=[{"role": "user", "content": "Hello!"}],
     max_tokens=100
 )
@@ -143,7 +146,7 @@ print(response.choices[0].message.content)
 
 # Streaming
 stream = client.chat.completions.create(
-    model="qwen",
+    model=model_id,
     messages=[{"role": "user", "content": "Tell me a story"}],
     stream=True
 )
@@ -160,7 +163,7 @@ for chunk in stream:
 curl -s $LLM_API/v1/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "qwen",
+    "model": "<model-id>",
     "prompt": "The capital of Germany is",
     "max_tokens": 50,
     "temperature": 0.0
@@ -173,7 +176,7 @@ curl -s $LLM_API/v1/completions \
 
 | Parameter | Type | Default | Description |
 | --------- | ---- | ------- | ----------- |
-| `model` | string | - | Model name (e.g., "qwen") |
+| `model` | string | - | Model name (e.g., discover via v1/models) |
 | `messages` | array | - | Chat history with role/content |
 | `temperature` | float | 0.8 | Creativity (0.0 = deterministic) |
 | `max_tokens` | int | -1 | Max output tokens (-1 = unlimited) |
@@ -198,7 +201,7 @@ llm() {
   curl -s $LLM_API/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d "{
-      \"model\": \"qwen\",
+      \"model\": \"<model-id>\",
       \"messages\": [{\"role\": \"user\", \"content\": \"$*\"}]
     }" | jq -r '.choices[0].message.content'
 }
@@ -208,7 +211,7 @@ llms() {
   curl -sN $LLM_API/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d "{
-      \"model\": \"qwen\",
+      \"model\": \"<model-id>\",
       \"messages\": [{\"role\": \"user\", \"content\": \"$*\"}],
       \"stream\": true
     }" | grep -oP '(?<="content":")[^"]*' | tr -d '\n'
@@ -220,7 +223,7 @@ llmcode() {
   curl -s $LLM_API/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d "{
-      \"model\": \"qwen\",
+      \"model\": \"<model-id>\",
       \"messages\": [
         {\"role\": \"system\", \"content\": \"You are an experienced software developer. Respond concisely with code.\"},
         {\"role\": \"user\", \"content\": \"$*\"}
