@@ -102,7 +102,7 @@ config - Response: mirrors `voice.StatusFromEnv()` -
 for an SDP answer (browser ↔ voice service) - Request: raw SDP in body;
 Header: `Authorization: Bearer <token>` if configured - Success: `200`,
 `Content‑Type: application/sdp`, body = SDP answer; Header
-`Flux-Session-Id` may be set - Fallbacks: if gRPC negotiation is
+`Fluxibri-Session-Id` may be set - Fallbacks: if gRPC negotiation is
 unavailable, an HTTP bridge is used; otherwise a legacy fallback payload
 is returned - `POST /api/v1/voice-order` - Purpose: end‑to‑end voice
 order pipeline (ASR → parse → optional TTS) - Body:

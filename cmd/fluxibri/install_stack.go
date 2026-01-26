@@ -1468,7 +1468,7 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 			if err := kubectlApplyManifests(files, verbose, logger.Stdout(), logger.Stderr()); err != nil {
 				return err
 			}
-			_ = rolloutWait("deployment/flux-orchestrator", 120*time.Second, logger.Stdout(), logger.Stderr())
+			_ = rolloutWait("deployment/fluxibri-orchestrator", 120*time.Second, logger.Stdout(), logger.Stderr())
 		}
 		return nil
 	default:

@@ -360,7 +360,7 @@ func TestWebRTCOfferGRPC(t *testing.T) {
 	if string(body) != "v=0" {
 		t.Fatalf("unexpected body: %q", body)
 	}
-	if got := resp.Header.Get("Flux-Session-Id"); got != "sess-123" {
+	if got := resp.Header.Get("Fluxibri-Session-Id"); got != "sess-123" {
 		t.Fatalf("expected session header, got %q", got)
 	}
 }
@@ -419,7 +419,7 @@ func TestWebRTCOfferFallback(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatalf("fallback server not hit")
 	}
-	if hdr := resp.Header.Get("Flux-Session-Id"); hdr != "" {
+	if hdr := resp.Header.Get("Fluxibri-Session-Id"); hdr != "" {
 		t.Fatalf("expected no session header, got %q", hdr)
 	}
 }

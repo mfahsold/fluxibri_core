@@ -3732,7 +3732,7 @@ func RunE() error {
 			// var stopStatus func()
 			// stopStatus = func() {}
 			// if err == nil {
-			// 	if vals := headers.Get("flux-job-id"); len(vals) > 0 {
+			// 	if vals := headers.Get("fluxibri-job-id"); len(vals) > 0 {
 			// 		jobID := vals[0]
 			// 		if jobID != "" && !quiet {
 			// 			fmt.Fprintf(os.Stderr, "Job ID: %s\n", jobID)

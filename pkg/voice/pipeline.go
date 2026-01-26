@@ -165,7 +165,7 @@ func (p *Pipeline) normalise(ctx context.Context, job Job) (audioSource, error) 
 	if p.ffmpegPath == "" {
 		return audioSource{}, fmt.Errorf("voice: ffmpeg required to convert %s", job.AudioPath)
 	}
-	tmp, err := os.CreateTemp(p.tempDir, "flux-voice-*.wav")
+	tmp, err := os.CreateTemp(p.tempDir, "fluxibri-voice-*.wav")
 	if err != nil {
 		return audioSource{}, err
 	}

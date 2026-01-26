@@ -60,7 +60,7 @@ default:
 docker compose -f deploy/compose/docker-compose.yml up -d
 
 # Or start only Redis
-docker run -d --name flux-redis \
+docker run -d --name fluxibri-redis \
   -p 6379:6379 \
   redis/redis-stack-server:latest
 ```
@@ -528,12 +528,12 @@ ss -tlnp | grep 6379
 
 # Check Docker container (if using Docker)
 docker ps | grep redis
-docker logs flux-redis
+docker logs fluxibri-redis
 
 # Restart Redis
 sudo systemctl restart redis-stack-server
 # or
-docker restart flux-redis
+docker restart fluxibri-redis
 ```
 
 # ## Problem: Container Unhealthy
@@ -593,7 +593,7 @@ redis-cli MODULE LIST
 
 # If missing, ensure you're using redis-stack-server
 docker pull redis/redis-stack-server:latest
-docker run -d --name flux-redis \
+docker run -d --name fluxibri-redis \
   -p 6379:6379 \
   redis/redis-stack-server:latest
 
@@ -659,7 +659,7 @@ ls -ld /var/lib/redis-stack
 # Should be owned by redis user
 
 # Fix permissions (Docker)
-docker exec -it flux-redis sh -c "chmod 755 /data"
+docker exec -it fluxibri-redis sh -c "chmod 755 /data"
 
 # Fix permissions (host)
 sudo chown -R redis:redis /var/lib/redis-stack

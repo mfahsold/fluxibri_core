@@ -6,6 +6,8 @@ updated: 2026-01-25
 
 # Fluxibri Developer Quickstart
 
+> **The Red Thread:** This guide is the "Hands-on" counterpart to **[AGENTS.md](AGENTS.md)**. If you haven't read the architecture and philosophy in AGENTS.md, do that first. This guide focuses on execution (build, deploy, debug).
+
 Quick guide for new developers to get started with the Fluxibri stack.
 
 ## TL;DR - Deploy Any Service

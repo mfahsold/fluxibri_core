@@ -43,7 +43,7 @@ updated: 2026-01-09
 |---------|----------|--------|--------|------|-----------||
 | **Kubernetes-Native (No external dependencies)** | ✅ DaemonSet + ClusterIP | ❌ Docker/Podman only | ✅ Custom Operator + CRDs | ❌ Requires custom orchestration | N/A Managed service (non-K8s) |
 | **Multi-Architecture Builds (AMD64 + ARM64)** | ✅ Distributed buildkit, 2-5 min | ✅ Pre-built binaries | ⚠️ AMD64 primary, ARM64 experimental | ❌ x86_64 only | N/A Managed service |
-| **GitOps-Ready (Declarative IaC)** | ✅ Kustomize + Flux CD | ❌ Imperative docker commands | ✅ Operator pattern | ❌ Manual deployment | ⚠️ CloudFormation/Terraform |
+| **GitOps-Ready (Declarative IaC)** | ✅ Kustomize + FluxCD | ❌ Imperative docker commands | ✅ Operator pattern | ❌ Manual deployment | ⚠️ CloudFormation/Terraform |
 | **Time to First Inference (Fresh Install)** | ✅ 15 minutes (K3s + models) | ✅ 2 minutes (docker run) | ✅ 30 minutes (operator + backends) | ✅ 20 minutes (manual setup) | ✅ 10 minutes (AWS console) |
 | **Operational Complexity (1-10, lower better)** | ✅ 6/10 (K8s knowledge needed) | ✅ 2/10 (docker run, done) | ✅ 7/10 (Operator + CRDs) | ✅ 8/10 (expert-level config) | ✅ 4/10 (AWS console, managed) |
 

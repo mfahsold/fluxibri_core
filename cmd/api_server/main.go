@@ -382,7 +382,7 @@ func RunE() error {
 					ctx.Response.Header.SetContentType("application/sdp")
 					ctx.Response.Header.Set("Cache-Control", "no-store")
 					if sid := strings.TrimSpace(answer.GetSessionId()); sid != "" {
-						ctx.Response.Header.Set("Flux-Session-Id", sid)
+						ctx.Response.Header.Set("Fluxibri-Session-Id", sid)
 					}
 					ctx.Response.SetBodyString(answer.GetSdp())
 					return

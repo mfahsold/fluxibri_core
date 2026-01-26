@@ -43,7 +43,7 @@ title for clarity.
 Example:
 
 ``` bash
-curl "http://localhost:${DOC_PORT:-8090}/search?q=flux"
+curl "http://localhost:${DOC_PORT:-8090}/search?q=fluxibri"
 ```
 
 Returns JSON objects like

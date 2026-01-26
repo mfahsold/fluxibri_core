@@ -11,7 +11,7 @@ This runbook defines a **repeatable, local-only** procedure to **gracefully shut
 It intentionally relies on standard operational tools:
 
 - `kubectl` (scale, drain/uncordon, wait)
-- `flux` (suspend/resume reconciliation, if Flux is installed)
+- `fluxibri` (suspend/resume reconciliation, if Fluxibri is installed)
 - `systemctl` (stop K3s, poweroff/reboot)
 - `ethtool` + `wakeonlan` (Wake-on-LAN where supported)
 
@@ -47,11 +47,11 @@ Notes:
 
 ### 1.1 Stop GitOps reconciliation (recommended)
 
-If you use Flux, suspend it first so it won’t recreate workloads while you are scaling down:
+If you use Fluxibri, suspend it first so it won’t recreate workloads while you are scaling down:
 
 ```bash
-flux suspend ks --all -n flux-system
-flux suspend hr --all -n flux-system
+fluxibri suspend ks --all -n fluxcd-system
+fluxibri suspend hr --all -n fluxcd-system
 ```
 
 ### 1.2 Scale down non-core namespaces
@@ -141,11 +141,11 @@ kubectl uncordon <node>
 
 ### 2.3 Bring workloads back
 
-If you use Flux:
+If you use Fluxibri:
 
 ```bash
-flux resume ks --all -n flux-system
-flux resume hr --all -n flux-system
+fluxibri resume ks --all -n fluxcd-system
+fluxibri resume hr --all -n fluxcd-system
 ```
 
 Or scale up manually (if you run without GitOps).

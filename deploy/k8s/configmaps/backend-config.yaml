@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: backend-config
-  namespace: fluxibri-system
+  namespace: fluxcd-system
   labels:
     app.kubernetes.io/name: fluxibri
     app.kubernetes.io/component: config

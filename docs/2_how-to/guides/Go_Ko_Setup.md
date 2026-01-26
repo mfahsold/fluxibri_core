@@ -109,7 +109,7 @@ machines. This command mirrors `docker-compose.registry.yml` and lets
 you override the host port with `REGISTRY_PORT`:
 
 ``` bash
-docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
+docker run -d --name fluxibri-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 ```
 
 The helper command `fluxibri build` starts the container automatically

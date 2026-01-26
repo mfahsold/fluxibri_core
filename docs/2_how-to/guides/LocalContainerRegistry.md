@@ -19,7 +19,7 @@ example omits it.
 services:
   registry:
     image: registry:2
-    container_name: flux-registry
+    container_name: fluxibri-registry
     restart: unless-stopped
     ports: ["${REGISTRY_PORT:-5000}:5000"]
     environment:
@@ -53,7 +53,7 @@ the proxy, then restart Docker:
 
 ``` bash
 # remove the container (use sudo if you previously started it with sudo)
-sudo docker rm -f flux-registry || docker rm -f flux-registry || true
+sudo docker rm -f fluxibri-registry || docker rm -f fluxibri-registry || true
 
 # kill any lingering docker-proxy on the port (use either fuser or lsof)
 sudo fuser -k ${REGISTRY_PORT:-5000}/tcp || true
@@ -109,7 +109,7 @@ Docker Compose.
 When the registry image has to be pulled, `fluxibri build` prints
 `⏳ waiting for registry ...` while Docker downloads `registry:2`. You
 can still run `docker ps` in another terminal to observe the
-`flux-registry` container coming up.
+`fluxibri-registry` container coming up.
 
 Enable the registry with
 

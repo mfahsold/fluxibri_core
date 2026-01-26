@@ -13,7 +13,7 @@ llama.cpp inference stack in [deploy/k3s/llama-box/](../k3s/llama-box/).
 
 ```text
 deploy/k8s/
-├── namespace.yaml           # Namespace: fluxibri-system
+├── namespace.yaml           # Namespace: fluxcd-system
 └── configmaps/
   ├── backend-config.yaml  # Backend definitions
   └── orchestrator-config.yaml
@@ -41,20 +41,20 @@ kubectl apply -f configmaps/
 
 ```bash
 # Check all pods running
-kubectl get pods -n fluxibri-system
+kubectl get pods -n fluxcd-system
 
 # Check services
-kubectl get svc -n fluxibri-system
+kubectl get svc -n fluxcd-system
 
 # Check logs
-kubectl logs -n fluxibri-system deployment/api-server -f
+kubectl logs -n fluxcd-system deployment/api-server -f
 ```
 
 ### Expose API
 
 ```bash
 # Option 1: Port-forward (dev)
-kubectl port-forward -n fluxibri-system svc/api-server 8100:8100
+kubectl port-forward -n fluxcd-system svc/api-server 8100:8100
 
 # Option 2: Ingress (production)
 kubectl apply -f ingress/api-ingress.yaml
@@ -76,14 +76,14 @@ Default resource allocations are defined in the K3s manifests and global config.
 
 ```bash
 # Scale API server
-kubectl scale deployment api-server -n fluxibri-system --replicas=3
+kubectl scale deployment api-server -n fluxcd-system --replicas=3
 ```
 
 ### Auto-Scaling (HPA)
 
 ```bash
 # Enable HPA for API server
-kubectl autoscale deployment api-server -n fluxibri-system \
+kubectl autoscale deployment api-server -n fluxcd-system \
   --cpu-percent=70 \
   --min=2 \
   --max=10
@@ -109,13 +109,13 @@ Import dashboards from `monitoring/dashboards/`.
 
 ```bash
 # Check events
-kubectl get events -n fluxibri-system --sort-by='.lastTimestamp'
+kubectl get events -n fluxcd-system --sort-by='.lastTimestamp'
 
 # Check pod logs
-kubectl logs -n fluxibri-system <pod-name>
+kubectl logs -n fluxcd-system <pod-name>
 
 # Describe pod for resource issues
-kubectl describe pod -n fluxibri-system <pod-name>
+kubectl describe pod -n fluxcd-system <pod-name>
 ```
 
 ### GPU Issues
@@ -132,10 +132,10 @@ kubectl get pods -n kube-system -l name=nvidia-device-plugin-ds
 
 ```bash
 # Test internal DNS
-kubectl run -it --rm debug --image=busybox -n fluxibri-system -- nslookup orchestrator
+kubectl run -it --rm debug --image=busybox -n fluxcd-system -- nslookup orchestrator
 
 # Test connectivity
-kubectl run -it --rm debug --image=curlimages/curl -n fluxibri-system -- \
+kubectl run -it --rm debug --image=curlimages/curl -n fluxcd-system -- \
   curl http://api-server:8100/health
 ```
 

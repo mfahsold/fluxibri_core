@@ -175,10 +175,10 @@ spec:
         resources:
           requests:
             cpu: "2"
-            memory: "512Mi"
+            memory: "1Gi"
           limits:
             cpu: "8"
-            memory: "48Gi"
+            memory: "8Gi"
 
         startupProbe:
           httpGet:

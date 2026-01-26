@@ -177,7 +177,7 @@ spec:
 
 | Service | ClusterRole | Permissions |
 |---------|------------|-------------|
-| flux-system | flux-system-reconciler | Deploy/reconcile in namespace |
+| fluxcd-system | fluxcd-system-reconciler | Deploy/reconcile in namespace |
 | traefik | traefik-ingress-controller | Manage Ingress/IngressRoute |
 | prometheus | prometheus-scraper | List pods/nodes for metrics |
 | promtail | promtail-log-collector | List pods, read pod logs |

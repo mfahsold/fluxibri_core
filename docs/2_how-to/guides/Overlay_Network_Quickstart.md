@@ -54,10 +54,10 @@ authenticate, and the mesh forms automatically.
     For short‑lived experiments, tick "ephemeral".
 
     ``` bash
-    sudo tailscale up --authkey tskey-xxxxxxxxxxxxxxxx --hostname flux-controller
+    sudo tailscale up --authkey tskey-xxxxxxxxxxxxxxxx --hostname fluxibri-controller
     ```
 
-    Replace the hostname per node (e.g., `flux-worker-01`).
+    Replace the hostname per node (e.g., `fluxibri-worker-01`).
 
 3.  **Check connectivity**:
 

@@ -1,142 +1,114 @@
 {
   "metadata": {
-    "timestamp": "2026-01-26T01:54:05.840141",
-    "cluster_version": "Error: Command 'kubectl version --short 2>/dev/null' returned non-zero exit status 1.",
-    "duration_sec": 305.3
+    "timestamp": "2026-01-26T02:34:32.945339",
+    "duration_sec": 293.77
   },
   "nodes": {
-    "raspillm8850": {
-      "cpu_eps": "201.92",
-      "ram_bw": "738.37 MiB/sec",
-      "disk": {
-        "read_iops": 618.538146,
-        "write_iops": 623.337666
-      },
-      "thermal": "51.2",
-      "status": "Ready"
-    },
-    "pi-worker-1": {
-      "cpu_eps": "203.37",
-      "ram_bw": "740.83 MiB/sec",
-      "disk": {
-        "read_iops": 274.143613,
-        "write_iops": 285.828423
-      },
-      "thermal": "61.1",
-      "status": "Ready"
-    },
     "codeai-fluxibriserver": {
-      "cpu_eps": "410.06",
-      "ram_bw": "1938.60 MiB/sec",
+      "cpu_eps": "417.55",
+      "ram_bw": "1942.39 MiB/sec",
       "disk": {
-        "read_iops": 15729.366603,
-        "write_iops": 15717.850288
+        "read_iops": 15602.3,
+        "write_iops": 15724.7
       },
-      "thermal": "16.8",
-      "status": "Ready"
-    },
-    "codeai-thinkpad-t14s-gen-6": {
-      "cpu_eps": "521.99",
-      "ram_bw": "506.20 MiB/sec",
-      "disk": {
-        "read_iops": 6234.309623,
-        "write_iops": 6229.74515
-      },
-      "thermal": "40.2",
-      "status": "Ready"
-    },
-    "codeai": {
-      "cpu_eps": "38.25",
-      "ram_bw": "560.08 MiB/sec",
-      "disk": {
-        "read_iops": 8869.047619,
-        "write_iops": 8862.554113
-      },
-      "thermal": "37.0",
-      "status": "Ready"
-    },
-    "codeai-worker-amd64": {
-      "cpu_eps": "54.86",
-      "ram_bw": "715.95 MiB/sec",
-      "disk": {
-        "read_iops": 4682.857143,
-        "write_iops": 4679.428571
-      },
-      "thermal": "70.0",
-      "status": "Ready"
-    },
-    "codeai-esprimo-q958": {
-      "cpu_eps": "33.47",
-      "ram_bw": "500.89 MiB/sec",
-      "disk": {
-        "read_iops": 1553.644636,
-        "write_iops": 1550.844916
-      },
-      "thermal": "48.0",
-      "status": "Ready"
+      "storage": "NVMe SSD",
+      "thermal": "16.8"
     },
     "codeaijetson-desktop": {
-      "cpu_eps": "81.87",
-      "ram_bw": "278.02 MiB/sec",
+      "cpu_eps": "132.86",
+      "ram_bw": "541.64 MiB/sec",
       "disk": {
-        "read_iops": 504.649535,
-        "write_iops": 510.748925
+        "read_iops": 567.5,
+        "write_iops": 587.3
       },
-      "thermal": "44.4",
-      "status": "Ready"
+      "storage": "Hybrid (SD+SSD/HDD)",
+      "thermal": "44.9"
+    },
+    "codeai-worker-amd64": {
+      "cpu_eps": "47.86",
+      "ram_bw": "577.43 MiB/sec",
+      "disk": {
+        "read_iops": 3166.5,
+        "write_iops": 3191.3
+      },
+      "storage": "NVMe SSD",
+      "thermal": "74.0"
+    },
+    "codeai-thinkpad-t14s-gen-6": {
+      "cpu_eps": "820.82",
+      "ram_bw": "1843.10 MiB/sec",
+      "disk": {
+        "read_iops": 10851.1,
+        "write_iops": 10936.2
+      },
+      "storage": "NVMe SSD",
+      "thermal": "46.5"
+    },
+    "codeai": {
+      "cpu_eps": "84.40",
+      "ram_bw": "1153.95 MiB/sec",
+      "disk": {
+        "read_iops": 8927.8,
+        "write_iops": 8997.8
+      },
+      "storage": "NVMe SSD",
+      "thermal": "43.0"
+    },
+    "codeai-esprimo-q958": {
+      "cpu_eps": "87.02",
+      "ram_bw": "1196.32 MiB/sec",
+      "disk": {
+        "read_iops": 1657.2,
+        "write_iops": 1670.2
+      },
+      "storage": "SATA SSD/HDD",
+      "thermal": "48.0"
+    },
+    "raspillm8850": {
+      "cpu_eps": "200.23",
+      "ram_bw": "739.86 MiB/sec",
+      "disk": {
+        "read_iops": 769.0,
+        "write_iops": 791.4
+      },
+      "storage": "Hybrid (SD+SSD/HDD)",
+      "thermal": "54.0"
+    },
+    "pi-worker-1": {
+      "cpu_eps": "204.09",
+      "ram_bw": "742.46 MiB/sec",
+      "disk": {
+        "read_iops": 303.1,
+        "write_iops": 317.1
+      },
+      "storage": "SD Card ONLY",
+      "thermal": "61.1"
     }
   },
   "network": {
-    "raspillm8850->pi-worker-1": {
-      "bandwidth_mbps": 902.84,
-      "jitter_ms": 0
-    },
-    "pi-worker-1->codeai-fluxibriserver": {
-      "bandwidth_mbps": 45.5,
-      "jitter_ms": 0
-    },
-    "codeai-fluxibriserver->codeai-thinkpad-t14s-gen-6": {
-      "bandwidth_mbps": 65.42,
-      "jitter_ms": 0
-    },
-    "codeai-thinkpad-t14s-gen-6->codeai": {
-      "bandwidth_mbps": 23.69,
-      "jitter_ms": 0
-    },
-    "codeai->codeai-worker-amd64": {
-      "bandwidth_mbps": 94.75,
-      "jitter_ms": 0
-    },
-    "codeai-worker-amd64->codeai-esprimo-q958": {
-      "bandwidth_mbps": 39.42,
-      "jitter_ms": 0
-    },
-    "codeai-esprimo-q958->codeaijetson-desktop": {
-      "bandwidth_mbps": 86.79,
-      "jitter_ms": 0
-    },
-    "codeaijetson-desktop->raspillm8850": {
-      "bandwidth_mbps": 36.71,
-      "jitter_ms": 0
-    }
+    "codeai-fluxibriserver->codeaijetson-desktop": 95.38,
+    "codeaijetson-desktop->codeai-worker-amd64": 74.23,
+    "codeai-worker-amd64->codeai-thinkpad-t14s-gen-6": 50.66,
+    "codeai-thinkpad-t14s-gen-6->codeai": 95.36,
+    "codeai->codeai-esprimo-q958": 22.71,
+    "codeai-esprimo-q958->raspillm8850": 895.77,
+    "raspillm8850->pi-worker-1": 894.38,
+    "pi-worker-1->codeai-fluxibriserver": 42.98
   },
   "inference": {
     "Eco (0.5B)": {
       "ttft": "N/A",
       "tps": "N/A",
-      "status": "Error",
       "energy_j": 0
     },
     "Performance (7B-VL)": {
       "ttft": "N/A",
       "tps": "N/A",
-      "status": "Error",
       "energy_j": 0
     },
     "Distributed (32B)": {
       "ttft": "N/A",
       "tps": "N/A",
-      "status": "Error",
       "energy_j": 0
     }
   }

@@ -204,7 +204,7 @@ Limits what Kubernetes services can do via RBAC roles.
 Prevents privilege escalation if a service account is compromised.
 
 **Current State Issues:**
-- ❌ flux-system: cluster-admin (too permissive)
+- ❌ fluxcd-system: cluster-admin (too permissive)
 - ❌ traefik: cluster-admin (only needs ingress/service read)
 - ❌ default service account: has view permissions (should be none)
 
@@ -212,7 +212,7 @@ Prevents privilege escalation if a service account is compromised.
 
 | Service | Current | Fix | Rationale |
 |---------|---------|-----|-----------|
-| flux-system | cluster-admin | FluxReconciler role | Deploy/reconcile in flux-system only |
+| fluxcd-system | cluster-admin | FluxReconciler role | Deploy/reconcile in fluxcd-system only |
 | traefik | cluster-admin | IngressController role | Manage ingress + services only |
 | prometheus | view-cluster-role | PrometheusScraperRole | List pods/services for discovery |
 | promtail | view-cluster-role | PromtailLogCollectorRole | List pods for log discovery |
@@ -232,7 +232,7 @@ kubectl get clusterrolebindings -o json | jq '.items[] | select(.subjects[].kind
 kubectl get clusterrolebindings -o json | jq '.items[] | select(.roleRef.name=="cluster-admin")'
 
 # Test RBAC enforcement
-kubectl --as=system:serviceaccount:flux-system:flux-system get secrets -A  # Should fail outside flux-system
+kubectl --as=system:serviceaccount:fluxcd-system:fluxcd-system get secrets -A  # Should fail outside fluxcd-system
 ```
 
 ---

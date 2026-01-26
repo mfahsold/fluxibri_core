@@ -153,7 +153,7 @@ features:
       
       gitops_ready:
         name: "GitOps-Ready (Declarative IaC)"
-        fluxibri: {status: implemented, notes: "Kustomize + Flux CD"}
+        fluxibri: {status: implemented, notes: "Kustomize + FluxCD"}
         ollama: {status: not_supported, notes: "Imperative docker commands"}
         kubeai: {status: implemented, notes: "Operator pattern"}
         vllm: {status: not_supported, notes: "Manual deployment"}

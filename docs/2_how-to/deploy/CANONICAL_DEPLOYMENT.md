@@ -89,6 +89,29 @@ Overrides (optional):
 - `REGISTRY_HOST` / `REGISTRY_PORT` — override registry endpoint
 - `IMAGE_TAG` — override image tag for the deployment
 
+### 5. Data Ingest (Large Media & Datasets)
+
+For large files (e.g. >1GB) or massive datasets (e.g. Montage-AI 22GB), do **NOT** use `kubectl cp`. Instead, use the canonical `fluxibri-sync` utility which provides a robust and performant rsync-over-kubectl transfer.
+
+#### Pattern: Agnostic Transfer Bridge
+
+The utility launches a temporary OCI container (`alpine:latest`) mounting your target PVC. This "bridge" provides `rsync` functionality without modifying your application pods.
+
+```bash
+# Push local data to a PVC (e.g. Montage-AI input)
+./scripts/ops/fluxibri-sync.sh push ./local/data montage-ai-input-nfs -n montage-ai --dest-path /input
+
+# Pull remote data from a PVC (e.g. for local backup)
+./scripts/ops/fluxibri-sync.sh pull ./backups/data montage-ai-output-nfs -n montage-ai
+```
+
+**Benefits:**
+
+- ✅ **Resumability**: Supports partial transfers and delta-syncs.
+- ✅ **Agnostic**: Works with any PVC from any storage class (NFS, local-path, Longhorn).
+- ✅ **Performant**: Uses compression and streaming via `rsync`.
+- ✅ **Robust**: Isolated bridge pod ensures no impact on running app services.
+
 ---
 
 ## ✅ What Developers Must Implement & Configure

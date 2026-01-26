@@ -4,6 +4,7 @@ import json
 import time
 import sys
 import os
+import argparse
 from datetime import datetime
 
 # --- Configuration (SOTA 2026 - ClusterIP Stabilized) ---
@@ -58,7 +59,8 @@ def get_baseline_pods():
     except: return []
 
 class BenchmarkSuite:
-    def __init__(self):
+    def __init__(self, output_md=None):
+        self.output_md = output_md
         self.results = {
             "metadata": {
                 "timestamp": datetime.now().isoformat(),
@@ -99,6 +101,18 @@ class BenchmarkSuite:
                 disk_stats["write_iops"] = round(fdata['jobs'][0]['write']['iops'], 1)
             except: pass
 
+            # Storage Type Detection
+            lsblk_res = exec_on_node(pod, "lsblk -d -o NAME,MODEL,TRAN,TYPE -n")
+            storage_type = "Unknown"
+            if "mmcblk" in lsblk_res:
+                if "usb" in lsblk_res.lower() or "nvme" in lsblk_res.lower() or "sata" in lsblk_res.lower():
+                    storage_type = "Hybrid (SD+SSD/HDD)"
+                else:
+                    storage_type = "SD Card ONLY"
+            elif "nvme" in lsblk_res.lower(): storage_type = "NVMe SSD"
+            elif "sata" in lsblk_res.lower(): storage_type = "SATA SSD/HDD"
+            elif "usb" in lsblk_res.lower(): storage_type = "USB SSD/HDD"
+
             # Diagnostics
             temp = exec_on_node(pod, "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null")
             temp_c = f"{int(temp)/1000:.1f}" if temp and temp.isdigit() else "N/A"
@@ -107,6 +121,7 @@ class BenchmarkSuite:
                 "cpu_eps": eps,
                 "ram_bw": bw,
                 "disk": disk_stats,
+                "storage": storage_type,
                 "thermal": temp_c
             }
 
@@ -152,16 +167,50 @@ class BenchmarkSuite:
             except: pass
             self.results["inference"][name] = metrics
 
+    def generate_report(self):
+        report = []
+        report.append("# Fluxibri Cluster Performance & Sustainability Report (Post-Harmonization)")
+        report.append(f"**Date:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        report.append("\n## 1. Hardware Performance Matrix")
+        report.append("| Node Name | Storage Type | CPU (EPS) | RAM (BW) | Disk IOPS (R/W) | Thermal |")
+        report.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
+        for node, data in self.results["nodes"].items():
+            report.append(f"| **{node}** | {data['storage']} | {data['cpu_eps']} | {data['ram_bw']} | {data['disk']['read_iops']} / {data['disk']['write_iops']} | {data['thermal']} °C |")
+        
+        report.append("\n## 2. Network Mesh Analysis")
+        report.append("| Link Path | Bandwidth (Mbps) |")
+        report.append("| :--- | :--- |")
+        for link, bw in self.results["network"].items():
+            report.append(f"| {link} | {bw} |")
+
+        report.append("\n## 3. Inference Benchmarks")
+        report.append("| Tier | TTFT | TPS | Energy (J) |")
+        report.append("| :--- | :--- | :--- | :--- |")
+        for tier, m in self.results["inference"].items():
+            report.append(f"| {tier} | {m['ttft']} | {m['tps']} | {m['energy_j']} |")
+        
+        return "\n".join(report)
+
     def run(self):
         start = time.time()
         self.phase_hardware()
         self.phase_network()
         self.phase_inference()
         self.results["metadata"]["duration_sec"] = round(time.time() - start, 2)
+        
         with open("cluster_benchmark_results.json", "w") as f:
             json.dump(self.results, f, indent=2)
-        print("\n\nBENCHMARK COMPLETE - JSON SAVED")
+            
+        if self.output_md:
+            with open(self.output_md, "w") as f:
+                f.write(self.generate_report())
+        
+        print("\n\nBENCHMARK COMPLETE - REPORT SAVED")
 
 if __name__ == "__main__":
-    suite = BenchmarkSuite()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", help="Path to save markdown report")
+    args = parser.parse_args()
+    
+    suite = BenchmarkSuite(output_md=args.output)
     suite.run()

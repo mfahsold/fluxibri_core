@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: flux-model-cache-pv
+  name: fluxibri-model-cache-pv
 spec:
   capacity:
     storage: 10Gi
@@ -10,7 +10,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   csi:
     driver: smb.csi.k8s.io
-    volumeHandle: flux-model-cache
+    volumeHandle: fluxibri-model-cache
     volumeAttributes:
       source: "//smb.example.com/fluxshare"
       subDir: models
@@ -21,20 +21,20 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: flux-model-cache
+  name: fluxibri-model-cache
 spec:
   accessModes:
     - ReadWriteMany
   resources:
     requests:
       storage: 10Gi
-  volumeName: flux-model-cache-pv
+  volumeName: fluxibri-model-cache-pv
   storageClassName: ""
 ---
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: flux-logs-pv
+  name: fluxibri-logs-pv
 spec:
   capacity:
     storage: 5Gi
@@ -43,7 +43,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   csi:
     driver: smb.csi.k8s.io
-    volumeHandle: flux-logs
+    volumeHandle: fluxibri-logs
     volumeAttributes:
       source: "//smb.example.com/fluxshare"
       subDir: logs
@@ -54,12 +54,12 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: flux-logs
+  name: fluxibri-logs
 spec:
   accessModes:
     - ReadWriteMany
   resources:
     requests:
       storage: 5Gi
-  volumeName: flux-logs-pv
+  volumeName: fluxibri-logs-pv
   storageClassName: ""

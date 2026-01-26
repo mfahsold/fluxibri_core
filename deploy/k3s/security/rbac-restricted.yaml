@@ -4,16 +4,16 @@
 # Reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac-good-practices/
 
 # ============================================================
-# Flux System: Scoped Role (not cluster-admin)
-# Purpose: Deploy/reconcile resources in flux-system namespace only
-# NOTE: flux-system ServiceAccount already exists, we only define the role
+# Fluxibri System: Scoped Role (not cluster-admin)
+# Purpose: Deploy/reconcile resources in fluxcd-system namespace only
+# NOTE: fluxcd-system ServiceAccount already exists, we only define the role
 # ============================================================
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: flux-system-reconciler
+  name: fluxcd-system-reconciler
   labels:
     fluxibri.ai/security: rbac-least-privilege
 rules:
@@ -42,12 +42,12 @@ rules:
     resources: ["helmreleases"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
   
-  # GitRepository (Flux source)
+  # GitRepository (Fluxibri source)
   - apiGroups: ["source.toolkit.fluxcd.io"]
     resources: ["gitrepositories"]
     verbs: ["get", "list", "watch"]
   
-  # Kustomization (Flux kustomize controller)
+  # Kustomization (Fluxibri kustomize controller)
   - apiGroups: ["kustomize.toolkit.fluxcd.io"]
     resources: ["kustomizations"]
     verbs: ["get", "list", "watch"]
@@ -56,17 +56,17 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: flux-system-reconciler
+  name: fluxcd-system-reconciler
   labels:
     fluxibri.ai/security: rbac-least-privilege
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: flux-system-reconciler
+  name: fluxcd-system-reconciler
 subjects:
   - kind: ServiceAccount
-    name: flux-system
-    namespace: flux-system
+    name: fluxcd-system
+    namespace: fluxcd-system
 
 ---
 # ============================================================

@@ -101,7 +101,7 @@ finds.*
 Mount the model cache and logs via the `smb.csi.k8s.io` driver so all
 pods reuse the same weights. Example manifests live in
 `deploy/k3s/storage-smb.yaml` and the deployments reference the
-resulting claims `flux-model-cache` and `flux-logs`. Create the
+resulting claims `fluxibri-model-cache` and `fluxibri-logs`. Create the
 `smb-creds` secret with your username and password as described in
 [Samba_Share_Setup.md](Samba_Share_Setup.md) before applying the
 volumes.

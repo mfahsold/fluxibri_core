@@ -176,10 +176,10 @@ spec:
         resources:
           requests:
             cpu: "500m"
-            memory: "2Gi"
+            memory: "1Gi"
           limits:
             cpu: "8"
-            memory: "40Gi"
+            memory: "16Gi"
 
         # TCP health check (rpc-server is TCP only)
         # Probes disabled to prevent interference with RPC protocol during large model loading
