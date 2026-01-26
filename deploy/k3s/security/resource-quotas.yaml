@@ -41,9 +41,9 @@ metadata:
   namespace: llama-box-system
 spec:
   hard:
-    pods: "50"
-    requests.cpu: "16.6"
-    requests.memory: "22Gi"
+    pods: "100"
+    requests.cpu: "32"
+    requests.memory: "64Gi"
 ---
 apiVersion: v1
 kind: ResourceQuota

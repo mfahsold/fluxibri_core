@@ -49,13 +49,27 @@ def exec_on_node(pod_name, cmd, timeout=30):
             return f"Error: Timeout after {timeout}s"
         return f"Error: {str(e)}"
 
+def exec_in_inference_pod(cmd, timeout=300):
+    # Use the Eco pod as a benchmark client since it has curl and cluster access
+    # Specify container to avoid "Defaulted container" warning noise
+    full_cmd = f"kubectl exec -n llama-box-system deployment/llama-box-eco -c llama-server -- {cmd}"
+    try:
+        res = subprocess.run(full_cmd, shell=True, check=True, capture_output=True, text=True, timeout=timeout)
+        # Clean up any potential kubectl noise (redundant but safe)
+        output = res.stdout.strip()
+        if "Defaulted container" in output:
+             output = "\n".join([line for line in output.split("\n") if "Defaulted container" not in line])
+        return output.strip()
+    except Exception as e:
+        if isinstance(e, subprocess.TimeoutExpired):
+            return f"Error: Timeout after {timeout}s"
+        return f"Error: {str(e)}"
+
 def get_prom_metric(query, config):
     # Query Prometheus via curl on the first pod
-    pods = get_baseline_pods()
-    if not pods: return "0"
     encoded_query = query.replace(' ', '%20').replace('"', '%22').replace('{', '%7B').replace('}', '%7D').replace('=', '%3D')
     cmd = f"curl -s '{config['prom_url']}/api/v1/query?query={encoded_query}'"
-    res = exec_on_node(pods[0]['pod'], cmd)
+    res = exec_in_inference_pod(cmd)
     try:
         data = json.loads(res)
         if data['status'] == 'success' and data['data']['result']:
@@ -175,8 +189,11 @@ class BenchmarkSuite:
             print(f"     [DEBUG] e_start: {e_start}")
             # Distributed reasoning (32B) might take up to 5 minutes to respond the first time
             curr_timeout = 300 if "Distributed" in name else 120
-            res_raw = exec_on_node(test_pod, curl_cmd, timeout=curr_timeout)
-            print(f"     [DEBUG] Request finished. Waiting for energy scrape...")
+            res_raw = exec_in_inference_pod(curl_cmd, timeout=curr_timeout)
+            print(f"     [DEBUG] Request finished. Raw output length: {len(res_raw)}")
+            if len(res_raw) > 0:
+                 print(f"     [DEBUG] Response tail: ...{res_raw[-50:].strip()}")
+            print(f"     [DEBUG] Waiting for energy scrape...")
             time.sleep(15) # Wait for Kepler/Prometheus to scrape 
             e_end = float(get_prom_metric(e_query, self.config))
             print(f"     [DEBUG] e_end: {e_end}")

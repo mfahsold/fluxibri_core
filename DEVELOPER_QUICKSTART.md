@@ -14,12 +14,12 @@ Quick guide for new developers to get started with the Fluxibri stack.
 
 ```bash
 # SOTA 2026: The unified way using the fluxibri CLI
-fluxibri deploy <service> [--variant <variant>]
+fluxibri deployment deploy <service> [--variant <variant>]
 
 # Examples:
-fluxibri deploy birefnet --variant cpu
-fluxibri deploy llama-cpp
-fluxibri deploy pxltshirt
+fluxibri deployment deploy birefnet --variant cpu
+fluxibri deployment deploy llama-cpp
+fluxibri deployment deploy pxltshirt
 
 # (Legacy scripts still available if needed)
 # ./scripts/deploy.sh <service> [variant]
@@ -37,6 +37,9 @@ fluxibri cluster services
 
 # 🩺 Check cluster health
 fluxibri cluster status
+
+# 📊 Preventive health check (Quotas & OOM prevention)
+fluxibri hardware quotas
 ```
 
 ---

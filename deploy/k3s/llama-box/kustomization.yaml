@@ -52,6 +52,28 @@ patches:
     target:
       kind: DaemonSet
       name: llama-box-worker
+  # Use RPC-enabled image for distributed server and workers
+  - target:
+      kind: Deployment
+      name: llama-box-distributed
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/image
+        value: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+  - target:
+      kind: Deployment
+      name: llama-box-performance
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/image
+        value: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+  - target:
+      kind: DaemonSet
+      name: llama-box-worker
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/image
+        value: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
 
 # NOTE: GPU-specific patches (amd-rocm-worker.yaml, nvidia-jetson-worker.yaml)
 # are NOT applied here because they add nodeSelector which restricts the DaemonSet.

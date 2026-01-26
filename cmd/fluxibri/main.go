@@ -50,7 +50,6 @@ import (
 
 	"github.com/spf13/viper"
 
-	honeybadgerpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
 	"golang.org/x/term"
 
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
@@ -3477,6 +3476,26 @@ func RunE() error {
 	checkCmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(checkCmd)
 
+	voiceDeps := commands.VoiceDeps{
+		RunStatusTUI: runVoiceStatusTUI,
+	}
+	modelDeps := commands.ModelDeps{
+		ModelDir: config.ModelCacheDir(),
+		Debug:    debug,
+		StartProcess: func(subCmd string, extraEnv map[string]string, dbg bool, args ...string) (commands.WaitFunc, error) {
+			proc, err := startGoProcess(subCmd, extraEnv, dbg, args...)
+			if err != nil {
+				return nil, err
+			}
+			return func() error { return <-proc.done }, nil
+		},
+	}
+
+	rootCmd.AddCommand(commands.NewInferenceCommand(voiceDeps, modelDeps))
+	rootCmd.AddCommand(commands.NewHardwareCommand(runMonitorTUI))
+	rootCmd.AddCommand(commands.NewDeploymentCommand())
+	rootCmd.AddCommand(commands.NewClusterCommand())
+
 	// doctor: diagnostics and optional auto-fix
 	rootCmd.AddCommand(doctorCmd())
 
@@ -3503,28 +3522,10 @@ func RunE() error {
 		Follower: runLogsFollower,
 	}))
 
-	// monitor opens the service health TUI
-	rootCmd.AddCommand(commands.NewMonitorCommand(runMonitorTUI))
-	rootCmd.AddCommand(commands.NewStatusCommand())
-
-	rootCmd.AddCommand(commands.NewNodesCommand(commands.NodesDeps{}))
-	rootCmd.AddCommand(commands.NewEnergyCommand())
-
 	rootCmd.AddCommand(commands.NewCleanupCommand(commands.CleanupDeps{
 		ExecCommand: execCommand,
 		LookPath:    lookPath,
 	}))
-
-	// voice helpers
-	rootCmd.AddCommand(commands.NewVoiceCommand(commands.VoiceDeps{
-		RunStatusTUI: runVoiceStatusTUI,
-	}))
-
-	// Use the new modular ask command
-	rootCmd.AddCommand(commands.NewAskCommand())
-	rootCmd.AddCommand(commands.NewDeployCommand())
-	rootCmd.AddCommand(commands.NewUndeployCommand())
-	rootCmd.AddCommand(commands.NewClusterCommand())
 
 	// cline-bridge command
 	var clineSession string
@@ -3598,72 +3599,6 @@ func RunE() error {
 	selfCheckCmd := &cobra.Command{Use: "self-check", Short: "Verify Redis, Retriever and Orchestrator health",
 		RunE: func(cmd *cobra.Command, args []string) error { return runSelfCheck() }}
 	rootCmd.AddCommand(selfCheckCmd)
-
-	// energy set-mode command
-	var energyMode string
-	energyCmd := &cobra.Command{Use: "energy", Short: "Energy policy helpers"}
-	setModeCmd := &cobra.Command{Use: "mode", Short: "Set orchestrator energy mode (eco|balanced|performance)",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if energyMode == "" {
-				return fmt.Errorf("--mode required (eco|balanced|performance)")
-			}
-			profile := energy.ParseProfile(energyMode)
-			if profile.Mode == energy.Unknown {
-				return fmt.Errorf("invalid mode %q (use eco|balanced|performance)", energyMode)
-			}
-			_ = profile.String() // canonical
-			addr := commands.ResolveOrchestratorAddr()
-			conn, err := commands.DialOrchestrator(addr)
-			if err != nil {
-				return err
-			}
-			defer func() {
-				_ = conn.Close()
-			}()
-			// DEPRECATED: SetEnergyMode removed from proto
-			// client := pb.NewLLMServiceClient(conn)
-			// ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			// defer cancel()
-			// _, err = client.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: canonical})
-			// if err != nil {
-			// 	return err
-			// }
-			return fmt.Errorf("SetEnergyMode command deprecated (proto API removed)")
-			// energy.SetCurrent(profile)
-			// fmt.Println("Energy mode set to:", canonical)
-			// return nil
-		}}
-	setModeCmd.Flags().StringVar(&energyMode, "mode", "", "eco|balanced|performance")
-	energyCmd.AddCommand(setModeCmd)
-
-	// energy budget command: set global power budget via Honey Badger negotiator
-	var energyBudget float64
-	setBudgetCmd := &cobra.Command{Use: "budget", Short: "Set global power budget (watts-like units)",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if energyBudget <= 0 {
-				return fmt.Errorf("--set must be > 0 (current: %v)", energyBudget)
-			}
-			addr := commands.ResolveOrchestratorAddr()
-			conn, err := commands.DialOrchestrator(addr)
-			if err != nil {
-				return err
-			}
-			defer func() {
-				_ = conn.Close()
-			}()
-			hc := honeybadgerpb.NewHoneyNegotiatorClient(conn)
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			_, err = hc.UpdateBudget(ctx, &honeybadgerpb.UpdateBudgetRequest{Budget: energyBudget})
-			if err != nil {
-				return err
-			}
-			fmt.Println("Power budget set to:", energyBudget)
-			return nil
-		}}
-	setBudgetCmd.Flags().Float64Var(&energyBudget, "set", 0, "budget value > 0 (e.g., watts-like units)")
-	energyCmd.AddCommand(setBudgetCmd)
-	rootCmd.AddCommand(energyCmd)
 
 	// Wake-on-LAN helper
 	var wolMAC, wolIP string
@@ -3824,18 +3759,6 @@ func RunE() error {
 	pullCmd.Flags().StringVar(&registry, "registry", viper.GetString("MODEL_REGISTRY"), "model registry base URL")
 	pullCmd.Flags().BoolVar(&checkHeader, "verify-header", false, "validate GGUF header")
 	rootCmd.AddCommand(pullCmd)
-
-	rootCmd.AddCommand(commands.NewModelCommand(commands.ModelDeps{
-		ModelDir: config.ModelCacheDir(),
-		Debug:    debug,
-		StartProcess: func(subCmd string, extraEnv map[string]string, dbg bool, args ...string) (commands.WaitFunc, error) {
-			proc, err := startGoProcess(subCmd, extraEnv, dbg, args...)
-			if err != nil {
-				return nil, err
-			}
-			return func() error { return <-proc.done }, nil
-		},
-	}))
 
 	// env helpers
 	envCmd := &cobra.Command{Use: "env", Short: "Environment helpers"}

@@ -589,17 +589,17 @@ kubectl scale deployment mcp-router --replicas=2
 > **⚡ Fast Commands:** Use the **`fluxibri`** CLI (unified Go binary) for all cluster operations.
 
 ```bash
-# Full deployment (production)
-fluxibri deploy --all
+# Unified Command Groups (SOTA 2026)
+fluxibri inference [ask|model|status|voice]
+fluxibri hardware  [monitor|nodes|energy|quotas|autoscale]
+fluxibri deployment [deploy|undeploy]
+fluxibri cluster    [services]
 
-# Service discovery
-fluxibri cluster services
-
-# Cluster health
-fluxibri cluster status
-
-# Energy steering
-fluxibri energy set [eco|performance]
+# Common operations
+fluxibri inference ask "What is the cluster status?"
+fluxibri hardware monitor
+fluxibri hardware quotas    # Prevent OOM (Issue 3338)
+fluxibri hardware autoscale # Monitor scaling (KEDA/HPA)
 ```
 
 ### Kubectl Remote Access (Canonical DX Pattern)

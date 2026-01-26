@@ -86,9 +86,16 @@ check "python3 installed" "command -v python3" || true
 
 # Namespaces
 section "Project Namespaces"
-for ns in ci pxltshirt monitoring registry; do
+for ns in ci monitoring registry llama-box-system; do
     check "Namespace $ns exists" "kubectl get ns $ns"
 done
+
+# Inference Fleet
+section "Inference Fleet (llama-box)"
+check "Eco tier (0.5B) running" "kubectl get pods -n llama-box-system -l tier=eco --no-headers | grep -q Running"
+check "Performance tier (7B-VL) running" "kubectl get pods -n llama-box-system -l tier=performance --no-headers | grep -q Running"
+check "Distributed tier (32B) running" "kubectl get pods -n llama-box-system -l tier=distributed --no-headers | grep -q Running"
+check "LiteLLM gateway running" "kubectl get pods -n llama-box-system -l app=litellm --no-headers | grep -q Running"
 
 # Summary
 echo ""

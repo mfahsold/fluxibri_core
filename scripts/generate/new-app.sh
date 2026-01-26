@@ -19,11 +19,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 TEMPLATE_DIR="$ROOT_DIR/deploy/k3s/templates/app"
 
-# Configuration (from config-global.yaml if possible)
-REGISTRY_URL="registry.registry.svc.cluster.local:5000"
+# Configuration (DRY - fetch from config-global.yaml if possible)
+CONFIG_GLOBAL="$ROOT_DIR/deploy/k3s/config-global.yaml"
+REGISTRY_URL=$(grep -A3 'registry:' "$CONFIG_GLOBAL" 2>/dev/null | grep 'url:' | awk '{print $2}' | tr -d '"' || echo "registry.registry.svc.cluster.local:5000")
 
 usage() {
-    echo "Usage: $0 <app-name> [tier (small|medium|large|gpu)]"
+    echo "Usage: $0 <app-name> [tier (minimal|small|medium|large|gpu)]"
     echo "Example: $0 my-new-api small"
     exit 1
 }
@@ -73,8 +74,8 @@ cat > "$TARGET_DIR/build.sh" <<BUILD
 #!/bin/bash
 # Multi-arch build helper for $APP_NAME
 set -e
-cd "\$(dirname "\$0")/../../../.."
-./scripts/deploy.sh $APP_NAME --build
+cd "\$(dirname "\$0")/../../.."
+make -C deploy/k3s build-app APP=$APP_NAME DOCKERFILE=../../images/$APP_NAME/Dockerfile
 BUILD
 chmod +x "$TARGET_DIR/build.sh"
 
@@ -82,6 +83,7 @@ chmod +x "$TARGET_DIR/build.sh"
 APPS_KUSTOMIZATION="$ROOT_DIR/deploy/k3s/apps/kustomization.yaml"
 if [[ -f "$APPS_KUSTOMIZATION" ]]; then
     if ! grep -q "- $APP_NAME" "$APPS_KUSTOMIZATION"; then
+        # Ensure we add it to the resources: list
         sed -i "/resources:/a \  - $APP_NAME" "$APPS_KUSTOMIZATION"
     fi
 fi
@@ -93,4 +95,5 @@ echo ""
 echo -e "${YELLOW}Next steps:${NC}"
 echo "  1. Customize your Dockerfile in images/$APP_NAME/"
 echo "  2. Customize your manifests in deploy/k3s/apps/$APP_NAME/"
-echo "  3. Build & Deploy: ./scripts/deploy.sh $APP_NAME"
+echo "  3. Build: cd deploy/k3s/apps/$APP_NAME && ./build.sh"
+echo "  4. Deploy: make -C deploy/k3s deploy-apps"

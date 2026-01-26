@@ -1,72 +1,115 @@
 {
-  "hardware": {
-    "raspillm8850": {
-      "cpu_events_sec": "137.52",
-      "ram_throughput": "596.83 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "None/Unknown"
+  "metadata": {
+    "timestamp": "2026-01-26T17:25:06.391117",
+    "duration_sec": 365.39
+  },
+  "nodes": {
+    "codeai-fluxibriserver": {
+      "cpu_eps": "417.00",
+      "ram_bw": "1935.62 MiB/sec",
+      "disk": {
+        "read_iops": 15632.2,
+        "write_iops": 15754.8
+      },
+      "storage": "NVMe SSD",
+      "thermal": "16.8"
     },
     "codeaijetson-desktop": {
-      "cpu_events_sec": "94.18",
-      "ram_throughput": "275.42 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "NVIDIA: [N/A]%"
-    },
-    "codeai-esprimo-q958": {
-      "cpu_events_sec": "33.47",
-      "ram_throughput": "420.81 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "None/Unknown"
-    },
-    "codeai-fluxibriserver": {
-      "cpu_events_sec": "416.34",
-      "ram_throughput": "1942.32 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "AMD: Active"
-    },
-    "pi-worker-1": {
-      "cpu_events_sec": "203.77",
-      "ram_throughput": "740.15 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "None/Unknown"
+      "cpu_eps": "132.36",
+      "ram_bw": "541.41 MiB/sec",
+      "disk": {
+        "read_iops": 481.7,
+        "write_iops": 502.5
+      },
+      "storage": "Hybrid (SD+SSD/HDD)",
+      "thermal": "44.5"
     },
     "codeai-worker-amd64": {
-      "cpu_events_sec": "35.94",
-      "ram_throughput": "775.14 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "None/Unknown"
-    },
-    "codeai": {
-      "cpu_events_sec": "42.68",
-      "ram_throughput": "545.87 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "None/Unknown"
+      "cpu_eps": "52.68",
+      "ram_bw": "699.60 MiB/sec",
+      "disk": {
+        "read_iops": 3961.2,
+        "write_iops": 3992.2
+      },
+      "storage": "NVMe SSD",
+      "thermal": "75.0"
     },
     "codeai-thinkpad-t14s-gen-6": {
-      "cpu_events_sec": "468.53",
-      "ram_throughput": "549.18 MiB/sec",
-      "disk_iops": "N/A",
-      "gpu_status": "None/Unknown"
-    }
-  },
-  "inference": {
-    "Eco (0.5B)": {
-      "error": "HTTPConnectionPool(host='llama-box-api-eco.llama-box-system.svc.cluster.local', port=8080): Max retries exceeded with url: /v1/chat/completions (Caused by NameResolutionError(\"<urllib3.connection.HTTPConnection object at 0xffff85e1f380>: Failed to resolve 'llama-box-api-eco.llama-box-system.svc.cluster.local' ([Errno -2] Name or service not known)\"))"
+      "cpu_eps": "818.72",
+      "ram_bw": "1817.62 MiB/sec",
+      "disk": {
+        "read_iops": 6149.2,
+        "write_iops": 6197.4
+      },
+      "storage": "NVMe SSD",
+      "thermal": "43.8"
     },
-    "Performance (7B-VL)": {
-      "error": "HTTPConnectionPool(host='llama-box-api-performance.llama-box-system.svc.cluster.local', port=8080): Max retries exceeded with url: /v1/chat/completions (Caused by NameResolutionError(\"<urllib3.connection.HTTPConnection object at 0xffff85cd07d0>: Failed to resolve 'llama-box-api-performance.llama-box-system.svc.cluster.local' ([Errno -2] Name or service not known)\"))"
+    "codeai": {
+      "cpu_eps": "87.06",
+      "ram_bw": "1235.05 MiB/sec",
+      "disk": {
+        "read_iops": 7151.6,
+        "write_iops": 7207.7
+      },
+      "storage": "NVMe SSD",
+      "thermal": "38.0"
     },
-    "Distributed (32B)": {
-      "error": "HTTPConnectionPool(host='llama-box-api-distributed.llama-box-system.svc.cluster.local', port=8080): Max retries exceeded with url: /v1/chat/completions (Caused by NameResolutionError(\"<urllib3.connection.HTTPConnection object at 0xffff85cd11d0>: Failed to resolve 'llama-box-api-distributed.llama-box-system.svc.cluster.local' ([Errno -2] Name or service not known)\"))"
+    "codeai-esprimo-q958": {
+      "cpu_eps": "86.39",
+      "ram_bw": "1194.61 MiB/sec",
+      "disk": {
+        "read_iops": 1670.1,
+        "write_iops": 1683.2
+      },
+      "storage": "SATA SSD/HDD",
+      "thermal": "50.0"
+    },
+    "raspillm8850": {
+      "cpu_eps": "201.87",
+      "ram_bw": "738.27 MiB/sec",
+      "disk": {
+        "read_iops": 822.4,
+        "write_iops": 844.0
+      },
+      "storage": "Hybrid (SD+SSD/HDD)",
+      "thermal": "51.8"
+    },
+    "pi-worker-1": {
+      "cpu_eps": "203.14",
+      "ram_bw": "737.41 MiB/sec",
+      "disk": {
+        "read_iops": 287.5,
+        "write_iops": 300.5
+      },
+      "storage": "SD Card ONLY",
+      "thermal": "61.7"
     }
   },
   "network": {
-    "codeaijetson-desktop -> node-baseline-config-6n767": "62.64 Mbps",
-    "codeai-esprimo-q958 -> node-baseline-config-6n767": "939.03 Mbps",
-    "codeai-fluxibriserver -> node-baseline-config-6n767": "57.87 Mbps",
-    "pi-worker-1 -> node-baseline-config-6n767": "939.68 Mbps",
-    "codeai-worker-amd64 -> node-baseline-config-6n767": "11.26 Mbps",
-    "codeai -> node-baseline-config-6n767": "1.47 Mbps",
-    "codeai-thinkpad-t14s-gen-6 -> node-baseline-config-6n767": "8.18 Mbps"
+    "codeai-fluxibriserver->codeaijetson-desktop": 85.25,
+    "codeaijetson-desktop->codeai-worker-amd64": 73.04,
+    "codeai-worker-amd64->codeai-thinkpad-t14s-gen-6": 107.98,
+    "codeai-thinkpad-t14s-gen-6->codeai": 77.58,
+    "codeai->codeai-esprimo-q958": 49.61,
+    "codeai-esprimo-q958->raspillm8850": 940.94,
+    "raspillm8850->pi-worker-1": 942.94,
+    "pi-worker-1->codeai-fluxibriserver": 71.62
+  },
+  "inference": {
+    "Eco (0.5B)": {
+      "ttft": "N/A",
+      "tps": "N/A",
+      "energy_j": 0
+    },
+    "Performance (7B-VL)": {
+      "ttft": "N/A",
+      "tps": "N/A",
+      "energy_j": 0
+    },
+    "Distributed (32B)": {
+      "ttft": "6.132s",
+      "tps": "1.03",
+      "energy_j": 0
+    }
   }
 }

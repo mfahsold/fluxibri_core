@@ -14,16 +14,24 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
-## 2026-01-26 — Adaptive Resource Quotas & Infrastructure Hardening
+## 2026-01-26 — CLI Bundling & Adaptive Infrastructure
 
 ### Added
 
+- **CLI Bundling**: Consolidated 30+ root-level commands into logical groups: `inference`, `hardware`, `deployment`, and `cluster`.
+- **Issue 3338 (Visibility)**: Added `fluxibri hardware quotas` and `fluxibri hardware autoscale` to provide transparency for Montage-AI distributed scaling and OOM prevention.
 - **Adaptive Resource Quotas (Issue 3337)**: Implemented `ResourceQuotas` and `PriorityClasses` to enable dynamic resource allocation based on cluster energy modes.
 - **Priority Classes**: Added [deploy/k3s/security/priority-classes.yaml](deploy/k3s/security/priority-classes.yaml) to prioritize inference and system tasks over batch processing.
 - **Canonical Architecture**: Authored [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md) as the Single Source of Truth for resource budgeting and priority logic.
 - **Deployment Automation**: Updated [deploy/k3s/Makefile](deploy/k3s/Makefile) to include a dedicated Security Hardening step (PriorityClasses, Global Quotas).
 - **Service Quotas**: Fine-tuned [deploy/k3s/apps/montage-ai/resource-quotas.yaml](deploy/k3s/apps/montage-ai/resource-quotas.yaml) for high-resource GPU workloads (80 CPU / 160Gi Memory limits).
 - **Hardware Documentation Hub**: Consolidated Pi5, Axera NPU, and general setup guides into [docs/2_how-to/deploy/hardware/](docs/2_how-to/deploy/hardware/).
+
+### Changed
+
+- **Script Consolidation**: Archived legacy BitNet/Whisper-mini scripts and standardized core bootstrap tools.
+- **CLI Pruning**: Removed deprecated experiments (Honey Badger, early energy budgets) from the root binary.
+- **Improved Logging**: Standardized `startProcessLogged` for internal service tracking.
 
 ### Fixed
 
