@@ -13,13 +13,14 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 │              Fluxibri Distributed AI Stack (2026)               │
 ├─────────────────────────────────────────────────────────────────┤
 │  ┌─────────────────────────────────────────────────────────┐    │
-│  │ Clients (Open WebUI, n8n, CLI) ──► llama-box (C-IP)    │    │
+│  │ Clients (Open WebUI, n8n, CLI) ──► LiteLLM Proxy (4000) │    │
 │  └─────────────────────────────────────────────────────────┘    │
 │                              │                                     │
 │                              ▼                                     │
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │ AI Cluster Operations (llama.cpp RPC, Model Caching)     │    │
 │  │                                                           │    │
+│  │  • LiteLLM: Unified Model Access & Routing               │    │
 │  │  • llama-box: Distributed RPC inference (Heterogeneous)  │    │
 │  │  • Models: Shared RWX NFS cache (/models)               │    │
 │  │  • Discovery: Internal ClusterDNS / static wiring        │    │
@@ -58,7 +59,8 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 
 ## 🏗️ Key Components
 
-- **Frontend/Automation:** Open WebUI (primary UI) and n8n (workflows) leverage the OpenAI-compatible **llama-box** API.
+- **Frontend/Automation:** Open WebUI (primary UI) and n8n (workflows) leverage the OpenAI-compatible **LiteLLM** proxy for unified model access.
+- **Unified Proxy:** **LiteLLM** (Port 4000) acts as an abstraction layer, providing load balancing, fallback routing, and a consistent API for all tiers.
 - **Inference Stack:** **llama.cpp (llama-box)** provides distributed RPC inference across heterogeneous nodes (AMD ROCm, NVIDIA CUDA, CPU), maximizing hardware utilization.
 - **AI Agents:** Official Anthropic MCP servers are integrated as first-class services, enabling agents to interact with the environment via standardized tools.
 - **Energy Framework:** Kepler provides real-time power metrics, which are consumed by the **Energy Steering Controller** to align compute workloads with available energy budgets.

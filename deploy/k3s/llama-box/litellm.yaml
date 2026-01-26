@@ -6,14 +6,6 @@ metadata:
 data:
   config.yaml: |
     model_list:
-      - model_name: fluxibri-model
-        litellm_params:
-          model: openai/distributed
-          api_base: http://llama-box-api-distributed:8080/v1
-          api_key: "not-needed"
-        model_info:
-          tier: distributed
-          priority: 1
       - model_name: fluxibri-big
         litellm_params:
           model: openai/distributed
@@ -21,25 +13,14 @@ data:
           api_key: "not-needed"
       - model_name: fluxibri-model
         litellm_params:
-          model: openai/performance
-          api_base: http://llama-box-api-performance:8080/v1
+          model: openai/distributed
+          api_base: http://llama-box-api:8080/v1
           api_key: "not-needed"
-        model_info:
-          tier: performance
-          priority: 2
       - model_name: fluxibri-small
         litellm_params:
           model: openai/performance
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
-      - model_name: fluxibri-model
-        litellm_params:
-          model: openai/eco
-          api_base: http://llama-box-api-eco:8080/v1
-          api_key: "not-needed"
-        model_info:
-          tier: eco
-          priority: 3
       - model_name: fluxibri-micro
         litellm_params:
           model: openai/eco
@@ -47,9 +28,7 @@ data:
           api_key: "not-needed"
 
     router_settings:
-      routing_strategy: priority
-      enable_fallbacks: true
-      set_fallback_content_continue_on_any_errors: true
+      routing_strategy: simple-shuffle
 
     general_settings:
       master_key: sk-1234
@@ -85,7 +64,7 @@ spec:
             - name: config
               mountPath: /app/config.yaml
               subPath: config.yaml
-          args: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "8"]
+          args: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "1"]
       volumes:
         - name: config
           configMap:

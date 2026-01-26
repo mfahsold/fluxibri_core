@@ -8,18 +8,24 @@ This document describes the strategic migration of the Fluxibri project from **E
 
 **Model Fleet Architecture**:
 
-| Tier | Model | Service Endpoint | Mode |
-| ---- | ----- | ---------------- | ---- |
-| **Eco** | [Small Model] | `llama-box-api-eco` | Single-node (CPU) |
-| **Performance** | [Vision Model] | `llama-box-api-performance` | Single-node (GPU/Multimodal) |
-| **Distributed** | [Large Model] | `llama-box-api-distributed` | RPC Distributed (Heterogeneous) |
+| Service/Model | Tier | Mode | Notes |
+| ------------- | ---- | ---- | ----- |
+| **`litellm`** | **Unified Proxy** | Router | **Entry point for all apps (Port 4000)** |
+| `fluxibri-big` | Distributed | RPC | Qwen 2.5 32B (High Reasoning) |
+| `fluxibri-model` | Default | RPC | Standard Routing (backward compat) |
+| `fluxibri-small` | Performance | Single-Node | 7B-VL Vision Model (GPU) |
+| `fluxibri-micro` | Eco | Single-Node | 0.5B energiesparendes Modell (CPU) |
 
 **Legacy Support**: `llama-box-api` (Service) remains as a default pointer to the Distributed tier for backward compatibility.
 
+**Unified API Entry Point**:
+The cluster now uses **LiteLLM** (Port 4000) as the primary entry point. It simplifies model selection and provides a unified endpoint for all clients (Open WebUI, n8n, etc.).
+
 **API Endpoints**:
 
-- Internal (ClusterIP): use Service DNS or dynamic discovery (see below)
-- External via Ingress or NodePort (discover dynamically per cluster)
+- **LiteLLM (Recommended)**: `http://litellm.llama-box-system.svc.cluster.local:4000/v1`
+- Internal (ClusterIP): Service DNS per tier
+- External via Ingress or NodePort
 
 ---
 
@@ -49,7 +55,7 @@ Our cluster consists of heterogeneous hardware that does **not** include Apple S
 | jetson-worker | ARM64 | NVIDIA Jetson Orin | Running |
 | control-plane | ARM64 | Raspberry Pi 5 (CPU) | Running |
 | pi-worker-1 | ARM64 | Raspberry Pi 5 (CPU) | NotReady (offline) |
-| laptop-worker | ARM64 | Snapdragon X Elite | Known Issue |
+| laptop-worker | ARM64 | Snapdragon X Elite | ~45 tok/s (Fixed) |
 
 **Conclusion:** 0 of 8 nodes are MLX-compatible. EXO is unusable for our cluster.
 
@@ -201,6 +207,7 @@ cd images/llama-cpp
 | worker-amd64 | AMD64 | ~108 tok/s | Running |
 | cpu-worker-1 | AMD64 | ~100 tok/s | Running |
 | cpu-worker | AMD64 | ~100 tok/s | Running |
+| laptop-worker | ARM64 | ~45 tok/s (Fixed) | Running |
 | jetson-worker | ARM64 | ~37 tok/s | Running |
 | control-plane | ARM64 | ~30 tok/s | Running |
 
@@ -239,18 +246,6 @@ The RPC distributed mode has been extensively stress tested with patched images:
 2. `rpc-cross-endpoint-buffer-validation` - Validates buffer ownership during graph serialization
 
 ### 3.3 Known Issues
-
-#### Qualcomm Snapdragon X Elite (ThinkPad T14s Gen 6)
-
-**Problem:** Assertion error during model loading
-
-```text
-/build/llama.cpp/ggml/src/gguf.cpp:132: GGML_ASSERT(!key.empty()) failed
-```
-
-**Cause:** Architecture-specific issue with Qualcomm Oryon CPU cores. The Snapdragon X Elite uses custom ARM cores that may trigger edge cases in llama.cpp GGUF parsing.
-
-**Status:** Investigating upstream fix
 
 #### Raspberry Pi (pi-worker-1)
 

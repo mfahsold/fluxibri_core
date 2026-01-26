@@ -28,8 +28,8 @@ Model inventory is runtime state. Do **not** hardcode model names in docs or app
 Always query the API if you need to verify which backend is active:
 
 ```bash
-# Query specific tier
-curl -s llama-box-api-eco.llama-box-system.svc.cluster.local:8080/v1/models | jq '.data[].id'
+# Recommended: Query via Unified Proxy
+curl -s http://litellm.llama-box-system.svc.cluster.local:4000/v1/models -H "Authorization: Bearer sk-1234" | jq '.data[].id'
 ```
 
 For canonical endpoint references, see:
@@ -37,9 +37,17 @@ For canonical endpoint references, see:
 
 ## API Endpoints
 
-Use the in-cluster Service DNS (replaces legacy `llama-rpc-api`).
+The recommended way to access LLMs is through the **LiteLLM Unified Proxy**. It provides a single entry point and abstracts the tiered architecture.
 
-### Cluster-Internal Access
+### Recommended (Unified Proxy)
+
+| Endpoint | Auth | Notes |
+| :--- | :--- | :--- |
+| `http://litellm.llama-box-system.svc.cluster.local:4000/v1` | `sk-1234` | Entry point for all tiers |
+
+### Direct Tier Access (In-Cluster)
+
+If you need to bypass the proxy, use the tier-specific Services:
 
 ```bash
 # Eco Tier

@@ -1,12 +1,12 @@
 ---
 title: "Hybrid Laptop Workflow"
-summary: "Guide for switching a development laptop between 'Cluster Worker' and 'Local Master' modes."
-updated: 2025-11-20
+summary: "Guide for switching a development laptop (e.g., Qualcomm Snapdragon X Elite) between 'Cluster Worker' and 'Local Master' modes."
+updated: 2026-01-26
 ---
 
 # Hybrid Laptop Workflow
 
-This guide describes how to use a high-spec laptop (e.g., 32GB+ RAM) in a dual-role capacity within the Fluxibri ecosystem.
+This guide describes how to use a high-spec laptop (e.g., 32GB+ RAM, Snapdragon X Elite/Adreno GPU) in a dual-role capacity within the Fluxibri ecosystem.
 
 ## The Concept
 
@@ -18,50 +18,59 @@ A developer laptop often needs to serve two distinct purposes:
 ## Modes Explained
 
 ### Mode A: Cluster Worker
-*   **State:** `k3s-agent` service is **RUNNING**.
-*   **Stack:** Docker Compose stack is **STOPPED** to free ports (8080, 9000, 11434) and resources.
-*   **Role:** The laptop appears as a node in `kubectl get nodes` on the master.
-*   **Workload:** Runs pods scheduled by the KubeAI operator (e.g., vLLM, embeddings).
+
+* **State:** `k3s-agent` service is **RUNNING**.
+* **Stack:** Local Docker Compose stack is **STOPPED** to free resources.
+* **Role:** The laptop appears as a node in `kubectl get nodes` (e.g., `laptop-worker`).
+* **Workload:** Runs `llama-box-worker` pods using RPC for Distributed inference or standalone models on the Adreno GPU.
+* **GPU:** Adreno GPU is managed by the `qualcomm-device-plugin` for cluster-wide allocation.
 
 ### Mode B: Local Master
-*   **State:** `k3s-agent` service is **STOPPED**.
-*   **Stack:** Docker Compose stack is **RUNNING** (Profile: `dev` or `single`).
-*   **Role:** The laptop is a standalone island.
-*   **Workload:** Runs `orchestrator`, `api_server`, `redis`, and local `ollama` instances directly via Docker.
+
+* **State:** `k3s-agent` service is **STOPPED**.
+* **Stack:** Docker Compose stack is **RUNNING**.
+* **Role:** The laptop is a standalone island.
+* **Workload:** Runs `llama-box` (Server), `open-webui`, and potentially a lightweight `litellm` instance directly via Docker or individual binaries.
+* **Ports:** Internal services on Port 8080 (llama-box) and Port 4000 (LiteLLM).
 
 ## Switching Modes
 
-We provide a utility script to toggle between these states elegantly.
+We provide `make` targets and scripts to toggle between these states.
 
 ### To Enable Local Dev Mode (Disconnect from Cluster)
+
 ```bash
-./scripts/dev/toggle_mode.sh local
+# Stop k3s agent
+sudo systemctl stop k3s-agent
+
+# Start local stack (example using llama.cpp)
+./scripts/ops/start-local-llm.sh
 ```
-*   Stops `k3s-agent`.
-*   Starts the local Docker Compose stack (Core + Ollama + WebUI).
-*   Verifies local endpoints.
 
 ### To Enable Worker Mode (Join Cluster)
+
 ```bash
-./scripts/dev/toggle_mode.sh worker
+# Stop any local LLM processes
+./scripts/ops/stop-local-llm.sh
+
+# Start k3s agent
+sudo systemctl start k3s-agent
 ```
-*   Stops the local Docker Compose stack.
-*   Starts `k3s-agent`.
-*   Verifies connection to the cluster master.
 
 ## Configuration
 
 ### Local Stack Profile
+
 The local stack uses a "lowered" profile suitable for 32GB RAM:
-*   **Models:** `[Model]:0.5b` (Micro), `[Model]:7b` (Small).
-*   **Embeddings:** `all-MiniLM-L6-v2` (Quantized).
-*   **UI:** Open WebUI (localhost:3000).
-*   **Excluded:** Heavy vLLM instances, monitoring stack (Prometheus/Grafana), automation (n8n).
+
+* **Models:** `fluxibri-micro` (0.5b CPU) or `fluxibri-small` (7b GPU).
+* **UI:** Open WebUI (localhost:3000).
 
 ### K3s Agent Config
-Ensure your `/etc/systemd/system/k3s-agent.service.env` (or similar) is configured to point to your master node IP.
+
+Ensure your `/etc/rancher/k3s/config.yaml` is configured with the cluster token and the master node endpoint (`server: https://<master-ip>:6443`).
 
 ## Troubleshooting
 
-*   **Port Conflicts:** If `toggle_mode.sh` fails, check for lingering processes on ports 8080, 9000, or 11434.
-*   **VPN:** Worker mode requires VPN/LAN access to the master node. Local mode does not.
+* **Port Conflicts:** Check for lingering processes on port 8080 (llama-box) or 4000 (LiteLLM).
+* **GPU Visibility:** Verify hardware visibility with `qualcomm-device-plugin` logs if worker mode is active but GPU resources aren't showing in `kubectl describe node`.

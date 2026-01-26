@@ -50,7 +50,7 @@ spec:
               - key: kubernetes.io/hostname
                 operator: NotIn
                 values:
-                - laptop-worker
+                - codeai-thinkpad-t14s-gen-6
 
       terminationGracePeriodSeconds: 30
 

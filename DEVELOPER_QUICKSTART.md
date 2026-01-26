@@ -39,15 +39,18 @@ make -C deploy/k3s deploy-llama-eco
 
 ## Inference Model Fleet
 
-Fluxibri multi-tier model architecture allows you to target different services based on your task complexity and energy budget:
+The recommended way to access the model fleet is via the **LiteLLM Unified Proxy**. This proxy provides a single OpenAI-compatible entry point and manages routing between tiers.
 
-| Tier | Service DNS | Port | Use Case |
+| Tier | Model Name | Entry Point | Best For... |
 | :--- | :--- | :--- | :--- |
-| **Eco** | `llama-box-api-eco` | 8080 | Classification, simple extraction (0.5B) |
-| **Performance** | `llama-box-api-performance` | 8080 | Vision, fast standard logic (7B-VL) |
-| **Distributed** | `llama-box-api-distributed` | 8080 | Sharded deep reasoning (32B) |
+| **Unified** | (All models) | `litellm:4000` | **Recommended for all apps** |
+| **Eco** | `fluxibri-micro` | `litellm:4000` | Classification, simple extraction (0.5B) |
+| **Performance** | `fluxibri-small` | `litellm:4000` | Vision, fast standard logic (7B-VL) |
+| **Distributed** | `fluxibri-big` | `litellm:4000` | Sharded deep reasoning (32B) |
 
-For complete documentation on choosing a tier, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-to/dev/LLM_API_USAGE.md).
+**Authentication:** Use `Authorization: Bearer sk-1234`.
+
+For complete documentation, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-to/dev/LLM_API_USAGE.md).
 
 ## Prerequisites
 

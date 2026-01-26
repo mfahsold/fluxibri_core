@@ -58,7 +58,11 @@ cluster:
       arch: "amd64"
       user: "<YOUR_USER>"
       role: "worker"
-    # Add more nodes as needed
+    - name: "laptop-worker"
+      ip: "192.168.178.50"
+      arch: "arm64"
+      user: "codeai"
+      role: "worker"
 
   # DNS/Service mesh (K3s defaults)
   clusterDomain: "cluster.local"

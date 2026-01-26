@@ -14,6 +14,7 @@ resources:
   - server-performance.yaml
   - server-distributed.yaml
   - worker.yaml
+  - worker-qualcomm.yaml
   - services.yaml
   - ingress.yaml
   - lb-service.yaml
@@ -34,6 +35,10 @@ patches:
     target:
       kind: DaemonSet
       name: llama-box-worker
+  - path: patches/common-tolerations.yaml
+    target:
+      kind: DaemonSet
+      name: llama-box-worker-qualcomm
   # Qwen 2.5 32B RPC Model Update
   - path: patches/qwen-32b.yaml
     target:

@@ -1,0 +1,53 @@
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: qualcomm-device-plugin
+  namespace: kube-system
+  labels:
+    app: qualcomm-device-plugin
+spec:
+  selector:
+    matchLabels:
+      name: qualcomm-device-plugin-ds
+  template:
+    metadata:
+      labels:
+        name: qualcomm-device-plugin-ds
+    spec:
+      # Only run on nodes with Qualcomm GPU hardware
+      nodeSelector:
+        fluxibri.ai/gpu-type: qualcomm-adreno
+
+      tolerations:
+      - operator: Exists
+        effect: NoSchedule
+      - operator: Exists
+        effect: NoExecute
+
+      priorityClassName: system-node-critical
+
+      hostNetwork: true
+
+      containers:
+      - name: qualcomm-device-plugin-ctr
+        image: registry.registry.svc.cluster.local:5000/qualcomm-device-plugin:latest
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          privileged: true
+
+        volumeMounts:
+        - name: device-plugin
+          mountPath: /var/lib/kubelet/device-plugins
+        - name: dev
+          mountPath: /dev
+
+      volumes:
+      - name: device-plugin
+        hostPath:
+          path: /var/lib/kubelet/device-plugins
+          type: Directory
+      - name: dev
+        hostPath:
+          path: /dev
+          type: Directory

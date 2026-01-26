@@ -54,17 +54,15 @@ Fundamental cluster services and infrastructure.
 
 ### `llama-box/`
 The LLM inference stack (migrated from EXO to llama.cpp, January 2026).
-- **`server.yaml`**: llama.cpp Server Deployment (OpenAI-compatible API)
+- **`litellm.yaml`**: Unified LiteLLM Proxy (Port 4000) - **ENTRY POINT**
+- **`server-eco.yaml`**: Eco Tier Deployment (0.5B CPU logic)
+- **`server-performance.yaml`**: Performance Tier Deployment (7B-VL Vision)
+- **`server-distributed.yaml`**: Distributed Tier Coordinator (32B High Reasoning)
 - **`worker.yaml`**: llama.cpp Worker DaemonSet (RPC tensor workers)
 - **`services.yaml`**: ClusterIP and NodePort services
 - **`ingress.yaml`**: Traefik Ingress for external access
-- **`patches/`**: Hardware-specific patches (AMD ROCm, tolerations)
+- **`patches/`**: Hardware-specific patches (AMD ROCm, Qualcom Adreno, tolerations)
 - **`MIGRATION.md`**: Complete migration documentation
-
-### `exo/` (Archived)
-Old EXO deployments (MLX-only since v0.3.0, incompatible with our cluster).
-- Archived for reference
-- See `llama-box/MIGRATION.md` for migration details
 
 ### `apps/`
 User-facing applications and tools.
@@ -91,9 +89,10 @@ Old manifest backups.
 
 ## 🎯 GPU Support
 
-This cluster has two GPUs:
+This cluster supports heterogeneous GPUs:
 - **AMD RX 7900 XTX** on `gpu-worker-amd` (resource: `amd.com/gpu`)
 - **NVIDIA Jetson** on `jetson-worker` (resource: `nvidia.com/gpu`)
+- **Qualcomm Adreno** on `laptop-worker` (resource: `qualcomm.com/gpu`)
 
 ```bash
 # Deploy GPU device plugins
@@ -134,9 +133,11 @@ make health           # Run health checks
 make status           # Show cluster status
 ```
 
-**Dashboards:**
-- Grafana: http://grafana.fluxibri.lan
-- Prometheus: http://prometheus.fluxibri.lan
-- Open WebUI: http://openwebui.fluxibri.lan
+**Common Endpoints:**
+
+- **LiteLLM Unified API**: [http://litellm.fluxibri.lan](http://litellm.fluxibri.lan) (Port 4000)
+- **Grafana**: [http://grafana.fluxibri.lan](http://grafana.fluxibri.lan)
+- **Prometheus**: [http://prometheus.fluxibri.lan](http://prometheus.fluxibri.lan)
+- **Open WebUI**: [http://openwebui.fluxibri.lan](http://openwebui.fluxibri.lan)
 
 See [CLUSTER_STATE.md](./CLUSTER_STATE.md) for more details.

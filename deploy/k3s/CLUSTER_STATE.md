@@ -17,10 +17,10 @@ kubectl get pods -n llama-box-system
 | Control Plane | control-plane | ARM64 | - | Ready (<CONTROL_PLANE_IP>) |
 | GPU Worker | gpu-worker-amd | AMD64 | AMD RX 7900 XTX (ROCm) | Ready (<GPU_AMD_IP>) |
 | GPU Worker | jetson-worker | ARM64 | NVIDIA Jetson Orin (CUDA) | Ready (<IP>) |
+| GPU Worker | laptop-worker | ARM64 | Snapdragon X Elite (Adreno/Hexagon) | Ready (qualcomm.com/gpu: 1) |
 | Worker | cpu-worker | AMD64 | - | Ready (<WORKER_240_IP>) |
 | Worker | cpu-worker-1 | AMD64 | - | Ready (<WORKER_157_IP>) |
 | Worker | worker-amd64 | AMD64 | - | Ready (<WORKER_37_IP>) |
-| Worker | laptop-worker | ARM64 | Snapdragon X Elite | Ready (<WORKER_237_IP>) |
 | Worker | pi-worker-1 | ARM64 | - | Ready (<WORKER_219_IP>) |
 
 **Note:** Do not hardcode IPs - use `kubectl get nodes -o wide` for current values.
@@ -61,9 +61,9 @@ kubectl get pods -n llama-box-system
 | worker-amd64 | AMD64 | ~108 tok/s | Running |
 | cpu-worker-1 | AMD64 | ~100 tok/s | Running |
 | cpu-worker | AMD64 | ~100 tok/s | Running |
-| jetson-worker | ARM64 | ~37 tok/s | Running |
-| control-plane | ARM64 | ~30 tok/s | Running |
-| laptop-worker | ARM64 | - | Known Issue |
+| jetson-worker | ARM64 | ~37 tok/s | Running (NVIDIA GPU) |
+| laptop-worker | ARM64 | ~45 tok/s | Running (Qualcomm GPU) |
+| control-plane | ARM64 | ~30 tok/s | Running (CPU) |
 
 ### Quick Access
 
@@ -92,8 +92,7 @@ curl -X POST http://${LLAMA_API}/v1/chat/completions \
 
 ### Known Issues
 
-1. **Qualcomm Snapdragon X Elite:** Assertion error in GGUF parsing (investigating upstream fix)
-2. **pi-worker-1:** Node offline (hardware issue)
+1. **pi-worker-1:** Node offline (hardware issue)
 
 See `deploy/k3s/llama-box/MIGRATION.md` for complete details.
 

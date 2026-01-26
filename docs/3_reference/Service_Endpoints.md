@@ -47,6 +47,7 @@ done
 
 | Context | Endpoint | Notes |
 | :--- | :--- | :--- |
+| **Unified Entry Point** | `litellm.llama-box-system.svc.cluster.local:4000` | **Recommended proxy for all apps** |
 | **Eco Tier** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | 0.5B CPU Model |
 | **Performance Tier** | `llama-box-api-performance.llama-box-system.svc.cluster.local:8080` | 7B-VL Vision Model |
 | **Distributed Tier** | `llama-box-api-distributed.llama-box-system.svc.cluster.local:8080` | 32B Reasoning Model |
@@ -59,16 +60,16 @@ done
 
 - Health: `GET /health`
 - Models: `GET /v1/models`
-- Chat: `POST /v1/chat/completions`
+- Chat: `POST /v1/chat/completions` (via Proxy or direct Tier)
 
 **Go/Python usage:**
 
 ```python
-# Targeting the Performance (Vision) tier
+# Targeting the Unified Proxy (Recommended)
 from openai import OpenAI
 client = OpenAI(
-    base_url="http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080/v1",
-    api_key="not-needed"
+    base_url="http://litellm.llama-box-system.svc.cluster.local:4000/v1",
+    api_key="sk-1234"
 )
 ```
 

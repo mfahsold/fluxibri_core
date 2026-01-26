@@ -88,6 +88,10 @@ spec:
       serviceAccountName: mcp-fetch
       securityContext:
         fsGroup: 1000
+      tolerations:
+      - key: "gpu"
+        operator: "Exists"
+        effect: "NoSchedule"
       nodeSelector:
         fluxibri.ai/registry-ready: "true"
       affinity:

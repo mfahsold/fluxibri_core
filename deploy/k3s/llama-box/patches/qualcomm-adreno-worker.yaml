@@ -1,0 +1,40 @@
+# =============================================================================
+# LLaMA Box Worker Patch - Qualcomm Adreno (Snapdragon X Elite)
+# =============================================================================
+# Targets nodes with Qualcomm Adreno GPU / Hexagon NPU
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: llama-box-worker
+  namespace: llama-box-system
+spec:
+  template:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/gpu-type
+                operator: In
+                values:
+                - qualcomm-adreno
+      containers:
+      - name: llama-box-worker
+        # Use the multi-arch RPC image
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc
+        resources:
+          limits:
+            qualcomm.com/gpu: "1"
+            cpu: "8"
+            memory: "16Gi"
+          requests:
+            qualcomm.com/gpu: "1"
+            cpu: "2"
+            memory: "4Gi"
+        env:
+          - name: LLAMA_ARG_THREADS
+            value: "8"
+          - name: LLAMA_ARG_RPC_SERVER_PORT
+            value: "50052"

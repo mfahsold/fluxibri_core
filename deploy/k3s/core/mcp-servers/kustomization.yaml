@@ -13,6 +13,7 @@ resources:
   - mcp-git-deployment.yaml
   - mcp-sqlite.yaml
   - mcp-router.yaml
+  - mcp-searxng.yaml
 
 labels:
   - pairs:

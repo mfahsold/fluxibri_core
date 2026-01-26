@@ -1,102 +1,57 @@
 ---
 title: "Port Configuration - Quick Reference"
-summary: Port assignments to avoid conflicts (Open WebUI on 3000, Grafana on 3001)
-updated: 2025-10-28
+summary: Port assignments to avoid conflicts (Open WebUI on 3000, LiteLLM on 4000)
+updated: 2026-01-26
 ---
 
 # Port Configuration - Quick Reference
 
-**Issue**: Open WebUI already running on port 3000
-**Solution**: Grafana runs on port 3001 instead
+This reference lists the standardized port assignments for the Fluxibri cluster and local development environments.
 
 ---
 
-## 📋 **Port Assignments**
+## 📋 **Cluster Port Assignments (In-Cluster DNS)**
+
+| Service          | Port  | URL (Cluster DNS)                               | Notes               |
+| ---------------- | ----- | ----------------------------------------------- | ------------------- |
+| **LiteLLM**      | 4000  | `litellm.llama-box-system.svc.cluster.local`    | **Main AI Entry**   |
+| **llama-box**    | 8080  | `llama-box-api-distributed.llama-box-system`    | Tiered LLM Backend  |
+| **Open WebUI**   | 8080  | `open-webui.pxltshirt.svc.cluster.local`        | Internal Port       |
+| **Grafana**      | 3000  | `grafana.monitoring.svc.cluster.local`          | Container Port      |
+| **Prometheus**   | 9090  | `prometheus.monitoring.svc.cluster.local`       | Metrics backend     |
+| **Registry**     | 5000  | `registry.registry.svc.cluster.local`           | Internal Registry   |
+
+---
+
+## 🌐 **External Access (NodePort / Ingress)**
+
+| Service          | NodePort | Port | Canonical URL                      |
+| ---------------- | -------- | ---- | ---------------------------------- |
+| **LiteLLM**      | 34000    | 4000 | <http://litellm.fluxibri.lan>      |
+| **Grafana**      | 30001    | 3001 | <http://grafana.fluxibri.lan>      |
+| **Registry**     | 30500    | 5000 | <http://registry.fluxibri.lan:5000>|
+| **Open WebUI**   | 30080    | 80   | <http://openwebui.fluxibri.lan>    |
+
+---
+
+## 💻 **Local Development (localhost)**
 
 | Service          | Port  | URL                      | Notes             |
 | ---------------- | ----- | ------------------------ | ----------------- |
-| **Open WebUI**   | 3000  | <http://localhost:3000>  | Already running   |
-| **Grafana**      | 3001  | <http://localhost:3001>  | Warp-Core metrics |
-| **Prometheus**   | 9090  | <http://localhost:9090>  | Metrics backend   |
-| **Orchestrator** | 9000  | -                        | gRPC (no web UI)  |
-| **Retriever**    | 9001  | -                        | gRPC (no web UI)  |
-| **API Server**   | 8100  | <http://localhost:8100>  | Fluxibri REST API |
-| **ollama**       | 8080  | <http://localhost:8080>  | LLM backend       |
-| **Ollama**       | 11434 | <http://localhost:11434> | LLM backend       |
-| **Redis**        | 6379  | -                        | Cache/queue       |
-| **Embed Server** | 8125  | -                        | Embedding service |
-| **Registry**     | 5000  | <http://localhost:5000>  | Docker registry   |
-
----
-
-## 🚀 **Updated Commands**
-
-### **Grafana Dashboard Import**
-
-```bash
-# Script now uses port 3001 by default
-bash scripts/grafana_import_dashboard.sh
-
-# Or set custom port
-export GRAFANA_URL=http://localhost:3001
-bash scripts/grafana_import_dashboard.sh
-```
-
-### **Access Grafana**
-
-```bash
-# Open in browser
-xdg-open http://localhost:3001
-
-# Or manually: http://localhost:3001
-# Login: admin / admin
-```
-
-### **Docker Compose Configuration**
-
-Add to `deploy/compose/docker-compose.yml`:
-
-```yaml
-  grafana:
-    image: grafana/grafana:latest
-    container_name: fluxibri-grafana
-    ports:
-      - "3001:3000"  # Host:Container (3001 to avoid Open WebUI on 3000)
-    environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-    volumes:
-      - grafana-data:/var/lib/grafana
-    restart: unless-stopped
-```
+| **Open WebUI**   | 3000  | <http://localhost:3000>  | Development Port  |
+| **LiteLLM**      | 4000  | <http://localhost:4000>  | Local Proxy       |
+| **llama-box**    | 8080  | <http://localhost:8080>  | Local LLM         |
+| **Grafana**      | 3001  | <http://localhost:3001>  | Avoids 3000 clash |
+| **SearXNG**      | 8888  | <http://localhost:8888>  | Search UI         |
 
 ---
 
 ## ✅ **Verification**
 
 ```bash
-# Check which services are running
-sudo netstat -tlnp | grep -E ':(3000|3001|9090|8100)'
-
-# Expected output:
-# tcp  0.0.0.0:3000  0.0.0.0:*  LISTEN  <pid>/open-webui
-# tcp  0.0.0.0:3001  0.0.0.0:*  LISTEN  <pid>/grafana
-# tcp  0.0.0.0:9090  0.0.0.0:*  LISTEN  <pid>/prometheus
-# tcp  0.0.0.0:8100  0.0.0.0:*  LISTEN  <pid>/api_server
+# Check local port usage
+sudo ss -tlnp | grep -E ':(3000|4000|8080|3001)'
 ```
-
----
-
-## 🔧 **Troubleshooting**
-
-### **Problem: Port 3001 also in use**
-
-**Check**:
-
-```bash
-sudo lsof -i :3001
-```
-
-**Solution**:
 
 ```bash
 # Use different port (e.g., 3002)
