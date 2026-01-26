@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core — keep this in root"
-updated: 2026-01-13
+updated: 2026-01-26
 ---
 
 # Changelog
@@ -13,6 +13,28 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## 2026-01-26 — Data Sync Performance and Reliability Improvements
+
+### Fixed
+
+- **Critical**: Fixed kubectl exec flag parsing in `fluxibri-sync.sh` by adding wrapper script with `--` separator
+  - Resolves `error: unknown flag: --partial` when using rsync over kubectl exec
+  - Wrapper properly separates kubectl flags from rsync server flags
+- **Performance**: Added `--no-compress` flag for large media files (video, images already compressed)
+  - Significantly faster transfers for MXF, MP4, PNG, and other compressed media formats
+- **Reliability**: Added `--inplace` and `--partial` to default rsync options for resumable large file transfers
+  - Interrupted transfers can now be resumed automatically
+- **Control**: Added `--bwlimit` option for bandwidth limiting to prevent network saturation
+
+### Changed
+
+- Updated default rsync options from `-avzP` to `-avP --inplace` with conditional compression
+- Enhanced [CANONICAL_DEPLOYMENT.md](docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md) with:
+  - Performance tuning examples for large media datasets
+  - Resumable transfer documentation
+  - Troubleshooting section for large media transfers
+  - Best practices for 20GB+ datasets
 
 ## 2026-01-25 — llama.cpp Distributed Inference Stabilization
 
