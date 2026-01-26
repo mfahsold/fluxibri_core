@@ -29,10 +29,23 @@ spec:
         app.kubernetes.io/name: llama-box
         app.kubernetes.io/component: worker
     spec:
-      hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
-      nodeSelector:
-        fluxibri.ai/gpu-type: qualcomm-adreno
+      # Explicit whitelist for the inference cluster (excludes control-plane and Thinkpad workstation)
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - codeai-worker-amd64
+                - codeai-esprimo-q958
+                - codeaijetson-desktop
+                - codeai-fluxibriserver
+                - raspillm8850
+                - pi-worker-1
+      # nodeSelector:
+      #   fluxibri.ai/gpu-type: qualcomm-adreno
       tolerations:
       - key: gpu
         operator: Exists
