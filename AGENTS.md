@@ -389,15 +389,23 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 ```yaml
 Agents:
  - GitHub Copilot (VSCode)
+ - Claude CLI (via CCR Gateway)
  - Claude / Anthropic API (Cline extension)
  - OpenAI Codex (Cursor, etc.)
  - Continue.dev
  - Any MCP-compatible client
 
-Configuration: Single router URL for all agents
-Backend: Official Anthropic MCP servers
-Authentication: None (internal cluster, trusted network)
-Scaling: Independent per-server (each runs in own pods)
+Configuration: 
+ - CCR (Claude Code Router): http://claude.fluxibri.lan
+ - MCP Servers: Direct stdio (kubectl exec)
+Backend: 
+ - Official Anthropic MCP servers
+ - CCR Gateway for model selection (Cluster/Cloud)
+Authentication:
+ - CCR: x-api-key (fluxibri-ccr-token)
+ - MCP: Kubernetes RBAC (via kubectl)
+Scaling: Independent per-service
+```
 
 * *Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `COPILOT_INSTRUCTIONS.md` (GitHub Copilot) and `CLAUDE_INSTRUCTIONS.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/Claude_Router_Setup.md`.
 ```

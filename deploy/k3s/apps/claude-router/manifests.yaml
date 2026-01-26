@@ -21,13 +21,18 @@ spec:
       containers:
         - name: router
           image: registry.registry.svc.cluster.local:5000/claude-router:latest
+          env:
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "3456"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
           ports:
-            - containerPort: 8100
+            - containerPort: 3456
           volumeMounts:
             - name: config
               mountPath: /home/node/.claude-code-router/config.json
@@ -55,7 +60,7 @@ spec:
   ports:
     - protocol: TCP
       port: 8100
-      targetPort: 8100
+      targetPort: 3456
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -65,6 +70,9 @@ metadata:
 data:
   config.json: |
     {
+      "APIKEY": "fluxibri-ccr-token",
+      "HOST": "0.0.0.0",
+      "PORT": 3456,
       "LOG": true,
       "LOG_LEVEL": "info",
       "API_TIMEOUT_MS": 600000,
@@ -75,8 +83,12 @@ data:
           "api_base_url": "https://api.anthropic.com/v1/messages",
           "models": [
             "claude-3-5-sonnet-latest",
+            "claude-3-5-sonnet-20241022",
             "claude-3-5-haiku-latest",
-            "claude-3-opus-latest"
+            "claude-3-opus-latest",
+            "claude-3-7-sonnet-latest",
+            "claude-4-sonnet-latest",
+            "claude-4-opus-latest"
           ]
         },
         {
@@ -108,9 +120,8 @@ data:
       ],
       "Router": {
         "default": "anthropic,claude-3-5-sonnet-latest",
-        "think": "fluxibri,kimi-k2-thinking",
-        "coding": "anthropic,claude-3-5-sonnet-latest",
-        "local": "fluxibri,fluxibri-big"
+        "think": "fluxibri,together-kimi-k2",
+        "background": "fluxibri,together-ministral-14b"
       }
     }
 ---
