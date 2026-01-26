@@ -58,9 +58,16 @@ spec:
               - key: node-role.kubernetes.io/control-plane
                 operator: DoesNotExist
       nodeSelector:
-        kubernetes.io/arch: amd64
+        # Allow both architectures as image is multi-arch
+        # kubernetes.io/arch: amd64
       tolerations:
       - key: gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: amd.com/gpu
         operator: Exists
         effect: NoSchedule
       containers:

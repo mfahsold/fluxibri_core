@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - monitoring-namespace.yaml
   - llama-box-namespace.yaml
+  - fluxibri-apps-namespace.yaml

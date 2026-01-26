@@ -19,6 +19,7 @@ resources:
   - ingress.yaml
   - lb-service.yaml
   - litellm.yaml
+  - together-secret.yaml
   - keda.yaml
 
 # Common labels for all resources

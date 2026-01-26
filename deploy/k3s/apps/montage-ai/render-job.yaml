@@ -28,6 +28,16 @@ spec:
               matchExpressions:
               - key: amd.com/gpu
                 operator: Exists
+      tolerations:
+      - key: gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: amd.com/gpu
+        operator: Exists
+        effect: NoSchedule
       
       initContainers:
       - name: wait-for-nfs-ready

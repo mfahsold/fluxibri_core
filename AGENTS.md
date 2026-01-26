@@ -659,6 +659,15 @@ kubectl get pods -A
 
 ### Standard Deployment Pattern (DRY)
 
+**🚨 CRITICAL:** Always use the `fluxibri` CLI for building and deploying new services.
+
+```bash
+# Canonical way to deploy (builds multi-arch + pushes + applies manifests)
+fluxibri deploy <service-name>
+
+# Manual bypass is STRICTLY PROHIBITED unless debugging the CLI itself.
+```
+
 ```bash
 # All deployments use Kustomize (no raw kubectl apply)
 kubectl apply -k ./deploy/k3s/core/
@@ -669,9 +678,6 @@ kubectl apply -k ./deploy/k3s/llama-box/
 make deploy-core
 make deploy-apps
 make deploy-llama-box
-
-# Canonical way to create a new service:
-./scripts/generate/new-app.sh <service-name>
 ```
 
 ### Building Images (Multi-Arch, SOTA)

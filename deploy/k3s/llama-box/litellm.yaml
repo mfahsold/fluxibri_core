@@ -11,6 +11,22 @@ data:
           model: openai/distributed
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
+      - model_name: together-llama-3.3-70b
+        litellm_params:
+          model: together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: together-deepseek-v3
+        litellm_params:
+          model: together_ai/deepseek-ai/DeepSeek-V3
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: together-kimi-k2
+        litellm_params:
+          model: together_ai/moonshotai/Kimi-K2-Thinking
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: together-ministral-14b
+        litellm_params:
+          model: together_ai/mistralai/Ministral-3-14B-Instruct-2512
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
       - model_name: fluxibri-model
         litellm_params:
           model: openai/distributed
@@ -60,6 +76,18 @@ spec:
               memory: 512Mi
           ports:
             - containerPort: 4000
+          env:
+            - name: TOGETHER_AI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: together-api-key
+                  key: api-key
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anthropic-api-key
+                  key: api-key
+                  optional: true
           volumeMounts:
             - name: config
               mountPath: /app/config.yaml

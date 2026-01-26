@@ -8,3 +8,4 @@ resources:
   - search
   - comfyui
   - montage-ai
+  - claude-router
