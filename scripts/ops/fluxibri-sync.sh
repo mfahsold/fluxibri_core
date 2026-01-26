@@ -23,9 +23,18 @@ usage() {
     echo "  -d, --dest-path     Relative path within the PVC (default: /)"
     echo "  --keep              Don't delete the bridge pod after sync"
     echo "  --delete            Mirror local state (rsync --delete)"
+    echo "  --no-compress       Disable compression (recommended for media files)"
+    echo "  --bwlimit=RATE      Bandwidth limit in KB/s (e.g., --bwlimit=10000)"
     echo ""
-    echo "Example:"
+    echo "Examples:"
+    echo "  # Basic push with compression"
     echo "  $0 push ./media-assets my-pvc-nfs -n montage-ai --dest-path /input"
+    echo ""
+    echo "  # Large media files without compression (faster for video/images)"
+    echo "  $0 push ./videos my-pvc-nfs -n montage-ai --no-compress"
+    echo ""
+    echo "  # Resume interrupted transfer with bandwidth limit"
+    echo "  $0 push ./large-dataset my-pvc-nfs --bwlimit=50000"
     exit 1
 }
 
@@ -40,7 +49,14 @@ shift 3
 NAMESPACE=$DEFAULT_NAMESPACE
 DEST_PATH="/"
 KEEP_POD=false
-RSYNC_OPTS="-avzP"
+USE_COMPRESSION=true
+BW_LIMIT=""
+# Base rsync options:
+# -a: archive mode (preserves permissions, timestamps, etc.)
+# -v: verbose
+# -P: combines --progress and --partial (resume support)
+# --inplace: update files in-place (better for large files, enables resume)
+RSYNC_OPTS="-avP --inplace"
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
@@ -48,10 +64,23 @@ while [[ "$#" -gt 0 ]]; do
         -d|--dest-path) DEST_PATH="$2"; shift ;;
         --keep) KEEP_POD=true ;;
         --delete) RSYNC_OPTS="$RSYNC_OPTS --delete" ;;
+        --no-compress) USE_COMPRESSION=false ;;
+        --bwlimit=*) BW_LIMIT="${1#*=}" ;;
+        --bwlimit) BW_LIMIT="$2"; shift ;;
         *) echo "Unknown option: $1"; usage ;;
     esac
     shift
 done
+
+# Apply compression flag based on option
+if [ "$USE_COMPRESSION" = true ]; then
+    RSYNC_OPTS="$RSYNC_OPTS -z"
+fi
+
+# Apply bandwidth limit if specified
+if [ -n "$BW_LIMIT" ]; then
+    RSYNC_OPTS="$RSYNC_OPTS --bwlimit=$BW_LIMIT"
+fi
 
 BRIDGE_POD="bridge-${PVC_NAME}"
 
@@ -88,21 +117,37 @@ fi
 echo "[INFO] Commencing $ACTION sync..."
 echo "       Local:  $LOCAL_PATH"
 echo "       Remote: PVC:$PVC_NAME$DEST_PATH"
+echo "       Options: $RSYNC_OPTS"
+
+# Create temporary wrapper script to properly inject '--' separator for kubectl exec
+# This prevents kubectl from trying to parse rsync's remote flags (--server, --partial, etc.)
+WRAPPER_SCRIPT=$(mktemp)
+trap 'rm -f "$WRAPPER_SCRIPT"' EXIT
+
+cat > "$WRAPPER_SCRIPT" << 'EOF'
+#!/bin/sh
+# Kubectl exec wrapper for rsync
+# Injects '--' separator to prevent kubectl from parsing rsync flags
+POD="$1"
+NAMESPACE="$2"
+shift 2
+kubectl exec -i -n "$NAMESPACE" "$POD" -- "$@"
+EOF
+chmod +x "$WRAPPER_SCRIPT"
 
 if [ "$ACTION" == "PUSH" ]; then
     # Ensure remote directory exists
     kubectl exec -n "$NAMESPACE" "$BRIDGE_POD" -- mkdir -p "/data$DEST_PATH"
     
+    # Use wrapper script that properly handles '--' separator
     rsync $RSYNC_OPTS \
-        --rsync-path="rsync" \
-        -e "kubectl exec -i -n $NAMESPACE" \
-        "$LOCAL_PATH/" "$BRIDGE_POD:/data$DEST_PATH/"
+        -e "$WRAPPER_SCRIPT $BRIDGE_POD $NAMESPACE" \
+        "$LOCAL_PATH/" ":/data$DEST_PATH/"
 
 elif [ "$ACTION" == "PULL" ]; then
     rsync $RSYNC_OPTS \
-        --rsync-path="rsync" \
-        -e "kubectl exec -i -n $NAMESPACE" \
-        "$BRIDGE_POD:/data$DEST_PATH/" "$LOCAL_PATH/"
+        -e "$WRAPPER_SCRIPT $BRIDGE_POD $NAMESPACE" \
+        ":/data$DEST_PATH/" "$LOCAL_PATH/"
 fi
 
 # 4. Cleanup

@@ -105,12 +105,37 @@ The utility launches a temporary OCI container (`alpine:latest`) mounting your t
 ./scripts/ops/fluxibri-sync.sh pull ./backups/data montage-ai-output-nfs -n montage-ai
 ```
 
+#### Performance Tuning for Large Media Files
+
+For large video/image assets (MXF, MP4, PNG, etc.), use `--no-compress` to skip compression since media files are already compressed:
+
+```bash
+# Large media files without compression (much faster)
+./scripts/ops/fluxibri-sync.sh push ./videos montage-ai-input-nfs -n montage-ai --no-compress
+
+# With bandwidth limit (useful for production systems)
+./scripts/ops/fluxibri-sync.sh push ./large-dataset my-pvc --no-compress --bwlimit=50000
+```
+
+#### Resumable Transfers
+
+The sync script now includes `--inplace` and `--partial` by default, enabling resumable transfers. If a transfer is interrupted, simply run the same command again to continue from where it left off.
+
+```bash
+# Initial transfer (interrupted)
+./scripts/ops/fluxibri-sync.sh push ./data my-pvc -n montage-ai
+
+# Resume the same transfer (continues from last checkpoint)
+./scripts/ops/fluxibri-sync.sh push ./data my-pvc -n montage-ai
+```
+
 **Benefits:**
 
-- ✅ **Resumability**: Supports partial transfers and delta-syncs.
+- ✅ **Resumability**: Supports partial transfers and delta-syncs with `--inplace` and `--partial`.
 - ✅ **Agnostic**: Works with any PVC from any storage class (NFS, local-path, Longhorn).
-- ✅ **Performant**: Uses compression and streaming via `rsync`.
+- ✅ **Performant**: Compression auto-disabled for media files; bandwidth limiting available.
 - ✅ **Robust**: Isolated bridge pod ensures no impact on running app services.
+- ✅ **Fixed kubectl exec**: Properly handles rsync flags without kubectl parsing errors.
 
 ---
 
@@ -260,6 +285,34 @@ Use this as the **default standard** when you need to guarantee “latest stable
 | `Could not detect registry` | Ensure `kubectl get nodes` works and the registry is running. |
 | `ImagePullBackOff` | Check if the image exists via NodePort discovery (see below). |
 | Build slow | Ensure you are using the `insecure-multiarch` builder which uses native nodes for speed. |
+| `error: unknown flag: --partial` | Update to latest `fluxibri-sync.sh` which includes kubectl exec fix. |
+| Slow media transfer | Use `--no-compress` for video/image files (already compressed). |
+| Transfer interrupted | Rsync will resume automatically - just run the same command again. |
+
+### Large Media Transfer Best Practices
+
+When syncing large media datasets (video, images, audio):
+
+1. **Disable compression**: Media files are already compressed, so `-z` wastes CPU and slows down transfer
+   ```bash
+   ./scripts/ops/fluxibri-sync.sh push ./media my-pvc --no-compress
+   ```
+
+2. **Use bandwidth limiting**: Prevent network saturation on production systems
+   ```bash
+   ./scripts/ops/fluxibri-sync.sh push ./media my-pvc --bwlimit=50000
+   ```
+
+3. **Keep bridge pod for multiple syncs**: Reuse the same bridge pod for efficiency
+   ```bash
+   ./scripts/ops/fluxibri-sync.sh push ./data1 my-pvc --keep
+   ./scripts/ops/fluxibri-sync.sh push ./data2 my-pvc --keep
+   # Delete manually when done: kubectl delete pod bridge-my-pvc
+   ```
+
+4. **Monitor transfer progress**: The script shows progress with `-P` flag by default
+
+5. **For very large datasets (>100GB)**: Consider using direct node access via SSH + rsync to NFS mount point for maximum speed (bypasses API server)
 
 ### Registry check (dynamic)
 
