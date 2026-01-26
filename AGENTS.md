@@ -853,24 +853,25 @@ memory: 32Gi
 ### Registry Configuration (Single Source)
 
 * *HTTP Registry (January 2026):**
- - **External Access:** `registry.registry.svc.cluster.local:5000` (NodePort, HTTP only)
- - **Internal Access:** `registry.registry.svc.cluster.local:5000` (ClusterIP, for pod image pulls)
+
+ - **Internal Access:** `registry.registry.svc.cluster.local:5000` (ClusterIP: `10.43.173.243`)
+ - **External Access:** `192.168.1.12:30500` (NodePort)
  - **Namespace:** `registry`
  - **Authentication:** None (trusted LAN)
- - **TLS:** Disabled (plain HTTP for simplicity)
+ - **TLS:** Disabled (Internal HTTP mirror)
 
 ```yaml
 # deploy/k3s/core/system/registries.yaml (canonical config)
 mirrors:
-"registry.registry.svc.cluster.local:5000":    # ClusterIP for internal pulls
-endpoint:
- - "http://registry.registry.svc.cluster.local:5000"
-"registry.registry.svc.cluster.local:5000":    # NodePort for external access
-endpoint:
- - "http://registry.registry.svc.cluster.local:5000"
-"localhost:5000":       # Port-forward access
-endpoint:
- - "http://registry.registry.svc.cluster.local:5000"
+  "registry.registry.svc.cluster.local:5000":    # Canonical DNS
+    endpoint:
+      - "http://10.43.173.243:5000"
+  "192.168.1.12:30500":                          # External NodePort
+    endpoint:
+      - "http://10.43.173.243:5000"
+  "localhost:5000":                             # Local dev access
+    endpoint:
+      - "http://10.43.173.243:5000"
 ```
 
 ### Image Reference Pattern (DRY)
