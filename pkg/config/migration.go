@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // MigrationHelper assists with migrating from direct viper access to structured configuration
@@ -228,7 +228,7 @@ redisHost := accessors.RedisHost()
 
 ## Migration Steps
 
-1. Add import: ` + "`github.com/<user>/fluxibri_core/pkg/config`" + `
+1. Add import: ` + "`github.com/mfahsold/fluxibri_core/pkg/config`" + `
 2. Get accessors: ` + "`accessors := config.GetConfigAccessors()`" + `
 3. Replace direct calls with accessor methods
 4. Test configuration changes work correctly

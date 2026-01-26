@@ -11,8 +11,8 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/redis/go-redis/v9"
 )
 

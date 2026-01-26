@@ -72,6 +72,9 @@ service Orchestrator {
   // stack. It does not fall back to other backends. This is intended for clients
   // that specifically require the distributed backend.
   rpc AskLLMD(QueryRequest) returns (QueryResponse);
+
+  // SetEnergyMode updates the cluster-wide energy profile (eco/performance).
+  rpc SetEnergyMode(SetEnergyModeRequest) returns (SetEnergyModeReply);
 }
 
 // User decision for Stage 2 web research (reuses session_id from Stage 1)

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 )
 
 func buildTestStore(t *testing.T) (*warpstore.Store, []float32) {

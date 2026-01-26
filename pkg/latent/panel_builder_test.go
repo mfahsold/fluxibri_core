@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 )
 
 func TestPanelBuilderUsesWarpStore(t *testing.T) {

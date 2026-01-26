@@ -240,7 +240,7 @@ const file_proto_fluxibri_honeybadger_honey_proto_rawDesc = "" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok2\xbd\x01\n" +
 	"\x0fHoneyNegotiator\x12F\n" +
 	"\tSubmitBid\x12\x19.fluxibri.honeybadger.Bid\x1a\x1e.fluxibri.honeybadger.Decision\x12b\n" +
-	"\fUpdateBudget\x12).fluxibri.honeybadger.UpdateBudgetRequest\x1a'.fluxibri.honeybadger.UpdateBudgetReplyBLZJgithub.com/<user>/fluxibri_core/proto/fluxibri/honeybadger;honeybadgerpbb\x06proto3"
+	"\fUpdateBudget\x12).fluxibri.honeybadger.UpdateBudgetRequest\x1a'.fluxibri.honeybadger.UpdateBudgetReplyBJZHgithub.com/mfahsold/fluxibri_core/proto/fluxibri/honeybadger;honeybadgerpbb\x06proto3"
 
 var (
 	file_proto_fluxibri_honeybadger_honey_proto_rawDescOnce sync.Once

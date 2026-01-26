@@ -17,7 +17,7 @@ func TestQuickUpGuidance(t *testing.T) {
 	bin := "./bin/fluxibri_test_bin"
 	// Build using module import path to avoid relative path issues when running
 	// tests from inside the package directory.
-	build := exec.Command("go", "build", "-o", bin, "github.com/<user>/fluxibri_core/cmd/fluxibri")
+	build := exec.Command("go", "build", "-o", bin, "github.com/mfahsold/fluxibri_core/cmd/fluxibri")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("failed to build fluxibri binary: %v\n%s", err, string(out))
 	}

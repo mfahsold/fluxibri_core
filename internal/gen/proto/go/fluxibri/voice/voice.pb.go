@@ -1739,7 +1739,7 @@ const file_proto_fluxibri_voice_voice_proto_rawDesc = "" +
 	"\x10SynthesizeStream\x12'.fluxibri.voice.SynthesizeSpeechRequest\x1a\x1a.fluxibri.voice.AudioChunk0\x01\x12L\n" +
 	"\n" +
 	"WakeEvents\x12!.fluxibri.voice.WakeEventsRequest\x1a\x19.fluxibri.voice.WakeEvent0\x01\x12L\n" +
-	"\x0fNegotiateWebRTC\x12\x1b.fluxibri.voice.WebRTCOffer\x1a\x1c.fluxibri.voice.WebRTCAnswerB@Z>github.com/<user>/fluxibri_core/proto/fluxibri/voice;voicepbb\x06proto3"
+	"\x0fNegotiateWebRTC\x12\x1b.fluxibri.voice.WebRTCOffer\x1a\x1c.fluxibri.voice.WebRTCAnswerB>Z<github.com/mfahsold/fluxibri_core/proto/fluxibri/voice;voicepbb\x06proto3"
 
 var (
 	file_proto_fluxibri_voice_voice_proto_rawDescOnce sync.Once

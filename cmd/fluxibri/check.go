@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/spf13/viper"
 	"golang.org/x/term"
 )

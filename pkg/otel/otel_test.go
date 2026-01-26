@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 // Ensure StartFromEnv returns a shutdown function under default env.

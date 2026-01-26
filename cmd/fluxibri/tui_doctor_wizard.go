@@ -16,8 +16,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	builderpkg "github.com/<user>/fluxibri_core/pkg/builder"
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type dstep struct {

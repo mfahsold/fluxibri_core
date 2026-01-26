@@ -31,8 +31,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/warpstore"
-	"github.com/<user>/fluxibri_core/pkg/warpstore/compress"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore/compress"
 	"github.com/redis/go-redis/v9"
 )
 

@@ -9,7 +9,7 @@ package webrtc
 import (
 	"testing"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestNewIngestStub(t *testing.T) {

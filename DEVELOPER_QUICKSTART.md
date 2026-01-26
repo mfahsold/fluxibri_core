@@ -13,19 +13,31 @@ Quick guide for new developers to get started with the Fluxibri stack.
 ## TL;DR - Deploy Any Service
 
 ```bash
-# One command to build, push, and deploy any service
-./scripts/deploy.sh <service> [variant]
+# SOTA 2026: The unified way using the fluxibri CLI
+fluxibri deploy <service> [--variant <variant>]
 
 # Examples:
-./scripts/deploy.sh birefnet cpu      # Build + push BiRefNet CPU
-./scripts/deploy.sh llama-cpp         # Build + push llama.cpp
-./scripts/deploy.sh pxltshirt        # Build + push + deploy Example Application
+fluxibri deploy birefnet --variant cpu
+fluxibri deploy llama-cpp
+fluxibri deploy pxltshirt
 
-# Via Makefile:
-make deploy SERVICE=birefnet VARIANT=cpu
+# (Legacy scripts still available if needed)
+# ./scripts/deploy.sh <service> [variant]
 ```
 
-The deploy script auto-detects the registry endpoint from your cluster.
+The CLI auto-detects the registry endpoint from your cluster.
+
+---
+
+## TL;DR - Discovery & Status
+
+```bash
+# 🔍 Find where your services are running
+fluxibri cluster services
+
+# 🩺 Check cluster health
+fluxibri cluster status
+```
 
 ---
 
@@ -314,6 +326,44 @@ response = client.chat.completions.create(
 
 print(response.choices[0].message.content)
 ```
+
+---
+
+## Energy Management & Autonomous Steering (SOTA 2026)
+
+Fluxibri uses **Kepler** power metrics and an autonomous **Energy Steering** controller to balance performance and sustainability.
+
+### 🍃 Autonomous Mode (Default)
+
+The `energy-scheduler` service automatically toggles the cluster between **Eco** and **Performance** modes based on live power telemetry.
+
+- **Eco Mode**: Prioritizes low-power nodes (RPi, Esprimo) and throttles heavy reasoning tiers.
+- **Performance Mode**: Activates high-power GPU nodes (Thinkpad, workers) for sub-second inference.
+
+### 🕹️ Manual Control (Override)
+
+You can manually override the autonomous steering using the Fluxibri CLI:
+
+```bash
+# Set cluster to Eco mode (Save power)
+fluxibri energy set eco
+
+# Set cluster to Performance mode (Maximum speed)
+fluxibri energy set performance
+```
+
+### 📊 Monitoring Power
+
+Check live energy metrics and steering status:
+
+```bash
+# View current energy state in the dashboard
+fluxibri monitor
+
+# Check energy scheduler logs
+kubectl logs -f deployment/energy-scheduler
+```
+
 
 ### Build llama.cpp Images
 

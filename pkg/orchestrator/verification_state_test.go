@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"testing"
 
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/spf13/viper"
 )
 

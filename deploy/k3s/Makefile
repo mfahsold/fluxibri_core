@@ -96,7 +96,7 @@ deploy-watch: ## Deploy a service and provide a single-stream observable (use SE
 # ==============================================================================
 
 deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
-	@echo "${GREEN}[1/5] Deploying core networking...${RESET}"
+	@echo "${GREEN}[1/6] Deploying core networking...${RESET}"
 	@# In NO_DEPLOY / dry-run mode we must be tolerant of placeholder hostnames (e.g. <CONTROL_PLANE_IP>)
 	@if [ "$(NO_DEPLOY)" = "1" ] || [ -n "$(DRY_RUN)" ]; then \
 		echo "  ${YELLOW}NO_DEPLOY/DRY_RUN: building networking but skipping placeholder-laden Ingress rules${RESET}"; \
@@ -104,15 +104,19 @@ deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	else \
 		$(KUBECTL) apply -f ./core/networking/ || true; \
 	fi
-	@echo "${GREEN}[2/5] Deploying storage...${RESET}"
+	@echo "${GREEN}[2/6] Deploying storage...${RESET}"
 	@$(KUSTOMIZE) ./core/storage/ || true
-	@echo "${GREEN}[3/5] Deploying monitoring...${RESET}"
+	@echo "${GREEN}[3/6] Deploying monitoring...${RESET}"
 	@# Use a safe kustomize builder that tolerates missing optional assets (workspace / dry-run safe)
 	@python3 ./scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
-	@echo "${GREEN}[4/5] Deploying traefik...${RESET}"
+	@echo "${GREEN}[4/6] Deploying traefik...${RESET}"
 	@$(KUBECTL) apply -f ./core/traefik/ || true
-	@echo "${GREEN}[5/5] Deploying DNS resilience...${RESET}"
+	@echo "${GREEN}[5/6] Deploying DNS resilience...${RESET}"
 	@$(KUBECTL) kustomize ./core/networking/dns-resilience/ | $(KUBECTL) apply -f - || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
+	@echo "${GREEN}[6/6] Deploying energy steering...${RESET}"
+	@$(KUBECTL) kustomize ./core/networking/dns-resilience/ | $(KUBECTL) apply -f - || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
+	@echo "${GREEN}[6/6] Deploying energy steering...${RESET}"
+	@$(KUBECTL) kustomize ./core/energy/ | $(KUBECTL) apply -f - || true
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
 
 deploy-apps: ## Deploy all applications via unified kustomization

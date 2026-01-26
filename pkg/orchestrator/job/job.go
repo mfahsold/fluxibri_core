@@ -5,7 +5,7 @@
 
 package job
 
-import "github.com/<user>/fluxibri_core/pkg/workerutil"
+import "github.com/mfahsold/fluxibri_core/pkg/workerutil"
 
 // Job represents a generation task to be processed by a worker.
 type Job struct {

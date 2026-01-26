@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/latent"
+	"github.com/mfahsold/fluxibri_core/pkg/latent"
 )
 
 // BenchmarkONNXRuntime benchmarks the ONNX Runtime backend

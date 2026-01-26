@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 type entry struct {

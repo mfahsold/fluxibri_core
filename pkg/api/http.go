@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	orchestratorpb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	v1 "github.com/<user>/fluxibri_core/pkg/api/v1"
-	"github.com/<user>/fluxibri_core/pkg/config"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	v1 "github.com/mfahsold/fluxibri_core/pkg/api/v1"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"

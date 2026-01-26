@@ -161,6 +161,17 @@ curl -X POST http://<node-ip>:30080/v1/chat/completions \
   -d "{\"model\":\"<model-id>\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello!\"}]}"
 ```
 
+## Automated Discovery (SOTA 2026)
+
+The easiest way to find all currently reachable service endpoints is using the `fluxibri` CLI:
+
+```bash
+# Discover all external Ingress and NodePort URLs
+fluxibri cluster services
+```
+
+This dynamically queries the cluster and presents a unified table of reachable URLs.
+
 ---
 
 ## Related Documentation
@@ -171,4 +182,4 @@ curl -X POST http://<node-ip>:30080/v1/chat/completions \
 
 ---
 
-*Last updated: 2026-01-20*
+*Last updated: 2026-01-26*

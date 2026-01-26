@@ -42,7 +42,7 @@ The `codeai-thinkpad-t14s-gen-6` node now runs the specialized **Qualcomm Adreno
 
 ## Strategy Roadmap: Phase 2 - Operational Intelligence
 
-1.  **Autonomous Energy Steering**: Transition to real-time budget-based profiling (Kepler integration).
-2.  **Zero-Trust Hardening**: Restrict inter-namespace traffic.
-3.  **Mesh Resilience**: netbird integration for distributed RPC reliability.
-4.  **Full GitOps**: Transition from `make deploy` to Tekton-driven reconciliation.
+1.  **Autonomous Energy Steering**: ✅ **IMPLEMENTED** - Real-time budget-based profiling via `energy-scheduler` service.
+2.  **Zero-Trust Hardening**: ⏳ Pending - Restrict inter-namespace traffic.
+3.  **Mesh Resilience**: ⏳ Pending - netbird integration for distributed RPC reliability.
+4.  **Full GitOps**: 🔄 In Progress - Moving towards Tekton-driven reconciliation.

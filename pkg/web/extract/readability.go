@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	htmlparser "golang.org/x/net/html"
 )
 

@@ -19,13 +19,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 
-	"github.com/<user>/fluxibri_core/pkg/gguf"
-	"github.com/<user>/fluxibri_core/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/pkg/gguf"
+	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
 )
 
 type Model struct {

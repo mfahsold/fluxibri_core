@@ -23,8 +23,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
-	"github.com/<user>/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 const (

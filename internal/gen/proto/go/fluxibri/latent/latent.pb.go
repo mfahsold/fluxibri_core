@@ -338,7 +338,7 @@ const file_proto_fluxibri_latent_latent_proto_rawDesc = "" +
 	"\x05trace\x18\x03 \x03(\x02R\x05trace\x12#\n" +
 	"\revidence_note\x18\x04 \x01(\tR\fevidenceNote2Z\n" +
 	"\x0eLatentReasoner\x12H\n" +
-	"\x06Reason\x12\x1e.fluxibri.latent.LatentRequest\x1a\x1c.fluxibri.latent.LatentReply\"\x00B@Z>github.com/<user>/fluxibri_core/proto/fluxibri/latent;latentb\x06proto3"
+	"\x06Reason\x12\x1e.fluxibri.latent.LatentRequest\x1a\x1c.fluxibri.latent.LatentReply\"\x00B>Z<github.com/mfahsold/fluxibri_core/proto/fluxibri/latent;latentb\x06proto3"
 
 var (
 	file_proto_fluxibri_latent_latent_proto_rawDescOnce sync.Once

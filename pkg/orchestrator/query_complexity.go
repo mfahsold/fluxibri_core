@@ -17,8 +17,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/<user>/fluxibri_core/pkg/energy"
-	"github.com/<user>/fluxibri_core/pkg/queryanalysis"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
+	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 )
 
 // NOTE: TierType and related methods are defined in tier.go

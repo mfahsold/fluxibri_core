@@ -585,23 +585,20 @@ kubectl scale deployment mcp-router --replicas=2
 
 ### Quick Reference
 
-> **⚡ Fast Commands:** See [`docs/2_how-to/dev/DX_Quick_Reference.md`](docs/2_how-to/dev/DX_Quick_Reference.md) for copy-paste kubectl/deploy/build patterns.
+> **⚡ Fast Commands:** Use the **`fluxibri`** CLI (unified Go binary) for all cluster operations.
 
 ```bash
 # Full deployment (production)
-cd deploy/k3s && make deploy
+fluxibri deploy --all
 
-# Quick deployment (core only)
-make quick-deploy
+# Service discovery
+fluxibri cluster services
 
-# Health check
-make health
+# Cluster health
+fluxibri cluster status
 
-# View status
-make status
-
-# Restart service
-make restart-llama-box
+# Energy steering
+fluxibri energy set [eco|performance]
 ```
 
 ### Kubectl Remote Access (Canonical DX Pattern)
@@ -1326,10 +1323,11 @@ make health
 
 Following the successful stabilization of the distributed inference stack, the project moves towards autonomous and resilient operations.
 
-### 1. ⚡ Automated Energy Steering
+### 1. ⚡ Automated Energy Steering (DONE)
 - **Goal**: Transition from passive monitoring to active workload steering based on Kepler energy metrics.
-- **Implementation**: Controller to scale down high-reasoning tiers (32B) during peak grid load or low renewable availability.
-- **Priority**: High
+- **Implementation**: `energy-scheduler` controller implemented (Go). Monitors Kepler/Prometheus and acts via Orchestrator `SetEnergyMode` gRPC.
+- **Manual Control**: `fluxibri energy set [eco|performance]`
+- **Status**: ✅ Active
 
 ### 2. 🌐 resilient Mesh Networking (Netbird)
 - **Goal**: Abstract heterogeneous network topologies (LAN/Wi-Fi/Cloud) into a single encrypted peer-to-peer overlay.

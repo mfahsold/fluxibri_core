@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )

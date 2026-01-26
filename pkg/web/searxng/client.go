@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // ClientConfig holds configuration for SearxNG client

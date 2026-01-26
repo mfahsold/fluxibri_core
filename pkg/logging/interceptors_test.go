@@ -8,7 +8,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"google.golang.org/grpc"
 )
 

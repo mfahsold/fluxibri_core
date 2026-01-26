@@ -10,8 +10,8 @@ import (
 	"io"
 	"time"
 
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 
 	"runtime/trace"
 )

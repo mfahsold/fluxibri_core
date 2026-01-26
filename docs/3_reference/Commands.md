@@ -1,265 +1,116 @@
 ---
 title: "Fluxibri Command Reference"
-updated: 2026-01-09
+summary: "Consolidated reference for all fluxibri CLI commands"
+updated: 2026-01-26
 ---
 
 # Fluxibri Command Reference
 
-*A single hummingbird's guide to all commands.*
-
 This document is the **single source of truth** for all Fluxibri CLI
-commands. Use this as your reference instead of scattered examples
-across other documentation.
+commands.
 
-# # Command Patterns
+## Command Patterns
 
 Choose the right command pattern for your situation:
 
-  ------------------------------------------------------------------------------------
-  Pattern                   When to Use                   Example
-  ------------------------- ----------------------------- ----------------------------
-  `./fluxibri`              Built binary available        `./fluxibri up`
+| Pattern | When to Use | Example |
+| :--- | :--- | :--- |
+| `fluxibri` | Binary available in PATH | `fluxibri deploy` |
+| `go run ./cmd/fluxibri` | Development (no binary) | `go run ./cmd/fluxibri cluster status` |
 
-  `go run ./cmd/fluxibri`   Development, no binary        `go run ./cmd/fluxibri up`
+---
 
-  `fluxibri`                Binary in PATH                `fluxibri up`
-  ------------------------------------------------------------------------------------
+## Deployment Commands
 
-# # Core Commands
+### `fluxibri deploy`
 
-# ## Getting Started
+Unified deployment command that handles building multi-arch images, pushing to the cluster registry, and applying Kustomize manifests.
 
-# ### `fluxibri up` - Start Everything
+```bash
+# Build, push, and deploy a service
+fluxibri deploy <service-name>
 
-**Most Common Command** - Launches the complete Fluxibri stack with TUI.
+# Build and push ONLY
+fluxibri deploy <service-name> --build
 
-``` bash
-# Basic usage - interactive TUI
-./fluxibri up
+# Deploy ONLY (skip build/push)
+fluxibri deploy <service-name> --apply
 
-# Non-interactive for scripts/CI
-./fluxibri up --non-interactive
-
-# Quick start (assumes prerequisites met)
-./fluxibri up --quick
-
-# With preflight checks only
-./fluxibri up --preflight-only
+# Specify a variant (e.g., rocm for AMD GPUs)
+fluxibri deploy llama-cpp --variant rocm
 ```
 
-**What it does:** - Checks prerequisites (Go, Docker, ports) - Downloads
-missing models - Starts Redis, orchestrator, workers, and services -
-Opens interactive TUI for management
+### `fluxibri undeploy`
 
-**Common issues:** - Port conflicts → Set `REDIS_PORT=6380` in `.env` -
-Missing models → Run `./fluxibri model env` first - Docker issues → Run
-`./fluxibri check --strict`
+Removes a service from the cluster using its kustomization manifests.
 
-# ### `fluxibri down` - Stop Everything
-
-``` bash
-./fluxibri down
+```bash
+# Remove a service from the cluster
+fluxibri undeploy <service-name>
 ```
 
-Stops all running services and cleans up containers.
+---
 
-# ## Development Workflow
+## Cluster Operations
 
-# ### `fluxibri devstack` - Development Stack
+### `fluxibri cluster services`
 
-For active development with live reloading:
+Discover reachable URLs for services running in the cluster (Ingress hosts and NodePort IPs).
 
-``` bash
-# Build and start development stack
-./fluxibri devstack --build
+```bash
+# List all discovered service URLs
+fluxibri cluster services
 
-# Start without rebuilding
-./fluxibri devstack
+# Filter by service name
+fluxibri cluster services llama-box
 ```
 
-**Difference from `up`:** Development mode with hot reloading and
-verbose logging.
+### `fluxibri cluster status`
 
-# ### `fluxibri build` - Build Artifacts
+Provides a high-level summary of the cluster health, including node status and critical pod availability.
 
-Builds Docker images and binaries:
-
-``` bash
-# Build everything
-./fluxibri build
-
-# Build specific target
-./fluxibri build --target worker_small
+```bash
+# Show cluster status summary
+fluxibri cluster status
 ```
 
-# ## Management Commands
+---
 
-# ### `fluxibri check` - System Health
+## Energy Management
 
-``` bash
-# Basic health check
-./fluxibri check
+### `fluxibri energy set`
 
-# Strict validation (prerequisites)
-./fluxibri check --strict
+Manually override the cluster's energy steering mode. Requires a running `orchestrator` service.
 
-# Specific component
-./fluxibri check redis
+```bash
+# Set mode to eco (efficiency)
+fluxibri energy set eco
+
+# Set mode to performance (speed)
+fluxibri energy set performance
+
+# Dry run mode
+fluxibri energy set performance --dry-run
 ```
 
-# ### `fluxibri logs` - View Logs
+---
 
-``` bash
-# All service logs (interactive TUI)
-./fluxibri logs
+## Infrastructure Commands (Legacy/Internal)
 
-# TUI with specific service pre-filtered
-./fluxibri logs --filter retriever
+### `make` (deploy/k3s)
 
-# Stream to stdout for scripting/grep
-./fluxibri logs --plain --filter orchestrator
+The `Makefile` in `deploy/k3s` remains the primary tool for core infrastructure deployment.
+
+```bash
+cd deploy/k3s
+make deploy-core    # Deploy essential services
+make health         # Comprehensive cluster diagnosis
 ```
 
-# ### `fluxibri monitor` - System Monitor
+---
 
-``` bash
-./fluxibri monitor
-```
+## Related Documentation
 
-Real-time system metrics and health monitoring.
-
-# ## Model Management
-
-# ### `fluxibri model` - Model Operations
-
-``` bash
-# Check model environment
-./fluxibri model env
-
-# Download missing models
-./fluxibri model env --download
-
-# List available models
-./fluxibri model list
-```
-
-# ## Configuration
-
-# ### `fluxibri config` - Configuration Management
-
-``` bash
-# Edit configuration
-./fluxibri config
-
-# Validate configuration
-./fluxibri config --validate
-
-# Show current config
-./fluxibri config --show
-```
-
-# ## Advanced Commands
-
-# ### `fluxibri doctor` - Diagnose Issues
-
-``` bash
-./fluxibri doctor
-```
-
-Automated diagnosis and fix suggestions for common problems.
-
-# ### `fluxibri api` - API Server
-
-``` bash
-# Start API server
-./fluxibri api server
-
-# API client operations
-./fluxibri api health
-```
-
-# # Command Line Options
-
-# ## Global Flags
-
-  Flag        Description         Example
-  ----------- ------------------- ----------------------------
-  `-v`        Verbose output      `./fluxibri up -v`
-  `--trace`   Maximum verbosity   `./fluxibri build --trace`
-  `--help`    Show help           `./fluxibri up --help`
-
-# ## Mode Selection
-
-  ------------------------------------------------------------------------------------------
-  Flag                  Description                      Example
-  --------------------- -------------------------------- -----------------------------------
-  `--non-interactive`   Disable TUI                      `./fluxibri up --non-interactive`
-
-  `--quick`             Skip preflight checks            `./fluxibri up --quick`
-
-  `--preflight-only`    Only run checks                  `./fluxibri up --preflight-only`
-  ------------------------------------------------------------------------------------------
-
-# ## Role Selection (Multi-node)
-
-  --------------------------------------------------------------------------------------------------------------------
-  Flag                    Description                      Example
-  ----------------------- -------------------------------- -----------------------------------------------------------
-  `--role controller`     Run controller services          `./fluxibri up --role controller`
-
-  `--role workers`        Run worker services              `./fluxibri up --role workers`
-
-  `--controller <host>`   Specify controller host          `./fluxibri up --role workers --controller <CONTROLLER_IP>`
-  --------------------------------------------------------------------------------------------------------------------
-
-# # Environment Variables
-
-Key variables that affect command behavior:
-
-  Variable                    Default      Description
-  --------------------------- ------------ ---------------------------
-  `FLUXIBRI_NONINTERACTIVE`   `0`          Set to `1` to disable TUI
-  `REDIS_PORT`                `6379`       Redis port
-  `MODEL_CACHE`               `./models`   Model storage directory
-  `LOG_LEVEL`                 `info`       Logging level
-
-# # Quick Reference
-
-# ## Daily Development
-
-``` bash
-./fluxibri up --non-interactive    # Start stack
-./fluxibri logs                    # Check logs
-./fluxibri down                    # Stop stack
-```
-
-# ## First Time Setup
-
-``` bash
-./fluxibri check --strict         # Verify prerequisites
-./fluxibri model env --download   # Get models
-./fluxibri up                     # Start with TUI
-```
-
-# ## Troubleshooting
-
-``` bash
-./fluxibri doctor                 # Diagnose issues
-./fluxibri check --strict         # Validate setup
-./fluxibri logs --plain           # Monitor logs from the shell
-```
-
-# # Related Documentation
-
--   **[Setup Decision Tree](../guides/Setup_Decision_Tree.md)** - Choose
-    the right setup approach
--   **[Troubleshooting
-    Guide](../guides/Troubleshooting_Consolidated.md)** - Common issues
-    and solutions
--   **[Environment Variables](../../3_reference/Environment_Variables_Complete.md)** - Complete
-    environment reference
-
-------------------------------------------------------------------------
-
-*This command reference is the single source of truth. If you find
-conflicting information elsewhere, this document takes precedence.*
+- **[Developer Quickstart](../../DEVELOPER_QUICKSTART.md)** - Get cluster running today
+- **[AGENTS.md](../../AGENTS.md)** - Architecture and philosophy
+- **[Service Endpoints](Service_Endpoints.md)** - Canonical ports and IPs

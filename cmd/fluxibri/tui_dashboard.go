@@ -22,10 +22,10 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 
-	"github.com/<user>/fluxibri_core/cmd/fluxibri/commands"
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/warpstore"
+	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/warpstore"
 )
 
 type dashboard struct {

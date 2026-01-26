@@ -25,8 +25,8 @@ import (
 	ptypkg "github.com/creack/pty"
 	"github.com/spf13/viper"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/workspace"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 )
 
 type logMsg string

@@ -62,7 +62,7 @@ package embedding
 import (
 	"strings"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/viper"
 )
 

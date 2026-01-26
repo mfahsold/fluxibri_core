@@ -19,8 +19,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // OllamaClient provides a client interface to the Ollama inference service.

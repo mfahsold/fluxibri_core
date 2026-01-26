@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestSlugify(t *testing.T) {

@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
-	"github.com/<user>/fluxibri_core/pkg/metrics"
-	fluxredis "github.com/<user>/fluxibri_core/pkg/redis"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	fluxredis "github.com/mfahsold/fluxibri_core/pkg/redis"
 	redislib "github.com/redis/go-redis/v9"
 
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 const sessionMemoryKeyPrefix = "session:ctx:"

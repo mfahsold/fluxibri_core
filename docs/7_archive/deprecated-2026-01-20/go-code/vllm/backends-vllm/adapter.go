@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/backends"
+	"github.com/mfahsold/fluxibri_core/pkg/backends"
 )
 
 func init() {

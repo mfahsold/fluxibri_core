@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // TestE2E_LocalAI_DirectGeneration tests direct LocalAI generation through the orchestrator.

@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	builderpkg "github.com/<user>/fluxibri_core/pkg/builder"
-	"github.com/<user>/fluxibri_core/pkg/config"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -34,7 +34,7 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 	}
 	repoURL := viper.GetString("REPO_URL")
 	if repoURL == "" {
-		repoURL = "https://github.com/<user>/fluxibri_core.git"
+		repoURL = "https://github.com/mfahsold/fluxibri_core.git"
 	}
 	if u, err := url.Parse(repoURL); err != nil || u.Scheme == "" || u.Host == "" || strings.ContainsAny(repoURL, ";&|$`") {
 		if err == nil {

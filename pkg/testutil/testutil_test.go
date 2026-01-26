@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/testutil"
+	"github.com/mfahsold/fluxibri_core/pkg/testutil"
 )
 
 func TestRunOnly(t *testing.T) {

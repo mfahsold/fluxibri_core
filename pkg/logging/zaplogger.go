@@ -16,7 +16,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	"golang.org/x/term"
 
-	"github.com/<user>/fluxibri_core/pkg/otel"
+	"github.com/mfahsold/fluxibri_core/pkg/otel"
 	"github.com/spf13/viper"
 )
 

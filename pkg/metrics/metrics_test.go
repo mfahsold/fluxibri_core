@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/testhelpers"
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/testhelpers"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestStartExportsMetrics(t *testing.T) {

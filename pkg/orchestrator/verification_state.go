@@ -12,10 +12,10 @@ import (
 	"strings"
 	"sync"
 
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	"github.com/<user>/fluxibri_core/pkg/energy"
-	"github.com/<user>/fluxibri_core/pkg/logging"
-	"github.com/<user>/fluxibri_core/pkg/metrics"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/spf13/viper"
 )
 

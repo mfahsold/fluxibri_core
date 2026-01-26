@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/<user>/fluxibri_core/pkg/llm_service"
+	"github.com/mfahsold/fluxibri_core/pkg/llm_service"
 	"github.com/spf13/viper"
 )
 

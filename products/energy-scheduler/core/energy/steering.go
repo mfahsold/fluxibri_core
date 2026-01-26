@@ -8,7 +8,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // SteeringController manages cluster state based on energy signals
@@ -16,6 +16,7 @@ type SteeringController struct {
 	telemetry  *Telemetry
 	calculator *BudgetCalculator
 	stopChan   chan struct{}
+	onAction   func(mode string)
 }
 
 // NewSteeringController creates a new energy steering controller
@@ -28,6 +29,11 @@ func NewSteeringController(telemetry *Telemetry, calculator *BudgetCalculator) *
 		calculator: calculator,
 		stopChan:   make(chan struct{}),
 	}
+}
+
+// SetActionCallback sets a function to be called when an energy mode change is advised
+func (s *SteeringController) SetActionCallback(fn func(string)) {
+	s.onAction = fn
 }
 
 // Start runs the steering control loop
@@ -59,15 +65,25 @@ func (s *SteeringController) step() {
 	budget := s.calculator.CalculateAvailablePower(&status)
 	actual := status.ClusterPowerWatts
 
-	// Log steering advice
+	// Log steering advice and execute actions
 	if actual > budget {
 		excess := actual - budget
 		logging.Logger.Sugar().Warnf("ENERGY EXCEEDED: Cluster using %.2fW but budget is only %.2fW (Excess: %.2fW). ADVICE: Scale down non-critical workloads.",
 			actual, budget, excess)
-	} else if actual < budget*0.5 {
+
+		if s.onAction != nil {
+			logging.Logger.Sugar().Info("AUTONOMOUS STEERING: Switching to ECO mode due to power exceedance")
+			s.onAction("eco")
+		}
+	} else if actual < budget*0.6 { // Slightly higher threshold than 0.5 to provide stability
 		headroom := budget - actual
 		logging.Logger.Sugar().Infof("ENERGY HEADROOM: Cluster using %.2fW with budget of %.2fW (Headroom: %.2fW). ADVICE: Good time for batch jobs or high-performance models.",
 			actual, budget, headroom)
+
+		if s.onAction != nil {
+			logging.Logger.Sugar().Info("AUTONOMOUS STEERING: Switching to PERFORMANCE mode due to high energy headroom")
+			s.onAction("performance")
+		}
 	} else {
 		logging.Logger.Sugar().Infof("ENERGY BALANCED: Cluster using %.2fW within budget of %.2fW.", actual, budget)
 	}

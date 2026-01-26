@@ -12,7 +12,7 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-	"github.com/<user>/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 )

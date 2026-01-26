@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 )

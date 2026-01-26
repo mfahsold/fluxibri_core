@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestDefaultTimeoutConfig(t *testing.T) {

@@ -21,8 +21,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Orchestrator_Ask_FullMethodName     = "/fluxibri.orchestrator.Orchestrator/Ask"
-	Orchestrator_AskLLMD_FullMethodName = "/fluxibri.orchestrator.Orchestrator/AskLLMD"
+	Orchestrator_Ask_FullMethodName           = "/fluxibri.orchestrator.Orchestrator/Ask"
+	Orchestrator_AskLLMD_FullMethodName       = "/fluxibri.orchestrator.Orchestrator/AskLLMD"
+	Orchestrator_SetEnergyMode_FullMethodName = "/fluxibri.orchestrator.Orchestrator/SetEnergyMode"
 )
 
 // OrchestratorClient is the client API for Orchestrator service.
@@ -38,6 +39,8 @@ type OrchestratorClient interface {
 	// stack. It does not fall back to other backends. This is intended for clients
 	// that specifically require the distributed backend.
 	AskLLMD(ctx context.Context, in *QueryRequest, opts ...grpc.CallOption) (*QueryResponse, error)
+	// SetEnergyMode updates the cluster-wide energy profile (eco/performance).
+	SetEnergyMode(ctx context.Context, in *SetEnergyModeRequest, opts ...grpc.CallOption) (*SetEnergyModeReply, error)
 }
 
 type orchestratorClient struct {
@@ -68,6 +71,16 @@ func (c *orchestratorClient) AskLLMD(ctx context.Context, in *QueryRequest, opts
 	return out, nil
 }
 
+func (c *orchestratorClient) SetEnergyMode(ctx context.Context, in *SetEnergyModeRequest, opts ...grpc.CallOption) (*SetEnergyModeReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetEnergyModeReply)
+	err := c.cc.Invoke(ctx, Orchestrator_SetEnergyMode_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OrchestratorServer is the server API for Orchestrator service.
 // All implementations must embed UnimplementedOrchestratorServer
 // for forward compatibility.
@@ -81,6 +94,8 @@ type OrchestratorServer interface {
 	// stack. It does not fall back to other backends. This is intended for clients
 	// that specifically require the distributed backend.
 	AskLLMD(context.Context, *QueryRequest) (*QueryResponse, error)
+	// SetEnergyMode updates the cluster-wide energy profile (eco/performance).
+	SetEnergyMode(context.Context, *SetEnergyModeRequest) (*SetEnergyModeReply, error)
 	mustEmbedUnimplementedOrchestratorServer()
 }
 
@@ -96,6 +111,9 @@ func (UnimplementedOrchestratorServer) Ask(context.Context, *QueryRequest) (*Que
 }
 func (UnimplementedOrchestratorServer) AskLLMD(context.Context, *QueryRequest) (*QueryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AskLLMD not implemented")
+}
+func (UnimplementedOrchestratorServer) SetEnergyMode(context.Context, *SetEnergyModeRequest) (*SetEnergyModeReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetEnergyMode not implemented")
 }
 func (UnimplementedOrchestratorServer) mustEmbedUnimplementedOrchestratorServer() {}
 func (UnimplementedOrchestratorServer) testEmbeddedByValue()                      {}
@@ -154,6 +172,24 @@ func _Orchestrator_AskLLMD_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Orchestrator_SetEnergyMode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetEnergyModeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrchestratorServer).SetEnergyMode(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Orchestrator_SetEnergyMode_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrchestratorServer).SetEnergyMode(ctx, req.(*SetEnergyModeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Orchestrator_ServiceDesc is the grpc.ServiceDesc for Orchestrator service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -168,6 +204,10 @@ var Orchestrator_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AskLLMD",
 			Handler:    _Orchestrator_AskLLMD_Handler,
+		},
+		{
+			MethodName: "SetEnergyMode",
+			Handler:    _Orchestrator_SetEnergyMode_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

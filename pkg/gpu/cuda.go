@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type cudaBackend struct {

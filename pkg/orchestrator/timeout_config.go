@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // TimeoutConfig holds backend-aware timeout settings for different complexity tiers.

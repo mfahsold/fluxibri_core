@@ -71,7 +71,7 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/joho/godotenv"
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 )
 
 // nm output patterns for verifying the llama build. Compiled once at startup

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/metrics"
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	promTestutil "github.com/prometheus/client_golang/prometheus/testutil"
 )
 

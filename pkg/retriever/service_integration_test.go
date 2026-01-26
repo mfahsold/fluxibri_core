@@ -18,8 +18,8 @@ import (
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"github.com/gomodule/redigo/redis"
 
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func startRedis(t *testing.T) (addr string, cleanup func()) {

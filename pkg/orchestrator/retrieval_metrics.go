@@ -7,7 +7,7 @@ package orchestrator
 import (
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 // Prometheus metrics for retrieval quality tracking

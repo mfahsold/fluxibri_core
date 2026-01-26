@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	llmpb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/llm"
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	"github.com/<user>/fluxibri_core/pkg/config"
+	llmpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/llm"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"

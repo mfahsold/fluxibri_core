@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/workerutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workerutil"
 	"github.com/spf13/viper"
 )
 

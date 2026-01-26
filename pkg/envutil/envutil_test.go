@@ -7,7 +7,7 @@ package envutil
 import (
 	"testing"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestGet(t *testing.T) {

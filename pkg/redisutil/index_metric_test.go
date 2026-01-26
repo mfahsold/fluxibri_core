@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/redis/go-redis/v9"
 )
 

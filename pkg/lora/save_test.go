@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/gguf"
+	"github.com/mfahsold/fluxibri_core/pkg/gguf"
 )
 
 func TestSaveAdapterToGGUF(t *testing.T) {

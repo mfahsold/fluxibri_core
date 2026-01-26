@@ -27,8 +27,8 @@ The navigation and full content live in `docs/index.md`. Historical versions wer
 
 ### "I Need to Deploy Something"
 
-- **[Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** - Build, Push, Deploy (One script)
-- **Unified deploy script:** `./scripts/deploy.sh <service-name>`
+- **[Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** - Build, Push, Deploy (Unified CLI)
+- **Unified deploy command:** `fluxibri deploy <service-name>`
 - **[Montage-AI DEV Slim Runbook](2_how-to/deploy/dev-slim.md)** - Minimal DEV overlay
 - **[Montage-AI Preview SLO Runbook](2_how-to/deploy/montage-preview-slo.md)** - Verification steps
 - **[Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)** - Expose services (30-second fix)

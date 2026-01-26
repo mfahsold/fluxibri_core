@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	voicepb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"

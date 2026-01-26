@@ -24,8 +24,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 
-	"github.com/<user>/fluxibri_core/cmd/fluxibri/commands"
-	"github.com/<user>/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 type stepStatus int
@@ -463,9 +463,9 @@ func (m quickUpModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 
-			// Parse Go build verbose output: # github.com/<user>/fluxibri_core/pkg/...
-			if strings.HasPrefix(ts, "# github.com/<user>/fluxibri_core/") {
-				pkg := strings.TrimPrefix(ts, "# github.com/<user>/fluxibri_core/")
+			// Parse Go build verbose output: # github.com/mfahsold/fluxibri_core/pkg/...
+			if strings.HasPrefix(ts, "# github.com/mfahsold/fluxibri_core/") {
+				pkg := strings.TrimPrefix(ts, "# github.com/mfahsold/fluxibri_core/")
 				pkg = strings.TrimPrefix(pkg, "pkg/")
 				pkg = strings.TrimPrefix(pkg, "cmd/")
 				if len(pkg) > 50 {

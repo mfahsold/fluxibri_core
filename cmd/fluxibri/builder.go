@@ -5,7 +5,7 @@
 package main
 
 import (
-	builderpkg "github.com/<user>/fluxibri_core/pkg/builder"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
 	"github.com/spf13/cobra"
 )
 

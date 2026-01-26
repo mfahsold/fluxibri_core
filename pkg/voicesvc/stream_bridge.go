@@ -14,7 +14,7 @@ import (
 
 	"google.golang.org/grpc/metadata"
 
-	voicepb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 )
 
 // localTranscribeStream bridges an in-process producer with the gRPC server implementation so

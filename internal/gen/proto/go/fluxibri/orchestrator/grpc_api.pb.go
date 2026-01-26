@@ -2255,10 +2255,11 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"=\n" +
 	"\x0fAPICallResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\x05R\x06status\x12\x12\n" +
-	"\x04body\x18\x02 \x01(\fR\x04body2\xb6\x01\n" +
+	"\x04body\x18\x02 \x01(\fR\x04body2\x9f\x02\n" +
 	"\fOrchestrator\x12P\n" +
 	"\x03Ask\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse\x12T\n" +
-	"\aAskLLMD\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n" +
+	"\aAskLLMD\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse\x12g\n" +
+	"\rSetEnergyMode\x12+.fluxibri.orchestrator.SetEnergyModeRequest\x1a).fluxibri.orchestrator.SetEnergyModeReply2j\n" +
 	"\tRetriever\x12]\n" +
 	"\bRetrieve\x12'.fluxibri.orchestrator.RetrievalRequest\x1a(.fluxibri.orchestrator.RetrievalResponse2d\n" +
 	"\x06Worker\x12Z\n" +
@@ -2277,7 +2278,7 @@ const file_proto_fluxibri_orchestrator_grpc_api_proto_rawDesc = "" +
 	"DeleteNode\x12(.fluxibri.orchestrator.DeleteNodeRequest\x1a&.fluxibri.orchestrator.DeleteNodeReply2d\n" +
 	"\n" +
 	"APIFetcher\x12V\n" +
-	"\x05Fetch\x12%.fluxibri.orchestrator.APICallRequest\x1a&.fluxibri.orchestrator.APICallResponseB^Z\\github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator;orchestratorpbb\x06proto3"
+	"\x05Fetch\x12%.fluxibri.orchestrator.APICallRequest\x1a&.fluxibri.orchestrator.APICallResponseB\\ZZgithub.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator;orchestratorpbb\x06proto3"
 
 var (
 	file_proto_fluxibri_orchestrator_grpc_api_proto_rawDescOnce sync.Once
@@ -2348,34 +2349,36 @@ var file_proto_fluxibri_orchestrator_grpc_api_proto_depIdxs = []int32{
 	26, // 11: fluxibri.orchestrator.ListHardwareInfoReply.InfoEntry.value:type_name -> fluxibri.orchestrator.HardwareInfo
 	0,  // 12: fluxibri.orchestrator.Orchestrator.Ask:input_type -> fluxibri.orchestrator.QueryRequest
 	0,  // 13: fluxibri.orchestrator.Orchestrator.AskLLMD:input_type -> fluxibri.orchestrator.QueryRequest
-	5,  // 14: fluxibri.orchestrator.Retriever.Retrieve:input_type -> fluxibri.orchestrator.RetrievalRequest
-	9,  // 15: fluxibri.orchestrator.Worker.Process:input_type -> fluxibri.orchestrator.InferenceRequest
-	17, // 16: fluxibri.orchestrator.BackchannelService.Backchannel:input_type -> fluxibri.orchestrator.BackchannelRequest
-	20, // 17: fluxibri.orchestrator.NodeRegistry.RegisterNode:input_type -> fluxibri.orchestrator.RegisterNodeRequest
-	22, // 18: fluxibri.orchestrator.NodeRegistry.ListNodes:input_type -> fluxibri.orchestrator.ListNodesRequest
-	24, // 19: fluxibri.orchestrator.NodeRegistry.Heartbeat:input_type -> fluxibri.orchestrator.NodeHeartbeatRequest
-	33, // 20: fluxibri.orchestrator.NodeRegistry.ActiveSince:input_type -> fluxibri.orchestrator.ActiveSinceRequest
-	27, // 21: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:input_type -> fluxibri.orchestrator.UpdateHardwareInfoRequest
-	28, // 22: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:input_type -> fluxibri.orchestrator.GetHardwareInfoRequest
-	29, // 23: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:input_type -> fluxibri.orchestrator.ListHardwareInfoRequest
-	31, // 24: fluxibri.orchestrator.NodeRegistry.DeleteNode:input_type -> fluxibri.orchestrator.DeleteNodeRequest
-	34, // 25: fluxibri.orchestrator.APIFetcher.Fetch:input_type -> fluxibri.orchestrator.APICallRequest
-	1,  // 26: fluxibri.orchestrator.Orchestrator.Ask:output_type -> fluxibri.orchestrator.QueryResponse
-	1,  // 27: fluxibri.orchestrator.Orchestrator.AskLLMD:output_type -> fluxibri.orchestrator.QueryResponse
-	8,  // 28: fluxibri.orchestrator.Retriever.Retrieve:output_type -> fluxibri.orchestrator.RetrievalResponse
-	10, // 29: fluxibri.orchestrator.Worker.Process:output_type -> fluxibri.orchestrator.InferenceResult
-	18, // 30: fluxibri.orchestrator.BackchannelService.Backchannel:output_type -> fluxibri.orchestrator.BackchannelResponse
-	21, // 31: fluxibri.orchestrator.NodeRegistry.RegisterNode:output_type -> fluxibri.orchestrator.RegisterNodeReply
-	23, // 32: fluxibri.orchestrator.NodeRegistry.ListNodes:output_type -> fluxibri.orchestrator.ListNodesReply
-	25, // 33: fluxibri.orchestrator.NodeRegistry.Heartbeat:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
-	23, // 34: fluxibri.orchestrator.NodeRegistry.ActiveSince:output_type -> fluxibri.orchestrator.ListNodesReply
-	25, // 35: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
-	26, // 36: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:output_type -> fluxibri.orchestrator.HardwareInfo
-	30, // 37: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:output_type -> fluxibri.orchestrator.ListHardwareInfoReply
-	32, // 38: fluxibri.orchestrator.NodeRegistry.DeleteNode:output_type -> fluxibri.orchestrator.DeleteNodeReply
-	35, // 39: fluxibri.orchestrator.APIFetcher.Fetch:output_type -> fluxibri.orchestrator.APICallResponse
-	26, // [26:40] is the sub-list for method output_type
-	12, // [12:26] is the sub-list for method input_type
+	15, // 14: fluxibri.orchestrator.Orchestrator.SetEnergyMode:input_type -> fluxibri.orchestrator.SetEnergyModeRequest
+	5,  // 15: fluxibri.orchestrator.Retriever.Retrieve:input_type -> fluxibri.orchestrator.RetrievalRequest
+	9,  // 16: fluxibri.orchestrator.Worker.Process:input_type -> fluxibri.orchestrator.InferenceRequest
+	17, // 17: fluxibri.orchestrator.BackchannelService.Backchannel:input_type -> fluxibri.orchestrator.BackchannelRequest
+	20, // 18: fluxibri.orchestrator.NodeRegistry.RegisterNode:input_type -> fluxibri.orchestrator.RegisterNodeRequest
+	22, // 19: fluxibri.orchestrator.NodeRegistry.ListNodes:input_type -> fluxibri.orchestrator.ListNodesRequest
+	24, // 20: fluxibri.orchestrator.NodeRegistry.Heartbeat:input_type -> fluxibri.orchestrator.NodeHeartbeatRequest
+	33, // 21: fluxibri.orchestrator.NodeRegistry.ActiveSince:input_type -> fluxibri.orchestrator.ActiveSinceRequest
+	27, // 22: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:input_type -> fluxibri.orchestrator.UpdateHardwareInfoRequest
+	28, // 23: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:input_type -> fluxibri.orchestrator.GetHardwareInfoRequest
+	29, // 24: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:input_type -> fluxibri.orchestrator.ListHardwareInfoRequest
+	31, // 25: fluxibri.orchestrator.NodeRegistry.DeleteNode:input_type -> fluxibri.orchestrator.DeleteNodeRequest
+	34, // 26: fluxibri.orchestrator.APIFetcher.Fetch:input_type -> fluxibri.orchestrator.APICallRequest
+	1,  // 27: fluxibri.orchestrator.Orchestrator.Ask:output_type -> fluxibri.orchestrator.QueryResponse
+	1,  // 28: fluxibri.orchestrator.Orchestrator.AskLLMD:output_type -> fluxibri.orchestrator.QueryResponse
+	16, // 29: fluxibri.orchestrator.Orchestrator.SetEnergyMode:output_type -> fluxibri.orchestrator.SetEnergyModeReply
+	8,  // 30: fluxibri.orchestrator.Retriever.Retrieve:output_type -> fluxibri.orchestrator.RetrievalResponse
+	10, // 31: fluxibri.orchestrator.Worker.Process:output_type -> fluxibri.orchestrator.InferenceResult
+	18, // 32: fluxibri.orchestrator.BackchannelService.Backchannel:output_type -> fluxibri.orchestrator.BackchannelResponse
+	21, // 33: fluxibri.orchestrator.NodeRegistry.RegisterNode:output_type -> fluxibri.orchestrator.RegisterNodeReply
+	23, // 34: fluxibri.orchestrator.NodeRegistry.ListNodes:output_type -> fluxibri.orchestrator.ListNodesReply
+	25, // 35: fluxibri.orchestrator.NodeRegistry.Heartbeat:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
+	23, // 36: fluxibri.orchestrator.NodeRegistry.ActiveSince:output_type -> fluxibri.orchestrator.ListNodesReply
+	25, // 37: fluxibri.orchestrator.NodeRegistry.UpdateHardwareInfo:output_type -> fluxibri.orchestrator.NodeHeartbeatReply
+	26, // 38: fluxibri.orchestrator.NodeRegistry.GetHardwareInfo:output_type -> fluxibri.orchestrator.HardwareInfo
+	30, // 39: fluxibri.orchestrator.NodeRegistry.ListHardwareInfo:output_type -> fluxibri.orchestrator.ListHardwareInfoReply
+	32, // 40: fluxibri.orchestrator.NodeRegistry.DeleteNode:output_type -> fluxibri.orchestrator.DeleteNodeReply
+	35, // 41: fluxibri.orchestrator.APIFetcher.Fetch:output_type -> fluxibri.orchestrator.APICallResponse
+	27, // [27:42] is the sub-list for method output_type
+	12, // [12:27] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
 	12, // [12:12] is the sub-list for extension extendee
 	0,  // [0:12] is the sub-list for field type_name

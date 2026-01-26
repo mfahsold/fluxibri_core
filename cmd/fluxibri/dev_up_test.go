@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 func TestDevUpLoadsEnv(t *testing.T) {

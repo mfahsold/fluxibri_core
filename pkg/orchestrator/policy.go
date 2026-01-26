@@ -7,8 +7,8 @@ package orchestrator
 import (
 	"strings"
 
-	"github.com/<user>/fluxibri_core/pkg/energy"
-	sched "github.com/<user>/fluxibri_core/products/energy-scheduler/core/scheduler"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
+	sched "github.com/mfahsold/fluxibri_core/products/energy-scheduler/core/scheduler"
 )
 
 // UseCasePolicy is an alias used by the orchestrator to describe selection

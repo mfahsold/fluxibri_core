@@ -11,7 +11,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/<user>/fluxibri_core/pkg/voice"
+	"github.com/mfahsold/fluxibri_core/pkg/voice"
 	"github.com/spf13/viper"
 )
 

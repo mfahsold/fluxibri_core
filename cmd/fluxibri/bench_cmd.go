@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/latentreasoner/bench"
+	"github.com/mfahsold/fluxibri_core/pkg/latentreasoner/bench"
 	"github.com/spf13/cobra"
 )
 

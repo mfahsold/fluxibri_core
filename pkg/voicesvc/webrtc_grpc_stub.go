@@ -10,7 +10,7 @@ package voicesvc
 import (
 	"context"
 
-	voicepb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
+	voicepb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/voice"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

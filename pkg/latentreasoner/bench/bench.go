@@ -8,7 +8,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/metrics"
+	"github.com/mfahsold/fluxibri_core/pkg/metrics"
 )
 
 // ExecFunc represents a single evaluation path (latent or classic).

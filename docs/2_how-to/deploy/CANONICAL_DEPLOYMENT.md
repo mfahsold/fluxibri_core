@@ -12,32 +12,35 @@ This document defines the **single canonical path** for deploying services to th
 
 ## 🚀 The Unified Entry Point
 
-The `./scripts/deploy.sh` script is the primary tool for all deployment tasks. It automates the process of building images (multi-arch), pushing them to the local registry, and applying Kubernetes manifests.
+The `fluxibri` CLI is the primary tool for all deployment tasks. It automates the process of building images (multi-arch), pushing them to the local registry, and applying Kubernetes manifests.
 
 ### Basic Usage
 
 ```bash
 # Build, push, and deploy a service
-./scripts/deploy.sh <service-name>
+fluxibri deploy <service-name>
 
 # Build and push ONLY
-./scripts/deploy.sh <service-name> --build
+fluxibri deploy <service-name> --build
 
 # Deploy ONLY (skip build/push)
-./scripts/deploy.sh <service-name> --apply
+fluxibri deploy <service-name> --apply
+
+# Remove a service
+fluxibri undeploy <service-name>
 ```
 
 ### Examples
 
 ```bash
 # Deploy the SearXNG search engine
-./scripts/deploy.sh searxng
+fluxibri deploy searxng
 
-# Deploy llama.cpp with ROCm (AMD GPU) support
-./scripts/deploy.sh llama-cpp rocm
+# Deploy llama.cpp with a specific variant
+fluxibri deploy llama-cpp --variant rocm
 
 # Deploy a custom customer app
-./scripts/deploy.sh pxltshirt
+fluxibri deploy pxltshirt
 ```
 
 ---
@@ -46,7 +49,7 @@ The `./scripts/deploy.sh` script is the primary tool for all deployment tasks. I
 
 ### 1. Dynamic Registry Detection
 
-The script automatically finds the local cluster registry by querying the Kubernetes API for node IPs and the registry NodePort.
+The CLI automatically finds the local cluster registry by querying the Kubernetes API for node IPs and checking the registry NodePort (30500).
 
 - **Internal (Pods):** `registry.registry.svc.cluster.local:5000`
 - **External (Builds):** `<any-node-ip>:<registry-nodeport>`
@@ -70,11 +73,11 @@ The script looks for services in following canonical locations:
 
 Montage-AI is an external project, but it follows the same canonical flow.
 
-**DO NOT** use `docker push` directly as it defaults to HTTPS and will fail against the local NodePort registry. Use the unified deploy script which leverages `buildx` and the `insecure-multiarch` builder (which is configured to handle the HTTP registry correctly).
+**DO NOT** use `docker push` directly as it defaults to HTTPS and will fail against the local NodePort registry. Use the unified `fluxibri deploy` command which leverages `buildx` and an automated builder configuration (configured to handle the HTTP registry correctly).
 
 ```bash
 # Full deploy for Montage-AI
-./scripts/deploy.sh montage-ai
+fluxibri deploy montage-ai
 ```
 
 If you must build manually, ensure you use the custom builder:

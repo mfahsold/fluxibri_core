@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	honeybadgerpb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
+	honeybadgerpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
 )
 
 // Stub implementation for honeybadger server package

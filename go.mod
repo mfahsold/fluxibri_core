@@ -1,4 +1,4 @@
-module github.com/<user>/fluxibri_core
+module github.com/mfahsold/fluxibri_core
 
 go 1.24.0
 

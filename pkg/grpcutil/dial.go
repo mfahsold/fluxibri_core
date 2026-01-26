@@ -7,7 +7,7 @@ package grpcutil
 import (
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/credentials"

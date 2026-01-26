@@ -37,7 +37,7 @@ package metrics
 import (
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/prometheus/client_golang/prometheus"
 )
 

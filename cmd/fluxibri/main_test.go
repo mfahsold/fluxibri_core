@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/buildtags"
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/grpcutil"
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/credentials/insecure"
 )

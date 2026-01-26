@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/logging"
-	"github.com/<user>/fluxibri_core/pkg/portutil"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 	"github.com/spf13/viper"
 )
 

@@ -242,7 +242,7 @@ const file_proto_fluxibri_llm_llm_proto_rawDesc = "" +
 	"\acontent\x18\x02 \x01(\tR\acontent2O\n" +
 	"\n" +
 	"LLMService\x12A\n" +
-	"\bGenerate\x12\x18.fluxibri.llm.LLMRequest\x1a\x19.fluxibri.llm.LLMResponse0\x01B<Z:github.com/<user>/fluxibri_core/proto/fluxibri/llm;llmpbb\x06proto3"
+	"\bGenerate\x12\x18.fluxibri.llm.LLMRequest\x1a\x19.fluxibri.llm.LLMResponse0\x01B:Z8github.com/mfahsold/fluxibri_core/proto/fluxibri/llm;llmpbb\x06proto3"
 
 var (
 	file_proto_fluxibri_llm_llm_proto_rawDescOnce sync.Once

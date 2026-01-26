@@ -3,7 +3,7 @@ package apifetcher
 import (
 	"context"
 
-	orchestratorpb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	orchestratorpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 )
 
 // Stub implementation for apifetcher package

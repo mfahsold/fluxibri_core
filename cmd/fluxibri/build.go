@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	builderpkg "github.com/<user>/fluxibri_core/pkg/builder"
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/workspace"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/spf13/cobra"
 )
 

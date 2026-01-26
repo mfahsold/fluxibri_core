@@ -20,7 +20,7 @@ import (
 	json "github.com/goccy/go-json"
 
 	"github.com/fsnotify/fsnotify"
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"gopkg.in/yaml.v3"
 )
 

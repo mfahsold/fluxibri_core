@@ -14,7 +14,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/joho/godotenv"
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/viper"
 )
 

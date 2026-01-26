@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/noderegistry"
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func setupRegistry(t *testing.T) *noderegistry.NodeRegistry {

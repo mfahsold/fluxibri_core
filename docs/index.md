@@ -14,6 +14,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 |------|-------|
 | **New Developer** | [Developer Quickstart](../DEVELOPER_QUICKSTART.md) (5 min) |
 | **Deploying Apps** | [Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
+| **CLI Reference** | [CLI Reference](3_reference/cli/README.md) |
 | **Hybrid Laptop** | [Hybrid Laptop Workflow](2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md) |
 | **AI Agents** | [AGENTS.md](../AGENTS.md) |
 | **Operations** | [Cluster State](../deploy/k3s/CLUSTER_STATE.md) |
@@ -21,10 +22,10 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 ## Essential Commands
 
 ```bash
-cd deploy/k3s
-make validate        # Validate manifests
-make health          # Comprehensive health check
-make help            # All commands
+fluxibri deploy <service>  # Build and deploy
+fluxibri cluster services  # List external URLs
+fluxibri cluster status    # Health summary
+fluxibri energy set eco    # Power saving
 ```
 
 ## Documentation Structure

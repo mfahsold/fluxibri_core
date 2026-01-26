@@ -4,7 +4,7 @@
 
 package main
 
-import builderpkg "github.com/<user>/fluxibri_core/pkg/builder"
+import builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
 
 func hostStackPlatform() string {
 	return builderpkg.HostPlatform()

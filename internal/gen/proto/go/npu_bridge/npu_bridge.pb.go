@@ -131,7 +131,7 @@ const file_proto_npu_bridge_npu_bridge_proto_rawDesc = "" +
 	"\bResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text2A\n" +
 	"\tNPUBridge\x124\n" +
-	"\aProcess\x12\x13.npu_bridge.Request\x1a\x14.npu_bridge.ResponseBUZSgithub.com/<user>/fluxibri_core/internal/gen/proto-go/npu_bridge;npu_bridge_protob\x06proto3"
+	"\aProcess\x12\x13.npu_bridge.Request\x1a\x14.npu_bridge.ResponseBSZQgithub.com/mfahsold/fluxibri_core/internal/gen/proto-go/npu_bridge;npu_bridge_protob\x06proto3"
 
 var (
 	file_proto_npu_bridge_npu_bridge_proto_rawDescOnce sync.Once

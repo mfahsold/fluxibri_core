@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/term"
 )

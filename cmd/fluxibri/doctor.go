@@ -14,8 +14,8 @@ import (
 	"runtime"
 	"time"
 
-	builderpkg "github.com/<user>/fluxibri_core/pkg/builder"
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )

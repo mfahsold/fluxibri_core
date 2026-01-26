@@ -212,7 +212,7 @@ const file_proto_fluxibri_embedding_embedding_proto_rawDesc = "" +
 	"\aoutputs\x18\x01 \x03(\v2!.fluxibri.embedding.EmbedResponseR\aoutputs2\xbc\x01\n" +
 	"\tEmbedding\x12O\n" +
 	"\x06Encode\x12 .fluxibri.embedding.EmbedRequest\x1a!.fluxibri.embedding.EmbedResponse\"\x00\x12^\n" +
-	"\vBatchEncode\x12%.fluxibri.embedding.BatchEmbedRequest\x1a&.fluxibri.embedding.BatchEmbedResponse\"\x00BHZFgithub.com/<user>/fluxibri_core/proto/fluxibri/embedding;embeddingpbb\x06proto3"
+	"\vBatchEncode\x12%.fluxibri.embedding.BatchEmbedRequest\x1a&.fluxibri.embedding.BatchEmbedResponse\"\x00BFZDgithub.com/mfahsold/fluxibri_core/proto/fluxibri/embedding;embeddingpbb\x06proto3"
 
 var (
 	file_proto_fluxibri_embedding_embedding_proto_rawDescOnce sync.Once

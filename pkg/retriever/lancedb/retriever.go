@@ -6,8 +6,8 @@ import (
 
 	// NOTE: lancedb-go is not yet fully stable, so we use placeholders
 	// "github.com/lancedb/lancedb-go"
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-	"github.com/<user>/fluxibri_core/pkg/embedding"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/embedding"
 )
 
 // Retriever implements the retrieval logic using LanceDB.

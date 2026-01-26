@@ -7,7 +7,7 @@ package lora
 import (
 	"testing"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestMetaMixSingle(t *testing.T) {

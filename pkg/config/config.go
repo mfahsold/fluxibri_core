@@ -66,7 +66,7 @@ import (
 	mapstructure "github.com/go-viper/mapstructure/v2"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )

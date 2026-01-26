@@ -11,8 +11,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/model"
-	"github.com/<user>/fluxibri_core/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/model"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 )

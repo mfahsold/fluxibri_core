@@ -275,7 +275,7 @@ const file_proto_fluxibri_buildcoordinator_build_proto_rawDesc = "" +
 	"\x05ended\x18\x05 \x01(\x03R\x05ended2\xe2\x01\n" +
 	"\x10BuildCoordinator\x12i\n" +
 	"\vSubmitBuild\x12-.fluxibri.buildcoordinator.SubmitBuildRequest\x1a+.fluxibri.buildcoordinator.SubmitBuildReply\x12c\n" +
-	"\tGetStatus\x12+.fluxibri.buildcoordinator.GetStatusRequest\x1a).fluxibri.buildcoordinator.GetStatusReplyBVZTgithub.com/<user>/fluxibri_core/proto/fluxibri/buildcoordinator;buildcoordinatorpbb\x06proto3"
+	"\tGetStatus\x12+.fluxibri.buildcoordinator.GetStatusRequest\x1a).fluxibri.buildcoordinator.GetStatusReplyBTZRgithub.com/mfahsold/fluxibri_core/proto/fluxibri/buildcoordinator;buildcoordinatorpbb\x06proto3"
 
 var (
 	file_proto_fluxibri_buildcoordinator_build_proto_rawDescOnce sync.Once

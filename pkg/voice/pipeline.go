@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // PipelineConfig configures how audio is normalised before transcription.

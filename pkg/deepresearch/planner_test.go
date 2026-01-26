@@ -8,7 +8,7 @@ import (
 	"context"
 	"testing"
 
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 )
 

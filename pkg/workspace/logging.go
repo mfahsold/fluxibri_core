@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 )
 
 // LogsDir returns the directory used for runtime log files.

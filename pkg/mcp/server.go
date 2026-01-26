@@ -8,9 +8,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/<user>/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
 	// TODO: Re-enable when tools package is implemented
-	// "github.com/<user>/fluxibri_core/pkg/mcp/tools"
+	// "github.com/mfahsold/fluxibri_core/pkg/mcp/tools"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/zap"
 )

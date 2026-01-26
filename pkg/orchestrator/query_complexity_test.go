@@ -3,7 +3,7 @@ package orchestrator
 import (
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/energy"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 )
 
 func TestClassifyQueryTier(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	cfgpkg "github.com/<user>/fluxibri_core/pkg/config"
+	cfgpkg "github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/viper"
 	ort "github.com/yalue/onnxruntime_go"
 )

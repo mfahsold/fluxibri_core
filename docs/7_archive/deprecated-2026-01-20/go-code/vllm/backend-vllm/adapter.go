@@ -22,7 +22,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/<user>/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
 	"github.com/spf13/viper"
 )
 

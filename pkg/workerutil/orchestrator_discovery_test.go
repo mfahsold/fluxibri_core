@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/pkg/discovery/mdns"
+	"github.com/mfahsold/fluxibri_core/pkg/discovery/mdns"
 	"github.com/spf13/viper"
 )
 

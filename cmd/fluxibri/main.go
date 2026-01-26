@@ -31,16 +31,16 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
-	"github.com/<user>/fluxibri_core/cmd/fluxibri/commands"
-	"github.com/<user>/fluxibri_core/pkg/buildtags"
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/energy"
-	"github.com/<user>/fluxibri_core/pkg/grpcutil"
-	"github.com/<user>/fluxibri_core/pkg/logging"
-	"github.com/<user>/fluxibri_core/pkg/modelpull"
-	"github.com/<user>/fluxibri_core/pkg/portutil"
-	"github.com/<user>/fluxibri_core/pkg/redisutil"
-	"github.com/<user>/fluxibri_core/pkg/workspace"
+	"github.com/mfahsold/fluxibri_core/cmd/fluxibri/commands"
+	"github.com/mfahsold/fluxibri_core/pkg/buildtags"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
+	"github.com/mfahsold/fluxibri_core/pkg/grpcutil"
+	"github.com/mfahsold/fluxibri_core/pkg/logging"
+	"github.com/mfahsold/fluxibri_core/pkg/modelpull"
+	"github.com/mfahsold/fluxibri_core/pkg/portutil"
+	"github.com/mfahsold/fluxibri_core/pkg/redisutil"
+	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -50,23 +50,23 @@ import (
 
 	"github.com/spf13/viper"
 
-	honeybadgerpb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
+	honeybadgerpb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/honeybadger"
 	"golang.org/x/term"
 
-	pb "github.com/<user>/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
 	gnet "github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	// optional runtime flight recorder (Go 1.25)
-	"github.com/<user>/fluxibri_core/pkg/flightrecorder"
+	"github.com/mfahsold/fluxibri_core/pkg/flightrecorder"
 )
 
 var execCommand = exec.Command
 var lookPath = exec.LookPath
 var getEuid = os.Geteuid
 
-const modulePath = "github.com/<user>/fluxibri_core"
+const modulePath = "github.com/mfahsold/fluxibri_core"
 
 const binaryMetaExt = ".meta.json"
 
@@ -3508,6 +3508,7 @@ func RunE() error {
 	rootCmd.AddCommand(commands.NewStatusCommand())
 
 	rootCmd.AddCommand(commands.NewNodesCommand(commands.NodesDeps{}))
+	rootCmd.AddCommand(commands.NewEnergyCommand())
 
 	rootCmd.AddCommand(commands.NewCleanupCommand(commands.CleanupDeps{
 		ExecCommand: execCommand,
@@ -3521,6 +3522,9 @@ func RunE() error {
 
 	// Use the new modular ask command
 	rootCmd.AddCommand(commands.NewAskCommand())
+	rootCmd.AddCommand(commands.NewDeployCommand())
+	rootCmd.AddCommand(commands.NewUndeployCommand())
+	rootCmd.AddCommand(commands.NewClusterCommand())
 
 	// cline-bridge command
 	var clineSession string

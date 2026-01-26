@@ -23,11 +23,11 @@ import (
 	"sync"
 	"time"
 
-	builderpkg "github.com/<user>/fluxibri_core/pkg/builder"
-	"github.com/<user>/fluxibri_core/pkg/config"
-	"github.com/<user>/fluxibri_core/pkg/envcompose"
-	"github.com/<user>/fluxibri_core/pkg/modelupdate"
-	"github.com/<user>/fluxibri_core/pkg/workspace"
+	builderpkg "github.com/mfahsold/fluxibri_core/pkg/builder"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/envcompose"
+	"github.com/mfahsold/fluxibri_core/pkg/modelupdate"
+	"github.com/mfahsold/fluxibri_core/pkg/workspace"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )

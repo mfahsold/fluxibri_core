@@ -9,7 +9,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/<user>/fluxibri_core/testhelpers/testutil"
+	"github.com/mfahsold/fluxibri_core/testhelpers/testutil"
 )
 
 func TestSendMagicPacketInvalid(t *testing.T) {
