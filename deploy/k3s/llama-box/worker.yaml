@@ -39,18 +39,21 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
 
-      # No nodeSelector - runs on all nodes except control-plane (via tolerations)
-      # ARM64 supported via custom-built images (fixes upstream bug #13891)
-      # GPU-specific patches override image for ROCm/CUDA nodes
+      # Explicit whitelist for the inference cluster (excludes control-plane and Thinkpad workstation)
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
             - matchExpressions:
               - key: kubernetes.io/hostname
-                operator: NotIn
+                operator: In
                 values:
-                - codeai-thinkpad-t14s-gen-6
+                - codeai-worker-amd64
+                - codeai-esprimo-q958
+                - codeaijetson-desktop
+                - codeai-fluxibriserver
+                - raspillm8850
+                - pi-worker-1
 
       terminationGracePeriodSeconds: 30
 
@@ -176,7 +179,7 @@ spec:
         resources:
           requests:
             cpu: "500m"
-            memory: "1Gi"
+            memory: "256Mi"
           limits:
             cpu: "8"
             memory: "16Gi"

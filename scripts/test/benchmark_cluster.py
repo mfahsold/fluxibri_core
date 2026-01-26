@@ -16,18 +16,19 @@ def get_service_ip(name, namespace="llama-box-system"):
         return None
 
 # --- Configuration (SOTA 2026 - Dynamic Discovery) ---
-CONFIG = {
-    "endpoints": {
-        "Eco (0.5B)": f"http://{get_service_ip('llama-box-api-eco')}:8080",
-        "Performance (7B-VL)": f"http://{get_service_ip('llama-box-api-performance')}:8080",
-        "Distributed (32B)": f"http://{get_service_ip('llama-box-api-distributed')}:8080"
-    },
-    "prom_url": f"http://{get_service_ip('prometheus-monitoring-kube-prometheus-prometheus', 'monitoring')}:9090",
-    "prompt": "Explain the architecture of a distributed Kubernetes cluster for AI inference.",
-    "iterations": 1,
-    "fio_size": "64M",
-    "fio_runtime": 5
-}
+def get_config():
+    return {
+        "endpoints": {
+            "Eco (0.5B)": f"http://{get_service_ip('llama-box-api-eco')}:8080",
+            "Performance (7B-VL)": f"http://{get_service_ip('llama-box-api-performance')}:8080",
+            "Distributed (32B)": f"http://{get_service_ip('llama-box-api-distributed')}:8080"
+        },
+        "prom_url": f"http://{get_service_ip('monitoring-kube-prometheus-prometheus', 'monitoring')}:9090",
+        "prompt": "Explain the architecture of a distributed Kubernetes cluster for AI inference.",
+        "iterations": 1,
+        "fio_size": "64M",
+        "fio_runtime": 5
+    }
 
 def run_local(cmd):
     try:
@@ -37,25 +38,31 @@ def run_local(cmd):
         return f"Error: {str(e)}"
 
 def exec_on_node(pod_name, cmd, timeout=30):
-    full_cmd = f'kubectl exec -n kube-system {pod_name} -- chroot /host /bin/sh -c "{cmd}"'
+    # Escape single quotes for sh -c
+    escaped_cmd = cmd.replace("'", "'\\''")
+    full_cmd = f"kubectl exec -n kube-system {pod_name} -- chroot /host /bin/sh -c '{escaped_cmd}'"
     try:
         res = subprocess.run(full_cmd, shell=True, check=True, capture_output=True, text=True, timeout=timeout)
         return res.stdout.strip()
     except Exception as e:
+        if isinstance(e, subprocess.TimeoutExpired):
+            return f"Error: Timeout after {timeout}s"
         return f"Error: {str(e)}"
 
-def get_prom_metric(query):
+def get_prom_metric(query, config):
     # Query Prometheus via curl on the first pod
     pods = get_baseline_pods()
     if not pods: return "0"
-    encoded_query = query.replace(' ', '%20').replace('"', '%22')
-    cmd = f"curl -s '{CONFIG['prom_url']}/api/v1/query?query={encoded_query}'"
+    encoded_query = query.replace(' ', '%20').replace('"', '%22').replace('{', '%7B').replace('}', '%7D').replace('=', '%3D')
+    cmd = f"curl -s '{config['prom_url']}/api/v1/query?query={encoded_query}'"
     res = exec_on_node(pods[0]['pod'], cmd)
     try:
         data = json.loads(res)
         if data['status'] == 'success' and data['data']['result']:
             return data['data']['result'][0]['value'][1]
-    except: pass
+    except Exception as e:
+        # print(f"DEBUG: get_prom_metric error: {e}, res: {res}")
+        pass
     return "0"
 
 def get_baseline_pods():
@@ -69,6 +76,7 @@ def get_baseline_pods():
 class BenchmarkSuite:
     def __init__(self, output_md=None):
         self.output_md = output_md
+        self.config = get_config()
         self.results = {
             "metadata": {
                 "timestamp": datetime.now().isoformat(),
@@ -100,7 +108,7 @@ class BenchmarkSuite:
                 if "transferred (" in line: bw = line.split('(')[-1].split(')')[0].strip()
 
             # Disk
-            fio_cmd = f"fio --name=bench --ioengine=libaio --direct=1 --rw=randrw --bs=4k --size={CONFIG['fio_size']} --numjobs=1 --runtime={CONFIG['fio_runtime']} --group_reporting --output-format=json"
+            fio_cmd = f"fio --name=bench --ioengine=libaio --direct=1 --rw=randrw --bs=4k --size={self.config['fio_size']} --numjobs=1 --runtime={self.config['fio_runtime']} --group_reporting --output-format=json"
             fio_res = exec_on_node(pod, fio_cmd)
             disk_stats = {"read_iops": 0, "write_iops": 0}
             try:
@@ -152,27 +160,74 @@ class BenchmarkSuite:
     def phase_inference(self):
         print("\n[Phase 3: Deep Inference Performance]")
         test_pod = self.pods[0]['pod']
-        for name, url in CONFIG['endpoints'].items():
+        for name, url in self.config['endpoints'].items():
             print(f"  -> Testing {name}...")
-            payload = json.dumps({"messages": [{"role": "user", "content": CONFIG['prompt']}], "max_tokens": 32, "stream": False})
-            escaped_payload = payload.replace('"', '\\"')
-            curl_cmd = f"curl -s -o /dev/null -w '%{{time_starttransfer}} %{{time_total}} %{{http_code}}' -X POST {url}/v1/chat/completions -H 'Content-Type: application/json' -d '{escaped_payload}'"
+            payload_dict = {"messages": [{"role": "user", "content": self.config['prompt']}], "max_tokens": 64, "stream": False}
+            payload = json.dumps(payload_dict)
             
-            e_query = 'sum(kepler_container_joules_total{namespace="llama-box-system"})'
-            e_start = float(get_prom_metric(e_query))
-            res = exec_on_node(test_pod, curl_cmd)
-            time.sleep(1) # Wait for Kepler to scrape
-            e_end = float(get_prom_metric(e_query))
+            # Request timing and response body
+            # Using single quotes for the outer sh -c in exec_on_node, so inner payload with double quotes is safe
+            curl_cmd = f"curl -s -w '\\n%{{time_starttransfer}} %{{time_total}} %{{http_code}}' -X POST {url}/v1/chat/completions -H 'Content-Type: application/json' -d '{payload}'"
             
-            metrics = {"ttft": "N/A", "tps": "N/A", "energy_j": round(e_end - e_start, 2) if e_end > e_start else 0}
+            e_query = 'sum(kepler_container_joules_total{container_namespace="llama-box-system"})'
+            e_start = float(get_prom_metric(e_query, self.config))
+            
+            print(f"     [DEBUG] e_start: {e_start}")
+            # Distributed reasoning (32B) might take up to 5 minutes to respond the first time
+            curr_timeout = 300 if "Distributed" in name else 120
+            res_raw = exec_on_node(test_pod, curl_cmd, timeout=curr_timeout)
+            print(f"     [DEBUG] Request finished. Waiting for energy scrape...")
+            time.sleep(15) # Wait for Kepler/Prometheus to scrape 
+            e_end = float(get_prom_metric(e_query, self.config))
+            print(f"     [DEBUG] e_end: {e_end}")
+            
+            energy_diff = round(e_end - e_start, 2)
+            metrics = {"ttft": "N/A", "tps": "N/A", "energy_j": energy_diff if energy_diff > 0 else 0}
             try:
-                parts = res.split()
-                if len(parts) == 3 and parts[2] == "200":
-                    ttft = float(parts[0])
-                    total = float(parts[1])
-                    tps = 32 / (total - ttft) if (total - ttft) > 0 else 0
-                    metrics.update({"ttft": f"{ttft:.3f}s", "tps": f"{tps:.2f}"})
-            except: pass
+                # Split body from the -w output (last line)
+                lines = res_raw.strip().split('\n')
+                stats_line = ""
+                body_json = ""
+                for i in range(len(lines)-1, -1, -1):
+                    parts = lines[i].split()
+                    if len(parts) == 3 and parts[2].isdigit():
+                        stats_line = lines[i]
+                        body_json = "\n".join(lines[:i])
+                        break
+                
+                if stats_line:
+                    parts = stats_line.split()
+                    status_code = parts[2]
+                    if status_code == "200":
+                        # Parse body for real token count and timings
+                        data = json.loads(body_json)
+                        
+                        # prefer llama-box timings if available
+                        if 'timings' in data:
+                            t = data['timings']
+                            ttft = t.get('prompt_ms', 0) / 1000.0
+                            tps = t.get('predicted_per_second', 0)
+                            if tps == 0 and t.get('predicted_ms', 0) > 0:
+                                tps = t.get('predicted_n', 0) / (t.get('predicted_ms', 0) / 1000.0)
+                        else:
+                            # Fallback to curl timings if timings not in JSON
+                            ttft = float(parts[0])
+                            total = float(parts[1])
+                            tokens = data.get('usage', {}).get('completion_tokens', 64)
+                            tps = tokens / (total - ttft) if (total - ttft) > 0 else 0
+                            
+                        metrics.update({"ttft": f"{ttft:.3f}s", "tps": f"{tps:.2f}"})
+                    else:
+                        print(f"    [ERROR] {name} returned HTTP {status_code}")
+                        # print(f"    [DEBUG] Body: {body_json}")
+                else:
+                    print(f"    [ERROR] Could not find stats line in response for {name}")
+                    if "Error:" in res_raw:
+                         print(f"    [DEBUG] Execution Error: {res_raw}")
+            except Exception as e:
+                print(f"    Error parsing {name} response: {e}")
+                print(f"    [DEBUG] Raw response: {res_raw}")
+                pass
             self.results["inference"][name] = metrics
 
     def generate_report(self):

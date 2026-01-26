@@ -1,8 +1,8 @@
  ---
-title: "Fluxibri Agent Guidelines (DRY/KISS/SOTA Edition)"
-summary: "Single source of truth for AI agents - simplified, consolidated, state-of-the-art patterns"
-updated: 2026-01-19
-version: "2.0.0"
+title: "Fluxibri Agent Guidelines (Harmonized Edition)"
+summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
+updated: 2026-01-26
+version: "2.2.0"
  ---
 
 # Fluxibri Agent Guidelines v2.1
@@ -313,6 +313,8 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 
  - **Cluster footprint:** ~88 pods (full stack: registry, coredns, MCP servers, monitoring, kepler)
  - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers)
+ - **Workstation**: `codeai-thinkpad-t14s-gen-6` cleared of AI workloads for dedicated development.
+ - **Eco Tier**: Migrated to `codeai-esprimo-q958` to relieve overheating `codeai-worker-amd64`.
  - **Namespaces:** 12 total (default, kube-system, registry, search, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
  - **Storage:** All nodes healthy, control-plane at ~62% disk usage
  - **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
@@ -1320,6 +1322,32 @@ make health
 
  ---
 
+## 🗺️ Roadmap: Phase 2 - Operational Intelligence (2026 Q1-Q2)
+
+Following the successful stabilization of the distributed inference stack, the project moves towards autonomous and resilient operations.
+
+### 1. ⚡ Automated Energy Steering
+- **Goal**: Transition from passive monitoring to active workload steering based on Kepler energy metrics.
+- **Implementation**: Controller to scale down high-reasoning tiers (32B) during peak grid load or low renewable availability.
+- **Priority**: High
+
+### 2. 🌐 resilient Mesh Networking (Netbird)
+- **Goal**: Abstract heterogeneous network topologies (LAN/Wi-Fi/Cloud) into a single encrypted peer-to-peer overlay.
+- **Benefits**: Improved RPC reliability for Distributed llama-box, especially on weak Wi-Fi nodes (raspillm/pi-worker).
+- **Priority**: Medium
+
+### 3. 🏗️ GitOps & CI/CD (Tekton)
+- **Goal**: Full automation of multi-arch builds (AMD64/ARM64) and canary deployments.
+- **Implementation**: Tekton pipelines triggered by registry pushes or git tags.
+- **Priority**: Medium
+
+### 4. 🛡️ Zero-Trust Hardening
+- **Goal**: Implement `defaultDeny: true` across all namespaces with explicit NetworkPolicies.
+- **Safety**: Ensure protected RPC internal traffic between llama-box server and workers.
+- **Priority**: High
+
+ ---
+
 ## ✅ Agent Checklist (Before Committing)
 
 ```bash
@@ -1347,8 +1375,8 @@ git push
 
  ---
 
-* *Last Updated:** 2026-01-19
-* *Version:** 2.1.0 (llama.cpp Migration Edition)
-* *Cluster Status:** Production-ready, 8 nodes, all healthy
+* *Last Updated:** 2026-01-26
+* *Version:** 2.2.0 (Stabilization & Harmonization Edition)
+* *Cluster Status:** Harmonized, 8 nodes, all healthy
 * *LLM Stack:** llama.cpp (migriert von EXO)
-* *Next Review:** 2026-02-19
+* *Next Review:** 2026-02-26
