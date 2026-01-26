@@ -56,7 +56,7 @@ group "default" {
     "latentreasoner",
     "embed_server",
     "context_builder",
-    "energy_manager",
+    "energy_scheduler",
     "mcp_gateway"
   ]
 }
@@ -209,21 +209,18 @@ target "context_builder" {
   provenance = PROVENANCE == "true"
 }
 
-target "energy_manager" {
-  inherits   = ["base"]
+target "energy_scheduler" {
   cache-from = concat(
-    ["type=local,src=${CACHE_DIR}/energy_manager"],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-energy_manager:${CACHE_TAG}"] : []
+    ["type=local,src=${CACHE_DIR}/energy_scheduler"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-energy_scheduler:${CACHE_TAG}"] : []
   )
   cache-to   = concat(
-    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/energy_manager,mode=max"] : [],
-    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-energy_manager:${CACHE_TAG},mode=min"] : []
+    CACHE_LOCAL == "1" ? ["type=local,dest=${CACHE_DIR}/energy_scheduler,mode=max"] : [],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache-energy_scheduler:${CACHE_TAG},mode=min"] : []
   )
-  dockerfile = "infra/docker/energy_manager/Dockerfile"
+  dockerfile = "infra/docker/go/energy_scheduler.Dockerfile"
   context    = "."
-  contexts   = { base = "target:base" }
-  args       = { BASE_IMAGE = "base" }
-  tags       = ["${REGISTRY}/fluxibri-energy_manager:${TAG}"]
+  tags       = ["${REGISTRY}/energy-scheduler:${TAG}"]
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
   provenance = PROVENANCE == "true"
 }

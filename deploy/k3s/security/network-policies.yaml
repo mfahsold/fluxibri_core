@@ -68,6 +68,30 @@ spec:
           port: 443
 
 ---
+# Allow access to Cluster Registry
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-registry-egress
+  namespace: default
+  labels:
+    fluxibri.ai/security: network-policy
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: registry
+      ports:
+        - protocol: TCP
+          port: 5000
+        - protocol: TCP
+          port: 5001
+
+---
 # ============================================================
 # Logging Namespace: Loki + Promtail
 # ============================================================
@@ -150,7 +174,7 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              name: monitoring
+              kubernetes.io/metadata.name: monitoring
       ports:
         - protocol: TCP
           port: 8888
@@ -247,7 +271,7 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              name: logging
+              kubernetes.io/metadata.name: logging
           podSelector:
             matchLabels:
               app: loki
@@ -396,7 +420,7 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              name: registry
+              kubernetes.io/metadata.name: registry
       ports:
         - protocol: TCP
           port: 5000

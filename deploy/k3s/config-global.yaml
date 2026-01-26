@@ -9,15 +9,19 @@
 # Registry Configuration (SINGLE SOURCE OF TRUTH)
 # =============================================================================
 registry:
-  # Primary registry for all cluster images
-  # Replace with your registry host IP or hostname
-  host: "<REGISTRY_HOST_IP>"
-  port: 30500
-  clusterIP: "<REGISTRY_CLUSTER_IP>"
+  # Primary registry for all cluster images (Internal DNS)
   url: "registry.registry.svc.cluster.local:5000"
+  
+  # Backend IP for local mirroring (hosts.toml) - usually the ClusterIP
+  clusterIP: "10.43.173.243"
+  
+  # External accessibility (NodePort) - fallback for pushing from outside
+  externalIP: "192.168.1.12"
+  externalPort: 30500
 
-  # Alternative access (LoadBalancer NodePort)
-  nodePort: 30500
+  # Legacy fields (needed for Makefile and scripts)
+  host: "192.168.1.12"
+  port: 30500
 
   # Registry namespace
   namespace: "registry"
@@ -36,37 +40,51 @@ registry:
 cluster:
   # Control plane - replace with your control plane IP
   controlPlane:
-    host: "<CONTROL_PLANE_IP>"
+    host: "192.168.1.12"
     port: 6443
-    apiServer: "https://<CONTROL_PLANE_IP>:6443"
+    apiServer: "https://192.168.1.12:6443"
 
-  # Worker nodes - add your nodes here
-  # Example configuration for a heterogeneous cluster
+  # Worker nodes
+  # Heterogeneous cluster with actual node names and IPs
   nodes:
-    - name: "control-plane"
-      ip: "<CONTROL_PLANE_IP>"
-      arch: "arm64"
-      user: "<YOUR_USER>"
-      role: "control-plane"
-    - name: "worker-1"
-      ip: "<WORKER_1_IP>"
-      arch: "arm64"
-      user: "<YOUR_USER>"
-      role: "worker"
-    - name: "worker-2"
-      ip: "<WORKER_2_IP>"
-      arch: "amd64"
-      user: "<YOUR_USER>"
-      role: "worker"
-    - name: "laptop-worker"
-      ip: "192.168.178.50"
+    - name: "raspillm8850"
+      ip: "192.168.1.12"
       arch: "arm64"
       user: "codeai"
+      role: "control-plane"
+    - name: "codeaijetson-desktop"
+      ip: "192.168.1.15"
+      arch: "arm64"
+      user: "codeai"
+      role: "worker"
+    - name: "codeai-fluxibriserver"
+      ip: "192.168.1.16"
+      arch: "amd64"
+      role: "worker"
+    - name: "codeai-worker-amd64"
+      ip: "192.168.1.37"
+      arch: "amd64"
+      role: "worker"
+    - name: "codeai-esprimo-q958"
+      ip: "192.168.1.157"
+      arch: "amd64"
+      role: "worker"
+    - name: "pi-worker-1"
+      ip: "192.168.1.219"
+      arch: "arm64"
+      role: "worker"
+    - name: "codeai-thinkpad-t14s-gen-6"
+      ip: "192.168.1.237"
+      arch: "arm64"
+      role: "worker"
+    - name: "codeai"
+      ip: "192.168.1.240"
+      arch: "amd64"
       role: "worker"
 
   # DNS/Service mesh (K3s defaults)
   clusterDomain: "cluster.local"
-  serviceCIDR: "<CLUSTER_IP>/16"
+  serviceCIDR: "10.43.0.0/16"
   podCIDR: "10.42.0.0/16"
 
   # DNS hostnames - replace with your domain
@@ -112,7 +130,7 @@ storage:
   # NFS servers - configure if using shared storage
   nfs:
     main:
-      server: "<IP>"
+      server: "192.168.1.16"
       path: "/mnt/nfs-models"
 
 # =============================================================================
