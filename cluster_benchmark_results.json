@@ -1,109 +1,109 @@
 {
   "metadata": {
-    "timestamp": "2026-01-26T02:34:32.945339",
-    "duration_sec": 293.77
+    "timestamp": "2026-01-26T03:26:24.334740",
+    "duration_sec": 271.15
   },
   "nodes": {
     "codeai-fluxibriserver": {
-      "cpu_eps": "417.55",
-      "ram_bw": "1942.39 MiB/sec",
+      "cpu_eps": "420.42",
+      "ram_bw": "1943.26 MiB/sec",
       "disk": {
-        "read_iops": 15602.3,
-        "write_iops": 15724.7
+        "read_iops": 14917.7,
+        "write_iops": 15034.7
       },
       "storage": "NVMe SSD",
       "thermal": "16.8"
     },
     "codeaijetson-desktop": {
-      "cpu_eps": "132.86",
-      "ram_bw": "541.64 MiB/sec",
+      "cpu_eps": "132.00",
+      "ram_bw": "541.24 MiB/sec",
       "disk": {
-        "read_iops": 567.5,
-        "write_iops": 587.3
+        "read_iops": 579.4,
+        "write_iops": 605.4
       },
       "storage": "Hybrid (SD+SSD/HDD)",
-      "thermal": "44.9"
+      "thermal": "44.7"
     },
     "codeai-worker-amd64": {
-      "cpu_eps": "47.86",
-      "ram_bw": "577.43 MiB/sec",
+      "cpu_eps": "51.44",
+      "ram_bw": "761.27 MiB/sec",
       "disk": {
-        "read_iops": 3166.5,
-        "write_iops": 3191.3
+        "read_iops": 5021.5,
+        "write_iops": 5060.9
       },
       "storage": "NVMe SSD",
-      "thermal": "74.0"
+      "thermal": "75.0"
     },
     "codeai-thinkpad-t14s-gen-6": {
-      "cpu_eps": "820.82",
-      "ram_bw": "1843.10 MiB/sec",
+      "cpu_eps": "820.36",
+      "ram_bw": "1832.71 MiB/sec",
       "disk": {
-        "read_iops": 10851.1,
-        "write_iops": 10936.2
+        "read_iops": 10074.1,
+        "write_iops": 10153.1
       },
       "storage": "NVMe SSD",
-      "thermal": "46.5"
+      "thermal": "50.9"
     },
     "codeai": {
-      "cpu_eps": "84.40",
-      "ram_bw": "1153.95 MiB/sec",
+      "cpu_eps": "87.13",
+      "ram_bw": "1233.64 MiB/sec",
       "disk": {
-        "read_iops": 8927.8,
-        "write_iops": 8997.8
+        "read_iops": 8957.2,
+        "write_iops": 9027.4
       },
       "storage": "NVMe SSD",
-      "thermal": "43.0"
+      "thermal": "39.0"
     },
     "codeai-esprimo-q958": {
-      "cpu_eps": "87.02",
-      "ram_bw": "1196.32 MiB/sec",
+      "cpu_eps": "86.86",
+      "ram_bw": "1204.80 MiB/sec",
       "disk": {
-        "read_iops": 1657.2,
-        "write_iops": 1670.2
+        "read_iops": 1666.0,
+        "write_iops": 1679.1
       },
       "storage": "SATA SSD/HDD",
-      "thermal": "48.0"
+      "thermal": "50.0"
     },
     "raspillm8850": {
-      "cpu_eps": "200.23",
-      "ram_bw": "739.86 MiB/sec",
+      "cpu_eps": "197.70",
+      "ram_bw": "740.68 MiB/sec",
       "disk": {
-        "read_iops": 769.0,
-        "write_iops": 791.4
+        "read_iops": 240.6,
+        "write_iops": 248.0
       },
       "storage": "Hybrid (SD+SSD/HDD)",
-      "thermal": "54.0"
+      "thermal": "54.5"
     },
     "pi-worker-1": {
-      "cpu_eps": "204.09",
-      "ram_bw": "742.46 MiB/sec",
+      "cpu_eps": "201.61",
+      "ram_bw": "734.69 MiB/sec",
       "disk": {
-        "read_iops": 303.1,
-        "write_iops": 317.1
+        "read_iops": 243.5,
+        "write_iops": 251.6
       },
       "storage": "SD Card ONLY",
-      "thermal": "61.1"
+      "thermal": "62.8"
     }
   },
   "network": {
     "codeai-fluxibriserver->codeaijetson-desktop": 95.38,
-    "codeaijetson-desktop->codeai-worker-amd64": 74.23,
-    "codeai-worker-amd64->codeai-thinkpad-t14s-gen-6": 50.66,
-    "codeai-thinkpad-t14s-gen-6->codeai": 95.36,
-    "codeai->codeai-esprimo-q958": 22.71,
-    "codeai-esprimo-q958->raspillm8850": 895.77,
-    "raspillm8850->pi-worker-1": 894.38,
-    "pi-worker-1->codeai-fluxibriserver": 42.98
+    "codeaijetson-desktop->codeai-worker-amd64": 29.6,
+    "codeai-worker-amd64->codeai-thinkpad-t14s-gen-6": 90.85,
+    "codeai-thinkpad-t14s-gen-6->codeai": 80.69,
+    "codeai->codeai-esprimo-q958": 18.87,
+    "codeai-esprimo-q958->raspillm8850": 863.53,
+    "raspillm8850->pi-worker-1": 891.95,
+    "pi-worker-1->codeai-fluxibriserver": 51.71
   },
   "inference": {
     "Eco (0.5B)": {
-      "ttft": "N/A",
-      "tps": "N/A",
+      "ttft": "10.423s",
+      "tps": "800000.00",
       "energy_j": 0
     },
     "Performance (7B-VL)": {
-      "ttft": "N/A",
-      "tps": "N/A",
+      "ttft": "13.723s",
+      "tps": "888888.89",
       "energy_j": 0
     },
     "Distributed (32B)": {

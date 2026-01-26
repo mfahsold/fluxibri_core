@@ -90,8 +90,8 @@ spec:
         - |
           set -e
           MODEL_DIR="/models/llama-box"
-          # Check for shard 1 of 9
-          MODEL_FILE="qwen2.5-32b-instruct-q8_0-00001-of-00009.gguf"
+          # Check for shard 1 of 5 (Q4_K_M)
+          MODEL_FILE="qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf"
           
           if [ -f "${MODEL_DIR}/${MODEL_FILE}" ]; then
             echo "[init] Model shards already exist. Skipping."
@@ -99,7 +99,7 @@ spec:
           fi
 
           echo "[init] Performance model (32B) shards not found!"
-          echo "[init] Please ensure all 9 shards are present in ${MODEL_DIR}"
+          echo "[init] Please ensure all 5 shards are present in ${MODEL_DIR}"
           exit 1
         volumeMounts:
         - name: models
@@ -139,7 +139,7 @@ spec:
               exec /app/llama-server \
                 --host 0.0.0.0 \
                 --port 8080 \
-                --model /models/llama-box/qwen2.5-32b-instruct-q8_0-00001-of-00009.gguf \
+                --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
                 --rpc "$WORKERS" \
                 --log-timestamps \
                 --metrics \
@@ -175,10 +175,10 @@ spec:
         resources:
           requests:
             cpu: "2"
-            memory: "1Gi"
+            memory: "16Gi"
           limits:
-            cpu: "8"
-            memory: "8Gi"
+            cpu: "4"
+            memory: "24Gi"
 
         startupProbe:
           httpGet:

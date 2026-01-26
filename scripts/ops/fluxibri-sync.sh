@@ -22,7 +22,9 @@ usage() {
     echo "  -n, --namespace     Target k8s namespace (default: $DEFAULT_NAMESPACE)"
     echo "  -d, --dest-path     Relative path within the PVC (default: /)"
     echo "  --keep              Don't delete the bridge pod after sync"
-    echo "  --delete            Mirror local state (rsync --delete)"
+    echo "  --delete            Mirror state (rsync --delete)"
+    echo "  --compress          Enable zlib compression (slower for media, good for text)"
+    echo "  --inplace           Update files in-place (no temporary files, good for PVC space)"
     echo ""
     echo "Example:"
     echo "  $0 push ./media-assets my-pvc-nfs -n montage-ai --dest-path /input"
@@ -40,14 +42,17 @@ shift 3
 NAMESPACE=$DEFAULT_NAMESPACE
 DEST_PATH="/"
 KEEP_POD=false
-RSYNC_OPTS="-avzP"
+RSYNC_OPTS="-avP" # SOTA: Disable compression by default for already-compressed media
+EXTRA_RSYNC_OPTS=""
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -n|--namespace) NAMESPACE="$2"; shift ;;
         -d|--dest-path) DEST_PATH="$2"; shift ;;
         --keep) KEEP_POD=true ;;
-        --delete) RSYNC_OPTS="$RSYNC_OPTS --delete" ;;
+        --delete) EXTRA_RSYNC_OPTS="$EXTRA_RSYNC_OPTS --delete" ;;
+        --compress) RSYNC_OPTS="${RSYNC_OPTS}z" ;;
+        --inplace) EXTRA_RSYNC_OPTS="$EXTRA_RSYNC_OPTS --inplace" ;;
         *) echo "Unknown option: $1"; usage ;;
     esac
     shift
@@ -93,14 +98,14 @@ if [ "$ACTION" == "PUSH" ]; then
     # Ensure remote directory exists
     kubectl exec -n "$NAMESPACE" "$BRIDGE_POD" -- mkdir -p "/data$DEST_PATH"
     
-    rsync $RSYNC_OPTS \
-        --rsync-path="rsync" \
+    rsync $RSYNC_OPTS $EXTRA_RSYNC_OPTS \
+        --rsync-path="-- rsync" \
         -e "kubectl exec -i -n $NAMESPACE" \
         "$LOCAL_PATH/" "$BRIDGE_POD:/data$DEST_PATH/"
 
 elif [ "$ACTION" == "PULL" ]; then
-    rsync $RSYNC_OPTS \
-        --rsync-path="rsync" \
+    rsync $RSYNC_OPTS $EXTRA_RSYNC_OPTS \
+        --rsync-path="-- rsync" \
         -e "kubectl exec -i -n $NAMESPACE" \
         "$BRIDGE_POD:/data$DEST_PATH/" "$LOCAL_PATH/"
 fi

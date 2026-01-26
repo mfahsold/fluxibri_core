@@ -107,10 +107,15 @@ The utility launches a temporary OCI container (`alpine:latest`) mounting your t
 
 **Benefits:**
 
-- ✅ **Resumability**: Supports partial transfers and delta-syncs.
+- ✅ **Resumability**: Supports partial transfers and delta-syncs (inherent `rsync` behavior).
 - ✅ **Agnostic**: Works with any PVC from any storage class (NFS, local-path, Longhorn).
-- ✅ **Performant**: Uses compression and streaming via `rsync`.
+- ✅ **Optimized**: Compression is disabled by default for media; use `--compress` for text/code.
 - ✅ **Robust**: Isolated bridge pod ensures no impact on running app services.
+
+> **Performance Note (KISS vs SOTA):**
+>
+> - **Medium Datasets (1MB - 20GB):** `fluxibri-sync.sh` is the canonical, easy-to-use path.
+> - **Large/Extreme Datasets (>50GB):** Since the transfer streams through the Kubernetes API server, speed is limited by the control-plane's throughput. For maximum speed, consider a direct node-side sync (e.g., mounting the NFS share directly on your workstation or using an SSH-based rsync to the storage node if configured).
 
 ---
 

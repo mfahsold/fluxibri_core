@@ -7,14 +7,22 @@ import os
 import argparse
 from datetime import datetime
 
-# --- Configuration (SOTA 2026 - ClusterIP Stabilized) ---
+def get_service_ip(name, namespace="llama-box-system"):
+    cmd = f"kubectl get svc -n {namespace} {name} -o jsonpath='{{.spec.clusterIP}}'"
+    try:
+        res = subprocess.check_output(cmd, shell=True, text=True).strip()
+        return res
+    except:
+        return None
+
+# --- Configuration (SOTA 2026 - Dynamic Discovery) ---
 CONFIG = {
     "endpoints": {
-        "Eco (0.5B)": "http://10.43.74.49:8080",
-        "Performance (7B-VL)": "http://10.43.167.82:8080",
-        "Distributed (32B)": "http://10.43.193.157:8080"
+        "Eco (0.5B)": f"http://{get_service_ip('llama-box-api-eco')}:8080",
+        "Performance (7B-VL)": f"http://{get_service_ip('llama-box-api-performance')}:8080",
+        "Distributed (32B)": f"http://{get_service_ip('llama-box-api-distributed')}:8080"
     },
-    "prom_url": "http://10.43.248.4:9090",
+    "prom_url": f"http://{get_service_ip('prometheus-monitoring-kube-prometheus-prometheus', 'monitoring')}:9090",
     "prompt": "Explain the architecture of a distributed Kubernetes cluster for AI inference.",
     "iterations": 1,
     "fio_size": "64M",

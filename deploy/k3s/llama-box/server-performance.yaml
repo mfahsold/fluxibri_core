@@ -76,12 +76,10 @@ spec:
         - "8080"
         - "--model"
         - "/models/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
-        - "--mmproj"
-        - "/models/mmproj-BF16.gguf"
         - "--ctx-size"
         - "4096"
         - "--n-gpu-layers"
-        - "99" # Offload to GPU
+        - "99"
         ports:
         - containerPort: 8080
         resources:
