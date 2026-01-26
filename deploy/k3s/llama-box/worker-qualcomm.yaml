@@ -29,7 +29,9 @@ spec:
         app.kubernetes.io/name: llama-box
         app.kubernetes.io/component: worker
     spec:
-      # Explicit whitelist for the inference cluster (excludes control-plane and Thinkpad workstation)
+      # Re-including the Thinkpad workstation (Snapdragon X Elite power)
+      # But protecting the user experience via lower priority and resource isolation.
+      priorityClassName: montage-ai-batch
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -38,12 +40,7 @@ spec:
               - key: kubernetes.io/hostname
                 operator: In
                 values:
-                - codeai-worker-amd64
-                - codeai-esprimo-q958
-                - codeaijetson-desktop
-                - codeai-fluxibriserver
-                - raspillm8850
-                - pi-worker-1
+                - codeai-thinkpad-t14s-gen-6
       # nodeSelector:
       #   fluxibri.ai/gpu-type: qualcomm-adreno
       tolerations:

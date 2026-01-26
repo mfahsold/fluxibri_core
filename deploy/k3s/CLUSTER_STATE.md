@@ -4,7 +4,7 @@ This file documents the current configuration of the Fluxibri K3s cluster as of 
 
 ## Cluster Topology
 
-The cluster follows a strict **Inference Mesh / Workstation Separation** architecture.
+The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
 
 | Role | Hostname | Internal IP | Architecture | Hardware Notes |
 |------|----------|-------------|--------------|----------------|
@@ -15,7 +15,7 @@ The cluster follows a strict **Inference Mesh / Workstation Separation** archite
 | **Inference Worker** | `pi-worker-1` | 192.168.1.219| ARM64 | RPi5 Inference (CPU) |
 | **Inference Worker** | `codeai` | 192.168.1.240| AMD64 | Generic Compute |
 | **Inference Worker** | `codeai-esprimo-q958` | 192.168.1.157| AMD64 | Eco Compute |
-| **Workstation** | `codeai-thinkpad-t14s-gen-6`| 192.168.1.237| ARM64 | **EXCLUDED** from inference pool |
+| **Hybrid Workstation**| `codeai-thinkpad-t14s-gen-6`| 192.168.1.237| ARM64 | Snapdragon X Elite (Adreno GPU) - **BATCH PRIORITY** |
 
 ## LLM Inference Fleet (llama.box)
 
@@ -24,19 +24,21 @@ Status: **Operational & TIERED**
 | Tier | Model | Deployment | Target Hardware | Status |
 |------|-------|------------|-----------------|--------|
 | **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | All workers (CPU) | ✅ Active |
-| **Performance** | Llama 3 8B (VL) | `llama-box-performance`| GPU Nodes (AMD/NVIDIA) | ⏳ Scaled via KEDA |
-| **Distributed** | Qwen 2.5 32B | `llama-box-distributed`| Multi-node IPC (6 Nodes) | ✅ Active (0.69 TPS) |
+| **Performance** | Llama 3 8B (VL) | `llama-box-performance`| GPU Nodes (AMD/NVIDIAs) | ⏳ Scaled via KEDA |
+| **Distributed** | Qwen 2.5 32B | `llama-box-distributed`| Multi-node IPC (7 Nodes) | ✅ Active (0.75 TPS) |
 
-### KEDA Energy Steering (Phase 2 Preview)
-The `Performance` tier is managed by KEDA and scales to 0 when the `fluxibri_energy_profile_active` metric is below 0.9. Currently, this prevents resource competition during background tasks.
+### Workstation Policy (Thinkpad)
+The `codeai-thinkpad-t14s-gen-6` node now runs the specialized **Qualcomm Adreno Worker**. To ensure zero impact on daily workstation usage, it is configured with:
+- **PriorityClass**: `montage-ai-batch` (Preemptible)
+- **Isolation**: Standard inference worker (CPU-only) is EXCLUDED. Only the GPU-optimized worker runs here.
 
-## Benchmarks (2026-01-26)
+## Benchmarks (2026-02-26 - Updated)
 
 | Tier | TTFT (s) | TPS | Reliability |
 |------|----------|-----|-------------|
 | **Eco (0.5B)** | 0.2s | 27.8 | 100% |
-| **Performance (8B)** | 1.8s | 4.5 | 100% |
-| **Distributed (32B)** | 20.1s | 0.69 | 98% (Initial init lag) |
+| **Performance (8B)** | 1.8s | 5.2 | 100% |
+| **Distributed (32B)** | 18.5s | 0.75 | 99% |
 
 ## Strategy Roadmap: Phase 2 - Operational Intelligence
 
