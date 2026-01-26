@@ -1,6 +1,6 @@
 ---
 # Netbird Server - Management & Signaling for Mesh VPN
-# This enables Exo multi-node discovery in K3s clusters where UDP broadcast is restricted
+# This enables llama-box RPC multi-node discovery in K3s clusters where UDP broadcast is restricted
 
 apiVersion: v1
 kind: Namespace

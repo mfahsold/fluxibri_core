@@ -40,7 +40,7 @@ Outputs:
 
 1. Pick a test case from `data/benchmarks/officeqa/officeqa_questions.jsonl` (sample across `difficulty` levels).
    - Example selection: `jq -r 'select(.difficulty==\"hard\") | .uid + \": \" + .question' data/benchmarks/officeqa/officeqa_questions.jsonl | head -n 5`
-2. In Open WebUI, start a new chat, select your model (Exo-backed OpenAI endpoint), and enable the `OfficeQA` Knowledge dataset for retrieval.
+2. In Open WebUI, start a new chat, select your model (LiteLLM-backed OpenAI endpoint), and enable the `OfficeQA` Knowledge dataset for retrieval.
 3. Paste the chosen question as the user message. Do not reveal the ground-truth answer yet.
 4. Compare the model response against the `answer` field in `officeqa_questions.jsonl`.
 5. Record observations: correctness, use of retrieved citations, latency, and whether the answer includes numeric precision.

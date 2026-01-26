@@ -444,7 +444,7 @@ kubectl top pods -A --sort-by=memory | head -15
 # Expected largest consumers:
 # - Grafana ~900-1000Mi
 # - Prometheus ~800-900Mi
-# - Exo pods ~300-400Mi each
+# - llama-box pods ~300-400Mi each
 
 # 3. Check resource requests/limits
 kubectl get pods -A -o json | jq '.items[] | select(.spec.containers[0].resources.limits != null) | .metadata.name' | wc -l

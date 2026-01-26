@@ -1,6 +1,6 @@
 ---
 # Netbird Client DaemonSet - Runs on all K3s nodes to create mesh network
-# This enables Exo UDP discovery across nodes
+# This enables llama-box RPC UDP discovery across nodes
 
 apiVersion: v1
 kind: ConfigMap

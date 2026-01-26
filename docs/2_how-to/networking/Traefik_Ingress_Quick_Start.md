@@ -286,7 +286,7 @@ spec:
 | Service | Namespace | Service Port | Hostname | Status |
 |---------|-----------|--------------|----------|--------|
 | pxltshirt | pxltshirt | 8080 | pxltshirt.fluxibri.lan | Needs Ingress ✗ |
-| exo-vllm-frontend | exo-system | 8000 | api.fluxibri.lan | Ready ✓ |
+| llama-box-frontend | llama-box-system | 8000 | api.fluxibri.lan | Ready ✓ |
 | grafana | monitoring | 3000 | grafana.fluxibri.lan | Ready ✓ |
 | prometheus | monitoring | 9090 | prometheus.fluxibri.lan | Ready ✓ |
 

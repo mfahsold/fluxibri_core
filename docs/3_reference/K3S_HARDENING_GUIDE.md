@@ -16,7 +16,7 @@ updated: 2026-01-05
 
 This guide provides state-of-the-art security hardening for K3s clusters, specifically tailored for:
 - **Multi-node heterogeneous clusters** (ARM64 + x86-64, varying capacity 3.8-12 CPU)
-- **AI workloads** (Exo inference, MCP agents)
+- **AI workloads** (llama-box inference, MCP agents)
 - **Local-first architecture** (privacy-preserving, GDPR-compliant)
 - **Kubernetes 1.34.x** (modern defaults, PSS enforcement)
 
@@ -60,7 +60,7 @@ This guide provides state-of-the-art security hardening for K3s clusters, specif
 - [ ] CIS Kubernetes Benchmark validation (`kube-bench`)
 - [ ] Pod Security Policy compliance audit (document exceptions)
 - [ ] Runtime security monitoring (Falco rules)
-- [ ] Implement HPA for Exo/MCP/Registry based on metrics
+- [ ] Implement HPA for llama-box/MCP/Registry based on metrics
 - [ ] OpenTelemetry tracing (optional, for advanced debugging)
 
 ### Phase 4: Continuous Improvement
@@ -124,7 +124,7 @@ Prevents resource exhaustion, noisy neighbor problems, and DoS attacks.
 - Default: 40% (33 CPU, 44 GB)
 - Logging: 15% (12 CPU, 16 GB)
 - Monitoring: 15% (12 CPU, 16 GB)
-- Exo: 20% (16 CPU, 22 GB)
+- llama-box: 20% (16 CPU, 22 GB)
 - MCP: 10% (8 CPU, 11 GB)
 - Registry: 5% (4 CPU, 5 GB)
 - Apps: 10% (8 CPU, 11 GB)
@@ -170,7 +170,7 @@ Prevents lateral movement, data exfiltration, and malicious pod-to-pod communica
 |-----------|------|---------|
 | logging | Promtail → Loki | Log aggregation |
 | monitoring | Prometheus → scrape targets | Metrics collection |
-| exo | Exo ↔ Exo (P2P) | Distributed inference |
+| llama-box | llama-box ↔ llama-box (P2P) | Distributed inference |
 | mcp | MCP servers → external HTTP | Web fetching |
 | registry | All pods → registry:5000 | Image pulls |
 | default | DNS + external HTTPS | General connectivity |
@@ -507,12 +507,12 @@ kubectl get secret -A  # Should still work
 **Before deploying any workload, ensure it has requests/limits:**
 
 ```yaml
-# Example: Exo Deployment
+# Example: llama-box Deployment
 spec:
   template:
     spec:
       containers:
-      - name: exo
+      - name: llama-box
         resources:
           requests:
             cpu: 500m

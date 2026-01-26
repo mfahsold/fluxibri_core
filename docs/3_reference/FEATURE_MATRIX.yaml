@@ -92,7 +92,7 @@ features:
     features:
       model_sharding:
         name: "Distributed Model Sharding (Llama 70B across GPUs)"
-        fluxibri: {status: implemented, notes: "Exo P2P protocol"}
+        fluxibri: {status: implemented, notes: "llama.cpp RPC protocol"}
         ollama: {status: not_supported, notes: "Single-node only"}
         kubeai: {status: not_supported, notes: "One model per pod"}
         vllm: {status: partial, notes: "Tensor parallelism (single node)"}
@@ -100,7 +100,7 @@ features:
       
       p2p_inference:
         name: "Peer-to-Peer Inference (No Central Coordinator)"
-        fluxibri: {status: implemented, notes: "✅ UNIQUE - Exo gossip protocol"}
+        fluxibri: {status: implemented, notes: "✅ UNIQUE - llama.cpp RPC protocol"}
         ollama: {status: not_supported, notes: "Standalone instances"}
         kubeai: {status: not_supported, notes: "Centralized operator"}
         vllm: {status: not_supported, notes: "Single-node architecture"}
@@ -444,7 +444,7 @@ features:
       
       model_quantization:
         name: "Quantization Support (INT4, INT8)"
-        fluxibri: {status: implemented, notes: "✅ Via Exo (GGUF Q4_K_M)"}
+        fluxibri: {status: implemented, notes: "✅ Via llama.cpp (GGUF Q4_K_M)"}
         ollama: {status: implemented, notes: "✅ Q4, Q5, Q8"}
         kubeai: {status: implemented, notes: "✅ Backend-dependent"}
         vllm: {status: implemented, notes: "✅ AWQ, GPTQ"}
@@ -475,7 +475,7 @@ summary:
       status: implemented
       competitors_have: partial
       impact: medium
-      description: "Exo gossip protocol, vLLM has tensor parallelism (single-node only)"
+      description: "llama.cpp RPC protocol, vLLM has tensor parallelism (single-node only)"
 
   competitive_positioning:
     vs_ollama: "Ollama for teams - scale-up path with Kubernetes orchestration"

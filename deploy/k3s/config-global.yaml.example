@@ -23,7 +23,7 @@ registry:
 
   # Common image prefixes (DRY - use these everywhere)
   images:
-    exo: "registry.registry.svc.cluster.local:5000/exo"
+    llama-box: "registry.registry.svc.cluster.local:5000/llama-box"
     project: "registry.registry.svc.cluster.local:5000/pxltshirt"
     axera: "registry.registry.svc.cluster.local:5000/fluxibri-axera-worker"
     comfyui: "registry.registry.svc.cluster.local:5000/comfyui"
@@ -63,7 +63,7 @@ cluster:
 
   # DNS hostnames - replace with your domain
   hostnames:
-    exo: "exo.<YOUR_DOMAIN>"
+    llama-box: "llama-box.<YOUR_DOMAIN>"
     api: "api.<YOUR_DOMAIN>"
     openwebui: "openwebui.<YOUR_DOMAIN>"
     grafana: "grafana.<YOUR_DOMAIN>"
@@ -74,7 +74,7 @@ cluster:
 
   # Service ports (SOTA - canonical port assignments)
   services:
-    exo:
+    llama-box:
       api: 8000
       metrics: 9090
     prometheus: 9090
@@ -149,7 +149,7 @@ resources:
 # =============================================================================
 imageVersions:
   # AI/ML backends
-  exo: "registry.registry.svc.cluster.local:5000/exo:latest"
+  llama-box: "registry.registry.svc.cluster.local:5000/llama-box:latest"
 
   # Applications
   openwebui: "ghcr.io/open-webui/open-webui:main"
@@ -192,7 +192,7 @@ ingress:
 # Feature Flags (Enable/disable components)
 # =============================================================================
 features:
-  exo: true
+  llama-box: true
   tekton: true
   kepler: true
   prometheus: true

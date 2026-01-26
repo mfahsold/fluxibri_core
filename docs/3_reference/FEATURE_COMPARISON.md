@@ -32,8 +32,8 @@ updated: 2026-01-09
 ### Inference Architecture (Weight: HIGH)
 | Feature | Fluxibri | Ollama | KubeAI | vLLM | SageMaker |
 |---------|----------|--------|--------|------|-----------||
-| **Distributed Model Sharding (Llama 70B across GPUs)** | ✅ Exo P2P protocol | ❌ Single-node only | ❌ One model per pod | ⚠️ Tensor parallelism (single node) | ❌ SageMaker Inference per instance |
-| **Peer-to-Peer Inference (No Central Coordinator)** | ✅ ✅ UNIQUE - Exo gossip protocol | ❌ Standalone instances | ❌ Centralized operator | ❌ Single-node architecture | ❌ Managed service |
+| **Distributed Model Sharding (Llama 70B across GPUs)** | ✅ llama.cpp RPC protocol | ❌ Single-node only | ❌ One model per pod | ⚠️ Tensor parallelism (single node) | ❌ SageMaker Inference per instance |
+| **Peer-to-Peer Inference (No Central Coordinator)** | ✅ ✅ UNIQUE - llama.cpp RPC protocol | ❌ Standalone instances | ❌ Centralized operator | ❌ Single-node architecture | ❌ Managed service |
 | **Dynamic GPU Allocation (Auto-scaling)** | 🔄 Q2 2026, Kubernetes HPA | ❌ Manual scaling | ✅ Kubernetes-native scaling | ⚠️ Custom orchestration needed | ✅ Auto-scaling endpoints |
 | **Inference Latency (p50, Llama 3 8B)** | ✅ 12ms (local cluster) | ✅ 15-20ms (single GPU) | ✅ 18-25ms (Kubernetes overhead) | ✅ 8-10ms (optimized single-node) | ✅ 85ms (network + cold start) |
 | **Throughput (req/s, Llama 3 8B)** | ✅ 80 req/s (3 GPUs distributed) | ✅ 30 req/s (single GPU) | ✅ 50 req/s (multi-pod) | ✅ 120 req/s (PagedAttention optimized) | ✅ 50 req/s (ml.g5.xlarge) |
@@ -103,7 +103,7 @@ updated: 2026-01-09
 | **Llama 3.x Support** | ✅ ✅ Llama 3.2 1B, 3B, 8B, 70B (sharded) | ✅ ✅ Full Llama 3.x support | ✅ ✅ Via Ollama/vLLM backends | ✅ ✅ Optimized for Llama | ✅ ✅ Via JumpStart |
 | **Mistral 7B/8x7B Support** | ✅ ✅ Mistral 7B tested | ✅ ✅ Full support | ✅ ✅ Via backends | ✅ ✅ Native support | ✅ ✅ Via JumpStart |
 | **Custom Model Support (Fine-tuned)** | ✅ ✅ Any GGUF/safetensors model | ✅ ✅ Modelfile format | ✅ ✅ Backend-dependent | ✅ ✅ HuggingFace format | ✅ ✅ BYO model |
-| **Quantization Support (INT4, INT8)** | ✅ ✅ Via Exo (GGUF Q4_K_M) | ✅ ✅ Q4, Q5, Q8 | ✅ ✅ Backend-dependent | ✅ ✅ AWQ, GPTQ | ⚠️ Model-dependent |
+| **Quantization Support (INT4, INT8)** | ✅ ✅ Via llama.cpp (GGUF Q4_K_M) | ✅ ✅ Q4, Q5, Q8 | ✅ ✅ Backend-dependent | ✅ ✅ AWQ, GPTQ | ⚠️ Model-dependent |
 
 ---
 

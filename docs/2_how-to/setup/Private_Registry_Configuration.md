@@ -185,7 +185,7 @@ curl -s http://registry.registry.svc.cluster.local:5000/v2/_catalog | jq '.repos
 
 # Example output:
 # [
-#   "exo",
+#   "llama-box",
 #   "my-app",
 #   "pxltshirt"
 # ]

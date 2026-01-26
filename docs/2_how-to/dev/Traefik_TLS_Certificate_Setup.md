@@ -170,7 +170,7 @@ spec:
 | Immich | immich.fluxibri.lan | Ingress | ✅ Active |
 | Open WebUI | webui.fluxibri.lan | Ingress | ✅ Active |
 | SearXNG | search.fluxibri.lan | IngressRoute | ✅ Active |
-| Exo | exo.fluxibri.lan | Ingress | ✅ Configured |
+| llama.cpp | llm.fluxibri.lan | Ingress | ✅ Configured |
 | MCP Gateway | mcp.fluxibri.lan | Ingress | ✅ Active |
 
 ### Testing HTTPS Access

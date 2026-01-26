@@ -28,7 +28,7 @@ updated: 2026-01-05
 **Competitors:** All competitors = REST API only (no MCP support)
 
 ### 4. P2P Distributed Inference ✅ UNIQUE
-**What:** Exo gossip protocol - no central coordinator needed
+**What:** llama-box (RPC) gossip protocol - no central coordinator needed
 **Why it matters:** Better fault tolerance, auto-scaling, simplified ops
 **Competitors:** vLLM has tensor parallelism (single-node only), others = no distribution
 

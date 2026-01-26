@@ -144,7 +144,7 @@ TOTAL: $10,227/month = $122,724/year
 1. **Heterogeneous**: Support NVIDIA, AMD, Qualcomm, Apple Silicon (any GPU)
 2. **Kubernetes-native**: Deploy with `kubectl apply`, not custom operators
 3. **Energy-aware**: Track power usage per pod (Kepler integration)
-4. **Distributed**: Shard large models across multiple GPUs (Exo P2P)
+4. **Distributed**: Shard large models across multiple GPUs (llama-box P2P)
 5. **Simple**: DRY/KISS principles, no unnecessary abstraction
 
 **Architecture:**
@@ -155,13 +155,13 @@ TOTAL: $10,227/month = $122,724/year
                    │
                    ▼
 ┌─────────────────────────────────────────────┐
-│ Exo API (OpenAI-compatible)                 │
-│ ClusterIP: exo-api.default:8000            │
+│ llama-box API (OpenAI-compatible)                 │
+│ ClusterIP: llama-box-api.default:8000            │
 └──────────────────┬──────────────────────────┘
                    │
                    ▼
 ┌─────────────────────────────────────────────┐
-│ Exo DaemonSet (P2P Inference)               │
+│ llama-box DaemonSet (P2P Inference)               │
 │ - Node 1: NVIDIA RTX 3090 (24GB)           │
 │ - Node 2: AMD MI210 (64GB)                 │
 │ - Node 3: Jetson Orin (32GB)               │
@@ -176,7 +176,7 @@ TOTAL: $10,227/month = $122,724/year
 
 **Key Features:**
 - **Multi-GPU support:** NVIDIA + AMD + Qualcomm on same cluster
-- **Distributed inference:** Exo shards Llama 70B across 3 GPUs
+- **Distributed inference:** llama-box shards Llama 70B across 3 GPUs
 - **Energy monitoring:** Kepler tracks per-pod power usage (eBPF)
 - **AI agent integration:** MCP gateway for Copilot, Claude, etc.
 - **Hybrid cloud:** Local cluster + cgpu cloud burst (Lambda Labs, RunPod)

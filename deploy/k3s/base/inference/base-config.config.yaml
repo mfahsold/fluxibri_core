@@ -1,7 +1,7 @@
 ---
 # Base Configuration for Distributed Inference Deployments
 # DRY approach: Common patterns extracted for reuse across backends
-# Usage: Reference this via Kustomize overlays for Ollama, vLLM, Exo, etc.
+# Usage: Reference this via Kustomize overlays for Ollama, vLLM, llama-box, etc.
 
 # Common Labels
 commonLabels:

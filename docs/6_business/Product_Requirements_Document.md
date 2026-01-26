@@ -30,7 +30,7 @@ updated: 2026-01-15
 The Fluxibri stack is built on five pillars:
 
 
-1. **Compute & Inference (Exo):** Distributed inference engine that pools consumer devices (Laptops, Pis, GPUs) into a single unified cluster. Supports dynamic partitioning of large models (70B+) across heterogeneous hardware without manual splitting.
+1. **Compute & Inference (llama-box):** Distributed inference engine that pools consumer devices (Laptops, Pis, GPUs) into a single unified cluster. Supports dynamic partitioning of large models (70B+) across heterogeneous hardware without manual splitting.
 2. **Knowledge & Retrieval (LanceDB):** High-performance, serverless vector store with native hybrid search (Dense + Sparse) and zero-copy storage. Replaces complex custom vector engines with standard, efficient tooling.
 3. **Networking & Security (Netbird):** Self-hosted, kernel-level WireGuard mesh with a modern web UI and OIDC integration. Provides Zero Trust networking out of the box.
 4. **Energy & Scheduling (Kepler + KEDA):** eBPF-based energy monitoring (Kepler) feeding real-time power metrics into Kubernetes autoscalers (KEDA) for true carbon-aware workload placement.
@@ -44,12 +44,12 @@ The Fluxibri stack is built on five pillars:
 
 **Requirements:**
 
-- [x] **Exo Cluster:** Distributed inference engine pooling all available VRAM/RAM across the cluster.
+- [x] **llama-box Cluster:** Distributed inference engine pooling all available VRAM/RAM across the cluster.
 - [x] **Shared Model Cache:** Cluster-wide shared storage for heavy model artifacts (e.g. GGUF) so models are fetched once and reused.
-- [ ] **Dynamic Partitioning:** Exo automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
+- [ ] **Dynamic Partitioning:** llama-box automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
 - [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1) running on the distributed cluster.
 - [ ] **Speculative Decoding:** Native vLLM speculative decoding enabled for latency reduction on edge devices.
-- [ ] **Scale-to-Zero:** Exo nodes sleep when idle; KEDA scales down the controller based on request metrics.
+- [ ] **Scale-to-Zero:** llama-box nodes sleep when idle; KEDA scales down the controller based on request metrics.
 
 ### 4.2 Retrieval & Knowledge (RAG)
 

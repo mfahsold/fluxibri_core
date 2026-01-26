@@ -157,7 +157,7 @@ resources:
 # =============================================================================
 imageVersions:
   # AI/ML backends
-  exo: "registry.registry.svc.cluster.local:5000/exo:latest"
+  llama-box: "registry.registry.svc.cluster.local:5000/llama-box:latest"
 
   # Applications
   openwebui: "ghcr.io/open-webui/open-webui:main"
@@ -200,7 +200,7 @@ ingress:
 # Feature Flags (Enable/disable components)
 # =============================================================================
 features:
-  exo: false
+  llama-box: false
   tekton: false
   kepler: true
   prometheus: true

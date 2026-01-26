@@ -172,9 +172,9 @@ data:
               <p class="title">Service toggles</p>
               <span class="tag">kubectl</span>
             </div>
-            <p class="subtitle">Sharded Exo, single-node Exo, and Qwen UI can be flipped on/off quickly.</p>
+            <p class="subtitle">Sharded llama-box, single-node llama-box, and Qwen UI can be flipped on/off quickly.</p>
             <div class="cmd">
-              <code>kubectl scale -n llama-box-system ds/llama-box-worker --replicas=1   # enable sharded Exo
+              <code>kubectl scale -n llama-box-system ds/llama-box-worker --replicas=1   # enable sharded llama-box
               kubectl scale -n llama-box-system ds/llama-box-worker --replicas=0   # disable</code>
               <button class="copy" data-cmd="kubectl scale -n llama-box-system ds/llama-box-worker --replicas=1
               kubectl scale -n llama-box-system ds/llama-box-worker --replicas=0">Copy</button>

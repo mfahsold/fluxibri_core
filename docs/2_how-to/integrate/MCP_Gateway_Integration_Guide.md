@@ -462,7 +462,7 @@ The gateway orchestrates 10+ backend MCP servers:
 5. **Firecrawl** (custom) - Web crawling
 6. **n8n** (custom) - Workflows
 7. **Open WebUI** (custom) - Functions
-8. **Exo** (custom) - Inference
+8. **llama-box** (custom) - Inference
 9. **LanceDB** (custom) - Vector DB
 10. **Time** (official) - Time utils
 

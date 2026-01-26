@@ -306,6 +306,10 @@ audit: ## Run cluster drift audit (v2026)
 	@$(KUBECTL) get pods -l app=open-webui -o wide || echo "  Not deployed"
 	@$(KUBECTL) get pods -l app=n8n -o wide || echo "  Not deployed"
 
+benchmark: ## Run extensive cluster/inference benchmarks (CPU, RAM, Disk, GPU, Net)
+	@echo "${GREEN}▶ Starting extensive cluster benchmarking...${RESET}"
+	@python3 $(ROOT)/scripts/test/benchmark_cluster.py
+
 health: ## Run comprehensive health checks (via cluster-doctor.sh)
 	@echo "${GREEN}Running health checks...${RESET}"
 	@if [ -f "$(ROOT)/scripts/ops/cluster-doctor.sh" ]; then \

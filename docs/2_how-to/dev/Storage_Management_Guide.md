@@ -14,7 +14,7 @@ updated: 2026-01-11
 |---------------|-------------|---------|--------|-------------|
 | `local-path` (default) | rancher.io/local-path | Local node storage | RWO | Node-local |
 | `nfs-client` | k8s-sigs.io/nfs-subdir-external-provisioner | Shared NFS storage | RWX | <NFS_SERVER_IP>:/mnt/nfs-models |
-| `nfs-exo` | k8s-sigs.io/nfs-subdir-external-provisioner | Exo model storage | RWX | <CONTROL_PLANE_IP>:/mnt/nfs-exo-models |
+| `nfs-models` | k8s-sigs.io/nfs-subdir-external-provisioner | Model storage | RWX | <CONTROL_PLANE_IP>:/mnt/nfs-models |
 | `local-ssd1` | kubernetes.io/no-provisioner | SSD storage on GPU nodes | RWO | Node-local SSD |
 
 ## Usage Guidelines
@@ -33,8 +33,8 @@ updated: 2026-01-11
 - Persistent data that needs RWX access
 - Cross-node data sharing
 
-**`nfs-exo`:**
-- Exo distributed inference models
+**`nfs-models`:**
+- llama.cpp distributed inference models
 - Large model files for GPU workloads
 - High-performance model storage
 
@@ -101,7 +101,7 @@ kubectl get pvc -A -o custom-columns=NAME:.metadata.name,NAMESPACE:.metadata.nam
 
 # NFS server disk usage (if accessible)
 ssh <user>@<NFS_SERVER_IP> "df -h /mnt/nfs-models"
-ssh <user>@<CONTROL_PLANE_IP> "df -h /mnt/nfs-exo-models"
+ssh <user>@<CONTROL_PLANE_IP> "df -h /mnt/nfs-models-models"
 ```
 
 ## Best Practices
@@ -113,7 +113,7 @@ ssh <user>@<CONTROL_PLANE_IP> "df -h /mnt/nfs-exo-models"
 
 ### Performance Considerations
 - Use `nfs-client` for shared data, `local-path` for temporary files
-- Reserve `nfs-exo` for Exo inference workloads
+- Reserve `nfs-models` for llama.cpp inference workloads
 
 ### Capacity Planning
 - Monitor NFS server disk usage regularly

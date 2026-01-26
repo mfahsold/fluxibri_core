@@ -4,11 +4,11 @@
 # Unified ingress for all Fluxibri services with DNS-based routing
 #
 # ⚠️  DEPRECATION NOTICE (2025-12-17):
-# - KubeAI is deprecated and replaced by Exo (see deploy/k3s/kubeai/DEPRECATED.md)
+# - KubeAI is deprecated and replaced by llama-box (see deploy/k3s/kubeai/DEPRECATED.md)
 # - This file contains legacy KubeAI ingress routes
 # - For v2 stack deployment, use individual service ingresses instead:
 #   - deploy/k3s/apps/open-webui/
-#   - deploy/k3s/exo/  (no ingress needed, internal service only)
+#   - deploy/k3s/llama-box/  (no ingress needed, internal service only)
 #   - deploy/k3s/apps/dashboard/
 #
 # STATUS: Legacy - Infrastructure as Code (Phase 2.3 - 2025-11-09)
@@ -27,7 +27,7 @@
 #   kubectl port-forward -n kube-system svc/coredns 53:53/udp
 #
 # ACCESS (LEGACY - KubeAI references):
-#   - Exo API:       http://exo-api.exo-system.svc.cluster.local:52415/v1  (internal only)
+#   - llama-box API:       http://llama-box-api.llama-box-system.svc.cluster.local:52415/v1  (internal only)
 #   - Prometheus:    https://prometheus.fluxibri.lan  (metrics)
 #   - Grafana:       https://grafana.fluxibri.lan     (dashboards)
 #   - Open WebUI:    https://openwebui.fluxibri.lan   (chat interface)

@@ -224,9 +224,9 @@ data:
             action_on_failure: skip
           - labels:
             level:
-          # Exo log pattern: [ time | LEVEL ] message
+          # llama-box log pattern: [ time | LEVEL ] message
           - match:
-            selector: '{namespace="kubeai-system", app="exo"}'
+            selector: '{namespace="llama-box-system", fluxibri.ai/component="llama-box"}'
             stages:
             - regex:
               expression: '^\s*\[[^|]+\|\s*(?P<level>[A-Z]+)\s*\]\s*(?P<msg>.*)$'

@@ -11,7 +11,7 @@ Standard labels (use everywhere):
 ```yaml
 metadata:
   labels:
-    app.kubernetes.io/name: exo
+    app.kubernetes.io/name: llama-box
     app.kubernetes.io/version: "1.0.0"
     app.kubernetes.io/component: inference
     app.kubernetes.io/part-of: fluxibri
@@ -27,6 +27,6 @@ Fluxibri custom labels:
 Annotations:
 
 - `prometheus.io/scrape: "true"`
-- `fluxibri.ai/documentation: "https://docs.fluxibri.ai/exo"`
+- `fluxibri.ai/documentation: "https://docs.fluxibri.ai/llama-box"`
 
 See also: `deploy/k3s/config-global.yaml` for examples.

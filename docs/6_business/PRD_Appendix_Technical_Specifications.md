@@ -75,7 +75,7 @@ capabilities:
           - checksum_offload
 
   inference_engines:
-    - name: exo
+    - name: llama-box
       version: "0.0.1"
       supported_formats:
         - safetensors
@@ -169,7 +169,7 @@ func FilterNodesByCapability(nodes []Node, req WorkloadRequirements) []Node {
 | **Tier 2: Standard LAN** | < 2ms | 1 Gbps | < 500µs | Pipeline parallelism (cross-rack) |
 | **Tier 3: WAN/Mesh** | < 50ms | 100 Mbps | < 10ms | Federated inference (Netbird mesh) |
 
-**Critical:** Dynamic partitioning (Exo) requires **Tier 1** or better. Nodes on Tier 2/3 are single-node inference only.
+**Critical:** Dynamic partitioning (llama-box) requires **Tier 1** or better. Nodes on Tier 2/3 are single-node inference only.
 
 ### 2.2 Topology Detection
 
@@ -287,9 +287,9 @@ If network tier insufficient for requested workload:
 
 ## 4. Dynamic Model Partitioning
 
-### 4.1 Current State (Exo)
+### 4.1 Current State (llama-box)
 
-Exo supports automatic sharding if `model.safetensors.index.json` exists:
+llama-box supports automatic sharding if `model.safetensors.index.json` exists:
 - **Shardable:** Llama 3.2 3B, Mistral 7B, DeepSeek-R1 14B
 - **Non-Shardable:** Custom GGUF models without index
 
@@ -307,14 +307,14 @@ Exo supports automatic sharding if `model.safetensors.index.json` exists:
 4. **Metrics:** Expose `model_partition_success_total`, `cross_node_bandwidth_mbps`
 
 **Research Needed:**
-- Survey Exo's partitioning algorithm (if any)
+- Survey llama-box's partitioning algorithm (if any)
 - Benchmark Llama 70B split across 3x Mac Mini M2 (16GB each)
 - Measure throughput vs single RTX 4090
 
 ### 4.3 Roadmap
 
 - **Q1 2026:** Prototype partition planner (Go library)
-- **Q2 2026:** Integrate with Exo API, add Prometheus metrics
+- **Q2 2026:** Integrate with llama-box API, add Prometheus metrics
 - **Q3 2026:** Production-ready with automated failover
 
 ---
@@ -411,7 +411,7 @@ Before marking Dynamic Partitioning, Network SLAs, and Secure Join as "complete"
 ## 8. References
 
 - [Main PRD](Product_Requirements_Document.md)
-- [Exo Distributed Inference](../../deploy/k3s/llama-box/MIGRATION.md)
+- [llama-box Distributed Inference](../../deploy/k3s/llama-box/MIGRATION.md)
 - [Multinode Architecture](../../docs/4_explanation/architecture/Multinode_Architecture.md)
 - [Energy Scheduler](../../products/energy-scheduler/README.md)
 - [Heterogeneous Swarm Design](../../docs/4_explanation/architecture/HETEROGENEOUS_SWARM_DESIGN.md)

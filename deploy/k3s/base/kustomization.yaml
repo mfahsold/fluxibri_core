@@ -38,8 +38,8 @@ images:
     newTag: "1.36"
   
   # Local registry images
-  - name: exo
-    newName: registry.registry.svc.cluster.local:5000/exo
+  - name: llama-box
+    newName: registry.registry.svc.cluster.local:5000/llama-box
     newTag: latest
 
 # =============================================================================

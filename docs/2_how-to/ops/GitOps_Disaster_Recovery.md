@@ -27,7 +27,7 @@ updated: 2026-01-06
 deploy/k3s/
 ├── core/          → Monitoring, Registry, Networking
 ├── apps/          → User applications
-├── exo/           → Inference stack
+├── llama-box/           → Inference stack
 ├── security/      → NetworkPolicies, RBAC, Quotas
 └── iac/           → Automation (Backup CronJobs, Baselines)
 ```
@@ -58,7 +58,7 @@ kubectl apply -f /backups/secrets-20260106.yaml
 ```bash
 # Rebuild all images from Git
 cd /home/<user>/fluxibri_core
-bash scripts/build-example-multiarch.sh exo latest
+bash scripts/build-example-multiarch.sh llama-box latest
 bash scripts/build-example-multiarch.sh pxltshirt v2.0.0
 ```
 
@@ -168,7 +168,7 @@ kubectl rollout restart deployment/netbird-management -n netbird-system
 cd /home/<user>/fluxibri_core
 
 # Rebuild critical images
-bash scripts/build-example-multiarch.sh exo v2.0.0
+bash scripts/build-example-multiarch.sh llama-box v2.0.0
 bash scripts/build-example-multiarch.sh pxltshirt v2.0.0
 
 # Verify images in registry

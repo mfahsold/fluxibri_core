@@ -181,7 +181,7 @@ CMD ["python", "-m", "app.main"]
 
 ## Strategy 4: Python + C/Rust (Complex)
 
-**Best for:** Applications with Rust/C extensions (exo, torch, etc.)
+**Best for:** Applications with Rust/C extensions (app, torch, etc.)
 **Compatibility:** AMD64 ⚠️, ARM64 ⚠️ (requires Rust compiler)
 **Build time:** 10-15+ minutes
 
@@ -199,13 +199,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /opt/app
-RUN git clone --depth=1 https://github.com/exo-explore/exo.git .
+RUN git clone --depth=1 https://github.com/fluxibri/app.git .
 
 # Compile Rust bindings (SLOW, 10+ minutes)
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -e . 2>&1 | tee /tmp/build.log
 
-CMD ["python", "-m", "exo.main"]
+CMD ["python", "-m", "app.main"]
 ```
 
 **Problems:**
@@ -228,12 +228,12 @@ WORKDIR /opt/app
 
 # Download pre-compiled wheel (if available from package maintainer)
 RUN pip install --no-cache-dir \
-    exo-pyo3-bindings@https://github.com/exo-explore/exo/releases/download/v0.3.0/exo_pyo3_bindings-0.3.0-cp313-cp313-manylinux_2_35_x86_64.whl
+    app-bindings@https://github.com/exo-explore/app/releases/download/v0.3.0/exo_pyo3_bindings-0.3.0-cp313-cp313-manylinux_2_35_x86_64.whl
 
 # Then install other deps
-RUN pip install --no-cache-dir exo
+RUN pip install --no-cache-dir app
 
-CMD ["python", "-m", "exo.main"]
+CMD ["python", "-m", "app.main"]
 ```
 
 **Advantages:**
@@ -255,7 +255,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/app
-RUN git clone --depth=1 https://github.com/exo-explore/exo.git .
+RUN git clone --depth=1 https://github.com/fluxibri/app.git .
 
 # Install dependencies EXCEPT problematic ones
 RUN pip install --no-cache-dir \
@@ -268,7 +268,7 @@ RUN pip install --no-cache-dir \
 # Install app without problematic deps
 RUN pip install --no-cache-dir -e . --no-deps
 
-CMD ["python", "-m", "exo.main"]
+CMD ["python", "-m", "app.main"]
 ```
 
 **Advantages:**
@@ -358,7 +358,7 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
 
 ## PYTHONPATH and Module Imports
 
-### Problem: `ModuleNotFoundError: No module named 'exo'`
+### Problem: `ModuleNotFoundError: No module named 'app'`
 
 **Common root causes:**
 
@@ -366,9 +366,9 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
 ```dockerfile
 # WRONG
 WORKDIR /opt/app
-CMD ["python", "-m", "exo.main"]
-# Python looks in /opt/app/exo/main.py
-# But exo is in /opt/app/src/exo/main.py
+CMD ["python", "-m", "app.main"]
+# Python looks in /opt/app/app.main.py
+# But app is in /opt/app/src/app.main.py
 ```
 
 **Fix: Set PYTHONPATH or use proper installation:**
@@ -376,23 +376,23 @@ CMD ["python", "-m", "exo.main"]
 # OPTION 1: Set PYTHONPATH
 WORKDIR /opt/app
 ENV PYTHONPATH="/opt/app/src:${PYTHONPATH}"
-CMD ["python", "-m", "exo.main"]
+CMD ["python", "-m", "app.main"]
 
 # OPTION 2: Use pip install -e (RECOMMENDED)
 RUN pip install --no-cache-dir -e .
-CMD ["python", "-m", "exo.main"]
+CMD ["python", "-m", "app.main"]
 ```
 
 2. **Package not installed correctly:**
 ```dockerfile
 # WRONG - clones repo but doesn't install
-RUN git clone https://github.com/exo/exo.git /opt/exo
-WORKDIR /opt/exo
-CMD ["python", "-m", "exo.main"]  # FAILS: exo not installed
+RUN git clone https://github.com/app/app.git /opt/app
+WORKDIR /opt/app
+CMD ["python", "-m", "app.main"]  # FAILS: app not installed
 
 # RIGHT - install with pip
-RUN pip install --no-cache-dir -e /opt/exo
-CMD ["python", "-m", "exo.main"]  # WORKS
+RUN pip install --no-cache-dir -e /opt/app
+CMD ["python", "-m", "app.main"]  # WORKS
 ```
 
 3. **Nested package structure:**
@@ -421,10 +421,10 @@ docker build -t myapp:test -f Dockerfile .
 docker run --rm myapp:test ls -la /opt/app
 
 # Test Python imports
-docker run --rm myapp:test python -c "import exo; print(exo.__version__)"
+docker run --rm myapp:test python -c "import app; print(app.__version__)"
 
 # Test module execution
-docker run --rm myapp:test python -m exo.main --help
+docker run --rm myapp:test python -m app.main --help
 
 # Check environment variables
 docker run --rm myapp:test env | grep PYTHON

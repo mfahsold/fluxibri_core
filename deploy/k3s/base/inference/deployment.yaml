@@ -1,6 +1,6 @@
 ---
 # Generic Inference Deployment Template
-# Backend-agnostic base for Ollama, vLLM, Exo, etc.
+# Backend-agnostic base for Ollama, vLLM, llama-box, etc.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

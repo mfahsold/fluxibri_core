@@ -14,7 +14,7 @@ Ein reproduzierbares, heterogenes (arm64/amd64/GPU) Cluster-Bootstrap-Verfahren,
 - **Single Source of Truth:** `deploy/k3s/config-global.yaml` (Registry, Nodes, Labels, Storage, Ports, Tiers).
 - **Namespaces/CRDs:** eigenes Kustomize-Paket, das alle Namespaces + CRDs (Traefik, Monitoring, evtl. Device-Plugins) vorgreift.
 - **Overlays nach Arch/GPU:** Kustomize-Patches für `arm64`, `amd64`, `nvidia`, `amd`, `adreno` (nur nodeSelector/tolerations/resources; keine Manifest-Duplikate).
-- **Bootstrap-Target:** `make bootstrap-full` → registries.yaml → Labels/Taints → Device-Plugins → Namespaces/CRDs → Core (Netz/Storage/Traefik) → IaC-Jobs → Apps/Exo → Secrets.
+- **Bootstrap-Target:** `make bootstrap-full` → registries.yaml → Labels/Taints → Device-Plugins → Namespaces/CRDs → Core (Netz/Storage/Traefik) → IaC-Jobs → Apps/llama.cpp → Secrets.
 - **Secrets-Flow:**
   - **Dev:** unverschlüsselte Files unter `secrets/dev/` (gitignored), apply via `make secrets-apply-dev`.
   - **Prod-Pfad:** SOPS+age (Standard) unter `secrets/prod/` (tracked, verschlüsselt), apply via `make secrets-apply-prod`. SealedSecrets bleibt Fallback-Option.
@@ -30,7 +30,7 @@ Ein reproduzierbares, heterogenes (arm64/amd64/GPU) Cluster-Bootstrap-Verfahren,
 - **CI:** YAML-Validation (`make validate`) in CI; kein Decrypt in CI (nur Struktur-Checks).
 
 ## Geplanter Makefile-Zuschnitt (Skizze)
-- `bootstrap-full`: `registries` → `labels` → `gpu-support` → `namespaces-crds` → `deploy-core` → `deploy-iac` → `deploy-apps` → optional `deploy-exo` → `secrets-apply-dev` (oder prod) → `status` → `smoke-exo`.
+- `bootstrap-full`: `registries` → `labels` → `gpu-support` → `namespaces-crds` → `deploy-core` → `deploy-iac` → `deploy-apps` → optional `deploy-llama-box` → `secrets-apply-dev` (oder prod) → `status` → `smoke-llama-box`.
 - `registries`: verteilt registries.yaml + restart k3s/k3s-agent.
 - `labels`: generiert Labels/Taints aus config-global.
 - `namespaces-crds`: Kustomize für Namespaces + CRDs.

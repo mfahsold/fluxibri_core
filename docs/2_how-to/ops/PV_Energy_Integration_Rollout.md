@@ -409,8 +409,8 @@ spec:
                 values:
                 - solar
       containers:
-      - name: vllm
-        image: registry.registry.svc.cluster.local:5000/exo-vllm:latest
+      - name: llama-box
+        image: registry.registry.svc.cluster.local:5000/llama-box:latest
 EOF
 
 kubectl apply -f energy-aware-deployment.yaml
