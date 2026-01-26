@@ -96,26 +96,26 @@ deploy-watch: ## Deploy a service and provide a single-stream observable (use SE
 # ==============================================================================
 
 deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
-	@echo "${GREEN}[1/6] Deploying core networking...${RESET}"
+	@echo "${GREEN}[1/7] Deploying security hardening...${RESET}"
+	@$(KUSTOMIZE) ./security/ || true
+	@echo "${GREEN}[2/7] Deploying core networking...${RESET}"
 	@# In NO_DEPLOY / dry-run mode we must be tolerant of placeholder hostnames (e.g. <CONTROL_PLANE_IP>)
 	@if [ "$(NO_DEPLOY)" = "1" ] || [ -n "$(DRY_RUN)" ]; then \
 		echo "  ${YELLOW}NO_DEPLOY/DRY_RUN: building networking but skipping placeholder-laden Ingress rules${RESET}"; \
-		kubectl kustomize ./core/networking | python3 ./scripts/ci/filter_out_placeholder_ingresses.py | $(KUBECTL) apply -f - || true; \
+		kubectl kustomize ./core/networking | python3 $(ROOT)/scripts/ci/filter_out_placeholder_ingresses.py | $(KUBECTL) apply -f - || true; \
 	else \
 		$(KUBECTL) apply -f ./core/networking/ || true; \
 	fi
-	@echo "${GREEN}[2/6] Deploying storage...${RESET}"
+	@echo "${GREEN}[3/7] Deploying storage...${RESET}"
 	@$(KUSTOMIZE) ./core/storage/ || true
-	@echo "${GREEN}[3/6] Deploying monitoring...${RESET}"
+	@echo "${GREEN}[4/7] Deploying monitoring...${RESET}"
 	@# Use a safe kustomize builder that tolerates missing optional assets (workspace / dry-run safe)
-	@python3 ./scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
-	@echo "${GREEN}[4/6] Deploying traefik...${RESET}"
+	@python3 $(ROOT)/scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
+	@echo "${GREEN}[5/7] Deploying traefik...${RESET}"
 	@$(KUBECTL) apply -f ./core/traefik/ || true
-	@echo "${GREEN}[5/6] Deploying DNS resilience...${RESET}"
+	@echo "${GREEN}[6/7] Deploying DNS resilience...${RESET}"
 	@$(KUBECTL) kustomize ./core/networking/dns-resilience/ | $(KUBECTL) apply -f - || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
-	@echo "${GREEN}[6/6] Deploying energy steering...${RESET}"
-	@$(KUBECTL) kustomize ./core/networking/dns-resilience/ | $(KUBECTL) apply -f - || echo "  ${YELLOW}⚠ DNS resilience skipped (may need manual IP configuration)${RESET}"
-	@echo "${GREEN}[6/6] Deploying energy steering...${RESET}"
+	@echo "${GREEN}[7/7] Deploying energy steering...${RESET}"
 	@$(KUBECTL) kustomize ./core/energy/ | $(KUBECTL) apply -f - || true
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
 

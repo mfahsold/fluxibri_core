@@ -14,6 +14,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 |------|-------|
 | **New Developer** | [Developer Quickstart](../DEVELOPER_QUICKSTART.md) (5 min) |
 | **Deploying Apps** | [Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
+| **Hardware Integration** | [Hardware Setup](2_how-to/deploy/hardware/README.md) |
 | **CLI Reference** | [CLI Reference](3_reference/cli/README.md) |
 | **Hybrid Laptop** | [Hybrid Laptop Workflow](2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md) |
 | **AI Agents** | [AGENTS.md](../AGENTS.md) |

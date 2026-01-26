@@ -28,6 +28,7 @@ spec:
         tier: performance
         component: performance-server
     spec:
+      priorityClassName: fluxibri-interactive
       # Target GPU nodes
       nodeSelector:
         fluxibri.ai/gpu-enabled: "true"
@@ -67,7 +68,7 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:latest
+        image: llama-cpp
         command: ["/app/llama-server"]
         args:
         - "--host"

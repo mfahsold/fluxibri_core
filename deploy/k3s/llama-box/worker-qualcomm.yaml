@@ -57,7 +57,7 @@ spec:
         tolerationSeconds: 60
       containers:
       - name: llama-rpc
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc
+        image: llama-cpp:rpc
         command: ["/bin/sh", "-c"]
         args:
         - >-

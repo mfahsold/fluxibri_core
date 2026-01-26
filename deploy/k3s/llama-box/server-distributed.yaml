@@ -39,6 +39,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8080"
     spec:
+      priorityClassName: fluxibri-interactive
       # Run on node with model cache
       nodeSelector:
         kubernetes.io/arch: amd64
@@ -114,8 +115,8 @@ spec:
 
       containers:
       - name: llama-server
-        # Use custom-built llama.cpp image with RPC support enabled (pinned to working digest)
-        image: registry.registry.svc.cluster.local:5000/llama-cpp@sha256:bb06e71e08b7cd6cc3b2be784fffd1aff5d1c3653c4e3fce5d7f70e11fca01a4
+        # Use custom-built llama.cpp image with RPC support enabled
+        image: llama-cpp
         imagePullPolicy: IfNotPresent
 
         command: ["/bin/sh", "-c"]

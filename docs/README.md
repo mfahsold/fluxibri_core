@@ -16,6 +16,7 @@ The navigation and full content live in `docs/index.md`. Historical versions wer
 ### "I'm Starting Fresh"
 
 - **[Developer Quickstart (5 min)](../DEVELOPER_QUICKSTART.md)** - Get cluster running today
+- **[Hardware Integration (Axera/Pi)](2_how-to/deploy/hardware/README.md)** - Hardware-specific setup
 - **[Environment Setup](2_how-to/dev/Environment_Setup.md)** - Step-by-step deployment
 - **[DX Quick Reference](2_how-to/dev/DX_Quick_Reference.md)** - Developer workflow patterns
 
@@ -29,7 +30,6 @@ The navigation and full content live in `docs/index.md`. Historical versions wer
 
 - **[Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)** - Build, Push, Deploy (Unified CLI)
 - **Unified deploy command:** `fluxibri deploy <service-name>`
-- **[Montage-AI DEV Slim Runbook](2_how-to/deploy/dev-slim.md)** - Minimal DEV overlay
 - **[Montage-AI Preview SLO Runbook](2_how-to/deploy/montage-preview-slo.md)** - Verification steps
 - **[Traefik Ingress Quick Start](2_how-to/networking/Traefik_Ingress_Quick_Start.md)** - Expose services (30-second fix)
 - **[Container Registry Guide](2_how-to/setup/Private_Registry_Configuration.md)** - Push/pull images
@@ -71,7 +71,6 @@ We organize docs into **6 types** for clarity:
 #### Deployment & Build (Canonical)
 
 - [Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) ⭐ Unified build/deploy script
-- [Montage-AI DEV Slim Runbook](2_how-to/deploy/dev-slim.md)
 - [Montage-AI Preview SLO Runbook](2_how-to/deploy/montage-preview-slo.md)
 - [Service Quickstarts](2_how-to/deploy/SERVICE_QUICKSTARTS.md) (SearXNG, Open WebUI, ComfyUI, etc.)
 

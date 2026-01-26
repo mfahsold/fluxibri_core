@@ -20,7 +20,7 @@ spec:
       containers:
       - name: llama-rpc
         # CUDA-enabled image for Jetson (ARM64)
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:cuda-jetson
+        image: llama-cpp:cuda-jetson
         env:
         # NVIDIA Jetson CUDA settings
         - name: NVIDIA_VISIBLE_DEVICES

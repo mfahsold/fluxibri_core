@@ -14,6 +14,32 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## 2026-01-26 — Adaptive Resource Quotas & Infrastructure Hardening
+
+### Added
+
+- **Adaptive Resource Quotas (Issue 3337)**: Implemented `ResourceQuotas` and `PriorityClasses` to enable dynamic resource allocation based on cluster energy modes.
+- **Priority Classes**: Added [deploy/k3s/security/priority-classes.yaml](deploy/k3s/security/priority-classes.yaml) to prioritize inference and system tasks over batch processing.
+- **Canonical Architecture**: Authored [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md) as the Single Source of Truth for resource budgeting and priority logic.
+- **Deployment Automation**: Updated [deploy/k3s/Makefile](deploy/k3s/Makefile) to include a dedicated Security Hardening step (PriorityClasses, Global Quotas).
+- **Service Quotas**: Fine-tuned [deploy/k3s/apps/montage-ai/resource-quotas.yaml](deploy/k3s/apps/montage-ai/resource-quotas.yaml) for high-resource GPU workloads (80 CPU / 160Gi Memory limits).
+- **Hardware Documentation Hub**: Consolidated Pi5, Axera NPU, and general setup guides into [docs/2_how-to/deploy/hardware/](docs/2_how-to/deploy/hardware/).
+
+### Fixed
+
+- **Registry Access**: Resolved `ErrImagePull` by adding host/node CIDR allow-rules to the `registry` namespace NetworkPolicy.
+- **Cross-Namespace Communication**: Added `llama-box-allow-apps` policy to permit standard and AI-specific namespaces (`montage-ai`, `apps`, `mcp`) to reach the inference API.
+- **DNS Resolution**: Fixed incorrect CoreDNS namespace selectors (`name: kube-system` -> `kubernetes.io/metadata.name: kube-system`) across all security manifests.
+
+### Changed
+
+- **Priority Attribution**: Verified pod-level priority assignment across `montage-ai` and `llama-box` namespaces (e.g., `montage-ai-interactive` vs `montage-ai-batch`).
+- **Documentation Map**: Updated [docs/5_development/Documentation_Sources.md](docs/5_development/Documentation_Sources.md) to reflect the new canonical resource tracking documents.
+- **Archival**: Moved legacy concept files to [docs/7_archive/](docs/7_archive/).
+- **Registry Abstraction**: Refactored `montage-ai` and `llama-box` manifests to use generic image names, moving registry literals to Kustomize `images` overrides.
+- **Environment Docs**: Cleaned up hardcoded literals in [docs/3_reference/Environment_Variables_Complete.md](docs/3_reference/Environment_Variables_Complete.md) to use placeholders/variables.
+- **Go Workspace**: Synced workspace for Go 1.24 compatibility.
+
 ## 2026-01-25 — llama.cpp Distributed Inference Stabilization
 
 ### Added

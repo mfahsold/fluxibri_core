@@ -23,6 +23,7 @@ spec:
         app.kubernetes.io/name: montage-ai
         app.kubernetes.io/component: web-ui
     spec:
+      priorityClassName: montage-ai-interactive
       topologySpreadConstraints:
       - maxSkew: 1
         topologyKey: kubernetes.io/hostname
@@ -64,7 +65,7 @@ spec:
         effect: NoSchedule
       containers:
       - name: montage-ai
-        image: registry.registry.svc.cluster.local:5000/montage-ai@sha256:107364477daa85e48cd12934e7bd5595cb42ae06351a569b8f41f97237e4d24e
+        image: montage-ai
         imagePullPolicy: Always
         # Web UI entrypoint
         command: ["python", "-u", "-m", "montage_ai.web_ui.app"]
@@ -133,11 +134,11 @@ spec:
           mountPath: /data/assets
         resources:
           requests:
-            cpu: "1"
-            memory: "2Gi"
+            cpu: "100m"
+            memory: "256Mi"
           limits:
-            cpu: "4"
-            memory: "8Gi"
+            cpu: "2"
+            memory: "2Gi"
         livenessProbe:
           httpGet:
             path: /api/status

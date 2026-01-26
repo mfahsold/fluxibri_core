@@ -56,7 +56,7 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:latest
+        image: llama-cpp:latest
         command: ["/app/llama-server"]
         args:
         - "--host"

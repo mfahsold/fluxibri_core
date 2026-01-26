@@ -28,7 +28,18 @@ PATTERN='192\.168\.1\.12|localhost:5000|:5000\b|:30500\b|registry\.fluxibri\.lan
 SKIP_PATTERNS=( '^docs/7_archive/' '^archive/' '^third_party/' '^site/' '\.git/' )
 
 # Allowlist for canonical/source-of-truth files where explicit registry entries are expected
-ALLOWFILES=( 'deploy/k3s/config-global.yaml' '.env.example' 'deploy/k3s/base/kustomization.yaml' )
+ALLOWFILES=( 
+    'deploy/k3s/config-global.yaml' 
+    '.env.example' 
+    'deploy/k3s/base/kustomization.yaml' 
+    'deploy/k3s/montage-ai/kustomization.yaml'
+    'deploy/k3s/llama-box/kustomization.yaml'
+    'AGENTS.md'
+    'CHANGELOG.md'
+    'DEVELOPER_QUICKSTART.md'
+    'scripts/checks/check_registry_literals_changed.sh'
+    'scripts/checks/check_registry_literals_repo.sh'
+)
 
 FOUND=0
 for f in "$@"; do

@@ -1,14 +1,17 @@
 ---
 title: "Environment Configuration Guide"
-summary: Complete guide to Fluxibri environment configuration using Viper and .env files
-updated: 2025-11-26
+summary: "Centralized configuration management for applications and infrastructure (SOTA 2026)"
+updated: 2026-01-26
 ---
 
 # Environment Configuration Guide
 
 ## Overview
 
-Fluxibri uses **Viper** for centralized configuration management with a strict hierarchy of configuration sources. This guide covers how to properly configure environment variables, manage .env files, and follow best practices.
+Fluxibri uses a **dual-track configuration architecture** (SOTA 2026) to ensure clarity between application logic and cluster infrastructure:
+
+1.  **Application Config (Viper)**: Runtime settings for Go services (ports, timeouts, backend addresses). Managed via `.env` and `.env.local` files.
+2.  **Infrastructure Config (YAML)**: Cluster-level constants (Registry URL, NFS paths, Node Tiers). Defined in `deploy/k3s/config-global.yaml`.
 
 ---
 
@@ -16,7 +19,7 @@ Fluxibri uses **Viper** for centralized configuration management with a strict h
 
 ### 1. Always Use Viper (MANDATORY)
 
-**Never use `os.Getenv()` for application configuration**. Use Viper exclusively for type-safe, hierarchical config access.
+**Never use `os.Getenv()` for application configuration**. Use Viper exclusively for type-safe, hierarchical config access via the `pkg/config` package.
 
 ```go
 // ✅ CORRECT
@@ -113,20 +116,17 @@ Use **EXACTLY 2 .env files** (+ 1 template):
 
 ### In Go Code
 
-Call `config.LoadAll()` **once** at program start in `main()`:
+Call `config.LoadAll()` **once** at program start in `main()`.
 
 ```go
-import "github.com/<user>/fluxibri_core/pkg/config"
+import "github.com/mfahsold/fluxibri_core/pkg/config"
 
 func main() {
     // Load all configuration (MUST be first)
-    if err := config.LoadAll(); err != nil {
-        log.Fatalf("Failed to load config: %v", err)
-    }
-
+    config.Load() // or config.LoadStructured()
+    
     // Now access config safely
     port := viper.GetInt("API_PORT")
-    endpoint := viper.GetString("ORCHESTRATOR_ADDR")
 }
 ```
 
@@ -154,22 +154,30 @@ val := config.MustGetString("REQUIRED_KEY")
 
 ### After Editing .env or .env.local
 
+In 2026, we use the `fluxibri` CLI to manage deployments. The CLI automatically detects configuration changes if you re-run the deploy command.
+
 ```bash
 # 1. Edit configuration
 vim .env.local  # or .env for global defaults
 
-# 2. Reload services (SINGLE COMMAND)
-./scripts/reload_config.sh [service...]
-# Defaults to: orchestrator api_server retriever
+# 2. Redeploy affected components (Example: API Server)
+fluxibri deploy api_server
 
 # 3. Verify configuration loaded
-docker inspect fluxibri-orchestrator-1 \
-  --format='{{range .Config.Env}}{{println .}}{{end}}' | grep YOUR_VAR
+fluxibri cluster status --all
 ```
 
-**CRITICAL**: `--force-recreate` is REQUIRED because docker-compose does NOT detect `env_file` changes! The reload script handles this automatically.
+**CRITICAL**: When using K3s, the `fluxibri deploy` command performs a rolling update or patch. If you are using local development tools, ensure you use the proper reload subcommand (if available).
 
 ---
+
+## Service Discovery & Endpoints
+
+Fluxibri uses the `fluxibri cluster services` command to print the dynamically resolved endpoints. **Instead of hardcoding IPs**, always check the live cluster state:
+
+```bash
+fluxibri cluster services
+```
 
 ## Common Pitfalls
 
@@ -177,7 +185,7 @@ docker inspect fluxibri-orchestrator-1 \
 
 1. **NEVER** use `docker compose restart` after `.env` changes
    - Containers keep old environment variables
-   - Use `./scripts/reload_config.sh` or `--force-recreate`
+   - Use `fluxibri deploy` to ensure fresh environment injection
 
 2. **NEVER** use `docker exec <container> env | grep VAR`
    - Shell env doesn't show all `Config.Env` vars
@@ -190,10 +198,6 @@ docker inspect fluxibri-orchestrator-1 \
 4. **NEVER** create duplicate `.env` files in subdirectories
    - Single source of truth: root `.env` and `.env.local` ONLY
 
-5. **NEVER** use shell variable substitution in docker-compose.yml `environment:`
-   - Example: `${VAR:-default}` - This is anti-pattern
-   - Use `.env` for defaults instead
-
 ### ✅ DO
 
 1. **ALWAYS** use `docker inspect` to verify env vars
@@ -202,9 +206,8 @@ docker inspect fluxibri-orchestrator-1 \
      --format='{{range .Config.Env}}{{println .}}{{end}}' | grep VAR
    ```
 
-2. **ALWAYS** use `./scripts/reload_config.sh` after editing `.env`
-   - Handles `--force-recreate` automatically
-   - Restarts only affected services
+2. **ALWAYS** use `fluxibri deploy` after editing `.env`
+   - Handles manifest generation and rolling updates automatically
 
 3. **ALWAYS** use Viper for config access in Go code
    ```go
@@ -262,18 +265,18 @@ Docker Compose environment resolution (highest to lowest priority):
 │  1. Add default: pkg/config/config.go (viper.SetDefault)          │
 │  2. Document: .env.example (commented example)                    │
 │  3. Use in code: viper.GetBool("FEATURE_FLAG")                    │
-│  4. Rebuild: ./scripts/quickstart.sh                              │
+│  4. Rebuild: fluxibri deploy                                      │
 │                                                                    │
 ├─ Machine-specific override (GPU, timeouts, local paths)?          │
 │  1. Edit: .env.local (gitignored)                                 │
 │  2. Example: .env.local.example (for other developers)            │
-│  3. Rebuild: ./scripts/quickstart.sh                              │
+│  3. Rebuild: fluxibri deploy                                      │
 │                                                                    │
 ├─ Container networking override (service addresses)?               │
 │  1. Edit: deploy/compose/docker-compose.yml (environment: section)│
 │  2. Pattern: Use Docker service names (redis:6379, not localhost) │
 │  3. Document: Add comment why override needed                     │
-│  4. Rebuild: ./scripts/quickstart.sh                              │
+│  4. Rebuild: fluxibri deploy                                      │
 │                                                                    │
 ├─ Production secret (API key, password, token)?                    │
 │  1. Set: Environment variable in deployment (CI/CD, K8s secret)   │
@@ -285,10 +288,10 @@ Docker Compose environment resolution (highest to lowest priority):
 │  2. Update: .env.example (keep in sync)                           │
 │  3. Commit: Both files together                                   │
 │  4. Document: CHANGELOG.md with rationale                         │
-│  5. Rebuild: ./scripts/quickstart.sh                              │
+│  5. Rebuild: fluxibri deploy                                      │
 │                                                                    │
 └─ When in doubt: Use .env.local (safe, gitignored, won't break CI)│
-   Then run ./scripts/quickstart.sh to rebuild affected components │
+   Then run fluxibri deploy to rebuild affected components          │
 ```
 
 ---
@@ -345,13 +348,12 @@ docker inspect <container> \
 
 ### Config Changes Not Applied
 
-**Symptom**: Changed `.env` or `.env.local`, but services use old values
+**Symptom**: Changed `.env` or `.env.local`, but services use old values.
 
 **Solution**:
 ```bash
-# Force rebuild and recreate
-./scripts/quickstart.sh --force-build
-./scripts/reload_config.sh
+# Force redeploy of all components
+fluxibri deploy --all
 ```
 
 ### Viper Ignores Environment Variables

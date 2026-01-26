@@ -14,6 +14,7 @@ spec:
         app.kubernetes.io/name: montage-ai
         app.kubernetes.io/component: renderer
     spec:
+      priorityClassName: montage-ai-batch
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -54,7 +55,7 @@ spec:
             memory: 64Mi
 
       - name: cgpu-credentials-init
-        image: registry.registry.svc.cluster.local:5000/montage-ai@sha256:107364477daa85e48cd12934e7bd5595cb42ae06351a569b8f41f97237e4d24e
+        image: montage-ai
         imagePullPolicy: IfNotPresent
         command:
         - bash
@@ -83,7 +84,7 @@ spec:
 
       containers:
       - name: montage-ai
-        image: registry.registry.svc.cluster.local:5000/montage-ai@sha256:107364477daa85e48cd12934e7bd5595cb42ae06351a569b8f41f97237e4d24e
+        image: montage-ai
         imagePullPolicy: IfNotPresent
         command:
         - /bin/bash

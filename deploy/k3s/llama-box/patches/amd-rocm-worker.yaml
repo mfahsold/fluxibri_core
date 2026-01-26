@@ -20,7 +20,7 @@ spec:
       containers:
       - name: llama-rpc
         # Custom ROCm-enabled image for AMD GPU nodes
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rocm
+        image: llama-cpp:rocm
         env:
         # AMD ROCm settings
         - name: HSA_OVERRIDE_GFX_VERSION

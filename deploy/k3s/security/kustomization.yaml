@@ -7,6 +7,7 @@ resources:
   - pod-security-standards.yaml
   - network-policies.yaml
   - resource-quotas.yaml
+  - priority-classes.yaml
   - rbac-restricted.yaml
 
 # These will be deployed via: kubectl apply -k deploy/k3s/security/

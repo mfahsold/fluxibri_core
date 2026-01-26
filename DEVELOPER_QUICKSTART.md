@@ -41,6 +41,16 @@ fluxibri cluster status
 
 ---
 
+## Resource Management (SOTA 2026)
+
+Fluxibri uses an automated, energy-aware steering system. Manual start/stop is rarely needed.
+
+* **Scale-to-Zero**: Most services (e.g., Montage-AI) scale to 0 replicas when idle. The first request triggers an automatic wakeup.
+* **Adaptive Quotas**: Namespaces (like `montage-ai`) have resource quotas that change based on cluster energy levels (Solar/Battery).
+* **Preemption**: If you start a high-priority CLI task, lower-priority batch jobs (like video rendering) are automatically "preempted" (stopped) by the cluster and resumed later.
+
+---
+
 ## TL;DR - One-Command Dev Cluster
 
 ```bash

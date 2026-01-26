@@ -20,6 +20,7 @@ updated: 2026-01-26
 | Component | Canonical Location |
 | :------- | :------- |
 | **Deployment Guide** | [docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md](../2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
+| **Resource Management** | [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](../4_explanation/architecture/RESOURCE_MANAGEMENT.md) |
 | **LLM Stack (llama-box)** | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) |
 | **MCP Servers** | [AGENTS.md](../../AGENTS.md#mcp-servers---official-anthropic-open-source-updated-2026-01-06) |
 | **GPU Setup** | [deploy/k3s/README.md](../../deploy/k3s/README.md#gpu-support) |

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: montage-ai
+  labels:
+    fluxibri.ai/part-of: fluxibri
+    fluxibri.ai/adaptive-quota: "true"

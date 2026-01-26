@@ -23,7 +23,7 @@ spec:
       containers:
       - name: rpc-server
         # ROCm + RPC enabled image
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-rocm
+        image: llama-cpp:rpc-rocm
 
         # Privileged for GPU access
         securityContext:

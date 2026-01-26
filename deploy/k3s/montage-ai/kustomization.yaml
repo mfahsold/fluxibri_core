@@ -4,10 +4,17 @@ kind: Kustomization
 namespace: montage-ai
 
 resources:
+  - namespace.yaml
   - deployment.yaml
   - pvc.yaml
   - configmap.yaml
   - render-job.yaml
+  - resource-quotas.yaml
+
+images:
+  - name: montage-ai
+    newName: registry.registry.svc.cluster.local:5000/montage-ai
+    newTag: latest # Or use the SHA if required, but latest is often preferred for dynamic dev images unless pinned
 
 # Patches for upstream integration (non-invasive fixes)
 # Allows external teams to maintain their own configs

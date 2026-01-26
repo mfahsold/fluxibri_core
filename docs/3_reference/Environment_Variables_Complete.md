@@ -25,10 +25,8 @@ variables are required.
 
 -   `FLUXIBRI_BACKEND`: selects the inference backend for workers.
     Common values:
-    - `ollama` (default) -- OpenAI-compatible REST backend served by
-        the ollama container (`ollama_ENDPOINT`).
-    - `llama.cpp` -- CPU/Vulkan fallback for constrained nodes or
-        embedding-only deployments.
+    - `llama.cpp` (default) -- Distributed RPC inference stack (January 2026 migration).
+    - `ollama` -- Legacy OpenAI-compatible REST backend.
     - `vllm` -- GPU-first backend with automatic batch sizing and
         streaming via the OpenAI-compatible server.
     - `onnx` -- worker_pico CPU inference path used for latent
@@ -1315,11 +1313,11 @@ still working on minimal systems.
   Variable            Description
   ------------------- --------------------------------------------------------------
   `REGISTRY`          Container registry in the form `host[:port]`; defaults to
-                      `127.0.0.1:5000`
+                      `${REGISTRY_URL}`
 
-  `REGISTRY_HOST`     Hostname for the local registry; defaults to `127.0.0.1`
+  `REGISTRY_HOST`     Hostname for the local registry; defaults to `localhost`
 
-  `REGISTRY_PORT`     Port of the local registry; defaults to `5000`
+  `REGISTRY_PORT`     Port of the local registry; defaults to `5000` (Note: often NodePort 30500)
 
   `KO_DOCKER_REPO`    Registry for `ko build`; falls back to
                       `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing
@@ -1336,8 +1334,8 @@ automatically. Specify `REGISTRY` and `KO_DOCKER_REPO` explicitly, for
 example:
 
 ``` bash
-REGISTRY=127.0.0.1:5000
-KO_DOCKER_REPO=127.0.0.1:5000/llm
+REGISTRY=${REGISTRY_URL}
+KO_DOCKER_REPO=${REGISTRY_URL}/llm
 ```
 
 `fluxibri build` aborts when `KO_DOCKER_REPO` still contains

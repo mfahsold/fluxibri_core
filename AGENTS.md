@@ -17,7 +17,7 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 
 * **Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
 * **Dev & Setup Guide:** `DEVELOPER_QUICKSTART.md` (Canonical entry point for build/deploy)
-* **Architecture:** For conceptual diagrams, see `docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md`. For live cluster state, see `deploy/k3s/CLUSTER_STATE.md`.
+* **Architecture:** For conceptual diagrams, see [docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md](docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md). For resource management (Quotas, Priority), see [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md). For live cluster state, see [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md).
 
 ---
 
@@ -115,6 +115,7 @@ Build an optimized local cluster for AI inference and applications with:
 * **Observability:** Prometheus + Grafana + Kepler (energy-aware)
 * **Multi-Arch:** Native ARM64 + AMD64 builds (no emulation)
 * **Zero-Trust:** Network policies, RBAC, pod security standards
+* **Adaptive Steering:** Energy-aware resource quotas (see [RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md)) and scale-to-zero (KEDA)
 
 ### 4. Anti-Patterns to Avoid (DRY Violations)
 

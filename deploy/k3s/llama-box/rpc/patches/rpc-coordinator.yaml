@@ -7,7 +7,7 @@ spec:
     spec:
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        image: llama-cpp:rpc-patched-v4
         command: ["/bin/sh", "-c"]
         args:
         - >-

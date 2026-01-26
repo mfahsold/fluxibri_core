@@ -23,7 +23,7 @@ spec:
       containers:
       - name: llama-box-worker
         # Use the multi-arch RPC image
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc
+        image: llama-cpp:rpc
         resources:
           limits:
             qualcomm.com/gpu: "1"
