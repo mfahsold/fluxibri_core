@@ -14,6 +14,20 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.4.2] - 2026-02-03 — Eternal Memory & Global Harmonization
+
+### Added
+
+- **Eternal Memory System (v2026.SOTA)**: Implemented a persistent, repo-aware agent memory using a centralized SQLite backend on Kubernetes PVC. 
+- **Semantic Search Capability**: Integrated vector-based fuzzy search (`search_semantic`) using local embeddings from `llama-box-api-eco` and `numpy` for high-precision retrieval of architectural decisions.
+- **SSH Cluster Harmonization**: Deployed `scripts/ops/cluster-harmonize.sh` to synchronize `claude-cluster` configurations, shell aliases, and Kubeconfigs across all 8 nodes.
+- **Extended Context Windows**: Increased context limits to 4,096 tokens (Eco) and 16,384 tokens (Performance) to support complex multi-file reasoning tasks.
+
+### Fixed
+
+- **Inference Parameter Scrubbing**: Configured LiteLLM to drop unsupported parameters (`thought`, `top_k`), resolving persistent `400 BadRequest` errors with legacy `llama.cpp` backends.
+- **Memory Scaling**: Increased `mcp-memory` pod resources (1Gi RAM) and added `numpy` dependency to support local vector operations.
+
 ## [2.4.1] - 2026-02-02 — Resilience & Integration Hardening
 
 ### Added

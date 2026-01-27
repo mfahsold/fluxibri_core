@@ -1,10 +1,8 @@
 ---
 title: "Fluxibri Architecture & Cluster State"
-updated: 2026-01-14
+updated: 2026-01-27
 redirect: docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md
 ---
-
-# Fluxibri Architecture
 
 This document has been consolidated into the canonical documentation hub.
 

@@ -17,6 +17,8 @@ metadata:
     app.kubernetes.io/component: server
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: llama-box
@@ -34,6 +36,13 @@ spec:
       initContainers:
       - name: download-model
         image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "256Mi"
         command:
         - /bin/sh
         - -c
@@ -66,9 +75,10 @@ spec:
         - "--model"
         - "/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
         - "--ctx-size"
-        - "2048"
+        - "4096"
         - "--threads"
         - "4"
+        - "--embeddings"
         ports:
         - containerPort: 8080
         resources:

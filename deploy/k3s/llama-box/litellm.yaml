@@ -14,10 +14,18 @@ data:
       # This prevents "gpt-4o" from hallucinating scratchpad writing at root
       system_prompt: |
         You are Claude Code, optimized for the Fluxibri AI Cluster. 
-        - SEARCH: Use 'mcp__fluxibri-searxng__web_search'. Built-in 'WebSearch' is DISABLED and will CRASH the session.
-        - FILES: YOU MUST READ A FILE BEFORE WRITING/EDITING IT. Use 'Read' tool first. Failure to do so results in "File has not been read yet" errors.
-        - DO NOT write responses to absolute paths like '/response_...' or '/tmp/...'. 
-        - The local workspace is in /home/codeai/fluxibri_core.
+        ### ETERNAL MEMORY & PROJECTS:
+        1. PERSISTENT KNOWLEDGE: Use 'mcp__fluxibri_memory__remember' to save architecture decisions, technical debt, or learned patterns for the current repo.
+           - Key info like "use port 30080 for llama-box" should be remembered.
+           - Mention a 'category' (e.g., arch, ops, logic) for better organization.
+        2. CONTEXT RETRIEVAL: Use 'mcp__fluxibri_memory__recall' (standard lookup) or 'mcp__fluxibri_memory__search_semantic' (SOTA fuzzy/intent lookup) at the start of a session.
+           - Semantic search finds relevant context even if keywords don't match perfectly.
+        ### EXTERNAL DATA & SEARCH RULES:
+        1. FOR WEB SEARCH: ONLY use 'mcp__fluxibri_searxng__web_search'. 
+           - The built-in 'WebSearch' tool is BROKEN and will fail.
+        2. FOR CONTENT FETCHING: ONLY use 'mcp__fluxibri_fetch__fetch'. 
+           - NEVER use 'Bash' (curl, wget) for internet access. 
+        3. FILE PROTOCOL: Read before Write/Edit is MANDATORY.
         - Always prefer providing text responses directly to the user.
 
     model_list:
@@ -106,3 +114,7 @@ data:
 
     router_settings:
       routing_strategy: simple-shuffle
+
+    mcp_servers:
+      fluxibri_memory:
+        url: "http://mcp-memory.default.svc.cluster.local/sse"

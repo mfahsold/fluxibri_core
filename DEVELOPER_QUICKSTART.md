@@ -79,6 +79,28 @@ The recommended way to access the model fleet is via the **LiteLLM Unified Proxy
 
 For complete documentation, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-to/dev/LLM_API_USAGE.md).
 
+## Eternal Memory (Agent Persistence)
+
+The cluster provides a persistent, repository-aware memory system for AI agents.
+
+### Checking Memory
+To see what the cluster "remembers" about this repo:
+```bash
+# Via MCP recall tool
+kubectl exec -i deployment/mcp-memory -- python /app/mcp-memory-server.py <<EOF
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"recall","arguments":{"repo_id":"fluxibri_core"}}}
+EOF
+```
+
+### Semantic Search
+You can search for context by intent (fuzzy matching) using vector embeddings:
+```bash
+# This is used automatically by agents via search_semantic tool
+fluxibri inference ask "What was the decision regarding 400 errors?"
+```
+
+For more info, see [Eternal Memory Architecture](docs/4_explanation/architecture/ETERNAL_MEMORY.md).
+
 ## Prerequisites
 
 ### Required

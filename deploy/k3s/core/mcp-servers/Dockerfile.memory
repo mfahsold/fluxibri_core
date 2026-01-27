@@ -1,0 +1,20 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install dependencies
+RUN pip install --no-cache-dir mcp[cli] mcp-server-sqlite mcp-server-fetch fastmcp
+
+# Copy the server script
+COPY mcp-memory-server.py .
+
+# Ensure data directory exists
+RUN mkdir -p /data && chown -R 1000:1000 /data
+
+USER 1000
+
+# Set the environment variable for the DB path
+ENV MEMORY_DB_PATH=/data/fluxibri-eternal-memory.db
+
+# Command will be overridden by the deployment, but provided here for completeness
+CMD ["python", "mcp-memory-server.py"]

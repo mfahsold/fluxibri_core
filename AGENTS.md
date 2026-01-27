@@ -1,11 +1,11 @@
  ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-02-02
-version: "2.4.1"
+updated: 2026-01-27
+version: "2.4.2"
  ---
 
-Fluxibri Agent Guidelines v2.4.1
+Fluxibri Agent Guidelines v2.4.2
 =================================
 
 > **The Red Thread:** Fluxibri documentation follows a strict "Single Source of Truth" pattern. Start at the root [README.md](README.md) for the high-level vision, then proceed here for architecture, and finally to [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for execution.
@@ -356,30 +356,34 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 
 > New developers using agents: start with the Developer Quickstart (3–5 minutes) at `docs/2_how-to/dev/Developer_Quickstart.md` and then follow `AGENTS.md` for agent-specific setup and MCP server configuration.
 
-### MCP Servers - Official Anthropic Open Source (Updated 2026-02-01)
+### MCP Servers - Official Anthropic Open Source (Updated 2026-01-27)
 
-* *Architecture:** Kubernetes-native microservices with stdio transport
- - **Connection:** Direct `kubectl exec -i` from AI agents to pods
- - **Transport:** stdio (stdin/stdout JSON-RPC)
- - **Protocol:** MCP v1.x (Official Anthropic specification)
- - **Backend Servers:** Official Anthropic MCP implementations (Branch `2026.1.26`)
- - Python servers: `mcp-server-fetch`, `mcp-server-git`
- - TypeScript servers: `@modelcontextprotocol/server-filesystem`
+*Architecture: Dual Routing Path Strategy (SOTA 2026)*
 
-* *Deployment Status (2026-02-01 - OPERATIONAL):**
- - ✅ **mcp-filesystem** (2/2 pods): 14 file operation tools (read, write, edit, list, search)
- - ✅ **mcp-fetch** (3/3 pods): HTTP GET/POST/HEAD requests, web content fetching
- - ✅ **mcp-git** (2/2 pods): Clone, status, log, commit operations
- - ✅ **mcp-searxng** (2/2 pods): Local web search (`search` + `web_search` tools)
- - ✅ **mcp-router** (2/2 pods): Stdio proxy for advanced routing
- - ✅ **mcp-sqlite** (1/1 pod): Database queries and schema inspection
- - ✅ **mcp-postgres** (1/1 pod): PostgreSQL database inspection (Added 2026-01-27)
- - ❌ **mcp-puppeteer** (0 pods): Disabled - needs stdin keepalive fix (exits with code 0)
- - ❌ **mcp-gateway** (0 pods): Legacy HTTP gateway - deprecated in favor of stdio
+Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration to balance persistence and performance.
 
-* *Multi-Arch Build:** All servers built for linux/amd64 + linux/arm64 via BuildKit
- - Images: `registry.registry.svc.cluster.local:5000/fluxibri/mcp-{filesystem,fetch,git}:latest`
- - Build script: `deploy/k3s/core/mcp-servers/build-all-mcp-servers.sh`
+1.  **Server-Side Injection (SSE Path)**:
+    - **Core Server**: **LiteLLM** (Port 4000) acts as a centralized MCP client.
+    - **Transport**: HTTP Server-Sent Events (SSE).
+    - **Behavior**: LiteLLM maintains persistent connections to servers like `mcp-memory`. It injects these tools into *every* model (Eco/Perf/Heavy/Cloud) automatically.
+    - **Primary Goal**: Global "Eternal Memory", cross-agent knowledge, and shared resources.
+    - **Routing**: `Client -> LiteLLM -> mcp-memory (SSE)`.
+
+2.  **Direct Client Binding (stdio Path)**:
+    - **Core Client**: High-performance agents (e.g., `claude-code`, VS Code Cline).
+    - **Transport**: stdio (JSON-RPC over Pipes via `kubectl exec`).
+    - **Behavior**: The agent connects directly to the MCP pod. This bypassing the proxy for data-intensive operations (full filesystem reads, local git).
+    - **Primary Goal**: Maximum throughput, local isolation, and interactive tool usage.
+    - **Routing**: `Agent -> kubectl exec -> mcp-pod (stdio)`.
+
+*Deployment Status (2026-01-27 - OPERATIONAL):*
+ - ✅ **mcp-memory** (1/1 pod): 2 tools (`remember`, `search_semantic`) via **SSE**.
+ - ✅ **mcp-filesystem** (2/2 pods): 14 tools via **stdio**.
+ - ✅ **mcp-fetch** (3/3 pods): Web fetching via **stdio**.
+ - ✅ **mcp-git** (2/2 pods): Git operations via **stdio**.
+ - ✅ **mcp-searxng** (2/2 pods): Local search via **stdio**.
+ - ✅ **mcp-sqlite** (1/1 pod): DB queries via **stdio**.
+ - ✅ **mcp-postgres** (1/1 pod): PostgreSQL via **stdio**.
  - Registry: TLS-enabled with CA-signed certificates
 
 * *Why stdio instead of HTTP:**
