@@ -6,7 +6,7 @@ metadata:
 data:
   config.yaml: |
     litellm_settings:
-      drop_params: ["web_search_20250305"]
+      drop_params: true
       set_model_capabilities: false
       stream_tools_support: true
       passthrough_unsupported_params: true
@@ -29,8 +29,6 @@ data:
         model_info:
           supports_function_calling: true
           supports_streaming: true
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: perf
         litellm_params:
           model: openai/gpt-4o
@@ -40,11 +38,6 @@ data:
           supports_function_calling: true
           supports_streaming: true
           supports_vision: true
-        # --- FIX: DROP PARAMETERS THAT CRASH LITELLM ---
-        # LiteLLM v1.81.3 fails to convert Anthropic 2025 tool schemas.
-        # We force-drop them here to prevent 400 BadRequestError.
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: heavy
         litellm_params:
           model: openai/gpt-4o
@@ -53,71 +46,51 @@ data:
         model_info:
           supports_function_calling: true
           supports_streaming: true
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: gpt-4o-mini
         litellm_params:
           model: openai/gpt-4o-mini
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: gpt-4o
         litellm_params:
           model: openai/gpt-4o
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: gpt-4
         litellm_params:
           model: openai/gpt-4o
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: claude-3-5-sonnet-20241022
         litellm_params:
           model: openai/gpt-4o
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: claude-3-haiku-20240307
         litellm_params:
           model: openai/gpt-4o-mini
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: claude-3-opus-20240229
         litellm_params:
           model: openai/gpt-4o
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: claude-sonnet-4-5-20250929
         litellm_params:
           model: openai/gpt-4o
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: claude-sonnet-4-5-20251101
         litellm_params:
           model: openai/gpt-4o
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: claude-haiku-4-5-20251001
         litellm_params:
           model: openai/gpt-4o-mini
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
-        extra_body:
-          drop_params: ["web_search_20250305"]
       - model_name: cloud-m
         litellm_params:
           model: together_ai/mistralai/Ministral-3-14B-Instruct-2512
