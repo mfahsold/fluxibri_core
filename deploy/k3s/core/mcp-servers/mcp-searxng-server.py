@@ -34,32 +34,38 @@ def create_app():
     
     @server.list_tools()
     async def list_tools():
+        search_tool = Tool(
+            name="search",
+            description="Search the web using SearXNG (privacy-preserving, local search)",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query",
+                    },
+                    "lang": {
+                        "type": "string",
+                        "description": "Language code (default: 'en')",
+                        "default": "en",
+                    },
+                    "safesearch": {
+                        "type": "integer",
+                        "description": "Safe search level 0-2 (default: 0)",
+                        "default": 0,
+                        "minimum": 0,
+                        "maximum": 2,
+                    },
+                },
+                "required": ["query"],
+            },
+        )
         return [
+            search_tool,
             Tool(
                 name="web_search",
                 description="Search the web using SearXNG (privacy-preserving, local search)",
-                inputSchema={
-                    "type": "object",
-                    "properties": {
-                        "query": {
-                            "type": "string",
-                            "description": "Search query",
-                        },
-                        "lang": {
-                            "type": "string",
-                            "description": "Language code (default: 'en')",
-                            "default": "en",
-                        },
-                        "safesearch": {
-                            "type": "integer",
-                            "description": "Safe search level 0-2 (default: 0)",
-                            "default": 0,
-                            "minimum": 0,
-                            "maximum": 2,
-                        },
-                    },
-                    "required": ["query"],
-                },
+                inputSchema=search_tool.inputSchema,
             ),
             Tool(
                 name="search_health",
@@ -75,7 +81,7 @@ def create_app():
     async def call_tool(name: str, arguments: dict):
         """Handle tool calls"""
         try:
-            if name == "web_search":
+            if name in ["search", "web_search"]:
                 return await handle_web_search(arguments)
             elif name == "search_health":
                 return await handle_search_health(arguments)

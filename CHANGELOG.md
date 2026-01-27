@@ -14,6 +14,24 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.4.1] - 2026-02-02 — Resilience & Integration Hardening
+
+### Added
+
+- **Stable Anthropic ID Mapping**: Mapped `claude-3-5-sonnet-20241022`, `claude-3-haiku-20240307`, and `claude-3-opus-20240229` in LiteLLM to provide the high-stability tool-use environment expected by the latest Claude Code CLI.
+- **Unified Cluster Guardrails**: Injected a comprehensive `system_prompt` into the inference gateway to prevent "scratchpad" hallucinations (fixing EACCES errors) and prioritize high-performance MCP search tools.
+- **Improved Tool Interoperability**: Enabled `passthrough_unsupported_params` in LiteLLM to prevent 400 errors when the Claude CLI sends cutting-edge tool schemas (like `web_search_20250305`).
+
+### Fixed
+
+- **Scratchpad EACCES Resolution**: Corrected a recurring permission error where models attempted to write temporary files to the root directory (`/response_...`) by enforcing workspace boundaries in the system prompt.
+- **Search Tool Schema Support**: Resolved JSON schema conversion failures (400) in the LiteLLM gateway when handling Anthropic system tools.
+- **Network Egress for Search**: Resolved `default-deny-all` NetworkPolicy blocks that prevented the `mcp-searxng` server from communicating with the internal SearXNG search engine.
+
+### Changed
+
+- **Unified Status Reporting**: Consolidated cross-environment agent status tracking into version 2.4.1 of the `AGENTS.md` canonical reference.
+
 ## 2026-01-26 — CLI Bundling & Adaptive Infrastructure
 
 ### Added

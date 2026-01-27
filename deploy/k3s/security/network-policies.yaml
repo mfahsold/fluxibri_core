@@ -92,6 +92,32 @@ spec:
           port: 5001
 
 ---
+# Allow mcp-searxng to access SearXNG service
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-mcp-searxng-to-search
+  namespace: default
+  labels:
+    fluxibri.ai/security: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: mcp-searxng
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: search
+      ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 8080
+
+---
 # ============================================================
 # Logging Namespace: Loki + Promtail
 # ============================================================

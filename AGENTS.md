@@ -1,11 +1,12 @@
  ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-01-27
-version: "2.3.0"
+updated: 2026-02-02
+version: "2.4.1"
  ---
 
-# Fluxibri Agent Guidelines v2.3
+Fluxibri Agent Guidelines v2.4.1
+=================================
 
 > **The Red Thread:** Fluxibri documentation follows a strict "Single Source of Truth" pattern. Start at the root [README.md](README.md) for the high-level vision, then proceed here for architecture, and finally to [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for execution.
 
@@ -44,11 +45,11 @@ Build an optimized local cluster for AI inference and applications with:
 * **Sustainable AI:** Minimize energy consumption, maximize hardware utilization
 * **Responsible AI:** Local-first privacy, GDPR compliance, transparent operations
 
-**LLM Inference Stack (January 2026):**
+**LLM Inference Stack (SOTA 2026):**
 
-* Migration from EXO to **llama.cpp** completed (EXO v0.3.0+ is MLX-only/Apple Silicon)
-* **llama.cpp Server** (Deployment) - OpenAI-compatible API
-* **llama.cpp Workers** (DaemonSet) - RPC-based tensor computation on GPU nodes
+* **llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7845`)
+* **Claude CLI Integration** - Official Anthropic CLI natively hijacking via Nginx/LiteLLM.
+* **Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (7B), `heavy` (Distributed).
 * **Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
 * See `deploy/k3s/llama-box/MIGRATION.md` for details
 
@@ -319,6 +320,9 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
  - **Namespaces:** 12 total (default, kube-system, registry, search, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
  - **Storage:** All nodes healthy, control-plane at ~62% disk usage
  - **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
+ - **Infrastructure**: Scratchpad EACCES fix implemented via LiteLLM system prompt.
+ - **Inference**: Stable Anthropic IDs (`claude-3-5-sonnet-20241022`, etc.) mapped to internal tiers.
+ - **Search**: Optimization for Claude Code (20250305 schema) in progress; MCP search prioritized in prompt.
  - **Observability:** Prometheus Operator + Grafana + Kepler deployed (monitoring stack operational)
  - **Performance:** CPU/mem/disk within normal ranges; no bottlenecks identified
  - **Security:** Basic pod security, secrets rotation automation ready (Priority 2 complete)
@@ -352,23 +356,24 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 
 > New developers using agents: start with the Developer Quickstart (3–5 minutes) at `docs/2_how-to/dev/Developer_Quickstart.md` and then follow `AGENTS.md` for agent-specific setup and MCP server configuration.
 
-### MCP Servers - Official Anthropic Open Source (Updated 2026-01-06)
+### MCP Servers - Official Anthropic Open Source (Updated 2026-02-01)
 
 * *Architecture:** Kubernetes-native microservices with stdio transport
  - **Connection:** Direct `kubectl exec -i` from AI agents to pods
  - **Transport:** stdio (stdin/stdout JSON-RPC)
  - **Protocol:** MCP v1.x (Official Anthropic specification)
- - **Backend Servers:** Official Anthropic MCP implementations
- - Python servers: `python-servers-0.6.2` (fetch, git)
- - TypeScript servers: `typescript-servers-0.6.2` (filesystem)
+ - **Backend Servers:** Official Anthropic MCP implementations (Branch `2026.1.26`)
+ - Python servers: `mcp-server-fetch`, `mcp-server-git`
+ - TypeScript servers: `@modelcontextprotocol/server-filesystem`
 
-* *Deployment Status (2026-01-06 - OPERATIONAL):**
+* *Deployment Status (2026-02-01 - OPERATIONAL):**
  - ✅ **mcp-filesystem** (2/2 pods): 14 file operation tools (read, write, edit, list, search)
  - ✅ **mcp-fetch** (3/3 pods): HTTP GET/POST/HEAD requests, web content fetching
  - ✅ **mcp-git** (2/2 pods): Clone, status, log, commit operations
- - ✅ **mcp-searxng** (2/2 pods): Local web search (query+filters), service health checks
+ - ✅ **mcp-searxng** (2/2 pods): Local web search (`search` + `web_search` tools)
  - ✅ **mcp-router** (2/2 pods): Stdio proxy for advanced routing
  - ✅ **mcp-sqlite** (1/1 pod): Database queries and schema inspection
+ - ✅ **mcp-postgres** (1/1 pod): PostgreSQL database inspection (Added 2026-01-27)
  - ❌ **mcp-puppeteer** (0 pods): Disabled - needs stdin keepalive fix (exits with code 0)
  - ❌ **mcp-gateway** (0 pods): Legacy HTTP gateway - deprecated in favor of stdio
 

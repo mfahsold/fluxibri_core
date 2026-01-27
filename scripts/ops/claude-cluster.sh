@@ -4,7 +4,15 @@
 export ANTHROPIC_BASE_URL="http://claude.fluxibri.lan"
 export CLAUDE_BASE_URL="http://claude.fluxibri.lan"
 export ANTHROPIC_API_KEY="sk-ant-api-v1-fluxibri-ccr-token"
-export ANTHROPIC_MODEL="eco"
+
+# Map high-level tiers to cluster model IDs
+case "${1:-eco}" in
+    eco) ANTHROPIC_MODEL="claude-3-haiku-20240307" ;;
+    perf) ANTHROPIC_MODEL="claude-3-5-sonnet-20241022" ;;
+    heavy) ANTHROPIC_MODEL="claude-3-opus-20240229" ;;
+    *) ANTHROPIC_MODEL="${1:-claude-3-5-sonnet-20241022}" ;;
+esac
+shift # Remove the model name from args if it was provided
 
 # Use a separate home directory for cluster mode to avoid auth conflicts with Claude Pro
 CLUSTER_HOME="$HOME/.claude-cluster"
@@ -43,8 +51,18 @@ fi
 if command -v kubectl >/dev/null 2>&1; then
     MCP_JSON=$(kubectl get configmap claude-cluster-mcp-config -n fluxibri-apps -o jsonpath='{.data.mcp-config\.json}' 2>/dev/null)
     if [ -n "$MCP_JSON" ]; then
-        echo "$MCP_JSON" > "$CLUSTER_HOME/.claude/config.json"
-        echo "✅ MCP configuration synced from cluster (ConfigMap)"
+        # Filter out the filesystem tool if we are running locally to allow Claude CLI's native local file access.
+        # Running filesystem tools via kubectl exec points to the cluster node's filesystem, not the local workspace.
+        if command -v python3 >/dev/null 2>&1; then
+            echo "$MCP_JSON" | python3 -c "import json, sys; 
+data = json.loads(sys.stdin.read())
+if 'mcpServers' in data and 'fluxibri-filesystem' in data['mcpServers']:
+    del data['mcpServers']['fluxibri-filesystem']
+print(json.dumps(data))" > "$CLUSTER_HOME/.claude/config.json"
+        else
+            echo "$MCP_JSON" > "$CLUSTER_HOME/.claude/config.json"
+        fi
+        echo "✅ MCP configuration synced from cluster (Filtered: Local FS tools prioritised)"
     else
         echo "⚠️  Could not fetch cluster MCP config, using local fallback"
         # Fallback to local hardcoded if cluster is unreachable
@@ -53,14 +71,14 @@ if command -v kubectl >/dev/null 2>&1; then
 fi
 
 # Fetch MCP config for merging into .claude.json
-MCP_CONFIG=$(cat "$CLUSTER_HOME/.claude/config.json")
+export MCP_CONFIG=$(cat "$CLUSTER_HOME/.claude/config.json")
 
 # Unset conflicting tokens and set cluster environment
 unset ANTHROPIC_SESSION_TOKEN
 
 echo "✅ Claude CLI configured for Fluxibri Cluster Gateway"
 echo "Target: $ANTHROPIC_BASE_URL (Tier Hijacking ACTIVE)"
-echo "Tools: MCP Cluster Servers (filesystem, fetch, git, searxng) integrated."
+echo "Tools: MCP Cluster Servers (fetch, git, searxng) integrated."
 
 # Force Console API configuration for cluster mode to bypass login selection
 # We inject the base URL into the config as well just in case the env var is ignored
@@ -72,10 +90,11 @@ echo "{\"hasCompletedOnboarding\": true, \"api\": \"console\", \"hasAcceptedTOS\
 if command -v python3 >/dev/null 2>&1; then
     python3 -c "import json, os; 
 try:
-    c1=json.load(open('$CLUSTER_HOME/.claude.json'))
-    c2=json.loads(os.environ.get('MCP_CONFIG', '{}'))
+    c1_path = os.path.expanduser('$CLUSTER_HOME/.claude.json')
+    c1 = json.load(open(c1_path))
+    c2 = json.loads(os.environ.get('MCP_CONFIG', '{}'))
     c1.update(c2)
-    with open('$CLUSTER_HOME/.claude.json', 'w') as f: json.dump(c1, f)
+    with open(c1_path, 'w') as f: json.dump(c1, f)
 except Exception as e: print(f'Warning: JSON merge failed: {e}')" 
 fi
 

@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 # Clone official Anthropic MCP repo
-RUN git clone --depth 1 --branch python-servers-0.6.2 https://github.com/modelcontextprotocol/servers.git . && \
+RUN git clone --depth 1 --branch 2026.1.26 https://github.com/modelcontextprotocol/servers.git . && \
     cd src/fetch && \
     pip install --no-cache-dir -e .
 

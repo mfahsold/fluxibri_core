@@ -6,17 +6,25 @@ metadata:
 data:
   config.yaml: |
     model_list:
-      # --- LOCAL TIERS ---
+      # --- LOCAL TIERS (Standard names enable tool-streaming support) ---
       - model_name: fluxibri-eco
         litellm_params:
-          model: openai/eco
+          model: openai/gpt-4o-mini
           api_base: http://llama-box-api-eco:8080/v1
           api_key: sk-fluxibri-local
+          max_tokens: 8192
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
       - model_name: fluxibri-performance
         litellm_params:
-          model: openai/performance
+          model: openai/gpt-4o
           api_base: http://llama-box-api-performance:8080/v1
           api_key: sk-fluxibri-local
+          max_tokens: 8192
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
 
       # --- TOGETHER AI TIERS ---
       - model_name: together-glm-4.7
@@ -38,14 +46,20 @@ data:
       # --- CLAUDE CLI MAPPING (Bridge to CCR) ---
       - model_name: claude-haiku-4-5-20251001
         litellm_params:
-          model: openai/eco
+          model: openai/gpt-4o-mini
           api_base: http://llama-box-api-eco:8080/v1
           api_key: sk-fluxibri-local
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
       - model_name: claude-3-5-sonnet-20241022
         litellm_params:
-          model: openai/performance
+          model: openai/gpt-4o
           api_base: http://llama-box-api-performance:8080/v1
           api_key: sk-fluxibri-local
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
       - model_name: claude-opus-4-5-20251101
         litellm_params:
           model: together_ai/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8
@@ -54,6 +68,7 @@ data:
 
     litellm_settings:
       drop_params: true
+      stream_tools_support: true
       set_model_in_header: true
       telemetry: false
 

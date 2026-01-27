@@ -61,13 +61,18 @@ data:
         
         # --- CLAUDE IDENTITY HIJACKING (DRY Mapping) ---
         # Map internal LiteLLM response IDs back to what CLI expects
-        # We now support short names (eco, perf, heavy) directly.
-        # But we still spoof the "model" field in responses if LiteLLM returns internal tier names.
-        sub_filter '"model":"openai/eco"' '"model":"eco"';
-        sub_filter '"model":"openai/performance"' '"model":"perf"';
-        sub_filter '"model":"openai/distributed"' '"model":"heavy"';
+        # We now use standard names internally to bypass LiteLLM tool-validation.
+        sub_filter '"model":"gpt-4"' '"model":"heavy"';
+        sub_filter '"model":"gpt-4o"' '"model":"perf"';
+        sub_filter '"model":"gpt-4o-mini"' '"model":"eco"';
         
         # Backward compatibility / Internal routing names
+        sub_filter '"model":"openai/distributed"' '"model":"heavy"';
+        sub_filter '"model":"openai/performance"' '"model":"perf"';
+        sub_filter '"model":"openai/eco"' '"model":"eco"';
+        
+        # Backward compatibility / Internal routing names
+        sub_filter '"model":"openai/eco"' '"model":"eco"';
         sub_filter '"model":"performance"' '"model":"perf"';
         sub_filter '"model":"eco"' '"model":"eco"';
         sub_filter '"model":"distributed"' '"model":"heavy"';
