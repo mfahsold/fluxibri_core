@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed, energy-aware AI infrastructure.
-updated: 2026-01-15
+updated: 2026-01-27
 ---
 
 ## 1. Executive Summary
@@ -30,7 +30,7 @@ updated: 2026-01-15
 The Fluxibri stack is built on five pillars:
 
 
-1. **Compute & Inference (llama-box):** Distributed inference engine that pools consumer devices (Laptops, Pis, GPUs) into a single unified cluster. Supports dynamic partitioning of large models (70B+) across heterogeneous hardware without manual splitting.
+1. **Compute & Inference (llama-box + CCR):** Distributed inference engine pooling consumer devices into a unified cluster. Includes the **Claude Code Router (CCR)**, a unified gateway that allows seamless switching between local and high-reasoning cloud models (Together AI) within the official Claude CLI.
 2. **Knowledge & Retrieval (LanceDB):** High-performance, serverless vector store with native hybrid search (Dense + Sparse) and zero-copy storage. Replaces complex custom vector engines with standard, efficient tooling.
 3. **Networking & Security (Netbird):** Self-hosted, kernel-level WireGuard mesh with a modern web UI and OIDC integration. Provides Zero Trust networking out of the box.
 4. **Energy & Scheduling (Kepler + KEDA):** eBPF-based energy monitoring (Kepler) feeding real-time power metrics into Kubernetes autoscalers (KEDA) for true carbon-aware workload placement.
@@ -45,6 +45,7 @@ The Fluxibri stack is built on five pillars:
 **Requirements:**
 
 - [x] **llama-box Cluster:** Distributed inference engine pooling all available VRAM/RAM across the cluster.
+- [x] **Claude CLI Gateway (CCR):** Unified entry point for the Claude CLI to access local and cloud models im wechsel.
 - [x] **Shared Model Cache:** Cluster-wide shared storage for heavy model artifacts (e.g. GGUF) so models are fetched once and reused.
 - [ ] **Dynamic Partitioning:** llama-box automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
 - [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1) running on the distributed cluster.

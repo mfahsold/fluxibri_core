@@ -1,11 +1,11 @@
  ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-01-26
-version: "2.2.0"
+updated: 2026-01-27
+version: "2.3.0"
  ---
 
-# Fluxibri Agent Guidelines v2.1
+# Fluxibri Agent Guidelines v2.3
 
 > **The Red Thread:** Fluxibri documentation follows a strict "Single Source of Truth" pattern. Start at the root [README.md](README.md) for the high-level vision, then proceed here for architecture, and finally to [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for execution.
 
@@ -17,7 +17,7 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 
 * **Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
 * **Dev & Setup Guide:** `DEVELOPER_QUICKSTART.md` (Canonical entry point for build/deploy)
-* **Architecture:** For conceptual diagrams, see [docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md](docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md). For resource management (Quotas, Priority), see [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md). For live cluster state, see [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md).
+* **Product Vision:** `docs/6_business/Product_Requirements_Document.md` (What we build)
 
 ---
 
@@ -402,13 +402,36 @@ Backend:
  - Official Anthropic MCP servers
  - CCR Gateway for model selection (Cluster/Cloud)
 Authentication:
- - CCR: x-api-key (fluxibri-ccr-token)
+ - CCR: x-api-key (sk-ant-api-v1-fluxibri-ccr-token)
  - MCP: Kubernetes RBAC (via kubectl)
 Scaling: Independent per-service
 ```
 
 * *Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `COPILOT_INSTRUCTIONS.md` (GitHub Copilot) and `CLAUDE_INSTRUCTIONS.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/Claude_Router_Setup.md`.
-```
+
+Claude Cluster Architecture (SOTA 2026)
+---------------------------------------
+
+The cluster provides a unified gateway for the **Claude CLI**, allowing parallel usage of Claude Pro (Standard) and Claude Cluster (Isolated).
+
+**Architecture:**
+
+* **Proxy/Spoofing**: Nginx Gateway (`claude-router`) hijacks model IDs.
+* **Routing**: LiteLLM (`litellm`) routes requests to hardware tiers.
+* **Isolation**: Custom `HOME` environment (`~/.claude-cluster`) prevents auth conflicts.
+* **Sync**: Cluster-wide synchronization via `scripts/ops/cluster-harmonize.sh`.
+
+**Usage:**
+
+Run `claude-cluster` (alias) to start a session. Use the `/model` command inside the CLI to switch.
+
+| CLI Model ID | Physical Backend (Together AI / Local) | Tier | Description |
+| :--- | :--- | :--- | :--- |
+| `claude-3-5-sonnet-20241022` | **Local 7B** (llama-box) | Performance | Standard coding model. |
+| `claude-3-opus-20240229` | **RPC Sharded** (Cluster) | Distributed | Flagship intelligence. |
+| `claude-3-haiku-20240307` | **Local 0.5B** (llama-box) | Eco | Fast verification (Low Power). |
+| `claude-cloud-kimi-k2` | **Kimi-K2-Thinking** (Together) | Research | Deep reasoning & long context. |
+| `claude-cloud-mistral-24b` | **Ministral-3-14B** (Together) | Hybrid | Efficient knowledge-dense reasoning. |
 
 ### Available MCP Server Tools
 

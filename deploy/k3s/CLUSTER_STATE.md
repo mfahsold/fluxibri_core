@@ -6,16 +6,16 @@ This file documents the current configuration of the Fluxibri K3s cluster as of 
 
 The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
 
-| Role | Hostname | Internal IP | Architecture | Hardware Notes |
-|------|----------|-------------|--------------|----------------|
-| **Control Plane** | `raspillm8850` | 192.168.1.12 | ARM64 | RPi5 16GB, Primary Registry Host |
-| **GPU Worker** | `codeaijetson-desktop` | 192.168.1.15 | ARM64 | NVIDIA Jetson Orin Nano (CUDA) |
-| **GPU Worker** | `codeai-worker-amd64` | 192.168.1.37 | AMD64 | AMD RX 7900 XTX (ROCm 6.2) |
-| **Inference Worker** | `codeai-fluxibriserver`| 192.168.1.16 | AMD64 | Main Compute Core (Shared models) |
-| **Inference Worker** | `pi-worker-1` | 192.168.1.219| ARM64 | RPi5 Inference (CPU) |
-| **Inference Worker** | `codeai` | 192.168.1.240| AMD64 | Generic Compute |
-| **Inference Worker** | `codeai-esprimo-q958` | 192.168.1.157| AMD64 | Eco Compute |
-| **Hybrid Workstation**| `codeai-thinkpad-t14s-gen-6`| 192.168.1.237| ARM64 | Snapdragon X Elite (Adreno GPU) - **BATCH PRIORITY** |
+| Role | Hostname | Internal IP | User | Arch | Hardware Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Control Plane** | `raspillm8850` | 192.168.1.12 | `codeai` | ARM64 | RPi5 16GB, Primary Registry Host |
+| **GPU Worker** | `codeaijetson-desktop` | 192.168.1.15 | `codeaijetson` | ARM64 | NVIDIA Jetson Orin Nano (CUDA) |
+| **GPU Worker** | `codeai-worker-amd64` | 192.168.1.37 | `codeai` | AMD64 | AMD RX 7900 XTX (ROCm 6.2) |
+| **Inference Worker** | `codeai-fluxibriserver` | 192.168.1.16 | `codeai` | AMD64 | Main Compute Core (Shared models) |
+| **Inference Worker** | `pi-worker-1` | 192.168.1.219 | `codeai` | ARM64 | RPi5 Inference (CPU) |
+| **Inference Worker** | `codeai` | 192.168.1.240 | `codeai` | AMD64 | Generic Compute |
+| **Inference Worker** | `codeai-esprimo-q958` | 192.168.1.157 | `codeai` | AMD64 | Eco Compute |
+| **Hybrid Workstation** | `codeai-thinkpad-t14s-gen-6` | 192.168.1.237 | `codeai` | ARM64 | Snapdragon X Elite (Adreno GPU) |
 
 ## LLM Inference Fleet (llama.box)
 

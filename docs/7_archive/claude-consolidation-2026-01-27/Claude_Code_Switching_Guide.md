@@ -46,7 +46,7 @@ claude-cluster
 ### Effect of the Fluxibri Cluster Mode
 
 - Sets `ANTHROPIC_BASE_URL` to `http://claude.fluxibri.lan`.
-- Sets `ANTHROPIC_API_KEY` to `fluxibri-ccr-token`.
+- Sets `ANTHROPIC_API_KEY` to `sk-ant-api-v1-fluxibri-ccr-token`.
 - Runs the `claude` CLI pointing to our internal CCR gateway.
 
 ### Handling the "Custom API Key" Prompt
@@ -65,11 +65,14 @@ Do you want to use this API key?
 
 ### Switching Models in the Cluster
 
-Once inside the `claude-cluster` session, you can use the `/model` command to switch between available providers and models:
+Once inside the `claude-cluster` session, you can use the `/model` command to switch between available providers and models. The list is provided by the gateway:
 
-- `/model fluxibri,together-kimi-k2` (Moonshot Kimi Thinking)
-- `/model fluxibri,together-ministral-14b` (Mistral Ministral)
-- `/model fluxibri,fluxibri-big` (Local Distributed Model)
+- `claude-3-5-sonnet-20241022` (**Local 7B Default**)
+- `fluxibri-7b-local` (**Direct Local Access**)
+- `claude-opus-4-5-20251101` (**Together Llama 70B**)
+- `together-llama-3.3-70b` (**Native Together ID**)
+- `together-deepseek-v3` (**DeepSeek Choice**)
+- `claude-haiku-4-5-20251001` (**Local 0.5B Eco**)
 
 ---
 

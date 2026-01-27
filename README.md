@@ -13,16 +13,17 @@ Fluxibri is a sustainable, local-first AI inference cluster optimized for multi-
 
 To maintain a **Single Source of Truth (DRY)** and follow the project's "red thread," follow these steps:
 
-1. **[AGENTS.md](AGENTS.md)**: **Read this first.** This is the canonical reference for architecture, workflows, and SOTA patterns. It defines *how* we build and *why*.
-2. **[DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md)**: Your primary entry point for the "Hands-on" experience. It covers building, deploying, and debugging.
-3. **[CANONICAL_DEPLOYMENT.md](docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md)**: The standard for deploying services, including large data ingestion via `fluxibri-sync`.
-4. **[CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)**: Live node status, IPs, and endpoints. Never hardcode these; use this file as your reference.
+1. **[AGENTS.md](AGENTS.md)**: **Read this first.** Canonical reference for architecture, workflows, and Claude CLI switching logic.
+2. **[DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md)**: Your primary entry point for the "Hands-on" experience.
+3. **[CANONICAL_DEPLOYMENT.md](docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md)**: Standard for deploying services.
+4. **[CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)**: Live node status and endpoints.
 
 ## 🌍 Vision
 
 - **Sovereign AI**: Completely self-hosted, GDPR compliant.
 - **Sustainable**: Carbon-aware scheduling with renewable energy tracking (Kepler).
 - **Efficient**: Distributed inference using `llama.cpp` (RPC).
+- **Unified Intelligence**: Seamlessly switch between local models and high-reasoning cloud models (Together AI) via the Claude CLI.
 
 ## 🚀 Quick Start
 

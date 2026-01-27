@@ -6,32 +6,55 @@ metadata:
 data:
   config.yaml: |
     model_list:
-      - model_name: fluxibri-big
+      - model_name: heavy
         litellm_params:
           model: openai/distributed
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
-      - model_name: together-llama-3.3-70b
+      - model_name: perf
         litellm_params:
-          model: together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo
-          api_key: "os.environ/TOGETHER_AI_API_KEY"
-      - model_name: together-deepseek-v3
+          model: openai/performance
+          api_base: http://llama-box-api-performance:8080/v1
+          api_key: "not-needed"
+      - model_name: eco
         litellm_params:
-          model: together_ai/deepseek-ai/DeepSeek-V3
-          api_key: "os.environ/TOGETHER_AI_API_KEY"
-      - model_name: together-kimi-k2
-        litellm_params:
-          model: together_ai/moonshotai/Kimi-K2-Thinking
-          api_key: "os.environ/TOGETHER_AI_API_KEY"
-      - model_name: together-ministral-14b
+          model: openai/eco
+          api_base: http://llama-box-api-eco:8080/v1
+          api_key: "not-needed"
+      - model_name: cloud-m
         litellm_params:
           model: together_ai/mistralai/Ministral-3-14B-Instruct-2512
           api_key: "os.environ/TOGETHER_AI_API_KEY"
-      - model_name: fluxibri-model
+      - model_name: cloud-k
         litellm_params:
-          model: openai/distributed
-          api_base: http://llama-box-api:8080/v1
+          model: together_ai/moonshotai/Kimi-K2-Thinking
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: cloud-g
+        litellm_params:
+          model: together_ai/google/gemma-2-9b-it
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: claude-3-opus-20240229
+        litellm_params:
+          model: openai/eco
+          api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
+      - model_name: claude-haiku-4-5-20251001
+        litellm_params:
+          model: openai/eco
+          api_base: http://llama-box-api-eco:8080/v1
+          api_key: "not-needed"
+      - model_name: claude-cloud-kimi-k2
+        litellm_params:
+          model: together_ai/moonshotai/Kimi-K2-Thinking
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: claude-cloud-mistral-24b
+        litellm_params:
+          model: together_ai/mistralai/Ministral-3-14B-Instruct-2512
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: claude-cloud-glm-4-7
+        litellm_params:
+          model: together_ai/google/gemma-2-9b-it
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
       - model_name: fluxibri-small
         litellm_params:
           model: openai/performance
@@ -46,8 +69,12 @@ data:
     router_settings:
       routing_strategy: simple-shuffle
 
-    general_settings:
-      master_key: sk-1234
+    litellm_settings:
+      drop_params: true
+
+    # general_settings:
+    #   master_key: sk-1234
+
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -70,10 +97,10 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 256Mi
+              memory: 512Mi
             limits:
               cpu: 500m
-              memory: 512Mi
+              memory: 1Gi
           ports:
             - containerPort: 4000
           env:

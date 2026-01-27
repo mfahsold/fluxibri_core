@@ -1,3 +1,89 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: claude-router-nginx-config
+  namespace: fluxibri-apps
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      
+      # Enable request/response logging for debugging
+      access_log /dev/stdout combined;
+      error_log /dev/stdout debug;
+      
+      # Use high timeouts for LLM inference
+      proxy_connect_timeout 600s;
+      proxy_send_timeout 600s;
+      proxy_read_timeout 600s;
+      
+      # Disable buffering for streaming responses
+      proxy_buffering off;
+      proxy_request_buffering off;
+      proxy_intercept_errors on;
+      client_max_body_size 0;
+
+      # Correct redundant /v1/v1 paths 
+      location /v1/v1/ {
+        rewrite ^/v1/v1/(.*)$ /v1/$1 break;
+        proxy_pass http://litellm.llama-box-system.svc.cluster.local:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+      }
+
+      # Static models list with metadata for humans (curl) and short IDs for CLI
+      location /v1/models {
+        default_type application/json;
+        return 200 '{"object":"list","data":[
+          {"id":"eco","tier":"Eco","desc":"0.5B - Lowest power, fast (CPU)"},
+          {"id":"perf","tier":"Performance","desc":"7B-VL - Standard visual tier (GPU)"},
+          {"id":"heavy","tier":"Distributed","desc":"32B+ - High reasoning (Distributed)"},
+          {"id":"cloud-k","tier":"Cloud","desc":"Kimi-K2-Thinking (Deep Reasoning)"},
+          {"id":"cloud-m","tier":"Cloud","desc":"Ministral-3-14B (Knowledge Dense)"},
+          {"id":"cloud-g","tier":"Cloud","desc":"Gemma-2-9B (Fast High Quality)"}
+        ]}';
+      }
+
+      # Return OK for telemetry endpoints
+      location /api/event_logging/batch {
+        return 200 '{"status":"ok"}';
+      }
+
+      location / {
+        proxy_pass http://litellm.llama-box-system.svc.cluster.local:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        
+        # Disable compression to ensure sub_filter can process the stream
+        proxy_set_header Accept-Encoding "";
+        sub_filter_types application/json text/event-stream;
+        sub_filter_once off;
+        
+        # --- CLAUDE IDENTITY HIJACKING (DRY Mapping) ---
+        # Map internal LiteLLM response IDs back to what CLI expects
+        # We now support short names (eco, perf, heavy) directly.
+        # But we still spoof the "model" field in responses if LiteLLM returns internal tier names.
+        sub_filter '"model":"openai/eco"' '"model":"eco"';
+        sub_filter '"model":"openai/performance"' '"model":"perf"';
+        sub_filter '"model":"openai/distributed"' '"model":"heavy"';
+        
+        # Backward compatibility / Internal routing names
+        sub_filter '"model":"performance"' '"model":"perf"';
+        sub_filter '"model":"eco"' '"model":"eco"';
+        sub_filter '"model":"distributed"' '"model":"heavy"';
+        
+        # Map Together/Large models to short IDs
+        sub_filter '"together-kimi-k2"' '"cloud-k"';
+        sub_filter '"together-ministral-14b"' '"cloud-m"';
+        sub_filter '"together-llama-3.3-70b"' '"heavy"';
+
+        # Also support legacy IDs if they are still being sent back
+        sub_filter '"claude-3-5-sonnet-20241022"' '"perf"';
+        sub_filter '"claude-3-haiku-20240307"' '"eco"';
+        sub_filter '"claude-3-opus-20240229"' '"heavy"';
+      }
+    }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,39 +101,34 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: router
-          image: registry.registry.svc.cluster.local:5000/claude-router:latest
-          env:
-            - name: HOST
-              value: "0.0.0.0"
-            - name: PORT
-              value: "3456"
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:alpine
           securityContext:
+            runAsUser: 101
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
-          ports:
-            - containerPort: 3456
-          volumeMounts:
-            - name: config
-              mountPath: /home/node/.claude-code-router/config.json
-              subPath: config.json
           resources:
             requests:
-              cpu: 100m
-              memory: 128Mi
+              cpu: 50m
+              memory: 64Mi
             limits:
-              cpu: 500m
-              memory: 256Mi
+              cpu: 200m
+              memory: 128Mi
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
       volumes:
-        - name: config
+        - name: nginx-config
           configMap:
-            name: claude-router-config
+            name: claude-router-nginx-config
 ---
 apiVersion: v1
 kind: Service
@@ -60,70 +141,7 @@ spec:
   ports:
     - protocol: TCP
       port: 8100
-      targetPort: 3456
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: claude-router-config
-  namespace: fluxibri-apps
-data:
-  config.json: |
-    {
-      "APIKEY": "fluxibri-ccr-token",
-      "HOST": "0.0.0.0",
-      "PORT": 3456,
-      "LOG": true,
-      "LOG_LEVEL": "info",
-      "API_TIMEOUT_MS": 600000,
-      "NON_INTERACTIVE_MODE": true,
-      "Providers": [
-        {
-          "name": "anthropic",
-          "api_base_url": "https://api.anthropic.com/v1/messages",
-          "models": [
-            "claude-3-5-sonnet-latest",
-            "claude-3-5-sonnet-20241022",
-            "claude-3-5-haiku-latest",
-            "claude-3-opus-latest",
-            "claude-3-7-sonnet-latest",
-            "claude-4-sonnet-latest",
-            "claude-4-opus-latest"
-          ]
-        },
-        {
-          "name": "fluxibri",
-          "api_base_url": "http://litellm.llama-box-system.svc.cluster.local:4000/v1/chat/completions",
-          "api_key": "sk-1234",
-          "models": [
-            "fluxibri-big",
-            "fluxibri-model",
-            "fluxibri-small",
-            "fluxibri-micro",
-            "together-llama-3.3-70b",
-            "together-deepseek-v3",
-            "together-kimi-k2",
-            "together-ministral-14b",
-            "kimi-k2-thinking",
-            "ministral-14b"
-          ],
-          "transformer": {
-            "use": [
-              ["maxtoken", {"max_tokens": 32768}]
-            ],
-            "map": {
-              "kimi-k2-thinking": "together-kimi-k2",
-              "ministral-14b": "together-ministral-14b"
-            }
-          }
-        }
-      ],
-      "Router": {
-        "default": "anthropic,claude-3-5-sonnet-latest",
-        "think": "fluxibri,together-kimi-k2",
-        "background": "fluxibri,together-ministral-14b"
-      }
-    }
+      targetPort: 8080
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -133,6 +151,7 @@ metadata:
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
 spec:
+  ingressClassName: traefik
   rules:
     - host: claude.fluxibri.lan
       http:

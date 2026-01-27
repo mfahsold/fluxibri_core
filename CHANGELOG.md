@@ -18,6 +18,13 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Claude Cluster Intelligence Gateway**: Implemented a unified ingress and router that spoofs the Anthropic API to bridge the official Claude CLI with localized and cloud-burst inference tiers.
+- **Advanced Model Routing (LiteLLM)**: Integrated Together AI to provide high-reasoning models including `Qwen3-Coder-480B` (Opus-tier), `Mistral-Small-24B-Instruct-2501` (Hybrid), and `Kimi-K2-Thinking` (Research/Long Context).
+- **Cluster-Wide DNS Harmonization**: Executed automated synchronization of `/etc/hosts` across the 8-node cluster, ensuring the `claude.fluxibri.lan` endpoint is resolvable from any worker or control-plane node.
+- **Interactive UI Tier-Mapping**: Hijacked official Anthropic IDs (Sonnet, Opus, Haiku) to map the Claude CLI's hardcoded Slot 1/2/3 picker directly to Cluster-specific tiers (Performance, Reasoning, Eco).
+- **CLI Validation Layer (CCR)**: Added the Claude Code Router (CCR) to inject instructions and manage context limits for cluster-native coding sessions.
+- **Isolated CLI Environment**: Created a dedicated `.claude-cluster` configuration environment with an automated cleanup script to bypass local caching and ensure dynamic model availability.
+
 - **CLI Bundling**: Consolidated 30+ root-level commands into logical groups: `inference`, `hardware`, `deployment`, and `cluster`.
 - **Issue 3338 (Visibility)**: Added `fluxibri hardware quotas` and `fluxibri hardware autoscale` to provide transparency for Montage-AI distributed scaling and OOM prevention.
 - **Adaptive Resource Quotas (Issue 3337)**: Implemented `ResourceQuotas` and `PriorityClasses` to enable dynamic resource allocation based on cluster energy modes.

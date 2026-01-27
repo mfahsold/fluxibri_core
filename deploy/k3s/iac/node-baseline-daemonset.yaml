@@ -274,6 +274,8 @@ data:
     iperf3
     stress-ng
     nfs-common
+    nodejs
+    npm
   
   remove-packages.txt: |
     # Packages to remove (conflicts with K3s)

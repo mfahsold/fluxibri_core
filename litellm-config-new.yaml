@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: llama-box-system
+data:
+  config.yaml: |
+    model_list:
+      # --- LOCAL TIERS ---
+      - model_name: fluxibri-eco
+        litellm_params:
+          model: openai/eco
+          api_base: http://llama-box-api-eco:8080/v1
+          api_key: sk-fluxibri-local
+      - model_name: fluxibri-performance
+        litellm_params:
+          model: openai/performance
+          api_base: http://llama-box-api-performance:8080/v1
+          api_key: sk-fluxibri-local
+
+      # --- TOGETHER AI TIERS ---
+      - model_name: together-glm-4.7
+        litellm_params:
+          model: together_ai/zai-org/GLM-4.7-FP8
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+          max_tokens: 8192
+      - model_name: together-qwen3-coder
+        litellm_params:
+          model: together_ai/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+          max_tokens: 8192
+      - model_name: together-mistral-2501
+        litellm_params:
+          model: together_ai/mistralai/Mistral-Small-24B-Instruct-2501
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+          max_tokens: 8192
+
+      # --- CLAUDE CLI MAPPING (Bridge to CCR) ---
+      - model_name: claude-haiku-4-5-20251001
+        litellm_params:
+          model: openai/eco
+          api_base: http://llama-box-api-eco:8080/v1
+          api_key: sk-fluxibri-local
+      - model_name: claude-3-5-sonnet-20241022
+        litellm_params:
+          model: openai/performance
+          api_base: http://llama-box-api-performance:8080/v1
+          api_key: sk-fluxibri-local
+      - model_name: claude-opus-4-5-20251101
+        litellm_params:
+          model: together_ai/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+          max_tokens: 8192
+
+    litellm_settings:
+      drop_params: true
+      set_model_in_header: true
+      telemetry: false
+
+    general_settings:
+      master_key: sk-1234

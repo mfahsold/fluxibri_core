@@ -1,22 +1,33 @@
 ---
-title: "Claude (Cline) Instructions"
-summary: "Quick reference for using Claude/Cline with Fluxibri's llama.cpp inference stack"
-updated: 2026-01-20
+title: "Claude CLI / Cluster Instructions"
+summary: "Quick reference for using Claude Code with Fluxibri's unified gateway"
+updated: 2026-01-27
 ---
 
-## Claude / Cline — Fluxibri Integration
+## Claude Code — Cluster Integration
 
-This file provides guidance for using Claude Code and Cline with Fluxibri.
+Fluxibri provides a **Unified Gateway** for the Claude CLI to leverage cluster intelligence and Together AI models.
 
-## Current LLM Stack
+### Quick Start (Cluster Mode)
 
-Fluxibri uses **llama.cpp** (llama-box) for inference:
-- **API Endpoint**: `http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1`
-- **External**: Via NodePort `:30080` or Traefik ingress
+Use the isolated cluster script to start the CLI:
 
-See [LLM_Inference_Stack_Guide.md](docs/3_reference/LLM_Inference_Stack_Guide.md) for details.
+```bash
+# Aliased as 'claude-cluster' in harmonized environments
+bash scripts/ops/claude-cluster.sh
+```
 
-## Cline MCP Settings
+### Switching Models
+
+Inside the CLI, use the `/model` command. Available IDs:
+
+- `claude-3-5-sonnet-20241022` (**Local 7B performance**) - Default for coding and MCP.
+- `claude-haiku-4-5-20251001` (**Local 0.5B eco**) - Very fast, low energy consumption.
+- `claude-opus-4-5-20251101` (**Together Qwen3-Coder**) - Flagship intelligence for complex logic.
+- `together-mistral-2501` (**Together Mistral-Small 24B**) - Knowledge-dense cloud reasoning.
+- `together-glm-4.7` (**Together GLM-4.7**) - SOTA speed/intelligence ratio.
+
+### Claude (Cline) - VS Code Extension
 
 Cline (Claude VS Code extension) MCP settings location:
 
@@ -26,22 +37,7 @@ Cline (Claude VS Code extension) MCP settings location:
 
 Example config available in `examples/cline-mcp-fluxibri-search.json`.
 
-## Testing Local Inference
-
-```bash
-# Test llama-box API
-curl http://<node-ip>:30080/v1/models
-curl -X POST http://<node-ip>:30080/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello"}]}'
-```
-
 ## Useful Links
 
-- LLM Stack: [docs/3_reference/LLM_Inference_Stack_Guide.md](docs/3_reference/LLM_Inference_Stack_Guide.md)
 - Agent guidelines: [AGENTS.md](AGENTS.md)
 - Service endpoints: [docs/3_reference/Service_Endpoints.md](docs/3_reference/Service_Endpoints.md)
-
----
-
-*Note: Claude Code Router and KubeAI integration docs were archived (2026-01-20) when the LLM stack migrated to llama.cpp.*
