@@ -14,19 +14,19 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
-## [2.4.2] - 2026-02-03 — Eternal Memory & Global Harmonization
+## [2.4.2] - 2026-01-27 — Eternal Memory & MCP Protocol Hardening
 
 ### Added
 
-- **Eternal Memory System (v2026.SOTA)**: Implemented a persistent, repo-aware agent memory using a centralized SQLite backend on Kubernetes PVC. 
-- **Semantic Search Capability**: Integrated vector-based fuzzy search (`search_semantic`) using local embeddings from `llama-box-api-eco` and `numpy` for high-precision retrieval of architectural decisions.
-- **SSH Cluster Harmonization**: Deployed `scripts/ops/cluster-harmonize.sh` to synchronize `claude-cluster` configurations, shell aliases, and Kubeconfigs across all 8 nodes.
-- **Extended Context Windows**: Increased context limits to 4,096 tokens (Eco) and 16,384 tokens (Performance) to support complex multi-file reasoning tasks.
+- **Eternal Memory Server (v5-FINAL)**: Implemented a persistent agent memory using SQLite and Vector search (NumPy/Embeddings).
+- **MCP SSE Protocol Patch**: Developed a critical monkey-patch for the Python MCP SDK (`SseServerTransport`) to support clients like LiteLLM that emit POST requests without `session_id` query parameters.
+- **Dynamic Endpoint Discovery**: Discovered and validated that `FastMCP` exposes the unified endpoint at `/mcp`, resolving `404 Not Found` errors when attempting to use `/sse` or `/messages`.
+- **Egress/Ingress Network Security**: Implemented restricted cross-namespace NetworkPolicies (`default` <-> `llama-box-system`) to allow secure communication between the LiteLLM gateway and the memory server.
 
 ### Fixed
 
-- **Inference Parameter Scrubbing**: Configured LiteLLM to drop unsupported parameters (`thought`, `top_k`), resolving persistent `400 BadRequest` errors with legacy `llama.cpp` backends.
-- **Memory Scaling**: Increased `mcp-memory` pod resources (1Gi RAM) and added `numpy` dependency to support local vector operations.
+- **LiteLLM Handshake Failure**: Resolved `406 Not Acceptable` and `400 Bad Request` errors during the MCP-over-SSE handshake by rerouting `/sse` and `/messages` requests to the canonical `/mcp` endpoint with session-id injection.
+- **Cross-Namespace Connectivity**: Fixed `httpx.ConnectError: All connection attempts failed` by aligning NetworkPolicy pod selectors and Service DNS names.
 
 ## [2.4.1] - 2026-02-02 — Resilience & Integration Hardening
 

@@ -117,4 +117,4 @@ data:
 
     mcp_servers:
       fluxibri_memory:
-        url: "http://mcp-memory.default.svc.cluster.local/sse"
+        url: "http://mcp-memory.default.svc.cluster.local/mcp"

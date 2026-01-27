@@ -12,10 +12,14 @@ data:
     import numpy as np
     from datetime import datetime
     from mcp.server.fastmcp import FastMCP
-
-    # Initialize FastMCP server
-    mcp = FastMCP("Fluxibri Memory")
-
+    from mcp.server.transport_security import TransportSecuritySettings
+    
+    # Initialize FastMCP server with security disabled for internal cluster mesh
+    mcp = FastMCP(
+        "Fluxibri Memory",
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        stateless_http=True
+    )
     # DB Path on Persistent Volume
     DB_PATH = os.environ.get("MEMORY_DB_PATH", "/data/fluxibri-eternal-memory.db")
     # Internal Embedding API (SOTA: Reuse existing inference stack)
@@ -153,7 +157,14 @@ data:
 
     if __name__ == "__main__":
         import os
+        import uvicorn
+        from starlette.middleware.trustedhost import TrustedHostMiddleware
+        
         host = os.getenv("HOST", "0.0.0.0")
         port = int(os.getenv("PORT", "8000"))
-        # SOTA: Use the native FastMCP SSE runner. 
-        mcp.run(transport="sse", host=host, port=port)
+        
+        app = mcp.sse_app()
+        # SOTA: Allow all hosts in internal cluster mesh
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
+        
+        uvicorn.run(app, host=host, port=port)
