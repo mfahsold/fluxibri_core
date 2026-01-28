@@ -378,11 +378,6 @@ func GenerateExampleConfig() *FluxibriConfig {
 				Description: "Enable latent reasoning for complex queries",
 				Owner:       "latent-team",
 			},
-			WebResearch: FeatureFlag{
-				Enabled:     false,
-				Description: "Enable web research capabilities",
-				Owner:       "research-team",
-			},
 			VoiceWebRTC: FeatureFlag{
 				Enabled:     false,
 				Description: "Enable WebRTC voice communication",
@@ -397,9 +392,6 @@ func GenerateExampleConfig() *FluxibriConfig {
 		Build: BuildConfig{
 			MakeJobs:                0, // Auto-detect
 			CMakeBuildParallelLevel: 0, // Use MakeJobs
-		},
-		WebResearch: WebResearchConfig{
-			// Deprecated
 		},
 		HealthCheck: HealthCheckConfig{
 			MaxRetries:    5,

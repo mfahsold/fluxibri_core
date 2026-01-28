@@ -24,7 +24,6 @@ spec:
         args:
         - "--prometheus-url=http://prometheus-k8s.monitoring.svc.cluster.local:9090"
         - "--orchestrator-addr=orchestrator.default.svc.cluster.local:50051"
-        - "--interval=15s"
         resources:
           requests:
             cpu: 10m

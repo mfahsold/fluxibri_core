@@ -127,9 +127,6 @@ func ValidateCurrentConfig() error {
 				Directory: "./models",
 			},
 		},
-		WebResearch: WebResearchConfig{
-			// Deprecated
-		},
 	}
 
 	result := ValidateConfiguration(&config)

@@ -582,12 +582,6 @@ func (ca *ConfigAccessors) IsLatentReasoningEnabled() bool {
 	return ca.cfg.Features.LatentReasoning.Enabled
 }
 
-func (ca *ConfigAccessors) IsWebResearchEnabled() bool {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.Features.WebResearch.Enabled
-}
-
 func (ca *ConfigAccessors) IsVoiceWebRTCEnabled() bool {
 	ca.mu.RLock()
 	defer ca.mu.RUnlock()
