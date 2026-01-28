@@ -40,7 +40,7 @@
         },
         "fluxibri-searxng": {
           "command": "kubectl",
-          "args": ["exec", "-i", "deployment/mcp-searxng", "--", "python3", "/app/mcp-searxng-server.py"],
+          "args": ["exec", "-i", "deployment/mcp-searxng", "--", "/app/fluxibri", "mcp", "server", "searxng"],
           "description": "Fluxibri web search (SearXNG)"
         }
       }

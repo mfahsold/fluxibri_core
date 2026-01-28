@@ -14,6 +14,17 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.4.5] - 2026-01-28 — LiteLLM & Tool Calling Optimization
+
+### Changed
+- **Tool Calling Stability**: Enabled `parallel_tool_calls: false` for all local `llama.cpp` models (`eco`, `perf`, `heavy`) to prevent parsing errors with non-OpenAI models.
+- **Local Model Shims**: Switched local model identifiers from `openai/gpt-4o` to `openai/qwen2.5` to avoid incompatible tokenizer heuristics in LiteLLM.
+- **Cloud Model Provider**: Migrated all Together AI models (`cloud-m`, `cloud-k`, `cloud-k25`) to use the generic `openai` provider with `api_base: https://api.together.xyz/v1`. This resolves "Invalid Request" errors caused by proprietary token formats (e.g., `<|tool_calls_section_begin|>`).
+- **Model Fleet Update**:
+    - Removed `cloud-g` (Gemma 2 9B).
+    - Added `cloud-k25` (Kimi K2.5).
+- **SearXNG Safety**: Updated `mcp-searxng` with `PYTHONUNBUFFERED=1` and stricter `MAX_RESULTS=5` limits to prevent context overflows and timeouts (Exit 137).
+
 ## [2.4.4] - 2026-01-28 — Refactoring & Handshake Stabilization
 
 ### Changed

@@ -408,7 +408,7 @@ Agents:
 
 Configuration: 
  - CCR (Claude Code Router): http://claude.fluxibri.lan
- - MCP Servers: Direct stdio (kubectl exec)
+ - MCP Servers: Direct stdio (clients) / SSE (cluster via LiteLLM)
 Backend: 
  - Official Anthropic MCP servers
  - CCR Gateway for model selection (Cluster/Cloud)
@@ -431,6 +431,7 @@ The cluster provides a unified gateway for the **Claude CLI**, allowing parallel
 * **Routing**: LiteLLM (`litellm`) routes requests to hardware tiers.
 * **Isolation**: Custom `HOME` environment (`~/.claude-cluster`) prevents auth conflicts.
 * **Sync**: Cluster-wide synchronization via `scripts/ops/cluster-harmonize.sh`.
+* **Memory**: `mcp-memory` server runs in dual-mode (Stdio for direct client, SSE for LiteLLM injection).
 
 **Usage:**
 
@@ -499,7 +500,7 @@ Run `claude-cluster` (alias) to start a session. Use the `/model` command inside
 },
 "fluxibri-searxng": {
 "command": "kubectl",
-"args": ["exec", "-i", "deployment/mcp-searxng", "--", "python3", "/app/mcp-searxng-server.py"],
+"args": ["exec", "-i", "deployment/mcp-searxng", "--", "/app/fluxibri", "mcp", "server", "searxng"],
 "description": "Fluxibri web search (SearXNG)"
 }
 }
@@ -527,7 +528,7 @@ Run `claude-cluster` (alias) to start a session. Use the `/model` command inside
 },
 "fluxibri-searxng": {
 "command": "kubectl",
-"args": ["exec", "-i", "deployment/mcp-searxng", "--", "python3", "/app/mcp-searxng-server.py"]
+"args": ["exec", "-i", "deployment/mcp-searxng", "--", "/app/fluxibri", "mcp", "server", "searxng"]
 }
 }
 }

@@ -40,7 +40,7 @@ data:
           {"id":"heavy","tier":"Distributed","desc":"32B+ - High reasoning (Distributed)"},
           {"id":"cloud-k","tier":"Cloud","desc":"Kimi-K2-Thinking (Deep Reasoning)"},
           {"id":"cloud-m","tier":"Cloud","desc":"Ministral-3-14B (Knowledge Dense)"},
-          {"id":"cloud-g","tier":"Cloud","desc":"Gemma-2-9B (Fast High Quality)"}
+          {"id":"cloud-k25","tier":"Cloud","desc":"Kimi-K2.5 (Latest)"}
         ]}';
       }
 

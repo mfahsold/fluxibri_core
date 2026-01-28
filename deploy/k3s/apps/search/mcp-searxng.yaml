@@ -23,13 +23,19 @@ spec:
     spec:
       containers:
       - name: mcp-searxng
-        image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-searxng@sha256:707fa34f246c26ed7914d92be82d11f448e93652398214ca5cf3e035405f4c3b
+        image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-searxng:latest
         imagePullPolicy: Always
         env:
         - name: SEARXNG_HOST
           value: "http://searxng.search.svc.cluster.local"
         - name: LOG_LEVEL
           value: "INFO"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: SEARXNG_MAX_RESULTS
+          value: "5"
+        - name: SEARXNG_SNIPPET_LENGTH
+          value: "500"
         resources:
           requests:
             cpu: 50m

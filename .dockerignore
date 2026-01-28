@@ -38,7 +38,10 @@
 
 # Docker and compose files
 **/docker-compose*
-**/compose*
+**/compose.yaml
+**/compose.yml
+**/compose.override.yaml
+**/compose.override.yml
 **/Dockerfile*
 !cmd/axera-worker/Dockerfile
 

@@ -1,4 +1,3 @@
-
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -24,13 +23,9 @@ spec:
       nodeName: codeai-thinkpad-t14s-gen-6
       containers:
       - name: memory-server
-        image: python:3.11-slim
-        command: ["/bin/sh", "-c"]
-        args:
-          - |
-            pip install --no-cache-dir mcp[cli] fastmcp requests numpy sse-starlette uvicorn
-            echo "Starting Fluxibri Eternal Memory Server..."
-            python3 /app/mcp-memory-server.py
+        image: registry.registry.svc.cluster.local:5000/fluxibri/fluxibri:latest
+        imagePullPolicy: Always
+        command: ["/app/fluxibri", "mcp", "server", "memory", "--sse", "--port", "$(PORT)"]
         ports:
         - containerPort: 8000
         resources:
@@ -54,16 +49,10 @@ spec:
         volumeMounts:
         - name: memory-data
           mountPath: /data
-        - name: server-code
-          mountPath: /app/mcp-memory-server.py
-          subPath: mcp-memory-server.py
       volumes:
       - name: memory-data
         persistentVolumeClaim:
           claimName: mcp-sqlite-data
-      - name: server-code
-        configMap:
-          name: mcp-memory-code
 ---
 apiVersion: v1
 kind: Service

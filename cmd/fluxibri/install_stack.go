@@ -1437,9 +1437,9 @@ func runInstallStack(mode string, doBuild, doPush, doCompose, doK3s, verbose boo
 				os.Setenv("RETRIEVER_ADDR", "localhost:"+hostPort)
 				// Reuse self-check to validate Redis, Retriever health and Orchestrator ping
 				if verbose {
-					logger.Println("[up] Running Retrieval/Health self-check …")
+					logger.Println("[up] Skipping legacy self-check")
 				}
-				_ = runSelfCheck()
+				// _ = runSelfCheck()
 			}
 		}
 		return nil

@@ -28,7 +28,7 @@ To maintain a **Single Source of Truth (DRY)** and follow the project's "red thr
 ## 🚀 Quick Start
 
 ```bash
-# Automated onboarding (Setup local environment)
+# Automated onboarding (Setup local environment & fluxibri CLI)
 bash scripts/bootstrap/quickstart.sh
 
 # Deploy core stack (Networking, Storage, Monitoring)

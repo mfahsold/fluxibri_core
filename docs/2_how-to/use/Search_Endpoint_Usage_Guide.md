@@ -49,7 +49,7 @@ kubectl get pods -n default -l app=mcp-searxng -o wide
           "command": "kubectl",
           "args": [
             "exec", "-i", "deployment/mcp-searxng",
-            "--", "python3", "/app/mcp-searxng-server.py"
+            "--", "/app/fluxibri", "mcp", "server", "searxng"
           ],
           "description": "Fluxibri web search (SearXNG)"
         }
@@ -68,7 +68,7 @@ kubectl get pods -n default -l app=mcp-searxng -o wide
       "command": "kubectl",
       "args": [
         "exec", "-i", "deployment/mcp-searxng",
-        "--", "python3", "/app/mcp-searxng-server.py"
+        "--", "/app/fluxibri", "mcp", "server", "searxng"
       ]
     }
   }
@@ -84,7 +84,7 @@ kubectl get pods -n default -l app=mcp-searxng -o wide
         "command": "kubectl",
         "args": [
           "exec", "-i", "deployment/mcp-searxng",
-          "--", "python3", "/app/mcp-searxng-server.py"
+          "--", "/app/fluxibri", "mcp", "server", "searxng"
         ]
       }
     }

@@ -30,26 +30,29 @@ data:
     model_list:
       - model_name: eco
         litellm_params:
-          model: openai/gpt-4o-mini
+          model: openai/qwen2.5
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
+          parallel_tool_calls: false
         model_info:
           supports_function_calling: true
           supports_streaming: true
       - model_name: perf
         litellm_params:
-          model: openai/gpt-4o
+          model: openai/qwen2.5
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
+          parallel_tool_calls: false
         model_info:
           supports_function_calling: true
           supports_streaming: true
           supports_vision: true
       - model_name: heavy
         litellm_params:
-          model: openai/gpt-4o
+          model: openai/qwen2.5
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
+          parallel_tool_calls: false
         model_info:
           supports_function_calling: true
           supports_streaming: true
@@ -75,7 +78,18 @@ data:
           api_key: "not-needed"
       - model_name: cloud-m
         litellm_params:
-          model: together_ai/mistralai/Ministral-3-14B-Instruct-2512
+          model: openai/mistralai/Ministral-3-14B-Instruct-2512
+          api_base: https://api.together.xyz/v1
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: cloud-k
+        litellm_params:
+          model: openai/moonshotai/Kimi-K2-Thinking
+          api_base: https://api.together.xyz/v1
+          api_key: "os.environ/TOGETHER_AI_API_KEY"
+      - model_name: cloud-k25
+        litellm_params:
+          model: openai/moonshotai/Kimi-K2.5
+          api_base: https://api.together.xyz/v1
           api_key: "os.environ/TOGETHER_AI_API_KEY"
 
     router_settings:

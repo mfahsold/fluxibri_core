@@ -42,7 +42,7 @@ This guide focuses on **configuring your developer environment** to use the clus
     },
     "fluxibri-searxng": {
       "command": "kubectl",
-      "args": ["exec", "-i", "deployment/mcp-searxng", "--", "python3", "/app/mcp-searxng-server.py"]
+      "args": ["exec", "-i", "deployment/mcp-searxng", "--", "/app/fluxibri", "mcp", "server", "searxng"]
     }
   }
 }

@@ -6,7 +6,7 @@
         "exec", "-i",
         "deployment/mcp-searxng",
         "--",
-        "python3", "/app/mcp-searxng-server.py"
+        "/app/fluxibri", "mcp", "server", "searxng"
       ]
     },
     "fluxibri-filesystem": {

@@ -33,7 +33,7 @@ The environment is optimized for speed and simplicity. You can switch between mo
 ```bash
 # Inside the Claude CLI
 /model
-# (Shows: eco, perf, heavy, cloud-k, cloud-m, cloud-g)
+# (Shows: eco, perf, heavy, cloud-k, cloud-m, cloud-k25)
 
 /model perf
 # (Switches to the Performance tier 7B model)
@@ -58,7 +58,7 @@ curl http://claude.fluxibri.lan/v1/models | jq .
 | `heavy` | Distributed | 32B+ - High reasoning (Distributed) |
 | `cloud-k` | Cloud | Kimi-K2-Thinking (Deep Reasoning) |
 | `cloud-m` | Cloud | Ministral-3-14B (Knowledge Dense) |
-| `cloud-g` | Cloud | Gemma-2-9B (Fast High Quality) |
+| `cloud-k25` | Cloud | Kimi-K2.5 (Latest) |
 
 ## 🧩 Centralized Tooling (MCP)
 

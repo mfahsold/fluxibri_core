@@ -84,10 +84,10 @@ For complete documentation, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-
 The cluster provides a persistent, repository-aware memory system for AI agents.
 
 ### Checking Memory
-To see what the cluster "remembers" about this repo:
+To see what the cluster "remembers" about this repo (using the `fluxibri` binary inside the pod):
 ```bash
-# Via MCP recall tool
-kubectl exec -i deployment/mcp-memory -- python /app/mcp-memory-server.py <<EOF
+# Via MCP recall tool (JSON-RPC over stdio)
+kubectl exec -i deployment/mcp-memory -- /app/fluxibri mcp server memory <<EOF
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"recall","arguments":{"repo_id":"fluxibri_core"}}}
 EOF
 ```

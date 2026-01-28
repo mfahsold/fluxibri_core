@@ -1,7 +1,11 @@
 # Build stage
-FROM golang:1.24-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder
 
-RUN apk add --no-cache git build-base
+COPY --from=tonistiigi/xx:1.6.1 / /
+
+ARG TARGETPLATFORM
+RUN apk add --no-cache git build-base clang lld
+RUN xx-apk add --no-cache gcc musl-dev
 
 WORKDIR /app
 
@@ -16,7 +20,7 @@ COPY . .
 # RUN bash scripts/generate/generate_proto.sh
 
 # Build the main binary
-RUN go build -o /go/bin/fluxibri -v ./cmd/fluxibri
+RUN xx-go build -o /go/bin/fluxibri -v ./cmd/fluxibri
 
 # Final stage
 FROM alpine:latest

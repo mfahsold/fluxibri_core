@@ -8,7 +8,7 @@
             "exec", "-i",
             "deployment/mcp-searxng",
             "--",
-            "python3", "/app/mcp-searxng-server.py"
+            "/app/fluxibri", "mcp", "server", "searxng"
           ],
           "description": "Fluxibri web search (SearXNG) - private, local, no tracking"
         },

@@ -13,7 +13,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
+	// "os/signal"
 	"strings"
 	"sync"
 	"syscall"
@@ -511,31 +511,6 @@ func (m *opModel) rebuildLogBuilder() {
 	}
 }
 
-// runSelfCheckTUI streams the self-check output.
-func runSelfCheckTUI() error {
-	return runCommandTUI("Self-Check (Redis, Retriever, Orchestrator)", []string{os.Args[0], "self-check"}, nil)
-}
-
-// runDevUpTUI starts the bare‑metal dev‑up (no Docker compose) and streams logs.
-func runDevUpTUI() error {
-	// Keep a manual escape hatch for plain logging when needed.
-	if viper.GetString("FLUXIBRI_TUI_PLAIN") == "1" {
-		fmt.Println("Dev Up (plain mode) — press Ctrl+C to stop")
-		exe := os.Args[0]
-		c := exec.Command(exe, "dev-up")
-		c.Env = append(os.Environ(), "FLUXIBRI_AUTO_CLEAN=1")
-		p, err := startProcessLogged("dev_up_plain", c)
-		if err != nil {
-			return err
-		}
-		sig := make(chan os.Signal, 1)
-		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-		<-sig
-		stopProcess(p)
-		return nil
-	}
-	return runFluxDashboard()
-}
 
 // mergeReaders copies all readers concurrently into a single pipe-backed reader.
 func mergeReaders(rs ...io.Reader) *bufio.Reader {
