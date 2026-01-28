@@ -14,6 +14,15 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.4.6] - 2026-01-28 — Native MCP Go Binaries & Client Fixes
+
+### Changed
+- **MCP Architecture**: Migrated `mcp-memory` and `mcp-searxng` to use the unified `fluxibri` Go binary directly in cluster-side pods, effectively removing dependency on legacy Python wrappers (`mcp-memory-server.py`).
+- **Client Configuration**: Updated `claude-cluster-mcp-config` ConfigMap and `~/.claude-cluster/.claude.json` to properly invoke the Go binary via `kubectl exec`.
+- **JSON-RPC Compliance**: Fixed a stream corruption issue where "DEBUG" logs were polluting stdout in the `fluxibri` binary, causing MCP interaction failures.
+- **DNS Resolution**: Harmonized `/etc/hosts` to point `claude.fluxibri.lan` to the correct load balancer node (`192.168.1.37`), restoring connectivity for local Claude CLI sessions.
+- **Cleanup**: Removed deprecated `webresearch.go` and associated dead code from `pkg/mcp`.
+
 ## [2.4.5] - 2026-01-28 — LiteLLM & Tool Calling Optimization
 
 ### Changed

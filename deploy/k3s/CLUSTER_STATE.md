@@ -27,6 +27,17 @@ Status: **Operational & TIERED**
 | **Performance** | Llama 3 8B (VL) | `llama-box-performance`| GPU Nodes (AMD/NVIDIAs) | ⏳ Scaled via KEDA |
 | **Distributed** | Qwen 2.5 32B | `llama-box-distributed`| Multi-node IPC (7 Nodes) | ✅ Active (0.75 TPS) |
 
+## MCP Server Fleet (SOTA 2026 - Go Native)
+
+All MCP servers have been migrated to the unified `fluxibri` Go binary, replacing legacy Python scripts.
+
+| Server | Type | Transport | Status |
+|--------|------|-----------|--------|
+| **mcp-memory** | SQLite/Eternal | SSE (Port 8000) & Stdio | ✅ Active |
+| **mcp-searxng**| Web Search | Stdio (via kubectl) | ✅ Active |
+| **mcp-fetch** | Web Fetch | Stdio (via kubectl) | ✅ Active |
+| **mcp-git** | Git Ops | Stdio (via kubectl) | ✅ Active |
+
 ### Workstation Policy (Thinkpad)
 The `codeai-thinkpad-t14s-gen-6` node now runs the specialized **Qualcomm Adreno Worker**. To ensure zero impact on daily workstation usage, it is configured with:
 - **PriorityClass**: `montage-ai-batch` (Preemptible)

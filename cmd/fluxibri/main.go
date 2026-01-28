@@ -1948,7 +1948,7 @@ func RunE() error {
 
 	level := config.GetStringWithFallback("LOG_LEVEL", "info")
 	file := config.GetStringWithFallback("LOG_FILE", "")
-	fmt.Fprintf(os.Stderr, "DEBUG: LOG_FILE='%s'\n", file) // Temporary debug
+	// Debug print removed
 	if file != "" {
 		if dir := filepath.Dir(file); dir != "." && dir != "" {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
