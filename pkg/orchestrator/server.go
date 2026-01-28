@@ -750,11 +750,8 @@ func getExplicitModelFromContext(ctx context.Context) string {
 }
 
 func (s *Server) shouldPerformWebSearch(analysis *queryanalysis.Result) bool {
-	if !config.WebResearchEnabled() {
-		return false
-	}
-	// Add logic based on query type, e.g., for factual questions
-	return analysis.Type == queryanalysis.TypeFactual
+	// Web research is permanently disabled
+	return false
 }
 
 func (s *Server) retrieveDocuments(ctx context.Context, query string, analysis *queryanalysis.Result) ([]*RetrievedDocument, error) {

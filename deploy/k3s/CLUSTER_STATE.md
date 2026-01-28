@@ -1,6 +1,6 @@
 # Cluster State (January 2026 - Harmonized Edition)
 
-This file documents the current configuration of the Fluxibri K3s cluster as of 2026-01-26.
+This file documents the current configuration of the Fluxibri K3s cluster as of 2026-01-28.
 
 ## Cluster Topology
 
@@ -32,7 +32,7 @@ The `codeai-thinkpad-t14s-gen-6` node now runs the specialized **Qualcomm Adreno
 - **PriorityClass**: `montage-ai-batch` (Preemptible)
 - **Isolation**: Standard inference worker (CPU-only) is EXCLUDED. Only the GPU-optimized worker runs here.
 
-## Benchmarks (2026-02-26 - Updated)
+## Benchmarks (2026-01-28 - Updated)
 
 | Tier | TTFT (s) | TPS | Reliability |
 |------|----------|-----|-------------|

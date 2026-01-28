@@ -87,7 +87,7 @@ func TestConfigAccessors(t *testing.T) {
 	// Test feature flag accessors
 	backendSelector := accessors.IsBackendSelectorEnabled()
 	latentReasoning := accessors.IsLatentReasoningEnabled()
-	webResearch := accessors.IsWebResearchEnabled()
+	webResearch := accessors.WebResearchEnabled()
 	voiceWebRTC := accessors.IsVoiceWebRTCEnabled()
 	energyManagement := accessors.IsEnergyManagementEnabled()
 

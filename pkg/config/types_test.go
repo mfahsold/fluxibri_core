@@ -47,11 +47,7 @@ func TestFluxibriConfigValidation(t *testing.T) {
 						Directory: "/models",
 					},
 				},
-				WebResearch: WebResearchConfig{
-					MaxParallelFetches: 3,
-					MaxSnippets:        6,
-					UserAgent:          "TestAgent/1.0",
-				},
+				// WebResearch removed
 			},
 			wantValid: true,
 		},

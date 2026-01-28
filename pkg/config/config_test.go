@@ -353,34 +353,7 @@ func TestJobTimeoutDefaultOnInvalid(t *testing.T) {
 	}
 }
 
-func TestWebResearchProviderPriorityDefault(t *testing.T) {
-	envLoaded = false
-	viper.Reset()
-	// Ensure no web research provider priority overrides interfere with the test
-	t.Setenv("WEB_RESEARCH_PROVIDER_PRIORITY", "")
-	Load()
-	got := WebResearchProviderPriority()
-	if len(got) != 2 || got[0] != "brave" || got[1] != "searxng" {
-		t.Fatalf("unexpected priority %+v", got)
-	}
-}
-
-func TestWebResearchProviderPriorityOverride(t *testing.T) {
-	envLoaded = false
-	viper.Reset()
-	t.Setenv("WEB_RESEARCH_PROVIDER_PRIORITY", " searxng , brave , brave , Custom ")
-	Load()
-	got := WebResearchProviderPriority()
-	if len(got) != 3 {
-		t.Fatalf("unexpected length %d", len(got))
-	}
-	want := []string{"searxng", "brave", "custom"}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("priority mismatch %v vs %v", got, want)
-		}
-	}
-}
+// Tests removed: TestWebResearchProviderPriorityDefault, TestWebResearchProviderPriorityOverride
 
 func TestRetrieverTimeoutEnv(t *testing.T) {
 	envLoaded = false

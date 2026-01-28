@@ -1709,8 +1709,9 @@ func DefaultMaxTokens() int {
 }
 
 // WebResearchEnabled reports whether the experimental web research pipeline is allowed to run.
+// Deprecated: WebResearch feature has been removed. Always returns false.
 func WebResearchEnabled() bool {
-	return viper.GetBool("WEB_RESEARCH_ENABLED")
+	return false
 }
 
 // LatentReasonerEnabled reports whether routing to the latent reasoning worker is allowed.
