@@ -116,7 +116,7 @@ spec:
       containers:
       - name: llama-server
         # Use custom-built llama.cpp image with RPC support enabled
-        image: llama-cpp
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:latest
         imagePullPolicy: IfNotPresent
 
         command: ["/bin/sh", "-c"]

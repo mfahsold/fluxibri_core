@@ -276,7 +276,7 @@ llama-box-worker → RPC Worker DaemonSet auf GPU-Nodes (AMD ROCm, NVIDIA CUDA)
 Multi-arch Images → amd64 + arm64 via Docker Buildx Bake
 
 AI Agent Integration:
-MCP Servers     → 6 servers (filesystem, fetch, git, searxng, sqlite, router)
+MCP Servers     → 7 servers (filesystem, fetch, git, searxng, sqlite, router)
 Energy Steering → Real-time cluster control loop integrated using Kepler metrics
 
 Observability:
@@ -376,8 +376,10 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
     - **Primary Goal**: Maximum throughput, local isolation, and interactive tool usage.
     - **Routing**: `Agent -> kubectl exec -> mcp-pod (stdio)`.
 
-*Deployment Status (2026-01-27 - OPERATIONAL):*
- - ✅ **mcp-memory** (1/1 pod): 2 tools (`remember`, `search_semantic`) via **SSE**.
+*Deployment Status (2026-01-28 - OPERATIONAL):*
+ - ✅ **mcp-memory** (1/1 pod): 3 tools (`remember`, `recall`, `search_semantic`) via **SSE**.
+   - *Note:* Fixed `POST /sse` 405 error from LiteLLM by implementing a explicit POST handler at `/sse` in FastMCP.
+ - ✅ **Unified Prompting**: SOTA 2026 system prompt in LiteLLM directs agents to use Eternal Memory efficiently.
  - ✅ **mcp-filesystem** (2/2 pods): 14 tools via **stdio**.
  - ✅ **mcp-fetch** (3/3 pods): Web fetching via **stdio**.
  - ✅ **mcp-git** (2/2 pods): Git operations via **stdio**.

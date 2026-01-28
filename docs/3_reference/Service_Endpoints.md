@@ -48,13 +48,38 @@ done
 | Context | Endpoint | Notes |
 | :--- | :--- | :--- |
 | **Unified Entry Point** | `litellm.llama-box-system.svc.cluster.local:4000` | **Recommended proxy for all apps** |
-| **Eco Tier** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | 0.5B CPU Model |
-| **Performance Tier** | `llama-box-api-performance.llama-box-system.svc.cluster.local:8080` | 7B-VL Vision Model |
-| **Distributed Tier** | `llama-box-api-distributed.llama-box-system.svc.cluster.local:8080` | 32B Reasoning Model |
-| **NodePort (Eco)** | `<node-ip>:30081` | External access |
-| **NodePort (Perf)** | `<node-ip>:30082` | External access |
-| **NodePort (Dist)** | `<node-ip>:30083` | External access |
-| **Legacy Endpoint** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | Alias to Eco |
+
+---
+
+## AI Agent Integration (MCP Servers)
+
+| Component | Endpoint / Port | Transport | Notes |
+| :--- | :--- | :--- | :--- |
+| **mcp-memory** | `mcp-memory.default.svc.cluster.local/sse` | SSE | **Eternal Memory** (SQLite + Semantic) |
+| **mcp-filesystem** | Pod: `mcp-filesystem` | Stdio | Filesystem access (via kubectl) |
+| **mcp-fetch** | Pod: `mcp-fetch` | Stdio | Web fetching (via kubectl) |
+| **mcp-git** | Pod: `mcp-git` | Stdio | Git operations (via kubectl) |
+| **mcp-searxng** | Pod: `mcp-searxng` | Stdio | Local search (via kubectl) |
+
+**Connecting to mcp-memory (Manual Test):**
+```bash
+# Verify SSE endpoint
+curl -v http://mcp-memory.default.svc.cluster.local/sse
+```
+
+---
+
+## LLM Tier Details (Direct Access)
+
+| Tier | Internal DNS | NodePort | Description |
+| :--- | :--- | :--- | :--- |
+| **Eco** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | `:30081` | 0.5B CPU Model (Logic/Veris) |
+| **Perf** | `llama-box-api-performance.llama-box-system.svc.cluster.local:8080` | `:30082` | 7B-VL Vision Model (Interactive) |
+| **Dist** | `llama-box-api-distributed.llama-box-system.svc.cluster.local:8080` | `:30083` | 32B Reasoning Model (Research) |
+| **Memory** | `mcp-memory.default.svc.cluster.local/sse` | - | MCP server (SSE transport) |
+| **Workflow** | `n8n.llama-box-system.svc.cluster.local:5678` | - | n8n automation hub |
+| **Database** | `postgres-n8n.llama-box-system.svc.cluster.local:5432` | - | Postgres backend |
+| **Legacy** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | - | Alias to Eco |
 
 **OpenAI-compatible API paths:**
 

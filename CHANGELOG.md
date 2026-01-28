@@ -14,9 +14,31 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
-## [2.4.2] - 2026-01-27 — Eternal Memory & MCP Protocol Hardening
+## [2.4.4] - 2026-01-28 — Refactoring & Handshake Stabilization
+
+### Changed
+- **MCP Memory Cleanup**: Removed redundant versioned server files (`v5`-`v10`) to enforce DRY principles.
+- **Server Architecture**: Refactored `mcp-memory-server.py` with comprehensive code comments, status logging, and consolidated security monkeypatches.
+- **Handshake Logic**: Implemented manual `POST /sse` routing to support LiteLLM's non-standard handshake behavior with FastMCP.
+
+## [2.4.3] - 2026-01-28 — SOTA Eternal Memory & Network Hardening
 
 ### Added
+
+- **Eternal Memory (mcp-memory)**: Persistent SQLite-based MCP server using FastMCP.
+- **Sidecar Proxy Strategy**: Implemented `socat` TCP-LISTEN proxy to expose FastMCP (hardcoded 127.0.0.1) on 0.0.0.0:8080.
+- **Smart Migrations**: Database initialization logic to automatically add `category` and `embedding` columns to existing SQLite databases.
+- **Unified Cluster Prompt**: Added SOTA 2026 system prompt to LiteLLM guiding agents to use Eternal Memory tools.
+
+### Changed
+
+- **Network Stability**: Updated `mcp-memory` NetworkPolicies to allow ingress from LiteLLM on port 8080.
+- **Inference Routing**: Refined LiteLLM config to properly resolve `fluxibri_memory` via ClusterIP.
+
+### Fixed
+
+- **PV Binding**: Resolved `qualcomm-adreno` node taints by adding proper tolerations to the memory deployment.
+- **Tool Discovery**: Fixed `ConnectError` in LiteLLM by bridging container loopback to service network.
 
 - **Eternal Memory Server (v5-FINAL)**: Implemented a persistent agent memory using SQLite and Vector search (NumPy/Embeddings).
 - **MCP SSE Protocol Patch**: Developed a critical monkey-patch for the Python MCP SDK (`SseServerTransport`) to support clients like LiteLLM that emit POST requests without `session_id` query parameters.

@@ -65,7 +65,7 @@ spec:
 
       containers:
       - name: llama-server
-        image: llama-cpp:latest
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:latest
         command: ["/app/llama-server"]
         args:
         - "--host"
@@ -78,7 +78,7 @@ spec:
         - "4096"
         - "--threads"
         - "4"
-        - "--embeddings"
+        # --embeddings removed to support chat completions
         ports:
         - containerPort: 8080
         resources:
