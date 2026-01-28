@@ -1934,6 +1934,9 @@ func RunE() error {
 		"env-info":   true,
 		"completion": true,
 		"logs":       true,
+		"help":       true,
+		"--help":     true,
+		"-h":         true,
 	}
 
 	if cmd != "" && !skipEnv[cmd] {
@@ -1944,7 +1947,8 @@ func RunE() error {
 	}
 
 	level := config.GetStringWithFallback("LOG_LEVEL", "info")
-	file := config.GetStringWithFallback("LOG_FILE", "logs/fluxi.log")
+	file := config.GetStringWithFallback("LOG_FILE", "")
+	fmt.Fprintf(os.Stderr, "DEBUG: LOG_FILE='%s'\n", file) // Temporary debug
 	if file != "" {
 		if dir := filepath.Dir(file); dir != "." && dir != "" {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -3099,6 +3103,7 @@ func maybeRedact(key, value string, redact bool) string {
 
 func main() {
 	if err := RunE(); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		logging.Logger.Sugar().Fatal(err)
 	}
 }

@@ -683,21 +683,6 @@ var defaults = map[string]string{
 	"LATENT_REASONING_ENABLE":           "1",
 	"LATENT_REASONER_ADDR":              "localhost:9105",
 	"POWER_BUDGET":                      "0",
-	"WEB_RESEARCH_ENABLED":              "0",
-	"WEB_RESEARCH_PROVIDER_PRIORITY":    "brave,searxng",
-	"WEB_RESEARCH_CACHE_TTL":            "5m",
-	"WEB_RESEARCH_MAX_PARALLEL_FETCHES": "3",
-	"WEB_RESEARCH_USER_AGENT":           "FluxibriWebResearch/1.0 (+https://fluxibri.ai)",
-	"WEB_RESEARCH_ALLOW_ROBOTS_BYPASS":  "0",
-	"WEB_RESEARCH_MAX_SNIPPETS":         "6",
-	"WEB_RESEARCH_FRESHNESS_DEFAULT":    "",
-	"WEB_RESEARCH_DEFAULT_LANGUAGE":     "",
-	"WEB_RESEARCH_DEFAULT_COUNTRY":      "",
-	"WEB_RESEARCH_DEFAULT_TIER":         "balanced",
-	"WEB_RESEARCH_ARCHIVE_TTL":          "",
-	"WEB_RESEARCH_ARCHIVE_MAX_DOCS":     "200",
-	"WEB_RESEARCH_ARCHIVE_BACKENDS":     "redis,warp",
-	"WEB_RESEARCH_WARP_PATH":            "",
 	"WORKER_THREADS":                    "6",
 	"WORKER_INSECURE":                   "0",
 	"JOB_TIMEOUT_SEC":                   "180",
@@ -713,7 +698,7 @@ var defaults = map[string]string{
 	"PROMPT_QUEUE":                      "prompts",
 	"MAX_NEW_TOKENS":                    "200",
 	"LOG_LEVEL":                         "debug",
-	"LOG_FILE":                          "logs/fluxi.log",
+	"LOG_FILE":                          "",
 	"LOG_TOKEN_STREAM":                  "1",
 	"FLUXIBRI_DEBUG":                    "1",
 	"ENABLE_PPROF":                      "true",
@@ -847,6 +832,13 @@ func LoadEnv() error {
 		if val == "" {
 			continue
 		}
+
+		// Ignore Kubernetes service environment variable collisions for common ports
+		// (e.g. REDIS_PORT="tcp://10.43.0.1:6379" vs REDIS_PORT="6379")
+		if (key == "REDIS_PORT" || key == "REGISTRY_PORT" || key == "API_PORT") && strings.HasPrefix(val, "tcp://") {
+			continue
+		}
+
 		if _, ok := vars[key]; ok {
 			vars[key] = val
 			continue

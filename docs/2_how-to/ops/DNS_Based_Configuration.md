@@ -36,9 +36,9 @@ deploy/k3s/values.yaml:        host: <IP>
 
 Use DNS names that resolve via your infrastructure:
 
-| DNS Name                | Resolves To  | Purpose                   |
-| ----------------------- | ------------ | ------------------------- |
-| `kubeai.fluxibri.lan`   | <CONTROL_PLANE_IP> | KubeAI API Gateway        |
+| DNS Name                | Resolves To        | Purpose                   |
+| ----------------------- | ------------------ | ------------------------- |
+| `llama-box.fluxibri.lan`| <CONTROL_PLANE_IP> | LLM Inference API         |
 | `grafana.fluxibri.lan`  | <CONTROL_PLANE_IP> | Monitoring Dashboard      |
 | `registry.fluxibri.lan` | <CONTROL_PLANE_IP> | Container Registry        |
 | `*.fluxibri.lan`        | <CONTROL_PLANE_IP> | Wildcard for all services |
@@ -46,7 +46,7 @@ Use DNS names that resolve via your infrastructure:
 **Usage in scripts:**
 ```bash
 # GOOD: DNS names work everywhere
-curl https://kubeai.fluxibri.lan/v1/models
+curl https://llama-box.fluxibri.lan/v1/models
 curl https://grafana.fluxibri.lan/api/health
 ```
 
@@ -61,16 +61,16 @@ For services communicating within the cluster:
 
 ```bash
 # In-cluster service discovery (automatic)
-orchestrator.kubeai-system.svc.cluster.local:9000
-redis.kubeai-system.svc.cluster.local:6379
-retriever.kubeai-system.svc.cluster.local:9001
+orchestrator.llama-box-system.svc.cluster.local:9000
+redis.llama-box-system.svc.cluster.local:6379
+retriever.llama-box-system.svc.cluster.local:9001
 ```
 
 **Usage in Kubernetes manifests:**
 ```yaml
 env:
   - name: ORCHESTRATOR_ADDR
-    value: "orchestrator.kubeai-system.svc.cluster.local:9000"
+    value: "orchestrator.llama-box-system.svc.cluster.local:9000"
 ```
 
 ### Tier 3: Environment Variables (Fallback)
@@ -103,7 +103,7 @@ curl -k "${K3S_URL}/api/v1/nodes"
 ├─────────────────────────────────────────────────────────────────────┤
 │                                                                     │
 │  1. DNS Names (PREFERRED)                                           │
-│     ├── kubeai.fluxibri.lan      → dnsmasq wildcard                │
+│     ├── llama-box.fluxibri.lan   → dnsmasq wildcard                │
 │     ├── control-plane.local       → mDNS/Avahi                      │
 │     └── *.svc.cluster.local      → Kubernetes CoreDNS              │
 │                                                                     │
@@ -129,7 +129,7 @@ K3S_CONTROL_PLANE_IP=<CONTROL_PLANE_IP>
 K3S_API_URL=https://${K3S_CONTROL_PLANE_HOST}:6443
 
 # Service DNS Names (external access)
-KUBEAI_HOST=kubeai.fluxibri.lan
+LLAMA_BOX_HOST=llama-box.fluxibri.lan
 GRAFANA_HOST=grafana.fluxibri.lan
 PROMETHEUS_HOST=prometheus.fluxibri.lan
 ALERTMANAGER_HOST=alertmanager.fluxibri.lan
@@ -137,14 +137,14 @@ N8N_HOST=n8n.fluxibri.lan
 REGISTRY_HOST=registry.fluxibri.lan
 
 # Kubernetes Internal DNS (in-cluster only)
-ORCHESTRATOR_SVC=orchestrator.kubeai-system.svc.cluster.local
-REDIS_SVC=redis.kubeai-system.svc.cluster.local
-RETRIEVER_SVC=retriever.kubeai-system.svc.cluster.local
-API_SERVER_SVC=api-server.kubeai-system.svc.cluster.local
+ORCHESTRATOR_SVC=orchestrator.llama-box-system.svc.cluster.local
+REDIS_SVC=redis.llama-box-system.svc.cluster.local
+RETRIEVER_SVC=retriever.llama-box-system.svc.cluster.local
+API_SERVER_SVC=llama-box-server.llama-box-system.svc.cluster.local
 
 # Derived Variables
 REGISTRY=${K3S_CONTROL_PLANE_IP}:5000
-KUBEAI_ENDPOINT=https://${KUBEAI_HOST}
+LLAMA_BOX_ENDPOINT=https://${LLAMA_BOX_HOST}
 ```
 
 ## Migration Guide
@@ -170,17 +170,17 @@ curl -k "$K3S_URL/api/v1/nodes"
 
 **Before:**
 ```markdown
-Access KubeAI at: http://<CONTROL_PLANE_IP>:31080/v1/models
+Access llama-box at: http://<CONTROL_PLANE_IP>:31080/v1/models
 ```
 
 **After:**
 ```markdown
-Access KubeAI at: https://kubeai.fluxibri.lan/v1/models
+Access llama-box at: https://llama-box.fluxibri.lan/v1/models
 
 Or using environment variables:
 ```bash
 source .env
-curl ${KUBEAI_ENDPOINT}/v1/models
+curl ${LLAMA_BOX_ENDPOINT}/v1/models
 ```
 
 ### Bulk Migration (Careful!)
@@ -215,11 +215,11 @@ data:
 
 ```bash
 # From any machine on the network
-nslookup kubeai.fluxibri.lan
+nslookup llama-box.fluxibri.lan
 # Should return: <CONTROL_PLANE_IP>
 
 # From inside a pod
-kubectl run -it --rm debug --image=busybox -- nslookup orchestrator.kubeai-system.svc.cluster.local
+kubectl run -it --rm debug --image=busybox -- nslookup llama-box-server.llama-box-system.svc.cluster.local
 ```
 
 ## Troubleshooting
@@ -231,7 +231,7 @@ kubectl run -it --rm debug --image=busybox -- nslookup orchestrator.kubeai-syste
 kubectl get pods -n kube-system -l app=dnsmasq
 
 # Check DNS from local machine
-dig @<CONTROL_PLANE_IP> kubeai.fluxibri.lan
+dig @<CONTROL_PLANE_IP> llama-box.fluxibri.lan
 
 # Verify /etc/resolv.conf includes cluster DNS
 cat /etc/resolv.conf
@@ -241,10 +241,10 @@ cat /etc/resolv.conf
 
 ```bash
 # WRONG: Single quotes prevent expansion
-curl 'https://${KUBEAI_HOST}/v1/models'
+curl 'https://${LLAMA_BOX_HOST}/v1/models'
 
 # RIGHT: Double quotes or no quotes
-curl "https://${KUBEAI_HOST}/v1/models"
+curl "https://${LLAMA_BOX_HOST}/v1/models"
 ```
 
 ### .env Not Loaded

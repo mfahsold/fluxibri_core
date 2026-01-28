@@ -16,7 +16,10 @@ latest feature validation.
 cp .env.dev .env
 
 # 2. Edit .env to add your tokens
-nano .env  # Add HF_TOKEN and BRAVE_API_KEY
+nano .env  # Add HF_TOKEN
+
+# 3. Start the stack (MCP-enabled)
+make dev-stabilize
 
 # 3. Run quick validation tests
 ./scripts/dev_test_bench.sh --quick
@@ -79,12 +82,6 @@ RERANK_ENABLE=1                     # Cross-encoder reranking
 RERANK_PROVIDER=llama-server        # Most accurate option
 PROMPT_PREPROCESSOR=1               # Enhanced prompts
 PYRAMID_CONTEXT=1                   # Optimal ordering
-
-# Web Research
-WEB_RESEARCH_ENABLED=1              # Internet-augmented RAG
-WEB_RESEARCH_DEFAULT_TIER=balanced  # Quality tier
-WEB_RESEARCH_ENABLE_PII_FILTER=1    # Safety
-WEB_RESEARCH_ENABLE_MODERATION=1    # Content filtering
 
 # Performance
 ENABLE_KV_CACHE=1                   # Faster inference

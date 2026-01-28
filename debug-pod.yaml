@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-fluxibri
+  namespace: default
+spec:
+  containers:
+  - name: debug
+    image: registry.registry.svc.cluster.local:5000/fluxibri/fluxibri:latest
+    command: ["sleep", "3600"]
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "200m"
+        memory: "256Mi"
+  restartPolicy: Never

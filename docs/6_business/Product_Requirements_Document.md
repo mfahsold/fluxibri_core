@@ -27,14 +27,33 @@ updated: 2026-01-27
 
 ## 3. Core Architecture
 
-The Fluxibri stack is built on five pillars:
+The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architecture:
 
+1.  **Compute & Inference (llama-box + CCR + LiteLLM):**
+    *   **Distributed Inference:** `llama.cpp` (RPC) engine pooling consumer devices (AMD64/ARM64) into a unified cluster.
+    *   **Dual Routing:** **LiteLLM** handles internal request routing and MCP tool injection (SSE) for "Eternal Memory". **Claude Code Router (CCR)** provides a unified gateway for the official Claude CLI to access local tiers (Eco/Performance) and cloud models (Thinking).
+    *   **Tiered Resources:** Distinct service tiers (`eco` 0.5B, `perf` 7B, `distributed` 32B+, `cloud`) optimized for energy vs. capability.
 
-1. **Compute & Inference (llama-box + CCR):** Distributed inference engine pooling consumer devices into a unified cluster. Includes the **Claude Code Router (CCR)**, a unified gateway that allows seamless switching between local and high-reasoning cloud models (Together AI) within the official Claude CLI.
-2. **Knowledge & Retrieval (LanceDB):** High-performance, serverless vector store with native hybrid search (Dense + Sparse) and zero-copy storage. Replaces complex custom vector engines with standard, efficient tooling.
-3. **Networking & Security (Netbird):** Self-hosted, kernel-level WireGuard mesh with a modern web UI and OIDC integration. Provides Zero Trust networking out of the box.
-4. **Energy & Scheduling (Kepler + KEDA):** eBPF-based energy monitoring (Kepler) feeding real-time power metrics into Kubernetes autoscalers (KEDA) for true carbon-aware workload placement.
-5. **Shared Storage (Model Store):** RWX shared `/models` artifact store (e.g. NFS) for GGUF and other heavy model files with prefetch jobs and dynamic availability mapping.
+2.  **Agency & Context (MCP Ecosystem):**
+    *   **Model Context Protocol (MCP):** Full implementation of Anthropic's open standard.
+    *   **Dual-Path Integration:**
+        *   **Direct (stdio):** Agents (Claude Code, VS Code) connect directly to tool pods (`mcp-filesystem`, `mcp-git`, `mcp-searxng`) via `kubectl exec` for high-throughput Interactive sessions.
+        *   **Server-Side (SSE):** LiteLLM injects "Memory" and "Search" tools into *every* model call via persistent connections to MCP servers, enabling cross-session state ("Eternal Memory").
+    *   **Privacy-First Search:** `mcp-searxng` provides locally-hosted, anonymized web research.
+
+3.  **Networking & Security (Zero Trust Mesh):**
+    *   **Netbird Mesh:** Self-hosted WireGuard mesh with OIDC integration. Provides flat, encrypted per-node connectivity across LAN, Wi-Fi, and Cloud.
+    *   **Kubernetes-Native:** K3s clustering with localized Ingress (Traefik) and internal Service discovery.
+
+4.  **Energy & Scheduling (Kepler + Energy Steering):**
+    *   **Energy Steering Controller:** Real-time PID loop reacting to Kepler (eBPF) power metrics.
+    *   **Modes:** User-selectable `Eco` (solar/battery preference) vs `Performance` (grid/unbounded) modes.
+    *   **Carbon Awareness:** Workload placement bias towards low-carbon windows.
+
+5.  **Data & Storage (Shared State):**
+    *   **Model Cache:** RWX shared `/models` artifact store (NFS) for "download once, run everywhere" efficiency.
+    *   **Operational Database:** PostgreSQL and SQLite MCP servers for structured data persistence.
+
 
 ## 4. Detailed Requirements & Research Context
 
@@ -70,8 +89,8 @@ The Fluxibri stack is built on five pillars:
 
 **Requirements:**
 
-- [x] **Netbird Mesh:** Self-hosted WireGuard mesh with OIDC integration and web UI. Replaces Tailscale/Headscale complexity.
-- [x] **Subnet Router:** Gateway node advertises K3s cluster subnet to Netbird network.
+- [ ] **Netbird Mesh:** Self-hosted WireGuard mesh with OIDC integration and web UI. Replaces Tailscale/Headscale complexity.
+- [ ] **Subnet Router:** Gateway node advertises K3s cluster subnet to Netbird network.
 - [ ] **MagicDNS:** Automatic DNS resolution for all nodes via Netbird hostnames.
 - [ ] **Cilium Networking:** eBPF-based CNI providing mesh-less security and observability for intra-cluster traffic.
 
@@ -97,31 +116,27 @@ The Fluxibri stack is built on five pillars:
 
 ## 5. Roadmap
 
-### Phase 1: Foundation (Current)
+### Phase 1: Foundation (Completed - Jan 2026)
+*Goal: Stable, Sovereign, Distributed.*
 
-*Goal: Stable, Sovereign, Connected.*
+- [x] **K3s Cluster:** 8-node heterogeneous cluster (AMD64 + ARM64).
+- [x] **Distributed Inference:** `llama.cpp` RPC replacing KubeAI/EXO.
+- [x] **MCP Ecosystem:** Full implementation of Filesystem, Search, Git, and Memory servers.
+- [x] **Unified CLI:** `fluxibri` Go binary for cluster management.
 
-- [x] K3s Cluster Setup & KubeAI Integration.
-- [x] Shared RWX model cache ("download once, run anywhere").
-- [x] Warp-Core Vector Store (Basic).
-- [x] **Tailscale Mesh:** Zero Trust networking via Tailscale SaaS (Headscale as future self-hosted option).
-- [ ] **Basic RAG:** End-to-end document chat with standard embeddings and contextual chunking.
+### Phase 2: Operational Intelligence (Current - Q1 2026)
+*Goal: Autonomous, Energy-Aware.*
 
-### Phase 2: Intelligence & Efficiency
+- [x] **Energy Steering:** Automated PID loop using Kepler metrics to switch between Eco/Perf modes.
+- [ ] **Resilient Mesh:** Netbird integration for peer-to-peer RPC reliability (replacing standard K3s networking where needed).
+- [ ] **GitOps:** Tekton pipelines for automated multi-arch builds.
 
-*Goal: Smarter Models, Greener Compute.*
+### Phase 3: Advanced Hardening
+*Goal: Secure, Zero-Trust.*
 
-- [ ] **Reasoning Models:** Integrate DeepSeek-R1 / [Model] for complex tasks.
-- [ ] **Contextual Retrieval:** Upgrade indexing pipeline.
-- [ ] **Honey Badger:** First version of solar-aware scheduling with local solar + grid signals; expose status to API/UI.
-
-### Phase 3: Advanced Capabilities
-
-*Goal: Multimodal & Agentic.*
-
-- [ ] **Multimodal RAG:** Indexing images and charts (ColPali / ViT).
-- [ ] **Agentic Workflows:** n8n integration for multi-step autonomous tasks.
-- [ ] **GraphRAG:** Knowledge graph layer for deep insights.
+- [ ] **Network Policies:** `defaultDeny` enforcement across all namespaces.
+- [ ] **Secret Management:** Automated rotation and vault integration.
+- [ ] **Cloud Bursting:** Seamless overflow to cloud GPUs for peak loads.
 
 ## 6. Success Metrics (v1.0)
 

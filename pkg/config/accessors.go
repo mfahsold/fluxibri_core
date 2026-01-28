@@ -503,47 +503,33 @@ func (ca *ConfigAccessors) StopSequences() []string {
 	return ca.cfg.Models.LLM.StopSequences
 }
 
-// Web Research configuration accessors
+// Web Research configuration accessors (Deprecated: handled by MCP)
 func (ca *ConfigAccessors) WebResearchEnabled() bool {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.WebResearch.Enabled
+	return false
 }
 
 func (ca *ConfigAccessors) WebResearchProviderPriority() []string {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.WebResearch.ProviderPriority
+	return nil
 }
 
 func (ca *ConfigAccessors) WebResearchCacheTTL() time.Duration {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.WebResearch.CacheTTL
+	return 0
 }
 
 func (ca *ConfigAccessors) WebResearchMaxParallelFetches() int {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.WebResearch.MaxParallelFetches
+	return 0
 }
 
 func (ca *ConfigAccessors) WebResearchUserAgent() string {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.WebResearch.UserAgent
+	return ""
 }
 
 func (ca *ConfigAccessors) BraveAPIKey() string {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.WebResearch.Brave.APIKey
+	return ""
 }
 
 func (ca *ConfigAccessors) SearxNGEndpoint() string {
-	ca.mu.RLock()
-	defer ca.mu.RUnlock()
-	return ca.cfg.WebResearch.SearxNG.Endpoint
+	return ""
 }
 
 // Latent configuration accessors

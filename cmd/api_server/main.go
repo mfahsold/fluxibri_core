@@ -212,20 +212,15 @@ func RunE() error {
 
 	var modelCatalog *modelcatalog.Catalog
 	{
-		providers := make([]modelcatalog.Provider, 0, 2)
-		kubeNamespaces := config.ModelCatalogNamespaces()
-		kubeCfg := config.ModelCatalogKubeconfig()
-		if kubeProvider, err := modelcatalog.NewKubeAIProvider(modelcatalog.KubeAIProviderConfig{
-			KubeconfigPath: kubeCfg,
-			Namespaces:     kubeNamespaces,
-		}); err != nil {
-			logging.Logger.Sugar().Warnw("kubeai model catalog disabled", "error", err)
-		} else {
-			logging.Logger.Sugar().Infow("kubeai model catalog enabled", "namespaces", kubeNamespaces)
-			providers = append(providers, kubeProvider)
-		}
+		// KubeAI provider removed (Deprecated/Archived)
+		providers := make([]modelcatalog.Provider, 0, 1)
 		providers = append(providers, modelcatalog.NewStaticProvider(buildStaticModelEntries()))
-		modelCatalog = modelcatalog.New(providers, config.ModelCatalogCacheTTL())
+		// Default to 30s as KubeAI config is deprecated
+		ttl := viper.GetDuration("MODEL_CATALOG_CACHE_TTL")
+		if ttl == 0 {
+			ttl = 30 * time.Second
+		}
+		modelCatalog = modelcatalog.New(providers, ttl)
 	}
 
 	// Optional Redis client for chat memory and service discovery
@@ -1129,8 +1124,6 @@ func buildStaticModelEntries() []modelcatalog.Entry {
 		newStaticEntry("llmd-micro", "micro", "chat", "orchestrator", viper.GetString("LLMD_MICRO_MODEL"), []string{"chat", "summaries"}, "low", "active", 0, 1),
 		newStaticEntry("llmd-small", "small", "chat", "orchestrator", viper.GetString("LLMD_SMALL_MODEL"), []string{"chat", "analysis"}, "medium", "on-request", 600, 0),
 		newStaticEntry("llmd-big", "big", "chat", "orchestrator", viper.GetString("LLMD_BIG_MODEL"), []string{"chat", "long-form"}, "high", "on-request", 900, 0),
-		newStaticEntry("llmd-coding", "coding", "chat", "ollama", viper.GetString("OLLAMA_CODING_MODEL"), []string{"code-completion", "function-calling"}, "medium", "on-request", 600, 0),
-		newStaticEntry("llmd-ocr", "ocr", "multimodal", "ollama", viper.GetString("OLLAMA_OCR_MODEL"), []string{"document-ocr", "table-extraction", "handwriting"}, "medium-high", "on-request", 900, 0),
 	}
 }
 

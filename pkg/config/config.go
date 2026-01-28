@@ -399,12 +399,7 @@ func GenerateExampleConfig() *FluxibriConfig {
 			CMakeBuildParallelLevel: 0, // Use MakeJobs
 		},
 		WebResearch: WebResearchConfig{
-			Enabled:            true,
-			ProviderPriority:   []string{"searxng", "brave"},
-			CacheTTL:           5 * time.Minute,
-			MaxParallelFetches: 3,
-			MaxSnippets:        6,
-			UserAgent:          "FluxibriWebResearch/1.0",
+			// Deprecated
 		},
 		HealthCheck: HealthCheckConfig{
 			MaxRetries:    5,
@@ -492,8 +487,9 @@ func Load() {
 	viper.SetDefault("MODEL_CATALOG_KUBECONFIG", "")
 	viper.SetDefault("MODEL_CATALOG_NAMESPACES", []string{"kubeai-system"})
 	viper.SetDefault("MODEL_CATALOG_CACHE_TTL", "30s")
-	viper.SetDefault("KUBEAI_ENDPOINT", "") // Set via KUBEAI_ENDPOINT env var, e.g. https://kubeai.example.com/openai/v1
-	viper.SetDefault("KUBEAI_API_KEY", "")
+	// KubeAI defaults removed (Deprecated)
+	// viper.SetDefault("KUBEAI_ENDPOINT", "")
+	// viper.SetDefault("KUBEAI_API_KEY", "")
 
 	// =========================================================================
 	// HTTP & gRPC Timeout Configuration (Phase 2 - Configuration Refactoring)
@@ -541,27 +537,27 @@ func Load() {
 	viper.SetDefault("LLM_DEFAULT_MAX_TOKENS", 512)
 	viper.SetDefault("FLUXIBRI_BACKEND", "kubeai")
 
-	// LocalAI Backend Configuration (added 2025-10-21, LocalAI integration)
-	viper.SetDefault("LOCALAI_URL", "http://localhost:8080")
-	viper.SetDefault("LOCALAI_MODEL", "gpt-3.5-turbo")            // OpenAI-compatible model name
-	viper.SetDefault("LOCALAI_TIMEOUT", "30s")                    // Request timeout (30s default)
-	viper.SetDefault("LOCALAI_ENABLED", true)                     // Enable LocalAI backend
-	viper.SetDefault("LOCALAI_ENDPOINT", "http://localhost:8080") // Legacy alias for LOCALAI_URL
-	viper.SetDefault("LOCALAI_STARTUP_MODEL", "phi-2")
-	viper.SetDefault("LOCALAI_API_KEY", "")
+	// Deprecated: LocalAI/Ollama config removed
+	// viper.SetDefault("LOCALAI_URL", "http://localhost:8080")
+	// viper.SetDefault("LOCALAI_MODEL", "gpt-3.5-turbo")
+	// viper.SetDefault("LOCALAI_TIMEOUT", "30s")
+	// viper.SetDefault("LOCALAI_ENABLED", true)
+	// viper.SetDefault("LOCALAI_ENDPOINT", "http://localhost:8080")
+	// viper.SetDefault("LOCALAI_STARTUP_MODEL", "phi-2")
+	// viper.SetDefault("LOCALAI_API_KEY", "")
 
 	// Orchestrator Status API Configuration (added 2025-10-23, Web UI integration)
 	viper.SetDefault("STATUS_API_PORT", 9002)         // REST API port for status queries
 	viper.SetDefault("STATUS_API_CORS_ENABLED", true) // Enable CORS for Web UI access
 
-	// Ollama Backend Configuration (added 2025-10-21, backend abstraction)
-	viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
-	viper.SetDefault("OLLAMA_MODEL", "qwen2.5:0.5b") // Default Ollama model
-	viper.SetDefault("OLLAMA_TIMEOUT", "30s")
-	viper.SetDefault("OLLAMA_ENABLED", true)
-	viper.SetDefault("OLLAMA_ENDPOINT", "http://localhost:11434") // Legacy alias
-	viper.SetDefault("OLLAMA_API_KEY", "")
-	viper.SetDefault("OLLAMA_MODELS", "")
+	// Deprecated: Ollama config removed
+	// viper.SetDefault("OLLAMA_URL", "http://localhost:11434")
+	// viper.SetDefault("OLLAMA_MODEL", "qwen2.5:0.5b")
+	// viper.SetDefault("OLLAMA_TIMEOUT", "30s")
+	// viper.SetDefault("OLLAMA_ENABLED", true)
+	// viper.SetDefault("OLLAMA_ENDPOINT", "http://localhost:11434")
+	// viper.SetDefault("OLLAMA_API_KEY", "")
+	// viper.SetDefault("OLLAMA_MODELS", "")
 
 	// Worker Backend Mappings (added 2025-10-21, intelligent routing)
 	viper.SetDefault("WORKER_PICO_BACKEND", "ollama")   // Pico tier: Ollama (lightweight)
@@ -583,8 +579,6 @@ func Load() {
 	viper.SetDefault("BRAVE_API_KEY", "") // Empty = not configured
 	viper.SetDefault("BRAVE_ENDPOINT", "https://api.search.brave.com")
 	viper.SetDefault("SEARXNG_ENDPOINT", "http://searxng:8080/search")
-	viper.SetDefault("WEB_RESEARCH_ENABLED", false)
-	viper.SetDefault("WEB_RESEARCH_PROVIDER_PRIORITY", "brave,searxng")
 
 	// Context Builder Configuration (added 2025-10-17, CONFIG_AUDIT)
 	viper.SetDefault("CTX_BUILD_WARP", 1)                       // Build Warp-Core index (1 = yes)
@@ -614,7 +608,7 @@ func Load() {
 
 	// Logging & diagnostics
 	viper.SetDefault("LOG_LEVEL", "debug")
-	viper.SetDefault("LOG_FILE", "logs/fluxi.log")
+	viper.SetDefault("LOG_FILE", "")
 	viper.SetDefault("LOG_TOKEN_STREAM", "1")
 	viper.SetDefault("FLUXIBRI_DEBUG", "1")
 	viper.SetDefault("ENABLE_PPROF", true)
@@ -629,15 +623,6 @@ func Load() {
 	viper.SetDefault("REDIS_HEALTH_INTERVAL_SEC", 10)
 	viper.SetDefault("REDIS_CONF", "./redis.conf")
 	viper.SetDefault("REDIS_SERVER_BIN", "")
-
-	// Web research guardrails
-	viper.SetDefault("WEB_RESEARCH_ENABLE_PII_FILTER", true)
-	viper.SetDefault("WEB_RESEARCH_ENABLE_MODERATION", true)
-	viper.SetDefault("WEB_RESEARCH_RERANK_PROVIDER", "llama-server")
-	viper.SetDefault("WEB_RESEARCH_RERANK_ENDPOINT", "")
-	viper.SetDefault("WEB_RESEARCH_DOMAIN_ALLOWLIST", "")
-	viper.SetDefault("WEB_RESEARCH_DOMAIN_DENYLIST", "")
-	viper.SetDefault("WEB_RESEARCH_WARP_PATH", "")
 
 	// Latent reasoner defaults
 	viper.SetDefault("LATENT_REASONER_PORT", 9105)
@@ -853,28 +838,6 @@ func Load() {
 
 	viper.SetDefault("VOICE_WEBRTC_ENABLED", false)
 	viper.SetDefault("VOICE_PARTIAL_INTERVAL_MS", 800)
-	viper.SetDefault("WEB_RESEARCH_ENABLED", false)
-	viper.SetDefault("WEB_RESEARCH_PROVIDER_PRIORITY", "brave,searxng")
-	viper.SetDefault("WEB_RESEARCH_CACHE_TTL", 5*time.Minute)
-	viper.SetDefault("WEB_RESEARCH_MAX_PARALLEL_FETCHES", 3)
-	viper.SetDefault("WEB_RESEARCH_RERANK_PROVIDER", "llama-server")
-	viper.SetDefault("WEB_RESEARCH_RERANK_ENDPOINT", "http://localhost:8081/rerank")
-	viper.SetDefault("WEB_RESEARCH_MAX_SNIPPETS", 6)
-	viper.SetDefault("WEB_RESEARCH_ENABLE_PII_FILTER", true)
-	viper.SetDefault("WEB_RESEARCH_ENABLE_MODERATION", true)
-	viper.SetDefault("BRAVE_ENDPOINT", "https://api.search.brave.com/res/v1/web/search")
-	viper.SetDefault("WEB_RESEARCH_USER_AGENT", "FluxibriWebResearch/1.0 (+https://fluxibri.ai)")
-	viper.SetDefault("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS", false)
-	viper.SetDefault("WEB_RESEARCH_MAX_SNIPPETS", 6)
-	viper.SetDefault("WEB_RESEARCH_FRESHNESS_DEFAULT", "")
-	viper.SetDefault("WEB_RESEARCH_DEFAULT_LANGUAGE", "")
-	viper.SetDefault("WEB_RESEARCH_DEFAULT_COUNTRY", "")
-	viper.SetDefault("WEB_RESEARCH_DEFAULT_TIER", "balanced")
-	// Local search endpoint defaults for dev
-	viper.SetDefault("WEB_RESEARCH_LOCAL", false)
-	viper.SetDefault("SEARCH_ENDPOINT_PORT", 8077)
-	viper.SetDefault("WEB_RESEARCH_ARCHIVE_TTL", "")
-	viper.SetDefault("WEB_RESEARCH_ARCHIVE_MAX_DOCS", 200)
 
 	// Latent Reasoner (experimental)
 	viper.SetDefault("LATENT_REASONER_ENABLED", false)
@@ -2279,41 +2242,27 @@ func ValidateEmbeddingConfig() error {
 // LocalAI Backend Configuration Getters (added 2025-10-21, LocalAI integration)
 
 // LocalAIURL returns the LocalAI service base URL.
-// Default: "http://localhost:8080"
-// Falls back to LOCALAI_ENDPOINT for backward compatibility.
+// Deprecated: LocalAI support removed. Returns empty string.
 func LocalAIURL() string {
-	url := viper.GetString("LOCALAI_URL")
-	if url == "" {
-		url = viper.GetString("LOCALAI_ENDPOINT")
-	}
-	return url
+	return ""
 }
 
 // LocalAIModel returns the LocalAI model name to use for generation.
-// Default: "gpt-3.5-turbo" (OpenAI-compatible model name)
+// Deprecated: LocalAI support removed. Returns empty string.
 func LocalAIModel() string {
-	return viper.GetString("LOCALAI_MODEL")
+	return ""
 }
 
 // LocalAITimeout returns the LocalAI request timeout duration.
-// Default: 30s
+// Deprecated: LocalAI support removed. Returns 0.
 func LocalAITimeout() time.Duration {
-	timeout := viper.GetString("LOCALAI_TIMEOUT")
-	if timeout == "" {
-		return 30 * time.Second
-	}
-	duration, err := time.ParseDuration(timeout)
-	if err != nil {
-		logging.Logger.Sugar().Warnf("Invalid LOCALAI_TIMEOUT %q, using default 30s", timeout)
-		return 30 * time.Second
-	}
-	return duration
+	return 0
 }
 
 // LocalAIEnabled returns whether LocalAI backend is enabled.
-// Default: true
+// Deprecated: LocalAI support removed. Returns false.
 func LocalAIEnabled() bool {
-	return viper.GetBool("LOCALAI_ENABLED")
+	return false
 }
 
 // LLMDEnabled reports whether llm-d Gateway integration is active.
@@ -2387,53 +2336,27 @@ func LLMDEmbeddingBatchTimeout() time.Duration {
 // Ollama Backend Configuration Getters (added 2025-10-21, backend abstraction)
 
 // OllamaURL returns the Ollama service base URL.
-// Default: "http://localhost:11434"
-// Falls back to OLLAMA_ENDPOINT for backward compatibility.
+// Deprecated: Ollama support removed. Returns empty string.
 func OllamaURL() string {
-	url := viper.GetString("OLLAMA_URL")
-	if url == "" {
-		url = viper.GetString("OLLAMA_ENDPOINT")
-	}
-	return url
+	return ""
 }
 
 // OllamaModel returns the Ollama model name to use for generation.
-// Default: "qwen2.5:0.5b"
+// Deprecated: Ollama support removed. Returns empty string.
 func OllamaModel() string {
-	model := viper.GetString("OLLAMA_MODEL")
-	if model == "" {
-		// Fallback to OLLAMA_MODELS for backward compatibility
-		models := viper.GetString("OLLAMA_MODELS")
-		if models != "" {
-			// Take the first model from comma-separated list
-			parts := strings.Split(models, ",")
-			if len(parts) > 0 {
-				model = strings.TrimSpace(parts[0])
-			}
-		}
-	}
-	return model
+	return ""
 }
 
 // OllamaTimeout returns the Ollama request timeout duration.
-// Default: 30s
+// Deprecated: Ollama support removed. Returns 0.
 func OllamaTimeout() time.Duration {
-	timeout := viper.GetString("OLLAMA_TIMEOUT")
-	if timeout == "" {
-		return 30 * time.Second
-	}
-	duration, err := time.ParseDuration(timeout)
-	if err != nil {
-		logging.Logger.Sugar().Warnf("Invalid OLLAMA_TIMEOUT %q, using default 30s", timeout)
-		return 30 * time.Second
-	}
-	return duration
+	return 0
 }
 
 // OllamaEnabled returns whether Ollama backend is enabled.
-// Default: true
+// Deprecated: Ollama support removed. Returns false.
 func OllamaEnabled() bool {
-	return viper.GetBool("OLLAMA_ENABLED")
+	return false
 }
 
 // Worker Backend Routing Getters (added 2025-10-21, intelligent routing)
@@ -2460,29 +2383,4 @@ func WorkerSmallBackend() string {
 // Default: "localai" (powerful models)
 func WorkerBigBackend() string {
 	return viper.GetString("WORKER_BIG_BACKEND")
-}
-
-// GetWebResearchOptions returns web research options from configuration
-func GetWebResearchOptions() WebResearchOptions {
-	return WebResearchOptions{
-		UserAgent:             viper.GetString("WEB_RESEARCH_USER_AGENT"),
-		CacheTTL:              viper.GetDuration("WEB_RESEARCH_CACHE_TTL"),
-		MaxParallelFetches:    viper.GetInt("WEB_RESEARCH_MAX_PARALLEL_FETCHES"),
-		MaxSnippetsPerRequest: viper.GetInt("WEB_RESEARCH_MAX_SNIPPETS"),
-		BraveEndpoint:         viper.GetString("BRAVE_ENDPOINT"),
-		BraveAPIKey:           viper.GetString("BRAVE_API_KEY"),
-		SearxEndpoint:         viper.GetString("SEARXNG_ENDPOINT"),
-		SearxAPIKey:           viper.GetString("SEARXNG_API_KEY"),
-		DomainAllowlist:       GetStringSliceWithFallback("WEB_RESEARCH_DOMAIN_ALLOWLIST", nil),
-		DomainDenylist:        GetStringSliceWithFallback("WEB_RESEARCH_DOMAIN_DENYLIST", nil),
-		EnablePIIFilter:       viper.GetBool("WEB_RESEARCH_ENABLE_PII_FILTER"),
-		EnableModeration:      viper.GetBool("WEB_RESEARCH_ENABLE_MODERATION"),
-		RerankProvider:        viper.GetString("WEB_RESEARCH_RERANK_PROVIDER"),
-		RerankEndpoint:        viper.GetString("WEB_RESEARCH_RERANK_ENDPOINT"),
-		SearxFallbacks:        GetStringSliceWithFallback("SEARXNG_FALLBACKS", nil),
-		AllowRobotsBypass:     viper.GetBool("WEB_RESEARCH_ALLOW_ROBOTS_BYPASS"),
-		FreshnessDefault:      viper.GetString("WEB_RESEARCH_FRESHNESS_DEFAULT"),
-		DefaultLang:           viper.GetString("WEB_RESEARCH_DEFAULT_LANGUAGE"),
-		DefaultCountry:        viper.GetString("WEB_RESEARCH_DEFAULT_COUNTRY"),
-	}
 }

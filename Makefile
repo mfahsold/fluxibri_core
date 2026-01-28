@@ -750,12 +750,6 @@ AXERA_CMD ?= status
 AXERA_ARGS ?=
 AXERA_WAIT_TIMEOUT ?= 360
 
-.PHONY: axera-kubeai
-axera-kubeai:
-	@set -euo pipefail; \
-		CMD="AXERA_MODEL=$(AXERA_MODEL) AXERA_WAIT_TIMEOUT=$(AXERA_WAIT_TIMEOUT) KUBEAI_NAMESPACE=$(KUBEAI_NAMESPACE) KUBECTL=$(KUBECTL) bash scripts/kubeai/axera_stack.sh $(AXERA_CMD) $(AXERA_ARGS)"; \
-		echo "▶ $$CMD"; \
-		eval "$$CMD"
 DEFAULT_GO_PACKAGES := $(shell scripts/checks/go_changed_packages.sh 2>/dev/null)
 ifeq ($(strip $(DEFAULT_GO_PACKAGES)),)
 DEFAULT_GO_PACKAGES := ./...

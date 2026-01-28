@@ -8,7 +8,7 @@ updated: 2026-01-09
 **Status**: ✅ Comprehensive troubleshooting reference
 **Version**: 1.0 (2025-11-18)
 **Audience**: DevOps, SREs, operations teams
-**Scope**: Open WebUI, n8n, ComfyUI, KubeAI, Prometheus, Grafana
+**Scope**: Open WebUI, n8n, ComfyUI, llama-box, Prometheus, Grafana
 
 ---
 
@@ -21,13 +21,13 @@ updated: 2026-01-09
          │  ├─ YES → Check environment variables
          │  └─ NO  → Check Traefik ingress / Docker network
          │
-         ├─ Can you see KubeAI models?
+         ├─ Can you see LLM models?
          │  ├─ YES → Check model health
-         │  └─ NO  → Verify KUBEAI_ENDPOINT / ServiceMonitor
+         │  └─ NO  → Verify LLM Service / ServiceMonitor
          │
          └─ Is performance slow?
             ├─ Prometheus → Check retention/storage
-            ├─ Open WebUI → Check KubeAI pod CPU/memory
+            ├─ Open WebUI → Check LLM pod CPU/memory
             └─ n8n → Check database connection / timeout
 ```
 
@@ -44,7 +44,7 @@ kubectl get pods -A --sort-by=.metadata.creationTimestamp
 
 # 2. Check service connectivity
 kubectl exec -it <pod> -- \
-  curl https://kubeai.fluxibri.lan/health --insecure
+  curl https://llama-box.fluxibri.lan/health --insecure
 
 # 3. Check resource usage
 kubectl top nodes
@@ -71,18 +71,18 @@ kubectl port-forward svc/<service> <local>:<remote> -n <namespace>
 #### Issue 1: "No Models Showing"
 
 ```
-Symptom: Open WebUI connects to KubeAI but no models in dropdown
+Symptom: Open WebUI connects to llama-box but no models in dropdown
 Root causes:
   1. OPENAI_API_BASE_URL incorrect
-  2. KubeAI /models endpoint fails
+  2. llama-box /models endpoint fails
   3. Model names don't match expected format
 ```
 
 **Diagnostic**:
 ```bash
-# Check Open WebUI sees KubeAI endpoint
+# Check Open WebUI sees llama-box endpoint
 kubectl exec -it <open-webui-pod> -- \
-  curl https://kubeai.fluxibri.lan/openai/v1/models -H "Content-Type: application/json"
+  curl https://llama-box.fluxibri.lan/v1/models -H "Content-Type: application/json"
 
 # Expected response:
 # {
@@ -97,16 +97,16 @@ kubectl exec -it <open-webui-pod> -- \
 
 **Fix**:
 ```bash
-# Option 1: Verify KUBEAI_ENDPOINT in Helm values
-kubectl get deployment open-webui -o yaml | grep -i kubeai
+# Option 1: Verify LLAMA_BOX_ENDPOINT in Helm values
+kubectl get deployment open-webui -o yaml | grep -i llama-box
 
 # Option 2: Update Helm values and redeploy
-helm upgrade kubeai <chart> \
-  --set open-webui.openaiBaseApiUrl=https://kubeai.fluxibri.lan/openai/v1
+helm upgrade llama-box <chart> \
+  --set open-webui.openaiBaseApiUrl=https://llama-box.fluxibri.lan/v1
 
-# Option 3: Check KubeAI models are actually deployed
-kubectl get models -n kubeai-system
-kubectl get pods -n kubeai-system -l tier=small,tier=big
+# Option 3: Check llama-box models are actually deployed
+kubectl get deployments -n llama-box-system
+kubectl get pods -n llama-box-system -l app=llama-box-server
 ```
 
 #### Issue 2: "Timeout When Generating"
@@ -116,25 +116,25 @@ Symptom: Chat times out after selecting model
 Root causes:
   1. Model pod not running / OOMKilled
   2. Model still loading (first request after restart)
-  3. Network timeout between Open WebUI and KubeAI
+  3. Network timeout between Open WebUI and llama-box
   4. Too many tokens requested
 ```
 
 **Diagnostic**:
 ```bash
 # Check model pod is running
-kubectl get pods -n kubeai-system -l tier=small -o wide
+kubectl get pods -n llama-box-system -l app=llama-box-server -o wide
 
 # Check pod resources
-kubectl top pod <model-pod> -n kubeai-system
+kubectl top pod <model-pod> -n llama-box-system
 # If memory high, pod may be swapping
 
 # Check pod logs
-kubectl logs <model-pod> -n kubeai-system | tail -20
+kubectl logs <model-pod> -n llama-box-system | tail -20
 
 # Check HTTP timeout in Open WebUI config
-kubectl get configmap -n kubeai-system | grep openwebui
-kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml
+kubectl get configmap -n open-webui | grep openwebui
+# ... inspect config ...
 
 # Look for: "timeout", "read_timeout", or similar
 ```
@@ -142,7 +142,7 @@ kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml
 **Fix**:
 ```bash
 # Option 1: Increase model resources
-kubectl patch deployment [Model] -n kubeai-system --patch='{
+kubectl patch deployment [Model] -n llama-box-system --patch='{
   "spec": {
     "template": {
       "spec": {
@@ -164,7 +164,7 @@ kubectl patch deployment [Model] -n kubeai-system --patch='{
 # Switch to [Model]:0.5b from [Model]
 
 # Option 4: Check if pod is still loading
-kubectl logs [Model] -n kubeai-system | grep -i "loading\|loaded\|ready"
+kubectl logs [Model] -n llama-box-system | grep -i "loading\|loaded\|ready"
 # Wait for "Model loaded successfully" message
 ```
 
@@ -193,7 +193,7 @@ kubectl exec -it <open-webui-pod> -- \
   curl https://searxng.fluxibri.lan/search?q=test --insecure
 
 # Check configuration
-kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml | grep -i searx
+kubectl get configmap openwebui-config -n kube-public -o yaml | grep -i searx
 ```
 
 **Fix**:

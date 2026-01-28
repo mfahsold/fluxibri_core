@@ -23,7 +23,7 @@ Current events published by orchestrator: - `QUEUED` - Job entered
 worker queue - `CLAIMED` - Worker picked up job - `PROGRESS` - Token
 generation progress (tokens, rate_tps, elapsed_ms) - `CONTEXT` - RAG
 context prepared (doc_count, tokens, chars, warp details) -
-`WEB_RESEARCH` - Web search initiated - `LATENT_REASONING` - Latent
+`LATENT_REASONING` - Latent
 space processing - `ADAPTIVE_ROUTING` - Model routing decisions -
 `LATENT_STEERING` - Activation steering applied - `ESCALATED` - Worker
 tier escalation - `CASCADE_COMPLETE` - Cascade routing finished -

@@ -128,11 +128,7 @@ func ValidateCurrentConfig() error {
 			},
 		},
 		WebResearch: WebResearchConfig{
-			Enabled:            false, // Disabled by default
-			ProviderPriority:   []string{"brave", "searxng"},
-			MaxParallelFetches: 3,
-			MaxSnippets:        6,
-			UserAgent:          "FluxibriWebResearch/1.0 (+https://fluxibri.ai)",
+			// Deprecated
 		},
 	}
 

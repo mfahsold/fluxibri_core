@@ -193,18 +193,12 @@ type HuggingFaceConfig struct {
 
 // LLMConfig contains LLM service configuration
 type LLMConfig struct {
-	DefaultMaxTokens int      `mapstructure:"default_max_tokens" validate:"min=1" env:"LLM_DEFAULT_MAX_TOKENS"`
-	ServerEndpoint   string   `mapstructure:"server_endpoint" env:"LLAMA_SERVER_ENDPOINT"`
-	VLLMEndpoint     string   `mapstructure:"vllm_endpoint" env:"VLLM_ENDPOINT"`
-	Backend          string   `mapstructure:"backend" env:"FLUXIBRI_BACKEND"`
-	LocalAIEndpoint  string   `mapstructure:"localai_endpoint" env:"LOCALAI_ENDPOINT"`
-	LocalAIModel     string   `mapstructure:"localai_model" env:"LOCALAI_MODEL"`
-	LocalAIAPIKey    string   `mapstructure:"localai_api_key" env:"LOCALAI_API_KEY"`
-	LocalAIStartup   string   `mapstructure:"localai_startup_model" env:"LOCALAI_STARTUP_MODEL"`
-	OllamaEndpoint   string   `mapstructure:"ollama_endpoint" env:"OLLAMA_ENDPOINT"`
-	OllamaAPIKey     string   `mapstructure:"ollama_api_key" env:"OLLAMA_API_KEY"`
-	OllamaModelList  string   `mapstructure:"ollama_models" env:"OLLAMA_MODELS"`
-	StopSequences    []string `mapstructure:"stop_sequences" env:"STREAM_STOP_SEQUENCES"`
+	DefaultMaxTokens int    `mapstructure:"default_max_tokens" validate:"min=1" env:"LLM_DEFAULT_MAX_TOKENS"`
+	ServerEndpoint   string `mapstructure:"server_endpoint" env:"LLAMA_SERVER_ENDPOINT"`
+	VLLMEndpoint     string `mapstructure:"vllm_endpoint" env:"VLLM_ENDPOINT"`
+	Backend          string `mapstructure:"backend" env:"FLUXIBRI_BACKEND"`
+	// Deprecated: LocalAI/Ollama fields removed (Migration to llama.cpp/MCP)
+	StopSequences []string `mapstructure:"stop_sequences" env:"STREAM_STOP_SEQUENCES"`
 }
 
 // ONNXConfig contains ONNX model configuration
@@ -225,29 +219,10 @@ type LatentConfig struct {
 	Modes              []string `mapstructure:"modes" env:"LATENT_REASONER_MODES"`
 }
 
-// WebResearchConfig contains web research service configuration
+// WebResearchConfig contains web research service configuration (Deprecated: Use MCP)
 type WebResearchConfig struct {
-	Enabled            bool              `mapstructure:"enabled" env:"WEB_RESEARCH_ENABLED" env-default:"true"`
-	ProviderPriority   []string          `mapstructure:"provider_priority" env:"WEB_RESEARCH_PROVIDER_PRIORITY" env-default:"searxng,brave"`
-	CacheTTL           time.Duration     `mapstructure:"cache_ttl" env:"WEB_RESEARCH_CACHE_TTL" env-default:"5m"`
-	MaxParallelFetches int               `mapstructure:"max_parallel_fetches" validate:"min=1" env:"WEB_RESEARCH_MAX_PARALLEL_FETCHES" env-default:"3"`
-	MaxSnippets        int               `mapstructure:"max_snippets" validate:"min=1" env:"WEB_RESEARCH_MAX_SNIPPETS" env-default:"6"`
-	UserAgent          string            `mapstructure:"user_agent" env:"WEB_RESEARCH_USER_AGENT" env-default:"FluxibriWebResearch/1.0"`
-	Brave              BraveConfig       `mapstructure:"brave"`
-	SearxNG            SearxNGConfig     `mapstructure:"searxng"`
-	Local              LocalSearchConfig `mapstructure:"local"`
+	// Deprecated: Migrated to mcp-searxng and mcp-fetch
 }
-
-// BraveConfig contains Brave Search API configuration
-type BraveConfig struct {
-	APIKey    string `mapstructure:"api_key" env:"BRAVE_API_KEY"`
-	Endpoint  string `mapstructure:"endpoint" env:"BRAVE_ENDPOINT"`
-	Freshness string `mapstructure:"freshness" env:"BRAVE_FRESHNESS_DEFAULT"`
-	Language  string `mapstructure:"language" env:"BRAVE_DEFAULT_LANGUAGE"`
-	Country   string `mapstructure:"country" env:"BRAVE_DEFAULT_COUNTRY"`
-}
-
-// SearxNGConfig contains SearxNG configuration
 type SearxNGConfig struct {
 	Endpoint  string   `mapstructure:"endpoint" env:"SEARXNG_ENDPOINT"`
 	APIKey    string   `mapstructure:"api_key" env:"SEARXNG_API_KEY"`
@@ -259,29 +234,6 @@ type SearxNGConfig struct {
 type LocalSearchConfig struct {
 	Enabled bool `mapstructure:"enabled" env:"WEB_RESEARCH_LOCAL"`
 	Port    int  `mapstructure:"port" validate:"min=1,max=65535" env:"SEARCH_ENDPOINT_PORT"`
-}
-
-// WebResearchOptions contains web research options derived from configuration
-type WebResearchOptions struct {
-	UserAgent             string
-	CacheTTL              time.Duration
-	MaxParallelFetches    int
-	MaxSnippetsPerRequest int
-	BraveEndpoint         string
-	BraveAPIKey           string
-	SearxEndpoint         string
-	SearxAPIKey           string
-	DomainAllowlist       []string
-	DomainDenylist        []string
-	EnablePIIFilter       bool
-	EnableModeration      bool
-	RerankProvider        string
-	RerankEndpoint        string
-	SearxFallbacks        []string
-	AllowRobotsBypass     bool
-	FreshnessDefault      string
-	DefaultLang           string
-	DefaultCountry        string
 }
 
 // BackendConfig represents a single inference backend configuration

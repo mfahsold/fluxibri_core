@@ -234,63 +234,9 @@ func validateModelConfig(cfg *FluxibriConfig, result *ValidationResult) {
 	}
 }
 
-// validateWebResearchConfig validates web research configuration
+// validateWebResearchConfig validates web research configuration (Deprecated)
 func validateWebResearchConfig(cfg *FluxibriConfig, result *ValidationResult) {
-	web := &cfg.WebResearch
-
-	// Provider priority validation
-	if len(web.ProviderPriority) == 0 {
-		addWarning(result, "webresearch.provider_priority", web.ProviderPriority,
-			"no providers configured, web research will be unavailable",
-			"Set WEB_RESEARCH_PROVIDER_PRIORITY to configure search providers")
-	}
-
-	// Parallel fetches validation
-	if web.MaxParallelFetches < 1 {
-		addError(result, "webresearch.max_parallel_fetches", web.MaxParallelFetches,
-			"must be greater than 0",
-			"Set WEB_RESEARCH_MAX_PARALLEL_FETCHES to a positive integer")
-	}
-
-	if web.MaxParallelFetches > 10 {
-		addWarning(result, "webresearch.max_parallel_fetches", web.MaxParallelFetches,
-			"high parallel fetch count may cause rate limiting",
-			"Consider reducing WEB_RESEARCH_MAX_PARALLEL_FETCHES to avoid rate limits")
-	}
-
-	// Cache TTL validation
-	if web.CacheTTL < 0 {
-		addError(result, "webresearch.cache_ttl", web.CacheTTL,
-			"cannot be negative",
-			"Set WEB_RESEARCH_CACHE_TTL to a positive duration or 0 to disable")
-	}
-
-	// User agent validation
-	if web.UserAgent == "" {
-		addWarning(result, "webresearch.user_agent", web.UserAgent,
-			"empty user agent may cause blocking by some websites",
-			"Set WEB_RESEARCH_USER_AGENT to identify your application")
-	}
-
-	// Brave API key validation
-	if web.Brave.APIKey == "" && web.Enabled {
-		addWarning(result, "webresearch.brave.api_key", web.Brave.APIKey,
-			"Brave API key not configured but web research is enabled",
-			"Set BRAVE_API_KEY for Brave Search functionality")
-	}
-
-	// SearxNG endpoint validation
-	if web.SearxNG.Endpoint != "" {
-		if u, err := url.Parse(web.SearxNG.Endpoint); err != nil {
-			addError(result, "webresearch.searxng.endpoint", web.SearxNG.Endpoint,
-				"must be a valid URL",
-				"Set SEARXNG_ENDPOINT to a valid HTTP/HTTPS URL")
-		} else if u.Scheme != "http" && u.Scheme != "https" {
-			addError(result, "webresearch.searxng.endpoint", web.SearxNG.Endpoint,
-				"must use HTTP or HTTPS protocol",
-				"Set SEARXNG_ENDPOINT to use http:// or https://")
-		}
-	}
+	// Deprecated
 }
 
 // validateBackendConfig validates backend configuration
@@ -349,12 +295,8 @@ func validateBackendConfig(cfg *FluxibriConfig, result *ValidationResult) {
 func validateFeatureConfig(cfg *FluxibriConfig, result *ValidationResult) {
 	features := &cfg.Features
 
-	// Feature-specific validations
-	if features.WebResearch.Enabled && cfg.WebResearch.Enabled == false {
-		addWarning(result, "features.webresearch", features.WebResearch.Enabled,
-			"web research feature enabled but service is disabled",
-			"Enable web research in both features and webresearch.enabled")
-	}
+	// Feature-specific validations (WebResearch deprecated)
+	// if features.WebResearch.Enabled && cfg.WebResearch.Enabled == false { ... }
 
 	if features.LatentReasoning.Enabled && cfg.Models.Latent.Enabled == false {
 		addWarning(result, "features.latent_reasoning", features.LatentReasoning.Enabled,
@@ -365,12 +307,7 @@ func validateFeatureConfig(cfg *FluxibriConfig, result *ValidationResult) {
 
 // validateCrossFieldConsistency validates relationships between different config sections
 func validateCrossFieldConsistency(cfg *FluxibriConfig, result *ValidationResult) {
-	// Validate that if web research is enabled, at least one provider is configured
-	if cfg.WebResearch.Enabled && len(cfg.WebResearch.ProviderPriority) == 0 {
-		addError(result, "webresearch.provider_priority", cfg.WebResearch.ProviderPriority,
-			"at least one provider must be configured when web research is enabled",
-			"Set WEB_RESEARCH_PROVIDER_PRIORITY when WEB_RESEARCH_ENABLED=true")
-	}
+	// WebResearch validation deprecated
 
 	// Validate that if backends are configured, they match worker tier backends
 	if len(cfg.Backends) > 0 {

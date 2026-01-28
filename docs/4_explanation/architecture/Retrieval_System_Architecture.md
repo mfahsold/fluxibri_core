@@ -152,20 +152,7 @@ PCA-compressed embeddings (50-80% token reduction)
         │
         ▼
     ┌─────────────────────────────────────────────────────────────────────────────┐
-    │ 5. Web Research Augmentation (orchestrator/server.go:1735-1800)             │
-    │    - IF len(docs) < topK → Fetch from SearxNG/Brave API                     │
-    │    - Providers: SearxNG (default), Brave (fallback)                         │
-    │    - Parse HTML, extract text snippets (200-500 words)                      │
-    │    - Deduplicate by URL hash                                                 │
-    │    ✅ METRIC: retrieval_docs_returned{source="web_research", reranked="false"}│
-    │    ✅ METRIC: retrieval_source_distribution{source}                         │
-    │    ⚠️  SPOF: Both SearxNG + Brave down → no web augmentation                │
-    │    🔧 FIX: Graceful degradation (continue with Warp-Core docs only)          │
-    └─────────────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-    ┌─────────────────────────────────────────────────────────────────────────────┐
-    │ 6. Reranking (orchestrator/server.go:3051-3150)                             │
+    │ 5. Reranking (orchestrator/server.go:3051-3150)                             │
     │    - Provider selection (RERANK_PROVIDER):                                   │
     │      • llama-server: Cross-encoder via llama.cpp /rerank endpoint (default) │
     │        └─ POST {query, passages[]} → {results[{index, score}]}              │
@@ -846,7 +833,7 @@ recall, relevance, diversity, citations, adaptive retrieval)
       "query_type": "factual",
       "expected_answer": "PCA projection to 3D space + residual encoding",
       "relevant_doc_ids": ["doc_warpcore_architecture", "doc_pca_explanation"],
-      "expected_sources": ["warp_core", "web_research"],
+      "expected_sources": ["warp_core"],
       "expected_skip_retrieval": false,
       "rationale": "Factual question, needs retrieval for precision"
     },
@@ -963,7 +950,7 @@ rate(reranking_position_delta_total{direction="improved"}[5m]) - rate(reranking_
 # Average unique sources per query
 avg(rate(retrieval_unique_sources_per_query_sum[5m])) / avg(rate(retrieval_unique_sources_per_query_count[5m]))
 
-# Source distribution (warp_core vs web_research)
+# Source distribution (warp_core)
 sum by (source) (retrieval_source_distribution)
 ```
 
