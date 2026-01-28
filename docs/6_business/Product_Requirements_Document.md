@@ -23,7 +23,7 @@ updated: 2026-01-27
 **The Self-Hosting Gap:** Building a production-grade AI stack (Kubernetes, Vector DB, Inference, VPN, Observability) requires expert knowledge and weeks of integration.
 **The Energy Crisis:** AI consumption is skyrocketing. Organizations need tools to align compute with green energy availability.
 
-**Fluxibri's Answer:** A pre-integrated, opinionated stack that combines the best Open Source tools (KubeAI, Headscale, Warp-Core) into a cohesive platform manageable by a generalist IT admin.
+**Fluxibri's Answer:** A pre-integrated, opinionated stack that combines the best Open Source tools (llama.cpp, Headscale, Warp-Core) into a cohesive platform manageable by a generalist IT admin.
 
 ## 3. Core Architecture
 
@@ -111,7 +111,7 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 **Requirements:**
 
 - [x] **TUI Management:** Terminal-based dashboard for stack control and basic monitoring.
-- [x] **Prometheus/Grafana:** Pre-configured dashboards for KubeAI, Warp-Core, and Hardware metrics.
+- [x] **Prometheus/Grafana:** Pre-configured dashboards for llama.cpp, Warp-Core, and Hardware metrics.
 - [ ] **Distributed Tracing:** OpenTelemetry integration to trace a request from CLI/Open WebUI → Gateway → Embedder → Vector DB → LLM.
 
 ## 5. Roadmap

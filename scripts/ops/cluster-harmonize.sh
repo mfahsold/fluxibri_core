@@ -27,7 +27,9 @@ NODES=(
     "Hybrid Workstation|codeai-thinkpad-t14s-gen-6|192.168.1.237|codeai"
 )
 
-CONTROL_PLANE_IP="192.168.1.12"
+# Extract Control Plane IP from the nodes list (first entry)
+# shellcheck disable=SC2001
+CONTROL_PLANE_IP=$(echo "${NODES[0]}" | cut -d'|' -f3)
 CONTROL_PLANE_USER="codeai"
 
 echo "🚀 Starting Cluster Harmonization..."

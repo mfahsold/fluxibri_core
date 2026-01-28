@@ -67,7 +67,6 @@ type FluxibriConfig struct {
 	Redis       RedisConfig       `mapstructure:"redis" validate:"required"`
 	Workers     WorkerConfig      `mapstructure:"workers" validate:"required"`
 	Models      ModelConfig       `mapstructure:"models" validate:"required"`
-	WebResearch WebResearchConfig `mapstructure:"webresearch"`
 	Backends    []BackendConfig   `mapstructure:"backends"`
 	Features    FeatureConfig     `mapstructure:"features"`
 	Build       BuildConfig       `mapstructure:"build"`
@@ -219,23 +218,6 @@ type LatentConfig struct {
 	Modes              []string `mapstructure:"modes" env:"LATENT_REASONER_MODES"`
 }
 
-// WebResearchConfig contains web research service configuration (Deprecated: Use MCP)
-type WebResearchConfig struct {
-	// Deprecated: Migrated to mcp-searxng and mcp-fetch
-}
-type SearxNGConfig struct {
-	Endpoint  string   `mapstructure:"endpoint" env:"SEARXNG_ENDPOINT"`
-	APIKey    string   `mapstructure:"api_key" env:"SEARXNG_API_KEY"`
-	Fallbacks []string `mapstructure:"fallbacks" env:"SEARXNG_FALLBACKS"`
-	Discover  bool     `mapstructure:"discover" env:"SEARXNG_DISCOVER"`
-}
-
-// LocalSearchConfig contains local search endpoint configuration
-type LocalSearchConfig struct {
-	Enabled bool `mapstructure:"enabled" env:"WEB_RESEARCH_LOCAL"`
-	Port    int  `mapstructure:"port" validate:"min=1,max=65535" env:"SEARCH_ENDPOINT_PORT"`
-}
-
 // BackendConfig represents a single inference backend configuration
 type BackendConfig struct {
 	Name                   string   `mapstructure:"name" yaml:"name" validate:"required"`
@@ -252,7 +234,6 @@ type BackendConfig struct {
 type FeatureConfig struct {
 	BackendSelector  FeatureFlag `mapstructure:"backend_selector"`
 	LatentReasoning  FeatureFlag `mapstructure:"latent_reasoning"`
-	WebResearch      FeatureFlag `mapstructure:"web_research"`
 	VoiceWebRTC      FeatureFlag `mapstructure:"voice_webrtc"`
 	EnergyManagement FeatureFlag `mapstructure:"energy_management"`
 }

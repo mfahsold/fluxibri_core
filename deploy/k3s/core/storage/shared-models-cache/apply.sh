@@ -40,7 +40,7 @@ source "${here}/config.env"
 
 : "${NFS_SERVER:?set NFS_SERVER in config.env}"
 : "${NFS_PATH:?set NFS_PATH in config.env}"
-: "${NAMESPACE:=kubeai-system}"
+: "${NAMESPACE:=llama-box-system}"
 : "${PV_NAME:=nfs-models-pv}"
 : "${PVC_NAME:=shared-models-cache}"
 : "${CAPACITY:=500Gi}"

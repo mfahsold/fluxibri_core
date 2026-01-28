@@ -30,7 +30,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: jetson-models-pvc
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   accessModes:
     - ReadWriteOnce

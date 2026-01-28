@@ -30,7 +30,7 @@ Optionally create a Kubernetes secret and point Grafana at it with `grafana.admi
 
 - `values.tmpl.yaml` – **Single Source of Truth**. Template rendered via `envsubst` using `.env` / `.env.local` values.
 - `provisioning/datasources/fluxibri-prometheus.yaml` – Grafana datasource definition (single source of truth for name/UID/URL/default).
-- `kustomization.yaml` – Generates ConfigMaps for the datasource and the Fluxibri dashboard (`deploy/k3s/core/monitoring/fluxibri-kubeai-overview-dashboard.json` et al.).
+- `kustomization.yaml` – Generates ConfigMaps for the datasource and the Fluxibri dashboard (`deploy/dashboards/fluxibri_cluster_overview.json` et al.).
 
 ## Grafana Sidecar Workflow (DRY & Clean)
 
