@@ -5,7 +5,15 @@
 set -euo pipefail
 
 # Control Plane IP Configuration
-MASTER_IP="192.168.1.12"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_SOURCE="$SCRIPT_DIR/../config/cluster_hosts.sh"
+
+if [[ -f "$CONFIG_SOURCE" ]]; then
+    source "$CONFIG_SOURCE"
+    MASTER_IP="${CONTROL_PLANE_IP:-192.168.1.12}"
+else
+    MASTER_IP="192.168.1.12"
+fi
 NODES_IP_FILE="/etc/fluxibri/cluster_ips.conf"
 HOSTS_FILE="/etc/hosts"
 TAG="[FLUXIBRI-WATCHDOG]"

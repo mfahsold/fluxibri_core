@@ -7,7 +7,7 @@ updated: 2025-12-16
 ## Überblick (was zählt)
 
 - `.lan` statt `.local` (keine mDNS-Konflikte).
-- Traefik LB: `<CONTROL_PLANE_IP>` (entspricht `fluxibri.lan`).
+- Traefik LB: `<INGRESS_IP>` (e.g. 192.168.1.37, as Control Plane often blocks port 80).
 - DNS-Resilienz: Host-Fallback + NodeLocal (iptables on) + CoreDNS Healthchecks; siehe `deploy/k3s/core/networking/dns-resilience/README.md`.
 
 **Services**
@@ -22,7 +22,7 @@ updated: 2025-12-16
 `/etc/hosts` oder Windows `hosts` einmalig setzen:
 
 ```
-<CONTROL_PLANE_IP> fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan pxltshirt.fluxibri.lan
+<INGRESS_IP> fluxibri.lan openwebui.fluxibri.lan n8n.fluxibri.lan searxng.fluxibri.lan grafana.fluxibri.lan pxltshirt.fluxibri.lan
 ```
 
 ## Netzwerkweit (UniFi)

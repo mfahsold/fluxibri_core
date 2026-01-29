@@ -418,7 +418,7 @@ Authentication:
 Scaling: Independent per-service
 ```
 
-* *Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `COPILOT_INSTRUCTIONS.md` (GitHub Copilot) and `CLAUDE_INSTRUCTIONS.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/Claude_Router_Setup.md`.
+* *Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `.github/copilot-instructions.md` (GitHub Copilot) and `CLAUDE.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/Claude_Router_Setup.md`.
 
 Claude Cluster Architecture (SOTA 2026)
 ---------------------------------------

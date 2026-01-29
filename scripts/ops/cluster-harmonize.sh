@@ -14,18 +14,10 @@ if [ ! -f "$CLUSTER_STATE" ]; then
     exit 1
 fi
 
-# Define nodes from CLUSTER_STATE.md
-# Format: role | hostname | ip | user | arch | notes
-NODES=(
-    "Control Plane|raspillm8850|192.168.1.12|codeai"
-    "GPU Worker|codeaijetson-desktop|192.168.1.15|codeaijetson"
-    "GPU Worker|codeai-worker-amd64|192.168.1.37|codeai"
-    "Inference Worker|codeai-fluxibriserver|192.168.1.16|codeai"
-    "Inference Worker|pi-worker-1|192.168.1.219|codeai"
-    "Inference Worker|codeai|192.168.1.240|codeai"
-    "Inference Worker|codeai-esprimo-q958|192.168.1.157|codeai"
-    "Hybrid Workstation|codeai-thinkpad-t14s-gen-6|192.168.1.237|codeai"
-)
+# Define nodes using Single Source of Truth
+# Sourced from scripts/config/cluster_hosts.sh
+source "$CORE_DIR/scripts/config/cluster_hosts.sh"
+NODES=("${HOSTS_CONFIG[@]}")
 
 # Extract Control Plane IP from the nodes list (first entry)
 # shellcheck disable=SC2001
@@ -57,8 +49,9 @@ for NODE_DATA in "${NODES[@]}"; do
     ssh "${USER}@${IP}" "chmod +x ~/bin/claude-cluster"
 
     # b) Configure /etc/hosts for resolution of claude.fluxibri.lan
-    # Use Worker Node IP (192.168.1.37) for Ingress as Control Plane (192.168.1.12) does not expose Port 80
-    INGRESS_IP="192.168.1.37"
+    # Use Worker Node IP for Ingress as Control Plane does not expose Port 80
+    # Value sourced from scripts/config/cluster_hosts.sh: $INGRESS_IP
+
     echo "  -> Configuring /etc/hosts..."
     ssh "${USER}@${IP}" "sudo sed -i '/claude.fluxibri.lan/d' /etc/hosts && echo '$INGRESS_IP claude.fluxibri.lan' | sudo tee -a /etc/hosts > /dev/null"
 

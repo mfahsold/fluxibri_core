@@ -31,14 +31,13 @@ spec:
         component: eco-server
     spec:
       nodeSelector:
-        kubernetes.io/hostname: codeaijetson-desktop # Pin to Jetson for efficiency (ARM64)
+        kubernetes.io/hostname: codeaijetson-desktop # Dedicated Eco node (ARM64, GPU)
       
       tolerations:
       - key: "gpu"
-        operator: "Equal"
-        value: "nvidia-tegra"
+        operator: "Exists"
         effect: "NoSchedule"
-      
+
       initContainers:
       - name: download-model
         image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
@@ -72,6 +71,9 @@ spec:
       containers:
       - name: llama-server
         image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        securityContext:
+          privileged: true
+          runAsUser: 0
         command: ["/app/llama-server"]
         args:
         - "--host"
@@ -82,25 +84,46 @@ spec:
         - "/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
         - "--ctx-size"
         - "32768"
+        - "--parallel" # Force single slot to prevent OOM
+        - "1"
+        - "--n-gpu-layers"
+        - "99"
+        - "--flash-attn"        # Optimization: Flash Attention
+        - "--cache-type-k"      # Optimization: Quantized KV Cache
+        - "q8_0"
+        - "--cache-type-v"      # Optimization: Quantized KV Cache
+        - "q8_0"
         - "--jinja"
         - "--threads"
-        - "4"
+        - "4" # Optimized for Jetson Orin Nano
         # --embeddings removed to support chat completions
         ports:
         - containerPort: 8080
         resources:
           requests:
             cpu: "1"
-            memory: "1Gi"
+            memory: "2Gi"
           limits:
             cpu: "4"
-            memory: "4Gi"
+            memory: "7Gi"
         volumeMounts:
         - name: models
           mountPath: /models
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: cuda-libs
+          mountPath: /usr/local/cuda
+          readOnly: true
 
       volumes:
       - name: models
         hostPath:
           path: /var/lib/llama-box-models/llama-box
+          type: DirectoryOrCreate
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+      - name: cuda-libs
+        hostPath:
+          path: /usr/local/cuda
           type: DirectoryOrCreate

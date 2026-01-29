@@ -49,10 +49,11 @@ spec:
                 operator: In
                 values:
                 - codeai-worker-amd64
-                - codeai-esprimo-q958
+                # - codeai-esprimo-q958 (Dedicated to Eco tier)
                 - codeaijetson-desktop
                 - codeai-fluxibriserver
-                - raspillm8850
+                # - raspillm8850 (Control Plane protected)
+                - codeai # Intel Core Endpoint (CPU Inference)
                 - pi-worker-1
 
       terminationGracePeriodSeconds: 30
