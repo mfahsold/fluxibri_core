@@ -70,11 +70,22 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:cuda-jetson
         securityContext:
           privileged: true
           runAsUser: 0
         command: ["/app/llama-server"]
+        env:
+        - name: LD_LIBRARY_PATH
+          value: "/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra:/usr/lib/aarch64-linux-gnu/tegra-egl:/usr/lib64:/usr/lib"
+        - name: PATH
+          value: "/usr/local/cuda/bin:/app:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        - name: CUDA_VISIBLE_DEVICES
+          value: "0"
+        - name: NVIDIA_VISIBLE_DEVICES
+          value: "all"
+        - name: NVIDIA_DRIVER_CAPABILITIES
+          value: "compute,video,utility"
         args:
         - "--host"
         - "0.0.0.0"
@@ -83,16 +94,17 @@ spec:
         - "--model"
         - "/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
         - "--ctx-size"
-        - "32768"
+        - "16384"
         - "--parallel" # Force single slot to prevent OOM
         - "1"
         - "--n-gpu-layers"
-        - "99"
-        - "--flash-attn"        # Optimization: Flash Attention
-        - "--cache-type-k"      # Optimization: Quantized KV Cache
-        - "q8_0"
-        - "--cache-type-v"      # Optimization: Quantized KV Cache
-        - "q8_0"
+        - "999"         # Offload all layers to GPU (Jetson)
+        - "--flash-attn"
+        - "1"           # Enable Flash Attention
+        - "--cache-type-k"
+        - "q8_0"        # Quantized KV Cache
+        - "--cache-type-v"
+        - "q8_0"        # Quantized KV Cache
         - "--jinja"
         - "--threads"
         - "4" # Optimized for Jetson Orin Nano
@@ -102,15 +114,19 @@ spec:
         resources:
           requests:
             cpu: "1"
-            memory: "2Gi"
+            memory: "3Gi"
           limits:
             cpu: "4"
             memory: "7Gi"
         volumeMounts:
         - name: models
           mountPath: /models
-        - name: dev-dri
-          mountPath: /dev/dri
+        - name: dev
+          mountPath: /dev
+        - name: tegra-libs
+          mountPath: /usr/lib/aarch64-linux-gnu/tegra
+        - name: tegra-egl
+          mountPath: /usr/lib/aarch64-linux-gnu/tegra-egl
         - name: cuda-libs
           mountPath: /usr/local/cuda
           readOnly: true
@@ -120,10 +136,15 @@ spec:
         hostPath:
           path: /var/lib/llama-box-models/llama-box
           type: DirectoryOrCreate
-      - name: dev-dri
+      - name: dev
         hostPath:
-          path: /dev/dri
+          path: /dev
+      - name: tegra-libs
+        hostPath:
+          path: /usr/lib/aarch64-linux-gnu/tegra
+      - name: tegra-egl
+        hostPath:
+          path: /usr/lib/aarch64-linux-gnu/tegra-egl
       - name: cuda-libs
         hostPath:
           path: /usr/local/cuda
-          type: DirectoryOrCreate

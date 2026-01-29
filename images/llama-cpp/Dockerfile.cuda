@@ -7,7 +7,7 @@
 
 # Build arguments
 ARG LLAMA_CPP_VERSION=b5223
-ARG CUDA_VERSION=12.2.0
+ARG CUDA_VERSION=12.2.12
 ARG L4T_VERSION=r36.2.0
 
 # -----------------------------------------------------------------------------
@@ -38,7 +38,9 @@ WORKDIR /build/llama.cpp
 # SM_87 = Jetson Orin (Ampere architecture)
 # SM_72 = Jetson Xavier (Volta architecture)
 # LLAMA_CURL=OFF: Model downloads via mounted volumes, not HTTP
-RUN cmake -B build \
+# Link CUDA stubs to fix missing libcuda.so.1 during linking
+RUN ln -sf /usr/local/cuda/lib64/stubs/libcuda.so /usr/local/cuda/lib64/libcuda.so.1 && \
+    cmake -B build \
     -DLLAMA_BUILD_SERVER=ON \
     -DGGML_CUDA=ON \
     -DCMAKE_CUDA_ARCHITECTURES="72;87" \

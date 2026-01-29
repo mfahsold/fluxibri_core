@@ -35,7 +35,7 @@ BUILDER_NAME="fluxibri"
 export REGISTRY="${REGISTRY:-registry.registry.svc.cluster.local:5000}"
 export LLAMA_CPP_VERSION="${LLAMA_CPP_VERSION:-b7845}"
 export ROCM_VERSION="${ROCM_VERSION:-6.0}"
-export CUDA_VERSION="${CUDA_VERSION:-12.2.0}"
+export CUDA_VERSION="${CUDA_VERSION:-12.2.12}"
 
 echo "============================================="
 echo "llama.cpp Build Configuration"

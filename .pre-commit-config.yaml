@@ -1,4 +1,16 @@
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: ['--allow-multiple-documents']
+        exclude: ^(deploy/k3s/base/templates/|.*\.gotmpl$)
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-case-conflict
+
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.21.2
     hooks:
@@ -24,6 +36,12 @@ repos:
         pass_filenames: true
         types: [file]
         exclude: ^(third_party/|site/|archive/|scripts/archive/)
+      - id: no-localhost-in-overlays
+        name: check no localhost in overlays
+        entry: scripts/checks/no-localhost-in-overlays.sh
+        language: script
+        pass_filenames: true
+        files: ^deploy/k3s/
       - id: go-work-sync
         name: go-work-sync
         entry: go work sync
@@ -34,12 +52,3 @@ repos:
         entry: make kustomize-lint
         language: system
         pass_filenames: false
-
-  # Secret Detection - prevents committing secrets
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.21.2
-    hooks:
-      - id: gitleaks
-        name: gitleaks (secret detection)
-        description: Detect hardcoded secrets using gitleaks
-        args: ['--verbose']
