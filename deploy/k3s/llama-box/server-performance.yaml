@@ -75,7 +75,7 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:latest
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
         command: ["/app/llama-server"]
         args:
         - "--host"
@@ -86,23 +86,47 @@ spec:
         - "/models/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
         - "--ctx-size"
         - "16384"
+        - "--flash-attn"
+        - "0"   # Disable FA to fix slow generation on AMD
         - "--n-gpu-layers"
         - "99"
+        - "--jinja"
+        env:
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        - name: HSA_ENABLE_SDMA
+          value: "0"
         ports:
         - containerPort: 8080
         resources:
           requests:
             cpu: "2"
             memory: "8Gi"
+            # amd.com/gpu: "1" # Device plugin missing, using direct mount
           limits:
             cpu: "4"
             memory: "16Gi"
+            # amd.com/gpu: "1"
+        securityContext:
+          privileged: true
+          runAsUser: 0
+          runAsGroup: 0
         volumeMounts:
         - name: models
           mountPath: /models
+        - name: dev-kfd
+          mountPath: /dev/kfd
+        - name: dev-dri
+          mountPath: /dev/dri
 
       volumes:
       - name: models
         hostPath:
           path: /var/lib/llama-box-models/llama-box
           type: DirectoryOrCreate
+      - name: dev-kfd
+        hostPath:
+          path: /dev/kfd
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri

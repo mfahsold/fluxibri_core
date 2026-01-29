@@ -57,8 +57,10 @@ for NODE_DATA in "${NODES[@]}"; do
     ssh "${USER}@${IP}" "chmod +x ~/bin/claude-cluster"
 
     # b) Configure /etc/hosts for resolution of claude.fluxibri.lan
+    # Use Worker Node IP (192.168.1.37) for Ingress as Control Plane (192.168.1.12) does not expose Port 80
+    INGRESS_IP="192.168.1.37"
     echo "  -> Configuring /etc/hosts..."
-    ssh "${USER}@${IP}" "sudo sed -i '/claude.fluxibri.lan/d' /etc/hosts && echo '$CONTROL_PLANE_IP claude.fluxibri.lan' | sudo tee -a /etc/hosts > /dev/null"
+    ssh "${USER}@${IP}" "sudo sed -i '/claude.fluxibri.lan/d' /etc/hosts && echo '$INGRESS_IP claude.fluxibri.lan' | sudo tee -a /etc/hosts > /dev/null"
 
     # c) Configure .bashrc (alias + path)
     echo "  -> Configuring .bashrc..."

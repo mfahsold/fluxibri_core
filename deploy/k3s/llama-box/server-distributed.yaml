@@ -115,8 +115,8 @@ spec:
 
       containers:
       - name: llama-server
-        # Use custom-built llama.cpp image with RPC support enabled
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:latest
+        # Use custom-built llama.cpp image with RPC support enabled (rpc-patched-v4)
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
         imagePullPolicy: IfNotPresent
 
         command: ["/bin/sh", "-c"]
@@ -142,11 +142,12 @@ spec:
                 --port 8080 \
                 --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
                 --rpc "$WORKERS" \
+                --jinja \
                 --log-timestamps \
                 --metrics \
-                --ctx-size 16384 \
-                --batch-size 512 \
-                --ubatch-size 64 \
+                --ctx-size 32768 \
+                --batch-size 2048 \
+                --ubatch-size 512 \
                 --threads 8
         env:
         - name: HF_HOME
@@ -176,10 +177,10 @@ spec:
         resources:
           requests:
             cpu: "2"
-            memory: "16Gi"
+            memory: "24Gi"
           limits:
             cpu: "4"
-            memory: "24Gi"
+            memory: "32Gi"
 
         startupProbe:
           httpGet:

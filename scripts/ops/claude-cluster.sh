@@ -32,11 +32,21 @@ if [ -d "$HOME/.claude/plugins" ]; then
     ln -s "$HOME/.claude/plugins" "$CLUSTER_HOME/.claude/plugins"
 fi
 
-# Link file history and settings to avoid re-initializing
-for item in file-history last-work-dir.json projects ide session-env shell-snapshots; do
+# Link ONLY configuration, but ISOLATE project state and history
+# We intentionally EXCLUDE: projects, file-history, session-env, shell-snapshots from syncing
+# This prevents specific local sessions (with 20k+ tokens) from crashing the 32k context of local models.
+for item in last-work-dir.json ide; do
     if [ ! -L "$CLUSTER_HOME/.claude/$item" ] && [ -e "$HOME/.claude/$item" ]; then
         rm -rf "$CLUSTER_HOME/.claude/$item"
         ln -s "$HOME/.claude/$item" "$CLUSTER_HOME/.claude/$item"
+    fi
+done
+
+# Explicitly UNLINK history and project items if they exist as symlinks to enforce isolation
+for item in projects file-history session-env shell-snapshots; do
+    if [ -L "$CLUSTER_HOME/.claude/$item" ]; then
+        echo "🧹 Auto-cleaning entangled history for $item (Optimized for Local LLMs)"
+        rm "$CLUSTER_HOME/.claude/$item"
     fi
 done
 

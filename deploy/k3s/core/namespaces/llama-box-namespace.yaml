@@ -9,3 +9,7 @@ metadata:
   labels:
     app.kubernetes.io/name: llama-box
     app.kubernetes.io/part-of: fluxibri
+    # Relaxed security for hostPath and privileged containers (RPC/GPU)
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
