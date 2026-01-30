@@ -14,6 +14,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.4.7] - 2026-01-29 — CLI Hardening & Architecture Compliance
+
+### Security
+- **CLI Hardening**: Implemented manifest validation in `fluxibri deploy` to detect and warn against hardcoded `kubernetes.io/hostname` selectors, enforcing cluster-agnostic scheduling (Issue #3339).
+
+### Fixed
+- **Inference**: Fixed AMD 7900 XTX support by upgrading ROCm base image to 6.1 and patching `llama.cpp` source for narrowing conversion errors.
+
 ## [2.4.6] - 2026-01-28 — Native MCP Go Binaries & Client Fixes
 
 ### Changed

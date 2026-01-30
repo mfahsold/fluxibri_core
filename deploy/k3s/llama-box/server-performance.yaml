@@ -31,7 +31,7 @@ spec:
       priorityClassName: fluxibri-interactive
       # Target GPU nodes
       nodeSelector:
-        fluxibri.ai/gpu-enabled: "true"
+        fluxibri.ai/gpu: amd-rocm
       
       tolerations:
       - key: gpu
@@ -75,7 +75,7 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-rocm
         command: ["/app/llama-server"]
         args:
         - "--host"
@@ -86,16 +86,27 @@ spec:
         - "/models/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
         - "--ctx-size"
         - "16384"
-        - "--flash-attn"
-        - "0"   # Disable FA to fix slow generation on AMD
+        # - "--flash-attn"
+        # - "0"   # Attempt numeric 0
         - "--n-gpu-layers"
         - "99"
         - "--jinja"
         env:
+        # AMD ROCm settings
         - name: HSA_OVERRIDE_GFX_VERSION
           value: "11.0.0"
+        - name: AMD_LOG_LEVEL
+          value: "1"
+        - name: HIP_VISIBLE_DEVICES
+          value: "0"
+        - name: GPU_MAX_ALLOC_PERCENT
+          value: "95"
         - name: HSA_ENABLE_SDMA
           value: "0"
+        - name: GGML_HIP_FORCE_ROCM
+          value: "1"
+        - name: HIP_FORCE_DEV_KERNARG
+          value: "1"
         ports:
         - containerPort: 8080
         resources:
@@ -118,6 +129,10 @@ spec:
           mountPath: /dev/kfd
         - name: dev-dri
           mountPath: /dev/dri
+        - name: sys-class-kfd
+          mountPath: /sys/class/kfd
+        - name: sys-class-drm
+          mountPath: /sys/class/drm
 
       volumes:
       - name: models
@@ -130,3 +145,9 @@ spec:
       - name: dev-dri
         hostPath:
           path: /dev/dri
+      - name: sys-class-kfd
+        hostPath:
+          path: /sys/class/kfd
+      - name: sys-class-drm
+        hostPath:
+          path: /sys/class/drm

@@ -6,8 +6,8 @@
 # =============================================================================
 
 # Build arguments
-ARG LLAMA_CPP_VERSION=b5223
-ARG ROCM_VERSION=6.0
+ARG LLAMA_CPP_VERSION=b7845
+ARG ROCM_VERSION=6.1
 
 # -----------------------------------------------------------------------------
 # Stage 1: Build llama.cpp with ROCm + RPC support
@@ -33,6 +33,10 @@ RUN git clone --depth 1 --branch ${LLAMA_CPP_VERSION} \
     https://github.com/ggerganov/llama.cpp.git
 
 WORKDIR /build/llama.cpp
+
+# Fix for ROCm 6.1+ Clang compilation error in mma.cuh (Wc++11-narrowing)
+# Replaces {{0.0f, 0.0f}} with {{0, 0}} to avoid float->ushort narrowing
+RUN sed -i 's/{{0.0f, 0.0f}}/{{0, 0}}/g' ggml/src/ggml-cuda/mma.cuh || true
 
 # Build with ROCm/HIP + RPC support
 # GGML_HIP: AMD GPU acceleration
