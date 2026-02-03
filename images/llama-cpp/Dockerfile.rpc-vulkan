@@ -1,0 +1,54 @@
+# =============================================================================
+# llama.cpp RPC + Vulkan Build (Intel/Qualcomm/AMD)
+# =============================================================================
+# GPU-accelerated build using Vulkan for multiple GPU vendors
+# =============================================================================
+
+ARG LLAMA_CPP_VERSION=master
+
+FROM ubuntu:22.04 AS builder
+ARG LLAMA_CPP_VERSION
+
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    curl \
+    pkg-config \
+    libvulkan-dev \
+    vulkan-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+RUN git clone --depth 1 --branch ${LLAMA_CPP_VERSION} \
+    https://github.com/ggerganov/llama.cpp.git
+
+WORKDIR /build/llama.cpp
+
+RUN cmake -B build \
+    -DLLAMA_BUILD_SERVER=OFF \
+    -DGGML_VULKAN=ON \
+    -DGGML_RPC=ON \
+    -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --target rpc-server -j$(nproc)
+
+FROM ubuntu:22.04 AS runtime
+RUN apt-get update && apt-get install -y \
+    libgomp1 \
+    curl \
+    libvulkan1 \
+    vulkan-utils \
+    mesa-vulkan-drivers \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
+COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
+
+RUN ldconfig
+RUN useradd -m -u 1000 -G video,render llama
+WORKDIR /app
+USER llama
+
+EXPOSE 50052
+ENTRYPOINT ["/app/rpc-server"]
+CMD ["--host", "0.0.0.0", "--port", "50052"]

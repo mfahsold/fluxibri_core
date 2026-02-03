@@ -129,17 +129,14 @@ spec:
           echo "[server] Found 6 workers, waiting 30s to ensure stability..."
           sleep 30
 
-          # Construct prioritized list of workers (GPUs first)
-          # 179=ROCm, 105=Tegra, 237=Adreno, then others
-          WORKERS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1":50051"}' | sort -u | \
-            awk '{
-              if ($1 ~ /192.168.1.179/) print "1|"$1;
-              else if ($1 ~ /192.168.1.105/) print "2|"$1;
-              else if ($1 ~ /192.168.1.237/) print "3|"$1;
-              else print "9|"$1;
+          # Construct prioritized list of workers (GPUs first, then iGPUs)
+          WORKERS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{
+              if ($1 ~ /192.168.1.179|192.168.1.105|192.168.1.237/) print "1|"$1":50051";
+              else if ($1 ~ /192.168.1.157|192.168.1.37|192.168.1.75/) print "2|"$1":50051";
+              else print "3|"$1":50051";
             }' | sort -t'|' -k1,1 | cut -d'|' -f2 | paste -sd "," -)
           
-          echo "[server] Found RPC workers (prioritized): $WORKERS"
+          echo "[server] Using workers: $WORKERS"
 
               echo "[server] Starting llama-server with 32B model and RPC (all workers distributed)..."
               exec /app/llama-server \

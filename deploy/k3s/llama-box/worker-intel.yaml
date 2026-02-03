@@ -1,0 +1,95 @@
+# =============================================================================
+# LLaMA Box Worker - Intel iGPU (Iris/UHD) via Vulkan
+# =============================================================================
+# Uses Intel Integrated GPU for acceleration via Vulkan/SYCL
+# Targeting Esprimo, Thinkpad (iGPU), and Worker-AMD64
+# =============================================================================
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: llama-box-worker-intel
+  namespace: llama-box-system
+  labels:
+    app: llama-box
+    tier: worker
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: worker
+    fluxibri.ai/gpu-type: intel-igpu
+spec:
+  selector:
+    matchLabels:
+      app: llama-box
+      tier: worker
+      app.kubernetes.io/component: worker
+      fluxibri.ai/gpu-type: intel-igpu
+  template:
+    metadata:
+      labels:
+        app: llama-box
+        tier: worker
+        app.kubernetes.io/name: llama-box
+        app.kubernetes.io/component: worker
+        fluxibri.ai/gpu-type: intel-igpu
+    spec:
+      priorityClassName: fluxibri-interactive
+      hostNetwork: true
+      
+      nodeSelector:
+        fluxibri.ai/gpu-type: intel-igpu
+
+      tolerations:
+      - key: gpu
+        operator: Exists
+        effect: NoSchedule
+
+      containers:
+      - name: llama-rpc
+        # Using a generic RPC image with suspected Vulkan support or fallback
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        imagePullPolicy: IfNotPresent
+        command: ["/app/rpc-server"]
+        args:
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "50051"
+        # Resources for iGPU and HugePages
+        resources:
+          requests:
+            cpu: "2"
+            memory: "4Gi"
+            gpu.intel.com/i915: "1"
+            hugepages-2Mi: "512Mi"
+          limits:
+            cpu: "4"
+            memory: "8Gi"
+            gpu.intel.com/i915: "1"
+            hugepages-2Mi: "512Mi"
+        
+        env:
+        - name: GGML_VULKAN_DEVICE
+          value: "0"  # Use first Vulkan device
+        - name: GGML_VULKAN_CHECK_RESULTS
+          value: "1"
+        
+        ports:
+        - containerPort: 50051
+          name: rpc
+          protocol: TCP
+
+        securityContext:
+          privileged: true # Required for direct DRM/GPU access
+        
+        volumeMounts:
+        - name: dev-dri
+          mountPath: /dev/dri
+        - name: hugepages
+          mountPath: /dev/hugepages
+
+      volumes:
+      - name: dev-dri
+        hostPath:
+          path: /dev/dri
+      - name: hugepages
+        emptyDir:
+          medium: HugePages
