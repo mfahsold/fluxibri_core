@@ -53,8 +53,10 @@ spec:
                 echo "[host-baseline] Linked /pause -> $K3S_PAUSE" >&2
               fi
               echo "[host-baseline] Fixes complete on $(hostname)" >&2
-              # Sleep to keep the pod around for inspection; it will be restarted on failure
-              sleep 3600
+              # Sleep to keep the pod around for inspection
+              while true; do
+                sleep 3600
+              done
           volumeMounts:
             - name: etc-cni
               mountPath: /etc/cni

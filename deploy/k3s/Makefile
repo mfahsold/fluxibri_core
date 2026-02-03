@@ -243,6 +243,9 @@ gpu-support: ## Deploy GPU device plugins
 	@echo "${GREEN}Deploying GPU device plugins...${RESET}"
 	@$(KUBECTL) apply -f ./core/device-plugins/nvidia-device-plugin.yaml || true
 	@$(KUBECTL) apply -f ./core/device-plugins/amd-gpu-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/intel-gpu-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/qualcomm-device-plugin.yaml || true
+	@$(KUBECTL) apply -f ./core/device-plugins/axera-device-plugin.yaml || true
 	@$(KUBECTL) apply -f ./core/device-plugins/nvidia-runtimeclass.yaml || true
 	@echo "${GREEN}✓ GPU support enabled${RESET}"
 

@@ -4,3 +4,8 @@ kind: Kustomization
 resources:
   - model-manager.yaml
   - model-storage-setup.yaml
+
+images:
+  - name: python:3.11-slim
+    newName: registry.registry.svc.cluster.local:5000/fluxibri/model-manager
+    newTag: latest

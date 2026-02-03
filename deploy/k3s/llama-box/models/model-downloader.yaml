@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: model-downloader
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/component: model-downloader
+data:
+  download-model.sh: |
+    #!/bin/sh
+    set -e
+    
+    MODEL_ID="$1"
+    TARGET_DIR="$2"
+    CONFIG_DIR="/etc/config/models"
+    
+    if [ -z "$MODEL_ID" ] || [ -z "$TARGET_DIR" ]; then
+        echo "Usage: $0 <model-id> <target-dir>"
+        exit 1
+    fi
+
+    CONFIG_FILE="${CONFIG_DIR}/${MODEL_ID}"
+    
+    if [ ! -f "$CONFIG_FILE" ]; then
+        echo "Error: Model configuration for '${MODEL_ID}' not found in ${CONFIG_DIR}"
+        exit 1
+    fi
+    
+    # Load configuration
+    echo "[Init] Loading configuration for ${MODEL_ID}..."
+    . "$CONFIG_FILE"
+    
+    # Ensure target directory
+    mkdir -p "$TARGET_DIR"
+    
+    # Function to download a single file
+    download_file() {
+        local fname="$1"
+        local furl="$2"
+        local fpath="${TARGET_DIR}/${fname}"
+        
+        if [ -f "$fpath" ]; then
+            echo "[Init] File ${fname} already exists. Skipping download."
+            # Optional: Check validity/hash here if needed
+            return
+        fi
+        
+        echo "[Init] Downloading ${fname} from ${furl}..."
+        if command -v wget >/dev/null 2>&1; then
+            # Check if wget supports --show-progress (GNU wget) or not (BusyBox)
+            if wget --help 2>&1 | grep -q "show-progress"; then
+                wget -q --show-progress -O "$fpath" "$furl"
+            else
+                # BusyBox wget
+                wget -O "$fpath" "$furl"
+            fi
+        elif command -v curl >/dev/null 2>&1; then
+            curl -L -o "$fpath" "$furl"
+        else
+            echo "Error: Neither wget nor curl found."
+            exit 1
+        fi
+    }
+    
+    if [ -n "$MANUAL_INSTRUCTION" ]; then
+        echo "[Init] Manual instruction required: $MANUAL_INSTRUCTION"
+        # Check if main file exists, otherwise warn
+        if [ ! -f "${TARGET_DIR}/${MODEL_FILE}" ]; then
+             echo "Warning: Main model file not found. Ensure it is provisioned manually."
+        fi
+        exit 0
+    fi
+
+    # Download Main Model
+    if [ -n "$MODEL_URL" ]; then
+        download_file "$MODEL_FILE" "$MODEL_URL"
+    fi
+    
+    # Download Extra Files
+    if [ -n "$EXTRA_FILES" ]; then
+        for pair in $EXTRA_FILES; do
+            # Split "filename|url"
+            fname=$(echo "$pair" | cut -d'|' -f1)
+            furl=$(echo "$pair" | cut -d'|' -f2)
+            download_file "$fname" "$furl"
+        done
+    fi
+    
+    echo "[Init] Model setup complete for ${MODEL_ID}."
+    ls -lh "$TARGET_DIR"

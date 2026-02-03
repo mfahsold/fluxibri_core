@@ -216,9 +216,44 @@ func runApplyManifests(service string) error {
 	}
 
 	fmt.Printf("☸️  Applying manifests: %s\n", manifestPath)
+
+	if err := validateManifests(manifestPath); err != nil {
+		return fmt.Errorf("manifest validation failed: %w", err)
+	}
+
 	applyCmd := exec.Command("kubectl", "apply", "-k", manifestPath)
 	applyCmd.Stdout = os.Stdout
 	applyCmd.Stderr = os.Stderr
 
 	return applyCmd.Run()
+}
+
+func validateManifests(manifestPath string) error {
+	fmt.Printf("🔍 Validating manifests in: %s\n", manifestPath)
+
+	cmd := exec.Command("kubectl", "kustomize", manifestPath)
+	out, err := cmd.Output()
+	if err != nil {
+		// If kustomize fails, kubectl apply -k will likely fail too, but let's allow it to try specific error handling
+		fmt.Printf("⚠️  Validation warning: kustomize failed to render (error: %v)\n", err)
+		return nil
+	}
+
+	manifestContent := string(out)
+	hasIssues := false
+
+	// Check for hardcoded hostname selection (Issue #3339)
+	if strings.Contains(manifestContent, "kubernetes.io/hostname:") {
+		fmt.Println("\n⚠️  SECURITY/ARCH WARNING: Detected hardcoded 'kubernetes.io/hostname' node selector.")
+		fmt.Println("   This violates the Cluster-Agnostic Architecture guidelines (Issue #3339).")
+		fmt.Println("   Please use 'nodeAffinity' with capabilities/tier labels instead.")
+		hasIssues = true
+	}
+
+	if hasIssues {
+		fmt.Println("\n   ... pausing for 5 seconds to review warnings (Press Ctrl+C to abort) ...")
+		time.Sleep(5 * time.Second)
+	}
+
+	return nil
 }

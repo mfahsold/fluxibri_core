@@ -9,23 +9,23 @@ The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
 | Role | Hostname | Internal IP | User | Arch | Hardware Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Control Plane** | `raspillm8850` | 192.168.1.12 | `codeai` | ARM64 | RPi5 16GB, Primary Registry Host |
-| **GPU Worker** | `codeaijetson-desktop` | 192.168.1.15 | `codeaijetson` | ARM64 | NVIDIA Jetson Orin Nano (CUDA) |
-| **GPU Worker** | `codeai-worker-amd64` | 192.168.1.37 | `codeai` | AMD64 | AMD RX 7900 XTX (ROCm 6.2) |
-| **Inference Worker** | `codeai-fluxibriserver` | 192.168.1.16 | `codeai` | AMD64 | Main Compute Core (Shared models) |
-| **Inference Worker** | `pi-worker-1` | 192.168.1.219 | `codeai` | ARM64 | RPi5 Inference (CPU) |
-| **Inference Worker** | `codeai` | 192.168.1.240 | `codeai` | AMD64 | Generic Compute |
-| **Inference Worker** | `codeai-esprimo-q958` | 192.168.1.157 | `codeai` | AMD64 | Eco Compute |
-| **Hybrid Workstation** | `codeai-thinkpad-t14s-gen-6` | 192.168.1.237 | `codeai` | ARM64 | Snapdragon X Elite (Adreno GPU) |
+| **GPU Worker** | `codeaijetson-desktop` | 192.168.1.105 | `codeaijetson` | ARM64 | NVIDIA Jetson Orin Nano 8GB (CUDA) |
+| **GPU Worker** | `codeai-fluxibriserver` | 192.168.1.179 | `codeai` | AMD64 | 8 CPU, 48GB, AMD RX 7900 XTX (ROCm 6.2) |
+| **Inference Worker** | `codeai-worker-amd64` | 192.168.1.37 | `codeai` | AMD64 | Dev Laptop, 4 CPU, 16GB |
+| **Inference Worker** | `pi-worker-1` | 192.168.1.219 | `codeai` | ARM64 | RPi5 16GB Inference (CPU) |
+| **Inference Worker** | `codeai` | 192.168.1.75 | `codeai` | AMD64 | 12 CPU, 16GB, Generic Compute |
+| **Inference Worker** | `codeai-esprimo-q958` | 192.168.1.157 | `codeai` | AMD64 | 6 CPU, 8GB, Eco Compute |
+| **Hybrid Workstation** | `codeai-thinkpad-t14s-gen-6` | 192.168.1.237 | `codeai` | ARM64 | Snapdragon X Elite 32GB (Adreno GPU) |
 
 ## LLM Inference Fleet (llama.box)
 
 Status: **Operational & TIERED**
 
 | Tier | Model | Deployment | Target Hardware | Status |
-|------|-------|------------|-----------------|--------|
+| :--- | :--- | :--- | :--- | :--- |
 | **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | All workers (CPU) | ✅ Active |
-| **Performance** | Llama 3 8B (VL) | `llama-box-performance`| GPU Nodes (AMD/NVIDIAs) | ⏳ Scaled via KEDA |
-| **Distributed** | Qwen 2.5 32B | `llama-box-distributed`| Multi-node IPC (7 Nodes) | ✅ Active (0.75 TPS) |
+| **Performance** | Llama 3 8B (VL) | `llama-box-performance` | GPU Nodes (AMD/NVIDIAs) | ⏳ Scaled via KEDA |
+| **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | Multi-node IPC (6 Nodes) | ✅ Active (0.75 TPS) |
 
 ## MCP Server Fleet (SOTA 2026 - Go Native)
 

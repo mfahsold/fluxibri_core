@@ -43,6 +43,7 @@ spec:
       # Run on node with model cache
       nodeSelector:
         kubernetes.io/arch: amd64
+        kubernetes.io/hostname: codeai-fluxibriserver
         fluxibri.ai/model-cache: "true"
 
       tolerations:
@@ -60,21 +61,15 @@ spec:
 
       initContainers:
       - name: init-model-cache
-        image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
-        command:
-        - /bin/sh
-        - -c
-        - |
-          set -e
-          echo "[init] Creating model cache directories..."
-          mkdir -p /models/llama-box /models/huggingface
-          chown -R 1000:1000 /models
-          chmod -R 755 /models
-          echo "[init] Model cache ready at /models"
-          df -h /models
+        image: docker.io/library/alpine:3.19
+        command: ["/bin/sh", "/scripts/download-model.sh", "distributed-v1", "/models/llama-box"]
         volumeMounts:
         - name: models
           mountPath: /models
+        - name: model-scripts
+          mountPath: /scripts
+        - name: model-config
+          mountPath: /etc/config/models
         resources:
           requests:
             cpu: "10m"
@@ -124,17 +119,27 @@ spec:
         - |
           # Discover RPC workers via headless service
           echo "[server] Waiting for RPC workers..."
-          until getent hosts llama-box-workers.llama-box-system.svc.cluster.local > /dev/null; do
-            sleep 2
+          until [ $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) -ge 6 ]; do
+            echo "[server] Found $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) workers, waiting for 6..."
+            sleep 5
           done
           
           # Construct comma-separated list of worker-ip:50051
-              # Wait for workers to stabilize
-              echo "[server] Found first worker, waiting 30s to ensure all 6+ workers are balanced..."
-              sleep 30
+          # Wait for workers to stabilize
+          echo "[server] Found 6 workers, waiting 30s to ensure stability..."
+          sleep 30
 
-              WORKERS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1":50051"}' | sort -u | paste -sd "," -)
-              echo "[server] Found RPC workers: $WORKERS"
+          # Construct prioritized list of workers (GPUs first)
+          # 179=ROCm, 105=Tegra, 237=Adreno, then others
+          WORKERS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1":50051"}' | sort -u | \
+            awk '{
+              if ($1 ~ /192.168.1.179/) print "1|"$1;
+              else if ($1 ~ /192.168.1.105/) print "2|"$1;
+              else if ($1 ~ /192.168.1.237/) print "3|"$1;
+              else print "9|"$1;
+            }' | sort -t'|' -k1,1 | cut -d'|' -f2 | paste -sd "," -)
+          
+          echo "[server] Found RPC workers (prioritized): $WORKERS"
 
               echo "[server] Starting llama-server with 32B model and RPC (all workers distributed)..."
               exec /app/llama-server \
@@ -176,11 +181,13 @@ spec:
 
         resources:
           requests:
-            cpu: "2"
-            memory: "24Gi"
+            cpu: "1"
+            memory: "12Gi"
+            hugepages-2Mi: "512Mi"
           limits:
             cpu: "4"
             memory: "32Gi"
+            hugepages-2Mi: "512Mi"
 
         startupProbe:
           httpGet:
@@ -212,9 +219,21 @@ spec:
         volumeMounts:
         - name: models
           mountPath: /models
+        - name: hugepages
+          mountPath: /dev/hugepages
 
       volumes:
+      - name: hugepages
+        emptyDir:
+          medium: HugePages
       - name: models
         hostPath:
           path: /var/lib/llama-box-models
           type: DirectoryOrCreate
+      - name: model-scripts
+        configMap:
+          name: model-downloader
+          defaultMode: 0755
+      - name: model-config
+        configMap:
+          name: model-registry

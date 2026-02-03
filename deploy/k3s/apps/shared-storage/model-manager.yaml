@@ -292,11 +292,9 @@ spec:
       containers:
       - name: model-manager
         image: python:3.11-slim
-        command: ["/bin/bash", "-c"]
+        command: ["python"]
         args:
-        - |
-          pip install -r /config/requirements.txt
-          python /config/model_manager.py
+        - /config/model_manager.py
         ports:
         - containerPort: 8080
           name: http

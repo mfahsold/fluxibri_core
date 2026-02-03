@@ -10,12 +10,19 @@ kind: Kustomization
 namespace: llama-box-system
 
 resources:
+  - models/model-registry.yaml
+  - models/model-downloader.yaml
   - server-eco.yaml
   - server-performance.yaml
   - server-distributed.yaml
-  - worker.yaml
-  - worker-qualcomm.yaml
+  # - worker.yaml (Replaced by specialized variants)
+  - worker-cpu.yaml
+  - worker-legacy.yaml
+  - worker-tegra.yaml
+  - worker-rocm.yaml
+  - worker-adreno.yaml
   - services.yaml
+
   - ingress.yaml
   - lb-service.yaml
   - litellm.yaml
@@ -40,21 +47,33 @@ labels:
 
 # Patches
 patches:
-  # Common tolerations (control-plane, GPU, offline handling)
+  # Common tolerations (Apply to all specialized workers)
   - path: patches/common-tolerations.yaml
     target:
       kind: DaemonSet
-      name: llama-box-worker
+      name: llama-box-worker-cpu
   - path: patches/common-tolerations.yaml
     target:
       kind: DaemonSet
-      name: llama-box-worker-qualcomm
-  # Qwen 2.5 32B RPC Model Update
+      name: llama-box-worker-tegra
+  - path: patches/common-tolerations.yaml
+    target:
+      kind: DaemonSet
+      name: llama-box-worker-rocm
+  - path: patches/common-tolerations.yaml
+    target:
+      kind: DaemonSet
+      name: llama-box-worker-adreno
+
+  # Qwen 2.5 32B RPC Model Update (Apply to all)
+  # (Note: specialized workers may already include these args, but patching ensures consistency)
   - path: patches/qwen-32b.yaml
     target:
       kind: DaemonSet
-      name: llama-box-worker
-  # Use RPC-enabled image for distributed server and workers
+      name: llama-box-worker-cpu
+  # (Skipping qwen-32b.yaml for specialized workers as they handle their own args/images)
+
+  # Use RPC-enabled image for distributed server
   - target:
       kind: Deployment
       name: llama-box-distributed
@@ -62,15 +81,14 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/image
         value: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+
+  # Use RPC-enabled image for CPU workers (others use specialized images)
   - target:
       kind: DaemonSet
-      name: llama-box-worker
+      name: llama-box-worker-cpu
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/image
         value: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
 
-# NOTE: GPU-specific patches (amd-rocm-worker.yaml, nvidia-jetson-worker.yaml)
-# are NOT applied here because they add nodeSelector which restricts the DaemonSet.
-# For GPU optimization, create separate DaemonSets per GPU type.
-# Current setup: CPU inference on all nodes using multi-arch image.
+# NOTE: GPU-specific patches are now integrated into worker-*.yaml files directly.

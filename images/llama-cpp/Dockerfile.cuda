@@ -46,8 +46,11 @@ RUN ln -sf /usr/local/cuda/lib64/stubs/libcuda.so /usr/local/cuda/lib64/libcuda.
     -DCMAKE_CUDA_ARCHITECTURES="72;87" \
     -DLLAMA_NATIVE=OFF \
     -DLLAMA_CURL=OFF \
+    -DGGML_RPC=ON \
     -DCMAKE_BUILD_TYPE=Release \
-    && cmake --build build --target llama-server -j$(nproc)
+    && cmake --build build --target llama-server rpc-server -j$(nproc) && \
+    ls -lh build/bin/llama-server && \
+    [ -s build/bin/llama-server ] || exit 1
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime image with CUDA for Jetson
@@ -62,10 +65,11 @@ RUN apt-get update && apt-get install -y \
 
 # Copy llama-server binary and shared libraries
 COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
-COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
+COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
+# COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
 
 # Update library cache
-RUN ldconfig
+# RUN ldconfig
 
 # Create non-root user with video group for GPU access
 RUN useradd -m -u 1000 -G video llama

@@ -104,13 +104,13 @@ apply_labels() {
 
 echo "Applying labels from $CONFIG_PATH"
 
-node_lines=$(config_global_nodes "$CONFIG_PATH" || true)
+node_lines=$(config_global_nodes_full "$CONFIG_PATH" || true)
 if [[ -z "$node_lines" ]]; then
     echo "ERROR: no nodes loaded from config-global.yaml (parser unavailable?)." >&2
     exit 1
 fi
 
-while IFS='|' read -r name ip arch role gpu; do
+while IFS='|' read -r name ip arch role gpu_type ssd_type user; do
     [[ -z "$name" && -z "$ip" ]] && continue
 
     target=""
@@ -143,10 +143,17 @@ while IFS='|' read -r name ip arch role gpu; do
         labels+=("fluxibri.ai/architecture=$arch")
     fi
 
-    if [[ -n "$gpu" ]]; then
-        labels+=("fluxibri.ai/gpu-enabled=true" "fluxibri.ai/gpu-type=$gpu")
+    if [[ -n "$gpu_type" && "$gpu_type" != "none" ]]; then
+        labels+=("fluxibri.ai/gpu-enabled=true" "fluxibri.ai/gpu-type=$gpu_type")
     else
         labels+=("fluxibri.ai/gpu-enabled=false" "fluxibri.ai/gpu-type-")
+    fi
+
+    if [[ -n "$ssd_type" ]]; then
+        labels+=("fluxibri.ai/ssd-type=$ssd_type")
+        if [[ "$ssd_type" == "nvme" ]]; then
+            labels+=("fluxibri.ai/model-cache=true")
+        fi
     fi
 
     if [[ "$role" == "control-plane" ]]; then

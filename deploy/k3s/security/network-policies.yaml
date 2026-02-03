@@ -364,6 +364,8 @@ spec:
         - podSelector:
             matchLabels:
               app: llama-box
+        - ipBlock:
+            cidr: 192.168.1.0/24
       ports:
         - protocol: TCP
           port: 8080

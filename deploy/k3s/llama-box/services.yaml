@@ -101,7 +101,7 @@ spec:
   clusterIP: None  # Headless for DNS-based discovery
   selector:
     app: llama-box
-    component: worker
+    app.kubernetes.io/component: worker
   ports:
   - port: 50051
     targetPort: 50051
@@ -126,4 +126,4 @@ spec:
   selector:
     matchLabels:
       app: llama-box
-      component: worker
+      app.kubernetes.io/component: worker

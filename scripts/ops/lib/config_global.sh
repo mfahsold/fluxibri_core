@@ -276,8 +276,9 @@ for node in nodes:
     ip = clean(node.get("ip", ""))
     arch = clean(node.get("arch", ""))
     role = clean(node.get("role", ""))
-    gpu = clean(node.get("gpu", ""))
+    gpu_type = clean(node.get("gpu_type", ""))
+    ssd_type = clean(node.get("ssd_type", ""))
     user = clean(node.get("user", ""))
-    print(f"{name}|{ip}|{arch}|{role}|{gpu}|{user}")
+    print(f"{name}|{ip}|{arch}|{role}|{gpu_type}|{ssd_type}|{user}")
 PY
 }
