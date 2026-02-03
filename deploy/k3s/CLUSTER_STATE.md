@@ -23,37 +23,47 @@ Status: **Operational & TIERED**
 
 | Tier | Model | Deployment | Target Hardware | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | All workers (CPU) | ✅ Active |
-| **Performance** | Llama 3 8B (VL) | `llama-box-performance` | GPU Nodes (AMD/NVIDIAs) | ⏳ Scaled via KEDA |
-| **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | Multi-node IPC (6 Nodes) | ✅ Active (0.75 TPS) |
+| **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | RPi5 (pi-worker-1) | ✅ Active |
+| **Performance** | Qwen 2.5 7B VL | `llama-box-performance` | NVIDIA Jetson (CUDA) | ⏳ Standby (KEDA) |
+| **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | AMD ROCm Head + Intel RPC | ⏳ Standby (KEDA) |
+
+## Hardware Optimization (February 2026)
+
+- **HugePages**: 1024 x 2Mi pages enabled cluster-wide for optimized RPC memory allocation.
+- **Vulkan iGPU**: Intel UHD Graphics enabled across 2 nodes for distributed offloading.
+- **Model Distribution**: 32B model offloaded 65/65 layers (40 Head, 25 RPC Workers).
+- **Quality Fix**: Resolved "gGGGG" corruption by excluding Raspberry Pi (.219) from Distributed tier.
+- **Standby Strategy**: Performance and Distributed tiers scale to zero replicas when idle.
 
 ## MCP Server Fleet (SOTA 2026 - Go Native)
 
 All MCP servers have been migrated to the unified `fluxibri` Go binary, replacing legacy Python scripts.
 
 | Server | Type | Transport | Status |
-|--------|------|-----------|--------|
+| :--- | :--- | :--- | :--- |
 | **mcp-memory** | SQLite/Eternal | SSE (Port 8000) & Stdio | ✅ Active |
-| **mcp-searxng**| Web Search | Stdio (via kubectl) | ✅ Active |
+| **mcp-searxng** | Web Search | Stdio (via kubectl) | ✅ Active |
 | **mcp-fetch** | Web Fetch | Stdio (via kubectl) | ✅ Active |
 | **mcp-git** | Git Ops | Stdio (via kubectl) | ✅ Active |
 
 ### Workstation Policy (Thinkpad)
+
 The `codeai-thinkpad-t14s-gen-6` node now runs the specialized **Qualcomm Adreno Worker**. To ensure zero impact on daily workstation usage, it is configured with:
+
 - **PriorityClass**: `montage-ai-batch` (Preemptible)
 - **Isolation**: Standard inference worker (CPU-only) is EXCLUDED. Only the GPU-optimized worker runs here.
 
 ## Benchmarks (2026-01-28 - Updated)
 
 | Tier | TTFT (s) | TPS | Reliability |
-|------|----------|-----|-------------|
+| :--- | :--- | :--- | :--- |
 | **Eco (0.5B)** | 0.2s | 27.8 | 100% |
-| **Performance (8B)** | 1.8s | 5.2 | 100% |
+| **Performance (7B)** | 1.8s | 5.2 | 100% |
 | **Distributed (32B)** | 18.5s | 0.75 | 99% |
 
 ## Strategy Roadmap: Phase 2 - Operational Intelligence
 
-1.  **Autonomous Energy Steering**: ✅ **IMPLEMENTED** - Real-time budget-based profiling via `energy-scheduler` service.
-2.  **Zero-Trust Hardening**: ⏳ Pending - Restrict inter-namespace traffic.
-3.  **Mesh Resilience**: ⏳ Pending - netbird integration for distributed RPC reliability.
-4.  **Full GitOps**: 🔄 In Progress - Moving towards Tekton-driven reconciliation.
+1. **Autonomous Energy Steering**: ✅ **IMPLEMENTED** - Real-time budget-based profiling via `energy-scheduler` service.
+2. **Zero-Trust Hardening**: ⏳ Pending - Restrict inter-namespace traffic.
+3. **Mesh Resilience**: ⏳ Pending - netbird integration for distributed RPC reliability.
+4. **Full GitOps**: 🔄 In Progress - Moving towards Tekton-driven reconciliation.

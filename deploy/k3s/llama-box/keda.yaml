@@ -1,19 +1,55 @@
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
-  name: llama-box-performance-energy-scaler
+  name: llama-box-performance-scaler
   namespace: llama-box-system
 spec:
   scaleTargetRef:
     name: llama-box-performance
-  minReplicaCount: 1 # Forced to 1 for benchmark
+  minReplicaCount: 0 # SOTA: Scale to zero when idle
   maxReplicaCount: 1
+  pollingInterval: 10
+  cooldownPeriod: 300
+  triggers:
+    - type: prometheus 
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc.cluster.local:9090
+        metricName: fluxibri_energy_profile_active
+        query: |
+          # Scale to 1 if energy profile is Performance (1)
+          max(fluxibri_energy_profile_active)
+        threshold: '0.9'
+    - type: prometheus # Request-based trigger
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc.cluster.local:9090
+        metricName: fluxibri_orchestrator_requests_active
+        threshold: '1'
+        query: sum(fluxibri_orchestrator_requests_active{tier="performance"})
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: llama-box-distributed-scaler
+  namespace: llama-box-system
+spec:
+  scaleTargetRef:
+    name: llama-box-distributed
+  minReplicaCount: 0 # SOTA: Scale to zero when idle
+  maxReplicaCount: 1
+  pollingInterval: 10
+  cooldownPeriod: 1200 # Longer cooldown for the big model
   triggers:
     - type: prometheus
       metadata:
         serverAddress: http://prometheus-operated.monitoring.svc.cluster.local:9090
         metricName: fluxibri_energy_profile_active
         query: |
-          # Scale to 1 if energy profile is Performance (1), otherwise 0
+          # Scale if manual override
           max(fluxibri_energy_profile_active)
         threshold: '0.9'
+    - type: prometheus # Request-based trigger
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc.cluster.local:9090
+        metricName: fluxibri_orchestrator_requests_active
+        threshold: '1'
+        query: sum(fluxibri_orchestrator_requests_active{tier="distributed"})

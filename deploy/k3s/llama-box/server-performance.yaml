@@ -4,7 +4,7 @@
 # =============================================================================
 # Serves the selected Performance-tier model (Multimodal)
 # Default: Qwen 2.5 7B VL Instruct
-# Optimized for GPU nodes (ROCm/CUDA/Jetson)
+# Optimized for NVIDIA Jetson nodes (NVIDIA Tegra CUDA)
 # =============================================================================
 apiVersion: apps/v1
 kind: Deployment
@@ -16,7 +16,7 @@ metadata:
     tier: performance
     app.kubernetes.io/component: server
 spec:
-  replicas: 1
+  replicas: 0 # Scaled via KEDA
   selector:
     matchLabels:
       app: llama-box
@@ -29,9 +29,9 @@ spec:
         component: performance-server
     spec:
       priorityClassName: fluxibri-interactive
-      # Target GPU nodes
+      # Target Jetson node
       nodeSelector:
-        fluxibri.ai/gpu: amd-rocm
+        kubernetes.io/hostname: codeaijetson-desktop
       
       tolerations:
       - key: gpu
@@ -59,82 +59,76 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-rocm
-        command: ["/app/llama-server"]
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7845-cuda-jetson
+        env:
+        - name: LD_LIBRARY_PATH
+          value: "/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra:/usr/lib/aarch64-linux-gnu/tegra-egl:/usr/lib64:/usr/lib"
+        - name: PATH
+          value: "/usr/local/cuda/bin:/app:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        - name: CUDA_VISIBLE_DEVICES
+          value: "0"
+        - name: NVIDIA_VISIBLE_DEVICES
+          value: "all"
+        - name: NVIDIA_DRIVER_CAPABILITIES
+          value: "compute,video,utility"
         args:
         - "--host"
         - "0.0.0.0"
         - "--port"
         - "8080"
         - "--model"
-        - "/models/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
+        - "/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
         - "--ctx-size"
-        - "16384"
-        # - "--flash-attn"
-        # - "0"   # Attempt numeric 0
+        - "8192"
         - "--n-gpu-layers"
-        - "99"
+        - "999"
         - "--jinja"
-        env:
-        # AMD ROCm settings
-        - name: HSA_OVERRIDE_GFX_VERSION
-          value: "11.0.0"
-        - name: AMD_LOG_LEVEL
-          value: "1"
-        - name: HIP_VISIBLE_DEVICES
-          value: "0"
-        - name: GPU_MAX_ALLOC_PERCENT
-          value: "95"
-        - name: HSA_ENABLE_SDMA
-          value: "0"
-        - name: GGML_HIP_FORCE_ROCM
-          value: "1"
-        - name: HIP_FORCE_DEV_KERNARG
-          value: "1"
+        - "--flash-attn"
+        - "1"
+        - "--threads"
+        - "4"
         ports:
         - containerPort: 8080
         resources:
           requests:
             cpu: "2"
-            memory: "8Gi"
-            # amd.com/gpu: "1" # Device plugin missing, using direct mount
+            memory: "4Gi"
           limits:
             cpu: "4"
-            memory: "16Gi"
-            # amd.com/gpu: "1"
+            memory: "7Gi"
         securityContext:
           privileged: true
           runAsUser: 0
-          runAsGroup: 0
         volumeMounts:
         - name: models
           mountPath: /models
-        - name: dev-kfd
-          mountPath: /dev/kfd
-        - name: dev-dri
-          mountPath: /dev/dri
-        - name: sys-class-kfd
-          mountPath: /sys/class/kfd
-        - name: sys-class-drm
-          mountPath: /sys/class/drm
+        - name: dev
+          mountPath: /dev
+        - name: tegra-libs
+          mountPath: /usr/lib/aarch64-linux-gnu/tegra
+        - name: tegra-egl
+          mountPath: /usr/lib/aarch64-linux-gnu/tegra-egl
+        - name: cuda-libs
+          mountPath: /usr/local/cuda
+          readOnly: true
 
       volumes:
       - name: models
         hostPath:
           path: /var/lib/llama-box-models/llama-box
           type: DirectoryOrCreate
-      - name: dev-kfd
+      - name: dev
         hostPath:
-          path: /dev/kfd
-      - name: dev-dri
+          path: /dev
+      - name: tegra-libs
         hostPath:
-          path: /dev/dri
-      - name: sys-class-kfd
+          path: /usr/lib/aarch64-linux-gnu/tegra
+      - name: tegra-egl
         hostPath:
-          path: /sys/class/kfd
-      - name: sys-class-drm
+          path: /usr/lib/aarch64-linux-gnu/tegra-egl
+      - name: cuda-libs
         hostPath:
-          path: /sys/class/drm
+          path: /usr/local/cuda
       - name: model-scripts
         configMap:
           name: model-downloader

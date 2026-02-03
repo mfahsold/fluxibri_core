@@ -3,8 +3,8 @@
 # LLaMA Box Server (Eco Tier) - Fast, Low-Resource Inference
 # =============================================================================
 # Serves the selected Eco-tier model (CPU-only, local)
-# Default: Qwen 2.5 1.5B Instruct
-# Use for simple classifications and energy-constrained tasks
+# Default: Qwen 2.5 0.5B Instruct
+# Optimized for Raspberry Pi 5 (ARM64)
 # =============================================================================
 apiVersion: apps/v1
 kind: Deployment
@@ -31,17 +31,12 @@ spec:
         component: eco-server
     spec:
       nodeSelector:
-        kubernetes.io/hostname: codeaijetson-desktop # Dedicated Eco node (ARM64, GPU)
+        kubernetes.io/hostname: pi-worker-1 # Dedicated Eco node (ARM64, CPU)
       
-      tolerations:
-      - key: "gpu"
-        operator: "Exists"
-        effect: "NoSchedule"
-
       initContainers:
       - name: download-model
         image: docker.io/library/alpine:3.19
-        command: ["/bin/sh", "/scripts/download-model.sh", "eco-v1", "/models"]
+        command: ["/bin/sh", "/scripts/download-model.sh", "tiny-v1", "/models"]
         volumeMounts:
         - name: models
           mountPath: /models
@@ -59,83 +54,41 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7845-cuda-jetson
-        securityContext:
-          privileged: true
-          runAsUser: 0
-        env:
-        - name: LD_LIBRARY_PATH
-          value: "/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra:/usr/lib/aarch64-linux-gnu/tegra-egl:/usr/lib64:/usr/lib"
-        - name: PATH
-          value: "/usr/local/cuda/bin:/app:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-        - name: CUDA_VISIBLE_DEVICES
-          value: "0"
-        - name: NVIDIA_VISIBLE_DEVICES
-          value: "all"
-        - name: NVIDIA_DRIVER_CAPABILITIES
-          value: "compute,video,utility"
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
         args:
         - "--host"
         - "0.0.0.0"
         - "--port"
         - "8080"
         - "--model"
-        - "/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+        - "/models/Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
         - "--ctx-size"
-        - "16384"
-        - "--parallel" # Force single slot to prevent OOM
+        - "8192"
+        - "--parallel" 
         - "1"
         - "--n-gpu-layers"
-        - "999"         # Offload all layers to GPU (Jetson)
-        - "--flash-attn"
-        - "1"           # Enable Flash Attention
-        - "--cache-type-k"
-        - "q8_0"        # Quantized KV Cache
-        - "--cache-type-v"
-        - "q8_0"        # Quantized KV Cache
+        - "0"           # CPU only
         - "--jinja"
         - "--threads"
-        - "4" # Optimized for Jetson Orin Nano
-        # --embeddings removed to support chat completions
+        - "4" # Optimized for RPi5
         ports:
         - containerPort: 8080
         resources:
           requests:
             cpu: "1"
-            memory: "3Gi"
+            memory: "2Gi"
           limits:
             cpu: "4"
-            memory: "7Gi"
+            memory: "4Gi"
         volumeMounts:
         - name: models
           mountPath: /models
-        - name: dev
-          mountPath: /dev
-        - name: tegra-libs
-          mountPath: /usr/lib/aarch64-linux-gnu/tegra
-        - name: tegra-egl
-          mountPath: /usr/lib/aarch64-linux-gnu/tegra-egl
-        - name: cuda-libs
-          mountPath: /usr/local/cuda
-          readOnly: true
 
       volumes:
       - name: models
         hostPath:
           path: /var/lib/llama-box-models/llama-box
           type: DirectoryOrCreate
-      - name: dev
-        hostPath:
-          path: /dev
-      - name: tegra-libs
-        hostPath:
-          path: /usr/lib/aarch64-linux-gnu/tegra
-      - name: tegra-egl
-        hostPath:
-          path: /usr/lib/aarch64-linux-gnu/tegra-egl
-      - name: cuda-libs
-        hostPath:
-          path: /usr/local/cuda
       - name: model-scripts
         configMap:
           name: model-downloader

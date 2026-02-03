@@ -16,7 +16,7 @@ metadata:
     app.kubernetes.io/name: llama-box
     app.kubernetes.io/component: distributed-server
 spec:
-  replicas: 1
+  replicas: 0 # Scaled via KEDA
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -118,39 +118,65 @@ spec:
         args:
         - |
           # Discover RPC workers via headless service
-          echo "[server] Waiting for RPC workers..."
-          until [ $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) -ge 6 ]; do
-            echo "[server] Found $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) workers, waiting for 6..."
-            sleep 5
-          done
+          echo "[server] Checking for RPC workers..."
+          # Bypass for local debug if needed
+          # until [ $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) -ge 4 ]; do
+          #   echo "[server] Found $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) workers, waiting for 4..."
+          #   sleep 5
+          # done
           
-          # Construct comma-separated list of worker-ip:50051
-          # Wait for workers to stabilize
-          echo "[server] Found 6 workers, waiting 30s to ensure stability..."
-          sleep 30
-
-          # Construct prioritized list of workers (GPUs first, then iGPUs)
-          WORKERS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{
-              if ($1 ~ /192.168.1.179|192.168.1.105|192.168.1.237/) print "1|"$1":50051";
-              else if ($1 ~ /192.168.1.157|192.168.1.37|192.168.1.75/) print "2|"$1":50051";
-              else print "3|"$1":50051";
-            }' | sort -t'|' -k1,1 | cut -d'|' -f2 | paste -sd "," -)
+          # 1. Discover all LAN workers
+          ALL_WORKERS=$(for i in $(seq 200 254) 37 38; do (ping -c 1 -W 0.1 192.168.1.$i > /dev/null && nc -z 192.168.1.$i 8081 && printf "192.168.1.%d:8081," $i) & done | wait | tr -d '\n' | sed 's/,$//')
           
-          echo "[server] Using workers: $WORKERS"
-
-              echo "[server] Starting llama-server with 32B model and RPC (all workers distributed)..."
-              exec /app/llama-server \
-                --host 0.0.0.0 \
-                --port 8080 \
-                --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
-                --rpc "$WORKERS" \
-                --jinja \
+          # 2. Filter out slow/unreliable nodes
+          # Raspberry Pi .219 causes output corruption (gGGGG bug) and stalls
+          WORKERS=$(echo $ALL_WORKERS | sed 's/192.168.1.219:8081,//g' | sed 's/,192.168.1.219:8081//g' | sed 's/192.168.1.219:8081//g')
+          
+          if [ -z "$WORKERS" ]; then
+            echo "[server] No workers found! Using local execution."
+            exec /app/llama-server \
+              --host 0.0.0.0 \
+              --port 8080 \
+              --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
+              --n-gpu-layers 40 \
+              --ctx-size 16384 \
+              --batch-size 2048 \
+              --ubatch-size 512 \
+              --no-warmup \
+              --jinja \
+              --log-timestamps \
+              --metrics \
+              --threads 8 \
+              --fit off
+          else
+            echo "[server] Starting llama-server with 32B model (RPC: $WORKERS)..."
+            exec /app/llama-server \
+              --host 0.0.0.0 \
+              --port 8080 \
+              --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
+              --rpc $WORKERS \
+              --n-gpu-layers 40 \
+              --ctx-size 16384 \
+              --batch-size 2048 \
+              --ubatch-size 512 \
+              --no-warmup \
+              --jinja \
+              --log-timestamps \
+              --metrics \
+              --threads 8 \
+              --fit off
+          fi
+            --batch-size 2048 \
+            --ubatch-size 512 \
+            --no-warmup \
+            --jinja \
                 --log-timestamps \
                 --metrics \
-                --ctx-size 32768 \
+                --ctx-size 16384 \
                 --batch-size 2048 \
                 --ubatch-size 512 \
-                --threads 8
+                --threads 8 \
+                --fit off
         env:
         - name: HF_HOME
           value: /models/huggingface
