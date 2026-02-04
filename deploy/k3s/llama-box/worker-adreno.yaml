@@ -74,10 +74,8 @@ spec:
 
       containers:
       - name: llama-rpc
-        # Adreno support usually requires specific builds. For now using generic RPC
-        # but scheduling on the correct node.
-        # If a QNN-enabled image exists, replace here.
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        # Adreno support requires Vulkan backend.
+        image: 192.168.1.12:30500/llama-cpp:rpc-vulkan
         env: 
         - name: LLAMA_ARG_THREADS
           value: "8"

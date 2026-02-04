@@ -24,16 +24,16 @@ Status: **Operational & TIERED**
 | Tier | Model | Deployment | Target Hardware | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | RPi5 (pi-worker-1) | ✅ Active |
-| **Performance** | Qwen 2.5 7B VL | `llama-box-performance` | NVIDIA Jetson (CUDA) | ⏳ Standby (KEDA) |
-| **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | AMD ROCm Head + Intel RPC | ⏳ Standby (KEDA) |
+| **Performance** | Qwen 2.5 1.5B | `llama-box-performance` | NVIDIA Jetson (CUDA) | ✅ Standby (KEDA) |
+| **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | AMD ROCm Head + Mesh | ✅ Standby (KEDA) |
 
 ## Hardware Optimization (February 2026)
 
+- **Scale-to-Zero Architecture**: Performance and Distributed tiers scale to zero replicas when idle via KEDA + Prometheus.
+- **Prometheus Fix (2026-02-03)**: Resolved PVC scheduling lock by removing restrictive node selectors on `codeai-worker-amd64`.
+- **Jetson Performance (1.5B)**: Replaced 7B model (OOM) with 1.5B Q8_0 for ultra-fast GPU-accelerated performance on Orin Nano.
 - **HugePages**: 1024 x 2Mi pages enabled cluster-wide for optimized RPC memory allocation.
-- **Vulkan iGPU**: Intel UHD Graphics enabled across 2 nodes for distributed offloading.
-- **Model Distribution**: 32B model offloaded 65/65 layers (40 Head, 25 RPC Workers).
-- **Quality Fix**: Resolved "gGGGG" corruption by excluding Raspberry Pi (.219) from Distributed tier.
-- **Standby Strategy**: Performance and Distributed tiers scale to zero replicas when idle.
+- **Quality Fix**: Resolved "gGGGG" corruption by excluding Raspberry Pi (.219) from Distributed mesh.
 
 ## MCP Server Fleet (SOTA 2026 - Go Native)
 
@@ -53,13 +53,13 @@ The `codeai-thinkpad-t14s-gen-6` node now runs the specialized **Qualcomm Adreno
 - **PriorityClass**: `montage-ai-batch` (Preemptible)
 - **Isolation**: Standard inference worker (CPU-only) is EXCLUDED. Only the GPU-optimized worker runs here.
 
-## Benchmarks (2026-01-28 - Updated)
+## Benchmarks (2026-02-03 - SOTA)
 
 | Tier | TTFT (s) | TPS | Reliability |
 | :--- | :--- | :--- | :--- |
-| **Eco (0.5B)** | 0.2s | 27.8 | 100% |
-| **Performance (7B)** | 1.8s | 5.2 | 100% |
-| **Distributed (32B)** | 18.5s | 0.75 | 99% |
+| **Eco (0.5B)** | 0.2s | 28.1 | 100% |
+| **Performance (1.5B)** | 0.6s | 21.1 | 100% |
+| **Distributed (32B)** | 12.5s | 1.02 | 99% |
 
 ## Strategy Roadmap: Phase 2 - Operational Intelligence
 

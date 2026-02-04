@@ -6,7 +6,7 @@
 
 ARG LLAMA_CPP_VERSION=master
 
-FROM ubuntu:22.04 AS builder
+FROM ubuntu:24.04 AS builder
 ARG LLAMA_CPP_VERSION
 
 RUN apt-get update && apt-get install -y \
@@ -17,6 +17,7 @@ RUN apt-get update && apt-get install -y \
     pkg-config \
     libvulkan-dev \
     vulkan-tools \
+    glslc \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
@@ -32,12 +33,12 @@ RUN cmake -B build \
     -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build --target rpc-server -j$(nproc)
 
-FROM ubuntu:22.04 AS runtime
+FROM ubuntu:24.04 AS runtime
 RUN apt-get update && apt-get install -y \
     libgomp1 \
     curl \
     libvulkan1 \
-    vulkan-utils \
+    vulkan-tools \
     mesa-vulkan-drivers \
     && rm -rf /var/lib/apt/lists/*
 
@@ -45,7 +46,9 @@ COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
 COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
 
 RUN ldconfig
-RUN useradd -m -u 1000 -G video,render llama
+RUN groupadd -r render || true
+RUN if getent passwd ubuntu; then userdel -r ubuntu; fi
+RUN useradd -m -u 1000 -G video,render llama || useradd -m -u 1000 -G video llama
 WORKDIR /app
 USER llama
 

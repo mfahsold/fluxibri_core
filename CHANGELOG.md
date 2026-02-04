@@ -14,17 +14,32 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.5.0] - 2026-02-04 — Adreno Restoration & Search Fixes
+
+### Added
+
+- **Adreno GPU Support**: Created `rpc-vulkan` build target based on Ubuntu 24.04 and Mesa/Turnip, enabling hardware-accelerated distributed inference on Qualcomm Snapdragon X Elite (Node .237).
+- **Qualcomm Device Plugin**: Deployed `qualcomm-device-plugin` to advertise GPU resources to the cluster.
+
+### Fixed
+
+- **MCP Search**: Restored SearXNG search functionality by updating VS Code settings to use the unified `fluxibri` binary.
+- **Distributed Inference Stalls**: Restored Adreno node to the RPC mesh after fixing 0GB VRAM detection.
+
 ## [2.4.7] - 2026-01-29 — CLI Hardening & Architecture Compliance
 
 ### Security
+
 - **CLI Hardening**: Implemented manifest validation in `fluxibri deploy` to detect and warn against hardcoded `kubernetes.io/hostname` selectors, enforcing cluster-agnostic scheduling (Issue #3339).
 
 ### Fixed
+
 - **Inference**: Fixed AMD 7900 XTX support by upgrading ROCm base image to 6.1 and patching `llama.cpp` source for narrowing conversion errors.
 
 ## [2.4.6] - 2026-01-28 — Native MCP Go Binaries & Client Fixes
 
 ### Changed
+
 - **MCP Architecture**: Migrated `mcp-memory` and `mcp-searxng` to use the unified `fluxibri` Go binary directly in cluster-side pods, effectively removing dependency on legacy Python wrappers (`mcp-memory-server.py`).
 - **Client Configuration**: Updated `claude-cluster-mcp-config` ConfigMap and `~/.claude-cluster/.claude.json` to properly invoke the Go binary via `kubectl exec`.
 - **JSON-RPC Compliance**: Fixed a stream corruption issue where "DEBUG" logs were polluting stdout in the `fluxibri` binary, causing MCP interaction failures.
@@ -34,6 +49,7 @@ All notable changes to this project will be documented in this file.
 ## [2.4.5] - 2026-01-28 — LiteLLM & Tool Calling Optimization
 
 ### Changed
+
 - **Tool Calling Stability**: Enabled `parallel_tool_calls: false` for all local `llama.cpp` models (`eco`, `perf`, `heavy`) to prevent parsing errors with non-OpenAI models.
 - **Local Model Shims**: Switched local model identifiers from `openai/gpt-4o` to `openai/qwen2.5` to avoid incompatible tokenizer heuristics in LiteLLM.
 - **Cloud Model Provider**: Migrated all Together AI models (`cloud-m`, `cloud-k`, `cloud-k25`) to use the generic `openai` provider with `api_base: https://api.together.xyz/v1`. This resolves "Invalid Request" errors caused by proprietary token formats (e.g., `<|tool_calls_section_begin|>`).
@@ -45,6 +61,7 @@ All notable changes to this project will be documented in this file.
 ## [2.4.4] - 2026-01-28 — Refactoring & Handshake Stabilization
 
 ### Changed
+
 - **MCP Memory Cleanup**: Removed redundant versioned server files (`v5`-`v10`) to enforce DRY principles.
 - **Server Architecture**: Refactored `mcp-memory-server.py` with comprehensive code comments, status logging, and consolidated security monkeypatches.
 - **Handshake Logic**: Implemented manual `POST /sse` routing to support LiteLLM's non-standard handshake behavior with FastMCP.

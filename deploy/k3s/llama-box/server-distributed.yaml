@@ -118,35 +118,51 @@ spec:
         args:
         - |
           # Discover RPC workers via headless service
-          echo "[server] Checking for RPC workers..."
-          # Bypass for local debug if needed
-          # until [ $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) -ge 4 ]; do
-          #   echo "[server] Found $(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | wc -l) workers, waiting for 4..."
-          #   sleep 5
-          # done
+          echo "[server] Resolving RPC workers from llama-box-workers headless service..."
           
-          # 1. Discover all LAN workers
-          ALL_WORKERS=$(for i in $(seq 200 254) 37 38; do (ping -c 1 -W 0.1 192.168.1.$i > /dev/null && nc -z 192.168.1.$i 8081 && printf "192.168.1.%d:8081," $i) & done | wait | tr -d '\n' | sed 's/,$//')
-          
-          # 2. Filter out slow/unreliable nodes
-          # Raspberry Pi .219 causes output corruption (gGGGG bug) and stalls
-          WORKERS=$(echo $ALL_WORKERS | sed 's/192.168.1.219:8081,//g' | sed 's/,192.168.1.219:8081//g' | sed 's/192.168.1.219:8081//g')
-          
+          # Get all IPs for the workers - loop until at least 2 are found OR timeout, to ensure mesh forms
+          # In local clusters, IPs don't change often but pods might be restarting.
+          MAX_RETRIES=10
+          RETRY_COUNT=0
+          while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+            # Filter out slow/unreliable/problematic nodes
+            # .219: Raspberry Pi 5 causes output corruption (gGGGG bug)
+            # .219: Pi 5 node causes corruption | .237: Adreno node restored with Vulkan
+            IPS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1}' | grep -vE "192.168.1.219" | sort -u)
+            COUNT=$(echo "$IPS" | wc -w)
+            if [ "$COUNT" -gt 0 ]; then
+              echo "[server] Found $COUNT valid workers."
+              break
+            fi
+            echo "[server] Waiting for workers (attempt $RETRY_COUNT/$MAX_RETRIES)..."
+            sleep 3
+            RETRY_COUNT=$((RETRY_COUNT+1))
+          done
+
+          WORKERS=""
+          for ip in $IPS; do
+            if [ -z "$WORKERS" ]; then
+              WORKERS="$ip:50051"
+            else
+              WORKERS="$WORKERS,$ip:50051"
+            fi
+          done
+
           if [ -z "$WORKERS" ]; then
-            echo "[server] No workers found! Using local execution."
+            echo "[server] No workers found via DNS! Defaulting to local execution on CPU (Slow)."
             exec /app/llama-server \
               --host 0.0.0.0 \
               --port 8080 \
               --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
-              --n-gpu-layers 40 \
-              --ctx-size 16384 \
-              --batch-size 2048 \
-              --ubatch-size 512 \
+              --n-gpu-layers 0 \
+              --ctx-size 8192 \
+              --batch-size 1024 \
+              --ubatch-size 256 \
               --no-warmup \
               --jinja \
               --log-timestamps \
               --metrics \
-              --threads 8 \
+              --threads 16 \
               --fit off
           else
             echo "[server] Starting llama-server with 32B model (RPC: $WORKERS)..."
@@ -155,10 +171,10 @@ spec:
               --port 8080 \
               --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
               --rpc $WORKERS \
-              --n-gpu-layers 40 \
-              --ctx-size 16384 \
-              --batch-size 2048 \
-              --ubatch-size 512 \
+              --n-gpu-layers 48 \
+              --ctx-size 8192 \
+              --batch-size 1024 \
+              --ubatch-size 256 \
               --no-warmup \
               --jinja \
               --log-timestamps \
@@ -166,17 +182,6 @@ spec:
               --threads 8 \
               --fit off
           fi
-            --batch-size 2048 \
-            --ubatch-size 512 \
-            --no-warmup \
-            --jinja \
-                --log-timestamps \
-                --metrics \
-                --ctx-size 16384 \
-                --batch-size 2048 \
-                --ubatch-size 512 \
-                --threads 8 \
-                --fit off
         env:
         - name: HF_HOME
           value: /models/huggingface

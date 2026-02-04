@@ -33,15 +33,15 @@ group "default" {
 }
 
 group "all" {
-  targets = ["cpu", "rocm", "cuda-jetson", "rpc", "rpc-rocm"]
+  targets = ["cpu", "rocm", "cuda-jetson", "rpc", "rpc-rocm", "rpc-vulkan"]
 }
 
 group "gpu" {
-  targets = ["rocm", "cuda-jetson"]
+  targets = ["rocm", "cuda-jetson", "rpc-vulkan"]
 }
 
 group "rpc-all" {
-  targets = ["rpc", "rpc-rocm"]
+  targets = ["rpc", "rpc-rocm", "rpc-vulkan"]
 }
 
 # -----------------------------------------------------------------------------
@@ -139,6 +139,26 @@ target "rpc-rocm" {
   tags = [
     "${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc-rocm",
     "${REGISTRY}/llama-cpp:rpc-rocm"
+  ]
+}
+
+# -----------------------------------------------------------------------------
+# Target: RPC + Vulkan (AMD64 + ARM64) - Adreno/Intel/AMD GPU Inference
+# -----------------------------------------------------------------------------
+# Supports Qualcomm Adreno (Snapdragon X), Intel Arc/iGPU, and AMD GPUs via Vulkan
+# Default entrypoint is rpc-server (worker mode)
+target "rpc-vulkan" {
+  dockerfile = "Dockerfile.rpc-vulkan"
+  context    = "."
+  platforms  = ["linux/amd64", "linux/arm64"]
+
+  args = {
+    LLAMA_CPP_VERSION = "${LLAMA_CPP_VERSION}"
+  }
+
+  tags = [
+    "${REGISTRY}/llama-cpp:${LLAMA_CPP_VERSION}-rpc-vulkan",
+    "${REGISTRY}/llama-cpp:rpc-vulkan"
   ]
 }
 
