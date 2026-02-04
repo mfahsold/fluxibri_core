@@ -21,6 +21,11 @@ All notable changes to this project will be documented in this file.
 - **Adreno GPU Support**: Created `rpc-vulkan` build target based on Ubuntu 24.04 and Mesa/Turnip, enabling hardware-accelerated distributed inference on Qualcomm Snapdragon X Elite (Node .237).
 - **Qualcomm Device Plugin**: Deployed `qualcomm-device-plugin` to advertise GPU resources to the cluster.
 
+### Changed
+
+- **DX Build Pool**: Documented distributed Buildx requirements and setup in the developer quickstart and dev workflow hub.
+- **IaC Bootstrap Plan**: Added Buildx pool prerequisites (passwordless SSH + Docker) to the cluster bootstrap plan.
+
 ### Fixed
 
 - **MCP Search**: Restored SearXNG search functionality by updating VS Code settings to use the unified `fluxibri` binary.

@@ -40,11 +40,24 @@ spec:
         prometheus.io/port: "8080"
     spec:
       priorityClassName: fluxibri-interactive
-      # Run on node with model cache
-      nodeSelector:
-        kubernetes.io/arch: amd64
-        kubernetes.io/hostname: codeai-fluxibriserver
-        fluxibri.ai/model-cache: "true"
+      # Run on AMD ROCm node with model cache (cluster-agnostic)
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/architecture
+                operator: In
+                values:
+                - amd64
+              - key: fluxibri.ai/gpu-type
+                operator: In
+                values:
+                - amd-rocm
+              - key: fluxibri.ai/model-cache
+                operator: In
+                values:
+                - "true"
 
       tolerations:
       - key: node-role.kubernetes.io/control-plane
@@ -110,8 +123,8 @@ spec:
 
       containers:
       - name: llama-server
-        # Use custom-built llama.cpp image with RPC support enabled (rpc-patched-v4)
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        # Use custom-built llama.cpp image with RPC support enabled (b7921)
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-rpc
         imagePullPolicy: IfNotPresent
 
         command: ["/bin/sh", "-c"]
@@ -175,7 +188,7 @@ spec:
               --batch-size 1024 \
               --ubatch-size 256 \
               --no-warmup \
-              --jinja \
+              --chat-template qwen2 \
               --log-timestamps \
               --metrics \
               --threads 16 \
@@ -192,7 +205,7 @@ spec:
               --batch-size 1024 \
               --ubatch-size 256 \
               --no-warmup \
-              --jinja \
+              --chat-template qwen2 \
               --log-timestamps \
               --metrics \
               --threads 8 \

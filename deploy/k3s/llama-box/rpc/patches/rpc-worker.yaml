@@ -7,7 +7,7 @@ spec:
     spec:
       containers:
       - name: llama-rpc
-        image: llama-cpp:rpc-patched-v4
+        image: llama-cpp:b7921-rpc
         command: ["/bin/sh", "-c"]
         args:
         - >-

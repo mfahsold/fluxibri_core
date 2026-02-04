@@ -1,7 +1,7 @@
 ---
 title: "Developer Quickstart"
 summary: "Quick guide for new developers to get started with the Fluxibri stack"
-updated: 2026-01-25
+updated: 2026-02-04
 ---
 
 # Fluxibri Developer Quickstart
@@ -129,6 +129,25 @@ sudo usermod -aG docker $USER
 curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
 sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
 ```
+
+### Distributed Buildx (Cluster Build Pool)
+
+For fast multi-arch builds, Fluxibri uses a **distributed Buildx builder** across the cluster.
+
+**Requirements (per node):**
+
+* Passwordless SSH from your workstation
+* Docker daemon running (non-root user in `docker` group)
+
+**Setup:**
+
+```bash
+# Auto-detect nodes from CLUSTER_STATE.md and attach Docker contexts
+bash scripts/setup-distributed-buildkit.sh
+```
+
+This creates/refreshes the `fluxibri` builder and attaches all reachable nodes.
+The build scripts automatically push to the NodePort registry using insecure HTTP when needed.
 
 ---
 

@@ -97,9 +97,14 @@ if [[ "${TARGET}" == "dev" || "${TARGET}" == "dev-rpc" ]]; then
         "${TARGET}"
 else
     # Production build - push to registry
+    BAKE_OUTPUT_OPTS=()
+    if [[ "${REGISTRY}" == *":30500" || "${REGISTRY}" == *".svc.cluster.local:5000" ]]; then
+        BAKE_OUTPUT_OPTS+=("--set" "*.output=type=registry,registry.insecure=true")
+    fi
     docker buildx bake \
         -f build.hcl \
         --push \
+        "${BAKE_OUTPUT_OPTS[@]}" \
         "${TARGET}"
 fi
 

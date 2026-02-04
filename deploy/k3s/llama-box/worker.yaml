@@ -39,23 +39,21 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
 
-      # Explicit whitelist for the inference cluster (excludes control-plane and Thinkpad workstation)
+      # Cluster-agnostic worker placement (exclude control-plane)
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
             - matchExpressions:
-              - key: kubernetes.io/hostname
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
+              - key: fluxibri.ai/gpu-type
                 operator: In
                 values:
-                - codeai-worker-amd64
-                - codeai-esprimo-q958
-                - codeaijetson-desktop
-                - codeai-fluxibriserver
-                - codeai-thinkpad-t14s-gen-6
-                - codeai
-                - pi-worker-1
-                # - raspillm8850 (Control Plane protected)
+                - amd-rocm
+                - nvidia-tegra
+                - qualcomm-adreno
+                - intel-igpu
 
       terminationGracePeriodSeconds: 30
 

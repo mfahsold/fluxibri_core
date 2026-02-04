@@ -39,23 +39,22 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
 
-      # Explicit whitelist for the inference cluster (excludes control-plane and Thinkpad workstation)
+      # CPU-only workers on ARM64 nodes without GPUs (exclude control-plane)
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
             - matchExpressions:
-              - key: kubernetes.io/hostname
+              - key: fluxibri.ai/architecture
                 operator: In
                 values:
-                - codeai-esprimo-q958
-                # - codeai-worker-amd64 (Dev Laptop - EXCLUDED)
-                # - codeaijetson-desktop  (Moved to worker-tegra)
-                # - codeai-fluxibriserver (Moved to worker-rocm)
-                # - codeai-thinkpad-t14s-gen-6 (Moved to worker-adreno)
-                # - codeai (Moved to worker-legacy)
-                - pi-worker-1
-                # - raspillm8850 (Control Plane protected)
+                - arm64
+              - key: fluxibri.ai/gpu-enabled
+                operator: In
+                values:
+                - "false"
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
 
       terminationGracePeriodSeconds: 30
 

@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Cluster IaC Bootstrap Plan"
 summary: "Pragmatisches Dev-Setup heute, klarer Pfad zu SOTA-prod mit Secrets-Härtung"
-updated: 2026-01-09
+updated: 2026-02-04
 ---
 
 ## Ziel
@@ -12,6 +12,7 @@ Ein reproduzierbares, heterogenes (arm64/amd64/GPU) Cluster-Bootstrap-Verfahren,
 
 ## Architektur-Bausteine (Soll)
 - **Single Source of Truth:** `deploy/k3s/config-global.yaml` (Registry, Nodes, Labels, Storage, Ports, Tiers).
+- **Build-Infrastruktur:** Distributed Buildx Builder über SSH (`scripts/setup-distributed-buildkit.sh`) mit Passwordless SSH + Docker auf allen Nodes.
 - **Namespaces/CRDs:** eigenes Kustomize-Paket, das alle Namespaces + CRDs (Traefik, Monitoring, evtl. Device-Plugins) vorgreift.
 - **Overlays nach Arch/GPU:** Kustomize-Patches für `arm64`, `amd64`, `nvidia`, `amd`, `adreno` (nur nodeSelector/tolerations/resources; keine Manifest-Duplikate).
 - **Bootstrap-Target:** `make bootstrap-full` → registries.yaml → Labels/Taints → Device-Plugins → Namespaces/CRDs → Core (Netz/Storage/Traefik) → IaC-Jobs → Apps/llama.cpp → Secrets.
@@ -22,6 +23,7 @@ Ein reproduzierbares, heterogenes (arm64/amd64/GPU) Cluster-Bootstrap-Verfahren,
 
 ## Konkrete Gaps & Maßnahmen
 - **Registries:** Script/Make-Target, das `deploy/k3s/core/system/registries.yaml` auf alle Nodes pusht + k3s/k3s-agent neu startet.
+- **Build Pool:** Passwordless SSH + Docker auf allen Nodes sicherstellen; Buildx-Builder automatisch aus `CLUSTER_STATE.md` aktualisieren.
 - **Labels/Taints:** Aus `config-global.yaml` generieren (arch/gpu/tier). Heute hart verdrahtet im Makefile → umstellen auf Daten aus config-global.
 - **Device-Plugins:** Optional nach GPU-Typ (nvidia/amd/adreno) per Flag aus config-global.
 - **Namespaces/CRDs:** Sicherstellen, dass vor Core/Apps alle Namespaces und Traefik/Monitoring-CRDs angewendet werden.
@@ -45,6 +47,7 @@ Ein reproduzierbares, heterogenes (arm64/amd64/GPU) Cluster-Bootstrap-Verfahren,
 ## Nächste Schritte
 
 1) Makefile erweitern: `bootstrap-full`, `registries`, `namespaces-crds`, `secrets-apply-dev`/`secrets-apply-prod`, Labels aus config-global.
+1b) Build-Pool-Target: `buildkit-setup` (SSH-Keys + Docker-Check + Buildx Refresh).
 2) Kustomize-Bausteine:
    - `core/namespaces/` + `core/crds/` (falls nötig) als Vorstufe.
    - Overlays `overlays/arm64`, `overlays/amd64`, `overlays/gpu-{nvidia,amd,adreno}`.

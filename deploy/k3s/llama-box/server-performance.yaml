@@ -29,9 +29,10 @@ spec:
         component: performance-server
     spec:
       priorityClassName: fluxibri-interactive
-      # Target Jetson node
+      # Target NVIDIA Jetson nodes via labels (cluster-agnostic)
       nodeSelector:
-        kubernetes.io/hostname: codeaijetson-desktop
+        fluxibri.ai/gpu-type: nvidia-tegra
+        fluxibri.ai/architecture: arm64
       
       tolerations:
       - key: gpu

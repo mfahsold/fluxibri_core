@@ -39,16 +39,16 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
 
-      # Explicit whitelist for the inference cluster (legacy nodes only)
+      # Legacy workers on Intel iGPU nodes (cluster-agnostic)
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
             - matchExpressions:
-              - key: kubernetes.io/hostname
+              - key: fluxibri.ai/gpu-type
                 operator: In
                 values:
-                - codeai
+                - intel-igpu
 
       terminationGracePeriodSeconds: 30
 
@@ -78,8 +78,8 @@ spec:
 
       containers:
       - name: llama-rpc
-        # Custom-built llama.cpp image (fixed for internal registry)
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        # Custom-built llama.cpp image (b7921 RPC)
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-rpc
         imagePullPolicy: Always
 
         # Standalone llama-server instance on each GPU node

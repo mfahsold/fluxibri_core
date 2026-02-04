@@ -30,8 +30,21 @@ spec:
         tier: eco
         component: eco-server
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: pi-worker-1 # Dedicated Eco node (ARM64, CPU)
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/architecture
+                operator: In
+                values:
+                - arm64
+              - key: fluxibri.ai/gpu-enabled
+                operator: In
+                values:
+                - "false"
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
       
       initContainers:
       - name: download-model

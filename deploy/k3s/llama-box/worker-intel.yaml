@@ -44,8 +44,8 @@ spec:
 
       containers:
       - name: llama-rpc
-        # Using a generic RPC image with suspected Vulkan support or fallback
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-patched-v4
+        # Using the b7921 RPC image for Vulkan/iGPU support
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-rpc
         imagePullPolicy: IfNotPresent
         command: ["/app/rpc-server"]
         args:
