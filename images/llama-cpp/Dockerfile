@@ -6,7 +6,7 @@
 # =============================================================================
 
 # Build arguments
-ARG LLAMA_CPP_VERSION=b5223
+ARG LLAMA_CPP_VERSION=b7921
 ARG TARGETARCH
 
 # -----------------------------------------------------------------------------
@@ -63,7 +63,7 @@ COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
 COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
 
 # Update library cache
-RUN ldconfig
+RUN if [ "$(dpkg --print-architecture)" != "arm64" ]; then ldconfig; fi
 
 # Create non-root user
 RUN useradd -m -u 1000 llama

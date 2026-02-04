@@ -10,8 +10,8 @@
 # =============================================================================
 
 # Build arguments
-# Ensure this matches the coordinator version (usually 'master' or same tag)
-ARG LLAMA_CPP_VERSION=master
+# Ensure this matches the coordinator version
+ARG LLAMA_CPP_VERSION=b7921
 ARG ROCM_VERSION=6.1
 
 # -----------------------------------------------------------------------------
@@ -126,7 +126,7 @@ USER llama
 EXPOSE 50052
 
 LABEL com.fluxibri.patch.rpc="true"
-LABEL com.fluxibri.version="master-patched"
+LABEL com.fluxibri.version="b7921-patched"
 
 ENTRYPOINT ["/app/rpc-server"]
 CMD ["--host", "0.0.0.0", "--port", "50052"]

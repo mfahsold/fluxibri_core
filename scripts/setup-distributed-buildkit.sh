@@ -83,6 +83,35 @@ docker buildx create --name "$BUILDER_NAME" \
     --config "$CONFIG_CONCRETE" \
     --use
 
+# 4. Append any existing docker contexts that match cluster IPs
+log "Searching for existing docker contexts that match cluster nodes..."
+CONTEXT_LINES=$(docker context ls --format '{{.Name}} {{.DockerEndpoint}}' || true)
+if [[ -n "$CONTEXT_LINES" ]]; then
+    while read -r ctx_name ctx_endpoint; do
+        [[ -z "$ctx_name" ]] && continue
+        [[ "$ctx_name" == "default" ]] && continue
+
+        ctx_ip=$(echo "$ctx_endpoint" | grep -oE "[0-9]{1,3}(\.[0-9]{1,3}){3}" | head -n 1 || true)
+        if [[ -n "$ctx_ip" ]] && echo "$IPS" | grep -q "${ctx_ip}"; then
+            platform_hint=""
+            if [[ "$ctx_name" =~ amd64 ]]; then
+                platform_hint="--platform linux/amd64"
+            elif [[ "$ctx_name" =~ arm64 ]]; then
+                platform_hint="--platform linux/arm64"
+            fi
+
+            log "Appending context '$ctx_name' (${ctx_endpoint}) to builder..."
+            DOCKER_CONTEXT="$ctx_name" docker buildx create \
+                --name "$BUILDER_NAME" \
+                --append \
+                --driver docker-container \
+                --driver-opt "network=host" \
+                --config "$CONFIG_CONCRETE" \
+                $platform_hint || true
+        fi
+    done <<< "$CONTEXT_LINES"
+fi
+
 log "Bootstrapping builder..."
 docker buildx inspect "$BUILDER_NAME" --bootstrap
 

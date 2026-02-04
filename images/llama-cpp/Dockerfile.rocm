@@ -6,8 +6,8 @@
 # =============================================================================
 
 # Build arguments
-ARG LLAMA_CPP_VERSION=b5223
-ARG ROCM_VERSION=6.0
+ARG LLAMA_CPP_VERSION=b7921
+ARG ROCM_VERSION=6.1
 
 # -----------------------------------------------------------------------------
 # Stage 1: Build llama.cpp with ROCm support

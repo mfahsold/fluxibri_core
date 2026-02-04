@@ -4,7 +4,7 @@
 # GPU-accelerated build using Vulkan for multiple GPU vendors
 # =============================================================================
 
-ARG LLAMA_CPP_VERSION=master
+ARG LLAMA_CPP_VERSION=b7921
 
 FROM ubuntu:24.04 AS builder
 ARG LLAMA_CPP_VERSION
@@ -45,7 +45,7 @@ RUN apt-get update && apt-get install -y \
 COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
 COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
 
-RUN ldconfig
+RUN if [ "$(dpkg --print-architecture)" != "arm64" ]; then ldconfig; fi
 RUN groupadd -r render || true
 RUN if getent passwd ubuntu; then userdel -r ubuntu; fi
 RUN useradd -m -u 1000 -G video,render llama || useradd -m -u 1000 -G video llama

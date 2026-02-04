@@ -14,11 +14,11 @@ variable "REGISTRY" {
 }
 
 variable "LLAMA_CPP_VERSION" {
-  default = "b7845"
+  default = "b7921"
 }
 
 variable "ROCM_VERSION" {
-  default = "6.0"
+  default = "6.1"
 }
 
 variable "CUDA_VERSION" {

@@ -59,7 +59,7 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7845-cuda-jetson
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-cuda-jetson
         env:
         - name: LD_LIBRARY_PATH
           value: "/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra:/usr/lib/aarch64-linux-gnu/tegra-egl:/usr/lib64:/usr/lib"

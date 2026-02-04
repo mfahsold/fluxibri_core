@@ -65,10 +65,10 @@ data:
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
           parallel_tool_calls: false
-          stream: true
+          stream: false
           # SOTA 2026: Patch for LiteLLM streaming tools
           extra_body:
-            stream: true
+            stream: false
             parallel_tool_calls: false
       - model_name: claude-3-5-sonnet-20241022
         litellm_params:
@@ -131,7 +131,7 @@ spec:
     spec:
       containers:
       - name: litellm
-        image: ghcr.io/berriai/litellm:main-latest
+        image: ghcr.io/berriai/litellm:v1.81.7-nightly
         args: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "1"]
         env:
         - name: TOGETHER_AI_API_KEY

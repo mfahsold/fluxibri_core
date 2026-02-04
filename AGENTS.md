@@ -47,7 +47,7 @@ Build an optimized local cluster for AI inference and applications with:
 
 **LLM Inference Stack (SOTA 2026):**
 
-* **llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7845`)
+* **llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7921`)
 * **Claude CLI Integration** - Official Anthropic CLI natively hijacking via Nginx/LiteLLM.
 * **Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (7B), `heavy` (Distributed).
 * **Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake

@@ -75,10 +75,12 @@ spec:
       containers:
       - name: llama-rpc
         # Adreno support requires Vulkan backend.
-        image: 192.168.1.12:30500/llama-cpp:rpc-vulkan
-        env: 
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:rpc-vulkan
+        env:
         - name: LLAMA_ARG_THREADS
           value: "8"
+        - name: GGML_VK_DISABLE_F16
+          value: "1"
         resources:
           limits:
             qualcomm.com/gpu: "1"

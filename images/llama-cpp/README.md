@@ -68,7 +68,7 @@ Build infrastructure for llama.cpp images supporting AMD64 and ARM64 architectur
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `REGISTRY` | `<CLUSTER_IP>:5000` | Container registry |
-| `LLAMA_CPP_VERSION` | `b5223` | llama.cpp version tag |
+| `LLAMA_CPP_VERSION` | `b7921` | llama.cpp version tag |
 | `ROCM_VERSION` | `6.0` | ROCm version |
 | `CUDA_VERSION` | `12.2.0` | CUDA version for Jetson |
 

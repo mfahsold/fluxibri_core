@@ -8,8 +8,8 @@
 # =============================================================================
 
 # Build arguments
-# Using master branch for latest RPC fixes - will be pinned after testing
-ARG LLAMA_CPP_VERSION=master
+# Pinned to a tested llama.cpp tag
+ARG LLAMA_CPP_VERSION=b7921
 ARG TARGETARCH
 
 # -----------------------------------------------------------------------------

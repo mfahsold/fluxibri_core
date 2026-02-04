@@ -19,7 +19,7 @@
 #
 # Environment Variables:
 #   REGISTRY            - Container registry (default: registry.registry.svc.cluster.local:5000)
-#   LLAMA_CPP_VERSION   - llama.cpp version tag (default: b7845)
+#   LLAMA_CPP_VERSION   - llama.cpp version tag (default: b7921)
 #   ROCM_VERSION        - ROCm version (default: 6.0)
 #   CUDA_VERSION        - CUDA version for Jetson (default: 12.2.0)
 # =============================================================================
@@ -33,8 +33,8 @@ BUILDER_NAME="fluxibri"
 
 # Export variables for bake
 export REGISTRY="${REGISTRY:-registry.registry.svc.cluster.local:5000}"
-export LLAMA_CPP_VERSION="${LLAMA_CPP_VERSION:-b7845}"
-export ROCM_VERSION="${ROCM_VERSION:-6.0}"
+export LLAMA_CPP_VERSION="${LLAMA_CPP_VERSION:-b7921}"
+export ROCM_VERSION="${ROCM_VERSION:-6.1}"
 export CUDA_VERSION="${CUDA_VERSION:-12.2.12}"
 
 echo "============================================="
@@ -53,21 +53,27 @@ CONFIG_FILE="${SCRIPT_DIR}/buildkitd.toml"
 if ! docker buildx inspect "${BUILDER_NAME}" &>/dev/null; then
     echo "Creating buildx builder ${BUILDER_NAME}..."
 
-    # Create ARM64 node (local)
+    # Create local builder (multi-platform if remote worker is skipped)
+    LOCAL_PLATFORMS="linux/arm64"
+    if [[ -n "${SKIP_REMOTE_BUILDER:-}" ]]; then
+        LOCAL_PLATFORMS="linux/amd64,linux/arm64"
+    fi
     docker buildx create \
         --name "${BUILDER_NAME}" \
         --driver docker-container \
+        --driver-opt network=host \
         --config "${CONFIG_FILE}" \
-        --platform linux/arm64 \
+        --platform "${LOCAL_PLATFORMS}" \
         --bootstrap
 
     # Append AMD64 node (remote worker)
-    if docker context inspect worker-amd64 &>/dev/null; then
+    if [[ -z "${SKIP_REMOTE_BUILDER:-}" ]] && docker context inspect worker-amd64 &>/dev/null; then
         echo "Adding AMD64 worker node..."
         DOCKER_CONTEXT=worker-amd64 docker buildx create \
             --name "${BUILDER_NAME}" \
             --append \
             --driver docker-container \
+            --driver-opt network=host \
             --config "${CONFIG_FILE}" \
             --platform linux/amd64
     fi

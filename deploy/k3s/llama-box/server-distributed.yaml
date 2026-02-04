@@ -125,10 +125,26 @@ spec:
           MAX_RETRIES=10
           RETRY_COUNT=0
           while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-            # Filter out slow/unreliable/problematic nodes
-            # .219: Raspberry Pi 5 causes output corruption (gGGGG bug)
-            # .219: Pi 5 node causes corruption | .237: Adreno node restored with Vulkan
-            IPS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1}' | grep -vE "192.168.1.219" | sort -u)
+            IPS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1}' | sort -u)
+            if [ -n "$RPC_ALLOWLIST" ]; then
+              FILTERED=""
+              for ip in $IPS; do
+                case ",$RPC_ALLOWLIST," in
+                  *",$ip,"*) FILTERED="$FILTERED $ip" ;;
+                esac
+              done
+              IPS=$(printf "%s\n" $FILTERED | sort -u)
+            fi
+            if [ -n "$RPC_DENYLIST" ]; then
+              FILTERED=""
+              for ip in $IPS; do
+                case ",$RPC_DENYLIST," in
+                  *",$ip,"*) : ;;
+                  *) FILTERED="$FILTERED $ip" ;;
+                esac
+              done
+              IPS=$(printf "%s\n" $FILTERED | sort -u)
+            fi
             COUNT=$(echo "$IPS" | wc -w)
             if [ "$COUNT" -gt 0 ]; then
               echo "[server] Found $COUNT valid workers."
@@ -171,7 +187,7 @@ spec:
               --port 8080 \
               --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
               --rpc $WORKERS \
-              --n-gpu-layers 48 \
+              --n-gpu-layers 32 \
               --ctx-size 8192 \
               --batch-size 1024 \
               --ubatch-size 256 \
@@ -189,6 +205,10 @@ spec:
           value: /models/huggingface
         - name: LLAMA_CACHE
           value: /models/llama-box
+        - name: RPC_ALLOWLIST
+          value: ""
+        - name: RPC_DENYLIST
+          value: ""
         # Node identification
         - name: NODE_NAME
           valueFrom:

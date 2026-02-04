@@ -6,7 +6,7 @@
 # =============================================================================
 
 # Build arguments
-ARG LLAMA_CPP_VERSION=b5223
+ARG LLAMA_CPP_VERSION=b7921
 ARG CUDA_VERSION=12.2.12
 ARG L4T_VERSION=r36.2.0
 

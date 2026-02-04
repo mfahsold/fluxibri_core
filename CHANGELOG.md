@@ -26,6 +26,24 @@ All notable changes to this project will be documented in this file.
 - **MCP Search**: Restored SearXNG search functionality by updating VS Code settings to use the unified `fluxibri` binary.
 - **Distributed Inference Stalls**: Restored Adreno node to the RPC mesh after fixing 0GB VRAM detection.
 
+## [2.4.1] - 2026-02-02 — Resilience & Integration Hardening
+
+### Added
+
+- **Stable Anthropic ID Mapping**: Mapped `claude-3-5-sonnet-20241022`, `claude-3-haiku-20240307`, and `claude-3-opus-20240229` in LiteLLM to provide the high-stability tool-use environment expected by the latest Claude Code CLI.
+- **Unified Cluster Guardrails**: Injected a comprehensive `system_prompt` into the inference gateway to prevent "scratchpad" hallucinations (fixing EACCES errors) and prioritize high-performance MCP search tools.
+- **Improved Tool Interoperability**: Enabled `passthrough_unsupported_params` in LiteLLM to prevent 400 errors when the Claude CLI sends cutting-edge tool schemas (like `web_search_20250305`).
+
+### Fixed
+
+- **Scratchpad EACCES Resolution**: Corrected a recurring permission error where models attempted to write temporary files to the root directory (`/response_...`) by enforcing workspace boundaries in the system prompt.
+- **Search Tool Schema Support**: Resolved JSON schema conversion failures (400) in the LiteLLM gateway when handling Anthropic system tools.
+- **Network Egress for Search**: Resolved `default-deny-all` NetworkPolicy blocks that prevented the `mcp-searxng` server from communicating with the internal SearXNG search engine.
+
+### Changed
+
+- **Unified Status Reporting**: Consolidated cross-environment agent status tracking into version 2.4.1 of the `AGENTS.md` canonical reference.
+
 ## [2.4.7] - 2026-01-29 — CLI Hardening & Architecture Compliance
 
 ### Security
@@ -84,14 +102,10 @@ All notable changes to this project will be documented in this file.
 
 - **PV Binding**: Resolved `qualcomm-adreno` node taints by adding proper tolerations to the memory deployment.
 - **Tool Discovery**: Fixed `ConnectError` in LiteLLM by bridging container loopback to service network.
-
 - **Eternal Memory Server (v5-FINAL)**: Implemented a persistent agent memory using SQLite and Vector search (NumPy/Embeddings).
 - **MCP SSE Protocol Patch**: Developed a critical monkey-patch for the Python MCP SDK (`SseServerTransport`) to support clients like LiteLLM that emit POST requests without `session_id` query parameters.
 - **Dynamic Endpoint Discovery**: Discovered and validated that `FastMCP` exposes the unified endpoint at `/mcp`, resolving `404 Not Found` errors when attempting to use `/sse` or `/messages`.
 - **Egress/Ingress Network Security**: Implemented restricted cross-namespace NetworkPolicies (`default` <-> `llama-box-system`) to allow secure communication between the LiteLLM gateway and the memory server.
-
-### Fixed
-
 - **LiteLLM Handshake Failure**: Resolved `406 Not Acceptable` and `400 Bad Request` errors during the MCP-over-SSE handshake by rerouting `/sse` and `/messages` requests to the canonical `/mcp` endpoint with session-id injection.
 - **Cross-Namespace Connectivity**: Fixed `httpx.ConnectError: All connection attempts failed` by aligning NetworkPolicy pod selectors and Service DNS names.
 
@@ -123,7 +137,6 @@ All notable changes to this project will be documented in this file.
 - **Interactive UI Tier-Mapping**: Hijacked official Anthropic IDs (Sonnet, Opus, Haiku) to map the Claude CLI's hardcoded Slot 1/2/3 picker directly to Cluster-specific tiers (Performance, Reasoning, Eco).
 - **CLI Validation Layer (CCR)**: Added the Claude Code Router (CCR) to inject instructions and manage context limits for cluster-native coding sessions.
 - **Isolated CLI Environment**: Created a dedicated `.claude-cluster` configuration environment with an automated cleanup script to bypass local caching and ensure dynamic model availability.
-
 - **CLI Bundling**: Consolidated 30+ root-level commands into logical groups: `inference`, `hardware`, `deployment`, and `cluster`.
 - **Issue 3338 (Visibility)**: Added `fluxibri hardware quotas` and `fluxibri hardware autoscale` to provide transparency for Montage-AI distributed scaling and OOM prevention.
 - **Adaptive Resource Quotas (Issue 3337)**: Implemented `ResourceQuotas` and `PriorityClasses` to enable dynamic resource allocation based on cluster energy modes.
@@ -138,15 +151,6 @@ All notable changes to this project will be documented in this file.
 - **Script Consolidation**: Archived legacy BitNet/Whisper-mini scripts and standardized core bootstrap tools.
 - **CLI Pruning**: Removed deprecated experiments (Honey Badger, early energy budgets) from the root binary.
 - **Improved Logging**: Standardized `startProcessLogged` for internal service tracking.
-
-### Fixed
-
-- **Registry Access**: Resolved `ErrImagePull` by adding host/node CIDR allow-rules to the `registry` namespace NetworkPolicy.
-- **Cross-Namespace Communication**: Added `llama-box-allow-apps` policy to permit standard and AI-specific namespaces (`montage-ai`, `apps`, `mcp`) to reach the inference API.
-- **DNS Resolution**: Fixed incorrect CoreDNS namespace selectors (`name: kube-system` -> `kubernetes.io/metadata.name: kube-system`) across all security manifests.
-
-### Changed
-
 - **Priority Attribution**: Verified pod-level priority assignment across `montage-ai` and `llama-box` namespaces (e.g., `montage-ai-interactive` vs `montage-ai-batch`).
 - **Documentation Map**: Updated [docs/5_development/Documentation_Sources.md](docs/5_development/Documentation_Sources.md) to reflect the new canonical resource tracking documents.
 - **Archival**: Moved legacy concept files to [docs/7_archive/](docs/7_archive/).
