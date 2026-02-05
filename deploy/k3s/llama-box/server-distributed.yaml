@@ -211,7 +211,9 @@ spec:
               --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
               --rpc $WORKERS \
               --n-gpu-layers 99 \
-              --ctx-size 4096 \
+              --ctx-size 8192 \
+              --cache-type-k q8_0 \
+              --cache-type-v q8_0 \
               --batch-size 4096 \
               --ubatch-size 512 \
               --no-warmup \

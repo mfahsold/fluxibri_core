@@ -27,6 +27,10 @@ The cluster now uses **LiteLLM** (Port 4000) as the primary entry point. It simp
 - Internal (ClusterIP): Service DNS per tier
 - External via Ingress or NodePort
 
+## Performance Tuning
+
+For detailed configuration of the inference tiers (including the optimum settings for the Distributed 32B tier found in February 2026), please refer to the **[LLM Performance Tuning Guide](../../docs/3_reference/LLM_Performance_Tuning.md)**.
+
 ---
 
 ## 1. Why the Migration Was Necessary

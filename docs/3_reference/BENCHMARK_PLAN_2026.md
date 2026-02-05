@@ -72,7 +72,7 @@ This plan defines the methodology for quantifying the performance and energy eff
 ### Phase 5: Synthesis & Reporting
 
 - Export results to `cluster_benchmark_results.json`.
-- Generate Markdown report for `docs/3_reference/status/`.
+- Generate Markdown report for `docs/7_archive/status/`.
 
 ## 5. Tools & Integration
 

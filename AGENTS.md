@@ -242,7 +242,7 @@ vi CHANGELOG.md
 vi docs/...
 ```
 
-> Note: For status reports and operational snapshots, follow the Status policy documented in `docs/3_reference/status/AGENT_INSTRUCTIONS.md` — agents and bots must place active status files in `docs/3_reference/status/` and archive snapshots to `docs/7_archive/status/`.
+> Note: For status reports and operational snapshots, follow the Status policy. Agents and bots should check `docs/3_reference/LLM_Performance_Tuning.md` for current baselines, and archive obsolete status snapshots to `docs/7_archive/status/`.
 
  ---
 

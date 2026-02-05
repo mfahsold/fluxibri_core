@@ -58,7 +58,29 @@ Increase tokens/sec for distributed 32B (ROCm-only shard) and identify bottlenec
 
 - Network is not saturated; bottleneck is compute on the ROCm shard.
 - Slow/heterogeneous workers removed from shard list.
-- Current best settings kept: ctx 8192, batch 4096, ubatch 512.
+- Current best settings kept: ctx 8192, batch 4096, ubatch 512, threads 4, full offload, FA on, Q8_0 cache.
+
+### 7) Q8_0 KV Cache + 8k Context
+
+- Change: `-ctk q8_0 -ctv q8_0` (Quantized KV cache), `--ctx-size 8192` (Restored full context)
+- Previous State: `f16` cache, `4096` context.
+- Hypothesis: Q8_0 cache reduces VRAM footprint, allowing 8k context without OOM, and potentially improving speed due to lower memory bandwidth (though RX 7900 XTX has high BW).
+- Result: **~187.18 tok/s prompt, ~24.24 tok/s generation**
+- Analysis:
+  - **Prompt Speed**: Increased slightly (172 -> 187). Reduced bandwidth pressure helps batch processing.
+  - **Generation Speed**: Maintained (~24.4 -> 24.2). Negligible difference, which is excellent.
+  - **Context**: Successfully doubled to 8192 without performance penalty.
+- Conclusion: **Win**. We keep Q8_0 cache and 8k context.
+
+## Best Configuration (Proposed Final)
+
+- `--threads 4`
+- `--n-gpu-layers 99` (Full offload)
+- `--ctx-size 8192`
+- `-ctk q8_0 -ctv q8_0`
+- `-fa on` (Flash Attention)
+- `--batch-size 4096`
+- `--ubatch-size 512`
 
 ## External references
 
