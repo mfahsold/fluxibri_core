@@ -18,9 +18,11 @@ resources:
   # - worker.yaml (Replaced by specialized variants)
   - worker-cpu.yaml
   - worker-legacy.yaml
+  - worker-intel.yaml
   - worker-tegra.yaml
   - worker-rocm.yaml
   - worker-adreno.yaml
+  - worker-qualcomm.yaml
   - services.yaml
 
   - ingress.yaml

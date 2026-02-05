@@ -15,6 +15,7 @@ metadata:
     app.kubernetes.io/name: llama-box
     app.kubernetes.io/component: worker
     fluxibri.ai/gpu-type: intel-igpu
+    fluxibri.ai/worker-tier: fast
 spec:
   selector:
     matchLabels:
@@ -30,6 +31,7 @@ spec:
         app.kubernetes.io/name: llama-box
         app.kubernetes.io/component: worker
         fluxibri.ai/gpu-type: intel-igpu
+        fluxibri.ai/worker-tier: fast
     spec:
       priorityClassName: fluxibri-interactive
       hostNetwork: true

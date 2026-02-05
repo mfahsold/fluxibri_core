@@ -131,14 +131,18 @@ spec:
         args:
         - |
           # Discover RPC workers via headless service
-          echo "[server] Resolving RPC workers from llama-box-workers headless service..."
+          RPC_SERVICE_NAME="${RPC_SERVICE:-llama-box-workers-fast-rocm}"
+          echo "[server] Resolving RPC workers from ${RPC_SERVICE_NAME} headless service..."
           
           # Get all IPs for the workers - loop until at least 2 are found OR timeout, to ensure mesh forms
           # In local clusters, IPs don't change often but pods might be restarting.
           MAX_RETRIES=10
           RETRY_COUNT=0
           while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-            IPS=$(getent hosts llama-box-workers.llama-box-system.svc.cluster.local | awk '{print $1}' | sort -u)
+            IPS=$(getent hosts "${RPC_SERVICE_NAME}.llama-box-system.svc.cluster.local" | awk '{print $1}' | sort -u)
+            echo "[server] Raw worker IPs: ${IPS:-<none>}"
+            echo "[server] RPC allowlist: ${RPC_ALLOWLIST:-<empty>}"
+            echo "[server] RPC denylist: ${RPC_DENYLIST:-<empty>}"
             if [ -n "$RPC_ALLOWLIST" ]; then
               FILTERED=""
               for ip in $IPS; do
@@ -176,6 +180,9 @@ spec:
               WORKERS="$WORKERS,$ip:50051"
             fi
           done
+          echo "[server] RPC workers: ${WORKERS:-<none>}"
+
+          mkdir -p /models/llama-box/logs
 
           if [ -z "$WORKERS" ]; then
             echo "[server] No workers found via DNS! Defaulting to local execution on CPU (Slow)."
@@ -185,13 +192,16 @@ spec:
               --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
               --n-gpu-layers 0 \
               --ctx-size 8192 \
-              --batch-size 1024 \
-              --ubatch-size 256 \
+              --batch-size 4096 \
+              --ubatch-size 512 \
               --no-warmup \
               --chat-template qwen2 \
+              --log-prefix \
+              --log-verbosity 3 \
               --log-timestamps \
+              --log-file /models/llama-box/logs/distributed.log \
               --metrics \
-              --threads 16 \
+              --threads 4 \
               --fit off
           else
             echo "[server] Starting llama-server with 32B model (RPC: $WORKERS)..."
@@ -200,15 +210,19 @@ spec:
               --port 8080 \
               --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
               --rpc $WORKERS \
-              --n-gpu-layers 32 \
-              --ctx-size 8192 \
-              --batch-size 1024 \
-              --ubatch-size 256 \
+              --n-gpu-layers 99 \
+              --ctx-size 4096 \
+              --batch-size 4096 \
+              --ubatch-size 512 \
               --no-warmup \
               --chat-template qwen2 \
+              --log-prefix \
+              --log-verbosity 3 \
               --log-timestamps \
+              --log-file /models/llama-box/logs/distributed.log \
               --metrics \
-              --threads 8 \
+              --threads 4 \
+              -fa on \
               --fit off
           fi
         env:
@@ -218,10 +232,18 @@ spec:
           value: /models/huggingface
         - name: LLAMA_CACHE
           value: /models/llama-box
+        - name: LLAMA_LOG_PREFIX
+          value: "1"
+        - name: LLAMA_LOG_VERBOSITY
+          value: "3"
+        - name: LLAMA_LOG_FILE
+          value: /models/llama-box/logs/distributed.log
         - name: RPC_ALLOWLIST
           value: ""
+        - name: RPC_SERVICE
+          value: "llama-box-workers-fast-rocm"
         - name: RPC_DENYLIST
-          value: ""
+          value: "192.168.1.37"
         # Node identification
         - name: NODE_NAME
           valueFrom:

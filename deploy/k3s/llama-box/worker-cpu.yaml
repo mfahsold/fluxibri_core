@@ -15,6 +15,7 @@ metadata:
     app: llama-box
     app.kubernetes.io/name: llama-box
     app.kubernetes.io/component: worker
+    fluxibri.ai/worker-tier: slow
 spec:
   selector:
     matchLabels:
@@ -31,6 +32,7 @@ spec:
         component: worker-cpu
         app.kubernetes.io/name: llama-box
         app.kubernetes.io/component: worker
+        fluxibri.ai/worker-tier: slow
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "50052"

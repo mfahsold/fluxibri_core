@@ -61,6 +61,7 @@ spec:
       containers:
       - name: llama-server
         image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-cuda-jetson
+        imagePullPolicy: Always
         env:
         - name: LD_LIBRARY_PATH
           value: "/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra:/usr/lib/aarch64-linux-gnu/tegra-egl:/usr/lib64:/usr/lib"
@@ -80,9 +81,9 @@ spec:
         - "--model"
         - "/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
         - "--ctx-size"
-        - "8192"
+        - "2048"
         - "--n-gpu-layers"
-        - "999"
+        - "8"
         - "--jinja"
         - "--flash-attn"
         - "1"

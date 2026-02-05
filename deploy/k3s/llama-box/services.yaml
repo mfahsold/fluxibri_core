@@ -114,6 +114,67 @@ spec:
 
 ---
 # =============================================================================
+# LLaMA Box Workers (Fast) - Headless Service for RPC discovery
+# =============================================================================
+# Targets only fast-tier workers to avoid slow/unstable nodes in the shard set.
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-workers-fast
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: workers
+spec:
+  clusterIP: None  # Headless for DNS-based discovery
+  selector:
+    app: llama-box
+    app.kubernetes.io/component: worker
+    fluxibri.ai/worker-tier: fast
+  ports:
+  - port: 50051
+    targetPort: 50051
+    name: rpc
+    protocol: TCP
+  - port: 50052
+    targetPort: 50052
+    name: metrics
+    protocol: TCP
+
+---
+# =============================================================================
+# LLaMA Box Workers (ROCm Fast) - Headless Service for RPC discovery
+# =============================================================================
+# Targets only AMD ROCm workers for homogeneous shard performance.
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-box-workers-fast-rocm
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/name: llama-box
+    app.kubernetes.io/component: workers
+spec:
+  clusterIP: None
+  selector:
+    app: llama-box
+    app.kubernetes.io/component: worker
+    fluxibri.ai/worker-tier: fast
+    fluxibri.ai/gpu-type: amd-rocm
+  ports:
+  - port: 50051
+    targetPort: 50051
+    name: rpc
+    protocol: TCP
+  - port: 50052
+    targetPort: 50052
+    name: metrics
+    protocol: TCP
+
+---
+# =============================================================================
 # PodDisruptionBudget - Ensure minimum worker availability
 # =============================================================================
 apiVersion: policy/v1

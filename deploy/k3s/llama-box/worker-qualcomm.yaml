@@ -28,6 +28,7 @@ spec:
         gpu-type: qualcomm-adreno
         app.kubernetes.io/name: llama-box
         app.kubernetes.io/component: worker
+        fluxibri.ai/worker-tier: slow
     spec:
       # Re-including the Thinkpad workstation (Snapdragon X Elite power)
       # But protecting the user experience via lower priority and resource isolation.
