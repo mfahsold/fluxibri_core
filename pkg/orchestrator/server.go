@@ -164,8 +164,8 @@ func defaultGenerateID() string {
 // Server implements the orchestrator gRPC service.
 type Server struct {
 	pb.UnimplementedOrchestratorServer
-	RDB         *redislib.Client
-	Mode        atomic.Value
+	RDB  *redislib.Client
+	Mode atomic.Value
 
 	verifyState *verificationState
 	litellm     *LiteLLMClient

@@ -53,5 +53,3 @@ func configString(key string) string {
 func selfVerifyMinResults() int {
 	return getIntEnv("WARP_MIN_RESULTS", 0)
 }
-
-

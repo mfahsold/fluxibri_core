@@ -15,9 +15,9 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	miniredis "github.com/alicebob/miniredis/v2"
-pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
-"github.com/mfahsold/fluxibri_core/pkg/config"
-"github.com/mfahsold/fluxibri_core/pkg/energy"
+	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
+	"github.com/mfahsold/fluxibri_core/pkg/config"
+	"github.com/mfahsold/fluxibri_core/pkg/energy"
 	"github.com/mfahsold/fluxibri_core/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/fluxibri_core/pkg/orchestrator"
 	"github.com/mfahsold/fluxibri_core/pkg/workerregistry"
@@ -29,11 +29,11 @@ pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrato
 const bufSize = 1024 * 1024
 
 type retrieverStub struct {
-pb.UnimplementedRetrieverServer
+	pb.UnimplementedRetrieverServer
 }
 
 func (retrieverStub) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
-return &pb.RetrievalResponse{}, nil
+	return &pb.RetrievalResponse{}, nil
 }
 
 func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) {
@@ -49,49 +49,49 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-rSrv := grpc.NewServer()
-pb.RegisterRetrieverServer(rSrv, retrieverStub{})
-go func() { _ = rSrv.Serve(rLis) }()
-t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
-t.Setenv("REDIS_URL", "")
-t.Setenv("NODE_REGISTRY_BACKEND", "redis")
-config.Load()
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
+	go func() { _ = rSrv.Serve(rLis) }()
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("NODE_REGISTRY_BACKEND", "redis")
+	config.Load()
 
-l := bufconn.Listen(bufSize)
-s := grpc.NewServer()
-nrSvc, err := noderegistry.NewService()
-if err != nil {
+	l := bufconn.Listen(bufSize)
+	s := grpc.NewServer()
+	nrSvc, err := noderegistry.NewService()
+	if err != nil {
 		t.Fatalf("node registry service: %v", err)
 	}
-// Fixed: NewServer no longer takes registry arg
-srv, err := orchestrator.NewServer(insecure.NewCredentials())
-if err != nil {
-	t.Fatalf("NewServer: %v", err)
-}
-// DEPRECATED: LLMService removed from orchestrator proto
-// pb.RegisterLLMServiceServer(s, srv)
-healthSrv := health.NewServer()
-healthpb.RegisterHealthServer(s, healthSrv)
-if err := nrSvc.Registry().Register("node-test", "127.0.0.1", "", noderegistry.NodeOptions{Tier: "small"}); err != nil {
+	// Fixed: NewServer no longer takes registry arg
+	srv, err := orchestrator.NewServer(insecure.NewCredentials())
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	// DEPRECATED: LLMService removed from orchestrator proto
+	// pb.RegisterLLMServiceServer(s, srv)
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthSrv)
+	if err := nrSvc.Registry().Register("node-test", "127.0.0.1", "", noderegistry.NodeOptions{Tier: "small"}); err != nil {
 		t.Fatalf("node: %v", err)
-}
-if ok := nrSvc.Registry().UpdateHeartbeat("node-test"); !ok {
-	t.Fatalf("node heartbeat should succeed")
-}
-if err := workerregistry.Register(context.Background(), srv.RDB, "worker-test", workerregistry.Worker{
+	}
+	if ok := nrSvc.Registry().UpdateHeartbeat("node-test"); !ok {
+		t.Fatalf("node heartbeat should succeed")
+	}
+	if err := workerregistry.Register(context.Background(), srv.RDB, "worker-test", workerregistry.Worker{
 		Addr: "127.0.0.1:9999",
 		Tier: "small",
 	}, time.Minute); err != nil {
-	t.Fatalf("register worker: %v", err)
-}
-cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
-go func() { _ = s.Serve(l) }()
-ctx := context.Background()
+		t.Fatalf("register worker: %v", err)
+	}
+	cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
+	go func() { _ = s.Serve(l) }()
+	ctx := context.Background()
 	//nolint:staticcheck // grpc.DialContext is fine for in-memory tests
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
 		return l.Dial()
 	}), grpc.WithTransportCredentials(insecure.NewCredentials()))
-if err != nil {
+	if err != nil {
 		t.Fatal(err)
 	}
 	cleanup := func() {
@@ -111,26 +111,26 @@ if err != nil {
 }
 
 func TestHealth(t *testing.T) {
-conn, cleanup, mr := startServer(t)
-defer cleanup()
-client := healthpb.NewHealthClient(conn)
-// initial state should be SERVING
-resp, err := client.Check(context.Background(), &healthpb.HealthCheckRequest{})
+	conn, cleanup, mr := startServer(t)
+	defer cleanup()
+	client := healthpb.NewHealthClient(conn)
+	// initial state should be SERVING
+	resp, err := client.Check(context.Background(), &healthpb.HealthCheckRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
 		t.Fatalf("expected health status %v", resp.GetStatus())
 	}
-// redis stop should flip status to NOT_SERVING
-mr.Close()
-// Give the async watch loop time to notice the shutdown.
-// 50 ms keeps tests stable even on slower machines.
-time.Sleep(50 * time.Millisecond)
-// Wait up to five seconds for the health update.
-// This generous buffer avoids flakes if the watch loop is delayed.
-// Allow several seconds for the server to notice the outage.
-deadline := time.Now().Add(5 * time.Second)
+	// redis stop should flip status to NOT_SERVING
+	mr.Close()
+	// Give the async watch loop time to notice the shutdown.
+	// 50 ms keeps tests stable even on slower machines.
+	time.Sleep(50 * time.Millisecond)
+	// Wait up to five seconds for the health update.
+	// This generous buffer avoids flakes if the watch loop is delayed.
+	// Allow several seconds for the server to notice the outage.
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
 		if err != nil {
@@ -162,13 +162,13 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go func() { _ = rSrv.Serve(retrieverLis) }()
 	t.Setenv("RETRIEVER_ADDR", retrieverLis.Addr().String())
-t.Setenv("REDIS_URL", "")
-t.Setenv("NODE_REGISTRY_BACKEND", "redis")
-config.Load()
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("NODE_REGISTRY_BACKEND", "redis")
+	config.Load()
 
-l := bufconn.Listen(bufSize)
-s := grpc.NewServer()
-nrSvc, err := noderegistry.NewService()
+	l := bufconn.Listen(bufSize)
+	s := grpc.NewServer()
+	nrSvc, err := noderegistry.NewService()
 	if err != nil {
 		t.Fatalf("node registry service: %v", err)
 	}
@@ -177,26 +177,26 @@ nrSvc, err := noderegistry.NewService()
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
-// DEPRECATED: LLMService removed from orchestrator proto
-// pb.RegisterLLMServiceServer(s, srv)
-healthSrv := health.NewServer()
-healthpb.RegisterHealthServer(s, healthSrv)
-mr.Close()
-// Give the watch loop time to process the disconnect.
-time.Sleep(50 * time.Millisecond)
-cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
-go func() { _ = s.Serve(l) }()
-ctx := context.Background()
+	// DEPRECATED: LLMService removed from orchestrator proto
+	// pb.RegisterLLMServiceServer(s, srv)
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthSrv)
+	mr.Close()
+	// Give the watch loop time to process the disconnect.
+	time.Sleep(50 * time.Millisecond)
+	cancel := startHealthWatch(healthSrv, srv.RDB, nrSvc.Registry(), 10*time.Millisecond)
+	go func() { _ = s.Serve(l) }()
+	ctx := context.Background()
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
 		return l.Dial()
 	}), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
-client := healthpb.NewHealthClient(conn)
-var resp *healthpb.HealthCheckResponse
-// Wait up to five seconds for the health status change.
-deadline := time.Now().Add(5 * time.Second)
+	client := healthpb.NewHealthClient(conn)
+	var resp *healthpb.HealthCheckResponse
+	// Wait up to five seconds for the health status change.
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
 		if err != nil {
@@ -227,10 +227,10 @@ deadline := time.Now().Add(5 * time.Second)
 }
 
 func TestServerSetEnergyMode(t *testing.T) {
-// Fixed: Server struct initialization (no registry)
-srv := &orchestrator.Server{}
-os.Unsetenv("ENERGY_MODE")
-energy.SetCurrent(energy.ParseProfile(""))
+	// Fixed: Server struct initialization (no registry)
+	srv := &orchestrator.Server{}
+	os.Unsetenv("ENERGY_MODE")
+	energy.SetCurrent(energy.ParseProfile(""))
 	_, err := srv.SetEnergyMode(context.Background(), &pb.SetEnergyModeRequest{Mode: "eco"})
 	if err != nil {
 		t.Fatal(err)

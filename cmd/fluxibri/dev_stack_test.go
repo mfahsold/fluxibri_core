@@ -6,8 +6,6 @@ package main
 
 import (
 	"testing"
-
-
 )
 
 // Test that runDevUp picks a different port when the default is taken.

@@ -5,10 +5,10 @@
 package main
 
 import (
-"github.com/gdamore/tcell/v2"
-"github.com/rivo/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 func init() {
-tview.Styles.PrimitiveBackgroundColor = tcell.ColorDefault
+	tview.Styles.PrimitiveBackgroundColor = tcell.ColorDefault
 }

@@ -305,5 +305,3 @@ func clampIndex(idx, length int) int {
 	}
 	return idx
 }
-
-

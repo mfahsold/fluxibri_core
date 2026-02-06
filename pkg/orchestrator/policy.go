@@ -12,8 +12,6 @@ import (
 // preferences. It maps directly to scheduler.JobRequirements.
 type UseCasePolicy = sched.JobRequirements
 
-
-
 func max(a, b int) int {
 	if a > b {
 		return a

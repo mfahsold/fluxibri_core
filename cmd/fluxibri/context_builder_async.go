@@ -134,20 +134,20 @@ func waitForWarpIndex(logPath string, timeout time.Duration) error {
 			return nil // Index found!
 		}
 
-			// Check if we've exceeded the timeout
-			if time.Now().After(deadline) {
-				// Check log for errors
-				if logData, err := os.ReadFile(logPath); err == nil {
-					logStr := string(logData)
-					if strings.Contains(logStr, "warp build skipped") {
-						return fmt.Errorf("warp build was skipped (check log: %s)", logPath)
-					}
-					if strings.Contains(logStr, "embedding service unavailable") {
-						return fmt.Errorf("embedding service unavailable (check embed_server)")
-					}
+		// Check if we've exceeded the timeout
+		if time.Now().After(deadline) {
+			// Check log for errors
+			if logData, err := os.ReadFile(logPath); err == nil {
+				logStr := string(logData)
+				if strings.Contains(logStr, "warp build skipped") {
+					return fmt.Errorf("warp build was skipped (check log: %s)", logPath)
 				}
-				return fmt.Errorf("timeout waiting for warp index at %s", warpPath)
+				if strings.Contains(logStr, "embedding service unavailable") {
+					return fmt.Errorf("embedding service unavailable (check embed_server)")
+				}
 			}
+			return fmt.Errorf("timeout waiting for warp index at %s", warpPath)
+		}
 	}
 	return fmt.Errorf("ticker channel closed unexpectedly")
 }

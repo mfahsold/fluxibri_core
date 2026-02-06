@@ -29,5 +29,3 @@ type SamplingParams struct {
 	TopK             int
 	TopP             float64
 }
-
-

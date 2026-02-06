@@ -6,7 +6,6 @@ package main
 
 import (
 	"testing"
-
 )
 
 func TestDevUpLoadsEnv(t *testing.T) {

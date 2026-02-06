@@ -12,13 +12,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/mfahsold/fluxibri_core/pkg/portutil"
 )
 
 // Test startGoProcess launches the go command with extra environment variables
