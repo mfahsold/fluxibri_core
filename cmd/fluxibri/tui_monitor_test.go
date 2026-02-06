@@ -113,6 +113,12 @@ func (s *stubNodeRegistryClient) DeleteNode(context.Context, *pb.DeleteNodeReque
 	return nil, status.Error(codes.Unimplemented, "not implemented")
 }
 
+func (s *stubOrchestratorClient) SetEnergyMode(ctx context.Context, in *pb.SetEnergyModeRequest, opts ...grpc.CallOption) (*pb.SetEnergyModeReply, error) {
+	return &pb.SetEnergyModeReply{
+		Ok: true,
+	}, nil
+}
+
 func TestMonitorCheckOnceSuccess(t *testing.T) {
 	t.Setenv("RETRIEVER_ADDR", "retriever:9001")
 	t.Setenv("ORCHESTRATOR_ADDR", "orch:9000")

@@ -39,6 +39,7 @@ WORKDIR /build/llama.cpp
 # SM_87 = Jetson Orin (Ampere architecture)
 # SM_72 = Jetson Xavier (Volta architecture)
 # LLAMA_CURL=OFF: Model downloads via mounted volumes, not HTTP
+
 # Link CUDA stubs to fix missing libcuda.so.1 during linking
 RUN ln -sf /usr/local/cuda/lib64/stubs/libcuda.so /usr/local/cuda/lib64/libcuda.so.1 && \
     cmake -B build \
@@ -50,21 +51,10 @@ RUN ln -sf /usr/local/cuda/lib64/stubs/libcuda.so /usr/local/cuda/lib64/libcuda.
     -DGGML_RPC=ON \
     -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build --target llama-server rpc-server -j$(nproc) && \
+    # Move any shared libs from lib/ to bin/ so we can copy them all strictly
+    (mkdir -p build/bin && cp build/lib/*.so* build/bin/ 2>/dev/null || true) && \
     ls -lh build/bin/llama-server && \
     [ -s build/bin/llama-server ] || exit 1
-
-# Build a minimal libmtmd stub that satisfies runtime linking on hosts
-# where libmtmd is not available.
-RUN MTMD_SYMS=$(nm -D build/bin/llama-server | awk '$2 ~ /^mtmd_/ {print $2}' | sort -u) \
-        && echo "Found mtmd symbols: ${MTMD_SYMS}" \
-        && ( \
-            echo '#include <stdarg.h>'; \
-            echo '#include <stddef.h>'; \
-            echo '#define STUBFN(name) __attribute__((visibility("default"))) int name(int _dummy, ...) { (void)_dummy; return 0; }'; \
-            for sym in ${MTMD_SYMS}; do echo "STUBFN(${sym})"; done; \
-        ) > /tmp/mtmd_stub.c \
-        && gcc -shared -fPIC -Wl,-soname,libmtmd.so.0 -o build/libmtmd.so.0 /tmp/mtmd_stub.c \
-        && rm -f /tmp/mtmd_stub.c
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime image with CUDA for Jetson
@@ -81,7 +71,6 @@ RUN apt-get update && apt-get install -y \
 COPY --from=builder /build/llama.cpp/build/bin/llama-server /app/llama-server
 COPY --from=builder /build/llama.cpp/build/bin/rpc-server /app/rpc-server
 COPY --from=builder /build/llama.cpp/build/bin/*.so* /usr/lib/
-COPY --from=builder /build/llama.cpp/build/libmtmd.so.0 /usr/lib/libmtmd.so.0
 
 # Update library cache (skip on arm64 to avoid ldconfig segfaults)
 RUN if [ "$(dpkg --print-architecture)" != "arm64" ]; then ldconfig; fi

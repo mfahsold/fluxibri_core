@@ -1,6 +1,8 @@
 module qualcomm-device-plugin
 
-go 1.22
+go 1.22.0
+
+toolchain go1.24.4
 
 require (
 	google.golang.org/grpc v1.64.0

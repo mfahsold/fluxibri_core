@@ -11,12 +11,8 @@ import (
 	"net"
 	"net/http"
 	"sync"
-	"time"
-
+	
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/collectors"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/redis/go-redis/v9"
 )
 
 var (
@@ -695,3 +691,4 @@ var (
 	}
 	// DefaultStartServer exposes the default implementation for tests.
 	DefaultStartServer         = StartServer
+)

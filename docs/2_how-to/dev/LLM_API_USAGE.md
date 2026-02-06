@@ -81,23 +81,28 @@ PORT_DIST=$(kubectl get svc -n llama-box-system llama-box-api-distributed -o jso
 
 The Performance tier (Qwen2-VL-2B) supports OpenAI-compatible vision requests.
 
-**Image Analysis:**
+> **Note (Feb 2026):** Vision features (`mmproj`) are currently disabled on the Jetson node due to compatibility issues. The endpoint serves text-only inference temporarily.
+
+**Image Analysis (When Enabled):**
 
 ```bash
+# Verify model name first
+MODEL_ID=$(curl -s $LLM_API_PERF/v1/models | jq -r '.data[0].id')
+
 curl -s $LLM_API_PERF/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{
-    "model": "qwen2-vl-2b-instruct",
-    "messages": [
+  -d "{
+    \"model\": \"$MODEL_ID\",
+    \"messages\": [
       {
-        "role": "user",
-        "content": [
-          {"type": "text", "text": "What is in this image?"},
-          {"type": "image_url", "image_url": {"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg"}}
+        \"role\": \"user\",
+        \"content\": [
+          {\"type\": \"text\", \"text\": \"What is in this image?\"},
+          {\"type\": \"image_url\", \"image_url\": {\"url\": \"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg\"}}
         ]
       }
     ]
-  }'
+  }"
 ```
 
 **Video Analysis (Frame Extraction Strategy):**

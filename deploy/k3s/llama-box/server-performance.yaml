@@ -77,7 +77,7 @@ spec:
 
       containers:
       - name: llama-server
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-cuda-jetson
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:master-cuda-jetson
         imagePullPolicy: Always
         env:
         - name: LD_LIBRARY_PATH
@@ -97,20 +97,22 @@ spec:
         - "8080"
         - "--model"
         - "/models/Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
-        - "--mmproj"
-        - "/models/mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
         - "--ctx-size"
         - "2048"
+        - "--mmproj"
+        - "/models/mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
         - "--batch-size"
         - "256"
         - "--ubatch-size"
         - "64"
         - "--n-gpu-layers"
-        - "99"
+        - "0"
         - "--jinja"
         - "--flash-attn"
+        - "on"
         - "--threads"
         - "4"
+        - "--verbose"
         - "--no-warmup"
         ports:
         - containerPort: 8080
