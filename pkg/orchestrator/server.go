@@ -89,7 +89,6 @@ import (
 	"github.com/mfahsold/fluxibri_core/pkg/orchestrator/job"
 	"github.com/mfahsold/fluxibri_core/pkg/queryanalysis"
 
-	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
 	"github.com/google/uuid"
 	pb "github.com/mfahsold/fluxibri_core/internal/gen/proto/go/fluxibri/orchestrator"
@@ -145,9 +144,6 @@ var (
 const defaultSystemPrompt = "You are Fluxibri, the in-house assistant for Fluxibri employees. Base answers strictly on the provided context; if the context does not contain the information, respond that it is unavailable. Use a concise, professional tone and include inline citations like [doc-id] referencing the documents you rely on."
 
 const (
-	errMsgEnqueueJob   = "failed to enqueue job"
-	errMsgAwaitJob     = "failed to await job result"
-	errMsgUnmarshalJob = "failed to unmarshal job result"
 	// PHASE 1: Context key for passing selected tier through execution pipeline
 	contextKeySelectedTier = "selected_tier"
 	// 2025-10-28: Context key for explicit model selection (Cline integration)
@@ -156,15 +152,6 @@ const (
 
 // ensureConsumerGroups creates the necessary Redis consumer groups for the job queues if they don't exist.
 // This is crucial for workers to be able to pull jobs from the streams.
-func ensureConsumerGroups(rdb *redislib.Client) error {
-	return fluxredis.EnsureConsumerGroups(rdb, fluxredis.GetJobQueues())
-}
-
-// translate may be replaced in tests.
-var translate = func(text string) (string, error) {
-	return gtranslate.TranslateWithParams(text, gtranslate.TranslationParams{From: "auto", To: "en"})
-}
-
 var (
 	// generateID can be replaced in tests to provide predictable job IDs.
 	generateID = defaultGenerateID
@@ -179,7 +166,7 @@ type Server struct {
 	pb.UnimplementedOrchestratorServer
 	RDB         *redislib.Client
 	Mode        atomic.Value
-	sessionMem  *sessionMemoryStore
+
 	verifyState *verificationState
 	litellm     *LiteLLMClient
 }
@@ -278,7 +265,6 @@ func NewServer(creds credentials.TransportCredentials) (*Server, error) {
 	s := &Server{
 		RDB: rdb,
 	}
-	s.sessionMem = newSessionMemoryStore(rdb)
 	s.verifyState = newVerificationState()
 
 	m := viper.GetString("ENERGY_MODE")
@@ -740,19 +726,6 @@ func (s *Server) executeLLMDJob(ctx context.Context, j *job.Job) (*job.Result, e
 	return result, nil
 }
 */
-
-// getExplicitModelFromContext safely retrieves the explicit model name from the context.
-func getExplicitModelFromContext(ctx context.Context) string {
-	if model, ok := ctx.Value(contextKeyExplicitModel).(string); ok {
-		return model
-	}
-	return ""
-}
-
-func (s *Server) shouldPerformWebSearch(analysis *queryanalysis.Result) bool {
-	// Web research is permanently disabled
-	return false
-}
 
 func (s *Server) retrieveDocuments(ctx context.Context, query string, analysis *queryanalysis.Result) ([]*RetrievedDocument, error) {
 	// DEPRECATED: This simplified retrieval logic used pb.RetrieveRequest which is removed.

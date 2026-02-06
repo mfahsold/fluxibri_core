@@ -17,4 +17,7 @@ spec:
       requests:
         cpu: 10m
         memory: 10Mi
+      limits:
+        cpu: 100m
+        memory: 50Mi
     command: ["sh", "-c", "echo 0 > /proc/sys/vm/nr_hugepages && echo 'Disabled hugepages' && sleep 10"]

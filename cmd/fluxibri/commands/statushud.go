@@ -395,9 +395,10 @@ func (h *StatusHUD) Render() string {
 		if wp.elapsed > 0 {
 			seg += " " + formatElapsed(wp.elapsed)
 		}
-		if wp.state == "FAILED" {
+		switch wp.state {
+		case "FAILED":
 			seg += " ✖"
-		} else if wp.state == "COMPLETED" {
+		case "COMPLETED":
 			seg += " ✓"
 		}
 		segments = append(segments, seg)

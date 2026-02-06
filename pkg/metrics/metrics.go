@@ -11,7 +11,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
-	
+
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -669,9 +669,6 @@ var (
 	})
 	once sync.Once
 	srv  *http.Server
-	addr string
-	reg  *prometheus.Registry
-	stop func(context.Context) error
 
 	// StartServer launches the HTTP server. It can be replaced in tests.
 	StartServer = func(addr string, h http.Handler) (*http.Server, string, func(context.Context) error, error) {
@@ -690,5 +687,5 @@ var (
 		return srv, a, srv.Shutdown, nil
 	}
 	// DefaultStartServer exposes the default implementation for tests.
-	DefaultStartServer         = StartServer
+	DefaultStartServer = StartServer
 )

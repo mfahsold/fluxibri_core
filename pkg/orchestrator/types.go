@@ -30,4 +30,4 @@ type SamplingParams struct {
 	TopP             float64
 }
 
-const contextKeyEnergySignals = "energy_signals"
+

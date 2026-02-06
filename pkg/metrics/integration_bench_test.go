@@ -729,12 +729,13 @@ func BenchmarkRetrievalQualityMetricsOverhead(b *testing.B) {
 			retrievalDocsReturned.WithLabelValues(src, "true").Observe(float64(numDocs))
 
 			// 4. Position delta
-			if i%3 == 0 {
+			switch i % 3 {
+			case 0:
 				rerankingTop1Changed.WithLabelValues().Inc()
 				rerankingPositionDelta.WithLabelValues("improved").Inc()
-			} else if i%3 == 1 {
+			case 1:
 				rerankingPositionDelta.WithLabelValues("degraded").Inc()
-			} else {
+			default:
 				rerankingPositionDelta.WithLabelValues("unchanged").Inc()
 			}
 		}

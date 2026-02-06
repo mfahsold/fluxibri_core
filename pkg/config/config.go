@@ -984,21 +984,6 @@ func loadEnvExports(paths ...string) map[string]string {
 	return out
 }
 
-// stripInlineComment trims a value and removes trailing inline comments ("# ...").
-// Useful for .env entries where placeholders are written on the same line.
-func stripInlineComment(s string) string {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return s
-	}
-	// Only treat '#' as comment when it is not inside quotes
-	// Our env parser already strips quotes so a simple split is sufficient here.
-	if idx := strings.Index(s, "#"); idx >= 0 {
-		return strings.TrimSpace(s[:idx])
-	}
-	return s
-}
-
 // DocsRoot returns the path to the documentation folder.
 func DocsRoot() string {
 	return viper.GetString("DOCS_ROOT")
@@ -1822,39 +1807,6 @@ func sanitizeProviderPriority(raw string) []string {
 	return out
 }
 
-func webResearchFirst(keys ...string) string {
-	for _, key := range keys {
-		if val := strings.TrimSpace(viper.GetString(key)); val != "" {
-			return val
-		}
-	}
-	return ""
-}
-
-func sanitizeArchiveBackends(raw string) []string {
-	if strings.TrimSpace(raw) == "" {
-		return nil
-	}
-	parts := strings.Split(raw, ",")
-	out := make([]string, 0, len(parts))
-	seen := make(map[string]struct{}, len(parts))
-	for _, part := range parts {
-		name := strings.ToLower(strings.TrimSpace(part))
-		if name == "" {
-			continue
-		}
-		switch name {
-		case "redis", "warp":
-			if _, dup := seen[name]; dup {
-				continue
-			}
-			seen[name] = struct{}{}
-			out = append(out, name)
-		}
-	}
-	return out
-}
-
 // VoiceWebRTCEnabled returns true when WebRTC signaling is enabled for the kiosk flow.
 func VoiceWebRTCEnabled() bool {
 	return viper.GetBool("VOICE_WEBRTC_ENABLED")
@@ -2161,27 +2113,6 @@ func GetBackendRegistry() *BackendRegistry {
 		return registry
 	}
 	return nil
-}
-
-func parseCSVList(raw string) []string {
-	if strings.TrimSpace(raw) == "" {
-		return nil
-	}
-	parts := strings.Split(raw, ",")
-	out := make([]string, 0, len(parts))
-	seen := make(map[string]struct{}, len(parts))
-	for _, part := range parts {
-		name := strings.ToLower(strings.TrimSpace(part))
-		if name == "" {
-			continue
-		}
-		if _, dup := seen[name]; dup {
-			continue
-		}
-		seen[name] = struct{}{}
-		out = append(out, name)
-	}
-	return out
 }
 
 // MakeJobs returns the number of parallel build jobs to use.

@@ -652,9 +652,10 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	// Determine the main profile based on role (must be set explicitly when using --profile flags)
 	roleNorm := strings.ToLower(strings.TrimSpace(role))
 	mainProfile := "single" // default for empty/single role
-	if roleNorm == "controller" {
+	switch roleNorm {
+	case "controller":
 		mainProfile = "controller"
-	} else if roleNorm == "workers" || roleNorm == "worker" {
+	case "workers", "worker":
 		mainProfile = "workers"
 	}
 	args = append(args, "--profile", mainProfile)
@@ -1489,7 +1490,7 @@ func runDockerCommand(service string, cmd *exec.Cmd, operation string, errChan c
 // flushRedisBeforeSeed clears all stale jobs and state from Redis before seeding new data.
 // This prevents old jobs from being re-processed during cascade escalation.
 // Non-fatal: if Redis is not ready, we continue anyway (seeding will add new data on top of old).
-func flushRedisBeforeSeed(redisURL string, verbose bool, logger *workspace.OperationLogger) error {
+func flushRedisBeforeSeed(_ string, verbose bool, logger *workspace.OperationLogger) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 

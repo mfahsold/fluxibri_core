@@ -104,7 +104,7 @@ func runTUIPreflight() error {
 // Up wizard to capture parameters, and then executes either the interactive TUI
 // or the headless quick-up path based on interactivity. It returns the latest
 // role/controller/platform values so callers can persist them across loops.
-func runQuickUpAction(nonInteractive bool, verbose bool, role, controller, platforms string) (string, string, string, error) {
+func runQuickUpAction(nonInteractive bool, _ bool, role, controller, platforms string) (string, string, string, error) {
 	if role == "" {
 		role = viper.GetString("FLUXIBRI_ROLE")
 	}

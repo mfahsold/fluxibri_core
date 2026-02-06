@@ -306,10 +306,4 @@ func clampIndex(idx, length int) int {
 	return idx
 }
 
-func defaultString(val, fallback string) string {
-	val = strings.TrimSpace(val)
-	if val == "" {
-		return fallback
-	}
-	return strings.ToLower(val)
-}
+

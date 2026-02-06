@@ -33,6 +33,7 @@ curl -s http://litellm.llama-box-system.svc.cluster.local:4000/v1/models -H "Aut
 ```
 
 For canonical endpoint references, see:
+
 - [docs/3_reference/Service_Endpoints.md](../../3_reference/Service_Endpoints.md)
 
 ## API Endpoints
@@ -109,8 +110,8 @@ curl -s $LLM_API_PERF/v1/chat/completions \
 
 Qwen2-VL supports video understanding by processing a sequence of frames.
 
-1.  **Extract Frames**: Use `ffmpeg` to sample keyframes (e.g., 1 frame per second).
-2.  **Send as Image Sequence**: Pass the frames as multiple `image_url` items in the content array.
+1. **Extract Frames**: Use `ffmpeg` to sample keyframes (e.g., 1 frame per second).
+2. **Send as Image Sequence**: Pass the frames as multiple `image_url` items in the content array.
 
 ```bash
 # 1. Extract frames (example)

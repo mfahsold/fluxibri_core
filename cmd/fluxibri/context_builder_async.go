@@ -128,13 +128,11 @@ func waitForWarpIndex(logPath string, timeout time.Duration) error {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 
-	for {
-		select {
-		case <-ticker.C:
-			// Check if index file exists
-			if _, err := os.Stat(warpPath); err == nil {
-				return nil // Index found!
-			}
+	for range ticker.C {
+		// Check if index file exists
+		if _, err := os.Stat(warpPath); err == nil {
+			return nil // Index found!
+		}
 
 			// Check if we've exceeded the timeout
 			if time.Now().After(deadline) {
@@ -150,6 +148,6 @@ func waitForWarpIndex(logPath string, timeout time.Duration) error {
 				}
 				return fmt.Errorf("timeout waiting for warp index at %s", warpPath)
 			}
-		}
 	}
+	return fmt.Errorf("ticker channel closed unexpectedly")
 }

@@ -32,7 +32,11 @@
 package metrics
 
 import (
+	"context"
+	"fmt"
+	"net"
 	"net/http"
+	"sync"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
@@ -230,4 +234,65 @@ func GetCardinality() int {
 		totalSeries += len(family.Metric)
 	}
 	return totalSeries
+}
+
+// -----------------------------------------------------------------------------
+// Legacy API Support (Start/Stop) - Restored for backward compatibility
+// -----------------------------------------------------------------------------
+
+var (
+	legacySrv   *http.Server
+	legacySrvMu sync.Mutex
+)
+
+// Start starts the metrics server non-blocking. Returns the bound address.
+//
+// Deprecated: Use ServeMetrics for new code. This exists for compatibility
+// with existing tests and services expecting a non-blocking Start that returns the address.
+func Start(addr string, _ *prometheus.Registry) (string, error) {
+	legacySrvMu.Lock()
+	defer legacySrvMu.Unlock()
+
+	if legacySrv != nil {
+		return "", fmt.Errorf("metrics server already running")
+	}
+
+	// Handle ":port" or "host:port" or just ":0"
+	if addr == "" {
+		addr = ":9090"
+	} else if len(addr) > 0 && addr[0] == ':' {
+		// keep as is
+	}
+
+	lis, err := net.Listen("tcp", addr)
+	if err != nil {
+		return "", fmt.Errorf("listen: %w", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhttp.HandlerFor(Registry, promhttp.HandlerOpts{}))
+
+	legacySrv = &http.Server{Handler: mux}
+
+	go func() {
+		if err := legacySrv.Serve(lis); err != nil && err != http.ErrServerClosed {
+			// In production, we might want to log this
+		}
+	}()
+
+	return lis.Addr().String(), nil
+}
+
+// Stop shuts down the metrics server.
+func Stop(ctx context.Context) error {
+	legacySrvMu.Lock()
+	defer legacySrvMu.Unlock()
+
+	if legacySrv == nil {
+		return nil
+	}
+
+	err := legacySrv.Shutdown(ctx)
+	legacySrv = nil
+	return err
 }

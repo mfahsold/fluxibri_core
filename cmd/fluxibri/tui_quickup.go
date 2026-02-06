@@ -793,11 +793,12 @@ func (m quickUpModel) View() string {
 		var timing string
 		// Add timing information if step has started
 		if !st.startTime.IsZero() {
-			if st.status == stepDone || st.status == stepError {
+			switch st.status {
+			case stepDone, stepError:
 				// Show duration for completed steps
 				duration := st.endTime.Sub(st.startTime).Round(time.Second)
 				timing = fmt.Sprintf(" (%s)", duration)
-			} else if st.status == stepRunning {
+			case stepRunning:
 				// Show elapsed time for running step
 				elapsed := time.Since(st.startTime).Round(time.Second)
 				timing = fmt.Sprintf(" (%s elapsed)", elapsed)

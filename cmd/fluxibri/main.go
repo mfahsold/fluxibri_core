@@ -97,29 +97,6 @@ type rtFunc func(*http.Request) (*http.Response, error)
 
 func (f rtFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if s := strings.TrimSpace(v); s != "" {
-			return s
-		}
-	}
-	return ""
-}
-
-func resolvePath(p string) string {
-	if strings.TrimSpace(p) == "" {
-		return ""
-	}
-	expanded := os.ExpandEnv(p)
-	if filepath.IsAbs(expanded) {
-		return expanded
-	}
-	if abs, err := filepath.Abs(expanded); err == nil {
-		return abs
-	}
-	return expanded
-}
-
 type proc struct {
 	cmd     *exec.Cmd
 	name    string
@@ -267,9 +244,6 @@ func detectRetrieverPortFromCompose() (int, bool) {
 
 // detectOrchestratorPortFromCompose returns the published host port for
 // orchestrator->9000 if available.
-func detectOrchestratorPortFromCompose() (int, bool) {
-	return detectComposePort("orchestrator", 9000)
-}
 
 func composeMissingHint() {
 	composeMissingHintOnce.Do(func() {
@@ -440,29 +414,6 @@ func getFloatEnv(key string, def float64) float64 {
 	return config.GetFloatWithFallback(key, def)
 }
 
-// logBootBar prints a simple green boot progress bar to the console logs.
-// Cosmetic aid to visualize dev-up progress.
-func logBootBar(step string, idx, total int) {
-	if total <= 0 {
-		total = 1
-	}
-	if idx < 0 {
-		idx = 0
-	}
-	if idx > total {
-		idx = total
-	}
-	filled := idx * 20 / total
-	if filled < 0 {
-		filled = 0
-	}
-	if filled > 20 {
-		filled = 20
-	}
-	bar := strings.Repeat("#", filled) + strings.Repeat("-", 20-filled)
-	logging.Logger.Sugar().Infof("[dev-up] \x1b[32m[%s]\x1b[0m %s (%d/%d)", bar, step, idx, total)
-}
-
 func ensureModelCache() error {
 	dir := config.ModelCacheDir()
 	return os.MkdirAll(dir, 0o755)
@@ -489,39 +440,6 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 	return args, nil
 }
 
-// ensureLocalRedisConf rewrites the provided Redis config so that the 'dir'
-// points to the specified dataDir. This avoids using '/data' from the Docker
-// config when running bare-metal. Returns the path to the rewritten config.
-func ensureLocalRedisConf(conf, dataDir string) (string, error) {
-	b, err := os.ReadFile(conf)
-	if err != nil {
-		return "", err
-	}
-	lines := strings.Split(string(b), "\n")
-	out := make([]string, 0, len(lines))
-	replaced := false
-	for _, ln := range lines {
-		t := strings.TrimSpace(ln)
-		if strings.HasPrefix(t, "dir ") {
-			out = append(out, "dir "+dataDir)
-			replaced = true
-			continue
-		}
-		out = append(out, ln)
-	}
-	if !replaced {
-		out = append(out, "dir "+dataDir)
-	}
-	if err := os.MkdirAll("redis_data", 0o755); err != nil {
-		return "", err
-	}
-	outPath := filepath.Join("redis_data", "redis_local.conf")
-	if err := os.WriteFile(outPath, []byte(strings.Join(out, "\n")), 0o644); err != nil {
-		return "", err
-	}
-	return outPath, nil
-}
-
 func buildDockerRedisArgs(port int) []string {
 	name := config.RedisContainerName()
 	args := []string{"docker", "run", "--name", name, "-d"}
@@ -542,13 +460,6 @@ func buildDockerRedisArgs(port int) []string {
 		"grep -v '^bind 127\\.0\\.0\\.1' /redis.conf | grep -v '^bind ::1' > /tmp/redis.conf && echo 'bind 0.0.0.0' >> /tmp/redis.conf && if [ -n \"$REDIS_PASSWORD\" ]; then echo \"requirepass $REDIS_PASSWORD\" >> /tmp/redis.conf; fi; redis-stack-server /tmp/redis.conf",
 	)
 	return args
-}
-
-func startRedisContainer(port int) (*proc, error) {
-	name := config.RedisContainerName()
-	_ = exec.Command("docker", "rm", "-f", name).Run()
-	args := buildDockerRedisArgs(port)
-	return startProcess(execCommand(args[0], args[1:]...))
 }
 
 func processAlive(cmd *exec.Cmd) bool {
@@ -1090,13 +1001,6 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 	}
 }
 
-func ternary(ok bool, a, b string) string {
-	if ok {
-		return a
-	}
-	return b
-}
-
 func applyEnergyMode(mode string) {
 	profile := energy.ParseProfile(mode)
 	if profile.Mode == energy.Unknown {
@@ -1245,211 +1149,12 @@ func printQuickUpSuccess(role string) {
 	fmt.Println()
 }
 
-// runAPIServer starts the OpenAI-compatible bridge and waits for termination.
-func runAPIServer() error {
-	p, err := startGoProcess("./cmd/api_server", nil, false)
-	if err != nil {
-		return err
-	}
-	port := config.GetStringWithFallback("API_PORT", "8100")
-	if err := waitForPort("localhost:"+port, 10*time.Second); err != nil {
-		stopProcess(p)
-		return err
-	}
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	<-sig
-	stopProcess(p)
-	return nil
-}
-
 func askYes(prompt string) bool {
 	fmt.Fprint(os.Stderr, prompt)
 	r := bufio.NewReader(os.Stdin)
 	ans, _ := r.ReadString('\n')
 	ans = strings.ToLower(strings.TrimSpace(ans))
 	return ans == "y" || ans == "yes"
-}
-
-// startAskHUD subscribes to status-announce:<clientID>, extracts the job_id,
-// then subscribes to status:<job_id> and renders a compact HUD until ctx is
-// canceled or the job completes. Returns a stop function that waits for exit.
-type hudAnnounce struct {
-	JobID string
-	Node  string
-	Queue string
-}
-
-type streamOutcome struct {
-	text string
-	err  error
-}
-
-func startAskHUD(ctx context.Context, clientID string) (func(), <-chan hudAnnounce) {
-	metaCh := make(chan hudAnnounce, 1)
-	if strings.TrimSpace(clientID) == "" {
-		close(metaCh)
-		return func() {}, metaCh
-	}
-	if err := config.LoadAll(); err != nil {
-		close(metaCh)
-		return func() {}, metaCh
-	}
-	rdb := redis.NewClient(&redis.Options{
-		Addr:        config.RedisAddr(),
-		Password:    config.RedisPassword(),
-		PoolSize:    config.RedisPoolSize(),
-		PoolTimeout: config.RedisPoolTimeout(),
-	})
-	pingCtx, cancelPing := context.WithTimeout(ctx, 750*time.Millisecond)
-	if err := rdb.Ping(pingCtx).Err(); err != nil {
-		cancelPing()
-		fmt.Fprintf(os.Stderr, "[ask] HUD disabled — Redis %s unreachable (%v). Ensure REDIS_PORT in .env.local matches your running stack.\n", config.RedisAddr(), err)
-		_ = rdb.Close()
-		close(metaCh)
-		return func() {}, metaCh
-	}
-	cancelPing()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		defer rdb.Close()
-		defer close(metaCh)
-		annCh := rdb.Subscribe(ctx, "status-announce:"+clientID)
-		// wait for subscription
-		if _, err := annCh.Receive(ctx); err != nil {
-			fmt.Fprintf(os.Stderr, "[ask] HUD subscription failed: %v\n", err)
-			return
-		}
-		var jobID string
-		var targetNode, targetQueue string
-		for msg := range annCh.Channel() {
-			payload := strings.TrimSpace(msg.Payload)
-			if payload == "" {
-				continue
-			}
-			var m map[string]any
-			if json.Unmarshal([]byte(payload), &m) != nil {
-				continue
-			}
-			if id, ok := m["job_id"].(string); ok && strings.TrimSpace(id) != "" {
-				jobID = strings.TrimSpace(id)
-			}
-			if node, ok := m["node"].(string); ok {
-				targetNode = strings.TrimSpace(node)
-			}
-			if q, ok := m["queue"].(string); ok {
-				targetQueue = strings.TrimSpace(q)
-			}
-			if jobID != "" {
-				break
-			}
-		}
-		if jobID == "" || ctx.Err() != nil {
-			return
-		}
-		select {
-		case metaCh <- hudAnnounce{JobID: jobID, Node: targetNode, Queue: targetQueue}:
-		default:
-			return
-		}
-		notice := "[ask] job:" + jobID
-		if targetNode != "" {
-			notice += " node:" + targetNode
-		}
-		if targetQueue != "" {
-			notice += " queue:" + targetQueue
-		}
-		fmt.Fprintln(os.Stderr, notice)
-		hud := commands.NewStatusHUD(jobID, term.IsTerminal(int(os.Stdout.Fd())), os.Stderr)
-		sub := rdb.Subscribe(ctx, "status:"+jobID)
-		if _, err := sub.Receive(ctx); err != nil {
-			fmt.Fprintf(os.Stderr, "[ask] HUD stream subscription failed: %v\n", err)
-			_ = sub.Close()
-			return
-		}
-		ch := sub.Channel()
-		for {
-			select {
-			case <-ctx.Done():
-				_ = sub.Close()
-				return
-			case msg, ok := <-ch:
-				if !ok {
-					_ = sub.Close()
-					return
-				}
-				ev, err := commands.DecodeStatusPayload(strings.TrimSpace(msg.Payload))
-				if err != nil {
-					continue
-				}
-				if !hud.HandleEvent(ev) {
-					_ = sub.Close()
-					return
-				}
-			}
-		}
-	}()
-	return func() { <-done }, metaCh
-}
-
-func startTokenStream(ctx context.Context, metaCh <-chan hudAnnounce) <-chan streamOutcome {
-	out := make(chan streamOutcome, 1)
-	if metaCh == nil {
-		close(out)
-		return out
-	}
-	go func() {
-		defer close(out)
-		meta, ok := <-metaCh
-		if !ok || strings.TrimSpace(meta.JobID) == "" {
-			return
-		}
-		if err := config.LoadAll(); err != nil {
-			out <- streamOutcome{err: err}
-			return
-		}
-		rdb := redis.NewClient(&redis.Options{
-			Addr:        config.RedisAddr(),
-			Password:    config.RedisPassword(),
-			PoolSize:    config.RedisPoolSize(),
-			PoolTimeout: config.RedisPoolTimeout(),
-		})
-		defer rdb.Close()
-
-		sub := rdb.Subscribe(ctx, "stream:"+meta.JobID)
-		if _, err := sub.Receive(ctx); err != nil {
-			out <- streamOutcome{err: err}
-			_ = sub.Close()
-			return
-		}
-		ch := sub.Channel()
-		var builder strings.Builder
-		for {
-			select {
-			case <-ctx.Done():
-				_ = sub.Close()
-				if ctx.Err() != context.Canceled {
-					out <- streamOutcome{text: builder.String(), err: ctx.Err()}
-				} else {
-					out <- streamOutcome{text: builder.String(), err: context.Canceled}
-				}
-				return
-			case msg, ok := <-ch:
-				if !ok {
-					out <- streamOutcome{text: builder.String()}
-					return
-				}
-				payload := msg.Payload
-				if payload == "" {
-					continue
-				}
-				builder.WriteString(payload)
-				fmt.Print(payload)
-			}
-		}
-	}()
-	return out
 }
 
 func fileExists(p string) bool {
@@ -1653,17 +1358,6 @@ func missingStackImages(registry, tag string) []string {
 		}
 	}
 	return missing
-}
-
-func downloadGoModules() error {
-	goBin, err := exec.LookPath(config.GoBinary())
-	if err != nil {
-		return fmt.Errorf("%s not found in PATH: %w", config.GoBinary(), err)
-	}
-	cmd := execCommand(goBin, "mod", "download")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
 }
 
 func runInstall(autoYes, verbose bool) (err error) {

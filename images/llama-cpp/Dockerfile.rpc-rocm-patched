@@ -46,43 +46,16 @@ RUN sed -i 's/{{0.0f, 0.0f}}/{{0, 0}}/g' ggml/src/ggml-cuda/mma.cuh || true
 # =============================================================================
 # PATCH 1: RPC Graceful Error Handling
 # =============================================================================
-RUN cat > /tmp/apply_rpc_patch.py << 'PYSCRIPT'
-import re
-import sys
-import os
+COPY patches/apply_rpc_patch.py /tmp/apply_rpc_patch.py
+RUN python3 /tmp/apply_rpc_patch.py && rm /tmp/apply_rpc_patch.py && \
+    echo "✓ RPC graceful error handling patch applied"
 
-filepath = 'ggml/src/ggml-rpc/ggml-rpc.cpp'
-if not os.path.exists(filepath):
-    # Try alternate path for newer versions
-    filepath = 'src/ggml-rpc.cpp'
-
-if not os.path.exists(filepath):
-    print("ERROR: Could not find ggml-rpc.cpp")
-    sys.exit(0) # Continue without patch if not found to avoid build failure
-
-with open(filepath, 'r') as f:
-    lines = f.readlines()
-
-new_macros = '''
-#define RPC_CHECK_VOID(x) if (!(x)) { return; }
-#define RPC_CHECK_BOOL(x) if (!(x)) { return false; }
-#define RPC_CHECK_STATUS(x) if (!(x)) { return GGML_STATUS_FAILED; }
-#define RPC_CHECK_PTR(x) if (!(x)) { return nullptr; }
-#define RPC_CHECK_SIZE(x, default_val) if (!(x)) { return default_val; }
-#define RPC_CHECK_UINT(x, default_val) if (!(x)) { return default_val; }
-#define RPC_CHECK_OUTPARAM(x, cleanup_code) if (!(x)) { cleanup_code; return; }
-'''
-
-for i, line in enumerate(lines):
-    if '#define RPC_STATUS_ASSERT(x)' in line:
-        lines[i] = line + new_macros
-        break
-
-with open(filepath, 'w') as f:
-    f.writelines(lines)
-print("Applied RPC Check Macros")
-PYSCRIPT
-RUN python3 /tmp/apply_rpc_patch.py
+# =============================================================================
+# PATCH 2: Cross-Endpoint Buffer Validation
+# =============================================================================
+COPY patches/apply_cross_endpoint_patch.py /tmp/apply_cross_endpoint_patch.py
+RUN python3 /tmp/apply_cross_endpoint_patch.py && rm /tmp/apply_cross_endpoint_patch.py && \
+    echo "✓ Cross-endpoint buffer validation patch applied"
 
 # Build with ROCm/HIP + RPC support
 # Targets common AMD GPU architectures
