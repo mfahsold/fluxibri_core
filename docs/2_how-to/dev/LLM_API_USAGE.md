@@ -11,7 +11,7 @@ Fluxibri serves models across three distinct functional tiers:
 | Tier | Service | Model Class | Best For... | Energy Profile |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | `llama-box-api-eco` | Small (0.5B) | Fast classification, simple logic, low power | Very Low |
-| **Performance** | `llama-box-api-performance` | Medium (7B-VL) | Vision tasks, standard reasoning, GPU speed | Medium |
+| **Performance** | `llama-box-api-performance` | Vision (2B-VL) | Vision tasks, standard reasoning, GPU speed | Medium |
 | **Distributed** | `llama-box-api-distributed` | Large (32B) | Deep reasoning, sharded inference, complex tasks | High |
 
 ## Architecture Overview
@@ -19,7 +19,7 @@ Fluxibri serves models across three distinct functional tiers:
 The LLM stack uses **llama-box** (llama.cpp server) in a heterogeneous configuration:
 
 - **Eco (Single-Node CPU)**: Optimized for 24/7 background tasks on CPU nodes.
-- **Performance (GPU Offload)**: Leverages Vision Transformers (VL) and GPU acceleration.
+- **Performance (GPU Offload)**: Leverages **Qwen2-VL-2B** for Vision-Language tasks (Image/Video analysis) on Jetson.
 - **Distributed (RPC-Based)**: Shards heavy weights (32B) across the entire cluster using RPC workers.
 
 ## Model Selection (DRY)
@@ -79,23 +79,48 @@ PORT_DIST=$(kubectl get svc -n llama-box-system llama-box-api-distributed -o jso
 
 ### Performance Tier (Multimodal/Vision)
 
-The Performance tier supports the OpenAI-compatible vision format:
+The Performance tier (Qwen2-VL-2B) supports OpenAI-compatible vision requests.
+
+**Image Analysis:**
 
 ```bash
 curl -s $LLM_API_PERF/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "<model-id>",
+    "model": "qwen2-vl-2b-instruct",
     "messages": [
       {
         "role": "user",
         "content": [
           {"type": "text", "text": "What is in this image?"},
-          {"type": "image_url", "image_url": {"url": "https://example.com/status.jpg"}}
+          {"type": "image_url", "image_url": {"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg"}}
         ]
       }
     ]
   }'
+```
+
+**Video Analysis (Frame Extraction Strategy):**
+
+Qwen2-VL supports video understanding by processing a sequence of frames.
+
+1.  **Extract Frames**: Use `ffmpeg` to sample keyframes (e.g., 1 frame per second).
+2.  **Send as Image Sequence**: Pass the frames as multiple `image_url` items in the content array.
+
+```bash
+# 1. Extract frames (example)
+ffmpeg -i input.mp4 -vf "fps=1,scale=320:-1" -q:v 2 frames/out_%03d.jpg
+
+# 2. Construct Payload (Conceptual)
+# {
+#   "role": "user",
+#   "content": [
+#     {"type": "text", "text": "Describe the events in this video."},
+#     {"type": "image_url", "image_url": "data:image/jpeg;base64,...(frame1)..."},
+#     {"type": "image_url", "image_url": "data:image/jpeg;base64,...(frame2)..."},
+#     ...
+#   ]
+# }
 ```
 
 ### Distributed Tier (System-Level Reasoner)

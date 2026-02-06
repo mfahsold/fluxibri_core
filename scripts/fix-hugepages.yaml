@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fix-hugepages-jetson
+  namespace: default
+spec:
+  nodeName: codeaijetson-desktop
+  restartPolicy: Never
+  hostPID: true
+  hostNetwork: true
+  containers:
+  - name: sysctl
+    image: busybox
+    securityContext:
+      privileged: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 10Mi
+    command: ["sh", "-c", "echo 0 > /proc/sys/vm/nr_hugepages && echo 'Disabled hugepages' && sleep 10"]
