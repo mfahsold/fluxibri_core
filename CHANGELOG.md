@@ -14,6 +14,19 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.5.2] - 2026-02-07 — Inference Stability & Resource Optimization
+
+### Changed
+
+- **Model Standardization**: Finalized migration to Qwen2-VL-2B-Instruct for the Performance tier, resolving model search drift and registry inconsistencies (Issue #3341).
+- **Resource Optimization**: Reduced cluster-wide HugePages allocation to 512 MiB to reclaim 1.5 GiB of regular RAM for GPU inference on memory-constrained Jetson nodes.
+- **Cluster Load Balancing**: Offloaded memory-intensive secondary services (`redis`, `mcp-searxng`) from Jetson GPU nodes to standard worker nodes.
+
+### Fixed
+
+- **KEDA Scaling**: Restored Prometheus connectivity for KEDA scalers by correcting Service URLs and updating `NetworkPolicy` selectors in the `monitoring` namespace.
+- **Inference Stability**: Resolved `cudaMalloc` OOM crashes on Orin Nano by optimizing host memory headroom and tuning `llama-server` parameters.
+
 ## [2.5.1] - 2026-02-06 — Codebase Cleanup & Modernization
 
 ### Changed

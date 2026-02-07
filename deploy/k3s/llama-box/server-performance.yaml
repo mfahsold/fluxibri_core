@@ -57,23 +57,25 @@ spec:
           limits:
             cpu: "500m"
             memory: "512Mi"
-      - name: download-mmproj
-        image: docker.io/library/alpine:3.19
-        command: ["/bin/sh", "/scripts/download-model.sh", "performance-v2-mmproj", "/models"]
-        volumeMounts:
-        - name: models
-          mountPath: /models
-        - name: model-scripts
-          mountPath: /scripts
-        - name: model-config
-          mountPath: /etc/config/models
-        resources:
-          requests:
-            cpu: "100m"
-            memory: "128Mi"
-          limits:
-            cpu: "500m"
-            memory: "512Mi"
+      # Note: Vision (mmproj) disabled temporarily due to binary loading issues in b7921
+      # Note: Vision (mmproj) disabled temporarily due to binary loading issues in b7921
+      # - name: download-mmproj
+      #   image: docker.io/library/alpine:3.19
+      #   command: ["/bin/sh", "/scripts/download-model.sh", "performance-v2-mmproj", "/models"]
+      #   volumeMounts:
+      #   - name: models
+      #     mountPath: /models
+      #   - name: model-scripts
+      #     mountPath: /scripts
+      #   - name: model-config
+      #     mountPath: /etc/config/models
+      #   resources:
+      #     requests:
+      #       cpu: "100m"
+      #       memory: "128Mi"
+      #     limits:
+      #       cpu: "500m"
+      #       memory: "512Mi"
 
       containers:
       - name: llama-server
@@ -99,20 +101,17 @@ spec:
         - "/models/Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
         - "--ctx-size"
         - "2048"
-        - "--mmproj"
-        - "/models/mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
         - "--batch-size"
         - "256"
         - "--ubatch-size"
         - "64"
         - "--n-gpu-layers"
-        - "0"
+        - "28"
         - "--jinja"
         - "--flash-attn"
         - "on"
         - "--threads"
         - "4"
-        - "--verbose"
         - "--no-warmup"
         ports:
         - containerPort: 8080
@@ -121,8 +120,8 @@ spec:
             cpu: "2"
             memory: "4Gi"
           limits:
-            cpu: "4"
-            memory: "7Gi"
+            cpu: "8"
+            memory: "10Gi"
         securityContext:
           privileged: true
           runAsUser: 0

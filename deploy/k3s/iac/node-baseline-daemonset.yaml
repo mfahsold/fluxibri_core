@@ -182,8 +182,8 @@ spec:
             run_host "echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null 2>&1" || true
             
             # Memory & VM
-            echo "[INFO] Enabling 1024 HugePages (2Mi)..."
-            run_host "sysctl -w vm.nr_hugepages=1024" || true
+            echo "[INFO] Enabling 256 HugePages (2Mi)..."
+            run_host "sysctl -w vm.nr_hugepages=256" || true
             run_host "sysctl -w vm.swappiness=1" || true
             run_host "sysctl -w vm.vfs_cache_pressure=50" || true
             run_host "sysctl -w vm.dirty_ratio=10" || true
