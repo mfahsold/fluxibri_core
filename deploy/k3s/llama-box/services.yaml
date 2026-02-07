@@ -22,7 +22,7 @@ spec:
     name: http
 
 ---
-# Performance Tier (7B-VL, GPU)
+# Performance Tier (2B-VL, GPU)
 apiVersion: v1
 kind: Service
 metadata:

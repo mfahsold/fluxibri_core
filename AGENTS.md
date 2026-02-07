@@ -1,11 +1,11 @@
  ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-01-27
-version: "2.4.2"
+updated: 2026-02-07
+version: "2.5.1"
  ---
 
-Fluxibri Agent Guidelines v2.4.2
+Fluxibri Agent Guidelines v2.5.1
 =================================
 
 > **The Red Thread:** Fluxibri documentation follows a strict "Single Source of Truth" pattern. Start at the root [README.md](README.md) for the high-level vision, then proceed here for architecture, and finally to [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for execution.
@@ -49,7 +49,7 @@ Build an optimized local cluster for AI inference and applications with:
 
 * **llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7921`)
 * **Claude CLI Integration** - Official Anthropic CLI natively hijacking via Nginx/LiteLLM.
-* **Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (7B), `heavy` (Distributed).
+* **Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (2B-VL), `heavy` (Distributed).
 * **Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
 * See `deploy/k3s/llama-box/MIGRATION.md` for details
 
@@ -334,7 +334,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
  - **Status:** ✅ **ACTIVE** - Multi-tier model serving architecture implemented
  - **Architecture:**
  - `llama-box-server-eco` (Deployment) - 0.5B CPU logic (Low Power)
- - `llama-box-server-performance` (Deployment) - 7B-VL Vision model (GPU Speed)
+ - `llama-box-server-performance` (Deployment) - 2B-VL Vision model (GPU Speed)
  - `llama-box-server-distributed` (Deployment) - 32B RPC Coordinator (High Reasoning)
  - `llama-box-worker` (DaemonSet) - RPC Workers for the Distributed tier
  - **Available Manifests:** `deploy/k3s/llama-box/`
@@ -439,7 +439,7 @@ Run `claude-cluster` (alias) to start a session. Use the `/model` command inside
 
 | CLI Model ID | Physical Backend (Together AI / Local) | Tier | Description |
 | :--- | :--- | :--- | :--- |
-| `claude-3-5-sonnet-20241022` | **Local 7B** (llama-box) | Performance | Standard coding model. |
+| `claude-3-5-sonnet-20241022` | **Local 2B-VL** (llama-box) | Performance | Standard coding model. |
 | `claude-3-opus-20240229` | **RPC Sharded** (Cluster) | Distributed | Flagship intelligence. |
 | `claude-3-haiku-20240307` | **Local 0.5B** (llama-box) | Eco | Fast verification (Low Power). |
 | `claude-cloud-kimi-k2` | **Kimi-K2-Thinking** (Together) | Research | Deep reasoning & long context. |

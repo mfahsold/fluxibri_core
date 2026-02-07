@@ -4,16 +4,41 @@ metadata:
   name: montage-ai-config
   namespace: montage-ai
 data:
-  CGPU_ENABLED: "true"
-  CGPU_HOST: cgpu-server
-  CGPU_PORT: "8080"
-  CUT_STYLE: dynamic
-  ENHANCE: "false"
-  # Point to llama-box coordinator
+  # === Redis Configuration ===
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+
+  # === Queue Configuration (Consolidated to 'default') ===
+  WORKER_QUEUES: "default"
+  QUEUE_DEFAULT_NAME: "default"
+  QUEUE_HEAVY_NAME: "default"
+
+  # === LLM / AI Configuration ===
   OPENAI_API_BASE: "http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1"
   OLLAMA_HOST: "http://llama-box-api.llama-box-system.svc.cluster.local:8080"
-  PREVIEW_MAX_FILES: "50"
-  PREVIEW_MAX_INPUT_SIZE_MB: "10000"
+  LLM_TIMEOUT_SECONDS: "120"
+
+  # === Cloud GPU (cgpu) Configuration ===
+  CGPU_ENABLED: "true"
+  CGPU_HOST: "cgpu-server"
+  CGPU_PORT: "8080"
+
+  # === Processing / Quality Settings ===
+  CUT_STYLE: "dynamic"
+  ENHANCE: "false"
   STABILIZE: "false"
   UPSCALE: "false"
-  LLM_TIMEOUT_SECONDS: "120"
+  FFMPEG_HWACCEL: "auto"
+  PREVIEW_MAX_FILES: "50"
+  PREVIEW_MAX_INPUT_SIZE_MB: "10000"
+
+  # === Cluster / Path Configuration ===
+  CLUSTER_MODE: "true"
+  CLUSTER_PARALLELISM: "2"
+  CLUSTER_RENDER_TIER: "xlarge"
+  CLUSTER_TOLERATE_GPU: "true"
+  CLUSTER_USE_JOBSET: "true"
+  MONTAGE_CLUSTER_MODE: "k8s"
+  PROXY_CACHE_DIR: "/data/output/proxy_cache"
+  SCENE_CACHE_DIR: "/data/output/scene_cache"
+  SCENE_DETECT_TIER: "medium"

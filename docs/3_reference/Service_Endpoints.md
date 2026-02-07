@@ -1,7 +1,7 @@
 ---
 title: "Service Endpoints Reference"
 summary: "Canonical service endpoints and configuration constants for Fluxibri cluster"
-updated: 2026-01-20
+updated: 2026-02-07
 ---
 
 # Service Endpoints Reference
@@ -74,7 +74,7 @@ curl -v http://mcp-memory.default.svc.cluster.local/sse
 | Tier | Internal DNS | NodePort | Description |
 | :--- | :--- | :--- | :--- |
 | **Eco** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | `:30081` | 0.5B CPU Model (Logic/Veris) |
-| **Perf** | `llama-box-api-performance.llama-box-system.svc.cluster.local:8080` | `:30082` | 7B-VL Vision Model (Interactive) |
+| **Perf** | `llama-box-api-performance.llama-box-system.svc.cluster.local:8080` | `:30082` | 2B-VL Vision Model (Interactive) |
 | **Dist** | `llama-box-api-distributed.llama-box-system.svc.cluster.local:8080` | `:30083` | 32B Reasoning Model (Research) |
 | **Memory** | `mcp-memory.default.svc.cluster.local/sse` | - | MCP server (SSE transport) |
 | **Workflow** | `n8n.llama-box-system.svc.cluster.local:5678` | - | n8n automation hub |

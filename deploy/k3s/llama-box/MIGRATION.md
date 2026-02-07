@@ -13,7 +13,7 @@ This document describes the strategic migration of the Fluxibri project from **E
 | **`litellm`** | **Unified Proxy** | Router | **Entry point for all apps (Port 4000)** |
 | `fluxibri-big` | Distributed | RPC | Qwen 2.5 32B (High Reasoning) |
 | `fluxibri-model` | Default | RPC | Standard Routing (backward compat) |
-| `fluxibri-small` | Performance | Single-Node | 7B-VL Vision Model (GPU) |
+| `fluxibri-small` | Performance | Single-Node | 2B-VL Vision Model (GPU) |
 | `fluxibri-micro` | Eco | Single-Node | 0.5B energiesparendes Modell (CPU) |
 
 **Legacy Support**: `llama-box-api` (Service) remains as a default pointer to the Distributed tier for backward compatibility.

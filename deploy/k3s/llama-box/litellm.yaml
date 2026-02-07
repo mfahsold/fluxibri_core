@@ -58,7 +58,7 @@ data:
         model_info:
           supports_function_calling: true
           supports_streaming: true
-          supports_vision: true
+          supports_vision: false # Temporarily disabled on Orin Nano (Feb 2026)
       - model_name: heavy
         litellm_params:
           model: openai/qwen2.5 #Shim instead of openai/custom-model-heavy
@@ -108,6 +108,8 @@ data:
 
     router_settings:
       routing_strategy: simple-shuffle
+      enable_health_checks: true
+      health_check_interval: 30
 
     mcp_servers:
       fluxibri_memory:

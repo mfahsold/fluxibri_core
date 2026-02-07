@@ -66,7 +66,7 @@ This plan defines the methodology for quantifying the performance and energy eff
 
 - Use a standard prompt (e.g., "Explain Fluxibri architecture") on all 3 tiers:
   - **Eco (0.5B)**: Single-node CPU performance.
-  - **Performance (7B-VL)**: Single-node GPU throughput.
+  - **Performance (2B-VL)**: Single-node GPU throughput.
   - **Distributed (32B)**: Multi-node RPC reasoning performance.
 
 ### Phase 5: Synthesis & Reporting

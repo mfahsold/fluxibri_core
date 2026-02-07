@@ -44,19 +44,17 @@ spec:
                   app.kubernetes.io/name: montage-ai
                   app.kubernetes.io/component: web-ui
         nodeAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-          - weight: 100
-            preference:
-              matchExpressions:
-              - key: gpu
-                operator: In
-                values: [nvidia-orin]
-          # Also avoid control plane (required)
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
             - matchExpressions:
               - key: node-role.kubernetes.io/control-plane
                 operator: DoesNotExist
+              - key: kubernetes.io/arch
+                operator: In
+                values:
+                - amd64
+                - arm64
+          preferredDuringSchedulingIgnoredDuringExecution:
       nodeSelector:
         # Allow both architectures as image is multi-arch
         # kubernetes.io/arch: amd64
@@ -128,6 +126,9 @@ spec:
         # Default style
         - name: CUT_STYLE
           value: "dynamic"
+        envFrom:
+        - configMapRef:
+            name: montage-ai-config
         volumeMounts:
         - name: dev-dri
           mountPath: /dev/dri

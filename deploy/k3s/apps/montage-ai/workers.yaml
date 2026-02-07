@@ -1,0 +1,162 @@
+---
+# Montage-AI Worker Deployment (Single Queue)
+# Handles all tasks from redis queue 'default'
+# Autoscale via KEDA ScaledObject
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: montage-ai-worker
+  namespace: montage-ai
+  labels:
+    app.kubernetes.io/name: montage-ai
+    app.kubernetes.io/component: worker
+spec:
+  # replicas managed by KEDA
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: montage-ai
+      app.kubernetes.io/component: worker
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: montage-ai
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: montage-ai-cluster
+      priorityClassName: montage-ai-batch
+      # Architecture Affinity (Multi-arch support enabled)
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
+              - key: kubernetes.io/arch
+                operator: In
+                values:
+                - amd64
+                - arm64
+      # Tolerations for GPU nodes (allow workers to run anywhere)
+      tolerations:
+      - key: gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      - key: amd.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      initContainers:
+      - name: cgpu-credentials-init
+        image: montage-ai
+        imagePullPolicy: IfNotPresent
+        command:
+        - /bin/bash
+        - -c
+        - |
+          mkdir -p /cgpu/state
+          if [ -f /cgpu-secrets/config.json ]; then
+            cp /cgpu-secrets/config.json /cgpu/config.json
+          fi
+          if [ -f /cgpu-secrets/session.json ]; then
+            cp /cgpu-secrets/session.json /cgpu/state/session.json
+          fi
+        volumeMounts:
+        - mountPath: /cgpu
+          name: cgpu-config
+        - mountPath: /cgpu-secrets
+          name: cgpu-secrets
+          readOnly: true
+      containers:
+      - name: worker
+        image: montage-ai
+        imagePullPolicy: IfNotPresent
+        command: ["python", "-m", "montage_ai.worker"]
+        env:
+        - name: WORKER_QUEUES
+          value: "default"
+        - name: QUEUE_HEAVY_NAME
+          value: "default"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: LOG_LEVEL
+          value: "INFO"
+        envFrom:
+        - configMapRef:
+            name: montage-ai-config
+        resources:
+          # Heterogeneous cluster: start small, limit large for single worker
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "4"
+            memory: "8Gi"
+        volumeMounts:
+        - mountPath: /data/input
+          name: data-input
+        - mountPath: /data/output
+          name: data-output
+        - mountPath: /data/music
+          name: data-music
+        - mountPath: /data/assets
+          name: data-assets
+        - mountPath: /data/cache
+          name: data-input
+          subPath: cache
+        - mountPath: /tmp/segments
+          name: tmp-segments
+        - mountPath: /home/montage/.config/cgpu
+          name: cgpu-config
+      volumes:
+      - name: data-input
+        persistentVolumeClaim:
+          claimName: montage-ai-input-nfs
+      - name: data-output
+        persistentVolumeClaim:
+          claimName: montage-ai-output-nfs
+      - name: data-music
+        persistentVolumeClaim:
+          claimName: montage-ai-music-nfs
+      - name: data-assets
+        persistentVolumeClaim:
+          claimName: montage-ai-assets-nfs
+      - emptyDir:
+          sizeLimit: 20Gi
+        name: tmp-segments
+      - emptyDir: {}
+        name: cgpu-config
+      - name: cgpu-secrets
+        secret:
+          optional: true
+          secretName: cgpu-credentials
+          items:
+          - key: config.json
+            path: config.json
+          - key: session.json
+            path: session.json
+---
+# KEDA ScaledObject for Montage-AI Single Worker Queue
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: montage-ai-worker-scaledobject
+  namespace: montage-ai
+  labels:
+    app.kubernetes.io/name: montage-ai
+    app.kubernetes.io/component: worker
+spec:
+  scaleTargetRef:
+    name: montage-ai-worker
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  triggers:
+  - type: redis
+    metadata:
+      address: redis.montage-ai.svc.cluster.local:6379
+      listName: rq:queue:default
+      listLength: "10"

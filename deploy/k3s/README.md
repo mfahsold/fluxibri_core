@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri K3s Cluster - Infrastructure as Code"
-updated: 2026-01-19
+updated: 2026-02-07
 ---
 
 # Fluxibri K3s Cluster - Infrastructure as Code
@@ -56,7 +56,7 @@ Fundamental cluster services and infrastructure.
 The LLM inference stack (migrated from EXO to llama.cpp, January 2026).
 - **`litellm.yaml`**: Unified LiteLLM Proxy (Port 4000) - **ENTRY POINT**
 - **`server-eco.yaml`**: Eco Tier Deployment (0.5B CPU logic)
-- **`server-performance.yaml`**: Performance Tier Deployment (7B-VL Vision)
+- **`server-performance.yaml`**: Performance Tier Deployment (2B-VL Vision)
 - **`server-distributed.yaml`**: Distributed Tier Coordinator (32B High Reasoning)
 - **`worker.yaml`**: llama.cpp Worker DaemonSet (RPC tensor workers)
 - **`services.yaml`**: ClusterIP and NodePort services

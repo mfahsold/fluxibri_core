@@ -6,6 +6,7 @@ namespace: montage-ai
 resources:
   - namespace.yaml
   - deployment.yaml
+  - workers.yaml
   - pvc.yaml
   - configmap.yaml
   - render-job.yaml

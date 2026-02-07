@@ -179,8 +179,13 @@ build: build-only
 build-only:
 	go build -ldflags "-s -w" ./cmd/...
 
-precommit:
+precommit: check-perf-consistency
 	pre-commit run --files $(shell git ls-files)
+
+.PHONY: check-perf-consistency
+check-perf-consistency:
+	@echo "▶ check-perf-consistency"
+	@bash ./scripts/checks/check_perf_tier_consistency.sh
 
 .PHONY: kustomize-build-dev kustomize-build-prod kustomize-lint
 

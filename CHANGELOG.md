@@ -14,6 +14,18 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2.5.1] - 2026-02-06 — Codebase Cleanup & Modernization
+
+### Changed
+
+- **CLI Modernization**: Removed legacy TUI components (`tui_dashboard`) and unused dashboard widgets to streamline the `fluxibri` binary size and maintainability.
+- **Code Hygiene**: Resolved 30+ static analysis warnings including unused parameters, dead code paths, and deprecated `if-else` chains (refactored to `switch`).
+- **Dependencies**: Pruned unused dependencies via `go mod tidy` following the removal of legacy UI code.
+
+### Fixed
+
+- **Linter Compliance**: Addressed `staticcheck` and `revive` warnings across the `cmd/fluxibri` package for stricter Go 1.22+ compliance.
+
 ## [2.5.0] - 2026-02-04 — Adreno Restoration & Search Fixes
 
 ### Added

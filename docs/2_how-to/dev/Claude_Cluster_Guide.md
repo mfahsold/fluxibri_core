@@ -36,7 +36,7 @@ The environment is optimized for speed and simplicity. You can switch between mo
 # (Shows: eco, perf, heavy, cloud-k, cloud-m, cloud-k25)
 
 /model perf
-# (Switches to the Performance tier 7B model)
+# (Switches to the Performance tier 2B-VL model)
 ```
 
 ## 🔍 Model Discovery
@@ -54,7 +54,7 @@ curl http://claude.fluxibri.lan/v1/models | jq .
 | CLI ID | Tier | Description |
 | :--- | :--- | :--- |
 | `eco` | Eco | 0.5B - Lowest power, fast (CPU) |
-| `perf` | Performance | 7B-VL - Standard visual tier (GPU) |
+| `perf` | Performance | 2B-VL - Standard visual tier (GPU) |
 | `heavy` | Distributed | 32B+ - High reasoning (Distributed) |
 | `cloud-k` | Cloud | Kimi-K2-Thinking (Deep Reasoning) |
 | `cloud-m` | Cloud | Ministral-3-14B (Knowledge Dense) |

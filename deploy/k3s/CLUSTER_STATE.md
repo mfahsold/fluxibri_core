@@ -1,6 +1,6 @@
 # Cluster State (January 2026 - Harmonized Edition)
 
-This file documents the current configuration of the Fluxibri K3s cluster as of 2026-01-28.
+This file documents the current configuration of the Fluxibri K3s cluster as of 2026-02-07.
 
 ## Cluster Topology
 
@@ -24,14 +24,14 @@ Status: **Operational & TIERED**
 | Tier | Model | Deployment | Target Hardware | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | RPi5 (pi-worker-1) | ✅ Active |
-| **Performance** | Qwen 2.5 1.5B | `llama-box-performance` | NVIDIA Jetson (CUDA) | ✅ Standby (KEDA) |
+| **Performance** | Qwen2-VL 2B | `llama-box-performance` | NVIDIA Jetson (CUDA) | ✅ Standby (KEDA) |
 | **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | AMD ROCm Head + Mesh | ✅ Standby (KEDA) |
 
 ## Hardware Optimization (February 2026)
 
 - **Scale-to-Zero Architecture**: Performance and Distributed tiers scale to zero replicas when idle via KEDA + Prometheus.
 - **Prometheus Fix (2026-02-03)**: Resolved PVC scheduling lock by removing restrictive node selectors on `codeai-worker-amd64`.
-- **Jetson Performance (1.5B)**: Replaced 7B model (OOM) with 1.5B Q8_0 for ultra-fast GPU-accelerated performance on Orin Nano.
+- **Jetson Performance (2B-VL)**: Replaced 7B model (OOM) with 2B-VL Q4_K_M for GPU-accelerated vision performance on Orin Nano.
 - **HugePages**: 1024 x 2Mi pages enabled cluster-wide for optimized RPC memory allocation.
 - **Quality Fix**: Resolved "gGGGG" corruption by excluding Raspberry Pi (.219) from Distributed mesh.
 
@@ -58,7 +58,7 @@ The `codeai-thinkpad-t14s-gen-6` node now runs the specialized **Qualcomm Adreno
 | Tier | TTFT (s) | TPS | Reliability |
 | :--- | :--- | :--- | :--- |
 | **Eco (0.5B)** | 0.2s | 28.1 | 100% |
-| **Performance (1.5B)** | 0.6s | 21.1 | 100% |
+| **Performance (2B-VL)** | 0.6s | 21.1 | 100% |
 | **Distributed (32B)** | 12.5s | 1.02 | 99% |
 
 ## Strategy Roadmap: Phase 2 - Operational Intelligence

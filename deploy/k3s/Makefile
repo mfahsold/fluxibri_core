@@ -137,7 +137,7 @@ deploy-llama-eco: ## Deploy only the Eco tier (0.5B CPU)
 	@echo "${GREEN}Deploying llama-box Eco tier...${RESET}"
 	@$(KUBECTL) apply -k ./llama-box/ -f ./llama-box/server-eco.yaml -f ./llama-box/services.yaml
 
-deploy-llama-perf: ## Deploy only the Performance tier (7B-VL Vision)
+deploy-llama-perf: ## Deploy only the Performance tier (2B-VL Vision)
 	@echo "${GREEN}Deploying llama-box Performance tier...${RESET}"
 	@$(KUBECTL) apply -k ./llama-box/ -f ./llama-box/server-performance.yaml -f ./llama-box/services.yaml
 

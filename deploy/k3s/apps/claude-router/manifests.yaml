@@ -36,7 +36,7 @@ data:
         default_type application/json;
         return 200 '{"object":"list","data":[
           {"id":"eco","tier":"Eco","desc":"0.5B - Lowest power, fast (CPU)"},
-          {"id":"perf","tier":"Performance","desc":"7B-VL - Standard visual tier (GPU)"},
+          {"id":"perf","tier":"Performance","desc":"2B-VL - Standard visual tier (GPU)"},
           {"id":"heavy","tier":"Distributed","desc":"32B+ - High reasoning (Distributed)"},
           {"id":"cloud-k","tier":"Cloud","desc":"Kimi-K2-Thinking (Deep Reasoning)"},
           {"id":"cloud-m","tier":"Cloud","desc":"Ministral-3-14B (Knowledge Dense)"},
