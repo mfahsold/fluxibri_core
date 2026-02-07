@@ -37,10 +37,6 @@ data:
           api_key: "not-needed"
           parallel_tool_calls: false
           stream: true
-          # SOTA 2026: Patch for LiteLLM streaming tools
-          extra_body:
-            stream: true
-            parallel_tool_calls: false
         model_info:
           supports_function_calling: true
           supports_streaming: true
@@ -51,10 +47,6 @@ data:
           api_key: "not-needed"
           parallel_tool_calls: false
           stream: true
-          # SOTA 2026: Patch for LiteLLM streaming tools
-          extra_body:
-            stream: true
-            parallel_tool_calls: false
         model_info:
           supports_function_calling: true
           supports_streaming: true
