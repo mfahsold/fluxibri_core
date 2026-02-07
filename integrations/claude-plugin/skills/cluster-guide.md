@@ -17,7 +17,7 @@ Always use the `cluster-memory` tool for long-term project context.
 Depending on the task complexity and energy state, select the appropriate tier:
 
 - **Eco Tier (0.5B)**: Use for syntax checks, simple unit tests, and routine file listing.
-- **Performance Tier (7B-VL)**: Standard coding, refactoring, and vision-related tasks.
+- **Performance Tier (2B-VL)**: Standard coding, refactoring, and vision-related tasks.
 - **Distributed/Heavy Tier (32B+)**: Deep architectural reasoning, complex debugging, and multi-file analysis.
 
 ### 3. Sustainable AI Steering

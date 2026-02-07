@@ -66,11 +66,11 @@ JSON
 
 apk add --no-cache curl >/dev/null 2>&1
 
-# 1. ECO TIER (Jetson Orin - 1.5B)
-RUN_BENCH "Eco Tier (Jetson Orin)"   "http://llama-box-api-eco.llama-box-system:8080"   "qwen2.5-1.5b-instruct"   "List the first 10 prime numbers."   100
+# 1. ECO TIER (RPi5 - 0.5B)
+RUN_BENCH "Eco Tier (RPi5)"   "http://llama-box-api-eco.llama-box-system:8080"   "qwen2.5-0.5b-instruct"   "List the first 10 prime numbers."   100
 
-# 2. PERFORMANCE TIER (AMD 7900 XTX - 7B VL)
-RUN_BENCH "Performance Tier (AMD 7900 XTX)"   "http://llama-box-api-performance.llama-box-system:8080"   "performance"   "Describe the visual style of Cyberpunk 2077 in two sentences."   150
+# 2. PERFORMANCE TIER (Jetson Orin - 2B VL)
+RUN_BENCH "Performance Tier (Jetson Orin)"   "http://llama-box-api-performance.llama-box-system:8080"   "performance"   "Describe the visual style of Cyberpunk 2077 in two sentences."   150
 
 # 3. DISTRIBUTED TIER (Cluster RPC - 32B)
 RUN_BENCH "Distributed Tier (Cluster RPC)"   "http://llama-box-api-distributed.llama-box-system:8080"   "distributed"   "Explain the difference between TCP and UDP protocols."   200

@@ -7,21 +7,21 @@ metadata:
     app.kubernetes.io/component: model-registry
 data:
   # ===========================================================================
-  # Eco Tier: 1.5B Model (Jetson/Low Power)
+  # Eco Tier: 1.5B Model (Backup/Balanced)
   # ===========================================================================
   eco-v1: |
     MODEL_FILE="Qwen_Qwen2.5-1.5B-Instruct-GGUF_qwen2.5-1.5b-instruct-q4_k_m.gguf"
     MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
 
   # ===========================================================================
-  # Tiny Tier: 0.5B Model (Workers/Test)
+  # Tiny Tier: 0.5B Model (Eco/Low Power/RPi5)
   # ===========================================================================
   tiny-v1: |
     MODEL_FILE="Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
     MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 
   # ===========================================================================
-  # Performance Tier: 2B VL Model (Jetson Friendly)
+  # Performance Tier: 2B VL Model (Performance/SST)
   # ===========================================================================
   performance-v2: |
     MODEL_FILE="Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
@@ -32,7 +32,7 @@ data:
     MODEL_URL="https://huggingface.co/bartowski/Qwen2-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
 
   # ===========================================================================
-  # Performance Tier: 7B VL Model (7900 XTX)
+  # Performance Tier (Legacy): 7B VL Model
   # ===========================================================================
   performance-v1: |
     MODEL_FILE="Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"

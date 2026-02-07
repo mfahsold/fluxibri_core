@@ -846,7 +846,7 @@ deploy-llama: ## Deploy the full 3-tier LLaMA fleet
 deploy-llama-eco: ## Deploy only the Eco-tier (0.5B model)
 	kubectl apply -f deploy/k3s/llama-box/server-eco.yaml
 
-deploy-llama-perf: ## Deploy only the Performance-tier (7B-VL model)
+deploy-llama-perf: ## Deploy only the Performance-tier (2B-VL model)
 	kubectl apply -f deploy/k3s/llama-box/server-performance.yaml
 
 deploy-llama-dist: ## Deploy only the Distributed-tier (32B model)

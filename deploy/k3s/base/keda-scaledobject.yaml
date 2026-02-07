@@ -15,7 +15,7 @@ spec:
   triggers:
     - type: prometheus # Default trigger: active requests
       metadata:
-        serverAddress: http://prometheus-k8s.monitoring.svc.cluster.local:9090
+        serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
         metricName: fluxibri_orchestrator_active_requests
         threshold: '1'
         query: sum(fluxibri_orchestrator_active_requests)

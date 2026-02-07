@@ -72,7 +72,7 @@ The recommended way to access the model fleet is via the **LiteLLM Unified Proxy
 | :--- | :--- | :--- | :--- |
 | **Unified** | (All models) | `litellm:4000` | **Recommended for all apps** |
 | **Eco** | `fluxibri-micro` | `litellm:4000` | Classification, simple extraction (0.5B) |
-| **Performance** | `fluxibri-small` | `litellm:4000` | Vision, fast standard logic (7B-VL) |
+| **Performance** | `fluxibri-small` | `litellm:4000` | Vision, fast standard logic (2B-VL) |
 | **Distributed** | `fluxibri-big` | `litellm:4000` | Sharded deep reasoning (32B) |
 
 **Authentication:** Use `Authorization: Bearer sk-1234`.

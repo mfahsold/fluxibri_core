@@ -185,7 +185,7 @@ All notable changes to this project will be documented in this file.
 - Generalization of Inference App: Renamed `qwen-image-layered` to [inference-image-layered](deploy/k3s/apps/inference-image-layered) to maintain model neutrality.
 - Multi-Tier Model serving architecture:
     - [llama-box-api-eco](deploy/k3s/llama-box/server-eco.yaml): 0.5B model for energy-efficient tasks.
-    - [llama-box-api-performance](deploy/k3s/llama-box/server-performance.yaml): 7B-VL model for multimodal tasks.
+    - [llama-box-api-performance](deploy/k3s/llama-box/server-performance.yaml): 2B-VL model for multimodal tasks.
     - [llama-box-api-distributed](deploy/k3s/llama-box/server-distributed.yaml): 32B model for high-reasoning tasks.
 - Qualitative Model Fleet Evaluation [docs/3_reference/benchmarks/MODEL_EVALUATION_2026-01-25.md](docs/3_reference/benchmarks/MODEL_EVALUATION_2026-01-25.md) comparing Qwen 2.5 0.5B, 1.5B, 7B, and 32B tiers.
 - Added 30s stabilization window to `server.yaml` startup script to ensure all 6+ heterogeneous workers are discovered before model load.

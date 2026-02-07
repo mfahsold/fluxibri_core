@@ -5,7 +5,7 @@ import statistics
 
 ENDPOINTS = {
     "Eco (0.5B)": "http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080",
-    "Performance (7B-VL)": "http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080",
+    "Performance (2B-VL)": "http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080",
     "Distributed (32B)": "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080"
 }
 

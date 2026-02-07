@@ -20,7 +20,7 @@ def get_config():
     return {
         "endpoints": {
             "Eco (0.5B)": f"http://{get_service_ip('llama-box-api-eco')}:8080",
-            "Performance (7B-VL)": f"http://{get_service_ip('llama-box-api-performance')}:8080",
+            "Performance (2B-VL)": f"http://{get_service_ip('llama-box-api-performance')}:8080",
             "Distributed (32B)": f"http://{get_service_ip('llama-box-api-distributed')}:8080"
         },
         "prom_url": f"http://{get_service_ip('monitoring-kube-prometheus-prometheus', 'monitoring')}:9090",

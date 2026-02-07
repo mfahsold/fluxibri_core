@@ -93,7 +93,7 @@ done
 # Inference Fleet
 section "Inference Fleet (llama-box)"
 check "Eco tier (0.5B) running" "kubectl get pods -n llama-box-system -l tier=eco --no-headers | grep -q Running"
-check "Performance tier (7B-VL) running" "kubectl get pods -n llama-box-system -l tier=performance --no-headers | grep -q Running"
+check "Performance tier (2B-VL) running" "kubectl get pods -n llama-box-system -l tier=performance --no-headers | grep -q Running"
 check "Distributed tier (32B) running" "kubectl get pods -n llama-box-system -l tier=distributed --no-headers | grep -q Running"
 check "LiteLLM gateway running" "kubectl get pods -n llama-box-system -l app=litellm --no-headers | grep -q Running"
 
