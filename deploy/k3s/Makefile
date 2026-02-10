@@ -3,7 +3,7 @@
 # Single source of truth for all cluster operations
 # ==============================================================================
 
-.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard smoke-exo quickstart dev-setup dev-check dev-deploy dev deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single
+.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard quickstart dev-setup dev-check dev-deploy dev deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single install-keda install-jobset
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -26,12 +26,9 @@ KUBECTL := kubectl
 KUSTOMIZE := kubectl apply -k
 ROOT := $(abspath ../..)
 KUBE_GUARD_SCRIPT := $(ROOT)/scripts/checks/kubecontext_guard.sh
-# LLM smoke scripts: prefer llama-box (llama.cpp). EXO is deprecated but kept as a shim.
 LLM_SMOKE_SCRIPT := $(ROOT)/scripts/llama-box-smoke.sh
-EXO_SMOKE_SCRIPT := $(ROOT)/scripts/exo-smoke.sh  # deprecated
 CONFIG_GLOBAL ?= ./config-global.yaml
-# Prefer llama-box endpoint; fall back to any EXO hostnames if present
-SMOKE_API_URL ?= $(shell cat config-global.yaml 2>/dev/null | grep -A1 'hostnames:' | grep -E 'llama-box|llama|exo' | awk '{print $$2}' | tr -d '"' || echo "http://llama-box-server.llama-box-system.svc.cluster.local:8080")
+SMOKE_API_URL ?= $(shell cat config-global.yaml 2>/dev/null | grep -A1 'hostnames:' | grep -E 'llama-box|llama' | awk '{print $$2}' | tr -d '"' || echo "http://llama-box-server.llama-box-system.svc.cluster.local:8080")
 SMOKE_MODEL ?= llama-3.2-1b
 SMOKE_TIMEOUT ?= 45
 SMOKE_INSECURE ?= 0
@@ -259,6 +256,21 @@ namespaces-crds: ## Apply namespaces and CRDs (skips if overlays are absent)
 	@echo "${GREEN}Applying CRDs (if present)...${RESET}"
 	@$(KUSTOMIZE) ./core/crds/ || echo "  ${YELLOW}⚠ CRDs overlay missing or skipped${RESET}"
 
+install-keda: ## Install KEDA via Helm (pinned to 2.16.1 for K8s 1.31 compat)
+	@echo "${GREEN}Installing KEDA (Helm chart v2.16.1)...${RESET}"
+	@helm repo add kedacore https://kedacore.github.io/charts 2>/dev/null || true
+	@helm repo update
+	@helm upgrade --install keda kedacore/keda \
+		--namespace keda --create-namespace \
+		--version 2.16.1 \
+		--wait --timeout 5m
+	@echo "${GREEN}✓ KEDA installed (v2.16.1, compatible with K8s 1.28-1.31)${RESET}"
+
+install-jobset: ## Install JobSet CRD (optional, needed for montage-ai cluster mode)
+	@echo "${GREEN}Installing JobSet CRD...${RESET}"
+	@$(KUBECTL) apply --server-side -f https://github.com/kubernetes-sigs/jobset/releases/download/v0.7.3/manifests.yaml
+	@echo "${GREEN}✓ JobSet CRD installed${RESET}"
+
 secrets-apply-dev: ## Apply gitignored dev secrets from deploy/k3s/secrets/dev
 	@echo "${GREEN}Applying dev secrets from ./secrets/dev (gitignored)...${RESET}"
 	@DEV_SECRETS=$$(find ./secrets/dev -maxdepth 1 -type f \( -name "*.yaml" -o -name "*.yml" \) ! -name "*.sample" ! -name "*.tmpl" ! -name "*.template" 2>/dev/null); \
@@ -392,7 +404,6 @@ clean-all: ## Remove all Fluxibri deployments (DANGEROUS)
 	echo; \
 	if [[ $$REPLY =~ ^[Yy]$$ ]]; then \
 		$(KUBECTL) delete -k ./apps/ || true; \
-		$(KUBECTL) delete -k ./exo/ || true; \
 		$(KUBECTL) delete -k ./core/ || true; \
 		echo "${GREEN}✓ All resources removed${RESET}"; \
 	fi
@@ -439,10 +450,6 @@ build-app: ## Build and push multi-arch image for any app (APP=name DOCKERFILE=p
 		-t $$REGISTRY/$(APP):$${TAG:-latest} --push $$BUILD_CONTEXT; \
 	echo "${GREEN}✓ $(APP) pushed to $$REGISTRY${RESET}"
 
-build-exo: ## Build and push Exo multi-arch image
-	@echo "${GREEN}Building Exo multi-arch image...${RESET}"
-	@cd ../.. && bash scripts/build-example-multiarch.sh
-
 build-setup: ## Setup distributed buildkit
 	@echo "${GREEN}Setting up distributed buildkit...${RESET}"
 	@cd ../.. && bash scripts/setup-distributed-buildkit.sh
@@ -479,9 +486,6 @@ logs-service: ## Stream representative logs for SERVICE=<svc> (uses <svc>-logs i
 	fi
 
 
-logs-exo: ## Show Exo logs (all pods)
-	@$(KUBECTL) logs -l app=exo --tail=50 -f
-
 logs-prometheus: ## Show Prometheus logs
 	@$(KUBECTL) logs -n kube-system -l app.kubernetes.io/name=prometheus --tail=50
 
@@ -506,7 +510,7 @@ info: ## Show cluster information
 	@echo "Cluster Domain:  $(CLUSTER_DOMAIN)"
 	@echo "API Server:      (see config-global.yaml)"
 	@echo ""
-	@echo "Inference:       Exo (DaemonSet)"
+	@echo "Inference:       llama-box (llama.cpp)"
 	@echo "Monitoring:      Prometheus + Grafana + Kepler"
 	@echo ""
 	@echo "Documentation:   ./docs/"
@@ -580,7 +584,7 @@ quick-deploy: predeploy deploy-core deploy-llama-box ## Quick deploy (core + lla
 	@echo "${GREEN}✓ Quick deployment complete${RESET}"
 	@$(MAKE) smoke-llama-box
 
-quick-restart: restart-exo clean-failed ## Quick restart (exo + cleanup)
+quick-restart: restart-llama-box clean-failed ## Quick restart (llama-box + cleanup)
 	@echo "${GREEN}✓ Quick restart complete${RESET}"
 
 quick-health: health registry-status ## Quick health check
@@ -604,7 +608,7 @@ dev-setup: quickstart ## Alias for quickstart
 dev-check: health status ## Quick health + status check
 	@echo "${GREEN}✓ Cluster healthy${RESET}"
 
-dev-deploy: predeploy quick-deploy smoke-exo ## Deploy with guard + smoke test
+dev-deploy: predeploy quick-deploy smoke-llama-box ## Deploy with guard + smoke test
 	@if [ "$(NO_DEPLOY)" = "1" ]; then \
 		# CI/local dry-run mode: do NOT apply manifests, only validate via deploy-watch
 		echo "${YELLOW}NO_DEPLOY=1 detected — running deploy-watch in dry-run mode (no cluster changes)${RESET}"; \

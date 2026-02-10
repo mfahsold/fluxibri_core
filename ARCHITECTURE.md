@@ -42,5 +42,5 @@ Kepler (eBPF-based) tracks per-pod energy consumption. Prometheus + Grafana prov
 
 - **Conceptual Architecture:** [docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md](docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md)
 - **Live Cluster State:** [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)
-- **Developer Quick Reference:** [docs/2_how-to/dev/DX_Quick_Reference.md](docs/2_how-to/dev/DX_Quick_Reference.md)
+- **Developer Quick Reference:** [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md)
 - **Resource Management:** [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md)

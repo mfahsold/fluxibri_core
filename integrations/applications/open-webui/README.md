@@ -25,7 +25,7 @@ Open WebUI is an extensible, feature-rich, and user-friendly self-hosted web int
 ### Prerequisites
 
 - Fluxibri stack running (`./fluxibri up`)
-- KubeAI endpoint configured (`KUBEAI_ENDPOINT` in `.env`)
+- llama-box endpoint configured (`OPENAI_API_BASE` in `.env`)
 - Port 8080 available
 
 ### Installation
@@ -99,7 +99,7 @@ environment:
 **If latency is high:**
 1. Enable cascade (80% simple → micro/small, 20% → big)
 2. Use INT4 (75% VRAM savings, 10-15% quality trade-off)
-3. Check GPU utilization (`kubectl top pods -n kubeai`)
+3. Check GPU utilization (`kubectl top pods -n llama-box-system`)
 4. Throttle concurrent users or add another used GPU node
 
 ### Model Configuration
@@ -193,12 +193,12 @@ docker restart open-webui-1
 docker logs fluxibri-orchestrator-1 | grep "model_override"
 
 # Check GPU availability
-kubectl get pods -n kubeai-system -l app=vllm
+kubectl get pods -n llama-box-system -l app=llama-box-server
 ```
 
 **Optimization**:
 1. **Use smaller models for simple queries**: Select `llmd-micro` or `llmd-small`
-2. **Ensure GPU workers are running**: `kubectl get models -n kubeai-system`
+2. **Ensure GPU workers are running**: `kubectl get pods -n llama-box-system`
 3. **Check energy scheduler**: May be deferring workloads (check solar production)
 
 ### RAG Not Working
@@ -427,6 +427,6 @@ Fluxibri integration configs are licensed under Apache 2.0.
 
 **Quick Links**:
 - [Fluxibri Docs Hub](../../../docs/index.md)
-- [KubeAI Integration](../../backends/kubeai/README.md)
+- [llama-box Inference](../../../deploy/k3s/llama-box/MIGRATION.md)
 - [Warp-Core RAG Guide](../../../docs/2_how-to/guides/Warp_Core_RAG.md)
 - [Troubleshooting Guide](../../../docs/2_how-to/troubleshoot/Open_WebUI_Issues.md)

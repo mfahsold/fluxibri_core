@@ -10,6 +10,8 @@ updated: 2026-02-04
 
 Quick guide for new developers to get started with the Fluxibri stack.
 
+> **Canonical References:** For complete architecture details see [AGENTS.md](AGENTS.md). For model tier mappings see [CLAUDE.md](CLAUDE.md). This document focuses on the developer onboarding path.
+
 ## TL;DR - Deploy Any Service
 
 ```bash

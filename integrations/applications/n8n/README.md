@@ -466,15 +466,14 @@ kubectl apply -f deploy/k3s/apps/n8n/grafana-dashboard.yaml
 
 ## Integration with Fluxibri Ecosystem
 
-### KubeAI Model Selection
+### llama-box Model Selection
 
-Use different models based on task complexity:
+Use different tiers based on task complexity:
 
 ```
-Simple Task (FAQ) → llmd-micro (fast, cheap)
-Standard Task → llmd-small (balanced)
-Complex Analysis → llmd-big (high quality)
-Code Generation → llmd-coding (function calling)
+Simple Task (FAQ) → Eco tier (0.5B, fast)
+Standard Task → Performance tier (2B-VL, balanced)
+Complex Analysis → Distributed tier (32B, high quality)
 ```
 
 ### Energy-aware Scheduling
@@ -513,5 +512,5 @@ Fluxibri integration configs are licensed under Apache 2.0.
 **Quick Links**:
 - [Fluxibri Docs Hub](../../../docs/index.md)
 - [Open WebUI Integration](../open-webui/README.md)
-- [KubeAI Integration](../../backends/kubeai/README.md)
+- [llama-box Inference](../../../deploy/k3s/llama-box/MIGRATION.md)
 - [Workflow Examples](../../../infra/n8n/workflows/)

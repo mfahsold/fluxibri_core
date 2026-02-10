@@ -12,7 +12,7 @@ This document is the **cluster-specific** runbook for verifying Montage‑AI pre
 
 Canonical app-owned SLO doc (link to be finalized):
 
-- [<user>/montage-ai](https://github.com/<user>/montage-ai) (docs/preview-slo.md)
+- [montage-ai SLO doc](https://github.com/mfahsold/montage-ai/blob/main/docs/operations/preview-slo.md)
 
 
 

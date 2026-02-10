@@ -1,6 +1,6 @@
 ---
 title: "Cluster Power Cycle Runbook"
-summary: "How to gracefully stop a Fluxibri K3s cluster (Open WebUI/n8n/KubeAI/Ollama) and power nodes off/on again (Wake-on-LAN where supported), using standard ops tools."
+summary: "How to gracefully stop a Fluxibri K3s cluster (Open WebUI/n8n/llama-box) and power nodes off/on again (Wake-on-LAN where supported), using standard ops tools."
 updated: 2025-12-16
 ---
 
@@ -56,7 +56,7 @@ fluxibri suspend hr --all -n fluxcd-system
 
 ### 1.2 Scale down non-core namespaces
 
-Applies to Open WebUI, n8n, KubeAI/Ollama, monitoring, registry, Tekton, etc. Adapt the namespace list to your deployment if you changed defaults.
+Applies to Open WebUI, n8n, llama-box, monitoring, registry, Tekton, etc. Adapt the namespace list to your deployment if you changed defaults.
 
 Scale down everything that is not required for the Kubernetes control plane:
 

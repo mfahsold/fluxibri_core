@@ -354,7 +354,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 
 ## 🤖 AI Agent Integration (SOTA 2026)
 
-> New developers using agents: start with the Developer Quickstart (3–5 minutes) at `docs/2_how-to/dev/Developer_Quickstart.md` and then follow `AGENTS.md` for agent-specific setup and MCP server configuration.
+> New developers using agents: start with the Developer Quickstart (3–5 minutes) at `DEVELOPER_QUICKSTART.md` and then follow `AGENTS.md` for agent-specific setup and MCP server configuration.
 
 ### MCP Servers - Official Anthropic Open Source (Updated 2026-01-27)
 
@@ -966,13 +966,10 @@ tar czf - /var/lib/registry > registry-backup-$(date +%Y%m%d).tar.gz
 ```bash
 # One-liner: setup + build + push
 cd deploy/k3s && \
-make build-setup && \
-make build-exo
+make build-setup
 ```
 
 * **Full Documentation:**
- - `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md` (700+ lines)
- - `docs/3_reference/REGISTRY_BUILD_QUICKREF.md` (command reference)
  - `docs/2_how-to/build/Docker_BuildKit_Multi_Arch_Registry_Guide.md` (recommended 5-minute setup)
 
  ---
@@ -1005,7 +1002,6 @@ Kepler:
 make metrics
 
 # Service logs
-make logs-exo
 make logs-prometheus
 make logs-kepler
 
@@ -1321,8 +1317,7 @@ curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
 
 ### Documentation Links
 
- - **Full Build Guide:** `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md`
- - **Quick Reference:** `docs/3_reference/REGISTRY_BUILD_QUICKREF.md`
+ - **Full Build Guide:** `docs/2_how-to/build/Docker_BuildKit_Multi_Arch_Registry_Guide.md`
  - **Cluster State:** `deploy/k3s/CLUSTER_STATE.md`
  - **Optimization Summary:** `OPTIMIZATION_COMPLETE_SUMMARY.md`
 

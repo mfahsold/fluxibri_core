@@ -202,8 +202,7 @@ kubectl get configmap openwebui-config -n kube-public -o yaml | grep -i searx
 kubectl apply -f deploy/k3s/ingress-searxng.yaml
 
 # Option 2: Update configuration
-helm upgrade kubeai <chart> \
-  --set open-webui.searxng_url=https://searxng.fluxibri.lan
+# Set SEARXNG_QUERY_URL in Open WebUI env to: http://searxng.search.svc:8080/search?q=<query>
 
 # Option 3: Check network policy (if using)
 kubectl get networkpolicies -A
@@ -214,10 +213,10 @@ kubectl get networkpolicies -A
 
 ### n8n Automation
 
-#### Issue 1: "Cannot Reach KubeAI from Workflow"
+#### Issue 1: "Cannot Reach llama-box from Workflow"
 
 ```
-Symptom: HTTP Request node to KubeAI returns "connection refused"
+Symptom: HTTP Request node to llama-box returns "connection refused"
 Root causes:
   1. Wrong endpoint URL
   2. Network isolation (service can't reach ingress)
@@ -229,27 +228,26 @@ Root causes:
 ```bash
 # Test from n8n pod
 kubectl exec -it deployment/n8n -- \
-  curl https://kubeai.fluxibri.lan/health --insecure
+  curl http://llama-box-api-eco.llama-box-system:8080/health
 
 # Check n8n network policies
 kubectl get networkpolicies -n default
 
 # Check DNS resolution
-kubectl exec -it deployment/n8n -- nslookup kubeai.fluxibri.lan
+kubectl exec -it deployment/n8n -- nslookup llama-box-api-eco.llama-box-system
 
 # Check HTTP node configuration in n8n
-# - URL: https://kubeai.fluxibri.lan/openai/v1/chat/completions
-# - Ignore SSL: true (if self-signed cert)
+# - URL: http://llama-box-api-eco.llama-box-system:8080/v1/chat/completions
 # - Timeout: 60s (default should work)
 ```
 
 **Fix**:
 ```bash
-# Option 1: Use internal K3s DNS instead
-# In HTTP node URL: http://kubeai-gateway.kubeai-system:8080
+# Option 1: Use internal K3s DNS
+# In HTTP node URL: http://llama-box-api-eco.llama-box-system:8080
 
 # Option 2: Bypass ingress, use port-forward
-# kubectl port-forward svc/kubeai-gateway -n kubeai-system 8080:8080
+# kubectl port-forward svc/llama-box-api-eco -n llama-box-system 8080:8080
 # Then use: http://localhost:8080
 
 # Option 3: Check TLS certificate
@@ -264,7 +262,7 @@ kubectl exec -it deployment/n8n -- nslookup kubeai.fluxibri.lan
 #### Issue 2: "Workflow Execution Timeout"
 
 ```
-Symptom: Workflow hangs at KubeAI call, times out after 60s
+Symptom: Workflow hangs at llama-box call, times out after 60s
 Root causes:
   1. Model still loading
   2. GPU memory exhausted (swapping)
@@ -275,18 +273,18 @@ Root causes:
 **Diagnostic**:
 ```bash
 # Monitor model pod during execution
-kubectl top pod <model-pod> -n kubeai-system --watch
+kubectl top pod <model-pod> -n llama-box-system --watch
 
 # Check if pod is restarting
-kubectl describe pod <model-pod> -n kubeai-system | grep -i restart
+kubectl describe pod <model-pod> -n llama-box-system | grep -i restart
 
 # Check logs for OOM errors
-kubectl logs <model-pod> -n kubeai-system | grep -i "oom\|memory\|killed"
+kubectl logs <model-pod> -n llama-box-system | grep -i "oom\|memory\|killed"
 
 # Check network latency
 kubectl exec -it deployment/n8n -- \
   time curl -w "\nTime: %{time_total}s\n" \
-  http://kubeai-gateway.kubeai-system:8080/health
+  http://llama-box-api-eco.llama-box-system:8080/health
 
 # If >1s, network is slow
 ```
@@ -299,14 +297,10 @@ kubectl exec -it deployment/n8n -- \
 # Option 2: Increase HTTP node timeout
 # Settings → 300s (5 minutes)
 
-# Option 3: Use faster model
-# "model": "[Model]" instead of "[Model]"
+# Option 3: Use faster tier (Eco instead of Distributed)
 
-# Option 4: Scale model replicas
-kubectl scale deployment [Model] --replicas=3 -n kubeai-system
-
-# Option 5: Check model pod resources
-kubectl get pod <model-pod> -o yaml | grep -A5 "resources:"
+# Option 4: Check model pod resources
+kubectl get pod <model-pod> -n llama-box-system -o yaml | grep -A5 "resources:"
 # Ensure limits are not too low
 ```
 
@@ -462,7 +456,7 @@ Root causes:
 kubectl get pods -n default | grep comfyui
 
 # Check Open WebUI configuration
-kubectl get configmap openwebui-config-seed -n kubeai-system -o yaml | grep -i comfy
+kubectl get configmap openwebui-config-seed -n default -o yaml | grep -i comfy
 
 # Test endpoint from Open WebUI pod
 kubectl exec -it <open-webui-pod> -- \
@@ -532,7 +526,7 @@ kubectl get pods --show-labels | grep <pod-name>
 **Fix**:
 ```bash
 # Option 1: Create missing ServiceMonitor
-kubectl apply -f deploy/k3s/kubeai-prometheus-rules.yaml
+kubectl apply -f deploy/k3s/core/monitoring/prometheus-rules.yaml
 
 # Option 2: Update labels on pods
 # In deployment spec: add labels matching ServiceMonitor selector
@@ -645,13 +639,13 @@ helm upgrade kube-prometheus-stack ... --set prometheus.prometheusSpec.retention
 **Diagnostic**:
 ```bash
 # Identify dependency chain
-# Open WebUI ← KubeAI ← vLLM
+# Open WebUI ← llama-box (llama.cpp)
 # Open WebUI ← ComfyUI ← Stable Diffusion
-# n8n → KubeAI
+# n8n → llama-box
 # Prometheus → All services
 
 # Check each dependency
-kubectl get pods -n kubeai-system
+kubectl get pods -n llama-box-system
 kubectl get pods -n default | grep comfyui
 kubectl get svc -A
 ```
@@ -659,10 +653,10 @@ kubectl get svc -A
 **Fix**:
 ```bash
 # Option 1: Isolate failed service
-# Set Open WebUI to use only KubeAI (disable ComfyUI)
+# Set Open WebUI to use only llama-box (disable ComfyUI)
 
 # Option 2: Add fallbacks in n8n
-# If KubeAI fails, try Ollama instead
+# If one llama-box tier is down, try another tier
 
 # Option 3: Use health checks
 # Ensure proper liveness/readiness probes
@@ -681,7 +675,7 @@ kubectl get svc -A
 | **Open WebUI** | GET `/` | 200 OK | https://openwebui.fluxibri.lan |
 | **n8n** | GET `/rest/health` | `{"status":"ok"}` | https://n8n.fluxibri.lan |
 | **ComfyUI** | GET `/api/system/status` | `{"system":{...}}` | https://comfyui.fluxibri.lan |
-| **KubeAI** | GET `/health` | 200 OK | https://kubeai.fluxibri.lan |
+| **llama-box** | GET `/health` | 200 OK | `http://llama-box-api-eco.llama-box-system:8080` |
 | **Prometheus** | GET `/api/v1/query?query=up` | JSON metrics | https://prometheus.fluxibri.lan |
 | **Grafana** | GET `/api/health` | `{"status":"ok"}` | https://grafana.fluxibri.lan |
 
