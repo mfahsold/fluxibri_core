@@ -16,9 +16,9 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 
 **Core Documentation Paths:**
 
-* **Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
-* **Dev & Setup Guide:** `DEVELOPER_QUICKSTART.md` (Canonical entry point for build/deploy)
-* **Product Vision:** `docs/6_business/Product_Requirements_Document.md` (What we build)
+* ***Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
+* ***Dev & Setup Guide:** `DEVELOPER_QUICKSTART.md` (Canonical entry point for build/deploy)
+* ***Product Vision:** `docs/6_business/Product_Requirements_Document.md` (What we build)
 
 ---
 
@@ -39,18 +39,18 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 
 Build an optimized local cluster for AI inference and applications with:
 
-* **Energy Efficiency:** Bare metal optimization, power-aware scheduling (Kepler)
-* **Resource Optimization:** Distributed RPC inference (llama.cpp), shared model caching
-* **Hybrid Cloud:** Local cluster + cloud GPU integration (via cgpu for burst workloads)
-* **Sustainable AI:** Minimize energy consumption, maximize hardware utilization
-* **Responsible AI:** Local-first privacy, GDPR compliance, transparent operations
+* ***Energy Efficiency:** Bare metal optimization, power-aware scheduling (Kepler)
+* ***Resource Optimization:** Distributed RPC inference (llama.cpp), shared model caching
+* ***Hybrid Cloud:** Local cluster + cloud GPU integration (via cgpu for burst workloads)
+* ***Sustainable AI:** Minimize energy consumption, maximize hardware utilization
+* ***Responsible AI:** Local-first privacy, GDPR compliance, transparent operations
 
 **LLM Inference Stack (SOTA 2026):**
 
-* **llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7921`)
-* **Claude CLI Integration** - Official Anthropic CLI natively hijacking via Nginx/LiteLLM.
-* **Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (2B-VL), `heavy` (Distributed).
-* **Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
+* ***llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7921`)
+* ***Claude CLI Integration** - Official Anthropic CLI natively hijacking via Nginx/LiteLLM.
+* ***Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (2B-VL), `heavy` (Distributed).
+* ***Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
 * See `deploy/k3s/llama-box/MIGRATION.md` for details
 
 **Cloud GPU Integration:**
@@ -69,13 +69,13 @@ Build an optimized local cluster for AI inference and applications with:
 
 **Programming Style & Code Quality:**
 
-* **DRY (Don't Repeat Yourself):** Extract common patterns, use templates, avoid duplication
-* **KISS (Keep It Simple, Stupid):** Prefer simple solutions over clever ones
-* **YAGNI (You Aren't Gonna Need It):** Don't build for hypothetical futures
-* **Clean Code:** Self-documenting names, small functions, single responsibility
-* **Configuration over Code:** Use config files, environment variables, not hardcoded values
-* **Fail Fast:** Validate early, report errors clearly, don't hide failures
-* **Idempotent Operations:** Scripts and deployments should be safe to run multiple times
+* ***DRY (Don't Repeat Yourself):** Extract common patterns, use templates, avoid duplication
+* ***KISS (Keep It Simple, Stupid):** Prefer simple solutions over clever ones
+* ***YAGNI (You Aren't Gonna Need It):** Don't build for hypothetical futures
+* ***Clean Code:** Self-documenting names, small functions, single responsibility
+* ***Configuration over Code:** Use config files, environment variables, not hardcoded values
+* ***Fail Fast:** Validate early, report errors clearly, don't hide failures
+* ***Idempotent Operations:** Scripts and deployments should be safe to run multiple times
 
 > **⚠️ WICHTIG für Menschen und KI-Agents:**
 > **Hardcoded values sind STRIKT VERBOTEN und müssen aktiv eliminiert werden!**
@@ -89,12 +89,12 @@ Build an optimized local cluster for AI inference and applications with:
 
 ### 1. DRY - Single Source of Truth
 
-* **Configuration:** All cluster config in `deploy/k3s/config-global.yaml`
-* **Images:** Centralized version management, no hardcoded tags
-* **Labels:** Standard Kubernetes labels + Fluxibri custom labels
-* **Resources:** Tiered resource templates (minimal/small/medium/large/gpu)
-* **Deployments:** Base templates + Kustomize overlays, not duplicate YAMLs
-* **Registry:** Reference `config-global.yaml`, never hardcode `registry.registry.svc.cluster.local:5000`
+* ***Configuration:** All cluster config in `deploy/k3s/config-global.yaml`
+* ***Images:** Centralized version management, no hardcoded tags
+* ***Labels:** Standard Kubernetes labels + Fluxibri custom labels
+* ***Resources:** Tiered resource templates (minimal/small/medium/large/gpu)
+* ***Deployments:** Base templates + Kustomize overlays, not duplicate YAMLs
+* ***Registry:** Reference `config-global.yaml`, never hardcode `registry.registry.svc.cluster.local:5000`
 
 **DRY enforcement (agents & reviewers):**
 
@@ -104,19 +104,19 @@ Build an optimized local cluster for AI inference and applications with:
 
 ### 2. KISS - Simplicity First
 
-* **Makefile:** Single entry point for all operations (`deploy/k3s/Makefile`)
-* **Kustomize:** Use overlays, not duplicated YAMLs
-* **Scripts:** Consolidated, not scattered (180 YAML files → use Kustomize)
-* **Documentation:** Follow Diátaxis (Tutorials/How-to/Reference/Explanation)
-* **Avoid Duplication:** Archive experimental variants, use single canonical deployment
+* ***Makefile:** Single entry point for all operations (`deploy/k3s/Makefile`)
+* ***Kustomize:** Use overlays, not duplicated YAMLs
+* ***Scripts:** Consolidated, not scattered (180 YAML files → use Kustomize)
+* ***Documentation:** Follow Diátaxis (Tutorials/How-to/Reference/Explanation)
+* ***Avoid Duplication:** Archive experimental variants, use single canonical deployment
 
 ### 3. SOTA - Modern Best Practices
 
-* **GitOps:** Declarative, version-controlled infrastructure
-* **Observability:** Prometheus + Grafana + Kepler (energy-aware)
-* **Multi-Arch:** Native ARM64 + AMD64 builds (no emulation)
-* **Zero-Trust:** Network policies, RBAC, pod security standards
-* **Adaptive Steering:** Energy-aware resource quotas (see [RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md)) and scale-to-zero (KEDA)
+* ***GitOps:** Declarative, version-controlled infrastructure
+* ***Observability:** Prometheus + Grafana + Kepler (energy-aware)
+* ***Multi-Arch:** Native ARM64 + AMD64 builds (no emulation)
+* ***Zero-Trust:** Network policies, RBAC, pod security standards
+* ***Adaptive Steering:** Energy-aware resource quotas (see [RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md)) and scale-to-zero (KEDA)
 
 ### 4. Anti-Patterns to Avoid (DRY Violations)
 
@@ -127,7 +127,7 @@ Build an optimized local cluster for AI inference and applications with:
 * Duplicate RBAC, ConfigMaps, Services across similar deployments
 * Keep experimental deployments in production directories
 * Duplicate documentation across multiple files
-* **Modify upstream deployment files directly** (will be overwritten)
+* ***Modify upstream deployment files directly** (will be overwritten)
 
 **✅ DO:**
 
@@ -136,11 +136,11 @@ Build an optimized local cluster for AI inference and applications with:
 * Extract common patterns into base templates
 * Archive experiments to `archive/` directory
 * Consolidate docs, maintain single source per topic
-* **Use Kustomize patches for external integrations** (non-invasive)
+* ***Use Kustomize patches for external integrations** (non-invasive)
 
 ### 5. 🚨 CRITICAL: Eliminate Hardcoded Values
 
-* *Hardcoded values are FORBIDDEN and must be ACTIVELY ELIMINATED.**
+* **Hardcoded values are FORBIDDEN and must be ACTIVELY ELIMINATED.**
 
 > **Pflicht für alle (Menschen & KI-Agents):**
 > Wenn du beim Arbeiten hardcoded values findest - ersetze sie sofort durch Konfiguration,
@@ -149,7 +149,7 @@ Build an optimized local cluster for AI inference and applications with:
 
 They create maintenance nightmares, break portability, and violate DRY.
 
-* *❌ NEVER hardcode:**
+* **❌ NEVER hardcode:**
 ```yaml
 # BAD - hardcoded registry URL
 image: registry.registry.svc.cluster.local:5000/llama-box:latest
@@ -164,7 +164,7 @@ nodePort: 30500
 user: <user>@<node-ip>
 ```
 
-* *✅ ALWAYS use configuration:**
+* **✅ ALWAYS use configuration:**
 ```yaml
 # GOOD - reference config-global.yaml
 image: ${REGISTRY_URL}/llama-box:${LLAMA_VERSION}
@@ -183,7 +183,7 @@ name: cluster-config
 key: registry.url
 ```
 
-* *Where configuration lives:**
+* **Where configuration lives:**
 | Value Type | Source |
 |------------|--------|
 | Registry URL | `deploy/k3s/config-global.yaml` → `registry.url` |
@@ -192,7 +192,7 @@ key: registry.url
 | SSH Users | `~/.ssh/config` or scripts with variables |
 | Ports | Service definitions, never hardcoded in apps |
 
-* *Why this matters:**
+* **Why this matters:**
  - Cluster IPs may change (DHCP, new hardware)
  - Registry ports may change (NodePort allocation)
  - Usernames differ per node (cpu-worker vs jetson-user)
@@ -202,7 +202,7 @@ key: registry.url
 
 When integrating external projects (e.g., customer apps):
 
-* *Pattern: Non-Invasive Kustomize Patches**
+* **Pattern: Non-Invasive Kustomize Patches**
 ```yaml
 # kustomization.yaml
 images:
@@ -213,13 +213,13 @@ patchesStrategicMerge:
  - patches/fix-config.yaml           # Override incorrect values
 ```
 
-* *Benefits:**
+* **Benefits:**
  - ✅ Upstream files remain unmodified
  - ✅ External team can update freely
  - ✅ Cluster-specific fixes applied at deploy time
  - ✅ No merge conflicts on updates
 
-* *See:** `customer-projects/` for reference implementation
+* **See:** `customer-projects/` for reference implementation
 
  ---
 
@@ -250,7 +250,7 @@ vi docs/...
 
 ### Cluster Topology (DRY - Single Definition)
 
-* *Configuration File:** `deploy/k3s/config-global.yaml`
+* **Configuration File:** `deploy/k3s/config-global.yaml`
 
 ```yaml
 # See config-global.yaml for full details
@@ -262,7 +262,7 @@ vi docs/...
 # Live IPs/status: see deploy/k3s/CLUSTER_STATE.md (never hardcode IPs!)
 ```
 
-* *Currently Deployed Services (January 2026):**
+* **Currently Deployed Services (January 2026):**
 ```
 Core Infrastructure:
 Registry        → registry.registry.svc.cluster.local:5000 (artifacts, HTTP)
@@ -292,13 +292,13 @@ Customer Projects:
 pxltshirt       → Customer deployment (pxltshirt namespace)
 ```
 
-* *Planned but Not Yet Deployed:**
+* **Planned but Not Yet Deployed:**
 
  - ⏳ Traefik → Using K3s default ingress currently
  - ⏳ Tekton → CI/CD pipelines (future)
  - ⏳ Netbird → Mesh networking (future)
 
-* *Previously Removed/Archived:**
+* **Previously Removed/Archived:**
  - ❌ EXO (archived - v0.3.0+ is MLX-only/Apple Silicon, not compatible with our hardware)
  - ❌ KubeAI (experimental, replaced by llama.cpp)
  - ❌ Ollama (replaced by llama.cpp)
@@ -329,7 +329,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
  - **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`
  - **AI Integration:** MCP servers operational (filesystem, fetch, git, searxng, sqlite, router)
 
-* *llama.cpp Inference Fleet (January 2026):**
+* **llama.cpp Inference Fleet (January 2026):**
 
  - **Status:** ✅ **ACTIVE** - Multi-tier model serving architecture implemented
  - **Architecture:**
@@ -388,7 +388,7 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
  - ✅ **mcp-postgres** (1/1 pod): PostgreSQL via **stdio**.
  - Registry: TLS-enabled with CA-signed certificates
 
-* *Why stdio instead of HTTP:**
+* **Why stdio instead of HTTP:**
  - ✅ MCP protocol is **designed for stdio** (JSON-RPC over pipes)
  - ✅ Native transport - no HTTP translation layer needed
  - ✅ Simple, fast, reliable - leverages existing kubectl
@@ -418,7 +418,7 @@ Authentication:
 Scaling: Independent per-service
 ```
 
-* *Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `.github/copilot-instructions.md` (GitHub Copilot) and `CLAUDE.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/Claude_Router_Setup.md`.
+* **Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `.github/copilot-instructions.md` (GitHub Copilot) and `CLAUDE.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/Claude_Router_Setup.md`.
 
 Claude Cluster Architecture (SOTA 2026)
 ---------------------------------------
@@ -427,11 +427,11 @@ The cluster provides a unified gateway for the **Claude CLI**, allowing parallel
 
 **Architecture:**
 
-* **Proxy/Spoofing**: Nginx Gateway (`claude-router`) hijacks model IDs.
-* **Routing**: LiteLLM (`litellm`) routes requests to hardware tiers.
-* **Isolation**: Custom `HOME` environment (`~/.claude-cluster`) prevents auth conflicts.
-* **Sync**: Cluster-wide synchronization via `scripts/ops/cluster-harmonize.sh`.
-* **Memory**: `mcp-memory` server runs in dual-mode (Stdio for direct client, SSE for LiteLLM injection).
+* ***Proxy/Spoofing**: Nginx Gateway (`claude-router`) hijacks model IDs.
+* ***Routing**: LiteLLM (`litellm`) routes requests to hardware tiers.
+* ***Isolation**: Custom `HOME` environment (`~/.claude-cluster`) prevents auth conflicts.
+* ***Sync**: Cluster-wide synchronization via `scripts/ops/cluster-harmonize.sh`.
+* ***Memory**: `mcp-memory` server runs in dual-mode (Stdio for direct client, SSE for LiteLLM injection).
 
 **Usage:**
 
@@ -445,38 +445,40 @@ Run `claude-cluster` (alias) to start a session. Use the `/model` command inside
 | `claude-cloud-kimi-k2` | **Kimi-K2-Thinking** (Together) | Research | Deep reasoning & long context. |
 | `claude-cloud-mistral-24b` | **Ministral-3-14B** (Together) | Hybrid | Efficient knowledge-dense reasoning. |
 
+> **Note:** These Claude model IDs are intercepted by the Nginx gateway and routed to local Qwen backends via LiteLLM. No actual Anthropic API calls are made. See [CLAUDE.md](CLAUDE.md) for the canonical tier mapping.
+
 ### Available MCP Server Tools
 
-* *Filesystem Operations:**
+* **Filesystem Operations:**
  - `resources/read` - Read file contents
  - `resources/write` - Write/edit files
  - `resources/list` - List directory contents
  - `resources/delete` - Delete files
 
-* *Web & HTTP:**
+* **Web & HTTP:**
  - `fetch` - Fetch HTTP endpoints
  - `fetch/post` - POST requests
  - `fetch/head` - HEAD requests
  - `puppeteer/screenshot` - Capture webpage
 
-* *Web Search (SearXNG):**
+* **Web Search (SearXNG):**
  - `web_search` - Privacy-preserving local search (query+lang+safesearch filters)
  - `search_health` - Check SearXNG status (uptime, engines, threads)
 
-* *Git Operations:**
+* **Git Operations:**
  - `git/clone` - Clone repositories
  - `git/status` - Repository status
  - `git/log` - Commit history
  - `git/commit` - Create commits
 
-* *Database (SQLite):**
+* **Database (SQLite):**
  - `sqlite/query` - Execute SQL queries
  - `sqlite/backup` - Backup database
  - `sqlite/schema` - Inspect schema
 
 ### Configuration Examples
 
-* *GitHub Copilot (VSCode `settings.json`):**
+* **GitHub Copilot (VSCode `settings.json`):**
 
 ```json
 {
@@ -509,7 +511,7 @@ Run `claude-cluster` (alias) to start a session. Use the `/model` command inside
 }
 ```
 
-* *Claude / Cline (`cline_mcp_settings.json`):**
+* **Claude / Cline (`cline_mcp_settings.json`):**
 
 ```json
 {
@@ -534,7 +536,7 @@ Run `claude-cluster` (alias) to start a session. Use the `/model` command inside
 }
 ```
 
-* *Cursor / Continue.dev:**
+* **Cursor / Continue.dev:**
 
 ```json
 {
@@ -595,31 +597,31 @@ kubectl scale deployment mcp-router --replicas=2
 
 ### SOTA Best Practices (2026)
 
-* *Microservices Architecture:**
+* **Microservices Architecture:**
  - Each MCP server is independent (Kubernetes Deployment)
  - Router is simple proxy (minimal code to maintain)
  - Failure of one server doesn't break others
  - Each server can scale independently
 
-* *Official Implementations:**
+* **Official Implementations:**
  - Use Anthropic MCP servers (maintained upstream)
  - Community servers for specialized tasks
  - Avoid custom gateway complexity
  - Security updates from official sources
 
-* *High Availability:**
+* **High Availability:**
  - Router: 2-3 replicas with pod anti-affinity
  - Each server: 1+ replicas (scale as needed)
  - Health checks (liveness/readiness probes)
  - Auto-restart on crash
 
-* *Security:**
+* **Security:**
  - No authentication for internal cluster (trusted network)
  - TLS for registry (see Registry TLS Guide)
  - Pod security standards: restricted
  - Non-root user (UID 1000)
 
-* *Configuration as Code:**
+* **Configuration as Code:**
  - All deployments in version control
  - Resource requests/limits defined
  - No manual changes to pods
@@ -647,9 +649,9 @@ fluxibri hardware autoscale # Monitor scaling (KEDA/HPA)
 
 ### Kubectl Remote Access (Canonical DX Pattern)
 
-* *Problem:** K3s uses self-signed certificates. Remote kubectl fails with TLS errors.
+* **Problem:** K3s uses self-signed certificates. Remote kubectl fails with TLS errors.
 
-* *Solution (SOTA 2026):**
+* **Solution (SOTA 2026):**
 
 ```bash
 # Fetch fresh kubeconfig with insecure-skip-tls-verify
@@ -665,33 +667,33 @@ kubectl cluster-info
 kubectl get nodes  # All nodes should be Ready
 ```
 
-* *Why This Pattern?**
+* **Why This Pattern?**
 
  - ✅ Standard for self-signed K3s in trusted LANs
  - ✅ No manual CA installation on every machine
  - ✅ Works across all 7 nodes (script available: `/tmp/update-kubeconfig-all-nodes.sh`)
  - ✅ Fresh credentials on every fetch (no stale certs)
 
-* *Cluster-Wide Deployment:**
+* **Cluster-Wide Deployment:**
 
 ```bash
 # Update all 7 nodes (automated script)
 bash /tmp/update-kubeconfig-all-nodes.sh
 ```
 
-* *Node Usernames:**
+* **Node Usernames:**
 
 Configure your SSH usernames in your environment. Example setup:
  - Control plane and workers: Use consistent username across nodes
  - GPU nodes (e.g., Jetson): May have different username
 
-* *DO NOT:**
+* **DO NOT:**
 
  - ❌ Use SSH to deploy (defeats DX, not scalable)
  - ❌ Hardcode certificate-authority-data (breaks on cert rotation)
  - ❌ Skip this setup (breaks all kubectl commands)
 
-* *The canonical deployment workflow is:**
+* **The canonical deployment workflow is:**
 
 ```bash
 # From ANY machine with kubeconfig (not just control-plane)
@@ -740,7 +742,7 @@ docker buildx build \
 .
 ```
 
-* *Key Files:**
+* **Key Files:**
  - `scripts/setup-distributed-buildkit.sh` - Cluster-wide buildkit setup
  - `scripts/build-example-multiarch.sh` - Example build workflow
  - `Dockerfile.exo-gpu-multiarch` - GPU-optimized multi-arch template
@@ -751,7 +753,7 @@ docker buildx build \
 
 ### Single Source of Truth Pattern
 
-* *DO THIS (DRY):**
+* **DO THIS (DRY):**
 ```yaml
 # deploy/k3s/config-global.yaml
 registry:
@@ -764,7 +766,7 @@ newName: $(REGISTRY_URL)/exo
 newTag: latest
 ```
 
-* *DON'T DO THIS (Violates DRY):**
+* **DON'T DO THIS (Violates DRY):**
 ```yaml
 # deployment.yaml
 image: registry.registry.svc.cluster.local:5000/exo:latest
@@ -789,7 +791,7 @@ image := "registry.registry.svc.cluster.local:5000/exo:latest"
 registry := os.Getenv("REGISTRY_URL")
 ```
 
-* *Configuration Hierarchy:**
+* **Configuration Hierarchy:**
 1. Environment variables (highest priority)
 2. `.env.local` (local overrides, gitignored)
 3. `config.toml` (service-specific)
@@ -848,7 +850,7 @@ fluxibri.ai/backup-policy: "daily"
 
 ### Tiered Resource Templates
 
-* *Source:** `deploy/k3s/config-global.yaml`
+* **Source:** `deploy/k3s/config-global.yaml`
 
 ```yaml
 resources:
@@ -874,7 +876,7 @@ requests: {cpu: 1, memory: 4Gi}
 limits: {cpu: 16, memory: 32Gi}
 ```
 
-* *Usage (DRY):**
+* **Usage (DRY):**
 ```yaml
 # Reference tier in deployment
 spec:
@@ -901,7 +903,7 @@ memory: 32Gi
 
 ### Registry Configuration (Single Source)
 
-* *HTTP Registry (January 2026):**
+* **HTTP Registry (January 2026):**
 
  - **Internal Access:** `registry.registry.svc.cluster.local:5000` (ClusterIP: `10.43.173.243`)
  - **External Access:** `192.168.1.12:30500` (NodePort)
@@ -925,13 +927,13 @@ mirrors:
 
 ### Image Reference Pattern (DRY)
 
-* *For CronJobs & Internal Services:**
+* **For CronJobs & Internal Services:**
 ```yaml
 # Use ClusterIP for reliable internal pulls
 image: registry.registry.svc.cluster.local:5000/fluxibri/cluster-maintenance:latest
 ```
 
-* *For External Builds/Pushes:**
+* **For External Builds/Pushes:**
 ```yaml
 # Use NodePort for external access
 image: registry.registry.svc.cluster.local:5000/fluxibri/myapp:latest
@@ -968,7 +970,7 @@ make build-setup && \
 make build-exo
 ```
 
-* *Full Documentation:**
+* **Full Documentation:**
  - `docs/2_how-to/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md` (700+ lines)
  - `docs/3_reference/REGISTRY_BUILD_QUICKREF.md` (command reference)
  - `docs/2_how-to/build/Docker_BuildKit_Multi_Arch_Registry_Guide.md` (recommended 5-minute setup)
@@ -1424,8 +1426,8 @@ git push
 
  ---
 
-* *Last Updated:** 2026-01-26
-* *Version:** 2.2.0 (Stabilization & Harmonization Edition)
-* *Cluster Status:** Harmonized, 8 nodes, all healthy
-* *LLM Stack:** llama.cpp (migriert von EXO)
-* *Next Review:** 2026-02-26
+* **Last Updated:** 2026-01-26
+* **Version:** 2.2.0 (Stabilization & Harmonization Edition)
+* **Cluster Status:** Harmonized, 8 nodes, all healthy
+* **LLM Stack:** llama.cpp (migriert von EXO)
+* **Next Review:** 2026-02-26

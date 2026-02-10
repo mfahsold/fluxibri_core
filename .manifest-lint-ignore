@@ -1,0 +1,4 @@
+# .manifest-lint-ignore
+# Paths listed here are excluded from K8s manifest linting.
+# One path fragment per line. Lines starting with # are comments.
+# Example: deploy/k3s/apps/legacy-service/

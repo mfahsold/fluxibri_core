@@ -52,3 +52,9 @@ repos:
         entry: make kustomize-lint
         language: system
         pass_filenames: false
+      - id: manifest-lint
+        name: manifest lint
+        entry: bash scripts/checks/lint_k8s_manifests.sh
+        language: system
+        pass_filenames: false
+        files: ^deploy/k3s/.*\.(yaml|yml)$

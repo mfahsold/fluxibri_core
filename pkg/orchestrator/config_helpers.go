@@ -53,3 +53,8 @@ func configString(key string) string {
 func selfVerifyMinResults() int {
 	return getIntEnv("WARP_MIN_RESULTS", 0)
 }
+
+// focusModeSentenceLimit returns the configured sentence limit for focus mode.
+func focusModeSentenceLimit() int {
+	return getIntEnv("FOCUS_MODE_SENTENCES", 1)
+}

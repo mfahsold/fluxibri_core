@@ -225,6 +225,14 @@ kustomize-lint:
 		rm $$MANIFEST; \
 	done
 
+.PHONY: manifest-lint k8s-lint
+
+manifest-lint: ## Lint K8s manifests for missing resources, imagePullPolicy, CronJob structure
+	@echo "▶ manifest-lint"
+	@bash scripts/checks/lint_k8s_manifests.sh
+
+k8s-lint: kustomize-lint manifest-lint ## Combined kustomize + manifest lint
+
 .PHONY: scan-localhost fix-localhost
 
 scan-localhost: ## Scan current branch (vs origin/main) for non-dev localhost:5000 usages

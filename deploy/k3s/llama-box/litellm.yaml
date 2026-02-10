@@ -62,26 +62,42 @@ data:
           extra_body:
             stream: false
             parallel_tool_calls: false
+        model_info:
+          supports_function_calling: true
+          supports_streaming: false
+      # Claude compatibility aliases (mapped to local Qwen backends)
       - model_name: claude-3-5-sonnet-20241022
         litellm_params:
-          model: openai/gpt-4o
+          model: openai/qwen2.5
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
       - model_name: claude-3-haiku-20240307
         litellm_params:
-          model: openai/gpt-4o-mini
+          model: openai/qwen2.5
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
       - model_name: claude-3-opus-20240229
         litellm_params:
-          model: openai/gpt-4o
+          model: openai/qwen2.5
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
+        model_info:
+          supports_function_calling: true
+          supports_streaming: false
       - model_name: claude-sonnet-4-5-20250929
         litellm_params:
-          model: openai/gpt-4o
+          model: openai/qwen2.5
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
       - model_name: cloud-m
         litellm_params:
           model: openai/mistralai/Ministral-3-14B-Instruct-2512

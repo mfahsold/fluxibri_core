@@ -750,8 +750,8 @@ Use Service DNS for in-cluster access. For external access, use port-forwarding 
 
 ## Additional Resources
 
-- [Build and Distribution Architecture](4_explanation/architecture/Build_And_Distribution_Architecture.md)
-- [Cluster Operations Runbook](2_how-to/Cluster_Operations_Runbook.md)
+- [Build and Distribution Architecture](docs/4_explanation/architecture/Build_And_Distribution_Architecture.md)
+- [Cluster Power Cycle Runbook](docs/2_how-to/ops/Cluster_Power_Cycle_Runbook.md)
 - [Tekton CI/CD](../deploy/ci/tekton/README.md)
 - [LLM API Usage](2_how-to/dev/LLM_API_USAGE.md)
 
