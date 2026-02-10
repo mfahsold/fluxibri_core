@@ -745,7 +745,7 @@ docker buildx build \
 * **Key Files:**
  - `scripts/setup-distributed-buildkit.sh` - Cluster-wide buildkit setup
  - `scripts/build-example-multiarch.sh` - Example build workflow
- - `Dockerfile.exo-gpu-multiarch` - GPU-optimized multi-arch template
+ - `images/llama-cpp/build.sh` - GPU-optimized multi-arch build
 
  ---
 
@@ -761,18 +761,18 @@ url: "registry.registry.svc.cluster.local:5000"
 
 # Then reference in Kustomization
 images:
- - name: exo
-newName: $(REGISTRY_URL)/exo
+ - name: llama-box
+newName: $(REGISTRY_URL)/llama-box
 newTag: latest
 ```
 
 * **DON'T DO THIS (Violates DRY):**
 ```yaml
 # deployment.yaml
-image: registry.registry.svc.cluster.local:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/llama-box:latest
 
 # another-deployment.yaml
-image: registry.registry.svc.cluster.local:5000/exo:latest
+image: registry.registry.svc.cluster.local:5000/llama-box:latest
 
 # Result: 180 files with hardcoded registry URLs
 ```
@@ -782,10 +782,10 @@ image: registry.registry.svc.cluster.local:5000/exo:latest
 ```go
 // CORRECT (DRY)
 registry := viper.GetString("registry.url")
-image := fmt.Sprintf("%s/exo:latest", registry)
+image := fmt.Sprintf("%s/llama-box:latest", registry)
 
 // WRONG (Violates DRY)
-image := "registry.registry.svc.cluster.local:5000/exo:latest"
+image := "registry.registry.svc.cluster.local:5000/llama-box:latest"
 
 // VERY WRONG (Bypasses Viper)
 registry := os.Getenv("REGISTRY_URL")
@@ -807,7 +807,7 @@ registry := os.Getenv("REGISTRY_URL")
 # ALL resources must have these labels
 metadata:
 labels:
-app.kubernetes.io/name: exo
+app.kubernetes.io/name: llama-box
 app.kubernetes.io/version: "1.0.0"
 app.kubernetes.io/component: inference
 app.kubernetes.io/part-of: fluxibri
@@ -840,7 +840,7 @@ metadata:
 annotations:
 prometheus.io/scrape: "true"
 prometheus.io/port: "8000"
-fluxibri.ai/documentation: "https://docs.fluxibri.ai/exo"
+fluxibri.ai/documentation: "https://docs.fluxibri.ai/llama-box"
 fluxibri.ai/backup-policy: "daily"
 ```
 
@@ -1149,7 +1149,7 @@ mv docs/old.md docs/7_archive/old_2026-01-06.md
 | `scripts/setup-distributed-buildkit.sh` | Buildkit cluster setup |
 | `scripts/build-example-multiarch.sh` | Multi-arch build example |
 | `scripts/ops/audit_gdpr.sh` | Compliance audit |
-| `scripts/ops/deploy_kubeai.sh` | Legacy KubeAI deployment |
+| `scripts/ops/cluster-doctor.sh` | Cluster health diagnostics |
 
  ---
 

@@ -18,7 +18,7 @@ Examples:
 
 ```go
 registry := viper.GetString("registry.url")
-image := fmt.Sprintf("%s/exo:latest", registry)
+image := fmt.Sprintf("%s/llama-box:latest", registry)
 ```
 
 See `deploy/k3s/config-global.yaml` for canonical values used in kustomize overlays.
