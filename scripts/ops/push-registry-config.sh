@@ -119,13 +119,13 @@ check_node_config() {
         "sudo cat '/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_endpoint}/hosts.toml' 2>/dev/null" || echo "NOT_FOUND")
 
     if [[ "$hosts_toml" == "NOT_FOUND" ]]; then
-        echo -e "${RED}  ${node_ip}: hosts.toml NOT FOUND${NC}"
+        echo -e "${RED}  ${node_ip} [${registry_endpoint}]: hosts.toml NOT FOUND${NC}"
         return 1
     elif echo "$hosts_toml" | grep -q "http://"; then
-        echo -e "${GREEN}  ${node_ip}: OK (HTTP configured)${NC}"
+        echo -e "${GREEN}  ${node_ip} [${registry_endpoint}]: OK (HTTP configured)${NC}"
         return 0
     else
-        echo -e "${YELLOW}  ${node_ip}: hosts.toml exists but may use HTTPS${NC}"
+        echo -e "${YELLOW}  ${node_ip} [${registry_endpoint}]: hosts.toml exists but may use HTTPS${NC}"
         return 1
     fi
 }
@@ -179,16 +179,22 @@ main() {
         exit 1
     fi
 
-    local registry_endpoint="${cluster_ip}:5000"
+    local clusterip_endpoint="${cluster_ip}:5000"
     local control_plane_ip
     control_plane_ip=$(get_control_plane_ip)
+    local nodeport_endpoint="${control_plane_ip}:${REGISTRY_NODEPORT}"
+    local dns_endpoint="registry.registry.svc.cluster.local:5000"
+
+    # All endpoints that need hosts.toml for HTTP access
+    local registry_endpoints=("${clusterip_endpoint}" "${nodeport_endpoint}" "${dns_endpoint}")
 
     echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
     echo -e "${CYAN}Fluxibri Registry Configuration Distributor${NC}"
     echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
     echo ""
-    echo -e "Registry ClusterIP:  ${GREEN}${cluster_ip}:5000${NC}"
-    echo -e "Registry NodePort:   ${GREEN}${control_plane_ip}:${REGISTRY_NODEPORT}${NC}"
+    echo -e "Registry ClusterIP:  ${GREEN}${clusterip_endpoint}${NC}"
+    echo -e "Registry NodePort:   ${GREEN}${nodeport_endpoint}${NC}"
+    echo -e "Registry DNS:        ${GREEN}${dns_endpoint}${NC}"
     echo -e "Mode:                ${YELLOW}${dry_run:+DRY-RUN}${check_only:+CHECK}${dry_run:-${check_only:-DEPLOY}}${NC}"
     echo ""
 
@@ -213,7 +219,13 @@ main() {
         echo ""
         while IFS= read -r node_ip; do
             [[ -z "$node_ip" ]] && continue
-            if check_node_config "$node_ip" "$registry_endpoint"; then
+            local node_ok=true
+            for endpoint in "${registry_endpoints[@]}"; do
+                if ! check_node_config "$node_ip" "$endpoint"; then
+                    node_ok=false
+                fi
+            done
+            if [[ "$node_ok" == "true" ]]; then
                 ((success_count++))
             else
                 ((fail_count++))
@@ -224,7 +236,13 @@ main() {
         echo ""
         while IFS= read -r node_ip; do
             [[ -z "$node_ip" ]] && continue
-            if deploy_to_node "$node_ip" "$registry_endpoint" "$dry_run"; then
+            local node_ok=true
+            for endpoint in "${registry_endpoints[@]}"; do
+                if ! deploy_to_node "$node_ip" "$endpoint" "$dry_run"; then
+                    node_ok=false
+                fi
+            done
+            if [[ "$node_ok" == "true" ]]; then
                 ((success_count++))
             else
                 ((fail_count++))
