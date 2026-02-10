@@ -21,7 +21,7 @@ Fluxibri serves models across three distinct functional tiers:
 | Tier | Service | Model Class | Best For... | Energy Profile |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | `llama-box-api-eco` | Small (0.5B) | Fast classification, simple logic, low power | Very Low |
-| **Performance** | `llama-box-api-performance` | 2B-VL (text-only*) | Standard reasoning, GPU speed | Medium |
+| **Performance** | `llama-box-api-performance` | 2B-VL (vision) | Standard reasoning, GPU speed | Medium |
 | **Distributed** | `llama-box-api-distributed` | Large (32B) | Deep reasoning, sharded inference, complex tasks | High |
 
 ## Architecture Overview
@@ -29,7 +29,7 @@ Fluxibri serves models across three distinct functional tiers:
 The LLM stack uses **llama-box** (llama.cpp server) in a heterogeneous configuration:
 
 - **Eco (Single-Node CPU)**: Optimized for 24/7 background tasks on CPU nodes.
-- **Performance (GPU Offload)**: Runs **Qwen2-VL-2B** on Jetson for fast reasoning. Vision (`mmproj`) is temporarily disabled due to Jetson compatibility; text-only inference for now.
+- **Performance (GPU Offload)**: Runs **Qwen2-VL-2B** on Jetson for fast reasoning. Supports vision (`mmproj`) for image and video analysis.
 - **Distributed (RPC-Based)**: Shards heavy weights (32B) across the entire cluster using RPC workers.
 
 ## Model Selection (DRY)
@@ -89,13 +89,13 @@ PORT_DIST=$(kubectl get svc -n llama-box-system llama-box-api-distributed -o jso
 
 ## Chat Completions
 
-### Performance Tier (Text-Only; Vision Planned)
+### Performance Tier (Vision-Capable)
 
-The Performance tier runs Qwen2-VL-2B on Jetson for fast text reasoning.
+The Performance tier runs Qwen2-VL-2B on Jetson for fast multimodal reasoning.
 
-> **Known limitation (Feb 2026):** Vision features (`mmproj`) are disabled on Jetson due to compatibility issues. The endpoint serves **text-only** inference until the mmproj fix is deployed. To check current model capabilities: `curl -s $LLM_API_PERF/v1/models | jq '.data[0]'`.
+> Vision (`mmproj`) is fully operational. To check capabilities: `curl -s $LLM_API_PERF/v1/models | jq '.data[0]'`.
 
-**Image Analysis (When Vision Is Re-Enabled):**
+**Image Analysis:**
 
 ```bash
 # Verify model name first
