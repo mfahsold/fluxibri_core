@@ -118,7 +118,6 @@ certs/
 .sops.env
 
 # Local workspace artifacts
-deploy/k3s/core/mcp-servers/mcp-searxng.yaml
 
 # Kubernetes Secrets
 deploy/k3s/secrets/*.yaml

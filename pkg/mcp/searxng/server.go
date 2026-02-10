@@ -24,7 +24,7 @@ type SearXNGServer struct {
 
 func NewSearXNGServer() *SearXNGServer {
 	return &SearXNGServer{
-		host:          config.GetStringWithFallback("SEARXNG_HOST", "http://searxng.search.svc.cluster.local:8888"),
+		host:          config.GetStringWithFallback("SEARXNG_HOST", "http://searxng.search.svc.cluster.local"),
 		maxResults:    config.GetIntWithFallback("SEARXNG_MAX_RESULTS", 5),
 		snippetLength: config.GetIntWithFallback("SEARXNG_SNIPPET_LENGTH", 500),
 	}

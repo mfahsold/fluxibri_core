@@ -1,0 +1,74 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-searxng
+  namespace: default
+  labels:
+    app: mcp-searxng
+    fluxibri.ai/component: mcp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-searxng
+  template:
+    metadata:
+      labels:
+        app: mcp-searxng
+    spec:
+      tolerations:
+      - key: "gpu"
+        operator: "Exists"
+        effect: "NoSchedule"
+      containers:
+      - name: mcp-searxng
+        image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-searxng:latest
+        imagePullPolicy: Always
+        env:
+        - name: SEARXNG_HOST
+          value: "http://searxng.search.svc.cluster.local"
+        - name: LOG_LEVEL
+          value: "INFO"
+        - name: SEARXNG_MAX_RESULTS
+          value: "5"
+        - name: SEARXNG_SNIPPET_LENGTH
+          value: "500"
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 200m
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 1000
+          capabilities:
+            drop:
+            - ALL
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: mcp-searxng
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-searxng
+  namespace: default
+  labels:
+    app: mcp-searxng
+spec:
+  selector:
+    app: mcp-searxng
+  ports:
+  - port: 8201
+    targetPort: 8201 # Placeholder, as it is mostly stdio
+  type: ClusterIP

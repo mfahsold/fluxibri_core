@@ -17,7 +17,7 @@ data:
         },
         "fluxibri-searxng": {
           "command": "kubectl",
-          "args": ["exec", "-i", "deployment/mcp-searxng", "-n", "default", "--", "/app/fluxibri", "mcp", "server", "searxng"]
+          "args": ["exec", "-i", "deployment/mcp-searxng", "-n", "search", "--", "/app/fluxibri", "mcp", "server", "searxng"]
         }
       }
     }
