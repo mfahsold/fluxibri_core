@@ -7,7 +7,7 @@
 #   - Multi-node monitoring (GPU, CPU, ARM64, x86_64)
 #   - Resource usage tracking
 #   - Pod/Deployment management
-#   - Custom Resource (CRD) support (KubeAI Models, KEDA ScaledObjects)
+#   - Custom Resource (CRD) support (llama-box Deployments, KEDA ScaledObjects)
 #
 # Installation:
 #   kubectl apply -f deploy/k3s/portainer.yaml

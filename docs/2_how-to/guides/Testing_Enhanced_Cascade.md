@@ -58,19 +58,19 @@ updated: 2026-01-09
 
 # ## 4. Test Queries (Terminal 2)
 
-# ### Test 1: Simple Query (Should use micro tier)
+# ### Test 1: Simple Query (Should use eco tier)
 
 ``` bash
 ./fluxibri ask "What is Redis?"
 
 # Expected cascade:
 # - Complexity: simple
-# - Initial tier: micro
+# - Initial tier: eco
 # - Timeout: 10s
-# - Likely result: micro tier success (no escalation)
+# - Likely result: eco tier success (no escalation)
 ```
 
-# ### Test 2: Medium Query (Should use small tier)
+# ### Test 2: Medium Query (Should use perf tier)
 
 ``` bash
 ./fluxibri ask "Summarize the benefits of using vector databases for RAG applications"
@@ -82,16 +82,16 @@ updated: 2026-01-09
 # - Possible escalation if confidence < 0.85
 ```
 
-# ### Test 3: Complex Query (Should use big tier)
+# ### Test 3: Complex Query (Should use heavy tier)
 
 ``` bash
 ./fluxibri ask "Write a detailed comparison between FAISS and Warp-Core vector indexing approaches, including performance characteristics and use cases"
 
 # Expected cascade:
 # - Complexity: complex
-# - Initial tier: big
+# - Initial tier: heavy
 # - Timeout: 180s
-# - No escalation (big is terminal tier)
+# - No escalation (heavy is terminal tier)
 ```
 
 # ### Test 4: Trigger Escalation (Low confidence)
@@ -102,7 +102,7 @@ updated: 2026-01-09
 # Expected cascade:
 # - Uncertainty markers detected ("maybe", "not sure")
 # - Confidence penalty applied (×0.6)
-# - Likely escalation: micro → small → big
+# - Likely escalation: eco → perf → heavy
 ```
 
 # # 📊 What to Look For
@@ -113,20 +113,20 @@ updated: 2026-01-09
 
     🔀 WORKER CASCADE INITIATED {
         "job_id": "abc123",
-        "initial_tier": "small",
+        "initial_tier": "perf",
         "confidence_threshold": 0.85,
         "max_cascade_duration_estimate": 210,
         "query_length": 42
     }
 
     📤 Enqueuing to worker tier {
-        "tier": "small",
+        "tier": "perf",
         "timeout_sec": 30,
         "elapsed_ms": 5
     }
 
     🧮 Confidence estimation {
-        "tier": "small",
+        "tier": "perf",
         "base_confidence": 0.75,
         "length_penalty": 1.0,
         "uncertainty_detected": false,
@@ -134,14 +134,14 @@ updated: 2026-01-09
     }
 
     ✅ Worker tier completed {
-        "tier": "small",
+        "tier": "perf",
         "confidence": 0.90,
         "confidence_delta": 0.05,  # ABOVE threshold
         "tier_latency_ms": 3200
     }
 
     🏁 CASCADE_COMPLETE {
-        "final_tier": "small",
+        "final_tier": "perf",
         "attempts": 1,
         "total_latency_ms": 3215,
         "confidence_surplus": 0.05
@@ -150,14 +150,14 @@ updated: 2026-01-09
 **Escalated Cascade (Low Confidence)**:
 
     🔀 WORKER CASCADE INITIATED {
-        "initial_tier": "small",
+        "initial_tier": "perf",
         "confidence_threshold": 0.85
     }
 
-    📤 Enqueuing to worker tier {"tier": "small"}
+    📤 Enqueuing to worker tier {"tier": "perf"}
 
     🧮 Confidence estimation {
-        "tier": "small",
+        "tier": "perf",
         "base_confidence": 0.75,
         "uncertainty_detected": true,  # "maybe" in query
         "uncertainty_penalty": 0.6,
@@ -165,21 +165,21 @@ updated: 2026-01-09
     }
 
     ⚠️  Low confidence, escalating to next tier {
-        "current_tier": "small",
-        "next_tier": "big",
+        "current_tier": "perf",
+        "next_tier": "heavy",
         "confidence": 0.45,
         "confidence_gap": 0.40,  # 0.85 - 0.45
         "will_preserve_context": true
     }
 
     📤 Enqueuing to worker tier {
-        "tier": "big",
-        "partial_context_length": 87,  # Preserved from small
+        "tier": "heavy",
+        "partial_context_length": 87,  # Preserved from perf
         "elapsed_ms": 3500
     }
 
     ✅ Worker tier completed {
-        "tier": "big",
+        "tier": "heavy",
         "confidence": 0.92,
         "confidence_delta": 0.07,  # ABOVE threshold
         "answer_preview": "Based on the context, I can explain that...",
@@ -187,7 +187,7 @@ updated: 2026-01-09
     }
 
     🏁 CASCADE_COMPLETE {
-        "final_tier": "big",
+        "final_tier": "heavy",
         "attempts": 2,
         "escalated": true,
         "total_latency_ms": 11750
@@ -257,7 +257,7 @@ docker logs orchestrator | grep CASCADE_COMPLETE | jq '{
 
 # Example output:
 # {
-# "tier": "small",
+# "tier": "perf",
 # "attempts": 1,
 # "latency_ms": 3215,
 # "confidence": 0.90,
@@ -267,9 +267,9 @@ docker logs orchestrator | grep CASCADE_COMPLETE | jq '{
 
 # # 📈 Performance Expectations
 
-**Optimal Cascade Profile** (after tuning): - Simple queries: 90% micro,
-10% small, 0% big - Medium queries: 20% micro, 70% small, 10% big -
-Complex queries: 0% micro, 10% small, 90% big
+**Optimal Cascade Profile** (after tuning): - Simple queries: 90% eco,
+10% perf, 0% heavy - Medium queries: 20% eco, 70% perf, 10% heavy -
+Complex queries: 0% eco, 10% perf, 90% heavy
 
 **Latency Targets**: - Micro tier: \<1s (FAQ lookups) - Small tier: 2-5s
 (RAG tasks) - Big tier: 8-15s (complex generation)
@@ -281,7 +281,7 @@ cost per query - Big: 10x cost per query
 
 Exported counters/histograms for the cascade and latent steering paths:
 
--   `latent_steering_applied_total{tier="micro|small|big|unknown"}` --
+-   `latent_steering_applied_total{tier="eco|perf|heavy|unknown"}` --
     count of sessions where steering advice was successfully applied.
 -   `latent_steering_gain{tier=...}` -- observed gain distribution per
     tier (check for spikes \>0.4 as they often correlate with aggressive
@@ -350,7 +350,7 @@ docker exec orchestrator env | grep ASK_TIMEOUT
 # Expected: ASK_TIMEOUT=600
 ```
 
-# ## Issue 2: Cascade always escalates to big
+# ## Issue 2: Cascade always escalates to heavy
 
 **Cause**: Confidence thresholds too strict OR heuristics too
 pessimistic
@@ -394,7 +394,7 @@ docker logs orchestrator | grep "Confidence estimation"
 2.  **Optimize Confidence**: Replace heuristics with model-based
     confidence (llama.cpp logprobs)
 3.  **Adaptive Thresholds**: Auto-tune based on historical accuracy
-4.  **Speculative Execution**: Start big tier in parallel for
+4.  **Speculative Execution**: Start heavy tier in parallel for
     zero-latency escalation
 
 # # 🔗 References

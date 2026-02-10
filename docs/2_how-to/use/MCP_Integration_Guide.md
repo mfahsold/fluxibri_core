@@ -141,8 +141,8 @@ The MCP gateway integrates with Fluxibri's energy-aware orchestration:
 ### How It Works
 
 1. **Tool Metadata**: Each MCP tool has an energy tier requirement
-   - `webresearch_search` → **small tier** (HTTP requests + text processing)
-   - Future `code_analyze` → **big tier** (complex AST parsing)
+   - `webresearch_search` → **perf tier** (HTTP requests + text processing)
+   - Future `code_analyze` → **heavy tier** (complex AST parsing)
 
 2. **Dynamic Routing**: The orchestrator selects workers based on:
    - Tool's tier requirement
@@ -165,9 +165,9 @@ docker logs fluxibri-orchestrator-1 | grep MCP_WEBRESEARCH
 # 2025-10-29T16:30:15Z INFO 🔍 [MCP_WEBRESEARCH] Executing web search
 #   query="solar panels 2025"
 #   max_results=5
-#   tier_selected="small"
+#   tier_selected="perf"
 #   energy_mode="balanced"
-#   worker="http-ollama-small"
+#   worker="llama-box-eco"
 ```
 
 ## Troubleshooting
@@ -253,7 +253,7 @@ MCP_DEFAULT_ENERGY_MODE=balanced
 
 # Per-tool overrides
 MCP_WEBRESEARCH_ENERGY_MODE=eco  # Use smallest worker possible
-MCP_CODE_ANALYZE_ENERGY_MODE=performance  # Always use big tier
+MCP_CODE_ANALYZE_ENERGY_MODE=performance  # Always use heavy tier
 ```
 
 ### Tool-Specific Settings

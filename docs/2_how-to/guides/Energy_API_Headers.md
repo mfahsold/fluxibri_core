@@ -121,7 +121,7 @@ telemetry to reduce header parsing.
 **Purpose**: Report actual energy consumption for request.
 
 **Fields**: - **total-mw-s**: Total energy used (milliwatt-seconds) ---
-required - **backend**: Backend identifier (llama-cpu, ollama-gpu, vllm,
+required - **backend**: Backend identifier (llama-cpu, llama-gpu, llama-rpc,
 etc.) - **tokens**: Output tokens generated - **latency-ms**: End-to-end
 latency
 

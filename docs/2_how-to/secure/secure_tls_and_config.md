@@ -21,7 +21,7 @@ We take a pragmatic approach:
 ## TL;DR Recommendation
 
 - For production: install `cert-manager` and use `letsencrypt-prod` ClusterIssuer. Configure the Ingress TLS as `fluxibri-wildcard-tls` as the repo already does.
-- For local development: run `scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.kubeai-system.svc.cluster.local,open-webui"` to generate a CA and server cert, and create K8s Secrets for the cluster.
+- For local development: run `scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.llama-box-system.svc.cluster.local,open-webui"` to generate a CA and server cert, and create K8s Secrets for the cluster.
 - Open WebUI overlays now bundle the config seed ConfigMaps and Job via Kustomize, so `scripts/ops/service_config_apply.sh` automatically keeps them in sync. Use `scripts/ops/seed_openwebui_config.sh` only when you need to re-run the Job manually; it still reads the same JSON at `deploy/k3s/bases/openwebui/openwebui-config-seed.json`.
 
 ---
@@ -62,8 +62,8 @@ helm install cert-manager jetstack/cert-manager --namespace cert-manager --creat
 4. Wait and verify:
 
 ```bash
-kubectl get certificate -n kubeai-system
-kubectl describe certificate fluxibri-wildcard-tls -n kubeai-system
+kubectl get certificate -n llama-box-system
+kubectl describe certificate fluxibri-wildcard-tls -n llama-box-system
 ```
 
 ---
@@ -74,15 +74,15 @@ kubectl describe certificate fluxibri-wildcard-tls -n kubeai-system
 
 ```bash
 # Example: generate server cert for 'openwebui.fluxibri.lan' and internal DNS entries
-scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.kubeai-system.svc.cluster.local,open-webui" --name openwebui
+scripts/ops/generate_local_certs.sh --hosts "openwebui.fluxibri.lan,open-webui.llama-box-system.svc.cluster.local,open-webui" --name openwebui
 ```
 
 This will:
 - Create `certs/ca.crt` and `certs/ca.key` if missing.
 - Create `certs/openwebui.crt` and `certs/openwebui.key`.
-- Create a Kubernetes TLS Secret `openwebui-tls` in `kubeai-system` namespace (idempotent).
+- Create a Kubernetes TLS Secret `openwebui-tls` in `llama-box-system` namespace (idempotent).
 
-2. Repeat for other services (or pass multiple host SANs in `--hosts`): `openwebui-ollama`, `orchestrator`, `retriever`, `embed`, etc.
+2. Repeat for other services (or pass multiple host SANs in `--hosts`): `orchestrator`, `retriever`, `embed`, etc.
 
 3. If you prefer to generate a wildcard cert or have a local CA installed on your machine, adapt the host list accordingly.
 
@@ -101,7 +101,7 @@ This will:
   "models": [
     {
       "name": "raptor-mini",
-      "meta": { "provider": "openai", "provider_model_id": "raptor-mini", "provider_name": "kubeai" },
+      "meta": { "provider": "openai", "provider_model_id": "raptor-mini", "provider_name": "llama-box" },
       "params": { "context_window": 16384 }
     }
   ]
@@ -127,10 +127,10 @@ scripts/ops/seed_openwebui_config.sh deploy/k3s/bases/openwebui/openwebui-config
 scripts/ops/seed_openwebui_config.sh deploy/k3s/bases/openwebui/openwebui-config-seed.json
 ```
 
-3. Refresh Open WebUI in the browser. If the entry is invalid or cannot be routed (the provider doesn't have the model), the UI will ignore it and the model will not be visible. Use the KubeAI Gateway to verify the model is available first:
+3. Refresh Open WebUI in the browser. If the entry is invalid or cannot be routed (the provider doesn't have the model), the UI will ignore it and the model will not be visible. Use the llama-box API to verify the model is available first:
 
 ```bash
-curl -s http://kubeai.kubeai-system.svc.cluster.local/openai/v1/models | jq '.data[].id'
+curl -s http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1/models | jq '.data[].id'
 ```
 
 You can additionally verify the UI picked up the seeded model by running the repository helper:

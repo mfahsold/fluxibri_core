@@ -3,7 +3,24 @@
 # Single source of truth for all cluster operations
 # ==============================================================================
 
-.PHONY: help deploy validate diff clean bootstrap bootstrap-full registries namespaces-crds secrets-apply-dev secrets-apply-prod status health predeploy kube-guard quickstart dev-setup dev-check dev-deploy dev deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single install-keda install-jobset
+# --- .PHONY declarations (grouped by function) ---
+.PHONY: help info docs
+.PHONY: predeploy kube-guard labels gpu-support dns-resilience
+.PHONY: deploy deploy-all deploy-core deploy-apps deploy-iac
+.PHONY: deploy-llama deploy-llama-eco deploy-llama-perf deploy-llama-dist deploy-llama-box
+.PHONY: deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single
+.PHONY: deploy-kepler deploy-zrok deploy-and-watch deploy-watch
+.PHONY: bootstrap bootstrap-full registries registries-check registries-dry-run
+.PHONY: namespaces-crds install-keda install-jobset
+.PHONY: secrets-apply-dev secrets-apply-prod
+.PHONY: status health cluster-doctor get-url audit benchmark validate diff metrics
+.PHONY: smoke-llama-box smoke-android-emulator test-deploy-watch
+.PHONY: clean-failed clean-all restart-llama-box
+.PHONY: registry-status registry-cleanup
+.PHONY: build-app build-setup rollout-watch logs-service logs-prometheus logs-kepler
+.PHONY: mcp-build mcp-deploy mcp-health mcp-logs mcp-test mcp-clean
+.PHONY: quick-deploy quick-restart quick-health quickstart dev dev-setup dev-check dev-deploy
+.PHONY: reconcile-config
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')

@@ -46,7 +46,7 @@ sops -d deploy/k3s/secrets/minio-root-credentials.enc.yaml | kubectl apply -f -
 ## Rotate the key/password
 1. Update the plaintext (temporary copy), re-encrypt with the same recipient(s).
 2. Apply with `sops -d ... | kubectl apply -f -`.
-3. Roll deployments if needed (e.g., `kubectl -n kubeai-system rollout restart deployment/minio`).
+3. Roll deployments if needed (e.g., `kubectl -n llama-box-system rollout restart deployment/minio`).
 
 ## Team access
 - Store the **age private key** securely (Bitwarden/1Password/KMS). Only distribute the age **public** key to allow new contributors to encrypt.

@@ -649,6 +649,8 @@ devstack:
 # -------------------------------
 
 .PHONY: clean all static orchestrator-tests check-prereqs preflight-build fmt vet test test-quick test-integration test-all cover cover-quick build precommit
+.PHONY: build-energy-manager deploy-energy-manager energy-dummy-feed
+.PHONY: copy-secret registry-smoke bootstrap bootstrap-cluster bootstrap-worker deploy-v2 doctor undeploy
 
 clean:
 	rm -rf logs/*.out build/

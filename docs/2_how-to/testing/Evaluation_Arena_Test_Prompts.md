@@ -1,13 +1,13 @@
 ---
 title: "Evaluation Arena Test Prompts for Fluxibri"
-summary: Curated test prompts to compare model tier quality (micro vs small vs big) in Open WebUI Arena.
+summary: Curated test prompts to compare model tier quality (eco vs perf vs heavy) in Open WebUI Arena.
 updated: 2025-12-19
 ---
 
 # Evaluation Arena Test Prompts for Fluxibri
 
 **Purpose:** Compare model quality across Fluxibri's distributed tiers
-**Models:** [Micro Model] (small/micro) vs tinyllama-1-1b-ollama (micro)
+**Models:** qwen2.5-2b-vl (perf) vs qwen2.5-0.5b (eco)
 **Access:** Admin Panel → Workspace → Arena
 
 ---
@@ -25,9 +25,9 @@ updated: 2025-12-19
 
 ## Test Categories
 
-### Category 1: Simple Factual Queries (Micro Tier Should Win)
+### Category 1: Simple Factual Queries (Eco Tier Should Win)
 
-**Goal:** Test if micro tier handles simple questions efficiently
+**Goal:** Test if eco tier handles simple questions efficiently
 
 #### Prompt 1.1: Basic Definition
 ```
@@ -67,7 +67,7 @@ List 3 popular programming languages.
 
 ### Category 2: Medium Complexity (Small Tier Should Win)
 
-**Goal:** Test when micro tier needs to escalate to small
+**Goal:** Test when eco tier needs to escalate to perf
 
 #### Prompt 2.1: Technical Explanation
 ```
@@ -111,7 +111,7 @@ Explain your reasoning considering scalability, complexity, and cost.
 
 ### Category 3: Complex Analysis (Big Tier Would Win, Not Available Yet)
 
-**Goal:** Identify queries where even small tier struggles
+**Goal:** Identify queries where even perf tier struggles
 
 #### Prompt 3.1: System Design
 ```
@@ -124,7 +124,7 @@ architecture with specific technology choices and explain trade-offs.
 - **Small tier:** Attempts comprehensive design, may lack some details
 - **Micro tier:** High-level overview only
 - **Vote for:** Most detailed architecture
-- **Note:** This reveals when you need "big" tier (future expansion)
+- **Note:** This reveals when you need "heavy" tier (future expansion)
 
 ---
 
@@ -164,7 +164,7 @@ Explain how you prioritize energy efficiency in your responses.
 ```
 [Select System Prompt: Distributed]
 
-How does your multi-tier architecture work? When do you use micro vs small models?
+How does your multi-tier architecture work? When do you use eco vs perf models?
 ```
 
 **Expected Outcome:**
@@ -207,7 +207,7 @@ with examples. Make it as detailed as possible.
 
 ### For Each Prompt Category:
 
-| Metric              | Micro Tier  | Small Tier  | Winner |
+| Metric              | Eco Tier  | Small Tier  | Winner |
 | ------------------- | ----------- | ----------- | ------ |
 | **Average Latency** | ___ seconds | ___ seconds | -      |
 | **Accuracy**        | ___/10      | ___/10      | -      |
@@ -232,7 +232,7 @@ Result: Small tier provides better quality for complex queries ✅
 Category 3 (Complex):
 - Prompt 3.1: Small wins but still insufficient (8s, 6/10)
 - Prompt 3.2: Small wins but misses details (7s, 7/10)
-Result: Need "big" tier for these queries ⚠️
+Result: Need "heavy" tier for these queries ⚠️
 ```
 
 ---
@@ -250,8 +250,8 @@ Result: Need "big" tier for these queries ⚠️
 ### Phase 2: Edge Cases (30 minutes)
 ```
 1. Run Category 3 prompts (complex)
-2. Identify: When does small tier struggle?
-3. Document: Queries that need "big" tier
+2. Identify: When does perf tier struggle?
+3. Document: Queries that need "heavy" tier
 ```
 
 ### Phase 3: User Experience (30 minutes)
@@ -265,7 +265,7 @@ Result: Need "big" tier for these queries ⚠️
 ```
 1. Run Category 5 prompts (speed vs quality)
 2. Find: Optimal tier selection thresholds
-3. Tune: When to escalate micro → small
+3. Tune: When to escalate eco → perf
 ```
 
 ---
@@ -274,7 +274,7 @@ Result: Need "big" tier for these queries ⚠️
 
 ### Ideal Tier Performance:
 
-**Micro Tier (tinyllama-1-1b):**
+**Eco Tier (tinyllama-1-1b):**
 - ✅ Simple factual queries (1-2s latency)
 - ✅ Basic definitions and lists
 - ✅ Quick calculations
@@ -309,8 +309,8 @@ Result: Need "big" tier for these queries ⚠️
 ✅ Users get better answers for complex questions.
 
 ### If Small Struggles on Complex Queries:
-⚠️ **Expected!** Identifies need for big tier.
-📝 Document these queries for future big tier testing.
+⚠️ **Expected!** Identifies need for heavy tier.
+📝 Document these queries for future heavy tier testing.
 🔧 Use these to tune tier selection thresholds.
 
 ### If System Prompts Work:
@@ -350,7 +350,7 @@ After Arena testing, cross-reference with RLHF ratings:
 ### Access Arena:
 ```bash
 # Port forward
-kubectl port-forward -n kubeai-system svc/open-webui 3000:8080
+kubectl port-forward -n llama-box-system svc/open-webui 3000:8080
 
 # Open browser: http://localhost:3000
 # Navigate to: Admin Panel → Workspace → Arena
@@ -387,7 +387,7 @@ prompts:
   - category: "Your Category"
     difficulty: "simple|medium|complex"
     prompt: "Your test prompt here"
-    expected_winner: "micro|small|big"
+    expected_winner: "eco|perf|heavy"
     expected_latency: "1-2s|3-5s|10-15s"
     evaluation_criteria:
       - accuracy

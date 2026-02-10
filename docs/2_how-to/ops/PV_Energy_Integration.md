@@ -93,7 +93,7 @@ Keep the endpoint on a stable host accessible from the cluster; secure it with t
   - Annotate nodes with energy cost/availability.
   - Steer Big-tier jobs to GPUs when power is available; scale-to-zero otherwise.
   - Delay batch jobs to green windows (grid intensity, solar/battery state).
-- To prepare: keep signals fresh (<10s), ensure exporters survive inverter/battery hiccups, and label nodes with hardware capabilities to let KubeAI respond to dynamic join/leave.
+- To prepare: keep signals fresh (<10s), ensure exporters survive inverter/battery hiccups, and label nodes with hardware capabilities to let the scheduler respond to dynamic join/leave.
 
 ## Troubleshooting
 

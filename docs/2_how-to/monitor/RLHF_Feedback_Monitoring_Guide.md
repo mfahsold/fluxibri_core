@@ -37,7 +37,7 @@ cd /home/<user>/fluxibri_core
 - 💬 Optional text comments
 
 **Why it matters for Fluxibri:**
-- Compare quality across tiers (micro vs small vs big)
+- Compare quality across tiers (eco vs perf vs heavy)
 - Identify when tier escalation is needed
 - Measure user satisfaction per model
 - Optimize energy efficiency vs quality trade-offs
@@ -87,12 +87,12 @@ cd /home/<user>/fluxibri_core
 📈 Model Performance:
   Model: [Model]
     Total: 28 | Avg Rating: 7.5/10 | 👍 22 | 👎 6
-  Model: tinyllama-1-1b-ollama
+  Model: qwen2.5-0.5b
     Total: 17 | Avg Rating: 5.8/10 | 👍 10 | 👎 7
 
 🎯 Insights & Recommendations:
   ⚠️  Low-rated models detected:
-     - tinyllama-1-1b-ollama: 5.8/10
+     - qwen2.5-0.5b: 5.8/10
   💡 Consider tuning or replacing these models
 
 ✅ Done!
@@ -132,7 +132,7 @@ cd /home/<user>/fluxibri_core
     "user_id": "user_789",
     "timestamp": "2025-11-04 16:18:45",
     "rating": 4,
-    "content": "{\"model\": \"tinyllama-1-1b-ollama\", \"text\": \"Explain quantum computing\"}",
+    "content": "{\"model\": \"qwen2.5-0.5b\", \"text\": \"Explain quantum computing\"}",
     "role": "assistant"
   }
 ]
@@ -198,14 +198,14 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 
 | Model                           | Avg Rating | Interpretation                        |
 | ------------------------------- | ---------- | ------------------------------------- |
-| `tinyllama-1-1b-ollama` (micro) | 5.8/10     | ⚠️ Low (use for simple queries only)   |
-| `[Model]` (small)   | 7.5/10     | ✅ Good (balanced quality/speed)       |
-| `mistral-7b` (big - future)     | 9.0/10     | ✅ Excellent (use for complex queries) |
+| `qwen2.5-0.5b` (eco) | 5.8/10     | ⚠️ Low (use for simple queries only)   |
+| `qwen2.5-2b-vl` (perf)   | 7.5/10     | ✅ Good (balanced quality/speed)       |
+| `qwen2.5-32b` (heavy)     | 9.0/10     | ✅ Excellent (use for complex queries) |
 
 **Insights:**
-- Micro tier (tinyllama): 5.8/10 → OK for simple facts, struggles with complexity
-- Small tier ([Model]): 7.5/10 → Good balance, handles most queries well
-- **Action:** Tune tier selection to escalate earlier from micro to small
+- Eco tier (qwen2.5-0.5b): 5.8/10 → OK for simple facts, struggles with complexity
+- Perf tier (qwen2.5-2b-vl): 7.5/10 → Good balance, handles most queries well
+- **Action:** Tune tier selection to escalate earlier from eco to perf
 
 ---
 
@@ -214,7 +214,7 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 **If script shows:**
 ```
 ⚠️  Low-rated models detected:
-   - tinyllama-1-1b-ollama: 5.8/10
+   - qwen2.5-0.5b: 5.8/10
 💡 Consider tuning or replacing these models
 ```
 
@@ -244,7 +244,7 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 ```bash
 # 1. Run Arena tests (see: docs/2_how-to/testing/Evaluation_Arena_Test_Prompts.md)
 # Admin Panel → Workspace → Arena
-# Test micro vs small on various prompts
+# Test eco vs perf on various prompts
 
 # 2. Collect RLHF feedback
 ./scripts/monitor_rlhf_feedback.sh --export-json
@@ -258,10 +258,10 @@ Satisfaction: 32/45 * 100 = 71.11% ✅ Good
 
 | Metric              | Arena (Controlled)                                       | RLHF (Real-World)                                                  |
 | ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Micro tier wins** | 85% on simple queries                                    | 60% overall satisfaction                                           |
-| **Small tier wins** | 75% on medium queries                                    | 75% overall satisfaction                                           |
-| **Insight**         | Micro performs well in controlled tests                  | Users rate it lower in real usage (likely getting complex queries) |
-| **Action**          | Tune tier selection: escalate to small more aggressively |
+| **Eco tier wins** | 85% on simple queries                                    | 60% overall satisfaction                                           |
+| **Perf tier wins** | 75% on medium queries                                    | 75% overall satisfaction                                           |
+| **Insight**         | Eco performs well in controlled tests                  | Users rate it lower in real usage (likely getting complex queries) |
+| **Action**          | Tune tier selection: escalate to perf more aggressively |
 
 ---
 
@@ -333,7 +333,7 @@ print("✅ Chart saved: rlhf_model_ratings.png")
 **Solution:**
 1. Verify RLHF enabled:
    ```bash
-   kubectl exec -n kubeai-system open-webui-0 -- env | grep ENABLE_RLHF
+   kubectl exec -n llama-box-system open-webui-0 -- env | grep ENABLE_RLHF
    # Expected: ENABLE_RLHF_ANNOTATION=true
    ```
 
@@ -353,7 +353,7 @@ print("✅ Chart saved: rlhf_model_ratings.png")
 **Solution:**
 ```bash
 # Check database exists
-kubectl exec -n kubeai-system open-webui-0 -- ls -la /app/backend/data/webui.db
+kubectl exec -n llama-box-system open-webui-0 -- ls -la /app/backend/data/webui.db
 
 # If missing, database path is wrong
 # Update script: DB_PATH="/correct/path/to/webui.db"
@@ -396,11 +396,11 @@ chmod +x /home/<user>/fluxibri_core/scripts/monitor_rlhf_feedback.sh
 
 **Example Decision:**
 ```
-Micro tier: 5.8/10 quality, 2s latency, 5W power
-Small tier: 7.5/10 quality, 5s latency, 12W power
-Big tier: 9.0/10 quality, 15s latency, 30W power
+Eco tier: 5.8/10 quality, 2s latency, 5W power
+Perf tier: 7.5/10 quality, 5s latency, 12W power
+Heavy tier: 9.0/10 quality, 15s latency, 30W power
 
-Decision: Use small tier for most queries (best balance)
+Decision: Use perf tier for most queries (best balance)
 ```
 
 ### 4. Educate Users
@@ -414,7 +414,7 @@ Decision: Use small tier for most queries (best balance)
 
 ```bash
 # Kubernetes namespace
-export KUBEAI_NAMESPACE=kubeai-system
+export LLAMA_BOX_NAMESPACE=llama-box-system
 
 # Export file path
 export RLHF_EXPORT_FILE=/data/rlhf_backup_$(date +%Y%m%d).json

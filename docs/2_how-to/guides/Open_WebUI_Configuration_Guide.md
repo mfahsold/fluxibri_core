@@ -65,7 +65,7 @@ RAG_EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 **Key Sections**: - Core Sampling Parameters (temperature, top_p, top_k,
 min_p) - Repetition Control (repeat_penalty, frequency_penalty,
 presence_penalty) - Token Generation (max_tokens, seed) - Advanced
-Ollama Parameters (num_ctx, num_keep, num_batch) - System Prompts (4 use
+llama.cpp Parameters (num_ctx, num_keep, num_batch) - System Prompts (4 use
 case templates) - RAG Configuration (hybrid search, reranking) -
 Audio/Video (TTS/STT engines) - Web Search (SearxNG integration)
 
@@ -149,7 +149,7 @@ Technical docs: 1.0-1.1 (allow necessary repetition) - Creative writing:
 
 ------------------------------------------------------------------------
 
-# ## Advanced (Ollama-Specific)
+# ## Advanced (llama.cpp-Specific)
 
   -----------------------------------------------------------------------
   Parameter             Default           Range         Purpose

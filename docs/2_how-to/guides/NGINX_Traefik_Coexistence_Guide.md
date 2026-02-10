@@ -9,7 +9,7 @@ updated: 2025-11-13
 ## Overview
 
 This guide documents the operational patterns for running two Ingress Controllers simultaneously:
-- **Traefik**: Primary Ingress for LLM inference services (KubeAI models, Open WebUI)
+- **Traefik**: Primary Ingress for LLM inference services (llama-box inference, Open WebUI)
 - **NGINX**: Specialized Ingress for KEDA HTTP Add-on autoscaling workloads
 
 ## Architecture
@@ -25,7 +25,7 @@ This guide documents the operational patterns for running two Ingress Controller
    (NodePort 30551/31838)                   (LoadBalancer 31200/30832)
    ingressClass: traefik                    ingressClass: nginx
         │                                            │
-        ├─ kubeai.fluxibri.lan                      ├─ comfyui.fluxibri.lan
+        ├─ llama-box.fluxibri.lan                      ├─ comfyui.fluxibri.lan
         ├─ open-webui.fluxibri.lan                  └─ (future KEDA workloads)
         └─ (other services)
 ```
@@ -97,7 +97,7 @@ kubectl get ingressclass nginx
 ### Traefik-Routed Services
 
 Use `ingressClassName: traefik` for:
-- KubeAI LLM model endpoints (`kubeai.fluxibri.lan/v1/chat/completions`)
+- llama-box inference endpoints (`llama-box.fluxibri.lan/v1/chat/completions`)
 - Open WebUI chat interface (`open-webui.fluxibri.lan`)
 - Any service requiring Traefik-specific features (middleware, TCP routing)
 
@@ -106,25 +106,25 @@ Use `ingressClassName: traefik` for:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: kubeai-gateway
-  namespace: kubeai-system
+  name: llama-box-gateway
+  namespace: llama-box-system
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - kubeai.fluxibri.lan
-      secretName: kubeai-tls
+        - llama-box.fluxibri.lan
+      secretName: llama-box-tls
   rules:
-    - host: kubeai.fluxibri.lan
+    - host: llama-box.fluxibri.lan
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: kubeai-gateway
+                name: llama-box-gateway
                 port:
                   number: 80
 ```
@@ -142,7 +142,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: comfyui
-  namespace: kubeai-system
+  namespace: llama-box-system
   annotations:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
@@ -184,7 +184,7 @@ Kubernetes routes traffic to the correct controller based on the Ingress resourc
 Client Request (http://<CONTROL_PLANE_IP>/)
     ↓
 DNS lookup: Host header determines routing
-    ├─ Host: kubeai.fluxibri.lan → Traefik Ingress (kubeai-gateway service)
+    ├─ Host: llama-box.fluxibri.lan → Traefik Ingress (llama-box-gateway service)
     └─ Host: comfyui.fluxibri.lan → NGINX Ingress (keda-interceptor-proxy service)
 ```
 
@@ -194,7 +194,7 @@ Add DNS records (or `/etc/hosts` entries) for all hostnames:
 
 ```bash
 # /etc/hosts
-<CONTROL_PLANE_IP>    kubeai.fluxibri.lan
+<CONTROL_PLANE_IP>    llama-box.fluxibri.lan
 <CONTROL_PLANE_IP>    open-webui.fluxibri.lan
 <CONTROL_PLANE_IP>    comfyui.fluxibri.lan
 ```
@@ -202,7 +202,7 @@ Add DNS records (or `/etc/hosts` entries) for all hostnames:
 **Testing**:
 ```bash
 # Test Traefik-routed service
-curl http://<CONTROL_PLANE_IP>/ -H "Host: kubeai.fluxibri.lan"
+curl http://<CONTROL_PLANE_IP>/ -H "Host: llama-box.fluxibri.lan"
 
 # Test NGINX-routed service
 curl http://<CONTROL_PLANE_IP>/ -H "Host: comfyui.fluxibri.lan"
@@ -214,14 +214,14 @@ curl http://<CONTROL_PLANE_IP>/ -H "Host: comfyui.fluxibri.lan"
 
 Traefik Ingress Controller blocks ExternalName services for security reasons:
 ```
-Error: Service kubeai-system/keda-interceptor-proxy is of type ExternalName, which is not supported
+Error: Service llama-box-system/keda-interceptor-proxy is of type ExternalName, which is not supported
 ```
 
 ### Solution: NGINX Supports ExternalName Services
 
 NGINX Ingress Controller natively supports ExternalName services, enabling cross-namespace routing.
 
-**Use Case**: KEDA HTTP Add-on Interceptor lives in `keda` namespace, but ComfyUI Ingress is in `kubeai-system` namespace.
+**Use Case**: KEDA HTTP Add-on Interceptor lives in `keda` namespace, but ComfyUI Ingress is in `llama-box-system` namespace.
 
 **ExternalName Service Pattern**:
 ```yaml
@@ -229,7 +229,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: keda-interceptor-proxy
-  namespace: kubeai-system  # Same namespace as Ingress
+  namespace: llama-box-system  # Same namespace as Ingress
 spec:
   type: ExternalName
   externalName: keda-add-ons-http-interceptor-proxy.keda.svc.cluster.local
@@ -245,7 +245,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: comfyui
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   ingressClassName: nginx  # REQUIRED: Traefik would block this
   rules:
@@ -269,8 +269,8 @@ To avoid conflicts, use different TLS secret names:
 ```yaml
 tls:
   - hosts:
-      - kubeai.fluxibri.lan
-    secretName: kubeai-tls  # Managed by cert-manager or manual creation
+      - llama-box.fluxibri.lan
+    secretName: llama-box-tls  # Managed by cert-manager or manual creation
 ```
 
 **NGINX Certificates**:
@@ -294,7 +294,7 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 kubectl create secret tls comfyui-nginx-tls \
   --cert=comfyui-tls.crt \
   --key=comfyui-tls.key \
-  -n kubeai-system
+  -n llama-box-system
 ```
 
 ### Using cert-manager (Production)
@@ -304,7 +304,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: comfyui-nginx-tls
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   secretName: comfyui-nginx-tls
   issuerRef:
@@ -323,10 +323,10 @@ spec:
 **Diagnosis**:
 ```bash
 # Check Ingress resource exists and has correct ingressClassName
-kubectl get ingress -n kubeai-system comfyui -o yaml | grep ingressClassName
+kubectl get ingress -n llama-box-system comfyui -o yaml | grep ingressClassName
 
 # Verify Ingress Controller sees the resource
-kubectl describe ingress -n kubeai-system comfyui
+kubectl describe ingress -n llama-box-system comfyui
 
 # Check Ingress Controller logs
 kubectl logs -n ingress-nginx -l app.kubernetes.io/name=ingress-nginx-controller
@@ -344,10 +344,10 @@ kubectl logs -n ingress-nginx -l app.kubernetes.io/name=ingress-nginx-controller
 **Diagnosis**:
 ```bash
 # Check ExternalName service exists
-kubectl get svc -n kubeai-system keda-interceptor-proxy
+kubectl get svc -n llama-box-system keda-interceptor-proxy
 
 # Verify externalName points to correct FQDN
-kubectl get svc -n kubeai-system keda-interceptor-proxy -o jsonpath='{.spec.externalName}'
+kubectl get svc -n llama-box-system keda-interceptor-proxy -o jsonpath='{.spec.externalName}'
 
 # Test DNS resolution from inside cluster
 kubectl run -it --rm debug --image=busybox --restart=Never -- nslookup keda-add-ons-http-interceptor-proxy.keda.svc.cluster.local
@@ -360,18 +360,18 @@ kubectl run -it --rm debug --image=busybox --restart=Never -- nslookup keda-add-
 
 ### Issue 3: TLS Certificate Conflicts
 
-**Symptom**: Wrong certificate served for hostname (e.g., seeing `kubeai.fluxibri.lan` cert when accessing `comfyui.fluxibri.lan`).
+**Symptom**: Wrong certificate served for hostname (e.g., seeing `llama-box.fluxibri.lan` cert when accessing `comfyui.fluxibri.lan`).
 
 **Diagnosis**:
 ```bash
 # Check which TLS secret is used by Ingress
-kubectl get ingress -n kubeai-system comfyui -o jsonpath='{.spec.tls[0].secretName}'
+kubectl get ingress -n llama-box-system comfyui -o jsonpath='{.spec.tls[0].secretName}'
 
 # Verify certificate CN/SAN matches hostname
-kubectl get secret -n kubeai-system comfyui-nginx-tls -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -text | grep -E "CN=|DNS:"
+kubectl get secret -n llama-box-system comfyui-nginx-tls -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -text | grep -E "CN=|DNS:"
 ```
 
-**Solution**: Use separate TLS secret names for each Ingress (`kubeai-tls` vs `comfyui-nginx-tls`).
+**Solution**: Use separate TLS secret names for each Ingress (`llama-box-tls` vs `comfyui-nginx-tls`).
 
 ### Issue 4: Both Ingresses Respond to Same Host
 
@@ -467,7 +467,7 @@ If Traefik adds ExternalName support in the future, migration is straightforward
 
 | Requirement | Use Traefik | Use NGINX |
 |------------|-------------|-----------|
-| LLM inference (KubeAI) | ✅ | ❌ |
+| LLM inference (llama-box) | ✅ | ❌ |
 | Open WebUI chat | ✅ | ❌ |
 | KEDA HTTP autoscaling | ❌ | ✅ |
 | ExternalName services | ❌ | ✅ |

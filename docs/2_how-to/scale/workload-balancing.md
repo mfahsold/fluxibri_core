@@ -20,9 +20,9 @@ workers to achieve optimal performance and resource utilization.
 fluxibri monitor
 
 # View queue depths
-redis-cli LLEN job_queue:micro
-redis-cli LLEN job_queue:pico
-redis-cli LLEN job_queue:small
+redis-cli LLEN job_queue:eco
+redis-cli LLEN job_queue:perf
+redis-cli LLEN job_queue:heavy
 ```
 
 # ## 2. Configure Load Balancing
@@ -139,7 +139,7 @@ SMALL_WORKER_MEMORY_GB=12
 fluxibri monitor
 
 # Queue depth monitoring
-watch 'redis-cli LLEN job_queue:micro; redis-cli LLEN job_queue:pico'
+watch 'redis-cli LLEN job_queue:eco; redis-cli LLEN job_queue:perf'
 
 # Worker performance metrics
 curl http://localhost:9090/metrics | grep worker
@@ -157,7 +157,7 @@ PRIORITY_QUEUE_ENABLED=true
 HIGH_PRIORITY_THRESHOLD=0.8
 
 # Priority worker assignment
-PRIORITY_WORKER_TIER=small
+PRIORITY_WORKER_TIER=perf
 ```
 
 # ## Resource-Based Balancing
@@ -182,11 +182,11 @@ MEMORY_BALANCE_ENABLED=true
 # routing_rules.yml
 rules:
   - condition: "token_count < 1000"
-    target_worker: "micro"
+    target_worker: "eco"
   - condition: "priority > 0.8"
-    target_worker: "small"
+    target_worker: "perf"
   - condition: "default"
-    target_worker: "pico"
+    target_worker: "eco"
 ```
 
 # # Troubleshooting Load Balancing Issues

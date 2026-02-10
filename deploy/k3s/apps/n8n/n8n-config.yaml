@@ -16,7 +16,7 @@ data:
   WEBHOOK_URL: "https://n8n.fluxibri.lan/"
   N8N_METRICS: "true"
   N8N_BINARY_DATA_MODE: "s3"
-  N8N_AWS_S3_ENDPOINT: "http://minio.kubeai-system.svc.cluster.local:9000"
+  N8N_AWS_S3_ENDPOINT: "http://minio.llama-box-system.svc.cluster.local:9000"
   N8N_AWS_S3_BUCKET: "automation-binaries"
   
   # AI Service Configuration (llama-box)

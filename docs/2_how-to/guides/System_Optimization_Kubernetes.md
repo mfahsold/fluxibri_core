@@ -146,8 +146,8 @@ sudo dmesg -w | grep -E 'oom|memory|swap'
 
 3. **Stop non-essential services**:
    ```bash
-   # Stop local Ollama/ollama if running
-   docker compose -f deploy/compose/docker-compose.yml stop ollama ollama
+   # Stop local inference services if running
+   docker compose -f deploy/compose/docker-compose.yml stop llama-box
    ```
 
 4. **Increase swap further** (if 82GB disk space available):

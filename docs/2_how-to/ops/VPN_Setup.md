@@ -37,7 +37,7 @@ Since we disabled the VPN DNS to keep the internet fast, your computer needs to 
 Add these lines to your `/etc/hosts` file (Linux/macOS) or `C:\Windows\System32\drivers\etc\hosts` (Windows):
 
 ```text
-<NFS_SERVER_IP>  fluxibri.lan grafana.fluxibri.lan prometheus.fluxibri.lan n8n.fluxibri.lan openwebui.fluxibri.lan kubeai.fluxibri.lan searxng.fluxibri.lan
+<NFS_SERVER_IP>  fluxibri.lan grafana.fluxibri.lan prometheus.fluxibri.lan n8n.fluxibri.lan openwebui.fluxibri.lan llama-box.fluxibri.lan searxng.fluxibri.lan
 ```
 
 ## 3. Troubleshooting

@@ -23,7 +23,7 @@
 #   kubectl apply -f deploy/k3s/coredns-custom.yaml  (for DNS)
 #
 # VERIFY:
-#   kubectl get ingress -n kubeai-system,monitoring,default
+#   kubectl get ingress -n llama-box-system,monitoring,default
 #   kubectl port-forward -n kube-system svc/coredns 53:53/udp
 #
 # ACCESS (LEGACY - KubeAI references):
@@ -57,7 +57,7 @@ spec:
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: kubeai-system
+  name: llama-box-system
   labels:
     ingress-enabled: "true"
 
@@ -91,7 +91,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: kubeai-ingress
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app: kubeai
     component: api-gateway
@@ -345,7 +345,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: openwebui-ingress
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app: open-webui
     component: frontend
@@ -451,7 +451,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: n8n-ingress
-  namespace: kubeai-system
+  namespace: llama-box-system
   labels:
     app: n8n
     component: automation
@@ -518,7 +518,7 @@ apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: kubeai-cors
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   headers:
     accessControlAllowMethods:
@@ -620,7 +620,7 @@ spec:
 #
 # Issue: Ingress shows no READY status
 #   → Check Traefik is running: kubectl get pod -n kube-system -l app=traefik
-#   → Check service exists: kubectl get svc kubeai-gateway -n kubeai-system
+#   → Check service exists: kubectl get svc llama-box-gateway -n llama-box-system
 #
 # Issue: DNS resolution fails
 #   → Use nip.io fallback: ping kubeai.192.168.1.37.nip.io
@@ -633,5 +633,5 @@ spec:
 #
 # Issue: Service connection refused
 #   → Verify service port matches ingress: kubectl get svc -A | grep kubeai
-#   → Check pod is running: kubectl get pod -n kubeai-system
-#   → Check pod logs: kubectl logs -n kubeai-system example-pod
+#   → Check pod is running: kubectl get pod -n llama-box-system
+#   → Check pod logs: kubectl logs -n llama-box-system example-pod

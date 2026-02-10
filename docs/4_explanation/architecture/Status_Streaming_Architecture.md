@@ -43,7 +43,7 @@ refinement, fallback chain - **Display**: Compact one-line updates
 
 -   Worker cascade (`worker_cascade.go`) logs internally but **does NOT
     publish**:
-    - Tier selection (micro → small → big)
+    - Tier selection (eco → perf → heavy)
     - Confidence scores (0.7 / 0.85 thresholds)
     - Escalation decisions
     - Partial context preservation
@@ -72,9 +72,9 @@ refinement, fallback chain - **Display**: Compact one-line updates
 
 -   `worker_cascade.go` enqueues jobs but doesn't track:
     - Which attempt is active (attempt 1/2/3)
-    - Current tier processing (micro warming, small generating)
-    - Timeout countdown (10s micro → 30s small → 180s big)
--   **Result**: User sees generic "worker_big=42 tok@1.9 tps" without
+    - Current tier processing (eco warming, perf generating)
+    - Timeout countdown (10s eco → 30s perf → 180s heavy)
+-   **Result**: User sees generic "worker_heavy=42 tok@1.9 tps" without
     tier context
 
 # ### 5. **❌ No Stage Pipeline Visualization**
@@ -85,7 +85,7 @@ Current flow is:
 
 Should be:
 
-    Query → Complexity(medium) → Cascade(small→big) → Warp-Core(MP4) → Latent(CoT) → Generate → Answer
+    Query → Complexity(medium) → Cascade(perf→heavy) → Warp-Core(MP4) → Latent(CoT) → Generate → Answer
              ↑ visible        ↑ visible              ↑ visible        ↑ visible     ↑ tokens/tps
 
 ------------------------------------------------------------------------
@@ -332,7 +332,7 @@ s.publishStatus(ctx, jobID, "PIPELINE_STAGE", map[string]any{
 
 # ### **HUD Display** (multi-stage progress bar):
 
-    [✓ Complexity] → [▶ Cascade: small] → [ Warp ] → [ Latent ] → [ Generate ]
+    [✓ Complexity] → [▶ Cascade: perf] → [ Warp ] → [ Latent ] → [ Generate ]
                        ↳ 42 tok @ 1.9 tps (22s elapsed)
 
 ------------------------------------------------------------------------
@@ -344,7 +344,7 @@ s.publishStatus(ctx, jobID, "PIPELINE_STAGE", map[string]any{
 ``` go
 // In worker status
 s.publishStatus(ctx, jobID, "WORKER_TIMEOUT_WARNING", map[string]any{
-    "tier": "small",
+    "tier": "perf",
     "elapsed_sec": 25,
     "timeout_sec": 30,
     "remaining_sec": 5,
@@ -353,7 +353,7 @@ s.publishStatus(ctx, jobID, "WORKER_TIMEOUT_WARNING", map[string]any{
 
 # ### **HUD Display**:
 
-    ⏱️ small: 25s / 30s (5s remaining) @ 1.8 tps
+    ⏱️ perf: 25s / 30s (5s remaining) @ 1.8 tps
 
 ------------------------------------------------------------------------
 
@@ -367,14 +367,14 @@ s.publishStatus(ctx, jobID, "WORKER_TIMEOUT_WARNING", map[string]any{
     │              ├─> publishStatus("COMPLEXITY_ANALYSIS")              │
     │              └─> publishStatus("CASCADE_START")                    │
     │                                              │                       │
-    │                                              ├─> publishStatus("CASCADE_ATTEMPT", tier=micro) │
-    │                                              ├─> enqueueJob("jobs.micro") │
-    │                                              ├─> [worker_micro processes] │
+    │                                              ├─> publishStatus("CASCADE_ATTEMPT", tier=eco) │
+    │                                              ├─> enqueueJob("jobs.eco") │
+    │                                              ├─> [worker_eco processes] │
     │                                              ├─> estimateConfidence() │
     │                                              ├─> publishStatus("CASCADE_CONFIDENCE", 0.65) │
     │                                              ├─> if confidence < 0.7: │
-    │                                              │    └─> publishStatus("CASCADE_ESCALATE", micro→small) │
-    │                                              │    └─> tier = "small" (retry loop) │
+    │                                              │    └─> publishStatus("CASCADE_ESCALATE", eco→perf) │
+    │                                              │    └─> tier = "perf" (retry loop) │
     │                                              └─> publishStatus("CASCADE_COMPLETE") │
     └─────────────────────────────────────────────────────────────────────┘
                                        ↓ Redis PubSub
@@ -387,7 +387,7 @@ s.publishStatus(ctx, jobID, "WORKER_TIMEOUT_WARNING", map[string]any{
     │                    ↓                                                │
     │               statusHUD.render()                                    │
     │                    ↓                                                │
-    │  Output: [job:abc] complexity:medium tier:small 42tok@1.9tps 22s   │
+    │  Output: [job:abc] complexity:medium tier:perf 42tok@1.9tps 22s   │
     └─────────────────────────────────────────────────────────────────────┘
 
 ------------------------------------------------------------------------
@@ -400,7 +400,7 @@ s.publishStatus(ctx, jobID, "WORKER_TIMEOUT_WARNING", map[string]any{
 `CASCADE_START`, `CASCADE_ATTEMPT`, `CASCADE_CONFIDENCE`,
 `CASCADE_ESCALATE` events - \[ \] Update HUD to display tier, attempts,
 confidence scores - \[ \] Test with simple/medium/complex queries -
-**Impact**: User sees "tier: micro → small (confidence 0.65 \< 0.70)"
+**Impact**: User sees "tier: eco → perf (confidence 0.65 \< 0.70)"
 
 # ## **Sprint 2: Warp-Core Integration** (WEEK 1)
 
@@ -432,7 +432,7 @@ User sees visual pipeline:
 **Files**: `pkg/orchestrator/*.go`, `status_hud.go` - \[ \] Add
 `WORKER_TIMEOUT_WARNING` events - \[ \] Display countdown (25s / 30s
 remaining) - \[ \] Highlight tier when approaching timeout - **Impact**:
-User sees "⏱️ small: 25s / 30s (5s remaining) @ 1.8 tps"
+User sees "⏱️ perf: 25s / 30s (5s remaining) @ 1.8 tps"
 
 ------------------------------------------------------------------------
 
@@ -445,10 +445,10 @@ User sees "⏱️ small: 25s / 30s (5s remaining) @ 1.8 tps"
     ``` bash
     ./fluxibri ask "What is Redis?"
 # Expected HUD:
-# 🎯 Complexity: simple → tier: micro
-# 🔄 Tier micro (attempt 1, 10s timeout)
+# 🎯 Complexity: simple → tier: eco
+# 🔄 Tier eco (attempt 1, 10s timeout)
 # ✓ Confidence: 0.89 (threshold: 0.70) → accept
-# worker_micro=45 tok@2.1 tps [jobs.micro] ✓
+# worker_eco=45 tok@2.1 tps [jobs.eco] ✓
     ```
 
 2.  **Medium Query → Small Worker (No Escalation)**
@@ -456,10 +456,10 @@ User sees "⏱️ small: 25s / 30s (5s remaining) @ 1.8 tps"
     ``` bash
     ./fluxibri ask "Summarize TransLog features"
 # Expected HUD:
-# 🎯 Complexity: medium → tier: small
-# 🔄 Tier small (attempt 1, 30s timeout)
+# 🎯 Complexity: medium → tier: perf
+# 🔄 Tier perf (attempt 1, 30s timeout)
 # ✓ Confidence: 0.91 (threshold: 0.85) → accept
-# worker_small=127 tok@1.9 tps [jobs.small] ✓
+# worker_perf=127 tok@1.9 tps [jobs.perf] ✓
     ```
 
 3.  **Complex Query → Big Worker (Direct Route)**
@@ -467,10 +467,10 @@ User sees "⏱️ small: 25s / 30s (5s remaining) @ 1.8 tps"
     ``` bash
     ./fluxibri ask "Write detailed API guide for Fluxibri microservices"
 # Expected HUD:
-# 🎯 Complexity: complex → tier: big
-# 🔄 Tier big (attempt 1, 180s timeout)
+# 🎯 Complexity: complex → tier: heavy
+# 🔄 Tier heavy (attempt 1, 180s timeout)
 # ✓ Confidence: 1.00 (terminal tier) → accept
-# worker_big=342 tok@2.0 tps [jobs.big] ✓
+# worker_heavy=342 tok@2.0 tps [jobs.heavy] ✓
     ```
 
 4.  **Escalation: Simple → Medium → Complex**
@@ -478,15 +478,15 @@ User sees "⏱️ small: 25s / 30s (5s remaining) @ 1.8 tps"
     ``` bash
     ./fluxibri ask "Explain quantum computing for experts"  # Tricky: looks simple, needs depth
 # Expected HUD:
-# 🎯 Complexity: simple → tier: micro
-# 🔄 Tier micro (attempt 1, 10s timeout)
+# 🎯 Complexity: simple → tier: eco
+# 🔄 Tier eco (attempt 1, 10s timeout)
 # ✓ Confidence: 0.52 (threshold: 0.70) → escalate
-# ↗️ Escalate micro → small: low_confidence
-# 🔄 Tier small (attempt 2, 30s timeout) [continuing from partial]
+# ↗️ Escalate eco → perf: low_confidence
+# 🔄 Tier perf (attempt 2, 30s timeout) [continuing from partial]
 # ✓ Confidence: 0.78 (threshold: 0.85) → escalate
-# ↗️ Escalate small → big: low_confidence
-# 🔄 Tier big (attempt 3, 180s timeout) [continuing from partial]
-# worker_big=287 tok@1.9 tps [jobs.big] ✓
+# ↗️ Escalate perf → heavy: low_confidence
+# 🔄 Tier heavy (attempt 3, 180s timeout) [continuing from partial]
+# worker_heavy=287 tok@1.9 tps [jobs.heavy] ✓
     ```
 
 5.  **Warp-Core with Fallback**

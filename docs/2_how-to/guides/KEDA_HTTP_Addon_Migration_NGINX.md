@@ -18,7 +18,7 @@ updated: 2025-11-13
 
 ### Current (Broken) Architecture
 ```
-Client → Traefik Ingress → comfyui Service (kubeai-system)
+Client → Traefik Ingress → comfyui Service (llama-box-system)
                               ❌ KEDA metrics NOT collected
                               ❌ Scale-from-zero FAILS
 ```
@@ -26,7 +26,7 @@ Client → Traefik Ingress → comfyui Service (kubeai-system)
 ### Target (NGINX) Architecture
 ```
 Client → NGINX Ingress → keda-add-ons-http-interceptor-proxy (keda namespace)
-                           → comfyui Service (kubeai-system)
+                           → comfyui Service (llama-box-system)
                            → ComfyUI Pods
          ✅ KEDA metrics collected (request rate, concurrency)
          ✅ Scale-from-zero works
@@ -64,7 +64,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: comfyui
-  namespace: kubeai-system
+  namespace: llama-box-system
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
     # NGINX-specific annotations
@@ -107,20 +107,20 @@ backend:
 kubectl apply -f deploy/k3s/comfyui-keda-deployment.yaml
 
 # Verify Ingress created
-kubectl get ingress -n kubeai-system comfyui -o yaml
+kubectl get ingress -n llama-box-system comfyui -o yaml
 ```
 
 ### 4. Test HTTP Autoscaling
 
 ```bash
 # Verify 0 replicas at idle
-kubectl get deployment -n kubeai-system comfyui
+kubectl get deployment -n llama-box-system comfyui
 
 # Send HTTP request via NGINX
 curl -v http://comfyui.fluxibri.lan/
 
 # Watch ComfyUI scale up
-kubectl get pods -n kubeai-system -w | grep comfyui
+kubectl get pods -n llama-box-system -w | grep comfyui
 
 # Expected: Pod starts within 5-15 seconds
 # Expected: Pod becomes Ready after image pull + startup
@@ -144,7 +144,7 @@ If migration fails, revert to direct service routing:
 
 ```bash
 # Revert Ingress to Traefik + direct service
-kubectl patch ingress comfyui -n kubeai-system --type=merge -p '
+kubectl patch ingress comfyui -n llama-box-system --type=merge -p '
 spec:
   ingressClassName: traefik
   rules:
@@ -182,7 +182,7 @@ apiVersion: gateway.networking.k8s.io/v1beta1
 kind: HTTPRoute
 metadata:
   name: comfyui
-  namespace: kubeai-system
+  namespace: llama-box-system
 spec:
   parentRefs:
   - name: eg

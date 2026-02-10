@@ -36,8 +36,8 @@ citations)
 
     ┌────────────┐      ┌──────────────┐      ┌─────────────┐      ┌──────────────┐
     │  API       │─────▶│ Orchestrator │─────▶│  Workers    │─────▶│   Client     │
-    │  Server    │      │   (9000)     │      │ (pico/micro │      │  Response    │
-    │  (8100)    │◀─────│              │◀─────│ /small/big) │◀─────│              │
+    │  Server    │      │   (9000)     │      │ (eco/perf/  │      │  Response    │
+    │  (8100)    │◀─────│              │◀─────│  heavy)     │◀─────│              │
     └────────────┘      └──────────────┘      └─────────────┘      └──────────────┘
                                │                      ▲
                                │                      │
@@ -85,7 +85,7 @@ coordination, worker selection - **Retriever**: Warp-Core index search,
 embedding generation, document ranking - **Web Research**: External
 knowledge augmentation (SearxNG/Brave API) - **Reranking**:
 Cross-encoder relevance scoring (llama-server/overlap/rrf/onnx) -
-**Workers**: LLM inference (4 tiers: pico/micro/small/big) - **Latent
+**Workers**: LLM inference (3 tiers: eco/perf/heavy) - **Latent
 Reasoner**: Chain-of-thought generation, activation steering - **Embed
 Server**: Embedding generation for queries/documents - **Redis**:
 Session state, job queue, node registry - **Warp-Core Index**:

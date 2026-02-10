@@ -15,7 +15,7 @@ data:
 
   # === LLM / AI Configuration ===
   OPENAI_API_BASE: "http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1"
-  OLLAMA_HOST: "http://llama-box-api.llama-box-system.svc.cluster.local:8080"
+  OLLAMA_HOST: "http://llama-box-api.llama-box-system.svc.cluster.local:8080"  # Legacy env var name; montage-ai reads OLLAMA_HOST (points to llama-box)
   LLM_TIMEOUT_SECONDS: "120"
 
   # === Cloud GPU (cgpu) Configuration ===

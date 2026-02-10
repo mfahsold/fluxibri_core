@@ -919,10 +919,10 @@ source without manual tweaks. The helper links the `.onnx.data`
 companion automatically when the variable contains a filename, even if
 the `.onnx` file already exists.
 
-Fluxibri uses the `ollama` backend by default so workers talk to the
-ollama container via its OpenAI-compatible REST API. Set
-`FLUXIBRI_BACKEND=llama.cpp` to switch back to the in-process CGO
-backend, or `FLUXIBRI_BACKEND=onnx` when you want to experiment with
+Fluxibri uses the `llama.cpp` backend by default (distributed RPC
+inference stack). The legacy `ollama` backend is still supported. Set
+`FLUXIBRI_BACKEND=ollama` to use the Ollama-compatible REST API,
+or `FLUXIBRI_BACKEND=onnx` when you want to experiment with
 ONNX or point the workers to a remote GPU server.
 
 Embeddings are served via `/v1/embeddings` on the same endpoint when
