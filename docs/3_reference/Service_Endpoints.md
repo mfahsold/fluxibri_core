@@ -90,11 +90,13 @@ curl -v http://mcp-memory.default.svc.cluster.local/sse
 **Go/Python usage:**
 
 ```python
+import os
+
 # Targeting the Unified Proxy (Recommended)
 from openai import OpenAI
 client = OpenAI(
     base_url="http://litellm.llama-box-system.svc.cluster.local:4000/v1",
-    api_key="sk-1234"
+    api_key=os.environ["LITELLM_API_KEY"]
 )
 ```
 

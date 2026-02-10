@@ -4,6 +4,16 @@ Guide for using the local LLM inference API in the cluster. Fluxibri provides a 
 
 **Status: PRODUCTION (Multi-Tier)** - Inference fleet with Eco, Performance, and Distributed tiers operational.
 
+## Canonical Usage (When to Use What)
+
+| You are... | Use | Why |
+| :--- | :--- | :--- |
+| **In-cluster app or pod** | LiteLLM Unified Proxy (`litellm:4000`) | Single entry point, automatic tier routing, auth via `$LITELLM_API_KEY` |
+| **Dev workstation** | NodePort discovery (see [External Access](#external-access-dynamic-discovery)) | Dynamic port lookup, no hardcoded IPs |
+| **Debugging a specific tier** | Direct tier ClusterIP (see [Direct Tier Access](#direct-tier-access-in-cluster)) | Bypass proxy for latency profiling or tier-specific troubleshooting |
+
+> **Rule of thumb:** Always use the Unified Proxy unless you have a specific reason to bypass it (e.g., profiling a single tier or debugging routing issues).
+
 ## Inference Tiers
 
 Fluxibri serves models across three distinct functional tiers:
@@ -11,7 +21,7 @@ Fluxibri serves models across three distinct functional tiers:
 | Tier | Service | Model Class | Best For... | Energy Profile |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | `llama-box-api-eco` | Small (0.5B) | Fast classification, simple logic, low power | Very Low |
-| **Performance** | `llama-box-api-performance` | Vision (2B-VL) | Vision tasks, standard reasoning, GPU speed | Medium |
+| **Performance** | `llama-box-api-performance` | 2B-VL (text-only*) | Standard reasoning, GPU speed | Medium |
 | **Distributed** | `llama-box-api-distributed` | Large (32B) | Deep reasoning, sharded inference, complex tasks | High |
 
 ## Architecture Overview
@@ -19,7 +29,7 @@ Fluxibri serves models across three distinct functional tiers:
 The LLM stack uses **llama-box** (llama.cpp server) in a heterogeneous configuration:
 
 - **Eco (Single-Node CPU)**: Optimized for 24/7 background tasks on CPU nodes.
-- **Performance (GPU Offload)**: Leverages **Qwen2-VL-2B** for Vision-Language tasks (Image/Video analysis) on Jetson.
+- **Performance (GPU Offload)**: Runs **Qwen2-VL-2B** on Jetson for fast reasoning. Vision (`mmproj`) is temporarily disabled due to Jetson compatibility; text-only inference for now.
 - **Distributed (RPC-Based)**: Shards heavy weights (32B) across the entire cluster using RPC workers.
 
 ## Model Selection (DRY)
@@ -29,7 +39,8 @@ Always query the API if you need to verify which backend is active:
 
 ```bash
 # Recommended: Query via Unified Proxy
-curl -s http://litellm.llama-box-system.svc.cluster.local:4000/v1/models -H "Authorization: Bearer sk-1234" | jq '.data[].id'
+curl -s http://litellm.llama-box-system.svc.cluster.local:4000/v1/models \
+  -H "Authorization: Bearer $LITELLM_API_KEY" | jq '.data[].id'
 ```
 
 For canonical endpoint references, see:
@@ -44,7 +55,7 @@ The recommended way to access LLMs is through the **LiteLLM Unified Proxy**. It 
 
 | Endpoint | Auth | Notes |
 | :--- | :--- | :--- |
-| `http://litellm.llama-box-system.svc.cluster.local:4000/v1` | `sk-1234` | Entry point for all tiers |
+| `http://litellm.llama-box-system.svc.cluster.local:4000/v1` | `$LITELLM_API_KEY` | Entry point for all tiers |
 
 ### Direct Tier Access (In-Cluster)
 
@@ -78,13 +89,13 @@ PORT_DIST=$(kubectl get svc -n llama-box-system llama-box-api-distributed -o jso
 
 ## Chat Completions
 
-### Performance Tier (Multimodal/Vision)
+### Performance Tier (Text-Only; Vision Planned)
 
-The Performance tier (Qwen2-VL-2B) supports OpenAI-compatible vision requests.
+The Performance tier runs Qwen2-VL-2B on Jetson for fast text reasoning.
 
-> **Note (Feb 2026):** Vision features (`mmproj`) are currently disabled on the Jetson node due to compatibility issues. The endpoint serves text-only inference temporarily.
+> **Known limitation (Feb 2026):** Vision features (`mmproj`) are disabled on Jetson due to compatibility issues. The endpoint serves **text-only** inference until the mmproj fix is deployed. To check current model capabilities: `curl -s $LLM_API_PERF/v1/models | jq '.data[0]'`.
 
-**Image Analysis (When Enabled):**
+**Image Analysis (When Vision Is Re-Enabled):**
 
 ```bash
 # Verify model name first

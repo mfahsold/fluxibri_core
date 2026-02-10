@@ -7,6 +7,7 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/sashabaranov/go-openai"
 	"github.com/spf13/viper"
@@ -26,7 +27,7 @@ func NewLiteLLMClient() *LiteLLMClient {
 	}
 	key := viper.GetString("orchestrator.litellm.key")
 	if key == "" {
-		key = "sk-1234"
+		key = os.Getenv("LITELLM_API_KEY")
 	}
 
 	config := openai.DefaultConfig(key)
