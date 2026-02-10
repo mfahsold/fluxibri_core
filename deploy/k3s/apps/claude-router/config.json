@@ -7,7 +7,7 @@
     {
       "name": "fluxibri",
       "api_base_url": "http://litellm.llama-box-system.svc.cluster.local:4000/v1/chat/completions",
-      "api_key": "sk-1234",
+      "api_key": "${LITELLM_API_KEY:sk-no-key-required}",
       "models": [
         "fluxibri-big",
         "fluxibri-model",

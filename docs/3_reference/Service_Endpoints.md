@@ -47,7 +47,7 @@ done
 
 | Context | Endpoint | Notes |
 | :--- | :--- | :--- |
-| **Unified Entry Point** | `litellm.llama-box-system.svc.cluster.local:4000` | **Recommended proxy for all apps** |
+| **Unified Proxy** | `litellm.llama-box-system.svc.cluster.local:4000` | **Recommended proxy for all apps** |
 
 ---
 

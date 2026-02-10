@@ -33,7 +33,7 @@ spec:
         - containerPort: 8080
         env:
         - name: OPENAI_API_BASE_URL
-          value: "http://llama-box-server.llama-box-system.svc.cluster.local:8080/v1"
+          value: "http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1"
         - name: OPENAI_API_KEY
           value: "sk-no-key-required"
         - name: WEBUI_SECRET_KEY

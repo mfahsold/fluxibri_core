@@ -330,13 +330,7 @@ To discover the external URL for any deployed service (e.g., Montage-AI, SearXNG
 
 ### Model Selection (DRY)
 
-Model inventory is runtime state. Do **not** hardcode model names in docs or apps.
-Query the API instead:
-
-```bash
-# Get available models
-curl -s http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/models | jq '.data[].id'
-```
+For model selection and discovery patterns, see [LLM API Usage](docs/2_how-to/dev/LLM_API_USAGE.md#model-selection-dry).
 
 ### Test API
 

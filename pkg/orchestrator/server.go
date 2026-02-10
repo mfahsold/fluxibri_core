@@ -628,7 +628,7 @@ func (s *Server) askInternal(ctx context.Context, req *pb.QueryRequest, sessionI
 	return finalResponse, nil
 }
 
-// DEPRECATED: askLLMDInternal - moved to deprecated_stubs.go
+// DEPRECATED: askLLMDInternal
 // Original implementation used llm-d distributed inference API
 // which is being phased out in favor of direct backend routing.
 // Keeping commented for reference during migration.
@@ -684,7 +684,7 @@ func (s *Server) askLLMDInternal(ctx context.Context, req *pb.QueryRequest, sess
 }
 */
 
-// DEPRECATED: executeLLMDJob - moved to deprecated_stubs.go
+// DEPRECATED: executeLLMDJob
 // Original implementation used llm-d client for inference.
 // Keeping commented for reference during migration.
 /*

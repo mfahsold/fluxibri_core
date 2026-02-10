@@ -735,7 +735,7 @@ var defaults = map[string]string{
 	"ENERGY_TELEMETRY_INTERVAL":         "5s",
 	"ENERGY_TELEMETRY_CACHE":            "5s",
 	"ENERGY_TELEMETRY_HTTP_TIMEOUT":     "3s",
-	"ENERGY_MODE":                       "eco",
+	"ENERGY_MODE":                       "eco", // canonical default also in config.go (viper.SetDefault)
 	"ENERGY_ENDPOINT":                   "", // Set for your energy monitoring API (e.g. Home Assistant)
 	"ENERGY_ENDPOINT_TOKEN":             "",
 	"ENERGY_ENDPOINT_USERNAME":          "",

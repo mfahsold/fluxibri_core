@@ -428,7 +428,7 @@ The cluster provides a unified gateway for the **Claude CLI**, allowing parallel
 **Architecture:**
 
 * ***Proxy/Spoofing**: Nginx Gateway (`claude-router`) hijacks model IDs.
-* ***Routing**: LiteLLM (`litellm`) routes requests to hardware tiers.
+* ***Routing**: LiteLLM Unified Proxy (`litellm`) routes requests to hardware tiers.
 * ***Isolation**: Custom `HOME` environment (`~/.claude-cluster`) prevents auth conflicts.
 * ***Sync**: Cluster-wide synchronization via `scripts/ops/cluster-harmonize.sh`.
 * ***Memory**: `mcp-memory` server runs in dual-mode (Stdio for direct client, SSE for LiteLLM injection).
@@ -445,7 +445,7 @@ Run `claude-cluster` (alias) to start a session. Use the `/model` command inside
 | `claude-cloud-kimi-k2` | **Kimi-K2-Thinking** (Together) | Research | Deep reasoning & long context. |
 | `claude-cloud-mistral-24b` | **Ministral-3-14B** (Together) | Hybrid | Efficient knowledge-dense reasoning. |
 
-> **Note:** These Claude model IDs are intercepted by the Nginx gateway and routed to local Qwen backends via LiteLLM. No actual Anthropic API calls are made. See [CLAUDE.md](CLAUDE.md) for the canonical tier mapping.
+> **Note:** These Claude model IDs are intercepted by the Nginx gateway and routed to local Qwen backends via the LiteLLM Unified Proxy. No actual Anthropic API calls are made. See [CLAUDE.md](CLAUDE.md) for the canonical tier mapping.
 
 ### Available MCP Server Tools
 
@@ -905,24 +905,26 @@ memory: 32Gi
 
 * **HTTP Registry (January 2026):**
 
- - **Internal Access:** `registry.registry.svc.cluster.local:5000` (ClusterIP: `10.43.173.243`)
- - **External Access:** `192.168.1.12:30500` (NodePort)
+ - **Internal Access:** `registry.registry.svc.cluster.local:5000`
+ - **External Access:** NodePort (see `deploy/k3s/config-global.yaml` for current IPs)
  - **Namespace:** `registry`
  - **Authentication:** None (trusted LAN)
  - **TLS:** Disabled (Internal HTTP mirror)
+
+> **Note:** Values below sourced from `deploy/k3s/config-global.yaml` — check that file for current IPs.
 
 ```yaml
 # deploy/k3s/core/system/registries.yaml (canonical config)
 mirrors:
   "registry.registry.svc.cluster.local:5000":    # Canonical DNS
     endpoint:
-      - "http://10.43.173.243:5000"
+      - "http://<ClusterIP>:5000"                 # ClusterIP from config-global.yaml
   "192.168.1.12:30500":                          # External NodePort
     endpoint:
-      - "http://10.43.173.243:5000"
+      - "http://<ClusterIP>:5000"                 # ClusterIP from config-global.yaml
   "localhost:5000":                             # Local dev access
     endpoint:
-      - "http://10.43.173.243:5000"
+      - "http://<ClusterIP>:5000"                 # ClusterIP from config-global.yaml
 ```
 
 ### Image Reference Pattern (DRY)
