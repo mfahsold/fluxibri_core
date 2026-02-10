@@ -92,7 +92,7 @@ deploy_to_node() {
     fi
 
     # Create directory and deploy config
-    if ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "${ssh_user}@${node_ip}" "
+    if ssh -n -o ConnectTimeout=5 -o StrictHostKeyChecking=no "${ssh_user}@${node_ip}" "
         sudo mkdir -p '/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_dir}'
         cat > /tmp/hosts.toml << 'EOFTOML'
 $(generate_hosts_toml "${registry_endpoint}")
@@ -115,7 +115,7 @@ check_node_config() {
     local ssh_user="${SSH_USER}"
 
     local hosts_toml
-    hosts_toml=$(ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "${ssh_user}@${node_ip}" \
+    hosts_toml=$(ssh -n -o ConnectTimeout=5 -o StrictHostKeyChecking=no "${ssh_user}@${node_ip}" \
         "sudo cat '/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_endpoint}/hosts.toml' 2>/dev/null" || echo "NOT_FOUND")
 
     if [[ "$hosts_toml" == "NOT_FOUND" ]]; then
@@ -226,9 +226,9 @@ main() {
                 fi
             done
             if [[ "$node_ok" == "true" ]]; then
-                ((success_count++))
+                ((++success_count))
             else
-                ((fail_count++))
+                ((++fail_count))
             fi
         done <<< "$nodes"
     else
@@ -243,9 +243,9 @@ main() {
                 fi
             done
             if [[ "$node_ok" == "true" ]]; then
-                ((success_count++))
+                ((++success_count))
             else
-                ((fail_count++))
+                ((++fail_count))
             fi
         done <<< "$nodes"
     fi
