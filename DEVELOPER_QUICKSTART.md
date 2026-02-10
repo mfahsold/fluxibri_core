@@ -74,8 +74,10 @@ The recommended way to access the model fleet is via the **LiteLLM Unified Proxy
 | :--- | :--- | :--- | :--- |
 | **Unified** | (All models) | `litellm:4000` | **Recommended for all apps** |
 | **Eco** | `eco` | `litellm:4000` | Classification, simple extraction (0.5B) |
-| **Performance** | `perf` | `litellm:4000` | Fast standard logic, vision-capable (2B-VL) |
+| **Performance** | `perf` | `litellm:4000` | Fast standard logic (2B-VL, text-only*) |
 | **Heavy** | `heavy` | `litellm:4000` | Sharded deep reasoning (32B) |
+
+> *\*Vision (`mmproj`) is temporarily disabled on Jetson; Performance tier serves text-only inference until the fix is deployed.*
 
 **Authentication:** Use `Authorization: Bearer $LITELLM_API_KEY`. The key is set in your `.env.local` file or via `export LITELLM_API_KEY=<value>` (see [Configuration Management](docs/2_how-to/ops/Configuration_Management.md)).
 
