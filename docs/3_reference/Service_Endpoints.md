@@ -115,6 +115,7 @@ client = OpenAI(
 | `kepler-system` | Kepler energy monitoring (eBPF) |
 | `search` | SearXNG search engine + MCP bridge |
 | `cert-manager` | TLS certificate automation |
+| `visual-chess-opener` | Visual Chess Opener static SPA |
 | `kube-system` | Core K3s services, device plugins, Traefik |
 
 ---
@@ -145,6 +146,7 @@ These endpoints are available when Traefik is operational and local DNS is confi
 | **ComfyUI** | `https://comfyui.fluxibri.lan` | `comfyui.default.svc` |
 | **Grafana** | `https://grafana.fluxibri.lan` | `grafana.monitoring.svc` |
 | **Prometheus** | `https://prometheus.fluxibri.lan` | `prometheus.monitoring.svc` |
+| **Visual Chess Opener** | `https://chess.fluxibri.lan` | `visual-chess-opener.visual-chess-opener.svc` |
 
 ---
 
