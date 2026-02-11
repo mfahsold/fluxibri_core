@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Conceptual Architecture"
 summary: "High-level overview of Fluxibri components and their relationships"
-updated: 2026-01-14
+updated: 2026-02-11
 ---
 
 Fluxibri is a distributed, energy-aware AI platform designed for sovereign and sustainable operations.

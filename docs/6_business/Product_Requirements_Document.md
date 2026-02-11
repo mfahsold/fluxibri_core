@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed, energy-aware AI infrastructure.
-updated: 2026-01-27
+updated: 2026-02-11
 ---
 
 ## 1. Executive Summary
@@ -32,7 +32,7 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 1.  **Compute & Inference (llama-box + CCR + LiteLLM):**
     *   **Distributed Inference:** `llama.cpp` (RPC) engine pooling consumer devices (AMD64/ARM64) into a unified cluster.
     *   **Dual Routing:** **LiteLLM** handles internal request routing and MCP tool injection (SSE) for "Eternal Memory". **Claude Code Router (CCR)** provides a unified gateway for the official Claude CLI to access local tiers (Eco/Performance) and cloud models (Thinking).
-    *   **Tiered Resources:** Distinct service tiers (`eco` 0.5B, `perf` 7B, `distributed` 32B+, `cloud`) optimized for energy vs. capability.
+    *   **Tiered Resources:** Distinct service tiers (`eco` 0.5B, `perf` 2B-VL vision, `distributed` 32B+, `cloud`) optimized for energy vs. capability.
 
 2.  **Agency & Context (MCP Ecosystem):**
     *   **Model Context Protocol (MCP):** Full implementation of Anthropic's open standard.
@@ -69,7 +69,7 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 - [ ] **Dynamic Partitioning:** llama-box automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
 - [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1) running on the distributed cluster.
 - [ ] **Speculative Decoding:** Native vLLM speculative decoding enabled for latency reduction on edge devices.
-- [ ] **Scale-to-Zero:** llama-box nodes sleep when idle; KEDA scales down the controller based on request metrics.
+- [x] **Scale-to-Zero:** Performance and Distributed tiers scale to zero when idle via KEDA + Prometheus.
 
 ### 4.2 Retrieval & Knowledge (RAG)
 
@@ -125,9 +125,12 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 - [x] **Unified CLI:** `fluxibri` Go binary for cluster management.
 
 ### Phase 2: Operational Intelligence (Current - Q1 2026)
-*Goal: Autonomous, Energy-Aware.*
+*Goal: Autonomous, Energy-Aware, Production-Ready.*
 
 - [x] **Energy Steering:** Automated PID loop using Kepler metrics to switch between Eco/Perf modes.
+- [x] **Cross-Team Integration:** montage-ai namespace with LiteLLM virtual key auth and dedicated workers.
+- [x] **Cluster Hardening:** Cleanup of duplicate DaemonSets, stuck services, stale namespaces; 0 problem pods.
+- [x] **LiteLLM Unified Proxy:** Stable 10-model configuration with validated config schema and health checks.
 - [ ] **Resilient Mesh:** Netbird integration for peer-to-peer RPC reliability (replacing standard K3s networking where needed).
 - [ ] **GitOps:** Tekton pipelines for automated multi-arch builds.
 

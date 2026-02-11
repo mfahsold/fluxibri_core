@@ -1,7 +1,7 @@
 ---
 title: "Service Endpoints Reference"
 summary: "Canonical service endpoints and configuration constants for Fluxibri cluster"
-updated: 2026-02-07
+updated: 2026-02-11
 ---
 
 # Service Endpoints Reference
@@ -107,10 +107,15 @@ client = OpenAI(
 | Namespace | Purpose |
 | :--- | :--- |
 | `registry` | Docker registry |
-| `llama-box-system` | LLM inference workers |
-| `traefik-system` | Ingress controller |
-| `ci` | Tekton CI/CD |
-| `monitoring` | Prometheus/Grafana |
+| `llama-box-system` | LLM inference fleet, LiteLLM proxy, n8n, Open WebUI |
+| `montage-ai` | Cross-team AI application (web, workers, cGPU, Redis) |
+| `fluxibri-apps` | Claude Code Router (CCR) |
+| `monitoring` | Prometheus, Grafana, Alertmanager, node-exporters |
+| `keda` | KEDA autoscaler (scale-to-zero for inference tiers) |
+| `kepler-system` | Kepler energy monitoring (eBPF) |
+| `search` | SearXNG search engine + MCP bridge |
+| `cert-manager` | TLS certificate automation |
+| `kube-system` | Core K3s services, device plugins, Traefik |
 
 ---
 
@@ -209,4 +214,4 @@ This dynamically queries the cluster and presents a unified table of reachable U
 
 ---
 
-*Last updated: 2026-01-26*
+*Last updated: 2026-02-11*

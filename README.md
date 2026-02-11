@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-01-22
+updated: 2026-02-11
 ---
 
 # Fluxibri Core
