@@ -1,9 +1,9 @@
 ---
-title: "# Error Codes Reference"
-updated: 2026-01-09
+title: "Error Codes Reference"
+updated: 2026-02-11
 ---
 
-# # Error Codes Reference
+# Error Codes Reference
 
 **Document Purpose**: Complete catalog of error types, classification,
 and troubleshooting guidance for Fluxibri production systems.
@@ -21,9 +21,9 @@ retryable for safety)
 
 ------------------------------------------------------------------------
 
-# # Core Error Classification System
+## Core Error Classification System
 
-# ## Error Types Overview
+### Error Types Overview
 
   ---------------------------------------------------------------------------------------------
   Error Type                 Classification     Should Retry     Backoff    Example
@@ -45,9 +45,9 @@ retryable for safety)
                                                                             (safe default)
   ---------------------------------------------------------------------------------------------
 
-# ## HTTP Status Code Mappings
+### HTTP Status Code Mappings
 
-# ### 4xx Client Errors (Fatal)
+#### 4xx Client Errors (Fatal)
 
 ``` go
 // 400 Bad Request - Invalid input, won't fix by retrying
@@ -66,7 +66,7 @@ retryable for safety)
 429 → ErrorTypeRateLimited (retry with 30s backoff)
 ```
 
-# ### 5xx Server Errors (Mixed)
+#### 5xx Server Errors (Mixed)
 
 ``` go
 // 500 Internal Server Error - Server bug, won't fix by retrying
@@ -84,11 +84,11 @@ retryable for safety)
 
 ------------------------------------------------------------------------
 
-# # Service-Specific Error Catalog
+## Service-Specific Error Catalog
 
-# ## 1. Orchestrator Errors
+### 1. Orchestrator Errors
 
-# ### 1.1 Worker Connection Errors
+#### 1.1 Worker Connection Errors
 
 -   **Error**: `"failed to connect to worker: connection refused"`
 
@@ -121,7 +121,7 @@ retryable for safety)
 -   **Prevention**: Monitor worker health checks, implement proper
     startup ordering
 
-# ### 1.2 Redis Connection Errors
+#### 1.2 Redis Connection Errors
 
 -   **Error**: `"redis: connection refused"` or
     `"dial tcp 127.0.0.1:6379: connect: connection refused"`
@@ -155,7 +155,7 @@ retryable for safety)
 
 -   **Prevention**: Use Redis health checks, monitor Redis memory usage
 
-# ### 1.3 Model Loading Errors
+#### 1.3 Model Loading Errors
 
 -   **Error**: `"failed to load model: file not found"` or
     `"GGUF header validation failed"`
@@ -189,7 +189,7 @@ retryable for safety)
 
 -   **Prevention**: Validate models after download, use checksums
 
-# ### 1.4 Circuit Breaker Open
+#### 1.4 Circuit Breaker Open
 
 -   **Error**: `"circuit breaker is open for node worker_micro"`
 
@@ -218,9 +218,9 @@ retryable for safety)
 
 -   **Prevention**: Fix worker issues, implement proper health checks
 
-# ## 2. API Server Errors
+### 2. API Server Errors
 
-# ### 2.1 Orchestrator Connection Errors
+#### 2.1 Orchestrator Connection Errors
 
 -   **Error**:
     `"failed to connect to orchestrator: context deadline exceeded"`
@@ -254,7 +254,7 @@ retryable for safety)
 -   **Prevention**: Use proper service dependencies, monitor
     orchestrator health
 
-# ### 2.2 Invalid JSON Request
+#### 2.2 Invalid JSON Request
 
 -   **Error**: `"invalid JSON in request body"` or
     `"failed to decode request"`
@@ -288,7 +288,7 @@ retryable for safety)
 -   **Prevention**: Use OpenAI client libraries, validate requests
     client-side
 
-# ### 2.3 Rate Limiting
+#### 2.3 Rate Limiting
 
 -   **Error**: `"rate limit exceeded"` or `"429 Too Many Requests"`
 
@@ -318,9 +318,9 @@ retryable for safety)
 -   **Prevention**: Implement proper rate limiting in clients, monitor
     usage patterns
 
-# ## 3. Worker Errors
+### 3. Worker Errors
 
-# ### 3.1 Model Loading Failures
+#### 3.1 Model Loading Failures
 
 -   **Error**: `"failed to load model: GGUF file corrupted"` or
     `"model file not found"`
@@ -353,7 +353,7 @@ retryable for safety)
 
 -   **Prevention**: Validate models after download, use model checksums
 
-# ### 3.2 GPU Memory Errors
+#### 3.2 GPU Memory Errors
 
 -   **Error**: `"insufficient GPU memory"` or `"CUDA out of memory"`
 
@@ -382,7 +382,7 @@ retryable for safety)
 
 -   **Prevention**: Set appropriate GPU memory limits, monitor usage
 
-# ### 3.3 Context Length Errors
+#### 3.3 Context Length Errors
 
 -   **Error**: `"context length exceeded"` or `"input too long"`
 
@@ -415,9 +415,9 @@ retryable for safety)
 -   **Prevention**: Validate input length client-side, implement
     truncation
 
-# ## 4. Retriever Errors
+### 4. Retriever Errors
 
-# ### 4.1 Embedding Service Connection
+#### 4.1 Embedding Service Connection
 
 -   **Error**: `"failed to connect to embedding service"` or
     `"embedding timeout"`
@@ -451,7 +451,7 @@ retryable for safety)
 -   **Prevention**: Use health checks, monitor embedding service
     availability
 
-# ### 4.2 Index Corruption
+#### 4.2 Index Corruption
 
 -   **Error**: `"index corrupted"` or `"failed to load index"`
 
@@ -485,9 +485,9 @@ retryable for safety)
 
 -   **Prevention**: Regular index validation, backup strategies
 
-# ## 5. Network & Infrastructure Errors
+### 5. Network & Infrastructure Errors
 
-# ### 5.1 Docker Network Issues
+#### 5.1 Docker Network Issues
 
 -   **Error**: `"network unreachable"` or `"service not found"`
 
@@ -521,7 +521,7 @@ retryable for safety)
 
 -   **Prevention**: Use proper depends_on, monitor network health
 
-# ### 5.2 Certificate & TLS Errors
+#### 5.2 Certificate & TLS Errors
 
 -   **Error**: `"tls: certificate signed by unknown authority"` or
     `"x509: certificate is valid for... not..."`
@@ -555,9 +555,9 @@ retryable for safety)
 -   **Prevention**: Regular certificate renewal, proper SAN
     configuration
 
-# ## 6. Configuration Errors
+### 6. Configuration Errors
 
-# ### 6.1 Missing Environment Variables
+#### 6.1 Missing Environment Variables
 
 -   **Error**: `"required variable missing"` or
     `"invalid configuration"`
@@ -591,7 +591,7 @@ retryable for safety)
 -   **Prevention**: Use environment validation, document required
     variables
 
-# ### 6.2 Invalid Configuration Values
+#### 6.2 Invalid Configuration Values
 
 -   **Error**: `"invalid port number"` or `"malformed URL"`
 
@@ -624,9 +624,9 @@ retryable for safety)
 -   **Prevention**: Use configuration validation, document format
     requirements
 
-# ## 7. Performance & Resource Errors
+### 7. Performance & Resource Errors
 
-# ### 7.1 Memory Exhaustion
+#### 7.1 Memory Exhaustion
 
 -   **Error**: `"out of memory"` or `"cannot allocate memory"`
 
@@ -659,7 +659,7 @@ retryable for safety)
 -   **Prevention**: Set appropriate memory limits, monitor resource
     usage
 
-# ### 7.2 CPU Overload
+#### 7.2 CPU Overload
 
 -   **Error**: `"context deadline exceeded"` or `"request timeout"`
 
@@ -691,11 +691,65 @@ retryable for safety)
 
 -   **Prevention**: Monitor performance metrics, implement auto-scaling
 
+### 8. LiteLLM Proxy Startup Errors
+
+#### 8.1 Invalid Config Parameter Placement
+
+-   **Error**: `ValueError: '<param>' is NOT a valid router_settings parameter. Please move it to 'general_settings'.`
+
+-   **Type**: Fatal
+
+-   **Classification**: Configuration schema violation
+
+-   **Symptoms**: Pod in `CrashLoopBackOff`, `Application startup failed. Exiting.`
+
+-   **Diagnosis**:
+
+    ```bash
+    kubectl logs -n llama-box-system -l app=litellm --tail=30
+    ```
+
+-   **Recovery**:
+
+        1.  Check `deploy/k3s/llama-box/litellm.yaml` for misplaced parameters
+        2.  Move parameter to correct section (see [LiteLLM Configuration Reference](../../2_how-to/dev/LiteLLM_Configuration_Reference.md#3-config-file-schema-litellmyaml))
+        3.  Apply: `kubectl apply -f deploy/k3s/llama-box/litellm.yaml`
+        4.  Restart: `kubectl delete pod -n llama-box-system -l app=litellm`
+
+-   **Prevention**: Review config schema before changes. See [#3350](https://github.com/mfahsold/fluxibri_core/issues/3350).
+
+#### 8.2 LiteLLM Pod CrashLoopBackOff (General)
+
+-   **Error**: Pod status `CrashLoopBackOff` or `Error`
+
+-   **Type**: Fatal (until root cause fixed)
+
+-   **Classification**: Proxy startup failure
+
+-   **Diagnosis**:
+
+    ```bash
+    # Check pod status
+    kubectl get pods -n llama-box-system -l app=litellm
+
+    # Get startup logs
+    kubectl logs -n llama-box-system -l app=litellm --previous
+
+    # Verify ConfigMap
+    kubectl get configmap litellm-config -n llama-box-system -o yaml
+    ```
+
+-   **Recovery**:
+
+        1.  Read logs to identify root cause (config error, missing secret, port conflict)
+        2.  Fix config or secret, then reapply
+        3.  Verify: `curl -s http://litellm.llama-box-system.svc.cluster.local:4000/v1/models`
+
 ------------------------------------------------------------------------
 
-# # Error Diagnosis Commands
+## Error Diagnosis Commands
 
-# ## Service Health Checks
+### Service Health Checks
 
 ``` bash
 # All services status
@@ -712,7 +766,7 @@ curl http://localhost:8100/healthz
 curl http://localhost:9001/healthz
 ```
 
-# ## Network Diagnostics
+### Network Diagnostics
 
 ``` bash
 # Port availability
@@ -727,7 +781,7 @@ nc -zv localhost 9001
 docker network inspect fluxibri_default
 ```
 
-# ## Resource Monitoring
+### Resource Monitoring
 
 ``` bash
 # Memory and CPU usage
@@ -740,7 +794,7 @@ curl http://localhost:9000/debug/pprof/goroutine
 curl http://localhost:9000/debug/pprof/heap
 ```
 
-# ## Log Analysis
+### Log Analysis
 
 ``` bash
 # Search for errors
@@ -755,30 +809,30 @@ docker compose logs -f orchestrator | grep -E "(ERROR|WARN|INFO)"
 
 ------------------------------------------------------------------------
 
-# # Error Prevention Strategies
+## Error Prevention Strategies
 
-# ## Configuration Validation
+### Configuration Validation
 
 -   Use `./fluxibri check --strict` before deployment
 -   Validate all environment variables
 -   Check model file integrity
 -   Verify certificate configuration
 
-# ## Monitoring Setup
+### Monitoring Setup
 
 -   Implement comprehensive logging with structured JSON
 -   Set up Prometheus metrics collection
 -   Configure alerts for error rate thresholds
 -   Monitor resource usage (CPU, memory, disk)
 
-# ## Testing Procedures
+### Testing Procedures
 
 -   Run graceful shutdown tests before deployment
 -   Validate error handling with fault injection
 -   Test circuit breaker behavior under load
 -   Verify resource cleanup on service termination
 
-# ## Documentation Maintenance
+### Documentation Maintenance
 
 -   Keep error catalog updated with new error types
 -   Document recovery procedures for new failure modes
@@ -787,7 +841,7 @@ docker compose logs -f orchestrator | grep -E "(ERROR|WARN|INFO)"
 
 ------------------------------------------------------------------------
 
-# # Related Documentation
+## Related Documentation
 
 -   **Troubleshooting Guide**:
     `docs/2_how-to/guides/Troubleshooting_Production.md`
@@ -800,7 +854,7 @@ docker compose logs -f orchestrator | grep -E "(ERROR|WARN|INFO)"
 
 ------------------------------------------------------------------------
 
-# # Document Status
+## Document Status
 
 **Created**: October 28, 2025 **Error Types Documented**: 50+
 **Classification Coverage**: Complete (5 error types) **Examples**: Real

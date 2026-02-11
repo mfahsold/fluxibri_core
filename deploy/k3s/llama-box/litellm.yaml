@@ -114,10 +114,12 @@ data:
           api_base: https://api.together.xyz/v1
           api_key: "os.environ/TOGETHER_AI_API_KEY"
 
+    general_settings:
+      health_check_interval: 30
+
     router_settings:
       routing_strategy: simple-shuffle
       enable_health_checks: true
-      health_check_interval: 30
 
     mcp_servers:
       fluxibri_memory:

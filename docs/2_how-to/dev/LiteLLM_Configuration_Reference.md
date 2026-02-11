@@ -1,7 +1,7 @@
 ---
 title: "LiteLLM Configuration Reference"
 summary: "Technical reference for configuring LiteLLM provider shims and tool calling"
-updated: 2026-01-28
+updated: 2026-02-11
 ---
 
 # LiteLLM Configuration Reference
@@ -49,7 +49,36 @@ The native `together_ai` provider in LiteLLM has issues with proprietary token f
       api_key: "os.environ/TOGETHER_AI_API_KEY"
 ```
 
-## 3. Tool Definition (MCP SearXNG)
+## 3. Config File Schema (`litellm.yaml`)
+
+LiteLLM's config file has distinct top-level sections. Placing a parameter in the wrong section causes a startup crash (`Application startup failed`).
+
+| Section | Purpose | Example Keys |
+| :--- | :--- | :--- |
+| `litellm_settings` | SDK-level behavior | `drop_params`, `set_model_capabilities`, `stream_tools_support` |
+| `model_list` | Model definitions & routing targets | `model_name`, `litellm_params`, `model_info` |
+| `general_settings` | Proxy-wide server settings | `health_check_interval`, `master_key`, `database_url` |
+| `router_settings` | Load-balancing & routing logic | `routing_strategy`, `enable_health_checks`, `num_retries` |
+
+**Common mistake:** `health_check_interval` belongs in `general_settings`, **not** `router_settings`. Placing it under `router_settings` crashes the proxy on startup (see [#3350](https://github.com/mfahsold/fluxibri_core/issues/3350)).
+
+```yaml
+# CORRECT
+general_settings:
+  health_check_interval: 30
+
+router_settings:
+  routing_strategy: simple-shuffle
+  enable_health_checks: true
+
+# WRONG — causes ValueError on startup
+router_settings:
+  health_check_interval: 30    # NOT a valid router_settings parameter
+```
+
+> **Canonical config:** `deploy/k3s/llama-box/litellm.yaml`
+
+## 4. Tool Definition (MCP SearXNG)
 
 For tool providers (like `mcp-searxng`), strict output limits are required to prevent context overflows.
 

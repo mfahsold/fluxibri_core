@@ -72,6 +72,28 @@ LLM_API_PERF="http://llama-box-api-performance.llama-box-system.svc.cluster.loca
 LLM_API_DIST="http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080"
 ```
 
+### Cross-Namespace Access (In-Cluster Pods)
+
+For pods in other namespaces (e.g., `montage-ai`) accessing the Unified Proxy:
+
+```bash
+# Service DNS (from any namespace)
+LITELLM_URL="http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+
+# Auth
+LITELLM_API_KEY="$LITELLM_API_KEY"  # from Secret or env
+
+# Verify connectivity
+curl -s "$LITELLM_URL/models" -H "Authorization: Bearer $LITELLM_API_KEY" | jq '.data[].id'
+```
+
+For local debugging via port-forward:
+
+```bash
+kubectl port-forward -n llama-box-system svc/litellm 4000:4000
+curl -s http://localhost:4000/v1/models -H "Authorization: Bearer $LITELLM_API_KEY"
+```
+
 ### External Access (dynamic discovery)
 
 To access a tier from a dev machine through the cluster NodePort:
