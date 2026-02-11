@@ -14,7 +14,7 @@ variable "REGISTRY" {
 }
 
 variable "LLAMA_CPP_VERSION" {
-  default = "b7921"
+  default = "b7991"
 }
 
 variable "ROCM_VERSION" {

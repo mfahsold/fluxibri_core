@@ -6,7 +6,7 @@
 # =============================================================================
 
 # Build arguments
-ARG LLAMA_CPP_VERSION=b7921
+ARG LLAMA_CPP_VERSION=b7991
 ARG TARGETARCH
 
 # -----------------------------------------------------------------------------
@@ -30,7 +30,7 @@ RUN apt-get update && apt-get install -y \
 # Clone llama.cpp at specified version
 WORKDIR /build
 RUN git clone --depth 1 --branch ${LLAMA_CPP_VERSION} \
-    https://github.com/ggerganov/llama.cpp.git
+    https://github.com/ggml-org/llama.cpp.git
 
 WORKDIR /build/llama.cpp
 

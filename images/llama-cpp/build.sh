@@ -19,7 +19,7 @@
 #
 # Environment Variables:
 #   REGISTRY            - Container registry (default: registry.registry.svc.cluster.local:5000)
-#   LLAMA_CPP_VERSION   - llama.cpp version tag (default: b7921)
+#   LLAMA_CPP_VERSION   - llama.cpp version tag (default: b7991)
 #   ROCM_VERSION        - ROCm version (default: 6.0)
 #   CUDA_VERSION        - CUDA version for Jetson (default: 12.2.0)
 # =============================================================================
@@ -33,7 +33,7 @@ BUILDER_NAME="fluxibri"
 
 # Export variables for bake
 export REGISTRY="${REGISTRY:-registry.registry.svc.cluster.local:5000}"
-export LLAMA_CPP_VERSION="${LLAMA_CPP_VERSION:-b7921}"
+export LLAMA_CPP_VERSION="${LLAMA_CPP_VERSION:-b7991}"
 export ROCM_VERSION="${ROCM_VERSION:-6.1}"
 export CUDA_VERSION="${CUDA_VERSION:-12.2.12}"
 

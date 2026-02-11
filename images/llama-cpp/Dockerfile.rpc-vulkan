@@ -4,7 +4,7 @@
 # GPU-accelerated build using Vulkan for multiple GPU vendors
 # =============================================================================
 
-ARG LLAMA_CPP_VERSION=b7921
+ARG LLAMA_CPP_VERSION=b7991
 
 FROM ubuntu:24.04 AS builder
 ARG LLAMA_CPP_VERSION
@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /build
 RUN git clone --depth 1 --branch ${LLAMA_CPP_VERSION} \
-    https://github.com/ggerganov/llama.cpp.git
+    https://github.com/ggml-org/llama.cpp.git
 
 WORKDIR /build/llama.cpp
 
