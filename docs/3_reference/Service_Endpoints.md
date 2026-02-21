@@ -1,7 +1,7 @@
 ---
 title: "Service Endpoints Reference"
 summary: "Canonical service endpoints and configuration constants for Fluxibri cluster"
-updated: 2026-02-11
+updated: 2026-02-21
 ---
 
 # Service Endpoints Reference
@@ -109,7 +109,6 @@ client = OpenAI(
 | `registry` | Docker registry |
 | `llama-box-system` | LLM inference fleet, LiteLLM proxy, n8n, Open WebUI |
 | `montage-ai` | Cross-team AI application (web, workers, cGPU, Redis) |
-| `fluxibri-apps` | Claude Code Router (CCR) |
 | `monitoring` | Prometheus, Grafana, Alertmanager, node-exporters |
 | `keda` | KEDA autoscaler (scale-to-zero for inference tiers) |
 | `kepler-system` | Kepler energy monitoring (eBPF) |
@@ -147,6 +146,12 @@ These endpoints are available when Traefik is operational and local DNS is confi
 | **Grafana** | `https://grafana.fluxibri.lan` | `grafana.monitoring.svc` |
 | **Prometheus** | `https://prometheus.fluxibri.lan` | `prometheus.monitoring.svc` |
 | **Visual Chess Opener** | `https://chess.fluxibri.lan` | `visual-chess-opener.visual-chess-opener.svc` |
+
+NodePort fallback for Visual Chess Opener:
+
+```bash
+./scripts/ops/get-service-url.sh visual-chess-opener visual-chess-opener
+```
 
 ---
 
@@ -216,4 +221,4 @@ This dynamically queries the cluster and presents a unified table of reachable U
 
 ---
 
-*Last updated: 2026-02-11*
+*Last updated: 2026-02-21*
