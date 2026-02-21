@@ -15,15 +15,18 @@ All notable changes to this project will be documented in this file.
 # Unreleased
 
 ### Removed
+
 - `claude-router` Nginx proxy (K8s Deployment/Service/Ingress in `fluxibri-apps`)
 - `deploy/k3s/apps/claude-cluster-mcp-config-optimized.yaml` ConfigMap
 - `scripts/ops/claude-cluster.sh` wrapper script (Home Isolation pattern)
 - `fluxibri-apps` namespace
 
 ### Added
+
 - `scripts/ops/harmonize-claude.sh` — lean node sync for `claude-local` alias + MCP settings
 
 ### Changed
+
 - Claude CLI local inference: `claude-cluster` alias → `claude-local` (native `ANTHROPIC_BASE_URL`)
 - MCP config: cluster ConfigMap pull → `~/.claude/settings.json` (synced by harmonize script)
 - `CLAUDE.md`, `AGENTS.md`, `docs/3_reference/Service_Endpoints.md` updated to reflect new pattern
