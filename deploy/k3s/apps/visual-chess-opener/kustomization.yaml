@@ -15,5 +15,5 @@ labels:
 
 images:
   - name: visual-chess-opener
-    newName: registry.registry.svc.cluster.local:5000/visual-chess-opener
+    newName: 192.168.1.12:30500/visual-chess-opener
     newTag: latest

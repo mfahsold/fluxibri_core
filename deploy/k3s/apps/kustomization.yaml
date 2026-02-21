@@ -8,5 +8,4 @@ resources:
   - search
   - comfyui
   - montage-ai
-  - claude-router
   - visual-chess-opener
