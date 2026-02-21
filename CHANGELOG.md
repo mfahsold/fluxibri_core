@@ -14,6 +14,27 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+### Removed
+- `claude-router` Nginx proxy (K8s Deployment/Service/Ingress in `fluxibri-apps`)
+- `deploy/k3s/apps/claude-cluster-mcp-config-optimized.yaml` ConfigMap
+- `scripts/ops/claude-cluster.sh` wrapper script (Home Isolation pattern)
+- `fluxibri-apps` namespace
+
+### Added
+- `scripts/ops/harmonize-claude.sh` — lean node sync for `claude-local` alias + MCP settings
+
+### Changed
+- Claude CLI local inference: `claude-cluster` alias → `claude-local` (native `ANTHROPIC_BASE_URL`)
+- MCP config: cluster ConfigMap pull → `~/.claude/settings.json` (synced by harmonize script)
+- `CLAUDE.md`, `AGENTS.md`, `docs/3_reference/Service_Endpoints.md` updated to reflect new pattern
+- Archived `docs/2_how-to/dev/Claude_Cluster_Guide.md`
+
+### Fixed
+
+- **Visual Chess Opener Deployment**: Use the NodePort registry endpoint configured in k3s (`192.168.1.12:30500`) to prevent `ErrImagePull` due to HTTPS-to-HTTP registry mismatches.
+- **Visual Chess Opener Runtime**: Ensure nginx cache/runtime directories are writable for the non-root container user to stop CrashLoopBackOff.
+- **Docs**: Added NodePort fallback command for Visual Chess Opener in the Service Endpoints reference.
+
 ## [2.5.2] - 2026-02-07 — Inference Stability & Resource Optimization
 
 ### Changed
