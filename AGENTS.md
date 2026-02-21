@@ -400,20 +400,20 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
 ```yaml
 Agents:
  - GitHub Copilot (VSCode)
- - Claude CLI (via CCR Gateway)
+ - Claude CLI (claude / claude-local alias)
  - Claude / Anthropic API (Cline extension)
  - OpenAI Codex (Cursor, etc.)
  - Continue.dev
  - Any MCP-compatible client
 
-Configuration: 
- - CCR (Claude Code Router): http://claude.fluxibri.lan
+Configuration:
+ - Local inference: `claude-local` alias (ANTHROPIC_BASE_URL → LiteLLM)
  - MCP Servers: Direct stdio (clients) / SSE (cluster via LiteLLM)
-Backend: 
+Backend:
  - Official Anthropic MCP servers
- - CCR Gateway for model selection (Cluster/Cloud)
+ - LiteLLM for local model routing (Cluster/Cloud)
 Authentication:
- - CCR: x-api-key (sk-ant-api-v1-fluxibri-ccr-token)
+ - Local: sk-no-key-required (LiteLLM, no auth)
  - MCP: Kubernetes RBAC (via kubectl)
 Scaling: Independent per-service
 ```
