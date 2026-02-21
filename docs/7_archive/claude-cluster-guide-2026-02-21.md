@@ -1,3 +1,8 @@
+> **ARCHIVED 2026-02-21** — The claude-cluster/claude-pro split has been dissolved.
+> See `CLAUDE.md` for the current `claude-local` alias approach.
+
+---
+
 ---
 title: "Claude Cluster Integration Guide"
 summary: "Parallel usage of Claude Pro and Fluxibri Cluster models in the CLI"
