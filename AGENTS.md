@@ -48,7 +48,7 @@ Build an optimized local cluster for AI inference and applications with:
 **LLM Inference Stack (SOTA 2026):**
 
 * ***llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7921`)
-* ***Claude CLI Integration** - Official Anthropic CLI natively hijacking via Nginx/LiteLLM.
+* ***Claude CLI Integration** - Native `ANTHROPIC_BASE_URL` alias (`claude-local`) pointing to LiteLLM. No proxy layer.
 * ***Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (2B-VL), `heavy` (Distributed).
 * ***Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
 * See `deploy/k3s/llama-box/MIGRATION.md` for details
@@ -420,32 +420,20 @@ Scaling: Independent per-service
 
 * **Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `.github/copilot-instructions.md` (GitHub Copilot) and `CLAUDE.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/MCP_Gateway_Integration_Guide.md`.
 
-Claude Cluster Architecture (SOTA 2026)
----------------------------------------
+### Claude Local Inference (Native Integration)
 
-The cluster provides a unified gateway for the **Claude CLI**, allowing parallel usage of Claude Pro (Standard) and Claude Cluster (Isolated).
+`claude` uses Claude Max (api.anthropic.com) by default.
+`claude-local` is an alias that points to the cluster LiteLLM proxy — no proxy layer, no home isolation.
 
-**Architecture:**
+```bash
+# Installed on all nodes by harmonize-claude.sh:
+alias claude-local='ANTHROPIC_BASE_URL=http://litellm.llama-box-system.svc.cluster.local:4000 ANTHROPIC_API_KEY=sk-no-key-required claude'
+```
 
-* ***Proxy/Spoofing**: Nginx Gateway (`claude-router`) hijacks model IDs.
-* ***Routing**: LiteLLM Unified Proxy (`litellm`) routes requests to hardware tiers.
-* ***Isolation**: Custom `HOME` environment (`~/.claude-cluster`) prevents auth conflicts.
-* ***Sync**: Cluster-wide synchronization via `scripts/ops/cluster-harmonize.sh`.
-* ***Memory**: `mcp-memory` server runs in dual-mode (Stdio for direct client, SSE for LiteLLM injection).
-
-**Usage:**
-
-Run `claude-cluster` (alias) to start a session. Use the `/model` command inside the CLI to switch.
-
-| CLI Model ID | Physical Backend (Together AI / Local) | Tier | Description |
-| :--- | :--- | :--- | :--- |
-| `claude-3-5-sonnet-20241022` | **Local 2B-VL** (llama-box) | Performance | Standard coding model. |
-| `claude-3-opus-20240229` | **RPC Sharded** (Cluster) | Distributed | Flagship intelligence. |
-| `claude-3-haiku-20240307` | **Local 0.5B** (llama-box) | Eco | Fast verification (Low Power). |
-| `claude-cloud-kimi-k2` | **Kimi-K2-Thinking** (Together) | Research | Deep reasoning & long context. |
-| `claude-cloud-mistral-24b` | **Ministral-3-14B** (Together) | Hybrid | Efficient knowledge-dense reasoning. |
-
-> **Note:** These Claude model IDs are intercepted by the Nginx gateway and routed to local Qwen backends via the LiteLLM Unified Proxy. No actual Anthropic API calls are made. See [CLAUDE.md](CLAUDE.md) for the canonical tier mapping.
+| Alias | Backend | Use Case |
+| :--- | :--- | :--- |
+| `claude` | `api.anthropic.com` (Claude Max) | Default — full capabilities |
+| `claude-local` | LiteLLM → llama-box | Offline / cost-free / privacy |
 
 ### Available MCP Server Tools
 
