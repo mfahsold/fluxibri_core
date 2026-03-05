@@ -265,3 +265,21 @@ scripts/test/check_llama_env
 SHA256SUMS
 # Local artifacts produced by dev/preview runs
 artifacts/
+
+# =============================================================================
+# 12. Additional binary artifacts (Cleanup 2026-03-05)
+# =============================================================================
+# Root-level compiled binary
+fluxibri
+
+# Compiled binaries in subdirectories
+cmd/*/fluxibri
+cmd/**/*.fluxibri
+
+# GGUF models in deploy/compose (should not be in Git)
+deploy/compose/models/*.gguf
+
+# Additional model formats to ensure coverage
+deploy/compose/models/*.bin
+deploy/compose/models/*.safetensors
+
