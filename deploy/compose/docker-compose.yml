@@ -101,8 +101,89 @@ services:
       retries: 3
       start_period: 30s
 
+  # ============================================================================
+  # OPEN BRAIN PROFILE (The 45-Min Fix Stack)
+  # ============================================================================
+
+  # 1. Postgres + pgvector (Hybrid RAG Storage)
+  pgvector:
+    image: ankane/pgvector:v0.5.1
+    container_name: fluxibri-pgvector
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    environment:
+      POSTGRES_USER: brain_user
+      POSTGRES_PASSWORD: brain_password
+      POSTGRES_DB: open_brain
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+      - ./brain/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brain_user -d open_brain"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. Universal MCP Gateway (The 'Brain' API)
+  mcp-open-brain:
+    image: node:20-alpine
+    container_name: fluxibri-mcp-brain
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    environment:
+      - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
+    # Using npx to run anthropic's posgres MCP as a stand-in for the unified brain
+    command: >
+      sh -c "npm install -g @modelcontextprotocol/server-postgres && npx -y @modelcontextprotocol/server-postgres postgresql://brain_user:brain_password@pgvector:5432/open_brain"
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    networks:
+      - fluxibri-local
+
+  # 3. Document Parsing (IBM Docling - headless)
+  docling:
+    image: quay.io/ds4sd/docling:latest
+    container_name: fluxibri-docling
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    ports:
+      - "5000:5000"
+    command: >
+      sh -c "echo 'Docling container placeholder' && sleep infinity"
+    networks:
+      - fluxibri-local
+
+  # 4. Ingest Automation (n8n)
+  n8n:
+    image: docker.n8n.io/docs/n8n:latest
+    container_name: fluxibri-n8n
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=Europe/Berlin
+    volumes:
+      - n8n-data:/home/node/.n8n
+    networks:
+      - fluxibri-local
+
 volumes:
   open-webui-data:
+    driver: local
+  pgvector-data:
+    driver: local
+  n8n-data:
     driver: local
 
 networks:

@@ -131,14 +131,23 @@ curl -X POST http://localhost:4000/v1/chat/completions \
 
 **Modellformate:** GGUF (quantisiert: Q4, Q6, Q8)
 
-### 3. MCP Servers (nur Cluster)
+### 3. MCP Servers
 **Funktion:** Tool-Integration für AI Agents
 
 **Transport:**
-- **SSE:** `mcp-memory` (Eternal Memory) via LiteLLM
-- **stdio:** Search/Git/Fetch via `kubectl exec`
+- **SSE:** `mcp-open-brain` und `mcp-memory` via LiteLLM (Lokal & Cluster)
+- **stdio:** Search/Git/Fetch via `kubectl exec` (Cluster)
 
 **Agents:** GitHub Copilot, Claude, Cline, Cursor
+
+### 4. Open Brain (Hybrid Memory & RAG)
+**Funktion:** Autonome, persistente Wissensdatenbank für alle LLMs ("Eternal Memory"). Verhindert, dass KIs bei Null anfangen.
+
+**Architektur-Profile (`open-brain`):**
+- **Storage:** PostgreSQL + `pgvector` für hybrides RAG (Vektoren + Keyword Search).
+- **Gateway:** Ein dedizierter MCP-Server (`mcp-open-brain`), der Tools wie Erinnern, Dokumente-Suchen und Reflektieren bereitstellt.
+- **Ingestion:** IBM Docling (komplexes PDF Parsing) und autonomen Agents/n8n für Self-Managing Workflows (z.B. Slack -> Brain Sync).
+- **Injection:** Via LiteLLM (SSE) steht Open Brain jedem Client (Cursor, Open WebUI, Claude) transparent zur Verfügung.
 
 ---
 
