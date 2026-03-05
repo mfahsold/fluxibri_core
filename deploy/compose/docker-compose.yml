@@ -75,8 +75,11 @@ services:
       ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
-# System prompt routing to the brain
-      DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant for organization Acme Corp. You are chatting with user {{USER_NAME}} (ID: {{USER_ID}}). An organization-wide memory and knowledge base is attached to you via tools (search_knowledge, store_memory). ALWAYS provide your org_id as 'group-acme-corp' and user_id as '{{USER_ID}}' when calling the memory tools."
+      
+      # IMPORTANT: Removed unsafe DEFAULT_SYSTEM_PROMPT with {{USER_ID}} / {{USER_NAME}} template vars.
+      # Security: Using Server-Side Context Injection via Native Python Tools instead.
+      # The "Secure RAG RLS" tool handles user context injection safely at the backend level.
+      DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant. Use the Secure RAG RLS tool for organization-level knowledge search. All data access is context-aware and protected by Row-Level Security (RLS)."
 
       # Document & File Management via Central Embeddings and Docling
       RAG_EMBEDDING_ENGINE: "openai"
