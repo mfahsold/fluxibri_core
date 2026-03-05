@@ -55,7 +55,7 @@ spec:
         - name: DOCKER_CONFIG
           value: "$(workspaces.dockerconfig.path)"
     - name: mark-amd64
-      image: alpine:3.18
+      image: alpine:3.19
       script: |
         set -e
         echo "$(params.IMAGE)-amd64" >> "$(workspaces.source.path)/.kaniko_pushed" || true
@@ -80,12 +80,12 @@ spec:
         - name: DOCKER_CONFIG
           value: "$(workspaces.dockerconfig.path)"
     - name: mark-arm64
-      image: alpine:3.18
+      image: alpine:3.19
       script: |
         set -e
         echo "$(params.IMAGE)-arm64" >> "$(workspaces.source.path)/.kaniko_pushed" || true
     - name: finalize
-      image: alpine:3.18
+      image: alpine:3.19
       script: |
         set -e
         PUSHED_FILE="$(workspaces.source.path)/.kaniko_pushed"

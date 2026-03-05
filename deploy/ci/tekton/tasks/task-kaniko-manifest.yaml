@@ -94,7 +94,7 @@ spec:
       command: ["/ko-app/crane"]
       args: ["push","$(params.IMAGE)"]
     - name: write-success
-      image: alpine:3.18
+      image: alpine:3.19
       script: |
         set -e
         echo -n "created" > /tekton/results/manifest_status
