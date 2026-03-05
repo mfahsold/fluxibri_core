@@ -56,7 +56,7 @@ spec:
       taskSpec:
         steps:
           - name: kubectl-deploy
-            image: lachlanevenson/k8s-kubectl:v1.25.4
+            image: lachlanevenson/k8s-kubectl:v1.34.3
             script: |
               set -e
               REGISTRY=$(params.REGISTRY_HOST):$(params.REGISTRY_PORT)
