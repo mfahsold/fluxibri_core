@@ -94,14 +94,41 @@ kubectl exec -i deployment/mcp-memory -- /app/fluxibri mcp server memory <<EOF
 EOF
 ```
 
-### Semantic Search
-You can search for context by intent (fuzzy matching) using vector embeddings:
+### Chat with AI (Open WebUI)
+
+Fluxibri provides a modern web-based chat interface via **Open WebUI v0.8.8**:
+
 ```bash
-# This is used automatically by agents via search_semantic tool
-fluxibri inference ask "What was the decision regarding 400 errors?"
+# Kubernetes deployment (recommended)
+# Access at: https://chat.fluxibri.lan (or http://localhost:8080 with port-forward)
+kubectl port-forward -n default svc/open-webui 8080:8080
+# Then visit http://localhost:8080
+
+# Docker Compose local development
+docker-compose up -d open-webui
+# Visit http://localhost:3000
+```
+
+**Features:**
+- **Model Selection**: Switch between eco/perf/heavy tiers mid-conversation
+- **Persistent History**: All conversations stored locally
+- **Streaming Responses**: Real-time token streaming
+- **RAG/Web Search**: Retrieval-augmented generation with local SearXNG
+- **Multi-User**: Team workspace with shared model access
+
+For detailed setup and troubleshooting, see [Open WebUI Deployment Guide](docs/2_how-to/deploy/Open_WebUI_Deployment.md).
+
+### Semantic Search (For Agents)
+
+Agents and CLI tools can search for context using vector embeddings via Eternal Memory:
+
+```bash
+# Used internally by agents for knowledge retrieval
+# (No direct CLI command - agents use via MCP)
 ```
 
 For more info, see [Eternal Memory Architecture](docs/4_explanation/architecture/ETERNAL_MEMORY.md).
+
 
 ## Prerequisites
 
