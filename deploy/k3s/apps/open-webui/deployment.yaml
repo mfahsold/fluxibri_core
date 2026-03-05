@@ -2,26 +2,47 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: open-webui
-  namespace: llama-box-system
   labels:
     app: open-webui
     app.kubernetes.io/name: open-webui
+    app.kubernetes.io/component: frontend
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: open-webui
-      app.kubernetes.io/name: open-webui
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   template:
     metadata:
       labels:
         app: open-webui
-        app.kubernetes.io/name: open-webui
     spec:
+      serviceAccountName: open-webui
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - open-webui
+              topologyKey: kubernetes.io/hostname
       containers:
       - name: open-webui
-        image: ghcr.io/open-webui/open-webui:0.6.2
+        image: ghcr.io/open-webui/open-webui:v0.8.8
         imagePullPolicy: IfNotPresent
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
         resources:
           requests:
             cpu: 500m
@@ -31,13 +52,44 @@ spec:
             memory: 4Gi
         ports:
         - containerPort: 8080
+          name: http
+          protocol: TCP
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
         env:
         - name: OPENAI_API_BASE_URL
-          value: "http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1"
+          valueFrom:
+            configMapKeyRef:
+              name: open-webui-config
+              key: openai-api-base-url
         - name: OPENAI_API_KEY
           value: "sk-no-key-required"
+        - name: WEBUI_AUTH
+          value: "true"
         - name: WEBUI_SECRET_KEY
-          value: "fluxibri-secret-key"
+          valueFrom:
+            secretKeyRef:
+              name: open-webui-secret
+              key: secret-key
+              optional: true
+        - name: ENABLE_RAG_WEB_SEARCH
+          value: "true"
+        - name: RAG_WEB_SEARCH_ENGINE
+          value: "searxng"
         volumeMounts:
         - name: data
           mountPath: /app/backend/data
@@ -45,16 +97,3 @@ spec:
       - name: data
         persistentVolumeClaim:
           claimName: open-webui-data
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: open-webui
-  namespace: llama-box-system
-spec:
-  selector:
-    app: open-webui
-  ports:
-  - protocol: TCP
-    port: 8080
-    targetPort: 8080
