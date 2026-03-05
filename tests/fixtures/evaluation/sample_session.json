@@ -1,10 +1,10 @@
 {
   "turns": [
     {
-      "answer": "Fluxibri sets up a network.",
-      "cited_docs": ["doc1", "doc2", "doc3"],
-      "expected_docs": ["doc2", "doc3", "doc4"],
-      "expected_facts": ["fluxibri", "network"]
+      "answer": "France is Paris",
+      "cited_docs": ["doc1", "doc2", "doc4"],
+      "expected_docs": ["doc1", "doc2", "doc3"],
+      "expected_facts": ["France", "Paris"]
     }
   ]
 }

@@ -37,7 +37,7 @@ test: test-quick
 # Default quick test packages focus on library code; override via env.
 QUICK_TEST_PACKAGES ?= \
 	./pkg/... \
-	./tests
+	./cmd/...
 
 # Optional extra packages for quick tests (space-separated)
 QUICK_TEST_EXTRA_PACKAGES ?=
