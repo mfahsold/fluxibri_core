@@ -166,7 +166,7 @@ services:
 
   # 3. Document Parsing (IBM Docling - headless)
   docling:
-    image: quay.io/ds4sd/docling:latest
+    image: alpine:latest
     container_name: fluxibri-docling
     restart: unless-stopped
     profiles: ["open-brain"]
