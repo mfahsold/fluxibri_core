@@ -41,6 +41,38 @@ Fluxibri supports two MCP (Model Context Protocol) integration paths:
 - **Server-Side (SSE)**: LiteLLM injects MCP tools (like Eternal Memory) into all proxied requests automatically.
 - **Client-Side (stdio)**: High-performance agents (Claude CLI) connect directly to MCP pods via `kubectl exec`.
 
+
+## Open Brain (Secure Multi-Tenancy & RAG)
+
+The cognitive core of the system is the **Open Brain** (Python FastMCP + PostgreSQL `pgvector`). 
+It provides an "Eternal Memory" for all agents and models connected to the system.
+
+**Bulletproof Row-Level Security (RLS)**
+To enable safe Multi-Tenancy (e.g., Alice and Bob inside "Acme Corp"), Fluxibri DOES NOT rely on injecting permissions via the LLM's system prompt to avoid Prompt-Injection.
+Instead, it uses **Server-Side Context Injection**:
+1. Users log into Open WebUI.
+2. The model calls the standard `search_knowledge(query)` tool.
+3. Open WebUI natively intercepts the action and injects the cryptographically validated `__user__` Identity (User ID + Group ID) directly into the Python backend.
+4. The backend runs the Postgres search with strict `WHERE org_id = X AND (is_public = TRUE OR user_id = Y)`.
+
+This guarantees that Bob can never retrieve Alice's private vectors, completely bypassing the LLM's autonomy in security decisions.
+
+
+## Open Brain (Secure Multi-Tenancy & RAG)
+
+The cognitive core of the system is the **Open Brain** (Python FastMCP + PostgreSQL `pgvector`). 
+It provides an "Eternal Memory" for all agents and models connected to the system.
+
+**Bulletproof Row-Level Security (RLS)**
+To enable safe Multi-Tenancy (e.g., Alice and Bob inside "Acme Corp"), Fluxibri DOES NOT rely on injecting permissions via the LLM's system prompt to avoid Prompt-Injection.
+Instead, it uses **Server-Side Context Injection**:
+1. Users log into Open WebUI.
+2. The model calls the standard `search_knowledge(query)` tool.
+3. Open WebUI natively intercepts the action and injects the cryptographically validated `__user__` Identity (User ID + Group ID) directly into the Python backend.
+4. The backend runs the Postgres search with strict `WHERE org_id = X AND (is_public = TRUE OR user_id = Y)`.
+
+This guarantees that Bob can never retrieve Alice's private vectors, completely bypassing the LLM's autonomy in security decisions.
+
 ## Energy-Aware Scheduling
 
 Kepler (eBPF-based) tracks per-pod energy consumption. Prometheus + Grafana provide dashboards for CPU, RAM, SLOs, and power budgets. The energy manager steers inference load based on real-time energy availability.

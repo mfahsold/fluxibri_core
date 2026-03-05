@@ -55,7 +55,7 @@ builder. - `fluxibri completion …` --- shell completions. -
 Backends and retriever notes - Default backend: `llama` (llama.cpp
 CPU/GPU). Experimental: `bitnet` (requires `-tags=bitnet`). - Override
 per command with `--backend` or via `FLUXIBRI_BACKEND`. - Retriever
-order via `CTX_STORE` (default fallback chain: `warp` → `memvid` →
+
 `redissearch`).
 
 Takeaway: Use `up`/`dev-up` for day-to-day work, `model`/`env` to manage

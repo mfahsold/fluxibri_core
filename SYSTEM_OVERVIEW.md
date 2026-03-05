@@ -140,15 +140,15 @@ curl -X POST http://localhost:4000/v1/chat/completions \
 
 **Agents:** GitHub Copilot, Claude, Cline, Cursor
 
-### 4. Open Brain (Hybrid Memory & RAG)
+### 4. Open Brain (Hybrid Memory, RAG & Multi-Tenancy)
 **Funktion:** Autonome, persistente Wissensdatenbank für alle LLMs ("Eternal Memory"). Verhindert, dass KIs bei Null anfangen.
-
 **Architektur-Profile (`open-brain`):**
 - **SOTA Polyglot Architektur:** Klare Trennung durch `services/open-brain/` (Python/AI-Logik) vs `pkg/` (Go-Infrastruktur).
 - **Storage:** PostgreSQL + `pgvector` für hybrides RAG (Vektoren + Keyword Search, Reciprocal Rank Fusion).
-- **Gateway:** Ein nativer Python FastMCP-Server (`mcp-open-brain`), der dynamisch Tools (Recall, Semantic Search) bereitstellt.
-- **Ingestion:** IBM Docling (komplexes Document Parsing) betrieben als naiver K3s `CronJob` oder Docker Container (Anti-Addition-Bias: Verzeicht auf schwere Tools wie n8n). Einspeisung der Vektoren über die lokale `llama-box`.
-- **Injection:** Via LiteLLM (SSE Endpoint) steht Open Brain jedem Client (Cursor, Open WebUI, Claude) Out-of-the-Box transparent zur Verfügung.
+- **Mandantenfähigkeit (RLS):** Bulletproof Multi-Tenancy. Nutzer ("Alice", "Bob") und Organisationen (z.B. "Acme Corp") sind hermetisch getrennt. Die Sicherheit wird **nicht** dem LLM (System Prompt) überlassen (Gefahr von Prompt-Injection), sondern serverseitig inyectiert.
+- **Integration:** 
+  - Standard-Tools via LiteLLM (SSE Endpoint).
+  - Open WebUI nutzt **Native Python Tools**, um bei jedem RAG-Abruf via `__user__` Dictionary eine absolut fälschungssichere Caller-Identität und Gruppenberechtigung an das PostgreSQL-Backend durchzureichen.
 
 ---
 
