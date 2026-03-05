@@ -9,13 +9,13 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Python requirements
-COPY pkg/brain/mcp/requirements.txt .
+COPY services/open-brain/mcp/requirements.txt .
 # Add request library for ingestion script
 RUN echo "requests>=2.31.0" >> requirements.txt && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy source
-COPY pkg/brain/ ./brain/
+COPY services/open-brain/ ./brain/
 
 ENV PYTHONPATH=/app
 # Default to stdio MCP transport

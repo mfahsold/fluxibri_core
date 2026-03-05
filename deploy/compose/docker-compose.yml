@@ -76,8 +76,7 @@ services:
       ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
-      DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant. An organization-wide memory and knowledge base is attached to you via tools (search_knowledge, store_memory). If the user asks about organizational knowledge, use your tools to retrieve the SOTA context."
-      # System prompt routing to the brain
+# System prompt routing to the brain
       DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant. An organization-wide memory and knowledge base is attached to you via tools (search_knowledge, store_memory). If the user asks about organizational knowledge, use your tools to retrieve the SOTA context."
 
       # Document & File Management via Central Embeddings and Docling
@@ -163,7 +162,7 @@ services:
     networks:
       - fluxibri-local
     volumes:
-      - ../../pkg/brain:/app/brain:ro
+      - ../../services/open-brain:/app/brain:ro
 
   # 3. Document Parsing (IBM Docling - headless)
   docling:

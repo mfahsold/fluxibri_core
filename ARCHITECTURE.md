@@ -21,6 +21,20 @@ Clients (Open WebUI, n8n, Claude CLI) connect to a **LiteLLM** proxy (port 4000)
 
 The Heavy tier uses **distributed RPC inference** via llama-box: the 32B model is split across multiple nodes using llama.cpp's RPC backend, enabling large models on commodity hardware.
 
+
+## Language & Microservice Boundaries (SOTA Polyglot Design)
+
+Fluxibri explicitly embraces a separated polyglot architecture to minimize technical debt and satisfy the "Anti-Addition-Bias" (use the right native ecosystem):
+
+*   **Go (Infrastructure & Control Plane):** 
+    All core cluster tooling, the `fluxibri` CLI, energy scheduling, device plugins, and system-level operators are written in Go. Go provides static binaries, millisecond startups, low RAM footprint, and is the undisputed native tongue of Kubernetes.
+    *Location:* `cmd/`, `pkg/`, `internal/`
+*   **Python (AI, Data, & Open Brain Plane):** 
+    All data parsing, embedding generation, LLM interfacing, and complex Model Context Protocol (MCP) logic is written in Python. Python dominates the ML/AI ecosystem (`litellm`, `fastmcp`, `docling`). Forcing this logic into Go would require heavy boilerplate, unstable C-bindings, and massive technical debt. 
+    *Location:* `services/` (e.g., `services/open-brain/`)
+
+These domains do not mix in code. They communicate exclusively over standard network boundaries (SSE, REST, JSON-RPC via stdio).
+
 ## AI Agent Integration
 
 Fluxibri supports two MCP (Model Context Protocol) integration paths:

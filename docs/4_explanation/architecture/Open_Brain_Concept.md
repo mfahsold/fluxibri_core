@@ -54,7 +54,7 @@ The Open Brain is fully compatible with Fluxibri's multi-runtime matrix:
 **Phase 2: Ingestion & MCP Integration (IN PROGRESS)**
 - Build the `mcp-open-brain` FastMCP server (Python).
 - Provide tools `search_knowledge`, `store_memory`.
-- Build the first automated Python ingest script `pkg/brain/ingest.py` integrating IBM Docling explicitly.
+- Build the first automated Python ingest script `services/open-brain/ingest.py` integrating IBM Docling explicitly.
 
 **Phase 3: Automated Organization Sync**
 - Deploy n8n workflow definitions statically (GitOps format) to fetch from local git, Jira, and Slack.

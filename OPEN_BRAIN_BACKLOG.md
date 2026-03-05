@@ -10,7 +10,7 @@ This document tracks the iterative development of the Fluxibri Open Brain (Persi
 
 ## Phase 2: Core Ingestion & MCP Integration (Done)
 - [x] **Task 2.1**: Implement a custom Python `FastMCP` open-brain gateway exposing tools: `search_knowledge`, `store_memory`.
-- [x] **Task 2.2**: Write `pkg/brain/ingest_docling.py` to target `docling-serve`, generate vectors via LiteLLM, and insert them into the `open_brain_chunks`.
+- [x] **Task 2.2**: Write `services/open-brain/ingest_docling.py` to target `docling-serve`, generate vectors via LiteLLM, and insert them into the `open_brain_chunks`.
 - [x] **Task 2.3**: Deploy the custom Python MCP server explicitly. (Created `Dockerfile` in `deploy/docker/open-brain` and refactored K3s + Compose configuration).
 
 ## Phase 3: Interface & Agent Bindings (Next up)

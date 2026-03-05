@@ -144,10 +144,11 @@ curl -X POST http://localhost:4000/v1/chat/completions \
 **Funktion:** Autonome, persistente Wissensdatenbank für alle LLMs ("Eternal Memory"). Verhindert, dass KIs bei Null anfangen.
 
 **Architektur-Profile (`open-brain`):**
-- **Storage:** PostgreSQL + `pgvector` für hybrides RAG (Vektoren + Keyword Search).
-- **Gateway:** Ein dedizierter MCP-Server (`mcp-open-brain`), der Tools wie Erinnern, Dokumente-Suchen und Reflektieren bereitstellt.
-- **Ingestion:** IBM Docling (komplexes PDF Parsing) und autonomen Agents/n8n für Self-Managing Workflows (z.B. Slack -> Brain Sync).
-- **Injection:** Via LiteLLM (SSE) steht Open Brain jedem Client (Cursor, Open WebUI, Claude) transparent zur Verfügung.
+- **SOTA Polyglot Architektur:** Klare Trennung durch `services/open-brain/` (Python/AI-Logik) vs `pkg/` (Go-Infrastruktur).
+- **Storage:** PostgreSQL + `pgvector` für hybrides RAG (Vektoren + Keyword Search, Reciprocal Rank Fusion).
+- **Gateway:** Ein nativer Python FastMCP-Server (`mcp-open-brain`), der dynamisch Tools (Recall, Semantic Search) bereitstellt.
+- **Ingestion:** IBM Docling (komplexes Document Parsing) betrieben als naiver K3s `CronJob` oder Docker Container (Anti-Addition-Bias: Verzeicht auf schwere Tools wie n8n). Einspeisung der Vektoren über die lokale `llama-box`.
+- **Injection:** Via LiteLLM (SSE Endpoint) steht Open Brain jedem Client (Cursor, Open WebUI, Claude) Out-of-the-Box transparent zur Verfügung.
 
 ---
 
