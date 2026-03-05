@@ -106,4 +106,3 @@ A single `./scripts/deploy.sh` command that:
 | **Config** | `buildkitd.concrete.toml` + `registries.yaml` | Prevents HTTPS/HTTP errors. |
 | **Build System**| Docker Buildx (local) or Tekton (CI) | Native multi-arch builds. |
 | **Trigger** | `./scripts/deploy.sh` or `make deploy` | Simple, no webhook needed. |
-

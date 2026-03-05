@@ -48,4 +48,3 @@ Use `docker compose ps` to discover bound ports instead of hardcoding values.
 
 - Cluster health & diagnostics: [docs/2_how-to/dev/DX_Quick_Reference.md](../dev/DX_Quick_Reference.md)
 - Environment setup: [docs/2_how-to/dev/Environment_Setup.md](../dev/Environment_Setup.md)
-

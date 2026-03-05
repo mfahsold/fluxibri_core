@@ -45,7 +45,7 @@ spec:
                 - "false"
               - key: node-role.kubernetes.io/control-plane
                 operator: DoesNotExist
-      
+
       initContainers:
       - name: download-model
         image: docker.io/library/alpine:3.19
@@ -77,7 +77,7 @@ spec:
         - "/models/Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
         - "--ctx-size"
         - "8192"
-        - "--parallel" 
+        - "--parallel"
         - "1"
         - "--n-gpu-layers"
         - "0"           # CPU only

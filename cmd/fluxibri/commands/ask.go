@@ -99,17 +99,17 @@ Use --no-session for stateless queries or --session <name> for named conversatio
 Examples:
   # Simple query (auto-session created)
   fluxibri ask "what is quantum physics?"
-  
+
   # Follow-up question (reuses auto-session)
   fluxibri ask "can you give an example?"
-  
+
   # Named session for parallel conversations
   fluxibri ask "explain relativity" --session physics
   fluxibri ask "what is calculus?" --session math
-  
+
   # Stateless query (no context)
   fluxibri ask "what is 2+2?" --no-session
-  
+
   # Interactive conversation mode
   fluxibri ask --interactive --session chat`,
 		Args: cobra.MaximumNArgs(1), // Changed: 0 args for --interactive mode

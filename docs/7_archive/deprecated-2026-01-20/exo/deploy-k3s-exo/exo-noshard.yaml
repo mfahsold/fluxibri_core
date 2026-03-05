@@ -21,12 +21,12 @@ spec:
     spec:
       nodeSelector:
         fluxibri.ai/gpu-enabled: "true"
-      
+
       tolerations:
       - key: "gpu"
         operator: "Exists"
         effect: "NoSchedule"
-      
+
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:

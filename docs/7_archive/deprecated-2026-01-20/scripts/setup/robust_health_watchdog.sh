@@ -28,10 +28,10 @@ check_master() {
 
 apply_offline_mode() {
   echo "$TAG Control Plane $MASTER_IP is OFFLINE. Patching $HOSTS_FILE..."
-  
+
   # Remove existing blocks
   sed -i '/# BEGIN FLUXIBRI OFFLINE/,/# END FLUXIBRI OFFLINE/d' "$HOSTS_FILE"
-  
+
   cat >> "$HOSTS_FILE" <<EOF
 # BEGIN FLUXIBRI OFFLINE
 127.0.0.1 api.fluxibri.lan
@@ -40,7 +40,7 @@ apply_offline_mode() {
 127.0.0.1 exo-api.fluxibri.lan
 # END FLUXIBRI OFFLINE
 EOF
-  
+
   # Optionally stop k3s-agent if it's spamming too hard
   # systemctl stop k3s-agent
 }

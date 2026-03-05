@@ -43,10 +43,10 @@ log_error() {
 # =============================================================================
 phase_generate_cert() {
   log_info "Phase 1: Generating CA + TLS certificate for registry..."
-  
+
   mkdir -p /tmp/registry-tls-new
   cd /tmp/registry-tls-new
-  
+
   # Generate CA private key and certificate
   openssl genrsa -out ca.key 4096 2>/dev/null
 
@@ -125,11 +125,11 @@ CERTEOF
   openssl req -new -key registry.key -out registry.csr -config cert.conf -subj "/CN=$CERT_CN/O=Fluxibri/C=DE" 2>/dev/null
   openssl x509 -req -in registry.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
     -out registry.crt -days $CERT_VALIDITY_DAYS -sha256 -extensions v3_server -extfile cert.conf 2>/dev/null
-  
+
   # Verify certificate
   log_info "Certificate Details:"
   openssl x509 -in registry.crt -noout -text | grep -E "Subject:|Issuer:|Not Before|Not After|DNS:"
-  
+
   log_info "✅ Certificate generated successfully"
   log_info "   CA:    /tmp/registry-tls-new/ca.crt"
   log_info "   Key:   /tmp/registry-tls-new/registry.key"
@@ -142,14 +142,14 @@ CERTEOF
 phase_configure_nodes() {
   log_info ""
   log_info "Phase 2: Configuring all K3s nodes..."
-  
+
   # Configure your cluster nodes here
   local NODES=(
     "<user>@<CONTROL_PLANE_IP>"   # Control Plane
     "<user>@<WORKER_1_IP>"         # Worker 1
     "<user>@<WORKER_2_IP>"         # Worker 2
   )
-  
+
   # Generate registries.yaml content
   local REGISTRIES_YAML=$(cat << 'REGEOF'
 # K3s Registry Configuration with TLS
@@ -188,12 +188,12 @@ REGEOF
   CLUSTER_IP=$(kubectl get svc registry -n registry -o jsonpath='{.spec.clusterIP}')
   local NODE_PORT
   NODE_PORT=$(kubectl get svc registry -n registry -o jsonpath='{.spec.ports[0].nodePort}')
-  
+
   # Deploy to all nodes
   for NODE in "${NODES[@]}"; do
     local HOST="${NODE#*@}"
     log_info "Configuring $NODE..."
-    
+
     set +e
     # Deploy registries.yaml and certs
     ssh "$NODE" << DEPLOYEOF
@@ -229,7 +229,7 @@ REGEOF
 DEPLOYEOF
     EXIT_CODE=$?
     set -e
-    
+
     if [ $EXIT_CODE -eq 0 ]; then
       ensure_nat_rules_on_node "$NODE" "$CLUSTER_IP" "$NODE_PORT" "$REGISTRY_PORT"
       restart_k3s_services_on_node "$NODE"
@@ -326,7 +326,7 @@ RESTART_EOF
 phase_configure_docker() {
   log_info ""
   log_info "Phase 3: Configuring Docker CLI..."
-  
+
   # Copy certificate to Docker daemon
   sudo mkdir -p /etc/docker/certs.d/registry.fluxibri.lan:5000
   sudo mkdir -p /etc/docker/certs.d/registry.registry.svc.cluster.local:5000
@@ -335,7 +335,7 @@ phase_configure_docker() {
     /etc/docker/certs.d/registry.fluxibri.lan:5000/ca.crt
   sudo cp /tmp/registry-tls-new/ca.crt \
     /etc/docker/certs.d/registry.registry.svc.cluster.local:5000/ca.crt
-  
+
   # Configure Docker daemon
   sudo tee /etc/docker/daemon.json > /dev/null << 'DAEMONEOF'
 {
@@ -352,7 +352,7 @@ DAEMONEOF
   # Restart Docker
   sudo systemctl daemon-reload
   sudo systemctl restart docker
-  
+
   log_info "✅ Docker configured"
 }
 
@@ -362,19 +362,19 @@ DAEMONEOF
 phase_validate() {
   log_info ""
   log_info "Phase 4: Validating setup..."
-  
+
   # Wait for K3s nodes to stabilize
   sleep 5
-  
+
   # Check nodes
   local ready_nodes=$(kubectl get nodes -o jsonpath='{.items[?(@.status.conditions[?(@.type=="Ready")].status=="True")].metadata.name}' | wc -w)
-  
+
   if [ "$ready_nodes" -ge 7 ]; then
     log_info "✅ All $ready_nodes nodes Ready"
   else
     log_warn "⚠️  Only $ready_nodes/7 nodes Ready (may be restarting K3s)"
   fi
-  
+
   # Test registry access from different nodes
   log_info "Testing registry access..."
   kubectl run --rm -it registry-test-$RANDOM \
@@ -393,12 +393,12 @@ main() {
   echo "║  Docker Registry TLS/HTTPS Setup for K3s (7 Nodes)             ║"
   echo "╚════════════════════════════════════════════════════════════════╝"
   echo ""
-  
+
   phase_generate_cert
   phase_configure_nodes
   phase_configure_docker
   phase_validate
-  
+
   echo ""
   echo "╔════════════════════════════════════════════════════════════════╗"
   echo "║  ✅ Setup Complete!                                             ║"

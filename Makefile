@@ -557,7 +557,7 @@ build-mcp-searxng:
 	@echo "Building mcp-searxng => $(MCP_REGISTRY)/$(MCP_NAMESPACE)"
 	@DOCKER_BUILDKIT=1 REGISTRY=$(MCP_REGISTRY) NAMESPACE=$(MCP_NAMESPACE) VERSION=$(MCP_VERSION) \
 		docker buildx bake -f deploy/k3s/core/mcp-servers/build.hcl mcp-searxng --push
-	
+
 # -------------------------------
 # Local Test Helpers
 # -------------------------------

@@ -20,11 +20,11 @@ metadata:
 data:
   loki.yaml: |
     auth_enabled: false
-    
+
     server:
       http_listen_port: 3100
       grpc_listen_port: 9096
-    
+
     common:
       path_prefix: /loki
       storage:
@@ -35,7 +35,7 @@ data:
       ring:
         kvstore:
           store: inmemory
-    
+
     schema_config:
       configs:
         - from: 2024-01-01
@@ -45,7 +45,7 @@ data:
           index:
             prefix: index_
             period: 24h
-    
+
     limits_config:
       retention_period: 168h  # 7 days
       max_query_length: 0h
@@ -164,13 +164,13 @@ data:
     server:
       http_listen_port: 9080
       grpc_listen_port: 0
-    
+
     positions:
       filename: /tmp/positions.yaml
-    
+
     clients:
       - url: http://loki.logging.svc.cluster.local:3100/loki/api/v1/push
-    
+
     scrape_configs:
       # Scrape all pod logs
       - job_name: kubernetes-pods
@@ -181,31 +181,31 @@ data:
           - source_labels: [__meta_kubernetes_pod_phase]
             regex: Running
             action: keep
-          
+
           # Add namespace label
           - source_labels: [__meta_kubernetes_namespace]
             target_label: namespace
-          
+
           # Add pod name label
           - source_labels: [__meta_kubernetes_pod_name]
             target_label: pod
-          
+
           # Add container name label
           - source_labels: [__meta_kubernetes_pod_container_name]
             target_label: container
-          
+
           # Add node name label
           - source_labels: [__meta_kubernetes_pod_node_name]
             target_label: node
-          
+
           # Add app label if present
           - source_labels: [__meta_kubernetes_pod_label_app]
             target_label: app
-          
+
           # Add fluxibri component label if present
           - source_labels: [__meta_kubernetes_pod_label_fluxibri_ai_component]
             target_label: fluxibri_component
-        
+
         # Normalize and enrich logs
         pipeline_stages:
           # Strip CRI timestamps/levels to get clean message

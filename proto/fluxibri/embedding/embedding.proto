@@ -25,4 +25,3 @@ message BatchEmbedRequest {
 message BatchEmbedResponse {
   repeated EmbedResponse outputs = 1;
 }
-

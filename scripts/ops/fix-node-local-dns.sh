@@ -50,4 +50,4 @@ for n in "${TARGETS[@]}"; do
   echo "Run: kubectl -n kube-system logs <pod> -c node-cache --tail=120 to inspect remaining errors."
 done
 
-echo "\nIf modules cannot be loaded on a node, either (a) reboot the host with a kernel that contains conntrack/xt modules, or (b) cordon the node and run workloads on healthy nodes while you repair it. See docs/2_how-to/ops/README.md#troubleshooting for step-by-step guidance." 
+echo "\nIf modules cannot be loaded on a node, either (a) reboot the host with a kernel that contains conntrack/xt modules, or (b) cordon the node and run workloads on healthy nodes while you repair it. See docs/2_how-to/ops/README.md#troubleshooting for step-by-step guidance."

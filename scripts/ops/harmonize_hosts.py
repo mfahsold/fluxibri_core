@@ -13,12 +13,12 @@ ingress_ip = None
 try:
     with open(config_path, "r") as f:
         content = f.read()
-        
+
         # Extract Ingress IP
         ingress_match = re.search(r'export INGRESS_IP="([\d\.]+)"', content)
         if ingress_match:
             ingress_ip = ingress_match.group(1)
-        
+
         # Extract Nodes
         # Looking for strings inside HOSTS_CONFIG=( ... )
         in_array = False
@@ -30,7 +30,7 @@ try:
             if line == ")":
                 in_array = False
                 continue
-                
+
             if in_array and "|" in line:
                 # Remove quotes and parse
                 clean_line = line.strip('"').strip("'")
@@ -46,7 +46,7 @@ try:
 
     if not ingress_ip:
         raise ValueError("INGRESS_IP not found in config")
-        
+
 except Exception as e:
     print(f"Error parsing config: {e}")
     print("Falling back to hardcoded defaults (legacy)")
@@ -62,21 +62,21 @@ print(f"Ensuring host entry: {host_entry}")
 def update_node(node):
     print(f"--- Updating {node['name']} ({node['ip']}) ---")
     ssh_target = f"{node['user']}@{node['ip']}"
-    
+
     # Command to check and add entry if missing
     # Note: Requires sudo NOPASSWD or interactive session (batch mode might fail if sudo requires pw)
     cmd = (
         f"grep -q 'claude.fluxibri.lan' /etc/hosts || "
         f"echo '{host_entry}' | sudo tee -a /etc/hosts"
     )
-    
+
     try:
         # Use -o ConnectTimeout to fail fast
         result = subprocess.run(
             ["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes", ssh_target, cmd],
             capture_output=True, text=True
         )
-        
+
         if result.returncode == 0:
             print("✅ Success")
         else:

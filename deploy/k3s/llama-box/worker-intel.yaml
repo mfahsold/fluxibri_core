@@ -35,7 +35,7 @@ spec:
     spec:
       priorityClassName: fluxibri-interactive
       hostNetwork: true
-      
+
       nodeSelector:
         fluxibri.ai/gpu-type: intel-igpu
 
@@ -67,13 +67,13 @@ spec:
             memory: "8Gi"
             gpu.intel.com/i915: "1"
             hugepages-2Mi: "512Mi"
-        
+
         env:
         - name: GGML_VULKAN_DEVICE
           value: "0"  # Use first Vulkan device
         - name: GGML_VULKAN_CHECK_RESULTS
           value: "1"
-        
+
         ports:
         - containerPort: 50051
           name: rpc
@@ -81,7 +81,7 @@ spec:
 
         securityContext:
           privileged: true # Required for direct DRM/GPU access
-        
+
         volumeMounts:
         - name: dev-dri
           mountPath: /dev/dri

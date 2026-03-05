@@ -16,14 +16,14 @@ metadata:
 spec:
   # Daily at 2:00 AM UTC
   schedule: "0 2 * * *"
-  
+
   # Keep last 3 successful jobs (3 days history)
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
-  
+
   # Prevent concurrent backup jobs
   concurrencyPolicy: Forbid
-  
+
   jobTemplate:
     metadata:
       labels:
@@ -31,7 +31,7 @@ spec:
     spec:
       # Backup should complete within 10 minutes
       activeDeadlineSeconds: 600
-      
+
       template:
         metadata:
           labels:
@@ -40,76 +40,76 @@ spec:
           # Run on control plane node only
           nodeSelector:
             node-role.kubernetes.io/control-plane: "true"
-          
+
           # Tolerate control plane taints
           tolerations:
           - key: node-role.kubernetes.io/control-plane
             operator: Exists
             effect: NoSchedule
-          
+
           restartPolicy: OnFailure
-          
+
           # Use host network to access K3s server
           hostNetwork: true
           hostPID: true
-          
+
           containers:
           - name: backup
             image: rancher/k3s:v1.34.3-k3s1
             imagePullPolicy: IfNotPresent
-            
+
             command:
             - /bin/sh
             - -c
             - |
               set -e
-              
+
               echo "=== K3s Cluster Backup Started ==="
               echo "Timestamp: $(date -u +"%Y-%m-%d %H:%M:%S UTC")"
               echo ""
-              
+
               # Backup directory
               BACKUP_DIR="/var/lib/rancher/k3s/server/db/snapshots"
               RETENTION_DAYS=7
-              
+
               # Create snapshot
               echo "Creating etcd/SQLite snapshot..."
               k3s etcd-snapshot save \
                 --etcd-s3=false \
                 --snapshot-dir="${BACKUP_DIR}" \
                 --name="automated-backup-$(date +%Y%m%d-%H%M%S)"
-              
+
               echo ""
               echo "Snapshot created successfully!"
-              
+
               # List current snapshots
               echo ""
               echo "Current snapshots:"
               ls -lh "${BACKUP_DIR}" | tail -10
-              
+
               # Cleanup old snapshots (keep last 7 days)
               echo ""
               echo "Cleaning up snapshots older than ${RETENTION_DAYS} days..."
               find "${BACKUP_DIR}" -name "*.zip" -mtime +${RETENTION_DAYS} -delete
               find "${BACKUP_DIR}" -name "*.json" -mtime +${RETENTION_DAYS} -delete
-              
+
               # Count remaining snapshots
               SNAPSHOT_COUNT=$(ls -1 "${BACKUP_DIR}"/*.zip 2>/dev/null | wc -l)
               echo ""
               echo "Total snapshots: ${SNAPSHOT_COUNT}"
-              
+
               # Calculate backup size
               BACKUP_SIZE=$(du -sh "${BACKUP_DIR}" | cut -f1)
               echo "Total backup size: ${BACKUP_SIZE}"
-              
+
               echo ""
               echo "=== K3s Cluster Backup Completed ==="
-            
+
             # Mount host filesystem to access K3s data
             volumeMounts:
             - name: k3s-data
               mountPath: /var/lib/rancher/k3s
-            
+
             # Minimal resources for backup job
             resources:
               requests:
@@ -118,11 +118,11 @@ spec:
               limits:
                 cpu: 500m
                 memory: 512Mi
-            
+
             # Security context
             securityContext:
               privileged: true  # Required for host filesystem access
-          
+
           volumes:
           - name: k3s-data
             hostPath:

@@ -9,7 +9,7 @@ def benchmark(service_url, model_name):
         "messages": [{"role": "user", "content": "Explain recursion in 3 bullet points."}],
         "max_tokens": 128
     }).encode("utf-8")
-    
+
     start = time.time()
     try:
         req = urllib.request.Request(service_url, data=data, headers={"Content-Type": "application/json"})

@@ -21,7 +21,7 @@ def benchmark(model, prompt):
     start_time = time.time()
     ttft = None
     total_tokens = 0
-    
+
     try:
         response = requests.post(API_URL, json=payload, stream=True, timeout=300)
         response.raise_for_status()
@@ -31,7 +31,7 @@ def benchmark(model, prompt):
                 if ttft is None:
                     ttft = time.time() - start_time
                     print(f"TTFT: {ttft:.2f}s")
-                
+
                 line_str = line.decode('utf-8')
                 if line_str.startswith("data: "):
                     if line_str == "data: [DONE]":
@@ -44,17 +44,17 @@ def benchmark(model, prompt):
                             print(content, end="", flush=True)
                     except:
                         continue
-        
+
         end_time = time.time()
         total_time = end_time - start_time
         tps = total_tokens / (total_time - ttft) if (total_time - ttft) > 0 else 0
-        
+
         print(f"\n\nResults for {model}:")
         print(f"  TTFT: {ttft:.2f}s")
         print(f"  TPS:  {tps:.2f} tokens/s")
         print(f"  Total Tokens: {total_tokens}")
         print(f"  Total Time:   {total_time:.2f}s")
-        
+
     except Exception as e:
         print(f"\nError benchmarking {model}: {e}")
 

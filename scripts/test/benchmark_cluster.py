@@ -108,13 +108,13 @@ class BenchmarkSuite:
             nname = node['node']
             pod = node['pod']
             print(f"  -> Profiling {nname}...")
-            
+
             # CPU
             cpu_res = exec_on_node(pod, "sysbench cpu --cpu-max-prime=20000 run --threads=4")
             eps = "N/A"
             for line in cpu_res.split('\n'):
                 if "events per second:" in line: eps = line.split(':')[-1].strip()
-            
+
             # RAM
             mem_res = exec_on_node(pod, "sysbench memory run")
             bw = "N/A"
@@ -146,7 +146,7 @@ class BenchmarkSuite:
             # Diagnostics
             temp = exec_on_node(pod, "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null")
             temp_c = f"{int(temp)/1000:.1f}" if temp and temp.isdigit() else "N/A"
-            
+
             self.results["nodes"][nname] = {
                 "cpu_eps": eps,
                 "ram_bw": bw,
@@ -178,14 +178,14 @@ class BenchmarkSuite:
             print(f"  -> Testing {name}...")
             payload_dict = {"messages": [{"role": "user", "content": self.config['prompt']}], "max_tokens": 64, "stream": False}
             payload = json.dumps(payload_dict)
-            
+
             # Request timing and response body
             # Using single quotes for the outer sh -c in exec_on_node, so inner payload with double quotes is safe
             curl_cmd = f"curl -s -w '\\n%{{time_starttransfer}} %{{time_total}} %{{http_code}}' -X POST {url}/v1/chat/completions -H 'Content-Type: application/json' -d '{payload}'"
-            
+
             e_query = 'sum(kepler_container_joules_total{container_namespace="llama-box-system"})'
             e_start = float(get_prom_metric(e_query, self.config))
-            
+
             print(f"     [DEBUG] e_start: {e_start}")
             # Distributed reasoning (32B) might take up to 5 minutes to respond the first time
             curr_timeout = 300 if "Distributed" in name else 120
@@ -194,10 +194,10 @@ class BenchmarkSuite:
             if len(res_raw) > 0:
                  print(f"     [DEBUG] Response tail: ...{res_raw[-50:].strip()}")
             print(f"     [DEBUG] Waiting for energy scrape...")
-            time.sleep(15) # Wait for Kepler/Prometheus to scrape 
+            time.sleep(15) # Wait for Kepler/Prometheus to scrape
             e_end = float(get_prom_metric(e_query, self.config))
             print(f"     [DEBUG] e_end: {e_end}")
-            
+
             energy_diff = round(e_end - e_start, 2)
             metrics = {"ttft": "N/A", "tps": "N/A", "energy_j": energy_diff if energy_diff > 0 else 0}
             try:
@@ -211,14 +211,14 @@ class BenchmarkSuite:
                         stats_line = lines[i]
                         body_json = "\n".join(lines[:i])
                         break
-                
+
                 if stats_line:
                     parts = stats_line.split()
                     status_code = parts[2]
                     if status_code == "200":
                         # Parse body for real token count and timings
                         data = json.loads(body_json)
-                        
+
                         # prefer llama-box timings if available
                         if 'timings' in data:
                             t = data['timings']
@@ -232,7 +232,7 @@ class BenchmarkSuite:
                             total = float(parts[1])
                             tokens = data.get('usage', {}).get('completion_tokens', 64)
                             tps = tokens / (total - ttft) if (total - ttft) > 0 else 0
-                            
+
                         metrics.update({"ttft": f"{ttft:.3f}s", "tps": f"{tps:.2f}"})
                     else:
                         print(f"    [ERROR] {name} returned HTTP {status_code}")
@@ -256,7 +256,7 @@ class BenchmarkSuite:
         report.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
         for node, data in self.results["nodes"].items():
             report.append(f"| **{node}** | {data['storage']} | {data['cpu_eps']} | {data['ram_bw']} | {data['disk']['read_iops']} / {data['disk']['write_iops']} | {data['thermal']} °C |")
-        
+
         report.append("\n## 2. Network Mesh Analysis")
         report.append("| Link Path | Bandwidth (Mbps) |")
         report.append("| :--- | :--- |")
@@ -268,7 +268,7 @@ class BenchmarkSuite:
         report.append("| :--- | :--- | :--- | :--- |")
         for tier, m in self.results["inference"].items():
             report.append(f"| {tier} | {m['ttft']} | {m['tps']} | {m['energy_j']} |")
-        
+
         return "\n".join(report)
 
     def run(self):
@@ -277,20 +277,20 @@ class BenchmarkSuite:
         self.phase_network()
         self.phase_inference()
         self.results["metadata"]["duration_sec"] = round(time.time() - start, 2)
-        
+
         with open("cluster_benchmark_results.json", "w") as f:
             json.dump(self.results, f, indent=2)
-            
+
         if self.output_md:
             with open(self.output_md, "w") as f:
                 f.write(self.generate_report())
-        
+
         print("\n\nBENCHMARK COMPLETE - REPORT SAVED")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", help="Path to save markdown report")
     args = parser.parse_args()
-    
+
     suite = BenchmarkSuite(output_md=args.output)
     suite.run()

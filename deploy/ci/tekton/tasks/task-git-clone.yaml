@@ -24,7 +24,7 @@ spec:
       script: |
         #!/bin/sh
         set -eu
-        
+
         if [ -d "$(workspaces.ssh-directory.path)" ] ; then
           mkdir -p ~/.ssh
           cp "$(workspaces.ssh-directory.path)"/* ~/.ssh/

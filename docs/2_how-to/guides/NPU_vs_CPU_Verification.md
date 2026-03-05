@@ -401,4 +401,3 @@ benchmark(llm_npu, "With GPU/NPU")
 **Verification Method:**
 - Before NPU: ~2.71 tokens/sec, 89% CPU
 - After NPU: ~50+ tokens/sec, 20-30% CPU
-

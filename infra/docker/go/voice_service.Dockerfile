@@ -21,4 +21,3 @@ COPY --from=build /usr/local/bin/voice_service /usr/local/bin/voice_service
 ENV VOICE_SERVICE_ADDR=0.0.0.0:59052
 EXPOSE 59052
 ENTRYPOINT ["/usr/local/bin/voice_service"]
-

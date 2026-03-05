@@ -22,7 +22,7 @@ resources:
     limits:
       cpu: 500m
       memory: 2Gi
-  
+
   small:
     requests:
       cpu: 500m
@@ -30,7 +30,7 @@ resources:
     limits:
       cpu: 2
       memory: 8Gi
-  
+
   medium:
     requests:
       cpu: 2
@@ -38,7 +38,7 @@ resources:
     limits:
       cpu: 8
       memory: 16Gi
-  
+
   large-cpu:
     requests:
       cpu: 4
@@ -46,7 +46,7 @@ resources:
     limits:
       cpu: 16
       memory: 32Gi
-  
+
   gpu-enabled:
     requests:
       cpu: 1
@@ -61,7 +61,7 @@ volumes:
     # Override in overlay with hostPath or PVC
     emptyDir:
       sizeLimit: 100Gi
-  
+
   model-cache:
     emptyDir:
       sizeLimit: 10Gi
@@ -84,7 +84,7 @@ nodeAffinity:
           operator: NotIn
           values:
           - "true"
-  
+
   gpu-required:
     requiredDuringSchedulingIgnoredDuringExecution:
       nodeSelectorTerms:
@@ -104,7 +104,7 @@ probes:
     periodSeconds: 30
     timeoutSeconds: 5
     failureThreshold: 3
-  
+
   readiness:
     httpGet:
       path: /health

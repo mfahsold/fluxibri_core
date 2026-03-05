@@ -56,5 +56,5 @@ if [ "$MISSING" -ne 0 ]; then
   exit 4
 fi
 
-echo "Tekton readiness check passed: controller, tasks, pipeline and eventlisteners present and ready." 
+echo "Tekton readiness check passed: controller, tasks, pipeline and eventlisteners present and ready."
 exit 0

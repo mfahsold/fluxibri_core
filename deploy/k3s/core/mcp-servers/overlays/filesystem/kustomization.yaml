@@ -35,7 +35,7 @@ patches:
             value: "/workspace,/data"
           - name: READONLY_MODE
             value: "false"
-  
+
   - target:
       kind: ConfigMap
       name: mcp-server-config

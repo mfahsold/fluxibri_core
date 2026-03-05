@@ -5,7 +5,7 @@
 # Dockerfile for embed_server - gRPC embedding service with ONNX Runtime
 # Purpose: Generate vector embeddings for semantic search and RAG
 # Architecture: Multi-arch (arm64/amd64) with ONNX Runtime 1.22.0
-# 
+#
 # DRY Pattern: Uses base image (infra/docker/base/) for dependency consolidation
 # - base/ provides: libfaiss-dev, build-essential, cmake, libvulkan, ONNX Runtime
 # - This avoids duplication of ONNX installation logic across services
@@ -68,7 +68,7 @@ COPY proto ./proto
 
 # Build embed_server with required tags
 # Tags: embed_grpc (gRPC client), onnx (ONNX Runtime backend)
-# 
+#
 # CGO_ENABLED=1 required for ONNX Runtime bindings
 # ONNX Runtime libraries are provided by base image
 RUN --mount=type=cache,target=/go/pkg/mod \

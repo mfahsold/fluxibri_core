@@ -6,7 +6,7 @@ backends:
   # ============================================================================
   # CPU Backends (Edge devices, air-gap, low power)
   # ============================================================================
-  
+
   - name: bitnet_cpu
     type: bitnetcpp
     description: "Ultra-efficient 1-bit ternary models for extreme low power"
@@ -239,14 +239,14 @@ selection_rules:
     preferred_backends:
       - llama_cpp_small
       - llama_cpp_gpu
-    
+
   # Structured output: prefer SGLang
   structured_output:
     required_features:
       - structured_output
     preferred_backends:
       - sglang_gpu
-    
+
   # Air-gap deployment: only local backends
   air_gap:
     constraint: air_gap = true
@@ -255,7 +255,7 @@ selection_rules:
       - llama_cpp_gpu
       - powerinfer_local
       - bitnet_cpu
-    
+
   # Energy budget constraints (solar kiosk, battery-powered)
   energy_constrained:
     max_energy_per_token_mw: 200
@@ -263,7 +263,7 @@ selection_rules:
       - bitnet_cpu
       - llama_cpp_small
       - powerinfer_local
-    
+
   # High throughput batch processing
   high_throughput:
     min_tokens_per_sec: 150
@@ -271,7 +271,7 @@ selection_rules:
       - tokasaurus_gpu
       - sglang_gpu
       - vllm_gpu
-    
+
   # Complexity-based default routing
   complexity_routing:
     simple:  # 0.0 - 0.3
@@ -292,19 +292,19 @@ fallback_chains:
   llama_cpp_small:
     - llama_cpp_gpu
     - vllm_gpu
-  
+
   vllm_gpu:
     - sglang_gpu
     - tokasaurus_gpu
-  
+
   sglang_gpu:
     - vllm_gpu
     - llama_cpp_gpu
-  
+
   powerinfer_local:
     - llama_cpp_gpu
     - vllm_gpu
-  
+
   tokasaurus_gpu:
     - sglang_gpu
     - vllm_gpu
@@ -315,12 +315,12 @@ fallback_chains:
 monitoring:
   metrics_interval_sec: 30
   health_check_interval_sec: 60
-  
+
   # Export metrics to Prometheus (optional)
   prometheus:
     enabled: false
     port: 9090
-  
+
   # Log backend selection decisions
   selection_logging:
     enabled: true

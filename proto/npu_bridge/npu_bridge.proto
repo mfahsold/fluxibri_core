@@ -20,5 +20,3 @@ service NPUBridge {
   // A simple unary RPC for processing inference requests.
   rpc Process (Request) returns (Response);
 }
-
-

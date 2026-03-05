@@ -54,13 +54,13 @@ def infer(input_image,
           layer=4,
           cfg_norm=True,
           use_en_prompt=True):
-    
+
     if randomize_seed:
         seed = random.randint(0, MAX_SEED)
-        
+
     if isinstance(input_image, list):
         input_image = input_image[0]
-        
+
     if isinstance(input_image, str):
         pil_image = Image.open(input_image).convert("RGB").convert("RGBA")
     elif isinstance(input_image, Image.Image):
@@ -69,7 +69,7 @@ def infer(input_image,
         pil_image = Image.fromarray(input_image).convert("RGB").convert("RGBA")
     else:
         raise ValueError("Unsupported input_image type: %s" % type(input_image))
-    
+
     inputs = {
         "image": pil_image,
         "generator": torch.Generator(device='cuda').manual_seed(seed),
@@ -81,13 +81,13 @@ def infer(input_image,
         "layers": layer,
         "resolution": 640,      # Using different bucket (640, 1024) to determine the resolution. For this version, 640 is recommended
         "cfg_normalize": cfg_norm,  # Whether enable cfg normalization.
-        "use_en_prompt": use_en_prompt, 
+        "use_en_prompt": use_en_prompt,
     }
     print(inputs)
     with torch.inference_mode():
         output = pipeline(**inputs)
         output_images = output.images[0]
-    
+
     return output_images
 
 
@@ -114,7 +114,7 @@ with gr.Blocks() as demo:
         with gr.Row():
             with gr.Column():
                 input_image = gr.Image(label="Input Image", image_mode="RGBA")
-                
+
             with gr.Column():
                 seed = gr.Slider(
                     label="Seed",
@@ -139,7 +139,7 @@ with gr.Blocks() as demo:
                     value=" ",
                     lines=2,
                 )
-                
+
                 with gr.Row():
                     true_guidance_scale = gr.Slider(
                         label="True guidance scale",
@@ -168,7 +168,7 @@ with gr.Blocks() as demo:
                 with gr.Row():
                     cfg_norm = gr.Checkbox(label="Whether enable CFG normalization", value=True)
                     use_en_prompt = gr.Checkbox(label="Automatic caption language if no prompt provided, True for EN, False for ZH", value=True)
-                
+
                 with gr.Row():
                     run_button = gr.Button("Decompose!", variant="primary")
 
@@ -182,9 +182,9 @@ with gr.Blocks() as demo:
         )
 
     gr.Examples(examples=examples,
-                    inputs=[input_image], 
-                    outputs=[gallery], 
-                    fn=infer, 
+                    inputs=[input_image],
+                    outputs=[gallery],
+                    fn=infer,
                     examples_per_page=14,
                     cache_examples=False,
                     run_on_click=True

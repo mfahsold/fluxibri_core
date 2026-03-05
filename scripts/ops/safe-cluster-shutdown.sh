@@ -56,7 +56,7 @@ build_whitelist_from_config() {
 
   # dedupe & preserve order
   printf "%s\n" "${wl[@]}" | awk '!x[$0]++' || true
-} 
+}
 
 # Compute target nodes (use readarray so splitting is robust even with custom IFS)
 readarray -t ALL_NODES < <(kubectl get nodes -o jsonpath='{.items[*].metadata.name}' | tr ' ' '\n')

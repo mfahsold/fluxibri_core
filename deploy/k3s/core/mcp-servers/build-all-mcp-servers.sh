@@ -62,29 +62,29 @@ log_error() {
 # Validate prerequisites
 validate_prerequisites() {
   log_info "Validating prerequisites..."
-  
+
   # Check Docker installed
   if ! command -v docker &> /dev/null; then
     log_error "Docker not found. Install Docker first."
   fi
-  
+
   # Check buildkit support
   if ! docker buildx version &> /dev/null; then
     log_error "Docker buildx not found. Install buildkit support."
   fi
-  
+
   # Check registry accessible
   if ! docker run --rm alpine ping -c 1 ${REGISTRY%%:*} &> /dev/null 2>&1; then
     log_info "Warning: Registry ${REGISTRY} may not be accessible"
   fi
-  
+
   log_success "Prerequisites validated"
 }
 
 # Create buildkit builder if needed
 ensure_builder() {
   log_info "Ensuring buildkit builder..."
-  
+
   log_info "DEBUG: BUILDKIT_CONFIG path: ${BUILDKIT_CONFIG}"
   if [ -f "${BUILDKIT_CONFIG}" ]; then
       log_info "DEBUG: Config content:"
@@ -103,7 +103,7 @@ ensure_builder() {
     --platform linux/amd64,linux/arm64 \
     --config "${BUILDKIT_CONFIG}" \
     --use || true
-  
+
   docker buildx use fluxibri
   log_success "Builder ready"
 }
@@ -113,9 +113,9 @@ build_image() {
   local dockerfile=$1
   local image_name=$2
   local context_dir=$3
-  
+
   log_info "Building ${image_name}..."
-  
+
   log_info "DEBUG: Push target: ${REGISTRY}/${NAMESPACE}/${image_name}:${VERSION}"
 
   docker buildx build \
@@ -126,7 +126,7 @@ build_image() {
     --progress "${BUILDKIT_PROGRESS}" \
     --push \
     "${context_dir}"
-  
+
   if [ $? -eq 0 ]; then
     log_success "Built and pushed ${REGISTRY}/${NAMESPACE}/${image_name}:${VERSION}"
   else
@@ -139,40 +139,40 @@ main() {
   log_info "Starting MCP Server multi-arch builds..."
   log_info "Registry: ${REGISTRY}"
   log_info "Platforms: ${PLATFORMS}"
-  
+
   validate_prerequisites
   ensure_builder
-  
+
   # Build all three servers in parallel (they're independent)
   local script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   local mcp_dir="${script_dir}"
-  
+
   # Define builds as parallel jobs
   log_info "Building MCP Servers..."
-  
+
   (
     build_image "${mcp_dir}/Dockerfile.filesystem" "mcp-filesystem" "." 2>&1 | sed 's/^/[FS] /'
   ) &
   FS_PID=$!
-  
+
   (
     build_image "${mcp_dir}/Dockerfile.fetch" "mcp-fetch" "." 2>&1 | sed 's/^/[FE] /'
   ) &
   FE_PID=$!
-  
+
   (
     build_image "${mcp_dir}/Dockerfile.git" "mcp-git" "." 2>&1 | sed 's/^/[GI] /'
   ) &
   GI_PID=$!
-  
+
   # Wait for all builds
   wait $FS_PID || log_error "Filesystem build failed"
   wait $FE_PID || log_error "Fetch build failed"
   wait $GI_PID || log_error "Git build failed"
-  
+
   log_success "All MCP Server images built successfully!"
   log_info "Images available in registry: ${REGISTRY}/${NAMESPACE}/"
-  
+
   # Display image info
   log_info "Built images:"
   docker buildx build --file "${mcp_dir}/Dockerfile.filesystem" --tag ${REGISTRY}/${NAMESPACE}/mcp-filesystem:${VERSION} . 2>&1 | grep -i "digest\|built\|pushed" || true

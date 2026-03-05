@@ -88,4 +88,3 @@ function conky_write_metrics()
   write_metrics(cpu, mem, swap, up, down, temp, batt)
   return ''
 end
-

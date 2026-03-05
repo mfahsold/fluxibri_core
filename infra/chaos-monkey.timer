@@ -8,4 +8,3 @@ Unit=chaos-monkey.service
 
 [Install]
 WantedBy=timers.target
-

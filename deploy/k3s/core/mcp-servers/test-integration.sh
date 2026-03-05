@@ -15,9 +15,9 @@ test_server() {
   local name=$1
   local deployment=$2
   local cmd=$3
-  
+
   echo -n "Testing $name... "
-  
+
   # Send initialize + tools/list (some servers need init first)
   if timeout 10 bash -c "{ echo '{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"0.1.0\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1.0\"}}}'; sleep 0.5; echo '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'; } | kubectl exec -i deployment/$deployment -- $cmd 2>/dev/null | grep -q 'tools'"; then
     echo -e "${GREEN}✓${NC}"

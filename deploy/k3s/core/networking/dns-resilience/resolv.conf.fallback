@@ -2,7 +2,7 @@
 # This file ensures nodes can resolve DNS even if the cluster is down
 #
 # Deploy to: /etc/rancher/k3s/resolv.conf on ALL K3s nodes
-# 
+#
 # Usage:
 #   scp resolv.conf.fallback <user>@<node-ip>:/tmp/
 #   ssh <user>@<node-ip> "sudo cp /tmp/resolv.conf.fallback /etc/rancher/k3s/resolv.conf"

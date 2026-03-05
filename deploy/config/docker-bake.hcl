@@ -61,7 +61,7 @@ group "default" {
   ]
 }
 
- 
+
 
 target "worker_common" {
   inherits   = ["base"]
@@ -311,5 +311,3 @@ target "mcp_gateway" {
   entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
   provenance = PROVENANCE == "true"
 }
-
-

@@ -136,4 +136,3 @@ updated: 2026-01-09
 - **SAM:** $1.6B
 - **SOM 2026:** $17.25M (realistic)
 - **Fluxibri Share 2030:** 0.1-1% ($500K - $10M ARR)
-

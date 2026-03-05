@@ -101,7 +101,7 @@ spec:
           MODEL_DIR="/models/llama-box"
           # Check for shard 1 of 5 (Q4_K_M)
           MODEL_FILE="qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf"
-          
+
           if [ -f "${MODEL_DIR}/${MODEL_FILE}" ]; then
             echo "[init] Model shards already exist. Skipping."
             exit 0
@@ -133,7 +133,7 @@ spec:
           # Discover RPC workers via headless service
           RPC_SERVICE_NAME="${RPC_SERVICE:-llama-box-workers-fast-rocm}"
           echo "[server] Resolving RPC workers from ${RPC_SERVICE_NAME} headless service..."
-          
+
           # Get all IPs for the workers - loop until at least 2 are found OR timeout, to ensure mesh forms
           # In local clusters, IPs don't change often but pods might be restarting.
           MAX_RETRIES=10

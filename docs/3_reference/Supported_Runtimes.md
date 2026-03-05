@@ -262,7 +262,7 @@ PORT=4001 docker compose up -d
 make registry-status
 
 # Verify image exists
-curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
+curl "http://${REGISTRY_URL}/v2/_catalog"
 ```
 
 **Problem**: Service not accessible
@@ -298,6 +298,6 @@ kubectl logs -f -n llama-box-system -l app=litellm
 
 ---
 
-**Last Updated**: 2026-03-05  
-**Maintainer**: Fluxibri Core Team  
+**Last Updated**: 2026-03-05
+**Maintainer**: Fluxibri Core Team
 **Validation**: Cluster mode production-ready, Local mode baseline validated

@@ -32,11 +32,11 @@ images:
   # Replace all alpine images with specific version
   - name: alpine
     newTag: "3.19"
-  
+
   # Replace all busybox images
   - name: busybox
     newTag: "1.36"
-  
+
   # Local registry images
   - name: llama-box
     newName: registry.registry.svc.cluster.local:5000/llama-box
@@ -78,7 +78,7 @@ patches:
           limits:
             cpu: "500m"
             memory: "1Gi"
-  
+
   # Add imagePullPolicy to all containers
   - target:
       kind: Deployment
@@ -86,7 +86,7 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/imagePullPolicy
         value: IfNotPresent
-  
+
   # Add restart policy
   - target:
       kind: Deployment

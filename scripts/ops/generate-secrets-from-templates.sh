@@ -13,19 +13,19 @@ echo "🔐 Generating secrets from templates..."
 if [ -f "$APPS_DIR/n8n/n8n-config.yaml.template" ]; then
   echo "  → n8n secrets"
   cp "$APPS_DIR/n8n/n8n-config.yaml.template" "$APPS_DIR/n8n/n8n-config.yaml"
-  
+
   # Generate random secrets
   N8N_PASSWORD=$(openssl rand -base64 32)
   N8N_ENCRYPTION=$(openssl rand -base64 32)
   DB_PASSWORD=$(openssl rand -base64 32)
   AWS_SECRET=$(openssl rand -base64 32)
-  
+
   # Replace placeholders
   sed -i "s|__N8N_BASIC_AUTH_PASSWORD__|$N8N_PASSWORD|g" "$APPS_DIR/n8n/n8n-config.yaml"
   sed -i "s|__N8N_ENCRYPTION_KEY__|$N8N_ENCRYPTION|g" "$APPS_DIR/n8n/n8n-config.yaml"
   sed -i "s|__DB_POSTGRESDB_PASSWORD__|$DB_PASSWORD|g" "$APPS_DIR/n8n/n8n-config.yaml"
   sed -i "s|__N8N_AWS_SECRET_ACCESS_KEY__|$AWS_SECRET|g" "$APPS_DIR/n8n/n8n-config.yaml"
-  
+
   echo "    ✓ Generated n8n-config.yaml"
 fi
 

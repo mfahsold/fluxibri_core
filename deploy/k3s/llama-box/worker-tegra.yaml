@@ -47,7 +47,7 @@ spec:
       # Target Jetson nodes specifically
       nodeSelector:
         fluxibri.ai/gpu-type: nvidia-tegra
-      
+
       # Remove hostname affinity in favor of generic label selection
       # affinity: ... (removed)
 

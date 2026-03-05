@@ -48,7 +48,7 @@ redis:
 immich:
   # IMPORTANT: Use official images instead of ephemeral ttl.sh
   # ttl.sh images expire after 24 hours - use production-ready Helm chart instead
-  
+
   environment:
     IMMICH_LOG_LEVEL: "log"
     IMMICH_DISABLE_REVERSE_GEOCODING: "false"

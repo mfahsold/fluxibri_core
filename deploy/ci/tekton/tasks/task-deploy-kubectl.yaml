@@ -34,7 +34,7 @@ spec:
              /*) WORKDIR="$MANIFEST_DIR" ;;
              *) WORKDIR="$(workspaces.source.path)/${MANIFEST_DIR#./}" ;;
            esac
-           
+
            if [ -d "$WORKDIR" ]; then
              echo "Updating image $(params.IMAGE) to digest $(params.IMAGE_DIGEST) in $WORKDIR"
              cd "$WORKDIR"

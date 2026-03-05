@@ -56,4 +56,3 @@ spec:
   - name: signaling
     port: 59053
     targetPort: 59053
-

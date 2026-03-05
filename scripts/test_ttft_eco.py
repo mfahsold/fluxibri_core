@@ -6,7 +6,7 @@ import json
 url = "http://localhost:9999/v1/chat/completions"
 
 # Create a long context (approx 10k tokens)
-long_context = "This is a test sentence. " * 1000 
+long_context = "This is a test sentence. " * 1000
 
 payload = {
     "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
@@ -30,7 +30,7 @@ try:
                 if decoded_line.startswith('data: '):
                     if decoded_line == 'data: [DONE]':
                         break
-                    
+
                     if first_token_time is None:
                         first_token_time = time.time()
                         ttft = first_token_time - start_time

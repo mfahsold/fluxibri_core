@@ -23,7 +23,7 @@ graph TD
     B -->|get_embedding| C[llama-box-eco]
     C -->|vector| B
     B -->|store| D[(SQLite + PVC)]
-    
+
     A -->|search_semantic| B
     B -->|query_vec| E{Cosine Similarity}
     E -->|similarity + key| D
@@ -43,8 +43,8 @@ graph TD
 | `updated_at` | DATETIME | Timestamp for freshness tracking. |
 
 ### Vector Operations
-We avoid heavy external vector DBs (like Pinecone) or complex cluster setups (Milvus) to maintain 
-**energy efficiency**. Instead, we use `numpy` within the MCP server for in-memory cosine similarity 
+We avoid heavy external vector DBs (like Pinecone) or complex cluster setups (Milvus) to maintain
+**energy efficiency**. Instead, we use `numpy` within the MCP server for in-memory cosine similarity
 calculations against the SQLite-stored blobs.
 
 ## Usage Guidelines

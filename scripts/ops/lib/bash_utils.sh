@@ -83,7 +83,7 @@ ssh_exec() {
     local user=$2
     shift 2
     local cmd="$@"
-    
+
     ssh -o StrictHostKeyChecking=no \
         -o ConnectTimeout=10 \
         -o BatchMode=yes \
@@ -96,13 +96,13 @@ ssh_exec_safe() {
     local user=$2
     shift 2
     local cmd="$@"
-    
+
     local output
     output=$(ssh -o StrictHostKeyChecking=no \
         -o ConnectTimeout=10 \
         -o BatchMode=yes \
         "${user}@${ip}" "$cmd" 2>&1)
-    
+
     if [ $? -eq 0 ]; then
         echo "$output"
         return 0
@@ -118,7 +118,7 @@ scp_file() {
     local src_user=$2
     local src_file=$3
     local dst_file=$4
-    
+
     scp -o StrictHostKeyChecking=no \
         -o ConnectTimeout=10 \
         "${src_user}@${src_ip}:${src_file}" \
@@ -131,7 +131,7 @@ scp_push() {
     local dst_ip=$2
     local dst_user=$3
     local dst_file=$4
-    
+
     scp -o StrictHostKeyChecking=no \
         -o ConnectTimeout=10 \
         "$local_file" \
@@ -198,7 +198,7 @@ command_exists() {
 backup_file() {
     local file=$1
     local backup_dir=${2:-/tmp}
-    
+
     if [ -f "$file" ]; then
         local backup_name="${backup_dir}/$(basename $file).backup.$(date +%s)"
         cp "$file" "$backup_name"

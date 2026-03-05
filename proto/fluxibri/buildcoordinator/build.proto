@@ -26,4 +26,3 @@ service BuildCoordinator {
   rpc SubmitBuild(SubmitBuildRequest) returns (SubmitBuildReply);
   rpc GetStatus(GetStatusRequest) returns (GetStatusReply);
 }
-

@@ -44,7 +44,7 @@ features:
         kubeai: {status: implemented, notes: "Primary focus"}
         vllm: {status: implemented, notes: "Optimized for NVIDIA"}
         sagemaker: {status: implemented, notes: "ml.g5, ml.p4 instances"}
-      
+
       amd_gpu:
         name: "AMD GPU Support (ROCm)"
         fluxibri: {status: implemented, notes: "MI210 tested, native compilation"}
@@ -52,7 +52,7 @@ features:
         kubeai: {status: experimental, notes: "Limited support"}
         vllm: {status: not_supported, notes: "NVIDIA-only"}
         sagemaker: {status: not_supported, notes: "AWS does not offer AMD instances"}
-      
+
       qualcomm_gpu:
         name: "Qualcomm Adreno (Mobile/Edge)"
         fluxibri: {status: planned, notes: "Q2 2026, Snapdragon support"}
@@ -60,7 +60,7 @@ features:
         kubeai: {status: not_supported, notes: "Cloud GPU focus"}
         vllm: {status: not_supported, notes: "x86 + NVIDIA only"}
         sagemaker: {status: not_supported, notes: "No edge inference"}
-      
+
       apple_silicon:
         name: "Apple Silicon (M1/M2/M3)"
         fluxibri: {status: planned, notes: "Q3 2026, Metal backend"}
@@ -68,7 +68,7 @@ features:
         kubeai: {status: not_supported, notes: "Kubernetes focus"}
         vllm: {status: not_supported, notes: "No macOS support"}
         sagemaker: {status: not_supported, notes: "Cloud-only"}
-      
+
       multi_gpu_heterogeneous:
         name: "Heterogeneous Multi-GPU (Mix NVIDIA+AMD+Qualcomm)"
         fluxibri: {status: implemented, notes: "✅ UNIQUE - Core differentiator"}
@@ -76,7 +76,7 @@ features:
         kubeai: {status: partial, notes: "Multi-GPU but same vendor"}
         vllm: {status: partial, notes: "Tensor parallelism NVIDIA-only"}
         sagemaker: {status: not_supported, notes: "Homogeneous instances"}
-      
+
       arm64_native:
         name: "ARM64 Native Compilation"
         fluxibri: {status: implemented, notes: "Raspberry Pi 5, Jetson Orin tested"}
@@ -97,7 +97,7 @@ features:
         kubeai: {status: not_supported, notes: "One model per pod"}
         vllm: {status: partial, notes: "Tensor parallelism (single node)"}
         sagemaker: {status: not_supported, notes: "SageMaker Inference per instance"}
-      
+
       p2p_inference:
         name: "Peer-to-Peer Inference (No Central Coordinator)"
         fluxibri: {status: implemented, notes: "✅ UNIQUE - llama.cpp RPC protocol"}
@@ -105,7 +105,7 @@ features:
         kubeai: {status: not_supported, notes: "Centralized operator"}
         vllm: {status: not_supported, notes: "Single-node architecture"}
         sagemaker: {status: not_supported, notes: "Managed service"}
-      
+
       dynamic_scaling:
         name: "Dynamic GPU Allocation (Auto-scaling)"
         fluxibri: {status: planned, notes: "Q2 2026, Kubernetes HPA"}
@@ -113,7 +113,7 @@ features:
         kubeai: {status: implemented, notes: "Kubernetes-native scaling"}
         vllm: {status: partial, notes: "Custom orchestration needed"}
         sagemaker: {status: implemented, notes: "Auto-scaling endpoints"}
-      
+
       latency_p50:
         name: "Inference Latency (p50, Llama 3 8B)"
         fluxibri: {status: implemented, notes: "12ms (local cluster)"}
@@ -121,7 +121,7 @@ features:
         kubeai: {status: implemented, notes: "18-25ms (Kubernetes overhead)"}
         vllm: {status: implemented, notes: "8-10ms (optimized single-node)"}
         sagemaker: {status: implemented, notes: "85ms (network + cold start)"}
-      
+
       throughput:
         name: "Throughput (req/s, Llama 3 8B)"
         fluxibri: {status: implemented, notes: "80 req/s (3 GPUs distributed)"}
@@ -142,7 +142,7 @@ features:
         kubeai: {status: implemented, notes: "Custom Operator + CRDs"}
         vllm: {status: not_supported, notes: "Requires custom orchestration"}
         sagemaker: {status: not_applicable, notes: "Managed service (non-K8s)"}
-      
+
       multi_arch_builds:
         name: "Multi-Architecture Builds (AMD64 + ARM64)"
         fluxibri: {status: implemented, notes: "Distributed buildkit, 2-5 min"}
@@ -150,7 +150,7 @@ features:
         kubeai: {status: partial, notes: "AMD64 primary, ARM64 experimental"}
         vllm: {status: not_supported, notes: "x86_64 only"}
         sagemaker: {status: not_applicable, notes: "Managed service"}
-      
+
       gitops_ready:
         name: "GitOps-Ready (Declarative IaC)"
         fluxibri: {status: implemented, notes: "Kustomize + FluxCD"}
@@ -158,7 +158,7 @@ features:
         kubeai: {status: implemented, notes: "Operator pattern"}
         vllm: {status: not_supported, notes: "Manual deployment"}
         sagemaker: {status: partial, notes: "CloudFormation/Terraform"}
-      
+
       setup_time:
         name: "Time to First Inference (Fresh Install)"
         fluxibri: {status: implemented, notes: "15 minutes (K3s + models)"}
@@ -166,7 +166,7 @@ features:
         kubeai: {status: implemented, notes: "30 minutes (operator + backends)"}
         vllm: {status: implemented, notes: "20 minutes (manual setup)"}
         sagemaker: {status: implemented, notes: "10 minutes (AWS console)"}
-      
+
       complexity:
         name: "Operational Complexity (1-10, lower better)"
         fluxibri: {status: implemented, notes: "6/10 (K8s knowledge needed)"}
@@ -187,7 +187,7 @@ features:
         kubeai: {status: not_supported, notes: "No energy tracking"}
         vllm: {status: not_supported, notes: "No power metrics"}
         sagemaker: {status: not_supported, notes: "AWS metrics (not per-pod)"}
-      
+
       prometheus_metrics:
         name: "Prometheus Metrics Export"
         fluxibri: {status: implemented, notes: "30s scrape, 15d retention"}
@@ -195,7 +195,7 @@ features:
         kubeai: {status: implemented, notes: "Operator metrics"}
         vllm: {status: partial, notes: "Custom Prometheus exporter needed"}
         sagemaker: {status: implemented, notes: "CloudWatch metrics"}
-      
+
       grafana_dashboards:
         name: "Pre-built Dashboards (Grafana)"
         fluxibri: {status: implemented, notes: "GPU utilization, energy, latency"}
@@ -203,7 +203,7 @@ features:
         kubeai: {status: partial, notes: "Community dashboards"}
         vllm: {status: not_supported, notes: "Manual dashboard creation"}
         sagemaker: {status: implemented, notes: "CloudWatch dashboards"}
-      
+
       audit_logging:
         name: "Audit Logging (CIS 1.2.22 Compliant)"
         fluxibri: {status: implemented, notes: "Loki + Promtail, 15d retention"}
@@ -211,7 +211,7 @@ features:
         kubeai: {status: partial, notes: "Kubernetes audit (if enabled)"}
         vllm: {status: not_supported, notes: "No audit trail"}
         sagemaker: {status: implemented, notes: "CloudTrail + CloudWatch Logs"}
-      
+
       distributed_tracing:
         name: "Distributed Tracing (OpenTelemetry)"
         fluxibri: {status: planned, notes: "Q2 2026, Jaeger integration"}
@@ -232,7 +232,7 @@ features:
         kubeai: {status: not_supported, notes: "REST API only"}
         vllm: {status: not_supported, notes: "OpenAI-compatible API"}
         sagemaker: {status: not_supported, notes: "REST API only"}
-      
+
       github_copilot:
         name: "GitHub Copilot Integration"
         fluxibri: {status: implemented, notes: "MCP gateway, direct kubectl exec"}
@@ -240,7 +240,7 @@ features:
         kubeai: {status: partial, notes: "Via REST API"}
         vllm: {status: partial, notes: "Via OpenAI-compatible API"}
         sagemaker: {status: partial, notes: "Via REST API"}
-      
+
       claude_cline:
         name: "Claude / Cline Integration"
         fluxibri: {status: implemented, notes: "MCP stdio transport, native"}
@@ -248,7 +248,7 @@ features:
         kubeai: {status: not_supported, notes: "No MCP support"}
         vllm: {status: not_supported, notes: "No MCP support"}
         sagemaker: {status: not_supported, notes: "No MCP support"}
-      
+
       tool_calling:
         name: "Tool Calling / Function Execution"
         fluxibri: {status: implemented, notes: "MCP tools: filesystem, fetch, git, sqlite, puppeteer"}
@@ -269,7 +269,7 @@ features:
         kubeai: {status: partial, notes: "Kubernetes-dependent"}
         vllm: {status: not_supported, notes: "Manual secret management"}
         sagemaker: {status: implemented, notes: "AWS KMS encryption"}
-      
+
       rbac:
         name: "Role-Based Access Control (RBAC)"
         fluxibri: {status: implemented, notes: "Kubernetes RBAC, least-privilege"}
@@ -277,7 +277,7 @@ features:
         kubeai: {status: implemented, notes: "Kubernetes RBAC"}
         vllm: {status: not_supported, notes: "No built-in RBAC"}
         sagemaker: {status: implemented, notes: "AWS IAM"}
-      
+
       network_policies:
         name: "Network Policies (Zero-Trust)"
         fluxibri: {status: implemented, notes: "31 NetworkPolicies, default deny"}
@@ -285,7 +285,7 @@ features:
         kubeai: {status: partial, notes: "User-configured"}
         vllm: {status: not_supported, notes: "Manual firewall rules"}
         sagemaker: {status: implemented, notes: "VPC endpoints, Security Groups"}
-      
+
       cis_compliance:
         name: "CIS Kubernetes Benchmark Score"
         fluxibri: {status: implemented, notes: "95/100 (P0 complete, P1 planned)"}
@@ -293,7 +293,7 @@ features:
         kubeai: {status: partial, notes: "Cluster-dependent"}
         vllm: {status: not_applicable, notes: "Not Kubernetes"}
         sagemaker: {status: implemented, notes: "AWS compliance certifications"}
-      
+
       data_privacy:
         name: "Data Privacy (Local-First, No Cloud)"
         fluxibri: {status: implemented, notes: "✅ All data stays on-prem"}
@@ -314,7 +314,7 @@ features:
         kubeai: {status: implemented, notes: "✅ Free (Apache 2.0 license)"}
         vllm: {status: implemented, notes: "✅ Free (Apache 2.0 license)"}
         sagemaker: {status: implemented, notes: "❌ Pay-per-use ($1.408/hour ml.g5.xlarge)"}
-      
+
       hardware_cost:
         name: "Hardware Cost (100K req/day, Llama 3 8B)"
         fluxibri: {status: implemented, notes: "$12K (3 GPUs) + $1.2K electricity/year"}
@@ -322,7 +322,7 @@ features:
         kubeai: {status: implemented, notes: "$12K (cluster) + $1.5K electricity/year"}
         vllm: {status: implemented, notes: "$6K (1 high-end GPU) + $800 electricity/year"}
         sagemaker: {status: implemented, notes: "$122K/year (2x ml.g5.xlarge + API usage)"}
-      
+
       operational_cost:
         name: "Operational Cost (Engineer Time/Month)"
         fluxibri: {status: implemented, notes: "20 hours/month (K8s maintenance)"}
@@ -330,7 +330,7 @@ features:
         kubeai: {status: implemented, notes: "25 hours/month (operator + backends)"}
         vllm: {status: implemented, notes: "30 hours/month (custom orchestration)"}
         sagemaker: {status: implemented, notes: "5 hours/month (managed service)"}
-      
+
       cost_efficiency:
         name: "Cost per 1M Tokens (Llama 3 8B)"
         fluxibri: {status: implemented, notes: "$0.10 (amortized hardware)"}
@@ -351,7 +351,7 @@ features:
         kubeai: {status: partial, notes: "K3s on edge devices (experimental)"}
         vllm: {status: not_supported, notes: "High-end GPU required"}
         sagemaker: {status: not_supported, notes: "Cloud-only"}
-      
+
       cloud_burst:
         name: "Cloud GPU Burst (Hybrid On-Prem + Cloud)"
         fluxibri: {status: planned, notes: "Q2 2026, cgpu integration (Lambda, RunPod)"}
@@ -359,7 +359,7 @@ features:
         kubeai: {status: not_supported, notes: "No hybrid mode"}
         vllm: {status: not_supported, notes: "No hybrid mode"}
         sagemaker: {status: not_applicable, notes: "Cloud-native"}
-      
+
       offline_capable:
         name: "Offline-Capable (No Internet Required)"
         fluxibri: {status: implemented, notes: "✅ Full offline operation"}
@@ -367,7 +367,7 @@ features:
         kubeai: {status: implemented, notes: "✅ After setup"}
         vllm: {status: implemented, notes: "✅ After model download"}
         sagemaker: {status: not_supported, notes: "❌ Requires AWS connectivity"}
-      
+
       bandwidth_usage:
         name: "Network Bandwidth (Internal Cluster)"
         fluxibri: {status: implemented, notes: "Low (<2ms latency, 1Gbps LAN)"}
@@ -388,7 +388,7 @@ features:
         kubeai: {status: implemented, notes: "10,000+ (growing)"}
         vllm: {status: implemented, notes: "30,000+ (popular)"}
         sagemaker: {status: not_applicable, notes: "N/A (proprietary)"}
-      
+
       documentation:
         name: "Documentation Quality (1-10)"
         fluxibri: {status: implemented, notes: "8/10 (comprehensive, Diátaxis)"}
@@ -396,7 +396,7 @@ features:
         kubeai: {status: implemented, notes: "7/10 (operator docs)"}
         vllm: {status: implemented, notes: "6/10 (technical, sparse)"}
         sagemaker: {status: implemented, notes: "9/10 (AWS docs)"}
-      
+
       enterprise_support:
         name: "Enterprise Support Available"
         fluxibri: {status: planned, notes: "Q3 2026, managed tier ($500-2K/month)"}
@@ -404,7 +404,7 @@ features:
         kubeai: {status: partial, notes: "Community + enterprise inquiries"}
         vllm: {status: not_supported, notes: "Community support only"}
         sagemaker: {status: implemented, notes: "✅ AWS Support (24/7, paid)"}
-      
+
       time_to_production:
         name: "Time to Production-Ready (From Zero)"
         fluxibri: {status: implemented, notes: "1-2 days (K8s setup + hardening)"}
@@ -425,7 +425,7 @@ features:
         kubeai: {status: implemented, notes: "✅ Via Ollama/vLLM backends"}
         vllm: {status: implemented, notes: "✅ Optimized for Llama"}
         sagemaker: {status: implemented, notes: "✅ Via JumpStart"}
-      
+
       mistral_support:
         name: "Mistral 7B/8x7B Support"
         fluxibri: {status: implemented, notes: "✅ Mistral 7B tested"}
@@ -433,7 +433,7 @@ features:
         kubeai: {status: implemented, notes: "✅ Via backends"}
         vllm: {status: implemented, notes: "✅ Native support"}
         sagemaker: {status: implemented, notes: "✅ Via JumpStart"}
-      
+
       custom_models:
         name: "Custom Model Support (Fine-tuned)"
         fluxibri: {status: implemented, notes: "✅ Any GGUF/safetensors model"}
@@ -441,7 +441,7 @@ features:
         kubeai: {status: implemented, notes: "✅ Backend-dependent"}
         vllm: {status: implemented, notes: "✅ HuggingFace format"}
         sagemaker: {status: implemented, notes: "✅ BYO model"}
-      
+
       model_quantization:
         name: "Quantization Support (INT4, INT8)"
         fluxibri: {status: implemented, notes: "✅ Via llama.cpp (GGUF Q4_K_M)"}
@@ -458,19 +458,19 @@ summary:
       competitors_have: none
       impact: high
       description: "Only solution supporting NVIDIA + AMD + Qualcomm on same cluster"
-    
+
     - feature: "Energy-Aware Scheduling"
       status: implemented
       competitors_have: none
       impact: high
       description: "Kepler eBPF per-pod power tracking, no competitor offers this"
-    
+
     - feature: "MCP Protocol Integration"
       status: implemented
       competitors_have: none
       impact: high
       description: "Native AI agent support (GitHub Copilot, Claude), REST API only for others"
-    
+
     - feature: "P2P Distributed Inference"
       status: implemented
       competitors_have: partial

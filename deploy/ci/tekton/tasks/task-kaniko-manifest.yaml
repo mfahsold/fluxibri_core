@@ -99,4 +99,3 @@ spec:
         set -e
         echo -n "created" > /tekton/results/manifest_status
         echo -n "true" > /tekton/results/created
-

@@ -440,7 +440,11 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 
 	// Prefer the bundled SearxNG container when running under docker-compose to avoid
 	// public rate limits and localhost resolution issues inside other containers.
-	defaultSearxEndpoint := "http://searxng:8080/search"
+	searxPort := viper.GetString("cluster.services.searxng.api")
+	if searxPort == "" {
+		searxPort = "8080" // Fallback
+	}
+	defaultSearxEndpoint := "http://searxng:" + searxPort + "/search"
 	fallbackCandidates := make([]string, 0, 8)
 	if current := strings.TrimSpace(runtimeEnv["SEARXNG_ENDPOINT"]); current != "" {
 		fallbackCandidates = append(fallbackCandidates, current)
@@ -724,7 +728,11 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 	if runtimeEnv["WORKER_INSECURE"] == "1" {
 		env = append(env, "WORKER_INSECURE=1")
 	}
-	env = append(env, "LLAMA_SERVER_ENDPOINT=http://llama_server:8080")
+	llamaPort := viper.GetString("cluster.services.llama_box.api")
+	if llamaPort == "" {
+		llamaPort = "8080" // Fallback
+	}
+	env = append(env, "LLAMA_SERVER_ENDPOINT=http://llama_server:"+llamaPort)
 	env = append(env, "ORCHESTRATOR_HOST=orchestrator")
 	env = append(env, "ORCHESTRATOR_GRPC_PORT=9000")
 	env = append(env, "ORCHESTRATOR_ADDR=orchestrator:9000")
@@ -815,7 +823,11 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 				env = append(env, "REDIS_URL="+buildRedisURL(host, 6379, redisPassword))
 			}
 			if viper.GetString("LLAMA_SERVER_ENDPOINT") == "" {
-				env = append(env, "LLAMA_SERVER_ENDPOINT=http://"+host+":8080")
+				llamaPort := viper.GetString("cluster.services.llama_box.api")
+				if llamaPort == "" {
+					llamaPort = "8080" // Fallback
+				}
+				env = append(env, "LLAMA_SERVER_ENDPOINT=http://"+host+":"+llamaPort)
 			}
 		}
 		// Auto-scale workers based on memory: disable worker_big on low-memory nodes
@@ -857,25 +869,25 @@ func dockerComposeUp(compose string, verbose bool, role, controller string, skip
 		}
 	}
 	// Avoid port clash for llama_server host binding (default 8081)
-	llamaPort := viper.GetString("LLAMA_SERVER_HOST_PORT")
-	if llamaPort == "" {
-		llamaPort = "8081"
+	hostPort := viper.GetString("LLAMA_SERVER_HOST_PORT")
+	if hostPort == "" {
+		hostPort = "8081"
 	}
-	if ln, err := net.Listen("tcp", ":"+llamaPort); err == nil {
+	if ln, err := net.Listen("tcp", ":"+hostPort); err == nil {
 		_ = ln.Close()
 	} else {
 		// try a common alternative
 		for _, alt := range []string{"8088", "8090", "8091"} {
 			if ln2, err2 := net.Listen("tcp", ":"+alt); err2 == nil {
 				_ = ln2.Close()
-				llamaPort = alt
+				hostPort = alt
 				break
 			}
 		}
 		// propagate chosen/fallback port so compose substitution works
-		env = append(env, "LLAMA_SERVER_HOST_PORT="+llamaPort)
+		env = append(env, "LLAMA_SERVER_HOST_PORT="+hostPort)
 		// and mirror into compose env-file
-		runtimeEnv["LLAMA_SERVER_HOST_PORT"] = llamaPort
+		runtimeEnv["LLAMA_SERVER_HOST_PORT"] = hostPort
 	}
 	// Ensure HOME is set for docker/buildx environment variable expansion.
 	if config.GetEnvDirect("HOME") == "" {

@@ -130,7 +130,7 @@ spec:
 
         # Merged Env Vars
         envFrom:
-        
+
         ports:
         - containerPort: 50051
           name: rpc

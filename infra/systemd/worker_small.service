@@ -3,4 +3,3 @@ Description=Fluxibri Small Worker
 
 [Service]
 ExecStart=/usr/local/bin/worker_small
-

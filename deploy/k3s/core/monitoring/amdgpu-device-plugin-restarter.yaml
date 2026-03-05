@@ -33,39 +33,39 @@ spec:
               echo "Timestamp: $(date)"
               echo "Purpose: Fix GPU resource leak (deallocate orphaned GPUs)"
               echo ""
-              
+
               # Find AMD device plugin pods (try multiple label selectors)
               PODS=$(kubectl get pods -n kube-system -l name=amdgpu-dp-ds -o name)
-              
+
               if [ -z "$PODS" ]; then
                 # Fallback: try app.kubernetes.io/name label
                 PODS=$(kubectl get pods -n kube-system -l app.kubernetes.io/name=amdgpu-device-plugin -o name)
               fi
-              
+
               if [ -z "$PODS" ]; then
                 echo "ERROR: No AMD GPU device plugin pods found!"
                 echo "Tried labels: name=amdgpu-dp-ds, app.kubernetes.io/name=amdgpu-device-plugin"
                 kubectl get pods -n kube-system | grep amdgpu
                 exit 1
               fi
-              
+
               echo "Found AMD GPU device plugin pods:"
               echo "$PODS"
               echo ""
-              
+
               # Delete pods (daemonset will recreate)
               echo "Deleting pods to force resource resync..."
               kubectl delete $PODS -n kube-system
-              
+
               echo ""
               echo "Waiting 30s for new pods to start..."
               sleep 30
-              
+
               # Verify new pods are running (try both labels)
               echo "Verifying new pods:"
               kubectl get pods -n kube-system -l name=amdgpu-dp-ds 2>/dev/null || \
                 kubectl get pods -n kube-system -l app.kubernetes.io/name=amdgpu-device-plugin
-              
+
               # Check if pods are ready (try both labels)
               kubectl wait --for=condition=Ready pod \
                 -n kube-system \
@@ -75,7 +75,7 @@ spec:
                 -n kube-system \
                 -l app.kubernetes.io/name=amdgpu-device-plugin \
                 --timeout=60s
-              
+
               echo ""
               echo "✅ AMD GPU device plugin restarted successfully!"
               echo "GPU resources have been resynced."

@@ -53,28 +53,28 @@ def extract_frames(video_path, output_folder, num_frames=5):
     if os.path.exists(output_folder):
         shutil.rmtree(output_folder)
     os.makedirs(output_folder)
-    
+
     # Extract frames (1 every 5 seconds or so to get variety, or fps=0.5)
     # Using fps=0.5 for Sintel trailer which is ~50s long -> ~25 frames, take first few
     subprocess.run([
-        "ffmpeg", "-i", video_path, 
-        "-vf", f"fps=0.5,scale=320:-1", 
+        "ffmpeg", "-i", video_path,
+        "-vf", f"fps=0.5,scale=320:-1",
         f"{output_folder}/frame_%03d.jpg"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    
+
     frames = sorted(glob.glob(f"{output_folder}/*.jpg"))[:num_frames]
     return frames
 
 def test_image_inference(model_id):
     print("\n--- Testing Image Inference ---")
     image_path = IMAGE_PATH_LOCAL
-    
+
     if not os.path.exists(image_path):
         print(f"Local image {image_path} not found. Skipping image test.")
         return
 
     base64_image = encode_image(image_path)
-    
+
     # Check if png
     mime_type = "image/png" if image_path.endswith(".png") else "image/jpeg"
 
@@ -100,7 +100,7 @@ def test_image_inference(model_id):
         "max_tokens": 300,
         "temperature": 0.1
     }
-    
+
     try:
         print("Sending request...")
         start = time.time()
@@ -127,13 +127,13 @@ def test_video_inference(model_id):
     if not frames:
         print("No frames extracted. Skipping.")
         return
-        
+
     print(f"Extracted {len(frames)} frames for inference.")
-    
+
     content = [
         {"type": "text", "text": "Describe the events in this video based on the frames provided."}
     ]
-    
+
     for frame_path in frames:
         base64_frame = encode_image(frame_path)
         content.append({
@@ -142,7 +142,7 @@ def test_video_inference(model_id):
                 "url": f"data:image/jpeg;base64,{base64_frame}"
             }
         })
-        
+
     payload = {
         "model": model_id,
         "messages": [
@@ -151,7 +151,7 @@ def test_video_inference(model_id):
         "max_tokens": 400,
         "temperature": 0.1
     }
-    
+
     try:
         print("Sending request (this may take longer due to multiple images)...")
         start = time.time()
@@ -174,7 +174,7 @@ if __name__ == "__main__":
     except:
         print("Warning: Could not connect to /health. Is port-forward running? (kubectl port-forward ...)")
         # Proceed anyway, maybe /health is different path or auth protected (it shouldn't be)
-    
+
     model_id = get_model_id()
     test_image_inference(model_id)
     test_video_inference(model_id)

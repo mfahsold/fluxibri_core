@@ -45,4 +45,3 @@
 # Local model weights
 - models/mistral/**
 - models/Phi-3-mini-4k-instruct-gguf/**
-

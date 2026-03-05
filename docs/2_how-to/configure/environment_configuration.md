@@ -124,7 +124,7 @@ import "github.com/mfahsold/fluxibri_core/pkg/config"
 func main() {
     // Load all configuration (MUST be first)
     config.Load() // or config.LoadStructured()
-    
+
     // Now access config safely
     port := viper.GetInt("API_PORT")
 }

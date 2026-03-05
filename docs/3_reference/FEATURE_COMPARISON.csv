@@ -45,4 +45,3 @@ Model Support,Llama 3.x Support,"implemented - ✅ Llama 3.2 1B, 3B, 8B, 70B (sh
 Model Support,Mistral 7B/8x7B Support,implemented - ✅ Mistral 7B tested,implemented - ✅ Full support,implemented - ✅ Via backends,implemented - ✅ Native support,implemented - ✅ Via JumpStart
 Model Support,Custom Model Support (Fine-tuned),implemented - ✅ Any GGUF/safetensors model,implemented - ✅ Modelfile format,implemented - ✅ Backend-dependent,implemented - ✅ HuggingFace format,implemented - ✅ BYO model
 Model Support,"Quantization Support (INT4, INT8)",implemented - ✅ Via llama.cpp (GGUF Q4_K_M),"implemented - ✅ Q4, Q5, Q8",implemented - ✅ Backend-dependent,"implemented - ✅ AWQ, GPTQ",partial - Model-dependent
-

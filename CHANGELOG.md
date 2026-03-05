@@ -44,6 +44,13 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **Broken Docker Compose References**: Restored missing `deploy/compose/docker-compose.yml` that broke CLI commands in `cmd/fluxibri/commands/common.go`
+- **Configuration Hardcoding Eliminated (DRY Principle)**: Removed hardcoded service ports and endpoints from Go source code
+  - Registry NodePort: `cmd/fluxibri/commands/deploy.go` now uses `registry.nodeport` from Viper config
+  - LLM Server Endpoint: `cmd/fluxibri/install_stack.go` lines 727, 818 now use `cluster.services.llama_box.api` from config
+  - SearxNG Endpoint: `cmd/fluxibri/install_stack.go` line 443 now uses `cluster.services.searxng.api` from config
+  - Added fallback defaults (8080) for backward compatibility
+  - Configuration added to `deploy/k3s/config-global.yaml` for all service ports
+  - Addresses AGENTS.md mandate: "Hardcoded values are FORBIDDEN and must be ACTIVELY ELIMINATED"
 - **Runtime Matrix Documentation**: Added canonical runtime support documentation preventing future drift (`docs/3_reference/Supported_Runtimes.md` linked from `AGENTS.md`)
 
 ### Removed
@@ -301,8 +308,8 @@ All notable changes to this project will be documented in this file.
 
 ### Impact
 
-- ✅ PoC deployed and verified in-cluster (adb device visible; smoke test passed).  
-- ⚠️ PoC image remains unapproved for production — replace with curated, SBOMed image before promoting to prod.  
+- ✅ PoC deployed and verified in-cluster (adb device visible; smoke test passed).
+- ⚠️ PoC image remains unapproved for production — replace with curated, SBOMed image before promoting to prod.
 - ⚠️ Pod requires privileged access to `/dev/kvm` — keep on tainted/isolated nodes only.
 
 ## [2026-01-13-III] - Codebase Stabilization & Canonical CI/CD

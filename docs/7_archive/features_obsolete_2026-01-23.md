@@ -256,4 +256,3 @@ curl http://<EXO_API_IP>:52415/v1/chat/completions \
 
 **Status:** 4/7 nodes active (57%), AMD64 expansion in progress
 **Next Update:** Upon AMD64 build completion (~30 min from start)
-

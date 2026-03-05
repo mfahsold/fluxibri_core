@@ -4,7 +4,7 @@ groups:
     interval: 60s
     rules:
       # ===== PQ CACHE ALERTS =====
-      
+
       - alert: WarpPQCacheHitRateLow
         expr: warp_pq_cache_hit_rate < 0.7
         for: 5m
@@ -16,11 +16,11 @@ groups:
           summary: "PQ cache hit rate below 70% on {{ $labels.store }}"
           description: |
             Current hit rate: {{ $value | humanizePercentage }}
-            
+
             **Impact**: Queries hitting DRAM instead of L1 cache (~100× slower)
-            
+
             **Remediation**:
-            1. Check current capacity: 
+            1. Check current capacity:
                ```
                curl -s http://localhost:9090/metrics | grep warp_pq_cache_capacity
                ```
@@ -29,17 +29,17 @@ groups:
                export WARP_PQ_CACHE_CAPACITY=512  # or 1024
                ```
             3. Restart and monitor hit rate improvement
-            
+
             **Query to investigate**:
             ```promql
             warp_pq_cache_hits_total{store="{{ $labels.store }}"} /
             (warp_pq_cache_hits_total{store="{{ $labels.store }}"} +
              warp_pq_cache_misses_total{store="{{ $labels.store }}"})
             ```
-            
+
             **Expected**: Hit rate >70% for Zipfian workloads
             **Current**: {{ $value | humanizePercentage }}
-            
+
             **Research Reference**: REIS (arXiv:2506.16444) - Cache-aware centroid placement
 
       - alert: WarpPQCacheEvictionRateHigh
@@ -53,14 +53,14 @@ groups:
           summary: "PQ cache eviction rate >100/sec on {{ $labels.store }}"
           description: |
             Current eviction rate: {{ $value | printf "%.1f" }}/sec
-            
+
             **Impact**: Cache thrashing → reduced hit rate → slower queries
-            
+
             **Current Metrics**:
             - Eviction rate: {{ $value | printf "%.1f" }}/sec
             - Cache capacity: Check with `warp_pq_cache_capacity{store="{{ $labels.store }}"}`
             - Hit rate: Check with `warp_pq_cache_hit_rate{store="{{ $labels.store }}"}`
-            
+
             **Remediation**:
             1. Check current cache capacity:
                ```bash
@@ -71,16 +71,16 @@ groups:
                ```bash
                # If current is 256
                export WARP_PQ_CACHE_CAPACITY=512
-               
+
                # If current is 512
                export WARP_PQ_CACHE_CAPACITY=1024
                ```
             3. Monitor eviction rate and hit rate
-            
+
             **Memory Cost** (approx):
             - 256 → 512: +256 KB
             - 512 → 1024: +512 KB
-            
+
             **Target**: Eviction rate <50/sec
 
       - alert: WarpPQCacheDisabled
@@ -94,16 +94,16 @@ groups:
           summary: "PQ cache disabled on {{ $labels.store }}"
           description: |
             **Status**: WARP_PQ_CACHE_CAPACITY=0 (cache disabled)
-            
+
             **Impact**: All centroid lookups hit DRAM (~100× slower than L1)
-            
+
             **Expected Performance Loss**: 10-20% P95 latency increase
-            
+
             **To Enable**:
             ```bash
             export WARP_PQ_CACHE_CAPACITY=256  # Start with default
             ```
-            
+
             **Research Reference**: NDSEARCH (arXiv:2312.03141) - Cache-aware distance computation
 
       # ===== ADAPTIVE EPSILON ALERTS =====
@@ -121,36 +121,36 @@ groups:
           summary: "Adaptive epsilon not providing benefit on {{ $labels.store }}"
           description: |
             Hot/Cold hit ratio: {{ $value | printf "%.2f" }}:1 (target: >2:1)
-            
+
             **Likely Causes**:
             - Uniform query distribution (no hot spots)
             - Threshold too aggressive (too many hot ranges)
             - Small corpus (all ranges are "hot")
-            
+
             **Current Metrics**:
             - Hot avg hits: `warp_adaptive_epsilon_avg_hot_hits{store="{{ $labels.store }}"}`
             - Cold avg hits: `warp_adaptive_epsilon_avg_cold_hits{store="{{ $labels.store }}"}`
             - Hot ranges: `warp_adaptive_epsilon_hot_ranges{store="{{ $labels.store }}"}`
             - Total ranges: `warp_adaptive_epsilon_total_ranges{store="{{ $labels.store }}"}`
-            
+
             **Remediation Options**:
-            
+
             **Option 1: Disable adaptive epsilon** (if uniform workload)
             ```bash
             export WARP_Y_INDEX_ADAPTIVE_EPSILON=false
             ```
-            
+
             **Option 2: Tune threshold** (if too many hot ranges)
             ```bash
             # Increase from 0.9 (top 10%) to 0.95 (top 5%)
             # Note: This requires code change (no config var yet)
             # See: pkg/warpstore/index/adaptive_epsilon.go:SetHotThreshold()
             ```
-            
+
             **Option 3: Monitor and wait** (if workload is warming up)
             - Adaptive epsilon needs ~1000 queries to stabilize
             - Check again after more query load
-            
+
             **Research Reference**: Sig2Model (arXiv:2509.20781) - Dynamic error bounds
 
       - alert: WarpAdaptiveEpsilonStalled
@@ -164,31 +164,31 @@ groups:
           summary: "Adaptive epsilon hasn't adapted in 10min on {{ $labels.store }}"
           description: |
             Time since last update: {{ $value | humanizeDuration }}
-            
+
             **Likely Causes**:
             1. **Low query rate**: <100 queries/10min (adaptation window = 1000 queries)
             2. **Adaptation disabled**: `WARP_Y_INDEX_ADAPTIVE_EPSILON=false`
             3. **Internal error**: Check logs for errors
-            
+
             **Investigation Steps**:
-            
+
             1. Check if adaptive epsilon is enabled:
                ```bash
                # Should be "true"
                env | grep WARP_Y_INDEX_ADAPTIVE_EPSILON
                ```
-            
+
             2. Check query rate (last 10min):
                ```promql
                rate(warp_adaptive_epsilon_avg_hot_hits[10m]) +
                rate(warp_adaptive_epsilon_avg_cold_hits[10m])
                ```
-            
+
             3. Check logs for errors:
                ```bash
                docker logs compose-orchestrator-1 2>&1 | grep -i "adaptive epsilon"
                ```
-            
+
             **Expected Behavior**:
             - Adaptation every ~1000 queries
             - For low-volume stores, lag is normal
@@ -207,22 +207,22 @@ groups:
           summary: "Adaptive epsilon disabled or not initialized on {{ $labels.store }}"
           description: |
             **Status**: No adaptive epsilon metrics found
-            
+
             **Possible Reasons**:
             1. `WARP_Y_INDEX_ADAPTIVE_EPSILON=false` (explicitly disabled)
             2. Y-index not built yet (index loading in progress)
             3. Metrics not initialized (check Prometheus scrape)
-            
-            **Impact**: 
+
+            **Impact**:
             - Hot ranges: No optimization (uniform epsilon)
             - Cold ranges: No memory savings (uniform epsilon)
             - Expected performance loss: 20-30% for Zipfian workloads
-            
+
             **To Enable**:
             ```bash
             export WARP_Y_INDEX_ADAPTIVE_EPSILON=true  # Default
             ```
-            
+
             **Research Reference**: Sig2Model (arXiv:2509.20781) - 2-3× speedup for hot ranges
 
       # ===== COMBINED HEALTH CHECK =====
@@ -240,29 +240,29 @@ groups:
           summary: "Multiple Warp-Core optimizations underperforming on {{ $labels.store }}"
           description: |
             **Multiple Performance Issues Detected**:
-            
+
             1. **PQ Cache**: Hit rate {{ query "warp_pq_cache_hit_rate{store=\"{{ $labels.store }\"}" | humanizePercentage }} (target: >70%)
             2. **Adaptive Epsilon**: Hot/Cold ratio {{ query "(warp_adaptive_epsilon_avg_hot_hits{store=\"{{ $labels.store }}\"} / warp_adaptive_epsilon_avg_cold_hits{store=\"{{ $labels.store }}\"})" | printf "%.2f" }}:1 (target: >2:1)
-            
+
             **Combined Impact**: 30-50% P95 latency increase vs optimal configuration
-            
+
             **Remediation Priority**:
-            
+
             1. **Fix PQ Cache** (highest impact):
                - Increase `WARP_PQ_CACHE_CAPACITY` to 512 or 1024
                - Expected improvement: 15-25% latency reduction
-            
+
             2. **Evaluate Adaptive Epsilon**:
                - If uniform workload: Disable (`WARP_Y_INDEX_ADAPTIVE_EPSILON=false`)
                - If Zipfian workload: Tune hot threshold (see code)
                - Expected improvement: 10-20% latency reduction
-            
+
             3. **Re-benchmark** after changes:
                ```bash
                go test -bench=BenchmarkQuery -benchtime=1000x ./pkg/warpstore/
                ```
-            
-            **Documentation**: 
+
+            **Documentation**:
             - `docs/technical/guides/Warp_Core_Metrics_Dashboard_Guide.md`
             - `docs/technical/warp_core/Warp_Core_Research_Implementation_Summary_2025-10-28.md`
 
@@ -279,15 +279,15 @@ groups:
           summary: "PQ cache consistently at capacity on {{ $labels.store }}"
           description: |
             **Status**: Cache at {{ $value | printf "%.0f" }} of {{ query "warp_pq_cache_capacity{store=\"{{ $labels.store }}\"}" | printf "%.0f" }} centroids (>95%)
-            
+
             **This is NORMAL** for LRU cache: Cache fills to capacity, then uses LRU eviction.
-            
+
             **Action Required**: None, unless eviction rate is high (>100/sec)
-            
+
             **Monitor**:
             - Eviction rate: `rate(warp_pq_cache_evictions_total{store="{{ $labels.store }}"}[5m])`
             - Hit rate: `warp_pq_cache_hit_rate{store="{{ $labels.store }}"}`
-            
+
             **Consider Increasing Capacity If**:
             - Eviction rate >100/sec (cache thrashing)
             - Hit rate <70% (too many misses)

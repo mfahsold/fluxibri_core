@@ -17,5 +17,3 @@ Operator note:
 - To enable svclb on a small set of dev nodes:
   kubectl label node <node1> fluxibri.ai/dev-svclb=true
   sudo ./scripts/ops/assign-svclb-nodes.sh <node1> <node2>
-
-

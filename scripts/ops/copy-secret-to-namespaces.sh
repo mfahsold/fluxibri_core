@@ -59,13 +59,13 @@ kubectl -n "$FROM_NS" get secret "$SECRET" -o yaml > "$TMP"
 # Sanitize: remove resourceVersion, uid, creationTimestamp, annotations.last-applied
 # Use awk to drop lines matching those keys under metadata
 SANITIZED=$(mktemp)
-awk 'BEGIN{skip=0} 
-  /^metadata:/{print; next} 
-  /^[[:space:]]+resourceVersion:/{next} 
-  /^[[:space:]]+uid:/{next} 
-  /^[[:space:]]+creationTimestamp:/{next} 
-  /^[[:space:]]+managedFields:/{skip=1; next} 
-  /^$/ { if(skip==1) skip=0 } 
+awk 'BEGIN{skip=0}
+  /^metadata:/{print; next}
+  /^[[:space:]]+resourceVersion:/{next}
+  /^[[:space:]]+uid:/{next}
+  /^[[:space:]]+creationTimestamp:/{next}
+  /^[[:space:]]+managedFields:/{skip=1; next}
+  /^$/ { if(skip==1) skip=0 }
   { if(skip==0) print }' "$TMP" > "$SANITIZED"
 
 for ns in "${TARGETS[@]}"; do

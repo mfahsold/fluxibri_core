@@ -17,12 +17,12 @@ data:
   router.py: |
     #!/usr/bin/env python3
     """MCP Router - Exposes stdio-based MCP servers via HTTP SSE (Server-Sent Events)
-    
+
     Architecture:
     - HTTP GET /health → health check
     - HTTP GET /backends → list available backends
     - HTTP POST /mcp → persistent SSE connection for MCP protocol
-    
+
     For stdio-based official Anthropic MCP servers.
     """
     import json
@@ -49,21 +49,21 @@ data:
                 self.end_headers()
                 self.wfile.write(json.dumps({"status": "healthy", "backends": list(BACKENDS.keys())}).encode())
                 return
-            
+
             if self.path == '/backends':
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"backends": list(BACKENDS.keys()), "protocol": "mcp-stdio-over-sse"}).encode())
                 return
-            
+
             self.send_error(404, "Not Found - use POST /mcp for MCP protocol")
 
         def do_POST(self):
             if not self.path.startswith('/mcp'):
                 self.send_error(404, "Use POST /mcp for MCP protocol")
                 return
-            
+
             # For now, reject stdio tunneling (requires SSE implementation)
             self.send_response(501)
             self.send_header('Content-Type', 'application/json')

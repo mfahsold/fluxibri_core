@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 // NewDeployCommand returns a cobra command for building and deploying services.
@@ -100,7 +101,10 @@ func detectRegistry() (string, error) {
 	}
 
 	ips := strings.Fields(string(out))
-	port := "30500" // Registry NodePort
+	port := viper.GetString("registry.nodeport")
+	if port == "" {
+		port = "30500" // Fallback for compatibility
+	}
 
 	for _, ip := range ips {
 		addr := fmt.Sprintf("%s:%s", ip, port)

@@ -86,4 +86,3 @@ For tool providers (like `mcp-searxng`), strict output limits are required to pr
 *   `PYTHONUNBUFFERED=1`: Prevents I/O buffering timeouts (Exit 137).
 *   `SEARXNG_MAX_RESULTS=5`: Hard limit on search entries.
 *   `SEARXNG_SNIPPET_LENGTH=500`: Hard limit on characters per entry.
-

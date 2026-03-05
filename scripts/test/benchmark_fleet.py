@@ -23,12 +23,12 @@ def test_inference(name, url, prompt):
         "stream": False,
         "max_tokens": 100
     }
-    
+
     start_time = time.time()
     try:
         response = requests.post(f"{url}/v1/chat/completions", json=payload, timeout=60)
         elapsed = time.time() - start_time
-        
+
         if response.status_code == 200:
             data = response.json()
             content = data['choices'][0]['message']['content']
@@ -36,7 +36,7 @@ def test_inference(name, url, prompt):
             prompt_tokens = usage.get('prompt_tokens', 0)
             completion_tokens = usage.get('completion_tokens', 0)
             tps = completion_tokens / elapsed if elapsed > 0 else 0
-            
+
             print(f"  Result: Success")
             print(f"  Time: {elapsed:.2f}s")
             print(f"  Tokens: {completion_tokens} ({tps:.2f} tok/s)")
@@ -60,12 +60,12 @@ def run_benchmarks():
         for task_name, prompt in PROMPTS.items():
             res = test_inference(tier_name, url, prompt)
             results[tier_name][task_name] = res
-            
+
     # Benchmark "Switch time" (Concurrent throughput)
     print("\n--- Benchmark: Switch Latency (Concurrent) ---")
     # Time between a response from Tier A and getting response from Tier B
     # Since they are always running, this is basically inter-service latency.
-    
+
     return results
 
 if __name__ == "__main__":

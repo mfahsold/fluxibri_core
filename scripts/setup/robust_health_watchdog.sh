@@ -34,10 +34,10 @@ check_master() {
 apply_offline_mode() {
   if ! grep -q "# BEGIN FLUXIBRI OFFLINE" "$HOSTS_FILE"; then
     echo "$TAG Control Plane $MASTER_IP is OFFLINE. Patching $HOSTS_FILE..."
-    
+
     # Remove existing blocks if any (cleanup)
     sed -i '/# BEGIN FLUXIBRI OFFLINE/,/# END FLUXIBRI OFFLINE/d' "$HOSTS_FILE"
-    
+
     cat >> "$HOSTS_FILE" <<EOF
 # BEGIN FLUXIBRI OFFLINE
 127.0.0.1 api.fluxibri.lan

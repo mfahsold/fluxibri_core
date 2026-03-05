@@ -15,14 +15,14 @@ spec:
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   concurrencyPolicy: Forbid
-  
+
   jobTemplate:
     spec:
       template:
         spec:
           restartPolicy: OnFailure
           serviceAccountName: secrets-backup
-          
+
           containers:
           - name: backup
             image: bitnami/kubectl:1.34.3
@@ -31,38 +31,38 @@ spec:
             - -c
             - |
               set -e
-              
+
               BACKUP_DIR="/backups/secrets"
               TIMESTAMP=$(date +%Y%m%d-%H%M%S)
               BACKUP_FILE="$BACKUP_DIR/secrets-$TIMESTAMP.yaml"
-              
+
               mkdir -p "$BACKUP_DIR"
-              
+
               echo "=== Secrets Backup Started ==="
               echo "Timestamp: $(date -u)"
               echo ""
-              
+
               # Export all non-default secrets
               kubectl get secrets -A -o yaml \
                 | grep -v "kubernetes.io/service-account-token" \
                 | grep -v "helm.sh/release" \
                 > "$BACKUP_FILE"
-              
+
               echo "Exported secrets to: $BACKUP_FILE"
-              
+
               # Cleanup old backups (keep 7 days)
               find "$BACKUP_DIR" -name "secrets-*.yaml" -mtime +7 -delete
-              
+
               echo ""
               echo "Total backups: $(ls -1 $BACKUP_DIR/*.yaml | wc -l)"
               echo "Backup size: $(du -sh $BACKUP_FILE | cut -f1)"
               echo ""
               echo "=== Secrets Backup Completed ==="
-            
+
             volumeMounts:
             - name: backup-storage
               mountPath: /backups
-            
+
             resources:
               requests:
                 cpu: 50m
@@ -70,7 +70,7 @@ spec:
               limits:
                 cpu: 200m
                 memory: 256Mi
-          
+
           volumes:
           - name: backup-storage
             hostPath:
@@ -126,14 +126,14 @@ spec:
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 2
   concurrencyPolicy: Forbid
-  
+
   jobTemplate:
     spec:
       template:
         spec:
           restartPolicy: OnFailure
           serviceAccountName: pvc-snapshot
-          
+
           containers:
           - name: snapshot
             image: alpine:latest
@@ -142,7 +142,7 @@ spec:
             - -c
             - |
               set -e
-              
+
               echo "=== PVC Snapshot Started ==="
               echo "Note: This is a placeholder for PVC backup"
               echo "Recommended: Use Velero for production PVC backups"
@@ -155,7 +155,7 @@ spec:
               echo ""
               echo "Recommendation: Export Grafana dashboards to Git instead"
               echo "=== PVC Snapshot Completed ==="
-            
+
             resources:
               requests:
                 cpu: 10m

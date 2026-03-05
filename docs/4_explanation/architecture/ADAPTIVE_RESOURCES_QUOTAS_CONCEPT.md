@@ -54,8 +54,8 @@ When energy is low, it calls the **SetEnergyMode("eco")** RPC, which triggers a 
 
 To ensure that scheduling happens without bottlenecking at pull time, the cluster uses a **Single Source of Truth** for image distribution:
 
-- **Internal DNS**: `registry.registry.svc.cluster.local:5000`
-- **Back-end Mapping**: Containerd redirects all registry requests to the stable **ClusterIP** (`10.43.173.243`) to avoid the overhead of routing through public IPs or NodePorts.
+- **Internal Registry Endpoint**: `registry.url` from `deploy/k3s/config-global.yaml`
+- **Back-end Mapping**: Containerd redirect targets come from `deploy/k3s/config-global.yaml` (`registry.clusterIP`, `registry.externalPort`) to avoid hardcoded network assumptions.
 
 ## Implementation Flow (Canonical)
 

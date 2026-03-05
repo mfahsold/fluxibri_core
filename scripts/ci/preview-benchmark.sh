@@ -46,10 +46,10 @@ for ((i=1; i<=RUNS; i++)); do
     # Assuming /api/preview/health or similar representative path for smoke test
     RESPONSE=$(curl -s -o /dev/null -w "%{http_code} %{time_total}" "$BASE_URL/health" || echo "500 0")
     END_TIME=$(date +%s%N)
-    
+
     CODE=$(echo "$RESPONSE" | awk '{print $1}')
     LATENCY=$(echo "$RESPONSE" | awk '{print $2}')
-    
+
     if [[ "$CODE" == "200" ]]; then
         echo "OK ($LATENCY s)"
         LATENCIES+=("$LATENCY")

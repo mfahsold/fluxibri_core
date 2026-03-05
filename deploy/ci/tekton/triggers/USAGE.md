@@ -35,4 +35,3 @@ Canonical deployment (short):
 
 IMPORTANT: This repository uses a single canonical deployment path described at:
 `docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md` (English). Other deployment paths are archived and must be used only in exceptional, documented cases.
-

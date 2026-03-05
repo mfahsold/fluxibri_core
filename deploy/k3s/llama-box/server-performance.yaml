@@ -33,7 +33,7 @@ spec:
       nodeSelector:
         fluxibri.ai/gpu-type: nvidia-tegra
         fluxibri.ai/architecture: arm64
-      
+
       tolerations:
       - key: gpu
         operator: Exists

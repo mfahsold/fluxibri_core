@@ -95,4 +95,3 @@ Run the synchronization script to fix your `/etc/hosts`:
 ```bash
 bash scripts/ops/cluster-harmonize.sh
 ```
-

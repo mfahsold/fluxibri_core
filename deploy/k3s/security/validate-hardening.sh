@@ -60,7 +60,7 @@ echo -e "\n${YELLOW}[2] Resource Quotas${NC}"
 QUOTA_COUNT=$(kubectl get resourcequota -A --no-headers | wc -l)
 if [[ $QUOTA_COUNT -gt 0 ]]; then
     pass "$QUOTA_COUNT ResourceQuotas configured"
-    
+
     # Check quota usage
     kubectl get resourcequota -A -o json | jq -r '.items[] | "\(.metadata.namespace): \(.status.used.pods)\\(.status.hard.pods)"' | while read line; do
         NS=$(echo "$line" | cut -d: -f1)
@@ -95,7 +95,7 @@ echo -e "\n${YELLOW}[4] Network Policies${NC}"
 NP_COUNT=$(kubectl get networkpolicies -A --no-headers | wc -l)
 if [[ $NP_COUNT -gt 0 ]]; then
     pass "$NP_COUNT NetworkPolicies configured"
-    
+
     # Check for deny-all policies
     DENY_ALL=$(kubectl get networkpolicies -A -o json | jq '[.items[] | select(.spec.ingress == null and .spec.egress == null)] | length')
     if [[ $DENY_ALL -gt 0 ]]; then
@@ -198,7 +198,7 @@ echo -e "\n${YELLOW}[9] TLS & Encryption${NC}"
 TLS_SECRETS=$(kubectl get secrets -A -o json | jq '[.items[] | select(.type == "kubernetes.io/tls")] | length')
 if [[ $TLS_SECRETS -gt 0 ]]; then
     pass "$TLS_SECRETS TLS certificates configured"
-    
+
     # Check certificate expiration
     CERT_EXPIRY=$(kubectl get secret -A -o json | jq '[.items[] | select(.type == "kubernetes.io/tls") | .data."tls.crt" | @base64d | select(. != null)] | length')
     if [[ $CERT_EXPIRY -gt 0 ]]; then
@@ -223,7 +223,7 @@ echo -e "\n${YELLOW}[10] Audit Logging${NC}"
 if [[ -f /var/log/k3s-audit.log ]]; then
     AUDIT_LINES=$(wc -l < /var/log/k3s-audit.log || echo "0")
     pass "Audit logging enabled ($AUDIT_LINES events)"
-    
+
     # Check for auth failures
     AUTH_FAILURES=$(grep -c '"user":{"username":"system:anonymous"}' /var/log/k3s-audit.log || true)
     if [[ $AUTH_FAILURES -gt 0 ]]; then

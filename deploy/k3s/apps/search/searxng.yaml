@@ -17,7 +17,7 @@ data:
   settings.yml: |
     # SearxNG Configuration - SOTA 2026
     use_default_settings: true
-    
+
     general:
       debug: false
       instance_name: "Fluxibri Search"
@@ -25,7 +25,7 @@ data:
       donation_url: false
       contact_url: false
       enable_metrics: true
-    
+
     search:
       safe_search: 0
       autocomplete: "google"
@@ -34,7 +34,7 @@ data:
       formats:
         - html
         - json
-    
+
     server:
       secret_key: "fluxibri-search-secret-key-change-in-production"
       limiter: false
@@ -44,49 +44,49 @@ data:
         X-Content-Type-Options: nosniff
         X-Frame-Options: DENY
         X-XSS-Protection: 1; mode=block
-    
+
     ui:
       static_use_hash: true
       default_theme: simple
       query_in_title: true
       infinite_scroll: true
       center_alignment: true
-    
+
     enabled_plugins:
       - 'Hash plugin'
       - 'Self Information'
       - 'Tracker URL remover'
       - 'Ahmia blacklist'
-    
+
     engines:
       - name: google
         weight: 1
         disabled: false
-      
+
       - name: duckduckgo
         weight: 1
         disabled: false
-      
+
       - name: bing
         weight: 0.5
         disabled: false
-      
+
       - name: wikipedia
         weight: 1
         disabled: false
-      
+
       - name: github
         weight: 1
         disabled: false
-      
+
       - name: stackoverflow
         weight: 1
         disabled: false
-      
+
       - name: arxiv
         weight: 1
         disabled: false
-      
+
       - name: huggingface
         engine: json_engine
         search_url: https://huggingface.co/api/models?search={query}
@@ -95,11 +95,11 @@ data:
         content_query: lastModified
         weight: 1
         disabled: false
-      
+
       - name: pypi
         weight: 1
         disabled: false
-      
+
       - name: docker hub
         weight: 1
         disabled: false

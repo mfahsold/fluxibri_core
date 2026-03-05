@@ -43,7 +43,7 @@ labels:
 #   - name: llama-cpp
 #     newName: registry.registry.svc.cluster.local:5000/llama-cpp
 #     newTag: latest
-#     # note: use digests if stability is needed: 
+#     # note: use digests if stability is needed:
 #     # digest: sha256:bb06e71e08b7cd6cc3b2be784fffd1aff5d1c3653c4e3fce5d7f70e11fca01a4
 
 

@@ -67,7 +67,7 @@ esac
 # Source-based installation (fallback for amd64 or default for arm64)
 if [ "$_BUILD_FROM_SOURCE" = "1" ]; then
   echo "📥 Downloading ONNX Runtime ${ONNX_VERSION} from GitHub..."
-  
+
   case "$TARGETPLATFORM" in
     linux/amd64|linux/x86_64)
       URL="https://github.com/microsoft/onnxruntime/releases/download/v${ONNX_VERSION}/onnxruntime-linux-x64-${ONNX_VERSION}.tgz"
@@ -78,10 +78,10 @@ if [ "$_BUILD_FROM_SOURCE" = "1" ]; then
       DIRNAME="onnxruntime-linux-aarch64-${ONNX_VERSION}"
       ;;
   esac
-  
+
   cd /tmp
   ARCHIVE="$(basename "$URL")"
-  
+
   if ! wget -q "$URL" 2>/dev/null || [ ! -f "$ARCHIVE" ]; then
     # Fallback to curl if wget fails
     if ! curl -L -o "$ARCHIVE" "$URL"; then
@@ -91,31 +91,31 @@ if [ "$_BUILD_FROM_SOURCE" = "1" ]; then
       exit 1
     fi
   fi
-  
+
   echo "📦 Extracting ONNX Runtime..."
   tar xzf "$ARCHIVE"
-  
+
   if [ ! -d "$DIRNAME" ]; then
     echo "❌ Failed to extract ONNX Runtime" >&2
     exit 1
   fi
-  
+
   echo "📦 Installing libraries to ${INSTALL_DIR}..."
   mkdir -p "${INSTALL_DIR}/lib" "${INSTALL_DIR}/include"
-  
+
   # Copy libraries
   cp "${DIRNAME}/lib"/*.so* "${INSTALL_DIR}/lib/" 2>/dev/null || true
-  
+
   # Copy headers
   mkdir -p "${INSTALL_DIR}/include/onnxruntime"
   cp -r "${DIRNAME}/include"/* "${INSTALL_DIR}/include/onnxruntime/" 2>/dev/null || true
-  
+
   # Update library cache
   ldconfig || true
-  
+
   # Cleanup
   cd /
   rm -rf /tmp/onnxruntime-* /tmp/onnx*
-  
+
   echo "✅ ONNX Runtime ${ONNX_VERSION} installed successfully from source"
 fi

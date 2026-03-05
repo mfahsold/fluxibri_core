@@ -47,4 +47,3 @@ message LatentReply {
   repeated float trace  = 3;      // Optional: small latent summary vector
   string  evidence_note = 4;      // e.g. "latent-consistent-with-ctx:0.82"
 }
-

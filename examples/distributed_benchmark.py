@@ -28,7 +28,7 @@ def wait_for_service():
                    pass
             except:
                 pass
-            
+
             # Or just try triggering the model
             # Just wait until not Connection Refused
             res = requests.get(health_url, timeout=5)
@@ -53,7 +53,7 @@ def run_benchmark():
     print(f"Benchmarking Distributed Tier: {URL}")
     print(f"Model: {MODEL}")
     print("-" * 50)
-    
+
     delays = []
     tokens_per_sec = []
 
@@ -65,7 +65,7 @@ def run_benchmark():
             "max_tokens": 150,
             "stream": True # Streaming to measure TTFT effectively if needed, but simple POST is easier for throughput
         }
-        
+
         # Non-streaming for easier throughput calculation
         payload["stream"] = False
 
@@ -74,17 +74,17 @@ def run_benchmark():
             res = requests.post(URL, json=payload, timeout=600)
             end = time.time()
             dur = end - start
-            
+
             if res.status_code == 200:
                 data = res.json()
                 usage = data.get('usage', {})
                 completion_tokens = usage.get('completion_tokens', 0)
                 prompt_tokens = usage.get('prompt_tokens', 0)
                 total_tokens = usage.get('total_tokens', 0)
-                
+
                 tps = completion_tokens / dur
                 tokens_per_sec.append(tps)
-                
+
                 print(f"  Duration: {dur:.2f}s")
                 print(f"  Tokens: {completion_tokens}")
                 print(f"  Speed: {tps:.2f} T/s")

@@ -78,9 +78,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/RediSearch/redisearch-go/redisearch"
-	json "github.com/goccy/go-json"
-
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"

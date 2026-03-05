@@ -9,7 +9,7 @@ spec:
   scaleTargetRef:
     name: image-layered-server # Default target
   minReplicaCount: 0 # SOTA: Scale to zero when idle
-  maxReplicaCount: 5 
+  maxReplicaCount: 5
   pollingInterval: 30
   cooldownPeriod: 300
   triggers:

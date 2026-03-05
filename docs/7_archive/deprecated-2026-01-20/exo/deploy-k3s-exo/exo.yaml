@@ -150,7 +150,7 @@ spec:
           value: "1"  # Enable debug for troubleshooting
         - name: HSA_OVERRIDE_GFX_VERSION
           value: "11.0.0"  # AMD ROCm compatibility
-        
+
         # Enable Experimental AMD RDNA3 Support (available in tinygrad-0.12)
         - name: AMD
           value: "1"

@@ -78,13 +78,13 @@ Die aktuelle Implementierung von `classifyQueryTier` in [pkg/orchestrator/query_
 // AdaptiveLogic integriert Cache-Affinität und Energie-EROI
 func (s *Server) selectWorkerWithSOTA(query string, profile energy.Profile) string {
     // 1. Cache-Affinität prüfen
-    affinity := s.Registry.GetCacheAffinity(query) 
-    
+    affinity := s.Registry.GetCacheAffinity(query)
+
     // 2. Energie-Modus gewichten (basierend auf StoreLLM 2025)
     if profile.Mode == energy.Eco && affinity.IsWarm {
         return affinity.WorkerID // Bestehende Ressourcen nutzen
     }
-    
+
     // 3. Spekulative Vorabprüfung (Kaskaden-Modell)
     return s.calculateOptimalTier(query)
 }
@@ -103,7 +103,7 @@ Die Forschung von 2025 (Husom et al., *Sustainable LLM Inference*) bestätigt:
 
 ## 7. Fazit & Roadmap
 
-Dieses Konzeptpapier zeigt, dass die Inferenz-Orchestrierung in Fluxibri einen integrierten Blick auf **Cache, Energie und Komplexität** erfordert. 
+Dieses Konzeptpapier zeigt, dass die Inferenz-Orchestrierung in Fluxibri einen integrierten Blick auf **Cache, Energie und Komplexität** erfordert.
 
 **Nächste Schritte:**
 

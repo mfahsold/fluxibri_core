@@ -13,7 +13,7 @@ message QueryRequest {
   string mode = 5;         // response mode: auto|fast|comprehensive|expert
   bool interactive_web_research = 6;  // opt-in for two-stage interactive flow (default: false, backward compatible)
   EnergySignals energy_signals = 7;    // live energy telemetry attached to the request (optional)
-  
+
   // Model selection (optional, added 2025-10-28 for Cline integration)
   // When set, overrides tier-based model selection with explicit model name.
   // Supported formats:
@@ -33,7 +33,7 @@ message QueryResponse {
   int32 total_tokens = 4;               // total tokens generated in the response
   double tokens_per_second = 5;         // generation speed (tokens/sec)
   int64 generation_time_ms = 6;         // total generation time in milliseconds
-  
+
   // Interactive web research fields (populated only when interactive_web_research=true)
   string preview_answer = 7;            // brief local-only answer (Stage 1)
   float coverage = 8;                   // coverage score 0.0-1.0 (Stage 1)

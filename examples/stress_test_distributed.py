@@ -12,10 +12,10 @@ PROMPT = "Write a very long and detailed fibonacci sequence generator in Python 
 def stress_test():
     print(f"Starting STRESS TEST on {URL}...")
     print("Press Ctrl+C to stop.")
-    
+
     count = 0
     times = []
-    
+
     while True:
         count += 1
         print(f"\n[Iteration {count}] Sending request...")

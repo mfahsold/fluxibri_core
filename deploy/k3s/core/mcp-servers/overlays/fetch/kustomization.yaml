@@ -34,7 +34,7 @@ patches:
             value: "MCP-Fetch/1.0 (+https://fluxibri.ai)"
           - name: TIMEOUT_SECONDS
             value: "30"
-  
+
   - target:
       kind: ConfigMap
       name: mcp-server-config

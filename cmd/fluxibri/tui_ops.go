@@ -511,7 +511,6 @@ func (m *opModel) rebuildLogBuilder() {
 	}
 }
 
-
 // mergeReaders copies all readers concurrently into a single pipe-backed reader.
 func mergeReaders(rs ...io.Reader) *bufio.Reader {
 	switch len(rs) {

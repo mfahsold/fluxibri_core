@@ -32,22 +32,22 @@ log() {
 deploy_resolv_conf() {
     local node=$1
     log "Deploying resolv.conf.fallback to $node..."
-    
+
     if ! ping -c 1 -W 2 "$node" &>/dev/null; then
         log "WARNING: $node is unreachable, skipping"
         return 1
     fi
-    
+
     scp $SSH_OPTS "${SCRIPT_DIR}/resolv.conf.fallback" "${SSH_USER}@${node}:/tmp/" || return 1
     ssh $SSH_OPTS "${SSH_USER}@${node}" "sudo mkdir -p /etc/rancher/k3s && sudo cp /tmp/resolv.conf.fallback /etc/rancher/k3s/resolv.conf" || return 1
-    
+
     log "SUCCESS: resolv.conf deployed to $node"
 }
 
 restart_k3s_service() {
     local node=$1
     local service=$2
-    
+
     log "Restarting $service on $node..."
     ssh $SSH_OPTS "${SSH_USER}@${node}" "sudo systemctl restart $service" || {
         log "WARNING: Failed to restart $service on $node"
@@ -58,25 +58,25 @@ restart_k3s_service() {
 
 deploy_nodelocaldns() {
     log "Deploying NodeLocal DNSCache to cluster..."
-    
+
     # First, update the ConfigMap with actual cluster DNS IP
     local cluster_dns
     cluster_dns=$(ssh $SSH_OPTS "${SSH_USER}@${CONTROL_PLANE}" \
         "sudo k3s kubectl get svc -n kube-system kube-dns -o jsonpath='{.spec.clusterIP}'")
-    
+
     log "Cluster DNS IP: $cluster_dns"
-    
+
     # Apply the manifest with substitution
     sed "s/__PILLAR__CLUSTER__DNS__/${cluster_dns}/g" "${SCRIPT_DIR}/nodelocaldns.yaml" | \
         ssh $SSH_OPTS "${SSH_USER}@${CONTROL_PLANE}" "sudo k3s kubectl apply -f -"
-    
+
     log "SUCCESS: NodeLocal DNSCache deployed"
 }
 
 verify_dns() {
     local node=$1
     log "Verifying DNS on $node..."
-    
+
     local ok=0
 
     # Check host fallback resolv.conf
@@ -115,7 +115,7 @@ verify_cluster_objects() {
 
 main() {
     local cmd="${1:-all}"
-    
+
     case "$cmd" in
         resolv)
             log "Deploying resolv.conf to all nodes..."
@@ -142,24 +142,24 @@ main() {
             ;;
         all)
             log "=== Full DNS Resilience Deployment ==="
-            
+
             log "Step 1: Deploy resolv.conf fallback..."
             for node in "${ALL_NODES[@]}"; do
                 deploy_resolv_conf "$node" || true
             done
-            
+
             log "Step 2: Verify DNS..."
             for node in "${ALL_NODES[@]}"; do
                 verify_dns "$node" || true
             done
-            
+
             log "Step 3: Deploy NodeLocal DNSCache (optional)..."
             read -p "Deploy NodeLocal DNSCache? [y/N] " -n 1 -r
             echo
             if [[ $REPLY =~ ^[Yy]$ ]]; then
                 deploy_nodelocaldns
             fi
-            
+
             log "=== Deployment Complete ==="
             ;;
         *)

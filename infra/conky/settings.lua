@@ -10,4 +10,3 @@ COLORS = {
   value = 'E600D5',
   warn  = 'FFD447',
 }
-

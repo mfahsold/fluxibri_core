@@ -22,7 +22,7 @@ start_time = time.time()
 try:
     response = requests.post(url, json=payload, timeout=300)
     end_time = time.time()
-    
+
     if response.status_code == 200:
         print(f"Success! Total time: {end_time - start_time:.2f}s")
         print(json.dumps(response.json(), indent=2))

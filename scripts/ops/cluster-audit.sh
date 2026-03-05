@@ -62,7 +62,7 @@ done
 # 5. Verify IP consistency (if config-global exists)
 if [[ -f "$CONFIG_GLOBAL" ]]; then
     log "Verifying IP consistency with config-global.yaml..."
-    
+
     # We use a state machine in the while loop for more robust parsing
     CURR_NAME=""
     while read -r line; do

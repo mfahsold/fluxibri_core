@@ -38,7 +38,7 @@ def test_connection():
 
 def chat_completion(messages: List[Dict], model: str = None):
     """Run a simple chat completion."""
-    
+
     # Discover model if not specified (DRY)
     if not model:
         try:
@@ -46,9 +46,9 @@ def chat_completion(messages: List[Dict], model: str = None):
             model = models["data"][0]["id"]
         except Exception:
             model = "default"
-            
+
     print(f"\n▶ Prompting model: {model}...")
-    
+
     payload = {
         "model": model,
         "messages": messages,
@@ -56,7 +56,7 @@ def chat_completion(messages: List[Dict], model: str = None):
         "max_tokens": 512,
         "stream": True
     }
-    
+
     try:
         response = requests.post(
             f"{API_BASE_URL}/chat/completions",
@@ -65,7 +65,7 @@ def chat_completion(messages: List[Dict], model: str = None):
             timeout=120
         )
         response.raise_for_status()
-        
+
         print("Response: ", end="", flush=True)
         for line in response.iter_lines():
             if line:

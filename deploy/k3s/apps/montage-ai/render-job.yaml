@@ -38,7 +38,7 @@ spec:
       - key: amd.com/gpu
         operator: Exists
         effect: NoSchedule
-      
+
       initContainers:
       - name: wait-for-nfs-ready
         image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
@@ -186,7 +186,7 @@ spec:
         supplementalGroups:
         - 44
         - 992
-      
+
       volumes:
       - name: input
         persistentVolumeClaim:
@@ -241,5 +241,5 @@ spec:
       - configMap:
           name: montage-ai-patch-proxy-generator
         name: patch-proxy-generator
-  
+
   ttlSecondsAfterFinished: 3600

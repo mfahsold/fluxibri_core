@@ -21,4 +21,3 @@ images:
 # Allows external teams to maintain their own configs
 # patchesStrategicMerge:
 #   - patches/fix-registry-url.yaml
-

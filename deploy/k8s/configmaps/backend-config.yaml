@@ -30,7 +30,7 @@ data:
           - streaming
           - flash_attention
           - paged_attention
-      
+
       # LocalAI CPU/GPU hybrid backend
       - name: localai_cpu
         type: localai
@@ -48,7 +48,7 @@ data:
         features:
           - streaming
           - gguf_models
-      
+
       # Ollama lightweight backend
       - name: ollama_micro
         type: ollama

@@ -80,4 +80,3 @@ spec:
         echo -n "false" > /tekton/results/built
         echo -n "$IMAGE" > /tekton/results/image
         set -e
-

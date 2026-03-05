@@ -7,4 +7,3 @@
 
 # Treat vendored/generated docs as generated (optional for GitHub linguist)
 docs/technical/reference/generated/** linguist-generated
-

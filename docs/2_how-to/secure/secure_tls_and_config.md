@@ -158,4 +158,3 @@ scripts/ops/verify_openwebui_raptor_mini.sh
 ---
 
 Read the `scripts/ops` README and the existing `Multinode` docs for more information on how the cluster handles TLS and configuration management.
-

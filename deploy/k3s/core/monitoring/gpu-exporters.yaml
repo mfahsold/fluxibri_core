@@ -31,7 +31,7 @@ data:
                     GPU_USAGE.set(float(stats['GPU']))
                 except:
                     pass
-            
+
             # CPU
             if 'CPU' in stats:
                 try:
@@ -39,7 +39,7 @@ data:
                         CPU_USAGE.labels(cpu_id=str(i)).set(float(usage))
                 except:
                     pass
-            
+
             # RAM
             if 'RAM' in stats:
                 try:
@@ -50,7 +50,7 @@ data:
                         RAM_USAGE.set(float(ram))
                 except:
                     pass
-                
+
             # Temp
             if 'TEMP' in stats:
                 try:
@@ -60,7 +60,7 @@ data:
                         TEMP_CPU.set(stats['TEMP']['CPU'])
                 except:
                     pass
-                    
+
             # Power
             if 'power' in stats:
                  try:
@@ -72,7 +72,7 @@ data:
     def main():
         start_http_server(8000)
         print("Starting Jetson Exporter on port 8000", flush=True)
-        
+
         with jtop() as jetson:
             while jetson.ok():
                 try:

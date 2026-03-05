@@ -31,7 +31,7 @@ spec:
         - |
           #!/bin/sh
           # This runs on every node to ensure baseline config
-          
+
           echo "[INFO] Node Baseline Configuration Enforcer"
           echo "[INFO] Node: $(hostname)"
           echo "[INFO] Kernel: $(uname -r)"
@@ -59,7 +59,7 @@ spec:
 
             if [ -n "$PKG_MGR" ]; then
               echo "[INFO] Detected package manager: $PKG_MGR"
-              
+
               # --- 2. Install Missing Packages ---
               missing=""
               if [ -f "$PACKAGES_FILE" ]; then
@@ -67,7 +67,7 @@ spec:
                   pkg=$(echo "$line" | awk '{print $1}')
                   [ -z "$pkg" ] && continue
                   case "$pkg" in \#*) continue ;; esac
-                  
+
                   # Check if installed
                   INSTALLED=0
                   if [ "$PKG_MGR" = "apt" ]; then
@@ -77,7 +77,7 @@ spec:
                   elif [ "$PKG_MGR" = "pacman" ]; then
                     run_host "pacman -Qi $pkg >/dev/null 2>&1" && INSTALLED=1
                   fi
-                  
+
                   if [ "$INSTALLED" -eq 0 ]; then
                     missing="$missing $pkg"
                   fi
@@ -105,7 +105,7 @@ spec:
                   pkg=$(echo "$line" | awk '{print $1}')
                   [ -z "$pkg" ] && continue
                   case "$pkg" in \#*) continue ;; esac
-                  
+
                   REMOVABLE=0
                   if [ "$PKG_MGR" = "apt" ]; then
                     run_host "dpkg -s $pkg >/dev/null 2>&1" && REMOVABLE=1
@@ -114,7 +114,7 @@ spec:
                   elif [ "$PKG_MGR" = "pacman" ]; then
                     run_host "pacman -Qi $pkg >/dev/null 2>&1" && REMOVABLE=1
                   fi
-                  
+
                   if [ "$REMOVABLE" -eq 1 ]; then
                     to_remove="$to_remove $pkg"
                   fi
@@ -141,17 +141,17 @@ spec:
               echo "[INFO] Hardware detected: Raspberry Pi. Applying optimizations..."
               # Ensure CPU governor is performance if on AC
               run_host "echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null 2>&1" || true
-              
+
               # Optimization for SD Card life (logging to ram if configured - placeholder)
               # run_host "command -v folder2ram >/dev/null && folder2ram -enablesystem" || true
             fi
-            
+
             # NVIDIA
             if run_host "command -v nvidia-smi >/dev/null 2>&1"; then
               echo "[INFO] Hardware detected: NVIDIA GPU. Ensuring persistence mode..."
               run_host "nvidia-smi -pm 1" || true
             fi
-            
+
             # NVIDIA Jetson
             if run_host "command -v nvpmodel >/dev/null 2>&1"; then
               echo "[INFO] Hardware detected: NVIDIA Jetson. Applying performance mode..."
@@ -171,16 +171,16 @@ spec:
             fi
 
             # --- 5. Adaptive Node Configuration (via Labels) ---
-            # Note: We need to pull labels for this node. Using kubectl if available in host, 
+            # Note: We need to pull labels for this node. Using kubectl if available in host,
             # or just skip if not. Since we are in a DS, we can use the k8s API.
             # But let's keep it simple and check for local markers.
 
             # 6. Global system settings (Idempotent)
             echo "[INFO] Optimizing host performance (Harmonized Baseline)..."
-            
+
             # CPU Frequency
             run_host "echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null 2>&1" || true
-            
+
             # Memory & VM
             echo "[INFO] Enabling 256 HugePages (2Mi)..."
             run_host "sysctl -w vm.nr_hugepages=256" || true
@@ -189,7 +189,7 @@ spec:
             run_host "sysctl -w vm.dirty_ratio=10" || true
             run_host "sysctl -w vm.dirty_background_ratio=5" || true
             run_host "echo madvise > /sys/kernel/mm/transparent_hugepage/enabled" || true
-            
+
             # Network Optimizations for Distributed Inference
             run_host "sysctl -w net.ipv4.tcp_keepalive_time=600" || true
             run_host "sysctl -w net.core.somaxconn=1024" || true
@@ -200,7 +200,7 @@ spec:
             run_host "sysctl -w net.ipv4.tcp_window_scaling=1" || true
             run_host "sysctl -w net.ipv4.tcp_fastopen=3" || true
             run_host "sysctl -w net.ipv4.tcp_max_syn_backlog=4096" || true
-            
+
             # 7. Energy-Aware Baseline (Placeholder)
             # If we detect low power (e.g. UPS signal on host), we might downclock
             if [ -f "$HOST_ROOT/etc/fluxibri/low-power-mode" ]; then
@@ -212,7 +212,7 @@ spec:
             touch /host/etc/fluxibri-baseline-applied
             echo "[INFO] Node Baseline Applied Successfully"
           fi
-          
+
           # Sleep forever (DaemonSet keeps running)
           while true; do
             sleep 3600
@@ -278,7 +278,7 @@ data:
     nfs-common
     nodejs
     npm
-  
+
   remove-packages.txt: |
     # Packages to remove (conflicts with K3s)
     docker-ce

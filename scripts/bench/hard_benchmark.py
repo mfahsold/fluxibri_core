@@ -27,7 +27,7 @@ def benchmark(model, prompt_name, prompt):
     ttft = None
     total_tokens = 0
     full_response = ""
-    
+
     try:
         response = requests.post(API_URL, json=payload, headers=headers, stream=True, timeout=600)
         response.raise_for_status()
@@ -37,7 +37,7 @@ def benchmark(model, prompt_name, prompt):
                 if ttft is None:
                     ttft = time.time() - start_time
                     print(f"\n[TTFT: {ttft:.2f}s]", end=" ", flush=True)
-                
+
                 line_str = line.decode('utf-8')
                 if line_str.startswith("data: "):
                     if line_str == "data: [DONE]":
@@ -51,12 +51,12 @@ def benchmark(model, prompt_name, prompt):
                             print(content, end="", flush=True)
                     except:
                         continue
-        
+
         end_time = time.time()
         total_time = end_time - start_time
         inference_time = total_time - ttft
         tps = total_tokens / inference_time if inference_time > 0 else 0
-        
+
         print(f"\n\n{'='*20} RESULTS {'='*20}")
         print(f"  Model:        {model}")
         print(f"  TTFT:         {ttft:.2f} s")
@@ -64,7 +64,7 @@ def benchmark(model, prompt_name, prompt):
         print(f"  Total Tokens: {total_tokens}")
         print(f"  Total Time:   {total_time:.2f} s")
         print(f"{'='*50}\n")
-        
+
     except Exception as e:
         print(f"\nError benchmarking {model}: {e}")
 
@@ -77,6 +77,6 @@ if __name__ == "__main__":
 
     print("Starting Comprehensive Inference Benchmark (SOTA 2026 Strategy)")
     print(f"Targeting: LiteLLM Gateway at {API_URL}")
-    
+
     for model, name, prompt in MODELS_TASK:
         benchmark(model, name, prompt)

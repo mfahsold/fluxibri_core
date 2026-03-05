@@ -32,21 +32,21 @@ JSON
 
     # Metrics Extraction
     # Using python/jq if available, falling back to grep/sed hacks for raw alpine
-    
+
     # Try to extract content snippet
     CONTENT=$(echo "$RESPONSE" | grep -o '"content":"[^"]*' | cut -d'"' -f4 | head -c 100)
-    
+
     # Extract Timings
     # content_tokens = predicted_n
     TOKENS=$(echo "$RESPONSE" | grep -o '"predicted_n":[0-9]*' | cut -d':' -f2)
     MS=$(echo "$RESPONSE" | grep -o '"predicted_ms":[0-9.]*' | cut -d':' -f2)
-    
+
     # Prompt Timings
     P_TOKENS=$(echo "$RESPONSE" | grep -o '"prompt_n":[0-9]*' | cut -d':' -f2)
     P_MS=$(echo "$RESPONSE" | grep -o '"prompt_ms":[0-9.]*' | cut -d':' -f2)
 
     echo "Response Snippet: $CONTENT..."
-    
+
     if [ -n "$TOKENS" ] && [ -n "$MS" ]; then
         # Calculate T/s using awk
         TPS=$(awk "BEGIN {printf \"%.2f\", $TOKENS / ($MS / 1000)}")
@@ -56,7 +56,7 @@ JSON
         echo "⚠️  No timing data found. Raw Response:"
         echo "$RESPONSE"
     fi
-    
+
     if [ -n "$P_TOKENS" ] && [ -n "$P_MS" ]; then
         PTPS=$(awk "BEGIN {printf \"%.2f\", $P_TOKENS / ($P_MS / 1000)}")
         echo "Prompt Proc: $P_TOKENS tokens in $P_MS ms"
@@ -74,4 +74,3 @@ RUN_BENCH "Performance Tier (Jetson Orin)"   "http://llama-box-api-performance.l
 
 # 3. DISTRIBUTED TIER (Cluster RPC - 32B)
 RUN_BENCH "Distributed Tier (Cluster RPC)"   "http://llama-box-api-distributed.llama-box-system:8080"   "distributed"   "Explain the difference between TCP and UDP protocols."   200
-

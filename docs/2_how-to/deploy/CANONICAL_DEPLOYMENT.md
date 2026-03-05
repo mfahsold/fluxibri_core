@@ -49,9 +49,9 @@ fluxibri deploy pxltshirt
 
 ### 1. Dynamic Registry Detection
 
-The CLI automatically finds the local cluster registry by querying the Kubernetes API for node IPs and checking the registry NodePort (30500).
+The CLI automatically finds the local cluster registry by querying the Kubernetes API for node IPs and checking the configured registry NodePort.
 
-- **Internal (Pods):** `registry.registry.svc.cluster.local:5000`
+- **Internal (Pods):** `registry.url` from `deploy/k3s/config-global.yaml`
 - **External (Builds):** `<any-node-ip>:<registry-nodeport>`
 
 ### 2. Multi-Arch Build Pipeline
@@ -84,7 +84,7 @@ If you must build manually, ensure you use the custom builder:
 
 ```bash
 # Example manual build+push using the cluster builder
-docker buildx build --builder insecure-multiarch --push -t <registry-ip>:30500/montage-ai .
+docker buildx build --builder insecure-multiarch --push -t "${REGISTRY_HOST}:${REGISTRY_PORT}/montage-ai" .
 ```
 
 Overrides (optional):
