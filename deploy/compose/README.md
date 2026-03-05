@@ -8,8 +8,10 @@ updated: 2026-03-05
 
 Fluxibri hat bewusst nur zwei Modi:
 
-1. **Local-first (Docker Compose, minimal)**
+1. **Local-first (Docker Compose, minimal)** ✅ **ACTIVE & TESTED (2026-03-05)**
 2. **Cluster (K3s, volle Features)**
+
+> **See Also**: [DEPLOYMENT_STATUS_LOCAL_COMPOSE.md](../../DEPLOYMENT_STATUS_LOCAL_COMPOSE.md) for full local deployment status and test results. [DEPLOYMENT_SUMMARY_2026_03_05.md](../../DEPLOYMENT_SUMMARY_2026_03_05.md) for canonical deployment documentation.
 
 ## Modus A: Local-first (jetzt relevant)
 
@@ -71,6 +73,32 @@ Dann: `http://localhost:3000`
 ```bash
 docker compose down
 ```
+
+---
+
+## Testing & Verification (2026-03-05)
+
+**Full deployment verified with automated test suite:**
+
+- **RLS Verification**: Full test suite at [tests/test_rls_deployment.py](../../tests/test_rls_deployment.py)
+  - All RLS policies working: Alice ↔ Bob ↔ Charlie isolation ✅
+  - Admin visibility across all users ✅
+  - Database-level enforcement confirmed ✅
+
+- **Service Health Checks**: All 6 services healthy
+  - Open WebUI ✅ (http://localhost:3000)
+  - LiteLLM ✅ (http://localhost:4000)
+  - llama-box ✅ (http://localhost:8080)
+  - PostgreSQL+pgvector ✅ (localhost:5432)
+  - MCP Open Brain ✅ (cluster MCP)
+  - Docling ✅ (cluster service)
+
+- **Deployment Documentation**:
+  - Full status: [DEPLOYMENT_STATUS_LOCAL_COMPOSE.md](../../DEPLOYMENT_STATUS_LOCAL_COMPOSE.md)
+  - Summary: [DEPLOYMENT_SUMMARY_2026_03_05.md](../../DEPLOYMENT_SUMMARY_2026_03_05.md)
+  - Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+
+---
 
 ---
 

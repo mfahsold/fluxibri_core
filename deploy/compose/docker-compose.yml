@@ -75,6 +75,8 @@ services:
       ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
+      ENABLE_FILE_UPLOAD: "true"  # Phase 2: Auto-ingest via file upload button
+      FILE_UPLOAD_DIR: "/app/uploads"  # Watched by ingest-watcher service
       
       # IMPORTANT: Removed unsafe DEFAULT_SYSTEM_PROMPT with {{USER_ID}} / {{USER_NAME}} template vars.
       # Security: Using Server-Side Context Injection via Native Python Tools instead.
@@ -103,6 +105,7 @@ services:
     
     volumes:
       - open-webui-data:/app/backend/data
+      - uploads-data:/app/uploads  # Phase 2: Shared with ingest-watcher
     
     depends_on:
       litellm:
@@ -166,7 +169,39 @@ services:
     volumes:
       - ../../services/open-brain:/app/brain:ro
 
-  # 3. SearXNG - Privacy-Preserving Web Search (optional - TEMPORARILY DISABLED)
+  # 3. Auto-Ingest Watcher Service (Phase 2: DRY/KISS Optimization)
+  # Watches /app/uploads for new files and automatically chunks + embeds them
+  # Simplifies UX: Users upload → System handles rest (no manual scripts)
+  ingest-watcher:
+    build:
+      context: ../../
+      dockerfile: deploy/docker/ingest-watcher/Dockerfile
+    container_name: fluxibri-ingest-watcher
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    environment:
+      - UPLOAD_DIR=/app/uploads
+      - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
+      - LITELLM_URL=http://litellm:4000
+      - EMBEDDING_MODEL=qwen2.5-0.5b-instruct-q8_0
+      - LOG_LEVEL=INFO
+    depends_on:
+      pgvector:
+        condition: service_healthy
+      litellm:
+        condition: service_healthy
+    networks:
+      - fluxibri-local
+    volumes:
+      - uploads-data:/app/uploads
+    # Simple logging to see what's being ingested
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 4. SearXNG - Privacy-Preserving Web Search (optional - TEMPORARILY DISABLED)
   # Note: SearXNG image has validation issues that need debugging
   # For now, use direct API calls to web search or skip this tier
   # Re-enable after resolving configuration validation
@@ -225,6 +260,8 @@ volumes:
   open-webui-data:
     driver: local
   pgvector-data:
+    driver: local
+  uploads-data:
     driver: local
   n8n-data:
     driver: local

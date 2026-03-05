@@ -127,6 +127,67 @@ def store_memory(document_id: str, content: str, org_id: str, user_id: str, is_p
         
     return f"Successfully remembered content under document '{document_id}' for {user_id}@{org_id}."
 
+@mcp.tool()
+def quick_save_to_knowledge(
+    content: str,
+    title: str,
+    org_id: str,
+    user_id: str,
+    is_private: bool = False
+) -> str:
+    """
+    DRY/KISS: Quick save from chat to knowledge base.
+    
+    Simple one-click memory function for chat responses and user insights.
+    Automatically embeds and stores with minimal friction.
+    
+    is_private=False → Shared with organization (default)
+    is_private=True  → Only this user sees it
+    """
+    if not content or len(content.strip()) < 10:
+        return "Error: Content must be at least 10 characters."
+    
+    if not title or len(title.strip()) < 3:
+        return "Error: Title must be at least 3 characters."
+    
+    try:
+        chunk_vector = get_embedding(content)
+    except Exception as e:
+        return f"❌ Failed to save: Embedding error: {str(e)}"
+    
+    vector_repr = "[" + ",".join(map(str, chunk_vector)) + "]"
+    
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO open_brain_chunks 
+                    (document_id, chunk_index, content, embedding, metadata, 
+                     org_id, user_id, is_public_to_org)
+                    VALUES (%s, 1, %s, %s::vector, %s, %s, %s, %s)
+                    """,
+                    (
+                        title,
+                        content,
+                        vector_repr,
+                        json.dumps({
+                            "source": "quick_save",
+                            "saved_by": user_id,
+                            "timestamp": str(__import__('datetime').datetime.now().isoformat())
+                        }),
+                        org_id,
+                        user_id,
+                        not is_private  # is_public_to_org = opposite of is_private
+                    )
+                )
+            conn.commit()
+    except Exception as e:
+        return f"❌ Failed to save: Database error: {str(e)}"
+    
+    sharing_label = "🔒 Private" if is_private else "🏢 Organization"
+    return f"✅ Saved as '{title}' ({sharing_label})"
+
 if __name__ == "__main__":
     import uvicorn
     import logging

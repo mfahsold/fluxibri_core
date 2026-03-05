@@ -1,55 +1,67 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-02-11
+updated: 2026-03-05
 ---
 
 # Fluxibri Core
 
 **Sovereign, Sustainable, Distributed AI Infrastructure**
 
-Fluxibri is a sustainable, local-first AI inference cluster optimized for multi-architecture environments (ARM64, AMD64).
+Fluxibri is a sustainable, local-first AI inference cluster with **bulletproof multi-tenant RAG** (Row-Level Security via server-side context injection) and energy-aware scheduling. Optimized for ARM64, AMD64, and heterogeneous edge hardware.
 
 ## 🚀 The Red Thread (How to use this Repo)
 
 To maintain a **Single Source of Truth (DRY)** and follow the project's "red thread," follow these steps:
 
 1. **[SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md)**: **Start here.** Abstracted overview of both deployment modes (Local Docker vs. Cluster).
-2. **[deploy/compose/README.md](deploy/compose/README.md)**: Quick start for local development (no Kubernetes needed).
-3. **[DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md)**: Full cluster deployment (K3s, 8 nodes).
-4. **[AGENTS.md](AGENTS.md)**: Canonical reference for architecture, workflows, and technical deep-dive.
-5. **[CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)**: Live node status and endpoints.
+2. **[DEPLOYMENT_SUMMARY_2026_03_05.md](DEPLOYMENT_SUMMARY_2026_03_05.md)**: **Current status report** — Local Docker Compose stack fully deployed with RLS verification. All tests passing.
+3. **[deploy/compose/README.md](deploy/compose/README.md)**: Quick start for local development (no Kubernetes needed).
+4. **[DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md)**: Full cluster deployment (K3s, 8 nodes).
+5. **[AGENTS.md](AGENTS.md)**: Canonical reference for architecture, workflows, and technical deep-dive.
+6. **[CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)**: Live node status and endpoints (K3s cluster mode).
 
 ## 🌍 Vision
 
 - **Sovereign AI**: Completely self-hosted, GDPR compliant.
-- **Eternal Memory (Open Brain)**: Built-in multi-tenant RAG via PostgreSQL/pgvector and Python FastMCP.
+- **Bulletproof Multi-Tenancy**: Row-Level Security via server-side context injection (not prompt-injection-prone).
+- **Eternal Memory (Open Brain)**: Built-in multi-tenant RAG via PostgreSQL/pgvector and Python FastMCP with cryptographic RLS.
 - **Sustainable**: Carbon-aware scheduling with renewable energy tracking (Kepler).
-- **Efficient**: Distributed inference using `llama.cpp` (RPC).
+- **Efficient**: Distributed inference using `llama.cpp` (RPC) on heterogeneous hardware.
 - **Unified Intelligence**: Seamlessly switch between local models and high-reasoning cloud models (Together AI) via LiteLLM and Open WebUI.
 
 ## 🚀 Quick Start
 
-**Two deployment modes:**
+**Two deployment modes — pick your level:**
 
-### Local Development (Minimal - No Kubernetes)
+### Option 1: Local Development (Minimal - Docker, No Kubernetes)
 
 ```bash
-# 1. Download model (550MB)
+# 1. Start local stack (already has services healthy as of 2026-03-05)
 cd deploy/compose
-mkdir -p models && cd models
-wget https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf
-cd ..
+docker compose --profile ui --profile open-brain up -d
 
-# 2. Start minimal stack (LiteLLM + llama.cpp)
-docker compose up -d
+# 2. Verify health
+docker compose ps   # All services should show "Healthy" or "Up"
 
-# 3. Test
-curl http://localhost:4000/health
+# 3. Run RLS tests
+python3 ../tests/test_rls_deployment.py
+
+# 4. Access services
+Open WebUI:  http://localhost:3000
+LiteLLM:     http://localhost:4000
+Inference:   http://localhost:8080
+Database:    localhost:5432
 ```
 
-📚 **See:** [deploy/compose/README.md](deploy/compose/README.md) for full local setup
+**✅ Current Status (2026-03-05):**
+- ✅ All 6 core services deployed and healthy
+- ✅ RLS tested and verified (Alice/Bob/Charlie isolation confirmed)
+- ✅ Database pre-seeded with test data
+- ⏸️ SearXNG temporarily disabled (schema validation issue — non-blocking)
 
-### Cluster Deployment (Full Features - K3s)
+📚 **See:** [DEPLOYMENT_SUMMARY_2026_03_05.md](DEPLOYMENT_SUMMARY_2026_03_05.md) for full status, [deploy/compose/README.md](deploy/compose/README.md) for detailed setup
+
+### Option 2: Cluster Deployment (Full Features - K3s, 8 Nodes)
 
 ```bash
 # Setup kubeconfig (one-time)
@@ -62,4 +74,4 @@ make -C deploy/k3s deploy-core
 
 📚 **See:** [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for cluster setup
 
-For detailed agent setup (Copilot, Claude, Cursor), see [AGENTS.md](AGENTS.md).
+**For agent setup** (GitHub Copilot, Claude CLI, Cline), see [AGENTS.md](AGENTS.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md).

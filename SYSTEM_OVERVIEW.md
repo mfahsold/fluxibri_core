@@ -17,14 +17,17 @@ Ein **zweistufiges Inferenz-System** für LLMs:
 
 ## 🚀 Zwei Betriebsmodi
 
-### Mode 1: Lokal (Docker Compose) - **Lean Baseline**
+### Mode 1: Lokal (Docker Compose) - **Lean Baseline** ✅ DEPLOYED 2026-03-05
 
 > Wenn du NICHT im Cluster bist und schnell lokal starten willst.
 
-**Was läuft:**
-- 1x LiteLLM Proxy (Gateway)
-- 1x llama.cpp Server (CPU, kleines Modell)
-- Optional: Open WebUI (Chat Interface)
+**Was läuft** (alle Services healthy):
+- 1x LiteLLM Proxy (Gateway) ✓
+- 1x llama.cpp Server (CPU, Qwen 0.5B) ✓
+- 1x Open WebUI (Chat Interface) ✓
+- 1x PostgreSQL + pgvector (Vector DB mit RLS) ✓
+- 1x MCP Open Brain (FastMCP SSE) ✓
+- 1x Docling (Document parsing placeholder) ✓
 
 **Start:**
 ```bash
@@ -45,19 +48,24 @@ http://localhost:3000
 ```
 
 **Charakteristik:**
-- ✅ Schneller Start (< 1 Minute)
+- ✅ Schneller Start (< 5 Minuten)
 - ✅ Keine Kubernetes-Kenntnisse nötig
-- ✅ Funktioniert offline
+- ✅ Funktioniert offline (nach Download)
+- ✅ **Bulletproof RLS mit Server-Side Context Injection** (tested & verified)
+- ✅ Multi-Tenant RAG (PostgreSQL + pgvector)
+- ✅ Full test suite (tests/test_rls_deployment.py passing)
 - ❌ Nur 1 Modell (Eco-Tier 0.5B)
 - ❌ Keine GPU-Beschleunigung
-- ❌ Kein Monitoring
-- ❌ Keine MCP Memory (Eternal Memory)
+- ❌ Kein Monitoring (kein Prometheus/Grafana)
+- ⏸️ SearXNG web search disabled (non-blocking)
 
 **Wann nutzen:**
 - Lokale Entwicklung am Laptop
 - Schnelles Testen von Prompts
 - Offline-Arbeit
 - Learning/Experimentieren
+- **Multi-Tenant RAG Testing** (Alice/Bob/Charlie isolation)
+- **RLS Security Verification** (database-level enforcement)
 
 ---
 

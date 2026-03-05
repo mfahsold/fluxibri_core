@@ -1,11 +1,11 @@
 ---
 title: "Fluxibri Architecture"
-updated: 2026-02-10
+updated: 2026-03-05
 ---
 
 # Fluxibri Architecture
 
-Fluxibri is a distributed, energy-aware AI platform designed for sovereign and sustainable inference on heterogeneous edge hardware. It runs on a K3s cluster spanning ARM and x86 nodes.
+Fluxibri is a distributed, energy-aware AI platform designed for sovereign and sustainable inference on heterogeneous edge hardware. It supports both **local Docker deployment** (single machine) and **K3s cluster** (8 nodes) modes.
 
 ## System Overview
 
@@ -47,31 +47,17 @@ Fluxibri supports two MCP (Model Context Protocol) integration paths:
 The cognitive core of the system is the **Open Brain** (Python FastMCP + PostgreSQL `pgvector`). 
 It provides an "Eternal Memory" for all agents and models connected to the system.
 
-**Bulletproof Row-Level Security (RLS)**
+### Bulletproof Row-Level Security (RLS)
 To enable safe Multi-Tenancy (e.g., Alice and Bob inside "Acme Corp"), Fluxibri DOES NOT rely on injecting permissions via the LLM's system prompt to avoid Prompt-Injection.
 Instead, it uses **Server-Side Context Injection**:
 1. Users log into Open WebUI.
 2. The model calls the standard `search_knowledge(query)` tool.
 3. Open WebUI natively intercepts the action and injects the cryptographically validated `__user__` Identity (User ID + Group ID) directly into the Python backend.
-4. The backend runs the Postgres search with strict `WHERE org_id = X AND (is_public = TRUE OR user_id = Y)`.
+4. The backend runs the Postgres search with strict `WHERE org_id = X AND (is_public_to_org = TRUE OR user_id = Y)`.
 
-This guarantees that Bob can never retrieve Alice's private vectors, completely bypassing the LLM's autonomy in security decisions.
+**Result:** Bob can never retrieve Alice's private vectors, completely bypassing the LLM's autonomy in security decisions.
 
-
-## Open Brain (Secure Multi-Tenancy & RAG)
-
-The cognitive core of the system is the **Open Brain** (Python FastMCP + PostgreSQL `pgvector`). 
-It provides an "Eternal Memory" for all agents and models connected to the system.
-
-**Bulletproof Row-Level Security (RLS)**
-To enable safe Multi-Tenancy (e.g., Alice and Bob inside "Acme Corp"), Fluxibri DOES NOT rely on injecting permissions via the LLM's system prompt to avoid Prompt-Injection.
-Instead, it uses **Server-Side Context Injection**:
-1. Users log into Open WebUI.
-2. The model calls the standard `search_knowledge(query)` tool.
-3. Open WebUI natively intercepts the action and injects the cryptographically validated `__user__` Identity (User ID + Group ID) directly into the Python backend.
-4. The backend runs the Postgres search with strict `WHERE org_id = X AND (is_public = TRUE OR user_id = Y)`.
-
-This guarantees that Bob can never retrieve Alice's private vectors, completely bypassing the LLM's autonomy in security decisions.
+**Verified (2026-03-05):** Full RLS test suite passing. Alice/Bob/Charlie isolation confirmed at database level.
 
 ## Energy-Aware Scheduling
 
