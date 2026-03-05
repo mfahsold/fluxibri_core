@@ -194,8 +194,8 @@ imageVersions:
   llama-box: "registry.registry.svc.cluster.local:5000/llama-box:latest"
 
   # Applications
-  openwebui: "ghcr.io/open-webui/open-webui:main"
-  n8n: "n8nio/n8n:latest"
+  openwebui: "ghcr.io/open-webui/open-webui:0.6.2"
+  n8n: "n8nio/n8n:1.77.0"
 
   # Monitoring
   prometheus: "prom/prometheus:v2.48.0"

@@ -20,8 +20,8 @@ spec:
     spec:
       containers:
       - name: open-webui
-        image: ghcr.io/open-webui/open-webui:main
-        imagePullPolicy: Always
+        image: ghcr.io/open-webui/open-webui:0.6.2
+        imagePullPolicy: IfNotPresent
         resources:
           requests:
             cpu: 500m
