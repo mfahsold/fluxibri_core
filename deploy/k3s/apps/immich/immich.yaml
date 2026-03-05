@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
       - name: postgres
-        image: postgres:14-alpine
+        image: postgres:16-alpine
         env:
         - name: POSTGRES_PASSWORD
           value: postgres
@@ -63,7 +63,7 @@ spec:
     spec:
       containers:
       - name: redis
-        image: redis:6.2-alpine
+        image: redis:7.2-alpine
 ---
 apiVersion: v1
 kind: Service
