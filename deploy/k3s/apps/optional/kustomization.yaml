@@ -9,7 +9,7 @@ resources:
   - ../n8n                # Workflow automation
   - ../comfyui            # Image generation/processing
   - ../montage-ai         # AI collaboration tools
-  - ../visual-chess-opener # Chess analysis
+  - ../immich             # Media management (Helm-based)
 
 # These are resource-intensive and should only be deployed when actively used
 # See: deploy/k3s/apps/STACK_PROFILES_NEW.md

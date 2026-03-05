@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: immich
+
+# Use official Immich Helm Chart (replaces deprecated DIY YAML)
+# Chart: https://immich-app.github.io/immich
+# Version: >=0.20 (PostgreSQL 14→16, Redis 6.2→7.2 compatible)
+
+helmCharts:
+  - name: immich
+    repo: https://immich-app.github.io/immich
+    version: "0.20.0"  # Pin to specific version for reproducibility
+    releaseName: immich
+    namespace: immich
+    valuesFile: values.yaml
+
+resources:
+  - namespace.yaml
+
+# Customization for local cluster deployment
+images:
+  # Immich server image (override if using local registry)
+  - name: ghcr.io/immich-app/immich-server
+    newName: ghcr.io/immich-app/immich-server
+    newTag: "v1.119.0"
+
+  # Immich ML image (machine learning)
+  - name: ghcr.io/immich-app/immich-machine-learning
+    newName: ghcr.io/immich-app/immich-machine-learning
+    newTag: "v1.119.0"
+
+# Use pinned versions instead of :latest
+commonLabels:
+  app.kubernetes.io/name: immich
+  app.kubernetes.io/version: "v1.119.0"
+  app.kubernetes.io/component: media-management
+  app.kubernetes.io/part-of: fluxibri

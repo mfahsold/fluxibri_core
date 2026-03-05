@@ -17,9 +17,10 @@ services:
       - LITELLM_LOG=INFO
       - DATABASE_URL=
       - STORE_MODEL_IN_DB=false
+      - DISABLE_DB=true
     volumes:
       - ./litellm-config.yaml:/app/config.yaml:ro
-    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--detailed_debug"]
     networks:
       - fluxibri-local
     healthcheck:
@@ -30,24 +31,26 @@ services:
       start_period: 10s
 
   # llama-box Server - Single CPU inference backend (Eco tier)
+  # Image built locally from images/llama-cpp/Dockerfile
   llama-box:
-    image: registry.registry.svc.cluster.local:5000/llama-box:latest
+    image: fluxibri-llama-box:local
     container_name: fluxibri-llama-box-local
     restart: unless-stopped
     ports:
       - "${LLAMA_BOX_PORT:-8080}:8080"
-    environment:
-      - LLAMA_ARG_MODEL=/models/qwen2.5-0.5b-instruct-q8_0.gguf
-      - LLAMA_ARG_CTX_SIZE=2048
-      - LLAMA_ARG_N_GPU_LAYERS=0
-      - LLAMA_ARG_HOST=0.0.0.0
-      - LLAMA_ARG_PORT=8080
+    command: [
+      "--model", "/models/qwen2.5-0.5b-instruct-q8_0.gguf",
+      "--ctx-size", "2048",
+      "--n-gpu-layers", "0",
+      "--host", "0.0.0.0",
+      "--port", "8080"
+    ]
     volumes:
       - ${MODELS_PATH:-./models}:/models:ro
     networks:
       - fluxibri-local
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -1,0 +1,88 @@
+# Immich Helm Chart Values
+# Chart: https://immich-app.github.io/immich
+# Purpose: Configure Immich deployment with proper versions and persistence
+
+# Image configuration (use pinned versions instead of :latest)
+image:
+  repository: ghcr.io/immich-app/immich-server
+  tag: "v1.119.0"
+  pullPolicy: IfNotPresent
+
+# Machine Learning service
+machinelearning:
+  image:
+    repository: ghcr.io/immich-app/immich-machine-learning
+    tag: "v1.119.0"
+    pullPolicy: IfNotPresent
+
+# PostgreSQL database (CRITICAL FIX: 14→16 for EOL security)
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: postgres
+    username: immich
+    password: immich
+  primary:
+    persistence:
+      enabled: true
+      size: 10Gi
+  # Pin to supported version (previously 14-alpine, now 16-alpine)
+  image:
+    tag: "16-alpine"
+
+# Redis cache (CRITICAL FIX: 6.2→7.2 for EOL security)
+redis:
+  enabled: true
+  auth:
+    enabled: false
+  replica:
+    replicaCount: 0
+  persistence:
+    enabled: true
+    size: 2Gi
+  # Pin to supported version (previously 6.2-alpine, now 7.2-alpine)
+  image:
+    tag: "7.2-alpine"
+
+# Immich server configuration
+immich:
+  # IMPORTANT: Use official images instead of ephemeral ttl.sh
+  # ttl.sh images expire after 24 hours - use production-ready Helm chart instead
+  
+  environment:
+    IMMICH_LOG_LEVEL: "log"
+    IMMICH_DISABLE_REVERSE_GEOCODING: "false"
+
+# Persistence configuration
+persistence:
+  # Library storage (where Immich stores uploaded media)
+  library:
+    enabled: true
+    type: pvc
+    size: 100Gi
+    # Use local-path storage (available in K3s)
+    storageClassName: local-path
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 3001
+
+# Resource limits
+resources:
+  requests:
+    memory: "1Gi"
+    cpu: "500m"
+  limits:
+    memory: "4Gi"
+    cpu: "2000m"
+
+# Optional: Machine Learning deployment (for AXERA support)
+# Note: Requires nodeSelector for NPU-enabled nodes
+# nodeSelector:
+#   axera.npu/enabled: "true"
+# tolerations:
+#   - key: axera.npu/enabled
+#     operator: Equal
+#     value: "true"
+#     effect: NoSchedule
