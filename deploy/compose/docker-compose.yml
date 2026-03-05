@@ -40,6 +40,7 @@ services:
       "--model", "/models/qwen2.5-0.5b-instruct-q8_0.gguf",
       "--ctx-size", "2048",
       "--n-gpu-layers", "0",
+      "--embedding",
       "--host", "0.0.0.0",
       "--port", "8080"
     ]
@@ -75,6 +76,21 @@ services:
       ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
+      DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant. An organization-wide memory and knowledge base is attached to you via tools (search_knowledge, store_memory). If the user asks about organizational knowledge, use your tools to retrieve the SOTA context."
+      # System prompt routing to the brain
+      DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant. An organization-wide memory and knowledge base is attached to you via tools (search_knowledge, store_memory). If the user asks about organizational knowledge, use your tools to retrieve the SOTA context."
+
+      # Document & File Management via Central Embeddings and Docling
+      RAG_EMBEDDING_ENGINE: "openai"
+      RAG_OPENAI_API_BASE_URL: "http://litellm:4000/v1"
+      RAG_EMBEDDING_MODEL: "qwen2.5-0.5b-instruct-q8_0"
+      
+      # Use Docling as the OCR/Extraction engine if configured via pipeline
+      DOCLING_URL: "http://docling:5000"
+      
+      # SOTA: Auto-add Open Brain MCP tools (if supported directly in local compose via env)
+      MCP_SERVERS: '{"open-brain": {"url": "http://mcp-open-brain:8080"}}'
+
       
       # Performance
       UVICORN_WORKERS: "1"

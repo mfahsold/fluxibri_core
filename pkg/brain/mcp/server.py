@@ -119,4 +119,4 @@ def store_memory(document_id: str, content: str, metadata: dict = None) -> str:
     return f"Successfully remembered content under document '{document_id}'."
 
 if __name__ == "__main__":
-    mcp.run(transport='stdio')
+    mcp.run(transport='sse', host='0.0.0.0', port=8080)
