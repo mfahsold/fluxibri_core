@@ -11,7 +11,7 @@ Fluxibri hat bewusst nur zwei Modi:
 1. **Local-first (Docker Compose, minimal)** ✅ **ACTIVE & TESTED (2026-03-05)**
 2. **Cluster (K3s, volle Features)**
 
-> **See Also**: [DEPLOYMENT_STATUS_LOCAL_COMPOSE.md](../../DEPLOYMENT_STATUS_LOCAL_COMPOSE.md) for full local deployment status and test results. [DEPLOYMENT_SUMMARY_2026_03_05.md](../../DEPLOYMENT_SUMMARY_2026_03_05.md) for canonical deployment documentation.
+> **See Also**: [ARCHITECTURE_STATUS_2026_03_05.md](../../ARCHITECTURE_STATUS_2026_03_05.md) for complete status including Option 3 Auto-Ingestion. Supersedes previous DEPLOYMENT_STATUS and DEPLOYMENT_SUMMARY documents.
 
 ## Modus A: Local-first (jetzt relevant)
 
