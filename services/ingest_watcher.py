@@ -162,11 +162,17 @@ def ensure_directories():
 def get_embedding_vector(text: str) -> list[float]:
     """Get embedding from LiteLLM with timeout and retry."""
     max_retries = 2
+    
+    # ⚡ FIX: LiteLLM requires API key (even if dummy). Set it explicitly.
+    import os as os_module
+    os_module.environ["LITELLM_API_KEY"] = "sk-local"
+    
     for attempt in range(max_retries):
         try:
             response = litellm_embedding(
                 model=EMBEDDING_MODEL,
                 api_base=f"{LITELLM_URL}/v1",
+                api_key="sk-local",  # Dummy key for local LiteLLM (no auth)
                 input=text,
                 request_timeout=REQUEST_TIMEOUT
             )
