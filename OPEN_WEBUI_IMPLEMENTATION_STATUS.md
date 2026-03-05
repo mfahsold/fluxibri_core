@@ -20,3 +20,25 @@
 ### Next Steps / Handover
 - Execute data-seeding (PostgreSQL pgvector) so the verified `user_id` mapping can be tested practically in the UI.
 - Close out the Epic.
+
+### 🧪 Test-Szenarien & Erkenntnisse (März 2026)
+
+Das Datenbank-Level (pgvector `open_brain_chunks`) wurde erfolgreich gesät und auf Row-Level Security via SQL-Filterung `WHERE org_id = %s AND (is_public_to_org = TRUE OR user_id = %s)` verifiziert.
+
+**Verifizierte Test-Nutzer:**
+1. **Admin** (`mfahsold@googlemail.com` / Cradentials: `#D2f3R?_j$_#GbL`) 
+   * **Rolle:** System-Administrator & WebUI Setup
+   * **Zugriff:** Kann Native Python Tools installieren, die das LLM umgehen und den echten Kontext durchleiten.
+2. **Alice** (via Open WebUI / Token: `alice`, Org: `group-acme-corp`)
+   * **Sichtbar:** `doc-acme-guidelines` (Public System Doc) & `doc-alice-diary` (Private)
+   * **Versteckt:** Bob's Dokumente.
+3. **Bob** (via Open WebUI / Token: `bob`, Org: `group-acme-corp`)
+   * **Sichtbar:** `doc-acme-guidelines` (Public System Doc) & `doc-bob-diary` (Private)
+   * **Versteckt:** Alice's Dokumente.
+4. **Dritt-User (Charlie)** (Org: `group-acme-corp`)
+   * **Sichtbar:** Nur das öffentliche `doc-acme-guidelines`.
+
+**Erkenntnisse zur RLS-Architektur:**
+* **Prompt Injection immun**: Da das LLM im Aufruf `search_knowledge(query)` *keine* Identität mitgibt, kann sich ein Nutzer nicht als "Alice" ausgeben.
+* **Server-Side Binding**: Durch das Native Python Tool wird `__user__` sicher aus dem Backend injiziert.
+* **Saubere Kapselung**: RRF (Reciprocal Rank Fusion) kombiniert sich nahtlos mit den Zugriffsfiltern. Private Vektoren anderer Nutzer rutschen gar nicht erst in die Rank-Metriken.
