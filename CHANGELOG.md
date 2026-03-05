@@ -31,6 +31,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Repository Size Optimization** (2026-03-05): Aggressive cleanup reduced repository from 3.0 GB to 1.5 GB (-50%)
+  - Removed large binaries from Git tracking: `cmd/fluxibri/fluxibri` (35 MB), GGUF models (644 MB)
+  - Updated `.gitignore`: Added rules for `fluxibri`, `cmd/*/fluxibri`, `deploy/compose/models/*.gguf`
+  - Git garbage collection: `git gc --aggressive --prune=now` reduced `.git/` from 2.2 GB to 1.5 GB (-32%)
+  - Binary artifacts remain locally but excluded from future commits
 - **Configuration Cleanup**: Curated `.env.example` from 1409 lines to ~100 lines
   - Removed legacy variables: Exo, KubeAI, Ollama, Petals, llm-d, Redis orchestration
   - Archived bloated version: `.env.example.legacy-2026-03-05`
