@@ -29,6 +29,15 @@ All notable changes to this project will be documented in this file.
   - Active subtraction mindset: "Before adding, explicitly consider what can be removed"
   - Deletion audits, burden of proof for new features, aggressive archival
 
+### Security
+
+- **Removed Hardcoded Secrets from LiteLLM Deployment** (2026-03-05)
+  - Extracted `LITELLM_MASTER_KEY` and `DATABASE_URL` from `deploy/k3s/llama-box/litellm.yaml`
+  - Created secret templates: `litellm-master-key-secret.yaml`, `litellm-database-url-secret.yaml`
+  - Secrets now injected via Kubernetes Secret resources at runtime
+  - Updated Kustomize configuration to include new secret resources
+  - **Action Required**: Rotate `LITELLM_MASTER_KEY` token after merge (value was exposed in git history)
+
 ### Changed
 
 - **Repository Size Optimization** (2026-03-05): Aggressive cleanup reduced repository from 3.0 GB to 1.5 GB (-50%)

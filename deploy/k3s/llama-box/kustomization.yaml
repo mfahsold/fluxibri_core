@@ -28,6 +28,8 @@ resources:
   - ingress.yaml
   - lb-service.yaml
   - litellm.yaml
+  - litellm-master-key-secret.yaml
+  - litellm-database-url-secret.yaml
   - together-secret.yaml
   - keda.yaml
 

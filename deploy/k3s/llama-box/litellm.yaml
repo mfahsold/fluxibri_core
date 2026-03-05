@@ -160,9 +160,15 @@ spec:
         - name: LITELLM_LOG
           value: "DEBUG"
         - name: LITELLM_MASTER_KEY
-          value: "sk-ant-api-v1-fluxibri-ccr-token"
+          valueFrom:
+            secretKeyRef:
+              name: litellm-master-key
+              key: api-key
         - name: DATABASE_URL
-          value: "postgresql://n8n:n8n-db-password@postgres-n8n:5432/n8n"
+          valueFrom:
+            secretKeyRef:
+              name: litellm-database-url
+              key: url
         ports:
         - containerPort: 4000
         resources:
