@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Command Reference"
 summary: "Consolidated reference for all fluxibri CLI commands"
-updated: 2026-01-26
+updated: 2026-03-05
 ---
 
 # Fluxibri Command Reference
@@ -15,38 +15,38 @@ Choose the right command pattern for your situation:
 
 | Pattern | When to Use | Example |
 | :--- | :--- | :--- |
-| `fluxibri` | Binary available in PATH | `fluxibri deploy` |
+| `fluxibri` | Binary available in PATH | `fluxibri deployment deploy` |
 | `go run ./cmd/fluxibri` | Development (no binary) | `go run ./cmd/fluxibri cluster status` |
 
 ---
 
 ## Deployment Commands
 
-### `fluxibri deploy`
+### `fluxibri deployment deploy`
 
 Unified deployment command that handles building multi-arch images, pushing to the cluster registry, and applying Kustomize manifests.
 
 ```bash
 # Build, push, and deploy a service
-fluxibri deploy <service-name>
+fluxibri deployment deploy <service-name>
 
 # Build and push ONLY
-fluxibri deploy <service-name> --build
+fluxibri deployment deploy <service-name> --build
 
 # Deploy ONLY (skip build/push)
-fluxibri deploy <service-name> --apply
+fluxibri deployment deploy <service-name> --apply
 
 # Specify a variant (e.g., rocm for AMD GPUs)
-fluxibri deploy llama-cpp --variant rocm
+fluxibri deployment deploy llama-cpp --variant rocm
 ```
 
-### `fluxibri undeploy`
+### `fluxibri deployment undeploy`
 
 Removes a service from the cluster using its kustomization manifests.
 
 ```bash
 # Remove a service from the cluster
-fluxibri undeploy <service-name>
+fluxibri deployment undeploy <service-name>
 ```
 
 ---

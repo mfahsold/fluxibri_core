@@ -353,40 +353,19 @@ running: `pgrep orchestrator` 3. ✓ Port not blocked:
 
 # # Integration with CI/CD
 
-# ## GitHub Actions Example
+# ## Local-first Validation Path
 
-``` yaml
-name: Test & Benchmark
+Run tests and benchmarks locally first, then optionally execute in cluster-native pipelines.
 
-on: [push, pull_request]
+``` bash
+# Fast local loop
+./scripts/dev_test_bench.sh --quick
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
+# Full local validation
+./scripts/dev_test_bench.sh --full
 
-      - name: Setup Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: '1.23'
-
-      - name: Run quick tests
-        run: ./scripts/dev_test_bench.sh --quick
-
-      - name: Run full tests
-        run: ./scripts/dev_test_bench.sh --full
-
-      - name: Upload coverage
-        uses: codecov/codecov-action@v3
-        with:
-          files: ./test-reports/coverage_*.out
-
-      - name: Archive reports
-        uses: actions/upload-artifact@v3
-        with:
-          name: test-reports
-          path: test-reports/
+# Optional smoke
+./scripts/dev_test_bench.sh --smoke
 ```
 
 # # Best Practices

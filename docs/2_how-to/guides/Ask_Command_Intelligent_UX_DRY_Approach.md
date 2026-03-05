@@ -54,7 +54,7 @@ research-backed
 **Weaknesses**: - ❌ No MaxTokens recommendations - ❌ No sampling
 parameter tuning - ❌ Only 3 tiers (coarse-grained)
 
-# ### 2. **QueryType** (`docs/archive/query_classifier.go`) - ARCHIVED ⚠️
+# ### 2. **QueryType Classification** - CONCEPT
 
 ``` go
 type QueryType int

@@ -99,7 +99,7 @@ curl http://mcp-gateway.default.svc.cluster.local:8200/openapi.json | jq
 @fluxibri what is the cluster status?
 @fluxibri show me GPU availability
 @fluxibri search the web for kubernetes best practices
-@fluxibri deploy a new nginx service
+@fluxibri deployment deploy a new nginx service
 ```
 
 ---

@@ -70,7 +70,7 @@ Prior to January 2026, the project used EXO (exolabs/exo) with vLLM for distribu
 EXO v0.3.0+ became MLX-only (Apple Silicon), making it incompatible with our heterogeneous cluster.
 The migration to llama.cpp is documented in MIGRATION.md.
 
-Archived EXO documentation is available on the `archive/docs-7_archive-2026-01` git branch.
+Archived EXO documentation is available in `docs/7_archive/`.
 
 ---
 

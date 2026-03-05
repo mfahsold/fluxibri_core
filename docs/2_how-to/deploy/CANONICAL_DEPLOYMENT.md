@@ -18,29 +18,29 @@ The `fluxibri` CLI is the primary tool for all deployment tasks. It automates th
 
 ```bash
 # Build, push, and deploy a service
-fluxibri deploy <service-name>
+fluxibri deployment deploy <service-name>
 
 # Build and push ONLY
-fluxibri deploy <service-name> --build
+fluxibri deployment deploy <service-name> --build
 
 # Deploy ONLY (skip build/push)
-fluxibri deploy <service-name> --apply
+fluxibri deployment deploy <service-name> --apply
 
 # Remove a service
-fluxibri undeploy <service-name>
+fluxibri deployment undeploy <service-name>
 ```
 
 ### Examples
 
 ```bash
 # Deploy the SearXNG search engine
-fluxibri deploy searxng
+fluxibri deployment deploy searxng
 
 # Deploy llama.cpp with a specific variant
-fluxibri deploy llama-cpp --variant rocm
+fluxibri deployment deploy llama-cpp --variant rocm
 
 # Deploy a custom customer app
-fluxibri deploy pxltshirt
+fluxibri deployment deploy pxltshirt
 ```
 
 ---
@@ -73,11 +73,11 @@ The script looks for services in following canonical locations:
 
 Montage-AI is an external project, but it follows the same canonical flow.
 
-**DO NOT** use `docker push` directly as it defaults to HTTPS and will fail against the local NodePort registry. Use the unified `fluxibri deploy` command which leverages `buildx` and an automated builder configuration (configured to handle the HTTP registry correctly).
+**DO NOT** use `docker push` directly as it defaults to HTTPS and will fail against the local NodePort registry. Use the unified `fluxibri deployment deploy` command which leverages `buildx` and an automated builder configuration (configured to handle the HTTP registry correctly).
 
 ```bash
 # Full deploy for Montage-AI
-fluxibri deploy montage-ai
+fluxibri deployment deploy montage-ai
 ```
 
 If you must build manually, ensure you use the custom builder:

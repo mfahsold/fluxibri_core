@@ -4,7 +4,7 @@ summary: "Fluxibri deployment documentation"
 updated: 2026-01-15
 ---
 
-# Deployment Guides
+## Deployment Guides
 
 ## Primary Documentation
 
@@ -26,5 +26,3 @@ updated: 2026-01-15
 ## Operations
 
 - **[Service Integration Troubleshooting](../ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md)**
-
-Historical docs preserved on branch: `archive/docs-7_archive-2026-01`

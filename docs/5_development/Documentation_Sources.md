@@ -12,6 +12,7 @@ updated: 2026-03-05
 | **Architecture** | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | **Developer Onboarding** | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
 | **Runtime Support** | [docs/3_reference/Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
+| **Runtime Narrative Owner** | [SYSTEM_OVERVIEW.md](../../SYSTEM_OVERVIEW.md) |
 | **Cluster State (IPs, Nodes)** | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
 | **Global Config (Registry, Tiers)** | [deploy/k3s/config-global.yaml](../../deploy/k3s/config-global.yaml) |
 | **Service Endpoints** | [docs/3_reference/Service_Endpoints.md](../3_reference/Service_Endpoints.md) |
@@ -34,9 +35,18 @@ updated: 2026-03-05
 | **LLM API Usage** | [docs/2_how-to/dev/LLM_API_USAGE.md](../2_how-to/dev/LLM_API_USAGE.md) |
 | **Bare Metal Tuning** | [docs/2_how-to/ops/Bare_Metal_Optimization_Quick_Start.md](../2_how-to/ops/Bare_Metal_Optimization_Quick_Start.md) |
 | **Hybrid Workflow** | [docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md](../2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md) |
+| **Validation Path (Local + Cluster)** | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
 
 ## 📦 Archival Policy
 
+**Archival Rules (DRY/KISS):**
 - Files older than 6 months that are superseded by new architecture must be moved to [docs/7_archive/](../7_archive/).
 - Prefix archived files with the date of archival: `docs/7_archive/YYYY-MM-DD-filename.md`.
-- Remove all references to archived files in active documentation.
+- **CRITICAL:** Remove **ALL** references to archived files in active documentation paths (docs/2_how-to, docs/3_reference, docs/4_explanation).
+- Active documentation must not require GitHub Actions workflows; prefer local-first validation and optional cluster-native pipeline references.
+
+**Ownership & Maintenance (Canonical Paths):**
+- **Runtime Narrative:** Owned by `SYSTEM_OVERVIEW.md` + `Supported_Runtimes.md`. Single version across all deployment guides.
+- **LLM Stack:** Owned by `LLM_Inference_Stack_Guide.md`. Architectural changes require updates in this file + AGENTS.md.
+- **Deployment Commands:** Owned by `CANONICAL_DEPLOYMENT.md` + `Commands.md`. CLI syntax changes in both files.
+- **No Duplication:** Use cross-references, not copies. Do not cite archive documents from active paths—point to active canonical instead.

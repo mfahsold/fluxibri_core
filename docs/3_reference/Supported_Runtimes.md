@@ -14,23 +14,89 @@ Fluxibri supports **two deployment runtimes** with different characteristics and
 
 | Runtime | Priority | Status | Target Environment | Use Case |
 |---------|----------|--------|-------------------|----------|
-| **K3s Cluster** | **Primary** | ✅ Production | 8-node distributed cluster | Full feature set, HA, multi-node inference |
-| **Docker Compose Local** | Secondary | ⚠️ Minimal Baseline | Single-machine development | Lightweight dev, offline work, testing |
+| **Docker Compose Local** | **Local-First (Current)** | ✅ Active Baseline | Single-machine development | Lightweight dev, offline work, testing |
+| **K3s Cluster** | Full-Feature Mode | ✅ Production | 8-node distributed cluster | Full feature set, HA, multi-node inference |
 
 ## Design Principles
 
 Following research on **Subtraction Neglect** ([Klotz et al., Nature 2021](https://doi.org/10.1038/s41586-021-03380-y)):
 
-* **Cluster-First Architecture**: K3s cluster is the canonical implementation
+* **Local-First Development**: Start minimal in Docker Compose when cluster is unavailable
 * **Lean Local Baseline**: Docker Compose provides only essential services (LiteLLM proxy + 1 llama.cpp backend)
-* **No Feature Parity**: Local mode is intentionally minimal - use cluster for full capabilities
+* **Cluster for Full Capabilities**: Use K3s mode for multi-tier inference, MCP memory, observability, and autoscaling
 * **Clear Boundaries**: Runtime-specific features documented explicitly below
 
 ## Runtime Matrix
 
-### K3s Cluster Mode (Primary)
+### Docker Compose Local Mode (Local-First)
 
-**Status**: ✅ **Production-Ready** (canonical implementation)
+**Status**: ✅ **Active Minimal Baseline** (development-first)
+
+**Architecture**:
+- Single Docker Compose stack
+- **Lean MVP**: LiteLLM proxy + 1 llama.cpp backend only
+- Open WebUI optional via profile (`ui`)
+- No observability, no MCP SSE, no distributed inference
+
+**Entry Points**:
+```bash
+# Start minimal local core
+cd deploy/compose
+docker compose up -d litellm llama-box
+
+# Optional local UI
+docker compose --profile ui up -d open-webui
+```
+
+**Services Available**:
+- ✅ LiteLLM Proxy (port 4000, local-only)
+- ✅ llama-box Server (single instance, CPU-only)
+- ⚠️ Open WebUI (optional via `--profile ui`)
+- ❌ MCP Memory (SSE not supported - use cluster)
+- ❌ MCP Search/Git/Fetch servers (use cluster)
+- ❌ Prometheus/Grafana/Kepler (use cluster)
+- ❌ Multi-tier inference (use cluster)
+
+**Configuration**:
+- **Location**: `deploy/compose/.env` (local overrides)
+- **Compose File**: `deploy/compose/docker-compose.yml`
+- **Model Path**: `${PWD}/models` (bind mount)
+
+**Validated Commands**:
+```bash
+# Health check
+curl http://localhost:4000/health
+
+# List models
+curl http://localhost:4000/v1/models
+
+# Chat completion
+curl -X POST http://localhost:4000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"eco","messages":[{"role":"user","content":"Test"}]}'
+
+# Stop stack
+docker compose down
+```
+
+**When to Use**:
+- Quick local development
+- Testing LiteLLM configuration changes
+- Offline work (no cluster access)
+- Learning/experimentation
+
+**When NOT to Use**:
+- Production deployments → Use Cluster
+- Multi-node inference → Use Cluster
+- Heavy applications at scale → Use Cluster
+- Observability/monitoring → Use Cluster
+- MCP SSE (Eternal Memory) → Use Cluster
+
+---
+
+### K3s Cluster Mode (Full-Feature)
+
+**Status**: ✅ **Production-Ready** (canonical full implementation)
 
 **Architecture**:
 - 8 nodes (1 control plane + 7 workers)
@@ -93,76 +159,6 @@ kubectl port-forward -n monitoring svc/grafana 3000:3000
 
 ---
 
-### Docker Compose Local Mode (Secondary)
-
-**Status**: ⚠️ **Minimal Baseline** (development only)
-
-**Architecture**:
-- Single Docker Compose stack
-- **Lean MVP**: LiteLLM proxy + 1 llama.cpp backend only
-- No observability, no MCP SSE, no heavy apps
-
-**Entry Points**:
-```bash
-# Start minimal local stack
-cd deploy/compose
-docker compose up -d
-
-# Or via make
-make local-start
-
-# Or via fluxibri CLI
-fluxibri deployment local start
-```
-
-**Services Available**:
-- ✅ LiteLLM Proxy (port 4000, local-only)
-- ✅ llama-box Server (single instance, CPU-only)
-- ❌ MCP Memory (SSE not supported - use stdio kubectl in cluster)
-- ❌ MCP Search (use cluster for web search)
-- ❌ Open WebUI (use cluster)
-- ❌ n8n (use cluster)
-- ❌ ComfyUI (use cluster)
-- ❌ Prometheus/Grafana (use cluster)
-- ❌ Multi-tier inference (use cluster)
-
-**Configuration**:
-- **Location**: `deploy/compose/.env` (local overrides)
-- **Compose File**: `deploy/compose/docker-compose.yml`
-- **Model Path**: `${PWD}/models` (bind mount)
-
-**Validated Commands**:
-```bash
-# Health check
-curl http://localhost:4000/health
-
-# List models
-curl http://localhost:4000/v1/models
-
-# Chat completion
-curl -X POST http://localhost:4000/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{"model":"eco","messages":[{"role":"user","content":"Test"}]}'
-
-# Stop stack
-docker compose down
-```
-
-**When to Use**:
-- Quick local development
-- Testing LiteLLM configuration changes
-- Offline work (no cluster access)
-- Learning/experimentation
-
-**When NOT to Use**:
-- Production deployments → Use Cluster
-- Multi-node inference → Use Cluster
-- Heavy applications → Use Cluster
-- Observability/monitoring → Use Cluster
-- MCP SSE (Eternal Memory) → Use Cluster
-
----
-
 ## Migration Paths
 
 ### From Local to Cluster
@@ -222,7 +218,7 @@ curl http://localhost:4000/health
 | Runtime | Entry Point | Command |
 |---------|-------------|---------|
 | **Cluster** | `make deploy-core` | From repo root, deploys core infrastructure |
-| **Local** | `docker compose up -d` | From `deploy/compose/`, starts lean baseline |
+| **Local** | `docker compose up -d litellm llama-box` | From `deploy/compose/`, starts lean local core |
 
 **Deprecated/Non-Canonical**:
 - ❌ `scripts/bootstrap/quickstart.sh` (outdated, soft-deprecated)

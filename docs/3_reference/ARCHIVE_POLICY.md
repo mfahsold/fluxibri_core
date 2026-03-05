@@ -10,7 +10,7 @@ Documentation archival policy for maintaining DRY, current docs.
 
 ## Archive Location
 
-Historical documentation is preserved on git branch: `archive/docs-7_archive-2026-01`
+Historical documentation is preserved in `docs/7_archive/`.
 
 ## When to Archive
 

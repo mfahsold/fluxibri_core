@@ -1,7 +1,7 @@
 ---
 title: "Developer Quickstart"
 summary: "Quick guide for new developers to get started with the Fluxibri stack"
-updated: 2026-02-04
+updated: 2026-03-05
 ---
 
 # Fluxibri Developer Quickstart
@@ -11,6 +11,18 @@ updated: 2026-02-04
 Quick guide for new developers to get started with the Fluxibri stack.
 
 > **Canonical References:** For complete architecture details see [AGENTS.md](AGENTS.md). For model tier mappings see [CLAUDE.md](CLAUDE.md). This document focuses on the developer onboarding path.
+
+## TL;DR - Local-first (wenn kein Cluster verfügbar)
+
+```bash
+cd deploy/compose
+
+# Minimaler Core (empfohlen)
+docker compose up -d litellm llama-box
+
+# Optional UI
+docker compose --profile ui up -d open-webui
+```
 
 ## TL;DR - Deploy Any Service
 
@@ -22,9 +34,6 @@ fluxibri deployment deploy <service> [--variant <variant>]
 fluxibri deployment deploy birefnet --variant cpu
 fluxibri deployment deploy llama-cpp
 fluxibri deployment deploy pxltshirt
-
-# (Legacy scripts still available if needed)
-# ./scripts/deploy.sh <service> [variant]
 ```
 
 The CLI auto-detects the registry endpoint from your cluster.
@@ -105,7 +114,7 @@ kubectl port-forward -n default svc/open-webui 8080:8080
 # Then visit http://localhost:8080
 
 # Docker Compose local development
-docker-compose up -d open-webui
+docker compose --profile ui up -d open-webui
 # Visit http://localhost:3000
 ```
 
@@ -236,14 +245,11 @@ Ready for multi-arch builds!
 ### 3. Deploy a service
 
 ```bash
-# Canonical way: unified deploy script
-./scripts/deploy.sh birefnet cpu
-
-# Or via Makefile
-make deploy SERVICE=birefnet VARIANT=cpu
+# Canonical way: unified fluxibri CLI
+fluxibri deployment deploy birefnet --variant cpu
 ```
 
-The deploy script:
+The deployment flow:
 
 - Auto-detects registry endpoint (NodePort)
 - Creates buildx builder if needed
@@ -253,7 +259,7 @@ The deploy script:
 
 ### Preview — canonical one-liner
 
-- Enforces the DRY/registry policy and produces artifacts (timings, prober metrics, pod logs) suitable for PR review. The reusable GH workflow lets app teams call the exact same flow from their CI.
+- Enforces the DRY/registry policy and produces artifacts (timings, prober metrics, pod logs) suitable for review in local and cluster workflows.
 
 ---
 
@@ -262,7 +268,7 @@ The deploy script:
 ### The Unified Deploy Command
 
 ```bash
-./scripts/deploy.sh <service> [variant] [options]
+fluxibri deployment deploy <service> [--variant <variant>] [options]
 ```
 
 | Option | Description |
@@ -276,16 +282,16 @@ The deploy script:
 
 ```bash
 # Full deploy (build + push + apply k8s manifests)
-./scripts/deploy.sh pxltshirt
+fluxibri deployment deploy pxltshirt
 
 # Build only - useful for image services without k8s manifests
-./scripts/deploy.sh birefnet cpu --build
+fluxibri deployment deploy birefnet --variant cpu --build
 
 # Deploy only - apply existing manifests without rebuilding
-./scripts/deploy.sh llama-box --apply
+fluxibri deployment deploy llama-box --apply
 
 # List available services
-./scripts/deploy.sh --help
+fluxibri deployment deploy --help
 ```
 
 ### Makefile Targets
@@ -786,9 +792,9 @@ Use Service DNS for in-cluster access. For external access, use port-forwarding 
 
 | Command | Description |
 | :--- | :--- |
-| `./scripts/deploy.sh <svc>` | Deploy any service (auto-detect registry) |
-| `./scripts/deploy.sh <svc> --build` | Build and push only |
-| `./scripts/deploy.sh <svc> --apply` | Apply k8s manifests only |
+| `fluxibri deployment deploy <svc>` | Deploy any service (auto-detect registry) |
+| `fluxibri deployment deploy <svc> --build` | Build and push only |
+| `fluxibri deployment deploy <svc> --apply` | Apply k8s manifests only |
 | `make deploy SERVICE=<svc>` | Makefile wrapper for deploy |
 | `make deploy-list` | List available services |
 

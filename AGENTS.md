@@ -721,7 +721,7 @@ kubectl get pods -A
 
 ```bash
 # Canonical way to deploy (builds multi-arch + pushes + applies manifests)
-fluxibri deploy <service-name>
+fluxibri deployment deploy <service-name>
 
 # Manual bypass is STRICTLY PROHIBITED unless debugging the CLI itself.
 ```

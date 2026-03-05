@@ -144,29 +144,14 @@ grep 'Audit Summary' -A 10 /var/log/fluxibri-audit.log | tail -20
 
 ## 🔧 Integration with CI/CD
 
-### GitHub Actions Example
+Current active path avoids GitHub Actions. Use local execution and optional cluster-native automation.
 
-```yaml
-name: Cluster Audit
+```bash
+# Local execution
+bash scripts/audit-cluster-consistency.sh
 
-on:
-  schedule:
-    - cron: '0 6 * * *'  # Daily at 6 AM
-  workflow_dispatch:
-
-jobs:
-  audit:
-    runs-on: self-hosted
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run cluster audit
-        run: bash scripts/audit-cluster-consistency.sh
-      - name: Upload audit report
-        if: failure()
-        uses: actions/upload-artifact@v3
-        with:
-          name: audit-report
-          path: /var/log/fluxibri-audit.log
+# Optional: trigger through cluster-native jobs/pipelines if needed
+kubectl get cronjobs -A
 ```
 
 ---

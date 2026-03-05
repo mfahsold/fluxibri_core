@@ -249,9 +249,8 @@ Use the provided `scripts/cmake/toolchain_arm64.cmake` with CMake to build ARM64
 libraries whenever an `aarch64-linux-gnu-gcc` toolchain is installed.
 The file selects the correct cross compiler so your binaries link
 against the ARM64 build and acts as a simple placeholder for upcoming
-native builds. Follow the [LlamaCPP
-Setup](../../archive/docs/LlamaCPP_Setup_2025-12-19.md#cross-compiling-to-arm64) guide for the
-detailed steps.
+native builds. For detailed ARM64 build instructions, see
+[Cross_Platform_Build_Guide.md](Cross_Platform_Build_Guide.md#arm64-aarch64).
 
 **Takeaway:** install the cross compiler to reuse your x86_64 host for
 ARM images.

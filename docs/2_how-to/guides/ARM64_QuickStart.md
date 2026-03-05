@@ -116,10 +116,9 @@ REDIS_PORT=6379 ./fluxibri self-check
 
 # # Documentation
 
--   Full guide: `../../../archive/docs/ARM64_LlamaServer_Setup_2025-12-19.md`
--   Test results:
-    `docs/5_development/testing/ARM64_Setup_Test_Results_2025-10-04.md`
--   TUI fixes: `docs/7_archive/fixes/TUI_and_Linker_Fixes_2025-10-04.md`
+-   Full guide: [Cross_Platform_Build_Guide.md](../../3_reference/Cross_Platform_Build_Guide.md)
+-   Test results: `docs/5_development/testing/ARM64_Setup_Test_Results_2025-10-04.md`
+-   TUI fixes: [7_archive/fixes/TUI_and_Linker_Fixes_2025-10-04.md](../../7_archive/fixes/TUI_and_Linker_Fixes_2025-10-04.md)
 
 # # Performance
 

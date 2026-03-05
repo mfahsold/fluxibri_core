@@ -27,8 +27,7 @@ environment files and NodeRegistry.
 # # 1. Prerequisites
 
 -   Fluxibri repository cloned on every host and quickstart
-    prerequisites installed (see
-    `../../../archive/docs/complete_setup_guide_2025-12-19.md`).
+    prerequisites installed (see [DEVELOPER_QUICKSTART.md](../../../DEVELOPER_QUICKSTART.md#prerequisites)).
 -   Root or sudo access to install network packages.
 -   Time synchronisation (`systemd-timesyncd`/`chrony`) enabled so
     WireGuard handshakes do not drift.

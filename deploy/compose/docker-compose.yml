@@ -2,8 +2,6 @@
 # Minimal single-machine development stack
 # For full features, use K3s cluster mode (see docs/3_reference/Supported_Runtimes.md)
 
-version: '3.8'
-
 services:
   # LiteLLM Proxy - Unified gateway for local inference
   litellm:
@@ -61,6 +59,7 @@ services:
     image: ghcr.io/open-webui/open-webui:v0.8.8
     container_name: fluxibri-open-webui-local
     restart: unless-stopped
+    profiles: ["ui"]
     ports:
       - "${OPEN_WEBUI_PORT:-3000}:8080"
     environment:

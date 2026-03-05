@@ -201,6 +201,5 @@ Build parallelism is managed via:
 # # See Also
 
 -   [AGENTS.md](../../../AGENTS.md) - Environment configuration patterns
--   [LlamaCPP_Setup.md](../../archive/docs/LlamaCPP_Setup_2025-12-19.md) - llama.cpp build details
--   [Config_Pattern_Comparison.md](Config_Pattern_Comparison.md) - Viper
-    usage patterns
+-   [LLM_Inference_Stack_Guide.md](LLM_Inference_Stack_Guide.md) - llama.cpp and llama-box build details
+-   [Config_Pattern_Comparison.md](Config_Pattern_Comparison.md) - Viper usage patterns

@@ -15,7 +15,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 | **New Developer** | [Developer Quickstart](../DEVELOPER_QUICKSTART.md) (5 min) |
 | **Deploying Apps** | [Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
 | **Hardware Integration** | [Hardware Setup](2_how-to/deploy/hardware/README.md) |
-| **CLI Reference** | [CLI Reference](3_reference/cli/README.md) |
+| **CLI Reference** | [CLI Reference](3_reference/Commands.md) |
 | **Hybrid Laptop** | [Hybrid Laptop Workflow](2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md) |
 | **AI Agents** | [AGENTS.md](../AGENTS.md) |
 | **Operations** | [Cluster State](../deploy/k3s/CLUSTER_STATE.md) |
@@ -23,7 +23,7 @@ Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
 ## Essential Commands
 
 ```bash
-fluxibri deploy <service>  # Build and deploy
+fluxibri deployment deploy <service>  # Build and deploy
 fluxibri cluster services  # List external URLs
 fluxibri cluster status    # Health summary
 fluxibri energy set eco    # Power saving
@@ -67,4 +67,4 @@ fluxibri energy set eco    # Power saving
 
 - Run `make help` for all available commands
 - Run `make cluster-doctor` for health diagnostics
-- Historical docs archived on branch: `archive/docs-7_archive-2026-01`
+- Historical docs are available in [docs/7_archive/](7_archive/).

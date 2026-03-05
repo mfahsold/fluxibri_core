@@ -161,13 +161,13 @@ In 2026, we use the `fluxibri` CLI to manage deployments. The CLI automatically 
 vim .env.local  # or .env for global defaults
 
 # 2. Redeploy affected components (Example: API Server)
-fluxibri deploy api_server
+fluxibri deployment deploy api_server
 
 # 3. Verify configuration loaded
 fluxibri cluster status --all
 ```
 
-**CRITICAL**: When using K3s, the `fluxibri deploy` command performs a rolling update or patch. If you are using local development tools, ensure you use the proper reload subcommand (if available).
+**CRITICAL**: When using K3s, the `fluxibri deployment deploy` command performs a rolling update or patch. If you are using local development tools, ensure you use the proper reload subcommand (if available).
 
 ---
 
@@ -185,7 +185,7 @@ fluxibri cluster services
 
 1. **NEVER** use `docker compose restart` after `.env` changes
    - Containers keep old environment variables
-   - Use `fluxibri deploy` to ensure fresh environment injection
+   - Use `fluxibri deployment deploy` to ensure fresh environment injection
 
 2. **NEVER** use `docker exec <container> env | grep VAR`
    - Shell env doesn't show all `Config.Env` vars
@@ -206,7 +206,7 @@ fluxibri cluster services
      --format='{{range .Config.Env}}{{println .}}{{end}}' | grep VAR
    ```
 
-2. **ALWAYS** use `fluxibri deploy` after editing `.env`
+2. **ALWAYS** use `fluxibri deployment deploy` after editing `.env`
    - Handles manifest generation and rolling updates automatically
 
 3. **ALWAYS** use Viper for config access in Go code
@@ -265,18 +265,18 @@ Docker Compose environment resolution (highest to lowest priority):
 │  1. Add default: pkg/config/config.go (viper.SetDefault)          │
 │  2. Document: .env.example (commented example)                    │
 │  3. Use in code: viper.GetBool("FEATURE_FLAG")                    │
-│  4. Rebuild: fluxibri deploy                                      │
+│  4. Rebuild: fluxibri deployment deploy                                      │
 │                                                                    │
 ├─ Machine-specific override (GPU, timeouts, local paths)?          │
 │  1. Edit: .env.local (gitignored)                                 │
 │  2. Example: .env.local.example (for other developers)            │
-│  3. Rebuild: fluxibri deploy                                      │
+│  3. Rebuild: fluxibri deployment deploy                                      │
 │                                                                    │
 ├─ Container networking override (service addresses)?               │
 │  1. Edit: deploy/compose/docker-compose.yml (environment: section)│
 │  2. Pattern: Use Docker service names (redis:6379, not localhost) │
 │  3. Document: Add comment why override needed                     │
-│  4. Rebuild: fluxibri deploy                                      │
+│  4. Rebuild: fluxibri deployment deploy                                      │
 │                                                                    │
 ├─ Production secret (API key, password, token)?                    │
 │  1. Set: Environment variable in deployment (CI/CD, K8s secret)   │
@@ -288,10 +288,10 @@ Docker Compose environment resolution (highest to lowest priority):
 │  2. Update: .env.example (keep in sync)                           │
 │  3. Commit: Both files together                                   │
 │  4. Document: CHANGELOG.md with rationale                         │
-│  5. Rebuild: fluxibri deploy                                      │
+│  5. Rebuild: fluxibri deployment deploy                                      │
 │                                                                    │
 └─ When in doubt: Use .env.local (safe, gitignored, won't break CI)│
-   Then run fluxibri deploy to rebuild affected components          │
+   Then run fluxibri deployment deploy to rebuild affected components          │
 ```
 
 ---
@@ -353,7 +353,7 @@ docker inspect <container> \
 **Solution**:
 ```bash
 # Force redeploy of all components
-fluxibri deploy --all
+fluxibri deployment deploy --all
 ```
 
 ### Viper Ignores Environment Variables

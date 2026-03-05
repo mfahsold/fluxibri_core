@@ -416,6 +416,5 @@ energy_priority_latency_vs_efficiency{priority}
 -   RFC 2822: Internet Message Format (parameter syntax)
 -   IANA HTTP Field Name Registry:
     https://www.iana.org/assignments/http-fields/
--   Fluxibri Architecture:
-    `../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md`
+-   Fluxibri Architecture: [AGENTS.md](../../../AGENTS.md)
 -   Green Computing Standards: Wikipedia (power efficiency benchmarks)

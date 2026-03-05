@@ -371,9 +371,9 @@ kubectl port-forward -n llama-box-system svc/open-webui 3000:8080
 ## References
 
 - **Open WebUI Arena Docs:** https://docs.openwebui.com/features/
-- **Fluxibri Tier Logic:** `../../../archive/docs/Multi_Backend_Strategy_2025-12-19.md`
+- **Fluxibri Tier Logic:** [AGENTS.md](../../../AGENTS.md)
 - **RLHF Monitoring:** `scripts/monitor_rlhf_feedback.sh`
-- **Quick Wins Guide:** `docs/7_archive/work_logs/Open_WebUI_Quick_Wins_Phase_1_5.md`
+- **Quick Wins Guide:** [7_archive/work_logs/Open_WebUI_Quick_Wins_Phase_1_5.md](../../7_archive/work_logs/Open_WebUI_Quick_Wins_Phase_1_5.md)
 
 ---
 

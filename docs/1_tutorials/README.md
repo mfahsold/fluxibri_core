@@ -35,5 +35,3 @@ After completing a tutorial, you might want to:
 - Explore [How-To Guides](../2_how-to/README.md) for specific tasks
 - Check [Reference Documentation](../3_reference/README.md) for technical details
 - Read [Explanations](../4_explanation/README.md) to understand concepts
-
-Historical docs are preserved on branch: `archive/docs-7_archive-2026-01`

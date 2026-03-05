@@ -117,13 +117,13 @@ kubectl port-forward -n default svc/open-webui 3000:8080
 ```bash
 # From repository root
 cd deploy/compose/
-docker-compose up -d open-webui
+docker compose --profile ui up -d open-webui
 
 # Or deploy full stack (includes LiteLLM)
-docker-compose up -d  # All services
+docker compose up -d litellm llama-box  # Minimal local core
 
 # Verify
-docker-compose ps openwebui
+docker compose ps open-webui
 ```
 
 ### Access Local Instance
@@ -135,8 +135,8 @@ http://localhost:3000
 ### View Logs
 
 ```bash
-docker-compose logs -f open-webui
-docker-compose logs -f litellm
+docker compose logs -f open-webui
+docker compose logs -f litellm
 ```
 
 ### Persistence
@@ -355,8 +355,8 @@ kubectl rollout status deployment/open-webui
 
 ```bash
 # Update image in docker-compose.yml
-docker-compose pull open-webui
-docker-compose up -d open-webui
+docker compose pull open-webui
+docker compose --profile ui up -d open-webui
 ```
 
 ## Backup & Recovery
