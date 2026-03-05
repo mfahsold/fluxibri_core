@@ -18,6 +18,12 @@ All notable changes to this project will be documented in this file.
 
 - **Open WebUI Chat Interface** (2026-03-05): Modern web frontend replacing CLI-based `fluxibri ask`
   - Deployed to K3s cluster and Docker Compose stacks (`deploy/k3s/apps/open-webui/`)
+- **Open Brain Architecture** (2026-03-05): Organization-wide persistent hybrid RAG and memory system for all agents.
+  - SOTA PostgreSQL schema with pgvector (`HNSW` indexing) and BM25 (`tsvector`).
+  - Added IBM Docling service configurations for layout-aware document chunking (`docling-serve`).
+  - Scaffolded `open-brain` profile in `docker-compose.yml` (The "45-min Fix" standalone deployment).
+  - Scaffolded K3s manifests for cluster deployment (`deploy/k3s/apps/open-brain`).
+  - Added comprehensive architectural roadmap `docs/4_explanation/architecture/Open_Brain_Concept.md`.
   - Open source v0.8.8: `ghcr.io/open-webui/open-webui:v0.8.8`
   - Model discovery and switching (eco/perf/heavy tiers)
   - Persistent conversation history + SQLite database
