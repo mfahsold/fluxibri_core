@@ -36,7 +36,7 @@ import requests
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.DEBUG,  # Changed from INFO to DEBUG for crash debugging
     format='[%(asctime)s] %(levelname)s: %(message)s'
 )
 logger = logging.getLogger("ingest_watcher")
@@ -135,8 +135,11 @@ def get_embedding_vector(text: str) -> list[float]:
     """Get embedding directly from llama-box (not via litellm relay)."""
     max_retries = 2
     
+    logger.debug(f"🔍 get_embedding_vector called (text length: {len(text)})")
+    
     for attempt in range(max_retries):
         try:
+            logger.debug(f"  Attempt {attempt + 1}: Calling llama-box embedding API...")
             # Call llama-box /v1/embeddings endpoint directly
             response = requests.post(
                 f"http://llama-box:8080/v1/embeddings",
@@ -144,6 +147,7 @@ def get_embedding_vector(text: str) -> list[float]:
                 timeout=REQUEST_TIMEOUT,
                 headers={"Content-Type": "application/json"}
             )
+            logger.debug(f"  HTTP {response.status_code} from llama-box")
             
             if response.status_code == 200:
                 data = response.json()
@@ -196,8 +200,8 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
         # Move window (with overlap for context)
         start = end - overlap
         
-        # Prevent infinite loop on very last chunk
-        if start >= len(text) - 1:
+        # Prevent infinite loop: if we've reached the end, or can't make progress, stop
+        if end >= len(text) or start + chunk_size >= len(text):
             break
     
     return chunks
@@ -207,52 +211,54 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
 # MCP BRAIN INTEGRATION - Single Source of Truth
 # ============================================================================
 
-def call_mcp_brain_remember(doc_name: str, chunk_idx: int, chunk_text: str, 
-                            embedding_vector: list[float]) -> bool:
+def call_mcp_brain_remember(doc_name: str, chunk_idx: int, chunk_text: str) -> bool:
     """
-    Store a document chunk in mcp-open-brain via remember() tool.
+    Store a document chunk in mcp-open-brain via direct HTTP REST API.
     
     This is the NEW unified knowledge store (March 2026 - DRY principle).
     
-    mcp-open-brain.remember() signature:
-      remember(content: str, tags: List[str], org_id: str, user_id: str) → memory_id
+    Direct REST endpoint (bypasses MCP session requirement):
+      POST /api/store_memory
+      Body: {document_id, content, org_id, user_id, is_public_to_org, metadata}
+      
+    Note: mcp-open-brain creates embeddings internally, we just send text.
     """
+    logger.debug(f"🧠 call_mcp_brain_remember: chunk {chunk_idx}, content length {len(chunk_text)}")
     try:
-        # Prepare MCP JSON-RPC call to remember()
+        # Prepare direct REST API payload
+        logger.debug(f"  Preparing REST API payload...")
         payload = {
-            "jsonrpc": "2.0",
-            "id": f"doc-{doc_name}-{chunk_idx}",
-            "method": "tools/call",
-            "params": {
-                "name": "remember",
-                "arguments": {
-                    "content": chunk_text,  # Raw chunk text
-                    "tags": [
-                        "document",
-                        "openwebui", 
-                        f"doc:{doc_name}",
-                        "auto-ingested"
-                    ],
-                    "org_id": ORG_ID,
-                    "user_id": "system"  # Auto-ingestion runs as system user
-                }
+            "document_id": f"{doc_name}#chunk{chunk_idx}",
+            "content": chunk_text,
+            "org_id": ORG_ID,
+            "user_id": "system",
+            "is_public_to_org": True,
+            "metadata": {
+                "source": "openwebui_upload",
+                "original_document": doc_name,
+                "chunk_index": chunk_idx,
+                "tags": ["document", "openwebui", f"doc:{doc_name}", "auto-ingested"]
             }
         }
         
+        logger.debug(f"  Calling REST API: {MCP_BRAIN_URL}/api/store_memory")
         response = requests.post(
-            f"{MCP_BRAIN_URL}/",
+            f"{MCP_BRAIN_URL}/api/store_memory",
             json=payload,
             timeout=REQUEST_TIMEOUT,
             headers={"Content-Type": "application/json"}
         )
+        logger.debug(f"  MCP response: HTTP {response.status_code}")
         
         if response.status_code == 200:
             result = response.json()
-            if "result" in result:
-                logger.debug(f"   ✅ Stored chunk {chunk_idx} in Open Brain")
+            # REST API returns {"success": true, "message": "..."}
+            if result.get("success"):
+                logger.debug(f"   ✅ Stored chunk {chunk_idx}: {result.get('message', 'OK')}")
                 return True
-            elif "error" in result:
-                logger.error(f"   ❌ MCP Error: {result['error']}")
+            else:
+                error_msg = result.get("error", "Unknown error")
+                logger.error(f"   ❌ API Error: {error_msg}")
                 return False
         else:
             logger.error(f"   ❌ HTTP {response.status_code}: {response.text[:200]}")
@@ -284,9 +290,12 @@ def ingest_file(file_path: Path) -> bool:
     Returns: True if any chunks were successfully stored, False otherwise
     """
     logger.info(f"📄 Starting ingestion: {file_path.name}")
+    logger.debug(f"  File path: {file_path}")
+    logger.debug(f"  File size: {file_path.stat().st_size} bytes")
     
     try:
         # ========== STEP 1: READ FILE ==========
+        logger.debug("  STEP 1: Reading file...")
         try:
             if file_path.suffix.lower() == '.pdf':
                 # PDF support (requires pypdf)
@@ -309,8 +318,10 @@ def ingest_file(file_path: Path) -> bool:
             return False
         
         # ========== STEP 2: CHUNK TEXT ==========
+        logger.debug(f"  STEP 2: Chunking text (length: {len(text)})...")
         try:
             chunks = chunk_text(text, CHUNK_SIZE, CHUNK_OVERLAP)
+            logger.debug(f"  Created {len(chunks)} chunks")
         except Exception as e:
             logger.error(f"❌ Failed to chunk text: {e}")
             return False
@@ -325,23 +336,17 @@ def ingest_file(file_path: Path) -> bool:
         
         logger.info(f"✂️  Created {len(chunks)} chunks from {file_path.name}")
         
-        # ========== STEP 3: EMBED & STORE EACH CHUNK ==========
+        # ========== STEP 3: STORE EACH CHUNK IN MCP-BRAIN ==========
+        logger.debug(f"  STEP 3: Storing {len(chunks)} chunks in mcp-open-brain...")
         stored_count = 0
         for idx, chunk_data in enumerate(chunks):
+            logger.debug(f"  Processing chunk {idx + 1}/{len(chunks)}")
             try:
-                # Get embedding from LiteLLM (with timeout protection)
-                try:
-                    embedding_vec = get_embedding_vector(chunk_data["text"])
-                except Exception as e:
-                    logger.warning(f"⚠️  Embedding failed for chunk {idx}, skipping: {e}")
-                    continue  # Skip this chunk but continue with others
-                
-                # Store in mcp-open-brain (NEW unified knowledge store)
+                # Store in mcp-open-brain (mcp-open-brain creates embeddings internally)
                 success = call_mcp_brain_remember(
                     doc_name=file_path.name,
                     chunk_idx=idx,
-                    chunk_text=chunk_data["text"],
-                    embedding_vector=embedding_vec
+                    chunk_text=chunk_data["text"]
                 )
                 
                 if success:

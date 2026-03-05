@@ -8,19 +8,39 @@ from mcp.server.fastmcp import FastMCP
 mcp = FastMCP("OpenBrain", host="0.0.0.0", port=8080)
 
 DB_URL = os.environ.get("POSTGRES_URL", "postgresql://brain_user:brain_password@localhost:5432/open_brain")
-LITELLM_URL = os.environ.get("LITELLM_URL", "http://localhost:4000")
+# Use llama-box directly for embeddings (OpenAI-compatible API)
+LLAMA_BOX_URL = os.environ.get("LLAMA_BOX_URL", "http://llama-box:8080")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "qwen2.5-0.5b-instruct-q8_0")
 
 def get_db_connection():
     return psycopg2.connect(DB_URL)
 
 def get_embedding(text: str) -> list[float]:
-    response = embedding(
-        model=EMBEDDING_MODEL,
-        api_base=f"{LITELLM_URL}/v1",
-        input=text
-    )
-    return response.data[0]['embedding']
+    """
+    Generate embeddings using llama-box directly.
+    
+    NOTE (March 2026): qwen2.5-0.5b-instruct does NOT support embeddings 
+    (compiled without pooling layer). Returns None to fallback to PostgreSQL 
+    full-text search (tsvector) only.
+    
+    TODO: Load a proper embedding model (e.g., nomic-embed-text.gguf) for 
+    semantic search support.
+    """
+    try:
+        response = embedding(
+            model=f"openai/{EMBEDDING_MODEL}",
+            api_base=f"{LLAMA_BOX_URL}/v1",
+            api_key="sk-no-key-required",
+            input=text
+        )
+        return response.data[0]['embedding']
+    except Exception as e:
+        # Expected: qwen2.5 doesn't have pooling layer
+        # Fallback: Store without embeddings, use full-text search only
+        import logging
+        logger = logging.getLogger("mcp")
+        logger.warning(f"Embedding failed (expected for chat-only models): {str(e)[:100]}")
+        return None
 
 @mcp.tool()
 def search_knowledge(query: str, org_id: str, user_id: str, limit: int = 5) -> str:
@@ -100,27 +120,42 @@ def store_memory(document_id: str, content: str, org_id: str, user_id: str, is_p
     Instructs the Brain to remember specific content or architectural decisions.
     Associates the memory with an org_id and user_id. 
     If is_public_to_org is False, only the specific user can search it.
+    
+    NOTE (March 2026): Embeddings are optional. If embedding fails (e.g., chat-only model),
+    stores content with NULL embedding and relies on full-text search (tsvector) only.
     """
     if metadata is None:
         metadata = {}
     
-    try:
-        chunk_vector = get_embedding(content)
-    except Exception as e:
-        return f"Failed to memorize (embedding error): {str(e)}"
+    # Try to get embedding (may return None for chat-only models)
+    chunk_vector = get_embedding(content)
     
-    vector_repr = "[" + ",".join(map(str, chunk_vector)) + "]"
+    if chunk_vector:
+        vector_repr = "[" + ",".join(map(str, chunk_vector)) + "]"
+    else:
+        vector_repr = None  # NULL in database → full-text search only
     
     try:
         with get_db_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    INSERT INTO open_brain_chunks (document_id, chunk_index, content, embedding, metadata, org_id, user_id, is_public_to_org)
-                    VALUES (%s, 1, %s, %s::vector, %s, %s, %s, %s)
-                    """,
-                    (document_id, content, vector_repr, json.dumps(metadata), org_id, user_id, is_public_to_org)
-                )
+                if vector_repr:
+                    # Store with embedding (semantic + keyword search)
+                    cur.execute(
+                        """
+                        INSERT INTO open_brain_chunks (document_id, chunk_index, content, embedding, metadata, org_id, user_id, is_public_to_org)
+                        VALUES (%s, 1, %s, %s::vector, %s, %s, %s, %s)
+                        """,
+                        (document_id, content, vector_repr, json.dumps(metadata), org_id, user_id, is_public_to_org)
+                    )
+                else:
+                    # Store without embedding (keyword search only via tsvector)
+                    cur.execute(
+                        """
+                        INSERT INTO open_brain_chunks (document_id, chunk_index, content, metadata, org_id, user_id, is_public_to_org)
+                        VALUES (%s, 1, %s, %s, %s, %s, %s)
+                        """,
+                        (document_id, content, json.dumps(metadata), org_id, user_id, is_public_to_org)
+                    )
             conn.commit()
     except Exception as e:
         return f"Database insertion failed: {str(e)}"
@@ -143,6 +178,8 @@ def quick_save_to_knowledge(
     
     is_private=False → Shared with organization (default)
     is_private=True  → Only this user sees it
+    
+    NOTE (March 2026): Embeddings are optional. Falls back to keyword search if embedding fails.
     """
     if not content or len(content.strip()) < 10:
         return "Error: Content must be at least 10 characters."
@@ -150,37 +187,45 @@ def quick_save_to_knowledge(
     if not title or len(title.strip()) < 3:
         return "Error: Title must be at least 3 characters."
     
-    try:
-        chunk_vector = get_embedding(content)
-    except Exception as e:
-        return f"❌ Failed to save: Embedding error: {str(e)}"
+    # Try to get embedding (may return None for chat-only models)
+    chunk_vector = get_embedding(content)
     
-    vector_repr = "[" + ",".join(map(str, chunk_vector)) + "]"
+    if chunk_vector:
+        vector_repr = "[" + ",".join(map(str, chunk_vector)) + "]"
+    else:
+        vector_repr = None  # NULL in database → full-text search only
     
     try:
         with get_db_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    INSERT INTO open_brain_chunks 
-                    (document_id, chunk_index, content, embedding, metadata, 
-                     org_id, user_id, is_public_to_org)
-                    VALUES (%s, 1, %s, %s::vector, %s, %s, %s, %s)
-                    """,
-                    (
-                        title,
-                        content,
-                        vector_repr,
-                        json.dumps({
-                            "source": "quick_save",
-                            "saved_by": user_id,
-                            "timestamp": str(__import__('datetime').datetime.now().isoformat())
-                        }),
-                        org_id,
-                        user_id,
-                        not is_private  # is_public_to_org = opposite of is_private
+                metadata = json.dumps({
+                    "source": "quick_save",
+                    "saved_by": user_id,
+                    "timestamp": str(__import__('datetime').datetime.now().isoformat())
+                })
+                
+                if vector_repr:
+                    # Store with embedding
+                    cur.execute(
+                        """
+                        INSERT INTO open_brain_chunks 
+                        (document_id, chunk_index, content, embedding, metadata, 
+                         org_id, user_id, is_public_to_org)
+                        VALUES (%s, 1, %s, %s::vector, %s, %s, %s, %s)
+                        """,
+                        (title, content, vector_repr, metadata, org_id, user_id, not is_private)
                     )
-                )
+                else:
+                    # Store without embedding (keyword search only)
+                    cur.execute(
+                        """
+                        INSERT INTO open_brain_chunks 
+                        (document_id, chunk_index, content, metadata, 
+                         org_id, user_id, is_public_to_org)
+                        VALUES (%s, 1, %s, %s, %s, %s, %s)
+                        """,
+                        (title, content, metadata, org_id, user_id, not is_private)
+                    )
             conn.commit()
     except Exception as e:
         return f"❌ Failed to save: Database error: {str(e)}"
@@ -192,9 +237,35 @@ if __name__ == "__main__":
     import uvicorn
     import logging
     from starlette.routing import Route
+    from starlette.responses import JSONResponse
+    from starlette.requests import Request
 
     logger = logging.getLogger("mcp")
     app = mcp.sse_app()
+    
+    # Add direct HTTP REST endpoint for store_memory (for ingest_watcher)
+    async def http_store_memory(request: Request):
+        """Direct HTTP endpoint for store_memory tool (bypass MCP session requirement)."""
+        try:
+            body = await request.json()
+            document_id = body.get("document_id")
+            content = body.get("content")
+            org_id = body.get("org_id")
+            user_id = body.get("user_id")
+            is_public_to_org = body.get("is_public_to_org", True)
+            metadata_dict = body.get("metadata", {})
+            
+            # Call the actual store_memory function
+            result = store_memory(document_id, content, org_id, user_id, is_public_to_org, metadata_dict)
+            
+            return JSONResponse({"success": True, "message": result}, status_code=200)
+        except Exception as e:
+            logger.error(f"HTTP store_memory error: {e}")
+            return JSONResponse({"success": False, "error": str(e)}, status_code=500)
+    
+    # Register the REST endpoint
+    app.routes.append(Route("/api/store_memory", endpoint=http_store_memory, methods=["POST"]))
+    logger.info("Added HTTP REST endpoint: POST /api/store_memory")
     
     messages_endpoint = None
     for route in app.routes:

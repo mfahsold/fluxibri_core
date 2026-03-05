@@ -202,11 +202,12 @@ services:
           memory: 512M
     environment:
       - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
-      - LITELLM_URL=http://litellm:4000
+      - LLAMA_BOX_URL=http://llama-box:8080  # Direct embedding API (llama-box runs with --embedding)
+      - EMBEDDING_MODEL=qwen2.5-0.5b-instruct-q8_0
     depends_on:
       pgvector:
         condition: service_healthy
-      litellm:
+      llama-box:
         condition: service_healthy
     networks:
       - fluxibri-local
