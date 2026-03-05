@@ -186,7 +186,7 @@ re:Invent 2022 on config management:
     to logical cores; `ENERGY_MODE=eco|balanced` caps threads unless
     explicitly set.
 -   `ENERGY_MODE` --- controls the global energy profile. The runtime
-    now resolves this through `pkg/warpstore/energy` which exposes a
+
     typed `Profile` (`Eco`, `Balanced`, `Performance`). Services call
     `energy.SetCurrent(profile)` to propagate the canonical mode to the
     environment and to downstream helpers like `energy.Current()` /
