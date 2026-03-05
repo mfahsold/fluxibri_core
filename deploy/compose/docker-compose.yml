@@ -111,10 +111,10 @@ services:
       # Now: ALL knowledge stored in mcp-open-brain (single source of truth)
       # This is part of the DRY principle - one knowledge store for ALL apps
       
-      # DISABLED: pgvector RAG (now handled by ingest-watcher → mcp-open-brain)
-      RAG_EMBEDDING_ENGINE: "disabled"
-      RAG_OPENAI_API_BASE_URL: "disabled"
-      RAG_EMBEDDING_MODEL: "disabled"
+      # RAG Configuration: DISABLED in OpenWebUI (using external mcp-open-brain instead)
+      # Note: We do NOT set RAG_EMBEDDING_ENGINE to "disabled" as OpenWebUI doesn't
+      # recognize this as a valid value. Instead, we simply omit RAG configuration
+      # and rely on the ingest-watcher → mcp-open-brain pipeline for all document ingestion.
       
       # Use Docling as the OCR/Extraction engine if configured via pipeline
       DOCLING_URL: "http://docling:5000"
