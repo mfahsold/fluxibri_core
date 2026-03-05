@@ -89,9 +89,9 @@ services:
       OPENAI_API_KEY: "sk-no-key-required"
       
       # CRITICAL FIX: Disable Ollama provider (prevents connection errors)
-      # OpenWebUI tries to connect to Ollama by default on host.docker.internal:11434
-      # Setting to localhost with no service on port fails over immediately (< 100ms)
-      OLLAMA_BASE_URL: "http://localhost:11434"
+      # OpenWebUI tries to connect to Ollama by default
+      # Setting to invalid hostname prevents timeout delays - fails immediately without retry
+      OLLAMA_BASE_URL: "http://ollama-disabled-fluxibri:11434"
       
       # Authentication
       WEBUI_AUTH: "true"
