@@ -96,6 +96,7 @@ services:
       # Authentication
       WEBUI_AUTH: "true"
       WEBUI_SECRET_KEY: "sk-fluxibri-dev-secret-change-in-production"
+      WEBUI_SIGNUP_ALLOWED: "true"  # Allow user registration (testing)
       
       # Features
       ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
