@@ -128,22 +128,26 @@ services:
       timeout: 5s
       retries: 5
 
-  # 2. Universal MCP Gateway (The 'Brain' API)
+  # 2. Universal MCP Gateway (The 'Brain' Python API)
   mcp-open-brain:
-    image: node:20-alpine
+    build: 
+      context: ../../
+      dockerfile: deploy/docker/open-brain/Dockerfile
     container_name: fluxibri-mcp-brain
     restart: unless-stopped
     profiles: ["open-brain"]
     environment:
       - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
-    # Using npx to run anthropic's posgres MCP as a stand-in for the unified brain
-    command: >
-      sh -c "npm install -g @modelcontextprotocol/server-postgres && npx -y @modelcontextprotocol/server-postgres postgresql://brain_user:brain_password@pgvector:5432/open_brain"
+      - LITELLM_URL=http://litellm:4000
     depends_on:
       pgvector:
         condition: service_healthy
+      litellm:
+        condition: service_healthy
     networks:
       - fluxibri-local
+    volumes:
+      - ../../pkg/brain:/app/brain:ro
 
   # 3. Document Parsing (IBM Docling - headless)
   docling:
@@ -158,25 +162,6 @@ services:
     networks:
       - fluxibri-local
 
-  # 4. Ingest Automation (n8n)
-  n8n:
-    image: docker.n8n.io/docs/n8n:latest
-    container_name: fluxibri-n8n
-    restart: unless-stopped
-    profiles: ["open-brain"]
-    ports:
-      - "5678:5678"
-    environment:
-      - N8N_HOST=localhost
-      - N8N_PORT=5678
-      - N8N_PROTOCOL=http
-      - NODE_ENV=production
-      - WEBHOOK_URL=http://localhost:5678/
-      - GENERIC_TIMEZONE=Europe/Berlin
-    volumes:
-      - n8n-data:/home/node/.n8n
-    networks:
-      - fluxibri-local
 
 volumes:
   open-webui-data:

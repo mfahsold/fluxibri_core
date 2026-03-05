@@ -17,11 +17,23 @@ spec:
     spec:
       containers:
         - name: server
-          image: node:20-alpine
+          image: registry.registry.svc.cluster.local:5000/fluxibri-open-brain:latest
+          imagePullPolicy: Always
           command:
-            - sh
-            - -c
-            - "npm install -g @modelcontextprotocol/server-postgres && npx -y @modelcontextprotocol/server-postgres postgresql://brain_user:brain_password@pgvector.mcp-system.svc.cluster.local:5432/open_brain"
+            - python
+            - "-m"
+            - "brain.mcp.server"
           env:
             - name: POSTGRES_URL
               value: "postgresql://brain_user:brain_password@pgvector.mcp-system.svc.cluster.local:5432/open_brain"
+            - name: LITELLM_URL
+              value: "http://litellm.llama-box-system.svc.cluster.local:4000"
+            - name: EMBEDDING_MODEL
+              value: "qwen2.5-0.5b-instruct-q8_0"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
