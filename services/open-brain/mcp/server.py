@@ -5,7 +5,7 @@ from litellm import embedding
 from mcp.server.fastmcp import FastMCP
 
 # Define FastMCP server
-mcp = FastMCP("OpenBrain", description="Fluxibri Hybrid RAG & Memory Server (SOTA 2026)")
+mcp = FastMCP("OpenBrain", host="0.0.0.0", port=8080)
 
 DB_URL = os.environ.get("POSTGRES_URL", "postgresql://brain_user:brain_password@localhost:5432/open_brain")
 LITELLM_URL = os.environ.get("LITELLM_URL", "http://localhost:4000")
@@ -23,28 +23,35 @@ def get_embedding(text: str) -> list[float]:
     return response.data[0]['embedding']
 
 @mcp.tool()
-def search_knowledge(query: str, limit: int = 5) -> str:
+def search_knowledge(query: str, org_id: str, user_id: str, limit: int = 5) -> str:
     """
     Search the organization's Open Brain for relevant documents and chunks.
-    Uses Reciprocal Rank Fusion (RRF) combining dense Vector Search and sparse BM25 text search.
+    Filters by org_id and ensures privacy (only sees public org data or own private data).
+    Uses Reciprocal Rank Fusion (RRF).
     """
     try:
         query_vector = get_embedding(query)
     except Exception as e:
         return f"Error generating embedding for query: {str(e)}"
     
-    # RRF Query merging pgvector and pg_trgm/tsvector
+    # RRF Query merging pgvector and pg_trgm/tsvector, with security filters
     sql = """
-    WITH semantic_search AS (
+    WITH filtered_chunks AS (
+        SELECT id, document_id, chunk_index, content, metadata, embedding, content_tsvector,
+               org_id, user_id, is_public_to_org
+        FROM open_brain_chunks
+        WHERE org_id = %s AND (is_public_to_org = TRUE OR user_id = %s)
+    ),
+    semantic_search AS (
         SELECT id, document_id, chunk_index, content, metadata,
                row_number() OVER (ORDER BY embedding <-> %s::vector) AS rank
-        FROM open_brain_chunks
+        FROM filtered_chunks
         LIMIT 20
     ),
     keyword_search AS (
         SELECT id, document_id, chunk_index, content, metadata,
                row_number() OVER (ORDER BY ts_rank(content_tsvector, websearch_to_tsquery('english', %s)) DESC) AS rank
-        FROM open_brain_chunks
+        FROM filtered_chunks
         WHERE content_tsvector @@ websearch_to_tsquery('english', %s)
         LIMIT 20
     ),
@@ -70,27 +77,29 @@ def search_knowledge(query: str, limit: int = 5) -> str:
     try:
         with get_db_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(sql, (vector_repr, query, query, limit))
+                cur.execute(sql, (org_id, user_id, vector_repr, query, query, limit))
                 rows = cur.fetchall()
                 for row in rows:
                     doc_id, content, meta, score = row
+                    meta_str = json.dumps(meta) if meta else "{}"
                     results.append(
                         f"--- Document: {doc_id} (Score: {score:.3f}) ---\n"
                         f"{content}\n"
-                        f"Metadata: {json.dumps(meta)}\n"
+                        f"Metadata: {meta_str}\n"
                     )
     except Exception as e:
         return f"Database search failed: {str(e)}"
 
     if not results:
-        return "No relevant information found in the Open Brain."
+        return f"No relevant information found in the Open Brain for org '{org_id}' and user '{user_id}'."
     return "\n\n".join(results)
 
 @mcp.tool()
-def store_memory(document_id: str, content: str, metadata: dict = None) -> str:
+def store_memory(document_id: str, content: str, org_id: str, user_id: str, is_public_to_org: bool = True, metadata: dict = None) -> str:
     """
     Instructs the Brain to remember specific content or architectural decisions.
-    Generates a local embedding and persists it via pgvector.
+    Associates the memory with an org_id and user_id. 
+    If is_public_to_org is False, only the specific user can search it.
     """
     if metadata is None:
         metadata = {}
@@ -107,16 +116,36 @@ def store_memory(document_id: str, content: str, metadata: dict = None) -> str:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    INSERT INTO open_brain_chunks (document_id, chunk_index, content, embedding, metadata)
-                    VALUES (%s, 1, %s, %s::vector, %s)
+                    INSERT INTO open_brain_chunks (document_id, chunk_index, content, embedding, metadata, org_id, user_id, is_public_to_org)
+                    VALUES (%s, 1, %s, %s::vector, %s, %s, %s, %s)
                     """,
-                    (document_id, content, vector_repr, json.dumps(metadata))
+                    (document_id, content, vector_repr, json.dumps(metadata), org_id, user_id, is_public_to_org)
                 )
             conn.commit()
     except Exception as e:
         return f"Database insertion failed: {str(e)}"
         
-    return f"Successfully remembered content under document '{document_id}'."
+    return f"Successfully remembered content under document '{document_id}' for {user_id}@{org_id}."
 
 if __name__ == "__main__":
-    mcp.run(transport='sse', host='0.0.0.0', port=8080)
+    import uvicorn
+    import logging
+    from starlette.routing import Route
+
+    logger = logging.getLogger("mcp")
+    app = mcp.sse_app()
+    
+    messages_endpoint = None
+    for route in app.routes:
+        if getattr(route, "path", None) == "/messages" and "POST" in getattr(route, "methods", []):
+            messages_endpoint = route.endpoint
+            break
+            
+    if messages_endpoint:
+        app.routes.append(Route("/sse", endpoint=messages_endpoint, methods=["POST"]))
+        logger.info("Injected custom POST /sse route for LiteLLM compatibility.")
+    
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "8080"))
+    logger.info(f"Starting server on {host}:{port}")
+    uvicorn.run(app, host=host, port=port)

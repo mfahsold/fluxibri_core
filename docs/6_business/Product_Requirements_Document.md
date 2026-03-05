@@ -24,7 +24,7 @@ updated: 2026-03-05
 **The Self-Hosting Gap:** Building a production-grade AI stack (Kubernetes, Vector DB, Inference, VPN, Observability) requires expert knowledge and weeks of integration.
 **The Energy Crisis:** AI consumption is skyrocketing. Organizations need tools to align compute with green energy availability.
 
-**Fluxibri's Answer:** A pre-integrated, opinionated stack that combines the best Open Source tools (llama.cpp, Headscale, Warp-Core) into a cohesive platform manageable by a generalist IT admin.
+**Fluxibri's Answer:** A pre-integrated, opinionated stack that combines the best Open Source tools (llama.cpp, Headscale, Open Brain via FastMCP & pgvector) into a cohesive platform manageable by a generalist IT admin.
 
 ## 3. Core Architecture
 
@@ -52,9 +52,9 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
     *   **Modes:** User-selectable `Eco` (solar/battery preference) vs `Performance` (grid/unbounded) modes.
     *   **Carbon Awareness:** Workload placement bias towards low-carbon windows.
 
-5.  **Data & Storage (Shared State):**
+5.  **Multi-Tenant Memory & Storage (Open Brain):**
+    *   **Open Brain:** SOTA Python FastMCP + PostgreSQL (pgvector) architecture for Hybrid RAG (Reciprocal Rank Fusion). Provides full organizational multi-tenancy (org_id, user_id, public/private chunks) directly integrated into Open WebUI and LiteLLM.
     *   **Model Cache:** RWX shared `/models` artifact store (NFS) for "download once, run everywhere" efficiency.
-    *   **Operational Database:** PostgreSQL and SQLite MCP servers for structured data persistence.
 
 
 ## 4. Detailed Requirements & Research Context
@@ -113,7 +113,7 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 **Requirements:**
 
 - [x] **TUI Management:** Terminal-based dashboard for stack control and basic monitoring.
-- [x] **Prometheus/Grafana:** Pre-configured dashboards for llama.cpp, Warp-Core, and Hardware metrics.
+- [x] **Prometheus/Grafana:** Pre-configured dashboards for llama.cpp, Cluster Hardware, and basic pgvector metrics.
 - [ ] **Distributed Tracing:** OpenTelemetry integration to trace a request from CLI/Open WebUI → Gateway → Embedder → Vector DB → LLM.
 
 ## 5. Roadmap

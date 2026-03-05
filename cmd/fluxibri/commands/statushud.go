@@ -416,29 +416,6 @@ func (h *StatusHUD) contextSummary() string {
 	}
 	summary := fmt.Sprintf("ctx=%d/%d docs (%d tok/%d chars)",
 		h.retrievedDocCount, h.contextDocCount, h.contextTokens, h.contextChars)
-	if h.warpMode != "" {
-		summary += fmt.Sprintf(" warp=%s", h.warpMode)
-		if h.warpDetail != "" {
-			summary += fmt.Sprintf(" {%s}", h.warpDetail)
-		}
-		if h.warpRefinement > 0 {
-			summary += fmt.Sprintf(" refine=%d", h.warpRefinement)
-		}
-		if h.warpJoules > 0 {
-			summary += fmt.Sprintf(" energy=%.2fj", h.warpJoules)
-		}
-		if h.warpFallbackUsed {
-			summary += " fallback="
-			if h.warpFallbackChain != "" {
-				summary += h.warpFallbackChain
-			} else {
-				summary += "yes"
-			}
-			if h.warpFallbackReasons != "" {
-				summary += fmt.Sprintf(" {%s}", h.warpFallbackReasons)
-			}
-		}
-	}
 	return summary
 }
 

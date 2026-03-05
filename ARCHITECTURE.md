@@ -30,8 +30,7 @@ Fluxibri explicitly embraces a separated polyglot architecture to minimize techn
     All core cluster tooling, the `fluxibri` CLI, energy scheduling, device plugins, and system-level operators are written in Go. Go provides static binaries, millisecond startups, low RAM footprint, and is the undisputed native tongue of Kubernetes.
     *Location:* `cmd/`, `pkg/`, `internal/`
 *   **Python (AI, Data, & Open Brain Plane):** 
-    All data parsing, embedding generation, LLM interfacing, and complex Model Context Protocol (MCP) logic is written in Python. Python dominates the ML/AI ecosystem (`litellm`, `fastmcp`, `docling`). Forcing this logic into Go would require heavy boilerplate, unstable C-bindings, and massive technical debt. 
-    *Location:* `services/` (e.g., `services/open-brain/`)
+    All data parsing, embedding generation, RAG, and complex Model Context Protocol (MCP) logic is written in Python. SOTA Hybrid Multi-Tenant RAG is powered by PostgreSQL/pgvector connected via FastMCP (`mcp-open-brain`). Python dominates the ML/AI ecosystem (`litellm`, `fastmcp`, `docling`). Forcing this logic into Go would require heavy boilerplate, unstable C-bindings, and massive technical debt.
 
 These domains do not mix in code. They communicate exclusively over standard network boundaries (SSE, REST, JSON-RPC via stdio).
 

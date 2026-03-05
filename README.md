@@ -22,9 +22,10 @@ To maintain a **Single Source of Truth (DRY)** and follow the project's "red thr
 ## 🌍 Vision
 
 - **Sovereign AI**: Completely self-hosted, GDPR compliant.
+- **Eternal Memory (Open Brain)**: Built-in multi-tenant RAG via PostgreSQL/pgvector and Python FastMCP.
 - **Sustainable**: Carbon-aware scheduling with renewable energy tracking (Kepler).
 - **Efficient**: Distributed inference using `llama.cpp` (RPC).
-- **Unified Intelligence**: Seamlessly switch between local models and high-reasoning cloud models (Together AI) via the Claude CLI.
+- **Unified Intelligence**: Seamlessly switch between local models and high-reasoning cloud models (Together AI) via LiteLLM and Open WebUI.
 
 ## 🚀 Quick Start
 

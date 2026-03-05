@@ -390,9 +390,9 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
 1.  **Server-Side Injection (SSE Path)**:
     - **Core Server**: **LiteLLM** (Port 4000) acts as a centralized MCP client.
     - **Transport**: HTTP Server-Sent Events (SSE).
-    - **Behavior**: LiteLLM maintains persistent connections to servers like `mcp-memory`. It injects these tools into *every* model (Eco/Perf/Heavy/Cloud) automatically.
+    - **Behavior**: LiteLLM maintains persistent connections to servers like `mcp-open-brain`. It injects these tools into *every* model (Eco/Perf/Heavy/Cloud) automatically.
     - **Primary Goal**: Global "Eternal Memory", cross-agent knowledge, and shared resources.
-    - **Routing**: `Client -> LiteLLM -> mcp-memory (SSE)`.
+    - **Routing**: `Client -> LiteLLM -> mcp-open-brain (SSE)`.
 
 2.  **Direct Client Binding (stdio Path)**:
     - **Core Client**: High-performance agents (e.g., `claude-code`, VS Code Cline).
@@ -402,7 +402,7 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
     - **Routing**: `Agent -> kubectl exec -> mcp-pod (stdio)`.
 
 *Deployment Status (2026-01-28 - OPERATIONAL):*
- - ✅ **mcp-memory** (1/1 pod): 3 tools (`remember`, `recall`, `search_semantic`) via **SSE**.
+ - ✅ **mcp-open-brain** (1/1 pod): 3 tools (`remember`, `recall`, `search_semantic`) via **SSE**.
    - *Note:* Fixed `POST /sse` 405 error from LiteLLM by implementing a explicit POST handler at `/sse` in FastMCP.
  - ✅ **Unified Prompting**: SOTA 2026 system prompt in LiteLLM directs agents to use Eternal Memory efficiently.
  - ✅ **mcp-filesystem** (2/2 pods): 14 tools via **stdio**.

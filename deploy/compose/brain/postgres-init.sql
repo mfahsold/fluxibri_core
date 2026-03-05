@@ -31,6 +31,11 @@ CREATE TABLE IF NOT EXISTS open_brain_chunks (
     -- SOTA: BM25/Text search column
     content_tsvector tsvector GENERATED ALWAYS AS (to_tsvector('english', coalesce(content, ''))) STORED,
     
+    -- Multi-Tenancy (Org and User isolation)
+    org_id TEXT NOT NULL DEFAULT 'default_org',
+    user_id TEXT NOT NULL DEFAULT 'default_user',
+    is_public_to_org BOOLEAN NOT NULL DEFAULT TRUE,
+    
     -- SOTA: We use 1536 typically for e.g. OpenAI/Qwen high-dim models. 
     -- Alternatively vector(768) depending on the embedding model.
     embedding vector(1536),
@@ -46,6 +51,10 @@ CREATE INDEX ON open_brain_chunks USING hnsw (embedding vector_cosine_ops) WITH 
 
 -- Index for fast BM25 text search
 CREATE INDEX ON open_brain_chunks USING GIN (content_tsvector);
+
+-- Indexes for Multi-Tenancy
+CREATE INDEX ON open_brain_chunks (org_id);
+CREATE INDEX ON open_brain_chunks (user_id);
 
 -- Index on metadata to allow fast pre-filtering (e.g., matching document_id, type)
 CREATE INDEX ON open_brain_chunks USING GIN (metadata);

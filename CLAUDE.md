@@ -68,13 +68,13 @@ fluxibri hardware monitor
 
 ## Interaction Guidelines
 
-### Eternal Memory (Persistent Knowledge)
+### Open Brain (Hybrid Memory & RAG)
 
-This cluster uses a cross-repository, cross-node persistent memory server to maintain context on projects.
+This cluster uses a cross-repository, cross-node persistent memory server to maintain context on projects, powered by PostgreSQL/pgvector.
 
-- **Tools**: Use `mcp__fluxibri-memory__remember` to store architecture decisions.
-- **Discovery**: Use `mcp__fluxibri-memory__recall` or `mcp__fluxibri-memory__search_memories` at start of session to retrieve past insights for the current `repo_id`.
-- **Scope**: Always use the repository name (e.g., `fluxibri-core`) as `repo_id`.
+- **Tools**: Use `mcp__open-brain__store_memory` to store architecture decisions.
+- **Discovery**: Use `mcp__open-brain__search_knowledge` at start of session to retrieve past insights for the current project.
+- **Scope**: Memory is scoped by `org_id` and `user_id`. Use "Acme Corp" / your user for testing, or default developer scopes for core work.
 
 ### External Data & Search Rules
 
