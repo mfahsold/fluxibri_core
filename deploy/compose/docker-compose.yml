@@ -90,8 +90,8 @@ services:
       
       # CRITICAL FIX: Disable Ollama provider (prevents connection errors)
       # OpenWebUI tries to connect to Ollama by default on host.docker.internal:11434
-      # Setting to invalid URL prevents connection attempts and errors in logs
-      OLLAMA_BASE_URL: "http://disabled:11434"
+      # Setting to localhost with no service on port fails over immediately (< 100ms)
+      OLLAMA_BASE_URL: "http://localhost:11434"
       
       # Authentication
       WEBUI_AUTH: "true"
