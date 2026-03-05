@@ -1,0 +1,74 @@
+# Fluxibri Local Runtime - Lean Baseline
+# Minimal single-machine development stack
+# For full features, use K3s cluster mode (see docs/3_reference/Supported_Runtimes.md)
+
+version: '3.8'
+
+services:
+  # LiteLLM Proxy - Unified gateway for local inference
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: fluxibri-litellm-local
+    restart: unless-stopped
+    ports:
+      - "${LITELLM_PORT:-4000}:4000"
+    environment:
+      - LITELLM_MODE=PROD
+      - LITELLM_LOG=INFO
+      - DATABASE_URL=
+      - STORE_MODEL_IN_DB=false
+    volumes:
+      - ./litellm-config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # llama-box Server - Single CPU inference backend (Eco tier)
+  llama-box:
+    image: registry.registry.svc.cluster.local:5000/llama-box:latest
+    container_name: fluxibri-llama-box-local
+    restart: unless-stopped
+    ports:
+      - "${LLAMA_BOX_PORT:-8080}:8080"
+    environment:
+      - LLAMA_ARG_MODEL=/models/qwen2.5-0.5b-instruct-q8_0.gguf
+      - LLAMA_ARG_CTX_SIZE=2048
+      - LLAMA_ARG_N_GPU_LAYERS=0
+      - LLAMA_ARG_HOST=0.0.0.0
+      - LLAMA_ARG_PORT=8080
+    volumes:
+      - ${MODELS_PATH:-./models}:/models:ro
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+networks:
+  fluxibri-local:
+    driver: bridge
+
+# ==============================================================================
+# Lean Baseline - What's Included
+# ==============================================================================
+# ✅ LiteLLM Proxy (unified gateway)
+# ✅ llama-box Server (single CPU backend, Eco tier)
+#
+# For full features, deploy to K3s cluster:
+# - Multi-tier inference (Eco/Performance/Distributed)
+# - MCP Memory (Eternal Memory, SSE transport)
+# - MCP Search (SearXNG)
+# - Observability (Prometheus, Grafana, Kepler)
+# - Heavy apps (Open WebUI, n8n, ComfyUI)
+#
+# See: docs/3_reference/Supported_Runtimes.md
+# ==============================================================================

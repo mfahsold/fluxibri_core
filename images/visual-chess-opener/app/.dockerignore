@@ -1,0 +1,8 @@
+node_modules
+web-build
+.git
+.gitignore
+.expo
+.expo-shared
+npm-debug.log
+yarn.lock

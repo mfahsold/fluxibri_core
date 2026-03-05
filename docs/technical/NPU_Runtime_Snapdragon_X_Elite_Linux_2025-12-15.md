@@ -1,8 +1,22 @@
 ---
 title: "Snapdragon X Elite NPU Runtime on Linux (Status)"
 summary: "What is realistically available on Ubuntu ARM64 today, and where a usable NPU runtime would come from"
-updated: 2025-12-15
+updated: 2026-03-05
 ---
+
+## Field verification (2026-03-05)
+
+End-to-end recheck on `codeai-ThinkPad-T14s-Gen-6` succeeded after fixing the offline USB installer bug where `.deb` filenames were passed to `apt` without `./` prefix.
+
+- **Installer fix:** `INSTALL_OFFLINE_X1E.sh` now passes local files as `./<file>.deb`, avoiding package-name resolution errors.
+- **Kernel verified:** `6.19.0-10-qcom-x1e`
+- **Firmware/package status:** X1E firmware path (`qcom/x1e80100/LENOVO/21N1`) present; verification script completed successfully.
+- **ONNX Runtime providers (system Python):** `DnnlExecutionProvider`, `XnnpackExecutionProvider`, `CPUExecutionProvider`
+
+Conclusion:
+
+- **GPU inference:** usable/functional on this laptop (Adreno stack operational for Fluxibri worker role).
+- **NPU inference (ORT QNN EP):** not yet available in this Linux setup; DSP/FastRPC plumbing exists, but QNN EP is still missing.
 
 ## Goal
 

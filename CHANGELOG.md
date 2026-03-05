@@ -14,6 +14,38 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+### Added
+
+- **Dual-Runtime Support**: Restored and validated Docker Compose local runtime alongside K3s cluster mode
+  - New Lean Local Baseline: LiteLLM proxy + single llama.cpp backend (CPU-only Eco tier)
+  - Complete compose stack: `deploy/compose/docker-compose.yml`, `litellm-config.yaml`, `.env`
+  - Runtime Policy Documentation: `docs/3_reference/Supported_Runtimes.md` (Single Source of Truth)
+  - Stack Profiles: Base services vs Optional heavy apps separation (`deploy/k3s/apps/base/`, `deploy/k3s/apps/optional/`)
+- **Security Hardening**: Secret management templates and generation scripts
+  - Template files: `n8n-config.yaml.template`, `searxng.yaml.template.README`
+  - Secret generation: `scripts/ops/generate-secrets-from-templates.sh`
+  - Documentation: `deploy/k3s/apps/SECRETS_MANAGEMENT.md`
+- **Anti-Addition-Bias Philosophy**: Integrated cognitive discipline based on Klotz et al. (Nature 2021) research into AGENTS.md persona
+  - Active subtraction mindset: "Before adding, explicitly consider what can be removed"
+  - Deletion audits, burden of proof for new features, aggressive archival
+
+### Changed
+
+- **Configuration Cleanup**: Curated `.env.example` from 1409 lines to ~100 lines
+  - Removed legacy variables: Exo, KubeAI, Ollama, Petals, llm-d, Redis orchestration
+  - Archived bloated version: `.env.example.legacy-2026-03-05`
+- **Documentation DRY**: Collapsed duplicate `docs/DEVELOPER_QUICKSTART.md` (archived to `docs/7_archive/`)
+  - Single canonical location: Repository root `DEVELOPER_QUICKSTART.md`
+- **Kustomize Structure**: Separated base and optional applications for selective deployment
+  - Base: `shared-storage`, `search` (SearXNG)
+  - Optional: `open-webui`, `n8n`, `comfyui`, `montage-ai`, `visual-chess-opener`
+  - Legacy all-in-one deployment soft-deprecated with warning banner
+
+### Fixed
+
+- **Broken Docker Compose References**: Restored missing `deploy/compose/docker-compose.yml` that broke CLI commands in `cmd/fluxibri/commands/common.go`
+- **Runtime Matrix Documentation**: Added canonical runtime support documentation preventing future drift (`docs/3_reference/Supported_Runtimes.md` linked from `AGENTS.md`)
+
 ### Removed
 
 - `claude-router` Nginx proxy (K8s Deployment/Service/Ingress in `fluxibri-apps`)
@@ -21,22 +53,24 @@ All notable changes to this project will be documented in this file.
 - `scripts/ops/claude-cluster.sh` wrapper script (Home Isolation pattern)
 - `fluxibri-apps` namespace
 
-### Added
+### Added (Previous)
 
 - `scripts/ops/harmonize-claude.sh` — lean node sync for `claude-local` alias + MCP settings
 
-### Changed
+### Changed (Previous)
 
 - Claude CLI local inference: `claude-cluster` alias → `claude-local` (native `ANTHROPIC_BASE_URL`)
 - MCP config: cluster ConfigMap pull → `~/.claude/settings.json` (synced by harmonize script)
 - `CLAUDE.md`, `AGENTS.md`, `docs/3_reference/Service_Endpoints.md` updated to reflect new pattern
 - Archived `docs/2_how-to/dev/Claude_Cluster_Guide.md`
 
-### Fixed
+### Fixed (Previous)
 
 - **Visual Chess Opener Deployment**: Use the NodePort registry endpoint configured in k3s (`192.168.1.12:30500`) to prevent `ErrImagePull` due to HTTPS-to-HTTP registry mismatches.
 - **Visual Chess Opener Runtime**: Ensure nginx cache/runtime directories are writable for the non-root container user to stop CrashLoopBackOff.
 - **Docs**: Added NodePort fallback command for Visual Chess Opener in the Service Endpoints reference.
+- **Snapdragon X1E Offline Install Validation**: Documented final E2E verification after fixing `.deb` local-file handling (`./` prefix) in offline installer flow; kernel `6.19.0-10-qcom-x1e` and firmware checks pass, GPU inference remains usable, NPU/QNN EP on Linux remains pending.
+
 
 ## [2.5.2] - 2026-02-07 — Inference Stability & Resource Optimization
 

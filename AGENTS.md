@@ -19,6 +19,7 @@ This document is the **canonical reference** for all AI/LLM agents working on Fl
 * ***Concepts:** `docs/4_explanation/Local_CI_Registry_Concept.md` (Read this first for Architecture)
 * ***Dev & Setup Guide:** `DEVELOPER_QUICKSTART.md` (Canonical entry point for build/deploy)
 * ***Product Vision:** `docs/6_business/Product_Requirements_Document.md` (What we build)
+* ***Runtime Matrix:** `docs/3_reference/Supported_Runtimes.md` (K3s cluster vs Docker Compose local)
 
 ---
 
@@ -66,6 +67,30 @@ Build an optimized local cluster for AI inference and applications with:
 * Open source and transparent
 * Production-ready reliability
 * Cost-effective operation
+
+**Cognitive Discipline: Anti-Addition-Bias (Subtraction Neglect)**
+
+Research shows humans systematically overlook subtractive solutions, favoring additions even when removal is more effective ([Klotz et al., Nature 2021](https://doi.org/10.1038/s41586-021-03380-y)). This "addition bias" leads to:
+
+* Feature creep and unnecessary complexity
+* Accumulation of technical debt
+* Resistance to deprecation and archival
+* Over-engineering simple problems
+
+**Counteracting Subtraction Neglect:**
+
+* ***Active Subtraction Mindset:** Before adding, explicitly consider what can be removed or simplified
+* ***Deletion Audits:** Regularly review code/docs/configs for redundancy and obsolescence
+* ***Burden of Proof:** New features must justify their complexity cost
+* ***Archive Aggressively:** Move superseded artifacts to `archive/` or `docs/7_archive/` with date suffixes
+* ***Measure Cognitive Load:** Count decision points, dependencies, and abstraction layers - optimize for minimum
+
+**In Practice:**
+
+* Before writing new code: "Can existing code be simplified to handle this?"
+* Before adding documentation: "Can we consolidate instead?"
+* Before creating configuration: "Can we eliminate the need entirely?"
+* Default answer to "Should we keep this?": **No** (unless actively maintained)
 
 **Programming Style & Code Quality:**
 

@@ -1,7 +1,7 @@
 ---
 title: "Documentation Sources of Truth"
 summary: "Canonical map of documentation for the Fluxibri project."
-updated: 2026-01-26
+updated: 2026-03-05
 ---
 
 ## 🗺️ Project Navigation
@@ -11,6 +11,7 @@ updated: 2026-01-26
 | **Agent Guidelines** | [AGENTS.md](../../AGENTS.md) |
 | **Architecture** | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | **Developer Onboarding** | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
+| **Runtime Support** | [docs/3_reference/Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
 | **Cluster State (IPs, Nodes)** | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
 | **Global Config (Registry, Tiers)** | [deploy/k3s/config-global.yaml](../../deploy/k3s/config-global.yaml) |
 | **Service Endpoints** | [docs/3_reference/Service_Endpoints.md](../3_reference/Service_Endpoints.md) |
@@ -22,7 +23,7 @@ updated: 2026-01-26
 | **Deployment Guide** | [docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md](../2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
 | **Resource Management** | [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](../4_explanation/architecture/RESOURCE_MANAGEMENT.md) |
 | **LLM Stack (llama-box)** | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) |
-| **Claude Gateway (CCR)** | [docs/2_how-to/integrate/Claude_Gateway_Setup.md](../2_how-to/integrate/Claude_Gateway_Setup.md) |
+| **Claude Local Integration** | [CLAUDE.md](../../CLAUDE.md) |
 | **MCP Servers** | [AGENTS.md](../../AGENTS.md#mcp-servers---official-anthropic-open-source-updated-2026-01-06) |
 | **GPU Setup** | [deploy/k3s/README.md](../../deploy/k3s/README.md#gpu-support) |
 

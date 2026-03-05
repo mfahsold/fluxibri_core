@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed, energy-aware AI infrastructure.
-updated: 2026-02-11
+updated: 2026-03-05
 ---
 
 ## 1. Executive Summary
@@ -12,10 +12,11 @@ updated: 2026-02-11
 
 **Core Value Proposition:**
 
-1. **Sovereignty:** 100% self-hosted runtime by default; mesh networking via Tailscale initially (Headscale as an optional self-hosted control plane); Open WebUI as primary UX, n8n for automation, ComfyUI for multimodal.
+1. **Sovereignty:** 100% self-hosted runtime by default; mesh networking via Netbird; Open WebUI as primary UX, n8n for automation, ComfyUI for multimodal.
 2. **Sustainability:** Energy-aware scheduling that prefers renewable power and adapts to node join/leave.
-3. **Simplicity:** "Git clone to RAG" in <15 minutes via TUI and automated K3s setup.
-4. **Efficiency:** Shared, cluster-wide model cache so large artifacts are downloaded once and reused everywhere; dynamic model availability based on hardware presence.
+3. **Simplicity:** "Git clone to inference" in <15 minutes for local mode, cluster deployment via unified CLI.
+4. **Efficiency:** Shared, cluster-wide model cache; Anti-Addition-Bias design principle (minimal defaults, explicit opt-in for heavy services).
+5. **Flexibility:** Dual-runtime support - K3s cluster (primary) for production, Docker Compose (lean baseline) for development.
 
 ## 2. Problem Statement & Market Context
 
@@ -29,10 +30,11 @@ updated: 2026-02-11
 
 The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architecture:
 
-1.  **Compute & Inference (llama-box + CCR + LiteLLM):**
+1.  **Compute & Inference (llama-box + LiteLLM):**
     *   **Distributed Inference:** `llama.cpp` (RPC) engine pooling consumer devices (AMD64/ARM64) into a unified cluster.
-    *   **Dual Routing:** **LiteLLM** handles internal request routing and MCP tool injection (SSE) for "Eternal Memory". **Claude Code Router (CCR)** provides a unified gateway for the official Claude CLI to access local tiers (Eco/Performance) and cloud models (Thinking).
-    *   **Tiered Resources:** Distinct service tiers (`eco` 0.5B, `perf` 2B-VL vision, `distributed` 32B+, `cloud`) optimized for energy vs. capability.
+    *   **Unified Gateway:** **LiteLLM** handles request routing, MCP tool injection (SSE) for "Eternal Memory", and Anthropic-compatible API.
+    *   **Tiered Resources:** Distinct service tiers (`eco` 0.5B, `perf` 2B-VL vision, `distributed` 32B+) optimized for energy vs. capability.
+    *   **Dual-Runtime:** K3s cluster (primary, full features) + Docker Compose (lean baseline, development only).
 
 2.  **Agency & Context (MCP Ecosystem):**
     *   **Model Context Protocol (MCP):** Full implementation of Anthropic's open standard.
@@ -64,7 +66,7 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 **Requirements:**
 
 - [x] **llama-box Cluster:** Distributed inference engine pooling all available VRAM/RAM across the cluster.
-- [x] **Claude CLI Gateway (CCR):** Unified entry point for the Claude CLI to access local and cloud models im wechsel.
+- [x] **Claude CLI Local Integration:** Native `claude-local` alias using ANTHROPIC_BASE_URL for seamless local/cloud switching.
 - [x] **Shared Model Cache:** Cluster-wide shared storage for heavy model artifacts (e.g. GGUF) so models are fetched once and reused.
 - [ ] **Dynamic Partitioning:** llama-box automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
 - [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1) running on the distributed cluster.
@@ -116,13 +118,16 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 
 ## 5. Roadmap
 
-### Phase 1: Foundation (Completed - Jan 2026)
+### Phase 1: Foundation (Completed - Mar 2026)
 *Goal: Stable, Sovereign, Distributed.*
 
 - [x] **K3s Cluster:** 8-node heterogeneous cluster (AMD64 + ARM64).
 - [x] **Distributed Inference:** `llama.cpp` RPC replacing KubeAI/EXO.
-- [x] **MCP Ecosystem:** Full implementation of Filesystem, Search, Git, and Memory servers.
+- [x] **MCP Ecosystem:** Full implementation of Filesystem, Search, Git, and Memory servers (dual-path: stdio + SSE).
 - [x] **Unified CLI:** `fluxibri` Go binary for cluster management.
+- [x] **Dual-Runtime Support:** Docker Compose lean baseline for local development alongside K3s production mode.
+- [x] **Anti-Addition-Bias:** Base/Optional service separation, curated configuration, secret externalization.
+- [x] **Claude CLI Integration:** Native `claude-local` alias for local inference without proxy complexity.
 
 ### Phase 2: Operational Intelligence (Current - Q1 2026)
 *Goal: Autonomous, Energy-Aware, Production-Ready.*
@@ -145,16 +150,26 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 
 | Metric            | Target                                      |
 | :---------------- | :------------------------------------------ |
-| **Setup Time**    | < 15 min (Git clone to RAG)                 |
+| **Setup Time**    | < 5 min (Local Compose), < 15 min (Cluster) |
 | **Sovereignty**   | 0 External Runtime Dependencies             |
 | **Latency (P95)** | < 500ms (Retrieval), < 20ms/tok (Inference) |
 | **Energy**        | > 50% Solar Self-Consumption for Batch Jobs |
 | **Reliability**   | 99.9% Uptime for API Gateway                |
 
-## 7. Anti-Goals (What we are NOT)
+## 7. Design Principles
+
+**Anti-Addition-Bias (Klotz et al., Nature 2021):**
+Systematic preference for simplification over addition. Default to minimal baselines, explicit opt-in for heavy features.
+
+**Examples:**
+- Local mode: LiteLLM + 1 backend (not full cluster replication)
+- Cluster apps: Base (storage, search) vs Optional (webui, n8n, comfyui)
+- Configuration: 100-line `.env` (not 1400+ legacy variables)
+
+## 8. Anti-Goals (What we are NOT)
 
 - ❌ **Not a SaaS Wrapper:** We don't just wrap OpenAI APIs. We run models locally.
-- ❌ **Not a Cloud Hybrid:** We don't burst to AWS/Azure. We stay on your hardware.
+- ❌ **Not Feature-Complete Locally:** Local mode is intentionally minimal - use cluster for full capabilities.
 - ❌ **Not a General Purpose K8s Distro:** We are hyper-optimized for AI workloads.
 
 ---

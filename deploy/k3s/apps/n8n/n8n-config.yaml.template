@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: n8n-config
+  namespace: llama-box-system
+data:
+  N8N_HOST: "n8n.fluxibri.lan"
+  N8N_PORT: "5678"
+  N8N_PROTOCOL: "https"
+  N8N_BASIC_AUTH_ACTIVE: "true"
+  DB_TYPE: "postgresdb"
+  DB_POSTGRESDB_HOST: "postgres-n8n"
+  DB_POSTGRESDB_PORT: "5432"
+  DB_POSTGRESDB_DATABASE: "n8n"
+  DB_POSTGRESDB_USER: "n8n"
+  WEBHOOK_URL: "https://n8n.fluxibri.lan/"
+  N8N_METRICS: "true"
+  N8N_BINARY_DATA_MODE: "s3"
+  N8N_AWS_S3_ENDPOINT: "http://minio.llama-box-system.svc.cluster.local:9000"
+  N8N_AWS_S3_BUCKET: "automation-binaries"
+  
+  # AI Service Configuration (llama-box)
+  OPENAI_BASE_URL: "http://llama-box-api.llama-box-system.svc.cluster.local:8080/v1"
+  # Note: n8n usually configures credentials in the UI, but this env var 
+  # can be used by custom nodes or HTTP requests.
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: n8n-secret
+  namespace: llama-box-system
+type: Opaque
+stringData:
+  N8N_BASIC_AUTH_USER: "admin"
+  # ⚠️ SECURITY: Replace placeholders with actual secrets
+  # Generate random secrets with: openssl rand -base64 32
+  N8N_BASIC_AUTH_PASSWORD: "__N8N_BASIC_AUTH_PASSWORD__"
+  N8N_ENCRYPTION_KEY: "__N8N_ENCRYPTION_KEY__"
+  DB_POSTGRESDB_PASSWORD: "__DB_POSTGRESDB_PASSWORD__"
+  N8N_AWS_ACCESS_KEY_ID: "minioadmin"
+  N8N_AWS_SECRET_ACCESS_KEY: "__N8N_AWS_SECRET_ACCESS_KEY__"

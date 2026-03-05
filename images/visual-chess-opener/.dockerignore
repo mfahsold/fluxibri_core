@@ -1,0 +1,8 @@
+app/node_modules
+app/web-build
+app/.expo
+app/.expo-shared
+app/.git
+app/.DS_Store
+app/npm-debug.log
+app/yarn.lock

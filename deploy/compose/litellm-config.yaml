@@ -1,0 +1,46 @@
+# LiteLLM Configuration for Local Development
+# Minimal routing to single llama-box backend
+# For multi-tier routing, use cluster LiteLLM config
+
+model_list:
+  # Eco tier - Single CPU backend (local only)
+  - model_name: eco
+    litellm_params:
+      model: openai/qwen2.5-0.5b-instruct-q8_0
+      api_base: http://llama-box:8080/v1
+      api_key: sk-no-key-required
+      
+  # Alias: route "eco" model ID to same backend
+  - model_name: qwen2.5-0.5b
+    litellm_params:
+      model: openai/qwen2.5-0.5b-instruct-q8_0
+      api_base: http://llama-box:8080/v1
+      api_key: sk-no-key-required
+
+# Router configuration
+router_settings:
+  enable_pre_call_checks: true
+  num_retries: 2
+  retry_after: 3
+  
+# Logging
+litellm_settings:
+  success_callback: ["langfuse"]
+  failure_callback: ["langfuse"]
+  set_verbose: false
+  json_logs: true
+  
+general_settings:
+  master_key: sk-no-key-required
+  database_url: null
+  
+# ==============================================================================
+# Local Development Notes
+# ==============================================================================
+# - Only "eco" tier available (single CPU backend)
+# - For "perf" and "heavy" tiers, use cluster mode
+# - No MCP Memory integration (use cluster for SSE transport)
+# - No multi-model routing (use cluster for distributed RPC)
+#
+# Cluster config: deploy/k3s/llama-box/litellm.yaml
+# ==============================================================================
