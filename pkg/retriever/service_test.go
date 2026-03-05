@@ -16,8 +16,6 @@ import (
 	dto "github.com/prometheus/client_model/go"
 	"github.com/spf13/viper"
 
-	redisearch "github.com/RediSearch/redisearch-go/redisearch"
-	"github.com/gomodule/redigo/redis"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -52,12 +50,29 @@ func (m *mockConn) Send(string, ...any) error { return nil }
 func (m *mockConn) Flush() error              { return nil }
 func (m *mockConn) Receive() (any, error)     { return nil, nil }
 
-func newTestService(reply any, err error) (*Service, *mockConn) {
-	mc := &mockConn{reply: reply, err: err}
-	pool := &redis.Pool{Dial: func() (redis.Conn, error) { return mc, nil }}
-	client := redisearch.NewClientFromPool(pool, "idx")
-	backend := &redisBackend{client: client}
-	return &Service{backends: []Backend{backend}}, mc
+// mockBackend is a test mock for Backend interface (RediSearch backend removed 2026-03-05)
+type mockBackend struct {
+	searchResults []*pb.Document
+	searchErr     error
+}
+
+func (m *mockBackend) Search(_ context.Context, _ string, topK int) (*SearchResult, error) {
+	if m.searchErr != nil {
+		return nil, m.searchErr
+	}
+	if topK > 0 && len(m.searchResults) > topK {
+		return &SearchResult{Documents: m.searchResults[:topK]}, nil
+	}
+	return &SearchResult{Documents: m.searchResults}, nil
+}
+
+func (m *mockBackend) Name() string {
+	return "mock"
+}
+
+func newTestService(docs []*pb.Document, err error) *Service {
+	backend := &mockBackend{searchResults: docs, searchErr: err}
+	return &Service{backends: []Backend{backend}}
 }
 
 func TestRetrieveDefaultTopK(t *testing.T) {
@@ -66,24 +81,20 @@ func TestRetrieveDefaultTopK(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup test service")
-	svc, conn := newTestService([]any{int64(0)}, nil)
+	svc := newTestService(nil, nil)
 	logger.SectionEnd("Setup test service")
 
 	logger.SectionStart("Test retrieve with default topK")
-	_, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi"})
+	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi"})
 	testutil.AssertNoError(t, err, "retrieve should not error")
+	testutil.AssertNotNil(t, resp, "response should not be nil")
 	logger.SectionEnd("Test retrieve with default topK")
 
-	logger.SectionStart("Verify Redis command")
-	testutil.AssertEqual(t, "FT.SEARCH", conn.cmd, "expected FT.SEARCH command")
-	testutil.AssertTrue(t, len(conn.args) >= 5, "expected args length >=5")
-	testutil.AssertEqual(t, "LIMIT", conn.args[2], "expected LIMIT keyword")
-	testutil.AssertEqual(t, 0, conn.args[3], "expected LIMIT offset 0")
-	testutil.AssertEqual(t, 5, conn.args[4], "expected LIMIT count 5")
-	logger.Metric("command", conn.cmd, "redis_command")
-	logger.Metric("args_count", len(conn.args), "arguments")
+	logger.SectionStart("Verify Service behavior")
+	testutil.AssertEqual(t, 0, len(resp.GetResults()), "expected 0 results for nil backend data")
+	logger.Metric("results_count", len(resp.GetResults()), "documents")
 	logger.Success("Default topK retrieval working correctly")
-	logger.SectionEnd("Verify Redis command")
+	logger.SectionEnd("Verify Service behavior")
 }
 
 func TestRetrieveMapsDocuments(t *testing.T) {
@@ -92,37 +103,34 @@ func TestRetrieveMapsDocuments(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Setup test data and service")
-	reply := []any{
-		int64(1),
-		[]byte("d1"),
-		[]any{
-			[]byte("text"), []byte("hello"),
-			[]byte("title"), []byte("doc"),
-		},
+	doc := &pb.Document{
+		DocId:    "d1",
+		Content:  "hello",
+		Metadata: `{"text":"hello","title":"doc"}`,
 	}
 	metrics.RetrieverSuccesses.Reset()
-	svc, _ := newTestService(reply, nil)
+	svc := newTestService([]*pb.Document{doc}, nil)
 	logger.SectionEnd("Setup test data and service")
 
 	logger.SectionStart("Test document retrieval and mapping")
 	resp, err := svc.Retrieve(context.Background(), &pb.RetrievalRequest{QueryText: "hi", TopK: 1})
 	testutil.AssertNoError(t, err, "retrieve should not error")
 	testutil.AssertEqual(t, 1, len(resp.GetResults()), "expected 1 result")
-	doc := resp.GetResults()[0]
-	testutil.AssertEqual(t, "d1", doc.GetDocId(), "document ID should match")
-	testutil.AssertEqual(t, "hello", doc.GetContent(), "document content should match")
+	resultDoc := resp.GetResults()[0]
+	testutil.AssertEqual(t, "d1", resultDoc.GetDocId(), "document ID should match")
+	testutil.AssertEqual(t, "hello", resultDoc.GetContent(), "document content should match")
 	logger.SectionEnd("Test document retrieval and mapping")
 
 	logger.SectionStart("Verify metadata parsing")
 	var meta map[string]any
-	err = json.Unmarshal([]byte(doc.GetMetadata()), &meta)
+	err = json.Unmarshal([]byte(resultDoc.GetMetadata()), &meta)
 	testutil.AssertNoError(t, err, "metadata should unmarshal correctly")
 	testutil.AssertEqual(t, "hello", meta["text"], "text metadata should match")
 	testutil.AssertEqual(t, "doc", meta["title"], "title metadata should match")
 	logger.SectionEnd("Verify metadata parsing")
 
 	logger.SectionStart("Verify metrics")
-	successMetric := promtestutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("redissearch"))
+	successMetric := promtestutil.ToFloat64(metrics.RetrieverSuccesses.WithLabelValues("mock"))
 	testutil.AssertEqual(t, 1.0, successMetric, "success metric should be 1")
 	logger.Metric("results_count", len(resp.GetResults()), "documents")
 	logger.Metric("success_metric", successMetric, "metric_value")
@@ -141,7 +149,7 @@ func TestRetrieveZeroResultsIncrementsMetric(t *testing.T) {
 	logger.SectionEnd("Reset metrics")
 
 	logger.SectionStart("Create test service")
-	svc, _ := newTestService([]any{int64(0)}, nil)
+	svc := newTestService(nil, nil)
 	logger.SectionEnd("Create test service")
 
 	logger.SectionStart("Retrieve with zero results")
@@ -151,14 +159,14 @@ func TestRetrieveZeroResultsIncrementsMetric(t *testing.T) {
 	logger.SectionEnd("Retrieve with zero results")
 
 	logger.SectionStart("Verify zero-hit metric")
-	zeroHitsMetric := promtestutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("redissearch"))
+	zeroHitsMetric := promtestutil.ToFloat64(metrics.RetrieverZeroHits.WithLabelValues("mock"))
 	testutil.AssertEqual(t, 1.0, zeroHitsMetric, "zero-hit metric should be 1")
 	logger.Metric("zero_hits_metric", zeroHitsMetric, "count")
 	logger.SectionEnd("Verify zero-hit metric")
 
 	logger.SectionStart("Verify latency histogram")
 	metric := &dto.Metric{}
-	obs := metrics.RetrieverLatencySeconds.WithLabelValues("redissearch")
+	obs := metrics.RetrieverLatencySeconds.WithLabelValues("mock")
 	hist, ok := obs.(prometheus.Metric)
 	testutil.AssertTrue(t, ok, "latency observer should implement prometheus.Metric")
 	err = hist.Write(metric)
@@ -176,7 +184,7 @@ func TestRetrieveSearchError(t *testing.T) {
 	defer func() { logger.Summary(); perf.Report() }()
 
 	logger.SectionStart("Create test service with error")
-	svc, _ := newTestService(nil, errors.New("boom"))
+	svc := newTestService(nil, errors.New("boom"))
 	logger.SectionEnd("Create test service with error")
 
 	logger.SectionStart("Attempt retrieve with error")

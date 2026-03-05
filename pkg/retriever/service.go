@@ -78,9 +78,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/RediSearch/redisearch-go/redisearch"
 	json "github.com/goccy/go-json"
 
-	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -135,56 +135,12 @@ const (
 var (
 	warpBackendFactory    = newWarpBackend
 	memvidBackendFactory  = newMemvidBackend
-	redisBackendFactory   = newRedisBackend
 	qdrantBackendFactory  = newQdrantBackend
 	lancedbBackendFactory = newLanceDBBackend
 )
 
 // NewService creates a retriever using environment variables.
-// REDIS_RS_HOST/PORT override REDIS_HOST/PORT.
-// RS_INDEX_NAME sets the RediSearch index name (default "emb_idx").
-// redisBackend implements Backend using RediSearch.
-type redisBackend struct{ client *redisearch.Client }
-
-func newRedisBackend() Backend {
-	host := viper.GetString("REDIS_RS_HOST")
-	if host == "" {
-		host = viper.GetString("REDIS_HOST")
-		if host == "" {
-			host = "localhost"
-		}
-	}
-	port := viper.GetString("REDIS_RS_PORT")
-	if port == "" {
-		port = viper.GetString("REDIS_PORT")
-		if port == "" {
-			port = "6379"
-		}
-	}
-	idxName := viper.GetString("RS_INDEX_NAME")
-	if idxName == "" {
-		idxName = "emb_idx"
-	}
-	addr := host + ":" + port
-	return &redisBackend{client: redisearch.NewClient(addr, idxName)}
-}
-
-func (b *redisBackend) Search(_ context.Context, query string, topK int) (*SearchResult, error) {
-	q := redisearch.NewQuery(query).Limit(0, topK)
-	docs, _, err := b.client.Search(q)
-	if err != nil {
-		return nil, err
-	}
-	res := make([]*pb.Document, 0, len(docs))
-	for _, d := range docs {
-		text, _ := d.Properties["text"].(string)
-		meta, _ := json.Marshal(d.Properties)
-		res = append(res, &pb.Document{DocId: d.Id, Content: text, Metadata: string(meta)})
-	}
-	return &SearchResult{Documents: res}, nil
-}
-
-func (b *redisBackend) Name() string { return "redissearch" }
+// DEPRECATED: RediSearch backend removed (2026-03-05) - use LanceDB, Memvid, or Warp-Core instead
 
 // memvidBackend wraps the Go memvid store.
 type memvidBackend struct{ store *memvid.Store }
@@ -610,25 +566,19 @@ func selectBackends() []Backend {
 
 	// Respect explicit backend preference first
 	switch pref {
-	case "redissearch", "redis", "redis_only":
-		// Explicit Redis preference - use only Redis
-		candidates = []func() Backend{redisBackendFactory}
 	case "memvid":
-		// Explicit Memvid preference - try memvid, fallback to redis
-		candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
+		// Explicit Memvid preference - try memvid, fallback to lancedb, then warp
+		candidates = []func() Backend{memvidBackendFactory, lancedbBackendFactory, warpBackendFactory}
 	case "warp", "warp_core":
-		// Explicit Warp-Core preference - try warp, fallback to memvid, then redis
-		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
+		// Explicit Warp-Core preference - try warp, fallback to lancedb, then memvid
+		candidates = []func() Backend{warpBackendFactory, lancedbBackendFactory, memvidBackendFactory}
 	case "lancedb":
-		// Explicit LanceDB preference (v2 stack) - try lancedb, fallback to memvid, then redis
-		candidates = []func() Backend{lancedbBackendFactory, memvidBackendFactory, redisBackendFactory}
-	case "disable_warp", "no_warp":
-		// Warp-Core explicitly disabled - use legacy backends only
-		candidates = []func() Backend{memvidBackendFactory, redisBackendFactory}
+		// Explicit LanceDB preference (v2 stack) - try lancedb, fallback to warp, then memvid
+		candidates = []func() Backend{lancedbBackendFactory, warpBackendFactory, memvidBackendFactory}
 	default:
 		// Default: LanceDB is the new v2 stack default, with fallbacks to legacy backends
 		// Note: Change this to lancedbBackendFactory once LanceDB is stable
-		candidates = []func() Backend{warpBackendFactory, memvidBackendFactory, redisBackendFactory}
+		candidates = []func() Backend{warpBackendFactory, lancedbBackendFactory, memvidBackendFactory}
 	}
 
 	var backends []Backend
@@ -652,12 +602,6 @@ func selectBackends() []Backend {
 			continue
 		}
 		backends = append(backends, backend)
-	}
-
-	if len(backends) == 0 {
-		if backend := redisBackendFactory(); backend != nil {
-			backends = append(backends, backend)
-		}
 	}
 
 	return backends
