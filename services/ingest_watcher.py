@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 """
-INGEST WATCHER: Auto-ingest documents from OpenWebUI uploads
+INGEST WATCHER: Auto-ingest documents from OpenWebUI uploads → MCP Open Brain
 
-DRY/KISS Principle:
+ARCHITECTURE (March 2026 - Option 3: Hybrid Unified Knowledge):
 - Watch a directory for new files
-- Auto-chunk & embed them
-- Insert into PostgreSQL
+- Auto-chunk & embed them  
+- Store in mcp-open-brain (single source of truth)
 - Zero user interaction (other than upload button)
+
+Single Source of Truth:
+- mcp-open-brain is the ONLY knowledge store (DRY principle)
+- Used by: OpenWebUI, Claude CLI, GitHub Copilot, all MCP clients
+- Not pgvector (pgvector RAG in OpenWebUI is disabled)
 
 Usage:
   python3 ingest_watcher.py
   
 Environment Variables:
   UPLOAD_DIR - Directory to watch (default: /app/uploads)
-  POSTGRES_URL - PostgreSQL connection (default: localhost)
   LITELLM_URL - LiteLLM endpoint (default: localhost:4000)
+  MCP_BRAIN_URL - mcp-open-brain HTTP endpoint (default: localhost:8080)
   EMBEDDING_MODEL - Model to use for embeddings
+  ORG_ID - Organization context (default: default_org)
 """
 
 import os
@@ -24,14 +30,9 @@ import time
 import json
 import logging
 import sqlite3
-import hashlib
 from pathlib import Path
 from datetime import datetime
-import psycopg2
-from psycopg2.pool import SimpleConnectionPool
 import requests
-from litellm import embedding as litellm_embedding
-from contextlib import contextmanager
 
 # Configure logging
 logging.basicConfig(
@@ -40,80 +41,52 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ingest_watcher")
 
-# Configuration
+# ============================================================================
+# CONFIGURATION - MARCH 2026: MCP-CENTRIC KNOWLEDGE STORE
+# ============================================================================
+
+# File paths
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
-POSTGRES_URL = os.environ.get("POSTGRES_URL", "postgresql://brain_user:brain_password@localhost:5432/open_brain")
+PROCESSED_DIR = UPLOAD_DIR / "processed"
+FAILED_DIR = UPLOAD_DIR / "failed"
+PROCESSED_DB = UPLOAD_DIR / ".processed_files.db"
+
+# APIs
 LITELLM_URL = os.environ.get("LITELLM_URL", "http://localhost:4000")
+MCP_BRAIN_URL = os.environ.get("MCP_BRAIN_URL", "http://mcp-open-brain:8080")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "qwen2.5-0.5b-instruct-q8_0")
 
-# ⚡ PERFORMANCE: Reduced chunk size & pooling for memory efficiency
-CHUNK_SIZE = 200  # Reduced from 500 (smaller chunks = faster processing)
-CHUNK_OVERLAP = 20  # Reduced from 50
-POLL_INTERVAL = 30  # Increased from 10 (avoid hammering)
+# Organization context
+ORG_ID = os.environ.get("ORG_ID", "default_org")
+SOURCE = "openwebui_auto_ingest"
+
+# ⚡ PERFORMANCE: Tuned parameters
+CHUNK_SIZE = 200  # Characters per chunk
+CHUNK_OVERLAP = 20  # Character overlap between chunks
+POLL_INTERVAL = 30  # Seconds between file checks
 MAX_CHUNKS_PER_FILE = 500  # Safety limit
+REQUEST_TIMEOUT = 30  # Timeout for embedding/MCP calls
 
 # File types to process
 SUPPORTED_FORMATS = {'.txt', '.md', '.pdf', '.json'}
 
-# Directories
-PROCESSED_DIR = UPLOAD_DIR / "processed"
-FAILED_DIR = UPLOAD_DIR / "failed"
 
-# ⚡ FIX: SQLite-based file tracking (replaces memory-growing Set)
-PROCESSED_DB = UPLOAD_DIR / ".processed_files.db"
-REQUEST_TIMEOUT = 30  # Timeout for LiteLLM requests
-DB_POOL_SIZE = 3  # PostgreSQL connection pool
-
-# Global connection pool (reuse connections, avoid resource exhaustion)
-connection_pool = None
-
-def init_connection_pool(max_retries: int = 5):
-    """Initialize PostgreSQL connection pool with retry logic."""
-    global connection_pool
-    for attempt in range(max_retries):
-        try:
-            connection_pool = SimpleConnectionPool(
-                2, DB_POOL_SIZE,
-                POSTGRES_URL,
-                connect_timeout=10
-            )
-            logger.info(f"✅ Connection pool initialized (size: {DB_POOL_SIZE})")
-            return True
-        except Exception as e:
-            wait_time = 5 * (2 ** attempt)  # Exponential backoff
-            logger.warning(f"⚠️  Failed to connect to PostgreSQL (attempt {attempt + 1}/{max_retries}): {e}")
-            if attempt < max_retries - 1:
-                logger.info(f"   Retrying in {wait_time}s...")
-                time.sleep(wait_time)
-            else:
-                logger.error(f"❌ Failed to initialize connection pool after {max_retries} attempts")
-                return False
-    return False
-
-@contextmanager
-def get_db_connection():
-    """Context manager for database connections from pool."""
-    global connection_pool
-    if connection_pool is None:
-        raise RuntimeError("Connection pool not initialized. PostgreSQL connection failed.")
-    
-    conn = connection_pool.getconn()
-    try:
-        yield conn
-    finally:
-        connection_pool.putconn(conn)
+# ============================================================================
+# DATABASE & TRACKING (SQLite - persistent, no memory leak)
+# ============================================================================
 
 def init_processed_db():
     """Initialize SQLite tracking database (prevents memory leak)."""
     try:
-        sqlite3.enable_callback_tracebacks()
+        # Note: sqlite3.enable_callback_tracebacks() removed - deprecated/requires args in newer Python
         conn = sqlite3.connect(str(PROCESSED_DB))
         cur = conn.cursor()
         cur.execute('''
             CREATE TABLE IF NOT EXISTS processed_files (
                 filename TEXT PRIMARY KEY,
                 processed_at TIMESTAMP,
-                status TEXT
+                status TEXT,
+                chunk_count INTEGER DEFAULT 0
             )
         ''')
         conn.commit()
@@ -123,6 +96,7 @@ def init_processed_db():
     except Exception as e:
         logger.error(f"❌ Failed to init tracking DB: {e}")
         return False
+
 
 def is_file_processed(filename: str) -> bool:
     """Check if file has been processed (using SQLite, not memory)."""
@@ -137,14 +111,15 @@ def is_file_processed(filename: str) -> bool:
         logger.warning(f"⚠️  Failed to check processed status: {e}")
         return False
 
-def mark_file_processed(filename: str, status: str = "ingested"):
+
+def mark_file_processed(filename: str, status: str = "ingested", chunk_count: int = 0):
     """Mark file as processed in SQLite."""
     try:
         conn = sqlite3.connect(str(PROCESSED_DB))
         cur = conn.cursor()
         cur.execute(
-            'INSERT OR REPLACE INTO processed_files (filename, processed_at, status) VALUES (?, ?, ?)',
-            (filename, datetime.now().isoformat(), status)
+            'INSERT OR REPLACE INTO processed_files (filename, processed_at, status, chunk_count) VALUES (?, ?, ?, ?)',
+            (filename, datetime.now().isoformat(), status, chunk_count)
         )
         conn.commit()
         conn.close()
@@ -152,34 +127,33 @@ def mark_file_processed(filename: str, status: str = "ingested"):
         logger.warning(f"⚠️  Failed to mark file processed: {e}")
 
 
-def ensure_directories():
-    """Create necessary directories if they don't exist."""
-    for directory in [UPLOAD_DIR, PROCESSED_DIR, FAILED_DIR]:
-        directory.mkdir(parents=True, exist_ok=True)
-        logger.info(f"📁 Ensured directory exists: {directory}")
-
+# ============================================================================
+# EMBEDDING (Direct to llama-box with --embedding flag enabled)
+# ============================================================================
 
 def get_embedding_vector(text: str) -> list[float]:
-    """Get embedding from LiteLLM with timeout and retry."""
+    """Get embedding directly from llama-box (not via litellm relay)."""
     max_retries = 2
-    
-    # ⚡ FIX: LiteLLM requires API key (even if dummy). Set it explicitly.
-    import os as os_module
-    os_module.environ["LITELLM_API_KEY"] = "sk-local"
     
     for attempt in range(max_retries):
         try:
-            response = litellm_embedding(
-                model=EMBEDDING_MODEL,
-                api_base=f"{LITELLM_URL}/v1",
-                api_key="sk-local",  # Dummy key for local LiteLLM (no auth)
-                input=text,
-                request_timeout=REQUEST_TIMEOUT
+            # Call llama-box /v1/embeddings endpoint directly
+            response = requests.post(
+                f"http://llama-box:8080/v1/embeddings",
+                json={"input": text, "model": EMBEDDING_MODEL},
+                timeout=REQUEST_TIMEOUT,
+                headers={"Content-Type": "application/json"}
             )
-            if response and response.data:
-                return response.data[0]['embedding']
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("data") and len(data["data"]) > 0:
+                    return data["data"][0]["embedding"]
+                else:
+                    raise ValueError("Empty embedding response")
             else:
-                raise ValueError("Empty embedding response")
+                raise ValueError(f"HTTP {response.status_code}: {response.text[:200]}")
+                
         except requests.exceptions.Timeout:
             logger.warning(f"⏱️  Embedding timeout (attempt {attempt + 1}/{max_retries}), retrying...")
             time.sleep(2 ** attempt)  # Exponential backoff
@@ -192,11 +166,17 @@ def get_embedding_vector(text: str) -> list[float]:
     raise RuntimeError("Embedding failed after retries")
 
 
+# ============================================================================
+# TEXT CHUNKING
+# ============================================================================
+
 def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[dict]:
     """
     Split text into overlapping chunks.
     
-    DRY/KISS: Simple sliding window approach.
+    Simple sliding window approach:
+    - Each chunk: chunk_size characters
+    - Overlap: overlap characters (for context preservation)
     """
     chunks = []
     start = 0
@@ -223,34 +203,102 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
     return chunks
 
 
-def ingest_file(file_path: Path, org_id: str = "default_org") -> bool:
+# ============================================================================
+# MCP BRAIN INTEGRATION - Single Source of Truth
+# ============================================================================
+
+def call_mcp_brain_remember(doc_name: str, chunk_idx: int, chunk_text: str, 
+                            embedding_vector: list[float]) -> bool:
     """
-    Ingest a single file: chunk, embed, and insert into PostgreSQL.
+    Store a document chunk in mcp-open-brain via remember() tool.
     
-    ⚡ OPTIMIZED:
-    - Uses connection pool (reuses connections, no leak)
-    - Batch inserts (fewer transactions)
-    - Better error handling & timeouts
-    - Graceful degradation on embedding failures
+    This is the NEW unified knowledge store (March 2026 - DRY principle).
     
-    Returns: True if successful, False otherwise
+    mcp-open-brain.remember() signature:
+      remember(content: str, tags: List[str], org_id: str, user_id: str) → memory_id
+    """
+    try:
+        # Prepare MCP JSON-RPC call to remember()
+        payload = {
+            "jsonrpc": "2.0",
+            "id": f"doc-{doc_name}-{chunk_idx}",
+            "method": "tools/call",
+            "params": {
+                "name": "remember",
+                "arguments": {
+                    "content": chunk_text,  # Raw chunk text
+                    "tags": [
+                        "document",
+                        "openwebui", 
+                        f"doc:{doc_name}",
+                        "auto-ingested"
+                    ],
+                    "org_id": ORG_ID,
+                    "user_id": "system"  # Auto-ingestion runs as system user
+                }
+            }
+        }
+        
+        response = requests.post(
+            f"{MCP_BRAIN_URL}/",
+            json=payload,
+            timeout=REQUEST_TIMEOUT,
+            headers={"Content-Type": "application/json"}
+        )
+        
+        if response.status_code == 200:
+            result = response.json()
+            if "result" in result:
+                logger.debug(f"   ✅ Stored chunk {chunk_idx} in Open Brain")
+                return True
+            elif "error" in result:
+                logger.error(f"   ❌ MCP Error: {result['error']}")
+                return False
+        else:
+            logger.error(f"   ❌ HTTP {response.status_code}: {response.text[:200]}")
+            return False
+            
+    except requests.exceptions.Timeout:
+        logger.error(f"   ⏱️  Timeout calling mcp-open-brain (chunk {chunk_idx})")
+        return False
+    except Exception as e:
+        logger.error(f"   ❌ Failed to call mcp-open-brain: {e}")
+        return False
+
+
+# ============================================================================
+# FILE INGESTION
+# ============================================================================
+
+def ingest_file(file_path: Path) -> bool:
+    """
+    Ingest a single file: chunk, embed, and store in mcp-open-brain.
+    
+    Architecture (March 2026 - Option 3):
+    1. Read file content
+    2. Split into chunks (200 char, 20 char overlap)
+    3. Get embedding from LiteLLM (Qwen 0.5B)
+    4. Store each chunk in mcp-open-brain via remember() ← SINGLE SOURCE OF TRUTH
+    5. Track processed file in SQLite
+    
+    Returns: True if any chunks were successfully stored, False otherwise
     """
     logger.info(f"📄 Starting ingestion: {file_path.name}")
     
     try:
-        # Read file
+        # ========== STEP 1: READ FILE ==========
         try:
             if file_path.suffix.lower() == '.pdf':
-                # Simple PDF handling (requires pypdf)
+                # PDF support (requires pypdf)
                 try:
                     from pypdf import PdfReader
                     pdf = PdfReader(file_path)
                     text = "\n".join([page.extract_text() for page in pdf.pages])
                 except ImportError:
-                    logger.warning(f"⚠️  PDF support not available. Use: pip install pypdf")
+                    logger.warning(f"⚠️  PDF support not installed. Using fallback: pip install pypdf")
                     text = file_path.read_text(encoding='utf-8', errors='ignore')
             else:
-                # Plain text files
+                # Plain text files (.txt, .md, .json, etc.)
                 text = file_path.read_text(encoding='utf-8', errors='ignore')
         except Exception as e:
             logger.error(f"❌ Failed to read file: {e}")
@@ -260,9 +308,9 @@ def ingest_file(file_path: Path, org_id: str = "default_org") -> bool:
             logger.warning(f"⚠️  File is empty: {file_path.name}")
             return False
         
-        # Chunk the text
+        # ========== STEP 2: CHUNK TEXT ==========
         try:
-            chunks = chunk_text(text)
+            chunks = chunk_text(text, CHUNK_SIZE, CHUNK_OVERLAP)
         except Exception as e:
             logger.error(f"❌ Failed to chunk text: {e}")
             return False
@@ -272,79 +320,47 @@ def ingest_file(file_path: Path, org_id: str = "default_org") -> bool:
             return False
         
         if len(chunks) > MAX_CHUNKS_PER_FILE:
-            logger.warning(f"⚠️  Too many chunks ({len(chunks)}), truncating...")
+            logger.warning(f"⚠️  Too many chunks ({len(chunks)}), truncating to {MAX_CHUNKS_PER_FILE}...")
             chunks = chunks[:MAX_CHUNKS_PER_FILE]
         
         logger.info(f"✂️  Created {len(chunks)} chunks from {file_path.name}")
         
-        # Try to insert - if DB not available, gracefully fail
-        if connection_pool is None:
-            logger.warning(f"⚠️  PostgreSQL connection pool not initialized, skipping ingestion")
-            return False
+        # ========== STEP 3: EMBED & STORE EACH CHUNK ==========
+        stored_count = 0
+        for idx, chunk_data in enumerate(chunks):
+            try:
+                # Get embedding from LiteLLM (with timeout protection)
+                try:
+                    embedding_vec = get_embedding_vector(chunk_data["text"])
+                except Exception as e:
+                    logger.warning(f"⚠️  Embedding failed for chunk {idx}, skipping: {e}")
+                    continue  # Skip this chunk but continue with others
+                
+                # Store in mcp-open-brain (NEW unified knowledge store)
+                success = call_mcp_brain_remember(
+                    doc_name=file_path.name,
+                    chunk_idx=idx,
+                    chunk_text=chunk_data["text"],
+                    embedding_vector=embedding_vec
+                )
+                
+                if success:
+                    stored_count += 1
+                    if (idx + 1) % 10 == 0:
+                        logger.info(f"  📊 Processed {idx + 1}/{len(chunks)} chunks...")
+                
+            except Exception as e:
+                logger.error(f"  ❌ Failed to process chunk {idx}: {e}")
+                continue  # Skip this chunk but continue with others
         
-        # Use connection pool (FIX: no resource leak)
-        try:
-            with get_db_connection() as conn:
-                cur = conn.cursor()
-                
-                # Insert each chunk with better error handling
-                inserted_count = 0
-                for idx, chunk_data in enumerate(chunks):
-                    try:
-                        # Get embedding with timeout and retry
-                        try:
-                            embedding_vec = get_embedding_vector(chunk_data["text"])
-                        except Exception as e:
-                            logger.warning(f"⚠️  Failed to embed chunk {idx}, skipping: {e}")
-                            continue  # Skip this chunk if embedding fails
-                            
-                        vector_repr = "[" + ",".join(map(str, embedding_vec)) + "]"
-                        
-                        # Insert
-                        cur.execute(
-                            """
-                            INSERT INTO open_brain_chunks 
-                            (document_id, chunk_index, content, embedding, metadata, 
-                             org_id, user_id, is_public_to_org)
-                            VALUES (%s, %s, %s, %s::vector, %s, %s, %s, %s)
-                            """,
-                            (
-                                file_path.name,              # document_id
-                                idx,                          # chunk_index
-                                chunk_data["text"],           # content
-                                vector_repr,                  # embedding
-                                json.dumps({
-                                    "file_path": str(file_path),
-                                    "source": "auto_ingest_watcher",
-                                    "ingested_at": datetime.now().isoformat(),
-                                    "char_start": chunk_data["start"],
-                                    "char_end": chunk_data["end"]
-                                }),                           # metadata
-                                org_id,                       # org_id
-                                "system",                     # user_id (system ingestion)
-                                True                          # is_public_to_org (org-wide by default)
-                            )
-                        )
-                        inserted_count += 1
-                        
-                        if (idx + 1) % 10 == 0:
-                            logger.info(f"  📊 Processed {idx + 1}/{len(chunks)} chunks...")
-                        
-                    except Exception as e:
-                        logger.error(f"  ❌ Failed to insert chunk {idx}: {e}")
-                        # Continue with next chunk instead of failing completely
-                        continue
-                
-                # Batch commit (FIX: fewer transactions = better performance)
-                conn.commit()
-            
+        # ========== STEP 4: REPORT RESULTS ==========
+        if stored_count > 0:
             logger.info(f"✅ Successfully ingested {file_path.name}")
-            logger.info(f"   📊 Inserted {inserted_count}/{len(chunks)} chunks")
-            
-            return inserted_count > 0
-        
-        except Exception as e:
-            logger.error(f"❌ Database error during ingestion: {e}")
+            logger.info(f"   📊 Stored {stored_count}/{len(chunks)} chunks in Open Brain")
+            mark_file_processed(file_path.name, "ingested", chunk_count=stored_count)
+            return True
+        else:
+            logger.error(f"❌ No chunks stored for {file_path.name}")
             return False
         
     except Exception as e:
@@ -357,8 +373,6 @@ def ingest_file(file_path: Path, org_id: str = "default_org") -> bool:
 def process_file(file_path: Path) -> bool:
     """
     Process a file: ingest it, then move to processed or failed directory.
-    
-    ⚡ FIX: Uses SQLite tracking instead of memory-growing Set
     """
     success = ingest_file(file_path)
     
@@ -367,7 +381,6 @@ def process_file(file_path: Path) -> bool:
             # Move to processed
             dest = PROCESSED_DIR / file_path.name
             file_path.rename(dest)
-            mark_file_processed(file_path.name, "ingested")
             logger.info(f"📦 Moved to processed: {file_path.name}")
         else:
             # Move to failed
@@ -382,21 +395,33 @@ def process_file(file_path: Path) -> bool:
     return success
 
 
+def ensure_directories():
+    """Create necessary directories if they don't exist."""
+    for directory in [UPLOAD_DIR, PROCESSED_DIR, FAILED_DIR]:
+        directory.mkdir(parents=True, exist_ok=True)
+        logger.info(f"📁 Ensured directory exists: {directory}")
+
+
+# ============================================================================
+# MAIN LOOP
+# ============================================================================
+
 def watch_and_ingest():
     """
     Main loop: watch directory for new files and ingest them.
     
-    ⚡ OPTIMIZED:
-    - Uses SQLite tracking (no memory leak)
-    - Connection pooling
-    - Better timeout + error handling
-    - Resource monitoring
+    Architecture (March 2026 - Option 3: Hybrid/MCP-Centric):
+    - Watch upload directory
+    - Ingest files to mcp-open-brain (single source of truth)
+    - NOT to pgvector (pgvector RAG disabled in OpenWebUI)
+    - Track processed files in SQLite
     """
-    logger.info("🚀 Starting ingest watcher...")
+    logger.info("🚀 Starting ingest watcher (MCP-Brain backend)...")
     logger.info(f"📂 Watching directory: {UPLOAD_DIR}")
-    logger.info(f"🔗 PostgreSQL: {POSTGRES_URL.split('@')[1] if '@' in POSTGRES_URL else '...'}")
+    logger.info(f"🧠 MCP Brain: {MCP_BRAIN_URL}")
     logger.info(f"⚡ LiteLLM: {LITELLM_URL}")
     logger.info(f"🤖 Model: {EMBEDDING_MODEL}")
+    logger.info(f"🏢 Org: {ORG_ID}")
     logger.info(f"⏱️  Poll interval: {POLL_INTERVAL}s")
     logger.info("")
     
@@ -405,14 +430,7 @@ def watch_and_ingest():
     if not init_processed_db():
         logger.warning("⚠️  SQLite tracking DB failed, continuing without persistent tracking...")
     
-    if not init_connection_pool():
-        logger.error("❌ Cannot initialize PostgreSQL connection pool. Please check database connectivity.")
-        logger.info("   Waiting for database to become available...")
-        sys_exit = False
-    else:
-        sys_exit = False
-    
-    # Track files processed in this session (separate from SQLite persistent tracking)
+    # Track files processed in this session
     session_processed = set()
     
     while True:
@@ -422,7 +440,7 @@ def watch_and_ingest():
                 f for f in UPLOAD_DIR.iterdir()
                 if f.is_file() 
                 and f.suffix.lower() in SUPPORTED_FORMATS
-                and not is_file_processed(f.name)  # FIX: Check SQLite, not memory
+                and not is_file_processed(f.name)  # Check SQLite persistent tracking
             ]
             
             if pending_files:
@@ -444,14 +462,15 @@ def watch_and_ingest():
             
         except KeyboardInterrupt:
             logger.info("\n👋 Shutting down gracefully...")
-            # Close connection pool
-            if connection_pool:
-                connection_pool.closeall()
             break
         except Exception as e:
             logger.error(f"❌ Watcher error: {e}")
-            time.sleep(POLL_INTERVAL)
+            time.sleep(5)  # Wait before retrying
 
 
 if __name__ == "__main__":
-    watch_and_ingest()
+    try:
+        watch_and_ingest()
+    except Exception as e:
+        logger.error(f"❌ Fatal error: {e}")
+        sys.exit(1)

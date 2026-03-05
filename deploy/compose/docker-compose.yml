@@ -104,15 +104,24 @@ services:
       # The "Secure RAG RLS" tool handles user context injection safely at the backend level.
       DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant. Use the Secure RAG RLS tool for organization-level knowledge search. All data access is context-aware and protected by Row-Level Security (RLS)."
 
-      # Document & File Management via Central Embeddings and Docling
-      RAG_EMBEDDING_ENGINE: "openai"
-      RAG_OPENAI_API_BASE_URL: "http://litellm:4000/v1"
-      RAG_EMBEDDING_MODEL: "qwen2.5-0.5b-instruct-q8_0"
+      # ============================================================================
+      # MARCH 2026: OPTION 3 IMPLEMENTATION (MCP-CENTRIC UNIFIED KNOWLEDGE)
+      # ============================================================================
+      # Previously: pgvector RAG embedded in OpenWebUI
+      # Now: ALL knowledge stored in mcp-open-brain (single source of truth)
+      # This is part of the DRY principle - one knowledge store for ALL apps
+      
+      # DISABLED: pgvector RAG (now handled by ingest-watcher → mcp-open-brain)
+      RAG_EMBEDDING_ENGINE: "disabled"
+      RAG_OPENAI_API_BASE_URL: "disabled"
+      RAG_EMBEDDING_MODEL: "disabled"
       
       # Use Docling as the OCR/Extraction engine if configured via pipeline
       DOCLING_URL: "http://docling:5000"
       
-      # SOTA: Auto-add Open Brain MCP tools (if supported directly in local compose via env)
+      # MCP Server Registration: open-brain is available as an MCP tool
+      # Phase 2 (NEXT SPRINT): This will be integrated into OpenWebUI's native MCP tool UI
+      # For now: Tools are available but not auto-discovered in chat
       MCP_SERVERS: '{"open-brain": {"url": "http://mcp-open-brain:8080/sse"}}'
 
       
@@ -223,16 +232,21 @@ services:
           cpus: '0.5'
           memory: 256M  # Reduced from 512M (resource guarantee)
     environment:
+      # ========== MARCH 2026: MCP-BRAIN BACKEND (Option 3) ==========
+      # ingest-watcher now stores to mcp-open-brain instead of pgvector
+      # This implements the "Single Source of Truth" pattern
+      
       - UPLOAD_DIR=/app/uploads
-      - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
-      - LITELLM_URL=http://litellm:4000
+      - MCP_BRAIN_URL=http://mcp-open-brain:8080  # ← NEW: MCP endpoint
+      - LITELLM_URL=http://litellm:4000           # ← SAME: Embeddings still via LiteLLM
       - EMBEDDING_MODEL=qwen2.5-0.5b-instruct-q8_0
+      - ORG_ID=default_org
       - LOG_LEVEL=INFO
     depends_on:
-      pgvector:
-        condition: service_healthy
       litellm:
         condition: service_healthy
+      mcp-open-brain:
+        condition: service_started
     networks:
       - fluxibri-local
     volumes:

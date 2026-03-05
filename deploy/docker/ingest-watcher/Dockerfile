@@ -18,10 +18,8 @@ COPY services/ingest_watcher.py .
 
 # Install Python dependencies
 RUN pip install --no-cache-dir \
-    psycopg2-binary==2.9.9 \
-    litellm==1.35.0 \
-    pypdf==4.0.1 \
-    tenacity==8.2.3
+    requests==2.31.0 \
+    pypdf==4.0.1
 
 # Create upload directories
 RUN mkdir -p /app/uploads /app/uploads/processed /app/uploads/failed
