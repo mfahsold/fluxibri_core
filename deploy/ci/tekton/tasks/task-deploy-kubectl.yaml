@@ -46,7 +46,7 @@ spec:
            fi
         fi
     - name: apply
-      image: lachlanevenson/k8s-kubectl:v1.25.4
+      image: lachlanevenson/k8s-kubectl:v1.34.3
       script: |
         set -e
         MANIFEST_DIR="$(params.MANIFEST_DIR)"
