@@ -1,13 +1,33 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# =============================================================================
+# Open WebUI — Chat Interface for Fluxibri Inference Stack
+# =============================================================================
+# Deploy with: kubectl apply -k deploy/k3s/apps/open-webui/
+# Access: https://chat.fluxibri.lan (via Traefik ingress)
+# =============================================================================
+
+namespace: default
+
 resources:
   - deployment.yaml
-  - ingress-openwebui.yaml
+  - service.yaml
+  - ingress.yaml
   - pvc.yaml
+  - configmap.yaml
+  - networkpolicy.yaml
+  - rbac.yaml
 
-namespace: llama-box-system
-
+# Common labels
 commonLabels:
-  app.kubernetes.io/part-of: fluxibri-v2
+  app: open-webui
+  app.kubernetes.io/name: open-webui
+  app.kubernetes.io/part-of: fluxibri
   app.kubernetes.io/managed-by: kustomize
+
+# Images
+images:
+  - name: open-webui
+    newName: ghcr.io/open-webui/open-webui
+    newTag: v0.8.8

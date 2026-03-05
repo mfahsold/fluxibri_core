@@ -7,5 +7,6 @@ kind: Kustomization
 resources:
   - ../shared-storage  # Persistent volume claims
   - ../search          # SearXNG (MCP web search)
+  - ../open-webui      # Open WebUI chat interface
 
 # For optional heavy apps, use: deploy/k3s/apps/optional/

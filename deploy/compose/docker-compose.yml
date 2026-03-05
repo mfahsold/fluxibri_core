@@ -56,6 +56,56 @@ services:
       retries: 3
       start_period: 30s
 
+  # Open WebUI - Chat interface for local inference
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.8.8
+    container_name: fluxibri-open-webui-local
+    restart: unless-stopped
+    ports:
+      - "${OPEN_WEBUI_PORT:-3000}:8080"
+    environment:
+      # Backend connection
+      OPENAI_API_BASE_URL: "http://litellm:4000/v1"
+      OPENAI_API_KEY: "sk-fluxibri-local"
+      
+      # Authentication
+      WEBUI_AUTH: "true"
+      WEBUI_SECRET_KEY: "sk-fluxibri-dev-secret-change-in-production"
+      
+      # Features
+      ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
+      ENABLE_IMAGE_GENERATION: "false"
+      ENABLE_OAUTH: "false"
+      
+      # Performance
+      UVICORN_WORKERS: "1"
+      REQUEST_TIMEOUT: "120"
+      MODEL_QUEUE_SIZE: "50"
+      
+      # Observability
+      DEBUG: "false"
+    
+    volumes:
+      - open-webui-data:/app/backend/data
+    
+    depends_on:
+      litellm:
+        condition: service_healthy
+    
+    networks:
+      - fluxibri-local
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  open-webui-data:
+    driver: local
+
 networks:
   fluxibri-local:
     driver: bridge
@@ -65,13 +115,14 @@ networks:
 # ==============================================================================
 # ✅ LiteLLM Proxy (unified gateway)
 # ✅ llama-box Server (single CPU backend, Eco tier)
+# ✅ Open WebUI (chat interface)
 #
 # For full features, deploy to K3s cluster:
 # - Multi-tier inference (Eco/Performance/Distributed)
 # - MCP Memory (Eternal Memory, SSE transport)
 # - MCP Search (SearXNG)
 # - Observability (Prometheus, Grafana, Kepler)
-# - Heavy apps (Open WebUI, n8n, ComfyUI)
+# - Heavy apps (n8n, ComfyUI)
 #
 # See: docs/3_reference/Supported_Runtimes.md
 # ==============================================================================

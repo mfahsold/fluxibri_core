@@ -1,0 +1,32 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: open-webui
+  labels:
+    app: open-webui
+  annotations:
+    # Traefik configuration
+    traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # Optional: cert-manager for automated HTTPS
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: traefik
+
+  rules:
+    - host: chat.fluxibri.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: open-webui
+                port:
+                  number: 8080
+
+  # TLS (optional - requires cert-manager)
+  # tls:
+  #   - secretName: open-webui-tls
+  #     hosts:
+  #       - chat.fluxibri.lan

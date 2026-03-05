@@ -16,6 +16,17 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Open WebUI Chat Interface** (2026-03-05): Modern web frontend replacing CLI-based `fluxibri ask`
+  - Deployed to K3s cluster and Docker Compose stacks (`deploy/k3s/apps/open-webui/`)
+  - Open source v0.8.8: `ghcr.io/open-webui/open-webui:v0.8.8`
+  - Model discovery and switching (eco/perf/heavy tiers)
+  - Persistent conversation history + SQLite database
+  - RAG ready (document upload, vector search)
+  - Web search integration (SearXNG)
+  - Multi-user authentication + RBAC
+  - Access: `https://chat.fluxibri.lan` (K3s) or `http://localhost:3000` (Docker Compose)
+  - MCP tools transparently injected via LiteLLM system prompt
+
 - **Dual-Runtime Support**: Restored and validated Docker Compose local runtime alongside K3s cluster mode
   - New Lean Local Baseline: LiteLLM proxy + single llama.cpp backend (CPU-only Eco tier)
   - Complete compose stack: `deploy/compose/docker-compose.yml`, `litellm-config.yaml`, `.env`
