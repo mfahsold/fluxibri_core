@@ -10,6 +10,13 @@ services:
     restart: unless-stopped
     ports:
       - "${LITELLM_PORT:-4000}:4000"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          memory: 1G
     environment:
       - LITELLM_MODE=PROD
       - LITELLM_LOG=INFO
@@ -35,6 +42,13 @@ services:
     restart: unless-stopped
     ports:
       - "${LLAMA_BOX_PORT:-8080}:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          memory: 1G
     command: [
       "--model", "/models/qwen2.5-0.5b-instruct-q8_0.gguf",
       "--ctx-size", "2048",
@@ -60,6 +74,13 @@ services:
     container_name: fluxibri-open-webui-local
     restart: unless-stopped
     profiles: ["ui"]
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          memory: 1G
     ports:
       - "${OPEN_WEBUI_PORT:-3000}:8080"
     environment:
@@ -131,6 +152,13 @@ services:
     container_name: fluxibri-pgvector
     restart: unless-stopped
     profiles: ["open-brain"]
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          memory: 1G
     environment:
       POSTGRES_USER: brain_user
       POSTGRES_PASSWORD: brain_password
@@ -156,6 +184,13 @@ services:
     container_name: fluxibri-mcp-brain
     restart: unless-stopped
     profiles: ["open-brain"]
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          memory: 512M
     environment:
       - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
       - LITELLM_URL=http://litellm:4000
@@ -179,6 +214,14 @@ services:
     container_name: fluxibri-ingest-watcher
     restart: unless-stopped
     profiles: ["open-brain"]
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M  # Reduced from 1G (strict limit to prevent runaway growth)
+        reservations:
+          cpus: '0.5'
+          memory: 256M  # Reduced from 512M (resource guarantee)
     environment:
       - UPLOAD_DIR=/app/uploads
       - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
@@ -250,6 +293,11 @@ services:
     container_name: fluxibri-docling
     restart: unless-stopped
     profiles: ["open-brain"]
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
     command: >
       sh -c "echo 'Docling container placeholder' && sleep infinity"
     networks:

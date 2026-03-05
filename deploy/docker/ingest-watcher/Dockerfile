@@ -28,7 +28,7 @@ RUN mkdir -p /app/uploads /app/uploads/processed /app/uploads/failed
 
 # Health check (check if process is running)
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1 || (ps aux | grep ingest_watcher && exit 0 || exit 1)
+    CMD ps aux | grep -v grep | grep "python3 ingest_watcher" > /dev/null || exit 1
 
 # Run the watcher
 CMD ["python3", "ingest_watcher.py"]
