@@ -1,0 +1,52 @@
+# SearXNG Settings for Fluxibri Local Deployment
+# Privacy-preserving metasearch engine aggregating multiple search backends
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  base_url: http://localhost:8888
+  secret_key: "fluxibri-searxng-secret-change-in-production"
+  limiter: false  # Disable rate limiter for local dev
+  image_proxy: true
+  
+search:
+  safe_search: 0  # 0 = off, 1 = moderate, 2 = strict
+  autocomplete: "off"
+  autocomplete_min: 4
+  
+ui:
+  static_use_hash: false
+  
+# Enable a minimal set of search backends for fast local operation
+engines:
+  # Web Search (multiple providers)
+  - name: google
+    engine: google
+    shortcut: go
+    disabled: false
+    
+  - name: bing
+    engine: bing
+    shortcut: bi
+    disabled: false
+    
+  - name: duckduckgo
+    engine: duckduckgo
+    shortcut: dd
+    disabled: false
+    
+  - name: wikipedia
+    engine: wikipedia
+    shortcut: wp
+    disabled: false
+    
+  - name: arxiv
+    engine: arxiv
+    shortcut: arx
+    disabled: false
+
+# General settings
+general:
+  instance_name: "Fluxibri SearXNG"
+  contact_url: false
+  enable_doi_resolver: false

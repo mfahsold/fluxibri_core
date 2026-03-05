@@ -166,7 +166,48 @@ services:
     volumes:
       - ../../services/open-brain:/app/brain:ro
 
-  # 3. Document Parsing (IBM Docling - headless)
+  # 3. SearXNG - Privacy-Preserving Web Search (optional)
+  searxng:
+    image: searxng/searxng:latest
+    container_name: fluxibri-searxng
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    ports:
+      - "${SEARXNG_PORT:-8888}:8080"
+    environment:
+      - BASE_URL=http://localhost:8888
+    volumes:
+      - ./searxng-settings.yml:/etc/searxng/settings.yml:ro
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # 4. SearXNG MCP Server - Web Search via MCP Protocol
+  mcp-searxng:
+    build:
+      context: ../../services/searxng-mcp
+      dockerfile: Dockerfile
+    container_name: fluxibri-mcp-searxng
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8081
+    depends_on:
+      searxng:
+        condition: service_healthy
+    networks:
+      - fluxibri-local
+    volumes:
+      - ../../services/searxng-mcp:/app/searxng_mcp:ro
+
+  # 5. Document Parsing (IBM Docling - headless)
   docling:
     image: alpine:latest
     container_name: fluxibri-docling
