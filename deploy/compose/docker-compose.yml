@@ -249,18 +249,46 @@ services:
     restart: unless-stopped
     profiles: ["cognee"]
     environment:
+      # 🔌 Transport Settings
       - TRANSPORT_MODE=sse
       - EXTRAS=postgres
-      # Multi-User Mode: Enforce dataset-level isolation for OpenWebUI users
+      
+      # 👥 Multi-User Mode (Dataset-level isolation)
       - ENABLE_BACKEND_ACCESS_CONTROL=true
-      # Direct litellm to bypass auth and use fluxibri local model (e.g. gpt-4o-mini mapped to model)
+      
+      # 🧠 LLM Configuration (via LiteLLM local proxy)
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
       - LLM_MODEL=openai/gpt-4o-mini
-      # We can configure cognee to use Postgres or just local file for now
+      - LLM_MAX_TOKENS=16384
+      - STRUCTURED_OUTPUT_FRAMEWORK=instructor  # LiteLLM-native structured extraction
+      
+      # 🔢 Embedding Configuration (via LiteLLM local proxy)
+      - EMBEDDING_PROVIDER=openai
+      - EMBEDDING_MODEL=openai/text-embedding-3-large
+      - EMBEDDING_ENDPOINT=http://litellm:4000/v1
+      - EMBEDDING_DIMENSIONS=3072
+      - EMBEDDING_MAX_TOKENS=8191
+      - EMBEDDING_BATCH_SIZE=36
+      
+      # 🗄️ Relational Database
       - DB_PROVIDER=sqlite
       - DB_PATH=/.cognee_data/cognee.db
+      
+      # 📐 Vector Database (file-based, multi-user capable)
+      - VECTOR_DB_PROVIDER=lancedb
+      - VECTOR_DATASET_DATABASE_HANDLER=lancedb  # Multi-user dataset isolation
+      
+      # 🕸️ Graph Database (file-based, analytics-optimized)
+      - GRAPH_DATABASE_PROVIDER=kuzu
+      - GRAPH_DATASET_DATABASE_HANDLER=kuzu  # Multi-user dataset isolation
+      
+      # 📂 Storage Layout (local filesystem)
+      - STORAGE_BACKEND=local
+      - DATA_ROOT_DIRECTORY=/.cognee_data/data
+      - SYSTEM_ROOT_DIRECTORY=/.cognee_data/system
+      - CACHE_ROOT_DIRECTORY=/.cognee_data/cache
     ports:
       - "8000:8000"
     networks:
