@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Added `kubectl --request-timeout=5s` to `dev-setup` and `dev-check` in `Makefile` to avoid hangs when cluster access is unavailable
 - Updated prerequisite documentation references to canonical script path `scripts/checks/check_prereqs.sh`
 
 ## [2026-03-06] - Repository Cleanup & Archive Consolidation

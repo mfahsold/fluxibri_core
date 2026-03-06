@@ -365,18 +365,18 @@ dev-setup: ## Full multi-arch build environment setup
 	else \
 		echo "  WARNING: Registry not reachable via NodePort"; \
 		echo "  Checking cluster DNS..."; \
-		if kubectl get svc -n registry registry >/dev/null 2>&1; then \
+		if command -v kubectl >/dev/null 2>&1 && kubectl --request-timeout=5s get svc -n registry registry >/dev/null 2>&1; then \
 			echo "  Tip: Registry running in cluster but NodePort not reachable"; \
 			echo "  Try: kubectl port-forward -n registry svc/registry 5000:5000"; \
 		else \
-			echo "  ERROR: Registry service not found"; \
+			echo "  Info: Registry service not found or cluster temporarily unreachable"; \
 		fi; \
 	fi
 	@echo ""
 	@echo "[4/4] Checking cluster connectivity..."
-	@if command -v kubectl >/dev/null 2>&1 && kubectl cluster-info >/dev/null 2>&1; then \
-		NODES=$$(kubectl get nodes --no-headers 2>/dev/null | wc -l); \
-		READY=$$(kubectl get nodes --no-headers 2>/dev/null | grep -c " Ready" || echo 0); \
+	@if command -v kubectl >/dev/null 2>&1 && kubectl --request-timeout=5s cluster-info >/dev/null 2>&1; then \
+		NODES=$$(kubectl --request-timeout=5s get nodes --no-headers 2>/dev/null | wc -l); \
+		READY=$$(kubectl --request-timeout=5s get nodes --no-headers 2>/dev/null | grep -c " Ready" || echo 0); \
 		echo "  OK: Cluster reachable ($$READY/$$NODES nodes ready)"; \
 	else \
 		echo "  WARNING: kubectl not configured or cluster not reachable"; \
@@ -428,7 +428,7 @@ dev-check: ## Quick check if build environment is ready
 	fi; \
 	\
 	echo -n "kubectl:    "; \
-	if command -v kubectl >/dev/null 2>&1 && kubectl cluster-info >/dev/null 2>&1; then \
+	if command -v kubectl >/dev/null 2>&1 && kubectl --request-timeout=5s cluster-info >/dev/null 2>&1; then \
 		CONTEXT=$$(kubectl config current-context 2>/dev/null || echo "unknown"); \
 		echo "OK (context: $$CONTEXT)"; \
 	else \
