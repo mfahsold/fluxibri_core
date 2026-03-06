@@ -141,22 +141,26 @@ services:
       RAG_WEB_SEARCH_ENGINE: "searxng"
       SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
       
+      # Document Q&A (RAG) Configuration (Blocker #3 - ENABLED 2026-03-06)
+      ENABLE_RAG: "true"
+      RAG_EMBEDDING_ENGINE: "openai"
+      RAG_EMBEDDING_MODEL: "text-embedding-3-small"
+      RAG_DOCUMENT_CHUNK_SIZE: "500"
+      RAG_DOCUMENT_OVERLAP: "100"
+      RAG_OPENAI_API_BASE_URL: "http://litellm:4000/v1"
+      RAG_OPENAI_API_KEY: "sk-no-key-required"
+      
       # IMPORTANT: Removed unsafe DEFAULT_SYSTEM_PROMPT with {{USER_ID}} / {{USER_NAME}} template vars.
       # Security: Using Server-Side Context Injection via Native Python Tools instead.
       # The "Secure RAG RLS" tool handles user context injection safely at the backend level.
       DEFAULT_SYSTEM_PROMPT: "You are the Fluxibri AI Assistant. Use the Secure RAG RLS tool for organization-level knowledge search. All data access is context-aware and protected by Row-Level Security (RLS)."
 
       # ============================================================================
-      # MARCH 2026: OPTION 3 IMPLEMENTATION (MCP-CENTRIC UNIFIED KNOWLEDGE)
+      # MARCH 2026: HYBRID RAG IMPLEMENTATION (OpenWebUI + Cognee)
       # ============================================================================
-      # Previously: pgvector RAG embedded in OpenWebUI
-      # Now: ALL knowledge stored in cognee (single source of truth)
-      # This is part of the DRY principle - one knowledge store for ALL apps
-      
-      # RAG Configuration: DISABLED in OpenWebUI (using external cognee instead)
-      # Note: We do NOT set RAG_EMBEDDING_ENGINE to "disabled" as OpenWebUI doesn't
-      # recognize this as a valid value. Instead, we simply omit RAG configuration
-      # and rely on cognee for all document ingestion.
+      # Document Q&A: OpenWebUI's built-in RAG for immediate file upload experience
+      # Long-term Memory: Cognee MCP for persistent knowledge graph and cross-conversation recall
+      # This hybrid approach provides both instant document Q&A and persistent memory
       
       # Use Docling as the OCR/Extraction engine if configured via pipeline
       DOCLING_URL: "http://docling:5000"

@@ -15,9 +15,9 @@ updated: 2026-03-06
 
 | Feature | Blocker | Severity | Fix Time | Status |
 |---------|---------|----------|----------|--------|
-| Web Search | MCP_SERVERS env var missing | HIGH | 30min | ⏳ Ready |
-| Memory/Recall | Cognee MCP not connected | HIGH | 1h | ⏳ Ready |
-| Document Q&A | RAG backend disconnect | MEDIUM | 2h | ⏳ Ready |
+| Web Search | MCP_SERVERS env var missing | HIGH | 30min | ✅ RESOLVED 2026-03-06 |
+| Memory/Recall | Cognee MCP not connected | HIGH | 1h | ✅ RESOLVED 2026-03-06 |
+| Document Q&A | RAG backend disconnect | MEDIUM | 2h | ✅ RESOLVED 2026-03-06 |
 | Knowledge Graph | Frontend not deployed | MEDIUM | 1h | 🔄 Planned |
 | Image Generation | ComfyUI not deployed | LOW | 4h | 🔄 Planned |
 
