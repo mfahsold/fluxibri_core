@@ -96,5 +96,7 @@ if __name__ == "__main__":
     logger.info(f"Starting SearXNG MCP Server on {host}:{port}")
     logger.info(f"SearXNG backend: {SEARXNG_URL}")
     
+    # Create SSE app (Starlette, not FastAPI)
     app = mcp.sse_app()
+    
     uvicorn.run(app, host=host, port=port, log_level="info")

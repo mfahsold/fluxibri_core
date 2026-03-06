@@ -20,9 +20,9 @@ ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8081
 ENV SEARXNG_URL=http://searxng:8080
 
-# Health check - use /health endpoint from FastMCP
+# Health check - test TCP connection (SSE server has no /health endpoint)
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=10s \
-    CMD curl -f http://localhost:${MCP_PORT}/health || exit 1
+    CMD python -c "import socket; s = socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', ${MCP_PORT})); s.close()" || exit 1
 
 # Run MCP server
 CMD ["python", "-m", "searxng_mcp.server"]
