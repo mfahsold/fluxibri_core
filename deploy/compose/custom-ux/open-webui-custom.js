@@ -1,43 +1,108 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Injected automatically on page load to deliver Welcome Message + Interactive Tour.
- * Version: v1 — version-based localStorage key ensures re-display on updates.
+ * Version: v1
+ * Features:
+ *   - Welcome modal + interactive tour (first-time users)
+ *   - Document processing toast notifications (file upload feedback)
+ *   - Dev-mode tour reset via ?reset_tour=1 URL param
  */
 
 (function() {
     const TOUR_KEY = 'fluxibri_tour_v1';
-    // Clear legacy boolean key from previous versions
+
+    // Dev-mode: allow resetting the tour via URL query param
+    if (new URLSearchParams(window.location.search).get('reset_tour') === '1') {
+        localStorage.removeItem(TOUR_KEY);
+        localStorage.removeItem('fluxibri_tour_completed');
+        console.log('[Fluxibri] Tour reset. Reload without ?reset_tour=1');
+    }
+    // Always clear old legacy key
     localStorage.removeItem('fluxibri_tour_completed');
 
-    const isLoggedIn = () => {
-        // OWU shows user avatar or nav when authenticated; login page has password input
-        return (
-            document.querySelector('button[aria-label="User Menu"]') !== null ||
-            document.querySelector('[data-username]') !== null ||
-            (document.querySelector('nav') !== null &&
-             document.querySelector('input[type="password"]') === null)
-        );
+    // =========================================================
+    // TOAST NOTIFICATION SYSTEM
+    // =========================================================
+    const createToastContainer = () => {
+        if (document.getElementById('fluxibri-toasts')) return;
+        const container = document.createElement('div');
+        container.id = 'fluxibri-toasts';
+        document.body.appendChild(container);
     };
 
-    const initializeUX = () => {
-        if (!isLoggedIn()) {
-            setTimeout(initializeUX, 1500);
-            return;
+    const showToast = (message, type = 'info', duration = 5000) => {
+        createToastContainer();
+        const toast = document.createElement('div');
+        toast.className = `fluxibri-toast fluxibri-toast-${type}`;
+        const icons = { info: 'ℹ️', success: '✅', warning: '⚠️', loading: '⏳' };
+        toast.innerHTML = `<span class="fluxibri-toast-icon">${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+        document.getElementById('fluxibri-toasts').appendChild(toast);
+        setTimeout(() => toast.classList.add('visible'), 50);
+        if (duration > 0) {
+            setTimeout(() => {
+                toast.classList.remove('visible');
+                setTimeout(() => toast.remove(), 400);
+            }, duration);
         }
-        if (localStorage.getItem(TOUR_KEY)) return;
-
-        console.log("[Fluxibri] Initializing first-time UX (v1)...");
-        showWelcomeModal();
+        return toast;
     };
+
+    // =========================================================
+    // FILE PROCESSING NOTIFICATION
+    // Intercepts OWU file uploads to give visual feedback
+    // =========================================================
+    const watchFileUploads = () => {
+        // Watch for file attachment chips appearing in the input area
+        const observer = new MutationObserver((mutations) => {
+            for (const mutation of mutations) {
+                for (const node of mutation.addedNodes) {
+                    if (!(node instanceof HTMLElement)) continue;
+
+                    // OWU shows a file chip with a spinner while processing
+                    const spinner = node.querySelector && node.querySelector('svg.animate-spin, [class*="animate-spin"]');
+                    const fileChip = node.querySelector && (node.querySelector('[class*="file"]') || node.matches?.('[class*="file"]'));
+
+                    if (spinner || (fileChip && node.textContent?.match(/\.(pdf|docx?|txt|csv|md)/i))) {
+                        const toast = showToast('Dokument wird verarbeitet... ⏳', 'loading', 0);
+                        toast.setAttribute('data-processing', 'true');
+
+                        // Watch for the spinner to disappear (processing done)
+                        const doneObserver = new MutationObserver(() => {
+                            const stillSpinning = node.querySelector('svg.animate-spin, [class*="animate-spin"]');
+                            if (!stillSpinning) {
+                                doneObserver.disconnect();
+                                toast.classList.remove('visible');
+                                setTimeout(() => {
+                                    toast.remove();
+                                    showToast('✅ Dokument bereit — stelle jetzt deine Fragen!', 'success', 5000);
+                                }, 300);
+                            }
+                        });
+                        doneObserver.observe(node, { childList: true, subtree: true, attributes: true });
+                    }
+                }
+            }
+        });
+
+        // Watch the whole document for file chips
+        observer.observe(document.body, { childList: true, subtree: true });
+    };
+
+    // =========================================================
+    // WELCOME MODAL
+    // =========================================================
+    const isLoggedIn = () => (
+        document.querySelector('button[aria-label="User Menu"]') !== null ||
+        document.querySelector('[data-username]') !== null ||
+        (document.querySelector('nav') !== null &&
+         document.querySelector('input[type="password"]') === null)
+    );
 
     const showWelcomeModal = () => {
         const overlay = document.createElement('div');
         overlay.className = 'fluxibri-modal-overlay';
-        
         const modal = document.createElement('div');
         modal.className = 'fluxibri-modal';
-        
-        // Video URL points to our local static-assets container
+
         const videoUrl = 'http://localhost:8085/test_video.mp4';
 
         modal.innerHTML = `
@@ -54,15 +119,12 @@
 
         overlay.appendChild(modal);
         document.body.appendChild(overlay);
-
-        // Trigger animation
         setTimeout(() => overlay.classList.add('visible'), 50);
 
         document.getElementById('fluxibri-skip-tour').addEventListener('click', () => {
             closeModal(overlay);
             completeTour();
         });
-
         document.getElementById('fluxibri-start-tour').addEventListener('click', () => {
             closeModal(overlay);
             startInteractiveTour();
@@ -76,27 +138,27 @@
 
     const completeTour = () => {
         localStorage.setItem(TOUR_KEY, 'true');
-        console.log("[Fluxibri] Tour v1 completed.");
+        console.log('[Fluxibri] Tour v1 completed.');
     };
 
-    // --- Interactive Tour Engine ---
-    
-    // We target generic layout structures in Open WebUI since IDs might change.
+    // =========================================================
+    // INTERACTIVE TOUR
+    // =========================================================
     const tourSteps = [
         {
-            selector: 'textarea', // The chat input
+            selector: 'textarea',
             title: 'Hier spricht die KI',
             text: 'Tippe deine Frage hier ein. Ich kann das Internet durchsuchen und Dokumente analysieren.',
             position: 'top'
         },
         {
-            selector: 'div.flex.items-center.justify-between.w-full.px-2.py-2, header', // Roughly the top bar where models are selected
+            selector: 'div.flex.items-center.justify-between.w-full.px-2.py-2, header',
             title: 'KI-Modell Wählen',
             text: 'Über dieses Menü kannst du zwischen schnellen lokalen (Eco) Modellen oder hochkomplexen Modellen wechseln.',
             position: 'bottom'
         },
         {
-            selector: 'div.flex.flex-col.h-full.w-64, nav, aside', // Roughly the sidebar
+            selector: 'div.flex.flex-col.h-full.w-64, nav, aside',
             title: 'Dein Gedächtnis',
             text: 'Fluxibri merkt sich wichtige Informationen (Cognee). Hier findest du deine Chats und hochgeladenen Dokumente.',
             position: 'right'
@@ -111,118 +173,75 @@
         tourHole = document.createElement('div');
         tourHole.className = 'fluxibri-tour-hole';
         document.body.appendChild(tourHole);
-
         tooltip = document.createElement('div');
         tooltip.className = 'fluxibri-tooltip';
         document.body.appendChild(tooltip);
-
-        // Force a small reflow to ensure the DOM updates before rendering the first step
         setTimeout(() => renderStep(0), 100);
     };
 
     const renderStep = (stepIndex) => {
-        if (stepIndex >= tourSteps.length) {
-            endTour();
-            return;
-        }
-
+        if (stepIndex >= tourSteps.length) { endTour(); return; }
         const step = tourSteps[stepIndex];
-        // Try to find the element based on comma-separated selectors (fallback chain)
         let targetElement = null;
-        const selectors = step.selector.split(',').map(s => s.trim());
-        for (let s of selectors) {
+        for (const s of step.selector.split(',').map(s => s.trim())) {
             targetElement = document.querySelector(s);
             if (targetElement) break;
         }
-
-        if (!targetElement) {
-            console.warn("[Fluxibri] Tour target not found: " + step.selector);
-            // Skip this step if element isn't found
-            renderStep(stepIndex + 1);
-            return;
-        }
+        if (!targetElement) { renderStep(stepIndex + 1); return; }
 
         currentStep = stepIndex;
         const rect = targetElement.getBoundingClientRect();
-        
-        // Position the dark hole over the element
         const padding = 8;
-        tourHole.style.left = \`\${rect.left - padding}px\`;
-        tourHole.style.top = \`\${rect.top - padding}px\`;
-        tourHole.style.width = \`\${rect.width + padding * 2}px\`;
-        tourHole.style.height = \`\${rect.height + padding * 2}px\`;
-        
-        // Update Tooltip Content
-        tooltip.innerHTML = \`
-            <h3>\${step.title}</h3>
-            <p>\${step.text}</p>
+        tourHole.style.cssText = `left:${rect.left - padding}px;top:${rect.top - padding}px;width:${rect.width + padding * 2}px;height:${rect.height + padding * 2}px;`;
+
+        tooltip.innerHTML = `
+            <h3>${step.title}</h3>
+            <p>${step.text}</p>
             <div class="fluxibri-tooltip-footer">
-                <span class="fluxibri-tooltip-progress">\${currentStep + 1} / \${tourSteps.length}</span>
+                <span class="fluxibri-tooltip-progress">${currentStep + 1} / ${tourSteps.length}</span>
                 <button class="fluxibri-btn fluxibri-btn-primary" id="fluxibri-tour-next">
-                    \${currentStep === tourSteps.length - 1 ? 'Fertig' : 'Weiter'}
+                    ${currentStep === tourSteps.length - 1 ? 'Fertig' : 'Weiter'}
                 </button>
             </div>
-        \`;
-
-        // Position the Tooltip based on target's position
+        `;
         positionTooltip(rect, step.position);
-
-        document.getElementById('fluxibri-tour-next').addEventListener('click', () => {
-            renderStep(currentStep + 1);
-        });
-
-        // Show elements if they are hidden
-        setTimeout(() => {
-            tooltip.classList.add('visible');
-        }, 50);
+        document.getElementById('fluxibri-tour-next').addEventListener('click', () => renderStep(currentStep + 1));
+        setTimeout(() => tooltip.classList.add('visible'), 50);
     };
 
-    const positionTooltip = (rect, preferredPos) => {
-        const tooltipRect = tooltip.getBoundingClientRect();
-        const margin = 16;
-        
+    const positionTooltip = (rect, pos) => {
+        const tr = tooltip.getBoundingClientRect();
+        const m = 16;
         let top, left;
-
-        // Default to placing it in the center if we can't figure it out well
-        switch (preferredPos) {
-            case 'top':
-                top = rect.top - tooltipRect.height - margin;
-                left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
-                break;
-            case 'bottom':
-                top = rect.bottom + margin;
-                left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
-                break;
-            case 'left':
-                top = rect.top + (rect.height / 2) - (tooltipRect.height / 2);
-                left = rect.left - tooltipRect.width - margin;
-                break;
-            case 'right':
-                top = rect.top + (rect.height / 2) - (tooltipRect.height / 2);
-                left = rect.right + margin;
-                break;
+        switch (pos) {
+            case 'top':    top = rect.top - tr.height - m; left = rect.left + rect.width / 2 - tr.width / 2; break;
+            case 'bottom': top = rect.bottom + m;          left = rect.left + rect.width / 2 - tr.width / 2; break;
+            case 'left':   top = rect.top + rect.height / 2 - tr.height / 2; left = rect.left - tr.width - m; break;
+            case 'right':  top = rect.top + rect.height / 2 - tr.height / 2; left = rect.right + m; break;
         }
-
-        // Boundary checks to ensure tooltip stays on screen
-        tooltip.style.left = \`\${Math.max(10, Math.min(window.innerWidth - tooltipRect.width - 10, left))}px\`;
-        tooltip.style.top = \`\${Math.max(10, Math.min(window.innerHeight - tooltipRect.height - 10, top))}px\`;
+        tooltip.style.left = `${Math.max(10, Math.min(window.innerWidth - tr.width - 10, left))}px`;
+        tooltip.style.top  = `${Math.max(10, Math.min(window.innerHeight - tr.height - 10, top))}px`;
     };
 
     const endTour = () => {
-        if (tourHole) {
-            tourHole.style.opacity = '0';
-            setTimeout(() => tourHole.remove(), 300);
-        }
-        if (tooltip) {
-            tooltip.classList.remove('visible');
-            setTimeout(() => tooltip.remove(), 300);
-        }
+        if (tourHole) { tourHole.style.opacity = '0'; setTimeout(() => tourHole.remove(), 300); }
+        if (tooltip)  { tooltip.classList.remove('visible'); setTimeout(() => tooltip.remove(), 300); }
         completeTour();
     };
 
-    // Fire on load — for SPA also retry once after a short delay
+    // =========================================================
+    // INIT
+    // =========================================================
+    const initializeUX = () => {
+        if (!isLoggedIn()) { setTimeout(initializeUX, 1500); return; }
+        watchFileUploads(); // always active — file upload toasts for all users
+        if (!localStorage.getItem(TOUR_KEY)) {
+            console.log('[Fluxibri] First-time user detected, showing welcome modal (v1)');
+            showWelcomeModal();
+        }
+    };
+
     window.addEventListener('load', () => setTimeout(initializeUX, 2500));
-    // SPA fallback: also try after navigation settles
-    setTimeout(initializeUX, 4000);
+    setTimeout(initializeUX, 4000); // SPA fallback
 
 })();

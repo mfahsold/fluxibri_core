@@ -378,21 +378,85 @@ services:
       retries: 3
       start_period: 20s
 
-  # 5. Document Parsing (IBM Docling - headless)
+  # 5. Document Parsing (IBM Docling - layout-aware)
   docling:
-    image: alpine:latest
+    image: ghcr.io/docling-project/docling-serve-cpu:latest
     container_name: fluxibri-docling
     restart: unless-stopped
     profiles: ["cognee"]
+    ports:
+      - "5005:5001"
     deploy:
       resources:
         limits:
-          cpus: '0.5'
-          memory: 512M
-    command: >
-      sh -c "echo 'Docling container placeholder' && sleep infinity"
+          cpus: '1'
+          memory: 4G # Docling is memory-intensive for large PDFs
+        reservations:
+          memory: 1G
     networks:
       - fluxibri-local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Ingest Status API - Visual feedback for OpenWebUI
+  ingest-status-api:
+    image: python:3.11-slim
+    container_name: fluxibri-ingest-status-api
+    restart: unless-stopped
+    profiles: ["ui", "cognee"]
+    ports:
+      - "8090:8010" # Map host 8090 to container 8010
+    environment:
+      - UPLOAD_DIR=/app/uploads
+      - PORT=8010
+    volumes:
+      - ../../services/ingest_status_api.py:/app/server.py:ro
+      - uploads-data:/app/uploads
+    command: sh -c "pip install flask flask-cors && python3 /app/server.py"
+    networks:
+      - fluxibri-local
+    depends_on:
+      - open-webui
+
+  # Ingest Watcher - Process uploads -> Docling -> Cognee
+  ingest-watcher:
+    image: cognee/cognee-mcp:main # Re-use cognee image to have SDK pre-installed
+    container_name: fluxibri-ingest-watcher
+    restart: unless-stopped
+    profiles: ["cognee"]
+    environment:
+      - UPLOAD_DIR=/app/uploads
+      - DOCLING_URL=http://docling:5001
+      - COGNEE_API_URL=http://cognee-mcp:8000
+      # Pass Cognee config to the watcher SDK
+      - LLM_API_KEY=sk-no-key-required
+      - LLM_BASE_URL=http://litellm:4000/v1
+      - LLM_PROVIDER=openai
+      - LLM_MODEL=openai/gpt-4o-mini
+      - DB_PROVIDER=sqlite
+      - DB_PATH=/.cognee_data/cognee.db
+      - VECTOR_DB_PROVIDER=lancedb
+      - GRAPH_DATABASE_PROVIDER=kuzu
+      - STORAGE_BACKEND=local
+      - DATA_ROOT_DIRECTORY=/.cognee_data/data
+      - SYSTEM_ROOT_DIRECTORY=/.cognee_data/system
+    volumes:
+      - ../../services/ingest_watcher.py:/app/watcher.py:ro
+      - uploads-data:/app/uploads
+      - cognee-data:/.cognee_data
+    working_dir: /app
+    # entrypoint.sh in cognee-mcp image might interfere, we override
+    entrypoint: ["sh", "-c", "pip install requests && python3 /app/watcher.py"]
+    networks:
+      - fluxibri-local
+    depends_on:
+      - docling
+      - cognee-mcp
+
 
   # 6. Cognee Graph Visualizer (Interactive Knowledge Graph UI)
   cognee-graph-visualizer:
