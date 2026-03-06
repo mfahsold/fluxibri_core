@@ -160,7 +160,7 @@ services:
       # MCP Server Registration: open-brain is available as an MCP tool
       # Phase 2 (NEXT SPRINT): This will be integrated into OpenWebUI's native MCP tool UI
       # For now: Tools are available but not auto-discovered in chat
-      MCP_SERVERS: '{"open-brain": {"url": "http://mcp-open-brain:8080/sse"}}'
+      MCP_SERVERS: '{"open-brain": {"url": "http://mcp-open-brain:8080/sse"}, "cognee": {"url": "http://cognee-mcp:8000/sse"}}'
 
       
       # Performance
@@ -385,6 +385,30 @@ services:
     volumes:
       - ../../services/searxng-mcp:/app/searxng_mcp:ro
 
+  # OSS Project: Cognee (GraphRAG / Cognitive Memory Engine)
+  cognee-mcp:
+    image: cognee/cognee-mcp:main
+    container_name: fluxibri-cognee-mcp
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    environment:
+      - TRANSPORT_MODE=sse
+      - EXTRAS=postgres
+      # Direct litellm to bypass auth and use fluxibri local model (e.g. gpt-4o-mini mapped to model)
+      - LLM_API_KEY=sk-no-key-required
+      - LLM_BASE_URL=http://litellm:4000/v1
+      - LLM_PROVIDER=openai
+      - LLM_MODEL=openai/gpt-4o-mini
+      # We can configure cognee to use Postgres or just local file for now
+      - DB_PROVIDER=sqlite
+      - DB_PATH=/.cognee_data/cognee.db
+    ports:
+      - "8000:8000"
+    networks:
+      - fluxibri-local
+    volumes:
+      - cognee-data:/.cognee_data
+
   # 5. Document Parsing (IBM Docling - headless)
   docling:
     image: alpine:latest
@@ -403,6 +427,7 @@ services:
 
 
 volumes:
+  cognee-data:
   open-webui-data:
     driver: local
   pgvector-data:
