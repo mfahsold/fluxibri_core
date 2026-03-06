@@ -23,6 +23,21 @@ model_list:
       api_base: http://llama-box:8080/v1
       api_key: sk-no-key-required
 
+  # Embedding model: routes to local embedding-server (multilingual-e5-large-instruct)
+  # Open WebUI RAG uses 'text-embedding-3-small' by default
+  - model_name: text-embedding-3-small
+    litellm_params:
+      model: openai/multilingual-e5-large-instruct
+      api_base: http://embedding-server:8000/v1
+      api_key: sk-no-key-required
+
+  # Alias for legacy clients
+  - model_name: text-embedding-ada-002
+    litellm_params:
+      model: openai/multilingual-e5-large-instruct
+      api_base: http://embedding-server:8000/v1
+      api_key: sk-no-key-required
+
 # Router configuration
 router_settings:
   enable_pre_call_checks: true
