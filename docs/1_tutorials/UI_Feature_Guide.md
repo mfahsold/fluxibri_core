@@ -1,0 +1,269 @@
+---
+title: "UI Feature Guide - Fluxibri AI für Enduser"
+summary: "Schritt-für-Schritt Anleitung: Wie du alle Features in der Benutzeroberfläche findest und nutzt"
+updated: 2026-03-06
+---
+
+# 🎨 Fluxibri AI - Feature Guide für Enduser
+
+**Direkter Zugang:** http://localhost:3000
+
+---
+
+## 🚀 Was du in der UI sofort siehst
+
+### 1️⃣ **Willkommens-Banner (Info-Box oben)**
+
+Beim ersten Besuch siehst du einen blauen Info-Banner:
+
+```
+📄 Dokumente hochladen • 🔍 Web-Suche • 🧠 Wissens-Speicher • 💬 Multi-Dokument Q&A
+```
+
+**Was bedeutet das?**
+- Du kannst **mehrere PDFs gleichzeitig** hochladen
+- Die **Web-Suche** findet aktuelle Informationen (privatsphäre-geschützt)
+- Der **Wissens-Speicher** merkt sich wichtige Infos über Chats hinweg
+- Du kannst **Fragen über mehrere Dokumente** stellen
+
+💡 **Tipp:** Der Banner ist wegklickbar (siehe "X" rechts), aber die Features bleiben aktiv!
+
+---
+
+### 2️⃣ **System-Nachricht (Grauer Kasten im Chat)**
+
+Wenn du einen neuen Chat startest, siehst du diese Nachricht:
+
+```
+Ich bin dein Fluxibri AI Assistant mit folgenden Fähigkeiten:
+
+📄 Dokumente analysieren: Lade PDFs, Word-Dokumente oder Text-Dateien hoch...
+🔍 Web-Suche: Ich kann aktuelle Informationen aus dem Internet suchen...
+🧠 Wissens-Speicher: Wichtige Informationen werden automatisch gespeichert...
+💬 Natürliche Konversation: Stelle mir Fragen in natürlicher Sprache...
+```
+
+**Das ist dein Feature-Überblick!** Speichere diese Info als Lesezeichen.
+
+---
+
+### 3️⃣ **Model-Auswahl (Dropdown oben)**
+
+Aktuell verfügbar:
+- **Eco (0.5B)** - Schnell, energieeffizient, für einfache Fragen
+
+**Wo finde ich den Dropdown?**
+- Oben im Chat-Fenster
+- Neben dem "Neuer Chat" Button
+- Zeigt aktuelles Model (z.B. "Eco (0.5B)")
+
+---
+
+## 📋 Features und wie du sie nutzt
+
+### 📄 **Feature 1: Dokumente hochladen & analysieren**
+
+**Wo?** Unten im Chat-Fenster
+
+**Wie erkenne ich das?**
+- 📎 **Büroklammer-Symbol** (unten links im Eingabefeld)
+- Oder **"+" Button** (je nach UI-Version)
+
+**Schritt-für-Schritt:**
+
+1. **Klicke auf die Büroklammer** 📎
+2. **Wähle eine oder mehrere Dateien:**
+   - PDFs (z.B. eine wissenschaftliche Arbeit)
+   - Word-Dokumente (.docx)
+   - Text-Dateien (.txt)
+3. **Warte kurz** - du siehst einen Fortschrittsbalken
+4. **Stelle deine Frage:**
+   ```
+   "Fasse das Hauptthema des Dokuments zusammen"
+   "Was sagt die Quelle über [Thema]?"
+   "Vergleiche die beiden PDFs"
+   ```
+
+**Visuelle Bestätigung:**
+- Nach dem Upload: **"1 Dokument hochgeladen"** (grüner Text)
+- In der Antwort: **"1 Quelle abgerufen"** (zeigt, dass RAG aktiv ist)
+
+---
+
+### 🔍 **Feature 2: Web-Suche (SearXNG)**
+
+**Status:** ✅ **AKTIV** (privatsphäre-geschützt)
+
+**Wie nutze ich das?**
+
+Stelle einfach eine Frage zu aktuellen Themen:
+
+```
+"Was sind die neuesten Entwicklungen bei [Thema]?"
+"Suche nach aktuellen Nachrichten über [Event]"
+"Finde Informationen zu [Begriff]"
+```
+
+**Wie erkenne ich, dass Web-Suche genutzt wird?**
+- Der AI Assistant wird sagen: *"Ich suche das für dich..."*
+- Oder in der Antwort wird eine Quelle genannt
+
+**Wichtig:**
+- Die Suche ist **lokal** (via SearXNG Server)
+- **Keine Tracker** (Google Analytics, etc.)
+- **Keine IP-Weitergabe** an Suchmaschinen
+
+---
+
+### 🧠 **Feature 3: Wissens-Speicher (Cognee Memory)**
+
+**Status:** ✅ **AKTIV** (automatisch)
+
+**Wie funktioniert das?**
+
+Wichtige Informationen werden **automatisch gespeichert** und über **mehrere Chats hinweg** erinnert.
+
+**Test-Szenario:**
+
+**Chat 1:**
+```
+Du: "Ich bin Alice und arbeite als Software-Ingenieurin bei TechCorp"
+AI: "Verstanden! Ich merke mir das."
+```
+
+**Chat 2 (neuer Chat, 2-3 Minuten später):**
+```
+Du: "Was ist mein Beruf?"
+AI: "Du bist Software-Ingenieurin bei TechCorp"
+```
+
+**Wie erkenne ich, dass Memory aktiv ist?**
+- Die AI erinnert sich an **Namen, Präferenzen, Kontext**
+- Auch in **komplett neuen Chats**
+- **Über Tage/Wochen hinweg**
+
+---
+
+### 💬 **Feature 4: Multi-Dokument Q&A**
+
+**Das Killer-Feature!**
+
+**Was ist das?**
+Du kannst **mehrere PDFs gleichzeitig** hochladen und **vergleichende Fragen** stellen.
+
+**Beispiel:**
+
+1. **Lade 3 PDFs hoch:**
+   - `Jahresbericht_2023.pdf`
+   - `Jahresbericht_2024.pdf`
+   - `Marktanalyse.pdf`
+
+2. **Stelle Fragen wie:**
+   ```
+   "Vergleiche die Umsatzzahlen aus 2023 und 2024"
+   "Was sind die gemeinsamen Trends in allen drei Dokumenten?"
+   "Fasse die wichtigsten Unterschiede zusammen"
+   ```
+
+**Visuelle Bestätigung:**
+- **"3 Quellen abgerufen"** (zeigt die Anzahl genutzter Dokumente)
+- Die Antwort zitiert **aus mehreren Dokumenten**
+
+---
+
+## 🔧 Wo finde ich weitere Einstellungen?
+
+### Admin-Panel
+
+**Zugang:** Klicke auf dein **Profil-Icon** (oben rechts) → **Admin Panel**
+
+**Was sehe ich dort?**
+- **Verbindungen:** Backend-Services (LiteLLM, Cognee, SearXNG)
+- **Modelle:** Verfügbare AI-Modelle
+- **Einstellungen:** System-Konfiguration
+
+---
+
+## ❓ FAQ - Häufige Fragen
+
+### "Warum sehe ich unter 'Modelle' 0 Modelle?"
+
+**Das ist NORMAL!**
+
+Die Seite "Modelle" zeigt nur **Workspace-Modelle** (custom Modelfiles, die du selbst erstellst).
+
+**Backend-Modelle von LiteLLM** (wie "Eco 0.5B") findest du:
+1. **Im Chat-Dropdown** (oben)
+2. **Admin Panel → Verbindungen**
+
+---
+
+### "Wie sehe ich, ob mein Dokument verarbeitet wurde?"
+
+**3 Visuelle Indikatoren:**
+
+1. **Während Upload:**
+   - Fortschrittsbalken
+   - "1 Dokument wird verarbeitet..."
+
+2. **Nach Upload:**
+   - Grüner Text: "✅ 1 Dokument hochgeladen"
+   - Dokument erscheint in der **Dokument-Liste** (Arbeitsbereich → Dokumente)
+
+3. **Bei Fragen:**
+   - Antwort zeigt: "📄 1 Quelle abgerufen"
+   - Evtl. Zitat aus dem Dokument mit Seitenzahl
+
+---
+
+### "Wie greife ich auf gespeichertes Wissen zu?"
+
+**Option 1: Einfach fragen**
+```
+"Was weißt du über mich?"
+"Erinnere dich an unser letztes Gespräch über [Thema]"
+```
+
+**Option 2: Dokument-Bibliothek**
+1. **Sidebar** → **Arbeitsbereich**
+2. **Dokumente** Tab
+3. Hier siehst du alle hochgeladenen PDFs
+
+**Option 3: Knowledge Graph (geplant)**
+- Visuelles Graph-Interface
+- Noch nicht deployed (siehe Blocker #4)
+
+---
+
+## 🎯 Zusammenfassung: Was funktioniert JETZT
+
+| Feature | Status | Wo zu finden | Visueller Indikator |
+|---------|--------|--------------|---------------------|
+| **Dokumente hochladen** | ✅ AKTIV | Büroklammer 📎 unten | "X Quellen abgerufen" |
+| **Web-Suche** | ✅ AKTIV | Automatisch bei aktuellen Fragen | Quellenangaben |
+| **Wissens-Speicher** | ✅ AKTIV | Automatisch | AI erinnert sich über Chats |
+| **Multi-Dokument Q&A** | ✅ AKTIV | Mehrere PDFs hochladen | "X Quellen abgerufen" |
+| **Knowledge Graph UI** | ⏳ GEPLANT | Noch nicht verfügbar | - |
+| **Bild-Generierung** | ⏳ GEPLANT | Noch nicht verfügbar | - |
+
+---
+
+## 🚀 Nächste Schritte
+
+**Jetzt ausprobieren:**
+
+1. **Öffne http://localhost:3000**
+2. **Logge dich ein** (oder registriere dich)
+3. **Starte einen neuen Chat**
+4. **Teste die Features:**
+   - Lade ein PDF hoch
+   - Stelle Fragen zum Inhalt
+   - Frage nach aktuellen Informationen (Web-Suche)
+   - Speichere eine persönliche Info und teste Memory in einem neuen Chat
+
+---
+
+**Bei Problemen:**
+- Prüfe, ob alle Services laufen: `docker compose ps`
+- Logs ansehen: `docker compose logs open-webui`
+- Hilfe: Siehe `docs/2_how-to/testing/MCP_Integration_Test_Guide.md`

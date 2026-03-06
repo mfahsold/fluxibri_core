@@ -14,6 +14,40 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - UI Feature Visibility Enhancement
+
+### Added
+
+- **✅ Enduser-freundliche System Prompt**
+  - Klare Auflistung aller verfügbaren Features (Dokumente, Web-Suche, Wissens-Speicher)
+  - Deutsche Sprache für bessere Zugänglichkeit
+  - Praktische Tipps direkt im Chat sichtbar
+
+- **✅ UI Branding & Feature-Banner**
+  - `WEBUI_NAME: "Fluxibri AI"` - Klarer App-Name
+  - Feature-Banner: "📄 Dokumente hochladen • 🔍 Web-Suche • 🧠 Wissens-Speicher • 💬 Multi-Dokument Q&A"
+  - Wegklickbar, aber Features bleiben aktiv
+
+- **✅ Enduser UI Guide**
+  - Neu: `docs/1_tutorials/UI_Feature_Guide.md`
+  - Zeigt GENAU wo jedes Feature in der UI zu finden ist
+  - Visuelle Indikatoren erklärt ("1 Quelle abgerufen", Fortschrittsbalken, etc.)
+  - FAQ für häufige Fragen ("Warum Modelle 0?")
+  - Test-Szenarien für jedes Feature
+
+### Changed
+
+- **System Prompt:** Von technischem "RLS tool" zu benutzerfreundlicher Feature-Liste
+- **Admin Details:** `SHOW_ADMIN_DETAILS: "true"` für Transparenz
+- **Community Sharing:** `ENABLE_COMMUNITY_SHARING: "false"` (Private Deployment)
+
+### Impact
+
+- **Enduser können Features jetzt SOFORT erkennen**
+- System Prompt erscheint bei jedem neuen Chat
+- Banner zeigt Features beim ersten Besuch
+- Vollständige Dokumentation für alle Funktionen
+
 ## [2026-03-06] - Open WebUI Ollama Connection Fix
 
 ### Fixed
