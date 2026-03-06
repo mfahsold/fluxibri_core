@@ -131,11 +131,15 @@ services:
       USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS: "true"
       
       # Features
-      ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
+      ENABLE_RAG_WEB_SEARCH: "true"  # ✅ ENABLED 2026-03-06: SearXNG MCP integration
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
       ENABLE_FILE_UPLOAD: "true"  # Phase 2: Auto-ingest via file upload button
       FILE_UPLOAD_DIR: "/app/uploads"  # Files uploaded here to be processed by Cognee
+      
+      # Web Search Configuration (Blocker #1 - FIXED)
+      RAG_WEB_SEARCH_ENGINE: "searxng"
+      SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
       
       # IMPORTANT: Removed unsafe DEFAULT_SYSTEM_PROMPT with {{USER_ID}} / {{USER_NAME}} template vars.
       # Security: Using Server-Side Context Injection via Native Python Tools instead.
@@ -157,8 +161,10 @@ services:
       # Use Docling as the OCR/Extraction engine if configured via pipeline
       DOCLING_URL: "http://docling:5000"
       
-      # MCP Server Registration: route through user-context proxy for X-User-ID injection
-      MCP_SERVERS: '{"cognee": {"url": "http://cognee-mcp-user-proxy:8010/sse"}}'
+      # MCP Server Registration (2026-03-06): Cognee + SearXNG
+      # - cognee: Knowledge graph, memory, document Q&A (via user-context proxy)
+      # - searxng-mcp: Privacy-preserving web search (direct SSE connection)
+      MCP_SERVERS: '{"cognee": {"url": "http://cognee-mcp-user-proxy:8010/sse"}, "searxng-mcp": {"url": "http://mcp-searxng:8082/sse"}}'
 
       
       # Performance
