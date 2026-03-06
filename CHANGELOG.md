@@ -14,6 +14,31 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - Docling & Cognee Document Ingestion Pipeline
+
+### Added
+
+- **✅ Automated Document Ingestion (Ingest Watcher)**
+  - New service `ingest-watcher` (`services/ingest_watcher.py`) that monitors `/app/uploads`
+  - Integrated **IBM Docling** for high-precision, layout-aware PDF/Docx parsing
+  - Integrated **Cognee (GraphRAG)** for automatic knowledge graph construction from parsed documents
+  - Enhanced logging with timing information and emoji-based progress tracking
+  - Support for ARM64 architecture using `ghcr.io/docling-project/docling-serve-cpu`
+
+- **✅ Ingest Status API**
+  - New FastAPI-based service (`services/ingest_status_api.py`) on port 8090
+  - Provides real-time JSON status updates for document processing (parsing, ingesting, cognifying)
+  - Unified status directory in `/app/uploads/.status` for volume sharing
+
+### Changed
+
+- **✅ Docker Compose Optimization**
+  - Added `docling`, `ingest-watcher`, and `ingest-status-api` to the `cognee` profile
+  - Configured shared volumes for consistent data flow between ingestion and Cognee MCP
+  - Aligned embedding and LLM configuration with local LiteLLM proxy
+
+---
+
 ## [2026-03-06] - Open WebUI UX Polish & Codebase Cleanup
 
 ### Added
