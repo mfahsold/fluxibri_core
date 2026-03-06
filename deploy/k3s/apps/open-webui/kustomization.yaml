@@ -16,6 +16,8 @@ resources:
   - ingress.yaml
   - pvc.yaml
   - configmap.yaml
+  - custom-ux-config.yaml
+  - init-script-configmap.yaml
   - networkpolicy.yaml
   - rbac.yaml
 

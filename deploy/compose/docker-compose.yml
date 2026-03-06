@@ -230,6 +230,21 @@ services:
       retries: 3
       start_period: 30s
 
+  # Static Assets for Open WebUI Custom UX
+  static-assets:
+    image: nginx:alpine
+    container_name: fluxibri-static-assets-local
+    restart: unless-stopped
+    profiles: ["ui"]
+    ports:
+      - "8085:80"
+    volumes:
+      - ../../test_video.mp4:/usr/share/nginx/html/test_video.mp4:ro
+      - ./static-cors.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - fluxibri-local
+
+
   # ============================================================================
   # COGNEE PROFILE (The Cognitive Memory Engine)
   # ============================================================================

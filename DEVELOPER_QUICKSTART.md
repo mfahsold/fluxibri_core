@@ -90,17 +90,17 @@ The recommended way to access the model fleet is via the **LiteLLM Unified Proxy
 
 For complete documentation, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-to/dev/LLM_API_USAGE.md).
 
-## Eternal Memory (Agent Persistence)
+## Eternal Memory (Agent Persistence via Cognee)
 
-The cluster provides a persistent, repository-aware memory system for AI agents.
+The cluster provides a persistent, graph-aware memory system powered by **Cognee GraphRAG**. 
 
-### Checking Memory
-To see what the cluster "remembers" about this repo (using the `fluxibri` binary inside the pod):
+### Knowledge Graph Check
+To see what the cluster "remembers" about specific users and their context, use the graphical interface:
 ```bash
-# Via MCP recall tool (JSON-RPC over stdio)
-kubectl exec -i deployment/mcp-memory -- /app/fluxibri mcp server memory <<EOF
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"recall","arguments":{"repo_id":"fluxibri_core"}}}
-EOF
+# Access the interactive Cognee Graph Visualizer
+# Local compose: http://localhost:8001
+# Cluster: port-forward svc/cognee-graph-visualizer 8001:8001
+kubectl port-forward -n default svc/cognee-graph-visualizer 8001:8001
 ```
 
 ### Chat with AI (Open WebUI)

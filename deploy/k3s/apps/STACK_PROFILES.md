@@ -1,55 +1,83 @@
 ---
 title: "App Stack Profiles (Core vs. Optional)"
-summary: "Keep only the needed pods: core profile (Open WebUI + n8n + Qdrant + shared storage) vs. optional workloads."
-updated: 2025-12-16
+summary: "Selective deployment guide: base services vs. optional heavy apps."
+updated: 2026-03-06
 ---
 
 # App Stack Profiles
 
 Goal: run only the essential pods by default and keep everything else opt-in.
+Following [Klotz et al., Nature 2021](https://doi.org/10.1038/s41586-021-03380-y) — default to minimal, explicit opt-in for optional apps.
 
-## Core Profile (deploy)
-- **Open WebUI**: `deploy/k3s/apps/open-webui/` (UI + ingress)
-- **n8n**: `deploy/k3s/apps/n8n/` (automation)
-- **Qdrant**: `deploy/k3s/apps/qdrant/` (vector store)
-- **Shared storage PVC**: `deploy/k3s/apps/shared-storage/` (models/data backing)
-- **ComfyUI (optional-core)**: keep only if you actively use it; prefer `comfyui-scale-to-zero.yaml` or `comfyui-keda-deployment.yaml` to avoid idle GPU burn.
+## Base Services (Essential)
 
-Apply (core):
+Minimal services required for cluster operation:
+
+| Service | Path | Purpose |
+|---|---|---|
+| `shared-storage` | `deploy/k3s/apps/shared-storage/` | Persistent volume claims |
+| `search` / SearXNG | `deploy/k3s/apps/search/` | Local web search (MCP) |
+
 ```bash
-kubectl apply -f deploy/k3s/apps/shared-storage/
-kubectl apply -f deploy/k3s/apps/qdrant/
-kubectl apply -f deploy/k3s/apps/n8n/
-kubectl apply -f deploy/k3s/apps/open-webui/
-# ComfyUI (optional-core)
-kubectl apply -f deploy/k3s/apps/comfyui/comfyui-scale-to-zero.yaml
-kubectl apply -f deploy/k3s/apps/comfyui/comfyui-ingress.yaml
+# Deploy base only
+kubectl apply -k deploy/k3s/apps/base/
+```
+
+## Core Profile
+
+Full AI chat experience — Open WebUI + LLM backend + memory:
+
+| Service | Path | Purpose |
+|---|---|---|
+| `open-webui` | `deploy/k3s/apps/open-webui/` | Chat UI + Fluxibri UX |
+| `cognee-mcp-user-proxy` | `deploy/k3s/core/cognee/` | Eternal memory (GraphRAG) |
+| `static-assets` | `deploy/k3s/apps/static-assets/` | UX media serving (nginx) |
+
+```bash
+kubectl apply -k deploy/k3s/apps/base/
+kubectl apply -k deploy/k3s/apps/open-webui/
+kubectl apply -k deploy/k3s/apps/static-assets/
 ```
 
 ## Optional Workloads (leave undeployed unless needed)
-- **SearXNG**: `deploy/k3s/apps/searxng/`
-- **Depth-Anything demo**: `deploy/k3s/apps/depth-anything/`
-- **Immich**: `deploy/k3s/apps/immich/`
-- **Portainer**: `deploy/k3s/apps/portainer/`
-- **MinIO (standalone)**: `deploy/k3s/apps/minio/` (use only if you need S3 locally)
-- **Voice service**: `deploy/k3s/apps/voice/`
-- **Dashboard splash**: `deploy/k3s/apps/dashboard/` (optional landing page)
 
-Remove optional pods if already running:
+| Service | Path | Notes |
+|---|---|---|
+| n8n | `deploy/k3s/apps/n8n/` | Workflow automation |
+| ComfyUI | `deploy/k3s/apps/comfyui/` | Image gen — prefer KEDA/scale-to-zero |
+| Immich | `deploy/k3s/apps/immich/` | Photo management |
+| Portainer | `deploy/k3s/apps/portainer/` | K8s UI |
+| MinIO | `deploy/k3s/apps/minio/` | Local S3 — only if needed |
+| voice | `deploy/k3s/apps/voice/` | TTS/STT service |
+| dashboard | `deploy/k3s/apps/dashboard/` | Splash page |
+
 ```bash
-kubectl delete -f deploy/k3s/apps/searxng/ --ignore-not-found
-kubectl delete -f deploy/k3s/apps/depth-anything/ --ignore-not-found
+# Deploy all optional apps (discouraged — prefer selective)
+kubectl apply -k deploy/k3s/apps/optional/
+
+# Remove unused optional apps
 kubectl delete -f deploy/k3s/apps/immich/ --ignore-not-found
 kubectl delete -f deploy/k3s/apps/portainer/ --ignore-not-found
-kubectl delete -f deploy/k3s/apps/minio/ --ignore-not-found
-kubectl delete -f deploy/k3s/apps/voice/ --ignore-not-found
-kubectl delete -f deploy/k3s/apps/dashboard/ --ignore-not-found
-
-# or run the helper script
-./scripts/ops/prune_optional_apps.sh
 ```
 
+## Makefile Shortcuts
+
+```bash
+make deploy-core          # Core infra only
+kubectl apply -k deploy/k3s/apps/  # Full stack (all apps)
+```
+
+## Anti-Addition-Bias
+
+**Question before deploying optional services:** "Do we actively need this, or are we adding it 'just in case'?"
+
+- **Default to Minimal** — Start with base services only
+- **Explicit Opt-In** — Add optional apps when needed
+- **Regular Audit** — Remove unused services (saves resources and mental overhead)
+
 ## Notes
-- Profiles are documentation-only; no default kustomization deploys everything. Apply only what you need.
-- For ComfyUI, prefer KEDA/scale-to-zero manifests to keep idle GPU/CPU costs low.
-- If you enable optional apps, keep their ingress/routes namespaced to avoid DNS conflicts.
+
+- Profiles are documentation-only; no default kustomization deploys everything.
+- For ComfyUI, always prefer KEDA/scale-to-zero manifests to avoid idle GPU burn.
+- SearXNG is **core** (required for Open WebUI web search MCP integration).
+- Cognee `cognee-mcp-user-proxy` is **core** for Eternal Memory in Open WebUI.

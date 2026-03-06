@@ -22,3 +22,5 @@ resources:
   - search
   - comfyui
   - montage-ai
+resources:
+  - static-assets

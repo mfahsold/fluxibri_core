@@ -390,9 +390,9 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
 1.  **Server-Side Injection (SSE Path)**:
     - **Core Server**: **LiteLLM** (Port 4000) acts as a centralized MCP client.
     - **Transport**: HTTP Server-Sent Events (SSE).
-    - **Behavior**: LiteLLM maintains persistent connections to servers like `mcp-open-brain`. It injects these tools into *every* model (Eco/Perf/Heavy/Cloud) automatically.
-    - **Primary Goal**: Global "Eternal Memory", cross-agent knowledge, and shared resources.
-    - **Routing**: `Client -> LiteLLM -> mcp-open-brain (SSE)`.
+    - **Behavior**: LiteLLM maintains persistent connections to servers like `cognee-mcp-user-proxy`. It injects these graph-based memory tools into *every* model automatically.
+    - **Primary Goal**: Sovereign "Eternal Memory", cross-agent knowledge graphs, dataset-level multi-tenant isolation.
+    - **Routing**: `Enduser -> Open WebUI -> LiteLLM -> cognee-mcp-user-proxy (SSE)`.
 
 2.  **Direct Client Binding (stdio Path)**:
     - **Core Client**: High-performance agents (e.g., `claude-code`, VS Code Cline).
@@ -401,9 +401,8 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
     - **Primary Goal**: Maximum throughput, local isolation, and interactive tool usage.
     - **Routing**: `Agent -> kubectl exec -> mcp-pod (stdio)`.
 
-*Deployment Status (2026-01-28 - OPERATIONAL):*
- - ✅ **mcp-open-brain** (1/1 pod): 3 tools (`remember`, `recall`, `search_semantic`) via **SSE**.
-   - *Note:* Fixed `POST /sse` 405 error from LiteLLM by implementing a explicit POST handler at `/sse` in FastMCP.
+*Deployment Status (2026-03-06 - OPERATIONAL):*
+ - ✅ **cognee-mcp-user-proxy** (1/1 pod): GraphRAG tools via **SSE**. Replaces legacy mcp-open-brain. Native user impersonation support.
  - ✅ **Unified Prompting**: SOTA 2026 system prompt in LiteLLM directs agents to use Eternal Memory efficiently.
  - ✅ **mcp-filesystem** (2/2 pods): 14 tools via **stdio**.
  - ✅ **mcp-fetch** (3/3 pods): Web fetching via **stdio**.

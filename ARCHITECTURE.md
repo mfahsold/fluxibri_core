@@ -9,7 +9,8 @@ Distributed, energy-aware AI platform for sovereign inference on heterogeneous e
 
 ## Overview
 
-Clients (Open WebUI, n8n, Claude CLI) connect to **LiteLLM** proxy (port 4000) for unified OpenAI-compatible API routing.
+The primary interaction loop is: **End User -> Open WebUI -> LiteLLM -> (Models & Cognee GraphRAG/MCP)**. 
+Clients (like Open WebUI, n8n, Claude CLI) connect to the **LiteLLM** proxy (port 4000) for unified routing, which automatically injects conversational context using **Cognee**.
 
 ## 3-Tier Inference
 

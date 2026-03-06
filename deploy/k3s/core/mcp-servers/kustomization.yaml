@@ -14,7 +14,6 @@ resources:
   - mcp-sqlite.yaml
   - mcp-router.yaml
   - mcp-searxng.yaml
-  - mcp-memory.yaml
 
 labels:
   - pairs:

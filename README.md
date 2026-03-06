@@ -7,7 +7,7 @@ updated: 2026-03-06
 
 ### Sovereign, Sustainable, Distributed AI Infrastructure
 
-Fluxibri is a sustainable, local-first AI inference cluster with **bulletproof multi-tenant RAG** (Row-Level Security via server-side context injection) and energy-aware scheduling. Optimized for ARM64, AMD64, and heterogeneous edge hardware.
+Fluxibri is a sustainable, local-first AI platform that centers around **Open WebUI** as the primary end-user interface and **Cognee GraphRAG** as the bulletproof, multi-tenant memory engine. Optimized for ARM64, AMD64, and heterogeneous edge hardware.
 
 ## 🚀 The Red Thread (How to use this Repo)
 
@@ -24,12 +24,10 @@ To maintain a **Single Source of Truth (DRY)** and follow the project's "red thr
 
 ## 🌍 Vision
 
-- **Sovereign AI**: Completely self-hosted, GDPR compliant.
-- **Multi-Tenant Knowledge**: User isolation via Cognee's dataset-level access control.
-- **Eternal Memory**: GraphRAG combining vector search + knowledge graphs.
-- **Sustainable**: Carbon-aware scheduling with renewable energy tracking (Kepler).
-- **Efficient**: Distributed inference using `llama.cpp` (RPC) on heterogeneous hardware.
-- **Unified Intelligence**: Seamlessly switch between local models and high-reasoning cloud models (Together AI) via LiteLLM and Open WebUI.
+- **Unified End-User Experience**: **Open WebUI** serves as the single, polished entry point for all users.
+- **Eternal Memory & Sovereign AI**: **Cognee GraphRAG** combines vector search + knowledge graphs with dataset-level access control, ensuring GDPR compliance and complete multi-tenant isolation.
+- **Sustainable & Efficient**: Carbon-aware scheduling (Kepler) and distributed inference (`llama.cpp` RPC) maximize hardware utilization.
+- **Hybrid Intelligence**: Seamlessly switch between local models and high-reasoning cloud models via LiteLLM directly in Open WebUI.
 
 ## 🚀 Quick Start
 

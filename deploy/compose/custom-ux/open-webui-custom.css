@@ -1,0 +1,171 @@
+/* Fluxibri Open WebUI Custom UX Elements */
+
+/* Welcome Modal */
+.fluxibri-modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px); /* Glassmorphism */
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.fluxibri-modal-overlay.visible {
+    opacity: 1;
+}
+
+.fluxibri-modal {
+    background: var(--surface-100, #1e1e1e);
+    border: 1px solid var(--border-color, #333);
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 600px;
+    width: 90%;
+    box-shadow: 0 24px 48px rgba(0,0,0,0.5);
+    color: var(--text-color, #fff);
+    text-align: center;
+    transform: scale(0.95) translateY(20px);
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.fluxibri-modal-overlay.visible .fluxibri-modal {
+    transform: scale(1) translateY(0);
+}
+
+.fluxibri-modal h2 {
+    margin-top: 0;
+    font-size: 24px;
+    margin-bottom: 16px;
+    font-family: inherit;
+    font-weight: 700;
+}
+
+.fluxibri-modal p {
+    font-size: 16px;
+    color: var(--text-muted, #aaa);
+    line-height: 1.5;
+    margin-bottom: 24px;
+}
+
+.fluxibri-video-container {
+    width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    background: #000;
+}
+
+.fluxibri-video-container video {
+    width: 100%;
+    display: block;
+}
+
+.fluxibri-button-row {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+}
+
+.fluxibri-btn {
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s ease;
+}
+
+.fluxibri-btn-primary {
+    background: var(--primary-color, #3b82f6);
+    color: white;
+}
+
+.fluxibri-btn-primary:hover {
+    background: var(--primary-color-hover, #2563eb);
+    transform: translateY(-1px);
+}
+
+.fluxibri-btn-secondary {
+    background: transparent;
+    color: var(--text-color, #fff);
+    border: 1px solid var(--border-color, #444);
+}
+
+.fluxibri-btn-secondary:hover {
+    background: var(--surface-200, #2a2a2a);
+}
+
+/* Tour Overlay & Tooltips */
+.fluxibri-tour-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 999998;
+    pointer-events: none; /* Let clicks pass through to the highlighted element */
+    mix-blend-mode: hard-light;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.fluxibri-tour-overlay.visible {
+    opacity: 1;
+}
+
+/* We create a hole in the overlay using box-shadow on a dummy element */
+.fluxibri-tour-hole {
+    position: fixed;
+    z-index: 999999;
+    pointer-events: none;
+    border-radius: 8px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.7);
+    transition: all 0.3s ease;
+}
+
+.fluxibri-tooltip {
+    position: fixed;
+    z-index: 1000000;
+    background: var(--surface-100, #1e1e1e);
+    border: 1px solid var(--border-color, #333);
+    border-radius: 12px;
+    padding: 20px;
+    width: 300px;
+    box-shadow: 0 12px 24px rgba(0,0,0,0.5);
+    color: var(--text-color, #fff);
+    opacity: 0;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: auto;
+}
+
+.fluxibri-tooltip.visible {
+    opacity: 1;
+}
+
+.fluxibri-tooltip h3 {
+    margin-top: 0;
+    font-size: 18px;
+    margin-bottom: 8px;
+}
+
+.fluxibri-tooltip p {
+    font-size: 14px;
+    color: var(--text-muted, #aaa);
+    margin-bottom: 16px;
+    line-height: 1.4;
+}
+
+.fluxibri-tooltip-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.fluxibri-tooltip-progress {
+    font-size: 12px;
+    color: var(--text-muted, #888);
+}

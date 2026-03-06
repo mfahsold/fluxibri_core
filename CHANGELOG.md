@@ -14,6 +14,41 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - Open WebUI UX Polish & Codebase Cleanup
+
+### Added
+
+- **✅ Static Assets CORS nginx config** (`deploy/k3s/apps/static-assets/deployment.yaml`)
+  - Added `static-assets-nginx-config` ConfigMap with proper CORS headers (`Access-Control-Allow-Origin: *`)
+  - Mounted as nginx `default.conf` — required for Open WebUI (cross-origin) to load welcome modal video
+  - Added inline ops comment: `kubectl cp test_video.mp4 <pod>:/usr/share/nginx/html/media/` for video upload
+
+### Changed
+
+- **✅ `deploy/compose/custom-ux/apply-ux-config.py`** — Eliminated hardcoded credentials
+  - Replaced `admin@acme.corp` / `password123` with `WEBUI_ADMIN_EMAIL` / `WEBUI_ADMIN_PASS` env vars
+  - Added `WEBUI_BASE_URL` env var override (default: `http://localhost:3000`)
+  - Fails fast with clear error if env vars are not set
+
+- **✅ `deploy/k3s/apps/STACK_PROFILES.md`** — Merged with (now deleted) `STACK_PROFILES_NEW.md`
+  - Added Cognee (`cognee-mcp-user-proxy`) and `static-assets` as core services
+  - SearXNG correctly classified as core (required for MCP web search)
+  - Reorganized into Base / Core / Optional sections with current service table
+
+### Fixed
+
+- **✅ `deploy/compose/custom-ux/patch-db.py`** — Removed duplicate `import json` statement
+
+### Removed / Archived
+
+- **✅ `STACK_PROFILES_NEW.md`** — Deleted (content merged into `STACK_PROFILES.md`)
+- **✅ `docs/5_development/svclb-verify-20260122.txt`** → `docs/7_archive/status/` (raw log, not docs)
+- **✅ `docs/5_development/node-local-dns-postpatch.yaml`** → `docs/7_archive/dev/` (manifest misplaced in docs)
+- **✅ `docs/5_development/DEV_CONSOLIDATION_CHECKLIST.md`** → `docs/7_archive/dev/` (stale meta-checklist)
+- **✅ `docs/5_development/NEXT_CYCLE_PLAN.md`** → `docs/7_archive/dev/` (superseded planning doc)
+
+---
+
 ## [2026-03-06] - UI Feature Visibility Enhancement
 
 ### Added
