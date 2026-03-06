@@ -528,7 +528,7 @@ export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -fopen
     container with the official `redis:7-alpine` image to test the
     health check manually.
 
--   **Prerequisite checker shows logs** → `scripts/check_prereqs.sh` now
+-   **Prerequisite checker shows logs** → `scripts/checks/check_prereqs.sh` now
     prints `docker inspect` details and the last twenty log lines when
     the container is missing or unhealthy. Pass `--quiet` to hide this
     output.

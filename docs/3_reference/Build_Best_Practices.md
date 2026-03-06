@@ -51,9 +51,8 @@ binaries and container images. Use it alongside
     `x86_64-linux-gnu-gcc` on ARM hosts for cross builds.
 -   Verify `third_party/llama.cpp/build/<arch>/install/lib/libllama.a`
     exists before compiling the Go binaries.
--   Run `scripts/check_prereqs.sh` before `make check-prereqs`. The
-    helper builds itself when missing and ensures the Redis container is
-    healthy.
+-   Run `scripts/checks/check_prereqs.sh` before `make check-prereqs`.
+    The helper validates required local tooling and Docker access.
 
 # # Devstack validation
 

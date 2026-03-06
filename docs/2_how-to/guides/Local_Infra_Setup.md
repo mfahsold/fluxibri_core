@@ -134,8 +134,8 @@ When `REDIS_PASSWORD` is set, adjust the check to include the password:
     retries: 5
 ```
 
-`scripts/check_prereqs.sh` relies on this health check and waits until
-Docker marks the container `healthy` before it continues.
+`scripts/checks/check_prereqs.sh` validates the baseline local
+toolchain before quickstart and local rollout continue.
 
 `redis-cli MODULE LIST` inside the container should show `search`
 (legacy `ft` on older stacks), confirming the RediSearch module is

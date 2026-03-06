@@ -287,8 +287,8 @@ will clarify responsibilities.
                                                   env/code/dependency   support            `code-health-check.sh`,
                                                   health suite                             `dependency-health-monitor.sh`.
 
-  `scripts/checks/check_prereqs.sh`               Verify required       quickstart, CI,    Uses shared redis helpers; root
-                                                  services/binaries     doc flows          wrapper preserved.
+    `scripts/checks/check_prereqs.sh`               Verify required       quickstart, CI,    Validates local tools and
+                                                                                                    tools/docker access   doc flows          Docker availability.
 
   `scripts/checks/check_go_version.sh`            Ensure Go version     quickstart, smoke  Exposes functions other scripts
                                                   matches requirements  tests, benchmarks  source.
@@ -403,8 +403,7 @@ Multiple scripts in `scripts/` are thin wrappers that delegate to
 subdirectories:
 
 **Root-level Wrappers to Consolidate:** - `scripts/quickstart.sh` →
-`scripts/bootstrap/quickstart.sh` - `scripts/check_prereqs.sh` →
-`scripts/checks/check_prereqs.sh` - `scripts/dev_check.sh` →
+`scripts/bootstrap/quickstart.sh` - `scripts/dev_check.sh` →
 `scripts/checks/dev_check.sh` - `scripts/run_go_tests.sh` →
 `scripts/checks/run_go_tests.sh` - `scripts/setup_llama_cpp.sh` →
 `scripts/bootstrap/setup_llama_cpp.sh` - `scripts/mise_silence.sh` →
@@ -416,10 +415,8 @@ Redirects to `scripts/lib/common.sh`
 Obsolete backup file - `scripts/build_linter.sh` - Superseded by
 `build_linter_robust.sh`
 
-**Redundant Environment Checkers:** - `scripts/check_prereqs.sh` vs
-`scripts/checks/check_prereqs.sh` - Keep more comprehensive -
-`scripts/dev_check.sh` vs `scripts/checks/dev_check.sh` - Consolidate
-functionality
+**Redundant Environment Checkers:** - `scripts/dev_check.sh` vs
+`scripts/checks/dev_check.sh` - Consolidate functionality
 
 **Duplicate Build Scripts:** - `scripts/build/build_everything.sh` -
 Overlaps with `bootstrap/quickstart.sh` - `scripts/setup_fluxibri.sh` -

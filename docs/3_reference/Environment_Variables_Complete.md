@@ -627,7 +627,7 @@ Building
 should `apt-get install ffmpeg` if the binary is missing.
 
 *Keep that CLI handy for the Memvid tests.* Run
-`scripts/check_prereqs.sh` to confirm the dependency. On Debian-based
+`scripts/checks/check_prereqs.sh` to confirm the dependency. On Debian-based
 systems use `sudo apt-get install ffmpeg`; macOS users can
 `brew install ffmpeg`. You must have `ffmpeg` installed before running
 `fluxibri devstack` or the integration tests. Missing it leads to early
@@ -1547,8 +1547,8 @@ With these settings Fluxibri runs steadily in the background.
 
 Run `scripts/dev_check.sh` right after installing dependencies. The
 helper spins up a temporary `redis-stack` container and now calls
-`scripts/check_prereqs.sh` to verify `gcc`, `pkg-config` and the Redis
-service. For a quicker pass use `scripts/env_check.sh`, which reuses the
+`scripts/checks/check_prereqs.sh` to verify local tooling and Docker
+access. For a quicker pass use `scripts/env_check.sh`, which reuses the
 same prerequisite check and runs a short Go test suite after validating
 `testbin/ffmpeg-dummy`. The container is removed automatically.
 

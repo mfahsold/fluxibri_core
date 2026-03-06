@@ -14,6 +14,21 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - Prerequisite Checker Deprecation Repair
+
+### Fixed
+
+- **✅ `make check-prereqs` no longer fails on removed legacy path**
+  - Reworked `scripts/checks/check_prereqs.sh` to current local-toolchain checks (Go, Docker, Make, daemon reachability)
+  - Removed hard dependency on deprecated internals (`scripts/lib/redis.sh`, removed `cmd/tools/check_prereqs` path)
+  - Added compatibility helpers in `scripts/lib/common.sh` (`flux_repo_root`, `flux_detect_arch`)
+  - Added compatibility shim `scripts/lib/redis.sh` to prevent future breakage from stale references
+  - Verified `make check-prereqs` passes and quickstart proceeds past prerequisite phase
+
+### Changed
+
+- Updated prerequisite documentation references to canonical script path `scripts/checks/check_prereqs.sh`
+
 ## [2026-03-06] - Repository Cleanup & Archive Consolidation
 
 ### Changed

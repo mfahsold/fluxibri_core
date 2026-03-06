@@ -31,3 +31,25 @@ load_config() {
         export REGISTRY_URL
     fi
 }
+
+flux_repo_root() {
+    local script_dir
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    (cd "$script_dir/../.." && pwd)
+}
+
+flux_detect_arch() {
+    local machine
+    machine="$(uname -m)"
+    case "$machine" in
+        x86_64|amd64)
+            echo "amd64"
+            ;;
+        aarch64|arm64)
+            echo "arm64"
+            ;;
+        *)
+            echo "$machine"
+            ;;
+    esac
+}
