@@ -40,8 +40,10 @@ data:
             const modal = document.createElement('div');
             modal.className = 'fluxibri-modal';
             
-            // Video URL points to our cluster static-assets container
-            const videoUrl = '/static-assets/test_video.mp4';
+            // Video URL: static-assets nginx service (cluster-internal)
+            // K3s: served via static-assets ClusterIP + Ingress at /static/
+            // Compose: http://localhost:8085/test_video.mp4
+            const videoUrl = window.FLUXIBRI_STATIC_URL || 'http://static-assets/test_video.mp4';
 
             modal.innerHTML = `
                 <h2>Willkommen bei Fluxibri AI</h2>

@@ -1,25 +1,32 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
  * Injected automatically on page load to deliver Welcome Message + Interactive Tour.
+ * Version: v1 — version-based localStorage key ensures re-display on updates.
  */
 
 (function() {
-    // Wait until the app is fully loaded (so we don't flash before login is done)
-    // We check if we are on the main chat interface, not the login screen.
+    const TOUR_KEY = 'fluxibri_tour_v1';
+    // Clear legacy boolean key from previous versions
+    localStorage.removeItem('fluxibri_tour_completed');
+
+    const isLoggedIn = () => {
+        // OWU shows user avatar or nav when authenticated; login page has password input
+        return (
+            document.querySelector('button[aria-label="User Menu"]') !== null ||
+            document.querySelector('[data-username]') !== null ||
+            (document.querySelector('nav') !== null &&
+             document.querySelector('input[type="password"]') === null)
+        );
+    };
+
     const initializeUX = () => {
-        // Only run on the main interface, assume login screen has auth forms
-        if (document.querySelector('input[type="password"]')) {
-            setTimeout(initializeUX, 1000);
+        if (!isLoggedIn()) {
+            setTimeout(initializeUX, 1500);
             return;
         }
+        if (localStorage.getItem(TOUR_KEY)) return;
 
-        // Check if the user has already seen the tour
-        const hasSeenTour = localStorage.getItem('fluxibri_tour_completed');
-        if (hasSeenTour) {
-            return; // Exit silently if already seen
-        }
-
-        console.log("[Fluxibri] Initializing first-time UX...");
+        console.log("[Fluxibri] Initializing first-time UX (v1)...");
         showWelcomeModal();
     };
 
@@ -68,8 +75,8 @@
     };
 
     const completeTour = () => {
-        localStorage.setItem('fluxibri_tour_completed', 'true');
-        console.log("[Fluxibri] Tour marks as completed.");
+        localStorage.setItem(TOUR_KEY, 'true');
+        console.log("[Fluxibri] Tour v1 completed.");
     };
 
     // --- Interactive Tour Engine ---
@@ -213,9 +220,9 @@
         completeTour();
     };
 
-    // Wait for the window to settle, then run init loop
-    window.addEventListener('load', () => {
-        setTimeout(initializeUX, 2000);
-    });
+    // Fire on load — for SPA also retry once after a short delay
+    window.addEventListener('load', () => setTimeout(initializeUX, 2500));
+    // SPA fallback: also try after navigation settles
+    setTimeout(initializeUX, 4000);
 
 })();
