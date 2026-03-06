@@ -437,6 +437,9 @@ services:
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
       - LLM_MODEL=openai/gpt-4o-mini
+      - EMBEDDING_PROVIDER=openai
+      - EMBEDDING_MODEL=openai/text-embedding-3-large
+      - EMBEDDING_ENDPOINT=http://litellm:4000/v1
       - DB_PROVIDER=sqlite
       - DB_PATH=/.cognee_data/cognee.db
       - VECTOR_DB_PROVIDER=lancedb
