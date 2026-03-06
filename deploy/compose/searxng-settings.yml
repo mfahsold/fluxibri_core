@@ -1,69 +1,25 @@
-# SearXNG Settings for Fluxibri Local Deployment
-# Minimal configuration for privacy-preserving metasearch
-# Reference: https://docs.searxng.org/admin/settings/settings.yml.html
-
+use_default_settings: true
 server:
   port: 8080
   bind_address: "0.0.0.0"
   secret_key: "fluxibri-searxng-secret-change-in-production"
-  limiter:
-    enable: false
-  image_proxy: true
-  default_http_headers:
-    X-Content-Type-Options: "nosniff"
-    X-XSS-Protection: "1; mode=block"
-    X-Frame-Options: "sameorigin"
-    Referrer-Policy: "strict-origin-when-cross-origin"
 
 search:
   safe_search: 0
-  default_lang: ""
-  autocomplete: ""
-  autocomplete_min: 4
+  formats:
+    - html
+    - json
 
 ui:
   static_use_hash: true
   default_theme: "simple"
-  query_in_title: false
 
 general:
-  debug: false
   instance_name: "Fluxibri SearXNG"
-  privacypolicy_url: false
-  contact_url: false
-  enable_metrics: false
 
-redis:
-  url: false
-
-# Search engines list (required format by SearXNG validator)
 engines:
-  - name: google
-    engine: google
-    shortcut: g
-    weight: 100
-    disabled: false
-  
-  - name: bing
-    engine: bing
-    shortcut: bi
-    weight: 100
-    disabled: false
-  
   - name: duckduckgo
     engine: duckduckgo
     shortcut: dd
-    weight: 100
-    disabled: false
-  
-  - name: wikipedia
-    engine: wikipedia
-    shortcut: w
-    weight: 100
-    disabled: false
-  
-  - name: arxiv
-    engine: arxiv
-    shortcut: arx
     weight: 100
     disabled: false

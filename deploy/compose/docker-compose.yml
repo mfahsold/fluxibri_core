@@ -344,48 +344,46 @@ services:
         max-size: "5m"
         max-file: "2"
 
-  # 4. SearXNG - Privacy-Preserving Web Search (optional - TEMPORARILY DISABLED)
-  # Note: SearXNG image has validation issues that need debugging
-  # For now, use direct API calls to web search or skip this tier
-  # Re-enable after resolving configuration validation
-  # searxng:
-  #   image: searxng/searxng:latest
-  #   container_name: fluxibri-searxng
-  #   restart: unless-stopped
-  #   profiles: ["open-brain"]
-  #   ports:
-  #     - "${SEARXNG_PORT:-8888}:8080"
-  #   environment:
-  #     - BASE_URL=http://localhost:8888
-  #   networks:
-  #     - fluxibri-local
-  #   healthcheck:
-  #     test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-  #     interval: 30s
-  #     timeout: 10s
-  #     retries: 3
-  #     start_period: 30s
+  # 4. SearXNG - Privacy-Preserving Web Search
+  searxng:
+    image: searxng/searxng:latest
+    container_name: fluxibri-searxng
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    ports:
+      - "${SEARXNG_PORT:-8888}:8080"
+    environment:
+      - BASE_URL=http://localhost:8888
+    volumes:
+      - ./searxng-settings.yml:/etc/searxng/settings.yml:ro
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
-  # 4. SearXNG MCP Server - Web Search via MCP Protocol (TEMPORARILY DISABLED)
-  # Note: Waiting for SearXNG service to be fixed; currently no web search support
-  # mcp-searxng:
-  #   build:
-  #     context: ../../
-  #     dockerfile: deploy/docker/searxng/Dockerfile
-  #   container_name: fluxibri-mcp-searxng
-  #   restart: unless-stopped
-  #   profiles: ["open-brain"]
-  #   environment:
-  #     - SEARXNG_URL=http://searxng:8080
-  #     - MCP_HOST=0.0.0.0
-  #     - MCP_PORT=8081
-  #   depends_on:
-  #     searxng:
-  #       condition: service_healthy
-  #   networks:
-  #     - fluxibri-local
-  #   volumes:
-  #     - ../../services/searxng-mcp:/app/searxng_mcp:ro
+  # 4.1 SearXNG MCP Server - Web Search via MCP Protocol
+  mcp-searxng:
+    build:
+      context: ../../
+      dockerfile: deploy/docker/searxng/Dockerfile
+    container_name: fluxibri-mcp-searxng
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8081
+    depends_on:
+      searxng:
+        condition: service_healthy
+    networks:
+      - fluxibri-local
+    volumes:
+      - ../../services/searxng-mcp:/app/searxng_mcp:ro
 
   # 5. Document Parsing (IBM Docling - headless)
   docling:
