@@ -14,6 +14,161 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - OpenWebUI X-User-ID Bridge & Cognee Metrics Dashboard
+
+### Added
+
+- **✅ `cognee-mcp-user-proxy` service**
+  - New service at [services/cognee_mcp_user_proxy.py](services/cognee_mcp_user_proxy.py)
+  - Injects `X-User-ID` toward Cognee MCP using header/JWT fallback strategy
+  - Exposes `/metrics` for Prometheus (`cognee_proxy_*` metric family)
+  - Docker image definition at [deploy/docker/cognee-mcp-user-proxy/Dockerfile](deploy/docker/cognee-mcp-user-proxy/Dockerfile)
+
+- **✅ Cognee Grafana dashboard assets**
+  - Dashboard JSON at [deploy/dashboards/cognee_metrics_overview.json](deploy/dashboards/cognee_metrics_overview.json)
+  - K8s ConfigMaps for dashboard + provider at [deploy/k3s/core/monitoring/cognee-metrics-dashboard.yaml](deploy/k3s/core/monitoring/cognee-metrics-dashboard.yaml)
+
+### Changed
+
+- **OpenWebUI MCP route now uses user-context bridge**
+  - Updated `MCP_SERVERS` in [deploy/compose/docker-compose.yml](deploy/compose/docker-compose.yml)
+  - Target changed from direct `cognee-mcp` SSE to `cognee-mcp-user-proxy` SSE
+
+- **Monitoring kustomization + Grafana provisioning wiring**
+  - Updated [deploy/k3s/core/monitoring/grafana.yaml](deploy/k3s/core/monitoring/grafana.yaml) to mount dashboard provider and dashboard files
+  - Updated [deploy/k3s/core/monitoring/kustomization.yaml](deploy/k3s/core/monitoring/kustomization.yaml) to include dashboard resources and correct Prometheus manifest reference
+
+## [2026-03-06] - Multi-User Mode & Graph Visualization
+
+### Added
+
+- **✅ Cognee Multi-User Mode Configuration** (2026-03-06)
+  - Enabled `ENABLE_BACKEND_ACCESS_CONTROL=true` in cognee-mcp service
+  - Dataset-level isolation for OpenWebUI users (enterprise feature)
+  - Automatic user routing to isolated storage
+  - Granular permissions system (read/write access control per dataset)
+  - Documentation: Multi-user integration guide in [Cognee_Persona_Validation.md](docs/2_how-to/integrate/Cognee_Persona_Validation.md#13-multi-user-mode-configuration)
+
+- **✅ Cognee Graph Visualizer Service** (2026-03-06)
+  - New microservice: `cognee-graph-visualizer` (FastAPI, port 8001)
+  - Interactive HTML graph visualization using Cognee's Python API
+  - User-scoped graphs with dataset filtering
+  - Endpoints:
+    - `GET /health` - Service health check
+    - `GET /graphs/{user_id}` - Interactive graph HTML
+    - `POST /visualize` - Custom filtered visualizations
+    - `GET /api/graphs/{user_id}` - Graph metadata (node/edge counts)
+  - Docker Compose integration with `cognee` profile
+  - Documentation: [images/cognee-graph-visualizer/README.md](images/cognee-graph-visualizer/README.md)
+
+- **✅ OpenWebUI Integration Examples** (2026-03-06)
+  - Python code samples for passing user context to Cognee
+  - Iframe embedding for graph visualization in chat UI
+  - Testing workflows for multi-user isolation verification
+
+- **✅ Comprehensive Test Suite** (2026-03-06)
+  - Shell script smoke tests: [test_cognee_smoke.sh](tests/cognee/test_cognee_smoke.sh)
+  - Python multi-user isolation tests: [test_multi_user_isolation.py](tests/cognee/test_multi_user_isolation.py)
+  - Test documentation: [tests/cognee/README.md](tests/cognee/README.md)
+  - Coverage: Health checks, container status, multi-user config, data isolation, network connectivity
+
+- **✅ MCP User Context Integration Guide** (2026-03-06)
+  - Technical guide for passing OpenWebUI user IDs to Cognee
+  - Three implementation options (HTTP headers, SSE session binding, tool parameters)
+  - Testing procedures with curl examples
+  - Production considerations (security, performance, monitoring)
+  - Documentation: [MCP_User_Context_Integration.md](docs/2_how-to/integrate/MCP_User_Context_Integration.md)
+
+### Changed
+
+- **Updated Cognee Persona Validation Guide** (2026-03-06)
+  - Added Section 1.3: Multi-User Mode Configuration
+  - Added Section 1.4: Visual Graph Deployment
+  - Includes architecture diagrams, API examples, production considerations
+  - Testing procedures for user isolation validation
+
+- **Updated Product Requirements Document** (2026-03-06)
+  - Replaced Open Brain references with Cognee
+  - Updated Section 3 (Multi-Tenant Memory & Storage)
+  - Updated Section 4.2 (Retrieval & Knowledge)
+  - Marked completed requirements: Multi-user isolation, Interactive Graph UI, Dual-Path MCP
+
+- **Updated Main README** (2026-03-06)
+  - Removed Open Brain references
+  - Added Cognee GraphRAG integration details
+  - Updated Quick Start commands for `cognee` profile
+  - Updated status section with current deployment state
+
+### Technical Details
+
+- **Multi-User Architecture:**
+  - User IDs from OpenWebUI passed to Cognee via MCP/HTTP headers
+  - Cognee enforces isolation at database query level
+  - No cross-user data leakage (validated via test workflows)
+
+- **Graph Visualization Stack:**
+  - Backend: Cognee Python SDK `visualize_graph()` API
+  - Frontend rendering: D3.js/Vis.js (Cognee built-in)
+  - Features: Drag nodes, zoom/pan, edge tooltips, search, export (PNG/SVG/JSON)
+  - Performance: Lazy loading for large graphs (>1000 nodes)
+
+- **Deployment:**
+  - Local: Docker Compose with `cognee` profile
+  - Production: Kubernetes deployment template included
+  - Resource limits: 1 CPU, 1GB RAM (baseline), scales to 2 CPU, 2GB for large graphs
+
+- **Testing:**
+  - Smoke tests: 7 automated checks (health, containers, config, networking)
+  - Isolation tests: Validates Alice/Bob cannot see each other's data
+  - Exit codes: 0 (success), 1 (failure) for CI/CD integration
+
+## [2026-03-06] - Cognee Migration & Strategic Architecture
+
+### Added
+
+- **✅ Cognee Integration Strategy Document** (2026-03-06)
+  - Created [docs/4_explanation/Cognee_Integration_Strategy.md](docs/4_explanation/Cognee_Integration_Strategy.md)
+  - Scientific foundation: References arXiv:2505.24478 (peer-reviewed GraphRAG research)
+  - Battle-proven validation: 13k GitHub stars, 118+ contributors, enterprise deployments
+  - Persona-aligned benefits for Admins, Devs, and Endusers
+  - Complete migration roadmap (Phase 1-3: Q1-Q2 2026)
+
+- **✅ Cognee Persona Validation Guide** (2026-03-06)
+  - Created [docs/2_how-to/integrate/Cognee_Persona_Validation.md](docs/2_how-to/integrate/Cognee_Persona_Validation.md)
+  - Concrete workflows for all three user roles
+  - Admin: Monitoring, backup/restore, performance tuning
+  - Dev: Python SDK integration, custom tasks, MCP integration
+  - Enduser: Self-service document upload, multi-hop reasoning examples
+  - Troubleshooting guide and validation checklist
+
+### Changed
+
+- **✅ Complete Migration from open-brain to Cognee** (2026-03-06)
+  - Removed legacy custom RAG services: `pgvector`, `mcp-open-brain`, `ingest-watcher`, `ingest-status-api`
+  - Updated Docker Compose: Single `cognee-mcp` service replaces 4 custom services
+  - Updated LiteLLM config: MCP server now points to Cognee SSE endpoint
+  - Updated Open WebUI: `MCP_SERVERS` configured for Cognee integration
+  - Changed service profiles from `open-brain` to `cognee`
+
+### Removed
+
+- **Archived Legacy open-brain Stack** (2026-03-06)
+  - Moved to `archive/open_brain_deprecated_2026-03-05/`:
+    - `services/open-brain/` (custom MCP server)
+    - `deploy/docker/open-brain/` & `deploy/docker/ingest-watcher/`
+    - `deploy/k3s/apps/open-brain/` (Kubernetes manifests)
+    - `scripts/ops/{backup,restore}_open_brain.sh`
+    - `tests/test_rls_deployment.py` & `tests/test_phase2_tool_integration.py`
+  - Removed `pgvector-data` volume (replaced by Cognee's SQLite/Postgres)
+  - Removed redundant documentation files
+
+### Fixed
+
+- **✅ SearXNG Endpoint Validation** (2026-03-06)
+  - Verified health endpoint: `http://localhost:8888/healthz` → OK
+  - Validated JSON API: 30+ search results returned successfully
+  - Confirmed MCP searxng integration (minor startup issues logged, functional)
+
 ## [2026-03-05] - Local Deployment & RLS Verification Complete
 
 ### Added

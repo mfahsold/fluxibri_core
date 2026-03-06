@@ -20,13 +20,13 @@ To maintain a **Single Source of Truth (DRY)** and follow the project's "red thr
 5. **[AGENTS.md](AGENTS.md)**: Canonical reference for architecture, workflows, and technical deep-dive.
 6. **[CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)**: Live node status and endpoints (K3s cluster mode).
 
-**🆕 NEW (2026-03-06):** Option 3 Auto-Ingestion ist betrieblich validiert: OpenWebUI Uploads werden automatisch in Open Brain verarbeitet, Enduser sehen den Fortschritt über die Ingest-Status-API (`http://localhost:8090/api/ingest/status`). Details: [docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md](docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md) und [docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md](docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md).
+**🆕 NEW (2026-03-06):** Cognee GraphRAG deployed with multi-user isolation and interactive graph visualization. See: [Cognee Persona Validation Guide](docs/2_how-to/integrate/Cognee_Persona_Validation.md).
 
 ## 🌍 Vision
 
 - **Sovereign AI**: Completely self-hosted, GDPR compliant.
-- **Bulletproof Multi-Tenancy**: Row-Level Security via server-side context injection (not prompt-injection-prone).
-- **Eternal Memory (Open Brain)**: Built-in multi-tenant RAG via PostgreSQL/pgvector and Python FastMCP with cryptographic RLS.
+- **Multi-Tenant Knowledge**: User isolation via Cognee's dataset-level access control.
+- **Eternal Memory**: GraphRAG combining vector search + knowledge graphs.
 - **Sustainable**: Carbon-aware scheduling with renewable energy tracking (Kepler).
 - **Efficient**: Distributed inference using `llama.cpp` (RPC) on heterogeneous hardware.
 - **Unified Intelligence**: Seamlessly switch between local models and high-reasoning cloud models (Together AI) via LiteLLM and Open WebUI.
@@ -38,32 +38,21 @@ To maintain a **Single Source of Truth (DRY)** and follow the project's "red thr
 ### Option 1: Local Development (Minimal - Docker, No Kubernetes)
 
 ```bash
-# 1. Start local stack (already has services healthy as of 2026-03-05)
 cd deploy/compose
-docker compose --profile ui --profile open-brain up -d
+docker compose --profile ui --profile cognee up -d
 
-# 2. Verify health
-docker compose ps   # All services should show "Healthy" or "Up"
+# Verify health
+docker compose ps
+curl http://localhost:8000/health  # Cognee MCP
 
-# 3. Run RLS tests
-python3 ../tests/test_rls_deployment.py
-
-# 4. Access services
-Open WebUI:  http://localhost:3000
-LiteLLM:     http://localhost:4000
-Inference:   http://localhost:8080
-Database:    localhost:5432
+# Access services
+Open WebUI:       http://localhost:3000
+Graph Visualizer: http://localhost:8001
 ```
 
-**✅ Current Status (2026-03-06):**
+**Status:** ✅ Cognee integrated with multi-user mode, graph visualization, and persistent memory.
 
-- ✅ Core Compose-Services healthy (inkl. `embedding-server`, `ingest-status-api`, `ingest-watcher`)
-- ✅ Option 3 Auto-Ingestion aktiv: OpenWebUI Uploads → Open Brain
-- ✅ Enduser-Status sichtbar via `:8090/api/ingest/status`
-- ✅ Cleanup durchgeführt: rekursive Status-Artefakte aus Runtime + DB entfernt
-- ⏸️ SearXNG weiterhin optional/nicht-blockierend
-
-📚 **See:** [docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md](docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md), [docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md](docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md), [deploy/compose/README.md](deploy/compose/README.md)
+**Docs:** [Cognee Persona Validation](docs/2_how-to/integrate/Cognee_Persona_Validation.md) | [MCP Integration](docs/2_how-to/integrate/MCP_User_Context_Integration.md) | [Local Setup](deploy/compose/README.md)
 
 ### Option 2: Cluster Deployment (Full Features - K3s, 8 Nodes)
 

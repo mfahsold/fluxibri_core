@@ -52,8 +52,9 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
     *   **Modes:** User-selectable `Eco` (solar/battery preference) vs `Performance` (grid/unbounded) modes.
     *   **Carbon Awareness:** Workload placement bias towards low-carbon windows.
 
-5.  **Multi-Tenant Memory & Storage (Open Brain):**
-    *   **Open Brain:** SOTA Python FastMCP + PostgreSQL (pgvector) architecture for Hybrid RAG (Reciprocal Rank Fusion). Provides full organizational multi-tenancy (org_id, user_id, public/private chunks) directly integrated into Open WebUI and LiteLLM.
+5.  **Multi-Tenant Memory & Storage (Cognee):**
+    *   **Cognee:** Battle-proven OSS GraphRAG engine (13k+ GitHub stars, peer-reviewed arXiv:2505.24478) combining vector search + knowledge graphs. Provides enterprise multi-user mode (dataset-level isolation, granular permissions) integrated into Open WebUI via MCP SSE protocol.
+    *   **Graph Visualization:** Interactive knowledge graph UI (cognee-graph-visualizer) for endusers to explore entity relationships.
     *   **Model Cache:** RWX shared `/models` artifact store (NFS) for "download once, run everywhere" efficiency.
 
 
@@ -79,11 +80,13 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 
 **Requirements:**
 
-- [x] **LanceDB Engine:** Serverless, high-performance vector store with native hybrid search and zero-copy storage.
-- [x] **Distributed Embedding:** Load-balanced embedding workers on the cluster.
-- [ ] **Contextual Retrieval:** Ingestion pipeline that prepends document context to chunks (Anthropic method) before indexing in LanceDB.
-- [ ] **Hybrid Search:** Native LanceDB hybrid search (Tantivy + Vector) enabled by default.
-- [ ] **LightRAG:** Lightweight knowledge graph implementation for "global" questions, running on edge nodes.
+- [x] **Cognee GraphRAG:** Vector search + knowledge graph engine with production-grade multi-user mode (v0.5.0+).
+- [x] **Multi-User Isolation:** Dataset-level isolation enforced at database layer via `ENABLE_BACKEND_ACCESS_CONTROL`.
+- [x] **Interactive Graph UI:** cognee-graph-visualizer service provides HTML-based graph exploration for endusers.
+- [x] **Dual-Path MCP:** Direct stdio (high-throughput) + SSE server-side injection (persistent memory).
+- [ ] **Contextual Retrieval:** Ingestion pipeline that prepends document context to chunks (Anthropic method) before cognifying.
+- [ ] **Hybrid Search:** Cognee's native hybrid search (GraphRAG + Vector) with configurable reranking.
+- [ ] **Postgres Backend:** Migration from SQLite to Postgres for production-grade performance (Phase 2 Q2 2026).
 
 ### 4.3 Sovereign Networking (Zero Trust)
 

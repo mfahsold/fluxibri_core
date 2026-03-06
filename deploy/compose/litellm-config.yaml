@@ -5,8 +5,8 @@
 
 # SOTA 2026: FastMCP Server-Side Injection for all connected agents
 mcp_servers:
-  open_brain:
-    url: "http://mcp-open-brain:8080/sse"
+  cognee:
+    url: "http://cognee-mcp:8000/sse"
 
 model_list:
   # Eco tier - Single CPU backend (local only)

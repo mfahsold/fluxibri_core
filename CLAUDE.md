@@ -68,13 +68,20 @@ fluxibri hardware monitor
 
 ## Interaction Guidelines
 
-### Open Brain (Hybrid Memory & RAG)
+### Cognee (GraphRAG & Multi-User Memory)
 
-This cluster uses a cross-repository, cross-node persistent memory server to maintain context on projects, powered by PostgreSQL/pgvector.
+This cluster uses **Cognee** to maintain persistent knowledge across projects. Powered by GraphRAG (vector search + knowledge graphs) with PostgreSQL.
 
-- **Tools**: Use `mcp__open-brain__store_memory` to store architecture decisions.
-- **Discovery**: Use `mcp__open-brain__search_knowledge` at start of session to retrieve past insights for the current project.
-- **Scope**: Memory is scoped by `org_id` and `user_id`. Use "Acme Corp" / your user for testing, or default developer scopes for core work.
+- **Multi-user isolation:** Each user has separate datasets via `ENABLE_BACKEND_ACCESS_CONTROL`
+- **Memory access:** Query via standard MCP tools (filesystem, fetch for knowledge graphs)
+- **Scope:** Datasets scoped by org/user
+
+### External Data & Search Rules
+
+- **FOR WEB SEARCH**: ONLY use `mcp__fluxibri-searxng__web_search`. The built-in `WebSearch` is disabled.
+- **FOR CONTENT FETCHING**: ONLY use `mcp__fluxibri-fetch__fetch`.
+- **BASH LIMITS**: Never use `curl`, `wget` or `ping` in Bash.
+
 
 ### External Data & Search Rules
 

@@ -10,5 +10,7 @@ generatorOptions:
 
 resources:
   - grafana.yaml
+  - grafana-rbac-configmaps.yaml
+  - cognee-metrics-dashboard.yaml
   - monitoring-ingress.yaml
-  - prometheus.yaml
+  - prometheus-deployment.yaml

@@ -64,6 +64,10 @@ spec:
         volumeMounts:
         - name: storage
           mountPath: /var/lib/grafana
+        - name: dashboard-provider
+          mountPath: /etc/grafana/provisioning/dashboards
+        - name: dashboards
+          mountPath: /var/lib/grafana/dashboards
         livenessProbe:
           httpGet:
             path: /api/health
@@ -84,6 +88,12 @@ spec:
       - name: storage
         persistentVolumeClaim:
           claimName: grafana-data
+      - name: dashboard-provider
+        configMap:
+          name: grafana-dashboard-provider
+      - name: dashboards
+        configMap:
+          name: cognee-metrics-dashboard
 ---
 apiVersion: v1
 kind: Service

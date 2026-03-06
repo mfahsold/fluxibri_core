@@ -35,7 +35,7 @@ Ein **zweistufiges Inferenz-System** für LLMs:
 - 1x llama.cpp Server (CPU, Qwen 0.5B) ✓
 - 1x Open WebUI (Chat Interface) ✓
 - 1x PostgreSQL + pgvector (Vector DB mit RLS) ✓
-- 1x MCP Open Brain (FastMCP SSE) ✓
+- 1x Cognee (GraphRAG + Multi-User Mode) ✓
 - 1x Docling (Document parsing placeholder) ✓
 
 **Start:**
@@ -152,20 +152,19 @@ curl -X POST http://localhost:4000/v1/chat/completions \
 **Funktion:** Tool-Integration für AI Agents
 
 **Transport:**
-- **SSE:** `mcp-open-brain` und `mcp-memory` via LiteLLM (Lokal & Cluster)
-- **stdio:** Search/Git/Fetch via `kubectl exec` (Cluster)
+- **SSE:** Cognee (Knowledge Graph) via `cognee-mcp-user-proxy` (`X-User-ID` bridge)
+- **stdio:** Filesystem/Git/Fetch via `kubectl exec` (high-throughput)
 
 **Agents:** GitHub Copilot, Claude, Cline, Cursor
 
-### 4. Open Brain (Hybrid Memory, RAG & Multi-Tenancy)
-**Funktion:** Autonome, persistente Wissensdatenbank für alle LLMs ("Eternal Memory"). Verhindert, dass KIs bei Null anfangen.
-**Architektur-Profile (`open-brain`):**
-- **SOTA Polyglot Architektur:** Klare Trennung durch `services/open-brain/` (Python/AI-Logik) vs `pkg/` (Go-Infrastruktur).
-- **Storage:** PostgreSQL + `pgvector` für hybrides RAG (Vektoren + Keyword Search, Reciprocal Rank Fusion).
-- **Mandantenfähigkeit (RLS):** Bulletproof Multi-Tenancy. Nutzer ("Alice", "Bob") und Organisationen (z.B. "Acme Corp") sind hermetisch getrennt. Die Sicherheit wird **nicht** dem LLM (System Prompt) überlassen (Gefahr von Prompt-Injection), sondern serverseitig inyectiert.
-- **Integration:** 
-  - Standard-Tools via LiteLLM (SSE Endpoint).
-  - Open WebUI nutzt **Native Python Tools**, um bei jedem RAG-Abruf via `__user__` Dictionary eine absolut fälschungssichere Caller-Identität und Gruppenberechtigung an das PostgreSQL-Backend durchzureichen.
+### 4. Cognee (GraphRAG, Knowledge Graph & Multi-User Mode)
+**Funktion:** Persistent knowledge engine combining vector search + graph relationships ("Eternal Memory").
+
+**Key Features:**
+- **Multi-User Isolation:** Dataset-level isolation via `ENABLE_BACKEND_ACCESS_CONTROL`
+- **Interactive Graph UI:** `cognee-graph-visualizer` service for knowledge exploration
+- **Dual Backend:** SQLite (local dev) → Postgres (production)
+- **MCP Integration:** Injected via LiteLLM SSE path (cross-session memory)
 
 ---
 

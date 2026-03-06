@@ -135,7 +135,7 @@ services:
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
       ENABLE_FILE_UPLOAD: "true"  # Phase 2: Auto-ingest via file upload button
-      FILE_UPLOAD_DIR: "/app/uploads"  # Watched by ingest-watcher service
+      FILE_UPLOAD_DIR: "/app/uploads"  # Files uploaded here to be processed by Cognee
       
       # IMPORTANT: Removed unsafe DEFAULT_SYSTEM_PROMPT with {{USER_ID}} / {{USER_NAME}} template vars.
       # Security: Using Server-Side Context Injection via Native Python Tools instead.
@@ -146,21 +146,19 @@ services:
       # MARCH 2026: OPTION 3 IMPLEMENTATION (MCP-CENTRIC UNIFIED KNOWLEDGE)
       # ============================================================================
       # Previously: pgvector RAG embedded in OpenWebUI
-      # Now: ALL knowledge stored in mcp-open-brain (single source of truth)
+      # Now: ALL knowledge stored in cognee (single source of truth)
       # This is part of the DRY principle - one knowledge store for ALL apps
       
-      # RAG Configuration: DISABLED in OpenWebUI (using external mcp-open-brain instead)
+      # RAG Configuration: DISABLED in OpenWebUI (using external cognee instead)
       # Note: We do NOT set RAG_EMBEDDING_ENGINE to "disabled" as OpenWebUI doesn't
       # recognize this as a valid value. Instead, we simply omit RAG configuration
-      # and rely on the ingest-watcher → mcp-open-brain pipeline for all document ingestion.
+      # and rely on cognee for all document ingestion.
       
       # Use Docling as the OCR/Extraction engine if configured via pipeline
       DOCLING_URL: "http://docling:5000"
       
-      # MCP Server Registration: open-brain is available as an MCP tool
-      # Phase 2 (NEXT SPRINT): This will be integrated into OpenWebUI's native MCP tool UI
-      # For now: Tools are available but not auto-discovered in chat
-      MCP_SERVERS: '{"open-brain": {"url": "http://mcp-open-brain:8080/sse"}, "cognee": {"url": "http://cognee-mcp:8000/sse"}}'
+      # MCP Server Registration: route through user-context proxy for X-User-ID injection
+      MCP_SERVERS: '{"cognee": {"url": "http://cognee-mcp-user-proxy:8010/sse"}}'
 
       
       # Performance
@@ -173,11 +171,13 @@ services:
     
     volumes:
       - open-webui-data:/app/backend/data
-      - uploads-data:/app/uploads  # Phase 2: Shared with ingest-watcher
+      - uploads-data:/app/uploads  # Phase 2: Shared with Cognee pipeline
     
     depends_on:
       litellm:
         condition: service_healthy
+      cognee-mcp-user-proxy:
+        condition: service_started
     
     networks:
       - fluxibri-local
@@ -190,166 +190,15 @@ services:
       start_period: 30s
 
   # ============================================================================
-  # OPEN BRAIN PROFILE (The 45-Min Fix Stack)
+  # COGNEE PROFILE (The Cognitive Memory Engine)
   # ============================================================================
-
-  # 1. Postgres + pgvector (Hybrid RAG Storage)
-  pgvector:
-    image: ankane/pgvector:v0.5.1
-    container_name: fluxibri-pgvector
-    restart: unless-stopped
-    profiles: ["open-brain"]
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-        reservations:
-          memory: 1G
-    environment:
-      POSTGRES_USER: brain_user
-      POSTGRES_PASSWORD: brain_password
-      POSTGRES_DB: open_brain
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgvector-data:/var/lib/postgresql/data
-      - ./brain/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - fluxibri-local
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U brain_user -d open_brain"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # 2. Universal MCP Gateway (The 'Brain' Python API)
-  mcp-open-brain:
-    build: 
-      context: ../../
-      dockerfile: deploy/docker/open-brain/Dockerfile
-    container_name: fluxibri-mcp-brain
-    restart: unless-stopped
-    profiles: ["open-brain"]
-    deploy:
-      resources:
-        limits:
-          cpus: '1'
-          memory: 1G
-        reservations:
-          memory: 512M
-    environment:
-      - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
-      - LLAMA_BOX_URL=http://embedding-server:8000  # Direct embedding API (uses sentence-transformers)
-      - EMBEDDING_MODEL=multilingual-e5-large-instruct
-    depends_on:
-      pgvector:
-        condition: service_healthy
-      embedding-server:
-        condition: service_started
-    networks:
-      - fluxibri-local
-    volumes:
-      - ../../services/open-brain:/app/brain:ro
-
-  # 3. Auto-Ingest Watcher Service (Phase 2: DRY/KISS Optimization)
-  # Watches /app/uploads for new files and automatically chunks + embeds them
-  # Simplifies UX: Users upload → System handles rest (no manual scripts)
-  ingest-watcher:
-    build:
-      context: ../../
-      dockerfile: deploy/docker/ingest-watcher/Dockerfile
-    container_name: fluxibri-ingest-watcher
-    restart: unless-stopped
-    profiles: ["open-brain"]
-    deploy:
-      resources:
-        limits:
-          cpus: '1'
-          memory: 512M  # Reduced from 1G (strict limit to prevent runaway growth)
-        reservations:
-          cpus: '0.5'
-          memory: 256M  # Reduced from 512M (resource guarantee)
-    environment:
-      # ========== MARCH 2026: MCP-BRAIN BACKEND (Option 3) ==========
-      # ingest-watcher now stores to mcp-open-brain instead of pgvector
-      # This implements the "Single Source of Truth" pattern
-      
-      - UPLOAD_DIR=/app/backend/data/uploads
-      - MCP_BRAIN_URL=http://mcp-open-brain:8080  # ← NEW: MCP endpoint
-      - LITELLM_URL=http://litellm:4000           # ← SAME: Embeddings still via LiteLLM
-      - EMBEDDING_MODEL=multilingual-e5-large-instruct
-      - ORG_ID=default_org
-      - LOG_LEVEL=INFO
-    depends_on:
-      litellm:
-        condition: service_healthy
-      mcp-open-brain:
-        condition: service_started
-    networks:
-      - fluxibri-local
-    volumes:
-      - open-webui-data:/app/backend/data
-    # Simple logging to see what's being ingested
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import pathlib; pathlib.Path('/app/backend/data/uploads').exists() or (_ for _ in ()).throw(SystemExit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-  # Ingest Status API - Real-time feedback on document ingestion
-  ingest-status-api:
-    image: python:3.11-slim
-    container_name: fluxibri-ingest-status-api
-    restart: unless-stopped
-    profiles: ["open-brain"]
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-        reservations:
-          memory: 128M
-    ports:
-      - "8090:8090"
-    environment:
-      - PYTHONUNBUFFERED=1
-    working_dir: /app
-    command: >
-      sh -c "pip install -q fastapi uvicorn &&
-             python services/ingest_status_api.py"
-    volumes:
-      - open-webui-data:/app/backend/data
-      - ../../services:/app/services:ro
-    networks:
-      - fluxibri-local
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    depends_on:
-      ingest-watcher:
-        condition: service_started
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "5m"
-        max-file: "2"
 
   # 4. SearXNG - Privacy-Preserving Web Search
   searxng:
     image: searxng/searxng:latest
     container_name: fluxibri-searxng
     restart: unless-stopped
-    profiles: ["open-brain"]
+    profiles: ["cognee"]
     ports:
       - "${SEARXNG_PORT:-8888}:8080"
     environment:
@@ -359,7 +208,7 @@ services:
     networks:
       - fluxibri-local
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -372,7 +221,7 @@ services:
       dockerfile: deploy/docker/searxng/Dockerfile
     container_name: fluxibri-mcp-searxng
     restart: unless-stopped
-    profiles: ["open-brain"]
+    profiles: ["cognee"]
     environment:
       - SEARXNG_URL=http://searxng:8080
       - MCP_HOST=0.0.0.0
@@ -390,10 +239,12 @@ services:
     image: cognee/cognee-mcp:main
     container_name: fluxibri-cognee-mcp
     restart: unless-stopped
-    profiles: ["open-brain"]
+    profiles: ["cognee"]
     environment:
       - TRANSPORT_MODE=sse
       - EXTRAS=postgres
+      # Multi-User Mode: Enforce dataset-level isolation for OpenWebUI users
+      - ENABLE_BACKEND_ACCESS_CONTROL=true
       # Direct litellm to bypass auth and use fluxibri local model (e.g. gpt-4o-mini mapped to model)
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
@@ -409,12 +260,38 @@ services:
     volumes:
       - cognee-data:/.cognee_data
 
+  # User-context bridge for OpenWebUI -> Cognee MCP (injects X-User-ID)
+  cognee-mcp-user-proxy:
+    build:
+      context: ../../
+      dockerfile: deploy/docker/cognee-mcp-user-proxy/Dockerfile
+    image: fluxibri/cognee-mcp-user-proxy:latest
+    container_name: fluxibri-cognee-mcp-user-proxy
+    restart: unless-stopped
+    profiles: ["ui", "cognee"]
+    environment:
+      - COGNEE_MCP_UPSTREAM=http://cognee-mcp:8000
+      - OPENWEBUI_USER_ID_HEADER=X-OpenWebUI-User-Id
+      - FORWARD_AUTHORIZATION=true
+      - DEFAULT_USER_ID=anonymous
+      - PROXY_TIMEOUT_SECONDS=120
+    ports:
+      - "8010:8010"
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
   # 5. Document Parsing (IBM Docling - headless)
   docling:
     image: alpine:latest
     container_name: fluxibri-docling
     restart: unless-stopped
-    profiles: ["open-brain"]
+    profiles: ["cognee"]
     deploy:
       resources:
         limits:
@@ -425,12 +302,33 @@ services:
     networks:
       - fluxibri-local
 
+  # 6. Cognee Graph Visualizer (Interactive Knowledge Graph UI)
+  cognee-graph-visualizer:
+    build:
+      context: ../../images/cognee-graph-visualizer
+      dockerfile: Dockerfile
+    image: fluxibri/cognee-graph-visualizer:latest
+    container_name: fluxibri-cognee-graph-visualizer
+    restart: unless-stopped
+    profiles: ["cognee"]
+    environment:
+      - COGNEE_API_URL=http://cognee-mcp:8000
+    ports:
+      - "8001:8001"
+    networks:
+      - fluxibri-local
+    depends_on:
+      - cognee-mcp
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
 
 volumes:
   cognee-data:
   open-webui-data:
-    driver: local
-  pgvector-data:
     driver: local
   uploads-data:
     driver: local
