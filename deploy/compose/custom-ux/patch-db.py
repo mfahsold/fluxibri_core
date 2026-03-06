@@ -10,8 +10,12 @@ with open(os.path.join(dir_path, "open-webui-custom.js"), "r") as f:
 with open(os.path.join(dir_path, "open-webui-custom.css"), "r") as f:
     custom_css = f.read()
 
-# WebUI db path
-db_path = "/var/lib/docker/volumes/compose_open-webui-data/_data/webui.db"
+# WebUI db path: override with WEBUI_DB_PATH env var if needed
+# Default: works when run via 'docker exec' inside the container
+db_path = os.environ.get(
+    "WEBUI_DB_PATH",
+    "/app/backend/data/webui.db"
+)
 
 if not os.path.exists(db_path):
     print(f"Error: {db_path} does not exist.")
