@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core — keep this in root"
-updated: 2026-03-05
+updated: 2026-03-06
 ---
 
 # Changelog
@@ -13,6 +13,59 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## [2026-03-06] - Comprehensive Enduser Feature Documentation & DRY Consolidation
+
+### Added
+
+- **✅ Enduser-Focused Documentation: Clear Feature & UI Mapping**
+  - `docs/1_tutorials/Enduser_Feature_Map.md` - Complete feature inventory:
+    - What features work (Chat, Models, Web Search, Memory, Document Q&A, Visualization)
+    - Where to find them in Open WebUI UI
+    - Which components power each feature
+    - What's blocked and why
+  
+- **✅ Developer-Focused Blocker List: Exact Fixes for Each Feature**
+  - `docs/3_reference/ENDUSER_FEATURE_BLOCKERS.md` - Technical impedimenta with solutions:
+    - **BLOCKER #1 (30min)**: MCP_SERVERS env var for web search
+    - **BLOCKER #2 (1h)**: Cognee MCP connection for memory/recall
+    - **BLOCKER #3 (2h)**: RAG backend configuration for document Q&A
+    - **BLOCKER #4 (1h)**: Knowledge graph visualization frontend
+    - **BLOCKER #5 (2-4h)**: ComfyUI image generation deployment
+  - Each blocker includes: root cause, exact fix, implementation steps, validation commands
+  - Implementation priority: Critical (this week) → High (next week) → Medium (2-3 weeks)
+
+- **✅ 3-Hour Feature Implementation Quickstart**
+  - `docs/2_how-to/deploy/3-Hour-Feature-Quickstart.md` - Step-by-step guide to enable all features:
+    - Task 1 (30min): Web Search activation
+    - Task 2 (60min): Memory system connection
+    - Task 3 (90min): Document Q&A setup
+    - Task 4 (30min optional): Full verification
+  - Each task includes: what's changing, exact code, verification steps, troubleshooting
+
+### Changed
+
+- **✅ Documentation Consolidation (DRY Principle Applied)**
+  - Archived 3 redundant Open WebUI docs to `docs/7_archive/consolidated_webui_docs_2026-03-06/`:
+    - `OpenWebUI_OfficeQA.md` ↔️ Feature Map § 4 (File Upload & Document Q&A)
+    - `OpenWebUI_File_Upload_Setup.md` ↔️ Blocker #3 (RAG Configuration)
+    - `OPENWEBUI_USER_GUIDE.md` ↔️ Feature Map (unified guide)
+  
+  - **Result**: Reduced from 5 scattered docs → 2 integrated docs (Feature Map + Blockers)
+  - Created consolidation index: `docs/7_archive/consolidated_webui_docs_2026-03-06/README.md`
+  - Benefits: Easier to maintain, single source of truth, clearer feature status
+
+- **CHANGELOG**: Updated to 2026-03-06
+
+### Anti-Addition-Bias Principle
+
+Applied subtraction-bias correction from AGENTS.md:
+- **Before**: 5 scattered Open WebUI docs + feature map + blocker list = documentation pile
+- **After**: 2 integrated docs + clear archive index = maintainable reference
+- **Key**: Removed duplication, consolidated related information, provided clear migration paths
+- **Result**: Documentation surface reduced, clarity increased
+
+---
 
 ## [2026-03-06] - Cognee Configuration Alignment with Official Best Practices
 
