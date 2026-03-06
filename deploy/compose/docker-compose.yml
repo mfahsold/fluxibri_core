@@ -322,7 +322,7 @@ services:
     environment:
       - COGNEE_API_URL=http://cognee-mcp:8000
     ports:
-      - "8001:8001"
+      - "8002:8001"
     networks:
       - fluxibri-local
     depends_on:
