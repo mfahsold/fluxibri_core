@@ -49,6 +49,7 @@ logger = logging.getLogger("ingest_watcher")
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
 PROCESSED_DIR = UPLOAD_DIR / "processed"
 FAILED_DIR = UPLOAD_DIR / "failed"
+STATUS_DIR = UPLOAD_DIR.parent / "ingest-status"  # Separate dir to avoid recursion
 PROCESSED_DB = UPLOAD_DIR / ".processed_files.db"
 
 # APIs
@@ -79,12 +80,13 @@ SUPPORTED_FORMATS = {'.txt', '.md', '.pdf', '.json'}
 def write_ingest_status(doc_name: str, status: str, chunk_count: int = 0, 
                         percentage: int = 0, error: str = None, details: dict = None):
     """
-    Write ingest status JSON file next to document.
-    User can see this in frontend to know processing status.
-    Example: document.md → document.md.ingest-status.json
+    Write ingest status JSON to dedicated status directory.
+    Prevents recursive ingestion of status files.
+    Example: document.md → ingest-status/document.md.status.json
     """
     try:
-        status_file = UPLOAD_DIR / f"{doc_name}.ingest-status.json"
+        STATUS_DIR.mkdir(parents=True, exist_ok=True)
+        status_file = STATUS_DIR / f"{doc_name}.status.json"
         status_data = {
             "filename": doc_name,
             "status": status,  # pending|processing|ingested|failed

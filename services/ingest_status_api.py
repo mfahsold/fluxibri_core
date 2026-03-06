@@ -23,6 +23,7 @@ app = FastAPI(title="Ingest Status API")
 
 # Configuration (same as ingest-watcher / OpenWebUI mount)
 UPLOAD_DIR = Path("/app/backend/data/uploads") if Path("/app/backend/data/uploads").exists() else Path("./uploads")
+STATUS_DIR = UPLOAD_DIR.parent / "ingest-status"  # Dedicated status directory
 PROCESSED_DB = UPLOAD_DIR / ".processed_files.db"
 
 
@@ -41,8 +42,8 @@ def get_file_status(filename: str) -> dict:
         db_row = None
         logger.warning(f"Failed to query DB for {filename}: {e}")
     
-    # 2. Check for .ingest-status.json file
-    status_file = UPLOAD_DIR / f"{filename}.ingest-status.json"
+    # 2. Check for status file in dedicated directory
+    status_file = STATUS_DIR / f"{filename}.status.json"
     detailed_status = {}
     
     if status_file.exists():
@@ -91,13 +92,13 @@ def list_ingest_status():
 
     files_by_name = {}
 
+    # Scan upload directory for pending files
     if UPLOAD_DIR.exists():
         for f in UPLOAD_DIR.iterdir():
             if (
                 f.is_file()
                 and f.name.endswith((".txt", ".md", ".pdf", ".json"))
                 and not f.name.startswith(".")
-                and not f.name.endswith(".ingest-status.json")
             ):
                 try:
                     files_by_name[f.name] = get_file_status(f.name)
