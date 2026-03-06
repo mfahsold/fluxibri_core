@@ -1,11 +1,11 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-03-05
+updated: 2026-03-06
 ---
 
-# Fluxibri Core
+## Fluxibri Core
 
-**Sovereign, Sustainable, Distributed AI Infrastructure**
+### Sovereign, Sustainable, Distributed AI Infrastructure
 
 Fluxibri is a sustainable, local-first AI inference cluster with **bulletproof multi-tenant RAG** (Row-Level Security via server-side context injection) and energy-aware scheduling. Optimized for ARM64, AMD64, and heterogeneous edge hardware.
 
@@ -20,7 +20,7 @@ To maintain a **Single Source of Truth (DRY)** and follow the project's "red thr
 5. **[AGENTS.md](AGENTS.md)**: Canonical reference for architecture, workflows, and technical deep-dive.
 6. **[CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)**: Live node status and endpoints (K3s cluster mode).
 
-**🆕 NEW (2026-03-05):** Option 3 Auto-Ingestion Pipeline implemented — OpenWebUI uploads are automatically ingested into Open Brain MCP with graceful degradation (optional embeddings). See [docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md](docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md) for architecture details.
+**🆕 NEW (2026-03-06):** Option 3 Auto-Ingestion ist betrieblich validiert: OpenWebUI Uploads werden automatisch in Open Brain verarbeitet, Enduser sehen den Fortschritt über die Ingest-Status-API (`http://localhost:8090/api/ingest/status`). Details: [docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md](docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md) und [docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md](docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md).
 
 ## 🌍 Vision
 
@@ -55,14 +55,15 @@ Inference:   http://localhost:8080
 Database:    localhost:5432
 ```
 
-**✅ Current Status (2026-03-05):**
-- ✅ All 6 core services deployed and healthy
-- ✅ RLS tested and verified (Alice/Bob/Charlie isolation confirmed)
-- ✅ Database pre-seeded with test data
-- ✅ **Option 3 Auto-Ingestion:** OpenWebUI uploads → Open Brain MCP (graceful degradation)
-- ⏸️ SearXNG temporarily disabled (schema validation issue — non-blocking)
+**✅ Current Status (2026-03-06):**
 
-📚 **See:** [ARCHITECTURE_STATUS_2026_03_05.md](ARCHITECTURE_STATUS_2026_03_05.md) for full status, [deploy/compose/README.md](deploy/compose/README.md) for detailed setup
+- ✅ Core Compose-Services healthy (inkl. `embedding-server`, `ingest-status-api`, `ingest-watcher`)
+- ✅ Option 3 Auto-Ingestion aktiv: OpenWebUI Uploads → Open Brain
+- ✅ Enduser-Status sichtbar via `:8090/api/ingest/status`
+- ✅ Cleanup durchgeführt: rekursive Status-Artefakte aus Runtime + DB entfernt
+- ⏸️ SearXNG weiterhin optional/nicht-blockierend
+
+📚 **See:** [docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md](docs/2_how-to/ARCHITECTURE_DECISION_RAG_AND_DOCUMENTS.md), [docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md](docs/2_how-to/guides/OPENWEBUI_USER_GUIDE.md), [deploy/compose/README.md](deploy/compose/README.md)
 
 ### Option 2: Cluster Deployment (Full Features - K3s, 8 Nodes)
 
