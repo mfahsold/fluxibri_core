@@ -1,45 +1,64 @@
 import os
 import json
 import psycopg2
-from litellm import embedding
+import requests
 from mcp.server.fastmcp import FastMCP
 
 # Define FastMCP server
 mcp = FastMCP("OpenBrain", host="0.0.0.0", port=8080)
 
 DB_URL = os.environ.get("POSTGRES_URL", "postgresql://brain_user:brain_password@localhost:5432/open_brain")
-# Use llama-box directly for embeddings (OpenAI-compatible API)
-LLAMA_BOX_URL = os.environ.get("LLAMA_BOX_URL", "http://llama-box:8080")
-EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "qwen2.5-0.5b-instruct-q8_0")
+# Use dedicated embedding-server for semantic search (NOT llama-box which is a chat model)
+EMBEDDING_SERVER_URL = os.environ.get("LLAMA_BOX_URL", "http://embedding-server:8000")
+EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "multilingual-e5-large-instruct")
+VECTOR_DIM = int(os.environ.get("OPEN_BRAIN_VECTOR_DIM", "1536"))
 
 def get_db_connection():
     return psycopg2.connect(DB_URL)
 
+
+def normalize_embedding_dimension(vector: list[float], target_dim: int = VECTOR_DIM) -> list[float]:
+    """Ensure embedding length matches DB vector dimension (pad/truncate deterministically)."""
+    if vector is None:
+        return None
+
+    current_dim = len(vector)
+    if current_dim == target_dim:
+        return vector
+    if current_dim > target_dim:
+        return vector[:target_dim]
+    return vector + ([0.0] * (target_dim - current_dim))
+
 def get_embedding(text: str) -> list[float]:
     """
-    Generate embeddings using llama-box directly.
+    Generate embeddings using dedicated embedding-server (sentence-transformers).
     
-    NOTE (March 2026): qwen2.5-0.5b-instruct does NOT support embeddings 
-    (compiled without pooling layer). Returns None to fallback to PostgreSQL 
-    full-text search (tsvector) only.
+    FIXED (March 5, 2026): Replaced broken embeddings path:
+    - OLD: Called llama-box with chat model (Qwen2.5) → always failed
+    - NEW: Calls dedicated embedding-server with multilingual-e5-large-instruct
     
-    TODO: Load a proper embedding model (e.g., nomic-embed-text.gguf) for 
-    semantic search support.
+    Returns embedding vector (1024-dim for e5) or None on error.
     """
     try:
-        response = embedding(
-            model=f"openai/{EMBEDDING_MODEL}",
-            api_base=f"{LLAMA_BOX_URL}/v1",
-            api_key="sk-no-key-required",
-            input=text
+        # Direct call to embedding-server OpenAI-compatible endpoint
+        response = requests.post(
+            f"{EMBEDDING_SERVER_URL}/v1/embeddings",
+            json={"input": text, "model": EMBEDDING_MODEL},
+            timeout=30
         )
-        return response.data[0]['embedding']
+        response.raise_for_status()
+        data = response.json()
+        
+        if data.get("data") and len(data["data"]) > 0:
+            return data["data"][0]["embedding"]  # 1024-dim vector
+        else:
+            raise ValueError(f"Empty embedding response: {data}")
+        
     except Exception as e:
-        # Expected: qwen2.5 doesn't have pooling layer
-        # Fallback: Store without embeddings, use full-text search only
+        # Log error but allow graceful degradation to keyword-only search
         import logging
         logger = logging.getLogger("mcp")
-        logger.warning(f"Embedding failed (expected for chat-only models): {str(e)[:100]}")
+        logger.error(f"Embedding error (fallback to keyword search): {str(e)[:200]}")
         return None
 
 @mcp.tool()
@@ -53,6 +72,9 @@ def search_knowledge(query: str, org_id: str, user_id: str, limit: int = 5) -> s
         query_vector = get_embedding(query)
     except Exception as e:
         return f"Error generating embedding for query: {str(e)}"
+
+    if query_vector:
+        query_vector = normalize_embedding_dimension(query_vector)
     
     # RRF Query merging pgvector and pg_trgm/tsvector, with security filters
     sql = """
@@ -92,12 +114,27 @@ def search_knowledge(query: str, org_id: str, user_id: str, limit: int = 5) -> s
     """
 
     results = []
-    vector_repr = "[" + ",".join(map(str, query_vector)) + "]"
+    vector_repr = "[" + ",".join(map(str, query_vector)) + "]" if query_vector else None
     
     try:
         with get_db_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(sql, (org_id, user_id, vector_repr, query, query, limit))
+                if vector_repr:
+                    cur.execute(sql, (org_id, user_id, vector_repr, query, query, limit))
+                else:
+                    cur.execute(
+                        """
+                        SELECT document_id, content, metadata,
+                               ts_rank(content_tsvector, websearch_to_tsquery('english', %s)) AS score
+                        FROM open_brain_chunks
+                        WHERE org_id = %s
+                          AND (is_public_to_org = TRUE OR user_id = %s)
+                          AND content_tsvector @@ websearch_to_tsquery('english', %s)
+                        ORDER BY score DESC
+                        LIMIT %s
+                        """,
+                        (query, org_id, user_id, query, limit)
+                    )
                 rows = cur.fetchall()
                 for row in rows:
                     doc_id, content, meta, score = row
@@ -129,6 +166,8 @@ def store_memory(document_id: str, content: str, org_id: str, user_id: str, is_p
     
     # Try to get embedding (may return None for chat-only models)
     chunk_vector = get_embedding(content)
+    if chunk_vector:
+        chunk_vector = normalize_embedding_dimension(chunk_vector)
     
     if chunk_vector:
         vector_repr = "[" + ",".join(map(str, chunk_vector)) + "]"
@@ -189,6 +228,8 @@ def quick_save_to_knowledge(
     
     # Try to get embedding (may return None for chat-only models)
     chunk_vector = get_embedding(content)
+    if chunk_vector:
+        chunk_vector = normalize_embedding_dimension(chunk_vector)
     
     if chunk_vector:
         vector_repr = "[" + ",".join(map(str, chunk_vector)) + "]"
@@ -257,7 +298,15 @@ if __name__ == "__main__":
             
             # Call the actual store_memory function
             result = store_memory(document_id, content, org_id, user_id, is_public_to_org, metadata_dict)
-            
+
+            if isinstance(result, str) and (
+                result.startswith("Database insertion failed:")
+                or result.startswith("❌")
+                or "failed" in result.lower()
+                or "error" in result.lower()
+            ):
+                return JSONResponse({"success": False, "error": result}, status_code=500)
+
             return JSONResponse({"success": True, "message": result}, status_code=200)
         except Exception as e:
             logger.error(f"HTTP store_memory error: {e}")

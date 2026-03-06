@@ -37,8 +37,12 @@ litellm_settings:
   json_logs: true
 
 general_settings:
-  master_key: sk-no-key-required
+  # For dev/local environments: disable authentication entirely
+  # This allows OpenWebUI and other tools to access /v1/models without tokens
+  # SECURITY: Only use in trusted networkenvironments (localhost/internal LAN)
   database_url: null
+  proxy_base_url: "http://localhost:4000"
+  # Do NOT set master_key - this disables auth checks for /v1/* endpoints
 
 # ==============================================================================
 # Local Development Notes

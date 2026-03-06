@@ -1,0 +1,378 @@
+<!--
+OpenWebUI Ingest Status Monitor Plugin
+=====================================
+
+This plugin shows real-time ingest status for uploaded documents.
+
+To use:
+1. Copy this HTML to OpenWebUI's plugin directory
+2. Enable in OpenWebUI settings
+3. Status will appear in a sidebar/panel showing which documents are being processed
+
+Features:
+- Shows list of uploaded files with status (pending|processing|ingested|failed)
+- Progress bars for documents being processed
+- Chunk count for completed documents
+- Error messages for failed ingestions
+- Auto-refresh every 5 seconds
+
+Installation:
+- Copy to: ~/.open-webui/plugins/ingest_status_monitor.html
+- Or use OpenWebUI web interface to install
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingest Status Monitor</title>
+    <style>
+        .ingest-monitor {
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 1rem;
+            margin: 1rem 0;
+            border-radius: 4px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        .ingest-monitor h3 {
+            margin: 0 0 1rem 0;
+            color: #333;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .ingest-monitor h3 .refresh-btn {
+            margin-left: auto;
+            padding: 0.25rem 0.5rem;
+            background: #e9ecef;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .ingest-monitor h3 .refresh-btn:hover {
+            background: #dee2e6;
+        }
+
+        .ingest-file {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .ingest-file:last-child {
+            margin-bottom: 0;
+        }
+
+        .file-name {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            word-break: break-all;
+        }
+
+        .file-status {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 0.85rem;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 3px;
+            font-weight: 500;
+            font-size: 0.75rem;
+        }
+
+        .status-pending {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .status-processing {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .status-ingested {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        .status-failed {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: #e9ecef;
+            border-radius: 2px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #007bff, #0056b3);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .file-details {
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 0.5rem;
+        }
+
+        .file-details span {
+            margin-right: 1rem;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 0.5rem;
+            border-radius: 3px;
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 2rem 1rem;
+            color: #999;
+            font-size: 0.85rem;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #f57c00;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .status-icon {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+        }
+
+        .status-icon.pending::before {
+            content: "◯";
+            color: #1976d2;
+        }
+
+        .status-icon.processing::before {
+            content: "◉";
+            color: #f57c00;
+        }
+
+        .status-icon.ingested::before {
+            content: "✓";
+            color: #388e3c;
+        }
+
+        .status-icon.failed::before {
+            content: "✗";
+            color: #c62828;
+        }
+    </style>
+</head>
+<body>
+
+<div class="ingest-monitor">
+    <h3>
+        📎 Document Ingest Status
+        <button class="refresh-btn" onclick="refreshIngestStatus()">🔄 Refresh</button>
+    </h3>
+    <div id="ingest-list"></div>
+</div>
+
+<script>
+const INGEST_API = "http://localhost:8090/api/ingest/status";
+const REFRESH_INTERVAL = 5000; // 5 seconds
+
+async function refreshIngestStatus() {
+    try {
+        console.log("[Ingest Monitor] Fetching status from", INGEST_API);
+        const response = await fetch(INGEST_API);
+        const data = await response.json();
+        
+        const listDiv = document.getElementById('ingest-list');
+        
+        if (!data.files || data.files.length === 0) {
+            listDiv.innerHTML = '<div class="empty-state">📁 No uploaded documents yet</div>';
+            return;
+        }
+        
+        let html = '';
+        for (const file of data.files) {
+            html += renderFileStatus(file);
+        }
+        
+        listDiv.innerHTML = html;
+        console.log(`[Ingest Monitor] Updated ${data.files.length} files`, data);
+        
+    } catch (error) {
+        console.error("[Ingest Monitor] Error fetching status:", error);
+        document.getElementById('ingest-list').innerHTML = 
+            '<div class="empty-state">⚠️ Status API unavailable</div>';
+    }
+}
+
+function renderFileStatus(file) {
+    const statusClass = `status-${file.status}`;
+    const statusLabel = file.status.charAt(0).toUpperCase() + file.status.slice(1);
+    
+    let html = `
+        <div class="ingest-file">
+            <div class="file-name">
+                <span class="status-icon ${file.status}"></span>
+                ${escapeHtml(file.filename)}
+            </div>
+            <div class="file-status">
+                <span class="status-badge ${statusClass}">${statusLabel}</span>
+    `;
+    
+    // Show progress bar if processing
+    if (file.status === 'processing') {
+        html += `
+                <span class="spinner"></span>
+                <span>${file.percentage}%</span>
+        `;
+    }
+    
+    html += `
+            </div>
+    `;
+    
+    // Show progress bar
+    if (file.percentage > 0 && file.percentage < 100) {
+        html += `
+            <div class="progress-container">
+                <div class="progress-bar" style="width: ${file.percentage}%"></div>
+            </div>
+        `;
+    }
+    
+    // Show details
+    if (file.chunk_count > 0 || file.details) {
+        html += `
+            <div class="file-details">
+        `;
+        
+        if (file.chunk_count > 0) {
+            html += `<span>📦 ${file.chunk_count} chunks</span>`;
+        }
+        
+        if (file.details && file.details.embedding_enabled) {
+            html += `<span>🔥 Embeddings: multilingual-e5-large</span>`;
+        }
+        
+        if (file.details && file.details.processed) {
+            html += `<span>⚡ ${file.details.processed}/${file.details.total}</span>`;
+        }
+        
+        html += `</div>`;
+    }
+    
+    // Show error if failed
+    if (file.error) {
+        html += `
+            <div class="error-message">
+                ❌ Error: ${escapeHtml(file.error)}
+            </div>
+        `;
+    }
+    
+    html += `</div>`;
+    
+    return html;
+}
+
+function escapeHtml(text) {
+    const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    };
+    return text.replace(/[&<>"']/g, m => map[m]);
+}
+
+// Initial load
+document.addEventListener('DOMContentLoaded', () => {
+    console.log("[Ingest Monitor] Initializing...");
+    refreshIngestStatus();
+    setInterval(refreshIngestStatus, REFRESH_INTERVAL);
+});
+
+// Allow manual refresh by pressing Ctrl+Shift+I
+document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key === 'I') {
+        e.preventDefault();
+        console.log("[Ingest Monitor] Manual refresh triggered");
+        refreshIngestStatus();
+    }
+});
+</script>
+
+</body>
+</html>
+
+<!-- 
+USAGE IN OPENWEBUI:
+
+1. Install as Plugin:
+   - Go to OpenWebUI Settings → Plugins
+   - Click "+" to add new plugin
+   - Paste this entire HTML as "Ingest Status Monitor"
+   - Enable it
+
+2. View Status:
+   - Plugin appears in the sidebar showing uploaded documents
+   - Refreshes every 5 seconds automatically
+   - Shows percentage progress while processing
+   - Shows chunk count when complete
+   - Shows errors in red if ingestion failed
+
+3. Troubleshoot:
+   - If "Status API unavailable", check:
+     - docker compose logs ingest-status-api
+     - Port 8090 is exposed and accessible
+     - ingest-status-api service is running
+
+4. API Endpoints (direct access):
+   - GET http://localhost:8090/api/ingest/status
+     Returns: { total_files, pending, processed, failed, files: [...] }
+   
+   - GET http://localhost:8090/api/ingest/status/{filename}
+     Returns: { filename, status, chunk_count, percentage, error, details }
+
+5. Status Values:
+   - pending: File waiting to be processed
+   - processing: File is being chunked and embedded (shows %)
+   - ingested: File successfully processed (shows chunk count)
+   - failed: Ingestion failed (shows error message)
+-->

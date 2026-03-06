@@ -53,7 +53,6 @@ services:
       "--model", "/models/qwen2.5-0.5b-instruct-q8_0.gguf",
       "--ctx-size", "2048",
       "--n-gpu-layers", "0",
-      "--embedding",
       "--host", "0.0.0.0",
       "--port", "8080"
     ]
@@ -67,6 +66,35 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  # Embedding Server - Dedicated semantic search backend
+  # Uses sentence-transformers with multilingual-e5-large-instruct
+  # This replaces the broken llama-box embedding endpoint (which uses a chat model)
+  embedding-server:
+    build:
+      context: ../../
+      dockerfile: deploy/docker/embedding-server/Dockerfile
+    container_name: fluxibri-embedding-server-local
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          memory: 1G
+    environment:
+      - EMBEDDING_MODEL=intfloat/multilingual-e5-large-instruct
+    ports:
+      - "8001:8000"
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
   # Open WebUI - Chat interface for local inference
   open-webui:
@@ -84,7 +112,10 @@ services:
     ports:
       - "${OPEN_WEBUI_PORT:-3000}:8080"
     environment:
-      # Backend connection - PRIMARY: LiteLLM (all inference)
+      # Backend connection - PRIMARY: LiteLLM (unified routing)
+      # FIX: LiteLLM must be configured to allow /v1/models without authentication
+      # For local development, auth can be bypassed with proper LiteLLM config.
+      # This ensures OpenWebUI can discover available models.
       OPENAI_API_BASE_URL: "http://litellm:4000/v1"
       OPENAI_API_KEY: "sk-no-key-required"
       
@@ -97,6 +128,7 @@ services:
       WEBUI_AUTH: "true"
       WEBUI_SECRET_KEY: "sk-fluxibri-dev-secret-change-in-production"
       WEBUI_SIGNUP_ALLOWED: "true"  # Allow user registration (testing)
+      USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS: "true"
       
       # Features
       ENABLE_RAG_WEB_SEARCH: "false"  # Disable for local dev (no internet)
@@ -208,13 +240,13 @@ services:
           memory: 512M
     environment:
       - POSTGRES_URL=postgresql://brain_user:brain_password@pgvector:5432/open_brain
-      - LLAMA_BOX_URL=http://llama-box:8080  # Direct embedding API (llama-box runs with --embedding)
-      - EMBEDDING_MODEL=qwen2.5-0.5b-instruct-q8_0
+      - LLAMA_BOX_URL=http://embedding-server:8000  # Direct embedding API (uses sentence-transformers)
+      - EMBEDDING_MODEL=multilingual-e5-large-instruct
     depends_on:
       pgvector:
         condition: service_healthy
-      llama-box:
-        condition: service_healthy
+      embedding-server:
+        condition: service_started
     networks:
       - fluxibri-local
     volumes:
@@ -243,10 +275,10 @@ services:
       # ingest-watcher now stores to mcp-open-brain instead of pgvector
       # This implements the "Single Source of Truth" pattern
       
-      - UPLOAD_DIR=/app/uploads
+      - UPLOAD_DIR=/app/backend/data/uploads
       - MCP_BRAIN_URL=http://mcp-open-brain:8080  # ← NEW: MCP endpoint
       - LITELLM_URL=http://litellm:4000           # ← SAME: Embeddings still via LiteLLM
-      - EMBEDDING_MODEL=qwen2.5-0.5b-instruct-q8_0
+      - EMBEDDING_MODEL=multilingual-e5-large-instruct
       - ORG_ID=default_org
       - LOG_LEVEL=INFO
     depends_on:
@@ -257,13 +289,54 @@ services:
     networks:
       - fluxibri-local
     volumes:
-      - uploads-data:/app/uploads
+      - open-webui-data:/app/backend/data
     # Simple logging to see what's being ingested
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
+
+  # Ingest Status API - Real-time feedback on document ingestion
+  ingest-status-api:
+    image: python:3.11-slim
+    container_name: fluxibri-ingest-status-api
+    restart: unless-stopped
+    profiles: ["open-brain"]
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          memory: 128M
+    ports:
+      - "8090:8090"
+    environment:
+      - PYTHONUNBUFFERED=1
+    working_dir: /app
+    command: >
+      sh -c "pip install -q fastapi uvicorn &&
+             python services/ingest_status_api.py"
+    volumes:
+      - open-webui-data:/app/backend/data
+      - ../../services:/app/services:ro
+    networks:
+      - fluxibri-local
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      ingest-watcher:
+        condition: service_started
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
 
   # 4. SearXNG - Privacy-Preserving Web Search (optional - TEMPORARILY DISABLED)
   # Note: SearXNG image has validation issues that need debugging

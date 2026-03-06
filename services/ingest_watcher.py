@@ -54,21 +54,54 @@ PROCESSED_DB = UPLOAD_DIR / ".processed_files.db"
 # APIs
 LITELLM_URL = os.environ.get("LITELLM_URL", "http://localhost:4000")
 MCP_BRAIN_URL = os.environ.get("MCP_BRAIN_URL", "http://mcp-open-brain:8080")
-EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "qwen2.5-0.5b-instruct-q8_0")
+EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "multilingual-e5-large-instruct")
 
 # Organization context
 ORG_ID = os.environ.get("ORG_ID", "default_org")
 SOURCE = "openwebui_auto_ingest"
 
 # ⚡ PERFORMANCE: Tuned parameters
-CHUNK_SIZE = 200  # Characters per chunk
-CHUNK_OVERLAP = 20  # Character overlap between chunks
+# NOTE: 2048 chars ≈ 400-500 tokens (baseline per research recommendations)
+CHUNK_SIZE = 2048  # Characters per chunk
+CHUNK_OVERLAP = 200  # Character overlap between chunks (10% of chunk_size)
 POLL_INTERVAL = 30  # Seconds between file checks
 MAX_CHUNKS_PER_FILE = 500  # Safety limit
 REQUEST_TIMEOUT = 30  # Timeout for embedding/MCP calls
 
 # File types to process
 SUPPORTED_FORMATS = {'.txt', '.md', '.pdf', '.json'}
+
+
+# ============================================================================
+# STATUS TRACKING - User Feedback (writes JSON status files)
+# ============================================================================
+
+def write_ingest_status(doc_name: str, status: str, chunk_count: int = 0, 
+                        percentage: int = 0, error: str = None, details: dict = None):
+    """
+    Write ingest status JSON file next to document.
+    User can see this in frontend to know processing status.
+    Example: document.md → document.md.ingest-status.json
+    """
+    try:
+        status_file = UPLOAD_DIR / f"{doc_name}.ingest-status.json"
+        status_data = {
+            "filename": doc_name,
+            "status": status,  # pending|processing|ingested|failed
+            "chunk_count": chunk_count,
+            "percentage": percentage,
+            "error": error,
+            "updated_at": datetime.now().isoformat(),
+            "embedding_enabled": True,
+            "details": details or {}
+        }
+        
+        with open(status_file, 'w') as f:
+            json.dump(status_data, f, indent=2)
+        
+        logger.debug(f"📊 Status update for {doc_name}: {status} ({percentage}%)")
+    except Exception as e:
+        logger.warning(f"⚠️  Failed to write status file: {e}")
 
 
 # ============================================================================
@@ -132,22 +165,22 @@ def mark_file_processed(filename: str, status: str = "ingested", chunk_count: in
 # ============================================================================
 
 def get_embedding_vector(text: str) -> list[float]:
-    """Get embedding directly from llama-box (not via litellm relay)."""
+    """Get embedding from dedicated embedding-server (sentence-transformers)."""
     max_retries = 2
     
     logger.debug(f"🔍 get_embedding_vector called (text length: {len(text)})")
     
     for attempt in range(max_retries):
         try:
-            logger.debug(f"  Attempt {attempt + 1}: Calling llama-box embedding API...")
-            # Call llama-box /v1/embeddings endpoint directly
+            logger.debug(f"  Attempt {attempt + 1}: Calling embedding-server API...")
+            # Call embedding-server /v1/embeddings endpoint (OpenAI-compatible)
             response = requests.post(
-                f"http://llama-box:8080/v1/embeddings",
+                f"http://embedding-server:8000/v1/embeddings",  # FIXED: Use embedding-server, not llama-box
                 json={"input": text, "model": EMBEDDING_MODEL},
                 timeout=REQUEST_TIMEOUT,
                 headers={"Content-Type": "application/json"}
             )
-            logger.debug(f"  HTTP {response.status_code} from llama-box")
+            logger.debug(f"  HTTP {response.status_code} from embedding-server")
             
             if response.status_code == 200:
                 data = response.json()
@@ -335,6 +368,8 @@ def ingest_file(file_path: Path) -> bool:
             chunks = chunks[:MAX_CHUNKS_PER_FILE]
         
         logger.info(f"✂️  Created {len(chunks)} chunks from {file_path.name}")
+        write_ingest_status(file_path.name, "processing", chunk_count=len(chunks), percentage=10,
+                          details={"stage": "embedding", "total_chunks": len(chunks), "processed": 0})
         
         # ========== STEP 3: STORE EACH CHUNK IN MCP-BRAIN ==========
         logger.debug(f"  STEP 3: Storing {len(chunks)} chunks in mcp-open-brain...")
@@ -351,8 +386,17 @@ def ingest_file(file_path: Path) -> bool:
                 
                 if success:
                     stored_count += 1
-                    if (idx + 1) % 10 == 0:
-                        logger.info(f"  📊 Processed {idx + 1}/{len(chunks)} chunks...")
+                    # Update progress bar every 10 chunks or at completion
+                    progress = 10 + int(80 * stored_count / len(chunks))
+                    if (idx + 1) % 10 == 0 or idx == len(chunks) - 1:
+                        write_ingest_status(
+                            file_path.name, 
+                            "processing", 
+                            chunk_count=len(chunks),
+                            percentage=progress,
+                            details={"stage": "embedding", "processed": stored_count, "total": len(chunks)}
+                        )
+                        logger.info(f"  📊 Processed {idx + 1}/{len(chunks)} chunks... ({progress}%)")
                 
             except Exception as e:
                 logger.error(f"  ❌ Failed to process chunk {idx}: {e}")
@@ -362,10 +406,23 @@ def ingest_file(file_path: Path) -> bool:
         if stored_count > 0:
             logger.info(f"✅ Successfully ingested {file_path.name}")
             logger.info(f"   📊 Stored {stored_count}/{len(chunks)} chunks in Open Brain")
+            write_ingest_status(
+                file_path.name, 
+                "ingested", 
+                chunk_count=stored_count,
+                percentage=100,
+                details={"success": True, "stored": stored_count, "total": len(chunks), "embedding": "multilingual-e5-large"}
+            )
             mark_file_processed(file_path.name, "ingested", chunk_count=stored_count)
             return True
         else:
             logger.error(f"❌ No chunks stored for {file_path.name}")
+            write_ingest_status(
+                file_path.name,
+                "failed",
+                percentage=0,
+                error="No chunks were successfully stored"
+            )
             return False
         
     except Exception as e:
@@ -445,6 +502,8 @@ def watch_and_ingest():
                 f for f in UPLOAD_DIR.iterdir()
                 if f.is_file() 
                 and f.suffix.lower() in SUPPORTED_FORMATS
+                and not f.name.endswith('.ingest-status.json')
+                and not f.name.startswith('.')
                 and not is_file_processed(f.name)  # Check SQLite persistent tracking
             ]
             
