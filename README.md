@@ -79,3 +79,10 @@ make -C deploy/k3s deploy-core
 📚 **See:** [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for cluster setup
 
 **For agent setup** (GitHub Copilot, Claude CLI, Cline), see [AGENTS.md](AGENTS.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md).
+
+### 👥 User Roles
+Fluxibri distinguishes three main personas:
+- **Admins:** Infrastructure, operations, resources.
+- **Devs:** Feature development, MCP integrations.
+- **Endusers:** Subject matter experts using the UI / Chat for RAG without technical overhead.
+[See User Roles Details](docs/4_explanation/USER_ROLES.md)

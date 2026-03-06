@@ -8,6 +8,15 @@ updated: 2026-03-05
 
 **Kernidee:** Lokale KI-Inferenz mit flexiblem Deployment - vom Laptop bis zum Multi-Node-Cluster.
 
+
+## 👥 User Roles & Personas
+Fluxibri unterscheidet drei grundlegende Zielgruppen:
+1. **Admins:** Fokus auf Infrastruktur, K3s, Hardware-Ressourcen und Betrieb.
+2. **Devs (inkl. AI-Agents):** Fokus auf MCP-Erweiterungen, Architektur und Code.
+3. **Fachliche Enduser:** Nutzen das LLM (WebUI, RAG) für operative Aufgaben ohne technisches Vorwissen.
+
+→ Details siehe [User Roles & Personas](docs/4_explanation/USER_ROLES.md)
+
 ## 🎯 Was ist Fluxibri?
 
 Ein **zweistufiges Inferenz-System** für LLMs:
