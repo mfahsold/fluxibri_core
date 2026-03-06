@@ -14,6 +14,19 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - Open WebUI Ollama Connection Fix
+
+### Fixed
+
+- **✅ Ollama Connection Errors eliminiert**
+  - Entfernt: `OLLAMA_BASE_URL: "http://ollama-disabled-fluxibri:11434"` (ungültiger Dummy-Wert)
+  - Hinzugefügt: `ENABLE_OLLAMA_API: "false"` (deaktiviert Ollama komplett)
+  - Hinzugefügt: `OLLAMA_BASE_URL: ""` (verhindert Fallback-Verbindungsversuche)
+  - Resultat: Keine "Cannot connect to host ollama-disabled-fluxibri:11434" Fehler mehr in Logs
+  - Impact: Saubere Logs, keine Connection Timeouts, schnellere UI-Antwort
+  - Hinweis: "Modelle 0" in UI ist **ERWARTETES VERHALTEN** - diese Seite zeigt nur Workspace-Modelle, nicht Backend-Modelle von LiteLLM
+  - Backend-Modelle (eco, qwen2.5-0.5b) sind im Chat-Dropdown verfügbar und funktionieren korrekt
+
 ## [2026-03-06] - Repository Documentation Cleanup (DRY Consolidation)
 
 ### Removed

@@ -119,10 +119,11 @@ services:
       OPENAI_API_BASE_URL: "http://litellm:4000/v1"
       OPENAI_API_KEY: "sk-no-key-required"
       
-      # CRITICAL FIX: Disable Ollama provider (prevents connection errors)
-      # OpenWebUI tries to connect to Ollama by default
-      # Setting to invalid hostname prevents timeout delays - fails immediately without retry
-      OLLAMA_BASE_URL: "http://ollama-disabled-fluxibri:11434"
+      # CRITICAL FIX: Disable Ollama provider completely
+      # Open WebUI tries to connect to Ollama by default - we use LiteLLM instead
+      # Setting this to false prevents connection errors in logs
+      ENABLE_OLLAMA_API: "false"
+      OLLAMA_BASE_URL: ""  # Empty string to fully disable Ollama
       
       # Authentication
       WEBUI_AUTH: "true"
