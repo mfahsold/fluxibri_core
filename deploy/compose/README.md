@@ -76,27 +76,29 @@ docker compose down
 
 ---
 
-## Testing & Verification (2026-03-05)
+## Testing & Verification (2026-03-06)
 
 **Full deployment verified with automated test suite:**
 
-- **RLS Verification**: Full test suite at [tests/test_rls_deployment.py](../../tests/test_rls_deployment.py)
-  - All RLS policies working: Alice ↔ Bob ↔ Charlie isolation ✅
-  - Admin visibility across all users ✅
-  - Database-level enforcement confirmed ✅
+- **Multi-User Isolation**: Cognee GraphRAG test suite at [tests/cognee/test_multi_user_isolation.py](../../tests/cognee/test_multi_user_isolation.py)
+  - Dataset-level isolation working: Alice ↔ Bob data separation ✅
+  - Server-side context injection via `cognee-mcp-user-proxy` ✅
+  - Multi-user mode enforcement confirmed ✅
 
-- **Service Health Checks**: All 6 services healthy
+- **Service Health Checks**: All 8 services healthy
   - Open WebUI ✅ (http://localhost:3000)
   - LiteLLM ✅ (http://localhost:4000)
   - llama-box ✅ (http://localhost:8080)
-  - PostgreSQL+pgvector ✅ (localhost:5432)
-  - MCP Open Brain ✅ (cluster MCP)
+  - Cognee MCP ✅ (http://localhost:8000)
+  - Cognee User Proxy ✅ (http://localhost:8010)
+  - Cognee Graph Visualizer ✅ (http://localhost:8001)
+  - SearXNG Web Search ✅ (http://localhost:8888, MCP on port 8082)
   - Docling ✅ (cluster service)
 
 - **Deployment Documentation**:
-  - Full status: [DEPLOYMENT_STATUS_LOCAL_COMPOSE.md](../../DEPLOYMENT_STATUS_LOCAL_COMPOSE.md)
-  - Summary: [DEPLOYMENT_SUMMARY_2026_03_05.md](../../DEPLOYMENT_SUMMARY_2026_03_05.md)
-  - Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+  - Implementation status: [COGNEE_IMPLEMENTATION_STATUS.md](../../COGNEE_IMPLEMENTATION_STATUS.md)
+  - Architecture overview: [SYSTEM_OVERVIEW.md](../../SYSTEM_OVERVIEW.md)
+  - MCP integration: [MCP_User_Context_Integration.md](../../docs/2_how-to/integrate/MCP_User_Context_Integration.md)
 
 ---
 

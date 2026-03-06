@@ -60,21 +60,21 @@ http://localhost:3000
 - ✅ Schneller Start (< 5 Minuten)
 - ✅ Keine Kubernetes-Kenntnisse nötig
 - ✅ Funktioniert offline (nach Download)
-- ✅ **Bulletproof RLS mit Server-Side Context Injection** (tested & verified)
-- ✅ Multi-Tenant RAG (PostgreSQL + pgvector)
-- ✅ Full test suite (tests/test_rls_deployment.py passing)
+- ✅ **Cognee GraphRAG with Multi-User Isolation** (tested & verified)
+- ✅ Dataset-level access control (server-side context injection)
+- ✅ Interactive graph visualization (localhost:8001)
+- ✅ **SearXNG web search operational** (Brave, Startpage, Qwant engines)
 - ❌ Nur 1 Modell (Eco-Tier 0.5B)
 - ❌ Keine GPU-Beschleunigung
 - ❌ Kein Monitoring (kein Prometheus/Grafana)
-- ⏸️ SearXNG web search disabled (non-blocking)
 
 **Wann nutzen:**
 - Lokale Entwicklung am Laptop
 - Schnelles Testen von Prompts
 - Offline-Arbeit
 - Learning/Experimentieren
-- **Multi-Tenant RAG Testing** (Alice/Bob/Charlie isolation)
-- **RLS Security Verification** (database-level enforcement)
+- **Multi-User GraphRAG Testing** (Alice/Bob/Charlie isolation)
+- **Knowledge Graph Visualization** (interactive graph UI)
 
 ---
 
@@ -179,7 +179,7 @@ curl -X POST http://localhost:4000/v1/chat/completions \
 | Vision Models (2B-VL) | ❌ | ✅ |
 | Reasoning (32B) | ❌ | ✅ |
 | Eternal Memory (MCP) | ❌ | ✅ |
-| Web Search (SearXNG) | ❌ | ✅ |
+| Web Search (SearXNG) | ✅ | ✅ |
 | Monitoring | ❌ | ✅ |
 | Energy Tracking | ❌ | ✅ |
 | Open WebUI | ⚠️ (optional) | ✅ |

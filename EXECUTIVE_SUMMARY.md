@@ -30,23 +30,24 @@ updated: 2026-03-05
 ### LOCAL MODE (Docker Compose) — **✅ PRODUCTION READY**
 
 ```
-STATUS     SERVICE NAME           PORT   HEALTH
-───────────────────────────────────────────────────────
-🟢 UP      LiteLLM Gateway       4000   HEALTHY
-🟢 UP      llama.cpp Inference   8080   HEALTHY
-🟢 UP      PostgreSQL + pgvector 5432   HEALTHY
-🟢 UP      Open WebUI            3000   HEALTHY
-🟢 UP      MCP Open Brain        SSE    RUNNING
-🟢 UP      Docling (Document)    -      RUNNING
+STATUS     SERVICE NAME               PORT   HEALTH
+────────────────────────────────────────────────────────────
+🟢 UP      LiteLLM Gateway           4000   HEALTHY
+🟢 UP      llama.cpp Inference       8080   HEALTHY
+🟢 UP      Cognee GraphRAG           8000   HEALTHY
+🟢 UP      Open WebUI                3000   HEALTHY
+🟢 UP      Cognee User Proxy         8010   HEALTHY
+🟢 UP      Cognee Graph Visualizer   8001   HEALTHY
+🟢 UP      Docling (Document)        -      RUNNING
 
-SERVICES: 6/6 UP
+SERVICES: 7/7 UP
 UPTIME: 20+ minutes
 ```
 
 **Start Local Stack:**
 ```bash
 cd deploy/compose
-docker compose --profile ui --profile open-brain up -d
+docker compose --profile ui --profile cognee up -d
 ```
 
 **Access:**
@@ -70,8 +71,10 @@ NODES: 8 TOTAL
    • Full observability (Prometheus/Grafana/Kepler)
    • Private registry + NFS cache
 
+✅ NEWLY RESOLVED:
+   • SearXNG operational (Brave, Startpage, Qwant engines)
+
 ❌ KNOWN ISSUES:
-   • SearXNG disabled (schema validation error)
    • ARM64 RPC bug (Distributed tier on x86_64 only)
 
 ⏳ OPTIONAL:
@@ -113,7 +116,8 @@ Fluxibri intentionally splits responsibility by language for ecosystem fit:
 - Runtime: Native binaries, minimal footprint, K8s-native
 
 ### Python (AI & RAG)
-- `services/open-brain/` — FastMCP + pgvector integration
+- `services/cognee_mcp_user_proxy.py` — FastAPI proxy for multi-user context injection
+- Cognee GraphRAG integration (dataset-level isolation)
 - LiteLLM proxy configuration
 - Document parsing (Docling)
 - Runtime: ML ecosystem standard, easy data science
@@ -130,8 +134,8 @@ Fluxibri intentionally splits responsibility by language for ecosystem fit:
 | Eco Inference (0.5B) | ✅ | ✅ | ✅ |
 | Performance Tier (2B) | ✅ | ✅ | ✅ |
 | Heavy Tier (32B) | ✅ | ✅* | ⏳ |
-| Open Brain RAG | ✅ | ✅ | ✅ |
-| RLS Security | ✅ | ✅ | ✅ |
+| Cognee GraphRAG | ✅ | ✅ | ✅ |
+| Multi-User Isolation | ✅ | ✅ | ✅ |
 | Open WebUI | ✅ | ✅ | ✅ |
 | MCP Servers | ✅ | ✅ | ✅ |
 | Observability | ❌ | ✅ | ✅ |
@@ -140,19 +144,24 @@ Fluxibri intentionally splits responsibility by language for ecosystem fit:
 
 ---
 
-## 🔴 Known Issues (Non-Blocking)
+## � Resolved Issues
 
 ### Issue #1: SearXNG Web Search
-- **Status:** DISABLED
-- **Problem:** Docker image has YAML schema validation errors
-- **Impact:** Web search unavailable (open-brain RAG is primary value)
-- **Priority:** Low (Phase 2)
-- **Options:**
-  1. Build custom SearXNG image
-  2. Replace with DuckDuckGo API
-  3. Skip web search (focus on org knowledge)
+- **Status:** ✅ RESOLVED (2026-03-06)
+- **Problem:** Docker Compose port 8081 conflict with K3D
+- **Solution:** Moved MCP server to port 8082, enhanced engine config
+- **Impact:** Web search now operational with 4 engines:
+  - Brave (weight 100)
+  - Startpage (weight 90)
+  - Qwant (weight 85)
+  - DuckDuckGo (weight 50, demoted due to CAPTCHA)
+- **Testing:** Verified 26 results for "kubernetes deployment"
 
-### Issue #2: ARM64 llama.cpp RPC
+---
+
+## 🔴 Known Issues (Non-Blocking)
+
+### Issue #1: ARM64 llama.cpp RPC
 - **Status:** WORKAROUND ACTIVE
 - **Problem:** Distributed 32B inference on ARM64 nodes fails
 - **Impact:** Heavy tier uses x86_64 only
@@ -184,10 +193,12 @@ Fluxibri intentionally splits responsibility by language for ecosystem fit:
 ### Workflow A: Local Development
 ```bash
 # Start
-docker compose up -d
+cd deploy/compose
+docker compose --profile ui --profile cognee up -d
 
-# Test RLS
-python3 tests/test_rls_deployment.py
+# Test multi-user isolation
+cd ../../tests/cognee
+./test_multi_user_isolation.py
 
 # Chat
 curl -X POST http://localhost:4000/v1/chat/completions \
@@ -217,13 +228,13 @@ kubectl logs -n kepler-system -f daemonset/kepler
 Start simple on laptop, scale to cluster when needed.
 
 ### 2. **Security by Default**
-RLS enforced at database layer, not prompt injection.
+Multi-user isolation via Cognee's dataset-level access control + server-side context injection.
 
 ### 3. **Energy-Aware**
 Kepler monitors per-pod power consumption (K3s).
 
 ### 4. **Multi-Tenancy Ready**
-Alice/Bob/Charlie isolation verified at database level.
+Alice/Bob/Charlie isolation verified via Cognee dataset separation.
 
 ### 5. **SOTA Polyglot**
 Go for infrastructure, Python for AI — ecosystem fit matters.
@@ -238,7 +249,7 @@ Go for infrastructure, Python for AI — ecosystem fit matters.
 - Basic monitoring
 
 ### Phase 2: Refinement (🚀 IN PROGRESS)
-- Fix SearXNG or replace
+- ~~Fix SearXNG or replace~~ ✅ DONE (2026-03-06)
 - Energy steering automation
 - Document ingestion pipeline
 - K3s Open WebUI (optional)
@@ -270,7 +281,7 @@ Go for infrastructure, Python for AI — ecosystem fit matters.
 ## 🎯 Next Steps (Prioritized)
 
 ### 🔴 **HIGH PRIORITY**
-1. **Resolve SearXNG** — Either fix, replace, or skip (affects user search)
+1. ~~**Resolve SearXNG**~~ ✅ RESOLVED (Brave, Startpage, Qwant engines)
 2. **Validate ARM64 workaround** — Ensure x86_64-only Heavy tier is acceptable
 
 ### 🟡 **MEDIUM PRIORITY**

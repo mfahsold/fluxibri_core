@@ -153,8 +153,9 @@ nav:
               - "gRPC: LLM": technical/reference/generated/grpc/llm.md
               - "gRPC: Build Coordinator": technical/reference/generated/grpc/build.md
               - "gRPC: Honeybadger": technical/reference/generated/grpc/honey.md
-      - Status:
-          - 2025-06-05: general/status/status_update_2025-06-05.md
+      # Status section removed (2026-03-06): Files do not exist
+      # - Status:
+      #     - 2025-06-05: general/status/status_update_2025-06-05.md
       - Tests:
           - Overview: technical/tests/README.md
           - Local Env Results: technical/tests/LocalEnvResults.md
@@ -216,11 +217,12 @@ nav:
           - Diebsteich Location Research: business/strategy/Diebsteich_Location_Research.md
       - Finance:
           - Overview: business/finance/README.md
-  - General:
-      - Roadmap: general/roadmap.md
-      - Backlog: general/backlog.md
-      - Feature Review 2025-07-07: general/feature_review_2025-07-07.md
-      - Archive:
-          - Roadmap Archive: general/archive/roadmap_archive.md
-          - Status Archive: general/archive/status_archive.md
+  # General section removed (2026-03-06): Empty directory, files do not exist
+  # - General:
+  #     - Roadmap: general/roadmap.md
+  #     - Backlog: general/backlog.md
+  #     - Feature Review 2025-07-07: general/feature_review_2025-07-07.md
+  #     - Archive:
+  #         - Roadmap Archive: general/archive/roadmap_archive.md
+  #         - Status Archive: general/archive/status_archive.md
   - Future Ideas: FutureIdeas.md

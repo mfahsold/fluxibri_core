@@ -14,6 +14,83 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - Repository Cleanup & Archive Consolidation
+
+### Changed
+
+- **✅ Repository Structure Cleanup: Removed Deprecated & Redundant Files**
+  - **Archived Root-Level Documents**: Moved 4 deprecated documents to `docs/7_archive/`
+    - `DEPLOYMENT_SUMMARY_2026_03_05.md` → `docs/7_archive/`
+    - `DEPLOYMENT_STATUS_LOCAL_COMPOSE.md` → `docs/7_archive/`
+    - `ALICE_MODEL_ACCESS_FIX.md` → `docs/7_archive/fixes/` (problem resolved)
+    - `OPEN_WEBUI_READY_FOR_DEPLOY.md` → `docs/7_archive/deployment/` (already deployed)
+  
+  - **Archived Legacy Config Files**: Moved 2 legacy config files to archive
+    - `.env.example.legacy-2026-03-05` → `docs/7_archive/config/`
+    - `deploy/k3s/apps/immich/immich-diy.yaml.backup` → `docs/7_archive/deployment/`
+  
+  - **Removed Empty Directories**: Cleaned up 2 unused empty directories
+    - `backups/` (empty, not used by repo)
+    - `general/` (empty, orphaned mkdocs references)
+  
+  - **Fixed mkdocs.yml**: Removed dead links to non-existent `general/` files
+    - Commented out "General" section (roadmap.md, backlog.md, status files)
+    - Commented out Status section referencing missing files
+
+### Removed
+
+- Empty directories: `backups/`, `general/`
+- Dead mkdocs navigation entries for non-existent files
+
+## [2026-03-06] - SearXNG Web Search Fixed
+
+### Fixed
+
+- **✅ SearXNG MCP Server Operational**
+  - **Port Conflict**: Moved mcp-searxng from port 8081 (K3D conflict) to 8082
+  - **Engine Diversification**: Added Brave (weight 100), Startpage (90), Qwant (85)
+  - **DuckDuckGo Mitigation**: Demoted to weight 50 due to CAPTCHA blocking
+  - **FastMCP Limitation**: Removed unsupported `@mcp.get("/health")` decorator
+  - **Healthcheck Fix**: Changed from HTTP check to socket-based test
+  - **Testing**: Verified 26 results for "kubernetes deployment" query
+  - **Integration**: Ready for GitHub Copilot MCP and OpenWebUI usage
+
+### Changed
+
+- **deploy/compose/docker-compose.yml**: Updated mcp-searxng port mapping to 8082:8081
+- **deploy/compose/searxng-settings.yml**: Enhanced with 4 search engines, reduced DuckDuckGo weight
+- **services/searxng-mcp/server.py**: Removed unsupported FastMCP decorator
+
+## [2026-03-07] - Comprehensive Documentation Cleanup
+
+### Changed
+
+- **✅ Documentation Audit: Fixed Inconsistencies & Removed Outdated References**
+  - **EXECUTIVE_SUMMARY.md**: Updated all references from "Open Brain" to "Cognee GraphRAG", updated service count & ports
+  - **SYSTEM_OVERVIEW.md**: Removed outdated RLS/pgvector references, updated to Cognee GraphRAG architecture
+  - **COGNEE_IMPLEMENTATION_STATUS.md**: Marked all deployment tasks as complete, updated test coverage to 100%
+  - **MCP_User_Context_Integration.md**: Simplified from "3 implementation options" to "✅ Implemented Solution" (cognee-mcp-user-proxy)
+  - **SECURITY.md**: Updated from "RLS (PostgreSQL)" to "Multi-User Isolation (Cognee)", removed test_rls_deployment.py references
+  - **deploy/compose/README.md**: Updated service list and documentation links to reflect Cognee deployment
+  - **README.md**: Updated red thread to reference COGNEE_IMPLEMENTATION_STATUS.md instead of outdated ARCHITECTURE_STATUS files
+  
+### Removed
+
+- **OPEN_WEBUI_IMPLEMENTATION_STATUS.md**: Archived to [docs/7_archive/OPEN_WEBUI_IMPLEMENTATION_STATUS_2026-03-05.md](docs/7_archive/OPEN_WEBUI_IMPLEMENTATION_STATUS_2026-03-05.md) (deprecated, references old open-brain architecture)
+
+### Fixed
+
+- **Logic breaks**: Removed confusing mix of old (open-brain/pgvector) and new (cognee) architecture references
+  - Documentation now consistently describes the implemented Cognee-based architecture
+  - Removed theoretical implementation options where actual solution is already deployed
+  - Eliminated references to deprecated tests (tests/test_rls_deployment.py)
+  - Fixed outdated service counts and port references in overview documents
+
+- **Verbosity reduction**: Simplified technical explanations by removing hypothetical scenarios and focusing on deployed architecture
+  - Changed from "Option 1, Option 2, Option 3" presentation to direct "✅ Implemented" documentation
+  - Consolidated redundant architecture descriptions across multiple docs
+  - Removed confusing "pending" task markers for completed deployment steps
+
 ## [2026-03-06] - OpenWebUI X-User-ID Bridge & Cognee Metrics Dashboard
 
 ### Added

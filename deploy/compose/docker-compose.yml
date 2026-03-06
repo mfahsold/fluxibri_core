@@ -222,6 +222,8 @@ services:
     container_name: fluxibri-mcp-searxng
     restart: unless-stopped
     profiles: ["cognee"]
+    ports:
+      - "8082:8081"
     environment:
       - SEARXNG_URL=http://searxng:8080
       - MCP_HOST=0.0.0.0
@@ -233,6 +235,12 @@ services:
       - fluxibri-local
     volumes:
       - ../../services/searxng-mcp:/app/searxng_mcp:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s = socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 8081)); s.close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
 
   # OSS Project: Cognee (GraphRAG / Cognitive Memory Engine)
   cognee-mcp:

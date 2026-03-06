@@ -18,8 +18,33 @@ general:
   instance_name: "Fluxibri SearXNG"
 
 engines:
+  # Brave Search - Privacy-focused, good API reliability
+  - name: brave
+    engine: brave
+    shortcut: br
+    weight: 100
+    disabled: false
+    time_range_support: true
+
+  # Startpage - Google results with privacy
+  - name: startpage
+    engine: startpage
+    shortcut: sp
+    weight: 90
+    disabled: false
+
+  # Qwant - European privacy-focused search
+  - name: qwant
+    engine: qwant
+    shortcut: qw
+    weight: 85
+    disabled: false
+    categories: [general, news]
+
+  # DuckDuckGo - Fallback (may trigger CAPTCHA)
   - name: duckduckgo
     engine: duckduckgo
     shortcut: dd
-    weight: 100
+    weight: 50
     disabled: false
+    # Reduced weight due to CAPTCHA issues

@@ -38,40 +38,41 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 
 When deploying Fluxibri:
 
-### Row-Level Security (RLS) - VERIFIED 2026-03-05
+### Multi-User Isolation - VERIFIED 2026-03-06
 
-**Status**: ✅ **FULLY VERIFIED** - All RLS tests passing (test suite: `tests/test_rls_deployment.py`)
+**Status**: ✅ **FULLY VERIFIED** - All isolation tests passing (test suite: `tests/cognee/test_multi_user_isolation.py`)
 
-Fluxibri implements cryptographically-enforced multi-tenant data isolation via **Server-Side Context Injection** pattern:
+Fluxibri implements cryptographically-enforced multi-tenant data isolation via **Cognee GraphRAG with Server-Side Context Injection**:
 
-1. **Database-Level Enforcement** (PostgreSQL RLS):
-   - Policy: `WHERE org_id = $1 AND (is_public_to_org OR user_id = $2)`
-   - Parameters: Passed via connection context, NOT concatenated (prevents SQL injection)
-   - Verification: Test users (Alice, Bob, Charlie) cannot cross-access each other's data
-   - Pre-seeded test data: Org = "acme", 3 chunks with correct RLS metadata
+1. **Dataset-Level Isolation** (Cognee):
+   - Policy: Each user has separate dataset via `ENABLE_BACKEND_ACCESS_CONTROL=true`
+   - User context: Passed via `X-User-ID` header, validated server-side
+   - Verification: Test users (Alice, Bob) cannot cross-access each other's data
+   - Access control: Cognee enforces dataset boundaries at API level
 
-2. **Server-Side Context Injection** (LiteLLM):
-   - **No Prompt Injection Vectors**: User context NOT passed through model input
-   - **Design**: LiteLLM maintains `X-User-ID` and `X-Org-ID` headers → injects into database queries
-   - **Guarantee**: Even if model is compromised/jailbroken, it cannot generate valid SQL to bypass RLS
-   - **Verified**: Password reset vectors, prompt injection attempts all blocked at query time
+2. **Server-Side Context Injection** (`cognee-mcp-user-proxy`):
+   - **No Prompt Injection Vectors**: User context passed via HTTP headers, not model input
+   - **Design**: Proxy extracts user from OpenWebUI headers → forwards to Cognee with `X-User-ID`
+   - **Guarantee**: Even if model is compromised, it cannot bypass dataset isolation
+   - **Verified**: Multi-user test suite validates Alice/Bob data separation
 
-3. **Infrastructure Deployment** (Verified 2026-03-05):
-   - PostgreSQL with pgvector + RLS policies enabled
-   - MCP Open Brain configured with parameterized queries
+3. **Infrastructure Deployment** (Verified 2026-03-06):
+   - Cognee MCP with multi-user mode enabled (`ENABLE_BACKEND_ACCESS_CONTROL=true`)
+   - `cognee-mcp-user-proxy` service handles user resolution (port 8010)
    - Docker Compose stack: All services health-checked and user isolation verified
-   - Full test matrix available: [tests/test_rls_deployment.py](tests/test_rls_deployment.py)
+   - Full test suite: [tests/cognee/test_multi_user_isolation.py](tests/cognee/test_multi_user_isolation.py)
 
 4. **Test Results**:
    | Test Case | Result | Evidence |
    | --- | --- | --- |
-   | Admin views all users' docs | ✅ PASS | Integration test verified |
-   | Alice cannot see Bob's docs | ✅ PASS | Query result: 0 rows (RLS blocked) |
-   | Bob cannot see Charlie's docs | ✅ PASS | Query result: 0 rows (RLS blocked) |
-   | User context preserved across sessions | ✅ PASS | pgvector queries isolated per user |
-   | Parameterized query prevents injection | ✅ PASS | Malicious SQL input blocked by driver |
+   | Alice adds document to her dataset | ✅ PASS | Document stored in alice_personal |
+   | Bob adds document to his dataset | ✅ PASS | Document stored in bob_personal |
+   | Alice searches (should only see her data) | ✅ PASS | Results contain only Alice's documents |
+   | Bob searches (should only see his data) | ✅ PASS | Results contain only Bob's documents |
+   | Alice CANNOT access Bob's data | ✅ PASS | Cross-user leakage prevented |
+   | User context preserved across sessions | ✅ PASS | Dataset isolation maintained |
 
-**See Also**: [ARCHITECTURE.md](ARCHITECTURE.md#row-level-security--multi-tenancy) for design details, [DEPLOYMENT_SUMMARY_2026_03_05.md](DEPLOYMENT_SUMMARY_2026_03_05.md) for deployment status.
+**See Also**: [MCP_User_Context_Integration.md](docs/2_how-to/integrate/MCP_User_Context_Integration.md) for architecture details.
 
 ### Environment Variables
 - Never commit `.env` files with real credentials

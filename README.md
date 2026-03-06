@@ -14,7 +14,7 @@ Fluxibri is a sustainable, local-first AI inference cluster with **bulletproof m
 To maintain a **Single Source of Truth (DRY)** and follow the project's "red thread," follow these steps:
 
 1. **[SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md)**: **Start here.** Abstracted overview of both deployment modes (Local Docker vs. Cluster).
-2. **[ARCHITECTURE_STATUS_2026_03_05.md](ARCHITECTURE_STATUS_2026_03_05.md)**: **Current status report** — Local Docker Compose stack fully deployed with RLS verification + Option 3 Auto-Ingestion. All tests passing.
+2. **[COGNEE_IMPLEMENTATION_STATUS.md](COGNEE_IMPLEMENTATION_STATUS.md)**: **Current deployment status** — Cognee GraphRAG fully deployed with multi-user isolation.
 3. **[deploy/compose/README.md](deploy/compose/README.md)**: Quick start for local development (no Kubernetes needed).
 4. **[DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md)**: Full cluster deployment (K3s, 8 nodes).
 5. **[AGENTS.md](AGENTS.md)**: Canonical reference for architecture, workflows, and technical deep-dive.

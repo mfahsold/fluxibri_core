@@ -72,7 +72,7 @@ def searxng_health() -> str:
     """
     try:
         with httpx.Client(timeout=5.0) as client:
-            resp = client.get(f"{SEARXNG_URL}/health")
+            resp = client.get(f"{SEARXNG_URL}/")  # Use / instead of /health
         
         if resp.status_code == 200:
             return "✅ SearXNG is healthy and operational."
