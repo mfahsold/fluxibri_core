@@ -14,6 +14,53 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-06] - Repository Documentation Cleanup (DRY Consolidation)
+
+### Removed
+
+- **✅ Status Snapshots aus Root-Verzeichnis entfernt**
+  - `ARCHITECTURE_STATUS_2026_03_05.md` → archiviert
+  - `COGNEE_IMPLEMENTATION_STATUS.md` → archiviert zu `COGNEE_IMPLEMENTATION_STATUS_2026-03-05.md`
+  - `EXECUTIVE_SUMMARY.md` → archiviert zu `EXECUTIVE_SUMMARY_2026-03-05.md`
+  - `SYSTEM_OVERVIEW.md` → archiviert zu `SYSTEM_OVERVIEW_2026-03-05.md`
+  - Alle verschoben nach: `docs/7_archive/status_snapshots_2026-03-06/`
+
+- **✅ Redundante Redirects entfernt**
+  - `docs/DEVELOPER_QUICKSTART.md` - war nur Redirect zum Root-Dokument
+  - `docs/README.md` - unnötiger Redirect zu docs/index.md
+  - `docs/7_archive/DEPLOYMENT_SUMMARY_2026_03_05.md` - war nur Redirect
+
+- **✅ Abgeschlossene Plans archiviert**
+  - `docs/plans/2026-02-21-claude-cluster-dissolution-design.md` → `docs/7_archive/`
+  - `docs/plans/2026-02-21-claude-cluster-dissolution.md` → `docs/7_archive/`
+  - Grund: Plan wurde umgesetzt (claude-router entfernt, claude-local alias aktiv)
+
+### Added
+
+- **✅ Archiv-Dokumentation**
+  - `docs/7_archive/status_snapshots_2026-03-06/README.md` - erklärt Archivierung
+  - Mapping von archivierten Snapshots zu kanonischen Quellen
+  - Anti-Addition-Bias Begründung
+
+### Changed
+
+- **✅ Root-Verzeichnis entrümpelt**
+  - Von 14 auf 10 Markdown-Dateien reduziert
+  - Nur noch kanonische Dokumente im Root:
+    - AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md
+    - CONTRIBUTING.md, DEVELOPER_QUICKSTART.md, README.md
+    - SECURITY.md, THIRD_PARTY_AUDIT.md, THIRD_PARTY_NOTICES.md
+
+### Why (DRY Principle)
+
+**Problem:** Status-Snapshots im Root violieren "Single Source of Truth"  
+**Solution:** Snapshots → Archive, aktuelle Info → Kanonische Docs  
+**Impact:** Reduzierte Cognitive Load für neue Contributors
+
+**Anti-Addition-Bias:** Diese Aufräumaktion ist SUBTRAKTION, keine Addition - wir entfernen Redundanz und Verwirrung.
+
+---
+
 ## [2026-03-06] - Document Q&A RAG Implementation Complete (3-Hour Quickstart Executed)
 
 ### Added
