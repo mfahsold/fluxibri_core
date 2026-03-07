@@ -42,6 +42,23 @@ The `ingest-status-api` service provides a lightweight HTTP interface.
 
 ---
 
+## 🛑 Cancellation Lifecycle (SOTA 2026)
+
+Fluxibri uses a robust, multi-stage cancellation flow to ensure system stability.
+
+1.  **Signal**: User clicks "Abbrechen" in the UI or an external system POSTs to `/api/ingest/cancel/{filename}`.
+2.  **API Level**: The `ingest-status-api` writes a `.cancel` sentinel file and updates the JSON status to `cancelling`.
+3.  **Watcher Level**: The `ingest-watcher` checks for this sentinel at every stage (Docling processing, Cognee ingestion, Cognee cognify). If found, it terminates child processes (Docling) or cancels async tasks (Cognee).
+4.  **Final State**: The watcher writes the final status as `failed` with the specific error message `Abgebrochen durch Benutzer`. The UI recognizes this as a successful cancellation (yellow toast).
+
+### Programmatic Verification
+To check if a job was successfully cancelled via CLI:
+```bash
+python3 scripts/fluxibri-ingest.py list | grep failed
+```
+
+---
+
 ## 🧠 SOTA 2026 Best Practices
 - **Parallelism**: The pipeline supports multiple concurrent uploads, but Docling is resource-heavy (12GB RAM per intensive OCR task). Bulk-uploading 10+ large PDFs simultaneously is not recommended on low-memory nodes.
 - **Monitoring**: Use `docker compose logs -f ingest-watcher` for the most detailed debugging of the extraction chain.

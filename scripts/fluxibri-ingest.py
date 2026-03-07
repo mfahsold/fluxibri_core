@@ -40,7 +40,14 @@ def list_jobs():
             print(f"{'ID':<40} | {'Status':<15} | {'File'}")
             print("-" * 80)
             for job_id, info in jobs.items():
-                print(f"{job_id:<40} | {info.get('status', 'unknown'):<15} | {info.get('filename', 'N/A')}")
+                status = info.get('status', 'unknown')
+                status_display = status.upper()
+                if status == 'cancelling':
+                    status_display = f"\033[1;31m{status_display}\033[0m" # Bold Red
+                elif status == 'ingested':
+                    status_display = f"\033[1;32m{status_display}\033[0m" # Bold Green
+                
+                print(f"{job_id:<40} | {status_display:<25} | {info.get('filename', 'N/A')}")
         else:
             print(f"[-] API error: {response.status_code}")
     except Exception as e:

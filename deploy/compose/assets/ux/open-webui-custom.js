@@ -71,14 +71,28 @@
         try {
             const host = window.location.hostname || 'localhost';
             logDebug(`🛑 Requesting cancellation for: ${filename}`);
+            
+            // Immediate UI feedback
+            const toast = activeToasts.get(filename);
+            if (toast) {
+                const cancelLink = toast.querySelector('.fluxibri-cancel-link');
+                if (cancelLink) {
+                    cancelLink.innerHTML = 'Wird abgebrochen...';
+                    cancelLink.style.opacity = '0.5';
+                    cancelLink.style.pointerEvents = 'none';
+                    cancelLink.style.textDecoration = 'none';
+                }
+            }
+
             const res = await fetch(`http://${host}:8090/api/ingest/cancel/${encodeURIComponent(filename)}`, {
                 method: 'POST'
             });
             if (res.ok) {
-                showToast(`Abbruch für <b>${filename}</b> angefordert...`, 'info', 3000);
+                logDebug(`Cancellation signaled for ${filename}`);
             }
         } catch (err) {
             logDebug("Cancellation error", err);
+            showToast(`Abbruch fehlgeschlagen: ${err.message}`, 'warning');
         }
     };
 
@@ -113,7 +127,7 @@
                 const activeName = display_name || filename;
                 const shortName = activeName.length > 25 ? activeName.substring(0, 22) + '...' : activeName;
                 
-                if (status === 'processing') {
+                if (status === 'processing' || status === 'cancelling') {
                     if (completedFiles.has(filename)) return;
                     
                     let toast = activeToasts.get(filename);
@@ -123,7 +137,8 @@
                         'ingesting': 'In Wissens-Speicher laden',
                         'cognifying': 'Zusammenhänge analysieren (Graph)'
                     };
-                    const stage = stageMap[details?.stage] || details?.stage || 'Verarbeiten';
+                    const isCancelling = status === 'cancelling';
+                    const stage = isCancelling ? '<span style="color:#ffb3b3;">Abbruch läuft...</span>' : (stageMap[details?.stage] || details?.stage || 'Verarbeiten');
                     const history = file.history || [];
                     const latestEntry = history.length > 0 ? history[history.length - 1] : null;
                     const latestLog = latestEntry ? latestEntry.message : null;
@@ -131,7 +146,7 @@
                     
                     const msg = `Verarbeite <b>${shortName}</b><br>
                                  <div style="width:100%;max-width:250px;background:rgba(255,255,255,0.1);height:6px;margin-top:8px;border-radius:3px;overflow:hidden;">
-                                     <div style="width:${percentage}%;background:#4ade80;height:100%;border-radius:3px;transition:width 0.5s;box-shadow:0 0 10px rgba(74,222,128,0.5);"></div>
+                                     <div style="width:${percentage}%;background:${isCancelling ? '#ffb3b3' : '#4ade80'};height:100%;border-radius:3px;transition:width 0.5s;box-shadow:0 0 10px ${isCancelling ? 'rgba(255,179,179,0.5)' : 'rgba(74,222,128,0.5)'};"></div>
                                  </div>
                                  <div style="display:flex;justify-content:space-between;margin-top:4px;flex-direction:column;gap:2px;">
                                      <div style="display:flex;justify-content:space-between;width:100%;">
@@ -139,9 +154,9 @@
                                          <small style="opacity:0.6">${percentage}%</small>
                                      </div>
                                      ${latestLog ? `<small style="font-size:10px;opacity:0.6;font-style:italic;line-height:1.2;">↳ ${latestLog}</small>` : ''}
-                                     ${latestSnippet ? `<div style="font-size:9px;opacity:0.45;background:rgba(0,0,0,0.2);padding:4px;border-radius:4px;margin-top:4px;font-family:monospace;white-space:pre-wrap;border-left:2px solid #4ade80;">"${latestSnippet}"</div>` : ''}
+                                     ${latestSnippet ? `<div style="font-size:9px;opacity:0.45;background:rgba(0,0,0,0.2);padding:4px;border-radius:4px;margin-top:4px;font-family:monospace;white-space:pre-wrap;border-left:2px solid ${isCancelling ? '#ffb3b3' : '#4ade80'};">"${latestSnippet}"</div>` : ''}
                                      <div style="margin-top:4px; text-align:right;">
-                                         <a href="#" class="fluxibri-cancel-link" data-filename="${filename}" style="font-size:10px; color:#ffb3b3; text-decoration:underline;">Abbrechen</a>
+                                         ${isCancelling ? '' : `<a href="#" class="fluxibri-cancel-link" data-filename="${filename}" style="font-size:10px; color:#ffb3b3; text-decoration:underline;">Abbrechen</a>`}
                                      </div>
                                  </div>`;
                     
@@ -171,7 +186,11 @@
                         if (status === 'ingested') {
                             showToast(`✅ <b>${shortName}</b> im Gedächtnis gespeichert!`, 'success', 6000);
                         } else {
-                            showToast(`❌ Fehler bei <b>${shortName}</b>:<br>${error}`, 'warning', 8000);
+                            if (error && error.includes('Abgebrochen')) {
+                                showToast(`🟡 Vorgang für <b>${shortName}</b> abgebrochen.`, 'info', 5000);
+                            } else {
+                                showToast(`❌ Fehler bei <b>${shortName}</b>:<br>${error}`, 'warning', 8000);
+                            }
                         }
                     }
                     completedFiles.add(filename);
