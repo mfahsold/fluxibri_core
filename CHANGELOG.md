@@ -24,6 +24,13 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **✅ mkdocs.yml Navigation bereinigt (Commit 127f75782)**
+  - Legacy nav-Struktur (onboarding/, technical/guides/) durch aktuelle Diátaxis-Struktur ersetzt (1_tutorials/, 2_how-to/, etc.)
+  - 30+ nicht-existierende Dateireferenzen aus nav entfernt
+  - Ergebnis: Null nav-Konfigurations-Warnungen (vorher 30+)
+  - Build-Zeit: 2.91s (erfolgreich)
+  - Hinweis: 346 verbleibende Warnungen betreffen interne Markdown-Cross-Referenzen (separater Cleanup-Task)
+
 - **✅ K3s Open WebUI UX-Konfiguration auf Single Source umgestellt**
   - `deploy/k3s/apps/open-webui/kustomization.yaml` nutzt jetzt `configMapGenerator`
   - UX-Dateien werden aus dedizierten Assets im Open-WebUI-Kustomize-Pfad erzeugt (`open-webui-custom.js`, `open-webui-custom.css`)
