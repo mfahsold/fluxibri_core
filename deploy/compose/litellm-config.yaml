@@ -68,6 +68,10 @@ router_settings:
 
 # Logging
 litellm_settings:
+  drop_params: true
+  set_model_capabilities: false
+  stream_tools_support: false
+  passthrough_unsupported_params: false
   success_callback: ["langfuse"]
   failure_callback: ["langfuse"]
   set_verbose: false

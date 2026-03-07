@@ -54,7 +54,8 @@ services:
     command: [
       "--model", "/models/qwen2.5-3b-instruct-q4_k_m.gguf",
       "--ctx-size", "8192",
-      "--threads", "8",
+      "--threads", "6",
+      "--parallel", "1",
       "--n-gpu-layers", "0",
       "--host", "0.0.0.0",
       "--port", "8080"
@@ -66,9 +67,9 @@ services:
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
       interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 90s
 
   # Embedding Server - Dedicated semantic search backend
   # Uses sentence-transformers with multilingual-e5-large-instruct
@@ -164,7 +165,7 @@ services:
         ]
       
       # Features
-      ENABLE_RAG_WEB_SEARCH: "true"  # ✅ ENABLED 2026-03-06: SearXNG MCP integration
+      ENABLE_RAG_WEB_SEARCH: "false"  # Mitigation 2026-03-07: disable tool-call path incompatible with local llama-box tool_choice handling
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
       ENABLE_FILE_UPLOAD: "true"  # Phase 2: Auto-ingest via file upload button
@@ -458,6 +459,8 @@ services:
     environment:
       - UPLOAD_DIR=/app/uploads
       - DOCLING_URL=http://docling:5001
+      - POLL_INTERVAL=30
+      - DOCLING_HEARTBEAT_INTERVAL=15
       - ORG_DATASET_NAME=org_shared
       - DEFAULT_INGEST_USER=anonymous
       # Pass Cognee SDK config to the watcher (local LiteLLM routing)
