@@ -447,8 +447,6 @@ services:
     command: sh -c "pip install flask flask-cors && python3 /app/server.py"
     networks:
       - fluxibri-local
-    depends_on:
-      - open-webui
 
   # Ingest Watcher - Process uploads -> Docling -> Cognee
   ingest-watcher:
