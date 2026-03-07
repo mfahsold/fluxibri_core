@@ -50,7 +50,7 @@ Graph Visualizer: http://localhost:8001
 
 **Status:** ✅ Cognee integrated with multi-user mode, graph visualization, and persistent memory.
 
-**Docs:** [Cognee Persona Validation](docs/2_how-to/integrate/Cognee_Persona_Validation.md) | [MCP Integration](docs/2_how-to/integrate/MCP_User_Context_Integration.md) | [Local Setup](deploy/compose/README.md)
+**Docs:** [Cognee Persona Validation](docs/2_how-to/integrate/Cognee_Persona_Validation.md) | [MCP Integration](docs/2_how-to/integrate/MCP_User_Context_Integration.md) | [Ingest Pipeline Monitoring](docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md) | [Local Setup](deploy/compose/README.md)
 
 ### Option 2: Cluster Deployment (Full Features - K3s, 8 Nodes)
 

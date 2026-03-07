@@ -1,0 +1,283 @@
+---
+title: "Ingest Pipeline Monitoring & Status Transparency"
+summary: "Real-time monitoring of document upload processing with transparent status tracking"
+updated: 2026-03-07
+---
+
+# Ingest Pipeline Monitoring
+
+The Fluxibri ingest pipeline provides real-time, transparent status updates as your documents are being processed through **Layout Analysis (Docling)** → **Vectorization (Cognee)** → **Knowledge Graph Building**.
+
+## Why Monitoring Matters
+
+Previously, documents would show `processing` for minutes or hours without any indication of what was happening inside. Now:
+
+- **Live Heartbeats**: Status updates every 5 seconds during long operations
+- **Process Metrics**: Worker CPU/RAM consumption, elapsed time, pages detected
+- **Clear Substages**: `docling_request_started` → `docling_request_inflight` → `docling_response_received`
+- **Restart Resilience**: Interrupted jobs resume automatically when the watcher restarts
+
+## Status API Fields
+
+### Core Status
+| Field | Type | Example | Meaning |
+|-------|------|---------|---------|
+| `filename` | string | `uuid_Document.pdf` | Original upload filename |
+| `status` | enum | `processing`, `ingested`, `failed`, `pending_resume` | Current job state |
+| `percentage` | integer | 55 | Progress estimate (0-100) |
+| `updated_at` | ISO-8601 | `2026-03-07T16:16:30.123456` | Last status update timestamp |
+
+### Transparency Fields (NEW)
+| Field | Type | Example | Meaning |
+|-------|------|---------|---------|
+| `status_age_s` | float | 45.3 | Seconds since last update (detects stalls) |
+| `is_live` | boolean | `true` | Status is recent (<30s old) |
+| `is_stale` | boolean | `false` | Status is old (>30s, job may be stuck) |
+| `current_step` | string | `docling_request_inflight` | Detailed substage identifier |
+| `is_resuming` | boolean | `false` | Job was interrupted and is restarting |
+
+### Detailed Telemetry (during active stages)
+```json
+{
+  "details": {
+    "stage": "parsing",
+    "substage": "docling_request_inflight",
+    "parsing_elapsed_s": 120.5,
+    "docling_worker_pid": 1234,
+    "docling_worker_alive": true,
+    "docling_worker_cpu_s": 85.3,
+    "docling_worker_rss_mb": 1024.5,
+    "source_file_bytes": 12500000
+  }
+}
+```
+
+## Monitoring the API
+
+### Get all jobs
+```bash
+curl http://localhost:8090/api/ingest/status
+```
+
+Response:
+```json
+{
+  "total_files": 1,
+  "files": [
+    {
+      "filename": "2eca99f3-..._Document.pdf",
+      "display_name": "Document.pdf",
+      "status": "processing",
+      "percentage": 55,
+      "status_age_s": 2.1,
+      "is_live": true,
+      "is_stale": false,
+      "current_step": "docling_request_inflight",
+      "is_resuming": false,
+      "updated_at": "2026-03-07T16:16:30.123456",
+      "details": {
+        "stage": "parsing",
+        "substage": "docling_request_inflight",
+        "parsing_elapsed_s": 120.5,
+        ...
+      },
+      "history": [
+        {
+          "timestamp": "2026-03-07T16:16:10.000000",
+          "message": "Layout-Analyse gestartet (Docling)...",
+          "snippet": "First 80 characters of extracted text..."
+        }
+      ]
+    }
+  ]
+}
+```
+
+### Get single job status
+```bash
+curl http://localhost:8090/api/ingest/status/<filename>
+```
+
+### Poll for completion (shell script)
+```bash
+#!/bin/bash
+FILENAME="uuid_Document.pdf"
+while true; do
+  STATUS=$(curl -s http://localhost:8090/api/ingest/status/$FILENAME | jq -r '.status')
+  AGE=$(curl -s http://localhost:8090/api/ingest/status/$FILENAME | jq -r '.status_age_s')
+  STEP=$(curl -s http://localhost:8090/api/ingest/status/$FILENAME | jq -r '.current_step')
+  
+  echo "[$STEP] Status: $STATUS (age: ${AGE}s)"
+  
+  if [ "$STATUS" = "ingested" ]; then
+    echo "✅ Complete!"
+    break
+  elif [ "$STATUS" = "failed" ]; then
+    echo "❌ Failed!"
+    break
+  fi
+  
+  sleep 5
+done
+```
+
+## Interpreting Job States
+
+### `processing` (In Progress)
+- Job is actively being processed
+- `is_live=true`: Heartbeat arrived recently (healthy)
+- `is_stale=true`: No heartbeat in 30s (may be stuck)
+
+**What to do if stale:**
+- Wait a bit longer (Docling can take 10+ minutes for large PDFs)
+- Cancel and retry if needed: `curl -X POST http://localhost:8090/api/ingest/cancel/<filename>`
+
+### `pending_resume` (Watcher Restarting)
+- Job was interrupted by watcher crash/restart
+- Automatically resumes processing
+- **No user action needed**
+
+### `ingested` (Complete)
+- ✅ Document successfully processed
+- Text extracted, vectorized, and knowledge graph built
+- Ready for RAG queries in Open WebUI
+
+### `failed` (Error)
+- ❌ Processing stopped due to error
+- Check `error` field for details
+- File moved to `/app/uploads/failed/`
+- **User can retry**: Upload again or contact admin
+
+### `orphaned` (Recovery Failed)
+- Job metadata exists but source file is missing
+- Happens only after watcher restart if file was deleted
+- Manual cleanup recommended
+
+## Troubleshooting
+
+### Job stuck on "parsing" for >20 minutes
+```bash
+# 1. Check Docling health
+docker compose -f deploy/compose/docker-compose.yml exec -T ingest-watcher \
+  curl -s http://docling:5001/health | jq
+
+# 2. Check Docling memory
+docker stats --no-stream fluxibri-docling
+
+# 3. Check worker logs
+docker compose -f deploy/compose/docker-compose.yml logs --tail=100 docling
+```
+
+**Common causes:**
+- Large PDF (>500 pages) takes hours to parse
+- Docling OOM: Increase memory limit in docker-compose.yml
+- Network timeout: Restart Docling service
+
+### Job stuck on "ingesting" or "cognifying"
+```bash
+# 1. Check Cognee SDK logs
+docker compose -f deploy/compose/docker-compose.yml logs --tail=100 ingest-watcher | grep -i cognee
+
+# 2. Check embedding server
+docker compose -f deploy/compose/docker-compose.yml exec -T ingest-watcher \
+  curl -s http://embedding-server:8000/v1/models | jq
+
+# 3. Check LiteLLM logs
+docker compose -f deploy/compose/docker-compose.yml logs --tail=100 litellm | grep -i error
+```
+
+**Common causes:**
+- LiteLLM authentication error: Check `LLM_API_KEY` environment variable
+- Embedding model offline: Restart `embedding-server`
+- Out of memory: Reduce batch size in `ingest_watcher.py`
+
+### Cancelled job won't restart
+```bash
+# 1. Remove cancel signal
+docker compose -f deploy/compose/docker-compose.yml exec -T ingest-watcher \
+  rm /app/uploads/.status/<filename>.cancel
+
+# 2. Mark for resume
+docker compose -f deploy/compose/docker-compose.yml exec -T ingest-watcher \
+  sh -c 'echo "{\"status\": \"pending_resume\"}" > /app/uploads/.status/<filename>.status.json'
+
+# 3. Restart watcher
+docker compose -f deploy/compose/docker-compose.yml restart ingest-watcher
+```
+
+## Performance Baselines
+
+| Document Type | Pages | Docling Duration | Cognee Duration | Total |
+|---|---|---|---|---|
+| Simple text PDF | 10 | ~10s | ~30s | ~40s |
+| Complex layout PDF | 50 | ~2min | ~2min | ~4min |
+| Scanned PDF (OCR) | 100 | ~10min | ~5min | ~15min |
+| Large document | 500+ | 30min+ | 10min | 40min+ |
+
+**Tuning:**
+- Increase `DOCLING_HEARTBEAT_INTERVAL` in docker-compose.yml to reduce status writes
+- Reduce embedding batch size (36→10 recommended for stability)
+- Increase LiteLLM timeouts for large documents
+
+## Architecture
+
+```
+┌─────────────┐
+│  Open WebUI │  (Upload: POST /api/v1/files/?process=true)
+└──────┬──────┘
+       │
+       v
+┌──────────────────┐
+│ Upload Directory │  (/app/uploads/*.pdf)
+│  /app/uploads/   │
+└──────┬───────────┘
+       │
+       v
+┌─────────────────────────────────────┐
+│  Ingest Watcher (services/...py)    │
+│  - Monitors /uploads directory      │
+│  - Scans for interrupted jobs       │
+│  - Writes status every 5-30 seconds │
+└──────┬──────────────────────────────┘
+       │
+       ├─> Docling ────> [Worker metrics via /proc]
+       │
+       ├─> Cognee.add() ─> [Async heartbeat]
+       │
+       └─> Cognee.cognify() ─> [Async heartbeat]
+       │
+       v
+┌──────────────────────┐
+│ Status Directory     │
+│ /app/uploads/.status│  (JSON status files)
+└──────┬───────────────┘
+       │
+       v
+┌──────────────────────────────────────┐
+│ Ingest Status API (Flask)            │
+│ - Reads status files                 │
+│ - Enriches with derived fields       │
+│ - Returns via HTTP (CORS enabled)    │
+└──────────────────────────────────────┘
+```
+
+## Configuration
+
+### Available Environment Variables
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `UPLOAD_DIR` | `/app/uploads` | Where to scan for files |
+| `DOCLING_URL` | `http://docling:5001` | Docling server endpoint |
+| `DOCLING_HEARTBEAT_INTERVAL` | `5` | Heartbeat frequency (seconds) |
+| `INGEST_STATUS_STALE_SECONDS` | `30` | Threshold for `is_stale=true` |
+| `DEFAULT_INGEST_USER` | `anonymous` | Fallback user ID |
+| `ORG_DATASET_NAME` | `org_shared` | Shared knowledge graph dataset |
+
+Set in `deploy/compose/docker-compose.yml` under `ingest-watcher` and `ingest-status-api` services.
+
+## Related Documentation
+
+- [Document Upload & RAG](../deploy/Open_WebUI_RAG_Setup.md)
+- [Cognee Integration](../../4_explanation/Cognee_Integration_Strategy.md)
+- [LLM Inference Stack](../../3_reference/LLM_Inference_Stack_Guide.md)
