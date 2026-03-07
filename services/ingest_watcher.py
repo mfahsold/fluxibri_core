@@ -25,11 +25,41 @@ logger = logging.getLogger("ingest_watcher")
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
 STATUS_DIR = UPLOAD_DIR / ".status"
 DOCLING_URL = os.environ.get("DOCLING_URL", "http://docling:5000")
-COGNEE_API_URL = os.environ.get("COGNEE_API_URL", "http://cognee-mcp:8000")
 POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 5))
+DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
+ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
 
 # Supported formats
 SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
+
+
+def resolve_owner(filename: str) -> str:
+    """Resolve the uploading user from a .owner sidecar file or filename pattern.
+
+    Lookup order:
+    1. .status/{filename}.owner  (written by upload API with user context)
+    2. UUID prefix in filename   (OpenWebUI pattern: {user_uuid}_{original})
+    3. DEFAULT_USER_ID fallback
+    """
+    owner_file = STATUS_DIR / f"{filename}.owner"
+    if owner_file.exists():
+        uid = owner_file.read_text().strip()
+        if uid:
+            return uid
+
+    # OpenWebUI names files as UUID_original.ext
+    if "_" in filename:
+        prefix = filename.split("_", 1)[0]
+        # UUIDs are 36 chars (with dashes) or 32 chars (without)
+        if len(prefix) in (32, 36):
+            return prefix
+
+    return DEFAULT_USER_ID
+
+
+def dataset_for_user(user_id: str) -> str:
+    """Return the personal dataset name for a user."""
+    return f"user_{user_id}"
 
 
 class CancelledByUserError(Exception):
@@ -167,9 +197,11 @@ def remove_cancel_signal(filename):
 
 async def process_file(file_path: Path):
     filename = file_path.name
+    owner = resolve_owner(filename)
+    user_dataset = dataset_for_user(owner)
     start_time = time.time()
-    logger.info(f"🚀 Starting pipeline for: {filename}")
-    write_status(filename, "processing", percentage=5, details={"stage": "init"})
+    logger.info(f"Starting pipeline for: {filename} (owner={owner}, dataset={user_dataset})")
+    write_status(filename, "processing", percentage=5, details={"stage": "init", "owner": owner, "dataset": user_dataset})
 
     text_content = ""
     try:
@@ -220,7 +252,7 @@ async def process_file(file_path: Path):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
 
             import cognee
-            await cognee.add(text_content, dataset_name="main_dataset")
+            await cognee.add(text_content, dataset_name=user_dataset)
             
             logger.info("🔀 Cognifying (Graph Building)...")
             write_status(filename, "processing", percentage=75, details={"stage": "cognifying"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")

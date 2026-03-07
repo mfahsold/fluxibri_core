@@ -82,13 +82,6 @@ This cluster uses **Cognee** to maintain persistent knowledge across projects. P
 - **FOR CONTENT FETCHING**: ONLY use `mcp__fluxibri-fetch__fetch`.
 - **BASH LIMITS**: Never use `curl`, `wget` or `ping` in Bash.
 
-
-### External Data & Search Rules
-
-- **FOR WEB SEARCH**: ONLY use `mcp__fluxibri-searxng__web_search`. The built-in `WebSearch` is disabled.
-- **FOR CONTENT FETCHING**: ONLY use `mcp__fluxibri-fetch__fetch`.
-- **BASH LIMITS**: Never use `curl`, `wget` or `ping` in Bash.
-
 ### File Protocol
 
 - **READ BEFORE WRITE**: Always read a file before modifying it.

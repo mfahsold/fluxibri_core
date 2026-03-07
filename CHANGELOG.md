@@ -37,7 +37,18 @@ All notable changes to this project will be documented in this file.
   - `deploy/compose/docker-compose.yml` bindet `loader.js/custom.css` jetzt aus `deploy/k3s/apps/open-webui/`
   - Vermeidet weitere Pfad-Doppelpflege zwischen lokalem Modus und Cluster-Modus
 
+- **✅ Cognee Proxy Phase 2a: Hybrid Query Routing für `/search`**
+  - `services/cognee_mcp_user_proxy.py` unterstützt jetzt `scope=personal|org|hybrid` (Default: `hybrid`)
+  - Bei `hybrid` werden zwei Upstream-Queries ausgeführt (`user_{id}` + `org_shared`) und die Ergebnisse zusammengeführt
+  - `scope` wird als Query-Parameter intern konsumiert und nicht an den Upstream weitergereicht
+
 ### Fixed
+
+- **Ingest-Pipeline Fehlermodus transparent dokumentiert (lokal Compose, 2026-03-07)**
+  - Upload- und Statuspfad funktioniert: `open-webui` verarbeitet Uploads (`/api/v1/files/?process=true`) und `ingest-status-api` liefert fortlaufend `GET /api/ingest/status` mit `200`.
+  - Ingest kann dennoch fehlschlagen durch nachgelagerten Cognee/LLM-Pfad (`litellm.AuthenticationError: Incorrect API key provided`).
+  - Parallel beobachteter Endpoint-Mismatch: `cognee-mcp` erhält `POST /v1/embeddings` und `POST /embeddings` mit `404`, was auf eine fehlerhafte Embedding-Routenverwendung im Ingest-Pfad hindeutet.
+
 - **OpenWebUI RAG Embedding-Fehlerpfad mitigiert**: `RAG_OPENAI_API_BASE_URL` lokal auf `http://embedding-server:8000/v1` umgestellt, damit Embeddings den instabilen LiteLLM-Proxy-Pfad umgehen. Verhindert `429/404 -> embeddings generated 0/Y -> list index out of range`.
 - **Embedding Batch Stabilität**: LiteLLM disconnect bei großen Dokumenten (>100 Seiten) behoben durch Reduktion der Batch-Größe (36→10), erhöhte Retries (2→5) und erweiterte Timeouts (10s→300s). Embedding-Success-Rate jetzt >95%.
 - LiteLLM Router-Konfiguration: Timeout auf 300s erhöht, Retries auf 5 erhöht, Backoff auf 5s erhöht (vorher: 10s/2/3s).

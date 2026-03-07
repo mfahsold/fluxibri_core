@@ -205,7 +205,7 @@ Should return a number > 0.
 
 - **SearXNG Documentation**: https://docs.searxng.org/
 - **MCP Protocol**: https://modelcontextprotocol.io/
-- **Fluxibri Architecture**: [SYSTEM_OVERVIEW.md](../../SYSTEM_OVERVIEW.md)
+- **Fluxibri Architecture**: [ARCHITECTURE.md](../../../ARCHITECTURE.md)
 - **Engine Configuration**: `deploy/compose/searxng-settings.yml`
 
 ## 🚀 Next Steps

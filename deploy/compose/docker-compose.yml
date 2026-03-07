@@ -332,15 +332,15 @@ services:
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
-      - LLM_MODEL=openai/gpt-4o-mini
+      - LLM_MODEL=eco
       - LLM_MAX_TOKENS=16384
       - STRUCTURED_OUTPUT_FRAMEWORK=instructor  # LiteLLM-native structured extraction
       
-      # 🔢 Embedding Configuration (via LiteLLM local proxy)
+      # 🔢 Embedding Configuration (direct embedding-server for local stability)
       - EMBEDDING_PROVIDER=openai
-      - EMBEDDING_MODEL=openai/text-embedding-3-large
-      - EMBEDDING_ENDPOINT=http://litellm:4000/v1
-      - EMBEDDING_DIMENSIONS=3072
+      - EMBEDDING_MODEL=text-embedding-3-small
+      - EMBEDDING_ENDPOINT=http://embedding-server:8000/v1
+      - EMBEDDING_DIMENSIONS=1024
       - EMBEDDING_MAX_TOKENS=8191
       # Reduced from 36 to prevent LiteLLM disconnect on large documents
       - EMBEDDING_BATCH_SIZE=10
@@ -384,6 +384,7 @@ services:
       - FORWARD_AUTHORIZATION=true
       - DEFAULT_USER_ID=anonymous
       - PROXY_TIMEOUT_SECONDS=120
+      - ORG_DATASET_NAME=org_shared
     ports:
       - "8010:8010"
     networks:
@@ -450,15 +451,17 @@ services:
     environment:
       - UPLOAD_DIR=/app/uploads
       - DOCLING_URL=http://docling:5001
-      - COGNEE_API_URL=http://cognee-mcp:8000
-      # Pass Cognee config to the watcher SDK
+      - ORG_DATASET_NAME=org_shared
+      - DEFAULT_INGEST_USER=anonymous
+      # Pass Cognee SDK config to the watcher (local LiteLLM routing)
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
-      - LLM_MODEL=openai/gpt-4o-mini
+      - LLM_MODEL=eco
       - EMBEDDING_PROVIDER=openai
-      - EMBEDDING_MODEL=openai/text-embedding-3-large
-      - EMBEDDING_ENDPOINT=http://litellm:4000/v1
+      - EMBEDDING_MODEL=text-embedding-3-small
+      - EMBEDDING_ENDPOINT=http://embedding-server:8000/v1
+      - EMBEDDING_DIMENSIONS=1024
       - DB_PROVIDER=sqlite
       - DB_PATH=/.cognee_data/cognee.db
       - VECTOR_DB_PROVIDER=lancedb
@@ -471,8 +474,8 @@ services:
       - uploads-data:/app/uploads
       - cognee-data:/.cognee_data
     working_dir: /app
-    # entrypoint.sh in cognee-mcp image might interfere, we override
-    entrypoint: ["sh", "-c", "pip install requests && python3 /app/watcher.py"]
+    # entrypoint.sh in cognee-mcp image might interfere; run watcher with bundled Cognee venv
+    entrypoint: ["sh", "-c", "/app/.venv/bin/python /app/watcher.py"]
     networks:
       - fluxibri-local
     depends_on:

@@ -1,7 +1,7 @@
 ---
 title: "Documentation Sources of Truth"
 summary: "Canonical map of documentation for the Fluxibri project."
-updated: 2026-03-05
+updated: 2026-03-07
 ---
 
 ## 🗺️ Project Navigation
@@ -12,7 +12,7 @@ updated: 2026-03-05
 | **Architecture** | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | **Developer Onboarding** | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
 | **Runtime Support** | [docs/3_reference/Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
-| **Runtime Narrative Owner** | [SYSTEM_OVERVIEW.md](../../SYSTEM_OVERVIEW.md) |
+| **Runtime Narrative Owner** | [docs/3_reference/Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
 | **Cluster State (IPs, Nodes)** | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
 | **Global Config (Registry, Tiers)** | [deploy/k3s/config-global.yaml](../../deploy/k3s/config-global.yaml) |
 | **Service Endpoints** | [docs/3_reference/Service_Endpoints.md](../3_reference/Service_Endpoints.md) |
@@ -46,7 +46,7 @@ updated: 2026-03-05
 - Active documentation must not require GitHub Actions workflows; prefer local-first validation and optional cluster-native pipeline references.
 
 **Ownership & Maintenance (Canonical Paths):**
-- **Runtime Narrative:** Owned by `SYSTEM_OVERVIEW.md` + `Supported_Runtimes.md`. Single version across all deployment guides.
+- **Runtime Narrative:** Owned by `Supported_Runtimes.md` + `ARCHITECTURE.md`. Single version across all deployment guides.
 - **LLM Stack:** Owned by `LLM_Inference_Stack_Guide.md`. Architectural changes require updates in this file + AGENTS.md.
 - **Deployment Commands:** Owned by `CANONICAL_DEPLOYMENT.md` + `Commands.md`. CLI syntax changes in both files.
 - **No Duplication:** Use cross-references, not copies. Do not cite archive documents from active paths—point to active canonical instead.
