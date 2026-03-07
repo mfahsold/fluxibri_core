@@ -67,6 +67,34 @@ def get_file_status(filename):
         logger.error(f"❌ Error reading status for {filename}: {e}")
         abort(500, description="Error reading status file")
 
+@app.route('/api/ingest/cancel/<filename>', methods=['POST'])
+def cancel_ingest(filename):
+    """Signals cancellation for a specific file."""
+    logger.info(f"🛑 Received cancellation request for: {filename}")
+    status_file = STATUS_DIR / f"{filename}.status.json"
+    cancel_file = STATUS_DIR / f"{filename}.cancel"
+    
+    # Create a sentinel file for the watcher instance
+    try:
+        cancel_file.touch()
+        if status_file.exists():
+            with open(status_file, 'r+') as f:
+                data = json.load(f)
+                data["status"] = "cancelling"
+                data["updated_at"] = datetime.now().isoformat()
+                if "history" not in data: data["history"] = []
+                data["history"].append({
+                    "timestamp": datetime.now().isoformat(),
+                    "message": "Abbruch angefordert durch Benutzer."
+                })
+                f.seek(0)
+                json.dump(data, f, indent=2)
+                f.truncate()
+        return jsonify({"status": "cancelling_signaled", "filename": filename})
+    except Exception as e:
+        logger.error(f"❌ Error signaling cancellation for {filename}: {e}")
+        abort(500, description=str(e))
+
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 8090))
     logger.info(f"🚀 Ingest Status API starting on port {port}")

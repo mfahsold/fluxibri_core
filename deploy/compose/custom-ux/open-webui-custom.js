@@ -1,6 +1,6 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1
+ * Version: v1.2 (SOTA 2026 Expert Mode)
  * Features:
  *   - Welcome modal + interactive tour (first-time users)
  *   - Document processing toast notifications (file upload feedback)
@@ -15,7 +15,7 @@
         clearLoops++;
         if (clearLoops > 20) clearInterval(clearWarningIntervalId);
     }, 100);
-    console.log('[Fluxibri] Console cleared. Loading Custom UX...');
+    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.2...');
 
     const TOUR_KEY = 'fluxibri_tour_v1';
 
@@ -65,6 +65,21 @@
             }, duration);
         }
         return toast;
+    };
+
+    const cancelIngestion = async (filename) => {
+        try {
+            const host = window.location.hostname || 'localhost';
+            logDebug(`🛑 Requesting cancellation for: ${filename}`);
+            const res = await fetch(`http://${host}:8090/api/ingest/cancel/${encodeURIComponent(filename)}`, {
+                method: 'POST'
+            });
+            if (res.ok) {
+                showToast(`Abbruch für <b>${filename}</b> angefordert...`, 'info', 3000);
+            }
+        } catch (err) {
+            logDebug("Cancellation error", err);
+        }
     };
 
     // =========================================================
@@ -121,11 +136,22 @@
                                          <small style="opacity:0.6">${percentage}%</small>
                                      </div>
                                      ${latestLog ? `<small style="font-size:10px;opacity:0.6;font-style:italic;line-height:1.2;">↳ ${latestLog}</small>` : ''}
+                                     <div style="margin-top:4px; text-align:right;">
+                                         <a href="#" class="fluxibri-cancel-link" data-filename="${filename}" style="font-size:10px; color:#ffb3b3; text-decoration:underline;">Abbrechen</a>
+                                     </div>
                                  </div>`;
                     
                     if (!toast) {
                         toast = showToast(msg, 'loading', 0);
                         activeToasts.set(filename, toast);
+                        
+                        // Add click listener for cancellation
+                        toast.addEventListener('click', (e) => {
+                            if (e.target.classList.contains('fluxibri-cancel-link')) {
+                                e.preventDefault();
+                                cancelIngestion(e.target.dataset.filename);
+                            }
+                        });
                     } else {
                         // Update existing toast text safely
                         const textSpan = toast.querySelector('.fluxibri-toast-text');
@@ -176,7 +202,7 @@
         const videoUrl = (typeof staticUrl === 'string' && staticUrl.trim() !== '') ? staticUrl : fallbackUrl;
 
         modal.innerHTML = `
-            <div class="fluxibri-cognee-badge">SOTA 2026</div>
+            <div class="fluxibri-cognee-badge">SOTA 2026 v1.2</div>
             <h2>Willkommen bei Fluxibri AI</h2>
             <p>Dein sicherer, lokaler KI-Assistent für intelligentes Wissensmanagement.<br>Privates RAG, Knowledge Graphs und Web-Suche in einer Hand.</p>
             <div class="fluxibri-video-container" id="fluxibri-video-wrapper">
@@ -353,7 +379,7 @@
         link.id = 'fluxibri-custom-css';
         link.rel = 'stylesheet';
         link.type = 'text/css';
-        link.href = '/static/custom.css';
+        link.href = '/static/custom.css?v=1.2';
         document.head.appendChild(link);
         logDebug("Injected custom CSS link");
     };

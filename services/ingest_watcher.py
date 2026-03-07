@@ -70,6 +70,20 @@ def write_status(filename, status, percentage=0, error=None, details=None, log_e
     except Exception as e:
         logger.error(f"Failed to write status for {filename}: {e}")
 
+async def is_cancelled(filename):
+    """Checks if a cancellation request exists for the file."""
+    cancel_file = STATUS_DIR / f"{filename}.cancel"
+    if cancel_file.exists():
+        logger.info(f"🛑 Cancellation signal detected for {filename}")
+        return True
+    return False
+
+def remove_cancel_signal(filename):
+    """Cleanup the cancel sentinel file."""
+    cancel_file = STATUS_DIR / f"{filename}.cancel"
+    if cancel_file.exists():
+        cancel_file.unlink()
+
 async def process_file(file_path: Path):
     filename = file_path.name
     start_time = time.time()
@@ -102,6 +116,12 @@ async def process_file(file_path: Path):
             text_content = file_path.read_text(errors='ignore')
             logger.info(f"✅ Read {len(text_content)} chars")
 
+        if await is_cancelled(filename):
+            logger.info(f"🛑 Aborting {filename} after parsing due to cancellation.")
+            write_status(filename, "failed", error="Abgebrochen durch Benutzer", log_entry="Vorgang nach Parsing abgebrochen.")
+            remove_cancel_signal(filename)
+            return
+
         if not text_content or len(text_content.strip()) < 10:
             raise Exception("No usable text extracted")
 
@@ -128,6 +148,8 @@ async def process_file(file_path: Path):
             success = False
             error_msg = f"Cognee Error: {str(e_cog)}"
 
+        remove_cancel_signal(filename)
+
         if success:
             dur = time.time() - start_time
             logger.info(f"🏁 {filename} processed in {dur:.2f}s.")
@@ -140,6 +162,7 @@ async def process_file(file_path: Path):
             raise Exception(error_msg)
 
     except Exception as e:
+        remove_cancel_signal(filename)
         dur = time.time() - start_time
         logger.error(f"❌ Error processing {filename} after {dur:.2f}s: {e}")
         write_status(filename, "failed", error=str(e), details={"total_duration": dur})
