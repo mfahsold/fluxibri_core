@@ -22,6 +22,21 @@ All notable changes to this project will be documented in this file.
   - Dokumentiert Abschlussstatus für Expert Mode v1.3
   - Enthält zusammenfassenden Bericht zur Hybrid Customization Strategy
 
+### Removed
+
+- **✅ Code Cleanup: Deprecated Funktionen entfernt (Commit 2026-03-07)**
+  - `pkg/config/config.go`: Entfernt 8 deprecated LocalAI/Ollama Funktionen (LocalAIURL, LocalAIModel, LocalAITimeout, LocalAIEnabled, OllamaURL, OllamaModel, OllamaTimeout, OllamaEnabled)
+  - Diese Funktionen waren seit Migration zu llama.cpp (2026-01-26) deprecated und returnierten nur noch leere Werte/false
+  - Reduziert Code-Komplexität und eliminiert tote Code-Pfade
+  
+- **✅ Deployment Cleanup: Obsolete Manifests entfernt**
+  - `deploy/k3s/overlays/dev/patches/image-patch.yaml` (deprecated, ersetzt durch kustomize images transformer)
+  - `deploy/k3s/core/monitoring/provisioning/datasources/loki-audit.config.yaml` (deprecated, verschoben)
+  
+- **✅ Documentation Cleanup: Obsolete Archive-Pointer entfernt**
+  - `docs/7_archive/DEPLOYMENT_STATUS_LOCAL_COMPOSE.md` (nur Pointer auf datierte Version)
+  - `docs/7_archive/DEPLOYMENT_SUMMARY_2026-03-05.md` (konsolidiert in ARCHITECTURE_STATUS)
+
 ### Changed
 
 - **✅ mkdocs.yml Navigation bereinigt (Commit 127f75782)**

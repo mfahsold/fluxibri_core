@@ -2163,32 +2163,6 @@ func ValidateEmbeddingConfig() error {
 	return nil
 }
 
-// LocalAI Backend Configuration Getters (added 2025-10-21, LocalAI integration)
-
-// LocalAIURL returns the LocalAI service base URL.
-// Deprecated: LocalAI support removed. Returns empty string.
-func LocalAIURL() string {
-	return ""
-}
-
-// LocalAIModel returns the LocalAI model name to use for generation.
-// Deprecated: LocalAI support removed. Returns empty string.
-func LocalAIModel() string {
-	return ""
-}
-
-// LocalAITimeout returns the LocalAI request timeout duration.
-// Deprecated: LocalAI support removed. Returns 0.
-func LocalAITimeout() time.Duration {
-	return 0
-}
-
-// LocalAIEnabled returns whether LocalAI backend is enabled.
-// Deprecated: LocalAI support removed. Returns false.
-func LocalAIEnabled() bool {
-	return false
-}
-
 // LLMDEnabled reports whether llm-d Gateway integration is active.
 // Default: false
 func LLMDEnabled() bool {
@@ -2255,32 +2229,6 @@ func LLMDEmbeddingBatchTimeout() time.Duration {
 		timeoutMS = 50
 	}
 	return time.Duration(timeoutMS) * time.Millisecond
-}
-
-// Ollama Backend Configuration Getters (added 2025-10-21, backend abstraction)
-
-// OllamaURL returns the Ollama service base URL.
-// Deprecated: Ollama support removed. Returns empty string.
-func OllamaURL() string {
-	return ""
-}
-
-// OllamaModel returns the Ollama model name to use for generation.
-// Deprecated: Ollama support removed. Returns empty string.
-func OllamaModel() string {
-	return ""
-}
-
-// OllamaTimeout returns the Ollama request timeout duration.
-// Deprecated: Ollama support removed. Returns 0.
-func OllamaTimeout() time.Duration {
-	return 0
-}
-
-// OllamaEnabled returns whether Ollama backend is enabled.
-// Deprecated: Ollama support removed. Returns false.
-func OllamaEnabled() bool {
-	return false
 }
 
 // Worker Backend Routing Getters (added 2025-10-21, intelligent routing)
