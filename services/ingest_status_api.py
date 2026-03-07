@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 from flask import Flask, jsonify, abort
 from flask_cors import CORS
-from datetime import datetime
+from datetime import datetime, timezone
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
@@ -17,10 +17,49 @@ CORS(app)  # Enable CORS for OpenWebUI access
 # Configuration
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
 STATUS_DIR = UPLOAD_DIR / ".status"
+STATUS_STALE_SECONDS = int(os.environ.get("INGEST_STATUS_STALE_SECONDS", 30))
+
+
+def _to_datetime(value):
+    """Parse ISO-8601 string into datetime (best effort)."""
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        normalized = value.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def _with_live_fields(data):
+    """Enrich raw status with derived, enduser-friendly live fields."""
+    enriched = dict(data)
+    now = datetime.now(timezone.utc)
+    updated_dt = _to_datetime(enriched.get("updated_at"))
+    age_seconds = None
+    if updated_dt:
+        age_seconds = max(0.0, (now - updated_dt).total_seconds())
+
+    details = enriched.get("details") or {}
+    stage = details.get("stage")
+    substage = details.get("substage")
+    status_value = enriched.get("status")
+
+    enriched['status_age_s'] = round(age_seconds, 1) if age_seconds is not None else None
+    enriched['is_live'] = bool(status_value in {'processing', 'cancelling', 'pending_resume'} and age_seconds is not None and age_seconds <= STATUS_STALE_SECONDS)
+    enriched['is_stale'] = bool(status_value in {'processing', 'cancelling', 'pending_resume'} and age_seconds is not None and age_seconds > STATUS_STALE_SECONDS)
+    enriched['current_step'] = substage or stage or 'unknown'
+    enriched['is_resuming'] = bool(status_value == 'pending_resume')
+
+    return enriched
+
 
 @app.route('/health', methods=['GET'])
 def health():
-    return jsonify({"status": "healthy", "status_dir": str(STATUS_DIR)})
+    return jsonify({"status": "healthy", "status_dir": str(STATUS_DIR), "stale_after_s": STATUS_STALE_SECONDS})
 
 @app.route('/api/ingest/status', methods=['GET'])
 def get_all_status():
@@ -37,7 +76,7 @@ def get_all_status():
         try:
             with open(sf, 'r') as f:
                 data = json.load(f)
-                files_status.append(data)
+                files_status.append(_with_live_fields(data))
         except Exception as e:
             logger.error(f"❌ Failed to read status file {sf}: {e}")
             
@@ -62,8 +101,9 @@ def get_file_status(filename):
     try:
         with open(status_file, 'r') as f:
             data = json.load(f)
+            enriched = _with_live_fields(data)
             logger.info(f"✅ Returning status for {filename}: {data.get('status')}")
-            return jsonify(data)
+            return jsonify(enriched)
     except Exception as e:
         logger.error(f"❌ Error reading status for {filename}: {e}")
         abort(500, description="Error reading status file")

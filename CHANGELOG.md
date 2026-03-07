@@ -94,6 +94,17 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **✅ Ingest Job Recovery auf Watcher-Restart (Compose)**
+  - `services/ingest_watcher.py`: Neue Funktion `resume_interrupted_files()` scannt beim Start nach incomplete Jobs (`processing`/`cancelling`-Status)
+  - Unterbrochene Jobs werden entweder wiederhergestellt (Datei wird zurück in Upload-Dir verschoben) oder als `orphaned` markiert
+  - Loop erkennt `pending_resume` Status und verarbeitet Job neu statt zu warten auf neue Uploads
+  - Status-API: neues Feld `is_resuming` für Enduser-Transparenz
+
+- **✅ Ingest-Status jetzt live-transparenter während Docling-Parsing (Compose)**
+  - `services/ingest_watcher.py`: Heartbeat-Updates während blockierendem Docling-Call (`parsing_elapsed_s`, Worker-PID, CPU/RAM-State aus `/proc`, `substage`)
+  - `services/ingest_status_api.py`: Antwort wird um abgeleitete Enduser-Felder ergänzt (`status_age_s`, `is_live`, `is_stale`, `current_step`)
+  - Ergebnis: `processing/parsing` wirkt nicht mehr wie Freeze, sondern zeigt fortlaufend Aktivität und Prozesszustand
+
 - **Ingest-Pipeline Fehlermodus transparent dokumentiert (lokal Compose, 2026-03-07)**
   - Upload- und Statuspfad funktioniert: `open-webui` verarbeitet Uploads (`/api/v1/files/?process=true`) und `ingest-status-api` liefert fortlaufend `GET /api/ingest/status` mit `200`.
   - Ingest kann dennoch fehlschlagen durch nachgelagerten Cognee/LLM-Pfad (`litellm.AuthenticationError: Incorrect API key provided`).

@@ -26,6 +26,7 @@ UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
 STATUS_DIR = UPLOAD_DIR / ".status"
 DOCLING_URL = os.environ.get("DOCLING_URL", "http://docling:5000")
 POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 5))
+DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 5))
 DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
 ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
 
@@ -75,6 +76,37 @@ def is_cancelled_sync(filename):
     return False
 
 
+def _read_process_snapshot(pid):
+    """Return best-effort telemetry for a running process from /proc."""
+    try:
+        stat_parts = Path(f"/proc/{pid}/stat").read_text().split()
+        clock_ticks = os.sysconf(os.sysconf_names["SC_CLK_TCK"])
+        user_ticks = float(stat_parts[13])
+        system_ticks = float(stat_parts[14])
+        cpu_seconds = round((user_ticks + system_ticks) / clock_ticks, 2)
+        process_state = stat_parts[2]
+    except Exception:
+        cpu_seconds = None
+        process_state = None
+
+    rss_mb = None
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    rss_mb = round(int(parts[1]) / 1024.0, 2)
+                break
+    except Exception:
+        rss_mb = None
+
+    return {
+        "docling_worker_cpu_s": cpu_seconds,
+        "docling_worker_rss_mb": rss_mb,
+        "docling_worker_state": process_state,
+    }
+
+
 def _docling_convert_worker(file_path, docling_url, result_queue):
     """Runs Docling conversion in a child process so cancellation can terminate the request wait."""
     started = time.time()
@@ -108,8 +140,8 @@ def _docling_convert_worker(file_path, docling_url, result_queue):
         })
 
 
-def parse_with_docling_interruptible(file_path: Path, filename: str):
-    """Parses with Docling but allows immediate cancellation while waiting for the response."""
+def parse_with_docling_interruptible(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None):
+    """Parses with Docling but allows immediate cancellation and emits wait heartbeats."""
     result_queue = mp.Queue(maxsize=1)
     process = mp.Process(
         target=_docling_convert_worker,
@@ -117,6 +149,10 @@ def parse_with_docling_interruptible(file_path: Path, filename: str):
         daemon=True,
     )
     process.start()
+
+    wait_started = time.time()
+    last_heartbeat = 0.0
+    last_log_entry = 0.0
 
     while True:
         if is_cancelled_sync(filename):
@@ -130,6 +166,28 @@ def parse_with_docling_interruptible(file_path: Path, filename: str):
         except Empty:
             if not process.is_alive() and result_queue.empty():
                 raise Exception("Docling worker exited unexpectedly without result")
+
+            now = time.time()
+            if heartbeat_callback and (now - last_heartbeat) >= DOCLING_HEARTBEAT_INTERVAL:
+                elapsed = now - wait_started
+                progress = min(35, 10 + int(elapsed / 8))
+                heartbeat_details = {
+                    "stage": "parsing",
+                    "substage": "docling_request_inflight",
+                    "parsing_elapsed_s": round(elapsed, 1),
+                    "docling_worker_pid": process.pid,
+                    "docling_worker_alive": process.is_alive(),
+                    "source_file_bytes": file_size_bytes,
+                }
+                heartbeat_details.update(_read_process_snapshot(process.pid))
+
+                log_entry = None
+                if (now - last_log_entry) >= 30:
+                    log_entry = f"Docling verarbeitet Datei seit {int(elapsed)}s..."
+                    last_log_entry = now
+
+                heartbeat_callback(progress, heartbeat_details, log_entry)
+                last_heartbeat = now
 
     process.join(timeout=2)
 
@@ -195,6 +253,43 @@ def remove_cancel_signal(filename):
     if cancel_file.exists():
         cancel_file.unlink()
 
+
+async def await_with_status_heartbeat(filename, coro, stage, substage, percentage, heartbeat_label):
+    """Await an async stage while emitting periodic status updates for transparency."""
+    task = asyncio.create_task(coro)
+    started = time.time()
+    last_log_entry = 0.0
+
+    while True:
+        if is_cancelled_sync(filename):
+            task.cancel()
+            raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), timeout=DOCLING_HEARTBEAT_INTERVAL)
+        except asyncio.TimeoutError:
+            now = time.time()
+            elapsed = now - started
+            log_entry = None
+            if (now - last_log_entry) >= 30:
+                log_entry = f"{heartbeat_label} läuft seit {int(elapsed)}s..."
+                last_log_entry = now
+
+            write_status(
+                filename,
+                "processing",
+                percentage=percentage,
+                details={
+                    "stage": stage,
+                    "substage": substage,
+                    f"{substage}_elapsed_s": round(elapsed, 1),
+                },
+                log_entry=log_entry,
+            )
+        except asyncio.CancelledError:
+            raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+
 async def process_file(file_path: Path):
     filename = file_path.name
     owner = resolve_owner(filename)
@@ -210,22 +305,54 @@ async def process_file(file_path: Path):
 
         # 1. Parsing Stage
         if file_path.suffix.lower() in {'.pdf', '.docx'}:
+            file_size_bytes = file_path.stat().st_size
             logger.info(f"🔍 Parsing: Sending {filename} to Docling at {DOCLING_URL}...")
-            write_status(filename, "processing", percentage=10, details={"stage": "parsing"}, log_entry="Layout-Analyse gestartet (Docling)...")
+            write_status(
+                filename,
+                "processing",
+                percentage=10,
+                details={
+                    "stage": "parsing",
+                    "substage": "docling_request_started",
+                    "source_file_bytes": file_size_bytes,
+                },
+                log_entry="Layout-Analyse gestartet (Docling)...",
+            )
 
-            result, p_dur = parse_with_docling_interruptible(file_path, filename)
+            def on_docling_heartbeat(progress, details, log_entry=None):
+                write_status(filename, "processing", percentage=progress, details=details, log_entry=log_entry)
+
+            result, p_dur = parse_with_docling_interruptible(
+                file_path,
+                filename,
+                file_size_bytes=file_size_bytes,
+                heartbeat_callback=on_docling_heartbeat,
+            )
             if result:
-                write_status(filename, "processing", percentage=40, log_entry=f"Dokumenten-Struktur erfolgreich extrahiert ({p_dur:.1f}s).")
+                pages_raw = result.get("pages")
+                page_count = len(pages_raw) if isinstance(pages_raw, list) else result.get("page_count")
+                write_status(
+                    filename,
+                    "processing",
+                    percentage=40,
+                    details={
+                        "stage": "parsing",
+                        "substage": "docling_response_received",
+                        "parse_duration_s": round(p_dur, 2),
+                        "detected_pages": page_count,
+                    },
+                    log_entry=f"Dokumenten-Struktur erfolgreich extrahiert ({p_dur:.1f}s).",
+                )
                 text_content = result.get("content") or result.get("text") or ""
                 if not text_content and "document" in result:
                     text_content = str(result["document"])
                 logger.info(f"✅ Parsed {filename} in {p_dur:.2f}s ({len(text_content)} chars)")
-                
+
                 # Content Peek after parsing
                 if text_content:
                     clean_peek = " ".join(text_content[:200].split())
                     snippet = clean_peek[:80] + "..." if len(clean_peek) > 80 else clean_peek
-                    write_status(filename, "processing", percentage=45, log_entry="Text analysiert, bereite Vektorisierung vor...", snippet=snippet)
+                    write_status(filename, "processing", percentage=45, details={"extracted_chars": len(text_content)}, log_entry="Text analysiert, bereite Vektorisierung vor...", snippet=snippet)
         else:
             logger.info(f"📄 Reading {filename} as plain text...")
             text_content = file_path.read_text(errors='ignore')
@@ -252,15 +379,29 @@ async def process_file(file_path: Path):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
 
             import cognee
-            await cognee.add(text_content, dataset_name=user_dataset)
-            
+            await await_with_status_heartbeat(
+                filename,
+                cognee.add(text_content, dataset_name=user_dataset),
+                stage="ingesting",
+                substage="cognee_add_inflight",
+                percentage=60,
+                heartbeat_label="Vektorisierung",
+            )
+
             logger.info("🔀 Cognifying (Graph Building)...")
-            write_status(filename, "processing", percentage=75, details={"stage": "cognifying"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
+            write_status(filename, "processing", percentage=75, details={"stage": "cognifying", "substage": "cognify_started"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
 
             if is_cancelled_sync(filename):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
-            
-            await cognee.cognify()
+
+            await await_with_status_heartbeat(
+                filename,
+                cognee.cognify(),
+                stage="cognifying",
+                substage="cognee_cognify_inflight",
+                percentage=85,
+                heartbeat_label="Knowledge-Graph-Mapping",
+            )
             i_dur = time.time() - i_start
             logger.info(f"✨ Ingested to Cognee in {i_dur:.2f}s")
             # Final peek before completion
@@ -309,22 +450,97 @@ async def process_file(file_path: Path):
         if (failed_dir / filename).exists(): (failed_dir / filename).unlink()
         file_path.rename(failed_dir / filename)
 
+
+def resume_interrupted_files():
+    """Scan for unfinished jobs from previous watcher instance and mark them for reprocessing."""
+    if not STATUS_DIR.exists():
+        return []
+
+    resumed = []
+    for status_file in STATUS_DIR.glob("*.status.json"):
+        try:
+            with open(status_file, 'r') as f:
+                data = json.load(f)
+
+            # Only resume jobs that were interrupted mid-processing
+            if data.get("status") in ("processing", "cancelling"):
+                filename = data.get("filename")
+
+                # Search for the file in common locations
+                file_found = False
+                for search_dir in [UPLOAD_DIR, UPLOAD_DIR / "processed", UPLOAD_DIR / "failed"]:
+                    file_path = search_dir / filename
+                    if file_path.exists():
+                        file_found = True
+                        # Move file back to /uploads if it was archived
+                        if search_dir != UPLOAD_DIR:
+                            file_path.rename(UPLOAD_DIR / filename)
+                            logger.info(f"🔄 Restored {filename} from {search_dir.name} for reprocessing")
+
+                        # Reset status to pending for reprocessing, but mark as resumed
+                        data["status"] = "pending_resume"
+                        data["updated_at"] = datetime.now().isoformat()
+                        if "history" not in data:
+                            data["history"] = []
+                        data["history"].append({
+                            "timestamp": datetime.now().isoformat(),
+                            "message": "Watcher-Neustart erkannt; Verarbeitung wird fortgesetzt.",
+                        })
+                        with open(status_file, 'w') as f:
+                            json.dump(data, f, indent=2)
+                        resumed.append(filename)
+                        logger.info(f"✅ Resumed job: {filename}")
+                        break
+
+                if not file_found:
+                    # File disappeared; mark as orphaned
+                    data["status"] = "orphaned"
+                    data["error"] = "Datei nach Watcher-Neustart nicht gefunden"
+                    data["updated_at"] = datetime.now().isoformat()
+                    with open(status_file, 'w') as f:
+                        json.dump(data, f, indent=2)
+                    logger.warning(f"⚠️ Orphaned job (file not found): {filename}")
+
+        except Exception as e:
+            logger.error(f"Error scanning resume candidate {status_file}: {e}")
+
+    if resumed:
+        logger.info(f"🔄 Resumed {len(resumed)} interrupted job(s): {resumed}")
+    return resumed
+
+
 async def main():
     logger.info("👀 Fluxibri Ingest Watcher started.")
     logger.info(f"📁 Watching: {UPLOAD_DIR}")
-    
+
     # Ensure directories
     STATUS_DIR.mkdir(parents=True, exist_ok=True)
     (UPLOAD_DIR / "processed").mkdir(exist_ok=True)
     (UPLOAD_DIR / "failed").mkdir(exist_ok=True)
 
+    # Resume any interrupted jobs from previous watcher instance
+    logger.info("🔄 Checking for interrupted jobs from previous watcher instance...")
+    resumed_files = resume_interrupted_files()
+
     while True:
-        # Look for new files
+        # Look for new files and resume pending jobs
         for item in UPLOAD_DIR.iterdir():
             if item.is_file() and item.suffix.lower() in SUPPORTED_FORMATS:
-                # Check if it's already being processed (has status file)
                 status_file = STATUS_DIR / f"{item.name}.status.json"
+                # Process if no status file exists, or if it's marked as pending_resume
+                should_process = False
                 if not status_file.exists():
+                    should_process = True
+                else:
+                    try:
+                        with open(status_file, 'r') as f:
+                            data = json.load(f)
+                            if data.get("status") == "pending_resume":
+                                should_process = True
+                    except Exception:
+                        pass
+
+                if should_process:
                     await process_file(item)
         
         await asyncio.sleep(POLL_INTERVAL)
