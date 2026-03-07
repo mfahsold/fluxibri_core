@@ -29,34 +29,44 @@ POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 5))
 # Supported formats
 SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
 
-def write_status(filename, status, percentage=0, error=None, details=None):
+def write_status(filename, status, percentage=0, error=None, details=None, log_entry=None):
     """Writes status JSON for the Ingest Status API/Plugin."""
     try:
         STATUS_DIR.mkdir(parents=True, exist_ok=True)
         status_file = STATUS_DIR / f"{filename}.status.json"
         
-        # Merge existing details
-        current_details = {}
-        if status_file.exists():
-            try:
-                with open(status_file, 'r') as f:
-                    current_details = json.load(f).get("details", {})
-            except: pass
-        
-        if details:
-            current_details.update(details)
-
-        status_data = {
+        # Load existing data
+        data = {
             "filename": filename,
             "status": status,
             "percentage": percentage,
             "error": error,
             "updated_at": datetime.now().isoformat(),
-            "details": current_details
+            "details": {},
+            "history": []
         }
+        
+        if status_file.exists():
+            try:
+                with open(status_file, 'r') as f:
+                    old_data = json.load(f)
+                    data["details"] = old_data.get("details", {})
+                    data["history"] = old_data.get("history", [])
+            except: pass
+        
+        if details:
+            data["details"].update(details)
+        
+        if log_entry:
+            data["history"].append({
+                "timestamp": datetime.now().isoformat(),
+                "message": log_entry
+            })
+            # Keep only last 20 entries
+            data["history"] = data["history"][-20:]
+
         with open(status_file, 'w') as f:
-            json.dump(status_data, f, indent=2)
-        logger.debug(f"📝 Status updated: {filename} -> {status} ({percentage}%)")
+            json.dump(data, f, indent=2)
     except Exception as e:
         logger.error(f"Failed to write status for {filename}: {e}")
 
@@ -71,7 +81,7 @@ async def process_file(file_path: Path):
         # 1. Parsing Stage
         if file_path.suffix.lower() in {'.pdf', '.docx'}:
             logger.info(f"🔍 Parsing: Sending {filename} to Docling at {DOCLING_URL}...")
-            write_status(filename, "processing", percentage=10, details={"stage": "parsing"})
+            write_status(filename, "processing", percentage=10, details={"stage": "parsing"}, log_entry="Layout-Analyse gestartet (Docling)...")
             
             p_start = time.time()
             with open(file_path, "rb") as f:
@@ -79,6 +89,7 @@ async def process_file(file_path: Path):
             
             p_dur = time.time() - p_start
             if response.status_code == 200:
+                write_status(filename, "processing", percentage=40, log_entry=f"Dokumenten-Struktur erfolgreich extrahiert ({p_dur:.1f}s).")
                 result = response.json()
                 text_content = result.get("content") or result.get("text") or ""
                 if not text_content and "document" in result:
@@ -98,15 +109,19 @@ async def process_file(file_path: Path):
 
         # 2. Ingestion Stage
         logger.info(f"🧠 Ingesting to Cognee...")
+        write_status(filename, "processing", percentage=55, details={"stage": "ingesting"}, log_entry="Text-Vektorisierung und semantisches Chunking...")
         i_start = time.time()
         try:
             import cognee
             await cognee.add(text_content, dataset_name="main_dataset")
+            
             logger.info("🔀 Cognifying (Graph Building)...")
-            write_status(filename, "processing", percentage=75, details={"stage": "cognifying"})
+            write_status(filename, "processing", percentage=75, details={"stage": "cognifying"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
+            
             await cognee.cognify()
             i_dur = time.time() - i_start
             logger.info(f"✨ Ingested to Cognee in {i_dur:.2f}s")
+            write_status(filename, "processing", percentage=95, log_entry="Gedächtnis-Integration abgeschlossen.")
             success = True
         except Exception as e_cog:
             logger.error(f"💥 Cognee SDK Error: {e_cog}")
