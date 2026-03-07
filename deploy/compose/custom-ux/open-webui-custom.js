@@ -170,12 +170,14 @@
         const videoUrl = (typeof staticUrl === 'string' && staticUrl.trim() !== '') ? staticUrl : fallbackUrl;
 
         modal.innerHTML = `
+            <div class="fluxibri-cognee-badge">SOTA 2026</div>
             <h2>Willkommen bei Fluxibri AI</h2>
-            <p>Dein sicherer, lokaler KI-Assistent mit privatem RAG und Web-Suche.</p>
-            <div class="fluxibri-video-container">
-                <!-- Video only if reachable -->
+            <p>Dein sicherer, lokaler KI-Assistent für intelligentes Wissensmanagement.<br>Privates RAG, Knowledge Graphs und Web-Suche in einer Hand.</p>
+            <div class="fluxibri-video-container" id="fluxibri-video-wrapper">
                 <video id="fluxibri-welcome-video" src="${videoUrl}" controls autoplay muted loop playsinline style="display:none"></video>
-                <div id="fluxibri-video-placeholder" style="padding:40px; background:#111; color:#444; font-size:12px;">Video-Vorschau wird geladen...</div>
+                <div id="fluxibri-video-placeholder" style="padding:60px; background:linear-gradient(135deg, #111 0%, #1a1a1a 100%); color:#666; font-size:14px; display:flex; align-items:center; justify-content:center; text-align:center;">
+                    🎥 Fluxibri AI bereit.<br>Lerne dein neues Gedächtnis kennen.
+                </div>
             </div>
             <div class="fluxibri-button-row">
                 <button class="fluxibri-btn fluxibri-btn-secondary" id="fluxibri-skip-tour">Überspringen</button>
@@ -225,25 +227,25 @@
     // =========================================================
     const tourSteps = [
         {
-            selector: 'textarea',
+            selector: '#chat-input',
             title: 'Hier spricht die KI',
             text: 'Tippe deine Frage hier ein. Ich kann das Internet durchsuchen und Dokumente analysieren.',
             position: 'top'
         },
         {
-            selector: 'div.flex.items-center.justify-between.w-full.px-2.py-2, header',
+            selector: '#model-selector-0-button, #model-selector-button, header button:first-of-type',
             title: 'KI-Modell Wählen',
             text: 'Über dieses Menü kannst du zwischen schnellen lokalen (Eco) Modellen oder hochkomplexen Modellen wechseln.',
             position: 'bottom'
         },
         {
-            selector: 'div.flex.flex-col.h-full.w-64, nav, aside',
+            selector: '#sidebar, nav, aside',
             title: 'Dein Gedächtnis',
             text: 'Fluxibri merkt sich wichtige Informationen (Cognee). Hier findest du deine Chats und hochgeladenen Dokumente.',
             position: 'right'
         },
         {
-            selector: 'button[aria-label="Upload Files"], button:has(svg.w-6)', // Target the upload button area
+            selector: '#input-menu-button, button[aria-label="Upload Files"]', // Target the upload menu button
             title: 'Wissen hinzufügen',
             text: 'Lade Dokumente hier hoch. Sie werden automatisch analysiert und in dein Gedächtnis (Knowledge Graph) aufgenommen.',
             position: 'top'
@@ -266,24 +268,34 @@
         setTimeout(() => renderStep(0), 100);
     };
 
-    const renderStep = (stepIndex) => {
+    const renderStep = (stepIndex, retryCount = 0) => {
         if (stepIndex >= tourSteps.length) { 
             console.log('[Fluxibri] 🏁 Tour reached the end.');
             endTour(); 
             return; 
         }
         const step = tourSteps[stepIndex];
-        console.log(`[Fluxibri] 📍 Rendering Tour Step ${stepIndex + 1}: ${step.title}`);
+        console.log(`[Fluxibri] 📍 Rendering Tour Step ${stepIndex + 1}: ${step.title} (Attempt ${retryCount + 1})`);
+        
         let targetElement = null;
         for (const s of step.selector.split(',').map(s => s.trim())) {
             targetElement = document.querySelector(s);
             if (targetElement) break;
         }
-        if (!targetElement) { renderStep(stepIndex + 1); return; }
+
+        if (!targetElement) { 
+            if (retryCount < 5) { // Try for ~2.5 seconds
+                setTimeout(() => renderStep(stepIndex, retryCount + 1), 500);
+            } else {
+                logDebug(`Selector not found for step ${stepIndex + 1}: ${step.selector}. Skipping.`);
+                renderStep(stepIndex + 1); 
+            }
+            return; 
+        }
 
         currentStep = stepIndex;
         const rect = targetElement.getBoundingClientRect();
-        const padding = 8;
+        const padding = 12; // More padding for premium look
         tourHole.style.cssText = `left:${rect.left - padding}px;top:${rect.top - padding}px;width:${rect.width + padding * 2}px;height:${rect.height + padding * 2}px;`;
 
         tooltip.innerHTML = `
@@ -297,8 +309,11 @@
             </div>
         `;
         positionTooltip(rect, step.position);
-        document.getElementById('fluxibri-tour-next').addEventListener('click', () => renderStep(currentStep + 1));
-        setTimeout(() => tooltip.classList.add('visible'), 50);
+        document.getElementById('fluxibri-tour-next').addEventListener('click', () => {
+            tooltip.classList.remove('visible');
+            setTimeout(() => renderStep(currentStep + 1), 300);
+        });
+        setTimeout(() => tooltip.classList.add('visible'), 100);
     };
 
     const positionTooltip = (rect, pos) => {
