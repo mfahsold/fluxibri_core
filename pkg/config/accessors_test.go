@@ -87,14 +87,12 @@ func TestConfigAccessors(t *testing.T) {
 	// Test feature flag accessors
 	backendSelector := accessors.IsBackendSelectorEnabled()
 	latentReasoning := accessors.IsLatentReasoningEnabled()
-	webResearch := accessors.WebResearchEnabled()
 	voiceWebRTC := accessors.IsVoiceWebRTCEnabled()
 	energyManagement := accessors.IsEnergyManagementEnabled()
 
 	// These should all be boolean values (even if false)
 	assert.IsType(t, false, backendSelector)
 	assert.IsType(t, false, latentReasoning)
-	assert.IsType(t, false, webResearch)
 	assert.IsType(t, false, voiceWebRTC)
 	assert.IsType(t, false, energyManagement)
 

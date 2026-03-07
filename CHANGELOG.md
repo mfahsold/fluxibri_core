@@ -14,6 +14,34 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-08] - Archive Curation & Codebase Cleanup
+
+### Added
+
+- **📋 Technical Backlog:** `docs/ideas/BACKLOG.md`
+  - Extracted valuable concepts from archive analysis (6 ideas with implementation details)
+  - Adaptive Resource Quotas (Issue 3337) - Dynamic K8s quotas based on energy mode
+  - Energy-Aware Orchestration Endpoint - Integrated energy signal processing
+  - Node-Specific Tuning Profiles - Per-hardware optimization strategies
+  - Hybrid Laptop Workflow - Switch between cluster worker and local dev modes
+  - Graceful Shutdown Pattern - Standard lifecycle pattern for gRPC services
+  - Performance Baselines - Historical benchmark data (2026-01-26)
+
+### Removed
+
+- **🗑️ Archive Cleanup: 53 obsolete files deleted (-58%, -66% disk space)**
+  - **Directories:** exo_migration_2026-01-26/, deprecated-2026-01-20/, deprecated-2026-01-26/, deprecated_architecture/, deprecated_dataflows/, claude-consolidation-2026-01-27/, dev_consolidation_2026-01-26/, consolidated_webui_docs_2026-03-06/, mcp-legacy/, warp_core_2026-03-05/, DEPLOY/, CONFIGS/
+  - **Files:** features_obsolete_2026-01-23.md, deprecated_web_research_integration.md, claude-cluster-dissolution*.md, MCP_MEMORY_RECOVERY_PLAN_2026-01-28.md, DEVELOPER_QUICKSTART_duplicate_2026-03-05.md, dev-slim_archived_2026-01-26.md, migration-processes_2026-01-26.md
+  - **Metrics:** 92 → 39 markdown files, 1.5 MB → 512K
+  - **Rationale:** Exo/Ollama/KubeAI replaced by llama.cpp, Claude cluster dissolved (native integration), MCP memory recovery completed (cognee-mcp-user-proxy deployed), dev/webui docs consolidated into main documentation
+
+- **🧹 Code Cleanup: Deprecated WebResearch accessors removed**
+  - `pkg/config/accessors.go`: Removed 7 deprecated WebResearch functions (WebResearchEnabled, WebResearchProviderPriority, WebResearchCacheTTL, WebResearchMaxParallelFetches, WebResearchUserAgent, BraveAPIKey, SearxNGEndpoint)
+  - `pkg/config/validation.go`: Removed validateWebResearchConfig function and validator reference
+  - `pkg/config/accessors_test.go`: Removed WebResearchEnabled test case
+  - **Impact:** -30 lines of dead code, clearer API surface
+  - **Tests:** ✅ All pkg/config tests passing
+
 ## [2026-03-07] - Expert Mode Closure & Hybrid UX DRY Consolidation
 
 ### Added

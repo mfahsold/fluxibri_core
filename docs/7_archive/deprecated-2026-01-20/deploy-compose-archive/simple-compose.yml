@@ -1,7 +1,0 @@
-# Deprecated: use `deploy/compose/docker-compose.yml`
-# This stub remains only to keep legacy documentation references working.
-# Running `docker compose -f simple-compose.yml ...` will effectively load the
-# canonical stack via the main compose file.
-
-include:
-  - docker-compose.yml

@@ -503,35 +503,6 @@ func (ca *ConfigAccessors) StopSequences() []string {
 	return ca.cfg.Models.LLM.StopSequences
 }
 
-// Web Research configuration accessors (Deprecated: handled by MCP)
-func (ca *ConfigAccessors) WebResearchEnabled() bool {
-	return false
-}
-
-func (ca *ConfigAccessors) WebResearchProviderPriority() []string {
-	return nil
-}
-
-func (ca *ConfigAccessors) WebResearchCacheTTL() time.Duration {
-	return 0
-}
-
-func (ca *ConfigAccessors) WebResearchMaxParallelFetches() int {
-	return 0
-}
-
-func (ca *ConfigAccessors) WebResearchUserAgent() string {
-	return ""
-}
-
-func (ca *ConfigAccessors) BraveAPIKey() string {
-	return ""
-}
-
-func (ca *ConfigAccessors) SearxNGEndpoint() string {
-	return ""
-}
-
 // Latent configuration accessors
 func (ca *ConfigAccessors) LatentReasonerEnabled() bool {
 	ca.mu.RLock()

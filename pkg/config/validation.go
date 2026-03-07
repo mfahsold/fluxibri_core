@@ -29,7 +29,6 @@ func ValidateConfiguration(cfg *FluxibriConfig) *ValidationResult {
 		validateRedisConfig,
 		validateWorkerConfig,
 		validateModelConfig,
-		validateWebResearchConfig,
 		validateBackendConfig,
 		validateFeatureConfig,
 		validateCrossFieldConsistency,
@@ -232,11 +231,6 @@ func validateModelConfig(cfg *FluxibriConfig, result *ValidationResult) {
 				"Ensure HF_TOKEN starts with 'hf_'")
 		}
 	}
-}
-
-// validateWebResearchConfig validates web research configuration (Deprecated)
-func validateWebResearchConfig(cfg *FluxibriConfig, result *ValidationResult) {
-	// Deprecated
 }
 
 // validateBackendConfig validates backend configuration
