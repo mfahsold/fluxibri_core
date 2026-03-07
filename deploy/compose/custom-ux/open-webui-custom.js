@@ -108,13 +108,19 @@
                         'cognifying': 'Zusammenhänge analysieren (Graph)'
                     };
                     const stage = stageMap[details?.stage] || details?.stage || 'Verarbeiten';
+                    const history = file.history || [];
+                    const latestLog = history.length > 0 ? history[history.length - 1].message : null;
+                    
                     const msg = `Verarbeite <b>${shortName}</b><br>
                                  <div style="width:100%;max-width:250px;background:rgba(255,255,255,0.1);height:6px;margin-top:8px;border-radius:3px;overflow:hidden;">
                                      <div style="width:${percentage}%;background:#4ade80;height:100%;border-radius:3px;transition:width 0.5s;box-shadow:0 0 10px rgba(74,222,128,0.5);"></div>
                                  </div>
-                                 <div style="display:flex;justify-content:space-between;margin-top:4px;">
-                                     <small style="opacity:0.8">${stage}</small>
-                                     <small style="opacity:0.6">${percentage}%</small>
+                                 <div style="display:flex;justify-content:space-between;margin-top:4px;flex-direction:column;gap:2px;">
+                                     <div style="display:flex;justify-content:space-between;width:100%;">
+                                         <small style="opacity:0.8;font-weight:600;">${stage}</small>
+                                         <small style="opacity:0.6">${percentage}%</small>
+                                     </div>
+                                     ${latestLog ? `<small style="font-size:10px;opacity:0.6;font-style:italic;line-height:1.2;">↳ ${latestLog}</small>` : ''}
                                  </div>`;
                     
                     if (!toast) {
