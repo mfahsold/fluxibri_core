@@ -1,22 +1,22 @@
 ---
 title: "Reference Documentation"
 summary: Technical specifications, APIs, and configuration reference for Fluxibri
-updated: 2025-11-27
+updated: 2026-03-07
 ---
-
-# Reference Documentation
 
 Technical reference information including APIs, configuration options, CLI commands, and system specifications.
 
 ## Categories
 
 ### 📡 [API Documentation](./api/)
+
 - gRPC API specifications
 - REST API endpoints
 - OpenAI-compatible API
 - Webhook specifications
 
 ### ⚙️ [Configuration](./config/)
+
 - Environment variables
 - Docker Compose configuration
 - K3s manifest reference
@@ -24,16 +24,19 @@ Technical reference information including APIs, configuration options, CLI comma
 - Build configuration
 
 ### 💻 [CLI Reference](./cli/)
+
 - Command-line interface documentation
 - Auto-generated CLI docs
 - Command reference
 
 ### 📊 [Metrics](./metrics/)
+
 - Prometheus metrics
 - Grafana dashboard specifications
 - Performance metrics
 
 ### 🏗️ [Architecture](./architecture/)
+
 - Component specifications
 - Data flow diagrams
 - System architecture reference

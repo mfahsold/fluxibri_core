@@ -1,10 +1,8 @@
 ---
 title: "How-To Guides Index"
 summary: "Task-oriented guides for solving specific problems in Fluxibri"
-updated: 2026-01-09
+updated: 2026-03-07
 ---
-
-# How-To Guides
 
 **Task-oriented** guides to solve specific problems.
 
@@ -13,7 +11,7 @@ updated: 2026-01-09
 ### Operations
 
 - [Operations Master Index](ops/README.md) - Master troubleshooting and ops index
-- [K3s Health Check](ops/Infra_Health_Check.md)
+- [K3s Health Check](ops/HEALTH_CHECK_GUIDE.md)
 - [Bare Metal Optimization](ops/Bare_Metal_Optimization_Quick_Start.md)
 - [SSH Troubleshooting](ops/SSH_Troubleshooting_Quick_Reference.md)
 
@@ -27,7 +25,7 @@ updated: 2026-01-09
 
 - [Canonical Deployment Guide](deploy/CANONICAL_DEPLOYMENT.md) - The single definitive path
 - [Service Quickstarts](deploy/SERVICE_QUICKSTARTS.md) - SearXNG, Open WebUI, ComfyUI
-- [Service Endpoints](../../3_reference/Service_Endpoints.md) - URLs and Ports
+- [Service Endpoints](../3_reference/Service_Endpoints.md) - URLs and Ports
 
 ### Networking
 
@@ -36,15 +34,15 @@ updated: 2026-01-09
 
 ### Development
 
-- [DX Quick Reference](dev/DX_Quick_Reference.md)
-- [Environment Setup](dev/Environment_Setup.md)
-- [Git Workflow](dev/Git_Workflow_Reference.md)
+- [Development Guides Index](dev/README.md)
+- [LLM API Usage](dev/LLM_API_USAGE.md)
+- [MCP Servers Integration](dev/MCP_Servers.md)
 
 ### Setup
 
 - [Private Registry](setup/Private_Registry_Configuration.md)
-- [MCP Server Deployment](setup/MCP_SOTA_Open_Source_Deployment.md)
-- [TLS Certificate Setup](setup/Registry_TLS_Complete_Setup.md)
+- [MCP Search Integration](setup/MCP_Search_Integration.md)
+- [Node Baseline Consistency](setup/Node_Baseline_Consistency.md)
 
 ### Guides
 
@@ -54,4 +52,4 @@ updated: 2026-01-09
 
 ---
 
-**Back to:** [Documentation Hub](../README.md)
+**Back to:** [Documentation Hub](../index.md)
