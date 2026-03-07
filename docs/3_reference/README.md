@@ -8,44 +8,39 @@ Technical reference information including APIs, configuration options, CLI comma
 
 ## Categories
 
-### 📡 [API Documentation](./api/)
+### ⚙️ [Configuration](./configuration/)
 
-- gRPC API specifications
-- REST API endpoints
-- OpenAI-compatible API
-- Webhook specifications
-
-### ⚙️ [Configuration](./config/)
-
-- Environment variables
-- Docker Compose configuration
-- K3s manifest reference
-- Model configuration
-- Build configuration
+- Environment variables and cluster settings
+- Docker Compose and K3s configuration
+- Build and deployment configuration
 
 ### 💻 [CLI Reference](./cli/)
 
 - Command-line interface documentation
-- Auto-generated CLI docs
-- Command reference
+- Auto-generated command reference
+- Usage examples
 
-### 📊 [Metrics](./metrics/)
+### 🔌 [MCP & Integrations](./mcp/)
 
-- Prometheus metrics
-- Grafana dashboard specifications
-- Performance metrics
+- MCP server endpoints and capabilities
+- Integration-specific references
 
-### 🏗️ [Architecture](./architecture/)
+### 📊 Benchmarks & Performance
 
-- Component specifications
-- Data flow diagrams
-- System architecture reference
+- [Benchmark Plan 2026](./BENCHMARK_PLAN_2026.md)
+- [LLM Performance Tuning](./LLM_Performance_Tuning.md)
+- [Embedding Performance Guide](./Embedding_Performance_Guide.md)
+
+### 🧩 Generated & Specialized Docs
+
+- [Generated](./generated/)
+- [Architecture Interface Documentation](./Fluxibri_Interface_Documentation.md)
 
 ## Key Documents
 
-- [Codebase Configuration Inventory](./CODEBASE_CONFIGURATION_INVENTORY.md)
 - [Environment Variables](./Environment_Variables_Complete.md)
 - [Build Configuration](./Build_Configuration.md)
+- [Service Endpoints](./Service_Endpoints.md)
 - [System Requirements](./System_Requirements.md)
 - [Error Codes Reference](./Error_Codes_Reference.md)
 
@@ -64,4 +59,4 @@ Some documentation in this section is automatically generated from code:
 
 ---
 
-**Found an error?** [Open an issue](https://github.com/<user>/fluxibri_core/issues/new?title=Docs:%20Reference)
+**Found an error?** [Open an issue](https://github.com/mfahsold/fluxibri_core/issues/new?title=Docs:%20Reference)

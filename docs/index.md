@@ -46,14 +46,14 @@ fluxibri energy set eco    # Power saving
 
 - [Developer Quickstart](../DEVELOPER_QUICKSTART.md)
 - [Build & Deploy](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)
-- [Multi-Arch Build](3_reference/Multi_Arch_Build_Complete_Reference.md)
+- [Multi-Arch Build](3_reference/Cross_Platform_Build_Guide.md)
 
 ### Operators
 
 - [Operations Master Index](2_how-to/ops/README.md)
 - [Cluster State](../deploy/k3s/CLUSTER_STATE.md)
-- [Security Hardening](5_development/SECURITY_HARDENING_GUIDE.md)
-- [Production Readiness](5_development/PRODUCTION_READINESS_AUDIT.md)
+- [K3s Hardening Guide](3_reference/K3S_HARDENING_GUIDE.md)
+- [P0 Infrastructure Hardening](5_development/roadmap/P0_Infrastructure_Hardening.md)
 - [Project Definition of Done](5_development/Project_Definition_of_Done.md)
 
 ### Services

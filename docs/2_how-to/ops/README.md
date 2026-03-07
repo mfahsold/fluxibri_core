@@ -1,7 +1,7 @@
 ---
 title: "Operations Master Index"
 summary: "Master runbook index for all cluster operations - find your issue and fix it fast"
-updated: 2026-01-23
+updated: 2026-03-07
 ---
 
 # Operations Master Index
@@ -63,7 +63,7 @@ kubectl get pv
 → [DNS Configuration Guide](../setup/DNS_Configuration_Guide.md)
 
 ### "Generate/manage TLS certificates"
-→ [TLS Certificate Management](../setup/TLS_Certificate_Management.md)
+→ [Traefik TLS Quick Reference](../../3_reference/Traefik_TLS_Quick_Reference.md)
 
 ### "Configure NFS storage"
 → [NFS Provisioner Setup](NFS_Provisioner_Setup.md)
@@ -82,7 +82,7 @@ kubectl get pv
 → [Kepler Energy Monitoring Guide](Kepler_Energy_Monitoring_Guide.md)
 
 ### "Generate energy reports and dashboards"
-→ [Energy Reports and Dashboards](Energy_Reports_and_Dashboards.md)
+→ [Kepler Energy Monitoring Guide](Kepler_Energy_Monitoring_Guide.md)
 
 ### "Check current power usage"
 ```bash
@@ -111,7 +111,7 @@ bash scripts/ops/bare-metal-optimization.sh
 
 ---
 
-## �📊 Monitoring & Observability
+## 📊 Monitoring & Observability
 
 ### "Setup Prometheus + Grafana"
 → [Metrics Monitoring Quick Start](Metrics_Monitoring_Quick_Start.md)
@@ -142,7 +142,7 @@ kubectl logs -f <pod-name> --tail=100
 → [Container Registry Configuration](../setup/Private_Registry_Configuration.md)
 
 ### "Deploy a new version of a service"
-→ [Kubernetes Deployment Workflow](Kubernetes_Deployment_Workflow.md)
+→ [Canonical Deployment](../deploy/CANONICAL_DEPLOYMENT.md)
 
 ### "Restart a service (rolling update)"
 ```bash
@@ -270,7 +270,7 @@ kubectl logs -n llama-box-system -l app=llama-box-worker
 ## 📋 By Use Case
 
 ### "I'm Setting Up a New Cluster"
-1. [CHECK_K3S_STACK.md](CHECK_K3S_STACK.md) - Verify base setup
+1. [HEALTH_CHECK_GUIDE.md](HEALTH_CHECK_GUIDE.md) - Verify base setup
 2. [DNS Configuration Guide](../setup/DNS_Configuration_Guide.md) - Setup DNS
 3. [Private Registry Configuration](../setup/Private_Registry_Configuration.md) - Configure registry
 4. [Traefik Ingress Quick Start](../networking/Traefik_Ingress_Quick_Start.md) - Expose services
@@ -278,7 +278,7 @@ kubectl logs -n llama-box-system -l app=llama-box-worker
 ### "I'm Deploying a New Service"
 1. [Traefik Ingress Quick Start](../networking/Traefik_Ingress_Quick_Start.md) - Understand ingress
 2. [Private Registry Configuration](../setup/Private_Registry_Configuration.md) - Build image
-3. [Kubernetes Deployment Workflow](Kubernetes_Deployment_Workflow.md) - Deploy
+3. [Canonical Deployment](../deploy/CANONICAL_DEPLOYMENT.md) - Deploy
 4. [Service Troubleshooting Quick Start](Service_Troubleshooting_Quick_Start.md) - Verify
 
 ### "I'm Deploying Inference Workloads"
@@ -291,7 +291,7 @@ kubectl logs -n llama-box-system -l app=llama-box-worker
 3. [PV Energy Integration Rollout](PV_Energy_Integration_Rollout.md) - Monitor power
 
 ### "I'm Troubleshooting an Issue"
-1. [CHECK_K3S_STACK.md](CHECK_K3S_STACK.md) - Start with health check
+1. [HEALTH_CHECK_GUIDE.md](HEALTH_CHECK_GUIDE.md) - Start with health check
 2. [SSH Troubleshooting Quick Reference](SSH_Troubleshooting_Quick_Reference.md) - Access nodes
 3. [Service Troubleshooting Quick Start](Service_Troubleshooting_Quick_Start.md) - Debug service
 4. [Cluster Power Cycle Runbook](Cluster_Power_Cycle_Runbook.md) - Last resort
@@ -299,7 +299,7 @@ kubectl logs -n llama-box-system -l app=llama-box-worker
 ### "I'm Managing Energy/Sustainability"
 1. [PV Energy Integration Rollout](PV_Energy_Integration_Rollout.md) - Setup solar
 2. [Kepler Energy Monitoring Guide](Kepler_Energy_Monitoring_Guide.md) - Monitor usage
-3. [Energy Reports and Dashboards](Energy_Reports_and_Dashboards.md) - Visualize
+3. [Kepler Energy Monitoring Guide](Kepler_Energy_Monitoring_Guide.md) - Visualize
 
 ---
 
@@ -322,10 +322,10 @@ kubectl logs -n llama-box-system -l app=llama-box-worker
 
 ## 📞 Common Links
 
-- **Status Dashboard:** [K3s Health Check](CHECK_K3S_STACK.md)
-- **Main Navigation:** [Documentation Hub](../../README.md)
+- **Status Dashboard:** [K3s Health Check](HEALTH_CHECK_GUIDE.md)
+- **Main Navigation:** [Documentation Hub](../../index.md)
 - **Quick Reference:** [DX Guide](../dev/DX_Quick_Reference.md)
-- **Architecture:** [Fluxibri Architecture](../../ARCHITECTURE.md)
+- **Architecture:** [Fluxibri Architecture](../../../ARCHITECTURE.md)
 
 ---
 
@@ -339,11 +339,11 @@ kubectl logs -n llama-box-system -l app=llama-box-worker
 
 **New to Fluxibri cluster operations?** Start here:
 
-1. [Canonical Developer Experience (DX)](dev/DX_Quick_Reference.md) - `kubectl` access, deploy patterns
-2. [Cluster Architecture Overview](../ARCHITECTURE.md) - Understand what you're managing
+1. [Canonical Developer Experience (DX)](../dev/DX_Quick_Reference.md) - `kubectl` access, deploy patterns
+2. [Cluster Architecture Overview](../../../ARCHITECTURE.md) - Understand what you're managing
 3. [Monitoring & Health Checks](#-health-checks--monitoring) (section below) - Know what healthy looks like
 
-**For onboarding:** See [Environment Setup Guide](dev/Environment_Setup.md)
+**For onboarding:** See [Environment Setup Guide](../dev/Environment_Setup.md)
 
 ---
 
@@ -363,7 +363,7 @@ kubectl logs -n llama-box-system -l app=llama-box-worker
 
 | Task | Reference | Time | When |
 |------|-----------|------|------|
-| Deploy/update service | [Deployment Patterns](../DX_Quick_Reference.md#2-deploy-to-cluster-declarative) | 5-30 min | Feature release |
+| Deploy/update service | [Deployment Patterns](../dev/DX_Quick_Reference.md#2-deploy-to-cluster-declarative) | 5-30 min | Feature release |
 | Restart stuck pod | [Pod Restart Procedures](#pod-restart) | 5 min | Troubleshooting |
 | Update node config | [Node Configuration](#node-configuration) | 15-30 min | Maintenance window |
 | Backup cluster | [Backup Procedures](#backup-procedures) | 30 min | Weekly |
@@ -460,7 +460,7 @@ kubectl describe nodes | grep -A 5 "Allocated resources"
 **If resource usage is high:**
 - See [Resource Exhaustion](#resource-exhaustion) for remediation
 - Check for new workloads that weren't there yesterday
-- Review [Performance Baseline & Capacity Planning](../3_reference/PERFORMANCE_BASELINE.md)
+- Review [LLM Performance Tuning](../../3_reference/LLM_Performance_Tuning.md)
 
 ### Kepler Energy Monitoring
 
@@ -897,12 +897,12 @@ kubectl get nodes
 | Topic | Document |
 |-------|----------|
 | Quick reference commands | [DX Quick Reference](../dev/DX_Quick_Reference.md) |
-| Architecture overview | [AGENTS.md](../../AGENTS.md) |
-| Monitoring setup | [Prometheus & Grafana](ops/Metrics_Monitoring_Quick_Start.md) |
-| Energy monitoring | [Kepler Energy Guide](../4_explanation/Energy_Efficiency_Design.md) |
-| Build & deploy | [Build Guide](../3_reference/Multi_Arch_Build_Complete_Reference.md) |
-| Troubleshooting | [Troubleshooting Guide](ops/Service_Troubleshooting_Quick_Start.md) |
-| Cluster state | [CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
+| Architecture overview | [AGENTS.md](../../../AGENTS.md) |
+| Monitoring setup | [Prometheus & Grafana](Metrics_Monitoring_Quick_Start.md) |
+| Energy monitoring | [Kepler Energy Guide](Kepler_Energy_Monitoring_Guide.md) |
+| Build & deploy | [Build Guide](../../3_reference/Cross_Platform_Build_Guide.md) |
+| Troubleshooting | [Troubleshooting Guide](Service_Troubleshooting_Quick_Start.md) |
+| Cluster state | [CLUSTER_STATE.md](../../../deploy/k3s/CLUSTER_STATE.md) |
 
 ---
 
