@@ -1,5 +1,6 @@
 ---
-title: ""
+title: "Generated CLI Reference"
+summary: "Index page for generated Fluxibri CLI reference documents."
 updated: 2026-01-09
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: "Fluxibri Interface Documentation"
+summary: "Reference hub for Fluxibri CLI, HTTP, and gRPC interfaces with links to generated documentation."
 updated: 2026-01-09
 ---
 
@@ -31,7 +32,7 @@ opinionated.
 
 -   Entry point: `fluxibri`
 -   Discoverability: `fluxibri --help`, `fluxibri <command> --help`
--   Generated reference: see `technical/reference/generated/cli/`
+-   Generated reference: see `docs/3_reference/generated/cli/`
 
 Key command groups (abbreviated): - `dev-up`, `dev-down`, `devstack`:
 local development orchestration - `up`: TUI launcher for stack workflows
@@ -197,7 +198,7 @@ energy/latency/quality negotiation - `latent/latent.proto`
 latent-space reasoning worker; accepts optional Warp-Core embeddings and
 returns only final answer + confidence/trace
 
-Generated reference: see `technical/reference/generated/grpc/`. It
+Generated reference: see `docs/3_reference/generated/grpc/`. It
 includes RPC methods, request/response messages, and enum definitions
 for each service.
 

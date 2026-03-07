@@ -1,5 +1,6 @@
 ---
-title: ""
+title: "Generated gRPC Reference"
+summary: "Index page for generated Fluxibri gRPC service and message reference docs."
 updated: 2026-01-09
 ---
 

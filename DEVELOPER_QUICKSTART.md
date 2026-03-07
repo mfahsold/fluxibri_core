@@ -82,9 +82,14 @@ The recommended way to access the model fleet is via the **LiteLLM Unified Proxy
 | Tier | Model Name | Entry Point | Best For... |
 | :--- | :--- | :--- | :--- |
 | **Unified** | (All models) | `litellm:4000` | **Recommended for all apps** |
-| **Eco** | `eco` | `litellm:4000` | Classification, simple extraction (0.5B) |
+| **Eco** | `eco` | `litellm:4000` | Local Compose: balanced extraction/reasoning (3B); Cluster: simple extraction (0.5B) |
 | **Performance** | `perf` | `litellm:4000` | Fast standard logic, vision-capable (2B-VL) |
 | **Heavy** | `heavy` | `litellm:4000` | Sharded deep reasoning (32B) |
+
+**Persona quick guide:**
+- **Beginner / Product User:** Use `eco` via LiteLLM (`litellm:4000`) and keep defaults.
+- **Developer:** For local document ingestion quality, prefer local Compose with 3B eco backend.
+- **Operator:** Cluster eco may stay on 0.5B for power efficiency; use perf/heavy for complex workloads.
 
 **Authentication:** Use `Authorization: Bearer $LITELLM_API_KEY`. The key is set in your `.env.local` file or via `export LITELLM_API_KEY=<value>` (see [Configuration Management](docs/2_how-to/ops/Configuration_Management.md)).
 

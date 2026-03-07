@@ -10,6 +10,10 @@ import httpx
 mcp = FastMCP("SearXNG", host=os.environ.get("MCP_HOST", "0.0.0.0"), port=int(os.environ.get("MCP_PORT", 8081)))
 
 SEARXNG_URL = os.environ.get("SEARXNG_URL", "http://localhost:8080")
+SEARXNG_HEADERS = {
+    "X-Forwarded-For": "127.0.0.1",
+    "X-Real-IP": "127.0.0.1",
+}
 
 @mcp.tool()
 def web_search(query: str, language: str = "en", pageno: int = 1, limit: int = 10) -> str:
@@ -33,6 +37,7 @@ def web_search(query: str, language: str = "en", pageno: int = 1, limit: int = 1
         with httpx.Client(timeout=10.0) as client:
             resp = client.get(
                 f"{SEARXNG_URL}/search",
+                headers=SEARXNG_HEADERS,
                 params={
                     "q": query,
                     "format": "json",
@@ -72,7 +77,7 @@ def searxng_health() -> str:
     """
     try:
         with httpx.Client(timeout=5.0) as client:
-            resp = client.get(f"{SEARXNG_URL}/")  # Use / instead of /health
+            resp = client.get(f"{SEARXNG_URL}/", headers=SEARXNG_HEADERS)  # Use / instead of /health
         
         if resp.status_code == 200:
             return "✅ SearXNG is healthy and operational."

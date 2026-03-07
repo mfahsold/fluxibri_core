@@ -65,7 +65,6 @@ router_settings:
   num_retries: 5
   retry_after: 5
   timeout: 300  # 5min for large embedding batches
-  request_timeout: 300
 
 # Logging
 litellm_settings:

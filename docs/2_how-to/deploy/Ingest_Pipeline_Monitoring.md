@@ -207,7 +207,8 @@ docker exec fluxibri-litellm-local cat /app/config.yaml | grep "gpt-4o-mini"
 
 # But runtime /v1/models endpoint missing them
 curl http://localhost:4000/v1/models | jq '.data[].id'
-# → Only: "eco", "qwen2.5-0.5b", "text-embedding-3-small", "text-embedding-ada-002" ❌
+# → Before restart (broken): missing "gpt-4o-mini" aliases ❌
+# → After restart (expected): "eco", "qwen2.5-3b", "gpt-4o-mini", "openai/gpt-4o-mini", "text-embedding-3-small", "text-embedding-ada-002" ✅
 
 # Container start time vs config modification time
 docker inspect fluxibri-litellm-local --format='{{.State.StartedAt}}'
@@ -246,6 +247,32 @@ Expected: `200`.
 - Monitor top job progress and ensure percentage advances over time.
 - Confirm `/v1/models` contains all required aliases
 - Check logs for absence of "Invalid model name" errors
+
+**Readability note (all personas):**
+- **Beginner:** Prüfe nur, ob `gpt-4o-mini` in `/v1/models` sichtbar ist.
+- **Developer:** Prüfe zusätzlich Alias-Mapping und `model_group` in LiteLLM-Logs.
+- **Operator:** Verankere `restart litellm` als Pflichtschritt nach jeder Config-Änderung.
+
+#### Phase 3: Startup Hardening & Idempotency (post-incident)
+
+After the incident analysis, the local compose stack was hardened to reduce startup races and log noise:
+
+- `ingest-watcher` now waits for healthy dependencies via Compose conditions:
+  - `docling: service_healthy`
+  - `litellm: service_healthy`
+  - `embedding-server: service_healthy`
+- LiteLLM startup debug noise reduced by removing `--detailed_debug` from local compose command.
+- Open WebUI local defaults hardened:
+  - Explicit localhost CORS origins instead of wildcard
+  - Explicit `USER_AGENT` to avoid startup warning
+
+Expected result:
+- Fewer transient `connection refused` errors during cold start.
+- Cleaner startup logs (focus on actionable errors).
+
+Known benign warnings (local profile):
+- SearXNG may still log startup messages for upstream engines (`ahmia`, `torch`) being set inactive.
+- This is non-blocking for local search as configured active engines remain healthy.
 
 ### Job stuck on "parsing" for >20 minutes
 ```bash

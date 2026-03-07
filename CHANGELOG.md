@@ -55,6 +55,28 @@ All notable changes to this project will be documented in this file.
 - New model downloaded from Hugging Face: [Qwen/Qwen2.5-3B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF)
 - **Restart requirement:** `docker compose restart llama-box litellm` or `--force-recreate`
 
+### Documentation
+
+- Improved readability and persona guidance for local model operations and ingest troubleshooting:
+  - `DEVELOPER_QUICKSTART.md`: clarified local-vs-cluster eco model behavior and added beginner/developer/operator quick guide.
+  - `docs/5_development/Project_Definition_of_Done.md`: added project-wide, role-aware Definition of Done with mandatory quality gates and verification checklist.
+  - `deploy/compose/models/README.md`: rewritten for clear standard/fallback model selection and practical setup steps.
+  - `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`: updated expected `/v1/models` output for 3B local routing and added persona-specific verification notes.
+
+### Hardening
+
+- Local Compose stack made more robust/idempotent after warning root-cause analysis:
+  - `deploy/compose/docker-compose.yml`
+    - Removed LiteLLM `--detailed_debug` startup flag to reduce non-actionable debug error noise.
+    - Tightened Open WebUI local CORS default to localhost origins and set explicit `USER_AGENT`.
+    - Added health-gated startup dependencies for `ingest-watcher` (`docling`, `litellm`, `embedding-server`) to reduce startup race failures.
+  - `deploy/compose/searxng-settings.yml`
+    - Explicitly disabled noisy default engines (`ahmia`, `torch`) for local profile stability.
+  - `services/searxng-mcp/server.py`
+    - Added explicit local client IP headers (`X-Forwarded-For`, `X-Real-IP`) for SearXNG requests to reduce botdetection header errors.
+  - `docs/5_development/Project_Definition_of_Done.md`
+    - Added governance for known-benign warnings (classification, owner, rationale, review date).
+
 
 ## [2026-03-07] - Ingest Pipeline Stabilization (Compose Runtime)
 

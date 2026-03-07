@@ -1,5 +1,6 @@
 ---
-title: ""
+title: "Build Performance Guide"
+summary: "How Fluxibri uses Buildx cache strategy and registry-backed caching for faster, reproducible builds."
 updated: 2026-01-09
 ---
 

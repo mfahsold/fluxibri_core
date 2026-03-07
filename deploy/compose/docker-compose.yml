@@ -24,7 +24,7 @@ services:
       - DISABLE_DB=true
     volumes:
       - ./litellm-config.yaml:/app/config.yaml:ro
-    command: ["--config", "/app/config.yaml", "--port", "4000", "--detailed_debug"]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
     networks:
       - fluxibri-local
     healthcheck:
@@ -137,7 +137,7 @@ services:
       # UI Branding & Features Visibility
       WEBUI_NAME: "Fluxibri AI"
       WEBUI_URL: "http://localhost:3000"
-      CORS_ALLOW_ORIGIN: "*"
+      CORS_ALLOW_ORIGIN: "http://localhost:3000;http://127.0.0.1:3000"
       # MARCH 2026: Explicit WebSocket fix for Firefox & Localhost
       ENABLE_WEBSOCKET_SUPPORT: "true"
       ENABLE_WEBSOCKETS: "true"
@@ -220,6 +220,7 @@ services:
       UVICORN_WORKERS: "1"
       REQUEST_TIMEOUT: "600"
       MODEL_QUEUE_SIZE: "50"
+      USER_AGENT: "fluxibri-open-webui-local/0.8.8"
       
       # Observability
       DEBUG: "false"
@@ -228,8 +229,8 @@ services:
       - open-webui-data:/app/backend/data
       - uploads-data:/app/backend/data/uploads  # Phase 2: Shared with Cognee pipeline
       # Modern custom UI injection via static files
-      - ../k3s/apps/open-webui/open-webui-custom.js:/app/backend/open_webui/static/loader.js:ro
-      - ../k3s/apps/open-webui/open-webui-custom.css:/app/backend/open_webui/static/custom.css:ro
+      - ../k3s/apps/open-webui/open-webui-custom.js:/app/backend/open_webui/static/loader.js
+      - ../k3s/apps/open-webui/open-webui-custom.css:/app/backend/open_webui/static/custom.css
     
     depends_on:
       litellm:
@@ -277,7 +278,8 @@ services:
     environment:
       - BASE_URL=http://localhost:8888
     volumes:
-      - ./searxng-settings.yml:/etc/searxng/settings.yml:ro
+      - ./searxng-settings.yml:/etc/searxng/settings.yml
+      - ./searxng-limiter.toml:/etc/searxng/limiter.toml:ro
     networks:
       - fluxibri-local
     healthcheck:
@@ -489,8 +491,14 @@ services:
     networks:
       - fluxibri-local
     depends_on:
-      - docling
-      - cognee-mcp
+      docling:
+        condition: service_healthy
+      litellm:
+        condition: service_healthy
+      embedding-server:
+        condition: service_healthy
+      cognee-mcp:
+        condition: service_started
 
 
   # 6. Cognee Graph Visualizer (Interactive Knowledge Graph UI)

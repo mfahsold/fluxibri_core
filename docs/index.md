@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Documentation Hub"
 summary: "Official documentation - DRY/KISS principles"
-updated: 2026-01-15
+updated: 2026-03-07
 ---
 
 # Fluxibri Documentation Hub
@@ -54,6 +54,7 @@ fluxibri energy set eco    # Power saving
 - [Cluster State](../deploy/k3s/CLUSTER_STATE.md)
 - [Security Hardening](5_development/SECURITY_HARDENING_GUIDE.md)
 - [Production Readiness](5_development/PRODUCTION_READINESS_AUDIT.md)
+- [Project Definition of Done](5_development/Project_Definition_of_Done.md)
 
 ### Services
 

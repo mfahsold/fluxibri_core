@@ -1,5 +1,6 @@
 ---
-title: ""
+title: "CLI Reference"
+summary: "Quick pointer to the canonical Fluxibri CLI command reference and key command groups."
 updated: 2026-01-09
 ---
 
