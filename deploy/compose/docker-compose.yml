@@ -399,7 +399,7 @@ services:
     ports:
       - "5005:5001"
     environment:
-      - DOCLING_SERVE_MAX_SYNC_WAIT: 1200
+      - DOCLING_SERVE_MAX_SYNC_WAIT=1200
     deploy:
       resources:
         limits:
