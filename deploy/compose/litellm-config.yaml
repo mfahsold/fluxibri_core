@@ -41,8 +41,10 @@ model_list:
 # Router configuration
 router_settings:
   enable_pre_call_checks: true
-  num_retries: 2
-  retry_after: 3
+  num_retries: 5
+  retry_after: 5
+  timeout: 300  # 5min for large embedding batches
+  request_timeout: 300
 
 # Logging
 litellm_settings:

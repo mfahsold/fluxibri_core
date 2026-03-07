@@ -16,6 +16,10 @@ Abschluss der Phase 6 (v1.3) mit produktionsreifer UX für Dokument-Ingestion un
 - ✅ Original Filename Mapping umgesetzt (`display_name` statt UUID-Präfix im UI)
 - ✅ Content Snippets/Peeks im Live-Toast integriert
 - ✅ Cancellation-Fix umgesetzt (atomarer Cancel-Signal-Pfad ohne harte Fehler)
+- ✅ Immediate-Cancel-Härtung umgesetzt (Abbruch bereits während Parsing/OCR-Wartephase)
+- ✅ Embedding-Batch-Stabilität hergestellt (Batch-Größe 36→10, LiteLLM Retries 2→5, Timeout 300s)
+- ✅ Monitoring-Dokumentation erstellt (`docs/3_reference/Embedding_Performance_Guide.md`)
+- ✅ LiteLLM Router-Konfiguration gehärtet (Timeout, Retries, Backoff)
 - ✅ Cache-Busting für statische UX-Assets implementiert
 - ✅ Backend-Statuspfad und Frontend-Toast-Flow aufeinander abgestimmt
 

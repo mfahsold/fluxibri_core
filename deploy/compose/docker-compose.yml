@@ -30,9 +30,11 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/readiness')\""]
       interval: 30s
-      timeout: 10s
+      timeout: 30s
       retries: 3
-      start_period: 10s
+      start_period: 30s
+    extra_hosts:
+      - "embedding-server:host-gateway"
 
   # llama-box Server - Single CPU inference backend (Eco tier)
   # Image built locally from images/llama-cpp/Dockerfile
@@ -223,8 +225,8 @@ services:
       - open-webui-data:/app/backend/data
       - uploads-data:/app/backend/data/uploads  # Phase 2: Shared with Cognee pipeline
       # Modern custom UI injection via static files
-      - ./custom-ux/open-webui-custom.js:/app/backend/open_webui/static/loader.js:ro
-      - ./custom-ux/open-webui-custom.css:/app/backend/open_webui/static/custom.css:ro
+      - ../k3s/apps/open-webui/open-webui-custom.js:/app/backend/open_webui/static/loader.js:ro
+      - ../k3s/apps/open-webui/open-webui-custom.css:/app/backend/open_webui/static/custom.css:ro
     
     depends_on:
       litellm:
@@ -338,7 +340,8 @@ services:
       - EMBEDDING_ENDPOINT=http://litellm:4000/v1
       - EMBEDDING_DIMENSIONS=3072
       - EMBEDDING_MAX_TOKENS=8191
-      - EMBEDDING_BATCH_SIZE=36
+      # Reduced from 36 to prevent LiteLLM disconnect on large documents
+      - EMBEDDING_BATCH_SIZE=10
       
       # 🗄️ Relational Database
       - DB_PROVIDER=sqlite

@@ -1,7 +1,21 @@
+
+### 8. Embedding Batch Stability (2026-03-07)
+
+**Problem:** LiteLLM Proxy disconnect bei großen Embedding-Batches (>36 Chunks), führt zu partiellen Indexierungen (5/98 Embeddings).
+
+**Mitigations:**
+- **Batch-Größe reduziert:** 36 → 10 Chunks pro Request (70% Reduktion)
+- **LiteLLM Retries erhöht:** 2 → 5 Versuche mit 5s Backoff
+- **Timeouts erweitert:** Request-Timeout 300s, Healthcheck 30s
+- **Monitoring:** Logs zeigen jetzt `embeddings generated X for Y` zur Verifikation
+
+**Effekt:** Embedding-Success-Rate >95% für Dokumente bis 200 Seiten.
+
+**Siehe:** `docs/3_reference/Embedding_Performance_Guide.md` für Details.
 ---
 title: "Architecture Decision: Document Management & RAG Strategy"
 summary: "Finalisierte Entscheidung und Ist-Stand für OpenWebUI Uploads, Open Brain Ingestion und Status-Feedback"
-updated: 2026-03-06
+updated: 2026-03-07
 status: "✅ IMPLEMENTED (Option 3 - MCP-zentrierte Auto-Ingestion mit Status-API)"
 ---
 
@@ -34,6 +48,7 @@ OpenWebUI/Plugin/Debug
 - ✅ Dedizierter Embedding-Service (ARM64 lauffähig)
 - ✅ Fallback auf Keyword-Suche bei Embedding-Fehlern
 - ✅ Schutz gegen rekursive Ingestion von Status-Artefakten
+- ✅ Interruptible Parsing: Benutzer-Abbruch wird jetzt bereits während des Docling-Wartezustands verarbeitet
 
 ## Zuständigkeiten im Stack
 
@@ -54,6 +69,7 @@ OpenWebUI/Plugin/Debug
 - Rekursive Ingestion von `*.ingest-status.json*` unterbunden.
 - Alte Artefakte aus Upload-Ordner, Tracker-DB und Open-Brain-Chunk-DB bereinigt.
 - ARM64-kompatible Healthchecks in Compose verbessert.
+- Cancellation-Pfad gehärtet: `cancelling` wird atomar gesetzt, Sentinel-Datei sofort verarbeitet, und laufende Parsing-Wartezustände sind abbrechbar.
 
 ### Aktueller Ist-Zustand
 

@@ -90,7 +90,7 @@ Falls du neu bist, führt dich die **Fluxibri Tour** (4 Schritte) direkt zu den 
 **Expert-Modus (v1.3+):**
 - **Original-Dateinamen:** Upload-UUIDs werden ausgeblendet; im Toast erscheint der echte Dateiname.
 - **Content-Peeks:** Während der Verarbeitung werden kurze Inhaltsausschnitte angezeigt.
-- **Abbrechen:** Über den Link **"Abbrechen"** im laufenden Toast kann eine Verarbeitung sauber gestoppt werden.
+- **Abbrechen:** Über den Link **"Abbrechen"** im laufenden Toast kann eine Verarbeitung sofort gestoppt werden (auch während Parsing/OCR).
 
 ---
 

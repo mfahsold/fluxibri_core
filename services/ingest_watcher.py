@@ -12,6 +12,8 @@ import json
 import logging
 import requests
 import asyncio
+import multiprocessing as mp
+from queue import Empty
 from pathlib import Path
 from datetime import datetime
 
@@ -28,6 +30,83 @@ POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 5))
 
 # Supported formats
 SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
+
+
+class CancelledByUserError(Exception):
+    """Raised when a user cancellation signal is detected."""
+
+
+def is_cancelled_sync(filename):
+    """Checks if a cancellation request exists for the file."""
+    cancel_file = STATUS_DIR / f"{filename}.cancel"
+    if cancel_file.exists():
+        logger.info(f"🛑 Cancellation signal detected for {filename}")
+        return True
+    return False
+
+
+def _docling_convert_worker(file_path, docling_url, result_queue):
+    """Runs Docling conversion in a child process so cancellation can terminate the request wait."""
+    started = time.time()
+    try:
+        with open(file_path, "rb") as source_file:
+            response = requests.post(
+                f"{docling_url}/v1/convert/file",
+                files={"files": source_file},
+                timeout=1200,
+            )
+
+        duration = time.time() - started
+        if response.status_code != 200:
+            result_queue.put({
+                "ok": False,
+                "error": f"Docling failed (HTTP {response.status_code}): {response.text}",
+                "duration": duration,
+            })
+            return
+
+        result_queue.put({
+            "ok": True,
+            "result": response.json(),
+            "duration": duration,
+        })
+    except Exception as error:
+        result_queue.put({
+            "ok": False,
+            "error": f"Docling request error: {error}",
+            "duration": time.time() - started,
+        })
+
+
+def parse_with_docling_interruptible(file_path: Path, filename: str):
+    """Parses with Docling but allows immediate cancellation while waiting for the response."""
+    result_queue = mp.Queue(maxsize=1)
+    process = mp.Process(
+        target=_docling_convert_worker,
+        args=(str(file_path), DOCLING_URL, result_queue),
+        daemon=True,
+    )
+    process.start()
+
+    while True:
+        if is_cancelled_sync(filename):
+            process.terminate()
+            process.join(timeout=2)
+            raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+        try:
+            payload = result_queue.get(timeout=0.5)
+            break
+        except Empty:
+            if not process.is_alive() and result_queue.empty():
+                raise Exception("Docling worker exited unexpectedly without result")
+
+    process.join(timeout=2)
+
+    if not payload.get("ok"):
+        raise Exception(payload.get("error", "Docling conversion failed"))
+
+    return payload.get("result", {}), payload.get("duration", 0)
 
 def write_status(filename, status, percentage=0, error=None, details=None, log_entry=None, snippet=None):
     """Writes status JSON for the Ingest Status API/Plugin."""
@@ -80,14 +159,6 @@ def write_status(filename, status, percentage=0, error=None, details=None, log_e
     except Exception as e:
         logger.error(f"Failed to write status for {filename}: {e}")
 
-async def is_cancelled(filename):
-    """Checks if a cancellation request exists for the file."""
-    cancel_file = STATUS_DIR / f"{filename}.cancel"
-    if cancel_file.exists():
-        logger.info(f"🛑 Cancellation signal detected for {filename}")
-        return True
-    return False
-
 def remove_cancel_signal(filename):
     """Cleanup the cancel sentinel file."""
     cancel_file = STATUS_DIR / f"{filename}.cancel"
@@ -102,19 +173,17 @@ async def process_file(file_path: Path):
 
     text_content = ""
     try:
+        if is_cancelled_sync(filename):
+            raise CancelledByUserError("Abgebrochen durch Benutzer")
+
         # 1. Parsing Stage
         if file_path.suffix.lower() in {'.pdf', '.docx'}:
             logger.info(f"🔍 Parsing: Sending {filename} to Docling at {DOCLING_URL}...")
             write_status(filename, "processing", percentage=10, details={"stage": "parsing"}, log_entry="Layout-Analyse gestartet (Docling)...")
-            
-            p_start = time.time()
-            with open(file_path, "rb") as f:
-                response = requests.post(f"{DOCLING_URL}/v1/convert/file", files={"files": f}, timeout=1200)
-            
-            p_dur = time.time() - p_start
-            if response.status_code == 200:
+
+            result, p_dur = parse_with_docling_interruptible(file_path, filename)
+            if result:
                 write_status(filename, "processing", percentage=40, log_entry=f"Dokumenten-Struktur erfolgreich extrahiert ({p_dur:.1f}s).")
-                result = response.json()
                 text_content = result.get("content") or result.get("text") or ""
                 if not text_content and "document" in result:
                     text_content = str(result["document"])
@@ -125,8 +194,6 @@ async def process_file(file_path: Path):
                     clean_peek = " ".join(text_content[:200].split())
                     snippet = clean_peek[:80] + "..." if len(clean_peek) > 80 else clean_peek
                     write_status(filename, "processing", percentage=45, log_entry="Text analysiert, bereite Vektorisierung vor...", snippet=snippet)
-            else:
-                raise Exception(f"Docling failed (HTTP {response.status_code}): {response.text}")
         else:
             logger.info(f"📄 Reading {filename} as plain text...")
             text_content = file_path.read_text(errors='ignore')
@@ -136,11 +203,8 @@ async def process_file(file_path: Path):
                 snippet = clean_peek[:80] + "..." if len(clean_peek) > 80 else clean_peek
                 write_status(filename, "processing", percentage=45, log_entry="Text geladen.", snippet=snippet)
 
-        if await is_cancelled(filename):
-            logger.info(f"🛑 Aborting {filename} after parsing due to cancellation.")
-            write_status(filename, "failed", error="Abgebrochen durch Benutzer", log_entry="Vorgang nach Parsing abgebrochen.")
-            remove_cancel_signal(filename)
-            return
+        if is_cancelled_sync(filename):
+            raise CancelledByUserError("Abgebrochen durch Benutzer")
 
         if not text_content or len(text_content.strip()) < 10:
             raise Exception("No usable text extracted")
@@ -152,11 +216,17 @@ async def process_file(file_path: Path):
         write_status(filename, "processing", percentage=55, details={"stage": "ingesting"}, log_entry="Text-Vektorisierung und semantisches Chunking...")
         i_start = time.time()
         try:
+            if is_cancelled_sync(filename):
+                raise CancelledByUserError("Abgebrochen durch Benutzer")
+
             import cognee
             await cognee.add(text_content, dataset_name="main_dataset")
             
             logger.info("🔀 Cognifying (Graph Building)...")
             write_status(filename, "processing", percentage=75, details={"stage": "cognifying"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
+
+            if is_cancelled_sync(filename):
+                raise CancelledByUserError("Abgebrochen durch Benutzer")
             
             await cognee.cognify()
             i_dur = time.time() - i_start
@@ -166,6 +236,8 @@ async def process_file(file_path: Path):
             final_snippet = "..." + last_peek[-120:] if len(last_peek) > 120 else last_peek
             write_status(filename, "processing", percentage=95, log_entry="Gedächtnis-Integration abgeschlossen.", snippet=final_snippet)
             success = True
+        except CancelledByUserError:
+            raise
         except Exception as e_cog:
             logger.error(f"💥 Cognee SDK Error: {e_cog}")
             success = False
@@ -184,6 +256,17 @@ async def process_file(file_path: Path):
         else:
             raise Exception(error_msg)
 
+    except CancelledByUserError as e:
+        remove_cancel_signal(filename)
+        dur = time.time() - start_time
+        logger.info(f"🛑 Processing cancelled for {filename} after {dur:.2f}s")
+        write_status(filename, "failed", error=str(e), details={"total_duration": dur}, log_entry="Vorgang durch Benutzer abgebrochen.")
+        failed_dir = UPLOAD_DIR / "failed"
+        failed_dir.mkdir(exist_ok=True)
+        if file_path.exists():
+            if (failed_dir / filename).exists():
+                (failed_dir / filename).unlink()
+            file_path.rename(failed_dir / filename)
     except Exception as e:
         remove_cancel_signal(filename)
         dur = time.time() - start_time

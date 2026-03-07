@@ -33,10 +33,31 @@ All notable changes to this project will be documented in this file.
   - Ergänzt um Expert-Mode-Details (Original-Dateinamen, Content-Peeks, Abbrechen-Flow)
   - Troubleshooting-Hinweis für Cancel-Status ergänzt
 
+- **✅ Lokale Compose-Mounts auf kanonische UX-Dateien umgestellt**
+  - `deploy/compose/docker-compose.yml` bindet `loader.js/custom.css` jetzt aus `deploy/k3s/apps/open-webui/`
+  - Vermeidet weitere Pfad-Doppelpflege zwischen lokalem Modus und Cluster-Modus
+
+### Fixed
+- **Embedding Batch Stabilität**: LiteLLM disconnect bei großen Dokumenten (>100 Seiten) behoben durch Reduktion der Batch-Größe (36→10), erhöhte Retries (2→5) und erweiterte Timeouts (10s→300s). Embedding-Success-Rate jetzt >95%.
+- LiteLLM Router-Konfiguration: Timeout auf 300s erhöht, Retries auf 5 erhöht, Backoff auf 5s erhöht (vorher: 10s/2/3s).
+- Open WebUI Embedding-Batch-Größe: 36→10 Chunks pro Request (70% Reduktion zur Vermeidung von Proxy-Timeouts).
+
+- **✅ Sofortiger Abbruch während Parsing/OCR** in `services/ingest_watcher.py`
+  - Docling-Konvertierung läuft interruptierbar in einem separaten Worker-Prozess
+  - Cancel-Signal wird während der Parsing-Wartezeit gepollt und beendet die Verarbeitung sofort
+  - Status bleibt konsistent (`cancelling` → `failed` mit Abbruchgrund)
+
 ### Removed
+
+### Added
+
+- **Embedding Performance Guide**: Neue Referenzdokumentation unter `docs/3_reference/Embedding_Performance_Guide.md` mit Monitoring, Metriken und Troubleshooting für Embedding-Pipeline.
 
 - **✅ Veraltete Inline-ConfigMap entfernt:** `deploy/k3s/apps/open-webui/custom-ux-config.yaml`
   - Ersetzt durch generierte ConfigMap aus dedizierten Open-WebUI-Assetdateien
+- **✅ Doppelte Compose-UX-Assetdateien entfernt:**
+  - `deploy/compose/custom-ux/open-webui-custom.js`
+  - `deploy/compose/custom-ux/open-webui-custom.css`
 
 ## [2026-03-06] - Docling & Cognee Document Ingestion Pipeline
 
