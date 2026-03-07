@@ -67,9 +67,17 @@ make -C deploy/k3s deploy-core
 
 **For agent setup** (GitHub Copilot, Claude CLI, Cline), see [AGENTS.md](AGENTS.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-### 👥 User Roles
-Fluxibri distinguishes three main personas:
-- **Admins:** Infrastructure, operations, resources.
-- **Devs:** Feature development, MCP integrations.
-- **Endusers:** Subject matter experts using the UI / Chat for RAG without technical overhead.
-[See User Roles Details](docs/4_explanation/USER_ROLES.md)
+### 👨‍💻 Quick-Start by Persona
+
+| Persona | Entry Point | Key Feature |
+| :--- | :--- | :--- |
+| **Admin** | [README.md](README.md) | Cluster Topology & Fleet status |
+| **Dev** | [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) | [Ingestion CLI](docs/2_how-to/ingestion/DEVELOPER_INGESTION.md) & API |
+| **Enduser** | [UI Feature Guide](docs/1_tutorials/UI_Feature_Guide.md) | Document Analysis & Web Search |
+
+---
+
+## 🏗️ Technical Highlights (January 2026)
+- **UI Persistence**: Shadow Asset Pattern ensures UX customizations survive container restarts.
+- **Inference**: Multi-tier `llama.cpp` fleet (Eco, Performance, Distributed).
+- **Ingestion**: Unified Docling + Cognee GraphRAG pipeline with real-time feedback.
