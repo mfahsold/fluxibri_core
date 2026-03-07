@@ -534,7 +534,7 @@ kubectl port-forward -n monitoring svc/prometheus-k8s 9090:9090
 
 - [Kepler Energy Monitoring Guide](Kepler_Energy_Monitoring_Guide.md)
 - [Metrics & Monitoring Quick Start](Metrics_Monitoring_Quick_Start.md)
-- [Energy Reports and Dashboards](Energy_Reports_and_Dashboards.md)
+- Energy Reports and Dashboards
 - [Operations Index](README.md)
 
 ---
@@ -549,4 +549,4 @@ kubectl port-forward -n monitoring svc/prometheus-k8s 9090:9090
 ---
 
 **Last updated:** 2026-01-08
-**PV energy integration for sustainable AI** - For architecture context, see [Energy Efficiency Design](../../4_explanation/Energy_Efficiency_Design.md)
+**PV energy integration for sustainable AI** - For architecture context, see Energy Efficiency Design

@@ -27,4 +27,4 @@ kubectl get pods -A
 
 - [K3s Restore Docs](https://docs.k3s.io/datastore/backup-restore)
 - [Cluster Backup Procedure](Cluster_Backup_Procedure.md)
-- [CHECK_K3S_STACK.md](CHECK_K3S_STACK.md)
+- [Health Check Guide](HEALTH_CHECK_GUIDE.md)

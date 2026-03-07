@@ -1,3 +1,9 @@
+---
+title: "Embedding Performance & Stability Guide"
+summary: "Mitigations and validation steps for stable large-document embedding ingestion"
+updated: 2026-03-07
+---
+
 # Embedding Performance & Stability Guide
 
 **Status:** Active Mitigation (2026-03-07)  

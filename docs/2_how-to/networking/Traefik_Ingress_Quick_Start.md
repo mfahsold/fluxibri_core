@@ -268,16 +268,16 @@ spec:
 
 1. **Create Ingress for your service** (use one of the patterns above)
 2. **Test**: `curl http://<hostname>.fluxibri.lan`
-3. **Advanced TLS**: See [TLS Certificate Management](../setup/TLS_Certificate_Management.md)
-4. **Custom middleware**: See [Traefik Middleware Guide](../3_reference/Traefik_Middleware_Advanced.md)
+3. **Advanced TLS**: See TLS Certificate Management
+4. **Custom middleware**: See Traefik Middleware Guide
 
 ---
 
 ## 🔗 Related Documentation
 
-- [Container Registry TLS Setup](../ops/Container_Registry_TLS_Setup.md) - Registry behind Traefik
+- Container Registry TLS Setup - Registry behind Traefik
 - [DNS Configuration](../ops/DNS_Based_Configuration.md) - Wildcard DNS setup
-- [K3s Networking Overview](../3_reference/K3s_Networking_Overview.md)
+- K3s Networking Overview
 
 ---
 

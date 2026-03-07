@@ -6,7 +6,7 @@ updated: 2026-01-09
 
 # Bare Metal Optimization Quick Start
 
-For full details, see the [Bare Metal Optimization Guide](../3_reference/Bare_Metal_Optimization_Guide.md).
+For full details, see the [Bare Metal Optimization Guide](../../3_reference/Bare_Metal_Optimization_Guide.md).
 
 
 ## Merged content (from docs/2_how-to/Bare_Metal_Optimization_Quick_Start.md, archived at docs/7_archive/auto_archive_2026-01-09_manual/Bare_Metal_Optimization_Quick_Start.md_archived_2026-01-09.md)
@@ -417,7 +417,7 @@ kubectl apply -f deploy/k3s/kepler/
 
 ## 📚 Weitere Ressourcen
 
-- **Vollständiger Guide:** [Bare Metal Optimization Guide](./Bare_Metal_Optimization_Guide.md)
+- **Vollständiger Guide:** [Bare Metal Optimization Guide](../../3_reference/Bare_Metal_Optimization_Guide.md)
 - **Konfigurationsdatei:** `scripts/ops/config/bare-metal-optimization.conf`
 - **Monitoring Tool:** `scripts/ops/bare-metal-monitoring.sh`
 - **Optimierungs-Script:** `scripts/ops/bare-metal-optimization.sh`

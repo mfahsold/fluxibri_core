@@ -1,7 +1,7 @@
 ---
 title: "User Roles & Personas"
 summary: "Die 3 grundlegenden Userarten in Fluxibri: Admins, Devs und fachliche Enduser."
-updated: $(date +%Y-%m-%d)
+updated: 2026-03-07
 ---
 
 # User Roles & Personas

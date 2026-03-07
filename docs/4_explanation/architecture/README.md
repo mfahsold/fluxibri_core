@@ -1,23 +1,19 @@
 ---
 title: "Architecture"
-updated: 2026-01-15
+updated: 2026-03-07
 ---
 
 # Architecture
 
 ## Core Documents
 
-- [Conceptual Architecture](./ARCHITECTURE_CONCEPTUAL.md) - System overview
-- [Build & Distribution](./Build_And_Distribution_Architecture.md) - Build pipeline
-- [Energy Orchestration](./ENERGY_ORCHESTRATION_COMPLETE.md) - Energy-aware routing
+- [Conceptual Architecture](./ARCHITECTURE_CONCEPTUAL.md) - System overview and component relationships
+- [Build & Distribution](./Build_And_Distribution_Architecture.md) - Build pipeline and multi-arch distribution
+- [Resource Management](./RESOURCE_MANAGEMENT.md) - Quotas, limits, and scheduling
+- [Eternal Memory](./ETERNAL_MEMORY.md) - Persistent knowledge architecture (Cognee GraphRAG)
+- [Adaptive Resource Quotas](./ADAPTIVE_RESOURCES_QUOTAS_CONCEPT.md) - Dynamic quota concept
 
-## Orchestration
+## Research & Analysis
 
-- [Orchestrator Control Flow](./ORCHESTRATOR_CONTROL_FLOW.md) - Request routing
-- [Parallel Orchestration](./Parallel_Orchestration_Summary.md) - Multi-query handling
-
-## Network & Workers
-
-- [Network Topology](./Network_Topology_And_Node_Discovery_2025-10-18.md) - Service discovery
-- [Multinode Architecture](./Multinode_Architecture.md) - Distributed deployment
-- [Worker Cascade](./Worker_Cascade_Mechanics.md) - Tier escalation
+- [Model Caching Research](./RESEARCH_MODEL_CACHING_2026.md) - Shared model cache strategies
+- [ONNX Backend](./ONNX_Backend_Architecture.md) - ONNX runtime integration

@@ -18,8 +18,8 @@ updated: 2026-02-04
 | **Mode A (Worker) vs Mode B (Laptop)** | [Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md) |
 | **MCP AI Server Setup** | [MCP Servers Guide](MCP_Servers.md) |
 | **Distributed Buildx (Cluster Pool)** | [Developer Quickstart](../../../DEVELOPER_QUICKSTART.md#distributed-buildx-cluster-build-pool) |
-| **Multi-Arch Builds** | [Multi-Arch Build Guide](DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md) |
-| **Git & Contribution Rules** | [Git Workflow Guide](Git_Workflow_Reference.md) |
+| **Multi-Arch Builds** | Multi-Arch Build Guide |
+| **Git & Contribution Rules** | Git Workflow Guide |
 
 ---
 *Legacy documentation has been archived to [docs/7_archive/](../7_archive/). If you miss a file, check there first.*

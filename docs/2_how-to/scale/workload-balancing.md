@@ -250,7 +250,7 @@ utilization efficiency
 
 -   [Health Monitoring](../monitor/health-dashboard.md) - Monitor load
     balancing metrics
--   [Performance Tuning](memory-tuning.md) - Optimize individual worker
+-   Performance Tuning - Optimize individual worker
     performance
 -   [System
     Architecture](../../../4_explanation/concepts/highlevelarchitecture.md) -

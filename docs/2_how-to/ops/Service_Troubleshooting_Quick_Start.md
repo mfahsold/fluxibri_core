@@ -96,6 +96,6 @@ kubectl describe resourcequota -n <namespace>
 
 ## 🔗 See Also
 
-- [CHECK_K3S_STACK.md](CHECK_K3S_STACK.md) - Full cluster health audit
-- [Cluster Operations Runbook](../Cluster_Operations_Runbook.md) - Complete ops guide
+- [Health Check Guide](HEALTH_CHECK_GUIDE.md) - Full cluster health audit
+- [Cluster Recovery Runbook](./Cluster_Recovery_Runbook.md) - Complete ops guide
 - [SSH Troubleshooting](SSH_Troubleshooting_Quick_Reference.md) - Node access issues

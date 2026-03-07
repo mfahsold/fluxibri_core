@@ -408,7 +408,7 @@ See `/docs/3_reference/ENDUSER_BLOCKER_LIST.md` for technical implementation tas
 ---
 
 ## 📚 Related Documentation
-- [Open WebUI Deployment Guide](/docs/2_how-to/deploy/Open_WebUI_Deployment.md)
-- [Cognee Integration Strategy](/docs/4_explanation/Cognee_Integration_Strategy.md)
-- [MCP Integration Guide](/docs/2_how-to/use/MCP_Integration_Guide.md)
-- [Service Integration Troubleshooting](/docs/2_how-to/ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md)
+- [Open WebUI Deployment Guide](../2_how-to/deploy/Open_WebUI_Deployment.md)
+- [Cognee Integration Strategy](../4_explanation/Cognee_Integration_Strategy.md)
+- [MCP Integration Guide](../2_how-to/use/MCP_Integration_Guide.md)
+- [Service Integration Troubleshooting](../2_how-to/ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md)

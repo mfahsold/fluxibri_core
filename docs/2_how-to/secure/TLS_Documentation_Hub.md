@@ -22,7 +22,7 @@ This hub links to all TLS-related documentation. There are two distinct TLS syst
 | Check certificate roles and env vars | [TLS Quick Reference](../guides/TLS_Quick_Reference.md) |
 | Manage Traefik TLS operationally | [Traefik TLS Quick Reference](../../3_reference/Traefik_TLS_Quick_Reference.md) |
 | Debug complex TLS configuration issues | [TLS Configuration Architecture](../troubleshooting/TLS_Configuration_Architecture.md) |
-| Debug mTLS handshake failures | [mTLS Handshake Debugging](../troubleshooting/mTLS_Handshake_Debugging.md) |
+| Debug mTLS handshake failures | mTLS Handshake Debugging (see TLS Troubleshooting Guide) |
 | Understand security model | [Security Model](../../4_explanation/Security_Model.md) |
 
 ---
@@ -37,7 +37,7 @@ For secure communication between orchestrator, workers, retriever, and embedding
 ### Troubleshooting
 - **[TLS Troubleshooting Guide](../guides/TLS_Troubleshooting_Guide.md)** - Common symptoms and fixes, verification commands
 - **[TLS Configuration Architecture](../troubleshooting/TLS_Configuration_Architecture.md)** - Deep dive into config flow, root cause analysis
-- **[mTLS Handshake Debugging](../troubleshooting/mTLS_Handshake_Debugging.md)** - Detailed handshake debugging
+- **mTLS Handshake Debugging** - Detailed handshake debugging
 
 ### Key Files
 - Certificate generation: `scripts/ops/setup_tls.sh`

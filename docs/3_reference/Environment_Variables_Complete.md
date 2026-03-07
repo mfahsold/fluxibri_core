@@ -18,7 +18,7 @@ aligning its flight path, `.env` now mirrors `.env.example` exactly. The
 example groups settings by purpose while `.env` keeps the same order
 without comments.
 
-See the [Quickstart section](../../1_tutorials/quickstart_tldr.md) for when these
+See the [Quickstart section](../1_tutorials/quickstart_tldr.md) for when these
 variables are required.
 
 # ## Backend selection and CPU tuning
@@ -379,7 +379,7 @@ includes common modules like RediSearch. Additional libraries from
 `REDIS_MODULES_DIR` are only loaded when the binary name does not
 contain `redis-stack-server`. When the server prints
 `overcommit_memory is set to 0`, follow the steps in
-[Troubleshooting](Troubleshooting.md#docker-environment) to update the
+Troubleshooting (docker-environment section) to update the
 kernel setting.
 
 # # Model Paths
@@ -508,7 +508,7 @@ are confirmed. The GGUF inspector now accepts the full curated set
 (TinyLlama, Phi-3.5, Mistral, Llama 3.1, [Model], DeepSeek Coder, Gemma 2).
 Takeaway: verify your micro weights right after the download.
 
-See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps
+See Dev Up Workflow for the remaining setup steps
 including `setup_llama_cpp.sh` and environment helpers. \## Context
 Building
 
@@ -962,7 +962,7 @@ in mind when overriding the endpoint.
 
 The retriever service itself listens on `RETRIEVER_PORT`. When
 `fluxibri up` assigns a free port, it also sets `RETRIEVER_ADDR` to
-`localhost:$RETRIEVER_PORT`. See the [Retriever guide](Retriever.md) for
+`localhost:$RETRIEVER_PORT`. See the Retriever guide for
 a full list of options.
 
 # ## Prompt and retrieval toggles
@@ -1104,7 +1104,7 @@ maintaining accuracy.
   `VERBOSE`            Print each executed command in helper scripts
   ------------------------------------------------------------------------------------
 
-See [Logging](Logging.md) for more details. `LOG_FILE` sets the path to
+See Logging for more details. `LOG_FILE` sets the path to
 the log file written by `fluxibri up`.
 
 Fluxibri follows 12-factor logging guidance: services write structured
@@ -1259,7 +1259,7 @@ REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
-Refer to [Multi-Arch Build](Multi_Arch_Build.md) when compiling for different architectures. Common commands:
+Refer to Multi-Arch Build when compiling for different architectures. Common commands:
 ```bash
 fluxibri build -p linux/amd64
 fluxibri build -p linux/arm64
@@ -1325,7 +1325,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
   -----------------------------------------------------------------------------
 
 A nimble worker dances through queued prompts---see
-[Worker_Batcher.md](Worker_Batcher.md) for the prototype.
+Worker_Batcher for the prototype.
 
 # # Wake-on-LAN
 

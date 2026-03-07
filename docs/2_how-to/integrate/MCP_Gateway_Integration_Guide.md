@@ -588,8 +588,7 @@ See `deploy/k3s/core/mcp-gateway/configmap.yaml` for full configuration.
 
 - [MCP Specification](https://modelcontextprotocol.io/)
 - [Fluxibri Architecture](../4_explanation/architecture/)
-- [Cluster Management](./Cluster_Management.md)
-- [SOTA 2026 Best Practices](../../AGENTS.md#ai-agent-integration)
+- [SOTA 2026 Best Practices](../../../AGENTS.md#ai-agent-integration)
 
 ---
 

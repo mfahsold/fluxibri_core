@@ -20,4 +20,4 @@ Scaling strategies for Fluxibri deployments.
 ## Related
 
 - [Environment Variables](../../3_reference/Environment_Variables_Complete.md) - Tuning parameters
-- [Cluster Operations](../Cluster_Operations_Runbook.md) - Operations guide
+- [Cluster Operations](../ops/Cluster_Recovery_Runbook.md) - Operations guide

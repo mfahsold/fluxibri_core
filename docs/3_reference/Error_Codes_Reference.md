@@ -712,7 +712,7 @@ retryable for safety)
 -   **Recovery**:
 
         1.  Check `deploy/k3s/llama-box/litellm.yaml` for misplaced parameters
-        2.  Move parameter to correct section (see [LiteLLM Configuration Reference](../../2_how-to/dev/LiteLLM_Configuration_Reference.md#3-config-file-schema-litellmyaml))
+        2.  Move parameter to correct section (see LiteLLM Configuration Reference)
         3.  Apply: `kubectl apply -f deploy/k3s/llama-box/litellm.yaml`
         4.  Restart: `kubectl delete pod -n llama-box-system -l app=litellm`
 

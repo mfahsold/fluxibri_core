@@ -20,8 +20,8 @@ Vor dem Public Release müssen alle Secrets aus der Git-History entfernt werden.
 
 **For detailed planning and tracking:**
 
-- **[SECRETS_CLEANUP_ACTION_PLAN.md](../../../SECRETS_CLEANUP_ACTION_PLAN.md)** - Comprehensive implementation guide
-- **[scripts/security/](../../../scripts/security/)** - Automation scripts and tools
+- **SECRETS_CLEANUP_ACTION_PLAN** - Comprehensive implementation guide (completed, archived)
+- **scripts/security/** - Automation scripts and tools
 
 ---
 
@@ -117,15 +117,15 @@ git filter-repo --invert-paths --path '.env.local.backup_before_ip_fix_20251203'
 
 ⚠️ **KRITISCH**: Alle exponierten Secrets MÜSSEN rotiert werden!
 
-**Automation:** Use `./scripts/security/rotate-secrets.sh` for assisted rotation (see [scripts/security/README.md](../../../scripts/security/README.md))
+**Automation:** Use `./scripts/security/rotate-secrets.sh` for assisted rotation.
 
-**See:** [SECRETS_CLEANUP_ACTION_PLAN.md](../../../SECRETS_CLEANUP_ACTION_PLAN.md) for detailed implementation guide with all command snippets and step-by-step actions.
+**See:** SECRETS_CLEANUP_ACTION_PLAN (completed, archived) for detailed implementation guide.
 
 ### Rotation Status
 
 **All 4 secrets rotation-ready** (not yet executed - awaiting authorization):
 
-- `HF_TOKEN` → Manual generation ([Action Plan](../../../SECRETS_CLEANUP_ACTION_PLAN.md))
+- `HF_TOKEN` → Manual generation (see Action Plan, archived)
 - `REDIS_PASSWORD` → Automated via [rotate-secrets.sh](../../../scripts/security/rotate-secrets.sh)
 - `N8N_DB_PASSWORD` → Automated via [rotate-secrets.sh](../../../scripts/security/rotate-secrets.sh)
 - `N8N_BASIC_AUTH_PASSWORD` → Automated via [rotate-secrets.sh](../../../scripts/security/rotate-secrets.sh)

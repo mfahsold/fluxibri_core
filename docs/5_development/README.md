@@ -1,3 +1,9 @@
+---
+title: "Development Documentation"
+summary: "Public development entry points and contribution references"
+updated: 2026-03-07
+---
+
 # Development Documentation
 
 Internal development documentation has been moved to a private repository.

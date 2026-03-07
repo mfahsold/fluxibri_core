@@ -1,3 +1,9 @@
+---
+title: "Multi-Arch Policy"
+summary: "Policy and checklists for multi-architecture image delivery in Fluxibri"
+updated: 2026-03-07
+---
+
 # Multi-arch policy (developer & infra)
 
 Goal: build, publish and deploy multi-architecture container images by default so the mixed ARM/AMD Fluxibri cluster runs reliably with minimal operator toil.

@@ -47,6 +47,7 @@ spec:
         - key: "gpu"
           operator: "Exists"
           effect: "NoSchedule"
+      # No nodeSelector — registry uses NFS storage (RWX) and can run on any node
       containers:
         - name: registry
           image: registry:2
@@ -54,6 +55,7 @@ spec:
             - name: registry
               containerPort: 5000
               protocol: TCP
+              # hostPort removed — NodePort 30500 provides cluster-wide access
           env:
             - name: REGISTRY_HTTP_ADDR
               value: "0.0.0.0:5000"
@@ -99,7 +101,7 @@ spec:
       volumes:
         - name: registry-storage
           persistentVolumeClaim:
-            claimName: registry-pvc
+            claimName: registry-nfs-pvc
 ---
 # Registry Service
 apiVersion: v1

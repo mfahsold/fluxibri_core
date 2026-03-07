@@ -60,4 +60,4 @@ Workloads are scaled based on energy signals (Battery %, Solar W) using KEDA Pro
 - **Automation**: The `energy-scheduler` service is the exclusive writer for quota updates in production.
 
 ---
-*See also: [ENERGY_ORCHESTRATION_COMPLETE.md](./ENERGY_ORCHESTRATION_COMPLETE.md) for the optimization engine logic.*
+*See also: [Adaptive Resource Quotas](./ADAPTIVE_RESOURCES_QUOTAS_CONCEPT.md) for the dynamic quota concept.*

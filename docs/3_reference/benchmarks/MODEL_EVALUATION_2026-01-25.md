@@ -60,4 +60,4 @@ The prompt asked how this helps in a cluster with **Jetson (ARM)** and **RX 7900
 
 ## 🚀 Future Work
 
-We intend to implement **Speculative Decoding** using the 0.5B model as a draft for the 32B coordinator to alleviate the CPU-fallback bottleneck observed in the [Baseline Report](docs/3_reference/benchmarks/BASELINE_2026-01-25.md).
+We intend to implement **Speculative Decoding** using the 0.5B model as a draft for the 32B coordinator to alleviate the CPU-fallback bottleneck observed in the [Baseline Report](./BASELINE_2026-01-25.md).

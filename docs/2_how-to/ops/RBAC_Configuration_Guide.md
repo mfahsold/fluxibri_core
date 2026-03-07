@@ -429,6 +429,6 @@ Reason: My CI/CD pipeline needs to update deployments when code is pushed.
 ## See Also
 
 - [Kubernetes RBAC Docs](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)
-- [Multi-Tenant Isolation](./Multi_Tenant_Isolation.md) - Secure namespace setup
+- Multi-Tenant Isolation - Secure namespace setup
 - [Resource Limits and Quotas](./Resource_Limits_and_Quotas.md) - Prevent resource hogging
-- [Cluster Operations Runbook](../Cluster_Operations_Runbook.md) - Cluster management
+- [Cluster Recovery Runbook](./Cluster_Recovery_Runbook.md) - Cluster management

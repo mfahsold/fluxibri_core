@@ -6,7 +6,7 @@ updated: 2026-01-15
 
 # CLI Quickstart
 
-Quick reference for the `fluxibri` CLI. For cluster development, see [Developer Quickstart](../dev/Developer_Quickstart.md).
+Quick reference for the `fluxibri` CLI. For cluster development, see [Developer Quickstart](../../DEVELOPER_QUICKSTART.md).
 
 ## Prerequisites
 

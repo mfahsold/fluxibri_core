@@ -252,9 +252,9 @@ Track:
 ## 📚 Related Documentation
 
 - [Operations Index](../ops/README.md)
-- [MCP Servers Architecture](../../4_explanation/MCP_Architecture.md)
-- [SearXNG Integration Guide](../setup/SearXNG_Integration.md)
-- [Kubernetes Debugging Quick Reference](../../3_reference/Kubernetes_Debugging.md)
+- MCP Servers Architecture
+- SearXNG Integration Guide
+- Kubernetes Debugging Quick Reference
 
 ---
 

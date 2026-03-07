@@ -361,4 +361,4 @@ kubectl logs -n <namespace> --all-containers=true --timestamps=true
 - [RBAC Configuration Guide](../2_how-to/ops/RBAC_Configuration_Guide.md) - Setup & examples
 - [Multi-Tenant Isolation](../2_how-to/secure/Multi_Tenant_Isolation.md) - Complete isolation setup
 - [Resource Limits and Quotas](../2_how-to/ops/Resource_Limits_and_Quotas.md) - Resource management
-- [TLS Documentation Hub](./TLS_Documentation_Hub.md) - Encryption setup
+- [TLS Documentation Hub](../2_how-to/secure/TLS_Documentation_Hub.md) - Encryption setup

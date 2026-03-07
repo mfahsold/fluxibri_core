@@ -1,3 +1,9 @@
+---
+title: "LLM API Usage (llama-box Fleet)"
+summary: "Canonical usage patterns and endpoint guidance for Fluxibri's tiered LLM API"
+updated: 2026-03-07
+---
+
 # LLM API Usage (llama-box Fleet)
 
 Guide for using the local LLM inference API in the cluster. Fluxibri provides a tiered model architecture to balance reasoning capability, multimodal features, and energy efficiency.
@@ -416,7 +422,7 @@ echo "Using Model: $OPENAI_MODEL at $OPENAI_API_BASE"
 
 ## See Also
 
-- [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) - Build environment setup
+- [DEVELOPER_QUICKSTART.md](../../../DEVELOPER_QUICKSTART.md) - Build environment setup
 - [LLM Inference Stack Guide](../../3_reference/LLM_Inference_Stack_Guide.md) - Full documentation
 - [llama-box Migration](../../../deploy/k3s/llama-box/MIGRATION.md) - Architecture details
 - [RPC Testing Guide](../../../deploy/k3s/llama-box/RPC-TESTING.md) - RPC distributed inference testing

@@ -1,3 +1,11 @@
+---
+title: "Architecture Decision: Document Management & RAG Strategy"
+summary: "Finalisierte Entscheidung und Ist-Stand für OpenWebUI Uploads, Open Brain Ingestion und Status-Feedback"
+updated: 2026-03-07
+status: "✅ IMPLEMENTED (Option 3 - MCP-zentrierte Auto-Ingestion mit Status-API)"
+---
+
+## Architecture Decision: Document Management & RAG Strategy (March 2026)
 
 ### 8. Embedding Batch Stability (2026-03-07)
 
@@ -12,14 +20,6 @@
 **Effekt:** Embedding-Success-Rate >95% für Dokumente bis 200 Seiten.
 
 **Siehe:** `docs/3_reference/Embedding_Performance_Guide.md` für Details.
----
-title: "Architecture Decision: Document Management & RAG Strategy"
-summary: "Finalisierte Entscheidung und Ist-Stand für OpenWebUI Uploads, Open Brain Ingestion und Status-Feedback"
-updated: 2026-03-07
-status: "✅ IMPLEMENTED (Option 3 - MCP-zentrierte Auto-Ingestion mit Status-API)"
----
-
-## Architecture Decision: Document Management & RAG Strategy (March 2026)
 
 ## ✅ Decision (final): Option 3 als Standardpfad
 

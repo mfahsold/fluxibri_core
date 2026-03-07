@@ -412,9 +412,9 @@ Before marking Dynamic Partitioning, Network SLAs, and Secure Join as "complete"
 
 - [Main PRD](Product_Requirements_Document.md)
 - [llama-box Distributed Inference](../../deploy/k3s/llama-box/MIGRATION.md)
-- [Multinode Architecture](../../docs/4_explanation/architecture/Multinode_Architecture.md)
+- Multinode Architecture (see [Architecture](../../docs/4_explanation/architecture/README.md))
 - [Energy Scheduler](../../products/energy-scheduler/README.md)
-- [Heterogeneous Swarm Design](../../docs/4_explanation/architecture/HETEROGENEOUS_SWARM_DESIGN.md)
+- Heterogeneous Swarm Design (see [Architecture](../../docs/4_explanation/architecture/README.md))
 
 ---
 

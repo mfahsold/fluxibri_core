@@ -33,5 +33,5 @@ Internal business documentation (strategy, market research, financial planning) 
 ## Quick Links
 
 - **Documentation Hub:** [docs/index.md](../index.md)
-- **ROI Analysis:** [Low Hanging Fruits Analysis](../3_reference/Low_Hanging_Fruits_Analysis_2026.md)
+- **ROI Analysis:** Low Hanging Fruits Analysis (archived)
 - **License:** [AGPL v3.0](../../LICENSE)

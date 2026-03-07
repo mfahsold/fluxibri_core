@@ -8,7 +8,7 @@ updated: 2026-01-09
 This short guide lists the commands needed to install the essential
 build tools on Ubuntu and macOS. It complements the [System
 Requirements](System_Requirements.md) reference and the tool versions
-shown in the [README](../../README.md#required-tool-versions).
+shown in the [README](../../../README.md#required-tool-versions).
 
 # # Ubuntu 22.04+
 

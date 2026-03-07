@@ -122,4 +122,4 @@ If cluster loses power ungracefully:
 
 - [Cluster Backup Procedure](Cluster_Backup_Procedure.md) - Regular backups
 - [Cluster Power Cycle Runbook](Cluster_Power_Cycle_Runbook.md) - Troubleshooting power issues
-- [CHECK_K3S_STACK.md](CHECK_K3S_STACK.md) - Post-startup validation
+- [Health Check Guide](HEALTH_CHECK_GUIDE.md) - Post-startup validation

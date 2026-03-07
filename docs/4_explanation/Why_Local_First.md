@@ -12,4 +12,4 @@ Local-first inference provides:
 - Privacy and GDPR compliance (data never leaves the premises)
 - Cost advantages for predictable workloads on bare metal
 
-See [DISTRIBUTED_INFERENCE_READY.md](../DISTRIBUTED_INFERENCE_READY.md) for readiness patterns.
+See the [Conceptual Architecture](./architecture/ARCHITECTURE_CONCEPTUAL.md) for distributed inference patterns.

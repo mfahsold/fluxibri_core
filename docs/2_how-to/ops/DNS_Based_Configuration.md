@@ -272,4 +272,4 @@ source "${BASH_SOURCE%/*}/../.env" 2>/dev/null || source .env
 - [12-Factor App: Config](https://12factor.net/config)
 - [Kubernetes DNS](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)
 - [dnsmasq Documentation](https://thekelleys.org.uk/dnsmasq/doc.html)
-- [Fluxibri Multi-Node Setup](./Multinode_RPi5_Setup_Guide.md)
+- Fluxibri Multi-Node Setup

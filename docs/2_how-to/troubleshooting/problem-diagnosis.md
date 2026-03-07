@@ -349,7 +349,7 @@ should be updated after resolution to help future operations.*
 
 -   **[Health Monitoring](../monitor/health-dashboard.md)** - Ongoing
     status tracking
--   **[System Scaling](../scale/performance-tuning.md)** - Capacity
+-   **System Scaling** - Capacity
     adjustments
 -   **[Configuration Reference](../../reference/config/)** - Complete
     configuration options`</content>`{=html}

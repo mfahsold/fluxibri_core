@@ -466,9 +466,8 @@ mcp_searxng_health_status
 
 ## Related Documentation
 
-- [Search Endpoint Usage Guide](./Search_Endpoint_Usage_Guide.md)
-- [MCP Integration Guide](./MCP_Integration_Guide.md)
-- [SearXNG Setup](../setup/MCP_Search_Integration.md)
+- [MCP Integration Guide](../2_how-to/use/MCP_Integration_Guide.md)
+- SearXNG Setup (see AGENTS.md for current integration)
 
 ---
 

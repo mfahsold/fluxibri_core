@@ -1,3 +1,9 @@
+---
+title: "Fluxibri Cluster Performance & Sustainability Report"
+summary: "Post-harmonization benchmark matrix for hardware, network, and inference tiers"
+updated: 2026-03-07
+---
+
 # Fluxibri Cluster Performance & Sustainability Report (Post-Harmonization)
 **Date:** 2026-01-26 17:31:12
 

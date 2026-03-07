@@ -200,6 +200,6 @@ Build parallelism is managed via:
 
 # # See Also
 
--   [AGENTS.md](../../../AGENTS.md) - Environment configuration patterns
+-   [AGENTS.md](../../AGENTS.md) - Environment configuration patterns
 -   [LLM_Inference_Stack_Guide.md](LLM_Inference_Stack_Guide.md) - llama.cpp and llama-box build details
--   [Config_Pattern_Comparison.md](Config_Pattern_Comparison.md) - Viper usage patterns
+-   Config_Pattern_Comparison.md - Viper usage patterns

@@ -445,5 +445,5 @@ A: Cmd+Shift+P → "Settings Sync: Configure" → toggle off specific settings.
 ## Further Reading
 
 - [VSCode Settings Sync Docs](https://code.visualstudio.com/docs/editor/settings-sync)
-- [MCP Gateway Integration Guide](./MCP_Gateway_Integration_Guide.md)
+- [MCP Gateway Integration Guide](../integrate/MCP_Gateway_Integration_Guide.md)
 - [Fluxibri Architecture](../4_explanation/architecture/)

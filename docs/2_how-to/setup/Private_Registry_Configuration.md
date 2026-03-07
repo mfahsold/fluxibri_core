@@ -381,9 +381,9 @@ docker push registry.registry.svc.cluster.local:5000/my-app:v1
 
 ## 📚 Related Guides
 
-- [Container Build Guide](../dev/DISTRIBUTED_MULTIARCH_BUILD_GUIDE.md) - Build for multiple architectures
-- [Kubernetes Deployment](Kubernetes_Deployment_Workflow.md) - Deploy images
-- [Registry Backup](Cluster_Backup_Procedure.md) - Backup procedures
+- Container Build Guide - Build for multiple architectures
+- Kubernetes Deployment - Deploy images
+- [Registry Backup](../ops/Cluster_Backup_Procedure.md) - Backup procedures
 - [Operations Index](README.md) - All ops guides
 
 ---

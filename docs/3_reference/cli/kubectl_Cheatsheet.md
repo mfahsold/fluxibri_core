@@ -26,4 +26,4 @@ kubectl rollout status deployment/<name> -n <namespace>
 kubectl port-forward svc/<service> 8080:80 -n <namespace>
 ```
 
-See [Kubernetes Deployment Workflow](../2_how-to/ops/Kubernetes_Deployment_Workflow.md) for standard patterns.
+See the [Ops Index](../../2_how-to/ops/README.md) for standard deployment patterns.

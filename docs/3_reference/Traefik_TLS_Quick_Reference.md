@@ -278,9 +278,9 @@ kubectl rollout restart deployment/traefik -n kube-system
 
 ## Documentation Links
 
-- **Full Setup Guide:** [`Traefik_TLS_Certificate_Setup.md`](./Traefik_TLS_Certificate_Setup.md)
-- **Execution Summary:** [`TRAEFIK_TLS_EXECUTION_SUMMARY_2026-01-09.md`](../7_archive/TRAEFIK_TLS_EXECUTION_SUMMARY_2026-01-09.md)
-- **Implementation Plan:** [`TRAEFIK_TLS_IMPLEMENTATION_PLAN_2026-01-09.md`](../7_archive/TRAEFIK_TLS_IMPLEMENTATION_PLAN_2026-01-09.md)
+- **Full Setup Guide:** [`Traefik_TLS_Certificate_Setup.md`](../2_how-to/dev/Traefik_TLS_Certificate_Setup.md)
+- **Execution Summary:** TRAEFIK_TLS_EXECUTION_SUMMARY_2026-01-09 (archived)
+- **Implementation Plan:** TRAEFIK_TLS_IMPLEMENTATION_PLAN_2026-01-09 (archived)
 
 ---
 

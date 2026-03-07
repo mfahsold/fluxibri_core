@@ -66,7 +66,7 @@ VECTOR_DATASET_DATABASE_HANDLER: lancedb  # Isolates vector datasets
 GRAPH_DATASET_DATABASE_HANDLER: kuzu      # Isolates graph datasets
 ```
 
-**See Also:** [MCP_User_Context_Integration.md](MCP_User_Context_Integration.md)
+**See Also:** MCP_User_Context_Integration.md
 
 ---
 
@@ -320,7 +320,7 @@ See [tests/cognee/test_multi_user_isolation.py](../../tests/cognee/test_multi_us
 
 **Fluxibri Context:**
 - Best Practices Analysis: [Cognee_Best_Practices_Analysis.md](../4_explanation/Cognee_Best_Practices_Analysis.md)
-- Implementation Status: [COGNEE_IMPLEMENTATION_STATUS.md](../../COGNEE_IMPLEMENTATION_STATUS.md)
+- Implementation Status: COGNEE_IMPLEMENTATION_STATUS.md
 - Docker Compose: [deploy/compose/docker-compose.yml](../../deploy/compose/docker-compose.yml)
 
 ---

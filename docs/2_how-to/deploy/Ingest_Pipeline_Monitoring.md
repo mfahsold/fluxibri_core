@@ -397,6 +397,6 @@ Set in `deploy/compose/docker-compose.yml` under `ingest-watcher` and `ingest-st
 
 ## Related Documentation
 
-- [Document Upload & RAG](../deploy/Open_WebUI_RAG_Setup.md)
+- Document Upload & RAG
 - [Cognee Integration](../../4_explanation/Cognee_Integration_Strategy.md)
 - [LLM Inference Stack](../../3_reference/LLM_Inference_Stack_Guide.md)

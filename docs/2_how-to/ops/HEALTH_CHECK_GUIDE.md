@@ -2,10 +2,9 @@
 title: "Cluster Health Check Guide"
 summary: "Manual and automated health checks for the Fluxibri K3s cluster"
 updated: 2026-01-23
----
 
 # Cluster Health Check Guide
-
+updated: 2026-03-07
 This guide covers both manual health checks using the `fluxibri` CLI and automated monitoring.
 
 ## 🛠️ Manual Health Checks

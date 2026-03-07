@@ -200,7 +200,7 @@ CIS Kubernetes Benchmark v1.9 - Control 1.2.35: CHECKING...
 
 **Only if you want full control over encryption providers (e.g., AWS KMS).**
 
-See detailed guide: [docs/3_reference/Secrets_Encryption_Guide.md](../3_reference/Secrets_Encryption_Guide.md)
+See detailed guide: Secrets Encryption Guide (refer to K3s docs for encryption-at-rest setup)
 
 **Quick setup:**
 

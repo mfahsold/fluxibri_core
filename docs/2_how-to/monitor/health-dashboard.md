@@ -310,7 +310,7 @@ data - Update Grafana dashboards
 
 # # Related Documentation
 
--   [Problem Diagnosis](../troubleshoot/problem-diagnosis.md)
+-   [Problem Diagnosis](../troubleshooting/problem-diagnosis.md)
 -   [Performance Tuning](../scale/workload-balancing.md)
 -   [System
     Architecture](../../../4_explanation/concepts/highlevelarchitecture.md)
@@ -320,4 +320,4 @@ data - Update Grafana dashboards
 ------------------------------------------------------------------------
 
 *For service-specific troubleshooting, see the [Troubleshooting
-Guide](../troubleshoot/problem-diagnosis.md)*
+Guide](../troubleshooting/problem-diagnosis.md)*

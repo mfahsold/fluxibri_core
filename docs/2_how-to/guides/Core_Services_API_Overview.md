@@ -16,19 +16,19 @@ All service definitions are located in the `proto/fluxibri/` directory.
 
 Here are the detailed API documentation pages for each core service:
 
--   **[Orchestrator Service](./Orchestrator_Service_API.md)**
+-   **Orchestrator Service**
     - The central coordinator that handles user queries, manages
         worker nodes, and orchestrates the flow of tasks between
-        different components.
--   **[Voice Service](./Voice_Service_API.md)**
+        different components. (API details documented in AGENTS.md)
+-   **Voice Service**
     - Provides APIs for speech-to-text (STT), text-to-speech (TTS),
-        and a complete voice-ordering pipeline.
--   **[LLM Service](./LLM_Service_API.md)**
+        and a complete voice-ordering pipeline. (API details documented in AGENTS.md)
+-   **LLM Service**
     - The direct interface to the language models, responsible for
-        handling prompt generation in a streaming fashion.
--   **[Honeybadger Service](./Honeybadger_Service_API.md)**
+        handling prompt generation in a streaming fashion. (API details documented in AGENTS.md)
+-   **Honeybadger Service**
     - The energy-aware negotiator that makes scheduling decisions
-        based on a global power budget and bids from workers.
+        based on a global power budget and bids from workers. (API details documented in AGENTS.md)
 
 By reviewing these documents, the Integrations team can get a
 comprehensive understanding of how to interact with the `fluxibri_core`

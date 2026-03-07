@@ -24,7 +24,7 @@ Fluxibri was tested on:
 Install the following tools before the first build:
 
 -   **Docker** 20.10 or newer with the Compose plugin and Buildx
--   **Go** 1.25 or newer -- see [Go and ko Setup](Go_Ko_Setup.md)
+-   **Go** 1.25 or newer -- see Go and ko Setup
 -   **ko** 0.18 or newer
 -   **redis/redis-stack-server** container (default). Set
     `REDIS_USE_DOCKER=1` to force the container even when
@@ -260,7 +260,7 @@ ARM images.
 9.  **Build amd64 images** `fluxibri build -p linux/amd64`
 
 10. **Build arm64 images** `fluxibri build -p linux/arm64` See
-    [Multi-Arch Build](Multi_Arch_Build.md) for building both at once.
+    Multi-Arch Build for building both at once.
 
 11. **Run the development stack**
 
@@ -330,7 +330,7 @@ Reload with `source ~/.bashrc`.
 
 # # Troubleshooting
 
-See [Troubleshooting](Troubleshooting.md) for common issues such as
+See Troubleshooting for common issues such as
 permission errors, missing tools and how to restore the `llama.cpp`
 sources.
 

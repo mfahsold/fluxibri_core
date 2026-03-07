@@ -1,3 +1,9 @@
+---
+title: "External App Integration Guide"
+summary: "Non-invasive Kustomize patch strategy for integrating upstream applications"
+updated: 2026-03-07
+---
+
 
 ## 🎯 Integration Pattern (Kustomize Patches)
 

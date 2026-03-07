@@ -216,8 +216,8 @@ This dynamically queries the cluster and presents a unified table of reachable U
 ## Related Documentation
 
 - [Local CI/CD & Registry Architecture](../4_explanation/Local_CI_Registry_Concept.md)
-- [Developer Quickstart](../DEVELOPER_QUICKSTART.md)
-- [Day-1 Deployment SOP](../1_tutorials/Day1_Deployment_SOP.md)
+- [Developer Quickstart](../../DEVELOPER_QUICKSTART.md)
+- Day-1 Deployment SOP
 
 ---
 

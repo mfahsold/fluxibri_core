@@ -150,9 +150,9 @@ updated: 2026-01-05
 
 - **Feature Matrix (YAML):** [docs/3_reference/FEATURE_MATRIX.yaml](FEATURE_MATRIX.yaml)
 - **Full Comparison (Markdown):** [docs/3_reference/FEATURE_COMPARISON.md](FEATURE_COMPARISON.md)
-- **Competitive Analysis (Archived):** [docs/7_archive/DETAILED_COMPETITIVE_ANALYSIS_2026-01-05.md](../../7_archive/DETAILED_COMPETITIVE_ANALYSIS_2026-01-05.md)
-- **Blog Post #1 Outline:** [docs/6_business/blog-drafts/01-why-we-built-fluxibri.md](../blog-drafts/01-why-we-built-fluxibri.md)
-- **Q1 2026 Roadmap:** [docs/6_business/Q1_2026_INFRASTRUCTURE_CONTENT_ROADMAP.md](Q1_2026_INFRASTRUCTURE_CONTENT_ROADMAP.md)
+- **Competitive Analysis:** DETAILED_COMPETITIVE_ANALYSIS_2026-01-05 (archived)
+- **Blog Post #1 Outline:** 01-why-we-built-fluxibri (draft)
+- **Q1 2026 Roadmap:** Q1_2026_INFRASTRUCTURE_CONTENT_ROADMAP (archived)
 
 ---
 

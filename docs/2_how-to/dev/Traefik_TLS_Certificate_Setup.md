@@ -406,7 +406,7 @@ certs/
 
 ## Links & References
 
-- **Implementation Plan:** [docs/7_archive/TRAEFIK_TLS_IMPLEMENTATION_PLAN_2026-01-09.md](../7_archive/TRAEFIK_TLS_IMPLEMENTATION_PLAN_2026-01-09.md)
+- **Implementation Plan:** TRAEFIK_TLS_IMPLEMENTATION_PLAN_2026-01-09 (archived)
 - **Traefik Documentation:** https://doc.traefik.io/traefik/
 - **Kubernetes Ingress TLS:** https://kubernetes.io/docs/concepts/services-networking/ingress/#tls
 - **OpenSSL Manual:** https://www.openssl.org/docs/man3.0/man1/openssl.html

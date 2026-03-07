@@ -452,4 +452,4 @@ With consistent node baseline, we can now:
 3. ➡️ Deploy official Anthropic MCP servers
 4. ➡️ Unified MCP gateway
 
-See: [MCP Server Deployment](./MCP_SOTA_Open_Source.md)
+See: MCP Server Deployment (refer to AGENTS.md for current MCP setup)
