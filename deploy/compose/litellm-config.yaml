@@ -15,6 +15,7 @@ model_list:
       model: openai/qwen2.5-0.5b-instruct-q8_0
       api_base: http://llama-box:8080/v1
       api_key: sk-no-key-required
+      parallel_tool_calls: false
 
   # Alias: route "eco" model ID to same backend
   - model_name: qwen2.5-0.5b
@@ -22,6 +23,23 @@ model_list:
       model: openai/qwen2.5-0.5b-instruct-q8_0
       api_base: http://llama-box:8080/v1
       api_key: sk-no-key-required
+      parallel_tool_calls: false
+
+  # Cognee structured-output alias (keep model label stable for instructor behavior)
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/qwen2.5-0.5b-instruct-q8_0
+      api_base: http://llama-box:8080/v1
+      api_key: sk-no-key-required
+      parallel_tool_calls: false
+
+  # Provider-prefixed alias used by SDK clients
+  - model_name: openai/gpt-4o-mini
+    litellm_params:
+      model: openai/qwen2.5-0.5b-instruct-q8_0
+      api_base: http://llama-box:8080/v1
+      api_key: sk-no-key-required
+      parallel_tool_calls: false
 
   # Embedding model: routes to local embedding-server (multilingual-e5-large-instruct)
   # Open WebUI RAG uses 'text-embedding-3-small' by default

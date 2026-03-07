@@ -14,6 +14,31 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-07] - Ingest Pipeline Stabilization (Compose Runtime)
+
+### Changed
+
+- **Ingest/Cognee local model routing hardened** for structured output workflows.
+  - `deploy/compose/docker-compose.yml`
+    - `cognee-mcp`: `LLM_MODEL` switched from `openai/eco` to `openai/gpt-4o-mini` (local alias mapping path).
+    - `ingest-watcher`: `LLM_MODEL` switched from `openai/eco` to `openai/gpt-4o-mini`.
+
+- **LiteLLM local config aligned with K3s tool-calling behavior.**
+  - `deploy/compose/litellm-config.yaml`
+    - Added `parallel_tool_calls: false` for local eco mappings.
+    - Added explicit local aliases for `gpt-4o-mini` and `openai/gpt-4o-mini` mapped to the Qwen eco backend.
+
+### Fixed
+
+- Reduced recurrence of ingest failures with signature:
+  - `Instructor does not support multiple tool calls, use List[Model] instead`
+- Documented and operationalized restart-race behavior where `docling` can briefly return connection refused after service restarts.
+
+### Ops Notes
+
+- After restarting pipeline components, verify Docling readiness (`/health`) before retrying uploads.
+- Use status API progression (`percentage`, `current_step`, `status_age_s`) as first-line live diagnostics.
+
 ## [2026-03-07] - Comprehensive Component Updates (Docker, Go, Python - Final Phase)
 
 ### Updated (Dependencies)

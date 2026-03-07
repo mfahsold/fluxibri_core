@@ -332,7 +332,7 @@ services:
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
-      - LLM_MODEL=openai/eco  # Provider prefix required for LiteLLM SDK (litellm.completion() calls)
+      - LLM_MODEL=openai/gpt-4o-mini  # Stable structured-output label mapped locally via LiteLLM
       - LLM_MAX_TOKENS=16384
       - STRUCTURED_OUTPUT_FRAMEWORK=instructor  # LiteLLM-native structured extraction
       
@@ -461,7 +461,7 @@ services:
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
-      - LLM_MODEL=openai/eco  # Provider prefix required for LiteLLM SDK (litellm.completion() calls)
+      - LLM_MODEL=openai/gpt-4o-mini  # Stable structured-output label mapped locally via LiteLLM
       # OpenAI Client compatibility (OpenAI Python SDK v1.x uses OPENAI_BASE_URL, not OPENAI_API_BASE)
       - OPENAI_BASE_URL=http://litellm:4000/v1
       - OPENAI_API_KEY=sk-no-key-required

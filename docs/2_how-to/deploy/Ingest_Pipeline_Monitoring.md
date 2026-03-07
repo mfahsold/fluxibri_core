@@ -155,6 +155,35 @@ done
 
 ## Troubleshooting
 
+### March 2026 Incident: Intermittent Ingest Failures (Root Cause + Fix)
+
+Observed error signatures:
+- `Instructor does not support multiple tool calls, use List[Model] instead`
+- `OpenAIException - Connection error`
+- `Docling request error ... Failed to establish a new connection: [Errno 111] Connection refused` (directly after service restart)
+
+Root cause breakdown:
+1. **Structured-output incompatibility path** in local Compose routing for Cognee/Instructor when model aliasing was not fully aligned with local LiteLLM behavior.
+2. **Transient startup race** between `ingest-watcher` and `docling` after restart, causing short `connection refused` windows.
+
+Applied fix in local Compose:
+- In `deploy/compose/litellm-config.yaml`
+  - Added `parallel_tool_calls: false` for local eco routes.
+  - Added explicit aliases for `gpt-4o-mini` and `openai/gpt-4o-mini` mapped to local Qwen backend.
+- In `deploy/compose/docker-compose.yml`
+  - Set `LLM_MODEL=openai/gpt-4o-mini` for `cognee-mcp` and `ingest-watcher`.
+
+Operational note:
+- After any restart, wait for Docling health before triggering retries:
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5005/health
+```
+Expected: `200`.
+
+Verification pattern:
+- Monitor top job progress and ensure percentage advances over time.
+- Confirm absence of new `Instructor ... multiple tool calls` errors in fresh log windows.
+
 ### Job stuck on "parsing" for >20 minutes
 ```bash
 # 1. Check Docling health
