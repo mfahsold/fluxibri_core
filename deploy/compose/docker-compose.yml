@@ -177,9 +177,11 @@ services:
       ENABLE_RAG: "true"
       RAG_EMBEDDING_ENGINE: "openai"
       RAG_EMBEDDING_MODEL: "text-embedding-3-small"
-      RAG_DOCUMENT_CHUNK_SIZE: "500"
+      # Reduced chunk count to lower embedding burst pressure through LiteLLM
+      RAG_DOCUMENT_CHUNK_SIZE: "900"
       RAG_DOCUMENT_OVERLAP: "100"
-      RAG_OPENAI_API_BASE_URL: "http://litellm:4000/v1"
+      # Direct embedding endpoint to avoid LiteLLM router cooldown/notfound on batch ingest
+      RAG_OPENAI_API_BASE_URL: "http://embedding-server:8000/v1"
       RAG_OPENAI_API_KEY: "sk-no-key-required"
       
       # System Prompt: Clear feature communication for endusers

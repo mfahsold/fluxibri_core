@@ -40,7 +40,8 @@ model_list:
 
 # Router configuration
 router_settings:
-  enable_pre_call_checks: true
+  # Disabled to avoid transient cooldown state causing immediate 429 on healthy embedding backend
+  enable_pre_call_checks: false
   num_retries: 5
   retry_after: 5
   timeout: 300  # 5min for large embedding batches

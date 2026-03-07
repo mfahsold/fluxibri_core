@@ -38,6 +38,7 @@ All notable changes to this project will be documented in this file.
   - Vermeidet weitere Pfad-Doppelpflege zwischen lokalem Modus und Cluster-Modus
 
 ### Fixed
+- **OpenWebUI RAG Embedding-Fehlerpfad mitigiert**: `RAG_OPENAI_API_BASE_URL` lokal auf `http://embedding-server:8000/v1` umgestellt, damit Embeddings den instabilen LiteLLM-Proxy-Pfad umgehen. Verhindert `429/404 -> embeddings generated 0/Y -> list index out of range`.
 - **Embedding Batch Stabilität**: LiteLLM disconnect bei großen Dokumenten (>100 Seiten) behoben durch Reduktion der Batch-Größe (36→10), erhöhte Retries (2→5) und erweiterte Timeouts (10s→300s). Embedding-Success-Rate jetzt >95%.
 - LiteLLM Router-Konfiguration: Timeout auf 300s erhöht, Retries auf 5 erhöht, Backoff auf 5s erhöht (vorher: 10s/2/3s).
 - Open WebUI Embedding-Batch-Größe: 36→10 Chunks pro Request (70% Reduktion zur Vermeidung von Proxy-Timeouts).

@@ -47,6 +47,23 @@ INFO: embeddings generated 5 for 98 items  ← Only 5% complete
 
 ## Mitigations Implemented (2026-03-07)
 
+### 0. Direct RAG Embedding Endpoint (Hotfix) ✅
+
+**Change:** OpenWebUI RAG embeddings bypass LiteLLM and call embedding-server directly.
+
+**File:** `deploy/compose/docker-compose.yml`
+
+```yaml
+RAG_OPENAI_API_BASE_URL: "http://embedding-server:8000/v1"
+```
+
+**Why:**
+- Eliminates LiteLLM router cooldown/404 edge cases for embeddings
+- Keeps chat/completions on LiteLLM, but routes RAG embeddings to the stable backend
+- Removes the `429/404 -> embeddings generated 0/Y -> list index out of range` chain
+
+---
+
 ### 1. Reduced Batch Size ✅
 
 **Change:** `EMBEDDING_BATCH_SIZE: 36 → 10`
@@ -144,13 +161,13 @@ docker compose logs open-webui | tail -20
 **Pros:**
 - Eliminates proxy layer latency
 - Simpler debugging (one less service)
+- Works with OpenWebUI's OpenAI-style embedding calls (`/v1/embeddings`)
 
 **Cons:**
-- Open WebUI expects OpenAI-compatible `/v1/embeddings` endpoint
-- Embedding-server uses custom schema
-- Would require Open WebUI code changes
+- Embedding traffic is no longer centralized in LiteLLM logs
+- Separate config path for chat (LiteLLM) and embeddings (embedding-server)
 
-**Verdict:** ❌ Too invasive for upstream dependency
+**Verdict:** ✅ Implemented as local-runtime stability hotfix
 
 ---
 
@@ -202,6 +219,7 @@ docker compose logs open-webui | grep "embeddings generated" | \
 | Pattern | Severity | Action |
 |---------|----------|--------|
 | `Server disconnected` | WARNING | Check LiteLLM health |
+| `NotFoundError: OpenAIException - Not Found` (LiteLLM embedding) | ERROR | Route RAG embeddings direct to embedding-server |
 | `list index out of range` | ERROR | Verify batch size |
 | `embeddings generated X for Y` where X < Y | ERROR | Increase retries |
 | `timeout` | WARNING | Increase request_timeout |
