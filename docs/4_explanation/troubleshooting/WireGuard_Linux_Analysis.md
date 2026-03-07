@@ -1,7 +1,7 @@
 ---
 title: "Troubleshooting: WireGuard Connectivity & Internet Loss"
 summary: "Analysis of why the Linux WireGuard client loses internet access and requires restarts, while iOS works fine."
-updated: 2025-11-27
+updated: 2026-03-07
 ---
 
 # Root Cause Analysis: WireGuard Connectivity Issues

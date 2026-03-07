@@ -1,7 +1,7 @@
 ---
 title: "Concept: Zero Trust Mesh vs. WireGuard"
 summary: "Explanation of the differences between raw WireGuard and Zero Trust Mesh networks like Tailscale, and why the latter solves common homelab connectivity issues."
-updated: 2025-11-27
+updated: 2026-03-07
 ---
 
 # Zero Trust Mesh vs. WireGuard

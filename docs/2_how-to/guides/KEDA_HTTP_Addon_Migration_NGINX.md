@@ -1,7 +1,7 @@
 ---
 title: "KEDA HTTP Add-on Migration: Traefik → NGINX Ingress"
 summary: Migrating ComfyUI HTTP autoscaling from Traefik to NGINX Ingress Controller for KEDA HTTP Add-on compatibility
-updated: 2025-11-13
+updated: 2026-03-07
 ---
 
 # KEDA HTTP Add-on Migration: Traefik → NGINX Ingress

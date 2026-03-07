@@ -1,7 +1,7 @@
 ---
 title: "Evaluation Arena Test Prompts for Fluxibri"
 summary: Curated test prompts to compare model tier quality (eco vs perf vs heavy) in Open WebUI Arena.
-updated: 2025-12-19
+updated: 2026-03-07
 ---
 
 # Evaluation Arena Test Prompts for Fluxibri

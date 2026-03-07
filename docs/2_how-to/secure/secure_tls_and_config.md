@@ -1,7 +1,7 @@
 ---
 title: "Secure the cluster with TLS and seed Open WebUI default config"
 summary: "Guides for enabling TLS for external and internal services and automating persistent Open WebUI config"
-updated: 2025-11-18
+updated: 2026-03-07
 ---
 
 # Secure TLS + Open WebUI seeding (Idempotent)

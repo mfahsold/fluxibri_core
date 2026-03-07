@@ -206,7 +206,7 @@ if err := server.Serve(listener); err != nil {
 
 ### Cluster Benchmark Data (2026-01-26)
 
-**Source:** `docs/7_archive/benchmarks/benchmark_report_final.md`
+**Source:** `docs/7_archive/benchmarks/benchmark_report_final_2026-03-07.md`
 
 **Purpose:** Historical performance baseline for comparison after optimizations.
 

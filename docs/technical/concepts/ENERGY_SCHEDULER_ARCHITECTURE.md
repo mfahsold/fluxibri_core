@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Energy Scheduler Architecture"
 summary: "Conceptual architecture for a solar-aware, energy-efficient AI scheduler using open-source components."
-updated: 2025-11-30
+updated: 2026-03-07
 ---
 
 # Fluxibri Energy Scheduler Architecture

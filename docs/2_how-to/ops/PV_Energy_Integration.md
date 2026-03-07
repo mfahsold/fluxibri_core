@@ -1,7 +1,7 @@
 ---
 title: "PV + Battery Integration (Energy Signals)"
 summary: Wire PV inverters and batteries into Fluxibri’s energy telemetry so scheduling can react to green power and node availability.
-updated: 2025-12-16
+updated: 2026-03-07
 ---
 
 # PV + Battery Integration (Energy Signals)

@@ -1,7 +1,7 @@
 ---
 title: "NPU vs CPU Verification Guide for Axera"
 summary: "Complete guide to verify and measure whether Axera NPU or CPU is being used for inference. Includes detection methods, performance analysis, and optimization strategies."
-updated: 2025-10-28
+updated: 2026-03-07
 ---
 
 ## Quick Diagnosis Summary

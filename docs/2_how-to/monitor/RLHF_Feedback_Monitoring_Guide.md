@@ -1,7 +1,7 @@
 ---
 title: "RLHF Feedback Monitoring Guide"
 summary: Track and analyze user ratings from Open WebUI for model quality optimization
-updated: 2025-11-04
+updated: 2026-03-07
 ---
 
 # RLHF Feedback Monitoring Guide

@@ -1,7 +1,7 @@
 ---
 title: "Secrets with SOPS + age"
 summary: Encrypt Kubernetes secrets with SOPS/age, store keys safely, and apply them in Fluxibri without leaking plaintext.
-updated: 2025-11-24
+updated: 2026-03-07
 ---
 
 ## Why SOPS + age

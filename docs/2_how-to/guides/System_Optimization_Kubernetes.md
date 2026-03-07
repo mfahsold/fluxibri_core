@@ -1,7 +1,7 @@
 ---
 title: "System Optimization for Kubernetes Cluster"
 summary: Swap increase and memory tuning for stable kind cluster deployment with llm-d
-updated: 2025-10-28
+updated: 2026-03-07
 ---
 
 # System Optimization for Kubernetes Cluster

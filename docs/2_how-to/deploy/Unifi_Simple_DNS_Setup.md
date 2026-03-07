@@ -1,7 +1,7 @@
 ---
 title: "UniFi DNS Setup (Updated)"
 summary: Configure UniFi so Fluxibri services resolve via .lan (single-source instructions; works with current DNS resilience stack)
-updated: 2025-12-16
+updated: 2026-03-07
 ---
 
 ## Überblick (was zählt)

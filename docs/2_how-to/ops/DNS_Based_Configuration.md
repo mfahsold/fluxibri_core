@@ -1,7 +1,7 @@
 ---
 title: "DNS-Based Configuration Architecture"
 summary: "How Fluxibri uses DNS and environment variables for elegant infrastructure configuration"
-updated: 2025-12-16
+updated: 2026-03-07
 ---
 
 # DNS-Based Configuration Architecture

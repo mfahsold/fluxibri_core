@@ -1,7 +1,7 @@
 ---
 title: "Cluster Power Cycle Runbook"
 summary: "How to gracefully stop a Fluxibri K3s cluster (Open WebUI/n8n/llama-box) and power nodes off/on again (Wake-on-LAN where supported), using standard ops tools."
-updated: 2025-12-16
+updated: 2026-03-07
 ---
 
 # Cluster Power Cycle Runbook

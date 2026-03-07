@@ -1,7 +1,7 @@
 ---
 title: "VPN Setup & Troubleshooting"
 summary: "Guide for configuring WireGuard VPN for remote access to the Fluxibri environment."
-updated: 2025-11-27
+updated: 2026-03-07
 ---
 
 # VPN Setup & Troubleshooting

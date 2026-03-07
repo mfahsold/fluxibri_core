@@ -1,7 +1,7 @@
 ---
 title: "SSH Access Onboarding"
 summary: "Checklist for reviewing existing SSH trust data and safely adding new developer keys (e.g., <user>@thinkpad-t14s-gen6)."
-updated: 2025-11-18
+updated: 2026-03-07
 ---
 
 ## 1. Identify the current trust model

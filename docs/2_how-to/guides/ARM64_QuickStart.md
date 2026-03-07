@@ -1,7 +1,7 @@
 ---
 title: "ARM64 QuickStart"
 summary: "ARM64 QuickStart documentation for Fluxibri. (Specialized hardware guide)"
-updated: 2025-12-19
+updated: 2026-03-07
 ---
 
 # 🚀 Fluxibri ARM64 Quick Start

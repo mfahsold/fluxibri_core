@@ -1,7 +1,7 @@
 ---
 title: "Enabling K3s Secret Encryption"
 summary: Guide to enabling encryption-at-rest for Kubernetes secrets in Fluxibri.
-updated: 2025-12-17
+updated: 2026-03-07
 ---
 
 # Enabling K3s Secret Encryption

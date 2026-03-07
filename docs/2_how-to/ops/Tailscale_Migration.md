@@ -1,7 +1,7 @@
 ---
 title: "Migration: WireGuard to Tailscale"
 summary: "Step-by-step guide to implementing a Zero Trust Mesh network using Tailscale, replacing the manual WireGuard setup."
-updated: 2025-11-27
+updated: 2026-03-07
 ---
 
 # Migration Guide: WireGuard to Tailscale

@@ -1,7 +1,7 @@
 ---
 title: "Monitoring"
 summary: Prometheus exporters, Grafana provisioning, and dashboards for the Fluxibri stack
-updated: 2025-11-04
+updated: 2026-03-07
 ---
 
 Fluxibri ships first-class observability: every service exposes a Prometheus endpoint, the Docker stack includes Prometheus, Grafana, and exporters, and dashboards are provisioned automatically. Follow the steps below to keep the control plane, inference services, and infrastructure in view.

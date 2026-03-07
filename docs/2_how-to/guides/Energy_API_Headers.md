@@ -1,7 +1,7 @@
 ---
 title: "Energy API Headers"
 summary: "Energy API Headers documentation for Fluxibri."
-updated: 2025-12-19
+updated: 2026-03-07
 ---
 
 # # Overview

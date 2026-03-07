@@ -1,7 +1,7 @@
 ---
 title: "Permit-Free PV Playbook (EU Focus)"
 summary: How to size and register the largest plug-in PV + optional battery with minimal approval effort in DE/AT/CH/FR/BE/NL/LU.
-updated: 2025-11-30
+updated: 2026-03-07
 ---
 
 # Permit-Free PV Playbook (EU Focus)

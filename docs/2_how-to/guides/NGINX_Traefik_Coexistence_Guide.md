@@ -1,7 +1,7 @@
 ---
 title: "Dual Ingress Architecture: NGINX + Traefik Coexistence"
 summary: Operational guide for running NGINX Ingress Controller alongside Traefik for specialized routing needs
-updated: 2025-11-13
+updated: 2026-03-07
 ---
 
 # Dual Ingress Architecture: NGINX + Traefik Coexistence

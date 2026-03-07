@@ -1,7 +1,7 @@
 ---
 title: "Axera GGUF Testing Without Internet"
 summary: "Guide for testing the GGUF integration system without network connectivity"
-updated: 2025-10-28
+updated: 2026-03-07
 ---
 
 ## Testing Axera GGUF Integration Offline
