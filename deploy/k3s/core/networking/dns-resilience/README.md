@@ -1,7 +1,7 @@
 ---
 title: "DNS Resilience Runbook"
 summary: "Keep K3s nodes online even when CoreDNS or kube-apiserver are unhealthy."
-updated: 2025-12-16
+updated: 2026-03-07
 ---
 
 # DNS Resilience for K3s Cluster

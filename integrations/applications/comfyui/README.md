@@ -1,7 +1,7 @@
 ---
 title: "ComfyUI Integration"
 summary: Node-based UI for Stable Diffusion and advanced image generation workflows
-updated: 2025-11-28
+updated: 2026-03-07
 ---
 
 # ComfyUI Integration

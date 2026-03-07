@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Monitoring Manifests"
 summary: "IaC-first monitoring: Helm + kubectl + Kustomize with Sidecar dashboard/datasource sync."
-updated: 2025-12-19
+updated: 2026-03-07
 ---
 
 # Fluxibri Monitoring Manifests

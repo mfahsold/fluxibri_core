@@ -1,7 +1,7 @@
 ---
 title: "SearXNG Integration"
 summary: Privacy-respecting metasearch engine for Fluxibri-powered search applications
-updated: 2025-11-28
+updated: 2026-03-07
 ---
 
 # SearXNG Integration

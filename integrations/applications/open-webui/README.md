@@ -1,7 +1,7 @@
 ---
 title: "Open WebUI Integration"
 summary: ChatGPT-like web interface for Fluxibri with full OpenAI API compatibility
-updated: 2025-11-29
+updated: 2026-03-07
 ---
 
 # Open WebUI Integration

@@ -1,7 +1,7 @@
 ---
 title: "Deployment Configuration Files"
 summary: Centralized configuration for Redis, Prometheus, and Promtail services
-updated: 2025-11-04
+updated: 2026-03-07
 ---
 
 # Deployment Configuration Files

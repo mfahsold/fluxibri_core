@@ -1,7 +1,7 @@
 ---
 title: "n8n Integration"
 summary: Low-code workflow automation platform for AI-powered business processes
-updated: 2025-11-28
+updated: 2026-03-07
 ---
 
 # n8n Integration
