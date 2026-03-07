@@ -213,7 +213,7 @@ services:
       
       # Performance
       UVICORN_WORKERS: "1"
-      REQUEST_TIMEOUT: "120"
+      REQUEST_TIMEOUT: "600"
       MODEL_QUEUE_SIZE: "50"
       
       # Observability
@@ -399,7 +399,7 @@ services:
     ports:
       - "5005:5001"
     environment:
-      - DOCLING_SERVE_MAX_SYNC_WAIT=600
+      - DOCLING_SERVE_MAX_SYNC_WAIT: 1200
     deploy:
       resources:
         limits:

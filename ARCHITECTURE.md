@@ -58,7 +58,7 @@ Document processing follows a high-concurrency pipeline:
 3. **Ingestion:** `cognee` builds the knowledge graph.
 4. **Feedback:** Background poller provides real-time status in the UI.
 
-To prevent system-wide instability during heavy OCR tasks, `docling` is limited to 1 CPU and **12GB** memory with a **600s** processing timeout (Shadow Timeout guardrail).
+To prevent system-wide instability during heavy OCR tasks, `docling` is limited to 1 CPU and **12GB** memory with a **1200s** (20 min) processing timeout (Shadow Timeout guardrail).
 
 ## Extensibility: Hybrid UX Strategy
 

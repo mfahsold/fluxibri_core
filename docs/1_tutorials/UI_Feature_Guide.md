@@ -287,5 +287,5 @@ Die Seite "Modelle" zeigt nur **Workspace-Modelle** (custom Modelfiles, die du s
 ### 🛡️ Resource Guardrails (Internal)
 Das System ist für die stabilie Verarbeitung von Dokumenten bis zu 1000+ Seiten optimiert:
 - **Speicher:** 12GB RAM Reservierung für OCR-Prozesse.
-- **Timeout:** 600 Sekunden Verarbeitungsfenster pro Datei.
+- **Timeout:** 1200 Sekunden (20 Min) Verarbeitungsfenster pro Datei.
 - **Stabilität:** Automatischer Hintergrund-Retry bei Netzwerkfluktuationen.
