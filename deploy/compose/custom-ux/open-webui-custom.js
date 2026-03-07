@@ -1,6 +1,6 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.2 (SOTA 2026 Expert Mode)
+ * Version: v1.3 (SOTA 2026 Content Peeks)
  * Features:
  *   - Welcome modal + interactive tour (first-time users)
  *   - Document processing toast notifications (file upload feedback)
@@ -15,7 +15,7 @@
         clearLoops++;
         if (clearLoops > 20) clearInterval(clearWarningIntervalId);
     }, 100);
-    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.2...');
+    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.3...');
 
     const TOUR_KEY = 'fluxibri_tour_v1';
 
@@ -109,8 +109,9 @@
             }
 
             data.files.forEach(file => {
-                const { filename, status, percentage, details, error } = file;
-                const shortName = filename.length > 25 ? filename.substring(0, 22) + '...' : filename;
+                const { filename, display_name, status, percentage, details, error } = file;
+                const activeName = display_name || filename;
+                const shortName = activeName.length > 25 ? activeName.substring(0, 22) + '...' : activeName;
                 
                 if (status === 'processing') {
                     if (completedFiles.has(filename)) return;
@@ -124,7 +125,9 @@
                     };
                     const stage = stageMap[details?.stage] || details?.stage || 'Verarbeiten';
                     const history = file.history || [];
-                    const latestLog = history.length > 0 ? history[history.length - 1].message : null;
+                    const latestEntry = history.length > 0 ? history[history.length - 1] : null;
+                    const latestLog = latestEntry ? latestEntry.message : null;
+                    const latestSnippet = latestEntry ? latestEntry.snippet : null;
                     
                     const msg = `Verarbeite <b>${shortName}</b><br>
                                  <div style="width:100%;max-width:250px;background:rgba(255,255,255,0.1);height:6px;margin-top:8px;border-radius:3px;overflow:hidden;">
@@ -136,6 +139,7 @@
                                          <small style="opacity:0.6">${percentage}%</small>
                                      </div>
                                      ${latestLog ? `<small style="font-size:10px;opacity:0.6;font-style:italic;line-height:1.2;">↳ ${latestLog}</small>` : ''}
+                                     ${latestSnippet ? `<div style="font-size:9px;opacity:0.45;background:rgba(0,0,0,0.2);padding:4px;border-radius:4px;margin-top:4px;font-family:monospace;white-space:pre-wrap;border-left:2px solid #4ade80;">"${latestSnippet}"</div>` : ''}
                                      <div style="margin-top:4px; text-align:right;">
                                          <a href="#" class="fluxibri-cancel-link" data-filename="${filename}" style="font-size:10px; color:#ffb3b3; text-decoration:underline;">Abbrechen</a>
                                      </div>
@@ -202,7 +206,7 @@
         const videoUrl = (typeof staticUrl === 'string' && staticUrl.trim() !== '') ? staticUrl : fallbackUrl;
 
         modal.innerHTML = `
-            <div class="fluxibri-cognee-badge">SOTA 2026 v1.2</div>
+            <div class="fluxibri-cognee-badge">SOTA 2026 v1.3</div>
             <h2>Willkommen bei Fluxibri AI</h2>
             <p>Dein sicherer, lokaler KI-Assistent für intelligentes Wissensmanagement.<br>Privates RAG, Knowledge Graphs und Web-Suche in einer Hand.</p>
             <div class="fluxibri-video-container" id="fluxibri-video-wrapper">
@@ -379,7 +383,7 @@
         link.id = 'fluxibri-custom-css';
         link.rel = 'stylesheet';
         link.type = 'text/css';
-        link.href = '/static/custom.css?v=1.2';
+        link.href = '/static/custom.css?v=1.3';
         document.head.appendChild(link);
         logDebug("Injected custom CSS link");
     };
