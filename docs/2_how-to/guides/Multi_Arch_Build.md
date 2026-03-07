@@ -41,7 +41,7 @@ scripts/setup_llama_cpp.sh --arch amd64,arm64
 source local_env/llama_env.sh
 ```
 
-This step follows the [ARM64 Build Fix Plan](ARM64_Build_Fix_Plan.md)
+This step follows the ARM64 Build Fix Plan (archived)
 and ensures `pkg-config` can locate the libraries for both platforms.
 
 # # 3. Build per Architecture
@@ -59,7 +59,7 @@ The command pushes the resulting images to the registry configured via
 Buildx caches layers under `${CACHE_DIR:-.buildx-cache}/<target>`. The
 helper sets this automatically, but manual `docker buildx` invocations
 should pass `--cache-from` and `--cache-to` as shown in
-[Fluxi_Build_Workflow.md#buildx-cache](Fluxi_Build_Workflow.md#buildx-cache).
+Fluxi_Build_Workflow (archived).
 
 # # Takeaway
 

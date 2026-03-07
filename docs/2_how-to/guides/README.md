@@ -1,22 +1,21 @@
 ---
-title: Guides (Legacy Index)
-summary: Legacy guide collection being consolidated into Diátaxis structure
-updated: 2026-01-15
+title: Guides (Active Subset)
+summary: Remaining actively-referenced guides; 98 legacy files archived to docs/7_archive/guides_legacy/
+updated: 2026-03-07
 ---
 
-This folder contains how-to guides. The documentation follows the Diátaxis structure:
+# Guides
 
-- `docs/1_tutorials/` - Learning-oriented tutorials
-- `docs/2_how-to/` - Task-oriented guides
-- `docs/3_reference/` - Technical reference
-- `docs/4_explanation/` - Conceptual explanations
-- `docs/5_development/` - Contributing guidelines
+This directory contains the guides still referenced from active documentation.
+98 legacy guides were archived on 2026-03-07 to `docs/7_archive/guides_legacy/`.
 
-## Quick Links
+## Active Guides
 
-- [CLI Quickstart](CLI_Quickstart.md)
-- [Check prerequisites](Check_Prerequisites.md)
-- [Distributed cluster quickstart](Distributed_Cluster_Quickstart.md)
-- [K3s setup](K3s_Setup.md)
-- [Model management](Model_Management.md)
-- [Troubleshooting](Troubleshooting.md)
+- [Common Commands](CommonCommands.md)
+- [Configuration System](Configuration_System.md)
+- [Model Management](Model_Management.md)
+- [Multi-Arch Build](Multi_Arch_Build.md)
+- [Security Best Practices](Security_Best_Practices.md)
+- [Smoke Tests](SmokeTests.md)
+- [TLS Quick Reference](TLS_Quick_Reference.md)
+- [TLS Troubleshooting](TLS_Troubleshooting_Guide.md)

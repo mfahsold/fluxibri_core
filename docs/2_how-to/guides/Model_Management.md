@@ -379,7 +379,7 @@ Best for: Maximum quality, GPU or high-end CPU
 **Recommended**: `meta-llama/Llama-3.1-70B-Instruct` (requires
 significant resources)
 
-See [Model Candidate Shortlist](Model_Candidate_Shortlist.md) for the
+See Model Candidate Shortlist (archived) for the
 complete list of 50+ evaluated models.
 
 # # Best Practices
@@ -433,7 +433,7 @@ complete list of 50+ evaluated models.
 
 # ## Memory Planning
 
-Consult [Memory Requirements](Memory_Requirements.md) for RAM and disk
+Consult Memory Requirements (archived) for RAM and disk
 size estimates:
 
 -   **Pico models**: \~2-4 GB RAM
@@ -560,11 +560,11 @@ export HF_ENDPOINT=https://hf-mirror.com
 -   [Environment Variables
     Reference](../../3_reference/Environment_Variables_Complete.md) - Complete
     variable list
--   [Model Candidate Shortlist](Model_Candidate_Shortlist.md) -
+-   Model Candidate Shortlist (archived) -
     Evaluated models by tier
--   [Model Metrics](../concepts/Model_Metrics.md) - Performance
-    benchmarks
--   [Memory Requirements](Memory_Requirements.md) - RAM and disk
+-   Model Metrics - Performance
+    benchmarks (archived)
+-   Memory Requirements (archived) - RAM and disk
     estimates
 
 ------------------------------------------------------------------------
