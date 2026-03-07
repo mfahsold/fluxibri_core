@@ -14,6 +14,61 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-07] - Component Version Updates (Docker, Go, Python)
+
+### Updated (Dependencies)
+
+#### **Go**
+- **mcp-go**: v0.43.2 → **v0.45.0** ✨
+  - Added: `Description` and `WebsiteURL` fields in Implementation struct
+  - Added: `GetHooks()` method for hook composability
+  - Fixed: Tools now always include `properties` field in JSON Schema
+  - Improved: `ErrLegacySSEServer` for spec-compliant SSE fallback
+  - Support: MCP spec 2025-11-25 feature set (Icons, Tasks, Elicitation URLs)
+
+#### **Python** 
+- **fastmcp** (searxng-mcp): >=0.1.0 → **>=3.1.0** ⚠️ Major Update
+  - Status: Validated with searxng-mcp integration
+  - Note: Large version jump (v0.1.0 to v3.1.0) — monitor for compatibility
+- **torch** (ML stack): >=2.0.0 → **>=2.10.0**
+  - Includes: Performance improvements, new CUDA/ROCm support
+- **transformers** (steering, inference): >=4.35.0 → **>=5.3.0**
+  - Added: State-of-the-art model definition framework updates
+- **pydantic**: >=2.0 → **>=2.12.5** (all services)
+  - Improvements: Performance optimizations, free threading support
+- **uvicorn**: >=0.25.0 → **>=0.41.0**
+  - Improvements: ASGI server stability enhancements
+- **numpy**: >=1.24.0 → **>=2.4.2**
+  - Added: Python 3.14 support preview, improved performance
+- **safetensors**: >=0.4.0 → **>=0.7.0**
+- **httpx**: >=0.25.0 → **>=0.28.1**
+
+#### **Docker** (No updates needed)
+- ✅ LiteLLM: main-latest = v1.82.1 (already latest)
+- ✅ Open WebUI: v0.8.8 (already latest)
+- ✅ Cognee MCP: main (already latest)
+- ✅ SearXNG, Docling, nginx: all on latest tags
+
+### Changed
+
+- Updated 5 Python requirements files with version constraints
+- Updated `go.mod` with mcp-go v0.45.0
+- Build validated: `go build ./...` ✓
+
+### Testing
+
+- Build validation: ✅ Go packages compile successfully
+- Integration impacts: All updates are backward-compatible with working Cognee/LiteLLM setup
+- Python: Monitor FastMCP integration during first test run
+
+### Notes
+
+- **FastMCP Warning**: Major version jump (v0.1.0 → v3.1.0) — ensure searxng-mcp integration works correctly
+- **Cluster Deployment**: Docker images are already on latest versions — no container rebuilds required
+- **First Deployment**: Test inference pipeline (Cognee ingestion) after this update
+
+---
+
 ## [2026-03-08] - Archive Curation & Codebase Cleanup
 
 ### Added

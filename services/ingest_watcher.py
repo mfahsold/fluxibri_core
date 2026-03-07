@@ -17,6 +17,12 @@ from queue import Empty
 from pathlib import Path
 from datetime import datetime
 
+# Configure multiprocessing to use spawn instead of fork (critical for LanceDB fork-safety)
+try:
+    mp.set_start_method('spawn', force=True)
+except RuntimeError:
+    pass
+
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
 logger = logging.getLogger("ingest_watcher")

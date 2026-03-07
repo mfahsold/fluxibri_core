@@ -1,8 +1,8 @@
 gunicorn
-pydantic
+pydantic>=2.12.5
 pydantic_settings
 rich
-uvicorn
+uvicorn>=0.41.0
 orjson
 fastapi
 onnxruntime

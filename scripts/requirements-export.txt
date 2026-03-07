@@ -6,8 +6,8 @@
 # These are optional dependencies for latent model ONNX export.
 # If not installed, the system will use PerceiverLite CPU fallback.
 
-torch>=2.0.0
-transformers>=4.30.0
+torch>=2.10.0
+transformers>=5.3.0
 onnx>=1.14.0
 onnxruntime>=1.15.0
 huggingface-hub>=0.16.0

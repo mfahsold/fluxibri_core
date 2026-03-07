@@ -332,9 +332,13 @@ services:
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
-      - LLM_MODEL=eco
+      - LLM_MODEL=openai/eco  # Provider prefix required for LiteLLM SDK (litellm.completion() calls)
       - LLM_MAX_TOKENS=16384
       - STRUCTURED_OUTPUT_FRAMEWORK=instructor  # LiteLLM-native structured extraction
+      
+      # OpenAI Client compatibility (OpenAI Python SDK v1.x uses OPENAI_BASE_URL, not OPENAI_API_BASE)
+      - OPENAI_BASE_URL=http://litellm:4000/v1
+      - OPENAI_API_KEY=sk-no-key-required
       
       # 🔢 Embedding Configuration (direct embedding-server for local stability)
       - EMBEDDING_PROVIDER=openai
@@ -457,11 +461,16 @@ services:
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
       - LLM_PROVIDER=openai
-      - LLM_MODEL=eco
+      - LLM_MODEL=openai/eco  # Provider prefix required for LiteLLM SDK (litellm.completion() calls)
+      # OpenAI Client compatibility (OpenAI Python SDK v1.x uses OPENAI_BASE_URL, not OPENAI_API_BASE)
+      - OPENAI_BASE_URL=http://litellm:4000/v1
+      - OPENAI_API_KEY=sk-no-key-required
+      # Embedding configuration
       - EMBEDDING_PROVIDER=openai
       - EMBEDDING_MODEL=text-embedding-3-small
       - EMBEDDING_ENDPOINT=http://embedding-server:8000/v1
       - EMBEDDING_DIMENSIONS=1024
+      # Database configuration
       - DB_PROVIDER=sqlite
       - DB_PATH=/.cognee_data/cognee.db
       - VECTOR_DB_PROVIDER=lancedb

@@ -1,7 +1,7 @@
 # Python dependencies for latent steering vector extraction
 # Install with: pip install -r scripts/requirements_steering.txt
 
-torch>=2.0.0
-transformers>=4.35.0
-numpy>=1.24.0
-safetensors>=0.4.0  # Optional, for SafeTensors format support
+torch>=2.10.0
+transformers>=5.3.0
+numpy>=2.4.2
+safetensors>=0.7.0  # Optional, for SafeTensors format support
