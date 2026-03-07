@@ -265,6 +265,14 @@ When customizing the Open WebUI interface, we strictly separate global UI elemen
   - Create Python scripts that attempt to `UPDATE config SET data = ...` in the internal `webui.db` (Legacy approach).
   - Use `MutationObserver` in `loader.js` to deeply hook into the inner chat window elements.
 
+### SOTA 2026 Integration (Cognee/Docling/Open WebUI)
+
+Fluxibri uses a robust "Shadow Asset Pattern" to ensure custom UI stability and a tiered ingestion strategy.
+
+* **UI Persistence**: Custom JavaScript (`loader.js`) and CSS (`custom.css`) are protected via read-only shadow mounts in `deploy/compose/assets/ux/`.
+* **Direct Ingestion**: Developers can use `scripts/fluxibri-ingest.py` to process documents without the WebUI.
+* **Visibility**: Real-time feedback is provided via the `ingest-status-api` (Port 8090).
+
  ---
 
 ## 📋 Before Every Change (Mandatory)

@@ -229,9 +229,10 @@ services:
     volumes:
       - open-webui-data:/app/backend/data
       - uploads-data:/app/backend/data/uploads  # Phase 2: Shared with Cognee pipeline
-      # Modern custom UI injection via static files
-      - ../k3s/apps/open-webui/open-webui-custom.js:/app/backend/open_webui/static/loader.js
-      - ../k3s/apps/open-webui/open-webui-custom.css:/app/backend/open_webui/static/custom.css
+      # SOTA Shadow Asset Pattern (v1.3.1) - Protects UX from container resets
+      - ./assets/ux/:/app/backend/open_webui/static/fluxibri/:ro
+      - ../k3s/apps/open-webui/loader-stub.js:/app/backend/open_webui/static/loader.js:ro
+      - ../k3s/apps/open-webui/custom-stub.css:/app/backend/open_webui/static/custom.css:ro
     
     depends_on:
       litellm:
