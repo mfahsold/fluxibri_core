@@ -49,7 +49,7 @@ def get_all_status():
         "files": files_status
     })
 
-@app.route('/api/ingest/status/<filename>', methods=['GET'])
+@app.route('/api/ingest/status/<path:filename>', methods=['GET'])
 def get_file_status(filename):
     """Returns status for a specific file."""
     logger.info(f"🔍 Fetching status for: {filename}")
@@ -67,7 +67,7 @@ def get_file_status(filename):
         logger.error(f"❌ Error reading status for {filename}: {e}")
         abort(500, description="Error reading status file")
 
-@app.route('/api/ingest/cancel/<filename>', methods=['POST'])
+@app.route('/api/ingest/cancel/<path:filename>', methods=['POST'])
 def cancel_ingest(filename):
     """Signals cancellation for a specific file."""
     logger.info(f"🛑 Received cancellation request for: {filename}")
