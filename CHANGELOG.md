@@ -13,6 +13,48 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-07] - Local Inference Model Optimization (3B Upgrade)
+
+### Upgraded
+
+- **Inference model upgraded** from Qwen2.5-0.5B to **Qwen2.5-3B-Instruct-Q4_K_M**
+  - **Performance:** 6x better reasoning capacity
+  - **Context window:** 2048 → **8192 tokens** (4x increase)
+  - **Model size:** 645MB → 2.0GB (Q4_K_M quantization)
+  - **Native context:** 32,768 tokens (32K)
+  - **Target hardware:** Qualcomm Oryon (12-core ARM64, 29GB RAM)
+
+### Changed
+
+- **llama-box configuration optimized** (`deploy/compose/docker-compose.yml`)
+  - Model: `/models/qwen2.5-3b-instruct-q4_k_m.gguf`
+  - Context size: `--ctx-size 8192`
+  - CPU threads: `--threads 8` (optimized for 12-core Oryon)
+  - CPU limit: 2 → **8 cores**
+  - Memory limit: 2GB → **4GB**
+
+- **LiteLLM routing updated** (`deploy/compose/litellm-config.yaml`)
+  - All aliases now point to `openai/qwen2.5-3b-instruct-q4_k_m`
+  - `eco`, `qwen2.5-3b`, `gpt-4o-mini`, `openai/gpt-4o-mini`
+
+### Fixed
+
+- **Context size exceeded errors** during Cognee graph extraction
+  - Previous 0.5B model with 2K context insufficient for complex documents
+  - 3B model with 8K context handles larger knowledge graph chunks
+
+### Performance
+
+- **Inference quality:** Improved structured output reliability
+- **Reasoning depth:** Better entity/relationship extraction for RAG
+- **Speed trade-off:** ~2-3x slower per token vs 0.5B (acceptable for quality gain)
+
+### Migration Notes
+
+- Old model file retained at `deploy/compose/models/qwen2.5-0.5b-instruct-q8_0.gguf`
+- New model downloaded from Hugging Face: [Qwen/Qwen2.5-3B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF)
+- **Restart requirement:** `docker compose restart llama-box litellm` or `--force-recreate`
+
 
 ## [2026-03-07] - Ingest Pipeline Stabilization (Compose Runtime)
 

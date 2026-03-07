@@ -47,13 +47,14 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
-          memory: 2G
+          cpus: '8'
+          memory: 4G
         reservations:
-          memory: 1G
+          memory: 2G
     command: [
-      "--model", "/models/qwen2.5-0.5b-instruct-q8_0.gguf",
-      "--ctx-size", "2048",
+      "--model", "/models/qwen2.5-3b-instruct-q4_k_m.gguf",
+      "--ctx-size", "8192",
+      "--threads", "8",
       "--n-gpu-layers", "0",
       "--host", "0.0.0.0",
       "--port", "8080"

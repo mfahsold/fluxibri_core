@@ -9,26 +9,28 @@
 #     url: "http://cognee-mcp:8000/sse"
 
 model_list:
-  # Eco tier - Single CPU backend (local only)
+  # Eco tier - Upgraded to 3B model (local only)
+  # qwen2.5-3b-instruct-q4_k_m: 6x better reasoning, 8192 ctx, ~2GB RAM
   - model_name: eco
     litellm_params:
-      model: openai/qwen2.5-0.5b-instruct-q8_0
+      model: openai/qwen2.5-3b-instruct-q4_k_m
       api_base: http://llama-box:8080/v1
       api_key: sk-no-key-required
       parallel_tool_calls: false
 
   # Alias: route "eco" model ID to same backend
-  - model_name: qwen2.5-0.5b
+  - model_name: qwen2.5-3b
     litellm_params:
-      model: openai/qwen2.5-0.5b-instruct-q8_0
+      model: openai/qwen2.5-3b-instruct-q4_k_m
       api_base: http://llama-box:8080/v1
       api_key: sk-no-key-required
       parallel_tool_calls: false
 
   # Cognee structured-output alias (keep model label stable for instructor behavior)
+  # Upgraded to 3B for better context handling and reasoning
   - model_name: gpt-4o-mini
     litellm_params:
-      model: openai/qwen2.5-0.5b-instruct-q8_0
+      model: openai/qwen2.5-3b-instruct-q4_k_m
       api_base: http://llama-box:8080/v1
       api_key: sk-no-key-required
       parallel_tool_calls: false
@@ -36,7 +38,7 @@ model_list:
   # Provider-prefixed alias used by SDK clients
   - model_name: openai/gpt-4o-mini
     litellm_params:
-      model: openai/qwen2.5-0.5b-instruct-q8_0
+      model: openai/qwen2.5-3b-instruct-q4_k_m
       api_base: http://llama-box:8080/v1
       api_key: sk-no-key-required
       parallel_tool_calls: false

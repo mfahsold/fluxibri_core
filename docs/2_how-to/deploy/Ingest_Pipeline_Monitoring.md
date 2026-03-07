@@ -157,32 +157,95 @@ done
 
 ### March 2026 Incident: Intermittent Ingest Failures (Root Cause + Fix)
 
-Observed error signatures:
+#### Phase 1: Instructor Multi-Tool-Call Error (17:22–17:55 UTC)
+
+**Observed error signatures:**
 - `Instructor does not support multiple tool calls, use List[Model] instead`
 - `OpenAIException - Connection error`
 - `Docling request error ... Failed to establish a new connection: [Errno 111] Connection refused` (directly after service restart)
 
-Root cause breakdown:
+**Root cause breakdown:**
 1. **Structured-output incompatibility path** in local Compose routing for Cognee/Instructor when model aliasing was not fully aligned with local LiteLLM behavior.
 2. **Transient startup race** between `ingest-watcher` and `docling` after restart, causing short `connection refused` windows.
 
-Applied fix in local Compose:
+**Applied fix in local Compose:**
 - In `deploy/compose/litellm-config.yaml`
   - Added `parallel_tool_calls: false` for local eco routes.
   - Added explicit aliases for `gpt-4o-mini` and `openai/gpt-4o-mini` mapped to local Qwen backend.
 - In `deploy/compose/docker-compose.yml`
   - Set `LLM_MODEL=openai/gpt-4o-mini` for `cognee-mcp` and `ingest-watcher`.
 
-Operational note:
+**Status:** Config changes applied at 17:55 UTC
+
+#### Phase 2: LiteLLM Config Reload Failure (17:55–18:30+ UTC)
+
+**Observed error:**
+```
+litellm.BadRequestError: OpenAIException - {'error': '/chat/completions: Invalid model name passed in model=gpt-4o-mini. Call `/v1/models` to view available models for your key.'}
+```
+
+**Symptoms:**
+- New retries after Phase 1 fix still failing at `cognee_add_inflight`
+- `/v1/models` endpoint returns only 4 IDs (missing `gpt-4o-mini` aliases)
+- Cognee SDK exhausts 5 retry attempts, job marked `failed`
+
+**Root Cause (Confirmed):**
+**LiteLLM Config Reload Timing Issue** — Config changes not loaded by running container.
+
+Evidence timeline:
+- `17:24:18 UTC` — LiteLLM container started
+- `17:55:46 UTC` — litellm-config.yaml modified (**31 minutes after start**)
+- Config file mounted and present in container with correct aliases
+- LiteLLM loads config **only at startup** (no hot-reload by default)
+- Running container never picked up new model alias definitions
+
+Verification commands used:
+```bash
+# Config exists in container WITH gpt-4o-mini aliases
+docker exec fluxibri-litellm-local cat /app/config.yaml | grep "gpt-4o-mini"
+# → Returns alias definitions ✅
+
+# But runtime /v1/models endpoint missing them
+curl http://localhost:4000/v1/models | jq '.data[].id'
+# → Only: "eco", "qwen2.5-0.5b", "text-embedding-3-small", "text-embedding-ada-002" ❌
+
+# Container start time vs config modification time
+docker inspect fluxibri-litellm-local --format='{{.State.StartedAt}}'
+stat -c '%y' deploy/compose/litellm-config.yaml
+# → Container started 31min BEFORE config change
+```
+
+**Mitigation Strategy:**
+1. **Immediate:** Restart LiteLLM container to load current config
+   ```bash
+   docker compose -f deploy/compose/docker-compose.yml restart litellm
+   ```
+2. **Verification:** Confirm `/v1/models` includes `gpt-4o-mini` aliases post-restart
+3. **Process Fix:** Always include container restart in LiteLLM config change workflow
+4. **Documentation:** Update deployment runbooks with restart requirement
+
+**Best Practice (Community Standard):**
+LiteLLM requires explicit service restart after config file changes:
+```bash
+# CORRECT pattern
+docker compose restart litellm
+
+# INSUFFICIENT (common mistake)
+# - Edit config file
+# - Assume volume mount = live reload ❌
+```
+
+**Operational note:**
 - After any restart, wait for Docling health before triggering retries:
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5005/health
 ```
 Expected: `200`.
 
-Verification pattern:
+**Verification pattern:**
 - Monitor top job progress and ensure percentage advances over time.
-- Confirm absence of new `Instructor ... multiple tool calls` errors in fresh log windows.
+- Confirm `/v1/models` contains all required aliases
+- Check logs for absence of "Invalid model name" errors
 
 ### Job stuck on "parsing" for >20 minutes
 ```bash
