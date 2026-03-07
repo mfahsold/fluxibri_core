@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core — keep this in root"
-updated: 2026-03-06
+updated: 2026-03-07
 ---
 
 # Changelog
@@ -13,6 +13,30 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## [2026-03-07] - Expert Mode Closure & Hybrid UX DRY Consolidation
+
+### Added
+
+- **✅ Final closure report:** `implementation_plan.md`
+  - Dokumentiert Abschlussstatus für Expert Mode v1.3
+  - Enthält zusammenfassenden Bericht zur Hybrid Customization Strategy
+
+### Changed
+
+- **✅ K3s Open WebUI UX-Konfiguration auf Single Source umgestellt**
+  - `deploy/k3s/apps/open-webui/kustomization.yaml` nutzt jetzt `configMapGenerator`
+  - UX-Dateien werden aus dedizierten Assets im Open-WebUI-Kustomize-Pfad erzeugt (`open-webui-custom.js`, `open-webui-custom.css`)
+  - Verhindert Drift zwischen Compose- und K3s-UX-Verhalten
+
+- **✅ Enduser-Dokumentation erweitert:** `docs/1_tutorials/UI_Feature_Guide.md`
+  - Ergänzt um Expert-Mode-Details (Original-Dateinamen, Content-Peeks, Abbrechen-Flow)
+  - Troubleshooting-Hinweis für Cancel-Status ergänzt
+
+### Removed
+
+- **✅ Veraltete Inline-ConfigMap entfernt:** `deploy/k3s/apps/open-webui/custom-ux-config.yaml`
+  - Ersetzt durch generierte ConfigMap aus dedizierten Open-WebUI-Assetdateien
 
 ## [2026-03-06] - Docling & Cognee Document Ingestion Pipeline
 

@@ -1,6 +1,6 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.3 (SOTA 2026 Content Peeks)
+ * Version: v1.4 (SOTA 2026 Reactive UX)
  * Features:
  *   - Welcome modal + interactive tour (first-time users)
  *   - Document processing toast notifications (file upload feedback)
@@ -15,7 +15,7 @@
         clearLoops++;
         if (clearLoops > 20) clearInterval(clearWarningIntervalId);
     }, 100);
-    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.3...');
+    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.4...');
 
     const TOUR_KEY = 'fluxibri_tour_v1';
 
@@ -67,20 +67,30 @@
         return toast;
     };
 
-    const cancelIngestion = async (filename) => {
+    const API_BASE_URL = `http://${window.location.hostname || 'localhost'}:8090/api/ingest`;
+
+    async function cancelIngestion(filename) {
+        logDebug("Requesting cancellation for: " + filename);
         try {
-            const host = window.location.hostname || 'localhost';
-            logDebug(`🛑 Requesting cancellation for: ${filename}`);
-            const res = await fetch(`http://${host}:8090/api/ingest/cancel/${encodeURIComponent(filename)}`, {
+            const response = await fetch(`${API_BASE_URL}/cancel/${encodeURIComponent(filename)}`, {
                 method: 'POST'
             });
-            if (res.ok) {
-                showToast(`Abbruch für <b>${filename}</b> angefordert...`, 'info', 3000);
+            if (response.ok) {
+                logDebug("Cancellation request successful");
+                // The polling loop will eventually catch the 'cancelling' or 'failed' status
+                return true;
+            } else {
+                const err = await response.text();
+                console.error("[Fluxibri] Cancellation failed:", err);
+                alert("Abbruch fehlgeschlagen (Server-Fehler). Bitte versuche es erneut.");
+                return false;
             }
-        } catch (err) {
-            logDebug("Cancellation error", err);
+        } catch (e) {
+            console.error("[Fluxibri] Network error during cancellation:", e);
+            alert("Netzwerkfehler beim Abbruch. Bitte prüfe deine Verbindung.");
+            return false;
         }
-    };
+    }
 
     // =========================================================
     // BACKGROUND INGEST POLLER (Replaces brittle DOM Observer)
@@ -141,7 +151,7 @@
                                      ${latestLog ? `<small style="font-size:10px;opacity:0.6;font-style:italic;line-height:1.2;">↳ ${latestLog}</small>` : ''}
                                      ${latestSnippet ? `<div style="font-size:9px;opacity:0.45;background:rgba(0,0,0,0.2);padding:4px;border-radius:4px;margin-top:4px;font-family:monospace;white-space:pre-wrap;border-left:2px solid #4ade80;">"${latestSnippet}"</div>` : ''}
                                      <div style="margin-top:4px; text-align:right;">
-                                         <a href="#" class="fluxibri-cancel-link" data-filename="${filename}" style="font-size:10px; color:#ffb3b3; text-decoration:underline;">Abbrechen</a>
+                                         <a href="#" class="fluxibri-cancel-link" data-filename="${filename}" style="font-size:10px; color:#ffb3b3; text-decoration:underline; transition: opacity 0.3s;">Abbrechen</a>
                                      </div>
                                  </div>`;
                     
@@ -153,7 +163,22 @@
                         toast.addEventListener('click', (e) => {
                             if (e.target.classList.contains('fluxibri-cancel-link')) {
                                 e.preventDefault();
-                                cancelIngestion(e.target.dataset.filename);
+                                const filename = e.target.getAttribute('data-filename');
+                                const originalText = e.target.innerText;
+                                
+                                // Immediate Visual Feedback
+                                e.target.style.opacity = '0.5';
+                                e.target.style.pointerEvents = 'none';
+                                e.target.innerHTML = '<span class="loading-spinner"></span> Breche ab...';
+                                
+                                cancelIngestion(filename).then(success => {
+                                    if (!success) {
+                                        // Revert on failure
+                                        e.target.style.opacity = '1';
+                                        e.target.style.pointerEvents = 'auto';
+                                        e.target.innerText = originalText;
+                                    }
+                                });
                             }
                         });
                     } else {
@@ -206,7 +231,7 @@
         const videoUrl = (typeof staticUrl === 'string' && staticUrl.trim() !== '') ? staticUrl : fallbackUrl;
 
         modal.innerHTML = `
-            <div class="fluxibri-cognee-badge">SOTA 2026 v1.3</div>
+            <div class="fluxibri-cognee-badge">SOTA 2026 v1.4</div>
             <h2>Willkommen bei Fluxibri AI</h2>
             <p>Dein sicherer, lokaler KI-Assistent für intelligentes Wissensmanagement.<br>Privates RAG, Knowledge Graphs und Web-Suche in einer Hand.</p>
             <div class="fluxibri-video-container" id="fluxibri-video-wrapper">
@@ -383,7 +408,7 @@
         link.id = 'fluxibri-custom-css';
         link.rel = 'stylesheet';
         link.type = 'text/css';
-        link.href = '/static/custom.css?v=1.3';
+        link.href = '/static/custom.css?v=1.4';
         document.head.appendChild(link);
         logDebug("Injected custom CSS link");
     };

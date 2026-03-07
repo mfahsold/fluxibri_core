@@ -1,7 +1,7 @@
 ---
 title: "UI Feature Guide - Fluxibri AI für Enduser"
 summary: "Schritt-für-Schritt Anleitung: Wie du alle Features in der Benutzeroberfläche findest und nutzt"
-updated: 2026-03-06
+updated: 2026-03-07
 ---
 
 # 🎨 Fluxibri AI - Feature Guide für Enduser
@@ -86,6 +86,11 @@ Falls du neu bist, führt dich die **Fluxibri Tour** (4 Schritte) direkt zu den 
 - Während der Verarbeitung: Animierter Fortschrittsbalken im Toast.
 - Nach Abschluss: **"✅ Dokument fertig verarbeitet"**.
 - In der Antwort: **"X Quellen abgerufen"**.
+
+**Expert-Modus (v1.3+):**
+- **Original-Dateinamen:** Upload-UUIDs werden ausgeblendet; im Toast erscheint der echte Dateiname.
+- **Content-Peeks:** Während der Verarbeitung werden kurze Inhaltsausschnitte angezeigt.
+- **Abbrechen:** Über den Link **"Abbrechen"** im laufenden Toast kann eine Verarbeitung sauber gestoppt werden.
 
 ---
 
@@ -227,6 +232,12 @@ Die Seite "Modelle" zeigt nur **Workspace-Modelle** (custom Modelfiles, die du s
 3. **Bei Fragen:**
    - Antwort zeigt: "📄 1 Quelle abgerufen"
    - Evtl. Zitat aus dem Dokument mit Seitenzahl
+
+### "Ich klicke auf Abbrechen, aber es passiert nichts"
+
+- Stelle sicher, dass der Upload noch im Status **processing** ist.
+- Lade die Seite einmal neu (Cache-Busting ist aktiv, aber Browser können Assets cachen).
+- Prüfe den Endpunkt `http://localhost:8090/api/ingest/status` auf den Statuswechsel zu `cancelling` oder `failed`.
 
 ---
 

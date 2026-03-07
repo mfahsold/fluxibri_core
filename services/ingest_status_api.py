@@ -78,22 +78,37 @@ def cancel_ingest(filename):
     # Create a sentinel file for the watcher instance
     try:
         cancel_file.touch()
+        logger.info(f"✅ Created cancel sentinel: {cancel_file.name}")
+        
+        # Try to update status file, but don't crash if it's currently locked/being written
         if status_file.exists():
-            with open(status_file, 'r+') as f:
-                data = json.load(f)
-                data["status"] = "cancelling"
-                data["updated_at"] = datetime.now().isoformat()
-                if "history" not in data: data["history"] = []
-                data["history"].append({
-                    "timestamp": datetime.now().isoformat(),
-                    "message": "Abbruch angefordert durch Benutzer."
-                })
-                f.seek(0)
-                json.dump(data, f, indent=2)
-                f.truncate()
+            import time
+            for i in range(3): # Simple retry logic for race conditions
+                try:
+                    with open(status_file, 'r+') as f:
+                        data = json.load(f)
+                        data["status"] = "cancelling"
+                        data["updated_at"] = datetime.now().isoformat()
+                        if "history" not in data: data["history"] = []
+                        data["history"].append({
+                            "timestamp": datetime.now().isoformat(),
+                            "message": "Abbruch angefordert durch Benutzer."
+                        })
+                        f.seek(0)
+                        json.dump(data, f, indent=2)
+                        f.truncate()
+                        logger.info(f"📝 Updated status to 'cancelling' for {filename}")
+                        break
+                except json.JSONDecodeError:
+                    logger.warning(f"⚠️ Status file {filename} is busy or malformed, retrying...")
+                    time.sleep(0.5)
+                except Exception as ex:
+                    logger.error(f"⚠️ Non-fatal error updating status file for {filename}: {ex}")
+                    break
+        
         return jsonify({"status": "cancelling_signaled", "filename": filename})
     except Exception as e:
-        logger.error(f"❌ Error signaling cancellation for {filename}: {e}")
+        logger.error(f"❌ Error signaling cancellation for {filename}: {e}", exc_info=True)
         abort(500, description=str(e))
 
 if __name__ == '__main__':

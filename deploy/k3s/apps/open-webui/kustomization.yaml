@@ -16,9 +16,17 @@ resources:
   - ingress.yaml
   - pvc.yaml
   - configmap.yaml
-  - custom-ux-config.yaml
   - networkpolicy.yaml
   - rbac.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: open-webui-custom-ux
+    files:
+      - open-webui-custom.js=open-webui-custom.js
+      - open-webui-custom.css=open-webui-custom.css
 
 # Common labels
 commonLabels:
