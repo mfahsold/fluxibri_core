@@ -34,17 +34,7 @@ spec:
                   values:
                   - open-webui
               topologyKey: kubernetes.io/hostname
-      initContainers:
-      - name: inject-ux
-        image: python:3.9-slim
-        command: ["python", "/fluxibri-scripts/inject-ux.py"]
-        volumeMounts:
-        - name: data
-          mountPath: /app/backend/data
-        - name: ux-scripts
-          mountPath: /fluxibri-scripts
-        - name: custom-ux
-          mountPath: /fluxibri-ux
+
       containers:
       - name: open-webui
         image: ghcr.io/open-webui/open-webui:v0.8.8
@@ -104,6 +94,14 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /app/backend/data
+        - name: custom-ux
+          mountPath: /app/backend/open_webui/static/loader.js
+          subPath: open-webui-custom.js
+          readOnly: true
+        - name: custom-ux
+          mountPath: /app/backend/open_webui/static/custom.css
+          subPath: open-webui-custom.css
+          readOnly: true
       volumes:
       - name: data
         persistentVolumeClaim:
@@ -111,6 +109,3 @@ spec:
       - name: custom-ux
         configMap:
           name: open-webui-custom-ux
-      - name: ux-scripts
-        configMap:
-          name: open-webui-init-script

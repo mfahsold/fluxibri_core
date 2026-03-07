@@ -246,6 +246,25 @@ patchesStrategicMerge:
 
 * **See:** `customer-projects/` for reference implementation
 
+### 7. Open WebUI Hybrid Customization Pattern (SOTA 2026)
+
+When customizing the Open WebUI interface, we strictly separate global UI elements from chat-specific logic to avoid breaking its heavily isolated Svelte DOM.
+
+* **Pattern A: Global UI (Static Mounts)**
+  - **Use Case:** Welcome modals, background trackers (ingestion polling), global CSS overrides, branding.
+  - **Implementation:** Mount custom JavaScript and CSS as read-only volumes directly over Open WebUI's auto-loaded dummy files.
+  - **Path:** Mount to `/app/backend/open_webui/static/loader.js` and `/app/backend/open_webui/static/custom.css`.
+  - **Why:** 100% update-safe, survives container recreation, does not require patching the internal SQLite DB (which was removed in v0.8.x), and requires no custom Docker image build (DRY/KISS).
+
+* **Pattern B: Chat Logic (Native Functions & Tools)**
+  - **Use Case:** Custom action buttons inside the chat, interactive charts, specific LLM behaviors.
+  - **Implementation:** Use Open WebUI's native Python "Functions" (Pipes/Filters) or "Tools". The LLM responds with Markdown that Open WebUI natively renders.
+  - **Why:** Modifying the chat DOM via external JavaScript (`MutationObserver`) is an anti-pattern that breaks easily due to Svelte's reactivity.
+
+* **❌ DON'T:**
+  - Create Python scripts that attempt to `UPDATE config SET data = ...` in the internal `webui.db` (Legacy approach).
+  - Use `MutationObserver` in `loader.js` to deeply hook into the inner chat window elements.
+
  ---
 
 ## 📋 Before Every Change (Mandatory)

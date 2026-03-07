@@ -133,6 +133,15 @@ services:
       
       # UI Branding & Features Visibility
       WEBUI_NAME: "Fluxibri AI"
+      WEBUI_URL: "http://localhost:3000"
+      CORS_ALLOW_ORIGIN: "*"
+      # MARCH 2026: Explicit WebSocket fix for Firefox & Localhost
+      ENABLE_WEBSOCKET_SUPPORT: "true"
+      ENABLE_WEBSOCKETS: "true"
+      # Using wildcard for development stability, but explicit origins for backend logic
+      WEBUI_CORS_ALLOWED_ORIGINS: "http://localhost:3000;http://127.0.0.1:3000"
+      BACKEND_CORS_ALLOWED_ORIGINS: "http://localhost:3000;http://127.0.0.1:3000"
+      
       ENABLE_COMMUNITY_SHARING: "false"  # Private deployment
       DEFAULT_USER_ROLE: "user"
       SHOW_ADMIN_DETAILS: "true"
@@ -156,7 +165,7 @@ services:
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
       ENABLE_FILE_UPLOAD: "true"  # Phase 2: Auto-ingest via file upload button
-      FILE_UPLOAD_DIR: "/app/uploads"  # Files uploaded here to be processed by Cognee
+      FILE_UPLOAD_DIR: "/app/backend/data/uploads"  # Files uploaded here to be processed by Cognee
       
       # Web Search Configuration (Blocker #1 - FIXED)
       RAG_WEB_SEARCH_ENGINE: "searxng"
@@ -194,7 +203,7 @@ services:
       # This hybrid approach provides both instant document Q&A and persistent memory
       
       # Use Docling as the OCR/Extraction engine if configured via pipeline
-      DOCLING_URL: "http://docling:5000"
+      DOCLING_URL: "http://docling:5001"
       
       # MCP Server Registration (2026-03-06): Cognee + SearXNG
       # - cognee: Knowledge graph, memory, document Q&A (via user-context proxy)
@@ -212,7 +221,10 @@ services:
     
     volumes:
       - open-webui-data:/app/backend/data
-      - uploads-data:/app/uploads  # Phase 2: Shared with Cognee pipeline
+      - uploads-data:/app/backend/data/uploads  # Phase 2: Shared with Cognee pipeline
+      # Modern custom UI injection via static files
+      - ./custom-ux/open-webui-custom.js:/app/backend/open_webui/static/loader.js:ro
+      - ./custom-ux/open-webui-custom.css:/app/backend/open_webui/static/custom.css:ro
     
     depends_on:
       litellm:
@@ -386,17 +398,19 @@ services:
     profiles: ["cognee"]
     ports:
       - "5005:5001"
+    environment:
+      - DOCLING_SERVE_MAX_SYNC_WAIT=600
     deploy:
       resources:
         limits:
           cpus: '1'
-          memory: 4G # Docling is memory-intensive for large PDFs
+          memory: 12G # Docling is memory-intensive for large PDFs
         reservations:
           memory: 1G
     networks:
       - fluxibri-local
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
       interval: 30s
       timeout: 10s
       retries: 3

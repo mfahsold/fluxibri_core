@@ -75,7 +75,7 @@ async def process_file(file_path: Path):
             
             p_start = time.time()
             with open(file_path, "rb") as f:
-                response = requests.post(f"{DOCLING_URL}/v1/convert/file", files={"files": f}, timeout=300)
+                response = requests.post(f"{DOCLING_URL}/v1/convert/file", files={"files": f}, timeout=600)
             
             p_dur = time.time() - p_start
             if response.status_code == 200:

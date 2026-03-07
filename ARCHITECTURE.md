@@ -50,6 +50,22 @@ Two paths for tool access:
 
 **Kepler** tracks per-pod energy consumption. Prometheus + Grafana provide dashboards. Steering logic biases workload placement toward renewable power windows.
 
+## Ingestion Loop & Resource Guardrails
+
+Document processing follows a high-concurrency pipeline: 
+1. **Upload:** File lands in shared volume.
+2. **Parsing:** `docling` extracts text (8GB RAM required for textbooks).
+3. **Ingestion:** `cognee` builds the knowledge graph.
+4. **Feedback:** Background poller provides real-time status in the UI.
+
+To prevent system-wide instability during heavy OCR tasks, `docling` is limited to 1 CPU and **12GB** memory with a **600s** processing timeout (Shadow Timeout guardrail).
+
+## Extensibility: Hybrid UX Strategy
+
+We strictly separate global UI modifications from chat logic to ensure update-safety:
+- **Global UI (Static Mounts):** Modals, tours, and background trackers are mounted as read-only files (`loader.js`) over Open WebUI static assets.
+- **Chat Layer (Tools/Functions):** Content *inside* the chat stream (like graph visualizations) is handled by native Python tools.
+
 ## Infrastructure
 
 - K3s cluster with CoreDNS, local registry, NFS-backed model cache

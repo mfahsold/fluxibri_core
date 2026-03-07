@@ -212,3 +212,90 @@
 .fluxibri-toast-loading { background: rgba(30,41,59,0.95);  border-left: 3px solid #818cf8; color: #e2e8f0; }
 
 .fluxibri-toast-icon { font-size: 16px; flex-shrink: 0; }
+
+/* ============================
+   COGNEE UI INTEGRATION
+   ============================ */
+.fluxibri-cognee-card {
+    background: var(--surface-100, #1e1e1e);
+    border: 1px solid #3b82f6; /* Highlight in blue */
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: slideIn 0.5s ease;
+}
+
+.fluxibri-cognee-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.fluxibri-cognee-icon {
+    font-size: 28px;
+    filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.5));
+}
+
+.fluxibri-cognee-title-group h4 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.fluxibri-cognee-status {
+    font-size: 11px;
+    color: #34d399; /* Success green */
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.fluxibri-cognee-card p {
+    font-size: 13px;
+    color: var(--text-muted, #aaa);
+    margin: 0;
+    line-height: 1.5;
+}
+
+.fluxibri-cognee-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+#fluxibri-video-placeholder {
+    padding: 60px 40px;
+    background: linear-gradient(135deg, #111 0%, #1a1a1a 100%);
+    border-radius: 12px;
+    border: 1px solid #333;
+    color: #666;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 200px;
+}
+
+.fluxibri-cognee-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: linear-gradient(135deg, #3b82f6, #818cf8);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+}
+
+@keyframes slideIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}

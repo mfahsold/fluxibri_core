@@ -72,21 +72,20 @@ Aktuell verfügbar:
 **Schritt-für-Schritt:**
 
 1. **Klicke auf die Büroklammer** 📎
-2. **Wähle eine oder mehrere Dateien:**
-   - PDFs (z.B. eine wissenschaftliche Arbeit)
-   - Word-Dokumente (.docx)
-   - Text-Dateien (.txt)
-3. **Warte kurz** - du siehst einen Fortschrittsbalken
-4. **Stelle deine Frage:**
-   ```
-   "Fasse das Hauptthema des Dokuments zusammen"
-   "Was sagt die Quelle über [Thema]?"
-   "Vergleiche die beiden PDFs"
-   ```
+2. **Wähle Dateien:** PDFs, .docx oder .txt.
+3. **Beobachte den Fortschritt** - unten rechts erscheint ein Toast mit dem Status:
+    - 🔍 **Text extrahieren (OCR)**: Docling analysiert das Layout und den Text.
+    - 📥 **In Wissens-Speicher laden**: Die Daten werden für die Suche vorbereitet.
+    - 🧠 **Zusammenhänge analysieren (Graph)**: Cognee verknüpft das Wissen im Knowledge Graph.
+4. **Stelle deine Frage:** Sobald der grüne Haken erscheint, ist das Wissen "eingebrannt".
+
+**Interaktive Tour:**
+Falls du neu bist, führt dich die **Fluxibri Tour** (4 Schritte) direkt zu den wichtigsten Knöpfen, inklusive des Wissens-Uploads.
 
 **Visuelle Bestätigung:**
-- Nach dem Upload: **"1 Dokument hochgeladen"** (grüner Text)
-- In der Antwort: **"1 Quelle abgerufen"** (zeigt, dass RAG aktiv ist)
+- Während der Verarbeitung: Animierter Fortschrittsbalken im Toast.
+- Nach Abschluss: **"✅ Dokument fertig verarbeitet"**.
+- In der Antwort: **"X Quellen abgerufen"**.
 
 ---
 
@@ -168,6 +167,21 @@ Du kannst **mehrere PDFs gleichzeitig** hochladen und **vergleichende Fragen** s
 **Visuelle Bestätigung:**
 - **"3 Quellen abgerufen"** (zeigt die Anzahl genutzter Dokumente)
 - Die Antwort zitiert **aus mehreren Dokumenten**
+
+---
+
+### 🧩 **Feature 5: Native AI Tools (z.B. Wissens-Graph)**
+
+Das System verfügt über unsichtbare Werkzeuge ("Tools"), auf die die KI bei Bedarf zugreifen kann. **Du musst dafür keine Schalter umlegen oder Menüs bedienen!**
+
+**Wie funktioniert das?**
+1. Du stellst eine Frage im Chat, z.B.: *"Zeige mir meinen aktuellen Wissens-Graphen"* oder *"Analysiere die Zusammenhänge zu Thema X"*.
+2. Die KI (das LLM) erkennt selbstständig anhand deiner Formulierung, dass sie ein Werkzeug benötigt.
+3. Die KI führt im Hintergrund das Tool (z.B. das `cognee_visualization_tool`) aus.
+4. **Das Ergebnis:** Du erhältst direkt oben im Chat-Verlauf keinen simplen Text, sondern dynamische Elemente (z.B. eine eingerahmte Box mit einem Link zum interaktiven Knowledge Graph oder eine Datentabelle).
+
+**Warum ist das so gut?**
+Es gibt keine Buttons, die du erst umständlich in der Oberfläche suchen musst. Das Chat-Fenster selbst wandelt sich dank der nativen Tools in ein dynamisches Dashboard, genau in dem Moment, wo du danach fragst.
 
 ---
 
@@ -267,3 +281,11 @@ Die Seite "Modelle" zeigt nur **Workspace-Modelle** (custom Modelfiles, die du s
 - Prüfe, ob alle Services laufen: `docker compose ps`
 - Logs ansehen: `docker compose logs open-webui`
 - Hilfe: Siehe `docs/2_how-to/testing/MCP_Integration_Test_Guide.md`
+
+---
+
+### 🛡️ Resource Guardrails (Internal)
+Das System ist für die stabilie Verarbeitung von Dokumenten bis zu 1000+ Seiten optimiert:
+- **Speicher:** 12GB RAM Reservierung für OCR-Prozesse.
+- **Timeout:** 600 Sekunden Verarbeitungsfenster pro Datei.
+- **Stabilität:** Automatischer Hintergrund-Retry bei Netzwerkfluktuationen.

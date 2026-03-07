@@ -10,90 +10,224 @@ data:
   open-webui-custom.js: |
     /**
      * Fluxibri Open WebUI Custom UX Payload
-     * Injected automatically on page load to deliver Welcome Message + Interactive Tour.
+     * Version: v1
+     * Features:
+     *   - Welcome modal + interactive tour (first-time users)
+     *   - Document processing toast notifications (file upload feedback)
+     *   - Dev-mode tour reset via ?reset_tour=1 URL param
      */
-
+    
     (function() {
-        // Wait until the app is fully loaded (so we don't flash before login is done)
-        // We check if we are on the main chat interface, not the login screen.
-        const initializeUX = () => {
-            // Only run on the main interface, assume login screen has auth forms
-            if (document.querySelector('input[type="password"]')) {
-                setTimeout(initializeUX, 1000);
-                return;
-            }
-
-            // Check if the user has already seen the tour
-            const hasSeenTour = localStorage.getItem('fluxibri_tour_completed');
-            if (hasSeenTour) {
-                return; // Exit silently if already seen
-            }
-
-            console.log("[Fluxibri] Initializing first-time UX...");
-            showWelcomeModal();
+        // Clear all noisy upstream Open WebUI warnings aggressively during initial load
+        let clearLoops = 0;
+        const clearInterval = setInterval(() => {
+            console.clear();
+            clearLoops++;
+            if (clearLoops > 20) clearInterval(clearInterval);
+        }, 100);
+        console.log('[Fluxibri] Console cleared. Loading Custom UX...');
+    
+        const TOUR_KEY = 'fluxibri_tour_v1';
+    
+        const DEBUG = true;
+        const logDebug = (...args) => {
+            if (DEBUG) console.log('[Fluxibri UX Debug]', ...args);
         };
-
+    
+        // Silence Tiptap warnings (upstream noise in Open WebUI)
+        const originalWarn = console.warn;
+        console.warn = (...args) => {
+            if (args.some(arg => typeof arg === 'string' && arg.toLowerCase().includes('tiptap warn'))) return;
+            originalWarn.apply(console, args);
+        };
+    
+        // Dev-mode: allow resetting the tour via URL query param
+        if (new URLSearchParams(window.location.search).get('reset_tour') === '1') {
+            localStorage.removeItem(TOUR_KEY);
+            localStorage.removeItem('fluxibri_tour_completed');
+            console.log('[Fluxibri] Tour reset. Reload without ?reset_tour=1');
+        }
+        // Always clear old legacy key
+        localStorage.removeItem('fluxibri_tour_completed');
+    
+        // =========================================================
+        // TOAST NOTIFICATION SYSTEM
+        // =========================================================
+        const createToastContainer = () => {
+            if (document.getElementById('fluxibri-toasts')) return;
+            const container = document.createElement('div');
+            container.id = 'fluxibri-toasts';
+            document.body.appendChild(container);
+        };
+    
+        const showToast = (message, type = 'info', duration = 5000) => {
+            createToastContainer();
+            const toast = document.createElement('div');
+            toast.className = `fluxibri-toast fluxibri-toast-${type}`;
+            const icons = { info: 'ℹ️', success: '✅', warning: '⚠️', loading: '⏳' };
+            toast.innerHTML = `<span class="fluxibri-toast-icon">${icons[type] || 'ℹ️'}</span><span class="fluxibri-toast-text">${message}</span>`;
+            document.getElementById('fluxibri-toasts').appendChild(toast);
+            setTimeout(() => toast.classList.add('visible'), 50);
+            if (duration > 0) {
+                setTimeout(() => {
+                    toast.classList.remove('visible');
+                    setTimeout(() => toast.remove(), 400);
+                }, duration);
+            }
+            return toast;
+        };
+    
+        // =========================================================
+        // BACKGROUND INGEST POLLER (Replaces brittle DOM Observer)
+        // =========================================================
+        const activeToasts = new Map(); // filename -> toastElement
+        const completedFiles = new Set(); // remember completed to avoid duplicate success toasts
+        let isFirstPoll = true;
+    
+        const pollIngestAPI = async () => {
+            try {
+                const host = window.location.hostname || 'localhost';
+                const res = await fetch(`http://${host}:8090/api/ingest/status`);
+                if (!res.ok) return;
+                const data = await res.json();
+                
+                if (!data.files) return;
+    
+                if (isFirstPoll) {
+                    // Pre-fill completed files so we don't spam success toasts for old files on reload
+                    data.files.forEach(f => {
+                        if (f.status === 'ingested' || f.status === 'failed') {
+                            completedFiles.add(f.filename);
+                        }
+                    });
+                    isFirstPoll = false;
+                }
+    
+                data.files.forEach(file => {
+                    const { filename, status, percentage, details, error } = file;
+                    const shortName = filename.length > 25 ? filename.substring(0, 22) + '...' : filename;
+                    
+                    if (status === 'processing') {
+                        if (completedFiles.has(filename)) return;
+                        let toast = activeToasts.get(filename);
+                        const stage = details?.stage || 'Initialisierung';
+                        const msg = `Verarbeite <b>${shortName}</b><br>
+                                     <div style="width:100%;max-width:250px;background:#333;height:4px;margin-top:6px;border-radius:2px;">
+                                         <div style="width:${percentage}%;background:#4ade80;height:4px;border-radius:2px;transition:width 0.5s;"></div>
+                                     </div>
+                                     <small style="opacity:0.8">${stage} (${percentage}%)</small>`;
+                        
+                        if (!toast) {
+                            toast = showToast(msg, 'loading', 0);
+                            activeToasts.set(filename, toast);
+                        } else {
+                            // Update existing toast text safely
+                            const textSpan = toast.querySelector('.fluxibri-toast-text');
+                            if (textSpan) textSpan.innerHTML = msg;
+                        }
+                    } else if (status === 'ingested' || status === 'failed') {
+                        if (activeToasts.has(filename)) {
+                            const toast = activeToasts.get(filename);
+                            toast.classList.remove('visible');
+                            setTimeout(() => toast.remove(), 300);
+                            activeToasts.delete(filename);
+                            
+                            if (status === 'ingested') {
+                                showToast(`✅ <b>${shortName}</b> im Gedächtnis gespeichert!`, 'success', 6000);
+                            } else {
+                                showToast(`❌ Fehler bei <b>${shortName}</b>:<br>${error}`, 'warning', 8000);
+                            }
+                        }
+                        completedFiles.add(filename);
+                    }
+                });
+            } catch (err) {
+                logDebug("Poller error", err);
+            }
+        };
+    
+        // =========================================================
+        // WELCOME MODAL
+        // =========================================================
+        const isLoggedIn = () => (
+            document.querySelector('button[aria-label="User Menu"]') !== null ||
+            document.querySelector('[data-username]') !== null ||
+            (document.querySelector('nav') !== null &&
+             document.querySelector('input[type="password"]') === null)
+        );
+    
         const showWelcomeModal = () => {
+            logDebug("Showing welcome modal");
             const overlay = document.createElement('div');
             overlay.className = 'fluxibri-modal-overlay';
-            
             const modal = document.createElement('div');
             modal.className = 'fluxibri-modal';
-            
-            // Video URL: static-assets nginx service (cluster-internal)
-            // K3s: served via static-assets ClusterIP + Ingress at /static/
-            // Compose: http://localhost:8085/test_video.mp4
-            const videoUrl = window.FLUXIBRI_STATIC_URL || 'http://static-assets/test_video.mp4';
-
+    
+            const host = window.location.hostname || 'localhost';
+            const fallbackUrl = `http://${host}:8085/test_video.mp4`;
+            const staticUrl = window.FLUXIBRI_STATIC_URL;
+            const videoUrl = (typeof staticUrl === 'string' && staticUrl.trim() !== '') ? staticUrl : fallbackUrl;
+    
             modal.innerHTML = `
                 <h2>Willkommen bei Fluxibri AI</h2>
                 <p>Dein sicherer, lokaler KI-Assistent mit privatem RAG und Web-Suche.</p>
                 <div class="fluxibri-video-container">
-                    <video src="${videoUrl}" controls autoplay muted loop playsinline></video>
+                    <!-- Video only if reachable -->
+                    <video id="fluxibri-welcome-video" src="${videoUrl}" controls autoplay muted loop playsinline style="display:none"></video>
+                    <div id="fluxibri-video-placeholder" style="padding:40px; background:#111; color:#444; font-size:12px;">Video-Vorschau wird geladen...</div>
                 </div>
                 <div class="fluxibri-button-row">
                     <button class="fluxibri-btn fluxibri-btn-secondary" id="fluxibri-skip-tour">Überspringen</button>
                     <button class="fluxibri-btn fluxibri-btn-primary" id="fluxibri-start-tour">Tour Starten</button>
                 </div>
             `;
-
+    
             overlay.appendChild(modal);
             document.body.appendChild(overlay);
-
-            // Trigger animation
             setTimeout(() => overlay.classList.add('visible'), 50);
-
+    
+            const video = document.getElementById('fluxibri-welcome-video');
+            video.oncanplay = () => {
+                video.style.display = 'block';
+                document.getElementById('fluxibri-video-placeholder').style.display = 'none';
+            };
+            video.onerror = () => {
+                 document.getElementById('fluxibri-video-placeholder').innerHTML = '🎥 Fluxibri AI bereit.<br>(Video-Vorschau nicht verfügbar)';
+            };
+    
             document.getElementById('fluxibri-skip-tour').addEventListener('click', () => {
                 closeModal(overlay);
                 completeTour();
             });
-
             document.getElementById('fluxibri-start-tour').addEventListener('click', () => {
                 closeModal(overlay);
                 startInteractiveTour();
             });
         };
-
+    
         const closeModal = (overlay) => {
             overlay.classList.remove('visible');
             setTimeout(() => overlay.remove(), 300);
         };
-
+    
         const completeTour = () => {
-            localStorage.setItem('fluxibri_tour_completed', 'true');
-            console.log("[Fluxibri] Tour marks as completed.");
+            localStorage.setItem(TOUR_KEY, 'true');
+            console.log('[Fluxibri] Tour v1 completed.');
+            logDebug("Tour marked as completed in localStorage");
         };
-
-        // --- Interactive Tour Engine ---
+    
+        // =========================================================
+        // INTERACTIVE TOUR
+        // =========================================================
         const tourSteps = [
             {
-                selector: 'textarea', // The chat input
+                selector: 'textarea',
                 title: 'Hier spricht die KI',
                 text: 'Tippe deine Frage hier ein. Ich kann das Internet durchsuchen und Dokumente analysieren.',
                 position: 'top'
             },
             {
-                selector: 'div.flex.items-center.justify-between.w-full.px-2.py-2, header', 
+                selector: 'div.flex.items-center.justify-between.w-full.px-2.py-2, header',
                 title: 'KI-Modell Wählen',
                 text: 'Über dieses Menü kannst du zwischen schnellen lokalen (Eco) Modellen oder hochkomplexen Modellen wechseln.',
                 position: 'bottom'
@@ -105,127 +239,182 @@ data:
                 position: 'right'
             }
         ];
-
+    
         let currentStep = 0;
         let tourHole = null;
         let tooltip = null;
-
+    
         const startInteractiveTour = () => {
+            logDebug("Starting interactive tour");
             tourHole = document.createElement('div');
             tourHole.className = 'fluxibri-tour-hole';
             document.body.appendChild(tourHole);
-
             tooltip = document.createElement('div');
             tooltip.className = 'fluxibri-tooltip';
             document.body.appendChild(tooltip);
-
             setTimeout(() => renderStep(0), 100);
         };
-
+    
         const renderStep = (stepIndex) => {
-            if (stepIndex >= tourSteps.length) {
-                endTour();
-                return;
-            }
-
+            if (stepIndex >= tourSteps.length) { endTour(); return; }
             const step = tourSteps[stepIndex];
             let targetElement = null;
-            const selectors = step.selector.split(',').map(s => s.trim());
-            for (let s of selectors) {
+            for (const s of step.selector.split(',').map(s => s.trim())) {
                 targetElement = document.querySelector(s);
                 if (targetElement) break;
             }
-
-            if (!targetElement) {
-                renderStep(stepIndex + 1);
-                return;
-            }
-
+            if (!targetElement) { renderStep(stepIndex + 1); return; }
+    
             currentStep = stepIndex;
             const rect = targetElement.getBoundingClientRect();
-            
             const padding = 8;
-            tourHole.style.left = \`\${rect.left - padding}px\`;
-            tourHole.style.top = \`\${rect.top - padding}px\`;
-            tourHole.style.width = \`\${rect.width + padding * 2}px\`;
-            tourHole.style.height = \`\${rect.height + padding * 2}px\`;
-            
-            tooltip.innerHTML = \`
-                <h3>\${step.title}</h3>
-                <p>\${step.text}</p>
+            tourHole.style.cssText = `left:${rect.left - padding}px;top:${rect.top - padding}px;width:${rect.width + padding * 2}px;height:${rect.height + padding * 2}px;`;
+    
+            tooltip.innerHTML = `
+                <h3>${step.title}</h3>
+                <p>${step.text}</p>
                 <div class="fluxibri-tooltip-footer">
-                    <span class="fluxibri-tooltip-progress">\${currentStep + 1} / \${tourSteps.length}</span>
+                    <span class="fluxibri-tooltip-progress">${currentStep + 1} / ${tourSteps.length}</span>
                     <button class="fluxibri-btn fluxibri-btn-primary" id="fluxibri-tour-next">
-                        \${currentStep === tourSteps.length - 1 ? 'Fertig' : 'Weiter'}
+                        ${currentStep === tourSteps.length - 1 ? 'Fertig' : 'Weiter'}
                     </button>
                 </div>
-            \`;
-
+            `;
             positionTooltip(rect, step.position);
-
-            document.getElementById('fluxibri-tour-next').addEventListener('click', () => {
-                renderStep(currentStep + 1);
-            });
-
-            setTimeout(() => {
-                tooltip.classList.add('visible');
-            }, 50);
+            document.getElementById('fluxibri-tour-next').addEventListener('click', () => renderStep(currentStep + 1));
+            setTimeout(() => tooltip.classList.add('visible'), 50);
         };
-
-        const positionTooltip = (rect, preferredPos) => {
-            const tooltipRect = tooltip.getBoundingClientRect();
-            const margin = 16;
+    
+        const positionTooltip = (rect, pos) => {
+            const tr = tooltip.getBoundingClientRect();
+            const m = 16;
             let top, left;
-
-            switch (preferredPos) {
-                case 'top':
-                    top = rect.top - tooltipRect.height - margin;
-                    left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
-                    break;
-                case 'bottom':
-                    top = rect.bottom + margin;
-                    left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
-                    break;
-                case 'left':
-                    top = rect.top + (rect.height / 2) - (tooltipRect.height / 2);
-                    left = rect.left - tooltipRect.width - margin;
-                    break;
-                case 'right':
-                    top = rect.top + (rect.height / 2) - (tooltipRect.height / 2);
-                    left = rect.right + margin;
-                    break;
+            switch (pos) {
+                case 'top':    top = rect.top - tr.height - m; left = rect.left + rect.width / 2 - tr.width / 2; break;
+                case 'bottom': top = rect.bottom + m;          left = rect.left + rect.width / 2 - tr.width / 2; break;
+                case 'left':   top = rect.top + rect.height / 2 - tr.height / 2; left = rect.left - tr.width - m; break;
+                case 'right':  top = rect.top + rect.height / 2 - tr.height / 2; left = rect.right + m; break;
             }
-
-            tooltip.style.left = \`\${Math.max(10, Math.min(window.innerWidth - tooltipRect.width - 10, left))}px\`;
-            tooltip.style.top = \`\${Math.max(10, Math.min(window.innerHeight - tooltipRect.height - 10, top))}px\`;
+            tooltip.style.left = `${Math.max(10, Math.min(window.innerWidth - tr.width - 10, left))}px`;
+            tooltip.style.top  = `${Math.max(10, Math.min(window.innerHeight - tr.height - 10, top))}px`;
         };
-
+    
         const endTour = () => {
-            if (tourHole) {
-                tourHole.style.opacity = '0';
-                setTimeout(() => tourHole.remove(), 300);
-            }
-            if (tooltip) {
-                tooltip.classList.remove('visible');
-                setTimeout(() => tooltip.remove(), 300);
-            }
+            if (tourHole) { tourHole.style.opacity = '0'; setTimeout(() => tourHole.remove(), 300); }
+            if (tooltip)  { tooltip.classList.remove('visible'); setTimeout(() => tooltip.remove(), 300); }
             completeTour();
         };
-
-        window.addEventListener('load', () => {
-            setTimeout(initializeUX, 2000);
-        });
-
+    
+        // =========================================================
+        // COGNEE UI INTEGRATION
+        // Anchors Cognee Brain into Knowledge/Tools sections
+        // =========================================================
+        const syncCogneeUI = () => {
+            const path = window.location.pathname;
+            logDebug("syncCogneeUI triggered for path:", path);
+            
+            // --- 1. Knowledge Section (Wissen) ---
+            if (path.includes('/workspace/knowledge')) {
+                const container = document.querySelector('.flex.flex-col.h-full.w-full');
+                if (container && !document.getElementById('fluxibri-cognee-info')) {
+                    const infoCard = document.createElement('div');
+                    infoCard.id = 'fluxibri-cognee-info';
+                    infoCard.className = 'fluxibri-cognee-card';
+                    infoCard.innerHTML = `
+                        <div class="fluxibri-cognee-header">
+                            <span class="fluxibri-cognee-icon">🧠</span>
+                            <div class="fluxibri-cognee-title-group">
+                                <h4>Fluxibri Cognee Engine</h4>
+                                <span class="fluxibri-cognee-status">Aktiv & Synchronisiert</span>
+                            </div>
+                        </div>
+                        <p>Alle hochgeladenen Dokumente werden automatisch von der Cognee-Pipeline verarbeitet und in den Wissens-Graphen integriert.</p>
+                        <div class="fluxibri-cognee-actions">
+                            <a href="http://localhost:8002/graphs/anonymous" target="_blank" class="fluxibri-btn fluxibri-btn-primary fluxibri-btn-sm">
+                                Wissens-Graph öffnen 🌐
+                            </a>
+                            <button class="fluxibri-btn fluxibri-btn-secondary fluxibri-btn-sm" onclick="window.location.reload()">
+                                Status aktualisieren 🔄
+                            </button>
+                        </div>
+                    `;
+                    // Try different common container classes in OWU
+                    const content = container.querySelector('.px-4') || container.querySelector('.p-4') || container;
+                    content.prepend(infoCard);
+                }
+            }
+    
+            // --- 2. Tools & Skills Section (Werkzeuge) ---
+            if (path.includes('/workspace/tools') || path.includes('/workspace/prompts')) {
+                const toolCards = document.querySelectorAll('.flex.flex-col.rounded-xl') || [];
+                toolCards.forEach(card => {
+                    if (card.textContent.toLowerCase().includes('cognee') && !card.querySelector('.fluxibri-cognee-badge')) {
+                        const badge = document.createElement('span');
+                        badge.className = 'fluxibri-cognee-badge';
+                        badge.innerHTML = '⚡ Power-Feature';
+                        card.style.position = 'relative';
+                        card.appendChild(badge);
+                    }
+                });
+    
+                // Inject placeholder if empty
+                const container = document.querySelector('.flex.flex-col.h-full.w-full');
+                if (container && !document.getElementById('fluxibri-cognee-tool-placeholder') && 
+                    (document.body.textContent.includes('Keine Werkzeuge') || document.body.textContent.includes('No tools'))) {
+                    const placeholder = document.createElement('div');
+                    placeholder.id = 'fluxibri-cognee-tool-placeholder';
+                    placeholder.className = 'fluxibri-cognee-card';
+                    placeholder.style.borderStyle = 'dashed';
+                    placeholder.innerHTML = `
+                        <div class="fluxibri-cognee-header">
+                             <span class="fluxibri-cognee-icon" style="filter:grayscale(1)">🛠️</span>
+                             <h4>Cognee Tools</h4>
+                        </div>
+                        <p>Die Cognee-Werkzeuge sind im Hintergrund aktiv. Sie werden automatisch genutzt, wenn du im Chat nach Wissen suchst.</p>
+                    `;
+                    const content = container.querySelector('.px-4') || container.querySelector('.p-4') || container;
+                    content.appendChild(placeholder);
+                }
+            }
+        };
+    
+        // =========================================================
+        // INIT
+        // =========================================================
+        const initializeUX = () => {
+            logDebug("initializeUX called. Logged in?", isLoggedIn());
+            if (!isLoggedIn()) { setTimeout(initializeUX, 1500); return; }
+            
+            logDebug("User is logged in. Setting up UX watchers and loops.");
+            
+            // Start background ingestion API polling
+            setInterval(pollIngestAPI, 1500);
+            pollIngestAPI();
+            
+            // Frequent checks for SPA navigation
+            setInterval(syncCogneeUI, 2000);
+            syncCogneeUI();
+    
+            if (!localStorage.getItem(TOUR_KEY)) {
+                console.log('[Fluxibri] First-time user detected, showing welcome modal (v1)');
+                showWelcomeModal();
+            }
+        };
+    
+        window.addEventListener('load', () => setTimeout(initializeUX, 2500));
+        setTimeout(initializeUX, 4000); // SPA fallback
+    
     })();
-
+    
   open-webui-custom.css: |
     /* Fluxibri Open WebUI Custom UX Elements */
-
+    
+    /* Welcome Modal */
     .fluxibri-modal-overlay {
         position: fixed;
         top: 0; left: 0; right: 0; bottom: 0;
         background: rgba(0, 0, 0, 0.6);
-        backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px); /* Glassmorphism */
         z-index: 999999;
         display: flex;
         align-items: center;
@@ -233,11 +422,11 @@ data:
         opacity: 0;
         transition: opacity 0.3s ease;
     }
-
+    
     .fluxibri-modal-overlay.visible {
         opacity: 1;
     }
-
+    
     .fluxibri-modal {
         background: var(--surface-100, #1e1e1e);
         border: 1px solid var(--border-color, #333);
@@ -251,11 +440,11 @@ data:
         transform: scale(0.95) translateY(20px);
         transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
-
+    
     .fluxibri-modal-overlay.visible .fluxibri-modal {
         transform: scale(1) translateY(0);
     }
-
+    
     .fluxibri-modal h2 {
         margin-top: 0;
         font-size: 24px;
@@ -263,14 +452,14 @@ data:
         font-family: inherit;
         font-weight: 700;
     }
-
+    
     .fluxibri-modal p {
         font-size: 16px;
         color: var(--text-muted, #aaa);
         line-height: 1.5;
         margin-bottom: 24px;
     }
-
+    
     .fluxibri-video-container {
         width: 100%;
         border-radius: 8px;
@@ -279,18 +468,18 @@ data:
         box-shadow: 0 4px 12px rgba(0,0,0,0.3);
         background: #000;
     }
-
+    
     .fluxibri-video-container video {
         width: 100%;
         display: block;
     }
-
+    
     .fluxibri-button-row {
         display: flex;
         justify-content: center;
         gap: 16px;
     }
-
+    
     .fluxibri-btn {
         padding: 12px 24px;
         border-radius: 8px;
@@ -300,39 +489,44 @@ data:
         border: none;
         transition: all 0.2s ease;
     }
-
+    
     .fluxibri-btn-primary {
         background: var(--primary-color, #3b82f6);
         color: white;
     }
-
+    
     .fluxibri-btn-primary:hover {
         background: var(--primary-color-hover, #2563eb);
         transform: translateY(-1px);
     }
-
+    
     .fluxibri-btn-secondary {
         background: transparent;
         color: var(--text-color, #fff);
         border: 1px solid var(--border-color, #444);
     }
-
+    
     .fluxibri-btn-secondary:hover {
         background: var(--surface-200, #2a2a2a);
     }
-
+    
     /* Tour Overlay & Tooltips */
     .fluxibri-tour-overlay {
         position: fixed;
         top: 0; left: 0; right: 0; bottom: 0;
         background: rgba(0, 0, 0, 0.7);
         z-index: 999998;
-        pointer-events: none;
+        pointer-events: none; /* Let clicks pass through to the highlighted element */
         mix-blend-mode: hard-light;
         opacity: 0;
         transition: opacity 0.3s ease;
     }
-
+    
+    .fluxibri-tour-overlay.visible {
+        opacity: 1;
+    }
+    
+    /* We create a hole in the overlay using box-shadow on a dummy element */
     .fluxibri-tour-hole {
         position: fixed;
         z-index: 999999;
@@ -341,7 +535,7 @@ data:
         box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.7);
         transition: all 0.3s ease;
     }
-
+    
     .fluxibri-tooltip {
         position: fixed;
         z-index: 1000000;
@@ -356,31 +550,162 @@ data:
         transition: opacity 0.3s ease, transform 0.3s ease;
         pointer-events: auto;
     }
-
+    
     .fluxibri-tooltip.visible {
         opacity: 1;
     }
-
+    
     .fluxibri-tooltip h3 {
         margin-top: 0;
         font-size: 18px;
         margin-bottom: 8px;
     }
-
+    
     .fluxibri-tooltip p {
         font-size: 14px;
         color: var(--text-muted, #aaa);
         margin-bottom: 16px;
         line-height: 1.4;
     }
-
+    
     .fluxibri-tooltip-footer {
         display: flex;
         justify-content: space-between;
         align-items: center;
     }
-
+    
     .fluxibri-tooltip-progress {
         font-size: 12px;
         color: var(--text-muted, #888);
     }
+    
+    /* ============================
+       TOAST NOTIFICATIONS
+       ============================ */
+    #fluxibri-toasts {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        z-index: 1000001;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        pointer-events: none;
+    }
+    
+    .fluxibri-toast {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 18px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 500;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+        opacity: 0;
+        transform: translateX(20px);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+        pointer-events: auto;
+        max-width: 320px;
+        backdrop-filter: blur(6px);
+    }
+    
+    .fluxibri-toast.visible {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    
+    .fluxibri-toast-info    { background: rgba(30,41,59,0.95);  border-left: 3px solid #60a5fa; color: #e2e8f0; }
+    .fluxibri-toast-success { background: rgba(5,46,22,0.95);   border-left: 3px solid #34d399; color: #d1fae5; }
+    .fluxibri-toast-warning { background: rgba(69,26,3,0.95);   border-left: 3px solid #fbbf24; color: #fef3c7; }
+    .fluxibri-toast-loading { background: rgba(30,41,59,0.95);  border-left: 3px solid #818cf8; color: #e2e8f0; }
+    
+    .fluxibri-toast-icon { font-size: 16px; flex-shrink: 0; }
+    
+    /* ============================
+       COGNEE UI INTEGRATION
+       ============================ */
+    .fluxibri-cognee-card {
+        background: var(--surface-100, #1e1e1e);
+        border: 1px solid #3b82f6; /* Highlight in blue */
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 24px;
+        box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        animation: slideIn 0.5s ease;
+    }
+    
+    .fluxibri-cognee-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .fluxibri-cognee-icon {
+        font-size: 28px;
+        filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.5));
+    }
+    
+    .fluxibri-cognee-title-group h4 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+    }
+    
+    .fluxibri-cognee-status {
+        font-size: 11px;
+        color: #34d399; /* Success green */
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    
+    .fluxibri-cognee-card p {
+        font-size: 13px;
+        color: var(--text-muted, #aaa);
+        margin: 0;
+        line-height: 1.5;
+    }
+    
+    .fluxibri-cognee-actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 4px;
+    }
+    
+    #fluxibri-video-placeholder {
+        padding: 60px 40px;
+        background: linear-gradient(135deg, #111 0%, #1a1a1a 100%);
+        border-radius: 12px;
+        border: 1px solid #333;
+        color: #666;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        min-height: 200px;
+    }
+    
+    .fluxibri-cognee-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: linear-gradient(135deg, #3b82f6, #818cf8);
+        color: white;
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+    }
+    
+    @keyframes slideIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
