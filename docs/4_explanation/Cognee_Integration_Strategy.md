@@ -1,12 +1,18 @@
 ---
 title: "Cognee Integration Strategy: Battle-Proven GraphRAG for Fluxibri"
 summary: "Wissenschaftlich fundierte Strategie zur Integration von Cognee als zentrale Knowledge Engine"
-updated: 2026-03-06
+updated: 2026-03-07
 ---
 
 # Cognee Integration Strategy: Battle-Proven GraphRAG for Fluxibri
 
 ## Executive Summary
+
+### Projektverlauf-Update (2026-03-07)
+
+- Lokales Compose-Rollout erfolgreich durchgeführt; Cognee-, Ingest-, Search- und WebUI-Services laufen stabil.
+- Dependency-Refresh abgeschlossen (Go + Python), inklusive FastMCP-/ML-Stack-Aktualisierung mit validierter Installation.
+- Fokus verschiebt sich von Komponentenpflege auf Phase-2-Ziele: resilientes Mesh und GitOps-Automation.
 
 Fluxibri hat von einer custom `open-brain` Lösung auf **Cognee** — eine wissenschaftlich validierte, open-source Knowledge Engine — umgestellt. Diese Entscheidung basiert auf:
 
