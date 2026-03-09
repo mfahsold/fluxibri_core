@@ -11,22 +11,49 @@ Endpoints:
 """
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 from typing import Optional
+from fastapi.middleware.cors import CORSMiddleware
 import logging
+import time
 import os
 import httpx
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger("graph-visualizer")
 
 app = FastAPI(
     title="Cognee Graph Visualizer",
     description="Visual graph interface for Cognee knowledge base",
-    version="1.0.0"
+    version="1.0.1"
 )
+
+# Add CORS for local development
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = time.time()
+    response = await call_next(request)
+    duration = time.time() - start_time
+    logger.info(f"Method: {request.method} Path: {request.url.path} Status: {response.status_code} Duration: {duration:.4f}s")
+    return response
+
+@app.on_event("startup")
+async def startup_event():
+    logger.info("Cognee Graph Visualizer starting up...")
+    logger.info(f"COGNEE_API_URL: {os.getenv('COGNEE_API_URL', 'undetermined')}")
 
 # Configuration
 COGNEE_API_URL = os.getenv("COGNEE_API_URL", "http://cognee-mcp:8000")
@@ -45,6 +72,12 @@ class GraphResponse(BaseModel):
     graph_id: str
     node_count: int
     edge_count: int
+
+
+@app.get("/")
+async def root_redirect():
+    """Redirect root to the default graph view instead of health check."""
+    return RedirectResponse(url="/graphs/anonymous")
 
 
 @app.get("/health")
@@ -174,6 +207,18 @@ async def get_user_graph_metadata(user_id: str, dataset_id: Optional[str] = None
             detail=f"Failed to fetch graph metadata: {str(e)}"
         )
 
+
+@app.api_route("/{path_name:path}", methods=["GET", "POST", "PUT", "DELETE"])
+async def catch_all(request: Request, path_name: str):
+    logger.warning(f"CATCH-ALL: Unmatched request to path: {path_name} (Full URL: {request.url})")
+    return JSONResponse(
+        status_code=404,
+        content={
+            "detail": "Path not found in Cognee Graph Visualizer",
+            "path": path_name,
+            "suggestion": "Check available routes at /docs"
+        }
+    )
 
 if __name__ == "__main__":
     import uvicorn

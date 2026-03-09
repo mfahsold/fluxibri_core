@@ -127,6 +127,13 @@ def cancel_ingest(filename):
                 try:
                     with open(status_file, 'r+') as f:
                         data = json.load(f)
+                        
+                        # Prevent race condition: don't mark as cancelling if already finished
+                        current_status = data.get("status")
+                        if current_status in ("ingested", "failed", "orphaned"):
+                            logger.info(f"⏩ Job {filename} is already {current_status}. Skipping status update to 'cancelling'.")
+                            break
+
                         data["status"] = "cancelling"
                         data["updated_at"] = datetime.now().isoformat()
                         if "history" not in data: data["history"] = []
@@ -152,7 +159,7 @@ def cancel_ingest(filename):
         abort(500, description=str(e))
 
 if __name__ == '__main__':
-    port = int(os.environ.get("PORT", 8090))
+    port = int(os.environ.get("PORT", 8010))
     logger.info(f"🚀 Ingest Status API starting on port {port}")
     logger.info(f"📂 Status directory: {STATUS_DIR}")
     app.run(host='0.0.0.0', port=port)

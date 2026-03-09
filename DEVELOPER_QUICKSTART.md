@@ -143,6 +143,14 @@ Agents and CLI tools can search for context using vector embeddings via Eternal 
 
 For more info, see [Eternal Memory Architecture](docs/4_explanation/architecture/ETERNAL_MEMORY.md).
 
+### Document Ingestion Pipeline
+
+Fluxibri utilizes a sophisticated ingestion chain (Docling + Cognee) with real-time feedback.
+
+- **Developer Guide**: [DEVELOPER_INGESTION.md](docs/2_how-to/ingestion/DEVELOPER_INGESTION.md)
+- **Monitoring**: Host port `8090` (Ingest Status API) or `fluxibri-ingest.py list`.
+- **Customization**: UX logic resides in `deploy/compose/assets/ux/`.
+
 
 ## Prerequisites
 

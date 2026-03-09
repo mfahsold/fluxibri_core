@@ -300,3 +300,20 @@
     from { opacity: 0; transform: translateY(-10px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* Loading Spinner for Reactive UX */
+.loading-spinner {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 2px solid rgba(255,179,179,0.3);
+    border-radius: 50%;
+    border-top-color: #ffb3b3;
+    animation: fluxibri-spin 1s ease-in-out infinite;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+@keyframes fluxibri-spin {
+    to { transform: rotate(360deg); }
+}

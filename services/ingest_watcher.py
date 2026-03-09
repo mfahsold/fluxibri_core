@@ -30,9 +30,9 @@ logger = logging.getLogger("ingest_watcher")
 # Configuration
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
 STATUS_DIR = UPLOAD_DIR / ".status"
-DOCLING_URL = os.environ.get("DOCLING_URL", "http://docling:5000")
-POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 5))
-DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 5))
+DOCLING_URL = os.environ.get("DOCLING_URL", "http://docling:5001")
+POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 30))
+DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 15))
 DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
 ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
 
@@ -312,7 +312,6 @@ async def process_file(file_path: Path):
         # 1. Parsing Stage
         if file_path.suffix.lower() in {'.pdf', '.docx'}:
             file_size_bytes = file_path.stat().st_size
-            logger.info(f"🔍 Parsing: Sending {filename} to Docling at {DOCLING_URL}...")
             write_status(
                 filename,
                 "processing",

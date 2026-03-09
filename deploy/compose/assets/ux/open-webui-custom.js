@@ -1,6 +1,6 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.3 (SOTA 2026 Content Peeks)
+ * Version: v1.5.0 (Knowledge Visibility & v0.8.9 Expert Mode)
  * Features:
  *   - Welcome modal + interactive tour (first-time users)
  *   - Document processing toast notifications (file upload feedback)
@@ -15,14 +15,43 @@
         clearLoops++;
         if (clearLoops > 20) clearInterval(clearWarningIntervalId);
     }, 100);
-    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.3...');
+    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.4.1...');
 
-    const TOUR_KEY = 'fluxibri_tour_v1';
+    const TOUR_KEY = 'fluxibri_tour_v2'; // Bump version for changes
 
-    const DEBUG = true;
-    const logDebug = (...args) => {
-        if (DEBUG) console.log('[Fluxibri UX Debug]', ...args);
+    // =========================================================
+    // ROBUST LOGGING SYSTEM
+    // =========================================================
+    const FluxibriLogger = {
+        level: 'DEBUG',
+        log: (level, ...args) => {
+            const colors = { DEBUG: '#7f8c8d', INFO: '#3498db', WARN: '#f39c12', ERROR: '#e74c3c' };
+            console.log(
+                `%c[Fluxibri ${level}]`, 
+                `color: white; background: ${colors[level] || 'grey'}; padding: 2px 5px; border-radius: 3px; font-weight: bold;`,
+                ...args
+            );
+        },
+        debug: (...args) => FluxibriLogger.log('DEBUG', ...args),
+        info:  (...args) => FluxibriLogger.log('INFO', ...args),
+        warn:  (...args) => FluxibriLogger.log('WARN', ...args),
+        error: (...args) => FluxibriLogger.log('ERROR', ...args),
+        
+        // Logic check helper
+        audit: () => {
+            FluxibriLogger.info("Starting Logic Sanity Check...");
+            FluxibriLogger.debug("Current Status:", {
+                url: window.location.href,
+                pathname: window.location.pathname,
+                hash: window.location.hash,
+                tour_v2_completed: localStorage.getItem(TOUR_KEY),
+                screen_size: `${window.innerWidth}x${window.innerHeight}`,
+                sidebar_visible: !!document.querySelector('aside, nav, #sidebar')
+            });
+        }
     };
+
+    const logDebug = FluxibriLogger.debug;
 
     // Silence Tiptap warnings (upstream noise in Open WebUI)
     const originalWarn = console.warn;
@@ -68,31 +97,53 @@
     };
 
     const cancelIngestion = async (filename) => {
-        try {
-            const host = window.location.hostname || 'localhost';
-            logDebug(`🛑 Requesting cancellation for: ${filename}`);
-            
-            // Immediate UI feedback
-            const toast = activeToasts.get(filename);
-            if (toast) {
-                const cancelLink = toast.querySelector('.fluxibri-cancel-link');
-                if (cancelLink) {
-                    cancelLink.innerHTML = 'Wird abgebrochen...';
-                    cancelLink.style.opacity = '0.5';
-                    cancelLink.style.pointerEvents = 'none';
-                    cancelLink.style.textDecoration = 'none';
-                }
+        const host = window.location.hostname || 'localhost';
+        logDebug(`🛑 Requesting cancellation for: ${filename}`);
+        
+        // Immediate UI feedback
+        const toast = activeToasts.get(filename);
+        let cancelLink = null;
+        if (toast) {
+            cancelLink = toast.querySelector('.fluxibri-cancel-link');
+            if (cancelLink) {
+                cancelLink.innerHTML = '<span class="loading-spinner"></span> Breche ab...';
+                cancelLink.style.opacity = '0.5';
+                cancelLink.style.pointerEvents = 'none';
             }
+        }
 
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+        try {
             const res = await fetch(`http://${host}:8090/api/ingest/cancel/${encodeURIComponent(filename)}`, {
-                method: 'POST'
+                method: 'POST',
+                signal: controller.signal
             });
+            clearTimeout(timeoutId);
+
             if (res.ok) {
                 logDebug(`Cancellation signaled for ${filename}`);
+            } else {
+                const errorText = await res.text();
+                throw new Error(errorText || `Server returned ${res.status}`);
             }
         } catch (err) {
+            clearTimeout(timeoutId);
             logDebug("Cancellation error", err);
-            showToast(`Abbruch fehlgeschlagen: ${err.message}`, 'warning');
+            
+            // Revert UI on error
+            if (cancelLink) {
+                cancelLink.innerHTML = 'Abbrechen';
+                cancelLink.style.opacity = '1';
+                cancelLink.style.pointerEvents = 'auto';
+            }
+
+            if (err.name === 'AbortError') {
+                showToast(`Abbruch-Timeout: Der Server antwortet nicht rechtzeitig.`, 'warning');
+            } else {
+                showToast(`Fehler beim Abbruch: ${err.message}`, 'warning');
+            }
         }
     };
 
@@ -225,9 +276,23 @@
         const videoUrl = (typeof staticUrl === 'string' && staticUrl.trim() !== '') ? staticUrl : fallbackUrl;
 
         modal.innerHTML = `
-            <div class="fluxibri-cognee-badge">SOTA 2026 v1.3</div>
+            <div class="fluxibri-cognee-badge">SOTA 2026 v1.5.0</div>
             <h2>Willkommen bei Fluxibri AI</h2>
-            <p>Dein sicherer, lokaler KI-Assistent für intelligentes Wissensmanagement.<br>Privates RAG, Knowledge Graphs und Web-Suche in einer Hand.</p>
+            <p>Dein Gedächtnis ist bereit. Was möchtest du heute entdecken?</p>
+            <div class="fluxibri-cognee-card">
+                <div class="fluxibri-cognee-header">
+                    <span class="fluxibri-cognee-icon">🧠</span>
+                    <div class="fluxibri-cognee-title-group">
+                        <h4>Eternal Memory (Cognee)</h4>
+                        <div class="fluxibri-cognee-status">Einsatzbereit</div>
+                    </div>
+                </div>
+                <p>Alle hochgeladenen Dokumente wurden analysiert und in deinem Knowledge Graph vernetzt.</p>
+                <div class="fluxibri-cognee-actions">
+                    <button class="fluxibri-btn fluxibri-btn-secondary" id="fluxibri-view-library" style="flex:1">📚 Bibliothek</button>
+                    <button class="fluxibri-btn fluxibri-btn-secondary" id="fluxibri-view-graph" style="flex:1">🕸️ Graph-Ansicht</button>
+                </div>
+            </div>
             <div class="fluxibri-video-container" id="fluxibri-video-wrapper">
                 <video id="fluxibri-welcome-video" src="${videoUrl}" controls autoplay muted loop playsinline style="display:none"></video>
                 <div id="fluxibri-video-placeholder" style="padding:60px; background:linear-gradient(135deg, #111 0%, #1a1a1a 100%); color:#666; font-size:14px; display:flex; align-items:center; justify-content:center; text-align:center;">
@@ -263,6 +328,21 @@
         document.getElementById('fluxibri-start-tour').addEventListener('click', () => {
             closeModal(overlay);
             startInteractiveTour();
+        });
+        document.getElementById('fluxibri-view-library').addEventListener('click', () => {
+            closeModal(overlay);
+            // v0.8.9 SPA routing fallback
+            window.location.href = '/workspace/knowledge';
+            setTimeout(() => {
+                if (window.location.pathname !== '/workspace/knowledge') {
+                    window.location.hash = '#/workspace/knowledge';
+                }
+            }, 100);
+        });
+        document.getElementById('fluxibri-view-graph').addEventListener('click', () => {
+             const host = window.location.hostname || 'localhost';
+             // Navigation to actual graph view, not just root
+             window.open(`http://${host}:8002/graphs/anonymous`, '_blank');
         });
     };
 
@@ -402,28 +482,93 @@
         link.id = 'fluxibri-custom-css';
         link.rel = 'stylesheet';
         link.type = 'text/css';
-        link.href = '/static/custom.css?v=1.3';
+        link.href = '/static/fluxibri/open-webui-custom.css?v=1.4.1';
         document.head.appendChild(link);
         logDebug("Injected custom CSS link");
+    };
+
+    const injectSidebarBrainLink = () => {
+        if (document.getElementById('fluxibri-sidebar-brain')) return;
+
+        const tryInject = () => {
+            if (document.getElementById('fluxibri-sidebar-brain')) return true;
+            
+            // Refined Selectors for Open WebUI v0.8.9 Sidebar
+            // We favor containers that are part of the sidebar (aside/nav/sidebar)
+            const sideContainers = [
+                'nav .flex-1.overflow-y-auto',
+                'aside nav',
+                '#sidebar nav',
+                '.flex-col.h-full.pb-4',
+                'div[role="navigation"]'
+            ];
+
+            let navArea = null;
+            for (const selector of sideContainers) {
+                const found = document.querySelector(selector);
+                if (found) {
+                    // CRITICAL: Verify this is NOT the top-center chat container
+                    // The chat header often has 'mx-2' and 'justify-center'
+                    const isHeader = found.closest('.top-0') || found.closest('.justify-center') || found.classList.contains('justify-center');
+                    if (!isHeader) {
+                        navArea = found;
+                        FluxibriLogger.debug(`Found suitable sidebar container with selector: "${selector}"`);
+                        break;
+                    }
+                }
+            }
+
+            if (navArea) {
+                const listContainer = navArea.querySelector('ul') || navArea;
+                
+                const brainLink = document.createElement(listContainer.tagName === 'UL' ? 'li' : 'div');
+                brainLink.id = 'fluxibri-sidebar-brain';
+                brainLink.className = 'fluxibri-sidebar-item'; 
+                
+                const host = window.location.hostname || 'localhost';
+                brainLink.innerHTML = `
+                    <a href="http://${host}:8002/graphs/anonymous" target="_blank" class="flex gap-3 px-3 py-2 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition shadow-sm" style="margin: 4px 12px; border: 1px solid rgba(59,130,246,0.3); background: rgba(59,130,246,0.08); text-decoration: none !important;">
+                        <span class="flex-shrink-0 text-lg">🧠</span>
+                        <span class="flex-grow truncate font-semibold" style="font-size: 13px;">The Brain (Graph)</span>
+                    </a>
+                `;
+                
+                listContainer.appendChild(brainLink);
+                FluxibriLogger.info("Sidebar Brain Link Injected Successfully into:", navArea.tagName);
+                return true;
+            }
+            return false;
+        };
+
+        if (!tryInject()) {
+            const observer = new MutationObserver((mutations, obs) => {
+                if (tryInject()) obs.disconnect();
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => observer.disconnect(), 20000);
+        }
     };
 
     let isUxInitialized = false;
     const initializeUX = () => {
         if (isUxInitialized) return;
-        logDebug("initializeUX called. Logged in?", isLoggedIn());
-        if (!isLoggedIn()) { setTimeout(initializeUX, 1500); return; }
+        if (!isLoggedIn()) { 
+            FluxibriLogger.debug("Not logged in, waiting...");
+            setTimeout(initializeUX, 1500); 
+            return; 
+        }
         
         isUxInitialized = true;
-        logDebug("User is logged in. Setting up UX watchers and loops.");
+        FluxibriLogger.info("Fluxibri UX Initializing...");
+        FluxibriLogger.audit();
         
         injectCustomCSS();
+        injectSidebarBrainLink();
         
-        // Start background ingestion API polling
-        setInterval(pollIngestAPI, 1500);
+        setInterval(pollIngestAPI, 2000);
         pollIngestAPI();
-
+        
         if (!localStorage.getItem(TOUR_KEY)) {
-            console.log('[Fluxibri] First-time user detected, showing welcome modal (v1)');
             showWelcomeModal();
         }
     };

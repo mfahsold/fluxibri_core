@@ -95,6 +95,24 @@ fluxibri energy set performance --dry-run
 
 ---
 
+## Ingestion Commands
+
+Specialized tools for the Cognee + Docling ingestion pipeline.
+
+### `fluxibri-ingest.py` (Developer CLI)
+
+Direct access to the ingestion pipeline lifecycle. Located in `scripts/fluxibri-ingest.py`.
+
+```bash
+# List all active and past ingestion jobs
+python3 scripts/fluxibri-ingest.py list
+
+# Trigger a manual file upload (mock/test)
+python3 scripts/fluxibri-ingest.py upload <file_path>
+```
+
+---
+
 ## Infrastructure Commands (Legacy/Internal)
 
 ### `make` (deploy/k3s)

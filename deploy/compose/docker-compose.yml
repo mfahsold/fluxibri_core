@@ -102,7 +102,7 @@ services:
 
   # Open WebUI - Chat interface for local inference
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.8.8
+    image: ghcr.io/open-webui/open-webui:v0.8.9
     container_name: fluxibri-open-webui-local
     restart: unless-stopped
     profiles: ["ui"]
@@ -168,8 +168,12 @@ services:
       ENABLE_RAG_WEB_SEARCH: "false"  # Mitigation 2026-03-07: disable tool-call path incompatible with local llama-box tool_choice handling
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
-      ENABLE_FILE_UPLOAD: "true"  # Phase 2: Auto-ingest via file upload button
-      FILE_UPLOAD_DIR: "/app/backend/data/uploads"  # Files uploaded here to be processed by Cognee
+      FILE_UPLOAD_DIR: "/app/backend/data/uploads"  # Phase 2: Shared with Cognee pipeline
+      
+      # MARCH 2026: Expert Mode / Open Terminal Features (v0.8.9)
+      ENABLE_OPEN_TERMINAL: "true"
+      ENABLE_CODE_INTERPRETER: "true"
+      PYODIDE_PATH: "/app/backend/data/pyodide"
       
       # Web Search Configuration (Blocker #1 - FIXED)
       RAG_WEB_SEARCH_ENGINE: "searxng"
@@ -221,7 +225,7 @@ services:
       UVICORN_WORKERS: "1"
       REQUEST_TIMEOUT: "600"
       MODEL_QUEUE_SIZE: "50"
-      USER_AGENT: "fluxibri-open-webui-local/0.8.8"
+      USER_AGENT: "fluxibri-open-webui-local/0.8.9"
       
       # Observability
       DEBUG: "false"
@@ -231,8 +235,8 @@ services:
       - uploads-data:/app/backend/data/uploads  # Phase 2: Shared with Cognee pipeline
       # SOTA Shadow Asset Pattern (v1.3.1) - Protects UX from container resets
       - ./assets/ux/:/app/backend/open_webui/static/fluxibri/:ro
-      - ../k3s/apps/open-webui/loader-stub.js:/app/backend/open_webui/static/loader.js:ro
-      - ../k3s/apps/open-webui/custom-stub.css:/app/backend/open_webui/static/custom.css:ro
+      - ./assets/ux/loader-stub.js:/app/backend/open_webui/static/loader.js:ro
+      - ./assets/ux/custom-stub.css:/app/backend/open_webui/static/custom.css:ro
     
     depends_on:
       litellm:

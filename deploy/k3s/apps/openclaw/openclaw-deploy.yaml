@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openclaw-local
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: openclaw
+  template:
+    metadata:
+      labels:
+        app: openclaw
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+        # Target RPi5 with NPU if labeled
+        # fluxibri.io/npu: "hailo" 
+      containers:
+      - name: openclaw
+        image: ghcr.io/open-claw/open-claw:latest
+        ports:
+        - containerPort: 8000
+        environment:
+        - OPENAI_API_BASE=http://litellm.llama-box-system.svc.cluster.local:4000/v1
+        - OPENAI_API_KEY=sk-no-key-required  # Local LiteLLM gateway
+        - REDIS_URL=redis://redis.default.svc.cluster.local:6379
+        # SOTA 2026: NPU acceleration settings
+        - DEVICE=hailo
+        resources:
+          limits:
+            cpu: "2"
+            memory: "4Gi"
+          reservations:
+            memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openclaw-service
+spec:
+  selector:
+    app: openclaw
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
+  type: ClusterIP
