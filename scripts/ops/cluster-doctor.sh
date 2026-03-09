@@ -15,8 +15,16 @@ CYAN='\033[0;36m'
 NC='\033[0m'
 BOLD='\033[1m'
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_GLOBAL_LIB="${SCRIPT_DIR}/lib/config_global.sh"
+
 FIX_MODE="${1:-}"
 ISSUES_FOUND=0
+
+if [[ -f "$CONFIG_GLOBAL_LIB" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_GLOBAL_LIB"
+fi
 
 header() {
     echo ""
@@ -46,6 +54,14 @@ error() {
 
 info() {
     echo -e "  ${CYAN}ℹ${NC} $1"
+}
+
+load_config_global() {
+    if ! declare -F config_global_export >/dev/null 2>&1; then
+        return 0
+    fi
+
+    eval "$(config_global_export 2>/dev/null || true)"
 }
 
 # Check node health
@@ -98,18 +114,26 @@ check_pods() {
 
 # Check registry connectivity
 check_registry() {
-    # Registry endpoint configuration
-    local DETECTED_IP=$(kubectl get nodes -o wide --no-headers 2>/dev/null | grep "control-plane" | awk '{print $6}' | head -n 1)
-    local REGISTRY_HOST="${CONTROL_PLANE_IP:-${DETECTED_IP:-<CONTROL_PLANE_IP>}}"
-    local REGISTRY_PORT="${REGISTRY_NODEPORT:-30500}"
+    load_config_global
 
-    if [[ "$REGISTRY_HOST" == "<CONTROL_PLANE_IP>" ]]; then
-        warn "Could not auto-detect Control Plane IP and none provided via CONTROL_PLANE_IP env."
+    local detected_ip
+    detected_ip="$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)"
+    if [[ -z "$detected_ip" ]]; then
+        detected_ip="$(kubectl get nodes -l node-role.kubernetes.io/master -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)"
+    fi
+
+    local registry_host="${REGISTRY_EXTERNAL_IP:-${CONTROL_PLANE_IP:-${CONTROL_PLANE_HOST:-$detected_ip}}}"
+    local registry_port="${REGISTRY_NODEPORT:-${REGISTRY_EXTERNAL_PORT:-30500}}"
+
+    if [[ -z "$registry_host" ]]; then
+        warn "Could not resolve registry NodePort host from config-global.yaml or cluster state."
         return
     fi
-    if curl -s --max-time 3 "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" >/dev/null 2>&1; then
-        ok "Registry reachable via NodePort (${REGISTRY_HOST}:${REGISTRY_PORT})"
-        local images=$(curl -s "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" 2>/dev/null | jq -r '.repositories | length' 2>/dev/null || echo "?")
+
+    if curl -s --max-time 3 "http://${registry_host}:${registry_port}/v2/_catalog" >/dev/null 2>&1; then
+        ok "Registry reachable via NodePort (${registry_host}:${registry_port})"
+        local images
+        images=$(curl -s "http://${registry_host}:${registry_port}/v2/_catalog" 2>/dev/null | jq -r '.repositories | length' 2>/dev/null || echo "?")
         info "$images images in registry"
     else
         error "Registry NOT reachable via NodePort"

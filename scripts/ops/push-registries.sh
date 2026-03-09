@@ -1,109 +1,106 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# Push registries.yaml to all K3s cluster nodes
-# ==============================================================================
-# Distributes the containerd registry configuration to enable HTTP registry access
-# via ClusterIP for consistent image pulls across all nodes.
 #
-# Usage: ./push-registries.sh [--restart]
-#   --restart: Also restart k3s on each node to pick up the new config
+# Compatibility shim for the legacy registry push path.
+# Canonical path: scripts/ops/push-registry-config.sh
 #
-# Prerequisites:
-#   - SSH access to all nodes (ssh-agent with keys loaded)
-#   - sudo access on all nodes (passwordless or agent)
-# ==============================================================================
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-REGISTRIES_SRC="${REPO_ROOT}/deploy/k3s/core/system/registries.yaml"
-REGISTRIES_DST="/etc/rancher/k3s/registries.yaml"
+CANONICAL_SCRIPT="${SCRIPT_DIR}/push-registry-config.sh"
+NODE_SSH_LIB="${SCRIPT_DIR}/lib/node_ssh.sh"
 
-# Colors
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
 RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
 NC='\033[0m'
 
-# Parse args
-RESTART_K3S=false
-if [[ "${1:-}" == "--restart" ]]; then
-    RESTART_K3S=true
+if [[ -f "$NODE_SSH_LIB" ]]; then
+    # shellcheck source=/dev/null
+    source "$NODE_SSH_LIB"
 fi
 
-echo -e "${GREEN}Fluxibri: Push registries.yaml to all nodes${NC}"
-echo "Source: ${REGISTRIES_SRC}"
-echo ""
+restart_nodes() {
+    local target_node="${1:-}"
+    local node_name ssh_target restarted=0 failed=0
+    local nodes=()
 
-# Verify source exists
-if [[ ! -f "${REGISTRIES_SRC}" ]]; then
-    echo -e "${RED}ERROR: ${REGISTRIES_SRC} not found${NC}"
-    exit 1
-fi
+    if [[ -n "$target_node" ]]; then
+        nodes=("$(node_ssh_name "$target_node")")
+    elif declare -F node_ssh_all_names >/dev/null 2>&1; then
+        while IFS= read -r node_name; do
+            [[ -n "$node_name" ]] && nodes+=("$node_name")
+        done < <(node_ssh_all_names)
+    fi
 
-# Get all node IPs from kubectl
-echo "Fetching node list from cluster..."
-NODE_DATA=$(kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}')
+    if [[ ${#nodes[@]} -eq 0 ]]; then
+        echo -e "${YELLOW}No config-driven node inventory found; skipping restart phase.${NC}"
+        return 0
+    fi
 
-if [[ -z "${NODE_DATA}" ]]; then
-    echo -e "${RED}ERROR: Could not get node list from kubectl${NC}"
-    exit 1
-fi
-
-echo "Found nodes:"
-echo "${NODE_DATA}" | sed 's/^/  /'
-echo ""
-
-# Push to each node
-FAILED_NODES=()
-SUCCESS_NODES=()
-
-while IFS=' ' read -r NODE_NAME NODE_IP; do
-    [[ -z "${NODE_NAME}" ]] && continue
-
-    echo -e "${YELLOW}[${NODE_NAME}]${NC} ${NODE_IP}"
-
-    # Try to push via SSH
-    if ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "<user>@${NODE_IP}" "sudo mkdir -p /etc/rancher/k3s && cat > /tmp/registries.yaml && sudo mv /tmp/registries.yaml ${REGISTRIES_DST}" < "${REGISTRIES_SRC}" 2>/dev/null; then
-        echo -e "  ${GREEN}✓ Config pushed${NC}"
-
-        # Optionally restart k3s
-        if [[ "${RESTART_K3S}" == "true" ]]; then
-            echo "  Restarting k3s..."
-            if ssh -o ConnectTimeout=5 "<user>@${NODE_IP}" "sudo systemctl restart k3s 2>/dev/null || sudo systemctl restart k3s-agent 2>/dev/null" 2>/dev/null; then
-                echo -e "  ${GREEN}✓ k3s restarted${NC}"
-            else
-                echo -e "  ${YELLOW}⚠ Could not restart k3s (may need manual restart)${NC}"
-            fi
+    echo -e "${CYAN}Restarting K3s services on ${#nodes[@]} node(s)...${NC}"
+    for node_name in "${nodes[@]}"; do
+        ssh_target="$(node_ssh_target "$node_name")"
+        if ssh -n -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$ssh_target" \
+            "sudo systemctl restart k3s 2>/dev/null || sudo systemctl restart k3s-agent 2>/dev/null"; then
+            echo -e "  ${GREEN}${node_name}: restarted${NC}"
+            restarted=$((restarted + 1))
+        else
+            echo -e "  ${RED}${node_name}: restart failed${NC}"
+            failed=$((failed + 1))
         fi
+    done
 
-        SUCCESS_NODES+=("${NODE_NAME}")
-    else
-        echo -e "  ${RED}✗ Failed to push config${NC}"
-        FAILED_NODES+=("${NODE_NAME}")
+    echo -e "${CYAN}Restart summary:${NC} ${restarted} OK, ${failed} failed"
+    [[ "$failed" -eq 0 ]]
+}
+
+main() {
+    local restart_k3s=false
+    local target_node=""
+    local passthrough=()
+    local arg
+
+    while [[ $# -gt 0 ]]; do
+        arg="$1"
+        case "$arg" in
+            --restart)
+                restart_k3s=true
+                shift
+                ;;
+            --node)
+                target_node="${2:-}"
+                passthrough+=("$1" "${2:-}")
+                shift 2
+                ;;
+            *)
+                passthrough+=("$1")
+                shift
+                ;;
+        esac
+    done
+
+    if [[ ! -f "$CANONICAL_SCRIPT" ]]; then
+        echo -e "${RED}Canonical script missing: ${CANONICAL_SCRIPT}${NC}"
+        exit 1
     fi
-done <<< "${NODE_DATA}"
 
-echo ""
-echo "═══════════════════════════════════════"
-echo -e "${GREEN}Success:${NC} ${#SUCCESS_NODES[@]} nodes"
-if [[ ${#FAILED_NODES[@]} -gt 0 ]]; then
-    echo -e "${RED}Failed:${NC} ${#FAILED_NODES[@]} nodes (${FAILED_NODES[*]})"
-    echo ""
-    echo "For failed nodes, manually copy the config:"
-    echo "  scp ${REGISTRIES_SRC} <user>@<NODE_IP>:/tmp/"
-    echo "  ssh <user>@<NODE_IP> 'sudo mv /tmp/registries.yaml ${REGISTRIES_DST}'"
-    if [[ "${RESTART_K3S}" != "true" ]]; then
-        echo ""
-        echo "Then restart k3s to apply:"
-        echo "  ssh <user>@<NODE_IP> 'sudo systemctl restart k3s-agent'"
+    echo -e "${CYAN}Legacy shim:${NC} redirecting to scripts/ops/push-registry-config.sh"
+    bash "$CANONICAL_SCRIPT" "${passthrough[@]}"
+
+    if [[ "$restart_k3s" != true ]]; then
+        return 0
     fi
-fi
 
-if [[ "${RESTART_K3S}" != "true" && ${#SUCCESS_NODES[@]} -gt 0 ]]; then
-    echo ""
-    echo -e "${YELLOW}Note:${NC} Run with --restart to restart k3s on all nodes,"
-    echo "or manually restart to apply the new config:"
-    echo "  ./push-registries.sh --restart"
-fi
+    case " ${passthrough[*]} " in
+        *" --check "*|*" --dry-run "*)
+            echo -e "${YELLOW}Skipping restart because the canonical command ran in check/dry-run mode.${NC}"
+            return 0
+            ;;
+    esac
+
+    restart_nodes "$target_node"
+}
+
+main "$@"

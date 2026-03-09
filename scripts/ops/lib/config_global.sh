@@ -51,6 +51,9 @@ except Exception:
 
 cluster_domain = ""
 registry_url = ""
+registry_external_ip = ""
+registry_external_port = ""
+control_plane_host = ""
 hostnames = {}
 
 if yaml is not None:
@@ -58,15 +61,20 @@ if yaml is not None:
         parsed = yaml.safe_load(text) or {}
         registry = parsed.get("registry", {}) if isinstance(parsed, dict) else {}
         cluster = parsed.get("cluster", {}) if isinstance(parsed, dict) else {}
+        control_plane = cluster.get("controlPlane", {}) if isinstance(cluster, dict) else {}
         registry_url = clean(registry.get("url", ""))
+        registry_external_ip = clean(registry.get("externalIP", "")) or clean(registry.get("host", ""))
+        registry_external_port = clean(registry.get("externalPort", "")) or clean(registry.get("port", ""))
         cluster_domain = clean(cluster.get("clusterDomain", ""))
+        control_plane_host = clean(control_plane.get("host", ""))
         hostnames = cluster.get("hostnames", {}) if isinstance(cluster, dict) else {}
     except Exception:
         hostnames = {}
 
-if not cluster_domain and not registry_url and not hostnames:
+if not cluster_domain and not registry_url and not registry_external_ip and not registry_external_port and not control_plane_host and not hostnames:
     in_registry = False
     in_cluster = False
+    in_control_plane = False
     in_hostnames = False
     for line in text.splitlines():
         stripped = line.strip()
@@ -80,12 +88,30 @@ if not cluster_domain and not registry_url and not hostnames:
             continue
         if in_registry and indent == 2 and stripped.startswith("url:"):
             registry_url = clean(stripped.split(":", 1)[1])
+        if in_registry and indent == 2 and stripped.startswith("externalIP:"):
+            registry_external_ip = clean(stripped.split(":", 1)[1])
+        if in_registry and indent == 2 and stripped.startswith("externalPort:"):
+            registry_external_port = clean(stripped.split(":", 1)[1])
+        if in_registry and indent == 2 and stripped.startswith("host:") and not registry_external_ip:
+            registry_external_ip = clean(stripped.split(":", 1)[1])
+        if in_registry and indent == 2 and stripped.startswith("port:") and not registry_external_port:
+            registry_external_port = clean(stripped.split(":", 1)[1])
         if in_cluster:
+            if indent == 2 and stripped.startswith("controlPlane:"):
+                in_control_plane = True
+                in_hostnames = False
+                continue
             if indent == 2 and stripped.startswith("clusterDomain:"):
                 cluster_domain = clean(stripped.split(":", 1)[1])
             if indent == 2 and stripped.startswith("hostnames:"):
                 in_hostnames = True
+                in_control_plane = False
                 continue
+            if in_control_plane:
+                if indent == 4 and stripped.startswith("host:"):
+                    control_plane_host = clean(stripped.split(":", 1)[1])
+                elif indent <= 2:
+                    in_control_plane = False
             if in_hostnames:
                 if indent == 4 and ":" in stripped:
                     key, value = stripped.split(":", 1)
@@ -98,6 +124,9 @@ def emit(key, value):
 
 emit("K3S_CLUSTER_DOMAIN", cluster_domain)
 emit("REGISTRY_URL", registry_url)
+emit("REGISTRY_EXTERNAL_IP", registry_external_ip)
+emit("REGISTRY_EXTERNAL_PORT", registry_external_port)
+emit("CONTROL_PLANE_HOST", control_plane_host)
 emit("HOSTNAME_OPENWEBUI", hostnames.get("openwebui", ""))
 emit("HOSTNAME_N8N", hostnames.get("n8n", ""))
 emit("HOSTNAME_COMFYUI", hostnames.get("comfyui", ""))

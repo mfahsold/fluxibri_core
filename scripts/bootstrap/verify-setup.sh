@@ -13,9 +13,18 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 BOLD='\033[1m'
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+CONFIG_GLOBAL_LIB="${REPO_ROOT}/scripts/ops/lib/config_global.sh"
 
 CHECKS_PASSED=0
 CHECKS_FAILED=0
+
+if [[ -f "$CONFIG_GLOBAL_LIB" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_GLOBAL_LIB"
+    eval "$(config_global_export 2>/dev/null || true)"
+fi
 
 header() {
     echo ""
@@ -66,16 +75,13 @@ check "Traefik running" "kubectl get pods -n kube-system -l app.kubernetes.io/na
 # Registry Access
 section "Registry Access"
 check "Registry service exists" "kubectl get svc -n registry registry"
-# Registry endpoint configuration
-# <CONTROL_PLANE_IP> - Replace with your control plane node IP
-# <REGISTRY_NODEPORT> - Replace with your registry NodePort (default: 30500)
-REGISTRY_HOST="${CONTROL_PLANE_IP:-<CONTROL_PLANE_IP>}"
-REGISTRY_PORT="${REGISTRY_NODEPORT:-30500}"
-if curl -s --max-time 5 "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" >/dev/null 2>&1; then
+REGISTRY_HOST="${REGISTRY_EXTERNAL_IP:-${CONTROL_PLANE_IP:-${CONTROL_PLANE_HOST:-}}}"
+REGISTRY_PORT="${REGISTRY_NODEPORT:-${REGISTRY_EXTERNAL_PORT:-30500}}"
+if [[ -n "${REGISTRY_HOST}" ]] && curl -s --max-time 5 "http://${REGISTRY_HOST}:${REGISTRY_PORT}/v2/_catalog" >/dev/null 2>&1; then
     echo -e "  ${GREEN}✓${NC} Registry reachable via NodePort"
     ((CHECKS_PASSED++))
 else
-    echo -e "  ${YELLOW}⚠${NC} Registry not reachable via NodePort (may need port-forward)"
+    echo -e "  ${YELLOW}⚠${NC} Registry NodePort check skipped or failed (config/global host missing or port-forward needed)"
 fi
 
 # Development Tools
