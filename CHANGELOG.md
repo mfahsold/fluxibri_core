@@ -29,6 +29,7 @@ All notable changes to this project will be documented in this file.
 - Updated `deploy/k3s/CLUSTER_STATE.md`, `docs/2_how-to/ops/cluster-shutdown.md`, `scripts/ops/README.md`, and `deploy/k3s/config-global.yaml.example` so project status and operations docs match the hardened baseline contract and current node inventory.
 - Tightened `README.md`, `DEVELOPER_QUICKSTART.md`, `docs/2_how-to/ops/SSH_VERIFICATION_GUIDE.md`, and `docs/2_how-to/ops/SSH_Troubleshooting_Quick_Reference.md` so the active entry points now point at `config-global.yaml` and `CLUSTER_STATE.md` instead of stale `cpu-worker` / `jetson-user` examples.
 - Rewrote `docs/2_how-to/ops/SSH_Access_Onboarding.md`, `docs/2_how-to/ops/COORDINATOR_RECOVERY_GUIDE.md`, `docs/2_how-to/ops/Cluster_Shutdown_Procedure.md`, `docs/2_how-to/ops/Cluster_Restore_Procedure.md`, and `docs/2_how-to/ops/GitOps_Disaster_Recovery.md` around the live 7-node inventory, script-driven shutdown, and config-aware SSH resolution.
+- Rewrote `docs/2_how-to/setup/Private_Registry_Configuration.md` and `docs/2_how-to/dev/Storage_Management_Guide.md`, and tightened `docs/2_how-to/ops/Cluster_Power_Cycle_Runbook.md`, `deploy/k3s/templates/containerd/README.md`, and `deploy/k3s/core/networking/dns-resilience/README.md` so active registry, storage, power-cycle, and DNS runbooks now reference the script-driven baseline instead of legacy placeholder examples.
 
 ## [2026-03-09] - Node Harmonization and Workstation Isolation
 

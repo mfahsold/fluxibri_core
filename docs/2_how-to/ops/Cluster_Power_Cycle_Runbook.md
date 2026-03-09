@@ -1,26 +1,27 @@
 ---
 title: "Cluster Power Cycle Runbook"
 summary: "How to gracefully stop a Fluxibri K3s cluster (Open WebUI/n8n/llama-box) and power nodes off/on again (Wake-on-LAN where supported), using standard ops tools."
-updated: 2026-03-07
+updated: 2026-03-09
 ---
 
 # Cluster Power Cycle Runbook
 
-This runbook defines a **repeatable, local-only** procedure to **gracefully shut down the cluster** and then **bring it back**.
+This runbook defines the repeatable stop/start flow around the now-canonical shutdown script and baseline reconcile path.
 
-It intentionally relies on standard operational tools:
+It intentionally relies on:
 
-- `kubectl` (scale, drain/uncordon, wait)
-- `fluxibri` (suspend/resume reconciliation, if Fluxibri is installed)
-- `systemctl` (stop K3s, poweroff/reboot)
-- `ethtool` + `wakeonlan` (Wake-on-LAN where supported)
+- `scripts/ops/safe-cluster-shutdown.sh`
+- `scripts/ops/reconcile_cluster_baseline.sh`
+- `kubectl`
+- `wakeonlan` where hardware supports it
 
 ## 0) Preconditions (do once)
 
 ### 0.1 SSH + sudo
 
-- SSH access to all nodes (keys)
-- `sudo` configured (passwordless preferred for automation)
+- SSH access resolves from `deploy/k3s/config-global.yaml`
+- the Jetson uses `codeaijetson`, other active nodes use `codeai`
+- `sudo` should be available for the configured per-node user
 
 ### 0.2 Install + enable Wake-on-LAN tooling
 
@@ -43,67 +44,23 @@ Notes:
   - `sudo ethtool <iface> | grep -E 'Supports Wake-on:|Wake-on:'` should show `Wake-on: g`.
   - `wol@<iface>` is a **oneshot** unit; it may show `inactive` after it ran successfully. Use `systemctl is-enabled wol@<iface>` or `systemctl status wol@<iface>` for details.
 
-## 1) Graceful cluster shutdown (apps → nodes)
+## 1) Graceful cluster shutdown
 
-### 1.1 Stop GitOps reconciliation (recommended)
-
-If you use Fluxibri, suspend it first so it won’t recreate workloads while you are scaling down:
+Dry-run:
 
 ```bash
-fluxibri suspend ks --all -n fluxcd-system
-fluxibri suspend hr --all -n fluxcd-system
+PLAN_ONLY=true DRY_RUN=true CONFIG_GLOBAL=deploy/k3s/config-global.yaml \
+  bash scripts/ops/safe-cluster-shutdown.sh
 ```
 
-### 1.2 Scale down non-core namespaces
-
-Applies to Open WebUI, n8n, llama-box, monitoring, registry, Tekton, etc. Adapt the namespace list to your deployment if you changed defaults.
-
-Scale down everything that is not required for the Kubernetes control plane:
+Execute:
 
 ```bash
-# Scale down inference stack (llama.cpp RPC workers)
-kubectl -n llama-box-system scale deploy --all --replicas=0
-kubectl -n llama-box-system scale statefulset --all --replicas=0
-
-# Scale down monitoring
-kubectl -n monitoring scale deploy --all --replicas=0
-kubectl -n monitoring scale statefulset --all --replicas=0
-
-kubectl -n registry scale deploy --all --replicas=0
-
-kubectl -n tekton-pipelines scale deploy --all --replicas=0
-kubectl -n tekton-builds scale deploy --all --replicas=0
+CONFIG_GLOBAL=deploy/k3s/config-global.yaml \
+  bash scripts/ops/safe-cluster-shutdown.sh
 ```
 
-Delete any running Jobs that you don’t want to wait for:
-
-```bash
-kubectl delete job -A --field-selector=status.successful=0 --ignore-not-found
-```
-
-### 1.3 Drain worker nodes (keep control-plane for last)
-
-Drain nodes **one by one**:
-
-```bash
-kubectl drain <node> --ignore-daemonsets --delete-emptydir-data --grace-period=60 --timeout=10m
-```
-
-### 1.4 Power off worker nodes
-
-Use SSH + systemd:
-
-```bash
-ssh <user>@<ip> "sudo systemctl poweroff --no-wall" || true
-```
-
-### 1.5 Stop and power off the control-plane node (last)
-
-Once all workers are off, stop K3s on the control-plane and power it off:
-
-```bash
-ssh <user>@<control-plane-ip> "sudo systemctl stop k3s && sudo systemctl poweroff --no-wall" || true
-```
+That script already handles drain order, config-aware SSH, Jetson user resolution, and control-plane-last shutdown.
 
 ## 2) Cluster startup (control-plane → workers → apps)
 
@@ -115,9 +72,15 @@ If WoL is supported:
 wakeonlan <control-plane-mac>
 ```
 
-Wait until SSH is back, then verify API access:
+Current control plane:
+- `raspillm8850`
+- `192.168.1.12`
+- `codeai`
+
+Wait until SSH and API access are back:
 
 ```bash
+ssh codeai@192.168.1.12 "hostname && uptime"
 kubectl get nodes
 ```
 
@@ -139,27 +102,16 @@ If you previously drained/cordoned nodes, uncordon them:
 kubectl uncordon <node>
 ```
 
-### 2.3 Bring workloads back
-
-If you use Fluxibri:
+### 2.3 Reconcile the baseline again
 
 ```bash
-fluxibri resume ks --all -n fluxcd-system
-fluxibri resume hr --all -n fluxcd-system
+bash scripts/ops/reconcile_cluster_baseline.sh --check --config deploy/k3s/config-global.yaml
 ```
-
-Or scale up manually (if you run without GitOps).
 
 ## 3) Verification
 
 ```bash
-bash scripts/checks/check_k3s_stack.sh
-kubectl get pods -A
-
-# Check inference stack status
-kubectl -n llama-box-system get deploy,statefulset,pods || true
-
-# Check other services
-kubectl get pods -n search -o wide || true
-kubectl get pods -n default | grep -E "webui|immich|mcp|registry" || true
+kubectl get nodes
+kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+bash scripts/ops/reconcile_cluster_baseline.sh --check --config deploy/k3s/config-global.yaml
 ```

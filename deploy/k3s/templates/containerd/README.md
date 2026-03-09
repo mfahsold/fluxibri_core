@@ -16,9 +16,9 @@ The **canonical** registry config is at:
 deploy/k3s/core/system/registries.yaml
 ```
 
-This uses **ClusterIP** (<CLUSTER_IP>:5000) and is pushed to all nodes via:
+This uses the current registry **ClusterIP** on port `5000` and is pushed to all nodes via:
 ```bash
-./scripts/ops/push-registries.sh [--restart]
+bash scripts/ops/push-registry-config.sh
 ```
 
 ## When to Use Templates
@@ -27,14 +27,13 @@ Use these templates only when a specific node cannot reach the ClusterIP:
 
 1. **Test ClusterIP connectivity** from the node:
    ```bash
-   curl -s http://<CLUSTER_IP>:5000/v2/_catalog
+   curl -s "http://$(kubectl get svc -n registry registry -o jsonpath='{.spec.clusterIP}'):5000/v2/_catalog"
    ```
 
-2. **If ClusterIP fails**, use NodePort template:
+2. **If ClusterIP fails**, use a template only as a temporary debugging fallback:
    ```bash
-   # Copy template to node
-   scp deploy/k3s/templates/containerd/registries-nodeport.yaml <user>@<node-ip>:/tmp/registries.yaml
-   ssh <user>@<node-ip> 'sudo mv /tmp/registries.yaml /etc/rancher/k3s/registries.yaml && sudo systemctl restart k3s-agent'
+   # Prefer fixing config-global.yaml + push-registry-config.sh first.
+   # Only hand-apply a template if you are isolating a single broken node path.
    ```
 
 ## Current Cluster State
@@ -42,16 +41,14 @@ Use these templates only when a specific node cannot reach the ClusterIP:
 ```
 Namespace: registry
 Service: registry
-ClusterIP: <CLUSTER_IP>
+ClusterIP: query live via kubectl
 NodePort: 30500
 DNS: registry.registry.svc.cluster.local:5000
 ```
 
 ## Updating IPs
 
-If the registry Service is recreated, update the ClusterIP in:
-1. `deploy/k3s/core/system/registries.yaml` (canonical)
-2. Templates if needed
+If the registry Service is recreated, update the single source of truth in `deploy/k3s/config-global.yaml`, then rerun `bash scripts/ops/push-registry-config.sh`.
 
 Get current ClusterIP:
 ```bash
