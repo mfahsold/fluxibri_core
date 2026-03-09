@@ -66,7 +66,7 @@ Fluxibri is a distributed, energy-aware AI platform designed for sovereign and s
 - **Unified Proxy:** **LiteLLM** (Port 4000) acts as an abstraction layer, providing load balancing, fallback routing, and a consistent API for all tiers.
 - **Inference Stack:** **llama.cpp (llama-box)** provides distributed RPC inference across heterogeneous nodes (AMD ROCm, NVIDIA CUDA, CPU), maximizing hardware utilization.
 - **AI Agents**: Fluxibri supports two integration paths for Model Context Protocol (MCP):
-  - **Server-Side Injection (SSE)**: LiteLLM maintains a persistent HTTP connection to core MCP servers (like `mcp-memory`). It injects these tools automatically into the system prompt of all proxied models. This ensures **"Eternal Memory"** is available regardless of which client is used.
+  - **Server-Side Injection (SSE)**: LiteLLM maintains a persistent HTTP connection to core MCP servers (like `cognee-mcp-user-proxy`). It injects these tools automatically into the system prompt of all proxied models. This ensures **"Eternal Memory"** is available regardless of which client is used.
   - **Client-Side Binding (stdio)**: High-performance agents (like Claude CLI/Claude Code) connect directly to MCP pods via `kubectl exec`. This is used for data-intensive tools like filesystem access and local git operations.
 - **Eternal Memory**: A SOTA persistent knowledge layer using vector embeddings (NumPy) and SQLite, enabling agents to retrieve long-term context across the entire cluster.
 - **Claude Plugins & Skills**: Fluxibri integrates Anthropic's plugin architecture, allowing specialized agents and procedural "Skills" to be loaded into the environment directly.

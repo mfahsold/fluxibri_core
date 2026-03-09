@@ -1,6 +1,6 @@
-# Cluster State (February 2026 - Post-Cleanup Edition)
+# Cluster State (March 2026 - Post-Cleanup Edition)
 
-This file documents the current configuration of the Fluxibri K3s cluster as of 2026-02-11.
+This file documents the current configuration of the Fluxibri K3s cluster as of 2026-03-09.
 
 ## Cluster Topology
 
@@ -67,7 +67,7 @@ All MCP servers have been migrated to the unified `fluxibri` Go binary, replacin
 
 | Server | Type | Transport | Status |
 | :--- | :--- | :--- | :--- |
-| **mcp-memory** | SQLite/Eternal | SSE (Port 8000) & Stdio | ✅ Active |
+| **cognee-mcp-user-proxy** | GraphRAG / Eternal Memory | SSE (Port 8010) | ✅ Active |
 | **mcp-searxng** | Web Search | Stdio (via kubectl) | ✅ Active |
 | **mcp-fetch** | Web Fetch | Stdio (via kubectl) | ✅ Active |
 | **mcp-git** | Git Ops | Stdio (via kubectl) | ✅ Active |

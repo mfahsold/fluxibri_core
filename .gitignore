@@ -118,6 +118,7 @@ certs/
 .sops.env
 
 # Local workspace artifacts
+/deployments/
 
 # Kubernetes Secrets
 deploy/k3s/secrets/*.yaml
@@ -282,4 +283,3 @@ deploy/compose/models/*.gguf
 # Additional model formats to ensure coverage
 deploy/compose/models/*.bin
 deploy/compose/models/*.safetensors
-

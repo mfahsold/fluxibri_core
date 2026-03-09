@@ -55,16 +55,16 @@ done
 
 | Component | Endpoint / Port | Transport | Notes |
 | :--- | :--- | :--- | :--- |
-| **mcp-memory** | `mcp-memory.default.svc.cluster.local/sse` | SSE | **Eternal Memory** (SQLite + Semantic) |
+| **cognee-mcp-user-proxy** | `cognee-mcp-user-proxy.default.svc.cluster.local:8010/sse` | SSE | **Eternal Memory** (GraphRAG user proxy) |
 | **mcp-filesystem** | Pod: `mcp-filesystem` | Stdio | Filesystem access (via kubectl) |
 | **mcp-fetch** | Pod: `mcp-fetch` | Stdio | Web fetching (via kubectl) |
 | **mcp-git** | Pod: `mcp-git` | Stdio | Git operations (via kubectl) |
 | **mcp-searxng** | Pod: `mcp-searxng` | Stdio | Local search (via kubectl) |
 
-**Connecting to mcp-memory (Manual Test):**
+**Connecting to Eternal Memory (Manual Test):**
 ```bash
 # Verify SSE endpoint
-curl -v http://mcp-memory.default.svc.cluster.local/sse
+curl -v http://cognee-mcp-user-proxy.default.svc.cluster.local:8010/sse
 ```
 
 ---
@@ -76,7 +76,7 @@ curl -v http://mcp-memory.default.svc.cluster.local/sse
 | **Eco** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | `:30081` | 0.5B CPU Model (Logic/Veris) |
 | **Perf** | `llama-box-api-performance.llama-box-system.svc.cluster.local:8080` | `:30082` | 2B-VL Vision Model (Interactive) |
 | **Dist** | `llama-box-api-distributed.llama-box-system.svc.cluster.local:8080` | `:30083` | 32B Reasoning Model (Research) |
-| **Memory** | `mcp-memory.default.svc.cluster.local/sse` | - | MCP server (SSE transport) |
+| **Memory** | `cognee-mcp-user-proxy.default.svc.cluster.local:8010/sse` | - | MCP server (SSE transport) |
 | **Workflow** | `n8n.llama-box-system.svc.cluster.local:5678` | - | n8n automation hub |
 | **Database** | `postgres-n8n.llama-box-system.svc.cluster.local:5432` | - | Postgres backend |
 | **Legacy** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | - | Alias to Eco |

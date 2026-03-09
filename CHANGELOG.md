@@ -13,6 +13,16 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-09] - Repo and Cluster Cleanup Continuation
+
+### Changed
+
+- Ignored the local `deployments/` workspace so external source checkouts no longer pollute repo status.
+- Removed the duplicate `mcp-searxng` app-side deployment path from `deploy/k3s/apps/search/` so the canonical MCP search service lives only under `deploy/k3s/core/mcp-servers/`.
+- Repointed LiteLLM MCP memory wiring and related network policy from legacy `mcp-memory` to `cognee-mcp-user-proxy`.
+- Corrected the K3s LiteLLM image reference back to the working `ghcr.io/berriai/litellm:main-latest` tag after the previously configured `1.61.0` tag failed to pull during rollout.
+- Updated cluster and reference docs to reflect Cognee as the canonical Eternal Memory path and to remove stale `mcp-memory` endpoint guidance.
+
 ## [2026-03-09] - Enduser Scope Boundary for Cognee and Docling
 
 ### Changed

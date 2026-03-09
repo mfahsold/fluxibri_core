@@ -24,9 +24,20 @@ spec:
                 name: open-webui
                 port:
                   number: 8080
+    - host: openwebui.fluxibri.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: open-webui
+                port:
+                  number: 8080
 
   # TLS (optional - requires cert-manager)
   # tls:
   #   - secretName: open-webui-tls
   #     hosts:
   #       - chat.fluxibri.lan
+  #       - openwebui.fluxibri.lan
