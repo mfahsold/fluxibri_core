@@ -11,6 +11,7 @@ This folder contains operational scripts for cluster management.
 
 - `scripts/ops/reconcile_cluster_baseline.sh` is the canonical idempotent operator path behind `make -C deploy/k3s reconcile-config`.
 - Node SSH access should be resolved from `deploy/k3s/config-global.yaml` via `scripts/ops/lib/node_ssh.sh`, not by reintroducing hardcoded per-script usernames.
+- `scripts/ops/cluster-doctor.sh` treats high CPU or memory on nodes labeled `fluxibri.ai/workstation=true` as informational developer load, while the same signal on non-workstation nodes remains a health warning.
 
 ## Available Scripts
 

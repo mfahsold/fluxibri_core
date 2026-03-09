@@ -8,6 +8,7 @@ This file documents the current configuration of the Fluxibri K3s cluster as of 
 - Baseline verification: green on 2026-03-09 after registry distribution hardening and node-aware SSH reconciliation
 - Registry distribution: `scripts/ops/push-registry-config.sh --check` => `7 OK, 0 failed`
 - Cluster health gate: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded` => `No resources found`
+- Doctor interpretation: high CPU or memory on nodes labeled `fluxibri.ai/workstation=true` is treated as informational interactive developer load, not as a cluster-baseline failure
 
 ## Cluster Topology
 
@@ -43,6 +44,7 @@ The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
 - The two Raspberry Pi 5 nodes are software-aligned (`Debian 13` + `6.12` RPi kernel) and stable.
 - The dedicated AMD64 servers (`codeai-fluxibriserver`, `codeai-esprimo-q958`) are the preferred landing zone for persistent infrastructure workloads.
 - `codeai-worker-amd64` and `codeai-thinkpad-t14s-gen-6` are active user workstations and should only host explicitly intended workstation-safe workloads.
+- Sustained high CPU on `codeai-worker-amd64` is expected when multiple coding agents or local developer workloads are active; this should not be treated as infra drift unless the same pattern appears on non-workstation nodes.
 - Monitoring (`grafana`, `prometheus`) and the current Cognee PVC are still pinned to `codeai-worker-amd64` via existing `local-path` volumes. This remains the main follow-up migration item.
 - The canonical migration path for those remaining node-bound claims is documented in `docs/operations/Workstation_PVC_Migration_Plan.md`.
 - Operational SSH consumers now resolve per-node access from `deploy/k3s/config-global.yaml`; the Jetson exception is represented explicitly as `codeaijetson`.

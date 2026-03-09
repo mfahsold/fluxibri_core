@@ -56,6 +56,16 @@ info() {
     echo -e "  ${CYAN}ℹ${NC} $1"
 }
 
+node_has_workstation_label() {
+    local node_name="${1:-}"
+    local workstation_label
+
+    [[ -n "$node_name" ]] || return 1
+
+    workstation_label="$(kubectl get node "$node_name" -o jsonpath='{.metadata.labels.fluxibri\.ai/workstation}' 2>/dev/null || true)"
+    [[ "$workstation_label" == "true" ]]
+}
+
 load_config_global() {
     if ! declare -F config_global_export >/dev/null 2>&1; then
         return 0
@@ -241,20 +251,54 @@ check_resources() {
         return
     fi
 
-    # Check for high CPU/memory nodes
-    local high_cpu=$(kubectl top nodes --no-headers 2>/dev/null | awk '$3 > 80 {print $1}' | wc -l)
-    local high_mem=$(kubectl top nodes --no-headers 2>/dev/null | awk '$5 > 80 {print $1}' | wc -l)
+    local high_cpu_infra=0
+    local high_cpu_workstations=0
+    local high_mem_infra=0
+    local high_mem_workstations=0
+    local cpu_workstation_nodes=""
+    local mem_workstation_nodes=""
+    local node_name cpu_percent mem_percent
 
-    if [ "$high_cpu" -gt 0 ]; then
-        warn "$high_cpu nodes have >80% CPU usage"
+    while read -r node_name cpu_percent mem_percent; do
+        [[ -n "$node_name" ]] || continue
+
+        if (( cpu_percent > 80 )); then
+            if node_has_workstation_label "$node_name"; then
+                high_cpu_workstations=$((high_cpu_workstations + 1))
+                cpu_workstation_nodes+="${node_name} (${cpu_percent}%) "
+            else
+                high_cpu_infra=$((high_cpu_infra + 1))
+            fi
+        fi
+
+        if (( mem_percent > 80 )); then
+            if node_has_workstation_label "$node_name"; then
+                high_mem_workstations=$((high_mem_workstations + 1))
+                mem_workstation_nodes+="${node_name} (${mem_percent}%) "
+            else
+                high_mem_infra=$((high_mem_infra + 1))
+            fi
+        fi
+    done < <(kubectl top nodes --no-headers 2>/dev/null | awk '{gsub("%","",$3); gsub("%","",$5); print $1, $3, $5}')
+
+    if [ "$high_cpu_infra" -gt 0 ]; then
+        warn "$high_cpu_infra non-workstation nodes have >80% CPU usage"
     else
-        ok "CPU usage normal across all nodes"
+        ok "CPU usage normal across non-workstation nodes"
     fi
 
-    if [ "$high_mem" -gt 0 ]; then
-        warn "$high_mem nodes have >80% memory usage"
+    if [ "$high_cpu_workstations" -gt 0 ]; then
+        info "$high_cpu_workstations workstation node(s) exceed 80% CPU due to interactive developer load: ${cpu_workstation_nodes% }"
+    fi
+
+    if [ "$high_mem_infra" -gt 0 ]; then
+        warn "$high_mem_infra non-workstation nodes have >80% memory usage"
     else
-        ok "Memory usage normal across all nodes"
+        ok "Memory usage normal across non-workstation nodes"
+    fi
+
+    if [ "$high_mem_workstations" -gt 0 ]; then
+        info "$high_mem_workstations workstation node(s) exceed 80% memory due to interactive developer load: ${mem_workstation_nodes% }"
     fi
 }
 

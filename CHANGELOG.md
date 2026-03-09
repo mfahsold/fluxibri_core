@@ -13,6 +13,16 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-09] - Realistic Workstation Health Semantics
+
+### Fixed
+
+- Updated `scripts/ops/cluster-doctor.sh` so high CPU or memory on nodes labeled `fluxibri.ai/workstation=true` is reported as informational interactive developer load instead of a baseline health warning.
+
+### Changed
+
+- Updated `deploy/k3s/CLUSTER_STATE.md` and `scripts/ops/README.md` to document that `codeai-worker-amd64` and other workstation-labeled nodes may legitimately run hot during local coding-agent activity without indicating cluster drift.
+
 ## [2026-03-09] - Final Storage Baseline Cleanup
 
 ### Fixed
