@@ -13,6 +13,17 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-09] - Montage AI Rollout Ops Consolidation
+
+### Added
+
+- Added canonical operator references under `docs/operations/README.md`, `docs/operations/CLUSTER_REQUIREMENTS.md`, and `docs/operations/MOE_CLUSTER_ROLLOUT_CHECKLIST.md` so Montage rollout issues can point to real stable artifacts instead of ad-hoc issue text.
+- Added `docs/operations/MOE_CLUSTER_GAP_STATUS_2026-03-09.md` as the first explicit `ready/gap` matrix for Montage AI rollout validation against the live Fluxibri cluster.
+
+### Changed
+
+- Updated `docs/cluster-deploy.md` to link directly to the new operations-owned rollout requirements and checklist entrypoints.
+
 ## [2026-03-09] - Realistic Workstation Health Semantics
 
 ### Fixed
