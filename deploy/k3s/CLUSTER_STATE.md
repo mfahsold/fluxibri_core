@@ -82,7 +82,7 @@ Status: **Operational & TIERED**
 
 Actions taken to reduce operational debt and stabilize central services:
 
-- **Traefik**: Reverted to `traefik:v2.10.7` (ARM64-compatible); `rancher/mirrored-library-traefik:3.5.1` fails on RPi5.
+- **Traefik**: Stabilized on `docker.io/library/traefik:3.6.0` via K3s `HelmChartConfig`; both `rancher/mirrored-library-traefik:3.5.1` and `docker.io/library/traefik:3.5.1` failed with `/entrypoint.sh` on the RPi5 control-plane node.
 - **Grafana**: Removed mismatched `nodeSelector`; PV affinity now drives scheduling.
 - **n8n**: Rolled back stuck deployment (`ProgressDeadlineExceeded`).
 - **Alertmanager**: Added missing `requests.cpu: 50m` for ResourceQuota compliance.

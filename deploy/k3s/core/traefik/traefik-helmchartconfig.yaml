@@ -1,0 +1,15 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  failurePolicy: abort
+  valuesContent: |-
+    image:
+      repository: docker.io/library/traefik
+      tag: 3.6.0

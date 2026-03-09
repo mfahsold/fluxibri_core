@@ -70,7 +70,7 @@ check "kubectl get nodes works" "kubectl get nodes"
 section "Cluster Health"
 check "All nodes Ready" "test \$(kubectl get nodes --no-headers | grep -c ' Ready') -eq \$(kubectl get nodes --no-headers | wc -l)"
 check "CoreDNS running" "kubectl get pods -n kube-system -l k8s-app=kube-dns --no-headers | grep -q Running"
-check "Traefik running" "kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik --no-headers | grep -q Running"
+check "Traefik rollout healthy" "kubectl rollout status deployment/traefik -n kube-system --timeout=30s >/dev/null"
 
 # Registry Access
 section "Registry Access"

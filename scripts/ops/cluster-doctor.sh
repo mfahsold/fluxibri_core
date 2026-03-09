@@ -227,10 +227,10 @@ check_services() {
     section "Key Services"
 
     # Traefik
-    if kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik --no-headers 2>/dev/null | grep -q Running; then
+    if kubectl rollout status deployment/traefik -n kube-system --timeout=30s >/dev/null 2>&1; then
         ok "Traefik ingress controller running"
     else
-        error "Traefik ingress controller NOT running"
+        error "Traefik ingress controller rollout unhealthy"
     fi
 
     # CoreDNS
