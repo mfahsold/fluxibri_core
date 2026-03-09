@@ -13,6 +13,13 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-09] - Final Storage Baseline Cleanup
+
+### Fixed
+
+- Removed the last stale legacy PersistentVolumes from retired `android-emulator` and `exo-system` paths in the live cluster, including the failed `local-ssd1` volume that could no longer self-delete after the `codeai` node retirement.
+- Brought the live storage baseline in line with the hardened health checks so `cluster-doctor` no longer reports orphaned or actionable PersistentVolume leftovers.
+
 ## [2026-03-09] - Baseline Registry Distribution Hardening
 
 ### Fixed
