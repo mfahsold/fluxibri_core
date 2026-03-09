@@ -91,12 +91,6 @@ cluster:
       role: "worker"
       gpu_type: "qualcomm-adreno"
       ssd_type: "nvme"
-    - name: "codeai"
-      ip: "192.168.1.75"
-      arch: "amd64"
-      role: "worker"
-      gpu_type: "intel-igpu"
-      ssd_type: "nvme"
 
   # DNS/Service mesh (K3s defaults)
   clusterDomain: "cluster.local"
@@ -105,14 +99,14 @@ cluster:
 
   # DNS hostnames - replace with your domain
   hostnames:
-    llama_box: "llama-box.<YOUR_DOMAIN>"
-    api: "api.<YOUR_DOMAIN>"
-    openwebui: "openwebui.<YOUR_DOMAIN>"
-    grafana: "grafana.<YOUR_DOMAIN>"
-    prometheus: "prometheus.<YOUR_DOMAIN>"
-    n8n: "n8n.<YOUR_DOMAIN>"
-    comfyui: "comfyui.<YOUR_DOMAIN>"
-    searxng: "search.<YOUR_DOMAIN>"
+    llama_box: "llm.fluxibri.lan"
+    api: "llm.fluxibri.lan"
+    openwebui: "openwebui.fluxibri.lan"
+    grafana: "grafana.fluxibri.lan"
+    prometheus: "prometheus.fluxibri.lan"
+    n8n: "n8n.fluxibri.lan"
+    comfyui: "comfyui.fluxibri.lan"
+    searxng: "searxng.fluxibri.lan"
 
   # Service ports (SOTA - canonical port assignments)
   services:
@@ -228,7 +222,7 @@ gpu:
 # Networking & Ingress
 # =============================================================================
 ingress:
-  domain: "<YOUR_DOMAIN>"
+  domain: "fluxibri.lan"
   tlsEnabled: true
   ingressClass: "traefik"
 

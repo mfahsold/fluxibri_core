@@ -26,6 +26,7 @@ All notable changes to this project will be documented in this file.
 - Updated `deploy/k3s/pre-flight-check.sh`, `deploy/k3s/Makefile`, and `deploy/k3s/README.md` so cluster baseline reconciliation is a first-class, repeatable operator path instead of scattered manual repair steps.
 - Updated `docs/6_business/Product_Requirements_Document.md`, `docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md`, `docs/3_reference/Supported_Runtimes.md`, and `docs/5_development/Project_Definition_of_Done.md` so strategic, persona-specific, and operator-facing documentation all treat the baseline-reconcile path as the canonical K3s operating contract.
 - Updated active build/test documentation to make explicit that GitHub Actions is not part of the supported Fluxibri workflow; canonical paths are local-first with optional cluster-native automation only.
+- Updated `deploy/k3s/config-global.yaml` to replace unresolved `<YOUR_DOMAIN>` placeholders with the active `fluxibri.lan` domain values and removed the retired `codeai` node entry, allowing the canonical baseline reconcile path to pass cleanly.
 
 ### Added
 
