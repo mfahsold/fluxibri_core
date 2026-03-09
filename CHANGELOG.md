@@ -13,6 +13,14 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-09] - Baseline Registry Distribution Hardening
+
+### Fixed
+
+- Updated `scripts/ops/push-registry-config.sh` so registry config distribution resolves SSH users via `deploy/k3s/config-global.yaml` when present, falls back sanely to the local user, and no longer depends on a hard `<user>` sentinel.
+- Made registry `hosts.toml` writes drift-aware and idempotent by removing timestamp churn and skipping rewrites when the desired content already matches.
+- Updated `scripts/ops/reconcile_cluster_baseline.sh` so the canonical baseline path no longer skips registry distribution solely because `SSH_USER` is unset.
+
 ## [2026-03-09] - Node Harmonization and Workstation Isolation
 
 ### Changed

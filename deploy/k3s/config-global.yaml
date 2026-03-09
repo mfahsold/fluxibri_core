@@ -57,7 +57,7 @@ cluster:
     - name: "codeaijetson-desktop"
       ip: "192.168.1.105"
       arch: "arm64"
-      user: "codeai"
+      user: "codeaijetson"
       role: "worker"
       gpu_type: "nvidia-tegra"
       ssd_type: "nvme"

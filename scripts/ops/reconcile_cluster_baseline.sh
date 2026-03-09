@@ -96,11 +96,6 @@ run_registry_check() {
 }
 
 run_registry_distribution() {
-    if [[ "${SSH_USER:-<user>}" == "<user>" ]]; then
-        warn "skipping registry config distribution because SSH_USER is unset"
-        return 0
-    fi
-
     if [[ "$MODE" == "apply" ]]; then
         bash "$REPO_ROOT/scripts/ops/push-registry-config.sh"
     else
