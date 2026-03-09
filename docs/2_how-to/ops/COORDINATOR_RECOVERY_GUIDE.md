@@ -1,410 +1,118 @@
 ---
 title: "Coordinator Recovery Guide"
-updated: 2026-01-09
+summary: "Focused recovery guide for the active K3s control plane node `raspillm8850`."
+updated: 2026-03-09
 ---
 
 # Coordinator Recovery Guide
 
-**Device**: Raspberry Pi 5 (Coordinator)
-**IP**: <CONTROL_PLANE_IP>
-**Hostname**: fluxibri.lan (or control-plane)
-**Status**: Currently unreachable (likely powered off or network issue)
+The active coordinator is:
 
----
+- node: `raspillm8850`
+- IP: `192.168.1.12`
+- SSH user: `codeai`
 
-## Quick Diagnosis
+These values are tracked canonically in [config-global.yaml](/home/codeai/fluxibri_core/deploy/k3s/config-global.yaml) and [CLUSTER_STATE.md](/home/codeai/fluxibri_core/deploy/k3s/CLUSTER_STATE.md).
 
-First, let's determine the exact issue:
+## Quick diagnosis
 
-### Check 1: Is It Plugged In?
-- **Location**: Coordinator is a Raspberry Pi 5 at <CONTROL_PLANE_IP>
-- **Look for**: Power LED on Pi (should be red when powered)
-- **Action**: If no lights, plug in power cable
-
-### Check 2: Is It Connected to Network?
-- **Look for**: Ethernet cable or WiFi connection
-- **Check**: Blinking network LED on Pi (if using Ethernet)
-- **Check**: If WiFi, check UniFi app for connected devices
-- **Action**: If disconnected, reconnect network cable or rejoin WiFi
-
-### Check 3: Test Connectivity
-From your current machine (<IP>), run:
+From the operator machine:
 
 ```bash
-# Test ping
-ping -c 5 <CONTROL_PLANE_IP>
+ping -c 5 192.168.1.12
 ping -c 5 fluxibri.lan
-
-# If still unreachable, check if you can reach the gateway
-ping -c 5 <IP>
+ssh -v codeai@192.168.1.12
 ```
 
----
+Interpretation:
+- ping fails and SSH fails: likely power or network loss
+- ping works but SSH fails: SSH daemon or auth issue
+- SSH works but cluster is unhealthy: K3s issue, not host reachability
 
-## Recovery Steps (Choose Based on Your Situation)
-
-### Scenario A: Coordinator is Powered Off
-
-**Solution**: Power on the Raspberry Pi
-
-#### Method 1: Physical Power Button (If Available)
-1. Locate the Pi - it's a small rectangular board about 3.5" x 3.5"
-2. Look for a power button or power switch
-3. Press the button or flip the switch to ON
-4. Wait 30-60 seconds for the Pi to boot
-5. Check for lights:
-   - Red LED: Power is on ✅
-   - Green LED: Blinking (activity) ✅
-   - Blue LED: (if present) indicates network ✅
-
-#### Method 2: Unplug/Replug Power Cable
-1. Unplug the USB-C power cable from the Pi
-2. Wait 5 seconds
-3. Plug it back in
-4. Wait 60 seconds for full boot
-5. Check LEDs light up
-
-#### Method 3: Check Power Supply
-- Raspberry Pi 5 requires 5V USB-C power adapter (27W recommended)
-- If using a weak power supply, the Pi may not start properly
-- Try a different power cable if available
-
----
-
-### Scenario B: Coordinator is On But Not Connected to Network
-
-**Solution**: Reconnect to network
-
-#### Method 1: Check Ethernet Cable
-If using wired connection:
-1. Check if Ethernet cable is plugged into both:
-   - Raspberry Pi Ethernet port (RJ45 socket)
-   - Router/UniFi Gateway (<IP>)
-2. Look for network LED on Ethernet port (should blink)
-3. If not blinking, try:
-   - Unplugging and replugging the cable
-   - Using a different Ethernet port on the router
-   - Trying a different Ethernet cable
-
-#### Method 2: Check WiFi Connection
-If using WiFi:
-1. Open your UniFi app or web UI (<IP>)
-2. Look for "control-plane" or "fluxibri" in connected devices
-3. If not connected:
-   - SSH to another device on the network (e.g., <IP>)
-   - Connect coordinator via command: `sudo nmcli dev wifi connect [SSID] password [PASSWORD]`
-4. Or connect directly to Pi:
-   - Connect keyboard and monitor to Pi
-   - Log in (username: cpu-worker, password: from your notes)
-   - Connect to WiFi via `sudo raspi-config` → Network → WiFi
-
----
-
-### Scenario C: Coordinator is Unreachable Due to Network Issue
-
-**Solution**: Diagnose and fix network routing
-
-From your current machine (<IP>), run:
+## Best first check
 
 ```bash
-# 1. Check if gateway is reachable
-ping -c 5 <IP>
-# If this fails, you have a bigger network problem
-
-# 2. Check if coordinator is in ARP table
-arp -a | grep <CONTROL_PLANE_IP>
-
-# 3. Check your network routes
-ip route show
-
-# 4. Check if K3s Flannel is interfering
-ip link show | grep flannel
-
-# 5. Try to trace route to coordinator
-traceroute <CONTROL_PLANE_IP>
+bash scripts/ops/reconcile_cluster_baseline.sh --check --config deploy/k3s/config-global.yaml
 ```
 
-**If traceroute fails at gateway (<IP>)**:
-- Your WiFi/Ethernet is disconnected
-- Fix: Reconnect your current machine to network
-- Command: `ip link` (check if wlan0 or eth0 is UP)
+If this fails specifically on the control plane, continue with the focused recovery below.
 
-**If traceroute shows K3s network issue**:
-- Flannel overlay network may be interfering
-- Fix: Restart K3s: `sudo systemctl restart k3s`
-- Or: Drain the node and clear routes
-- This is more complex - contact support if this is the case
+## Scenario A: host is powered off
 
----
+Most likely on bare metal: no power, loose PSU, or the node was intentionally shut down.
 
-### Scenario D: After Bringing Coordinator Back Online
+What to do:
+- physically verify the Raspberry Pi has power
+- verify Ethernet link if wired
+- wait 30-60 seconds after restoring power
 
-Once you can ping <CONTROL_PLANE_IP>:
+Then retry:
 
 ```bash
-# Test SSH connection
-ssh <user>@<CONTROL_PLANE_IP>
-# If prompted for password, enter your password
-
-# If SSH works, verify K3s status
-sudo kubectl get nodes
-# Should show all nodes as Ready or NotReady (not Unknown)
-
-# Start K3s if it's not running
-sudo systemctl start k3s
-
-# Check K3s API is responding
-curl -k https://<CONTROL_PLANE_IP>:6443/healthz
-# Should respond with: ok
+ping -c 3 192.168.1.12
+ssh codeai@192.168.1.12 "hostname && uptime"
 ```
 
----
+## Scenario B: host is online, but SSH fails
 
-## Step-by-Step Recovery (Most Likely Scenario)
-
-**99% of the time, the issue is: Raspberry Pi is powered off**
-
-### If the Pi is OFF:
-
-**Step 1**: Locate the Raspberry Pi (small board, usually in a case)
-- **Look for**: Tiny red and green LEDs
-- **Red LED**: Should indicate power status
-- **Green LED**: Should blink during activity
-
-**Step 2**: Check power cable
-- Is the USB-C cable plugged into the Pi?
-- Is the other end plugged into a power adapter?
-- Is the power adapter plugged into a wall outlet?
-
-**Step 3**: Power it on
-- Plug in the power cable, OR
-- Press the power button (if available)
-- You should see the red LED light up within 2 seconds
-
-**Step 4**: Wait for full boot (60 seconds)
-- The green LED will start blinking
-- This indicates the system is starting up
-- Full boot takes 30-60 seconds
-
-**Step 5**: Verify from your machine
+Try:
 
 ```bash
-ping -c 3 <CONTROL_PLANE_IP>
-# Should respond after ~30-60 seconds
-# Output: "bytes from <CONTROL_PLANE_IP>: icmp_seq=1..."
+nc -zv 192.168.1.12 22
+ssh -o PubkeyAuthentication=yes -o PreferredAuthentications=publickey codeai@192.168.1.12
 ```
 
-**Step 6**: Verify K3s is running
+If you still have access from another node:
 
 ```bash
-ssh <user>@<CONTROL_PLANE_IP>
-# [Enter password if prompted]
+ssh codeai@192.168.1.179 "ssh codeai@192.168.1.12 'sudo systemctl restart ssh'"
+```
 
-# Check K3s status
+If the Jetson is your only reachable side channel, remember the user exception:
+
+```bash
+ssh codeaijetson@192.168.1.105
+```
+
+## Scenario C: SSH works, K3s is unhealthy
+
+On the coordinator:
+
+```bash
 sudo systemctl status k3s
-
-# If not running, start it
-sudo systemctl start k3s
-
-# Verify it's running
+sudo journalctl -u k3s -n 100 --no-pager
 sudo kubectl get nodes
+curl -k https://192.168.1.12:6443/healthz
 ```
 
----
-
-## Troubleshooting If Still Unreachable
-
-### Test 1: Can you reach other devices?
-```bash
-ping <IP>          # Gateway (should work)
-ping <IP>        # Your machine (should work)
-ping <IP>        # Pi worker (may not be online)
-ping <WORKER_AMD64_IP>         # ThinkPad (may not be online)
-```
-
-**If gateway ping fails**:
-- Your network connection is down
-- Check WiFi: `iwconfig` (Linux) or Airport menu (Mac)
-- Reconnect to your network
-
-**If coordinator ping fails but gateway works**:
-- Coordinator is definitely off or disconnected
-- Go to Step 3 above: Power it on
-
-### Test 2: Check UniFi Dashboard
-If you have access to UniFi Gateway (<IP>):
-1. Open browser: `https://<IP>`
-2. Go to: Clients → All Devices
-3. Look for: "control-plane" or hostname containing "rapi" or "llm"
-4. Check: Is it "Connected" or "Offline"?
-
-**If showing "Offline"**:
-- Device is not powered on OR
-- Device is powered on but can't connect to network
-- Fix: Power on (if off) or reconnect network (if on)
-
-**If showing "Connected"**:
-- Device is on and online
-- But we can't reach it from <IP>
-- This suggests a routing issue
-- Try: `ssh <user>@fluxibri.lan` (using hostname instead of IP)
-
-### Test 3: Physical Inspection
-
-If all else fails, go to where the Pi is located and:
-
-1. **Check power**:
-   - Is the power cable firmly connected to Pi's USB-C port?
-   - Is the power adapter plugged into wall and lit?
-
-2. **Check network**:
-   - If using Ethernet: Is the cable plugged in on both ends?
-   - If using WiFi: Is the antenna attached to the Pi?
-
-3. **Check for damage**:
-   - Are there any burn marks or corrosion?
-   - Is the case melted or damaged?
-   - Are any capacitors visibly blown?
-
-4. **Try a hard reset**:
-   - Unplug power cable
-   - Wait 10 seconds
-   - Plug power back in
-   - Wait 60 seconds for full boot
-   - Check LEDs
-
----
-
-## If Power and Network Are OK But Still Unreachable
-
-**Advanced Diagnostics** (requires physical access):
+If `k3s` is stopped:
 
 ```bash
-# 1. Connect keyboard and monitor directly to Pi
-# 2. Boot from bootloader by pressing Shift while booting
-# 3. Or connect via serial console if available
-
-# 4. Check system logs (if you can SSH after it boots)
-ssh <user>@<CONTROL_PLANE_IP>
-sudo journalctl -xe | tail -50
-
-# 5. Check network config
-sudo ip addr show
-sudo ip route show
-sudo systemctl status networking
-
-# 6. Check K3s service
-sudo systemctl status k3s
-sudo journalctl -xeu k3s | tail -50
+sudo systemctl start k3s
 ```
 
----
+If it is flapping, inspect logs first before restarting repeatedly.
 
-## Success Criteria
+## Recovery verification
 
-Once coordinator is back online, you should see:
+From the operator machine:
 
 ```bash
-# From <IP>:
-$ ping -c 1 <CONTROL_PLANE_IP>
-PING <CONTROL_PLANE_IP> (<CONTROL_PLANE_IP>) 56(84) bytes of data.
-64 bytes from <CONTROL_PLANE_IP>: icmp_seq=1 ttl=64 time=XX.X ms ✅
-
-# SSH works
-$ ssh <user>@<CONTROL_PLANE_IP>
-<user>@control-plane:~$ ✅
-
-# K3s is running
-$ sudo kubectl get nodes
-NAME         STATUS   ROLES                  AGE   VERSION
-control-plane Ready    control-plane,master  XXd   v1.33.5 ✅
-
-# API responds
-$ curl -k https://<CONTROL_PLANE_IP>:6443/healthz
-ok ✅
+kubectl get nodes
+kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+bash scripts/ops/reconcile_cluster_baseline.sh --check --config deploy/k3s/config-global.yaml
 ```
 
----
+Healthy target state:
+- `raspillm8850` is `Ready`
+- cluster API health endpoint responds `ok`
+- baseline check returns aligned
 
-## Recovery Timeline
+## Escalate to restore flow when
 
-| Scenario | Time | Difficulty |
-|----------|------|------------|
-| Power off → Power on | 2-3 min | ⭐ Very Easy |
-| Network cable loose → Reconnect | 1-2 min | ⭐ Very Easy |
-| WiFi disconnect → Reconnect | 5-10 min | ⭐ Easy |
-| Boot issue → Cold reset | 10 min | ⭐⭐ Medium |
-| Hardware failure | 30+ min | ⭐⭐⭐ Hard |
+- the node boots but K3s datastore is damaged
+- repeated K3s restarts do not recover API health
+- control-plane disk corruption is suspected
 
----
+In those cases continue with [Cluster Restore Procedure](/home/codeai/fluxibri_core/docs/2_how-to/ops/Cluster_Restore_Procedure.md) and [GitOps Disaster Recovery Guide](/home/codeai/fluxibri_core/docs/2_how-to/ops/GitOps_Disaster_Recovery.md).
 
-## Next Steps After Recovery
-
-Once coordinator is online and verified:
-
-1. **Verify cluster state**:
-   ```bash
-   ssh <user>@<CONTROL_PLANE_IP>
-   sudo kubectl get nodes -o wide
-   # Should show: control-plane, gpu-worker-amd, laptop-worker, pi-worker-1
-   ```
-
-2. **Check all worker nodes**:
-   ```bash
-   sudo kubectl get nodes
-   # All should be Ready
-   ```
-
-3. **Proceed with Jetson integration**:
-   - Follow `JETSON_QUICK_START.md`
-   - Get cluster token: `sudo cat /var/lib/rancher/k3s/server/agent-token`
-   - SSH to Jetson and join cluster
-
----
-
-## Coordinator Information Reference
-
-**Device Specs**:
-- Model: Raspberry Pi 5
-- CPU: 2.4 GHz 64-bit ARM Cortex-A76
-- RAM: 8GB (or variants: 4GB, 4GB)
-- Storage: microSD card (typically 64GB+)
-- Power: USB-C 27W (5V/5.1A minimum)
-
-**Service Locations**:
-- K3s: `/etc/rancher/k3s/`
-- Kubeconfig: `/etc/rancher/k3s/k3s.yaml` or `~/.kube/config`
-- Data: `/var/lib/rancher/k3s/`
-- Logs: `journalctl -xeu k3s`
-
-**Key Files**:
-- Agent token: `/var/lib/rancher/k3s/server/agent-token`
-- Server config: `/var/lib/rancher/k3s/server/manifests/`
-
----
-
-## Contact & Support
-
-If you've followed all steps and coordinator still won't come online:
-
-1. **Check for hardware failure**:
-   - Try booting from different power adapter
-   - Try replacing microSD card with backup
-   - Check for burned components
-
-2. **Last resort options**:
-   - Fresh K3s install on new microSD
-   - Replace Raspberry Pi with new hardware
-   - Promote one of the worker nodes to control plane (advanced)
-
-3. **In the meantime**:
-   - Services on Docker (<IP>) still work
-   - Can continue testing Open WebUI, n8n, Jetson setup
-   - When coordinator is back, rejoin workers
-
----
-
-**Document Version**: 1.0
-**Date**: 2025-11-09
-**Status**: Use this guide to recover coordinator
-**Estimated Fix Time**: 2-5 minutes (99% of cases)

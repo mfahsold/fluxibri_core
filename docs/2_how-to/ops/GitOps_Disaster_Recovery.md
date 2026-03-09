@@ -1,12 +1,12 @@
 ---
 title: "GitOps Disaster Recovery Guide"
 summary: "Cluster recreation from Git repository with minimal data loss - optimized for idempotent infrastructure"
-updated: 2026-01-06
+updated: 2026-03-09
 ---
 
 # GitOps Disaster Recovery Guide
 
-**Philosophy:** Infrastructure as Code = Cluster is disposable, Git is truth
+**Philosophy:** Infrastructure as Code = cluster shape is reproducible, but the active control-plane/user mapping still comes from `deploy/k3s/config-global.yaml`.
 
 ---
 
@@ -109,8 +109,8 @@ kubectl exec -n netbird-system deployment/netbird-postgres -- \
 #### Step 1: Rebuild K3s Cluster (20 minutes)
 
 ```bash
-# 1. Fresh Ubuntu install on control plane node
-ssh <user>@<CONTROL_PLANE_IP>
+# 1. Fresh OS install or rebuilt host access on the current control plane
+ssh codeai@192.168.1.12
 
 # 2. Install K3s control plane
 curl -sfL https://get.k3s.io | sh -s - server --cluster-init
@@ -118,10 +118,11 @@ curl -sfL https://get.k3s.io | sh -s - server --cluster-init
 # 3. Get join token
 sudo cat /var/lib/rancher/k3s/server/node-token
 
-# 4. Join worker nodes (parallel)
-for NODE in <NFS_SERVER_IP> <WORKER_AMD64_IP> <IP> <JETSON_IP> <JETSON_IP>7 <WORKER_T14S_IP>; do
-  ssh <user>@$NODE "curl -sfL https://get.k3s.io | K3S_URL=https://<CONTROL_PLANE_IP>:6443 K3S_TOKEN=<token> sh -s - agent" &
+# 4. Join worker nodes (parallel, using current active IPs/users from config-global.yaml)
+for NODE in 192.168.1.179 192.168.1.37 192.168.1.157 192.168.1.219 192.168.1.237; do
+  ssh codeai@"$NODE" "curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.12:6443 K3S_TOKEN=<token> sh -s - agent" &
 done
+ssh codeaijetson@192.168.1.105 "curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.12:6443 K3S_TOKEN=<token> sh -s - agent"
 
 # 5. Verify cluster
 kubectl get nodes
@@ -134,6 +135,9 @@ kubectl get nodes
 # 1. Clone private Git repository
 git clone https://github.com/yourorg/fluxibri_core.git
 cd fluxibri_core
+
+# 1.5 Re-apply canonical node labels / baseline checks
+bash scripts/ops/reconcile_cluster_baseline.sh --check --config deploy/k3s/config-global.yaml
 
 # 2. Deploy core infrastructure (order matters!)
 kubectl apply -k deploy/k3s/security/       # Namespaces, RBAC, Quotas
@@ -165,7 +169,7 @@ kubectl rollout restart deployment/netbird-management -n netbird-system
 
 ```bash
 # If no registry backup, rebuild images from source
-cd /home/<user>/fluxibri_core
+cd /home/codeai/fluxibri_core
 
 # Rebuild critical images
 bash scripts/build-example-multiarch.sh llama-box v2.0.0
@@ -287,7 +291,7 @@ Cons: Lost if control plane fails
 
 ### Option 2: NFS Share (RECOMMENDED)
 ```
-Location: <NFS_SERVER_IP>:/mnt/backups/
+Location: <backup-host>:/mnt/backups/
 Retention: 30 days
 Pros: Survives node failure
 Cons: Requires NFS setup
