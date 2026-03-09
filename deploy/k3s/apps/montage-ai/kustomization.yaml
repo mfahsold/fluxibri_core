@@ -9,7 +9,6 @@ resources:
   - workers.yaml
   - pvc.yaml
   - configmap.yaml
-  - render-job.yaml
   - resource-quotas.yaml
 
 images:

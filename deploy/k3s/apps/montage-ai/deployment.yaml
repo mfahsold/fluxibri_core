@@ -32,7 +32,9 @@ spec:
           matchLabels:
             app.kubernetes.io/name: montage-ai
             app.kubernetes.io/component: web-ui
-      # Hybrid scheduling: Prefer Jetson Orin (GPU), fallback to CPU
+      # Keep interactive Montage AI traffic off daily-driver workstations.
+      # The web UI needs Intel /dev/dri access for QSV, but should land on
+      # dedicated Intel nodes instead of user laptops.
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -49,15 +51,12 @@ spec:
             - matchExpressions:
               - key: node-role.kubernetes.io/control-plane
                 operator: DoesNotExist
-              - key: kubernetes.io/arch
+              - key: fluxibri.ai/workstation
+                operator: DoesNotExist
+              - key: fluxibri.ai/gpu-type
                 operator: In
                 values:
-                - amd64
-                - arm64
-          preferredDuringSchedulingIgnoredDuringExecution:
-      nodeSelector:
-        # Allow both architectures as image is multi-arch
-        # kubernetes.io/arch: amd64
+                - intel-igpu
       tolerations:
       - key: gpu
         operator: Exists

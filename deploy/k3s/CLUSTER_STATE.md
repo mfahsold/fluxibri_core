@@ -1,4 +1,4 @@
-# Cluster State (March 2026 - Post-Cleanup Edition)
+# Cluster State (March 2026 - Node Harmonization Edition)
 
 This file documents the current configuration of the Fluxibri K3s cluster as of 2026-03-09.
 
@@ -13,9 +13,30 @@ The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
 | **GPU Worker** | `codeai-fluxibriserver` | 192.168.1.179 | `codeai` | AMD64 | 8 CPU, 48GB, AMD RX 7900 XTX (ROCm 6.2) |
 | **Inference Worker** | `codeai-worker-amd64` | 192.168.1.37 | `codeai` | AMD64 | Dev Laptop, 4 CPU, 16GB |
 | **Inference Worker** | `pi-worker-1` | 192.168.1.219 | `codeai` | ARM64 | RPi5 16GB Inference (CPU) |
-| **Inference Worker** | `codeai` | 192.168.1.75 | `codeai` | AMD64 | 12 CPU, 16GB, CPU-only Compute |
 | **Inference Worker** | `codeai-esprimo-q958` | 192.168.1.157 | `codeai` | AMD64 | 6 CPU, 8GB, Eco Compute |
 | **Hybrid Workstation** | `codeai-thinkpad-t14s-gen-6` | 192.168.1.237 | `codeai` | ARM64 | Snapdragon X Elite 32GB (Adreno GPU) |
+
+> **Retired 2026-03-09:** `codeai` (`192.168.1.75`) was removed from active cluster inventory after remaining `NotReady` and unreachable since **2026-02-16**. This eliminates stale DaemonSet pods and phantom scheduler capacity.
+
+## Node Harmonization Snapshot (2026-03-09)
+
+| Node | OS | Kernel | Firmware | Harmonization Note |
+| :--- | :--- | :--- | :--- | :--- |
+| `raspillm8850` | Debian 13 | `6.12.62+rpt-rpi-2712` | RPi firmware managed on-device | Stable control plane |
+| `pi-worker-1` | Debian 13 | `6.12.62+rpt-rpi-2712` | RPi firmware managed on-device | Stable CPU inference node |
+| `codeaijetson-desktop` | Ubuntu 22.04.5 | `5.15.148-tegra` | JetPack `36.4.7` | Expected vendor-pinned Jetson stack |
+| `codeai-fluxibriserver` | Ubuntu 24.04.3 | `6.17.0-14-generic` | BIOS `F8d` (`2025-09-18`) | Best-aligned dedicated AMD64/GPU node |
+| `codeai-esprimo-q958` | Ubuntu 24.04.3 | `6.17.0-14-generic` | BIOS `V5.0.0.13 R1.25.0` (`2020-06-30`) | Oldest x86 firmware still in service |
+| `codeai-worker-amd64` | Ubuntu 24.04.4 | `6.17.0-14-generic` | BIOS `N1MET77W` (`2024-02-15`) | Daily-driver workstation, not a good default infra target |
+| `codeai-thinkpad-t14s-gen-6` | Ubuntu 25.10 | `6.19.0-13-qcom-x1e` | BIOS `N42ET38W` (`2024-05-29`) | Deliberate OS outlier for Qualcomm enablement |
+
+### Current Stability Interpretation
+
+- The active cluster is now **7 nodes**, with the dead `codeai` host removed from scheduling and monitoring.
+- The two Raspberry Pi 5 nodes are software-aligned (`Debian 13` + `6.12` RPi kernel) and stable.
+- The dedicated AMD64 servers (`codeai-fluxibriserver`, `codeai-esprimo-q958`) are the preferred landing zone for persistent infrastructure workloads.
+- `codeai-worker-amd64` and `codeai-thinkpad-t14s-gen-6` are active user workstations and should only host explicitly intended workstation-safe workloads.
+- Monitoring (`grafana`, `prometheus`) and the current Cognee PVC are still pinned to `codeai-worker-amd64` via existing `local-path` volumes. This remains the main follow-up migration item.
 
 ## LLM Inference Fleet (llama.box)
 
@@ -76,15 +97,18 @@ All MCP servers have been migrated to the unified `fluxibri` Go binary, replacin
 
 The `montage-ai` namespace is fully operational with LiteLLM API access ([#3351](https://github.com/mfahsold/fluxibri_core/issues/3351)):
 
-- **Deployments**: `montage-ai-web`, `montage-ai-worker` (3 replicas), `cgpu-server`, `redis`
+- **Deployments**: `montage-ai-web`, `montage-ai-worker`, `redis`
 - **Auth**: Virtual key (`sk-uK7w...`) registered in LiteLLM DB, stored as K8s Secret in `montage-ai` namespace.
+- **Burst Path**: `cgpu-server` is treated as optional cloud-burst capacity and is not required for steady-state cluster health.
 
-### Workstation Policy (Thinkpad)
+### Workstation Policy
 
-The `codeai-thinkpad-t14s-gen-6` node runs the specialized **Qualcomm Adreno Worker** (`llama-box-worker-qualcomm`). To ensure zero impact on daily workstation usage, it is configured with:
+The interactive workstation nodes are treated as opt-in compute, not as the default landing zone for central services.
 
-- **PriorityClass**: `montage-ai-batch` (Preemptible)
-- **Isolation**: Only the Qualcomm GPU-optimized worker runs here; standard CPU workers are excluded.
+- `codeai-thinkpad-t14s-gen-6` runs the specialized **Qualcomm Adreno Worker** (`llama-box-worker-qualcomm`) and keeps standard CPU workers off the device.
+- `codeai-worker-amd64` remains available for Intel iGPU-specific work, but should no longer attract general interactive web or monitoring workloads by default.
+- `montage-ai-web` is now constrained to **non-workstation Intel iGPU nodes** via the `fluxibri.ai/workstation` exclusion label and `fluxibri.ai/gpu-type=intel-igpu` affinity.
+- The standalone `render-job.yaml` was removed from the default `montage-ai` Kustomize path so routine app reconciliations no longer consume the only ROCm GPU with an ad-hoc batch job.
 
 ## Benchmarks (2026-02-03 - SOTA)
 

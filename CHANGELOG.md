@@ -13,6 +13,19 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-09] - Node Harmonization and Workstation Isolation
+
+### Changed
+
+- Added a cluster node harmonization pass covering OS, kernel, firmware, temperature, and runtime baselines across the active K3s fleet.
+- Updated `deploy/k3s/apps/montage-ai/deployment.yaml` so `montage-ai-web` is excluded from workstation nodes and constrained to dedicated Intel iGPU capacity via label-based affinity.
+- Removed `deploy/k3s/apps/montage-ai/render-job.yaml` from the default Kustomize resource list so routine app reconciliations no longer trigger a batch GPU render job.
+- Updated `deploy/k3s/CLUSTER_STATE.md` to reflect the post-audit active node inventory, workstation policy, and current hardware/firmware alignment status.
+
+### Fixed
+
+- Removed the stale `codeai` node from live cluster inventory after it had remained unreachable since 2026-02-16, eliminating phantom capacity and dead-node DaemonSet residue from scheduler and monitoring views.
+
 ## [2026-03-09] - Repo and Cluster Cleanup Continuation
 
 ### Changed
