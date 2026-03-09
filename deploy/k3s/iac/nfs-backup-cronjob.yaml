@@ -6,12 +6,26 @@ kind: CronJob
 metadata:
   name: nfs-backup-cronjob
   namespace: default
+  labels:
+    fluxibri.ai/component: backup
+    fluxibri.ai/automated: "true"
 spec:
   schedule: "0 2 * * *"  # Täglich um 02:00 Uhr
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      activeDeadlineSeconds: 3600
       template:
+        metadata:
+          labels:
+            fluxibri.ai/component: backup
         spec:
+          serviceAccountName: nfs-backup-cronjob
           containers:
           - name: nfs-backup
             image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
@@ -26,9 +40,12 @@ spec:
             - /bin/sh
             - -c
             - |
+              set -euo pipefail
+
               # NFS Models Backup
               echo "Starting NFS backup..."
-              mkdir -p /backup/nfs-models
+              test -d /mnt/nfs-models
+              mkdir -p /backup
               tar czf /backup/nfs-models-$(date +%Y%m%d-%H%M%S).tar.gz -C /mnt/nfs-models .
               echo "NFS models backup completed"
 
@@ -42,13 +59,35 @@ spec:
               mountPath: /backup
           volumes:
           - name: nfs-models
-            nfs:
-              server: 192.168.1.16
-              path: /mnt/nfs-models
+            persistentVolumeClaim:
+              claimName: nfs-models-pvc
           - name: backup-storage
             persistentVolumeClaim:
               claimName: backup-storage-pvc
           restartPolicy: OnFailure
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nfs-backup-cronjob
+  namespace: default
+  labels:
+    fluxibri.ai/component: backup
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nfs-models-pvc
+  namespace: default
+  labels:
+    fluxibri.ai/component: backup
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 100Gi
 ---
 # PVC für Backup Storage
 apiVersion: v1

@@ -55,6 +55,8 @@ registry_external_ip = ""
 registry_external_port = ""
 control_plane_host = ""
 hostnames = {}
+nfs_server = ""
+nfs_path = ""
 
 if yaml is not None:
     try:
@@ -68,14 +70,22 @@ if yaml is not None:
         cluster_domain = clean(cluster.get("clusterDomain", ""))
         control_plane_host = clean(control_plane.get("host", ""))
         hostnames = cluster.get("hostnames", {}) if isinstance(cluster, dict) else {}
+        storage = parsed.get("storage", {}) if isinstance(parsed, dict) else {}
+        nfs = storage.get("nfs", {}) if isinstance(storage, dict) else {}
+        main_nfs = nfs.get("main", {}) if isinstance(nfs, dict) else {}
+        nfs_server = clean(main_nfs.get("server", ""))
+        nfs_path = clean(main_nfs.get("path", ""))
     except Exception:
         hostnames = {}
 
-if not cluster_domain and not registry_url and not registry_external_ip and not registry_external_port and not control_plane_host and not hostnames:
+if not cluster_domain and not registry_url and not registry_external_ip and not registry_external_port and not control_plane_host and not hostnames and not nfs_server and not nfs_path:
     in_registry = False
     in_cluster = False
     in_control_plane = False
     in_hostnames = False
+    in_storage = False
+    in_nfs = False
+    in_nfs_main = False
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -84,7 +94,10 @@ if not cluster_domain and not registry_url and not registry_external_ip and not 
         if indent == 0:
             in_registry = stripped.startswith("registry:")
             in_cluster = stripped.startswith("cluster:")
+            in_storage = stripped.startswith("storage:")
             in_hostnames = False
+            in_nfs = False
+            in_nfs_main = False
             continue
         if in_registry and indent == 2 and stripped.startswith("url:"):
             registry_url = clean(stripped.split(":", 1)[1])
@@ -118,6 +131,24 @@ if not cluster_domain and not registry_url and not registry_external_ip and not 
                     hostnames[key.strip()] = clean(value)
                 elif indent <= 2:
                     in_hostnames = False
+        if in_storage:
+            if indent == 2 and stripped.startswith("nfs:"):
+                in_nfs = True
+                in_nfs_main = False
+                continue
+            if in_nfs:
+                if indent == 4 and stripped.startswith("main:"):
+                    in_nfs_main = True
+                    continue
+                if in_nfs_main:
+                    if indent == 6 and stripped.startswith("server:"):
+                        nfs_server = clean(stripped.split(":", 1)[1])
+                    elif indent == 6 and stripped.startswith("path:"):
+                        nfs_path = clean(stripped.split(":", 1)[1])
+                    elif indent <= 4:
+                        in_nfs_main = False
+                if indent <= 2:
+                    in_nfs = False
 
 def emit(key, value):
     print(f"{key}={shlex.quote(clean(value))}")
@@ -133,6 +164,10 @@ emit("HOSTNAME_COMFYUI", hostnames.get("comfyui", ""))
 emit("HOSTNAME_GRAFANA", hostnames.get("grafana", ""))
 emit("HOSTNAME_PROMETHEUS", hostnames.get("prometheus", ""))
 emit("HOSTNAME_REGISTRY", hostnames.get("registry", ""))
+emit("HOSTNAME_API", hostnames.get("api", ""))
+emit("HOSTNAME_LLAMA_BOX", hostnames.get("llama-box", ""))
+emit("NFS_MAIN_SERVER", nfs_server)
+emit("NFS_MAIN_PATH", nfs_path)
 PY
 }
 

@@ -4,16 +4,25 @@
 
 set -euo pipefail
 
-# Control Plane IP Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONFIG_SOURCE="$SCRIPT_DIR/../config/cluster_hosts.sh"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+CONFIG_GLOBAL_LIB="$REPO_ROOT/ops/lib/config_global.sh"
 
-if [[ -f "$CONFIG_SOURCE" ]]; then
-    source "$CONFIG_SOURCE"
-    MASTER_IP="${CONTROL_PLANE_IP:-192.168.1.12}"
-else
-    MASTER_IP="192.168.1.12"
+if [[ -f "$CONFIG_GLOBAL_LIB" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_GLOBAL_LIB"
+    eval "$(config_global_export 2>/dev/null || true)"
 fi
+
+MASTER_IP="${CONTROL_PLANE_HOST:-${REGISTRY_EXTERNAL_IP:-}}"
+API_HOSTNAME="${HOSTNAME_API:-api.fluxibri.lan}"
+LLAMA_HOSTNAME="${HOSTNAME_LLAMA_BOX:-llama-box.fluxibri.lan}"
+
+if [[ -z "$MASTER_IP" ]]; then
+    echo "[FLUXIBRI-WATCHDOG] Unable to determine control plane IP from config-global.yaml" >&2
+    exit 1
+fi
+
 NODES_IP_FILE="/etc/fluxibri/cluster_ips.conf"
 HOSTS_FILE="/etc/hosts"
 TAG="[FLUXIBRI-WATCHDOG]"
@@ -40,10 +49,11 @@ apply_offline_mode() {
 
     cat >> "$HOSTS_FILE" <<EOF
 # BEGIN FLUXIBRI OFFLINE
-127.0.0.1 api.fluxibri.lan
+127.0.0.1 ${API_HOSTNAME}
 127.0.0.1 registry.registry.svc.cluster.local
 # Fallback for local inference
 127.0.0.1 llama-box-api.llama-box-system.svc.cluster.local
+127.0.0.1 ${LLAMA_HOSTNAME}
 # END FLUXIBRI OFFLINE
 EOF
   fi

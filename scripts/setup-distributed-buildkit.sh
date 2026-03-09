@@ -1,9 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # ==============================================================================
 # Fluxibri Distributed Buildkit Setup (Canonical SOTA 2026)
 # ==============================================================================
 # Automates the creation of a multi-architecture docker buildx builder
-# using the nodes defined in deploy/k3s/CLUSTER_STATE.md.
+# using the single source of truth in deploy/k3s/config-global.yaml.
 #
 # This enables native AMD64 + ARM64 builds without slow emulation.
 # ==============================================================================
@@ -25,25 +25,36 @@ err() { echo -e "${RED}[error]${NC} $*" >&2; }
 # Paths
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-CLUSTER_STATE="$ROOT_DIR/deploy/k3s/CLUSTER_STATE.md"
-CONFIG_TEMPLATE="$ROOT_DIR/buildkitd.toml"
 CONFIG_CONCRETE="$ROOT_DIR/buildkitd.concrete.toml"
 BUILDER_NAME="${BUILDER_NAME:-fluxibri}"
+CONFIG_GLOBAL_LIB="$ROOT_DIR/scripts/ops/lib/config_global.sh"
+REGISTRY_URL_DEFAULT="registry.registry.svc.cluster.local:5000"
+REGISTRY_NODEPORT_DEFAULT="30500"
 
 log "Starting distributed buildkit setup..."
 
-# 1. Extract Node IPs from CLUSTER_STATE.md
-if [[ ! -f "$CLUSTER_STATE" ]]; then
-    err "Cluster state file not found at $CLUSTER_STATE"
+# 1. Load node inventory from config-global.yaml
+if [[ ! -f "$CONFIG_GLOBAL_LIB" ]]; then
+    err "Config helper not found at $CONFIG_GLOBAL_LIB"
     exit 1
 fi
 
-log "Extracting node IPs from $CLUSTER_STATE..."
-# Heuristic to pull IPs from the markdown table
-IPS=$(grep -oE "[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" "$CLUSTER_STATE" | sort -u)
+# shellcheck source=/dev/null
+source "$CONFIG_GLOBAL_LIB"
+eval "$(config_global_export 2>/dev/null || true)"
+
+REGISTRY_URL="${REGISTRY_URL:-${REGISTRY_URL_DEFAULT}}"
+REGISTRY_NODEPORT="${REGISTRY_EXTERNAL_PORT:-${REGISTRY_NODEPORT:-${REGISTRY_NODEPORT_DEFAULT}}}"
+
+log "Extracting node IPs from $(config_global_default_path)..."
+IPS=$(
+    config_global_nodes_full 2>/dev/null | \
+    awk -F'|' 'NF >= 2 && $2 != "" {print $2}' | \
+    sort -u
+)
 
 if [[ -z "$IPS" ]]; then
-    err "No IPs found in $CLUSTER_STATE. Ensure the table contains node IPs."
+    err "No node IPs found in config-global.yaml"
     exit 1
 fi
 
@@ -56,14 +67,14 @@ cat > "$CONFIG_CONCRETE" <<EOF
 
 insecure-entitlements = ["network.host", "security.insecure"]
 
-[registry."registry.registry.svc.cluster.local:5000"]
+[registry."${REGISTRY_URL}"]
   http = true
 EOF
 
 for ip in $IPS; do
     cat >> "$CONFIG_CONCRETE" <<EOF
 
-[registry."${ip}:30500"]
+[registry."${ip}:${REGISTRY_NODEPORT}"]
   http = true
 EOF
 done
