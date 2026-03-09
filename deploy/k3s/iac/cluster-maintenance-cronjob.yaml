@@ -9,9 +9,19 @@ metadata:
     fluxibri.ai/automated: "true"
 spec:
   schedule: "0 2 * * *"  # Daily at 2 AM
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      activeDeadlineSeconds: 900
       template:
+        metadata:
+          labels:
+            fluxibri.ai/component: maintenance
         spec:
           serviceAccountName: cluster-maintenance-sa
           containers:
@@ -32,14 +42,6 @@ spec:
 
               echo "=== Cluster Maintenance Job Started ==="
 
-              # System package updates
-              echo "Running system package updates..."
-              /scripts/update-system-packages.sh
-
-              # Package harmonization check
-              echo "Checking package harmonization..."
-              /scripts/harmonize-cluster-packages.sh --check-only
-
               # Health verification
               echo "Running health checks..."
               /scripts/cluster-health-check.sh
@@ -48,16 +50,10 @@ spec:
             volumeMounts:
             - name: scripts
               mountPath: /scripts
-            - name: ssh-keys
-              mountPath: /root/.ssh
-              readOnly: true
           volumes:
           - name: scripts
             configMap:
               name: cluster-maintenance-scripts
-          - name: ssh-keys
-            secret:
-              secretName: cluster-ssh-keys
           restartPolicy: OnFailure
 ---
 apiVersion: v1
@@ -68,204 +64,50 @@ metadata:
   labels:
     fluxibri.ai/component: maintenance
 data:
-  update-system-packages.sh: |
-    #!/bin/bash
-    set -euo pipefail
-
-    # Update system packages on all cluster nodes
-    # Handles security updates and regular package updates
-
-    # Configure these with your cluster node IPs
-    CONTROL_PLANE_HOSTS=("<user>@<CONTROL_PLANE_IP>")
-    WORKER_HOSTS=("<user>@<WORKER_1_IP>" "<user>@<WORKER_2_IP>")
-    JETSON_HOSTS=("<user>@<JETSON_NODE_IP>")
-
-    log_info() { echo "[INFO] $*"; }
-    log_success() { echo "[✓] $*"; }
-    log_error() { echo "[ERR] $*" >&2; }
-
-    update_host() {
-      local host=$1
-      local node_type=$2
-
-      log_info "Updating $node_type node: $host"
-
-      # Check if we can run sudo without password
-      if ! ssh -q "$host" "sudo -n true" 2>/dev/null; then
-        log_warn "Skipping $host - passwordless sudo not configured"
-        return 0
-      fi
-
-      # Run system update
-      if ssh -q "$host" "
-        set -euo pipefail
-        echo '[UPDATE] Running apt update...'
-        sudo apt update -qq
-
-        echo '[UPDATE] Checking for available upgrades...'
-        UPGRADES=\$(apt list --upgradable 2>/dev/null | grep -c 'upgradable from' || echo '0')
-        SECURITY=\$(apt list --upgradable 2>/dev/null | grep -c '\[security\]' || echo '0')
-
-        if [ \"\$UPGRADES\" -gt 0 ] 2>/dev/null; then
-          echo \"[UPDATE] Found \$UPGRADES packages to upgrade (\$SECURITY security updates)\"
-          echo '[UPDATE] Running apt upgrade...'
-          sudo apt upgrade -y -qq
-          echo '[UPDATE] Running apt autoremove...'
-          sudo apt autoremove -y -qq
-          echo '[UPDATE] Running apt autoclean...'
-          sudo apt autoclean -qq
-        else
-          echo '[UPDATE] No updates available'
-        fi
-
-        # Check if reboot is required
-        if [ -f /var/run/reboot-required ]; then
-          echo '[UPDATE] Reboot required after kernel/security updates'
-          echo '[UPDATE] Scheduling reboot in 10 seconds...'
-          sudo bash -c 'sleep 10 && reboot' &
-        fi
-      "; then
-        log_success "$host updated successfully"
-      else
-        log_error "Failed to update $host"
-        return 1
-      fi
-    }
-
-    log_info "Starting system package updates on all cluster nodes..."
-
-    # Update all nodes
-    for host in "${CONTROL_PLANE_HOSTS[@]}"; do
-      update_host "$host" "control-plane"
-    done
-
-    for host in "${WORKER_HOSTS[@]}"; do
-      update_host "$host" "worker"
-    done
-
-    for host in "${JETSON_HOSTS[@]}"; do
-      update_host "$host" "jetson"
-    done
-
-    log_success "System package updates completed on all nodes"
-
-  harmonize-cluster-packages.sh: |
-    #!/bin/bash
-    #
-    # Harmonize Cluster Packages (Check Mode)
-    # Verify all nodes have consistent baseline packages
-    #
-
-    set -euo pipefail
-
-    log_info() { echo "[INFO] $*"; }
-    log_success() { echo "[✓] $*"; }
-    log_warn() { echo "[⚠] $*"; }
-
-    # All nodes - configure with your cluster node IPs in format IP:USER
-    ALL_NODES=(
-      "<CONTROL_PLANE_IP>:<user>"
-      "<WORKER_1_IP>:<user>"
-      "<WORKER_2_IP>:<user>"
-    )
-
-    # Baseline packages (minimal common denominator)
-    BASELINE_PACKAGES=(
-      "curl"
-      "wget"
-      "git"
-      "jq"
-      "htop"
-      "iotop"
-      "sysstat"
-      "sysbench"
-      "net-tools"
-      "iperf3"
-      "stress-ng"
-    )
-
-    check_node_packages() {
-      local ip="$1"
-      local user="$2"
-      local host="$user@$ip"
-
-      log_info "Checking $host..."
-
-      # Check baseline packages
-      local missing_packages=()
-      for pkg in "${BASELINE_PACKAGES[@]}"; do
-        if ! ssh -q "$host" "dpkg -l | grep -q '^ii  $pkg'" 2>/dev/null; then
-          missing_packages+=("$pkg")
-        fi
-      done
-
-      if [ ${#missing_packages[@]} -gt 0 ]; then
-        log_warn "$host missing packages: ${missing_packages[*]}"
-        return 1
-      else
-        log_success "$host has all baseline packages"
-        return 0
-      fi
-    }
-
-    log_info "Checking package harmonization across all nodes..."
-
-    local failed_nodes=0
-    for node_spec in "${ALL_NODES[@]}"; do
-      IFS=':' read -r ip user <<< "$node_spec"
-      if ! check_node_packages "$ip" "$user"; then
-        ((failed_nodes++))
-      fi
-    done
-
-    if [ $failed_nodes -gt 0 ]; then
-      log_error "$failed_nodes nodes have package inconsistencies"
-      exit 1
-    else
-      log_success "All nodes have consistent baseline packages"
-    fi
-
   cluster-health-check.sh: |
     #!/bin/bash
     #
-    # Cluster Health Check
-    # Verify cluster components are healthy
+    # Cluster-native maintenance health check.
+    # Intentionally avoids host-level SSH/package mutations from inside Kubernetes.
     #
 
     set -euo pipefail
 
     log_info() { echo "[INFO] $*"; }
     log_success() { echo "[✓] $*"; }
+    log_warn() { echo "[WARN] $*"; }
     log_error() { echo "[ERR] $*" >&2; }
 
-    # Check Kubernetes nodes
     log_info "Checking Kubernetes nodes..."
-    if kubectl get nodes --no-headers | grep -v " Ready" | grep -q .; then
+    total_nodes=$(kubectl get nodes --no-headers | wc -l | tr -d ' ')
+    ready_nodes=$(kubectl get nodes --no-headers | grep -c " Ready" || true)
+
+    if [ "${ready_nodes}" -ne "${total_nodes}" ]; then
       log_error "Some nodes are not ready"
       kubectl get nodes
       exit 1
     else
-      log_success "All nodes are ready"
+      log_success "All ${ready_nodes} nodes are ready"
     fi
 
-    # Check core services
-    log_info "Checking core services..."
-    services=("kube-system/coredns" "kube-system/local-path-provisioner" "default/searxng")
+    log_info "Checking critical deployments..."
+    deployments=(
+      "kube-system/coredns"
+      "kube-system/traefik"
+      "kube-system/local-path-provisioner"
+      "registry/registry"
+    )
 
-    for svc in "${services[@]}"; do
-      namespace=$(echo "$svc" | cut -d'/' -f1)
-      name=$(echo "$svc" | cut -d'/' -f2)
-
-      if ! kubectl get pods -n "$namespace" -l "app=$name" --no-headers | grep -q " Running"; then
-        log_error "Service $svc is not running"
-        kubectl get pods -n "$namespace" -l "app=$name"
+    for deployment_ref in "${deployments[@]}"; do
+      namespace=$(echo "$deployment_ref" | cut -d'/' -f1)
+      name=$(echo "$deployment_ref" | cut -d'/' -f2)
+      if ! kubectl rollout status "deployment/${name}" -n "${namespace}" --timeout=30s >/dev/null 2>&1; then
+        log_error "Deployment ${deployment_ref} is not available"
+        kubectl get deployment "${name}" -n "${namespace}" -o wide
         exit 1
       fi
     done
 
-    log_success "All core services are running"
-
-    # Check registry
     log_info "Checking container registry..."
     if ! curl -s "http://registry.registry.svc.cluster.local:5000/v2/_catalog" | grep -q "repositories"; then
       log_error "Container registry is not accessible"
@@ -274,7 +116,24 @@ data:
       log_success "Container registry is accessible"
     fi
 
-    log_success "Cluster health check passed"
+    log_info "Checking for failing core pods..."
+    failing_core_pods=$(kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded --no-headers 2>/dev/null | \
+      grep -E '^(kube-system|registry)[[:space:]]' || true)
+    if [ -n "${failing_core_pods}" ]; then
+      log_error "Core namespaces contain non-running pods"
+      echo "${failing_core_pods}"
+      exit 1
+    fi
+
+    log_info "Checking PVC health..."
+    unhealthy_pvcs=$(kubectl get pvc -A --no-headers 2>/dev/null | grep -E 'Pending|Lost' || true)
+    if [ -n "${unhealthy_pvcs}" ]; then
+      log_error "PVCs are Pending or Lost"
+      echo "${unhealthy_pvcs}"
+      exit 1
+    fi
+
+    log_success "Cluster-native maintenance health check passed"
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -292,11 +151,11 @@ metadata:
     fluxibri.ai/component: maintenance
 rules:
 - apiGroups: [""]
-  resources: ["pods", "nodes"]
+  resources: ["pods", "nodes", "services", "persistentvolumeclaims"]
   verbs: ["get", "list", "watch"]
-- apiGroups: ["batch"]
-  resources: ["jobs", "cronjobs"]
-  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

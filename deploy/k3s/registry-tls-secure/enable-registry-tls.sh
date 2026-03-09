@@ -2,10 +2,25 @@
 # Enable TLS on the Docker Registry itself
 # This configures the registry pod to serve HTTPS instead of HTTP
 
-set -e
+set -euo pipefail
 
-REGISTRY_NAMESPACE="${REGISTRY_NAMESPACE:-kube-system}"
-CERT_DIR="/tmp/registry-tls-new"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+CONFIG_GLOBAL_LIB="${REPO_ROOT}/scripts/ops/lib/config_global.sh"
+
+CERT_DIR="${REGISTRY_TLS_BUNDLE_DIR:-/tmp/registry-tls-new}"
+REGISTRY_NAMESPACE="${REGISTRY_NAMESPACE:-registry}"
+REGISTRY="${REGISTRY:-registry.registry.svc.cluster.local:5000}"
+
+if [[ -f "$CONFIG_GLOBAL_LIB" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_GLOBAL_LIB"
+    eval "$(config_global_export 2>/dev/null || true)"
+    REGISTRY_NAMESPACE="${REGISTRY_NAMESPACE:-registry}"
+fi
+
+[[ -f "${CERT_DIR}/registry.crt" ]] || { echo "Missing ${CERT_DIR}/registry.crt"; exit 1; }
+[[ -f "${CERT_DIR}/registry.key" ]] || { echo "Missing ${CERT_DIR}/registry.key"; exit 1; }
 
 echo "════════════════════════════════════════════════════════════════"
 echo "  Enable TLS on Docker Registry Pod"
