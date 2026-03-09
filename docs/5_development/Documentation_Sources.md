@@ -1,7 +1,7 @@
 ---
 title: "Documentation Sources of Truth"
 summary: "Canonical map of documentation for the Fluxibri project."
-updated: 2026-03-07
+updated: 2026-03-09
 ---
 
 ## 🗺️ Project Navigation
@@ -43,7 +43,7 @@ updated: 2026-03-07
 - Files older than 6 months that are superseded by new architecture must be moved to [docs/7_archive/](../7_archive/).
 - Prefix archived files with the date of archival: `docs/7_archive/YYYY-MM-DD-filename.md`.
 - **CRITICAL:** Remove **ALL** references to archived files in active documentation paths (docs/2_how-to, docs/3_reference, docs/4_explanation).
-- Active documentation must not require GitHub Actions workflows; prefer local-first validation and optional cluster-native pipeline references.
+- Active documentation must not require GitHub Actions workflows; GitHub-hosted CI is not part of the supported Fluxibri path. Prefer local-first validation and optional cluster-native automation references instead.
 
 **Ownership & Maintenance (Canonical Paths):**
 - **Runtime Narrative:** Owned by `Supported_Runtimes.md` + `ARCHITECTURE.md`. Single version across all deployment guides.

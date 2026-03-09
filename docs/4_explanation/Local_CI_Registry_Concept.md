@@ -1,10 +1,10 @@
 ---
-title: "Local CI/CD & Registry Architecture (Simple Explanation)"
-summary: "Why we use a local insecure registry and local Tekton CI, explained simply."
-updated: 2026-01-13
+title: "Local Build, Registry, and Cluster Automation Architecture"
+summary: "Why Fluxibri uses a local registry, local execution, and optional cluster-native automation instead of GitHub Actions."
+updated: 2026-03-09
 ---
 
-# Fluxibri CI/CD & Registry Architecture (The Canonical Way)
+# Fluxibri Build, Registry, and Automation Architecture (The Canonical Way)
 
 This document explains **how** we build/deploy software and **why** we chose this specific approach, in simple terms.
 
@@ -39,19 +39,20 @@ We are a private project. We don't want to type passwords in every script.
 
 ---
 
-## 3. The CI/CD Pipeline (The "Factory")
+## 3. The Build and Automation Path (The "Factory")
 
 **The Problem:**
 Standard CI tools (GitHub Actions) run in the cloud. They cannot "see" our local cluster to deploy apps or access our local registry.
 
 **The Canonical Solution:**
-We run the factory **inside** the cluster using **Tekton**.
-*   **Tekton:** A Kubernetes-native build system. It runs as pods on our nodes.
-*   **Location:** Namespace `ci`
+We use a **local-first build path** and only optional **cluster-native automation** where it adds value.
+*   **Primary path:** Local `docker buildx`, `fluxibri deployment deploy`, and K3s `make` targets.
+*   **Optional path:** Cluster-native jobs or pipelines running *inside* the cluster, never GitHub-hosted runners.
 
-**Why Tekton?**
-1.  **Local Access:** It sits *next to* the registry. Pushing images is instant (network speed).
-2.  **Hardware Access:** It can use our specific ARM64/AMD64 nodes to build images natively (no slow emulation).
+**Why this path?**
+1.  **Local Access:** Build and deploy logic stays next to the registry and cluster.
+2.  **Hardware Access:** Native ARM64/AMD64 builds remain possible without slow emulation.
+3.  **Sovereignty:** No dependency on GitHub Actions for canonical build, validation, or rollout workflows.
 
 ---
 
@@ -104,5 +105,5 @@ A single `./scripts/deploy.sh` command that:
 | **Deploy** | `./scripts/deploy.sh <service>` | One command, auto-detects everything. |
 | **Registry** | Local HTTP (auto-detected NodePort) | Speed, Simplicity (No TLS headaches). |
 | **Config** | `buildkitd.concrete.toml` + `registries.yaml` | Prevents HTTPS/HTTP errors. |
-| **Build System**| Docker Buildx (local) or Tekton (CI) | Native multi-arch builds. |
+| **Build System**| Docker Buildx (local) or optional cluster-native automation | Native multi-arch builds without GitHub Actions. |
 | **Trigger** | `./scripts/deploy.sh` or `make deploy` | Simple, no webhook needed. |

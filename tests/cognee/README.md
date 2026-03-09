@@ -115,17 +115,17 @@ cd /home/codeai/fluxibri_core/tests/cognee
 ./test_multi_user_isolation.py
 ```
 
-### CI/CD Integration
+### Local or Cluster Automation Integration
 
-Add to `.github/workflows/test.yml`:
+Run through the canonical local path or invoke from a cluster-native job:
 
-```yaml
-- name: Test Cognee Services
-  run: |
-    cd tests/cognee
-    ./test_cognee_smoke.sh
-    ./test_multi_user_isolation.py
+```bash
+cd tests/cognee
+./test_cognee_smoke.sh
+./test_multi_user_isolation.py
 ```
+
+GitHub Actions is intentionally not part of the supported Fluxibri validation path.
 
 ## Prerequisites
 
