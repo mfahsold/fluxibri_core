@@ -52,18 +52,24 @@ Graph Visualizer: http://localhost:8001
 
 **Docs:** [Cognee Persona Validation](docs/2_how-to/integrate/Cognee_Persona_Validation.md) | [MCP Integration](docs/2_how-to/integrate/MCP_User_Context_Integration.md) | [Ingest Pipeline Monitoring](docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md) | [Local Setup](deploy/compose/README.md)
 
-### Option 2: Cluster Deployment (Full Features - K3s, 8 Nodes)
+### Option 2: Cluster Deployment (Full Features - K3s, 7 Nodes)
 
 ```bash
-# Setup kubeconfig (one-time)
-ssh user@control-plane 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/<control-plane-ip>/g' > ~/.kube/config
+# Setup kubeconfig (one-time, use the current control-plane mapping from
+# deploy/k3s/config-global.yaml / deploy/k3s/CLUSTER_STATE.md)
+ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/192.168.1.12/g' | \
+  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
+  > ~/.kube/config
+
+# Verify and reconcile the canonical cluster baseline first
+make -C deploy/k3s reconcile-config
 
 # Deploy core stack
 make -C deploy/k3s deploy-core
 ```
 
-📚 **See:** [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for cluster setup
+📚 **See:** [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for cluster setup and [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) for the live node map
 
 **For agent setup** (GitHub Copilot, Claude CLI, Cline), see [AGENTS.md](AGENTS.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md).
 

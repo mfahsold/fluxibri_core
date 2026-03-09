@@ -722,12 +722,12 @@ The cluster uses self-signed certificates. To avoid SSL issues on remote worksta
 
 ### Fetch kubeconfig
 
-Replace `<user>` and `<IP>` with your details from [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md).
+Resolve the control-plane host and SSH user from [deploy/k3s/config-global.yaml](deploy/k3s/config-global.yaml) and confirm the live mapping in [deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md).
 
 ```bash
-# Example: replace <user>@<IP> with <user>@<CONTROL_PLANE_IP>
-ssh <user>@<CONTROL_PLANE_IP> 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/<CONTROL_PLANE_IP>/g' | \
+# Example with the current live control plane
+ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
+  sed 's/127.0.0.1/192.168.1.12/g' | \
   sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
   > ~/.kube/config
 
@@ -742,8 +742,8 @@ kubectl get nodes
 If your builds fail with "TLS handshake error" or "unsigned certificate", you may need to force the registry configuration:
 
 ```bash
-# Automatically propagates registry config to all nodes
-bash scripts/ops/push-registries.sh
+# Canonical, node-aware registry propagation
+bash scripts/ops/push-registry-config.sh
 ```
 
 ---

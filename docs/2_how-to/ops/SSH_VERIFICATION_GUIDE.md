@@ -1,88 +1,77 @@
 ---
 title: "SSH Connectivity Verification"
-updated: 2026-01-09
+summary: "Config-driven SSH verification for the active Fluxibri cluster."
+updated: 2026-03-09
 ---
 
 # SSH Connectivity Verification
 
-## Individual SSH Commands to Test Each Node
+Use [config-global.yaml](/home/codeai/fluxibri_core/deploy/k3s/config-global.yaml) as the source of truth for SSH users and node IPs. Use [CLUSTER_STATE.md](/home/codeai/fluxibri_core/deploy/k3s/CLUSTER_STATE.md) to confirm the current live mapping before testing.
 
-Run these commands from your current laptop to test SSH access to each cluster node:
+## Preferred Fleet Check
 
-### 1. K3s Control Plane (raspberrypi5)
 ```bash
-ssh <user>@<CONTROL_PLANE_IP> "hostname && uptime"
+bash scripts/ops/push-registry-config.sh --check
 ```
-**Expected Result**: Should connect and show hostname "control-plane" and uptime
 
-### 2. Pi Worker Node (pi-worker-1)
+This is the canonical SSH reachability check for the active cluster because it already validates the config-driven node list end to end.
+
+## Baseline Check
+
 ```bash
-ssh <user>@<IP> "hostname && uptime"
+bash scripts/ops/reconcile_cluster_baseline.sh --check --config deploy/k3s/config-global.yaml
 ```
-**Expected Result**: Should connect and show hostname "pi-worker-1" and uptime
 
-### 3. GPU Worker Node (gpu-worker-amd)
+If this passes, the node-aware SSH path and the current cluster baseline are aligned.
+
+## Direct Node Checks
+
+Run these only when you need a focused host-level diagnosis.
+
+### Control Plane
+
 ```bash
-ssh <user>@<IP> "hostname && uptime"
+ssh codeai@192.168.1.12 "hostname && uptime"
 ```
-**Expected Result**: Should connect and show hostname "gpu-worker-amd" and uptime
 
-### 4. Jetson ARM GPU Worker (jetson-worker)
+Expected hostname: `raspillm8850`
+
+### Pi Worker
+
 ```bash
-ssh jetson-user@<JETSON_IP>5 "hostname && uptime"
+ssh codeai@192.168.1.219 "hostname && uptime"
 ```
-**Expected Result**: Should connect and show hostname "jetson-worker" and uptime
 
-## Quick Network Ping Test
+Expected hostname: `pi-worker-1`
 
-First, verify network connectivity with ping:
+### AMD64 GPU Worker
 
 ```bash
-# Test all nodes at once
-echo "Testing network connectivity..."
-for ip in <CONTROL_PLANE_IP> <IP> <IP> <JETSON_IP>5; do
-    if ping -c 1 -W 3 $ip >/dev/null 2>&1; then
-        echo "✅ $ip - REACHABLE"
-    else
-        echo "❌ $ip - UNREACHABLE"
-    fi
+ssh codeai@192.168.1.179 "hostname && uptime"
+```
+
+Expected hostname: `codeai-fluxibriserver`
+
+### Jetson Worker
+
+```bash
+ssh codeaijetson@192.168.1.105 "hostname && uptime"
+```
+
+Expected hostname: `codeaijetson-desktop`
+
+## Network Sanity
+
+```bash
+for ip in 192.168.1.12 192.168.1.219 192.168.1.179 192.168.1.105; do
+  ping -c 1 -W 3 "$ip" >/dev/null 2>&1 && echo "OK  $ip" || echo "FAIL $ip"
 done
 ```
 
-## Troubleshooting Commands
-
-If SSH fails, try these diagnostic commands:
+## Focused SSH Diagnostics
 
 ```bash
-# Test SSH with verbose output
-ssh -v <user>@<CONTROL_PLANE_IP>
-
-# Test specific port connectivity
-nc -z <CONTROL_PLANE_IP> 22
-nc -z <IP> 22
-nc -z <IP> 22
-nc -z <JETSON_IP>5 22
-
-# Check SSH key authentication
-ssh -o PubkeyAuthentication=yes -o PreferredAuthentications=publickey <user>@<CONTROL_PLANE_IP>
+ssh -v codeai@192.168.1.12
+nc -z 192.168.1.12 22
+ssh -o PubkeyAuthentication=yes -o PreferredAuthentications=publickey codeai@192.168.1.12
 ```
-
-## Expected SSH Output Examples
-
-**Successful connection to raspberrypi5:**
-```
-control-plane
- 12:34:56 up 5 days,  2:15,  1 user,  load average: 0.15, 0.25, 0.18
-```
-
-**Successful connection to gpu-worker-amd:**
-```
-gpu-worker-amd
- 12:34:56 up 3 days,  1:45,  2 users,  load average: 0.85, 1.20, 1.35
-```
-
-## Full Connectivity Test Script
-
-Run the comprehensive test:
-```bash
-./scripts/ssh_connectivity_test.sh
