@@ -52,6 +52,18 @@ section() {
     echo -e "${YELLOW}$1${NC}"
 }
 
+distributed_tier_ready() {
+    if kubectl get pods -n llama-box-system -l tier=distributed --no-headers 2>/dev/null | grep -q Running; then
+        return 0
+    fi
+
+    kubectl get scaledobject llama-box-distributed-scaler -n llama-box-system -o json 2>/dev/null | \
+        jq -e '
+            .spec.minReplicaCount == 0 and
+            any(.status.conditions[]?; .type == "Ready" and .status == "True")
+        ' >/dev/null
+}
+
 # Prerequisites
 section "Prerequisites"
 check "kubectl installed" "command -v kubectl"
@@ -100,7 +112,7 @@ done
 section "Inference Fleet (llama-box)"
 check "Eco tier (0.5B) running" "kubectl get pods -n llama-box-system -l tier=eco --no-headers | grep -q Running"
 check "Performance tier (2B-VL) running" "kubectl get pods -n llama-box-system -l tier=performance --no-headers | grep -q Running"
-check "Distributed tier (32B) running" "kubectl get pods -n llama-box-system -l tier=distributed --no-headers | grep -q Running"
+check "Distributed tier (32B) running or standby-ready" "distributed_tier_ready"
 check "LiteLLM gateway running" "kubectl get pods -n llama-box-system -l app=litellm --no-headers | grep -q Running"
 
 # Summary

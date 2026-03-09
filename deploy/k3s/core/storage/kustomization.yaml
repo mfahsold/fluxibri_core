@@ -6,10 +6,11 @@ resources:
   - storage-nfs-client.yaml
   - storage-local.yaml
   - nfs-models.yaml
-  - storage-axera-models.yaml
-  - storage-jetson-ssd.yaml
   - storage-quotas.yaml
   # - storage-smb.yaml # Disabled by default, causes conflict with storage-local.yaml if enabled without customization
+  # Optional legacy/manual storage definitions:
+  # - storage-axera-models.yaml
+  # - storage-jetson-ssd.yaml
 
 # Configuration patches to replace placeholders
 patches:
@@ -30,17 +31,3 @@ patches:
       - op: replace
         path: /spec/nfs/server
         value: "192.168.1.16"
-  - target:
-      kind: PersistentVolume
-      name: axera-models-pv
-    patch: |-
-      - op: replace
-        path: /spec/nodeAffinity/required/nodeSelectorTerms/0/matchExpressions/0/values/0
-        value: "raspillm8850"
-  - target:
-      kind: PersistentVolume
-      name: jetson-ssd-models
-    patch: |-
-      - op: replace
-        path: /spec/nodeAffinity/required/nodeSelectorTerms/0/matchExpressions/0/values/0
-        value: "codeaijetson-desktop"

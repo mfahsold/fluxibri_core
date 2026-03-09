@@ -13,7 +13,7 @@ spec:
   triggers:
     - type: prometheus
       metadata:
-        serverAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
         metricName: fluxibri_energy_profile_active
         query: |
           # Scale to 1 if energy profile is Performance (1)
@@ -21,7 +21,7 @@ spec:
         threshold: '0.9'
     - type: prometheus # Request-based trigger
       metadata:
-        serverAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
         metricName: fluxibri_orchestrator_active_requests
         threshold: '1'
         query: sum(fluxibri_orchestrator_active_requests{tier="performance"})
@@ -41,7 +41,7 @@ spec:
   triggers:
     - type: prometheus
       metadata:
-        serverAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
         metricName: fluxibri_energy_profile_active
         query: |
           # Scale if manual override
@@ -49,7 +49,7 @@ spec:
         threshold: '0.9'
     - type: prometheus # Request-based trigger
       metadata:
-        serverAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
         metricName: fluxibri_orchestrator_active_requests
         threshold: '1'
         query: sum(fluxibri_orchestrator_active_requests{tier="distributed"})

@@ -52,6 +52,15 @@ spec:
     requests:
       storage: 10Gi
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+  labels:
+    app: prometheus
+    app.kubernetes.io/name: prometheus
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -59,6 +68,7 @@ metadata:
   namespace: monitoring
   labels:
     app: prometheus
+    app.kubernetes.io/name: prometheus
 spec:
   replicas: 1
   strategy:
@@ -70,8 +80,9 @@ spec:
     metadata:
       labels:
         app: prometheus
+        app.kubernetes.io/name: prometheus
     spec:
-      serviceAccountName: default
+      serviceAccountName: prometheus
       containers:
       - name: prometheus
         image: prom/prometheus:v3.9.1
@@ -123,6 +134,7 @@ metadata:
   namespace: monitoring
   labels:
     app: prometheus
+    app.kubernetes.io/name: prometheus
 spec:
   type: ClusterIP
   ports:

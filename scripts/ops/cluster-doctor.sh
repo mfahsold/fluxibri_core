@@ -148,9 +148,39 @@ check_storage() {
     local orphaned
     orphaned=$(kubectl get pv --no-headers 2>/dev/null | grep -c "Released" || true)
     orphaned=${orphaned:-0}
-    local failed
-    failed=$(kubectl get pvc -A --no-headers 2>/dev/null | grep -c "Pending\|Lost" || true)
-    failed=${failed:-0}
+    local pending_wait=0
+    local actionable=0
+    local standby_pvcs=""
+    local failing_pvcs=""
+    local ns name phase storage_class mode
+
+    while IFS=$'\t' read -r ns name phase storage_class; do
+        [[ -z "$ns" ]] && continue
+
+        case "$phase" in
+            Lost)
+                actionable=$((actionable + 1))
+                failing_pvcs+="    ${ns}/${name} (Lost)\n"
+                ;;
+            Pending)
+                mode=""
+                if [[ -n "$storage_class" ]]; then
+                    mode="$(kubectl get storageclass "$storage_class" -o jsonpath='{.volumeBindingMode}' 2>/dev/null || true)"
+                fi
+                if [[ "$mode" == "WaitForFirstConsumer" ]]; then
+                    pending_wait=$((pending_wait + 1))
+                    standby_pvcs+="    ${ns}/${name} (${storage_class})\n"
+                else
+                    actionable=$((actionable + 1))
+                    if [[ -n "$storage_class" ]]; then
+                        failing_pvcs+="    ${ns}/${name} (${storage_class})\n"
+                    else
+                        failing_pvcs+="    ${ns}/${name}\n"
+                    fi
+                fi
+                ;;
+        esac
+    done < <(kubectl get pvc -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.status.phase}{"\t"}{.spec.storageClassName}{"\n"}{end}' 2>/dev/null)
 
     if [ "$orphaned" -eq 0 ]; then
         ok "No orphaned PersistentVolumes"
@@ -159,14 +189,20 @@ check_storage() {
         kubectl get pv | grep Released | awk '{print "    " $1 " (" $2 ")"}'
 
         if [ "$FIX_MODE" == "--fix" ]; then
-            info "To reclaim, run: kubectl patch pv <pv-name> -p '{\"spec\":{\"claimRef\": null}}'"
+            info "Retain volumes require manual reclaim: verify data, delete the stale PV object, clean or re-register the backing storage, then create a fresh PV if you want to reuse it."
         fi
     fi
 
-    if [ "$failed" -eq 0 ]; then
-        ok "All PVCs are bound"
+    if [ "$pending_wait" -gt 0 ]; then
+        info "$pending_wait PVCs are Pending with WaitForFirstConsumer (standby until a consumer Pod is scheduled)"
+        printf "%b" "$standby_pvcs"
+    fi
+
+    if [ "$actionable" -eq 0 ]; then
+        ok "No actionable PVC binding failures"
     else
-        error "$failed PVCs are Pending or Lost"
+        error "$actionable PVCs are Pending or Lost for actionable reasons"
+        printf "%b" "$failing_pvcs"
     fi
 }
 
@@ -175,7 +211,7 @@ check_cicd() {
     section "CI/CD Health (Tekton)"
 
     if ! kubectl get ns tekton-pipelines >/dev/null 2>&1; then
-        warn "Tekton not installed"
+        info "Tekton not installed (optional / not part of the current baseline)"
         return
     fi
 

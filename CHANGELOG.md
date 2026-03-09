@@ -1379,3 +1379,11 @@ Applied subtraction-bias correction from AGENTS.md:
 - ✅ Single inference endpoint aligned to Exo across active configs
 
 <!-- Truncated for brevity in this file; full changelog previously archived -->
+## Unreleased
+
+- Hardened KEDA and storage diagnostics for the K3s cluster path:
+  - fixed llama-box KEDA Prometheus triggers to use the active in-cluster `prometheus.monitoring.svc.cluster.local:9090` service instead of the stale `monitoring-kube-prometheus-prometheus` endpoint
+  - updated `scripts/bootstrap/verify-setup.sh` so the distributed 32B tier is treated as healthy when it is intentionally scaled to zero but its `ScaledObject` is ready
+  - updated `scripts/ops/cluster-doctor.sh` to classify `WaitForFirstConsumer` PVCs as standby rather than failures and to stop recommending outdated `claimRef: null` PV recycling for `Retain` volumes
+  - removed stale Axera/Jetson storage resources from the default storage kustomization and dropped the unused `montage-ai-local-data` PVC manifest
+  - fixed the lean Prometheus deployment to use the intended `prometheus` ServiceAccount and to publish the `app.kubernetes.io/name=prometheus` label expected by existing monitoring NetworkPolicies
