@@ -1,7 +1,7 @@
 ---
 title: "Supported Runtimes - Fluxibri"
 summary: "Canonical reference for validated deployment modes and their characteristics"
-updated: 2026-03-05
+updated: 2026-03-09
 ---
 
 # Supported Runtimes
@@ -106,6 +106,9 @@ docker compose down
 
 **Entry Points**:
 ```bash
+# Reconcile cluster baseline first
+make -C deploy/k3s reconcile-config
+
 # Deploy full cluster stack
 make deploy-core        # Core infrastructure
 make deploy-apps        # Optional applications
@@ -133,6 +136,15 @@ fluxibri deployment deploy mcp-servers
 - **Location**: `deploy/k3s/config-global.yaml` (single source of truth)
 - **Manifests**: `deploy/k3s/` (Kustomize-based)
 - **Documentation**: `DEVELOPER_QUICKSTART.md` (cluster deployment workflow)
+
+**Operator Baseline Contract**:
+- `make -C deploy/k3s reconcile-config` is the canonical idempotent baseline path before broader deploy or recovery work.
+- `deploy/k3s/pre-flight-check.sh` fails fast on unresolved placeholders, node-label drift, or missing baseline control-plane components.
+- Stateless central services and KEDA control-plane components should not run on workstation nodes by default.
+- `local-path`-pinned infrastructure that still anchors to workstation-adjacent nodes is explicit migration debt, not an invisible normal state.
+
+**Operator Caveat**:
+- If baseline reconciliation or preflight fails, stop and fix the baseline cause first instead of continuing with partial `kubectl apply` sequences.
 
 **Validated Commands**:
 ```bash
@@ -217,7 +229,7 @@ curl http://localhost:4000/health
 
 | Runtime | Entry Point | Command |
 |---------|-------------|---------|
-| **Cluster** | `make deploy-core` | From repo root, deploys core infrastructure |
+| **Cluster** | `make -C deploy/k3s reconcile-config` | From repo root, reconciles the canonical K3s baseline before further deploy work |
 | **Local** | `docker compose up -d litellm llama-box` | From `deploy/compose/`, starts lean local core |
 
 **Deprecated/Non-Canonical**:

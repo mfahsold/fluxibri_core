@@ -94,6 +94,13 @@ spec:
       labels:
         app: mcp-router
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: fluxibri.ai/workstation
+                    operator: DoesNotExist
       containers:
       - name: router
         image: docker.io/library/python@sha256:5be45dbade29bebd6886af6b438fd7e0b4eb7b611f39ba62b430263f82de36d2

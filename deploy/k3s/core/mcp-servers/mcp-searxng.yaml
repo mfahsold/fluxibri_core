@@ -21,6 +21,21 @@ spec:
       - key: "gpu"
         operator: "Exists"
         effect: "NoSchedule"
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/workstation
+                operator: DoesNotExist
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: mcp-searxng
+              topologyKey: kubernetes.io/hostname
       containers:
       - name: mcp-searxng
         image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-searxng:latest
@@ -53,15 +68,6 @@ spec:
           capabilities:
             drop:
             - ALL
-      affinity:
-        podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-          - weight: 100
-            podAffinityTerm:
-              labelSelector:
-                matchLabels:
-                  app: mcp-searxng
-              topologyKey: kubernetes.io/hostname
 ---
 apiVersion: v1
 kind: Service

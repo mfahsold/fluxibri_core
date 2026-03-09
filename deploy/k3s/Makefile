@@ -223,10 +223,10 @@ deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 # Bootstrap (Initial Cluster Setup - KISS)
 # ==============================================================================
 
-bootstrap: labels gpu-support dns-resilience ## Bootstrap new cluster (labels + GPU + DNS)
+bootstrap: reconcile-config gpu-support dns-resilience ## Bootstrap new cluster baseline (labels + KEDA + GPU + DNS)
 	@echo "${GREEN}✓ Cluster bootstrap complete${RESET}"
 
-bootstrap-full: registries labels gpu-support namespaces-crds deploy-core deploy-iac deploy-llama-box deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, labels, GPU, core/apps, dev secrets)
+bootstrap-full: registries reconcile-config gpu-support namespaces-crds deploy-core deploy-iac deploy-llama-box deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, baseline, GPU, core/apps, dev secrets)
 	@echo "${GREEN}✓ Full bootstrap (dev flow) complete${RESET}"
 
 registries: ## Deploy hosts.toml to all nodes (SOTA: bypasses K3s registries.yaml bug)
@@ -252,6 +252,11 @@ labels: ## Apply node labels and taints
 	@echo "${GREEN}Applying node labels from $(CONFIG_GLOBAL)...${RESET}"
 	@bash $(ROOT)/scripts/ops/apply_node_labels_from_config.sh --config $(CONFIG_GLOBAL)
 	@echo "${GREEN}✓ Node labels applied${RESET}"
+
+reconcile-config: ## Reconcile cluster baseline idempotently (labels, KEDA, stateless placement, drift checks)
+	@echo "${GREEN}Reconciling cluster baseline...${RESET}"
+	@bash $(ROOT)/scripts/ops/reconcile_cluster_baseline.sh --apply --config $(CONFIG_GLOBAL)
+	@echo "${GREEN}✓ Cluster baseline reconciled${RESET}"
 
 gpu-support: ## Deploy GPU device plugins
 	@echo "${GREEN}Deploying GPU device plugins...${RESET}"
@@ -280,6 +285,9 @@ install-keda: ## Install KEDA via Helm (pinned to 2.16.1 for K8s 1.31 compat)
 	@helm upgrade --install keda kedacore/keda \
 		--namespace keda --create-namespace \
 		--version 2.16.1 \
+		--set-json 'operator.affinity={"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"fluxibri.ai/workstation","operator":"DoesNotExist"}]}]}}}' \
+		--set-json 'metricsServer.affinity={"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"fluxibri.ai/workstation","operator":"DoesNotExist"}]}]}}}' \
+		--set-json 'webhooks.affinity={"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"fluxibri.ai/workstation","operator":"DoesNotExist"}]}]}}}' \
 		--wait --timeout 5m
 	@echo "${GREEN}✓ KEDA installed (v2.16.1, compatible with K8s 1.28-1.31)${RESET}"
 
@@ -648,26 +656,3 @@ deploy-and-watch: ## Build/apply and attach deploy watcher (SERVICE=<name>)
 	@echo "${GREEN}Deploying and attaching watcher for SERVICE=${SERVICE}${RESET}"
 	@$(MAKE) deploy SERVICE=$(SERVICE) || exit 1
 	@bash ./scripts/dev/deploy-watch.sh --service $(SERVICE) --namespace $(SERVICE)
-
-
-
-reconcile-config: ## Reconcile hardcoded values in manifests from config-global.yaml
-	@echo "$(GREEN)Reconciling configuration from config-global.yaml...$(RESET)"
-	@if [ ! -f "config-global.yaml" ]; then \
-		echo "$(YELLOW)No config-global.yaml found, skipping reconcile.$(RESET)"; \
-	else \
-		REG_HOST=$$(cat config-global.yaml | grep "host:" | head -n1 | head -n1 | awk "{print \$$2}" | tr -d "\"" || echo "REPLACE_ME"); \
-		REG_PORT=$$(cat config-global.yaml | grep -A5 "registry:" | grep "port:" | head -n1 | awk "{print \$$2}" | tr -d "\"" || echo "30500"); \
-		REG_CLUSTER_IP=$$(cat config-global.yaml | grep "clusterIP:" | head -n1 | awk "{print \$$2}" | tr -d "\"" || echo "<CLUSTER_IP>"); \
-		NFS_IP=$$(cat config-global.yaml | grep "server:" | head -n1 | head -n1 | awk "{print \$$2}" | tr -d "\"" || echo "REPLACE_ME"); \
-		echo "  Found Registry: $$REG_HOST:$$REG_PORT (ClusterIP: $$REG_CLUSTER_IP)"; \
-		echo "  Found NFS Server: $$NFS_IP"; \
-		sed -i "s/192\.168\.1\.12/$$REG_HOST/g" ./templates/containerd/registries-nodeport-30501.yaml 2>/dev/null || true; \
-		sed -i "s/30500/$$REG_PORT/g" ./templates/containerd/registries-nodeport-30501.yaml 2>/dev/null || true; \
-		sed -i "s/192\.168\.1\.12/$$REG_HOST/g" ./templates/containerd/registries-nodeport.yaml 2>/dev/null || true; \
-		sed -i "s/30500/$$REG_PORT/g" ./templates/containerd/registries-nodeport.yaml 2>/dev/null || true; \
-		sed -i "s/10\.43\.173\.243/$$REG_CLUSTER_IP/g" ./templates/containerd/registries-nodeport.yaml 2>/dev/null || true; \
-		sed -i "s/192\.168\.1\.16/$$NFS_IP/g" ./core/storage/nfs-client-provisioner.yaml 2>/dev/null || true; \
-		sed -i "s/192\.168\.1\.16/$$NFS_IP/g" ./core/storage/kustomization.yaml 2>/dev/null || true; \
-		echo "$(GREEN)[SUCCESS] Configuration reconciled.$(RESET)"; \
-	fi

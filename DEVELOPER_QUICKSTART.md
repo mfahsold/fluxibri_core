@@ -68,12 +68,17 @@ Fluxibri uses an automated, energy-aware steering system. Manual start/stop is r
 ## TL;DR - One-Command Dev Cluster
 
 ```bash
+# Reconcile the cluster baseline first
+make -C deploy/k3s reconcile-config
+
 # Standard fleet (Eco + Performance + Distributed)
 make -C deploy/k3s dev
 
 # Specific tier only (for local testing)
 make -C deploy/k3s deploy-llama-eco
 ```
+
+`reconcile-config` is the canonical idempotent safety step before broader K3s operations. It checks baseline drift instead of assuming the cluster is still aligned.
 
 ## Inference Model Fleet
 
@@ -168,6 +173,7 @@ Fluxibri utilizes a sophisticated ingestion chain (Docling + Cognee) with real-t
 | :--- | :--- | :--- |
 | kubectl | Kubernetes access | `kubectl version --client` |
 | Cluster access | kubeconfig configured | `kubectl cluster-info` |
+| jq | baseline/preflight checks | `jq --version` |
 
 ### Installation (if missing)
 
@@ -218,6 +224,12 @@ The `dev-setup` target:
 
 - Checks Docker and buildx availability
 - Creates the canonical multi-arch builder (`fluxibri`)
+
+### 1a. Fix Preflight Before Deploying
+
+If `make -C deploy/k3s reconcile-config` or `deploy/k3s/pre-flight-check.sh` fails, do not continue with ad-hoc `kubectl apply`.
+
+The most common current hard stop is unresolved placeholders in [config-global.yaml](/home/codeai/fluxibri_core/deploy/k3s/config-global.yaml), especially `<YOUR_DOMAIN>`. Those must be resolved first so the cluster remains reproducible.
 - Configures remote nodes for native AMD64/ARM64 builds
 - Tests registry reachability
 - Checks cluster connectivity

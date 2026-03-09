@@ -95,6 +95,12 @@ spec:
       nodeSelector:
         fluxibri.ai/registry-ready: "true"
       affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: fluxibri.ai/workstation
+                    operator: DoesNotExist
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100

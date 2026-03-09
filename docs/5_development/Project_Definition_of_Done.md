@@ -1,7 +1,7 @@
 ---
 title: "Project Definition of Done"
 summary: "Cross-functional Definition of Done for Fluxibri across code, operations, documentation, and user impact"
-updated: 2026-03-07
+updated: 2026-03-09
 ---
 
 # Project Definition of Done
@@ -41,6 +41,7 @@ A change is **Done** only if all relevant gates below pass:
    - Health/readiness checks remain valid.
    - Operational runbook is updated when behavior or troubleshooting changes.
    - Known-benign warnings are explicitly documented with owner and rationale.
+   - Cluster baseline remains reproducible through the canonical reconcile/preflight path when K3s behavior is changed.
 
 5. **Documentation Quality**
    - Documentation reflects current behavior (not previous behavior).
@@ -82,10 +83,12 @@ Done means:
 - Service lifecycle is stable (start, restart, health).
 - Log signals are known (expected warnings vs actionable errors).
 - Runtime config update process is explicit (including restart/reload requirements).
+- Baseline drift is either eliminated or promoted to an explicit tracked migration item.
 
 Required artifacts:
 - post-deploy validation checklist
 - rollback procedure or fallback mode
+- reconcile/preflight impact note when cluster-side scheduling, labels, or control-plane behavior changes
 
 ## 4) Product / Stakeholder
 
@@ -108,7 +111,7 @@ Required artifacts:
 ## B) Bug Fix / Incident Mitigation
 - Root cause identified and documented
 - Mitigation validated in runtime
-- Permanent prevention step added (config, test, runbook, or guardrail)
+- Permanent prevention step added (config, test, runbook, guardrail, or baseline/preflight hardening)
 
 ## C) Documentation-only change
 - Technical accuracy validated against current runtime/config
@@ -127,6 +130,7 @@ Use this checklist before merge/release:
 - [ ] Docs updated for changed behavior.
 - [ ] Persona readability verified (beginner/developer/operator as applicable).
 - [ ] Rollback path documented (if runtime-impacting).
+- [ ] For K3s-impacting work, `make -C deploy/k3s reconcile-config` or equivalent baseline check is green.
 - [ ] Changelog updated under `Unreleased`.
 
 ## Minimal Commands (Compose Runtime)

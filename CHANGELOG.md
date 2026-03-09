@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file.
 - Updated `deploy/k3s/apps/montage-ai/deployment.yaml` so `montage-ai-web` is excluded from workstation nodes and constrained to dedicated Intel iGPU capacity via label-based affinity.
 - Removed `deploy/k3s/apps/montage-ai/render-job.yaml` from the default Kustomize resource list so routine app reconciliations no longer trigger a batch GPU render job.
 - Updated `deploy/k3s/CLUSTER_STATE.md` to reflect the post-audit active node inventory, workstation policy, and current hardware/firmware alignment status.
+- Updated `deploy/k3s/core/mcp-servers/mcp-fetch-deployment.yaml`, `deploy/k3s/core/mcp-servers/mcp-router.yaml`, `deploy/k3s/core/mcp-servers/mcp-searxng.yaml`, and `deploy/k3s/core/cognee/cognee-mcp-user-proxy.yaml` so stateless central services are excluded from workstation-labeled nodes by default.
+- Updated `deploy/k3s/Makefile` so `make install-keda` re-applies the same workstation exclusion for the KEDA operator, metrics server, and admission webhooks instead of reintroducing scheduler drift on reinstall.
+- Updated `deploy/k3s/pre-flight-check.sh`, `deploy/k3s/Makefile`, and `deploy/k3s/README.md` so cluster baseline reconciliation is a first-class, repeatable operator path instead of scattered manual repair steps.
+- Updated `docs/6_business/Product_Requirements_Document.md`, `docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md`, `docs/3_reference/Supported_Runtimes.md`, and `docs/5_development/Project_Definition_of_Done.md` so strategic, persona-specific, and operator-facing documentation all treat the baseline-reconcile path as the canonical K3s operating contract.
+
+### Added
+
+- Added `docs/operations/Workstation_PVC_Migration_Plan.md` as the canonical follow-up for moving Grafana, Prometheus, and Cognee state off `local-path` volumes currently pinned to `codeai-worker-amd64`.
+- Added `scripts/ops/reconcile_cluster_baseline.sh` and label drift verification mode in `scripts/ops/apply_node_labels_from_config.sh` to make node labels, KEDA baseline, and workstation-placement guards checkable and idempotent.
 
 ### Fixed
 

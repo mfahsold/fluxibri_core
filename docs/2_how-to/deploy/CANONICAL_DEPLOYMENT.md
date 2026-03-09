@@ -30,6 +30,23 @@ fluxibri deployment deploy <service-name> --apply
 fluxibri deployment undeploy <service-name>
 ```
 
+### Cluster Baseline First
+
+Before broader K3s deploy or bootstrap operations, reconcile the cluster baseline through the canonical operator path:
+
+```bash
+make -C deploy/k3s reconcile-config
+```
+
+This path is intentionally idempotent and now acts as the baseline guardrail for:
+
+- node label drift correction from `deploy/k3s/config-global.yaml`
+- KEDA control-plane reconciliation
+- workstation exclusion checks for stateless central services
+- preflight validation before broader rollout steps
+
+If this command stops early, fix the reported baseline issue first instead of continuing with partial manual repairs.
+
 ### Examples
 
 ```bash
@@ -53,6 +70,18 @@ The CLI automatically finds the local cluster registry by querying the Kubernete
 
 - **Internal (Pods):** `registry.url` from `deploy/k3s/config-global.yaml`
 - **External (Builds):** `<any-node-ip>:<registry-nodeport>`
+
+### 1a. Preflight Gates
+
+`deploy/k3s/pre-flight-check.sh` is the canonical preflight entrypoint for cluster-side operations.
+
+It now fails fast on:
+
+- unresolved placeholders in `deploy/k3s/config-global.yaml`
+- node label drift versus config
+- missing KEDA control-plane deployments when the `keda` namespace exists
+
+This is deliberate: a blocked preflight means the cluster baseline is not reproducible enough yet.
 
 ### 2. Multi-Arch Build Pipeline
 

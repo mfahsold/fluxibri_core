@@ -37,6 +37,7 @@ The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
 - The dedicated AMD64 servers (`codeai-fluxibriserver`, `codeai-esprimo-q958`) are the preferred landing zone for persistent infrastructure workloads.
 - `codeai-worker-amd64` and `codeai-thinkpad-t14s-gen-6` are active user workstations and should only host explicitly intended workstation-safe workloads.
 - Monitoring (`grafana`, `prometheus`) and the current Cognee PVC are still pinned to `codeai-worker-amd64` via existing `local-path` volumes. This remains the main follow-up migration item.
+- The canonical migration path for those remaining node-bound claims is documented in `docs/operations/Workstation_PVC_Migration_Plan.md`.
 
 ## LLM Inference Fleet (llama.box)
 
@@ -108,6 +109,7 @@ The interactive workstation nodes are treated as opt-in compute, not as the defa
 - `codeai-thinkpad-t14s-gen-6` runs the specialized **Qualcomm Adreno Worker** (`llama-box-worker-qualcomm`) and keeps standard CPU workers off the device.
 - `codeai-worker-amd64` remains available for Intel iGPU-specific work, but should no longer attract general interactive web or monitoring workloads by default.
 - `montage-ai-web` is now constrained to **non-workstation Intel iGPU nodes** via the `fluxibri.ai/workstation` exclusion label and `fluxibri.ai/gpu-type=intel-igpu` affinity.
+- `mcp-fetch`, `mcp-router`, `mcp-searxng`, and `cognee-mcp-user-proxy` are now also treated as non-workstation stateless infra and should not land on workstation-labeled nodes after reconciliation.
 - The standalone `render-job.yaml` was removed from the default `montage-ai` Kustomize path so routine app reconciliations no longer consume the only ROCm GPU with an ad-hoc batch job.
 
 ## Benchmarks (2026-02-03 - SOTA)

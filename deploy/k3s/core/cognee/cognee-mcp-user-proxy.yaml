@@ -449,6 +449,13 @@ spec:
       labels:
         app: cognee-mcp-user-proxy
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: fluxibri.ai/workstation
+                operator: DoesNotExist
       containers:
       - name: proxy
         image: python:3.11-slim

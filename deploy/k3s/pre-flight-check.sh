@@ -16,6 +16,8 @@ echo "[preflight] checking required binaries"
 require_bin kubectl
 require_bin make
 require_bin rg
+require_bin jq
+require_bin curl
 
 if ! kubectl kustomize "${ROOT}/deploy/k3s/apps/open-webui" >/dev/null 2>&1; then
   echo "[preflight] warning: kubectl kustomize rendering failed for sample app" >&2
@@ -36,6 +38,18 @@ fi
 echo "[preflight] checking cluster connectivity"
 kubectl cluster-info >/dev/null
 kubectl get nodes -o custom-columns=NAME:.metadata.name,ARCH:.status.nodeInfo.architecture,READY:.status.conditions[-1].status
+
+if [[ -x "${ROOT}/scripts/ops/apply_node_labels_from_config.sh" ]]; then
+  echo "[preflight] checking node label drift"
+  bash "${ROOT}/scripts/ops/apply_node_labels_from_config.sh" --config "${CONFIG_FILE}" --check >/dev/null
+fi
+
+if kubectl get ns keda >/dev/null 2>&1; then
+  echo "[preflight] checking KEDA control plane presence"
+  kubectl -n keda get deploy keda-operator >/dev/null
+  kubectl -n keda get deploy keda-operator-metrics-apiserver >/dev/null
+  kubectl -n keda get deploy keda-admission-webhooks >/dev/null
+fi
 
 if [[ -n "${SERVICE}" ]]; then
   echo "[preflight] checking manifests for service: ${SERVICE}"

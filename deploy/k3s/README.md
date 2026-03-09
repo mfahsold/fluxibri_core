@@ -25,6 +25,9 @@ make status
 # Bootstrap cluster (labels + GPU setup)
 make bootstrap
 
+# Reconcile the live cluster baseline idempotently
+make reconcile-config
+
 # Deploy everything
 make deploy-all
 
@@ -38,6 +41,7 @@ make validate
 - **Kustomize-first:** Prefer `kubectl apply -k ...` for every component to keep applies idempotent on mixed arm64/amd64 nodes.
 - **DRY MCP stack:** Use `deploy/k3s/core/mcp-servers/kustomization.yaml` (legacy MCP YAMLs are archived in `core/mcp-servers/archive/`).
 - **Node labels:** `make labels` reads from `config-global.yaml` via `scripts/ops/apply_node_labels_from_config.sh` to stay hardware-agnostic.
+- **Baseline reconcile:** `make reconcile-config` is the canonical idempotent path for label drift correction, KEDA baseline reconciliation, and workstation-placement checks.
 - **Validate before apply:** `kubectl apply -k <path> --dry-run=client` + `make validate` to catch drift.
 - **Archive instead of delete:** Move old manifests to `archive/` to avoid accidental apply while preserving history.
 

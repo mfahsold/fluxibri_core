@@ -11,6 +11,7 @@ updated: 2026-03-09
 - Local rollout completed via Docker Compose (`ui` + `cognee` profiles) with all core services running.
 - Dependency modernization completed for active Go/Python components (including `mcp-go v0.45.0`, updated ML/runtime stack).
 - Business and technical docs synchronized with implementation state to keep planning and execution aligned.
+- K3s operations now use one canonical baseline-reconcile path before wider rollout or troubleshooting.
 
 **Product:** Fluxibri - A sovereign, distributed, energy-aware AI infrastructure platform for organizations that demand data control, sustainability, and independence from US cloud providers.
 
@@ -23,6 +24,13 @@ updated: 2026-03-09
 3. **Simplicity:** "Git clone to inference" in <15 minutes for local mode, cluster deployment via unified CLI.
 4. **Efficiency:** Shared, cluster-wide model cache; Anti-Addition-Bias design principle (minimal defaults, explicit opt-in for heavy services).
 5. **Flexibility:** Dual-runtime support - K3s cluster (primary) for production, Docker Compose (lean baseline) for development.
+
+**Platform Policy Clarification:**
+
+- Cluster configuration remains centralized in `deploy/k3s/config-global.yaml`.
+- K3s changes are expected to pass a canonical preflight and baseline-reconcile path before broader rollout work.
+- Stateless central services and KEDA control-plane components are intentionally kept off workstation nodes unless explicitly documented otherwise.
+- Drift in labels, placement, and baseline control-plane behavior is treated as platform debt to eliminate, not background noise to accept.
 
 ## 2. Problem Statement & Market Context
 
@@ -103,7 +111,7 @@ The project needs a clear stop line for the current product surface:
 
 - **Enduser:** can upload, parse, ingest, ask, compare, and recall. They should not need to understand Cognee internals or operate a separate graph workbench.
 - **Developer:** gets one canonical ingestion and memory path instead of parallel RAG experiments.
-- **Operator:** monitors one document-to-memory pipeline with clear health and status signals.
+- **Operator:** monitors one document-to-memory pipeline with clear health and status signals, and now also gets one canonical baseline-reconcile path before rollout work.
 
 Explicit stop for the current phase:
 
@@ -141,6 +149,7 @@ Explicit stop for the current phase:
 
 - [x] **TUI Management:** Terminal-based dashboard for stack control and basic monitoring.
 - [x] **Prometheus/Grafana:** Pre-configured dashboards for llama.cpp, Cluster Hardware, and basic pgvector metrics.
+- [x] **Canonical Cluster Baseline Reconcile:** Operators have one idempotent entrypoint (`make -C deploy/k3s reconcile-config`) that validates preconditions, detects drift, and reapplies baseline scheduling/control-plane expectations.
 - [ ] **Distributed Tracing:** OpenTelemetry integration to trace a request from CLI/Open WebUI → Gateway → Embedder → Vector DB → LLM.
 
 ## 5. Roadmap
@@ -164,6 +173,7 @@ Explicit stop for the current phase:
 - [x] **Cluster Hardening:** Cleanup of duplicate DaemonSets, stuck services, stale namespaces; 0 problem pods.
 - [x] **LiteLLM Unified Proxy:** Stable 10-model configuration with validated config schema and health checks.
 - [x] **Component Update Cycle (Mar 2026):** Active requirement files and runtime dependencies upgraded to latest stable versions; local rollout validated.
+- [x] **Baseline Reconcile Path:** Canonical preflight + baseline reconciliation introduced for labels, KEDA placement, and stateless core service placement.
 - [ ] **Resilient Mesh:** Netbird integration for peer-to-peer RPC reliability (replacing standard K3s networking where needed).
 - [ ] **GitOps:** Tekton pipelines for automated multi-arch builds.
 
