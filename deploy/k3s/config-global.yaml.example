@@ -46,12 +46,12 @@ cluster:
     - name: "control-plane"
       ip: "<CONTROL_PLANE_IP>"
       arch: "arm64"  # or "amd64"
-      user: "<SSH_USER>"
+      user: "<CONTROL_PLANE_SSH_USER>"
       role: "control-plane"
     - name: "gpu-worker-1"
       ip: "<WORKER_1_IP>"
       arch: "amd64"
-      user: "<SSH_USER>"
+      user: "<GPU_WORKER_SSH_USER>"
       gpu: "nvidia"  # or "amd-rocm", "qualcomm-adreno"
       role: "worker"
     # Add more nodes as needed
@@ -86,11 +86,11 @@ cluster:
 # - Prefer updating your real `deploy/k3s/config-global.yaml`; this example shows
 #   the recommended values for the two developer laptops + control-plane.
 maintenance:
-  shutdown:
-    # Nodes listed here will be kept online (in addition to any control-plane nodes)
-    shutdown_whitelist:
-      - "cpu-worker-1"
-      - "laptop-worker"
+    shutdown:
+      # Nodes listed here will be kept online (in addition to any control-plane nodes)
+      shutdown_whitelist:
+      - "dev-workstation-1"
+      - "dev-workstation-2"
 
 # =============================================================================
 # Storage Configuration (DRY - centralized PVC settings)

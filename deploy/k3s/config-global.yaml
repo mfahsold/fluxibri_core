@@ -127,8 +127,8 @@ maintenance:
   shutdown:
     # Nodes listed here will be kept online (in addition to any control-plane nodes)
     shutdown_whitelist:
-      - "cpu-worker"
-      - "laptop-worker"
+      - "codeai-worker-amd64"
+      - "codeai-thinkpad-t14s-gen-6"
 
 # =============================================================================
 # Storage Configuration (DRY - centralized PVC settings)

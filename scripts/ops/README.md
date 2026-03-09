@@ -7,13 +7,19 @@ updated: 2026-01-20
 
 This folder contains operational scripts for cluster management.
 
+## Canonical Baseline
+
+- `scripts/ops/reconcile_cluster_baseline.sh` is the canonical idempotent operator path behind `make -C deploy/k3s reconcile-config`.
+- Node SSH access should be resolved from `deploy/k3s/config-global.yaml` via `scripts/ops/lib/node_ssh.sh`, not by reintroducing hardcoded per-script usernames.
+
 ## Available Scripts
 
 | Script | Purpose |
 |--------|---------|
 | `cluster-doctor.sh` | Diagnose cluster health issues |
-| `push-registries.sh` | Push registry config to all nodes |
-| `push-registry-config.sh` | Push single registry config |
+| `reconcile_cluster_baseline.sh` | Canonical cluster baseline reconcile and drift check |
+| `push-registry-config.sh` | Align registry `hosts.toml` config on all nodes |
+| `safe-cluster-shutdown.sh` | Dry-run-first cluster shutdown planning and execution |
 | `copy-secret-to-namespaces.sh` | Copy secrets across namespaces |
 | `deploy-energy-manager.sh` | Deploy energy management components |
 | `fix-nftables-dnat.sh` | Fix NFTables DNAT rules |

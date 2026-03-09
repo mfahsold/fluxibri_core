@@ -20,6 +20,13 @@ All notable changes to this project will be documented in this file.
 - Updated `scripts/ops/push-registry-config.sh` so registry config distribution resolves SSH users via `deploy/k3s/config-global.yaml` when present, falls back sanely to the local user, and no longer depends on a hard `<user>` sentinel.
 - Made registry `hosts.toml` writes drift-aware and idempotent by removing timestamp churn and skipping rewrites when the desired content already matches.
 - Updated `scripts/ops/reconcile_cluster_baseline.sh` so the canonical baseline path no longer skips registry distribution solely because `SSH_USER` is unset.
+- Corrected the documented Jetson SSH user in `deploy/k3s/config-global.yaml` to `codeaijetson`, bringing the single source of truth back in line with the live cluster.
+
+### Changed
+
+- Added `scripts/ops/lib/node_ssh.sh` as the shared node-aware SSH resolution layer for operational scripts.
+- Updated `scripts/ops/safe-cluster-shutdown.sh` and `deploy/k3s/core/networking/dns-resilience/deploy-dns-resilience.sh` to consume config-driven node/user resolution instead of per-script SSH user assumptions.
+- Updated `deploy/k3s/CLUSTER_STATE.md`, `docs/2_how-to/ops/cluster-shutdown.md`, `scripts/ops/README.md`, and `deploy/k3s/config-global.yaml.example` so project status and operations docs match the hardened baseline contract and current node inventory.
 
 ## [2026-03-09] - Node Harmonization and Workstation Isolation
 

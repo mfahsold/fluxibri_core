@@ -2,6 +2,13 @@
 
 This file documents the current configuration of the Fluxibri K3s cluster as of 2026-03-09.
 
+## Current Operator Status
+
+- Canonical baseline path: `make -C deploy/k3s reconcile-config`
+- Baseline verification: green on 2026-03-09 after registry distribution hardening and node-aware SSH reconciliation
+- Registry distribution: `scripts/ops/push-registry-config.sh --check` => `7 OK, 0 failed`
+- Cluster health gate: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded` => `No resources found`
+
 ## Cluster Topology
 
 The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
@@ -38,6 +45,7 @@ The cluster follows a **Balanced Workstation / Inference Mesh** architecture.
 - `codeai-worker-amd64` and `codeai-thinkpad-t14s-gen-6` are active user workstations and should only host explicitly intended workstation-safe workloads.
 - Monitoring (`grafana`, `prometheus`) and the current Cognee PVC are still pinned to `codeai-worker-amd64` via existing `local-path` volumes. This remains the main follow-up migration item.
 - The canonical migration path for those remaining node-bound claims is documented in `docs/operations/Workstation_PVC_Migration_Plan.md`.
+- Operational SSH consumers now resolve per-node access from `deploy/k3s/config-global.yaml`; the Jetson exception is represented explicitly as `codeaijetson`.
 
 ## LLM Inference Fleet (llama.box)
 
@@ -128,4 +136,4 @@ The interactive workstation nodes are treated as opt-in compute, not as the defa
 4. **Cluster Hardening**: ✅ **DONE** - Cleanup of stale DaemonSets, stuck services, and dead namespaces.
 5. **Zero-Trust Hardening**: ⏳ Pending - Restrict inter-namespace traffic.
 6. **Mesh Resilience**: ⏳ Pending - netbird integration for distributed RPC reliability.
-7. **Full GitOps**: 🔄 In Progress - Moving towards Tekton-driven reconciliation.
+7. **Full GitOps**: 🔄 In Progress - Moving toward repo-native and cluster-native reconciliation without GitHub Actions.

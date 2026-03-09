@@ -1,7 +1,7 @@
 ---
 title: "Cluster shutdown (ops) — safe, SSH-based, dry-run first"
 summary: "Runbook and automation for safely powering off the Fluxibri cluster via SSH (dry-run first)."
-updated: 2026-01-22
+updated: 2026-03-09
 ---
 
 ## Purpose
@@ -30,7 +30,7 @@ This document describes the supported, safe, SSH-based cluster shutdown workflow
 
    CONFIRM=true DRY_RUN=false make shutdown-cluster-exec
 
-> Note: The automation will attempt SSH poweroff using the `user` listed in `deploy/k3s/config-global.yaml` or the `SSH_USER` env var. To avoid remote poweroff and only perform Kubernetes drains, set `NO_SSH=true`.
+> Note: The automation resolves node SSH targets from `deploy/k3s/config-global.yaml` first and only uses `SSH_USER` as a global override. To avoid remote poweroff and only perform Kubernetes drains, set `NO_SSH=true`.
 
 ## Example: dry-run then manual execution
 
@@ -51,8 +51,9 @@ This document describes the supported, safe, SSH-based cluster shutdown workflow
 
 ## Implementation notes (ops)
 
-- Script: `scripts/ops/safe-cluster-shutdown.sh` — conservative defaults, config-driven whitelist.
+- Script: `scripts/ops/safe-cluster-shutdown.sh` — conservative defaults, config-driven whitelist, node-aware SSH resolution.
 - Config: `deploy/k3s/config-global.yaml` — add node `name`/`ip`/`user` entries; control-plane nodes are kept online by default.
+- Shared resolver: `scripts/ops/lib/node_ssh.sh` — canonical SSH target lookup for operational scripts.
 - Dry-run output: JSON plan saved to `/tmp/safe-cluster-shutdown-logs/shutdown-plan-<timestamp>.json`.
 - Testability: `make check-shutdown-script` performs a shellcheck + dry-run smoke test.
 
@@ -73,8 +74,8 @@ Add the nodes that should remain online to `deploy/k3s/config-global.yaml` under
 maintenance:
   shutdown:
     shutdown_whitelist:
-      - "cpu-worker-1"
-      - "laptop-worker"
+      - "codeai-worker-amd64"
+      - "codeai-thinkpad-t14s-gen-6"
 ```
 
 When present the automation will always keep the listed nodes online (in addition to any `control-plane` nodes declared under `cluster.nodes`). This is the recommended DRY place to specify the two developer laptops + the control plane.
@@ -99,7 +100,7 @@ If your hardware supports Wake-on-LAN, you can add MAC addresses to an ops helpe
 
 ## Security
 
-- The script uses SSH in `BatchMode` and `ConnectTimeout` for non-interactive runs; ensure key-based auth is provisioned for the `SSH_USER`.
+- The script uses SSH in `BatchMode` and `ConnectTimeout` for non-interactive runs; ensure key-based auth is provisioned for the per-node `user` entries in `deploy/k3s/config-global.yaml` or for the `SSH_USER` override.
 - Do not commit private keys to the repository.
 
 ## FAQ

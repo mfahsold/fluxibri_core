@@ -28,6 +28,7 @@ NC='\033[0m'
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CONFIG_GLOBAL_LIB="${SCRIPT_DIR}/lib/config_global.sh"
+NODE_SSH_LIB="${SCRIPT_DIR}/lib/node_ssh.sh"
 
 SSH_USER="${SSH_USER:-}"
 REGISTRY_NODEPORT="${REGISTRY_NODEPORT:-30500}"
@@ -44,6 +45,11 @@ if [[ -f "$CONFIG_GLOBAL_LIB" ]]; then
     source "$CONFIG_GLOBAL_LIB"
 fi
 
+if [[ -f "$NODE_SSH_LIB" ]]; then
+    # shellcheck source=/dev/null
+    source "$NODE_SSH_LIB"
+fi
+
 detect_cluster_ip() {
     kubectl get svc registry -n registry -o jsonpath='{.spec.clusterIP}' 2>/dev/null || echo ""
 }
@@ -56,56 +62,6 @@ get_control_plane_ip() {
     kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || \
     kubectl get nodes -l node-role.kubernetes.io/master -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || \
     echo ""
-}
-
-config_node_lines() {
-    if ! declare -F config_global_nodes_full >/dev/null 2>&1; then
-        return 0
-    fi
-    config_global_nodes_full 2>/dev/null || true
-}
-
-lookup_config_user() {
-    local node_name="$1"
-    local node_ip="$2"
-    local line name ip _arch _role _gpu_type _ssd_type user
-
-    while IFS= read -r line; do
-        [[ -z "$line" ]] && continue
-        IFS='|' read -r name ip _arch _role _gpu_type _ssd_type user <<< "$line"
-        if [[ "$name" == "$node_name" && -n "$user" ]]; then
-            printf '%s\n' "$user"
-            return 0
-        fi
-    done < <(config_node_lines)
-
-    while IFS= read -r line; do
-        [[ -z "$line" ]] && continue
-        IFS='|' read -r name ip _arch _role _gpu_type _ssd_type user <<< "$line"
-        if [[ "$ip" == "$node_ip" && -n "$user" ]]; then
-            printf '%s\n' "$user"
-            return 0
-        fi
-    done < <(config_node_lines)
-}
-
-resolve_ssh_user() {
-    local node_name="$1"
-    local node_ip="$2"
-    local config_user=""
-
-    if [[ -n "$SSH_USER" ]]; then
-        printf '%s\n' "$SSH_USER"
-        return 0
-    fi
-
-    config_user="$(lookup_config_user "$node_name" "$node_ip")"
-    if [[ -n "$config_user" ]]; then
-        printf '%s\n' "$config_user"
-        return 0
-    fi
-
-    printf '%s\n' "$DEFAULT_SSH_USER"
 }
 
 resolve_target_node() {
@@ -144,9 +100,10 @@ deploy_to_node() {
     local registry_endpoint="$3"
     local dry_run="${4:-false}"
     local registry_dir="$registry_endpoint"
-    local ssh_user desired_content
+    local ssh_user desired_content ssh_target
 
-    ssh_user="$(resolve_ssh_user "$node_name" "$node_ip")"
+    ssh_user="$(node_ssh_user "$node_name")"
+    ssh_target="$(node_ssh_target "$node_name")"
     desired_content="$(generate_hosts_toml "$registry_endpoint")"
 
     echo -e "${CYAN}Deploying to ${node_name} (${node_ip}) as ${ssh_user}...${NC}"
@@ -159,7 +116,7 @@ deploy_to_node() {
         return 0
     fi
 
-    if ssh "${SSH_OPTS[@]}" "${ssh_user}@${node_ip}" "
+    if ssh "${SSH_OPTS[@]}" "$ssh_target" "
         set -euo pipefail
         target_dir='/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_dir}'
         target_file=\"\${target_dir}/hosts.toml\"
@@ -187,15 +144,16 @@ check_node_config() {
     local node_name="$1"
     local node_ip="$2"
     local registry_endpoint="$3"
-    local ssh_user expected actual
+    local ssh_user expected actual ssh_target
     local tmp_output tmp_error status
 
-    ssh_user="$(resolve_ssh_user "$node_name" "$node_ip")"
+    ssh_user="$(node_ssh_user "$node_name")"
+    ssh_target="$(node_ssh_target "$node_name")"
     expected="$(generate_hosts_toml "$registry_endpoint")"
     tmp_output="$(mktemp)"
     tmp_error="$(mktemp)"
 
-    if ssh "${SSH_OPTS[@]}" "${ssh_user}@${node_ip}" \
+    if ssh "${SSH_OPTS[@]}" "$ssh_target" \
         "sudo cat '/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_endpoint}/hosts.toml' 2>/dev/null" \
         >"$tmp_output" 2>"$tmp_error"; then
         actual="$(cat "$tmp_output")"

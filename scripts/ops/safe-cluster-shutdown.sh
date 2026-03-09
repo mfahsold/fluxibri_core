@@ -11,7 +11,7 @@ set -euo pipefail
 IFS=$'\n\t'
 
 DRY_RUN=${DRY_RUN:-true}
-SSH_USER=${SSH_USER:-<user>}
+SSH_USER=${SSH_USER:-}
 CONFIG_GLOBAL=${CONFIG_GLOBAL:-deploy/k3s/config-global.yaml}
 # Safety: require explicit confirmation to run destructive SSH poweroff
 CONFIRM=${CONFIRM:-false}
@@ -21,6 +21,14 @@ NO_SSH=${NO_SSH:-false}
 SHUTDOWN_WHITELIST=${SHUTDOWN_WHITELIST:-}
 LOGDIR=${LOGDIR:-/tmp/safe-cluster-shutdown-logs}
 mkdir -p "$LOGDIR"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NODE_SSH_LIB="${SCRIPT_DIR}/lib/node_ssh.sh"
+
+if [[ -f "$NODE_SSH_LIB" ]]; then
+  # shellcheck source=/dev/null
+  source "$NODE_SSH_LIB"
+fi
 
 info(){ echo "[INFO] $*"; }
 warn(){ echo "[WARN] $*" >&2; }
@@ -40,12 +48,6 @@ build_whitelist_from_config() {
       # best-effort YAML parse for the explicit key (fallback)
       while IFS= read -r n; do [ -n "$n" ] && wl+=("$n"); done < <(sed -n '/shutdown_whitelist:/,/^[^[:space:]]/p' "$cfg" | sed -n 's/^[[:space:]]*-[[:space:]]*["'\'']\?\([^"'\'']*\).*/\1/p' || true)
     fi
-    # 2) always include control-plane node names
-    if command -v yq >/dev/null 2>&1; then
-      while IFS= read -r n; do wl+=("$n"); done < <(yq e '.cluster.nodes[] | select(.role=="control-plane") .name' "$cfg" 2>/dev/null || true)
-    else
-      while IFS= read -r n; do wl+=("$n"); done < <(sed -n '/nodes:/,/^[^[:space:]]/p' "$cfg" | sed -n 's/^[[:space:]]*name:[[:space:]]*["'\'']\?\([^"'\'']*\).*/\1/p' || true)
-    fi
   fi
 
   # apply SHUTDOWN_WHITELIST env override (comma-separated)
@@ -58,18 +60,16 @@ build_whitelist_from_config() {
   printf "%s\n" "${wl[@]}" | awk '!x[$0]++' || true
 }
 
-# Compute target nodes (use readarray so splitting is robust even with custom IFS)
+# Compute target nodes from the current cluster view.
 readarray -t ALL_NODES < <(kubectl get nodes -o jsonpath='{.items[*].metadata.name}' | tr ' ' '\n')
 # Preferred whitelist: control-plane nodes from config-global.yaml; fallback to env or embedded defaults
 WHITELIST=()
 if [ -f "$CONFIG_GLOBAL" ]; then
   mapfile -t WHITELIST < <(build_whitelist_from_config "$CONFIG_GLOBAL")
 fi
-if [ ${#WHITELIST[@]} -eq 0 ]; then
-  # Backward-compatible fallback (temporary — prefer config-global.yaml)
-  WHITELIST=(control-plane cpu-worker-1 laptop-worker)
-  warn "Using legacy hardcoded whitelist — please add control-plane node names to $CONFIG_GLOBAL to remove hardcoded values."
-fi
+mapfile -t control_plane_nodes < <(node_ssh_control_planes "$CONFIG_GLOBAL")
+WHITELIST+=("${control_plane_nodes[@]}")
+readarray -t WHITELIST < <(printf "%s\n" "${WHITELIST[@]}" | awk 'NF && !seen[$0]++')
 
 TARGET_NODES=()
 for n in "${ALL_NODES[@]}"; do
@@ -125,7 +125,7 @@ emit_plan() {
   "dry_run": $([ "$DRY_RUN" = true ] && echo true || echo false),
   "confirm_required": $([ "$CONFIRM" = true ] && echo false || echo true),
   "ssh_enabled": $([ "$NO_SSH" = true ] && echo false || echo true),
-  "ssh_user": "${SSH_USER}",
+  "ssh_user_override": "${SSH_USER}",
   "whitelist": [ $(printf '%s\n' "${WHITELIST[@]}" | sed 's/.*/"&",/' | tr -d '\n' | sed 's/,$//') ],
   "targets": [ $(printf '%s\n' "${TARGET_NODES[@]}" | sed 's/.*/"&",/' | tr -d '\n' | sed 's/,$//') ],
   "checks": {
@@ -230,7 +230,7 @@ check_cronjobs_recent() {
 ssh_reachability() {
   local n
   for n in "${TARGET_NODES[@]}"; do
-    timeout 3s ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new "${SSH_USER}@${n}" 'echo ok' >/dev/null 2>&1 && echo "$n:reachable" || echo "$n:unreachable"
+    timeout 3s ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new "$(ssh_target_for_node "$n")" 'echo ok' >/dev/null 2>&1 && echo "$n:reachable" || echo "$n:unreachable"
   done
 }
 
@@ -294,11 +294,12 @@ done
 
 # Attempt out-of-band poweroff via SSH for each drained node (idempotent/logged)
 if [ "$DRY_RUN" = false ]; then
-  info "Attempting SSH poweroff for drained nodes (user: $SSH_USER). Failures will be logged to $LOGDIR and do NOT affect cluster state."
+  info "Attempting SSH poweroff for drained nodes using config-aware SSH resolution. Failures will be logged to $LOGDIR and do NOT affect cluster state."
   for n in "${TARGET_NODES[@]}"; do
     logfile="$LOGDIR/poweroff-${n}.log"
     echo "-- $n : attempting ssh poweroff --" > "$logfile"
-    timeout 20s ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new "$SSH_USER@${n}" 'sudo systemctl poweroff' >> "$logfile" 2>&1 || true
+    echo "ssh target: $(ssh_target_for_node "$n")" >> "$logfile"
+    timeout 20s ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new "$(ssh_target_for_node "$n")" 'sudo systemctl poweroff' >> "$logfile" 2>&1 || true
     rc=$?
     echo "ssh exit code: $rc" >> "$logfile"
     # short verification
@@ -321,3 +322,10 @@ info "Final pod status (top):"; kubectl get pods -A -o wide | head -n 40
 info "Script finished. Logs: $LOGDIR"
 
 exit 0
+ssh_target_for_node() {
+  node_ssh_target "$1" "$CONFIG_GLOBAL"
+}
+
+ssh_user_for_node() {
+  node_ssh_user "$1" "$CONFIG_GLOBAL"
+}
