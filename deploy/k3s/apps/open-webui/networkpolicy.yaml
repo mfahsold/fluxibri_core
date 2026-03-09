@@ -68,3 +68,12 @@ spec:
       ports:
         - protocol: TCP
           port: 8888
+
+    # Allow to Cognee MCP proxy for persistent memory integration
+    - to:
+        - podSelector:
+            matchLabels:
+              app: cognee-mcp-user-proxy
+      ports:
+        - protocol: TCP
+          port: 8010

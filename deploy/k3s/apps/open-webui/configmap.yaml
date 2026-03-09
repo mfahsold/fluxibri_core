@@ -4,10 +4,11 @@ metadata:
   name: open-webui-config
   labels:
     app: open-webui
+  namespace: default
 data:
   # Backend connection (LiteLLM)
-  OPENAI_API_BASE_URL: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
-  OPENAI_API_KEY: "sk-fluxibri-local"
+  openai-api-base-url: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+  openai-api-key: "sk-fluxibri-local"
 
   # Authentication
   WEBUI_AUTH: "true"
@@ -25,3 +26,6 @@ data:
 
   # Observability
   DEBUG: "false"
+
+  # Cognee Integration (MCP)
+  MCP_SERVERS: '{"cognee": {"url": "http://cognee-mcp-user-proxy.default.svc.cluster.local:8010/sse"}}'

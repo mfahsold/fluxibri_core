@@ -1,7 +1,7 @@
 ---
 title: "How-To Guides Index"
 summary: "Task-oriented guides for solving specific problems in Fluxibri"
-updated: 2026-03-07
+updated: 2026-03-09
 ---
 
 **Task-oriented** guides to solve specific problems.
@@ -37,6 +37,10 @@ updated: 2026-03-07
 - [Development Guides Index](dev/README.md)
 - [LLM API Usage](dev/LLM_API_USAGE.md)
 - [MCP Servers Integration](dev/MCP_Servers.md)
+
+### Usage
+
+- [Docling + Cognee Enduser Flow](use/Docling_Cognee_Enduser_Flow.md)
 
 ### Setup
 

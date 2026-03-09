@@ -69,15 +69,33 @@ The script looks for services in following canonical locations:
 2. `deploy/k3s/apps/<service>/` (for application deployments)
 3. `deploy/k3s/<service>/` (for infrastructure components)
 
-### 4. Montage-AI Clean Deploy (DEV)
+### 4. Montage-AI Clean Deploy (Contract-Based)
 
 Montage-AI is an external project, but it follows the same canonical flow.
 
-**DO NOT** use `docker push` directly as it defaults to HTTPS and will fail against the local NodePort registry. Use the unified `fluxibri deployment deploy` command which leverages `buildx` and an automated builder configuration (configured to handle the HTTP registry correctly).
+**DO NOT** treat Montage-AI as a manual `kubectl apply` project.
+
+Fluxibri owns the cluster manifests and deploy mechanics.
+The Montage-AI team owns the external application source, image build correctness, runtime knobs, and release tags.
+
+See:
+
+- [Montage AI Deployment Contract](./Montage_AI_Deployment_Contract.md)
+
+**DO NOT** use `docker push` directly as it defaults to HTTPS and will fail against the local NodePort registry. Use the unified `fluxibri deployment deploy` command which leverages `buildx`, an automated builder configuration, an external push registry, and a cluster-internal image reference for manifest application.
 
 ```bash
-# Full deploy for Montage-AI
-fluxibri deployment deploy montage-ai
+# Full deploy for Montage-AI from an external source tree
+fluxibri deployment deploy montage-ai \
+  --source /path/to/montage-ai \
+  --tag git-<sha>
+```
+
+```bash
+# Apply an already built immutable tag without rebuilding
+fluxibri deployment deploy montage-ai \
+  --apply \
+  --tag git-<sha>
 ```
 
 If you must build manually, ensure you use the custom builder:
@@ -89,8 +107,10 @@ docker buildx build --builder insecure-multiarch --push -t "${REGISTRY_HOST}:${R
 
 Overrides (optional):
 
-- `REGISTRY_HOST` / `REGISTRY_PORT` — override registry endpoint
-- `IMAGE_TAG` — override image tag for the deployment
+- `--source` — source directory of the external project
+- `--tag` / `IMAGE_TAG` — immutable image tag for the deployment
+- `--registry` — override the external push registry endpoint
+- `--cluster-registry` — override the cluster-internal manifest registry prefix
 
 ### 5. Data Ingest (Large Media & Datasets)
 

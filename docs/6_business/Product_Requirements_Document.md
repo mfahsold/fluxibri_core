@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed, energy-aware AI infrastructure.
-updated: 2026-03-07
+updated: 2026-03-09
 ---
 
 ## 1. Executive Summary
@@ -30,7 +30,7 @@ updated: 2026-03-07
 **The Self-Hosting Gap:** Building a production-grade AI stack (Kubernetes, Vector DB, Inference, VPN, Observability) requires expert knowledge and weeks of integration.
 **The Energy Crisis:** AI consumption is skyrocketing. Organizations need tools to align compute with green energy availability.
 
-**Fluxibri's Answer:** A pre-integrated, opinionated stack that combines the best Open Source tools (llama.cpp, Headscale, Open Brain via FastMCP & pgvector) into a cohesive platform manageable by a generalist IT admin.
+**Fluxibri's Answer:** A pre-integrated, opinionated stack that combines the best Open Source tools (llama.cpp, Cognee, Docling, LiteLLM, Open WebUI) into a cohesive platform manageable by a generalist IT admin.
 
 ## 3. Core Architecture
 
@@ -58,9 +58,10 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
     *   **Modes:** User-selectable `Eco` (solar/battery preference) vs `Performance` (grid/unbounded) modes.
     *   **Carbon Awareness:** Workload placement bias towards low-carbon windows.
 
-5.  **Multi-Tenant Memory & Storage (Cognee):**
+5.  **Document Intelligence, Memory & Storage (Docling + Cognee):**
+    *   **Docling:** Extracts structure and text from uploaded documents so endusers can ask questions against PDFs and office files instead of raw blobs.
     *   **Cognee:** Battle-proven OSS GraphRAG engine (13k+ GitHub stars, peer-reviewed arXiv:2505.24478) combining vector search + knowledge graphs. Provides enterprise multi-user mode (dataset-level isolation, granular permissions) integrated into Open WebUI via MCP SSE protocol.
-    *   **Graph Visualization:** Interactive knowledge graph UI (cognee-graph-visualizer) for endusers to explore entity relationships.
+    *   **Enduser Surface:** The rounded Phase-1 feature set is upload -> parse -> ingest -> recall -> cross-document Q&A -> source-backed answers. Graph exploration is a useful extension, but not the mandatory product baseline.
     *   **Model Cache:** RWX shared `/models` artifact store (NFS) for "download once, run everywhere" efficiency.
 
 
@@ -86,13 +87,30 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 
 **Requirements:**
 
+- [x] **Docling Ingestion:** Documents are parsed into structured text as the canonical first step of the ingest path.
 - [x] **Cognee GraphRAG:** Vector search + knowledge graph engine with production-grade multi-user mode (v0.5.0+).
 - [x] **Multi-User Isolation:** Dataset-level isolation enforced at database layer via `ENABLE_BACKEND_ACCESS_CONTROL`.
-- [x] **Interactive Graph UI:** cognee-graph-visualizer service provides HTML-based graph exploration for endusers.
 - [x] **Dual-Path MCP:** Direct stdio (high-throughput) + SSE server-side injection (persistent memory).
+- [x] **Rounded Enduser Flow:** Endusers can upload documents, wait for visible ingestion progress, ask questions across multiple files, and reuse remembered context in later chats.
+- [ ] **Interactive Graph UI:** Optional graph exploration for advanced users; not a release blocker for the core enduser experience.
 - [ ] **Contextual Retrieval:** Ingestion pipeline that prepends document context to chunks (Anthropic method) before cognifying.
 - [ ] **Hybrid Search:** Cognee's native hybrid search (GraphRAG + Vector) with configurable reranking.
 - [ ] **Postgres Backend:** Migration from SQLite to Postgres for production-grade performance (Phase 2 Q2 2026).
+
+### 4.2.1 Persona-complete feature boundary
+
+The project needs a clear stop line for the current product surface:
+
+- **Enduser:** can upload, parse, ingest, ask, compare, and recall. They should not need to understand Cognee internals or operate a separate graph workbench.
+- **Developer:** gets one canonical ingestion and memory path instead of parallel RAG experiments.
+- **Operator:** monitors one document-to-memory pipeline with clear health and status signals.
+
+Explicit stop for the current phase:
+
+- no standalone graph-editing product surface
+- no promise of graph-first navigation as primary UX
+- no extra workflow builder around Docling/Cognee
+- no additional feature families until upload -> answer -> recall is stable and documented
 
 ### 4.3 Sovereign Networking (Zero Trust)
 

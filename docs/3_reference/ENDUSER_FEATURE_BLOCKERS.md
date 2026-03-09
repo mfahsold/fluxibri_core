@@ -1,13 +1,17 @@
 ---
 title: "Enduser Feature Blocker List - Was uns im Weg steht"
 summary: "Technische Impedimenta, Priorität, und genaue Fixes für jedes Feature"
-updated: 2026-03-06
+updated: 2026-03-09
 ---
 
 # 🚫 Enduser Feature Blocker List
 
 **Purpose:** Systematisch dokumentieren WAS Features blockt, WIE man sie fixt, und IN WELCHER ORDNUNG  
 **Anti-Addition-Bias Ansatz:** NICHT neue Features addieren, sondern **Blockierungen subtrahieren**
+
+> **Scope-Entscheidung:** Fuer die aktuelle Produktstufe ist das Ziel nicht, jede Cognee-Funktion sichtbar zu machen.
+> Der produktreife Kern ist: Upload -> Docling Parsing -> Cognee Ingest -> quellenbasierte Q&A -> spaetere Erinnerung.
+> Ein separater Knowledge-Graph-Arbeitsplatz bleibt optional und ist **kein** Release-Blocker fuer das Basis-Erlebnis.
 
 ---
 
@@ -557,7 +561,7 @@ docker compose restart open-webui
 # Verify: Can ask questions about PDF content
 ```
 
-### Step 4: Knowledge Graph (1 hour optional)
+### Step 4: Knowledge Graph (1 hour optional, nur fuer Power-User)
 ```bash
 # Add cognee-frontend service to docker-compose.yml
 # See BLOCKER #4 above
@@ -579,7 +583,7 @@ docker compose up -d cognee-frontend
 ✅ [AFTER FIX] Search the web in chat
 ✅ [AFTER FIX] Have system remember them
 ✅ [AFTER FIX] Upload & ask questions about documents
-✅ [AFTER FIX] See knowledge graph visualization
+⚪ [OPTIONAL] See knowledge graph visualization
 ```
 
 ### Each Feature Should:
@@ -590,11 +594,32 @@ docker compose up -d cognee-frontend
 ✅ Have clear error messages if broken
 ```
 
+### Intentional Stop Line
+
+Fuer die aktuelle Phase stoppen wir sinnvoll nach:
+
+```
+1. Datei kommt an
+2. Docling extrahiert verstaendlichen Inhalt
+3. Cognee kann daraus Wissen ablegen und wiederfinden
+4. Enduser bekommt im Chat eine brauchbare, quellenbasierte Antwort
+5. Memory funktioniert ueber Chat-Grenzen hinweg
+```
+
+Nicht Teil des Pflichtumfangs:
+
+```
+- graph-first Bedienkonzept
+- separater Wissenseditor
+- zusaetzliche Spezial-UIs fuer Parsing, Chunking oder Entity-Tuning
+- neue Feature-Familien, bevor der Kernpfad stabil ist
+```
+
 ---
 
 ## 📚 Related Files
 - `deploy/compose/docker-compose.yml` (main config)
-- `docs/1_tutorials/Enduser_Feature_Map.md` (user guide)
+- `docs/1_tutorials/UI_Feature_Guide.md` (user guide)
 - `docs/4_explanation/Cognee_Integration_Strategy.md` (architecture)
 - `integrations/applications/open-webui/README.md` (setup guide)
 
@@ -619,5 +644,5 @@ docker compose up -d
 
 ---
 
-**Last Updated:** 2026-03-06  
+**Last Updated:** 2026-03-09  
 **Status:** All blockers identified, fixes ready to implement

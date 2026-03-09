@@ -14,14 +14,16 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+      maxSurge: 0
+      maxUnavailable: 1
   template:
     metadata:
       labels:
         app: open-webui
     spec:
       serviceAccountName: open-webui
+      securityContext:
+        fsGroup: 1000
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -78,7 +80,10 @@ spec:
               name: open-webui-config
               key: openai-api-base-url
         - name: OPENAI_API_KEY
-          value: "sk-no-key-required"
+          valueFrom:
+            configMapKeyRef:
+              name: open-webui-config
+              key: openai-api-key
         - name: WEBUI_AUTH
           value: "true"
         - name: WEBUI_SECRET_KEY
@@ -91,17 +96,20 @@ spec:
           value: "true"
         - name: RAG_WEB_SEARCH_ENGINE
           value: "searxng"
+        - name: MCP_SERVERS
+          valueFrom:
+            configMapKeyRef:
+              name: open-webui-config
+              key: MCP_SERVERS
         volumeMounts:
         - name: data
           mountPath: /app/backend/data
         - name: custom-ux
           mountPath: /app/backend/open_webui/static/loader.js
           subPath: open-webui-custom.js
-          readOnly: true
         - name: custom-ux
           mountPath: /app/backend/open_webui/static/custom.css
           subPath: open-webui-custom.css
-          readOnly: true
       volumes:
       - name: data
         persistentVolumeClaim:

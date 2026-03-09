@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core — keep this in root"
-updated: 2026-03-07
+updated: 2026-03-09
 ---
 
 # Changelog
@@ -13,6 +13,44 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-09] - Enduser Scope Boundary for Cognee and Docling
+
+### Changed
+
+- Clarified the product-facing enduser scope for the Docling -> Cognee pipeline in `docs/6_business/Product_Requirements_Document.md`, including an explicit stop line for the current phase.
+- Updated `docs/1_tutorials/UI_Feature_Guide.md` so the enduser story is centered on upload, parsing, memory, and source-backed Q&A instead of a graph-first UX.
+- Updated `docs/3_reference/ENDUSER_FEATURE_BLOCKERS.md` so knowledge-graph visualization is treated as optional power-user functionality rather than a mandatory blocker for the rounded base experience.
+- Added canonical follow-up docs under `docs/2_how-to/use/Docling_Cognee_Enduser_Flow.md` and `docs/4_explanation/Docling_Cognee_Product_Boundary.md`, plus index links, so the new scope has stable task-oriented and explanation-oriented entrypoints.
+
+## [2026-03-09] - Montage AI Rollout Research and Gap Analysis
+
+### Added
+
+- Added `docs/5_development/Montage_AI_Rollout_Gap_Analysis_2026-03-09.md` to consolidate open issue triage, external best practices, and a persona-based execution path for GitHub issue `#3354`.
+- Added `docs/2_how-to/deploy/Montage_AI_Deployment_Contract.md` plus stable reference entrypoints under `docs/cluster-deploy.md`, `docs/operations/preview-slo.md`, `docs/operations/rollback.md`, and `deploy/k3s/pre-flight-check.sh` so cross-team handover issues can point to real canonical artifacts.
+
+### Changed
+
+- Refactored `fluxibri deployment deploy` so external projects like Montage AI can be built from an explicit `--source` directory and applied with an immutable `--tag` instead of relying on mutable-only manifest defaults.
+- Updated the canonical deployment guide to position Montage AI as a contract-driven external delivery path, not a manual cluster rollout.
+
+## [2026-03-09] - K3s Integration Hygiene (Open WebUI, Cognee, OpenManus)
+
+### Fixed
+
+- Corrected `deploy/k3s/apps/kustomization.yaml` so the all-in-one app overlay no longer drops most resources due to duplicate YAML keys.
+- Fixed `deploy/k3s/apps/open-webui/deployment.yaml` by moving `fsGroup` to pod-level security context and sourcing `OPENAI_API_KEY` from the canonical config map.
+- Updated `deploy/k3s/core/cognee/cognee-mcp.yaml` to use `Recreate` rollout strategy for its single-replica `ReadWriteOnce` PVC workload, avoiding stuck rollouts with parallel ReplicaSets.
+- Updated `deploy/k3s/core/cognee/cognee-mcp-user-proxy.yaml` and `deploy/k3s/apps/openmanus/openmanus-deploy.yaml` to use `Recreate` rollout strategy for single-instance workloads that otherwise deadlock on stale pods or host port reuse.
+- Added the missing Cognee network policy and wired `MCP_SERVERS` into the `open-webui` deployment so the documented Open WebUI ↔ Cognee integration is actually active in K3s.
+
+### Changed
+
+- Removed the hard exclusion of `codeai-worker-amd64` from Cognee scheduling now that the PVC is bound there and the node is no longer under `DiskPressure`.
+- Integrated `openmanus` into the optional Kustomize app stack and added a dedicated `deploy/k3s/apps/openmanus/kustomization.yaml`.
+- Replaced `openmanus` hostname pinning with label-based placement (`fluxibri.ai/gpu-type=axera-npu`) and moved image selection to the Kustomize image transformer.
+- Adjusted `open-webui` rolling update settings to replace replicas sequentially instead of surging an unschedulable extra pod against a node-bound PVC.
+
 ## [2026-03-07] - Local Inference Model Optimization (3B Upgrade)
 
 ### Upgraded

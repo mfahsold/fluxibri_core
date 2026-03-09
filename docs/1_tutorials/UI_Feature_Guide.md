@@ -1,10 +1,14 @@
 ---
 title: "UI Feature Guide - Fluxibri AI für Enduser"
 summary: "Schritt-für-Schritt Anleitung: Wie du alle Features in der Benutzeroberfläche findest und nutzt"
-updated: 2026-03-07
+updated: 2026-03-09
 ---
 
 # 🎨 Fluxibri AI - Feature Guide für Enduser
+
+> **Produktgrenze für heute:** Das runde Enduser-Erlebnis ist
+> **Dokument hochladen -> Docling extrahiert -> Cognee speichert Wissen -> Fragen stellen -> Antworten mit Quellen -> späteres Wiedererinnern**.
+> Alles darüber hinaus, vor allem ein eigener Graph-Arbeitsplatz, ist aktuell Zusatznutzen und nicht der primäre Bedienpfad.
 
 **Direkter Zugang:** http://localhost:3000
 
@@ -76,7 +80,7 @@ Aktuell verfügbar:
 3. **Beobachte den Fortschritt** - unten rechts erscheint ein Toast mit dem Status:
     - 🔍 **Text extrahieren (OCR)**: Docling analysiert das Layout und den Text.
     - 📥 **In Wissens-Speicher laden**: Die Daten werden für die Suche vorbereitet.
-    - 🧠 **Zusammenhänge analysieren (Graph)**: Cognee verknüpft das Wissen im Knowledge Graph.
+    - 🧠 **Wissen strukturieren**: Cognee verknuepft Inhalte so, dass spaetere Fragen und Memory besser funktionieren.
 4. **Stelle deine Frage:** Sobald der grüne Haken erscheint, ist das Wissen "eingebrannt".
 
 **Interaktive Tour:**
@@ -175,7 +179,7 @@ Du kannst **mehrere PDFs gleichzeitig** hochladen und **vergleichende Fragen** s
 
 ---
 
-### 🧩 **Feature 5: Native AI Tools (z.B. Wissens-Graph)**
+### 🧩 **Feature 5: Native AI Tools (optional, z.B. Wissens-Graph)**
 
 Das System verfügt über unsichtbare Werkzeuge ("Tools"), auf die die KI bei Bedarf zugreifen kann. **Du musst dafür keine Schalter umlegen oder Menüs bedienen!**
 
@@ -183,7 +187,7 @@ Das System verfügt über unsichtbare Werkzeuge ("Tools"), auf die die KI bei Be
 1. Du stellst eine Frage im Chat, z.B.: *"Zeige mir meinen aktuellen Wissens-Graphen"* oder *"Analysiere die Zusammenhänge zu Thema X"*.
 2. Die KI (das LLM) erkennt selbstständig anhand deiner Formulierung, dass sie ein Werkzeug benötigt.
 3. Die KI führt im Hintergrund das Tool (z.B. das `cognee_visualization_tool`) aus.
-4. **Das Ergebnis:** Du erhältst direkt oben im Chat-Verlauf keinen simplen Text, sondern dynamische Elemente (z.B. eine eingerahmte Box mit einem Link zum interaktiven Knowledge Graph oder eine Datentabelle).
+4. **Das Ergebnis:** Du erhaeltst direkt oben im Chat-Verlauf keinen simplen Text, sondern bei Bedarf dynamische Elemente, z.B. strukturierte Hinweise, Datentabellen oder einen Link auf eine weiterfuehrende Ansicht.
 
 **Warum ist das so gut?**
 Es gibt keine Buttons, die du erst umständlich in der Oberfläche suchen musst. Das Chat-Fenster selbst wandelt sich dank der nativen Tools in ein dynamisches Dashboard, genau in dem Moment, wo du danach fragst.
@@ -254,9 +258,21 @@ Die Seite "Modelle" zeigt nur **Workspace-Modelle** (custom Modelfiles, die du s
 2. **Dokumente** Tab
 3. Hier siehst du alle hochgeladenen PDFs
 
-**Option 3: Knowledge Graph (geplant)**
-- Visuelles Graph-Interface
-- Noch nicht deployed (siehe Blocker #4)
+**Option 3: Knowledge Graph (optional)**
+- Ein visuelles Graph-Interface kann spaeter fuer Power-User sinnvoll sein.
+- Fuer die normale Nutzung ist es **nicht noetig**: Fragen, Quellen und Memory laufen direkt im Chat.
+- Wenn das Interface nicht verfuegbar ist, fehlt dir kein Kernfeature.
+
+---
+
+## 🧭 Womit wir bewusst stoppen
+
+Fuer die aktuelle Produktstufe gilt:
+
+- **Ja:** Dokumente verstehen, mehrere Dokumente vergleichen, Kontext behalten, Quellen sichtbar machen.
+- **Nein:** separater Graph-Editor, graph-first Navigation, manuelle Wissensmodellierung, zusaetzliche Spezialoberflaechen fuer jede Ingest-Stufe.
+
+Der Chat ist die Hauptoberflaeche. Docling und Cognee arbeiten im Hintergrund, damit die Nutzung fuer Enduser einfach bleibt.
 
 ---
 
@@ -268,7 +284,7 @@ Die Seite "Modelle" zeigt nur **Workspace-Modelle** (custom Modelfiles, die du s
 | **Web-Suche** | ✅ AKTIV | Automatisch bei aktuellen Fragen | Quellenangaben |
 | **Wissens-Speicher** | ✅ AKTIV | Automatisch | AI erinnert sich über Chats |
 | **Multi-Dokument Q&A** | ✅ AKTIV | Mehrere PDFs hochladen | "X Quellen abgerufen" |
-| **Knowledge Graph UI** | ⏳ GEPLANT | Noch nicht verfügbar | - |
+| **Knowledge Graph UI** | ⏳ OPTIONAL | Kein Kernbestandteil der Basisnutzung | - |
 | **Bild-Generierung** | ⏳ GEPLANT | Noch nicht verfügbar | - |
 
 ---
@@ -285,6 +301,8 @@ Die Seite "Modelle" zeigt nur **Workspace-Modelle** (custom Modelfiles, die du s
    - Stelle Fragen zum Inhalt
    - Frage nach aktuellen Informationen (Web-Suche)
    - Speichere eine persönliche Info und teste Memory in einem neuen Chat
+
+**Wenn diese vier Dinge sauber funktionieren, ist das Produkt fuer die aktuelle Phase vollstaendig genug.**
 
 ---
 

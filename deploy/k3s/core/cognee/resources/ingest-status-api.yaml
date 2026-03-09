@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingest-status-api-config
+  namespace: default
+data:
+  app.py: |
+    import os
+    from fastapi import FastAPI
+    from pathlib import Path
+    import json
+
+    app = FastAPI()
+    COGNEE_DATA_DIR = Path(os.getenv("COGNEE_DATA_DIR", "/.cognee_data"))
+
+    @app.get("/health")
+    def health():
+        return {"status": "healthy"}
+
+    @app.get("/status")
+    def status():
+        # Check ingestion status from cognee files
+        # This is a simplified version, in production it would query Cognee DB
+        ingest_dir = COGNEE_DATA_DIR / "system" / "ingestion"
+        if not ingest_dir.exists():
+            return {"status": "no_ingestion_data", "count": 0}
+        
+        files = list(ingest_dir.glob("*"))
+        return {
+            "status": "active",
+            "ingestion_files_count": len(files),
+            "files": [f.name for f in files]
+        }
+
+    if __name__ == "__main__":
+        import uvicorn
+        uvicorn.run(app, host="0.0.0.0", port=8090)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingest-status-api
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ingest-status-api
+  template:
+    metadata:
+      labels:
+        app: ingest-status-api
+    spec:
+      containers:
+      - name: api
+        image: python:3.11-slim
+        command: ["sh", "-c", "pip install fastapi uvicorn && python /app/app.py"]
+        env:
+        - name: COGNEE_DATA_DIR
+          value: "/.cognee_data"
+        ports:
+        - containerPort: 8090
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "64Mi"
+          limits:
+            cpu: "200m"
+            memory: "256Mi"
+        volumeMounts:
+        - name: config
+          mountPath: /app
+        - name: cognee-data
+          mountPath: /.cognee_data
+      volumes:
+      - name: config
+        configMap:
+          name: ingest-status-api-config
+      - name: cognee-data
+        persistentVolumeClaim:
+          claimName: cognee-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingest-status-api
+  namespace: default
+spec:
+  selector:
+    app: ingest-status-api
+  ports:
+  - port: 8090
+    targetPort: 8090
+  type: ClusterIP

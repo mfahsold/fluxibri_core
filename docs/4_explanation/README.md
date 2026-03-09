@@ -1,7 +1,7 @@
 ---
 title: "Explanation & Concepts"
 summary: Understanding-oriented documentation about Fluxibri's architecture and design
-updated: 2026-01-23
+updated: 2026-03-09
 ---
 
 # Explanation & Concepts
@@ -56,6 +56,7 @@ Fluxibri is designed around these core principles:
 - [Architecture Reference](../3_reference/architecture/) - Technical specifications
 - [How-To Guides](../2_how-to/README.md) - Implementation guides
 - [Tutorials](../1_tutorials/README.md) - Getting started
+- [Docling and Cognee Product Boundary](./Docling_Cognee_Product_Boundary.md) - Why the current UX stops at chat-first document intelligence
 
 ---
 

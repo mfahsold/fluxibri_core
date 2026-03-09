@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openmanus
+  namespace: default
+  labels:
+    app.kubernetes.io/name: openmanus
+    app.kubernetes.io/component: runtime
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: openmanus
+  template:
+    metadata:
+      labels:
+        app: openmanus
+        app.kubernetes.io/name: openmanus
+        app.kubernetes.io/component: runtime
+        app.kubernetes.io/part-of: fluxibri
+    spec:
+      nodeSelector:
+        fluxibri.ai/gpu-type: axera-npu
+      hostNetwork: true
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
+      containers:
+      - name: openmanus
+        image: openmanus:latest
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          privileged: true # Required for direct NPU device access if no device plugin is used
+        ports:
+        - containerPort: 5000
+        env:
+        - name: OPENAI_API_BASE
+          value: http://litellm.llama-box-system.svc.cluster.local:4000/v1
+        - name: OPENAI_API_KEY
+          value: sk-no-key-required
+        - name: REDIS_URL
+          value: redis://redis.default.svc.cluster.local:6379
+        - name: AXERA_DEVICE
+          value: /dev/axcl_host
+        - name: LD_LIBRARY_PATH
+          value: "/usr/lib/axcl:/usr/lib/axcl/ffmpeg"
+        - name: AGENT_MODE
+          value: npu
+        resources:
+          limits:
+            cpu: "2"
+            memory: "4Gi"
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+        volumeMounts:
+        - name: axcl-host
+          mountPath: /dev/axcl_host
+        - name: ax-mmb-dev
+          mountPath: /dev/ax_mmb_dev
+        - name: axcl-libs
+          mountPath: /usr/lib/axcl
+          readOnly: true
+        - name: workspace
+          mountPath: /workspace
+      volumes:
+      - name: axcl-host
+        hostPath:
+          path: /dev/axcl_host
+      - name: ax-mmb-dev
+        hostPath:
+          path: /dev/ax_mmb_dev
+      - name: axcl-libs
+        hostPath:
+          path: /usr/lib/axcl
+      - name: workspace
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openmanus-service
+  namespace: default
+  labels:
+    app.kubernetes.io/name: openmanus
+    app.kubernetes.io/part-of: fluxibri
+spec:
+  selector:
+    app: openmanus
+  ports:
+    - protocol: TCP
+      port: 5000
+      targetPort: 5000
+  type: ClusterIP

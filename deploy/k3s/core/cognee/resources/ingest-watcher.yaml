@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingest-watcher
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ingest-watcher
+  template:
+    metadata:
+      labels:
+        app: ingest-watcher
+    spec:
+      containers:
+      - name: watcher
+        image: cognee/cognee-mcp:main
+        command: ["sh", "-c", "python /scripts/watcher.py"]
+        env:
+        - name: WATCH_DIR
+          value: "/cognee_inputs"
+        - name: COGNEE_MCP_URL
+          value: "http://cognee-mcp.default.svc.cluster.local:8000"
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "64Mi"
+          limits:
+            cpu: "200m"
+            memory: "256Mi"
+        volumeMounts:
+        - name: scripts
+          mountPath: /scripts
+        - name: inputs
+          mountPath: /cognee_inputs
+      volumes:
+      - name: scripts
+        configMap:
+          name: ingest-watcher-config
+      - name: inputs
+        persistentVolumeClaim:
+          claimName: cognee-inputs-pvc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingest-watcher-config
+  namespace: default
+data:
+  watcher.py: |
+    import os
+    import time
+    import requests
+    from pathlib import Path
+
+    WATCH_DIR = Path(os.getenv("WATCH_DIR", "/cognee_inputs"))
+    COGNEE_MCP_URL = os.getenv("COGNEE_MCP_URL", "http://localhost:8000")
+
+    def ingest_file(file_path):
+        print(f"Ingesting file: {file_path}")
+        try:
+            # Assuming Cognee MCP has an ingestion endpoint or we use the MCP tool via HTTP if exposed
+            # For now, we simulate a POST to a hypothetical ingestion endpoint
+            with open(file_path, 'rb') as f:
+                response = requests.post(f"{COGNEE_MCP_URL}/ingest", files={'file': f})
+                response.raise_for_status()
+                print(f"Successfully ingested {file_path}")
+        except Exception as e:
+            print(f"Failed to ingest {file_path}: {e}")
+
+    print(f"Watching directory: {WATCH_DIR}")
+    while True:
+        for file_path in WATCH_DIR.glob("*"):
+            if file_path.is_file():
+                ingest_file(file_path)
+                file_path.unlink() # Delete after ingestion
+        time.sleep(10)
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cognee-inputs-pvc
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: local-path

@@ -16,11 +16,6 @@ kind: Kustomization
 # See: deploy/k3s/apps/STACK_PROFILES_NEW.md
 
 resources:
-  - shared-storage
-  - open-webui
-  - n8n
-  - search
-  - comfyui
-  - montage-ai
-resources:
+  - base
+  - optional
   - static-assets

@@ -15,7 +15,7 @@ resources:
 images:
   - name: montage-ai
     newName: registry.registry.svc.cluster.local:5000/montage-ai
-    newTag: latest # Or use the SHA if required, but latest is often preferred for dynamic dev images unless pinned
+    newTag: latest # Canonical CLI deploy overrides this with an immutable tag; latest remains dev fallback only.
 
 # Patches for upstream integration (non-invasive fixes)
 # Allows external teams to maintain their own configs

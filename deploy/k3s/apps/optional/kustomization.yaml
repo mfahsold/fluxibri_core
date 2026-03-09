@@ -5,11 +5,11 @@ kind: Kustomization
 # Deploy selectively based on actual need (Anti-Addition-Bias)
 
 resources:
-  - ../open-webui         # Web UI for LLM interaction
   - ../n8n                # Workflow automation
   - ../comfyui            # Image generation/processing
   - ../montage-ai         # AI collaboration tools
   - ../immich             # Media management (Helm-based)
+  - ../openmanus          # AXERA-backed local agent runtime
 
 # These are resource-intensive and should only be deployed when actively used
 # See: deploy/k3s/apps/STACK_PROFILES_NEW.md

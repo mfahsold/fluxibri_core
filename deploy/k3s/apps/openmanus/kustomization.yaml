@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: default
+
+resources:
+  - openmanus-deploy.yaml
+
+images:
+  - name: openmanus
+    newName: registry.registry.svc.cluster.local:5000/fluxibri/openmanus
+    newTag: latest
